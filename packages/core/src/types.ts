@@ -1,18 +1,118 @@
 export type LeanType = 'Nat' | 'Int' | 'String' | 'Bool';
-export type InferredType = LeanType | 'Unknown';
-export type PortType = LeanType | 'Effect' | 'Event' | 'VNode' | 'AnyValue' | 'Display';
+export type InferredType = LeanType | 'List' | 'Unknown';
+export type PortType = LeanType | 'List' | 'Effect' | 'Event' | 'VNode' | 'AnyValue' | 'Display';
 
-export type NodeCategory = 'viewmodel' | 'view';
-export type ViewModelNodeKind = 'state' | 'computed' | 'action' | 'invariant';
-export type ViewNodeKind = 'container' | 'text' | 'input' | 'button';
-export type NodeKind = ViewModelNodeKind | ViewNodeKind;
+export type NodeCategory = 'viewmodel' | 'view' | 'organization';
+export type ViewModelNodeKind =
+  | 'state'
+  | 'collection'
+  | 'computed'
+  | 'predicate'
+  | 'action'
+  | 'invariant'
+  | 'effect'
+  | 'subprogram';
+export type ViewNodeKind =
+  | 'container'
+  | 'conditional'
+  | 'tabs'
+  | 'text'
+  | 'input'
+  | 'textarea'
+  | 'select'
+  | 'toggle'
+  | 'button'
+  | 'progress'
+  | 'alert'
+  | 'list'
+  | 'table';
+export type OrganizationNodeKind = 'group';
+export type NodeKind = ViewModelNodeKind | ViewNodeKind | OrganizationNodeKind;
 
-export type ContainerTag = 'section' | 'div' | 'form' | 'main' | 'header';
-export type ContainerLayout = 'col' | 'row';
-export type ContainerStyleVariant = 'card' | 'plain';
-export type TextTag = 'h1' | 'h2' | 'h3' | 'p' | 'span' | 'badge';
-export type InputType = 'text' | 'number' | 'checkbox';
-export type ButtonVariant = 'primary' | 'secondary' | 'danger';
+export type ContainerTag = 'section' | 'div' | 'form' | 'main' | 'header' | 'footer' | 'article';
+export type ContainerLayout = 'col' | 'row' | 'grid';
+export type ContainerStyleVariant = 'card' | 'plain' | 'bordered';
+export type TextTag = 'h1' | 'h2' | 'h3' | 'p' | 'span' | 'badge' | 'code';
+export type InputType = 'text' | 'number' | 'checkbox' | 'email' | 'password' | 'range' | 'date';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type ProgressVariant = 'primary' | 'emerald' | 'amber' | 'danger';
+export type AlertVariant = 'info' | 'success' | 'warning' | 'error';
+export type EffectKind = 'log' | 'notify' | 'persist';
+
+export interface CollectionFieldDef {
+  name: string;
+  type: LeanType;
+}
+
+export interface TableColumnDef {
+  key: string;
+  header: string;
+  align?: 'left' | 'center' | 'right';
+}
+
+export type RuntimePrimitive = number | string | boolean;
+export type RuntimeRecord = Record<string, RuntimePrimitive>;
+export type RuntimeValue = RuntimePrimitive | RuntimeRecord[];
+export type RuntimeStateMap = Record<string, RuntimeValue>;
+
+/* Visual Logic & Predicate Sub-Graph IR */
+export type LogicNodeKind =
+  | 'ref'
+  | 'literal'
+  | 'add'
+  | 'sub'
+  | 'mul'
+  | 'div'
+  | 'mod'
+  | 'concat'
+  | 'min'
+  | 'max'
+  | 'abs'
+  | 'clamp'
+  | 'eq'
+  | 'ne'
+  | 'lt'
+  | 'le'
+  | 'gt'
+  | 'ge'
+  | 'and'
+  | 'or'
+  | 'not'
+  | 'ite'
+  | 'strLen'
+  | 'listLen'
+  | 'listCount'
+  | 'listSum'
+  | 'listPush'
+  | 'listPop'
+  | 'listClear'
+  | 'output'
+  | 'assign';
+
+export interface LogicGraphNode {
+  id: string;
+  kind: LogicNodeKind;
+  x: number;
+  y: number;
+  refName?: string;
+  fieldName?: string;
+  literalType?: LeanType;
+  literalValue?: string;
+  extraArgs?: number;
+}
+
+export interface LogicGraphEdge {
+  id: string;
+  fromNode: string;
+  fromPort: string;
+  toNode: string;
+  toPort: string;
+}
+
+export interface LogicGraph {
+  nodes: LogicGraphNode[];
+  edges: LogicGraphEdge[];
+}
 
 export interface BaseNode {
   id: string;
@@ -23,6 +123,7 @@ export interface BaseNode {
   y: number;
 }
 
+/* ViewModel Layer Nodes */
 export interface StateNode extends BaseNode {
   category: 'viewmodel';
   kind: 'state';
@@ -30,31 +131,86 @@ export interface StateNode extends BaseNode {
   initValue: string;
 }
 
+export interface CollectionNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'collection';
+  itemName: string;
+  schema: CollectionFieldDef[];
+  initialRows: RuntimeRecord[];
+}
+
 export interface ComputedNode extends BaseNode {
   category: 'viewmodel';
   kind: 'computed';
   leanType: LeanType;
   expr: string;
+  logicGraph?: LogicGraph;
+}
+
+export interface PredicateNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'predicate';
+  expr: string;
+  logicGraph?: LogicGraph;
 }
 
 export interface ActionNode extends BaseNode {
   category: 'viewmodel';
   kind: 'action';
   expr: string;
+  logicGraph?: LogicGraph;
 }
 
 export interface InvariantNode extends BaseNode {
   category: 'viewmodel';
   kind: 'invariant';
   expr: string;
+  logicGraph?: LogicGraph;
 }
 
+export interface EffectNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'effect';
+  effectKind: EffectKind;
+  payloadExpr: string;
+}
+
+export interface SubProgramNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'subprogram';
+  description: string;
+  subGraph: SpecGraph;
+}
+
+/* Organization Layer Nodes */
+export interface GroupNode extends BaseNode {
+  category: 'organization';
+  kind: 'group';
+  width: number;
+  height: number;
+  color: string;
+  collapsed?: boolean;
+}
+
+/* View Layer Nodes */
 export interface ContainerNode extends BaseNode {
   category: 'view';
   kind: 'container';
   tag: ContainerTag;
   layout: ContainerLayout;
   styleVariant: ContainerStyleVariant;
+}
+
+export interface ConditionalNode extends BaseNode {
+  category: 'view';
+  kind: 'conditional';
+  invert: boolean;
+}
+
+export interface TabsNode extends BaseNode {
+  category: 'view';
+  kind: 'tabs';
+  tabs: string[];
 }
 
 export interface TextNode extends BaseNode {
@@ -74,6 +230,27 @@ export interface InputNode extends BaseNode {
   placeholder: string;
 }
 
+export interface TextareaNode extends BaseNode {
+  category: 'view';
+  kind: 'textarea';
+  label: string;
+  placeholder: string;
+  rows: number;
+}
+
+export interface SelectNode extends BaseNode {
+  category: 'view';
+  kind: 'select';
+  label: string;
+  options: string[];
+}
+
+export interface ToggleNode extends BaseNode {
+  category: 'view';
+  kind: 'toggle';
+  label: string;
+}
+
 export interface ButtonNode extends BaseNode {
   category: 'view';
   kind: 'button';
@@ -81,19 +258,94 @@ export interface ButtonNode extends BaseNode {
   variant: ButtonVariant;
 }
 
-export type ViewModelNode = StateNode | ComputedNode | ActionNode | InvariantNode;
-export type ViewNode = ContainerNode | TextNode | InputNode | ButtonNode;
-export type GraphNode = ViewModelNode | ViewNode;
+export interface ProgressNode extends BaseNode {
+  category: 'view';
+  kind: 'progress';
+  label: string;
+  max: number;
+  showPercent: boolean;
+  variant: ProgressVariant;
+}
+
+export interface AlertNode extends BaseNode {
+  category: 'view';
+  kind: 'alert';
+  title: string;
+  staticText: string;
+  variant: AlertVariant;
+}
+
+export interface ListViewNode extends BaseNode {
+  category: 'view';
+  kind: 'list';
+  itemTemplate: string;
+  emptyText: string;
+  ordered: boolean;
+  showRemoveButton?: boolean;
+}
+
+export interface TableViewNode extends BaseNode {
+  category: 'view';
+  kind: 'table';
+  columns: TableColumnDef[];
+  striped: boolean;
+  sortable: boolean;
+  emptyText: string;
+  showRemoveButton?: boolean;
+}
+
+export type ViewModelNode =
+  | StateNode
+  | CollectionNode
+  | ComputedNode
+  | PredicateNode
+  | ActionNode
+  | InvariantNode
+  | EffectNode
+  | SubProgramNode;
+
+export type ViewNode =
+  | ContainerNode
+  | ConditionalNode
+  | TabsNode
+  | TextNode
+  | InputNode
+  | TextareaNode
+  | SelectNode
+  | ToggleNode
+  | ButtonNode
+  | ProgressNode
+  | AlertNode
+  | ListViewNode
+  | TableViewNode;
+
+export type OrganizationNode = GroupNode;
+
+export type GraphNode = ViewModelNode | ViewNode | OrganizationNode;
 
 export type NodeByKindMap = {
   state: StateNode;
+  collection: CollectionNode;
   computed: ComputedNode;
+  predicate: PredicateNode;
   action: ActionNode;
   invariant: InvariantNode;
+  effect: EffectNode;
+  subprogram: SubProgramNode;
+  group: GroupNode;
   container: ContainerNode;
+  conditional: ConditionalNode;
+  tabs: TabsNode;
   text: TextNode;
   input: InputNode;
+  textarea: TextareaNode;
+  select: SelectNode;
+  toggle: ToggleNode;
   button: ButtonNode;
+  progress: ProgressNode;
+  alert: AlertNode;
+  list: ListViewNode;
+  table: TableViewNode;
 };
 
 export interface GraphEdge {
@@ -123,15 +375,21 @@ export interface SpecGraph {
   edges: GraphEdge[];
 }
 
-export type PresetKey = 'counter' | 'cart' | 'form';
+export type PresetKey = 'counter' | 'cart' | 'form' | 'tasks' | 'inventory';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
   label: string;
 }
 
-export type RuntimeValue = number | string | boolean;
-export type RuntimeStateMap = Record<string, RuntimeValue>;
+export interface TemplateDefinition {
+  id: string;
+  name: string;
+  category: 'ViewModel' | 'Data & Lists' | 'Forms & Controls' | 'Architecture';
+  description: string;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
 
 export type DiagnosticSeverity = 'error' | 'warning' | 'info';
 

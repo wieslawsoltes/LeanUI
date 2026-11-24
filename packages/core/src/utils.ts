@@ -1,4 +1,4 @@
-import type { LeanType, RuntimeValue } from './types.js';
+import type { LeanType, RuntimePrimitive, RuntimeValue } from './types.js';
 
 export function uid(prefix: string): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 8)}`;
@@ -27,7 +27,7 @@ export function toPascalCase(str: unknown): string {
   return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
 }
 
-export function coerceInitValue(raw: unknown, leanType: LeanType): RuntimeValue {
+export function coerceInitValue(raw: unknown, leanType: LeanType): RuntimePrimitive {
   if (leanType === 'Nat') {
     const n = Math.floor(Number(raw));
     return Number.isFinite(n) ? Math.max(0, n) : 0;

@@ -1,6 +1,8 @@
-import type { ExprAst } from './types.js';
+import type { CollectionFieldDef, RuntimePrimitive, RuntimeRecord } from '../types.js';
+import { coerceInitValue } from '../utils.js';
+import type { CollectionSchemaInfo, ExprAst } from './types.js';
 
-const BUILTIN_FUNCS = new Set(['min', 'max', 'abs', 'clamp']);
+const BUILTIN_FUNCS = new Set(['min', 'max', 'abs', 'clamp', 'push', 'pop', 'clear', 'removeAt']);
 
 export function collectIdents(ast: ExprAst | null | undefined, set = new Set<string>()): Set<string> {
   if (!ast) return set;
@@ -28,6 +30,11 @@ export function collectIdents(ast: ExprAst | null | undefined, set = new Set<str
       }
       break;
     case 'call':
+      if (ast.callee.kind === 'member' && (ast.callee.property === 'count' || ast.callee.property === 'sum')) {
+        collectIdents(ast.callee.object, set);
+        // The argument is a schema field name on the collection item, not a top-level ViewModel ident
+        break;
+      }
       if (
         !(ast.callee.kind === 'ident' && BUILTIN_FUNCS.has(ast.callee.name)) &&
         !(ast.callee.kind === 'member' && ast.callee.object.kind === 'ident' && ast.callee.object.name === 'Math')
@@ -40,7 +47,11 @@ export function collectIdents(ast: ExprAst | null | undefined, set = new Set<str
   return set;
 }
 
-export function evaluate(ast: ExprAst | null | undefined, env: Record<string, unknown>): unknown {
+export function evaluate(
+  ast: ExprAst | null | undefined,
+  env: Record<string, unknown>,
+  collectionSchemas: Record<string, CollectionSchemaInfo> = {}
+): unknown {
   if (!ast) return undefined;
   switch (ast.kind) {
     case 'literal':
@@ -52,14 +63,18 @@ export function evaluate(ast: ExprAst | null | undefined, env: Record<string, un
       }
       return undefined;
     case 'unary': {
-      const v = evaluate(ast.arg, env);
+      const v = evaluate(ast.arg, env, collectionSchemas);
       return ast.op === '!' ? !v : -Number(v);
     }
     case 'binary': {
-      if (ast.op === '&&') return Boolean(evaluate(ast.left, env)) && Boolean(evaluate(ast.right, env));
-      if (ast.op === '||') return Boolean(evaluate(ast.left, env)) || Boolean(evaluate(ast.right, env));
-      const l = evaluate(ast.left, env);
-      const r = evaluate(ast.right, env);
+      if (ast.op === '&&') {
+        return Boolean(evaluate(ast.left, env, collectionSchemas)) && Boolean(evaluate(ast.right, env, collectionSchemas));
+      }
+      if (ast.op === '||') {
+        return Boolean(evaluate(ast.left, env, collectionSchemas)) || Boolean(evaluate(ast.right, env, collectionSchemas));
+      }
+      const l = evaluate(ast.left, env, collectionSchemas);
+      const r = evaluate(ast.right, env, collectionSchemas);
       switch (ast.op) {
         case '+':
           return typeof l === 'string' || typeof r === 'string'
@@ -89,16 +104,38 @@ export function evaluate(ast: ExprAst | null | undefined, env: Record<string, un
       return undefined;
     }
     case 'ternary':
-      return evaluate(ast.test, env) ? evaluate(ast.consequent, env) : evaluate(ast.alternate, env);
+      return evaluate(ast.test, env, collectionSchemas)
+        ? evaluate(ast.consequent, env, collectionSchemas)
+        : evaluate(ast.alternate, env, collectionSchemas);
     case 'member': {
       if (ast.object.kind === 'ident' && ast.object.name === 'Math') {
         return { __mathFn: ast.property };
       }
-      const obj = evaluate(ast.object, env);
-      if (ast.property === 'length') return String(obj ?? '').length;
+      const obj = evaluate(ast.object, env, collectionSchemas);
+      if (ast.property === 'length') {
+        if (Array.isArray(obj)) return obj.length;
+        return String(obj ?? '').length;
+      }
       return undefined;
     }
     case 'call': {
+      // Collection aggregation methods: coll.count(boolField), coll.sum(numField)
+      if (ast.callee.kind === 'member' && (ast.callee.property === 'count' || ast.callee.property === 'sum')) {
+        const listVal = evaluate(ast.callee.object, env, collectionSchemas);
+        const rows = Array.isArray(listVal) ? (listVal as RuntimeRecord[]) : [];
+        const fieldArg = ast.args[0];
+        const fieldName =
+          fieldArg?.kind === 'ident'
+            ? fieldArg.name
+            : fieldArg?.kind === 'literal' && fieldArg.valueType === 'string'
+              ? String(fieldArg.value)
+              : '';
+        if (ast.callee.property === 'count') {
+          return rows.filter((row) => Boolean(row[fieldName])).length;
+        }
+        return rows.reduce((acc, row) => acc + (Number(row[fieldName]) || 0), 0);
+      }
+
       let fnName: string | null = null;
       if (ast.callee.kind === 'ident') {
         fnName = ast.callee.name;
@@ -109,7 +146,35 @@ export function evaluate(ast: ExprAst | null | undefined, env: Record<string, un
       ) {
         fnName = ast.callee.property;
       }
-      const args = ast.args.map((a) => evaluate(a, env));
+
+      if (fnName === 'push') {
+        const listExpr = ast.args[0];
+        const listVal = evaluate(listExpr, env, collectionSchemas);
+        const rows = Array.isArray(listVal) ? [...(listVal as RuntimeRecord[])] : [];
+        const collName = listExpr?.kind === 'ident' ? listExpr.name : '';
+        const schema: CollectionFieldDef[] = collectionSchemas[collName]?.schema ?? [];
+        const item: RuntimeRecord = {};
+        schema.forEach((f, idx) => {
+          const rawVal = ast.args[idx + 1] ? evaluate(ast.args[idx + 1], env, collectionSchemas) : '';
+          item[f.name] = coerceInitValue(rawVal, f.type) as RuntimePrimitive;
+        });
+        rows.push(item);
+        return rows;
+      }
+      if (fnName === 'pop') {
+        const listVal = evaluate(ast.args[0], env, collectionSchemas);
+        return Array.isArray(listVal) ? listVal.slice(0, -1) : [];
+      }
+      if (fnName === 'clear') {
+        return [];
+      }
+      if (fnName === 'removeAt') {
+        const listVal = evaluate(ast.args[0], env, collectionSchemas);
+        const idx = Math.floor(Number(evaluate(ast.args[1], env, collectionSchemas)) || 0);
+        return Array.isArray(listVal) ? listVal.filter((_, i) => i !== idx) : [];
+      }
+
+      const args = ast.args.map((a) => evaluate(a, env, collectionSchemas));
       if (fnName === 'min') return Math.min(...args.map(Number));
       if (fnName === 'max') return Math.max(...args.map(Number));
       if (fnName === 'abs') return Math.abs(Number(args[0] ?? 0));

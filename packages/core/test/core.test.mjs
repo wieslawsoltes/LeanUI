@@ -1,13 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  COMPONENT_TEMPLATES,
   ExprEngine,
   PRESETS,
+  alignNodes,
   applyActionToState,
   computeInitialStateMap,
+  copySelection,
+  createGroupForSelection,
+  distributeNodes,
+  duplicateSelection,
   evaluateFullEnv,
+  exprToLogicGraph,
+  extractSelectionToSubProgram,
+  getCollectionSchemas,
   getNodePorts,
-  isPortCompatible
+  instantiateTemplate,
+  isPortCompatible,
+  logicGraphToExpr,
+  pasteClipboard
 } from '../dist/index.js';
 
 test('ExprEngine parses, evaluates, typechecks, and transpiles to Lean 4', () => {
@@ -98,4 +110,105 @@ test('Port compatibility rejects String -> Bool disabled port', () => {
   const outPort = getNodePorts(strState).outputs[0];
   const disabledPort = getNodePorts(btn).inputs.find((p) => p.id === 'disabled');
   assert.equal(isPortCompatible(outPort, disabledPort), false);
+});
+
+test('Collection expressions (.length, .count, .sum, push, pop, clear) evaluate and transpile', () => {
+  const tasksPreset = PRESETS.tasks;
+  const schemas = getCollectionSchemas(tasksPreset.nodes);
+  let state = computeInitialStateMap(tasksPreset);
+  const env0 = evaluateFullEnv(tasksPreset, state);
+  assert.equal(env0.totalCount, 2);
+  assert.equal(env0.doneCount, 1);
+  assert.equal(env0.canAdd, false);
+  assert.equal(env0.cannotAdd, true);
+
+  // Guard blocks AddTask when newTitle is empty
+  const addAct = tasksPreset.nodes.find((n) => n.id === 'act_add');
+  const blocked = applyActionToState(tasksPreset, addAct, state);
+  assert.equal(blocked.tasks.length, 2);
+
+  // With valid title, guard allows push and clears newTitle
+  state = { ...state, newTitle: 'Write tests' };
+  const afterAdd = applyActionToState(tasksPreset, addAct, state);
+  assert.equal(afterAdd.tasks.length, 3);
+  assert.equal(afterAdd.newTitle, '');
+
+  const clearAct = tasksPreset.nodes.find((n) => n.id === 'act_clear');
+  const cleared = applyActionToState(tasksPreset, clearAct, afterAdd);
+  assert.equal(cleared.tasks.length, 0);
+
+  // Lean transpilation of .count and .sum
+  const countLean = ExprEngine.toLean(ExprEngine.parse('tasks.count(done)'), {
+    stateNames: new Set(['tasks']),
+    collectionNames: new Set(['tasks']),
+    collectionSchemas: schemas,
+    symbolTypes: { tasks: 'List' }
+  });
+  assert.equal(countLean, '(List.filter (fun item => item.done) s.tasks).length');
+
+  const invSchemas = getCollectionSchemas(PRESETS.inventory.nodes);
+  const sumLean = ExprEngine.toLean(ExprEngine.parse('items.sum(stock)'), {
+    stateNames: new Set(['items']),
+    collectionNames: new Set(['items']),
+    collectionSchemas: invSchemas,
+    symbolTypes: { items: 'List' }
+  });
+  assert.equal(sumLean, '(s.items.foldl (fun acc item => acc + item.stock) 0)');
+});
+
+test('LogicGraph bidirectional conversion round-trips expressions and actions', () => {
+  const g1 = exprToLogicGraph('count >= maxLimit && !locked', 'expression');
+  assert.ok(g1.nodes.length >= 4);
+  const compiled1 = logicGraphToExpr(g1, 'expression');
+  assert.equal(
+    ExprEngine.evaluate(ExprEngine.parse(compiled1), { count: 10, maxLimit: 10, locked: false }),
+    true
+  );
+  assert.equal(
+    ExprEngine.evaluate(ExprEngine.parse(compiled1), { count: 5, maxLimit: 10, locked: false }),
+    false
+  );
+
+  const g2 = exprToLogicGraph('tasks = push(tasks, newTitle, priority, false); newTitle = ""', 'action');
+  const compiled2 = logicGraphToExpr(g2, 'action');
+  const assigns = ExprEngine.parseActionAssignments(compiled2);
+  assert.equal(assigns.length, 2);
+  assert.equal(assigns[0].field, 'tasks');
+  assert.equal(assigns[1].field, 'newTitle');
+});
+
+test('Multi-selection operations: duplicate, copy/paste, group, align, distribute, extract, templates', () => {
+  const graph = structuredClone(PRESETS.counter);
+  const sel = new Set(['st_count', 'st_max']);
+
+  const clip = copySelection(graph, sel);
+  assert.equal(clip.nodes.length, 2);
+  const pasted = pasteClipboard(graph.nodes, clip, 40, 40);
+  assert.equal(pasted.nodes.length, 2);
+
+  const dup = duplicateSelection(graph, sel);
+  assert.equal(dup.nodes.length, 2);
+  assert.notEqual(dup.nodes[0].id, 'st_count');
+
+  const grp = createGroupForSelection(graph.nodes, sel, 'State Group');
+  assert.ok(grp);
+  assert.equal(grp.kind, 'group');
+
+  alignNodes(graph.nodes, new Set(['st_count', 'cmp_limit']), 'left');
+  assert.equal(
+    graph.nodes.find((n) => n.id === 'st_count').x,
+    graph.nodes.find((n) => n.id === 'cmp_limit').x
+  );
+
+  distributeNodes(graph.nodes, new Set(['st_count', 'st_max', 'act_inc']), 'vertical');
+
+  const extracted = extractSelectionToSubProgram(graph, sel, 'ExtractedSub');
+  assert.ok(extracted);
+  assert.equal(extracted.subProgram.kind, 'subprogram');
+  assert.equal(extracted.subProgram.subGraph.nodes.length, 2);
+
+  const tpl = COMPONENT_TEMPLATES[0];
+  const inst = instantiateTemplate(tpl, 200, 200, graph.nodes);
+  assert.equal(inst.nodes.length, tpl.nodes.length);
+  assert.equal(inst.edges.length, tpl.edges.length);
 });

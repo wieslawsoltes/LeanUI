@@ -1,30 +1,52 @@
 import { ExprEngine } from '../expr/index.js';
-import type { ActionNode, ComputedNode, RuntimeStateMap, SpecGraph } from '../types.js';
-import { coerceInitValue } from '../utils.js';
-import { getNodeById, getNodesByKind } from './queries.js';
+import type {
+  ActionNode,
+  ComputedNode,
+  PredicateNode,
+  RuntimePrimitive,
+  RuntimeRecord,
+  RuntimeStateMap,
+  SpecGraph
+} from '../types.js';
+import { cloneGraph, coerceInitValue } from '../utils.js';
+import { getCollectionSchemas, getIncomingEdge, getNodeById, getNodesByKind } from './queries.js';
+
+export type DerivedNode = ComputedNode | PredicateNode;
 
 export function computeInitialStateMap(graph: Pick<SpecGraph, 'nodes'>): RuntimeStateMap {
   const map: RuntimeStateMap = {};
   getNodesByKind(graph.nodes, 'state').forEach((n) => {
-    map[n.name] = coerceInitValue(n.initValue, n.leanType);
+    map[n.name] = coerceInitValue(n.initValue, n.leanType) as RuntimePrimitive;
+  });
+  getNodesByKind(graph.nodes, 'collection').forEach((c) => {
+    map[c.name] = cloneGraph(c.initialRows ?? []).map((row) => {
+      const normalized: RuntimeRecord = {};
+      c.schema.forEach((f) => {
+        normalized[f.name] = coerceInitValue(row[f.name], f.type) as RuntimePrimitive;
+      });
+      return normalized;
+    });
   });
   return map;
 }
 
-export interface ComputedOrderResult {
-  ordered: ComputedNode[];
+export interface DerivedOrderResult {
+  ordered: DerivedNode[];
   cycleNames: string[];
 }
 
-export function getComputedEvaluationOrder(graph: Pick<SpecGraph, 'nodes' | 'edges'>): ComputedOrderResult {
-  const computedNodes = getNodesByKind(graph.nodes, 'computed');
-  const byName = new Map(computedNodes.map((n) => [n.name, n]));
+export function getDerivedEvaluationOrder(graph: Pick<SpecGraph, 'nodes' | 'edges'>): DerivedOrderResult {
+  const derivedNodes: DerivedNode[] = [
+    ...getNodesByKind(graph.nodes, 'computed'),
+    ...getNodesByKind(graph.nodes, 'predicate')
+  ];
+  const byName = new Map(derivedNodes.map((n) => [n.name, n]));
   const visited = new Set<string>();
   const visiting = new Set<string>();
-  const ordered: ComputedNode[] = [];
+  const ordered: DerivedNode[] = [];
   const cycleNames: string[] = [];
 
-  function dfs(node: ComputedNode, path: string[]): void {
+  function dfs(node: DerivedNode, path: string[]): void {
     if (visited.has(node.id)) return;
     if (visiting.has(node.id)) {
       cycleNames.push([...path, node.name].join(' → '));
@@ -45,7 +67,7 @@ export function getComputedEvaluationOrder(graph: Pick<SpecGraph, 'nodes' | 'edg
     graph.edges.forEach((e) => {
       if (e.toNode === node.id) {
         const src = getNodeById(graph.nodes, e.fromNode);
-        if (src && src.kind === 'computed') {
+        if (src && (src.kind === 'computed' || src.kind === 'predicate')) {
           dfs(src, [...path, node.name]);
         }
       }
@@ -56,8 +78,20 @@ export function getComputedEvaluationOrder(graph: Pick<SpecGraph, 'nodes' | 'edg
     ordered.push(node);
   }
 
-  computedNodes.forEach((n) => dfs(n, []));
+  derivedNodes.forEach((n) => dfs(n, []));
   return { ordered, cycleNames };
+}
+
+/** Backwards-compatible helper returning only `computed` nodes in topological order */
+export function getComputedEvaluationOrder(graph: Pick<SpecGraph, 'nodes' | 'edges'>): {
+  ordered: ComputedNode[];
+  cycleNames: string[];
+} {
+  const { ordered, cycleNames } = getDerivedEvaluationOrder(graph);
+  return {
+    ordered: ordered.filter((n): n is ComputedNode => n.kind === 'computed'),
+    cycleNames
+  };
 }
 
 export function evaluateFullEnv(
@@ -65,15 +99,17 @@ export function evaluateFullEnv(
   baseState: RuntimeStateMap
 ): RuntimeStateMap {
   const env: RuntimeStateMap = { ...baseState };
-  const { ordered } = getComputedEvaluationOrder(graph);
+  const schemas = getCollectionSchemas(graph.nodes);
+  const { ordered } = getDerivedEvaluationOrder(graph);
 
-  ordered.forEach((cmp) => {
+  ordered.forEach((node) => {
+    const targetType = node.kind === 'predicate' ? 'Bool' : node.leanType;
     try {
-      const ast = ExprEngine.parse(cmp.expr);
-      const val = ExprEngine.evaluate(ast, env);
-      env[cmp.name] = coerceInitValue(val, cmp.leanType);
+      const ast = ExprEngine.parse(node.expr);
+      const val = ExprEngine.evaluate(ast, env, schemas);
+      env[node.name] = coerceInitValue(val, targetType) as RuntimePrimitive;
     } catch {
-      env[cmp.name] = coerceInitValue('', cmp.leanType);
+      env[node.name] = coerceInitValue('', targetType) as RuntimePrimitive;
     }
   });
 
@@ -85,17 +121,38 @@ export function applyActionToState(
   actionNode: ActionNode,
   currentState: RuntimeStateMap
 ): RuntimeStateMap {
-  const next: RuntimeStateMap = { ...currentState };
   const env = evaluateFullEnv(graph, currentState);
+
+  // Check optional guard port (Predicate / Bool State / Computed)
+  const guardEdge = getIncomingEdge(graph.edges, actionNode.id, 'guard');
+  if (guardEdge) {
+    const guardNode = getNodeById(graph.nodes, guardEdge.fromNode);
+    if (guardNode && (guardNode.kind === 'state' || guardNode.kind === 'computed' || guardNode.kind === 'predicate')) {
+      if (!Boolean(env[guardNode.name])) {
+        return { ...currentState };
+      }
+    }
+  }
+
+  const next: RuntimeStateMap = { ...currentState };
+  const schemas = getCollectionSchemas(graph.nodes);
   const stateByName = new Map(getNodesByKind(graph.nodes, 'state').map((n) => [n.name, n]));
+  const collByName = new Map(getNodesByKind(graph.nodes, 'collection').map((c) => [c.name, c]));
 
   try {
     const assignments = ExprEngine.parseActionAssignments(actionNode.expr);
     assignments.forEach(({ field, ast }) => {
       const st = stateByName.get(field);
-      if (!st) return;
-      const rawVal = ExprEngine.evaluate(ast, env);
-      next[field] = coerceInitValue(rawVal, st.leanType);
+      if (st) {
+        const rawVal = ExprEngine.evaluate(ast, env, schemas);
+        next[field] = coerceInitValue(rawVal, st.leanType) as RuntimePrimitive;
+        return;
+      }
+      const coll = collByName.get(field);
+      if (coll) {
+        const rawVal = ExprEngine.evaluate(ast, env, schemas);
+        next[field] = Array.isArray(rawVal) ? cloneGraph(rawVal as RuntimeRecord[]) : [];
+      }
     });
   } catch {
     // Ignore malformed actions at runtime

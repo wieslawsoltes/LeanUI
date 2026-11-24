@@ -1,4 +1,4 @@
-import type { LeanType } from '../types.js';
+import type { CollectionFieldDef, LeanType } from '../types.js';
 
 export type Token =
   | { type: 'string'; value: string }
@@ -24,9 +24,16 @@ export interface ActionAssignment {
   ast: ExprAst;
 }
 
+export interface CollectionSchemaInfo {
+  itemName: string;
+  schema: CollectionFieldDef[];
+}
+
 export interface ToLeanContext {
   stateNames?: Set<string>;
   computedNames?: Set<string>;
-  symbolTypes?: Record<string, LeanType>;
+  collectionNames?: Set<string>;
+  collectionSchemas?: Record<string, CollectionSchemaInfo>;
+  symbolTypes?: Record<string, LeanType | 'List'>;
   asProp?: boolean;
 }
