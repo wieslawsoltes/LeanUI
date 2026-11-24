@@ -20,7 +20,7 @@ def initState : ViewModel := {
   maxLimit := 10
 }
 
-/-! ## Derived Computed Properties -/
+/-! ## Derived Computed Properties & Reusable Predicates -/
 def ViewModel.atLimit (s : ViewModel) : Bool :=
   decide (s.count ≥ s.maxLimit)
 

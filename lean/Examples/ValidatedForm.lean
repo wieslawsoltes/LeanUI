@@ -20,7 +20,7 @@ def initState : ViewModel := {
   accepted := false
 }
 
-/-! ## Derived Computed Properties -/
+/-! ## Derived Computed Properties & Reusable Predicates -/
 def ViewModel.canSubmit (s : ViewModel) : Bool :=
   (decide (s.username.length ≥ 3) && s.accepted)
 

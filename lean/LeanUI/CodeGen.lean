@@ -18,13 +18,13 @@ def escapeHtml (input : String) : String :=
   ) ""
 
 private def safeContainerTag (tag : String) : String :=
-  if tag == "div" || tag == "section" || tag == "form" || tag == "main" || tag == "header" then
+  if tag == "div" || tag == "section" || tag == "form" || tag == "main" || tag == "header" || tag == "footer" || tag == "article" then
     tag
   else
     "div"
 
 private def safeTextTag (tag : String) : String :=
-  if tag == "h1" || tag == "h2" || tag == "h3" || tag == "p" || tag == "span" then
+  if tag == "h1" || tag == "h2" || tag == "h3" || tag == "p" || tag == "span" || tag == "code" then
     tag
   else
     "div"
@@ -34,6 +34,16 @@ partial def renderVNode {S A : Type} (s : S) : VNode S A → String
     let htmlTag := safeContainerTag tag
     let inner := String.intercalate "\n" (children.map (renderVNode s))
     s!"<{htmlTag} class=\"card-box layout-{escapeHtml layout}\">\n{inner}\n</{htmlTag}>"
+  | .conditional invert whenCond children =>
+    let showIt := if invert then !(whenCond s) else whenCond s
+    if showIt then
+      String.intercalate "\n" (children.map (renderVNode s))
+    else
+      ""
+  | .tabs labels _ children =>
+    let tabBtns := String.intercalate "" (labels.map fun l => s!"<span class=\"tab-pill\">{escapeHtml l}</span>")
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<div class=\"tabs-box\"><div class=\"tabs-bar\">{tabBtns}</div>{inner}</div>"
   | .text tag render =>
     let htmlTag := safeTextTag tag
     let cls := if tag == "badge" then "badge" else s!"txt-{escapeHtml tag}"
@@ -44,9 +54,51 @@ partial def renderVNode {S A : Type} (s : S) : VNode S A → String
       s!"<label class=\"check-row\"><input type=\"checkbox\"{checkedAttr} /> <span>{escapeHtml label}</span></label>"
     else
       s!"<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"{escapeHtml kind}\" value=\"{escapeHtml (value s)}\" /></label>"
+  | .textarea label value _ =>
+    s!"<label class=\"field-row\"><span>{escapeHtml label}</span><textarea>{escapeHtml (value s)}</textarea></label>"
+  | .select label options value _ =>
+    let cur := value s
+    let opts := String.intercalate "" (options.map fun o =>
+      let sel := if o == cur then " selected" else ""
+      s!"<option value=\"{escapeHtml o}\"{sel}>{escapeHtml o}</option>"
+    )
+    s!"<label class=\"field-row\"><span>{escapeHtml label}</span><select>{opts}</select></label>"
+  | .toggle label checked _ =>
+    let chk := if checked s then " checked" else ""
+    s!"<label class=\"check-row\"><input type=\"checkbox\"{chk} /> <span>{escapeHtml label}</span></label>"
   | .button label disabled _ =>
     let disabledAttr := if disabled s then " disabled" else ""
     s!"<button type=\"button\" class=\"btn\"{disabledAttr}>{escapeHtml label}</button>"
+  | .progress label value maxVal =>
+    let v := value s
+    let m := max 1 (maxVal s)
+    s!"<div class=\"progress-row\"><span>{escapeHtml label} ({v}/{m})</span><progress value=\"{v}\" max=\"{m}\"></progress></div>"
+  | .alert title variant visible body =>
+    if visible s then
+      s!"<div class=\"alert-box alert-{escapeHtml variant}\"><strong>{escapeHtml title}</strong><p>{escapeHtml (body s)}</p></div>"
+    else
+      ""
+  | .list ordered emptyText items =>
+    let rows := items s
+    if rows.isEmpty then
+      s!"<p class=\"empty-msg\">{escapeHtml emptyText}</p>"
+    else
+      let tag := if ordered then "ol" else "ul"
+      let lis := String.intercalate "\n" (rows.map fun r => s!"<li>{escapeHtml r}</li>")
+      s!"<{tag} class=\"data-list\">\n{lis}\n</{tag}>"
+  | .table headers emptyText rows =>
+    let data := rows s
+    if data.isEmpty then
+      s!"<p class=\"empty-msg\">{escapeHtml emptyText}</p>"
+    else
+      let ths := String.intercalate "" (headers.map fun h => s!"<th>{escapeHtml h}</th>")
+      let trs := String.intercalate "\n" (data.map fun r =>
+        let tds := String.intercalate "" (r.map fun c => s!"<td>{escapeHtml c}</td>")
+        s!"<tr>{tds}</tr>"
+      )
+      s!"<table class=\"data-table\"><thead><tr>{ths}</tr></thead><tbody>\n{trs}\n</tbody></table>"
+  | .subprogram name =>
+    s!"<section class=\"subprogram-box\" data-subprogram=\"{escapeHtml name}\">Sub-Program: {escapeHtml name}</section>"
 
 def emitHtmlDocument {S A : Type} (title : String) (s : S) (root : VNode S A) : String :=
   let body := renderVNode s root
@@ -76,6 +128,7 @@ private def coerceJs (exprJs : String) : LeanType → String
   | .int    => s!"Math.trunc(Number({exprJs}) || 0)"
   | .bool   => s!"Boolean({exprJs})"
   | .string => s!"String({exprJs})"
+  | .list   => s!"(Array.isArray({exprJs}) ? {exprJs} : [])"
 
 partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
   | .container tag layout styleVariant children =>
@@ -85,6 +138,18 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
     let formAttr := if htmlTag == "form" then " onsubmit=\"event.preventDefault()\"" else ""
     let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
     s!"{pad}<{htmlTag} class=\"{cls}\"{formAttr}>\n{inner}\n{pad}</{htmlTag}>"
+  | .conditional invert whenKey children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    let condAttr := match whenKey with
+      | some k => s!" data-bind-visible=\"{escapeHtml k}\" data-invert=\"{if invert then "true" else "false"}\""
+      | none   => ""
+    s!"{pad}<div class=\"cond-box\"{condAttr}>\n{inner}\n{pad}</div>"
+  | .tabs labels _ children =>
+    let pad := indentStr indent
+    let btns := String.intercalate "" (labels.map fun l => s!"<span class=\"tab-pill\">{escapeHtml l}</span>")
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    s!"{pad}<div class=\"tabs-box\"><div class=\"tabs-bar\">{btns}</div>\n{inner}\n{pad}</div>"
   | .text tag staticText prefixText suffixText bindKey =>
     let pad := indentStr indent
     let htmlTag := safeTextTag tag
@@ -103,6 +168,25 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
       s!"{pad}<label class=\"check-row\"><input type=\"checkbox\"{bindAttr} /> <span>{escapeHtml label}</span></label>"
     else
       s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"{escapeHtml kind}\" placeholder=\"{escapeHtml placeholder}\"{bindAttr} /></label>"
+  | .textarea label placeholder rows bindState =>
+    let pad := indentStr indent
+    let bindAttr := match bindState with
+      | some k => s!" data-bind-input=\"{escapeHtml k}\" data-lean-type=\"String\""
+      | none   => ""
+    s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><textarea rows=\"{rows}\" placeholder=\"{escapeHtml placeholder}\"{bindAttr}></textarea></label>"
+  | .select label options bindState =>
+    let pad := indentStr indent
+    let bindAttr := match bindState with
+      | some k => s!" data-bind-input=\"{escapeHtml k}\" data-lean-type=\"String\""
+      | none   => ""
+    let opts := String.intercalate "" (options.map fun o => s!"<option value=\"{escapeHtml o}\">{escapeHtml o}</option>")
+    s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><select{bindAttr}>{opts}</select></label>"
+  | .toggle label bindState =>
+    let pad := indentStr indent
+    let bindAttr := match bindState with
+      | some k => s!" data-bind-input=\"{escapeHtml k}\" data-lean-type=\"Bool\""
+      | none   => ""
+    s!"{pad}<label class=\"check-row\"><input type=\"checkbox\"{bindAttr} /> <span>{escapeHtml label}</span></label>"
   | .button label variant disabledKey actionName =>
     let pad := indentStr indent
     let disAttr := match disabledKey with
@@ -112,6 +196,29 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
       | some a => s!" data-action=\"{escapeHtml a}\""
       | none   => ""
     s!"{pad}<button type=\"button\" class=\"btn btn-{escapeHtml variant}\"{disAttr}{actAttr}>{escapeHtml label}</button>"
+  | .progress label maxStatic valueKey maxKey =>
+    let pad := indentStr indent
+    let valAttr := match valueKey with | some k => s!" data-bind-progress=\"{escapeHtml k}\"" | none => ""
+    let maxAttr := match maxKey with | some k => s!" data-bind-max=\"{escapeHtml k}\"" | none => s!" data-static-max=\"{maxStatic}\""
+    s!"{pad}<div class=\"progress-row\"><span>{escapeHtml label}</span><progress value=\"0\" max=\"{maxStatic}\"{valAttr}{maxAttr}></progress></div>"
+  | .alert title staticText variant visibleKey =>
+    let pad := indentStr indent
+    let visAttr := match visibleKey with | some k => s!" data-bind-visible=\"{escapeHtml k}\"" | none => ""
+    s!"{pad}<div class=\"alert-box alert-{escapeHtml variant}\"{visAttr}><strong>{escapeHtml title}</strong><p>{escapeHtml staticText}</p></div>"
+  | .list ordered itemTemplate emptyText itemsKey =>
+    let pad := indentStr indent
+    let keyAttr := match itemsKey with | some k => s!" data-bind-list=\"{escapeHtml k}\"" | none => ""
+    let tag := if ordered then "ol" else "ul"
+    s!"{pad}<{tag} class=\"data-list\"{keyAttr} data-template=\"{escapeHtml itemTemplate}\" data-empty=\"{escapeHtml emptyText}\"></{tag}>"
+  | .table headers keys emptyText rowsKey =>
+    let pad := indentStr indent
+    let keyAttr := match rowsKey with | some k => s!" data-bind-table=\"{escapeHtml k}\"" | none => ""
+    let ths := String.intercalate "" (headers.map fun h => s!"<th>{escapeHtml h}</th>")
+    let keysCsv := String.intercalate "," keys
+    s!"{pad}<table class=\"data-table\"{keyAttr} data-cols=\"{escapeHtml keysCsv}\" data-empty=\"{escapeHtml emptyText}\"><thead><tr>{ths}</tr></thead><tbody></tbody></table>"
+  | .subprogram name =>
+    let pad := indentStr indent
+    s!"{pad}<section class=\"subprogram-box\">Sub-Program: {escapeHtml name}</section>"
 
 def emitReactiveHtml (spec : ReactiveAppSpec) : String :=
   let markup := String.intercalate "\n" (spec.roots.map (renderReactiveMarkup 4))
@@ -149,7 +256,7 @@ def emitReactiveHtml (spec : ReactiveAppSpec) : String :=
     "  <style>",
     "    * { box-sizing: border-box; margin: 0; padding: 0; }",
     "    body { min-height: 100vh; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #0f172a; display: flex; align-items: center; justify-content: center; padding: 24px; }",
-    "    .app-root { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }",
+    "    .app-root { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 16px; }",
     "    .card-box { display: flex; gap: 12px; width: 100%; }",
     "    .layout-col { flex-direction: column; }",
     "    .layout-row { flex-direction: row; flex-wrap: wrap; align-items: center; }",
@@ -160,16 +267,18 @@ def emitReactiveHtml (spec : ReactiveAppSpec) : String :=
     "    .txt-p  { font-size: 14px; color: #334155; }",
     "    .badge { display: inline-flex; width: fit-content; padding: 5px 12px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-family: ui-monospace, monospace; font-size: 13px; font-weight: 600; }",
     "    .field-row { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: #475569; }",
-    "    .field-row input { padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; }",
-    "    .field-row input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }",
+    "    .field-row input, .field-row select, .field-row textarea { padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; background: #fff; }",
     "    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #334155; cursor: pointer; }",
-    "    .btn { padding: 10px 14px; border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease; }",
+    "    .btn { padding: 10px 14px; border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; border: 1px solid transparent; }",
     "    .btn-primary { background: #2563eb; color: #fff; }",
-    "    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }",
     "    .btn-secondary { background: #f1f5f9; color: #1e293b; border-color: #cbd5e1; }",
-    "    .btn-secondary:hover:not(:disabled) { background: #e2e8f0; }",
     "    .btn-danger { background: #e11d48; color: #fff; }",
     "    .btn:disabled { opacity: 0.45; cursor: not-allowed; }",
+    "    .alert-box { padding: 10px 12px; border-radius: 8px; font-size: 13px; border: 1px solid #bfdbfe; background: #eff6ff; color: #1e3a8a; }",
+    "    .alert-warning { border-color: #fde68a; background: #fffbeb; color: #92400e; }",
+    "    .data-list { list-style-position: inside; display: flex; flex-direction: column; gap: 6px; }",
+    "    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }",
+    "    .data-table th, .data-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #e2e8f0; }",
     "    .inv-bar { background: #1e293b; color: #a7f3d0; border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; font-family: ui-monospace, monospace; font-size: 11.5px; }",
     "    .inv-bar.violated { background: rgba(244, 63, 94, 0.16); color: #fecdd3; border-color: rgba(244, 63, 94, 0.55); }",
     "  </style>",
@@ -213,6 +322,30 @@ def emitReactiveHtml (spec : ReactiveAppSpec) : String :=
     "      document.querySelectorAll('[data-bind-disabled]').forEach(el => {",
     "        el.disabled = Boolean(env[el.getAttribute('data-bind-disabled')]);",
     "      });",
+    "      document.querySelectorAll('[data-bind-visible]').forEach(el => {",
+    "        const raw = Boolean(env[el.getAttribute('data-bind-visible')]);",
+    "        const show = el.getAttribute('data-invert') === 'true' ? !raw : raw;",
+    "        el.style.display = show ? '' : 'none';",
+    "      });",
+    "      document.querySelectorAll('[data-bind-progress]').forEach(el => {",
+    "        const vk = el.getAttribute('data-bind-progress');",
+    "        const mk = el.getAttribute('data-bind-max');",
+    "        el.max = Math.max(1, Number(mk ? env[mk] : el.getAttribute('data-static-max')) || 100);",
+    "        el.value = Math.max(0, Number(env[vk]) || 0);",
+    "      });",
+    "      document.querySelectorAll('[data-bind-list]').forEach(el => {",
+    "        const rows = Array.isArray(env[el.getAttribute('data-bind-list')]) ? env[el.getAttribute('data-bind-list')] : [];",
+    "        const tpl = el.getAttribute('data-template') || '{title}';",
+    "        el.innerHTML = '';",
+    "        if (!rows.length) { const li = document.createElement('li'); li.textContent = el.getAttribute('data-empty') || 'Empty'; el.appendChild(li); return; }",
+    "        rows.forEach(r => { const li = document.createElement('li'); li.textContent = tpl.replace(/\\{(\\w+)\\}/g, (_, k) => String(r[k] ?? '')); el.appendChild(li); });",
+    "      });",
+    "      document.querySelectorAll('[data-bind-table]').forEach(el => {",
+    "        const rows = Array.isArray(env[el.getAttribute('data-bind-table')]) ? env[el.getAttribute('data-bind-table')] : [];",
+    "        const cols = (el.getAttribute('data-cols') || '').split(',').filter(Boolean);",
+    "        const tbody = el.querySelector('tbody'); if (!tbody) return; tbody.innerHTML = '';",
+    "        rows.forEach(r => { const tr = document.createElement('tr'); cols.forEach(c => { const td = document.createElement('td'); td.textContent = String(r[c] ?? ''); tr.appendChild(td); }); tbody.appendChild(tr); });",
+    "      });",
     "      document.querySelectorAll('[data-bind-input]').forEach(el => {",
     "        const key = el.getAttribute('data-bind-input');",
     "        if (el.type === 'checkbox') el.checked = Boolean(state[key]);",
@@ -237,7 +370,7 @@ def emitReactiveHtml (spec : ReactiveAppSpec) : String :=
     "        else state[key] = inp.value;",
     "        render();",
     "      };",
-    "      inp.addEventListener(inp.type === 'checkbox' ? 'change' : 'input', handler);",
+    "      inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', handler);",
     "    });",
     "    render();",
     "  </script>",

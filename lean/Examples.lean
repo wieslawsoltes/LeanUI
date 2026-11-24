@@ -1,3 +1,5 @@
 import Examples.BoundedCounter
 import Examples.CartCalculator
 import Examples.ValidatedForm
+import Examples.TaskManager
+import Examples.InventoryDashboard

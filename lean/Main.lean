@@ -11,7 +11,9 @@ def main (args : List String) : IO Unit := do
   let specs : List ReactiveAppSpec := [
     BoundedCounter.reactiveSpec,
     CartCalculator.reactiveSpec,
-    ValidatedForm.reactiveSpec
+    ValidatedForm.reactiveSpec,
+    TaskManager.reactiveSpec,
+    InventoryDashboard.reactiveSpec
   ]
   for spec in specs do
     let html := CodeGen.emitReactiveHtml spec

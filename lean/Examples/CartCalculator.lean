@@ -20,7 +20,7 @@ def initState : ViewModel := {
   qty := 2
 }
 
-/-! ## Derived Computed Properties -/
+/-! ## Derived Computed Properties & Reusable Predicates -/
 def ViewModel.subtotal (s : ViewModel) : Nat :=
   (s.unitPrice * s.qty)
 
@@ -44,12 +44,12 @@ def Invariant (s : ViewModel) : Prop :=
   ((s.subtotal ≥ 0))
 
 theorem init_preserves_inv : Invariant initState := by
-  simp [initState, Invariant, ViewModel.subtotal]
+  simp [initState, Invariant]
 
 set_option linter.unusedVariables false in
 theorem step_preserves_inv (s : ViewModel) (a : Action) (h : Invariant s) :
     Invariant (update s a) := by
-  cases a <;> simp [update, Invariant, ViewModel.subtotal] at h ⊢
+  cases a <;> simp [update, Invariant] at h ⊢
   all_goals first | simp_all | omega | (simp [Nat.max_def] at h ⊢; split <;> omega)
 
 /-! ## Declarative Typed View Specification -/
