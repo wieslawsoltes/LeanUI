@@ -1,0 +1,29 @@
+import { generateLeanSpec, generateStandaloneHtml, highlightHtmlLine, highlightLeanLine } from '@leanui/codegen';
+import { sanitizeIdent } from '@leanui/core';
+import { toSpecGraph, type StudioState } from '../state.js';
+import { getRequiredEl } from './dom.js';
+
+function renderCodeLines(containerEl: HTMLElement, code: string, mode: 'lean' | 'html'): void {
+  const lines = code.split('\n');
+  const html = lines
+    .map((line, i) => {
+      const highlighted = mode === 'lean' ? highlightLeanLine(line) : highlightHtmlLine(line);
+      return `<div class="code-line"><span class="line-num">${i + 1}</span><span class="line-code">${highlighted || ' '}</span></div>`;
+    })
+    .join('');
+  containerEl.innerHTML = html;
+}
+
+export function renderCodePanels(state: StudioState): void {
+  const graph = toSpecGraph(state);
+  state.generatedLean = generateLeanSpec(graph, { importLeanUI: true });
+  state.generatedHtml = generateStandaloneHtml(graph);
+
+  const appName = sanitizeIdent(state.appTitle || 'GeneratedApp', 'GeneratedApp');
+  getRequiredEl('leanFileName').textContent = `${appName}.lean`;
+  getRequiredEl('htmlFileName').textContent = `${appName}.html`;
+  getRequiredEl('previewUrlLabel').textContent = `leanui://${appName}.html`;
+
+  renderCodeLines(getRequiredEl('leanCodeOutput'), state.generatedLean, 'lean');
+  renderCodeLines(getRequiredEl('htmlCodeOutput'), state.generatedHtml, 'html');
+}
