@@ -1,0 +1,80 @@
+:root {
+  --bg-950: #020617;
+  --bg-900: #0f172a;
+  --bg-850: #131c31;
+  --bg-800: #1e293b;
+  --bg-750: #273549;
+  --border: #1e293b;
+  --border-strong: #334155;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  /* Scrollbar Tokens (WCAG 1.4.11 >= 3:1 contrast against dark track) */
+  --scrollbar-thumb: #64748b;
+  --scrollbar-track: #0f172a;
+
+  /* Category Accent Palette */
+  --accent-state: #3b82f6;
+  --accent-state-bg: rgba(59, 130, 246, 0.14);
+  --accent-computed: #8b5cf6;
+  --accent-computed-bg: rgba(139, 92, 246, 0.14);
+  --accent-action: #f59e0b;
+  --accent-action-bg: rgba(245, 158, 11, 0.14);
+  --accent-invariant: #10b981;
+  --accent-invariant-bg: rgba(16, 185, 129, 0.14);
+  --accent-view: #06b6d4;
+  --accent-view-bg: rgba(6, 182, 212, 0.14);
+  --accent-error: #f43f5e;
+  --accent-error-bg: rgba(244, 63, 94, 0.14);
+  --accent-warn: #eab308;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 12px 28px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(148, 163, 184, 0.1);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--bg-950);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Standard Scrollbar Styling */
+.scroller {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+/* Legacy fallback for browsers without scrollbar-color */
+@supports not (scrollbar-color: auto) {
+  .scroller {
+    scrollbar-width: auto;
+  }
+  .scroller::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scroller::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  .scroller::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 99px;
+  }
+}

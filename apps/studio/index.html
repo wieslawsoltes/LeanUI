@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LeanUI Studio — Lean 4 Spec-Driven UI Builder</title>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP TOOLBAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">LeanUI Studio</div>
+          <div class="brand-subtitle">Lean 4 Spec-Driven UI Builder</div>
+        </div>
+      </div>
+
+      <div class="toolbar-controls">
+        <div class="control-group">
+          <select id="presetSelect" class="toolbar-select" title="Load Pre-Wired Specification Preset" aria-label="Load Specification Preset">
+            <option value="counter">Preset: Bounded Counter</option>
+            <option value="cart">Preset: Cart Calculator</option>
+            <option value="form">Preset: Validated Form</option>
+          </select>
+
+          <div class="dropdown-wrap">
+            <button id="quickAddBtn" class="btn btn-primary" type="button" aria-haspopup="menu" aria-expanded="false">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              Add Node
+            </button>
+            <div id="quickAddMenu" class="dropdown-menu" role="menu">
+              <div class="dropdown-heading">ViewModel Layer (Lean 4)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="state"><span class="dot" style="background:var(--accent-state)"></span>State Field</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="computed"><span class="dot" style="background:var(--accent-computed)"></span>Computed Prop</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="action"><span class="dot" style="background:var(--accent-action)"></span>Action Reducer</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="invariant"><span class="dot" style="background:var(--accent-invariant)"></span>Invariant Theorem</button>
+              <div class="dropdown-heading">View Layer (HTML)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="container"><span class="dot" style="background:var(--accent-view)"></span>Container</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="text"><span class="dot" style="background:var(--accent-view)"></span>Text / Heading</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="input"><span class="dot" style="background:var(--accent-view)"></span>Input Control</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="button"><span class="dot" style="background:var(--accent-view)"></span>Button</button>
+            </div>
+          </div>
+
+          <button id="autoLayoutBtn" class="btn" type="button" title="Arrange nodes cleanly by architectural layer">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            Auto-Layout
+          </button>
+        </div>
+
+        <div class="control-group">
+          <button id="exportLeanBtn" class="btn btn-emerald" type="button" title="Download Lean 4 formal specification (.lean)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Export .lean
+          </button>
+          <button id="exportHtmlBtn" class="btn btn-cyan" type="button" title="Download standalone runnable HTML application (.html)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Export .html
+          </button>
+        </div>
+
+        <button id="verifyStatusPill" class="verify-pill ok" type="button" title="Click to toggle Verification Console">
+          <span id="verifyPillText">✓ Verified (0 errors)</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 3-COLUMN WORKSPACE -->
+    <div class="workspace">
+      <!-- 1. LEFT SIDEBAR: Node Palette + Context-Sensitive Inspector -->
+      <aside class="left-sidebar">
+        <div class="sidebar-section palette-section scroller">
+          <div class="section-header">
+            <span class="section-title">Node Palette</span>
+            <span style="font-size:10px;color:var(--text-muted)">Click to add</span>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">ViewModel Layer (Lean 4)</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="state"><span class="badge-dot" style="background:var(--accent-state)"></span>State Field</button>
+              <button type="button" class="palette-btn" data-add-kind="computed"><span class="badge-dot" style="background:var(--accent-computed)"></span>Computed</button>
+              <button type="button" class="palette-btn" data-add-kind="action"><span class="badge-dot" style="background:var(--accent-action)"></span>Action</button>
+              <button type="button" class="palette-btn" data-add-kind="invariant"><span class="badge-dot" style="background:var(--accent-invariant)"></span>Invariant</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">View Layer (HTML)</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="container"><span class="badge-dot" style="background:var(--accent-view)"></span>Container</button>
+              <button type="button" class="palette-btn" data-add-kind="text"><span class="badge-dot" style="background:var(--accent-view)"></span>Text / Hx</button>
+              <button type="button" class="palette-btn" data-add-kind="input"><span class="badge-dot" style="background:var(--accent-view)"></span>Input</button>
+              <button type="button" class="palette-btn" data-add-kind="button"><span class="badge-dot" style="background:var(--accent-view)"></span>Button</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar-section inspector-section scroller" id="inspectorPanel"></div>
+      </aside>
+
+      <!-- 2. CENTER COLUMN: Graph Canvas + Collapsible Verification Console -->
+      <main class="center-col">
+        <div class="canvas-viewport" id="canvasViewport">
+          <div class="canvas-hud-top">
+            <div class="hud-chip" id="canvasHintChip">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+              <span id="canvasHintText">Click a port to wire • Click an edge to remove • Drag canvas to pan</span>
+            </div>
+          </div>
+
+          <div class="canvas-world" id="canvasWorld">
+            <svg class="edges-svg" id="edgesSvg">
+              <g id="edgesLayer"></g>
+              <path id="wirePreview" class="wire-preview" d="" style="display:none;"></path>
+            </svg>
+            <div class="nodes-layer" id="nodesLayer"></div>
+          </div>
+
+          <div class="canvas-hud-bottom">
+            <button type="button" class="hud-btn" id="zoomOutBtn" title="Zoom Out">−</button>
+            <button type="button" class="hud-btn" id="zoomResetBtn" title="Reset Zoom">100%</button>
+            <button type="button" class="hud-btn" id="zoomInBtn" title="Zoom In">+</button>
+            <button type="button" class="hud-btn" id="fitViewBtn" title="Fit Graph to Screen">Fit</button>
+          </div>
+        </div>
+
+        <!-- Bottom Verification Console -->
+        <section class="console-panel" id="consolePanel">
+          <div class="console-header" id="consoleHeader">
+            <div class="console-title-group">
+              <svg id="consoleChevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              <span>Lean 4 Static Verification Console</span>
+            </div>
+            <div class="diag-counts" id="diagCounts">
+              <span class="count-ok">✓ 0 errors</span>
+            </div>
+          </div>
+          <div class="console-body scroller" id="consoleBody"></div>
+        </section>
+      </main>
+
+      <!-- Vertical Resizer -->
+      <div class="resizer-v" id="rightResizer" title="Drag to resize right panel"></div>
+
+      <!-- 3. RIGHT PANEL: Tabbed Preview, Lean 4 Spec, Generated HTML -->
+      <aside class="right-panel" id="rightPanel">
+        <div class="tabs-bar">
+          <div class="tab-buttons" role="tablist">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="preview">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              WYSIWYG Preview
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lean">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              Lean 4 Spec (.lean)
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="html">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              Generated HTML
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: WYSIWYG Preview + Runtime Monitor -->
+        <div class="tab-content active" id="tab-preview">
+          <div class="preview-stage scroller">
+            <div class="preview-browser-frame">
+              <div class="preview-browser-bar">
+                <div class="browser-dots" aria-hidden="true">
+                  <span style="background:#ef4444"></span>
+                  <span style="background:#f59e0b"></span>
+                  <span style="background:#10b981"></span>
+                </div>
+                <div class="preview-url" id="previewUrlLabel">leanui://BoundedCounter.html</div>
+                <button type="button" class="btn btn-sm" id="resetRuntimeBtn" title="Reset live preview state to initState">Reset State</button>
+              </div>
+              <div class="preview-mount" id="previewMount"></div>
+            </div>
+          </div>
+
+          <div class="runtime-monitor scroller">
+            <div class="monitor-header">
+              <div class="monitor-title">
+                <span class="pulse-dot" id="runtimePulseDot"></span>
+                Runtime State &amp; Lean Invariant Monitor
+              </div>
+              <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted)" id="runtimeStepCounter">step #0</span>
+            </div>
+            <div class="monitor-grid" id="runtimeStateGrid"></div>
+            <div class="monitor-grid" id="runtimeInvGrid"></div>
+            <div class="action-log">
+              <span id="lastActionText">initState loaded</span>
+              <span>Reducer: LeanUI.update</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Lean 4 Spec -->
+        <div class="tab-content" id="tab-lean">
+          <div class="code-toolbar">
+            <span class="code-filename">
+              <span class="dot" style="background:var(--accent-invariant)"></span>
+              <span id="leanFileName">BoundedCounter.lean</span>
+            </span>
+            <span class="copy-wrap">
+              <button class="btn btn-sm btn-emerald copy-btn" id="copyLeanBtn" type="button" command="--copy" commandfor="leanCodeOutput">Copy Lean 4</button>
+              <span class="copy-status" role="status"></span>
+            </span>
+          </div>
+          <div class="code-scroll scroller">
+            <pre class="code-pre" id="leanCodeOutput" tabindex="0"></pre>
+          </div>
+        </div>
+
+        <!-- TAB 3: Generated HTML -->
+        <div class="tab-content" id="tab-html">
+          <div class="code-toolbar">
+            <span class="code-filename">
+              <span class="dot" style="background:var(--accent-view)"></span>
+              <span id="htmlFileName">BoundedCounter.html</span>
+            </span>
+            <span class="copy-wrap">
+              <button class="btn btn-sm btn-cyan copy-btn" id="copyHtmlBtn" type="button" command="--copy" commandfor="htmlCodeOutput">Copy HTML</button>
+              <span class="copy-status" role="status"></span>
+            </span>
+          </div>
+          <div class="code-scroll scroller">
+            <pre class="code-pre" id="htmlCodeOutput" tabindex="0"></pre>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
