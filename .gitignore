@@ -18,6 +18,9 @@ npm-debug.log*
 *.o
 lake-packages/
 
+# Lean 4 WASM runtime assets (fetched on demand / in CI via npm run fetch:lean-wasm)
+apps/studio/public/lean-wasm/
+
 # OS & Editor
 .DS_Store
 .vscode/
