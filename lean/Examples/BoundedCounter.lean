@@ -45,8 +45,8 @@ theorem init_preserves_inv : Invariant initState := by
 set_option linter.unusedVariables false in
 theorem step_preserves_inv (s : ViewModel) (a : Action) (h : Invariant s) :
     Invariant (update s a) := by
-  cases a <;> simp [update, Invariant, Nat.min_def] at h ⊢
-  all_goals first | simp_all | omega | (split <;> omega)
+  cases a <;> simp [update, Invariant] at h ⊢
+  all_goals first | simp_all | omega | (simp [Nat.min_def] at h ⊢; split <;> omega)
 
 /-! ## Declarative Typed View Specification -/
 def rootView : VNode ViewModel Action :=

@@ -87,12 +87,36 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   lines.push(``);
 
   if (!importLeanUI) {
-    lines.push(`/-! ## 1. Core Typed View AST & CodeGen Primitives -/`);
+    lines.push(`/-! ## Core Typed View AST & Formal UISpec (Self-Contained for Browser WASM) -/`);
     lines.push(`inductive VNode (S A : Type) where`);
     lines.push(`  | container (tag : String) (layout : String) (children : List (VNode S A))`);
     lines.push(`  | text      (tag : String) (render : S → String)`);
     lines.push(`  | input     (kind : String) (label : String) (value : S → String) (onChange : String → Option A)`);
     lines.push(`  | button    (label : String) (disabled : S → Bool) (onClick : Option A)`);
+    lines.push(``);
+    lines.push(`structure UISpec (S A : Type) where`);
+    lines.push(`  title     : String`);
+    lines.push(`  initState : S`);
+    lines.push(`  update    : S → A → S`);
+    lines.push(`  invariant : S → Prop`);
+    lines.push(`  init_ok   : invariant initState`);
+    lines.push(`  step_ok   : ∀ (s : S) (a : A), invariant s → invariant (update s a)`);
+    lines.push(`  view      : VNode S A`);
+    lines.push(``);
+    lines.push(`def UISpec.runActions {S A : Type} (spec : UISpec S A) (s : S) : List A → S`);
+    lines.push(`  | []      => s`);
+    lines.push(`  | a :: as => spec.runActions (spec.update s a) as`);
+    lines.push(``);
+    lines.push(`theorem UISpec.runActions_preserves_inv {S A : Type} (spec : UISpec S A)`);
+    lines.push(`    (actions : List A) (s : S) (h : spec.invariant s) :`);
+    lines.push(`    spec.invariant (spec.runActions s actions) := by`);
+    lines.push(`  induction actions generalizing s with`);
+    lines.push(`  | nil => exact h`);
+    lines.push(`  | cons a as ih => exact ih (spec.update s a) (spec.step_ok s a h)`);
+    lines.push(``);
+    lines.push(`theorem UISpec.reachable_preserves_inv {S A : Type} (spec : UISpec S A) (actions : List A) :`);
+    lines.push(`    spec.invariant (spec.runActions spec.initState actions) :=`);
+    lines.push(`  spec.runActions_preserves_inv actions spec.initState spec.init_ok`);
     lines.push(``);
   }
 
@@ -229,24 +253,16 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
     .filter((c) => referencedComputeds.has(c.name))
     .map((c) => `ViewModel.${sanitizeIdent(c.name)}`);
 
-  const allProofText = `${invText}\n${updateText}\n${emittedComputedBodies.join('\n')}`;
-  const usesBoolAnd = allProofText.includes('&&');
-  const usesBoolOr = allProofText.includes('||');
   const usesPropOr = invText.includes('∨');
   const usesNatMin = updateText.includes('Nat.min');
   const usesNatMax = updateText.includes('Nat.max');
+  const minMaxLemmas = [...(usesNatMin ? ['Nat.min_def'] : []), ...(usesNatMax ? ['Nat.max_def'] : [])];
 
   lines.push(`theorem init_preserves_inv : Invariant initState := by`);
   if (invariants.length === 0) {
     lines.push(`  trivial`);
   } else {
-    const initUnfolds = [
-      'initState',
-      'Invariant',
-      ...computedUnfolds,
-      ...(usesBoolAnd ? ['Bool.and_eq_true'] : []),
-      ...(usesBoolOr ? ['Bool.or_eq_true'] : [])
-    ];
+    const initUnfolds = ['initState', 'Invariant', ...computedUnfolds];
     lines.push(`  simp [${initUnfolds.join(', ')}]`);
   }
   lines.push(``);
@@ -261,14 +277,14 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
       'update',
       'Invariant',
       ...computedUnfolds,
-      ...(usesBoolAnd ? ['Bool.and_eq_true'] : []),
-      ...(usesBoolOr ? ['Bool.or_eq_true'] : []),
-      ...(usesPropOr ? ['Classical.or_iff_not_imp_left'] : []),
-      ...(usesNatMin ? ['Nat.min_def'] : []),
-      ...(usesNatMax ? ['Nat.max_def'] : [])
+      ...(usesPropOr ? ['Classical.or_iff_not_imp_left'] : [])
     ];
     lines.push(`  cases a <;> simp [${stepUnfolds.join(', ')}] at h ⊢`);
-    lines.push(`  all_goals first | simp_all | omega | (split <;> omega)`);
+    if (minMaxLemmas.length > 0) {
+      lines.push(`  all_goals first | simp_all | omega | (simp [${minMaxLemmas.join(', ')}] at h ⊢; split <;> omega)`);
+    } else {
+      lines.push(`  all_goals first | simp_all | omega | (split <;> omega)`);
+    }
   }
   lines.push(``);
 
@@ -344,16 +360,17 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   }
   lines.push(``);
 
+  lines.push(`def uiSpec : UISpec ViewModel Action where`);
+  lines.push(`  title := ${JSON.stringify(appName)}`);
+  lines.push(`  initState := initState`);
+  lines.push(`  update := update`);
+  lines.push(`  invariant := Invariant`);
+  lines.push(`  init_ok := init_preserves_inv`);
+  lines.push(`  step_ok := step_preserves_inv`);
+  lines.push(`  view := rootView`);
+  lines.push(``);
+
   if (importLeanUI) {
-    lines.push(`def uiSpec : UISpec ViewModel Action where`);
-    lines.push(`  title := ${JSON.stringify(appName)}`);
-    lines.push(`  initState := initState`);
-    lines.push(`  update := update`);
-    lines.push(`  invariant := Invariant`);
-    lines.push(`  init_ok := init_preserves_inv`);
-    lines.push(`  step_ok := step_preserves_inv`);
-    lines.push(`  view := rootView`);
-    lines.push(``);
 
     const leanTypeCtor = (t: LeanType): string => {
       if (t === 'Nat') return '.nat';
@@ -464,8 +481,13 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
     lines.push(``);
   }
 
-  lines.push(`/-! ## Verified HTML Code Generation Entry Point -/`);
-  lines.push(`#eval CodeGen.emitHtmlDocument ${JSON.stringify(appName)} initState rootView`);
+  if (importLeanUI) {
+    lines.push(`/-! ## Verified HTML Code Generation Entry Point -/`);
+    lines.push(`#eval CodeGen.emitHtmlDocument ${JSON.stringify(appName)} initState rootView`);
+  } else {
+    lines.push(`/-! ## Reachability Invariant Certificate -/`);
+    lines.push(`#check uiSpec.reachable_preserves_inv`);
+  }
   lines.push(``);
   lines.push(`end ${appName}`);
   lines.push(``);

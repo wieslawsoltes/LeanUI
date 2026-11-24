@@ -45,12 +45,12 @@ def Invariant (s : ViewModel) : Prop :=
   ((¬(s.canSubmit = true) ∨ (s.username.length ≥ 3)))
 
 theorem init_preserves_inv : Invariant initState := by
-  simp [initState, Invariant, ViewModel.canSubmit, Bool.and_eq_true]
+  simp [initState, Invariant, ViewModel.canSubmit]
 
 set_option linter.unusedVariables false in
 theorem step_preserves_inv (s : ViewModel) (a : Action) (h : Invariant s) :
     Invariant (update s a) := by
-  cases a <;> simp [update, Invariant, ViewModel.canSubmit, Bool.and_eq_true, Classical.or_iff_not_imp_left] at h ⊢
+  cases a <;> simp [update, Invariant, ViewModel.canSubmit, Classical.or_iff_not_imp_left] at h ⊢
   all_goals first | simp_all | omega | (split <;> omega)
 
 /-! ## Declarative Typed View Specification -/
