@@ -4,7 +4,9 @@ import './styles/canvas.css';
 import './styles/panels.css';
 import './styles/preview.css';
 import './styles/dialogs.css';
+import './styles/ide-dock.css';
 
+import { generateSolutionLakefile } from '@leanui/codegen';
 import {
   PRESETS,
   alignNodes,
@@ -18,15 +20,22 @@ import {
   duplicateSelection as duplicateSelectionOp,
   escapeHtml,
   extractSelectionToSubProgram,
+  findModuleInSolution,
+  getAllModules,
   getNodeById,
+  getNodePorts,
+  isPortCompatible,
   pasteClipboard as pasteClipboardOp,
   sanitizeIdent,
+  spliceRerouteOnEdge,
+  uid,
   type AlignmentKind,
+  type LeanUISolution,
   type NodeKind,
   type PresetKey,
   type SpecGraph
 } from '@leanui/core';
-import { verifyGraph } from '@leanui/verifier';
+import { verifyGraph, verifySolution } from '@leanui/verifier';
 import {
   applySnapshot,
   captureSnapshot,
@@ -34,6 +43,7 @@ import {
   createStudioState,
   getPrimarySelectedNodeId,
   pushHistory,
+  syncActiveModuleToSolution,
   syncActiveSubProgramBack,
   syncRuntimeStateSchema,
   toSpecGraph,
@@ -49,6 +59,7 @@ import {
 } from './ui/canvas.js';
 import { renderCodePanels } from './ui/code-panels.js';
 import { renderVerificationUI } from './ui/console.js';
+import { DockManager, type DockPresetKey } from './ui/dock-manager.js';
 import { bindCopyCommands, downloadFile, getRequiredEl, showToast } from './ui/dom.js';
 import { renderInspector } from './ui/inspector.js';
 import {
@@ -59,10 +70,14 @@ import {
 } from './ui/lean-bridge.js';
 import { LogicEditorController } from './ui/logic-editor.js';
 import { renderPreviewStructure, updatePreviewBindings } from './ui/preview.js';
+import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { initSearchDialog, initTemplatesDialog } from './ui/templates-dialog.js';
+import { renderWorkflowView } from './ui/workflow-view.js';
 
 const state = createStudioState();
 let logicEditor: LogicEditorController;
+let dockManager: DockManager;
+let solutionExplorer: SolutionExplorerController;
 
 const callbacks: StudioCallbacks = {
   refreshAll,
@@ -83,7 +98,16 @@ const callbacks: StudioCallbacks = {
   enterSubProgram,
   navigateBreadcrumb,
   openContextMenu,
+  openQuickWirePicker,
+  spliceReroute,
+  jumpToPortalPeer,
   addNodeAt,
+  openModuleTab,
+  closeTab,
+  switchTab,
+  openWorkflowTab,
+  loadSolution,
+  verifyEntireSolution,
   recordHistory: () => {
     pushHistory(state);
     updateHistoryButtons();
@@ -106,9 +130,47 @@ function syncAppTitleInput(): void {
   }
 }
 
+function renderDocumentTabs(): void {
+  const list = getRequiredEl('docTabsList');
+  list.innerHTML = state.openTabs
+    .map((tab) => {
+      const isActive = tab.id === state.activeTabId;
+      const ico = tab.kind === 'workflow' ? '⇄' : '◈';
+      const dot = tab.projectColor ? `<span class="doc-tab-dot" style="background:${escapeHtml(tab.projectColor)}"></span>` : '';
+      return `<div class="doc-tab${isActive ? ' active' : ''}" role="tab" aria-selected="${isActive}" data-doc-tab="${escapeHtml(tab.id)}" title="${escapeHtml(tab.title)}">
+        ${dot}<span class="doc-tab-ico">${ico}</span>
+        <span class="doc-tab-title">${escapeHtml(tab.title)}</span>
+        ${state.openTabs.length > 1 ? `<button type="button" class="doc-tab-close" data-close-tab="${escapeHtml(tab.id)}" aria-label="Close tab">×</button>` : ''}
+      </div>`;
+    })
+    .join('');
+
+  list.querySelectorAll<HTMLElement>('[data-doc-tab]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-close-tab]')) return;
+      switchTab(el.dataset.docTab!);
+    });
+  });
+  list.querySelectorAll<HTMLButtonElement>('[data-close-tab]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeTab(btn.dataset.closeTab!);
+    });
+  });
+
+  const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
+  const isWorkflow = activeTab?.kind === 'workflow';
+  getRequiredEl('canvasViewport').hidden = isWorkflow;
+  getRequiredEl('workflowStage').hidden = !isWorkflow;
+  if (isWorkflow) {
+    renderWorkflowView(state, callbacks);
+  }
+}
+
 function renderBreadcrumbs(): void {
   const bar = getRequiredEl('breadcrumbBar');
-  if (state.navStack.length === 0) {
+  const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
+  if (state.navStack.length === 0 || activeTab?.kind === 'workflow') {
     bar.hidden = true;
     bar.innerHTML = '';
     return;
@@ -142,11 +204,23 @@ function renderBreadcrumbs(): void {
 function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } = {}): void {
   const { rebuildPreview = true, skipInspector = false } = opts;
   syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+
   const result = verifyGraph(state);
   state.diagnostics = result.diagnostics;
   state.invalidEdgeIds = result.invalidEdgeIds;
   state.invalidNodeIds = result.invalidNodeIds;
 
+  // Update incremental cache entry for the active module so Solution Explorer status stays live
+  if (state.activeModuleId) {
+    const found = findModuleInSolution(state.solution, state.activeModuleId);
+    if (found) {
+      state.solutionCache.set(found.module.id, { version: found.module.version ?? 1, result });
+      state.solutionVerification?.moduleResults.set(found.module.id, result);
+    }
+  }
+
+  renderDocumentTabs();
   renderBreadcrumbs();
   renderCodePanels(state);
   renderVerificationUI(state, callbacks);
@@ -154,8 +228,138 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   if (!skipInspector) renderInspector(state, callbacks);
   if (rebuildPreview) renderPreviewStructure(state, callbacks);
   else updatePreviewBindings(state, callbacks);
+  solutionExplorer?.render();
   syncAppTitleInput();
   updateHistoryButtons();
+}
+
+function verifyEntireSolution(): void {
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  const res = verifySolution(state.solution, state.solutionCache);
+  state.solutionVerification = res;
+  solutionExplorer?.render();
+  const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
+  if (activeTab?.kind === 'workflow') {
+    renderWorkflowView(state, callbacks);
+  }
+  showToast(
+    `Solution verified: ${res.verifiedModuleCount}/${res.totalModuleCount} modules OK (${res.errorCount} err, ${res.durationMs}ms)`
+  );
+}
+
+function openModuleTab(moduleId: string): void {
+  const found = findModuleInSolution(state.solution, moduleId);
+  if (!found) return;
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+
+  const tabId = `mod:${found.module.id}`;
+  if (!state.openTabs.some((t) => t.id === tabId)) {
+    state.openTabs.push({
+      id: tabId,
+      kind: 'module',
+      moduleId: found.module.id,
+      title: found.module.name,
+      projectColor: found.project.color
+    });
+  }
+  state.activeTabId = tabId;
+  state.activeModuleId = found.module.id;
+  state.solution.activeModuleId = found.module.id;
+
+  // Sync preset dropdown if this is one of the built-in preset modules
+  const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
+  const presetMap: Record<string, PresetKey> = {
+    mod_counter: 'counter',
+    mod_cart: 'cart',
+    mod_form: 'form',
+    mod_tasks: 'tasks',
+    mod_inventory: 'inventory'
+  };
+  if (presetSel && presetMap[moduleId]) {
+    presetSel.value = presetMap[moduleId];
+    state.presetKey = presetMap[moduleId];
+  }
+
+  loadSpecGraph(found.module.graph, true);
+}
+
+function openWorkflowTab(): void {
+  const tabId = 'workflow:root';
+  if (!state.openTabs.some((t) => t.id === tabId)) {
+    state.openTabs.push({
+      id: tabId,
+      kind: 'workflow',
+      title: 'Solution Workflows'
+    });
+  }
+  state.activeTabId = tabId;
+  renderDocumentTabs();
+  renderBreadcrumbs();
+}
+
+function switchTab(tabId: string): void {
+  const tab = state.openTabs.find((t) => t.id === tabId);
+  if (!tab) return;
+  if (tab.kind === 'workflow') {
+    state.activeTabId = tab.id;
+    renderDocumentTabs();
+    renderBreadcrumbs();
+    return;
+  }
+  if (tab.moduleId) {
+    if (tab.moduleId === state.activeModuleId) {
+      state.activeTabId = tab.id;
+      renderDocumentTabs();
+      renderBreadcrumbs();
+      requestAnimationFrame(() => callbacks.renderEdges());
+    } else {
+      openModuleTab(tab.moduleId);
+    }
+  }
+}
+
+function closeTab(tabId: string): void {
+  const idx = state.openTabs.findIndex((t) => t.id === tabId);
+  if (idx === -1) return;
+  state.openTabs.splice(idx, 1);
+  if (state.openTabs.length === 0) {
+    const first = getAllModules(state.solution)[0];
+    if (first) openModuleTab(first.module.id);
+    else openWorkflowTab();
+    return;
+  }
+  if (state.activeTabId === tabId) {
+    const next = state.openTabs[Math.max(0, idx - 1)];
+    switchTab(next.id);
+  } else {
+    renderDocumentTabs();
+  }
+}
+
+function loadSolution(sln: LeanUISolution): void {
+  state.solution = sln;
+  state.solutionCache.clear();
+  state.openTabs = [];
+  state.workflowFilterProjectId = 'all';
+  state.explorerExpandedIds = new Set<string>();
+  if (sln.projects.length <= 5) {
+    sln.projects.forEach((p) => {
+      state.explorerExpandedIds.add(p.id);
+      p.modules.forEach((m) => state.explorerExpandedIds.add(`${p.id}::folder::${m.folder}`));
+    });
+  } else if (sln.projects[0]) {
+    state.explorerExpandedIds.add(sln.projects[0].id);
+    const firstFolder = sln.projects[0].modules[0]?.folder;
+    if (firstFolder) state.explorerExpandedIds.add(`${sln.projects[0].id}::folder::${firstFolder}`);
+  }
+
+  state.solutionVerification = verifySolution(sln, state.solutionCache);
+  const startModId = sln.activeModuleId || getAllModules(sln)[0]?.module.id;
+  if (startModId) openModuleTab(startModId);
+  else openWorkflowTab();
+  solutionExplorer?.render();
 }
 
 function undo(): void {
@@ -184,13 +388,8 @@ async function runRealLeanVerification(): Promise<void> {
   state.leanProof.progress =
     state.leanProof.backend === 'wasm' ? 'Booting Lean 4 WASM kernel…' : 'Running lake env lean…';
   state.leanProof.diagnostics = [];
+  dockManager.focusPanel('console');
   renderVerificationUI(state, callbacks);
-
-  const consolePanel = getRequiredEl('consolePanel');
-  if (consolePanel.classList.contains('collapsed')) {
-    consolePanel.classList.remove('collapsed');
-    getRequiredEl('consoleChevron').style.transform = 'rotate(0deg)';
-  }
 
   const res = await verifyWithLeanKernel({
     backend: state.leanProof.backend,
@@ -274,6 +473,33 @@ function deleteEdge(edgeId: string): void {
   state.edges = state.edges.filter((e) => e.id !== edgeId);
   if (state.selectedEdgeId === edgeId) state.selectedEdgeId = null;
   refreshAll({ rebuildPreview: true });
+}
+
+function spliceReroute(edgeId: string, worldX: number, worldY: number): void {
+  pushHistory(state);
+  const rer = spliceRerouteOnEdge(toSpecGraph(state), edgeId, worldX, worldY);
+  if (rer) {
+    state.selectedNodeIds = new Set([rer.id]);
+    refreshAll({ rebuildPreview: false });
+    showToast('Inserted Reroute waypoint on wire');
+  }
+}
+
+function jumpToPortalPeer(nodeId: string): void {
+  const node = getNodeById(state.nodes, nodeId);
+  if (!node || (node.kind !== 'portal_in' && node.kind !== 'portal_out')) return;
+  const peerKind = node.kind === 'portal_in' ? 'portal_out' : 'portal_in';
+  const peer = state.nodes.find((n) => n.kind === peerKind && n.channel === node.channel);
+  if (!peer) {
+    showToast(`No matching ${peerKind} found for channel '${node.channel}'`);
+    return;
+  }
+  const vp = getRequiredEl('canvasViewport').getBoundingClientRect();
+  state.panX = Math.round(vp.width / 2 - (peer.x + 112) * state.zoom);
+  state.panY = Math.round(vp.height / 2 - (peer.y + 64) * state.zoom);
+  applyCanvasTransform(state, callbacks);
+  selectNode(peer.id);
+  showToast(`Jumped to ${peer.name} (#${node.channel})`);
 }
 
 function copySelection(): void {
@@ -392,7 +618,7 @@ function enterSubProgram(nodeId: string): void {
   state.leanProof.diagnostics = [];
   syncRuntimeStateSchema(state, true);
   refreshAll({ rebuildPreview: true });
-  requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges));
+  requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
   showToast(`Entered Sub-Program: ${node.name}`);
 }
 
@@ -417,7 +643,7 @@ function navigateBreadcrumb(depthIndex: number): void {
   state.leanProof.status = 'idle';
   state.leanProof.diagnostics = [];
   syncRuntimeStateSchema(state, true);
-  applyCanvasTransform(state);
+  applyCanvasTransform(state, callbacks);
   refreshAll({ rebuildPreview: true });
   showToast(`Returned to ${state.appTitle}`);
 }
@@ -445,6 +671,106 @@ function addNodeAt(kind: NodeKind, worldPos?: { x: number; y: number }): void {
   showToast(`Added ${kind} node '${newNode.name}'`);
 }
 
+/** Smart Wire-to-Space Picker: shows compatible nodes for the active wire and auto-connects on click. */
+function openQuickWirePicker(clientX: number, clientY: number, worldPos: { x: number; y: number }): void {
+  const wire = state.wiring;
+  if (!wire) return;
+  const menu = getRequiredEl('canvasContextMenu');
+
+  const candidateKinds: NodeKind[] = [
+    'reroute',
+    'portal_out',
+    'portal_in',
+    'computed',
+    'predicate',
+    'action',
+    'invariant',
+    'text',
+    'input',
+    'button',
+    'conditional',
+    'alert',
+    'progress',
+    'list',
+    'table',
+    'container'
+  ];
+
+  const compatible: Array<{ kind: NodeKind; portId: string; label: string }> = [];
+  for (const kind of candidateKinds) {
+    const sample = createDefaultNode(kind, 1, 0, 0);
+    const ports = getNodePorts(sample);
+    if (wire.dir === 'out') {
+      const match = ports.inputs.find((p) => isPortCompatible({ portType: wire.portType }, p));
+      if (match) compatible.push({ kind, portId: match.id, label: `${kind} (.${match.id})` });
+    } else {
+      const targetNode = getNodeById(state.nodes, wire.nodeId);
+      const targetPort = targetNode ? getNodePorts(targetNode).inputs.find((p) => p.id === wire.portId) : null;
+      const match = ports.outputs.find((p) => isPortCompatible(p, targetPort));
+      if (match) compatible.push({ kind, portId: match.id, label: `${kind} (.${match.id})` });
+    }
+  }
+
+  menu.innerHTML = [
+    `<div class="ctx-heading">Smart Add &amp; Auto-Wire (${escapeHtml(wire.portType)})</div>`,
+    ...compatible
+      .slice(0, 12)
+      .map(
+        (c) =>
+          `<button type="button" class="ctx-item accent" data-wire-add="${c.kind}" data-wire-port="${c.portId}">+ ${escapeHtml(c.label)}</button>`
+      ),
+    `<div class="ctx-sep"></div>`,
+    `<button type="button" class="ctx-item danger" data-wire-cancel="1">Cancel Wiring (Esc)</button>`
+  ].join('');
+
+  const closePopover = () => {
+    try {
+      if (menu.matches(':popover-open')) menu.hidePopover();
+    } catch {
+      menu.style.display = 'none';
+    }
+  };
+
+  menu.querySelectorAll<HTMLButtonElement>('[data-wire-add]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      closePopover();
+      const kind = btn.dataset.wireAdd as NodeKind;
+      const targetPort = btn.dataset.wirePort!;
+      const startWire = state.wiring;
+      cancelWiring(state, callbacks);
+      if (!startWire) return;
+
+      pushHistory(state);
+      const count = state.nodes.filter((n) => n.kind === kind).length + 1;
+      const created = createDefaultNode(kind, count, worldPos.x, worldPos.y);
+      state.nodes.push(created);
+      state.edges.push(
+        startWire.dir === 'out'
+          ? { id: uid('edge'), fromNode: startWire.nodeId, fromPort: startWire.portId, toNode: created.id, toPort: targetPort }
+          : { id: uid('edge'), fromNode: created.id, fromPort: targetPort, toNode: startWire.nodeId, toPort: startWire.portId }
+      );
+      state.selectedNodeIds = new Set([created.id]);
+      syncRuntimeStateSchema(state, false);
+      refreshAll({ rebuildPreview: true });
+      showToast(`Created & wired ${kind} '${created.name}'`);
+    });
+  });
+
+  menu.querySelector<HTMLButtonElement>('[data-wire-cancel]')?.addEventListener('click', () => {
+    closePopover();
+    cancelWiring(state, callbacks);
+  });
+
+  try {
+    menu.showPopover();
+  } catch {
+    menu.style.display = 'block';
+  }
+  const rect = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - rect.width - 8, clientX))}px`;
+  menu.style.top = `${Math.max(8, Math.min(window.innerHeight - rect.height - 8, clientY))}px`;
+}
+
 function openContextMenu(clientX: number, clientY: number, targetNodeId?: string | null): void {
   const menu = getRequiredEl('canvasContextMenu');
   const vpRect = getRequiredEl('canvasViewport').getBoundingClientRect();
@@ -453,10 +779,13 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
     y: (clientY - vpRect.top - state.panY) / state.zoom
   };
 
-  const targetNode = targetNodeId ? getNodeById(state.nodes, targetNodeId) : getNodeById(state.nodes, getPrimarySelectedNodeId(state));
+  const targetNode = targetNodeId
+    ? getNodeById(state.nodes, targetNodeId)
+    : getNodeById(state.nodes, getPrimarySelectedNodeId(state));
   const hasSel = state.selectedNodeIds.size > 0;
   const isLogic = targetNode && ['computed', 'predicate', 'invariant', 'action'].includes(targetNode.kind);
   const isSub = targetNode && targetNode.kind === 'subprogram';
+  const isModRef = targetNode && targetNode.kind === 'module_ref' && targetNode.targetModuleId;
 
   const items: string[] = [];
   if (isLogic && targetNode) {
@@ -465,7 +794,11 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
   if (isSub && targetNode) {
     items.push(`<button type="button" class="ctx-item accent" data-ctx="sub">↗ Open Sub-Program</button>`);
   }
+  if (isModRef && targetNode && targetNode.kind === 'module_ref') {
+    items.push(`<button type="button" class="ctx-item accent" data-ctx="openref">↗ Open '${escapeHtml(targetNode.targetModuleName)}'</button>`);
+  }
   if (hasSel) {
+    items.push(`<button type="button" class="ctx-item" data-ctx="inspect">⚙ Inspect Properties</button>`);
     items.push(`<button type="button" class="ctx-item" data-ctx="dup">Duplicate <span class="ctx-kbd">⌘D</span></button>`);
     items.push(`<button type="button" class="ctx-item" data-ctx="copy">Copy <span class="ctx-kbd">⌘C</span></button>`);
     items.push(`<button type="button" class="ctx-item" data-ctx="cut">Cut <span class="ctx-kbd">⌘X</span></button>`);
@@ -483,7 +816,10 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
     ['state', 'State Field'],
     ['collection', 'Collection (List)'],
     ['predicate', 'Predicate'],
-    ['action', 'Action'],
+    ['module_ref', 'Module Ref (Cross-Graph)'],
+    ['reroute', 'Reroute Waypoint'],
+    ['portal_out', 'Portal Out (Wireless)'],
+    ['portal_in', 'Portal In (Wireless)'],
     ['list', 'List View'],
     ['table', 'Data Table'],
     ['group', 'Group Frame']
@@ -515,6 +851,14 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
           break;
         case 'sub':
           if (targetNode) enterSubProgram(targetNode.id);
+          break;
+        case 'openref':
+          if (targetNode && targetNode.kind === 'module_ref' && targetNode.targetModuleId) {
+            openModuleTab(targetNode.targetModuleId);
+          }
+          break;
+        case 'inspect':
+          dockManager.focusPanel('inspector');
           break;
         case 'dup':
           duplicateSelection();
@@ -551,17 +895,14 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
     });
   });
 
-  // Show via native Popover API with viewport-clamped coordinates
   try {
     menu.showPopover();
   } catch {
     menu.style.display = 'block';
   }
   const rect = menu.getBoundingClientRect();
-  const left = Math.max(8, Math.min(window.innerWidth - rect.width - 8, clientX));
-  const top = Math.max(8, Math.min(window.innerHeight - rect.height - 8, clientY));
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
+  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - rect.width - 8, clientX))}px`;
+  menu.style.top = `${Math.max(8, Math.min(window.innerHeight - rect.height - 8, clientY))}px`;
 }
 
 function loadSpecGraph(graph: SpecGraph, resetHistory = true): void {
@@ -580,51 +921,38 @@ function loadSpecGraph(graph: SpecGraph, resetHistory = true): void {
   cancelWiring(state, callbacks);
   syncRuntimeStateSchema(state, true);
   refreshAll({ rebuildPreview: true });
-  requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges));
+  requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
 }
 
 function loadPreset(key: PresetKey): void {
+  const modMap: Record<PresetKey, string> = {
+    counter: 'mod_counter',
+    cart: 'mod_cart',
+    form: 'mod_form',
+    tasks: 'mod_tasks',
+    inventory: 'mod_inventory'
+  };
+  const existing = findModuleInSolution(state.solution, modMap[key]);
+  if (existing) {
+    openModuleTab(existing.module.id);
+    return;
+  }
   const preset = clonePreset(key);
   state.presetKey = key;
   loadSpecGraph(preset, true);
 }
 
-function initRightResizer(): void {
-  const resizer = getRequiredEl('rightResizer');
-  const rightPanel = getRequiredEl('rightPanel');
-
-  resizer.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    resizer.classList.add('active');
-    const startX = e.clientX;
-    const startW = rightPanel.getBoundingClientRect().width;
-
-    function onMove(ev: PointerEvent): void {
-      const delta = startX - ev.clientX;
-      const nextW = Math.min(680, Math.max(320, startW + delta));
-      rightPanel.style.width = `${nextW}px`;
-      callbacks.renderEdges();
-    }
-
-    function onUp(): void {
-      resizer.classList.remove('active');
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-    }
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-  });
-}
-
 function bootstrap(): void {
   ensureCrossOriginIsolation();
+  dockManager = new DockManager(() => {
+    requestAnimationFrame(() => callbacks.renderEdges());
+  });
   logicEditor = new LogicEditorController();
+  solutionExplorer = new SolutionExplorerController(state, callbacks);
   const templatesDialog = initTemplatesDialog(state, callbacks);
-  const searchDialog = initSearchDialog(state, callbacks);
+  const searchDialog = initSearchDialog(state, callbacks, dockManager);
 
   initCanvasEvents(state, callbacks);
-  initRightResizer();
 
   // Probe both Browser WASM and Local Native Lean 4 backends
   void probeLeanBackends().then((st) => {
@@ -662,6 +990,18 @@ function bootstrap(): void {
     showToast(`Switched Lean 4 backend to ${mode === 'wasm' ? 'WASM (Browser)' : 'Native (Local)'}`);
   });
 
+  getRequiredEl('verifySolutionBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    verifyEntireSolution();
+  });
+
+  // Layout Preset selector
+  getRequiredEl<HTMLSelectElement>('layoutPresetSelect').addEventListener('change', (e) => {
+    const preset = (e.target as HTMLSelectElement).value as DockPresetKey;
+    dockManager.applyPreset(preset);
+    showToast(`Applied layout: ${preset}`);
+  });
+
   // Editable app title
   const appTitleInput = getRequiredEl<HTMLInputElement>('appTitleInput');
   let titleRecorded = false;
@@ -682,13 +1022,14 @@ function bootstrap(): void {
   presetSelect.addEventListener('change', () => {
     const key = presetSelect.value as PresetKey;
     loadPreset(key);
-    showToast(`Loaded preset: ${PRESETS[key].title}`);
+    showToast(`Opened module: ${PRESETS[key].title}`);
   });
 
-  // Templates & Search buttons
+  // Templates, Search & Workflow Tab buttons
   getRequiredEl('templatesBtn').addEventListener('click', () => templatesDialog.open());
   getRequiredEl('paletteTemplatesBtn').addEventListener('click', () => templatesDialog.open());
   getRequiredEl('searchNodesBtn').addEventListener('click', () => searchDialog.open());
+  getRequiredEl('openWorkflowTabBtn').addEventListener('click', () => openWorkflowTab());
 
   // Floating Selection Action Bar buttons
   getRequiredEl('selBarDup').addEventListener('click', duplicateSelection);
@@ -765,18 +1106,53 @@ function bootstrap(): void {
     pushHistory(state);
     applyAutoLayout(state.nodes);
     syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
     renderNodes(state, callbacks);
-    fitGraphToView(state, callbacks.renderEdges);
+    fitGraphToView(state, callbacks.renderEdges, callbacks);
     updateHistoryButtons();
     showToast('Applied layered auto-layout');
   });
 
-  // Graph JSON Save / Load
+  // Solution JSON Save / Load & Lakefile Export
+  getRequiredEl('saveSolutionBtn').addEventListener('click', () => {
+    closeMenus();
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    const name = sanitizeIdent(state.solution.name, 'LeanUISolution');
+    downloadFile(`${name}.leanui-sln.json`, JSON.stringify(state.solution, null, 2), 'application/json;charset=utf-8');
+  });
+
+  const loadSolutionInput = getRequiredEl<HTMLInputElement>('loadSolutionInput');
+  getRequiredEl('loadSolutionBtn').addEventListener('click', () => {
+    closeMenus();
+    loadSolutionInput.value = '';
+    loadSolutionInput.click();
+  });
+  loadSolutionInput.addEventListener('change', () => {
+    const file = loadSolutionInput.files?.[0];
+    if (!file) return;
+    void file.text().then((raw) => {
+      try {
+        const parsed = JSON.parse(raw) as LeanUISolution;
+        if (!Array.isArray(parsed.projects)) throw new Error('Expected `projects` array');
+        loadSolution(parsed);
+        showToast(`Loaded Solution: ${parsed.name}`);
+      } catch (err) {
+        showToast(`Failed to load Solution: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    });
+  });
+
+  getRequiredEl('exportLakefileBtn').addEventListener('click', () => {
+    closeMenus();
+    downloadFile('lakefile.lean', generateSolutionLakefile(state.solution), 'text/plain;charset=utf-8');
+  });
+
+  // Single Module JSON Save / Load
   getRequiredEl('saveJsonBtn').addEventListener('click', () => {
     closeMenus();
     const name = sanitizeIdent(state.appTitle, 'GeneratedApp');
-    const json = JSON.stringify(toSpecGraph(state), null, 2);
-    downloadFile(`${name}.leanui.json`, json, 'application/json;charset=utf-8');
+    downloadFile(`${name}.leanui.json`, JSON.stringify(toSpecGraph(state), null, 2), 'application/json;charset=utf-8');
   });
 
   const loadJsonInput = getRequiredEl<HTMLInputElement>('loadJsonInput');
@@ -823,7 +1199,6 @@ function bootstrap(): void {
     downloadFile(`${name}.tsx`, state.generatedTsx, 'text/plain;charset=utf-8');
   });
 
-  // Real Lean 4 Verification trigger
   getRequiredEl('proveLeanBtn').addEventListener('click', () => {
     void runRealLeanVerification();
   });
@@ -841,34 +1216,11 @@ function bootstrap(): void {
     showToast('Reset runtime state to initState');
   });
 
-  const consolePanel = getRequiredEl('consolePanel');
-  const consoleChevron = getRequiredEl('consoleChevron');
-  const toggleConsole = () => {
-    consolePanel.classList.toggle('collapsed');
-    const isCollapsed = consolePanel.classList.contains('collapsed');
-    consoleChevron.style.transform = isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
-    window.setTimeout(callbacks.renderEdges, 200);
-  };
-  getRequiredEl('consoleHeader').addEventListener('click', toggleConsole);
   getRequiredEl('verifyStatusPill').addEventListener('click', () => {
-    if (consolePanel.classList.contains('collapsed')) toggleConsole();
+    dockManager.focusPanel('console');
   });
 
-  document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((b) => {
-        b.classList.remove('active');
-        b.setAttribute('aria-selected', 'false');
-      });
-      document.querySelectorAll<HTMLElement>('.tab-content').forEach((c) => c.classList.remove('active'));
-      btn.classList.add('active');
-      btn.setAttribute('aria-selected', 'true');
-      const tab = btn.dataset.tab;
-      if (tab) getRequiredEl(`tab-${tab}`).classList.add('active');
-    });
-  });
-
-  // Keyboard shortcuts (Undo/Redo, Multi-select, Clipboard, Group, Search, Delete)
+  // Keyboard shortcuts (Command Palette ⌘K / ⌘P, Undo/Redo, Multi-select, Clipboard, Group, Delete)
   document.addEventListener('keydown', (e) => {
     const anyModalOpen = Boolean(document.querySelector('dialog[open]'));
     const tag = (document.activeElement?.tagName || '').toLowerCase();
@@ -876,7 +1228,7 @@ function bootstrap(): void {
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
 
-    if (mod && key === 'k') {
+    if (mod && (key === 'k' || key === 'p')) {
       e.preventDefault();
       searchDialog.open();
       return;
@@ -941,10 +1293,11 @@ function bootstrap(): void {
   });
 
   window.addEventListener('resize', () => {
-    requestAnimationFrame(callbacks.renderEdges);
+    requestAnimationFrame(() => callbacks.renderEdges());
   });
 
-  loadPreset('counter');
+  // Boot default Enterprise Solution
+  loadSolution(state.solution);
 }
 
 if (document.readyState === 'loading') {

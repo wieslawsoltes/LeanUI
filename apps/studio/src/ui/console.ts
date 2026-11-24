@@ -118,8 +118,36 @@ export function renderVerificationUI(state: StudioState, callbacks: StudioCallba
     `;
   });
 
+  const slnVer = state.solutionVerification;
+  const slnSummaryRows: string[] = [];
+  if (slnVer) {
+    slnSummaryRows.push(`
+      <div class="diag-row ${slnVer.errorCount === 0 ? 'info' : 'error'}">
+        <span class="diag-tag">${slnVer.errorCount === 0 ? '✓' : '✗'} [SOLUTION]</span>
+        <span>${slnVer.verifiedModuleCount.toLocaleString()}/${slnVer.totalModuleCount.toLocaleString()} modules verified across ${state.solution.projects.length} projects (${slnVer.errorCount} err, ${slnVer.warningCount} warn • ${slnVer.durationMs}ms)</span>
+      </div>
+    `);
+    slnVer.diagnostics
+      .filter((d) => d.severity === 'error' && d.moduleId !== state.activeModuleId)
+      .slice(0, 10)
+      .forEach((d) => {
+        slnSummaryRows.push(`
+          <div class="diag-row error" data-sln-mod="${escapeHtml(d.moduleId || '')}">
+            <span class="diag-tag">✗ [${escapeHtml(d.moduleName || d.code)}]</span>
+            <span>${escapeHtml(d.message)}</span>
+          </div>
+        `);
+      });
+  }
+
   const body = getRequiredEl('consoleBody');
-  body.innerHTML = [...leanRows, ...staticRows].join('');
+  body.innerHTML = [...leanRows, ...slnSummaryRows, ...staticRows].join('');
+
+  body.querySelectorAll<HTMLElement>('[data-sln-mod]').forEach((row) => {
+    row.addEventListener('click', () => {
+      if (row.dataset.slnMod) callbacks.openModuleTab(row.dataset.slnMod);
+    });
+  });
 
   body.querySelectorAll<HTMLElement>('.diag-row[data-diag-idx]').forEach((row) => {
     row.addEventListener('click', () => {

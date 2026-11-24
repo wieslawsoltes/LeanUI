@@ -16,8 +16,12 @@ import {
   type GraphNode,
   type GroupNode
 } from '@leanui/core';
-import { syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
+import { syncActiveModuleToSolution, syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
+
+const CULL_MARGIN_PX = 340;
+let pendingTransformRaf: number | null = null;
+let minimapBoundsCache = { minX: 0, minY: 0, scale: 0.1, offsetX: 8, offsetY: 8 };
 
 function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
   switch (node.kind) {
@@ -37,8 +41,16 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `${node.effectKind}(${node.payloadExpr || '""'})`;
     case 'subprogram':
       return `↗ ${node.subGraph.nodes.length} nodes • double-click to edit`;
+    case 'module_ref':
+      return `⇄ ${node.targetModuleName}.${node.importedSymbol || 'export'}`;
     case 'group':
       return `${node.width}×${node.height}`;
+    case 'reroute':
+      return 'waypoint';
+    case 'portal_out':
+      return `send → #${node.channel}`;
+    case 'portal_in':
+      return `recv ← #${node.channel}`;
     case 'container':
       return `<${node.tag || 'div'}> • ${node.layout}`;
     case 'conditional':
@@ -78,6 +90,9 @@ function getNodeHeaderType(node: GraphNode): string {
   switch (node.kind) {
     case 'state':
     case 'computed':
+    case 'portal_out':
+    case 'portal_in':
+    case 'module_ref':
       return node.leanType;
     case 'collection':
       return 'List';
@@ -93,6 +108,8 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'Sub ↗';
     case 'group':
       return 'Group';
+    case 'reroute':
+      return '•';
     case 'container':
       return `<${node.tag || 'div'}>`;
     case 'conditional':
@@ -122,8 +139,68 @@ function getNodeHeaderType(node: GraphNode): string {
   }
 }
 
+function getNodeMinimapColor(node: GraphNode): string {
+  if (node.kind === 'group') return node.color || '#3b82f6';
+  if (node.category === 'view') return '#06b6d4';
+  switch (node.kind) {
+    case 'state':
+      return '#3b82f6';
+    case 'collection':
+      return '#0ea5e9';
+    case 'computed':
+      return '#8b5cf6';
+    case 'predicate':
+      return '#ec4899';
+    case 'action':
+      return '#f59e0b';
+    case 'invariant':
+      return '#10b981';
+    case 'subprogram':
+    case 'module_ref':
+      return '#a855f7';
+    case 'portal_in':
+    case 'portal_out':
+      return '#14b8a6';
+    default:
+      return '#94a3b8';
+  }
+}
+
 function isLogicEditable(node: GraphNode): boolean {
   return node.kind === 'computed' || node.kind === 'predicate' || node.kind === 'invariant' || node.kind === 'action';
+}
+
+export function computeLodLevel(zoom: number): 0 | 1 | 2 {
+  if (zoom < 0.36) return 0;
+  if (zoom < 0.62) return 1;
+  return 2;
+}
+
+function getViewportWorldRect(state: StudioState): { x1: number; y1: number; x2: number; y2: number } | null {
+  const vp = document.getElementById('canvasViewport');
+  if (!vp) return null;
+  const rect = vp.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  const marginWorld = CULL_MARGIN_PX / Math.max(0.2, state.zoom);
+  return {
+    x1: -state.panX / state.zoom - marginWorld,
+    y1: -state.panY / state.zoom - marginWorld,
+    x2: (rect.width - state.panX) / state.zoom + marginWorld,
+    y2: (rect.height - state.panY) / state.zoom + marginWorld
+  };
+}
+
+function approxPortWorldCoords(node: GraphNode, portId: string, dir: 'in' | 'out'): { x: number; y: number } {
+  if (node.kind === 'reroute') {
+    return { x: node.x + (dir === 'out' ? 28 : 4), y: node.y + 16 };
+  }
+  const ports = getNodePorts(node);
+  const list = dir === 'out' ? ports.outputs : ports.inputs;
+  const idx = Math.max(0, list.findIndex((p) => p.id === portId));
+  return {
+    x: node.x + (dir === 'out' ? NODE_CARD_WIDTH : 0),
+    y: node.y + 68 + idx * 20
+  };
 }
 
 export function getPortWorldCoords(
@@ -132,20 +209,26 @@ export function getPortWorldCoords(
   portId: string,
   dir: 'in' | 'out'
 ): { x: number; y: number } | null {
-  const dot = document.querySelector<HTMLElement>(
-    `.port-dot[data-port-node="${nodeId}"][data-port-id="${portId}"][data-port-dir="${dir}"]`
-  );
-  const world = document.getElementById('canvasWorld');
-  if (!dot || !world) return null;
-  const dotRect = dot.getBoundingClientRect();
-  const worldRect = world.getBoundingClientRect();
-  return {
-    x: (dotRect.left + dotRect.width / 2 - worldRect.left) / state.zoom,
-    y: (dotRect.top + dotRect.height / 2 - worldRect.top) / state.zoom
-  };
+  if (state.perfStats.lodLevel > 0) {
+    const dot = document.querySelector<HTMLElement>(
+      `.port-dot[data-port-node="${nodeId}"][data-port-id="${portId}"][data-port-dir="${dir}"]`
+    );
+    const world = document.getElementById('canvasWorld');
+    if (dot && world) {
+      const dotRect = dot.getBoundingClientRect();
+      const worldRect = world.getBoundingClientRect();
+      return {
+        x: (dotRect.left + dotRect.width / 2 - worldRect.left) / state.zoom,
+        y: (dotRect.top + dotRect.height / 2 - worldRect.top) / state.zoom
+      };
+    }
+  }
+  const node = getNodeById(state.nodes, nodeId);
+  return node ? approxPortWorldCoords(node, portId, dir) : null;
 }
 
-export function makeBezierPath(x1: number, y1: number, x2: number, y2: number): string {
+export function makeBezierPath(x1: number, y1: number, x2: number, y2: number, lod: 0 | 1 | 2 = 2): string {
+  if (lod === 0) return `M ${x1} ${y1} L ${x2} ${y2}`;
   const dx = Math.abs(x2 - x1);
   const offset = Math.max(54, Math.min(180, dx * 0.52));
   return `M ${x1} ${y1} C ${x1 + offset} ${y1}, ${x2 - offset} ${y2}, ${x2} ${y2}`;
@@ -158,13 +241,124 @@ function getEdgeColor(state: StudioState, edge: GraphEdge): string {
   return outPort ? outPort.color : '#64748b';
 }
 
-export function applyCanvasTransform(state: StudioState): void {
+export function updatePerfBadge(state: StudioState): void {
+  const el = document.getElementById('canvasPerfChip');
+  if (!el) return;
+  const { visibleNodes, totalNodes, lodLevel } = state.perfStats;
+  const lodName = lodLevel === 2 ? 'Full' : lodLevel === 1 ? 'Mid' : 'Macro';
+  el.textContent = `${visibleNodes}/${totalNodes} nodes • LOD ${lodLevel} (${lodName})`;
+}
+
+export function renderMinimap(state: StudioState): void {
+  const wrap = document.getElementById('minimapWrap');
+  const canvas = document.getElementById('canvasMinimap') as HTMLCanvasElement | null;
+  if (!wrap || !canvas) return;
+  wrap.hidden = !state.showMinimap;
+  if (!state.showMinimap) return;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#060a14';
+  ctx.fillRect(0, 0, w, h);
+
+  if (!state.nodes.length) return;
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  state.nodes.forEach((n) => {
+    const nw = n.kind === 'group' ? n.width : n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
+    const nh = n.kind === 'group' ? (n.collapsed ? 42 : n.height) : n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
+    minX = Math.min(minX, n.x);
+    minY = Math.min(minY, n.y);
+    maxX = Math.max(maxX, n.x + nw);
+    maxY = Math.max(maxY, n.y + nh);
+  });
+
+  const pad = 12;
+  const gw = Math.max(400, maxX - minX + 120);
+  const gh = Math.max(300, maxY - minY + 120);
+  const scale = Math.min((w - pad * 2) / gw, (h - pad * 2) / gh);
+  const offsetX = Math.round((w - gw * scale) / 2);
+  const offsetY = Math.round((h - gh * scale) / 2);
+  minimapBoundsCache = { minX, minY, scale, offsetX, offsetY };
+
+  // Draw group frames first
+  state.nodes.forEach((n) => {
+    if (n.kind !== 'group') return;
+    const rx = offsetX + (n.x - minX) * scale;
+    const ry = offsetY + (n.y - minY) * scale;
+    const rw = Math.max(4, n.width * scale);
+    const rh = Math.max(4, (n.collapsed ? 42 : n.height) * scale);
+    ctx.fillStyle = 'rgba(59, 130, 246, 0.12)';
+    ctx.strokeStyle = n.color || '#3b82f6';
+    ctx.lineWidth = 1;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeRect(rx, ry, rw, rh);
+  });
+
+  // Draw non-group nodes
+  state.nodes.forEach((n) => {
+    if (n.kind === 'group') return;
+    const rx = offsetX + (n.x - minX) * scale;
+    const ry = offsetY + (n.y - minY) * scale;
+    const rw = Math.max(3, (n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH) * scale);
+    const rh = Math.max(2.5, (n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT) * scale);
+    ctx.fillStyle = state.selectedNodeIds.has(n.id) ? '#f8fafc' : getNodeMinimapColor(n);
+    ctx.fillRect(rx, ry, rw, rh);
+  });
+
+  // Draw live viewport camera frustum box
+  const vpEl = document.getElementById('canvasViewport');
+  if (vpEl) {
+    const vpRect = vpEl.getBoundingClientRect();
+    const camX = -state.panX / state.zoom;
+    const camY = -state.panY / state.zoom;
+    const camW = vpRect.width / state.zoom;
+    const camH = vpRect.height / state.zoom;
+    const vx = offsetX + (camX - minX) * scale;
+    const vy = offsetY + (camY - minY) * scale;
+    const vw = camW * scale;
+    const vh = camH * scale;
+    ctx.fillStyle = 'rgba(96, 165, 250, 0.16)';
+    ctx.strokeStyle = '#60a5fa';
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(vx, vy, vw, vh);
+    ctx.strokeRect(vx, vy, vw, vh);
+  }
+}
+
+export function applyCanvasTransform(state: StudioState, callbacks?: StudioCallbacks): void {
   const world = getRequiredEl('canvasWorld');
   world.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
   getRequiredEl('zoomResetBtn').textContent = `${Math.round(state.zoom * 100)}%`;
+
+  const nextLod = computeLodLevel(state.zoom);
+  const lodChanged = nextLod !== state.perfStats.lodLevel;
+  state.perfStats.lodLevel = nextLod;
+  world.dataset.lod = String(nextLod);
+
+  renderMinimap(state);
+
+  // Re-cull viewport & update LOD smoothly via rAF when graph is large or LOD changed
+  if (callbacks && (state.nodes.length > 35 || lodChanged)) {
+    if (pendingTransformRaf === null) {
+      pendingTransformRaf = requestAnimationFrame(() => {
+        pendingTransformRaf = null;
+        renderNodes(state, callbacks);
+      });
+    }
+  } else {
+    updatePerfBadge(state);
+  }
 }
 
-export function fitGraphToView(state: StudioState, renderEdgesFn: () => void): void {
+export function fitGraphToView(state: StudioState, renderEdgesFn: () => void, callbacks?: StudioCallbacks): void {
   if (!state.nodes.length) return;
   const vp = getRequiredEl('canvasViewport').getBoundingClientRect();
   if (!vp.width || !vp.height) return;
@@ -174,8 +368,8 @@ export function fitGraphToView(state: StudioState, renderEdgesFn: () => void): v
   let maxX = -Infinity;
   let maxY = -Infinity;
   state.nodes.forEach((n) => {
-    const w = n.kind === 'group' ? n.width : NODE_CARD_WIDTH + 10;
-    const h = n.kind === 'group' ? (n.collapsed ? 42 : n.height) : NODE_CARD_HEIGHT + 10;
+    const w = n.kind === 'group' ? n.width : n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH + 10;
+    const h = n.kind === 'group' ? (n.collapsed ? 42 : n.height) : n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT + 10;
     minX = Math.min(minX, n.x);
     minY = Math.min(minY, n.y);
     maxX = Math.max(maxX, n.x + w);
@@ -187,13 +381,13 @@ export function fitGraphToView(state: StudioState, renderEdgesFn: () => void): v
   const pad = 42;
   const zoom = Math.min(
     1.05,
-    Math.max(0.35, Math.min((vp.width - pad * 2) / graphW, (vp.height - pad * 2) / graphH))
+    Math.max(0.18, Math.min((vp.width - pad * 2) / graphW, (vp.height - pad * 2) / graphH))
   );
 
   state.zoom = zoom;
   state.panX = Math.round((vp.width - graphW * zoom) / 2 - minX * zoom);
   state.panY = Math.round((vp.height - graphH * zoom) / 2 - minY * zoom);
-  applyCanvasTransform(state);
+  applyCanvasTransform(state, callbacks);
   requestAnimationFrame(renderEdgesFn);
 }
 
@@ -215,8 +409,8 @@ export function updateCanvasHint(state: StudioState): void {
   if (state.wiring) return;
   hint.textContent =
     state.interactionMode === 'select'
-      ? 'Select Mode: drag box to multi-select • Double-click logic/subprogram to edit'
-      : 'Double-click logic/subprogram • Shift+Drag to box-select • Right-click for menu';
+      ? 'Select Mode: drag box to multi-select • Shift+Click wire for Reroute'
+      : 'Double-click logic/subprogram/ref • Shift+Click wire for Reroute • ⌘K Command Palette';
 }
 
 export function updateSelectionActionBar(state: StudioState): void {
@@ -260,7 +454,7 @@ function handlePortClick(
     };
     getRequiredEl('canvasViewport').classList.add('wiring');
     getRequiredEl('canvasHintText').textContent =
-      `Wiring from ${node.name}.${portId} (${portDef.portType}) — tap/click a target port or press Esc`;
+      `Wiring ${node.name}.${portId} (${portDef.portType}) — click target port, click empty space for Smart Add, or Esc`;
     callbacks.renderNodes();
     return;
   }
@@ -292,7 +486,11 @@ function handlePortClick(
 
   callbacks.recordHistory();
 
-  if (['text', 'value', 'checked', 'disabled', 'parent', 'when', 'guard', 'visible', 'items', 'rows', 'active'].includes(toPort)) {
+  if (
+    ['text', 'value', 'checked', 'disabled', 'parent', 'when', 'guard', 'visible', 'items', 'rows', 'active'].includes(
+      toPort
+    )
+  ) {
     state.edges = state.edges.filter((e) => !(e.toNode === toNode && e.toPort === toPort));
   }
   if (fromPort === 'onClick') {
@@ -308,6 +506,7 @@ function handlePortClick(
   });
 
   syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
   callbacks.refreshAll({ rebuildPreview: true });
 }
 
@@ -321,7 +520,6 @@ function startMultiNodeDrag(
   const startClientY = e.clientY;
   let moved = false;
 
-  // Determine all nodes to move (selected set + any nodes inside dragged group(s))
   const dragIds = new Set<string>(state.selectedNodeIds.has(primaryNode.id) ? state.selectedNodeIds : [primaryNode.id]);
   for (const id of [...dragIds]) {
     const n = getNodeById(state.nodes, id);
@@ -357,6 +555,7 @@ function startMultiNodeDrag(
       }
     });
     callbacks.renderEdges();
+    renderMinimap(state);
   }
 
   function onUp(): void {
@@ -365,6 +564,7 @@ function startMultiNodeDrag(
     window.removeEventListener('pointercancel', onUp);
     if (moved) {
       syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
     }
   }
 
@@ -400,13 +600,17 @@ function startGroupResize(
       el.style.width = `${group.width}px`;
       el.style.height = `${group.height}px`;
     }
+    renderMinimap(state);
   }
 
   function onUp(): void {
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
-    if (moved) syncActiveSubProgramBack(state);
+    if (moved) {
+      syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
+    }
   }
 
   window.addEventListener('pointermove', onMove);
@@ -419,12 +623,27 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
   if (!svgLayer) return;
   svgLayer.innerHTML = '';
 
+  const cullRect = state.nodes.length > 35 ? getViewportWorldRect(state) : null;
+  const lod = state.perfStats.lodLevel;
+  let visibleEdges = 0;
+
   state.edges.forEach((edge) => {
     const p1 = getPortWorldCoords(state, edge.fromNode, edge.fromPort, 'out');
     const p2 = getPortWorldCoords(state, edge.toNode, edge.toPort, 'in');
     if (!p1 || !p2) return;
 
-    const d = makeBezierPath(p1.x, p1.y, p2.x, p2.y);
+    if (cullRect) {
+      const ex1 = Math.min(p1.x, p2.x);
+      const ex2 = Math.max(p1.x, p2.x);
+      const ey1 = Math.min(p1.y, p2.y);
+      const ey2 = Math.max(p1.y, p2.y);
+      if (ex2 < cullRect.x1 || ex1 > cullRect.x2 || ey2 < cullRect.y1 || ey1 > cullRect.y2) {
+        return;
+      }
+    }
+    visibleEdges++;
+
+    const d = makeBezierPath(p1.x, p1.y, p2.x, p2.y, lod);
     const color = getEdgeColor(state, edge);
     const isErr = state.invalidEdgeIds.has(edge.id);
     const isSel = state.selectedEdgeId === edge.id;
@@ -433,26 +652,34 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
     g.setAttribute('class', `edge-group${isErr ? ' error' : ''}${isSel ? ' selected' : ''}`);
     g.style.color = color;
 
-    const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    hit.setAttribute('class', 'edge-hit-path');
-    hit.setAttribute('d', d);
-    hit.addEventListener('click', (e) => {
-      e.stopPropagation();
-      state.selectedEdgeId = state.selectedEdgeId === edge.id ? null : edge.id;
-      state.selectedNodeIds.clear();
-      callbacks.renderInspector();
-      callbacks.renderNodes();
-    });
+    if (lod > 0) {
+      const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      hit.setAttribute('class', 'edge-hit-path');
+      hit.setAttribute('d', d);
+      hit.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.shiftKey) {
+          const worldRect = getRequiredEl('canvasWorld').getBoundingClientRect();
+          const wx = (e.clientX - worldRect.left) / state.zoom;
+          const wy = (e.clientY - worldRect.top) / state.zoom;
+          callbacks.spliceReroute(edge.id, wx, wy);
+          return;
+        }
+        state.selectedEdgeId = state.selectedEdgeId === edge.id ? null : edge.id;
+        state.selectedNodeIds.clear();
+        callbacks.renderInspector();
+        callbacks.renderNodes();
+      });
+      g.appendChild(hit);
+    }
 
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('class', 'edge-path');
     path.setAttribute('d', d);
     path.setAttribute('stroke', color);
-
-    g.appendChild(hit);
     g.appendChild(path);
 
-    if (isSel || isErr) {
+    if ((isSel || isErr) && lod > 0) {
       const mx = (p1.x + p2.x) / 2;
       const my = (p1.y + p2.y) / 2;
       const badge = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -471,6 +698,10 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
 
     svgLayer.appendChild(g);
   });
+
+  state.perfStats.visibleEdges = visibleEdges;
+  state.perfStats.totalEdges = state.edges.length;
+  updatePerfBadge(state);
 }
 
 export function renderNodes(state: StudioState, callbacks: StudioCallbacks): void {
@@ -478,6 +709,13 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
   const layer = getRequiredEl('nodesLayer');
   groupsLayer.innerHTML = '';
   layer.innerHTML = '';
+
+  const lod = computeLodLevel(state.zoom);
+  state.perfStats.lodLevel = lod;
+  getRequiredEl('canvasWorld').dataset.lod = String(lod);
+
+  const shouldCull = state.nodes.length > 35;
+  const cullRect = shouldCull ? getViewportWorldRect(state) : null;
 
   // Track hidden nodes inside collapsed groups
   const collapsedHiddenIds = new Set<string>();
@@ -488,8 +726,14 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     }
   });
 
-  // Render Group Frames behind edges & nodes
+  // Render Group Frames (culled against frustum)
   groupNodes.forEach((grp) => {
+    const gh = grp.collapsed ? 42 : grp.height;
+    if (cullRect && !state.selectedNodeIds.has(grp.id)) {
+      if (grp.x + grp.width < cullRect.x1 || grp.x > cullRect.x2 || grp.y + gh < cullRect.y1 || grp.y > cullRect.y2) {
+        return;
+      }
+    }
     const insideCount = getNodesInsideGroup(state.nodes, grp).length;
     const isSelected = state.selectedNodeIds.has(grp.id);
     const frame = document.createElement('div');
@@ -498,7 +742,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     frame.style.left = `${grp.x}px`;
     frame.style.top = `${grp.y}px`;
     frame.style.width = `${grp.width}px`;
-    frame.style.height = grp.collapsed ? '42px' : `${grp.height}px`;
+    frame.style.height = `${gh}px`;
     frame.style.setProperty('--grp-color', grp.color || '#3b82f6');
 
     frame.innerHTML = `
@@ -518,6 +762,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       callbacks.recordHistory();
       grp.collapsed = !grp.collapsed;
       syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
       callbacks.renderNodes();
     });
 
@@ -545,101 +790,139 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     groupsLayer.appendChild(frame);
   });
 
-  // Render Node Cards
+  // Render Visible Node Cards (Frustum Culling + 3-Tier LOD)
   let lastTapNodeId: string | null = null;
   let lastTapTime = 0;
+  let visibleCount = 0;
+  const totalNonGroup = state.nodes.filter((n) => n.kind !== 'group').length;
 
   state.nodes.forEach((node) => {
     if (node.kind === 'group' || collapsedHiddenIds.has(node.id)) return;
-    const ports = getNodePorts(node);
+
+    const nw = node.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
+    const nh = node.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
+    const isSelected = state.selectedNodeIds.has(node.id);
+    const isWiringSrc = state.wiring?.nodeId === node.id;
+
+    if (cullRect && !isSelected && !isWiringSrc) {
+      if (node.x + nw < cullRect.x1 || node.x > cullRect.x2 || node.y + nh < cullRect.y1 || node.y > cullRect.y2) {
+        return;
+      }
+    }
+    visibleCount++;
+
     const card = document.createElement('div');
     const catClass = node.category === 'view' ? `node-view node-view-${node.kind}` : `node-${node.kind}`;
-    const isSelected = state.selectedNodeIds.has(node.id);
     const hasErr = state.invalidNodeIds.has(node.id);
-    card.className = `graph-node ${catClass}${isSelected ? ' selected' : ''}${hasErr ? ' has-error' : ''}`;
+    card.className = `graph-node ${catClass} lod-${lod}${isSelected ? ' selected' : ''}${hasErr ? ' has-error' : ''}`;
     card.dataset.nodeId = node.id;
     card.style.left = `${node.x}px`;
     card.style.top = `${node.y}px`;
 
-    const inputsHtml = ports.inputs
-      .map((p) => {
-        const isActive =
-          state.wiring &&
-          state.wiring.nodeId === node.id &&
-          state.wiring.portId === p.id &&
-          state.wiring.dir === 'in';
-        const isCompat =
-          state.wiring &&
-          state.wiring.dir === 'out' &&
-          state.wiring.nodeId !== node.id &&
-          isPortCompatible({ portType: state.wiring.portType }, p);
-        return `
-          <div class="port-row in">
-            <span class="port-dot${isActive ? ' active-wire' : ''}${isCompat ? ' compatible-target' : ''}"
-                  style="background:${p.color}"
-                  data-port-node="${node.id}"
-                  data-port-id="${p.id}"
-                  data-port-dir="in"
-                  title="Input port '${p.id}' (accepts: ${(p.accepts ?? []).join(' | ')})"></span>
-            <span>${escapeHtml(p.label)}</span>
-          </div>`;
-      })
-      .join('');
-
-    const outputsHtml = ports.outputs
-      .map((p) => {
-        const isActive =
-          state.wiring &&
-          state.wiring.nodeId === node.id &&
-          state.wiring.portId === p.id &&
-          state.wiring.dir === 'out';
-        const isCompat =
-          state.wiring &&
-          state.wiring.dir === 'in' &&
-          state.wiring.nodeId !== node.id &&
-          isPortCompatible(
-            p,
-            findPortDef(getNodeById(state.nodes, state.wiring.nodeId), state.wiring.portId, 'in')
-          );
-        return `
-          <div class="port-row out">
-            <span>${escapeHtml(p.label)}</span>
-            <span class="port-dot${isActive ? ' active-wire' : ''}${isCompat ? ' compatible-target' : ''}"
-                  style="background:${p.color}"
-                  data-port-node="${node.id}"
-                  data-port-id="${p.id}"
-                  data-port-dir="out"
-                  title="Output port '${p.id}' (type: ${p.portType})"></span>
-          </div>`;
-      })
-      .join('');
-
-    const previewText = getNodeDisplayPreview(state, node);
-    const logicChip = isLogicEditable(node)
-      ? `<button type="button" class="node-action-chip" data-open-logic="${node.id}" title="Open Visual Logic Node Editor (double-click)">ƒ</button>`
-      : node.kind === 'subprogram'
-        ? `<button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="Enter Sub-Program Editor (double-click)">↗</button>`
-        : '';
-
-    card.innerHTML = `
-      <div class="node-header">
-        <div class="node-title-wrap">
-          <span class="node-kind-badge">${escapeHtml(node.kind)}</span>
-          <span class="node-name">${escapeHtml(node.name)}</span>
+    // Compact Reroute Waypoint Node
+    if (node.kind === 'reroute') {
+      card.innerHTML = `
+        <span class="port-dot reroute-in" data-port-node="${node.id}" data-port-id="in" data-port-dir="in" title="Reroute input"></span>
+        <span class="reroute-core" title="Reroute waypoint (drag to shape wire)"></span>
+        <span class="port-dot reroute-out" data-port-node="${node.id}" data-port-id="out" data-port-dir="out" title="Reroute output"></span>
+      `;
+    } else if (lod === 0) {
+      // Macro LOD 0: ultra-lightweight block for 60 FPS overview across hundreds of nodes
+      card.innerHTML = `
+        <div class="node-header">
+          <div class="node-title-wrap">
+            <span class="node-kind-badge">${escapeHtml(node.kind)}</span>
+            <span class="node-name">${escapeHtml(node.name)}</span>
+          </div>
         </div>
-        <div class="node-header-right">
-          ${logicChip}
-          <span class="node-type-pill">${escapeHtml(getNodeHeaderType(node))}</span>
+      `;
+    } else {
+      const ports = getNodePorts(node);
+      const inputsHtml = ports.inputs
+        .map((p) => {
+          const isActive =
+            state.wiring &&
+            state.wiring.nodeId === node.id &&
+            state.wiring.portId === p.id &&
+            state.wiring.dir === 'in';
+          const isCompat =
+            state.wiring &&
+            state.wiring.dir === 'out' &&
+            state.wiring.nodeId !== node.id &&
+            isPortCompatible({ portType: state.wiring.portType }, p);
+          return `
+            <div class="port-row in">
+              <span class="port-dot${isActive ? ' active-wire' : ''}${isCompat ? ' compatible-target' : ''}"
+                    style="background:${p.color}"
+                    data-port-node="${node.id}"
+                    data-port-id="${p.id}"
+                    data-port-dir="in"
+                    title="Input port '${p.id}' (accepts: ${(p.accepts ?? []).join(' | ')})"></span>
+              ${lod === 2 ? `<span>${escapeHtml(p.label)}</span>` : ''}
+            </div>`;
+        })
+        .join('');
+
+      const outputsHtml = ports.outputs
+        .map((p) => {
+          const isActive =
+            state.wiring &&
+            state.wiring.nodeId === node.id &&
+            state.wiring.portId === p.id &&
+            state.wiring.dir === 'out';
+          const isCompat =
+            state.wiring &&
+            state.wiring.dir === 'in' &&
+            state.wiring.nodeId !== node.id &&
+            isPortCompatible(
+              p,
+              findPortDef(getNodeById(state.nodes, state.wiring.nodeId), state.wiring.portId, 'in')
+            );
+          return `
+            <div class="port-row out">
+              ${lod === 2 ? `<span>${escapeHtml(p.label)}</span>` : ''}
+              <span class="port-dot${isActive ? ' active-wire' : ''}${isCompat ? ' compatible-target' : ''}"
+                    style="background:${p.color}"
+                    data-port-node="${node.id}"
+                    data-port-id="${p.id}"
+                    data-port-dir="out"
+                    title="Output port '${p.id}' (type: ${p.portType})"></span>
+            </div>`;
+        })
+        .join('');
+
+      const previewText = getNodeDisplayPreview(state, node);
+      let actionChip = '';
+      if (isLogicEditable(node)) {
+        actionChip = `<button type="button" class="node-action-chip" data-open-logic="${node.id}" title="Open Visual Logic Node Editor (double-click)">ƒ</button>`;
+      } else if (node.kind === 'subprogram') {
+        actionChip = `<button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="Enter Sub-Program Editor (double-click)">↗</button>`;
+      } else if (node.kind === 'module_ref' && node.targetModuleId) {
+        actionChip = `<button type="button" class="node-action-chip sub" data-open-ref="${node.targetModuleId}" title="Open Referenced Module '${escapeHtml(node.targetModuleName)}'">↗</button>`;
+      } else if (node.kind === 'portal_in' || node.kind === 'portal_out') {
+        actionChip = `<button type="button" class="node-action-chip portal" data-jump-portal="${node.id}" title="Jump to matching portal channel">⇄</button>`;
+      }
+
+      card.innerHTML = `
+        <div class="node-header">
+          <div class="node-title-wrap">
+            <span class="node-kind-badge">${escapeHtml(node.kind)}</span>
+            <span class="node-name">${escapeHtml(node.name)}</span>
+          </div>
+          <div class="node-header-right">
+            ${actionChip}
+            <span class="node-type-pill">${escapeHtml(getNodeHeaderType(node))}</span>
+          </div>
         </div>
-      </div>
-      <div class="node-body">
-        <div class="node-code-preview" title="${escapeHtml(previewText)}">${escapeHtml(previewText)}</div>
-        <div class="node-ports">
-          <div class="ports-col inputs">${inputsHtml}</div>
-          <div class="ports-col outputs">${outputsHtml}</div>
+        <div class="node-body">
+          ${lod === 2 ? `<div class="node-code-preview" title="${escapeHtml(previewText)}">${escapeHtml(previewText)}</div>` : ''}
+          <div class="node-ports">
+            <div class="ports-col inputs">${inputsHtml}</div>
+            <div class="ports-col outputs">${outputsHtml}</div>
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    }
 
     card.querySelector<HTMLButtonElement>('[data-open-logic]')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -649,12 +932,23 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       e.stopPropagation();
       callbacks.enterSubProgram(node.id);
     });
+    card.querySelector<HTMLButtonElement>('[data-open-ref]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetId = (e.currentTarget as HTMLButtonElement).dataset.openRef;
+      if (targetId) callbacks.openModuleTab(targetId);
+    });
+    card.querySelector<HTMLButtonElement>('[data-jump-portal]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.jumpToPortalPeer(node.id);
+    });
 
     card.addEventListener('dblclick', (e) => {
       if ((e.target as HTMLElement).classList.contains('port-dot')) return;
       e.stopPropagation();
       if (isLogicEditable(node)) callbacks.openLogicEditor(node.id);
       else if (node.kind === 'subprogram') callbacks.enterSubProgram(node.id);
+      else if (node.kind === 'module_ref' && node.targetModuleId) callbacks.openModuleTab(node.targetModuleId);
+      else if (node.kind === 'portal_in' || node.kind === 'portal_out') callbacks.jumpToPortalPeer(node.id);
     });
 
     card.addEventListener('contextmenu', (e) => {
@@ -671,13 +965,13 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       }
       e.stopPropagation();
 
-      // Double-tap support on touch devices
       if (e.pointerType === 'touch') {
         const now = Date.now();
         if (lastTapNodeId === node.id && now - lastTapTime < 340) {
           lastTapNodeId = null;
           if (isLogicEditable(node)) callbacks.openLogicEditor(node.id);
           else if (node.kind === 'subprogram') callbacks.enterSubProgram(node.id);
+          else if (node.kind === 'module_ref' && node.targetModuleId) callbacks.openModuleTab(node.targetModuleId);
           return;
         }
         lastTapNodeId = node.id;
@@ -691,7 +985,6 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
         callbacks.selectNode(node.id);
       }
 
-      // Touch long-press context menu
       let longPressTimer: number | null = null;
       if (e.pointerType === 'touch') {
         const startX = e.clientX;
@@ -734,14 +1027,45 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     layer.appendChild(card);
   });
 
+  state.perfStats.visibleNodes = visibleCount;
+  state.perfStats.totalNodes = totalNonGroup;
   updateSelectionActionBar(state);
-  requestAnimationFrame(callbacks.renderEdges);
+  renderMinimap(state);
+  requestAnimationFrame(() => renderEdges(state, callbacks));
 }
 
 export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks): void {
   const viewport = getRequiredEl('canvasViewport');
   const wirePreview = document.getElementById('wirePreview');
   const marqueeBox = getRequiredEl('marqueeBox');
+
+  // Interactive Minimap click & drag camera panning
+  const minimapCanvas = document.getElementById('canvasMinimap') as HTMLCanvasElement | null;
+  if (minimapCanvas) {
+    const panToMinimapEvent = (ev: PointerEvent) => {
+      const rect = minimapCanvas.getBoundingClientRect();
+      const mx = ((ev.clientX - rect.left) / rect.width) * minimapCanvas.width;
+      const my = ((ev.clientY - rect.top) / rect.height) * minimapCanvas.height;
+      const { minX, minY, scale, offsetX, offsetY } = minimapBoundsCache;
+      const worldX = (mx - offsetX) / scale + minX;
+      const worldY = (my - offsetY) / scale + minY;
+      const vpRect = viewport.getBoundingClientRect();
+      state.panX = Math.round(vpRect.width / 2 - worldX * state.zoom);
+      state.panY = Math.round(vpRect.height / 2 - worldY * state.zoom);
+      applyCanvasTransform(state, callbacks);
+    };
+    minimapCanvas.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      panToMinimapEvent(e);
+      const onMove = (ev: PointerEvent) => panToMinimapEvent(ev);
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+  }
 
   // Active touch pointers for pinch-to-zoom & two-finger pan
   const activeTouches = new Map<number, { x: number; y: number }>();
@@ -775,7 +1099,13 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     if (e.button === 2) return;
     if (e.target !== viewport && (e.target as HTMLElement).id !== 'canvasWorld') return;
     if (state.wiring) {
-      cancelWiring(state, callbacks);
+      // Wire-to-empty-space Smart Node Picker!
+      const worldRect = getRequiredEl('canvasWorld').getBoundingClientRect();
+      const worldPos = {
+        x: Math.max(20, Math.round((e.clientX - worldRect.left) / state.zoom)),
+        y: Math.max(20, Math.round((e.clientY - worldRect.top) / state.zoom))
+      };
+      callbacks.openQuickWirePicker(e.clientX, e.clientY, worldPos);
       return;
     }
 
@@ -798,14 +1128,10 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
       const onMove = (ev: PointerEvent) => {
         const curX = ev.clientX - vpRect.left;
         const curY = ev.clientY - vpRect.top;
-        const left = Math.min(startX, curX);
-        const top = Math.min(startY, curY);
-        const width = Math.abs(curX - startX);
-        const height = Math.abs(curY - startY);
-        marqueeBox.style.left = `${left}px`;
-        marqueeBox.style.top = `${top}px`;
-        marqueeBox.style.width = `${width}px`;
-        marqueeBox.style.height = `${height}px`;
+        marqueeBox.style.left = `${Math.min(startX, curX)}px`;
+        marqueeBox.style.top = `${Math.min(startY, curY)}px`;
+        marqueeBox.style.width = `${Math.abs(curX - startX)}px`;
+        marqueeBox.style.height = `${Math.abs(curY - startY)}px`;
       };
 
       const onUp = (ev: PointerEvent) => {
@@ -822,8 +1148,8 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
 
         const nextSel = new Set<string>(e.shiftKey ? state.selectedNodeIds : []);
         state.nodes.forEach((n) => {
-          const nw = n.kind === 'group' ? n.width : NODE_CARD_WIDTH;
-          const nh = n.kind === 'group' ? (n.collapsed ? 42 : n.height) : NODE_CARD_HEIGHT;
+          const nw = n.kind === 'group' ? n.width : n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
+          const nh = n.kind === 'group' ? (n.collapsed ? 42 : n.height) : n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
           const overlaps = n.x < rx2 && n.x + nw > rx1 && n.y < ry2 && n.y + nh > ry1;
           if (overlaps) nextSel.add(n.id);
         });
@@ -851,7 +1177,7 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
       if (pinchState) return;
       state.panX = ox + (ev.clientX - sx);
       state.panY = oy + (ev.clientY - sy);
-      applyCanvasTransform(state);
+      applyCanvasTransform(state, callbacks);
     }
 
     function onUp(): void {
@@ -875,12 +1201,12 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
         const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
         const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
         const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
-        const newZoom = Math.min(1.6, Math.max(0.35, pinchState.startZoom * (dist / pinchState.startDist)));
+        const newZoom = Math.min(1.6, Math.max(0.18, pinchState.startZoom * (dist / pinchState.startDist)));
         const scaleRatio = newZoom / pinchState.startZoom;
         state.zoom = newZoom;
         state.panX = midX - (pinchState.startMidX - pinchState.startPanX) * scaleRatio;
         state.panY = midY - (pinchState.startMidY - pinchState.startPanY) * scaleRatio;
-        applyCanvasTransform(state);
+        applyCanvasTransform(state, callbacks);
         return;
       }
     }
@@ -914,43 +1240,45 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     'wheel',
     (e) => {
       e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.08 : 0.92;
-      const newZoom = Math.min(1.6, Math.max(0.35, state.zoom * factor));
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      const newZoom = Math.min(1.6, Math.max(0.18, state.zoom * factor));
       const rect = viewport.getBoundingClientRect();
       const cx = e.clientX - rect.left;
       const cy = e.clientY - rect.top;
       state.panX = cx - (cx - state.panX) * (newZoom / state.zoom);
       state.panY = cy - (cy - state.panY) * (newZoom / state.zoom);
       state.zoom = newZoom;
-      applyCanvasTransform(state);
+      applyCanvasTransform(state, callbacks);
     },
     { passive: false }
   );
 
   getRequiredEl('zoomInBtn').addEventListener('click', () => {
-    state.zoom = Math.min(1.6, +(state.zoom + 0.1).toFixed(2));
-    applyCanvasTransform(state);
+    state.zoom = Math.min(1.6, +(state.zoom + 0.12).toFixed(2));
+    applyCanvasTransform(state, callbacks);
   });
   getRequiredEl('zoomOutBtn').addEventListener('click', () => {
-    state.zoom = Math.max(0.35, +(state.zoom - 0.1).toFixed(2));
-    applyCanvasTransform(state);
+    state.zoom = Math.max(0.18, +(state.zoom - 0.12).toFixed(2));
+    applyCanvasTransform(state, callbacks);
   });
   getRequiredEl('zoomResetBtn').addEventListener('click', () => {
     state.zoom = 1;
-    applyCanvasTransform(state);
+    applyCanvasTransform(state, callbacks);
   });
-  getRequiredEl('fitViewBtn').addEventListener('click', () => fitGraphToView(state, callbacks.renderEdges));
+  getRequiredEl('fitViewBtn').addEventListener('click', () => fitGraphToView(state, callbacks.renderEdges, callbacks));
 
-  // Mode toggle (Pan vs Select) & Snap-to-Grid toggle
   const modePanBtn = getRequiredEl('modePanBtn');
   const modeSelectBtn = getRequiredEl('modeSelectBtn');
   const snapGridBtn = getRequiredEl('snapGridBtn');
+  const minimapBtn = getRequiredEl('minimapToggleBtn');
 
   const syncHudModes = () => {
     modePanBtn.classList.toggle('active', state.interactionMode === 'pan');
     modeSelectBtn.classList.toggle('active', state.interactionMode === 'select');
     viewport.classList.toggle('select-mode', state.interactionMode === 'select');
     snapGridBtn.classList.toggle('active', state.snapToGrid);
+    minimapBtn.classList.toggle('active', state.showMinimap);
+    renderMinimap(state);
     updateCanvasHint(state);
   };
 
@@ -967,8 +1295,11 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     syncHudModes();
     showToast(state.snapToGrid ? 'Snap-to-Grid enabled (20px)' : 'Snap-to-Grid disabled');
   });
+  minimapBtn.addEventListener('click', () => {
+    state.showMinimap = !state.showMinimap;
+    syncHudModes();
+  });
 
-  // Visible accessible context menu button in Canvas HUD
   getRequiredEl('canvasMenuBtn').addEventListener('click', (e) => {
     e.stopPropagation();
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();

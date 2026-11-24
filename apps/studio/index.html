@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>LeanUI Studio — Lean 4 Spec-Driven UI Builder</title>
+  <title>LeanUI Studio — Enterprise Lean 4 Spec-Driven UI IDE</title>
 </head>
 <body>
   <div class="app-shell" data-mobile-tab="canvas">
-    <!-- TOP TOOLBAR -->
+    <!-- TOP IDE TOOLBAR -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
@@ -19,16 +19,16 @@
         </div>
         <div class="brand-text">
           <div class="brand-title-row">
-            <span class="brand-title">LeanUI Studio</span>
-            <input id="appTitleInput" class="toolbar-title-input" value="BoundedCounter" aria-label="Application Specification Title" title="Edit specification namespace & app title" />
+            <span class="brand-title">LeanUI IDE</span>
+            <input id="appTitleInput" class="toolbar-title-input" value="BoundedCounter" aria-label="Active Module Specification Title" title="Edit active module namespace & title" />
           </div>
-          <div class="brand-subtitle">Lean 4 Spec-Driven UI Builder</div>
+          <div class="brand-subtitle">Large-Scale Lean 4 Spec-Driven UI Workbench</div>
         </div>
       </div>
 
       <div class="toolbar-controls scroller">
         <div class="control-group">
-          <select id="presetSelect" class="toolbar-select" title="Load Pre-Wired Specification Preset" aria-label="Load Specification Preset">
+          <select id="presetSelect" class="toolbar-select" title="Switch Active Preset or Load Scale Solution" aria-label="Load Specification Preset">
             <option value="counter">Preset: Bounded Counter</option>
             <option value="cart">Preset: Cart Calculator</option>
             <option value="form">Preset: Validated Form</option>
@@ -36,13 +36,15 @@
             <option value="inventory">Preset: Inventory Table &amp; Sub-Program</option>
           </select>
 
-          <button id="templatesBtn" class="btn" type="button" title="Insert Reusable Multi-Node Templates">
-            ⊞ Templates
-          </button>
+          <select id="layoutPresetSelect" class="toolbar-select layout-select" title="Switch Docking IDE Layout Preset" aria-label="Docking Layout Preset">
+            <option value="ide">Layout: IDE Default</option>
+            <option value="graph">Layout: Graph Focus</option>
+            <option value="design">Layout: Design &amp; Preview</option>
+            <option value="architecture">Layout: Architecture &amp; Code</option>
+          </select>
 
-          <button id="searchNodesBtn" class="btn btn-icon" type="button" title="Search & Jump to Node (Cmd/Ctrl+K)" aria-label="Search nodes">
-            ⌕
-          </button>
+          <button id="templatesBtn" class="btn" type="button" title="Insert Reusable Multi-Node Templates">⊞ Templates</button>
+          <button id="searchNodesBtn" class="btn" type="button" title="Command, Module (1,000+) & Node Palette (Cmd/Ctrl+K)">⌕ ⌘K</button>
 
           <div class="dropdown-wrap">
             <button id="quickAddBtn" class="btn btn-primary" type="button" aria-haspopup="menu" aria-expanded="false">
@@ -58,9 +60,13 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="action"><span class="dot" style="background:var(--accent-action)"></span>Action Reducer</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="invariant"><span class="dot" style="background:var(--accent-invariant)"></span>Invariant Theorem</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="effect"><span class="dot" style="background:#f97316"></span>Effect Descriptor</button>
-              <div class="dropdown-heading">Organization &amp; Composition</div>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="group"><span class="dot" style="background:#64748b"></span>Group Frame</button>
+              <div class="dropdown-heading">Scale, Routing &amp; Modules</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="module_ref"><span class="dot" style="background:#a855f7"></span>Module Reference (Cross-Graph)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="subprogram"><span class="dot" style="background:#a855f7"></span>Sub-Program Module</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="group"><span class="dot" style="background:#64748b"></span>Group Frame</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="reroute"><span class="dot" style="background:#94a3b8"></span>Reroute Waypoint</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="portal_out"><span class="dot" style="background:#14b8a6"></span>Portal Send (Wireless Out)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="portal_in"><span class="dot" style="background:#14b8a6"></span>Portal Recv (Wireless In)</button>
               <div class="dropdown-heading">View Layer (HTML &amp; Data)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="container"><span class="dot" style="background:var(--accent-view)"></span>Container</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="conditional"><span class="dot" style="background:#ec4899"></span>Conditional Gate</button>
@@ -80,29 +86,27 @@
 
           <button id="undoBtn" class="btn btn-icon" type="button" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo" disabled>↶</button>
           <button id="redoBtn" class="btn btn-icon" type="button" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
-
-          <button id="autoLayoutBtn" class="btn" type="button" title="Arrange nodes cleanly by architectural layer">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-            Layout
-          </button>
+          <button id="autoLayoutBtn" class="btn" type="button" title="Arrange nodes cleanly by architectural layer">Layout</button>
         </div>
 
         <div class="control-group">
           <div class="dropdown-wrap">
-            <button id="exportMenuBtn" class="btn btn-cyan" type="button" aria-haspopup="menu" aria-expanded="false">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              Export
-            </button>
+            <button id="exportMenuBtn" class="btn btn-cyan" type="button" aria-haspopup="menu" aria-expanded="false">Export</button>
             <div id="exportMenu" class="dropdown-menu dropdown-menu-right" role="menu">
-              <div class="dropdown-heading">Graph Spec (.leanui.json)</div>
-              <button type="button" class="dropdown-item" role="menuitem" id="saveJsonBtn"><span class="dot" style="background:var(--accent-state)"></span>Save Graph (.leanui.json)</button>
-              <button type="button" class="dropdown-item" role="menuitem" id="loadJsonBtn"><span class="dot" style="background:var(--accent-computed)"></span>Load Graph (.leanui.json)</button>
+              <div class="dropdown-heading">Solution Workspace (.leanui-sln.json)</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="saveSolutionBtn"><span class="dot" style="background:#a855f7"></span>Save Full Solution (.leanui-sln.json)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="loadSolutionBtn"><span class="dot" style="background:#a855f7"></span>Load Solution (.leanui-sln.json)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportLakefileBtn"><span class="dot" style="background:var(--accent-invariant)"></span>Export Solution Lakefile (.lean)</button>
+              <div class="dropdown-heading">Active Module Spec (.leanui.json)</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="saveJsonBtn"><span class="dot" style="background:var(--accent-state)"></span>Save Module Graph (.leanui.json)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="loadJsonBtn"><span class="dot" style="background:var(--accent-computed)"></span>Load Module Graph (.leanui.json)</button>
               <div class="dropdown-heading">Generated Code Targets</div>
               <button type="button" class="dropdown-item" role="menuitem" id="exportLeanBtn"><span class="dot" style="background:var(--accent-invariant)"></span>Export Lean 4 Spec (.lean)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportHtmlBtn"><span class="dot" style="background:var(--accent-view)"></span>Export Standalone HTML (.html)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportTsxBtn"><span class="dot" style="background:var(--accent-action)"></span>Export React Component (.tsx)</button>
             </div>
             <input type="file" id="loadJsonInput" accept=".json,.leanui.json,application/json" hidden />
+            <input type="file" id="loadSolutionInput" accept=".json,.leanui-sln.json,application/json" hidden />
           </div>
 
           <button id="proveLeanBtn" class="btn btn-emerald" type="button" title="Run the real Lean 4 compiler to formally verify theorems">
@@ -110,19 +114,150 @@
           </button>
         </div>
 
-        <button id="verifyStatusPill" class="verify-pill ok" type="button" title="Click to toggle Verification Console">
+        <button id="verifyStatusPill" class="verify-pill ok" type="button" title="Click to focus Verification Console">
           <span id="verifyPillText">✓ Verified (0 errors)</span>
         </button>
       </div>
     </header>
 
-    <!-- MAIN 3-COLUMN WORKSPACE -->
-    <div class="workspace">
-      <!-- 1. LEFT SIDEBAR: Node Palette + Context-Sensitive Inspector -->
-      <aside class="left-sidebar">
-        <div class="sidebar-section palette-section scroller">
+    <!-- DOCKING IDE WORKSPACE -->
+    <div class="ide-workspace">
+      <div class="ide-main-row">
+        <!-- LEFT DOCK ZONE -->
+        <aside class="dock-zone dock-left" id="dockLeft">
+          <div class="dock-tabs-bar" id="dockLeftTabs"></div>
+          <div class="dock-body" id="dockLeftBody"></div>
+        </aside>
+        <div class="resizer-v" id="leftResizer" title="Drag to resize left dock"></div>
+
+        <!-- CENTER DOCUMENT STAGE (Multi-Tab Editor + Canvas + Workflow Graph + Bottom Dock) -->
+        <main class="center-col">
+          <!-- Multi-Document Editor Tab Bar -->
+          <div class="doc-tabs-bar" id="docTabsBar">
+            <div class="doc-tabs-list scroller" id="docTabsList" role="tablist"></div>
+            <div class="doc-tabs-actions">
+              <button type="button" class="btn btn-sm" id="openWorkflowTabBtn" title="Open Solution Workflow & Dependency Graph">⇄ Workflows</button>
+            </div>
+          </div>
+
+          <!-- Sub-Program Breadcrumb Bar (hidden at Root) -->
+          <nav class="breadcrumb-bar" id="breadcrumbBar" aria-label="Sub-program navigation" hidden></nav>
+
+          <!-- Center Stage Host (switches between Module Canvas and Solution Workflow View) -->
+          <div class="center-stage-host">
+            <!-- MODULE NODE CANVAS -->
+            <div class="canvas-viewport" id="canvasViewport">
+              <div class="canvas-hud-top">
+                <div class="hud-chip" id="canvasHintChip">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                  <span id="canvasHintText">Double-click logic/subprogram • Shift+Click wire for Reroute</span>
+                </div>
+                <div class="hud-chip perf-chip" id="canvasPerfChip" title="Frustum culling & Zoom Level-of-Detail telemetry">0/0 nodes • LOD 2</div>
+              </div>
+
+              <!-- Floating Multi-Selection Action Bar -->
+              <div class="selection-action-bar" id="selectionActionBar" hidden>
+                <span class="sel-bar-count" id="selBarCount">1 selected</span>
+                <button type="button" class="hud-btn" id="selBarDup" title="Duplicate (Cmd/Ctrl+D)">Dup</button>
+                <button type="button" class="hud-btn" id="selBarGroup" title="Group Selected (Cmd/Ctrl+G)">Group</button>
+                <button type="button" class="hud-btn" id="selBarExtract" title="Extract into Sub-Program">↗ Sub</button>
+                <span class="sel-bar-sep" data-min-sel="2"></span>
+                <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="left" title="Align Left">⇤</button>
+                <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="center" title="Align Horizontal Center">⇹</button>
+                <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="top" title="Align Top">⇡</button>
+                <button type="button" class="hud-btn" data-min-sel="3" data-bar-dist="horizontal" title="Distribute Horizontally">⋯</button>
+                <button type="button" class="hud-btn" data-min-sel="3" data-bar-dist="vertical" title="Distribute Vertically">⋮</button>
+                <span class="sel-bar-sep"></span>
+                <button type="button" class="hud-btn danger" id="selBarDel" title="Delete Selected">✕</button>
+              </div>
+
+              <div class="marquee-box" id="marqueeBox" hidden></div>
+
+              <div class="canvas-world" id="canvasWorld" data-lod="2">
+                <div class="groups-layer" id="groupsLayer"></div>
+                <svg class="edges-svg" id="edgesSvg">
+                  <g id="edgesLayer"></g>
+                  <path id="wirePreview" class="wire-preview" d="" style="display:none;"></path>
+                </svg>
+                <div class="nodes-layer" id="nodesLayer"></div>
+              </div>
+
+              <!-- Hardware-Accelerated 2D Minimap -->
+              <div class="minimap-wrap" id="minimapWrap" title="Click or drag Minimap to pan large graphs">
+                <canvas id="canvasMinimap" width="196" height="124"></canvas>
+              </div>
+
+              <div class="canvas-hud-bottom">
+                <button type="button" class="hud-btn active" id="modePanBtn" title="Pan Mode">Pan</button>
+                <button type="button" class="hud-btn" id="modeSelectBtn" title="Box-Select Mode">Select</button>
+                <button type="button" class="hud-btn" id="snapGridBtn" title="Snap-to-Grid (20px)">Grid</button>
+                <button type="button" class="hud-btn active" id="minimapToggleBtn" title="Toggle Minimap">Map</button>
+                <span class="sel-bar-sep"></span>
+                <button type="button" class="hud-btn" id="zoomOutBtn" title="Zoom Out">−</button>
+                <button type="button" class="hud-btn" id="zoomResetBtn" title="Reset Zoom">100%</button>
+                <button type="button" class="hud-btn" id="zoomInBtn" title="Zoom In">+</button>
+                <button type="button" class="hud-btn" id="fitViewBtn" title="Fit Graph to Screen">Fit</button>
+                <button type="button" class="hud-btn" id="canvasMenuBtn" title="Canvas Actions Menu" aria-label="Canvas Actions Menu">⋯</button>
+              </div>
+            </div>
+
+            <!-- SOLUTION WORKFLOW & DEPENDENCY GRAPH STAGE -->
+            <div class="workflow-stage" id="workflowStage" hidden></div>
+          </div>
+
+          <!-- Horizontal Resizer + Bottom Dock Zone -->
+          <div class="resizer-h" id="bottomResizer" title="Drag to resize bottom dock"></div>
+          <section class="dock-zone dock-bottom" id="dockBottom">
+            <div class="dock-tabs-bar" id="dockBottomTabs"></div>
+            <div class="dock-body" id="dockBottomBody"></div>
+          </section>
+        </main>
+
+        <!-- RIGHT DOCK ZONE -->
+        <div class="resizer-v" id="rightResizer" title="Drag to resize right dock"></div>
+        <aside class="dock-zone dock-right" id="dockRight">
+          <div class="dock-tabs-bar" id="dockRightTabs"></div>
+          <div class="dock-body" id="dockRightBody"></div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- DOCKABLE TOOL PANELS POOL (Mounted dynamically into Left / Right / Bottom Dock Zones by DockManager) -->
+    <div id="dockPanelsPool" hidden>
+      <!-- PANEL 1: Virtualized Solution Explorer (1,000+ Views & ViewModels) -->
+      <section class="dock-panel" id="panel-explorer">
+        <div class="explorer-head">
+          <div class="explorer-title-row">
+            <span class="explorer-sln-name" id="explorerSlnName">LeanUI Enterprise Suite</span>
+            <span class="explorer-stats" id="explorerStatsBadge">4 proj • 6 mod</span>
+          </div>
+          <div class="explorer-actions">
+            <button type="button" class="btn btn-sm" id="explorerNewProjBtn" title="Add Project">+ Proj</button>
+            <button type="button" class="btn btn-sm btn-primary" id="explorerNewModBtn" title="Add View/ViewModel Module">+ Mod</button>
+            <button type="button" class="btn btn-sm btn-cyan" id="explorerWorkflowBtn" title="Open Cross-Module Workflow Graph">⇄ Flow</button>
+            <button type="button" class="btn btn-sm btn-emerald" id="explorerScaleBenchBtn" title="Generate 1,200-Module + 249-Node Stress Benchmark">⚡ 1.2k</button>
+          </div>
+          <input id="explorerSearchInput" class="input-ctrl mono" placeholder="Filter 1,000+ modules, folders, tags…" aria-label="Filter Solution Explorer" />
+          <div class="explorer-filter-chips">
+            <button type="button" class="filter-chip active" data-kind-filter="all">All</button>
+            <button type="button" class="filter-chip" data-kind-filter="screen">Screens</button>
+            <button type="button" class="filter-chip" data-kind-filter="viewmodel">VMs</button>
+            <button type="button" class="filter-chip" data-kind-filter="component">Comp</button>
+            <button type="button" class="filter-chip" data-kind-filter="workflow">Flow</button>
+          </div>
+        </div>
+        <div class="explorer-scroll scroller" id="explorerScroll" role="tree" aria-label="Solution Explorer">
+          <div class="explorer-spacer" id="explorerSpacer">
+            <div class="explorer-rows" id="explorerRows"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 2: Node Palette -->
+      <section class="dock-panel scroller" id="panel-palette">
+        <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette</span>
+            <span class="section-title">Node Palette (26 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
 
@@ -141,6 +276,17 @@
           </div>
 
           <div class="palette-group">
+            <div class="palette-group-label">Large-Graph Routing &amp; Modules</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="module_ref"><span class="badge-dot" style="background:#a855f7"></span>Module Ref</button>
+              <button type="button" class="palette-btn" data-add-kind="group"><span class="badge-dot" style="background:#64748b"></span>Group Box</button>
+              <button type="button" class="palette-btn" data-add-kind="reroute"><span class="badge-dot" style="background:#94a3b8"></span>Reroute Dot</button>
+              <button type="button" class="palette-btn" data-add-kind="portal_out"><span class="badge-dot" style="background:#14b8a6"></span>Portal Out</button>
+              <button type="button" class="palette-btn" data-add-kind="portal_in"><span class="badge-dot" style="background:#14b8a6"></span>Portal In</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
             <div class="palette-group-label">Complex &amp; Layout Views</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="container"><span class="badge-dot" style="background:var(--accent-view)"></span>Container</button>
@@ -148,7 +294,6 @@
               <button type="button" class="palette-btn" data-add-kind="table"><span class="badge-dot" style="background:#0ea5e9"></span>Data Table</button>
               <button type="button" class="palette-btn" data-add-kind="conditional"><span class="badge-dot" style="background:#ec4899"></span>Conditional</button>
               <button type="button" class="palette-btn" data-add-kind="tabs"><span class="badge-dot" style="background:var(--accent-view)"></span>Tabs</button>
-              <button type="button" class="palette-btn" data-add-kind="group"><span class="badge-dot" style="background:#64748b"></span>Group Box</button>
             </div>
           </div>
 
@@ -166,193 +311,127 @@
             </div>
           </div>
         </div>
+      </section>
 
-        <div class="sidebar-section inspector-section scroller" id="inspectorPanel"></div>
-      </aside>
+      <!-- PANEL 3: Inspector -->
+      <section class="dock-panel scroller" id="panel-inspector">
+        <div class="inspector-section" id="inspectorPanel"></div>
+      </section>
 
-      <!-- 2. CENTER COLUMN: Breadcrumbs + Graph Canvas + Collapsible Verification Console -->
-      <main class="center-col">
-        <!-- Sub-Program Breadcrumb Bar (hidden at Root) -->
-        <nav class="breadcrumb-bar" id="breadcrumbBar" aria-label="Sub-program navigation" hidden></nav>
-
-        <div class="canvas-viewport" id="canvasViewport">
-          <div class="canvas-hud-top">
-            <div class="hud-chip" id="canvasHintChip">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-              <span id="canvasHintText">Double-click logic/subprogram • Shift+Drag to box-select</span>
-            </div>
-          </div>
-
-          <!-- Floating Multi-Selection Action Bar -->
-          <div class="selection-action-bar" id="selectionActionBar" hidden>
-            <span class="sel-bar-count" id="selBarCount">1 selected</span>
-            <button type="button" class="hud-btn" id="selBarDup" title="Duplicate (Cmd/Ctrl+D)">Dup</button>
-            <button type="button" class="hud-btn" id="selBarGroup" title="Group Selected (Cmd/Ctrl+G)">Group</button>
-            <button type="button" class="hud-btn" id="selBarExtract" title="Extract into Sub-Program">↗ Sub</button>
-            <span class="sel-bar-sep" data-min-sel="2"></span>
-            <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="left" title="Align Left">⇤</button>
-            <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="center" title="Align Horizontal Center">⇹</button>
-            <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="top" title="Align Top">⇡</button>
-            <button type="button" class="hud-btn" data-min-sel="3" data-bar-dist="horizontal" title="Distribute Horizontally">⋯</button>
-            <button type="button" class="hud-btn" data-min-sel="3" data-bar-dist="vertical" title="Distribute Vertically">⋮</button>
-            <span class="sel-bar-sep"></span>
-            <button type="button" class="hud-btn danger" id="selBarDel" title="Delete Selected">✕</button>
-          </div>
-
-          <div class="marquee-box" id="marqueeBox" hidden></div>
-
-          <div class="canvas-world" id="canvasWorld">
-            <div class="groups-layer" id="groupsLayer"></div>
-            <svg class="edges-svg" id="edgesSvg">
-              <g id="edgesLayer"></g>
-              <path id="wirePreview" class="wire-preview" d="" style="display:none;"></path>
-            </svg>
-            <div class="nodes-layer" id="nodesLayer"></div>
-          </div>
-
-          <div class="canvas-hud-bottom">
-            <button type="button" class="hud-btn active" id="modePanBtn" title="Pan Mode (drag canvas to pan)">Pan</button>
-            <button type="button" class="hud-btn" id="modeSelectBtn" title="Box-Select Mode (drag to multi-select)">Select</button>
-            <button type="button" class="hud-btn" id="snapGridBtn" title="Toggle 20px Snap-to-Grid">Grid</button>
-            <span class="sel-bar-sep"></span>
-            <button type="button" class="hud-btn" id="zoomOutBtn" title="Zoom Out">−</button>
-            <button type="button" class="hud-btn" id="zoomResetBtn" title="Reset Zoom">100%</button>
-            <button type="button" class="hud-btn" id="zoomInBtn" title="Zoom In">+</button>
-            <button type="button" class="hud-btn" id="fitViewBtn" title="Fit Graph to Screen">Fit</button>
-            <button type="button" class="hud-btn" id="canvasMenuBtn" title="Canvas Actions Menu" aria-label="Canvas Actions Menu">⋯</button>
-          </div>
-        </div>
-
-        <!-- Bottom Verification Console -->
-        <section class="console-panel" id="consolePanel">
-          <div class="console-header" id="consoleHeader">
-            <div class="console-title-group">
-              <svg id="consoleChevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-              <span>Lean 4 Verification Console</span>
-              <select id="leanBackendSelect" class="console-select" aria-label="Lean 4 Compiler Backend" title="Select Lean 4 verification backend">
-                <option value="wasm">WASM (Browser)</option>
-                <option value="native">Native (Local)</option>
-              </select>
-              <span class="lean-kernel-badge" id="leanKernelBadge">Lean 4: checking…</span>
-            </div>
-            <div class="diag-counts" id="diagCounts">
-              <span class="count-ok">✓ 0 errors</span>
-            </div>
-          </div>
-          <div class="console-body scroller" id="consoleBody"></div>
-        </section>
-      </main>
-
-      <!-- Vertical Resizer -->
-      <div class="resizer-v" id="rightResizer" title="Drag to resize right panel"></div>
-
-      <!-- 3. RIGHT PANEL: Tabbed Preview, Lean 4 Spec, Generated HTML, React TSX -->
-      <aside class="right-panel" id="rightPanel">
-        <div class="tabs-bar">
-          <div class="tab-buttons" role="tablist">
-            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="preview">Preview</button>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lean">Lean 4 (.lean)</button>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="html">HTML (.html)</button>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tsx">React (.tsx)</button>
-          </div>
-        </div>
-
-        <!-- TAB 1: WYSIWYG Preview + Runtime Monitor -->
-        <div class="tab-content active" id="tab-preview">
-          <div class="preview-stage scroller">
-            <div class="preview-browser-frame">
-              <div class="preview-browser-bar">
-                <div class="browser-dots" aria-hidden="true">
-                  <span style="background:#ef4444"></span>
-                  <span style="background:#f59e0b"></span>
-                  <span style="background:#10b981"></span>
-                </div>
-                <div class="preview-url" id="previewUrlLabel">leanui://BoundedCounter.html</div>
-                <button type="button" class="btn btn-sm" id="resetRuntimeBtn" title="Reset live preview state to initState">Reset State</button>
+      <!-- PANEL 4: Live Preview + Runtime Monitor -->
+      <section class="dock-panel" id="panel-preview">
+        <div class="preview-stage scroller">
+          <div class="preview-browser-frame">
+            <div class="preview-browser-bar">
+              <div class="browser-dots" aria-hidden="true">
+                <span style="background:#ef4444"></span>
+                <span style="background:#f59e0b"></span>
+                <span style="background:#10b981"></span>
               </div>
-              <div class="preview-mount" id="previewMount"></div>
+              <div class="preview-url" id="previewUrlLabel">leanui://BoundedCounter.html</div>
+              <button type="button" class="btn btn-sm" id="resetRuntimeBtn" title="Reset live preview state to initState">Reset State</button>
             </div>
+            <div class="preview-mount" id="previewMount"></div>
           </div>
+        </div>
 
-          <div class="runtime-monitor scroller">
-            <div class="monitor-header">
-              <div class="monitor-title">
-                <span class="pulse-dot" id="runtimePulseDot"></span>
-                Runtime State &amp; Lean Invariant Monitor
-              </div>
-              <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted)" id="runtimeStepCounter">step #0</span>
+        <div class="runtime-monitor scroller">
+          <div class="monitor-header">
+            <div class="monitor-title">
+              <span class="pulse-dot" id="runtimePulseDot"></span>
+              Runtime State &amp; Lean Invariant Monitor
             </div>
-            <div class="monitor-grid" id="runtimeStateGrid"></div>
-            <div class="monitor-grid" id="runtimeInvGrid"></div>
-            <div class="action-log">
-              <span id="lastActionText">initState loaded</span>
-              <span>Reducer: LeanUI.update</span>
-            </div>
+            <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted)" id="runtimeStepCounter">step #0</span>
+          </div>
+          <div class="monitor-grid" id="runtimeStateGrid"></div>
+          <div class="monitor-grid" id="runtimeInvGrid"></div>
+          <div class="action-log">
+            <span id="lastActionText">initState loaded</span>
+            <span>Reducer: LeanUI.update</span>
           </div>
         </div>
+      </section>
 
-        <!-- TAB 2: Lean 4 Spec -->
-        <div class="tab-content" id="tab-lean">
-          <div class="code-toolbar">
-            <span class="code-filename">
-              <span class="dot" style="background:var(--accent-invariant)"></span>
-              <span id="leanFileName">BoundedCounter.lean</span>
-            </span>
-            <span class="copy-wrap">
-              <button class="btn btn-sm btn-emerald copy-btn" id="copyLeanBtn" type="button" command="--copy" commandfor="leanCodeOutput">Copy Lean 4</button>
-              <span class="copy-status" role="status"></span>
-            </span>
-          </div>
-          <div class="code-scroll scroller">
-            <pre class="code-pre" id="leanCodeOutput" tabindex="0"></pre>
-          </div>
+      <!-- PANEL 5: Lean 4 Spec -->
+      <section class="dock-panel" id="panel-lean">
+        <div class="code-toolbar">
+          <span class="code-filename">
+            <span class="dot" style="background:var(--accent-invariant)"></span>
+            <span id="leanFileName">BoundedCounter.lean</span>
+          </span>
+          <span class="copy-wrap">
+            <button class="btn btn-sm btn-emerald copy-btn" id="copyLeanBtn" type="button" command="--copy" commandfor="leanCodeOutput">Copy Lean 4</button>
+            <span class="copy-status" role="status"></span>
+          </span>
         </div>
+        <div class="code-scroll scroller">
+          <pre class="code-pre" id="leanCodeOutput" tabindex="0"></pre>
+        </div>
+      </section>
 
-        <!-- TAB 3: Generated HTML -->
-        <div class="tab-content" id="tab-html">
-          <div class="code-toolbar">
-            <span class="code-filename">
-              <span class="dot" style="background:var(--accent-view)"></span>
-              <span id="htmlFileName">BoundedCounter.html</span>
-            </span>
-            <span class="copy-wrap">
-              <button class="btn btn-sm btn-cyan copy-btn" id="copyHtmlBtn" type="button" command="--copy" commandfor="htmlCodeOutput">Copy HTML</button>
-              <span class="copy-status" role="status"></span>
-            </span>
-          </div>
-          <div class="code-scroll scroller">
-            <pre class="code-pre" id="htmlCodeOutput" tabindex="0"></pre>
-          </div>
+      <!-- PANEL 6: Generated HTML -->
+      <section class="dock-panel" id="panel-html">
+        <div class="code-toolbar">
+          <span class="code-filename">
+            <span class="dot" style="background:var(--accent-view)"></span>
+            <span id="htmlFileName">BoundedCounter.html</span>
+          </span>
+          <span class="copy-wrap">
+            <button class="btn btn-sm btn-cyan copy-btn" id="copyHtmlBtn" type="button" command="--copy" commandfor="htmlCodeOutput">Copy HTML</button>
+            <span class="copy-status" role="status"></span>
+          </span>
         </div>
+        <div class="code-scroll scroller">
+          <pre class="code-pre" id="htmlCodeOutput" tabindex="0"></pre>
+        </div>
+      </section>
 
-        <!-- TAB 4: Generated React TSX -->
-        <div class="tab-content" id="tab-tsx">
-          <div class="code-toolbar">
-            <span class="code-filename">
-              <span class="dot" style="background:var(--accent-action)"></span>
-              <span id="tsxFileName">BoundedCounter.tsx</span>
-            </span>
-            <span class="copy-wrap">
-              <button class="btn btn-sm btn-primary copy-btn" id="copyTsxBtn" type="button" command="--copy" commandfor="tsxCodeOutput">Copy TSX</button>
-              <span class="copy-status" role="status"></span>
-            </span>
+      <!-- PANEL 7: Generated React TSX -->
+      <section class="dock-panel" id="panel-tsx">
+        <div class="code-toolbar">
+          <span class="code-filename">
+            <span class="dot" style="background:var(--accent-action)"></span>
+            <span id="tsxFileName">BoundedCounter.tsx</span>
+          </span>
+          <span class="copy-wrap">
+            <button class="btn btn-sm btn-primary copy-btn" id="copyTsxBtn" type="button" command="--copy" commandfor="tsxCodeOutput">Copy TSX</button>
+            <span class="copy-status" role="status"></span>
+          </span>
+        </div>
+        <div class="code-scroll scroller">
+          <pre class="code-pre" id="tsxCodeOutput" tabindex="0"></pre>
+        </div>
+      </section>
+
+      <!-- PANEL 8: Verification Console -->
+      <section class="dock-panel" id="panel-console">
+        <div class="console-header" id="consoleHeader">
+          <div class="console-title-group">
+            <span>Lean 4 &amp; Solution Verification</span>
+            <select id="leanBackendSelect" class="console-select" aria-label="Lean 4 Compiler Backend">
+              <option value="wasm">WASM (Browser)</option>
+              <option value="native">Native (Local)</option>
+            </select>
+            <span class="lean-kernel-badge" id="leanKernelBadge">Lean 4: checking…</span>
+            <button type="button" class="btn btn-sm" id="verifySolutionBtn" title="Incrementally verify all modules & cross-module contracts in Solution">✓ Verify Solution</button>
           </div>
-          <div class="code-scroll scroller">
-            <pre class="code-pre" id="tsxCodeOutput" tabindex="0"></pre>
+          <div class="diag-counts" id="diagCounts">
+            <span class="count-ok">✓ 0 errors</span>
           </div>
         </div>
-      </aside>
+        <div class="console-body scroller" id="consoleBody"></div>
+      </section>
     </div>
 
     <!-- MOBILE BOTTOM NAVIGATION BAR (visible <= 900px) -->
     <nav class="mobile-bottom-nav" aria-label="Workspace panels">
-      <button type="button" class="mobile-nav-btn" data-mobile-panel="palette">⊞ Build</button>
+      <button type="button" class="mobile-nav-btn" data-mobile-panel="palette">⊞ Explorer</button>
       <button type="button" class="mobile-nav-btn active" data-mobile-panel="canvas">◈ Canvas</button>
       <button type="button" class="mobile-nav-btn" data-mobile-panel="preview">▶ Preview</button>
     </nav>
   </div>
 
-  <!-- CONTEXT MENU (Native Popover) -->
+  <!-- CONTEXT MENU & SMART WIRE PICKER (Native Popover) -->
   <div id="canvasContextMenu" class="context-menu" popover="auto" role="menu"></div>
 
   <!-- VISUAL LOGIC & PREDICATE NODE EDITOR DIALOG -->
@@ -408,14 +487,14 @@
     <div class="templates-grid scroller" id="templatesGrid"></div>
   </dialog>
 
-  <!-- QUICK NODE SEARCH DIALOG (Cmd/Ctrl+K) -->
+  <!-- UNIVERSAL COMMAND, MODULE (1,000+) & NODE PALETTE DIALOG (Cmd/Ctrl+K) -->
   <dialog id="searchDialog" class="studio-dialog search-dialog" aria-labelledby="searchDialogTitle" closedby="any">
     <div class="dialog-header">
-      <h2 id="searchDialogTitle" class="dialog-title">Quick Jump to Node</h2>
-      <button type="button" class="btn btn-icon" id="searchCloseBtn" aria-label="Close search">×</button>
+      <h2 id="searchDialogTitle" class="dialog-title">Command, Module &amp; Node Palette (⌘K)</h2>
+      <button type="button" class="btn btn-icon" id="searchCloseBtn" aria-label="Close palette">×</button>
     </div>
     <div class="search-body">
-      <input id="searchInput" class="input-ctrl mono" placeholder="Type node name, kind (list, table, predicate…), or expression…" />
+      <input id="searchInput" class="input-ctrl mono" placeholder="Search 1,200+ modules, active graph nodes, or IDE commands…" />
       <div id="searchResults" class="search-results scroller"></div>
     </div>
   </dialog>

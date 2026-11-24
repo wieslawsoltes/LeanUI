@@ -1,17 +1,23 @@
 import {
   cloneGraph,
   computeInitialStateMap,
+  createDefaultSolution,
+  findModuleInSolution,
   type AlignmentKind,
   type Diagnostic,
   type GraphClipboard,
   type GraphEdge,
   type GraphNode,
+  type LeanUISolution,
+  type ModuleKind,
   type NodeKind,
   type PortType,
   type PresetKey,
   type RuntimeStateMap,
+  type SolutionVerificationResult,
   type SpecGraph
 } from '@leanui/core';
+import type { SolutionVerificationCache } from '@leanui/verifier';
 import type { LeanBackendMode, LeanCompilerDiagnostic } from './ui/lean-bridge.js';
 
 export interface WiringSession {
@@ -36,6 +42,22 @@ export interface SubProgramNavFrame {
   parentPan: { panX: number; panY: number; zoom: number };
 }
 
+export interface EditorTab {
+  id: string;
+  kind: 'module' | 'workflow';
+  moduleId?: string;
+  title: string;
+  projectColor?: string;
+}
+
+export interface CanvasPerfStats {
+  visibleNodes: number;
+  totalNodes: number;
+  visibleEdges: number;
+  totalEdges: number;
+  lodLevel: 0 | 1 | 2;
+}
+
 export interface LeanProofState {
   backend: LeanBackendMode;
   wasmAvailable: boolean;
@@ -52,6 +74,19 @@ export interface LeanProofState {
 }
 
 export interface StudioState {
+  /* Multi-Project Solution Workspace */
+  solution: LeanUISolution;
+  activeModuleId: string;
+  openTabs: EditorTab[];
+  activeTabId: string;
+  solutionVerification: SolutionVerificationResult | null;
+  solutionCache: SolutionVerificationCache;
+  explorerExpandedIds: Set<string>;
+  explorerQuery: string;
+  explorerKindFilter: ModuleKind | 'all';
+  workflowFilterProjectId: string;
+
+  /* Active Graph Editor State */
   presetKey: PresetKey;
   appTitle: string;
   nodes: GraphNode[];
@@ -60,12 +95,14 @@ export interface StudioState {
   selectedEdgeId: string | null;
   interactionMode: 'pan' | 'select';
   snapToGrid: boolean;
+  showMinimap: boolean;
   clipboard: GraphClipboard | null;
   navStack: SubProgramNavFrame[];
   mobileTab: 'palette' | 'canvas' | 'preview';
   panX: number;
   panY: number;
   zoom: number;
+  perfStats: CanvasPerfStats;
   wiring: WiringSession | null;
   diagnostics: Diagnostic[];
   invalidEdgeIds: Set<string>;
@@ -106,7 +143,16 @@ export interface StudioCallbacks {
   enterSubProgram: (nodeId: string) => void;
   navigateBreadcrumb: (depthIndex: number) => void;
   openContextMenu: (clientX: number, clientY: number, targetNodeId?: string | null) => void;
+  openQuickWirePicker: (clientX: number, clientY: number, worldPos: { x: number; y: number }) => void;
+  spliceReroute: (edgeId: string, worldX: number, worldY: number) => void;
+  jumpToPortalPeer: (nodeId: string) => void;
   addNodeAt: (kind: NodeKind, worldPos?: { x: number; y: number }) => void;
+  openModuleTab: (moduleId: string) => void;
+  closeTab: (tabId: string) => void;
+  switchTab: (tabId: string) => void;
+  openWorkflowTab: () => void;
+  loadSolution: (solution: LeanUISolution) => void;
+  verifyEntireSolution: () => void;
   recordHistory: () => void;
   syncRuntimeStateSchema: (resetAll?: boolean) => void;
   renderInspector: () => void;
@@ -117,7 +163,25 @@ export interface StudioCallbacks {
 const MAX_HISTORY = 50;
 
 export function createStudioState(): StudioState {
+  const defaultSln = createDefaultSolution();
+  const expanded = new Set<string>();
+  defaultSln.projects.forEach((p) => {
+    expanded.add(p.id);
+    p.modules.forEach((m) => expanded.add(`${p.id}::folder::${m.folder}`));
+  });
+
   return {
+    solution: defaultSln,
+    activeModuleId: defaultSln.activeModuleId,
+    openTabs: [],
+    activeTabId: '',
+    solutionVerification: null,
+    solutionCache: new Map(),
+    explorerExpandedIds: expanded,
+    explorerQuery: '',
+    explorerKindFilter: 'all',
+    workflowFilterProjectId: 'all',
+
     presetKey: 'counter',
     appTitle: 'BoundedCounter',
     nodes: [],
@@ -126,12 +190,14 @@ export function createStudioState(): StudioState {
     selectedEdgeId: null,
     interactionMode: 'pan',
     snapToGrid: false,
+    showMinimap: true,
     clipboard: null,
     navStack: [],
     mobileTab: 'canvas',
     panX: 18,
     panY: 18,
     zoom: 0.9,
+    perfStats: { visibleNodes: 0, totalNodes: 0, visibleEdges: 0, totalEdges: 0, lodLevel: 2 },
     wiring: null,
     diagnostics: [],
     invalidEdgeIds: new Set(),
@@ -204,6 +270,7 @@ export function applySnapshot(state: StudioState, snap: GraphSnapshot): void {
   state.selectedNodeIds = new Set([...state.selectedNodeIds].filter((id) => existing.has(id)));
   state.selectedEdgeId = state.edges.some((e) => e.id === state.selectedEdgeId) ? state.selectedEdgeId : null;
   syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
 }
 
 export function toSpecGraph(state: StudioState): SpecGraph {
@@ -232,6 +299,24 @@ export function syncActiveSubProgramBack(state: StudioState): void {
     }
     childGraph = cloneGraph(frame.parentGraph);
   }
+}
+
+/** Persist active canvas changes back into the active Solution Module and bump its version for incremental verification. */
+export function syncActiveModuleToSolution(state: StudioState): void {
+  if (!state.activeModuleId) return;
+  const found = findModuleInSolution(state.solution, state.activeModuleId);
+  if (!found) return;
+  const rootGraph: SpecGraph =
+    state.navStack.length > 0
+      ? cloneGraph(state.navStack[0].parentGraph)
+      : { title: state.appTitle, nodes: cloneGraph(state.nodes), edges: cloneGraph(state.edges) };
+  found.module.graph = rootGraph;
+  if (state.navStack.length === 0 && state.appTitle) {
+    found.module.name = state.appTitle;
+    const tab = state.openTabs.find((t) => t.kind === 'module' && t.moduleId === found.module.id);
+    if (tab) tab.title = found.module.name;
+  }
+  found.module.version = (found.module.version ?? 1) + 1;
 }
 
 export function syncRuntimeStateSchema(state: StudioState, resetAll = false): void {

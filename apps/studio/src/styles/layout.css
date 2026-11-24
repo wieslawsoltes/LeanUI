@@ -110,7 +110,8 @@
 }
 
 .console-select {
-  height: 22px;
+  height: 24px;
+  white-space: nowrap;
   padding: 0 6px;
   border-radius: 5px;
   border: 1px solid var(--border-strong);
@@ -177,6 +178,11 @@
 }
 
 .toolbar-select {
+  height: 32px;
+  max-width: 160px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: var(--bg-800);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);

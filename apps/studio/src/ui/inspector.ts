@@ -1,13 +1,21 @@
 import {
   coerceInitValue,
   escapeHtml,
+  extractModuleExports,
+  getAllModules,
   getNodeById,
   type CollectionFieldDef,
   type GraphNode,
   type LeanType,
   type TableColumnDef
 } from '@leanui/core';
-import { getPrimarySelectedNodeId, syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
+import {
+  getPrimarySelectedNodeId,
+  syncActiveModuleToSolution,
+  syncActiveSubProgramBack,
+  type StudioCallbacks,
+  type StudioState
+} from '../state.js';
 import { getRequiredEl } from './dom.js';
 
 const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
@@ -19,7 +27,11 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   invariant: 'var(--accent-invariant)',
   effect: '#f97316',
   subprogram: '#a855f7',
+  module_ref: '#a855f7',
   group: '#64748b',
+  reroute: '#94a3b8',
+  portal_out: '#14b8a6',
+  portal_in: '#14b8a6',
   container: 'var(--accent-view)',
   conditional: '#ec4899',
   tabs: 'var(--accent-view)',
@@ -245,6 +257,66 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <span>${node.subGraph.nodes.length} nested nodes</span> • <span>${node.subGraph.edges.length} edges</span>
       </div>
       <button type="button" class="btn btn-cyan" id="inspEnterSubBtn">↗ Open Sub-Program Editor</button>
+    `;
+  } else if (node.kind === 'module_ref') {
+    const allMods = getAllModules(state.solution).filter((x) => x.module.id !== state.activeModuleId);
+    const targetEntry = allMods.find((x) => x.module.id === node.targetModuleId);
+    const exportsList = targetEntry ? extractModuleExports(targetEntry.module) : [];
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_targetModuleId">Target Solution Module</label>
+        <select class="select-ctrl mono" id="insp_targetModuleId">
+          <option value="">-- Select Module --</option>
+          ${allMods
+            .slice(0, 120)
+            .map(
+              ({ project, module }) =>
+                `<option value="${escapeHtml(module.id)}"${node.targetModuleId === module.id ? ' selected' : ''}>${escapeHtml(project.namespace)}.${escapeHtml(module.name)}</option>`
+            )
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_importedSymbol">Imported Export Symbol</label>
+        ${
+          exportsList.length
+            ? `<select class="select-ctrl mono" id="insp_importedSymbol">
+                ${exportsList.map((ex) => `<option value="${escapeHtml(ex.name)}"${node.importedSymbol === ex.name ? ' selected' : ''}>${escapeHtml(ex.name)} : ${escapeHtml(ex.portType)}</option>`).join('')}
+               </select>`
+            : `<input class="input-ctrl mono" id="insp_importedSymbol" value="${escapeHtml(node.importedSymbol || '')}" />`
+        }
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_leanType">Exported Lean Type</label>
+        <select class="select-ctrl mono" id="insp_leanType">
+          ${(['Nat', 'Int', 'String', 'Bool'] as LeanType[]).map((t) => `<option value="${t}"${node.leanType === t ? ' selected' : ''}>${t}</option>`).join('')}
+        </select>
+      </div>
+      ${
+        node.targetModuleId
+          ? `<button type="button" class="btn btn-cyan" id="inspOpenRefModBtn">↗ Open '${escapeHtml(node.targetModuleName)}' Tab</button>`
+          : ''
+      }
+    `;
+  } else if (node.kind === 'portal_out' || node.kind === 'portal_in') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_channel">Wireless Channel Name</label>
+        <input class="input-ctrl mono" id="insp_channel" value="${escapeHtml(node.channel)}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_leanType">Channel Lean Type</label>
+        <select class="select-ctrl mono" id="insp_leanType">
+          ${(['Nat', 'Int', 'String', 'Bool'] as LeanType[]).map((t) => `<option value="${t}"${node.leanType === t ? ' selected' : ''}>${t}</option>`).join('')}
+        </select>
+      </div>
+      <button type="button" class="btn btn-cyan" id="inspJumpPortalBtn">⇄ Jump to Matching Portal</button>
+    `;
+  } else if (node.kind === 'reroute') {
+    fieldsHtml += `
+      <p style="font-size:11.5px;color:var(--text-secondary)">
+        Compact waypoint node for zero-spaghetti wire routing. Shift+Click any edge on the canvas to splice a new Reroute.
+      </p>
     `;
   } else if (node.kind === 'group') {
     fieldsHtml += `
@@ -556,6 +628,34 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   bindField('insp_effectKind', 'effectKind');
   bindField('insp_payloadExpr', 'payloadExpr');
   bindField('insp_description', 'description');
+  bindField('insp_channel', 'channel');
+  bindField('insp_importedSymbol', 'importedSymbol');
+
+  if (node.kind === 'module_ref') {
+    const sel = document.getElementById('insp_targetModuleId') as HTMLSelectElement | null;
+    sel?.addEventListener('change', () => {
+      callbacks.recordHistory();
+      const targetId = sel.value;
+      const found = getAllModules(state.solution).find((x) => x.module.id === targetId);
+      node.targetModuleId = targetId;
+      node.targetProjectId = found?.project.id;
+      node.targetModuleName = found?.module.name || 'UnlinkedModule';
+      const ex = found ? extractModuleExports(found.module)[0] : null;
+      if (ex) {
+        node.importedSymbol = ex.name;
+        if (['Nat', 'Int', 'String', 'Bool'].includes(ex.portType)) {
+          node.leanType = ex.portType as LeanType;
+        }
+      }
+      syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    document.getElementById('inspOpenRefModBtn')?.addEventListener('click', () => {
+      if (node.targetModuleId) callbacks.openModuleTab(node.targetModuleId);
+    });
+  }
+  document.getElementById('inspJumpPortalBtn')?.addEventListener('click', () => callbacks.jumpToPortalPeer(node.id));
   bindField('insp_width', 'width');
   bindField('insp_height', 'height');
   bindField('insp_tag', 'tag');
