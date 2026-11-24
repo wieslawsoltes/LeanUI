@@ -1,0 +1,24 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Vite / Logs
+.vite/
+*.log
+npm-debug.log*
+
+# Lean 4 / Lake
+.lake/
+*.olean
+*.ilean
+*.c
+*.o
+lake-packages/
+
+# OS & Editor
+.DS_Store
+.vscode/
+.idea/
