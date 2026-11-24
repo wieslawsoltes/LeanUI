@@ -55,6 +55,9 @@
       background: #1e293b; color: #a7f3d0; border: 1px solid #334155; border-radius: 10px;
       padding: 10px 14px; font-family: ui-monospace, monospace; font-size: 11.5px;
     }
+    .inv-bar.violated {
+      background: rgba(244, 63, 94, 0.16); color: #fecdd3; border-color: rgba(244, 63, 94, 0.55);
+    }
   </style>
 </head>
 <body>
@@ -74,7 +77,10 @@
   "count": 0,
   "maxLimit": 10
 };
-    const schema = [{"name":"count","type":"Nat"},{"name":"maxLimit","type":"Nat"}];
+
+    function __leanDiv(a, b) { const d = Number(b); return d === 0 ? 0 : Math.trunc(Number(a) / d); }
+    function __leanMod(a, b) { const d = Number(b); return d === 0 ? 0 : Number(a) % d; }
+    function __leanClamp(v, lo, hi) { return Math.min(Number(hi), Math.max(Number(lo), Number(v))); }
 
     function deriveEnv() {
       const env = { ...state };
@@ -128,6 +134,8 @@
       const invs = checkInvariants(env);
       const statusEl = document.getElementById('invariantStatus');
       if (statusEl) {
+        const allHold = invs.every(i => i.holds);
+        statusEl.className = allHold ? 'inv-bar' : 'inv-bar violated';
         statusEl.textContent = invs.length
           ? invs.map(i => (i.holds ? '✓ ' : '✗ ') + i.name).join('  |  ')
           : '✓ Specification active';
