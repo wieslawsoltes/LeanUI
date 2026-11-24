@@ -9,7 +9,7 @@ import {
   type RuntimeStateMap,
   type SpecGraph
 } from '@leanui/core';
-import type { LeanCompilerDiagnostic } from './ui/lean-bridge.js';
+import type { LeanBackendMode, LeanCompilerDiagnostic } from './ui/lean-bridge.js';
 
 export interface WiringSession {
   nodeId: string;
@@ -27,9 +27,15 @@ export interface GraphSnapshot {
 }
 
 export interface LeanProofState {
+  backend: LeanBackendMode;
+  wasmAvailable: boolean;
+  nativeAvailable: boolean;
+  wasmVersion: string | null;
+  nativeVersion: string | null;
   available: boolean;
   leanVersion: string | null;
   status: 'idle' | 'running' | 'proved' | 'failed';
+  progress: string | null;
   durationMs: number | null;
   diagnostics: LeanCompilerDiagnostic[];
   lastProvedCode: string | null;
@@ -53,6 +59,7 @@ export interface StudioState {
   runtimeStep: number;
   lastAction: string;
   generatedLean: string;
+  generatedLeanStandalone: string;
   generatedHtml: string;
   generatedTsx: string;
   history: {
@@ -95,6 +102,7 @@ export function createStudioState(): StudioState {
     runtimeStep: 0,
     lastAction: 'initState loaded',
     generatedLean: '',
+    generatedLeanStandalone: '',
     generatedHtml: '',
     generatedTsx: '',
     history: {
@@ -102,9 +110,15 @@ export function createStudioState(): StudioState {
       future: []
     },
     leanProof: {
+      backend: 'wasm',
+      wasmAvailable: false,
+      nativeAvailable: false,
+      wasmVersion: null,
+      nativeVersion: null,
       available: false,
       leanVersion: null,
       status: 'idle',
+      progress: null,
       durationMs: null,
       diagnostics: [],
       lastProvedCode: null

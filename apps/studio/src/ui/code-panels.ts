@@ -29,13 +29,17 @@ function renderCodeLines(containerEl: HTMLElement, code: string, mode: 'lean' | 
 export function renderCodePanels(state: StudioState): void {
   const graph = toSpecGraph(state);
   const nextLean = generateLeanSpec(graph, { importLeanUI: true });
+  const nextLeanStandalone = generateLeanSpec(graph, { importLeanUI: false });
+
   if (state.leanProof.lastProvedCode && state.leanProof.lastProvedCode !== nextLean) {
     state.leanProof.status = 'idle';
+    state.leanProof.progress = null;
     state.leanProof.diagnostics = [];
     state.leanProof.durationMs = null;
   }
 
   state.generatedLean = nextLean;
+  state.generatedLeanStandalone = nextLeanStandalone;
   state.generatedHtml = generateStandaloneHtml(graph);
   state.generatedTsx = generateReactTsx(graph);
 

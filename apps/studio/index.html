@@ -157,6 +157,10 @@
             <div class="console-title-group">
               <svg id="consoleChevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
               <span>Lean 4 Verification Console</span>
+              <select id="leanBackendSelect" class="console-select" aria-label="Lean 4 Compiler Backend" title="Select Lean 4 verification backend">
+                <option value="wasm">WASM (Browser)</option>
+                <option value="native">Native (Local)</option>
+              </select>
               <span class="lean-kernel-badge" id="leanKernelBadge">Lean 4: checking…</span>
             </div>
             <div class="diag-counts" id="diagCounts">

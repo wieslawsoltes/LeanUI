@@ -6,7 +6,8 @@
   "dependencies": {
     "@leanui/core": "*",
     "@leanui/verifier": "*",
-    "@leanui/codegen": "*"
+    "@leanui/codegen": "*",
+    "@leanui/lean-wasm": "*"
   },
   "devDependencies": {
     "@leanui/lean-server": "*",

@@ -31,7 +31,12 @@ import { renderCodePanels } from './ui/code-panels.js';
 import { renderVerificationUI } from './ui/console.js';
 import { bindCopyCommands, downloadFile, getRequiredEl, showToast } from './ui/dom.js';
 import { renderInspector } from './ui/inspector.js';
-import { fetchLeanStatus, verifyWithLeanKernel } from './ui/lean-bridge.js';
+import {
+  ensureCrossOriginIsolation,
+  probeLeanBackends,
+  verifyWithLeanKernel,
+  type LeanBackendMode
+} from './ui/lean-bridge.js';
 import { renderPreviewStructure, updatePreviewBindings } from './ui/preview.js';
 
 const state = createStudioState();
@@ -103,6 +108,7 @@ function redo(): void {
 async function runRealLeanVerification(): Promise<void> {
   if (state.leanProof.status === 'running') return;
   state.leanProof.status = 'running';
+  state.leanProof.progress = state.leanProof.backend === 'wasm' ? 'Booting Lean 4 WASM kernel…' : 'Running lake env lean…';
   state.leanProof.diagnostics = [];
   renderVerificationUI(state, callbacks);
 
@@ -112,23 +118,34 @@ async function runRealLeanVerification(): Promise<void> {
     getRequiredEl('consoleChevron').style.transform = 'rotate(0deg)';
   }
 
-  const res = await verifyWithLeanKernel(state.generatedLean);
+  const res = await verifyWithLeanKernel({
+    backend: state.leanProof.backend,
+    lakeCode: state.generatedLean,
+    standaloneCode: state.generatedLeanStandalone,
+    onProgress: (msg) => {
+      state.leanProof.progress = msg;
+      renderVerificationUI(state, callbacks);
+    }
+  });
+
+  state.leanProof.progress = null;
   state.leanProof.available = res.available;
   state.leanProof.leanVersion = res.leanVersion;
   state.leanProof.durationMs = res.durationMs;
   state.leanProof.diagnostics = res.diagnostics;
 
+  const label = res.backend === 'wasm' ? 'Lean 4 WASM' : 'Lean 4 Native';
   if (!res.available) {
     state.leanProof.status = 'idle';
-    showToast(res.errorMessage || 'Lean 4 compiler unavailable');
+    showToast(res.errorMessage || `${label} unavailable`);
   } else if (res.ok) {
     state.leanProof.status = 'proved';
     state.leanProof.lastProvedCode = state.generatedLean;
-    showToast(`Lean 4 formal proof verified (${res.durationMs}ms)`);
+    showToast(`${label} formal proof verified (${res.durationMs}ms)`);
   } else {
     state.leanProof.status = 'failed';
     state.leanProof.lastProvedCode = state.generatedLean;
-    showToast('Lean 4 verification failed — inspect console diagnostics');
+    showToast(`${label} verification failed — inspect console diagnostics`);
   }
   renderVerificationUI(state, callbacks);
 }
@@ -251,14 +268,44 @@ function initRightResizer(): void {
 }
 
 function bootstrap(): void {
+  ensureCrossOriginIsolation();
   initCanvasEvents(state, callbacks);
   initRightResizer();
 
-  // Probe local Lean 4 compiler availability
-  void fetchLeanStatus().then((st) => {
-    state.leanProof.available = st.available;
-    state.leanProof.leanVersion = st.leanVersion;
+  // Probe both Browser WASM and Local Native Lean 4 backends
+  void probeLeanBackends().then((st) => {
+    state.leanProof.wasmAvailable = st.wasmAvailable;
+    state.leanProof.wasmVersion = st.wasmVersion;
+    state.leanProof.nativeAvailable = st.nativeAvailable;
+    state.leanProof.nativeVersion = st.nativeVersion;
+    if (st.wasmAvailable) {
+      state.leanProof.backend = 'wasm';
+      state.leanProof.available = true;
+      state.leanProof.leanVersion = st.wasmVersion;
+    } else if (st.nativeAvailable) {
+      state.leanProof.backend = 'native';
+      state.leanProof.available = true;
+      state.leanProof.leanVersion = st.nativeVersion;
+    } else {
+      state.leanProof.available = false;
+    }
     renderVerificationUI(state, callbacks);
+  });
+
+  const leanBackendSelect = getRequiredEl<HTMLSelectElement>('leanBackendSelect');
+  leanBackendSelect.addEventListener('click', (e) => e.stopPropagation());
+  leanBackendSelect.addEventListener('change', (e) => {
+    e.stopPropagation();
+    const mode = leanBackendSelect.value as LeanBackendMode;
+    state.leanProof.backend = mode;
+    state.leanProof.status = 'idle';
+    state.leanProof.progress = null;
+    state.leanProof.diagnostics = [];
+    state.leanProof.durationMs = null;
+    state.leanProof.available = mode === 'wasm' ? state.leanProof.wasmAvailable : state.leanProof.nativeAvailable;
+    state.leanProof.leanVersion = mode === 'wasm' ? state.leanProof.wasmVersion : state.leanProof.nativeVersion;
+    renderVerificationUI(state, callbacks);
+    showToast(`Switched Lean 4 backend to ${mode === 'wasm' ? 'WASM (Browser)' : 'Native (Local)'}`);
   });
 
   // Editable app title
