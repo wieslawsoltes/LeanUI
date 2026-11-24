@@ -2,6 +2,7 @@ import {
   ExprEngine,
   computeInitialStateMap,
   escapeHtml,
+  escapeInlineScriptString,
   getComputedEvaluationOrder,
   getIncomingEdge,
   getInputLeanType,
@@ -14,6 +15,10 @@ import {
   type SpecGraph,
   type ViewNode
 } from '@leanui/core';
+
+function safeInlineJson(value: unknown, space?: number): string {
+  return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
+}
 
 type SerializedViewNode =
   | {
@@ -80,7 +85,7 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
         staticText: node.staticText || '',
         prefixText: node.prefixText || '',
         suffixText: node.suffixText || '',
-        bindKey: src && (src.kind === 'state' || src.kind === 'computed') ? src.name : null
+        bindKey: src && (src.kind === 'state' || src.kind === 'computed') ? sanitizeIdent(src.name) : null
       };
     }
     if (node.kind === 'input') {
@@ -92,7 +97,7 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
         inputType: node.inputType || 'text',
         label: node.label || node.name,
         placeholder: node.placeholder || '',
-        bindState: src && src.kind === 'state' ? src.name : null,
+        bindState: src && src.kind === 'state' ? sanitizeIdent(src.name) : null,
         bindType: src && (src.kind === 'state' || src.kind === 'computed') ? src.leanType : getInputLeanType(node.inputType)
       };
     }
@@ -105,14 +110,17 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       kind: 'button',
       label: node.label || node.name,
       variant: node.variant || 'primary',
-      disabledKey: disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed') ? disSrc.name : null,
+      disabledKey: disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed') ? sanitizeIdent(disSrc.name) : null,
       actionName: clkAct && clkAct.kind === 'action' ? clkAct.name : null
     };
   }
 
   const roots = getRootViews(graph).map(serializeViewTree);
-  const initStateObj = computeInitialStateMap(graph);
-  const stateSchema = states.map((s) => ({ name: s.name, type: s.leanType }));
+  const rawInitState = computeInitialStateMap(graph);
+  const initStateObj: Record<string, unknown> = {};
+  states.forEach((s) => {
+    initStateObj[sanitizeIdent(s.name)] = rawInitState[s.name];
+  });
 
   const computedCode = computeds
     .map((c) => {
@@ -144,14 +152,14 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       } catch {
         // Malformed action falls back to no-op
       }
-      return `      case ${JSON.stringify(a.name)}:\n${body}`;
+      return `      case ${escapeInlineScriptString(a.name)}:\n${body}`;
     })
     .join('\n');
 
   const invariantChecks = invariants
     .map((inv) => {
       const jsExpr = ExprEngine.transformExprToJs(inv.expr, knownNames);
-      return `      { name: ${JSON.stringify(inv.name)}, holds: Boolean(${jsExpr}) }`;
+      return `      { name: ${escapeInlineScriptString(inv.name)}, holds: Boolean(${jsExpr}) }`;
     })
     .join(',\n');
 
@@ -244,6 +252,9 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       background: #1e293b; color: #a7f3d0; border: 1px solid #334155; border-radius: 10px;
       padding: 10px 14px; font-family: ui-monospace, monospace; font-size: 11.5px;
     }
+    .inv-bar.violated {
+      background: rgba(244, 63, 94, 0.16); color: #fecdd3; border-color: rgba(244, 63, 94, 0.55);
+    }
   </style>
 </head>
 <body>
@@ -254,8 +265,11 @@ ${markup}
 
   <script>
     // Generated Reactive ViewModel Store from Lean 4 Specification (${escapeHtml(appName)})
-    const state = ${JSON.stringify(initStateObj, null, 2)};
-    const schema = ${JSON.stringify(stateSchema)};
+    const state = ${safeInlineJson(initStateObj, 2)};
+
+    function __leanDiv(a, b) { const d = Number(b); return d === 0 ? 0 : Math.trunc(Number(a) / d); }
+    function __leanMod(a, b) { const d = Number(b); return d === 0 ? 0 : Number(a) % d; }
+    function __leanClamp(v, lo, hi) { return Math.min(Number(hi), Math.max(Number(lo), Number(v))); }
 
     function deriveEnv() {
       const env = { ...state };
@@ -304,6 +318,8 @@ ${actionCases || '      default: break;'}
       const invs = checkInvariants(env);
       const statusEl = document.getElementById('invariantStatus');
       if (statusEl) {
+        const allHold = invs.every(i => i.holds);
+        statusEl.className = allHold ? 'inv-bar' : 'inv-bar violated';
         statusEl.textContent = invs.length
           ? invs.map(i => (i.holds ? '✓ ' : '✗ ') + i.name).join('  |  ')
           : '✓ Specification active';

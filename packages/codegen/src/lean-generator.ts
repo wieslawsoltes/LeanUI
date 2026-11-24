@@ -41,6 +41,14 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
 
   const stateNames = new Set(states.map((s) => s.name));
   const computedNames = new Set(computeds.map((c) => c.name));
+  const symbolTypes: Record<string, LeanType> = {};
+  states.forEach((s) => {
+    symbolTypes[s.name] = s.leanType;
+  });
+  computeds.forEach((c) => {
+    symbolTypes[c.name] = c.leanType;
+  });
+
   const appName = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
 
   // Identify input-bound state setters
@@ -113,16 +121,18 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   lines.push(`}`);
   lines.push(``);
 
+  const emittedComputedBodies: string[] = [];
   if (computeds.length > 0) {
     lines.push(`/-! ## Derived Computed Properties -/`);
     computeds.forEach((c) => {
       let body = 'sorry';
       try {
         const ast = ExprEngine.parse(c.expr);
-        body = ExprEngine.toLean(ast, { stateNames, computedNames, asProp: false });
+        body = ExprEngine.toLean(ast, { stateNames, computedNames, symbolTypes, asProp: false });
       } catch {
         body = `sorry -- parse error: ${c.expr}`;
       }
+      emittedComputedBodies.push(body);
       lines.push(`def ViewModel.${sanitizeIdent(c.name)} (s : ViewModel) : ${c.leanType} :=`);
       lines.push(`  ${body}`);
       lines.push(``);
@@ -144,6 +154,7 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   lines.push(`  deriving Repr, BEq`);
   lines.push(``);
 
+  const emittedUpdateBodies: string[] = [];
   lines.push(`def update (s : ViewModel) (a : Action) : ViewModel :=`);
   lines.push(`  match a with`);
   if (actions.length === 0 && inputSetters.length === 0) {
@@ -158,10 +169,11 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
         } else {
           const updates = assigns
             .map(({ field, ast }) => {
-              const rhsLean = ExprEngine.toLean(ast, { stateNames, computedNames, asProp: false });
+              const rhsLean = ExprEngine.toLean(ast, { stateNames, computedNames, symbolTypes, asProp: false });
               return `${sanitizeIdent(field)} := ${rhsLean}`;
             })
             .join(', ');
+          emittedUpdateBodies.push(updates);
           lines.push(`  | .${ctor} => { s with ${updates} }`);
         }
       } catch {
@@ -175,46 +187,88 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   lines.push(``);
 
   lines.push(`/-! ## Formal Invariants & Preservation Theorems -/`);
+  const invariantProps: string[] = [];
   if (invariants.length === 0) {
     lines.push(`def Invariant (_s : ViewModel) : Prop := True`);
   } else {
-    const props = invariants.map((inv) => {
+    invariants.forEach((inv) => {
       try {
         const ast = ExprEngine.parse(inv.expr);
-        return `(${ExprEngine.toLean(ast, { stateNames, computedNames, asProp: true })})`;
+        invariantProps.push(`(${ExprEngine.toLean(ast, { stateNames, computedNames, symbolTypes, asProp: true })})`);
       } catch {
-        return `True /- parse error: ${inv.expr} -/`;
+        invariantProps.push(`True /- parse error: ${inv.expr} -/`);
       }
     });
     lines.push(`def Invariant (s : ViewModel) : Prop :=`);
-    lines.push(`  ${props.join(' ∧\n  ')}`);
+    lines.push(`  ${invariantProps.join(' ∧\n  ')}`);
   }
   lines.push(``);
 
-  const usesStrings = states.some((s) => s.leanType === 'String');
-  const computedUnfolds = computeds.map((c) => `ViewModel.${sanitizeIdent(c.name)}`);
+  // Determine only the relevant computed & helper simp lemmas to avoid Lean unused-simp-arg warnings
+  const invText = invariantProps.join('\n');
+  const updateText = emittedUpdateBodies.join('\n');
+  const referencedComputeds = new Set<string>();
+  const computedByName = new Map(computeds.map((c) => [c.name, c]));
+
+  function markReferencedComputeds(exprText: string): void {
+    try {
+      const ast = ExprEngine.parse(exprText);
+      ExprEngine.collectIdents(ast).forEach((id) => {
+        if (computedByName.has(id) && !referencedComputeds.has(id)) {
+          referencedComputeds.add(id);
+          markReferencedComputeds(computedByName.get(id)!.expr);
+        }
+      });
+    } catch {
+      // ignore parse errors
+    }
+  }
+  invariants.forEach((inv) => markReferencedComputeds(inv.expr));
+
+  const computedUnfolds = computeds
+    .filter((c) => referencedComputeds.has(c.name))
+    .map((c) => `ViewModel.${sanitizeIdent(c.name)}`);
+
+  const allProofText = `${invText}\n${updateText}\n${emittedComputedBodies.join('\n')}`;
+  const usesBoolAnd = allProofText.includes('&&');
+  const usesBoolOr = allProofText.includes('||');
+  const usesPropOr = invText.includes('∨');
+  const usesNatMin = updateText.includes('Nat.min');
+  const usesNatMax = updateText.includes('Nat.max');
 
   lines.push(`theorem init_preserves_inv : Invariant initState := by`);
   if (invariants.length === 0) {
     lines.push(`  trivial`);
   } else {
-    const unfoldList = ['initState', 'Invariant', ...computedUnfolds, ...(usesStrings ? ['Bool.and_eq_true'] : [])];
-    lines.push(`  simp [${unfoldList.join(', ')}]`);
+    const initUnfolds = [
+      'initState',
+      'Invariant',
+      ...computedUnfolds,
+      ...(usesBoolAnd ? ['Bool.and_eq_true'] : []),
+      ...(usesBoolOr ? ['Bool.or_eq_true'] : [])
+    ];
+    lines.push(`  simp [${initUnfolds.join(', ')}]`);
   }
   lines.push(``);
 
+  lines.push(`set_option linter.unusedVariables false in`);
   lines.push(`theorem step_preserves_inv (s : ViewModel) (a : Action) (h : Invariant s) :`);
   lines.push(`    Invariant (update s a) := by`);
   if (invariants.length === 0) {
     lines.push(`  trivial`);
-  } else if (usesStrings) {
-    const unfoldList = ['update', 'Invariant', ...computedUnfolds, 'Bool.and_eq_true', 'Classical.or_iff_not_imp_left'];
-    lines.push(`  cases a <;> simp [${unfoldList.join(', ')}] at h ⊢`);
-    lines.push(`  all_goals try simp_all`);
   } else {
-    const unfoldList = ['update', 'Invariant', ...computedUnfolds, 'Nat.min_def', 'Nat.max_def'];
-    lines.push(`  cases a <;> simp [${unfoldList.join(', ')}] at h ⊢`);
-    lines.push(`  all_goals (try split) <;> try omega`);
+    const stepUnfolds = [
+      'update',
+      'Invariant',
+      ...computedUnfolds,
+      ...(usesBoolAnd ? ['Bool.and_eq_true'] : []),
+      ...(usesBoolOr ? ['Bool.or_eq_true'] : []),
+      ...(usesPropOr ? ['Classical.or_iff_not_imp_left'] : []),
+      ...(usesNatMin ? ['Nat.min_def'] : []),
+      ...(usesNatMax ? ['Nat.max_def'] : [])
+    ];
+    lines.push(`  cases a <;> simp [${stepUnfolds.join(', ')}] at h ⊢`);
+    lines.push(`  all_goals first | simp_all | omega | (split <;> omega)`);
   }
   lines.push(``);
 
@@ -299,6 +353,114 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
     lines.push(`  init_ok := init_preserves_inv`);
     lines.push(`  step_ok := step_preserves_inv`);
     lines.push(`  view := rootView`);
+    lines.push(``);
+
+    const leanTypeCtor = (t: LeanType): string => {
+      if (t === 'Nat') return '.nat';
+      if (t === 'Int') return '.int';
+      if (t === 'Bool') return '.bool';
+      return '.string';
+    };
+
+    const initExprTerm = (val: ReturnType<typeof coerceInitValue>, t: LeanType): string => {
+      if (t === 'Nat') return `.litNat ${val}`;
+      if (t === 'Int') return Number(val) < 0 ? `.litInt (${val})` : `.litInt ${val}`;
+      if (t === 'Bool') return `.litBool ${val ? 'true' : 'false'}`;
+      return `.litStr ${JSON.stringify(String(val ?? ''))}`;
+    };
+
+    const emitReactiveVNode = (node: ViewNode, indent: number): string => {
+      const pad = ' '.repeat(indent);
+      if (node.kind === 'container') {
+        const children = getViewChildren(graph, node.id);
+        if (!children.length) {
+          return `${pad}.container ${JSON.stringify(node.tag || 'div')} ${JSON.stringify(node.layout || 'col')} ${JSON.stringify(node.styleVariant || 'card')} []`;
+        }
+        const childStrs = children.map((ch) => emitReactiveVNode(ch, indent + 2));
+        return `${pad}.container ${JSON.stringify(node.tag || 'div')} ${JSON.stringify(node.layout || 'col')} ${JSON.stringify(node.styleVariant || 'card')} [\n${childStrs.join(',\n')}\n${pad}]`;
+      }
+      if (node.kind === 'text') {
+        const edge = getIncomingEdge(graph.edges, node.id, 'text');
+        const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+        const bindKey =
+          src && (src.kind === 'state' || src.kind === 'computed')
+            ? `(some ${JSON.stringify(sanitizeIdent(src.name))})`
+            : 'none';
+        return `${pad}.text ${JSON.stringify(node.tag || 'p')} ${JSON.stringify(node.staticText || '')} ${JSON.stringify(node.prefixText || '')} ${JSON.stringify(node.suffixText || '')} ${bindKey}`;
+      }
+      if (node.kind === 'input') {
+        const edge = getIncomingEdge(graph.edges, node.id, 'value');
+        const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+        const bindState = src && src.kind === 'state' ? `(some ${JSON.stringify(sanitizeIdent(src.name))})` : 'none';
+        const bindType: LeanType =
+          src && (src.kind === 'state' || src.kind === 'computed')
+            ? src.leanType
+            : node.inputType === 'number'
+              ? 'Nat'
+              : node.inputType === 'checkbox'
+                ? 'Bool'
+                : 'String';
+        return `${pad}.input ${JSON.stringify(node.inputType || 'text')} ${JSON.stringify(node.label || node.name)} ${JSON.stringify(node.placeholder || '')} ${bindState} ${leanTypeCtor(bindType)}`;
+      }
+      const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+      const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
+      const disKey =
+        disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed')
+          ? `(some ${JSON.stringify(sanitizeIdent(disSrc.name))})`
+          : 'none';
+      const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
+      const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
+      const actOpt = clkAct && clkAct.kind === 'action' ? `(some ${JSON.stringify(clkAct.name)})` : 'none';
+      return `${pad}.button ${JSON.stringify(node.label || node.name)} ${JSON.stringify(node.variant || 'primary')} ${disKey} ${actOpt}`;
+    };
+
+    const stateByName = new Map(states.map((s) => [s.name, s]));
+    const stateSpecs = states.map((s) => {
+      const val = coerceInitValue(s.initValue, s.leanType);
+      return `    { name := ${JSON.stringify(sanitizeIdent(s.name))}, leanType := ${leanTypeCtor(s.leanType)}, initExpr := ${initExprTerm(val, s.leanType)} }`;
+    });
+    const computedSpecs = computeds.map((c) => {
+      let exprTerm = '.litBool false';
+      try {
+        exprTerm = ExprEngine.toLeanExprAst(ExprEngine.parse(c.expr), symbolTypes);
+      } catch {
+        // fallback
+      }
+      return `    { name := ${JSON.stringify(sanitizeIdent(c.name))}, leanType := ${leanTypeCtor(c.leanType)}, expr := ${exprTerm} }`;
+    });
+    const actionSpecs = actions.map((a) => {
+      const assigns: string[] = [];
+      try {
+        for (const { field, ast } of ExprEngine.parseActionAssignments(a.expr)) {
+          const st = stateByName.get(field);
+          if (!st) continue;
+          assigns.push(
+            `{ field := ${JSON.stringify(sanitizeIdent(field))}, leanType := ${leanTypeCtor(st.leanType)}, rhs := ${ExprEngine.toLeanExprAst(ast, symbolTypes)} }`
+          );
+        }
+      } catch {
+        // fallback
+      }
+      return `    { name := ${JSON.stringify(a.name)}, assignments := [${assigns.join(', ')}] }`;
+    });
+    const invariantSpecs = invariants.map((inv) => {
+      let exprTerm = '.litBool true';
+      try {
+        exprTerm = ExprEngine.toLeanExprAst(ExprEngine.parse(inv.expr), symbolTypes);
+      } catch {
+        // fallback
+      }
+      return `    { name := ${JSON.stringify(inv.name)}, expr := ${exprTerm} }`;
+    });
+    const reactiveRoots = roots.map((r) => emitReactiveVNode(r, 4));
+
+    lines.push(`def reactiveSpec : ReactiveAppSpec where`);
+    lines.push(`  title := ${JSON.stringify(appName)}`);
+    lines.push(stateSpecs.length ? `  states := [\n${stateSpecs.join(',\n')}\n  ]` : `  states := []`);
+    lines.push(computedSpecs.length ? `  computeds := [\n${computedSpecs.join(',\n')}\n  ]` : `  computeds := []`);
+    lines.push(actionSpecs.length ? `  actions := [\n${actionSpecs.join(',\n')}\n  ]` : `  actions := []`);
+    lines.push(invariantSpecs.length ? `  invariants := [\n${invariantSpecs.join(',\n')}\n  ]` : `  invariants := []`);
+    lines.push(reactiveRoots.length ? `  roots := [\n${reactiveRoots.join(',\n')}\n  ]` : `  roots := []`);
     lines.push(``);
   }
 

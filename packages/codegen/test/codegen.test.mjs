@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PRESET_LIST } from '@leanui/core';
-import { generateLeanSpec, generateStandaloneHtml, highlightLeanLine } from '../dist/index.js';
+import { PRESET_LIST, clonePreset } from '@leanui/core';
+import { generateLeanSpec, generateReactTsx, generateStandaloneHtml, highlightLeanLine, highlightTsxLine } from '../dist/index.js';
 
 test('generateLeanSpec produces complete Lean 4 specs for all presets', () => {
   for (const preset of PRESET_LIST) {
@@ -12,19 +12,41 @@ test('generateLeanSpec produces complete Lean 4 specs for all presets', () => {
     assert.ok(lean.includes('inductive Action where'));
     assert.ok(lean.includes('theorem init_preserves_inv'));
     assert.ok(lean.includes('theorem step_preserves_inv'));
+    assert.ok(lean.includes('def reactiveSpec : ReactiveAppSpec'));
     assert.ok(lean.includes('def rootView : VNode ViewModel Action'));
     assert.ok(lean.includes('#eval CodeGen.emitHtmlDocument'));
   }
 });
 
-test('generateStandaloneHtml produces self-contained HTML apps', () => {
+test('generateReactTsx produces typed React components for all presets', () => {
+  for (const preset of PRESET_LIST) {
+    const tsx = generateReactTsx(preset);
+    assert.ok(tsx.includes(`export interface ${preset.title}State`));
+    assert.ok(tsx.includes(`export type ${preset.title}Action`));
+    assert.ok(tsx.includes(`export function reducer(`));
+    assert.ok(tsx.includes(`export function ${preset.title}()`));
+    assert.ok(tsx.includes('useReducer(reducer, initState)'));
+  }
+  const hl = highlightTsxLine('export function BoundedCounter(): React.JSX.Element {');
+  assert.ok(hl.includes('tok-kw'));
+  assert.ok(hl.includes('tok-type'));
+});
+
+test('generateStandaloneHtml produces self-contained HTML apps and escapes </script>', () => {
   for (const preset of PRESET_LIST) {
     const html = generateStandaloneHtml(preset);
     assert.ok(html.startsWith('<!DOCTYPE html>'));
     assert.ok(html.includes(preset.title));
     assert.ok(html.includes('function deriveEnv()'));
     assert.ok(html.includes('function dispatch(actionName)'));
+    assert.ok(html.includes('function __leanDiv'));
   }
+
+  const form = clonePreset('form');
+  form.nodes.find((n) => n.id === 'st_user').initValue = '</script><script>alert(1)</script>';
+  const html = generateStandaloneHtml(form);
+  const scriptMatches = html.match(/<\/script>/g) ?? [];
+  assert.equal(scriptMatches.length, 1, 'Injected </script> in state literal must be escaped');
 });
 
 test('highlightLeanLine wraps keywords and types safely', () => {
