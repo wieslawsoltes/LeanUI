@@ -1,0 +1,9 @@
+name = "leanui"
+version = "0.1.0"
+defaultTargets = ["LeanUI", "Examples"]
+
+[[lean_lib]]
+name = "LeanUI"
+
+[[lean_lib]]
+name = "Examples"
