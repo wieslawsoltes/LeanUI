@@ -5,15 +5,49 @@ import {
   evaluateFullEnv,
   findPortDef,
   getComputedEvaluationOrder,
+  getIncomingEdge,
   getNodeById,
   getNodesByKind,
   isPortCompatible,
+  toPascalCase,
   type Diagnostic,
   type LeanType,
   type RuntimeStateMap,
+  type RuntimeValue,
   type SpecGraph,
   type VerificationResult
 } from '@leanui/core';
+
+function getBoundaryProbeValues(leanType: LeanType): RuntimeValue[] {
+  switch (leanType) {
+    case 'Nat':
+      return [0, 1, 100, 1000];
+    case 'Int':
+      return [-100, -1, 0, 1, 100];
+    case 'Bool':
+      return [false, true];
+    case 'String':
+      return ['', 'a', 'lean4'];
+  }
+}
+
+function validateInitLiteral(raw: string, leanType: LeanType): string | null {
+  const trimmed = String(raw ?? '').trim();
+  if (leanType === 'Nat') {
+    if (!/^\d+$/.test(trimmed)) {
+      return `initial value '${raw}' is not a valid Nat literal (expected non-negative integer)`;
+    }
+  } else if (leanType === 'Int') {
+    if (!/^-?\d+$/.test(trimmed)) {
+      return `initial value '${raw}' is not a valid Int literal (expected integer)`;
+    }
+  } else if (leanType === 'Bool') {
+    if (trimmed !== 'true' && trimmed !== 'false') {
+      return `initial value '${raw}' is not a valid Bool literal (expected 'true' or 'false')`;
+    }
+  }
+  return null;
+}
 
 export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): VerificationResult {
   const diagnostics: Diagnostic[] = [];
@@ -24,9 +58,10 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
   const computeds = getNodesByKind(graph.nodes, 'computed');
   const actions = getNodesByKind(graph.nodes, 'action');
   const invariants = getNodesByKind(graph.nodes, 'invariant');
+  const inputs = getNodesByKind(graph.nodes, 'input');
   const views = graph.nodes.filter((n) => n.category === 'view');
 
-  // 1. Duplicate & invalid Lean identifiers in ViewModel
+  // 1. Duplicate & invalid Lean identifiers in ViewModel, Actions, and Invariants
   const vmSymbolCounts = new Map<string, number>();
   const symbolTypes: Record<string, LeanType> = {};
 
@@ -45,6 +80,19 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
     symbolTypes[name] = n.leanType;
   });
 
+  states.forEach((s) => {
+    const initErr = validateInitLiteral(s.initValue, s.leanType);
+    if (initErr) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'INIT001',
+        nodeId: s.id,
+        message: `in State '${s.name}': ${initErr}`
+      });
+      invalidNodeIds.add(s.id);
+    }
+  });
+
   vmSymbolCounts.forEach((cnt, name) => {
     if (cnt > 1 && name) {
       const dup = [...states, ...computeds].find((n) => n.name === name);
@@ -55,6 +103,68 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
         message: `duplicate declaration 'ViewModel.${name}' (${cnt} definitions found)`
       });
       if (dup) invalidNodeIds.add(dup.id);
+    }
+  });
+
+  // Collect input-bound state setters (which generate Action.set<Field> constructors)
+  const inputBoundStates = new Map<string, { stateName: string; leanType: LeanType; ctor: string; inputNodeId: string }>();
+  inputs.forEach((inp) => {
+    const edge = getIncomingEdge(graph.edges, inp.id, 'value');
+    if (edge) {
+      const src = getNodeById(graph.nodes, edge.fromNode);
+      if (src && src.kind === 'state' && !inputBoundStates.has(src.name)) {
+        inputBoundStates.set(src.name, {
+          stateName: src.name,
+          leanType: src.leanType,
+          ctor: `set${toPascalCase(src.name)}`,
+          inputNodeId: inp.id
+        });
+      }
+    }
+  });
+
+  // Check Action constructor collisions (between Actions and auto-generated input setters)
+  const actionCtors = new Map<string, string[]>();
+  actions.forEach((a) => {
+    const ctor = toPascalCase(a.name);
+    const list = actionCtors.get(ctor) ?? [];
+    list.push(a.id);
+    actionCtors.set(ctor, list);
+  });
+  inputBoundStates.forEach((setter) => {
+    const list = actionCtors.get(setter.ctor) ?? [];
+    list.push(setter.inputNodeId);
+    actionCtors.set(setter.ctor, list);
+  });
+  actionCtors.forEach((nodeIds, ctor) => {
+    if (nodeIds.length > 1) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'LEAN003',
+        nodeId: nodeIds[0],
+        message: `duplicate Action constructor 'Action.${ctor}' (${nodeIds.length} definitions collide)`
+      });
+      nodeIds.forEach((id) => invalidNodeIds.add(id));
+    }
+  });
+
+  // Check duplicate Invariant names
+  const invNameCounts = new Map<string, string[]>();
+  invariants.forEach((inv) => {
+    const name = (inv.name || '').trim();
+    const list = invNameCounts.get(name) ?? [];
+    list.push(inv.id);
+    invNameCounts.set(name, list);
+  });
+  invNameCounts.forEach((ids, name) => {
+    if (ids.length > 1 && name) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'LEAN004',
+        nodeId: ids[0],
+        message: `duplicate invariant name '${name}' (${ids.length} definitions found)`
+      });
+      ids.forEach((id) => invalidNodeIds.add(id));
     }
   });
 
@@ -222,7 +332,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
     }
   });
 
-  // 5. Invariant Syntax, Type & Theorem Checks (initState + bounded step preservation)
+  // 5. Invariant Syntax, Type & Preservation Checks (initState + Actions + Input setters)
   const initState = computeInitialStateMap(graph);
   const initEnv = evaluateFullEnv(graph, initState);
 
@@ -256,6 +366,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
         });
         invalidNodeIds.add(inv.id);
       } else {
+        // 5a. Probe explicit Actions
         let counterexample: { action: string; state: RuntimeStateMap } | null = null;
         for (const act of actions) {
           let probe: RuntimeStateMap = { ...initState };
@@ -274,9 +385,32 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
             severity: 'error',
             code: 'PROOF002',
             nodeId: inv.id,
-            message: `theorem step_preserves_inv counterexample: Action.${counterexample.action} violates '${inv.name}' (state: ${JSON.stringify(counterexample.state)})`
+            message: `theorem step_preserves_inv counterexample: Action.${toPascalCase(counterexample.action)} violates '${inv.name}' (state: ${JSON.stringify(counterexample.state)})`
           });
           invalidNodeIds.add(inv.id);
+        }
+
+        // 5b. Probe Input two-way state setters (Action.set<Field>)
+        for (const setter of inputBoundStates.values()) {
+          let setterCounterexample: RuntimeStateMap | null = null;
+          for (const probeVal of getBoundaryProbeValues(setter.leanType)) {
+            const probe: RuntimeStateMap = { ...initState, [setter.stateName]: probeVal };
+            const probeEnv = evaluateFullEnv(graph, probe);
+            if (!ExprEngine.evaluate(ast, probeEnv)) {
+              setterCounterexample = probe;
+              break;
+            }
+          }
+          if (setterCounterexample) {
+            diagnostics.push({
+              severity: 'error',
+              code: 'PROOF003',
+              nodeId: inv.id,
+              message: `theorem step_preserves_inv counterexample: input setter Action.${setter.ctor} violates '${inv.name}' (state: ${JSON.stringify(setterCounterexample)})`
+            });
+            invalidNodeIds.add(inv.id);
+            invalidNodeIds.add(setter.inputNodeId);
+          }
         }
       }
     } catch (err) {
