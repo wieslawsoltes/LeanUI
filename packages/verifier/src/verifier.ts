@@ -4,7 +4,8 @@ import {
   computeInitialStateMap,
   evaluateFullEnv,
   findPortDef,
-  getComputedEvaluationOrder,
+  getCollectionSchemas,
+  getDerivedEvaluationOrder,
   getIncomingEdge,
   getNodeById,
   getNodesByKind,
@@ -49,23 +50,34 @@ function validateInitLiteral(raw: string, leanType: LeanType): string | null {
   return null;
 }
 
-export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): VerificationResult {
+export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0): VerificationResult {
   const diagnostics: Diagnostic[] = [];
   const invalidEdgeIds = new Set<string>();
   const invalidNodeIds = new Set<string>();
 
   const states = getNodesByKind(graph.nodes, 'state');
+  const collections = getNodesByKind(graph.nodes, 'collection');
   const computeds = getNodesByKind(graph.nodes, 'computed');
+  const predicates = getNodesByKind(graph.nodes, 'predicate');
   const actions = getNodesByKind(graph.nodes, 'action');
   const invariants = getNodesByKind(graph.nodes, 'invariant');
+  const effects = getNodesByKind(graph.nodes, 'effect');
+  const subprograms = getNodesByKind(graph.nodes, 'subprogram');
   const inputs = getNodesByKind(graph.nodes, 'input');
+  const textareas = getNodesByKind(graph.nodes, 'textarea');
+  const selects = getNodesByKind(graph.nodes, 'select');
+  const toggles = getNodesByKind(graph.nodes, 'toggle');
+  const tables = getNodesByKind(graph.nodes, 'table');
   const views = graph.nodes.filter((n) => n.category === 'view');
 
-  // 1. Duplicate & invalid Lean identifiers in ViewModel, Actions, and Invariants
-  const vmSymbolCounts = new Map<string, number>();
-  const symbolTypes: Record<string, LeanType> = {};
+  const collectionSchemas = getCollectionSchemas(graph.nodes);
 
-  [...states, ...computeds].forEach((n) => {
+  // 1. Duplicate & invalid Lean identifiers in ViewModel, Collections, Predicates, Actions, Invariants
+  const vmSymbolCounts = new Map<string, number>();
+  const symbolTypes: Record<string, LeanType | 'List'> = {};
+
+  const vmDeclNodes = [...states, ...collections, ...computeds, ...predicates];
+  vmDeclNodes.forEach((n) => {
     const name = (n.name || '').trim();
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
       diagnostics.push({
@@ -77,7 +89,48 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
       invalidNodeIds.add(n.id);
     }
     vmSymbolCounts.set(name, (vmSymbolCounts.get(name) || 0) + 1);
-    symbolTypes[name] = n.leanType;
+    if (n.kind === 'collection') {
+      symbolTypes[name] = 'List';
+    } else if (n.kind === 'predicate') {
+      symbolTypes[name] = 'Bool';
+    } else {
+      symbolTypes[name] = n.leanType;
+    }
+  });
+
+  // Validate collection schemas
+  collections.forEach((col) => {
+    if (!col.schema.length) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'COLL001',
+        nodeId: col.id,
+        message: `Collection '${col.name}' must define at least one schema field`
+      });
+      invalidNodeIds.add(col.id);
+    }
+    const seenFields = new Set<string>();
+    col.schema.forEach((f) => {
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(f.name)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'COLL001',
+          nodeId: col.id,
+          message: `Collection '${col.name}' has invalid field name '${f.name}'`
+        });
+        invalidNodeIds.add(col.id);
+      }
+      if (seenFields.has(f.name)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'COLL001',
+          nodeId: col.id,
+          message: `Collection '${col.name}' has duplicate field '${f.name}'`
+        });
+        invalidNodeIds.add(col.id);
+      }
+      seenFields.add(f.name);
+    });
   });
 
   states.forEach((s) => {
@@ -95,7 +148,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
 
   vmSymbolCounts.forEach((cnt, name) => {
     if (cnt > 1 && name) {
-      const dup = [...states, ...computeds].find((n) => n.name === name);
+      const dup = vmDeclNodes.find((n) => n.name === name);
       diagnostics.push({
         severity: 'error',
         code: 'LEAN002',
@@ -106,22 +159,25 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
     }
   });
 
-  // Collect input-bound state setters (which generate Action.set<Field> constructors)
+  // Collect two-way bound state setters (input, textarea, select, toggle)
   const inputBoundStates = new Map<string, { stateName: string; leanType: LeanType; ctor: string; inputNodeId: string }>();
-  inputs.forEach((inp) => {
-    const edge = getIncomingEdge(graph.edges, inp.id, 'value');
-    if (edge) {
-      const src = getNodeById(graph.nodes, edge.fromNode);
-      if (src && src.kind === 'state' && !inputBoundStates.has(src.name)) {
-        inputBoundStates.set(src.name, {
-          stateName: src.name,
-          leanType: src.leanType,
-          ctor: `set${toPascalCase(src.name)}`,
-          inputNodeId: inp.id
-        });
-      }
+  const registerSetter = (nodeId: string, portId: string) => {
+    const edge = getIncomingEdge(graph.edges, nodeId, portId);
+    if (!edge) return;
+    const src = getNodeById(graph.nodes, edge.fromNode);
+    if (src && src.kind === 'state' && !inputBoundStates.has(src.name)) {
+      inputBoundStates.set(src.name, {
+        stateName: src.name,
+        leanType: src.leanType,
+        ctor: `set${toPascalCase(src.name)}`,
+        inputNodeId: nodeId
+      });
     }
-  });
+  };
+  inputs.forEach((n) => registerSetter(n.id, 'value'));
+  textareas.forEach((n) => registerSetter(n.id, 'value'));
+  selects.forEach((n) => registerSetter(n.id, 'value'));
+  toggles.forEach((n) => registerSetter(n.id, 'checked'));
 
   // Check Action constructor collisions (between Actions and auto-generated input setters)
   const actionCtors = new Map<string, string[]>();
@@ -201,25 +257,50 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
       invalidNodeIds.add(toNode.id);
     }
 
-    // Input.value two-way binding should come from a State node (not Computed)
-    if (toNode.kind === 'input' && inPort.id === 'value' && fromNode.kind !== 'state' && isPortCompatible(outPort, inPort)) {
+    // Two-way control bindings should come from a State node (not Computed/Predicate)
+    const isTwoWayControl =
+      (toNode.kind === 'input' && inPort.id === 'value') ||
+      (toNode.kind === 'textarea' && inPort.id === 'value') ||
+      (toNode.kind === 'select' && inPort.id === 'value') ||
+      (toNode.kind === 'toggle' && inPort.id === 'checked');
+    if (isTwoWayControl && fromNode.kind !== 'state' && isPortCompatible(outPort, inPort)) {
       diagnostics.push({
         severity: 'warning',
         code: 'BIND001',
         edgeId: edge.id,
         nodeId: toNode.id,
-        message: `input '${toNode.name}.value' is bound to read-only '${fromNode.kind}' node '${fromNode.name}' (bind a State field for two-way editing)`
+        message: `${toNode.kind} '${toNode.name}.${inPort.id}' is bound to read-only '${fromNode.kind}' node '${fromNode.name}' (bind a State field for two-way editing)`
       });
     }
   });
 
-  // 3. DAG Cycle Detection (Computed layer + View DOM layer)
-  const { cycleNames } = getComputedEvaluationOrder(graph);
+  // Table column schema validation
+  tables.forEach((tbl) => {
+    const edge = getIncomingEdge(graph.edges, tbl.id, 'rows');
+    if (!edge) return;
+    const src = getNodeById(graph.nodes, edge.fromNode);
+    if (src && src.kind === 'collection') {
+      const fieldSet = new Set(src.schema.map((f) => f.name));
+      tbl.columns.forEach((col) => {
+        if (!fieldSet.has(col.key)) {
+          diagnostics.push({
+            severity: 'warning',
+            code: 'TABLE001',
+            nodeId: tbl.id,
+            message: `Table '${tbl.name}' references column '${col.key}' not present in Collection '${src.name}' schema`
+          });
+        }
+      });
+    }
+  });
+
+  // 3. DAG Cycle Detection (Computed + Predicate layer + View DOM layer)
+  const { cycleNames } = getDerivedEvaluationOrder(graph);
   cycleNames.forEach((cyc) => {
     diagnostics.push({
       severity: 'error',
       code: 'TERM001',
-      message: `termination_by failed: cyclic dependency in Computed graph (${cyc})`
+      message: `termination_by failed: cyclic dependency in Computed/Predicate graph (${cyc})`
     });
   });
 
@@ -259,12 +340,12 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
     }
   }
 
-  // 4. Expression Parsing & Type Inference for Computed, Action, Invariant
+  // 4. Expression Parsing & Type Inference for Computed, Predicate, Action, Effect, Invariant
   computeds.forEach((c) => {
     try {
       const ast = ExprEngine.parse(c.expr);
       const errs: string[] = [];
-      const inferred = ExprEngine.inferType(ast, symbolTypes, errs);
+      const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
       errs.forEach((msg) => {
         diagnostics.push({ severity: 'error', code: 'EXPR001', nodeId: c.id, message: `in Computed '${c.name}': ${msg}` });
         invalidNodeIds.add(c.id);
@@ -285,7 +366,50 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
     }
   });
 
+  predicates.forEach((p) => {
+    try {
+      const ast = ExprEngine.parse(p.expr);
+      const errs: string[] = [];
+      const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
+      errs.forEach((msg) => {
+        diagnostics.push({ severity: 'error', code: 'EXPR004', nodeId: p.id, message: `in Predicate '${p.name}': ${msg}` });
+        invalidNodeIds.add(p.id);
+      });
+      if (inferred !== 'Bool' && inferred !== 'Unknown') {
+        diagnostics.push({
+          severity: 'error',
+          code: 'PRED001',
+          nodeId: p.id,
+          message: `in Predicate '${p.name}': expression must yield Bool, got '${inferred}'`
+        });
+        invalidNodeIds.add(p.id);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      diagnostics.push({ severity: 'error', code: 'SYNTAX04', nodeId: p.id, message: `parse error in Predicate '${p.name}': ${message}` });
+      invalidNodeIds.add(p.id);
+    }
+  });
+
+  effects.forEach((ef) => {
+    if (!ef.payloadExpr.trim()) return;
+    try {
+      const ast = ExprEngine.parse(ef.payloadExpr);
+      const errs: string[] = [];
+      ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
+      errs.forEach((msg) => {
+        diagnostics.push({ severity: 'error', code: 'EXPR005', nodeId: ef.id, message: `in Effect '${ef.name}': ${msg}` });
+        invalidNodeIds.add(ef.id);
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      diagnostics.push({ severity: 'error', code: 'SYNTAX05', nodeId: ef.id, message: `parse error in Effect '${ef.name}': ${message}` });
+      invalidNodeIds.add(ef.id);
+    }
+  });
+
   const stateByName = new Map(states.map((s) => [s.name, s]));
+  const collectionByName = new Map(collections.map((c) => [c.name, c]));
   actions.forEach((a) => {
     try {
       const assigns = ExprEngine.parseActionAssignments(a.expr);
@@ -299,28 +423,30 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
       }
       assigns.forEach(({ field, ast }) => {
         const targetState = stateByName.get(field);
-        if (!targetState) {
+        const targetCol = collectionByName.get(field);
+        if (!targetState && !targetCol) {
           diagnostics.push({
             severity: 'error',
             code: 'ACT002',
             nodeId: a.id,
-            message: `in Action '${a.name}': unknown state field '${field}' in assignment`
+            message: `in Action '${a.name}': unknown state or collection field '${field}' in assignment`
           });
           invalidNodeIds.add(a.id);
           return;
         }
         const errs: string[] = [];
-        const inferred = ExprEngine.inferType(ast, symbolTypes, errs);
+        const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
         errs.forEach((msg) => {
           diagnostics.push({ severity: 'error', code: 'EXPR002', nodeId: a.id, message: `in Action '${a.name}': ${msg}` });
           invalidNodeIds.add(a.id);
         });
-        if (inferred !== 'Unknown' && inferred !== targetState.leanType && !(inferred === 'Nat' && targetState.leanType === 'Int')) {
+        const expectedType = targetCol ? 'List' : targetState!.leanType;
+        if (inferred !== 'Unknown' && inferred !== expectedType && !(inferred === 'Nat' && expectedType === 'Int')) {
           diagnostics.push({
             severity: 'error',
             code: 'TYPE004',
             nodeId: a.id,
-            message: `in Action '${a.name}': cannot assign '${inferred}' to State '${field} : ${targetState.leanType}'`
+            message: `in Action '${a.name}': cannot assign '${inferred}' to '${field} : ${expectedType}'`
           });
           invalidNodeIds.add(a.id);
         }
@@ -340,7 +466,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
     try {
       const ast = ExprEngine.parse(inv.expr);
       const errs: string[] = [];
-      const inferred = ExprEngine.inferType(ast, symbolTypes, errs);
+      const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
       errs.forEach((msg) => {
         diagnostics.push({ severity: 'error', code: 'EXPR003', nodeId: inv.id, message: `in Invariant '${inv.name}': ${msg}` });
         invalidNodeIds.add(inv.id);
@@ -356,7 +482,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
         return;
       }
 
-      const holdsInit = Boolean(ExprEngine.evaluate(ast, initEnv));
+      const holdsInit = Boolean(ExprEngine.evaluate(ast, initEnv, collectionSchemas));
       if (!holdsInit) {
         diagnostics.push({
           severity: 'error',
@@ -366,14 +492,14 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
         });
         invalidNodeIds.add(inv.id);
       } else {
-        // 5a. Probe explicit Actions
+        // 5a. Probe explicit Actions (respecting optional guard port via applyActionToState)
         let counterexample: { action: string; state: RuntimeStateMap } | null = null;
         for (const act of actions) {
-          let probe: RuntimeStateMap = { ...initState };
+          let probe: RuntimeStateMap = structuredClone(initState);
           for (let step = 0; step < 12; step++) {
             probe = applyActionToState(graph, act, probe);
             const probeEnv = evaluateFullEnv(graph, probe);
-            if (!ExprEngine.evaluate(ast, probeEnv)) {
+            if (!ExprEngine.evaluate(ast, probeEnv, collectionSchemas)) {
               counterexample = { action: act.name, state: probe };
               break;
             }
@@ -390,13 +516,13 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
           invalidNodeIds.add(inv.id);
         }
 
-        // 5b. Probe Input two-way state setters (Action.set<Field>)
+        // 5b. Probe Input/Select/Toggle two-way state setters (Action.set<Field>)
         for (const setter of inputBoundStates.values()) {
           let setterCounterexample: RuntimeStateMap | null = null;
           for (const probeVal of getBoundaryProbeValues(setter.leanType)) {
-            const probe: RuntimeStateMap = { ...initState, [setter.stateName]: probeVal };
+            const probe: RuntimeStateMap = { ...structuredClone(initState), [setter.stateName]: probeVal };
             const probeEnv = evaluateFullEnv(graph, probe);
-            if (!ExprEngine.evaluate(ast, probeEnv)) {
+            if (!ExprEngine.evaluate(ast, probeEnv, collectionSchemas)) {
               setterCounterexample = probe;
               break;
             }
@@ -420,7 +546,26 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
     }
   });
 
-  // 6. Orphan View Node Warnings
+  // 6. Recursive Sub-Program Verification (bounded depth to prevent accidental cycles)
+  if (depth < 6) {
+    subprograms.forEach((sub) => {
+      const subRes = verifyGraph(sub.subGraph, depth + 1);
+      subRes.diagnostics.forEach((d) => {
+        if (d.severity === 'info') return;
+        diagnostics.push({
+          severity: d.severity,
+          code: d.code,
+          nodeId: sub.id,
+          message: `[SubProgram.${sub.name}] ${d.message}`
+        });
+        if (d.severity === 'error') {
+          invalidNodeIds.add(sub.id);
+        }
+      });
+    });
+  }
+
+  // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
     if (v.kind !== 'container' && !hasParentEdge.has(v.id)) {
@@ -437,10 +582,15 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Verifica
   const warningCount = diagnostics.filter((d) => d.severity === 'warning').length;
 
   if (errorCount === 0) {
+    const extras: string[] = [];
+    if (collections.length) extras.push(`${collections.length} Collection`);
+    if (predicates.length) extras.push(`${predicates.length} Predicate`);
+    if (subprograms.length) extras.push(`${subprograms.length} SubProgram`);
+    const extraStr = extras.length ? `, ${extras.join(', ')}` : '';
     diagnostics.unshift({
       severity: 'info',
       code: 'OK',
-      message: `Lean 4 typecheck passed • ${states.length} State, ${computeds.length} Computed, ${actions.length} Actions, ${invariants.length} Invariants verified`
+      message: `Lean 4 typecheck passed • ${states.length} State, ${computeds.length} Computed, ${actions.length} Actions, ${invariants.length} Invariants${extraStr} verified`
     });
   }
 

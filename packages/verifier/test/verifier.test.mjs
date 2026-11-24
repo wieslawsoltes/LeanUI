@@ -83,3 +83,25 @@ test('Verifier catches computed cycles', () => {
   const res = verifyGraph(counter);
   assert.ok(res.diagnostics.some((d) => d.code === 'TERM001'));
 });
+
+test('Verifier validates predicates, collection expressions, and nested subprograms', () => {
+  const tasks = clonePreset('tasks');
+  const pred = tasks.nodes.find((n) => n.id === 'pred_can_add');
+  pred.expr = 'totalCount + 1';
+  const resPred = verifyGraph(tasks);
+  assert.ok(resPred.diagnostics.some((d) => d.code === 'PRED001'));
+
+  const tasksBadPush = clonePreset('tasks');
+  const addAct = tasksBadPush.nodes.find((n) => n.id === 'act_add');
+  addAct.expr = 'tasks = push(tasks, newTitle)';
+  const resPush = verifyGraph(tasksBadPush);
+  assert.ok(resPush.diagnostics.some((d) => d.code === 'EXPR002'));
+
+  const inv = clonePreset('inventory');
+  const sub = inv.nodes.find((n) => n.id === 'sub_audit');
+  sub.subGraph.nodes.find((n) => n.id === 'sub_act_log').expr = 'audits = audits + 1';
+  const resSub = verifyGraph(inv);
+  assert.ok(resSub.errorCount > 0);
+  assert.ok(resSub.invalidNodeIds.has('sub_audit'));
+  assert.ok(resSub.diagnostics.some((d) => d.message.includes('[SubProgram.AuditCounter]')));
+});
