@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>LeanUI Studio — Lean 4 Spec-Driven UI Builder</title>
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell" data-mobile-tab="canvas">
     <!-- TOP TOOLBAR -->
     <header class="topbar">
       <div class="brand">
@@ -26,30 +26,55 @@
         </div>
       </div>
 
-      <div class="toolbar-controls">
+      <div class="toolbar-controls scroller">
         <div class="control-group">
           <select id="presetSelect" class="toolbar-select" title="Load Pre-Wired Specification Preset" aria-label="Load Specification Preset">
             <option value="counter">Preset: Bounded Counter</option>
             <option value="cart">Preset: Cart Calculator</option>
             <option value="form">Preset: Validated Form</option>
+            <option value="tasks">Preset: Task Manager (List)</option>
+            <option value="inventory">Preset: Inventory Table &amp; Sub-Program</option>
           </select>
+
+          <button id="templatesBtn" class="btn" type="button" title="Insert Reusable Multi-Node Templates">
+            ⊞ Templates
+          </button>
+
+          <button id="searchNodesBtn" class="btn btn-icon" type="button" title="Search & Jump to Node (Cmd/Ctrl+K)" aria-label="Search nodes">
+            ⌕
+          </button>
 
           <div class="dropdown-wrap">
             <button id="quickAddBtn" class="btn btn-primary" type="button" aria-haspopup="menu" aria-expanded="false">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
               Add Node
             </button>
-            <div id="quickAddMenu" class="dropdown-menu" role="menu">
+            <div id="quickAddMenu" class="dropdown-menu dropdown-menu-wide scroller" role="menu">
               <div class="dropdown-heading">ViewModel Layer (Lean 4)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="state"><span class="dot" style="background:var(--accent-state)"></span>State Field</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="collection"><span class="dot" style="background:#0ea5e9"></span>Collection (List)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="computed"><span class="dot" style="background:var(--accent-computed)"></span>Computed Prop</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="predicate"><span class="dot" style="background:#ec4899"></span>Predicate (Bool Guard)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="action"><span class="dot" style="background:var(--accent-action)"></span>Action Reducer</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="invariant"><span class="dot" style="background:var(--accent-invariant)"></span>Invariant Theorem</button>
-              <div class="dropdown-heading">View Layer (HTML)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="effect"><span class="dot" style="background:#f97316"></span>Effect Descriptor</button>
+              <div class="dropdown-heading">Organization &amp; Composition</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="group"><span class="dot" style="background:#64748b"></span>Group Frame</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="subprogram"><span class="dot" style="background:#a855f7"></span>Sub-Program Module</button>
+              <div class="dropdown-heading">View Layer (HTML &amp; Data)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="container"><span class="dot" style="background:var(--accent-view)"></span>Container</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="text"><span class="dot" style="background:var(--accent-view)"></span>Text / Heading</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="conditional"><span class="dot" style="background:#ec4899"></span>Conditional Gate</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="tabs"><span class="dot" style="background:var(--accent-view)"></span>Tabs Container</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="list"><span class="dot" style="background:#0ea5e9"></span>List View</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="table"><span class="dot" style="background:#0ea5e9"></span>Data Table</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="text"><span class="dot" style="background:var(--accent-view)"></span>Text / Badge</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="input"><span class="dot" style="background:var(--accent-view)"></span>Input Control</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="textarea"><span class="dot" style="background:var(--accent-view)"></span>Textarea</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="select"><span class="dot" style="background:var(--accent-view)"></span>Select Dropdown</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="toggle"><span class="dot" style="background:var(--accent-view)"></span>Toggle Switch</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="button"><span class="dot" style="background:var(--accent-view)"></span>Button</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="progress"><span class="dot" style="background:#10b981"></span>Progress Bar</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="alert"><span class="dot" style="background:#f59e0b"></span>Alert Banner</button>
             </div>
           </div>
 
@@ -66,7 +91,7 @@
           <div class="dropdown-wrap">
             <button id="exportMenuBtn" class="btn btn-cyan" type="button" aria-haspopup="menu" aria-expanded="false">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              File / Export
+              Export
             </button>
             <div id="exportMenu" class="dropdown-menu dropdown-menu-right" role="menu">
               <div class="dropdown-heading">Graph Spec (.leanui.json)</div>
@@ -80,7 +105,7 @@
             <input type="file" id="loadJsonInput" accept=".json,.leanui.json,application/json" hidden />
           </div>
 
-          <button id="proveLeanBtn" class="btn btn-emerald" type="button" title="Run the real Lean 4 compiler (lake env lean) to formally verify theorems">
+          <button id="proveLeanBtn" class="btn btn-emerald" type="button" title="Run the real Lean 4 compiler to formally verify theorems">
             <span id="proveLeanBtnText">λ Prove in Lean 4</span>
           </button>
         </div>
@@ -98,26 +123,46 @@
         <div class="sidebar-section palette-section scroller">
           <div class="section-header">
             <span class="section-title">Node Palette</span>
-            <span style="font-size:10px;color:var(--text-muted)">Click to add</span>
+            <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
 
           <div class="palette-group">
             <div class="palette-group-label">ViewModel Layer (Lean 4)</div>
             <div class="palette-grid">
-              <button type="button" class="palette-btn" data-add-kind="state"><span class="badge-dot" style="background:var(--accent-state)"></span>State Field</button>
+              <button type="button" class="palette-btn" data-add-kind="state"><span class="badge-dot" style="background:var(--accent-state)"></span>State</button>
+              <button type="button" class="palette-btn" data-add-kind="collection"><span class="badge-dot" style="background:#0ea5e9"></span>Collection</button>
               <button type="button" class="palette-btn" data-add-kind="computed"><span class="badge-dot" style="background:var(--accent-computed)"></span>Computed</button>
+              <button type="button" class="palette-btn" data-add-kind="predicate"><span class="badge-dot" style="background:#ec4899"></span>Predicate</button>
               <button type="button" class="palette-btn" data-add-kind="action"><span class="badge-dot" style="background:var(--accent-action)"></span>Action</button>
               <button type="button" class="palette-btn" data-add-kind="invariant"><span class="badge-dot" style="background:var(--accent-invariant)"></span>Invariant</button>
+              <button type="button" class="palette-btn" data-add-kind="effect"><span class="badge-dot" style="background:#f97316"></span>Effect</button>
+              <button type="button" class="palette-btn" data-add-kind="subprogram"><span class="badge-dot" style="background:#a855f7"></span>Sub-Program</button>
             </div>
           </div>
 
           <div class="palette-group">
-            <div class="palette-group-label">View Layer (HTML)</div>
+            <div class="palette-group-label">Complex &amp; Layout Views</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="container"><span class="badge-dot" style="background:var(--accent-view)"></span>Container</button>
+              <button type="button" class="palette-btn" data-add-kind="list"><span class="badge-dot" style="background:#0ea5e9"></span>List View</button>
+              <button type="button" class="palette-btn" data-add-kind="table"><span class="badge-dot" style="background:#0ea5e9"></span>Data Table</button>
+              <button type="button" class="palette-btn" data-add-kind="conditional"><span class="badge-dot" style="background:#ec4899"></span>Conditional</button>
+              <button type="button" class="palette-btn" data-add-kind="tabs"><span class="badge-dot" style="background:var(--accent-view)"></span>Tabs</button>
+              <button type="button" class="palette-btn" data-add-kind="group"><span class="badge-dot" style="background:#64748b"></span>Group Box</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">Controls &amp; Feedback</div>
+            <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="text"><span class="badge-dot" style="background:var(--accent-view)"></span>Text / Hx</button>
               <button type="button" class="palette-btn" data-add-kind="input"><span class="badge-dot" style="background:var(--accent-view)"></span>Input</button>
+              <button type="button" class="palette-btn" data-add-kind="textarea"><span class="badge-dot" style="background:var(--accent-view)"></span>Textarea</button>
+              <button type="button" class="palette-btn" data-add-kind="select"><span class="badge-dot" style="background:var(--accent-view)"></span>Select</button>
+              <button type="button" class="palette-btn" data-add-kind="toggle"><span class="badge-dot" style="background:var(--accent-view)"></span>Toggle</button>
               <button type="button" class="palette-btn" data-add-kind="button"><span class="badge-dot" style="background:var(--accent-view)"></span>Button</button>
+              <button type="button" class="palette-btn" data-add-kind="progress"><span class="badge-dot" style="background:#10b981"></span>Progress</button>
+              <button type="button" class="palette-btn" data-add-kind="alert"><span class="badge-dot" style="background:#f59e0b"></span>Alert</button>
             </div>
           </div>
         </div>
@@ -125,17 +170,39 @@
         <div class="sidebar-section inspector-section scroller" id="inspectorPanel"></div>
       </aside>
 
-      <!-- 2. CENTER COLUMN: Graph Canvas + Collapsible Verification Console -->
+      <!-- 2. CENTER COLUMN: Breadcrumbs + Graph Canvas + Collapsible Verification Console -->
       <main class="center-col">
+        <!-- Sub-Program Breadcrumb Bar (hidden at Root) -->
+        <nav class="breadcrumb-bar" id="breadcrumbBar" aria-label="Sub-program navigation" hidden></nav>
+
         <div class="canvas-viewport" id="canvasViewport">
           <div class="canvas-hud-top">
             <div class="hud-chip" id="canvasHintChip">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-              <span id="canvasHintText">Click a port to wire • Click an edge to remove • Drag canvas to pan</span>
+              <span id="canvasHintText">Double-click logic/subprogram • Shift+Drag to box-select</span>
             </div>
           </div>
 
+          <!-- Floating Multi-Selection Action Bar -->
+          <div class="selection-action-bar" id="selectionActionBar" hidden>
+            <span class="sel-bar-count" id="selBarCount">1 selected</span>
+            <button type="button" class="hud-btn" id="selBarDup" title="Duplicate (Cmd/Ctrl+D)">Dup</button>
+            <button type="button" class="hud-btn" id="selBarGroup" title="Group Selected (Cmd/Ctrl+G)">Group</button>
+            <button type="button" class="hud-btn" id="selBarExtract" title="Extract into Sub-Program">↗ Sub</button>
+            <span class="sel-bar-sep" data-min-sel="2"></span>
+            <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="left" title="Align Left">⇤</button>
+            <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="center" title="Align Horizontal Center">⇹</button>
+            <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="top" title="Align Top">⇡</button>
+            <button type="button" class="hud-btn" data-min-sel="3" data-bar-dist="horizontal" title="Distribute Horizontally">⋯</button>
+            <button type="button" class="hud-btn" data-min-sel="3" data-bar-dist="vertical" title="Distribute Vertically">⋮</button>
+            <span class="sel-bar-sep"></span>
+            <button type="button" class="hud-btn danger" id="selBarDel" title="Delete Selected">✕</button>
+          </div>
+
+          <div class="marquee-box" id="marqueeBox" hidden></div>
+
           <div class="canvas-world" id="canvasWorld">
+            <div class="groups-layer" id="groupsLayer"></div>
             <svg class="edges-svg" id="edgesSvg">
               <g id="edgesLayer"></g>
               <path id="wirePreview" class="wire-preview" d="" style="display:none;"></path>
@@ -144,10 +211,15 @@
           </div>
 
           <div class="canvas-hud-bottom">
+            <button type="button" class="hud-btn active" id="modePanBtn" title="Pan Mode (drag canvas to pan)">Pan</button>
+            <button type="button" class="hud-btn" id="modeSelectBtn" title="Box-Select Mode (drag to multi-select)">Select</button>
+            <button type="button" class="hud-btn" id="snapGridBtn" title="Toggle 20px Snap-to-Grid">Grid</button>
+            <span class="sel-bar-sep"></span>
             <button type="button" class="hud-btn" id="zoomOutBtn" title="Zoom Out">−</button>
             <button type="button" class="hud-btn" id="zoomResetBtn" title="Reset Zoom">100%</button>
             <button type="button" class="hud-btn" id="zoomInBtn" title="Zoom In">+</button>
             <button type="button" class="hud-btn" id="fitViewBtn" title="Fit Graph to Screen">Fit</button>
+            <button type="button" class="hud-btn" id="canvasMenuBtn" title="Canvas Actions Menu" aria-label="Canvas Actions Menu">⋯</button>
           </div>
         </div>
 
@@ -178,18 +250,10 @@
       <aside class="right-panel" id="rightPanel">
         <div class="tabs-bar">
           <div class="tab-buttons" role="tablist">
-            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="preview">
-              Preview
-            </button>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lean">
-              Lean 4 (.lean)
-            </button>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="html">
-              HTML (.html)
-            </button>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tsx">
-              React (.tsx)
-            </button>
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="preview">Preview</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lean">Lean 4 (.lean)</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="html">HTML (.html)</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tsx">React (.tsx)</button>
           </div>
         </div>
 
@@ -279,7 +343,82 @@
         </div>
       </aside>
     </div>
+
+    <!-- MOBILE BOTTOM NAVIGATION BAR (visible <= 900px) -->
+    <nav class="mobile-bottom-nav" aria-label="Workspace panels">
+      <button type="button" class="mobile-nav-btn" data-mobile-panel="palette">⊞ Build</button>
+      <button type="button" class="mobile-nav-btn active" data-mobile-panel="canvas">◈ Canvas</button>
+      <button type="button" class="mobile-nav-btn" data-mobile-panel="preview">▶ Preview</button>
+    </nav>
   </div>
+
+  <!-- CONTEXT MENU (Native Popover) -->
+  <div id="canvasContextMenu" class="context-menu" popover="auto" role="menu"></div>
+
+  <!-- VISUAL LOGIC & PREDICATE NODE EDITOR DIALOG -->
+  <dialog id="logicEditorDialog" class="studio-dialog logic-dialog" aria-labelledby="logicDialogTitle" closedby="any">
+    <div class="dialog-header">
+      <div>
+        <h2 id="logicDialogTitle" class="dialog-title">Logic Node Editor</h2>
+        <p id="logicDialogSubtitle" class="dialog-subtitle"></p>
+      </div>
+      <div class="dialog-header-actions">
+        <button type="button" class="btn btn-sm" id="logicAutoLayoutBtn">Auto-Layout</button>
+        <button type="button" class="btn btn-sm" id="logicResetFromTextBtn">Rebuild from Expr</button>
+        <button type="button" class="btn btn-icon" id="logicCloseBtn" aria-label="Close logic editor">×</button>
+      </div>
+    </div>
+    <div class="logic-editor-body">
+      <aside class="logic-palette scroller" id="logicPalette"></aside>
+      <div class="logic-stage scroller" id="logicStage">
+        <svg class="logic-edges-svg" id="logicEdgesSvg">
+          <g id="logicEdgesLayer"></g>
+        </svg>
+        <div class="logic-nodes-layer" id="logicNodesLayer"></div>
+      </div>
+    </div>
+    <div class="logic-editor-footer">
+      <div class="logic-preview-lines">
+        <div class="logic-preview-row">
+          <span class="logic-preview-label">Expr:</span>
+          <code id="logicCompiledExpr" class="logic-preview-code"></code>
+          <span id="logicCompiledStatus" class="logic-status ok"></span>
+        </div>
+        <div class="logic-preview-row">
+          <span class="logic-preview-label">Lean 4:</span>
+          <code id="logicCompiledLean" class="logic-preview-code lean"></code>
+        </div>
+      </div>
+      <div class="dialog-footer-btns">
+        <button type="button" class="btn" id="logicCancelBtn">Cancel</button>
+        <button type="button" class="btn btn-emerald" id="logicApplyBtn">✓ Apply to Node</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- REUSABLE TEMPLATES LIBRARY DIALOG -->
+  <dialog id="templatesDialog" class="studio-dialog templates-dialog" aria-labelledby="templatesDialogTitle" closedby="any">
+    <div class="dialog-header">
+      <div>
+        <h2 id="templatesDialogTitle" class="dialog-title">Component &amp; Architecture Templates</h2>
+        <p class="dialog-subtitle">Insert pre-wired, Lean 4 verified ViewModel + View blocks onto the active canvas</p>
+      </div>
+      <button type="button" class="btn btn-icon" id="templatesCloseBtn" aria-label="Close templates">×</button>
+    </div>
+    <div class="templates-grid scroller" id="templatesGrid"></div>
+  </dialog>
+
+  <!-- QUICK NODE SEARCH DIALOG (Cmd/Ctrl+K) -->
+  <dialog id="searchDialog" class="studio-dialog search-dialog" aria-labelledby="searchDialogTitle" closedby="any">
+    <div class="dialog-header">
+      <h2 id="searchDialogTitle" class="dialog-title">Quick Jump to Node</h2>
+      <button type="button" class="btn btn-icon" id="searchCloseBtn" aria-label="Close search">×</button>
+    </div>
+    <div class="search-body">
+      <input id="searchInput" class="input-ctrl mono" placeholder="Type node name, kind (list, table, predicate…), or expression…" />
+      <div id="searchResults" class="search-results scroller"></div>
+    </div>
+  </dialog>
 
   <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
 

@@ -1,9 +1,12 @@
 import {
   cloneGraph,
   computeInitialStateMap,
+  type AlignmentKind,
   type Diagnostic,
+  type GraphClipboard,
   type GraphEdge,
   type GraphNode,
+  type NodeKind,
   type PortType,
   type PresetKey,
   type RuntimeStateMap,
@@ -26,6 +29,13 @@ export interface GraphSnapshot {
   edges: GraphEdge[];
 }
 
+export interface SubProgramNavFrame {
+  subProgramId: string;
+  title: string;
+  parentGraph: SpecGraph;
+  parentPan: { panX: number; panY: number; zoom: number };
+}
+
 export interface LeanProofState {
   backend: LeanBackendMode;
   wasmAvailable: boolean;
@@ -46,8 +56,13 @@ export interface StudioState {
   appTitle: string;
   nodes: GraphNode[];
   edges: GraphEdge[];
-  selectedNodeId: string | null;
+  selectedNodeIds: Set<string>;
   selectedEdgeId: string | null;
+  interactionMode: 'pan' | 'select';
+  snapToGrid: boolean;
+  clipboard: GraphClipboard | null;
+  navStack: SubProgramNavFrame[];
+  mobileTab: 'palette' | 'canvas' | 'preview';
   panX: number;
   panY: number;
   zoom: number;
@@ -56,6 +71,9 @@ export interface StudioState {
   invalidEdgeIds: Set<string>;
   invalidNodeIds: Set<string>;
   runtimeState: RuntimeStateMap;
+  subRuntimeStates: Map<string, RuntimeStateMap>;
+  tableSortState: Map<string, { key: string; dir: 'asc' | 'desc' }>;
+  tabsActiveIndex: Map<string, number>;
   runtimeStep: number;
   lastAction: string;
   generatedLean: string;
@@ -71,9 +89,24 @@ export interface StudioState {
 
 export interface StudioCallbacks {
   refreshAll: (opts?: { rebuildPreview?: boolean; skipInspector?: boolean }) => void;
-  selectNode: (nodeId: string) => void;
+  selectNode: (nodeId: string, opts?: { additive?: boolean; toggle?: boolean }) => void;
+  setSelection: (nodeIds: Iterable<string>) => void;
   deleteNode: (nodeId: string) => void;
+  deleteSelection: () => void;
   deleteEdge: (edgeId: string) => void;
+  duplicateSelection: () => void;
+  copySelection: () => void;
+  cutSelection: () => void;
+  pasteClipboard: (atPos?: { x: number; y: number }) => void;
+  groupSelection: () => void;
+  extractSubProgram: () => void;
+  alignSelection: (alignment: AlignmentKind) => void;
+  distributeSelection: (axis: 'horizontal' | 'vertical') => void;
+  openLogicEditor: (nodeId: string) => void;
+  enterSubProgram: (nodeId: string) => void;
+  navigateBreadcrumb: (depthIndex: number) => void;
+  openContextMenu: (clientX: number, clientY: number, targetNodeId?: string | null) => void;
+  addNodeAt: (kind: NodeKind, worldPos?: { x: number; y: number }) => void;
   recordHistory: () => void;
   syncRuntimeStateSchema: (resetAll?: boolean) => void;
   renderInspector: () => void;
@@ -89,8 +122,13 @@ export function createStudioState(): StudioState {
     appTitle: 'BoundedCounter',
     nodes: [],
     edges: [],
-    selectedNodeId: null,
+    selectedNodeIds: new Set(),
     selectedEdgeId: null,
+    interactionMode: 'pan',
+    snapToGrid: false,
+    clipboard: null,
+    navStack: [],
+    mobileTab: 'canvas',
     panX: 18,
     panY: 18,
     zoom: 0.9,
@@ -99,6 +137,9 @@ export function createStudioState(): StudioState {
     invalidEdgeIds: new Set(),
     invalidNodeIds: new Set(),
     runtimeState: {},
+    subRuntimeStates: new Map(),
+    tableSortState: new Map(),
+    tabsActiveIndex: new Map(),
     runtimeStep: 0,
     lastAction: 'initState loaded',
     generatedLean: '',
@@ -124,6 +165,13 @@ export function createStudioState(): StudioState {
       lastProvedCode: null
     }
   };
+}
+
+export function getPrimarySelectedNodeId(state: StudioState): string | null {
+  for (const id of state.selectedNodeIds) {
+    return id;
+  }
+  return null;
 }
 
 export function captureSnapshot(state: StudioState): GraphSnapshot {
@@ -152,8 +200,10 @@ export function applySnapshot(state: StudioState, snap: GraphSnapshot): void {
   state.appTitle = cloned.appTitle;
   state.nodes = cloned.nodes;
   state.edges = cloned.edges;
-  state.selectedNodeId = state.nodes.some((n) => n.id === state.selectedNodeId) ? state.selectedNodeId : null;
+  const existing = new Set(state.nodes.map((n) => n.id));
+  state.selectedNodeIds = new Set([...state.selectedNodeIds].filter((id) => existing.has(id)));
   state.selectedEdgeId = state.edges.some((e) => e.id === state.selectedEdgeId) ? state.selectedEdgeId : null;
+  syncActiveSubProgramBack(state);
 }
 
 export function toSpecGraph(state: StudioState): SpecGraph {
@@ -164,10 +214,33 @@ export function toSpecGraph(state: StudioState): SpecGraph {
   };
 }
 
+/** Propagate edits in the active sub-program back up the navigation stack so parent graphs stay in sync. */
+export function syncActiveSubProgramBack(state: StudioState): void {
+  if (state.navStack.length === 0) return;
+  let childGraph: SpecGraph = {
+    title: state.appTitle,
+    nodes: cloneGraph(state.nodes),
+    edges: cloneGraph(state.edges)
+  };
+  for (let i = state.navStack.length - 1; i >= 0; i--) {
+    const frame = state.navStack[i];
+    const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === 'subprogram');
+    if (target && target.kind === 'subprogram') {
+      target.subGraph = childGraph;
+      target.name = childGraph.title || target.name;
+      frame.title = target.name;
+    }
+    childGraph = cloneGraph(frame.parentGraph);
+  }
+}
+
 export function syncRuntimeStateSchema(state: StudioState, resetAll = false): void {
   const init = computeInitialStateMap(state);
   if (resetAll) {
-    state.runtimeState = { ...init };
+    state.runtimeState = cloneGraph(init);
+    state.subRuntimeStates.clear();
+    state.tableSortState.clear();
+    state.tabsActiveIndex.clear();
     state.runtimeStep = 0;
     state.lastAction = 'initState loaded';
     return;
@@ -176,7 +249,7 @@ export function syncRuntimeStateSchema(state: StudioState, resetAll = false): vo
   Object.keys(init).forEach((k) => {
     next[k] = Object.prototype.hasOwnProperty.call(state.runtimeState, k)
       ? state.runtimeState[k]
-      : init[k];
+      : cloneGraph(init[k]);
   });
   state.runtimeState = next;
 }

@@ -450,15 +450,3 @@
   .left-sidebar { width: 230px; }
   .right-panel { width: 360px; }
 }
-
-@media (max-width: 860px) {
-  html, body { overflow: auto; }
-  .app-shell { height: auto; min-height: 100vh; overflow: visible; }
-  .topbar { flex-wrap: wrap; height: auto; padding: 10px; }
-  .workspace { flex-direction: column; overflow: visible; }
-  .left-sidebar { width: 100%; max-width: none; border-right: none; border-bottom: 1px solid var(--border); }
-  .palette-section { max-height: none; }
-  .center-col { height: 520px; min-height: 520px; }
-  .resizer-v { display: none; }
-  .right-panel { width: 100%; max-width: none; height: 580px; border-top: 1px solid var(--border); }
-}

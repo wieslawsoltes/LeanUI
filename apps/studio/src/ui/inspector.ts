@@ -1,21 +1,99 @@
-import { coerceInitValue, escapeHtml, getNodeById, type GraphNode, type LeanType } from '@leanui/core';
-import type { StudioCallbacks, StudioState } from '../state.js';
+import {
+  coerceInitValue,
+  escapeHtml,
+  getNodeById,
+  type CollectionFieldDef,
+  type GraphNode,
+  type LeanType,
+  type TableColumnDef
+} from '@leanui/core';
+import { getPrimarySelectedNodeId, syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
 import { getRequiredEl } from './dom.js';
 
 const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   state: 'var(--accent-state)',
+  collection: '#0ea5e9',
   computed: 'var(--accent-computed)',
+  predicate: '#ec4899',
   action: 'var(--accent-action)',
   invariant: 'var(--accent-invariant)',
+  effect: '#f97316',
+  subprogram: '#a855f7',
+  group: '#64748b',
   container: 'var(--accent-view)',
+  conditional: '#ec4899',
+  tabs: 'var(--accent-view)',
   text: 'var(--accent-view)',
   input: 'var(--accent-view)',
-  button: 'var(--accent-view)'
+  textarea: 'var(--accent-view)',
+  select: 'var(--accent-view)',
+  toggle: 'var(--accent-view)',
+  button: 'var(--accent-view)',
+  progress: '#10b981',
+  alert: '#f59e0b',
+  list: '#0ea5e9',
+  table: '#0ea5e9'
 };
+
+const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
 
 export function renderInspector(state: StudioState, callbacks: StudioCallbacks): void {
   const panel = getRequiredEl('inspectorPanel');
-  const node = getNodeById(state.nodes, state.selectedNodeId);
+
+  // Multi-selection batch inspector
+  if (state.selectedNodeIds.size > 1) {
+    const count = state.selectedNodeIds.size;
+    panel.innerHTML = `
+      <div class="section-header">
+        <span class="section-title">Multi-Selection</span>
+        <span class="inspector-badge" style="background:rgba(59,130,246,0.18);color:#93c5fd">${count} nodes</span>
+      </div>
+      <div class="multi-ops-grid">
+        <button type="button" class="btn btn-sm" id="inspDupMulti">Duplicate (⌘D)</button>
+        <button type="button" class="btn btn-sm" id="inspCopyMulti">Copy (⌘C)</button>
+        <button type="button" class="btn btn-sm btn-primary" id="inspGroupMulti">Group (⌘G)</button>
+        <button type="button" class="btn btn-sm btn-cyan" id="inspExtractMulti">↗ Extract Sub-Program</button>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Align Nodes</label>
+        <div class="align-grid">
+          <button type="button" class="btn btn-sm" data-align="left">Left</button>
+          <button type="button" class="btn btn-sm" data-align="center">Center</button>
+          <button type="button" class="btn btn-sm" data-align="right">Right</button>
+          <button type="button" class="btn btn-sm" data-align="top">Top</button>
+          <button type="button" class="btn btn-sm" data-align="middle">Middle</button>
+          <button type="button" class="btn btn-sm" data-align="bottom">Bottom</button>
+        </div>
+      </div>
+      ${
+        count >= 3
+          ? `<div class="field-group">
+              <label class="field-label">Distribute Evenly</label>
+              <div class="multi-ops-grid">
+                <button type="button" class="btn btn-sm" data-dist="horizontal">Horizontal</button>
+                <button type="button" class="btn btn-sm" data-dist="vertical">Vertical</button>
+              </div>
+            </div>`
+          : ''
+      }
+      <button type="button" class="btn btn-danger" id="inspDelMulti">Delete ${count} Nodes</button>
+    `;
+
+    getRequiredEl('inspDupMulti').addEventListener('click', () => callbacks.duplicateSelection());
+    getRequiredEl('inspCopyMulti').addEventListener('click', () => callbacks.copySelection());
+    getRequiredEl('inspGroupMulti').addEventListener('click', () => callbacks.groupSelection());
+    getRequiredEl('inspExtractMulti').addEventListener('click', () => callbacks.extractSubProgram());
+    getRequiredEl('inspDelMulti').addEventListener('click', () => callbacks.deleteSelection());
+    panel.querySelectorAll<HTMLButtonElement>('[data-align]').forEach((b) => {
+      b.addEventListener('click', () => callbacks.alignSelection(b.dataset.align as 'left'));
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-dist]').forEach((b) => {
+      b.addEventListener('click', () => callbacks.distributeSelection(b.dataset.dist as 'horizontal' | 'vertical'));
+    });
+    return;
+  }
+
+  const node = getNodeById(state.nodes, getPrimarySelectedNodeId(state));
 
   if (!node) {
     if (state.selectedEdgeId) {
@@ -42,7 +120,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     panel.innerHTML = `
       <div class="section-header"><span class="section-title">Node Inspector</span></div>
       <div class="inspector-empty">
-        Select any node on the canvas to inspect &amp; edit its Lean 4 signature, expressions, HTML attributes, and port bindings.
+        Select a node to inspect its Lean 4 signature &amp; properties, Shift+Click / drag box to multi-select, or double-click any logic/sub-program node.
       </div>
     `;
     return;
@@ -77,6 +155,33 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         }
       </div>
     `;
+  } else if (node.kind === 'collection') {
+    const schemaRows = node.schema
+      .map(
+        (f, i) => `
+        <div class="schema-row">
+          <input class="input-ctrl mono" data-schema-name="${i}" value="${escapeHtml(f.name)}" placeholder="field" />
+          <select class="select-ctrl mono" data-schema-type="${i}" style="width:76px">
+            ${(['String', 'Nat', 'Int', 'Bool'] as LeanType[]).map((t) => `<option value="${t}"${f.type === t ? ' selected' : ''}>${t}</option>`).join('')}
+          </select>
+          <button type="button" class="unlink-btn" data-schema-del="${i}" title="Remove field">×</button>
+        </div>`
+      )
+      .join('');
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_itemName">Item Struct Name</label>
+        <input class="input-ctrl mono" id="insp_itemName" value="${escapeHtml(node.itemName)}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label">Item Schema <button type="button" class="btn btn-sm" id="inspAddSchemaField">+ Field</button></label>
+        <div class="schema-list">${schemaRows}</div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_initialRows">Initial Rows <span class="field-hint">JSON array</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_initialRows" style="min-height:84px">${escapeHtml(JSON.stringify(node.initialRows, null, 2))}</textarea>
+      </div>
+    `;
   } else if (node.kind === 'computed') {
     fieldsHtml += `
       <div class="field-group">
@@ -91,13 +196,23 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <label class="field-label" for="insp_expr">Expression <span class="field-hint">Pure formula</span></label>
         <textarea class="textarea-ctrl mono" id="insp_expr">${escapeHtml(node.expr)}</textarea>
       </div>
+      <button type="button" class="btn btn-primary" id="inspOpenLogicBtn">ƒ Open Logic Node Editor</button>
+    `;
+  } else if (node.kind === 'predicate') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_expr">Boolean Predicate <span class="field-hint">Returns Bool</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_expr">${escapeHtml(node.expr)}</textarea>
+      </div>
+      <button type="button" class="btn btn-primary" id="inspOpenLogicBtn">ƒ Open Logic Node Editor</button>
     `;
   } else if (node.kind === 'action') {
     fieldsHtml += `
       <div class="field-group">
-        <label class="field-label" for="insp_expr">State Update Rule <span class="field-hint">field = expr</span></label>
+        <label class="field-label" for="insp_expr">State Update Rule <span class="field-hint">field = expr; ...</span></label>
         <textarea class="textarea-ctrl mono" id="insp_expr">${escapeHtml(node.expr)}</textarea>
       </div>
+      <button type="button" class="btn btn-primary" id="inspOpenLogicBtn">ƒ Open Logic Node Editor</button>
     `;
   } else if (node.kind === 'invariant') {
     fieldsHtml += `
@@ -105,30 +220,90 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <label class="field-label" for="insp_expr">Prop Predicate <span class="field-hint">Must hold ∀ steps</span></label>
         <textarea class="textarea-ctrl mono" id="insp_expr">${escapeHtml(node.expr)}</textarea>
       </div>
+      <button type="button" class="btn btn-emerald" id="inspOpenLogicBtn">ƒ Open Predicate Node Editor</button>
+    `;
+  } else if (node.kind === 'effect') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_effectKind">Effect Kind</label>
+        <select class="select-ctrl mono" id="insp_effectKind">
+          ${['notify', 'log', 'persist'].map((k) => `<option value="${k}"${node.effectKind === k ? ' selected' : ''}>${k}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_payloadExpr">Payload Expression</label>
+        <input class="input-ctrl mono" id="insp_payloadExpr" value="${escapeHtml(node.payloadExpr)}" />
+      </div>
+    `;
+  } else if (node.kind === 'subprogram') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_description">Description</label>
+        <textarea class="textarea-ctrl" id="insp_description">${escapeHtml(node.description || '')}</textarea>
+      </div>
+      <div class="subprogram-stats">
+        <span>${node.subGraph.nodes.length} nested nodes</span> • <span>${node.subGraph.edges.length} edges</span>
+      </div>
+      <button type="button" class="btn btn-cyan" id="inspEnterSubBtn">↗ Open Sub-Program Editor</button>
+    `;
+  } else if (node.kind === 'group') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label">Group Accent Color</label>
+        <div class="color-swatches">
+          ${GROUP_COLORS.map((c) => `<button type="button" class="color-swatch${node.color === c ? ' active' : ''}" data-grp-color="${c}" style="background:${c}" title="${c}"></button>`).join('')}
+        </div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_width">Width</label>
+          <input class="input-ctrl mono" id="insp_width" type="number" value="${node.width}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_height">Height</label>
+          <input class="input-ctrl mono" id="insp_height" type="number" value="${node.height}" />
+        </div>
+      </div>
     `;
   } else if (node.kind === 'container') {
     fieldsHtml += `
       <div class="field-group">
         <label class="field-label" for="insp_tag">HTML Tag</label>
         <select class="select-ctrl mono" id="insp_tag">
-          ${['section', 'div', 'form', 'main', 'header']
+          ${['section', 'div', 'form', 'main', 'header', 'footer', 'article']
             .map((t) => `<option value="${t}"${node.tag === t ? ' selected' : ''}>&lt;${t}&gt;</option>`)
             .join('')}
         </select>
       </div>
       <div class="field-group">
-        <label class="field-label" for="insp_layout">Flex Layout</label>
+        <label class="field-label" for="insp_layout">Layout</label>
         <select class="select-ctrl" id="insp_layout">
-          <option value="col"${node.layout !== 'row' ? ' selected' : ''}>Column (Vertical)</option>
+          <option value="col"${node.layout === 'col' ? ' selected' : ''}>Column (Vertical)</option>
           <option value="row"${node.layout === 'row' ? ' selected' : ''}>Row (Horizontal)</option>
+          <option value="grid"${node.layout === 'grid' ? ' selected' : ''}>Responsive Grid</option>
         </select>
       </div>
       <div class="field-group">
         <label class="field-label" for="insp_styleVariant">Surface Style</label>
         <select class="select-ctrl" id="insp_styleVariant">
-          <option value="card"${node.styleVariant !== 'plain' ? ' selected' : ''}>Elevated Card</option>
+          <option value="card"${node.styleVariant === 'card' ? ' selected' : ''}>Elevated Card</option>
+          <option value="bordered"${node.styleVariant === 'bordered' ? ' selected' : ''}>Bordered Box</option>
           <option value="plain"${node.styleVariant === 'plain' ? ' selected' : ''}>Plain Group</option>
         </select>
+      </div>
+    `;
+  } else if (node.kind === 'conditional') {
+    fieldsHtml += `
+      <label class="check-ctrl-row">
+        <input type="checkbox" id="insp_invert"${node.invert ? ' checked' : ''} />
+        <span>Invert Condition (!when)</span>
+      </label>
+    `;
+  } else if (node.kind === 'tabs') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_tabs">Tab Labels <span class="field-hint">comma-separated</span></label>
+        <input class="input-ctrl" id="insp_tabs" value="${escapeHtml((node.tabs || []).join(', '))}" />
       </div>
     `;
   } else if (node.kind === 'text') {
@@ -136,7 +311,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label" for="insp_tag">HTML Tag / Style</label>
         <select class="select-ctrl mono" id="insp_tag">
-          ${['h1', 'h2', 'h3', 'p', 'span', 'badge']
+          ${['h1', 'h2', 'h3', 'p', 'span', 'badge', 'code']
             .map((t) => `<option value="${t}"${node.tag === t ? ' selected' : ''}>${t}</option>`)
             .join('')}
         </select>
@@ -147,11 +322,11 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       </div>
       <div class="field-group">
         <label class="field-label" for="insp_prefixText">Bound Prefix</label>
-        <input class="input-ctrl" id="insp_prefixText" value="${escapeHtml(node.prefixText || '')}" placeholder="e.g. Count: " />
+        <input class="input-ctrl" id="insp_prefixText" value="${escapeHtml(node.prefixText || '')}" />
       </div>
       <div class="field-group">
         <label class="field-label" for="insp_suffixText">Bound Suffix</label>
-        <input class="input-ctrl" id="insp_suffixText" value="${escapeHtml(node.suffixText || '')}" placeholder="e.g. items" />
+        <input class="input-ctrl" id="insp_suffixText" value="${escapeHtml(node.suffixText || '')}" />
       </div>
     `;
   } else if (node.kind === 'input') {
@@ -159,9 +334,9 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label" for="insp_inputType">Input Type</label>
         <select class="select-ctrl mono" id="insp_inputType">
-          <option value="text"${node.inputType === 'text' ? ' selected' : ''}>text (String)</option>
-          <option value="number"${node.inputType === 'number' ? ' selected' : ''}>number (Nat/Int)</option>
-          <option value="checkbox"${node.inputType === 'checkbox' ? ' selected' : ''}>checkbox (Bool)</option>
+          ${['text', 'number', 'checkbox', 'email', 'password', 'range', 'date']
+            .map((t) => `<option value="${t}"${node.inputType === t ? ' selected' : ''}>${t}</option>`)
+            .join('')}
         </select>
       </div>
       <div class="field-group">
@@ -171,6 +346,39 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label" for="insp_placeholder">Placeholder</label>
         <input class="input-ctrl" id="insp_placeholder" value="${escapeHtml(node.placeholder || '')}" />
+      </div>
+    `;
+  } else if (node.kind === 'textarea') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_label">Label</label>
+        <input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_placeholder">Placeholder</label>
+        <input class="input-ctrl" id="insp_placeholder" value="${escapeHtml(node.placeholder || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_rows">Rows</label>
+        <input class="input-ctrl mono" id="insp_rows" type="number" min="1" max="12" value="${node.rows || 3}" />
+      </div>
+    `;
+  } else if (node.kind === 'select') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_label">Label</label>
+        <input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_options">Options <span class="field-hint">comma-separated</span></label>
+        <input class="input-ctrl" id="insp_options" value="${escapeHtml((node.options || []).join(', '))}" />
+      </div>
+    `;
+  } else if (node.kind === 'toggle') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_label">Switch Label</label>
+        <input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" />
       </div>
     `;
   } else if (node.kind === 'button') {
@@ -185,8 +393,80 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
           <option value="primary"${node.variant === 'primary' ? ' selected' : ''}>Primary (Blue)</option>
           <option value="secondary"${node.variant === 'secondary' ? ' selected' : ''}>Secondary (Slate)</option>
           <option value="danger"${node.variant === 'danger' ? ' selected' : ''}>Danger (Rose)</option>
+          <option value="ghost"${node.variant === 'ghost' ? ' selected' : ''}>Ghost</option>
         </select>
       </div>
+    `;
+  } else if (node.kind === 'progress') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_label">Label</label>
+        <input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_max">Default Max</label>
+        <input class="input-ctrl mono" id="insp_max" type="number" min="1" value="${node.max || 100}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_variant">Color Variant</label>
+        <select class="select-ctrl" id="insp_variant">
+          ${['primary', 'emerald', 'amber', 'danger'].map((v) => `<option value="${v}"${node.variant === v ? ' selected' : ''}>${v}</option>`).join('')}
+        </select>
+      </div>
+    `;
+  } else if (node.kind === 'alert') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_title">Title</label>
+        <input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_staticText">Message</label>
+        <textarea class="textarea-ctrl" id="insp_staticText">${escapeHtml(node.staticText || '')}</textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_variant">Severity</label>
+        <select class="select-ctrl" id="insp_variant">
+          ${['info', 'success', 'warning', 'error'].map((v) => `<option value="${v}"${node.variant === v ? ' selected' : ''}>${v}</option>`).join('')}
+        </select>
+      </div>
+    `;
+  } else if (node.kind === 'list') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_itemTemplate">Item Template <span class="field-hint">{field}</span></label>
+        <input class="input-ctrl mono" id="insp_itemTemplate" value="${escapeHtml(node.itemTemplate || '{title}')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_emptyText">Empty State Text</label>
+        <input class="input-ctrl" id="insp_emptyText" value="${escapeHtml(node.emptyText || '')}" />
+      </div>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_ordered"${node.ordered ? ' checked' : ''} /><span>Ordered List (&lt;ol&gt;)</span></label>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_showRemoveButton"${node.showRemoveButton ? ' checked' : ''} /><span>Show Row Remove Button</span></label>
+    `;
+  } else if (node.kind === 'table') {
+    const colRows = (node.columns || [])
+      .map(
+        (c, i) => `
+        <div class="schema-row">
+          <input class="input-ctrl mono" data-col-key="${i}" value="${escapeHtml(c.key)}" placeholder="key" />
+          <input class="input-ctrl" data-col-header="${i}" value="${escapeHtml(c.header)}" placeholder="Header" />
+          <button type="button" class="unlink-btn" data-col-del="${i}" title="Remove column">×</button>
+        </div>`
+      )
+      .join('');
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label">Columns <button type="button" class="btn btn-sm" id="inspAddTableCol">+ Col</button></label>
+        <div class="schema-list">${colRows}</div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_emptyText">Empty Text</label>
+        <input class="input-ctrl" id="insp_emptyText" value="${escapeHtml(node.emptyText || '')}" />
+      </div>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_striped"${node.striped ? ' checked' : ''} /><span>Striped Rows</span></label>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_sortable"${node.sortable ? ' checked' : ''} /><span>Sortable Headers</span></label>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_showRemoveButton"${node.showRemoveButton ? ' checked' : ''} /><span>Show Row Remove Button</span></label>
     `;
   }
 
@@ -218,13 +498,17 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted)">${escapeHtml(node.id)}</span>
     </div>
     ${fieldsHtml}
-    <div class="field-group" style="margin-top:4px;">
-      <label class="field-label">Connected Edges <span class="field-hint">${connectedEdges.length}</span></label>
-      <div class="edge-list">${edgesHtml}</div>
-    </div>
+    ${
+      node.kind !== 'group'
+        ? `<div class="field-group" style="margin-top:4px;">
+            <label class="field-label">Connected Edges <span class="field-hint">${connectedEdges.length}</span></label>
+            <div class="edge-list">${edgesHtml}</div>
+          </div>`
+        : ''
+    }
   `;
 
-  const bindField = (elId: string, prop: string, onChangeExtra?: () => void) => {
+  const bindField = (elId: string, prop: string, onChangeExtra?: (raw: string) => void) => {
     const el = document.getElementById(elId) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
     if (!el) return;
     let recordedForFocus = false;
@@ -237,9 +521,25 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         callbacks.recordHistory();
         recordedForFocus = true;
       }
-      (node as unknown as Record<string, unknown>)[prop] = el.value;
-      if (onChangeExtra) onChangeExtra();
+      if (el instanceof HTMLInputElement && el.type === 'number') {
+        (node as unknown as Record<string, unknown>)[prop] = Math.max(1, Number(el.value) || 1);
+      } else {
+        (node as unknown as Record<string, unknown>)[prop] = el.value;
+      }
+      if (onChangeExtra) onChangeExtra(el.value);
+      syncActiveSubProgramBack(state);
       callbacks.refreshAll({ rebuildPreview: true, skipInspector: el.tagName !== 'SELECT' });
+    });
+  };
+
+  const bindCheckbox = (elId: string, prop: string) => {
+    const el = document.getElementById(elId) as HTMLInputElement | null;
+    if (!el) return;
+    el.addEventListener('change', () => {
+      callbacks.recordHistory();
+      (node as unknown as Record<string, unknown>)[prop] = el.checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
     });
   };
 
@@ -251,7 +551,13 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     }
   });
   bindField('insp_initValue', 'initValue', () => callbacks.syncRuntimeStateSchema(true));
+  bindField('insp_itemName', 'itemName');
   bindField('insp_expr', 'expr');
+  bindField('insp_effectKind', 'effectKind');
+  bindField('insp_payloadExpr', 'payloadExpr');
+  bindField('insp_description', 'description');
+  bindField('insp_width', 'width');
+  bindField('insp_height', 'height');
   bindField('insp_tag', 'tag');
   bindField('insp_layout', 'layout');
   bindField('insp_styleVariant', 'styleVariant');
@@ -261,8 +567,139 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   bindField('insp_inputType', 'inputType');
   bindField('insp_label', 'label');
   bindField('insp_placeholder', 'placeholder');
+  bindField('insp_rows', 'rows');
   bindField('insp_variant', 'variant');
+  bindField('insp_max', 'max');
+  bindField('insp_title', 'title');
+  bindField('insp_itemTemplate', 'itemTemplate');
+  bindField('insp_emptyText', 'emptyText');
 
+  bindCheckbox('insp_invert', 'invert');
+  bindCheckbox('insp_ordered', 'ordered');
+  bindCheckbox('insp_striped', 'striped');
+  bindCheckbox('insp_sortable', 'sortable');
+  bindCheckbox('insp_showRemoveButton', 'showRemoveButton');
+
+  // Comma-separated list fields
+  if (node.kind === 'select') {
+    const el = document.getElementById('insp_options') as HTMLInputElement | null;
+    el?.addEventListener('input', () => {
+      node.options = el.value.split(',').map((s) => s.trim()).filter(Boolean);
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  }
+  if (node.kind === 'tabs') {
+    const el = document.getElementById('insp_tabs') as HTMLInputElement | null;
+    el?.addEventListener('input', () => {
+      node.tabs = el.value.split(',').map((s) => s.trim()).filter(Boolean);
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  }
+
+  // Collection schema & initialRows bindings
+  if (node.kind === 'collection') {
+    document.getElementById('inspAddSchemaField')?.addEventListener('click', () => {
+      callbacks.recordHistory();
+      const nextField: CollectionFieldDef = { name: `col${node.schema.length + 1}`, type: 'String' };
+      node.schema.push(nextField);
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-schema-name]').forEach((inp) => {
+      const idx = Number(inp.dataset.schemaName);
+      inp.addEventListener('input', () => {
+        node.schema[idx].name = inp.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    });
+    panel.querySelectorAll<HTMLSelectElement>('[data-schema-type]').forEach((sel) => {
+      const idx = Number(sel.dataset.schemaType);
+      sel.addEventListener('change', () => {
+        callbacks.recordHistory();
+        node.schema[idx].type = sel.value as LeanType;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true });
+      });
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-schema-del]').forEach((btn) => {
+      const idx = Number(btn.dataset.schemaDel);
+      btn.addEventListener('click', () => {
+        callbacks.recordHistory();
+        node.schema.splice(idx, 1);
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true });
+      });
+    });
+    const rowsEl = document.getElementById('insp_initialRows') as HTMLTextAreaElement | null;
+    rowsEl?.addEventListener('change', () => {
+      try {
+        const parsed = JSON.parse(rowsEl.value);
+        if (Array.isArray(parsed)) {
+          callbacks.recordHistory();
+          node.initialRows = parsed;
+          callbacks.syncRuntimeStateSchema(true);
+          syncActiveSubProgramBack(state);
+          callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+        }
+      } catch {
+        // Ignore invalid JSON while editing
+      }
+    });
+  }
+
+  // Table columns editor
+  if (node.kind === 'table') {
+    document.getElementById('inspAddTableCol')?.addEventListener('click', () => {
+      callbacks.recordHistory();
+      const col: TableColumnDef = { key: `col${node.columns.length + 1}`, header: `Col ${node.columns.length + 1}`, align: 'left' };
+      node.columns.push(col);
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-col-key]').forEach((inp) => {
+      const idx = Number(inp.dataset.colKey);
+      inp.addEventListener('input', () => {
+        node.columns[idx].key = inp.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-col-header]').forEach((inp) => {
+      const idx = Number(inp.dataset.colHeader);
+      inp.addEventListener('input', () => {
+        node.columns[idx].header = inp.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-col-del]').forEach((btn) => {
+      const idx = Number(btn.dataset.colDel);
+      btn.addEventListener('click', () => {
+        callbacks.recordHistory();
+        node.columns.splice(idx, 1);
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true });
+      });
+    });
+  }
+
+  // Group color swatches
+  if (node.kind === 'group') {
+    panel.querySelectorAll<HTMLButtonElement>('[data-grp-color]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        callbacks.recordHistory();
+        node.color = btn.dataset.grpColor || '#3b82f6';
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: false });
+      });
+    });
+  }
+
+  document.getElementById('inspOpenLogicBtn')?.addEventListener('click', () => callbacks.openLogicEditor(node.id));
+  document.getElementById('inspEnterSubBtn')?.addEventListener('click', () => callbacks.enterSubProgram(node.id));
   getRequiredEl('inspDeleteNodeBtn').addEventListener('click', () => callbacks.deleteNode(node.id));
   panel.querySelectorAll<HTMLButtonElement>('[data-unlink-edge]').forEach((btn) => {
     btn.addEventListener('click', () => {

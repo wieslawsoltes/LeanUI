@@ -127,7 +127,7 @@ export function renderVerificationUI(state: StudioState, callbacks: StudioCallba
       if (!d) return;
       if (d.edgeId) {
         state.selectedEdgeId = d.edgeId;
-        state.selectedNodeId = null;
+        state.selectedNodeIds.clear();
         callbacks.renderInspector();
         callbacks.renderNodes();
       } else if (d.nodeId) {

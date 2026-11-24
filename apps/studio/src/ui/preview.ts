@@ -2,8 +2,10 @@ import {
   ExprEngine,
   applyActionToState,
   coerceInitValue,
+  computeInitialStateMap,
   escapeHtml,
   evaluateFullEnv,
+  getCollectionSchemas,
   getIncomingEdge,
   getNodeById,
   getNodesByKind,
@@ -11,25 +13,125 @@ import {
   getRootViews,
   getViewChildren,
   toPascalCase,
+  type RuntimeRecord,
+  type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import type { StudioState } from '../state.js';
+import type { StudioCallbacks, StudioState } from '../state.js';
 import { getRequiredEl } from './dom.js';
 
-export function renderPreviewStructure(state: StudioState): void {
+function formatTemplate(tpl: string, row: RuntimeRecord): string {
+  return (tpl || '{title}').replace(/\{(\w+)\}/g, (_, k) => String(row[k] ?? ''));
+}
+
+export function renderPreviewStructure(state: StudioState, callbacks?: StudioCallbacks): void {
   const mount = getRequiredEl('previewMount');
   mount.innerHTML = '';
 
   const roots = getRootViews(state);
   if (!roots.length) {
-    mount.innerHTML = `<div style="text-align:center;color:#64748b;padding:30px 10px;font-size:13px;">Add View Layer nodes (Container, Text, Input, Button) on the canvas to build your live UI.</div>`;
-    updatePreviewBindings(state);
+    mount.innerHTML = `<div style="text-align:center;color:#64748b;padding:30px 10px;font-size:13px;">Add View Layer nodes (Container, Text, Input, List, Table, Button) on the canvas to build your live UI.</div>`;
+    updatePreviewBindings(state, callbacks);
     return;
   }
 
-  function buildDom(node: ViewNode): HTMLElement {
+  function buildSubProgramWidget(sub: SubProgramNode): HTMLElement {
+    const box = document.createElement('section');
+    box.className = 'gen-subprogram';
+    box.dataset.previewSubId = sub.id;
+
+    if (!state.subRuntimeStates.has(sub.id)) {
+      state.subRuntimeStates.set(sub.id, computeInitialStateMap(sub.subGraph));
+    }
+
+    const head = document.createElement('div');
+    head.className = 'gen-subprogram-head';
+    head.innerHTML = `<span>Sub-Program: <strong>${escapeHtml(sub.name)}</strong></span>`;
+    if (callbacks) {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'gen-sub-edit-btn';
+      editBtn.textContent = 'Edit ↗';
+      editBtn.addEventListener('click', () => callbacks.enterSubProgram(sub.id));
+      head.appendChild(editBtn);
+    }
+    box.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'gen-subprogram-body';
+
+    const renderSubBody = () => {
+      body.innerHTML = '';
+      const subState = state.subRuntimeStates.get(sub.id) || computeInitialStateMap(sub.subGraph);
+      const subEnv = evaluateFullEnv(sub.subGraph, subState);
+      const subRoots = getRootViews(sub.subGraph);
+
+      const buildSubNode = (n: ViewNode | SubProgramNode): HTMLElement => {
+        if (n.kind === 'subprogram') {
+          const d = document.createElement('div');
+          d.textContent = `Sub-Program: ${n.name}`;
+          return d;
+        }
+        if (n.kind === 'container') {
+          const el = document.createElement('div');
+          el.className = `gen-container layout-${n.layout || 'col'} variant-${n.styleVariant || 'plain'}`;
+          getViewChildren(sub.subGraph, n.id).forEach((ch) => el.appendChild(buildSubNode(ch)));
+          return el;
+        }
+        if (n.kind === 'text') {
+          const el = document.createElement('div');
+          el.className = n.tag === 'badge' ? 'gen-badge' : `gen-${n.tag || 'p'}`;
+          const edge = getIncomingEdge(sub.subGraph.edges, n.id, 'text');
+          const src = edge ? getNodeById(sub.subGraph.nodes, edge.fromNode) : null;
+          el.textContent =
+            src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate')
+              ? `${n.prefixText || ''}${String(subEnv[src.name] ?? '')}${n.suffixText || ''}`
+              : n.staticText || '';
+          return el;
+        }
+        if (n.kind === 'button') {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `gen-btn variant-${n.variant || 'secondary'}`;
+          btn.textContent = n.label || n.name;
+          const disEdge = getIncomingEdge(sub.subGraph.edges, n.id, 'disabled');
+          const disSrc = disEdge ? getNodeById(sub.subGraph.nodes, disEdge.fromNode) : null;
+          btn.disabled = Boolean(disSrc && subEnv[disSrc.name]);
+          btn.addEventListener('click', () => {
+            const clkEdge = getOutgoingEdge(sub.subGraph.edges, n.id, 'onClick');
+            const act = clkEdge ? getNodeById(sub.subGraph.nodes, clkEdge.toNode) : null;
+            if (act && act.kind === 'action') {
+              const nextSub = applyActionToState(sub.subGraph, act, subState);
+              state.subRuntimeStates.set(sub.id, nextSub);
+              state.runtimeStep++;
+              state.lastAction = `dispatch ${sub.name}.Action.${toPascalCase(act.name)}`;
+              renderSubBody();
+              updatePreviewBindings(state, callbacks);
+            }
+          });
+          return btn;
+        }
+        const span = document.createElement('span');
+        span.className = 'gen-span';
+        span.textContent = n.name;
+        return span;
+      };
+
+      subRoots.forEach((r) => body.appendChild(buildSubNode(r)));
+    };
+
+    renderSubBody();
+    box.appendChild(body);
+    return box;
+  }
+
+  function buildDom(node: ViewNode | SubProgramNode): HTMLElement {
+    if (node.kind === 'subprogram') {
+      return buildSubProgramWidget(node);
+    }
+
     if (node.kind === 'container') {
-      const tag = ['div', 'section', 'form', 'main', 'header'].includes(node.tag) ? node.tag : 'div';
+      const tag = ['div', 'section', 'form', 'main', 'header', 'footer', 'article'].includes(node.tag) ? node.tag : 'div';
       const el = document.createElement(tag);
       el.className = `gen-container layout-${node.layout || 'col'} variant-${node.styleVariant || 'card'}`;
       if (tag === 'form') el.addEventListener('submit', (e) => e.preventDefault());
@@ -37,8 +139,43 @@ export function renderPreviewStructure(state: StudioState): void {
       return el;
     }
 
+    if (node.kind === 'conditional') {
+      const el = document.createElement('div');
+      el.className = 'gen-conditional';
+      el.dataset.previewNodeId = node.id;
+      getViewChildren(state, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
+      return el;
+    }
+
+    if (node.kind === 'tabs') {
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-tabs';
+      wrap.dataset.previewNodeId = node.id;
+      const bar = document.createElement('div');
+      bar.className = 'gen-tabs-bar';
+      const activeIdx = state.tabsActiveIndex.get(node.id) ?? 0;
+      (node.tabs || ['Tab 1']).forEach((lbl, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `gen-tab-pill${idx === activeIdx ? ' active' : ''}`;
+        b.textContent = lbl;
+        b.addEventListener('click', () => {
+          state.tabsActiveIndex.set(node.id, idx);
+          renderPreviewStructure(state, callbacks);
+        });
+        bar.appendChild(b);
+      });
+      wrap.appendChild(bar);
+      const children = getViewChildren(state, node.id);
+      if (children.length) {
+        const chosen = children[Math.min(activeIdx, children.length - 1)];
+        wrap.appendChild(buildDom(chosen));
+      }
+      return wrap;
+    }
+
     if (node.kind === 'text') {
-      const tag = ['h1', 'h2', 'h3', 'p', 'span'].includes(node.tag) ? node.tag : 'div';
+      const tag = ['h1', 'h2', 'h3', 'p', 'span', 'code'].includes(node.tag) ? node.tag : 'div';
       const el = document.createElement(tag);
       el.className = node.tag === 'badge' ? 'gen-badge' : `gen-${node.tag || 'p'}`;
       el.dataset.previewNodeId = node.id;
@@ -62,7 +199,7 @@ export function renderPreviewStructure(state: StudioState): void {
             state.runtimeState[bindState.name] = inp.checked;
             state.runtimeStep++;
             state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(${inp.checked})`;
-            updatePreviewBindings(state);
+            updatePreviewBindings(state, callbacks);
           }
         });
         const span = document.createElement('span');
@@ -87,11 +224,130 @@ export function renderPreviewStructure(state: StudioState): void {
           state.runtimeState[bindState.name] = coerceInitValue(inp.value, bindState.leanType);
           state.runtimeStep++;
           state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(${JSON.stringify(state.runtimeState[bindState.name])})`;
-          updatePreviewBindings(state);
+          updatePreviewBindings(state, callbacks);
         }
       });
       wrap.appendChild(lbl);
       wrap.appendChild(inp);
+      return wrap;
+    }
+
+    if (node.kind === 'textarea') {
+      const edge = getIncomingEdge(state.edges, node.id, 'value');
+      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-field';
+      const lbl = document.createElement('label');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const ta = document.createElement('textarea');
+      ta.className = 'gen-input';
+      ta.rows = Math.max(1, node.rows || 3);
+      ta.placeholder = node.placeholder || '';
+      ta.dataset.previewNodeId = node.id;
+      ta.addEventListener('input', () => {
+        if (bindState) {
+          state.runtimeState[bindState.name] = ta.value;
+          state.runtimeStep++;
+          state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(...)`;
+          updatePreviewBindings(state, callbacks);
+        }
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(ta);
+      return wrap;
+    }
+
+    if (node.kind === 'select') {
+      const edge = getIncomingEdge(state.edges, node.id, 'value');
+      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-field';
+      const lbl = document.createElement('label');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const sel = document.createElement('select');
+      sel.className = 'gen-input';
+      sel.dataset.previewNodeId = node.id;
+      (node.options || []).forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt;
+        o.textContent = opt;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', () => {
+        if (bindState) {
+          state.runtimeState[bindState.name] = sel.value;
+          state.runtimeStep++;
+          state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(${JSON.stringify(sel.value)})`;
+          updatePreviewBindings(state, callbacks);
+        }
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(sel);
+      return wrap;
+    }
+
+    if (node.kind === 'toggle') {
+      const edge = getIncomingEdge(state.edges, node.id, 'checked');
+      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const label = document.createElement('label');
+      label.className = 'gen-toggle-row';
+      const inp = document.createElement('input');
+      inp.type = 'checkbox';
+      inp.className = 'gen-toggle-input';
+      inp.dataset.previewNodeId = node.id;
+      inp.addEventListener('change', () => {
+        if (bindState) {
+          state.runtimeState[bindState.name] = inp.checked;
+          state.runtimeStep++;
+          state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(${inp.checked})`;
+          updatePreviewBindings(state, callbacks);
+        }
+      });
+      const track = document.createElement('span');
+      track.className = 'gen-toggle-track';
+      const text = document.createElement('span');
+      text.textContent = node.label || node.name;
+      label.appendChild(inp);
+      label.appendChild(track);
+      label.appendChild(text);
+      return label;
+    }
+
+    if (node.kind === 'progress') {
+      const wrap = document.createElement('div');
+      wrap.className = `gen-progress variant-${node.variant || 'emerald'}`;
+      wrap.dataset.previewNodeId = node.id;
+      wrap.innerHTML = `
+        <div class="gen-progress-head"><span>${escapeHtml(node.label || node.name)}</span><span class="gen-progress-pct">0%</span></div>
+        <div class="gen-progress-track"><div class="gen-progress-fill" style="width:0%"></div></div>
+      `;
+      return wrap;
+    }
+
+    if (node.kind === 'alert') {
+      const el = document.createElement('div');
+      el.className = `gen-alert variant-${node.variant || 'info'}`;
+      el.dataset.previewNodeId = node.id;
+      el.innerHTML = `<strong>${escapeHtml(node.title || node.name)}</strong><p class="gen-alert-body">${escapeHtml(node.staticText || '')}</p>`;
+      return el;
+    }
+
+    if (node.kind === 'list') {
+      const el = document.createElement(node.ordered ? 'ol' : 'ul');
+      el.className = 'gen-list';
+      el.dataset.previewNodeId = node.id;
+      return el;
+    }
+
+    if (node.kind === 'table') {
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-table-wrap';
+      wrap.dataset.previewNodeId = node.id;
       return wrap;
     }
 
@@ -107,18 +363,19 @@ export function renderPreviewStructure(state: StudioState): void {
         state.runtimeState = applyActionToState(state, act, state.runtimeState);
         state.runtimeStep++;
         state.lastAction = `dispatch Action.${toPascalCase(act.name)}`;
-        updatePreviewBindings(state);
+        updatePreviewBindings(state, callbacks);
       }
     });
     return btn;
   }
 
   roots.forEach((r) => mount.appendChild(buildDom(r)));
-  updatePreviewBindings(state);
+  updatePreviewBindings(state, callbacks);
 }
 
-export function updatePreviewBindings(state: StudioState): void {
+export function updatePreviewBindings(state: StudioState, callbacks?: StudioCallbacks): void {
   const env = evaluateFullEnv(state, state.runtimeState);
+  const collectionSchemas = getCollectionSchemas(state.nodes);
   const mount = getRequiredEl('previewMount');
 
   getNodesByKind(state.nodes, 'text').forEach((node) => {
@@ -126,7 +383,7 @@ export function updatePreviewBindings(state: StudioState): void {
     if (!el) return;
     const edge = getIncomingEdge(state.edges, node.id, 'text');
     const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
-    if (src && (src.kind === 'state' || src.kind === 'computed')) {
+    if (src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate')) {
       el.textContent = `${node.prefixText || ''}${String(env[src.name] ?? '')}${node.suffixText || ''}`;
     } else {
       el.textContent = node.staticText || '';
@@ -139,11 +396,38 @@ export function updatePreviewBindings(state: StudioState): void {
     const edge = getIncomingEdge(state.edges, node.id, 'value');
     const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
     if (src && (src.kind === 'state' || src.kind === 'computed')) {
-      if (node.inputType === 'checkbox') {
-        el.checked = Boolean(env[src.name]);
-      } else if (document.activeElement !== el) {
-        el.value = String(env[src.name] ?? '');
-      }
+      if (node.inputType === 'checkbox') el.checked = Boolean(env[src.name]);
+      else if (document.activeElement !== el) el.value = String(env[src.name] ?? '');
+    }
+  });
+
+  getNodesByKind(state.nodes, 'textarea').forEach((node) => {
+    const el = mount.querySelector<HTMLTextAreaElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'value');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    if (src && (src.kind === 'state' || src.kind === 'computed') && document.activeElement !== el) {
+      el.value = String(env[src.name] ?? '');
+    }
+  });
+
+  getNodesByKind(state.nodes, 'select').forEach((node) => {
+    const el = mount.querySelector<HTMLSelectElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'value');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    if (src && (src.kind === 'state' || src.kind === 'computed') && document.activeElement !== el) {
+      el.value = String(env[src.name] ?? '');
+    }
+  });
+
+  getNodesByKind(state.nodes, 'toggle').forEach((node) => {
+    const el = mount.querySelector<HTMLInputElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'checked');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    if (src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate')) {
+      el.checked = Boolean(env[src.name]);
     }
   });
 
@@ -152,13 +436,188 @@ export function updatePreviewBindings(state: StudioState): void {
     if (!el) return;
     const disEdge = getIncomingEdge(state.edges, node.id, 'disabled');
     const disSrc = disEdge ? getNodeById(state.nodes, disEdge.fromNode) : null;
-    el.disabled = Boolean(disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed') && env[disSrc.name]);
+    el.disabled = Boolean(
+      disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed' || disSrc.kind === 'predicate') && env[disSrc.name]
+    );
   });
 
+  getNodesByKind(state.nodes, 'conditional').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'when');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    if (!src) {
+      el.style.display = '';
+      return;
+    }
+    const val = Boolean(env[src.name]);
+    el.style.display = (node.invert ? !val : val) ? '' : 'none';
+  });
+
+  getNodesByKind(state.nodes, 'alert').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const visEdge = getIncomingEdge(state.edges, node.id, 'visible');
+    const visSrc = visEdge ? getNodeById(state.nodes, visEdge.fromNode) : null;
+    if (visSrc) {
+      el.style.display = env[visSrc.name] ? '' : 'none';
+    }
+    const txtEdge = getIncomingEdge(state.edges, node.id, 'text');
+    const txtSrc = txtEdge ? getNodeById(state.nodes, txtEdge.fromNode) : null;
+    const bodyEl = el.querySelector<HTMLElement>('.gen-alert-body');
+    if (bodyEl) {
+      bodyEl.textContent = txtSrc ? String(env[txtSrc.name] ?? '') : node.staticText || '';
+    }
+  });
+
+  getNodesByKind(state.nodes, 'progress').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const valEdge = getIncomingEdge(state.edges, node.id, 'value');
+    const valSrc = valEdge ? getNodeById(state.nodes, valEdge.fromNode) : null;
+    const maxEdge = getIncomingEdge(state.edges, node.id, 'max');
+    const maxSrc = maxEdge ? getNodeById(state.nodes, maxEdge.fromNode) : null;
+    const val = valSrc ? Math.max(0, Number(env[valSrc.name]) || 0) : 0;
+    const max = Math.max(1, maxSrc ? Number(env[maxSrc.name]) || 1 : node.max || 100);
+    const pct = Math.min(100, Math.round((val / max) * 100));
+    const fill = el.querySelector<HTMLElement>('.gen-progress-fill');
+    const pctEl = el.querySelector<HTMLElement>('.gen-progress-pct');
+    if (fill) fill.style.width = `${pct}%`;
+    if (pctEl) pctEl.textContent = node.showPercent ? `${val}/${max} (${pct}%)` : `${val}/${max}`;
+  });
+
+  getNodesByKind(state.nodes, 'list').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'items');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const rows = src && Array.isArray(env[src.name]) ? (env[src.name] as RuntimeRecord[]) : [];
+    el.innerHTML = '';
+    if (!rows.length) {
+      const li = document.createElement('li');
+      li.className = 'gen-list-empty';
+      li.textContent = node.emptyText || 'No items';
+      el.appendChild(li);
+      return;
+    }
+    rows.forEach((row, idx) => {
+      const li = document.createElement('li');
+      li.className = 'gen-list-item';
+      const span = document.createElement('span');
+      span.textContent = formatTemplate(node.itemTemplate, row);
+      li.appendChild(span);
+      if (node.showRemoveButton && src && src.kind === 'collection') {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'gen-row-del';
+        del.textContent = '×';
+        del.title = 'Remove item';
+        del.addEventListener('click', () => {
+          const cur = (state.runtimeState[src.name] as RuntimeRecord[]) || [];
+          state.runtimeState[src.name] = cur.filter((_, i) => i !== idx);
+          state.runtimeStep++;
+          state.lastAction = `removeAt(${src.name}, ${idx})`;
+          updatePreviewBindings(state, callbacks);
+        });
+        li.appendChild(del);
+      }
+      el.appendChild(li);
+    });
+  });
+
+  getNodesByKind(state.nodes, 'table').forEach((node) => {
+    const wrap = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!wrap) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'rows');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const rawRows = src && Array.isArray(env[src.name]) ? (env[src.name] as RuntimeRecord[]) : [];
+    const sortInfo = state.tableSortState.get(node.id);
+    const indexed = rawRows.map((row, origIdx) => ({ row, origIdx }));
+    if (node.sortable && sortInfo) {
+      indexed.sort((a, b) => {
+        const av = a.row[sortInfo.key];
+        const bv = b.row[sortInfo.key];
+        const cmp = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av ?? '').localeCompare(String(bv ?? ''));
+        return sortInfo.dir === 'asc' ? cmp : -cmp;
+      });
+    }
+
+    const table = document.createElement('table');
+    table.className = `gen-table${node.striped ? ' striped' : ''}`;
+    const thead = document.createElement('thead');
+    const hr = document.createElement('tr');
+    (node.columns || []).forEach((col) => {
+      const th = document.createElement('th');
+      th.style.textAlign = col.align || 'left';
+      const arrow = sortInfo?.key === col.key ? (sortInfo.dir === 'asc' ? ' ▲' : ' ▼') : '';
+      th.textContent = `${col.header}${arrow}`;
+      if (node.sortable) {
+        th.className = 'sortable';
+        th.addEventListener('click', () => {
+          const nextDir = sortInfo?.key === col.key && sortInfo.dir === 'asc' ? 'desc' : 'asc';
+          state.tableSortState.set(node.id, { key: col.key, dir: nextDir });
+          updatePreviewBindings(state, callbacks);
+        });
+      }
+      hr.appendChild(th);
+    });
+    if (node.showRemoveButton) {
+      const th = document.createElement('th');
+      th.style.width = '32px';
+      hr.appendChild(th);
+    }
+    thead.appendChild(hr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    if (!indexed.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = (node.columns?.length || 1) + (node.showRemoveButton ? 1 : 0);
+      td.className = 'gen-table-empty';
+      td.textContent = node.emptyText || 'No rows';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    } else {
+      indexed.forEach(({ row, origIdx }) => {
+        const tr = document.createElement('tr');
+        (node.columns || []).forEach((col) => {
+          const td = document.createElement('td');
+          td.style.textAlign = col.align || 'left';
+          td.textContent = String(row[col.key] ?? '');
+          tr.appendChild(td);
+        });
+        if (node.showRemoveButton && src && src.kind === 'collection') {
+          const td = document.createElement('td');
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'gen-row-del';
+          del.textContent = '×';
+          del.addEventListener('click', () => {
+            const cur = (state.runtimeState[src.name] as RuntimeRecord[]) || [];
+            state.runtimeState[src.name] = cur.filter((_, i) => i !== origIdx);
+            state.runtimeStep++;
+            state.lastAction = `removeAt(${src.name}, ${origIdx})`;
+            updatePreviewBindings(state, callbacks);
+          });
+          td.appendChild(del);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      });
+    }
+    table.appendChild(tbody);
+    wrap.innerHTML = '';
+    wrap.appendChild(table);
+  });
+
+  // Update Runtime Monitor Strip
   const stateGrid = getRequiredEl('runtimeStateGrid');
   const invGrid = getRequiredEl('runtimeInvGrid');
   const states = getNodesByKind(state.nodes, 'state');
+  const collections = getNodesByKind(state.nodes, 'collection');
   const computeds = getNodesByKind(state.nodes, 'computed');
+  const predicates = getNodesByKind(state.nodes, 'predicate');
   const invariants = getNodesByKind(state.nodes, 'invariant');
 
   const chips: string[] = [];
@@ -169,11 +628,23 @@ export function updatePreviewBindings(state: StudioState): void {
       `<div class="state-chip"><span class="k">${escapeHtml(s.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">${escapeHtml(formatted)}</span></div>`
     );
   });
+  collections.forEach((c) => {
+    const rows = Array.isArray(state.runtimeState[c.name]) ? (state.runtimeState[c.name] as RuntimeRecord[]) : [];
+    chips.push(
+      `<div class="state-chip collection"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">[${rows.length} rows]</span></div>`
+    );
+  });
   computeds.forEach((c) => {
     const v = env[c.name];
     const formatted = c.leanType === 'String' ? JSON.stringify(String(v ?? '')) : String(v);
     chips.push(
       `<div class="state-chip computed"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">⇒</span><span class="v">${escapeHtml(formatted)}</span></div>`
+    );
+  });
+  predicates.forEach((p) => {
+    const v = Boolean(env[p.name]);
+    chips.push(
+      `<div class="state-chip predicate"><span class="k">${escapeHtml(p.name)}</span><span style="color:var(--text-muted)">?</span><span class="v">${v}</span></div>`
     );
   });
   stateGrid.innerHTML = chips.join('') || `<span style="color:var(--text-muted);font-size:11px">No ViewModel fields yet</span>`;
@@ -183,7 +654,7 @@ export function updatePreviewBindings(state: StudioState): void {
     let holds = false;
     try {
       const ast = ExprEngine.parse(inv.expr);
-      holds = Boolean(ExprEngine.evaluate(ast, env));
+      holds = Boolean(ExprEngine.evaluate(ast, env, collectionSchemas));
     } catch {
       holds = false;
     }
