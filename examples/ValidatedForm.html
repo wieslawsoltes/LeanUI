@@ -16,48 +16,48 @@
       justify-content: center;
       padding: 24px;
     }
-    .app-root { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+    .app-root { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 16px; }
     .card-box { display: flex; gap: 12px; width: 100%; }
     .layout-col { flex-direction: column; }
     .layout-row { flex-direction: row; flex-wrap: wrap; align-items: center; }
-    .variant-card {
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 22px;
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
-    }
+    .layout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .variant-card { background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35); }
+    .variant-bordered { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; }
     .txt-h1 { font-size: 22px; font-weight: 700; }
     .txt-h2 { font-size: 18px; font-weight: 700; }
     .txt-h3 { font-size: 15px; font-weight: 600; color: #334155; }
     .txt-p  { font-size: 14px; color: #334155; }
-    .badge {
-      display: inline-flex; width: fit-content; padding: 5px 12px; border-radius: 999px;
-      background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
-      font-family: ui-monospace, monospace; font-size: 13px; font-weight: 600;
-    }
+    .txt-code { font-family: ui-monospace, monospace; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; }
+    .badge { display: inline-flex; width: fit-content; padding: 5px 12px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-family: ui-monospace, monospace; font-size: 13px; font-weight: 600; }
     .field-row { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: #475569; }
-    .field-row input {
-      padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; outline: none;
-    }
-    .field-row input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
-    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #334155; cursor: pointer; }
-    .btn {
-      padding: 10px 14px; border-radius: 8px; font-size: 13.5px; font-weight: 600;
-      cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease;
-    }
+    .field-row input, .field-row select, .field-row textarea { padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; background: #fff; font-family: inherit; }
+    .field-row input:focus, .field-row select:focus, .field-row textarea:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+    .check-row, .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #334155; cursor: pointer; }
+    .btn { padding: 10px 14px; border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease; }
     .btn-primary { background: #2563eb; color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
     .btn-secondary { background: #f1f5f9; color: #1e293b; border-color: #cbd5e1; }
-    .btn-secondary:hover:not(:disabled) { background: #e2e8f0; }
     .btn-danger { background: #e11d48; color: #fff; }
+    .btn-ghost { background: transparent; color: #334155; border-color: #e2e8f0; }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .inv-bar {
-      background: #1e293b; color: #a7f3d0; border: 1px solid #334155; border-radius: 10px;
-      padding: 10px 14px; font-family: ui-monospace, monospace; font-size: 11.5px;
-    }
-    .inv-bar.violated {
-      background: rgba(244, 63, 94, 0.16); color: #fecdd3; border-color: rgba(244, 63, 94, 0.55);
-    }
+    .progress-wrap { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #475569; }
+    .progress-head { display: flex; justify-content: space-between; font-weight: 600; }
+    .progress-wrap progress { width: 100%; height: 10px; border-radius: 999px; }
+    .alert-box { padding: 10px 13px; border-radius: 9px; font-size: 13px; border: 1px solid transparent; display: flex; flex-direction: column; gap: 3px; }
+    .alert-info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+    .alert-success { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .alert-warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .alert-error { background: #fff1f2; border-color: #fecdd3; color: #9f1239; }
+    .data-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .data-list li { display: flex; justify-content: space-between; align-items: center; padding: 8px 11px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 13px; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+    .data-table th { background: #f8fafc; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-weight: 600; color: #475569; }
+    .data-table td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; }
+    .data-table.striped tbody tr:nth-child(even) { background: #f8fafc; }
+    .row-del-btn { background: transparent; border: 1px solid #e2e8f0; border-radius: 5px; color: #e11d48; padding: 2px 7px; cursor: pointer; font-size: 12px; }
+    .subprogram-box { padding: 12px; border: 1px dashed #94a3b8; border-radius: 10px; background: #f8fafc; font-size: 12.5px; color: #334155; }
+    .subprogram-title { font-weight: 700; margin-bottom: 3px; }
+    .inv-bar { background: #1e293b; color: #a7f3d0; border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; font-family: ui-monospace, monospace; font-size: 11.5px; }
+    .inv-bar.violated { background: rgba(244, 63, 94, 0.16); color: #fecdd3; border-color: rgba(244, 63, 94, 0.55); }
   </style>
 </head>
 <body>
@@ -85,14 +85,14 @@
 
     function deriveEnv() {
       const env = { ...state };
-      env.canSubmit = (((env.username.length >= 3) && env.accepted));
+      env.canSubmit = ((((env.username?.length ?? 0) >= 3) && env.accepted));
       env.isDisabled = ((!env.canSubmit));
       return env;
     }
 
     function checkInvariants(env) {
       return [
-      { name: "validRule", holds: Boolean(((!env.canSubmit) || (env.username.length >= 3))) }
+      { name: "validRule", holds: Boolean(((!env.canSubmit) || ((env.username?.length ?? 0) >= 3))) }
       ];
     }
 
@@ -117,8 +117,92 @@
       });
 
       document.querySelectorAll('[data-bind-disabled]').forEach(el => {
-        const key = el.getAttribute('data-bind-disabled');
-        el.disabled = Boolean(env[key]);
+        el.disabled = Boolean(env[el.getAttribute('data-bind-disabled')]);
+      });
+
+      document.querySelectorAll('[data-bind-visible]').forEach(el => {
+        const raw = Boolean(env[el.getAttribute('data-bind-visible')]);
+        const show = el.getAttribute('data-invert') === 'true' ? !raw : raw;
+        el.style.display = show ? '' : 'none';
+      });
+
+      document.querySelectorAll('[data-bind-progress]').forEach(el => {
+        const vk = el.getAttribute('data-bind-progress');
+        const mk = el.getAttribute('data-bind-max');
+        const maxV = Math.max(1, Number(mk ? env[mk] : el.getAttribute('data-static-max')) || 100);
+        const valV = Math.max(0, Number(env[vk]) || 0);
+        el.max = maxV;
+        el.value = Math.min(maxV, valV);
+        const pctEl = el.parentElement?.querySelector('.progress-pct');
+        if (pctEl) pctEl.textContent = Math.round((Math.min(maxV, valV) / maxV) * 100) + '%';
+      });
+
+      document.querySelectorAll('[data-bind-list]').forEach(el => {
+        const key = el.getAttribute('data-bind-list');
+        const rows = Array.isArray(env[key]) ? env[key] : [];
+        const tpl = el.getAttribute('data-template') || '{title}';
+        const removable = el.getAttribute('data-removable') === 'true';
+        el.innerHTML = '';
+        if (!rows.length) {
+          const li = document.createElement('li');
+          li.textContent = el.getAttribute('data-empty') || 'No items';
+          el.appendChild(li);
+          return;
+        }
+        rows.forEach((row, idx) => {
+          const li = document.createElement('li');
+          const span = document.createElement('span');
+          span.textContent = tpl.replace(/\{(\w+)\}/g, (_, k) => String(row[k] ?? ''));
+          li.appendChild(span);
+          if (removable) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'row-del-btn';
+            btn.textContent = '×';
+            btn.onclick = () => { state[key] = state[key].filter((_, i) => i !== idx); render(); };
+            li.appendChild(btn);
+          }
+          el.appendChild(li);
+        });
+      });
+
+      document.querySelectorAll('[data-bind-table]').forEach(el => {
+        const key = el.getAttribute('data-bind-table');
+        const rows = Array.isArray(env[key]) ? env[key] : [];
+        const cols = JSON.parse(el.getAttribute('data-cols') || '[]');
+        const removable = el.getAttribute('data-removable') === 'true';
+        const tbody = el.querySelector('tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        if (!rows.length) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = cols.length + (removable ? 1 : 0);
+          td.textContent = el.getAttribute('data-empty') || 'No rows';
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+        rows.forEach((row, idx) => {
+          const tr = document.createElement('tr');
+          cols.forEach(c => {
+            const td = document.createElement('td');
+            td.style.textAlign = c.align || 'left';
+            td.textContent = String(row[c.key] ?? '');
+            tr.appendChild(td);
+          });
+          if (removable) {
+            const td = document.createElement('td');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'row-del-btn';
+            btn.textContent = '×';
+            btn.onclick = () => { state[key] = state[key].filter((_, i) => i !== idx); render(); };
+            td.appendChild(btn);
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        });
       });
 
       document.querySelectorAll('[data-bind-input]').forEach(el => {
@@ -155,7 +239,7 @@
         else state[key] = inp.value;
         render();
       };
-      inp.addEventListener(inp.type === 'checkbox' ? 'change' : 'input', handler);
+      inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', handler);
     });
 
     render();

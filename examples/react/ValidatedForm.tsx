@@ -40,14 +40,14 @@ function __leanClamp(v: number, lo: number, hi: number): number {
 
 export function deriveEnv(state: ValidatedFormState): ValidatedFormEnv {
   const env = { ...state } as ValidatedFormEnv;
-  env.canSubmit = Boolean(((env.username.length >= 3) && env.accepted));
+  env.canSubmit = Boolean((((env.username?.length ?? 0) >= 3) && env.accepted));
   env.isDisabled = Boolean((!env.canSubmit));
   return env;
 }
 
 export function checkInvariants(env: ValidatedFormEnv): InvariantStatus[] {
   return [
-    { name: "validRule", holds: Boolean(((!env.canSubmit) || (env.username.length >= 3))) }
+    { name: "validRule", holds: Boolean(((!env.canSubmit) || ((env.username?.length ?? 0) >= 3))) }
   ];
 }
 

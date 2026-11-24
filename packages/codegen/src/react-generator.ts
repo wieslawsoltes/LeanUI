@@ -1,7 +1,8 @@
 import {
   ExprEngine,
   computeInitialStateMap,
-  getComputedEvaluationOrder,
+  getCollectionSchemas,
+  getDerivedEvaluationOrder,
   getIncomingEdge,
   getNodeById,
   getNodesByKind,
@@ -12,6 +13,7 @@ import {
   toPascalCase,
   type LeanType,
   type SpecGraph,
+  type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
 
@@ -30,19 +32,28 @@ function coerceJsExpr(expr: string, leanType: LeanType): string {
 
 export function generateReactTsx(graph: SpecGraph): string {
   const states = getNodesByKind(graph.nodes, 'state');
-  const { ordered: computeds } = getComputedEvaluationOrder(graph);
+  const collections = getNodesByKind(graph.nodes, 'collection');
+  const { ordered: derivedNodes } = getDerivedEvaluationOrder(graph);
   const actions = getNodesByKind(graph.nodes, 'action');
   const invariants = getNodesByKind(graph.nodes, 'invariant');
   const inputs = getNodesByKind(graph.nodes, 'input');
+  const textareas = getNodesByKind(graph.nodes, 'textarea');
+  const selects = getNodesByKind(graph.nodes, 'select');
+  const toggles = getNodesByKind(graph.nodes, 'toggle');
+  const collectionSchemas = getCollectionSchemas(graph.nodes);
 
   const appName = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
-  const knownNames = [...states.map((s) => s.name), ...computeds.map((c) => c.name)];
+  const knownNames = [
+    ...states.map((s) => s.name),
+    ...collections.map((c) => c.name),
+    ...derivedNodes.map((c) => c.name)
+  ];
   const initStateRaw = computeInitialStateMap(graph);
 
   const inputSetters: Array<{ typeName: string; field: string; leanType: LeanType }> = [];
   const seenSetters = new Set<string>();
-  inputs.forEach((inp) => {
-    const edge = getIncomingEdge(graph.edges, inp.id, 'value');
+  const registerSetter = (nodeId: string, portId: string) => {
+    const edge = getIncomingEdge(graph.edges, nodeId, portId);
     if (!edge) return;
     const src = getNodeById(graph.nodes, edge.fromNode);
     if (src && src.kind === 'state' && !seenSetters.has(src.name)) {
@@ -53,40 +64,67 @@ export function generateReactTsx(graph: SpecGraph): string {
         leanType: src.leanType
       });
     }
-  });
+  };
+  inputs.forEach((n) => registerSetter(n.id, 'value'));
+  textareas.forEach((n) => registerSetter(n.id, 'value'));
+  selects.forEach((n) => registerSetter(n.id, 'value'));
+  toggles.forEach((n) => registerSetter(n.id, 'checked'));
 
-  const stateFields = states.length
-    ? states.map((s) => `  ${sanitizeIdent(s.name)}: ${leanTypeToTs(s.leanType)};`).join('\n')
-    : `  readonly _unit?: true;`;
+  const itemInterfaces = collections
+    .map((col) => {
+      const itemType = toPascalCase(col.itemName || `${col.name}Item`);
+      const fields = col.schema.map((f) => `  ${sanitizeIdent(f.name)}: ${leanTypeToTs(f.type)};`).join('\n');
+      return `export interface ${itemType} {\n${fields}\n}`;
+    })
+    .join('\n\n');
 
-  const initEntries = states.length
-    ? states
-        .map((s) => `  ${sanitizeIdent(s.name)}: ${JSON.stringify(initStateRaw[s.name])}`)
-        .join(',\n')
-    : '';
+  const stateFieldLines = [
+    ...states.map((s) => `  ${sanitizeIdent(s.name)}: ${leanTypeToTs(s.leanType)};`),
+    ...collections.map((c) => `  ${sanitizeIdent(c.name)}: ${toPascalCase(c.itemName || `${c.name}Item`)}[];`)
+  ];
+  const stateFields = stateFieldLines.length ? stateFieldLines.join('\n') : `  readonly _unit?: true;`;
+
+  const initEntryLines = [
+    ...states.map((s) => `  ${sanitizeIdent(s.name)}: ${JSON.stringify(initStateRaw[s.name])}`),
+    ...collections.map((c) => `  ${sanitizeIdent(c.name)}: ${JSON.stringify(initStateRaw[c.name] ?? [])}`)
+  ];
+  const initEntries = initEntryLines.join(',\n');
 
   const actionVariants = [
     ...actions.map((a) => `  | { type: ${JSON.stringify(toPascalCase(a.name))} }`),
     ...inputSetters.map(
       (st) => `  | { type: ${JSON.stringify(st.typeName)}; value: ${leanTypeToTs(st.leanType)} }`
+    ),
+    ...collections.map(
+      (c) => `  | { type: ${JSON.stringify(`remove${toPascalCase(c.name)}At`)}; index: number }`
     )
   ];
   const actionUnion = actionVariants.length ? actionVariants.join('\n') : `  | { type: 'Noop' }`;
 
-  const computedInterfaceFields = computeds
-    .map((c) => `  ${sanitizeIdent(c.name)}: ${leanTypeToTs(c.leanType)};`)
+  const computedInterfaceFields = derivedNodes
+    .map((c) => {
+      const t = c.kind === 'predicate' ? 'Bool' : c.leanType;
+      return `  ${sanitizeIdent(c.name)}: ${leanTypeToTs(t)};`;
+    })
     .join('\n');
 
-  const computedAssignments = computeds
+  const computedAssignments = derivedNodes
     .map((c) => {
-      const jsExpr = ExprEngine.transformExprToJs(c.expr, knownNames);
-      return `  env.${sanitizeIdent(c.name)} = ${coerceJsExpr(jsExpr, c.leanType)};`;
+      const t = c.kind === 'predicate' ? 'Bool' : c.leanType;
+      const jsExpr = ExprEngine.transformExprToJs(c.expr, knownNames, collectionSchemas);
+      return `  env.${sanitizeIdent(c.name)} = ${coerceJsExpr(jsExpr, t)};`;
     })
     .join('\n');
 
   const reducerCases = [
     ...actions.map((a) => {
       const ctor = toPascalCase(a.name);
+      const guardEdge = getIncomingEdge(graph.edges, a.id, 'guard');
+      const guardSrc = guardEdge ? getNodeById(graph.nodes, guardEdge.fromNode) : null;
+      const guardKey =
+        guardSrc && (guardSrc.kind === 'state' || guardSrc.kind === 'computed' || guardSrc.kind === 'predicate')
+          ? sanitizeIdent(guardSrc.name)
+          : null;
       try {
         const assigns = ExprEngine.parseActionAssignments(a.expr);
         if (!assigns.length) {
@@ -95,12 +133,14 @@ export function generateReactTsx(graph: SpecGraph): string {
         const updates = assigns
           .map(({ field, rhs }) => {
             const st = states.find((s) => s.name === field);
-            const jsRhs = ExprEngine.transformExprToJs(rhs, knownNames);
-            const coerced = st ? coerceJsExpr(jsRhs, st.leanType) : jsRhs;
+            const col = collections.find((c) => c.name === field);
+            const jsRhs = ExprEngine.transformExprToJs(rhs, knownNames, collectionSchemas);
+            const coerced = col ? jsRhs : st ? coerceJsExpr(jsRhs, st.leanType) : jsRhs;
             return `        ${sanitizeIdent(field)}: ${coerced}`;
           })
           .join(',\n');
-        return `    case ${JSON.stringify(ctor)}:\n      return {\n        ...state,\n${updates}\n      };`;
+        const guardCheck = guardKey ? `      if (!env.${guardKey}) return state;\n` : '';
+        return `    case ${JSON.stringify(ctor)}:\n${guardCheck}      return {\n        ...state,\n${updates}\n      };`;
       } catch {
         return `    case ${JSON.stringify(ctor)}:\n      return state;`;
       }
@@ -108,35 +148,53 @@ export function generateReactTsx(graph: SpecGraph): string {
     ...inputSetters.map(
       (st) =>
         `    case ${JSON.stringify(st.typeName)}:\n      return { ...state, ${st.field}: ${coerceJsExpr('action.value', st.leanType)} };`
+    ),
+    ...collections.map(
+      (c) =>
+        `    case ${JSON.stringify(`remove${toPascalCase(c.name)}At`)}:\n      return { ...state, ${sanitizeIdent(c.name)}: state.${sanitizeIdent(c.name)}.filter((_, idx) => idx !== action.index) };`
     )
   ];
 
   const invariantRows = invariants
     .map((inv) => {
-      const jsExpr = ExprEngine.transformExprToJs(inv.expr, knownNames);
+      const jsExpr = ExprEngine.transformExprToJs(inv.expr, knownNames, collectionSchemas);
       return `    { name: ${JSON.stringify(inv.name)}, holds: Boolean(${jsExpr}) }`;
     })
     .join(',\n');
 
-  function renderJsxNode(node: ViewNode, indent: number): string {
+  function renderJsxNode(node: ViewNode | SubProgramNode, indent: number): string {
     const pad = ' '.repeat(indent);
+    if (node.kind === 'subprogram') {
+      return `${pad}<section className="subprogram-box"><strong>Sub-Program: ${node.name}</strong></section>`;
+    }
     if (node.kind === 'container') {
-      const tag = ['div', 'section', 'form', 'main', 'header'].includes(node.tag) ? node.tag : 'div';
+      const tag = ['div', 'section', 'form', 'main', 'header', 'footer', 'article'].includes(node.tag) ? node.tag : 'div';
       const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
       const formAttr = tag === 'form' ? ' onSubmit={(e) => e.preventDefault()}' : '';
       const cls = `card-box layout-${node.layout || 'col'} variant-${node.styleVariant || 'card'}`;
-      if (!children.length) {
-        return `${pad}<${tag} className="${cls}"${formAttr} />`;
-      }
+      if (!children.length) return `${pad}<${tag} className="${cls}"${formAttr} />`;
       return `${pad}<${tag} className="${cls}"${formAttr}>\n${children.join('\n')}\n${pad}</${tag}>`;
     }
-
+    if (node.kind === 'conditional') {
+      const whenEdge = getIncomingEdge(graph.edges, node.id, 'when');
+      const whenSrc = whenEdge ? getNodeById(graph.nodes, whenEdge.fromNode) : null;
+      const condExpr =
+        whenSrc && (whenSrc.kind === 'state' || whenSrc.kind === 'computed' || whenSrc.kind === 'predicate')
+          ? `${node.invert ? '!' : ''}Boolean(env.${sanitizeIdent(whenSrc.name)})`
+          : 'true';
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 4));
+      return `${pad}{${condExpr} && (\n${pad}  <>\n${children.join('\n')}\n${pad}  </>\n${pad})}`;
+    }
+    if (node.kind === 'tabs') {
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
+      return `${pad}<div className="tabs-box">\n${children.join('\n')}\n${pad}</div>`;
+    }
     if (node.kind === 'text') {
-      const tag = ['h1', 'h2', 'h3', 'p', 'span'].includes(node.tag) ? node.tag : 'div';
+      const tag = ['h1', 'h2', 'h3', 'p', 'span', 'code'].includes(node.tag) ? node.tag : 'div';
       const cls = node.tag === 'badge' ? 'badge' : `txt-${node.tag || 'p'}`;
       const edge = getIncomingEdge(graph.edges, node.id, 'text');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
-      if (src && (src.kind === 'state' || src.kind === 'computed')) {
+      if (src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate')) {
         const key = sanitizeIdent(src.name);
         const pre = node.prefixText ? `${JSON.stringify(node.prefixText)} + ` : '';
         const suf = node.suffixText ? ` + ${JSON.stringify(node.suffixText)}` : '';
@@ -144,12 +202,10 @@ export function generateReactTsx(graph: SpecGraph): string {
       }
       return `${pad}<${tag} className="${cls}">${node.staticText || ''}</${tag}>`;
     }
-
     if (node.kind === 'input') {
       const edge = getIncomingEdge(graph.edges, node.id, 'value');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       const bindState = src && src.kind === 'state' ? src : null;
-
       if (node.inputType === 'checkbox') {
         const checkedAttr = bindState ? ` checked={state.${sanitizeIdent(bindState.name)}}` : '';
         const onChangeAttr = bindState
@@ -157,7 +213,6 @@ export function generateReactTsx(graph: SpecGraph): string {
           : '';
         return `${pad}<label className="check-row"><input type="checkbox"${checkedAttr}${onChangeAttr} /> <span>${node.label || node.name}</span></label>`;
       }
-
       const valueAttr = bindState ? ` value={state.${sanitizeIdent(bindState.name)}}` : '';
       const onChangeAttr = bindState
         ? bindState.leanType === 'Nat' || bindState.leanType === 'Int'
@@ -166,11 +221,77 @@ export function generateReactTsx(graph: SpecGraph): string {
         : '';
       return `${pad}<label className="field-row"><span>${node.label || node.name}</span><input type="${node.inputType || 'text'}" placeholder=${JSON.stringify(node.placeholder || '')}${valueAttr}${onChangeAttr} /></label>`;
     }
+    if (node.kind === 'textarea') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const valAttr = bindState ? ` value={state.${sanitizeIdent(bindState.name)}}` : '';
+      const chgAttr = bindState
+        ? ` onChange={(e) => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: e.target.value })}`
+        : '';
+      return `${pad}<label className="field-row"><span>${node.label || node.name}</span><textarea rows={${Math.max(1, node.rows || 3)}} placeholder=${JSON.stringify(node.placeholder || '')}${valAttr}${chgAttr} /></label>`;
+    }
+    if (node.kind === 'select') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const valAttr = bindState ? ` value={state.${sanitizeIdent(bindState.name)}}` : '';
+      const chgAttr = bindState
+        ? ` onChange={(e) => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: e.target.value })}`
+        : '';
+      const opts = (node.options || []).map((o) => `<option value=${JSON.stringify(o)}>${o}</option>`).join('');
+      return `${pad}<label className="field-row"><span>${node.label || node.name}</span><select${valAttr}${chgAttr}>${opts}</select></label>`;
+    }
+    if (node.kind === 'toggle') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'checked');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const chkAttr = bindState ? ` checked={state.${sanitizeIdent(bindState.name)}}` : '';
+      const chgAttr = bindState
+        ? ` onChange={(e) => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: e.target.checked })}`
+        : '';
+      return `${pad}<label className="check-row"><input type="checkbox"${chkAttr}${chgAttr} /> <span>${node.label || node.name}</span></label>`;
+    }
+    if (node.kind === 'progress') {
+      const valEdge = getIncomingEdge(graph.edges, node.id, 'value');
+      const valSrc = valEdge ? getNodeById(graph.nodes, valEdge.fromNode) : null;
+      const maxEdge = getIncomingEdge(graph.edges, node.id, 'max');
+      const maxSrc = maxEdge ? getNodeById(graph.nodes, maxEdge.fromNode) : null;
+      const valExpr = valSrc && (valSrc.kind === 'state' || valSrc.kind === 'computed') ? `env.${sanitizeIdent(valSrc.name)}` : '0';
+      const maxExpr = maxSrc && (maxSrc.kind === 'state' || maxSrc.kind === 'computed') ? `Math.max(1, env.${sanitizeIdent(maxSrc.name)})` : String(Math.max(1, node.max || 100));
+      return `${pad}<div className="progress-wrap"><span>${node.label}</span><progress value={${valExpr}} max={${maxExpr}} /></div>`;
+    }
+    if (node.kind === 'alert') {
+      const visEdge = getIncomingEdge(graph.edges, node.id, 'visible');
+      const visSrc = visEdge ? getNodeById(graph.nodes, visEdge.fromNode) : null;
+      const alertJsx = `<div className="alert-box alert-${node.variant}"><strong>${node.title}</strong><p>${node.staticText}</p></div>`;
+      if (visSrc && (visSrc.kind === 'state' || visSrc.kind === 'computed' || visSrc.kind === 'predicate')) {
+        return `${pad}{Boolean(env.${sanitizeIdent(visSrc.name)}) && ${alertJsx}}`;
+      }
+      return `${pad}${alertJsx}`;
+    }
+    if (node.kind === 'list') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'items');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const key = src && src.kind === 'collection' ? sanitizeIdent(src.name) : null;
+      const tag = node.ordered ? 'ol' : 'ul';
+      if (!key) return `${pad}<${tag} className="data-list" />`;
+      return `${pad}<${tag} className="data-list">{state.${key}.map((item, idx) => <li key={idx}>{${JSON.stringify(node.itemTemplate || '{title}')}.replace(/\\{(\\w+)\\}/g, (_, k) => String((item as Record<string, unknown>)[k] ?? ''))}</li>)}</${tag}>`;
+    }
+    if (node.kind === 'table') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'rows');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const key = src && src.kind === 'collection' ? sanitizeIdent(src.name) : null;
+      const ths = (node.columns || []).map((c) => `<th>${c.header}</th>`).join('');
+      const tds = (node.columns || []).map((c) => `<td>{String((row as Record<string, unknown>)[${JSON.stringify(c.key)}] ?? '')}</td>`).join('');
+      if (!key) return `${pad}<table className="data-table"><thead><tr>${ths}</tr></thead><tbody /></table>`;
+      return `${pad}<table className="data-table"><thead><tr>${ths}</tr></thead><tbody>{state.${key}.map((row, idx) => <tr key={idx}>${tds}</tr>)}</tbody></table>`;
+    }
 
     const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
     const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
     const disAttr =
-      disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed')
+      disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed' || disSrc.kind === 'predicate')
         ? ` disabled={Boolean(env.${sanitizeIdent(disSrc.name)})}`
         : '';
     const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
@@ -187,7 +308,7 @@ export function generateReactTsx(graph: SpecGraph): string {
 
   return `// Generated React + TypeScript ViewModel & View from Lean 4 Spec (${appName})
 import React, { useMemo, useReducer } from 'react';
-
+${itemInterfaces ? `\n${itemInterfaces}\n` : ''}
 export interface ${appName}State {
 ${stateFields}
 }

@@ -7,7 +7,7 @@ import { getLeanStatus, verifyLeanCode } from '../dist/index.js';
 
 const LEAN_PROJECT_DIR = resolve(import.meta.dirname, '../../../lean');
 
-test('Real Lean 4 compiler verifies all 3 built-in presets with 0 errors and 0 warnings', async () => {
+test('Real Lean 4 compiler verifies all 5 built-in presets with 0 errors and 0 warnings', async () => {
   const status = getLeanStatus(LEAN_PROJECT_DIR);
   assert.equal(status.available, true, 'Lean 4 toolchain must be installed');
 

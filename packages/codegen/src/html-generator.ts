@@ -3,7 +3,8 @@ import {
   computeInitialStateMap,
   escapeHtml,
   escapeInlineScriptString,
-  getComputedEvaluationOrder,
+  getCollectionSchemas,
+  getDerivedEvaluationOrder,
   getIncomingEdge,
   getInputLeanType,
   getNodeById,
@@ -13,6 +14,7 @@ import {
   getViewChildren,
   sanitizeIdent,
   type SpecGraph,
+  type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
 
@@ -20,111 +22,33 @@ function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
 }
 
-type SerializedViewNode =
-  | {
-      id: string;
-      kind: 'container';
-      tag: string;
-      layout: string;
-      styleVariant: string;
-      children: SerializedViewNode[];
-    }
-  | {
-      id: string;
-      kind: 'text';
-      tag: string;
-      staticText: string;
-      prefixText: string;
-      suffixText: string;
-      bindKey: string | null;
-    }
-  | {
-      id: string;
-      kind: 'input';
-      inputType: string;
-      label: string;
-      placeholder: string;
-      bindState: string | null;
-      bindType: string;
-    }
-  | {
-      id: string;
-      kind: 'button';
-      label: string;
-      variant: string;
-      disabledKey: string | null;
-      actionName: string | null;
-    };
-
 export function generateStandaloneHtml(graph: SpecGraph): string {
   const states = getNodesByKind(graph.nodes, 'state');
-  const { ordered: computeds } = getComputedEvaluationOrder(graph);
+  const collections = getNodesByKind(graph.nodes, 'collection');
+  const { ordered: derivedNodes } = getDerivedEvaluationOrder(graph);
   const actions = getNodesByKind(graph.nodes, 'action');
   const invariants = getNodesByKind(graph.nodes, 'invariant');
+  const collectionSchemas = getCollectionSchemas(graph.nodes);
+
   const appName = graph.title || 'GeneratedApp';
-  const knownNames = [...states.map((s) => s.name), ...computeds.map((c) => c.name)];
+  const knownNames = [
+    ...states.map((s) => s.name),
+    ...collections.map((c) => c.name),
+    ...derivedNodes.map((c) => c.name)
+  ];
 
-  function serializeViewTree(node: ViewNode): SerializedViewNode {
-    if (node.kind === 'container') {
-      return {
-        id: node.id,
-        kind: 'container',
-        tag: node.tag || 'div',
-        layout: node.layout || 'col',
-        styleVariant: node.styleVariant || 'card',
-        children: getViewChildren(graph, node.id).map(serializeViewTree)
-      };
-    }
-    if (node.kind === 'text') {
-      const edge = getIncomingEdge(graph.edges, node.id, 'text');
-      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
-      return {
-        id: node.id,
-        kind: 'text',
-        tag: node.tag || 'p',
-        staticText: node.staticText || '',
-        prefixText: node.prefixText || '',
-        suffixText: node.suffixText || '',
-        bindKey: src && (src.kind === 'state' || src.kind === 'computed') ? sanitizeIdent(src.name) : null
-      };
-    }
-    if (node.kind === 'input') {
-      const edge = getIncomingEdge(graph.edges, node.id, 'value');
-      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
-      return {
-        id: node.id,
-        kind: 'input',
-        inputType: node.inputType || 'text',
-        label: node.label || node.name,
-        placeholder: node.placeholder || '',
-        bindState: src && src.kind === 'state' ? sanitizeIdent(src.name) : null,
-        bindType: src && (src.kind === 'state' || src.kind === 'computed') ? src.leanType : getInputLeanType(node.inputType)
-      };
-    }
-    const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
-    const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
-    const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
-    const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
-    return {
-      id: node.id,
-      kind: 'button',
-      label: node.label || node.name,
-      variant: node.variant || 'primary',
-      disabledKey: disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed') ? sanitizeIdent(disSrc.name) : null,
-      actionName: clkAct && clkAct.kind === 'action' ? clkAct.name : null
-    };
-  }
-
-  const roots = getRootViews(graph).map(serializeViewTree);
   const rawInitState = computeInitialStateMap(graph);
   const initStateObj: Record<string, unknown> = {};
   states.forEach((s) => {
     initStateObj[sanitizeIdent(s.name)] = rawInitState[s.name];
   });
+  collections.forEach((c) => {
+    initStateObj[sanitizeIdent(c.name)] = rawInitState[c.name];
+  });
 
-  const computedCode = computeds
+  const computedCode = derivedNodes
     .map((c) => {
-      const jsExpr = ExprEngine.transformExprToJs(c.expr, knownNames);
+      const jsExpr = ExprEngine.transformExprToJs(c.expr, knownNames, collectionSchemas);
       return `      env.${sanitizeIdent(c.name)} = (${jsExpr});`;
     })
     .join('\n');
@@ -132,11 +56,21 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
   const actionCases = actions
     .map((a) => {
       let body = '        break;';
+      const guardEdge = getIncomingEdge(graph.edges, a.id, 'guard');
+      const guardSrc = guardEdge ? getNodeById(graph.nodes, guardEdge.fromNode) : null;
+      const guardKey =
+        guardSrc && (guardSrc.kind === 'state' || guardSrc.kind === 'computed' || guardSrc.kind === 'predicate')
+          ? sanitizeIdent(guardSrc.name)
+          : null;
       try {
         const assigns = ExprEngine.parseActionAssignments(a.expr);
         const lines = assigns.map(({ field, rhs }) => {
           const st = states.find((s) => s.name === field);
-          const jsRhs = ExprEngine.transformExprToJs(rhs, knownNames);
+          const col = collections.find((c) => c.name === field);
+          const jsRhs = ExprEngine.transformExprToJs(rhs, knownNames, collectionSchemas);
+          if (col) {
+            return `        state.${sanitizeIdent(field)} = Array.isArray(${jsRhs}) ? ${jsRhs} : [];`;
+          }
           if (st && st.leanType === 'Nat') {
             return `        state.${sanitizeIdent(field)} = Math.max(0, Math.floor(Number(${jsRhs}) || 0));`;
           }
@@ -148,7 +82,8 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
           }
           return `        state.${sanitizeIdent(field)} = String(${jsRhs});`;
         });
-        body = `${lines.join('\n')}\n        break;`;
+        const guardLine = guardKey ? `        if (!env.${guardKey}) break;\n` : '';
+        body = `${guardLine}${lines.join('\n')}\n        break;`;
       } catch {
         // Malformed action falls back to no-op
       }
@@ -158,42 +93,147 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
 
   const invariantChecks = invariants
     .map((inv) => {
-      const jsExpr = ExprEngine.transformExprToJs(inv.expr, knownNames);
+      const jsExpr = ExprEngine.transformExprToJs(inv.expr, knownNames, collectionSchemas);
       return `      { name: ${escapeInlineScriptString(inv.name)}, holds: Boolean(${jsExpr}) }`;
     })
     .join(',\n');
 
-  function renderStaticHtmlTree(node: SerializedViewNode, indent: number): string {
+  function renderHtmlNode(node: ViewNode | SubProgramNode, indent: number): string {
     const pad = ' '.repeat(indent);
+    if (node.kind === 'subprogram') {
+      return `${pad}<section class="subprogram-box"><div class="subprogram-title">Sub-Program: ${escapeHtml(node.name)}</div><p class="subprogram-desc">${escapeHtml(node.description || 'Verified nested module')}</p></section>`;
+    }
     if (node.kind === 'container') {
-      const tag = ['div', 'section', 'form', 'main', 'header'].includes(node.tag) ? node.tag : 'div';
+      const tag = ['div', 'section', 'form', 'main', 'header', 'footer', 'article'].includes(node.tag)
+        ? node.tag
+        : 'div';
       const cls = `card-box layout-${node.layout} variant-${node.styleVariant}`;
-      const inner = node.children.map((ch) => renderStaticHtmlTree(ch, indent + 2)).join('\n');
+      const inner = getViewChildren(graph, node.id)
+        .map((ch) => renderHtmlNode(ch, indent + 2))
+        .join('\n');
       return `${pad}<${tag} class="${cls}"${tag === 'form' ? ' onsubmit="event.preventDefault()"' : ''}>\n${inner}\n${pad}</${tag}>`;
     }
+    if (node.kind === 'conditional') {
+      const whenEdge = getIncomingEdge(graph.edges, node.id, 'when');
+      const whenSrc = whenEdge ? getNodeById(graph.nodes, whenEdge.fromNode) : null;
+      const key =
+        whenSrc && (whenSrc.kind === 'state' || whenSrc.kind === 'computed' || whenSrc.kind === 'predicate')
+          ? sanitizeIdent(whenSrc.name)
+          : '';
+      const attr = key ? ` data-bind-visible="${escapeHtml(key)}" data-invert="${node.invert ? 'true' : 'false'}"` : '';
+      const inner = getViewChildren(graph, node.id)
+        .map((ch) => renderHtmlNode(ch, indent + 2))
+        .join('\n');
+      return `${pad}<div class="cond-box"${attr}>\n${inner}\n${pad}</div>`;
+    }
+    if (node.kind === 'tabs') {
+      const tabBtns = (node.tabs || [])
+        .map((t, idx) => `<button type="button" class="tab-btn${idx === 0 ? ' active' : ''}" data-tab-idx="${idx}">${escapeHtml(t)}</button>`)
+        .join('');
+      const inner = getViewChildren(graph, node.id)
+        .map((ch) => renderHtmlNode(ch, indent + 2))
+        .join('\n');
+      return `${pad}<div class="tabs-box"><div class="tabs-bar">${tabBtns}</div>\n${inner}\n${pad}</div>`;
+    }
     if (node.kind === 'text') {
-      const tag = ['h1', 'h2', 'h3', 'p', 'span'].includes(node.tag) ? node.tag : 'div';
+      const edge = getIncomingEdge(graph.edges, node.id, 'text');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindKey =
+        src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate')
+          ? sanitizeIdent(src.name)
+          : null;
+      const tag = ['h1', 'h2', 'h3', 'p', 'span', 'code'].includes(node.tag) ? node.tag : 'div';
       const cls = node.tag === 'badge' ? 'badge' : `txt-${node.tag}`;
-      const bindAttr = node.bindKey
-        ? ` data-bind-text="${escapeHtml(node.bindKey)}" data-prefix="${escapeHtml(node.prefixText)}" data-suffix="${escapeHtml(node.suffixText)}"`
+      const bindAttr = bindKey
+        ? ` data-bind-text="${escapeHtml(bindKey)}" data-prefix="${escapeHtml(node.prefixText)}" data-suffix="${escapeHtml(node.suffixText)}"`
         : '';
-      return `${pad}<${tag} class="${cls}"${bindAttr}>${escapeHtml(node.bindKey ? '' : node.staticText)}</${tag}>`;
+      return `${pad}<${tag} class="${cls}"${bindAttr}>${escapeHtml(bindKey ? '' : node.staticText)}</${tag}>`;
     }
     if (node.kind === 'input') {
-      const bindAttr = node.bindState
-        ? ` data-bind-input="${escapeHtml(node.bindState)}" data-lean-type="${escapeHtml(node.bindType)}"`
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? sanitizeIdent(src.name) : null;
+      const bindType = src && (src.kind === 'state' || src.kind === 'computed') ? src.leanType : getInputLeanType(node.inputType);
+      const bindAttr = bindState
+        ? ` data-bind-input="${escapeHtml(bindState)}" data-lean-type="${escapeHtml(bindType)}"`
         : '';
       if (node.inputType === 'checkbox') {
         return `${pad}<label class="check-row"><input type="checkbox"${bindAttr} /> <span>${escapeHtml(node.label)}</span></label>`;
       }
       return `${pad}<label class="field-row"><span>${escapeHtml(node.label)}</span><input type="${escapeHtml(node.inputType)}" placeholder="${escapeHtml(node.placeholder)}"${bindAttr} /></label>`;
     }
-    const disAttr = node.disabledKey ? ` data-bind-disabled="${escapeHtml(node.disabledKey)}"` : '';
-    const actAttr = node.actionName ? ` data-action="${escapeHtml(node.actionName)}"` : '';
+    if (node.kind === 'textarea') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src && src.kind === 'state' ? ` data-bind-input="${escapeHtml(sanitizeIdent(src.name))}" data-lean-type="String"` : '';
+      return `${pad}<label class="field-row"><span>${escapeHtml(node.label)}</span><textarea rows="${Math.max(1, node.rows || 3)}" placeholder="${escapeHtml(node.placeholder)}"${bindAttr}></textarea></label>`;
+    }
+    if (node.kind === 'select') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src && src.kind === 'state' ? ` data-bind-input="${escapeHtml(sanitizeIdent(src.name))}" data-lean-type="String"` : '';
+      const opts = (node.options || [])
+        .map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`)
+        .join('');
+      return `${pad}<label class="field-row"><span>${escapeHtml(node.label)}</span><select${bindAttr}>${opts}</select></label>`;
+    }
+    if (node.kind === 'toggle') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'checked');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src && src.kind === 'state' ? ` data-bind-input="${escapeHtml(sanitizeIdent(src.name))}" data-lean-type="Bool"` : '';
+      return `${pad}<label class="toggle-row"><input type="checkbox"${bindAttr} /><span class="toggle-track"></span><span>${escapeHtml(node.label)}</span></label>`;
+    }
+    if (node.kind === 'progress') {
+      const valEdge = getIncomingEdge(graph.edges, node.id, 'value');
+      const valSrc = valEdge ? getNodeById(graph.nodes, valEdge.fromNode) : null;
+      const maxEdge = getIncomingEdge(graph.edges, node.id, 'max');
+      const maxSrc = maxEdge ? getNodeById(graph.nodes, maxEdge.fromNode) : null;
+      const valAttr = valSrc && (valSrc.kind === 'state' || valSrc.kind === 'computed') ? ` data-bind-progress="${escapeHtml(sanitizeIdent(valSrc.name))}"` : '';
+      const maxAttr = maxSrc && (maxSrc.kind === 'state' || maxSrc.kind === 'computed') ? ` data-bind-max="${escapeHtml(sanitizeIdent(maxSrc.name))}"` : ` data-static-max="${Math.max(1, node.max || 100)}"`;
+      return `${pad}<div class="progress-wrap"><div class="progress-head"><span>${escapeHtml(node.label)}</span><span class="progress-pct"></span></div><progress value="0" max="${Math.max(1, node.max || 100)}"${valAttr}${maxAttr}></progress></div>`;
+    }
+    if (node.kind === 'alert') {
+      const visEdge = getIncomingEdge(graph.edges, node.id, 'visible');
+      const visSrc = visEdge ? getNodeById(graph.nodes, visEdge.fromNode) : null;
+      const visAttr =
+        visSrc && (visSrc.kind === 'state' || visSrc.kind === 'computed' || visSrc.kind === 'predicate')
+          ? ` data-bind-visible="${escapeHtml(sanitizeIdent(visSrc.name))}"`
+          : '';
+      return `${pad}<div class="alert-box alert-${escapeHtml(node.variant)}"${visAttr}><strong>${escapeHtml(node.title)}</strong><p>${escapeHtml(node.staticText)}</p></div>`;
+    }
+    if (node.kind === 'list') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'items');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const keyAttr = src && src.kind === 'collection' ? ` data-bind-list="${escapeHtml(sanitizeIdent(src.name))}"` : '';
+      const tag = node.ordered ? 'ol' : 'ul';
+      return `${pad}<${tag} class="data-list"${keyAttr} data-template="${escapeHtml(node.itemTemplate)}" data-empty="${escapeHtml(node.emptyText)}" data-removable="${node.showRemoveButton ? 'true' : 'false'}"></${tag}>`;
+    }
+    if (node.kind === 'table') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'rows');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const keyAttr = src && src.kind === 'collection' ? ` data-bind-table="${escapeHtml(sanitizeIdent(src.name))}"` : '';
+      const colsJson = escapeHtml(JSON.stringify(node.columns || []));
+      const ths = (node.columns || [])
+        .map((c) => `<th style="text-align:${c.align || 'left'}">${escapeHtml(c.header)}</th>`)
+        .join('');
+      const remTh = node.showRemoveButton ? '<th></th>' : '';
+      return `${pad}<table class="data-table${node.striped ? ' striped' : ''}"${keyAttr} data-cols="${colsJson}" data-empty="${escapeHtml(node.emptyText)}" data-removable="${node.showRemoveButton ? 'true' : 'false'}"><thead><tr>${ths}${remTh}</tr></thead><tbody></tbody></table>`;
+    }
+    const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+    const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
+    const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
+    const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
+    const disAttr =
+      disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed' || disSrc.kind === 'predicate')
+        ? ` data-bind-disabled="${escapeHtml(sanitizeIdent(disSrc.name))}"`
+        : '';
+    const actAttr = clkAct && clkAct.kind === 'action' ? ` data-action="${escapeHtml(clkAct.name)}"` : '';
     return `${pad}<button type="button" class="btn btn-${escapeHtml(node.variant)}"${disAttr}${actAttr}>${escapeHtml(node.label)}</button>`;
   }
 
-  const markup = roots.map((r) => renderStaticHtmlTree(r, 4)).join('\n');
+  const markup = getRootViews(graph)
+    .map((r) => renderHtmlNode(r, 4))
+    .join('\n');
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -213,48 +253,48 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       justify-content: center;
       padding: 24px;
     }
-    .app-root { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+    .app-root { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 16px; }
     .card-box { display: flex; gap: 12px; width: 100%; }
     .layout-col { flex-direction: column; }
     .layout-row { flex-direction: row; flex-wrap: wrap; align-items: center; }
-    .variant-card {
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 22px;
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
-    }
+    .layout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+    .variant-card { background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35); }
+    .variant-bordered { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; }
     .txt-h1 { font-size: 22px; font-weight: 700; }
     .txt-h2 { font-size: 18px; font-weight: 700; }
     .txt-h3 { font-size: 15px; font-weight: 600; color: #334155; }
     .txt-p  { font-size: 14px; color: #334155; }
-    .badge {
-      display: inline-flex; width: fit-content; padding: 5px 12px; border-radius: 999px;
-      background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
-      font-family: ui-monospace, monospace; font-size: 13px; font-weight: 600;
-    }
+    .txt-code { font-family: ui-monospace, monospace; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; }
+    .badge { display: inline-flex; width: fit-content; padding: 5px 12px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-family: ui-monospace, monospace; font-size: 13px; font-weight: 600; }
     .field-row { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: #475569; }
-    .field-row input {
-      padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; outline: none;
-    }
-    .field-row input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
-    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #334155; cursor: pointer; }
-    .btn {
-      padding: 10px 14px; border-radius: 8px; font-size: 13.5px; font-weight: 600;
-      cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease;
-    }
+    .field-row input, .field-row select, .field-row textarea { padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; background: #fff; font-family: inherit; }
+    .field-row input:focus, .field-row select:focus, .field-row textarea:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+    .check-row, .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #334155; cursor: pointer; }
+    .btn { padding: 10px 14px; border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease; }
     .btn-primary { background: #2563eb; color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
     .btn-secondary { background: #f1f5f9; color: #1e293b; border-color: #cbd5e1; }
-    .btn-secondary:hover:not(:disabled) { background: #e2e8f0; }
     .btn-danger { background: #e11d48; color: #fff; }
+    .btn-ghost { background: transparent; color: #334155; border-color: #e2e8f0; }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .inv-bar {
-      background: #1e293b; color: #a7f3d0; border: 1px solid #334155; border-radius: 10px;
-      padding: 10px 14px; font-family: ui-monospace, monospace; font-size: 11.5px;
-    }
-    .inv-bar.violated {
-      background: rgba(244, 63, 94, 0.16); color: #fecdd3; border-color: rgba(244, 63, 94, 0.55);
-    }
+    .progress-wrap { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #475569; }
+    .progress-head { display: flex; justify-content: space-between; font-weight: 600; }
+    .progress-wrap progress { width: 100%; height: 10px; border-radius: 999px; }
+    .alert-box { padding: 10px 13px; border-radius: 9px; font-size: 13px; border: 1px solid transparent; display: flex; flex-direction: column; gap: 3px; }
+    .alert-info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+    .alert-success { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .alert-warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .alert-error { background: #fff1f2; border-color: #fecdd3; color: #9f1239; }
+    .data-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .data-list li { display: flex; justify-content: space-between; align-items: center; padding: 8px 11px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 13px; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+    .data-table th { background: #f8fafc; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-weight: 600; color: #475569; }
+    .data-table td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; }
+    .data-table.striped tbody tr:nth-child(even) { background: #f8fafc; }
+    .row-del-btn { background: transparent; border: 1px solid #e2e8f0; border-radius: 5px; color: #e11d48; padding: 2px 7px; cursor: pointer; font-size: 12px; }
+    .subprogram-box { padding: 12px; border: 1px dashed #94a3b8; border-radius: 10px; background: #f8fafc; font-size: 12.5px; color: #334155; }
+    .subprogram-title { font-weight: 700; margin-bottom: 3px; }
+    .inv-bar { background: #1e293b; color: #a7f3d0; border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; font-family: ui-monospace, monospace; font-size: 11.5px; }
+    .inv-bar.violated { background: rgba(244, 63, 94, 0.16); color: #fecdd3; border-color: rgba(244, 63, 94, 0.55); }
   </style>
 </head>
 <body>
@@ -302,8 +342,92 @@ ${actionCases || '      default: break;'}
       });
 
       document.querySelectorAll('[data-bind-disabled]').forEach(el => {
-        const key = el.getAttribute('data-bind-disabled');
-        el.disabled = Boolean(env[key]);
+        el.disabled = Boolean(env[el.getAttribute('data-bind-disabled')]);
+      });
+
+      document.querySelectorAll('[data-bind-visible]').forEach(el => {
+        const raw = Boolean(env[el.getAttribute('data-bind-visible')]);
+        const show = el.getAttribute('data-invert') === 'true' ? !raw : raw;
+        el.style.display = show ? '' : 'none';
+      });
+
+      document.querySelectorAll('[data-bind-progress]').forEach(el => {
+        const vk = el.getAttribute('data-bind-progress');
+        const mk = el.getAttribute('data-bind-max');
+        const maxV = Math.max(1, Number(mk ? env[mk] : el.getAttribute('data-static-max')) || 100);
+        const valV = Math.max(0, Number(env[vk]) || 0);
+        el.max = maxV;
+        el.value = Math.min(maxV, valV);
+        const pctEl = el.parentElement?.querySelector('.progress-pct');
+        if (pctEl) pctEl.textContent = Math.round((Math.min(maxV, valV) / maxV) * 100) + '%';
+      });
+
+      document.querySelectorAll('[data-bind-list]').forEach(el => {
+        const key = el.getAttribute('data-bind-list');
+        const rows = Array.isArray(env[key]) ? env[key] : [];
+        const tpl = el.getAttribute('data-template') || '{title}';
+        const removable = el.getAttribute('data-removable') === 'true';
+        el.innerHTML = '';
+        if (!rows.length) {
+          const li = document.createElement('li');
+          li.textContent = el.getAttribute('data-empty') || 'No items';
+          el.appendChild(li);
+          return;
+        }
+        rows.forEach((row, idx) => {
+          const li = document.createElement('li');
+          const span = document.createElement('span');
+          span.textContent = tpl.replace(/\\{(\\w+)\\}/g, (_, k) => String(row[k] ?? ''));
+          li.appendChild(span);
+          if (removable) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'row-del-btn';
+            btn.textContent = '×';
+            btn.onclick = () => { state[key] = state[key].filter((_, i) => i !== idx); render(); };
+            li.appendChild(btn);
+          }
+          el.appendChild(li);
+        });
+      });
+
+      document.querySelectorAll('[data-bind-table]').forEach(el => {
+        const key = el.getAttribute('data-bind-table');
+        const rows = Array.isArray(env[key]) ? env[key] : [];
+        const cols = JSON.parse(el.getAttribute('data-cols') || '[]');
+        const removable = el.getAttribute('data-removable') === 'true';
+        const tbody = el.querySelector('tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        if (!rows.length) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = cols.length + (removable ? 1 : 0);
+          td.textContent = el.getAttribute('data-empty') || 'No rows';
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+        rows.forEach((row, idx) => {
+          const tr = document.createElement('tr');
+          cols.forEach(c => {
+            const td = document.createElement('td');
+            td.style.textAlign = c.align || 'left';
+            td.textContent = String(row[c.key] ?? '');
+            tr.appendChild(td);
+          });
+          if (removable) {
+            const td = document.createElement('td');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'row-del-btn';
+            btn.textContent = '×';
+            btn.onclick = () => { state[key] = state[key].filter((_, i) => i !== idx); render(); };
+            td.appendChild(btn);
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        });
       });
 
       document.querySelectorAll('[data-bind-input]').forEach(el => {
@@ -340,7 +464,7 @@ ${actionCases || '      default: break;'}
         else state[key] = inp.value;
         render();
       };
-      inp.addEventListener(inp.type === 'checkbox' ? 'change' : 'input', handler);
+      inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', handler);
     });
 
     render();
