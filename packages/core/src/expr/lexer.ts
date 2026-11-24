@@ -32,11 +32,18 @@ export function tokenize(input: string): Token[] {
       continue;
     }
 
-    // Numbers
+    // Integer numeric literals (Nat / Int)
     if (/[0-9]/.test(ch)) {
       let num = '';
-      while (i < src.length && /[0-9.]/.test(src[i])) num += src[i++];
-      tokens.push({ type: 'number', value: Number(num) });
+      while (i < src.length && /[0-9]/.test(src[i])) num += src[i++];
+      if (src[i] === '.') {
+        throw new Error(`Floating-point literal '${num}.' is not supported (LeanUI supports Nat and Int)`);
+      }
+      const parsed = Number(num);
+      if (!Number.isSafeInteger(parsed)) {
+        throw new Error(`Numeric literal '${num}' exceeds safe integer range`);
+      }
+      tokens.push({ type: 'number', value: parsed });
       continue;
     }
 

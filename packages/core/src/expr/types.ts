@@ -1,3 +1,5 @@
+import type { LeanType } from '../types.js';
+
 export type Token =
   | { type: 'string'; value: string }
   | { type: 'number'; value: number }
@@ -25,5 +27,6 @@ export interface ActionAssignment {
 export interface ToLeanContext {
   stateNames?: Set<string>;
   computedNames?: Set<string>;
+  symbolTypes?: Record<string, LeanType>;
   asProp?: boolean;
 }

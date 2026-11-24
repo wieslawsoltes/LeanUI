@@ -1,6 +1,16 @@
 import type { InferredType, LeanType } from '../types.js';
 import type { ExprAst } from './types.js';
 
+function isNumeric(t: InferredType): boolean {
+  return t === 'Nat' || t === 'Int' || t === 'Unknown';
+}
+
+function areCompatibleTypes(a: InferredType, b: InferredType): boolean {
+  if (a === 'Unknown' || b === 'Unknown') return true;
+  if (a === b) return true;
+  return (a === 'Nat' && b === 'Int') || (a === 'Int' && b === 'Nat');
+}
+
 export function inferType(
   ast: ExprAst | null | undefined,
   symbolTypes: Record<string, LeanType>,
@@ -25,6 +35,9 @@ export function inferType(
         }
         return 'Bool';
       }
+      if (!isNumeric(t)) {
+        errors.push(`unary '-' expects Nat or Int, got ${t}`);
+      }
       return 'Int';
     }
     case 'binary': {
@@ -39,10 +52,27 @@ export function inferType(
         }
         return 'Bool';
       }
-      if (['<', '<=', '>', '>=', '==', '!='].includes(ast.op)) {
+      if (['<', '<=', '>', '>='].includes(ast.op)) {
+        if (!isNumeric(lt)) errors.push(`operator '${ast.op}' left operand expects Nat or Int, got ${lt}`);
+        if (!isNumeric(rt)) errors.push(`operator '${ast.op}' right operand expects Nat or Int, got ${rt}`);
         return 'Bool';
       }
-      if (ast.op === '+' && (lt === 'String' || rt === 'String')) return 'String';
+      if (ast.op === '==' || ast.op === '!=') {
+        if (!areCompatibleTypes(lt, rt)) {
+          errors.push(`operator '${ast.op}' cannot compare '${lt}' with '${rt}'`);
+        }
+        return 'Bool';
+      }
+      if (ast.op === '+') {
+        if (lt === 'String' || rt === 'String') return 'String';
+        if (!isNumeric(lt)) errors.push(`operator '+' left operand expects Nat, Int, or String, got ${lt}`);
+        if (!isNumeric(rt)) errors.push(`operator '+' right operand expects Nat, Int, or String, got ${rt}`);
+        if (lt === 'Int' || rt === 'Int') return 'Int';
+        return 'Nat';
+      }
+      // -, *, /, %
+      if (!isNumeric(lt)) errors.push(`operator '${ast.op}' left operand expects Nat or Int, got ${lt}`);
+      if (!isNumeric(rt)) errors.push(`operator '${ast.op}' right operand expects Nat or Int, got ${rt}`);
       if (lt === 'Int' || rt === 'Int') return 'Int';
       return 'Nat';
     }
@@ -53,6 +83,10 @@ export function inferType(
       }
       const ct = inferType(ast.consequent, symbolTypes, errors);
       const at = inferType(ast.alternate, symbolTypes, errors);
+      if (!areCompatibleTypes(ct, at)) {
+        errors.push(`ternary branches have incompatible types '${ct}' and '${at}'`);
+      }
+      if (ct === 'Int' || at === 'Int') return 'Int';
       return ct !== 'Unknown' ? ct : at;
     }
     case 'member': {
@@ -78,7 +112,17 @@ export function inferType(
         fnName = ast.callee.property;
       }
       const argTypes = ast.args.map((a) => inferType(a, symbolTypes, errors));
-      if (fnName && ['min', 'max', 'abs', 'clamp'].includes(fnName)) {
+      const expectedArity: Record<string, number> = { min: 2, max: 2, abs: 1, clamp: 3 };
+      if (fnName && Object.prototype.hasOwnProperty.call(expectedArity, fnName)) {
+        if (ast.args.length !== expectedArity[fnName]) {
+          errors.push(`function '${fnName}' expects ${expectedArity[fnName]} argument(s), got ${ast.args.length}`);
+        }
+        argTypes.forEach((at, idx) => {
+          if (!isNumeric(at)) {
+            errors.push(`function '${fnName}' argument #${idx + 1} expects Nat or Int, got ${at}`);
+          }
+        });
+        if (fnName === 'abs') return 'Nat';
         return argTypes.includes('Int') ? 'Int' : 'Nat';
       }
       errors.push(`unknown function '${fnName || 'call'}'`);
