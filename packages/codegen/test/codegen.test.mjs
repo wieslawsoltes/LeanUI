@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PRESET_LIST, clonePreset } from '@leanui/core';
-import { generateLeanSpec, generateReactTsx, generateStandaloneHtml, highlightLeanLine, highlightTsxLine } from '../dist/index.js';
+import { PRESET_LIST, clonePreset, createDefaultSolution } from '@leanui/core';
+import {
+  generateLeanSpec,
+  generateReactTsx,
+  generateSolutionLakefile,
+  generateSolutionLeanIndex,
+  generateStandaloneHtml,
+  highlightLeanLine,
+  highlightTsxLine
+} from '../dist/index.js';
 
 test('generateLeanSpec produces complete Lean 4 specs for all presets', () => {
   for (const preset of PRESET_LIST) {
@@ -53,4 +61,14 @@ test('highlightLeanLine wraps keywords and types safely', () => {
   const out = highlightLeanLine('def update (s : ViewModel) (a : Action) : ViewModel :=');
   assert.ok(out.includes('tok-kw'));
   assert.ok(out.includes('tok-type'));
+});
+
+test('Solution CodeGen emits Lakefile and multi-project Lean 4 index', () => {
+  const sln = createDefaultSolution();
+  const lake = generateSolutionLakefile(sln);
+  const idx = generateSolutionLeanIndex(sln);
+  assert.ok(lake.includes('lean_lib «Core»'));
+  assert.ok(lake.includes('lean_lib «Tasks»'));
+  assert.ok(idx.includes('import Core.BoundedCounter'));
+  assert.ok(idx.includes('import Tasks.TaskManager'));
 });
