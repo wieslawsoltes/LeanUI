@@ -40,12 +40,13 @@ def Invariant (s : ViewModel) : Prop :=
   ((s.count ≤ s.maxLimit))
 
 theorem init_preserves_inv : Invariant initState := by
-  simp [initState, Invariant, ViewModel.atLimit]
+  simp [initState, Invariant]
 
+set_option linter.unusedVariables false in
 theorem step_preserves_inv (s : ViewModel) (a : Action) (h : Invariant s) :
     Invariant (update s a) := by
-  cases a <;> simp [update, Invariant, ViewModel.atLimit, Nat.min_def, Nat.max_def] at h ⊢
-  all_goals (try split) <;> try omega
+  cases a <;> simp [update, Invariant, Nat.min_def] at h ⊢
+  all_goals first | simp_all | omega | (split <;> omega)
 
 /-! ## Declarative Typed View Specification -/
 def rootView : VNode ViewModel Action :=
@@ -64,6 +65,31 @@ def uiSpec : UISpec ViewModel Action where
   init_ok := init_preserves_inv
   step_ok := step_preserves_inv
   view := rootView
+
+def reactiveSpec : ReactiveAppSpec where
+  title := "BoundedCounter"
+  states := [
+    { name := "count", leanType := .nat, initExpr := .litNat 0 },
+    { name := "maxLimit", leanType := .nat, initExpr := .litNat 10 }
+  ]
+  computeds := [
+    { name := "atLimit", leanType := .bool, expr := (.ge (.var "count") (.var "maxLimit")) }
+  ]
+  actions := [
+    { name := "Increment", assignments := [{ field := "count", leanType := .nat, rhs := (.min (.var "maxLimit") (.add (.var "count") (.litNat 1))) }] },
+    { name := "Reset", assignments := [{ field := "count", leanType := .nat, rhs := (.litNat 0) }] }
+  ]
+  invariants := [
+    { name := "withinBounds", expr := (.le (.var "count") (.var "maxLimit")) }
+  ]
+  roots := [
+    .container "section" "col" "card" [
+      .text "h2" "Bounded Counter" "" "" none,
+      .text "badge" "0" "Count: " "" (some "count"),
+      .button "+ Increment" "primary" (some "atLimit") (some "Increment"),
+      .button "Reset to 0" "secondary" none (some "Reset")
+    ]
+  ]
 
 /-! ## Verified HTML Code Generation Entry Point -/
 #eval CodeGen.emitHtmlDocument "BoundedCounter" initState rootView

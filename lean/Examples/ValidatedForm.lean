@@ -45,12 +45,13 @@ def Invariant (s : ViewModel) : Prop :=
   ((¬(s.canSubmit = true) ∨ (s.username.length ≥ 3)))
 
 theorem init_preserves_inv : Invariant initState := by
-  simp [initState, Invariant, ViewModel.canSubmit, ViewModel.isDisabled, Bool.and_eq_true]
+  simp [initState, Invariant, ViewModel.canSubmit, Bool.and_eq_true]
 
+set_option linter.unusedVariables false in
 theorem step_preserves_inv (s : ViewModel) (a : Action) (h : Invariant s) :
     Invariant (update s a) := by
-  cases a <;> simp [update, Invariant, ViewModel.canSubmit, ViewModel.isDisabled, Bool.and_eq_true, Classical.or_iff_not_imp_left] at h ⊢
-  all_goals try simp_all
+  cases a <;> simp [update, Invariant, ViewModel.canSubmit, Bool.and_eq_true, Classical.or_iff_not_imp_left] at h ⊢
+  all_goals first | simp_all | omega | (split <;> omega)
 
 /-! ## Declarative Typed View Specification -/
 def rootView : VNode ViewModel Action :=
@@ -70,6 +71,32 @@ def uiSpec : UISpec ViewModel Action where
   init_ok := init_preserves_inv
   step_ok := step_preserves_inv
   view := rootView
+
+def reactiveSpec : ReactiveAppSpec where
+  title := "ValidatedForm"
+  states := [
+    { name := "username", leanType := .string, initExpr := .litStr "" },
+    { name := "accepted", leanType := .bool, initExpr := .litBool false }
+  ]
+  computeds := [
+    { name := "canSubmit", leanType := .bool, expr := (.and (.ge (.strLen (.var "username")) (.litNat 3)) (.var "accepted")) },
+    { name := "isDisabled", leanType := .bool, expr := (.not (.var "canSubmit")) }
+  ]
+  actions := [
+    { name := "Submit", assignments := [{ field := "username", leanType := .string, rhs := (.litStr "") }] }
+  ]
+  invariants := [
+    { name := "validRule", expr := (.or (.not (.var "canSubmit")) (.ge (.strLen (.var "username")) (.litNat 3))) }
+  ]
+  roots := [
+    .container "form" "col" "card" [
+      .text "h2" "Validated Form" "" "" none,
+      .input "text" "Username (min 3 chars)" "Enter Lean handle..." (some "username") .string,
+      .input "checkbox" "Accept formal spec terms" "" (some "accepted") .bool,
+      .button "Submit Form" "primary" (some "isDisabled") (some "Submit"),
+      .text "badge" "false" "Valid to Submit: " "" (some "canSubmit")
+    ]
+  ]
 
 /-! ## Verified HTML Code Generation Entry Point -/
 #eval CodeGen.emitHtmlDocument "ValidatedForm" initState rootView

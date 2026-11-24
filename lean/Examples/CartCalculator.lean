@@ -46,10 +46,11 @@ def Invariant (s : ViewModel) : Prop :=
 theorem init_preserves_inv : Invariant initState := by
   simp [initState, Invariant, ViewModel.subtotal]
 
+set_option linter.unusedVariables false in
 theorem step_preserves_inv (s : ViewModel) (a : Action) (h : Invariant s) :
     Invariant (update s a) := by
-  cases a <;> simp [update, Invariant, ViewModel.subtotal, Nat.min_def, Nat.max_def] at h ⊢
-  all_goals (try split) <;> try omega
+  cases a <;> simp [update, Invariant, ViewModel.subtotal, Nat.max_def] at h ⊢
+  all_goals first | simp_all | omega | (split <;> omega)
 
 /-! ## Declarative Typed View Specification -/
 def rootView : VNode ViewModel Action :=
@@ -70,6 +71,33 @@ def uiSpec : UISpec ViewModel Action where
   init_ok := init_preserves_inv
   step_ok := step_preserves_inv
   view := rootView
+
+def reactiveSpec : ReactiveAppSpec where
+  title := "CartCalculator"
+  states := [
+    { name := "unitPrice", leanType := .nat, initExpr := .litNat 25 },
+    { name := "qty", leanType := .nat, initExpr := .litNat 2 }
+  ]
+  computeds := [
+    { name := "subtotal", leanType := .nat, expr := (.mul (.var "unitPrice") (.var "qty")) }
+  ]
+  actions := [
+    { name := "AddOne", assignments := [{ field := "qty", leanType := .nat, rhs := (.add (.var "qty") (.litNat 1)) }] },
+    { name := "RemoveOne", assignments := [{ field := "qty", leanType := .nat, rhs := (.max (.litNat 0) (.sub (.var "qty") (.litNat 1))) }] }
+  ]
+  invariants := [
+    { name := "nonNegTotal", expr := (.ge (.var "subtotal") (.litNat 0)) }
+  ]
+  roots := [
+    .container "section" "col" "card" [
+      .text "h2" "Cart Calculator" "" "" none,
+      .input "number" "Unit Price ($)" "25" (some "unitPrice") .nat,
+      .button "+ Add One" "primary" none (some "AddOne"),
+      .input "number" "Quantity" "2" (some "qty") .nat,
+      .button "− Remove One" "secondary" none (some "RemoveOne"),
+      .text "badge" "0" "Subtotal: $" "" (some "subtotal")
+    ]
+  ]
 
 /-! ## Verified HTML Code Generation Entry Point -/
 #eval CodeGen.emitHtmlDocument "CartCalculator" initState rootView

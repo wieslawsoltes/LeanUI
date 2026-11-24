@@ -1,9 +1,13 @@
 name = "leanui"
 version = "0.1.0"
-defaultTargets = ["LeanUI", "Examples"]
+defaultTargets = ["LeanUI", "Examples", "leanui-codegen"]
 
 [[lean_lib]]
 name = "LeanUI"
 
 [[lean_lib]]
 name = "Examples"
+
+[[lean_exe]]
+name = "leanui-codegen"
+root = "Main"

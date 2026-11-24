@@ -36,4 +36,43 @@ theorem UISpec.reachable_preserves_inv {S A : Type} (spec : UISpec S A) (actions
     spec.invariant (spec.runActions spec.initState actions) :=
   spec.runActions_preserves_inv actions spec.initState spec.init_ok
 
+/-! ## Reactive CodeGen Descriptor (Compiled directly inside Lean 4) -/
+
+structure StateFieldSpec where
+  name     : String
+  leanType : LeanType
+  initExpr : Expr
+  deriving Repr, BEq
+
+structure ComputedSpec where
+  name     : String
+  leanType : LeanType
+  expr     : Expr
+  deriving Repr, BEq
+
+structure ActionAssignSpec where
+  field    : String
+  leanType : LeanType
+  rhs      : Expr
+  deriving Repr, BEq
+
+structure ActionSpec where
+  name        : String
+  assignments : List ActionAssignSpec
+  deriving Repr, BEq
+
+structure InvariantSpec where
+  name : String
+  expr : Expr
+  deriving Repr, BEq
+
+structure ReactiveAppSpec where
+  title      : String
+  states     : List StateFieldSpec
+  computeds  : List ComputedSpec
+  actions    : List ActionSpec
+  invariants : List InvariantSpec
+  roots      : List ReactiveVNode
+  deriving Repr, BEq
+
 end LeanUI
