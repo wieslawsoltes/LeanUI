@@ -187,8 +187,13 @@ function handlePortClick(
     return;
   }
 
+  callbacks.recordHistory();
+
   if (['text', 'value', 'disabled', 'parent'].includes(toPort)) {
     state.edges = state.edges.filter((e) => !(e.toNode === toNode && e.toPort === toPort));
+  }
+  if (fromPort === 'onClick') {
+    state.edges = state.edges.filter((e) => !(e.fromNode === fromNode && e.fromPort === 'onClick'));
   }
 
   state.edges.push({

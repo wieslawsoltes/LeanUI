@@ -1,4 +1,5 @@
 import {
+  cloneGraph,
   computeInitialStateMap,
   type Diagnostic,
   type GraphEdge,
@@ -8,6 +9,7 @@ import {
   type RuntimeStateMap,
   type SpecGraph
 } from '@leanui/core';
+import type { LeanCompilerDiagnostic } from './ui/lean-bridge.js';
 
 export interface WiringSession {
   nodeId: string;
@@ -16,6 +18,21 @@ export interface WiringSession {
   portType: PortType;
   startX: number;
   startY: number;
+}
+
+export interface GraphSnapshot {
+  appTitle: string;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export interface LeanProofState {
+  available: boolean;
+  leanVersion: string | null;
+  status: 'idle' | 'running' | 'proved' | 'failed';
+  durationMs: number | null;
+  diagnostics: LeanCompilerDiagnostic[];
+  lastProvedCode: string | null;
 }
 
 export interface StudioState {
@@ -37,6 +54,12 @@ export interface StudioState {
   lastAction: string;
   generatedLean: string;
   generatedHtml: string;
+  generatedTsx: string;
+  history: {
+    past: GraphSnapshot[];
+    future: GraphSnapshot[];
+  };
+  leanProof: LeanProofState;
 }
 
 export interface StudioCallbacks {
@@ -44,11 +67,14 @@ export interface StudioCallbacks {
   selectNode: (nodeId: string) => void;
   deleteNode: (nodeId: string) => void;
   deleteEdge: (edgeId: string) => void;
+  recordHistory: () => void;
   syncRuntimeStateSchema: (resetAll?: boolean) => void;
   renderInspector: () => void;
   renderNodes: () => void;
   renderEdges: () => void;
 }
+
+const MAX_HISTORY = 50;
 
 export function createStudioState(): StudioState {
   return {
@@ -69,8 +95,51 @@ export function createStudioState(): StudioState {
     runtimeStep: 0,
     lastAction: 'initState loaded',
     generatedLean: '',
-    generatedHtml: ''
+    generatedHtml: '',
+    generatedTsx: '',
+    history: {
+      past: [],
+      future: []
+    },
+    leanProof: {
+      available: false,
+      leanVersion: null,
+      status: 'idle',
+      durationMs: null,
+      diagnostics: [],
+      lastProvedCode: null
+    }
   };
+}
+
+export function captureSnapshot(state: StudioState): GraphSnapshot {
+  return cloneGraph({
+    appTitle: state.appTitle,
+    nodes: state.nodes,
+    edges: state.edges
+  });
+}
+
+export function pushHistory(state: StudioState): void {
+  state.history.past.push(captureSnapshot(state));
+  if (state.history.past.length > MAX_HISTORY) {
+    state.history.past.shift();
+  }
+  state.history.future = [];
+}
+
+export function clearHistory(state: StudioState): void {
+  state.history.past = [];
+  state.history.future = [];
+}
+
+export function applySnapshot(state: StudioState, snap: GraphSnapshot): void {
+  const cloned = cloneGraph(snap);
+  state.appTitle = cloned.appTitle;
+  state.nodes = cloned.nodes;
+  state.edges = cloned.edges;
+  state.selectedNodeId = state.nodes.some((n) => n.id === state.selectedNodeId) ? state.selectedNodeId : null;
+  state.selectedEdgeId = state.edges.some((e) => e.id === state.selectedEdgeId) ? state.selectedEdgeId : null;
 }
 
 export function toSpecGraph(state: StudioState): SpecGraph {

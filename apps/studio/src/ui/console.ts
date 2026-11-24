@@ -3,40 +3,104 @@ import type { StudioCallbacks, StudioState } from '../state.js';
 import { getRequiredEl } from './dom.js';
 
 export function renderVerificationUI(state: StudioState, callbacks: StudioCallbacks): void {
-  const errors = state.diagnostics.filter((d) => d.severity === 'error');
-  const warnings = state.diagnostics.filter((d) => d.severity === 'warning');
+  const staticErrors = state.diagnostics.filter((d) => d.severity === 'error');
+  const staticWarnings = state.diagnostics.filter((d) => d.severity === 'warning');
+  const leanErrors = state.leanProof.diagnostics.filter((d) => d.severity === 'error');
+  const leanWarnings = state.leanProof.diagnostics.filter((d) => d.severity === 'warning');
 
+  const totalErrors = staticErrors.length + leanErrors.length;
+  const totalWarnings = staticWarnings.length + leanWarnings.length;
+
+  // Update real Lean 4 kernel badge & button
+  const kernelBadge = getRequiredEl('leanKernelBadge');
+  const proveBtn = getRequiredEl<HTMLButtonElement>('proveLeanBtn');
+  const proveBtnText = getRequiredEl('proveLeanBtnText');
+
+  if (!state.leanProof.available) {
+    kernelBadge.className = 'lean-kernel-badge';
+    kernelBadge.textContent = 'Lean 4: offline (TS checker)';
+    proveBtn.disabled = false;
+    proveBtnText.textContent = 'λ Prove in Lean 4';
+  } else if (state.leanProof.status === 'running') {
+    kernelBadge.className = 'lean-kernel-badge running';
+    kernelBadge.textContent = 'Lean 4: proving…';
+    proveBtn.disabled = true;
+    proveBtnText.textContent = 'λ Proving…';
+  } else if (state.leanProof.status === 'proved') {
+    kernelBadge.className = 'lean-kernel-badge proved';
+    kernelBadge.textContent = `✓ Lean 4 Proved (${state.leanProof.durationMs ?? 0}ms)`;
+    proveBtn.disabled = false;
+    proveBtnText.textContent = 'λ Re-Prove Lean 4';
+  } else if (state.leanProof.status === 'failed') {
+    kernelBadge.className = 'lean-kernel-badge failed';
+    kernelBadge.textContent = `✗ Lean 4 Failed (${leanErrors.length} err)`;
+    proveBtn.disabled = false;
+    proveBtnText.textContent = 'λ Prove in Lean 4';
+  } else {
+    kernelBadge.className = 'lean-kernel-badge';
+    const shortVer = (state.leanProof.leanVersion || 'Lean 4').match(/4\.\d+\.\d+/)?.[0] ?? '4';
+    kernelBadge.textContent = `Lean v${shortVer} ready`;
+    proveBtn.disabled = false;
+    proveBtnText.textContent = 'λ Prove in Lean 4';
+  }
+
+  // Top Verification Pill
   const pill = getRequiredEl('verifyStatusPill');
   const pillText = getRequiredEl('verifyPillText');
-  if (errors.length === 0) {
+  if (totalErrors === 0) {
     pill.className = 'verify-pill ok';
-    pillText.textContent =
-      warnings.length > 0 ? `✓ Verified (0 errors, ${warnings.length} warn)` : '✓ Verified (0 errors)';
+    if (state.leanProof.status === 'proved') {
+      pillText.textContent = `✓ Lean 4 Proved (${state.leanProof.durationMs ?? 0}ms)`;
+    } else {
+      pillText.textContent =
+        totalWarnings > 0 ? `✓ Verified (0 errors, ${totalWarnings} warn)` : '✓ Verified (0 errors)';
+    }
   } else {
     pill.className = 'verify-pill err';
-    pillText.textContent = `✗ ${errors.length} Type/Spec Error${errors.length === 1 ? '' : 's'}`;
+    pillText.textContent = `✗ ${totalErrors} Type/Spec Error${totalErrors === 1 ? '' : 's'}`;
   }
 
   const counts = getRequiredEl('diagCounts');
   counts.innerHTML = `
-    ${errors.length ? `<span class="count-err">✗ ${errors.length} error${errors.length === 1 ? '' : 's'}</span>` : `<span class="count-ok">✓ 0 errors</span>`}
-    ${warnings.length ? `<span class="count-warn">⚠ ${warnings.length} warning${warnings.length === 1 ? '' : 's'}</span>` : ''}
+    ${totalErrors ? `<span class="count-err">✗ ${totalErrors} error${totalErrors === 1 ? '' : 's'}</span>` : `<span class="count-ok">✓ 0 errors</span>`}
+    ${totalWarnings ? `<span class="count-warn">⚠ ${totalWarnings} warning${totalWarnings === 1 ? '' : 's'}</span>` : ''}
   `;
 
-  const body = getRequiredEl('consoleBody');
-  body.innerHTML = state.diagnostics
-    .map((d, idx) => {
-      const icon = d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : '✓';
-      return `
-        <div class="diag-row ${d.severity}" data-diag-idx="${idx}">
-          <span class="diag-tag">${icon} [${escapeHtml(d.code)}]</span>
-          <span>${escapeHtml(d.message)}</span>
-        </div>
-      `;
-    })
-    .join('');
+  // Render real Lean 4 proof banner + compiler diagnostics first, followed by static verifier rows
+  const leanRows: string[] = [];
+  if (state.leanProof.status === 'proved') {
+    leanRows.push(`
+      <div class="diag-row info">
+        <span class="diag-tag">✓ [LEAN4 KERNEL]</span>
+        <span>Machine-checked by ${escapeHtml(state.leanProof.leanVersion || 'Lean 4')} in ${state.leanProof.durationMs ?? 0}ms — init_preserves_inv &amp; step_preserves_inv proved (0 errors, ${leanWarnings.length} warnings)</span>
+      </div>
+    `);
+  }
+  state.leanProof.diagnostics.forEach((d) => {
+    const sevClass = d.severity === 'error' ? 'error' : d.severity === 'warning' ? 'warning' : 'info';
+    const icon = d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : 'ℹ';
+    leanRows.push(`
+      <div class="diag-row ${sevClass}">
+        <span class="diag-tag">${icon} [LEAN4 L${d.line}:${d.column}]</span>
+        <span>${escapeHtml(d.message)}</span>
+      </div>
+    `);
+  });
 
-  body.querySelectorAll<HTMLElement>('.diag-row').forEach((row) => {
+  const staticRows = state.diagnostics.map((d, idx) => {
+    const icon = d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : '✓';
+    return `
+      <div class="diag-row ${d.severity}" data-diag-idx="${idx}">
+        <span class="diag-tag">${icon} [${escapeHtml(d.code)}]</span>
+        <span>${escapeHtml(d.message)}</span>
+      </div>
+    `;
+  });
+
+  const body = getRequiredEl('consoleBody');
+  body.innerHTML = [...leanRows, ...staticRows].join('');
+
+  body.querySelectorAll<HTMLElement>('.diag-row[data-diag-idx]').forEach((row) => {
     row.addEventListener('click', () => {
       const d = state.diagnostics[Number(row.dataset.diagIdx)];
       if (!d) return;

@@ -18,7 +18,10 @@
           </svg>
         </div>
         <div class="brand-text">
-          <div class="brand-title">LeanUI Studio</div>
+          <div class="brand-title-row">
+            <span class="brand-title">LeanUI Studio</span>
+            <input id="appTitleInput" class="toolbar-title-input" value="BoundedCounter" aria-label="Application Specification Title" title="Edit specification namespace & app title" />
+          </div>
           <div class="brand-subtitle">Lean 4 Spec-Driven UI Builder</div>
         </div>
       </div>
@@ -50,20 +53,35 @@
             </div>
           </div>
 
+          <button id="undoBtn" class="btn btn-icon" type="button" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+          <button id="redoBtn" class="btn btn-icon" type="button" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
+
           <button id="autoLayoutBtn" class="btn" type="button" title="Arrange nodes cleanly by architectural layer">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-            Auto-Layout
+            Layout
           </button>
         </div>
 
         <div class="control-group">
-          <button id="exportLeanBtn" class="btn btn-emerald" type="button" title="Download Lean 4 formal specification (.lean)">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Export .lean
-          </button>
-          <button id="exportHtmlBtn" class="btn btn-cyan" type="button" title="Download standalone runnable HTML application (.html)">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Export .html
+          <div class="dropdown-wrap">
+            <button id="exportMenuBtn" class="btn btn-cyan" type="button" aria-haspopup="menu" aria-expanded="false">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              File / Export
+            </button>
+            <div id="exportMenu" class="dropdown-menu dropdown-menu-right" role="menu">
+              <div class="dropdown-heading">Graph Spec (.leanui.json)</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="saveJsonBtn"><span class="dot" style="background:var(--accent-state)"></span>Save Graph (.leanui.json)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="loadJsonBtn"><span class="dot" style="background:var(--accent-computed)"></span>Load Graph (.leanui.json)</button>
+              <div class="dropdown-heading">Generated Code Targets</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportLeanBtn"><span class="dot" style="background:var(--accent-invariant)"></span>Export Lean 4 Spec (.lean)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportHtmlBtn"><span class="dot" style="background:var(--accent-view)"></span>Export Standalone HTML (.html)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportTsxBtn"><span class="dot" style="background:var(--accent-action)"></span>Export React Component (.tsx)</button>
+            </div>
+            <input type="file" id="loadJsonInput" accept=".json,.leanui.json,application/json" hidden />
+          </div>
+
+          <button id="proveLeanBtn" class="btn btn-emerald" type="button" title="Run the real Lean 4 compiler (lake env lean) to formally verify theorems">
+            <span id="proveLeanBtnText">λ Prove in Lean 4</span>
           </button>
         </div>
 
@@ -138,7 +156,8 @@
           <div class="console-header" id="consoleHeader">
             <div class="console-title-group">
               <svg id="consoleChevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-              <span>Lean 4 Static Verification Console</span>
+              <span>Lean 4 Verification Console</span>
+              <span class="lean-kernel-badge" id="leanKernelBadge">Lean 4: checking…</span>
             </div>
             <div class="diag-counts" id="diagCounts">
               <span class="count-ok">✓ 0 errors</span>
@@ -151,21 +170,21 @@
       <!-- Vertical Resizer -->
       <div class="resizer-v" id="rightResizer" title="Drag to resize right panel"></div>
 
-      <!-- 3. RIGHT PANEL: Tabbed Preview, Lean 4 Spec, Generated HTML -->
+      <!-- 3. RIGHT PANEL: Tabbed Preview, Lean 4 Spec, Generated HTML, React TSX -->
       <aside class="right-panel" id="rightPanel">
         <div class="tabs-bar">
           <div class="tab-buttons" role="tablist">
             <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="preview">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-              WYSIWYG Preview
+              Preview
             </button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="lean">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-              Lean 4 Spec (.lean)
+              Lean 4 (.lean)
             </button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="html">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-              Generated HTML
+              HTML (.html)
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tsx">
+              React (.tsx)
             </button>
           </div>
         </div>
@@ -235,6 +254,23 @@
           </div>
           <div class="code-scroll scroller">
             <pre class="code-pre" id="htmlCodeOutput" tabindex="0"></pre>
+          </div>
+        </div>
+
+        <!-- TAB 4: Generated React TSX -->
+        <div class="tab-content" id="tab-tsx">
+          <div class="code-toolbar">
+            <span class="code-filename">
+              <span class="dot" style="background:var(--accent-action)"></span>
+              <span id="tsxFileName">BoundedCounter.tsx</span>
+            </span>
+            <span class="copy-wrap">
+              <button class="btn btn-sm btn-primary copy-btn" id="copyTsxBtn" type="button" command="--copy" commandfor="tsxCodeOutput">Copy TSX</button>
+              <span class="copy-status" role="status"></span>
+            </span>
+          </div>
+          <div class="code-scroll scroller">
+            <pre class="code-pre" id="tsxCodeOutput" tabindex="0"></pre>
           </div>
         </div>
       </aside>

@@ -227,8 +227,16 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   const bindField = (elId: string, prop: string, onChangeExtra?: () => void) => {
     const el = document.getElementById(elId) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
     if (!el) return;
+    let recordedForFocus = false;
+    el.addEventListener('focus', () => {
+      recordedForFocus = false;
+    });
     const evt = el.tagName === 'SELECT' ? 'change' : 'input';
     el.addEventListener(evt, () => {
+      if (!recordedForFocus || el.tagName === 'SELECT') {
+        callbacks.recordHistory();
+        recordedForFocus = true;
+      }
       (node as unknown as Record<string, unknown>)[prop] = el.value;
       if (onChangeExtra) onChangeExtra();
       callbacks.refreshAll({ rebuildPreview: true, skipInspector: el.tagName !== 'SELECT' });
