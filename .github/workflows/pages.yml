@@ -1,0 +1,81 @@
+name: Deploy LeanUI Studio to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build TypeScript packages
+        run: |
+          npm run build --workspace=@leanui/core
+          npm run build --workspace=@leanui/verifier
+          npm run build --workspace=@leanui/codegen
+          npm run build --workspace=@leanui/lean-wasm
+          npm run build --workspace=@leanui/lean-server
+          npm run build --workspace=@leanui/cli
+
+      - name: Run unit tests
+        run: |
+          npm run test --workspace=@leanui/core
+          npm run test --workspace=@leanui/verifier
+          npm run test --workspace=@leanui/codegen
+
+      - name: Cache Lean 4 WASM Init assets
+        id: cache-lean-wasm
+        uses: actions/cache@v4
+        with:
+          path: apps/studio/public/lean-wasm
+          key: lean-wasm-init-v1
+
+      - name: Fetch Lean 4 WASM Init assets (~127 MiB, zero Mathlib)
+        if: steps.cache-lean-wasm.outputs.cache-hit != 'true'
+        run: npm run fetch:lean-wasm
+
+      - name: Build LeanUI Studio static bundle
+        run: npm run build --workspace=@leanui/studio
+
+      - name: Copy generated standalone examples into Pages artifact
+        run: |
+          mkdir -p apps/studio/dist/examples
+          cp -r examples/* apps/studio/dist/examples/
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/studio/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
