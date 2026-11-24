@@ -63,6 +63,8 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
   const invariants = getNodesByKind(graph.nodes, 'invariant');
   const effects = getNodesByKind(graph.nodes, 'effect');
   const subprograms = getNodesByKind(graph.nodes, 'subprogram');
+  const portalOuts = getNodesByKind(graph.nodes, 'portal_out');
+  const portalIns = getNodesByKind(graph.nodes, 'portal_in');
   const inputs = getNodesByKind(graph.nodes, 'input');
   const textareas = getNodesByKind(graph.nodes, 'textarea');
   const selects = getNodesByKind(graph.nodes, 'select');
@@ -462,6 +464,27 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
   const initState = computeInitialStateMap(graph);
   const initEnv = evaluateFullEnv(graph, initState);
 
+  // Precompute action probe traces and setter probe states ONCE (O(A + S) instead of O(I * (A + S)))
+  const actionTraceEnvs: Array<{ action: string; state: RuntimeStateMap; env: RuntimeStateMap }> = [];
+  const setterProbeEnvs: Array<{ ctor: string; inputNodeId: string; state: RuntimeStateMap; env: RuntimeStateMap }> = [];
+  if (invariants.length > 0) {
+    for (const act of actions) {
+      let probe: RuntimeStateMap = structuredClone(initState);
+      for (let step = 0; step < 12; step++) {
+        probe = applyActionToState(graph, act, probe);
+        const probeEnv = evaluateFullEnv(graph, probe);
+        actionTraceEnvs.push({ action: act.name, state: probe, env: probeEnv });
+      }
+    }
+    for (const setter of inputBoundStates.values()) {
+      for (const probeVal of getBoundaryProbeValues(setter.leanType)) {
+        const probe: RuntimeStateMap = { ...structuredClone(initState), [setter.stateName]: probeVal };
+        const probeEnv = evaluateFullEnv(graph, probe);
+        setterProbeEnvs.push({ ctor: setter.ctor, inputNodeId: setter.inputNodeId, state: probe, env: probeEnv });
+      }
+    }
+  }
+
   invariants.forEach((inv) => {
     try {
       const ast = ExprEngine.parse(inv.expr);
@@ -492,19 +515,13 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
         });
         invalidNodeIds.add(inv.id);
       } else {
-        // 5a. Probe explicit Actions (respecting optional guard port via applyActionToState)
+        // 5a. Check precomputed Action traces
         let counterexample: { action: string; state: RuntimeStateMap } | null = null;
-        for (const act of actions) {
-          let probe: RuntimeStateMap = structuredClone(initState);
-          for (let step = 0; step < 12; step++) {
-            probe = applyActionToState(graph, act, probe);
-            const probeEnv = evaluateFullEnv(graph, probe);
-            if (!ExprEngine.evaluate(ast, probeEnv, collectionSchemas)) {
-              counterexample = { action: act.name, state: probe };
-              break;
-            }
+        for (const trace of actionTraceEnvs) {
+          if (!ExprEngine.evaluate(ast, trace.env, collectionSchemas)) {
+            counterexample = { action: trace.action, state: trace.state };
+            break;
           }
-          if (counterexample) break;
         }
         if (counterexample) {
           diagnostics.push({
@@ -516,26 +533,20 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
           invalidNodeIds.add(inv.id);
         }
 
-        // 5b. Probe Input/Select/Toggle two-way state setters (Action.set<Field>)
-        for (const setter of inputBoundStates.values()) {
-          let setterCounterexample: RuntimeStateMap | null = null;
-          for (const probeVal of getBoundaryProbeValues(setter.leanType)) {
-            const probe: RuntimeStateMap = { ...structuredClone(initState), [setter.stateName]: probeVal };
-            const probeEnv = evaluateFullEnv(graph, probe);
-            if (!ExprEngine.evaluate(ast, probeEnv, collectionSchemas)) {
-              setterCounterexample = probe;
-              break;
-            }
-          }
-          if (setterCounterexample) {
+        // 5b. Check precomputed Input/Select/Toggle two-way state setters (Action.set<Field>)
+        const reportedSetters = new Set<string>();
+        for (const sp of setterProbeEnvs) {
+          if (reportedSetters.has(sp.ctor)) continue;
+          if (!ExprEngine.evaluate(ast, sp.env, collectionSchemas)) {
+            reportedSetters.add(sp.ctor);
             diagnostics.push({
               severity: 'error',
               code: 'PROOF003',
               nodeId: inv.id,
-              message: `theorem step_preserves_inv counterexample: input setter Action.${setter.ctor} violates '${inv.name}' (state: ${JSON.stringify(setterCounterexample)})`
+              message: `theorem step_preserves_inv counterexample: input setter Action.${sp.ctor} violates '${inv.name}' (state: ${JSON.stringify(sp.state)})`
             });
             invalidNodeIds.add(inv.id);
-            invalidNodeIds.add(setter.inputNodeId);
+            invalidNodeIds.add(sp.inputNodeId);
           }
         }
       }
@@ -564,6 +575,29 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
       });
     });
   }
+
+  // 6b. Wireless Portal channel matching (portal_in <-> portal_out)
+  const portalOutMap = new Map(portalOuts.map((p) => [p.channel, p]));
+  portalIns.forEach((pin) => {
+    const match = portalOutMap.get(pin.channel);
+    if (!match) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'PORTAL001',
+        nodeId: pin.id,
+        message: `Portal In '${pin.name}' references missing channel '${pin.channel}' (no matching Portal Out found)`
+      });
+      invalidNodeIds.add(pin.id);
+    } else if (match.leanType !== pin.leanType) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'PORTAL002',
+        nodeId: pin.id,
+        message: `Portal channel '${pin.channel}' type mismatch: Portal Out sends '${match.leanType}' but Portal In expects '${pin.leanType}'`
+      });
+      invalidNodeIds.add(pin.id);
+    }
+  });
 
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));

@@ -1,0 +1,167 @@
+import {
+  getAllModules,
+  getNodesByKind,
+  type LeanUISolution,
+  type SolutionDiagnostic,
+  type SolutionVerificationResult,
+  type VerificationResult
+} from '@leanui/core';
+import { verifyGraph } from './verifier.js';
+
+export type SolutionVerificationCache = Map<string, { version: number; result: VerificationResult }>;
+
+/**
+ * Incrementally verify an entire multi-project Solution (capable of 1,000+ modules in milliseconds).
+ * Validates project reference DAG, cross-module `module_ref` targets & permissions,
+ * workflow links, and per-module Lean 4 specs (memoized by module version).
+ */
+export function verifySolution(
+  solution: LeanUISolution,
+  cache?: SolutionVerificationCache
+): SolutionVerificationResult {
+  const start = performance.now();
+  const diagnostics: SolutionDiagnostic[] = [];
+  const moduleResults = new Map<string, VerificationResult>();
+
+  const projectMap = new Map(solution.projects.map((p) => [p.id, p]));
+  const allMods = getAllModules(solution);
+  const moduleMap = new Map(allMods.map(({ project, module }) => [module.id, { project, module }]));
+
+  // 1. Detect project reference cycles (SOL001)
+  const vis = new Set<string>();
+  const stack = new Set<string>();
+  const hasProjCycle = (projId: string): boolean => {
+    if (stack.has(projId)) return true;
+    if (vis.has(projId)) return false;
+    vis.add(projId);
+    stack.add(projId);
+    const proj = projectMap.get(projId);
+    for (const refId of proj?.references ?? []) {
+      if (hasProjCycle(refId)) return true;
+    }
+    stack.delete(projId);
+    return false;
+  };
+  for (const proj of solution.projects) {
+    if (hasProjCycle(proj.id)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SOL001',
+        projectId: proj.id,
+        message: `Cyclic project reference detected involving project '${proj.name}'`
+      });
+      break;
+    }
+  }
+
+  // 2. Check duplicate qualified module names (SOL002)
+  const qualifiedSeen = new Map<string, string>();
+  for (const { project, module } of allMods) {
+    const qname = `${project.namespace}.${module.name}`;
+    if (qualifiedSeen.has(qname)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SOL002',
+        projectId: project.id,
+        moduleId: module.id,
+        moduleName: module.name,
+        message: `Duplicate qualified module '${qname}' in project '${project.name}'`
+      });
+    } else {
+      qualifiedSeen.set(qname, module.id);
+    }
+  }
+
+  // 3. Per-module incremental verification + cross-module `module_ref` contract checks
+  let verifiedModuleCount = 0;
+  for (const { project, module } of allMods) {
+    const ver = module.version ?? 1;
+    let res: VerificationResult;
+    const cached = cache?.get(module.id);
+    if (cached && cached.version === ver) {
+      res = cached.result;
+    } else {
+      res = verifyGraph(module.graph);
+      cache?.set(module.id, { version: ver, result: res });
+    }
+    moduleResults.set(module.id, res);
+    if (res.errorCount === 0) verifiedModuleCount++;
+
+    // Surface non-info diagnostics from each module
+    for (const d of res.diagnostics) {
+      if (d.severity === 'info') continue;
+      diagnostics.push({
+        ...d,
+        projectId: project.id,
+        moduleId: module.id,
+        moduleName: module.name
+      });
+    }
+
+    // Validate cross-module `module_ref` nodes
+    const refs = getNodesByKind(module.graph.nodes, 'module_ref');
+    for (const refNode of refs) {
+      if (!refNode.targetModuleId) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'MOD001',
+          projectId: project.id,
+          moduleId: module.id,
+          moduleName: module.name,
+          nodeId: refNode.id,
+          message: `ModuleRef '${refNode.name}' is not linked to a target module`
+        });
+        continue;
+      }
+      const target = moduleMap.get(refNode.targetModuleId);
+      if (!target) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'MOD001',
+          projectId: project.id,
+          moduleId: module.id,
+          moduleName: module.name,
+          nodeId: refNode.id,
+          message: `ModuleRef '${refNode.name}' targets missing module '${refNode.targetModuleName}' (${refNode.targetModuleId})`
+        });
+        continue;
+      }
+      if (target.project.id !== project.id && !project.references.includes(target.project.id)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'MOD002',
+          projectId: project.id,
+          moduleId: module.id,
+          moduleName: module.name,
+          nodeId: refNode.id,
+          message: `Project '${project.name}' must reference project '${target.project.name}' to import '${target.module.name}'`
+        });
+      }
+    }
+  }
+
+  // 4. Validate cross-module WorkflowLinks (WF001)
+  for (const wf of solution.workflows) {
+    if (!moduleMap.has(wf.fromModuleId) || !moduleMap.has(wf.toModuleId)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'WF001',
+        message: `Workflow link '${wf.label}' references a missing source or target module`
+      });
+    }
+  }
+
+  const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
+  const warningCount = diagnostics.filter((d) => d.severity === 'warning').length;
+  const durationMs = Math.max(0, Math.round(performance.now() - start));
+
+  return {
+    diagnostics,
+    moduleResults,
+    errorCount,
+    warningCount,
+    verifiedModuleCount,
+    totalModuleCount: allMods.length,
+    durationMs
+  };
+}

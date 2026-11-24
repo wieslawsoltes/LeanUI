@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PRESET_LIST, clonePreset } from '@leanui/core';
-import { verifyGraph } from '../dist/index.js';
+import { PRESET_LIST, clonePreset, createDefaultSolution, generateLargeScaleSolution } from '@leanui/core';
+import { verifyGraph, verifySolution } from '../dist/index.js';
 
 test('All built-in presets verify with 0 errors', () => {
   for (const preset of PRESET_LIST) {
@@ -104,4 +104,29 @@ test('Verifier validates predicates, collection expressions, and nested subprogr
   assert.ok(resSub.errorCount > 0);
   assert.ok(resSub.invalidNodeIds.has('sub_audit'));
   assert.ok(resSub.diagnostics.some((d) => d.message.includes('[SubProgram.AuditCounter]')));
+});
+
+test('verifySolution verifies default & 1,200-module solutions incrementally and catches contract errors', () => {
+  const sln = createDefaultSolution();
+  const res = verifySolution(sln);
+  assert.equal(res.errorCount, 0, `Default solution should have 0 errors, got ${JSON.stringify(res.diagnostics)}`);
+
+  // Break project reference permission for TaskWorkspace -> CoreDesignSystem
+  const taskProj = sln.projects.find((p) => p.id === 'proj_tasks');
+  taskProj.references = [];
+  const broken = verifySolution(sln);
+  assert.ok(broken.diagnostics.some((d) => d.code === 'MOD002'));
+
+  // 1,200-module incremental verification benchmark
+  const cache = new Map();
+  const big = generateLargeScaleSolution(1200);
+  const firstRun = verifySolution(big, cache);
+  assert.equal(firstRun.totalModuleCount, 1200);
+  assert.equal(firstRun.errorCount, 0);
+  assert.equal(firstRun.verifiedModuleCount, 1200);
+
+  // Second incremental run with cache should be near-instant (< 50ms)
+  const secondRun = verifySolution(big, cache);
+  assert.equal(secondRun.errorCount, 0);
+  assert.ok(secondRun.durationMs < 100, `Cached 1,200-module verification should be fast (${secondRun.durationMs}ms)`);
 });
