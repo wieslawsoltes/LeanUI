@@ -82,10 +82,54 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: [{ id: 'out', label: 'ready : Bool', portType: 'Bool', color: '#a855f7' }]
       };
+    case 'module_ref':
+      return {
+        inputs: [
+          { id: 'parent', label: 'mount', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
+          { id: 'trigger', label: 'dispatch', portType: 'Event', accepts: ['Event'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.importedSymbol || 'export'} : ${node.leanType}`, portType: node.leanType, color: '#a855f7' },
+          { id: 'effect', label: 'effect', portType: 'Effect', color: '#f59e0b' }
+        ]
+      };
 
-    /* Organization Layer */
+    /* Organization & Routing Layer */
     case 'group':
       return { inputs: [], outputs: [] };
+    case 'reroute': {
+      const pt = node.portType || 'AnyValue';
+      return {
+        inputs: [
+          {
+            id: 'in',
+            label: 'in',
+            portType: pt,
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'Event', 'VNode', 'AnyValue'],
+            color: '#94a3b8'
+          }
+        ],
+        outputs: [{ id: 'out', label: 'out', portType: pt, color: '#94a3b8' }]
+      };
+    }
+    case 'portal_out':
+      return {
+        inputs: [
+          {
+            id: 'in',
+            label: `→ ${node.channel}`,
+            portType: node.leanType,
+            accepts: [node.leanType, 'AnyValue'],
+            color: '#14b8a6'
+          }
+        ],
+        outputs: []
+      };
+    case 'portal_in':
+      return {
+        inputs: [],
+        outputs: [{ id: 'out', label: `${node.channel} : ${node.leanType}`, portType: node.leanType, color: '#14b8a6' }]
+      };
 
     /* View Layer */
     case 'container':
@@ -226,5 +270,6 @@ export function isPortCompatible(
   inPort: Pick<PortDefinition, 'accepts'> | null | undefined
 ): boolean {
   if (!outPort || !inPort || !inPort.accepts) return false;
+  if (outPort.portType === 'AnyValue') return true;
   return inPort.accepts.includes(outPort.portType);
 }

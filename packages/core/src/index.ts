@@ -5,3 +5,4 @@ export * from './graph/index.js';
 export * from './logic/index.js';
 export * from './presets/index.js';
 export * from './templates/index.js';
+export * from './solution/index.js';

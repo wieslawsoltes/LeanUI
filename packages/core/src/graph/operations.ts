@@ -1,4 +1,12 @@
-import type { GraphEdge, GraphNode, GroupNode, NodeKind, SpecGraph, SubProgramNode } from '../types.js';
+import type {
+  GraphEdge,
+  GraphNode,
+  GroupNode,
+  NodeKind,
+  RerouteNode,
+  SpecGraph,
+  SubProgramNode
+} from '../types.js';
 import { cloneGraph, sanitizeIdent, uid } from '../utils.js';
 
 export const NODE_CARD_WIDTH = 224;
@@ -82,6 +90,51 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         height: 360,
         color: '#3b82f6',
         collapsed: false,
+        x,
+        y
+      };
+    case 'reroute':
+      return {
+        id,
+        category: 'organization',
+        kind: 'reroute',
+        name: `Dot${count}`,
+        portType: 'AnyValue',
+        x,
+        y
+      };
+    case 'portal_out':
+      return {
+        id,
+        category: 'organization',
+        kind: 'portal_out',
+        name: `Send${count}`,
+        channel: `ch${count}`,
+        leanType: 'Nat',
+        x,
+        y
+      };
+    case 'portal_in':
+      return {
+        id,
+        category: 'organization',
+        kind: 'portal_in',
+        name: `Recv${count}`,
+        channel: `ch${count}`,
+        leanType: 'Nat',
+        x,
+        y
+      };
+    case 'module_ref':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'module_ref',
+        name: `Ref${count}`,
+        targetModuleId: '',
+        targetModuleName: 'UnlinkedModule',
+        importedSymbol: 'count',
+        leanType: 'Nat',
         x,
         y
       };
@@ -353,4 +406,46 @@ export function distributeNodes(
 
 export function snapCoord(value: number, gridSize = 20): number {
   return Math.max(0, Math.round(value / gridSize) * gridSize);
+}
+
+/** Split an existing edge into two edges connected through a new `reroute` waypoint node. */
+export function spliceRerouteOnEdge(
+  graph: SpecGraph,
+  edgeId: string,
+  x: number,
+  y: number
+): RerouteNode | null {
+  const idx = graph.edges.findIndex((e) => e.id === edgeId);
+  if (idx === -1) return null;
+  const orig = graph.edges[idx];
+  const count = graph.nodes.filter((n) => n.kind === 'reroute').length + 1;
+  const reroute: RerouteNode = {
+    id: uid('rer'),
+    category: 'organization',
+    kind: 'reroute',
+    name: `Dot${count}`,
+    portType: 'AnyValue',
+    x: Math.max(10, Math.round(x - 16)),
+    y: Math.max(10, Math.round(y - 16))
+  };
+  graph.nodes.push(reroute);
+  graph.edges.splice(
+    idx,
+    1,
+    {
+      id: uid('edge'),
+      fromNode: orig.fromNode,
+      fromPort: orig.fromPort,
+      toNode: reroute.id,
+      toPort: 'in'
+    },
+    {
+      id: uid('edge'),
+      fromNode: reroute.id,
+      fromPort: 'out',
+      toNode: orig.toNode,
+      toPort: orig.toPort
+    }
+  );
+  return reroute;
 }

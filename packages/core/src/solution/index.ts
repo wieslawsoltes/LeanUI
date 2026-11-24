@@ -1,0 +1,706 @@
+import { clonePreset } from '../presets/index.js';
+import type {
+  GraphEdge,
+  GraphNode,
+  LeanUIModule,
+  LeanUIProject,
+  LeanUISolution,
+  ModuleContractPort,
+  ModuleKind,
+  SpecGraph,
+  WorkflowLink
+} from '../types.js';
+import { cloneGraph, sanitizeIdent, uid } from '../utils.js';
+
+export interface SolutionTreeRow {
+  id: string;
+  rowType: 'project' | 'folder' | 'module';
+  depth: number;
+  label: string;
+  projectId: string;
+  moduleId?: string;
+  folderPath?: string;
+  kind?: ModuleKind;
+  color?: string;
+  count?: number;
+  expanded?: boolean;
+  tags?: string[];
+  nodeCount?: number;
+}
+
+export function extractModuleExports(mod: LeanUIModule): ModuleContractPort[] {
+  const ports: ModuleContractPort[] = [];
+  for (const n of mod.graph.nodes) {
+    if (n.kind === 'state') {
+      ports.push({ name: n.name, kind: 'state', portType: n.leanType });
+    } else if (n.kind === 'collection') {
+      ports.push({ name: n.name, kind: 'collection', portType: 'List' });
+    } else if (n.kind === 'computed') {
+      ports.push({ name: n.name, kind: 'computed', portType: n.leanType });
+    } else if (n.kind === 'predicate') {
+      ports.push({ name: n.name, kind: 'predicate', portType: 'Bool' });
+    } else if (n.kind === 'action') {
+      ports.push({ name: n.name, kind: 'action', portType: 'Event' });
+    }
+  }
+  return ports;
+}
+
+export function getAllModules(solution: LeanUISolution): Array<{ project: LeanUIProject; module: LeanUIModule }> {
+  const list: Array<{ project: LeanUIProject; module: LeanUIModule }> = [];
+  for (const project of solution.projects) {
+    for (const module of project.modules) {
+      list.push({ project, module });
+    }
+  }
+  return list;
+}
+
+export function findModuleInSolution(
+  solution: LeanUISolution,
+  moduleId: string
+): { project: LeanUIProject; module: LeanUIModule } | null {
+  for (const project of solution.projects) {
+    const mod = project.modules.find((m) => m.id === moduleId);
+    if (mod) return { project, module: mod };
+  }
+  return null;
+}
+
+export function findProjectInSolution(solution: LeanUISolution, projectId: string): LeanUIProject | null {
+  return solution.projects.find((p) => p.id === projectId) || null;
+}
+
+/** Build a large verified stress-test graph (e.g., 240 nodes across 8 organized groups) for Culling/LOD/Minimap testing. */
+export function buildStressTestGraph(clusterCount = 8): SpecGraph {
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  const colors = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#0ea5e9', '#a855f7'];
+
+  const rootContainerId = 'stress_root';
+  nodes.push({
+    id: rootContainerId,
+    category: 'view',
+    kind: 'container',
+    name: 'EnterpriseDashboard',
+    tag: 'main',
+    layout: 'grid',
+    styleVariant: 'plain',
+    x: 40,
+    y: 40
+  });
+
+  for (let c = 0; c < clusterCount; c++) {
+    const col = c % 4;
+    const row = Math.floor(c / 4);
+    const gx = 320 + col * 860;
+    const gy = 40 + row * 680;
+
+    nodes.push({
+      id: `grp_c${c}`,
+      category: 'organization',
+      kind: 'group',
+      name: `Domain Cluster ${c + 1}`,
+      x: gx - 20,
+      y: gy - 36,
+      width: 810,
+      height: 610,
+      color: colors[c % colors.length]
+    });
+
+    // Each cluster has 30 nodes (8 * 30 = 240 nodes + 8 groups + 1 root = 249 nodes!)
+    for (let u = 0; u < 5; u++) {
+      const idx = c * 5 + u + 1;
+      const uy = gy + u * 114;
+      const stId = `st_m${idx}`;
+      const cmpId = `cmp_m${idx}`;
+      const actId = `act_m${idx}`;
+      const invId = `inv_m${idx}`;
+      const cardId = `vw_c${idx}`;
+      const txtId = `vw_t${idx}`;
+
+      nodes.push(
+        {
+          id: stId,
+          category: 'viewmodel',
+          kind: 'state',
+          name: `metric${idx}`,
+          leanType: 'Nat',
+          initValue: String(idx % 5),
+          x: gx,
+          y: uy
+        },
+        {
+          id: cmpId,
+          category: 'viewmodel',
+          kind: 'computed',
+          name: `atCap${idx}`,
+          leanType: 'Bool',
+          expr: `metric${idx} >= 100`,
+          x: gx + 250,
+          y: uy
+        },
+        {
+          id: actId,
+          category: 'viewmodel',
+          kind: 'action',
+          name: `BumpMetric${idx}`,
+          expr: `metric${idx} = Math.min(100, metric${idx} + 1)`,
+          x: gx + 500,
+          y: uy
+        },
+        {
+          id: invId,
+          category: 'viewmodel',
+          kind: 'invariant',
+          name: `boundMetric${idx}`,
+          expr: `metric${idx} <= 100`,
+          x: gx + 250,
+          y: uy + 52
+        },
+        {
+          id: cardId,
+          category: 'view',
+          kind: 'container',
+          name: `MetricCard${idx}`,
+          tag: 'section',
+          layout: 'row',
+          styleVariant: 'bordered',
+          x: gx + 500,
+          y: uy + 52
+        },
+        {
+          id: txtId,
+          category: 'view',
+          kind: 'text',
+          name: `MetricBadge${idx}`,
+          tag: 'badge',
+          staticText: '0',
+          prefixText: `M${idx}: `,
+          suffixText: '',
+          x: gx + 750,
+          y: uy
+        }
+      );
+
+      edges.push(
+        { id: `e_s_c_${idx}`, fromNode: stId, fromPort: 'val', toNode: cmpId, toPort: 'in' },
+        { id: `e_s_i_${idx}`, fromNode: stId, fromPort: 'val', toNode: invId, toPort: 'check' },
+        { id: `e_a_s_${idx}`, fromNode: actId, fromPort: 'effect', toNode: stId, toPort: 'mutate' },
+        { id: `e_r_c_${idx}`, fromNode: rootContainerId, fromPort: 'children', toNode: cardId, toPort: 'parent' },
+        { id: `e_c_t_${idx}`, fromNode: cardId, fromPort: 'children', toNode: txtId, toPort: 'parent' },
+        { id: `e_s_t_${idx}`, fromNode: stId, fromPort: 'val', toNode: txtId, toPort: 'text' }
+      );
+    }
+  }
+
+  return {
+    title: 'EnterpriseStressGrid',
+    nodes,
+    edges
+  };
+}
+
+/** Default multi-project Enterprise SaaS Solution showcasing all 5 presets + shared ViewModels + cross-module Workflows. */
+export function createDefaultSolution(): LeanUISolution {
+  const counterPreset = clonePreset('counter');
+  const cartPreset = clonePreset('cart');
+  const formPreset = clonePreset('form');
+  const tasksPreset = clonePreset('tasks');
+  const inventoryPreset = clonePreset('inventory');
+
+  const sharedSessionGraph: SpecGraph = {
+    title: 'SessionStore',
+    nodes: [
+      { id: 'sess_user', category: 'viewmodel', kind: 'state', name: 'operatorName', leanType: 'String', initValue: 'Architect', x: 40, y: 50 },
+      { id: 'sess_quota', category: 'viewmodel', kind: 'state', name: 'apiQuota', leanType: 'Nat', initValue: '50', x: 40, y: 195 },
+      { id: 'sess_ok', category: 'viewmodel', kind: 'predicate', name: 'hasQuota', expr: 'apiQuota > 0', x: 330, y: 120 },
+      { id: 'sess_consume', category: 'viewmodel', kind: 'action', name: 'ConsumeQuota', expr: 'apiQuota = Math.max(0, apiQuota - 1)', x: 40, y: 340 },
+      { id: 'sess_inv', category: 'viewmodel', kind: 'invariant', name: 'quotaNonNeg', expr: 'apiQuota >= 0', x: 330, y: 270 },
+      { id: 'sess_card', category: 'view', kind: 'container', name: 'SessionBanner', tag: 'header', layout: 'row', styleVariant: 'bordered', x: 620, y: 120 },
+      { id: 'sess_txt', category: 'view', kind: 'text', name: 'QuotaBadge', tag: 'badge', staticText: '50', prefixText: 'API Quota: ', suffixText: '', x: 900, y: 120 }
+    ],
+    edges: [
+      { id: 'se1', fromNode: 'sess_quota', fromPort: 'val', toNode: 'sess_ok', toPort: 'in' },
+      { id: 'se2', fromNode: 'sess_quota', fromPort: 'val', toNode: 'sess_inv', toPort: 'check' },
+      { id: 'se3', fromNode: 'sess_consume', fromPort: 'effect', toNode: 'sess_quota', toPort: 'mutate' },
+      { id: 'se4', fromNode: 'sess_card', fromPort: 'children', toNode: 'sess_txt', toPort: 'parent' },
+      { id: 'se5', fromNode: 'sess_quota', fromPort: 'val', toNode: 'sess_txt', toPort: 'text' }
+    ]
+  };
+
+  // Wire a cross-module ModuleRef in TaskManager pointing to CoreDesignSystem.SessionStore
+  tasksPreset.nodes.push({
+    id: 'mref_session',
+    category: 'viewmodel',
+    kind: 'module_ref',
+    name: 'SessionRef',
+    targetModuleId: 'mod_session',
+    targetProjectId: 'proj_core',
+    targetModuleName: 'SessionStore',
+    importedSymbol: 'hasQuota',
+    leanType: 'Bool',
+    x: 40,
+    y: 785
+  });
+
+  const projects: LeanUIProject[] = [
+    {
+      id: 'proj_core',
+      name: 'CoreDesignSystem',
+      namespace: 'Core',
+      description: 'Shared verified ViewModels, Session stores, and primitive controls',
+      color: '#8b5cf6',
+      references: [],
+      modules: [
+        {
+          id: 'mod_counter',
+          projectId: 'proj_core',
+          name: 'BoundedCounter',
+          folder: 'Primitives',
+          kind: 'component',
+          description: 'Formally bounded Nat counter component',
+          tags: ['core', 'proved', 'counter'],
+          graph: counterPreset,
+          version: 1
+        },
+        {
+          id: 'mod_session',
+          projectId: 'proj_core',
+          name: 'SessionStore',
+          folder: 'ViewModels',
+          kind: 'viewmodel',
+          description: 'Shared operator session & API quota guard',
+          tags: ['auth', 'shared', 'viewmodel'],
+          graph: sharedSessionGraph,
+          version: 1
+        }
+      ]
+    },
+    {
+      id: 'proj_tasks',
+      name: 'TaskWorkspace',
+      namespace: 'Tasks',
+      description: 'Task board screens with typed list collections and predicates',
+      color: '#3b82f6',
+      references: ['proj_core'],
+      modules: [
+        {
+          id: 'mod_tasks',
+          projectId: 'proj_tasks',
+          name: 'TaskManager',
+          folder: 'Screens',
+          kind: 'screen',
+          description: 'Verified task board with List.length_filter_le proof',
+          tags: ['list', 'predicates', 'proved'],
+          graph: tasksPreset,
+          version: 1
+        }
+      ]
+    },
+    {
+      id: 'proj_ops',
+      name: 'InventoryOps',
+      namespace: 'Ops',
+      description: 'Warehouse inventory tables and composable audit sub-programs',
+      color: '#10b981',
+      references: ['proj_core'],
+      modules: [
+        {
+          id: 'mod_inventory',
+          projectId: 'proj_ops',
+          name: 'InventoryDashboard',
+          folder: 'Dashboards',
+          kind: 'screen',
+          description: 'Sortable hardware table + nested AuditCounter sub-program',
+          tags: ['table', 'subprogram', 'proved'],
+          graph: inventoryPreset,
+          version: 1
+        }
+      ]
+    },
+    {
+      id: 'proj_commerce',
+      name: 'CommerceSuite',
+      namespace: 'Commerce',
+      description: 'Shopping cart and validated checkout registration flows',
+      color: '#06b6d4',
+      references: ['proj_core'],
+      modules: [
+        {
+          id: 'mod_cart',
+          projectId: 'proj_commerce',
+          name: 'CartCalculator',
+          folder: 'Checkout',
+          kind: 'screen',
+          description: 'Reactive cart pricing & quantity invariant screen',
+          tags: ['commerce', 'cart'],
+          graph: cartPreset,
+          version: 1
+        },
+        {
+          id: 'mod_form',
+          projectId: 'proj_commerce',
+          name: 'ValidatedForm',
+          folder: 'Onboarding',
+          kind: 'screen',
+          description: 'Username & terms validated submission workflow',
+          tags: ['form', 'validation'],
+          graph: formPreset,
+          version: 1
+        }
+      ]
+    }
+  ];
+
+  const workflows: WorkflowLink[] = [
+    {
+      id: 'wf_1',
+      fromModuleId: 'mod_session',
+      fromPort: 'hasQuota',
+      toModuleId: 'mod_tasks',
+      toPort: 'AddTask',
+      kind: 'dependency',
+      label: 'Imports Session.hasQuota'
+    },
+    {
+      id: 'wf_2',
+      fromModuleId: 'mod_inventory',
+      fromPort: 'RestockSample',
+      toModuleId: 'mod_tasks',
+      toPort: 'AddTask',
+      kind: 'event',
+      label: 'Low Stock → Create Task'
+    },
+    {
+      id: 'wf_3',
+      fromModuleId: 'mod_cart',
+      fromPort: 'AddItem',
+      toModuleId: 'mod_form',
+      toPort: 'Submit',
+      kind: 'navigate',
+      label: 'Proceed to Checkout Form'
+    },
+    {
+      id: 'wf_4',
+      fromModuleId: 'mod_counter',
+      fromPort: 'count',
+      toModuleId: 'mod_inventory',
+      toPort: 'items',
+      kind: 'state_sync',
+      label: 'Shared Bound Contract'
+    }
+  ];
+
+  return {
+    id: 'sln_enterprise',
+    name: 'LeanUI Enterprise Suite',
+    version: '2.0.0',
+    activeModuleId: 'mod_counter',
+    projects,
+    workflows
+  };
+}
+
+/**
+ * Deterministically generate an enterprise-scale Solution with `targetModuleCount` (default 1,200)
+ * Views & ViewModels across 12 domain Projects + a 249-node Stress Graph module for live performance testing.
+ */
+export function generateLargeScaleSolution(targetModuleCount = 1200): LeanUISolution {
+  const domainSpecs: Array<{ name: string; ns: string; color: string; folders: string[] }> = [
+    { name: 'CoreDesignSystem', ns: 'Core', color: '#8b5cf6', folders: ['Atoms', 'Molecules', 'Layouts', 'Hooks'] },
+    { name: 'IdentityAuth', ns: 'Auth', color: '#3b82f6', folders: ['Login', 'SSO', 'Permissions', 'Sessions'] },
+    { name: 'BillingLedger', ns: 'Billing', color: '#10b981', folders: ['Invoices', 'Subscriptions', 'Tax', 'Payouts'] },
+    { name: 'OrderFulfillment', ns: 'Orders', color: '#06b6d4', folders: ['Queue', 'Shipping', 'Returns', 'Tracking'] },
+    { name: 'InventoryWMS', ns: 'WMS', color: '#f59e0b', folders: ['Bins', 'Receiving', 'Audits', 'Transfers'] },
+    { name: 'CustomerCRM', ns: 'CRM', color: '#ec4899', folders: ['Accounts', 'Contacts', 'Pipeline', 'Tickets'] },
+    { name: 'AnalyticsBI', ns: 'BI', color: '#0ea5e9', folders: ['Dashboards', 'Reports', 'Funnels', 'Alerts'] },
+    { name: 'WorkflowEngine', ns: 'Flow', color: '#a855f7', folders: ['Triggers', 'Approvals', 'Schedulers', 'Logs'] },
+    { name: 'CatalogPIM', ns: 'Catalog', color: '#14b8a6', folders: ['Products', 'Variants', 'Pricing', 'Media'] },
+    { name: 'ComplianceAudit', ns: 'Audit', color: '#f97316', folders: ['Policies', 'Proofs', 'Exports', 'Reviews'] },
+    { name: 'NotificationsHub', ns: 'Notify', color: '#6366f1', folders: ['Templates', 'Channels', 'Digests', 'Rules'] },
+    { name: 'AdminConsole', ns: 'Admin', color: '#ef4444', folders: ['Tenants', 'Flags', 'Quotas', 'Health'] }
+  ];
+
+  const kinds: ModuleKind[] = ['screen', 'viewmodel', 'component', 'workflow'];
+  const perProject = Math.max(1, Math.ceil(targetModuleCount / domainSpecs.length));
+  const projects: LeanUIProject[] = [];
+  const workflows: WorkflowLink[] = [];
+  let created = 0;
+
+  domainSpecs.forEach((spec, pIdx) => {
+    const projId = `proj_scale_${pIdx}`;
+    const modules: LeanUIModule[] = [];
+
+    // Put the flagship 249-node stress graph as module #1 in CoreDesignSystem
+    if (pIdx === 0) {
+      modules.push({
+        id: 'mod_stress_240',
+        projectId: projId,
+        name: 'StressGrid_240Nodes',
+        folder: 'Benchmarks',
+        kind: 'screen',
+        description: '249-node multi-cluster canvas benchmark for Frustum Culling, Zoom LOD & Minimap',
+        tags: ['benchmark', 'stress', 'lod'],
+        graph: buildStressTestGraph(8),
+        version: 1
+      });
+      created++;
+    }
+
+    while (modules.length < perProject && created < targetModuleCount) {
+      const mIdx = modules.length + 1;
+      const folder = spec.folders[mIdx % spec.folders.length];
+      const kind = kinds[mIdx % kinds.length];
+      const modName = `${spec.ns}${folder}${kind === 'viewmodel' ? 'VM' : kind === 'component' ? 'Widget' : kind === 'workflow' ? 'Flow' : 'View'}_${mIdx}`;
+      const modId = `mod_s_${pIdx}_${mIdx}`;
+      const cap = 10 + (mIdx % 90);
+
+      const graph: SpecGraph = {
+        title: modName,
+        nodes: [
+          { id: `${modId}_st`, category: 'viewmodel', kind: 'state', name: 'count', leanType: 'Nat', initValue: '0', x: 40, y: 40 },
+          { id: `${modId}_act`, category: 'viewmodel', kind: 'action', name: 'Advance', expr: `count = Math.min(${cap}, count + 1)`, x: 40, y: 195 },
+          { id: `${modId}_pred`, category: 'viewmodel', kind: 'predicate', name: 'isComplete', expr: `count >= ${cap}`, x: 330, y: 40 },
+          { id: `${modId}_inv`, category: 'viewmodel', kind: 'invariant', name: 'withinCap', expr: `count <= ${cap}`, x: 330, y: 195 },
+          { id: `${modId}_card`, category: 'view', kind: 'container', name: `${modName}Card`, tag: 'section', layout: 'col', styleVariant: 'card', x: 620, y: 95 },
+          { id: `${modId}_txt`, category: 'view', kind: 'text', name: 'StatusBadge', tag: 'badge', staticText: '0', prefixText: `${folder}: `, suffixText: ` / ${cap}`, x: 910, y: 40 },
+          { id: `${modId}_btn`, category: 'view', kind: 'button', name: 'AdvanceBtn', label: `Advance ${folder}`, variant: 'primary', x: 910, y: 195 }
+        ],
+        edges: [
+          { id: `${modId}_e1`, fromNode: `${modId}_st`, fromPort: 'val', toNode: `${modId}_pred`, toPort: 'in' },
+          { id: `${modId}_e2`, fromNode: `${modId}_st`, fromPort: 'val', toNode: `${modId}_inv`, toPort: 'check' },
+          { id: `${modId}_e3`, fromNode: `${modId}_act`, fromPort: 'effect', toNode: `${modId}_st`, toPort: 'mutate' },
+          { id: `${modId}_e4`, fromNode: `${modId}_card`, fromPort: 'children', toNode: `${modId}_txt`, toPort: 'parent' },
+          { id: `${modId}_e5`, fromNode: `${modId}_card`, fromPort: 'children', toNode: `${modId}_btn`, toPort: 'parent' },
+          { id: `${modId}_e6`, fromNode: `${modId}_st`, fromPort: 'val', toNode: `${modId}_txt`, toPort: 'text' },
+          { id: `${modId}_e7`, fromNode: `${modId}_pred`, fromPort: 'out', toNode: `${modId}_btn`, toPort: 'disabled' },
+          { id: `${modId}_e8`, fromNode: `${modId}_btn`, fromPort: 'onClick', toNode: `${modId}_act`, toPort: 'trigger' }
+        ]
+      };
+
+      modules.push({
+        id: modId,
+        projectId: projId,
+        name: modName,
+        folder,
+        kind,
+        tags: [spec.ns.toLowerCase(), folder.toLowerCase(), kind],
+        graph,
+        version: 1
+      });
+      created++;
+    }
+
+    projects.push({
+      id: projId,
+      name: spec.name,
+      namespace: spec.ns,
+      description: `${spec.name} domain (${modules.length} Views & ViewModels)`,
+      color: spec.color,
+      references: pIdx > 0 ? ['proj_scale_0'] : [],
+      modules
+    });
+  });
+
+  // Connect representative cross-project workflows between the 12 projects
+  for (let i = 1; i < projects.length; i++) {
+    const prevMod = projects[i - 1].modules[0];
+    const curMod = projects[i].modules[0];
+    if (prevMod && curMod) {
+      workflows.push({
+        id: `wf_scale_${i}`,
+        fromModuleId: prevMod.id,
+        fromPort: 'Advance',
+        toModuleId: curMod.id,
+        toPort: 'Advance',
+        kind: i % 3 === 0 ? 'navigate' : i % 3 === 1 ? 'event' : 'dependency',
+        label: `${projects[i - 1].namespace} → ${projects[i].namespace}`
+      });
+    }
+  }
+
+  return {
+    id: 'sln_scale_1200',
+    name: `Enterprise Scale (${created} Modules)`,
+    version: '2.0.0',
+    activeModuleId: 'mod_stress_240',
+    projects,
+    workflows
+  };
+}
+
+export function createNewProject(solution: LeanUISolution, rawName: string, color = '#3b82f6'): LeanUIProject {
+  const name = sanitizeIdent(rawName, `Project${solution.projects.length + 1}`);
+  const project: LeanUIProject = {
+    id: uid('proj'),
+    name,
+    namespace: name,
+    description: `${name} LeanUI project`,
+    color,
+    references: solution.projects[0] ? [solution.projects[0].id] : [],
+    modules: []
+  };
+  solution.projects.push(project);
+  return project;
+}
+
+export function createNewModule(
+  solution: LeanUISolution,
+  projectId: string,
+  rawName: string,
+  kind: ModuleKind = 'screen',
+  folder = 'Views'
+): LeanUIModule | null {
+  const proj = findProjectInSolution(solution, projectId);
+  if (!proj) return null;
+  const name = sanitizeIdent(rawName, `Module${proj.modules.length + 1}`);
+  const id = uid('mod');
+  const mod: LeanUIModule = {
+    id,
+    projectId: proj.id,
+    name,
+    folder: folder.trim() || 'Views',
+    kind,
+    tags: [kind, proj.namespace.toLowerCase()],
+    version: 1,
+    graph: {
+      title: name,
+      nodes: [
+        { id: uid('st'), category: 'viewmodel', kind: 'state', name: 'value', leanType: 'Nat', initValue: '0', x: 40, y: 50 },
+        { id: uid('act'), category: 'viewmodel', kind: 'action', name: 'Increment', expr: 'value = Math.min(10, value + 1)', x: 40, y: 205 },
+        { id: uid('inv'), category: 'viewmodel', kind: 'invariant', name: 'withinBound', expr: 'value <= 10', x: 330, y: 50 },
+        { id: uid('vw'), category: 'view', kind: 'container', name: `${name}Card`, tag: 'section', layout: 'col', styleVariant: 'card', x: 620, y: 90 },
+        { id: uid('txt'), category: 'view', kind: 'text', name: 'ValueText', tag: 'badge', staticText: '0', prefixText: `${name}: `, suffixText: '', x: 910, y: 40 },
+        { id: uid('btn'), category: 'view', kind: 'button', name: 'IncBtn', label: '+ Increment', variant: 'primary', x: 910, y: 195 }
+      ],
+      edges: []
+    }
+  };
+  const [st, act, inv, card, txt, btn] = mod.graph.nodes;
+  mod.graph.edges.push(
+    { id: uid('e'), fromNode: st.id, fromPort: 'val', toNode: inv.id, toPort: 'check' },
+    { id: uid('e'), fromNode: act.id, fromPort: 'effect', toNode: st.id, toPort: 'mutate' },
+    { id: uid('e'), fromNode: card.id, fromPort: 'children', toNode: txt.id, toPort: 'parent' },
+    { id: uid('e'), fromNode: card.id, fromPort: 'children', toNode: btn.id, toPort: 'parent' },
+    { id: uid('e'), fromNode: st.id, fromPort: 'val', toNode: txt.id, toPort: 'text' },
+    { id: uid('e'), fromNode: btn.id, fromPort: 'onClick', toNode: act.id, toPort: 'trigger' }
+  );
+  proj.modules.push(mod);
+  return mod;
+}
+
+export function deleteModuleFromSolution(solution: LeanUISolution, moduleId: string): boolean {
+  for (const proj of solution.projects) {
+    const idx = proj.modules.findIndex((m) => m.id === moduleId);
+    if (idx !== -1) {
+      proj.modules.splice(idx, 1);
+      solution.workflows = solution.workflows.filter((w) => w.fromModuleId !== moduleId && w.toModuleId !== moduleId);
+      if (solution.activeModuleId === moduleId) {
+        const next = getAllModules(solution)[0];
+        solution.activeModuleId = next ? next.module.id : '';
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+export function addWorkflowLink(solution: LeanUISolution, link: Omit<WorkflowLink, 'id'>): WorkflowLink {
+  const created: WorkflowLink = { id: uid('wf'), ...link };
+  solution.workflows.push(created);
+  return created;
+}
+
+export function removeWorkflowLink(solution: LeanUISolution, linkId: string): void {
+  solution.workflows = solution.workflows.filter((w) => w.id !== linkId);
+}
+
+/**
+ * Flatten a Solution hierarchy (`Project -> Folder -> Module`) into a linear array
+ * of currently visible rows for O(1) Virtual Scrolling of 1,000+ modules.
+ */
+export function flattenSolutionTree(
+  solution: LeanUISolution,
+  expandedIds: Set<string>,
+  filterQuery = '',
+  kindFilter: ModuleKind | 'all' = 'all'
+): SolutionTreeRow[] {
+  const q = filterQuery.trim().toLowerCase();
+  const isFiltering = q.length > 0 || kindFilter !== 'all';
+  const rows: SolutionTreeRow[] = [];
+
+  for (const proj of solution.projects) {
+    const matchingModules = proj.modules.filter((m) => {
+      if (kindFilter !== 'all' && m.kind !== kindFilter) return false;
+      if (!q) return true;
+      return (
+        m.name.toLowerCase().includes(q) ||
+        m.folder.toLowerCase().includes(q) ||
+        proj.name.toLowerCase().includes(q) ||
+        m.tags.some((t) => t.toLowerCase().includes(q))
+      );
+    });
+
+    if (isFiltering && matchingModules.length === 0) continue;
+
+    const projExpanded = isFiltering || expandedIds.has(proj.id);
+    rows.push({
+      id: proj.id,
+      rowType: 'project',
+      depth: 0,
+      label: proj.name,
+      projectId: proj.id,
+      color: proj.color,
+      count: matchingModules.length,
+      expanded: projExpanded
+    });
+
+    if (!projExpanded) continue;
+
+    // Group matching modules by folder
+    const byFolder = new Map<string, LeanUIModule[]>();
+    for (const m of matchingModules) {
+      const f = m.folder || 'Root';
+      const arr = byFolder.get(f) ?? [];
+      arr.push(m);
+      byFolder.set(f, arr);
+    }
+
+    for (const [folderName, mods] of byFolder.entries()) {
+      const folderId = `${proj.id}::folder::${folderName}`;
+      const folderExpanded = isFiltering || expandedIds.has(folderId);
+      rows.push({
+        id: folderId,
+        rowType: 'folder',
+        depth: 1,
+        label: folderName,
+        projectId: proj.id,
+        folderPath: folderName,
+        count: mods.length,
+        expanded: folderExpanded
+      });
+      if (!folderExpanded) continue;
+
+      for (const mod of mods) {
+        rows.push({
+          id: mod.id,
+          rowType: 'module',
+          depth: 2,
+          label: mod.name,
+          projectId: proj.id,
+          moduleId: mod.id,
+          kind: mod.kind,
+          tags: mod.tags,
+          nodeCount: mod.graph.nodes.length
+        });
+      }
+    }
+  }
+
+  return rows;
+}
+
+export function cloneSolution(solution: LeanUISolution): LeanUISolution {
+  return cloneGraph(solution);
+}

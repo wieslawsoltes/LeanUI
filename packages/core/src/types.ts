@@ -11,7 +11,8 @@ export type ViewModelNodeKind =
   | 'action'
   | 'invariant'
   | 'effect'
-  | 'subprogram';
+  | 'subprogram'
+  | 'module_ref';
 export type ViewNodeKind =
   | 'container'
   | 'conditional'
@@ -26,7 +27,7 @@ export type ViewNodeKind =
   | 'alert'
   | 'list'
   | 'table';
-export type OrganizationNodeKind = 'group';
+export type OrganizationNodeKind = 'group' | 'reroute' | 'portal_out' | 'portal_in';
 export type NodeKind = ViewModelNodeKind | ViewNodeKind | OrganizationNodeKind;
 
 export type ContainerTag = 'section' | 'div' | 'form' | 'main' | 'header' | 'footer' | 'article';
@@ -182,6 +183,16 @@ export interface SubProgramNode extends BaseNode {
   subGraph: SpecGraph;
 }
 
+export interface ModuleRefNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'module_ref';
+  targetModuleId: string;
+  targetProjectId?: string;
+  targetModuleName: string;
+  importedSymbol?: string;
+  leanType: LeanType;
+}
+
 /* Organization Layer Nodes */
 export interface GroupNode extends BaseNode {
   category: 'organization';
@@ -190,6 +201,26 @@ export interface GroupNode extends BaseNode {
   height: number;
   color: string;
   collapsed?: boolean;
+}
+
+export interface RerouteNode extends BaseNode {
+  category: 'organization';
+  kind: 'reroute';
+  portType?: PortType;
+}
+
+export interface PortalOutNode extends BaseNode {
+  category: 'organization';
+  kind: 'portal_out';
+  channel: string;
+  leanType: LeanType;
+}
+
+export interface PortalInNode extends BaseNode {
+  category: 'organization';
+  kind: 'portal_in';
+  channel: string;
+  leanType: LeanType;
 }
 
 /* View Layer Nodes */
@@ -302,7 +333,8 @@ export type ViewModelNode =
   | ActionNode
   | InvariantNode
   | EffectNode
-  | SubProgramNode;
+  | SubProgramNode
+  | ModuleRefNode;
 
 export type ViewNode =
   | ContainerNode
@@ -319,7 +351,7 @@ export type ViewNode =
   | ListViewNode
   | TableViewNode;
 
-export type OrganizationNode = GroupNode;
+export type OrganizationNode = GroupNode | RerouteNode | PortalOutNode | PortalInNode;
 
 export type GraphNode = ViewModelNode | ViewNode | OrganizationNode;
 
@@ -332,7 +364,11 @@ export type NodeByKindMap = {
   invariant: InvariantNode;
   effect: EffectNode;
   subprogram: SubProgramNode;
+  module_ref: ModuleRefNode;
   group: GroupNode;
+  reroute: RerouteNode;
+  portal_out: PortalOutNode;
+  portal_in: PortalInNode;
   container: ContainerNode;
   conditional: ConditionalNode;
   tabs: TabsNode;
@@ -407,4 +443,72 @@ export interface VerificationResult {
   invalidNodeIds: Set<string>;
   errorCount: number;
   warningCount: number;
+}
+
+/* Large-Scale Solution / Project / Module / Cross-Graph Workflow Types */
+export type ModuleKind = 'screen' | 'viewmodel' | 'component' | 'workflow';
+
+export interface ModuleContractPort {
+  name: string;
+  kind: 'state' | 'collection' | 'computed' | 'predicate' | 'action' | 'view';
+  portType: PortType;
+}
+
+export interface LeanUIModule {
+  id: string;
+  projectId: string;
+  name: string;
+  folder: string;
+  kind: ModuleKind;
+  description?: string;
+  tags: string[];
+  graph: SpecGraph;
+  version?: number;
+}
+
+export interface LeanUIProject {
+  id: string;
+  name: string;
+  namespace: string;
+  description: string;
+  color: string;
+  references: string[];
+  modules: LeanUIModule[];
+}
+
+export type WorkflowLinkKind = 'navigate' | 'event' | 'state_sync' | 'dependency';
+
+export interface WorkflowLink {
+  id: string;
+  fromModuleId: string;
+  fromPort: string;
+  toModuleId: string;
+  toPort: string;
+  kind: WorkflowLinkKind;
+  label: string;
+}
+
+export interface LeanUISolution {
+  id: string;
+  name: string;
+  version: string;
+  activeModuleId: string;
+  projects: LeanUIProject[];
+  workflows: WorkflowLink[];
+}
+
+export interface SolutionDiagnostic extends Diagnostic {
+  projectId?: string;
+  moduleId?: string;
+  moduleName?: string;
+}
+
+export interface SolutionVerificationResult {
+  diagnostics: SolutionDiagnostic[];
+  moduleResults: Map<string, VerificationResult>;
+  errorCount: number;
+  warningCount: number;
+  verifiedModuleCount: number;
+  totalModuleCount: number;
+  durationMs: number;
 }

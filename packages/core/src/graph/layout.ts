@@ -10,7 +10,8 @@ export function applyAutoLayout(nodes: GraphNode[]): void {
       ...getNodesByKind(nodes, 'predicate'),
       ...getNodesByKind(nodes, 'invariant'),
       ...getNodesByKind(nodes, 'effect'),
-      ...getNodesByKind(nodes, 'subprogram')
+      ...getNodesByKind(nodes, 'subprogram'),
+      ...getNodesByKind(nodes, 'module_ref')
     ],
     [
       ...getNodesByKind(nodes, 'container'),

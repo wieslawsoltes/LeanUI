@@ -8,18 +8,27 @@ import {
   applyActionToState,
   computeInitialStateMap,
   copySelection,
+  createDefaultSolution,
   createGroupForSelection,
+  createNewModule,
+  createNewProject,
   distributeNodes,
   duplicateSelection,
   evaluateFullEnv,
   exprToLogicGraph,
+  extractModuleExports,
   extractSelectionToSubProgram,
+  flattenSolutionTree,
+  generateLargeScaleSolution,
+  getAllModules,
   getCollectionSchemas,
   getNodePorts,
   instantiateTemplate,
   isPortCompatible,
   logicGraphToExpr,
-  pasteClipboard
+  pasteClipboard,
+  resolveEffectiveSource,
+  spliceRerouteOnEdge
 } from '../dist/index.js';
 
 test('ExprEngine parses, evaluates, typechecks, and transpiles to Lean 4', () => {
@@ -211,4 +220,36 @@ test('Multi-selection operations: duplicate, copy/paste, group, align, distribut
   const inst = instantiateTemplate(tpl, 200, 200, graph.nodes);
   assert.equal(inst.nodes.length, tpl.nodes.length);
   assert.equal(inst.edges.length, tpl.edges.length);
+});
+
+test('Large-scale Solution model handles 1,200 modules, virtual tree flattening, reroutes & portals', () => {
+  const sln = createDefaultSolution();
+  assert.equal(sln.projects.length, 4);
+  assert.ok(getAllModules(sln).length >= 6);
+  const newProj = createNewProject(sln, 'Analytics');
+  const newMod = createNewModule(sln, newProj.id, 'MetricsBoard', 'screen', 'KPI');
+  assert.ok(newMod);
+  assert.ok(extractModuleExports(newMod).length >= 2);
+
+  // 1,200-module scale benchmark generation & virtual tree flattening
+  const t0 = performance.now();
+  const big = generateLargeScaleSolution(1200);
+  const elapsed = performance.now() - t0;
+  assert.equal(getAllModules(big).length, 1200);
+  assert.ok(elapsed < 1500, `1,200-module generation should be fast, took ${elapsed.toFixed(1)}ms`);
+
+  const expanded = new Set(big.projects.map((p) => p.id));
+  const collapsedRows = flattenSolutionTree(big, expanded);
+  assert.ok(collapsedRows.length > 12 && collapsedRows.length < 100);
+  const searchRows = flattenSolutionTree(big, new Set(), 'StressGrid');
+  assert.ok(searchRows.some((r) => r.label === 'StressGrid_240Nodes'));
+
+  // Reroute splicing & transparent source resolution
+  const g = structuredClone(PRESETS.counter);
+  const textEdge = g.edges.find((e) => e.toNode === 'vw_count' && e.toPort === 'text');
+  assert.ok(textEdge);
+  const reroute = spliceRerouteOnEdge(g, textEdge.id, 400, 150);
+  assert.ok(reroute);
+  const resolved = resolveEffectiveSource(g, 'vw_count', 'text');
+  assert.equal(resolved?.id, 'st_count');
 });

@@ -33,6 +33,44 @@ export function getViewChildren(
     .sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
+/**
+ * Resolve the effective upstream source node for an input port, transparently
+ * traversing `reroute` waypoint chains and `portal_in` -> matching `portal_out` channels.
+ */
+export function resolveEffectiveSource(
+  graph: Pick<SpecGraph, 'nodes' | 'edges'>,
+  nodeId: string,
+  portId: string,
+  maxDepth = 12
+): GraphNode | null {
+  let curNodeId = nodeId;
+  let curPortId = portId;
+  const visited = new Set<string>();
+
+  for (let i = 0; i < maxDepth; i++) {
+    const edge = getIncomingEdge(graph.edges, curNodeId, curPortId);
+    if (!edge) return null;
+    const src = getNodeById(graph.nodes, edge.fromNode);
+    if (!src || visited.has(src.id)) return null;
+    visited.add(src.id);
+
+    if (src.kind === 'reroute') {
+      curNodeId = src.id;
+      curPortId = 'in';
+      continue;
+    }
+    if (src.kind === 'portal_in') {
+      const portalOut = graph.nodes.find((n) => n.kind === 'portal_out' && n.channel === src.channel);
+      if (!portalOut) return null;
+      curNodeId = portalOut.id;
+      curPortId = 'in';
+      continue;
+    }
+    return src;
+  }
+  return null;
+}
+
 export function getRootViews(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Array<ViewNode | SubProgramNode> {
   const hasParent = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   const views = graph.nodes.filter((n): n is ViewNode => n.category === 'view');
