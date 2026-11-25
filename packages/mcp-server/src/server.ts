@@ -1,26 +1,33 @@
 import { resolve } from 'node:path';
 import {
+  DATA_PROVIDER_META,
   PRESETS,
   PRESET_LIST,
   applyLayoutMode,
   cloneGraph,
   clonePreset,
   computeCausalTrace,
+  computeInitialStateMap,
   computeWcagContrastX10,
   createDefaultNode,
   createDefaultSolution,
+  evaluateFullEnv,
+  fetchDataSourceRows,
   findPortDef,
   formatContrastRatio,
   generateLargeScaleSolution,
   getNodeById,
   getNodePorts,
+  getNodesByKind,
   isPortCompatible,
   uid,
+  validateForeignKeys,
   type GraphNode,
   type LayoutMode,
   type NodeKind,
   type PresetKey,
   type ProofRuleKind,
+  type RuntimeRecord,
   type SpecGraph
 } from '@leanui/core';
 import { generateLeanSpec, generateReactTsx, generateStandaloneHtml } from '@leanui/codegen';
@@ -56,6 +63,8 @@ const ALL_NODE_KINDS: NodeKind[] = [
   'effect',
   'subprogram',
   'module_ref',
+  'datasource',
+  'data_query',
   'style',
   'resource',
   'group',
@@ -101,7 +110,17 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
       properties: {
         preset: {
           type: 'string',
-          enum: ['counter', 'cart', 'form', 'tasks', 'inventory', 'design_system'],
+          enum: [
+            'counter',
+            'cart',
+            'form',
+            'tasks',
+            'inventory',
+            'design_system',
+            'hacker_news',
+            'access_crm',
+            'firebase_board'
+          ],
           description: 'Preset key to load into the active workspace'
         }
       },
@@ -137,7 +156,7 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'add_node',
-    description: 'Add any of the 39 LeanUI node kinds (ViewModel, Design/WCAG Style, i18n Resource, ProofRule, View, Organization) to the active graph.',
+    description: 'Add any of the 41 LeanUI node kinds (ViewModel, Data Source/Query, Design/WCAG Style, i18n Resource, ProofRule, View, Organization) to the active graph.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -297,6 +316,23 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
         scaleModules: { type: 'number', description: 'Optional module count (e.g. 200 or 1200) to generate & incrementally verify' }
       }
     }
+  },
+  {
+    name: 'list_data_providers',
+    description: 'List all 9 LeanUI Data Source providers (REST, GraphQL, WebSocket, Hacker News API, Firebase RTDB, Cloud Firestore, MS Access Table, SQL Database, Local CSV/JSON File) and their capabilities.',
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'query_data_source',
+    description: 'Inspect/execute a DataSource or DataQuery node in the active graph (or a preset), including MS Access INNER/LEFT JOINs, WHERE filters, aggregates, FK checks, and optional live HTTP fetch.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nodeName: { type: 'string', description: 'Name or ID of a datasource or data_query node (optional — defaults to all data nodes)' },
+        preset: { type: 'string', description: 'Optional preset key to query instead of the active workspace graph' },
+        fetchLive: { type: 'boolean', description: 'When true, executes a live network fetch for online data sources (default: false)' }
+      }
+    }
   }
 ];
 
@@ -309,8 +345,8 @@ export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
   },
   {
     uri: 'leanui://node-kinds',
-    name: 'LeanUI 39 Node Kinds & Typed Port Schemas',
-    description: 'Complete list of all ViewModel, Design, View, and Organization node kinds with port signatures.',
+    name: 'LeanUI 41 Node Kinds & Typed Port Schemas',
+    description: 'Complete list of all ViewModel, Data Source/Query, Design, View, and Organization node kinds with port signatures.',
     mimeType: 'application/json'
   },
   {
@@ -331,7 +367,7 @@ export const LEANUI_MCP_RESOURCE_TEMPLATES: McpResourceTemplate[] = [
   {
     uriTemplate: 'leanui://preset/{key}',
     name: 'Preset SpecGraph JSON',
-    description: 'Full SpecGraph JSON for a built-in preset (counter, cart, form, tasks, inventory, design_system).',
+    description: 'Full SpecGraph JSON for a built-in preset (counter, cart, form, tasks, inventory, design_system, hacker_news, access_crm, firebase_board).',
     mimeType: 'application/json'
   },
   {
@@ -752,6 +788,75 @@ export class LeanUIMcpServer {
           warningCount: res.warningCount,
           durationMs: res.durationMs,
           diagnostics: res.diagnostics.slice(0, 30)
+        });
+      }
+
+      case 'list_data_providers': {
+        return toolJsonResult({
+          providerCount: Object.keys(DATA_PROVIDER_META).length,
+          providers: Object.entries(DATA_PROVIDER_META).map(([provider, meta]) => ({
+            provider,
+            ...meta
+          }))
+        });
+      }
+
+      case 'query_data_source': {
+        const target = this.resolveTargetGraph(args.preset);
+        const stateMap = computeInitialStateMap(target);
+        const dsNodes = getNodesByKind(target.nodes, 'datasource');
+        const dqNodes = getNodesByKind(target.nodes, 'data_query');
+        const filterName = typeof args.nodeName === 'string' && args.nodeName.trim() ? args.nodeName.trim() : null;
+        const fetchLive = Boolean(args.fetchLive);
+
+        if (fetchLive) {
+          for (const ds of dsNodes) {
+            if (!filterName || ds.name === filterName || ds.id === filterName) {
+              const fetched = await fetchDataSourceRows(ds);
+              stateMap[ds.name] = fetched.rows;
+            }
+          }
+        }
+
+        const env = evaluateFullEnv(target, stateMap);
+        const allFkViolations = validateForeignKeys(target, stateMap);
+        const sources = dsNodes
+          .filter((d) => !filterName || d.name === filterName || d.id === filterName)
+          .map((ds) => {
+            const rows = Array.isArray(stateMap[ds.name]) ? (stateMap[ds.name] as RuntimeRecord[]) : [];
+            const fkViolations = allFkViolations.filter((v) => v.sourceName === ds.name);
+            return {
+              id: ds.id,
+              name: ds.name,
+              provider: ds.provider,
+              endpoint: ds.endpoint,
+              itemName: ds.itemName,
+              firebaseCollection: ds.firebaseCollection,
+              rowCount: rows.length,
+              fkViolations,
+              sampleRows: rows.slice(0, 10)
+            };
+          });
+
+        const queries = dqNodes
+          .filter((q) => !filterName || q.name === filterName || q.id === filterName)
+          .map((q) => {
+            const qRows = Array.isArray(env[q.name]) ? (env[q.name] as RuntimeRecord[]) : [];
+            return {
+              id: q.id,
+              name: q.name,
+              joinType: q.joinType ?? 'none',
+              whereExpr: q.whereExpr,
+              rowCount: Number(env[`${q.name}_count`] ?? qRows.length),
+              sum: Number(env[`${q.name}_sum`] ?? 0),
+              sampleRows: qRows.slice(0, 10)
+            };
+          });
+
+        return toolJsonResult({
+          title: target.title,
+          sources,
+          queries
         });
       }
 

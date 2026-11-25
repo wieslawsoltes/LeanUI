@@ -1,3 +1,4 @@
+import { coerceRowsToSchema, executeDataQuery } from '../data/index.js';
 import { ExprEngine } from '../expr/index.js';
 import type {
   ActionNode,
@@ -26,6 +27,13 @@ export function computeInitialStateMap(graph: Pick<SpecGraph, 'nodes'>): Runtime
       });
       return normalized;
     });
+  });
+  getNodesByKind(graph.nodes, 'datasource').forEach((ds) => {
+    const rows = coerceRowsToSchema(cloneGraph(ds.seedRows ?? []), ds.schema);
+    map[ds.name] = rows;
+    map[`${ds.name}_count`] = rows.length;
+    map[`${ds.name}_loading`] = false;
+    map[`${ds.name}_error`] = '';
   });
   return map;
 }
@@ -100,6 +108,15 @@ export function evaluateFullEnv(
 ): RuntimeStateMap {
   const env: RuntimeStateMap = { ...baseState };
   const schemas = getCollectionSchemas(graph.nodes);
+
+  // Sync live metadata fields for every DataSource
+  getNodesByKind(graph.nodes, 'datasource').forEach((ds) => {
+    const rows = Array.isArray(env[ds.name]) ? (env[ds.name] as RuntimeRecord[]) : [];
+    env[`${ds.name}_count`] = rows.length;
+    if (env[`${ds.name}_loading`] === undefined) env[`${ds.name}_loading`] = false;
+    if (env[`${ds.name}_error`] === undefined) env[`${ds.name}_error`] = '';
+  });
+
   const { ordered } = getDerivedEvaluationOrder(graph);
 
   ordered.forEach((node) => {
@@ -111,6 +128,29 @@ export function evaluateFullEnv(
     } catch {
       env[node.name] = coerceInitValue('', targetType) as RuntimePrimitive;
     }
+  });
+
+  // Evaluate declarative DataQuery nodes (filter / join / sort / limit / aggregate)
+  getNodesByKind(graph.nodes, 'data_query').forEach((dq) => {
+    const srcEdge = getIncomingEdge(graph.edges, dq.id, 'source');
+    const srcNode = srcEdge ? getNodeById(graph.nodes, srcEdge.fromNode) : null;
+    const primaryRows =
+      srcNode && Array.isArray(env[srcNode.name]) ? (env[srcNode.name] as RuntimeRecord[]) : [];
+
+    const joinEdge = getIncomingEdge(graph.edges, dq.id, 'joinWith');
+    const joinNode = joinEdge ? getNodeById(graph.nodes, joinEdge.fromNode) : null;
+    const joinRows =
+      joinNode && Array.isArray(env[joinNode.name]) ? (env[joinNode.name] as RuntimeRecord[]) : [];
+
+    const filterEdge = getIncomingEdge(graph.edges, dq.id, 'filter');
+    const filterNode = filterEdge ? getNodeById(graph.nodes, filterEdge.fromNode) : null;
+    const filterVal =
+      filterNode && !Array.isArray(env[filterNode.name]) ? (env[filterNode.name] as RuntimePrimitive) : undefined;
+
+    const res = executeDataQuery(dq, primaryRows, joinRows, env, filterVal);
+    env[dq.name] = res.rows;
+    env[`${dq.name}_count`] = res.count;
+    env[`${dq.name}_sum`] = res.sum;
   });
 
   return env;
@@ -138,6 +178,7 @@ export function applyActionToState(
   const schemas = getCollectionSchemas(graph.nodes);
   const stateByName = new Map(getNodesByKind(graph.nodes, 'state').map((n) => [n.name, n]));
   const collByName = new Map(getNodesByKind(graph.nodes, 'collection').map((c) => [c.name, c]));
+  const dsByName = new Map(getNodesByKind(graph.nodes, 'datasource').map((d) => [d.name, d]));
 
   try {
     const assignments = ExprEngine.parseActionAssignments(actionNode.expr);
@@ -152,6 +193,14 @@ export function applyActionToState(
       if (coll) {
         const rawVal = ExprEngine.evaluate(ast, env, schemas);
         next[field] = Array.isArray(rawVal) ? cloneGraph(rawVal as RuntimeRecord[]) : [];
+        return;
+      }
+      const ds = dsByName.get(field);
+      if (ds) {
+        const rawVal = ExprEngine.evaluate(ast, env, schemas);
+        const rows = Array.isArray(rawVal) ? coerceRowsToSchema(cloneGraph(rawVal as RuntimeRecord[]), ds.schema) : [];
+        next[field] = rows;
+        next[`${field}_count`] = rows.length;
       }
     });
   } catch {

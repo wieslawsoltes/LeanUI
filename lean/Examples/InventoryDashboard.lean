@@ -9,7 +9,7 @@ open LeanUI
 
 namespace InventoryDashboard
 
-/-! ## Typed Collection Item Structures -/
+/-! ## Typed Collection & DataSource Record Structures -/
 structure InventoryItem where
   name : String
   stock : Nat

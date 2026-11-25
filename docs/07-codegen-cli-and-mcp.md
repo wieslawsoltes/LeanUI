@@ -74,20 +74,22 @@ LeanUI ships a full **MCP (`2025-03-26`) server** enabling AI coding agents (Ant
 }
 ```
 
-### All 18 MCP Tools
+### All 20 MCP Tools
 
 | Category | Tool Name | Description |
 | :--- | :--- | :--- |
-| **Presets & Workspace** | `list_presets` | List all verified LeanUI preset keys, titles, and node/edge counts. |
-| | `load_preset` | Load a built-in preset into the active MCP workspace graph. |
+| **Presets & Workspace** | `list_presets` | List all 9 verified LeanUI preset keys, titles, and node/edge counts. |
+| | `load_preset` | Load a built-in preset (`counter`, `cart`, `form`, `tasks`, `inventory`, `design_system`, `hacker_news`, `access_crm`, `firebase_board`) into the active MCP workspace graph. |
 | | `get_workspace_graph` | Read the current workspace `SpecGraph` JSON. |
 | | `set_workspace_graph` | Replace the workspace graph (used by Studio `↑ Push Graph` sync). |
 | | `create_spec_graph` | Create a fresh empty `SpecGraph` with a given namespace title. |
-| **Graph Construction** | `add_node` | Add any of the 39 typed node kinds with custom properties & coordinates. |
+| **Graph Construction** | `add_node` | Add any of the 41 typed node kinds with custom properties & coordinates. |
 | | `update_node` | Patch properties of an existing node by ID. |
 | | `delete_node` | Delete a node and its incident edges. |
 | | `connect_ports` | Connect two typed ports with compatibility validation. |
 | | `disconnect_edge` | Remove a wire by edge ID. |
+| **Data Sources & Queries** | `list_data_providers` | List all 9 supported Data Source providers (Online, Firebase Realtime, MS Access / SQL, Local Files) and their capabilities. |
+| | `query_data_source` | Execute/inspect `datasource` & `data_query` nodes (including MS Access JOINs, WHERE filters, FK validation, and optional live HTTP fetch). |
 | **Layout & Wiring** | `apply_layout` | Run one of the 5 automatic layout algorithms (`layered`, `hierarchical`, `grouped`, `tree`, `grid`). |
 | | `trace_wiring` | Compute upstream & downstream causal wiring cone for specified node IDs. |
 | **Verification & Proofs** | `verify_graph` | Run the instant `@leanui/verifier` static & bounded invariant checker. |
@@ -95,7 +97,7 @@ LeanUI ships a full **MCP (`2025-03-26`) server** enabling AI coding agents (Ant
 | | `add_proof_rule` | Add a user-defined `proof_rule` (Hoare triple, View constraint, or Reachability theorem). |
 | | `check_wcag_contrast` | Compute exact WCAG contrast ratio (`x10`) and AA/AAA pass status for any foreground/background hex pair. |
 | | `verify_solution` | Run incremental multi-project Solution verification across all modules & contracts. |
-| **Code Generation** | `generate_code` | Generate `lean`, `html`, `tsx`, or `all` targets from the active workspace graph. |
+| **Code Generation** | `generate_code` | Generate `lean`, `lean_standalone`, `html`, or `tsx` targets from the active workspace graph. |
 
 ### MCP Resources, URI Templates & Prompts
 

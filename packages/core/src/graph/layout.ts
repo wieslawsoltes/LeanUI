@@ -53,9 +53,10 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
     inEdges.get(dst.id)!.push(src.id);
   }
 
-  // Assign base architectural layer floor so Design/State/Logic/View never invert
+  // Assign base architectural layer floor so Design/Data/State/Logic/View never invert
   const minLayerFor = (n: GraphNode): number => {
-    if (n.category === 'design') return 0;
+    if (n.category === 'design' || n.kind === 'datasource') return 0;
+    if (n.kind === 'data_query') return 1;
     if (n.kind === 'state' || n.kind === 'collection' || n.kind === 'action' || n.kind === 'module_ref') return 0;
     if (n.category === 'viewmodel') return 1;
     if (CONTAINER_VIEW_KINDS.has(n.kind)) return 2;
@@ -140,10 +141,11 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
 /** 2. Architectural Swimlanes Layout: Design/Resources -> State/Actions -> Logic/ProofRules -> Containers -> Leaf Views */
 function layoutHierarchicalSwimlanes(nodes: GraphNode[]): void {
   const cols: GraphNode[][] = [
-    [...getNodesByKind(nodes, 'style'), ...getNodesByKind(nodes, 'resource')],
+    [...getNodesByKind(nodes, 'style'), ...getNodesByKind(nodes, 'resource'), ...getNodesByKind(nodes, 'datasource')],
     [
       ...getNodesByKind(nodes, 'state'),
       ...getNodesByKind(nodes, 'collection'),
+      ...getNodesByKind(nodes, 'data_query'),
       ...getNodesByKind(nodes, 'action'),
       ...getNodesByKind(nodes, 'module_ref')
     ],
@@ -200,7 +202,14 @@ function layoutViewTree(nodes: GraphNode[], edges: GraphEdge[]): void {
 
   // Place ViewModel & Design nodes neatly on the left side-car columns aligned with their targets
   const leftNodes = nodes.filter((n) => !placed.has(n.id) && n.kind !== 'group');
-  const col0 = leftNodes.filter((n) => n.category === 'design' || n.kind === 'state' || n.kind === 'collection' || n.kind === 'action');
+  const col0 = leftNodes.filter(
+    (n) =>
+      n.category === 'design' ||
+      n.kind === 'datasource' ||
+      n.kind === 'state' ||
+      n.kind === 'collection' ||
+      n.kind === 'action'
+  );
   const col0Set = new Set(col0.map((n) => n.id));
   const col1 = leftNodes.filter((n) => !col0Set.has(n.id));
 
@@ -238,6 +247,12 @@ function layoutAutoGroupedSwimlanes(nodes: GraphNode[]): void {
   layoutHierarchicalSwimlanes(nodes);
 
   const buckets: Array<{ id: string; name: string; color: string; members: GraphNode[] }> = [
+    {
+      id: 'grp_auto_data',
+      name: 'Data Sources & Queries',
+      color: '#0ea5e9',
+      members: nodes.filter((n) => n.category === 'data')
+    },
     {
       id: 'grp_auto_design',
       name: 'Design System & Resources',

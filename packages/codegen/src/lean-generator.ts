@@ -4,6 +4,7 @@ import {
   computeWcagContrastX10,
   getCollectionSchemas,
   getDerivedEvaluationOrder,
+  getEffectiveQuerySchema,
   getIncomingEdge,
   getNodeById,
   getNodesByKind,
@@ -14,7 +15,9 @@ import {
   resolveResourceValue,
   sanitizeIdent,
   toPascalCase,
+  type CollectionFieldDef,
   type CollectionNode,
+  type DataSourceNode,
   type LeanType,
   type SpecGraph,
   type SubProgramNode,
@@ -100,6 +103,52 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`abbrev ResourceBundleValid (requiredLocales : List String) (entries : List ResourceEntrySpec) (usedKeys : List String) : Prop :=`);
   lines.push(`  entries.all (fun e => nonEmptyStr e.key && requiredLocales.all e.hasLocale) = true ∧`);
   lines.push(`  usedKeys.all (fun k => entries.any (fun e => e.key == k)) = true`);
+  lines.push(``);
+  lines.push(`structure DataSourceSpec where`);
+  lines.push(`  name       : String`);
+  lines.push(`  provider   : String`);
+  lines.push(`  endpoint   : String`);
+  lines.push(`  primaryKey : String`);
+  lines.push(`  columns    : List String`);
+  lines.push(`  deriving Repr, BEq`);
+  lines.push(``);
+  lines.push(`def DataSourceSpec.isValid (ds : DataSourceSpec) : Bool :=`);
+  lines.push(`  nonEmptyStr ds.name &&`);
+  lines.push(`  nonEmptyStr ds.provider &&`);
+  lines.push(`  nonEmptyStr ds.endpoint &&`);
+  lines.push(`  !ds.columns.isEmpty &&`);
+  lines.push(`  (ds.primaryKey == "" || ds.columns.any (fun c => c == ds.primaryKey))`);
+  lines.push(``);
+  lines.push(`abbrev DataSourcesValid (sources : List DataSourceSpec) : Prop :=`);
+  lines.push(`  sources.all DataSourceSpec.isValid = true`);
+  lines.push(``);
+  lines.push(`structure ForeignKeyCheckSpec where`);
+  lines.push(`  sourceName  : String`);
+  lines.push(`  fieldName   : String`);
+  lines.push(`  targetName  : String`);
+  lines.push(`  targetField : String`);
+  lines.push(`  childKeys   : List String`);
+  lines.push(`  parentKeys  : List String`);
+  lines.push(`  deriving Repr, BEq`);
+  lines.push(``);
+  lines.push(`def ForeignKeyCheckSpec.isValid (fk : ForeignKeyCheckSpec) : Bool :=`);
+  lines.push(`  fk.childKeys.all (fun k => fk.parentKeys.any (fun p => p == k))`);
+  lines.push(``);
+  lines.push(`abbrev ForeignKeysValid (fks : List ForeignKeyCheckSpec) : Prop :=`);
+  lines.push(`  fks.all ForeignKeyCheckSpec.isValid = true`);
+  lines.push(``);
+  lines.push(`structure DataQuerySpec where`);
+  lines.push(`  name          : String`);
+  lines.push(`  sourceColumns : List String`);
+  lines.push(`  usedColumns   : List String`);
+  lines.push(`  deriving Repr, BEq`);
+  lines.push(``);
+  lines.push(`def DataQuerySpec.isValid (q : DataQuerySpec) : Bool :=`);
+  lines.push(`  nonEmptyStr q.name &&`);
+  lines.push(`  q.usedColumns.all (fun c => q.sourceColumns.any (fun s => s == c))`);
+  lines.push(``);
+  lines.push(`abbrev DataQueriesValid (queries : List DataQuerySpec) : Prop :=`);
+  lines.push(`  queries.all DataQuerySpec.isValid = true`);
   lines.push(``);
   lines.push(`mutual`);
   lines.push(`  def VNode.wellFormed {S A : Type} (s : S) : VNode S A → Prop`);
@@ -189,7 +238,10 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(``);
 }
 
-function emitCollectionRowLean(col: CollectionNode, row: Record<string, unknown>): string {
+function emitCollectionRowLean(
+  col: { schema: readonly CollectionFieldDef[] },
+  row: Record<string, unknown>
+): string {
   const fields = col.schema.map((f) => {
     const coerced = coerceInitValue(row[f.name], f.type);
     return `${sanitizeIdent(f.name)} := ${leanLiteral(coerced, f.type)}`;
@@ -206,6 +258,9 @@ function emitModuleBody(
 
   const states = getNodesByKind(graph.nodes, 'state');
   const collections = getNodesByKind(graph.nodes, 'collection');
+  const dataSources = getNodesByKind(graph.nodes, 'datasource');
+  const dataQueries = getNodesByKind(graph.nodes, 'data_query');
+  const allListSources: Array<CollectionNode | DataSourceNode> = [...collections, ...dataSources];
   const { ordered: derivedNodes } = getDerivedEvaluationOrder(graph);
   const actions = getNodesByKind(graph.nodes, 'action');
   const invariants = getNodesByKind(graph.nodes, 'invariant');
@@ -221,13 +276,13 @@ function emitModuleBody(
 
   const collectionSchemas = getCollectionSchemas(graph.nodes);
   const stateNames = new Set(states.map((s) => s.name));
-  const collectionNames = new Set(collections.map((c) => c.name));
+  const collectionNames = new Set(allListSources.map((c) => c.name));
   const computedNames = new Set(derivedNodes.map((c) => c.name));
   const symbolTypes: Record<string, LeanType | 'List'> = {};
   states.forEach((s) => {
     symbolTypes[s.name] = s.leanType;
   });
-  collections.forEach((c) => {
+  allListSources.forEach((c) => {
     symbolTypes[c.name] = 'List';
   });
   derivedNodes.forEach((d) => {
@@ -260,10 +315,10 @@ function emitModuleBody(
   selects.forEach((n) => registerSetter(n.id, 'value'));
   toggles.forEach((n) => registerSetter(n.id, 'checked'));
 
-  // Emit item structures for Collections
-  if (collections.length > 0) {
-    lines.push(`/-! ## Typed Collection Item Structures -/`);
-    collections.forEach((col) => {
+  // Emit item structures for Collections & DataSources
+  if (allListSources.length > 0) {
+    lines.push(`/-! ## Typed Collection & DataSource Record Structures -/`);
+    allListSources.forEach((col) => {
       const itemType = toPascalCase(col.itemName || `${col.name}Item`);
       lines.push(`structure ${itemType} where`);
       if (col.schema.length === 0) {
@@ -280,13 +335,13 @@ function emitModuleBody(
 
   lines.push(`/-! ## ViewModel State Structure -/`);
   lines.push(`structure ViewModel where`);
-  if (states.length === 0 && collections.length === 0) {
+  if (states.length === 0 && allListSources.length === 0) {
     lines.push(`  unit : Unit := ()`);
   } else {
     states.forEach((s) => {
       lines.push(`  ${sanitizeIdent(s.name)} : ${s.leanType}`);
     });
-    collections.forEach((col) => {
+    allListSources.forEach((col) => {
       const itemType = toPascalCase(col.itemName || `${col.name}Item`);
       lines.push(`  ${sanitizeIdent(col.name)} : List ${itemType}`);
     });
@@ -295,7 +350,7 @@ function emitModuleBody(
   lines.push(``);
 
   lines.push(`def initState : ViewModel := {`);
-  if (states.length === 0 && collections.length === 0) {
+  if (states.length === 0 && allListSources.length === 0) {
     lines.push(`  unit := ()`);
   } else {
     const initFieldLines: string[] = [];
@@ -303,8 +358,9 @@ function emitModuleBody(
       const val = coerceInitValue(s.initValue, s.leanType);
       initFieldLines.push(`  ${sanitizeIdent(s.name)} := ${leanLiteral(val, s.leanType)}`);
     });
-    collections.forEach((col) => {
-      const rowsLean = (col.initialRows || []).map((r) => emitCollectionRowLean(col, r));
+    allListSources.forEach((col) => {
+      const rawRows = col.kind === 'datasource' ? col.seedRows || [] : col.initialRows || [];
+      const rowsLean = rawRows.map((r) => emitCollectionRowLean(col, r));
       const listLit = rowsLean.length ? `[\n    ${rowsLean.join(',\n    ')}\n  ]` : `[]`;
       initFieldLines.push(`  ${sanitizeIdent(col.name)} := ${listLit}`);
     });
@@ -498,6 +554,9 @@ function emitModuleBody(
       ...(usesPropOr ? ['Classical.or_iff_not_imp_left'] : [])
     ];
     lines.push(`  cases a <;> simp [${stepUnfolds.join(', ')}] at h ⊢`);
+    if (invariants.length > 1) {
+      lines.push(`  all_goals repeat' apply And.intro`);
+    }
     const tactics = ['simp_all', 'omega'];
     if (usesListFilter) tactics.push('(exact List.length_filter_le _ _)');
     if (minMaxLemmas.length > 0) {
@@ -706,9 +765,13 @@ function emitModuleBody(
     }
     if (node.kind === 'list') {
       const edge = getIncomingEdge(graph.edges, node.id, 'items');
-      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      let src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      if (src && src.kind === 'data_query') {
+        const qEdge = getIncomingEdge(graph.edges, src.id, 'source');
+        src = qEdge ? getNodeById(graph.nodes, qEdge.fromNode) : null;
+      }
       let itemsFn = `(fun _ => [])`;
-      if (src && src.kind === 'collection') {
+      if (src && (src.kind === 'collection' || src.kind === 'datasource')) {
         const firstField = src.schema[0]?.name ? sanitizeIdent(src.schema[0].name) : null;
         itemsFn = firstField
           ? `(fun s => s.${sanitizeIdent(src.name)}.map (fun item => toString item.${firstField}))`
@@ -718,10 +781,14 @@ function emitModuleBody(
     }
     if (node.kind === 'table') {
       const edge = getIncomingEdge(graph.edges, node.id, 'rows');
-      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      let src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      if (src && src.kind === 'data_query') {
+        const qEdge = getIncomingEdge(graph.edges, src.id, 'source');
+        src = qEdge ? getNodeById(graph.nodes, qEdge.fromNode) : null;
+      }
       const headers = `[${(node.columns || []).map((c) => JSON.stringify(c.header)).join(', ')}]`;
       let rowsFn = `(fun _ => [])`;
-      if (src && src.kind === 'collection') {
+      if (src && (src.kind === 'collection' || src.kind === 'datasource')) {
         const fieldSet = new Set(src.schema.map((f) => f.name));
         const cells = (node.columns || []).map((c) => (fieldSet.has(c.key) ? `toString item.${sanitizeIdent(c.key)}` : `""`));
         rowsFn = `(fun s => s.${sanitizeIdent(src.name)}.map (fun item => [${cells.join(', ')}]))`;
@@ -842,6 +909,76 @@ function emitModuleBody(
     lines.push(`]`);
     lines.push(``);
     lines.push(`theorem resources_resolved : ResourceBundleValid requiredLocales resourceEntries usedResourceKeys := by`);
+    lines.push(`  decide`);
+    lines.push(``);
+  }
+
+  // Formally Verified Data Sources, MS Access / SQL Foreign Keys & Declarative Data Queries
+  if (dataSources.length > 0) {
+    lines.push(`/-! ## Formally Verified Data Sources (REST, Firebase, MS Access, SQL, Local Files) -/`);
+    lines.push(`def dataSources : List DataSourceSpec := [`);
+    lines.push(
+      dataSources
+        .map((ds) => {
+          const cols = `[${ds.schema.map((f) => JSON.stringify(f.name)).join(', ')}]`;
+          const ep = (ds.endpoint || ds.firebaseCollection || ds.name).trim();
+          return `  { name := ${JSON.stringify(ds.name)}, provider := ${JSON.stringify(ds.provider)}, endpoint := ${JSON.stringify(ep)}, primaryKey := ${JSON.stringify(ds.primaryKeyField || '')}, columns := ${cols} }`;
+        })
+        .join(',\n')
+    );
+    lines.push(`]`);
+    lines.push(``);
+    lines.push(`theorem data_sources_valid : DataSourcesValid dataSources := by`);
+    lines.push(`  decide`);
+    lines.push(``);
+
+    const fkSpecs: string[] = [];
+    for (const ds of dataSources) {
+      for (const f of ds.schema) {
+        if (!f.foreignKey || !f.foreignKey.targetSource || !f.foreignKey.targetField) continue;
+        const targetNode = allListSources.find((x) => x.name === f.foreignKey!.targetSource);
+        const childRows = ds.seedRows || [];
+        const parentRows = targetNode
+          ? targetNode.kind === 'datasource'
+            ? targetNode.seedRows || []
+            : targetNode.initialRows || []
+          : [];
+        const childKeys = childRows.map((r) => JSON.stringify(String(r[f.name] ?? ''))).join(', ');
+        const parentKeys = parentRows.map((r) => JSON.stringify(String(r[f.foreignKey!.targetField] ?? ''))).join(', ');
+        fkSpecs.push(
+          `  { sourceName := ${JSON.stringify(ds.name)}, fieldName := ${JSON.stringify(f.name)}, targetName := ${JSON.stringify(f.foreignKey.targetSource)}, targetField := ${JSON.stringify(f.foreignKey.targetField)}, childKeys := [${childKeys}], parentKeys := [${parentKeys}] }`
+        );
+      }
+    }
+    if (fkSpecs.length > 0) {
+      lines.push(`/-! ## Relational Foreign-Key Referential Integrity Proof -/`);
+      lines.push(`def foreignKeyChecks : List ForeignKeyCheckSpec := [`);
+      lines.push(fkSpecs.join(',\n'));
+      lines.push(`]`);
+      lines.push(``);
+      lines.push(`theorem foreign_keys_valid : ForeignKeysValid foreignKeyChecks := by`);
+      lines.push(`  decide`);
+      lines.push(``);
+    }
+  }
+
+  if (dataQueries.length > 0) {
+    lines.push(`/-! ## Formally Verified Declarative Data Queries (Filter, Join & Sort Columns) -/`);
+    lines.push(`def dataQueries : List DataQuerySpec := [`);
+    lines.push(
+      dataQueries
+        .map((dq) => {
+          const effCols = getEffectiveQuerySchema(graph, dq).map((f) => f.name);
+          const usedCols = [dq.sortBy, dq.searchField, dq.aggregateField].filter(
+            (c): c is string => Boolean(c && c.trim())
+          );
+          return `  { name := ${JSON.stringify(dq.name)}, sourceColumns := [${effCols.map((c) => JSON.stringify(c)).join(', ')}], usedColumns := [${usedCols.map((c) => JSON.stringify(c)).join(', ')}] }`;
+        })
+        .join(',\n')
+    );
+    lines.push(`]`);
+    lines.push(``);
+    lines.push(`theorem data_queries_valid : DataQueriesValid dataQueries := by`);
     lines.push(`  decide`);
     lines.push(``);
   }

@@ -9,6 +9,7 @@ import {
   formatContrastRatio,
   getCollectionSchemas,
   getDerivedEvaluationOrder,
+  getEffectiveQuerySchema,
   getIncomingEdge,
   getNodeById,
   getNodesByKind,
@@ -16,6 +17,7 @@ import {
   isPortCompatible,
   isValidHexColor,
   toPascalCase,
+  validateForeignKeys,
   type Diagnostic,
   type LeanType,
   type RuntimeStateMap,
@@ -62,6 +64,8 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
 
   const states = getNodesByKind(graph.nodes, 'state');
   const collections = getNodesByKind(graph.nodes, 'collection');
+  const dataSources = getNodesByKind(graph.nodes, 'datasource');
+  const dataQueries = getNodesByKind(graph.nodes, 'data_query');
   const computeds = getNodesByKind(graph.nodes, 'computed');
   const predicates = getNodesByKind(graph.nodes, 'predicate');
   const actions = getNodesByKind(graph.nodes, 'action');
@@ -87,7 +91,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
   const vmSymbolCounts = new Map<string, number>();
   const symbolTypes: Record<string, LeanType | 'List'> = {};
 
-  const vmDeclNodes = [...states, ...collections, ...computeds, ...predicates];
+  const vmDeclNodes = [...states, ...collections, ...dataSources, ...dataQueries, ...computeds, ...predicates];
   vmDeclNodes.forEach((n) => {
     const name = (n.name || '').trim();
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
@@ -100,7 +104,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
       invalidNodeIds.add(n.id);
     }
     vmSymbolCounts.set(name, (vmSymbolCounts.get(name) || 0) + 1);
-    if (n.kind === 'collection') {
+    if (n.kind === 'collection' || n.kind === 'datasource' || n.kind === 'data_query') {
       symbolTypes[name] = 'List';
     } else if (n.kind === 'predicate') {
       symbolTypes[name] = 'Bool';
@@ -291,20 +295,26 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     }
   });
 
-  // Table column schema validation
+  // Table column schema validation (supports Collection, DataSource & joined DataQuery!)
   tables.forEach((tbl) => {
     const edge = getIncomingEdge(graph.edges, tbl.id, 'rows');
     if (!edge) return;
     const src = getNodeById(graph.nodes, edge.fromNode);
-    if (src && src.kind === 'collection') {
-      const fieldSet = new Set(src.schema.map((f) => f.name));
+    let fieldNames: string[] | null = null;
+    if (src && (src.kind === 'collection' || src.kind === 'datasource')) {
+      fieldNames = src.schema.map((f) => f.name);
+    } else if (src && src.kind === 'data_query') {
+      fieldNames = getEffectiveQuerySchema(graph, src).map((f) => f.name);
+    }
+    if (src && fieldNames) {
+      const fieldSet = new Set(fieldNames);
       tbl.columns.forEach((col) => {
         if (!fieldSet.has(col.key)) {
           diagnostics.push({
             severity: 'warning',
             code: 'TABLE001',
             nodeId: tbl.id,
-            message: `Table '${tbl.name}' references column '${col.key}' not present in Collection '${src.name}' schema`
+            message: `Table '${tbl.name}' references column '${col.key}' not present in '${src.name}' schema`
           });
         }
       });
@@ -426,7 +436,10 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
   });
 
   const stateByName = new Map(states.map((s) => [s.name, s]));
-  const collectionByName = new Map(collections.map((c) => [c.name, c]));
+  const collectionByName = new Map<string, { name: string }>([
+    ...collections.map((c) => [c.name, c] as const),
+    ...dataSources.map((d) => [d.name, d] as const)
+  ]);
   actions.forEach((a) => {
     try {
       const assigns = ExprEngine.parseActionAssignments(a.expr);
@@ -843,6 +856,198 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     }
   });
 
+  // 6g. Formally Verified Data Sources (Schemas, Endpoints, Primary Keys & MS Access/SQL Foreign Key Integrity)
+  const listTableSchemas = new Map<string, Set<string>>();
+  collections.forEach((c) => listTableSchemas.set(c.name, new Set(c.schema.map((f) => f.name))));
+  dataSources.forEach((ds) => listTableSchemas.set(ds.name, new Set(ds.schema.map((f) => f.name))));
+
+  dataSources.forEach((ds) => {
+    if (!ds.schema.length) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DATA001',
+        nodeId: ds.id,
+        message: `DataSource '${ds.name}' must define at least one typed schema field`
+      });
+      invalidNodeIds.add(ds.id);
+    }
+    const seenFields = new Set<string>();
+    ds.schema.forEach((f) => {
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(f.name)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DATA001',
+          nodeId: ds.id,
+          message: `DataSource '${ds.name}' has invalid field identifier '${f.name}'`
+        });
+        invalidNodeIds.add(ds.id);
+      }
+      if (seenFields.has(f.name)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DATA001',
+          nodeId: ds.id,
+          message: `DataSource '${ds.name}' has duplicate field '${f.name}'`
+        });
+        invalidNodeIds.add(ds.id);
+      }
+      seenFields.add(f.name);
+
+      // Relational Foreign Key schema reference check
+      if (f.foreignKey && (f.foreignKey.targetSource || f.foreignKey.targetField)) {
+        const targetFields = listTableSchemas.get(f.foreignKey.targetSource);
+        if (!targetFields || !targetFields.has(f.foreignKey.targetField)) {
+          diagnostics.push({
+            severity: 'error',
+            code: 'DATA004',
+            nodeId: ds.id,
+            message: `Foreign Key '${ds.name}.${f.name}' references missing target '${f.foreignKey.targetSource}.${f.foreignKey.targetField}'`
+          });
+          invalidNodeIds.add(ds.id);
+        }
+      }
+    });
+
+    const ep = (ds.endpoint || '').trim();
+    if (ds.provider === 'rest' || ds.provider === 'graphql' || ds.provider === 'hacker_news') {
+      if (!/^https?:\/\/.+/i.test(ep)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DATA002',
+          nodeId: ds.id,
+          message: `theorem data_sources_valid failed: Online DataSource '${ds.name}' (${ds.provider}) requires a valid http(s):// endpoint URL`
+        });
+        invalidNodeIds.add(ds.id);
+      }
+    } else if (ds.provider === 'websocket') {
+      if (!/^wss?:\/\/.+/i.test(ep)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DATA002',
+          nodeId: ds.id,
+          message: `DataSource '${ds.name}' (websocket) requires a valid ws:// or wss:// endpoint URL`
+        });
+        invalidNodeIds.add(ds.id);
+      }
+    } else if (ds.provider === 'firebase_rtdb' || ds.provider === 'firestore') {
+      if (!ep && !(ds.firebaseCollection || '').trim()) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DATA002',
+          nodeId: ds.id,
+          message: `Firebase DataSource '${ds.name}' requires an endpoint URL or collection path`
+        });
+        invalidNodeIds.add(ds.id);
+      }
+    } else if (!ep) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DATA002',
+        nodeId: ds.id,
+        message: `DataSource '${ds.name}' (${ds.provider}) requires a non-empty table or file path`
+      });
+      invalidNodeIds.add(ds.id);
+    }
+
+    if (ds.primaryKeyField && !seenFields.has(ds.primaryKeyField)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DATA003',
+        nodeId: ds.id,
+        message: `DataSource '${ds.name}' primaryKeyField '${ds.primaryKeyField}' is not present in schema`
+      });
+      invalidNodeIds.add(ds.id);
+    }
+  });
+
+  // Referential integrity check on initial/seed rows across all Foreign Keys
+  const fkViolations = validateForeignKeys(graph, initState);
+  fkViolations.slice(0, 6).forEach((v) => {
+    const ds = dataSources.find((d) => d.name === v.sourceName);
+    diagnostics.push({
+      severity: 'error',
+      code: 'DATA004',
+      nodeId: ds?.id ?? null,
+      message: `theorem foreign_keys_valid failed: ${v.sourceName}[${v.rowIndex}].${v.fieldName}=${v.badValue} not found in ${v.targetSource}.${v.targetField}`
+    });
+    if (ds) invalidNodeIds.add(ds.id);
+  });
+
+  // 6h. Formally Verified Declarative Data Queries (WHERE, JOIN, ORDER BY, AGGREGATE)
+  dataQueries.forEach((dq) => {
+    const effSchema = getEffectiveQuerySchema(graph, dq);
+    const effFieldSet = new Set(effSchema.map((f) => f.name));
+    const effSymbolTypes: Record<string, LeanType | 'List'> = { ...symbolTypes };
+    effSchema.forEach((f) => {
+      effSymbolTypes[f.name] = f.type;
+    });
+
+    if (effSchema.length > 0) {
+      if (dq.sortBy && dq.sortBy.trim() && !effFieldSet.has(dq.sortBy.trim())) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DATA005',
+          nodeId: dq.id,
+          message: `theorem data_queries_valid failed: DataQuery '${dq.name}' sortBy column '${dq.sortBy}' not found in source schema`
+        });
+        invalidNodeIds.add(dq.id);
+      }
+      if (dq.searchField && dq.searchField.trim() && !effFieldSet.has(dq.searchField.trim())) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DATA005',
+          nodeId: dq.id,
+          message: `theorem data_queries_valid failed: DataQuery '${dq.name}' searchField '${dq.searchField}' not found in source schema`
+        });
+        invalidNodeIds.add(dq.id);
+      }
+      if (dq.aggregateField && dq.aggregateField.trim() && !effFieldSet.has(dq.aggregateField.trim())) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DATA005',
+          nodeId: dq.id,
+          message: `theorem data_queries_valid failed: DataQuery '${dq.name}' aggregateField '${dq.aggregateField}' not found in source schema`
+        });
+        invalidNodeIds.add(dq.id);
+      }
+    }
+
+    const where = (dq.whereExpr || '').trim();
+    if (where && where !== 'true') {
+      try {
+        const ast = ExprEngine.parse(where);
+        const errs: string[] = [];
+        const inferred = ExprEngine.inferType(ast, effSymbolTypes, errs, collectionSchemas);
+        errs.forEach((msg) => {
+          diagnostics.push({
+            severity: 'error',
+            code: 'DATA005',
+            nodeId: dq.id,
+            message: `in DataQuery '${dq.name}' WHERE clause: ${msg}`
+          });
+          invalidNodeIds.add(dq.id);
+        });
+        if (inferred !== 'Bool' && inferred !== 'Unknown') {
+          diagnostics.push({
+            severity: 'error',
+            code: 'DATA005',
+            nodeId: dq.id,
+            message: `in DataQuery '${dq.name}': WHERE expression must yield Bool, got '${inferred}'`
+          });
+          invalidNodeIds.add(dq.id);
+        }
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DATA005',
+          nodeId: dq.id,
+          message: `parse error in DataQuery '${dq.name}' WHERE: ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(dq.id);
+      }
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -862,6 +1067,8 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
   if (errorCount === 0) {
     const extras: string[] = [];
     if (collections.length) extras.push(`${collections.length} Collection`);
+    if (dataSources.length) extras.push(`${dataSources.length} DataSource`);
+    if (dataQueries.length) extras.push(`${dataQueries.length} DataQuery`);
     if (predicates.length) extras.push(`${predicates.length} Predicate`);
     if (proofRules.length) extras.push(`${proofRules.length} ProofRule`);
     if (styles.length) extras.push(`${styles.length} Style`);

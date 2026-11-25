@@ -107,7 +107,7 @@ export function TaskManager(): React.JSX.Element {
         <label className="field-row"><span>Priority</span><select value={state.priority} onChange={(e) => dispatch({ type: "setPriority", value: e.target.value })}><option value="High">High</option><option value="Normal">Normal</option><option value="Low">Low</option></select></label>
         {Boolean(env.cannotAdd) && <div className="alert-box alert-info"><strong>Title Required</strong><p>Enter at least 2 characters to enable + Add Task.</p></div>}
         <button type="button" className="btn btn-primary" disabled={Boolean(env.cannotAdd)} onClick={() => dispatch({ type: "AddTask" })}>+ Add Task</button>
-        <ul className="data-list">{state.tasks.map((item, idx) => <li key={idx}>{"{title} — [{priority}]".replace(/\{(\w+)\}/g, (_, k) => String((item as Record<string, unknown>)[k] ?? ''))}</li>)}</ul>
+        <ul className="data-list">{env.tasks.map((item, idx) => <li key={idx}>{"{title} — [{priority}]".replace(/\{(\w+)\}/g, (_, k) => String((item as Record<string, unknown>)[k] ?? ''))}</li>)}</ul>
         <button type="button" className="btn btn-danger" onClick={() => dispatch({ type: "ClearTasks" })}>Clear All</button>
       </section>
       <div className={allHold ? 'inv-bar' : 'inv-bar violated'}>

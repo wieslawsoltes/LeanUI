@@ -471,6 +471,8 @@
 .node-module_ref { --node-accent: #6d28d9; }
 .node-style { --node-accent: #e11d48; }
 .node-resource { --node-accent: #0f766e; }
+.node-datasource { --node-accent: #f97316; }
+.node-data_query { --node-accent: #0284c7; }
 .node-portal_out,
 .node-portal_in { --node-accent: #0f766e; }
 

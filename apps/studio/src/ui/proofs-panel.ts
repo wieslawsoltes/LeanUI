@@ -16,6 +16,9 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
   const proofRules = getNodesByKind(state.nodes, 'proof_rule');
   const styles = getNodesByKind(state.nodes, 'style');
   const resources = getNodesByKind(state.nodes, 'resource');
+  const dataSources = getNodesByKind(state.nodes, 'datasource');
+  const dataQueries = getNodesByKind(state.nodes, 'data_query');
+  const hasForeignKeys = dataSources.some((ds) => ds.schema.some((f) => Boolean(f.foreignKey?.targetSource)));
   const errorDiags = state.diagnostics.filter((d) => d.severity === 'error');
   const leanProved = state.leanProof.status === 'proved' && state.leanProof.lastProvedCode === state.generatedLean;
   const leanFailed = state.leanProof.status === 'failed';
@@ -85,6 +88,27 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
       formula: `ResourceBundleValid locales entries usedKeys`,
       ok: !hasErrorCode(['RES']),
       visible: resources.length > 0
+    },
+    {
+      name: 'data_sources_valid',
+      scope: 'Data Source Schemas, Endpoints & Primary Keys',
+      formula: `DataSourcesValid dataSources`,
+      ok: !hasErrorCode(['DATA001', 'DATA002', 'DATA003']),
+      visible: dataSources.length > 0
+    },
+    {
+      name: 'foreign_keys_valid',
+      scope: 'MS Access / SQL Foreign Key Referential Integrity',
+      formula: `ForeignKeysValid foreignKeyChecks`,
+      ok: !hasErrorCode(['DATA004']),
+      visible: hasForeignKeys
+    },
+    {
+      name: 'data_queries_valid',
+      scope: 'Declarative Query Columns & Join Schema Soundness',
+      formula: `DataQueriesValid dataQueries`,
+      ok: !hasErrorCode(['DATA005']),
+      visible: dataQueries.length > 0
     }
   ];
 

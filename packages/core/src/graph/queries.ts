@@ -161,6 +161,9 @@ export function getCollectionSchemas(nodes: readonly GraphNode[]): Record<string
   getNodesByKind(nodes, 'collection').forEach((c) => {
     map[c.name] = { itemName: c.itemName, schema: c.schema };
   });
+  getNodesByKind(nodes, 'datasource').forEach((ds) => {
+    map[ds.name] = { itemName: ds.itemName, schema: ds.schema };
+  });
   return map;
 }
 
@@ -171,6 +174,12 @@ export function getSymbolTypeMap(nodes: readonly GraphNode[]): Record<string, Le
   });
   getNodesByKind(nodes, 'collection').forEach((c) => {
     map[c.name] = 'List';
+  });
+  getNodesByKind(nodes, 'datasource').forEach((ds) => {
+    map[ds.name] = 'List';
+  });
+  getNodesByKind(nodes, 'data_query').forEach((dq) => {
+    map[dq.name] = 'List';
   });
   getNodesByKind(nodes, 'computed').forEach((c) => {
     map[c.name] = c.leanType;

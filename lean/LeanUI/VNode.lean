@@ -99,4 +99,52 @@ abbrev ResourceBundleValid (requiredLocales : List String) (entries : List Resou
   entries.all (fun e => nonEmptyStr e.key && requiredLocales.all e.hasLocale) = true ∧
   usedKeys.all (fun k => entries.any (fun e => e.key == k)) = true
 
+/-! ## Formally Verified Data Sources, Foreign Key Integrity & Declarative Queries -/
+
+structure DataSourceSpec where
+  name       : String
+  provider   : String
+  endpoint   : String
+  primaryKey : String
+  columns    : List String
+  deriving Repr, BEq
+
+def DataSourceSpec.isValid (ds : DataSourceSpec) : Bool :=
+  nonEmptyStr ds.name &&
+  nonEmptyStr ds.provider &&
+  nonEmptyStr ds.endpoint &&
+  !ds.columns.isEmpty &&
+  (ds.primaryKey == "" || ds.columns.any (fun c => c == ds.primaryKey))
+
+abbrev DataSourcesValid (sources : List DataSourceSpec) : Prop :=
+  sources.all DataSourceSpec.isValid = true
+
+structure ForeignKeyCheckSpec where
+  sourceName  : String
+  fieldName   : String
+  targetName  : String
+  targetField : String
+  childKeys   : List String
+  parentKeys  : List String
+  deriving Repr, BEq
+
+def ForeignKeyCheckSpec.isValid (fk : ForeignKeyCheckSpec) : Bool :=
+  fk.childKeys.all (fun k => fk.parentKeys.any (fun p => p == k))
+
+abbrev ForeignKeysValid (fks : List ForeignKeyCheckSpec) : Prop :=
+  fks.all ForeignKeyCheckSpec.isValid = true
+
+structure DataQuerySpec where
+  name          : String
+  sourceColumns : List String
+  usedColumns   : List String
+  deriving Repr, BEq
+
+def DataQuerySpec.isValid (q : DataQuerySpec) : Bool :=
+  nonEmptyStr q.name &&
+  q.usedColumns.all (fun c => q.sourceColumns.any (fun s => s == c))
+
+abbrev DataQueriesValid (queries : List DataQuerySpec) : Prop :=
+  queries.all DataQuerySpec.isValid = true
+
 end LeanUI

@@ -21,7 +21,7 @@ Click **`λ Prove`** in the topbar (or inside the **`✓ Proofs`** panel) to run
 
 ---
 
-## All 8 Built-In Lean 4 Theorems
+## All 11 Built-In Lean 4 Theorems
 
 Every generated Lean 4 specification emits a formal MVU model (`structure ViewModel`, `def initState`, `inductive Action`, `def update`, `def Invariant`, `def rootView`) together with machine-checked theorems:
 
@@ -35,6 +35,9 @@ Every generated Lean 4 specification emits a formal MVU model (`structure ViewMo
 | `update_deterministic` | Reducer Determinism | `∀ s a s₁ s₂, update s a = s₁ → update s a = s₂ → s₁ = s₂` |
 | `styles_wcag_aa` *(when `style` nodes exist)* | Design System Contrast Proof | `StyleBindingsValid styleSheet usedStyleTokens` (proves every style token meets WCAG AA luminance contrast & every bound view token exists) |
 | `resources_resolved` *(when `resource` nodes exist)* | i18n Resource Coverage Proof | `ResourceBundleValid locales entries usedKeys` (proves every locale defines every key & every view `resourceKey` resolves) |
+| `data_sources_valid` *(when `datasource` nodes exist)* | Data Source Schema & Endpoint Proof | `DataSourcesValid dataSources` (proves non-empty schemas, unique fields, valid online endpoints, and defined primary keys) |
+| `foreign_keys_valid` *(when FKs exist)* | Relational Foreign Key Integrity Proof | `ForeignKeysValid foreignKeyChecks` (proves every MS Access / SQL foreign key references an existing table & column and every seed record satisfies referential integrity) |
+| `data_queries_valid` *(when `data_query` nodes exist)* | Declarative Query Schema Proof | `DataQueriesValid dataQueries` (proves every wired `data_query` has a valid primary source, join keys, and schema-resolved sort/search/aggregate fields) |
 
 ---
 

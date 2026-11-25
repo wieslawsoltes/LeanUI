@@ -2,7 +2,7 @@ export type LeanType = 'Nat' | 'Int' | 'String' | 'Bool';
 export type InferredType = LeanType | 'List' | 'Unknown';
 export type PortType = LeanType | 'List' | 'Effect' | 'Event' | 'VNode' | 'AnyValue' | 'Display' | 'Style' | 'Resource';
 
-export type NodeCategory = 'viewmodel' | 'view' | 'organization' | 'design';
+export type NodeCategory = 'viewmodel' | 'view' | 'organization' | 'design' | 'data';
 export type ViewModelNodeKind =
   | 'state'
   | 'collection'
@@ -14,6 +14,7 @@ export type ViewModelNodeKind =
   | 'effect'
   | 'subprogram'
   | 'module_ref';
+export type DataNodeKind = 'datasource' | 'data_query';
 export type DesignNodeKind = 'style' | 'resource';
 export type ViewNodeKind =
   | 'container'
@@ -40,7 +41,24 @@ export type ViewNodeKind =
   | 'avatar'
   | 'divider';
 export type OrganizationNodeKind = 'group' | 'reroute' | 'portal_out' | 'portal_in';
-export type NodeKind = ViewModelNodeKind | DesignNodeKind | ViewNodeKind | OrganizationNodeKind;
+export type NodeKind = ViewModelNodeKind | DataNodeKind | DesignNodeKind | ViewNodeKind | OrganizationNodeKind;
+
+export type DataSourceProvider =
+  | 'rest'
+  | 'graphql'
+  | 'hacker_news'
+  | 'firebase_rtdb'
+  | 'firestore'
+  | 'ms_access'
+  | 'sql_db'
+  | 'local_file'
+  | 'websocket';
+
+export type DataFileFormat = 'json' | 'csv' | 'tsv' | 'ndjson';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type DataAuthMode = 'none' | 'bearer' | 'apiKey';
+export type HackerNewsFeed = 'top' | 'new' | 'best' | 'ask' | 'show';
+export type DataJoinType = 'none' | 'inner' | 'left';
 
 export type LayoutMode = 'layered' | 'hierarchical' | 'tree' | 'grid' | 'grouped';
 export type WireRoutingMode = 'bezier' | 'orthogonal' | 'straight';
@@ -59,6 +77,20 @@ export type EffectKind = 'log' | 'notify' | 'persist';
 export interface CollectionFieldDef {
   name: string;
   type: LeanType;
+}
+
+export interface DataForeignKeyRef {
+  targetSource: string;
+  targetField: string;
+}
+
+export interface DataFieldDef extends CollectionFieldDef {
+  sourceKey?: string;
+  primaryKey?: boolean;
+  autoIncrement?: boolean;
+  required?: boolean;
+  defaultValue?: string;
+  foreignKey?: DataForeignKeyRef;
 }
 
 export interface TableColumnDef {
@@ -223,6 +255,50 @@ export interface ResourceBundleNode extends BaseNode {
   kind: 'resource';
   locales: string[];
   entries: ResourceEntry[];
+}
+
+/* Formally Verified Data Sources & Relational Query Layer */
+export interface DataSourceNode extends BaseNode {
+  category: 'data';
+  kind: 'datasource';
+  provider: DataSourceProvider;
+  itemName: string;
+  endpoint: string;
+  method?: HttpMethod;
+  headers?: Record<string, string>;
+  authMode?: DataAuthMode;
+  authToken?: string;
+  responsePath?: string;
+  graphqlQuery?: string;
+  hnFeed?: HackerNewsFeed;
+  firebaseProjectId?: string;
+  firebaseCollection?: string;
+  realtimeSync?: boolean;
+  securityRule?: string;
+  fileFormat?: DataFileFormat;
+  primaryKeyField?: string;
+  refreshIntervalSec?: number;
+  limit?: number;
+  autoLoad?: boolean;
+  persistLocally?: boolean;
+  schema: DataFieldDef[];
+  seedRows: RuntimeRecord[];
+}
+
+export interface DataQueryNode extends BaseNode {
+  category: 'data';
+  kind: 'data_query';
+  itemName: string;
+  whereExpr: string;
+  searchField?: string;
+  joinType?: DataJoinType;
+  joinLocalKey?: string;
+  joinForeignKey?: string;
+  joinPrefix?: string;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
+  limit?: number;
+  aggregateField?: string;
 }
 
 export interface EffectNode extends BaseNode {
@@ -483,6 +559,7 @@ export type ViewModelNode =
   | ModuleRefNode;
 
 export type DesignNode = StyleTokenNode | ResourceBundleNode;
+export type DataNode = DataSourceNode | DataQueryNode;
 
 export type ViewNode =
   | ContainerNode
@@ -511,7 +588,7 @@ export type ViewNode =
 
 export type OrganizationNode = GroupNode | RerouteNode | PortalOutNode | PortalInNode;
 
-export type GraphNode = ViewModelNode | DesignNode | ViewNode | OrganizationNode;
+export type GraphNode = ViewModelNode | DataNode | DesignNode | ViewNode | OrganizationNode;
 
 export type NodeByKindMap = {
   state: StateNode;
@@ -524,6 +601,8 @@ export type NodeByKindMap = {
   effect: EffectNode;
   subprogram: SubProgramNode;
   module_ref: ModuleRefNode;
+  datasource: DataSourceNode;
+  data_query: DataQueryNode;
   style: StyleTokenNode;
   resource: ResourceBundleNode;
   group: GroupNode;
@@ -582,7 +661,16 @@ export interface SpecGraph {
   edges: GraphEdge[];
 }
 
-export type PresetKey = 'counter' | 'cart' | 'form' | 'tasks' | 'inventory' | 'design_system';
+export type PresetKey =
+  | 'counter'
+  | 'cart'
+  | 'form'
+  | 'tasks'
+  | 'inventory'
+  | 'design_system'
+  | 'hacker_news'
+  | 'access_crm'
+  | 'firebase_board';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

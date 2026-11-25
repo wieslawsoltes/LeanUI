@@ -150,6 +150,47 @@ export function getNodePorts(node: GraphNode): NodePorts {
         outputs: [{ id: 'res', label: `res : Resource`, portType: 'Resource', color: '#2dd4bf' }]
       };
 
+    /* Data Source & Relational Query Layer (REST, Firebase, MS Access, SQL, Local Files) */
+    case 'datasource':
+      return {
+        inputs: [
+          { id: 'refresh', label: 'refresh', portType: 'Event', accepts: ['Event'], color: '#f59e0b' },
+          { id: 'mutate', label: 'mutate', portType: 'Effect', accepts: ['Effect'], color: '#f59e0b' },
+          {
+            id: 'param',
+            label: 'param : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#0ea5e9'
+          }
+        ],
+        outputs: [
+          { id: 'rows', label: 'rows : List', portType: 'List', color: '#0ea5e9' },
+          { id: 'count', label: 'count : Nat', portType: 'Nat', color: '#3b82f6' },
+          { id: 'loading', label: 'loading : Bool', portType: 'Bool', color: '#ec4899' },
+          { id: 'error', label: 'error : String', portType: 'String', color: '#f43f5e' }
+        ]
+      };
+    case 'data_query':
+      return {
+        inputs: [
+          { id: 'source', label: 'source : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' },
+          { id: 'joinWith', label: 'join : List', portType: 'List', accepts: ['List'], color: '#0284c7' },
+          {
+            id: 'filter',
+            label: 'filter : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#8b5cf6'
+          }
+        ],
+        outputs: [
+          { id: 'rows', label: 'rows : List', portType: 'List', color: '#0ea5e9' },
+          { id: 'count', label: 'count : Nat', portType: 'Nat', color: '#3b82f6' },
+          { id: 'sum', label: 'sum : Nat', portType: 'Nat', color: '#10b981' }
+        ]
+      };
+
     /* Organization & Routing Layer */
     case 'group':
       return { inputs: [], outputs: [] };

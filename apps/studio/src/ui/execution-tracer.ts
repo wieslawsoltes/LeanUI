@@ -79,7 +79,11 @@ export function computeExecutionPathTrace(args: {
   };
 
   const diffByField = new Map(diff.map((d) => [d.field, d]));
-  const states = [...getNodesByKind(nodes, 'state'), ...getNodesByKind(nodes, 'collection')];
+  const states = [
+    ...getNodesByKind(nodes, 'state'),
+    ...getNodesByKind(nodes, 'collection'),
+    ...getNodesByKind(nodes, 'datasource')
+  ];
   const stateByName = new Map(states.map((s) => [s.name, s]));
 
   // 1. Trigger UI Node & Action Node
@@ -137,17 +141,22 @@ export function computeExecutionPathTrace(args: {
     });
   }
 
-  // 3. Re-evaluated Computed & Predicate Nodes (wired from touched states or referencing modified state names)
+  // 3. Re-evaluated Computed, DataQuery & Predicate Nodes (wired from touched states or referencing modified state names)
   const touchedComputedIds = new Set<string>();
-  const derivedNodes = [...getNodesByKind(nodes, 'computed'), ...getNodesByKind(nodes, 'predicate')];
+  const derivedNodes = [
+    ...getNodesByKind(nodes, 'computed'),
+    ...getNodesByKind(nodes, 'predicate'),
+    ...getNodesByKind(nodes, 'data_query')
+  ];
   derivedNodes.forEach((dn) => {
     const incomingFromState = edges.some((e) => e.toNode === dn.id && touchedStateIds.has(e.fromNode));
+    const exprText = dn.kind === 'data_query' ? dn.whereExpr || '' : dn.expr || '';
     const refsField =
       step === 0 ||
       incomingFromState ||
-      [...diffByField.keys()].some((f) => new RegExp(`\\b${f}\\b`).test(dn.expr || ''));
+      [...diffByField.keys()].some((f) => new RegExp(`\\b${f}\\b`).test(exprText));
     if (refsField) {
-      pushStep(dn, 'computed', dn.expr || dn.kind, fmtShort(computed[dn.name]), 'ok');
+      pushStep(dn, 'computed', exprText || dn.kind, fmtShort(computed[dn.name]), 'ok');
       touchedComputedIds.add(dn.id);
     }
   });

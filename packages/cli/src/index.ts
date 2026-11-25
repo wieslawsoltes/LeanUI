@@ -41,7 +41,7 @@ function parseArgs(argv: string[]) {
 
 Usage:
   leanui --all [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--verify-lean]
-  leanui --preset <counter|cart|form> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>]
+  leanui --preset <counter|cart|form|tasks|inventory|design_system|hacker_news|access_crm|firebase_board> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>]
   leanui --input <spec.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>]
   leanui --all --check
   leanui --verify-lean [--lean-project <dir>]

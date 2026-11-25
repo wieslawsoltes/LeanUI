@@ -40,7 +40,7 @@ LeanUI Studio is organized into three clean industrial layers:
 
 1. **Compact 44px Top Command Bar**:
    - **Left**: Brand mark + editable active module namespace (`LeanUI / BoundedCounter`).
-   - **Center**: Specification Preset selector, `+ Node` menu (all 39 node kinds), `Templates`, `⌘K` Command & Module Search Palette, `↶ / ↷` Undo/Redo, Auto-Layout selector (`DAG Layered`, `Swimlanes`, `Auto-Grouped`, `View Tree`, `Compact Grid`) + `Layout`, Docking Layout Preset (`IDE Default`, `Graph Focus`, `Design & UI`, `Proofs & Code`), and `Export ▾` (Solution JSON, Module JSON, Lakefile, `.lean`, `.html`, `.tsx`).
+   - **Center**: Specification Preset selector (9 verified presets), `+ Node` menu (all 41 node kinds), `Templates`, `⌘K` Command & Module Search Palette, `↶ / ↷` Undo/Redo, Auto-Layout selector (`DAG Layered`, `Swimlanes`, `Auto-Grouped`, `View Tree`, `Compact Grid`) + `Layout`, Docking Layout Preset (`IDE Default`, `Graph Focus`, `Design & UI`, `Proofs & Code`), and `Export ▾` (Solution JSON, Module JSON, Lakefile, `.lean`, `.html`, `.tsx`).
    - **Right**: Hero **`λ Prove`** CTA (triggers real Lean 4 formal verification), **`● Verified (0 err)`** live status badge (click to jump to Console), and **`☀ / ☾`** Light/Dark theme toggle.
 2. **Center Document Bar & 4-Mode Stage Switcher**:
    - Open module tabs on the left (`◈ BoundedCounter`, etc.).
@@ -57,7 +57,7 @@ LeanUI Studio is organized into three clean industrial layers:
 
 ## Built-In Verified Presets & Default Enterprise Solution
 
-When Studio boots, it loads the **LeanUI Enterprise Suite** multi-project solution containing 4 projects and 7 interconnected modules:
+When Studio boots, it loads the **LeanUI Enterprise Suite** multi-project solution containing 5 projects and 10 interconnected modules:
 
 | Module | Project | Kind | Highlights |
 | :--- | :--- | :--- | :--- |
@@ -68,6 +68,9 @@ When Studio boots, it loads the **LeanUI Enterprise Suite** multi-project soluti
 | **InventoryDashboard** | `InventoryOps` | Screen | Sortable Data Table + nested `AuditCounter` **Sub-Program** module. |
 | **CartCalculator** | `CommerceSuite` | Screen | Reactive quantity/price computed expressions + non-negative total invariant. |
 | **ValidatedForm** | `CommerceSuite` | Screen | Username & terms boolean validation predicate guarding form submission. |
+| **HackerNewsReader** | `DataConnectors` | Screen | Live official Hacker News Firebase REST API reader (`top`/`new`/`best`/`ask`/`show`), reactive `data_query` search & score filter, clickable story URLs, and formal `data_sources_valid` + `data_queries_valid` proofs. |
+| **AccessOrderDatabase** | `DataConnectors` | Screen | MS Access–style relational `customers` + `orders` database with Autonumber PK, verified Foreign Key (`orders.customerId → customers.id`), `INNER JOIN` query, inline Auto-Form with FK lookup dropdown, and CSV export. |
+| **FirebaseLiveWorkspace** | `DataConnectors` | Screen | Modern Firebase Cloud Firestore realtime multi-tab synced workspace (`BroadcastChannel` + `localStorage` + security rules) paired with a Local CSV/JSON file importer (`local_file`). |
 
 You can switch between modules from the **Solution Explorer** (`⊞ Solution`), the **Topbar Preset Selector**, **Command Palette (`⌘K`)**, or by following **Connected View links** in Preview / Multi-View / Prototype mode.
 

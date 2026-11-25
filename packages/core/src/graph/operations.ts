@@ -35,7 +35,11 @@ export const SINGLE_INPUT_PORTS = new Set([
   'res',
   'open',
   'max',
-  'src'
+  'src',
+  'source',
+  'joinWith',
+  'filter',
+  'param'
 ]);
 
 export interface GraphClipboard {
@@ -115,6 +119,54 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
           { key: 'title', kind: 'string', values: { en: 'Verified Title', es: 'Título Verificado' } },
           { key: 'cta', kind: 'string', values: { en: 'Continue', es: 'Continuar' } }
         ],
+        x,
+        y
+      };
+    case 'datasource':
+      return {
+        id,
+        category: 'data',
+        kind: 'datasource',
+        name: `dataSource${count}`,
+        provider: 'rest',
+        itemName: `Record${count}`,
+        endpoint: 'https://jsonplaceholder.typicode.com/posts?_limit=10',
+        method: 'GET',
+        authMode: 'none',
+        responsePath: '',
+        primaryKeyField: 'id',
+        limit: 15,
+        autoLoad: true,
+        persistLocally: true,
+        schema: [
+          { name: 'id', type: 'Nat', primaryKey: true, autoIncrement: true, required: true },
+          { name: 'title', type: 'String', required: true },
+          { name: 'score', type: 'Nat', defaultValue: '0' }
+        ],
+        seedRows: [
+          { id: 1, title: 'Sample Verified Record', score: 42 },
+          { id: 2, title: 'Second Typed Entry', score: 95 }
+        ],
+        x,
+        y
+      };
+    case 'data_query':
+      return {
+        id,
+        category: 'data',
+        kind: 'data_query',
+        name: `query${count}`,
+        itemName: `QueryRow${count}`,
+        whereExpr: 'true',
+        searchField: 'title',
+        joinType: 'none',
+        joinLocalKey: '',
+        joinForeignKey: '',
+        joinPrefix: '',
+        sortBy: '',
+        sortDir: 'desc',
+        limit: 25,
+        aggregateField: '',
         x,
         y
       };

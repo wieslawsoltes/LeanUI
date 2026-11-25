@@ -1,10 +1,10 @@
-# 02 · Graph Editor & All 39 Node Kinds
+# 02 · Graph Editor & All 41 Node Kinds
 
 The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a 2D minimap, multi-selection operations, visual logic editors, groups, and nested sub-programs.
 
 ---
 
-## Complete Catalog of 39 Node Kinds
+## Complete Catalog of 41 Node Kinds
 
 ### 1. ViewModel & Formal Proof Layer (Lean 4) — 9 Kinds
 
@@ -20,7 +20,14 @@ The **Graph Editor (`◈ Graph`)** is a high-performance visual specification ca
 | `effect` | ViewModel | Declarative side-effect descriptor (`log`, `toast`, `http`, `storage`, `navigate`) separated cleanly from pure reducer logic. | In: `trigger` |
 | `subprogram` | Modular | Encapsulated nested MVU sub-graph with its own state, actions, views, and drill-down breadcrumbs. Double-click to enter. | In: `parent` · Out: `val` |
 
-### 2. Verified Design System & Resources — 2 Kinds
+### 2. Formally Verified Data Sources & Relational Queries — 2 Kinds
+
+| Kind | Category | Purpose | Key Ports |
+| :--- | :--- | :--- | :--- |
+| `datasource` | Data | Typed external or local data connector across **9 providers**: **Online** (`hacker_news` live HN Firebase API, `rest`, `graphql`, `websocket`), **Firebase Realtime** (`firebase_rtdb`, `firestore` with live REST or local multi-tab `BroadcastChannel` sync + declarative security rules), **MS Access / Relational DB** (`ms_access`, `sql_db` with Autonumber PK, Foreign Keys, inline Auto-Form with FK lookup dropdowns), and **Local Files** (`local_file` CSV/TSV/JSON/NDJSON browser upload & export). Verified by `DATA001`–`DATA004` and Lean 4 `data_sources_valid` + `foreign_keys_valid`. | In: `refresh`, `param`, `mutate` · Out: `rows`, `count`, `loading`, `error` |
+| `data_query` | Data | MS Access / SQL / Firestore declarative query pipeline supporting `INNER`/`LEFT JOIN` across sibling tables, reactive `WHERE` expressions, substring `searchField`, `ORDER BY`, `LIMIT`, and numeric `sum`/`count` aggregates. Verified by `DATA005` and Lean 4 `data_queries_valid`. | In: `source`, `joinWith`, `filterVal` · Out: `rows`, `count`, `sum` |
+
+### 3. Verified Design System & Resources — 2 Kinds
 
 | Kind | Category | Purpose | Key Ports |
 | :--- | :--- | :--- | :--- |

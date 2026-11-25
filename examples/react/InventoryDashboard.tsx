@@ -101,7 +101,7 @@ export function InventoryDashboard(): React.JSX.Element {
             {Boolean(env.hasLowStock) && <div className="alert-box alert-warning"><strong>Low Inventory Warning</strong><p>Total stock is below 15 units — consider restocking.</p></div>}
           </>
         )}
-        <table className="data-table"><thead><tr><th>Part Name</th><th>Stock</th><th>Price ($)</th></tr></thead><tbody>{state.items.map((row, idx) => <tr key={idx}><td>{String((row as Record<string, unknown>)["name"] ?? '')}</td><td>{String((row as Record<string, unknown>)["stock"] ?? '')}</td><td>{String((row as Record<string, unknown>)["price"] ?? '')}</td></tr>)}</tbody></table>
+        <table className="data-table"><thead><tr><th>Part Name</th><th>Stock</th><th>Price ($)</th></tr></thead><tbody>{env.items.map((row, idx) => <tr key={idx}><td>{String((row as Record<string, unknown>)["name"] ?? '')}</td><td>{String((row as Record<string, unknown>)["stock"] ?? '')}</td><td>{String((row as Record<string, unknown>)["price"] ?? '')}</td></tr>)}</tbody></table>
         <section className="subprogram-box"><strong>Sub-Program: AuditCounter</strong></section>
         <button type="button" className="btn btn-primary" onClick={() => dispatch({ type: "RestockSample" })}>+ Add Sensor Module</button>
       </section>

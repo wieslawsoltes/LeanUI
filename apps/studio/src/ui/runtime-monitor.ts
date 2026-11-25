@@ -153,6 +153,8 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
   const env = evaluateFullEnv(state, state.runtimeState);
   const states = getNodesByKind(state.nodes, 'state');
   const collections = getNodesByKind(state.nodes, 'collection');
+  const datasources = getNodesByKind(state.nodes, 'datasource');
+  const dataQueries = getNodesByKind(state.nodes, 'data_query');
   const computeds = getNodesByKind(state.nodes, 'computed');
   const predicates = getNodesByKind(state.nodes, 'predicate');
 
@@ -177,6 +179,20 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
     const ch = changedFields.has(c.name) ? ' changed' : '';
     chips.push(
       `<button type="button" class="state-chip collection interactive${ch}" data-mon-nav-node="${c.id}" title="Click to trace '${escapeHtml(c.name)}' on Canvas, UI &amp; Code"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">[${rows.length} rows]</span><span class="chip-jump-ico" data-mon-nav-lean="${c.id}" title="Jump to Lean 4 definition">λ</span></button>`
+    );
+  });
+  datasources.forEach((d) => {
+    stateIdByName.set(d.name, d.id);
+    const rows = Array.isArray(state.runtimeState[d.name]) ? (state.runtimeState[d.name] as RuntimeRecord[]) : [];
+    const ch = changedFields.has(d.name) ? ' changed' : '';
+    chips.push(
+      `<button type="button" class="state-chip collection interactive${ch}" data-mon-nav-node="${d.id}" title="DataSource (${escapeHtml(d.provider)}) · Click to trace '${escapeHtml(d.name)}'"><span class="k">${escapeHtml(d.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">[${rows.length} rows]</span><span class="chip-jump-ico" data-mon-nav-lean="${d.id}" title="Jump to Lean 4 definition">λ</span></button>`
+    );
+  });
+  dataQueries.forEach((q) => {
+    const rows = Array.isArray(env[q.name]) ? (env[q.name] as RuntimeRecord[]) : [];
+    chips.push(
+      `<button type="button" class="state-chip computed interactive" data-mon-nav-node="${q.id}" title="DataQuery · Click to trace '${escapeHtml(q.name)}'"><span class="k">${escapeHtml(q.name)}</span><span style="color:var(--text-muted)">⇒</span><span class="v">[${rows.length} rows]</span><span class="chip-jump-ico" data-mon-nav-lean="${q.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   computeds.forEach((c) => {

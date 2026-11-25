@@ -1,4 +1,5 @@
 import {
+  DATA_PROVIDER_META,
   NODE_CARD_HEIGHT,
   NODE_CARD_WIDTH,
   coerceInitValue,
@@ -77,6 +78,19 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
     }
     case 'resource':
       return `[${(node.locales || []).join(',')}] • ${(node.entries || []).length} keys`;
+    case 'datasource': {
+      const meta = DATA_PROVIDER_META[node.provider];
+      const fkCount = (node.schema || []).filter((f) => f.foreignKey?.targetSource).length;
+      const fkTag = fkCount ? ` • ${fkCount} FK` : '';
+      return `${meta?.shortLabel || node.provider} (${(node.schema || []).length} cols${fkTag})`;
+    }
+    case 'data_query': {
+      const parts: string[] = [];
+      if (node.joinType && node.joinType !== 'none') parts.push(`${node.joinType.toUpperCase()} JOIN`);
+      if (node.whereExpr && node.whereExpr !== 'true') parts.push(`WHERE ${node.whereExpr}`);
+      if (node.sortBy) parts.push(`ORDER ${node.sortBy} ${node.sortDir || 'desc'}`);
+      return parts.join(' · ') || 'SELECT *';
+    }
     case 'effect':
       return `${node.effectKind}(${node.payloadExpr || '""'})`;
     case 'subprogram':
@@ -168,6 +182,10 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'WCAG';
     case 'resource':
       return 'i18n';
+    case 'datasource':
+      return DATA_PROVIDER_META[node.provider]?.shortLabel || 'Data';
+    case 'data_query':
+      return node.joinType && node.joinType !== 'none' ? 'JOIN' : 'Query';
     case 'effect':
       return node.effectKind;
     case 'subprogram':
@@ -246,6 +264,10 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#f43f5e';
     case 'resource':
       return '#14b8a6';
+    case 'datasource':
+      return '#f97316';
+    case 'data_query':
+      return '#0284c7';
     case 'subprogram':
     case 'module_ref':
       return '#a855f7';

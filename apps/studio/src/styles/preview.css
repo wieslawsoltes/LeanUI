@@ -866,3 +866,135 @@
   border: 1px dashed var(--border-strong);
   border-radius: 6px;
 }
+
+/* Live Data Sources Control Bar, MS Access Inline Auto-Form & Clickable Links */
+.ds-live-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.ds-row-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ds-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ds-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ds-provider-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #f8fafc;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.ds-provider-tag.cat-online { background: #c2410c; color: #fff; }
+.ds-provider-tag.cat-firebase { background: #b45309; color: #fff; }
+.ds-provider-tag.cat-database { background: #047857; color: #fff; }
+.ds-provider-tag.cat-file { background: #0369a1; color: #fff; }
+
+.ds-name-lbl {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.ds-status-text {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #475569;
+}
+.ds-status-text.live { color: #047857; font-weight: 600; }
+.ds-status-text.err { color: #be123c; font-weight: 600; }
+
+.ds-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ds-mini-btn {
+  appearance: none;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #0f172a;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+.ds-mini-btn:hover { background: #e2e8f0; border-color: #94a3b8; }
+.ds-mini-btn.primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+.ds-mini-btn.primary:hover { background: #1e293b; }
+
+.ds-form-drawer {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ds-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
+
+.ds-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10.5px;
+  color: #334155;
+  font-weight: 600;
+}
+
+.ds-form-field input,
+.ds-form-field select {
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  padding: 4px 6px;
+  font-size: 11.5px;
+  background: #fff;
+  color: #0f172a;
+}
+
+.gen-story-link {
+  color: #0369a1;
+  font-weight: 600;
+  text-decoration: none;
+}
+.gen-story-link:hover {
+  text-decoration: underline;
+  color: #0284c7;
+}

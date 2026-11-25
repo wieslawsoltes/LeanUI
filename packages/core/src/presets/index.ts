@@ -1,13 +1,26 @@
 import type { PresetDefinition, PresetKey } from '../types.js';
 import { cloneGraph } from '../utils.js';
+import { ACCESS_CRM_PRESET } from './access-crm.js';
 import { CART_PRESET } from './cart.js';
 import { COUNTER_PRESET } from './counter.js';
+import { FIREBASE_BOARD_PRESET } from './firebase-board.js';
 import { FORM_PRESET } from './form.js';
+import { HACKER_NEWS_PRESET } from './hacker-news.js';
 import { INVENTORY_PRESET } from './inventory.js';
 import { TASKS_PRESET } from './tasks.js';
 import { VERIFIED_PORTAL_PRESET } from './verified-portal.js';
 
-export { COUNTER_PRESET, CART_PRESET, FORM_PRESET, TASKS_PRESET, INVENTORY_PRESET, VERIFIED_PORTAL_PRESET };
+export {
+  COUNTER_PRESET,
+  CART_PRESET,
+  FORM_PRESET,
+  TASKS_PRESET,
+  INVENTORY_PRESET,
+  VERIFIED_PORTAL_PRESET,
+  HACKER_NEWS_PRESET,
+  ACCESS_CRM_PRESET,
+  FIREBASE_BOARD_PRESET
+};
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
   counter: COUNTER_PRESET,
@@ -15,7 +28,10 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   form: FORM_PRESET,
   tasks: TASKS_PRESET,
   inventory: INVENTORY_PRESET,
-  design_system: VERIFIED_PORTAL_PRESET
+  design_system: VERIFIED_PORTAL_PRESET,
+  hacker_news: HACKER_NEWS_PRESET,
+  access_crm: ACCESS_CRM_PRESET,
+  firebase_board: FIREBASE_BOARD_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -24,7 +40,10 @@ export const PRESET_LIST: PresetDefinition[] = [
   FORM_PRESET,
   TASKS_PRESET,
   INVENTORY_PRESET,
-  VERIFIED_PORTAL_PRESET
+  VERIFIED_PORTAL_PRESET,
+  HACKER_NEWS_PRESET,
+  ACCESS_CRM_PRESET,
+  FIREBASE_BOARD_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

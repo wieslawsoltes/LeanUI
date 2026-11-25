@@ -163,3 +163,25 @@ test('Verifier enforces Style WCAG AA contrast, Resource completeness, View A11y
   badRule.nodes.find((n) => n.id === 'rule_view').expr = 'powerLevel < 50';
   assert.ok(verifyGraph(badRule).diagnostics.some((d) => d.code === 'RULE003'));
 });
+
+test('Verifier validates online DataSources, MS Access Foreign Keys & DataQuery schemas', () => {
+  // All 3 new data presets verify cleanly
+  assert.equal(verifyGraph(clonePreset('hacker_news')).errorCount, 0);
+  assert.equal(verifyGraph(clonePreset('access_crm')).errorCount, 0);
+  assert.equal(verifyGraph(clonePreset('firebase_board')).errorCount, 0);
+
+  // 1. Invalid REST/HN URL triggers DATA002
+  const badUrl = clonePreset('hacker_news');
+  badUrl.nodes.find((n) => n.id === 'ds_hn').endpoint = 'ftp://invalid';
+  assert.ok(verifyGraph(badUrl).diagnostics.some((d) => d.code === 'DATA002'));
+
+  // 2. Broken MS Access Foreign Key referential integrity triggers DATA004
+  const badFk = clonePreset('access_crm');
+  badFk.nodes.find((n) => n.id === 'ds_orders').seedRows[0].customerId = 9999;
+  assert.ok(verifyGraph(badFk).diagnostics.some((d) => d.code === 'DATA004'));
+
+  // 3. Invalid DataQuery sortBy column triggers DATA005
+  const badQuery = clonePreset('hacker_news');
+  badQuery.nodes.find((n) => n.id === 'dq_filtered').sortBy = 'nonExistentColumn';
+  assert.ok(verifyGraph(badQuery).diagnostics.some((d) => d.code === 'DATA005'));
+});

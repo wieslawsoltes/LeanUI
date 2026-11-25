@@ -69,13 +69,21 @@ export function buildSourceMapIndex(
     const escIdent = escapeRegExp(ident);
     const escPascal = escapeRegExp(pascal);
 
-    if (node.kind === 'state' || node.kind === 'collection') {
-      leanMatchers.push({ node, re: new RegExp(`\\b${escIdent}\\s*(:|:=)`), role: 'state' });
+    if (node.kind === 'state' || node.kind === 'collection' || node.kind === 'datasource') {
+      leanMatchers.push({
+        node,
+        re: new RegExp(`\\b${escIdent}\\s*(:|:=)|"${escIdent}"|data_sources_valid`),
+        role: node.kind === 'datasource' ? 'datasource' : 'state'
+      });
       htmlMatchers.push({ node, re: new RegExp(`\\b${escIdent}\\b\\s*[:=]|state\\.${escIdent}\\b`), role: 'state' });
       tsxMatchers.push({ node, re: new RegExp(`\\b${escIdent}\\b\\s*[:=]|state\\.${escIdent}\\b`), role: 'state' });
-    } else if (node.kind === 'computed' || node.kind === 'predicate') {
-      leanMatchers.push({ node, re: new RegExp(`def\\s+ViewModel\\.${escIdent}\\b|def\\s+${escIdent}\\b`), role: node.kind });
-      htmlMatchers.push({ node, re: new RegExp(`\\b${escIdent}\\b\\s*=|const\\s+${escIdent}\\b`), role: node.kind });
+    } else if (node.kind === 'computed' || node.kind === 'predicate' || node.kind === 'data_query') {
+      leanMatchers.push({
+        node,
+        re: new RegExp(`def\\s+ViewModel\\.${escIdent}\\b|def\\s+${escIdent}\\b|"${escIdent}"|data_queries_valid`),
+        role: node.kind
+      });
+      htmlMatchers.push({ node, re: new RegExp(`\\b${escIdent}\\b\\s*=|const\\s+${escIdent}\\b|queryRows\\.${escIdent}\\b`), role: node.kind });
       tsxMatchers.push({ node, re: new RegExp(`const\\s+${escIdent}\\b|\\b${escIdent}\\s*=`), role: node.kind });
     } else if (node.kind === 'action') {
       leanMatchers.push({ node, re: new RegExp(`\\|\\s*\\.?${escPascal}\\b`), role: 'action' });

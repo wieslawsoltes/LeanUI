@@ -502,7 +502,9 @@ function buildTraceEntry(
   const collectionSchemas = getCollectionSchemas(state.nodes);
   const states = getNodesByKind(state.nodes, 'state');
   const collections = getNodesByKind(state.nodes, 'collection');
+  const datasources = getNodesByKind(state.nodes, 'datasource');
   const computeds = getNodesByKind(state.nodes, 'computed');
+  const dataQueries = getNodesByKind(state.nodes, 'data_query');
   const predicates = getNodesByKind(state.nodes, 'predicate');
   const invariants = getNodesByKind(state.nodes, 'invariant');
   const proofRules = getNodesByKind(state.nodes, 'proof_rule');
@@ -519,11 +521,19 @@ function buildTraceEntry(
         diff.push({ field: c.name, kind: 'collection', before: cloneGraph(stateBefore[c.name]), after: cloneGraph(stateAfter[c.name]) });
       }
     });
+    datasources.forEach((d) => {
+      if (!valuesEqual(stateBefore[d.name], stateAfter[d.name])) {
+        diff.push({ field: d.name, kind: 'collection', before: cloneGraph(stateBefore[d.name]), after: cloneGraph(stateAfter[d.name]) });
+      }
+    });
   }
 
   const computed: Record<string, unknown> = {};
   computeds.forEach((c) => {
     computed[c.name] = cloneGraph(env[c.name]);
+  });
+  dataQueries.forEach((q) => {
+    computed[q.name] = cloneGraph(env[q.name]);
   });
   predicates.forEach((p) => {
     computed[p.name] = Boolean(env[p.name]);

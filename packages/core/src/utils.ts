@@ -12,10 +12,20 @@ export function escapeHtml(str: unknown): string {
     .replace(/"/g, '&quot;');
 }
 
+const LEAN_RESERVED = new Set([
+  'by', 'in', 'do', 'if', 'then', 'else', 'match', 'with', 'fun', 'let', 'where',
+  'def', 'theorem', 'lemma', 'structure', 'inductive', 'class', 'instance',
+  'namespace', 'end', 'open', 'import', 'private', 'protected', 'section',
+  'variable', 'axiom', 'abbrev', 'noncomputable', 'partial', 'unsafe', 'mutual',
+  'deriving', 'for', 'return', 'try', 'catch', 'finally', 'unless', 'while', 'repeat',
+  'Prop', 'Type', 'Sort'
+]);
+
 export function sanitizeIdent(str: unknown, fallback = 'item'): string {
   const cleaned = String(str ?? '').replace(/[^a-zA-Z0-9_]/g, '');
   if (!cleaned) return fallback;
-  return /^[0-9]/.test(cleaned) ? `_${cleaned}` : cleaned;
+  const prefixed = /^[0-9]/.test(cleaned) ? `_${cleaned}` : cleaned;
+  return LEAN_RESERVED.has(prefixed) ? `${prefixed}_` : prefixed;
 }
 
 export function toPascalCase(str: unknown): string {

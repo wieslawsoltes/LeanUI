@@ -20,9 +20,11 @@ import {
   distributeNodes,
   duplicateSelection,
   evaluateFullEnv,
+  executeDataQuery,
   exprToLogicGraph,
   extractModuleExports,
   extractSelectionToSubProgram,
+  fetchDataSourceRows,
   findBestAutoConnect,
   findWireInsertPlan,
   flattenSolutionTree,
@@ -32,16 +34,22 @@ import {
   getNodePorts,
   getResourceMissingLocales,
   healBypassNode,
+  insertDataSourceRecord,
   instantiateTemplate,
   isPortCompatible,
   logicGraphToExpr,
+  parseCsvText,
+  parseLocalDataFile,
   pasteClipboard,
   resolveEffectiveSource,
   resolveResourceValue,
+  serializeToCsv,
   snapCoord,
   spliceNodeOnEdge,
   spliceRerouteOnEdge,
-  splitEdgeWithPortals
+  splitEdgeWithPortals,
+  unwrapFirestoreDocument,
+  validateForeignKeys
 } from '../dist/index.js';
 
 test('ExprEngine parses, evaluates, typechecks, and transpiles to Lean 4', () => {
@@ -237,8 +245,8 @@ test('Multi-selection operations: duplicate, copy/paste, group, align, distribut
 
 test('Large-scale Solution model handles 1,200 modules, virtual tree flattening, reroutes & portals', () => {
   const sln = createDefaultSolution();
-  assert.equal(sln.projects.length, 4);
-  assert.ok(getAllModules(sln).length >= 6);
+  assert.equal(sln.projects.length, 5);
+  assert.ok(getAllModules(sln).length >= 10);
   const newProj = createNewProject(sln, 'Analytics');
   const newMod = createNewModule(sln, newProj.id, 'MetricsBoard', 'screen', 'KPI');
   assert.ok(newMod);
@@ -379,4 +387,91 @@ test('Magnetic auto-connect and wire curve hit-testing find accurate matches', (
   assert.ok(dBezier.distance < 2);
   const dOrtho = distanceToWirePath(100, 50, 0, 0, 200, 100, 'orthogonal');
   assert.ok(dOrtho.distance < 0.01);
+});
+
+test('DataSource engine: CSV/JSON files, Hacker News live fetch, Firestore unwrapping, MS Access FK & Joins', async () => {
+  // 1. RFC-4180 CSV parse & serialize round-trip (with commas & quotes inside fields)
+  const csvSample = 'id,name,region,seats\n1,"Acme, ""Inc.""",EU,42\n2,Veritas Labs,US,15\n';
+  const parsedCsv = parseCsvText(csvSample);
+  assert.equal(parsedCsv.length, 2);
+  assert.equal(parsedCsv[0].name, 'Acme, "Inc."');
+  const schema = [
+    { name: 'id', type: 'Nat' },
+    { name: 'name', type: 'String' },
+    { name: 'region', type: 'String' },
+    { name: 'seats', type: 'Nat' }
+  ];
+  const typedRows = parseLocalDataFile(csvSample, 'csv', schema);
+  assert.equal(typedRows[0].seats, 42);
+  const roundTrip = serializeToCsv(typedRows, schema);
+  assert.ok(roundTrip.includes('"Acme, ""Inc."""'));
+
+  // 2. Firestore REST document unwrapping
+  const fsDoc = unwrapFirestoreDocument({
+    name: 'projects/demo/databases/(default)/documents/tickets/doc_7',
+    fields: {
+      title: { stringValue: 'Sync issue' },
+      votes: { integerValue: '12' },
+      resolved: { booleanValue: false }
+    }
+  });
+  assert.equal(fsDoc.id, 'doc_7');
+  assert.equal(fsDoc.title, 'Sync issue');
+  assert.equal(fsDoc.votes, 12);
+  assert.equal(fsDoc.resolved, false);
+
+  // 3. Live Hacker News fetch adapter (via deterministic mock fetchImpl)
+  const hnPreset = PRESETS.hacker_news;
+  const hnNode = hnPreset.nodes.find((n) => n.id === 'ds_hn');
+  const mockFetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith('/topstories.json')) {
+      return { ok: true, status: 200, json: async () => [9001, 9002] };
+    }
+    if (u.endsWith('/item/9001.json')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ id: 9001, title: 'Lean 4 Story', by: 'pg', score: 310, descendants: 88, url: 'https://lean-lang.org' })
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 9002, title: 'Second Story', by: 'dang', score: 95, descendants: 14 })
+    };
+  };
+  const liveHn = await fetchDataSourceRows(hnNode, { fetchImpl: mockFetch, paramValue: 'top' });
+  assert.equal(liveHn.ok, true);
+  assert.equal(liveHn.source, 'live');
+  assert.equal(liveHn.rows.length, 2);
+  assert.equal(liveHn.rows[0].title, 'Lean 4 Story');
+  assert.equal(liveHn.rows[0].comments, 88);
+  assert.equal(liveHn.rows[0].domain, 'lean-lang.org');
+
+  // 4. MS Access Relational FK validation, Autonumber insert & INNER JOIN DataQuery
+  const acc = PRESETS.access_crm;
+  const accInit = computeInitialStateMap(acc);
+  assert.deepEqual(validateForeignKeys(acc, accInit), []);
+
+  const ordersDs = acc.nodes.find((n) => n.id === 'ds_orders');
+  const badInsert = insertDataSourceRecord(ordersDs, { customerId: 999, product: 'Bad FK', amount: 50, paid: true }, acc, accInit);
+  assert.equal(badInsert.ok, false);
+  assert.ok(badInsert.error.includes('FK violation'));
+
+  const goodInsert = insertDataSourceRecord(ordersDs, { customerId: 1, product: 'New Kit', amount: 300, paid: true }, acc, accInit);
+  assert.equal(goodInsert.ok, true);
+  assert.equal(goodInsert.record.orderId, 106);
+
+  const joinQuery = acc.nodes.find((n) => n.id === 'dq_order_join');
+  const qRes = executeDataQuery(joinQuery, accInit.orders, accInit.customers, { minAmount: 400 }, '');
+  assert.equal(qRes.count, 3);
+  assert.equal(qRes.rows[0].customerName, 'Nordic Aero');
+  assert.equal(qRes.rows[0].amount, 750);
+  assert.equal(qRes.sum, 750 + 610 + 480);
+
+  // 5. evaluateFullEnv populates DataQuery outputs automatically
+  const fullEnv = evaluateFullEnv(acc, accInit);
+  assert.equal(Array.isArray(fullEnv.orderCustomerReport), true);
+  assert.equal(fullEnv.orderCustomerReport_count, 5);
 });

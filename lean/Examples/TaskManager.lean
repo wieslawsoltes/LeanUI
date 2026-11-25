@@ -9,7 +9,7 @@ open LeanUI
 
 namespace TaskManager
 
-/-! ## Typed Collection Item Structures -/
+/-! ## Typed Collection & DataSource Record Structures -/
 structure TaskItem where
   title : String
   priority : String

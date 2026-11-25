@@ -505,7 +505,10 @@ function openModuleTab(moduleId: string): void {
     mod_form: 'form',
     mod_tasks: 'tasks',
     mod_inventory: 'inventory',
-    mod_design_portal: 'design_system'
+    mod_design_portal: 'design_system',
+    mod_hacker_news: 'hacker_news',
+    mod_access_crm: 'access_crm',
+    mod_firebase_board: 'firebase_board'
   };
   if (presetSel && presetMap[moduleId]) {
     presetSel.value = presetMap[moduleId];
@@ -1438,7 +1441,10 @@ function loadPreset(key: PresetKey): void {
     form: 'mod_form',
     tasks: 'mod_tasks',
     inventory: 'mod_inventory',
-    design_system: 'mod_design_portal'
+    design_system: 'mod_design_portal',
+    hacker_news: 'mod_hacker_news',
+    access_crm: 'mod_access_crm',
+    firebase_board: 'mod_firebase_board'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {

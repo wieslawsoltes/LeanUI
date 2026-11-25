@@ -27,6 +27,8 @@ function safeInlineJson(value: unknown, space?: number): string {
 export function generateStandaloneHtml(graph: SpecGraph): string {
   const states = getNodesByKind(graph.nodes, 'state');
   const collections = getNodesByKind(graph.nodes, 'collection');
+  const dataSources = getNodesByKind(graph.nodes, 'datasource');
+  const dataQueries = getNodesByKind(graph.nodes, 'data_query');
   const { ordered: derivedNodes } = getDerivedEvaluationOrder(graph);
   const actions = getNodesByKind(graph.nodes, 'action');
   const invariants = getNodesByKind(graph.nodes, 'invariant');
@@ -36,6 +38,8 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
   const knownNames = [
     ...states.map((s) => s.name),
     ...collections.map((c) => c.name),
+    ...dataSources.map((ds) => ds.name),
+    ...dataQueries.map((dq) => dq.name),
     ...derivedNodes.map((c) => c.name)
   ];
 
@@ -46,6 +50,9 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
   });
   collections.forEach((c) => {
     initStateObj[sanitizeIdent(c.name)] = rawInitState[c.name];
+  });
+  dataSources.forEach((ds) => {
+    initStateObj[sanitizeIdent(ds.name)] = rawInitState[ds.name];
   });
 
   const computedCode = derivedNodes
@@ -68,7 +75,7 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
         const assigns = ExprEngine.parseActionAssignments(a.expr);
         const lines = assigns.map(({ field, rhs }) => {
           const st = states.find((s) => s.name === field);
-          const col = collections.find((c) => c.name === field);
+          const col = collections.find((c) => c.name === field) || dataSources.find((d) => d.name === field);
           const jsRhs = ExprEngine.transformExprToJs(rhs, knownNames, collectionSchemas);
           if (col) {
             return `        state.${sanitizeIdent(field)} = Array.isArray(${jsRhs}) ? ${jsRhs} : [];`;
@@ -256,14 +263,20 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     if (node.kind === 'list') {
       const edge = getIncomingEdge(graph.edges, node.id, 'items');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
-      const keyAttr = src && src.kind === 'collection' ? ` data-bind-list="${escapeHtml(sanitizeIdent(src.name))}"` : '';
+      const keyAttr =
+        src && (src.kind === 'collection' || src.kind === 'datasource' || src.kind === 'data_query')
+          ? ` data-bind-list="${escapeHtml(sanitizeIdent(src.name))}"`
+          : '';
       const tag = node.ordered ? 'ol' : 'ul';
       return `${pad}<${tag} class="data-list"${keyAttr} data-template="${escapeHtml(node.itemTemplate)}" data-empty="${escapeHtml(node.emptyText)}" data-removable="${node.showRemoveButton ? 'true' : 'false'}"></${tag}>`;
     }
     if (node.kind === 'table') {
       const edge = getIncomingEdge(graph.edges, node.id, 'rows');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
-      const keyAttr = src && src.kind === 'collection' ? ` data-bind-table="${escapeHtml(sanitizeIdent(src.name))}"` : '';
+      const keyAttr =
+        src && (src.kind === 'collection' || src.kind === 'datasource' || src.kind === 'data_query')
+          ? ` data-bind-table="${escapeHtml(sanitizeIdent(src.name))}"`
+          : '';
       const colsJson = escapeHtml(JSON.stringify(node.columns || []));
       const ths = (node.columns || [])
         .map((c) => `<th style="text-align:${c.align || 'left'}">${escapeHtml(c.header)}</th>`)
@@ -304,12 +317,54 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
         ? ` data-bind-disabled="${escapeHtml(sanitizeIdent(disSrc.name))}"`
         : '';
     const actAttr = clkAct && clkAct.kind === 'action' ? ` data-action="${escapeHtml(clkAct.name)}"` : '';
-    return `${pad}<button type="button" class="btn btn-${escapeHtml(node.variant)}"${disAttr}${actAttr}>${escapeHtml(node.label)}</button>`;
+    const refAttr = clkAct && clkAct.kind === 'datasource' ? ` data-refresh-ds="${escapeHtml(sanitizeIdent(clkAct.name))}"` : '';
+    return `${pad}<button type="button" class="btn btn-${escapeHtml(node.variant)}"${disAttr}${actAttr}${refAttr}>${escapeHtml(node.label)}</button>`;
   }
 
-  const markup = getRootViews(graph)
-    .map((r) => renderHtmlNode(r, 4))
-    .join('\n');
+    const dataSourceSpecs = dataSources.map((ds) => {
+      const paramEdge = getIncomingEdge(graph.edges, ds.id, 'param');
+      const paramSrc = paramEdge ? getNodeById(graph.nodes, paramEdge.fromNode) : null;
+      return {
+        key: sanitizeIdent(ds.name),
+        provider: ds.provider,
+        endpoint: ds.endpoint,
+        method: ds.method || 'GET',
+        responsePath: ds.responsePath || '',
+        hnFeed: ds.hnFeed || 'top',
+        limit: ds.limit ?? 15,
+        autoLoad: ds.autoLoad !== false,
+        paramKey: paramSrc && paramSrc.kind === 'state' ? sanitizeIdent(paramSrc.name) : null,
+        schema: ds.schema.map((f) => ({ name: f.name, type: f.type, sourceKey: f.sourceKey || '' }))
+      };
+    });
+    const dataQuerySpecs = dataQueries.map((dq) => {
+      const srcEdge = getIncomingEdge(graph.edges, dq.id, 'source');
+      const srcNode = srcEdge ? getNodeById(graph.nodes, srcEdge.fromNode) : null;
+      const joinEdge = getIncomingEdge(graph.edges, dq.id, 'joinWith');
+      const joinNode = joinEdge ? getNodeById(graph.nodes, joinEdge.fromNode) : null;
+      const filterEdge = getIncomingEdge(graph.edges, dq.id, 'filter');
+      const filterNode = filterEdge ? getNodeById(graph.nodes, filterEdge.fromNode) : null;
+      return {
+        key: sanitizeIdent(dq.name),
+        sourceKey: srcNode ? sanitizeIdent(srcNode.name) : '',
+        joinKey: joinNode ? sanitizeIdent(joinNode.name) : '',
+        joinType: dq.joinType || 'none',
+        joinLocalKey: dq.joinLocalKey || '',
+        joinForeignKey: dq.joinForeignKey || '',
+        joinPrefix: dq.joinPrefix || '',
+        whereExpr: (dq.whereExpr || '').trim(),
+        searchField: dq.searchField || '',
+        filterKey: filterNode ? sanitizeIdent(filterNode.name) : '',
+        sortBy: dq.sortBy || '',
+        sortDir: dq.sortDir || 'desc',
+        limit: dq.limit || 0,
+        aggregateField: dq.aggregateField || ''
+      };
+    });
+
+    const markup = getRootViews(graph)
+      .map((r) => renderHtmlNode(r, 4))
+      .join('\n');
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -390,6 +445,7 @@ ${markup}
     function deriveEnv() {
       const env = { ...state };
 ${computedCode || '      // No computed properties'}
+      applyDataQueries(env);
       return env;
     }
 
@@ -489,7 +545,20 @@ ${actionCases || '      default: break;'}
           cols.forEach(c => {
             const td = document.createElement('td');
             td.style.textAlign = c.align || 'left';
-            td.textContent = String(row[c.key] ?? '');
+            const cellVal = String(row[c.key] ?? '');
+            if (c.key === 'title' && typeof row.url === 'string' && /^https?:\\/\\//i.test(row.url)) {
+              const a = document.createElement('a');
+              a.href = row.url;
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+              a.textContent = cellVal;
+              a.style.color = '#0284c7';
+              a.style.textDecoration = 'none';
+              a.style.fontWeight = '600';
+              td.appendChild(a);
+            } else {
+              td.textContent = cellVal;
+            }
             tr.appendChild(td);
           });
           if (removable) {
@@ -526,8 +595,111 @@ ${actionCases || '      default: break;'}
       }
     }
 
+    const DATA_SOURCES = ${safeInlineJson(dataSourceSpecs)};
+    const DATA_QUERIES = ${safeInlineJson(dataQuerySpecs)};
+
+    function coerceFieldVal(v, t) {
+      if (t === 'Nat') return Math.max(0, Math.floor(Number(v) || 0));
+      if (t === 'Int') return Math.trunc(Number(v) || 0);
+      if (t === 'Bool') return v === true || v === 'true' || v === 1;
+      return String(v ?? '');
+    }
+
+    function applyDataQueries(env) {
+      DATA_QUERIES.forEach(q => {
+        let rows = Array.isArray(env[q.sourceKey]) ? env[q.sourceKey].map(r => ({ ...r })) : [];
+        if (q.joinType !== 'none' && q.joinKey && q.joinLocalKey && q.joinForeignKey) {
+          const rightRows = Array.isArray(env[q.joinKey]) ? env[q.joinKey] : [];
+          const idx = new Map();
+          rightRows.forEach(r => {
+            const k = String(r[q.joinForeignKey] ?? '');
+            const arr = idx.get(k) || [];
+            arr.push(r);
+            idx.set(k, arr);
+          });
+          const joined = [];
+          rows.forEach(lr => {
+            const matches = idx.get(String(lr[q.joinLocalKey] ?? '')) || [];
+            if (matches.length) {
+              matches.forEach(mr => {
+                const out = { ...lr };
+                Object.keys(mr).forEach(k => {
+                  const dest = q.joinPrefix ? q.joinPrefix + k : (k in out ? 'joined_' + k : k);
+                  out[dest] = mr[k];
+                });
+                joined.push(out);
+              });
+            } else if (q.joinType === 'left') {
+              joined.push({ ...lr });
+            }
+          });
+          rows = joined;
+        }
+        if (q.searchField && q.filterKey && typeof env[q.filterKey] === 'string' && env[q.filterKey].trim()) {
+          const needle = env[q.filterKey].trim().toLowerCase();
+          rows = rows.filter(r => String(r[q.searchField] ?? '').toLowerCase().includes(needle));
+        }
+        if (q.sortBy) {
+          const dir = q.sortDir === 'desc' ? -1 : 1;
+          rows.sort((a, b) => {
+            const va = a[q.sortBy], vb = b[q.sortBy];
+            if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+            return String(va ?? '').localeCompare(String(vb ?? '')) * dir;
+          });
+        }
+        if (q.limit > 0) rows = rows.slice(0, q.limit);
+        env[q.key] = rows;
+        env[q.key + '_count'] = rows.length;
+      });
+    }
+
+    async function refreshDataSource(dsKey) {
+      const ds = DATA_SOURCES.find(d => d.key === dsKey);
+      if (!ds) return;
+      try {
+        if (ds.provider === 'hacker_news') {
+          const feed = (ds.paramKey && state[ds.paramKey]) ? String(state[ds.paramKey]).toLowerCase() : ds.hnFeed;
+          const base = ds.endpoint.replace(/\\/+$/, '');
+          const ids = await fetch(base + '/' + feed + 'stories.json').then(r => r.json());
+          const top = (Array.isArray(ids) ? ids : []).slice(0, ds.limit || 15);
+          const items = (await Promise.all(top.map((id, i) =>
+            fetch(base + '/item/' + id + '.json').then(r => r.json()).then(it => {
+              if (!it || !it.title) return null;
+              const u = it.url || ('https://news.ycombinator.com/item?id=' + id);
+              let dom = 'news.ycombinator.com';
+              try { dom = new URL(u).hostname.replace(/^www\\./, ''); } catch {}
+              return { ...it, rank: i + 1, comments: Number(it.descendants || 0), url: u, domain: dom };
+            }).catch(() => null)
+          ))).filter(Boolean);
+          if (items.length) {
+            state[ds.key] = items.map(raw => {
+              const row = {};
+              ds.schema.forEach(f => { row[f.name] = coerceFieldVal(raw[f.sourceKey || f.name] ?? raw[f.name], f.type); });
+              return row;
+            });
+            render();
+          }
+        } else if (ds.provider === 'rest' && /^https?:\\/\\//i.test(ds.endpoint)) {
+          const json = await fetch(ds.endpoint, { method: ds.method || 'GET' }).then(r => r.json());
+          const arr = Array.isArray(json) ? json : [];
+          state[ds.key] = arr.slice(0, ds.limit || 15).map(raw => {
+            const row = {};
+            ds.schema.forEach(f => { row[f.name] = coerceFieldVal(raw[f.sourceKey || f.name] ?? raw[f.name], f.type); });
+            return row;
+          });
+          render();
+        }
+      } catch (err) {
+        console.warn('DataSource refresh fallback:', ds.key, err);
+      }
+    }
+
     document.querySelectorAll('[data-action]').forEach(btn => {
       btn.addEventListener('click', () => dispatch(btn.getAttribute('data-action')));
+    });
+
+    document.querySelectorAll('[data-refresh-ds]').forEach(btn => {
+      btn.addEventListener('click', () => refreshDataSource(btn.getAttribute('data-refresh-ds')));
     });
 
     document.querySelectorAll('[data-bind-input]').forEach(inp => {
@@ -539,11 +711,13 @@ ${actionCases || '      default: break;'}
         else if (leanType === 'Int') state[key] = Math.trunc(Number(inp.value) || 0);
         else state[key] = inp.value;
         render();
+        DATA_SOURCES.filter(d => d.paramKey === key).forEach(d => refreshDataSource(d.key));
       };
       inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', handler);
     });
 
     render();
+    DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
   </script>
 </body>
 </html>

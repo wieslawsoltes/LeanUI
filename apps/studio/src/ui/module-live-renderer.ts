@@ -534,7 +534,7 @@ export function renderLiveModuleUi(args: {
           const sp = document.createElement('span');
           sp.textContent = formatTpl(node.itemTemplate, row);
           li.appendChild(sp);
-          if (node.showRemoveButton && src && src.kind === 'collection') {
+          if (node.showRemoveButton && src && (src.kind === 'collection' || src.kind === 'datasource')) {
             const del = document.createElement('button');
             del.type = 'button';
             del.className = 'gen-row-del';
@@ -561,7 +561,20 @@ export function renderLiveModuleUi(args: {
       const cols = node.columns || [];
       const headHtml = cols.map((c) => `<th>${escapeHtml(c.header)}</th>`).join('');
       const bodyHtml = rows.length
-        ? rows.map((r) => `<tr>${cols.map((c) => `<td>${escapeHtml(String(r[c.key] ?? ''))}</td>`).join('')}</tr>`).join('')
+        ? rows
+            .map(
+              (r) =>
+                `<tr>${cols
+                  .map((c) => {
+                    const txt = escapeHtml(String(r[c.key] ?? ''));
+                    if (c.key === 'title' && typeof r.url === 'string' && /^https?:\/\//i.test(r.url)) {
+                      return `<td><a class="gen-story-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${txt}</a></td>`;
+                    }
+                    return `<td>${txt}</td>`;
+                  })
+                  .join('')}</tr>`
+            )
+            .join('')
         : `<tr><td colspan="${Math.max(1, cols.length)}" class="gen-table-empty">${escapeHtml(node.emptyText || 'No rows')}</td></tr>`;
       wrap.innerHTML = `<table class="gen-table${node.striped ? ' striped' : ''}"><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>`;
       return wrap;

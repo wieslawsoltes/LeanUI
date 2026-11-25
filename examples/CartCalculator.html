@@ -87,6 +87,7 @@
     function deriveEnv() {
       const env = { ...state };
       env.subtotal = ((env.unitPrice * env.qty));
+      applyDataQueries(env);
       return env;
     }
 
@@ -191,7 +192,20 @@
           cols.forEach(c => {
             const td = document.createElement('td');
             td.style.textAlign = c.align || 'left';
-            td.textContent = String(row[c.key] ?? '');
+            const cellVal = String(row[c.key] ?? '');
+            if (c.key === 'title' && typeof row.url === 'string' && /^https?:\/\//i.test(row.url)) {
+              const a = document.createElement('a');
+              a.href = row.url;
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+              a.textContent = cellVal;
+              a.style.color = '#0284c7';
+              a.style.textDecoration = 'none';
+              a.style.fontWeight = '600';
+              td.appendChild(a);
+            } else {
+              td.textContent = cellVal;
+            }
             tr.appendChild(td);
           });
           if (removable) {
@@ -228,8 +242,111 @@
       }
     }
 
+    const DATA_SOURCES = [];
+    const DATA_QUERIES = [];
+
+    function coerceFieldVal(v, t) {
+      if (t === 'Nat') return Math.max(0, Math.floor(Number(v) || 0));
+      if (t === 'Int') return Math.trunc(Number(v) || 0);
+      if (t === 'Bool') return v === true || v === 'true' || v === 1;
+      return String(v ?? '');
+    }
+
+    function applyDataQueries(env) {
+      DATA_QUERIES.forEach(q => {
+        let rows = Array.isArray(env[q.sourceKey]) ? env[q.sourceKey].map(r => ({ ...r })) : [];
+        if (q.joinType !== 'none' && q.joinKey && q.joinLocalKey && q.joinForeignKey) {
+          const rightRows = Array.isArray(env[q.joinKey]) ? env[q.joinKey] : [];
+          const idx = new Map();
+          rightRows.forEach(r => {
+            const k = String(r[q.joinForeignKey] ?? '');
+            const arr = idx.get(k) || [];
+            arr.push(r);
+            idx.set(k, arr);
+          });
+          const joined = [];
+          rows.forEach(lr => {
+            const matches = idx.get(String(lr[q.joinLocalKey] ?? '')) || [];
+            if (matches.length) {
+              matches.forEach(mr => {
+                const out = { ...lr };
+                Object.keys(mr).forEach(k => {
+                  const dest = q.joinPrefix ? q.joinPrefix + k : (k in out ? 'joined_' + k : k);
+                  out[dest] = mr[k];
+                });
+                joined.push(out);
+              });
+            } else if (q.joinType === 'left') {
+              joined.push({ ...lr });
+            }
+          });
+          rows = joined;
+        }
+        if (q.searchField && q.filterKey && typeof env[q.filterKey] === 'string' && env[q.filterKey].trim()) {
+          const needle = env[q.filterKey].trim().toLowerCase();
+          rows = rows.filter(r => String(r[q.searchField] ?? '').toLowerCase().includes(needle));
+        }
+        if (q.sortBy) {
+          const dir = q.sortDir === 'desc' ? -1 : 1;
+          rows.sort((a, b) => {
+            const va = a[q.sortBy], vb = b[q.sortBy];
+            if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+            return String(va ?? '').localeCompare(String(vb ?? '')) * dir;
+          });
+        }
+        if (q.limit > 0) rows = rows.slice(0, q.limit);
+        env[q.key] = rows;
+        env[q.key + '_count'] = rows.length;
+      });
+    }
+
+    async function refreshDataSource(dsKey) {
+      const ds = DATA_SOURCES.find(d => d.key === dsKey);
+      if (!ds) return;
+      try {
+        if (ds.provider === 'hacker_news') {
+          const feed = (ds.paramKey && state[ds.paramKey]) ? String(state[ds.paramKey]).toLowerCase() : ds.hnFeed;
+          const base = ds.endpoint.replace(/\/+$/, '');
+          const ids = await fetch(base + '/' + feed + 'stories.json').then(r => r.json());
+          const top = (Array.isArray(ids) ? ids : []).slice(0, ds.limit || 15);
+          const items = (await Promise.all(top.map((id, i) =>
+            fetch(base + '/item/' + id + '.json').then(r => r.json()).then(it => {
+              if (!it || !it.title) return null;
+              const u = it.url || ('https://news.ycombinator.com/item?id=' + id);
+              let dom = 'news.ycombinator.com';
+              try { dom = new URL(u).hostname.replace(/^www\./, ''); } catch {}
+              return { ...it, rank: i + 1, comments: Number(it.descendants || 0), url: u, domain: dom };
+            }).catch(() => null)
+          ))).filter(Boolean);
+          if (items.length) {
+            state[ds.key] = items.map(raw => {
+              const row = {};
+              ds.schema.forEach(f => { row[f.name] = coerceFieldVal(raw[f.sourceKey || f.name] ?? raw[f.name], f.type); });
+              return row;
+            });
+            render();
+          }
+        } else if (ds.provider === 'rest' && /^https?:\/\//i.test(ds.endpoint)) {
+          const json = await fetch(ds.endpoint, { method: ds.method || 'GET' }).then(r => r.json());
+          const arr = Array.isArray(json) ? json : [];
+          state[ds.key] = arr.slice(0, ds.limit || 15).map(raw => {
+            const row = {};
+            ds.schema.forEach(f => { row[f.name] = coerceFieldVal(raw[f.sourceKey || f.name] ?? raw[f.name], f.type); });
+            return row;
+          });
+          render();
+        }
+      } catch (err) {
+        console.warn('DataSource refresh fallback:', ds.key, err);
+      }
+    }
+
     document.querySelectorAll('[data-action]').forEach(btn => {
       btn.addEventListener('click', () => dispatch(btn.getAttribute('data-action')));
+    });
+
+    document.querySelectorAll('[data-refresh-ds]').forEach(btn => {
+      btn.addEventListener('click', () => refreshDataSource(btn.getAttribute('data-refresh-ds')));
     });
 
     document.querySelectorAll('[data-bind-input]').forEach(inp => {
@@ -241,11 +358,13 @@
         else if (leanType === 'Int') state[key] = Math.trunc(Number(inp.value) || 0);
         else state[key] = inp.value;
         render();
+        DATA_SOURCES.filter(d => d.paramKey === key).forEach(d => refreshDataSource(d.key));
       };
       inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', handler);
     });
 
     render();
+    DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
   </script>
 </body>
 </html>

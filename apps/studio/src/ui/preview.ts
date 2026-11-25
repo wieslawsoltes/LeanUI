@@ -1,4 +1,5 @@
 import {
+  DATA_PROVIDER_META,
   applyActionToState,
   buildStyleInlineCss,
   cloneGraph,
@@ -8,6 +9,7 @@ import {
   computeWcagContrastX10,
   escapeHtml,
   evaluateFullEnv,
+  fetchDataSourceRows,
   formatContrastRatio,
   getIncomingEdge,
   getNodeById,
@@ -15,17 +17,75 @@ import {
   getOutgoingEdge,
   getRootViews,
   getViewChildren,
+  insertDataSourceRecord,
+  parseLocalDataFile,
   resolveResourceValue,
+  savePersistedDataSourceRows,
+  serializeToCsv,
+  subscribeRealtimeDataSource,
   toPascalCase,
+  type DataFileFormat,
+  type DataSourceNode,
+  type RuntimePrimitive,
   type RuntimeRecord,
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
 import { recordRuntimeStep, type StudioCallbacks, type StudioState } from '../state.js';
 import { evaluateDebugBreakpoint } from './debugger.js';
-import { getRequiredEl, showToast } from './dom.js';
+import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { getConnectedModules } from './module-live-renderer.js';
 import { renderRuntimeMonitor } from './runtime-monitor.js';
+
+const dsStatusById = new Map<string, { text: string; kind: 'live' | 'idle' | 'err' }>();
+const dsAutoLoadedKey = new Set<string>();
+const dsOpenFormIds = new Set<string>();
+let activeRealtimeUnsubs: Array<() => void> = [];
+
+function getWiredParamValue(state: StudioState, dsNode: DataSourceNode): RuntimePrimitive | undefined {
+  const paramEdge = getIncomingEdge(state.edges, dsNode.id, 'param');
+  const paramSrc = paramEdge ? getNodeById(state.nodes, paramEdge.fromNode) : null;
+  if (paramSrc && (paramSrc.kind === 'state' || paramSrc.kind === 'computed')) {
+    const val = state.runtimeState[paramSrc.name];
+    if (!Array.isArray(val)) return val;
+  }
+  return undefined;
+}
+
+export async function runLiveDataSourceFetch(
+  state: StudioState,
+  dsNode: DataSourceNode,
+  callbacks?: StudioCallbacks
+): Promise<void> {
+  dsStatusById.set(dsNode.id, { text: '↻ Fetching live data…', kind: 'idle' });
+  state.runtimeState[`${dsNode.name}_loading`] = true;
+  state.runtimeState[`${dsNode.name}_error`] = '';
+  updatePreviewBindings(state, callbacks);
+
+  const paramValue = getWiredParamValue(state, dsNode);
+  const res = await fetchDataSourceRows(dsNode, { paramValue });
+
+  // Abort if user switched away to a different module while fetch was in flight
+  if (!state.nodes.some((n) => n.id === dsNode.id)) return;
+
+  dsStatusById.set(dsNode.id, {
+    text: res.statusText,
+    kind: res.ok && res.source === 'live' ? 'live' : res.ok ? 'idle' : 'err'
+  });
+
+  commitRuntimeTransition(
+    state,
+    `fetch ${dsNode.name} (${res.source}: ${res.rows.length} rows)`,
+    () => {
+      state.runtimeState[dsNode.name] = res.rows;
+      state.runtimeState[`${dsNode.name}_count`] = res.rows.length;
+      state.runtimeState[`${dsNode.name}_loading`] = false;
+      state.runtimeState[`${dsNode.name}_error`] = res.error || '';
+    },
+    callbacks,
+    dsNode.id
+  );
+}
 
 function commitRuntimeTransition(
   state: StudioState,
@@ -619,6 +679,13 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
             callbacks,
             node.id
           );
+          // Re-fetch any online DataSource whose `param` input is wired to this state (e.g. HN Feed selector!)
+          getNodesByKind(state.nodes, 'datasource').forEach((ds) => {
+            const pEdge = getIncomingEdge(state.edges, ds.id, 'param');
+            if (pEdge && pEdge.fromNode === bindState.id) {
+              void runLiveDataSourceFetch(state, ds, callbacks);
+            }
+          });
         }
       });
       wrap.appendChild(lbl);
@@ -754,20 +821,260 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     applyWiredStyle(btn, node.id);
     btn.addEventListener('click', () => {
       const clkEdge = getOutgoingEdge(state.edges, node.id, 'onClick');
-      const act = clkEdge ? getNodeById(state.nodes, clkEdge.toNode) : null;
-      if (act && act.kind === 'action') {
+      const target = clkEdge ? getNodeById(state.nodes, clkEdge.toNode) : null;
+      if (target && target.kind === 'action') {
         commitRuntimeTransition(
           state,
-          `dispatch Action.${toPascalCase(act.name)}`,
+          `dispatch Action.${toPascalCase(target.name)}`,
           () => {
-            state.runtimeState = applyActionToState(state, act, state.runtimeState);
+            state.runtimeState = applyActionToState(state, target, state.runtimeState);
+            // Persist & broadcast any DataSources mutated by this Action
+            getNodesByKind(state.nodes, 'datasource').forEach((ds) => {
+              if (ds.persistLocally !== false && Array.isArray(state.runtimeState[ds.name])) {
+                savePersistedDataSourceRows(ds, state.runtimeState[ds.name] as RuntimeRecord[]);
+              }
+            });
           },
           callbacks,
-          act.id
+          target.id
         );
+      } else if (target && target.kind === 'datasource') {
+        void runLiveDataSourceFetch(state, target, callbacks);
       }
     });
     return btn;
+  }
+
+  // Clean up previous realtime subscriptions before attaching fresh ones for this module
+  activeRealtimeUnsubs.forEach((fn) => fn());
+  activeRealtimeUnsubs = [];
+
+  // Render Live DataSource Control Bar (Hacker News / REST Refresh, MS Access Auto-Form + FK Lookup, Firebase Sync, Local File Import/CSV Export)
+  const dataSources = getNodesByKind(state.nodes, 'datasource');
+  if (dataSources.length > 0) {
+    const dsBar = document.createElement('div');
+    dsBar.className = 'ds-live-bar';
+    dsBar.dataset.dsLiveBar = '1';
+
+    dataSources.forEach((ds) => {
+      const meta = DATA_PROVIDER_META[ds.provider];
+      const card = document.createElement('div');
+      card.className = 'ds-row-card';
+      card.dataset.previewNodeId = ds.id;
+      card.dataset.dsCardId = ds.id;
+
+      const curRows = Array.isArray(state.runtimeState[ds.name])
+        ? (state.runtimeState[ds.name] as RuntimeRecord[])
+        : ds.seedRows || [];
+      const stInfo = dsStatusById.get(ds.id) ?? {
+        text: ds.realtimeSync
+          ? `● Realtime Sync (${curRows.length} rows)`
+          : `${curRows.length} rows ready`,
+        kind: ds.realtimeSync ? 'live' : 'idle'
+      };
+
+      const head = document.createElement('div');
+      head.className = 'ds-row-head';
+      head.innerHTML = `
+        <div class="ds-row-meta">
+          <span class="ds-provider-tag cat-${escapeHtml(meta?.category || 'online')}">${escapeHtml(meta?.shortLabel || ds.provider)}</span>
+          <span class="ds-name-lbl">${escapeHtml(ds.name)}</span>
+          <span class="ds-status-text ${stInfo.kind}" data-ds-status="${ds.id}">${escapeHtml(stInfo.text)}</span>
+        </div>
+        <div class="ds-actions"></div>
+      `;
+
+      const actionsEl = head.querySelector<HTMLElement>('.ds-actions')!;
+
+      if (meta?.supportsOnlineFetch) {
+        const refBtn = document.createElement('button');
+        refBtn.type = 'button';
+        refBtn.className = 'ds-mini-btn primary';
+        refBtn.textContent = '↻ Refresh';
+        refBtn.addEventListener('click', () => {
+          void runLiveDataSourceFetch(state, ds, callbacks);
+        });
+        actionsEl.appendChild(refBtn);
+      }
+
+      if (meta?.supportsLocalCrud) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'ds-mini-btn primary';
+        addBtn.textContent = dsOpenFormIds.has(ds.id) ? '− Close Form' : '+ Record';
+        addBtn.addEventListener('click', () => {
+          if (dsOpenFormIds.has(ds.id)) dsOpenFormIds.delete(ds.id);
+          else dsOpenFormIds.add(ds.id);
+          renderPreviewStructure(state, callbacks);
+        });
+        actionsEl.appendChild(addBtn);
+      }
+
+      if (meta?.supportsFileUpload) {
+        const impBtn = document.createElement('button');
+        impBtn.type = 'button';
+        impBtn.className = 'ds-mini-btn';
+        impBtn.textContent = '📂 Import';
+        const fileInp = document.createElement('input');
+        fileInp.type = 'file';
+        fileInp.accept = '.csv,.tsv,.json,.ndjson,.txt';
+        fileInp.hidden = true;
+        impBtn.addEventListener('click', () => {
+          fileInp.value = '';
+          fileInp.click();
+        });
+        fileInp.addEventListener('change', () => {
+          const f = fileInp.files?.[0];
+          if (!f) return;
+          void f.text().then((raw) => {
+            try {
+              const ext = f.name.split('.').pop()?.toLowerCase();
+              const fmt: DataFileFormat =
+                ext === 'json' ? 'json' : ext === 'tsv' ? 'tsv' : ext === 'ndjson' ? 'ndjson' : ds.fileFormat || 'csv';
+              const rows = parseLocalDataFile(raw, fmt, ds.schema, ds.responsePath);
+              dsStatusById.set(ds.id, { text: `● Imported ${rows.length} rows (${f.name})`, kind: 'live' });
+              commitRuntimeTransition(
+                state,
+                `import ${f.name} -> ${ds.name} (${rows.length} rows)`,
+                () => {
+                  state.runtimeState[ds.name] = rows;
+                  state.runtimeState[`${ds.name}_count`] = rows.length;
+                  savePersistedDataSourceRows(ds, rows);
+                },
+                callbacks,
+                ds.id
+              );
+              showToast(`Imported ${rows.length} typed row(s) from ${f.name}`);
+            } catch (err) {
+              showToast(`Import error: ${err instanceof Error ? err.message : String(err)}`);
+            }
+          });
+        });
+        actionsEl.appendChild(impBtn);
+        actionsEl.appendChild(fileInp);
+      }
+
+      const csvBtn = document.createElement('button');
+      csvBtn.type = 'button';
+      csvBtn.className = 'ds-mini-btn';
+      csvBtn.textContent = '⬇ CSV';
+      csvBtn.addEventListener('click', () => {
+        const rows = (Array.isArray(state.runtimeState[ds.name]) ? state.runtimeState[ds.name] : []) as RuntimeRecord[];
+        downloadFile(`${ds.name}.csv`, serializeToCsv(rows, ds.schema), 'text/csv;charset=utf-8');
+      });
+      actionsEl.appendChild(csvBtn);
+
+      card.appendChild(head);
+
+      // MS Access / Firebase Inline Auto-Form Drawer with Foreign Key Lookup Dropdowns!
+      if (dsOpenFormIds.has(ds.id) && meta?.supportsLocalCrud) {
+        const drawer = document.createElement('form');
+        drawer.className = 'ds-form-drawer';
+        const grid = document.createElement('div');
+        grid.className = 'ds-form-grid';
+
+        const inputsByField = new Map<string, HTMLInputElement | HTMLSelectElement>();
+        ds.schema.forEach((f) => {
+          if (f.autoIncrement) return;
+          const wrap = document.createElement('label');
+          wrap.className = 'ds-form-field';
+          wrap.innerHTML = `<span>${escapeHtml(f.name)}${f.foreignKey?.targetSource ? ` → ${escapeHtml(f.foreignKey.targetSource)}` : ''}</span>`;
+
+          if (f.foreignKey?.targetSource && f.foreignKey?.targetField) {
+            const sel = document.createElement('select');
+            const parentRows = Array.isArray(state.runtimeState[f.foreignKey.targetSource])
+              ? (state.runtimeState[f.foreignKey.targetSource] as RuntimeRecord[])
+              : [];
+            parentRows.forEach((pr) => {
+              const opt = document.createElement('option');
+              const pkVal = String(pr[f.foreignKey!.targetField] ?? '');
+              const labelKey = Object.keys(pr).find((k) => k !== f.foreignKey!.targetField && typeof pr[k] === 'string');
+              opt.value = pkVal;
+              opt.textContent = labelKey ? `${pkVal} — ${String(pr[labelKey])}` : pkVal;
+              sel.appendChild(opt);
+            });
+            wrap.appendChild(sel);
+            inputsByField.set(f.name, sel);
+          } else if (f.type === 'Bool') {
+            const sel = document.createElement('select');
+            sel.innerHTML = `<option value="true"${f.defaultValue !== 'false' ? ' selected' : ''}>true</option><option value="false"${f.defaultValue === 'false' ? ' selected' : ''}>false</option>`;
+            wrap.appendChild(sel);
+            inputsByField.set(f.name, sel);
+          } else {
+            const inp = document.createElement('input');
+            inp.type = f.type === 'Nat' || f.type === 'Int' ? 'number' : 'text';
+            inp.value = f.defaultValue ?? '';
+            inp.placeholder = f.type;
+            if (f.required) inp.required = true;
+            wrap.appendChild(inp);
+            inputsByField.set(f.name, inp);
+          }
+          grid.appendChild(wrap);
+        });
+
+        const submitRow = document.createElement('div');
+        submitRow.style.display = 'flex';
+        submitRow.style.gap = '6px';
+        submitRow.innerHTML = `<button type="submit" class="ds-mini-btn primary">✓ Save to ${escapeHtml(ds.name)}</button>`;
+
+        drawer.appendChild(grid);
+        drawer.appendChild(submitRow);
+        drawer.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const draft: Record<string, unknown> = {};
+          inputsByField.forEach((el, k) => {
+            draft[k] = el.value;
+          });
+          const res = insertDataSourceRecord(ds, draft, state, state.runtimeState);
+          if (!res.ok) {
+            showToast(res.error || 'Insert rejected');
+            return;
+          }
+          dsStatusById.set(ds.id, {
+            text: ds.realtimeSync ? `● Realtime Sync (${res.rows.length} rows)` : `● Saved (${res.rows.length} rows)`,
+            kind: 'live'
+          });
+          commitRuntimeTransition(
+            state,
+            `insert(${ds.name})`,
+            () => {
+              state.runtimeState[ds.name] = res.rows;
+              state.runtimeState[`${ds.name}_count`] = res.rows.length;
+            },
+            callbacks,
+            ds.id
+          );
+          showToast(`Saved new record to ${ds.name}`);
+          renderPreviewStructure(state, callbacks);
+        });
+        card.appendChild(drawer);
+      }
+
+      dsBar.appendChild(card);
+
+      // Attach Firebase / MS Access live multi-tab BroadcastChannel sync
+      if (ds.realtimeSync) {
+        const unsub = subscribeRealtimeDataSource(ds, (syncedRows) => {
+          if (!state.nodes.some((n) => n.id === ds.id)) return;
+          dsStatusById.set(ds.id, { text: `● Live Tab Sync (${syncedRows.length} rows)`, kind: 'live' });
+          state.runtimeState[ds.name] = syncedRows;
+          state.runtimeState[`${ds.name}_count`] = syncedRows.length;
+          updatePreviewBindings(state, callbacks);
+        });
+        activeRealtimeUnsubs.push(unsub);
+      }
+
+      // Auto-fetch online/persisted DataSource once per module load
+      const loadKey = `${state.activeModuleId || state.appTitle}::${ds.id}`;
+      if (ds.autoLoad !== false && !dsAutoLoadedKey.has(loadKey)) {
+        dsAutoLoadedKey.add(loadKey);
+        if (meta?.supportsOnlineFetch || ds.persistLocally !== false) {
+          void runLiveDataSourceFetch(state, ds, callbacks);
+        }
+      }
+    });
+
+    mount.appendChild(dsBar);
   }
 
   roots.forEach((r) => mount.appendChild(buildDom(r)));
@@ -1003,7 +1310,7 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
       const span = document.createElement('span');
       span.textContent = formatTemplate(node.itemTemplate, row);
       li.appendChild(span);
-      if (node.showRemoveButton && src && src.kind === 'collection') {
+      if (node.showRemoveButton && src && (src.kind === 'collection' || src.kind === 'datasource')) {
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'gen-row-del';
@@ -1015,7 +1322,11 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
             `removeAt(${src.name}, ${idx})`,
             () => {
               const cur = (state.runtimeState[src.name] as RuntimeRecord[]) || [];
-              state.runtimeState[src.name] = cur.filter((_, i) => i !== idx);
+              const nextRows = cur.filter((_, i) => i !== idx);
+              state.runtimeState[src.name] = nextRows;
+              if (src.kind === 'datasource' && src.persistLocally !== false) {
+                savePersistedDataSourceRows(src, nextRows);
+              }
             },
             callbacks,
             src.id
@@ -1086,10 +1397,21 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
         (node.columns || []).forEach((col) => {
           const td = document.createElement('td');
           td.style.textAlign = col.align || 'left';
-          td.textContent = String(row[col.key] ?? '');
+          const textVal = String(row[col.key] ?? '');
+          if (col.key === 'title' && typeof row.url === 'string' && /^https?:\/\//i.test(row.url)) {
+            const a = document.createElement('a');
+            a.className = 'gen-story-link';
+            a.href = row.url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = textVal;
+            td.appendChild(a);
+          } else {
+            td.textContent = textVal;
+          }
           tr.appendChild(td);
         });
-        if (node.showRemoveButton && src && src.kind === 'collection') {
+        if (node.showRemoveButton && src && (src.kind === 'collection' || src.kind === 'datasource')) {
           const td = document.createElement('td');
           const del = document.createElement('button');
           del.type = 'button';
@@ -1101,7 +1423,11 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
               `removeAt(${src.name}, ${origIdx})`,
               () => {
                 const cur = (state.runtimeState[src.name] as RuntimeRecord[]) || [];
-                state.runtimeState[src.name] = cur.filter((_, i) => i !== origIdx);
+                const nextRows = cur.filter((_, i) => i !== origIdx);
+                state.runtimeState[src.name] = nextRows;
+                if (src.kind === 'datasource' && src.persistLocally !== false) {
+                  savePersistedDataSourceRows(src, nextRows);
+                }
               },
               callbacks,
               src.id
@@ -1116,6 +1442,17 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     table.appendChild(tbody);
     wrap.innerHTML = '';
     wrap.appendChild(table);
+  });
+
+  // Refresh live DataSource status labels in the Preview DataSource Bar
+  getNodesByKind(state.nodes, 'datasource').forEach((ds) => {
+    const statusEl = mount.querySelector<HTMLElement>(`[data-ds-status="${ds.id}"]`);
+    if (!statusEl) return;
+    const stInfo = dsStatusById.get(ds.id);
+    if (stInfo) {
+      statusEl.textContent = stInfo.text;
+      statusEl.className = `ds-status-text ${stInfo.kind}`;
+    }
   });
 
   // Update Dockable Runtime State, Invariant Monitor & Timeline Debugger

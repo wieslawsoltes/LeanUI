@@ -1,16 +1,29 @@
 import {
+  DATA_PROVIDER_LIST,
+  DATA_PROVIDER_META,
   coerceInitValue,
   computeWcagContrastX10,
   escapeHtml,
   extractModuleExports,
+  fetchDataSourceRows,
   formatContrastRatio,
   getAllModules,
   getNodeById,
   getNodesByKind,
+  parseLocalDataFile,
+  savePersistedDataSourceRows,
+  serializeToCsv,
   type CollectionFieldDef,
+  type DataFieldDef,
+  type DataFileFormat,
+  type DataJoinType,
+  type DataSourceProvider,
   type GraphNode,
+  type HackerNewsFeed,
+  type HttpMethod,
   type LeanType,
   type ProofRuleKind,
+  type RuntimeRecord,
   type TableColumnDef
 } from '@leanui/core';
 import {
@@ -20,7 +33,7 @@ import {
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
-import { getRequiredEl } from './dom.js';
+import { downloadFile, getRequiredEl, showToast } from './dom.js';
 
 const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   state: 'var(--accent-state)',
@@ -32,6 +45,8 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   proof_rule: '#10b981',
   style: '#f43f5e',
   resource: '#14b8a6',
+  datasource: '#f97316',
+  data_query: '#0284c7',
   effect: '#f97316',
   subprogram: '#a855f7',
   module_ref: '#a855f7',
@@ -378,6 +393,212 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label">Resource Entries <button type="button" class="btn btn-sm" id="inspAddResEntry">+ Key</button></label>
         <div class="schema-list">${entriesHtml}</div>
+      </div>
+    `;
+  } else if (node.kind === 'datasource') {
+    const provMeta = DATA_PROVIDER_META[node.provider];
+    const otherSources = getNodesByKind(state.nodes, 'datasource').filter((d) => d.id !== node.id);
+    const schemaHtml = (node.schema || [])
+      .map(
+        (f, i) => `
+        <div class="proof-row" style="gap:4px">
+          <div class="schema-row">
+            <input class="input-ctrl mono" data-ds-field-name="${i}" value="${escapeHtml(f.name)}" placeholder="col" />
+            <select class="select-ctrl mono" data-ds-field-type="${i}" style="width:76px">
+              ${(['Nat', 'Int', 'String', 'Bool'] as LeanType[])
+                .map((t) => `<option value="${t}"${f.type === t ? ' selected' : ''}>${t}</option>`)
+                .join('')}
+            </select>
+            <button type="button" class="unlink-btn" data-ds-field-del="${i}" title="Remove column">×</button>
+          </div>
+          <div class="schema-row" style="font-size:10px">
+            <input class="input-ctrl mono" data-ds-field-src="${i}" value="${escapeHtml(f.sourceKey || '')}" placeholder="JSON/CSV key (opt)" style="font-size:10px" />
+            <input class="input-ctrl mono" data-ds-field-fk="${i}" value="${escapeHtml(f.foreignKey?.targetSource ? `${f.foreignKey.targetSource}.${f.foreignKey.targetField}` : '')}" placeholder="FK: table.col" style="font-size:10px" title="MS Access / SQL Foreign Key (e.g. customers.id)" />
+          </div>
+        </div>`
+      )
+      .join('');
+
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_ds_provider">Data Provider <span class="field-hint">${escapeHtml(provMeta?.category || 'data')}</span></label>
+        <select class="select-ctrl" id="insp_ds_provider">
+          ${DATA_PROVIDER_LIST.map(
+            (p) => `<option value="${p.id}"${node.provider === p.id ? ' selected' : ''}>${escapeHtml(p.label)}</option>`
+          ).join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_ds_endpoint">${
+          node.provider === 'local_file'
+            ? 'Local File Name / Path'
+            : node.provider === 'ms_access' || node.provider === 'sql_db'
+              ? 'Database / Table URI'
+              : 'Endpoint URL / Collection URI'
+        }</label>
+        <input class="input-ctrl mono" id="insp_ds_endpoint" value="${escapeHtml(node.endpoint || '')}" />
+      </div>
+      ${
+        node.provider === 'hacker_news'
+          ? `<div class="multi-ops-grid">
+              <div class="field-group">
+                <label class="field-label" for="insp_ds_hnFeed">HN Feed</label>
+                <select class="select-ctrl mono" id="insp_ds_hnFeed">
+                  ${(['top', 'new', 'best', 'ask', 'show'] as HackerNewsFeed[])
+                    .map((f) => `<option value="${f}"${(node.hnFeed || 'top') === f ? ' selected' : ''}>${f}stories</option>`)
+                    .join('')}
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="insp_ds_limit">Story Limit</label>
+                <input class="input-ctrl mono" id="insp_ds_limit" type="number" min="1" max="50" value="${node.limit ?? 15}" />
+              </div>
+            </div>`
+          : ''
+      }
+      ${
+        node.provider === 'rest'
+          ? `<div class="multi-ops-grid">
+              <div class="field-group">
+                <label class="field-label" for="insp_ds_method">HTTP Method</label>
+                <select class="select-ctrl mono" id="insp_ds_method">
+                  ${(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as HttpMethod[])
+                    .map((m) => `<option value="${m}"${(node.method || 'GET') === m ? ' selected' : ''}>${m}</option>`)
+                    .join('')}
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="insp_ds_responsePath">JSON Path</label>
+                <input class="input-ctrl mono" id="insp_ds_responsePath" value="${escapeHtml(node.responsePath || '')}" placeholder="e.g. data.items" />
+              </div>
+            </div>`
+          : ''
+      }
+      ${
+        node.provider === 'graphql'
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_ds_gql">GraphQL Query</label>
+              <textarea class="textarea-ctrl mono" id="insp_ds_gql" rows="3">${escapeHtml(node.graphqlQuery || '{ items { id title } }')}</textarea>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="insp_ds_responsePath">Response Path</label>
+              <input class="input-ctrl mono" id="insp_ds_responsePath" value="${escapeHtml(node.responsePath || 'data')}" />
+            </div>`
+          : ''
+      }
+      ${
+        node.provider === 'firebase_rtdb' || node.provider === 'firestore'
+          ? `<div class="multi-ops-grid">
+              <div class="field-group">
+                <label class="field-label" for="insp_ds_fbProj">Firebase Project</label>
+                <input class="input-ctrl mono" id="insp_ds_fbProj" value="${escapeHtml(node.firebaseProjectId || '')}" placeholder="my-app" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="insp_ds_fbCol">Collection / Path</label>
+                <input class="input-ctrl mono" id="insp_ds_fbCol" value="${escapeHtml(node.firebaseCollection || '')}" placeholder="items" />
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="insp_ds_secRule">Firebase Security Rule</label>
+              <input class="input-ctrl mono" id="insp_ds_secRule" value="${escapeHtml(node.securityRule || 'allow read, write: if request.auth != null')}" />
+            </div>`
+          : ''
+      }
+      ${
+        node.provider === 'local_file'
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_ds_fileFmt">File Format</label>
+              <select class="select-ctrl mono" id="insp_ds_fileFmt">
+                ${(['csv', 'json', 'tsv', 'ndjson'] as DataFileFormat[])
+                  .map((f) => `<option value="${f}"${(node.fileFormat || 'csv') === f ? ' selected' : ''}>${f.toUpperCase()}</option>`)
+                  .join('')}
+              </select>
+            </div>`
+          : ''
+      }
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_ds_itemName">Record Type</label>
+          <input class="input-ctrl mono" id="insp_ds_itemName" value="${escapeHtml(node.itemName || 'DataRow')}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_ds_pk">Primary Key</label>
+          <input class="input-ctrl mono" id="insp_ds_pk" value="${escapeHtml(node.primaryKeyField || '')}" placeholder="id" />
+        </div>
+      </div>
+      <div class="multi-ops-grid">
+        <label class="check-field"><input type="checkbox" id="insp_ds_autoLoad"${node.autoLoad !== false ? ' checked' : ''} /> Auto-load</label>
+        <label class="check-field"><input type="checkbox" id="insp_ds_realtime"${node.realtimeSync ? ' checked' : ''} /> Realtime Sync</label>
+      </div>
+      <div class="multi-ops-grid">
+        <button type="button" class="btn btn-sm btn-primary" id="inspDsFetchBtn">↻ Fetch / Test Live</button>
+        <button type="button" class="btn btn-sm" id="inspDsImportBtn">📂 Import File</button>
+        <button type="button" class="btn btn-sm" id="inspDsExportCsvBtn">⬇ Export CSV</button>
+        <button type="button" class="btn btn-sm" id="inspDsExportJsonBtn">⬇ Export JSON</button>
+        <input type="file" id="inspDsFileInput" accept=".csv,.tsv,.json,.ndjson,.txt" hidden />
+      </div>
+      <div class="field-group">
+        <label class="field-label">Typed Schema &amp; Foreign Keys <button type="button" class="btn btn-sm" id="inspDsAddField">+ Col</button></label>
+        ${otherSources.length ? `<div class="field-hint">Available FK tables: ${otherSources.map((s) => escapeHtml(s.name)).join(', ')}</div>` : ''}
+        <div class="schema-list">${schemaHtml}</div>
+      </div>
+    `;
+  } else if (node.kind === 'data_query') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_dq_where">WHERE Filter Expression <span class="field-hint">Bool</span></label>
+        <input class="input-ctrl mono" id="insp_dq_where" value="${escapeHtml(node.whereExpr || 'true')}" placeholder="score >= minScore" />
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_dq_searchField">Search Field</label>
+          <input class="input-ctrl mono" id="insp_dq_searchField" value="${escapeHtml(node.searchField || '')}" placeholder="title" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_dq_agg">Aggregate SUM</label>
+          <input class="input-ctrl mono" id="insp_dq_agg" value="${escapeHtml(node.aggregateField || '')}" placeholder="amount" />
+        </div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_dq_joinType">MS Access JOIN</label>
+          <select class="select-ctrl mono" id="insp_dq_joinType">
+            ${(['none', 'inner', 'left'] as DataJoinType[])
+              .map((j) => `<option value="${j}"${(node.joinType || 'none') === j ? ' selected' : ''}>${j.toUpperCase()}</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_dq_joinPrefix">Join Prefix</label>
+          <input class="input-ctrl mono" id="insp_dq_joinPrefix" value="${escapeHtml(node.joinPrefix || '')}" placeholder="(optional)" />
+        </div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_dq_joinLocal">Local Key (FK)</label>
+          <input class="input-ctrl mono" id="insp_dq_joinLocal" value="${escapeHtml(node.joinLocalKey || '')}" placeholder="customerId" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_dq_joinForeign">Foreign Key (PK)</label>
+          <input class="input-ctrl mono" id="insp_dq_joinForeign" value="${escapeHtml(node.joinForeignKey || '')}" placeholder="id" />
+        </div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_dq_sortBy">ORDER BY Field</label>
+          <input class="input-ctrl mono" id="insp_dq_sortBy" value="${escapeHtml(node.sortBy || '')}" placeholder="score" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_dq_sortDir">Direction</label>
+          <select class="select-ctrl mono" id="insp_dq_sortDir">
+            <option value="desc"${(node.sortDir || 'desc') === 'desc' ? ' selected' : ''}>DESC</option>
+            <option value="asc"${node.sortDir === 'asc' ? ' selected' : ''}>ASC</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_dq_limit">LIMIT Rows <span class="field-hint">0 = all</span></label>
+        <input class="input-ctrl mono" id="insp_dq_limit" type="number" min="0" value="${node.limit ?? 25}" />
       </div>
     `;
   } else if (node.kind === 'effect') {
@@ -1224,6 +1445,192 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         syncActiveSubProgramBack(state);
         callbacks.refreshAll({ rebuildPreview: true });
       });
+    });
+  }
+
+  // DataSource Inspector handlers (all 9 providers, live test fetch, CSV/JSON file import/export, schema & FK editor)
+  if (node.kind === 'datasource') {
+    const provSel = document.getElementById('insp_ds_provider') as HTMLSelectElement | null;
+    provSel?.addEventListener('change', () => {
+      callbacks.recordHistory();
+      const nextProv = provSel.value as DataSourceProvider;
+      node.provider = nextProv;
+      node.endpoint = DATA_PROVIDER_META[nextProv]?.defaultEndpoint || node.endpoint;
+      node.realtimeSync = Boolean(DATA_PROVIDER_META[nextProv]?.supportsRealtimeSync);
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    const bindStr = (elId: string, prop: keyof typeof node) => {
+      const el = document.getElementById(elId) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
+      el?.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+        (node as unknown as Record<string, unknown>)[prop as string] = el.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    };
+    bindStr('insp_ds_endpoint', 'endpoint');
+    bindStr('insp_ds_hnFeed', 'hnFeed');
+    bindStr('insp_ds_method', 'method');
+    bindStr('insp_ds_responsePath', 'responsePath');
+    bindStr('insp_ds_gql', 'graphqlQuery');
+    bindStr('insp_ds_fbProj', 'firebaseProjectId');
+    bindStr('insp_ds_fbCol', 'firebaseCollection');
+    bindStr('insp_ds_secRule', 'securityRule');
+    bindStr('insp_ds_fileFmt', 'fileFormat');
+    bindStr('insp_ds_itemName', 'itemName');
+    bindStr('insp_ds_pk', 'primaryKeyField');
+
+    const limitEl = document.getElementById('insp_ds_limit') as HTMLInputElement | null;
+    limitEl?.addEventListener('input', () => {
+      node.limit = Math.max(1, Math.min(100, Number(limitEl.value) || 15));
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+    const autoEl = document.getElementById('insp_ds_autoLoad') as HTMLInputElement | null;
+    autoEl?.addEventListener('change', () => {
+      node.autoLoad = autoEl.checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: false, skipInspector: true });
+    });
+    const rtEl = document.getElementById('insp_ds_realtime') as HTMLInputElement | null;
+    rtEl?.addEventListener('change', () => {
+      node.realtimeSync = rtEl.checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+
+    document.getElementById('inspDsFetchBtn')?.addEventListener('click', () => {
+      showToast(`Fetching live data from ${node.name} (${node.provider})…`);
+      void fetchDataSourceRows(node).then((res) => {
+        state.runtimeState[node.name] = res.rows;
+        state.runtimeState[`${node.name}_count`] = res.rows.length;
+        state.runtimeState[`${node.name}_error`] = res.error || '';
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+        showToast(res.statusText);
+      });
+    });
+
+    const fileInput = document.getElementById('inspDsFileInput') as HTMLInputElement | null;
+    document.getElementById('inspDsImportBtn')?.addEventListener('click', () => {
+      if (fileInput) {
+        fileInput.value = '';
+        fileInput.click();
+      }
+    });
+    fileInput?.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      void file.text().then((raw) => {
+        try {
+          const ext = file.name.split('.').pop()?.toLowerCase();
+          const fmt: DataFileFormat =
+            ext === 'json' ? 'json' : ext === 'tsv' ? 'tsv' : ext === 'ndjson' ? 'ndjson' : node.fileFormat || 'csv';
+          const rows = parseLocalDataFile(raw, fmt, node.schema, node.responsePath);
+          callbacks.recordHistory();
+          node.seedRows = rows.slice(0, 50);
+          node.endpoint = file.name;
+          node.fileFormat = fmt;
+          state.runtimeState[node.name] = rows;
+          savePersistedDataSourceRows(node, rows);
+          syncActiveSubProgramBack(state);
+          callbacks.refreshAll({ rebuildPreview: true });
+          showToast(`Imported ${rows.length} typed row(s) from ${file.name}`);
+        } catch (err) {
+          showToast(`File import failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      });
+    });
+
+    document.getElementById('inspDsExportCsvBtn')?.addEventListener('click', () => {
+      const rows = (Array.isArray(state.runtimeState[node.name]) ? state.runtimeState[node.name] : node.seedRows) as RuntimeRecord[];
+      downloadFile(`${node.name}.csv`, serializeToCsv(rows, node.schema), 'text/csv;charset=utf-8');
+    });
+    document.getElementById('inspDsExportJsonBtn')?.addEventListener('click', () => {
+      const rows = (Array.isArray(state.runtimeState[node.name]) ? state.runtimeState[node.name] : node.seedRows) as RuntimeRecord[];
+      downloadFile(`${node.name}.json`, JSON.stringify(rows, null, 2), 'application/json;charset=utf-8');
+    });
+
+    document.getElementById('inspDsAddField')?.addEventListener('click', () => {
+      callbacks.recordHistory();
+      const field: DataFieldDef = { name: `col${node.schema.length + 1}`, type: 'String' };
+      node.schema.push(field);
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-ds-field-name]').forEach((inp) => {
+      const idx = Number(inp.dataset.dsFieldName);
+      inp.addEventListener('input', () => {
+        node.schema[idx].name = inp.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    });
+    panel.querySelectorAll<HTMLSelectElement>('[data-ds-field-type]').forEach((sel) => {
+      const idx = Number(sel.dataset.dsFieldType);
+      sel.addEventListener('change', () => {
+        callbacks.recordHistory();
+        node.schema[idx].type = sel.value as LeanType;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true });
+      });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-ds-field-src]').forEach((inp) => {
+      const idx = Number(inp.dataset.dsFieldSrc);
+      inp.addEventListener('input', () => {
+        node.schema[idx].sourceKey = inp.value.trim() || undefined;
+        syncActiveSubProgramBack(state);
+      });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-ds-field-fk]').forEach((inp) => {
+      const idx = Number(inp.dataset.dsFieldFk);
+      inp.addEventListener('change', () => {
+        callbacks.recordHistory();
+        const raw = inp.value.trim();
+        if (!raw || !raw.includes('.')) {
+          delete node.schema[idx].foreignKey;
+        } else {
+          const [targetSource, targetField] = raw.split('.');
+          node.schema[idx].foreignKey = { targetSource: targetSource.trim(), targetField: targetField.trim() };
+        }
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-ds-field-del]').forEach((btn) => {
+      const idx = Number(btn.dataset.dsFieldDel);
+      btn.addEventListener('click', () => {
+        callbacks.recordHistory();
+        node.schema.splice(idx, 1);
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true });
+      });
+    });
+  }
+
+  // DataQuery Inspector handlers (WHERE, Search, MS Access JOIN, ORDER BY, LIMIT, SUM)
+  if (node.kind === 'data_query') {
+    const bindQ = (elId: string, prop: keyof typeof node) => {
+      const el = document.getElementById(elId) as HTMLInputElement | HTMLSelectElement | null;
+      el?.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+        (node as unknown as Record<string, unknown>)[prop as string] = el.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    };
+    bindQ('insp_dq_where', 'whereExpr');
+    bindQ('insp_dq_searchField', 'searchField');
+    bindQ('insp_dq_agg', 'aggregateField');
+    bindQ('insp_dq_joinType', 'joinType');
+    bindQ('insp_dq_joinPrefix', 'joinPrefix');
+    bindQ('insp_dq_joinLocal', 'joinLocalKey');
+    bindQ('insp_dq_joinForeign', 'joinForeignKey');
+    bindQ('insp_dq_sortBy', 'sortBy');
+    bindQ('insp_dq_sortDir', 'sortDir');
+    const qLim = document.getElementById('insp_dq_limit') as HTMLInputElement | null;
+    qLim?.addEventListener('input', () => {
+      node.limit = Math.max(0, Number(qLim.value) || 0);
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
     });
   }
 

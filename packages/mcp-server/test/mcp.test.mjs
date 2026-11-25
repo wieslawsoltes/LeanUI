@@ -32,7 +32,26 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
     params: { uri: 'leanui://node-kinds' }
   });
   const kinds = JSON.parse(nodeKindsRead.result.contents[0].text);
-  assert.equal(kinds.length, 39, 'All 39 LeanUI node kinds must be exposed via MCP resource');
+  assert.equal(kinds.length, 41, 'All 41 LeanUI node kinds must be exposed via MCP resource');
+
+  const provRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 55,
+    method: 'tools/call',
+    params: { name: 'list_data_providers', arguments: {} }
+  });
+  assert.equal(provRes.result.structuredContent.providerCount, 9);
+
+  const queryRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 56,
+    method: 'tools/call',
+    params: { name: 'query_data_source', arguments: { preset: 'access_crm' } }
+  });
+  assert.equal(queryRes.result.structuredContent.sources.length, 2);
+  assert.equal(queryRes.result.structuredContent.queries.length, 1);
+  assert.ok(queryRes.result.structuredContent.queries[0].rowCount >= 4);
+  assert.equal(queryRes.result.structuredContent.sources[1].fkViolations.length, 0);
 
   const promptsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 6, method: 'prompts/list' });
   assert.ok(promptsRes.result.prompts.some((p) => p.name === 'design_verified_ui'));
@@ -189,5 +208,5 @@ test('STDIO MCP transport responds cleanly to JSON-RPC initialize & tools/list',
   await done;
 
   assert.equal(responses[0].result.serverInfo.name, '@leanui/mcp-server');
-  assert.equal(responses[1].result.structuredContent.presets.length, 6);
+  assert.equal(responses[1].result.structuredContent.presets.length, 9);
 });

@@ -33,6 +33,9 @@ function coerceJsExpr(expr: string, leanType: LeanType): string {
 export function generateReactTsx(graph: SpecGraph): string {
   const states = getNodesByKind(graph.nodes, 'state');
   const collections = getNodesByKind(graph.nodes, 'collection');
+  const dataSources = getNodesByKind(graph.nodes, 'datasource');
+  const dataQueries = getNodesByKind(graph.nodes, 'data_query');
+  const allListSources = [...collections, ...dataSources];
   const { ordered: derivedNodes } = getDerivedEvaluationOrder(graph);
   const actions = getNodesByKind(graph.nodes, 'action');
   const invariants = getNodesByKind(graph.nodes, 'invariant');
@@ -46,7 +49,8 @@ export function generateReactTsx(graph: SpecGraph): string {
   const appName = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
   const knownNames = [
     ...states.map((s) => s.name),
-    ...collections.map((c) => c.name),
+    ...allListSources.map((c) => c.name),
+    ...dataQueries.map((q) => q.name),
     ...derivedNodes.map((c) => c.name)
   ];
   const initStateRaw = computeInitialStateMap(graph);
@@ -72,7 +76,7 @@ export function generateReactTsx(graph: SpecGraph): string {
   selects.forEach((n) => registerSetter(n.id, 'value'));
   toggles.forEach((n) => registerSetter(n.id, 'checked'));
 
-  const itemInterfaces = collections
+  const itemInterfaces = allListSources
     .map((col) => {
       const itemType = toPascalCase(col.itemName || `${col.name}Item`);
       const fields = col.schema.map((f) => `  ${sanitizeIdent(f.name)}: ${leanTypeToTs(f.type)};`).join('\n');
@@ -82,13 +86,13 @@ export function generateReactTsx(graph: SpecGraph): string {
 
   const stateFieldLines = [
     ...states.map((s) => `  ${sanitizeIdent(s.name)}: ${leanTypeToTs(s.leanType)};`),
-    ...collections.map((c) => `  ${sanitizeIdent(c.name)}: ${toPascalCase(c.itemName || `${c.name}Item`)}[];`)
+    ...allListSources.map((c) => `  ${sanitizeIdent(c.name)}: ${toPascalCase(c.itemName || `${c.name}Item`)}[];`)
   ];
   const stateFields = stateFieldLines.length ? stateFieldLines.join('\n') : `  readonly _unit?: true;`;
 
   const initEntryLines = [
     ...states.map((s) => `  ${sanitizeIdent(s.name)}: ${JSON.stringify(initStateRaw[s.name])}`),
-    ...collections.map((c) => `  ${sanitizeIdent(c.name)}: ${JSON.stringify(initStateRaw[c.name] ?? [])}`)
+    ...allListSources.map((c) => `  ${sanitizeIdent(c.name)}: ${JSON.stringify(initStateRaw[c.name] ?? [])}`)
   ];
   const initEntries = initEntryLines.join(',\n');
 
@@ -97,26 +101,36 @@ export function generateReactTsx(graph: SpecGraph): string {
     ...inputSetters.map(
       (st) => `  | { type: ${JSON.stringify(st.typeName)}; value: ${leanTypeToTs(st.leanType)} }`
     ),
-    ...collections.map(
+    ...allListSources.map(
       (c) => `  | { type: ${JSON.stringify(`remove${toPascalCase(c.name)}At`)}; index: number }`
+    ),
+    ...dataSources.map(
+      (ds) => `  | { type: ${JSON.stringify(`set${toPascalCase(ds.name)}Rows`)}; rows: ${toPascalCase(ds.itemName || `${ds.name}Item`)}[] }`
     )
   ];
   const actionUnion = actionVariants.length ? actionVariants.join('\n') : `  | { type: 'Noop' }`;
 
-  const computedInterfaceFields = derivedNodes
-    .map((c) => {
+  const computedInterfaceFields = [
+    ...derivedNodes.map((c) => {
       const t = c.kind === 'predicate' ? 'Bool' : c.leanType;
       return `  ${sanitizeIdent(c.name)}: ${leanTypeToTs(t)};`;
-    })
-    .join('\n');
+    }),
+    ...dataQueries.map((dq) => `  ${sanitizeIdent(dq.name)}: Record<string, unknown>[];`)
+  ].join('\n');
 
-  const computedAssignments = derivedNodes
-    .map((c) => {
+  const computedAssignments = [
+    ...derivedNodes.map((c) => {
       const t = c.kind === 'predicate' ? 'Bool' : c.leanType;
       const jsExpr = ExprEngine.transformExprToJs(c.expr, knownNames, collectionSchemas);
       return `  env.${sanitizeIdent(c.name)} = ${coerceJsExpr(jsExpr, t)};`;
+    }),
+    ...dataQueries.map((dq) => {
+      const srcEdge = getIncomingEdge(graph.edges, dq.id, 'source');
+      const srcNode = srcEdge ? getNodeById(graph.nodes, srcEdge.fromNode) : null;
+      const srcKey = srcNode ? sanitizeIdent(srcNode.name) : '';
+      return `  env.${sanitizeIdent(dq.name)} = ${srcKey ? `([...(env.${srcKey} as unknown as Record<string, unknown>[])] as Record<string, unknown>[])` : '[]'};`;
     })
-    .join('\n');
+  ].join('\n');
 
   const reducerCases = [
     ...actions.map((a) => {
@@ -135,7 +149,7 @@ export function generateReactTsx(graph: SpecGraph): string {
         const updates = assigns
           .map(({ field, rhs }) => {
             const st = states.find((s) => s.name === field);
-            const col = collections.find((c) => c.name === field);
+            const col = allListSources.find((c) => c.name === field);
             const jsRhs = ExprEngine.transformExprToJs(rhs, knownNames, collectionSchemas);
             const coerced = col ? jsRhs : st ? coerceJsExpr(jsRhs, st.leanType) : jsRhs;
             return `        ${sanitizeIdent(field)}: ${coerced}`;
@@ -151,9 +165,13 @@ export function generateReactTsx(graph: SpecGraph): string {
       (st) =>
         `    case ${JSON.stringify(st.typeName)}:\n      return { ...state, ${st.field}: ${coerceJsExpr('action.value', st.leanType)} };`
     ),
-    ...collections.map(
+    ...allListSources.map(
       (c) =>
         `    case ${JSON.stringify(`remove${toPascalCase(c.name)}At`)}:\n      return { ...state, ${sanitizeIdent(c.name)}: state.${sanitizeIdent(c.name)}.filter((_, idx) => idx !== action.index) };`
+    ),
+    ...dataSources.map(
+      (ds) =>
+        `    case ${JSON.stringify(`set${toPascalCase(ds.name)}Rows`)}:\n      return { ...state, ${sanitizeIdent(ds.name)}: action.rows };`
     )
   ];
 
@@ -309,19 +327,25 @@ export function generateReactTsx(graph: SpecGraph): string {
     if (node.kind === 'list') {
       const edge = getIncomingEdge(graph.edges, node.id, 'items');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
-      const key = src && src.kind === 'collection' ? sanitizeIdent(src.name) : null;
+      const key =
+        src && (src.kind === 'collection' || src.kind === 'datasource' || src.kind === 'data_query')
+          ? sanitizeIdent(src.name)
+          : null;
       const tag = node.ordered ? 'ol' : 'ul';
       if (!key) return `${pad}<${tag} className="data-list" />`;
-      return `${pad}<${tag} className="data-list">{state.${key}.map((item, idx) => <li key={idx}>{${JSON.stringify(node.itemTemplate || '{title}')}.replace(/\\{(\\w+)\\}/g, (_, k) => String((item as Record<string, unknown>)[k] ?? ''))}</li>)}</${tag}>`;
+      return `${pad}<${tag} className="data-list">{env.${key}.map((item, idx) => <li key={idx}>{${JSON.stringify(node.itemTemplate || '{title}')}.replace(/\\{(\\w+)\\}/g, (_, k) => String((item as Record<string, unknown>)[k] ?? ''))}</li>)}</${tag}>`;
     }
     if (node.kind === 'table') {
       const edge = getIncomingEdge(graph.edges, node.id, 'rows');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
-      const key = src && src.kind === 'collection' ? sanitizeIdent(src.name) : null;
+      const key =
+        src && (src.kind === 'collection' || src.kind === 'datasource' || src.kind === 'data_query')
+          ? sanitizeIdent(src.name)
+          : null;
       const ths = (node.columns || []).map((c) => `<th>${c.header}</th>`).join('');
       const tds = (node.columns || []).map((c) => `<td>{String((row as Record<string, unknown>)[${JSON.stringify(c.key)}] ?? '')}</td>`).join('');
       if (!key) return `${pad}<table className="data-table"><thead><tr>${ths}</tr></thead><tbody /></table>`;
-      return `${pad}<table className="data-table"><thead><tr>${ths}</tr></thead><tbody>{state.${key}.map((row, idx) => <tr key={idx}>${tds}</tr>)}</tbody></table>`;
+      return `${pad}<table className="data-table"><thead><tr>${ths}</tr></thead><tbody>{env.${key}.map((row, idx) => <tr key={idx}>${tds}</tr>)}</tbody></table>`;
     }
     if (node.kind === 'navbar') {
       const links = (node.links || []).map((l) => `<a key=${JSON.stringify(l)} href="#">${l}</a>`).join('');

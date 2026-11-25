@@ -4,3 +4,6 @@ import Examples.ValidatedForm
 import Examples.TaskManager
 import Examples.InventoryDashboard
 import Examples.VerifiedDesignPortal
+import Examples.HackerNewsReader
+import Examples.AccessOrderDatabase
+import Examples.FirebaseLiveWorkspace

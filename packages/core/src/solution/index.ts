@@ -33,7 +33,7 @@ export function extractModuleExports(mod: LeanUIModule): ModuleContractPort[] {
   for (const n of mod.graph.nodes) {
     if (n.kind === 'state') {
       ports.push({ name: n.name, kind: 'state', portType: n.leanType });
-    } else if (n.kind === 'collection') {
+    } else if (n.kind === 'collection' || n.kind === 'datasource' || n.kind === 'data_query') {
       ports.push({ name: n.name, kind: 'collection', portType: 'List' });
     } else if (n.kind === 'computed') {
       ports.push({ name: n.name, kind: 'computed', portType: n.leanType });
@@ -209,6 +209,9 @@ export function createDefaultSolution(): LeanUISolution {
   const tasksPreset = clonePreset('tasks');
   const inventoryPreset = clonePreset('inventory');
   const designPortalPreset = clonePreset('design_system');
+  const hackerNewsPreset = clonePreset('hacker_news');
+  const accessCrmPreset = clonePreset('access_crm');
+  const firebaseBoardPreset = clonePreset('firebase_board');
 
   const sharedSessionGraph: SpecGraph = {
     title: 'SessionStore',
@@ -359,6 +362,49 @@ export function createDefaultSolution(): LeanUISolution {
           description: 'Username & terms validated submission workflow',
           tags: ['form', 'validation'],
           graph: formPreset,
+          version: 1
+        }
+      ]
+    },
+    {
+      id: 'proj_datahub',
+      name: 'DataConnectors',
+      namespace: 'DataHub',
+      description: 'Live Hacker News API, MS Access relational DB & Firebase Firestore / Local CSV apps',
+      color: '#f97316',
+      references: ['proj_core'],
+      modules: [
+        {
+          id: 'mod_hacker_news',
+          projectId: 'proj_datahub',
+          name: 'HackerNewsReader',
+          folder: 'OnlineFeeds',
+          kind: 'screen',
+          description: 'Live Hacker News reader powered by official Firebase REST API & DataQuery filters',
+          tags: ['hackernews', 'rest', 'firebase', 'online'],
+          graph: hackerNewsPreset,
+          version: 1
+        },
+        {
+          id: 'mod_access_crm',
+          projectId: 'proj_datahub',
+          name: 'AccessOrderDatabase',
+          folder: 'RelationalDB',
+          kind: 'screen',
+          description: 'MS Access–style relational Customers & Orders DB with FK proofs & INNER JOIN query',
+          tags: ['ms-access', 'sql', 'relational', 'fk'],
+          graph: accessCrmPreset,
+          version: 1
+        },
+        {
+          id: 'mod_firebase_board',
+          projectId: 'proj_datahub',
+          name: 'FirebaseLiveWorkspace',
+          folder: 'CloudAndFiles',
+          kind: 'screen',
+          description: 'Modern Firebase Firestore realtime multi-tab sync & local CSV/JSON file importer',
+          tags: ['firebase', 'firestore', 'csv', 'realtime'],
+          graph: firebaseBoardPreset,
           version: 1
         }
       ]
