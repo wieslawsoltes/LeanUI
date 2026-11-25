@@ -69,8 +69,11 @@ Each `proof_rule` supports:
 
 ---
 
-## Using the Proofs Matrix Panel (`✓ Proofs`)
+## Using the Proofs Matrix & Interactive Proof Visualizer (`✓ Proofs`)
 
-The **`✓ Proofs`** dockable panel gives a real-time dashboard of your module's formal guarantees:
-- **Kernel Status Pill**: Shows whether theorems are `Static Verified`, `⟳ Verifying…`, `✓ Proved in Lean 4 (ms)`, or `✗ Rejected`.
-- **Omnidirectional Jump Buttons**: Click `λ` on any theorem or rule card to jump straight to its exact line in the **`λ Lean 4`** panel; click `●` to toggle a debugger breakpoint on a rule; click `ƒ` to edit its formula visually; click any Style/Resource card to select its node on the Canvas and highlight bound UI elements in Live Preview.
+The **`✓ Proofs`** dockable panel gives both a real-time theorem matrix and an **Interactive Lean 4 Proof Visualizer** with 5 sub-views:
+- **`Matrix`**: Complete checklist of built-in theorems, user `proof_rule` cards, WCAG style contrast proofs, and i18n locale coverage with `◫` (Proof Tree), `▶` (Infoview Step-Through), `λ` (jump-to-Lean), `●` (breakpoints), and `ƒ` (Visual Logic Editor).
+- **`Blueprint` (Lean Blueprint–style SVG DAG)**: Visualizes the full 4-stage validation pipeline (`1. Static Gate` → `2. Base Proofs` → `3. Induction & Rules` → `4. Lean 4 Kernel QED`); click any stage or theorem to highlight its formal dependency ancestry.
+- **`Proof Tree` (Paperproof-style Deduction Tree)**: Displays Given Hypotheses, Tactic Derivation rules, branching subgoals across every Action/Setter/View/FK obligation, and `✓ QED` / `✗ Refuted` leaves.
+- **`Infoview` (Lean 4 Tactic Goal Step-Through)**: Steps line-by-line (`◀ Prev`, `▶ Auto-Step`, `Next ▶`) through the actual generated Lean 4 theorem showing live Hypotheses (`+` diff highlights), `⊢` Turnstile goals, and plain-English explanations of `intro`, `cases`, `simp`, `omega`, and `decide`.
+- **`Induction` (State-Space Safety Envelope)**: Interactive SVG diagram showing `init_preserves_inv` (base case), `step_preserves_inv` (inductive transition arcs staying inside the safe invariant boundary), and your live Preview state cursor.

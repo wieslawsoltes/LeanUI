@@ -7,6 +7,14 @@ import {
   sanitizeIdent
 } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
+import {
+  bindProofVisualizerEvents,
+  buildTheoremCatalog,
+  proofVizUi,
+  renderProofVisualizerHtml,
+  stopProofVizAutoPlay,
+  type ProofVizMode
+} from './proof-visualizer.js';
 
 export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks): void {
   const container = document.getElementById('proofsPanelBody');
@@ -130,6 +138,8 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
           <div class="proof-row-top">
             <code class="proof-thm-name">${escapeHtml(t.name)}</code>
             <div class="proof-rule-actions">
+              <button type="button" class="proof-mini-btn" data-proof-viz-tree="${escapeHtml(t.name)}" title="Visualize deduction tree (Paperproof style)">◫</button>
+              <button type="button" class="proof-mini-btn" data-proof-viz-info="${escapeHtml(t.name)}" title="Step through tactic goals (Lean Infoview)">▶</button>
               <button type="button" class="proof-mini-btn" data-proof-lean-thm="${escapeHtml(t.name)}" title="Jump to theorem in Lean 4 spec">λ</button>
               <span class="proof-badge ${badgeCls}">${badgeTxt}</span>
             </div>
@@ -211,15 +221,23 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
         .join('')
     : '';
 
-  container.innerHTML = `
-    <div class="proofs-topbar">
-      ${kernelPill}
-      <div class="proofs-actions">
-        <button type="button" class="btn btn-sm btn-primary" id="proofsAddRuleBtn">+ Proof Rule</button>
-        <button type="button" class="btn btn-sm btn-emerald" id="proofsRunLeanBtn">λ Prove</button>
-      </div>
-    </div>
+  const catalog = buildTheoremCatalog(state);
+  const modes: Array<{ id: ProofVizMode; label: string; title: string }> = [
+    { id: 'matrix', label: 'Matrix', title: 'All built-in theorems, rules, WCAG styles & i18n bundles' },
+    { id: 'blueprint', label: 'Blueprint', title: 'Lean Blueprint–style interactive SVG validation & dependency DAG' },
+    { id: 'tree', label: 'Proof Tree', title: 'Paperproof-style visual deduction tree (Hypotheses → Tactics → QED)' },
+    { id: 'infoview', label: 'Infoview', title: 'Interactive line-by-line Lean 4 tactic & goal-state stepper' },
+    { id: 'induction', label: 'Induction', title: 'State-space invariant safety envelope & live runtime cursor' }
+  ];
 
+  const modeTabsHtml = modes
+    .map(
+      (m) =>
+        `<button type="button" class="pv-mode-tab${proofVizUi.mode === m.id ? ' active' : ''}" data-pv-mode="${m.id}" title="${escapeHtml(m.title)}">${escapeHtml(m.label)}</button>`
+    )
+    .join('');
+
+  const matrixBodyHtml = `
     <div class="proofs-section">
       <div class="proofs-sec-hdr">Built-In Lean 4 Theorems (${builtInTheorems.filter((t) => t.visible).length})</div>
       <div class="proofs-list">${theoremsHtml}</div>
@@ -239,6 +257,56 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
         : ''
     }
   `;
+
+  const activeBodyHtml =
+    proofVizUi.mode === 'matrix' ? matrixBodyHtml : renderProofVisualizerHtml(state, catalog);
+
+  container.innerHTML = `
+    <div class="proofs-topbar">
+      ${kernelPill}
+      <div class="proofs-actions">
+        <button type="button" class="btn btn-sm btn-primary" id="proofsAddRuleBtn">+ Proof Rule</button>
+        <button type="button" class="btn btn-sm btn-emerald" id="proofsRunLeanBtn">λ Prove</button>
+      </div>
+    </div>
+
+    <div class="pv-mode-tabs" role="tablist" aria-label="Proof visualization mode">${modeTabsHtml}</div>
+
+    ${activeBodyHtml}
+  `;
+
+  const rerender = () => renderProofsPanel(state, callbacks);
+
+  container.querySelectorAll<HTMLButtonElement>('[data-pv-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      stopProofVizAutoPlay();
+      proofVizUi.mode = (btn.dataset.pvMode as ProofVizMode) || 'matrix';
+      rerender();
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-proof-viz-tree]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stopProofVizAutoPlay();
+      proofVizUi.selectedTheorem = btn.dataset.proofVizTree!;
+      proofVizUi.mode = 'tree';
+      rerender();
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-proof-viz-info]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      stopProofVizAutoPlay();
+      proofVizUi.selectedTheorem = btn.dataset.proofVizInfo!;
+      proofVizUi.infoviewStep = 0;
+      proofVizUi.mode = 'infoview';
+      rerender();
+    });
+  });
+
+  if (proofVizUi.mode !== 'matrix') {
+    bindProofVisualizerEvents(container, state, callbacks, rerender);
+  }
 
   container.querySelector('#proofsAddRuleBtn')?.addEventListener('click', () => {
     callbacks.addNodeAt('proof_rule');
