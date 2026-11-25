@@ -180,7 +180,7 @@ export interface StudioState {
   previewLocale: string;
   clipboard: GraphClipboard | null;
   navStack: SubProgramNavFrame[];
-  mobileTab: 'explorer' | 'palette' | 'canvas' | 'preview' | 'proofs';
+  mobileTab: 'explorer' | 'palette' | 'inspector' | 'canvas' | 'preview' | 'proofs';
   panX: number;
   panY: number;
   zoom: number;

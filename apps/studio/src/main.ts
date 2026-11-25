@@ -1623,41 +1623,59 @@ function bootstrap(): void {
     b.addEventListener('click', () => distributeSelection(b.dataset.barDist as 'horizontal' | 'vertical'));
   });
 
-  // Mobile Bottom Navigation Bar (5 touch-friendly panels)
+  // Mobile Bottom Navigation Bar (6 touch-friendly panels)
   const appShell = document.querySelector<HTMLElement>('.app-shell')!;
+  const setMobileTab = (tab: StudioState['mobileTab']) => {
+    state.mobileTab = tab;
+    appShell.dataset.mobileTab = tab;
+    document.querySelectorAll<HTMLButtonElement>('[data-mobile-panel]').forEach((b) => {
+      const isAct = b.dataset.mobilePanel === tab;
+      b.classList.toggle('active', isAct);
+      if (isAct) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    if (tab === 'explorer') dockManager.focusPanel('explorer', { promoteFromSplit: true });
+    else if (tab === 'palette') dockManager.focusPanel('palette', { promoteFromSplit: true });
+    else if (tab === 'inspector') dockManager.focusPanel('inspector', { promoteFromSplit: true });
+    else if (tab === 'preview') dockManager.focusPanel('preview', { promoteFromSplit: true });
+    else if (tab === 'proofs') dockManager.focusPanel('proofs', { promoteFromSplit: true });
+    else if (tab === 'canvas') requestAnimationFrame(() => callbacks.renderEdges());
+  };
+
   document.querySelectorAll<HTMLButtonElement>('[data-mobile-panel]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const tab = btn.dataset.mobilePanel as StudioState['mobileTab'];
-      state.mobileTab = tab;
-      appShell.dataset.mobileTab = tab;
-      document.querySelectorAll<HTMLButtonElement>('[data-mobile-panel]').forEach((b) => {
-        b.classList.toggle('active', b === btn);
-      });
-      if (tab === 'explorer') dockManager.focusPanel('explorer');
-      else if (tab === 'palette') dockManager.focusPanel('palette');
-      else if (tab === 'preview') dockManager.focusPanel('preview');
-      else if (tab === 'proofs') dockManager.focusPanel('proofs');
-      else if (tab === 'canvas') requestAnimationFrame(() => callbacks.renderEdges());
+      setMobileTab(btn.dataset.mobilePanel as StudioState['mobileTab']);
     });
   });
 
-  // Dropdown menus
+  // On narrow viewports, start with Console collapsed so Graph Canvas gets full vertical room
+  if (window.innerWidth <= 900 && !dockManager.layout.zones.bottom.collapsed) {
+    dockManager.toggleZoneCollapse('bottom');
+  }
+
+  // Dropdown menus (including responsive compact Tools overflow menu)
   const quickAddBtn = getRequiredEl('quickAddBtn');
   const quickAddMenu = getRequiredEl('quickAddMenu');
   const exportMenuBtn = getRequiredEl('exportMenuBtn');
   const exportMenu = getRequiredEl('exportMenu');
+  const mobileToolsBtn = document.getElementById('mobileToolsBtn');
+  const mobileToolsMenu = document.getElementById('mobileToolsMenu');
 
   const closeMenus = () => {
     quickAddMenu.classList.remove('open');
     quickAddBtn.setAttribute('aria-expanded', 'false');
     exportMenu.classList.remove('open');
     exportMenuBtn.setAttribute('aria-expanded', 'false');
+    mobileToolsMenu?.classList.remove('open');
+    mobileToolsBtn?.setAttribute('aria-expanded', 'false');
   };
 
   quickAddBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     exportMenu.classList.remove('open');
     exportMenuBtn.setAttribute('aria-expanded', 'false');
+    mobileToolsMenu?.classList.remove('open');
+    mobileToolsBtn?.setAttribute('aria-expanded', 'false');
     const open = quickAddMenu.classList.toggle('open');
     quickAddBtn.setAttribute('aria-expanded', String(open));
   });
@@ -1666,8 +1684,39 @@ function bootstrap(): void {
     e.stopPropagation();
     quickAddMenu.classList.remove('open');
     quickAddBtn.setAttribute('aria-expanded', 'false');
+    mobileToolsMenu?.classList.remove('open');
+    mobileToolsBtn?.setAttribute('aria-expanded', 'false');
     const open = exportMenu.classList.toggle('open');
     exportMenuBtn.setAttribute('aria-expanded', String(open));
+  });
+
+  mobileToolsBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    quickAddMenu.classList.remove('open');
+    quickAddBtn.setAttribute('aria-expanded', 'false');
+    exportMenu.classList.remove('open');
+    exportMenuBtn.setAttribute('aria-expanded', 'false');
+    const open = mobileToolsMenu?.classList.toggle('open') ?? false;
+    mobileToolsBtn.setAttribute('aria-expanded', String(open));
+  });
+
+  mobileToolsMenu?.querySelectorAll<HTMLButtonElement>('[data-mtool]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      closeMenus();
+      const act = btn.dataset.mtool;
+      if (act === 'undo') document.getElementById('undoBtn')?.click();
+      else if (act === 'redo') document.getElementById('redoBtn')?.click();
+      else if (act === 'layout') document.getElementById('autoLayoutBtn')?.click();
+      else if (act === 'templates') document.getElementById('templatesBtn')?.click();
+      else if (act === 'export-lean') document.getElementById('exportLeanBtn')?.click();
+      else if (act === 'export-html') document.getElementById('exportHtmlBtn')?.click();
+      else if (act === 'export-tsx') document.getElementById('exportTsxBtn')?.click();
+      else if (act === 'save-json') document.getElementById('saveJsonBtn')?.click();
+      else if (act === 'console') {
+        if (window.innerWidth <= 900) setMobileTab('canvas');
+        dockManager.toggleZoneCollapse('bottom');
+      }
+    });
   });
 
   document.addEventListener('click', closeMenus);

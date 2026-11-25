@@ -131,6 +131,14 @@ export class DockManager {
   private preMaximizeSnapshot: Record<DockZoneId, boolean> | null = null;
   private maximizedZone: { zoneId: DockZoneId; prev: Record<DockZoneId, boolean> } | null = null;
   private topFloatZ = 70;
+  private lastViewportTier: 'mobile' | 'tablet' | 'desktop' =
+    typeof window !== 'undefined'
+      ? window.innerWidth <= 900
+        ? 'mobile'
+        : window.innerWidth <= 1180
+          ? 'tablet'
+          : 'desktop'
+      : 'desktop';
 
   // Pointer-driven Drag & Drop Live Visual Overlays
   private dragGhostEl: HTMLDivElement;
@@ -150,6 +158,17 @@ export class DockManager {
     this.onLayoutChange = onLayoutChange;
     this.layout = this.loadSavedLayout();
     this.ensureAllPanelsPresent();
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', () => {
+        const tier: 'mobile' | 'tablet' | 'desktop' =
+          window.innerWidth <= 900 ? 'mobile' : window.innerWidth <= 1180 ? 'tablet' : 'desktop';
+        if (tier !== this.lastViewportTier) {
+          this.lastViewportTier = tier;
+          this.apply();
+        }
+      });
+    }
 
     // Create global 60fps pointer docking overlay layer
     this.dragGhostEl = document.createElement('div');
@@ -444,17 +463,21 @@ export class DockManager {
     this.movePanelToZone(panelId, targetZone ?? existing?.returnZone ?? 'right', false);
   }
 
-  public focusPanel(panelId: DockPanelId): void {
+  public focusPanel(panelId: DockPanelId, opts?: { promoteFromSplit?: boolean }): void {
     const floatingMatch = (this.layout.floating ?? []).find((f) => f.panelId === panelId);
     if (floatingMatch) {
       floatingMatch.zIndex = ++this.topFloatZ;
       this.apply();
       return;
     }
+    const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 900;
     for (const zoneId of ALL_ZONES) {
       const zone = this.layout.zones[zoneId];
       if (zone.panels.includes(panelId)) {
-        if (zone.secondaryActive !== panelId) {
+        if (opts?.promoteFromSplit || isNarrow || zone.secondaryActive !== panelId) {
+          if (zone.secondaryActive === panelId && (opts?.promoteFromSplit || isNarrow)) {
+            zone.secondaryActive = zone.active !== panelId ? zone.active : null;
+          }
           zone.active = panelId;
         }
         zone.collapsed = false;
@@ -961,8 +984,10 @@ export class DockManager {
         if (hideCenterSplit) continue;
       }
 
+      const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 900;
+      const isTablet = typeof window !== 'undefined' && window.innerWidth > 900 && window.innerWidth <= 1180;
       const collapsed = state.collapsed;
-      const isSplit = Boolean(!collapsed && state.secondaryActive && state.secondaryActive !== state.active);
+      const isSplit = Boolean(!collapsed && !isNarrow && state.secondaryActive && state.secondaryActive !== state.active);
       const isHorizontalSplit = zoneId === 'bottom';
 
       els.el.classList.toggle('collapsed', collapsed);
@@ -972,7 +997,12 @@ export class DockManager {
       els.body.classList.toggle('dock-split-vertical', isSplit && !isHorizontalSplit);
 
       if (zoneId === 'bottom') {
-        els.el.style.height = collapsed ? '30px' : `${state.size}px`;
+        els.el.style.height = collapsed ? '30px' : isNarrow ? '' : `${state.size}px`;
+      } else if (isNarrow) {
+        els.el.style.width = '';
+      } else if (isTablet && !collapsed) {
+        const cap = zoneId === 'left' ? 214 : zoneId === 'right' ? 320 : 280;
+        els.el.style.width = `${Math.min(state.size, cap)}px`;
       } else {
         els.el.style.width = collapsed ? '40px' : `${state.size}px`;
       }
@@ -1009,17 +1039,19 @@ export class DockManager {
           })
           .join('');
 
-        const splitBtnHtml = !collapsed
-          ? `<button type="button" class="dock-icon-btn${isSplit ? ' active' : ''}" data-split-zone="${zoneId}" title="${isSplit ? 'Unsplit panes' : isHorizontalSplit ? 'Split horizontally (2 panes side-by-side)' : 'Split vertically (2 panes stacked)'}">${isHorizontalSplit ? '◫' : '⊟'}</button>`
-          : '';
+        const showDesktopChrome = !isNarrow || zoneId === 'bottom';
+        const splitBtnHtml =
+          !collapsed && !isNarrow
+            ? `<button type="button" class="dock-icon-btn${isSplit ? ' active' : ''}" data-split-zone="${zoneId}" title="${isSplit ? 'Unsplit panes' : isHorizontalSplit ? 'Split horizontally (2 panes side-by-side)' : 'Split vertically (2 panes stacked)'}">${isHorizontalSplit ? '◫' : '⊟'}</button>`
+            : '';
 
         const floatBtnHtml =
-          state.active && !collapsed
+          state.active && !collapsed && !isNarrow
             ? `<button type="button" class="dock-icon-btn" data-float-panel="${state.active}" data-float-from="${zoneId}" title="Pop out '${PANEL_META[state.active].label}' as floating window">❐</button>`
             : '';
 
         const moveBtnsHtml =
-          state.active && !collapsed
+          state.active && !collapsed && !isNarrow
             ? moveTargets
                 .map(
                   (tz) =>
@@ -1028,8 +1060,9 @@ export class DockManager {
                 .join('')
             : '';
 
-        const closeBtnHtml =
-          zoneId === 'centerSplit'
+        const closeBtnHtml = !showDesktopChrome
+          ? ''
+          : zoneId === 'centerSplit'
             ? `<button type="button" class="dock-icon-btn" data-close-center-split="1" title="Close Center Split">×</button>`
             : `<button type="button" class="dock-icon-btn" data-toggle-zone="${zoneId}" title="${collapsed ? 'Expand dock' : 'Collapse to icon rail'}">${collapsed ? '□' : '—'}</button>`;
 

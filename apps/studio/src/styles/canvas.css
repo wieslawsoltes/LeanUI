@@ -559,6 +559,20 @@
 .canvas-hud-bottom::-webkit-scrollbar { display: none; }
 .canvas-hud-bottom > * { flex-shrink: 0; }
 
+@media (max-width: 720px) {
+  .canvas-hud-bottom {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    transform: none;
+    max-width: calc(100% - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: flex-start;
+  }
+  .canvas-hud-bottom::-webkit-scrollbar { display: none; }
+}
+
 .hud-btn {
   background: transparent;
   border: none;
