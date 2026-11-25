@@ -1,0 +1,73 @@
+# 03 · Formal Verification & Lean 4 Proofs
+
+LeanUI combines **instant static analysis** (running on every edit in <15ms) with **real machine-checked Lean 4 theorem proving** (running the actual Lean 4 compiler in WebAssembly or natively via Lake).
+
+---
+
+## Two-Tier Verification Architecture
+
+| Tier | Engine | Latency | What It Checks |
+| :--- | :--- | :--- | :--- |
+| **Tier 1 · Instant Static Verifier** | `@leanui/verifier` (TypeScript) | ~2–15 ms | Port type compatibility, computed cycles, expression typing, bounded invariant counterexample search, WCAG AA contrast math, i18n locale coverage, View A11y (`alt`, labels, slider bounds), user `proof_rule` checks, and incremental Solution contracts. |
+| **Tier 2 · Real Lean 4 Kernel** | `@leanui/lean-wasm` (Browser WASM) or `@leanui/lean-server` (Native `lake env lean`) | ~0.4–1.5 s | Compiles the generated `.lean` specification through the **actual Lean 4.14.0 typechecker & kernel**, mechanically verifying every theorem with zero `sorry` placeholders. |
+
+### Choosing the Lean 4 Backend
+
+In the **Verification Console (`▤ Console`)**, switch the backend dropdown between:
+- **`WASM (Browser)`** — Runs `Init`-only Lean 4 inside a persistent browser Web Worker (zero backend needed; works on GitHub Pages).
+- **`Native (Local)`** — Connects to the local Vite/Node bridge (`@leanui/lean-server`) invoking your machine's `lake env lean --json`.
+
+Click **`λ Prove`** in the topbar (or inside the **`✓ Proofs`** panel) to run the Lean 4 kernel on the active specification.
+
+---
+
+## All 8 Built-In Lean 4 Theorems
+
+Every generated Lean 4 specification emits a formal MVU model (`structure ViewModel`, `def initState`, `inductive Action`, `def update`, `def Invariant`, `def rootView`) together with machine-checked theorems:
+
+| Theorem | Scope | Formal Statement |
+| :--- | :--- | :--- |
+| `init_preserves_inv` | Initial State Safety | `Invariant initState` |
+| `step_preserves_inv` | Action & Setter Induction | `∀ s a, Invariant s → Invariant (update s a)` |
+| `uiSpec.reachable_preserves_inv` | Multi-Step Reachability | `∀ trace : List Action, Invariant (runActions initState trace)` |
+| `view_well_formed` | State-Dependent View Soundness | `∀ s, Invariant s → VNode.wellFormed s rootView` (proves slider `min < max` & value bounds, non-empty `alt` text, accessible labels, valid structure) |
+| `reachable_view_well_formed` | Reachable View Soundness | `∀ trace, VNode.wellFormed (runActions initState trace) rootView` |
+| `update_deterministic` | Reducer Determinism | `∀ s a s₁ s₂, update s a = s₁ → update s a = s₂ → s₁ = s₂` |
+| `styles_wcag_aa` *(when `style` nodes exist)* | Design System Contrast Proof | `StyleBindingsValid styleSheet usedStyleTokens` (proves every style token meets WCAG AA luminance contrast & every bound view token exists) |
+| `resources_resolved` *(when `resource` nodes exist)* | i18n Resource Coverage Proof | `ResourceBundleValid locales entries usedKeys` (proves every locale defines every key & every view `resourceKey` resolves) |
+
+---
+
+## User-Defined Verification Rules (`proof_rule`)
+
+In addition to built-in invariants, you can author custom mathematical theorems visually using **`proof_rule`** nodes (click **`+ Proof Rule`** in the **`✓ Proofs`** panel or Palette):
+
+1. **`ViewConstraint`** — Proves a state-conditioned UI/ViewModel property across all invariant-preserving states (`∀ s, Invariant s → Pre s → Conclusion s`).
+2. **`HoareTriple`** (`ruleKind: 'transition'`) — Proves a Hoare triple `{Invariant ∧ Pre} Action {Conclusion}` for a specific target Action constructor (`targetActionName`).
+3. **`ReachableGoal`** (`ruleKind: 'reachability'`) — Proves a safety conclusion holds across all reachable action traces (`theorem reachable_rule_<name>`).
+
+Each `proof_rule` supports:
+- **Precondition Expression** (`preconditionExpr`, defaults to `true`)
+- **Conclusion Expression** (`expr`, editable via text or the Visual Logic Node Editor `ƒ`)
+- **Live Verification**: Checked immediately by the static verifier, evaluated frame-by-frame in the Runtime Timeline Debugger, and compiled into a formal Lean 4 theorem verified by the Lean kernel.
+
+---
+
+## Verified Styles (WCAG AA) & i18n Resources
+
+- **Style Nodes (`style`)**:
+  - Define `tokenName`, `bgHex`, `fgHex`, `borderHex`, `fontSizePx`, `radiusPx`, `paddingPx`, and `minContrastX10` (default `45` = `4.5:1` WCAG AA normal text; `30` = `3.0:1` large text; `70` = `7.0:1` AAA).
+  - Wire the `style` output port into any View node's `style` input port.
+  - Both `@leanui/verifier` and the Lean 4 `styles_wcag_aa` theorem reject insufficient contrast or dangling token references.
+- **Resource Nodes (`resource`)**:
+  - Define supported `locales` (e.g., `["en", "de", "pl"]`) and keyed translation `entries`.
+  - Wire the `res` output port into View nodes and set `resourceKey`.
+  - Switch locales live inside the **Live Preview** dropdown (`🌐 EN` / `DE` / `PL`); missing translations fail both static verification (`RES001`) and the Lean 4 `resources_resolved` theorem.
+
+---
+
+## Using the Proofs Matrix Panel (`✓ Proofs`)
+
+The **`✓ Proofs`** dockable panel gives a real-time dashboard of your module's formal guarantees:
+- **Kernel Status Pill**: Shows whether theorems are `Static Verified`, `⟳ Verifying…`, `✓ Proved in Lean 4 (ms)`, or `✗ Rejected`.
+- **Omnidirectional Jump Buttons**: Click `λ` on any theorem or rule card to jump straight to its exact line in the **`λ Lean 4`** panel; click `●` to toggle a debugger breakpoint on a rule; click `ƒ` to edit its formula visually; click any Style/Resource card to select its node on the Canvas and highlight bound UI elements in Live Preview.

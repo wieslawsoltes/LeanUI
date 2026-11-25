@@ -1,37 +1,32 @@
 # LeanUI
 
-**Lean 4 spec-driven UI framework, formal theorem verifier (in-browser Lean 4 WASM + native Lean 4), multi-target code generator, and graph-based WYSIWYG IDE for Views and ViewModels.**
+**Lean 4 specification-driven UI framework, formal theorem verifier (client-side Lean 4 WASM + native Lean 4), multi-target code generator, MCP server, and industrial docking IDE for large-scale Views and ViewModels.**
+
+> **Full User Documentation:** Start with [`docs/README.md`](./docs/README.md) for step-by-step guides covering all 39 node kinds, formal Lean 4 proofs, simultaneous Multi-View & Prototype workflows, omnidirectional debugging, pointer docking, themes, CLI, and MCP integration.
+
+---
 
 ## Monorepo Structure
 
 ```text
 LeanUI/
 ├── .github/workflows/pages.yml  # Zero-server GitHub Pages CI deploy (bundles Lean 4 WASM Init assets)
+├── docs/                        # Complete user documentation (Chapters 01–07 + Index)
 ├── apps/
-│   └── studio/                  # @leanui/studio — Vite + TypeScript WYSIWYG IDE (works 100% statically on GitHub Pages)
+│   └── studio/                  # @leanui/studio — Vite + TypeScript industrial docking IDE (works statically on GH Pages)
 ├── packages/
-│   ├── core/                    # @leanui/core — Typed graph model, expression engine (lexer/parser/eval/typecheck/transpiler), presets
-│   ├── verifier/                # @leanui/verifier — Instant Lean 4-style static verifier & bounded invariant checker
-│   ├── codegen/                 # @leanui/codegen — Multi-target codegen: Lean 4 (.lean), Standalone HTML/JS (.html), React (.tsx)
+│   ├── core/                    # @leanui/core — 39-node typed graph model, ExprEngine, LogicGraph, Solution/Workflows, 5 auto-layouts
+│   ├── verifier/                # @leanui/verifier — Instant static verifier, bounded invariant checker, WCAG/i18n/A11y & Proof Rules
+│   ├── codegen/                 # @leanui/codegen — Multi-target emitters: Lean 4 (.lean), Standalone HTML (.html), React (.tsx), Lakefile
 │   ├── lean-wasm/               # @leanui/lean-wasm — Real Lean 4 WebAssembly kernel running 100% client-side in a Web Worker
 │   ├── lean-server/             # @leanui/lean-server — Optional local native Lean 4 bridge (`lake env lean --json`)
+│   ├── mcp-server/              # @leanui/mcp-server — MCP 2025-03-26 server (STDIO + Streamable HTTP, 18 tools, 8 resources, 3 prompts)
 │   └── cli/                     # @leanui/cli — CLI compiler & formal verifier (`--lean-dir`, `--html-dir`, `--tsx-dir`, `--verify-lean`)
-├── lean/                        # Real Lean 4 Lake project (core library, verified examples, and Lean-native HTML/JS compiler)
-│   ├── lakefile.toml
-│   ├── lean-toolchain           # leanprover/lean4:v4.14.0
-│   ├── LeanUI.lean
-│   ├── Main.lean                # Lean-native reactive HTML/JS emitter (`npm run codegen:lean`)
-│   ├── LeanUI/
-│   │   ├── Expr.lean            # Deep-embedded Lean 4 expression AST & JS compiler
-│   │   ├── VNode.lean           # Typed VNode S A & ReactiveVNode ASTs
-│   │   ├── ViewModel.lean       # UISpec record + inductive `reachable_preserves_inv` theorem + ReactiveAppSpec
-│   │   └── CodeGen.lean         # Lean 4 static & full reactive HTML/CSS/JS emitters
-│   └── Examples/                # Generated & machine-checked BoundedCounter, CartCalculator, ValidatedForm Lean 4 specs
-└── examples/
-    ├── *.html                   # Generated standalone HTML/JS apps (via @leanui/cli)
-    ├── react/*.tsx              # Generated typed React + TypeScript components (via @leanui/cli)
-    └── lean-compiled/*.html     # Standalone HTML/JS apps compiled directly by Lean 4 (`npm run codegen:lean`)
+├── lean/                        # Real Lean 4.14.0 Lake project (core library, verified examples, Lean-native HTML/JS compiler)
+└── examples/                    # Generated standalone HTML, React TSX, and Lean-compiled HTML apps
 ```
+
+---
 
 ## Quick Start
 
@@ -42,26 +37,96 @@ npm install
 # Fetch Lean 4 WASM Init assets (~47.7 MiB compressed, gitignored) for client-side browser proofs
 npm run fetch:lean-wasm
 
-# Build all TypeScript packages & LeanUI Studio
+# Build all 8 workspace packages & LeanUI Studio
 npm run build
 
-# Verify all presets and regenerate Lean 4 specs, HTML apps, and React TSX components
-npm run generate:examples
-
-# Formally verify with native Lean 4 (`lake build`) and compile standalone HTML directly from Lean 4
-npm run codegen:lean
-
-# Run all unit & real Lean 4 compiler integration tests
+# Run all 30 unit, Lean 4 compiler & MCP integration tests
 npm test
 
-# Start LeanUI Studio (http://localhost:5173) — supports both Browser Lean 4 WASM & Native Lean 4
+# Start LeanUI Studio (http://localhost:5173) — Browser Lean 4 WASM + Native Lean 4 + live /mcp endpoint
 npm run dev
+
+# Optional: Run MCP server over STDIO or Standalone HTTP (:4178)
+npm run mcp:stdio
+npm run mcp:http
+
+# Optional: Verify all presets with native Lean 4 and regenerate examples
+npm run generate:examples
+npm run verify:lean
+npm run codegen:lean
 ```
+
+---
+
+## User Documentation
+
+| Chapter | Guide | Summary |
+| :--- | :--- | :--- |
+| **Index** | [`docs/README.md`](./docs/README.md) | Full table of contents & role-based reading paths |
+| **01** | [`docs/01-getting-started.md`](./docs/01-getting-started.md) | Setup, Studio workspace tour, built-in Enterprise Solution presets & GitHub Pages WASM |
+| **02** | [`docs/02-graph-editor-and-nodes.md`](./docs/02-graph-editor-and-nodes.md) | Complete reference for all 39 node kinds, Visual Logic Editor (`ƒ`), groups, sub-programs, templates & 5 auto-layouts |
+| **03** | [`docs/03-formal-verification-and-proofs.md`](./docs/03-formal-verification-and-proofs.md) | Static + Real Lean 4 WASM/Native proofs, 8 built-in theorems, user `proof_rule`, WCAG AA styles & i18n resources |
+| **04** | [`docs/04-multi-view-stages-and-prototype.md`](./docs/04-multi-view-stages-and-prototype.md) | Simultaneous Multi-View & ViewModel Board, Interactive Prototype Runner, Stage Lanes & 1,000+ module Solutions |
+| **05** | [`docs/05-debugger-timeline-and-ui-inspector.md`](./docs/05-debugger-timeline-and-ui-inspector.md) | Time-travel Timeline, Breakpoints, Execution Path tracing, Watches, Source Maps & Live UI Element Picker |
+| **06** | [`docs/06-docking-ide-and-themes.md`](./docs/06-docking-ide-and-themes.md) | 12 dockable panels, 60fps pointer drag, live previews, 5-way compass, industrial Light/Dark themes & shortcuts |
+| **07** | [`docs/07-codegen-cli-and-mcp.md`](./docs/07-codegen-cli-and-mcp.md) | Code generation, `@leanui/cli`, Lean-native compiler & full `@leanui/mcp-server` reference (18 tools) |
+
+---
+
+## Feature Matrix — Implemented Capabilities
+
+| Area | Feature | Status | Key Details | Docs |
+| :--- | :--- | :---: | :--- | :--- |
+| **Formal Verification** | Real Lean 4 WASM Kernel (Browser) | ✅ Implemented | Runs real Lean 4 (`Init`-only WASM) in a persistent Web Worker; zero-server GitHub Pages via `coi-serviceworker.js`. | [Ch. 01](./docs/01-getting-started.md), [Ch. 03](./docs/03-formal-verification-and-proofs.md) |
+| **Formal Verification** | Native Lean 4 Lake Bridge | ✅ Implemented | `@leanui/lean-server` invokes local `lake env lean --json` & `lake build` (`leanprover/lean4:v4.14.0`). | [Ch. 03](./docs/03-formal-verification-and-proofs.md) |
+| **Formal Verification** | 8 Built-In Lean 4 Theorems | ✅ Implemented | `init_preserves_inv`, `step_preserves_inv`, `reachable_preserves_inv`, state-dependent `view_well_formed`, `reachable_view_well_formed`, `update_deterministic`, `styles_wcag_aa`, `resources_resolved`. | [Ch. 03](./docs/03-formal-verification-and-proofs.md) |
+| **Formal Verification** | User-Defined Verification Rules (`proof_rule`) | ✅ Implemented | Author `ViewConstraint`, `HoareTriple`, and `ReachableGoal` rules visually; checked statically, at runtime, and compiled to Lean 4 `theorem rule_*`. | [Ch. 03](./docs/03-formal-verification-and-proofs.md) |
+| **Formal Verification** | Formal Proofs Matrix Panel (`✓ Proofs`) | ✅ Implemented | Real-time theorem/rule/WCAG/i18n dashboard with `λ` jump-to-Lean, `●` breakpoints, and `ƒ` logic editing. | [Ch. 03](./docs/03-formal-verification-and-proofs.md) |
+| **Graph & Nodes** | 39 Typed Node Kinds | ✅ Implemented | 9 ViewModel/Proof, 2 Verified Style/Resource, 5 Routing/Scale, 8 Layout/Data Views (`list`, `table`, `card`, `modal`, `accordion`, `tabs`, `conditional`, `container`), 15 Controls/Media (`slider`, `stat`, `image`, `input`, `toggle`, `progress`, `alert`, `navbar`, `badge`, `avatar`, etc.). | [Ch. 02](./docs/02-graph-editor-and-nodes.md) |
+| **Graph & Nodes** | Bidirectional Visual Logic Node Editor (`ƒ`) | ✅ Implemented | Double-click `computed`, `predicate`, `action`, `invariant`, or `proof_rule` to edit expressions visually with live Lean 4 preview. | [Ch. 02](./docs/02-graph-editor-and-nodes.md) |
+| **Graph & Nodes** | Multi-Selection, Groups, Sub-Programs & Templates | ✅ Implemented | Marquee select, copy/cut/paste, duplicate, 6-way align, H/V distribute, resizable collapsible Groups, nested Sub-Programs with breadcrumbs, reusable Templates library. | [Ch. 02](./docs/02-graph-editor-and-nodes.md) |
+| **Graph & Nodes** | 5 Auto-Layout Modes & 3 Wire Routing Modes | ✅ Implemented | `DAG Layered`, `Swimlanes`, `Auto-Grouped`, `View Tree`, `Compact Grid`; `Bezier`, `Orthogonal`, and `Straight` wires; causal `Trace` cone + inline port labels. | [Ch. 02](./docs/02-graph-editor-and-nodes.md) |
+| **Design & i18n** | Verified Styling (`style`) & i18n Resources (`resource`) | ✅ Implemented | WCAG AA luminance contrast proofs, wired CSS tokens, multi-locale coverage proofs, and live Preview locale switcher (`🌐 EN/DE/PL`). | [Ch. 03](./docs/03-formal-verification-and-proofs.md) |
+| **Large Scale** | Solution / Project / Module Architecture (1,000+ Modules) | ✅ Implemented | Virtualized Solution Explorer (`⚡ 1.2k` benchmark), incremental cached `verifySolution`, 3-tier Zoom LOD, frustum culling, 2D minimap, `module_ref`, wireless `portal_in`/`portal_out`, and `Shift+Click` `reroute` waypoints. | [Ch. 04](./docs/04-multi-view-stages-and-prototype.md) |
+| **Multi-View & Proto** | Simultaneous Multi-View & ViewModel Board (`⊞ Multi`) | ✅ Implemented | Side-by-side `2-Up`/`3-Up`/`4-Up` live board (`UI + VM`, `Live UI`, `VM & Nodes`) with isolated runtime states, direct ViewModel action triggers, `⇄ Pin Connected`, and route pills. | [Ch. 04](./docs/04-multi-view-stages-and-prototype.md) |
+| **Multi-View & Proto** | Interactive Connected Prototype Runner (`▶ Proto`) | ✅ Implemented | Navigable multi-screen flows, `Desktop`/`Tablet`/`Mobile` frames, `← Back`/`→ Forward` + breadcrumbs, `Auto-Follow`, Flow Map rail with live shared ViewModels, and inline `+ Connect` route builder. | [Ch. 04](./docs/04-multi-view-stages-and-prototype.md) |
+| **Multi-View & Proto** | Architectural Stage Lanes & Flow Graph (`⇄ Stages`) | ✅ Implemented | 3-stage Kanban board (`ViewModels`, `Primitives`, `Screens & Flows`) + SVG Workflow Graph + 1-click `◈ Graph` / `⊞ Multi` / `▶ Proto` launchers + Preview `Connected:` strip. | [Ch. 04](./docs/04-multi-view-stages-and-prototype.md) |
+| **Debugging** | Dockable State & Invariant Timeline (`⏱ Timeline`) | ✅ Implemented | Full state history snapshots, field-level `Before → After` diffs, per-frame invariants/rules, VCR Play/Pause replay, scrubber, color-coded step pips, time-travel Preview rewind, timeline branching (`⑂ fork`), filters, and `.trace.json` export. | [Ch. 05](./docs/05-debugger-timeline-and-ui-inspector.md) |
+| **Debugging** | Omnidirectional Debugger (`⌖ Debug`) & Source Maps | ✅ Implemented | Node & code-gutter breakpoints (`F9`), break-on-invariant-violation, causal Execution Path step-through (`F5`/`F10`) with Canvas step badges (`1..N`) & floating step bar, live Watch expressions, and O(lines) bidirectional SourceMap (`Nodes ⇄ Lean 4 ⇄ HTML ⇄ TSX ⇄ Proofs`). | [Ch. 05](./docs/05-debugger-timeline-and-ui-inspector.md) |
+| **Debugging** | Live UI Element Inspector (`⌖ Inspect` / `Alt+Click`) | ✅ Implemented | Pick any rendered Live Preview DOM element to select & trace its View node, connected State/Action nodes, and generated code lines — and highlight bound DOM elements when selecting any node. | [Ch. 05](./docs/05-debugger-timeline-and-ui-inspector.md) |
+| **Docking IDE** | State-of-the-Art Pointer Docking (12 Panels) | ✅ Implemented | All 12 panels dockable across 4 zones (`Left`, `Right`, `Bottom`, `Center Split`) + Floating Windows; vertical/horizontal split panes; 60fps pointer drag ghost, geometric drop preview, 5-way dock compass, in-strip tab reordering caret, drag-out-to-float / drag-in-to-dock, tab context menu, double-click zone maximize, and 4 layout presets. | [Ch. 06](./docs/06-docking-ide-and-themes.md) |
+| **UI/UX & Themes** | Industrial Neutral Gray Light / Dark / System Theme | ✅ Implemented | Achromatic graphite dark & drafting-paper light palettes, `light-dark()` + media fallback, FOUC-free boot script, cross-tab sync, 44px zero-overflow topbar, hairline underline tabs, and matte 3px-stripe node cards. | [Ch. 06](./docs/06-docking-ide-and-themes.md) |
+| **CodeGen, CLI & MCP** | Multi-Target CodeGen, CLI & MCP Server (`2025-03-26`) | ✅ Implemented | Generates `.lean`, `.html`, `.tsx`, `lakefile.lean`; `@leanui/cli`; Lean-native `lean/Main.lean`; full `@leanui/mcp-server` (STDIO + HTTP + Vite `/mcp`, 18 tools, 4 resources, 4 templates, 3 prompts, and `🔌 MCP` IDE panel). | [Ch. 07](./docs/07-codegen-cli-and-mcp.md) |
+
+---
+
+## Feature Matrix — Requested Capabilities Not Fully Implemented / Roadmap Gaps
+
+The table below transparently tracks every requested capability that is **partially implemented** or **not yet implemented**, clearly distinguishing what works today from what remains.
+
+| User Request Area | Requested Capability | Status | What Works Today | What Is Not Yet Implemented / Limitation |
+| :--- | :--- | :---: | :--- | :--- |
+| **Lean 4 Proofs & WASM** | Complex nonlinear / Mathlib tactic proofs in Browser WASM | 🟡 Partial | Client-side Lean 4 WASM (`Init`-only, ~47.7 MiB) proves all linear Nat/Int/Bool/List invariants, A11y, WCAG contrast, and i18n theorems via `omega`/`simp`/`decide`. | Nonlinear arithmetic (`nlinarith`), Mathlib tactics, and external Lean packages are omitted from browser WASM to keep bundle size fast; they require native Lean 4 + Lake. |
+| **Lean 4 Proofs & WASM** | Arbitrary user `proof_rule` auto-proof synthesis | 🟡 Partial | Linear inequalities, boolean guards, and bounded properties auto-prove cleanly in Lean 4. | Arbitrary complex/nonlinear/existential user-authored proof rules may not close automatically with `omega`/`simp` and require manual Lean tactic refinement after export. |
+| **Lean 4 CodeGen** | Full 39-node parity in pure Lean-native compiler (`lean/Main.lean`) | 🟡 Partial | TypeScript `@leanui/codegen` supports all 39 node kinds for `.lean`, `.html`, and `.tsx`. | Pure Lean-native HTML/JS emitter (`npm run codegen:lean`) currently compiles core example specs (`BoundedCounter`, `CartCalculator`, `ValidatedForm`) rather than all 39 studio widget kinds. |
+| **Nodes & Logic Editors** | Full widget rendering inside nested Sub-Programs | 🟡 Partial | Nested Sub-Programs support full graph editing, breadcrumbs, verification, and preview of `container`, `text`, and `button` nodes. | Advanced View widgets (`table`, `list`, `slider`, `accordion`, `modal`) inside a nested Sub-Program preview are not yet rendered recursively (rendered as summary stubs). |
+| **Nodes & Logic Editors** | Visual Logic Editor coverage for complex lambdas / nested filters | 🟡 Partial | Visual Logic Node Editor round-trips arithmetic, comparisons, booleans, conditionals, assignments, and collection aggregations. | Complex inline collection filter predicates or multi-branch custom expressions fall back to raw expression text editing. |
+| **Large-Scale Solutions** | Joint multi-file Lean 4 `import` proof composition across projects | 🟡 Partial | Static `verifySolution` validates cross-module `module_ref` contracts incrementally; `lakefile.lean` export is supported. | Compiling and mechanically proving cross-module `state_sync` / `event` theorems across multiple generated `.lean` files in a single Lean 4 build is not yet automated. |
+| **Large-Scale Solutions** | Local directory / Git-friendly per-module file sync | ⬜ Not Yet Implemented | Full Solutions export/import cleanly as `.leanui-sln.json` and single modules as `.leanui.json`. | Direct browser File System Access API folder sync (reading/writing one file per module directly on disk) is not yet implemented. |
+| **Styling & i18n** | Token inheritance, pseudo-state tokens & ICU pluralization | 🟡 Partial | Flat `style` tokens prove WCAG AA contrast; `resource` bundles prove 100% static key coverage across locales. | Nested style inheritance, `:hover`/`:focus` state style tokens, responsive breakpoint style variants, and parameterized ICU message/plural formatting are not yet modeled. |
+| **MCP Support** | MCP tools for Solution workflows, Debugger & Timeline | 🟡 Partial | 18 MCP tools cover presets, graph CRUD, layout, wire trace, WCAG check, static verify, real Lean 4 proof, codegen, and `verify_solution` (over STDIO & HTTP). | Dedicated MCP tools for mutating Solution projects/workflow links, managing debugger breakpoints, or inspecting Timeline state history are not yet exposed (and `/mcp` HTTP is naturally unavailable on static GitHub Pages). |
+| **Docking System** | Recursive N-level binary tree splits & OS multi-monitor pop-outs | 🟡 Partial | All 12 panels support 4 dock zones, 2-pane resizable splits per zone, Center Split beside Canvas, 60fps pointer drag with ghost/preview/compass, tab reordering, context menu, and in-viewport Floating Windows. | Arbitrary 3+ nested sub-splits inside a single dock zone (recursive BSP tree), native OS multi-monitor pop-out windows (`window.open`), and closing/hiding individual panels with a `View → Panels` restore checklist are not yet implemented. |
+| **Mobile & Touch UX** | Native mobile drawer/sheet ergonomics for dense IDE workflows | 🟡 Partial | Coarse-pointer hit targets (`@media (pointer: coarse)`) and a 5-tab mobile bottom nav work on touch viewports. | Pointer tab drag-and-drop docking, multi-column Multi-View boards, and dense Debugger/Timeline inspection remain primarily desktop/tablet-first. |
+| **Themes & Accessibility** | Custom theme presets & WCAG AAA High-Contrast mode | 🟡 Partial | Industrial Light, Dark, and System themes with FOUC prevention and cross-tab sync are fully implemented. | Dedicated WCAG AAA High-Contrast mode and user-configurable accent/density presets are not yet implemented. |
+| **Debugger & Timeline** | Pre-mutation reducer pause, conditional breakpoints & trace import | 🟡 Partial | Breakpoints pause after transition recording to step node-by-node through the causal execution path (`F5`/`F9`/`F10`), Watches evaluate across timeline frames, and `.trace.json` exports cleanly. | Pausing *before* a state mutation commits, conditional breakpoint expressions (`break when expr`), inline runtime state value editing in the debugger, AST column-level source maps, and importing `.trace.json` for replay are not yet implemented. |
+| **Multi-View & Prototype** | Simultaneous side-by-side full Graph Canvas wire editing | 🟡 Partial | `⊞ Multi` runs 2–4+ Live UIs and ViewModels side-by-side with live state, action dispatch, and 1-click jump to edit any module. | Editing **two full interactive node-wire Graph Canvases** side-by-side simultaneously (and dragging a wire directly across two open module canvases) is not yet implemented. |
+| **Multi-View & Prototype** | Live reactive cross-module `state_sync` / `event` execution & Prototype export | 🟡 Partial | Prototype Runner navigates connected views with breadcrumbs, viewports, `Auto-Follow` on matching actions, persistent per-module & shared ViewModel states, and inline `+ Connect`. | Automatic reactive cross-module state propagation (Action in Module A automatically mutating State in Module B), explicit `navigateToModuleId` binding in Button Inspector, animated slide/modal route transitions, and exporting an entire connected multi-screen prototype as a single standalone HTML bundle are not yet implemented. |
+
+---
 
 ## Zero-Server GitHub Pages Deployment
 
 LeanUI Studio runs **real Lean 4 kernel theorem proving 100% client-side on GitHub Pages with zero backend services**:
-- Uses `apps/studio/public/coi-serviceworker.js` to enable `SharedArrayBuffer` automatically on static GitHub Pages.
-- Uses `base: './'` in Vite so assets resolve under both root domains and `/<repo>/` project subpaths.
-- Lazy-loads the 47.7 MiB `Init`-only Lean 4 WebAssembly kernel (`@leanui/lean-wasm`) in a persistent Web Worker on first click of **λ Prove in Lean 4** (~0.9s first proof, ~0.38s warm proofs).
-- `.github/workflows/pages.yml` builds, tests, caches/fetches `lean-wasm`, and deploys `apps/studio/dist` automatically on push to `main`.
+- `apps/studio/public/coi-serviceworker.js` enables `SharedArrayBuffer` automatically on static hosts.
+- Vite builds with `base: './'` for root domains and `/<repo>/` project subpaths.
+- `.github/workflows/pages.yml` builds, tests, caches/fetches `lean-wasm`, and deploys `apps/studio/dist` on push to `main`.

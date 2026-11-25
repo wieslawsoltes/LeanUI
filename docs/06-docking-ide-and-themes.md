@@ -1,0 +1,75 @@
+# 06 · Docking IDE, Industrial Themes & Keyboard Shortcuts
+
+LeanUI Studio features a pointer-driven docking workspace across **12 modular panels** and an **industrial neutral gray** Light / Dark / System theme engine designed so IDE chrome stays quiet and your graph, UI, proofs, and code stay in focus.
+
+---
+
+## 1. All 12 Dockable, Splittable & Floatable Panels
+
+| Icon & Tab | Panel ID | Purpose |
+| :--- | :--- | :--- |
+| `⊞ Solution` | `explorer` | Virtualized Solution Explorer for 1,000+ modules, projects, filters, and 1.2k stress generator. |
+| `◈ Palette` | `palette` | Categorized quick-add palette for all 39 node kinds + Templates launcher. |
+| `⚙ Inspector` | `inspector` | Properties, typed signatures, connected wires, and omnidirectional debug/code links for selected node(s) or edge. |
+| `▶ Preview` | `preview` | Live interactive UI preview frame with `⌖ Inspect` element picker, i18n locale switcher, Reset, and Connected Views strip. |
+| `⏱ Timeline` | `monitor` | Runtime State & Lean Invariant Monitor with full state history tracing, diff inspector, VCR replay, scrubber, and JSON trace export. |
+| `⌖ Debug` | `debug` | Execution path step-through debugger, breakpoint manager, watch expressions, and omnidirectional scope links. |
+| `✓ Proofs` | `proofs` | Formal Proofs & Constraints matrix (8 built-in Lean 4 theorems, user `proof_rule` cards, WCAG style & i18n resource audits). |
+| `λ Lean 4` | `lean` | Live syntax-highlighted Lean 4 specification with bidirectional source-map line jumps and gutter breakpoints. |
+| `◇ HTML` | `html` | Live syntax-highlighted standalone HTML/JS output with bidirectional source-map line jumps. |
+| `⚛ React` | `tsx` | Live syntax-highlighted typed React + TypeScript output with bidirectional source-map line jumps. |
+| `▤ Console` | `console` | Static & Lean 4 compiler diagnostics, WASM/Native backend switcher, and incremental `✓ Verify Solution`. |
+| `🔌 MCP` | `mcp` | Live Model Context Protocol dashboard (endpoint status, Push/Pull graph sync, interactive tool runner, and client config copy). |
+
+---
+
+## 2. State-of-the-Art Pointer Docking System
+
+Every one of the 12 panels can live in **Left**, **Right**, **Bottom**, **Center Split** (beside the Canvas), or as an independent **Floating Window**. All layout changes persist automatically in `localStorage` (`leanui_dock_layout_v6`).
+
+### Drag & Drop with Live Visual Previews
+- **60fps Drag Ghost**: Grab any dock tab, secondary split pane title, or floating window header with mouse, trackpad, or touch to see a live ghost card showing the panel and exact drop action.
+- **In-Strip Tab Reordering**: Drag horizontally across any tab bar to see a crisp **2px insertion caret** and drop the tab at any exact position (within the same zone or across zones).
+- **Geometric Drop Preview & 5-Way Compass**: Hover over any dock zone body to see a translucent preview rectangle snapping to the exact target area plus a **5-Way Dock Compass** (`↑ Top Split`, `← Left Split`, `● Merge Tab`, `→ Right Split`, `↓ Bottom Split`).
+- **Canvas Edge Drop**: Drag any panel onto the right edge of the Graph Canvas to open **Center Split** side-by-side beside the Canvas; drop on the left or bottom edge to dock into Left/Bottom.
+- **Drag Out to Float / Drag In to Dock**: Drop a dragged tab into open space to pop it out into a resizable **Floating Window** at cursor coordinates; drag any floating window's titlebar over a dock zone to snap it straight back in.
+
+### Split Panes, Context Menu & Presets
+- **Split Any Zone**: Click **`⊟`** (vertical split in Left/Right/CenterSplit) or **`◫`** (horizontal split in Bottom), or **`Shift+Click`** any tab to open it immediately as Pane 2. Drag the inner splitter bar to resize `splitRatio` (`20%–80%`), switch Pane 2 via its inline `<select>`, float it (`❐`), or close the split (`×`).
+- **Hover-Revealed Move Arrows**: Hover over any dock tab bar to reveal 1-click zone transfer buttons (`◧`, `◫`, `◨`, `⬓`).
+- **Right-Click Tab Context Menu**: Right-click any tab for instant `Split`, `Pop Out`, `Move to Zone`, `Maximize Zone`, or `Reset Default Dock Layout`.
+- **Double-Click Zone Maximize**: Double-click empty space in any dock tab bar to zoom that zone; double-click again to restore.
+- **Collapsed Activity Rails**: Click **`—`** on Left or Right dock to collapse it into a 40px vertical icon rail; click any rail icon to expand straight to that panel.
+- **4 Built-In Docking Presets** (topbar selector): `IDE Default`, `Graph Focus`, `Design & UI`, and `Proofs & Code`.
+
+---
+
+## 3. Industrial Light / Dark / System Theme
+
+LeanUI uses an **achromatic industrial gray palette** (Obsidian/Graphite in Dark Mode; Architectural Drafting Paper in Light Mode) so non-essential chrome stays calm and semantic color accents stand out strictly on node category stripes, verification proofs, diffs, and active selections:
+
+- **FOUC-Free Initialization**: `<meta name="color-scheme" content="light dark">` paired with a synchronous inline `<script>` restores your saved preference before first paint.
+- **Smart Theme Toggle (`☀ / ☾`)**: Follows OS preference by default (`light dark`); clicking toggles between Light and Dark, persists explicit overrides in `localStorage` (`color-scheme`), clears storage when returning to OS preference, and syncs live across browser tabs via `storage` events.
+
+---
+
+## 4. Keyboard Shortcuts Reference
+
+| Shortcut | Scope | Action |
+| :--- | :--- | :--- |
+| `Cmd/Ctrl + K` or `Cmd/Ctrl + P` | Global | Open Command, Module (1,000+) & Node Search Palette |
+| `Cmd/Ctrl + Z` | Graph | Undo |
+| `Cmd/Ctrl + Shift + Z` or `Cmd/Ctrl + Y` | Graph | Redo |
+| `Cmd/Ctrl + A` | Graph | Select all nodes on canvas |
+| `Cmd/Ctrl + C` / `X` / `V` | Graph | Copy / Cut / Paste selected nodes & internal edges |
+| `Cmd/Ctrl + D` | Graph | Duplicate selection |
+| `Cmd/Ctrl + G` | Graph | Group selected nodes into a Group Frame |
+| `Delete` / `Backspace` | Graph | Delete selected node(s) or edge |
+| `Escape` | Graph | Cancel active wiring or clear selection |
+| `Shift + Click` (on wire) | Graph | Splice a Reroute waypoint onto the wire |
+| `Shift + Click` (on dock tab) | Docking | Open tab directly in Split Pane 2 |
+| `Alt + Click` (in Live Preview) | Preview | Inspect UI element (jumps to Canvas node, state & code without triggering actions) |
+| `F9` | Debugger | Toggle breakpoint on selected node |
+| `F10` | Debugger | Step to next node in Execution Path |
+| `F5` | Debugger | Continue / resume execution when paused |
+| `←` / `→` (inside Timeline) | Timeline | Step backward / forward through recorded state history |
