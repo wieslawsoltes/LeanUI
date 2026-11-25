@@ -299,6 +299,53 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'navbar':
+      return {
+        id,
+        category: 'view',
+        kind: 'navbar',
+        name: `Navbar${count}`,
+        brand: `LeanUI App ${count}`,
+        links: ['Home', 'Dashboard', 'Proofs'],
+        sticky: false,
+        x,
+        y
+      };
+    case 'badge':
+      return {
+        id,
+        category: 'view',
+        kind: 'badge',
+        name: `Badge${count}`,
+        label: 'Verified',
+        variant: 'success',
+        x,
+        y
+      };
+    case 'avatar':
+      return {
+        id,
+        category: 'view',
+        kind: 'avatar',
+        name: `Avatar${count}`,
+        src: '',
+        initials: 'LU',
+        alt: `User avatar ${count}`,
+        sizePx: 36,
+        x,
+        y
+      };
+    case 'divider':
+      return {
+        id,
+        category: 'view',
+        kind: 'divider',
+        name: `Divider${count}`,
+        label: '',
+        orientation: 'horizontal',
+        x,
+        y
+      };
   }
 }
 

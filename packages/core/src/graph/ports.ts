@@ -342,6 +342,31 @@ export function getNodePorts(node: GraphNode): NodePorts {
         inputs: [PARENT_IN, { id: 'rows', label: 'rows : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' }],
         outputs: [{ id: 'onAction', label: 'onAction', portType: 'Event', color: '#f59e0b' }]
       };
+    case 'navbar':
+      return {
+        inputs: [PARENT_IN, STYLE_IN, RESOURCE_IN],
+        outputs: []
+      };
+    case 'badge':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'text', label: 'text : Show', portType: 'Display', accepts: ['Nat', 'Int', 'String', 'Bool'], color: '#38bdf8' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: []
+      };
+    case 'avatar':
+      return {
+        inputs: [PARENT_IN, STYLE_IN, RESOURCE_IN],
+        outputs: []
+      };
+    case 'divider':
+      return {
+        inputs: [PARENT_IN, STYLE_IN],
+        outputs: []
+      };
   }
 }
 

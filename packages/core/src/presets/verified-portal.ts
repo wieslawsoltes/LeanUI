@@ -267,11 +267,32 @@ export const VERIFIED_PORTAL_PRESET: PresetDefinition = {
       kind: 'text',
       name: 'ProofSummaryText',
       tag: 'p',
-      staticText: 'WCAG AA contrast (>= 4.5:1), i18n keys (en/es/fr), non-empty image alt, and Hoare safety theorems are proved in Lean 4.',
+      staticText: 'WCAG AA contrast (>= 4.5:1), i18n keys (en/es/fr), non-empty image alt, bounded slider invariants, and Hoare safety theorems are proved in Lean 4.',
       prefixText: '',
       suffixText: '',
       x: 900,
       y: 530
+    },
+    {
+      id: 'vw_navbar',
+      category: 'view',
+      kind: 'navbar',
+      name: 'PortalNav',
+      brand: 'LeanUI Energy',
+      links: ['Overview', 'Telemetry', 'Proofs'],
+      sticky: false,
+      x: 900,
+      y: 660
+    },
+    {
+      id: 'vw_badge',
+      category: 'view',
+      kind: 'badge',
+      name: 'ProofBadge',
+      label: 'WCAG AA • Lean 4 Proved',
+      variant: 'success',
+      x: 1190,
+      y: 700
     }
   ],
   edges: [
@@ -286,18 +307,20 @@ export const VERIFIED_PORTAL_PRESET: PresetDefinition = {
     { id: 'e9', fromNode: 'res_i18n', fromPort: 'res', toNode: 'vw_heading', toPort: 'res' },
     { id: 'e10', fromNode: 'res_i18n', fromPort: 'res', toNode: 'vw_img', toPort: 'res' },
     { id: 'e11', fromNode: 'res_i18n', fromPort: 'res', toNode: 'vw_boost_btn', toPort: 'res' },
-    { id: 'e12', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_heading', toPort: 'parent' },
-    { id: 'e13', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_img', toPort: 'parent' },
-    { id: 'e14', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_stat', toPort: 'parent' },
-    { id: 'e15', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_slider', toPort: 'parent' },
-    { id: 'e16', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_boost_btn', toPort: 'parent' },
-    { id: 'e17', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_reset_btn', toPort: 'parent' },
-    { id: 'e18', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_acc', toPort: 'parent' },
-    { id: 'e19', fromNode: 'vw_acc', fromPort: 'children', toNode: 'vw_acc_txt', toPort: 'parent' },
-    { id: 'e20', fromNode: 'st_power', fromPort: 'val', toNode: 'vw_stat', toPort: 'value' },
-    { id: 'e21', fromNode: 'st_power', fromPort: 'val', toNode: 'vw_slider', toPort: 'value' },
-    { id: 'e22', fromNode: 'pred_at_max', fromPort: 'out', toNode: 'vw_boost_btn', toPort: 'disabled' },
-    { id: 'e23', fromNode: 'vw_boost_btn', fromPort: 'onClick', toNode: 'act_boost', toPort: 'trigger' },
-    { id: 'e24', fromNode: 'vw_reset_btn', fromPort: 'onClick', toNode: 'act_safe_reset', toPort: 'trigger' }
+    { id: 'e12', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_navbar', toPort: 'parent' },
+    { id: 'e13', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_heading', toPort: 'parent' },
+    { id: 'e14', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_badge', toPort: 'parent' },
+    { id: 'e15', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_img', toPort: 'parent' },
+    { id: 'e16', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_stat', toPort: 'parent' },
+    { id: 'e17', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_slider', toPort: 'parent' },
+    { id: 'e18', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_boost_btn', toPort: 'parent' },
+    { id: 'e19', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_reset_btn', toPort: 'parent' },
+    { id: 'e20', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_acc', toPort: 'parent' },
+    { id: 'e21', fromNode: 'vw_acc', fromPort: 'children', toNode: 'vw_acc_txt', toPort: 'parent' },
+    { id: 'e22', fromNode: 'st_power', fromPort: 'val', toNode: 'vw_stat', toPort: 'value' },
+    { id: 'e23', fromNode: 'st_power', fromPort: 'val', toNode: 'vw_slider', toPort: 'value' },
+    { id: 'e24', fromNode: 'pred_at_max', fromPort: 'out', toNode: 'vw_boost_btn', toPort: 'disabled' },
+    { id: 'e25', fromNode: 'vw_boost_btn', fromPort: 'onClick', toNode: 'act_boost', toPort: 'trigger' },
+    { id: 'e26', fromNode: 'vw_reset_btn', fromPort: 'onClick', toNode: 'act_safe_reset', toPort: 'trigger' }
   ]
 };

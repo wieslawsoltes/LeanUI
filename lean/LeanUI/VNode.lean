@@ -28,6 +28,10 @@ inductive VNode (S A : Type) where
   | alert       (title : String) (variant : String) (visible : S → Bool) (body : S → String)
   | list        (ordered : Bool) (emptyText : String) (items : S → List String)
   | table       (headers : List String) (emptyText : String) (rows : S → List (List String))
+  | navbar      (brand : String) (links : List String)
+  | badge       (label : String) (variant : String)
+  | avatar      (src : String) (initials : String) (alt : String) (sizePx : Nat)
+  | divider     (label : String) (orientation : String)
   | subprogram  (name : String)
 
 inductive ReactiveVNode where
@@ -50,6 +54,10 @@ inductive ReactiveVNode where
   | alert       (title : String) (staticText : String) (variant : String) (visibleKey : Option String)
   | list        (ordered : Bool) (itemTemplate : String) (emptyText : String) (itemsKey : Option String)
   | table       (headers : List String) (keys : List String) (emptyText : String) (rowsKey : Option String)
+  | navbar      (brand : String) (links : List String)
+  | badge       (label : String) (variant : String) (bindKey : Option String)
+  | avatar      (src : String) (initials : String) (alt : String) (sizePx : Nat)
+  | divider     (label : String) (orientation : String)
   | subprogram  (name : String)
   deriving Repr, BEq
 
@@ -75,6 +83,9 @@ def StyleTokenSpec.isValid (t : StyleTokenSpec) : Bool :=
 
 abbrev StyleSheetValid (styles : List StyleTokenSpec) : Prop :=
   styles.all StyleTokenSpec.isValid = true
+
+abbrev StyleBindingsValid (styles : List StyleTokenSpec) (usedTokens : List String) : Prop :=
+  StyleSheetValid styles ∧ usedTokens.all (fun n => styles.any (fun t => t.name == n)) = true
 
 structure ResourceEntrySpec where
   key     : String

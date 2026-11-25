@@ -23,7 +23,7 @@ mutual
     | .stat label _ _               => label.length > 0
     | .image _ alt                  => alt.length > 0
     | .input _ label _ _            => label.length > 0
-    | .slider label lo hi _ _       => label.length > 0 ∧ lo < hi
+    | .slider label lo hi value _   => label.length > 0 ∧ lo < hi ∧ lo ≤ value s ∧ value s ≤ hi
     | .textarea label _ _           => label.length > 0
     | .select label opts _ _        => label.length > 0 ∧ opts.length > 0
     | .toggle label _ _             => label.length > 0
@@ -32,6 +32,10 @@ mutual
     | .alert title _ _ _            => title.length > 0
     | .list _ _ _                   => True
     | .table headers _ _            => headers.length > 0
+    | .navbar brand links           => brand.length > 0 ∧ links.length > 0
+    | .badge label _                => label.length > 0
+    | .avatar _ _ alt sizePx        => alt.length > 0 ∧ sizePx ≥ 16
+    | .divider _ _                  => True
     | .subprogram name              => name.length > 0
 
   def VNode.listWellFormed {S A : Type} (s : S) : List (VNode S A) → Prop
@@ -61,5 +65,20 @@ theorem UISpec.reachable_satisfies_view_constraint {S A : Type}
     (hPre : Pre (spec.runActions spec.initState actions)) :
     PropV (spec.runActions spec.initState actions) :=
   hRule (spec.runActions spec.initState actions) (spec.reachable_preserves_inv actions) hPre
+
+/-- Any proven `VNode.wellFormed` theorem lifts automatically to ALL reachable states from `initState`. -/
+theorem UISpec.reachable_view_well_formed {S A : Type}
+    (spec : UISpec S A)
+    (hView : ∀ s, spec.invariant s → VNode.wellFormed s spec.view)
+    (actions : List A) :
+    VNode.wellFormed (spec.runActions spec.initState actions) spec.view :=
+  hView (spec.runActions spec.initState actions) (spec.reachable_preserves_inv actions)
+
+/-- Pure state reducer determinism: identical state + action always yields identical next state. -/
+theorem UISpec.update_deterministic {S A : Type} (spec : UISpec S A)
+    (s : S) (a : A) (s₁ s₂ : S)
+    (h₁ : spec.update s a = s₁) (h₂ : spec.update s a = s₂) :
+    s₁ = s₂ := by
+  rw [← h₁, ← h₂]
 
 end LeanUI

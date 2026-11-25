@@ -34,11 +34,15 @@ export type ViewNodeKind =
   | 'progress'
   | 'alert'
   | 'list'
-  | 'table';
+  | 'table'
+  | 'navbar'
+  | 'badge'
+  | 'avatar'
+  | 'divider';
 export type OrganizationNodeKind = 'group' | 'reroute' | 'portal_out' | 'portal_in';
 export type NodeKind = ViewModelNodeKind | DesignNodeKind | ViewNodeKind | OrganizationNodeKind;
 
-export type LayoutMode = 'layered' | 'hierarchical' | 'tree' | 'grid';
+export type LayoutMode = 'layered' | 'hierarchical' | 'tree' | 'grid' | 'grouped';
 export type WireRoutingMode = 'bezier' | 'orthogonal' | 'straight';
 export type ProofRuleKind = 'invariant' | 'transition' | 'view_constraint' | 'reachability';
 
@@ -432,6 +436,40 @@ export interface TableViewNode extends BaseNode {
   showRemoveButton?: boolean;
 }
 
+export interface NavbarNode extends BaseNode {
+  category: 'view';
+  kind: 'navbar';
+  brand: string;
+  links: string[];
+  sticky: boolean;
+  resourceKey?: string;
+}
+
+export interface BadgeNode extends BaseNode {
+  category: 'view';
+  kind: 'badge';
+  label: string;
+  variant: 'info' | 'success' | 'warning' | 'danger' | 'neutral';
+  resourceKey?: string;
+}
+
+export interface AvatarNode extends BaseNode {
+  category: 'view';
+  kind: 'avatar';
+  src: string;
+  initials: string;
+  alt: string;
+  sizePx: number;
+  resourceKey?: string;
+}
+
+export interface DividerNode extends BaseNode {
+  category: 'view';
+  kind: 'divider';
+  label: string;
+  orientation: 'horizontal' | 'vertical';
+}
+
 export type ViewModelNode =
   | StateNode
   | CollectionNode
@@ -465,7 +503,11 @@ export type ViewNode =
   | ProgressNode
   | AlertNode
   | ListViewNode
-  | TableViewNode;
+  | TableViewNode
+  | NavbarNode
+  | BadgeNode
+  | AvatarNode
+  | DividerNode;
 
 export type OrganizationNode = GroupNode | RerouteNode | PortalOutNode | PortalInNode;
 
@@ -507,6 +549,10 @@ export type NodeByKindMap = {
   alert: AlertNode;
   list: ListViewNode;
   table: TableViewNode;
+  navbar: NavbarNode;
+  badge: BadgeNode;
+  avatar: AvatarNode;
+  divider: DividerNode;
 };
 
 export interface GraphEdge {

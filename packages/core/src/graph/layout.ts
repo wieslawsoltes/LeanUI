@@ -1,5 +1,5 @@
 import type { GraphEdge, GraphNode, GroupNode, LayoutMode } from '../types.js';
-import { NODE_CARD_HEIGHT, NODE_CARD_WIDTH, getNodesInsideGroup } from './operations.js';
+import { NODE_CARD_HEIGHT, NODE_CARD_WIDTH, createGroupForSelection, getNodesInsideGroup } from './operations.js';
 import { CONTAINER_VIEW_KINDS, getNodesByKind, getRootViews, getViewChildren } from './queries.js';
 
 /** Resize every Group frame cleanly to wrap all nodes currently inside it. */
@@ -227,7 +227,69 @@ function layoutCompactGrid(nodes: GraphNode[]): void {
   });
 }
 
+/** 5. Auto-Organized Architectural Groups: clusters nodes into swimlanes & wraps them with labeled Group frames */
+function layoutAutoGroupedSwimlanes(nodes: GraphNode[]): void {
+  // Remove previous auto-generated swimlane groups (id prefix `grp_auto_`) so re-running is idempotent
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    if (nodes[i].kind === 'group' && nodes[i].id.startsWith('grp_auto_')) {
+      nodes.splice(i, 1);
+    }
+  }
+  layoutHierarchicalSwimlanes(nodes);
+
+  const buckets: Array<{ id: string; name: string; color: string; members: GraphNode[] }> = [
+    {
+      id: 'grp_auto_design',
+      name: 'Design System & Resources',
+      color: '#e879f9',
+      members: nodes.filter((n) => n.category === 'design')
+    },
+    {
+      id: 'grp_auto_vm',
+      name: 'ViewModel, Logic & Proofs',
+      color: '#10b981',
+      members: nodes.filter((n) => n.category === 'viewmodel')
+    },
+    {
+      id: 'grp_auto_view',
+      name: 'Verified View Hierarchy',
+      color: '#06b6d4',
+      members: nodes.filter((n) => n.category === 'view')
+    }
+  ];
+
+  // Shift groups apart slightly so their padded frames never overlap
+  let cursorX = 36;
+  for (const b of buckets) {
+    if (!b.members.length) continue;
+    const minX = Math.min(...b.members.map((m) => m.x));
+    const maxX = Math.max(...b.members.map((m) => m.x + NODE_CARD_WIDTH));
+    const shiftX = cursorX + 28 - minX;
+    b.members.forEach((m) => {
+      m.x = Math.round(m.x + shiftX);
+    });
+    const grp = createGroupForSelection(
+      nodes,
+      new Set(b.members.map((m) => m.id)),
+      b.name,
+      b.color
+    );
+    if (grp) {
+      grp.id = b.id;
+      nodes.push(grp);
+      cursorX = grp.x + grp.width + 36;
+    } else {
+      cursorX += maxX - minX + 90;
+    }
+  }
+}
+
 export function applyLayoutMode(nodes: GraphNode[], edges: GraphEdge[], mode: LayoutMode = 'layered'): void {
+  if (mode === 'grouped') {
+    layoutAutoGroupedSwimlanes(nodes);
+    return;
+  }
+
   // Capture group membership BEFORE moving nodes so groups can cleanly re-wrap them afterward!
   const groups = nodes.filter((n): n is GroupNode => n.kind === 'group');
   const groupMembers = new Map<string, GraphNode[]>();

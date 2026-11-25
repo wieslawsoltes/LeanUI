@@ -116,6 +116,21 @@ partial def renderVNode {S A : Type} (s : S) : VNode S A → String
         s!"<tr>{tds}</tr>"
       )
       s!"<table class=\"data-table\"><thead><tr>{ths}</tr></thead><tbody>\n{trs}\n</tbody></table>"
+  | .navbar brand links =>
+    let navLinks := String.intercalate "" (links.map fun l => s!"<a class=\"nav-link\" href=\"#\">{escapeHtml l}</a>")
+    s!"<nav class=\"gen-navbar\"><strong>{escapeHtml brand}</strong><div class=\"nav-links\">{navLinks}</div></nav>"
+  | .badge label variant =>
+    s!"<span class=\"badge badge-{escapeHtml variant}\">{escapeHtml label}</span>"
+  | .avatar src initials alt sizePx =>
+    if src.isEmpty then
+      s!"<span class=\"gen-avatar\" role=\"img\" aria-label=\"{escapeHtml alt}\" style=\"width:{sizePx}px;height:{sizePx}px\">{escapeHtml initials}</span>"
+    else
+      s!"<img class=\"gen-avatar\" src=\"{escapeHtml src}\" alt=\"{escapeHtml alt}\" width=\"{sizePx}\" height=\"{sizePx}\" />"
+  | .divider label orientation =>
+    if label.isEmpty then
+      s!"<hr class=\"gen-divider orient-{escapeHtml orientation}\" />"
+    else
+      s!"<div class=\"gen-divider-lbl orient-{escapeHtml orientation}\"><span>{escapeHtml label}</span></div>"
   | .subprogram name =>
     s!"<section class=\"subprogram-box\" data-subprogram=\"{escapeHtml name}\">Sub-Program: {escapeHtml name}</section>"
 
@@ -262,6 +277,26 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
     let ths := String.intercalate "" (headers.map fun h => s!"<th>{escapeHtml h}</th>")
     let keysCsv := String.intercalate "," keys
     s!"{pad}<table class=\"data-table\"{keyAttr} data-cols=\"{escapeHtml keysCsv}\" data-empty=\"{escapeHtml emptyText}\"><thead><tr>{ths}</tr></thead><tbody></tbody></table>"
+  | .navbar brand links =>
+    let pad := indentStr indent
+    let navLinks := String.intercalate "" (links.map fun l => s!"<a class=\"nav-link\" href=\"#\">{escapeHtml l}</a>")
+    s!"{pad}<nav class=\"gen-navbar\"><strong>{escapeHtml brand}</strong><div class=\"nav-links\">{navLinks}</div></nav>"
+  | .badge label variant bindKey =>
+    let pad := indentStr indent
+    let bindAttr := match bindKey with | some k => s!" data-bind-text=\"{escapeHtml k}\"" | none => ""
+    s!"{pad}<span class=\"badge badge-{escapeHtml variant}\"{bindAttr}>{escapeHtml label}</span>"
+  | .avatar src initials alt sizePx =>
+    let pad := indentStr indent
+    if src.isEmpty then
+      s!"{pad}<span class=\"gen-avatar\" role=\"img\" aria-label=\"{escapeHtml alt}\" style=\"width:{sizePx}px;height:{sizePx}px\">{escapeHtml initials}</span>"
+    else
+      s!"{pad}<img class=\"gen-avatar\" src=\"{escapeHtml src}\" alt=\"{escapeHtml alt}\" width=\"{sizePx}\" height=\"{sizePx}\" />"
+  | .divider label orientation =>
+    let pad := indentStr indent
+    if label.isEmpty then
+      s!"{pad}<hr class=\"gen-divider orient-{escapeHtml orientation}\" />"
+    else
+      s!"{pad}<div class=\"gen-divider-lbl orient-{escapeHtml orientation}\"><span>{escapeHtml label}</span></div>"
   | .subprogram name =>
     let pad := indentStr indent
     s!"{pad}<section class=\"subprogram-box\">Sub-Program: {escapeHtml name}</section>"
