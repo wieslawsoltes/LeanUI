@@ -132,6 +132,10 @@ Every logic-bearing node (`computed`, `predicate`, `action`, `invariant`, `proof
   3. **Auto-Grouped** (`grouped`) — Automatically clusters nodes by domain into visual group zones.
   4. **View Tree** (`tree`) — Hierarchical layout emphasizing parent → child UI tree structure.
   5. **Compact Grid** (`grid`) — Dense uniform grid for scanning large graphs quickly.
-- **3 Wire Routing Modes**: Click **`Curve`** in the bottom Canvas HUD to cycle between **Bezier Curves**, **Orthogonal (90° CAD)**, and **Straight** wires.
+- **Obstacle-Avoiding Wire Routing Engine (3 Modes)**: Click **`Curve` / `Ortho` / `Line`** in the bottom Canvas HUD to cycle between:
+  - **Orthogonal (`Ortho`)**: Libavoid/ELK-inspired sparse orthogonal visibility grid + direction-aware constrained A* (penalizing bends, reverse stubs, and corridor congestion), **Left-Edge parallel segment nudging** to fan overlapping tracks out cleanly inside corridors, rounded corner fillets, and **miniature semicircular crossing bridge hops** where horizontal wires jump over vertical wires.
+  - **Bezier Curves (`Curve`)**: Classic smooth cubic S-curve when line-of-sight is unobstructed, automatically transitioning to a **corridor-constrained cubic fillet spline** when intermediate nodes or back-edges intervene so wires never pass underneath node cards.
+  - **Straight / Polyline (`Line`)**: Direct line when completely clear, or a **pull-string line-of-sight visibility polyline** wrapping cleanly around obstacle corners with preserved port exit/entry stubs.
+  - **On-Wire Labels & Exact Hit-Testing**: Inline `fromPort→toPort` trace pills and delete badges are anchored directly onto the routed wire's longest unobstructed segment (with label-to-label collision nudging), and drag-and-drop wire splitting/tapping hit-tests against the exact routed polyline.
 - **Causal Wiring Cone (`Trace`)**: Toggle **`Trace`** in the bottom Canvas HUD to illuminate every upstream input (`↑`) and downstream consumer (`↓`) of the selected node(s) with inline `fromPort→toPort` labels.
 - **Large-Graph Performance**: Graphs with >35 nodes automatically enable frustum culling, 3-tier Zoom LOD (`Full` / `Mid` / `Macro`), and a hardware-accelerated 2D **Minimap** (`Map` toggle; click or drag to pan).

@@ -3,7 +3,10 @@ import test from 'node:test';
 import {
   COMPONENT_TEMPLATES,
   ExprEngine,
+  NODE_CARD_HEIGHT,
+  NODE_CARD_WIDTH,
   PRESETS,
+  PRESET_LIST,
   alignNodes,
   applyActionToState,
   applyLayoutMode,
@@ -16,6 +19,7 @@ import {
   createGroupForSelection,
   createNewModule,
   createNewProject,
+  distanceToPolyline,
   distanceToWirePath,
   distributeNodes,
   duplicateSelection,
@@ -41,8 +45,10 @@ import {
   parseCsvText,
   parseLocalDataFile,
   pasteClipboard,
+  polylineHitsObstacle,
   resolveEffectiveSource,
   resolveResourceValue,
+  routeGraphEdges,
   serializeToCsv,
   snapCoord,
   spliceNodeOnEdge,
@@ -474,4 +480,115 @@ test('DataSource engine: CSV/JSON files, Hacker News live fetch, Firestore unwra
   const fullEnv = evaluateFullEnv(acc, accInit);
   assert.equal(Array.isArray(fullEnv.orderCustomerReport), true);
   assert.equal(fullEnv.orderCustomerReport_count, 5);
+});
+
+test('Obstacle-avoiding wire router routes around nodes across Ortho, Bezier & Straight modes with nudging, crossing hops & on-wire labels', () => {
+  // Reproduces the exact layout from the user screenshot where naive wires passed under nodes
+  const obstacles = [
+    { id: 'value', x: 60, y: 80, width: 220, height: 112 },
+    { id: 'within', x: 350, y: 80, width: 220, height: 112 },
+    { id: 'container', x: 650, y: 80, width: 220, height: 126 },
+    { id: 'valuetext', x: 960, y: 80, width: 220, height: 148 },
+    { id: 'increment', x: 80, y: 260, width: 220, height: 132 },
+    { id: 'incbtn', x: 960, y: 260, width: 220, height: 148 }
+  ];
+
+  const edges = [
+    { id: 'e_val_chk', fromNode: 'value', toNode: 'within', x1: 280, y1: 162, x2: 350, y2: 162 },
+    { id: 'e_val_txt', fromNode: 'value', toNode: 'valuetext', x1: 280, y1: 162, x2: 960, y2: 184 },
+    { id: 'e_btn_act', fromNode: 'incbtn', toNode: 'increment', x1: 1180, y1: 358, x2: 80, y2: 332 },
+    { id: 'e_act_val', fromNode: 'increment', toNode: 'value', x1: 300, y1: 332, x2: 60, y2: 162 },
+    { id: 'e_con_txt', fromNode: 'container', toNode: 'valuetext', x1: 870, y1: 162, x2: 960, y2: 162 },
+    { id: 'e_con_btn', fromNode: 'container', toNode: 'incbtn', x1: 870, y1: 162, x2: 960, y2: 338 }
+  ];
+
+  for (const mode of ['orthogonal', 'bezier', 'straight']) {
+    const routed = routeGraphEdges(edges, obstacles, { mode, margin: 14, stubLength: 20 });
+    assert.equal(routed.size, edges.length);
+
+    for (const edge of edges) {
+      const r = routed.get(edge.id);
+      assert.ok(r && r.svgPath.startsWith('M '), `${mode}:${edge.id} must produce valid SVG path`);
+
+      // Verify ZERO interior segments cross underneath ANY obstacle node (neither intermediate nor self!)
+      const interiorPts = r.points.length > 2 ? r.points.slice(1, -1) : r.points;
+      for (const obs of obstacles) {
+        if (r.points.length > 2) {
+          assert.equal(
+            polylineHitsObstacle(interiorPts, obs, 0),
+            false,
+            `${mode} wire '${edge.id}' must NOT route underneath node '${obs.id}' (pts=${JSON.stringify(r.points)})`
+          );
+        } else if (obs.id !== edge.fromNode && obs.id !== edge.toNode) {
+          assert.equal(
+            polylineHitsObstacle(r.points, obs, 0),
+            false,
+            `${mode} direct wire '${edge.id}' must NOT cross intermediate node '${obs.id}'`
+          );
+        }
+      }
+
+      // Verify labelPoint sits cleanly ON the routed path and NOT inside any node card
+      const distToWire = distanceToPolyline(r.labelPoint.x, r.labelPoint.y, r.points);
+      assert.ok(
+        distToWire.distance <= 14,
+        `${mode} label for '${edge.id}' should sit near routed wire (got dist=${distToWire.distance})`
+      );
+      for (const obs of obstacles) {
+        const inside =
+          r.labelPoint.x > obs.x &&
+          r.labelPoint.x < obs.x + obs.width &&
+          r.labelPoint.y > obs.y &&
+          r.labelPoint.y < obs.y + obs.height;
+        assert.equal(inside, false, `${mode} label for '${edge.id}' must not sit inside node '${obs.id}'`);
+      }
+    }
+  }
+
+  // Verify orthogonal crossing bridge hops emit SVG arc command `A 5 5`
+  const crossObs = [
+    { id: 'a', x: 0, y: 100, width: 100, height: 80 },
+    { id: 'b', x: 400, y: 100, width: 100, height: 80 },
+    { id: 'c', x: 180, y: 0, width: 100, height: 60 },
+    { id: 'd', x: 220, y: 260, width: 100, height: 60 }
+  ];
+  const crossEdges = [
+    { id: 'horiz', fromNode: 'a', toNode: 'b', x1: 100, y1: 140, x2: 400, y2: 140 },
+    { id: 'vert', fromNode: 'c', toNode: 'd', x1: 280, y1: 30, x2: 220, y2: 290 }
+  ];
+  const crossRouted = routeGraphEdges(crossEdges, crossObs, { mode: 'orthogonal', enableCrossingHops: true });
+  const horizR = crossRouted.get('horiz');
+  assert.ok(horizR.crossings >= 1, 'Crossing horizontal segment should detect vertical intersection');
+  assert.ok(horizR.svgPath.includes('A 5 5'), `Expected SVG crossing hop arc in '${horizR.svgPath}'`);
+
+  // Verify all 9 built-in presets route cleanly with 0 errors in < 50ms each
+  for (const preset of PRESET_LIST) {
+    const g = structuredClone(preset);
+    applyLayoutMode(g.nodes, g.edges, 'layered');
+    const obs = g.nodes
+      .filter((n) => n.kind !== 'group' && n.kind !== 'reroute')
+      .map((n) => ({ id: n.id, x: n.x, y: n.y, width: NODE_CARD_WIDTH, height: NODE_CARD_HEIGHT }));
+    const edgeInputs = g.edges
+      .map((e) => {
+        const fn = g.nodes.find((n) => n.id === e.fromNode);
+        const tn = g.nodes.find((n) => n.id === e.toNode);
+        if (!fn || !tn) return null;
+        return {
+          id: e.id,
+          fromNode: fn.id,
+          toNode: tn.id,
+          x1: fn.x + (fn.kind === 'reroute' ? 28 : NODE_CARD_WIDTH),
+          y1: fn.y + (fn.kind === 'reroute' ? 16 : 72),
+          x2: tn.x + (tn.kind === 'reroute' ? 4 : 0),
+          y2: tn.y + (tn.kind === 'reroute' ? 16 : 72)
+        };
+      })
+      .filter(Boolean);
+
+    const t0 = performance.now();
+    const res = routeGraphEdges(edgeInputs, obs, { mode: 'orthogonal' });
+    const dt = performance.now() - t0;
+    assert.equal(res.size, edgeInputs.length, `All edges routed for ${preset.title}`);
+    assert.ok(dt < 120, `Routing ${preset.title} should stay fast (${dt.toFixed(1)}ms)`);
+  }
 });

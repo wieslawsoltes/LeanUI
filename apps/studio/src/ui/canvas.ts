@@ -14,11 +14,15 @@ import {
   getNodesInsideGroup,
   isPortCompatible,
   leanLiteral,
+  routeGraphEdges,
   snapCoord,
   spliceNodeOnEdge,
   type GraphEdge,
   type GraphNode,
   type GroupNode,
+  type RouteEdgeInput,
+  type RouteObstacle,
+  type RoutedEdge,
   type WireRoutingMode
 } from '@leanui/core';
 import {
@@ -46,6 +50,32 @@ let pendingTransformRaf: number | null = null;
 let minimapBoundsCache = { minX: 0, minY: 0, scale: 0.1, offsetX: 8, offsetY: 8 };
 let isSpacePressed = false;
 let lastEdgeSelectedAt = 0;
+let lastRoutedEdges = new Map<string, RoutedEdge>();
+
+export function getCachedRoutedEdge(edgeId: string): RoutedEdge | null {
+  return lastRoutedEdges.get(edgeId) ?? null;
+}
+
+/** Collect exact world-space obstacle rectangles for all non-group, non-reroute nodes. */
+function collectNodeObstacles(state: StudioState): RouteObstacle[] {
+  const obstacles: RouteObstacle[] = [];
+  for (const n of state.nodes) {
+    if (n.kind === 'group' || n.kind === 'reroute') continue;
+    const el = document.querySelector<HTMLElement>(`.graph-node[data-node-id="${n.id}"]`);
+    let w = NODE_CARD_WIDTH;
+    let h = NODE_CARD_HEIGHT;
+    if (el && el.offsetWidth > 20 && el.offsetHeight > 20) {
+      w = el.offsetWidth;
+      h = el.offsetHeight;
+    } else {
+      const ports = getNodePorts(n);
+      const maxPorts = Math.max(ports.inputs.length, ports.outputs.length, 1);
+      h = Math.max(NODE_CARD_HEIGHT, 74 + maxPorts * 21);
+    }
+    obstacles.push({ id: n.id, x: n.x, y: n.y, width: w, height: h });
+  }
+  return obstacles;
+}
 
 /** Convert viewport client coordinates to infinite world coordinates (supports negative & arbitrarily large values). */
 export function clientToWorld(state: StudioState, clientX: number, clientY: number): { x: number; y: number } {
@@ -620,6 +650,7 @@ export function updateSelectionActionBar(state: StudioState): void {
 const geometryHelpers: CanvasGeometryHelpers = {
   clientToWorld,
   getPortWorldCoords,
+  getRoutedEdge: getCachedRoutedEdge,
   makeBezierPath,
   applyCanvasTransform
 };
@@ -955,7 +986,8 @@ function startMultiNodeDrag(
         allowAutoConnect: false,
         altSuppress: altKey,
         excludeNodeIds: dragIds,
-        getPortCoords: getPortWorldCoords
+        getPortCoords: getPortWorldCoords,
+        getRoutedEdge: getCachedRoutedEdge
       });
       if (wireDropFeedback.wirePlan || wireDropFeedback.hoveredEdge || wireDropFeedback.targetGroup) {
         renderDropFeedback(state, wireDropFeedback, geometryHelpers);
@@ -1099,12 +1131,13 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
     curTraceEntry && (curTraceEntry.step > 0 || state.debug.activePathStep >= 0)
       ? new Set(curTraceEntry.executionEdgeIds || [])
       : null;
-  let visibleEdges = 0;
 
-  state.edges.forEach((edge) => {
+  // 1. Gather visible edges & exact node obstacle boxes
+  const visibleItems: Array<{ edge: GraphEdge; input: RouteEdgeInput }> = [];
+  for (const edge of state.edges) {
     const p1 = getPortWorldCoords(state, edge.fromNode, edge.fromPort, 'out');
     const p2 = getPortWorldCoords(state, edge.toNode, edge.toPort, 'in');
-    if (!p1 || !p2) return;
+    if (!p1 || !p2) continue;
 
     if (cullRect) {
       const ex1 = Math.min(p1.x, p2.x);
@@ -1112,12 +1145,50 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
       const ey1 = Math.min(p1.y, p2.y);
       const ey2 = Math.max(p1.y, p2.y);
       if (ex2 < cullRect.x1 || ex1 > cullRect.x2 || ey2 < cullRect.y1 || ey1 > cullRect.y2) {
-        return;
+        continue;
       }
     }
-    visibleEdges++;
+    visibleItems.push({
+      edge,
+      input: {
+        id: edge.id,
+        fromNode: edge.fromNode,
+        toNode: edge.toNode,
+        x1: p1.x,
+        y1: p1.y,
+        x2: p2.x,
+        y2: p2.y
+      }
+    });
+  }
 
-    const d = makeBezierPath(p1.x, p1.y, p2.x, p2.y, lod, state.wireRoutingMode);
+  // 2. Run obstacle-avoiding Libavoid/ELK-style batch router (with nudging & crossing bridge hops)
+  const obstacles = lod > 0 ? collectNodeObstacles(state) : [];
+  const routedMap =
+    lod > 0
+      ? routeGraphEdges(
+          visibleItems.map((v) => v.input),
+          obstacles,
+          {
+            mode: state.wireRoutingMode,
+            margin: 14,
+            stubLength: 20,
+            enableNudging: true,
+            enableCrossingHops: lod === 2,
+            cornerRadius: 9
+          }
+        )
+      : new Map<string, RoutedEdge>();
+  lastRoutedEdges = routedMap;
+
+  const placedLabels: Array<{ x: number; y: number; w: number }> = [];
+  const visibleEdges = visibleItems.length;
+
+  visibleItems.forEach(({ edge, input: p }) => {
+    const routed = routedMap.get(edge.id);
+    const d = routed ? routed.svgPath : makeBezierPath(p.x1, p.y1, p.x2, p.y2, lod, state.wireRoutingMode);
+    const labelPt = routed ? routed.labelPoint : { x: (p.x1 + p.x2) / 2, y: (p.y1 + p.y2) / 2 };
+
     const color = getEdgeColor(state, edge);
     const isErr = state.invalidEdgeIds.has(edge.id);
     const isSel = state.selectedEdgeId === edge.id;
@@ -1173,28 +1244,35 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
     path.setAttribute('stroke', color);
     g.appendChild(path);
 
-    // Inline Port-Type Wire Label on Traced or Selected Edges at Full LOD
+    // Inline Port-Type Wire Label placed directly ON the routed wire (with anti-overlap nudging!)
     if ((isUp || isDown || isSel) && !isErr && lod === 2) {
-      const mx = (p1.x + p2.x) / 2;
-      const my = (p1.y + p2.y) / 2 - 8;
       const labelTxt = `${edge.fromPort}→${edge.toPort}`;
-      const lblG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      lblG.setAttribute('transform', `translate(${mx}, ${my})`);
-      lblG.setAttribute('pointer-events', 'none');
       const w = Math.max(48, labelTxt.length * 6.2 + 10);
+      let mx = labelPt.x;
+      let my = labelPt.y - 10;
+      for (let tries = 0; tries < 4; tries++) {
+        const collides = placedLabels.some((pl) => Math.abs(pl.x - mx) < (pl.w + w) * 0.52 && Math.abs(pl.y - my) < 18);
+        if (!collides) break;
+        my += tries % 2 === 0 ? -18 : 22;
+      }
+      placedLabels.push({ x: mx, y: my, w });
+
+      const lblG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      lblG.setAttribute('transform', `translate(${mx.toFixed(1)}, ${my.toFixed(1)})`);
+      lblG.setAttribute('pointer-events', 'none');
       lblG.innerHTML = `
-        <rect x="${-w / 2}" y="-9" width="${w}" height="16" rx="8" fill="var(--bg-header)" stroke="${isUp ? '#38bdf8' : isDown ? '#f59e0b' : '#60a5fa'}" stroke-width="1" opacity="0.95"></rect>
+        <rect x="${-w / 2}" y="-9" width="${w}" height="16" rx="8" fill="var(--bg-header)" stroke="${isUp ? '#38bdf8' : isDown ? '#f59e0b' : '#60a5fa'}" stroke-width="1" opacity="0.96"></rect>
         <text x="0" y="2.5" text-anchor="middle" fill="var(--text-primary)" font-family="ui-monospace,monospace" font-size="9.5">${escapeHtml(labelTxt)}</text>
       `;
       g.appendChild(lblG);
     }
 
     if ((isSel || isErr) && lod > 0) {
-      const mx = (p1.x + p2.x) / 2;
-      const my = (p1.y + p2.y) / 2;
+      const mx = labelPt.x;
+      const my = labelPt.y;
       const badge = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       badge.setAttribute('class', 'edge-delete-badge');
-      badge.setAttribute('transform', `translate(${mx}, ${my})`);
+      badge.setAttribute('transform', `translate(${mx.toFixed(1)}, ${my.toFixed(1)})`);
       badge.innerHTML = `
         <circle r="10" fill="var(--bg-900)" stroke="${isErr ? '#f43f5e' : '#60a5fa'}" stroke-width="1.8"></circle>
         <path d="M -3.5 -3.5 L 3.5 3.5 M 3.5 -3.5 L -3.5 3.5" stroke="var(--text-primary)" stroke-width="1.8" stroke-linecap="round"></path>

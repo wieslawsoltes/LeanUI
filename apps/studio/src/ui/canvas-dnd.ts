@@ -2,6 +2,7 @@ import {
   NODE_CARD_HEIGHT,
   NODE_CARD_WIDTH,
   createDefaultNode,
+  distanceToPolyline,
   distanceToWirePath,
   escapeHtml,
   extractModuleExports,
@@ -16,6 +17,7 @@ import {
   type GraphNode,
   type GroupNode,
   type NodeKind,
+  type RoutedEdge,
   type WireInsertPlan,
   type WireRoutingMode
 } from '@leanui/core';
@@ -30,6 +32,7 @@ export interface CanvasGeometryHelpers {
     portId: string,
     dir: 'in' | 'out'
   ) => { x: number; y: number } | null;
+  getRoutedEdge?: (edgeId: string) => RoutedEdge | null;
   makeBezierPath: (
     x1: number,
     y1: number,
@@ -79,18 +82,53 @@ export function approxCandidatePortCoords(
   };
 }
 
-/** Find the closest existing wire to a world point `(worldX, worldY)` along its true curve geometry. */
+/** Find the closest existing wire to a world point `(worldX, worldY)` along its true obstacle-avoiding routed geometry. */
 export function findClosestWireToPoint(
   state: StudioState,
   worldX: number,
   worldY: number,
   thresholdWorld: number,
   excludeNodeIds: Set<string>,
-  getPortCoords: CanvasGeometryHelpers['getPortWorldCoords']
+  getPortCoords: CanvasGeometryHelpers['getPortWorldCoords'],
+  getRoutedEdge?: CanvasGeometryHelpers['getRoutedEdge']
 ): WireHitResult | null {
   let best: WireHitResult | null = null;
   for (const edge of state.edges) {
     if (excludeNodeIds.has(edge.fromNode) || excludeNodeIds.has(edge.toNode)) continue;
+
+    // Prefer exact cached obstacle-avoiding routed polyline when available!
+    const routed = getRoutedEdge?.(edge.id);
+    if (routed && routed.points.length >= 2) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const pt of routed.points) {
+        if (pt.x < minX) minX = pt.x;
+        if (pt.x > maxX) maxX = pt.x;
+        if (pt.y < minY) minY = pt.y;
+        if (pt.y > maxY) maxY = pt.y;
+      }
+      if (
+        worldX < minX - thresholdWorld ||
+        worldX > maxX + thresholdWorld ||
+        worldY < minY - thresholdWorld ||
+        worldY > maxY + thresholdWorld
+      ) {
+        continue;
+      }
+      const hit = distanceToPolyline(worldX, worldY, routed.points);
+      if (hit.distance <= thresholdWorld && (!best || hit.distance < best.distance)) {
+        best = {
+          edge,
+          distance: hit.distance,
+          closestX: hit.closestX,
+          closestY: hit.closestY
+        };
+      }
+      continue;
+    }
+
     const p1 = getPortCoords(state, edge.fromNode, edge.fromPort, 'out');
     const p2 = getPortCoords(state, edge.toNode, edge.toPort, 'in');
     if (!p1 || !p2) continue;
@@ -141,6 +179,7 @@ export function evaluateDropFeedback(
     altSuppress: boolean;
     excludeNodeIds?: Set<string>;
     getPortCoords: CanvasGeometryHelpers['getPortWorldCoords'];
+    getRoutedEdge?: CanvasGeometryHelpers['getRoutedEdge'];
   }
 ): DragDropFeedback {
   const exclude = opts.excludeNodeIds ?? new Set<string>([candidateNode.id]);
@@ -179,11 +218,20 @@ export function evaluateDropFeedback(
     opts.pointerWorldY,
     thresholdWorld,
     exclude,
-    opts.getPortCoords
+    opts.getPortCoords,
+    opts.getRoutedEdge
   );
   const hitCtr =
     hitPtr ??
-    findClosestWireToPoint(state, centerX, centerY, thresholdWorld * 0.9, exclude, opts.getPortCoords);
+    findClosestWireToPoint(
+      state,
+      centerX,
+      centerY,
+      thresholdWorld * 0.9,
+      exclude,
+      opts.getPortCoords,
+      opts.getRoutedEdge
+    );
 
   if (hitCtr) {
     const plan = findWireInsertPlan(state, hitCtr.edge, candidateNode);
@@ -592,7 +640,8 @@ export function initPaletteAndExplorerDragDrop(
         pointerWorldY: worldPtr.y,
         allowAutoConnect: true,
         altSuppress: altKey,
-        getPortCoords: helpers.getPortWorldCoords
+        getPortCoords: helpers.getPortWorldCoords,
+        getRoutedEdge: helpers.getRoutedEdge
       });
 
       // Position ghost card at exact projected world screen coordinates scaled by canvas zoom!

@@ -20,10 +20,10 @@ export function autoFitGroupFrames(nodes: GraphNode[]): void {
       maxX = Math.max(maxX, n.x + w);
       maxY = Math.max(maxY, n.y + h);
     }
-    grp.x = Math.max(8, Math.round(minX - 26));
-    grp.y = Math.max(8, Math.round(minY - 44));
-    grp.width = Math.max(260, Math.round(maxX - minX + 52));
-    grp.height = Math.max(180, Math.round(maxY - minY + 72));
+    grp.x = Math.round(minX - 32);
+    grp.y = Math.round(minY - 48);
+    grp.width = Math.max(268, Math.round(maxX - minX + 64));
+    grp.height = Math.max(188, Math.round(maxY - minY + 84));
   }
 }
 
@@ -127,8 +127,8 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
     }
   }
 
-  const colSpacing = 300;
-  const rowSpacing = 160;
+  const colSpacing = 324;
+  const rowSpacing = 176;
   sortedRanks.forEach((r, colIdx) => {
     const col = layers.get(r)!;
     col.forEach((n, rowIdx) => {
@@ -168,11 +168,11 @@ function layoutHierarchicalSwimlanes(nodes: GraphNode[]): void {
     col.forEach((n, idx) => {
       const subCol = Math.floor(idx / perCol);
       const subRow = idx % perCol;
-      n.x = colX + subCol * 275;
-      n.y = y + subRow * 155;
+      n.x = colX + subCol * 296;
+      n.y = y + subRow * 172;
     });
     const subColsUsed = Math.max(1, Math.ceil(col.length / perCol));
-    colX += subColsUsed * 295 + 25;
+    colX += subColsUsed * 316 + 32;
   });
 }
 
@@ -238,9 +238,9 @@ function layoutCompactGrid(nodes: GraphNode[]): void {
 
 /** 5. Auto-Organized Architectural Groups: clusters nodes into swimlanes & wraps them with labeled Group frames */
 function layoutAutoGroupedSwimlanes(nodes: GraphNode[]): void {
-  // Remove previous auto-generated swimlane groups (id prefix `grp_auto_`) so re-running is idempotent
+  // Replace existing group frames cleanly so Auto-Grouped never stacks duplicate frames behind the new ones
   for (let i = nodes.length - 1; i >= 0; i--) {
-    if (nodes[i].kind === 'group' && nodes[i].id.startsWith('grp_auto_')) {
+    if (nodes[i].kind === 'group') {
       nodes.splice(i, 1);
     }
   }
@@ -342,10 +342,10 @@ export function applyLayoutMode(nodes: GraphNode[], edges: GraphEdge[], mode: La
       maxX = Math.max(maxX, n.x + w);
       maxY = Math.max(maxY, n.y + h);
     }
-    grp.x = Math.max(8, Math.round(minX - 26));
-    grp.y = Math.max(8, Math.round(minY - 44));
-    grp.width = Math.max(260, Math.round(maxX - minX + 52));
-    grp.height = Math.max(180, Math.round(maxY - minY + 72));
+    grp.x = Math.round(minX - 32);
+    grp.y = Math.round(minY - 48);
+    grp.width = Math.max(268, Math.round(maxX - minX + 64));
+    grp.height = Math.max(188, Math.round(maxY - minY + 84));
   }
 }
 
