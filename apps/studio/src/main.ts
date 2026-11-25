@@ -349,6 +349,9 @@ function closeTab(tabId: string): void {
 
 function loadSolution(sln: LeanUISolution): void {
   state.solution = sln;
+  state.activeModuleId = '';
+  state.activeTabId = '';
+  state.navStack = [];
   state.solutionCache.clear();
   state.openTabs = [];
   state.workflowFilterProjectId = 'all';

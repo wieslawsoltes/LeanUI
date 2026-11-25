@@ -179,7 +179,7 @@ export function createStudioState(): StudioState {
 
   return {
     solution: defaultSln,
-    activeModuleId: defaultSln.activeModuleId,
+    activeModuleId: '',
     openTabs: [],
     activeTabId: '',
     solutionVerification: null,
