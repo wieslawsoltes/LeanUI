@@ -34,13 +34,14 @@
             <option value="form">Preset: Validated Form</option>
             <option value="tasks">Preset: Task Manager (List)</option>
             <option value="inventory">Preset: Inventory Table &amp; Sub-Program</option>
+            <option value="design_system">Preset: Verified Design Portal (WCAG + i18n + Proofs)</option>
           </select>
 
           <select id="layoutPresetSelect" class="toolbar-select layout-select" title="Switch Docking IDE Layout Preset" aria-label="Docking Layout Preset">
-            <option value="ide">Layout: IDE Default</option>
-            <option value="graph">Layout: Graph Focus</option>
-            <option value="design">Layout: Design &amp; Preview</option>
-            <option value="architecture">Layout: Architecture &amp; Code</option>
+            <option value="ide">Dock: IDE Default</option>
+            <option value="graph">Dock: Graph Focus</option>
+            <option value="design">Dock: Design &amp; Preview</option>
+            <option value="architecture">Dock: Proofs &amp; Code</option>
           </select>
 
           <button id="templatesBtn" class="btn" type="button" title="Insert Reusable Multi-Node Templates">⊞ Templates</button>
@@ -59,7 +60,11 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="predicate"><span class="dot" style="background:#ec4899"></span>Predicate (Bool Guard)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="action"><span class="dot" style="background:var(--accent-action)"></span>Action Reducer</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="invariant"><span class="dot" style="background:var(--accent-invariant)"></span>Invariant Theorem</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="proof_rule"><span class="dot" style="background:#10b981"></span>Proof Rule (Hoare / View)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="effect"><span class="dot" style="background:#f97316"></span>Effect Descriptor</button>
+              <div class="dropdown-heading">Verified Design &amp; Resources</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="style"><span class="dot" style="background:#f43f5e"></span>Style Token (WCAG AA)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="resource"><span class="dot" style="background:#14b8a6"></span>Resource Bundle (i18n)</button>
               <div class="dropdown-heading">Scale, Routing &amp; Modules</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="module_ref"><span class="dot" style="background:#a855f7"></span>Module Reference (Cross-Graph)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="subprogram"><span class="dot" style="background:#a855f7"></span>Sub-Program Module</button>
@@ -69,12 +74,18 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="portal_in"><span class="dot" style="background:#14b8a6"></span>Portal Recv (Wireless In)</button>
               <div class="dropdown-heading">View Layer (HTML &amp; Data)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="container"><span class="dot" style="background:var(--accent-view)"></span>Container</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="card"><span class="dot" style="background:var(--accent-view)"></span>Card Surface</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="modal"><span class="dot" style="background:#f59e0b"></span>Modal Dialog</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="accordion"><span class="dot" style="background:var(--accent-view)"></span>Accordion (Details)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="conditional"><span class="dot" style="background:#ec4899"></span>Conditional Gate</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="tabs"><span class="dot" style="background:var(--accent-view)"></span>Tabs Container</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="list"><span class="dot" style="background:#0ea5e9"></span>List View</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="table"><span class="dot" style="background:#0ea5e9"></span>Data Table</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="text"><span class="dot" style="background:var(--accent-view)"></span>Text / Badge</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="stat"><span class="dot" style="background:#10b981"></span>Stat / KPI Tile</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="image"><span class="dot" style="background:#0ea5e9"></span>Verified Image</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="input"><span class="dot" style="background:var(--accent-view)"></span>Input Control</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="slider"><span class="dot" style="background:#38bdf8"></span>Bounded Slider</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="textarea"><span class="dot" style="background:var(--accent-view)"></span>Textarea</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="select"><span class="dot" style="background:var(--accent-view)"></span>Select Dropdown</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="toggle"><span class="dot" style="background:var(--accent-view)"></span>Toggle Switch</button>
@@ -86,7 +97,13 @@
 
           <button id="undoBtn" class="btn btn-icon" type="button" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo" disabled>↶</button>
           <button id="redoBtn" class="btn btn-icon" type="button" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
-          <button id="autoLayoutBtn" class="btn" type="button" title="Arrange nodes cleanly by architectural layer">Layout</button>
+          <select id="layoutModeSelect" class="toolbar-select" style="max-width:122px" title="Automatic Graph Layout Algorithm" aria-label="Auto-Layout Algorithm">
+            <option value="layered">DAG Layered</option>
+            <option value="hierarchical">Swimlanes</option>
+            <option value="tree">View Tree</option>
+            <option value="grid">Compact Grid</option>
+          </select>
+          <button id="autoLayoutBtn" class="btn" type="button" title="Run Selected Automatic Graph Layout Algorithm">Layout</button>
         </div>
 
         <div class="control-group">
@@ -135,8 +152,9 @@
           <!-- Multi-Document Editor Tab Bar -->
           <div class="doc-tabs-bar" id="docTabsBar">
             <div class="doc-tabs-list scroller" id="docTabsList" role="tablist"></div>
-            <div class="doc-tabs-actions">
+            <div class="doc-tabs-actions" style="display:flex;gap:4px">
               <button type="button" class="btn btn-sm" id="openWorkflowTabBtn" title="Open Solution Workflow & Dependency Graph">⇄ Workflows</button>
+              <button type="button" class="btn btn-sm" id="maximizeCenterBtn" title="Maximize Center Canvas">⤢</button>
             </div>
           </div>
 
@@ -191,6 +209,8 @@
                 <button type="button" class="hud-btn active" id="modePanBtn" title="Pan Mode">Pan</button>
                 <button type="button" class="hud-btn" id="modeSelectBtn" title="Box-Select Mode">Select</button>
                 <button type="button" class="hud-btn" id="snapGridBtn" title="Snap-to-Grid (20px)">Grid</button>
+                <button type="button" class="hud-btn active" id="wireTraceBtn" title="Highlight Upstream & Downstream Causal Wiring Cone">Trace</button>
+                <button type="button" class="hud-btn" id="wireModeBtn" title="Cycle Wire Routing Mode (Curve / Ortho / Straight)">Curve</button>
                 <button type="button" class="hud-btn active" id="minimapToggleBtn" title="Toggle Minimap">Map</button>
                 <span class="sel-bar-sep"></span>
                 <button type="button" class="hud-btn" id="zoomOutBtn" title="Zoom Out">−</button>
@@ -257,12 +277,12 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (26 Kinds)</span>
+            <span class="section-title">Node Palette (35 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
 
           <div class="palette-group">
-            <div class="palette-group-label">ViewModel Layer (Lean 4)</div>
+            <div class="palette-group-label">ViewModel &amp; Formal Proofs (Lean 4)</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="state"><span class="badge-dot" style="background:var(--accent-state)"></span>State</button>
               <button type="button" class="palette-btn" data-add-kind="collection"><span class="badge-dot" style="background:#0ea5e9"></span>Collection</button>
@@ -270,8 +290,17 @@
               <button type="button" class="palette-btn" data-add-kind="predicate"><span class="badge-dot" style="background:#ec4899"></span>Predicate</button>
               <button type="button" class="palette-btn" data-add-kind="action"><span class="badge-dot" style="background:var(--accent-action)"></span>Action</button>
               <button type="button" class="palette-btn" data-add-kind="invariant"><span class="badge-dot" style="background:var(--accent-invariant)"></span>Invariant</button>
+              <button type="button" class="palette-btn" data-add-kind="proof_rule"><span class="badge-dot" style="background:#10b981"></span>Proof Rule</button>
               <button type="button" class="palette-btn" data-add-kind="effect"><span class="badge-dot" style="background:#f97316"></span>Effect</button>
               <button type="button" class="palette-btn" data-add-kind="subprogram"><span class="badge-dot" style="background:#a855f7"></span>Sub-Program</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">Verified Styles &amp; Resources</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="style"><span class="badge-dot" style="background:#f43f5e"></span>Style WCAG</button>
+              <button type="button" class="palette-btn" data-add-kind="resource"><span class="badge-dot" style="background:#14b8a6"></span>i18n Bundle</button>
             </div>
           </div>
 
@@ -287,9 +316,12 @@
           </div>
 
           <div class="palette-group">
-            <div class="palette-group-label">Complex &amp; Layout Views</div>
+            <div class="palette-group-label">Layout, Surfaces &amp; Data Views</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="container"><span class="badge-dot" style="background:var(--accent-view)"></span>Container</button>
+              <button type="button" class="palette-btn" data-add-kind="card"><span class="badge-dot" style="background:var(--accent-view)"></span>Card</button>
+              <button type="button" class="palette-btn" data-add-kind="modal"><span class="badge-dot" style="background:#f59e0b"></span>Modal</button>
+              <button type="button" class="palette-btn" data-add-kind="accordion"><span class="badge-dot" style="background:var(--accent-view)"></span>Accordion</button>
               <button type="button" class="palette-btn" data-add-kind="list"><span class="badge-dot" style="background:#0ea5e9"></span>List View</button>
               <button type="button" class="palette-btn" data-add-kind="table"><span class="badge-dot" style="background:#0ea5e9"></span>Data Table</button>
               <button type="button" class="palette-btn" data-add-kind="conditional"><span class="badge-dot" style="background:#ec4899"></span>Conditional</button>
@@ -298,10 +330,13 @@
           </div>
 
           <div class="palette-group">
-            <div class="palette-group-label">Controls &amp; Feedback</div>
+            <div class="palette-group-label">Controls, Media &amp; Feedback</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="text"><span class="badge-dot" style="background:var(--accent-view)"></span>Text / Hx</button>
+              <button type="button" class="palette-btn" data-add-kind="stat"><span class="badge-dot" style="background:#10b981"></span>Stat KPI</button>
+              <button type="button" class="palette-btn" data-add-kind="image"><span class="badge-dot" style="background:#0ea5e9"></span>Image</button>
               <button type="button" class="palette-btn" data-add-kind="input"><span class="badge-dot" style="background:var(--accent-view)"></span>Input</button>
+              <button type="button" class="palette-btn" data-add-kind="slider"><span class="badge-dot" style="background:#38bdf8"></span>Slider</button>
               <button type="button" class="palette-btn" data-add-kind="textarea"><span class="badge-dot" style="background:var(--accent-view)"></span>Textarea</button>
               <button type="button" class="palette-btn" data-add-kind="select"><span class="badge-dot" style="background:var(--accent-view)"></span>Select</button>
               <button type="button" class="palette-btn" data-add-kind="toggle"><span class="badge-dot" style="background:var(--accent-view)"></span>Toggle</button>
@@ -329,7 +364,10 @@
                 <span style="background:#10b981"></span>
               </div>
               <div class="preview-url" id="previewUrlLabel">leanui://BoundedCounter.html</div>
-              <button type="button" class="btn btn-sm" id="resetRuntimeBtn" title="Reset live preview state to initState">Reset State</button>
+              <div class="preview-bar-actions">
+                <select id="previewLocaleSelect" class="console-select" aria-label="Preview Locale" title="Switch verified i18n resource locale" hidden></select>
+                <button type="button" class="btn btn-sm" id="resetRuntimeBtn" title="Reset live preview state to initState">Reset</button>
+              </div>
             </div>
             <div class="preview-mount" id="previewMount"></div>
           </div>
@@ -350,6 +388,11 @@
             <span>Reducer: LeanUI.update</span>
           </div>
         </div>
+      </section>
+
+      <!-- PANEL 4B: Formal Proofs & Constraints Matrix -->
+      <section class="dock-panel" id="panel-proofs">
+        <div class="proofs-panel-body scroller" id="proofsPanelBody"></div>
       </section>
 
       <!-- PANEL 5: Lean 4 Spec -->
@@ -425,9 +468,11 @@
 
     <!-- MOBILE BOTTOM NAVIGATION BAR (visible <= 900px) -->
     <nav class="mobile-bottom-nav" aria-label="Workspace panels">
-      <button type="button" class="mobile-nav-btn" data-mobile-panel="palette">⊞ Explorer</button>
-      <button type="button" class="mobile-nav-btn active" data-mobile-panel="canvas">◈ Canvas</button>
-      <button type="button" class="mobile-nav-btn" data-mobile-panel="preview">▶ Preview</button>
+      <button type="button" class="mobile-nav-btn" data-mobile-panel="explorer">⊞ Sln</button>
+      <button type="button" class="mobile-nav-btn" data-mobile-panel="palette">◈ Add</button>
+      <button type="button" class="mobile-nav-btn active" data-mobile-panel="canvas">❖ Graph</button>
+      <button type="button" class="mobile-nav-btn" data-mobile-panel="preview">▶ Live</button>
+      <button type="button" class="mobile-nav-btn" data-mobile-panel="proofs">✓ Proofs</button>
     </nav>
   </div>
 

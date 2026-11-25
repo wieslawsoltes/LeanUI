@@ -1,6 +1,7 @@
 import {
   ExprEngine,
   applyActionToState,
+  buildStyleInlineCss,
   coerceInitValue,
   computeInitialStateMap,
   escapeHtml,
@@ -12,6 +13,7 @@ import {
   getOutgoingEdge,
   getRootViews,
   getViewChildren,
+  resolveResourceValue,
   toPascalCase,
   type RuntimeRecord,
   type SubProgramNode,
@@ -27,6 +29,43 @@ function formatTemplate(tpl: string, row: RuntimeRecord): string {
 export function renderPreviewStructure(state: StudioState, callbacks?: StudioCallbacks): void {
   const mount = getRequiredEl('previewMount');
   mount.innerHTML = '';
+
+  // Sync live i18n Locale Switcher in preview browser bar when graph has Resource bundles
+  const localeSel = document.getElementById('previewLocaleSelect') as HTMLSelectElement | null;
+  const resNodes = getNodesByKind(state.nodes, 'resource');
+  if (localeSel) {
+    const locales = [...new Set(resNodes.flatMap((r) => r.locales || []))];
+    if (locales.length > 0) {
+      localeSel.hidden = false;
+      if (!locales.includes(state.previewLocale)) {
+        state.previewLocale = locales[0];
+      }
+      localeSel.innerHTML = locales
+        .map((l) => `<option value="${escapeHtml(l)}"${l === state.previewLocale ? ' selected' : ''}>🌐 ${escapeHtml(l.toUpperCase())}</option>`)
+        .join('');
+    } else {
+      localeSel.hidden = true;
+    }
+  }
+
+  const resolveViewResource = (nodeId: string, resourceKey: string | undefined, fallback: string): string => {
+    const resEdge = getIncomingEdge(state.edges, nodeId, 'res');
+    const resNode = resEdge ? getNodeById(state.nodes, resEdge.fromNode) : null;
+    if (resNode && resNode.kind === 'resource' && resourceKey) {
+      return resolveResourceValue(resNode, resourceKey, state.previewLocale || resNode.locales[0] || 'en') ?? fallback;
+    }
+    return fallback;
+  };
+
+  const applyWiredStyle = (el: HTMLElement, nodeId: string): void => {
+    const styleEdge = getIncomingEdge(state.edges, nodeId, 'style');
+    const styleNode = styleEdge ? getNodeById(state.nodes, styleEdge.fromNode) : null;
+    if (styleNode && styleNode.kind === 'style') {
+      const css = buildStyleInlineCss(styleNode);
+      el.setAttribute('style', `${el.getAttribute('style') ? el.getAttribute('style') + '; ' : ''}${css}`);
+      el.classList.add('gen-styled-surface');
+    }
+  };
 
   const roots = getRootViews(state);
   if (!roots.length) {
@@ -134,9 +173,141 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       const tag = ['div', 'section', 'form', 'main', 'header', 'footer', 'article'].includes(node.tag) ? node.tag : 'div';
       const el = document.createElement(tag);
       el.className = `gen-container layout-${node.layout || 'col'} variant-${node.styleVariant || 'card'}`;
+      applyWiredStyle(el, node.id);
       if (tag === 'form') el.addEventListener('submit', (e) => e.preventDefault());
       getViewChildren(state, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
       return el;
+    }
+
+    if (node.kind === 'card') {
+      const el = document.createElement('section');
+      el.className = `gen-card layout-col`;
+      applyWiredStyle(el, node.id);
+      if (node.title || node.subtitle) {
+        const hdr = document.createElement('header');
+        hdr.className = 'gen-card-header';
+        hdr.innerHTML = `
+          <h3 class="gen-card-title">${escapeHtml(node.title || node.name)}</h3>
+          ${node.subtitle ? `<p class="gen-card-sub">${escapeHtml(node.subtitle)}</p>` : ''}
+        `;
+        el.appendChild(hdr);
+      }
+      const body = document.createElement('div');
+      body.className = `gen-card-body layout-col`;
+      getViewChildren(state, node.id).forEach((ch) => body.appendChild(buildDom(ch)));
+      el.appendChild(body);
+      if (node.footerText) {
+        const ft = document.createElement('footer');
+        ft.className = 'gen-card-footer';
+        ft.textContent = node.footerText;
+        el.appendChild(ft);
+      }
+      return el;
+    }
+
+    if (node.kind === 'modal') {
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-modal-box';
+      wrap.dataset.previewNodeId = node.id;
+      applyWiredStyle(wrap, node.id);
+      const hdr = document.createElement('div');
+      hdr.className = 'gen-modal-head';
+      hdr.innerHTML = `<strong>${escapeHtml(resolveViewResource(node.id, node.resourceKey, node.title || node.name))}</strong>`;
+      wrap.appendChild(hdr);
+      const body = document.createElement('div');
+      body.className = 'gen-modal-body';
+      getViewChildren(state, node.id).forEach((ch) => body.appendChild(buildDom(ch)));
+      wrap.appendChild(body);
+      return wrap;
+    }
+
+    if (node.kind === 'accordion') {
+      // Built per modern-web-guidance `accordion` guide: native <details> + <summary> with CSS chevron & details-content transition
+      const det = document.createElement('details');
+      det.className = 'gen-accordion';
+      if (node.defaultOpen) det.open = true;
+      const sum = document.createElement('summary');
+      sum.textContent = node.summary || node.name;
+      det.appendChild(sum);
+      const content = document.createElement('div');
+      content.className = 'gen-accordion-body';
+      getViewChildren(state, node.id).forEach((ch) => content.appendChild(buildDom(ch)));
+      det.appendChild(content);
+      return det;
+    }
+
+    if (node.kind === 'stat') {
+      const box = document.createElement('div');
+      box.className = `gen-stat trend-${node.trend || 'neutral'}`;
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      box.innerHTML = `
+        <span class="gen-stat-label">${escapeHtml(node.label || node.name)}</span>
+        <strong class="gen-stat-val">${escapeHtml(node.staticValue || '0')}${escapeHtml(node.unit || '')}</strong>
+      `;
+      return box;
+    }
+
+    if (node.kind === 'image') {
+      const img = document.createElement('img');
+      img.className = `gen-image${node.rounded ? ' rounded' : ''}`;
+      img.src = resolveViewResource(node.id, node.resourceKey, node.src || '');
+      img.alt = node.alt || '';
+      img.dataset.previewNodeId = node.id;
+      return img;
+    }
+
+    if (node.kind === 'slider') {
+      // Built per modern-web-guidance `slider` guide: native labeled <input type="range">, aria-valuetext & CSS custom properties
+      const edge = getIncomingEdge(state.edges, node.id, 'value');
+      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const lo = Math.max(0, Math.floor(node.min));
+      const hi = Math.max(lo + 1, Math.floor(node.max));
+      const step = Math.max(1, Math.floor(node.step || 1));
+
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-slider-field';
+      const sliderId = `preview_slider_${node.id}`;
+      const head = document.createElement('div');
+      head.className = 'gen-slider-head';
+      const lbl = document.createElement('label');
+      lbl.className = 'gen-label';
+      lbl.htmlFor = sliderId;
+      lbl.textContent = node.label || node.name;
+      const out = document.createElement('output');
+      out.className = 'gen-slider-val';
+      out.htmlFor = sliderId;
+      head.appendChild(lbl);
+      head.appendChild(out);
+
+      const inp = document.createElement('input');
+      inp.type = 'range';
+      inp.id = sliderId;
+      inp.className = 'gen-slider-input';
+      inp.min = String(lo);
+      inp.max = String(hi);
+      inp.step = String(step);
+      inp.dataset.previewNodeId = node.id;
+      inp.style.setProperty('--attr-min', String(lo));
+      inp.style.setProperty('--attr-max', String(hi));
+
+      inp.addEventListener('input', () => {
+        const clamped = Math.min(hi, Math.max(lo, Math.round(Number(inp.value) || 0)));
+        inp.style.setProperty('--control-value', String(clamped));
+        inp.setAttribute('aria-valuetext', `${clamped}${node.unit || ''}`);
+        out.textContent = `${clamped}${node.unit || ''}`;
+        if (bindState) {
+          state.runtimeState[bindState.name] = clamped;
+          state.runtimeStep++;
+          state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(${clamped})`;
+          updatePreviewBindings(state, callbacks);
+        }
+      });
+
+      wrap.appendChild(head);
+      wrap.appendChild(inp);
+      return wrap;
     }
 
     if (node.kind === 'conditional') {
@@ -354,8 +525,9 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `gen-btn variant-${node.variant || 'primary'}`;
-    btn.textContent = node.label || node.name;
+    btn.textContent = resolveViewResource(node.id, node.resourceKey, node.label || node.name);
     btn.dataset.previewNodeId = node.id;
+    applyWiredStyle(btn, node.id);
     btn.addEventListener('click', () => {
       const clkEdge = getOutgoingEdge(state.edges, node.id, 'onClick');
       const act = clkEdge ? getNodeById(state.nodes, clkEdge.toNode) : null;
@@ -386,8 +558,46 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     if (src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate')) {
       el.textContent = `${node.prefixText || ''}${String(env[src.name] ?? '')}${node.suffixText || ''}`;
     } else {
-      el.textContent = node.staticText || '';
+      const resEdge = getIncomingEdge(state.edges, node.id, 'res');
+      const resNode = resEdge ? getNodeById(state.nodes, resEdge.fromNode) : null;
+      const localized =
+        resNode && resNode.kind === 'resource' && node.resourceKey
+          ? resolveResourceValue(resNode, node.resourceKey, state.previewLocale || resNode.locales[0] || 'en')
+          : null;
+      el.textContent = localized ?? node.staticText ?? '';
     }
+  });
+
+  getNodesByKind(state.nodes, 'stat').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'value');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const val = src && (src.kind === 'state' || src.kind === 'computed') ? String(env[src.name] ?? '0') : node.staticValue || '0';
+    const valEl = el.querySelector<HTMLElement>('.gen-stat-val');
+    if (valEl) valEl.textContent = `${val}${node.unit || ''}`;
+  });
+
+  getNodesByKind(state.nodes, 'slider').forEach((node) => {
+    const inp = mount.querySelector<HTMLInputElement>(`input[data-preview-node-id="${node.id}"]`);
+    if (!inp) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'value');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const val = src && (src.kind === 'state' || src.kind === 'computed') ? Number(env[src.name] ?? node.min) : node.min;
+    const clamped = Math.min(node.max, Math.max(node.min, Math.round(val)));
+    inp.value = String(clamped);
+    inp.style.setProperty('--control-value', String(clamped));
+    inp.setAttribute('aria-valuetext', `${clamped}${node.unit || ''}`);
+    const out = inp.closest('.gen-slider-field')?.querySelector<HTMLElement>('.gen-slider-val');
+    if (out) out.textContent = `${clamped}${node.unit || ''}`;
+  });
+
+  getNodesByKind(state.nodes, 'modal').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'open');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    el.style.display = src && !env[src.name] ? 'none' : '';
   });
 
   getNodesByKind(state.nodes, 'input').forEach((node) => {

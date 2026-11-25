@@ -2,7 +2,16 @@ import { escapeHtml } from '@leanui/core';
 import { getRequiredEl } from './dom.js';
 
 export type DockZoneId = 'left' | 'right' | 'bottom';
-export type DockPanelId = 'explorer' | 'palette' | 'inspector' | 'preview' | 'lean' | 'html' | 'tsx' | 'console';
+export type DockPanelId =
+  | 'explorer'
+  | 'palette'
+  | 'inspector'
+  | 'preview'
+  | 'proofs'
+  | 'lean'
+  | 'html'
+  | 'tsx'
+  | 'console';
 export type DockPresetKey = 'ide' | 'graph' | 'design' | 'architecture';
 
 interface DockZoneState {
@@ -17,18 +26,19 @@ export interface DockLayoutState {
   zones: Record<DockZoneId, DockZoneState>;
 }
 
-const PANEL_META: Record<DockPanelId, { label: string; icon: string; elId: string }> = {
-  explorer: { label: 'Solution', icon: '⊞', elId: 'panel-explorer' },
-  palette: { label: 'Palette', icon: '◈', elId: 'panel-palette' },
-  inspector: { label: 'Inspector', icon: '⚙', elId: 'panel-inspector' },
-  preview: { label: 'Preview', icon: '▶', elId: 'panel-preview' },
-  lean: { label: 'Lean 4', icon: 'λ', elId: 'panel-lean' },
-  html: { label: 'HTML', icon: '◇', elId: 'panel-html' },
-  tsx: { label: 'React', icon: '⚛', elId: 'panel-tsx' },
-  console: { label: 'Console', icon: '▤', elId: 'panel-console' }
+const PANEL_META: Record<DockPanelId, { label: string; short: string; icon: string; elId: string }> = {
+  explorer: { label: 'Solution', short: 'Sln', icon: '⊞', elId: 'panel-explorer' },
+  palette: { label: 'Palette', short: 'Add', icon: '◈', elId: 'panel-palette' },
+  inspector: { label: 'Inspector', short: 'Props', icon: '⚙', elId: 'panel-inspector' },
+  preview: { label: 'Preview', short: 'UI', icon: '▶', elId: 'panel-preview' },
+  proofs: { label: 'Proofs', short: 'Proof', icon: '✓', elId: 'panel-proofs' },
+  lean: { label: 'Lean 4', short: 'Lean', icon: 'λ', elId: 'panel-lean' },
+  html: { label: 'HTML', short: 'HTML', icon: '◇', elId: 'panel-html' },
+  tsx: { label: 'React', short: 'TSX', icon: '⚛', elId: 'panel-tsx' },
+  console: { label: 'Console', short: 'Log', icon: '▤', elId: 'panel-console' }
 };
 
-const STORAGE_KEY = 'leanui_dock_layout_v1';
+const STORAGE_KEY = 'leanui_dock_layout_v2';
 
 export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
   switch (preset) {
@@ -36,27 +46,27 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'graph',
         zones: {
-          left: { panels: ['explorer', 'palette', 'inspector'], active: 'palette', collapsed: false, size: 248 },
-          right: { panels: ['preview', 'lean', 'html', 'tsx'], active: 'preview', collapsed: true, size: 420 },
-          bottom: { panels: ['console'], active: 'console', collapsed: true, size: 164 }
+          left: { panels: ['explorer', 'palette', 'inspector'], active: 'palette', collapsed: false, size: 244 },
+          right: { panels: ['preview', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', collapsed: true, size: 420 },
+          bottom: { panels: ['console'], active: 'console', collapsed: true, size: 150 }
         }
       };
     case 'design':
       return {
         preset: 'design',
         zones: {
-          left: { panels: ['explorer', 'palette'], active: 'palette', collapsed: false, size: 256 },
-          right: { panels: ['preview', 'inspector', 'lean', 'html', 'tsx'], active: 'preview', collapsed: false, size: 480 },
-          bottom: { panels: ['console'], active: 'console', collapsed: false, size: 148 }
+          left: { panels: ['explorer', 'palette'], active: 'palette', collapsed: false, size: 248 },
+          right: { panels: ['preview', 'inspector', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', collapsed: false, size: 470 },
+          bottom: { panels: ['console'], active: 'console', collapsed: false, size: 140 }
         }
       };
     case 'architecture':
       return {
         preset: 'architecture',
         zones: {
-          left: { panels: ['explorer', 'inspector', 'palette'], active: 'explorer', collapsed: false, size: 290 },
-          right: { panels: ['lean', 'html', 'tsx', 'preview'], active: 'lean', collapsed: false, size: 480 },
-          bottom: { panels: ['console'], active: 'console', collapsed: false, size: 175 }
+          left: { panels: ['explorer', 'inspector', 'palette'], active: 'explorer', collapsed: false, size: 276 },
+          right: { panels: ['proofs', 'lean', 'html', 'tsx', 'preview'], active: 'proofs', collapsed: false, size: 468 },
+          bottom: { panels: ['console'], active: 'console', collapsed: false, size: 164 }
         }
       };
     case 'ide':
@@ -64,9 +74,9 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'ide',
         zones: {
-          left: { panels: ['explorer', 'palette', 'inspector'], active: 'explorer', collapsed: false, size: 280 },
-          right: { panels: ['preview', 'lean', 'html', 'tsx'], active: 'preview', collapsed: false, size: 438 },
-          bottom: { panels: ['console'], active: 'console', collapsed: false, size: 162 }
+          left: { panels: ['explorer', 'palette', 'inspector'], active: 'explorer', collapsed: false, size: 268 },
+          right: { panels: ['preview', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', collapsed: false, size: 432 },
+          bottom: { panels: ['console'], active: 'console', collapsed: false, size: 152 }
         }
       };
   }
@@ -76,13 +86,33 @@ export class DockManager {
   public layout: DockLayoutState;
   private onLayoutChange: () => void;
   private draggingPanel: DockPanelId | null = null;
+  private preMaximizeSnapshot: Record<DockZoneId, boolean> | null = null;
 
   constructor(onLayoutChange: () => void) {
     this.onLayoutChange = onLayoutChange;
     this.layout = this.loadSavedLayout();
+    this.ensureAllPanelsPresent();
     this.initSplitters();
     this.initZoneDropTargets();
     this.apply();
+  }
+
+  private ensureAllPanelsPresent(): void {
+    const present = new Set<DockPanelId>();
+    (['left', 'right', 'bottom'] as DockZoneId[]).forEach((z) => {
+      this.layout.zones[z].panels.forEach((p) => present.add(p));
+    });
+    (Object.keys(PANEL_META) as DockPanelId[]).forEach((pid) => {
+      if (!present.has(pid)) {
+        const defaultZone: DockZoneId =
+          pid === 'explorer' || pid === 'palette' || pid === 'inspector'
+            ? 'left'
+            : pid === 'console'
+              ? 'bottom'
+              : 'right';
+        this.layout.zones[defaultZone].panels.push(pid);
+      }
+    });
   }
 
   private loadSavedLayout(): DockLayoutState {
@@ -109,9 +139,43 @@ export class DockManager {
   }
 
   public applyPreset(preset: DockPresetKey): void {
+    this.preMaximizeSnapshot = null;
     this.layout = getPresetLayout(preset);
     this.saveLayout();
     this.apply();
+  }
+
+  public isCenterMaximized(): boolean {
+    return (
+      this.layout.zones.left.collapsed &&
+      this.layout.zones.right.collapsed &&
+      this.layout.zones.bottom.collapsed
+    );
+  }
+
+  public toggleMaximizeCenter(): boolean {
+    if (this.isCenterMaximized() && this.preMaximizeSnapshot) {
+      this.layout.zones.left.collapsed = this.preMaximizeSnapshot.left;
+      this.layout.zones.right.collapsed = this.preMaximizeSnapshot.right;
+      this.layout.zones.bottom.collapsed = this.preMaximizeSnapshot.bottom;
+      this.preMaximizeSnapshot = null;
+    } else if (this.isCenterMaximized()) {
+      this.layout.zones.left.collapsed = false;
+      this.layout.zones.right.collapsed = false;
+      this.layout.zones.bottom.collapsed = false;
+    } else {
+      this.preMaximizeSnapshot = {
+        left: this.layout.zones.left.collapsed,
+        right: this.layout.zones.right.collapsed,
+        bottom: this.layout.zones.bottom.collapsed
+      };
+      this.layout.zones.left.collapsed = true;
+      this.layout.zones.right.collapsed = true;
+      this.layout.zones.bottom.collapsed = true;
+    }
+    this.saveLayout();
+    this.apply();
+    return this.isCenterMaximized();
   }
 
   public focusPanel(panelId: DockPanelId): void {
@@ -120,6 +184,7 @@ export class DockManager {
       if (zone.panels.includes(panelId)) {
         zone.active = panelId;
         zone.collapsed = false;
+        this.preMaximizeSnapshot = null;
         this.saveLayout();
         this.apply();
         return;
@@ -130,6 +195,7 @@ export class DockManager {
   public toggleZoneCollapse(zoneId: DockZoneId): void {
     const zone = this.layout.zones[zoneId];
     zone.collapsed = !zone.collapsed;
+    this.preMaximizeSnapshot = null;
     this.saveLayout();
     this.apply();
   }
@@ -151,6 +217,7 @@ export class DockManager {
     }
     target.active = panelId;
     target.collapsed = false;
+    this.preMaximizeSnapshot = null;
     this.saveLayout();
     this.apply();
   }
@@ -197,31 +264,69 @@ export class DockManager {
         els.wrap.style.height = '';
       }
 
-      // Render dock tab strip with drag-to-redock & quick-dock controls
-      const nextZone: DockZoneId = zoneId === 'left' ? 'right' : zoneId === 'right' ? 'bottom' : 'left';
-      const nextZoneIcon = nextZone === 'left' ? '◧' : nextZone === 'right' ? '◨' : '⬓';
-      const tabsHtml = state.panels
-        .map((pid) => {
-          const meta = PANEL_META[pid];
-          const isActive = state.active === pid && !collapsed;
-          return `<button type="button" class="dock-tab${isActive ? ' active' : ''}" draggable="true" data-dock-panel="${pid}" data-dock-zone="${zoneId}" title="Drag to re-dock '${meta.label}' to Left / Right / Bottom">
-            <span class="dock-tab-ico">${meta.icon}</span>
-            <span class="dock-tab-lbl">${escapeHtml(meta.label)}</span>
-          </button>`;
-        })
-        .join('');
+      // Render collapsed vertical Icon Rail for Left/Right zones, or sleek tab strip when open
+      const isVerticalRail = collapsed && (zoneId === 'left' || zoneId === 'right');
 
-      els.header.innerHTML = `
-        <div class="dock-tab-list">${tabsHtml || `<span class="dock-empty-lbl">Drop panel here</span>`}</div>
-        <div class="dock-zone-actions">
-          ${
-            state.active && !collapsed
-              ? `<button type="button" class="dock-icon-btn" data-move-active="${state.active}" data-move-to="${nextZone}" title="Dock active panel to ${nextZone}">${nextZoneIcon}</button>`
-              : ''
-          }
-          <button type="button" class="dock-icon-btn" data-toggle-zone="${zoneId}" title="${collapsed ? 'Expand dock' : 'Collapse dock'}">${collapsed ? '□' : '—'}</button>
-        </div>
-      `;
+      if (isVerticalRail) {
+        const railButtons = state.panels
+          .map((pid) => {
+            const meta = PANEL_META[pid];
+            return `<button type="button" class="dock-rail-btn${state.active === pid ? ' last-active' : ''}" data-rail-open="${pid}" title="Expand ${meta.label}">
+              <span class="dock-rail-ico">${meta.icon}</span>
+              <span class="dock-rail-lbl">${escapeHtml(meta.short)}</span>
+            </button>`;
+          })
+          .join('');
+        els.header.innerHTML = `
+          <div class="dock-icon-rail">
+            <button type="button" class="dock-rail-expand" data-toggle-zone="${zoneId}" title="Expand ${zoneId} dock">${zoneId === 'left' ? '›' : '‹'}</button>
+            ${railButtons || `<span class="dock-empty-rail">·</span>`}
+          </div>
+        `;
+      } else {
+        const moveTargets = (['left', 'right', 'bottom'] as DockZoneId[]).filter((z) => z !== zoneId);
+        const zoneIcons: Record<DockZoneId, string> = { left: '◧', right: '◨', bottom: '⬓' };
+
+        const tabsHtml = state.panels
+          .map((pid) => {
+            const meta = PANEL_META[pid];
+            const isActive = state.active === pid && !collapsed;
+            return `<button type="button" class="dock-tab${isActive ? ' active' : ''}" draggable="true" data-dock-panel="${pid}" data-dock-zone="${zoneId}" title="Drag to re-dock '${meta.label}'">
+              <span class="dock-tab-ico">${meta.icon}</span>
+              <span class="dock-tab-lbl">${escapeHtml(meta.label)}</span>
+            </button>`;
+          })
+          .join('');
+
+        const moveBtnsHtml =
+          state.active && !collapsed
+            ? moveTargets
+                .map(
+                  (tz) =>
+                    `<button type="button" class="dock-icon-btn" data-move-active="${state.active}" data-move-to="${tz}" title="Move '${PANEL_META[state.active!].label}' to ${tz} dock">${zoneIcons[tz]}</button>`
+                )
+                .join('')
+            : '';
+
+        els.header.innerHTML = `
+          <div class="dock-tab-list">${tabsHtml || `<span class="dock-empty-lbl">Drop panel here</span>`}</div>
+          <div class="dock-zone-actions">
+            ${moveBtnsHtml}
+            <button type="button" class="dock-icon-btn" data-toggle-zone="${zoneId}" title="${collapsed ? 'Expand dock' : 'Collapse to icon rail'}">${collapsed ? '□' : '—'}</button>
+          </div>
+        `;
+      }
+
+      els.header.querySelectorAll<HTMLButtonElement>('[data-rail-open]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pid = btn.dataset.railOpen as DockPanelId;
+          state.active = pid;
+          state.collapsed = false;
+          this.preMaximizeSnapshot = null;
+          this.saveLayout();
+          this.apply();
+        });
+      });
 
       els.header.querySelectorAll<HTMLButtonElement>('[data-dock-panel]').forEach((btn) => {
         const pid = btn.dataset.dockPanel as DockPanelId;
@@ -231,6 +336,7 @@ export class DockManager {
           }
           state.active = pid;
           state.collapsed = false;
+          this.preMaximizeSnapshot = null;
           this.saveLayout();
           this.apply();
         });
@@ -246,9 +352,10 @@ export class DockManager {
         });
       });
 
-      els.header.querySelector<HTMLButtonElement>('[data-move-active]')?.addEventListener('click', (e) => {
-        const btn = e.currentTarget as HTMLButtonElement;
-        this.movePanelToZone(btn.dataset.moveActive as DockPanelId, btn.dataset.moveTo as DockZoneId);
+      els.header.querySelectorAll<HTMLButtonElement>('[data-move-active]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.movePanelToZone(btn.dataset.moveActive as DockPanelId, btn.dataset.moveTo as DockZoneId);
+        });
       });
 
       els.header.querySelector<HTMLButtonElement>('[data-toggle-zone]')?.addEventListener('click', () => {
@@ -266,9 +373,15 @@ export class DockManager {
       });
     });
 
-    // Sync preset selector
+    // Sync preset selector & maximize button state
     const sel = document.getElementById('layoutPresetSelect') as HTMLSelectElement | null;
     if (sel) sel.value = this.layout.preset;
+    const maxBtn = document.getElementById('maximizeCenterBtn');
+    if (maxBtn) {
+      const maxed = this.isCenterMaximized();
+      maxBtn.classList.toggle('active', maxed);
+      maxBtn.title = maxed ? 'Restore docked panels' : 'Maximize Center Canvas';
+    }
 
     requestAnimationFrame(() => this.onLayoutChange());
   }
@@ -276,6 +389,7 @@ export class DockManager {
   private initZoneDropTargets(): void {
     (['left', 'right', 'bottom'] as DockZoneId[]).forEach((zoneId) => {
       const targetEl = getRequiredEl(zoneId === 'left' ? 'dockLeft' : zoneId === 'right' ? 'dockRight' : 'dockBottom');
+      targetEl.dataset.dockDropLabel = `Drop to dock ${zoneId}`;
       targetEl.addEventListener('dragover', (e) => {
         if (!this.draggingPanel) return;
         e.preventDefault();
@@ -305,7 +419,7 @@ export class DockManager {
         const startSize = this.layout.zones[zoneId].size;
         const onMove = (ev: PointerEvent) => {
           const delta = zoneId === 'left' ? ev.clientX - sx : sx - ev.clientX;
-          const next = Math.min(680, Math.max(210, Math.round(startSize + delta)));
+          const next = Math.min(680, Math.max(204, Math.round(startSize + delta)));
           this.layout.zones[zoneId].size = next;
           getRequiredEl(zoneId === 'left' ? 'dockLeft' : 'dockRight').style.width = `${next}px`;
           this.onLayoutChange();
@@ -332,7 +446,7 @@ export class DockManager {
       const startH = this.layout.zones.bottom.size;
       const onMove = (ev: PointerEvent) => {
         const delta = sy - ev.clientY;
-        const next = Math.min(440, Math.max(100, Math.round(startH + delta)));
+        const next = Math.min(440, Math.max(96, Math.round(startH + delta)));
         this.layout.zones.bottom.size = next;
         getRequiredEl('dockBottom').style.height = `${next}px`;
         this.onLayoutChange();

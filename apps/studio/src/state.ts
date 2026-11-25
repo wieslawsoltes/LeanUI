@@ -8,6 +8,7 @@ import {
   type GraphClipboard,
   type GraphEdge,
   type GraphNode,
+  type LayoutMode,
   type LeanUISolution,
   type ModuleKind,
   type NodeKind,
@@ -15,7 +16,8 @@ import {
   type PresetKey,
   type RuntimeStateMap,
   type SolutionVerificationResult,
-  type SpecGraph
+  type SpecGraph,
+  type WireRoutingMode
 } from '@leanui/core';
 import type { SolutionVerificationCache } from '@leanui/verifier';
 import type { LeanBackendMode, LeanCompilerDiagnostic } from './ui/lean-bridge.js';
@@ -96,9 +98,13 @@ export interface StudioState {
   interactionMode: 'pan' | 'select';
   snapToGrid: boolean;
   showMinimap: boolean;
+  layoutMode: LayoutMode;
+  wireRoutingMode: WireRoutingMode;
+  wiringTraceEnabled: boolean;
+  previewLocale: string;
   clipboard: GraphClipboard | null;
   navStack: SubProgramNavFrame[];
-  mobileTab: 'palette' | 'canvas' | 'preview';
+  mobileTab: 'explorer' | 'palette' | 'canvas' | 'preview' | 'proofs';
   panX: number;
   panY: number;
   zoom: number;
@@ -153,6 +159,7 @@ export interface StudioCallbacks {
   openWorkflowTab: () => void;
   loadSolution: (solution: LeanUISolution) => void;
   verifyEntireSolution: () => void;
+  runLeanProof: () => void;
   recordHistory: () => void;
   syncRuntimeStateSchema: (resetAll?: boolean) => void;
   renderInspector: () => void;
@@ -191,6 +198,10 @@ export function createStudioState(): StudioState {
     interactionMode: 'pan',
     snapToGrid: false,
     showMinimap: true,
+    layoutMode: 'layered',
+    wireRoutingMode: 'bezier',
+    wiringTraceEnabled: true,
+    previewLocale: 'en',
     clipboard: null,
     navStack: [],
     mobileTab: 'canvas',

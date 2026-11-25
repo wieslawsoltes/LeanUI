@@ -1,0 +1,219 @@
+import {
+  computeWcagContrastX10,
+  escapeHtml,
+  formatContrastRatio,
+  getNodesByKind,
+  getResourceMissingLocales,
+  sanitizeIdent
+} from '@leanui/core';
+import type { StudioCallbacks, StudioState } from '../state.js';
+
+export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks): void {
+  const container = document.getElementById('proofsPanelBody');
+  if (!container) return;
+
+  const invariants = getNodesByKind(state.nodes, 'invariant');
+  const proofRules = getNodesByKind(state.nodes, 'proof_rule');
+  const styles = getNodesByKind(state.nodes, 'style');
+  const resources = getNodesByKind(state.nodes, 'resource');
+  const errorDiags = state.diagnostics.filter((d) => d.severity === 'error');
+  const leanProved = state.leanProof.status === 'proved' && state.leanProof.lastProvedCode === state.generatedLean;
+  const leanFailed = state.leanProof.status === 'failed';
+
+  const hasErrorCode = (prefixes: string[]) =>
+    errorDiags.some((d) => prefixes.some((p) => d.code.startsWith(p)));
+
+  const builtInTheorems: Array<{
+    name: string;
+    scope: string;
+    formula: string;
+    ok: boolean;
+    visible: boolean;
+  }> = [
+    {
+      name: 'init_preserves_inv',
+      scope: 'Init Safety',
+      formula: invariants.length ? `Invariant initState` : `True (no invariants)`,
+      ok: !hasErrorCode(['PROOF001', 'INIT']),
+      visible: true
+    },
+    {
+      name: 'step_preserves_inv',
+      scope: 'Action & Setter Induction',
+      formula: `∀ s a, Invariant s → Invariant (update s a)`,
+      ok: !hasErrorCode(['PROOF002', 'PROOF003', 'EXPR']),
+      visible: true
+    },
+    {
+      name: 'uiSpec.reachable_preserves_inv',
+      scope: 'Multi-Step Reachability',
+      formula: `∀ trace : List Action, Invariant (runActions initState trace)`,
+      ok: !hasErrorCode(['PROOF']),
+      visible: true
+    },
+    {
+      name: 'view_well_formed',
+      scope: 'View A11y & Structure',
+      formula: `∀ s, Invariant s → VNode.wellFormed s rootView`,
+      ok: !hasErrorCode(['A11Y', 'VIEW']),
+      visible: true
+    },
+    {
+      name: 'styles_wcag_aa',
+      scope: 'Design System Contrast',
+      formula: `StyleSheetValid styleSheet (contrast ≥ min, font ≥ 10px)`,
+      ok: !hasErrorCode(['STYLE']),
+      visible: styles.length > 0
+    },
+    {
+      name: 'resources_resolved',
+      scope: 'i18n Resource Coverage',
+      formula: `ResourceBundleValid locales entries usedKeys`,
+      ok: !hasErrorCode(['RES']),
+      visible: resources.length > 0
+    }
+  ];
+
+  const kernelPill = leanProved
+    ? `<span class="proof-kernel-pill ok">✓ Proved in Lean 4 (${state.leanProof.durationMs ?? 0}ms)</span>`
+    : leanFailed
+      ? `<span class="proof-kernel-pill err">✗ Lean 4 Kernel Rejected</span>`
+      : state.leanProof.status === 'running'
+        ? `<span class="proof-kernel-pill run">⟳ Verifying…</span>`
+        : `<span class="proof-kernel-pill idle">Static Verified • Click Prove</span>`;
+
+  const theoremsHtml = builtInTheorems
+    .filter((t) => t.visible)
+    .map((t) => {
+      const badgeCls = !t.ok ? 'err' : leanProved ? 'proved' : 'ok';
+      const badgeTxt = !t.ok ? '✗ Failed' : leanProved ? '✓ Lean 4' : '✓ Ready';
+      return `
+        <div class="proof-row ${badgeCls}">
+          <div class="proof-row-top">
+            <code class="proof-thm-name">${escapeHtml(t.name)}</code>
+            <span class="proof-badge ${badgeCls}">${badgeTxt}</span>
+          </div>
+          <div class="proof-row-meta">${escapeHtml(t.scope)}</div>
+          <code class="proof-formula">${escapeHtml(t.formula)}</code>
+        </div>
+      `;
+    })
+    .join('');
+
+  const rulesHtml = proofRules.length
+    ? proofRules
+        .map((rule) => {
+          const ruleErr = errorDiags.find((d) => d.nodeId === rule.id);
+          const badgeCls = ruleErr ? 'err' : leanProved ? 'proved' : 'ok';
+          const kindLabel =
+            rule.ruleKind === 'transition'
+              ? `HoareTriple (.${rule.targetActionName || '?'})`
+              : rule.ruleKind === 'reachability'
+                ? 'ReachableGoal'
+                : 'ViewConstraint';
+          const thmName = `rule_${sanitizeIdent(rule.name, 'userRule')}`;
+          return `
+            <div class="proof-rule-card ${badgeCls}" data-proof-select="${rule.id}">
+              <div class="proof-row-top">
+                <code class="proof-thm-name">${escapeHtml(thmName)}</code>
+                <div class="proof-rule-actions">
+                  <button type="button" class="proof-mini-btn" data-proof-logic="${rule.id}" title="Edit Conclusion in Logic Node Editor">ƒ</button>
+                  <span class="proof-badge ${badgeCls}">${ruleErr ? '✗ Refuted' : leanProved ? '✓ Lean 4' : '✓ Valid'}</span>
+                </div>
+              </div>
+              <div class="proof-row-meta">${escapeHtml(kindLabel)}${rule.description ? ` • ${escapeHtml(rule.description)}` : ''}</div>
+              <code class="proof-formula">${escapeHtml(rule.preconditionExpr || 'true')}  ⟹  ${escapeHtml(rule.expr || 'true')}</code>
+              ${ruleErr ? `<div class="proof-err-note">${escapeHtml(ruleErr.message)}</div>` : ''}
+            </div>
+          `;
+        })
+        .join('')
+    : `<div class="proof-empty">No user-defined Proof Rules yet. Click <strong>+ Proof Rule</strong> to add a Hoare triple, View constraint, or reachability theorem.</div>`;
+
+  const stylesHtml = styles.length
+    ? styles
+        .map((st) => {
+          const ratioX10 = computeWcagContrastX10(st.fgHex, st.bgHex);
+          const pass = ratioX10 >= (st.minContrastX10 || 45);
+          return `
+            <div class="proof-design-row" data-proof-select="${st.id}">
+              <span class="proof-swatch" style="background:${escapeHtml(st.bgHex)};color:${escapeHtml(st.fgHex)};border-color:${escapeHtml(st.borderHex)}">Aa</span>
+              <div class="proof-design-info">
+                <div class="proof-design-name">${escapeHtml(st.name)} <span class="proof-token-tag">${escapeHtml(st.tokenName)}</span></div>
+                <div class="proof-row-meta">${escapeHtml(st.bgHex)} / ${escapeHtml(st.fgHex)} • ${st.fontSizePx}px • r=${st.radiusPx}px</div>
+              </div>
+              <span class="proof-badge ${pass ? 'ok' : 'err'}">${formatContrastRatio(ratioX10)} ${pass ? 'AA' : 'LOW'}</span>
+            </div>
+          `;
+        })
+        .join('')
+    : '';
+
+  const resourcesHtml = resources.length
+    ? resources
+        .map((res) => {
+          const missing = getResourceMissingLocales(res);
+          const pass = missing.length === 0;
+          return `
+            <div class="proof-design-row" data-proof-select="${res.id}">
+              <span class="proof-swatch res">i18n</span>
+              <div class="proof-design-info">
+                <div class="proof-design-name">${escapeHtml(res.name)}</div>
+                <div class="proof-row-meta">Locales: ${escapeHtml((res.locales || []).join(', '))} • ${(res.entries || []).length} keys</div>
+              </div>
+              <span class="proof-badge ${pass ? 'ok' : 'err'}">${pass ? '✓ 100%' : `${missing.length} missing`}</span>
+            </div>
+          `;
+        })
+        .join('')
+    : '';
+
+  container.innerHTML = `
+    <div class="proofs-topbar">
+      ${kernelPill}
+      <div class="proofs-actions">
+        <button type="button" class="btn btn-sm btn-primary" id="proofsAddRuleBtn">+ Proof Rule</button>
+        <button type="button" class="btn btn-sm btn-emerald" id="proofsRunLeanBtn">λ Prove</button>
+      </div>
+    </div>
+
+    <div class="proofs-section">
+      <div class="proofs-sec-hdr">Built-In Lean 4 Theorems (${builtInTheorems.filter((t) => t.visible).length})</div>
+      <div class="proofs-list">${theoremsHtml}</div>
+    </div>
+
+    <div class="proofs-section">
+      <div class="proofs-sec-hdr">User-Defined Verification Rules (${proofRules.length})</div>
+      <div class="proofs-list">${rulesHtml}</div>
+    </div>
+
+    ${
+      styles.length || resources.length
+        ? `<div class="proofs-section">
+            <div class="proofs-sec-hdr">Verified Styles &amp; Resources (${styles.length + resources.length})</div>
+            <div class="proofs-list">${stylesHtml}${resourcesHtml}</div>
+          </div>`
+        : ''
+    }
+  `;
+
+  container.querySelector('#proofsAddRuleBtn')?.addEventListener('click', () => {
+    callbacks.addNodeAt('proof_rule');
+  });
+  container.querySelector('#proofsRunLeanBtn')?.addEventListener('click', () => {
+    callbacks.runLeanProof();
+  });
+  container.querySelectorAll<HTMLElement>('[data-proof-select]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-proof-logic]')) return;
+      const id = el.dataset.proofSelect!;
+      callbacks.selectNode(id);
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-proof-logic]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.openLogicEditor(btn.dataset.proofLogic!);
+    });
+  });
+}

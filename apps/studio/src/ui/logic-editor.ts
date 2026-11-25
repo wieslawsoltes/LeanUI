@@ -19,7 +19,7 @@ import {
 import type { StudioCallbacks, StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
 
-type EditableLogicNode = Extract<GraphNode, { kind: 'computed' | 'predicate' | 'invariant' | 'action' }>;
+type EditableLogicNode = Extract<GraphNode, { kind: 'computed' | 'predicate' | 'invariant' | 'action' | 'proof_rule' }>;
 
 interface LogicWiring {
   nodeId: string;
@@ -161,8 +161,8 @@ export class LogicEditorController {
   public open(state: StudioState, callbacks: StudioCallbacks, nodeId: string): void {
     this.initOnce();
     const node = state.nodes.find((n) => n.id === nodeId);
-    if (!node || !['computed', 'predicate', 'invariant', 'action'].includes(node.kind)) {
-      showToast('Logic Node Editor supports Computed, Predicate, Invariant, and Action nodes');
+    if (!node || !['computed', 'predicate', 'invariant', 'action', 'proof_rule'].includes(node.kind)) {
+      showToast('Logic Node Editor supports Computed, Predicate, Invariant, Action, and Proof Rule nodes');
       return;
     }
 
@@ -529,7 +529,7 @@ export class LogicEditorController {
           collectionNames,
           collectionSchemas,
           symbolTypes,
-          asProp: this.targetNode?.kind === 'invariant'
+          asProp: this.targetNode?.kind === 'invariant' || this.targetNode?.kind === 'proof_rule'
         });
         leanOut.textContent = lean;
         if (errs.length) {

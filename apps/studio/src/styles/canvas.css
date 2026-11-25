@@ -435,6 +435,45 @@
 .node-subprogram .node-header { background: linear-gradient(90deg, rgba(168,85,247,0.28), transparent); }
 .node-subprogram .node-kind-badge { background: rgba(168,85,247,0.22); color: #d8b4fe; }
 
+.node-proof_rule .node-header { background: linear-gradient(90deg, rgba(16,185,129,0.28), transparent); }
+.node-proof_rule .node-kind-badge { background: rgba(16,185,129,0.22); color: #6ee7b7; }
+
+.node-style .node-header { background: linear-gradient(90deg, rgba(244,63,94,0.26), transparent); }
+.node-style .node-kind-badge { background: rgba(244,63,94,0.2); color: #fda4af; }
+
+.node-resource .node-header { background: linear-gradient(90deg, rgba(20,184,166,0.26), transparent); }
+.node-resource .node-kind-badge { background: rgba(20,184,166,0.2); color: #5eead4; }
+
+/* Causal Wiring Tracking Highlights */
+.graph-node.trace-upstream {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.34), 0 12px 24px rgba(0, 0, 0, 0.55);
+}
+.graph-node.trace-downstream {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.34), 0 12px 24px rgba(0, 0, 0, 0.55);
+}
+.graph-node.trace-dimmed {
+  opacity: 0.36;
+}
+.edge-group.trace-up .edge-path {
+  stroke: #38bdf8;
+  stroke-width: 3px;
+  stroke-dasharray: 8 4;
+  animation: dashFlow 0.85s linear infinite;
+  filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.55));
+}
+.edge-group.trace-down .edge-path {
+  stroke: #f59e0b;
+  stroke-width: 3px;
+  stroke-dasharray: 8 4;
+  animation: dashFlow 0.85s linear infinite;
+  filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.55));
+}
+.edge-group.trace-dimmed .edge-path {
+  opacity: 0.16;
+}
+
 .hud-btn.active {
   background: rgba(59, 130, 246, 0.24);
   color: #93c5fd;

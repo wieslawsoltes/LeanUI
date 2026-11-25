@@ -2,8 +2,11 @@ import {
   NODE_CARD_HEIGHT,
   NODE_CARD_WIDTH,
   coerceInitValue,
+  computeCausalTrace,
+  computeWcagContrastX10,
   escapeHtml,
   findPortDef,
+  formatContrastRatio,
   getIncomingEdge,
   getNodeById,
   getNodePorts,
@@ -14,7 +17,8 @@ import {
   uid,
   type GraphEdge,
   type GraphNode,
-  type GroupNode
+  type GroupNode,
+  type WireRoutingMode
 } from '@leanui/core';
 import { syncActiveModuleToSolution, syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
@@ -37,6 +41,14 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return node.expr || 'no-op';
     case 'invariant':
       return `⊢ ${node.expr || 'True'}`;
+    case 'proof_rule':
+      return `⊢ ${node.preconditionExpr || 'true'} ⇒ ${node.expr || 'true'}`;
+    case 'style': {
+      const ratio = computeWcagContrastX10(node.fgHex, node.bgHex);
+      return `${node.bgHex}/${node.fgHex} • ${formatContrastRatio(ratio)} ${ratio >= (node.minContrastX10 || 45) ? '✓' : '✗'}`;
+    }
+    case 'resource':
+      return `[${(node.locales || []).join(',')}] • ${(node.entries || []).length} keys`;
     case 'effect':
       return `${node.effectKind}(${node.payloadExpr || '""'})`;
     case 'subprogram':
@@ -53,6 +65,12 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `recv ← #${node.channel}`;
     case 'container':
       return `<${node.tag || 'div'}> • ${node.layout}`;
+    case 'card':
+      return `<card> "${node.title || node.name}"`;
+    case 'modal':
+      return `<dialog> "${node.title || node.name}"`;
+    case 'accordion':
+      return `<details> "${node.summary || node.name}"`;
     case 'conditional':
       return node.invert ? 'render when !cond' : 'render when cond';
     case 'tabs':
@@ -63,10 +81,16 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
         const src = getNodeById(state.nodes, bound.fromNode);
         return `${node.prefixText || ''}{${src ? src.name : '?'}}${node.suffixText || ''}`;
       }
-      return `"${node.staticText || ''}"`;
+      return node.resourceKey ? `res:${node.resourceKey} ("${node.staticText || ''}")` : `"${node.staticText || ''}"`;
     }
+    case 'stat':
+      return `<stat> ${node.label} (${node.unit || 'val'})`;
+    case 'image':
+      return `<img> alt="${node.alt || '(missing!)'}"`;
     case 'input':
       return `<input type="${node.inputType || 'text'}"> "${node.label || ''}"`;
+    case 'slider':
+      return `<range ${node.min}..${node.max}> "${node.label || ''}"`;
     case 'textarea':
       return `<textarea rows=${node.rows}> "${node.label || ''}"`;
     case 'select':
@@ -102,6 +126,12 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'Action';
     case 'invariant':
       return 'Prop';
+    case 'proof_rule':
+      return node.ruleKind === 'transition' ? 'Hoare' : node.ruleKind === 'reachability' ? 'Reach' : 'Rule';
+    case 'style':
+      return 'WCAG';
+    case 'resource':
+      return 'i18n';
     case 'effect':
       return node.effectKind;
     case 'subprogram':
@@ -112,14 +142,26 @@ function getNodeHeaderType(node: GraphNode): string {
       return '•';
     case 'container':
       return `<${node.tag || 'div'}>`;
+    case 'card':
+      return 'Card';
+    case 'modal':
+      return 'Modal';
+    case 'accordion':
+      return 'Acc';
     case 'conditional':
       return 'If';
     case 'tabs':
       return 'Tabs';
     case 'text':
       return `<${node.tag || 'p'}>`;
+    case 'stat':
+      return 'KPI';
+    case 'image':
+      return 'Img';
     case 'input':
       return node.inputType || 'text';
+    case 'slider':
+      return 'Range';
     case 'textarea':
       return 'Text';
     case 'select':
@@ -154,7 +196,12 @@ function getNodeMinimapColor(node: GraphNode): string {
     case 'action':
       return '#f59e0b';
     case 'invariant':
+    case 'proof_rule':
       return '#10b981';
+    case 'style':
+      return '#f43f5e';
+    case 'resource':
+      return '#14b8a6';
     case 'subprogram':
     case 'module_ref':
       return '#a855f7';
@@ -167,7 +214,13 @@ function getNodeMinimapColor(node: GraphNode): string {
 }
 
 function isLogicEditable(node: GraphNode): boolean {
-  return node.kind === 'computed' || node.kind === 'predicate' || node.kind === 'invariant' || node.kind === 'action';
+  return (
+    node.kind === 'computed' ||
+    node.kind === 'predicate' ||
+    node.kind === 'invariant' ||
+    node.kind === 'action' ||
+    node.kind === 'proof_rule'
+  );
 }
 
 export function computeLodLevel(zoom: number): 0 | 1 | 2 {
@@ -227,8 +280,26 @@ export function getPortWorldCoords(
   return node ? approxPortWorldCoords(node, portId, dir) : null;
 }
 
-export function makeBezierPath(x1: number, y1: number, x2: number, y2: number, lod: 0 | 1 | 2 = 2): string {
-  if (lod === 0) return `M ${x1} ${y1} L ${x2} ${y2}`;
+export function makeBezierPath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  lod: 0 | 1 | 2 = 2,
+  mode: WireRoutingMode = 'bezier'
+): string {
+  if (lod === 0 || mode === 'straight') return `M ${x1} ${y1} L ${x2} ${y2}`;
+  if (mode === 'orthogonal') {
+    const midX = x1 + (x2 - x1) * 0.5;
+    if (x2 >= x1 + 24) {
+      const r = Math.min(12, Math.abs(y2 - y1) / 2, Math.abs(x2 - x1) / 4);
+      const sy = y2 >= y1 ? 1 : -1;
+      if (r < 2) return `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+      return `M ${x1} ${y1} L ${midX - r} ${y1} Q ${midX} ${y1} ${midX} ${y1 + sy * r} L ${midX} ${y2 - sy * r} Q ${midX} ${y2} ${midX + r} ${y2} L ${x2} ${y2}`;
+    }
+    const detourY = y1 + (y2 >= y1 ? 46 : -46);
+    return `M ${x1} ${y1} L ${x1 + 24} ${y1} L ${x1 + 24} ${detourY} L ${x2 - 24} ${detourY} L ${x2 - 24} ${y2} L ${x2} ${y2}`;
+  }
   const dx = Math.abs(x2 - x1);
   const offset = Math.max(54, Math.min(180, dx * 0.52));
   return `M ${x1} ${y1} C ${x1 + offset} ${y1}, ${x2 - offset} ${y2}, ${x2} ${y2}`;
@@ -487,7 +558,7 @@ function handlePortClick(
   callbacks.recordHistory();
 
   if (
-    ['text', 'value', 'checked', 'disabled', 'parent', 'when', 'guard', 'visible', 'items', 'rows', 'active'].includes(
+    ['text', 'value', 'checked', 'disabled', 'parent', 'when', 'guard', 'visible', 'items', 'rows', 'active', 'style', 'res', 'open'].includes(
       toPort
     )
   ) {
@@ -625,6 +696,8 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
 
   const cullRect = state.nodes.length > 35 ? getViewportWorldRect(state) : null;
   const lod = state.perfStats.lodLevel;
+  const traceActive = state.wiringTraceEnabled && state.selectedNodeIds.size > 0;
+  const trace = traceActive ? computeCausalTrace(state, state.selectedNodeIds) : null;
   let visibleEdges = 0;
 
   state.edges.forEach((edge) => {
@@ -643,13 +716,19 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
     }
     visibleEdges++;
 
-    const d = makeBezierPath(p1.x, p1.y, p2.x, p2.y, lod);
+    const d = makeBezierPath(p1.x, p1.y, p2.x, p2.y, lod, state.wireRoutingMode);
     const color = getEdgeColor(state, edge);
     const isErr = state.invalidEdgeIds.has(edge.id);
     const isSel = state.selectedEdgeId === edge.id;
+    const isUp = Boolean(trace && trace.upstreamEdgeIds.has(edge.id));
+    const isDown = Boolean(trace && trace.downstreamEdgeIds.has(edge.id));
+    const isDim = Boolean(trace && !isUp && !isDown && !isSel && !isErr);
 
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    g.setAttribute('class', `edge-group${isErr ? ' error' : ''}${isSel ? ' selected' : ''}`);
+    g.setAttribute(
+      'class',
+      `edge-group${isErr ? ' error' : ''}${isSel ? ' selected' : ''}${isUp ? ' trace-up' : ''}${isDown ? ' trace-down' : ''}${isDim ? ' trace-dimmed' : ''}`
+    );
     g.style.color = color;
 
     if (lod > 0) {
@@ -790,7 +869,9 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     groupsLayer.appendChild(frame);
   });
 
-  // Render Visible Node Cards (Frustum Culling + 3-Tier LOD)
+  // Render Visible Node Cards (Frustum Culling + 3-Tier LOD + Causal Wiring Trace)
+  const traceActive = state.wiringTraceEnabled && state.selectedNodeIds.size > 0;
+  const trace = traceActive ? computeCausalTrace(state, state.selectedNodeIds) : null;
   let lastTapNodeId: string | null = null;
   let lastTapTime = 0;
   let visibleCount = 0;
@@ -814,7 +895,10 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     const card = document.createElement('div');
     const catClass = node.category === 'view' ? `node-view node-view-${node.kind}` : `node-${node.kind}`;
     const hasErr = state.invalidNodeIds.has(node.id);
-    card.className = `graph-node ${catClass} lod-${lod}${isSelected ? ' selected' : ''}${hasErr ? ' has-error' : ''}`;
+    const isUp = Boolean(trace && trace.upstreamNodeIds.has(node.id));
+    const isDown = Boolean(trace && trace.downstreamNodeIds.has(node.id));
+    const isDim = Boolean(trace && !isSelected && !isUp && !isDown);
+    card.className = `graph-node ${catClass} lod-${lod}${isSelected ? ' selected' : ''}${hasErr ? ' has-error' : ''}${isUp ? ' trace-upstream' : ''}${isDown ? ' trace-downstream' : ''}${isDim ? ' trace-dimmed' : ''}`;
     card.dataset.nodeId = node.id;
     card.style.left = `${node.x}px`;
     card.style.top = `${node.y}px`;
@@ -1216,7 +1300,10 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     const mx = (e.clientX - worldRect.left) / state.zoom;
     const my = (e.clientY - worldRect.top) / state.zoom;
     const { startX, startY, dir } = state.wiring;
-    const d = dir === 'out' ? makeBezierPath(startX, startY, mx, my) : makeBezierPath(mx, my, startX, startY);
+    const d =
+      dir === 'out'
+        ? makeBezierPath(startX, startY, mx, my, 2, state.wireRoutingMode)
+        : makeBezierPath(mx, my, startX, startY, 2, state.wireRoutingMode);
     wirePreview.style.display = 'block';
     wirePreview.setAttribute('d', d);
   });
@@ -1271,6 +1358,8 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
   const modeSelectBtn = getRequiredEl('modeSelectBtn');
   const snapGridBtn = getRequiredEl('snapGridBtn');
   const minimapBtn = getRequiredEl('minimapToggleBtn');
+  const wireTraceBtn = document.getElementById('wireTraceBtn');
+  const wireModeBtn = document.getElementById('wireModeBtn');
 
   const syncHudModes = () => {
     modePanBtn.classList.toggle('active', state.interactionMode === 'pan');
@@ -1278,9 +1367,29 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     viewport.classList.toggle('select-mode', state.interactionMode === 'select');
     snapGridBtn.classList.toggle('active', state.snapToGrid);
     minimapBtn.classList.toggle('active', state.showMinimap);
+    if (wireTraceBtn) wireTraceBtn.classList.toggle('active', state.wiringTraceEnabled);
+    if (wireModeBtn) {
+      wireModeBtn.textContent =
+        state.wireRoutingMode === 'bezier' ? 'Curve' : state.wireRoutingMode === 'orthogonal' ? 'Ortho' : 'Line';
+    }
     renderMinimap(state);
     updateCanvasHint(state);
   };
+
+  wireTraceBtn?.addEventListener('click', () => {
+    state.wiringTraceEnabled = !state.wiringTraceEnabled;
+    syncHudModes();
+    callbacks.renderNodes();
+    showToast(state.wiringTraceEnabled ? 'Causal Wiring Trace enabled' : 'Causal Wiring Trace muted');
+  });
+
+  wireModeBtn?.addEventListener('click', () => {
+    const order: WireRoutingMode[] = ['bezier', 'orthogonal', 'straight'];
+    state.wireRoutingMode = order[(order.indexOf(state.wireRoutingMode) + 1) % order.length];
+    syncHudModes();
+    callbacks.renderEdges();
+    showToast(`Wire routing: ${state.wireRoutingMode}`);
+  });
 
   modePanBtn.addEventListener('click', () => {
     state.interactionMode = 'pan';

@@ -10,7 +10,7 @@ import { generateSolutionLakefile } from '@leanui/codegen';
 import {
   PRESETS,
   alignNodes,
-  applyAutoLayout,
+  applyLayoutMode,
   cloneGraph,
   clonePreset,
   copySelection as copySelectionOp,
@@ -30,6 +30,7 @@ import {
   spliceRerouteOnEdge,
   uid,
   type AlignmentKind,
+  type LayoutMode,
   type LeanUISolution,
   type NodeKind,
   type PresetKey,
@@ -47,7 +48,8 @@ import {
   syncActiveSubProgramBack,
   syncRuntimeStateSchema,
   toSpecGraph,
-  type StudioCallbacks
+  type StudioCallbacks,
+  type StudioState
 } from './state.js';
 import {
   applyCanvasTransform,
@@ -70,6 +72,7 @@ import {
 } from './ui/lean-bridge.js';
 import { LogicEditorController } from './ui/logic-editor.js';
 import { renderPreviewStructure, updatePreviewBindings } from './ui/preview.js';
+import { renderProofsPanel } from './ui/proofs-panel.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { initSearchDialog, initTemplatesDialog } from './ui/templates-dialog.js';
 import { renderWorkflowView } from './ui/workflow-view.js';
@@ -108,6 +111,9 @@ const callbacks: StudioCallbacks = {
   openWorkflowTab,
   loadSolution,
   verifyEntireSolution,
+  runLeanProof: () => {
+    void runRealLeanVerification();
+  },
   recordHistory: () => {
     pushHistory(state);
     updateHistoryButtons();
@@ -224,6 +230,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   renderBreadcrumbs();
   renderCodePanels(state);
   renderVerificationUI(state, callbacks);
+  renderProofsPanel(state, callbacks);
   renderNodes(state, callbacks);
   if (!skipInspector) renderInspector(state, callbacks);
   if (rebuildPreview) renderPreviewStructure(state, callbacks);
@@ -275,7 +282,8 @@ function openModuleTab(moduleId: string): void {
     mod_cart: 'cart',
     mod_form: 'form',
     mod_tasks: 'tasks',
-    mod_inventory: 'inventory'
+    mod_inventory: 'inventory',
+    mod_design_portal: 'design_system'
   };
   if (presetSel && presetMap[moduleId]) {
     presetSel.value = presetMap[moduleId];
@@ -421,6 +429,7 @@ async function runRealLeanVerification(): Promise<void> {
     showToast(`${label} verification failed — inspect console diagnostics`);
   }
   renderVerificationUI(state, callbacks);
+  renderProofsPanel(state, callbacks);
 }
 
 function selectNode(nodeId: string, opts: { additive?: boolean; toggle?: boolean } = {}): void {
@@ -783,7 +792,7 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
     ? getNodeById(state.nodes, targetNodeId)
     : getNodeById(state.nodes, getPrimarySelectedNodeId(state));
   const hasSel = state.selectedNodeIds.size > 0;
-  const isLogic = targetNode && ['computed', 'predicate', 'invariant', 'action'].includes(targetNode.kind);
+  const isLogic = targetNode && ['computed', 'predicate', 'invariant', 'action', 'proof_rule'].includes(targetNode.kind);
   const isSub = targetNode && targetNode.kind === 'subprogram';
   const isModRef = targetNode && targetNode.kind === 'module_ref' && targetNode.targetModuleId;
 
@@ -930,7 +939,8 @@ function loadPreset(key: PresetKey): void {
     cart: 'mod_cart',
     form: 'mod_form',
     tasks: 'mod_tasks',
-    inventory: 'mod_inventory'
+    inventory: 'mod_inventory',
+    design_system: 'mod_design_portal'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {
@@ -1025,11 +1035,23 @@ function bootstrap(): void {
     showToast(`Opened module: ${PRESETS[key].title}`);
   });
 
-  // Templates, Search & Workflow Tab buttons
+  // Templates, Search, Workflow Tab & Maximize Center buttons
   getRequiredEl('templatesBtn').addEventListener('click', () => templatesDialog.open());
   getRequiredEl('paletteTemplatesBtn').addEventListener('click', () => templatesDialog.open());
   getRequiredEl('searchNodesBtn').addEventListener('click', () => searchDialog.open());
   getRequiredEl('openWorkflowTabBtn').addEventListener('click', () => openWorkflowTab());
+  document.getElementById('maximizeCenterBtn')?.addEventListener('click', () => {
+    const maxed = dockManager.toggleMaximizeCenter();
+    showToast(maxed ? 'Maximized canvas stage (click ⤢ to restore)' : 'Restored docked IDE panels');
+  });
+
+  // Preview Locale Switcher
+  const previewLocaleSel = document.getElementById('previewLocaleSelect') as HTMLSelectElement | null;
+  previewLocaleSel?.addEventListener('change', () => {
+    state.previewLocale = previewLocaleSel.value;
+    renderPreviewStructure(state, callbacks);
+    showToast(`Switched preview locale to ${state.previewLocale.toUpperCase()}`);
+  });
 
   // Floating Selection Action Bar buttons
   getRequiredEl('selBarDup').addEventListener('click', duplicateSelection);
@@ -1043,19 +1065,21 @@ function bootstrap(): void {
     b.addEventListener('click', () => distributeSelection(b.dataset.barDist as 'horizontal' | 'vertical'));
   });
 
-  // Mobile Bottom Navigation Bar
+  // Mobile Bottom Navigation Bar (5 touch-friendly panels)
   const appShell = document.querySelector<HTMLElement>('.app-shell')!;
   document.querySelectorAll<HTMLButtonElement>('[data-mobile-panel]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const tab = btn.dataset.mobilePanel as 'palette' | 'canvas' | 'preview';
+      const tab = btn.dataset.mobilePanel as StudioState['mobileTab'];
       state.mobileTab = tab;
       appShell.dataset.mobileTab = tab;
       document.querySelectorAll<HTMLButtonElement>('[data-mobile-panel]').forEach((b) => {
         b.classList.toggle('active', b === btn);
       });
-      if (tab === 'canvas') {
-        requestAnimationFrame(() => callbacks.renderEdges());
-      }
+      if (tab === 'explorer') dockManager.focusPanel('explorer');
+      else if (tab === 'palette') dockManager.focusPanel('palette');
+      else if (tab === 'preview') dockManager.focusPanel('preview');
+      else if (tab === 'proofs') dockManager.focusPanel('proofs');
+      else if (tab === 'canvas') requestAnimationFrame(() => callbacks.renderEdges());
     });
   });
 
@@ -1102,15 +1126,28 @@ function bootstrap(): void {
   getRequiredEl('undoBtn').addEventListener('click', undo);
   getRequiredEl('redoBtn').addEventListener('click', redo);
 
-  getRequiredEl('autoLayoutBtn').addEventListener('click', () => {
+  const layoutModeSelect = document.getElementById('layoutModeSelect') as HTMLSelectElement | null;
+  layoutModeSelect?.addEventListener('change', () => {
+    state.layoutMode = layoutModeSelect.value as LayoutMode;
     pushHistory(state);
-    applyAutoLayout(state.nodes);
+    applyLayoutMode(state.nodes, state.edges, state.layoutMode);
     syncActiveSubProgramBack(state);
     syncActiveModuleToSolution(state);
     renderNodes(state, callbacks);
     fitGraphToView(state, callbacks.renderEdges, callbacks);
     updateHistoryButtons();
-    showToast('Applied layered auto-layout');
+    showToast(`Applied ${state.layoutMode} auto-layout`);
+  });
+
+  getRequiredEl('autoLayoutBtn').addEventListener('click', () => {
+    pushHistory(state);
+    applyLayoutMode(state.nodes, state.edges, state.layoutMode);
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    renderNodes(state, callbacks);
+    fitGraphToView(state, callbacks.renderEdges, callbacks);
+    updateHistoryButtons();
+    showToast(`Applied ${state.layoutMode} auto-layout`);
   });
 
   // Solution JSON Save / Load & Lakefile Export

@@ -1,12 +1,16 @@
 import {
   coerceInitValue,
+  computeWcagContrastX10,
   escapeHtml,
   extractModuleExports,
+  formatContrastRatio,
   getAllModules,
   getNodeById,
+  getNodesByKind,
   type CollectionFieldDef,
   type GraphNode,
   type LeanType,
+  type ProofRuleKind,
   type TableColumnDef
 } from '@leanui/core';
 import {
@@ -25,6 +29,9 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   predicate: '#ec4899',
   action: 'var(--accent-action)',
   invariant: 'var(--accent-invariant)',
+  proof_rule: '#10b981',
+  style: '#f43f5e',
+  resource: '#14b8a6',
   effect: '#f97316',
   subprogram: '#a855f7',
   module_ref: '#a855f7',
@@ -33,10 +40,16 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   portal_out: '#14b8a6',
   portal_in: '#14b8a6',
   container: 'var(--accent-view)',
+  card: 'var(--accent-view)',
+  modal: '#f59e0b',
+  accordion: 'var(--accent-view)',
   conditional: '#ec4899',
   tabs: 'var(--accent-view)',
   text: 'var(--accent-view)',
+  stat: '#10b981',
+  image: '#0ea5e9',
   input: 'var(--accent-view)',
+  slider: '#38bdf8',
   textarea: 'var(--accent-view)',
   select: 'var(--accent-view)',
   toggle: 'var(--accent-view)',
@@ -234,6 +247,135 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       </div>
       <button type="button" class="btn btn-emerald" id="inspOpenLogicBtn">ƒ Open Predicate Node Editor</button>
     `;
+  } else if (node.kind === 'proof_rule') {
+    const actions = getNodesByKind(state.nodes, 'action');
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_ruleKind">Verification Rule Kind</label>
+        <select class="select-ctrl mono" id="insp_ruleKind">
+          ${(['transition', 'view_constraint', 'invariant', 'reachability'] as ProofRuleKind[])
+            .map((k) => `<option value="${k}"${node.ruleKind === k ? ' selected' : ''}>${k}</option>`)
+            .join('')}
+        </select>
+      </div>
+      ${
+        node.ruleKind === 'transition'
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_targetActionName">Target Action (Hoare Triple)</label>
+              <select class="select-ctrl mono" id="insp_targetActionName">
+                <option value="">-- Select Action --</option>
+                ${actions.map((a) => `<option value="${escapeHtml(a.name)}"${node.targetActionName === a.name ? ' selected' : ''}>${escapeHtml(a.name)}</option>`).join('')}
+              </select>
+            </div>`
+          : ''
+      }
+      ${
+        node.ruleKind === 'reachability'
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_witnessActions">Witness Action Trace <span class="field-hint">comma-separated</span></label>
+              <input class="input-ctrl mono" id="insp_witnessActions" value="${escapeHtml((node.witnessActions || []).join(', '))}" />
+            </div>`
+          : `<div class="field-group">
+              <label class="field-label" for="insp_preconditionExpr">Precondition (Assumed)</label>
+              <textarea class="textarea-ctrl mono" id="insp_preconditionExpr">${escapeHtml(node.preconditionExpr || 'true')}</textarea>
+            </div>`
+      }
+      <div class="field-group">
+        <label class="field-label" for="insp_expr">Conclusion / Theorem Goal</label>
+        <textarea class="textarea-ctrl mono" id="insp_expr">${escapeHtml(node.expr)}</textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_description">Description</label>
+        <input class="input-ctrl" id="insp_description" value="${escapeHtml(node.description || '')}" />
+      </div>
+      <button type="button" class="btn btn-emerald" id="inspOpenLogicBtn">ƒ Open Proof Logic Editor</button>
+    `;
+  } else if (node.kind === 'style') {
+    const ratioX10 = computeWcagContrastX10(node.fgHex, node.bgHex);
+    const minReq = node.minContrastX10 || 45;
+    const pass = ratioX10 >= minReq;
+    fieldsHtml += `
+      <div class="proof-design-row" style="cursor:default">
+        <span class="proof-swatch" style="background:${escapeHtml(node.bgHex)};color:${escapeHtml(node.fgHex)};border-color:${escapeHtml(node.borderHex)}">Aa</span>
+        <div class="proof-design-info">
+          <div class="proof-design-name">WCAG 2.1 Contrast</div>
+          <div class="proof-row-meta">Min required: ${formatContrastRatio(minReq)}</div>
+        </div>
+        <span class="proof-badge ${pass ? 'ok' : 'err'}">${formatContrastRatio(ratioX10)} ${pass ? '✓ AA' : '✗ FAIL'}</span>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tokenName">Token Name</label>
+        <input class="input-ctrl mono" id="insp_tokenName" value="${escapeHtml(node.tokenName)}" />
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_bgHex">Background</label>
+          <input class="input-ctrl mono" id="insp_bgHex" type="color" value="${escapeHtml(node.bgHex)}" style="height:32px;padding:2px" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_fgHex">Foreground</label>
+          <input class="input-ctrl mono" id="insp_fgHex" type="color" value="${escapeHtml(node.fgHex)}" style="height:32px;padding:2px" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_accentHex">Accent</label>
+          <input class="input-ctrl mono" id="insp_accentHex" type="color" value="${escapeHtml(node.accentHex)}" style="height:32px;padding:2px" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_borderHex">Border</label>
+          <input class="input-ctrl mono" id="insp_borderHex" type="color" value="${escapeHtml(node.borderHex)}" style="height:32px;padding:2px" />
+        </div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_radiusPx">Radius (px)</label>
+          <input class="input-ctrl mono" id="insp_radiusPx" type="number" min="0" value="${node.radiusPx}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_paddingPx">Padding (px)</label>
+          <input class="input-ctrl mono" id="insp_paddingPx" type="number" min="0" value="${node.paddingPx}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_fontSizePx">Font (px)</label>
+          <input class="input-ctrl mono" id="insp_fontSizePx" type="number" min="8" value="${node.fontSizePx}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_minContrastX10">Min WCAG ×10</label>
+          <input class="input-ctrl mono" id="insp_minContrastX10" type="number" min="10" value="${minReq}" />
+        </div>
+      </div>
+    `;
+  } else if (node.kind === 'resource') {
+    const locList = node.locales || ['en'];
+    const entriesHtml = (node.entries || [])
+      .map(
+        (entry, i) => `
+        <div class="proof-row" style="gap:5px">
+          <div class="schema-row">
+            <input class="input-ctrl mono" data-res-key="${i}" value="${escapeHtml(entry.key)}" placeholder="key" />
+            <button type="button" class="unlink-btn" data-res-del="${i}" title="Remove resource key">×</button>
+          </div>
+          ${locList
+            .map(
+              (loc) => `
+              <div class="schema-row">
+                <span style="font-family:var(--font-mono);font-size:10px;color:#5eead4;width:26px">${escapeHtml(loc)}</span>
+                <input class="input-ctrl" data-res-val="${i}" data-res-loc="${escapeHtml(loc)}" value="${escapeHtml(entry.values?.[loc] ?? '')}" placeholder="${escapeHtml(loc)} value" />
+              </div>`
+            )
+            .join('')}
+        </div>`
+      )
+      .join('');
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_locales">Supported Locales <span class="field-hint">comma-separated</span></label>
+        <input class="input-ctrl mono" id="insp_locales" value="${escapeHtml(locList.join(', '))}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label">Resource Entries <button type="button" class="btn btn-sm" id="inspAddResEntry">+ Key</button></label>
+        <div class="schema-list">${entriesHtml}</div>
+      </div>
+    `;
   } else if (node.kind === 'effect') {
     fieldsHtml += `
       <div class="field-group">
@@ -364,6 +506,108 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         </select>
       </div>
     `;
+  } else if (node.kind === 'card') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_title">Card Title</label>
+        <input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_subtitle">Subtitle</label>
+        <input class="input-ctrl" id="insp_subtitle" value="${escapeHtml(node.subtitle || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_footerText">Footer Text</label>
+        <input class="input-ctrl" id="insp_footerText" value="${escapeHtml(node.footerText || '')}" />
+      </div>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_elevated"${node.elevated ? ' checked' : ''} /><span>Elevated Shadow</span></label>
+    `;
+  } else if (node.kind === 'modal') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_title">Modal Title</label>
+        <input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" />
+      </div>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_closable"${node.closable ? ' checked' : ''} /><span>Closable Dialog</span></label>
+      <div class="field-group">
+        <label class="field-label" for="insp_resourceKey">Resource Key (i18n)</label>
+        <input class="input-ctrl mono" id="insp_resourceKey" value="${escapeHtml(node.resourceKey || '')}" />
+      </div>
+    `;
+  } else if (node.kind === 'accordion') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_summary">Summary Heading</label>
+        <input class="input-ctrl" id="insp_summary" value="${escapeHtml(node.summary || '')}" />
+      </div>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_defaultOpen"${node.defaultOpen ? ' checked' : ''} /><span>Expanded by Default</span></label>
+    `;
+  } else if (node.kind === 'stat') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_label">Metric Label</label>
+        <input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" />
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_staticValue">Static Value</label>
+          <input class="input-ctrl mono" id="insp_staticValue" value="${escapeHtml(node.staticValue || '0')}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_unit">Unit</label>
+          <input class="input-ctrl mono" id="insp_unit" value="${escapeHtml(node.unit || '')}" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_trend">Trend Indicator</label>
+        <select class="select-ctrl" id="insp_trend">
+          <option value="neutral"${node.trend === 'neutral' ? ' selected' : ''}>Neutral</option>
+          <option value="up"${node.trend === 'up' ? ' selected' : ''}>Up (Positive)</option>
+          <option value="down"${node.trend === 'down' ? ' selected' : ''}>Down (Alert)</option>
+        </select>
+      </div>
+    `;
+  } else if (node.kind === 'image') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_src">Image Source (URL / data URI)</label>
+        <input class="input-ctrl mono" id="insp_src" value="${escapeHtml(node.src || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_alt">Alt Text <span class="field-hint">Required by Lean A11y proof</span></label>
+        <input class="input-ctrl" id="insp_alt" value="${escapeHtml(node.alt || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_resourceKey">Resource Key (i18n Asset)</label>
+        <input class="input-ctrl mono" id="insp_resourceKey" value="${escapeHtml(node.resourceKey || '')}" />
+      </div>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_rounded"${node.rounded ? ' checked' : ''} /><span>Rounded Corners</span></label>
+    `;
+  } else if (node.kind === 'slider') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_label">Slider Label</label>
+        <input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" />
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_min">Min</label>
+          <input class="input-ctrl mono" id="insp_min" type="number" value="${node.min}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_max">Max</label>
+          <input class="input-ctrl mono" id="insp_max" type="number" value="${node.max}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_step">Step</label>
+          <input class="input-ctrl mono" id="insp_step" type="number" min="1" value="${node.step || 1}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_unit">Unit</label>
+          <input class="input-ctrl mono" id="insp_unit" value="${escapeHtml(node.unit || '')}" />
+        </div>
+      </div>
+    `;
   } else if (node.kind === 'conditional') {
     fieldsHtml += `
       <label class="check-ctrl-row">
@@ -399,6 +643,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label" for="insp_suffixText">Bound Suffix</label>
         <input class="input-ctrl" id="insp_suffixText" value="${escapeHtml(node.suffixText || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_resourceKey">Resource Key (i18n)</label>
+        <input class="input-ctrl mono" id="insp_resourceKey" value="${escapeHtml(node.resourceKey || '')}" />
       </div>
     `;
   } else if (node.kind === 'input') {
@@ -467,6 +715,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
           <option value="danger"${node.variant === 'danger' ? ' selected' : ''}>Danger (Rose)</option>
           <option value="ghost"${node.variant === 'ghost' ? ' selected' : ''}>Ghost</option>
         </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_resourceKey">Resource Key (i18n)</label>
+        <input class="input-ctrl mono" id="insp_resourceKey" value="${escapeHtml(node.resourceKey || '')}" />
       </div>
     `;
   } else if (node.kind === 'progress') {
@@ -594,7 +846,9 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         recordedForFocus = true;
       }
       if (el instanceof HTMLInputElement && el.type === 'number') {
-        (node as unknown as Record<string, unknown>)[prop] = Math.max(1, Number(el.value) || 1);
+        const minAttr = el.min !== '' ? Number(el.min) : -Infinity;
+        const parsed = Number(el.value);
+        (node as unknown as Record<string, unknown>)[prop] = Number.isFinite(parsed) ? Math.max(minAttr, parsed) : 0;
       } else {
         (node as unknown as Record<string, unknown>)[prop] = el.value;
       }
@@ -671,14 +925,103 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   bindField('insp_variant', 'variant');
   bindField('insp_max', 'max');
   bindField('insp_title', 'title');
+  bindField('insp_subtitle', 'subtitle');
+  bindField('insp_footerText', 'footerText');
+  bindField('insp_summary', 'summary');
+  bindField('insp_staticValue', 'staticValue');
+  bindField('insp_unit', 'unit');
+  bindField('insp_trend', 'trend');
+  bindField('insp_src', 'src');
+  bindField('insp_alt', 'alt');
+  bindField('insp_min', 'min');
+  bindField('insp_step', 'step');
+  bindField('insp_resourceKey', 'resourceKey');
+  bindField('insp_ruleKind', 'ruleKind');
+  bindField('insp_targetActionName', 'targetActionName');
+  bindField('insp_preconditionExpr', 'preconditionExpr');
+  bindField('insp_tokenName', 'tokenName');
+  bindField('insp_bgHex', 'bgHex');
+  bindField('insp_fgHex', 'fgHex');
+  bindField('insp_accentHex', 'accentHex');
+  bindField('insp_borderHex', 'borderHex');
+  bindField('insp_radiusPx', 'radiusPx');
+  bindField('insp_paddingPx', 'paddingPx');
+  bindField('insp_fontSizePx', 'fontSizePx');
+  bindField('insp_minContrastX10', 'minContrastX10');
   bindField('insp_itemTemplate', 'itemTemplate');
   bindField('insp_emptyText', 'emptyText');
 
   bindCheckbox('insp_invert', 'invert');
+  bindCheckbox('insp_elevated', 'elevated');
+  bindCheckbox('insp_closable', 'closable');
+  bindCheckbox('insp_defaultOpen', 'defaultOpen');
+  bindCheckbox('insp_rounded', 'rounded');
   bindCheckbox('insp_ordered', 'ordered');
   bindCheckbox('insp_striped', 'striped');
   bindCheckbox('insp_sortable', 'sortable');
   bindCheckbox('insp_showRemoveButton', 'showRemoveButton');
+
+  if (node.kind === 'proof_rule') {
+    const witEl = document.getElementById('insp_witnessActions') as HTMLInputElement | null;
+    witEl?.addEventListener('input', () => {
+      node.witnessActions = witEl.value.split(',').map((s) => s.trim()).filter(Boolean);
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: false, skipInspector: true });
+    });
+  }
+
+  if (node.kind === 'style') {
+    ['insp_bgHex', 'insp_fgHex', 'insp_accentHex', 'insp_borderHex'].forEach((cid) => {
+      document.getElementById(cid)?.addEventListener('change', () => callbacks.renderInspector());
+    });
+  }
+
+  if (node.kind === 'resource') {
+    const locEl = document.getElementById('insp_locales') as HTMLInputElement | null;
+    locEl?.addEventListener('change', () => {
+      callbacks.recordHistory();
+      node.locales = locEl.value.split(',').map((s) => s.trim()).filter(Boolean);
+      if (!node.locales.length) node.locales = ['en'];
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    document.getElementById('inspAddResEntry')?.addEventListener('click', () => {
+      callbacks.recordHistory();
+      const vals: Record<string, string> = {};
+      (node.locales || ['en']).forEach((l) => {
+        vals[l] = '';
+      });
+      node.entries.push({ key: `key_${node.entries.length + 1}`, kind: 'string', values: vals });
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-res-key]').forEach((inp) => {
+      const idx = Number(inp.dataset.resKey);
+      inp.addEventListener('input', () => {
+        node.entries[idx].key = inp.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-res-val]').forEach((inp) => {
+      const idx = Number(inp.dataset.resVal);
+      const loc = inp.dataset.resLoc!;
+      inp.addEventListener('input', () => {
+        node.entries[idx].values[loc] = inp.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-res-del]').forEach((btn) => {
+      const idx = Number(btn.dataset.resDel);
+      btn.addEventListener('click', () => {
+        callbacks.recordHistory();
+        node.entries.splice(idx, 1);
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true });
+      });
+    });
+  }
 
   // Comma-separated list fields
   if (node.kind === 'select') {
