@@ -5,10 +5,13 @@ import {
   escapeHtml,
   exprToLogicGraph,
   getCollectionSchemas,
+  getLeanDefFunctions,
   getLogicNodeSpec,
   getNodesByKind,
   getSymbolTypeMap,
   logicGraphToExpr,
+  logicGraphToTactics,
+  tacticsToLogicGraph,
   uid,
   type GraphNode,
   type LeanType,
@@ -19,7 +22,10 @@ import {
 import type { StudioCallbacks, StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
 
-type EditableLogicNode = Extract<GraphNode, { kind: 'computed' | 'predicate' | 'invariant' | 'action' | 'proof_rule' }>;
+type EditableLogicNode = Extract<
+  GraphNode,
+  { kind: 'computed' | 'predicate' | 'invariant' | 'action' | 'proof_rule' | 'lean_theorem' }
+>;
 
 interface LogicWiring {
   nodeId: string;
@@ -31,10 +37,11 @@ interface LogicWiring {
 
 const PALETTE_GROUPS: Array<{ title: string; items: Array<{ kind: LogicNodeKind; label: string; color: string }> }> = [
   {
-    title: 'Values & Literals',
+    title: 'Values & Lean Calls',
     items: [
       { kind: 'ref', label: 'Symbol Ref', color: '#3b82f6' },
-      { kind: 'literal', label: 'Literal', color: '#64748b' }
+      { kind: 'literal', label: 'Literal', color: '#64748b' },
+      { kind: 'leanCall', label: 'λ Lean Def Call', color: '#6366f1' }
     ]
   },
   {
@@ -45,15 +52,32 @@ const PALETTE_GROUPS: Array<{ title: string; items: Array<{ kind: LogicNodeKind;
       { kind: 'mul', label: 'Mul (×)', color: '#8b5cf6' },
       { kind: 'div', label: 'Div (/)', color: '#8b5cf6' },
       { kind: 'mod', label: 'Mod (%)', color: '#8b5cf6' },
-      { kind: 'min', label: 'Math.min', color: '#8b5cf6' },
-      { kind: 'max', label: 'Math.max', color: '#8b5cf6' },
-      { kind: 'clamp', label: 'Math.clamp', color: '#8b5cf6' },
-      { kind: 'abs', label: 'Math.abs', color: '#8b5cf6' },
-      { kind: 'concat', label: 'Concat (++)', color: '#06b6d4' }
+      { kind: 'pow', label: 'Pow (^)', color: '#8b5cf6' },
+      { kind: 'min', label: 'min(a,b)', color: '#8b5cf6' },
+      { kind: 'max', label: 'max(a,b)', color: '#8b5cf6' },
+      { kind: 'clamp', label: 'clamp', color: '#8b5cf6' },
+      { kind: 'abs', label: 'abs(x)', color: '#8b5cf6' },
+      { kind: 'gcd', label: 'gcd(a,b)', color: '#8b5cf6' },
+      { kind: 'isEven', label: 'isEven(n)', color: '#8b5cf6' }
     ]
   },
   {
-    title: 'Compare & Predicates',
+    title: 'Strings & Text',
+    items: [
+      { kind: 'concat', label: 'Concat (++)', color: '#06b6d4' },
+      { kind: 'strLen', label: '.length', color: '#06b6d4' },
+      { kind: 'strContains', label: 'contains', color: '#06b6d4' },
+      { kind: 'strStartsWith', label: 'startsWith', color: '#06b6d4' },
+      { kind: 'strEndsWith', label: 'endsWith', color: '#06b6d4' },
+      { kind: 'strUpper', label: 'toUpper', color: '#06b6d4' },
+      { kind: 'strLower', label: 'toLower', color: '#06b6d4' },
+      { kind: 'strTrim', label: 'trim', color: '#06b6d4' },
+      { kind: 'strReplace', label: 'replace', color: '#06b6d4' },
+      { kind: 'strSlice', label: 'slice', color: '#06b6d4' }
+    ]
+  },
+  {
+    title: 'Compare & Formal Logic',
     items: [
       { kind: 'eq', label: 'Equal (==)', color: '#ec4899' },
       { kind: 'ne', label: 'Not Eq (!=)', color: '#ec4899' },
@@ -61,21 +85,64 @@ const PALETTE_GROUPS: Array<{ title: string; items: Array<{ kind: LogicNodeKind;
       { kind: 'le', label: 'Less Eq (≤)', color: '#ec4899' },
       { kind: 'gt', label: 'Greater (>)', color: '#ec4899' },
       { kind: 'ge', label: 'Greater Eq (≥)', color: '#ec4899' },
-      { kind: 'and', label: 'And (&&)', color: '#ec4899' },
-      { kind: 'or', label: 'Or (||)', color: '#ec4899' },
-      { kind: 'not', label: 'Not (!)', color: '#ec4899' },
-      { kind: 'ite', label: 'If / Else', color: '#f59e0b' }
+      { kind: 'between', label: 'between', color: '#ec4899' },
+      { kind: 'and', label: 'And (∧)', color: '#ec4899' },
+      { kind: 'or', label: 'Or (∨)', color: '#ec4899' },
+      { kind: 'not', label: 'Not (¬)', color: '#ec4899' },
+      { kind: 'implies', label: 'Implies (→)', color: '#10b981' },
+      { kind: 'iff', label: 'Iff (↔)', color: '#10b981' },
+      { kind: 'xor', label: 'Xor (⊕)', color: '#ec4899' },
+      { kind: 'ite', label: 'If / Else', color: '#f59e0b' },
+      { kind: 'coalesce', label: 'Coalesce (??)', color: '#f59e0b' }
     ]
   },
   {
-    title: 'String & Collections',
+    title: 'Collections & Higher-Order',
     items: [
-      { kind: 'strLen', label: '.length', color: '#0ea5e9' },
       { kind: 'listCount', label: '.count(f)', color: '#0ea5e9' },
       { kind: 'listSum', label: '.sum(f)', color: '#0ea5e9' },
+      { kind: 'listAvg', label: '.avg(f)', color: '#0ea5e9' },
+      { kind: 'listAny', label: '.any(f) ∃', color: '#0ea5e9' },
+      { kind: 'listAll', label: '.all(f) ∀', color: '#0ea5e9' },
+      { kind: 'listMin', label: '.minOf(f)', color: '#0ea5e9' },
+      { kind: 'listMax', label: '.maxOf(f)', color: '#0ea5e9' },
       { kind: 'listPush', label: 'push(...)', color: '#0ea5e9' },
       { kind: 'listPop', label: 'pop(list)', color: '#0ea5e9' },
+      { kind: 'listRemoveAt', label: 'removeAt', color: '#0ea5e9' },
+      { kind: 'listTake', label: 'take(l,n)', color: '#0ea5e9' },
+      { kind: 'listReverse', label: 'reverse', color: '#0ea5e9' },
       { kind: 'listClear', label: 'clear()', color: '#0ea5e9' }
+    ]
+  }
+];
+
+const TACTIC_PALETTE_GROUPS: Array<{ title: string; items: Array<{ kind: LogicNodeKind; label: string; color: string }> }> = [
+  {
+    title: 'Goal Introduction & Branching',
+    items: [
+      { kind: 'tactic_intro', label: 'intro h', color: '#10b981' },
+      { kind: 'tactic_cases', label: 'cases x', color: '#10b981' },
+      { kind: 'tactic_induction', label: 'induction n', color: '#10b981' },
+      { kind: 'tactic_constructor', label: 'constructor', color: '#10b981' },
+      { kind: 'tactic_have', label: 'have h : ...', color: '#6366f1' }
+    ]
+  },
+  {
+    title: 'Rewriting & Decision Procedures',
+    items: [
+      { kind: 'tactic_simp', label: 'simp [...]', color: '#8b5cf6' },
+      { kind: 'tactic_rw', label: 'rw [...]', color: '#8b5cf6' },
+      { kind: 'tactic_omega', label: 'omega', color: '#059669' },
+      { kind: 'tactic_decide', label: 'decide', color: '#059669' },
+      { kind: 'tactic_rfl', label: 'rfl', color: '#059669' }
+    ]
+  },
+  {
+    title: 'Term Application & Custom Tactics',
+    items: [
+      { kind: 'tactic_apply', label: 'apply thm', color: '#f59e0b' },
+      { kind: 'tactic_exact', label: 'exact term', color: '#f59e0b' },
+      { kind: 'tactic_custom', label: 'Custom Tactic', color: '#a855f7' }
     ]
   }
 ];
@@ -91,7 +158,7 @@ export class LogicEditorController {
   private activeState: StudioState | null = null;
   private activeCallbacks: StudioCallbacks | null = null;
   private targetNode: EditableLogicNode | null = null;
-  private mode: 'expr' | 'action' = 'expr';
+  private mode: 'expr' | 'action' | 'tactic' = 'expr';
   private logicGraph: LogicGraph = { nodes: [], edges: [] };
   private wiring: LogicWiring | null = null;
   private initialized = false;
@@ -133,20 +200,30 @@ export class LogicEditorController {
 
     getRequiredEl('logicResetFromTextBtn').addEventListener('click', () => {
       if (!this.targetNode) return;
-      this.logicGraph = exprToLogicGraph(this.targetNode.expr, this.mode);
+      if (this.mode === 'tactic' && this.targetNode.kind === 'lean_theorem') {
+        this.logicGraph = tacticsToLogicGraph(this.targetNode.tactics || 'omega');
+      } else if (this.targetNode.kind !== 'lean_theorem') {
+        this.logicGraph = exprToLogicGraph(this.targetNode.expr, this.mode === 'action' ? 'action' : 'expr');
+      }
       this.renderAll();
-      showToast('Rebuilt logic graph from current expression');
+      showToast(this.mode === 'tactic' ? 'Rebuilt tactic proof pipeline from Lean script' : 'Rebuilt logic graph from current expression');
     });
 
     getRequiredEl('logicApplyBtn').addEventListener('click', () => {
       if (!this.targetNode || !this.activeCallbacks) return;
-      const compiled = logicGraphToExpr(this.logicGraph, this.mode);
       this.activeCallbacks.recordHistory();
-      this.targetNode.expr = compiled;
-      this.targetNode.logicGraph = cloneGraph(this.logicGraph);
+      if (this.mode === 'tactic' && this.targetNode.kind === 'lean_theorem') {
+        this.targetNode.tactics = logicGraphToTactics(this.logicGraph);
+        this.targetNode.proofMode = 'tactic';
+        this.targetNode.logicGraph = cloneGraph(this.logicGraph);
+      } else if (this.targetNode.kind !== 'lean_theorem') {
+        const compiled = logicGraphToExpr(this.logicGraph, this.mode === 'action' ? 'action' : 'expr');
+        this.targetNode.expr = compiled;
+        this.targetNode.logicGraph = cloneGraph(this.logicGraph);
+      }
       this.activeCallbacks.refreshAll({ rebuildPreview: true });
       this.dialog.close();
-      showToast(`Updated ${this.targetNode.kind} '${this.targetNode.name}' from Logic Node Editor`);
+      showToast(`Updated ${this.targetNode.kind} '${this.targetNode.name}' from Visual Editor`);
     });
 
     const stage = getRequiredEl('logicStage');
@@ -161,33 +238,43 @@ export class LogicEditorController {
   public open(state: StudioState, callbacks: StudioCallbacks, nodeId: string): void {
     this.initOnce();
     const node = state.nodes.find((n) => n.id === nodeId);
-    if (!node || !['computed', 'predicate', 'invariant', 'action', 'proof_rule'].includes(node.kind)) {
-      showToast('Logic Node Editor supports Computed, Predicate, Invariant, Action, and Proof Rule nodes');
+    if (!node || !['computed', 'predicate', 'invariant', 'action', 'proof_rule', 'lean_theorem'].includes(node.kind)) {
+      showToast('Visual Logic & Proof Editor supports Computed, Predicate, Invariant, Action, Proof Rule, and Lean Theorem nodes');
       return;
     }
 
     this.activeState = state;
     this.activeCallbacks = callbacks;
     this.targetNode = node as EditableLogicNode;
-    this.mode = node.kind === 'action' ? 'action' : 'expr';
+    this.mode = node.kind === 'lean_theorem' ? 'tactic' : node.kind === 'action' ? 'action' : 'expr';
     this.wiring = null;
 
-    if (this.targetNode.logicGraph && this.targetNode.logicGraph.nodes.length > 0) {
-      const compiledFromStored = logicGraphToExpr(this.targetNode.logicGraph, this.mode);
-      if (compiledFromStored.trim() === (this.targetNode.expr || '').trim()) {
-        this.logicGraph = cloneGraph(this.targetNode.logicGraph);
+    if (this.mode === 'tactic' && node.kind === 'lean_theorem') {
+      if (node.logicGraph && node.logicGraph.nodes.length > 0 && logicGraphToTactics(node.logicGraph).trim() === (node.tactics || '').trim()) {
+        this.logicGraph = cloneGraph(node.logicGraph);
       } else {
-        this.logicGraph = exprToLogicGraph(this.targetNode.expr || '', this.mode);
+        this.logicGraph = tacticsToLogicGraph(node.tactics || 'omega');
       }
-    } else {
-      this.logicGraph = exprToLogicGraph(this.targetNode.expr || '', this.mode);
+      getRequiredEl('logicDialogTitle').textContent = `Lean 4 Visual Tactic Proof Builder — ${node.declKind.toUpperCase()} ${node.name}`;
+      getRequiredEl('logicDialogSubtitle').textContent = `Goal: ${node.params ? `${node.params} → ` : ''}${node.statement} — Wire Lean 4 tactics into ∎ QED`;
+    } else if (this.targetNode.kind !== 'lean_theorem') {
+      const emode = this.mode === 'action' ? 'action' : 'expr';
+      if (this.targetNode.logicGraph && this.targetNode.logicGraph.nodes.length > 0) {
+        const compiledFromStored = logicGraphToExpr(this.targetNode.logicGraph, emode);
+        if (compiledFromStored.trim() === (this.targetNode.expr || '').trim()) {
+          this.logicGraph = cloneGraph(this.targetNode.logicGraph);
+        } else {
+          this.logicGraph = exprToLogicGraph(this.targetNode.expr || '', emode);
+        }
+      } else {
+        this.logicGraph = exprToLogicGraph(this.targetNode.expr || '', emode);
+      }
+      getRequiredEl('logicDialogTitle').textContent = `Logic Node Editor — ${node.kind.toUpperCase()} ${node.name}`;
+      getRequiredEl('logicDialogSubtitle').textContent =
+        this.mode === 'action'
+          ? 'Wire state/collection expressions & Lean Def calls into Assign targets to build verified reducers'
+          : 'Wire symbols, Lean Defs, math/string/collection ops & formal logic (→, ↔, ⊕) into Result';
     }
-
-    getRequiredEl('logicDialogTitle').textContent = `Logic Node Editor — ${node.kind.toUpperCase()} ${node.name}`;
-    getRequiredEl('logicDialogSubtitle').textContent =
-      this.mode === 'action'
-        ? 'Wire state/collection expressions into Assign targets to build multi-step Lean 4 reducer transitions'
-        : 'Wire symbols, operators, and collection queries into Result to build verified Lean 4 formulas & predicates';
 
     this.renderPalette();
     this.renderAll();
@@ -230,14 +317,22 @@ export class LogicEditorController {
       y
     };
     if (kind === 'ref') newNode.refName = presetRef || syms[0] || 'x';
+    if (kind === 'leanCall') {
+      const defInfo = this.activeState ? getLeanDefFunctions(this.activeState.nodes)[presetRef || ''] : null;
+      newNode.refName = presetRef || (this.activeState ? getNodesByKind(this.activeState.nodes, 'lean_def')[0]?.name : '') || 'leanFn';
+      newNode.extraArgs = Math.max(1, defInfo?.params.length ?? 2);
+    }
     if (kind === 'literal') {
       newNode.literalType = 'Nat';
       newNode.literalValue = '0';
     }
-    if (kind === 'listCount') newNode.fieldName = 'done';
-    if (kind === 'listSum') newNode.fieldName = 'stock';
+    if (kind === 'listCount' || kind === 'listAny' || kind === 'listAll') newNode.fieldName = 'done';
+    if (kind === 'listSum' || kind === 'listAvg' || kind === 'listMin' || kind === 'listMax') newNode.fieldName = 'score';
     if (kind === 'listPush') newNode.extraArgs = 2;
     if (kind === 'assign') newNode.fieldName = mutables[0] || 'count';
+    if (kind.startsWith('tactic_') && kind !== 'tactic_qed') {
+      newNode.tacticArg = kind === 'tactic_intro' ? 'h' : kind === 'tactic_simp' ? '[]' : kind === 'tactic_rw' ? '[]' : '';
+    }
     this.logicGraph.nodes.push(newNode);
     this.renderAll();
   }
@@ -245,34 +340,53 @@ export class LogicEditorController {
   private renderPalette(): void {
     const container = getRequiredEl('logicPalette');
     const syms = this.getAvailableSymbols();
+    const leanDefs = this.activeState ? getNodesByKind(this.activeState.nodes, 'lean_def') : [];
 
     let html = '';
-    if (syms.length) {
-      html += `<div class="logic-pal-group"><div class="logic-pal-title">ViewModel Symbols</div><div class="logic-pal-grid">`;
-      syms.forEach((sym) => {
-        html += `<button type="button" class="logic-pal-btn" data-add-sym="${escapeHtml(sym)}"><span class="dot" style="background:#3b82f6"></span>${escapeHtml(sym)}</button>`;
+    if (this.mode === 'tactic') {
+      TACTIC_PALETTE_GROUPS.forEach((grp) => {
+        html += `<div class="logic-pal-group"><div class="logic-pal-title">${escapeHtml(grp.title)}</div><div class="logic-pal-grid">`;
+        grp.items.forEach((item) => {
+          html += `<button type="button" class="logic-pal-btn" data-add-logic="${item.kind}"><span class="dot" style="background:${item.color}"></span>${escapeHtml(item.label)}</button>`;
+        });
+        html += `</div></div>`;
       });
-      html += `</div></div>`;
-    }
-
-    if (this.mode === 'action') {
-      html += `<div class="logic-pal-group"><div class="logic-pal-title">Action Targets</div><div class="logic-pal-grid">
-        <button type="button" class="logic-pal-btn" data-add-logic="assign"><span class="dot" style="background:#f59e0b"></span>Assign (field = …)</button>
-      </div></div>`;
-    }
-
-    PALETTE_GROUPS.forEach((grp) => {
-      html += `<div class="logic-pal-group"><div class="logic-pal-title">${escapeHtml(grp.title)}</div><div class="logic-pal-grid">`;
-      grp.items.forEach((item) => {
-        html += `<button type="button" class="logic-pal-btn" data-add-logic="${item.kind}"><span class="dot" style="background:${item.color}"></span>${escapeHtml(item.label)}</button>`;
+    } else {
+      if (syms.length) {
+        html += `<div class="logic-pal-group"><div class="logic-pal-title">ViewModel Symbols</div><div class="logic-pal-grid">`;
+        syms.forEach((sym) => {
+          html += `<button type="button" class="logic-pal-btn" data-add-sym="${escapeHtml(sym)}"><span class="dot" style="background:#3b82f6"></span>${escapeHtml(sym)}</button>`;
+        });
+        html += `</div></div>`;
+      }
+      if (leanDefs.length) {
+        html += `<div class="logic-pal-group"><div class="logic-pal-title">Lean 4 Functions (lean_def)</div><div class="logic-pal-grid">`;
+        leanDefs.forEach((ld) => {
+          html += `<button type="button" class="logic-pal-btn" data-add-leancall="${escapeHtml(ld.name)}"><span class="dot" style="background:#6366f1"></span>λ ${escapeHtml(ld.name)}</button>`;
+        });
+        html += `</div></div>`;
+      }
+      if (this.mode === 'action') {
+        html += `<div class="logic-pal-group"><div class="logic-pal-title">Action Targets</div><div class="logic-pal-grid">
+          <button type="button" class="logic-pal-btn" data-add-logic="assign"><span class="dot" style="background:#f59e0b"></span>Assign (field = …)</button>
+        </div></div>`;
+      }
+      PALETTE_GROUPS.forEach((grp) => {
+        html += `<div class="logic-pal-group"><div class="logic-pal-title">${escapeHtml(grp.title)}</div><div class="logic-pal-grid">`;
+        grp.items.forEach((item) => {
+          html += `<button type="button" class="logic-pal-btn" data-add-logic="${item.kind}"><span class="dot" style="background:${item.color}"></span>${escapeHtml(item.label)}</button>`;
+        });
+        html += `</div></div>`;
       });
-      html += `</div></div>`;
-    });
+    }
 
     container.innerHTML = html;
 
     container.querySelectorAll<HTMLButtonElement>('[data-add-sym]').forEach((btn) => {
       btn.addEventListener('click', () => this.addLogicNode('ref', btn.dataset.addSym));
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-add-leancall]').forEach((btn) => {
+      btn.addEventListener('click', () => this.addLogicNode('leanCall', btn.dataset.addLeancall));
     });
     container.querySelectorAll<HTMLButtonElement>('[data-add-logic]').forEach((btn) => {
       btn.addEventListener('click', () => this.addLogicNode(btn.dataset.addLogic as LogicNodeKind));
@@ -380,8 +494,20 @@ export class LogicEditorController {
           </select>
           <input class="logic-inline-ctrl" data-ctrl="literalValue" value="${escapeHtml(node.literalValue ?? '0')}" />
         </div>`;
-      } else if (node.kind === 'listCount' || node.kind === 'listSum') {
+      } else if (node.kind === 'leanCall') {
+        ctrlHtml = `<input class="logic-inline-ctrl" data-ctrl="refName" placeholder="Lean def name" value="${escapeHtml(node.refName ?? '')}" />`;
+      } else if (
+        node.kind === 'listCount' ||
+        node.kind === 'listSum' ||
+        node.kind === 'listAvg' ||
+        node.kind === 'listAny' ||
+        node.kind === 'listAll' ||
+        node.kind === 'listMin' ||
+        node.kind === 'listMax'
+      ) {
         ctrlHtml = `<input class="logic-inline-ctrl" data-ctrl="fieldName" placeholder="field name" value="${escapeHtml(node.fieldName ?? '')}" />`;
+      } else if (node.kind.startsWith('tactic_') && node.kind !== 'tactic_qed' && node.kind !== 'tactic_omega' && node.kind !== 'tactic_decide' && node.kind !== 'tactic_rfl' && node.kind !== 'tactic_constructor') {
+        ctrlHtml = `<input class="logic-inline-ctrl" data-ctrl="tacticArg" placeholder="tactic arguments" value="${escapeHtml(node.tacticArg ?? '')}" />`;
       } else if (node.kind === 'assign') {
         const opts = [...new Set([...mutables, node.fieldName || ''])].filter(Boolean);
         ctrlHtml = `<select class="logic-inline-ctrl" data-ctrl="fieldName">
@@ -412,12 +538,14 @@ export class LogicEditorController {
       const catColor: Record<string, string> = {
         source: '#3b82f6',
         math: '#8b5cf6',
+        string: '#06b6d4',
         compare: '#ec4899',
         logic: '#f59e0b',
         collection: '#0ea5e9',
+        tactic: '#10b981',
         sink: '#10b981'
       };
-      const canDelete = node.kind !== 'output';
+      const canDelete = node.kind !== 'output' && node.kind !== 'tactic_qed';
       card.innerHTML = `
         <div class="logic-node-header" style="border-top:2px solid ${catColor[spec.category] || '#8b5cf6'}">
           <span class="logic-node-title">${escapeHtml(spec.title)}</span>
@@ -486,15 +614,26 @@ export class LogicEditorController {
   }
 
   private renderCompiledPreview(): void {
-    const compiled = logicGraphToExpr(this.logicGraph, this.mode);
     const exprOut = getRequiredEl('logicCompiledExpr');
     const leanOut = getRequiredEl('logicCompiledLean');
     const statusOut = getRequiredEl('logicCompiledStatus');
+
+    if (this.mode === 'tactic' && this.targetNode?.kind === 'lean_theorem') {
+      const tactics = logicGraphToTactics(this.logicGraph);
+      exprOut.textContent = tactics.replace(/\n/g, ' ; ');
+      leanOut.textContent = `theorem ${this.targetNode.name} ${this.targetNode.params} : ${this.targetNode.statement} := by ${tactics.replace(/\n/g, '; ')}`;
+      statusOut.className = 'logic-status ok';
+      statusOut.textContent = `✓ ${tactics.split('\n').length} tactic step(s) ready for Lean 4`;
+      return;
+    }
+
+    const compiled = logicGraphToExpr(this.logicGraph, this.mode === 'action' ? 'action' : 'expr');
     exprOut.textContent = compiled || '(empty)';
 
     if (!this.activeState) return;
     const symbolTypes = getSymbolTypeMap(this.activeState.nodes);
     const collectionSchemas = getCollectionSchemas(this.activeState.nodes);
+    const customFuncs = getLeanDefFunctions(this.activeState.nodes);
     const stateNames = new Set(getNodesByKind(this.activeState.nodes, 'state').map((s) => s.name));
     const collectionNames = new Set(getNodesByKind(this.activeState.nodes, 'collection').map((c) => c.name));
     const computedNames = new Set([
@@ -512,6 +651,7 @@ export class LogicEditorController {
             collectionNames,
             collectionSchemas,
             symbolTypes,
+            customFuncs,
             asProp: false
           });
           return `${field} := ${rhs}`;
@@ -522,13 +662,14 @@ export class LogicEditorController {
       } else {
         const ast = ExprEngine.parse(compiled);
         const errs: string[] = [];
-        const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
+        const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas, customFuncs);
         const lean = ExprEngine.toLean(ast, {
           stateNames,
           computedNames,
           collectionNames,
           collectionSchemas,
           symbolTypes,
+          customFuncs,
           asProp: this.targetNode?.kind === 'invariant' || this.targetNode?.kind === 'proof_rule'
         });
         leanOut.textContent = lean;

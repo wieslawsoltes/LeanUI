@@ -21,16 +21,16 @@ Click **`λ Prove`** in the topbar (or inside the **`✓ Proofs`** panel) to run
 
 ---
 
-## All 11 Built-In Lean 4 Theorems
+## All 12 Built-In Lean 4 Theorems & User-Authored Proof Language
 
-Every generated Lean 4 specification emits a formal MVU model (`structure ViewModel`, `def initState`, `inductive Action`, `def update`, `def Invariant`, `def rootView`) together with machine-checked theorems:
+Every generated Lean 4 specification emits your user-authored Lean 4 declarations (`lean_type`, `lean_tactic`, `lean_def`, `lean_theorem`) together with a formal MVU model (`structure ViewModel`, `def initState`, `inductive Action`, `def update`, `def Invariant`, `def rootView`) and machine-checked theorems:
 
 | Theorem | Scope | Formal Statement |
 | :--- | :--- | :--- |
 | `init_preserves_inv` | Initial State Safety | `Invariant initState` |
 | `step_preserves_inv` | Action & Setter Induction | `∀ s a, Invariant s → Invariant (update s a)` |
 | `uiSpec.reachable_preserves_inv` | Multi-Step Reachability | `∀ trace : List Action, Invariant (runActions initState trace)` |
-| `view_well_formed` | State-Dependent View Soundness | `∀ s, Invariant s → VNode.wellFormed s rootView` (proves slider `min < max` & value bounds, non-empty `alt` text, accessible labels, valid structure) |
+| `view_well_formed` | State-Dependent View Soundness | `∀ s, Invariant s → VNode.wellFormed s rootView` (proves slider `min < max` & value bounds, non-empty `alt` text, accessible labels, valid structure across all 37 View kinds) |
 | `reachable_view_well_formed` | Reachable View Soundness | `∀ trace, VNode.wellFormed (runActions initState trace) rootView` |
 | `update_deterministic` | Reducer Determinism | `∀ s a s₁ s₂, update s a = s₁ → update s a = s₂ → s₁ = s₂` |
 | `styles_wcag_aa` *(when `style` nodes exist)* | Design System Contrast Proof | `StyleBindingsValid styleSheet usedStyleTokens` (proves every style token meets WCAG AA luminance contrast & every bound view token exists) |
@@ -38,6 +38,18 @@ Every generated Lean 4 specification emits a formal MVU model (`structure ViewMo
 | `data_sources_valid` *(when `datasource` nodes exist)* | Data Source Schema & Endpoint Proof | `DataSourcesValid dataSources` (proves non-empty schemas, unique fields, valid online endpoints, and defined primary keys) |
 | `foreign_keys_valid` *(when FKs exist)* | Relational Foreign Key Integrity Proof | `ForeignKeysValid foreignKeyChecks` (proves every MS Access / SQL foreign key references an existing table & column and every seed record satisfies referential integrity) |
 | `data_queries_valid` *(when `data_query` nodes exist)* | Declarative Query Schema Proof | `DataQueriesValid dataQueries` (proves every wired `data_query` has a valid primary source, join keys, and schema-resolved sort/search/aggregate fields) |
+| `control_templates_valid` *(when `control_template` nodes exist)* | Templated Control & Resource Proof | `ControlTemplatesValid controlTemplates` (proves every template has ≥ 1 visual part, every `{tpl:prop}` is declared, and every `{res:token}` resolves in the wired Resource Dictionary) |
+
+---
+
+## Authoring Full Lean 4 Proofs & App-Callable Functions
+
+Use the **Lean 4 Proof Language** nodes directly on the canvas (see the **`Lean 4 Proof & App Workbench`** preset):
+
+- **`lean_type`**: Define algebraic `inductive` types, `structure` records, `class` typeclasses, or `abbrev` aliases with `deriving` clauses.
+- **`lean_def`**: Define verified pure functions (`def`, `partial def`, `noncomputable def`, `instance`) that are **simultaneously proved by your `lean_theorem` nodes AND called directly inside App `computed`, `predicate`, and `action` expressions** (e.g., `used = safeConsume(used, 10, tierLimit(tier))`).
+- **`lean_theorem`**: Write standalone or app-linked `theorem`, `lemma`, `example`, or `axiom` blocks using either raw Lean 4 tactics/terms OR the **Visual Tactic Proof Builder (`ƒ`)** (`intro`, `simp`, `rw`, `cases`, `induction`, `split`, `apply`, `exact`, `have`, `omega`, `decide`, `rfl`, `constructor`, `linarith`, `aesop`).
+- **`lean_tactic`**: Define reusable `macro`, `syntax`, `notation`, and `@[simp]` tactic helpers.
 
 ---
 

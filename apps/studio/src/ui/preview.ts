@@ -1,5 +1,7 @@
+import { highlightHtmlLine, highlightLeanLine, highlightTsxLine } from '@leanui/codegen';
 import {
   DATA_PROVIDER_META,
+  advanceStateMachine,
   applyActionToState,
   buildStyleInlineCss,
   cloneGraph,
@@ -18,17 +20,22 @@ import {
   getRootViews,
   getViewChildren,
   insertDataSourceRecord,
+  interpolateTemplateString,
   parseLocalDataFile,
+  resolveResourceToken,
   resolveResourceValue,
   savePersistedDataSourceRows,
   serializeToCsv,
   subscribeRealtimeDataSource,
   toPascalCase,
+  type ControlTemplateNode,
   type DataFileFormat,
   type DataSourceNode,
+  type ResourceBundleNode,
   type RuntimePrimitive,
   type RuntimeRecord,
   type SubProgramNode,
+  type TemplatedControlNode,
   type ViewNode
 } from '@leanui/core';
 import { recordRuntimeStep, type StudioCallbacks, type StudioState } from '../state.js';
@@ -827,12 +834,363 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       if (node.label) {
         const d = document.createElement('div');
         d.className = 'gen-divider-lbl';
+        d.dataset.previewNodeId = node.id;
         d.innerHTML = `<span>${escapeHtml(node.label)}</span>`;
         return d;
       }
       const hr = document.createElement('hr');
       hr.className = 'gen-divider';
+      hr.dataset.previewNodeId = node.id;
       return hr;
+    }
+
+    if (node.kind === 'grid') {
+      const el = document.createElement('div');
+      el.className = 'gen-grid';
+      el.dataset.previewNodeId = node.id;
+      const minW = Math.max(0, Math.round(node.minColWidthPx || 0));
+      const cols = Math.max(1, Math.min(12, Math.round(node.columns || 2)));
+      el.style.gridTemplateColumns =
+        minW > 0 ? `repeat(auto-fit, minmax(${minW}px, 1fr))` : `repeat(${cols}, minmax(0, 1fr))`;
+      el.style.gap = `${Math.max(0, Math.round(node.gapPx ?? 12))}px`;
+      applyWiredStyle(el, node.id);
+      getViewChildren(state, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
+      return el;
+    }
+
+    if (node.kind === 'split_view') {
+      const el = document.createElement('div');
+      const orient = node.orientation || 'horizontal';
+      el.className = `gen-split-view dir-${orient}`;
+      el.dataset.previewNodeId = node.id;
+      const pct = Math.max(15, Math.min(85, Math.round(node.ratioPercent || 45)));
+      if (orient === 'horizontal') {
+        el.style.gridTemplateColumns = `${pct}% 1fr`;
+      } else {
+        el.style.gridTemplateRows = `${pct}% 1fr`;
+      }
+      applyWiredStyle(el, node.id);
+      const children = getViewChildren(state, node.id);
+      const leftPane = document.createElement('div');
+      leftPane.className = 'gen-split-pane';
+      const rightPane = document.createElement('div');
+      rightPane.className = 'gen-split-pane';
+      children.forEach((ch, idx) => {
+        (idx === 0 ? leftPane : rightPane).appendChild(buildDom(ch));
+      });
+      el.appendChild(leftPane);
+      el.appendChild(rightPane);
+      return el;
+    }
+
+    if (node.kind === 'drawer') {
+      const aside = document.createElement('aside');
+      aside.className = `gen-drawer side-${node.side || 'right'}`;
+      aside.dataset.previewNodeId = node.id;
+      applyWiredStyle(aside, node.id);
+      const head = document.createElement('div');
+      head.className = 'gen-drawer-head';
+      head.innerHTML = `<span>${escapeHtml(node.title || node.name)}</span><span class="gen-chart-type-pill">${escapeHtml(node.side || 'right')}</span>`;
+      const body = document.createElement('div');
+      body.className = 'gen-drawer-body';
+      getViewChildren(state, node.id).forEach((ch) => body.appendChild(buildDom(ch)));
+      aside.appendChild(head);
+      aside.appendChild(body);
+      return aside;
+    }
+
+    if (node.kind === 'chart') {
+      const box = document.createElement('div');
+      box.className = 'gen-chart';
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      box.innerHTML = `
+        <div class="gen-chart-head">
+          <span>${escapeHtml(node.title || node.name)}</span>
+          <span class="gen-chart-type-pill">${escapeHtml(node.chartType || 'bar')}</span>
+        </div>
+        <div class="gen-chart-canvas"></div>
+        <div class="gen-chart-legend"></div>
+      `;
+      return box;
+    }
+
+    if (node.kind === 'stepper') {
+      const ol = document.createElement('ol');
+      ol.className = `gen-stepper orient-${node.orientation || 'horizontal'}`;
+      ol.dataset.previewNodeId = node.id;
+      applyWiredStyle(ol, node.id);
+      (node.steps || ['Step 1']).forEach((lbl, idx) => {
+        const li = document.createElement('li');
+        li.className = 'gen-step-item';
+        li.dataset.stepIndex = String(idx);
+        li.innerHTML = `<span class="gen-step-num">${idx + 1}</span><span>${escapeHtml(lbl)}</span>`;
+        ol.appendChild(li);
+      });
+      return ol;
+    }
+
+    if (node.kind === 'breadcrumb') {
+      const nav = document.createElement('nav');
+      nav.className = 'gen-breadcrumb';
+      nav.setAttribute('aria-label', 'Breadcrumb');
+      nav.dataset.previewNodeId = node.id;
+      applyWiredStyle(nav, node.id);
+      const items = node.items || [];
+      const sep = node.separator || '/';
+      nav.innerHTML = items
+        .map((item, idx) => {
+          const last = idx === items.length - 1;
+          const part = last
+            ? `<span class="gen-crumb-current" aria-current="page">${escapeHtml(item)}</span>`
+            : `<span>${escapeHtml(item)}</span>`;
+          return idx > 0 ? `<span class="gen-crumb-sep" aria-hidden="true">${escapeHtml(sep)}</span>${part}` : part;
+        })
+        .join('');
+      return nav;
+    }
+
+    if (node.kind === 'chip_group') {
+      const edge = getIncomingEdge(state.edges, node.id, 'value');
+      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-chip-group';
+      wrap.dataset.previewNodeId = node.id;
+      applyWiredStyle(wrap, node.id);
+      const lbl = document.createElement('span');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const row = document.createElement('div');
+      row.className = 'gen-chip-row';
+      (node.options || []).forEach((opt) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'gen-chip';
+        chip.dataset.chipOption = opt;
+        chip.textContent = opt;
+        chip.addEventListener('click', () => {
+          if (bindState) {
+            commitRuntimeTransition(
+              state,
+              `dispatch Action.set${toPascalCase(bindState.name)}(${JSON.stringify(opt)})`,
+              () => {
+                state.runtimeState[bindState.name] = opt;
+              },
+              callbacks,
+              node.id
+            );
+          } else {
+            row.querySelectorAll('.gen-chip').forEach((b) => b.classList.remove('active'));
+            chip.classList.add('active');
+          }
+        });
+        row.appendChild(chip);
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(row);
+      return wrap;
+    }
+
+    if (node.kind === 'date_picker') {
+      const edge = getIncomingEdge(state.edges, node.id, 'value');
+      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-field';
+      const lbl = document.createElement('label');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const inp = document.createElement('input');
+      inp.type = node.mode === 'time' ? 'time' : node.mode === 'datetime-local' ? 'datetime-local' : 'date';
+      inp.className = 'gen-input';
+      if (node.minDate) inp.min = node.minDate;
+      if (node.maxDate) inp.max = node.maxDate;
+      inp.dataset.previewNodeId = node.id;
+      inp.addEventListener('change', () => {
+        if (bindState) {
+          commitRuntimeTransition(
+            state,
+            `dispatch Action.set${toPascalCase(bindState.name)}(${JSON.stringify(inp.value)})`,
+            () => {
+              state.runtimeState[bindState.name] = inp.value;
+            },
+            callbacks,
+            node.id
+          );
+        }
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(inp);
+      return wrap;
+    }
+
+    if (node.kind === 'color_picker') {
+      const edge = getIncomingEdge(state.edges, node.id, 'value');
+      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-color-field';
+      wrap.dataset.previewNodeId = node.id;
+      applyWiredStyle(wrap, node.id);
+      const lbl = document.createElement('label');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const row = document.createElement('div');
+      row.className = 'gen-color-row';
+      const inp = document.createElement('input');
+      inp.type = 'color';
+      inp.className = 'gen-color-input';
+      const hexOut = document.createElement('span');
+      hexOut.className = 'gen-color-hex';
+      const swatches = document.createElement('div');
+      swatches.className = 'gen-color-swatches';
+      const commitColor = (hex: string) => {
+        if (bindState) {
+          commitRuntimeTransition(
+            state,
+            `dispatch Action.set${toPascalCase(bindState.name)}(${JSON.stringify(hex)})`,
+            () => {
+              state.runtimeState[bindState.name] = hex;
+            },
+            callbacks,
+            node.id
+          );
+        }
+      };
+      inp.addEventListener('input', () => commitColor(inp.value));
+      (node.presets || []).forEach((hex) => {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.className = 'gen-color-swatch';
+        sw.dataset.colorPreset = hex.toLowerCase();
+        sw.style.background = hex;
+        sw.title = hex;
+        sw.setAttribute('aria-label', `Select color ${hex}`);
+        sw.addEventListener('click', () => commitColor(hex));
+        swatches.appendChild(sw);
+      });
+      row.appendChild(inp);
+      row.appendChild(hexOut);
+      row.appendChild(swatches);
+      if (node.showContrastBadge) {
+        const badge = document.createElement('span');
+        badge.className = 'gen-contrast-pill';
+        row.appendChild(badge);
+      }
+      wrap.appendChild(lbl);
+      wrap.appendChild(row);
+      return wrap;
+    }
+
+    if (node.kind === 'rating') {
+      const edge = getIncomingEdge(state.edges, node.id, 'value');
+      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const maxStars = Math.max(1, Math.min(10, Math.round(node.maxStars || 5)));
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-rating-field';
+      wrap.dataset.previewNodeId = node.id;
+      const lbl = document.createElement('span');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const row = document.createElement('div');
+      row.className = 'gen-rating-stars';
+      row.setAttribute('role', 'radiogroup');
+      row.setAttribute('aria-label', node.label || node.name);
+      for (let i = 1; i <= maxStars; i++) {
+        const star = document.createElement('button');
+        star.type = 'button';
+        star.className = 'gen-star-btn';
+        star.dataset.starValue = String(i);
+        star.textContent = '★';
+        star.disabled = Boolean(node.readonly);
+        star.setAttribute('aria-label', `${i} of ${maxStars} stars`);
+        star.addEventListener('click', () => {
+          if (node.readonly || !bindState) return;
+          commitRuntimeTransition(
+            state,
+            `dispatch Action.set${toPascalCase(bindState.name)}(${i})`,
+            () => {
+              state.runtimeState[bindState.name] = i;
+            },
+            callbacks,
+            node.id
+          );
+        });
+        row.appendChild(star);
+      }
+      const readout = document.createElement('span');
+      readout.className = 'gen-rating-readout';
+      row.appendChild(readout);
+      wrap.appendChild(lbl);
+      wrap.appendChild(row);
+      return wrap;
+    }
+
+    if (node.kind === 'code_block') {
+      const box = document.createElement('div');
+      box.className = 'gen-code-block';
+      box.dataset.previewNodeId = node.id;
+      const head = document.createElement('div');
+      head.className = 'gen-code-head';
+      head.innerHTML = `<span>${escapeHtml(node.title || node.name)}</span><span class="gen-code-lang">${escapeHtml(node.language || 'lean')}</span>`;
+      const pre = document.createElement('pre');
+      pre.className = 'gen-code-pre';
+      box.appendChild(head);
+      box.appendChild(pre);
+      return box;
+    }
+
+    if (node.kind === 'tree_view') {
+      const box = document.createElement('div');
+      box.className = 'gen-tree-view';
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      if (node.title) {
+        const t = document.createElement('div');
+        t.className = 'gen-tree-title';
+        t.textContent = node.title;
+        box.appendChild(t);
+      }
+      const items = node.items || [];
+      const childrenByParent = new Map<string, typeof items>();
+      items.forEach((it) => {
+        const pid = it.parentId || '__root__';
+        if (!childrenByParent.has(pid)) childrenByParent.set(pid, []);
+        childrenByParent.get(pid)!.push(it);
+      });
+      const renderTreeLevel = (parentId: string, container: HTMLElement) => {
+        const list = childrenByParent.get(parentId) || [];
+        list.forEach((it) => {
+          const kids = childrenByParent.get(it.id) || [];
+          const badgeHtml = it.badge ? `<span class="gen-tree-badge">${escapeHtml(it.badge)}</span>` : '';
+          if (kids.length > 0) {
+            const det = document.createElement('details');
+            det.className = 'gen-tree-branch';
+            det.open = true;
+            const sum = document.createElement('summary');
+            sum.innerHTML = `<span>${escapeHtml(it.label)}</span>${badgeHtml}`;
+            det.appendChild(sum);
+            const chWrap = document.createElement('div');
+            chWrap.className = 'gen-tree-children';
+            renderTreeLevel(it.id, chWrap);
+            det.appendChild(chWrap);
+            container.appendChild(det);
+          } else {
+            const leaf = document.createElement('div');
+            leaf.className = 'gen-tree-leaf';
+            leaf.innerHTML = `<span>${escapeHtml(it.label)}</span>${badgeHtml}`;
+            container.appendChild(leaf);
+          }
+        });
+      };
+      renderTreeLevel('__root__', box);
+      return box;
+    }
+
+    if (node.kind === 'templated_control') {
+      return buildTemplatedControlDom(node);
     }
 
     const btn = document.createElement('button');
@@ -842,29 +1200,221 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     btn.dataset.previewNodeId = node.id;
     applyWiredStyle(btn, node.id);
     btn.addEventListener('click', () => {
-      const clkEdge = getOutgoingEdge(state.edges, node.id, 'onClick');
-      const target = clkEdge ? getNodeById(state.nodes, clkEdge.toNode) : null;
-      if (target && target.kind === 'action') {
+      dispatchClickTarget(node.id);
+    });
+    return btn;
+  }
+
+  function isPreviewDarkMode(): boolean {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (meta?.content === 'dark') return true;
+    if (meta?.content === 'light') return false;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+  }
+
+  function resolveTemplateAndBundle(node: TemplatedControlNode): {
+    tpl: ControlTemplateNode | null;
+    bundle: ResourceBundleNode | null;
+  } {
+    const tplEdge = getIncomingEdge(state.edges, node.id, 'template');
+    const tplByEdge = tplEdge ? getNodeById(state.nodes, tplEdge.fromNode) : null;
+    const tpl =
+      tplByEdge && tplByEdge.kind === 'control_template'
+        ? tplByEdge
+        : getNodesByKind(state.nodes, 'control_template').find(
+            (t) => t.templateName === node.templateName || t.name === node.templateName
+          ) || null;
+    const ownResEdge = getIncomingEdge(state.edges, node.id, 'res');
+    const ownRes = ownResEdge ? getNodeById(state.nodes, ownResEdge.fromNode) : null;
+    const tplResEdge = tpl ? getIncomingEdge(state.edges, tpl.id, 'res') : null;
+    const tplRes = tplResEdge ? getNodeById(state.nodes, tplResEdge.fromNode) : null;
+    const bundle =
+      ownRes && ownRes.kind === 'resource'
+        ? ownRes
+        : tplRes && tplRes.kind === 'resource'
+          ? tplRes
+          : resNodes[0] || null;
+    return { tpl, bundle };
+  }
+
+  function dispatchClickTarget(sourceNodeId: string): void {
+    const clkEdge = getOutgoingEdge(state.edges, sourceNodeId, 'onClick');
+    const target = clkEdge ? getNodeById(state.nodes, clkEdge.toNode) : null;
+    if (target && target.kind === 'action') {
+      commitRuntimeTransition(
+        state,
+        `dispatch Action.${toPascalCase(target.name)}`,
+        () => {
+          state.runtimeState = applyActionToState(state, target, state.runtimeState);
+          getNodesByKind(state.nodes, 'datasource').forEach((ds) => {
+            if (ds.persistLocally !== false && Array.isArray(state.runtimeState[ds.name])) {
+              savePersistedDataSourceRows(ds, state.runtimeState[ds.name] as RuntimeRecord[]);
+            }
+          });
+        },
+        callbacks,
+        target.id
+      );
+    } else if (target && target.kind === 'datasource') {
+      void runLiveDataSourceFetch(state, target, callbacks);
+    } else if (target && target.kind === 'state_machine') {
+      const curState = String(state.runtimeState[target.name] ?? target.initialState);
+      const firstMatching = (target.transitions || []).find((tr) => tr.from === curState);
+      if (firstMatching) {
         commitRuntimeTransition(
           state,
-          `dispatch Action.${toPascalCase(target.name)}`,
+          `fsm ${target.name}.${firstMatching.event}`,
           () => {
-            state.runtimeState = applyActionToState(state, target, state.runtimeState);
-            // Persist & broadcast any DataSources mutated by this Action
-            getNodesByKind(state.nodes, 'datasource').forEach((ds) => {
-              if (ds.persistLocally !== false && Array.isArray(state.runtimeState[ds.name])) {
-                savePersistedDataSourceRows(ds, state.runtimeState[ds.name] as RuntimeRecord[]);
-              }
-            });
+            state.runtimeState = advanceStateMachine(state, target.id, state.runtimeState, firstMatching.event);
           },
           callbacks,
           target.id
         );
-      } else if (target && target.kind === 'datasource') {
-        void runLiveDataSourceFetch(state, target, callbacks);
+      }
+    }
+  }
+
+  function buildTemplatedControlDom(node: TemplatedControlNode): HTMLElement {
+    const { tpl, bundle } = resolveTemplateAndBundle(node);
+    const darkMode = isPreviewDarkMode();
+    const locale = state.previewLocale || bundle?.locales[0] || 'en';
+    const env = evaluateFullEnv(state, state.runtimeState);
+    const dataEdge = getIncomingEdge(state.edges, node.id, 'data');
+    const dataSrc = dataEdge ? getNodeById(state.nodes, dataEdge.fromNode) : null;
+    const dataValue = dataSrc ? env[dataSrc.name] : undefined;
+
+    const interp = (raw?: string) =>
+      interpolateTemplateString(raw, {
+        template: tpl,
+        propValues: node.propValues,
+        resourceBundle: bundle,
+        env,
+        locale,
+        darkMode,
+        dataValue
+      });
+
+    const wrap = document.createElement('div');
+    wrap.className = 'gen-templated-control';
+    wrap.dataset.previewNodeId = node.id;
+    wrap.setAttribute('aria-label', node.ariaLabel || node.name);
+
+    const surfaceBg = resolveResourceToken(bundle, 'surfaceBg', { locale, darkMode });
+    const surfaceFg = resolveResourceToken(bundle, 'surfaceFg', { locale, darkMode });
+    const cardRadius = resolveResourceToken(bundle, 'cardRadius', { locale, darkMode });
+    if (surfaceBg) wrap.style.setProperty('--tpl-bg', surfaceBg);
+    if (surfaceFg) wrap.style.setProperty('--tpl-fg', surfaceFg);
+    if (cardRadius) wrap.style.setProperty('--tpl-radius', cardRadius);
+
+    (tpl?.stateTriggers ?? []).forEach((tr) => {
+      if (tr.state === 'hover') {
+        if (tr.bg) wrap.style.setProperty('--tpl-hover-bg', interp(tr.bg));
+        if (tr.border) wrap.style.setProperty('--tpl-hover-border', interp(tr.border));
+      } else if (tr.state === 'disabled' && typeof tr.opacity === 'number') {
+        wrap.style.setProperty('--tpl-disabled-opacity', String(tr.opacity));
       }
     });
-    return btn;
+
+    applyWiredStyle(wrap, node.id);
+
+    const hasClickAction = Boolean(getOutgoingEdge(state.edges, node.id, 'onClick'));
+    const children = getViewChildren(state, node.id);
+    let projectedSlot = false;
+
+    if (!tpl || !tpl.parts?.length) {
+      const fb = document.createElement('div');
+      fb.textContent = `${node.name} (${node.templateName || 'No template wired'})`;
+      wrap.appendChild(fb);
+    } else {
+      tpl.parts.forEach((part) => {
+        if (part.visibleProp) {
+          const v = interp(`{tpl:${part.visibleProp}}`).trim().toLowerCase();
+          if (v === 'false' || v === '0' || v === '') return;
+        }
+        const applyPartStyle = (el: HTMLElement) => {
+          if (part.bg) el.style.background = interp(part.bg);
+          if (part.fg) el.style.color = interp(part.fg);
+          if (part.border) el.style.border = `1px solid ${interp(part.border)}`;
+          if (part.radius) el.style.borderRadius = interp(part.radius);
+          if (part.padding) el.style.padding = interp(part.padding);
+          if (part.fontSize) el.style.fontSize = interp(part.fontSize);
+        };
+
+        if (part.kind === 'content_presenter') {
+          projectedSlot = true;
+          const slot = document.createElement('div');
+          slot.className = 'gen-tpl-slot';
+          applyPartStyle(slot);
+          children.forEach((ch) => slot.appendChild(buildDom(ch)));
+          wrap.appendChild(slot);
+          return;
+        }
+        if (part.kind === 'divider') {
+          const hr = document.createElement('hr');
+          hr.className = 'gen-divider';
+          applyPartStyle(hr);
+          wrap.appendChild(hr);
+          return;
+        }
+        if (part.kind === 'badge') {
+          const sp = document.createElement('span');
+          sp.className = 'gen-tpl-badge';
+          sp.dataset.tplPartText = part.text || '';
+          sp.textContent = interp(part.text);
+          applyPartStyle(sp);
+          wrap.appendChild(sp);
+          return;
+        }
+        if (part.kind === 'button') {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'gen-tpl-btn';
+          b.dataset.tplPartText = part.text || '';
+          b.textContent = interp(part.text || node.name);
+          applyPartStyle(b);
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dispatchClickTarget(node.id);
+          });
+          wrap.appendChild(b);
+          return;
+        }
+        if (part.kind === 'progress') {
+          const track = document.createElement('div');
+          track.className = 'gen-progress-track';
+          const fill = document.createElement('div');
+          fill.className = 'gen-progress-fill';
+          const pct = Math.max(0, Math.min(100, Number(interp(part.valueExpr || '50')) || 0));
+          fill.style.width = `${pct}%`;
+          if (part.bg) fill.style.background = interp(part.bg);
+          track.appendChild(fill);
+          wrap.appendChild(track);
+          return;
+        }
+        const txt = document.createElement('div');
+        txt.dataset.tplPartText = part.text || '';
+        txt.textContent = interp(part.text);
+        if (part.kind === 'text' && (!part.fontSize || parseInt(part.fontSize, 10) >= 14)) {
+          txt.style.fontWeight = '700';
+        }
+        applyPartStyle(txt);
+        wrap.appendChild(txt);
+      });
+    }
+
+    if (!projectedSlot && children.length > 0) {
+      const slot = document.createElement('div');
+      slot.className = 'gen-tpl-slot';
+      children.forEach((ch) => slot.appendChild(buildDom(ch)));
+      wrap.appendChild(slot);
+    }
+
+    if (hasClickAction && tpl?.targetKind === 'button' && !wrap.querySelector('.gen-tpl-btn')) {
+      wrap.classList.add('clickable');
+      wrap.addEventListener('click', () => dispatchClickTarget(node.id));
+    }
+
+    return wrap;
   }
 
   // Clean up previous realtime subscriptions before attaching fresh ones for this module
@@ -1475,6 +2025,259 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
       statusEl.textContent = stInfo.text;
       statusEl.className = `ds-status-text ${stInfo.kind}`;
     }
+  });
+
+  // Reactive bindings for expanded visual UI elements & Templated Controls
+  getNodesByKind(state.nodes, 'drawer').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'open');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    if (src) el.style.display = env[src.name] ? '' : 'none';
+  });
+
+  getNodesByKind(state.nodes, 'stepper').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'active') || getIncomingEdge(state.edges, node.id, 'step');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const activeIdx = Math.max(0, Math.floor(src ? Number(env[src.name] ?? 0) : 0));
+    el.querySelectorAll<HTMLElement>('.gen-step-item').forEach((item, idx) => {
+      item.classList.toggle('done', idx < activeIdx);
+      item.classList.toggle('active', idx === activeIdx);
+    });
+  });
+
+  getNodesByKind(state.nodes, 'chip_group').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'value');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const curVal = src ? String(env[src.name] ?? '') : node.options[0] || '';
+    el.querySelectorAll<HTMLButtonElement>('.gen-chip').forEach((chip) => {
+      const active = chip.dataset.chipOption === curVal;
+      chip.classList.toggle('active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    });
+  });
+
+  getNodesByKind(state.nodes, 'date_picker').forEach((node) => {
+    const inp = mount.querySelector<HTMLInputElement>(`input[data-preview-node-id="${node.id}"]`);
+    if (!inp) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'value');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    if (src && document.activeElement !== inp) {
+      inp.value = String(env[src.name] ?? '');
+    }
+  });
+
+  getNodesByKind(state.nodes, 'color_picker').forEach((node) => {
+    const wrap = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!wrap) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'value');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const hex = String(src ? env[src.name] ?? '#2563eb' : node.presets?.[0] ?? '#2563eb');
+    const inp = wrap.querySelector<HTMLInputElement>('.gen-color-input');
+    const hexOut = wrap.querySelector<HTMLElement>('.gen-color-hex');
+    if (inp && /^#[0-9a-fA-F]{6}$/.test(hex) && document.activeElement !== inp) inp.value = hex;
+    if (hexOut) hexOut.textContent = hex.toUpperCase();
+    wrap.querySelectorAll<HTMLButtonElement>('.gen-color-swatch').forEach((sw) => {
+      sw.classList.toggle('active', sw.dataset.colorPreset === hex.toLowerCase());
+    });
+    const contrastEl = wrap.querySelector<HTMLElement>('.gen-contrast-pill');
+    if (contrastEl) {
+      const ratioX10 = computeWcagContrastX10('#ffffff', hex);
+      const pass = ratioX10 >= 45;
+      contrastEl.textContent = `${formatContrastRatio(ratioX10)} ${pass ? 'AA ✓' : 'LOW'}`;
+      contrastEl.classList.toggle('low', !pass);
+    }
+  });
+
+  getNodesByKind(state.nodes, 'rating').forEach((node) => {
+    const wrap = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!wrap) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'value');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const maxStars = Math.max(1, Math.min(10, Math.round(node.maxStars || 5)));
+    const val = Math.max(0, Math.min(maxStars, Math.round(src ? Number(env[src.name] ?? 0) : 3)));
+    wrap.querySelectorAll<HTMLButtonElement>('.gen-star-btn').forEach((star) => {
+      const idx = Number(star.dataset.starValue || 0);
+      star.classList.toggle('filled', idx <= val);
+      star.setAttribute('aria-pressed', String(idx === val));
+    });
+    const readout = wrap.querySelector<HTMLElement>('.gen-rating-readout');
+    if (readout) readout.textContent = `${val}/${maxStars}`;
+  });
+
+  getNodesByKind(state.nodes, 'code_block').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    const pre = box.querySelector<HTMLElement>('.gen-code-pre');
+    if (!pre) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'code') || getIncomingEdge(state.edges, node.id, 'text');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const raw = src ? String(env[src.name] ?? node.staticCode ?? '') : node.staticCode || '';
+    const lang = node.language || 'lean4';
+    pre.innerHTML = raw
+      .split('\n')
+      .map((line: string, i: number) => {
+        const hl =
+          lang === 'lean4'
+            ? highlightLeanLine(line)
+            : lang === 'html'
+              ? highlightHtmlLine(line)
+              : lang === 'typescript'
+                ? highlightTsxLine(line)
+                : escapeHtml(line);
+        const ln = node.showLineNumbers ? `<span class="gen-code-ln">${i + 1}</span>` : '';
+        return `<div>${ln}${hl || ' '}</div>`;
+      })
+      .join('');
+  });
+
+  getNodesByKind(state.nodes, 'chart').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    const canvas = box.querySelector<HTMLElement>('.gen-chart-canvas');
+    const legend = box.querySelector<HTMLElement>('.gen-chart-legend');
+    if (!canvas) return;
+    const edge = getIncomingEdge(state.edges, node.id, 'items');
+    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const rows = src && Array.isArray(env[src.name]) ? (env[src.name] as RuntimeRecord[]) : [];
+    const h = Math.max(90, Math.min(340, Math.round(node.heightPx || 145)));
+    const accent = node.accentHex || '#2563eb';
+    const palette = [accent, '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
+    const pts = rows.map((r, i) => ({
+      label: String(r[node.labelField || 'name'] ?? `#${i + 1}`),
+      value: Math.max(0, Number(r[node.valueField || 'value'] ?? 0) || 0)
+    }));
+    if (!pts.length) {
+      canvas.innerHTML = `<div style="font-size:11.5px;opacity:0.6;padding:14px 0;text-align:center">Wire a Collection / DataSource / Query to <code>items</code></div>`;
+      if (legend) legend.innerHTML = '';
+      return;
+    }
+    const maxVal = Math.max(1, ...pts.map((p) => p.value));
+    const w = 320;
+    if (node.chartType === 'donut') {
+      const total = Math.max(1, pts.reduce((a, b) => a + b.value, 0));
+      const r = Math.min(w, h) * 0.36;
+      const cx = w / 2;
+      const cy = h / 2;
+      const circ = 2 * Math.PI * r;
+      let offset = 0;
+      const arcs = pts
+        .map((p, i) => {
+          const len = (p.value / total) * circ;
+          const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${palette[i % palette.length]}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"><title>${escapeHtml(p.label)}: ${p.value}</title></circle>`;
+          offset += len;
+          return seg;
+        })
+        .join('');
+      canvas.innerHTML = `<svg class="gen-chart-svg" viewBox="0 0 ${w} ${h}" height="${h}">${arcs}<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${total}</text></svg>`;
+    } else if (node.chartType === 'line' || node.chartType === 'sparkline') {
+      const padX = 24;
+      const padY = 18;
+      const spanX = w - padX * 2;
+      const spanY = h - padY * 2 - 14;
+      const coords = pts.map((p, i) => {
+        const x = padX + (pts.length === 1 ? spanX / 2 : (i / (pts.length - 1)) * spanX);
+        const y = padY + spanY - (p.value / maxVal) * spanY;
+        return { x, y, ...p };
+      });
+      const poly = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+      const dots = coords
+        .map(
+          (c) =>
+            `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4" fill="${accent}"><title>${escapeHtml(c.label)}: ${c.value}</title></circle>` +
+            (node.chartType === 'line'
+              ? `<text x="${c.x.toFixed(1)}" y="${h - 4}" text-anchor="middle" font-size="9.5" fill="currentColor" opacity="0.75">${escapeHtml(c.label.slice(0, 10))}</text>`
+              : '')
+        )
+        .join('');
+      canvas.innerHTML = `<svg class="gen-chart-svg" viewBox="0 0 ${w} ${h}" height="${h}"><polyline fill="none" stroke="${accent}" stroke-width="2.5" stroke-linejoin="round" points="${poly}"/>${dots}</svg>`;
+    } else {
+      const padX = 16;
+      const padTop = 18;
+      const padBot = 22;
+      const innerH = h - padTop - padBot;
+      const slotW = (w - padX * 2) / pts.length;
+      const barW = Math.max(12, Math.min(46, slotW * 0.62));
+      const bars = pts
+        .map((p, i) => {
+          const bh = Math.max(3, (p.value / maxVal) * innerH);
+          const x = padX + i * slotW + (slotW - barW) / 2;
+          const y = padTop + innerH - bh;
+          const color = palette[i % palette.length];
+          return `
+            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${color}"><title>${escapeHtml(p.label)}: ${p.value}</title></rect>
+            <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">${p.value}</text>
+            <text x="${(x + barW / 2).toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.78">${escapeHtml(p.label.slice(0, 11))}</text>
+          `;
+        })
+        .join('');
+      canvas.innerHTML = `<svg class="gen-chart-svg" viewBox="0 0 ${w} ${h}" height="${h}">${bars}</svg>`;
+    }
+    if (legend) {
+      legend.innerHTML = pts
+        .map(
+          (p, i) =>
+            `<span class="gen-chart-legend-item"><span class="gen-chart-dot" style="background:${palette[i % palette.length]}"></span>${escapeHtml(p.label)}: <strong>${p.value}</strong></span>`
+        )
+        .join('');
+    }
+  });
+
+  getNodesByKind(state.nodes, 'templated_control').forEach((node) => {
+    const wrap = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!wrap) return;
+    const disEdge = getIncomingEdge(state.edges, node.id, 'disabled');
+    const disSrc = disEdge ? getNodeById(state.nodes, disEdge.fromNode) : null;
+    const isDisabled = Boolean(disSrc && env[disSrc.name]);
+    wrap.classList.toggle('is-disabled', isDisabled);
+    wrap.querySelectorAll<HTMLButtonElement>('.gen-tpl-btn').forEach((b) => {
+      b.disabled = isDisabled;
+    });
+    const tplEdge = getIncomingEdge(state.edges, node.id, 'template');
+    const tplByEdge = tplEdge ? getNodeById(state.nodes, tplEdge.fromNode) : null;
+    const tpl =
+      tplByEdge && tplByEdge.kind === 'control_template'
+        ? tplByEdge
+        : getNodesByKind(state.nodes, 'control_template').find(
+            (t) => t.templateName === node.templateName || t.name === node.templateName
+          ) || null;
+    const ownResEdge = getIncomingEdge(state.edges, node.id, 'res');
+    const ownRes = ownResEdge ? getNodeById(state.nodes, ownResEdge.fromNode) : null;
+    const tplResEdge = tpl ? getIncomingEdge(state.edges, tpl.id, 'res') : null;
+    const tplRes = tplResEdge ? getNodeById(state.nodes, tplResEdge.fromNode) : null;
+    const allRes = getNodesByKind(state.nodes, 'resource');
+    const bundle =
+      ownRes && ownRes.kind === 'resource'
+        ? ownRes
+        : tplRes && tplRes.kind === 'resource'
+          ? tplRes
+          : allRes[0] || null;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    const darkMode =
+      meta?.content === 'dark' ||
+      (meta?.content !== 'light' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false));
+    const locale = state.previewLocale || bundle?.locales[0] || 'en';
+    const dataEdge = getIncomingEdge(state.edges, node.id, 'data');
+    const dataSrc = dataEdge ? getNodeById(state.nodes, dataEdge.fromNode) : null;
+    const dataValue = dataSrc ? env[dataSrc.name] : undefined;
+    wrap.querySelectorAll<HTMLElement>('[data-tpl-part-text]').forEach((el) => {
+      const raw = el.dataset.tplPartText || '';
+      if (raw) {
+        el.textContent = interpolateTemplateString(raw, {
+          template: tpl,
+          propValues: node.propValues,
+          resourceBundle: bundle,
+          env,
+          locale,
+          darkMode,
+          dataValue
+        });
+      }
+    });
   });
 
   // Update Dockable Runtime State, Invariant Monitor & Timeline Debugger

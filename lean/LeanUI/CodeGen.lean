@@ -137,6 +137,44 @@ partial def renderVNode {S A : Type} (s : S) : VNode S A → String
       s!"<hr class=\"gen-divider orient-{escapeHtml orientation}\" />"
     else
       s!"<div class=\"gen-divider-lbl orient-{escapeHtml orientation}\"><span>{escapeHtml label}</span></div>"
+  | .grid cols gapPx children =>
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<div class=\"gen-grid\" style=\"display:grid;grid-template-columns:repeat({cols},minmax(0,1fr));gap:{gapPx}px\">\n{inner}\n</div>"
+  | .splitView orientation ratio children =>
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<div class=\"gen-split orient-{escapeHtml orientation}\" data-ratio=\"{ratio}\">\n{inner}\n</div>"
+  | .drawer title side isOpen children =>
+    if isOpen s then
+      let inner := String.intercalate "\n" (children.map (renderVNode s))
+      s!"<aside class=\"gen-drawer side-{escapeHtml side}\"><h3>{escapeHtml title}</h3>\n{inner}\n</aside>"
+    else ""
+  | .chart chartType title _ =>
+    s!"<figure class=\"gen-chart chart-{escapeHtml chartType}\"><figcaption>{escapeHtml title}</figcaption></figure>"
+  | .stepper steps active =>
+    let cur := active s
+    let items := String.intercalate "" (steps.map fun st => s!"<span class=\"step-item\">{escapeHtml st}</span>")
+    s!"<div class=\"gen-stepper\" data-active=\"{cur}\">{items}</div>"
+  | .breadcrumb items sep =>
+    let body := String.intercalate s!" <span>{escapeHtml sep}</span> " (items.map escapeHtml)
+    s!"<nav class=\"gen-breadcrumb\">{body}</nav>"
+  | .chipGroup label opts value _ =>
+    let cur := value s
+    let chips := String.intercalate "" (opts.map fun o => s!"<span class=\"chip{if o == cur then " active" else ""}\">{escapeHtml o}</span>")
+    s!"<div class=\"gen-chips\"><span>{escapeHtml label}</span>{chips}</div>"
+  | .datePicker label mode value _ =>
+    s!"<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"{escapeHtml mode}\" value=\"{escapeHtml (value s)}\" /></label>"
+  | .colorPicker label value _ =>
+    s!"<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"color\" value=\"{escapeHtml (value s)}\" /></label>"
+  | .rating label maxStars value _ =>
+    s!"<div class=\"gen-rating\"><span>{escapeHtml label}: {value s}/{maxStars}</span></div>"
+  | .codeBlock title lang code =>
+    s!"<div class=\"gen-code-block\"><div>{escapeHtml title} ({escapeHtml lang})</div><pre><code>{escapeHtml (code s)}</code></pre></div>"
+  | .treeView title labels =>
+    let lis := String.intercalate "" (labels.map fun l => s!"<li>{escapeHtml l}</li>")
+    s!"<div class=\"gen-tree\"><strong>{escapeHtml title}</strong><ul>{lis}</ul></div>"
+  | .templatedControl tpl aria _ _ children =>
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<div class=\"gen-templated\" data-template=\"{escapeHtml tpl}\" aria-label=\"{escapeHtml aria}\">\n{inner}\n</div>"
   | .subprogram name =>
     s!"<section class=\"subprogram-box\" data-subprogram=\"{escapeHtml name}\">Sub-Program: {escapeHtml name}</section>"
 
@@ -313,6 +351,53 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
   | .subprogram name =>
     let pad := indentStr indent
     s!"{pad}<section class=\"subprogram-box\">Sub-Program: {escapeHtml name}</section>"
+  | .grid cols gapPx children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    s!"{pad}<div class=\"gen-grid\" style=\"display:grid;grid-template-columns:repeat({cols},minmax(0,1fr));gap:{gapPx}px\">\n{inner}\n{pad}</div>"
+  | .splitView orientation ratio children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    s!"{pad}<div class=\"gen-split orient-{escapeHtml orientation}\" data-ratio=\"{ratio}\">\n{inner}\n{pad}</div>"
+  | .drawer title side _ children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    s!"{pad}<aside class=\"gen-drawer side-{escapeHtml side}\"><h3>{escapeHtml title}</h3>\n{inner}\n{pad}</aside>"
+  | .chart chartType title _ =>
+    let pad := indentStr indent
+    s!"{pad}<figure class=\"gen-chart chart-{escapeHtml chartType}\"><figcaption>{escapeHtml title}</figcaption></figure>"
+  | .stepper steps _ =>
+    let pad := indentStr indent
+    let items := String.intercalate "" (steps.map fun st => s!"<span class=\"step-item\">{escapeHtml st}</span>")
+    s!"{pad}<div class=\"gen-stepper\">{items}</div>"
+  | .breadcrumb items sep =>
+    let pad := indentStr indent
+    let body := String.intercalate s!" <span>{escapeHtml sep}</span> " (items.map escapeHtml)
+    s!"{pad}<nav class=\"gen-breadcrumb\">{body}</nav>"
+  | .chipGroup label opts _ =>
+    let pad := indentStr indent
+    let chips := String.intercalate "" (opts.map fun o => s!"<span class=\"chip\">{escapeHtml o}</span>")
+    s!"{pad}<div class=\"gen-chips\"><span>{escapeHtml label}</span>{chips}</div>"
+  | .datePicker label mode _ =>
+    let pad := indentStr indent
+    s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"{escapeHtml mode}\" /></label>"
+  | .colorPicker label _ =>
+    let pad := indentStr indent
+    s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"color\" /></label>"
+  | .rating label maxStars _ =>
+    let pad := indentStr indent
+    s!"{pad}<div class=\"gen-rating\"><span>{escapeHtml label} (/{maxStars})</span></div>"
+  | .codeBlock title lang staticCode _ =>
+    let pad := indentStr indent
+    s!"{pad}<div class=\"gen-code-block\"><div>{escapeHtml title} ({escapeHtml lang})</div><pre><code>{escapeHtml staticCode}</code></pre></div>"
+  | .treeView title labels =>
+    let pad := indentStr indent
+    let lis := String.intercalate "" (labels.map fun l => s!"<li>{escapeHtml l}</li>")
+    s!"{pad}<div class=\"gen-tree\"><strong>{escapeHtml title}</strong><ul>{lis}</ul></div>"
+  | .templatedControl tpl aria _ children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    s!"{pad}<div class=\"gen-templated\" data-template=\"{escapeHtml tpl}\" aria-label=\"{escapeHtml aria}\">\n{inner}\n{pad}</div>"
 
 def emitReactiveHtml (spec : ReactiveAppSpec) : String :=
   let markup := String.intercalate "\n" (spec.roots.map (renderReactiveMarkup 4))

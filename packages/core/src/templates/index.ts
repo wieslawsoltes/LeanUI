@@ -168,6 +168,103 @@ export const COMPONENT_TEMPLATES: TemplateDefinition[] = [
       }
     ],
     edges: []
+  },
+  {
+    id: 'tpl_lean_proof_pair',
+    name: 'Lean 4 Function + Proof Pair',
+    category: 'Lean 4 Proofs',
+    description: 'Verified Lean 4 pure function (`lean_def`) callable from app expressions plus a Lean 4 theorem (`lean_theorem`) proving its bound',
+    nodes: [
+      {
+        id: 't_ldef',
+        category: 'lean',
+        kind: 'lean_def',
+        name: 'clampScore',
+        declKind: 'def',
+        params: '(x : Nat) (cap : Nat)',
+        returnType: 'Nat',
+        body: 'if x ≤ cap then x else cap',
+        attributes: '',
+        terminationBy: '',
+        docComment: 'Clamps x at cap (callable from App expressions & Lean proofs)',
+        x: 0,
+        y: 0
+      },
+      {
+        id: 't_lthm',
+        category: 'lean',
+        kind: 'lean_theorem',
+        name: 'clampScore_le_cap',
+        declKind: 'theorem',
+        params: '(x cap : Nat)',
+        statement: 'clampScore x cap ≤ cap',
+        proofMode: 'tactic',
+        tactics: 'unfold clampScore\nsplit <;> omega',
+        description: 'Proves clampScore never exceeds cap',
+        x: 310,
+        y: 0
+      }
+    ],
+    edges: [{ id: 'te1', fromNode: 't_ldef', fromPort: 'decl', toNode: 't_lthm', toPort: 'uses' }]
+  },
+  {
+    id: 'tpl_templated_control_kit',
+    name: 'Resource + Templated Control Kit',
+    category: 'Design & Templates',
+    description: 'Typed Resource Dictionary wired to a reusable ControlTemplate with ContentPresenter and a TemplatedControl instance',
+    nodes: [
+      {
+        id: 't_res',
+        category: 'design',
+        kind: 'resource',
+        name: 'ThemeResources',
+        locales: ['en'],
+        entries: [{ key: 'card.badge', kind: 'string', values: { en: 'VERIFIED' } }],
+        tokens: [
+          { key: 'surface.bg', kind: 'color', value: '#ffffff', darkValue: '#1e293b' },
+          { key: 'surface.fg', kind: 'color', value: '#0f172a', darkValue: '#f8fafc' },
+          { key: 'accent.primary', kind: 'color', value: '#4f46e5', darkValue: '#818cf8' },
+          { key: 'radius.card', kind: 'radius', value: '12px' }
+        ],
+        x: 0,
+        y: 0
+      },
+      {
+        id: 't_ctpl',
+        category: 'design',
+        kind: 'control_template',
+        name: 'InfoTileTemplate',
+        templateName: 'InfoTile',
+        targetKind: 'card',
+        props: [
+          { name: 'title', propType: 'String', defaultValue: 'Metric' },
+          { name: 'value', propType: 'String', defaultValue: '100%' }
+        ],
+        parts: [
+          { id: 'tp_title', kind: 'text', text: '{tpl:title}', fg: '{res:surface.fg}', fontSize: '12px' },
+          { id: 'tp_val', kind: 'text', text: '{tpl:value}', fg: '{res:accent.primary}', fontSize: '20px' },
+          { id: 'tp_cp', kind: 'content_presenter', padding: '6px 0 0 0' }
+        ],
+        stateTriggers: [{ state: 'hover', border: '{res:accent.primary}' }],
+        x: 310,
+        y: 0
+      },
+      {
+        id: 't_tctrl',
+        category: 'view',
+        kind: 'templated_control',
+        name: 'UptimeTile',
+        templateName: 'InfoTile',
+        propValues: { title: 'System Uptime', value: '99.98%' },
+        ariaLabel: 'System Uptime metric tile',
+        x: 620,
+        y: 0
+      }
+    ],
+    edges: [
+      { id: 'te1', fromNode: 't_res', fromPort: 'res', toNode: 't_ctpl', toPort: 'res' },
+      { id: 'te2', fromNode: 't_ctpl', fromPort: 'template', toNode: 't_tctrl', toPort: 'template' }
+    ]
   }
 ];
 

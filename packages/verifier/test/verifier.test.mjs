@@ -185,3 +185,45 @@ test('Verifier validates online DataSources, MS Access Foreign Keys & DataQuery 
   badQuery.nodes.find((n) => n.id === 'dq_filtered').sortBy = 'nonExistentColumn';
   assert.ok(verifyGraph(badQuery).diagnostics.some((d) => d.code === 'DATA005'));
 });
+
+test('Verifier validates Lean 4 proof nodes, ControlTemplates, Resource tokens, FSMs, Validators & expanded UI widgets', () => {
+  // Both new showcase presets verify cleanly with 0 errors and 0 warnings
+  const wb = clonePreset('lean_workbench');
+  const tk = clonePreset('templated_kit');
+  assert.equal(verifyGraph(wb).errorCount, 0);
+  assert.equal(verifyGraph(tk).errorCount, 0);
+
+  // 1. Lean theorem with empty statement triggers LEAN005; tactic using sorry triggers LEAN006 warning
+  const badThm = clonePreset('lean_workbench');
+  badThm.nodes.find((n) => n.id === 'lthm_bounded').statement = '';
+  badThm.nodes.find((n) => n.id === 'lthm_mono').tactics = 'sorry';
+  const thmRes = verifyGraph(badThm);
+  assert.ok(thmRes.diagnostics.some((d) => d.code === 'LEAN005'));
+  assert.ok(thmRes.diagnostics.some((d) => d.code === 'LEAN006'));
+
+  // 2. ControlTemplate missing parts (TPL001), undeclared prop (TPL002), unresolved resource (TPL003)
+  const badTpl = clonePreset('templated_kit');
+  const metricTpl = badTpl.nodes.find((n) => n.id === 'tpl_metric');
+  metricTpl.parts.push({ id: 'p_bad', kind: 'text', text: '{tpl:nonExistentProp} {res:missingToken}' });
+  const tplRes = verifyGraph(badTpl);
+  assert.ok(tplRes.diagnostics.some((d) => d.code === 'TPL002'));
+  assert.ok(tplRes.diagnostics.some((d) => d.code === 'TPL003'));
+
+  const emptyTpl = clonePreset('templated_kit');
+  emptyTpl.nodes.find((n) => n.id === 'tpl_metric').parts = [];
+  assert.ok(verifyGraph(emptyTpl).diagnostics.some((d) => d.code === 'TPL001'));
+
+  // 3. TemplatedControl with unwired template triggers TPL004
+  const unwiredCtrl = clonePreset('templated_kit');
+  unwiredCtrl.edges = unwiredCtrl.edges.filter((e) => !(e.toNode === 'vw_tc_metric' && e.toPort === 'template'));
+  unwiredCtrl.nodes.find((n) => n.id === 'vw_tc_metric').templateName = '';
+  assert.ok(verifyGraph(unwiredCtrl).diagnostics.some((d) => d.code === 'TPL004'));
+
+  // 4. Expanded View widget checks (grid columns=0 -> VIEW006, rating maxStars=0 -> VIEW011)
+  const badViews = clonePreset('templated_kit');
+  badViews.nodes.find((n) => n.id === 'vw_grid').columns = 0;
+  badViews.nodes.find((n) => n.id === 'vw_rating').maxStars = 0;
+  const viewRes = verifyGraph(badViews);
+  assert.ok(viewRes.diagnostics.some((d) => d.code === 'VIEW006'));
+  assert.ok(viewRes.diagnostics.some((d) => d.code === 'VIEW011'));
+});

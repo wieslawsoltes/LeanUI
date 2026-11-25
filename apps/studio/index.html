@@ -43,6 +43,8 @@
             <option value="hacker_news">Hacker News Reader (Live API)</option>
             <option value="access_crm">MS Access Orders DB (FK + Join)</option>
             <option value="firebase_board">Firebase Live &amp; Local CSV</option>
+            <option value="lean_workbench">Lean 4 Proof &amp; App Workbench</option>
+            <option value="templated_kit">Templated Controls &amp; Resources Kit</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -53,21 +55,30 @@
               Node
             </button>
             <div id="quickAddMenu" class="dropdown-menu dropdown-menu-wide scroller" role="menu">
-              <div class="dropdown-heading">ViewModel Layer (Lean 4)</div>
+              <div class="dropdown-heading">Lean 4 Proof Language (Types, Defs, Theorems, Tactics)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="lean_type"><span class="dot" style="background:#6366f1"></span>Lean Type (inductive / structure / class)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="lean_def"><span class="dot" style="background:#4f46e5"></span>Lean Def (Pure Function / App Callable)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="lean_theorem"><span class="dot" style="background:#10b981"></span>Lean Theorem / Lemma / Tactic Proof</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="lean_tactic"><span class="dot" style="background:#a855f7"></span>Lean Tactic Macro / Notation</button>
+              <div class="dropdown-heading">ViewModel &amp; Complex Logic (Lean 4)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="state"><span class="dot" style="background:var(--accent-state)"></span>State Field</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="collection"><span class="dot" style="background:#0284c7"></span>Collection (List)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="computed"><span class="dot" style="background:var(--accent-computed)"></span>Computed Prop</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="predicate"><span class="dot" style="background:#be185d"></span>Predicate (Bool Guard)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="action"><span class="dot" style="background:var(--accent-action)"></span>Action Reducer</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="state_machine"><span class="dot" style="background:#f59e0b"></span>State Machine (FSM)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="validator"><span class="dot" style="background:#ec4899"></span>Multi-Rule Validator</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="invariant"><span class="dot" style="background:var(--accent-invariant)"></span>Invariant Theorem</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="proof_rule"><span class="dot" style="background:#059669"></span>Proof Rule (Hoare / View)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="effect"><span class="dot" style="background:#c2410c"></span>Effect Descriptor</button>
               <div class="dropdown-heading">Data Sources &amp; Queries (REST / Firebase / Access / Files)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="datasource"><span class="dot" style="background:#f97316"></span>Data Source (REST / Firebase / Access / SQL / File)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="data_query"><span class="dot" style="background:#0284c7"></span>Data Query (WHERE / JOIN / ORDER BY)</button>
-              <div class="dropdown-heading">Verified Design &amp; Resources</div>
+              <div class="dropdown-heading">Design System, Resources &amp; Templated Controls</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="style"><span class="dot" style="background:#e11d48"></span>Style Token (WCAG AA)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="resource"><span class="dot" style="background:#0f766e"></span>Resource Bundle (i18n)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="resource"><span class="dot" style="background:#0f766e"></span>Resource Dictionary (Tokens + i18n)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="control_template"><span class="dot" style="background:#d946ef"></span>Control Template (Resource Blueprint)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="templated_control"><span class="dot" style="background:#c026d3"></span>Templated Control Instance</button>
               <div class="dropdown-heading">Scale, Routing &amp; Modules</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="module_ref"><span class="dot" style="background:#6d28d9"></span>Module Reference (Cross-Graph)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="subprogram"><span class="dot" style="background:#6d28d9"></span>Sub-Program Module</button>
@@ -100,6 +111,19 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="badge"><span class="dot" style="background:var(--accent-invariant)"></span>Status Badge</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="avatar"><span class="dot" style="background:var(--accent-computed)"></span>Avatar</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="divider"><span class="dot" style="background:#71717a"></span>Divider</button>
+              <div class="dropdown-heading">Expanded Visual UI Elements</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="grid"><span class="dot" style="background:#06b6d4"></span>Responsive Grid</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="split_view"><span class="dot" style="background:#06b6d4"></span>Split View</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="drawer"><span class="dot" style="background:#f59e0b"></span>Slide Drawer</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="chart"><span class="dot" style="background:#6366f1"></span>Data Chart (SVG)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="stepper"><span class="dot" style="background:#10b981"></span>Stepper Wizard</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="breadcrumb"><span class="dot" style="background:#06b6d4"></span>Breadcrumb</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="chip_group"><span class="dot" style="background:#8b5cf6"></span>Chip Group</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="date_picker"><span class="dot" style="background:#3b82f6"></span>Date / Time Picker</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="color_picker"><span class="dot" style="background:#ec4899"></span>Color Picker</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="rating"><span class="dot" style="background:#f59e0b"></span>Star Rating</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="code_block"><span class="dot" style="background:#6366f1"></span>Code / Lean Viewer</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="tree_view"><span class="dot" style="background:#0ea5e9"></span>Tree View</button>
             </div>
           </div>
 
@@ -374,10 +398,20 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (42 Kinds)</span>
+            <span class="section-title">Node Palette (62 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">Lean 4 Proof Language (Types, Defs, Theorems &amp; Tactics)</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="lean_type"><span class="badge-dot" style="background:#6366f1"></span>Lean Type</button>
+              <button type="button" class="palette-btn" data-add-kind="lean_def"><span class="badge-dot" style="background:#4f46e5"></span>Lean Def</button>
+              <button type="button" class="palette-btn" data-add-kind="lean_theorem"><span class="badge-dot" style="background:#10b981"></span>Lean Theorem</button>
+              <button type="button" class="palette-btn" data-add-kind="lean_tactic"><span class="badge-dot" style="background:#a855f7"></span>Lean Tactic</button>
+            </div>
+          </div>
 
           <div class="palette-group">
             <div class="palette-group-label">Data Sources &amp; Queries (Online, DB, Access, Firebase, Files)</div>
@@ -388,13 +422,15 @@
           </div>
 
           <div class="palette-group">
-            <div class="palette-group-label">ViewModel &amp; Formal Proofs (Lean 4)</div>
+            <div class="palette-group-label">ViewModel, Complex Logic &amp; Proof Rules</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="state"><span class="badge-dot" style="background:var(--accent-state)"></span>State</button>
               <button type="button" class="palette-btn" data-add-kind="collection"><span class="badge-dot" style="background:#0ea5e9"></span>Collection</button>
               <button type="button" class="palette-btn" data-add-kind="computed"><span class="badge-dot" style="background:var(--accent-computed)"></span>Computed</button>
               <button type="button" class="palette-btn" data-add-kind="predicate"><span class="badge-dot" style="background:#ec4899"></span>Predicate</button>
               <button type="button" class="palette-btn" data-add-kind="action"><span class="badge-dot" style="background:var(--accent-action)"></span>Action</button>
+              <button type="button" class="palette-btn" data-add-kind="state_machine"><span class="badge-dot" style="background:#f59e0b"></span>State Machine</button>
+              <button type="button" class="palette-btn" data-add-kind="validator"><span class="badge-dot" style="background:#ec4899"></span>Validator</button>
               <button type="button" class="palette-btn" data-add-kind="invariant"><span class="badge-dot" style="background:var(--accent-invariant)"></span>Invariant</button>
               <button type="button" class="palette-btn" data-add-kind="proof_rule"><span class="badge-dot" style="background:#10b981"></span>Proof Rule</button>
               <button type="button" class="palette-btn" data-add-kind="effect"><span class="badge-dot" style="background:#f97316"></span>Effect</button>
@@ -403,10 +439,12 @@
           </div>
 
           <div class="palette-group">
-            <div class="palette-group-label">Verified Styles &amp; Resources</div>
+            <div class="palette-group-label">Design Resources &amp; Templated Controls</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="style"><span class="badge-dot" style="background:#f43f5e"></span>Style WCAG</button>
-              <button type="button" class="palette-btn" data-add-kind="resource"><span class="badge-dot" style="background:#14b8a6"></span>i18n Bundle</button>
+              <button type="button" class="palette-btn" data-add-kind="resource"><span class="badge-dot" style="background:#14b8a6"></span>Resource Dict</button>
+              <button type="button" class="palette-btn" data-add-kind="control_template"><span class="badge-dot" style="background:#d946ef"></span>Control Template</button>
+              <button type="button" class="palette-btn" data-add-kind="templated_control"><span class="badge-dot" style="background:#c026d3"></span>Templated Ctrl</button>
             </div>
           </div>
 
@@ -425,30 +463,42 @@
             <div class="palette-group-label">Layout, Surfaces &amp; Data Views</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="container"><span class="badge-dot" style="background:var(--accent-view)"></span>Container</button>
+              <button type="button" class="palette-btn" data-add-kind="grid"><span class="badge-dot" style="background:#06b6d4"></span>Grid Layout</button>
+              <button type="button" class="palette-btn" data-add-kind="split_view"><span class="badge-dot" style="background:#06b6d4"></span>Split View</button>
               <button type="button" class="palette-btn" data-add-kind="scroll"><span class="badge-dot" style="background:#0ea5e9"></span>Scroll View</button>
               <button type="button" class="palette-btn" data-add-kind="card"><span class="badge-dot" style="background:var(--accent-view)"></span>Card</button>
               <button type="button" class="palette-btn" data-add-kind="modal"><span class="badge-dot" style="background:#f59e0b"></span>Modal</button>
+              <button type="button" class="palette-btn" data-add-kind="drawer"><span class="badge-dot" style="background:#f59e0b"></span>Drawer</button>
               <button type="button" class="palette-btn" data-add-kind="accordion"><span class="badge-dot" style="background:var(--accent-view)"></span>Accordion</button>
               <button type="button" class="palette-btn" data-add-kind="list"><span class="badge-dot" style="background:#0ea5e9"></span>List View</button>
               <button type="button" class="palette-btn" data-add-kind="table"><span class="badge-dot" style="background:#0ea5e9"></span>Data Table</button>
+              <button type="button" class="palette-btn" data-add-kind="tree_view"><span class="badge-dot" style="background:#0ea5e9"></span>Tree View</button>
               <button type="button" class="palette-btn" data-add-kind="conditional"><span class="badge-dot" style="background:#ec4899"></span>Conditional</button>
               <button type="button" class="palette-btn" data-add-kind="tabs"><span class="badge-dot" style="background:var(--accent-view)"></span>Tabs</button>
             </div>
           </div>
 
           <div class="palette-group">
-            <div class="palette-group-label">Controls, Media &amp; Feedback</div>
+            <div class="palette-group-label">Controls, Charts, Code &amp; Feedback</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="text"><span class="badge-dot" style="background:var(--accent-view)"></span>Text / Hx</button>
               <button type="button" class="palette-btn" data-add-kind="stat"><span class="badge-dot" style="background:#10b981"></span>Stat KPI</button>
+              <button type="button" class="palette-btn" data-add-kind="chart"><span class="badge-dot" style="background:#6366f1"></span>Data Chart</button>
+              <button type="button" class="palette-btn" data-add-kind="code_block"><span class="badge-dot" style="background:#6366f1"></span>Code / Lean</button>
               <button type="button" class="palette-btn" data-add-kind="image"><span class="badge-dot" style="background:#0ea5e9"></span>Image</button>
               <button type="button" class="palette-btn" data-add-kind="input"><span class="badge-dot" style="background:var(--accent-view)"></span>Input</button>
               <button type="button" class="palette-btn" data-add-kind="slider"><span class="badge-dot" style="background:#38bdf8"></span>Slider</button>
+              <button type="button" class="palette-btn" data-add-kind="date_picker"><span class="badge-dot" style="background:#3b82f6"></span>Date Picker</button>
+              <button type="button" class="palette-btn" data-add-kind="color_picker"><span class="badge-dot" style="background:#ec4899"></span>Color Picker</button>
+              <button type="button" class="palette-btn" data-add-kind="rating"><span class="badge-dot" style="background:#f59e0b"></span>Star Rating</button>
+              <button type="button" class="palette-btn" data-add-kind="chip_group"><span class="badge-dot" style="background:#8b5cf6"></span>Chip Group</button>
               <button type="button" class="palette-btn" data-add-kind="textarea"><span class="badge-dot" style="background:var(--accent-view)"></span>Textarea</button>
               <button type="button" class="palette-btn" data-add-kind="select"><span class="badge-dot" style="background:var(--accent-view)"></span>Select</button>
               <button type="button" class="palette-btn" data-add-kind="toggle"><span class="badge-dot" style="background:var(--accent-view)"></span>Toggle</button>
               <button type="button" class="palette-btn" data-add-kind="button"><span class="badge-dot" style="background:var(--accent-view)"></span>Button</button>
               <button type="button" class="palette-btn" data-add-kind="progress"><span class="badge-dot" style="background:#10b981"></span>Progress</button>
+              <button type="button" class="palette-btn" data-add-kind="stepper"><span class="badge-dot" style="background:#10b981"></span>Stepper</button>
+              <button type="button" class="palette-btn" data-add-kind="breadcrumb"><span class="badge-dot" style="background:#06b6d4"></span>Breadcrumb</button>
               <button type="button" class="palette-btn" data-add-kind="alert"><span class="badge-dot" style="background:#f59e0b"></span>Alert</button>
               <button type="button" class="palette-btn" data-add-kind="navbar"><span class="badge-dot" style="background:#06b6d4"></span>Navbar</button>
               <button type="button" class="palette-btn" data-add-kind="badge"><span class="badge-dot" style="background:#10b981"></span>Badge</button>

@@ -88,6 +88,20 @@ export function clientToWorld(state: StudioState, clientX: number, clientY: numb
 
 function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
   switch (node.kind) {
+    case 'lean_type':
+      return `${node.declKind} ${node.name} ${(node.body || '').split('\n')[0] || ''}`.trim();
+    case 'lean_def':
+      return `${node.declKind === 'partial_def' ? 'partial def' : node.declKind === 'noncomputable_def' ? 'noncomputable def' : node.declKind} ${node.params || ''} : ${node.returnType || 'Nat'}`;
+    case 'lean_theorem':
+      return `⊢ ${node.statement || 'True'}`;
+    case 'lean_tactic':
+      return `${node.declKind} ${node.pattern || ''}`;
+    case 'state_machine':
+      return `FSM [${(node.states || []).join(' → ')}] (${(node.transitions || []).length} edges)`;
+    case 'validator':
+      return `Validate ${(node.rules || []).length} rule(s)`;
+    case 'control_template':
+      return `<Template ${node.templateName}> • ${(node.props || []).length} props • ${(node.parts || []).length} parts`;
     case 'state':
       return `init := ${leanLiteral(coerceInitValue(node.initValue, node.leanType), node.leanType)}`;
     case 'collection':
@@ -106,8 +120,10 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       const ratio = computeWcagContrastX10(node.fgHex, node.bgHex);
       return `${node.bgHex}/${node.fgHex} • ${formatContrastRatio(ratio)} ${ratio >= (node.minContrastX10 || 45) ? '✓' : '✗'}`;
     }
-    case 'resource':
-      return `[${(node.locales || []).join(',')}] • ${(node.entries || []).length} keys`;
+    case 'resource': {
+      const tokCount = (node.tokens || []).length;
+      return `[${(node.locales || []).join(',')}] • ${(node.entries || []).length} i18n${tokCount ? ` • ${tokCount} tokens` : ''}`;
+    }
     case 'datasource': {
       const meta = DATA_PROVIDER_META[node.provider];
       const fkCount = (node.schema || []).filter((f) => f.foreignKey?.targetSource).length;
@@ -189,11 +205,51 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `<avatar ${node.sizePx}px> "${node.initials || node.alt}"`;
     case 'divider':
       return node.label ? `── ${node.label} ──` : `── ${node.orientation} ──`;
+    case 'grid':
+      return `<grid ${node.columns} cols • gap ${node.gapPx}px>`;
+    case 'split_view':
+      return `<split ${node.orientation} ${node.ratioPercent}%>`;
+    case 'drawer':
+      return `<drawer ${node.side}> "${node.title}"`;
+    case 'chart':
+      return `<chart ${node.chartType}> "${node.title}"`;
+    case 'stepper':
+      return `steps: ${(node.steps || []).slice(0, 3).join(' → ')}`;
+    case 'breadcrumb':
+      return (node.items || []).join(` ${node.separator || '/'} `);
+    case 'chip_group':
+      return `chips: [${(node.options || []).slice(0, 3).join(', ')}]`;
+    case 'date_picker':
+      return `<input type="${node.mode}"> "${node.label}"`;
+    case 'color_picker':
+      return `<color> "${node.label}" (${(node.presets || []).length} swatches)`;
+    case 'rating':
+      return `★ 0..${node.maxStars} "${node.label}"`;
+    case 'code_block':
+      return `<code ${node.language}> "${node.title}"`;
+    case 'tree_view':
+      return `<tree> "${node.title}" (${(node.items || []).length} nodes)`;
+    case 'templated_control':
+      return `<${node.templateName || 'Template'}> • ${Object.keys(node.propValues || {}).length} bindings`;
   }
 }
 
 function getNodeHeaderType(node: GraphNode): string {
   switch (node.kind) {
+    case 'lean_type':
+      return node.declKind;
+    case 'lean_def':
+      return node.returnType || 'def';
+    case 'lean_theorem':
+      return node.declKind;
+    case 'lean_tactic':
+      return node.declKind;
+    case 'state_machine':
+      return 'FSM';
+    case 'validator':
+      return 'Valid';
+    case 'control_template':
+      return 'Template';
     case 'state':
     case 'computed':
     case 'portal_out':
@@ -274,11 +330,39 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'Avtr';
     case 'divider':
       return 'HR';
+    case 'grid':
+      return 'Grid';
+    case 'split_view':
+      return 'Split';
+    case 'drawer':
+      return 'Drawer';
+    case 'chart':
+      return node.chartType;
+    case 'stepper':
+      return 'Steps';
+    case 'breadcrumb':
+      return 'Path';
+    case 'chip_group':
+      return 'Chips';
+    case 'date_picker':
+      return 'Date';
+    case 'color_picker':
+      return 'Color';
+    case 'rating':
+      return '★';
+    case 'code_block':
+      return node.language;
+    case 'tree_view':
+      return 'Tree';
+    case 'templated_control':
+      return 'Tpl';
   }
 }
 
 function getNodeMinimapColor(node: GraphNode): string {
   if (node.kind === 'group') return node.color || '#3b82f6';
+  if (node.category === 'lean') return '#6366f1';
+  if (node.kind === 'control_template' || node.kind === 'templated_control') return '#d946ef';
   if (node.category === 'view') return '#06b6d4';
   switch (node.kind) {
     case 'state':
@@ -319,7 +403,8 @@ function isLogicEditable(node: GraphNode): boolean {
     node.kind === 'predicate' ||
     node.kind === 'invariant' ||
     node.kind === 'action' ||
-    node.kind === 'proof_rule'
+    node.kind === 'proof_rule' ||
+    node.kind === 'lean_theorem'
   );
 }
 

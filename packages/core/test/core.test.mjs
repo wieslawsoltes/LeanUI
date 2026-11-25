@@ -7,6 +7,7 @@ import {
   NODE_CARD_WIDTH,
   PRESETS,
   PRESET_LIST,
+  advanceStateMachine,
   alignNodes,
   applyActionToState,
   applyLayoutMode,
@@ -28,6 +29,8 @@ import {
   exprToLogicGraph,
   extractModuleExports,
   extractSelectionToSubProgram,
+  extractTemplatePropRefs,
+  extractTemplateResourceKeys,
   fetchDataSourceRows,
   findBestAutoConnect,
   findWireInsertPlan,
@@ -35,18 +38,22 @@ import {
   generateLargeScaleSolution,
   getAllModules,
   getCollectionSchemas,
+  getLeanDefFunctions,
   getNodePorts,
   getResourceMissingLocales,
   healBypassNode,
   insertDataSourceRecord,
   instantiateTemplate,
+  interpolateTemplateString,
   isPortCompatible,
   logicGraphToExpr,
+  logicGraphToTactics,
   parseCsvText,
   parseLocalDataFile,
   pasteClipboard,
   polylineHitsObstacle,
   resolveEffectiveSource,
+  resolveResourceToken,
   resolveResourceValue,
   routeGraphEdges,
   serializeToCsv,
@@ -54,6 +61,7 @@ import {
   spliceNodeOnEdge,
   spliceRerouteOnEdge,
   splitEdgeWithPortals,
+  tacticsToLogicGraph,
   unwrapFirestoreDocument,
   validateForeignKeys
 } from '../dist/index.js';
@@ -591,4 +599,116 @@ test('Obstacle-avoiding wire router routes around nodes across Ortho, Bezier & S
     assert.equal(res.size, edgeInputs.length, `All edges routed for ${preset.title}`);
     assert.ok(dt < 120, `Routing ${preset.title} should stay fast (${dt.toFixed(1)}ms)`);
   }
+});
+
+test('Lean 4 def app-interop, expanded ExprEngine, visual tactic graph round-trip, FSM/Validator & ControlTemplates', () => {
+  // 1. Expanded ExprEngine operators & stdlib functions
+  const env = {
+    x: 6,
+    y: 9,
+    msg: '  LeanUI Studio  ',
+    scores: [
+      { name: 'a', v: 10 },
+      { name: 'b', v: 20 },
+      { name: 'c', v: 30 }
+    ]
+  };
+  const schemas = { scores: { itemName: 'Row', fields: { name: 'String', v: 'Nat' } } };
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('2 ** 5'), env, schemas), 32);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('false => false'), env, schemas), true);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('true => false'), env, schemas), false);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('gcd(18, 24)'), env, schemas), 6);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('isEven(x) && isOdd(y)'), env, schemas), true);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('between(x, 1, 10)'), env, schemas), true);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('toUpper(trim(msg))'), env, schemas), 'LEANUI STUDIO');
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('contains(msg, "LeanUI")'), env, schemas), true);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('scores.avg(v)'), env, schemas), 20);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('scores.minOf(v)'), env, schemas), 10);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('scores.maxOf(v)'), env, schemas), 30);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('scores.any(v >= 25)'), env, schemas), true);
+  assert.equal(ExprEngine.evaluate(ExprEngine.parse('scores.all(v >= 10)'), env, schemas), true);
+
+  // 2. Lean 4 pure `lean_def` functions execute directly inside App Expressions & Actions
+  const wb = structuredClone(PRESETS.lean_workbench);
+  const customFuncs = getLeanDefFunctions(wb.nodes);
+  assert.ok(customFuncs.tierLimit && customFuncs.safeConsume);
+  const initState = computeInitialStateMap(wb);
+  const env0 = evaluateFullEnv(wb, initState);
+  assert.equal(env0.activeCap, 50); // tier = 1 -> tierLimit(1) = 50
+  assert.equal(env0.remaining, 50);
+  const consumeAct = wb.nodes.find((n) => n.id === 'act_consume');
+  const nextState = applyActionToState(wb, consumeAct, initState);
+  assert.equal(nextState.used, 10);
+  const env1 = evaluateFullEnv(wb, nextState);
+  assert.equal(env1.remaining, 40);
+
+  // 3. Bidirectional Visual Tactic Proof Builder round-trip
+  const tacticText = 'intro x\nsimp only [safeConsume]\nsplit <;> omega';
+  const tGraph = tacticsToLogicGraph(tacticText);
+  assert.ok(tGraph.nodes.length >= 3);
+  assert.ok(tGraph.nodes.some((n) => n.kind.startsWith('tactic_')));
+  const rebuilt = logicGraphToTactics(tGraph);
+  assert.ok(rebuilt.includes('intro x'));
+  assert.ok(rebuilt.includes('simp'));
+  assert.ok(rebuilt.includes('omega'));
+
+  // 4. StateMachineNode + ValidatorNode runtime evaluation
+  const fsmGraph = {
+    title: 'FsmTest',
+    nodes: [
+      { id: 'st_ok', category: 'viewmodel', kind: 'state', name: 'approved', leanType: 'Bool', initValue: 'true', x: 0, y: 0 },
+      {
+        id: 'fsm_order',
+        category: 'viewmodel',
+        kind: 'state_machine',
+        name: 'orderFsm',
+        states: ['draft', 'submitted', 'shipped'],
+        initialState: 'draft',
+        terminalStates: ['shipped'],
+        transitions: [
+          { from: 'draft', event: 'submit', to: 'submitted', guardExpr: 'approved' },
+          { from: 'submitted', event: 'ship', to: 'shipped' }
+        ],
+        x: 200,
+        y: 0
+      },
+      {
+        id: 'val_check',
+        category: 'viewmodel',
+        kind: 'validator',
+        name: 'orderValidator',
+        rules: [
+          { id: 'r1', label: 'Must be approved', expr: 'approved', errorMessage: 'Approval required' }
+        ],
+        x: 400,
+        y: 0
+      }
+    ],
+    edges: []
+  };
+  let fsmState = computeInitialStateMap(fsmGraph);
+  assert.equal(evaluateFullEnv(fsmGraph, fsmState).orderValidator, true);
+  fsmState = advanceStateMachine(fsmGraph, 'fsm_order', fsmState, 'submit');
+  assert.equal(fsmState.orderFsm, 'submitted');
+  fsmState = advanceStateMachine(fsmGraph, 'fsm_order', fsmState, 'ship');
+  assert.equal(fsmState.orderFsm, 'shipped');
+  assert.equal(fsmState.orderFsm_done, true);
+
+  // 5. Resource Dictionary tokens (Light/Dark + i18n) & ControlTemplate interpolation
+  const tk = structuredClone(PRESETS.templated_kit);
+  const bundle = tk.nodes.find((n) => n.id === 'res_tokens');
+  const metricTpl = tk.nodes.find((n) => n.id === 'tpl_metric');
+  assert.equal(resolveResourceToken(bundle, 'surfaceBg', { darkMode: false }), '#f8fafc');
+  assert.equal(resolveResourceToken(bundle, 'surfaceBg', { darkMode: true }), '#161b26');
+  assert.equal(resolveResourceToken(bundle, 'brandTitle', { locale: 'de' }), 'Vorlagen-Baukasten');
+  assert.deepEqual(extractTemplatePropRefs(metricTpl).sort(), ['accent', 'badge', 'subtitle', 'title']);
+  assert.ok(extractTemplateResourceKeys(metricTpl).includes('brandAccent'));
+  const resolvedTitle = interpolateTemplateString('{tpl:title}', {
+    template: metricTpl,
+    propValues: { title: '{res:brandTitle}' },
+    resourceBundle: bundle,
+    locale: 'de',
+    darkMode: true
+  });
+  assert.equal(resolvedTitle, 'Vorlagen-Baukasten');
 });

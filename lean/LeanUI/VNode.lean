@@ -33,6 +33,19 @@ inductive VNode (S A : Type) where
   | badge       (label : String) (variant : String)
   | avatar      (src : String) (initials : String) (alt : String) (sizePx : Nat)
   | divider     (label : String) (orientation : String)
+  | grid        (columns : Nat) (gapPx : Nat) (children : List (VNode S A))
+  | splitView   (orientation : String) (ratioPercent : Nat) (children : List (VNode S A))
+  | drawer      (title : String) (side : String) (isOpen : S → Bool) (children : List (VNode S A))
+  | chart       (chartType : String) (title : String) (values : S → List (String × Nat))
+  | stepper     (steps : List String) (active : S → Nat)
+  | breadcrumb  (items : List String) (separator : String)
+  | chipGroup   (label : String) (options : List String) (value : S → String) (onChange : String → Option A)
+  | datePicker  (label : String) (mode : String) (value : S → String) (onChange : String → Option A)
+  | colorPicker (label : String) (value : S → String) (onChange : String → Option A)
+  | rating      (label : String) (maxStars : Nat) (value : S → Nat) (onChange : Nat → Option A)
+  | codeBlock   (title : String) (language : String) (code : S → String)
+  | treeView    (title : String) (labels : List String)
+  | templatedControl (templateName : String) (ariaLabel : String) (disabled : S → Bool) (onClick : Option A) (children : List (VNode S A))
   | subprogram  (name : String)
 
 inductive ReactiveVNode where
@@ -60,6 +73,19 @@ inductive ReactiveVNode where
   | badge       (label : String) (variant : String) (bindKey : Option String)
   | avatar      (src : String) (initials : String) (alt : String) (sizePx : Nat)
   | divider     (label : String) (orientation : String)
+  | grid        (columns : Nat) (gapPx : Nat) (children : List ReactiveVNode)
+  | splitView   (orientation : String) (ratioPercent : Nat) (children : List ReactiveVNode)
+  | drawer      (title : String) (side : String) (openKey : Option String) (children : List ReactiveVNode)
+  | chart       (chartType : String) (title : String) (itemsKey : Option String)
+  | stepper     (steps : List String) (activeKey : Option String)
+  | breadcrumb  (items : List String) (separator : String)
+  | chipGroup   (label : String) (options : List String) (bindState : Option String)
+  | datePicker  (label : String) (mode : String) (bindState : Option String)
+  | colorPicker (label : String) (bindState : Option String)
+  | rating      (label : String) (maxStars : Nat) (bindState : Option String)
+  | codeBlock   (title : String) (language : String) (staticCode : String) (bindKey : Option String)
+  | treeView    (title : String) (labels : List String)
+  | templatedControl (templateName : String) (ariaLabel : String) (actionName : Option String) (children : List ReactiveVNode)
   | subprogram  (name : String)
   deriving Repr, BEq
 
@@ -148,5 +174,26 @@ def DataQuerySpec.isValid (q : DataQuerySpec) : Bool :=
 
 abbrev DataQueriesValid (queries : List DataQuerySpec) : Prop :=
   queries.all DataQuerySpec.isValid = true
+
+/-! ## Formally Verified Templated Controls & Resource Bindings -/
+
+structure ControlTemplateSpec where
+  name             : String
+  targetKind       : String
+  declaredProps    : List String
+  usedProps        : List String
+  availableResKeys : List String
+  usedResKeys      : List String
+  partCount        : Nat
+  deriving Repr, BEq
+
+def ControlTemplateSpec.isValid (t : ControlTemplateSpec) : Bool :=
+  nonEmptyStr t.name &&
+  t.partCount > 0 &&
+  t.usedProps.all (fun p => t.declaredProps.any (fun d => d == p)) &&
+  t.usedResKeys.all (fun k => t.availableResKeys.any (fun a => a == k))
+
+abbrev ControlTemplatesValid (templates : List ControlTemplateSpec) : Prop :=
+  templates.all ControlTemplateSpec.isValid = true
 
 end LeanUI

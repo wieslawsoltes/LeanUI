@@ -1,48 +1,81 @@
 export type LeanType = 'Nat' | 'Int' | 'String' | 'Bool';
 export type InferredType = LeanType | 'List' | 'Unknown';
-export type PortType = LeanType | 'List' | 'Effect' | 'Event' | 'VNode' | 'AnyValue' | 'Display' | 'Style' | 'Resource';
+export type PortType =
+  | LeanType
+  | 'List'
+  | 'Effect'
+  | 'Event'
+  | 'VNode'
+  | 'AnyValue'
+  | 'Display'
+  | 'Style'
+  | 'Resource'
+  | 'Template'
+  | 'LeanDecl';
 
-export type NodeCategory = 'viewmodel' | 'view' | 'organization' | 'design' | 'data';
+export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data';
+export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
 export type ViewModelNodeKind =
   | 'state'
   | 'collection'
   | 'computed'
   | 'predicate'
   | 'action'
+  | 'state_machine'
+  | 'validator'
   | 'invariant'
   | 'proof_rule'
   | 'effect'
   | 'subprogram'
   | 'module_ref';
 export type DataNodeKind = 'datasource' | 'data_query';
-export type DesignNodeKind = 'style' | 'resource';
+export type DesignNodeKind = 'style' | 'resource' | 'control_template';
 export type ViewNodeKind =
   | 'container'
+  | 'grid'
+  | 'split_view'
   | 'scroll'
   | 'card'
   | 'modal'
+  | 'drawer'
   | 'accordion'
   | 'conditional'
   | 'tabs'
   | 'text'
   | 'stat'
+  | 'chart'
+  | 'code_block'
   | 'image'
   | 'input'
   | 'slider'
+  | 'date_picker'
+  | 'color_picker'
+  | 'rating'
+  | 'chip_group'
   | 'textarea'
   | 'select'
   | 'toggle'
   | 'button'
   | 'progress'
+  | 'stepper'
+  | 'breadcrumb'
   | 'alert'
   | 'list'
   | 'table'
+  | 'tree_view'
   | 'navbar'
   | 'badge'
   | 'avatar'
-  | 'divider';
+  | 'divider'
+  | 'templated_control';
 export type OrganizationNodeKind = 'group' | 'reroute' | 'portal_out' | 'portal_in';
-export type NodeKind = ViewModelNodeKind | DataNodeKind | DesignNodeKind | ViewNodeKind | OrganizationNodeKind;
+export type NodeKind =
+  | LeanNodeKind
+  | ViewModelNodeKind
+  | DataNodeKind
+  | DesignNodeKind
+  | ViewNodeKind
+  | OrganizationNodeKind;
 
 export type DataSourceProvider =
   | 'rest'
@@ -107,20 +140,25 @@ export type RuntimeRecord = Record<string, RuntimePrimitive>;
 export type RuntimeValue = RuntimePrimitive | RuntimeRecord[];
 export type RuntimeStateMap = Record<string, RuntimeValue>;
 
-/* Visual Logic & Predicate Sub-Graph IR */
+/* Visual Logic, Expression & Lean 4 Tactic Proof Sub-Graph IR */
 export type LogicNodeKind =
   | 'ref'
   | 'literal'
+  | 'leanCall'
   | 'add'
   | 'sub'
   | 'mul'
   | 'div'
   | 'mod'
+  | 'pow'
   | 'concat'
   | 'min'
   | 'max'
   | 'abs'
   | 'clamp'
+  | 'gcd'
+  | 'isEven'
+  | 'between'
   | 'eq'
   | 'ne'
   | 'lt'
@@ -130,14 +168,48 @@ export type LogicNodeKind =
   | 'and'
   | 'or'
   | 'not'
+  | 'implies'
+  | 'iff'
+  | 'xor'
   | 'ite'
+  | 'coalesce'
   | 'strLen'
+  | 'strContains'
+  | 'strStartsWith'
+  | 'strEndsWith'
+  | 'strUpper'
+  | 'strLower'
+  | 'strTrim'
+  | 'strReplace'
+  | 'strSlice'
   | 'listLen'
   | 'listCount'
   | 'listSum'
+  | 'listAvg'
+  | 'listAny'
+  | 'listAll'
+  | 'listMin'
+  | 'listMax'
   | 'listPush'
   | 'listPop'
+  | 'listRemoveAt'
+  | 'listTake'
+  | 'listReverse'
   | 'listClear'
+  | 'tactic_intro'
+  | 'tactic_simp'
+  | 'tactic_omega'
+  | 'tactic_decide'
+  | 'tactic_cases'
+  | 'tactic_induction'
+  | 'tactic_rw'
+  | 'tactic_have'
+  | 'tactic_apply'
+  | 'tactic_exact'
+  | 'tactic_constructor'
+  | 'tactic_rfl'
+  | 'tactic_custom'
+  | 'tactic_qed'
   | 'output'
   | 'assign';
 
@@ -151,6 +223,8 @@ export interface LogicGraphNode {
   literalType?: LeanType;
   literalValue?: string;
   extraArgs?: number;
+  /** For `leanCall` (Lean def name) or `tactic_*` (tactic arguments/expression). */
+  tacticArg?: string;
 }
 
 export interface LogicGraphEdge {
@@ -239,6 +313,16 @@ export interface ResourceEntry {
   altText?: string;
 }
 
+export type ResourceTokenKind = 'color' | 'length' | 'font' | 'radius' | 'shadow' | 'string' | 'number';
+
+export interface ResourceToken {
+  key: string;
+  kind: ResourceTokenKind;
+  value: string;
+  darkValue?: string;
+  description?: string;
+}
+
 export interface StyleTokenNode extends BaseNode {
   category: 'design';
   kind: 'style';
@@ -258,6 +342,152 @@ export interface ResourceBundleNode extends BaseNode {
   kind: 'resource';
   locales: string[];
   entries: ResourceEntry[];
+  /** Optional typed Design & Theme Resource Dictionary tokens usable via `{res:key}` in Control Templates & Views. */
+  tokens?: ResourceToken[];
+}
+
+/* Templated Control Blueprint (`ControlTemplate` with TemplateBinding, Resources & Visual State Triggers) */
+export type TemplatePropType = 'String' | 'Nat' | 'Bool' | 'Color';
+
+export interface TemplatePropDef {
+  name: string;
+  propType: TemplatePropType;
+  defaultValue: string;
+}
+
+export type ControlTemplatePartKind =
+  | 'border'
+  | 'stack'
+  | 'row'
+  | 'text'
+  | 'badge'
+  | 'icon'
+  | 'progress'
+  | 'button'
+  | 'content_presenter'
+  | 'divider';
+
+export interface ControlTemplatePart {
+  id: string;
+  kind: ControlTemplatePartKind;
+  /** Supports `{tpl:propName}`, `{res:tokenKey}`, and `{stateField}` interpolation! */
+  text?: string;
+  bg?: string;
+  fg?: string;
+  border?: string;
+  radius?: string;
+  padding?: string;
+  fontSize?: string;
+  valueExpr?: string;
+  visibleProp?: string;
+}
+
+export interface ControlTemplateStateTrigger {
+  state: 'hover' | 'active' | 'disabled' | 'checked';
+  bg?: string;
+  fg?: string;
+  border?: string;
+  opacity?: number;
+}
+
+export interface ControlTemplateNode extends BaseNode {
+  category: 'design';
+  kind: 'control_template';
+  templateName: string;
+  targetKind: 'custom' | 'button' | 'card' | 'stat' | 'badge' | 'banner';
+  description?: string;
+  props: TemplatePropDef[];
+  parts: ControlTemplatePart[];
+  stateTriggers?: ControlTemplateStateTrigger[];
+}
+
+/* Full Lean 4 Proof Language Layer (Inductive/Structure/Class, Pure Defs, Theorems/Tactics, Macros) */
+export type LeanTypeDeclKind = 'inductive' | 'structure' | 'abbrev' | 'class';
+export type LeanDefDeclKind = 'def' | 'partial_def' | 'noncomputable_def' | 'instance' | 'opaque';
+export type LeanTheoremDeclKind = 'theorem' | 'lemma' | 'example' | 'axiom';
+export type LeanTacticDeclKind = 'macro' | 'syntax' | 'notation' | 'simp_attr';
+
+export interface LeanTypeNode extends BaseNode {
+  category: 'lean';
+  kind: 'lean_type';
+  declKind: LeanTypeDeclKind;
+  typeParams: string;
+  body: string;
+  derivingList: string;
+  namespaceName?: string;
+  docComment?: string;
+}
+
+export interface LeanDefParam {
+  name: string;
+  type: string;
+}
+
+export interface LeanDefNode extends BaseNode {
+  category: 'lean';
+  kind: 'lean_def';
+  declKind: LeanDefDeclKind;
+  params: string;
+  returnType: string;
+  body: string;
+  terminationBy?: string;
+  attributes?: string;
+  /** Optional ExprEngine-compatible expression for live JS app execution (if omitted, simple Lean bodies auto-evaluate). */
+  appExpr?: string;
+  docComment?: string;
+}
+
+export interface LeanTheoremNode extends BaseNode {
+  category: 'lean';
+  kind: 'lean_theorem';
+  declKind: LeanTheoremDeclKind;
+  params: string;
+  statement: string;
+  proofMode: 'tactic' | 'term';
+  tactics: string;
+  openNamespaces?: string;
+  attributes?: string;
+  description?: string;
+  /** Visual tactic pipeline graph editable inside the Visual Logic/Proof Editor (`ƒ`). */
+  logicGraph?: LogicGraph;
+}
+
+export interface LeanTacticNode extends BaseNode {
+  category: 'lean';
+  kind: 'lean_tactic';
+  declKind: LeanTacticDeclKind;
+  pattern: string;
+  expansion: string;
+  description?: string;
+}
+
+/* Extended Complex Logic Nodes on Canvas (FSM & Multi-Rule Validator) */
+export interface StateMachineTransition {
+  from: string;
+  event: string;
+  to: string;
+  guardExpr?: string;
+}
+
+export interface StateMachineNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'state_machine';
+  states: string[];
+  initialState: string;
+  terminalStates?: string[];
+  transitions: StateMachineTransition[];
+}
+
+export interface ValidationRuleItem {
+  label: string;
+  expr: string;
+  message: string;
+}
+
+export interface ValidatorNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'validator';
+  rules: ValidationRuleItem[];
 }
 
 /* Formally Verified Data Sources & Relational Query Layer */
@@ -562,57 +792,195 @@ export interface DividerNode extends BaseNode {
   orientation: 'horizontal' | 'vertical';
 }
 
+/* Expanded Visual Layer UI Elements (12 new widgets + Templated Control instance) */
+export interface GridNode extends BaseNode {
+  category: 'view';
+  kind: 'grid';
+  columns: number;
+  minColWidthPx: number;
+  gapPx: number;
+}
+
+export interface SplitViewNode extends BaseNode {
+  category: 'view';
+  kind: 'split_view';
+  orientation: 'horizontal' | 'vertical';
+  ratioPercent: number;
+}
+
+export interface DrawerNode extends BaseNode {
+  category: 'view';
+  kind: 'drawer';
+  title: string;
+  side: 'left' | 'right' | 'bottom';
+  sizePx: number;
+  closable: boolean;
+}
+
+export type ChartKind = 'bar' | 'line' | 'donut' | 'sparkline';
+
+export interface ChartNode extends BaseNode {
+  category: 'view';
+  kind: 'chart';
+  chartType: ChartKind;
+  title: string;
+  labelField: string;
+  valueField: string;
+  accentHex: string;
+  heightPx: number;
+}
+
+export interface StepperNode extends BaseNode {
+  category: 'view';
+  kind: 'stepper';
+  steps: string[];
+  orientation: 'horizontal' | 'vertical';
+}
+
+export interface BreadcrumbNode extends BaseNode {
+  category: 'view';
+  kind: 'breadcrumb';
+  items: string[];
+  separator: string;
+}
+
+export interface ChipGroupNode extends BaseNode {
+  category: 'view';
+  kind: 'chip_group';
+  label: string;
+  options: string[];
+}
+
+export interface DatePickerNode extends BaseNode {
+  category: 'view';
+  kind: 'date_picker';
+  label: string;
+  mode: 'date' | 'time' | 'datetime-local';
+  minDate?: string;
+  maxDate?: string;
+}
+
+export interface ColorPickerNode extends BaseNode {
+  category: 'view';
+  kind: 'color_picker';
+  label: string;
+  presets: string[];
+  showContrastBadge: boolean;
+}
+
+export interface RatingNode extends BaseNode {
+  category: 'view';
+  kind: 'rating';
+  label: string;
+  maxStars: number;
+  readonly: boolean;
+}
+
+export interface CodeBlockNode extends BaseNode {
+  category: 'view';
+  kind: 'code_block';
+  title: string;
+  language: 'lean4' | 'typescript' | 'json' | 'html';
+  staticCode: string;
+  showLineNumbers: boolean;
+}
+
+export interface TreeItemDef {
+  id: string;
+  label: string;
+  parentId?: string;
+  badge?: string;
+}
+
+export interface TreeViewNode extends BaseNode {
+  category: 'view';
+  kind: 'tree_view';
+  title: string;
+  items: TreeItemDef[];
+}
+
+export interface TemplatedControlNode extends BaseNode {
+  category: 'view';
+  kind: 'templated_control';
+  templateName?: string;
+  propValues: Record<string, string>;
+  ariaLabel?: string;
+}
+
+export type LeanNode = LeanTypeNode | LeanDefNode | LeanTheoremNode | LeanTacticNode;
+
 export type ViewModelNode =
   | StateNode
   | CollectionNode
   | ComputedNode
   | PredicateNode
   | ActionNode
+  | StateMachineNode
+  | ValidatorNode
   | InvariantNode
   | ProofRuleNode
   | EffectNode
   | SubProgramNode
   | ModuleRefNode;
 
-export type DesignNode = StyleTokenNode | ResourceBundleNode;
+export type DesignNode = StyleTokenNode | ResourceBundleNode | ControlTemplateNode;
 export type DataNode = DataSourceNode | DataQueryNode;
 
 export type ViewNode =
   | ContainerNode
+  | GridNode
+  | SplitViewNode
   | ScrollViewNode
   | CardNode
   | ModalNode
+  | DrawerNode
   | AccordionNode
   | ConditionalNode
   | TabsNode
   | TextNode
   | StatNode
+  | ChartNode
+  | CodeBlockNode
   | ImageNode
   | InputNode
   | SliderNode
+  | DatePickerNode
+  | ColorPickerNode
+  | RatingNode
+  | ChipGroupNode
   | TextareaNode
   | SelectNode
   | ToggleNode
   | ButtonNode
   | ProgressNode
+  | StepperNode
+  | BreadcrumbNode
   | AlertNode
   | ListViewNode
   | TableViewNode
+  | TreeViewNode
   | NavbarNode
   | BadgeNode
   | AvatarNode
-  | DividerNode;
+  | DividerNode
+  | TemplatedControlNode;
 
 export type OrganizationNode = GroupNode | RerouteNode | PortalOutNode | PortalInNode;
 
-export type GraphNode = ViewModelNode | DataNode | DesignNode | ViewNode | OrganizationNode;
+export type GraphNode = LeanNode | ViewModelNode | DataNode | DesignNode | ViewNode | OrganizationNode;
 
 export type NodeByKindMap = {
+  lean_type: LeanTypeNode;
+  lean_def: LeanDefNode;
+  lean_theorem: LeanTheoremNode;
+  lean_tactic: LeanTacticNode;
   state: StateNode;
   collection: CollectionNode;
   computed: ComputedNode;
   predicate: PredicateNode;
   action: ActionNode;
+  state_machine: StateMachineNode;
+  validator: ValidatorNode;
   invariant: InvariantNode;
   proof_rule: ProofRuleNode;
   effect: EffectNode;
@@ -622,34 +990,48 @@ export type NodeByKindMap = {
   data_query: DataQueryNode;
   style: StyleTokenNode;
   resource: ResourceBundleNode;
+  control_template: ControlTemplateNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
   portal_in: PortalInNode;
   container: ContainerNode;
+  grid: GridNode;
+  split_view: SplitViewNode;
   scroll: ScrollViewNode;
   card: CardNode;
   modal: ModalNode;
+  drawer: DrawerNode;
   accordion: AccordionNode;
   conditional: ConditionalNode;
   tabs: TabsNode;
   text: TextNode;
   stat: StatNode;
+  chart: ChartNode;
+  code_block: CodeBlockNode;
   image: ImageNode;
   input: InputNode;
   slider: SliderNode;
+  date_picker: DatePickerNode;
+  color_picker: ColorPickerNode;
+  rating: RatingNode;
+  chip_group: ChipGroupNode;
   textarea: TextareaNode;
   select: SelectNode;
   toggle: ToggleNode;
   button: ButtonNode;
   progress: ProgressNode;
+  stepper: StepperNode;
+  breadcrumb: BreadcrumbNode;
   alert: AlertNode;
   list: ListViewNode;
   table: TableViewNode;
+  tree_view: TreeViewNode;
   navbar: NavbarNode;
   badge: BadgeNode;
   avatar: AvatarNode;
   divider: DividerNode;
+  templated_control: TemplatedControlNode;
 };
 
 export interface GraphEdge {
@@ -688,7 +1070,9 @@ export type PresetKey =
   | 'design_system'
   | 'hacker_news'
   | 'access_crm'
-  | 'firebase_board';
+  | 'firebase_board'
+  | 'lean_workbench'
+  | 'templated_kit';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -698,7 +1082,7 @@ export interface PresetDefinition extends SpecGraph {
 export interface TemplateDefinition {
   id: string;
   name: string;
-  category: 'ViewModel' | 'Data & Lists' | 'Forms & Controls' | 'Architecture';
+  category: 'ViewModel' | 'Data & Lists' | 'Forms & Controls' | 'Architecture' | 'Lean 4 Proofs' | 'Design & Templates';
   description: string;
   nodes: GraphNode[];
   edges: GraphEdge[];

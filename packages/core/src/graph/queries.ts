@@ -1,7 +1,8 @@
-import type { CollectionSchemaInfo } from '../expr/types.js';
+import type { CollectionSchemaInfo, LeanDefFunctionInfo } from '../expr/types.js';
 import type {
   GraphEdge,
   GraphNode,
+  LeanDefNode,
   LeanType,
   NodeByKindMap,
   NodeKind,
@@ -71,7 +72,19 @@ export function resolveEffectiveSource(
   return null;
 }
 
-export const CONTAINER_VIEW_KINDS = new Set(['container', 'scroll', 'card', 'modal', 'accordion', 'conditional', 'tabs']);
+export const CONTAINER_VIEW_KINDS = new Set([
+  'container',
+  'grid',
+  'split_view',
+  'scroll',
+  'card',
+  'modal',
+  'drawer',
+  'accordion',
+  'conditional',
+  'tabs',
+  'templated_control'
+]);
 
 export function getRootViews(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Array<ViewNode | SubProgramNode> {
   const hasParent = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
@@ -186,6 +199,78 @@ export function getSymbolTypeMap(nodes: readonly GraphNode[]): Record<string, Le
   });
   getNodesByKind(nodes, 'predicate').forEach((p) => {
     map[p.name] = 'Bool';
+  });
+  getNodesByKind(nodes, 'state_machine').forEach((sm) => {
+    map[sm.name] = 'String';
+    map[`${sm.name}_step`] = 'Nat';
+    map[`${sm.name}_done`] = 'Bool';
+  });
+  getNodesByKind(nodes, 'validator').forEach((v) => {
+    map[v.name] = 'Bool';
+    map[`${v.name}_errors`] = 'Nat';
+    map[`${v.name}_firstError`] = 'String';
+  });
+  return map;
+}
+
+/** Parse Lean 4 parameter binder strings like `(x : Nat) (cap : Nat)` or `(a b : Nat)` into typed params. */
+export function parseLeanDefParams(paramsStr: string): Array<{ name: string; type: LeanType | 'Unknown' }> {
+  const out: Array<{ name: string; type: LeanType | 'Unknown' }> = [];
+  const src = (paramsStr || '').trim();
+  if (!src) return out;
+  const re = /\(([^()]+)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src)) !== null) {
+    const inner = m[1].trim();
+    const colonIdx = inner.indexOf(':');
+    if (colonIdx < 0) continue;
+    const names = inner.slice(0, colonIdx).trim().split(/\s+/).filter(Boolean);
+    const rawType = inner.slice(colonIdx + 1).trim();
+    const mapped: LeanType | 'Unknown' =
+      rawType === 'Nat' || rawType === 'Int' || rawType === 'String' || rawType === 'Bool' ? rawType : 'Unknown';
+    names.forEach((name) => out.push({ name, type: mapped }));
+  }
+  return out;
+}
+
+/** Best-effort conversion of a simple single-expression Lean 4 `def` body to an ExprEngine string when `appExpr` is omitted. */
+export function leanBodyToAppExpr(body: string): string {
+  let s = (body || '').trim();
+  if (!s || s.includes('match ') || s.includes('\n')) return '';
+  s = s
+    .replace(/≤/g, '<=')
+    .replace(/≥/g, '>=')
+    .replace(/≠/g, '!=')
+    .replace(/∧/g, '&&')
+    .replace(/∨/g, '||')
+    .replace(/¬/g, '!')
+    .replace(/\+\+/g, '+')
+    .replace(/\bNat\.min\b/g, 'min')
+    .replace(/\bNat\.max\b/g, 'max');
+  const ite = s.match(/^if\s+(.+?)\s+then\s+(.+?)\s+else\s+(.+)$/);
+  if (ite) {
+    return `(${ite[1]}) ? (${ite[2]}) : (${ite[3]})`;
+  }
+  return s;
+}
+
+/** Collect all executable `lean_def` nodes on the canvas so ExprEngine & Runtime can invoke them directly. */
+export function getLeanDefFunctions(nodes: readonly GraphNode[]): Record<string, LeanDefFunctionInfo> {
+  const map: Record<string, LeanDefFunctionInfo> = {};
+  getNodesByKind(nodes, 'lean_def').forEach((defNode: LeanDefNode) => {
+    const ret: LeanType | 'Unknown' =
+      defNode.returnType === 'Nat' ||
+      defNode.returnType === 'Int' ||
+      defNode.returnType === 'String' ||
+      defNode.returnType === 'Bool'
+        ? defNode.returnType
+        : 'Unknown';
+    map[defNode.name] = {
+      name: defNode.name,
+      params: parseLeanDefParams(defNode.params),
+      returnType: ret,
+      appExpr: (defNode.appExpr || '').trim() || leanBodyToAppExpr(defNode.body)
+    };
   });
   return map;
 }

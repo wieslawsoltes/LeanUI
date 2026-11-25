@@ -1,40 +1,53 @@
-# 02 · Graph Editor & All 42 Node Kinds
+# 02 · Graph Editor & All 62 Node Kinds
 
-The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a 2D minimap, multi-selection operations, visual logic editors, groups, and nested sub-programs.
+The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a 2D minimap, multi-selection operations, visual logic & Lean 4 tactic proof editors, groups, and nested sub-programs.
 
 ---
 
-## Complete Catalog of 42 Node Kinds
+## Complete Catalog of 62 Node Kinds
 
-### 1. ViewModel & Formal Proof Layer (Lean 4) — 9 Kinds
+### 1. Full Lean 4 Proof Language Layer — 4 Kinds
+
+| Kind | Category | Purpose | Key Ports |
+| :--- | :--- | :--- | :--- |
+| `lean_type` | Lean 4 | Author full Lean 4 algebraic types (`inductive`, `structure`, `abbrev`, `class`) with type parameters and `deriving` clauses. | In: `uses` · Out: `decl` |
+| `lean_def` | Lean 4 | Pure Lean 4 functions (`def`, `partial def`, `noncomputable def`, `instance`, `opaque`) with optional `@[simp]` & `termination_by`. **Directly callable from both Lean theorems AND App Computed/Predicate/Action expressions!** | In: `uses` · Out: `decl`, `val` |
+| `lean_theorem` | Lean 4 | Standalone or app-coupled Lean 4 proofs (`theorem`, `lemma`, `example`, `axiom`) in `tactic` or `term` mode. Double-click or click `ƒ` to open the **Visual Tactic Proof Builder**. | In: `uses` · Out: `decl` |
+| `lean_tactic` | Lean 4 | Custom Lean 4 `macro`, `syntax`, `notation`, and `@[simp]` declarations usable inside theorem tactic proofs. | In: `uses` · Out: `decl` |
+
+### 2. ViewModel, Complex Logic & Formal Proof Layer (Lean 4) — 11 Kinds
 
 | Kind | Category | Purpose | Key Ports |
 | :--- | :--- | :--- | :--- |
 | `state` | ViewModel | Typed reactive state field (`Nat`, `Int`, `String`, `Bool`) with `initState`. | In: `mutate` · Out: `val` |
-| `collection` | ViewModel | Typed record list (`List Row`) with schema columns, initial rows, and `.length`/`.count`/`.sum`/`push`/`pop`/`clear` ops. | In: `mutate` · Out: `items` |
-| `computed` | ViewModel | Pure derived property (`def ViewModel.<name>`) evaluated from state & other computeds. Double-click for Visual Logic Editor. | In: `in` · Out: `val` |
+| `collection` | ViewModel | Typed record list (`List Row`) with schema columns, initial rows, and `.length`/`.count`/`.sum`/`.avg`/`.any`/`.all`/`.minOf`/`.maxOf`/`push`/`pop`/`take`/`drop`/`reverse`/`clear` ops. | In: `mutate` · Out: `items` |
+| `computed` | ViewModel | Pure derived property (`def ViewModel.<name>`) evaluated from state, other computeds, and canvas `lean_def` functions. Double-click for Visual Logic Editor. | In: `in` · Out: `val` |
 | `predicate` | ViewModel | Boolean guard / condition (`Bool`) used for button disabling, conditional gates, and filters. Double-click for Visual Logic Editor. | In: `in` · Out: `bool` |
-| `action` | ViewModel | Pure state reducer branch (`inductive Action` + `def update`) with guarded assignments. Double-click for Visual Logic Editor. | In: `trigger`, `guard` · Out: `effect` |
+| `action` | ViewModel | Pure state reducer branch (`inductive Action` + `def update`) with guarded assignments and direct `lean_def` calls. Double-click for Visual Logic Editor. | In: `trigger`, `guard` · Out: `effect` |
+| `state_machine` | ViewModel | Verified Finite State Machine (FSM) with named `states`, `initialState`, `terminalStates`, and guarded `transitions` (`from`, `event`, `to`, `guardExpr`). | In: `trigger` · Out: `state`, `step`, `done` |
+| `validator` | ViewModel | Multi-rule validation pipeline evaluating ordered boolean rules (`rules[]`) into aggregate validity (`valid`), error count (`errorCount`), and first failure message (`firstError`). | In: `in` · Out: `valid`, `errorCount`, `firstError` |
 | `invariant` | Formal Proof | Safety invariant (`def Invariant`) proved over `initState` and every reachable transition. Double-click for Visual Logic Editor. | In: `check` |
 | `proof_rule` | Formal Proof | User-defined formal theorem (`HoareTriple`, `ViewConstraint`, or `ReachableGoal`) compiled directly to Lean 4 `theorem rule_*`. | In: `check`, `action` |
 | `effect` | ViewModel | Declarative side-effect descriptor (`log`, `toast`, `http`, `storage`, `navigate`) separated cleanly from pure reducer logic. | In: `trigger` |
 | `subprogram` | Modular | Encapsulated nested MVU sub-graph with its own state, actions, views, and drill-down breadcrumbs. Double-click to enter. | In: `parent` · Out: `val` |
 
-### 2. Formally Verified Data Sources & Relational Queries — 2 Kinds
+### 3. Formally Verified Data Sources & Relational Queries — 2 Kinds
 
 | Kind | Category | Purpose | Key Ports |
 | :--- | :--- | :--- | :--- |
 | `datasource` | Data | Typed external or local data connector across **9 providers**: **Online** (`hacker_news` live HN Firebase API, `rest`, `graphql`, `websocket`), **Firebase Realtime** (`firebase_rtdb`, `firestore` with live REST or local multi-tab `BroadcastChannel` sync + declarative security rules), **MS Access / Relational DB** (`ms_access`, `sql_db` with Autonumber PK, Foreign Keys, inline Auto-Form with FK lookup dropdowns), and **Local Files** (`local_file` CSV/TSV/JSON/NDJSON browser upload & export). Verified by `DATA001`–`DATA004` and Lean 4 `data_sources_valid` + `foreign_keys_valid`. | In: `refresh`, `param`, `mutate` · Out: `rows`, `count`, `loading`, `error` |
 | `data_query` | Data | MS Access / SQL / Firestore declarative query pipeline supporting `INNER`/`LEFT JOIN` across sibling tables, reactive `WHERE` expressions, substring `searchField`, `ORDER BY`, `LIMIT`, and numeric `sum`/`count` aggregates. Verified by `DATA005` and Lean 4 `data_queries_valid`. | In: `source`, `joinWith`, `filterVal` · Out: `rows`, `count`, `sum` |
 
-### 3. Verified Design System & Resources — 2 Kinds
+### 4. Verified Design System, Resource Dictionaries & Templated Controls — 4 Kinds
 
 | Kind | Category | Purpose | Key Ports |
 | :--- | :--- | :--- | :--- |
 | `style` | Design | Named visual style token (`tokenName`, `bgHex`, `fgHex`, `borderHex`, `fontSizePx`, `radiusPx`, `paddingPx`) formally checked for **WCAG AA contrast** (`≥ 4.5:1` or custom `minContrastX10`). | Out: `style` |
-| `resource` | i18n | Multi-locale translation & asset bundle (`locales[]`, `entries[]`) formally verified for **100% locale coverage** across all keys. | Out: `res` |
+| `resource` | Design / i18n | Typed **Resource Dictionary** (`tokens[]` with Light `value` + optional `darkValue` for colors, radii, fonts, lengths) AND multi-locale i18n bundle (`locales[]`, `entries[]`) usable via `{res:key}` in Control Templates and Views. Verified for 100% locale coverage. | Out: `res` |
+| `control_template` | Design | Avalonia/WPF-style reusable control blueprint defining typed `props[]` (`{tpl:propName}`), visual `parts[]` (`border`, `stack`, `row`, `text`, `badge`, `icon`, `progress`, `button`, `divider`, **`content_presenter`**), `{res:token}` resource bindings, and `stateTriggers[]` (`:hover`, `:active`, `:disabled`, `:checked`). Verified by `TPL001`–`TPL003` and Lean 4 `control_templates_valid`. | In: `res` · Out: `template` |
+| `templated_control` | View | Instantiates a wired `control_template` with `propValues`, optional `res` dictionary override, `data` & `disabled` bindings, `onClick` action/FSM dispatch, and child View projection into the template's `ContentPresenter` slot. Verified by `TPL004`. | In: `parent`, `template`, `res`, `style`, `data`, `disabled` · Out: `children`, `onClick` |
 
-### 3. Large-Scale Routing & Cross-Module Composition — 5 Kinds
+### 5. Large-Scale Routing & Cross-Module Composition — 5 Kinds
 
 | Kind | Category | Purpose | Key Ports |
 | :--- | :--- | :--- | :--- |
@@ -78,15 +91,31 @@ The **Graph Editor (`◈ Graph`)** is a high-performance visual specification ca
 | `avatar` | Circular user avatar (image `src` or monogram `initials` + `sizePx`). | In: `parent`, `res` |
 | `divider` | Horizontal separator rule with optional centered label. | In: `parent` |
 
+### 7. Expanded Visual UI Elements — 12 Kinds
+
+| Kind | Purpose | Key Ports |
+| :--- | :--- | :--- |
+| `grid` | Responsive CSS Grid layout container (`columns`, `minColWidthPx`, `gapPx`) verified by `VIEW006`. | In: `parent`, `style` · Out: `children` |
+| `split_view` | Two-pane horizontal or vertical resizable split layout (`orientation`, `ratioPercent`). | In: `parent`, `style` · Out: `children` |
+| `drawer` | Slide-out drawer panel (`left`, `right`, `bottom`) toggled reactively via boolean `open` binding. | In: `parent`, `open`, `style` · Out: `children` |
+| `chart` | Pure inline SVG data visualization (`bar`, `line`, `donut`, `sparkline`) bound to any `collection`, `datasource`, or `data_query` (`items`, `labelField`, `valueField`, `accentHex`, `heightPx`). Verified by `VIEW007`. | In: `parent`, `items`, `style` |
+| `stepper` | Multi-step progress wizard (`steps[]`, `horizontal`/`vertical`) driven reactively by `step : Nat`. Verified by `VIEW008`. | In: `parent`, `step`, `style` |
+| `breadcrumb` | Hierarchical breadcrumb navigation trail (`items[]`, `separator`). | In: `parent`, `style` |
+| `chip_group` | Interactive selectable pill/chip group (`options[]`) with two-way `String` state binding. Verified by `VIEW011`. | In: `parent`, `value`, `style` |
+| `date_picker` | Native `date` / `time` / `datetime-local` picker with optional `minDate`/`maxDate` bounds and two-way `String` binding. | In: `parent`, `value`, `style` |
+| `color_picker` | Native color swatch picker with preset swatches, hex readout, live WCAG contrast badge, and two-way `String` binding. Verified by `VIEW010`. | In: `parent`, `value`, `style` |
+| `rating` | Accessible interactive star rating control (`maxStars`, `readonly`) with two-way bounded `Nat` binding. Verified by `VIEW009`. | In: `parent`, `value`, `style` |
+| `code_block` | Syntax-highlighted code viewer (`lean4`, `typescript`, `html`, `json`) with optional line numbers and reactive `text` binding. | In: `parent`, `text`, `style` |
+| `tree_view` | Collapsible hierarchical tree view (`items[]` with `parentId` and optional count/type `badge`). | In: `parent`, `style` |
+
 ---
 
-## Visual Logic & Predicate Node Editor (`ƒ`)
+## Visual Logic & Lean 4 Tactic Proof Editor (`ƒ`)
 
-Every logic-bearing node (`computed`, `predicate`, `action`, `invariant`, `proof_rule`) has a built-in **Visual Logic Node Editor**:
+Every logic-bearing node (`computed`, `predicate`, `action`, `invariant`, `proof_rule`, and **`lean_theorem`**) has a built-in **Visual Logic & Tactic Proof Editor (`ƒ`)**:
 
-- **Open it** by double-clicking the node on the Canvas, clicking the `ƒ` chip on the node header, clicking `ƒ` in the Proofs panel, or clicking **Open Visual Logic Editor** in the Inspector.
-- **Bidirectional Sync**: Existing expressions are automatically parsed into a visual DAG of State/Literal/Operator/Condition/Collection/Assignment nodes; wiring changes regenerate both the live expression AND its **Lean 4** translation in real time in the dialog footer.
-- **Click Apply** to write the verified expression back to the parent node.
+- **Expression & Action Mode (`49` Logic Kinds)**: Covers Arithmetic (`+`, `-`, `*`, `/`, `%`, `**`, `min`, `max`, `abs`, `clamp`, `gcd`, `isEven`, `isOdd`, `between`, `lerp`), Comparisons, Boolean Logic (`&&`, `||`, `!`, `=>`, `iff`, `xor`, `??`), Strings (`length`, `contains`, `startsWith`, `toUpper`, `toLower`, `trim`, `replace`, `slice`, `concat`), Collections (`length`, `count`, `sum`, `avg`, `any`, `all`, `minOf`, `maxOf`, `push`, `pop`, `take`, `drop`, `reverse`), AND clickable **`λ lean_def` Call** nodes invoking user-authored Lean 4 functions on the canvas!
+- **Visual Lean 4 Tactic Proof Mode (`lean_theorem`)**: Double-click any `lean_theorem` node (or click `ƒ`) to visually chain Lean 4 tactics (`intro`, `simp`, `rw`, `cases`, `induction`, `split`, `apply`, `exact`, `have`, `omega`, `decide`, `rfl`, `constructor`, `linarith`, `aesop`, `custom`) with live Lean 4 theorem code preview and bidirectional sync (`tacticsToLogicGraph` ↔ `logicGraphToTactics`).
 
 ---
 

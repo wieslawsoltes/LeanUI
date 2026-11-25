@@ -59,6 +59,22 @@ export function tokenize(input: string): Token[] {
       continue;
     }
 
+    // Unicode formal logic & math aliases (Lean 4 friendly!)
+    const unicodeMap: Record<string, { type: 'op' | 'punc'; value: string }> = {
+      '≤': { type: 'op', value: '<=' },
+      '≥': { type: 'op', value: '>=' },
+      '≠': { type: 'op', value: '!=' },
+      '∧': { type: 'op', value: '&&' },
+      '∨': { type: 'op', value: '||' },
+      '¬': { type: 'punc', value: '!' },
+      '→': { type: 'op', value: '=>' }
+    };
+    if (unicodeMap[ch]) {
+      tokens.push(unicodeMap[ch]);
+      i++;
+      continue;
+    }
+
     // Multi-char operators
     const three = src.slice(i, i + 3);
     if (three === '===' || three === '!==') {
@@ -67,7 +83,7 @@ export function tokenize(input: string): Token[] {
       continue;
     }
     const two = src.slice(i, i + 2);
-    if (['<=', '>=', '==', '!=', '&&', '||'].includes(two)) {
+    if (['<=', '>=', '==', '!=', '&&', '||', '=>', '??', '**'].includes(two)) {
       tokens.push({ type: 'op', value: two });
       i += 2;
       continue;

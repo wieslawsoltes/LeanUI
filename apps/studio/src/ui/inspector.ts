@@ -14,6 +14,7 @@ import {
   savePersistedDataSourceRows,
   serializeToCsv,
   type CollectionFieldDef,
+  type ControlTemplatePartKind,
   type DataFieldDef,
   type DataFileFormat,
   type DataJoinType,
@@ -21,10 +22,16 @@ import {
   type GraphNode,
   type HackerNewsFeed,
   type HttpMethod,
+  type LeanDefDeclKind,
+  type LeanTacticDeclKind,
+  type LeanTheoremDeclKind,
   type LeanType,
+  type LeanTypeDeclKind,
   type ProofRuleKind,
+  type ResourceTokenKind,
   type RuntimeRecord,
-  type TableColumnDef
+  type TableColumnDef,
+  type TemplatePropType
 } from '@leanui/core';
 import {
   getPrimarySelectedNodeId,
@@ -36,15 +43,22 @@ import {
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 
 const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
+  lean_type: '#6366f1',
+  lean_def: '#4f46e5',
+  lean_theorem: '#10b981',
+  lean_tactic: '#a855f7',
   state: 'var(--accent-state)',
   collection: '#0ea5e9',
   computed: 'var(--accent-computed)',
   predicate: '#ec4899',
   action: 'var(--accent-action)',
+  state_machine: '#f59e0b',
+  validator: '#ec4899',
   invariant: 'var(--accent-invariant)',
   proof_rule: '#10b981',
   style: '#f43f5e',
   resource: '#14b8a6',
+  control_template: '#d946ef',
   datasource: '#f97316',
   data_query: '#0284c7',
   effect: '#f97316',
@@ -55,29 +69,42 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   portal_out: '#14b8a6',
   portal_in: '#14b8a6',
   container: 'var(--accent-view)',
+  grid: '#06b6d4',
+  split_view: '#06b6d4',
   scroll: '#0ea5e9',
   card: 'var(--accent-view)',
   modal: '#f59e0b',
+  drawer: '#f59e0b',
   accordion: 'var(--accent-view)',
   conditional: '#ec4899',
   tabs: 'var(--accent-view)',
   text: 'var(--accent-view)',
   stat: '#10b981',
+  chart: '#6366f1',
+  code_block: '#6366f1',
   image: '#0ea5e9',
   input: 'var(--accent-view)',
   slider: '#38bdf8',
+  date_picker: '#3b82f6',
+  color_picker: '#ec4899',
+  rating: '#f59e0b',
+  chip_group: '#8b5cf6',
   textarea: 'var(--accent-view)',
   select: 'var(--accent-view)',
   toggle: 'var(--accent-view)',
   button: 'var(--accent-view)',
   progress: '#10b981',
+  stepper: '#10b981',
+  breadcrumb: '#06b6d4',
   alert: '#f59e0b',
   list: '#0ea5e9',
   table: '#0ea5e9',
+  tree_view: '#0ea5e9',
   navbar: '#06b6d4',
   badge: '#10b981',
   avatar: '#8b5cf6',
-  divider: '#64748b'
+  divider: '#64748b',
+  templated_control: '#c026d3'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -394,6 +421,22 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label">Resource Entries <button type="button" class="btn btn-sm" id="inspAddResEntry">+ Key</button></label>
         <div class="schema-list">${entriesHtml}</div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Design Tokens ({res:key}) <button type="button" class="btn btn-sm" id="inspAddResToken">+ Token</button></label>
+        <div class="schema-list">
+          ${(node.tokens || [])
+            .map(
+              (tok, ti) => `
+              <div class="schema-row" style="flex-wrap:wrap;gap:4px">
+                <input class="input-ctrl mono" data-rtok-key="${ti}" value="${escapeHtml(tok.key)}" placeholder="key" style="width:92px" />
+                <input class="input-ctrl mono" data-rtok-val="${ti}" value="${escapeHtml(tok.value)}" placeholder="light value" style="flex:1;min-width:74px" />
+                <input class="input-ctrl mono" data-rtok-dark="${ti}" value="${escapeHtml(tok.darkValue || '')}" placeholder="dark (opt)" style="width:74px" />
+                <button type="button" class="unlink-btn" data-rtok-del="${ti}" title="Remove token">×</button>
+              </div>`
+            )
+            .join('')}
+        </div>
       </div>
     `;
   } else if (node.kind === 'datasource') {
@@ -1125,6 +1168,269 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         </select>
       </div>
     `;
+  } else if (node.kind === 'lean_type') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_lt_declKind">Lean Declaration Kind</label>
+        <select class="select-ctrl mono" id="insp_lt_declKind">
+          ${(['inductive', 'structure', 'abbrev', 'class'] as LeanTypeDeclKind[])
+            .map((k) => `<option value="${k}"${node.declKind === k ? ' selected' : ''}>${k}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_lt_params">Type Parameters <span class="field-hint">optional</span></label>
+        <input class="input-ctrl mono" id="insp_lt_params" value="${escapeHtml(node.typeParams || '')}" placeholder="(α : Type)" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_lt_body">Constructors / Fields / RHS</label>
+        <textarea class="textarea-ctrl mono" id="insp_lt_body" rows="5">${escapeHtml(node.body || '')}</textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_lt_deriving">Deriving Clauses</label>
+        <input class="input-ctrl mono" id="insp_lt_deriving" value="${escapeHtml(node.derivingList || '')}" placeholder="Repr, BEq, DecidableEq" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_lt_doc">Doc Comment</label>
+        <input class="input-ctrl" id="insp_lt_doc" value="${escapeHtml(node.docComment || '')}" />
+      </div>
+    `;
+  } else if (node.kind === 'lean_def') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_ld_declKind">Definition Kind</label>
+        <select class="select-ctrl mono" id="insp_ld_declKind">
+          ${(['def', 'partial_def', 'noncomputable_def', 'instance', 'opaque'] as LeanDefDeclKind[])
+            .map((k) => `<option value="${k}"${node.declKind === k ? ' selected' : ''}>${k.replace('_', ' ')}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_ld_params">Parameters <span class="field-hint">(x : Nat)</span></label>
+        <input class="input-ctrl mono" id="insp_ld_params" value="${escapeHtml(node.params || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_ld_ret">Return Type</label>
+        <input class="input-ctrl mono" id="insp_ld_ret" value="${escapeHtml(node.returnType || 'Nat')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_ld_attr">Attributes <span class="field-hint">e.g. @[simp]</span></label>
+        <input class="input-ctrl mono" id="insp_ld_attr" value="${escapeHtml(node.attributes || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_ld_body">Lean 4 Body</label>
+        <textarea class="textarea-ctrl mono" id="insp_ld_body" rows="4">${escapeHtml(node.body || '')}</textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_ld_appExpr">App Runtime Expr <span class="field-hint">callable from UI &amp; Actions</span></label>
+        <input class="input-ctrl mono" id="insp_ld_appExpr" value="${escapeHtml(node.appExpr || '')}" placeholder="auto-derived if blank" />
+      </div>
+    `;
+  } else if (node.kind === 'lean_theorem') {
+    fieldsHtml += `
+      <button type="button" class="btn btn-sm btn-primary" id="inspOpenLogicBtn" style="width:100%;margin-bottom:8px">ƒ Open Visual Tactic Proof Builder</button>
+      <div class="field-group">
+        <label class="field-label" for="insp_lthm_declKind">Proof Declaration</label>
+        <select class="select-ctrl mono" id="insp_lthm_declKind">
+          ${(['theorem', 'lemma', 'example', 'axiom'] as LeanTheoremDeclKind[])
+            .map((k) => `<option value="${k}"${node.declKind === k ? ' selected' : ''}>${k}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_lthm_params">Binders / Hypotheses</label>
+        <input class="input-ctrl mono" id="insp_lthm_params" value="${escapeHtml(node.params || '')}" placeholder="(n : Nat) (h : n ≤ 10)" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_lthm_stmt">Proposition Statement (Prop)</label>
+        <textarea class="textarea-ctrl mono" id="insp_lthm_stmt" rows="3">${escapeHtml(node.statement || '')}</textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_lthm_mode">Proof Mode</label>
+        <select class="select-ctrl" id="insp_lthm_mode">
+          <option value="tactic"${node.proofMode === 'tactic' ? ' selected' : ''}>Tactic Proof (by ...)</option>
+          <option value="term"${node.proofMode === 'term' ? ' selected' : ''}>Term Proof (:= ...)</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_lthm_tactics">Tactic Script / Proof Term</label>
+        <textarea class="textarea-ctrl mono" id="insp_lthm_tactics" rows="5">${escapeHtml(node.tactics || '')}</textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_lthm_desc">Description</label>
+        <input class="input-ctrl" id="insp_lthm_desc" value="${escapeHtml(node.description || '')}" />
+      </div>
+    `;
+  } else if (node.kind === 'lean_tactic') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_ltac_declKind">Macro / Syntax Kind</label>
+        <select class="select-ctrl mono" id="insp_ltac_declKind">
+          ${(['macro', 'syntax', 'notation', 'simp_attr'] as LeanTacticDeclKind[])
+            .map((k) => `<option value="${k}"${node.declKind === k ? ' selected' : ''}>${k}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_ltac_pat">Syntax / Pattern</label>
+        <input class="input-ctrl mono" id="insp_ltac_pat" value="${escapeHtml(node.pattern || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_ltac_exp">Expansion</label>
+        <textarea class="textarea-ctrl mono" id="insp_ltac_exp" rows="3">${escapeHtml(node.expansion || '')}</textarea>
+      </div>
+    `;
+  } else if (node.kind === 'state_machine') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_fsm_states">States <span class="field-hint">comma-separated</span></label>
+        <input class="input-ctrl mono" id="insp_fsm_states" value="${escapeHtml((node.states || []).join(', '))}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_fsm_init">Initial State</label>
+        <input class="input-ctrl mono" id="insp_fsm_init" value="${escapeHtml(node.initialState || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_fsm_trans">Transitions <span class="field-hint">From -> Event -> To per line</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_fsm_trans" rows="4">${escapeHtml((node.transitions || []).map((t) => `${t.from} -> ${t.event} -> ${t.to}`).join('\n'))}</textarea>
+      </div>
+    `;
+  } else if (node.kind === 'validator') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_val_rules">Rules <span class="field-hint">Label | expr | Error message per line</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_val_rules" rows="5">${escapeHtml((node.rules || []).map((r) => `${r.label} | ${r.expr} | ${r.message}`).join('\n'))}</textarea>
+      </div>
+    `;
+  } else if (node.kind === 'control_template') {
+    const propsHtml = (node.props || [])
+      .map(
+        (p, i) => `
+        <div class="schema-row">
+          <input class="input-ctrl mono" data-tpl-prop-name="${i}" value="${escapeHtml(p.name)}" placeholder="prop" />
+          <select class="select-ctrl mono" data-tpl-prop-type="${i}">
+            ${(['String', 'Nat', 'Bool', 'Color'] as TemplatePropType[]).map((t) => `<option value="${t}"${p.propType === t ? ' selected' : ''}>${t}</option>`).join('')}
+          </select>
+          <input class="input-ctrl mono" data-tpl-prop-def="${i}" value="${escapeHtml(p.defaultValue)}" placeholder="default" />
+          <button type="button" class="unlink-btn" data-tpl-prop-del="${i}">×</button>
+        </div>`
+      )
+      .join('');
+    const partsHtml = (node.parts || [])
+      .map(
+        (pt, i) => `
+        <div class="schema-row" style="flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--border);border-radius:4px;margin-bottom:4px">
+          <select class="select-ctrl mono" data-tpl-part-kind="${i}" style="width:110px">
+            ${(['text', 'badge', 'button', 'icon', 'progress', 'divider', 'content_presenter', 'row', 'stack', 'border'] as ControlTemplatePartKind[]).map((k) => `<option value="${k}"${pt.kind === k ? ' selected' : ''}>${k}</option>`).join('')}
+          </select>
+          <input class="input-ctrl mono" data-tpl-part-text="${i}" value="${escapeHtml(pt.text || '')}" placeholder="{tpl:title} / {res:key}" style="flex:1;min-width:110px" />
+          <input class="input-ctrl mono" data-tpl-part-bg="${i}" value="${escapeHtml(pt.bg || '')}" placeholder="bg ({res:...})" style="width:92px" />
+          <input class="input-ctrl mono" data-tpl-part-fg="${i}" value="${escapeHtml(pt.fg || '')}" placeholder="fg ({res:...})" style="width:92px" />
+          <button type="button" class="unlink-btn" data-tpl-part-del="${i}">×</button>
+        </div>`
+      )
+      .join('');
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_tpl_name">Template Name</label>
+        <input class="input-ctrl mono" id="insp_tpl_name" value="${escapeHtml(node.templateName || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tpl_target">Target Control Role</label>
+        <select class="select-ctrl" id="insp_tpl_target">
+          ${(['card', 'button', 'stat', 'badge', 'banner', 'custom'] as const).map((k) => `<option value="${k}"${node.targetKind === k ? ' selected' : ''}>${k}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Template Properties ({tpl:...}) <button type="button" class="btn btn-sm" id="inspTplAddProp">+ Prop</button></label>
+        <div class="schema-list">${propsHtml}</div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Visual Parts &amp; ContentPresenter <button type="button" class="btn btn-sm" id="inspTplAddPart">+ Part</button></label>
+        <div class="schema-list">${partsHtml}</div>
+      </div>
+    `;
+  } else if (node.kind === 'templated_control') {
+    const pvLines = Object.entries(node.propValues || {})
+      .map(([k, v]) => `${k} = ${v}`)
+      .join('\n');
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_tc_tplName">Template Name</label>
+        <input class="input-ctrl mono" id="insp_tc_tplName" value="${escapeHtml(node.templateName || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tc_aria">Accessible Label</label>
+        <input class="input-ctrl" id="insp_tc_aria" value="${escapeHtml(node.ariaLabel || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tc_props">Property Bindings <span class="field-hint">key = value ({res:...}) per line</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_tc_props" rows="5">${escapeHtml(pvLines)}</textarea>
+      </div>
+    `;
+  } else if (node.kind === 'grid') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_grid_cols">Columns</label><input class="input-ctrl mono" id="insp_grid_cols" type="number" min="1" max="6" value="${node.columns || 2}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_grid_gap">Gap (px)</label><input class="input-ctrl mono" id="insp_grid_gap" type="number" min="0" max="48" value="${node.gapPx || 12}" /></div>
+    `;
+  } else if (node.kind === 'split_view') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_orientation">Orientation</label><select class="select-ctrl" id="insp_orientation"><option value="horizontal"${node.orientation === 'horizontal' ? ' selected' : ''}>Horizontal</option><option value="vertical"${node.orientation === 'vertical' ? ' selected' : ''}>Vertical</option></select></div>
+      <div class="field-group"><label class="field-label" for="insp_split_ratio">Split Ratio (10–90%)</label><input class="input-ctrl mono" id="insp_split_ratio" type="number" min="10" max="90" value="${node.ratioPercent || 50}" /></div>
+    `;
+  } else if (node.kind === 'drawer') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_title">Drawer Title</label><input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_drawer_side">Side</label><select class="select-ctrl" id="insp_drawer_side">${(['right', 'left', 'bottom'] as const).map((s) => `<option value="${s}"${node.side === s ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
+    `;
+  } else if (node.kind === 'chart') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_title">Chart Title</label><input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_chart_type">Chart Type</label><select class="select-ctrl" id="insp_chart_type">${(['bar', 'line', 'donut', 'sparkline'] as const).map((t) => `<option value="${t}"${node.chartType === t ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="field-group"><label class="field-label" for="insp_chart_lbl">Label Field</label><input class="input-ctrl mono" id="insp_chart_lbl" value="${escapeHtml(node.labelField || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_chart_val">Value Field</label><input class="input-ctrl mono" id="insp_chart_val" value="${escapeHtml(node.valueField || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_chart_color">Accent Hex</label><input class="input-ctrl mono" id="insp_chart_color" value="${escapeHtml(node.accentHex || '#3b82f6')}" /></div>
+    `;
+  } else if (node.kind === 'stepper') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_steps">Steps <span class="field-hint">comma-separated</span></label><input class="input-ctrl" id="insp_steps" value="${escapeHtml((node.steps || []).join(', '))}" /></div>
+    `;
+  } else if (node.kind === 'breadcrumb') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_bc_items">Items <span class="field-hint">comma-separated</span></label><input class="input-ctrl" id="insp_bc_items" value="${escapeHtml((node.items || []).join(', '))}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_bc_sep">Separator</label><input class="input-ctrl mono" id="insp_bc_sep" value="${escapeHtml(node.separator || '/')}" /></div>
+    `;
+  } else if (node.kind === 'chip_group') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_label">Group Label</label><input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_options">Chip Options <span class="field-hint">comma-separated</span></label><input class="input-ctrl" id="insp_options" value="${escapeHtml((node.options || []).join(', '))}" /></div>
+    `;
+  } else if (node.kind === 'date_picker') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_label">Label</label><input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_dp_mode">Picker Mode</label><select class="select-ctrl" id="insp_dp_mode">${(['date', 'time', 'datetime-local'] as const).map((m) => `<option value="${m}"${node.mode === m ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
+    `;
+  } else if (node.kind === 'color_picker') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_label">Label</label><input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_cp_presets">Preset Swatches <span class="field-hint">comma-separated hex</span></label><input class="input-ctrl mono" id="insp_cp_presets" value="${escapeHtml((node.presets || []).join(', '))}" /></div>
+    `;
+  } else if (node.kind === 'rating') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_label">Label</label><input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_rating_max">Max Stars</label><input class="input-ctrl mono" id="insp_rating_max" type="number" min="1" max="10" value="${node.maxStars || 5}" /></div>
+    `;
+  } else if (node.kind === 'code_block') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_title">Title</label><input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_cb_lang">Language</label><select class="select-ctrl mono" id="insp_cb_lang">${(['lean4', 'typescript', 'json', 'html'] as const).map((l) => `<option value="${l}"${node.language === l ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="field-group"><label class="field-label" for="insp_cb_code">Static Code</label><textarea class="textarea-ctrl mono" id="insp_cb_code" rows="5">${escapeHtml(node.staticCode || '')}</textarea></div>
+    `;
+  } else if (node.kind === 'tree_view') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_title">Tree Title</label><input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_tv_items">Items <span class="field-hint">id | label | parentId | badge per line</span></label><textarea class="textarea-ctrl mono" id="insp_tv_items" rows="5">${escapeHtml((node.items || []).map((it) => `${it.id} | ${it.label} | ${it.parentId || ''} | ${it.badge || ''}`).join('\n'))}</textarea></div>
+    `;
   }
 
   const connectedEdges = state.edges.filter((e) => e.fromNode === node.id || e.toNode === node.id);
@@ -1693,6 +1999,183 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       });
     });
   }
+
+  // Resource Dictionary Design Tokens editor (when `resource` node is selected)
+  if (node.kind === 'resource') {
+    document.getElementById('inspAddResToken')?.addEventListener('click', () => {
+      callbacks.recordHistory();
+      if (!node.tokens) node.tokens = [];
+      node.tokens.push({ key: `token${node.tokens.length + 1}`, kind: 'color', value: '#2563eb', darkValue: '#38bdf8' });
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-rtok-key]').forEach((el) => {
+      const i = Number(el.dataset.rtokKey);
+      el.addEventListener('input', () => { if (node.tokens?.[i]) { node.tokens[i].key = el.value; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); } });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-rtok-val]').forEach((el) => {
+      const i = Number(el.dataset.rtokVal);
+      el.addEventListener('input', () => { if (node.tokens?.[i]) { node.tokens[i].value = el.value; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); } });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-rtok-dark]').forEach((el) => {
+      const i = Number(el.dataset.rtokDark);
+      el.addEventListener('input', () => { if (node.tokens?.[i]) { node.tokens[i].darkValue = el.value; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); } });
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-rtok-del]').forEach((el) => {
+      const i = Number(el.dataset.rtokDel);
+      el.addEventListener('click', () => { callbacks.recordHistory(); node.tokens?.splice(i, 1); syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true }); });
+    });
+  }
+
+  // Lean 4 Language Nodes, StateMachine, Validator, ControlTemplate, TemplatedControl & New UI Widget Inspector handlers
+  const wireSimple = (elId: string, onUpdate: (val: string) => void, evt: 'input' | 'change' = 'input', rebuild = true) => {
+    const el = document.getElementById(elId) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+    el?.addEventListener(evt, () => {
+      onUpdate(el.value);
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: rebuild, skipInspector: true });
+    });
+  };
+  if (node.kind === 'lean_type') {
+    wireSimple('insp_lt_declKind', (v) => { node.declKind = v as LeanTypeDeclKind; }, 'change', false);
+    wireSimple('insp_lt_params', (v) => { node.typeParams = v; }, 'input', false);
+    wireSimple('insp_lt_body', (v) => { node.body = v; }, 'input', false);
+    wireSimple('insp_lt_deriving', (v) => { node.derivingList = v; }, 'input', false);
+    wireSimple('insp_lt_doc', (v) => { node.docComment = v; }, 'input', false);
+  } else if (node.kind === 'lean_def') {
+    wireSimple('insp_ld_declKind', (v) => { node.declKind = v as LeanDefDeclKind; }, 'change', false);
+    wireSimple('insp_ld_params', (v) => { node.params = v; }, 'input', true);
+    wireSimple('insp_ld_ret', (v) => { node.returnType = v; }, 'input', true);
+    wireSimple('insp_ld_attr', (v) => { node.attributes = v; }, 'input', false);
+    wireSimple('insp_ld_body', (v) => { node.body = v; }, 'input', true);
+    wireSimple('insp_ld_appExpr', (v) => { node.appExpr = v; }, 'input', true);
+  } else if (node.kind === 'lean_theorem') {
+    wireSimple('insp_lthm_declKind', (v) => { node.declKind = v as LeanTheoremDeclKind; }, 'change', false);
+    wireSimple('insp_lthm_params', (v) => { node.params = v; }, 'input', false);
+    wireSimple('insp_lthm_stmt', (v) => { node.statement = v; }, 'input', false);
+    wireSimple('insp_lthm_mode', (v) => { node.proofMode = v as 'tactic' | 'term'; }, 'change', false);
+    wireSimple('insp_lthm_tactics', (v) => { node.tactics = v; }, 'input', false);
+    wireSimple('insp_lthm_desc', (v) => { node.description = v; }, 'input', false);
+  } else if (node.kind === 'lean_tactic') {
+    wireSimple('insp_ltac_declKind', (v) => { node.declKind = v as LeanTacticDeclKind; }, 'change', false);
+    wireSimple('insp_ltac_pat', (v) => { node.pattern = v; }, 'input', false);
+    wireSimple('insp_ltac_exp', (v) => { node.expansion = v; }, 'input', false);
+  } else if (node.kind === 'state_machine') {
+    wireSimple('insp_fsm_states', (v) => { node.states = v.split(',').map((s) => s.trim()).filter(Boolean); });
+    wireSimple('insp_fsm_init', (v) => { node.initialState = v.trim(); });
+    wireSimple('insp_fsm_trans', (v) => {
+      node.transitions = v
+        .split('\n')
+        .map((l) => l.split('->').map((x) => x.trim()))
+        .filter((p) => p.length >= 3 && p[0] && p[2])
+        .map(([from, event, to]) => ({ from, event, to }));
+    });
+  } else if (node.kind === 'validator') {
+    wireSimple('insp_val_rules', (v) => {
+      node.rules = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p.length >= 2 && p[0])
+        .map(([label, expr, message]) => ({ label, expr: expr || 'true', message: message || label }));
+    });
+  } else if (node.kind === 'control_template') {
+    wireSimple('insp_tpl_name', (v) => { node.templateName = v; });
+    wireSimple('insp_tpl_target', (v) => { node.targetKind = v as typeof node.targetKind; }, 'change');
+    document.getElementById('inspTplAddProp')?.addEventListener('click', () => {
+      callbacks.recordHistory();
+      node.props.push({ name: `prop${node.props.length + 1}`, propType: 'String', defaultValue: 'Value' });
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-tpl-prop-name]').forEach((el) => {
+      const i = Number(el.dataset.tplPropName);
+      el.addEventListener('input', () => { node.props[i].name = el.value; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    });
+    panel.querySelectorAll<HTMLSelectElement>('[data-tpl-prop-type]').forEach((el) => {
+      const i = Number(el.dataset.tplPropType);
+      el.addEventListener('change', () => { node.props[i].propType = el.value as TemplatePropType; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-tpl-prop-def]').forEach((el) => {
+      const i = Number(el.dataset.tplPropDef);
+      el.addEventListener('input', () => { node.props[i].defaultValue = el.value; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-tpl-prop-del]').forEach((el) => {
+      const i = Number(el.dataset.tplPropDel);
+      el.addEventListener('click', () => { callbacks.recordHistory(); node.props.splice(i, 1); syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true }); });
+    });
+    document.getElementById('inspTplAddPart')?.addEventListener('click', () => {
+      callbacks.recordHistory();
+      node.parts.push({ id: `part_${Date.now()}`, kind: 'text', text: '{tpl:title}', fg: '{res:surfaceFg}' });
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    panel.querySelectorAll<HTMLSelectElement>('[data-tpl-part-kind]').forEach((el) => {
+      const i = Number(el.dataset.tplPartKind);
+      el.addEventListener('change', () => { node.parts[i].kind = el.value as ControlTemplatePartKind; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-tpl-part-text]').forEach((el) => {
+      const i = Number(el.dataset.tplPartText);
+      el.addEventListener('input', () => { node.parts[i].text = el.value; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-tpl-part-bg]').forEach((el) => {
+      const i = Number(el.dataset.tplPartBg);
+      el.addEventListener('input', () => { node.parts[i].bg = el.value; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    });
+    panel.querySelectorAll<HTMLInputElement>('[data-tpl-part-fg]').forEach((el) => {
+      const i = Number(el.dataset.tplPartFg);
+      el.addEventListener('input', () => { node.parts[i].fg = el.value; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-tpl-part-del]').forEach((el) => {
+      const i = Number(el.dataset.tplPartDel);
+      el.addEventListener('click', () => { callbacks.recordHistory(); node.parts.splice(i, 1); syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true }); });
+    });
+  } else if (node.kind === 'templated_control') {
+    wireSimple('insp_tc_tplName', (v) => { node.templateName = v; });
+    wireSimple('insp_tc_aria', (v) => { node.ariaLabel = v; });
+    wireSimple('insp_tc_props', (v) => {
+      const next: Record<string, string> = {};
+      v.split('\n').forEach((line) => {
+        const idx = line.indexOf('=');
+        if (idx > 0) next[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+      });
+      node.propValues = next;
+    });
+  } else if (node.kind === 'grid') {
+    wireSimple('insp_grid_cols', (v) => { node.columns = Math.max(1, Math.min(6, Number(v) || 2)); });
+    wireSimple('insp_grid_gap', (v) => { node.gapPx = Math.max(0, Number(v) || 12); });
+  } else if (node.kind === 'split_view') {
+    wireSimple('insp_split_ratio', (v) => { node.ratioPercent = Math.min(90, Math.max(10, Number(v) || 50)); });
+  } else if (node.kind === 'drawer') {
+    wireSimple('insp_drawer_side', (v) => { node.side = v as 'left' | 'right' | 'bottom'; }, 'change');
+  } else if (node.kind === 'chart') {
+    wireSimple('insp_chart_type', (v) => { node.chartType = v as typeof node.chartType; }, 'change');
+    wireSimple('insp_chart_lbl', (v) => { node.labelField = v; });
+    wireSimple('insp_chart_val', (v) => { node.valueField = v; });
+    wireSimple('insp_chart_color', (v) => { node.accentHex = v; });
+  } else if (node.kind === 'stepper') {
+    wireSimple('insp_steps', (v) => { node.steps = v.split(',').map((s) => s.trim()).filter(Boolean); });
+  } else if (node.kind === 'breadcrumb') {
+    wireSimple('insp_bc_items', (v) => { node.items = v.split(',').map((s) => s.trim()).filter(Boolean); });
+    wireSimple('insp_bc_sep', (v) => { node.separator = v || '/'; });
+  } else if (node.kind === 'date_picker') {
+    wireSimple('insp_dp_mode', (v) => { node.mode = v as typeof node.mode; }, 'change');
+  } else if (node.kind === 'color_picker') {
+    wireSimple('insp_cp_presets', (v) => { node.presets = v.split(',').map((s) => s.trim()).filter(Boolean); });
+  } else if (node.kind === 'rating') {
+    wireSimple('insp_rating_max', (v) => { node.maxStars = Math.max(1, Math.min(10, Number(v) || 5)); });
+  } else if (node.kind === 'code_block') {
+    wireSimple('insp_cb_lang', (v) => { node.language = v as typeof node.language; }, 'change');
+    wireSimple('insp_cb_code', (v) => { node.staticCode = v; });
+  } else if (node.kind === 'tree_view') {
+    wireSimple('insp_tv_items', (v) => {
+      node.items = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p.length >= 2 && p[0] && p[1])
+        .map(([id, label, parentId, badge]) => ({ id, label, parentId: parentId || undefined, badge: badge || undefined }));
+    });
+  }
+  void ('' as unknown as ResourceTokenKind);
 
   document.getElementById('inspToggleBpBtn')?.addEventListener('click', () => callbacks.toggleBreakpoint(node.id));
   document.getElementById('inspFlashUiBtn')?.addEventListener('click', () => callbacks.highlightPreviewNode(node.id));

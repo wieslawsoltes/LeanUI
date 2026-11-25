@@ -8,11 +8,13 @@ import {
   getDerivedEvaluationOrder,
   getIncomingEdge,
   getInputLeanType,
+  getLeanDefFunctions,
   getNodeById,
   getNodesByKind,
   getOutgoingEdge,
   getRootViews,
   getViewChildren,
+  interpolateTemplateString,
   resolveResourceValue,
   sanitizeIdent,
   type SpecGraph,
@@ -32,6 +34,8 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
   const { ordered: derivedNodes } = getDerivedEvaluationOrder(graph);
   const actions = getNodesByKind(graph.nodes, 'action');
   const invariants = getNodesByKind(graph.nodes, 'invariant');
+  const leanDefs = getNodesByKind(graph.nodes, 'lean_def');
+  const customFuncs = getLeanDefFunctions(graph.nodes);
   const collectionSchemas = getCollectionSchemas(graph.nodes);
 
   const appName = graph.title || 'GeneratedApp';
@@ -321,6 +325,92 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
         ? `${pad}<div class="gen-divider-lbl"><span>${escapeHtml(node.label)}</span></div>`
         : `${pad}<hr class="gen-divider" />`;
     }
+    if (node.kind === 'grid') {
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      return `${pad}<div class="gen-grid" style="display:grid;grid-template-columns:repeat(${Math.max(1, node.columns || 2)},minmax(0,1fr));gap:${Math.max(0, node.gapPx || 12)}px">\n${inner}\n${pad}</div>`;
+    }
+    if (node.kind === 'split_view') {
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      return `${pad}<div class="gen-split" style="display:flex;flex-direction:${node.orientation === 'vertical' ? 'column' : 'row'};gap:12px">\n${inner}\n${pad}</div>`;
+    }
+    if (node.kind === 'drawer') {
+      const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+      const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+      const visAttr = openSrc ? ` data-bind-visible="${escapeHtml(sanitizeIdent(openSrc.name))}"` : '';
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      return `${pad}<aside class="card-box layout-col variant-bordered"${visAttr}><h3>${escapeHtml(node.title)}</h3>\n${inner}\n${pad}</aside>`;
+    }
+    if (node.kind === 'chart') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'items');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const keyAttr = src ? ` data-bind-list="${escapeHtml(sanitizeIdent(src.name))}"` : '';
+      return `${pad}<figure class="gen-chart"><figcaption style="font-weight:600;margin-bottom:6px">${escapeHtml(node.title)}</figcaption><ul class="data-list"${keyAttr} data-template="{${escapeHtml(node.labelField)}}: {${escapeHtml(node.valueField)}}" data-empty="No data"></ul></figure>`;
+    }
+    if (node.kind === 'stepper') {
+      const stepsHtml = (node.steps || []).map((s, i) => `<span class="badge">${i + 1}. ${escapeHtml(s)}</span>`).join(' ');
+      return `${pad}<div class="layout-row">${stepsHtml}</div>`;
+    }
+    if (node.kind === 'breadcrumb') {
+      return `${pad}<nav style="font-size:12px;color:#64748b">${(node.items || []).map(escapeHtml).join(` ${escapeHtml(node.separator || '/')} `)}</nav>`;
+    }
+    if (node.kind === 'chip_group') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src && src.kind === 'state' ? ` data-bind-input="${escapeHtml(sanitizeIdent(src.name))}" data-lean-type="String"` : '';
+      const opts = (node.options || []).map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
+      return `${pad}<label class="field-row"><span>${escapeHtml(node.label)}</span><select${bindAttr}>${opts}</select></label>`;
+    }
+    if (node.kind === 'date_picker') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src && src.kind === 'state' ? ` data-bind-input="${escapeHtml(sanitizeIdent(src.name))}" data-lean-type="String"` : '';
+      return `${pad}<label class="field-row"><span>${escapeHtml(node.label)}</span><input type="${escapeHtml(node.mode || 'date')}"${bindAttr} /></label>`;
+    }
+    if (node.kind === 'color_picker') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src && src.kind === 'state' ? ` data-bind-input="${escapeHtml(sanitizeIdent(src.name))}" data-lean-type="String"` : '';
+      return `${pad}<label class="field-row"><span>${escapeHtml(node.label)}</span><input type="color"${bindAttr} /></label>`;
+    }
+    if (node.kind === 'rating') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src && src.kind === 'state' ? ` data-bind-input="${escapeHtml(sanitizeIdent(src.name))}" data-lean-type="Nat"` : '';
+      return `${pad}<label class="field-row"><span>${escapeHtml(node.label)} (0–${Math.max(1, node.maxStars || 5)}★)</span><input type="range" min="0" max="${Math.max(1, node.maxStars || 5)}"${bindAttr} /></label>`;
+    }
+    if (node.kind === 'code_block') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'code');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src ? ` data-bind-text="${escapeHtml(sanitizeIdent(src.name))}"` : '';
+      return `${pad}<div class="card-box layout-col variant-bordered"><div style="font-size:11px;font-weight:700">${escapeHtml(node.title)} (${escapeHtml(node.language)})</div><pre class="txt-code" style="overflow:auto;white-space:pre-wrap"><code${bindAttr}>${escapeHtml(node.staticCode || '')}</code></pre></div>`;
+    }
+    if (node.kind === 'tree_view') {
+      const lis = (node.items || []).map((it) => `<li>${escapeHtml(it.label)}${it.badge ? ` <span class="badge">${escapeHtml(it.badge)}</span>` : ''}</li>`).join('');
+      return `${pad}<div class="card-box layout-col variant-bordered"><strong>${escapeHtml(node.title)}</strong><ul class="data-list">${lis}</ul></div>`;
+    }
+    if (node.kind === 'templated_control') {
+      const tplEdge = getIncomingEdge(graph.edges, node.id, 'template');
+      const tplNode = tplEdge ? getNodeById(graph.nodes, tplEdge.fromNode) : null;
+      const tpl = tplNode && tplNode.kind === 'control_template' ? tplNode : null;
+      const resEdge = getIncomingEdge(graph.edges, node.id, 'res') || (tpl ? getIncomingEdge(graph.edges, tpl.id, 'res') : null);
+      const resNode = resEdge ? getNodeById(graph.nodes, resEdge.fromNode) : null;
+      const resBundle = resNode && resNode.kind === 'resource' ? resNode : null;
+      const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
+      const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
+      const actAttr = clkAct && clkAct.kind === 'action' ? ` data-action="${escapeHtml(clkAct.name)}"` : '';
+      const childrenHtml = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      const partsHtml = (tpl?.parts ?? []).map((p) => {
+        if (p.kind === 'content_presenter') return childrenHtml;
+        const txt = interpolateTemplateString(p.text, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
+        const bg = interpolateTemplateString(p.bg, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
+        const fg = interpolateTemplateString(p.fg, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
+        const st = `${bg ? `background:${escapeHtml(bg)};` : ''}${fg ? `color:${escapeHtml(fg)};` : ''}`;
+        if (p.kind === 'badge') return `${pad}  <span class="badge" style="${st}">${escapeHtml(txt)}</span>`;
+        if (p.kind === 'button') return `${pad}  <button type="button" class="btn btn-primary"${actAttr} style="${st}">${escapeHtml(txt)}</button>`;
+        return `${pad}  <div style="${st}">${escapeHtml(txt)}</div>`;
+      }).join('\n');
+      return `${pad}<section class="card-box layout-col variant-bordered" data-template="${escapeHtml(tpl?.templateName || node.templateName || node.name)}" aria-label="${escapeHtml(node.ariaLabel || node.name)}"${styleAttr}>\n${partsHtml || childrenHtml}\n${pad}</section>`;
+    }
     const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
     const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
     const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
@@ -463,6 +553,14 @@ ${markup}
     function __leanDiv(a, b) { const d = Number(b); return d === 0 ? 0 : Math.trunc(Number(a) / d); }
     function __leanMod(a, b) { const d = Number(b); return d === 0 ? 0 : Number(a) % d; }
     function __leanClamp(v, lo, hi) { return Math.min(Number(hi), Math.max(Number(lo), Number(v))); }
+${leanDefs
+  .map((ld) => {
+    const info = customFuncs[ld.name];
+    const pNames = (info?.params ?? []).map((p) => sanitizeIdent(p.name));
+    const bodyJs = info?.appExpr ? ExprEngine.transformExprToJs(info.appExpr, [], collectionSchemas) : '0';
+    return `    function __leanFn_${sanitizeIdent(ld.name)}(${pNames.join(', ')}) { return ${bodyJs}; }`;
+  })
+  .join('\n')}
 
     function deriveEnv() {
       const env = { ...state };

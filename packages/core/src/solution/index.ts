@@ -289,6 +289,28 @@ export function createDefaultSolution(): LeanUISolution {
           tags: ['styles', 'i18n', 'proofs', 'wcag'],
           graph: designPortalPreset,
           version: 1
+        },
+        {
+          id: 'mod_lean_workbench',
+          projectId: 'proj_core',
+          name: 'LeanTheoremWorkbench',
+          folder: 'Proofs',
+          kind: 'screen',
+          description: 'Full Lean 4 proof workbench (inductive, macro, def, theorem/lemma) bridged directly into live App UI',
+          tags: ['lean4', 'proofs', 'tactics', 'workbench'],
+          graph: clonePreset('lean_workbench'),
+          version: 1
+        },
+        {
+          id: 'mod_templated_kit',
+          projectId: 'proj_core',
+          name: 'TemplatedDesignStudio',
+          folder: 'DesignSystem',
+          kind: 'screen',
+          description: 'Reusable ControlTemplates with Resource Dictionary tokens, ContentPresenter & expanded UI widgets',
+          tags: ['templates', 'resources', 'controls', 'widgets'],
+          graph: clonePreset('templated_kit'),
+          version: 1
         }
       ]
     },

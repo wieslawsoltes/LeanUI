@@ -39,7 +39,9 @@ export const SINGLE_INPUT_PORTS = new Set([
   'source',
   'joinWith',
   'filter',
-  'param'
+  'param',
+  'template',
+  'data'
 ]);
 
 export interface GraphClipboard {
@@ -52,6 +54,65 @@ export type AlignmentKind = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bo
 export function createDefaultNode(kind: NodeKind, count: number, x: number, y: number): GraphNode {
   const id = uid(kind.slice(0, 3));
   switch (kind) {
+    /* Full Lean 4 Proof Language Layer */
+    case 'lean_type':
+      return {
+        id,
+        category: 'lean',
+        kind: 'lean_type',
+        name: `DomainType${count}`,
+        declKind: 'inductive',
+        typeParams: '',
+        body: `| idle\n| active (level : Nat)\n| completed`,
+        derivingList: 'Repr, BEq, DecidableEq',
+        docComment: 'Algebraic data type verified by Lean 4',
+        x,
+        y
+      };
+    case 'lean_def':
+      return {
+        id,
+        category: 'lean',
+        kind: 'lean_def',
+        name: `safeStep${count}`,
+        declKind: 'def',
+        params: '(x : Nat) (cap : Nat)',
+        returnType: 'Nat',
+        body: 'if x + 1 ≤ cap then x + 1 else cap',
+        attributes: '@[simp]',
+        appExpr: 'x + 1 <= cap ? x + 1 : cap',
+        docComment: 'Pure Lean 4 function usable in both proofs and live app logic',
+        x,
+        y
+      };
+    case 'lean_theorem':
+      return {
+        id,
+        category: 'lean',
+        kind: 'lean_theorem',
+        name: `theorem_safe${count}`,
+        declKind: 'theorem',
+        params: '(n : Nat)',
+        statement: 'n + 0 = n',
+        proofMode: 'tactic',
+        tactics: 'omega',
+        description: 'Formal Lean 4 theorem checked by the real Lean 4 kernel',
+        x,
+        y
+      };
+    case 'lean_tactic':
+      return {
+        id,
+        category: 'lean',
+        kind: 'lean_tactic',
+        name: `solveBounds${count}`,
+        declKind: 'macro',
+        pattern: `"solve_bounds_${count}"`,
+        expansion: '`(tactic| (simp_all; omega))',
+        description: 'Reusable Lean 4 tactic macro',
+        x,
+        y
+      };
     case 'state':
       return { id, category: 'viewmodel', kind: 'state', name: `field${count}`, leanType: 'Nat', initValue: '0', x, y };
     case 'collection':
@@ -75,6 +136,36 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
       return { id, category: 'viewmodel', kind: 'predicate', name: `isValid${count}`, expr: 'true', x, y };
     case 'action':
       return { id, category: 'viewmodel', kind: 'action', name: `Action${count}`, expr: '', x, y };
+    case 'state_machine':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'state_machine',
+        name: `FlowFSM${count}`,
+        states: ['Idle', 'Validating', 'Ready', 'Done'],
+        initialState: 'Idle',
+        terminalStates: ['Done'],
+        transitions: [
+          { from: 'Idle', event: 'Advance', to: 'Validating' },
+          { from: 'Validating', event: 'Advance', to: 'Ready' },
+          { from: 'Ready', event: 'Advance', to: 'Done' },
+          { from: 'Done', event: 'Advance', to: 'Idle' }
+        ],
+        x,
+        y
+      };
+    case 'validator':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'validator',
+        name: `Validator${count}`,
+        rules: [
+          { label: 'Non-empty check', expr: 'true', message: 'Condition must hold' }
+        ],
+        x,
+        y
+      };
     case 'invariant':
       return { id, category: 'viewmodel', kind: 'invariant', name: `inv${count}`, expr: 'true', x, y };
     case 'proof_rule':
@@ -113,11 +204,45 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         id,
         category: 'design',
         kind: 'resource',
-        name: `Strings${count}`,
+        name: `Resources${count}`,
         locales: ['en', 'es'],
         entries: [
           { key: 'title', kind: 'string', values: { en: 'Verified Title', es: 'Título Verificado' } },
           { key: 'cta', kind: 'string', values: { en: 'Continue', es: 'Continuar' } }
+        ],
+        tokens: [
+          { key: 'surfaceBg', kind: 'color', value: '#f8fafc', darkValue: '#161b26', description: 'Card surface background' },
+          { key: 'surfaceFg', kind: 'color', value: '#0f172a', darkValue: '#f1f5f9', description: 'Primary foreground text' },
+          { key: 'brandAccent', kind: 'color', value: '#2563eb', darkValue: '#38bdf8', description: 'Primary accent brush' },
+          { key: 'cardRadius', kind: 'radius', value: '10px', description: 'Standard corner radius' }
+        ],
+        x,
+        y
+      };
+    case 'control_template':
+      return {
+        id,
+        category: 'design',
+        kind: 'control_template',
+        name: `MetricCardTpl${count}`,
+        templateName: `MetricCard${count}`,
+        targetKind: 'card',
+        description: 'Reusable resource-driven ControlTemplate with TemplateBinding and ContentPresenter',
+        props: [
+          { name: 'title', propType: 'String', defaultValue: 'Metric' },
+          { name: 'badge', propType: 'String', defaultValue: 'VERIFIED' },
+          { name: 'subtitle', propType: 'String', defaultValue: 'Resource-styled control' }
+        ],
+        parts: [
+          { id: 'p_head', kind: 'row', bg: 'transparent', fg: '{res:surfaceFg}', padding: '0 0 6px 0' },
+          { id: 'p_title', kind: 'text', text: '{tpl:title}', fg: '{res:surfaceFg}', fontSize: '14px' },
+          { id: 'p_badge', kind: 'badge', text: '{tpl:badge}', bg: '{res:brandAccent}', fg: '#ffffff' },
+          { id: 'p_sub', kind: 'text', text: '{tpl:subtitle}', fg: '{res:surfaceFg}', fontSize: '12px' },
+          { id: 'p_slot', kind: 'content_presenter', padding: '6px 0 0 0' }
+        ],
+        stateTriggers: [
+          { state: 'hover', border: '{res:brandAccent}' },
+          { state: 'disabled', opacity: 0.55 }
         ],
         x,
         y
@@ -437,6 +562,170 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         name: `Divider${count}`,
         label: '',
         orientation: 'horizontal',
+        x,
+        y
+      };
+    case 'grid':
+      return {
+        id,
+        category: 'view',
+        kind: 'grid',
+        name: `Grid${count}`,
+        columns: 2,
+        minColWidthPx: 160,
+        gapPx: 12,
+        x,
+        y
+      };
+    case 'split_view':
+      return {
+        id,
+        category: 'view',
+        kind: 'split_view',
+        name: `SplitView${count}`,
+        orientation: 'horizontal',
+        ratioPercent: 50,
+        x,
+        y
+      };
+    case 'drawer':
+      return {
+        id,
+        category: 'view',
+        kind: 'drawer',
+        name: `Drawer${count}`,
+        title: `Inspector Sheet ${count}`,
+        side: 'right',
+        sizePx: 300,
+        closable: true,
+        x,
+        y
+      };
+    case 'chart':
+      return {
+        id,
+        category: 'view',
+        kind: 'chart',
+        name: `Chart${count}`,
+        chartType: 'bar',
+        title: `Metrics Chart ${count}`,
+        labelField: 'title',
+        valueField: 'score',
+        accentHex: '#3b82f6',
+        heightPx: 160,
+        x,
+        y
+      };
+    case 'stepper':
+      return {
+        id,
+        category: 'view',
+        kind: 'stepper',
+        name: `Stepper${count}`,
+        steps: ['Define Spec', 'Prove Theorems', 'Ship App'],
+        orientation: 'horizontal',
+        x,
+        y
+      };
+    case 'breadcrumb':
+      return {
+        id,
+        category: 'view',
+        kind: 'breadcrumb',
+        name: `Breadcrumb${count}`,
+        items: ['Workspace', 'Module', 'View'],
+        separator: '/',
+        x,
+        y
+      };
+    case 'chip_group':
+      return {
+        id,
+        category: 'view',
+        kind: 'chip_group',
+        name: `Chips${count}`,
+        label: `Filter ${count}`,
+        options: ['All', 'Verified', 'Active'],
+        x,
+        y
+      };
+    case 'date_picker':
+      return {
+        id,
+        category: 'view',
+        kind: 'date_picker',
+        name: `DatePicker${count}`,
+        label: `Target Date ${count}`,
+        mode: 'date',
+        x,
+        y
+      };
+    case 'color_picker':
+      return {
+        id,
+        category: 'view',
+        kind: 'color_picker',
+        name: `ColorPicker${count}`,
+        label: `Accent Brush ${count}`,
+        presets: ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed'],
+        showContrastBadge: true,
+        x,
+        y
+      };
+    case 'rating':
+      return {
+        id,
+        category: 'view',
+        kind: 'rating',
+        name: `Rating${count}`,
+        label: `Confidence ${count}`,
+        maxStars: 5,
+        readonly: false,
+        x,
+        y
+      };
+    case 'code_block':
+      return {
+        id,
+        category: 'view',
+        kind: 'code_block',
+        name: `CodeView${count}`,
+        title: `Lean 4 Proof Snippet ${count}`,
+        language: 'lean4',
+        staticCode: 'theorem id_nat (n : Nat) : n + 0 = n := by omega',
+        showLineNumbers: true,
+        x,
+        y
+      };
+    case 'tree_view':
+      return {
+        id,
+        category: 'view',
+        kind: 'tree_view',
+        name: `TreeView${count}`,
+        title: `Hierarchy ${count}`,
+        items: [
+          { id: 'root', label: 'LeanUI Spec', badge: 'root' },
+          { id: 'types', label: 'Types & Defs', parentId: 'root', badge: '2' },
+          { id: 'proofs', label: 'Theorems', parentId: 'root', badge: 'QED' },
+          { id: 'views', label: 'Templated Views', parentId: 'root', badge: 'UI' }
+        ],
+        x,
+        y
+      };
+    case 'templated_control':
+      return {
+        id,
+        category: 'view',
+        kind: 'templated_control',
+        name: `TemplatedCtrl${count}`,
+        templateName: 'MetricCard',
+        propValues: {
+          title: `Templated Control ${count}`,
+          badge: 'QED',
+          subtitle: 'Styled by ResourceDictionary'
+        },
+        ariaLabel: `Templated Control ${count}`,
         x,
         y
       };

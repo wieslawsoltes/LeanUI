@@ -22,6 +22,11 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
 
   const invariants = getNodesByKind(state.nodes, 'invariant');
   const proofRules = getNodesByKind(state.nodes, 'proof_rule');
+  const leanTypes = getNodesByKind(state.nodes, 'lean_type');
+  const leanDefs = getNodesByKind(state.nodes, 'lean_def');
+  const leanTheorems = getNodesByKind(state.nodes, 'lean_theorem');
+  const leanTactics = getNodesByKind(state.nodes, 'lean_tactic');
+  const controlTemplates = getNodesByKind(state.nodes, 'control_template');
   const styles = getNodesByKind(state.nodes, 'style');
   const resources = getNodesByKind(state.nodes, 'resource');
   const dataSources = getNodesByKind(state.nodes, 'datasource');
@@ -117,6 +122,13 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
       formula: `DataQueriesValid dataQueries`,
       ok: !hasErrorCode(['DATA005']),
       visible: dataQueries.length > 0
+    },
+    {
+      name: 'control_templates_valid',
+      scope: 'Templated Controls Props & Resource Token Coverage',
+      formula: `ControlTemplatesValid controlTemplates`,
+      ok: !hasErrorCode(['TPL']),
+      visible: controlTemplates.length > 0
     }
   ];
 
@@ -237,11 +249,71 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
     )
     .join('');
 
+  const leanTheoremsHtml = leanTheorems.length
+    ? leanTheorems
+        .map((thm) => {
+          const thmName = sanitizeIdent(thm.name, 'user_theorem');
+          const thmErr = errorDiags.find((d) => d.nodeId === thm.id);
+          const badgeCls = thmErr ? 'err' : leanProved ? 'proved' : 'ok';
+          const stmt = `${thm.declKind} ${thmName}${thm.params ? ` ${thm.params}` : ''} : ${thm.statement || 'True'}`;
+          return `
+            <div class="proof-rule-card ${badgeCls}" data-proof-select="${thm.id}">
+              <div class="proof-row-top">
+                <code class="proof-thm-name">${escapeHtml(thmName)}</code>
+                <div class="proof-rule-actions">
+                  <button type="button" class="proof-mini-btn" data-proof-viz-info="${escapeHtml(thmName)}" title="Step through Lean 4 tactic proof">▶</button>
+                  <button type="button" class="proof-mini-btn" data-proof-lean-node="${thm.id}" title="Jump to Lean 4 theorem">λ</button>
+                  <button type="button" class="proof-mini-btn" data-proof-logic="${thm.id}" title="Open Visual Tactic Proof Builder">ƒ</button>
+                  <span class="proof-badge ${badgeCls}">${thmErr ? '✗ Error' : leanProved ? '✓ Lean 4' : '✓ Ready'}</span>
+                </div>
+              </div>
+              <div class="proof-row-meta">${escapeHtml(thm.declKind)} (${escapeHtml(thm.proofMode)})${thm.description ? ` • ${escapeHtml(thm.description)}` : ''}</div>
+              <code class="proof-formula">${escapeHtml(stmt)}</code>
+              ${thmErr ? `<div class="proof-err-note">${escapeHtml(thmErr.message)}</div>` : ''}
+            </div>
+          `;
+        })
+        .join('')
+    : '';
+
+  const templatesHtml = controlTemplates.length
+    ? controlTemplates
+        .map((tpl) => {
+          const tplErr = errorDiags.find((d) => d.nodeId === tpl.id);
+          return `
+            <div class="proof-design-row" data-proof-select="${tpl.id}">
+              <span class="proof-swatch res" style="background:rgba(217,70,239,0.2);color:#e879f9;border-color:rgba(217,70,239,0.45)">TPL</span>
+              <div class="proof-design-info">
+                <div class="proof-design-name">${escapeHtml(tpl.name)} <span class="proof-token-tag">${escapeHtml(tpl.templateName)}</span></div>
+                <div class="proof-row-meta">${(tpl.props || []).length} props • ${(tpl.parts || []).length} parts • ${(tpl.stateTriggers || []).length} triggers</div>
+              </div>
+              <span class="proof-badge ${tplErr ? 'err' : leanProved ? 'proved' : 'ok'}">${tplErr ? '✗ Invalid' : leanProved ? '✓ Lean 4' : '✓ Valid'}</span>
+            </div>
+          `;
+        })
+        .join('')
+    : '';
+
+  const leanDeclSummary =
+    leanTypes.length + leanDefs.length + leanTactics.length > 0
+      ? `<div class="proof-row-meta" style="margin-bottom:6px">Lean 4 Declarations: ${leanTypes.length} type(s) • ${leanDefs.length} def(s) • ${leanTactics.length} tactic(s)</div>`
+      : '';
+
   const matrixBodyHtml = `
     <div class="proofs-section">
       <div class="proofs-sec-hdr">Built-In Lean 4 Theorems (${builtInTheorems.filter((t) => t.visible).length})</div>
       <div class="proofs-list">${theoremsHtml}</div>
     </div>
+
+    ${
+      leanTheorems.length || leanTypes.length || leanDefs.length || leanTactics.length
+        ? `<div class="proofs-section">
+            <div class="proofs-sec-hdr">Lean 4 Proofs &amp; Declarations (${leanTheorems.length} theorem${leanTheorems.length === 1 ? '' : 's'})</div>
+            ${leanDeclSummary}
+            <div class="proofs-list">${leanTheoremsHtml || '<div class="proof-empty">Add a <strong>Lean Theorem</strong> node to write tactic/term proofs over your Lean types &amp; defs.</div>'}</div>
+          </div>`
+        : ''
+    }
 
     <div class="proofs-section">
       <div class="proofs-sec-hdr">User-Defined Verification Rules (${proofRules.length})</div>
@@ -249,10 +321,10 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
     </div>
 
     ${
-      styles.length || resources.length
+      styles.length || resources.length || controlTemplates.length
         ? `<div class="proofs-section">
-            <div class="proofs-sec-hdr">Verified Styles &amp; Resources (${styles.length + resources.length})</div>
-            <div class="proofs-list">${stylesHtml}${resourcesHtml}</div>
+            <div class="proofs-sec-hdr">Verified Styles, Resources &amp; Templates (${styles.length + resources.length + controlTemplates.length})</div>
+            <div class="proofs-list">${stylesHtml}${resourcesHtml}${templatesHtml}</div>
           </div>`
         : ''
     }

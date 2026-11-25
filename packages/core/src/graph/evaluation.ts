@@ -10,7 +10,7 @@ import type {
   SpecGraph
 } from '../types.js';
 import { cloneGraph, coerceInitValue } from '../utils.js';
-import { getCollectionSchemas, getIncomingEdge, getNodeById, getNodesByKind } from './queries.js';
+import { getCollectionSchemas, getIncomingEdge, getLeanDefFunctions, getNodeById, getNodesByKind } from './queries.js';
 
 export type DerivedNode = ComputedNode | PredicateNode;
 
@@ -34,6 +34,11 @@ export function computeInitialStateMap(graph: Pick<SpecGraph, 'nodes'>): Runtime
     map[`${ds.name}_count`] = rows.length;
     map[`${ds.name}_loading`] = false;
     map[`${ds.name}_error`] = '';
+  });
+  getNodesByKind(graph.nodes, 'state_machine').forEach((sm) => {
+    map[sm.name] = sm.initialState || sm.states[0] || 'Idle';
+    map[`${sm.name}_step`] = 0;
+    map[`${sm.name}_done`] = Boolean((sm.terminalStates || []).includes(String(map[sm.name])));
   });
   return map;
 }
@@ -108,6 +113,7 @@ export function evaluateFullEnv(
 ): RuntimeStateMap {
   const env: RuntimeStateMap = { ...baseState };
   const schemas = getCollectionSchemas(graph.nodes);
+  const customFuncs = getLeanDefFunctions(graph.nodes);
 
   // Sync live metadata fields for every DataSource
   getNodesByKind(graph.nodes, 'datasource').forEach((ds) => {
@@ -117,17 +123,47 @@ export function evaluateFullEnv(
     if (env[`${ds.name}_error`] === undefined) env[`${ds.name}_error`] = '';
   });
 
+  // Sync State Machine metadata fields
+  getNodesByKind(graph.nodes, 'state_machine').forEach((sm) => {
+    const cur = String(env[sm.name] ?? sm.initialState ?? sm.states[0] ?? 'Idle');
+    env[sm.name] = cur;
+    if (env[`${sm.name}_step`] === undefined) env[`${sm.name}_step`] = 0;
+    env[`${sm.name}_done`] = Boolean((sm.terminalStates || []).includes(cur));
+  });
+
   const { ordered } = getDerivedEvaluationOrder(graph);
 
   ordered.forEach((node) => {
     const targetType = node.kind === 'predicate' ? 'Bool' : node.leanType;
     try {
       const ast = ExprEngine.parse(node.expr);
-      const val = ExprEngine.evaluate(ast, env, schemas);
+      const val = ExprEngine.evaluate(ast, env, schemas, customFuncs);
       env[node.name] = coerceInitValue(val, targetType) as RuntimePrimitive;
     } catch {
       env[node.name] = coerceInitValue('', targetType) as RuntimePrimitive;
     }
+  });
+
+  // Evaluate Multi-Rule Validator pipelines
+  getNodesByKind(graph.nodes, 'validator').forEach((v) => {
+    let errorsCount = 0;
+    let firstErr = '';
+    for (const rule of v.rules || []) {
+      let ok = false;
+      try {
+        const ast = ExprEngine.parse(rule.expr || 'true');
+        ok = Boolean(ExprEngine.evaluate(ast, env, schemas, customFuncs));
+      } catch {
+        ok = false;
+      }
+      if (!ok) {
+        errorsCount++;
+        if (!firstErr) firstErr = rule.message || rule.label || 'Validation failed';
+      }
+    }
+    env[v.name] = errorsCount === 0;
+    env[`${v.name}_errors`] = errorsCount;
+    env[`${v.name}_firstError`] = firstErr;
   });
 
   // Evaluate declarative DataQuery nodes (filter / join / sort / limit / aggregate)
@@ -176,36 +212,81 @@ export function applyActionToState(
 
   const next: RuntimeStateMap = { ...currentState };
   const schemas = getCollectionSchemas(graph.nodes);
+  const customFuncs = getLeanDefFunctions(graph.nodes);
   const stateByName = new Map(getNodesByKind(graph.nodes, 'state').map((n) => [n.name, n]));
   const collByName = new Map(getNodesByKind(graph.nodes, 'collection').map((c) => [c.name, c]));
   const dsByName = new Map(getNodesByKind(graph.nodes, 'datasource').map((d) => [d.name, d]));
+  const fsmByName = new Map(getNodesByKind(graph.nodes, 'state_machine').map((f) => [f.name, f]));
 
   try {
     const assignments = ExprEngine.parseActionAssignments(actionNode.expr);
     assignments.forEach(({ field, ast }) => {
       const st = stateByName.get(field);
       if (st) {
-        const rawVal = ExprEngine.evaluate(ast, env, schemas);
+        const rawVal = ExprEngine.evaluate(ast, env, schemas, customFuncs);
         next[field] = coerceInitValue(rawVal, st.leanType) as RuntimePrimitive;
         return;
       }
       const coll = collByName.get(field);
       if (coll) {
-        const rawVal = ExprEngine.evaluate(ast, env, schemas);
+        const rawVal = ExprEngine.evaluate(ast, env, schemas, customFuncs);
         next[field] = Array.isArray(rawVal) ? cloneGraph(rawVal as RuntimeRecord[]) : [];
         return;
       }
       const ds = dsByName.get(field);
       if (ds) {
-        const rawVal = ExprEngine.evaluate(ast, env, schemas);
+        const rawVal = ExprEngine.evaluate(ast, env, schemas, customFuncs);
         const rows = Array.isArray(rawVal) ? coerceRowsToSchema(cloneGraph(rawVal as RuntimeRecord[]), ds.schema) : [];
         next[field] = rows;
         next[`${field}_count`] = rows.length;
+        return;
+      }
+      const fsm = fsmByName.get(field);
+      if (fsm) {
+        const rawVal = String(ExprEngine.evaluate(ast, env, schemas, customFuncs) ?? fsm.initialState);
+        if (fsm.states.includes(rawVal)) {
+          next[field] = rawVal;
+          next[`${field}_step`] = Number(next[`${field}_step`] ?? 0) + 1;
+          next[`${field}_done`] = Boolean((fsm.terminalStates || []).includes(rawVal));
+        }
       }
     });
   } catch {
     // Ignore malformed actions at runtime
   }
 
+  return next;
+}
+
+/** Advance a verified StateMachineNode by one matching transition (respecting optional guard expressions). */
+export function advanceStateMachine(
+  graph: Pick<SpecGraph, 'nodes' | 'edges'>,
+  fsmNodeId: string,
+  currentState: RuntimeStateMap,
+  eventName?: string
+): RuntimeStateMap {
+  const fsm = getNodesByKind(graph.nodes, 'state_machine').find((f) => f.id === fsmNodeId);
+  if (!fsm) return { ...currentState };
+  const env = evaluateFullEnv(graph, currentState);
+  const schemas = getCollectionSchemas(graph.nodes);
+  const customFuncs = getLeanDefFunctions(graph.nodes);
+  const cur = String(env[fsm.name] ?? fsm.initialState);
+  const matched = fsm.transitions.find((tr) => {
+    if (tr.from !== cur) return false;
+    if (eventName && tr.event !== eventName) return false;
+    if (tr.guardExpr && tr.guardExpr.trim()) {
+      try {
+        return Boolean(ExprEngine.evaluate(ExprEngine.parse(tr.guardExpr), env, schemas, customFuncs));
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  });
+  if (!matched) return { ...currentState };
+  const next: RuntimeStateMap = { ...currentState };
+  next[fsm.name] = matched.to;
+  next[`${fsm.name}_step`] = Number(currentState[`${fsm.name}_step`] ?? 0) + 1;
+  next[`${fsm.name}_done`] = Boolean((fsm.terminalStates || []).includes(matched.to));
   return next;
 }

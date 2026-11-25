@@ -37,6 +37,19 @@ mutual
     | .badge label _                => label.length > 0
     | .avatar _ _ alt sizePx        => alt.length > 0 ∧ sizePx ≥ 16
     | .divider _ _                  => True
+    | .grid cols _ children         => cols ≥ 1 ∧ VNode.listWellFormed s children
+    | .splitView _ ratio children   => ratio ≥ 10 ∧ ratio ≤ 90 ∧ VNode.listWellFormed s children
+    | .drawer title _ _ children    => title.length > 0 ∧ VNode.listWellFormed s children
+    | .chart _ title _              => title.length > 0
+    | .stepper steps _              => steps.length > 0
+    | .breadcrumb items _           => items.length > 0
+    | .chipGroup label opts _ _     => label.length > 0 ∧ opts.length > 0
+    | .datePicker label _ _ _       => label.length > 0
+    | .colorPicker label _ _        => label.length > 0
+    | .rating label maxStars _ _    => label.length > 0 ∧ maxStars ≥ 1
+    | .codeBlock title _ _          => title.length > 0
+    | .treeView title _             => title.length > 0
+    | .templatedControl tpl _ _ _ children => tpl.length > 0 ∧ VNode.listWellFormed s children
     | .subprogram name              => name.length > 0
 
   def VNode.listWellFormed {S A : Type} (s : S) : List (VNode S A) → Prop

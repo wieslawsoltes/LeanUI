@@ -465,6 +465,14 @@
 .node-action { --node-accent: #d97706; }
 .node-invariant { --node-accent: #059669; }
 .node-proof_rule { --node-accent: #059669; }
+.node-lean_type { --node-accent: #6366f1; }
+.node-lean_def { --node-accent: #4f46e5; }
+.node-lean_theorem { --node-accent: #10b981; }
+.node-lean_tactic { --node-accent: #a855f7; }
+.node-state_machine { --node-accent: #f59e0b; }
+.node-validator { --node-accent: #ec4899; }
+.node-control_template { --node-accent: #d946ef; }
+.node-view-templated_control { --node-accent: #c026d3; }
 .node-effect { --node-accent: #c2410c; }
 .node-view { --node-accent: #0d9488; }
 .node-subprogram { --node-accent: #6d28d9; }

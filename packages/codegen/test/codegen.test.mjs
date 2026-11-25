@@ -35,6 +35,21 @@ test('generateLeanSpec produces complete Lean 4 specs for all presets', () => {
   assert.ok(portalLean.includes('theorem rule_boostMonotoneSafe : HoareTriple'));
   assert.ok(portalLean.includes('theorem rule_boostDisabledAtCap : ViewConstraint'));
   assert.ok(portalLean.includes('theorem reachable_rule_boostDisabledAtCap'));
+
+  // Lean 4 Proof Workbench emits inductive, macro, callable defs, and user theorems
+  const wbLean = generateLeanSpec(clonePreset('lean_workbench'));
+  assert.ok(wbLean.includes('inductive AccessTier where'));
+  assert.ok(wbLean.includes('macro "solve_quota" : tactic =>'));
+  assert.ok(wbLean.includes('def tierLimit (tier : Nat) : Nat :='));
+  assert.ok(wbLean.includes('def safeConsume (used : Nat) (delta : Nat) (cap : Nat) : Nat :='));
+  assert.ok(wbLean.includes('theorem safeConsume_bounded'));
+  assert.ok(wbLean.includes('theorem safeConsume_monotone'));
+
+  // Templated Controls Kit emits ControlTemplateSpec & control_templates_valid theorem
+  const tkLean = generateLeanSpec(clonePreset('templated_kit'));
+  assert.ok(tkLean.includes('def controlTemplates : List ControlTemplateSpec :='));
+  assert.ok(tkLean.includes('theorem control_templates_valid : ControlTemplatesValid controlTemplates := by'));
+  assert.ok(tkLean.includes('.templatedControl "MetricTile"'));
 });
 
 test('generateReactTsx produces typed React components for all presets', () => {

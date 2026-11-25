@@ -1,4 +1,4 @@
-import type { ResourceBundleNode, StyleTokenNode } from '../types.js';
+import type { ControlTemplateNode, ResourceBundleNode, RuntimeStateMap, StyleTokenNode } from '../types.js';
 
 export function isValidHexColor(hex: string): boolean {
   return /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.test((hex || '').trim());
@@ -85,4 +85,111 @@ export function buildStyleInlineCss(style: StyleTokenNode | null | undefined): s
     `font-size:${Math.max(10, style.fontSizePx)}px`,
     `--lean-accent:${style.accentHex}`
   ].join(';');
+}
+
+/** Resolve a `{res:key}` design/theme token or localized string entry from a ResourceBundleNode. */
+export function resolveResourceToken(
+  bundle: ResourceBundleNode | null | undefined,
+  key: string | undefined,
+  opts?: { locale?: string; darkMode?: boolean }
+): string | null {
+  if (!bundle || !key) return null;
+  const tok = (bundle.tokens ?? []).find((t) => t.key === key);
+  if (tok) {
+    if (opts?.darkMode && tok.darkValue && tok.darkValue.trim()) return tok.darkValue.trim();
+    return tok.value;
+  }
+  return resolveResourceValue(bundle, key, opts?.locale ?? 'en');
+}
+
+/** Collect all `{res:...}` keys referenced across a ControlTemplate's parts, default props, and state triggers. */
+export function extractTemplateResourceKeys(tpl: ControlTemplateNode): string[] {
+  const keys = new Set<string>();
+  const scan = (val?: string) => {
+    if (!val) return;
+    const re = /\{res:([a-zA-Z0-9_.-]+)\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(val)) !== null) keys.add(m[1]);
+  };
+  (tpl.props ?? []).forEach((p) => scan(p.defaultValue));
+  (tpl.parts ?? []).forEach((part) => {
+    scan(part.text);
+    scan(part.bg);
+    scan(part.fg);
+    scan(part.border);
+    scan(part.radius);
+    scan(part.padding);
+    scan(part.fontSize);
+  });
+  (tpl.stateTriggers ?? []).forEach((tr) => {
+    scan(tr.bg);
+    scan(tr.fg);
+    scan(tr.border);
+  });
+  return [...keys];
+}
+
+/** Collect all `{tpl:...}` TemplateBinding property names referenced inside a ControlTemplate. */
+export function extractTemplatePropRefs(tpl: ControlTemplateNode): string[] {
+  const refs = new Set<string>();
+  const scan = (val?: string) => {
+    if (!val) return;
+    const re = /\{tpl:([a-zA-Z0-9_]+)\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(val)) !== null) refs.add(m[1]);
+  };
+  (tpl.parts ?? []).forEach((part) => {
+    scan(part.text);
+    scan(part.bg);
+    scan(part.fg);
+    scan(part.border);
+    scan(part.radius);
+    scan(part.padding);
+    scan(part.fontSize);
+    if (part.visibleProp) refs.add(part.visibleProp);
+  });
+  return [...refs];
+}
+
+/** Interpolate `{tpl:prop}`, `{res:token}`, and `{stateField}` expressions cleanly for templated controls. */
+export function interpolateTemplateString(
+  raw: string | undefined,
+  opts: {
+    template?: ControlTemplateNode | null;
+    propValues?: Record<string, string>;
+    resourceBundle?: ResourceBundleNode | null;
+    env?: RuntimeStateMap;
+    locale?: string;
+    darkMode?: boolean;
+    dataValue?: unknown;
+  }
+): string {
+  if (!raw) return '';
+  const defaults = new Map<string, string>(
+    (opts.template?.props ?? []).map((p) => [p.name, p.defaultValue ?? ''])
+  );
+  const resolveSinglePass = (input: string): string =>
+    input
+      .replace(/\{tpl:([a-zA-Z0-9_]+)\}/g, (_, propName: string) => {
+        if (opts.propValues && opts.propValues[propName] !== undefined) {
+          return String(opts.propValues[propName]);
+        }
+        return defaults.get(propName) ?? '';
+      })
+      .replace(/\{res:([a-zA-Z0-9_.-]+)\}/g, (_, key: string) => {
+        const resolved = resolveResourceToken(opts.resourceBundle, key, {
+          locale: opts.locale,
+          darkMode: opts.darkMode
+        });
+        return resolved ?? key;
+      })
+      .replace(/\{data\}/g, () => (opts.dataValue !== undefined ? String(opts.dataValue) : ''))
+      .replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (full, ident: string) => {
+        if (opts.env && Object.prototype.hasOwnProperty.call(opts.env, ident)) {
+          return String(opts.env[ident]);
+        }
+        return full;
+      });
+  // Two passes so `{tpl:title}` -> `"{res:heroTitle}"` -> localized/themed resource value!
+  return resolveSinglePass(resolveSinglePass(raw));
 }

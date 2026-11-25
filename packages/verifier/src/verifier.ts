@@ -5,12 +5,15 @@ import {
   computeInitialStateMap,
   computeWcagContrastX10,
   evaluateFullEnv,
+  extractTemplatePropRefs,
+  extractTemplateResourceKeys,
   findPortDef,
   formatContrastRatio,
   getCollectionSchemas,
   getDerivedEvaluationOrder,
   getEffectiveQuerySchema,
   getIncomingEdge,
+  getLeanDefFunctions,
   getNodeById,
   getNodesByKind,
   getResourceMissingLocales,
@@ -62,6 +65,15 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
   const invalidEdgeIds = new Set<string>();
   const invalidNodeIds = new Set<string>();
 
+  const leanTypes = getNodesByKind(graph.nodes, 'lean_type');
+  const leanDefs = getNodesByKind(graph.nodes, 'lean_def');
+  const leanTheorems = getNodesByKind(graph.nodes, 'lean_theorem');
+  const leanTactics = getNodesByKind(graph.nodes, 'lean_tactic');
+  const stateMachines = getNodesByKind(graph.nodes, 'state_machine');
+  const validators = getNodesByKind(graph.nodes, 'validator');
+  const controlTemplates = getNodesByKind(graph.nodes, 'control_template');
+  const customFuncs = getLeanDefFunctions(graph.nodes);
+
   const states = getNodesByKind(graph.nodes, 'state');
   const collections = getNodesByKind(graph.nodes, 'collection');
   const dataSources = getNodesByKind(graph.nodes, 'datasource');
@@ -82,6 +94,10 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
   const textareas = getNodesByKind(graph.nodes, 'textarea');
   const selects = getNodesByKind(graph.nodes, 'select');
   const toggles = getNodesByKind(graph.nodes, 'toggle');
+  const chipGroups = getNodesByKind(graph.nodes, 'chip_group');
+  const datePickers = getNodesByKind(graph.nodes, 'date_picker');
+  const colorPickers = getNodesByKind(graph.nodes, 'color_picker');
+  const ratings = getNodesByKind(graph.nodes, 'rating');
   const tables = getNodesByKind(graph.nodes, 'table');
   const views = graph.nodes.filter((n) => n.category === 'view');
 
@@ -90,6 +106,16 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
   // 1. Duplicate & invalid Lean identifiers in ViewModel, Collections, Predicates, Actions, Invariants
   const vmSymbolCounts = new Map<string, number>();
   const symbolTypes: Record<string, LeanType | 'List'> = {};
+  stateMachines.forEach((sm) => {
+    symbolTypes[sm.name] = 'String';
+    symbolTypes[`${sm.name}_step`] = 'Nat';
+    symbolTypes[`${sm.name}_done`] = 'Bool';
+  });
+  validators.forEach((v) => {
+    symbolTypes[v.name] = 'Bool';
+    symbolTypes[`${v.name}_errors`] = 'Nat';
+    symbolTypes[`${v.name}_firstError`] = 'String';
+  });
 
   const vmDeclNodes = [...states, ...collections, ...dataSources, ...dataQueries, ...computeds, ...predicates];
   vmDeclNodes.forEach((n) => {
@@ -199,6 +225,10 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
   textareas.forEach((n) => registerSetter(n.id, 'value'));
   selects.forEach((n) => registerSetter(n.id, 'value'));
   toggles.forEach((n) => registerSetter(n.id, 'checked'));
+  chipGroups.forEach((n) => registerSetter(n.id, 'value'));
+  datePickers.forEach((n) => registerSetter(n.id, 'value'));
+  colorPickers.forEach((n) => registerSetter(n.id, 'value'));
+  ratings.forEach((n) => registerSetter(n.id, 'value', 0, Math.max(1, n.maxStars || 5)));
 
   // Check Action constructor collisions (between Actions and auto-generated input setters)
   const actionCtors = new Map<string, string[]>();
@@ -372,7 +402,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     try {
       const ast = ExprEngine.parse(c.expr);
       const errs: string[] = [];
-      const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
+      const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas, customFuncs);
       errs.forEach((msg) => {
         diagnostics.push({ severity: 'error', code: 'EXPR001', nodeId: c.id, message: `in Computed '${c.name}': ${msg}` });
         invalidNodeIds.add(c.id);
@@ -397,7 +427,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     try {
       const ast = ExprEngine.parse(p.expr);
       const errs: string[] = [];
-      const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
+      const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas, customFuncs);
       errs.forEach((msg) => {
         diagnostics.push({ severity: 'error', code: 'EXPR004', nodeId: p.id, message: `in Predicate '${p.name}': ${msg}` });
         invalidNodeIds.add(p.id);
@@ -423,7 +453,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     try {
       const ast = ExprEngine.parse(ef.payloadExpr);
       const errs: string[] = [];
-      ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
+      ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas, customFuncs);
       errs.forEach((msg) => {
         diagnostics.push({ severity: 'error', code: 'EXPR005', nodeId: ef.id, message: `in Effect '${ef.name}': ${msg}` });
         invalidNodeIds.add(ef.id);
@@ -465,7 +495,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
           return;
         }
         const errs: string[] = [];
-        const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
+        const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas, customFuncs);
         errs.forEach((msg) => {
           diagnostics.push({ severity: 'error', code: 'EXPR002', nodeId: a.id, message: `in Action '${a.name}': ${msg}` });
           invalidNodeIds.add(a.id);
@@ -521,7 +551,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     try {
       const ast = ExprEngine.parse(inv.expr);
       const errs: string[] = [];
-      const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas);
+      const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas, customFuncs);
       errs.forEach((msg) => {
         diagnostics.push({ severity: 'error', code: 'EXPR003', nodeId: inv.id, message: `in Invariant '${inv.name}': ${msg}` });
         invalidNodeIds.add(inv.id);
@@ -537,7 +567,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
         return;
       }
 
-      const holdsInit = Boolean(ExprEngine.evaluate(ast, initEnv, collectionSchemas));
+      const holdsInit = Boolean(ExprEngine.evaluate(ast, initEnv, collectionSchemas, customFuncs));
       if (!holdsInit) {
         diagnostics.push({
           severity: 'error',
@@ -550,7 +580,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
         // 5a. Check precomputed Action traces
         let counterexample: { action: string; state: RuntimeStateMap } | null = null;
         for (const trace of actionTraceEnvs) {
-          if (!ExprEngine.evaluate(ast, trace.env, collectionSchemas)) {
+          if (!ExprEngine.evaluate(ast, trace.env, collectionSchemas, customFuncs)) {
             counterexample = { action: trace.action, state: trace.state };
             break;
           }
@@ -569,7 +599,7 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
         const reportedSetters = new Set<string>();
         for (const sp of setterProbeEnvs) {
           if (reportedSetters.has(sp.ctor)) continue;
-          if (!ExprEngine.evaluate(ast, sp.env, collectionSchemas)) {
+          if (!ExprEngine.evaluate(ast, sp.env, collectionSchemas, customFuncs)) {
             reportedSetters.add(sp.ctor);
             diagnostics.push({
               severity: 'error',
@@ -710,6 +740,41 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
           message: `theorem view_well_formed failed: ScrollView '${v.name}' maxHeightPx (${v.maxHeightPx}) must be >= 80`
         });
         invalidNodeIds.add(v.id);
+      }
+    }
+    if (v.kind === 'grid' && (v.columns || 0) < 1) {
+      diagnostics.push({ severity: 'error', code: 'VIEW006', nodeId: v.id, message: `Grid '${v.name}' requires columns >= 1` });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'split_view' && ((v.ratioPercent || 50) < 10 || (v.ratioPercent || 50) > 90)) {
+      diagnostics.push({ severity: 'error', code: 'VIEW007', nodeId: v.id, message: `SplitView '${v.name}' ratioPercent must be within 10..90` });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'stepper' && (!v.steps || v.steps.length === 0)) {
+      diagnostics.push({ severity: 'error', code: 'VIEW008', nodeId: v.id, message: `Stepper '${v.name}' requires at least 1 step` });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'breadcrumb' && (!v.items || v.items.length === 0)) {
+      diagnostics.push({ severity: 'error', code: 'VIEW009', nodeId: v.id, message: `Breadcrumb '${v.name}' requires at least 1 item` });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'chip_group' && (!v.options || v.options.length === 0)) {
+      diagnostics.push({ severity: 'error', code: 'VIEW010', nodeId: v.id, message: `ChipGroup '${v.name}' requires at least 1 option` });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'rating' && (v.maxStars || 0) < 1) {
+      diagnostics.push({ severity: 'error', code: 'VIEW011', nodeId: v.id, message: `Rating '${v.name}' requires maxStars >= 1` });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'templated_control') {
+      const tplEdge = getIncomingEdge(graph.edges, v.id, 'template');
+      if (!tplEdge) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'TPL004',
+          nodeId: v.id,
+          message: `TemplatedControl '${v.name}' is not wired to a ControlTemplate node (wire template → template)`
+        });
       }
     }
     if (v.kind === 'image' && !(v.alt || '').trim()) {
@@ -1059,6 +1124,160 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     }
   });
 
+  // 6g. Full Lean 4 Proof Language Declarations (lean_type, lean_def, lean_theorem, lean_tactic)
+  const seenLeanDecls = new Set<string>();
+  const checkLeanDeclName = (id: string, name: string, kindLabel: string, allowAnonymous = false) => {
+    const trimmed = (name || '').trim();
+    if (!allowAnonymous && !/^[a-zA-Z_][a-zA-Z0-9_']*$/.test(trimmed)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'LEAN005',
+        nodeId: id,
+        message: `invalid Lean 4 identifier '${name}' in ${kindLabel}`
+      });
+      invalidNodeIds.add(id);
+      return;
+    }
+    if (!allowAnonymous && seenLeanDecls.has(trimmed)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'LEAN007',
+        nodeId: id,
+        message: `duplicate Lean 4 declaration '${trimmed}'`
+      });
+      invalidNodeIds.add(id);
+    }
+    if (trimmed) seenLeanDecls.add(trimmed);
+  };
+
+  leanTypes.forEach((lt) => {
+    checkLeanDeclName(lt.id, lt.name, `lean_type (${lt.declKind})`);
+    if (!(lt.body || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'LEAN005', nodeId: lt.id, message: `Lean ${lt.declKind} '${lt.name}' has an empty body` });
+      invalidNodeIds.add(lt.id);
+    }
+  });
+  leanDefs.forEach((ld) => {
+    checkLeanDeclName(ld.id, ld.name, `lean_def (${ld.declKind})`);
+    if (!(ld.body || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'LEAN005', nodeId: ld.id, message: `Lean ${ld.declKind} '${ld.name}' has an empty body` });
+      invalidNodeIds.add(ld.id);
+    }
+  });
+  leanTheorems.forEach((lt) => {
+    checkLeanDeclName(lt.id, lt.name, `lean_theorem (${lt.declKind})`, lt.declKind === 'example');
+    if (!(lt.statement || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'LEAN005', nodeId: lt.id, message: `Lean ${lt.declKind} '${lt.name}' requires a non-empty Prop statement` });
+      invalidNodeIds.add(lt.id);
+    }
+    if (lt.declKind !== 'axiom' && /\bsorry\b/.test(lt.tactics || '')) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'LEAN006',
+        nodeId: lt.id,
+        message: `Lean ${lt.declKind} '${lt.name}' uses 'sorry' (proof incomplete)`
+      });
+    }
+  });
+  leanTactics.forEach((tac) => {
+    if (!(tac.pattern || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'LEAN005', nodeId: tac.id, message: `Lean tactic '${tac.name}' requires a syntax/macro pattern` });
+      invalidNodeIds.add(tac.id);
+    }
+  });
+
+  // 6h. State Machines & Multi-Rule Validators
+  stateMachines.forEach((sm) => {
+    const stateSet = new Set(sm.states || []);
+    if (!stateSet.size) {
+      diagnostics.push({ severity: 'error', code: 'FSM001', nodeId: sm.id, message: `StateMachine '${sm.name}' must define at least 1 state` });
+      invalidNodeIds.add(sm.id);
+    } else if (!stateSet.has(sm.initialState)) {
+      diagnostics.push({ severity: 'error', code: 'FSM001', nodeId: sm.id, message: `StateMachine '${sm.name}' initial state '${sm.initialState}' is not in states list` });
+      invalidNodeIds.add(sm.id);
+    }
+    (sm.transitions || []).forEach((tr) => {
+      if (!stateSet.has(tr.from) || !stateSet.has(tr.to)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'FSM001',
+          nodeId: sm.id,
+          message: `StateMachine '${sm.name}' transition '${tr.from} --(${tr.event})--> ${tr.to}' references undeclared state`
+        });
+        invalidNodeIds.add(sm.id);
+      }
+    });
+  });
+
+  validators.forEach((v) => {
+    (v.rules || []).forEach((r) => {
+      try {
+        const ast = ExprEngine.parse(r.expr || 'true');
+        const errs: string[] = [];
+        const inferred = ExprEngine.inferType(ast, symbolTypes, errs, collectionSchemas, customFuncs);
+        errs.forEach((msg) => {
+          diagnostics.push({ severity: 'error', code: 'VAL001', nodeId: v.id, message: `in Validator '${v.name}' rule '${r.label}': ${msg}` });
+          invalidNodeIds.add(v.id);
+        });
+        if (inferred !== 'Bool' && inferred !== 'Unknown') {
+          diagnostics.push({ severity: 'error', code: 'VAL001', nodeId: v.id, message: `in Validator '${v.name}' rule '${r.label}': expected Bool, got '${inferred}'` });
+          invalidNodeIds.add(v.id);
+        }
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'VAL001',
+          nodeId: v.id,
+          message: `parse error in Validator '${v.name}' rule '${r.label}': ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(v.id);
+      }
+    });
+  });
+
+  // 6i. Formally Verified Templated Controls & Resource Bindings
+  controlTemplates.forEach((tpl) => {
+    if (!(tpl.templateName || tpl.name || '').trim() || !(tpl.parts || []).length) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'TPL001',
+        nodeId: tpl.id,
+        message: `ControlTemplate '${tpl.name}' requires a non-empty templateName and at least 1 visual part`
+      });
+      invalidNodeIds.add(tpl.id);
+    }
+    const declaredProps = new Set((tpl.props || []).map((p) => p.name));
+    extractTemplatePropRefs(tpl).forEach((propRef) => {
+      if (!declaredProps.has(propRef)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TPL002',
+          nodeId: tpl.id,
+          message: `ControlTemplate '${tpl.name}' references undeclared TemplateBinding '{tpl:${propRef}}'`
+        });
+        invalidNodeIds.add(tpl.id);
+      }
+    });
+    const resEdge = getIncomingEdge(graph.edges, tpl.id, 'res');
+    const resNode = resEdge ? getNodeById(graph.nodes, resEdge.fromNode) : null;
+    const availKeys = new Set<string>(
+      resNode && resNode.kind === 'resource'
+        ? [...(resNode.tokens ?? []).map((t) => t.key), ...(resNode.entries ?? []).map((e) => e.key)]
+        : resources.flatMap((r) => [...(r.tokens ?? []).map((t) => t.key), ...(r.entries ?? []).map((e) => e.key)])
+    );
+    extractTemplateResourceKeys(tpl).forEach((resKey) => {
+      if (!availKeys.has(resKey)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TPL003',
+          nodeId: tpl.id,
+          message: `theorem control_templates_valid failed in ControlTemplate '${tpl.name}': unresolved resource key '{res:${resKey}}'`
+        });
+        invalidNodeIds.add(tpl.id);
+      }
+    });
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -1077,6 +1296,10 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
 
   if (errorCount === 0) {
     const extras: string[] = [];
+    if (leanTypes.length) extras.push(`${leanTypes.length} LeanType`);
+    if (leanDefs.length) extras.push(`${leanDefs.length} LeanDef`);
+    if (leanTheorems.length) extras.push(`${leanTheorems.length} LeanTheorem`);
+    if (controlTemplates.length) extras.push(`${controlTemplates.length} Template`);
     if (collections.length) extras.push(`${collections.length} Collection`);
     if (dataSources.length) extras.push(`${dataSources.length} DataSource`);
     if (dataQueries.length) extras.push(`${dataQueries.length} DataQuery`);

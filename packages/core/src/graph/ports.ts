@@ -37,8 +37,74 @@ const CHILDREN_OUT: PortDefinition = {
   color: '#06b6d4'
 };
 
+const TEMPLATE_IN: PortDefinition = {
+  id: 'template',
+  label: 'template : Template',
+  portType: 'Template',
+  accepts: ['Template'],
+  color: '#d946ef'
+};
+
 export function getNodePorts(node: GraphNode): NodePorts {
   switch (node.kind) {
+    /* Full Lean 4 Language & Proof Layer */
+    case 'lean_type':
+      return {
+        inputs: [
+          {
+            id: 'deps',
+            label: 'deps : Lean',
+            portType: 'LeanDecl',
+            accepts: ['LeanDecl'],
+            color: '#6366f1'
+          }
+        ],
+        outputs: [{ id: 'type', label: `${node.declKind} : Type`, portType: 'LeanDecl', color: '#6366f1' }]
+      };
+    case 'lean_def': {
+      const retPort: PortType =
+        node.returnType === 'Nat' || node.returnType === 'Int' || node.returnType === 'String' || node.returnType === 'Bool'
+          ? node.returnType
+          : 'AnyValue';
+      return {
+        inputs: [
+          { id: 'deps', label: 'deps : Lean', portType: 'LeanDecl', accepts: ['LeanDecl'], color: '#6366f1' },
+          {
+            id: 'in',
+            label: 'args : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'LeanDecl'],
+            color: '#8b5cf6'
+          }
+        ],
+        outputs: [
+          { id: 'fn', label: `def : Lean`, portType: 'LeanDecl', color: '#6366f1' },
+          { id: 'out', label: `out : ${node.returnType || 'Any'}`, portType: retPort, color: '#8b5cf6' }
+        ]
+      };
+    }
+    case 'lean_theorem':
+      return {
+        inputs: [
+          {
+            id: 'deps',
+            label: 'uses : Lean/App',
+            portType: 'LeanDecl',
+            accepts: ['LeanDecl', 'Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'VNode', 'Style', 'Resource', 'Template'],
+            color: '#10b981'
+          }
+        ],
+        outputs: [
+          { id: 'proof', label: `⊢ ${node.declKind}`, portType: 'LeanDecl', color: '#10b981' },
+          { id: 'proved', label: 'proved : Bool', portType: 'Bool', color: '#10b981' }
+        ]
+      };
+    case 'lean_tactic':
+      return {
+        inputs: [{ id: 'deps', label: 'deps : Lean', portType: 'LeanDecl', accepts: ['LeanDecl'], color: '#a855f7' }],
+        outputs: [{ id: 'tactic', label: `${node.declKind} : Tactic`, portType: 'LeanDecl', color: '#a855f7' }]
+      };
+
     /* ViewModel Layer */
     case 'state':
       return {
@@ -60,7 +126,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'in',
             label: 'in : Any',
             portType: 'AnyValue',
-            accepts: ['Nat', 'Int', 'String', 'Bool', 'List'],
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'LeanDecl'],
             color: '#8b5cf6'
           }
         ],
@@ -73,7 +139,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'in',
             label: 'in : Any',
             portType: 'AnyValue',
-            accepts: ['Nat', 'Int', 'String', 'Bool', 'List'],
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'LeanDecl'],
             color: '#ec4899'
           }
         ],
@@ -87,6 +153,36 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: [{ id: 'effect', label: 'effect', portType: 'Effect', color: '#f59e0b' }]
       };
+    case 'state_machine':
+      return {
+        inputs: [
+          { id: 'trigger', label: 'event', portType: 'Event', accepts: ['Event'], color: '#f59e0b' },
+          { id: 'guard', label: 'guard : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ec4899' }
+        ],
+        outputs: [
+          { id: 'state', label: 'state : String', portType: 'String', color: '#3b82f6' },
+          { id: 'step', label: 'step : Nat', portType: 'Nat', color: '#8b5cf6' },
+          { id: 'terminal', label: 'done : Bool', portType: 'Bool', color: '#10b981' },
+          { id: 'effect', label: 'effect', portType: 'Effect', color: '#f59e0b' }
+        ]
+      };
+    case 'validator':
+      return {
+        inputs: [
+          {
+            id: 'in',
+            label: 'in : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'LeanDecl'],
+            color: '#ec4899'
+          }
+        ],
+        outputs: [
+          { id: 'valid', label: 'valid : Bool', portType: 'Bool', color: '#10b981' },
+          { id: 'errorCount', label: 'errors : Nat', portType: 'Nat', color: '#f43f5e' },
+          { id: 'firstError', label: 'message : String', portType: 'String', color: '#f59e0b' }
+        ]
+      };
     case 'invariant':
       return {
         inputs: [
@@ -94,7 +190,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'check',
             label: 'check',
             portType: 'AnyValue',
-            accepts: ['Nat', 'Int', 'String', 'Bool', 'List'],
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'LeanDecl'],
             color: '#10b981'
           }
         ],
@@ -107,7 +203,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'subject',
             label: 'subject',
             portType: 'AnyValue',
-            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'VNode', 'Style', 'Resource'],
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'VNode', 'Style', 'Resource', 'Template', 'LeanDecl'],
             color: '#10b981'
           }
         ],
@@ -148,6 +244,11 @@ export function getNodePorts(node: GraphNode): NodePorts {
       return {
         inputs: [],
         outputs: [{ id: 'res', label: `res : Resource`, portType: 'Resource', color: '#2dd4bf' }]
+      };
+    case 'control_template':
+      return {
+        inputs: [RESOURCE_IN, STYLE_IN],
+        outputs: [{ id: 'template', label: `${node.templateName || 'template'} : Template`, portType: 'Template', color: '#d946ef' }]
       };
 
     /* Data Source & Relational Query Layer (REST, Firebase, MS Access, SQL, Local Files) */
@@ -202,7 +303,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'in',
             label: 'in',
             portType: pt,
-            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'Event', 'VNode', 'Style', 'Resource', 'AnyValue'],
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'Event', 'VNode', 'Style', 'Resource', 'Template', 'LeanDecl', 'AnyValue'],
             color: '#94a3b8'
           }
         ],
@@ -412,6 +513,125 @@ export function getNodePorts(node: GraphNode): NodePorts {
       return {
         inputs: [PARENT_IN, STYLE_IN],
         outputs: []
+      };
+    case 'grid':
+      return {
+        inputs: [PARENT_IN, STYLE_IN],
+        outputs: [CHILDREN_OUT]
+      };
+    case 'split_view':
+      return {
+        inputs: [PARENT_IN, STYLE_IN],
+        outputs: [CHILDREN_OUT]
+      };
+    case 'drawer':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'open', label: 'open : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ec4899' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [CHILDREN_OUT, { id: 'onClose', label: 'onClose', portType: 'Event', color: '#f59e0b' }]
+      };
+    case 'chart':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'items', label: 'data : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' },
+          STYLE_IN
+        ],
+        outputs: []
+      };
+    case 'stepper':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'active', label: 'step : Nat', portType: 'Nat', accepts: ['Nat', 'Int'], color: '#3b82f6' },
+          STYLE_IN
+        ],
+        outputs: []
+      };
+    case 'breadcrumb':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'active', label: 'active : Nat', portType: 'Nat', accepts: ['Nat', 'Int'], color: '#3b82f6' },
+          STYLE_IN
+        ],
+        outputs: []
+      };
+    case 'chip_group':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'value', label: 'selected : String', portType: 'String', accepts: ['String'], color: '#3b82f6' },
+          STYLE_IN
+        ],
+        outputs: []
+      };
+    case 'date_picker':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'value', label: 'value : String', portType: 'String', accepts: ['String'], color: '#3b82f6' },
+          STYLE_IN
+        ],
+        outputs: []
+      };
+    case 'color_picker':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'value', label: 'color : String', portType: 'String', accepts: ['String'], color: '#3b82f6' },
+          STYLE_IN
+        ],
+        outputs: []
+      };
+    case 'rating':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'value', label: 'stars : Nat', portType: 'Nat', accepts: ['Nat', 'Int'], color: '#3b82f6' },
+          STYLE_IN
+        ],
+        outputs: []
+      };
+    case 'code_block':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'code', label: 'code : Show', portType: 'Display', accepts: ['String', 'Nat', 'Int', 'Bool', 'LeanDecl'], color: '#38bdf8' },
+          STYLE_IN
+        ],
+        outputs: []
+      };
+    case 'tree_view':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'value', label: 'selected : String', portType: 'String', accepts: ['String'], color: '#3b82f6' },
+          STYLE_IN
+        ],
+        outputs: []
+      };
+    case 'templated_control':
+      return {
+        inputs: [
+          PARENT_IN,
+          TEMPLATE_IN,
+          RESOURCE_IN,
+          STYLE_IN,
+          {
+            id: 'data',
+            label: 'data : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List'],
+            color: '#38bdf8'
+          },
+          { id: 'disabled', label: 'disabled : Bool', portType: 'Bool', accepts: ['Bool'], color: '#8b5cf6' }
+        ],
+        outputs: [CHILDREN_OUT, { id: 'onClick', label: 'onClick', portType: 'Event', color: '#f59e0b' }]
       };
   }
 }

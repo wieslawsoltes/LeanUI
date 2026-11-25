@@ -17,7 +17,7 @@ export function parse(input: string): ExprAst {
   };
 
   function parseTernary(): ExprAst {
-    const expr = parseOr();
+    const expr = parseImplies();
     if (match('punc', '?')) {
       const consequent = parseTernary();
       if (!match('punc', ':')) throw new Error("Expected ':' in conditional expression");
@@ -25,6 +25,22 @@ export function parse(input: string): ExprAst {
       return { kind: 'ternary', test: expr, consequent, alternate };
     }
     return expr;
+  }
+
+  function parseImplies(): ExprAst {
+    const left = parseCoalesce();
+    if (match('op', '=>')) {
+      return { kind: 'binary', op: '=>', left, right: parseImplies() };
+    }
+    return left;
+  }
+
+  function parseCoalesce(): ExprAst {
+    let left = parseOr();
+    while (match('op', '??')) {
+      left = { kind: 'binary', op: '??', left, right: parseOr() };
+    }
+    return left;
   }
 
   function parseOr(): ExprAst {
@@ -74,10 +90,18 @@ export function parse(input: string): ExprAst {
   }
 
   function parseMultiplicative(): ExprAst {
-    let left = parseUnary();
+    let left = parsePower();
     while (peek().type === 'punc' && (peek().value === '*' || peek().value === '/' || peek().value === '%')) {
       const op = String(consume().value);
-      left = { kind: 'binary', op, left, right: parseUnary() };
+      left = { kind: 'binary', op, left, right: parsePower() };
+    }
+    return left;
+  }
+
+  function parsePower(): ExprAst {
+    const left = parseUnary();
+    if (match('op', '**')) {
+      return { kind: 'binary', op: '**', left, right: parsePower() };
     }
     return left;
   }

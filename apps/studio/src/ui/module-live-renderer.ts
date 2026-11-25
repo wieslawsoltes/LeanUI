@@ -649,24 +649,34 @@ export function renderLiveModuleUi(args: {
       return el;
     }
 
-    // Button node
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `gen-btn variant-${node.variant || 'primary'}`;
-    btn.textContent = resolveRes(node.id, node.resourceKey, node.label || node.name);
-    applyStyle(btn, node.id);
-    const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
-    const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
-    btn.disabled = Boolean(disSrc && env[disSrc.name]);
-    btn.addEventListener('click', () => {
-      const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
-      const act = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
-      if (act && act.kind === 'action') {
-        const next = applyActionToState(graph, act, rtState);
-        onStateMutated(next, act.name, act.id);
-      }
-    });
-    return btn;
+    if (node.kind === 'button') {
+      // Button node
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `gen-btn variant-${node.variant || 'primary'}`;
+      btn.textContent = resolveRes(node.id, node.resourceKey, node.label || node.name);
+      applyStyle(btn, node.id);
+      const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+      const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
+      btn.disabled = Boolean(disSrc && env[disSrc.name]);
+      btn.addEventListener('click', () => {
+        const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
+        const act = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
+        if (act && act.kind === 'action') {
+          const next = applyActionToState(graph, act, rtState);
+          onStateMutated(next, act.name, act.id);
+        }
+      });
+      return btn;
+    }
+
+    // Expanded view elements & templated_control compact summary for Multi-View / Prototype stages
+    const fallbackBox = document.createElement('div');
+    fallbackBox.className = 'gen-card';
+    fallbackBox.style.padding = '8px 10px';
+    fallbackBox.innerHTML = `<div style="font-size:11.5px;font-weight:700">${escapeHtml(node.name)} <span style="opacity:0.6;font-weight:500">(${escapeHtml(node.kind)})</span></div>`;
+    getViewChildren(graph, node.id).forEach((ch) => fallbackBox.appendChild(buildNode(ch)));
+    return fallbackBox;
   };
 
   roots.forEach((r) => mountEl.appendChild(buildNode(r)));

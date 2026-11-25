@@ -1445,7 +1445,9 @@ function loadPreset(key: PresetKey): void {
     design_system: 'mod_design_portal',
     hacker_news: 'mod_hacker_news',
     access_crm: 'mod_access_crm',
-    firebase_board: 'mod_firebase_board'
+    firebase_board: 'mod_firebase_board',
+    lean_workbench: 'mod_lean_workbench',
+    templated_kit: 'mod_templated_kit'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {
@@ -1575,7 +1577,10 @@ function bootstrap(): void {
   };
   const applySchemeMeta = (stored: 'light' | 'dark' | null) => {
     if (colorSchemeMeta) colorSchemeMeta.content = stored ?? 'light dark';
-    requestAnimationFrame(() => callbacks.renderNodes());
+    requestAnimationFrame(() => {
+      callbacks.renderNodes();
+      renderPreviewStructure(state, callbacks);
+    });
   };
 
   document.getElementById('themeToggleBtn')?.addEventListener('click', () => {

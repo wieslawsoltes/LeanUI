@@ -188,6 +188,8 @@ function getActionBranches(state: StudioState): Array<{ name: string; kind: 'act
 export function buildTheoremCatalog(state: StudioState): ProofTheoremDescriptor[] {
   const invariants = getNodesByKind(state.nodes, 'invariant');
   const proofRules = getNodesByKind(state.nodes, 'proof_rule');
+  const leanTheorems = getNodesByKind(state.nodes, 'lean_theorem');
+  const controlTemplates = getNodesByKind(state.nodes, 'control_template');
   const styles = getNodesByKind(state.nodes, 'style');
   const resources = getNodesByKind(state.nodes, 'resource');
   const dataSources = getNodesByKind(state.nodes, 'datasource');
@@ -344,6 +346,40 @@ export function buildTheoremCatalog(state: StudioState): ProofTheoremDescriptor[
         'Proves every declarative `DataQuery` (`WHERE`, `JOIN`, `ORDER BY`, `searchField`, `SUM`) references only valid columns in the effective joined table schema.'
     });
   }
+
+  if (controlTemplates.length > 0) {
+    list.push({
+      name: 'control_templates_valid',
+      label: 'control_templates_valid',
+      scope: 'Templated Controls Props & Resources',
+      formula: `ControlTemplatesValid controlTemplates`,
+      ok: !hasErr(['TPL']),
+      proved: leanProved && !hasErr(['TPL']),
+      tier: 'base',
+      deps: ['static_domain'],
+      explainer:
+        'Proves via Lean 4 `decide` that every `ControlTemplate` has at least one visual part, every `{tpl:prop}` is declared, and every `{res:key}` resolves in the wired Resource Dictionary.'
+    });
+  }
+
+  leanTheorems.forEach((thm) => {
+    const thmName = sanitizeIdent(thm.name, 'user_theorem');
+    const thmErr = errorDiags.find((d) => d.nodeId === thm.id);
+    list.push({
+      name: thmName,
+      label: thmName,
+      scope: `Lean 4 ${thm.declKind} (${thm.proofMode})`,
+      formula: `${thm.params ? `${thm.params} → ` : ''}${thm.statement || 'True'}`,
+      ok: !thmErr,
+      proved: leanProved && !thmErr,
+      tier: 'base',
+      deps: ['static_types'],
+      explainer:
+        thm.description ||
+        `User-authored Lean 4 ${thm.declKind} verified directly by the Lean 4 kernel alongside the app specification.`,
+      nodeId: thm.id
+    });
+  });
 
   proofRules.forEach((rule: ProofRuleNode) => {
     const thmName = `rule_${sanitizeIdent(rule.name, 'userRule')}`;

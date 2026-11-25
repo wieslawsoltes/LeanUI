@@ -4,11 +4,13 @@ import {
   getCollectionSchemas,
   getDerivedEvaluationOrder,
   getIncomingEdge,
+  getLeanDefFunctions,
   getNodeById,
   getNodesByKind,
   getOutgoingEdge,
   getRootViews,
   getViewChildren,
+  interpolateTemplateString,
   sanitizeIdent,
   toPascalCase,
   type LeanType,
@@ -44,6 +46,12 @@ export function generateReactTsx(graph: SpecGraph): string {
   const textareas = getNodesByKind(graph.nodes, 'textarea');
   const selects = getNodesByKind(graph.nodes, 'select');
   const toggles = getNodesByKind(graph.nodes, 'toggle');
+  const chipGroups = getNodesByKind(graph.nodes, 'chip_group');
+  const datePickers = getNodesByKind(graph.nodes, 'date_picker');
+  const colorPickers = getNodesByKind(graph.nodes, 'color_picker');
+  const ratings = getNodesByKind(graph.nodes, 'rating');
+  const leanDefs = getNodesByKind(graph.nodes, 'lean_def');
+  const customFuncs = getLeanDefFunctions(graph.nodes);
   const collectionSchemas = getCollectionSchemas(graph.nodes);
 
   const appName = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
@@ -75,6 +83,10 @@ export function generateReactTsx(graph: SpecGraph): string {
   textareas.forEach((n) => registerSetter(n.id, 'value'));
   selects.forEach((n) => registerSetter(n.id, 'value'));
   toggles.forEach((n) => registerSetter(n.id, 'checked'));
+  chipGroups.forEach((n) => registerSetter(n.id, 'value'));
+  datePickers.forEach((n) => registerSetter(n.id, 'value'));
+  colorPickers.forEach((n) => registerSetter(n.id, 'value'));
+  ratings.forEach((n) => registerSetter(n.id, 'value'));
 
   const itemInterfaces = allListSources
     .map((col) => {
@@ -385,6 +397,90 @@ export function generateReactTsx(graph: SpecGraph): string {
         ? `${pad}<div className="gen-divider-lbl"><span>${node.label}</span></div>`
         : `${pad}<hr className="gen-divider" />`;
     }
+    if (node.kind === 'grid') {
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
+      return `${pad}<div className="gen-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(${Math.max(1, node.columns || 2)}, minmax(0, 1fr))', gap: ${Math.max(0, node.gapPx || 12)} }}>\n${children.join('\n')}\n${pad}</div>`;
+    }
+    if (node.kind === 'split_view') {
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
+      return `${pad}<div className="gen-split orient-${node.orientation || 'horizontal'}" style={{ display: 'flex', flexDirection: ${node.orientation === 'vertical' ? "'column'" : "'row'"}, gap: 12 }}>\n${children.join('\n')}\n${pad}</div>`;
+    }
+    if (node.kind === 'drawer') {
+      const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+      const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 4));
+      const cond = openSrc ? `Boolean(env.${sanitizeIdent(openSrc.name)})` : 'false';
+      return `${pad}{${cond} && <aside className="gen-drawer side-${node.side || 'right'}"><h3>${node.title}</h3>\n${children.join('\n')}\n${pad}</aside>}`;
+    }
+    if (node.kind === 'chart') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'items');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const key = src && (src.kind === 'collection' || src.kind === 'datasource' || src.kind === 'data_query') ? sanitizeIdent(src.name) : null;
+      return `${pad}<figure className="gen-chart"><figcaption>${node.title}</figcaption>${key ? `{env.${key}.map((r, i) => <div key={i}>{String((r as Record<string, unknown>)[${JSON.stringify(node.labelField)}])}: {String((r as Record<string, unknown>)[${JSON.stringify(node.valueField)}])}</div>)}` : ''}</figure>`;
+    }
+    if (node.kind === 'stepper') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'active');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const actExpr = src ? `Number(env.${sanitizeIdent(src.name)})` : '0';
+      return `${pad}<div className="gen-stepper">{${JSON.stringify(node.steps || [])}.map((s, i) => <span key={i} className={i <= ${actExpr} ? 'step active' : 'step'}>{s}</span>)}</div>`;
+    }
+    if (node.kind === 'breadcrumb') {
+      return `${pad}<nav className="gen-breadcrumb">{${JSON.stringify(node.items || [])}.join(${JSON.stringify(` ${node.separator || '/'} `)})}</nav>`;
+    }
+    if (node.kind === 'chip_group') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      return `${pad}<div className="gen-chips"><span>${node.label}</span>{${JSON.stringify(node.options || [])}.map((o) => <button type="button" key={o} className={${bindState ? `state.${sanitizeIdent(bindState.name)} === o` : 'false'} ? 'chip active' : 'chip'} ${bindState ? `onClick={() => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: o })}` : ''}>{o}</button>)}</div>`;
+    }
+    if (node.kind === 'date_picker') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      return `${pad}<label className="field-row"><span>${node.label}</span><input type="${node.mode || 'date'}"${bindState ? ` value={state.${sanitizeIdent(bindState.name)}} onChange={(e) => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: e.target.value })}` : ''} /></label>`;
+    }
+    if (node.kind === 'color_picker') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      return `${pad}<label className="field-row"><span>${node.label}</span><input type="color"${bindState ? ` value={state.${sanitizeIdent(bindState.name)}} onChange={(e) => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: e.target.value })}` : ''} /></label>`;
+    }
+    if (node.kind === 'rating') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const maxS = Math.max(1, node.maxStars || 5);
+      return `${pad}<div className="gen-rating"><span>${node.label}</span>{Array.from({ length: ${maxS} }, (_, i) => <button type="button" key={i} ${bindState ? `onClick={() => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: i + 1 })}` : ''}>{${bindState ? `i < state.${sanitizeIdent(bindState.name)}` : 'false'} ? '★' : '☆'}</button>)}</div>`;
+    }
+    if (node.kind === 'code_block') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'code');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const body = src ? `{String(env.${sanitizeIdent(src.name)})}` : `{${JSON.stringify(node.staticCode || '')}}`;
+      return `${pad}<div className="gen-code-block"><div className="code-hdr">${node.title} (${node.language})</div><pre><code>${body}</code></pre></div>`;
+    }
+    if (node.kind === 'tree_view') {
+      return `${pad}<div className="gen-tree"><strong>${node.title}</strong><ul>{${JSON.stringify(node.items || [])}.map((it) => <li key={it.id}>{it.label}</li>)}</ul></div>`;
+    }
+    if (node.kind === 'templated_control') {
+      const tplEdge = getIncomingEdge(graph.edges, node.id, 'template');
+      const tplNode = tplEdge ? getNodeById(graph.nodes, tplEdge.fromNode) : null;
+      const tpl = tplNode && tplNode.kind === 'control_template' ? tplNode : null;
+      const resEdge = getIncomingEdge(graph.edges, node.id, 'res') || (tpl ? getIncomingEdge(graph.edges, tpl.id, 'res') : null);
+      const resNode = resEdge ? getNodeById(graph.nodes, resEdge.fromNode) : null;
+      const resBundle = resNode && resNode.kind === 'resource' ? resNode : null;
+      const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
+      const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
+      const clkAttr = clkAct && clkAct.kind === 'action' ? ` onClick={() => dispatch({ type: ${JSON.stringify(toPascalCase(clkAct.name))} })}` : '';
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
+      const partsJsx = (tpl?.parts ?? []).map((p) => {
+        if (p.kind === 'content_presenter') return children.join('\n');
+        const txt = interpolateTemplateString(p.text, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
+        if (p.kind === 'badge') return `${pad}  <span className="badge">${txt}</span>`;
+        if (p.kind === 'button') return `${pad}  <button type="button" className="btn btn-primary"${clkAttr}>${txt}</button>`;
+        return `${pad}  <div className="tpl-part">${txt}</div>`;
+      });
+      return `${pad}<div className="gen-templated" data-template=${JSON.stringify(tpl?.templateName || node.templateName || node.name)} aria-label=${JSON.stringify(node.ariaLabel || node.name)}>\n${partsJsx.join('\n') || children.join('\n')}\n${pad}</div>`;
+    }
 
     const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
     const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
@@ -438,6 +534,19 @@ function __leanMod(a: number, b: number): number {
 function __leanClamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
+${leanDefs
+  .map((ld) => {
+    const info = customFuncs[ld.name];
+    const pNames = (info?.params ?? []).map((p) => sanitizeIdent(p.name));
+    const pTyped = (info?.params ?? []).map((p) => `${sanitizeIdent(p.name)}: ${p.type === 'Unknown' ? 'number' : leanTypeToTs(p.type)}`);
+    const bodyJs = info?.appExpr
+      ? ExprEngine.transformExprToJs(info.appExpr, [], collectionSchemas)
+      : '0';
+    // Keep param identifiers unbound to `env.`
+    void pNames;
+    return `\nexport function __leanFn_${sanitizeIdent(ld.name)}(${pTyped.join(', ')}): ${info && info.returnType !== 'Unknown' ? leanTypeToTs(info.returnType) : 'number'} {\n  return ${bodyJs};\n}`;
+  })
+  .join('\n')}
 
 export function deriveEnv(state: ${appName}State): ${appName}Env {
   const env = { ...state } as ${appName}Env;

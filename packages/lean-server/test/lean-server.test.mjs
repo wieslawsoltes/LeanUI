@@ -7,7 +7,7 @@ import { getLeanStatus, verifyLeanCode } from '../dist/index.js';
 
 const LEAN_PROJECT_DIR = resolve(import.meta.dirname, '../../../lean');
 
-test('Real Lean 4 compiler verifies all 6 built-in presets (both Lake & standalone WASM mode) with 0 errors and 0 warnings', async () => {
+test('Real Lean 4 compiler verifies all 11 built-in presets (both Lake & standalone WASM mode) with 0 errors and 0 warnings', async () => {
   const status = getLeanStatus(LEAN_PROJECT_DIR);
   assert.equal(status.available, true, 'Lean 4 toolchain must be installed');
 
@@ -36,5 +36,15 @@ test('Real Lean 4 compiler rejects a broken invariant proof', async () => {
   const leanSource = generateLeanSpec(broken, { importLeanUI: true });
   const result = await verifyLeanCode(leanSource, { leanProjectDir: LEAN_PROJECT_DIR });
   assert.equal(result.ok, false, 'Unbounded Increment must fail Lean 4 step_preserves_inv proof');
+  assert.ok(result.diagnostics.some((d) => d.severity === 'error'));
+});
+
+test('Real Lean 4 compiler rejects a false user-authored lean_theorem', async () => {
+  const broken = clonePreset('lean_workbench');
+  const thm = broken.nodes.find((n) => n.id === 'lthm_cap_pos');
+  thm.statement = 'tierLimit t ≥ 999';
+  const leanSource = generateLeanSpec(broken, { importLeanUI: true });
+  const result = await verifyLeanCode(leanSource, { leanProjectDir: LEAN_PROJECT_DIR });
+  assert.equal(result.ok, false, 'False user-authored Lean theorem must be rejected by the Lean 4 kernel');
   assert.ok(result.diagnostics.some((d) => d.severity === 'error'));
 });

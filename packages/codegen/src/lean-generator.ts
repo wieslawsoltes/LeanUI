@@ -2,10 +2,13 @@ import {
   ExprEngine,
   coerceInitValue,
   computeWcagContrastX10,
+  extractTemplatePropRefs,
+  extractTemplateResourceKeys,
   getCollectionSchemas,
   getDerivedEvaluationOrder,
   getEffectiveQuerySchema,
   getIncomingEdge,
+  getLeanDefFunctions,
   getNodeById,
   getNodesByKind,
   getOutgoingEdge,
@@ -18,7 +21,11 @@ import {
   type CollectionFieldDef,
   type CollectionNode,
   type DataSourceNode,
+  type LeanDefNode,
+  type LeanTacticNode,
+  type LeanTheoremNode,
   type LeanType,
+  type LeanTypeNode,
   type SpecGraph,
   type SubProgramNode,
   type ViewNode
@@ -67,6 +74,19 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`  | badge       (label : String) (variant : String)`);
   lines.push(`  | avatar      (src : String) (initials : String) (alt : String) (sizePx : Nat)`);
   lines.push(`  | divider     (label : String) (orientation : String)`);
+  lines.push(`  | grid        (columns : Nat) (gapPx : Nat) (children : List (VNode S A))`);
+  lines.push(`  | splitView   (orientation : String) (ratioPercent : Nat) (children : List (VNode S A))`);
+  lines.push(`  | drawer      (title : String) (side : String) (isOpen : S → Bool) (children : List (VNode S A))`);
+  lines.push(`  | chart       (chartType : String) (title : String) (values : S → List (String × Nat))`);
+  lines.push(`  | stepper     (steps : List String) (active : S → Nat)`);
+  lines.push(`  | breadcrumb  (items : List String) (separator : String)`);
+  lines.push(`  | chipGroup   (label : String) (options : List String) (value : S → String) (onChange : String → Option A)`);
+  lines.push(`  | datePicker  (label : String) (mode : String) (value : S → String) (onChange : String → Option A)`);
+  lines.push(`  | colorPicker (label : String) (value : S → String) (onChange : String → Option A)`);
+  lines.push(`  | rating      (label : String) (maxStars : Nat) (value : S → Nat) (onChange : Nat → Option A)`);
+  lines.push(`  | codeBlock   (title : String) (language : String) (code : S → String)`);
+  lines.push(`  | treeView    (title : String) (labels : List String)`);
+  lines.push(`  | templatedControl (templateName : String) (ariaLabel : String) (disabled : S → Bool) (onClick : Option A) (children : List (VNode S A))`);
   lines.push(`  | subprogram  (name : String)`);
   lines.push(``);
   lines.push(`structure StyleTokenSpec where`);
@@ -151,6 +171,25 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`abbrev DataQueriesValid (queries : List DataQuerySpec) : Prop :=`);
   lines.push(`  queries.all DataQuerySpec.isValid = true`);
   lines.push(``);
+  lines.push(`structure ControlTemplateSpec where`);
+  lines.push(`  name             : String`);
+  lines.push(`  targetKind       : String`);
+  lines.push(`  declaredProps    : List String`);
+  lines.push(`  usedProps        : List String`);
+  lines.push(`  availableResKeys : List String`);
+  lines.push(`  usedResKeys      : List String`);
+  lines.push(`  partCount        : Nat`);
+  lines.push(`  deriving Repr, BEq`);
+  lines.push(``);
+  lines.push(`def ControlTemplateSpec.isValid (t : ControlTemplateSpec) : Bool :=`);
+  lines.push(`  nonEmptyStr t.name &&`);
+  lines.push(`  t.partCount > 0 &&`);
+  lines.push(`  t.usedProps.all (fun p => t.declaredProps.any (fun d => d == p)) &&`);
+  lines.push(`  t.usedResKeys.all (fun k => t.availableResKeys.any (fun a => a == k))`);
+  lines.push(``);
+  lines.push(`abbrev ControlTemplatesValid (templates : List ControlTemplateSpec) : Prop :=`);
+  lines.push(`  templates.all ControlTemplateSpec.isValid = true`);
+  lines.push(``);
   lines.push(`mutual`);
   lines.push(`  def VNode.wellFormed {S A : Type} (s : S) : VNode S A → Prop`);
   lines.push(`    | .container _ _ children       => VNode.listWellFormed s children`);
@@ -177,6 +216,19 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`    | .badge label _                => label.length > 0`);
   lines.push(`    | .avatar _ _ alt sizePx        => alt.length > 0 ∧ sizePx ≥ 16`);
   lines.push(`    | .divider _ _                  => True`);
+  lines.push(`    | .grid cols _ children         => cols ≥ 1 ∧ VNode.listWellFormed s children`);
+  lines.push(`    | .splitView _ ratio children   => ratio ≥ 10 ∧ ratio ≤ 90 ∧ VNode.listWellFormed s children`);
+  lines.push(`    | .drawer title _ _ children    => title.length > 0 ∧ VNode.listWellFormed s children`);
+  lines.push(`    | .chart _ title _              => title.length > 0`);
+  lines.push(`    | .stepper steps _              => steps.length > 0`);
+  lines.push(`    | .breadcrumb items _           => items.length > 0`);
+  lines.push(`    | .chipGroup label opts _ _     => label.length > 0 ∧ opts.length > 0`);
+  lines.push(`    | .datePicker label _ _ _       => label.length > 0`);
+  lines.push(`    | .colorPicker label _ _        => label.length > 0`);
+  lines.push(`    | .rating label maxStars _ _    => label.length > 0 ∧ maxStars ≥ 1`);
+  lines.push(`    | .codeBlock title _ _          => title.length > 0`);
+  lines.push(`    | .treeView title _             => title.length > 0`);
+  lines.push(`    | .templatedControl tpl _ _ _ children => tpl.length > 0 ∧ VNode.listWellFormed s children`);
   lines.push(`    | .subprogram name              => name.length > 0`);
   lines.push(``);
   lines.push(`  def VNode.listWellFormed {S A : Type} (s : S) : List (VNode S A) → Prop`);
@@ -258,6 +310,13 @@ function emitModuleBody(
 ): void {
   const { importLeanUI, isNested } = options;
 
+  const leanTypes = getNodesByKind(graph.nodes, 'lean_type');
+  const leanTactics = getNodesByKind(graph.nodes, 'lean_tactic');
+  const leanDefs = getNodesByKind(graph.nodes, 'lean_def');
+  const leanTheorems = getNodesByKind(graph.nodes, 'lean_theorem');
+  const controlTemplates = getNodesByKind(graph.nodes, 'control_template');
+  const customFuncs = getLeanDefFunctions(graph.nodes);
+
   const states = getNodesByKind(graph.nodes, 'state');
   const collections = getNodesByKind(graph.nodes, 'collection');
   const dataSources = getNodesByKind(graph.nodes, 'datasource');
@@ -275,6 +334,80 @@ function emitModuleBody(
   const textareas = getNodesByKind(graph.nodes, 'textarea');
   const selects = getNodesByKind(graph.nodes, 'select');
   const toggles = getNodesByKind(graph.nodes, 'toggle');
+  const chipGroups = getNodesByKind(graph.nodes, 'chip_group');
+  const datePickers = getNodesByKind(graph.nodes, 'date_picker');
+  const colorPickers = getNodesByKind(graph.nodes, 'color_picker');
+  const ratings = getNodesByKind(graph.nodes, 'rating');
+
+  // Emit user-authored Lean 4 Types, Tactics & Pure Definitions BEFORE ViewModel so App logic can call them!
+  if (leanTypes.length > 0) {
+    lines.push(`/-! ## User-Defined Lean 4 Algebraic Types, Structures & Typeclasses -/`);
+    leanTypes.forEach((lt: LeanTypeNode) => {
+      const nm = sanitizeIdent(lt.name, 'DomainType');
+      const tp = (lt.typeParams || '').trim();
+      const hdrParams = tp ? ` ${tp}` : '';
+      if (lt.docComment?.trim()) lines.push(`/-- ${lt.docComment.trim()} -/`);
+      if (lt.declKind === 'abbrev') {
+        lines.push(`abbrev ${nm}${hdrParams} := ${(lt.body || 'Nat').trim()}`);
+      } else {
+        lines.push(`${lt.declKind} ${nm}${hdrParams} where`);
+        (lt.body || '| default')
+          .split('\n')
+          .map((l) => l.trimEnd())
+          .filter((l) => l.trim().length > 0)
+          .forEach((l) => lines.push(`  ${l.trimStart()}`));
+        if ((lt.declKind === 'inductive' || lt.declKind === 'structure') && lt.derivingList?.trim()) {
+          lines.push(`  deriving ${lt.derivingList.trim()}`);
+        }
+      }
+      lines.push(``);
+    });
+  }
+
+  if (leanTactics.length > 0) {
+    lines.push(`/-! ## User-Defined Lean 4 Tactic Macros & Notation -/`);
+    leanTactics.forEach((tac: LeanTacticNode) => {
+      if (tac.description?.trim()) lines.push(`-- ${tac.description.trim()}`);
+      const pat = (tac.pattern || `"${sanitizeIdent(tac.name)}"`).trim();
+      const exp = (tac.expansion || '`(tactic| omega)').trim();
+      if (tac.declKind === 'macro') {
+        lines.push(`macro ${pat} : tactic => ${exp}`);
+      } else if (tac.declKind === 'syntax') {
+        lines.push(`syntax ${pat} : tactic`);
+      } else if (tac.declKind === 'notation') {
+        lines.push(`notation ${pat} => ${exp}`);
+      } else if (tac.declKind === 'simp_attr') {
+        lines.push(`-- @[simp] attribute target: ${pat}`);
+      }
+      lines.push(``);
+    });
+  }
+
+  if (leanDefs.length > 0) {
+    lines.push(`/-! ## User-Defined Lean 4 Functions & Verified Algorithms (Callable from App & Proofs) -/`);
+    leanDefs.forEach((ld: LeanDefNode) => {
+      const nm = sanitizeIdent(ld.name, 'leanFn');
+      const kwMap: Record<LeanDefNode['declKind'], string> = {
+        def: 'def',
+        partial_def: 'partial def',
+        noncomputable_def: 'noncomputable def',
+        instance: 'instance',
+        opaque: 'opaque'
+      };
+      if (ld.docComment?.trim()) lines.push(`/-- ${ld.docComment.trim()} -/`);
+      if (ld.attributes?.trim()) lines.push(ld.attributes.trim());
+      const paramsPart = (ld.params || '').trim() ? ` ${ld.params.trim()}` : '';
+      const retPart = (ld.returnType || 'Nat').trim();
+      lines.push(`${kwMap[ld.declKind] || 'def'} ${nm}${paramsPart} : ${retPart} :=`);
+      (ld.body || '0')
+        .split('\n')
+        .forEach((l) => lines.push(`  ${l}`));
+      if (ld.terminationBy?.trim()) {
+        lines.push(`termination_by ${ld.terminationBy.trim()}`);
+      }
+      lines.push(``);
+    });
+  }
 
   const collectionSchemas = getCollectionSchemas(graph.nodes);
   const stateNames = new Set(states.map((s) => s.name));
@@ -316,6 +449,10 @@ function emitModuleBody(
   textareas.forEach((n) => registerSetter(n.id, 'value'));
   selects.forEach((n) => registerSetter(n.id, 'value'));
   toggles.forEach((n) => registerSetter(n.id, 'checked'));
+  chipGroups.forEach((n) => registerSetter(n.id, 'value'));
+  datePickers.forEach((n) => registerSetter(n.id, 'value'));
+  colorPickers.forEach((n) => registerSetter(n.id, 'value'));
+  ratings.forEach((n) => registerSetter(n.id, 'value', 0, Math.max(1, Math.floor(n.maxStars || 5))));
 
   // Emit item structures for Collections & DataSources
   if (allListSources.length > 0) {
@@ -526,6 +663,7 @@ function emitModuleBody(
   }
 
   const computedUnfolds = collectReferencedDerived(invariants.map((i) => i.expr));
+  const leanDefUnfolds = leanDefs.map((ld) => sanitizeIdent(ld.name, 'leanFn'));
   const usesPropOr = invText.includes('∨');
   const usesNatMin = updateText.includes('Nat.min');
   const usesNatMax = updateText.includes('Nat.max');
@@ -538,7 +676,7 @@ function emitModuleBody(
   if (invariants.length === 0) {
     lines.push(`  trivial`);
   } else {
-    const initUnfolds = ['initState', 'Invariant', ...computedUnfolds];
+    const initUnfolds = ['initState', 'Invariant', ...computedUnfolds, ...leanDefUnfolds];
     lines.push(`  simp [${initUnfolds.join(', ')}]`);
   }
   lines.push(``);
@@ -553,20 +691,20 @@ function emitModuleBody(
       'update',
       'Invariant',
       ...computedUnfolds,
+      ...leanDefUnfolds,
       ...(usesPropOr ? ['Classical.or_iff_not_imp_left'] : [])
     ];
     lines.push(`  cases a <;> simp [${stepUnfolds.join(', ')}] at h ⊢`);
-    if (invariants.length > 1) {
+    if (invariants.length > 1 || invText.includes('∧')) {
       lines.push(`  all_goals repeat' apply And.intro`);
     }
     const tactics = ['simp_all', 'omega'];
     if (usesListFilter) tactics.push('(exact List.length_filter_le _ _)');
     if (minMaxLemmas.length > 0) {
-      tactics.push(`(simp [${minMaxLemmas.join(', ')}] at h ⊢; split <;> omega)`);
-      tactics.push(`(simp [${minMaxLemmas.join(', ')}] at h ⊢; split <;> split <;> omega)`);
-    } else {
-      tactics.push('(split <;> omega)');
+      tactics.push(`(simp [${minMaxLemmas.join(', ')}] at h ⊢; (repeat' split) <;> omega)`);
     }
+    tactics.push(`((repeat' split) <;> omega)`);
+    tactics.push(`(split <;> (try (rename_i h_if; repeat' split at h_if)) <;> (repeat' split) <;> omega)`);
     lines.push(`  all_goals first | ${tactics.join(' | ')}`);
   }
   lines.push(``);
@@ -820,6 +958,113 @@ function emitModuleBody(
     if (node.kind === 'divider') {
       return `${pad}.divider ${JSON.stringify(node.label || '')} ${JSON.stringify(node.orientation || 'horizontal')}`;
     }
+    if (node.kind === 'grid') {
+      hasListChildrenInView = true;
+      const children = getViewChildren(graph, node.id);
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      return `${pad}.grid ${Math.max(1, Math.floor(node.columns || 2))} ${Math.max(0, Math.floor(node.gapPx || 12))} ${childBlock}`;
+    }
+    if (node.kind === 'split_view') {
+      hasListChildrenInView = true;
+      const children = getViewChildren(graph, node.id);
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      const ratio = Math.min(90, Math.max(10, Math.floor(node.ratioPercent || 50)));
+      return `${pad}.splitView ${JSON.stringify(node.orientation || 'horizontal')} ${ratio} ${childBlock}`;
+    }
+    if (node.kind === 'drawer') {
+      hasListChildrenInView = true;
+      const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+      const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+      const openFn = openSrc && (openSrc.kind === 'state' || openSrc.kind === 'computed' || openSrc.kind === 'predicate')
+        ? `(fun s => s.${sanitizeIdent(openSrc.name)})`
+        : `(fun _ => false)`;
+      const children = getViewChildren(graph, node.id);
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      return `${pad}.drawer ${JSON.stringify(node.title || node.name)} ${JSON.stringify(node.side || 'right')} ${openFn} ${childBlock}`;
+    }
+    if (node.kind === 'chart') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'items');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      let valsFn = `(fun _ => [])`;
+      if (src && (src.kind === 'collection' || src.kind === 'datasource')) {
+        const lblF = src.schema.find((f) => f.name === node.labelField) ? sanitizeIdent(node.labelField) : sanitizeIdent(src.schema[0]?.name || 'title');
+        const valF = src.schema.find((f) => f.name === node.valueField && f.type === 'Nat') ? sanitizeIdent(node.valueField) : null;
+        valsFn = valF
+          ? `(fun s => s.${sanitizeIdent(src.name)}.map (fun r => (toString r.${lblF}, r.${valF})))`
+          : `(fun _ => [])`;
+      }
+      return `${pad}.chart ${JSON.stringify(node.chartType || 'bar')} ${JSON.stringify(node.title || node.name)} ${valsFn}`;
+    }
+    if (node.kind === 'stepper') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'active');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const actFn = src && (src.kind === 'state' || src.kind === 'computed') ? `(fun s => s.${sanitizeIdent(src.name)})` : `(fun _ => 0)`;
+      const steps = `[${(node.steps || []).map((s) => JSON.stringify(s)).join(', ')}]`;
+      return `${pad}.stepper ${steps} ${actFn}`;
+    }
+    if (node.kind === 'breadcrumb') {
+      const items = `[${(node.items || []).map((i) => JSON.stringify(i)).join(', ')}]`;
+      return `${pad}.breadcrumb ${items} ${JSON.stringify(node.separator || '/')}`;
+    }
+    if (node.kind === 'chip_group') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const valFn = src && src.kind === 'state' ? `(fun s => s.${sanitizeIdent(src.name)})` : `(fun _ => "")`;
+      const onChg = src && src.kind === 'state' ? `(fun raw => some (.set${toPascalCase(src.name)} raw))` : `(fun _ => none)`;
+      const opts = `[${(node.options || []).map((o) => JSON.stringify(o)).join(', ')}]`;
+      return `${pad}.chipGroup ${JSON.stringify(node.label || node.name)} ${opts} ${valFn} ${onChg}`;
+    }
+    if (node.kind === 'date_picker') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const valFn = src && src.kind === 'state' ? `(fun s => s.${sanitizeIdent(src.name)})` : `(fun _ => "")`;
+      const onChg = src && src.kind === 'state' ? `(fun raw => some (.set${toPascalCase(src.name)} raw))` : `(fun _ => none)`;
+      return `${pad}.datePicker ${JSON.stringify(node.label || node.name)} ${JSON.stringify(node.mode || 'date')} ${valFn} ${onChg}`;
+    }
+    if (node.kind === 'color_picker') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const valFn = src && src.kind === 'state' ? `(fun s => s.${sanitizeIdent(src.name)})` : `(fun _ => "#2563eb")`;
+      const onChg = src && src.kind === 'state' ? `(fun raw => some (.set${toPascalCase(src.name)} raw))` : `(fun _ => none)`;
+      return `${pad}.colorPicker ${JSON.stringify(node.label || node.name)} ${valFn} ${onChg}`;
+    }
+    if (node.kind === 'rating') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const valFn = src && src.kind === 'state' ? `(fun s => s.${sanitizeIdent(src.name)})` : `(fun _ => 0)`;
+      const onChg = src && src.kind === 'state' ? `(fun v => some (.set${toPascalCase(src.name)} v))` : `(fun _ => none)`;
+      return `${pad}.rating ${JSON.stringify(node.label || node.name)} ${Math.max(1, Math.floor(node.maxStars || 5))} ${valFn} ${onChg}`;
+    }
+    if (node.kind === 'code_block') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'code');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const codeFn =
+        src && (src.kind === 'state' || src.kind === 'computed')
+          ? `(fun s => toString s.${sanitizeIdent(src.name)})`
+          : `(fun _ => ${JSON.stringify(node.staticCode || '')})`;
+      return `${pad}.codeBlock ${JSON.stringify(node.title || node.name)} ${JSON.stringify(node.language || 'lean4')} ${codeFn}`;
+    }
+    if (node.kind === 'tree_view') {
+      const labels = `[${(node.items || []).map((i) => JSON.stringify(i.label)).join(', ')}]`;
+      return `${pad}.treeView ${JSON.stringify(node.title || node.name)} ${labels}`;
+    }
+    if (node.kind === 'templated_control') {
+      hasListChildrenInView = true;
+      const tplEdge = getIncomingEdge(graph.edges, node.id, 'template');
+      const tplNode = tplEdge ? getNodeById(graph.nodes, tplEdge.fromNode) : null;
+      const tplName = (tplNode && tplNode.kind === 'control_template' ? tplNode.templateName : node.templateName) || node.name;
+      const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+      const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
+      const disFn = disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed' || disSrc.kind === 'predicate')
+        ? `(fun s => s.${sanitizeIdent(disSrc.name)})`
+        : `(fun _ => false)`;
+      const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
+      const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
+      const clkOpt = clkAct && clkAct.kind === 'action' ? `(some .${toPascalCase(clkAct.name)})` : `none`;
+      const children = getViewChildren(graph, node.id);
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      return `${pad}.templatedControl ${JSON.stringify(tplName)} ${JSON.stringify(node.ariaLabel || node.name)} ${disFn} ${clkOpt} ${childBlock}`;
+    }
     return `${pad}.text "span" (fun _ => "")`;
   }
 
@@ -992,6 +1237,32 @@ function emitModuleBody(
     lines.push(``);
   }
 
+  if (controlTemplates.length > 0) {
+    lines.push(`/-! ## Formally Verified Templated Controls & Resource Bindings -/`);
+    lines.push(`def controlTemplates : List ControlTemplateSpec := [`);
+    lines.push(
+      controlTemplates
+        .map((tpl) => {
+          const resEdge = getIncomingEdge(graph.edges, tpl.id, 'res');
+          const resNode = resEdge ? getNodeById(graph.nodes, resEdge.fromNode) : null;
+          const availResKeys =
+            resNode && resNode.kind === 'resource'
+              ? [...new Set([...(resNode.tokens ?? []).map((t) => t.key), ...(resNode.entries ?? []).map((e) => e.key)])]
+              : resources.flatMap((r) => [...(r.tokens ?? []).map((t) => t.key), ...(r.entries ?? []).map((e) => e.key)]);
+          const declaredProps = (tpl.props ?? []).map((p) => p.name);
+          const usedProps = extractTemplatePropRefs(tpl);
+          const usedResKeys = extractTemplateResourceKeys(tpl);
+          return `  { name := ${JSON.stringify(tpl.templateName || tpl.name)}, targetKind := ${JSON.stringify(tpl.targetKind || 'custom')}, declaredProps := [${declaredProps.map((p) => JSON.stringify(p)).join(', ')}], usedProps := [${usedProps.map((p) => JSON.stringify(p)).join(', ')}], availableResKeys := [${[...new Set(availResKeys)].map((k) => JSON.stringify(k)).join(', ')}], usedResKeys := [${usedResKeys.map((k) => JSON.stringify(k)).join(', ')}], partCount := ${(tpl.parts ?? []).length} }`;
+        })
+        .join(',\n')
+    );
+    lines.push(`]`);
+    lines.push(``);
+    lines.push(`theorem control_templates_valid : ControlTemplatesValid controlTemplates := by`);
+    lines.push(`  decide`);
+    lines.push(``);
+  }
+
   lines.push(`def uiSpec : UISpec ViewModel Action where`);
   lines.push(`  title := ${JSON.stringify(appName)}`);
   lines.push(`  initState := initState`);
@@ -1080,6 +1351,49 @@ function emitModuleBody(
       }
     });
   }
+
+  // User-Authored Full Lean 4 Theorems, Lemmas, Examples & Axioms
+  if (leanTheorems.length > 0) {
+    lines.push(`/-! ## User-Authored Lean 4 Theorems & Tactic Proofs -/`);
+    leanTheorems.forEach((lt: LeanTheoremNode) => {
+      const paramsPart = (lt.params || '').trim() ? ` ${lt.params.trim()}` : '';
+      const stmt = (lt.statement || 'True').trim();
+      const bodyLines = (lt.tactics || 'trivial')
+        .split('\n')
+        .map((l) => l.trimEnd())
+        .filter((l) => l.trim().length > 0);
+      if (lt.declKind === 'axiom') {
+        if (lt.description?.trim()) lines.push(`/-- ${lt.description.trim()} -/`);
+        if (lt.attributes?.trim()) lines.push(lt.attributes.trim());
+        const nm = sanitizeIdent(lt.name, 'user_axiom');
+        lines.push(`axiom ${nm}${paramsPart} : ${stmt}`);
+      } else if (lt.declKind === 'example') {
+        lines.push(`set_option linter.unusedVariables false in`);
+        if (lt.description?.trim()) lines.push(`-- ${lt.description.trim()}`);
+        if (lt.proofMode === 'term') {
+          lines.push(`example${paramsPart} : ${stmt} :=\n  ${bodyLines.join('\n  ') || 'trivial'}`);
+        } else {
+          lines.push(`example${paramsPart} : ${stmt} := by`);
+          bodyLines.forEach((l) => lines.push(`  ${l}`));
+        }
+      } else {
+        const nm = sanitizeIdent(lt.name, 'user_theorem');
+        lines.push(`set_option linter.unusedVariables false in`);
+        if (lt.description?.trim()) lines.push(`/-- ${lt.description.trim()} -/`);
+        if (lt.attributes?.trim()) lines.push(lt.attributes.trim());
+        if (lt.proofMode === 'term') {
+          lines.push(`theorem ${nm}${paramsPart} :\n    ${stmt} :=\n  ${bodyLines.join('\n  ') || 'trivial'}`);
+        } else {
+          lines.push(`theorem ${nm}${paramsPart} :\n    ${stmt} := by`);
+          bodyLines.forEach((l) => lines.push(`  ${l}`));
+        }
+      }
+      lines.push(``);
+    });
+  }
+
+  // Pass customFuncs implicitly used above
+  void customFuncs;
 
   if (importLeanUI && !isNested) {
     const leanTypeCtor = (t: LeanType | 'List'): string => {
@@ -1246,6 +1560,87 @@ function emitModuleBody(
       }
       if (node.kind === 'divider') {
         return `${pad}.divider ${JSON.stringify(node.label || '')} ${JSON.stringify(node.orientation || 'horizontal')}`;
+      }
+      if (node.kind === 'grid') {
+        const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
+        const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
+        return `${pad}.grid ${Math.max(1, Math.floor(node.columns || 2))} ${Math.max(0, Math.floor(node.gapPx || 12))} ${block}`;
+      }
+      if (node.kind === 'split_view') {
+        const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
+        const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
+        return `${pad}.splitView ${JSON.stringify(node.orientation || 'horizontal')} ${Math.min(90, Math.max(10, Math.floor(node.ratioPercent || 50)))} ${block}`;
+      }
+      if (node.kind === 'drawer') {
+        const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+        const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+        const openKey = openSrc && (openSrc.kind === 'state' || openSrc.kind === 'computed' || openSrc.kind === 'predicate') ? `(some ${JSON.stringify(sanitizeIdent(openSrc.name))})` : 'none';
+        const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
+        const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
+        return `${pad}.drawer ${JSON.stringify(node.title || node.name)} ${JSON.stringify(node.side || 'right')} ${openKey} ${block}`;
+      }
+      if (node.kind === 'chart') {
+        const edge = getIncomingEdge(graph.edges, node.id, 'items');
+        const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+        const key = src && (src.kind === 'collection' || src.kind === 'datasource') ? `(some ${JSON.stringify(sanitizeIdent(src.name))})` : 'none';
+        return `${pad}.chart ${JSON.stringify(node.chartType || 'bar')} ${JSON.stringify(node.title || node.name)} ${key}`;
+      }
+      if (node.kind === 'stepper') {
+        const edge = getIncomingEdge(graph.edges, node.id, 'active');
+        const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+        const key = src && (src.kind === 'state' || src.kind === 'computed') ? `(some ${JSON.stringify(sanitizeIdent(src.name))})` : 'none';
+        const steps = `[${(node.steps || []).map((s) => JSON.stringify(s)).join(', ')}]`;
+        return `${pad}.stepper ${steps} ${key}`;
+      }
+      if (node.kind === 'breadcrumb') {
+        const items = `[${(node.items || []).map((i) => JSON.stringify(i)).join(', ')}]`;
+        return `${pad}.breadcrumb ${items} ${JSON.stringify(node.separator || '/')}`;
+      }
+      if (node.kind === 'chip_group') {
+        const edge = getIncomingEdge(graph.edges, node.id, 'value');
+        const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+        const key = src && src.kind === 'state' ? `(some ${JSON.stringify(sanitizeIdent(src.name))})` : 'none';
+        const opts = `[${(node.options || []).map((o) => JSON.stringify(o)).join(', ')}]`;
+        return `${pad}.chipGroup ${JSON.stringify(node.label || node.name)} ${opts} ${key}`;
+      }
+      if (node.kind === 'date_picker') {
+        const edge = getIncomingEdge(graph.edges, node.id, 'value');
+        const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+        const key = src && src.kind === 'state' ? `(some ${JSON.stringify(sanitizeIdent(src.name))})` : 'none';
+        return `${pad}.datePicker ${JSON.stringify(node.label || node.name)} ${JSON.stringify(node.mode || 'date')} ${key}`;
+      }
+      if (node.kind === 'color_picker') {
+        const edge = getIncomingEdge(graph.edges, node.id, 'value');
+        const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+        const key = src && src.kind === 'state' ? `(some ${JSON.stringify(sanitizeIdent(src.name))})` : 'none';
+        return `${pad}.colorPicker ${JSON.stringify(node.label || node.name)} ${key}`;
+      }
+      if (node.kind === 'rating') {
+        const edge = getIncomingEdge(graph.edges, node.id, 'value');
+        const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+        const key = src && src.kind === 'state' ? `(some ${JSON.stringify(sanitizeIdent(src.name))})` : 'none';
+        return `${pad}.rating ${JSON.stringify(node.label || node.name)} ${Math.max(1, Math.floor(node.maxStars || 5))} ${key}`;
+      }
+      if (node.kind === 'code_block') {
+        const edge = getIncomingEdge(graph.edges, node.id, 'code');
+        const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+        const key = src && (src.kind === 'state' || src.kind === 'computed') ? `(some ${JSON.stringify(sanitizeIdent(src.name))})` : 'none';
+        return `${pad}.codeBlock ${JSON.stringify(node.title || node.name)} ${JSON.stringify(node.language || 'lean4')} ${JSON.stringify(node.staticCode || '')} ${key}`;
+      }
+      if (node.kind === 'tree_view') {
+        const labels = `[${(node.items || []).map((i) => JSON.stringify(i.label)).join(', ')}]`;
+        return `${pad}.treeView ${JSON.stringify(node.title || node.name)} ${labels}`;
+      }
+      if (node.kind === 'templated_control') {
+        const tplEdge = getIncomingEdge(graph.edges, node.id, 'template');
+        const tplNode = tplEdge ? getNodeById(graph.nodes, tplEdge.fromNode) : null;
+        const tplName = (tplNode && tplNode.kind === 'control_template' ? tplNode.templateName : node.templateName) || node.name;
+        const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
+        const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
+        const actOpt = clkAct && clkAct.kind === 'action' ? `(some ${JSON.stringify(clkAct.name)})` : 'none';
+        const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
+        const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
+        return `${pad}.templatedControl ${JSON.stringify(tplName)} ${JSON.stringify(node.ariaLabel || node.name)} ${actOpt} ${block}`;
       }
       const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
       const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;

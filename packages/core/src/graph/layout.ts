@@ -141,17 +141,30 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
 /** 2. Architectural Swimlanes Layout: Design/Resources -> State/Actions -> Logic/ProofRules -> Containers -> Leaf Views */
 function layoutHierarchicalSwimlanes(nodes: GraphNode[]): void {
   const cols: GraphNode[][] = [
-    [...getNodesByKind(nodes, 'style'), ...getNodesByKind(nodes, 'resource'), ...getNodesByKind(nodes, 'datasource')],
+    [
+      ...getNodesByKind(nodes, 'lean_type'),
+      ...getNodesByKind(nodes, 'lean_tactic'),
+      ...getNodesByKind(nodes, 'lean_def'),
+      ...getNodesByKind(nodes, 'lean_theorem')
+    ],
+    [
+      ...getNodesByKind(nodes, 'style'),
+      ...getNodesByKind(nodes, 'resource'),
+      ...getNodesByKind(nodes, 'control_template'),
+      ...getNodesByKind(nodes, 'datasource')
+    ],
     [
       ...getNodesByKind(nodes, 'state'),
       ...getNodesByKind(nodes, 'collection'),
       ...getNodesByKind(nodes, 'data_query'),
       ...getNodesByKind(nodes, 'action'),
+      ...getNodesByKind(nodes, 'state_machine'),
       ...getNodesByKind(nodes, 'module_ref')
     ],
     [
       ...getNodesByKind(nodes, 'computed'),
       ...getNodesByKind(nodes, 'predicate'),
+      ...getNodesByKind(nodes, 'validator'),
       ...getNodesByKind(nodes, 'invariant'),
       ...getNodesByKind(nodes, 'proof_rule'),
       ...getNodesByKind(nodes, 'effect'),
@@ -248,6 +261,12 @@ function layoutAutoGroupedSwimlanes(nodes: GraphNode[]): void {
 
   const buckets: Array<{ id: string; name: string; color: string; members: GraphNode[] }> = [
     {
+      id: 'grp_auto_lean',
+      name: 'Lean 4 Types, Defs & Proofs',
+      color: '#6366f1',
+      members: nodes.filter((n) => n.category === 'lean')
+    },
+    {
       id: 'grp_auto_data',
       name: 'Data Sources & Queries',
       color: '#0ea5e9',
@@ -255,7 +274,7 @@ function layoutAutoGroupedSwimlanes(nodes: GraphNode[]): void {
     },
     {
       id: 'grp_auto_design',
-      name: 'Design System & Resources',
+      name: 'Design System, Resources & Templates',
       color: '#e879f9',
       members: nodes.filter((n) => n.category === 'design')
     },

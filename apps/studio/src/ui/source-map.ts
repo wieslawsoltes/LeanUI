@@ -96,6 +96,21 @@ export function buildSourceMapIndex(
     } else if (node.kind === 'proof_rule') {
       const ruleName = `rule_${sanitizeIdent(node.name, 'userRule')}`;
       leanMatchers.push({ node, re: new RegExp(`theorem\\s+(reachable_)?${escapeRegExp(ruleName)}\\b`), role: 'proof_rule' });
+    } else if (node.kind === 'lean_type') {
+      leanMatchers.push({ node, re: new RegExp(`^(inductive|structure|class|abbrev)\\s+${escIdent}\\b`), role: 'lean_type' });
+    } else if (node.kind === 'lean_def') {
+      leanMatchers.push({ node, re: new RegExp(`^(partial\\s+|noncomputable\\s+)?(def|instance|opaque)\\s+${escIdent}\\b`), role: 'lean_def' });
+      htmlMatchers.push({ node, re: new RegExp(`function\\s+${escIdent}\\b|\\b${escIdent}\\(`), role: 'lean_def' });
+      tsxMatchers.push({ node, re: new RegExp(`function\\s+${escIdent}\\b|\\b${escIdent}\\(`), role: 'lean_def' });
+    } else if (node.kind === 'lean_theorem') {
+      leanMatchers.push({ node, re: new RegExp(`^(theorem|lemma|example|axiom)\\s+${escIdent}\\b`), role: 'lean_theorem' });
+    } else if (node.kind === 'lean_tactic') {
+      leanMatchers.push({ node, re: new RegExp(`^(macro|syntax|notation)\\b|${escIdent}`), role: 'lean_tactic' });
+    } else if (node.kind === 'control_template') {
+      const tplNm = escapeRegExp(node.templateName || ident);
+      leanMatchers.push({ node, re: new RegExp(`"${tplNm}"|controlTemplates|control_templates_valid`), role: 'control_template' });
+      htmlMatchers.push({ node, re: new RegExp(`${tplNm}`), role: 'control_template' });
+      tsxMatchers.push({ node, re: new RegExp(`${tplNm}`), role: 'control_template' });
     } else if (node.kind === 'style') {
       const tok = escapeRegExp(node.tokenName || ident);
       leanMatchers.push({ node, re: new RegExp(`"${tok}"|styleSheet|styles_wcag_aa`), role: 'style' });
@@ -124,7 +139,7 @@ export function buildSourceMapIndex(
   for (let i = 0; i < leanLines.length; i++) {
     const ln = i + 1;
     const text = leanLines[i];
-    const thmMatch = text.match(/^\s*theorem\s+([A-Za-z0-9_.]+)/);
+    const thmMatch = text.match(/^\s*(?:theorem|lemma|axiom)\s+([A-Za-z0-9_.]+)/);
     if (thmMatch) {
       index.theoremToLeanLine.set(thmMatch[1], ln);
     }

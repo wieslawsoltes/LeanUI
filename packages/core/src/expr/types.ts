@@ -29,11 +29,19 @@ export interface CollectionSchemaInfo {
   schema: CollectionFieldDef[];
 }
 
+export interface LeanDefFunctionInfo {
+  name: string;
+  params: Array<{ name: string; type: LeanType | 'Unknown' }>;
+  returnType: LeanType | 'Unknown';
+  appExpr: string;
+}
+
 export interface ToLeanContext {
   stateNames?: Set<string>;
   computedNames?: Set<string>;
   collectionNames?: Set<string>;
   collectionSchemas?: Record<string, CollectionSchemaInfo>;
   symbolTypes?: Record<string, LeanType | 'List'>;
+  customFuncs?: Record<string, LeanDefFunctionInfo>;
   asProp?: boolean;
 }

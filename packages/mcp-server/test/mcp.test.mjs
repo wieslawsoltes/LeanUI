@@ -208,5 +208,5 @@ test('STDIO MCP transport responds cleanly to JSON-RPC initialize & tools/list',
   await done;
 
   assert.equal(responses[0].result.serverInfo.name, '@leanui/mcp-server');
-  assert.equal(responses[1].result.structuredContent.presets.length, 9);
+  assert.equal(responses[1].result.structuredContent.presets.length, 11);
 });
