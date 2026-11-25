@@ -717,6 +717,11 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
   const lod = state.perfStats.lodLevel;
   const traceActive = state.wiringTraceEnabled && state.selectedNodeIds.size > 0;
   const trace = traceActive ? computeCausalTrace(state, state.selectedNodeIds) : null;
+  const curTraceEntry = state.runtimeTrace[state.runtimeTraceIndex] ?? null;
+  const execEdgeSet =
+    curTraceEntry && (curTraceEntry.step > 0 || state.debug.activePathStep >= 0)
+      ? new Set(curTraceEntry.executionEdgeIds || [])
+      : null;
   let visibleEdges = 0;
 
   state.edges.forEach((edge) => {
@@ -739,14 +744,15 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
     const color = getEdgeColor(state, edge);
     const isErr = state.invalidEdgeIds.has(edge.id);
     const isSel = state.selectedEdgeId === edge.id;
+    const isExec = Boolean(execEdgeSet && execEdgeSet.has(edge.id));
     const isUp = Boolean(trace && trace.upstreamEdgeIds.has(edge.id));
     const isDown = Boolean(trace && trace.downstreamEdgeIds.has(edge.id));
-    const isDim = Boolean(trace && !isUp && !isDown && !isSel && !isErr);
+    const isDim = Boolean(trace && !isUp && !isDown && !isSel && !isErr && !isExec);
 
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.setAttribute(
       'class',
-      `edge-group${isErr ? ' error' : ''}${isSel ? ' selected' : ''}${isUp ? ' trace-up' : ''}${isDown ? ' trace-down' : ''}${isDim ? ' trace-dimmed' : ''}`
+      `edge-group${isErr ? ' error' : ''}${isSel ? ' selected' : ''}${isExec ? ' exec-path' : ''}${isUp ? ' trace-up' : ''}${isDown ? ' trace-down' : ''}${isDim ? ' trace-dimmed' : ''}`
     );
     g.style.color = color;
 
@@ -904,9 +910,15 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     groupsLayer.appendChild(frame);
   });
 
-  // Render Visible Node Cards (Frustum Culling + 3-Tier LOD + Causal Wiring Trace)
+  // Render Visible Node Cards (Frustum Culling + 3-Tier LOD + Causal Wiring Trace + Execution Path Overlay)
   const traceActive = state.wiringTraceEnabled && state.selectedNodeIds.size > 0;
   const trace = traceActive ? computeCausalTrace(state, state.selectedNodeIds) : null;
+  const curTraceEntry = state.runtimeTrace[state.runtimeTraceIndex] ?? null;
+  const activeStepNodeId =
+    curTraceEntry && state.debug.activePathStep >= 0
+      ? curTraceEntry.executionSteps[state.debug.activePathStep]?.nodeId ?? null
+      : null;
+  const showExecBadges = Boolean(curTraceEntry && (curTraceEntry.step > 0 || state.debug.activePathStep >= 0));
   const traceChip = document.getElementById('canvasTraceChip');
   if (traceChip) {
     if (trace) {
@@ -939,10 +951,13 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     const card = document.createElement('div');
     const catClass = node.category === 'view' ? `node-view node-view-${node.kind}` : `node-${node.kind}`;
     const hasErr = state.invalidNodeIds.has(node.id);
+    const hasBp = state.debug.breakpoints.has(node.id);
+    const execOrder = showExecBadges ? curTraceEntry?.stepOrderByNode?.[node.id] ?? 0 : 0;
+    const isDebugActive = activeStepNodeId === node.id;
     const isUp = Boolean(trace && trace.upstreamNodeIds.has(node.id));
     const isDown = Boolean(trace && trace.downstreamNodeIds.has(node.id));
-    const isDim = Boolean(trace && !isSelected && !isUp && !isDown);
-    card.className = `graph-node ${catClass} lod-${lod}${isSelected ? ' selected' : ''}${hasErr ? ' has-error' : ''}${isUp ? ' trace-upstream' : ''}${isDown ? ' trace-downstream' : ''}${isDim ? ' trace-dimmed' : ''}`;
+    const isDim = Boolean(trace && !isSelected && !isUp && !isDown && !isDebugActive && !execOrder);
+    card.className = `graph-node ${catClass} lod-${lod}${isSelected ? ' selected' : ''}${hasErr ? ' has-error' : ''}${hasBp ? ' has-bp' : ''}${execOrder ? ' exec-touched' : ''}${isDebugActive ? ' debug-current-step' : ''}${isUp ? ' trace-upstream' : ''}${isDown ? ' trace-downstream' : ''}${isDim ? ' trace-dimmed' : ''}`;
     card.dataset.nodeId = node.id;
     card.style.left = `${node.x}px`;
     card.style.top = `${node.y}px`;
@@ -1031,9 +1046,16 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
         actionChip = `<button type="button" class="node-action-chip portal" data-jump-portal="${node.id}" title="Jump to matching portal channel">⇄</button>`;
       }
 
+      const bpBtn = `<button type="button" class="node-bp-btn${hasBp ? ' set' : ''}" data-toggle-bp="${node.id}" title="${hasBp ? 'Remove breakpoint (F9)' : 'Set debugger breakpoint (F9)'}" aria-label="Toggle breakpoint"></button>`;
+      const execBadge = execOrder
+        ? `<span class="node-exec-badge${isDebugActive ? ' current' : ''}" title="Execution path step #${execOrder}">${execOrder}</span>`
+        : '';
+
       card.innerHTML = `
+        ${execBadge}
         <div class="node-header">
           <div class="node-title-wrap">
+            ${bpBtn}
             <span class="node-kind-badge">${escapeHtml(node.kind)}</span>
             <span class="node-name">${escapeHtml(node.name)}</span>
           </div>
@@ -1052,6 +1074,10 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       `;
     }
 
+    card.querySelector<HTMLButtonElement>('[data-toggle-bp]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.toggleBreakpoint(node.id);
+    });
     card.querySelector<HTMLButtonElement>('[data-open-logic]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       callbacks.openLogicEditor(node.id);

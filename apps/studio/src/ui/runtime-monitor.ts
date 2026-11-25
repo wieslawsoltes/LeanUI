@@ -38,7 +38,12 @@ function formatDiffSummary(diff: RuntimeStateDiffItem[]): string {
 function applyTraceJump(state: StudioState, index: number, callbacks?: StudioCallbacks): void {
   const entry = jumpToRuntimeTrace(state, index);
   if (!entry) return;
+  state.debug.activePathStep = -1;
+  state.debug.paused = false;
   updatePreviewBindings(state, callbacks);
+  callbacks?.renderNodes();
+  callbacks?.renderEdges();
+  callbacks?.renderDebugger();
 }
 
 export function initRuntimeMonitor(state: StudioState, callbacks: StudioCallbacks): void {
@@ -153,41 +158,44 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
 
   const changedFields = new Set((currentEntry?.diff || []).map((d) => d.field));
 
-  // 1. State Snapshot Chips
+  // 1. State Snapshot Chips (clickable for omnidirectional navigation to Canvas, Code & UI!)
   const stateGrid = getRequiredEl('runtimeStateGrid');
   const chips: string[] = [];
+  const stateIdByName = new Map<string, string>();
   states.forEach((s) => {
+    stateIdByName.set(s.name, s.id);
     const v = state.runtimeState[s.name];
     const formatted = s.leanType === 'String' ? JSON.stringify(String(v ?? '')) : String(v);
     const ch = changedFields.has(s.name) ? ' changed' : '';
     chips.push(
-      `<div class="state-chip${ch}"><span class="k">${escapeHtml(s.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">${escapeHtml(formatted)}</span></div>`
+      `<button type="button" class="state-chip interactive${ch}" data-mon-nav-node="${s.id}" title="Click to trace '${escapeHtml(s.name)}' on Canvas, UI &amp; Code"><span class="k">${escapeHtml(s.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">${escapeHtml(formatted)}</span><span class="chip-jump-ico" data-mon-nav-lean="${s.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   collections.forEach((c) => {
+    stateIdByName.set(c.name, c.id);
     const rows = Array.isArray(state.runtimeState[c.name]) ? (state.runtimeState[c.name] as RuntimeRecord[]) : [];
     const ch = changedFields.has(c.name) ? ' changed' : '';
     chips.push(
-      `<div class="state-chip collection${ch}"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">[${rows.length} rows]</span></div>`
+      `<button type="button" class="state-chip collection interactive${ch}" data-mon-nav-node="${c.id}" title="Click to trace '${escapeHtml(c.name)}' on Canvas, UI &amp; Code"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">[${rows.length} rows]</span><span class="chip-jump-ico" data-mon-nav-lean="${c.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   computeds.forEach((c) => {
     const v = env[c.name];
     const formatted = c.leanType === 'String' ? JSON.stringify(String(v ?? '')) : String(v);
     chips.push(
-      `<div class="state-chip computed"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">⇒</span><span class="v">${escapeHtml(formatted)}</span></div>`
+      `<button type="button" class="state-chip computed interactive" data-mon-nav-node="${c.id}" title="Click to trace computed '${escapeHtml(c.name)}' on Canvas, UI &amp; Code"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">⇒</span><span class="v">${escapeHtml(formatted)}</span><span class="chip-jump-ico" data-mon-nav-lean="${c.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   predicates.forEach((p) => {
     const v = Boolean(env[p.name]);
     chips.push(
-      `<div class="state-chip predicate"><span class="k">${escapeHtml(p.name)}</span><span style="color:var(--text-muted)">?</span><span class="v">${v}</span></div>`
+      `<button type="button" class="state-chip predicate interactive" data-mon-nav-node="${p.id}" title="Click to trace predicate '${escapeHtml(p.name)}' on Canvas, UI &amp; Code"><span class="k">${escapeHtml(p.name)}</span><span style="color:var(--text-muted)">?</span><span class="v">${v}</span><span class="chip-jump-ico" data-mon-nav-lean="${p.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   stateGrid.innerHTML =
     chips.join('') || `<span style="color:var(--text-muted);font-size:11px">No ViewModel fields yet</span>`;
 
-  // 2. Transition Diff Strip
+  // 2. Transition Diff Strip (clickable -> jumps to modified State node & traces consumers!)
   const diffList = document.getElementById('runtimeDiffList');
   const diffMeta = document.getElementById('runtimeDiffMeta');
   if (diffList && diffMeta) {
@@ -200,19 +208,20 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
     } else {
       diffMeta.textContent = `${currentEntry.diff.length} field${currentEntry.diff.length === 1 ? '' : 's'} modified`;
       diffList.innerHTML = currentEntry.diff
-        .map(
-          (d) => `<div class="diff-pill">
+        .map((d) => {
+          const nid = stateIdByName.get(d.field) || '';
+          return `<button type="button" class="diff-pill interactive"${nid ? ` data-mon-nav-node="${nid}"` : ''} title="Click to trace '${escapeHtml(d.field)}' in Graph, UI &amp; Code">
             <span class="diff-field">${escapeHtml(d.field)}</span>
             <span class="diff-before">${escapeHtml(formatTraceVal(d.before, d.kind))}</span>
             <span class="diff-arrow">→</span>
             <span class="diff-after">${escapeHtml(formatTraceVal(d.after, d.kind))}</span>
-          </div>`
-        )
+          </button>`;
+        })
         .join('');
     }
   }
 
-  // 3. Invariants & Proof Rules
+  // 3. Invariants & Proof Rules (clickable -> jumps to invariant node / proof / Lean 4!)
   const invGrid = getRequiredEl('runtimeInvGrid');
   const invStatuses = currentEntry?.invariants ?? [];
   const allHold = invStatuses.every((i) => i.holds);
@@ -220,9 +229,29 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
     invStatuses
       .map(
         (inv) =>
-          `<div class="inv-chip ${inv.holds ? 'holds' : 'violated'}" title="${escapeHtml(inv.expr)}"><span>${inv.holds ? '✓' : '✗'}</span><span>${inv.kind === 'proof_rule' ? 'Rule ' : ''}${escapeHtml(inv.name)}: ${inv.holds ? 'Holds' : 'Violated'}</span></div>`
+          `<button type="button" class="inv-chip interactive ${inv.holds ? 'holds' : 'violated'}" data-mon-nav-node="${inv.id}" title="${escapeHtml(inv.expr)} · Click to inspect node &amp; proof"><span>${inv.holds ? '✓' : '✗'}</span><span>${inv.kind === 'proof_rule' ? 'Rule ' : ''}${escapeHtml(inv.name)}: ${inv.holds ? 'Holds' : 'Violated'}</span><span class="chip-jump-ico" data-mon-nav-lean="${inv.id}" title="Jump to Lean 4 theorem">λ</span></button>`
       )
       .join('') || `<span style="color:var(--text-muted);font-size:11px">No invariants or proof rules defined</span>`;
+
+  // Wire omnidirectional chip navigation in State, Diff & Invariants strips
+  const bindChipNav = (root: HTMLElement | null) => {
+    if (!root || !callbacks) return;
+    root.querySelectorAll<HTMLElement>('[data-mon-nav-lean]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        callbacks.jumpToCode('lean', el.dataset.monNavLean!);
+      });
+    });
+    root.querySelectorAll<HTMLElement>('[data-mon-nav-node]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('[data-mon-nav-lean]')) return;
+        callbacks.focusNodeEverywhere(el.dataset.monNavNode!, { pan: true, flashPreview: true });
+      });
+    });
+  };
+  bindChipNav(stateGrid);
+  bindChipNav(diffList);
+  bindChipNav(invGrid);
 
   // 4. Header Status & Controls
   const pulseDot = getRequiredEl('runtimePulseDot');
@@ -331,19 +360,46 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
               : `<span class="trace-inv-badge err">✗ ${totalInv - passedInv} fail</span>`;
         const forkTag = entry.forked ? `<span class="trace-fork-badge" title="Branched from historical step">⑂ fork</span>` : '';
         const diffTxt = entry.step === 0 ? 'initial state' : formatDiffSummary(entry.diff);
+        const pathCount = entry.executionSteps?.length ?? 0;
+        const srcBtn = entry.sourceNodeId
+          ? `<span class="trace-row-jump" data-trace-jump-node="${entry.sourceNodeId}" title="Focus triggering node on Canvas">◈</span><span class="trace-row-jump" data-trace-jump-lean="${entry.sourceNodeId}" title="Jump to Lean 4 code">λ</span>`
+          : '';
         return `<button type="button" class="trace-row${isCurrent ? ' active' : ''}${isFuture ? ' future' : ''}${!entry.allInvariantsHold ? ' violated' : ''}" role="option" aria-selected="${isCurrent}" data-trace-row-idx="${idx}">
           <span class="trace-step-num">#${entry.step}</span>
           <span class="trace-row-main">
             <span class="trace-row-action">${escapeHtml(entry.action)}${forkTag}</span>
-            <span class="trace-row-diff">${escapeHtml(diffTxt)}</span>
+            <span class="trace-row-diff">${escapeHtml(diffTxt)}${pathCount ? ` · ${pathCount} nodes` : ''}</span>
           </span>
+          ${srcBtn}
+          <span class="trace-row-jump" data-trace-step-dbg="${idx}" title="Step execution path in Debugger">⤵</span>
           ${invTag}
         </button>`;
       })
       .join('');
 
+    listEl.querySelectorAll<HTMLElement>('[data-trace-jump-node]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        callbacks?.focusNodeEverywhere(btn.dataset.traceJumpNode!, { pan: true, flashPreview: true });
+      });
+    });
+    listEl.querySelectorAll<HTMLElement>('[data-trace-jump-lean]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        callbacks?.jumpToCode('lean', btn.dataset.traceJumpLean!);
+      });
+    });
+    listEl.querySelectorAll<HTMLElement>('[data-trace-step-dbg]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stopRuntimeReplay(state);
+        applyTraceJump(state, Number(btn.dataset.traceStepDbg), callbacks);
+        callbacks?.setDebugPathStep(0, { pause: true });
+      });
+    });
     listEl.querySelectorAll<HTMLButtonElement>('[data-trace-row-idx]').forEach((row) => {
-      row.addEventListener('click', () => {
+      row.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('.trace-row-jump')) return;
         stopRuntimeReplay(state);
         applyTraceJump(state, Number(row.dataset.traceRowIdx), callbacks);
       });

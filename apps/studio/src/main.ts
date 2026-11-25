@@ -59,8 +59,9 @@ import {
   renderEdges,
   renderNodes
 } from './ui/canvas.js';
-import { renderCodePanels } from './ui/code-panels.js';
+import { highlightAndScrollCodeLine, renderCodePanels, syncCodeHighlights } from './ui/code-panels.js';
 import { renderVerificationUI } from './ui/console.js';
+import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { DockManager, type DockPresetKey } from './ui/dock-manager.js';
 import { bindCopyCommands, downloadFile, getRequiredEl, showToast } from './ui/dom.js';
 import { renderInspector } from './ui/inspector.js';
@@ -72,10 +73,16 @@ import {
 } from './ui/lean-bridge.js';
 import { LogicEditorController } from './ui/logic-editor.js';
 import { initMcpPanel } from './ui/mcp-panel.js';
-import { renderPreviewStructure, updatePreviewBindings } from './ui/preview.js';
+import {
+  applyPreviewNodeHighlight,
+  initPreviewUiInspector,
+  renderPreviewStructure,
+  updatePreviewBindings
+} from './ui/preview.js';
 import { renderProofsPanel } from './ui/proofs-panel.js';
 import { initRuntimeMonitor } from './ui/runtime-monitor.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
+import { getLeanLineForTheorem, getPrimaryLineForNode, type CodeTarget } from './ui/source-map.js';
 import { initSearchDialog, initTemplatesDialog } from './ui/templates-dialog.js';
 import { renderWorkflowView } from './ui/workflow-view.js';
 
@@ -123,8 +130,117 @@ const callbacks: StudioCallbacks = {
   syncRuntimeStateSchema: (resetAll = false) => syncRuntimeStateSchema(state, resetAll),
   renderInspector: () => renderInspector(state, callbacks),
   renderNodes: () => renderNodes(state, callbacks),
-  renderEdges: () => renderEdges(state, callbacks)
+  renderEdges: () => renderEdges(state, callbacks),
+  focusNodeEverywhere,
+  jumpToCode,
+  jumpToProof,
+  toggleBreakpoint,
+  setDebugPathStep,
+  toggleUiInspectMode,
+  highlightPreviewNode: (nodeId) => applyPreviewNodeHighlight(state, nodeId),
+  renderDebugger: () => renderDebuggerPanel(state, callbacks)
 };
+
+function focusNodeEverywhere(
+  nodeId: string,
+  opts: { pan?: boolean; openCode?: CodeTarget; focusInspector?: boolean; flashPreview?: boolean } = {}
+): void {
+  const node = getNodeById(state.nodes, nodeId);
+  if (!node) return;
+  state.debug.highlightedNodeId = nodeId;
+  selectNode(nodeId);
+  if (opts.pan !== false) {
+    const vpEl = document.getElementById('canvasViewport');
+    if (vpEl && !vpEl.hidden) {
+      const vp = vpEl.getBoundingClientRect();
+      if (vp.width > 0 && vp.height > 0) {
+        state.panX = Math.round(vp.width / 2 - (node.x + 111) * state.zoom);
+        state.panY = Math.round(vp.height / 2 - (node.y + 62) * state.zoom);
+        applyCanvasTransform(state, callbacks);
+      }
+    }
+  }
+  if (opts.flashPreview !== false) {
+    applyPreviewNodeHighlight(state, nodeId);
+  }
+  if (opts.focusInspector) {
+    dockManager?.focusPanel('inspector');
+  }
+  if (opts.openCode) {
+    jumpToCode(opts.openCode, nodeId);
+  }
+  syncCodeHighlights(state);
+  renderDebuggerPanel(state, callbacks);
+}
+
+function jumpToCode(target: CodeTarget, nodeIdOrTheorem: string, opts?: { line?: number }): void {
+  const srcMap = state.debug.sourceMap;
+  let line = opts?.line ?? getPrimaryLineForNode(srcMap, target, nodeIdOrTheorem);
+  if (!line && target === 'lean') {
+    line = getLeanLineForTheorem(srcMap, nodeIdOrTheorem);
+  }
+  dockManager?.focusPanel(target);
+  if (line) {
+    requestAnimationFrame(() => highlightAndScrollCodeLine(state, target, line!));
+  } else {
+    showToast(`Opened ${target.toUpperCase()} panel`);
+  }
+}
+
+function jumpToProof(nodeIdOrTheorem: string): void {
+  dockManager?.focusPanel('proofs');
+  requestAnimationFrame(() => {
+    const el =
+      document.querySelector<HTMLElement>(`[data-proof-select="${nodeIdOrTheorem}"]`) ??
+      document.querySelector<HTMLElement>(`[data-proof-thm="${nodeIdOrTheorem}"]`);
+    if (el) {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el.classList.add('proof-flash');
+      window.setTimeout(() => el.classList.remove('proof-flash'), 1200);
+    }
+  });
+}
+
+function toggleBreakpoint(nodeId: string): void {
+  const node = getNodeById(state.nodes, nodeId);
+  if (state.debug.breakpoints.has(nodeId)) {
+    state.debug.breakpoints.delete(nodeId);
+    showToast(`Removed breakpoint on '${node?.name || nodeId}'`);
+  } else {
+    state.debug.breakpoints.add(nodeId);
+    showToast(`● Breakpoint set on '${node?.name || nodeId}'`);
+  }
+  syncCodeHighlights(state);
+  renderNodes(state, callbacks);
+  renderInspector(state, callbacks);
+  renderProofsPanel(state, callbacks);
+  renderDebuggerPanel(state, callbacks);
+}
+
+function setDebugPathStep(stepIndex: number, opts?: { pause?: boolean }): void {
+  const entry = state.runtimeTrace[state.runtimeTraceIndex];
+  if (!entry || !entry.executionSteps.length) return;
+  const clamped = Math.max(0, Math.min(entry.executionSteps.length - 1, stepIndex));
+  state.debug.activePathStep = clamped;
+  if (opts?.pause) state.debug.paused = true;
+  const step = entry.executionSteps[clamped];
+  if (step) {
+    focusNodeEverywhere(step.nodeId, { pan: true, flashPreview: true });
+  }
+  renderNodes(state, callbacks);
+  renderEdges(state, callbacks);
+  renderDebuggerPanel(state, callbacks);
+}
+
+function toggleUiInspectMode(force?: boolean): void {
+  const next = typeof force === 'boolean' ? force : !state.debug.uiInspectMode;
+  state.debug.uiInspectMode = next;
+  if (next) {
+    dockManager?.focusPanel('preview');
+    showToast('⌖ UI Inspect active — click any Preview element to trace its Canvas node, State & Code');
+  }
+  renderDebuggerPanel(state, callbacks);
+}
 
 function updateHistoryButtons(): void {
   getRequiredEl<HTMLButtonElement>('undoBtn').disabled = state.history.past.length === 0;
@@ -230,13 +346,14 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
 
   renderDocumentTabs();
   renderBreadcrumbs();
-  renderCodePanels(state);
+  renderCodePanels(state, callbacks);
   renderVerificationUI(state, callbacks);
   renderProofsPanel(state, callbacks);
   renderNodes(state, callbacks);
   if (!skipInspector) renderInspector(state, callbacks);
   if (rebuildPreview) renderPreviewStructure(state, callbacks);
   else updatePreviewBindings(state, callbacks);
+  renderDebuggerPanel(state, callbacks);
   solutionExplorer?.render();
   syncAppTitleInput();
   updateHistoryButtons();
@@ -447,15 +564,23 @@ function selectNode(nodeId: string, opts: { additive?: boolean; toggle?: boolean
     state.selectedNodeIds = new Set([nodeId]);
   }
   state.selectedEdgeId = null;
+  state.debug.highlightedNodeId = getPrimarySelectedNodeId(state);
   renderInspector(state, callbacks);
   renderNodes(state, callbacks);
+  syncCodeHighlights(state);
+  applyPreviewNodeHighlight(state, state.debug.highlightedNodeId);
+  renderDebuggerPanel(state, callbacks);
 }
 
 function setSelection(nodeIds: Iterable<string>): void {
   state.selectedNodeIds = new Set(nodeIds);
   state.selectedEdgeId = null;
+  state.debug.highlightedNodeId = getPrimarySelectedNodeId(state);
   renderInspector(state, callbacks);
   renderNodes(state, callbacks);
+  syncCodeHighlights(state);
+  applyPreviewNodeHighlight(state, state.debug.highlightedNodeId);
+  renderDebuggerPanel(state, callbacks);
 }
 
 function deleteNode(nodeId: string): void {
@@ -970,6 +1095,8 @@ function bootstrap(): void {
   initCanvasEvents(state, callbacks);
   initMcpPanel(state, callbacks, (mcpGraph) => loadSpecGraph(mcpGraph, false));
   initRuntimeMonitor(state, callbacks);
+  initDebuggerPanel(state, callbacks);
+  initPreviewUiInspector(state, callbacks);
 
   // Probe both Browser WASM and Local Native Lean 4 backends
   void probeLeanBackends().then((st) => {

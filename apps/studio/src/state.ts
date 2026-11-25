@@ -24,7 +24,9 @@ import {
   type WireRoutingMode
 } from '@leanui/core';
 import type { SolutionVerificationCache } from '@leanui/verifier';
+import { computeExecutionPathTrace, type ExecutionPathStep } from './ui/execution-tracer.js';
 import type { LeanBackendMode, LeanCompilerDiagnostic } from './ui/lean-bridge.js';
+import type { CodeTarget, SourceMapIndex } from './ui/source-map.js';
 
 export interface WiringSession {
   nodeId: string;
@@ -94,6 +96,24 @@ export interface RuntimeInvariantStatus {
   kind: 'invariant' | 'proof_rule';
 }
 
+export interface DebugWatchItem {
+  id: string;
+  expr: string;
+}
+
+export interface DebugState {
+  enabled: boolean;
+  paused: boolean;
+  activePathStep: number;
+  breakpoints: Set<string>;
+  breakOnViolation: boolean;
+  uiInspectMode: boolean;
+  highlightedNodeId: string | null;
+  highlightedCode: { target: CodeTarget; line: number } | null;
+  watches: DebugWatchItem[];
+  sourceMap: SourceMapIndex | null;
+}
+
 export interface RuntimeTraceEntry {
   id: number;
   step: number;
@@ -107,6 +127,9 @@ export interface RuntimeTraceEntry {
   computed: Record<string, unknown>;
   invariants: RuntimeInvariantStatus[];
   allInvariantsHold: boolean;
+  executionSteps: ExecutionPathStep[];
+  executionEdgeIds: string[];
+  stepOrderByNode: Record<string, number>;
   forked?: boolean;
 }
 
@@ -159,6 +182,7 @@ export interface StudioState {
   runtimeTraceSeq: number;
   runtimeTraceFilter: 'all' | 'changed' | 'violations';
   runtimeReplayTimer: number | null;
+  debug: DebugState;
   generatedLean: string;
   generatedLeanStandalone: string;
   generatedHtml: string;
@@ -205,6 +229,18 @@ export interface StudioCallbacks {
   renderInspector: () => void;
   renderNodes: () => void;
   renderEdges: () => void;
+  /* Omnidirectional Debugger & Cross-Navigation Callbacks */
+  focusNodeEverywhere: (
+    nodeId: string,
+    opts?: { pan?: boolean; openCode?: CodeTarget; focusInspector?: boolean; flashPreview?: boolean }
+  ) => void;
+  jumpToCode: (target: CodeTarget, nodeIdOrTheorem: string, opts?: { line?: number }) => void;
+  jumpToProof: (nodeIdOrTheorem: string) => void;
+  toggleBreakpoint: (nodeId: string) => void;
+  setDebugPathStep: (stepIndex: number, opts?: { pause?: boolean }) => void;
+  toggleUiInspectMode: (force?: boolean) => void;
+  highlightPreviewNode: (nodeId: string | null) => void;
+  renderDebugger: () => void;
 }
 
 const MAX_HISTORY = 50;
@@ -264,6 +300,18 @@ export function createStudioState(): StudioState {
     runtimeTraceSeq: 0,
     runtimeTraceFilter: 'all',
     runtimeReplayTimer: null,
+    debug: {
+      enabled: true,
+      paused: false,
+      activePathStep: -1,
+      breakpoints: new Set<string>(),
+      breakOnViolation: true,
+      uiInspectMode: false,
+      highlightedNodeId: null,
+      highlightedCode: null,
+      watches: [],
+      sourceMap: null
+    },
     generatedLean: '',
     generatedLeanStandalone: '',
     generatedHtml: '',
@@ -454,6 +502,18 @@ function buildTraceEntry(
     invStatuses.push({ id: pr.id, name: pr.name, expr: pr.expr, holds, kind: 'proof_rule' });
   });
 
+  const execPath = computeExecutionPathTrace({
+    nodes: state.nodes,
+    edges: state.edges,
+    step,
+    action,
+    sourceNodeId: opts?.sourceNodeId,
+    stateAfter,
+    diff,
+    computed,
+    invariants: invStatuses
+  });
+
   return {
     id: ++state.runtimeTraceSeq,
     step,
@@ -467,6 +527,9 @@ function buildTraceEntry(
     computed,
     invariants: invStatuses,
     allInvariantsHold: invStatuses.every((i) => i.holds),
+    executionSteps: execPath.steps,
+    executionEdgeIds: execPath.edgeIds,
+    stepOrderByNode: execPath.stepOrderByNode,
     forked: opts?.forked
   };
 }

@@ -3,6 +3,7 @@ import {
   buildStyleInlineCss,
   cloneGraph,
   coerceInitValue,
+  computeCausalTrace,
   computeInitialStateMap,
   computeWcagContrastX10,
   escapeHtml,
@@ -21,6 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { recordRuntimeStep, type StudioCallbacks, type StudioState } from '../state.js';
+import { evaluateDebugBreakpoint } from './debugger.js';
 import { getRequiredEl, showToast } from './dom.js';
 import { renderRuntimeMonitor } from './runtime-monitor.js';
 
@@ -37,7 +39,118 @@ function commitRuntimeTransition(
   if (forked) {
     showToast(`Forked timeline at step #${entry.step} (${actionLabel})`);
   }
+  const bp = evaluateDebugBreakpoint(state, entry, callbacks);
   updatePreviewBindings(state, callbacks);
+  if (callbacks) {
+    callbacks.renderNodes();
+    callbacks.renderEdges();
+    callbacks.renderDebugger();
+    if (!bp.hit && sourceNodeId) {
+      applyPreviewNodeHighlight(state, sourceNodeId);
+    }
+  }
+}
+
+/**
+ * Highlights all Live Preview DOM elements corresponding to a nodeId:
+ * - If nodeId is a View node, highlights that exact DOM element.
+ * - If nodeId is a State/Computed/Predicate/Action/Invariant/Style/Resource node,
+ *   highlights all connected View elements bound to it!
+ */
+export function applyPreviewNodeHighlight(state: StudioState, nodeId: string | null): void {
+  const mount = document.getElementById('previewMount');
+  if (!mount) return;
+  mount.querySelectorAll('.preview-debug-highlight').forEach((el) => el.classList.remove('preview-debug-highlight'));
+  if (!nodeId) return;
+
+  const targetIds = new Set<string>([nodeId]);
+  const node = getNodeById(state.nodes, nodeId);
+  if (node && node.category !== 'view') {
+    const trace = computeCausalTrace(state, [nodeId]);
+    trace.downstreamNodeIds.forEach((id) => targetIds.add(id));
+    trace.upstreamNodeIds.forEach((id) => {
+      const up = getNodeById(state.nodes, id);
+      if (up && up.category === 'view') targetIds.add(id);
+    });
+  }
+
+  let firstMatch: HTMLElement | null = null;
+  targetIds.forEach((id) => {
+    mount.querySelectorAll<HTMLElement>(`[data-preview-node-id="${id}"]`).forEach((el) => {
+      el.classList.add('preview-debug-highlight');
+      if (!firstMatch) firstMatch = el;
+    });
+  });
+  (firstMatch as HTMLElement | null)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+/** Wires capture-phase Live UI Inspector (hover badge + click/Alt+Click to jump to Canvas/State/Code). */
+export function initPreviewUiInspector(state: StudioState, callbacks: StudioCallbacks): void {
+  const mount = document.getElementById('previewMount');
+  if (!mount || mount.dataset.uiInspectorWired) return;
+  mount.dataset.uiInspectorWired = '1';
+
+  const tooltip = document.createElement('div');
+  tooltip.className = 'preview-inspect-tooltip';
+  tooltip.hidden = true;
+  document.body.appendChild(tooltip);
+
+  let hoveredEl: HTMLElement | null = null;
+
+  const clearHover = () => {
+    hoveredEl?.classList.remove('preview-inspect-hover');
+    hoveredEl = null;
+    tooltip.hidden = true;
+  };
+
+  mount.addEventListener('pointermove', (e) => {
+    if (!state.debug.uiInspectMode && !e.altKey) {
+      if (hoveredEl) clearHover();
+      return;
+    }
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-preview-node-id]');
+    if (!target || !mount.contains(target)) {
+      clearHover();
+      return;
+    }
+    if (hoveredEl !== target) {
+      hoveredEl?.classList.remove('preview-inspect-hover');
+      hoveredEl = target;
+      hoveredEl.classList.add('preview-inspect-hover');
+    }
+    const nid = target.dataset.previewNodeId!;
+    const node = getNodeById(state.nodes, nid);
+    if (node) {
+      tooltip.hidden = false;
+      tooltip.textContent = `⌖ ${node.name} (${node.kind}) · Click to inspect node, state & code`;
+      tooltip.style.left = `${Math.min(window.innerWidth - 260, e.clientX + 12)}px`;
+      tooltip.style.top = `${Math.max(10, e.clientY - 30)}px`;
+    }
+  });
+
+  mount.addEventListener('pointerleave', clearHover);
+
+  mount.addEventListener(
+    'click',
+    (e) => {
+      if (!state.debug.uiInspectMode && !e.altKey) return;
+      const target = (e.target as HTMLElement).closest<HTMLElement>('[data-preview-node-id]');
+      if (!target || !mount.contains(target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const nid = target.dataset.previewNodeId!;
+      const node = getNodeById(state.nodes, nid);
+      clearHover();
+      if (state.debug.uiInspectMode) {
+        callbacks.toggleUiInspectMode(false);
+      }
+      callbacks.focusNodeEverywhere(nid, { pan: true, focusInspector: true, flashPreview: true });
+      if (node) {
+        showToast(`⌖ Inspected UI → ${node.name} (${node.kind})`);
+      }
+    },
+    true
+  );
 }
 
 function formatTemplate(tpl: string, row: RuntimeRecord): string {
@@ -196,6 +309,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       const tag = ['div', 'section', 'form', 'main', 'header', 'footer', 'article'].includes(node.tag) ? node.tag : 'div';
       const el = document.createElement(tag);
       el.className = `gen-container layout-${node.layout || 'col'} variant-${node.styleVariant || 'card'}`;
+      el.dataset.previewNodeId = node.id;
       applyWiredStyle(el, node.id);
       if (tag === 'form') el.addEventListener('submit', (e) => e.preventDefault());
       getViewChildren(state, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
@@ -205,6 +319,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     if (node.kind === 'card') {
       const el = document.createElement('section');
       el.className = `gen-card layout-col`;
+      el.dataset.previewNodeId = node.id;
       applyWiredStyle(el, node.id);
       if (node.title || node.subtitle) {
         const hdr = document.createElement('header');

@@ -102,10 +102,13 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
       const badgeCls = !t.ok ? 'err' : leanProved ? 'proved' : 'ok';
       const badgeTxt = !t.ok ? '✗ Failed' : leanProved ? '✓ Lean 4' : '✓ Ready';
       return `
-        <div class="proof-row ${badgeCls}">
+        <div class="proof-row ${badgeCls}" data-proof-thm="${escapeHtml(t.name)}">
           <div class="proof-row-top">
             <code class="proof-thm-name">${escapeHtml(t.name)}</code>
-            <span class="proof-badge ${badgeCls}">${badgeTxt}</span>
+            <div class="proof-rule-actions">
+              <button type="button" class="proof-mini-btn" data-proof-lean-thm="${escapeHtml(t.name)}" title="Jump to theorem in Lean 4 spec">λ</button>
+              <span class="proof-badge ${badgeCls}">${badgeTxt}</span>
+            </div>
           </div>
           <div class="proof-row-meta">${escapeHtml(t.scope)}</div>
           <code class="proof-formula">${escapeHtml(t.formula)}</code>
@@ -131,6 +134,8 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
               <div class="proof-row-top">
                 <code class="proof-thm-name">${escapeHtml(thmName)}</code>
                 <div class="proof-rule-actions">
+                  <button type="button" class="proof-mini-btn" data-proof-lean-node="${rule.id}" title="Jump to Lean 4 theorem">λ</button>
+                  <button type="button" class="proof-mini-btn" data-proof-bp="${rule.id}" title="Toggle debugger breakpoint">${state.debug.breakpoints.has(rule.id) ? '●' : '○'}</button>
                   <button type="button" class="proof-mini-btn" data-proof-logic="${rule.id}" title="Edit Conclusion in Logic Node Editor">ƒ</button>
                   <span class="proof-badge ${badgeCls}">${ruleErr ? '✗ Refuted' : leanProved ? '✓ Lean 4' : '✓ Valid'}</span>
                 </div>
@@ -219,9 +224,27 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
   });
   container.querySelectorAll<HTMLElement>('[data-proof-select]').forEach((el) => {
     el.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('[data-proof-logic]')) return;
+      if ((e.target as HTMLElement).closest('button')) return;
       const id = el.dataset.proofSelect!;
-      callbacks.selectNode(id);
+      callbacks.focusNodeEverywhere(id, { pan: true, flashPreview: true });
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-proof-lean-thm]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.jumpToCode('lean', btn.dataset.proofLeanThm!);
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-proof-lean-node]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.jumpToCode('lean', btn.dataset.proofLeanNode!);
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-proof-bp]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.toggleBreakpoint(btn.dataset.proofBp!);
     });
   });
   container.querySelectorAll<HTMLButtonElement>('[data-proof-logic]').forEach((btn) => {

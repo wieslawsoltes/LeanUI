@@ -882,15 +882,29 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         .join('')
     : `<div style="font-size:11px;color:var(--text-muted)">No connected wires</div>`;
 
+  const hasBp = state.debug.breakpoints.has(node.id);
+  const srcRec = state.debug.sourceMap?.nodeToLines.get(node.id);
+  const navBarHtml =
+    node.kind !== 'group' && node.kind !== 'reroute'
+      ? `<div class="insp-debug-strip">
+          <button type="button" class="dbg-link-pill${hasBp ? ' bp-on' : ''}" id="inspToggleBpBtn" title="Toggle debugger breakpoint (F9)">${hasBp ? '● BP On' : '○ BP'}</button>
+          ${srcRec?.lean.length ? `<button type="button" class="dbg-link-pill" data-insp-code="lean" title="Jump to Lean 4 line ${srcRec.lean[0]}">λ :${srcRec.lean[0]}</button>` : ''}
+          ${srcRec?.html.length ? `<button type="button" class="dbg-link-pill" data-insp-code="html" title="Jump to HTML line ${srcRec.html[0]}">◇ :${srcRec.html[0]}</button>` : ''}
+          ${srcRec?.tsx.length ? `<button type="button" class="dbg-link-pill" data-insp-code="tsx" title="Jump to React TSX line ${srcRec.tsx[0]}">⚛ :${srcRec.tsx[0]}</button>` : ''}
+          <button type="button" class="dbg-link-pill" id="inspFlashUiBtn" title="Highlight connected element(s) in Live Preview">▶ UI</button>
+        </div>`
+      : '';
+
   panel.innerHTML = `
     <div class="section-header">
       <span class="section-title">Node Inspector</span>
       <button class="btn btn-sm btn-danger" id="inspDeleteNodeBtn" type="button">Delete</button>
     </div>
     <div class="inspector-node-banner">
-      <span class="inspector-badge" style="background:rgba(255,255,255,0.06);color:${ACCENT_COLORS[node.kind]}">${escapeHtml(node.kind)}</span>
+      <span class="inspector-badge" style="background:var(--bg-800);color:${ACCENT_COLORS[node.kind]}">${escapeHtml(node.kind)}</span>
       <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted)">${escapeHtml(node.id)}</span>
     </div>
+    ${navBarHtml}
     ${fieldsHtml}
     ${
       node.kind !== 'group'
@@ -1225,6 +1239,13 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     });
   }
 
+  document.getElementById('inspToggleBpBtn')?.addEventListener('click', () => callbacks.toggleBreakpoint(node.id));
+  document.getElementById('inspFlashUiBtn')?.addEventListener('click', () => callbacks.highlightPreviewNode(node.id));
+  panel.querySelectorAll<HTMLButtonElement>('[data-insp-code]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      callbacks.jumpToCode(btn.dataset.inspCode as 'lean' | 'html' | 'tsx', node.id);
+    });
+  });
   document.getElementById('inspOpenLogicBtn')?.addEventListener('click', () => callbacks.openLogicEditor(node.id));
   document.getElementById('inspEnterSubBtn')?.addEventListener('click', () => callbacks.enterSubProgram(node.id));
   getRequiredEl('inspDeleteNodeBtn').addEventListener('click', () => callbacks.deleteNode(node.id));
