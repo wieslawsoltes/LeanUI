@@ -1,10 +1,15 @@
 import {
   COMPONENT_TEMPLATES,
+  cloneGraph,
+  createTemplateFromSelection,
   escapeHtml,
   generateLargeScaleSolution,
   getAllModules,
+  getNodesByKind,
   instantiateTemplate,
-  type GraphNode
+  uid,
+  type GraphNode,
+  type TemplateDefinition
 } from '@leanui/core';
 import {
   syncActiveModuleToSolution,
@@ -30,56 +35,299 @@ function addOutsideClickFallback(dialog: HTMLDialogElement): void {
   });
 }
 
+const CUSTOM_TEMPLATES_STORAGE_KEY = 'leanui_custom_templates_v1';
+const TEMPLATE_CATEGORIES: TemplateDefinition['category'][] = [
+  'ViewModel',
+  'Data & Lists',
+  'Forms & Controls',
+  'Architecture',
+  'Lean 4 Proofs',
+  'Design & Templates'
+];
+
+function loadCustomTemplates(): TemplateDefinition[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_TEMPLATES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomTemplates(list: TemplateDefinition[]): void {
+  try {
+    localStorage.setItem(CUSTOM_TEMPLATES_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage quota / privacy mode failures
+  }
+}
+
 export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbacks): { open: () => void } {
   const dialog = getRequiredEl<HTMLDialogElement>('templatesDialog');
+  const toolbar = getRequiredEl('templatesToolbar');
   const grid = getRequiredEl('templatesGrid');
+
+  let customTemplates: TemplateDefinition[] = loadCustomTemplates();
+  let editingCustomId: string | null = null;
+  let showSaveForm = false;
 
   addOutsideClickFallback(dialog);
   dialog.addEventListener('close', () => {
     dialog.returnValue = '';
+    editingCustomId = null;
+    showSaveForm = false;
   });
   getRequiredEl('templatesCloseBtn').addEventListener('click', () => dialog.close());
 
+  function insertTemplateOnCanvas(tpl: TemplateDefinition): void {
+    const vp = getRequiredEl('canvasViewport').getBoundingClientRect();
+    const anchorX = Math.round((vp.width * 0.18 - state.panX) / state.zoom);
+    const anchorY = Math.round((vp.height * 0.18 - state.panY) / state.zoom);
+
+    callbacks.recordHistory();
+    const inserted = instantiateTemplate(tpl, anchorX, anchorY, state.nodes);
+    state.nodes.push(...inserted.nodes);
+    state.edges.push(...inserted.edges);
+    state.selectedNodeIds = new Set(inserted.nodes.map((n) => n.id));
+    state.selectedEdgeId = null;
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    callbacks.syncRuntimeStateSchema(false);
+    callbacks.refreshAll({ rebuildPreview: true });
+    dialog.close();
+    showToast(`Inserted template '${tpl.name}' (${inserted.nodes.length} nodes)`);
+  }
+
   function renderTemplates(): void {
-    grid.innerHTML = COMPONENT_TEMPLATES.map(
-      (tpl) => `
-      <div class="template-card">
-        <div class="template-card-top">
-          <span class="template-cat">${escapeHtml(tpl.category)}</span>
-          <span class="template-meta">${tpl.nodes.length} nodes • ${tpl.edges.length} wires</span>
+    const selCount = state.selectedNodeIds.size;
+    const captureLabel = selCount > 0 ? `Save Selection (${selCount} nodes)` : `Save Active Graph (${state.nodes.length} nodes)`;
+    const editingItem = editingCustomId ? customTemplates.find((t) => t.id === editingCustomId) || null : null;
+
+    toolbar.innerHTML = `
+      <div class="templates-toolbar-row">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn btn-primary btn-sm" id="tplLibToggleSaveBtn">+ ${escapeHtml(captureLabel)} as Template</button>
+          <button type="button" class="btn btn-sm" id="tplLibNewControlTplBtn">❖ New Control Template &amp; Edit Visually</button>
         </div>
-        <div class="template-name">${escapeHtml(tpl.name)}</div>
-        <p class="template-desc">${escapeHtml(tpl.description)}</p>
-        <button type="button" class="btn btn-primary btn-sm" data-insert-tpl="${escapeHtml(tpl.id)}">+ Insert on Canvas</button>
-      </div>`
-    ).join('');
+        <span class="template-meta">${customTemplates.length} custom • ${COMPONENT_TEMPLATES.length} built-in</span>
+      </div>
+      ${
+        showSaveForm || editingItem
+          ? `<form class="templates-save-form" id="tplLibSaveForm">
+              <input class="input-ctrl" id="tplLibNameInp" value="${escapeHtml(editingItem?.name || (selCount > 0 ? 'My Custom Block' : `${state.appTitle} Template`))}" placeholder="Template Name" required />
+              <select class="select-ctrl" id="tplLibCatSel">
+                ${TEMPLATE_CATEGORIES.map((c) => `<option value="${escapeHtml(c)}"${(editingItem?.category || 'Design & Templates') === c ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              </select>
+              <input class="input-ctrl" id="tplLibDescInp" value="${escapeHtml(editingItem?.description || '')}" placeholder="Short description…" />
+              <div style="display:flex;gap:4px">
+                <button type="submit" class="btn btn-emerald btn-sm">${editingItem ? '✓ Update' : '✓ Save'}</button>
+                <button type="button" class="btn btn-sm" id="tplLibCancelSaveBtn">Cancel</button>
+              </div>
+            </form>`
+          : ''
+      }
+    `;
+
+    toolbar.querySelector('#tplLibToggleSaveBtn')?.addEventListener('click', () => {
+      editingCustomId = null;
+      showSaveForm = !showSaveForm;
+      renderTemplates();
+    });
+    toolbar.querySelector('#tplLibCancelSaveBtn')?.addEventListener('click', () => {
+      editingCustomId = null;
+      showSaveForm = false;
+      renderTemplates();
+    });
+    toolbar.querySelector('#tplLibNewControlTplBtn')?.addEventListener('click', () => {
+      const beforeIds = new Set(state.nodes.map((n) => n.id));
+      callbacks.addNodeAt('control_template');
+      const created = state.nodes.find((n) => !beforeIds.has(n.id) && n.kind === 'control_template');
+      dialog.close();
+      if (created) callbacks.openTemplateEditor(created.id);
+    });
+    toolbar.querySelector<HTMLFormElement>('#tplLibSaveForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = (toolbar.querySelector<HTMLInputElement>('#tplLibNameInp')?.value || '').trim();
+      const category = (toolbar.querySelector<HTMLSelectElement>('#tplLibCatSel')?.value || 'Architecture') as TemplateDefinition['category'];
+      const description = (toolbar.querySelector<HTMLInputElement>('#tplLibDescInp')?.value || '').trim();
+      if (!name) return;
+
+      if (editingItem) {
+        editingItem.name = name;
+        editingItem.category = category;
+        editingItem.description = description || editingItem.description;
+        saveCustomTemplates(customTemplates);
+        editingCustomId = null;
+        showSaveForm = false;
+        showToast(`Updated template '${name}'`);
+      } else {
+        const created = createTemplateFromSelection({
+          name,
+          category,
+          description,
+          nodes: state.nodes,
+          edges: state.edges,
+          selectedNodeIds: state.selectedNodeIds
+        });
+        customTemplates = [created, ...customTemplates];
+        saveCustomTemplates(customTemplates);
+        showSaveForm = false;
+        showToast(`Saved custom template '${created.name}' (${created.nodes.length} nodes)`);
+      }
+      renderTemplates();
+    });
+
+    const controlTemplates = getNodesByKind(state.nodes, 'control_template');
+    const sections: string[] = [];
+
+    if (controlTemplates.length > 0) {
+      sections.push(`<div class="templates-section-hdr"><span>Visual Control Templates in Active Graph (${controlTemplates.length})</span></div>`);
+      controlTemplates.forEach((ct) => {
+        sections.push(`
+          <div class="template-card">
+            <div class="template-card-top">
+              <span class="template-cat" style="color:#c026d3;border-color:rgba(217,70,239,0.45)">ControlTemplate · ${escapeHtml(ct.targetKind)}</span>
+              <span class="template-meta">${(ct.props || []).length} props • ${(ct.parts || []).length} parts</span>
+            </div>
+            <div class="template-name">${escapeHtml(ct.name)} <span style="opacity:0.65;font-weight:500">(${escapeHtml(ct.templateName)})</span></div>
+            <p class="template-desc">${escapeHtml(ct.description || 'Reusable visual control template bound to Resource tokens & ContentPresenter')}</p>
+            <div class="template-card-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-open-visual-ctpl="${escapeHtml(ct.id)}">❖ Edit Visually</button>
+            </div>
+          </div>
+        `);
+      });
+    }
+
+    if (customTemplates.length > 0) {
+      sections.push(`<div class="templates-section-hdr"><span>My Custom Templates (${customTemplates.length})</span></div>`);
+      customTemplates.forEach((tpl) => {
+        sections.push(`
+          <div class="template-card">
+            <div class="template-card-top">
+              <span class="template-cat">${escapeHtml(tpl.category)}</span>
+              <span class="template-meta">${tpl.nodes.length} nodes • ${tpl.edges.length} wires</span>
+            </div>
+            <div class="template-name">${escapeHtml(tpl.name)}</div>
+            <p class="template-desc">${escapeHtml(tpl.description)}</p>
+            <div class="template-card-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-insert-custom-tpl="${escapeHtml(tpl.id)}">+ Insert</button>
+              <button type="button" class="btn btn-sm" data-edit-custom-tpl="${escapeHtml(tpl.id)}" title="Edit template title, category & description">✎ Edit</button>
+              <button type="button" class="btn btn-sm" data-replace-custom-tpl="${escapeHtml(tpl.id)}" title="Update template nodes/wires from current canvas selection">↻ From Canvas</button>
+              <button type="button" class="btn btn-sm" data-del-custom-tpl="${escapeHtml(tpl.id)}" title="Delete custom template">×</button>
+            </div>
+          </div>
+        `);
+      });
+    }
+
+    sections.push(`<div class="templates-section-hdr"><span>Built-In Verified Templates (${COMPONENT_TEMPLATES.length})</span></div>`);
+    COMPONENT_TEMPLATES.forEach((tpl) => {
+      sections.push(`
+        <div class="template-card">
+          <div class="template-card-top">
+            <span class="template-cat">${escapeHtml(tpl.category)}</span>
+            <span class="template-meta">${tpl.nodes.length} nodes • ${tpl.edges.length} wires</span>
+          </div>
+          <div class="template-name">${escapeHtml(tpl.name)}</div>
+          <p class="template-desc">${escapeHtml(tpl.description)}</p>
+          <div class="template-card-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-insert-tpl="${escapeHtml(tpl.id)}">+ Insert on Canvas</button>
+            <button type="button" class="btn btn-sm" data-fork-tpl="${escapeHtml(tpl.id)}" title="Copy into My Custom Templates to customize">⧉ Fork</button>
+          </div>
+        </div>
+      `);
+    });
+
+    grid.innerHTML = sections.join('');
+
+    grid.querySelectorAll<HTMLButtonElement>('[data-open-visual-ctpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.openVisualCtpl!;
+        dialog.close();
+        callbacks.openTemplateEditor(id);
+      });
+    });
 
     grid.querySelectorAll<HTMLButtonElement>('[data-insert-tpl]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const tpl = COMPONENT_TEMPLATES.find((t) => t.id === btn.dataset.insertTpl);
-        if (!tpl) return;
-        const vp = getRequiredEl('canvasViewport').getBoundingClientRect();
-        const anchorX = Math.round((vp.width * 0.18 - state.panX) / state.zoom);
-        const anchorY = Math.round((vp.height * 0.18 - state.panY) / state.zoom);
+        if (tpl) insertTemplateOnCanvas(tpl);
+      });
+    });
 
-        callbacks.recordHistory();
-        const inserted = instantiateTemplate(tpl, anchorX, anchorY, state.nodes);
-        state.nodes.push(...inserted.nodes);
-        state.edges.push(...inserted.edges);
-        state.selectedNodeIds = new Set(inserted.nodes.map((n) => n.id));
-        state.selectedEdgeId = null;
-        syncActiveSubProgramBack(state);
-        syncActiveModuleToSolution(state);
-        callbacks.syncRuntimeStateSchema(false);
-        callbacks.refreshAll({ rebuildPreview: true });
-        dialog.close();
-        showToast(`Inserted template '${tpl.name}' (${inserted.nodes.length} nodes)`);
+    grid.querySelectorAll<HTMLButtonElement>('[data-fork-tpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const orig = COMPONENT_TEMPLATES.find((t) => t.id === btn.dataset.forkTpl);
+        if (!orig) return;
+        const copy: TemplateDefinition = {
+          ...cloneGraph(orig),
+          id: uid('custom_tpl'),
+          name: `${orig.name} (Custom)`
+        };
+        customTemplates = [copy, ...customTemplates];
+        saveCustomTemplates(customTemplates);
+        editingCustomId = copy.id;
+        renderTemplates();
+        showToast(`Forked '${orig.name}' into My Custom Templates`);
+      });
+    });
+
+    grid.querySelectorAll<HTMLButtonElement>('[data-insert-custom-tpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tpl = customTemplates.find((t) => t.id === btn.dataset.insertCustomTpl);
+        if (tpl) insertTemplateOnCanvas(tpl);
+      });
+    });
+
+    grid.querySelectorAll<HTMLButtonElement>('[data-edit-custom-tpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        editingCustomId = btn.dataset.editCustomTpl!;
+        showSaveForm = false;
+        renderTemplates();
+      });
+    });
+
+    grid.querySelectorAll<HTMLButtonElement>('[data-replace-custom-tpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tpl = customTemplates.find((t) => t.id === btn.dataset.replaceCustomTpl);
+        if (!tpl) return;
+        const updated = createTemplateFromSelection({
+          name: tpl.name,
+          category: tpl.category,
+          description: tpl.description,
+          nodes: state.nodes,
+          edges: state.edges,
+          selectedNodeIds: state.selectedNodeIds,
+          existingId: tpl.id
+        });
+        customTemplates = customTemplates.map((t) => (t.id === tpl.id ? updated : t));
+        saveCustomTemplates(customTemplates);
+        renderTemplates();
+        showToast(`Updated '${tpl.name}' from canvas (${updated.nodes.length} nodes)`);
+      });
+    });
+
+    grid.querySelectorAll<HTMLButtonElement>('[data-del-custom-tpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.delCustomTpl!;
+        const target = customTemplates.find((t) => t.id === id);
+        customTemplates = customTemplates.filter((t) => t.id !== id);
+        if (editingCustomId === id) editingCustomId = null;
+        saveCustomTemplates(customTemplates);
+        renderTemplates();
+        if (target) showToast(`Deleted custom template '${target.name}'`);
       });
     });
   }
 
   return {
     open: () => {
+      customTemplates = loadCustomTemplates();
+      editingCustomId = null;
+      showSaveForm = false;
       renderTemplates();
       if (!dialog.open) dialog.showModal();
     }

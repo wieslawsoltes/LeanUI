@@ -119,6 +119,18 @@ Every logic-bearing node (`computed`, `predicate`, `action`, `invariant`, `proof
 
 ---
 
+## Visual Control Template Designer (`❖`) & Editable Custom Templates
+
+LeanUI Studio includes a full **3-Pane WYSIWYG Visual Control Template Designer (`❖`)** for authoring and editing `control_template` blueprints visually:
+
+- **Open it** by double-clicking any `control_template` node on the Canvas, clicking the `❖` chip on a `control_template` or `templated_control` card header, clicking **❖ Open Visual Template Designer** in the Inspector, clicking `❖` in the `✓ Proofs` panel, or via the **Templates** dialog.
+- **Left Pane (Parts Tree, Props & Visual State Triggers)**: Add any of the 10 visual part kinds (`text`, `badge`, `button`, `icon`, `progress`, `divider`, `content_presenter`, `border`, `stack`, `row`), drag-and-drop or `↑`/`↓` reorder parts, duplicate/delete parts, edit typed `{tpl:...}` properties with live test preview overrides, and configure `:hover` / `:active` / `:disabled` / `:checked` visual state triggers.
+- **Center Pane (Live Interactive WYSIWYG Stage)**: Click any rendered part directly on the canvas to select it; toggle **State Simulator** (`Normal` / `:hover` / `:active` / `:disabled` / `:checked`), **Light/Dark** Resource Dictionary preview, **Locale** (`EN` / `DE`), and **ContentPresenter Slot Sample** with live `TPL001`–`TPL003` & Lean 4 `ControlTemplateSpec` validation in the footer.
+- **Right Pane (Selected Part Inspector & Binding Pickers)**: Edit text, native color pickers, brushes, font size, radius, padding, and conditional `visibleProp` — with **one-click `{tpl:...}` prop chips and color-swatched `{res:...}` Resource Dictionary chips**.
+- **Editable & Saveable Component Templates (`Templates` dialog)**: Save any canvas selection (or full graph) into persistent **My Custom Templates** (`localStorage`), edit metadata, update template nodes/wires directly from the canvas (`↻ From Canvas`), fork any built-in template (`⧉ Fork`), or launch the Visual Control Template Designer on any `control_template` in the active graph.
+
+---
+
 ## Multi-Selection, Groups, Sub-Programs & Templates
 
 - **Multi-Selection**: Hold `Shift` or `Cmd/Ctrl` while clicking nodes, press `Cmd/Ctrl+A` to select all, or switch to **`Select`** mode in the bottom Canvas HUD to drag a marquee box.

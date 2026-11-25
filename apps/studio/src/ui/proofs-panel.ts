@@ -287,6 +287,7 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
                 <div class="proof-design-name">${escapeHtml(tpl.name)} <span class="proof-token-tag">${escapeHtml(tpl.templateName)}</span></div>
                 <div class="proof-row-meta">${(tpl.props || []).length} props • ${(tpl.parts || []).length} parts • ${(tpl.stateTriggers || []).length} triggers</div>
               </div>
+              <button type="button" class="proof-mini-btn" data-proof-tpl="${tpl.id}" title="Open Visual Control Template Designer">❖</button>
               <span class="proof-badge ${tplErr ? 'err' : leanProved ? 'proved' : 'ok'}">${tplErr ? '✗ Invalid' : leanProved ? '✓ Lean 4' : '✓ Valid'}</span>
             </div>
           `;
@@ -415,6 +416,12 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       callbacks.openLogicEditor(btn.dataset.proofLogic!);
+    });
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-proof-tpl]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.openTemplateEditor(btn.dataset.proofTpl!);
     });
   });
 }

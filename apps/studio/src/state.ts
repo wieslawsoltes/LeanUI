@@ -229,6 +229,7 @@ export interface StudioCallbacks {
   alignSelection: (alignment: AlignmentKind) => void;
   distributeSelection: (axis: 'horizontal' | 'vertical') => void;
   openLogicEditor: (nodeId: string) => void;
+  openTemplateEditor: (nodeId: string) => void;
   enterSubProgram: (nodeId: string) => void;
   navigateBreadcrumb: (depthIndex: number) => void;
   openContextMenu: (clientX: number, clientY: number, targetNodeId?: string | null) => void;

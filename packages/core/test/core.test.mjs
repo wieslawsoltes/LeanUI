@@ -20,6 +20,7 @@ import {
   createGroupForSelection,
   createNewModule,
   createNewProject,
+  createTemplateFromSelection,
   distanceToPolyline,
   distanceToWirePath,
   distributeNodes,
@@ -711,4 +712,22 @@ test('Lean 4 def app-interop, expanded ExprEngine, visual tactic graph round-tri
     darkMode: true
   });
   assert.equal(resolvedTitle, 'Vorlagen-Baukasten');
+
+  // 6. Custom Component Template capture from canvas selection + re-instantiation round-trip
+  const captured = createTemplateFromSelection({
+    name: 'Captured Metric Kit',
+    category: 'Design & Templates',
+    description: 'Captured Resource + ControlTemplate pair',
+    nodes: tk.nodes,
+    edges: tk.edges,
+    selectedNodeIds: new Set(['res_tokens', 'tpl_metric'])
+  });
+  assert.equal(captured.nodes.length, 2);
+  assert.equal(captured.edges.length, 1);
+  assert.equal(Math.min(...captured.nodes.map((n) => n.x)), 0);
+  assert.equal(Math.min(...captured.nodes.map((n) => n.y)), 0);
+  const instantiated = instantiateTemplate(captured, 500, 300, tk.nodes);
+  assert.equal(instantiated.nodes.length, 2);
+  assert.equal(instantiated.edges.length, 1);
+  assert.ok(instantiated.nodes.every((n) => !tk.nodes.some((orig) => orig.id === n.id)));
 });

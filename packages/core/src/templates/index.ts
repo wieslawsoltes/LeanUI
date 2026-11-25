@@ -335,3 +335,41 @@ export function instantiateTemplate(
 
   return { nodes, edges };
 }
+
+/** Capture selected canvas nodes (or the whole graph if none selected) into a normalized, reusable TemplateDefinition. */
+export function createTemplateFromSelection(opts: {
+  name: string;
+  category: TemplateDefinition['category'];
+  description: string;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  selectedNodeIds?: Set<string>;
+  existingId?: string;
+}): TemplateDefinition {
+  const chosenSet =
+    opts.selectedNodeIds && opts.selectedNodeIds.size > 0
+      ? opts.selectedNodeIds
+      : new Set(opts.nodes.map((n) => n.id));
+
+  const pickedNodes = opts.nodes.filter((n) => chosenSet.has(n.id)).map((n) => cloneGraph(n));
+  const minX = pickedNodes.length ? Math.min(...pickedNodes.map((n) => n.x)) : 0;
+  const minY = pickedNodes.length ? Math.min(...pickedNodes.map((n) => n.y)) : 0;
+  pickedNodes.forEach((n) => {
+    n.x = Math.round(n.x - minX);
+    n.y = Math.round(n.y - minY);
+  });
+
+  const pickedIds = new Set(pickedNodes.map((n) => n.id));
+  const pickedEdges = opts.edges
+    .filter((e) => pickedIds.has(e.fromNode) && pickedIds.has(e.toNode))
+    .map((e) => cloneGraph(e));
+
+  return {
+    id: opts.existingId || uid('custom_tpl'),
+    name: opts.name.trim() || 'Custom Template',
+    category: opts.category || 'Architecture',
+    description: opts.description.trim() || `Custom visual template (${pickedNodes.length} nodes, ${pickedEdges.length} wires)`,
+    nodes: pickedNodes,
+    edges: pickedEdges
+  };
+}

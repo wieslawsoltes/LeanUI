@@ -751,15 +751,84 @@
     </div>
   </dialog>
 
+  <!-- VISUAL CONTROL TEMPLATE DESIGNER DIALOG (WYSIWYG Parts, Resource Tokens, Props & State Triggers) -->
+  <dialog id="templateEditorDialog" class="studio-dialog tpl-editor-dialog" aria-labelledby="tplDialogTitle" closedby="any">
+    <div class="dialog-header">
+      <div>
+        <h2 id="tplDialogTitle" class="dialog-title">Visual Control Template Designer</h2>
+        <p id="tplDialogSubtitle" class="dialog-subtitle"></p>
+      </div>
+      <div class="dialog-header-actions">
+        <input id="tplMetaNameInput" class="input-ctrl mono tpl-meta-input" aria-label="Template Name" title="Template Name" placeholder="TemplateName" />
+        <select id="tplMetaTargetSelect" class="select-ctrl tpl-meta-select" aria-label="Target Control Role" title="Target Control Role">
+          <option value="card">card</option>
+          <option value="button">button</option>
+          <option value="stat">stat</option>
+          <option value="badge">badge</option>
+          <option value="banner">banner</option>
+          <option value="custom">custom</option>
+        </select>
+        <button type="button" class="btn btn-icon" id="tplCloseBtn" aria-label="Close template designer">×</button>
+      </div>
+    </div>
+
+    <div class="tpl-editor-body">
+      <!-- LEFT: Visual Parts Tree, Add Palette, Props & State Triggers -->
+      <aside class="tpl-editor-left scroller" id="tplLeftPane"></aside>
+
+      <!-- CENTER: Live Interactive WYSIWYG Preview Stage -->
+      <section class="tpl-editor-center">
+        <div class="tpl-stage-toolbar">
+          <div class="tpl-stage-group" role="group" aria-label="Visual State Simulator">
+            <span class="tpl-stage-lbl">State:</span>
+            <button type="button" class="tpl-pill-btn active" data-tpl-sim-state="normal">Normal</button>
+            <button type="button" class="tpl-pill-btn" data-tpl-sim-state="hover">:hover</button>
+            <button type="button" class="tpl-pill-btn" data-tpl-sim-state="active">:active</button>
+            <button type="button" class="tpl-pill-btn" data-tpl-sim-state="disabled">:disabled</button>
+            <button type="button" class="tpl-pill-btn" data-tpl-sim-state="checked">:checked</button>
+          </div>
+          <div class="tpl-stage-group">
+            <button type="button" class="tpl-pill-btn" id="tplSimThemeBtn" title="Toggle Light/Dark Resource Dictionary preview">☀ Light</button>
+            <select id="tplSimLocaleSel" class="select-ctrl tpl-stage-select" aria-label="Preview Locale" hidden></select>
+            <button type="button" class="tpl-pill-btn active" id="tplSimSlotBtn" title="Toggle sample child content inside ContentPresenter">⊞ Slot Sample</button>
+          </div>
+        </div>
+        <div class="tpl-stage-canvas scroller" id="tplPreviewStage"></div>
+        <div class="tpl-stage-hint">Click any visual part on the preview canvas to edit its styling, text, <code>{tpl:...}</code> prop bindings, or <code>{res:...}</code> resource tokens.</div>
+      </section>
+
+      <!-- RIGHT: Selected Part Inspector + One-Click {tpl:...} & {res:...} Pickers -->
+      <aside class="tpl-editor-right scroller" id="tplRightPane"></aside>
+    </div>
+
+    <div class="logic-editor-footer">
+      <div class="logic-preview-lines">
+        <div class="logic-preview-row">
+          <span class="logic-preview-label">Verify:</span>
+          <span id="tplVerifyStatus" class="logic-status ok"></span>
+        </div>
+        <div class="logic-preview-row">
+          <span class="logic-preview-label">Lean 4:</span>
+          <code id="tplLeanPreview" class="logic-preview-code lean"></code>
+        </div>
+      </div>
+      <div class="dialog-footer-btns">
+        <button type="button" class="btn" id="tplCancelBtn">Cancel</button>
+        <button type="button" class="btn btn-emerald" id="tplApplyBtn">✓ Apply Template</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- REUSABLE TEMPLATES LIBRARY DIALOG -->
   <dialog id="templatesDialog" class="studio-dialog templates-dialog" aria-labelledby="templatesDialogTitle" closedby="any">
     <div class="dialog-header">
       <div>
-        <h2 id="templatesDialogTitle" class="dialog-title">Component &amp; Architecture Templates</h2>
-        <p class="dialog-subtitle">Insert pre-wired, Lean 4 verified ViewModel + View blocks onto the active canvas</p>
+        <h2 id="templatesDialogTitle" class="dialog-title">Visual &amp; Component Templates</h2>
+        <p class="dialog-subtitle">Edit Control Templates visually, insert verified multi-node templates, or save your canvas selection as a reusable template</p>
       </div>
       <button type="button" class="btn btn-icon" id="templatesCloseBtn" aria-label="Close templates">×</button>
     </div>
+    <div class="templates-toolbar" id="templatesToolbar"></div>
     <div class="templates-grid scroller" id="templatesGrid"></div>
   </dialog>
 

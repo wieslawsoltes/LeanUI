@@ -1332,6 +1332,9 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       .join('');
     fieldsHtml += `
       <div class="field-group">
+        <button type="button" class="btn btn-primary" id="inspOpenTplDesignerBtn" style="width:100%">❖ Open Visual Template Designer</button>
+      </div>
+      <div class="field-group">
         <label class="field-label" for="insp_tpl_name">Template Name</label>
         <input class="input-ctrl mono" id="insp_tpl_name" value="${escapeHtml(node.templateName || '')}" />
       </div>
@@ -1355,6 +1358,9 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       .map(([k, v]) => `${k} = ${v}`)
       .join('\n');
     fieldsHtml += `
+      <div class="field-group">
+        <button type="button" class="btn btn-primary" id="inspEditWiredTplBtn" style="width:100%">❖ Edit Control Template Visually</button>
+      </div>
       <div class="field-group">
         <label class="field-label" for="insp_tc_tplName">Template Name</label>
         <input class="input-ctrl mono" id="insp_tc_tplName" value="${escapeHtml(node.templateName || '')}" />
@@ -2079,6 +2085,9 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         .map(([label, expr, message]) => ({ label, expr: expr || 'true', message: message || label }));
     });
   } else if (node.kind === 'control_template') {
+    document.getElementById('inspOpenTplDesignerBtn')?.addEventListener('click', () => {
+      callbacks.openTemplateEditor(node.id);
+    });
     wireSimple('insp_tpl_name', (v) => { node.templateName = v; });
     wireSimple('insp_tpl_target', (v) => { node.targetKind = v as typeof node.targetKind; }, 'change');
     document.getElementById('inspTplAddProp')?.addEventListener('click', () => {
@@ -2130,6 +2139,9 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       el.addEventListener('click', () => { callbacks.recordHistory(); node.parts.splice(i, 1); syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true }); });
     });
   } else if (node.kind === 'templated_control') {
+    document.getElementById('inspEditWiredTplBtn')?.addEventListener('click', () => {
+      callbacks.openTemplateEditor(node.id);
+    });
     wireSimple('insp_tc_tplName', (v) => { node.templateName = v; });
     wireSimple('insp_tc_aria', (v) => { node.ariaLabel = v; });
     wireSimple('insp_tc_props', (v) => {

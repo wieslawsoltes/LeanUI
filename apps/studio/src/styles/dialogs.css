@@ -310,8 +310,442 @@ dialog.studio-dialog::backdrop {
 
 /* Templates Library Dialog */
 .templates-dialog {
-  width: min(760px, 94vw);
-  max-height: 82vh;
+  width: min(860px, 95vw);
+  max-height: 86vh;
+}
+
+.templates-toolbar {
+  padding: 10px 16px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.templates-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.templates-save-form {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.6fr auto;
+  gap: 6px;
+  align-items: center;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.templates-section-hdr {
+  grid-column: 1 / -1;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 4px 0 2px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.template-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+/* Visual Control Template Designer Dialog */
+.tpl-editor-dialog {
+  width: min(1160px, 96vw);
+  height: min(760px, 92vh);
+}
+
+.tpl-meta-input {
+  width: 150px;
+  height: 26px;
+  font-size: 11.5px;
+}
+
+.tpl-meta-select {
+  width: 96px;
+  height: 26px;
+  font-size: 11.5px;
+}
+
+.tpl-editor-body {
+  display: grid;
+  grid-template-columns: 270px 1fr 290px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tpl-editor-left,
+.tpl-editor-right {
+  background: var(--bg-panel);
+  padding: 10px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tpl-editor-left {
+  border-right: 1px solid var(--border);
+}
+
+.tpl-editor-right {
+  border-left: 1px solid var(--border);
+}
+
+.tpl-sec-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tpl-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+.tpl-add-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tpl-add-chip {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+.tpl-add-chip:hover {
+  border-color: #d946ef;
+  background: rgba(217, 70, 239, 0.1);
+}
+
+.tpl-parts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tpl-part-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  cursor: pointer;
+  font-size: 11.5px;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.tpl-part-row:hover {
+  border-color: var(--border-strong);
+}
+.tpl-part-row.selected {
+  border-color: #d946ef;
+  background: rgba(217, 70, 239, 0.12);
+}
+.tpl-part-row.drag-over {
+  border-top: 2px solid #d946ef;
+}
+
+.tpl-part-kind-pill {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(217, 70, 239, 0.16);
+  color: #c026d3;
+  flex-shrink: 0;
+}
+
+.tpl-part-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-primary);
+}
+
+.tpl-part-row-btns {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tpl-mini-ico {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 4px;
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.tpl-mini-ico:hover {
+  color: var(--text-primary);
+  background: var(--bg-800);
+  border-color: var(--border);
+}
+
+.tpl-editor-center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-900);
+}
+
+.tpl-stage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border);
+}
+
+.tpl-stage-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.tpl-stage-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.tpl-pill-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tpl-pill-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+}
+.tpl-pill-btn.active {
+  background: #d946ef;
+  border-color: #d946ef;
+  color: #fff;
+}
+
+.tpl-stage-select {
+  height: 22px;
+  font-size: 10.5px;
+  padding: 0 6px;
+}
+
+.tpl-stage-canvas {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.28) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.tpl-stage-canvas.sim-dark {
+  background-color: #0b1120;
+  color: #f1f5f9;
+}
+.tpl-stage-canvas.sim-light {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.tpl-stage-card-shell {
+  width: min(390px, 95%);
+}
+
+.tpl-wysiwyg-part {
+  position: relative;
+  border-radius: 5px;
+  outline: 1.5px dashed transparent;
+  outline-offset: 2px;
+  cursor: pointer;
+  transition: outline-color 0.12s ease;
+}
+.tpl-wysiwyg-part:hover {
+  outline-color: rgba(217, 70, 239, 0.65);
+}
+.tpl-wysiwyg-part.selected {
+  outline: 2px solid #d946ef;
+  outline-offset: 3px;
+}
+
+.tpl-wysiwyg-tag {
+  position: absolute;
+  top: -15px;
+  right: 0;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #d946ef;
+  color: #fff;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.tpl-wysiwyg-part.selected .tpl-wysiwyg-tag,
+.tpl-wysiwyg-part:hover .tpl-wysiwyg-tag {
+  opacity: 1;
+}
+
+.tpl-slot-placeholder {
+  border: 1.5px dashed rgba(99, 102, 241, 0.55);
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: rgba(99, 102, 241, 0.08);
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tpl-stage-hint {
+  padding: 6px 12px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  background: var(--bg-header);
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+
+.tpl-bind-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tpl-bind-chip {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tpl-bind-chip:hover {
+  border-color: #d946ef;
+  background: rgba(217, 70, 239, 0.12);
+}
+.tpl-bind-chip.res {
+  border-color: rgba(20, 184, 166, 0.45);
+}
+.tpl-bind-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  display: inline-block;
+}
+
+.tpl-color-input-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.tpl-color-mini {
+  width: 26px;
+  height: 24px;
+  padding: 1px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tpl-prop-card,
+.tpl-trigger-card {
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tpl-prop-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+@media (max-width: 960px) {
+  .tpl-editor-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .tpl-editor-left,
+  .tpl-editor-right {
+    border: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .templates-save-form {
+    grid-template-columns: 1fr;
+  }
 }
 
 .templates-grid {

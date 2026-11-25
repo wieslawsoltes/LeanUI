@@ -1605,6 +1605,10 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       let actionChip = '';
       if (isLogicEditable(node)) {
         actionChip = `<button type="button" class="node-action-chip" data-open-logic="${node.id}" title="Open Visual Logic Node Editor (double-click)">ƒ</button>`;
+      } else if (node.kind === 'control_template') {
+        actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Open Visual Control Template Designer (double-click)">❖</button>`;
+      } else if (node.kind === 'templated_control') {
+        actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Edit Wired Control Template Visually">❖</button>`;
       } else if (node.kind === 'subprogram') {
         actionChip = `<button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="Enter Sub-Program Editor (double-click)">↗</button>`;
       } else if (node.kind === 'module_ref' && node.targetModuleId) {
@@ -1649,6 +1653,10 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       e.stopPropagation();
       callbacks.openLogicEditor(node.id);
     });
+    card.querySelector<HTMLButtonElement>('[data-open-tpl]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.openTemplateEditor(node.id);
+    });
     card.querySelector<HTMLButtonElement>('[data-open-sub]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       callbacks.enterSubProgram(node.id);
@@ -1667,6 +1675,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       if ((e.target as HTMLElement).classList.contains('port-dot')) return;
       e.stopPropagation();
       if (isLogicEditable(node)) callbacks.openLogicEditor(node.id);
+      else if (node.kind === 'control_template') callbacks.openTemplateEditor(node.id);
       else if (node.kind === 'subprogram') callbacks.enterSubProgram(node.id);
       else if (node.kind === 'module_ref' && node.targetModuleId) callbacks.openModuleTab(node.targetModuleId);
       else if (node.kind === 'portal_in' || node.kind === 'portal_out') callbacks.jumpToPortalPeer(node.id);
@@ -1692,6 +1701,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
         if (lastTapNodeId === node.id && now - lastTapTime < 340) {
           lastTapNodeId = null;
           if (isLogicEditable(node)) callbacks.openLogicEditor(node.id);
+          else if (node.kind === 'control_template') callbacks.openTemplateEditor(node.id);
           else if (node.kind === 'subprogram') callbacks.enterSubProgram(node.id);
           else if (node.kind === 'module_ref' && node.targetModuleId) callbacks.openModuleTab(node.targetModuleId);
           return;

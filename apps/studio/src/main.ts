@@ -93,11 +93,13 @@ import { renderPrototypeStage } from './ui/prototype-stage.js';
 import { initRuntimeMonitor } from './ui/runtime-monitor.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { getLeanLineForTheorem, getPrimaryLineForNode, type CodeTarget } from './ui/source-map.js';
+import { TemplateEditorController } from './ui/template-editor.js';
 import { initSearchDialog, initTemplatesDialog } from './ui/templates-dialog.js';
 import { renderWorkflowView } from './ui/workflow-view.js';
 
 const state = createStudioState();
 let logicEditor: LogicEditorController;
+let templateEditor: TemplateEditorController;
 let dockManager: DockManager;
 let solutionExplorer: SolutionExplorerController;
 
@@ -117,6 +119,7 @@ const callbacks: StudioCallbacks = {
   alignSelection,
   distributeSelection,
   openLogicEditor: (nodeId) => logicEditor.open(state, callbacks, nodeId),
+  openTemplateEditor: (nodeId) => templateEditor.open(state, callbacks, nodeId),
   enterSubProgram,
   navigateBreadcrumb,
   openContextMenu,
@@ -1288,13 +1291,19 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
     ? getNodeById(state.nodes, targetNodeId)
     : getNodeById(state.nodes, getPrimarySelectedNodeId(state));
   const hasSel = state.selectedNodeIds.size > 0;
-  const isLogic = targetNode && ['computed', 'predicate', 'invariant', 'action', 'proof_rule'].includes(targetNode.kind);
+  const isLogic =
+    targetNode &&
+    ['computed', 'predicate', 'invariant', 'action', 'proof_rule', 'lean_theorem'].includes(targetNode.kind);
+  const isTpl = targetNode && (targetNode.kind === 'control_template' || targetNode.kind === 'templated_control');
   const isSub = targetNode && targetNode.kind === 'subprogram';
   const isModRef = targetNode && targetNode.kind === 'module_ref' && targetNode.targetModuleId;
 
   const items: string[] = [];
   if (isLogic && targetNode) {
-    items.push(`<button type="button" class="ctx-item accent" data-ctx="logic">ƒ Open Logic Node Editor</button>`);
+    items.push(`<button type="button" class="ctx-item accent" data-ctx="logic">ƒ Open Logic / Tactic Editor</button>`);
+  }
+  if (isTpl && targetNode) {
+    items.push(`<button type="button" class="ctx-item accent" data-ctx="tpl">❖ Open Visual Template Designer</button>`);
   }
   if (isSub && targetNode) {
     items.push(`<button type="button" class="ctx-item accent" data-ctx="sub">↗ Open Sub-Program</button>`);
@@ -1356,6 +1365,9 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
       switch (btn.dataset.ctx) {
         case 'logic':
           if (targetNode) callbacks.openLogicEditor(targetNode.id);
+          break;
+        case 'tpl':
+          if (targetNode) callbacks.openTemplateEditor(targetNode.id);
           break;
         case 'sub':
           if (targetNode) enterSubProgram(targetNode.id);
@@ -1465,6 +1477,7 @@ function bootstrap(): void {
     requestAnimationFrame(() => callbacks.renderEdges());
   });
   logicEditor = new LogicEditorController();
+  templateEditor = new TemplateEditorController();
   solutionExplorer = new SolutionExplorerController(state, callbacks);
   const templatesDialog = initTemplatesDialog(state, callbacks);
   const searchDialog = initSearchDialog(state, callbacks, dockManager);
