@@ -7,24 +7,26 @@ import { getLeanStatus, verifyLeanCode } from '../dist/index.js';
 
 const LEAN_PROJECT_DIR = resolve(import.meta.dirname, '../../../lean');
 
-test('Real Lean 4 compiler verifies all 5 built-in presets with 0 errors and 0 warnings', async () => {
+test('Real Lean 4 compiler verifies all 6 built-in presets (both Lake & standalone WASM mode) with 0 errors and 0 warnings', async () => {
   const status = getLeanStatus(LEAN_PROJECT_DIR);
   assert.equal(status.available, true, 'Lean 4 toolchain must be installed');
 
   for (const preset of PRESET_LIST) {
-    const leanSource = generateLeanSpec(preset, { importLeanUI: true });
-    const result = await verifyLeanCode(leanSource, { leanProjectDir: LEAN_PROJECT_DIR });
-    assert.equal(
-      result.ok,
-      true,
-      `Lean 4 verification failed for ${preset.title}: ${JSON.stringify(result.diagnostics)}`
-    );
-    const warnings = result.diagnostics.filter((d) => d.severity === 'warning');
-    assert.equal(
-      warnings.length,
-      0,
-      `Expected 0 Lean 4 warnings for ${preset.title}, got: ${JSON.stringify(warnings)}`
-    );
+    for (const importLeanUI of [true, false]) {
+      const leanSource = generateLeanSpec(preset, { importLeanUI });
+      const result = await verifyLeanCode(leanSource, { leanProjectDir: LEAN_PROJECT_DIR });
+      assert.equal(
+        result.ok,
+        true,
+        `Lean 4 verification (${importLeanUI ? 'Lake' : 'WASM standalone'}) failed for ${preset.title}: ${JSON.stringify(result.diagnostics)}`
+      );
+      const warnings = result.diagnostics.filter((d) => d.severity === 'warning');
+      assert.equal(
+        warnings.length,
+        0,
+        `Expected 0 Lean 4 warnings (${importLeanUI ? 'Lake' : 'WASM standalone'}) for ${preset.title}, got: ${JSON.stringify(warnings)}`
+      );
+    }
   }
 });
 

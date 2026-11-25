@@ -86,6 +86,12 @@ def rootView : VNode ViewModel Action :=
     .button "Clear All" (fun _ => false) (some .ClearTasks)
   ]
 
+/-! ## Formal View Well-Formedness & Accessibility Proof -/
+theorem view_well_formed (s : ViewModel) (_h : Invariant s) :
+    VNode.wellFormed s rootView := by
+  simp [rootView, VNode.wellFormed, VNode.listWellFormed]
+  all_goals decide
+
 def uiSpec : UISpec ViewModel Action where
   title := "TaskManager"
   initState := initState

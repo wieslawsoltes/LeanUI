@@ -82,6 +82,12 @@ def rootView : VNode ViewModel Action :=
     .button "+ Add Sensor Module" (fun _ => false) (some .RestockSample)
   ]
 
+/-! ## Formal View Well-Formedness & Accessibility Proof -/
+theorem view_well_formed (s : ViewModel) (_h : Invariant s) :
+    VNode.wellFormed s rootView := by
+  simp [rootView, VNode.wellFormed, VNode.listWellFormed]
+  all_goals decide
+
 def uiSpec : UISpec ViewModel Action where
   title := "InventoryDashboard"
   initState := initState
@@ -158,7 +164,7 @@ set_option linter.unusedVariables false in
 theorem step_preserves_inv (s : ViewModel) (a : Action) (h : Invariant s) :
     Invariant (update s a) := by
   cases a <;> simp [update, Invariant] at h ⊢
-  all_goals first | simp_all | omega | (simp [Nat.min_def] at h ⊢; split <;> omega)
+  all_goals first | simp_all | omega | (simp [Nat.min_def] at h ⊢; split <;> omega) | (simp [Nat.min_def] at h ⊢; split <;> split <;> omega)
 
 /-! ## Declarative Typed View Specification -/
 def rootView : VNode ViewModel Action :=
@@ -166,6 +172,12 @@ def rootView : VNode ViewModel Action :=
     .text "badge" (fun s => "Audits: " ++ toString s.audits ++ " / 5"),
     .button "+ Record Audit" (fun _ => false) (some .RecordAudit)
   ]
+
+/-! ## Formal View Well-Formedness & Accessibility Proof -/
+theorem view_well_formed (s : ViewModel) (_h : Invariant s) :
+    VNode.wellFormed s rootView := by
+  simp [rootView, VNode.wellFormed, VNode.listWellFormed]
+  all_goals decide
 
 def uiSpec : UISpec ViewModel Action where
   title := "AuditCounter"

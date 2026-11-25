@@ -1,5 +1,6 @@
 import {
   ExprEngine,
+  buildStyleInlineCss,
   computeInitialStateMap,
   escapeHtml,
   escapeInlineScriptString,
@@ -12,6 +13,7 @@ import {
   getOutgoingEdge,
   getRootViews,
   getViewChildren,
+  resolveResourceValue,
   sanitizeIdent,
   type SpecGraph,
   type SubProgramNode,
@@ -98,10 +100,60 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     })
     .join(',\n');
 
+  function getWiredStyleAttr(nodeId: string): string {
+    const edge = getIncomingEdge(graph.edges, nodeId, 'style');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+    if (src && src.kind === 'style') {
+      return ` style="${escapeHtml(buildStyleInlineCss(src))}"`;
+    }
+    return '';
+  }
+
+  function getWiredResText(nodeId: string, key: string | undefined, fallback: string): string {
+    const edge = getIncomingEdge(graph.edges, nodeId, 'res');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+    if (src && src.kind === 'resource' && key) {
+      return resolveResourceValue(src, key, src.locales[0] || 'en') ?? fallback;
+    }
+    return fallback;
+  }
+
   function renderHtmlNode(node: ViewNode | SubProgramNode, indent: number): string {
     const pad = ' '.repeat(indent);
     if (node.kind === 'subprogram') {
       return `${pad}<section class="subprogram-box"><div class="subprogram-title">Sub-Program: ${escapeHtml(node.name)}</div><p class="subprogram-desc">${escapeHtml(node.description || 'Verified nested module')}</p></section>`;
+    }
+    const styleAttr = getWiredStyleAttr(node.id);
+    if (node.kind === 'card') {
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      return `${pad}<section class="card-box layout-col variant-card"${styleAttr}><header><h3>${escapeHtml(node.title)}</h3><p style="font-size:12px;opacity:.75">${escapeHtml(node.subtitle)}</p></header>\n${inner}\n${pad}</section>`;
+    }
+    if (node.kind === 'modal') {
+      const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+      const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+      const visAttr = openSrc ? ` data-bind-visible="${escapeHtml(sanitizeIdent(openSrc.name))}"` : '';
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      return `${pad}<div class="card-box layout-col variant-card"${styleAttr}${visAttr}><h3>${escapeHtml(node.title)}</h3>\n${inner}\n${pad}</div>`;
+    }
+    if (node.kind === 'accordion') {
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      return `${pad}<details class="gen-accordion"${node.defaultOpen ? ' open' : ''}${styleAttr}><summary>${escapeHtml(node.summary)}</summary>\n${inner}\n${pad}</details>`;
+    }
+    if (node.kind === 'stat') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src ? ` data-bind-text="${escapeHtml(sanitizeIdent(src.name))}" data-suffix="${escapeHtml(node.unit)}"` : '';
+      return `${pad}<div class="stat-box"${styleAttr}><span class="stat-lbl">${escapeHtml(node.label)}</span><strong class="stat-val"${bindAttr}>${escapeHtml(node.staticValue)}${escapeHtml(node.unit)}</strong></div>`;
+    }
+    if (node.kind === 'image') {
+      const src = getWiredResText(node.id, node.resourceKey, node.src || '');
+      return `${pad}<img class="gen-image" src="${escapeHtml(src)}" alt="${escapeHtml(node.alt)}"${styleAttr} />`;
+    }
+    if (node.kind === 'slider') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src && src.kind === 'state' ? ` data-bind-input="${escapeHtml(sanitizeIdent(src.name))}" data-lean-type="Nat"` : '';
+      return `${pad}<label class="field-row"><span>${escapeHtml(node.label)}</span><input type="range" min="${node.min}" max="${node.max}" step="${node.step || 1}"${bindAttr} /></label>`;
     }
     if (node.kind === 'container') {
       const tag = ['div', 'section', 'form', 'main', 'header', 'footer', 'article'].includes(node.tag)

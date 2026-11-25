@@ -37,6 +37,7 @@ export function generateReactTsx(graph: SpecGraph): string {
   const actions = getNodesByKind(graph.nodes, 'action');
   const invariants = getNodesByKind(graph.nodes, 'invariant');
   const inputs = getNodesByKind(graph.nodes, 'input');
+  const sliders = getNodesByKind(graph.nodes, 'slider');
   const textareas = getNodesByKind(graph.nodes, 'textarea');
   const selects = getNodesByKind(graph.nodes, 'select');
   const toggles = getNodesByKind(graph.nodes, 'toggle');
@@ -66,6 +67,7 @@ export function generateReactTsx(graph: SpecGraph): string {
     }
   };
   inputs.forEach((n) => registerSetter(n.id, 'value'));
+  sliders.forEach((n) => registerSetter(n.id, 'value'));
   textareas.forEach((n) => registerSetter(n.id, 'value'));
   selects.forEach((n) => registerSetter(n.id, 'value'));
   toggles.forEach((n) => registerSetter(n.id, 'checked'));
@@ -166,6 +168,40 @@ export function generateReactTsx(graph: SpecGraph): string {
     const pad = ' '.repeat(indent);
     if (node.kind === 'subprogram') {
       return `${pad}<section className="subprogram-box"><strong>Sub-Program: ${node.name}</strong></section>`;
+    }
+    if (node.kind === 'card') {
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
+      return `${pad}<section className="card-box layout-col variant-card"><header><h3>${node.title}</h3><p>${node.subtitle}</p></header>\n${children.join('\n')}\n${pad}</section>`;
+    }
+    if (node.kind === 'modal') {
+      const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+      const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 4));
+      const cond = openSrc ? `Boolean(env.${sanitizeIdent(openSrc.name)})` : 'false';
+      return `${pad}{${cond} && <dialog open className="gen-modal"><h3>${node.title}</h3>\n${children.join('\n')}\n${pad}</dialog>}`;
+    }
+    if (node.kind === 'accordion') {
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
+      return `${pad}<details className="gen-accordion"${node.defaultOpen ? ' open' : ''}><summary>${node.summary}</summary>\n${children.join('\n')}\n${pad}</details>`;
+    }
+    if (node.kind === 'stat') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const valJsx = src ? `{String(env.${sanitizeIdent(src.name)})}${node.unit}` : `${node.staticValue}${node.unit}`;
+      return `${pad}<div className="stat-box"><span>${node.label}</span><strong>${valJsx}</strong></div>`;
+    }
+    if (node.kind === 'image') {
+      return `${pad}<img className="gen-image" src=${JSON.stringify(node.src || '')} alt=${JSON.stringify(node.alt || '')} />`;
+    }
+    if (node.kind === 'slider') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const valAttr = bindState ? ` value={state.${sanitizeIdent(bindState.name)}}` : '';
+      const chgAttr = bindState
+        ? ` onChange={(e) => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: Number(e.target.value) || 0 })}`
+        : '';
+      return `${pad}<label className="field-row"><span>${node.label}</span><input type="range" min={${node.min}} max={${node.max}} step={${node.step || 1}}${valAttr}${chgAttr} /></label>`;
     }
     if (node.kind === 'container') {
       const tag = ['div', 'section', 'form', 'main', 'header', 'footer', 'article'].includes(node.tag) ? node.tag : 'div';

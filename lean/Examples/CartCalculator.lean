@@ -50,7 +50,7 @@ set_option linter.unusedVariables false in
 theorem step_preserves_inv (s : ViewModel) (a : Action) (h : Invariant s) :
     Invariant (update s a) := by
   cases a <;> simp [update, Invariant] at h ⊢
-  all_goals first | simp_all | omega | (simp [Nat.max_def] at h ⊢; split <;> omega)
+  all_goals first | simp_all | omega | (simp [Nat.max_def] at h ⊢; split <;> omega) | (simp [Nat.max_def] at h ⊢; split <;> split <;> omega)
 
 /-! ## Declarative Typed View Specification -/
 def rootView : VNode ViewModel Action :=
@@ -62,6 +62,12 @@ def rootView : VNode ViewModel Action :=
     .button "− Remove One" (fun _ => false) (some .RemoveOne),
     .text "badge" (fun s => "Subtotal: $" ++ toString s.subtotal)
   ]
+
+/-! ## Formal View Well-Formedness & Accessibility Proof -/
+theorem view_well_formed (s : ViewModel) (_h : Invariant s) :
+    VNode.wellFormed s rootView := by
+  simp [rootView, VNode.wellFormed, VNode.listWellFormed]
+  all_goals decide
 
 def uiSpec : UISpec ViewModel Action where
   title := "CartCalculator"

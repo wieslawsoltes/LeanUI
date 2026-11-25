@@ -125,8 +125,41 @@ test('verifySolution verifies default & 1,200-module solutions incrementally and
   assert.equal(firstRun.errorCount, 0);
   assert.equal(firstRun.verifiedModuleCount, 1200);
 
-  // Second incremental run with cache should be near-instant (< 50ms)
+  // Second incremental run with cache should be near-instant (< 100ms)
   const secondRun = verifySolution(big, cache);
   assert.equal(secondRun.errorCount, 0);
   assert.ok(secondRun.durationMs < 100, `Cached 1,200-module verification should be fast (${secondRun.durationMs}ms)`);
+});
+
+test('Verifier enforces Style WCAG AA contrast, Resource completeness, View A11y & User Proof Rules', () => {
+  const portal = clonePreset('design_system');
+  assert.equal(verifyGraph(portal).errorCount, 0);
+
+  // 1. Low WCAG contrast should trigger STYLE002
+  const lowContrast = clonePreset('design_system');
+  const styleNode = lowContrast.nodes.find((n) => n.kind === 'style');
+  styleNode.bgHex = '#94a3b8';
+  styleNode.fgHex = '#cbd5e1';
+  const resStyle = verifyGraph(lowContrast);
+  assert.ok(resStyle.diagnostics.some((d) => d.code === 'STYLE002'));
+
+  // 2. Missing localization entry & broken resourceKey should trigger RES001 / RES002
+  const badRes = clonePreset('design_system');
+  const resNode = badRes.nodes.find((n) => n.kind === 'resource');
+  delete resNode.entries[0].values.fr;
+  const heading = badRes.nodes.find((n) => n.id === 'vw_heading');
+  heading.resourceKey = 'missing_key';
+  const resI18n = verifyGraph(badRes);
+  assert.ok(resI18n.diagnostics.some((d) => d.code === 'RES001'));
+  assert.ok(resI18n.diagnostics.some((d) => d.code === 'RES002'));
+
+  // 3. Empty image alt text should trigger A11Y001
+  const badImg = clonePreset('design_system');
+  badImg.nodes.find((n) => n.kind === 'image').alt = '';
+  assert.ok(verifyGraph(badImg).diagnostics.some((d) => d.code === 'A11Y001'));
+
+  // 4. Unsatisfiable user-defined proof rule should trigger RULE003
+  const badRule = clonePreset('design_system');
+  badRule.nodes.find((n) => n.id === 'rule_view').expr = 'powerLevel < 50';
+  assert.ok(verifyGraph(badRule).diagnostics.some((d) => d.code === 'RULE003'));
 });

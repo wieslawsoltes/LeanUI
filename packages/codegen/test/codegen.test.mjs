@@ -20,10 +20,18 @@ test('generateLeanSpec produces complete Lean 4 specs for all presets', () => {
     assert.ok(lean.includes('inductive Action where'));
     assert.ok(lean.includes('theorem init_preserves_inv'));
     assert.ok(lean.includes('theorem step_preserves_inv'));
+    assert.ok(lean.includes('theorem view_well_formed'));
     assert.ok(lean.includes('def reactiveSpec : ReactiveAppSpec'));
     assert.ok(lean.includes('def rootView : VNode ViewModel Action'));
     assert.ok(lean.includes('#eval CodeGen.emitHtmlDocument'));
   }
+
+  const portal = clonePreset('design_system');
+  const portalLean = generateLeanSpec(portal);
+  assert.ok(portalLean.includes('theorem styles_wcag_aa : StyleSheetValid styleSheet := by'));
+  assert.ok(portalLean.includes('theorem resources_resolved : ResourceBundleValid'));
+  assert.ok(portalLean.includes('theorem rule_boostMonotoneSafe : HoareTriple'));
+  assert.ok(portalLean.includes('theorem rule_boostDisabledAtCap : ViewConstraint'));
 });
 
 test('generateReactTsx produces typed React components for all presets', () => {

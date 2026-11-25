@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VerifiedDesignPortal — Compiled by LeanUI (Lean 4)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { min-height: 100vh; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #0f172a; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .app-root { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 16px; }
+    .card-box { display: flex; gap: 12px; width: 100%; }
+    .layout-col { flex-direction: column; }
+    .layout-row { flex-direction: row; flex-wrap: wrap; align-items: center; }
+    .variant-card { background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35); }
+    .txt-h1 { font-size: 22px; font-weight: 700; }
+    .txt-h2 { font-size: 18px; font-weight: 700; }
+    .txt-h3 { font-size: 15px; font-weight: 600; color: #334155; }
+    .txt-p  { font-size: 14px; color: #334155; }
+    .badge { display: inline-flex; width: fit-content; padding: 5px 12px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-family: ui-monospace, monospace; font-size: 13px; font-weight: 600; }
+    .field-row { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: #475569; }
+    .field-row input, .field-row select, .field-row textarea { padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; background: #fff; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #334155; cursor: pointer; }
+    .btn { padding: 10px 14px; border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-secondary { background: #f1f5f9; color: #1e293b; border-color: #cbd5e1; }
+    .btn-danger { background: #e11d48; color: #fff; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .alert-box { padding: 10px 12px; border-radius: 8px; font-size: 13px; border: 1px solid #bfdbfe; background: #eff6ff; color: #1e3a8a; }
+    .alert-warning { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+    .data-list { list-style-position: inside; display: flex; flex-direction: column; gap: 6px; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table th, .data-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #e2e8f0; }
+    .inv-bar { background: #1e293b; color: #a7f3d0; border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; font-family: ui-monospace, monospace; font-size: 11.5px; }
+    .inv-bar.violated { background: rgba(244, 63, 94, 0.16); color: #fecdd3; border-color: rgba(244, 63, 94, 0.55); }
+  </style>
+</head>
+<body>
+  <div class="app-root">
+    <section class="card-box layout-col variant-card"><header><h3>Verified Energy Controller</h3><p>Styles (WCAG AA), i18n Resources &amp; View Proofs</p></header>
+      <button type="button" class="btn btn-danger" data-action="SafeShutdown">Safe Shutdown (0%)</button>
+      <h2 class="txt-h2">Verified Energy Controller</h2>
+      <img class="gen-image" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 360 110%22%3E%3Crect width=%22360%22 height=%22110%22 rx=%2212%22 fill=%22%230f172a%22/%3E%3Cpath d=%22M20 78 Q90 18 180 56 T340 34%22 fill=%22none%22 stroke=%22%2338bdf8%22 stroke-width=%224%22/%3E%3Ctext x=%2224%22 y=%2230%22 fill=%22%23e2e8f0%22 font-family=%22monospace%22 font-size=%2212%22%3ELEAN 4 VERIFIED TELEMETRY%3C/text%3E%3C/svg%3E" alt="Verified Lean 4 telemetry waveform banner" />
+      <div class="stat-box"><span>Output Power</span><strong data-bind-text="powerLevel" data-suffix="%">40%</strong></div>
+      <details class="gen-accordion"><summary>View Formal Verification Guarantees</summary>
+        <p class="txt-p">WCAG AA contrast (&gt;= 4.5:1), i18n keys (en/es/fr), non-empty image alt, and Hoare safety theorems are proved in Lean 4.</p>
+      </details>
+      <label class="field-row"><span>Adjust Output Level</span><input type="range" min="0" max="100" step="5" data-bind-input="powerLevel" data-lean-type="Nat" /></label>
+      <button type="button" class="btn btn-primary" data-bind-disabled="atMaxPower" data-action="BoostPower">+ Boost +10%</button>
+    <footer>Proved in Lean 4</footer></section>
+    <div class="inv-bar" id="invariantStatus">Checking Lean 4 invariants...</div>
+  </div>
+  <script>
+    // Compiled directly by LeanUI (Lean 4 CodeGen) — VerifiedDesignPortal
+    const state = {
+      powerLevel: 40,
+      showSafetyModal: false
+    };
+    function __leanDiv(a, b) { const d = Number(b); return d === 0 ? 0 : Math.trunc(Number(a) / d); }
+    function __leanMod(a, b) { const d = Number(b); return d === 0 ? 0 : Number(a) % d; }
+    function __leanClamp(v, lo, hi) { return Math.min(Number(hi), Math.max(Number(lo), Number(v))); }
+    function deriveEnv() {
+      const env = { ...state };
+      env.atMaxPower = Boolean((env.powerLevel >= 100));
+      return env;
+    }
+    function checkInvariants(env) {
+      return [
+      { name: "powerBounded", holds: Boolean((env.powerLevel <= 100)) }
+      ];
+    }
+    function dispatch(actionName) {
+      const env = deriveEnv();
+      switch (actionName) {
+      case "BoostPower":
+        state.powerLevel = Math.max(0, Math.floor(Number(Math.min(100, (env.powerLevel + 10))) || 0));
+        break;
+      case "SafeShutdown":
+        state.powerLevel = Math.max(0, Math.floor(Number(0) || 0));
+        state.showSafetyModal = Boolean(false);
+        break;
+      }
+      render();
+    }
+    function render() {
+      const env = deriveEnv();
+      document.querySelectorAll('[data-bind-text]').forEach(el => {
+        const key = el.getAttribute('data-bind-text');
+        el.textContent = (el.getAttribute('data-prefix') || '') + String(env[key] ?? '') + (el.getAttribute('data-suffix') || '');
+      });
+      document.querySelectorAll('[data-bind-disabled]').forEach(el => {
+        el.disabled = Boolean(env[el.getAttribute('data-bind-disabled')]);
+      });
+      document.querySelectorAll('[data-bind-visible]').forEach(el => {
+        const raw = Boolean(env[el.getAttribute('data-bind-visible')]);
+        const show = el.getAttribute('data-invert') === 'true' ? !raw : raw;
+        el.style.display = show ? '' : 'none';
+      });
+      document.querySelectorAll('[data-bind-progress]').forEach(el => {
+        const vk = el.getAttribute('data-bind-progress');
+        const mk = el.getAttribute('data-bind-max');
+        el.max = Math.max(1, Number(mk ? env[mk] : el.getAttribute('data-static-max')) || 100);
+        el.value = Math.max(0, Number(env[vk]) || 0);
+      });
+      document.querySelectorAll('[data-bind-list]').forEach(el => {
+        const rows = Array.isArray(env[el.getAttribute('data-bind-list')]) ? env[el.getAttribute('data-bind-list')] : [];
+        const tpl = el.getAttribute('data-template') || '{title}';
+        el.innerHTML = '';
+        if (!rows.length) { const li = document.createElement('li'); li.textContent = el.getAttribute('data-empty') || 'Empty'; el.appendChild(li); return; }
+        rows.forEach(r => { const li = document.createElement('li'); li.textContent = tpl.replace(/\{(\w+)\}/g, (_, k) => String(r[k] ?? '')); el.appendChild(li); });
+      });
+      document.querySelectorAll('[data-bind-table]').forEach(el => {
+        const rows = Array.isArray(env[el.getAttribute('data-bind-table')]) ? env[el.getAttribute('data-bind-table')] : [];
+        const cols = (el.getAttribute('data-cols') || '').split(',').filter(Boolean);
+        const tbody = el.querySelector('tbody'); if (!tbody) return; tbody.innerHTML = '';
+        rows.forEach(r => { const tr = document.createElement('tr'); cols.forEach(c => { const td = document.createElement('td'); td.textContent = String(r[c] ?? ''); tr.appendChild(td); }); tbody.appendChild(tr); });
+      });
+      document.querySelectorAll('[data-bind-input]').forEach(el => {
+        const key = el.getAttribute('data-bind-input');
+        if (el.type === 'checkbox') el.checked = Boolean(state[key]);
+        else if (document.activeElement !== el) el.value = String(state[key] ?? '');
+      });
+      const invs = checkInvariants(env);
+      const statusEl = document.getElementById('invariantStatus');
+      if (statusEl) {
+        const allHold = invs.every(i => i.holds);
+        statusEl.className = allHold ? 'inv-bar' : 'inv-bar violated';
+        statusEl.textContent = invs.length ? invs.map(i => (i.holds ? '✓ ' : '✗ ') + i.name).join('  |  ') : '✓ Specification active';
+      }
+    }
+    document.querySelectorAll('[data-action]').forEach(btn => btn.addEventListener('click', () => dispatch(btn.getAttribute('data-action'))));
+    document.querySelectorAll('[data-bind-input]').forEach(inp => {
+      const key = inp.getAttribute('data-bind-input');
+      const leanType = inp.getAttribute('data-lean-type');
+      const handler = () => {
+        if (inp.type === 'checkbox') state[key] = inp.checked;
+        else if (leanType === 'Nat') state[key] = Math.max(0, Math.floor(Number(inp.value) || 0));
+        else if (leanType === 'Int') state[key] = Math.trunc(Number(inp.value) || 0);
+        else state[key] = inp.value;
+        render();
+      };
+      inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', handler);
+    });
+    render();
+  </script>
+</body>
+</html>

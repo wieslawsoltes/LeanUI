@@ -1,15 +1,20 @@
 import {
+  CONTAINER_VIEW_KINDS,
   ExprEngine,
   applyActionToState,
   computeInitialStateMap,
+  computeWcagContrastX10,
   evaluateFullEnv,
   findPortDef,
+  formatContrastRatio,
   getCollectionSchemas,
   getDerivedEvaluationOrder,
   getIncomingEdge,
   getNodeById,
   getNodesByKind,
+  getResourceMissingLocales,
   isPortCompatible,
+  isValidHexColor,
   toPascalCase,
   type Diagnostic,
   type LeanType,
@@ -61,11 +66,15 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
   const predicates = getNodesByKind(graph.nodes, 'predicate');
   const actions = getNodesByKind(graph.nodes, 'action');
   const invariants = getNodesByKind(graph.nodes, 'invariant');
+  const proofRules = getNodesByKind(graph.nodes, 'proof_rule');
+  const styles = getNodesByKind(graph.nodes, 'style');
+  const resources = getNodesByKind(graph.nodes, 'resource');
   const effects = getNodesByKind(graph.nodes, 'effect');
   const subprograms = getNodesByKind(graph.nodes, 'subprogram');
   const portalOuts = getNodesByKind(graph.nodes, 'portal_out');
   const portalIns = getNodesByKind(graph.nodes, 'portal_in');
   const inputs = getNodesByKind(graph.nodes, 'input');
+  const sliders = getNodesByKind(graph.nodes, 'slider');
   const textareas = getNodesByKind(graph.nodes, 'textarea');
   const selects = getNodesByKind(graph.nodes, 'select');
   const toggles = getNodesByKind(graph.nodes, 'toggle');
@@ -161,9 +170,12 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     }
   });
 
-  // Collect two-way bound state setters (input, textarea, select, toggle)
-  const inputBoundStates = new Map<string, { stateName: string; leanType: LeanType; ctor: string; inputNodeId: string }>();
-  const registerSetter = (nodeId: string, portId: string) => {
+  // Collect two-way bound state setters (input, slider [bounded], textarea, select, toggle)
+  const inputBoundStates = new Map<
+    string,
+    { stateName: string; leanType: LeanType; ctor: string; inputNodeId: string; clampMin?: number; clampMax?: number }
+  >();
+  const registerSetter = (nodeId: string, portId: string, clampMin?: number, clampMax?: number) => {
     const edge = getIncomingEdge(graph.edges, nodeId, portId);
     if (!edge) return;
     const src = getNodeById(graph.nodes, edge.fromNode);
@@ -172,11 +184,14 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
         stateName: src.name,
         leanType: src.leanType,
         ctor: `set${toPascalCase(src.name)}`,
-        inputNodeId: nodeId
+        inputNodeId: nodeId,
+        clampMin,
+        clampMax
       });
     }
   };
   inputs.forEach((n) => registerSetter(n.id, 'value'));
+  sliders.forEach((n) => registerSetter(n.id, 'value', n.min, n.max));
   textareas.forEach((n) => registerSetter(n.id, 'value'));
   selects.forEach((n) => registerSetter(n.id, 'value'));
   toggles.forEach((n) => registerSetter(n.id, 'checked'));
@@ -477,7 +492,11 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
       }
     }
     for (const setter of inputBoundStates.values()) {
-      for (const probeVal of getBoundaryProbeValues(setter.leanType)) {
+      for (const rawProbe of getBoundaryProbeValues(setter.leanType)) {
+        let probeVal = rawProbe;
+        if (typeof rawProbe === 'number' && setter.clampMin !== undefined && setter.clampMax !== undefined) {
+          probeVal = Math.min(setter.clampMax, Math.max(setter.clampMin, rawProbe));
+        }
         const probe: RuntimeStateMap = { ...structuredClone(initState), [setter.stateName]: probeVal };
         const probeEnv = evaluateFullEnv(graph, probe);
         setterProbeEnvs.push({ ctor: setter.ctor, inputNodeId: setter.inputNodeId, state: probe, env: probeEnv });
@@ -599,10 +618,195 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     }
   });
 
+  // 6c. Formally Verified Style Tokens (WCAG Contrast & Geometry Bounds)
+  styles.forEach((st) => {
+    if (!isValidHexColor(st.bgHex) || !isValidHexColor(st.fgHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'STYLE001',
+        nodeId: st.id,
+        message: `Style '${st.name}' has invalid hex color (bg='${st.bgHex}', fg='${st.fgHex}')`
+      });
+      invalidNodeIds.add(st.id);
+    } else {
+      const ratioX10 = computeWcagContrastX10(st.fgHex, st.bgHex);
+      const minX10 = st.minContrastX10 || 45;
+      if (ratioX10 < minX10) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'STYLE002',
+          nodeId: st.id,
+          message: `theorem styles_wcag_aa failed in Style '${st.name}': contrast ${formatContrastRatio(ratioX10)} is below required ${formatContrastRatio(minX10)}`
+        });
+        invalidNodeIds.add(st.id);
+      }
+    }
+    if ((st.fontSizePx || 14) < 10) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'STYLE003',
+        nodeId: st.id,
+        message: `Style '${st.name}' fontSize (${st.fontSizePx}px) violates minimum legible size (10px)`
+      });
+      invalidNodeIds.add(st.id);
+    }
+  });
+
+  // 6d. Formally Verified Resource & Localization Bundles
+  resources.forEach((res) => {
+    const missing = getResourceMissingLocales(res);
+    missing.slice(0, 6).forEach(({ key, locale }) => {
+      diagnostics.push({
+        severity: 'error',
+        code: 'RES001',
+        nodeId: res.id,
+        message: `theorem resources_resolved failed in Resource '${res.name}': key '${key}' missing non-empty value for locale '${locale}'`
+      });
+      invalidNodeIds.add(res.id);
+    });
+  });
+
+  // Check every View wired to a ResourceBundle resolves its `resourceKey`
+  views.forEach((v) => {
+    const resEdge = getIncomingEdge(graph.edges, v.id, 'res');
+    if (resEdge && 'resourceKey' in v && v.resourceKey) {
+      const bundle = getNodeById(graph.nodes, resEdge.fromNode);
+      if (bundle && bundle.kind === 'resource') {
+        const exists = bundle.entries.some((e) => e.key === v.resourceKey);
+        if (!exists) {
+          diagnostics.push({
+            severity: 'error',
+            code: 'RES002',
+            nodeId: v.id,
+            edgeId: resEdge.id,
+            message: `View '${v.name}' references missing resource key '${v.resourceKey}' in bundle '${bundle.name}'`
+          });
+          invalidNodeIds.add(v.id);
+          invalidEdgeIds.add(resEdge.id);
+        }
+      }
+    }
+
+    // 6e. Built-in View Structural & Accessibility Well-Formedness Checks (matches Lean 4 VNode.wellFormed)
+    if (v.kind === 'image' && !(v.alt || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'A11Y001',
+        nodeId: v.id,
+        message: `theorem view_well_formed failed: Image '${v.name}' requires non-empty accessible alt text`
+      });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'slider' && v.min >= v.max) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'VIEW002',
+        nodeId: v.id,
+        message: `theorem view_well_formed failed: Slider '${v.name}' requires min (${v.min}) < max (${v.max})`
+      });
+      invalidNodeIds.add(v.id);
+    }
+    if (
+      (v.kind === 'button' ||
+        v.kind === 'input' ||
+        v.kind === 'slider' ||
+        v.kind === 'textarea' ||
+        v.kind === 'select' ||
+        v.kind === 'toggle' ||
+        v.kind === 'progress' ||
+        v.kind === 'stat') &&
+      !(v.label || '').trim()
+    ) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'A11Y002',
+        nodeId: v.id,
+        message: `theorem view_well_formed failed: ${v.kind} '${v.name}' requires a non-empty accessible label`
+      });
+      invalidNodeIds.add(v.id);
+    }
+  });
+
+  // 6f. User-Defined Proof Rules (Hoare transition, view_constraint, invariant, reachability)
+  const actionByName = new Map(actions.map((a) => [a.name, a]));
+  proofRules.forEach((rule) => {
+    try {
+      const preAst = rule.preconditionExpr?.trim() ? ExprEngine.parse(rule.preconditionExpr) : null;
+      const postAst = ExprEngine.parse(rule.expr);
+      const errs: string[] = [];
+      if (preAst) ExprEngine.inferType(preAst, symbolTypes, errs, collectionSchemas);
+      const postType = ExprEngine.inferType(postAst, symbolTypes, errs, collectionSchemas);
+      errs.forEach((msg) => {
+        diagnostics.push({ severity: 'error', code: 'RULE001', nodeId: rule.id, message: `in ProofRule '${rule.name}': ${msg}` });
+        invalidNodeIds.add(rule.id);
+      });
+      if (postType !== 'Bool' && postType !== 'Unknown') {
+        diagnostics.push({
+          severity: 'error',
+          code: 'RULE001',
+          nodeId: rule.id,
+          message: `in ProofRule '${rule.name}': conclusion must be Bool/Prop, got '${postType}'`
+        });
+        invalidNodeIds.add(rule.id);
+        return;
+      }
+      if (rule.ruleKind === 'transition') {
+        const targetAct = rule.targetActionName ? actionByName.get(rule.targetActionName) : null;
+        if (!targetAct) {
+          diagnostics.push({
+            severity: 'error',
+            code: 'RULE002',
+            nodeId: rule.id,
+            message: `ProofRule '${rule.name}' targets unknown action '${rule.targetActionName || ''}'`
+          });
+          invalidNodeIds.add(rule.id);
+          return;
+        }
+        const preHolds = preAst ? Boolean(ExprEngine.evaluate(preAst, initEnv, collectionSchemas)) : true;
+        if (preHolds) {
+          const nextState = applyActionToState(graph, targetAct, structuredClone(initState));
+          const nextEnv = evaluateFullEnv(graph, nextState);
+          if (!ExprEngine.evaluate(postAst, nextEnv, collectionSchemas)) {
+            diagnostics.push({
+              severity: 'error',
+              code: 'RULE003',
+              nodeId: rule.id,
+              message: `Hoare ProofRule '${rule.name}' counterexample after Action.${toPascalCase(targetAct.name)}`
+            });
+            invalidNodeIds.add(rule.id);
+          }
+        }
+      } else if (rule.ruleKind === 'view_constraint' || rule.ruleKind === 'invariant') {
+        const checkStates = [{ env: initEnv }, ...actionTraceEnvs];
+        for (const st of checkStates) {
+          const preOk = preAst ? Boolean(ExprEngine.evaluate(preAst, st.env, collectionSchemas)) : true;
+          if (preOk && !ExprEngine.evaluate(postAst, st.env, collectionSchemas)) {
+            diagnostics.push({
+              severity: 'error',
+              code: 'RULE003',
+              nodeId: rule.id,
+              message: `ProofRule '${rule.name}' violated on reachable state`
+            });
+            invalidNodeIds.add(rule.id);
+            break;
+          }
+        }
+      }
+    } catch (err) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'RULE001',
+        nodeId: rule.id,
+        message: `parse error in ProofRule '${rule.name}': ${err instanceof Error ? err.message : String(err)}`
+      });
+      invalidNodeIds.add(rule.id);
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
-    if (v.kind !== 'container' && !hasParentEdge.has(v.id)) {
+    if (!CONTAINER_VIEW_KINDS.has(v.kind) && !hasParentEdge.has(v.id)) {
       diagnostics.push({
         severity: 'warning',
         code: 'VIEW001',
@@ -619,6 +823,9 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     const extras: string[] = [];
     if (collections.length) extras.push(`${collections.length} Collection`);
     if (predicates.length) extras.push(`${predicates.length} Predicate`);
+    if (proofRules.length) extras.push(`${proofRules.length} ProofRule`);
+    if (styles.length) extras.push(`${styles.length} Style`);
+    if (resources.length) extras.push(`${resources.length} Resource`);
     if (subprograms.length) extras.push(`${subprograms.length} SubProgram`);
     const extraStr = extras.length ? `, ${extras.join(', ')}` : '';
     diagnostics.unshift({

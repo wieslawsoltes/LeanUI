@@ -63,6 +63,12 @@ def rootView : VNode ViewModel Action :=
     .text "badge" (fun s => "Valid to Submit: " ++ toString s.canSubmit)
   ]
 
+/-! ## Formal View Well-Formedness & Accessibility Proof -/
+theorem view_well_formed (s : ViewModel) (_h : Invariant s) :
+    VNode.wellFormed s rootView := by
+  simp [rootView, VNode.wellFormed, VNode.listWellFormed]
+  all_goals decide
+
 def uiSpec : UISpec ViewModel Action where
   title := "ValidatedForm"
   initState := initState
