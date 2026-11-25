@@ -13,7 +13,57 @@
 }
 
 .canvas-viewport:active { cursor: grabbing; }
+.canvas-viewport.select-mode,
 .canvas-viewport.mode-select { cursor: crosshair; }
+.canvas-viewport.space-panning { cursor: grab; }
+.canvas-viewport.space-panning:active,
+.canvas-viewport.panning { cursor: grabbing; }
+.canvas-viewport.dnd-active {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent-focus) 55%, transparent);
+}
+
+.canvas-origin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.canvas-origin::before,
+.canvas-origin::after {
+  content: '';
+  position: absolute;
+  background: var(--border-strong);
+  opacity: 0.55;
+}
+
+.canvas-origin::before {
+  left: -14px;
+  top: 0;
+  width: 28px;
+  height: 1px;
+}
+
+.canvas-origin::after {
+  left: 0;
+  top: -14px;
+  width: 1px;
+  height: 28px;
+}
+
+.canvas-origin span {
+  position: absolute;
+  left: 5px;
+  top: 3px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-muted);
+  opacity: 0.65;
+  white-space: nowrap;
+}
 
 .marquee-box {
   position: absolute;
@@ -28,8 +78,9 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 4000px;
-  height: 3000px;
+  width: 0;
+  height: 0;
+  overflow: visible;
   z-index: 0;
   pointer-events: none;
 }
@@ -172,8 +223,9 @@
   top: 0;
   left: 0;
   transform-origin: 0 0;
-  width: 4000px;
-  height: 3000px;
+  width: 0;
+  height: 0;
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -181,8 +233,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 4000px;
-  height: 3000px;
+  width: 1px;
+  height: 1px;
   overflow: visible;
   pointer-events: none;
   z-index: 1;
@@ -232,8 +284,9 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 4000px;
-  height: 3000px;
+  width: 0;
+  height: 0;
+  overflow: visible;
   z-index: 2;
   pointer-events: none;
 }
@@ -531,4 +584,134 @@
 .hud-btn.danger:hover {
   background: rgba(220, 38, 38, 0.14);
   color: var(--accent-danger-text);
+}
+
+.coords-chip {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* Drag & Drop Floating Ghost Card, Wire Insertion & Magnetic Auto-Connect Preview */
+.palette-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9500;
+  pointer-events: none;
+  transform-origin: top left;
+  will-change: transform;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.palette-drag-ghost .graph-node {
+  position: relative;
+  left: auto;
+  top: auto;
+  opacity: 0.92;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), 0 0 0 1.5px var(--accent-focus);
+  transition: none;
+}
+
+.palette-drag-ghost.mode-split .graph-node {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), 0 0 0 2px #10b981;
+}
+
+.palette-drag-ghost.mode-tap .graph-node {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), 0 0 0 2px #0ea5e9;
+}
+
+.palette-drag-ghost.mode-autoconnect .graph-node {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), 0 0 0 2px #f59e0b;
+}
+
+.palette-drag-ghost.mode-reroute .graph-node.node-reroute {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ghost-status-pill {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-header);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+}
+
+.palette-drag-ghost.mode-split .ghost-status-pill {
+  border-color: #10b981;
+  color: #10b981;
+}
+
+.palette-drag-ghost.mode-tap .ghost-status-pill {
+  border-color: #0ea5e9;
+  color: #38bdf8;
+}
+
+.palette-drag-ghost.mode-autoconnect .ghost-status-pill {
+  border-color: #f59e0b;
+  color: #f59e0b;
+}
+
+.palette-drag-ghost.mode-incompatible .ghost-status-pill {
+  border-color: var(--accent-error);
+  color: var(--accent-error);
+}
+
+.edge-group.drop-target-split .edge-path {
+  stroke: #10b981 !important;
+  stroke-width: 3.5px;
+  stroke-dasharray: 6 5;
+  opacity: 0.45;
+  animation: dashFlow 0.65s linear infinite;
+}
+
+.edge-group.drop-target-tap .edge-path {
+  stroke: #0ea5e9 !important;
+  stroke-width: 3.2px;
+  opacity: 0.9;
+}
+
+.edge-group.drop-target-incompatible .edge-path {
+  stroke: var(--accent-error) !important;
+  stroke-width: 2.5px;
+  stroke-dasharray: 4 4;
+  opacity: 0.6;
+}
+
+.drop-preview-wire {
+  fill: none;
+  stroke-width: 2.5px;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+  animation: dashFlow 0.7s linear infinite;
+}
+
+.port-dot.drop-snap-target {
+  transform: scale(1.45);
+  box-shadow: 0 0 0 4px color-mix(in srgb, #10b981 55%, transparent);
+}
+
+.graph-node.wire-body-target {
+  border-color: #10b981;
+  box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.35), var(--shadow-card);
+}
+
+.graph-group.group-drop-target {
+  border-style: solid;
+  border-color: var(--accent-focus);
+  background: color-mix(in srgb, var(--accent-focus) 10%, var(--bg-900));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-focus) 28%, transparent);
 }

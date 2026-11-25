@@ -64,9 +64,15 @@ LeanUI uses an **achromatic industrial gray palette** (Obsidian/Graphite in Dark
 | `Cmd/Ctrl + C` / `X` / `V` | Graph | Copy / Cut / Paste selected nodes & internal edges |
 | `Cmd/Ctrl + D` | Graph | Duplicate selection |
 | `Cmd/Ctrl + G` | Graph | Group selected nodes into a Group Frame |
-| `Delete` / `Backspace` | Graph | Delete selected node(s) or edge |
-| `Escape` | Graph | Cancel active wiring or clear selection |
-| `Shift + Click` (on wire) | Graph | Splice a Reroute waypoint onto the wire |
+| `Delete` / `Backspace` | Graph | Delete selected node(s) or edge (deleting a Reroute auto-heals the wire) |
+| `Alt + Backspace` | Graph | Bypass & heal wires around the selected single node |
+| `Escape` | Graph | Cancel active wiring, active drag, or clear selection |
+| `Space + Drag` / Middle-Click | Graph | Pan infinite canvas from anywhere (even over nodes or in Select mode) |
+| `F` | Graph | Fit selected nodes (or entire graph) into view |
+| `0` | Graph | Reset canvas view to origin `(0, 0)` at 100% zoom |
+| `Double-Click` / `Shift + Click` (on wire) | Graph | Splice a Reroute waypoint onto the wire |
+| `Right-Click` (on wire) | Graph | Open Wire Context Menu (Reroute, Wireless Portals, Insert Node, Delete) |
+| `Alt` (held during node drag) | Graph | Temporarily disable wire-splitting & magnetic auto-connect |
 | `Shift + Click` (on dock tab) | Docking | Open tab directly in Split Pane 2 |
 | `Alt + Click` (in Live Preview) | Preview | Inspect UI element (jumps to Canvas node, state & code without triggering actions) |
 | `F9` | Debugger | Toggle breakpoint on selected node |

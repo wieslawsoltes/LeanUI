@@ -2,15 +2,41 @@ import type {
   GraphEdge,
   GraphNode,
   GroupNode,
+  LeanType,
   NodeKind,
+  PortDefinition,
+  PortType,
+  PortalInNode,
+  PortalOutNode,
   RerouteNode,
   SpecGraph,
-  SubProgramNode
+  SubProgramNode,
+  WireRoutingMode
 } from '../types.js';
 import { cloneGraph, sanitizeIdent, uid } from '../utils.js';
+import { findPortDef, getNodePorts, isPortCompatible } from './ports.js';
 
 export const NODE_CARD_WIDTH = 224;
 export const NODE_CARD_HEIGHT = 128;
+
+export const SINGLE_INPUT_PORTS = new Set([
+  'text',
+  'value',
+  'checked',
+  'disabled',
+  'parent',
+  'when',
+  'guard',
+  'visible',
+  'items',
+  'rows',
+  'active',
+  'style',
+  'res',
+  'open',
+  'max',
+  'src'
+]);
 
 export interface GraphClipboard {
   nodes: GraphNode[];
@@ -381,8 +407,8 @@ export function pasteClipboard(
     const newId = uid(cloned.kind.slice(0, 3));
     idMap.set(n.id, newId);
     cloned.id = newId;
-    cloned.x = Math.max(0, Math.round(cloned.x + offsetX));
-    cloned.y = Math.max(0, Math.round(cloned.y + offsetY));
+    cloned.x = Math.round(cloned.x + offsetX);
+    cloned.y = Math.round(cloned.y + offsetY);
     if (cloned.category === 'viewmodel') {
       cloned.name = uniqueName(cloned.name);
     }
@@ -455,8 +481,8 @@ export function createGroupForSelection(
     name,
     color,
     collapsed: false,
-    x: Math.max(0, Math.round(minX - padX)),
-    y: Math.max(0, Math.round(minY - padTop)),
+    x: Math.round(minX - padX),
+    y: Math.round(minY - padTop),
     width: Math.max(280, Math.round(maxX - minX + padX * 2)),
     height: Math.max(180, Math.round(maxY - minY + padTop + padBottom))
   };
@@ -500,8 +526,8 @@ export function extractSelectionToSubProgram(
       nodes: normalizedNodes,
       edges: internalEdges
     },
-    x: Math.max(20, Math.round(minX)),
-    y: Math.max(20, Math.round(minY))
+    x: Math.round(minX),
+    y: Math.round(minY)
   };
 
   const remainingNodes = graph.nodes.filter((n) => !targetIdSet.has(n.id));
@@ -572,7 +598,54 @@ export function distributeNodes(
 }
 
 export function snapCoord(value: number, gridSize = 20): number {
-  return Math.max(0, Math.round(value / gridSize) * gridSize);
+  const snapped = Math.round(value / gridSize) * gridSize;
+  return snapped === 0 ? 0 : snapped;
+}
+
+/** Resolve the underlying upstream output PortDefinition of an edge, tracing through reroute waypoints. */
+export function resolveEdgeSourcePortDef(
+  graph: Pick<SpecGraph, 'nodes' | 'edges'>,
+  edge: GraphEdge
+): PortDefinition | null {
+  const visited = new Set<string>();
+  let cur: GraphEdge | undefined = edge;
+  while (cur && !visited.has(cur.id)) {
+    visited.add(cur.id);
+    const srcNode = graph.nodes.find((n) => n.id === cur!.fromNode);
+    if (!srcNode) return null;
+    if (srcNode.kind !== 'reroute') {
+      return findPortDef(srcNode, cur.fromPort, 'out');
+    }
+    const prev = graph.edges.find((e) => e.toNode === srcNode.id);
+    if (!prev) {
+      return findPortDef(srcNode, cur.fromPort, 'out');
+    }
+    cur = prev;
+  }
+  return null;
+}
+
+/** Resolve the underlying downstream input PortDefinition of an edge, tracing through reroute waypoints. */
+export function resolveEdgeTargetPortDef(
+  graph: Pick<SpecGraph, 'nodes' | 'edges'>,
+  edge: GraphEdge
+): PortDefinition | null {
+  const visited = new Set<string>();
+  let cur: GraphEdge | undefined = edge;
+  while (cur && !visited.has(cur.id)) {
+    visited.add(cur.id);
+    const dstNode = graph.nodes.find((n) => n.id === cur!.toNode);
+    if (!dstNode) return null;
+    if (dstNode.kind !== 'reroute') {
+      return findPortDef(dstNode, cur.toPort, 'in');
+    }
+    const next = graph.edges.find((e) => e.fromNode === dstNode.id);
+    if (!next) {
+      return findPortDef(dstNode, cur.toPort, 'in');
+    }
+    cur = next;
+  }
+  return null;
 }
 
 /** Split an existing edge into two edges connected through a new `reroute` waypoint node. */
@@ -585,15 +658,16 @@ export function spliceRerouteOnEdge(
   const idx = graph.edges.findIndex((e) => e.id === edgeId);
   if (idx === -1) return null;
   const orig = graph.edges[idx];
+  const srcPortDef = resolveEdgeSourcePortDef(graph, orig);
   const count = graph.nodes.filter((n) => n.kind === 'reroute').length + 1;
   const reroute: RerouteNode = {
     id: uid('rer'),
     category: 'organization',
     kind: 'reroute',
     name: `Dot${count}`,
-    portType: 'AnyValue',
-    x: Math.max(10, Math.round(x - 16)),
-    y: Math.max(10, Math.round(y - 16))
+    portType: srcPortDef?.portType || 'AnyValue',
+    x: Math.round(x - 16),
+    y: Math.round(y - 16)
   };
   graph.nodes.push(reroute);
   graph.edges.splice(
@@ -615,4 +689,596 @@ export function spliceRerouteOnEdge(
     }
   );
   return reroute;
+}
+
+export interface WireInsertPlan {
+  edgeId: string;
+  mode: 'split' | 'tap';
+  inPortId: string;
+  outPortId?: string;
+  fromNodeId: string;
+  fromPortId: string;
+  toNodeId: string;
+  toPortId: string;
+  portType: PortType;
+  color: string;
+}
+
+const PREFERRED_TAP_PORTS = [
+  'check',
+  'subject',
+  'in',
+  'text',
+  'value',
+  'checked',
+  'when',
+  'visible',
+  'open',
+  'items',
+  'rows',
+  'trigger',
+  'run',
+  'mutate',
+  'parent',
+  'style',
+  'res'
+];
+
+/**
+ * Determine whether `candidateNode` can be inserted onto `edge`:
+ * - `'split'`: replaces `A -> B` with `A -> candidate -> B` when both input and output ports match.
+ * - `'tap'`: keeps `A -> B` intact and branches `A -> candidate` when candidate has a matching input sink.
+ */
+export function findWireInsertPlan(
+  graph: Pick<SpecGraph, 'nodes' | 'edges'>,
+  edge: GraphEdge,
+  candidateNode: GraphNode
+): WireInsertPlan | null {
+  if (candidateNode.kind === 'group') return null;
+  if (candidateNode.id === edge.fromNode || candidateNode.id === edge.toNode) return null;
+
+  const fromPortDef = resolveEdgeSourcePortDef(graph, edge);
+  const toPortDef = resolveEdgeTargetPortDef(graph, edge);
+  if (!fromPortDef || !toPortDef) return null;
+
+  if (candidateNode.kind === 'reroute') {
+    return {
+      edgeId: edge.id,
+      mode: 'split',
+      inPortId: 'in',
+      outPortId: 'out',
+      fromNodeId: edge.fromNode,
+      fromPortId: edge.fromPort,
+      toNodeId: edge.toNode,
+      toPortId: edge.toPort,
+      portType: fromPortDef.portType,
+      color: fromPortDef.color
+    };
+  }
+
+  const candPorts = getNodePorts(candidateNode);
+
+  // 1. Try true pass-through SPLIT (`fromPort -> cand.in` AND `cand.out -> toPort`)
+  let bestSplit: { inPort: PortDefinition; outPort: PortDefinition; score: number } | null = null;
+  for (const inP of candPorts.inputs) {
+    if (!isPortCompatible(fromPortDef, inP)) continue;
+    for (const outP of candPorts.outputs) {
+      if (!isPortCompatible(outP, toPortDef)) continue;
+      let score = 100;
+      if (inP.portType === fromPortDef.portType) score += 20;
+      if (outP.portType === toPortDef.portType) score += 20;
+      if (inP.id === 'parent' && outP.id === 'children') score += 30;
+      if (inP.id === 'in' && outP.id === 'out') score += 25;
+      if (!bestSplit || score > bestSplit.score) {
+        bestSplit = { inPort: inP, outPort: outP, score };
+      }
+    }
+  }
+  if (bestSplit) {
+    return {
+      edgeId: edge.id,
+      mode: 'split',
+      inPortId: bestSplit.inPort.id,
+      outPortId: bestSplit.outPort.id,
+      fromNodeId: edge.fromNode,
+      fromPortId: edge.fromPort,
+      toNodeId: edge.toNode,
+      toPortId: edge.toPort,
+      portType: fromPortDef.portType,
+      color: fromPortDef.color
+    };
+  }
+
+  // 2. Try signal TAP / BRANCH (`A -> B` preserved, plus `A -> cand.in`)
+  const compatInputs = candPorts.inputs.filter((inP) => isPortCompatible(fromPortDef, inP));
+  if (compatInputs.length > 0) {
+    compatInputs.sort((a, b) => {
+      const ia = PREFERRED_TAP_PORTS.indexOf(a.id);
+      const ib = PREFERRED_TAP_PORTS.indexOf(b.id);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    return {
+      edgeId: edge.id,
+      mode: 'tap',
+      inPortId: compatInputs[0].id,
+      fromNodeId: edge.fromNode,
+      fromPortId: edge.fromPort,
+      toNodeId: edge.toNode,
+      toPortId: edge.toPort,
+      portType: fromPortDef.portType,
+      color: fromPortDef.color
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Splice (split or tap) a new or existing node onto an edge.
+ * Automatically inserts `node` into `graph.nodes` if it isn't already present.
+ */
+export function spliceNodeOnEdge(
+  graph: SpecGraph,
+  edgeId: string,
+  node: GraphNode,
+  planOverride?: WireInsertPlan | null
+): WireInsertPlan | null {
+  const edgeIdx = graph.edges.findIndex((e) => e.id === edgeId);
+  if (edgeIdx === -1) return null;
+  const orig = graph.edges[edgeIdx];
+  const plan = planOverride ?? findWireInsertPlan(graph, orig, node);
+  if (!plan) return null;
+
+  if (!graph.nodes.some((n) => n.id === node.id)) {
+    graph.nodes.push(node);
+  }
+  if (node.kind === 'reroute') {
+    node.portType = plan.portType;
+  }
+
+  if (plan.mode === 'split' && plan.outPortId) {
+    // Remove original edge
+    graph.edges.splice(edgeIdx, 1);
+
+    // Respect single-input port rule on the inserted node's chosen input port
+    if (SINGLE_INPUT_PORTS.has(plan.inPortId)) {
+      graph.edges = graph.edges.filter((e) => !(e.toNode === node.id && e.toPort === plan.inPortId));
+    }
+    if (plan.outPortId === 'onClick') {
+      graph.edges = graph.edges.filter((e) => !(e.fromNode === node.id && e.fromPort === 'onClick'));
+    }
+
+    const addUnique = (fromNode: string, fromPort: string, toNode: string, toPort: string) => {
+      if (fromNode === toNode) return;
+      const dup = graph.edges.some(
+        (e) => e.fromNode === fromNode && e.fromPort === fromPort && e.toNode === toNode && e.toPort === toPort
+      );
+      if (!dup) {
+        graph.edges.push({ id: uid('edge'), fromNode, fromPort, toNode, toPort });
+      }
+    };
+
+    addUnique(orig.fromNode, orig.fromPort, node.id, plan.inPortId);
+    addUnique(node.id, plan.outPortId, orig.toNode, orig.toPort);
+    return plan;
+  }
+
+  // Tap mode: preserve original edge and branch from `orig.fromNode.fromPort` into `node.inPortId`
+  if (SINGLE_INPUT_PORTS.has(plan.inPortId)) {
+    graph.edges = graph.edges.filter((e) => !(e.toNode === node.id && e.toPort === plan.inPortId));
+  }
+  const dup = graph.edges.some(
+    (e) =>
+      e.fromNode === orig.fromNode &&
+      e.fromPort === orig.fromPort &&
+      e.toNode === node.id &&
+      e.toPort === plan.inPortId
+  );
+  if (!dup && orig.fromNode !== node.id) {
+    graph.edges.push({
+      id: uid('edge'),
+      fromNode: orig.fromNode,
+      fromPort: orig.fromPort,
+      toNode: node.id,
+      toPort: plan.inPortId
+    });
+  }
+  return plan;
+}
+
+/**
+ * Split a long wire into a matched wireless Portal pair (`portal_out` -> channel -> `portal_in`).
+ */
+export function splitEdgeWithPortals(
+  graph: SpecGraph,
+  edgeId: string,
+  midX: number,
+  midY: number
+): { sendNode: PortalOutNode; recvNode: PortalInNode } | null {
+  const idx = graph.edges.findIndex((e) => e.id === edgeId);
+  if (idx === -1) return null;
+  const orig = graph.edges[idx];
+  const srcNode = graph.nodes.find((n) => n.id === orig.fromNode);
+  const srcPort = resolveEdgeSourcePortDef(graph, orig);
+  const leanType: LeanType =
+    srcPort && (['Nat', 'Int', 'String', 'Bool', 'List'] as const).includes(srcPort.portType as LeanType)
+      ? (srcPort.portType as LeanType)
+      : 'Nat';
+
+  const existingChannels = new Set(
+    graph.nodes
+      .filter((n): n is PortalOutNode | PortalInNode => n.kind === 'portal_out' || n.kind === 'portal_in')
+      .map((n) => n.channel)
+  );
+  const baseName = sanitizeIdent(srcNode?.name || 'sig', 'sig');
+  let channel = baseName;
+  let suffix = 2;
+  while (existingChannels.has(channel)) {
+    channel = `${baseName}${suffix++}`;
+  }
+
+  const sendNode: PortalOutNode = {
+    id: uid('pout'),
+    category: 'organization',
+    kind: 'portal_out',
+    name: `Send_${channel}`,
+    channel,
+    leanType,
+    x: Math.round(midX - NODE_CARD_WIDTH - 36),
+    y: Math.round(midY - 48)
+  };
+  const recvNode: PortalInNode = {
+    id: uid('pin'),
+    category: 'organization',
+    kind: 'portal_in',
+    name: `Recv_${channel}`,
+    channel,
+    leanType,
+    x: Math.round(midX + 36),
+    y: Math.round(midY - 48)
+  };
+
+  graph.nodes.push(sendNode, recvNode);
+  graph.edges.splice(
+    idx,
+    1,
+    {
+      id: uid('edge'),
+      fromNode: orig.fromNode,
+      fromPort: orig.fromPort,
+      toNode: sendNode.id,
+      toPort: 'in'
+    },
+    {
+      id: uid('edge'),
+      fromNode: recvNode.id,
+      fromPort: 'out',
+      toNode: orig.toNode,
+      toPort: orig.toPort
+    }
+  );
+  return { sendNode, recvNode };
+}
+
+/**
+ * Remove a node from the graph while automatically healing compatible upstream -> downstream wires.
+ * Ideal for removing reroute waypoints or bypassing a middle transform/container node.
+ */
+export function healBypassNode(graph: SpecGraph, nodeId: string): { healedCount: number } {
+  const incoming = graph.edges.filter((e) => e.toNode === nodeId);
+  const outgoing = graph.edges.filter((e) => e.fromNode === nodeId);
+
+  const healed: GraphEdge[] = [];
+  for (const inE of incoming) {
+    const srcDef = resolveEdgeSourcePortDef(graph, inE);
+    if (!srcDef) continue;
+    for (const outE of outgoing) {
+      if (inE.fromNode === outE.toNode) continue;
+      const dstDef = resolveEdgeTargetPortDef(graph, outE);
+      if (!dstDef || !isPortCompatible(srcDef, dstDef)) continue;
+      const alreadyExists =
+        graph.edges.some(
+          (e) =>
+            e.fromNode === inE.fromNode &&
+            e.fromPort === inE.fromPort &&
+            e.toNode === outE.toNode &&
+            e.toPort === outE.toPort
+        ) ||
+        healed.some(
+          (e) =>
+            e.fromNode === inE.fromNode &&
+            e.fromPort === inE.fromPort &&
+            e.toNode === outE.toNode &&
+            e.toPort === outE.toPort
+        );
+      if (!alreadyExists) {
+        healed.push({
+          id: uid('edge'),
+          fromNode: inE.fromNode,
+          fromPort: inE.fromPort,
+          toNode: outE.toNode,
+          toPort: outE.toPort
+        });
+      }
+    }
+  }
+
+  graph.nodes = graph.nodes.filter((n) => n.id !== nodeId);
+  graph.edges = graph.edges.filter((e) => e.fromNode !== nodeId && e.toNode !== nodeId);
+  graph.edges.push(...healed);
+  return { healedCount: healed.length };
+}
+
+export interface AutoConnectSuggestion {
+  fromNodeId: string;
+  fromPortId: string;
+  toNodeId: string;
+  toPortId: string;
+  existingNodeId: string;
+  existingNodeName: string;
+  existingPortId: string;
+  candidatePortId: string;
+  direction: 'incoming' | 'outgoing';
+  portType: PortType;
+  color: string;
+  distance: number;
+  score: number;
+}
+
+/**
+ * Find the best magnetic auto-connection(s) when dropping a new node near existing compatible nodes.
+ * Returns up to `maxConnections` non-conflicting suggestions sorted by score (highest first).
+ */
+export function findBestAutoConnect(
+  graph: Pick<SpecGraph, 'nodes' | 'edges'>,
+  candidateNode: GraphNode,
+  opts: { maxDistance?: number; maxConnections?: number; selectedIds?: Set<string> } = {}
+): AutoConnectSuggestion[] {
+  if (candidateNode.kind === 'group') return [];
+  const maxDistance = opts.maxDistance ?? 320;
+  const maxConnections = opts.maxConnections ?? 2;
+
+  const candW = candidateNode.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
+  const candH = candidateNode.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
+  const candCx = candidateNode.x + candW / 2;
+  const candCy = candidateNode.y + candH / 2;
+  const candPorts = getNodePorts(candidateNode);
+
+  const suggestions: AutoConnectSuggestion[] = [];
+
+  for (const existing of graph.nodes) {
+    if (existing.id === candidateNode.id || existing.kind === 'group') continue;
+    const exW = existing.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
+    const exH = existing.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
+    const exCx = existing.x + exW / 2;
+    const exCy = existing.y + exH / 2;
+
+    // Edge-to-edge gap distance so tall/wide cards don't penalize adjacent placements
+    const gapX = Math.max(0, Math.abs(candCx - exCx) - (candW + exW) / 2);
+    const gapY = Math.max(0, Math.abs(candCy - exCy) - (candH + exH) / 2);
+    const dist = Math.hypot(gapX, gapY);
+    if (dist > maxDistance) continue;
+
+    const exPorts = getNodePorts(existing);
+    const selectedBonus = opts.selectedIds?.has(existing.id) ? 18 : 0;
+
+    // Direction A: existing.out -> candidate.in (existing feeds candidate)
+    for (const outP of exPorts.outputs) {
+      if (outP.id === 'onClick') {
+        const onClickTaken = graph.edges.some((e) => e.fromNode === existing.id && e.fromPort === 'onClick');
+        if (onClickTaken) continue;
+      }
+      for (const inP of candPorts.inputs) {
+        if (!isPortCompatible(outP, inP)) continue;
+        let score = (maxDistance - dist) * 0.65 + selectedBonus;
+        // Prefer natural left-to-right data flow (existing is left of candidate)
+        if (exCx <= candCx + 40) score += 38;
+        else score -= 16;
+
+        // Exact type match over AnyValue
+        if (outP.portType === inP.portType) score += 22;
+        // High-value semantic affinities
+        if (outP.id === 'children' && inP.id === 'parent') score += 34;
+        if (outP.id === 'onClick' && inP.id === 'trigger') score += 42;
+        if (outP.id === 'effect' && inP.id === 'mutate') score += 42;
+        if (outP.id === 'style' && inP.id === 'style') score += 30;
+        if (outP.id === 'res' && inP.id === 'res') score += 30;
+        if (
+          (outP.id === 'val' || outP.id === 'out' || outP.id === 'items') &&
+          ['text', 'value', 'checked', 'items', 'rows', 'check', 'in', 'when', 'visible'].includes(inP.id)
+        ) {
+          score += 28;
+        }
+        // Slight penalty for style/res unless very close so primary data wires win first
+        if ((inP.id === 'style' || inP.id === 'res') && dist > 180) score -= 24;
+
+        suggestions.push({
+          fromNodeId: existing.id,
+          fromPortId: outP.id,
+          toNodeId: candidateNode.id,
+          toPortId: inP.id,
+          existingNodeId: existing.id,
+          existingNodeName: existing.name,
+          existingPortId: outP.id,
+          candidatePortId: inP.id,
+          direction: 'incoming',
+          portType: outP.portType,
+          color: outP.color,
+          distance: Math.round(dist),
+          score
+        });
+      }
+    }
+
+    // Direction B: candidate.out -> existing.in (candidate feeds existing)
+    for (const outP of candPorts.outputs) {
+      for (const inP of exPorts.inputs) {
+        if (!isPortCompatible(outP, inP)) continue;
+        // Don't hijack an already-connected single-input port on an existing node
+        if (SINGLE_INPUT_PORTS.has(inP.id)) {
+          const occupied = graph.edges.some((e) => e.toNode === existing.id && e.toPort === inP.id);
+          if (occupied) continue;
+        }
+
+        let score = (maxDistance - dist) * 0.65 + selectedBonus;
+        // Prefer natural left-to-right flow (candidate is left of existing)
+        if (candCx <= exCx + 40) score += 38;
+        else score -= 16;
+
+        if (outP.portType === inP.portType) score += 22;
+        if (outP.id === 'children' && inP.id === 'parent') score += 34;
+        if (outP.id === 'onClick' && inP.id === 'trigger') score += 42;
+        if (outP.id === 'effect' && inP.id === 'mutate') score += 42;
+        if (outP.id === 'style' && inP.id === 'style') score += 32;
+        if (outP.id === 'res' && inP.id === 'res') score += 32;
+        if (
+          (outP.id === 'val' || outP.id === 'out' || outP.id === 'items') &&
+          ['text', 'value', 'checked', 'items', 'rows', 'check', 'in', 'when', 'visible'].includes(inP.id)
+        ) {
+          score += 28;
+        }
+
+        suggestions.push({
+          fromNodeId: candidateNode.id,
+          fromPortId: outP.id,
+          toNodeId: existing.id,
+          toPortId: inP.id,
+          existingNodeId: existing.id,
+          existingNodeName: existing.name,
+          existingPortId: inP.id,
+          candidatePortId: outP.id,
+          direction: 'outgoing',
+          portType: outP.portType,
+          color: outP.color,
+          distance: Math.round(dist),
+          score
+        });
+      }
+    }
+  }
+
+  suggestions.sort((a, b) => b.score - a.score);
+
+  // Pick top non-conflicting suggestions:
+  // - Never bind the same candidate input port twice
+  // - Never connect twice to the same existing node
+  // - Secondary connection only accepted if reasonably close (<= 220px) and distinct port role (e.g. parent + text)
+  const chosen: AutoConnectSuggestion[] = [];
+  const usedCandPorts = new Set<string>();
+  const usedExistingNodes = new Set<string>();
+
+  for (const s of suggestions) {
+    if (chosen.length >= maxConnections) break;
+    if (s.score < 35) break;
+    const candKey = `${s.direction}:${s.candidatePortId}`;
+    if (usedCandPorts.has(candKey)) continue;
+    if (usedExistingNodes.has(s.existingNodeId)) continue;
+    if (chosen.length > 0) {
+      // Only add a second auto-wire when it complements the first (e.g., View parent + View data/style) and is close
+      const isStructuralComplement =
+        (chosen[0].candidatePortId === 'parent' && s.candidatePortId !== 'parent') ||
+        (s.candidatePortId === 'parent' && chosen[0].candidatePortId !== 'parent');
+      if (!isStructuralComplement || s.distance > 220) continue;
+    }
+    chosen.push(s);
+    usedCandPorts.add(candKey);
+    usedExistingNodes.add(s.existingNodeId);
+  }
+
+  return chosen;
+}
+
+function pointToSegmentDist(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): { distance: number; t: number; closestX: number; closestY: number } {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const lenSq = vx * vx + vy * vy;
+  const t = lenSq < 1e-6 ? 0 : Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / lenSq));
+  const closestX = ax + vx * t;
+  const closestY = ay + vy * t;
+  return { distance: Math.hypot(px - closestX, py - closestY), t, closestX, closestY };
+}
+
+/**
+ * Compute exact shortest distance from a world point `(px, py)` to a wire rendered between `(x1, y1)` and `(x2, y2)`.
+ * Matches the canvas Bezier, Orthogonal, and Straight path geometries.
+ */
+export function distanceToWirePath(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  mode: WireRoutingMode = 'bezier'
+): { distance: number; t: number; closestX: number; closestY: number } {
+  if (mode === 'straight') {
+    return pointToSegmentDist(px, py, x1, y1, x2, y2);
+  }
+
+  if (mode === 'orthogonal') {
+    const pts: Array<[number, number]> = [];
+    if (x2 >= x1 + 24) {
+      const midX = x1 + (x2 - x1) * 0.5;
+      pts.push([x1, y1], [midX, y1], [midX, y2], [x2, y2]);
+    } else {
+      const detourY = y1 + (y2 >= y1 ? 46 : -46);
+      pts.push([x1, y1], [x1 + 24, y1], [x1 + 24, detourY], [x2 - 24, detourY], [x2 - 24, y2], [x2, y2]);
+    }
+    let best = { distance: Infinity, t: 0.5, closestX: (x1 + x2) / 2, closestY: (y1 + y2) / 2 };
+    const segCount = pts.length - 1;
+    for (let i = 0; i < segCount; i++) {
+      const res = pointToSegmentDist(px, py, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      if (res.distance < best.distance) {
+        best = {
+          distance: res.distance,
+          t: (i + res.t) / segCount,
+          closestX: res.closestX,
+          closestY: res.closestY
+        };
+      }
+    }
+    return best;
+  }
+
+  // Cubic Bezier matching `makeBezierPath` in canvas.ts
+  const dx = Math.abs(x2 - x1);
+  const offset = Math.max(54, Math.min(180, dx * 0.52));
+  const c1x = x1 + offset;
+  const c1y = y1;
+  const c2x = x2 - offset;
+  const c2y = y2;
+
+  const evalCubic = (t: number): [number, number] => {
+    const mt = 1 - t;
+    const mt2 = mt * mt;
+    const t2 = t * t;
+    const bx = mt2 * mt * x1 + 3 * mt2 * t * c1x + 3 * mt * t2 * c2x + t2 * t * x2;
+    const by = mt2 * mt * y1 + 3 * mt2 * t * c1y + 3 * mt * t2 * c2y + t2 * t * y2;
+    return [bx, by];
+  };
+
+  const STEPS = 20;
+  let prev = evalCubic(0);
+  let best = { distance: Infinity, t: 0.5, closestX: (x1 + x2) / 2, closestY: (y1 + y2) / 2 };
+  for (let i = 1; i <= STEPS; i++) {
+    const cur = evalCubic(i / STEPS);
+    const res = pointToSegmentDist(px, py, prev[0], prev[1], cur[0], cur[1]);
+    if (res.distance < best.distance) {
+      best = {
+        distance: res.distance,
+        t: (i - 1 + res.t) / STEPS,
+        closestX: res.closestX,
+        closestY: res.closestY
+      };
+    }
+    prev = cur;
+  }
+  return best;
 }

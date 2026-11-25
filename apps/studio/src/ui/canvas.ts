@@ -14,18 +14,46 @@ import {
   isPortCompatible,
   leanLiteral,
   snapCoord,
-  uid,
+  spliceNodeOnEdge,
   type GraphEdge,
   type GraphNode,
   type GroupNode,
   type WireRoutingMode
 } from '@leanui/core';
-import { syncActiveModuleToSolution, syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
+import {
+  syncActiveModuleToSolution,
+  syncActiveSubProgramBack,
+  toSpecGraph,
+  type StudioCallbacks,
+  type StudioState
+} from '../state.js';
+import {
+  clearDropFeedback,
+  computeEdgeAutoPanDelta,
+  evaluateDropFeedback,
+  initPaletteAndExplorerDragDrop,
+  renderDropFeedback,
+  type CanvasGeometryHelpers,
+  type DragDropFeedback
+} from './canvas-dnd.js';
 import { getRequiredEl, showToast } from './dom.js';
 
 const CULL_MARGIN_PX = 340;
+const MIN_ZOOM = 0.12;
+const MAX_ZOOM = 2.0;
 let pendingTransformRaf: number | null = null;
 let minimapBoundsCache = { minX: 0, minY: 0, scale: 0.1, offsetX: 8, offsetY: 8 };
+let isSpacePressed = false;
+let lastEdgeSelectedAt = 0;
+
+/** Convert viewport client coordinates to infinite world coordinates (supports negative & arbitrarily large values). */
+export function clientToWorld(state: StudioState, clientX: number, clientY: number): { x: number; y: number } {
+  const vp = getRequiredEl('canvasViewport').getBoundingClientRect();
+  return {
+    x: (clientX - vp.left - state.panX) / state.zoom,
+    y: (clientY - vp.top - state.panY) / state.zoom
+  };
+}
 
 function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
   switch (node.kind) {
@@ -282,13 +310,13 @@ export function getPortWorldCoords(
     const dot = document.querySelector<HTMLElement>(
       `.port-dot[data-port-node="${nodeId}"][data-port-id="${portId}"][data-port-dir="${dir}"]`
     );
-    const world = document.getElementById('canvasWorld');
-    if (dot && world) {
+    const vp = document.getElementById('canvasViewport');
+    if (dot && vp) {
       const dotRect = dot.getBoundingClientRect();
-      const worldRect = world.getBoundingClientRect();
+      const vpRect = vp.getBoundingClientRect();
       return {
-        x: (dotRect.left + dotRect.width / 2 - worldRect.left) / state.zoom,
-        y: (dotRect.top + dotRect.height / 2 - worldRect.top) / state.zoom
+        x: (dotRect.left + dotRect.width / 2 - vpRect.left - state.panX) / state.zoom,
+        y: (dotRect.top + dotRect.height / 2 - vpRect.top - state.panY) / state.zoom
       };
     }
   }
@@ -370,6 +398,20 @@ export function renderMinimap(state: StudioState): void {
     maxY = Math.max(maxY, n.y + nh);
   });
 
+  // Include current viewport camera frustum gently so panning far into negative space stays visible on minimap
+  const vpEl = document.getElementById('canvasViewport');
+  const vpRect = vpEl ? vpEl.getBoundingClientRect() : null;
+  if (vpRect && vpRect.width > 0 && vpRect.height > 0) {
+    const camX = -state.panX / state.zoom;
+    const camY = -state.panY / state.zoom;
+    const camW = vpRect.width / state.zoom;
+    const camH = vpRect.height / state.zoom;
+    minX = Math.min(minX, camX);
+    minY = Math.min(minY, camY);
+    maxX = Math.max(maxX, camX + camW);
+    maxY = Math.max(maxY, camY + camH);
+  }
+
   const pad = 12;
   const gw = Math.max(400, maxX - minX + 120);
   const gh = Math.max(300, maxY - minY + 120);
@@ -377,6 +419,20 @@ export function renderMinimap(state: StudioState): void {
   const offsetX = Math.round((w - gw * scale) / 2);
   const offsetY = Math.round((h - gh * scale) / 2);
   minimapBoundsCache = { minX, minY, scale, offsetX, offsetY };
+
+  // Subtle world origin (0, 0) crosshair
+  const ox = offsetX + (0 - minX) * scale;
+  const oy = offsetY + (0 - minY) * scale;
+  if (ox >= 0 && ox <= w && oy >= 0 && oy <= h) {
+    ctx.strokeStyle = 'rgba(130, 134, 145, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(ox - 5, oy);
+    ctx.lineTo(ox + 5, oy);
+    ctx.moveTo(ox, oy - 5);
+    ctx.lineTo(ox, oy + 5);
+    ctx.stroke();
+  }
 
   // Draw group frames first
   state.nodes.forEach((n) => {
@@ -404,9 +460,7 @@ export function renderMinimap(state: StudioState): void {
   });
 
   // Draw live viewport camera frustum box
-  const vpEl = document.getElementById('canvasViewport');
-  if (vpEl) {
-    const vpRect = vpEl.getBoundingClientRect();
+  if (vpRect && vpRect.width > 0 && vpRect.height > 0) {
     const camX = -state.panX / state.zoom;
     const camY = -state.panY / state.zoom;
     const camW = vpRect.width / state.zoom;
@@ -425,8 +479,15 @@ export function renderMinimap(state: StudioState): void {
 
 export function applyCanvasTransform(state: StudioState, callbacks?: StudioCallbacks): void {
   const world = getRequiredEl('canvasWorld');
+  const viewport = getRequiredEl('canvasViewport');
   world.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
   getRequiredEl('zoomResetBtn').textContent = `${Math.round(state.zoom * 100)}%`;
+
+  // Infinite synchronized dot grid that pans & scales seamlessly in all four quadrants
+  const baseStep = state.zoom < 0.32 ? 80 : state.zoom < 0.58 ? 40 : 20;
+  const gridPx = Math.max(8, baseStep * state.zoom);
+  viewport.style.backgroundSize = `${gridPx}px ${gridPx}px`;
+  viewport.style.backgroundPosition = `${state.panX}px ${state.panY}px`;
 
   const nextLod = computeLodLevel(state.zoom);
   const lodChanged = nextLod !== state.perfStats.lodLevel;
@@ -448,8 +509,17 @@ export function applyCanvasTransform(state: StudioState, callbacks?: StudioCallb
   }
 }
 
-export function fitGraphToView(state: StudioState, renderEdgesFn: () => void, callbacks?: StudioCallbacks): void {
-  if (!state.nodes.length) return;
+export function fitGraphToView(
+  state: StudioState,
+  renderEdgesFn: () => void,
+  callbacks?: StudioCallbacks,
+  opts?: { selectedOnly?: boolean }
+): void {
+  const pool =
+    opts?.selectedOnly && state.selectedNodeIds.size > 0
+      ? state.nodes.filter((n) => state.selectedNodeIds.has(n.id))
+      : state.nodes;
+  if (!pool.length) return;
   const vp = getRequiredEl('canvasViewport').getBoundingClientRect();
   if (!vp.width || !vp.height) return;
 
@@ -457,7 +527,7 @@ export function fitGraphToView(state: StudioState, renderEdgesFn: () => void, ca
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  state.nodes.forEach((n) => {
+  pool.forEach((n) => {
     const w = n.kind === 'group' ? n.width : n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH + 10;
     const h = n.kind === 'group' ? (n.collapsed ? 42 : n.height) : n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT + 10;
     minX = Math.min(minX, n.x);
@@ -470,8 +540,8 @@ export function fitGraphToView(state: StudioState, renderEdgesFn: () => void, ca
   const graphH = Math.max(200, maxY - minY);
   const pad = 42;
   const zoom = Math.min(
-    1.05,
-    Math.max(0.18, Math.min((vp.width - pad * 2) / graphW, (vp.height - pad * 2) / graphH))
+    1.15,
+    Math.max(MIN_ZOOM, Math.min((vp.width - pad * 2) / graphW, (vp.height - pad * 2) / graphH))
   );
 
   state.zoom = zoom;
@@ -499,8 +569,8 @@ export function updateCanvasHint(state: StudioState): void {
   if (state.wiring) return;
   hint.textContent =
     state.interactionMode === 'select'
-      ? 'Select Mode: drag box to multi-select • Shift+Click wire for Reroute'
-      : 'Double-click logic/subprogram/ref • Shift+Click wire for Reroute • ⌘K Command Palette';
+      ? 'Select Mode: drag box to multi-select · Space+Drag pan · Double-click wire to split'
+      : 'Drag nodes from Palette onto canvas or wires · Space+Drag pan · Double-click wire to split';
 }
 
 export function updateSelectionActionBar(state: StudioState): void {
@@ -521,83 +591,279 @@ export function updateSelectionActionBar(state: StudioState): void {
   });
 }
 
-function handlePortClick(
+const geometryHelpers: CanvasGeometryHelpers = {
+  clientToWorld,
+  getPortWorldCoords,
+  makeBezierPath,
+  applyCanvasTransform
+};
+
+function clearWireSnapHighlights(): void {
+  document.querySelectorAll('.port-dot.drop-snap-target, .graph-node.wire-body-target').forEach((el) => {
+    el.classList.remove('drop-snap-target', 'wire-body-target');
+  });
+}
+
+function findSnappedPortTarget(
+  state: StudioState,
+  clientX: number,
+  clientY: number
+): { nodeId: string; portId: string; dir: 'in' | 'out'; worldX: number; worldY: number; dotEl?: HTMLElement; nodeEl?: HTMLElement } | null {
+  const wire = state.wiring;
+  if (!wire) return null;
+  const wantDir: 'in' | 'out' = wire.dir === 'out' ? 'in' : 'out';
+  const startNode = getNodeById(state.nodes, wire.nodeId);
+  const startPortDef = findPortDef(startNode, wire.portId, wire.dir);
+  if (!startNode || !startPortDef) return null;
+
+  // 1. Magnetic snap to nearest compatible visible `.port-dot` within 28px screen radius
+  const SNAP_RADIUS_PX = 28;
+  let bestDot: { el: HTMLElement; nodeId: string; portId: string; dist: number; cx: number; cy: number } | null = null;
+  document.querySelectorAll<HTMLElement>(`.port-dot[data-port-dir="${wantDir}"]`).forEach((dot) => {
+    const nId = dot.dataset.portNode;
+    const pId = dot.dataset.portId;
+    if (!nId || !pId || nId === wire.nodeId) return;
+    const r = dot.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const dist = Math.hypot(clientX - cx, clientY - cy);
+    if (dist > SNAP_RADIUS_PX) return;
+    const targetNode = getNodeById(state.nodes, nId);
+    const targetPortDef = findPortDef(targetNode, pId, wantDir);
+    const compat =
+      wire.dir === 'out'
+        ? isPortCompatible(startPortDef, targetPortDef)
+        : isPortCompatible(targetPortDef, startPortDef);
+    if (!compat) return;
+    if (!bestDot || dist < bestDot.dist) {
+      bestDot = { el: dot, nodeId: nId, portId: pId, dist, cx, cy };
+    }
+  });
+  if (bestDot) {
+    const picked = bestDot as { el: HTMLElement; nodeId: string; portId: string; dist: number; cx: number; cy: number };
+    const world = clientToWorld(state, picked.cx, picked.cy);
+    return {
+      nodeId: picked.nodeId,
+      portId: picked.portId,
+      dir: wantDir,
+      worldX: world.x,
+      worldY: world.y,
+      dotEl: picked.el
+    };
+  }
+
+  // 2. Fallback: hovering anywhere over a compatible node card body -> auto-pick its best compatible port!
+  const elUnder = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
+  const card = elUnder?.closest<HTMLElement>('.graph-node[data-node-id]');
+  const cardNodeId = card?.dataset.nodeId;
+  if (card && cardNodeId && cardNodeId !== wire.nodeId) {
+    const targetNode = getNodeById(state.nodes, cardNodeId);
+    if (targetNode) {
+      const ports = getNodePorts(targetNode);
+      const candidates = (wantDir === 'in' ? ports.inputs : ports.outputs).filter((p) =>
+        wire.dir === 'out' ? isPortCompatible(startPortDef, p) : isPortCompatible(p, startPortDef)
+      );
+      if (candidates.length > 0) {
+        const chosen = candidates[0];
+        const coords = getPortWorldCoords(state, cardNodeId, chosen.id, wantDir);
+        const dotEl =
+          card.querySelector<HTMLElement>(
+            `.port-dot[data-port-node="${cardNodeId}"][data-port-id="${chosen.id}"][data-port-dir="${wantDir}"]`
+          ) ?? undefined;
+        if (coords) {
+          return {
+            nodeId: cardNodeId,
+            portId: chosen.id,
+            dir: wantDir,
+            worldX: coords.x,
+            worldY: coords.y,
+            dotEl,
+            nodeEl: card
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function handlePortPointerDown(
+  e: PointerEvent,
   state: StudioState,
   callbacks: StudioCallbacks,
   nodeId: string,
   portId: string,
   dir: 'in' | 'out'
 ): void {
+  if (e.button !== 0) return;
   const node = getNodeById(state.nodes, nodeId);
   const portDef = findPortDef(node, portId, dir);
   if (!node || !portDef) return;
 
-  if (!state.wiring) {
-    const coords = getPortWorldCoords(state, nodeId, portId, dir);
-    state.wiring = {
-      nodeId,
-      portId,
-      dir,
-      portType: portDef.portType,
-      startX: coords ? coords.x : node.x,
-      startY: coords ? coords.y : node.y
-    };
-    getRequiredEl('canvasViewport').classList.add('wiring');
-    getRequiredEl('canvasHintText').textContent =
-      `Wiring ${node.name}.${portId} (${portDef.portType}) — click target port, click empty space for Smart Add, or Esc`;
-    callbacks.renderNodes();
+  // If already in Click-to-Wire mode, complete the connection immediately
+  if (state.wiring) {
+    const start = state.wiring;
+    cancelWiring(state, callbacks);
+
+    if (start.nodeId === nodeId) {
+      showToast('Cannot connect a node to itself');
+      return;
+    }
+    if (start.dir === dir) {
+      showToast('Connect an output port to an input port');
+      return;
+    }
+
+    const fromNode = start.dir === 'out' ? start.nodeId : nodeId;
+    const fromPort = start.dir === 'out' ? start.portId : portId;
+    const toNode = start.dir === 'in' ? start.nodeId : nodeId;
+    const toPort = start.dir === 'in' ? start.portId : portId;
+    callbacks.connectPorts(fromNode, fromPort, toNode, toPort);
     return;
   }
 
-  const start = state.wiring;
-  cancelWiring(state, callbacks);
+  // Begin wiring session (supports BOTH Drag-to-Wire and Click-to-Wire seamlessly!)
+  const coords = getPortWorldCoords(state, nodeId, portId, dir);
+  state.wiring = {
+    nodeId,
+    portId,
+    dir,
+    portType: portDef.portType,
+    startX: coords ? coords.x : node.x,
+    startY: coords ? coords.y : node.y
+  };
+  const viewport = getRequiredEl('canvasViewport');
+  const wirePreview = document.getElementById('wirePreview');
+  viewport.classList.add('wiring');
+  getRequiredEl('canvasHintText').textContent =
+    `Wiring ${node.name}.${portId} (${portDef.portType}) — drag or click target port, drop in space for Smart Add, or Esc`;
+  callbacks.renderNodes();
 
-  if (start.nodeId === nodeId) {
-    showToast('Cannot connect a node to itself');
-    return;
-  }
-  if (start.dir === dir) {
-    showToast('Connect an output port to an input port');
-    return;
-  }
+  const sx = e.clientX;
+  const sy = e.clientY;
+  let lastClientX = sx;
+  let lastClientY = sy;
+  let isDragging = false;
+  let snappedTarget: ReturnType<typeof findSnappedPortTarget> = null;
+  let autoPanRaf: number | null = null;
 
-  const fromNode = start.dir === 'out' ? start.nodeId : nodeId;
-  const fromPort = start.dir === 'out' ? start.portId : portId;
-  const toNode = start.dir === 'in' ? start.nodeId : nodeId;
-  const toPort = start.dir === 'in' ? start.portId : portId;
+  const updateWireLine = () => {
+    if (!state.wiring || !wirePreview) return;
+    clearWireSnapHighlights();
+    snappedTarget = findSnappedPortTarget(state, lastClientX, lastClientY);
+    let endX: number;
+    let endY: number;
+    if (snappedTarget) {
+      endX = snappedTarget.worldX;
+      endY = snappedTarget.worldY;
+      snappedTarget.dotEl?.classList.add('drop-snap-target');
+      snappedTarget.nodeEl?.classList.add('wire-body-target');
+    } else {
+      const world = clientToWorld(state, lastClientX, lastClientY);
+      endX = world.x;
+      endY = world.y;
+    }
+    const { startX, startY, dir: wDir } = state.wiring;
+    const d =
+      wDir === 'out'
+        ? makeBezierPath(startX, startY, endX, endY, 2, state.wireRoutingMode)
+        : makeBezierPath(endX, endY, startX, startY, 2, state.wireRoutingMode);
+    wirePreview.style.display = 'block';
+    wirePreview.setAttribute('d', d);
+  };
 
-  const exists = state.edges.some(
-    (e) => e.fromNode === fromNode && e.fromPort === fromPort && e.toNode === toNode && e.toPort === toPort
-  );
-  if (exists) {
-    showToast('Connection already exists');
-    return;
-  }
+  const runAutoPan = () => {
+    if (!state.wiring || !isDragging) {
+      autoPanRaf = null;
+      return;
+    }
+    const vpRect = viewport.getBoundingClientRect();
+    const { vx, vy } = computeEdgeAutoPanDelta(vpRect, lastClientX, lastClientY);
+    if (vx !== 0 || vy !== 0) {
+      state.panX += vx;
+      state.panY += vy;
+      applyCanvasTransform(state, callbacks);
+      updateWireLine();
+    }
+    autoPanRaf = requestAnimationFrame(runAutoPan);
+  };
 
-  callbacks.recordHistory();
+  const onMove = (ev: PointerEvent) => {
+    lastClientX = ev.clientX;
+    lastClientY = ev.clientY;
+    if (!isDragging && Math.hypot(lastClientX - sx, lastClientY - sy) > 10) {
+      isDragging = true;
+      autoPanRaf = requestAnimationFrame(runAutoPan);
+    }
+    if (isDragging) {
+      updateWireLine();
+    }
+  };
 
-  if (
-    ['text', 'value', 'checked', 'disabled', 'parent', 'when', 'guard', 'visible', 'items', 'rows', 'active', 'style', 'res', 'open'].includes(
-      toPort
-    )
-  ) {
-    state.edges = state.edges.filter((e) => !(e.toNode === toNode && e.toPort === toPort));
-  }
-  if (fromPort === 'onClick') {
-    state.edges = state.edges.filter((e) => !(e.fromNode === fromNode && e.fromPort === 'onClick'));
-  }
+  const cleanupDragListeners = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
+    if (autoPanRaf !== null) {
+      cancelAnimationFrame(autoPanRaf);
+      autoPanRaf = null;
+    }
+    clearWireSnapHighlights();
+  };
 
-  state.edges.push({
-    id: uid('edge'),
-    fromNode,
-    fromPort,
-    toNode,
-    toPort
-  });
+  const onUp = (ev: PointerEvent) => {
+    lastClientX = ev.clientX;
+    lastClientY = ev.clientY;
+    const wasDragging = isDragging;
+    if (wasDragging) {
+      snappedTarget = findSnappedPortTarget(state, lastClientX, lastClientY);
+    }
+    cleanupDragListeners();
 
-  syncActiveSubProgramBack(state);
-  syncActiveModuleToSolution(state);
-  callbacks.refreshAll({ rebuildPreview: true });
+    if (!wasDragging) {
+      // User clicked port without dragging -> stay in Click-to-Wire mode!
+      return;
+    }
+    if (!state.wiring) return;
+
+    const start = state.wiring;
+    if (snappedTarget) {
+      cancelWiring(state, callbacks);
+      const fromNode = start.dir === 'out' ? start.nodeId : snappedTarget.nodeId;
+      const fromPort = start.dir === 'out' ? start.portId : snappedTarget.portId;
+      const toNode = start.dir === 'in' ? start.nodeId : snappedTarget.nodeId;
+      const toPort = start.dir === 'in' ? start.portId : snappedTarget.portId;
+      callbacks.connectPorts(fromNode, fromPort, toNode, toPort);
+      return;
+    }
+
+    // Dropped in empty canvas space -> open Smart Add & Auto-Wire picker!
+    const vpRect = viewport.getBoundingClientRect();
+    const insideVp =
+      lastClientX >= vpRect.left &&
+      lastClientX <= vpRect.right &&
+      lastClientY >= vpRect.top &&
+      lastClientY <= vpRect.bottom;
+    if (insideVp) {
+      const world = clientToWorld(state, lastClientX, lastClientY);
+      callbacks.openQuickWirePicker(lastClientX, lastClientY, {
+        x: Math.round(world.x),
+        y: Math.round(world.y)
+      });
+    } else {
+      cancelWiring(state, callbacks);
+    }
+  };
+
+  const onCancel = () => {
+    cleanupDragListeners();
+    cancelWiring(state, callbacks);
+  };
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onCancel);
 }
 
 function startMultiNodeDrag(
@@ -608,7 +874,16 @@ function startMultiNodeDrag(
 ): void {
   const startClientX = e.clientX;
   const startClientY = e.clientY;
+  const startPanX = state.panX;
+  const startPanY = state.panY;
+  let lastClientX = startClientX;
+  let lastClientY = startClientY;
+  let altKey = e.altKey;
   let moved = false;
+  let autoPanRaf: number | null = null;
+  let wireDropFeedback: DragDropFeedback | null = null;
+
+  const viewport = getRequiredEl('canvasViewport');
 
   const dragIds = new Set<string>(state.selectedNodeIds.has(primaryNode.id) ? state.selectedNodeIds : [primaryNode.id]);
   for (const id of [...dragIds]) {
@@ -618,24 +893,22 @@ function startMultiNodeDrag(
     }
   }
 
+  const isSingleWireInsertable = dragIds.size === 1 && primaryNode.kind !== 'group';
+
   const origins = new Map<string, { node: GraphNode; x: number; y: number }>();
   dragIds.forEach((id) => {
     const n = getNodeById(state.nodes, id);
     if (n) origins.set(id, { node: n, x: n.x, y: n.y });
   });
 
-  function onMove(ev: PointerEvent): void {
-    const dx = (ev.clientX - startClientX) / state.zoom;
-    const dy = (ev.clientY - startClientY) / state.zoom;
-    if (!moved && Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) > 3) {
-      moved = true;
-      callbacks.recordHistory();
-    }
-    if (!moved) return;
+  const applyPositions = () => {
+    // Account for infinite canvas edge auto-pan delta so node stays glued to cursor!
+    const dx = (lastClientX - startClientX - (state.panX - startPanX)) / state.zoom;
+    const dy = (lastClientY - startClientY - (state.panY - startPanY)) / state.zoom;
 
     origins.forEach(({ node, x, y }) => {
-      const nextX = state.snapToGrid ? snapCoord(x + dx) : Math.max(0, Math.round(x + dx));
-      const nextY = state.snapToGrid ? snapCoord(y + dy) : Math.max(0, Math.round(y + dy));
+      const nextX = state.snapToGrid ? snapCoord(x + dx) : Math.round(x + dx);
+      const nextY = state.snapToGrid ? snapCoord(y + dy) : Math.round(y + dy);
       node.x = nextX;
       node.y = nextY;
       const el = document.querySelector<HTMLElement>(`[data-node-id="${node.id}"]`);
@@ -646,13 +919,91 @@ function startMultiNodeDrag(
     });
     callbacks.renderEdges();
     renderMinimap(state);
+
+    // Evaluate dropping an existing single node onto any wire (Split / Tap)!
+    if (isSingleWireInsertable) {
+      const worldPtr = clientToWorld(state, lastClientX, lastClientY);
+      wireDropFeedback = evaluateDropFeedback(state, primaryNode, {
+        pointerWorldX: worldPtr.x,
+        pointerWorldY: worldPtr.y,
+        allowAutoConnect: false,
+        altSuppress: altKey,
+        excludeNodeIds: dragIds,
+        getPortCoords: getPortWorldCoords
+      });
+      if (wireDropFeedback.wirePlan || wireDropFeedback.hoveredEdge || wireDropFeedback.targetGroup) {
+        renderDropFeedback(state, wireDropFeedback, geometryHelpers);
+        const hint = document.getElementById('canvasHintText');
+        if (hint && (wireDropFeedback.wirePlan || wireDropFeedback.mode === 'incompatible')) {
+          hint.textContent = wireDropFeedback.statusLabel;
+        }
+      } else {
+        clearDropFeedback();
+        updateCanvasHint(state);
+      }
+    }
+  };
+
+  const runAutoPan = () => {
+    if (!moved) {
+      autoPanRaf = requestAnimationFrame(runAutoPan);
+      return;
+    }
+    const vpRect = viewport.getBoundingClientRect();
+    const { vx, vy } = computeEdgeAutoPanDelta(vpRect, lastClientX, lastClientY);
+    if (vx !== 0 || vy !== 0) {
+      state.panX += vx;
+      state.panY += vy;
+      applyCanvasTransform(state, callbacks);
+      applyPositions();
+    }
+    autoPanRaf = requestAnimationFrame(runAutoPan);
+  };
+
+  function onMove(ev: PointerEvent): void {
+    lastClientX = ev.clientX;
+    lastClientY = ev.clientY;
+    altKey = ev.altKey;
+    if (!moved && Math.hypot(lastClientX - startClientX, lastClientY - startClientY) > 3) {
+      moved = true;
+      callbacks.recordHistory();
+      autoPanRaf = requestAnimationFrame(runAutoPan);
+    }
+    if (!moved) return;
+    applyPositions();
   }
 
   function onUp(): void {
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
+    if (autoPanRaf !== null) {
+      cancelAnimationFrame(autoPanRaf);
+      autoPanRaf = null;
+    }
+    const pendingPlan = wireDropFeedback?.wirePlan ?? null;
+    clearDropFeedback();
+    updateCanvasHint(state);
+
     if (moved) {
+      if (pendingPlan && isSingleWireInsertable) {
+        const spec = toSpecGraph(state);
+        const applied = spliceNodeOnEdge(spec, pendingPlan.edgeId, primaryNode, pendingPlan);
+        if (applied) {
+          state.nodes = spec.nodes;
+          state.edges = spec.edges;
+          syncActiveSubProgramBack(state);
+          syncActiveModuleToSolution(state);
+          callbacks.refreshAll({ rebuildPreview: true });
+          const msg =
+            applied.mode === 'split'
+              ? `✂ Split wire with '${primaryNode.name}'`
+              : `⑂ Tapped wire into '${primaryNode.name}.${applied.inPortId}'`;
+          showToast(msg);
+          callbacks.announceCanvasStatus(msg);
+          return;
+        }
+      }
       syncActiveSubProgramBack(state);
       syncActiveModuleToSolution(state);
     }
@@ -750,6 +1101,7 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
     const isDim = Boolean(trace && !isUp && !isDown && !isSel && !isErr && !isExec);
 
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('data-edge-id', edge.id);
     g.setAttribute(
       'class',
       `edge-group${isErr ? ' error' : ''}${isSel ? ' selected' : ''}${isExec ? ' exec-path' : ''}${isUp ? ' trace-up' : ''}${isDown ? ' trace-down' : ''}${isDim ? ' trace-dimmed' : ''}`
@@ -763,16 +1115,28 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
       hit.addEventListener('click', (e) => {
         e.stopPropagation();
         if (e.shiftKey) {
-          const worldRect = getRequiredEl('canvasWorld').getBoundingClientRect();
-          const wx = (e.clientX - worldRect.left) / state.zoom;
-          const wy = (e.clientY - worldRect.top) / state.zoom;
-          callbacks.spliceReroute(edge.id, wx, wy);
+          const w = clientToWorld(state, e.clientX, e.clientY);
+          callbacks.spliceReroute(edge.id, w.x, w.y);
           return;
         }
+        if (e.detail >= 2) return; // Let dblclick splice a Reroute cleanly without toggling selection
         state.selectedEdgeId = state.selectedEdgeId === edge.id ? null : edge.id;
+        lastEdgeSelectedAt = Date.now();
         state.selectedNodeIds.clear();
         callbacks.renderInspector();
         callbacks.renderNodes();
+      });
+      hit.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        const w = clientToWorld(state, e.clientX, e.clientY);
+        callbacks.spliceReroute(edge.id, w.x, w.y);
+      });
+      hit.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        state.selectedEdgeId = edge.id;
+        const w = clientToWorld(state, e.clientX, e.clientY);
+        callbacks.openEdgeContextMenu(e.clientX, e.clientY, edge.id, w);
       });
       g.appendChild(hit);
     }
@@ -811,6 +1175,12 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
       `;
       badge.addEventListener('click', (e) => {
         e.stopPropagation();
+        // Prevent the second click of a midpoint double-click from accidentally deleting the wire
+        if (e.detail >= 2 || Date.now() - lastEdgeSelectedAt < 320) {
+          const w = clientToWorld(state, e.clientX, e.clientY);
+          callbacks.spliceReroute(edge.id, w.x, w.y);
+          return;
+        }
         callbacks.deleteEdge(edge.id);
       });
       g.appendChild(badge);
@@ -1113,6 +1483,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     });
 
     card.addEventListener('pointerdown', (e) => {
+      if (e.button === 1 || isSpacePressed) return; // Allow Space+Drag or Middle-Click pan right through nodes!
       if (e.button === 2) return;
       if (e.target instanceof HTMLElement && (e.target.classList.contains('port-dot') || e.target.closest('button'))) {
         return;
@@ -1168,12 +1539,13 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
 
     card.querySelectorAll<HTMLElement>('.port-dot').forEach((dot) => {
       dot.addEventListener('pointerdown', (e) => {
+        if (e.button === 1 || isSpacePressed) return;
         e.stopPropagation();
         const portNode = dot.dataset.portNode;
         const portId = dot.dataset.portId;
         const portDir = dot.dataset.portDir as 'in' | 'out' | undefined;
         if (portNode && portId && portDir) {
-          handlePortClick(state, callbacks, portNode, portId, portDir);
+          handlePortPointerDown(e, state, callbacks, portNode, portId, portDir);
         }
       });
     });
@@ -1192,6 +1564,28 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
   const viewport = getRequiredEl('canvasViewport');
   const wirePreview = document.getElementById('wirePreview');
   const marqueeBox = getRequiredEl('marqueeBox');
+  const coordsChip = document.getElementById('canvasCoordsChip');
+
+  // Initialize full Palette & Solution Explorer pointer drag-and-drop with live preview & wire splitting
+  initPaletteAndExplorerDragDrop(state, callbacks, geometryHelpers);
+
+  // Space-to-Pan global modifier (standard Figma / Blender / Unreal infinite canvas ergonomics)
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || e.repeat) return;
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    if (['input', 'textarea', 'select', 'button'].includes(tag) || document.querySelector('dialog[open]')) return;
+    isSpacePressed = true;
+    viewport.classList.add('space-panning');
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code !== 'Space') return;
+    isSpacePressed = false;
+    viewport.classList.remove('space-panning');
+  });
+  window.addEventListener('blur', () => {
+    isSpacePressed = false;
+    viewport.classList.remove('space-panning');
+  });
 
   // Interactive Minimap click & drag camera panning
   const minimapCanvas = document.getElementById('canvasMinimap') as HTMLCanvasElement | null;
@@ -1232,6 +1626,32 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     startPanY: number;
   } | null = null;
 
+  const beginCanvasPan = (e: PointerEvent) => {
+    viewport.classList.add('panning');
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const ox = state.panX;
+    const oy = state.panY;
+
+    function onMove(ev: PointerEvent): void {
+      if (pinchState) return;
+      state.panX = ox + (ev.clientX - sx);
+      state.panY = oy + (ev.clientY - sy);
+      applyCanvasTransform(state, callbacks);
+    }
+
+    function onUp(): void {
+      viewport.classList.remove('panning');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    }
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
   viewport.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') {
       activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1250,16 +1670,22 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
       }
     }
 
+    // Middle-click or Space+Left-Click pans infinite canvas from ANYWHERE (even over nodes!)
+    if (e.button === 1 || (e.button === 0 && isSpacePressed)) {
+      e.preventDefault();
+      beginCanvasPan(e);
+      return;
+    }
+
     if (e.button === 2) return;
     if (e.target !== viewport && (e.target as HTMLElement).id !== 'canvasWorld') return;
     if (state.wiring) {
-      // Wire-to-empty-space Smart Node Picker!
-      const worldRect = getRequiredEl('canvasWorld').getBoundingClientRect();
-      const worldPos = {
-        x: Math.max(20, Math.round((e.clientX - worldRect.left) / state.zoom)),
-        y: Math.max(20, Math.round((e.clientY - worldRect.top) / state.zoom))
-      };
-      callbacks.openQuickWirePicker(e.clientX, e.clientY, worldPos);
+      // Wire-to-empty-space Smart Node Picker (infinite negative/positive coords supported!)
+      const world = clientToWorld(state, e.clientX, e.clientY);
+      callbacks.openQuickWirePicker(e.clientX, e.clientY, {
+        x: Math.round(world.x),
+        y: Math.round(world.y)
+      });
       return;
     }
 
@@ -1320,33 +1746,15 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     state.selectedEdgeId = null;
     callbacks.renderInspector();
     callbacks.renderNodes();
-
-    viewport.classList.add('panning');
-    const sx = e.clientX;
-    const sy = e.clientY;
-    const ox = state.panX;
-    const oy = state.panY;
-
-    function onMove(ev: PointerEvent): void {
-      if (pinchState) return;
-      state.panX = ox + (ev.clientX - sx);
-      state.panY = oy + (ev.clientY - sy);
-      applyCanvasTransform(state, callbacks);
-    }
-
-    function onUp(): void {
-      viewport.classList.remove('panning');
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-    }
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
+    beginCanvasPan(e);
   });
 
   viewport.addEventListener('pointermove', (e) => {
+    if (coordsChip) {
+      const w = clientToWorld(state, e.clientX, e.clientY);
+      coordsChip.textContent = `${Math.round(w.x)}, ${Math.round(w.y)}`;
+    }
+
     if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
       activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (activeTouches.size === 2 && pinchState) {
@@ -1355,7 +1763,7 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
         const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
         const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
         const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
-        const newZoom = Math.min(1.6, Math.max(0.18, pinchState.startZoom * (dist / pinchState.startDist)));
+        const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pinchState.startZoom * (dist / pinchState.startDist)));
         const scaleRatio = newZoom / pinchState.startZoom;
         state.zoom = newZoom;
         state.panX = midX - (pinchState.startMidX - pinchState.startPanX) * scaleRatio;
@@ -1366,9 +1774,20 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     }
 
     if (!state.wiring || !wirePreview) return;
-    const worldRect = getRequiredEl('canvasWorld').getBoundingClientRect();
-    const mx = (e.clientX - worldRect.left) / state.zoom;
-    const my = (e.clientY - worldRect.top) / state.zoom;
+    clearWireSnapHighlights();
+    const snapped = findSnappedPortTarget(state, e.clientX, e.clientY);
+    let mx: number;
+    let my: number;
+    if (snapped) {
+      mx = snapped.worldX;
+      my = snapped.worldY;
+      snapped.dotEl?.classList.add('drop-snap-target');
+      snapped.nodeEl?.classList.add('wire-body-target');
+    } else {
+      const world = clientToWorld(state, e.clientX, e.clientY);
+      mx = world.x;
+      my = world.y;
+    }
     const { startX, startY, dir } = state.wiring;
     const d =
       dir === 'out'
@@ -1398,7 +1817,7 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     (e) => {
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.1 : 0.9;
-      const newZoom = Math.min(1.6, Math.max(0.18, state.zoom * factor));
+      const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, state.zoom * factor));
       const rect = viewport.getBoundingClientRect();
       const cx = e.clientX - rect.left;
       const cy = e.clientY - rect.top;
@@ -1411,11 +1830,11 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
   );
 
   getRequiredEl('zoomInBtn').addEventListener('click', () => {
-    state.zoom = Math.min(1.6, +(state.zoom + 0.12).toFixed(2));
+    state.zoom = Math.min(MAX_ZOOM, +(state.zoom + 0.12).toFixed(2));
     applyCanvasTransform(state, callbacks);
   });
   getRequiredEl('zoomOutBtn').addEventListener('click', () => {
-    state.zoom = Math.max(0.18, +(state.zoom - 0.12).toFixed(2));
+    state.zoom = Math.max(MIN_ZOOM, +(state.zoom - 0.12).toFixed(2));
     applyCanvasTransform(state, callbacks);
   });
   getRequiredEl('zoomResetBtn').addEventListener('click', () => {

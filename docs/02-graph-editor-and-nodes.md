@@ -91,6 +91,31 @@ Every logic-bearing node (`computed`, `predicate`, `action`, `invariant`, `proof
 
 ---
 
+## Infinite Canvas, Drag & Drop, Wire Splitting & Auto-Connect
+
+- **Truly Infinite Canvas (`-∞ .. +∞`)**:
+  - Drag nodes freely into **negative left/top** and arbitrarily large positive coordinates with zero clipping of nodes or SVG wires.
+  - Synchronized dot grid pans and scales cleanly with zoom (`12%`–`200%`), anchored around a subtle `(0, 0)` origin crosshair and live world cursor readout (`X, Y`) in the top Canvas HUD.
+  - **Ergonomic Panning**: Pan from empty space, hold **`Space + Drag`** or **Middle-Click Drag** from anywhere (even over nodes or in Select mode), or drag any node/palette item/wire near a viewport border to trigger smooth **Edge Auto-Panning**.
+  - Press **`F`** to fit selected nodes (or the whole graph) into view, or **`0`** to reset to `(0, 0)` at `100%`.
+- **Palette & Solution Explorer Drag-and-Drop with Live Preview**:
+  - Drag any of the **39 Node Palette** items onto the canvas to see a live zoom-scaled **Node Card Ghost** (complete with typed ports and action status pill). Clicking a palette item still adds it immediately for single-pointer accessibility.
+  - Drag any **Module row from the Solution Explorer** onto the canvas to drop a pre-linked `module_ref` node referencing that module's primary export.
+  - Hold **`Alt`** while dragging to suppress wire-splitting and magnetic auto-connect for pure free placement, or press **`Esc`** to cancel.
+- **Dropping Into Wires (Split & Tap) + Existing-Node Insertion**:
+  - Drop a pass-through node (`computed`, `predicate`, `card`, `container`, `conditional`, `accordion`, `reroute`, etc.) onto any compatible wire to **✂ Split** it (`A → New → B`), with live emerald split highlight and dashed preview wires before release.
+  - Drop a sink node (`invariant`, `proof_rule`, `text`, `alert`, `effect`, etc.) onto a compatible wire to **⑂ Tap / Branch** the upstream signal while keeping the original wire intact.
+  - **Drag any existing single node on the canvas** directly onto a wire to splice or tap it with the exact same live preview!
+- **Magnetic Auto-Connect**:
+  - When dropping a node near compatible existing nodes, LeanUI highlights target ports and draws live dashed **⚡ Auto-Connect** preview wires (`fromPort→toPort`), wiring automatically on release (respecting single-input ports and natural left-to-right flow).
+- **Dual Drag-to-Wire / Click-to-Wire & Wire Context Menu**:
+  - Either **click** source port → target port OR **press-and-drag** directly from a port! Dragging magnetically snaps to compatible ports (or drops onto any compatible node body to auto-pick its best port), and releasing in empty space opens the **Smart Add & Auto-Wire** picker.
+  - **Double-click** (or `Shift+Click`) any wire to splice a `reroute` waypoint; **deleting a `reroute`** automatically heals the wire (`upstream → downstream`).
+  - **Right-click any wire** for the Wire Context Menu: **Insert Reroute Waypoint**, **⇄ Split into Wireless Portals**, **Insert Compatible Node**, or **Delete Wire**.
+  - Press **`Alt + Backspace`** (or right-click node → **Bypass & Heal Wires**) to remove a middle node while automatically reconnecting compatible upstream and downstream wires.
+
+---
+
 ## Automatic Layout, Wire Routing & Causal Trace
 
 - **5 Automatic Layout Algorithms** (topbar dropdown + **`Layout`** button):

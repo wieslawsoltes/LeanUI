@@ -59,8 +59,8 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
         const tpl = COMPONENT_TEMPLATES.find((t) => t.id === btn.dataset.insertTpl);
         if (!tpl) return;
         const vp = getRequiredEl('canvasViewport').getBoundingClientRect();
-        const anchorX = Math.max(40, Math.round((vp.width * 0.18 - state.panX) / state.zoom));
-        const anchorY = Math.max(40, Math.round((vp.height * 0.18 - state.panY) / state.zoom));
+        const anchorX = Math.round((vp.width * 0.18 - state.panX) / state.zoom);
+        const anchorY = Math.round((vp.height * 0.18 - state.panY) / state.zoom);
 
         callbacks.recordHistory();
         const inserted = instantiateTemplate(tpl, anchorX, anchorY, state.nodes);

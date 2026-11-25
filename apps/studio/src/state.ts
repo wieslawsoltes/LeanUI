@@ -8,6 +8,7 @@ import {
   getCollectionSchemas,
   getNodesByKind,
   type AlignmentKind,
+  type AutoConnectSuggestion,
   type Diagnostic,
   type GraphClipboard,
   type GraphEdge,
@@ -21,6 +22,7 @@ import {
   type RuntimeStateMap,
   type SolutionVerificationResult,
   type SpecGraph,
+  type WireInsertPlan,
   type WireRoutingMode
 } from '@leanui/core';
 import type { SolutionVerificationCache } from '@leanui/verifier';
@@ -229,8 +231,22 @@ export interface StudioCallbacks {
   enterSubProgram: (nodeId: string) => void;
   navigateBreadcrumb: (depthIndex: number) => void;
   openContextMenu: (clientX: number, clientY: number, targetNodeId?: string | null) => void;
+  openEdgeContextMenu: (clientX: number, clientY: number, edgeId: string, worldPos: { x: number; y: number }) => void;
   openQuickWirePicker: (clientX: number, clientY: number, worldPos: { x: number; y: number }) => void;
   spliceReroute: (edgeId: string, worldX: number, worldY: number) => void;
+  splitEdgeWithPortals: (edgeId: string, worldX: number, worldY: number) => void;
+  healBypassNode: (nodeId: string) => void;
+  connectPorts: (fromNode: string, fromPort: string, toNode: string, toPort: string) => boolean;
+  dropNodeFromPalette: (
+    kind: NodeKind,
+    worldPos: { x: number; y: number },
+    opts?: {
+      wirePlan?: WireInsertPlan | null;
+      autoConnects?: AutoConnectSuggestion[];
+      extraProps?: Partial<GraphNode>;
+    }
+  ) => void;
+  announceCanvasStatus: (message: string) => void;
   jumpToPortalPeer: (nodeId: string) => void;
   addNodeAt: (kind: NodeKind, worldPos?: { x: number; y: number }) => void;
   openModuleTab: (moduleId: string) => void;

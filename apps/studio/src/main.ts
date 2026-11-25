@@ -9,6 +9,7 @@ import './styles/ide-dock.css';
 import { generateSolutionLakefile } from '@leanui/codegen';
 import {
   PRESETS,
+  SINGLE_INPUT_PORTS,
   alignNodes,
   applyLayoutMode,
   cloneGraph,
@@ -21,20 +22,27 @@ import {
   escapeHtml,
   extractSelectionToSubProgram,
   findModuleInSolution,
+  findWireInsertPlan,
   getAllModules,
   getNodeById,
   getNodePorts,
+  healBypassNode as healBypassNodeOp,
   isPortCompatible,
   pasteClipboard as pasteClipboardOp,
   sanitizeIdent,
+  spliceNodeOnEdge,
   spliceRerouteOnEdge,
+  splitEdgeWithPortals as splitEdgeWithPortalsOp,
   uid,
   type AlignmentKind,
+  type AutoConnectSuggestion,
+  type GraphNode,
   type LayoutMode,
   type LeanUISolution,
   type NodeKind,
   type PresetKey,
-  type SpecGraph
+  type SpecGraph,
+  type WireInsertPlan
 } from '@leanui/core';
 import { verifyGraph, verifySolution } from '@leanui/verifier';
 import {
@@ -112,8 +120,14 @@ const callbacks: StudioCallbacks = {
   enterSubProgram,
   navigateBreadcrumb,
   openContextMenu,
+  openEdgeContextMenu,
   openQuickWirePicker,
   spliceReroute,
+  splitEdgeWithPortals,
+  healBypassNode,
+  connectPorts,
+  dropNodeFromPalette,
+  announceCanvasStatus,
   jumpToPortalPeer,
   addNodeAt,
   openModuleTab,
@@ -671,7 +685,19 @@ function setSelection(nodeIds: Iterable<string>): void {
 
 function deleteNode(nodeId: string): void {
   if (state.wiring && state.wiring.nodeId === nodeId) cancelWiring(state, callbacks);
+  const target = getNodeById(state.nodes, nodeId);
   pushHistory(state);
+  if (target?.kind === 'reroute') {
+    const spec = toSpecGraph(state);
+    const { healedCount } = healBypassNodeOp(spec, nodeId);
+    state.nodes = spec.nodes;
+    state.edges = spec.edges;
+    state.selectedNodeIds.delete(nodeId);
+    syncRuntimeStateSchema(state, false);
+    refreshAll({ rebuildPreview: true });
+    showToast(healedCount > 0 ? `Removed waypoint & healed ${healedCount} wire(s)` : 'Reroute waypoint deleted');
+    return;
+  }
   state.nodes = state.nodes.filter((n) => n.id !== nodeId);
   state.edges = state.edges.filter((e) => e.fromNode !== nodeId && e.toNode !== nodeId);
   state.selectedNodeIds.delete(nodeId);
@@ -685,6 +711,21 @@ function deleteSelection(): void {
   const ids = new Set(state.selectedNodeIds);
   if (state.wiring && ids.has(state.wiring.nodeId)) cancelWiring(state, callbacks);
   pushHistory(state);
+  if (ids.size === 1) {
+    const singleId = [...ids][0];
+    const target = getNodeById(state.nodes, singleId);
+    if (target?.kind === 'reroute') {
+      const spec = toSpecGraph(state);
+      const { healedCount } = healBypassNodeOp(spec, singleId);
+      state.nodes = spec.nodes;
+      state.edges = spec.edges;
+      state.selectedNodeIds.clear();
+      syncRuntimeStateSchema(state, false);
+      refreshAll({ rebuildPreview: true });
+      showToast(healedCount > 0 ? `Removed waypoint & healed ${healedCount} wire(s)` : 'Reroute waypoint deleted');
+      return;
+    }
+  }
   state.nodes = state.nodes.filter((n) => !ids.has(n.id));
   state.edges = state.edges.filter((e) => !ids.has(e.fromNode) && !ids.has(e.toNode));
   state.selectedNodeIds.clear();
@@ -707,7 +748,86 @@ function spliceReroute(edgeId: string, worldX: number, worldY: number): void {
     state.selectedNodeIds = new Set([rer.id]);
     refreshAll({ rebuildPreview: false });
     showToast('Inserted Reroute waypoint on wire');
+    announceCanvasStatus('Inserted Reroute waypoint on wire');
   }
+}
+
+function splitEdgeWithPortals(edgeId: string, worldX: number, worldY: number): void {
+  pushHistory(state);
+  const spec = toSpecGraph(state);
+  const res = splitEdgeWithPortalsOp(spec, edgeId, worldX, worldY);
+  if (res) {
+    state.nodes = spec.nodes;
+    state.edges = spec.edges;
+    state.selectedNodeIds = new Set([res.sendNode.id, res.recvNode.id]);
+    state.selectedEdgeId = null;
+    refreshAll({ rebuildPreview: true });
+    const msg = `Split wire into wireless Portal pair (#${res.sendNode.channel})`;
+    showToast(msg);
+    announceCanvasStatus(msg);
+  }
+}
+
+function healBypassNode(nodeId: string): void {
+  const node = getNodeById(state.nodes, nodeId);
+  if (!node) return;
+  if (state.wiring && state.wiring.nodeId === nodeId) cancelWiring(state, callbacks);
+  pushHistory(state);
+  const spec = toSpecGraph(state);
+  const { healedCount } = healBypassNodeOp(spec, nodeId);
+  state.nodes = spec.nodes;
+  state.edges = spec.edges;
+  state.selectedNodeIds.delete(nodeId);
+  syncRuntimeStateSchema(state, false);
+  refreshAll({ rebuildPreview: true });
+  const msg =
+    healedCount > 0
+      ? `Bypassed '${node.name}' and healed ${healedCount} wire(s)`
+      : `Removed '${node.name}' (no compatible pass-through wires to heal)`;
+  showToast(msg);
+  announceCanvasStatus(msg);
+}
+
+function connectPorts(fromNode: string, fromPort: string, toNode: string, toPort: string): boolean {
+  if (fromNode === toNode) {
+    showToast('Cannot connect a node to itself');
+    return false;
+  }
+  const exists = state.edges.some(
+    (e) => e.fromNode === fromNode && e.fromPort === fromPort && e.toNode === toNode && e.toPort === toPort
+  );
+  if (exists) {
+    showToast('Connection already exists');
+    return false;
+  }
+  pushHistory(state);
+  if (SINGLE_INPUT_PORTS.has(toPort)) {
+    state.edges = state.edges.filter((e) => !(e.toNode === toNode && e.toPort === toPort));
+  }
+  if (fromPort === 'onClick') {
+    state.edges = state.edges.filter((e) => !(e.fromNode === fromNode && e.fromPort === 'onClick'));
+  }
+  state.edges.push({
+    id: uid('edge'),
+    fromNode,
+    fromPort,
+    toNode,
+    toPort
+  });
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  refreshAll({ rebuildPreview: true });
+  announceCanvasStatus(`Connected ${fromPort} to ${toPort}`);
+  return true;
+}
+
+function announceCanvasStatus(message: string): void {
+  const region = document.getElementById('canvasAriaLive');
+  if (!region) return;
+  region.textContent = '';
+  requestAnimationFrame(() => {
+    region.textContent = message;
+  });
 }
 
 function jumpToPortalPeer(nodeId: string): void {
@@ -879,12 +999,12 @@ function addNodeAt(kind: NodeKind, worldPos?: { x: number; y: number }): void {
   let x: number;
   let y: number;
   if (worldPos) {
-    x = Math.max(20, Math.round(worldPos.x));
-    y = Math.max(20, Math.round(worldPos.y));
+    x = Math.round(worldPos.x);
+    y = Math.round(worldPos.y);
   } else {
     const viewport = getRequiredEl('canvasViewport').getBoundingClientRect();
-    x = Math.max(20, Math.round((viewport.width * 0.42 - state.panX) / state.zoom + (Math.random() * 50 - 25)));
-    y = Math.max(20, Math.round((viewport.height * 0.35 - state.panY) / state.zoom + (Math.random() * 50 - 25)));
+    x = Math.round((viewport.width * 0.42 - state.panX) / state.zoom + (Math.random() * 50 - 25));
+    y = Math.round((viewport.height * 0.35 - state.panY) / state.zoom + (Math.random() * 50 - 25));
   }
 
   const newNode = createDefaultNode(kind, count, x, y);
@@ -894,6 +1014,162 @@ function addNodeAt(kind: NodeKind, worldPos?: { x: number; y: number }): void {
   syncRuntimeStateSchema(state, false);
   refreshAll({ rebuildPreview: true });
   showToast(`Added ${kind} node '${newNode.name}'`);
+  announceCanvasStatus(`Added ${kind} node ${newNode.name}`);
+}
+
+function dropNodeFromPalette(
+  kind: NodeKind,
+  worldPos: { x: number; y: number },
+  opts?: {
+    wirePlan?: WireInsertPlan | null;
+    autoConnects?: AutoConnectSuggestion[];
+    extraProps?: Partial<GraphNode>;
+  }
+): void {
+  pushHistory(state);
+  const count = state.nodes.filter((n) => n.kind === kind).length + 1;
+  const newNode = Object.assign(
+    createDefaultNode(kind, count, Math.round(worldPos.x), Math.round(worldPos.y)),
+    opts?.extraProps || {}
+  );
+
+  let feedbackMsg = `Placed ${kind} '${newNode.name}'`;
+
+  if (opts?.wirePlan) {
+    const spec = toSpecGraph(state);
+    const applied = spliceNodeOnEdge(spec, opts.wirePlan.edgeId, newNode, opts.wirePlan);
+    state.nodes = spec.nodes;
+    state.edges = spec.edges;
+    if (applied) {
+      feedbackMsg =
+        applied.mode === 'split'
+          ? `✂ Split wire with ${kind} '${newNode.name}'`
+          : `⑂ Tapped wire into ${kind} '${newNode.name}.${applied.inPortId}'`;
+    }
+  } else {
+    state.nodes.push(newNode);
+    const connects = opts?.autoConnects ?? [];
+    let wiredCount = 0;
+    for (const s of connects) {
+      const fromNode = s.direction === 'incoming' ? s.existingNodeId : newNode.id;
+      const fromPort = s.direction === 'incoming' ? s.existingPortId : s.candidatePortId;
+      const toNode = s.direction === 'incoming' ? newNode.id : s.existingNodeId;
+      const toPort = s.direction === 'incoming' ? s.candidatePortId : s.existingPortId;
+      if (SINGLE_INPUT_PORTS.has(toPort)) {
+        state.edges = state.edges.filter((e) => !(e.toNode === toNode && e.toPort === toPort));
+      }
+      if (fromPort === 'onClick') {
+        state.edges = state.edges.filter((e) => !(e.fromNode === fromNode && e.fromPort === 'onClick'));
+      }
+      const dup = state.edges.some(
+        (e) => e.fromNode === fromNode && e.fromPort === fromPort && e.toNode === toNode && e.toPort === toPort
+      );
+      if (!dup && fromNode !== toNode) {
+        state.edges.push({ id: uid('edge'), fromNode, fromPort, toNode, toPort });
+        wiredCount++;
+      }
+    }
+    if (wiredCount > 0) {
+      feedbackMsg = `⚡ Dropped & auto-connected '${newNode.name}' (${wiredCount} wire${wiredCount > 1 ? 's' : ''})`;
+    }
+  }
+
+  state.selectedNodeIds = new Set([newNode.id]);
+  state.selectedEdgeId = null;
+  syncRuntimeStateSchema(state, false);
+  refreshAll({ rebuildPreview: true });
+  showToast(feedbackMsg);
+  announceCanvasStatus(feedbackMsg);
+}
+
+/** Dedicated right-click Wire Context Menu: Reroute, Insert Compatible Node, Split to Portals, Delete. */
+function openEdgeContextMenu(
+  clientX: number,
+  clientY: number,
+  edgeId: string,
+  worldPos: { x: number; y: number }
+): void {
+  const edge = state.edges.find((e) => e.id === edgeId);
+  if (!edge) return;
+  const menu = getRequiredEl('canvasContextMenu');
+  const fromNode = getNodeById(state.nodes, edge.fromNode);
+  const toNode = getNodeById(state.nodes, edge.toNode);
+
+  const insertKinds: Array<[NodeKind, string]> = [
+    ['computed', 'Computed Transform'],
+    ['predicate', 'Predicate Guard'],
+    ['conditional', 'Conditional Wrapper'],
+    ['card', 'Card Surface'],
+    ['container', 'Container Wrapper'],
+    ['accordion', 'Accordion Wrapper'],
+    ['invariant', 'Invariant (Tap)'],
+    ['proof_rule', 'Proof Rule (Tap)'],
+    ['text', 'Text View (Tap)'],
+    ['alert', 'Alert Banner (Tap)'],
+    ['effect', 'Effect (Tap)']
+  ];
+
+  const compatibleButtons: string[] = [];
+  for (const [k, label] of insertKinds) {
+    const sample = createDefaultNode(k, 1, 0, 0);
+    const plan = findWireInsertPlan(state, edge, sample);
+    if (plan) {
+      const icon = plan.mode === 'split' ? '✂' : '⑂';
+      compatibleButtons.push(
+        `<button type="button" class="ctx-item" data-edge-insert="${k}">${icon} Insert ${escapeHtml(label)}</button>`
+      );
+    }
+  }
+
+  menu.innerHTML = [
+    `<div class="ctx-heading">Wire: ${escapeHtml(fromNode?.name || '?')}.${escapeHtml(edge.fromPort)} → ${escapeHtml(toNode?.name || '?')}.${escapeHtml(edge.toPort)}</div>`,
+    `<button type="button" class="ctx-item accent" data-edge-act="reroute">• Insert Reroute Waypoint <span class="ctx-kbd">DblClick</span></button>`,
+    `<button type="button" class="ctx-item accent" data-edge-act="portals">⇄ Split into Wireless Portals</button>`,
+    ...(compatibleButtons.length
+      ? [`<div class="ctx-sep"></div>`, `<div class="ctx-heading">Insert Compatible Node</div>`, ...compatibleButtons.slice(0, 7)]
+      : []),
+    `<div class="ctx-sep"></div>`,
+    `<button type="button" class="ctx-item danger" data-edge-act="delete">✕ Delete Wire <span class="ctx-kbd">Del</span></button>`
+  ].join('');
+
+  const closePopover = () => {
+    try {
+      if (menu.matches(':popover-open')) menu.hidePopover();
+    } catch {
+      menu.style.display = 'none';
+    }
+  };
+
+  menu.querySelectorAll<HTMLButtonElement>('[data-edge-act]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      closePopover();
+      const act = btn.dataset.edgeAct;
+      if (act === 'reroute') spliceReroute(edgeId, worldPos.x, worldPos.y);
+      else if (act === 'portals') splitEdgeWithPortals(edgeId, worldPos.x, worldPos.y);
+      else if (act === 'delete') deleteEdge(edgeId);
+    });
+  });
+
+  menu.querySelectorAll<HTMLButtonElement>('[data-edge-insert]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      closePopover();
+      const kind = btn.dataset.edgeInsert as NodeKind;
+      const sample = createDefaultNode(kind, 1, 0, 0);
+      const plan = findWireInsertPlan(state, edge, sample);
+      if (plan) {
+        dropNodeFromPalette(kind, { x: worldPos.x - 112, y: worldPos.y - 64 }, { wirePlan: plan });
+      }
+    });
+  });
+
+  try {
+    menu.showPopover();
+  } catch {
+    menu.style.display = 'block';
+  }
+  const rect = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - rect.width - 8, clientX))}px`;
+  menu.style.top = `${Math.max(8, Math.min(window.innerHeight - rect.height - 8, clientY))}px`;
 }
 
 /** Smart Wire-to-Space Picker: shows compatible nodes for the active wire and auto-connects on click. */
@@ -1054,6 +1330,9 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
   });
   if (hasSel) {
     items.push(`<div class="ctx-sep"></div>`);
+    if (targetNode && state.selectedNodeIds.size === 1) {
+      items.push(`<button type="button" class="ctx-item" data-ctx="bypass">⤨ Bypass &amp; Heal Wires <span class="ctx-kbd">⌥⌫</span></button>`);
+    }
     items.push(`<button type="button" class="ctx-item danger" data-ctx="del">Delete Selected</button>`);
   }
 
@@ -1105,6 +1384,9 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
           break;
         case 'selAll':
           setSelection(state.nodes.map((n) => n.id));
+          break;
+        case 'bypass':
+          if (targetNode) healBypassNode(targetNode.id);
           break;
         case 'del':
           deleteSelection();
@@ -1587,8 +1869,24 @@ function bootstrap(): void {
     if (e.key === 'Escape') {
       if (state.wiring) cancelWiring(state, callbacks);
       else if (state.selectedNodeIds.size > 0) setSelection([]);
+    } else if ((e.key === 'f' || e.key === 'F') && !mod && !e.altKey) {
+      e.preventDefault();
+      fitGraphToView(state, callbacks.renderEdges, callbacks, {
+        selectedOnly: state.selectedNodeIds.size > 0
+      });
+    } else if (e.key === '0' && !mod && !e.altKey) {
+      e.preventDefault();
+      state.zoom = 1;
+      state.panX = 40;
+      state.panY = 40;
+      applyCanvasTransform(state, callbacks);
+      showToast('Reset canvas view to origin (0, 0) at 100%');
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
-      if (state.selectedEdgeId) {
+      if (e.altKey && state.selectedNodeIds.size === 1) {
+        e.preventDefault();
+        const primary = getPrimarySelectedNodeId(state);
+        if (primary) healBypassNode(primary);
+      } else if (state.selectedEdgeId) {
         e.preventDefault();
         deleteEdge(state.selectedEdgeId);
       } else if (state.selectedNodeIds.size > 0) {

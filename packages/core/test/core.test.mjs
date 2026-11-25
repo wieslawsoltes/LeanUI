@@ -11,29 +11,37 @@ import {
   computeInitialStateMap,
   computeWcagContrastX10,
   copySelection,
+  createDefaultNode,
   createDefaultSolution,
   createGroupForSelection,
   createNewModule,
   createNewProject,
+  distanceToWirePath,
   distributeNodes,
   duplicateSelection,
   evaluateFullEnv,
   exprToLogicGraph,
   extractModuleExports,
   extractSelectionToSubProgram,
+  findBestAutoConnect,
+  findWireInsertPlan,
   flattenSolutionTree,
   generateLargeScaleSolution,
   getAllModules,
   getCollectionSchemas,
   getNodePorts,
   getResourceMissingLocales,
+  healBypassNode,
   instantiateTemplate,
   isPortCompatible,
   logicGraphToExpr,
   pasteClipboard,
   resolveEffectiveSource,
   resolveResourceValue,
-  spliceRerouteOnEdge
+  snapCoord,
+  spliceNodeOnEdge,
+  spliceRerouteOnEdge,
+  splitEdgeWithPortals
 } from '../dist/index.js';
 
 test('ExprEngine parses, evaluates, typechecks, and transpiles to Lean 4', () => {
@@ -283,4 +291,92 @@ test('Design system WCAG contrast, i18n resources, 4 auto-layout algorithms & ca
   assert.ok(trace.downstreamNodeIds.has('pred_at_max'));
   assert.ok(trace.downstreamNodeIds.has('vw_stat'));
   assert.ok(trace.upstreamNodeIds.has('act_boost'));
+});
+
+test('Infinite negative coordinates work in snapCoord, paste, group, and spliceReroute', () => {
+  assert.equal(snapCoord(-43, 20), -40);
+  assert.equal(snapCoord(-1200, 20), -1200);
+  assert.equal(Object.is(snapCoord(-4, 20), 0), true);
+
+  const g = structuredClone(PRESETS.counter);
+  const st = g.nodes.find((n) => n.id === 'st_count');
+  st.x = -640;
+  st.y = -480;
+
+  const clip = copySelection(g, new Set(['st_count']));
+  const pasted = pasteClipboard(g.nodes, clip, -100, -100);
+  assert.equal(pasted.nodes[0].x, -740);
+  assert.equal(pasted.nodes[0].y, -580);
+
+  const grp = createGroupForSelection(g.nodes, new Set(['st_count']), 'NegGroup');
+  assert.ok(grp && grp.x < -640 && grp.y < -480);
+
+  const textEdge = g.edges.find((e) => e.toNode === 'vw_count' && e.toPort === 'text');
+  const reroute = spliceRerouteOnEdge(g, textEdge.id, -320, -220);
+  assert.ok(reroute && reroute.x < -300 && reroute.y < -200);
+  assert.equal(reroute.portType, 'Nat');
+});
+
+test('Wire insertion supports pass-through split, signal tap, portal split, and bypass-heal', () => {
+  // 1. Pass-through SPLIT: inserting a Computed node onto State.val -> Text.text wire
+  const g1 = structuredClone(PRESETS.counter);
+  const stToText = g1.edges.find((e) => e.fromNode === 'st_count' && e.toNode === 'vw_count' && e.toPort === 'text');
+  assert.ok(stToText);
+  const comp = createDefaultNode('computed', 1, 300, 120);
+  const planSplit = findWireInsertPlan(g1, stToText, comp);
+  assert.ok(planSplit);
+  assert.equal(planSplit.mode, 'split');
+  assert.equal(planSplit.inPortId, 'in');
+  assert.equal(planSplit.outPortId, 'out');
+  spliceNodeOnEdge(g1, stToText.id, comp, planSplit);
+  assert.ok(!g1.edges.some((e) => e.id === stToText.id), 'Original edge replaced');
+  assert.ok(g1.edges.some((e) => e.fromNode === 'st_count' && e.toNode === comp.id && e.toPort === 'in'));
+  assert.ok(g1.edges.some((e) => e.fromNode === comp.id && e.fromPort === 'out' && e.toNode === 'vw_count' && e.toPort === 'text'));
+
+  // 2. Bypass & Heal restores direct st_count -> vw_count edge
+  const { healedCount } = healBypassNode(g1, comp.id);
+  assert.equal(healedCount, 1);
+  assert.ok(!g1.nodes.some((n) => n.id === comp.id));
+  assert.ok(g1.edges.some((e) => e.fromNode === 'st_count' && e.toNode === 'vw_count' && e.toPort === 'text'));
+
+  // 3. View wrapping SPLIT: dropping a Conditional or Card onto Container.children -> Text.parent
+  const parentEdge = g1.edges.find((e) => e.fromPort === 'children' && e.toPort === 'parent');
+  assert.ok(parentEdge);
+  const card = createDefaultNode('card', 1, 500, 200);
+  const wrapPlan = findWireInsertPlan(g1, parentEdge, card);
+  assert.ok(wrapPlan && wrapPlan.mode === 'split' && wrapPlan.inPortId === 'parent' && wrapPlan.outPortId === 'children');
+
+  // 4. Signal TAP: dropping an Invariant sink onto State.val -> Text.text preserves original edge & branches
+  const stEdgeNow = g1.edges.find((e) => e.fromNode === 'st_count' && e.toNode === 'vw_count' && e.toPort === 'text');
+  const inv = createDefaultNode('invariant', 9, 320, 40);
+  const tapPlan = findWireInsertPlan(g1, stEdgeNow, inv);
+  assert.ok(tapPlan && tapPlan.mode === 'tap' && tapPlan.inPortId === 'check');
+  spliceNodeOnEdge(g1, stEdgeNow.id, inv, tapPlan);
+  assert.ok(g1.edges.some((e) => e.id === stEdgeNow.id), 'Original wire preserved on tap');
+  assert.ok(g1.edges.some((e) => e.fromNode === 'st_count' && e.toNode === inv.id && e.toPort === 'check'));
+
+  // 5. Split wire into Wireless Portal Pair
+  const portals = splitEdgeWithPortals(g1, stEdgeNow.id, 300, 200);
+  assert.ok(portals);
+  assert.equal(portals.sendNode.channel, portals.recvNode.channel);
+  assert.ok(g1.edges.some((e) => e.fromNode === 'st_count' && e.toNode === portals.sendNode.id));
+  assert.ok(g1.edges.some((e) => e.fromNode === portals.recvNode.id && e.toNode === 'vw_count'));
+});
+
+test('Magnetic auto-connect and wire curve hit-testing find accurate matches', () => {
+  const g = structuredClone(PRESETS.counter);
+  const st = g.nodes.find((n) => n.id === 'st_count');
+  const inv = createDefaultNode('invariant', 5, st.x + 230, st.y - 120);
+  const suggestions = findBestAutoConnect(g, inv);
+  assert.ok(suggestions.length >= 1);
+  assert.equal(suggestions[0].fromNodeId, 'st_count');
+  assert.equal(suggestions[0].toPortId, 'check');
+
+  // Wire curve distance tests across all 3 routing modes
+  const dStraight = distanceToWirePath(50, 50, 0, 0, 100, 100, 'straight');
+  assert.ok(dStraight.distance < 0.01);
+  const dBezier = distanceToWirePath(100, 50, 0, 0, 200, 100, 'bezier');
+  assert.ok(dBezier.distance < 2);
+  const dOrtho = distanceToWirePath(100, 50, 0, 0, 200, 100, 'orthogonal');
+  assert.ok(dOrtho.distance < 0.01);
 });

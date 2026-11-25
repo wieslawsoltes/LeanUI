@@ -207,8 +207,9 @@
               <div class="canvas-hud-top">
                 <div class="hud-chip hud-hint-chip" id="canvasHintChip">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-                  <span id="canvasHintText">Double-click logic/subprogram · Shift+Click wire for Reroute</span>
+                  <span id="canvasHintText">Drag nodes from Palette onto canvas or wires · Space+Drag pan · Double-click wire to split</span>
                 </div>
+                <div class="hud-chip coords-chip" id="canvasCoordsChip" title="Infinite Canvas cursor coordinates (world X, Y)">0, 0</div>
                 <div class="hud-chip perf-chip" id="canvasPerfChip" title="Frustum culling & Zoom Level-of-Detail telemetry">0/0 nodes · LOD 2</div>
                 <div class="hud-chip trace-chip" id="canvasTraceChip" hidden>Trace: 0↑ · 0↓</div>
               </div>
@@ -239,11 +240,14 @@
               </div>
 
               <div class="marquee-box" id="marqueeBox" hidden></div>
+              <div class="sr-only" id="canvasAriaLive" aria-live="polite"></div>
 
               <div class="canvas-world" id="canvasWorld" data-lod="2">
+                <div class="canvas-origin" aria-hidden="true"><span>0,0</span></div>
                 <div class="groups-layer" id="groupsLayer"></div>
                 <svg class="edges-svg" id="edgesSvg">
                   <g id="edgesLayer"></g>
+                  <g id="dropPreviewLayer"></g>
                   <path id="wirePreview" class="wire-preview" d="" style="display:none;"></path>
                 </svg>
                 <div class="nodes-layer" id="nodesLayer"></div>
@@ -342,6 +346,7 @@
             <span class="section-title">Node Palette (39 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
+          <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
 
           <div class="palette-group">
             <div class="palette-group-label">ViewModel &amp; Formal Proofs (Lean 4)</div>
