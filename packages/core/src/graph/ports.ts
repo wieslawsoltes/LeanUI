@@ -6,6 +6,37 @@ export function getInputLeanType(inputType: InputType | string): LeanType {
   return 'String';
 }
 
+const STYLE_IN: PortDefinition = {
+  id: 'style',
+  label: 'style : Style',
+  portType: 'Style',
+  accepts: ['Style'],
+  color: '#e879f9'
+};
+
+const RESOURCE_IN: PortDefinition = {
+  id: 'res',
+  label: 'res : Resource',
+  portType: 'Resource',
+  accepts: ['Resource'],
+  color: '#2dd4bf'
+};
+
+const PARENT_IN: PortDefinition = {
+  id: 'parent',
+  label: 'parent',
+  portType: 'VNode',
+  accepts: ['VNode'],
+  color: '#06b6d4'
+};
+
+const CHILDREN_OUT: PortDefinition = {
+  id: 'children',
+  label: 'children',
+  portType: 'VNode',
+  color: '#06b6d4'
+};
+
 export function getNodePorts(node: GraphNode): NodePorts {
   switch (node.kind) {
     /* ViewModel Layer */
@@ -69,6 +100,19 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: []
       };
+    case 'proof_rule':
+      return {
+        inputs: [
+          {
+            id: 'subject',
+            label: 'subject',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'VNode', 'Style', 'Resource'],
+            color: '#10b981'
+          }
+        ],
+        outputs: [{ id: 'proved', label: '⊢ Prop', portType: 'Bool', color: '#10b981' }]
+      };
     case 'effect':
       return {
         inputs: [{ id: 'run', label: 'run', portType: 'Effect', accepts: ['Effect'], color: '#f97316' }],
@@ -94,6 +138,18 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ]
       };
 
+    /* Design System & Resource Layer (Formally Verified) */
+    case 'style':
+      return {
+        inputs: [],
+        outputs: [{ id: 'style', label: `style : Style`, portType: 'Style', color: '#e879f9' }]
+      };
+    case 'resource':
+      return {
+        inputs: [],
+        outputs: [{ id: 'res', label: `res : Resource`, portType: 'Resource', color: '#2dd4bf' }]
+      };
+
     /* Organization & Routing Layer */
     case 'group':
       return { inputs: [], outputs: [] };
@@ -105,7 +161,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'in',
             label: 'in',
             portType: pt,
-            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'Event', 'VNode', 'AnyValue'],
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'Event', 'VNode', 'Style', 'Resource', 'AnyValue'],
             color: '#94a3b8'
           }
         ],
@@ -134,21 +190,41 @@ export function getNodePorts(node: GraphNode): NodePorts {
     /* View Layer */
     case 'container':
       return {
-        inputs: [{ id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' }],
-        outputs: [{ id: 'children', label: 'children', portType: 'VNode', color: '#06b6d4' }]
+        inputs: [PARENT_IN, STYLE_IN],
+        outputs: [CHILDREN_OUT]
+      };
+    case 'card':
+      return {
+        inputs: [PARENT_IN, STYLE_IN],
+        outputs: [CHILDREN_OUT]
+      };
+    case 'modal':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'open', label: 'open : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ec4899' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [CHILDREN_OUT, { id: 'onClose', label: 'onClose', portType: 'Event', color: '#f59e0b' }]
+      };
+    case 'accordion':
+      return {
+        inputs: [PARENT_IN, STYLE_IN],
+        outputs: [CHILDREN_OUT]
       };
     case 'conditional':
       return {
         inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
+          PARENT_IN,
           { id: 'when', label: 'when : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ec4899' }
         ],
-        outputs: [{ id: 'children', label: 'children', portType: 'VNode', color: '#06b6d4' }]
+        outputs: [CHILDREN_OUT]
       };
     case 'tabs':
       return {
         inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
+          PARENT_IN,
           { id: 'active', label: 'active : Nat', portType: 'Nat', accepts: ['Nat', 'Int'], color: '#3b82f6' }
         ],
         outputs: [{ id: 'children', label: 'panels', portType: 'VNode', color: '#06b6d4' }]
@@ -156,14 +232,35 @@ export function getNodePorts(node: GraphNode): NodePorts {
     case 'text':
       return {
         inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
+          PARENT_IN,
           {
             id: 'text',
             label: 'text : Show',
             portType: 'Display',
             accepts: ['Nat', 'Int', 'String', 'Bool'],
             color: '#38bdf8'
-          }
+          },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: []
+      };
+    case 'stat':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'value', label: 'value : Show', portType: 'Display', accepts: ['Nat', 'Int', 'String', 'Bool'], color: '#38bdf8' },
+          STYLE_IN
+        ],
+        outputs: []
+      };
+    case 'image':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'src', label: 'src : String', portType: 'String', accepts: ['String'], color: '#38bdf8' },
+          RESOURCE_IN,
+          STYLE_IN
         ],
         outputs: []
       };
@@ -171,49 +268,48 @@ export function getNodePorts(node: GraphNode): NodePorts {
       const expectedT = getInputLeanType(node.inputType);
       const accepts: PortType[] = node.inputType === 'number' || node.inputType === 'range' ? ['Nat', 'Int'] : [expectedT];
       return {
-        inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
-          { id: 'value', label: `value : ${expectedT}`, portType: expectedT, accepts, color: '#3b82f6' }
-        ],
+        inputs: [PARENT_IN, { id: 'value', label: `value : ${expectedT}`, portType: expectedT, accepts, color: '#3b82f6' }],
         outputs: []
       };
     }
-    case 'textarea':
+    case 'slider':
       return {
         inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
-          { id: 'value', label: 'value : String', portType: 'String', accepts: ['String'], color: '#3b82f6' }
+          PARENT_IN,
+          { id: 'value', label: 'value : Nat', portType: 'Nat', accepts: ['Nat', 'Int'], color: '#3b82f6' },
+          STYLE_IN
         ],
+        outputs: []
+      };
+    case 'textarea':
+      return {
+        inputs: [PARENT_IN, { id: 'value', label: 'value : String', portType: 'String', accepts: ['String'], color: '#3b82f6' }],
         outputs: []
       };
     case 'select':
       return {
-        inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
-          { id: 'value', label: 'value : String', portType: 'String', accepts: ['String'], color: '#3b82f6' }
-        ],
+        inputs: [PARENT_IN, { id: 'value', label: 'value : String', portType: 'String', accepts: ['String'], color: '#3b82f6' }],
         outputs: []
       };
     case 'toggle':
       return {
-        inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
-          { id: 'checked', label: 'checked : Bool', portType: 'Bool', accepts: ['Bool'], color: '#3b82f6' }
-        ],
+        inputs: [PARENT_IN, { id: 'checked', label: 'checked : Bool', portType: 'Bool', accepts: ['Bool'], color: '#3b82f6' }],
         outputs: []
       };
     case 'button':
       return {
         inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
-          { id: 'disabled', label: 'disabled : Bool', portType: 'Bool', accepts: ['Bool'], color: '#8b5cf6' }
+          PARENT_IN,
+          { id: 'disabled', label: 'disabled : Bool', portType: 'Bool', accepts: ['Bool'], color: '#8b5cf6' },
+          STYLE_IN,
+          RESOURCE_IN
         ],
         outputs: [{ id: 'onClick', label: 'onClick', portType: 'Event', color: '#f59e0b' }]
       };
     case 'progress':
       return {
         inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
+          PARENT_IN,
           { id: 'value', label: 'value : Nat', portType: 'Nat', accepts: ['Nat', 'Int'], color: '#3b82f6' },
           { id: 'max', label: 'max : Nat', portType: 'Nat', accepts: ['Nat', 'Int'], color: '#8b5cf6' }
         ],
@@ -222,7 +318,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
     case 'alert':
       return {
         inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
+          PARENT_IN,
           { id: 'visible', label: 'visible : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ec4899' },
           {
             id: 'text',
@@ -230,24 +326,20 @@ export function getNodePorts(node: GraphNode): NodePorts {
             portType: 'Display',
             accepts: ['Nat', 'Int', 'String', 'Bool'],
             color: '#38bdf8'
-          }
+          },
+          STYLE_IN,
+          RESOURCE_IN
         ],
         outputs: []
       };
     case 'list':
       return {
-        inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
-          { id: 'items', label: 'items : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' }
-        ],
+        inputs: [PARENT_IN, { id: 'items', label: 'items : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' }],
         outputs: [{ id: 'onAction', label: 'onAction', portType: 'Event', color: '#f59e0b' }]
       };
     case 'table':
       return {
-        inputs: [
-          { id: 'parent', label: 'parent', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
-          { id: 'rows', label: 'rows : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' }
-        ],
+        inputs: [PARENT_IN, { id: 'rows', label: 'rows : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' }],
         outputs: [{ id: 'onAction', label: 'onAction', portType: 'Event', color: '#f59e0b' }]
       };
   }

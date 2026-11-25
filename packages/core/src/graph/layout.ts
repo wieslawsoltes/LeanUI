@@ -1,39 +1,278 @@
-import type { GraphNode } from '../types.js';
-import { getNodesByKind } from './queries.js';
+import type { GraphEdge, GraphNode, GroupNode, LayoutMode } from '../types.js';
+import { NODE_CARD_HEIGHT, NODE_CARD_WIDTH, getNodesInsideGroup } from './operations.js';
+import { CONTAINER_VIEW_KINDS, getNodesByKind, getRootViews, getViewChildren } from './queries.js';
 
-export function applyAutoLayout(nodes: GraphNode[]): void {
-  const colX = [40, 340, 640, 940, 1240, 1540];
+/** Resize every Group frame cleanly to wrap all nodes currently inside it. */
+export function autoFitGroupFrames(nodes: GraphNode[]): void {
+  const groups = nodes.filter((n): n is GroupNode => n.kind === 'group');
+  for (const grp of groups) {
+    const inside = getNodesInsideGroup(nodes, grp);
+    if (!inside.length) continue;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const n of inside) {
+      const w = n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
+      const h = n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + w);
+      maxY = Math.max(maxY, n.y + h);
+    }
+    grp.x = Math.max(8, Math.round(minX - 26));
+    grp.y = Math.max(8, Math.round(minY - 44));
+    grp.width = Math.max(260, Math.round(maxX - minX + 52));
+    grp.height = Math.max(180, Math.round(maxY - minY + 72));
+  }
+}
+
+/**
+ * 1. Sugiyama-style Topological Layered DAG Layout with Barycenter Crossing Minimization.
+ * Ranks nodes by longest incoming data-flow path and aligns neighbors horizontally.
+ */
+function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
+  const active = nodes.filter((n) => n.kind !== 'group');
+  if (!active.length) return;
+
+  const byId = new Map(active.map((n) => [n.id, n]));
+  const inEdges = new Map<string, string[]>();
+  const outEdges = new Map<string, string[]>();
+  active.forEach((n) => {
+    inEdges.set(n.id, []);
+    outEdges.set(n.id, []);
+  });
+
+  // Ignore back-edges from View buttons -> Action so View stays to the right of ViewModel!
+  for (const e of edges) {
+    const src = byId.get(e.fromNode);
+    const dst = byId.get(e.toNode);
+    if (!src || !dst || src.id === dst.id) continue;
+    if (src.category === 'view' && dst.category === 'viewmodel') continue;
+    outEdges.get(src.id)!.push(dst.id);
+    inEdges.get(dst.id)!.push(src.id);
+  }
+
+  // Assign base architectural layer floor so Design/State/Logic/View never invert
+  const minLayerFor = (n: GraphNode): number => {
+    if (n.category === 'design') return 0;
+    if (n.kind === 'state' || n.kind === 'collection' || n.kind === 'action' || n.kind === 'module_ref') return 0;
+    if (n.category === 'viewmodel') return 1;
+    if (CONTAINER_VIEW_KINDS.has(n.kind)) return 2;
+    if (n.category === 'view') return 3;
+    return 1;
+  };
+
+  const rank = new Map<string, number>();
+  active.forEach((n) => rank.set(n.id, minLayerFor(n)));
+
+  // Relax ranks (bounded iterations for cycle safety)
+  for (let pass = 0; pass < active.length + 2; pass++) {
+    let changed = false;
+    for (const n of active) {
+      const r = rank.get(n.id)!;
+      for (const nextId of outEdges.get(n.id) ?? []) {
+        const curNext = rank.get(nextId)!;
+        if (curNext <= r && r < 6) {
+          rank.set(nextId, r + 1);
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+
+  const layers = new Map<number, GraphNode[]>();
+  for (const n of active) {
+    const r = rank.get(n.id) ?? 0;
+    const arr = layers.get(r) ?? [];
+    arr.push(n);
+    layers.set(r, arr);
+  }
+
+  const sortedRanks = [...layers.keys()].sort((a, b) => a - b);
+
+  // 3 Barycenter crossing-minimization sweeps (forward + backward)
+  const posIndex = new Map<string, number>();
+  const syncPositions = () => {
+    sortedRanks.forEach((r) => {
+      layers.get(r)!.forEach((n, idx) => posIndex.set(n.id, idx));
+    });
+  };
+  syncPositions();
+
+  for (let sweep = 0; sweep < 3; sweep++) {
+    for (const r of sortedRanks) {
+      const col = layers.get(r)!;
+      col.sort((a, b) => {
+        const aIns = inEdges.get(a.id) ?? [];
+        const bIns = inEdges.get(b.id) ?? [];
+        const aAvg = aIns.length ? aIns.reduce((s, id) => s + (posIndex.get(id) ?? 0), 0) / aIns.length : posIndex.get(a.id) ?? 0;
+        const bAvg = bIns.length ? bIns.reduce((s, id) => s + (posIndex.get(id) ?? 0), 0) / bIns.length : posIndex.get(b.id) ?? 0;
+        return aAvg - bAvg;
+      });
+      col.forEach((n, idx) => posIndex.set(n.id, idx));
+    }
+    for (const r of [...sortedRanks].reverse()) {
+      const col = layers.get(r)!;
+      col.sort((a, b) => {
+        const aOuts = outEdges.get(a.id) ?? [];
+        const bOuts = outEdges.get(b.id) ?? [];
+        const aAvg = aOuts.length ? aOuts.reduce((s, id) => s + (posIndex.get(id) ?? 0), 0) / aOuts.length : posIndex.get(a.id) ?? 0;
+        const bAvg = bOuts.length ? bOuts.reduce((s, id) => s + (posIndex.get(id) ?? 0), 0) / bOuts.length : posIndex.get(b.id) ?? 0;
+        return aAvg - bAvg;
+      });
+      col.forEach((n, idx) => posIndex.set(n.id, idx));
+    }
+  }
+
+  const colSpacing = 300;
+  const rowSpacing = 160;
+  sortedRanks.forEach((r, colIdx) => {
+    const col = layers.get(r)!;
+    col.forEach((n, rowIdx) => {
+      n.x = 40 + colIdx * colSpacing;
+      n.y = 48 + rowIdx * rowSpacing;
+    });
+  });
+}
+
+/** 2. Architectural Swimlanes Layout: Design/Resources -> State/Actions -> Logic/ProofRules -> Containers -> Leaf Views */
+function layoutHierarchicalSwimlanes(nodes: GraphNode[]): void {
   const cols: GraphNode[][] = [
-    [...getNodesByKind(nodes, 'state'), ...getNodesByKind(nodes, 'collection'), ...getNodesByKind(nodes, 'action')],
+    [...getNodesByKind(nodes, 'style'), ...getNodesByKind(nodes, 'resource')],
+    [
+      ...getNodesByKind(nodes, 'state'),
+      ...getNodesByKind(nodes, 'collection'),
+      ...getNodesByKind(nodes, 'action'),
+      ...getNodesByKind(nodes, 'module_ref')
+    ],
     [
       ...getNodesByKind(nodes, 'computed'),
       ...getNodesByKind(nodes, 'predicate'),
       ...getNodesByKind(nodes, 'invariant'),
+      ...getNodesByKind(nodes, 'proof_rule'),
       ...getNodesByKind(nodes, 'effect'),
-      ...getNodesByKind(nodes, 'subprogram'),
-      ...getNodesByKind(nodes, 'module_ref')
+      ...getNodesByKind(nodes, 'subprogram')
     ],
-    [
-      ...getNodesByKind(nodes, 'container'),
-      ...getNodesByKind(nodes, 'conditional'),
-      ...getNodesByKind(nodes, 'tabs')
-    ],
-    nodes.filter(
-      (n) => n.category === 'view' && n.kind !== 'container' && n.kind !== 'conditional' && n.kind !== 'tabs'
-    )
-  ];
+    nodes.filter((n) => n.category === 'view' && CONTAINER_VIEW_KINDS.has(n.kind)),
+    nodes.filter((n) => n.category === 'view' && !CONTAINER_VIEW_KINDS.has(n.kind))
+  ].filter((c) => c.length > 0);
 
-  if (cols[3].length > 5) {
-    const overflow = cols[3].splice(5);
-    cols.push(overflow);
+  let colX = 40;
+  cols.forEach((col) => {
+    let y = 50;
+    const perCol = Math.max(6, Math.ceil(Math.sqrt(col.length * 2.2)));
+    col.forEach((n, idx) => {
+      const subCol = Math.floor(idx / perCol);
+      const subRow = idx % perCol;
+      n.x = colX + subCol * 275;
+      n.y = y + subRow * 155;
+    });
+    const subColsUsed = Math.max(1, Math.ceil(col.length / perCol));
+    colX += subColsUsed * 295 + 25;
+  });
+}
+
+/** 3. Tidy View-Tree + Side-Car ViewModel Layout */
+function layoutViewTree(nodes: GraphNode[], edges: GraphEdge[]): void {
+  const graph = { nodes, edges };
+  const roots = getRootViews(graph);
+  const placed = new Set<string>();
+  let nextLeafY = 50;
+
+  const placeSubtree = (node: GraphNode, depth: number): number => {
+    if (placed.has(node.id)) return node.y;
+    placed.add(node.id);
+    const children = getViewChildren(graph, node.id);
+    node.x = 640 + depth * 285;
+    if (!children.length) {
+      node.y = nextLeafY;
+      nextLeafY += 155;
+      return node.y;
+    }
+    const childYs = children.map((ch) => placeSubtree(ch, depth + 1));
+    node.y = Math.round((Math.min(...childYs) + Math.max(...childYs)) / 2);
+    return node.y;
+  };
+
+  roots.forEach((r) => placeSubtree(r, 0));
+
+  // Place ViewModel & Design nodes neatly on the left side-car columns aligned with their targets
+  const leftNodes = nodes.filter((n) => !placed.has(n.id) && n.kind !== 'group');
+  const col0 = leftNodes.filter((n) => n.category === 'design' || n.kind === 'state' || n.kind === 'collection' || n.kind === 'action');
+  const col0Set = new Set(col0.map((n) => n.id));
+  const col1 = leftNodes.filter((n) => !col0Set.has(n.id));
+
+  col0.forEach((n, i) => {
+    n.x = 40;
+    n.y = 50 + i * 152;
+  });
+  col1.forEach((n, i) => {
+    n.x = 335;
+    n.y = 50 + i * 152;
+  });
+}
+
+/** 4. Compact Collision-Free Clustered Grid (ideal for 100–500 node graphs) */
+function layoutCompactGrid(nodes: GraphNode[]): void {
+  const active = nodes.filter((n) => n.kind !== 'group');
+  if (!active.length) return;
+  const cols = Math.max(3, Math.ceil(Math.sqrt(active.length * 1.25)));
+  active.forEach((n, idx) => {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    n.x = 40 + col * 270;
+    n.y = 50 + row * 155;
+  });
+}
+
+export function applyLayoutMode(nodes: GraphNode[], edges: GraphEdge[], mode: LayoutMode = 'layered'): void {
+  // Capture group membership BEFORE moving nodes so groups can cleanly re-wrap them afterward!
+  const groups = nodes.filter((n): n is GroupNode => n.kind === 'group');
+  const groupMembers = new Map<string, GraphNode[]>();
+  groups.forEach((g) => groupMembers.set(g.id, getNodesInsideGroup(nodes, g)));
+
+  switch (mode) {
+    case 'hierarchical':
+      layoutHierarchicalSwimlanes(nodes);
+      break;
+    case 'tree':
+      layoutViewTree(nodes, edges);
+      break;
+    case 'grid':
+      layoutCompactGrid(nodes);
+      break;
+    case 'layered':
+    default:
+      layoutLayeredSugiyama(nodes, edges);
+      break;
   }
 
-  cols.forEach((colNodes, cIdx) => {
-    let y = 44;
-    colNodes.forEach((n) => {
-      n.x = colX[cIdx] ?? 40 + cIdx * 300;
-      n.y = y;
-      y += 155;
-    });
-  });
+  // Re-wrap each Group around its original member nodes
+  for (const grp of groups) {
+    const members = groupMembers.get(grp.id) ?? [];
+    if (!members.length) continue;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const n of members) {
+      const w = n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
+      const h = n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + w);
+      maxY = Math.max(maxY, n.y + h);
+    }
+    grp.x = Math.max(8, Math.round(minX - 26));
+    grp.y = Math.max(8, Math.round(minY - 44));
+    grp.width = Math.max(260, Math.round(maxX - minX + 52));
+    grp.height = Math.max(180, Math.round(maxY - minY + 72));
+  }
+}
+
+/** Backwards-compatible default auto-layout entry point. */
+export function applyAutoLayout(nodes: GraphNode[], edges: GraphEdge[] = []): void {
+  applyLayoutMode(nodes, edges, edges.length > 0 ? 'layered' : 'hierarchical');
 }

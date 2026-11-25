@@ -47,6 +47,51 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
       return { id, category: 'viewmodel', kind: 'action', name: `Action${count}`, expr: '', x, y };
     case 'invariant':
       return { id, category: 'viewmodel', kind: 'invariant', name: `inv${count}`, expr: 'true', x, y };
+    case 'proof_rule':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'proof_rule',
+        name: `rule${count}`,
+        ruleKind: 'view_constraint',
+        preconditionExpr: 'true',
+        expr: 'true',
+        description: 'User-defined Lean 4 mathematical verification rule',
+        x,
+        y
+      };
+    case 'style':
+      return {
+        id,
+        category: 'design',
+        kind: 'style',
+        name: `StyleToken${count}`,
+        tokenName: `surface${count}`,
+        bgHex: '#0f172a',
+        fgHex: '#f8fafc',
+        accentHex: '#38bdf8',
+        borderHex: '#334155',
+        radiusPx: 12,
+        paddingPx: 16,
+        fontSizePx: 14,
+        minContrastX10: 45,
+        x,
+        y
+      };
+    case 'resource':
+      return {
+        id,
+        category: 'design',
+        kind: 'resource',
+        name: `Strings${count}`,
+        locales: ['en', 'es'],
+        entries: [
+          { key: 'title', kind: 'string', values: { en: 'Verified Title', es: 'Título Verificado' } },
+          { key: 'cta', kind: 'string', values: { en: 'Continue', es: 'Continuar' } }
+        ],
+        x,
+        y
+      };
     case 'effect':
       return {
         id,
@@ -140,6 +185,81 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
       };
     case 'container':
       return { id, category: 'view', kind: 'container', name: `Container${count}`, tag: 'section', layout: 'col', styleVariant: 'card', x, y };
+    case 'card':
+      return {
+        id,
+        category: 'view',
+        kind: 'card',
+        name: `Card${count}`,
+        title: `Verified Card ${count}`,
+        subtitle: 'Formally styled surface',
+        footerText: '',
+        elevated: true,
+        x,
+        y
+      };
+    case 'modal':
+      return {
+        id,
+        category: 'view',
+        kind: 'modal',
+        name: `Modal${count}`,
+        title: `Dialog ${count}`,
+        closable: true,
+        x,
+        y
+      };
+    case 'accordion':
+      return {
+        id,
+        category: 'view',
+        kind: 'accordion',
+        name: `Accordion${count}`,
+        summary: `Details Section ${count}`,
+        defaultOpen: false,
+        x,
+        y
+      };
+    case 'stat':
+      return {
+        id,
+        category: 'view',
+        kind: 'stat',
+        name: `Stat${count}`,
+        label: `Metric ${count}`,
+        unit: '',
+        trend: 'up',
+        staticValue: '0',
+        x,
+        y
+      };
+    case 'image':
+      return {
+        id,
+        category: 'view',
+        kind: 'image',
+        name: `Image${count}`,
+        src: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 320 140%22%3E%3Crect width=%22320%22 height=%22140%22 fill=%22%230f172a%22/%3E%3Ctext x=%22160%22 y=%2276%22 fill=%22%2338bdf8%22 font-family=%22monospace%22 font-size=%2216%22 text-anchor=%22middle%22%3ELeanUI Verified Asset%3C/text%3E%3C/svg%3E',
+        alt: `Verified illustration ${count}`,
+        aspectRatio: '16/9',
+        rounded: true,
+        x,
+        y
+      };
+    case 'slider':
+      return {
+        id,
+        category: 'view',
+        kind: 'slider',
+        name: `Slider${count}`,
+        label: `Level ${count}`,
+        min: 0,
+        max: 100,
+        step: 1,
+        unit: '%',
+        x,
+        y
+      };
     case 'conditional':
       return { id, category: 'view', kind: 'conditional', name: `When${count}`, invert: false, x, y };
     case 'tabs':

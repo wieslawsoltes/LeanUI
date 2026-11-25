@@ -1,8 +1,8 @@
 export type LeanType = 'Nat' | 'Int' | 'String' | 'Bool';
 export type InferredType = LeanType | 'List' | 'Unknown';
-export type PortType = LeanType | 'List' | 'Effect' | 'Event' | 'VNode' | 'AnyValue' | 'Display';
+export type PortType = LeanType | 'List' | 'Effect' | 'Event' | 'VNode' | 'AnyValue' | 'Display' | 'Style' | 'Resource';
 
-export type NodeCategory = 'viewmodel' | 'view' | 'organization';
+export type NodeCategory = 'viewmodel' | 'view' | 'organization' | 'design';
 export type ViewModelNodeKind =
   | 'state'
   | 'collection'
@@ -10,15 +10,23 @@ export type ViewModelNodeKind =
   | 'predicate'
   | 'action'
   | 'invariant'
+  | 'proof_rule'
   | 'effect'
   | 'subprogram'
   | 'module_ref';
+export type DesignNodeKind = 'style' | 'resource';
 export type ViewNodeKind =
   | 'container'
+  | 'card'
+  | 'modal'
+  | 'accordion'
   | 'conditional'
   | 'tabs'
   | 'text'
+  | 'stat'
+  | 'image'
   | 'input'
+  | 'slider'
   | 'textarea'
   | 'select'
   | 'toggle'
@@ -28,7 +36,11 @@ export type ViewNodeKind =
   | 'list'
   | 'table';
 export type OrganizationNodeKind = 'group' | 'reroute' | 'portal_out' | 'portal_in';
-export type NodeKind = ViewModelNodeKind | ViewNodeKind | OrganizationNodeKind;
+export type NodeKind = ViewModelNodeKind | DesignNodeKind | ViewNodeKind | OrganizationNodeKind;
+
+export type LayoutMode = 'layered' | 'hierarchical' | 'tree' | 'grid';
+export type WireRoutingMode = 'bezier' | 'orthogonal' | 'straight';
+export type ProofRuleKind = 'invariant' | 'transition' | 'view_constraint' | 'reachability';
 
 export type ContainerTag = 'section' | 'div' | 'form' | 'main' | 'header' | 'footer' | 'article';
 export type ContainerLayout = 'col' | 'row' | 'grid';
@@ -169,6 +181,46 @@ export interface InvariantNode extends BaseNode {
   logicGraph?: LogicGraph;
 }
 
+export interface ProofRuleNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'proof_rule';
+  ruleKind: ProofRuleKind;
+  preconditionExpr: string;
+  expr: string;
+  targetActionName?: string;
+  witnessActions?: string[];
+  description?: string;
+  logicGraph?: LogicGraph;
+}
+
+export interface ResourceEntry {
+  key: string;
+  kind: 'string' | 'asset' | 'icon';
+  values: Record<string, string>;
+  altText?: string;
+}
+
+export interface StyleTokenNode extends BaseNode {
+  category: 'design';
+  kind: 'style';
+  tokenName: string;
+  bgHex: string;
+  fgHex: string;
+  accentHex: string;
+  borderHex: string;
+  radiusPx: number;
+  paddingPx: number;
+  fontSizePx: number;
+  minContrastX10: number;
+}
+
+export interface ResourceBundleNode extends BaseNode {
+  category: 'design';
+  kind: 'resource';
+  locales: string[];
+  entries: ResourceEntry[];
+}
+
 export interface EffectNode extends BaseNode {
   category: 'viewmodel';
   kind: 'effect';
@@ -232,6 +284,30 @@ export interface ContainerNode extends BaseNode {
   styleVariant: ContainerStyleVariant;
 }
 
+export interface CardNode extends BaseNode {
+  category: 'view';
+  kind: 'card';
+  title: string;
+  subtitle: string;
+  footerText: string;
+  elevated: boolean;
+}
+
+export interface ModalNode extends BaseNode {
+  category: 'view';
+  kind: 'modal';
+  title: string;
+  closable: boolean;
+  resourceKey?: string;
+}
+
+export interface AccordionNode extends BaseNode {
+  category: 'view';
+  kind: 'accordion';
+  summary: string;
+  defaultOpen: boolean;
+}
+
 export interface ConditionalNode extends BaseNode {
   category: 'view';
   kind: 'conditional';
@@ -251,6 +327,26 @@ export interface TextNode extends BaseNode {
   staticText: string;
   prefixText: string;
   suffixText: string;
+  resourceKey?: string;
+}
+
+export interface StatNode extends BaseNode {
+  category: 'view';
+  kind: 'stat';
+  label: string;
+  unit: string;
+  trend: 'up' | 'down' | 'neutral';
+  staticValue: string;
+}
+
+export interface ImageNode extends BaseNode {
+  category: 'view';
+  kind: 'image';
+  src: string;
+  alt: string;
+  resourceKey?: string;
+  aspectRatio: string;
+  rounded: boolean;
 }
 
 export interface InputNode extends BaseNode {
@@ -259,6 +355,16 @@ export interface InputNode extends BaseNode {
   inputType: InputType;
   label: string;
   placeholder: string;
+}
+
+export interface SliderNode extends BaseNode {
+  category: 'view';
+  kind: 'slider';
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
 }
 
 export interface TextareaNode extends BaseNode {
@@ -287,6 +393,7 @@ export interface ButtonNode extends BaseNode {
   kind: 'button';
   label: string;
   variant: ButtonVariant;
+  resourceKey?: string;
 }
 
 export interface ProgressNode extends BaseNode {
@@ -332,16 +439,25 @@ export type ViewModelNode =
   | PredicateNode
   | ActionNode
   | InvariantNode
+  | ProofRuleNode
   | EffectNode
   | SubProgramNode
   | ModuleRefNode;
 
+export type DesignNode = StyleTokenNode | ResourceBundleNode;
+
 export type ViewNode =
   | ContainerNode
+  | CardNode
+  | ModalNode
+  | AccordionNode
   | ConditionalNode
   | TabsNode
   | TextNode
+  | StatNode
+  | ImageNode
   | InputNode
+  | SliderNode
   | TextareaNode
   | SelectNode
   | ToggleNode
@@ -353,7 +469,7 @@ export type ViewNode =
 
 export type OrganizationNode = GroupNode | RerouteNode | PortalOutNode | PortalInNode;
 
-export type GraphNode = ViewModelNode | ViewNode | OrganizationNode;
+export type GraphNode = ViewModelNode | DesignNode | ViewNode | OrganizationNode;
 
 export type NodeByKindMap = {
   state: StateNode;
@@ -362,18 +478,27 @@ export type NodeByKindMap = {
   predicate: PredicateNode;
   action: ActionNode;
   invariant: InvariantNode;
+  proof_rule: ProofRuleNode;
   effect: EffectNode;
   subprogram: SubProgramNode;
   module_ref: ModuleRefNode;
+  style: StyleTokenNode;
+  resource: ResourceBundleNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
   portal_in: PortalInNode;
   container: ContainerNode;
+  card: CardNode;
+  modal: ModalNode;
+  accordion: AccordionNode;
   conditional: ConditionalNode;
   tabs: TabsNode;
   text: TextNode;
+  stat: StatNode;
+  image: ImageNode;
   input: InputNode;
+  slider: SliderNode;
   textarea: TextareaNode;
   select: SelectNode;
   toggle: ToggleNode;
@@ -411,7 +536,7 @@ export interface SpecGraph {
   edges: GraphEdge[];
 }
 
-export type PresetKey = 'counter' | 'cart' | 'form' | 'tasks' | 'inventory';
+export type PresetKey = 'counter' | 'cart' | 'form' | 'tasks' | 'inventory' | 'design_system';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

@@ -6,7 +6,10 @@ import {
   PRESETS,
   alignNodes,
   applyActionToState,
+  applyLayoutMode,
+  computeCausalTrace,
   computeInitialStateMap,
+  computeWcagContrastX10,
   copySelection,
   createDefaultSolution,
   createGroupForSelection,
@@ -23,11 +26,13 @@ import {
   getAllModules,
   getCollectionSchemas,
   getNodePorts,
+  getResourceMissingLocales,
   instantiateTemplate,
   isPortCompatible,
   logicGraphToExpr,
   pasteClipboard,
   resolveEffectiveSource,
+  resolveResourceValue,
   spliceRerouteOnEdge
 } from '../dist/index.js';
 
@@ -252,4 +257,30 @@ test('Large-scale Solution model handles 1,200 modules, virtual tree flattening,
   assert.ok(reroute);
   const resolved = resolveEffectiveSource(g, 'vw_count', 'text');
   assert.equal(resolved?.id, 'st_count');
+});
+
+test('Design system WCAG contrast, i18n resources, 4 auto-layout algorithms & causal wiring trace', () => {
+  // WCAG AA contrast (x10)
+  assert.ok(computeWcagContrastX10('#f8fafc', '#0f172a') >= 150);
+  assert.ok(computeWcagContrastX10('#94a3b8', '#cbd5e1') < 45);
+
+  const portal = structuredClone(PRESETS.design_system);
+  const resNode = portal.nodes.find((n) => n.kind === 'resource');
+  assert.equal(resolveResourceValue(resNode, 'heading', 'es'), 'Controlador de Energía Verificado');
+  assert.deepEqual(getResourceMissingLocales(resNode), []);
+
+  // All 4 auto-layout algorithms execute cleanly without NaN coordinates
+  for (const mode of ['layered', 'hierarchical', 'tree', 'grid']) {
+    const copy = structuredClone(portal);
+    applyLayoutMode(copy.nodes, copy.edges, mode);
+    for (const n of copy.nodes) {
+      assert.ok(Number.isFinite(n.x) && Number.isFinite(n.y), `Layout '${mode}' produced valid coords`);
+    }
+  }
+
+  // Causal wiring trace
+  const trace = computeCausalTrace(portal, ['st_power']);
+  assert.ok(trace.downstreamNodeIds.has('pred_at_max'));
+  assert.ok(trace.downstreamNodeIds.has('vw_stat'));
+  assert.ok(trace.upstreamNodeIds.has('act_boost'));
 });

@@ -208,6 +208,7 @@ export function createDefaultSolution(): LeanUISolution {
   const formPreset = clonePreset('form');
   const tasksPreset = clonePreset('tasks');
   const inventoryPreset = clonePreset('inventory');
+  const designPortalPreset = clonePreset('design_system');
 
   const sharedSessionGraph: SpecGraph = {
     title: 'SessionStore',
@@ -273,6 +274,17 @@ export function createDefaultSolution(): LeanUISolution {
           description: 'Shared operator session & API quota guard',
           tags: ['auth', 'shared', 'viewmodel'],
           graph: sharedSessionGraph,
+          version: 1
+        },
+        {
+          id: 'mod_design_portal',
+          projectId: 'proj_core',
+          name: 'VerifiedDesignPortal',
+          folder: 'DesignSystem',
+          kind: 'screen',
+          description: 'Formally verified WCAG styles, localized i18n resources, Hoare rules & View constraints',
+          tags: ['styles', 'i18n', 'proofs', 'wcag'],
+          graph: designPortalPreset,
           version: 1
         }
       ]
