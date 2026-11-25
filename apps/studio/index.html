@@ -3,6 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const s = localStorage.getItem('color-scheme');
+      if (s === 'light' || s === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = s;
+      }
+    } catch {}
+  </script>
   <title>LeanUI Studio — Enterprise Lean 4 Spec-Driven UI IDE</title>
 </head>
 <body>
@@ -134,6 +143,13 @@
           <button id="proveLeanBtn" class="btn btn-emerald" type="button" title="Run the real Lean 4 compiler to formally verify theorems">
             <span id="proveLeanBtnText">λ Prove in Lean 4</span>
           </button>
+
+          <button id="themeToggleBtn" class="btn btn-icon theme-toggle-btn" type="button" title="Toggle Light / Dark theme">
+            <span class="theme-opt-to-dark" aria-hidden="true">🌙</span>
+            <span class="theme-opt-to-dark sr-only">Switch to dark theme</span>
+            <span class="theme-opt-to-light" aria-hidden="true">☀️</span>
+            <span class="theme-opt-to-light sr-only">Switch to light theme</span>
+          </button>
         </div>
 
         <button id="verifyStatusPill" class="verify-pill ok" type="button" title="Click to focus Verification Console">
@@ -159,6 +175,7 @@
             <div class="doc-tabs-list scroller" id="docTabsList" role="tablist"></div>
             <div class="doc-tabs-actions" style="display:flex;gap:4px">
               <button type="button" class="btn btn-sm" id="openWorkflowTabBtn" title="Open Solution Workflow & Dependency Graph">⇄ Workflows</button>
+              <button type="button" class="btn btn-sm" id="splitCenterBtn" title="Split Center Canvas Side-by-Side with Any Panel">◫ Split</button>
               <button type="button" class="btn btn-sm" id="maximizeCenterBtn" title="Maximize Center Canvas">⤢</button>
             </div>
           </div>
@@ -229,6 +246,13 @@
 
             <!-- SOLUTION WORKFLOW & DEPENDENCY GRAPH STAGE -->
             <div class="workflow-stage" id="workflowStage" hidden></div>
+
+            <!-- CENTER SPLIT DOCK ZONE (Drop any panel on Canvas right edge or click ◫ Split) -->
+            <div class="resizer-v" id="centerSplitResizer" title="Drag to resize center split pane" hidden></div>
+            <section class="dock-zone dock-center-split" id="dockCenterSplit" hidden>
+              <div class="dock-tabs-bar" id="dockCenterSplitTabs"></div>
+              <div class="dock-body" id="dockCenterSplitBody"></div>
+            </section>
           </div>
 
           <!-- Horizontal Resizer + Bottom Dock Zone -->

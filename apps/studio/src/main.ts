@@ -1037,14 +1037,60 @@ function bootstrap(): void {
     showToast(`Opened module: ${PRESETS[key].title}`);
   });
 
-  // Templates, Search, Workflow Tab & Maximize Center buttons
+  // Templates, Search, Workflow Tab, Center Split, Maximize & Light/Dark Theme Toggle
   getRequiredEl('templatesBtn').addEventListener('click', () => templatesDialog.open());
   getRequiredEl('paletteTemplatesBtn').addEventListener('click', () => templatesDialog.open());
   getRequiredEl('searchNodesBtn').addEventListener('click', () => searchDialog.open());
   getRequiredEl('openWorkflowTabBtn').addEventListener('click', () => openWorkflowTab());
+  document.getElementById('splitCenterBtn')?.addEventListener('click', () => {
+    const opened = dockManager.toggleCenterSplit('lean');
+    showToast(opened ? 'Opened side-by-side Center Split pane' : 'Closed Center Split pane');
+  });
   document.getElementById('maximizeCenterBtn')?.addEventListener('click', () => {
     const maxed = dockManager.toggleMaximizeCenter();
     showToast(maxed ? 'Maximized canvas stage (click ⤢ to restore)' : 'Restored docked IDE panels');
+  });
+
+  // Light / Dark / System Theme Toggle (follows modern-web-guidance `dark-mode-toggle`)
+  const colorSchemeMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  const darkMql = window.matchMedia('(prefers-color-scheme: dark)');
+  const getSystemScheme = (): 'light' | 'dark' => (darkMql.matches ? 'dark' : 'light');
+  const getStoredScheme = (): 'light' | 'dark' | null => {
+    try {
+      const v = localStorage.getItem('color-scheme');
+      return v === 'light' || v === 'dark' ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  const applySchemeMeta = (stored: 'light' | 'dark' | null) => {
+    if (colorSchemeMeta) colorSchemeMeta.content = stored ?? 'light dark';
+    requestAnimationFrame(() => callbacks.renderNodes());
+  };
+
+  document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+    const system = getSystemScheme();
+    const rendered = getStoredScheme() ?? system;
+    const target: 'light' | 'dark' = rendered === 'dark' ? 'light' : 'dark';
+    const nextStored = target === system ? null : target;
+    try {
+      if (nextStored) localStorage.setItem('color-scheme', nextStored);
+      else localStorage.removeItem('color-scheme');
+    } catch {
+      // storage blocked — still apply in-memory via meta
+    }
+    applySchemeMeta(nextStored);
+    showToast(nextStored ? `Theme: ${nextStored === 'light' ? 'Light' : 'Dark'} mode` : `Theme: System (${system})`);
+  });
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'color-scheme') {
+      applySchemeMeta(getStoredScheme());
+    }
+  });
+  darkMql.addEventListener('change', () => {
+    // Re-render canvas minimap when OS theme changes (never delete a stored manual override!)
+    requestAnimationFrame(() => callbacks.renderNodes());
   });
 
   // Preview Locale Switcher

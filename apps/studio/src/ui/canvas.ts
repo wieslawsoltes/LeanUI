@@ -348,8 +348,11 @@ export function renderMinimap(state: StudioState): void {
 
   const w = canvas.width;
   const h = canvas.height;
+  // Read resolved standard CSS properties (Canvas 2D does not parse raw `light-dark(...)` custom property strings)
+  const bgFill = getComputedStyle(wrap).backgroundColor || '#060a14';
+  const selFill = getComputedStyle(document.documentElement).color || '#f8fafc';
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = '#060a14';
+  ctx.fillStyle = bgFill;
   ctx.fillRect(0, 0, w, h);
 
   if (!state.nodes.length) return;
@@ -396,7 +399,7 @@ export function renderMinimap(state: StudioState): void {
     const ry = offsetY + (n.y - minY) * scale;
     const rw = Math.max(3, (n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH) * scale);
     const rh = Math.max(2.5, (n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT) * scale);
-    ctx.fillStyle = state.selectedNodeIds.has(n.id) ? '#f8fafc' : getNodeMinimapColor(n);
+    ctx.fillStyle = state.selectedNodeIds.has(n.id) ? selFill : getNodeMinimapColor(n);
     ctx.fillRect(rx, ry, rw, rh);
   });
 
@@ -784,8 +787,8 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
       lblG.setAttribute('pointer-events', 'none');
       const w = Math.max(48, labelTxt.length * 6.2 + 10);
       lblG.innerHTML = `
-        <rect x="${-w / 2}" y="-9" width="${w}" height="16" rx="8" fill="#0b1120" stroke="${isUp ? '#38bdf8' : isDown ? '#f59e0b' : '#60a5fa'}" stroke-width="1" opacity="0.92"></rect>
-        <text x="0" y="2.5" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="9.5">${escapeHtml(labelTxt)}</text>
+        <rect x="${-w / 2}" y="-9" width="${w}" height="16" rx="8" fill="var(--bg-header)" stroke="${isUp ? '#38bdf8' : isDown ? '#f59e0b' : '#60a5fa'}" stroke-width="1" opacity="0.95"></rect>
+        <text x="0" y="2.5" text-anchor="middle" fill="var(--text-primary)" font-family="ui-monospace,monospace" font-size="9.5">${escapeHtml(labelTxt)}</text>
       `;
       g.appendChild(lblG);
     }
@@ -797,8 +800,8 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
       badge.setAttribute('class', 'edge-delete-badge');
       badge.setAttribute('transform', `translate(${mx}, ${my})`);
       badge.innerHTML = `
-        <circle r="10" fill="#0f172a" stroke="${isErr ? '#f43f5e' : '#60a5fa'}" stroke-width="1.8"></circle>
-        <path d="M -3.5 -3.5 L 3.5 3.5 M 3.5 -3.5 L -3.5 3.5" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round"></path>
+        <circle r="10" fill="var(--bg-900)" stroke="${isErr ? '#f43f5e' : '#60a5fa'}" stroke-width="1.8"></circle>
+        <path d="M -3.5 -3.5 L 3.5 3.5 M 3.5 -3.5 L -3.5 3.5" stroke="var(--text-primary)" stroke-width="1.8" stroke-linecap="round"></path>
       `;
       badge.addEventListener('click', (e) => {
         e.stopPropagation();

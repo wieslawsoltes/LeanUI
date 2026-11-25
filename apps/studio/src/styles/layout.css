@@ -10,7 +10,7 @@
 .topbar {
   height: 54px;
   min-height: 54px;
-  background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+  background: linear-gradient(180deg, var(--bg-topbar-start) 0%, var(--bg-topbar-end) 100%);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -24,8 +24,8 @@
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .brand-icon {
@@ -67,7 +67,7 @@
   border-radius: 5px;
   border: 1px solid var(--border-strong);
   background: var(--bg-950);
-  color: #93c5fd;
+  color: var(--text-title-input);
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 600;
@@ -157,8 +157,26 @@
 .toolbar-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.toolbar-controls::-webkit-scrollbar {
+  display: none;
+}
+.toolbar-controls > * {
+  flex-shrink: 0;
+}
+
+@media (max-width: 1440px) {
+  .brand-subtitle { display: none; }
+  .toolbar-title-input { width: 112px; }
+  .toolbar-select { max-width: 122px; padding: 0 22px 0 8px; font-size: 11.5px; }
+  .topbar .btn { padding: 0 8px; font-size: 11.5px; gap: 4px; }
+  .topbar .status-pill { padding: 0 8px; font-size: 11px; }
 }
 
 .control-group {
@@ -222,51 +240,51 @@
 }
 
 .btn-primary {
-  background: rgba(59, 130, 246, 0.18);
-  border-color: rgba(59, 130, 246, 0.45);
-  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.42);
+  color: var(--accent-primary-text);
 }
 
 .btn-primary:hover {
   background: rgba(59, 130, 246, 0.28);
-  border-color: #60a5fa;
-  color: #fff;
+  border-color: #3b82f6;
+  color: var(--text-primary);
 }
 
 .btn-emerald {
-  background: rgba(16, 185, 129, 0.16);
-  border-color: rgba(16, 185, 129, 0.45);
-  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.42);
+  color: var(--accent-emerald-text);
 }
 
 .btn-emerald:hover {
-  background: rgba(16, 185, 129, 0.26);
-  border-color: #34d399;
-  color: #fff;
+  background: rgba(16, 185, 129, 0.25);
+  border-color: #10b981;
+  color: var(--text-primary);
 }
 
 .btn-cyan {
-  background: rgba(6, 182, 212, 0.16);
-  border-color: rgba(6, 182, 212, 0.45);
-  color: #67e8f9;
+  background: rgba(6, 182, 212, 0.15);
+  border-color: rgba(6, 182, 212, 0.42);
+  color: var(--accent-cyan-text);
 }
 
 .btn-cyan:hover {
-  background: rgba(6, 182, 212, 0.26);
-  border-color: #22d3ee;
-  color: #fff;
+  background: rgba(6, 182, 212, 0.25);
+  border-color: #06b6d4;
+  color: var(--text-primary);
 }
 
 .btn-danger {
   background: rgba(244, 63, 94, 0.14);
   border-color: rgba(244, 63, 94, 0.4);
-  color: #fda4af;
+  color: var(--accent-danger-text);
 }
 
 .btn-danger:hover {
-  background: rgba(244, 63, 94, 0.26);
-  border-color: #fb7185;
-  color: #fff;
+  background: rgba(244, 63, 94, 0.24);
+  border-color: #f43f5e;
+  color: var(--text-primary);
 }
 
 .btn-sm {
