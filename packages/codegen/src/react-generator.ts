@@ -323,6 +323,27 @@ export function generateReactTsx(graph: SpecGraph): string {
       if (!key) return `${pad}<table className="data-table"><thead><tr>${ths}</tr></thead><tbody /></table>`;
       return `${pad}<table className="data-table"><thead><tr>${ths}</tr></thead><tbody>{state.${key}.map((row, idx) => <tr key={idx}>${tds}</tr>)}</tbody></table>`;
     }
+    if (node.kind === 'navbar') {
+      const links = (node.links || []).map((l) => `<a key=${JSON.stringify(l)} href="#">${l}</a>`).join('');
+      return `${pad}<nav className="gen-navbar"><strong>${node.brand}</strong><div className="nav-links">${links}</div></nav>`;
+    }
+    if (node.kind === 'badge') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'text');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const body = src ? `{String(env.${sanitizeIdent(src.name)})}` : node.label;
+      return `${pad}<span className="badge badge-${node.variant || 'info'}">${body}</span>`;
+    }
+    if (node.kind === 'avatar') {
+      const sz = Math.max(16, Math.floor(node.sizePx || 36));
+      return node.src
+        ? `${pad}<img className="gen-avatar" src=${JSON.stringify(node.src)} alt=${JSON.stringify(node.alt)} width={${sz}} height={${sz}} />`
+        : `${pad}<span className="gen-avatar" role="img" aria-label=${JSON.stringify(node.alt)} style={{ width: ${sz}, height: ${sz} }}>${node.initials || 'LU'}</span>`;
+    }
+    if (node.kind === 'divider') {
+      return node.label
+        ? `${pad}<div className="gen-divider-lbl"><span>${node.label}</span></div>`
+        : `${pad}<hr className="gen-divider" />`;
+    }
 
     const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
     const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;

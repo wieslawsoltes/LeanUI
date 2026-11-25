@@ -271,6 +271,30 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       const remTh = node.showRemoveButton ? '<th></th>' : '';
       return `${pad}<table class="data-table${node.striped ? ' striped' : ''}"${keyAttr} data-cols="${colsJson}" data-empty="${escapeHtml(node.emptyText)}" data-removable="${node.showRemoveButton ? 'true' : 'false'}"><thead><tr>${ths}${remTh}</tr></thead><tbody></tbody></table>`;
     }
+    if (node.kind === 'navbar') {
+      const brand = getWiredResText(node.id, node.resourceKey, node.brand || node.name);
+      const links = (node.links || []).map((l) => `<a class="nav-link" href="#">${escapeHtml(l)}</a>`).join('');
+      return `${pad}<nav class="gen-navbar"${styleAttr}><strong>${escapeHtml(brand)}</strong><div class="nav-links">${links}</div></nav>`;
+    }
+    if (node.kind === 'badge') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'text');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindAttr = src ? ` data-bind-text="${escapeHtml(sanitizeIdent(src.name))}"` : '';
+      const lbl = getWiredResText(node.id, node.resourceKey, node.label || node.name);
+      return `${pad}<span class="badge badge-${escapeHtml(node.variant || 'info')}"${bindAttr}${styleAttr}>${escapeHtml(lbl)}</span>`;
+    }
+    if (node.kind === 'avatar') {
+      const src = getWiredResText(node.id, node.resourceKey, node.src || '');
+      const sz = Math.max(16, Math.floor(node.sizePx || 36));
+      return src
+        ? `${pad}<img class="gen-avatar" src="${escapeHtml(src)}" alt="${escapeHtml(node.alt)}" width="${sz}" height="${sz}" />`
+        : `${pad}<span class="gen-avatar" role="img" aria-label="${escapeHtml(node.alt)}" style="width:${sz}px;height:${sz}px">${escapeHtml(node.initials || 'LU')}</span>`;
+    }
+    if (node.kind === 'divider') {
+      return node.label
+        ? `${pad}<div class="gen-divider-lbl"><span>${escapeHtml(node.label)}</span></div>`
+        : `${pad}<hr class="gen-divider" />`;
+    }
     const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
     const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
     const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');

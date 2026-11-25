@@ -86,11 +86,12 @@ def rootView : VNode ViewModel Action :=
     .button "Clear All" (fun _ => false) (some .ClearTasks)
   ]
 
-/-! ## Formal View Well-Formedness & Accessibility Proof -/
-theorem view_well_formed (s : ViewModel) (_h : Invariant s) :
+/-! ## Formal View Well-Formedness, State Bounds & Accessibility Proof -/
+set_option linter.unusedVariables false in
+theorem view_well_formed (s : ViewModel) (h : Invariant s) :
     VNode.wellFormed s rootView := by
   simp [rootView, VNode.wellFormed, VNode.listWellFormed]
-  all_goals decide
+  all_goals first | decide | omega
 
 def uiSpec : UISpec ViewModel Action where
   title := "TaskManager"
@@ -100,6 +101,14 @@ def uiSpec : UISpec ViewModel Action where
   init_ok := init_preserves_inv
   step_ok := step_preserves_inv
   view := rootView
+
+theorem reachable_view_well_formed (trace : List Action) :
+    VNode.wellFormed (uiSpec.runActions initState trace) rootView :=
+  uiSpec.reachable_view_well_formed view_well_formed trace
+
+theorem update_deterministic (s : ViewModel) (a : Action) (s₁ s₂ : ViewModel)
+    (h₁ : update s a = s₁) (h₂ : update s a = s₂) : s₁ = s₂ :=
+  uiSpec.update_deterministic s a s₁ s₂ h₁ h₂
 
 def reactiveSpec : ReactiveAppSpec where
   title := "TaskManager"

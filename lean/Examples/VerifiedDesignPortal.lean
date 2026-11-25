@@ -58,24 +58,29 @@ def rootView : VNode ViewModel Action :=
     .image "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 360 110%22%3E%3Crect width=%22360%22 height=%22110%22 rx=%2212%22 fill=%22%230f172a%22/%3E%3Cpath d=%22M20 78 Q90 18 180 56 T340 34%22 fill=%22none%22 stroke=%22%2338bdf8%22 stroke-width=%224%22/%3E%3Ctext x=%2224%22 y=%2230%22 fill=%22%23e2e8f0%22 font-family=%22monospace%22 font-size=%2212%22%3ELEAN 4 VERIFIED TELEMETRY%3C/text%3E%3C/svg%3E" "Verified Lean 4 telemetry waveform banner",
     .stat "Output Power" "%" (fun s => toString s.powerLevel),
     .accordion "View Formal Verification Guarantees" false [
-      .text "p" (fun _ => "WCAG AA contrast (>= 4.5:1), i18n keys (en/es/fr), non-empty image alt, and Hoare safety theorems are proved in Lean 4.")
+      .text "p" (fun _ => "WCAG AA contrast (>= 4.5:1), i18n keys (en/es/fr), non-empty image alt, bounded slider invariants, and Hoare safety theorems are proved in Lean 4.")
     ],
     .slider "Adjust Output Level" 0 100 (fun s => s.powerLevel) (fun v => some (.setPowerLevel v)),
-    .button "+ Boost +10%" (fun s => s.atMaxPower) (some .BoostPower)
+    .button "+ Boost +10%" (fun s => s.atMaxPower) (some .BoostPower),
+    .navbar "LeanUI Energy" ["Overview", "Telemetry", "Proofs"],
+    .badge "WCAG AA • Lean 4 Proved" "success"
   ]
 
-/-! ## Formal View Well-Formedness & Accessibility Proof -/
-theorem view_well_formed (s : ViewModel) (_h : Invariant s) :
+/-! ## Formal View Well-Formedness, State Bounds & Accessibility Proof -/
+set_option linter.unusedVariables false in
+theorem view_well_formed (s : ViewModel) (h : Invariant s) :
     VNode.wellFormed s rootView := by
-  simp [rootView, VNode.wellFormed, VNode.listWellFormed]
-  all_goals decide
+  simp [rootView, VNode.wellFormed, VNode.listWellFormed, Invariant] at h ⊢
+  repeat' apply And.intro
+  all_goals first | decide | omega
 
-/-! ## Formally Verified Design System Styles (WCAG Contrast) -/
+/-! ## Formally Verified Design System Styles (WCAG Contrast & View Bindings) -/
+def usedStyleTokens : List String := ["heroSurface"]
 def styleSheet : List StyleTokenSpec := [
   { name := "heroSurface", bgHex := "#0f172a", fgHex := "#f8fafc", contrastX10 := 171, minContrastX10 := 45, radiusPx := 14, fontSizePx := 14 }
 ]
 
-theorem styles_wcag_aa : StyleSheetValid styleSheet := by
+theorem styles_wcag_aa : StyleBindingsValid styleSheet usedStyleTokens := by
   decide
 
 /-! ## Formally Verified Resource & Localization Bundle -/
@@ -99,6 +104,14 @@ def uiSpec : UISpec ViewModel Action where
   step_ok := step_preserves_inv
   view := rootView
 
+theorem reachable_view_well_formed (trace : List Action) :
+    VNode.wellFormed (uiSpec.runActions initState trace) rootView :=
+  uiSpec.reachable_view_well_formed view_well_formed trace
+
+theorem update_deterministic (s : ViewModel) (a : Action) (s₁ s₂ : ViewModel)
+    (h₁ : update s a = s₁) (h₂ : update s a = s₂) : s₁ = s₂ :=
+  uiSpec.update_deterministic s a s₁ s₂ h₁ h₂
+
 /-! ## User-Defined Formal Verification Rules -/
 set_option linter.unusedVariables false in
 theorem rule_boostMonotoneSafe : HoareTriple update Invariant (fun s => (s.powerLevel ≤ 100)) (fun s => (s.powerLevel ≤ 100)) .BoostPower := by
@@ -111,6 +124,11 @@ theorem rule_boostDisabledAtCap : ViewConstraint Invariant (fun s => (s.powerLev
   intro s hInv hPre
   simp [ViewConstraint, Invariant, ViewModel.atMaxPower] at hInv hPre ⊢
   solve | simp_all | omega | decide
+
+theorem reachable_rule_boostDisabledAtCap (trace : List Action)
+    (hPre : (fun s => (s.powerLevel = 100)) (uiSpec.runActions initState trace)) :
+    (fun s => (s.atMaxPower = true)) (uiSpec.runActions initState trace) :=
+  uiSpec.reachable_satisfies_view_constraint _ _ rule_boostDisabledAtCap trace hPre
 
 def reactiveSpec : ReactiveAppSpec where
   title := "VerifiedDesignPortal"
@@ -135,10 +153,12 @@ def reactiveSpec : ReactiveAppSpec where
       .image "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 360 110%22%3E%3Crect width=%22360%22 height=%22110%22 rx=%2212%22 fill=%22%230f172a%22/%3E%3Cpath d=%22M20 78 Q90 18 180 56 T340 34%22 fill=%22none%22 stroke=%22%2338bdf8%22 stroke-width=%224%22/%3E%3Ctext x=%2224%22 y=%2230%22 fill=%22%23e2e8f0%22 font-family=%22monospace%22 font-size=%2212%22%3ELEAN 4 VERIFIED TELEMETRY%3C/text%3E%3C/svg%3E" "Verified Lean 4 telemetry waveform banner",
       .stat "Output Power" "%" "40" (some "powerLevel"),
       .accordion "View Formal Verification Guarantees" false [
-        .text "p" "WCAG AA contrast (>= 4.5:1), i18n keys (en/es/fr), non-empty image alt, and Hoare safety theorems are proved in Lean 4." "" "" none
+        .text "p" "WCAG AA contrast (>= 4.5:1), i18n keys (en/es/fr), non-empty image alt, bounded slider invariants, and Hoare safety theorems are proved in Lean 4." "" "" none
       ],
       .slider "Adjust Output Level" 0 100 5 "%" (some "powerLevel"),
-      .button "+ Boost +10%" "primary" (some "atMaxPower") (some "BoostPower")
+      .button "+ Boost +10%" "primary" (some "atMaxPower") (some "BoostPower"),
+      .navbar "LeanUI Energy" ["Overview", "Telemetry", "Proofs"],
+      .badge "WCAG AA • Lean 4 Proved" "success" none
     ]
   ]
 

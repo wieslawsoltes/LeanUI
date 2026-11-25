@@ -59,6 +59,10 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`  | alert       (title : String) (variant : String) (visible : S → Bool) (body : S → String)`);
   lines.push(`  | list        (ordered : Bool) (emptyText : String) (items : S → List String)`);
   lines.push(`  | table       (headers : List String) (emptyText : String) (rows : S → List (List String))`);
+  lines.push(`  | navbar      (brand : String) (links : List String)`);
+  lines.push(`  | badge       (label : String) (variant : String)`);
+  lines.push(`  | avatar      (src : String) (initials : String) (alt : String) (sizePx : Nat)`);
+  lines.push(`  | divider     (label : String) (orientation : String)`);
   lines.push(`  | subprogram  (name : String)`);
   lines.push(``);
   lines.push(`structure StyleTokenSpec where`);
@@ -81,6 +85,9 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(``);
   lines.push(`abbrev StyleSheetValid (styles : List StyleTokenSpec) : Prop :=`);
   lines.push(`  styles.all StyleTokenSpec.isValid = true`);
+  lines.push(``);
+  lines.push(`abbrev StyleBindingsValid (styles : List StyleTokenSpec) (usedTokens : List String) : Prop :=`);
+  lines.push(`  StyleSheetValid styles ∧ usedTokens.all (fun n => styles.any (fun t => t.name == n)) = true`);
   lines.push(``);
   lines.push(`structure ResourceEntrySpec where`);
   lines.push(`  key     : String`);
@@ -106,7 +113,7 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`    | .stat label _ _               => label.length > 0`);
   lines.push(`    | .image _ alt                  => alt.length > 0`);
   lines.push(`    | .input _ label _ _            => label.length > 0`);
-  lines.push(`    | .slider label lo hi _ _       => label.length > 0 ∧ lo < hi`);
+  lines.push(`    | .slider label lo hi value _   => label.length > 0 ∧ lo < hi ∧ lo ≤ value s ∧ value s ≤ hi`);
   lines.push(`    | .textarea label _ _           => label.length > 0`);
   lines.push(`    | .select label opts _ _        => label.length > 0 ∧ opts.length > 0`);
   lines.push(`    | .toggle label _ _             => label.length > 0`);
@@ -115,6 +122,10 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`    | .alert title _ _ _            => title.length > 0`);
   lines.push(`    | .list _ _ _                   => True`);
   lines.push(`    | .table headers _ _            => headers.length > 0`);
+  lines.push(`    | .navbar brand links           => brand.length > 0 ∧ links.length > 0`);
+  lines.push(`    | .badge label _                => label.length > 0`);
+  lines.push(`    | .avatar _ _ alt sizePx        => alt.length > 0 ∧ sizePx ≥ 16`);
+  lines.push(`    | .divider _ _                  => True`);
   lines.push(`    | .subprogram name              => name.length > 0`);
   lines.push(``);
   lines.push(`  def VNode.listWellFormed {S A : Type} (s : S) : List (VNode S A) → Prop`);
@@ -154,6 +165,27 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(``);
   lines.push(`def ReachableGoal {S A : Type} (spec : UISpec S A) (Goal : S → Prop) : Prop :=`);
   lines.push(`  ∃ trace : List A, Goal (spec.runActions spec.initState trace)`);
+  lines.push(``);
+  lines.push(`theorem UISpec.reachable_satisfies_view_constraint {S A : Type}`);
+  lines.push(`    (spec : UISpec S A) (Pre PropV : S → Prop)`);
+  lines.push(`    (hRule : ViewConstraint spec.invariant Pre PropV)`);
+  lines.push(`    (actions : List A)`);
+  lines.push(`    (hPre : Pre (spec.runActions spec.initState actions)) :`);
+  lines.push(`    PropV (spec.runActions spec.initState actions) :=`);
+  lines.push(`  hRule (spec.runActions spec.initState actions) (spec.reachable_preserves_inv actions) hPre`);
+  lines.push(``);
+  lines.push(`theorem UISpec.reachable_view_well_formed {S A : Type}`);
+  lines.push(`    (spec : UISpec S A)`);
+  lines.push(`    (hView : ∀ s, spec.invariant s → VNode.wellFormed s spec.view)`);
+  lines.push(`    (actions : List A) :`);
+  lines.push(`    VNode.wellFormed (spec.runActions spec.initState actions) spec.view :=`);
+  lines.push(`  hView (spec.runActions spec.initState actions) (spec.reachable_preserves_inv actions)`);
+  lines.push(``);
+  lines.push(`theorem UISpec.update_deterministic {S A : Type} (spec : UISpec S A)`);
+  lines.push(`    (s : S) (a : A) (s₁ s₂ : S)`);
+  lines.push(`    (h₁ : spec.update s a = s₁) (h₂ : spec.update s a = s₂) :`);
+  lines.push(`    s₁ = s₂ := by`);
+  lines.push(`  rw [← h₁, ← h₂]`);
   lines.push(``);
 }
 
@@ -696,10 +728,31 @@ function emitModuleBody(
       }
       return `${pad}.table ${headers} ${JSON.stringify(node.emptyText || '')} ${rowsFn}`;
     }
+    if (node.kind === 'navbar') {
+      const brand = resolveWiredResource(node.id, node.resourceKey, node.brand || node.name);
+      const links = `[${(node.links || []).map((l) => JSON.stringify(l)).join(', ')}]`;
+      return `${pad}.navbar ${JSON.stringify(brand)} ${links}`;
+    }
+    if (node.kind === 'badge') {
+      const lbl = resolveWiredResource(node.id, node.resourceKey, node.label || node.name);
+      return `${pad}.badge ${JSON.stringify(lbl)} ${JSON.stringify(node.variant || 'info')}`;
+    }
+    if (node.kind === 'avatar') {
+      const src = resolveWiredResource(node.id, node.resourceKey, node.src || '');
+      return `${pad}.avatar ${JSON.stringify(src)} ${JSON.stringify(node.initials || 'LU')} ${JSON.stringify(node.alt || '')} ${Math.max(16, Math.floor(node.sizePx || 36))}`;
+    }
+    if (node.kind === 'divider') {
+      return `${pad}.divider ${JSON.stringify(node.label || '')} ${JSON.stringify(node.orientation || 'horizontal')}`;
+    }
     return `${pad}.text "span" (fun _ => "")`;
   }
 
   const roots = getRootViews(graph);
+  const hasStateBoundSlider = getNodesByKind(graph.nodes, 'slider').some((sl) => {
+    const e = getIncomingEdge(graph.edges, sl.id, 'value');
+    const src = e ? getNodeById(graph.nodes, e.fromNode) : null;
+    return Boolean(src && src.kind === 'state');
+  });
   lines.push(`def rootView : VNode ViewModel Action :=`);
   if (roots.length === 0) {
     hasListChildrenInView = true;
@@ -714,19 +767,39 @@ function emitModuleBody(
   }
   lines.push(``);
 
-  lines.push(`/-! ## Formal View Well-Formedness & Accessibility Proof -/`);
-  const wfUnfolds = hasListChildrenInView
-    ? 'rootView, VNode.wellFormed, VNode.listWellFormed'
-    : 'rootView, VNode.wellFormed';
-  lines.push(`theorem view_well_formed (s : ViewModel) (_h : Invariant s) :`);
+  lines.push(`/-! ## Formal View Well-Formedness, State Bounds & Accessibility Proof -/`);
+  const wfUnfolds = [
+    'rootView',
+    'VNode.wellFormed',
+    ...(hasListChildrenInView ? ['VNode.listWellFormed'] : []),
+    ...(hasStateBoundSlider && invariants.length > 0 ? ['Invariant'] : [])
+  ].join(', ');
+  lines.push(`set_option linter.unusedVariables false in`);
+  lines.push(`theorem view_well_formed (s : ViewModel) (h : Invariant s) :`);
   lines.push(`    VNode.wellFormed s rootView := by`);
-  lines.push(`  simp [${wfUnfolds}]`);
-  lines.push(`  all_goals decide`);
+  if (hasStateBoundSlider && invariants.length > 0) {
+    lines.push(`  simp [${wfUnfolds}] at h ⊢`);
+    lines.push(`  repeat' apply And.intro`);
+    lines.push(`  all_goals first | decide | omega`);
+  } else {
+    lines.push(`  simp [${wfUnfolds}]`);
+    lines.push(`  all_goals first | decide | omega`);
+  }
   lines.push(``);
 
-  // Formally Verified Style Tokens Proof (WCAG AA Contrast & Typography)
+  // Formally Verified Style Tokens & View Style-Binding Proof (WCAG AA Contrast & Typography)
   if (styles.length > 0) {
-    lines.push(`/-! ## Formally Verified Design System Styles (WCAG Contrast) -/`);
+    const usedStyleTokens = [
+      ...new Set(
+        graph.edges
+          .filter((e) => e.toPort === 'style')
+          .map((e) => getNodeById(graph.nodes, e.fromNode))
+          .filter((n): n is Extract<typeof n, { kind: 'style' }> => Boolean(n && n.kind === 'style'))
+          .map((st) => st.tokenName || st.name)
+      )
+    ];
+    lines.push(`/-! ## Formally Verified Design System Styles (WCAG Contrast & View Bindings) -/`);
+    lines.push(`def usedStyleTokens : List String := [${usedStyleTokens.map((t) => JSON.stringify(t)).join(', ')}]`);
     lines.push(`def styleSheet : List StyleTokenSpec := [`);
     lines.push(
       styles
@@ -738,7 +811,7 @@ function emitModuleBody(
     );
     lines.push(`]`);
     lines.push(``);
-    lines.push(`theorem styles_wcag_aa : StyleSheetValid styleSheet := by`);
+    lines.push(`theorem styles_wcag_aa : StyleBindingsValid styleSheet usedStyleTokens := by`);
     lines.push(`  decide`);
     lines.push(``);
   }
@@ -781,6 +854,14 @@ function emitModuleBody(
   lines.push(`  init_ok := init_preserves_inv`);
   lines.push(`  step_ok := step_preserves_inv`);
   lines.push(`  view := rootView`);
+  lines.push(``);
+  lines.push(`theorem reachable_view_well_formed (trace : List Action) :`);
+  lines.push(`    VNode.wellFormed (uiSpec.runActions initState trace) rootView :=`);
+  lines.push(`  uiSpec.reachable_view_well_formed view_well_formed trace`);
+  lines.push(``);
+  lines.push(`theorem update_deterministic (s : ViewModel) (a : Action) (s₁ s₂ : ViewModel)`);
+  lines.push(`    (h₁ : update s a = s₁) (h₂ : update s a = s₂) : s₁ = s₂ :=`);
+  lines.push(`  uiSpec.update_deterministic s a s₁ s₂ h₁ h₂`);
   lines.push(``);
 
   // User-Defined Mathematical Verification Rules (Hoare Triples, View Constraints, Reachability Witnesses)
@@ -844,6 +925,11 @@ function emitModuleBody(
         lines.push(`  intro s hInv hPre`);
         lines.push(`  simp [${unfolds.join(', ')}] at hInv hPre ⊢`);
         lines.push(`  solve | simp_all | omega | decide`);
+        lines.push(``);
+        lines.push(`theorem reachable_${thmName} (trace : List Action)`);
+        lines.push(`    (hPre : (fun s => ${preProp}) (uiSpec.runActions initState trace)) :`);
+        lines.push(`    (fun s => ${postProp}) (uiSpec.runActions initState trace) :=`);
+        lines.push(`  uiSpec.reachable_satisfies_view_constraint _ _ ${thmName} trace hPre`);
         lines.push(``);
       }
     });
@@ -989,6 +1075,25 @@ function emitModuleBody(
         const headers = `[${(node.columns || []).map((c) => JSON.stringify(c.header)).join(', ')}]`;
         const keys = `[${(node.columns || []).map((c) => JSON.stringify(c.key)).join(', ')}]`;
         return `${pad}.table ${headers} ${keys} ${JSON.stringify(node.emptyText || '')} ${key}`;
+      }
+      if (node.kind === 'navbar') {
+        const brand = resolveWiredResource(node.id, node.resourceKey, node.brand || node.name);
+        const links = `[${(node.links || []).map((l) => JSON.stringify(l)).join(', ')}]`;
+        return `${pad}.navbar ${JSON.stringify(brand)} ${links}`;
+      }
+      if (node.kind === 'badge') {
+        const edge = getIncomingEdge(graph.edges, node.id, 'text');
+        const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+        const bindKey = src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate') ? `(some ${JSON.stringify(sanitizeIdent(src.name))})` : 'none';
+        const lbl = resolveWiredResource(node.id, node.resourceKey, node.label || node.name);
+        return `${pad}.badge ${JSON.stringify(lbl)} ${JSON.stringify(node.variant || 'info')} ${bindKey}`;
+      }
+      if (node.kind === 'avatar') {
+        const src = resolveWiredResource(node.id, node.resourceKey, node.src || '');
+        return `${pad}.avatar ${JSON.stringify(src)} ${JSON.stringify(node.initials || 'LU')} ${JSON.stringify(node.alt || '')} ${Math.max(16, Math.floor(node.sizePx || 36))}`;
+      }
+      if (node.kind === 'divider') {
+        return `${pad}.divider ${JSON.stringify(node.label || '')} ${JSON.stringify(node.orientation || 'horizontal')}`;
       }
       const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
       const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;

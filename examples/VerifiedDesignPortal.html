@@ -68,10 +68,12 @@
       <img class="gen-image" src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 360 110%22%3E%3Crect width=%22360%22 height=%22110%22 rx=%2212%22 fill=%22%230f172a%22/%3E%3Cpath d=%22M20 78 Q90 18 180 56 T340 34%22 fill=%22none%22 stroke=%22%2338bdf8%22 stroke-width=%224%22/%3E%3Ctext x=%2224%22 y=%2230%22 fill=%22%23e2e8f0%22 font-family=%22monospace%22 font-size=%2212%22%3ELEAN 4 VERIFIED TELEMETRY%3C/text%3E%3C/svg%3E" alt="Verified Lean 4 telemetry waveform banner" />
       <div class="stat-box"><span class="stat-lbl">Output Power</span><strong class="stat-val" data-bind-text="powerLevel" data-suffix="%">40%</strong></div>
       <details class="gen-accordion"><summary>View Formal Verification Guarantees</summary>
-        <p class="txt-p">WCAG AA contrast (&gt;= 4.5:1), i18n keys (en/es/fr), non-empty image alt, and Hoare safety theorems are proved in Lean 4.</p>
+        <p class="txt-p">WCAG AA contrast (&gt;= 4.5:1), i18n keys (en/es/fr), non-empty image alt, bounded slider invariants, and Hoare safety theorems are proved in Lean 4.</p>
       </details>
       <label class="field-row"><span>Adjust Output Level</span><input type="range" min="0" max="100" step="5" data-bind-input="powerLevel" data-lean-type="Nat" /></label>
       <button type="button" class="btn btn-primary" data-bind-disabled="atMaxPower" data-action="BoostPower">+ Boost +10%</button>
+      <nav class="gen-navbar"><strong>LeanUI Energy</strong><div class="nav-links"><a class="nav-link" href="#">Overview</a><a class="nav-link" href="#">Telemetry</a><a class="nav-link" href="#">Proofs</a></div></nav>
+      <span class="badge badge-success">WCAG AA • Lean 4 Proved</span>
     </section>
     <div class="inv-bar" id="invariantStatus">Checking Lean 4 invariants...</div>
   </div>

@@ -28,10 +28,13 @@ test('generateLeanSpec produces complete Lean 4 specs for all presets', () => {
 
   const portal = clonePreset('design_system');
   const portalLean = generateLeanSpec(portal);
-  assert.ok(portalLean.includes('theorem styles_wcag_aa : StyleSheetValid styleSheet := by'));
+  assert.ok(portalLean.includes('theorem styles_wcag_aa : StyleBindingsValid styleSheet usedStyleTokens := by'));
   assert.ok(portalLean.includes('theorem resources_resolved : ResourceBundleValid'));
+  assert.ok(portalLean.includes('theorem reachable_view_well_formed'));
+  assert.ok(portalLean.includes('theorem update_deterministic'));
   assert.ok(portalLean.includes('theorem rule_boostMonotoneSafe : HoareTriple'));
   assert.ok(portalLean.includes('theorem rule_boostDisabledAtCap : ViewConstraint'));
+  assert.ok(portalLean.includes('theorem reachable_rule_boostDisabledAtCap'));
 });
 
 test('generateReactTsx produces typed React components for all presets', () => {

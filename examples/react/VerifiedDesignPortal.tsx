@@ -85,10 +85,12 @@ export function VerifiedDesignPortal(): React.JSX.Element {
         <img className="gen-image" src="" alt="Verified Lean 4 telemetry waveform banner" />
         <div className="stat-box"><span>Output Power</span><strong>{String(env.powerLevel)}%</strong></div>
         <details className="gen-accordion"><summary>View Formal Verification Guarantees</summary>
-          <p className="txt-p">WCAG AA contrast (>= 4.5:1), i18n keys (en/es/fr), non-empty image alt, and Hoare safety theorems are proved in Lean 4.</p>
+          <p className="txt-p">WCAG AA contrast (>= 4.5:1), i18n keys (en/es/fr), non-empty image alt, bounded slider invariants, and Hoare safety theorems are proved in Lean 4.</p>
         </details>
         <label className="field-row"><span>Adjust Output Level</span><input type="range" min={0} max={100} step={5} value={state.powerLevel} onChange={(e) => dispatch({ type: "setPowerLevel", value: Number(e.target.value) || 0 })} /></label>
         <button type="button" className="btn btn-primary" disabled={Boolean(env.atMaxPower)} onClick={() => dispatch({ type: "BoostPower" })}>+ Boost +10%</button>
+        <nav className="gen-navbar"><strong>LeanUI Energy</strong><div className="nav-links"><a key="Overview" href="#">Overview</a><a key="Telemetry" href="#">Telemetry</a><a key="Proofs" href="#">Proofs</a></div></nav>
+        <span className="badge badge-success">WCAG AA • Lean 4 Proved</span>
       </section>
       <div className={allHold ? 'inv-bar' : 'inv-bar violated'}>
         {invariants.length

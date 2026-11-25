@@ -725,6 +725,46 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
       });
       invalidNodeIds.add(v.id);
     }
+    if (v.kind === 'navbar') {
+      if (!(v.brand || '').trim() || !(v.links || []).length) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'VIEW003',
+          nodeId: v.id,
+          message: `theorem view_well_formed failed: Navbar '${v.name}' requires a non-empty brand and at least one link`
+        });
+        invalidNodeIds.add(v.id);
+      }
+    }
+    if (v.kind === 'badge' && !(v.label || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'A11Y002',
+        nodeId: v.id,
+        message: `theorem view_well_formed failed: Badge '${v.name}' requires a non-empty label`
+      });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'avatar') {
+      if (!(v.alt || '').trim()) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'A11Y001',
+          nodeId: v.id,
+          message: `theorem view_well_formed failed: Avatar '${v.name}' requires non-empty accessible alt text`
+        });
+        invalidNodeIds.add(v.id);
+      }
+      if ((v.sizePx || 0) < 16) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'VIEW004',
+          nodeId: v.id,
+          message: `theorem view_well_formed failed: Avatar '${v.name}' sizePx (${v.sizePx}) must be >= 16`
+        });
+        invalidNodeIds.add(v.id);
+      }
+    }
   });
 
   // 6f. User-Defined Proof Rules (Hoare transition, view_constraint, invariant, reachability)
