@@ -278,8 +278,15 @@
               </div>
 
               <!-- Hardware-Accelerated 2D Minimap -->
-              <div class="minimap-wrap" id="minimapWrap" title="Click or drag Minimap to pan large graphs">
-                <canvas id="canvasMinimap" width="196" height="124"></canvas>
+              <div class="minimap-wrap" id="minimapWrap">
+                <div class="minimap-header" id="minimapHeader" title="Double-click to minimize or expand Minimap">
+                  <span class="minimap-title">Minimap</span>
+                  <div class="minimap-actions">
+                    <button type="button" class="minimap-action-btn" id="minimapMinimizeBtn" title="Minimize Minimap" aria-label="Minimize Minimap" aria-expanded="true">−</button>
+                    <button type="button" class="minimap-action-btn" id="minimapCloseBtn" title="Hide Minimap" aria-label="Hide Minimap">×</button>
+                  </div>
+                </div>
+                <canvas id="canvasMinimap" width="196" height="124" title="Click or drag Minimap to pan large graphs"></canvas>
               </div>
 
               <div class="canvas-hud-bottom">

@@ -658,11 +658,70 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  padding: 3px;
+  overflow: hidden;
   box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+}
+.minimap-wrap[hidden] {
+  display: none;
+}
+.minimap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 22px;
+  padding: 0 5px 0 8px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+  user-select: none;
+}
+.minimap-wrap.minimized .minimap-header {
+  border-bottom: none;
+  cursor: pointer;
+}
+.minimap-title {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  line-height: 1;
+}
+.minimap-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.minimap-action-btn {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.minimap-action-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.minimap-wrap canvas {
+  display: block;
+  margin: 3px;
+  border-radius: 4px;
   cursor: crosshair;
 }
-.minimap-wrap canvas { display: block; border-radius: 4px; }
+.minimap-wrap.minimized canvas {
+  display: none;
+}
 
 /* 3-Tier Zoom Level-of-Detail (LOD) + Reroute / Portal / ModuleRef Nodes */
 .graph-node.lod-0 {

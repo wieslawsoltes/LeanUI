@@ -174,6 +174,7 @@ export interface StudioState {
   interactionMode: 'pan' | 'select';
   snapToGrid: boolean;
   showMinimap: boolean;
+  minimapMinimized: boolean;
   layoutMode: LayoutMode;
   wireRoutingMode: WireRoutingMode;
   wiringTraceEnabled: boolean;
@@ -322,6 +323,8 @@ export function createStudioState(): StudioState {
     interactionMode: 'pan',
     snapToGrid: false,
     showMinimap: true,
+    minimapMinimized:
+      typeof localStorage !== 'undefined' && localStorage.getItem('leanui-minimap-minimized') === '1',
     layoutMode: 'layered',
     wireRoutingMode: 'bezier',
     wiringTraceEnabled: true,

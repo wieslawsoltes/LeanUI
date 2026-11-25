@@ -425,7 +425,15 @@ export function renderMinimap(state: StudioState): void {
   const canvas = document.getElementById('canvasMinimap') as HTMLCanvasElement | null;
   if (!wrap || !canvas) return;
   wrap.hidden = !state.showMinimap;
-  if (!state.showMinimap) return;
+  wrap.classList.toggle('minimized', state.minimapMinimized);
+  const minBtn = document.getElementById('minimapMinimizeBtn');
+  if (minBtn) {
+    minBtn.textContent = state.minimapMinimized ? '+' : '−';
+    minBtn.title = state.minimapMinimized ? 'Expand Minimap' : 'Minimize Minimap';
+    minBtn.setAttribute('aria-label', state.minimapMinimized ? 'Expand Minimap' : 'Minimize Minimap');
+    minBtn.setAttribute('aria-expanded', String(!state.minimapMinimized));
+  }
+  if (!state.showMinimap || state.minimapMinimized) return;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -1999,6 +2007,37 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
   });
   minimapBtn.addEventListener('click', () => {
     state.showMinimap = !state.showMinimap;
+    if (state.showMinimap && state.minimapMinimized) {
+      state.minimapMinimized = false;
+      try { localStorage.setItem('leanui-minimap-minimized', '0'); } catch { /* ignore */ }
+    }
+    syncHudModes();
+  });
+
+  const minimapHeader = document.getElementById('minimapHeader');
+  const minimapMinimizeBtn = document.getElementById('minimapMinimizeBtn');
+  const minimapCloseBtn = document.getElementById('minimapCloseBtn');
+  const setMinimapMinimized = (minimized: boolean) => {
+    state.minimapMinimized = minimized;
+    try { localStorage.setItem('leanui-minimap-minimized', minimized ? '1' : '0'); } catch { /* ignore */ }
+    syncHudModes();
+  };
+  minimapHeader?.addEventListener('pointerdown', (e) => e.stopPropagation());
+  minimapHeader?.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    if (state.minimapMinimized) setMinimapMinimized(false);
+  });
+  minimapHeader?.addEventListener('dblclick', (e) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    setMinimapMinimized(!state.minimapMinimized);
+  });
+  minimapMinimizeBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setMinimapMinimized(!state.minimapMinimized);
+  });
+  minimapCloseBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.showMinimap = false;
     syncHudModes();
   });
 
