@@ -33,7 +33,7 @@ export function renderVerificationUI(state: StudioState, callbacks: StudioCallba
     kernelBadge.className = 'lean-kernel-badge';
     kernelBadge.textContent = `${backendLabel}: offline`;
     proveBtn.disabled = false;
-    proveBtnText.textContent = 'λ Prove in Lean 4';
+    proveBtnText.textContent = 'λ Prove';
   } else if (state.leanProof.status === 'running') {
     kernelBadge.className = 'lean-kernel-badge running';
     kernelBadge.textContent = state.leanProof.progress
@@ -45,17 +45,17 @@ export function renderVerificationUI(state: StudioState, callbacks: StudioCallba
     kernelBadge.className = 'lean-kernel-badge proved';
     kernelBadge.textContent = `✓ ${backendLabel} Proved (${state.leanProof.durationMs ?? 0}ms)`;
     proveBtn.disabled = false;
-    proveBtnText.textContent = 'λ Re-Prove Lean 4';
+    proveBtnText.textContent = 'λ Re-Prove';
   } else if (state.leanProof.status === 'failed') {
     kernelBadge.className = 'lean-kernel-badge failed';
     kernelBadge.textContent = `✗ ${backendLabel} Failed (${leanErrors.length} err)`;
     proveBtn.disabled = false;
-    proveBtnText.textContent = 'λ Prove in Lean 4';
+    proveBtnText.textContent = 'λ Prove';
   } else {
     kernelBadge.className = 'lean-kernel-badge';
     kernelBadge.textContent = `${backendLabel} ready`;
     proveBtn.disabled = false;
-    proveBtnText.textContent = 'λ Prove in Lean 4';
+    proveBtnText.textContent = 'λ Prove';
   }
 
   // Top Verification Pill
@@ -64,14 +64,14 @@ export function renderVerificationUI(state: StudioState, callbacks: StudioCallba
   if (totalErrors === 0) {
     pill.className = 'verify-pill ok';
     if (state.leanProof.status === 'proved') {
-      pillText.textContent = `✓ ${backendLabel} Proved (${state.leanProof.durationMs ?? 0}ms)`;
+      pillText.textContent = `Proved (${state.leanProof.durationMs ?? 0}ms)`;
     } else {
       pillText.textContent =
-        totalWarnings > 0 ? `✓ Verified (0 errors, ${totalWarnings} warn)` : '✓ Verified (0 errors)';
+        totalWarnings > 0 ? `Verified (${totalWarnings} warn)` : 'Verified (0 err)';
     }
   } else {
     pill.className = 'verify-pill err';
-    pillText.textContent = `✗ ${totalErrors} Type/Spec Error${totalErrors === 1 ? '' : 's'}`;
+    pillText.textContent = `${totalErrors} Error${totalErrors === 1 ? '' : 's'}`;
   }
 
   const counts = getRequiredEl('diagCounts');

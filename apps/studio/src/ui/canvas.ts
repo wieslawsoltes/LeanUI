@@ -415,9 +415,9 @@ export function renderMinimap(state: StudioState): void {
     const vy = offsetY + (camY - minY) * scale;
     const vw = camW * scale;
     const vh = camH * scale;
-    ctx.fillStyle = 'rgba(96, 165, 250, 0.16)';
-    ctx.strokeStyle = '#60a5fa';
-    ctx.lineWidth = 1.4;
+    ctx.fillStyle = 'rgba(130, 134, 145, 0.14)';
+    ctx.strokeStyle = 'rgba(130, 134, 145, 0.65)';
+    ctx.lineWidth = 1.25;
     ctx.fillRect(vx, vy, vw, vh);
     ctx.strokeRect(vx, vy, vw, vh);
   }

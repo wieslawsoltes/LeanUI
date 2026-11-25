@@ -20,113 +20,118 @@
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2L2 7l10 5 10-5-10-5z"/>
             <path d="M2 17l10 5 10-5"/>
             <path d="M2 12l10 5 10-5"/>
           </svg>
         </div>
-        <div class="brand-text">
-          <div class="brand-title-row">
-            <span class="brand-title">LeanUI IDE</span>
-            <input id="appTitleInput" class="toolbar-title-input" value="BoundedCounter" aria-label="Active Module Specification Title" title="Edit active module namespace & title" />
-          </div>
-          <div class="brand-subtitle">Large-Scale Lean 4 Spec-Driven UI Workbench</div>
-        </div>
+        <span class="brand-title">LeanUI</span>
+        <span class="brand-slash" aria-hidden="true">/</span>
+        <input id="appTitleInput" class="toolbar-title-input" value="BoundedCounter" aria-label="Active Module Specification Title" title="Edit active module namespace & title" />
       </div>
 
-      <div class="toolbar-controls scroller">
+      <div class="toolbar-controls">
         <div class="control-group">
-          <select id="presetSelect" class="toolbar-select" title="Switch Active Preset or Load Scale Solution" aria-label="Load Specification Preset">
-            <option value="counter">Preset: Bounded Counter</option>
-            <option value="cart">Preset: Cart Calculator</option>
-            <option value="form">Preset: Validated Form</option>
-            <option value="tasks">Preset: Task Manager (List)</option>
-            <option value="inventory">Preset: Inventory Table &amp; Sub-Program</option>
-            <option value="design_system">Preset: Verified Design Portal (WCAG + i18n + Proofs)</option>
+          <select id="presetSelect" class="toolbar-select" title="Switch Active Preset" aria-label="Load Specification Preset">
+            <option value="counter">Bounded Counter</option>
+            <option value="cart">Cart Calculator</option>
+            <option value="form">Validated Form</option>
+            <option value="tasks">Task Manager</option>
+            <option value="inventory">Inventory &amp; Sub-Program</option>
+            <option value="design_system">Verified Design Portal</option>
           </select>
 
-          <select id="layoutPresetSelect" class="toolbar-select layout-select" title="Switch Docking IDE Layout Preset" aria-label="Docking Layout Preset">
-            <option value="ide">Dock: IDE Default</option>
-            <option value="graph">Dock: Graph Focus</option>
-            <option value="design">Dock: Design &amp; Preview</option>
-            <option value="architecture">Dock: Proofs &amp; Code</option>
-          </select>
-
-          <button id="templatesBtn" class="btn" type="button" title="Insert Reusable Multi-Node Templates">⊞ Templates</button>
-          <button id="searchNodesBtn" class="btn" type="button" title="Command, Module (1,000+) & Node Palette (Cmd/Ctrl+K)">⌕ ⌘K</button>
+          <span class="tb-sep" aria-hidden="true"></span>
 
           <div class="dropdown-wrap">
-            <button id="quickAddBtn" class="btn btn-primary" type="button" aria-haspopup="menu" aria-expanded="false">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-              Add Node
+            <button id="quickAddBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" title="Add Node to Canvas">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              Node
             </button>
             <div id="quickAddMenu" class="dropdown-menu dropdown-menu-wide scroller" role="menu">
               <div class="dropdown-heading">ViewModel Layer (Lean 4)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="state"><span class="dot" style="background:var(--accent-state)"></span>State Field</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="collection"><span class="dot" style="background:#0ea5e9"></span>Collection (List)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="collection"><span class="dot" style="background:#0284c7"></span>Collection (List)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="computed"><span class="dot" style="background:var(--accent-computed)"></span>Computed Prop</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="predicate"><span class="dot" style="background:#ec4899"></span>Predicate (Bool Guard)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="predicate"><span class="dot" style="background:#be185d"></span>Predicate (Bool Guard)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="action"><span class="dot" style="background:var(--accent-action)"></span>Action Reducer</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="invariant"><span class="dot" style="background:var(--accent-invariant)"></span>Invariant Theorem</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="proof_rule"><span class="dot" style="background:#10b981"></span>Proof Rule (Hoare / View)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="effect"><span class="dot" style="background:#f97316"></span>Effect Descriptor</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="proof_rule"><span class="dot" style="background:#059669"></span>Proof Rule (Hoare / View)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="effect"><span class="dot" style="background:#c2410c"></span>Effect Descriptor</button>
               <div class="dropdown-heading">Verified Design &amp; Resources</div>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="style"><span class="dot" style="background:#f43f5e"></span>Style Token (WCAG AA)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="resource"><span class="dot" style="background:#14b8a6"></span>Resource Bundle (i18n)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="style"><span class="dot" style="background:#e11d48"></span>Style Token (WCAG AA)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="resource"><span class="dot" style="background:#0f766e"></span>Resource Bundle (i18n)</button>
               <div class="dropdown-heading">Scale, Routing &amp; Modules</div>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="module_ref"><span class="dot" style="background:#a855f7"></span>Module Reference (Cross-Graph)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="subprogram"><span class="dot" style="background:#a855f7"></span>Sub-Program Module</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="group"><span class="dot" style="background:#64748b"></span>Group Frame</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="reroute"><span class="dot" style="background:#94a3b8"></span>Reroute Waypoint</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="portal_out"><span class="dot" style="background:#14b8a6"></span>Portal Send (Wireless Out)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="portal_in"><span class="dot" style="background:#14b8a6"></span>Portal Recv (Wireless In)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="module_ref"><span class="dot" style="background:#6d28d9"></span>Module Reference (Cross-Graph)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="subprogram"><span class="dot" style="background:#6d28d9"></span>Sub-Program Module</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="group"><span class="dot" style="background:#71717a"></span>Group Frame</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="reroute"><span class="dot" style="background:#71717a"></span>Reroute Waypoint</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="portal_out"><span class="dot" style="background:#0f766e"></span>Portal Send (Wireless Out)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="portal_in"><span class="dot" style="background:#0f766e"></span>Portal Recv (Wireless In)</button>
               <div class="dropdown-heading">View Layer (HTML &amp; Data)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="container"><span class="dot" style="background:var(--accent-view)"></span>Container</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="card"><span class="dot" style="background:var(--accent-view)"></span>Card Surface</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="modal"><span class="dot" style="background:#f59e0b"></span>Modal Dialog</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="modal"><span class="dot" style="background:var(--accent-action)"></span>Modal Dialog</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="accordion"><span class="dot" style="background:var(--accent-view)"></span>Accordion (Details)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="conditional"><span class="dot" style="background:#ec4899"></span>Conditional Gate</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="conditional"><span class="dot" style="background:#be185d"></span>Conditional Gate</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="tabs"><span class="dot" style="background:var(--accent-view)"></span>Tabs Container</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="list"><span class="dot" style="background:#0ea5e9"></span>List View</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="table"><span class="dot" style="background:#0ea5e9"></span>Data Table</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="list"><span class="dot" style="background:#0284c7"></span>List View</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="table"><span class="dot" style="background:#0284c7"></span>Data Table</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="text"><span class="dot" style="background:var(--accent-view)"></span>Text / Badge</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="stat"><span class="dot" style="background:#10b981"></span>Stat / KPI Tile</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="image"><span class="dot" style="background:#0ea5e9"></span>Verified Image</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="stat"><span class="dot" style="background:var(--accent-invariant)"></span>Stat / KPI Tile</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="image"><span class="dot" style="background:#0284c7"></span>Verified Image</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="input"><span class="dot" style="background:var(--accent-view)"></span>Input Control</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="slider"><span class="dot" style="background:#38bdf8"></span>Bounded Slider</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="slider"><span class="dot" style="background:#0284c7"></span>Bounded Slider</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="textarea"><span class="dot" style="background:var(--accent-view)"></span>Textarea</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="select"><span class="dot" style="background:var(--accent-view)"></span>Select Dropdown</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="toggle"><span class="dot" style="background:var(--accent-view)"></span>Toggle Switch</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="button"><span class="dot" style="background:var(--accent-view)"></span>Button</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="progress"><span class="dot" style="background:#10b981"></span>Progress Bar</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="alert"><span class="dot" style="background:#f59e0b"></span>Alert Banner</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="navbar"><span class="dot" style="background:#06b6d4"></span>Navigation Bar</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="badge"><span class="dot" style="background:#10b981"></span>Status Badge</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="avatar"><span class="dot" style="background:#8b5cf6"></span>Avatar</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="divider"><span class="dot" style="background:#64748b"></span>Divider</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="progress"><span class="dot" style="background:var(--accent-invariant)"></span>Progress Bar</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="alert"><span class="dot" style="background:var(--accent-action)"></span>Alert Banner</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="navbar"><span class="dot" style="background:var(--accent-view)"></span>Navigation Bar</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="badge"><span class="dot" style="background:var(--accent-invariant)"></span>Status Badge</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="avatar"><span class="dot" style="background:var(--accent-computed)"></span>Avatar</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="divider"><span class="dot" style="background:#71717a"></span>Divider</button>
             </div>
           </div>
 
-          <button id="undoBtn" class="btn btn-icon" type="button" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo" disabled>↶</button>
-          <button id="redoBtn" class="btn btn-icon" type="button" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
-          <select id="layoutModeSelect" class="toolbar-select" style="max-width:128px" title="Automatic Graph Layout Algorithm" aria-label="Auto-Layout Algorithm">
-            <option value="layered">DAG Layered</option>
-            <option value="hierarchical">Swimlanes</option>
-            <option value="grouped">Auto-Grouped</option>
-            <option value="tree">View Tree</option>
-            <option value="grid">Compact Grid</option>
-          </select>
-          <button id="autoLayoutBtn" class="btn" type="button" title="Run Selected Automatic Graph Layout Algorithm">Layout</button>
-        </div>
+          <button id="templatesBtn" class="btn btn-ghost" type="button" title="Insert Reusable Multi-Node Templates">Templates</button>
+          <button id="searchNodesBtn" class="btn btn-ghost mono-kbd" type="button" title="Command, Module (1,000+) & Node Palette (Cmd/Ctrl+K)">⌘K</button>
 
-        <div class="control-group">
+          <span class="tb-sep" aria-hidden="true"></span>
+
+          <div class="btn-seg">
+            <button id="undoBtn" class="btn btn-icon" type="button" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo" disabled>↶</button>
+            <button id="redoBtn" class="btn btn-icon" type="button" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
+          </div>
+
+          <div class="btn-seg">
+            <select id="layoutModeSelect" class="toolbar-select" title="Automatic Graph Layout Algorithm" aria-label="Auto-Layout Algorithm">
+              <option value="layered">DAG Layered</option>
+              <option value="hierarchical">Swimlanes</option>
+              <option value="grouped">Auto-Grouped</option>
+              <option value="tree">View Tree</option>
+              <option value="grid">Compact Grid</option>
+            </select>
+            <button id="autoLayoutBtn" class="btn" type="button" title="Run Selected Automatic Graph Layout Algorithm">Layout</button>
+          </div>
+
+          <span class="tb-sep" aria-hidden="true"></span>
+
+          <select id="layoutPresetSelect" class="toolbar-select layout-select" title="Switch Docking IDE Layout Preset" aria-label="Docking Layout Preset">
+            <option value="ide">IDE Default</option>
+            <option value="graph">Graph Focus</option>
+            <option value="design">Design &amp; UI</option>
+            <option value="architecture">Proofs &amp; Code</option>
+          </select>
+
           <div class="dropdown-wrap">
-            <button id="exportMenuBtn" class="btn btn-cyan" type="button" aria-haspopup="menu" aria-expanded="false">Export</button>
+            <button id="exportMenuBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false">Export</button>
             <div id="exportMenu" class="dropdown-menu dropdown-menu-right" role="menu">
               <div class="dropdown-heading">Solution Workspace (.leanui-sln.json)</div>
-              <button type="button" class="dropdown-item" role="menuitem" id="saveSolutionBtn"><span class="dot" style="background:#a855f7"></span>Save Full Solution (.leanui-sln.json)</button>
-              <button type="button" class="dropdown-item" role="menuitem" id="loadSolutionBtn"><span class="dot" style="background:#a855f7"></span>Load Solution (.leanui-sln.json)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="saveSolutionBtn"><span class="dot" style="background:var(--accent-computed)"></span>Save Full Solution (.leanui-sln.json)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="loadSolutionBtn"><span class="dot" style="background:var(--accent-computed)"></span>Load Solution (.leanui-sln.json)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportLakefileBtn"><span class="dot" style="background:var(--accent-invariant)"></span>Export Solution Lakefile (.lean)</button>
               <div class="dropdown-heading">Active Module Spec (.leanui.json)</div>
               <button type="button" class="dropdown-item" role="menuitem" id="saveJsonBtn"><span class="dot" style="background:var(--accent-state)"></span>Save Module Graph (.leanui.json)</button>
@@ -139,22 +144,29 @@
             <input type="file" id="loadJsonInput" accept=".json,.leanui.json,application/json" hidden />
             <input type="file" id="loadSolutionInput" accept=".json,.leanui-sln.json,application/json" hidden />
           </div>
+        </div>
 
-          <button id="proveLeanBtn" class="btn btn-emerald" type="button" title="Run the real Lean 4 compiler to formally verify theorems">
-            <span id="proveLeanBtnText">λ Prove in Lean 4</span>
+        <div class="control-group control-group-right">
+          <button id="proveLeanBtn" class="btn btn-hero" type="button" title="Run the real Lean 4 compiler to formally verify theorems">
+            <span id="proveLeanBtnText">λ Prove</span>
           </button>
 
-          <button id="themeToggleBtn" class="btn btn-icon theme-toggle-btn" type="button" title="Toggle Light / Dark theme">
-            <span class="theme-opt-to-dark" aria-hidden="true">🌙</span>
+          <button id="verifyStatusPill" class="verify-pill ok" type="button" title="Click to focus Verification Console">
+            <span class="verify-dot" aria-hidden="true"></span>
+            <span id="verifyPillText">Verified (0 err)</span>
+          </button>
+
+          <button id="themeToggleBtn" class="btn btn-icon btn-ghost theme-toggle-btn" type="button" title="Toggle Light / Dark theme">
+            <span class="theme-opt-to-dark" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </span>
             <span class="theme-opt-to-dark sr-only">Switch to dark theme</span>
-            <span class="theme-opt-to-light" aria-hidden="true">☀️</span>
+            <span class="theme-opt-to-light" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            </span>
             <span class="theme-opt-to-light sr-only">Switch to light theme</span>
           </button>
         </div>
-
-        <button id="verifyStatusPill" class="verify-pill ok" type="button" title="Click to focus Verification Console">
-          <span id="verifyPillText">✓ Verified (0 errors)</span>
-        </button>
       </div>
     </header>
 
@@ -188,12 +200,12 @@
             <!-- MODULE NODE CANVAS -->
             <div class="canvas-viewport" id="canvasViewport">
               <div class="canvas-hud-top">
-                <div class="hud-chip" id="canvasHintChip">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-                  <span id="canvasHintText">Double-click logic/subprogram • Shift+Click wire for Reroute</span>
+                <div class="hud-chip hud-hint-chip" id="canvasHintChip">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                  <span id="canvasHintText">Double-click logic/subprogram · Shift+Click wire for Reroute</span>
                 </div>
-                <div class="hud-chip perf-chip" id="canvasPerfChip" title="Frustum culling & Zoom Level-of-Detail telemetry">0/0 nodes • LOD 2</div>
-                <div class="hud-chip perf-chip" id="canvasTraceChip" style="color:#fbbf24;border-color:rgba(245,158,11,0.45)" hidden>Trace: 0↑ • 0↓</div>
+                <div class="hud-chip perf-chip" id="canvasPerfChip" title="Frustum culling & Zoom Level-of-Detail telemetry">0/0 nodes · LOD 2</div>
+                <div class="hud-chip trace-chip" id="canvasTraceChip" hidden>Trace: 0↑ · 0↓</div>
               </div>
 
               <!-- Floating Multi-Selection Action Bar -->
@@ -283,9 +295,9 @@
           </div>
           <div class="explorer-actions">
             <button type="button" class="btn btn-sm" id="explorerNewProjBtn" title="Add Project">+ Proj</button>
-            <button type="button" class="btn btn-sm btn-primary" id="explorerNewModBtn" title="Add View/ViewModel Module">+ Mod</button>
-            <button type="button" class="btn btn-sm btn-cyan" id="explorerWorkflowBtn" title="Open Cross-Module Workflow Graph">⇄ Flow</button>
-            <button type="button" class="btn btn-sm btn-emerald" id="explorerScaleBenchBtn" title="Generate 1,200-Module + 249-Node Stress Benchmark">⚡ 1.2k</button>
+            <button type="button" class="btn btn-sm" id="explorerNewModBtn" title="Add View/ViewModel Module">+ Mod</button>
+            <button type="button" class="btn btn-sm" id="explorerWorkflowBtn" title="Open Cross-Module Workflow Graph">⇄ Flow</button>
+            <button type="button" class="btn btn-sm" id="explorerScaleBenchBtn" title="Generate 1,200-Module + 249-Node Stress Benchmark">⚡ 1.2k</button>
           </div>
           <input id="explorerSearchInput" class="input-ctrl mono" placeholder="Filter 1,000+ modules, folders, tags…" aria-label="Filter Solution Explorer" />
           <div class="explorer-filter-chips">

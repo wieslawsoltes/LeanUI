@@ -517,9 +517,9 @@ export class DockManager {
         els.header.innerHTML = `
           <div class="dock-tab-list">${tabsHtml || `<span class="dock-empty-lbl">Drop panel here</span>`}</div>
           <div class="dock-zone-actions">
+            ${moveBtnsHtml ? `<span class="dock-move-cluster">${moveBtnsHtml}</span>` : ''}
             ${splitBtnHtml}
             ${floatBtnHtml}
-            ${moveBtnsHtml}
             ${closeBtnHtml}
           </div>
         `;
