@@ -2,7 +2,7 @@
 
 **Lean 4 specification-driven UI framework, formal theorem verifier (client-side Lean 4 WASM + native Lean 4), multi-target code generator, MCP server, and industrial docking IDE for large-scale Views and ViewModels.**
 
-> **Full User Documentation:** Start with [`docs/README.md`](./docs/README.md) for step-by-step guides covering all 41 node kinds, full Data Sources & Relational Queries (Hacker News API, REST, GraphQL, WebSocket, Firebase RTDB/Firestore, MS Access, SQL, Local CSV/JSON), formal Lean 4 proofs, simultaneous Multi-View & Prototype workflows, omnidirectional debugging, pointer docking, themes, CLI, and MCP integration.
+> **Full User Documentation:** Start with [`docs/README.md`](./docs/README.md) for step-by-step guides covering all 42 node kinds, full Data Sources & Relational Queries (Hacker News API, REST, GraphQL, WebSocket, Firebase RTDB/Firestore, MS Access, SQL, Local CSV/JSON), formal Lean 4 proofs, simultaneous Multi-View & Prototype workflows, omnidirectional debugging, pointer docking, themes, CLI, and MCP integration.
 
 ---
 
@@ -15,7 +15,7 @@ LeanUI/
 ├── apps/
 │   └── studio/                  # @leanui/studio — Vite + TypeScript industrial docking IDE (works statically on GH Pages)
 ├── packages/
-│   ├── core/                    # @leanui/core — 41-node typed graph model, 9-provider Data Engine, ExprEngine, LogicGraph, Solution/Workflows, 5 auto-layouts
+│   ├── core/                    # @leanui/core — 42-node typed graph model, 9-provider Data Engine, ExprEngine, LogicGraph, Solution/Workflows, 5 auto-layouts
 │   ├── verifier/                # @leanui/verifier — Instant static verifier, bounded invariant checker, Data/FK/WCAG/i18n/A11y & Proof Rules
 │   ├── codegen/                 # @leanui/codegen — Multi-target emitters: Lean 4 (.lean), Standalone HTML (.html), React (.tsx), Lakefile
 │   ├── lean-wasm/               # @leanui/lean-wasm — Real Lean 4 WebAssembly kernel running 100% client-side in a Web Worker
@@ -64,7 +64,7 @@ npm run codegen:lean
 | :--- | :--- | :--- |
 | **Index** | [`docs/README.md`](./docs/README.md) | Full table of contents & role-based reading paths |
 | **01** | [`docs/01-getting-started.md`](./docs/01-getting-started.md) | Setup, Studio workspace tour, built-in Enterprise Solution presets & GitHub Pages WASM |
-| **02** | [`docs/02-graph-editor-and-nodes.md`](./docs/02-graph-editor-and-nodes.md) | Complete reference for all 41 node kinds (including Data Sources & Queries), Visual Logic Editor (`ƒ`), groups, sub-programs, templates & 5 auto-layouts |
+| **02** | [`docs/02-graph-editor-and-nodes.md`](./docs/02-graph-editor-and-nodes.md) | Complete reference for all 42 node kinds (including Data Sources, Queries & Scroll View), Visual Logic Editor (`ƒ`), groups, sub-programs, templates & 5 auto-layouts |
 | **03** | [`docs/03-formal-verification-and-proofs.md`](./docs/03-formal-verification-and-proofs.md) | Static + Real Lean 4 WASM/Native proofs, 11 built-in theorems (including Data/FK/Query proofs), user `proof_rule`, WCAG AA styles & i18n resources |
 | **04** | [`docs/04-multi-view-stages-and-prototype.md`](./docs/04-multi-view-stages-and-prototype.md) | Simultaneous Multi-View & ViewModel Board, Interactive Prototype Runner, Stage Lanes & 1,000+ module Solutions |
 | **05** | [`docs/05-debugger-timeline-and-ui-inspector.md`](./docs/05-debugger-timeline-and-ui-inspector.md) | Time-travel Timeline, Breakpoints, Execution Path tracing, Watches, Source Maps & Live UI Element Picker |
@@ -83,7 +83,7 @@ npm run codegen:lean
 | **Formal Verification** | User-Defined Verification Rules (`proof_rule`) | ✅ Implemented | Author `ViewConstraint`, `HoareTriple`, and `ReachableGoal` rules visually; checked statically, at runtime, and compiled to Lean 4 `theorem rule_*`. | [Ch. 03](./docs/03-formal-verification-and-proofs.md) |
 | **Formal Verification** | Formal Proofs Matrix Panel (`✓ Proofs`) | ✅ Implemented | Real-time theorem/rule/Data/FK/WCAG/i18n dashboard with `λ` jump-to-Lean, `●` breakpoints, and `ƒ` logic editing. | [Ch. 03](./docs/03-formal-verification-and-proofs.md) |
 | **Data Sources & Queries** | Full 9-Provider Data Layer (`datasource` & `data_query`) | ✅ Implemented | Online APIs (`hacker_news`, `rest`, `graphql`, `websocket`), Firebase-like realtime sync (`firebase_rtdb`, `firestore` with live REST + multi-tab `BroadcastChannel` + security rules), MS Access & SQL databases (`ms_access`, `sql_db` with Autonumber PK, Foreign Keys, inline Auto-Form lookup dropdowns, `INNER`/`LEFT JOIN` queries, aggregates), Local Files (`local_file` CSV/TSV/JSON/NDJSON browser upload & export), plus 3 showcase presets (`HackerNewsReader`, `AccessOrderDatabase`, `FirebaseLiveWorkspace`). | [Ch. 01](./docs/01-getting-started.md), [Ch. 02](./docs/02-graph-editor-and-nodes.md), [Ch. 03](./docs/03-formal-verification-and-proofs.md) |
-| **Graph & Nodes** | 41 Typed Node Kinds | ✅ Implemented | 9 ViewModel/Proof, 2 Data Source/Query, 2 Verified Style/Resource, 5 Routing/Scale, 8 Layout/Data Views (`list`, `table`, `card`, `modal`, `accordion`, `tabs`, `conditional`, `container`), 15 Controls/Media (`slider`, `stat`, `image`, `input`, `toggle`, `progress`, `alert`, `navbar`, `badge`, `avatar`, etc.). | [Ch. 02](./docs/02-graph-editor-and-nodes.md) |
+| **Graph & Nodes** | 42 Typed Node Kinds | ✅ Implemented | 9 ViewModel/Proof, 2 Data Source/Query, 2 Verified Style/Resource, 5 Routing/Scale, 9 Layout/Data Views (`scroll`, `list`, `table`, `card`, `modal`, `accordion`, `tabs`, `conditional`, `container`), 15 Controls/Media (`slider`, `stat`, `image`, `input`, `toggle`, `progress`, `alert`, `navbar`, `badge`, `avatar`, etc.). | [Ch. 02](./docs/02-graph-editor-and-nodes.md) |
 | **Graph & Nodes** | Bidirectional Visual Logic Node Editor (`ƒ`) | ✅ Implemented | Double-click `computed`, `predicate`, `action`, `invariant`, or `proof_rule` to edit expressions visually with live Lean 4 preview. | [Ch. 02](./docs/02-graph-editor-and-nodes.md) |
 | **Graph & Nodes** | Multi-Selection, Groups, Sub-Programs & Templates | ✅ Implemented | Marquee select, copy/cut/paste, duplicate, 6-way align, H/V distribute, resizable collapsible Groups, nested Sub-Programs with breadcrumbs, reusable Templates library. | [Ch. 02](./docs/02-graph-editor-and-nodes.md) |
 | **Graph & Nodes** | Infinite Canvas, Palette Drag-Drop & Smart Wiring | ✅ Implemented | True infinite `-∞..+∞` canvas (negative & positive coords, synced dot grid, `(0,0)` origin, `Space+Drag`/middle-click pan, edge auto-pan); Palette & Explorer drag-and-drop with scaled ghost cards, live dashed preview wires, **wire drop-split & tap** (new & existing nodes), **magnetic auto-connect**, dual drag/click wiring, double-click reroute, **Wireless Portal split**, and **Bypass & Heal (`⌥⌫`)**. | [Ch. 02](./docs/02-graph-editor-and-nodes.md) |

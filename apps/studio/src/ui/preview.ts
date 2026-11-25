@@ -420,6 +420,28 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return wrap;
     }
 
+    if (node.kind === 'scroll') {
+      const el = document.createElement('div');
+      const dirCls = `dir-${node.direction || 'vertical'}`;
+      const layCls = `layout-${node.layout || 'col'}`;
+      const barCls = `bar-${node.showScrollbar || 'thin'}`;
+      const shadowCls = node.showShadows !== false ? 'has-shadows' : '';
+      const borderCls = node.bordered !== false ? 'bordered' : '';
+      el.className = `gen-scroll ${dirCls} ${layCls} ${barCls} ${shadowCls} ${borderCls}`.trim();
+      el.dataset.previewNodeId = node.id;
+      el.tabIndex = 0;
+      el.setAttribute('role', 'region');
+      el.setAttribute('aria-label', node.name || 'Scrollable area');
+      el.style.maxHeight = `${Math.max(80, Math.round(node.maxHeightPx ?? 280))}px`;
+      if (node.maxWidthPx && node.maxWidthPx > 0) {
+        el.style.maxWidth = `${Math.round(node.maxWidthPx)}px`;
+      }
+      el.style.padding = `${Math.max(0, Math.round(node.paddingPx ?? 8))}px`;
+      applyWiredStyle(el, node.id);
+      getViewChildren(state, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
+      return el;
+    }
+
     if (node.kind === 'accordion') {
       // Built per modern-web-guidance `accordion` guide: native <details> + <summary> with CSS chevron & details-content transition
       const det = document.createElement('details');

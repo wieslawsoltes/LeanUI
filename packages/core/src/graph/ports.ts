@@ -234,6 +234,11 @@ export function getNodePorts(node: GraphNode): NodePorts {
         inputs: [PARENT_IN, STYLE_IN],
         outputs: [CHILDREN_OUT]
       };
+    case 'scroll':
+      return {
+        inputs: [PARENT_IN, STYLE_IN],
+        outputs: [CHILDREN_OUT]
+      };
     case 'card':
       return {
         inputs: [PARENT_IN, STYLE_IN],

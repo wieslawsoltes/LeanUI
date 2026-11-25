@@ -44,6 +44,7 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`/-! ## Core Typed View AST, Styles, Resources & Formal Proofs (Self-Contained for Browser WASM) -/`);
   lines.push(`inductive VNode (S A : Type) where`);
   lines.push(`  | container   (tag : String) (layout : String) (children : List (VNode S A))`);
+  lines.push(`  | scroll      (direction : String) (maxHeightPx : Nat) (layout : String) (children : List (VNode S A))`);
   lines.push(`  | card        (title : String) (subtitle : String) (children : List (VNode S A))`);
   lines.push(`  | modal       (title : String) (isOpen : S → Bool) (children : List (VNode S A))`);
   lines.push(`  | accordion   (summary : String) (defaultOpen : Bool) (children : List (VNode S A))`);
@@ -153,6 +154,7 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`mutual`);
   lines.push(`  def VNode.wellFormed {S A : Type} (s : S) : VNode S A → Prop`);
   lines.push(`    | .container _ _ children       => VNode.listWellFormed s children`);
+  lines.push(`    | .scroll _ maxHeightPx _ children => maxHeightPx ≥ 80 ∧ VNode.listWellFormed s children`);
   lines.push(`    | .card title _ children        => title.length > 0 ∧ VNode.listWellFormed s children`);
   lines.push(`    | .modal title _ children       => title.length > 0 ∧ VNode.listWellFormed s children`);
   lines.push(`    | .accordion summary _ children => summary.length > 0 ∧ VNode.listWellFormed s children`);
@@ -595,6 +597,13 @@ function emitModuleBody(
       }
       const childStrs = children.map((ch) => emitVNode(ch, indent + 2));
       return `${pad}.container ${JSON.stringify(node.tag || 'div')} ${JSON.stringify(node.layout || 'col')} [\n${childStrs.join(',\n')}\n${pad}]`;
+    }
+    if (node.kind === 'scroll') {
+      hasListChildrenInView = true;
+      const children = getViewChildren(graph, node.id);
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      const maxH = Math.max(0, Math.round(node.maxHeightPx ?? 280));
+      return `${pad}.scroll ${JSON.stringify(node.direction || 'vertical')} ${maxH} ${JSON.stringify(node.layout || 'col')} ${childBlock}`;
     }
     if (node.kind === 'card') {
       hasListChildrenInView = true;
@@ -1095,6 +1104,12 @@ function emitModuleBody(
         const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
         const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
         return `${pad}.container ${JSON.stringify(node.tag || 'div')} ${JSON.stringify(node.layout || 'col')} ${JSON.stringify(node.styleVariant || 'card')} ${block}`;
+      }
+      if (node.kind === 'scroll') {
+        const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
+        const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
+        const maxH = Math.max(0, Math.round(node.maxHeightPx ?? 280));
+        return `${pad}.scroll ${JSON.stringify(node.direction || 'vertical')} ${maxH} ${JSON.stringify(node.layout || 'col')} ${block}`;
       }
       if (node.kind === 'card') {
         const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));

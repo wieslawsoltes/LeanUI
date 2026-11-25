@@ -1103,6 +1103,7 @@ function openEdgeContextMenu(
     ['predicate', 'Predicate Guard'],
     ['conditional', 'Conditional Wrapper'],
     ['card', 'Card Surface'],
+    ['scroll', 'Scroll View Wrapper'],
     ['container', 'Container Wrapper'],
     ['accordion', 'Accordion Wrapper'],
     ['invariant', 'Invariant (Tap)'],

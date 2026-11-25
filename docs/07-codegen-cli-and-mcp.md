@@ -83,7 +83,7 @@ LeanUI ships a full **MCP (`2025-03-26`) server** enabling AI coding agents (Ant
 | | `get_workspace_graph` | Read the current workspace `SpecGraph` JSON. |
 | | `set_workspace_graph` | Replace the workspace graph (used by Studio `↑ Push Graph` sync). |
 | | `create_spec_graph` | Create a fresh empty `SpecGraph` with a given namespace title. |
-| **Graph Construction** | `add_node` | Add any of the 41 typed node kinds with custom properties & coordinates. |
+| **Graph Construction** | `add_node` | Add any of the 42 typed node kinds with custom properties & coordinates. |
 | | `update_node` | Patch properties of an existing node by ID. |
 | | `delete_node` | Delete a node and its incident edges. |
 | | `connect_ports` | Connect two typed ports with compatibility validation. |

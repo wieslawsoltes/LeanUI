@@ -1,10 +1,10 @@
-# 02 · Graph Editor & All 41 Node Kinds
+# 02 · Graph Editor & All 42 Node Kinds
 
 The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a 2D minimap, multi-selection operations, visual logic editors, groups, and nested sub-programs.
 
 ---
 
-## Complete Catalog of 41 Node Kinds
+## Complete Catalog of 42 Node Kinds
 
 ### 1. ViewModel & Formal Proof Layer (Lean 4) — 9 Kinds
 
@@ -44,11 +44,12 @@ The **Graph Editor (`◈ Graph`)** is a high-performance visual specification ca
 | `portal_out` | Routing | Wireless sender broadcasting a signal on a named channel (`#channel`) to eliminate long crossing wires. | In: `in` |
 | `portal_in` | Routing | Wireless receiver subscribing to `#channel` (click `⇄` chip on node to jump straight to its peer). | Out: `out` |
 
-### 4. View Layout, Surfaces & Data Views — 8 Kinds
+### 5. View Layout, Surfaces & Data Views — 9 Kinds
 
 | Kind | Purpose | Key Ports |
 | :--- | :--- | :--- |
 | `container` | Semantic HTML container (`div`, `section`, `form`, `main`, `header`, `footer`, `article`) with `col`/`row`/`grid` layout & style variants. | In: `parent`, `style`, `res` · Out: `children` |
+| `scroll` | Bounded Scroll View (`vertical`, `horizontal`, or `both`) with configurable `maxHeightPx` (formally verified `≥ 80px` in Lean 4 `VNode.wellFormed`), WCAG-compliant scrollbar styling, and scrollability shadow hints. | In: `parent`, `style` · Out: `children` |
 | `card` | Structured card surface with optional header title, subtitle, and footer. | In: `parent`, `style`, `res` · Out: `children` |
 | `modal` | Conditional modal dialog box gated by a boolean `open` binding. | In: `parent`, `open`, `style`, `res` · Out: `children` |
 | `accordion` | Native HTML `<details>/<summary>` collapsible disclosure section with smooth animation. | In: `parent`, `style` · Out: `children` |

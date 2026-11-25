@@ -14,6 +14,7 @@ namespace LeanUI
 mutual
   def VNode.wellFormed {S A : Type} (s : S) : VNode S A → Prop
     | .container _ _ children       => VNode.listWellFormed s children
+    | .scroll _ maxHeightPx _ children => maxHeightPx ≥ 80 ∧ VNode.listWellFormed s children
     | .card title _ children        => title.length > 0 ∧ VNode.listWellFormed s children
     | .modal title _ children       => title.length > 0 ∧ VNode.listWellFormed s children
     | .accordion summary _ children => summary.length > 0 ∧ VNode.listWellFormed s children

@@ -10,6 +10,7 @@ namespace LeanUI
 
 inductive VNode (S A : Type) where
   | container   (tag : String) (layout : String) (children : List (VNode S A))
+  | scroll      (direction : String) (maxHeightPx : Nat) (layout : String) (children : List (VNode S A))
   | card        (title : String) (subtitle : String) (children : List (VNode S A))
   | modal       (title : String) (isOpen : S → Bool) (children : List (VNode S A))
   | accordion   (summary : String) (defaultOpen : Bool) (children : List (VNode S A))
@@ -36,6 +37,7 @@ inductive VNode (S A : Type) where
 
 inductive ReactiveVNode where
   | container   (tag : String) (layout : String) (styleVariant : String) (children : List ReactiveVNode)
+  | scroll      (direction : String) (maxHeightPx : Nat) (layout : String) (children : List ReactiveVNode)
   | card        (title : String) (subtitle : String) (footerText : String) (children : List ReactiveVNode)
   | modal       (title : String) (openKey : Option String) (children : List ReactiveVNode)
   | accordion   (summary : String) (defaultOpen : Bool) (children : List ReactiveVNode)

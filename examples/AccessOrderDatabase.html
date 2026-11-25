@@ -23,6 +23,15 @@
     .layout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
     .variant-card { background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35); }
     .variant-bordered { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; }
+    .gen-scroll { --scrollbar-thumb: #64748b; --scrollbar-track: #e2e8f0; display: flex; gap: 10px; width: 100%; overscroll-behavior: contain; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); scrollbar-width: thin; position: relative; }
+    .gen-scroll.dir-vertical { overflow-y: auto; overflow-x: hidden; }
+    .gen-scroll.dir-horizontal { overflow-x: auto; overflow-y: hidden; }
+    .gen-scroll.dir-both { overflow: auto; }
+    .gen-scroll.bar-auto { scrollbar-width: auto; }
+    .gen-scroll.bar-hidden { scrollbar-width: none; }
+    .gen-scroll.bordered { border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; }
+    .gen-scroll.has-shadows { container-type: scroll-state; }
+    @supports not (scrollbar-color: auto) { .gen-scroll { scrollbar-width: auto; } .gen-scroll::-webkit-scrollbar { width: 8px; height: 8px; } .gen-scroll::-webkit-scrollbar-track { background: var(--scrollbar-track); } .gen-scroll::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 99px; } }
     .txt-h1 { font-size: 22px; font-weight: 700; }
     .txt-h2 { font-size: 18px; font-weight: 700; }
     .txt-h3 { font-size: 15px; font-weight: 600; color: #334155; }
@@ -70,7 +79,9 @@
       </section>
       <label class="field-row"><span>Query Product Filter</span><input type="text" placeholder="Search products..." data-bind-input="productFilter" data-lean-type="String" /></label>
       <label class="field-row"><span>WHERE amount &gt;=</span><input type="range" min="0" max="1000" step="50" data-bind-input="minAmount" data-lean-type="Nat" /></label>
-      <table class="data-table striped" data-bind-table="orderCustomerReport" data-cols="[{&quot;key&quot;:&quot;orderId&quot;,&quot;header&quot;:&quot;Order #&quot;,&quot;align&quot;:&quot;right&quot;},{&quot;key&quot;:&quot;customerName&quot;,&quot;header&quot;:&quot;Customer (JOIN)&quot;,&quot;align&quot;:&quot;left&quot;},{&quot;key&quot;:&quot;tier&quot;,&quot;header&quot;:&quot;Tier&quot;,&quot;align&quot;:&quot;center&quot;},{&quot;key&quot;:&quot;product&quot;,&quot;header&quot;:&quot;Product&quot;,&quot;align&quot;:&quot;left&quot;},{&quot;key&quot;:&quot;amount&quot;,&quot;header&quot;:&quot;Amount ($)&quot;,&quot;align&quot;:&quot;right&quot;},{&quot;key&quot;:&quot;paid&quot;,&quot;header&quot;:&quot;Paid&quot;,&quot;align&quot;:&quot;center&quot;}]" data-empty="No orders match the query criteria." data-removable="false"><thead><tr><th style="text-align:right">Order #</th><th style="text-align:left">Customer (JOIN)</th><th style="text-align:center">Tier</th><th style="text-align:left">Product</th><th style="text-align:right">Amount ($)</th><th style="text-align:center">Paid</th></tr></thead><tbody></tbody></table>
+      <div class="gen-scroll dir-both layout-col bar-thin has-shadows bordered" style="max-height:260px;padding:4px;" tabindex="0" role="region" aria-label="OrdersScrollView">
+        <table class="data-table striped" data-bind-table="orderCustomerReport" data-cols="[{&quot;key&quot;:&quot;orderId&quot;,&quot;header&quot;:&quot;Order #&quot;,&quot;align&quot;:&quot;right&quot;},{&quot;key&quot;:&quot;customerName&quot;,&quot;header&quot;:&quot;Customer (JOIN)&quot;,&quot;align&quot;:&quot;left&quot;},{&quot;key&quot;:&quot;tier&quot;,&quot;header&quot;:&quot;Tier&quot;,&quot;align&quot;:&quot;center&quot;},{&quot;key&quot;:&quot;product&quot;,&quot;header&quot;:&quot;Product&quot;,&quot;align&quot;:&quot;left&quot;},{&quot;key&quot;:&quot;amount&quot;,&quot;header&quot;:&quot;Amount ($)&quot;,&quot;align&quot;:&quot;right&quot;},{&quot;key&quot;:&quot;paid&quot;,&quot;header&quot;:&quot;Paid&quot;,&quot;align&quot;:&quot;center&quot;}]" data-empty="No orders match the query criteria." data-removable="false"><thead><tr><th style="text-align:right">Order #</th><th style="text-align:left">Customer (JOIN)</th><th style="text-align:center">Tier</th><th style="text-align:left">Product</th><th style="text-align:right">Amount ($)</th><th style="text-align:center">Paid</th></tr></thead><tbody></tbody></table>
+      </div>
       <button type="button" class="btn btn-primary" data-action="InsertSampleOrder">+ Quick Insert Sample Order</button>
       <table class="data-table striped" data-bind-table="customers" data-cols="[{&quot;key&quot;:&quot;id&quot;,&quot;header&quot;:&quot;ID (PK)&quot;,&quot;align&quot;:&quot;right&quot;},{&quot;key&quot;:&quot;customerName&quot;,&quot;header&quot;:&quot;Customer Name&quot;,&quot;align&quot;:&quot;left&quot;},{&quot;key&quot;:&quot;tier&quot;,&quot;header&quot;:&quot;Tier&quot;,&quot;align&quot;:&quot;center&quot;},{&quot;key&quot;:&quot;active&quot;,&quot;header&quot;:&quot;Active&quot;,&quot;align&quot;:&quot;center&quot;}]" data-empty="No customers." data-removable="true"><thead><tr><th style="text-align:right">ID (PK)</th><th style="text-align:left">Customer Name</th><th style="text-align:center">Tier</th><th style="text-align:center">Active</th><th></th></tr></thead><tbody></tbody></table>
     </main>

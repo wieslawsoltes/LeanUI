@@ -131,6 +131,19 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       return `${pad}<section class="subprogram-box"><div class="subprogram-title">Sub-Program: ${escapeHtml(node.name)}</div><p class="subprogram-desc">${escapeHtml(node.description || 'Verified nested module')}</p></section>`;
     }
     const styleAttr = getWiredStyleAttr(node.id);
+    if (node.kind === 'scroll') {
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      const dirCls = `dir-${node.direction || 'vertical'}`;
+      const layCls = `layout-${node.layout || 'col'}`;
+      const barCls = `bar-${node.showScrollbar || 'thin'}`;
+      const shadowCls = node.showShadows !== false ? 'has-shadows' : '';
+      const borderCls = node.bordered !== false ? 'bordered' : '';
+      const maxH = Math.max(80, Math.round(node.maxHeightPx ?? 280));
+      const maxW = node.maxWidthPx ? `max-width:${Math.round(node.maxWidthPx)}px;` : '';
+      const padPx = Math.max(0, Math.round(node.paddingPx ?? 8));
+      const inlineStyle = `max-height:${maxH}px;${maxW}padding:${padPx}px;`;
+      return `${pad}<div class="gen-scroll ${dirCls} ${layCls} ${barCls} ${shadowCls} ${borderCls}" style="${inlineStyle}" tabindex="0" role="region" aria-label="${escapeHtml(node.name)}">\n${inner}\n${pad}</div>`;
+    }
     if (node.kind === 'card') {
       const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
       return `${pad}<section class="card-box layout-col variant-card"${styleAttr}><header><h3>${escapeHtml(node.title)}</h3><p style="font-size:12px;opacity:.75">${escapeHtml(node.subtitle)}</p></header>\n${inner}\n${pad}</section>`;
@@ -391,6 +404,15 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     .layout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
     .variant-card { background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35); }
     .variant-bordered { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px; }
+    .gen-scroll { --scrollbar-thumb: #64748b; --scrollbar-track: #e2e8f0; display: flex; gap: 10px; width: 100%; overscroll-behavior: contain; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); scrollbar-width: thin; position: relative; }
+    .gen-scroll.dir-vertical { overflow-y: auto; overflow-x: hidden; }
+    .gen-scroll.dir-horizontal { overflow-x: auto; overflow-y: hidden; }
+    .gen-scroll.dir-both { overflow: auto; }
+    .gen-scroll.bar-auto { scrollbar-width: auto; }
+    .gen-scroll.bar-hidden { scrollbar-width: none; }
+    .gen-scroll.bordered { border: 1px solid #cbd5e1; border-radius: 10px; background: #ffffff; }
+    .gen-scroll.has-shadows { container-type: scroll-state; }
+    @supports not (scrollbar-color: auto) { .gen-scroll { scrollbar-width: auto; } .gen-scroll::-webkit-scrollbar { width: 8px; height: 8px; } .gen-scroll::-webkit-scrollbar-track { background: var(--scrollbar-track); } .gen-scroll::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 99px; } }
     .txt-h1 { font-size: 22px; font-weight: 700; }
     .txt-h2 { font-size: 18px; font-weight: 700; }
     .txt-h3 { font-size: 15px; font-weight: 600; color: #334155; }

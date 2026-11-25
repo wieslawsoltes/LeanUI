@@ -110,7 +110,9 @@ export function HackerNewsReader(): React.JSX.Element {
           <button type="button" className="btn btn-primary">↻ Fetch Live HN</button>
         </section>
         <label className="field-row"><span>Min Score</span><input type="range" min={0} max={500} step={25} value={state.minScore} onChange={(e) => dispatch({ type: "setMinScore", value: Number(e.target.value) || 0 })} /></label>
-        <table className="data-table"><thead><tr><th>#</th><th>Story Title</th><th>Author</th><th>Points</th><th>Comments</th><th>Source</th></tr></thead><tbody>{env.filteredStories.map((row, idx) => <tr key={idx}><td>{String((row as Record<string, unknown>)["rank"] ?? '')}</td><td>{String((row as Record<string, unknown>)["title"] ?? '')}</td><td>{String((row as Record<string, unknown>)["author"] ?? '')}</td><td>{String((row as Record<string, unknown>)["score"] ?? '')}</td><td>{String((row as Record<string, unknown>)["comments"] ?? '')}</td><td>{String((row as Record<string, unknown>)["domain"] ?? '')}</td></tr>)}</tbody></table>
+        <div className="gen-scroll dir-both layout-col bordered" style={{"maxHeight":320,"padding":4,"overflow":"auto"}} tabIndex={0} role="region" aria-label="StoriesScrollView">
+          <table className="data-table"><thead><tr><th>#</th><th>Story Title</th><th>Author</th><th>Points</th><th>Comments</th><th>Source</th></tr></thead><tbody>{env.filteredStories.map((row, idx) => <tr key={idx}><td>{String((row as Record<string, unknown>)["rank"] ?? '')}</td><td>{String((row as Record<string, unknown>)["title"] ?? '')}</td><td>{String((row as Record<string, unknown>)["author"] ?? '')}</td><td>{String((row as Record<string, unknown>)["score"] ?? '')}</td><td>{String((row as Record<string, unknown>)["comments"] ?? '')}</td><td>{String((row as Record<string, unknown>)["domain"] ?? '')}</td></tr>)}</tbody></table>
+        </div>
       </main>
       <div className={allHold ? 'inv-bar' : 'inv-bar violated'}>
         {invariants.length

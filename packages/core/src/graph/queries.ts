@@ -71,7 +71,7 @@ export function resolveEffectiveSource(
   return null;
 }
 
-export const CONTAINER_VIEW_KINDS = new Set(['container', 'card', 'modal', 'accordion', 'conditional', 'tabs']);
+export const CONTAINER_VIEW_KINDS = new Set(['container', 'scroll', 'card', 'modal', 'accordion', 'conditional', 'tabs']);
 
 export function getRootViews(graph: Pick<SpecGraph, 'nodes' | 'edges'>): Array<ViewNode | SubProgramNode> {
   const hasParent = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));

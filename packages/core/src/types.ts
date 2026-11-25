@@ -18,6 +18,7 @@ export type DataNodeKind = 'datasource' | 'data_query';
 export type DesignNodeKind = 'style' | 'resource';
 export type ViewNodeKind =
   | 'container'
+  | 'scroll'
   | 'card'
   | 'modal'
   | 'accordion'
@@ -67,6 +68,8 @@ export type ProofRuleKind = 'invariant' | 'transition' | 'view_constraint' | 're
 export type ContainerTag = 'section' | 'div' | 'form' | 'main' | 'header' | 'footer' | 'article';
 export type ContainerLayout = 'col' | 'row' | 'grid';
 export type ContainerStyleVariant = 'card' | 'plain' | 'bordered';
+export type ScrollDirection = 'vertical' | 'horizontal' | 'both';
+export type ScrollbarStyle = 'thin' | 'auto' | 'hidden';
 export type TextTag = 'h1' | 'h2' | 'h3' | 'p' | 'span' | 'badge' | 'code';
 export type InputType = 'text' | 'number' | 'checkbox' | 'email' | 'password' | 'range' | 'date';
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
@@ -364,6 +367,19 @@ export interface ContainerNode extends BaseNode {
   styleVariant: ContainerStyleVariant;
 }
 
+export interface ScrollViewNode extends BaseNode {
+  category: 'view';
+  kind: 'scroll';
+  direction: ScrollDirection;
+  maxHeightPx: number;
+  maxWidthPx?: number;
+  layout: ContainerLayout;
+  showShadows: boolean;
+  showScrollbar: ScrollbarStyle;
+  paddingPx: number;
+  bordered: boolean;
+}
+
 export interface CardNode extends BaseNode {
   category: 'view';
   kind: 'card';
@@ -563,6 +579,7 @@ export type DataNode = DataSourceNode | DataQueryNode;
 
 export type ViewNode =
   | ContainerNode
+  | ScrollViewNode
   | CardNode
   | ModalNode
   | AccordionNode
@@ -610,6 +627,7 @@ export type NodeByKindMap = {
   portal_out: PortalOutNode;
   portal_in: PortalInNode;
   container: ContainerNode;
+  scroll: ScrollViewNode;
   card: CardNode;
   modal: ModalNode;
   accordion: AccordionNode;

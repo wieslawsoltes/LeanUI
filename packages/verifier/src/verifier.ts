@@ -701,6 +701,17 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
     }
 
     // 6e. Built-in View Structural & Accessibility Well-Formedness Checks (matches Lean 4 VNode.wellFormed)
+    if (v.kind === 'scroll') {
+      if ((v.maxHeightPx || 0) < 80) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'VIEW005',
+          nodeId: v.id,
+          message: `theorem view_well_formed failed: ScrollView '${v.name}' maxHeightPx (${v.maxHeightPx}) must be >= 80`
+        });
+        invalidNodeIds.add(v.id);
+      }
+    }
     if (v.kind === 'image' && !(v.alt || '').trim()) {
       diagnostics.push({
         severity: 'error',

@@ -96,7 +96,9 @@ def rootView : VNode ViewModel Action :=
     ],
     .input "text" "Query Product Filter" (fun s => s.productFilter) (fun raw => some (.setProductFilter raw)),
     .slider "WHERE amount >=" 0 1000 (fun s => s.minAmount) (fun v => some (.setMinAmount v)),
-    .table ["Order #", "Customer (JOIN)", "Tier", "Product", "Amount ($)", "Paid"] "No orders match the query criteria." (fun s => s.orders.map (fun item => [toString item.orderId, "", "", toString item.product, toString item.amount, toString item.paid])),
+    .scroll "both" 260 "col" [
+      .table ["Order #", "Customer (JOIN)", "Tier", "Product", "Amount ($)", "Paid"] "No orders match the query criteria." (fun s => s.orders.map (fun item => [toString item.orderId, "", "", toString item.product, toString item.amount, toString item.paid]))
+    ],
     .button "+ Quick Insert Sample Order" (fun _ => false) (some .InsertSampleOrder),
     .table ["ID (PK)", "Customer Name", "Tier", "Active"] "No customers." (fun s => s.customers.map (fun item => [toString item.id, toString item.customerName, toString item.tier, toString item.active]))
   ]
@@ -177,7 +179,9 @@ def reactiveSpec : ReactiveAppSpec where
       ],
       .input "text" "Query Product Filter" "Search products..." (some "productFilter") .string,
       .slider "WHERE amount >=" 0 1000 50 " USD" (some "minAmount"),
-      .table ["Order #", "Customer (JOIN)", "Tier", "Product", "Amount ($)", "Paid"] ["orderId", "customerName", "tier", "product", "amount", "paid"] "No orders match the query criteria." none,
+      .scroll "both" 260 "col" [
+        .table ["Order #", "Customer (JOIN)", "Tier", "Product", "Amount ($)", "Paid"] ["orderId", "customerName", "tier", "product", "amount", "paid"] "No orders match the query criteria." none
+      ],
       .button "+ Quick Insert Sample Order" "primary" none (some "InsertSampleOrder"),
       .table ["ID (PK)", "Customer Name", "Tier", "Active"] ["id", "customerName", "tier", "active"] "No customers." none
     ]

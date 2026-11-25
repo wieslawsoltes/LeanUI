@@ -77,6 +77,7 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="portal_in"><span class="dot" style="background:#0f766e"></span>Portal Recv (Wireless In)</button>
               <div class="dropdown-heading">View Layer (HTML &amp; Data)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="container"><span class="dot" style="background:var(--accent-view)"></span>Container</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="scroll"><span class="dot" style="background:#0ea5e9"></span>Scroll View (Overflow)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="card"><span class="dot" style="background:var(--accent-view)"></span>Card Surface</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="modal"><span class="dot" style="background:var(--accent-action)"></span>Modal Dialog</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="accordion"><span class="dot" style="background:var(--accent-view)"></span>Accordion (Details)</button>
@@ -349,7 +350,7 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (41 Kinds)</span>
+            <span class="section-title">Node Palette (42 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
@@ -400,6 +401,7 @@
             <div class="palette-group-label">Layout, Surfaces &amp; Data Views</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="container"><span class="badge-dot" style="background:var(--accent-view)"></span>Container</button>
+              <button type="button" class="palette-btn" data-add-kind="scroll"><span class="badge-dot" style="background:#0ea5e9"></span>Scroll View</button>
               <button type="button" class="palette-btn" data-add-kind="card"><span class="badge-dot" style="background:var(--accent-view)"></span>Card</button>
               <button type="button" class="palette-btn" data-add-kind="modal"><span class="badge-dot" style="background:#f59e0b"></span>Modal</button>
               <button type="button" class="palette-btn" data-add-kind="accordion"><span class="badge-dot" style="background:var(--accent-view)"></span>Accordion</button>
@@ -455,7 +457,7 @@
                 <button type="button" class="btn btn-sm" id="resetRuntimeBtn" title="Reset live preview state to initState">Reset</button>
               </div>
             </div>
-            <div class="preview-mount" id="previewMount"></div>
+            <div class="preview-mount scroller" id="previewMount"></div>
           </div>
         </div>
       </section>

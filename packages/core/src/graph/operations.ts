@@ -287,6 +287,22 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'scroll':
+      return {
+        id,
+        category: 'view',
+        kind: 'scroll',
+        name: `ScrollView${count}`,
+        direction: 'vertical',
+        maxHeightPx: 280,
+        layout: 'col',
+        showShadows: true,
+        showScrollbar: 'thin',
+        paddingPx: 8,
+        bordered: true,
+        x,
+        y
+      };
     case 'accordion':
       return {
         id,

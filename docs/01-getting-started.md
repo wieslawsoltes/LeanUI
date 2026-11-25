@@ -40,7 +40,7 @@ LeanUI Studio is organized into three clean industrial layers:
 
 1. **Compact 44px Top Command Bar**:
    - **Left**: Brand mark + editable active module namespace (`LeanUI / BoundedCounter`).
-   - **Center**: Specification Preset selector (9 verified presets), `+ Node` menu (all 41 node kinds), `Templates`, `⌘K` Command & Module Search Palette, `↶ / ↷` Undo/Redo, Auto-Layout selector (`DAG Layered`, `Swimlanes`, `Auto-Grouped`, `View Tree`, `Compact Grid`) + `Layout`, Docking Layout Preset (`IDE Default`, `Graph Focus`, `Design & UI`, `Proofs & Code`), and `Export ▾` (Solution JSON, Module JSON, Lakefile, `.lean`, `.html`, `.tsx`).
+   - **Center**: Specification Preset selector (9 verified presets), `+ Node` menu (all 42 node kinds), `Templates`, `⌘K` Command & Module Search Palette, `↶ / ↷` Undo/Redo, Auto-Layout selector (`DAG Layered`, `Swimlanes`, `Auto-Grouped`, `View Tree`, `Compact Grid`) + `Layout`, Docking Layout Preset (`IDE Default`, `Graph Focus`, `Design & UI`, `Proofs & Code`), and `Export ▾` (Solution JSON, Module JSON, Lakefile, `.lean`, `.html`, `.tsx`).
    - **Right**: Hero **`λ Prove`** CTA (triggers real Lean 4 formal verification), **`● Verified (0 err)`** live status badge (click to jump to Console), and **`☀ / ☾`** Light/Dark theme toggle.
 2. **Center Document Bar & 4-Mode Stage Switcher**:
    - Open module tabs on the left (`◈ BoundedCounter`, etc.).

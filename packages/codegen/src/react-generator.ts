@@ -187,6 +187,23 @@ export function generateReactTsx(graph: SpecGraph): string {
     if (node.kind === 'subprogram') {
       return `${pad}<section className="subprogram-box"><strong>Sub-Program: ${node.name}</strong></section>`;
     }
+    if (node.kind === 'scroll') {
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
+      const maxH = Math.max(80, Math.round(node.maxHeightPx ?? 280));
+      const ov =
+        node.direction === 'horizontal'
+          ? { overflowX: 'auto', overflowY: 'hidden' }
+          : node.direction === 'both'
+            ? { overflow: 'auto' }
+            : { overflowY: 'auto', overflowX: 'hidden' };
+      const styleObj = JSON.stringify({
+        maxHeight: maxH,
+        ...(node.maxWidthPx ? { maxWidth: Math.round(node.maxWidthPx) } : {}),
+        padding: Math.max(0, Math.round(node.paddingPx ?? 8)),
+        ...ov
+      });
+      return `${pad}<div className="gen-scroll dir-${node.direction || 'vertical'} layout-${node.layout || 'col'}${node.bordered !== false ? ' bordered' : ''}" style={${styleObj}} tabIndex={0} role="region" aria-label=${JSON.stringify(node.name)}>\n${children.join('\n')}\n${pad}</div>`;
+    }
     if (node.kind === 'card') {
       const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
       return `${pad}<section className="card-box layout-col variant-card"><header><h3>${node.title}</h3><p>${node.subtitle}</p></header>\n${children.join('\n')}\n${pad}</section>`;

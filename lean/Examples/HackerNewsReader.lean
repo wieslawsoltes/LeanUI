@@ -91,7 +91,9 @@ def rootView : VNode ViewModel Action :=
       .button "↻ Fetch Live HN" (fun _ => false) none
     ],
     .slider "Min Score" 0 500 (fun s => s.minScore) (fun v => some (.setMinScore v)),
-    .table ["#", "Story Title", "Author", "Points", "Comments", "Source"] "No stories match your current filter." (fun s => s.hnStories.map (fun item => [toString item.rank, toString item.title, toString item.author, toString item.score, toString item.comments, toString item.domain]))
+    .scroll "both" 320 "col" [
+      .table ["#", "Story Title", "Author", "Points", "Comments", "Source"] "No stories match your current filter." (fun s => s.hnStories.map (fun item => [toString item.rank, toString item.title, toString item.author, toString item.score, toString item.comments, toString item.domain]))
+    ]
   ]
 
 /-! ## Formal View Well-Formedness, State Bounds & Accessibility Proof -/
@@ -173,7 +175,9 @@ def reactiveSpec : ReactiveAppSpec where
         .button "↻ Fetch Live HN" "primary" none none
       ],
       .slider "Min Score" 0 500 25 " pts" (some "minScore"),
-      .table ["#", "Story Title", "Author", "Points", "Comments", "Source"] ["rank", "title", "author", "score", "comments", "domain"] "No stories match your current filter." none
+      .scroll "both" 320 "col" [
+        .table ["#", "Story Title", "Author", "Points", "Comments", "Source"] ["rank", "title", "author", "score", "comments", "domain"] "No stories match your current filter." none
+      ]
     ]
   ]
 

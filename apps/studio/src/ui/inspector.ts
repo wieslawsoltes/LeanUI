@@ -55,6 +55,7 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   portal_out: '#14b8a6',
   portal_in: '#14b8a6',
   container: 'var(--accent-view)',
+  scroll: '#0ea5e9',
   card: 'var(--accent-view)',
   modal: '#f59e0b',
   accordion: 'var(--accent-view)',
@@ -759,6 +760,47 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <input class="input-ctrl mono" id="insp_resourceKey" value="${escapeHtml(node.resourceKey || '')}" />
       </div>
     `;
+  } else if (node.kind === 'scroll') {
+    fieldsHtml += `
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_direction">Scroll Direction</label>
+          <select class="select-ctrl" id="insp_direction">
+            <option value="vertical"${node.direction === 'vertical' ? ' selected' : ''}>Vertical (Y)</option>
+            <option value="horizontal"${node.direction === 'horizontal' ? ' selected' : ''}>Horizontal (X)</option>
+            <option value="both"${node.direction === 'both' ? ' selected' : ''}>Both (X &amp; Y)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_maxHeightPx">Max Height (px)</label>
+          <input class="input-ctrl mono" type="number" min="80" max="2000" id="insp_maxHeightPx" value="${node.maxHeightPx ?? 280}" />
+        </div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_layout">Inner Layout</label>
+          <select class="select-ctrl" id="insp_layout">
+            <option value="col"${node.layout === 'col' ? ' selected' : ''}>Column</option>
+            <option value="row"${node.layout === 'row' ? ' selected' : ''}>Row</option>
+            <option value="grid"${node.layout === 'grid' ? ' selected' : ''}>Grid</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_showScrollbar">Scrollbar</label>
+          <select class="select-ctrl" id="insp_showScrollbar">
+            <option value="thin"${node.showScrollbar === 'thin' ? ' selected' : ''}>Thin (Standard)</option>
+            <option value="auto"${node.showScrollbar === 'auto' ? ' selected' : ''}>Auto (Default)</option>
+            <option value="hidden"${node.showScrollbar === 'hidden' ? ' selected' : ''}>Hidden</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_paddingPx">Inner Padding (px)</label>
+        <input class="input-ctrl mono" type="number" min="0" max="48" id="insp_paddingPx" value="${node.paddingPx ?? 8}" />
+      </div>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_showShadows"${node.showShadows !== false ? ' checked' : ''} /><span>Scroll Affordance Shadows</span></label>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_bordered"${node.bordered !== false ? ' checked' : ''} /><span>Bordered Surface Frame</span></label>
+    `;
   } else if (node.kind === 'accordion') {
     fieldsHtml += `
       <div class="field-group">
@@ -1220,6 +1262,12 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   bindField('insp_tag', 'tag');
   bindField('insp_layout', 'layout');
   bindField('insp_styleVariant', 'styleVariant');
+  bindField('insp_direction', 'direction');
+  bindField('insp_maxHeightPx', 'maxHeightPx');
+  bindField('insp_showScrollbar', 'showScrollbar');
+  bindField('insp_paddingPx', 'paddingPx');
+  bindCheckbox('insp_showShadows', 'showShadows');
+  bindCheckbox('insp_bordered', 'bordered');
   bindField('insp_staticText', 'staticText');
   bindField('insp_prefixText', 'prefixText');
   bindField('insp_suffixText', 'suffixText');

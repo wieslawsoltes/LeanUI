@@ -72,6 +72,7 @@ const ALL_NODE_KINDS: NodeKind[] = [
   'portal_out',
   'portal_in',
   'container',
+  'scroll',
   'card',
   'modal',
   'accordion',
@@ -156,7 +157,7 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'add_node',
-    description: 'Add any of the 41 LeanUI node kinds (ViewModel, Data Source/Query, Design/WCAG Style, i18n Resource, ProofRule, View, Organization) to the active graph.',
+    description: 'Add any of the 42 LeanUI node kinds (ViewModel, Data Source/Query, Design/WCAG Style, i18n Resource, ProofRule, View, ScrollView, Organization) to the active graph.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -345,7 +346,7 @@ export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
   },
   {
     uri: 'leanui://node-kinds',
-    name: 'LeanUI 41 Node Kinds & Typed Port Schemas',
+    name: 'LeanUI 42 Node Kinds & Typed Port Schemas',
     description: 'Complete list of all ViewModel, Data Source/Query, Design, View, and Organization node kinds with port signatures.',
     mimeType: 'application/json'
   },

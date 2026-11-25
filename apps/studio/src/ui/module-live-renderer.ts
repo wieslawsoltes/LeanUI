@@ -336,6 +336,27 @@ export function renderLiveModuleUi(args: {
       return el;
     }
 
+    if (node.kind === 'scroll') {
+      const el = document.createElement('div');
+      const dirCls = `dir-${node.direction || 'vertical'}`;
+      const layCls = `layout-${node.layout || 'col'}`;
+      const barCls = `bar-${node.showScrollbar || 'thin'}`;
+      const shadowCls = node.showShadows !== false ? 'has-shadows' : '';
+      const borderCls = node.bordered !== false ? 'bordered' : '';
+      el.className = `gen-scroll ${dirCls} ${layCls} ${barCls} ${shadowCls} ${borderCls}`.trim();
+      el.tabIndex = 0;
+      el.setAttribute('role', 'region');
+      el.setAttribute('aria-label', node.name || 'Scrollable area');
+      el.style.maxHeight = `${Math.max(80, Math.round(node.maxHeightPx ?? 280))}px`;
+      if (node.maxWidthPx && node.maxWidthPx > 0) {
+        el.style.maxWidth = `${Math.round(node.maxWidthPx)}px`;
+      }
+      el.style.padding = `${Math.max(0, Math.round(node.paddingPx ?? 8))}px`;
+      applyStyle(el, node.id);
+      getViewChildren(graph, node.id).forEach((ch) => el.appendChild(buildNode(ch)));
+      return el;
+    }
+
     if (node.kind === 'accordion') {
       const det = document.createElement('details');
       det.className = 'gen-accordion';

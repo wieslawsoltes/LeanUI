@@ -107,6 +107,8 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `recv ← #${node.channel}`;
     case 'container':
       return `<${node.tag || 'div'}> • ${node.layout}`;
+    case 'scroll':
+      return `<scroll ${node.direction || 'vertical'}> • max ${node.maxHeightPx ?? 280}px`;
     case 'card':
       return `<card> "${node.title || node.name}"`;
     case 'modal':
@@ -196,6 +198,8 @@ function getNodeHeaderType(node: GraphNode): string {
       return '•';
     case 'container':
       return `<${node.tag || 'div'}>`;
+    case 'scroll':
+      return 'Scroll';
     case 'card':
       return 'Card';
     case 'modal':

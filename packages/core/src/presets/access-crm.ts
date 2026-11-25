@@ -268,6 +268,21 @@ export const ACCESS_CRM_PRESET: PresetDefinition = {
       y: 555
     },
     {
+      id: 'vw_orders_scroll',
+      category: 'view',
+      kind: 'scroll',
+      name: 'OrdersScrollView',
+      direction: 'both',
+      maxHeightPx: 260,
+      layout: 'col',
+      showShadows: true,
+      showScrollbar: 'thin',
+      paddingPx: 4,
+      bordered: true,
+      x: 785,
+      y: 525
+    },
+    {
       id: 'vw_join_tbl',
       category: 'view',
       kind: 'table',
@@ -284,7 +299,7 @@ export const ACCESS_CRM_PRESET: PresetDefinition = {
       sortable: true,
       emptyText: 'No orders match the query criteria.',
       showRemoveButton: false,
-      x: 930,
+      x: 1035,
       y: 525
     },
     {
@@ -323,7 +338,8 @@ export const ACCESS_CRM_PRESET: PresetDefinition = {
     { id: 'e14', fromNode: 'vw_root', fromPort: 'children', toNode: 'vw_filter_in', toPort: 'parent' },
     { id: 'e15', fromNode: 'vw_root', fromPort: 'children', toNode: 'vw_amt_slider', toPort: 'parent' },
     { id: 'e16', fromNode: 'vw_root', fromPort: 'children', toNode: 'vw_add_btn', toPort: 'parent' },
-    { id: 'e17', fromNode: 'vw_root', fromPort: 'children', toNode: 'vw_join_tbl', toPort: 'parent' },
+    { id: 'e17', fromNode: 'vw_root', fromPort: 'children', toNode: 'vw_orders_scroll', toPort: 'parent' },
+    { id: 'e17b', fromNode: 'vw_orders_scroll', fromPort: 'children', toNode: 'vw_join_tbl', toPort: 'parent' },
     { id: 'e18', fromNode: 'vw_root', fromPort: 'children', toNode: 'vw_cust_tbl', toPort: 'parent' },
     { id: 'e19', fromNode: 'cmp_rev', fromPort: 'out', toNode: 'vw_stat_rev', toPort: 'value' },
     { id: 'e20', fromNode: 'cmp_paid', fromPort: 'out', toNode: 'vw_stat_paid', toPort: 'value' },

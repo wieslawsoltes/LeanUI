@@ -34,6 +34,12 @@ partial def renderVNode {S A : Type} (s : S) : VNode S A → String
     let htmlTag := safeContainerTag tag
     let inner := String.intercalate "\n" (children.map (renderVNode s))
     s!"<{htmlTag} class=\"card-box layout-{escapeHtml layout}\">\n{inner}\n</{htmlTag}>"
+  | .scroll direction maxHeightPx layout children =>
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    let ov := if direction == "horizontal" then "overflow-x:auto;overflow-y:hidden"
+              else if direction == "both" then "overflow:auto"
+              else "overflow-y:auto;overflow-x:hidden"
+    s!"<div class=\"gen-scroll layout-{escapeHtml layout}\" style=\"max-height:{maxHeightPx}px;{ov}\">\n{inner}\n</div>"
   | .card title subtitle children =>
     let inner := String.intercalate "\n" (children.map (renderVNode s))
     s!"<section class=\"card-box layout-col variant-card\"><header><h3>{escapeHtml title}</h3><p>{escapeHtml subtitle}</p></header>\n{inner}\n</section>"
@@ -172,6 +178,13 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
     let formAttr := if htmlTag == "form" then " onsubmit=\"event.preventDefault()\"" else ""
     let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
     s!"{pad}<{htmlTag} class=\"{cls}\"{formAttr}>\n{inner}\n{pad}</{htmlTag}>"
+  | .scroll direction maxHeightPx layout children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    let ov := if direction == "horizontal" then "overflow-x:auto;overflow-y:hidden"
+              else if direction == "both" then "overflow:auto"
+              else "overflow-y:auto;overflow-x:hidden"
+    s!"{pad}<div class=\"gen-scroll layout-{escapeHtml layout}\" style=\"max-height:{maxHeightPx}px;{ov}\">\n{inner}\n{pad}</div>"
   | .card title subtitle footerText children =>
     let pad := indentStr indent
     let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))

@@ -321,6 +321,21 @@ export const HACKER_NEWS_PRESET: PresetDefinition = {
       y: 685
     },
     {
+      id: 'vw_stories_scroll',
+      category: 'view',
+      kind: 'scroll',
+      name: 'StoriesScrollView',
+      direction: 'both',
+      maxHeightPx: 320,
+      layout: 'col',
+      showShadows: true,
+      showScrollbar: 'thin',
+      paddingPx: 4,
+      bordered: true,
+      x: 780,
+      y: 650
+    },
+    {
       id: 'vw_stories_tbl',
       category: 'view',
       kind: 'table',
@@ -337,7 +352,7 @@ export const HACKER_NEWS_PRESET: PresetDefinition = {
       sortable: true,
       emptyText: 'No stories match your current filter.',
       showRemoveButton: false,
-      x: 920,
+      x: 1030,
       y: 650
     }
   ],
@@ -360,7 +375,8 @@ export const HACKER_NEWS_PRESET: PresetDefinition = {
     { id: 'e16', fromNode: 'vw_controls', fromPort: 'children', toNode: 'vw_search_in', toPort: 'parent' },
     { id: 'e17', fromNode: 'vw_controls', fromPort: 'children', toNode: 'vw_refresh_btn', toPort: 'parent' },
     { id: 'e18', fromNode: 'vw_root', fromPort: 'children', toNode: 'vw_score_slider', toPort: 'parent' },
-    { id: 'e19', fromNode: 'vw_root', fromPort: 'children', toNode: 'vw_stories_tbl', toPort: 'parent' },
+    { id: 'e19', fromNode: 'vw_root', fromPort: 'children', toNode: 'vw_stories_scroll', toPort: 'parent' },
+    { id: 'e19b', fromNode: 'vw_stories_scroll', fromPort: 'children', toNode: 'vw_stories_tbl', toPort: 'parent' },
     { id: 'e20', fromNode: 'cmp_story_count', fromPort: 'out', toNode: 'vw_stat_stories', toPort: 'value' },
     { id: 'e21', fromNode: 'cmp_points', fromPort: 'out', toNode: 'vw_stat_points', toPort: 'value' },
     { id: 'e22', fromNode: 'st_feed', fromPort: 'val', toNode: 'vw_feed_sel', toPort: 'value' },

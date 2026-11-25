@@ -1,7 +1,8 @@
 .preview-stage {
   flex: 1;
-  padding: 14px;
-  overflow-y: auto;
+  min-height: 0;
+  padding: 12px;
+  overflow: hidden;
   background: var(--bg-preview-stage);
   display: flex;
   flex-direction: column;
@@ -11,6 +12,11 @@
 
 .preview-browser-frame {
   width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
@@ -20,6 +26,7 @@
 
 .preview-browser-bar {
   height: 30px;
+  flex-shrink: 0;
   background: var(--bg-header);
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -41,12 +48,174 @@
   border-radius: var(--radius-xs);
 }
 
+/* Scrollable Preview Viewport with WCAG >= 3:1 scrollbar contrast & scrollability affordance shadows */
 .preview-mount {
-  padding: 20px;
-  min-height: 210px;
-  background: #f8fafc;
+  --surface: #f8fafc;
+  --scrollbar-thumb: #64748b;
+  --scrollbar-track: #e2e8f0;
+  flex: 1 1 auto;
+  min-height: 160px;
+  overflow-y: auto;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  background: var(--surface);
   color: #0f172a;
   font-family: var(--font-sans);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+  container-type: scroll-state;
+  position: relative;
+}
+
+.preview-mount::before,
+.preview-mount::after,
+.gen-scroll.has-shadows::before,
+.gen-scroll.has-shadows::after {
+  content: '';
+  display: block;
+  position: sticky;
+  left: 0;
+  right: 0;
+  block-size: 0.75rem;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  flex-shrink: 0;
+}
+
+.preview-mount::before,
+.gen-scroll.has-shadows::before {
+  inset-block-start: -18px;
+  margin-block-end: -0.75rem;
+  background: radial-gradient(farthest-side at 50% 0, rgba(15, 23, 42, 0.16), transparent);
+}
+
+.gen-scroll.has-shadows::before {
+  inset-block-start: 0;
+}
+
+.preview-mount::after,
+.gen-scroll.has-shadows::after {
+  inset-block-end: -18px;
+  margin-block-start: -0.75rem;
+  background: radial-gradient(farthest-side at 50% 100%, rgba(15, 23, 42, 0.16), transparent);
+}
+
+.gen-scroll.has-shadows::after {
+  inset-block-end: 0;
+}
+
+@container scroll-state(scrollable: block-start) {
+  .preview-mount::before,
+  .gen-scroll.has-shadows::before {
+    opacity: 1;
+  }
+}
+
+@container scroll-state(scrollable: block-end) {
+  .preview-mount::after,
+  .gen-scroll.has-shadows::after {
+    opacity: 1;
+  }
+}
+
+@supports not (container-type: scroll-state) {
+  .preview-mount::before,
+  .preview-mount::after,
+  .gen-scroll.has-shadows::before,
+  .gen-scroll.has-shadows::after {
+    animation: leanui-scroll-shadow linear both;
+    animation-timeline: scroll();
+  }
+  .preview-mount::before,
+  .gen-scroll.has-shadows::before {
+    animation-range: 0 2rem;
+  }
+  .preview-mount::after,
+  .gen-scroll.has-shadows::after {
+    animation-direction: reverse;
+    animation-range: calc(100% - 2rem) 100%;
+  }
+}
+
+@keyframes leanui-scroll-shadow {
+  to {
+    opacity: 1;
+  }
+}
+
+@supports not ((container-type: scroll-state) or (animation-timeline: scroll())) {
+  .preview-mount,
+  .gen-scroll.has-shadows {
+    background:
+      linear-gradient(var(--surface, #f8fafc) 30%, transparent) top / 100% 2.2rem no-repeat local,
+      linear-gradient(transparent, var(--surface, #f8fafc) 70%) bottom / 100% 2.2rem no-repeat local,
+      radial-gradient(farthest-side at 50% 0, rgba(15, 23, 42, 0.14), transparent) top / 100% 0.7rem no-repeat,
+      radial-gradient(farthest-side at 50% 100%, rgba(15, 23, 42, 0.14), transparent) bottom / 100% 0.7rem no-repeat,
+      var(--surface, #f8fafc);
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  .preview-mount,
+  .gen-scroll {
+    scrollbar-width: auto;
+  }
+  .preview-mount::-webkit-scrollbar,
+  .gen-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .preview-mount::-webkit-scrollbar-track,
+  .gen-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  .preview-mount::-webkit-scrollbar-thumb,
+  .gen-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 99px;
+  }
+}
+
+/* First-Class Verified Scroll View Component (.gen-scroll) */
+.gen-scroll {
+  --surface: #ffffff;
+  --scrollbar-thumb: #64748b;
+  --scrollbar-track: #e2e8f0;
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+  position: relative;
+}
+.gen-scroll.layout-col { flex-direction: column; }
+.gen-scroll.layout-row { flex-direction: row; align-items: flex-start; }
+.gen-scroll.layout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.gen-scroll.dir-vertical { overflow-y: auto; overflow-x: hidden; }
+.gen-scroll.dir-horizontal { overflow-x: auto; overflow-y: hidden; }
+.gen-scroll.dir-both { overflow: auto; }
+.gen-scroll.bar-auto { scrollbar-width: auto; }
+.gen-scroll.bar-hidden { scrollbar-width: none; }
+.gen-scroll.bar-hidden::-webkit-scrollbar { display: none; }
+.gen-scroll.bordered {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.gen-scroll.has-shadows {
+  container-type: scroll-state;
+}
+.gen-scroll:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.gen-scroll > * {
+  flex-shrink: 0;
 }
 
 /* Generated Preview UI Components */
