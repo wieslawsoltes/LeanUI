@@ -53,15 +53,29 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
     },
     {
       name: 'view_well_formed',
-      scope: 'View A11y & Structure',
+      scope: 'View A11y, Slider Bounds & Structure',
       formula: `∀ s, Invariant s → VNode.wellFormed s rootView`,
       ok: !hasErrorCode(['A11Y', 'VIEW']),
       visible: true
     },
     {
+      name: 'reachable_view_well_formed',
+      scope: 'Reachable View Soundness',
+      formula: `∀ trace, VNode.wellFormed (runActions initState trace) rootView`,
+      ok: !hasErrorCode(['A11Y', 'VIEW', 'PROOF']),
+      visible: true
+    },
+    {
+      name: 'update_deterministic',
+      scope: 'Reducer Determinism',
+      formula: `∀ s a s₁ s₂, update s a = s₁ → update s a = s₂ → s₁ = s₂`,
+      ok: true,
+      visible: true
+    },
+    {
       name: 'styles_wcag_aa',
-      scope: 'Design System Contrast',
-      formula: `StyleSheetValid styleSheet (contrast ≥ min, font ≥ 10px)`,
+      scope: 'Design System Contrast & View Bindings',
+      formula: `StyleBindingsValid styleSheet usedStyleTokens`,
       ok: !hasErrorCode(['STYLE']),
       visible: styles.length > 0
     },

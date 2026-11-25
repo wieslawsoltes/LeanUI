@@ -57,7 +57,11 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   progress: '#10b981',
   alert: '#f59e0b',
   list: '#0ea5e9',
-  table: '#0ea5e9'
+  table: '#0ea5e9',
+  navbar: '#06b6d4',
+  badge: '#10b981',
+  avatar: '#8b5cf6',
+  divider: '#64748b'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -792,6 +796,72 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <label class="check-ctrl-row"><input type="checkbox" id="insp_sortable"${node.sortable ? ' checked' : ''} /><span>Sortable Headers</span></label>
       <label class="check-ctrl-row"><input type="checkbox" id="insp_showRemoveButton"${node.showRemoveButton ? ' checked' : ''} /><span>Show Row Remove Button</span></label>
     `;
+  } else if (node.kind === 'navbar') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_brand">Brand Title</label>
+        <input class="input-ctrl" id="insp_brand" value="${escapeHtml(node.brand || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_links">Navigation Links <span class="field-hint">comma-separated</span></label>
+        <input class="input-ctrl" id="insp_links" value="${escapeHtml((node.links || []).join(', '))}" />
+      </div>
+      <label class="check-ctrl-row"><input type="checkbox" id="insp_sticky"${node.sticky ? ' checked' : ''} /><span>Sticky Top Bar</span></label>
+      <div class="field-group">
+        <label class="field-label" for="insp_resourceKey">Resource Key (i18n)</label>
+        <input class="input-ctrl mono" id="insp_resourceKey" value="${escapeHtml(node.resourceKey || '')}" />
+      </div>
+    `;
+  } else if (node.kind === 'badge') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_label">Badge Label</label>
+        <input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_variant">Variant</label>
+        <select class="select-ctrl" id="insp_variant">
+          ${['info', 'success', 'warning', 'danger', 'neutral'].map((v) => `<option value="${v}"${node.variant === v ? ' selected' : ''}>${v}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_resourceKey">Resource Key (i18n)</label>
+        <input class="input-ctrl mono" id="insp_resourceKey" value="${escapeHtml(node.resourceKey || '')}" />
+      </div>
+    `;
+  } else if (node.kind === 'avatar') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_initials">Initials</label>
+        <input class="input-ctrl mono" id="insp_initials" value="${escapeHtml(node.initials || 'LU')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_src">Image Source (optional)</label>
+        <input class="input-ctrl mono" id="insp_src" value="${escapeHtml(node.src || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_alt">Accessible Alt Text <span class="field-hint">Required by Lean proof</span></label>
+        <input class="input-ctrl" id="insp_alt" value="${escapeHtml(node.alt || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_sizePx">Size (px, min 16)</label>
+        <input class="input-ctrl mono" id="insp_sizePx" type="number" min="16" value="${node.sizePx || 36}" />
+      </div>
+    `;
+  } else if (node.kind === 'divider') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_label">Center Label (optional)</label>
+        <input class="input-ctrl" id="insp_label" value="${escapeHtml(node.label || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_orientation">Orientation</label>
+        <select class="select-ctrl" id="insp_orientation">
+          <option value="horizontal"${node.orientation === 'horizontal' ? ' selected' : ''}>Horizontal</option>
+          <option value="vertical"${node.orientation === 'vertical' ? ' selected' : ''}>Vertical</option>
+        </select>
+      </div>
+    `;
   }
 
   const connectedEdges = state.edges.filter((e) => e.fromNode === node.id || e.toNode === node.id);
@@ -950,16 +1020,30 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   bindField('insp_minContrastX10', 'minContrastX10');
   bindField('insp_itemTemplate', 'itemTemplate');
   bindField('insp_emptyText', 'emptyText');
+  bindField('insp_brand', 'brand');
+  bindField('insp_initials', 'initials');
+  bindField('insp_sizePx', 'sizePx');
+  bindField('insp_orientation', 'orientation');
 
   bindCheckbox('insp_invert', 'invert');
   bindCheckbox('insp_elevated', 'elevated');
   bindCheckbox('insp_closable', 'closable');
+  bindCheckbox('insp_sticky', 'sticky');
   bindCheckbox('insp_defaultOpen', 'defaultOpen');
   bindCheckbox('insp_rounded', 'rounded');
   bindCheckbox('insp_ordered', 'ordered');
   bindCheckbox('insp_striped', 'striped');
   bindCheckbox('insp_sortable', 'sortable');
   bindCheckbox('insp_showRemoveButton', 'showRemoveButton');
+
+  if (node.kind === 'navbar') {
+    const linksEl = document.getElementById('insp_links') as HTMLInputElement | null;
+    linksEl?.addEventListener('input', () => {
+      node.links = linksEl.value.split(',').map((s) => s.trim()).filter(Boolean);
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  }
 
   if (node.kind === 'proof_rule') {
     const witEl = document.getElementById('insp_witnessActions') as HTMLInputElement | null;

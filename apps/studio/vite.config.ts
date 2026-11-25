@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { leanVerifierVitePlugin } from '@leanui/lean-server';
+import { leanMcpVitePlugin } from '@leanui/mcp-server';
 
 const leanProjectDir = resolve(import.meta.dirname, '../../lean');
 const publicDir = resolve(import.meta.dirname, 'public');
@@ -47,7 +48,11 @@ function leanWasmMissingFileGuard() {
 
 export default defineConfig({
   base: './',
-  plugins: [leanWasmMissingFileGuard(), leanVerifierVitePlugin({ leanProjectDir })],
+  plugins: [
+    leanWasmMissingFileGuard(),
+    leanVerifierVitePlugin({ leanProjectDir }),
+    leanMcpVitePlugin({ leanProjectDir })
+  ],
   server: {
     port: 5173,
     strictPort: false,

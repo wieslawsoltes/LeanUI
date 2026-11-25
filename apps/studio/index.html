@@ -92,14 +92,19 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="button"><span class="dot" style="background:var(--accent-view)"></span>Button</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="progress"><span class="dot" style="background:#10b981"></span>Progress Bar</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="alert"><span class="dot" style="background:#f59e0b"></span>Alert Banner</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="navbar"><span class="dot" style="background:#06b6d4"></span>Navigation Bar</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="badge"><span class="dot" style="background:#10b981"></span>Status Badge</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="avatar"><span class="dot" style="background:#8b5cf6"></span>Avatar</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="divider"><span class="dot" style="background:#64748b"></span>Divider</button>
             </div>
           </div>
 
           <button id="undoBtn" class="btn btn-icon" type="button" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo" disabled>↶</button>
           <button id="redoBtn" class="btn btn-icon" type="button" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button>
-          <select id="layoutModeSelect" class="toolbar-select" style="max-width:122px" title="Automatic Graph Layout Algorithm" aria-label="Auto-Layout Algorithm">
+          <select id="layoutModeSelect" class="toolbar-select" style="max-width:128px" title="Automatic Graph Layout Algorithm" aria-label="Auto-Layout Algorithm">
             <option value="layered">DAG Layered</option>
             <option value="hierarchical">Swimlanes</option>
+            <option value="grouped">Auto-Grouped</option>
             <option value="tree">View Tree</option>
             <option value="grid">Compact Grid</option>
           </select>
@@ -171,6 +176,7 @@
                   <span id="canvasHintText">Double-click logic/subprogram • Shift+Click wire for Reroute</span>
                 </div>
                 <div class="hud-chip perf-chip" id="canvasPerfChip" title="Frustum culling & Zoom Level-of-Detail telemetry">0/0 nodes • LOD 2</div>
+                <div class="hud-chip perf-chip" id="canvasTraceChip" style="color:#fbbf24;border-color:rgba(245,158,11,0.45)" hidden>Trace: 0↑ • 0↓</div>
               </div>
 
               <!-- Floating Multi-Selection Action Bar -->
@@ -277,7 +283,7 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (35 Kinds)</span>
+            <span class="section-title">Node Palette (39 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
 
@@ -343,6 +349,10 @@
               <button type="button" class="palette-btn" data-add-kind="button"><span class="badge-dot" style="background:var(--accent-view)"></span>Button</button>
               <button type="button" class="palette-btn" data-add-kind="progress"><span class="badge-dot" style="background:#10b981"></span>Progress</button>
               <button type="button" class="palette-btn" data-add-kind="alert"><span class="badge-dot" style="background:#f59e0b"></span>Alert</button>
+              <button type="button" class="palette-btn" data-add-kind="navbar"><span class="badge-dot" style="background:#06b6d4"></span>Navbar</button>
+              <button type="button" class="palette-btn" data-add-kind="badge"><span class="badge-dot" style="background:#10b981"></span>Badge</button>
+              <button type="button" class="palette-btn" data-add-kind="avatar"><span class="badge-dot" style="background:#8b5cf6"></span>Avatar</button>
+              <button type="button" class="palette-btn" data-add-kind="divider"><span class="badge-dot" style="background:#64748b"></span>Divider</button>
             </div>
           </div>
         </div>
@@ -464,7 +474,15 @@
         </div>
         <div class="console-body scroller" id="consoleBody"></div>
       </section>
+
+      <!-- PANEL 9: Model Context Protocol (MCP) Live Server & Tool Inspector -->
+      <section class="dock-panel" id="panel-mcp">
+        <div class="mcp-panel-body scroller" id="mcpPanelBody"></div>
+      </section>
     </div>
+
+    <!-- DETACHABLE FLOATING DOCK WINDOWS HOST -->
+    <div id="floatingDockHost" class="floating-dock-host"></div>
 
     <!-- MOBILE BOTTOM NAVIGATION BAR (visible <= 900px) -->
     <nav class="mobile-bottom-nav" aria-label="Workspace panels">

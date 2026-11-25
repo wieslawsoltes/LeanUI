@@ -71,6 +71,7 @@ import {
   type LeanBackendMode
 } from './ui/lean-bridge.js';
 import { LogicEditorController } from './ui/logic-editor.js';
+import { initMcpPanel } from './ui/mcp-panel.js';
 import { renderPreviewStructure, updatePreviewBindings } from './ui/preview.js';
 import { renderProofsPanel } from './ui/proofs-panel.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
@@ -963,6 +964,7 @@ function bootstrap(): void {
   const searchDialog = initSearchDialog(state, callbacks, dockManager);
 
   initCanvasEvents(state, callbacks);
+  initMcpPanel(state, callbacks, (mcpGraph) => loadSpecGraph(mcpGraph, false));
 
   // Probe both Browser WASM and Local Native Lean 4 backends
   void probeLeanBackends().then((st) => {

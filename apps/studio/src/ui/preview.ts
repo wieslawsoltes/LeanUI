@@ -4,8 +4,10 @@ import {
   buildStyleInlineCss,
   coerceInitValue,
   computeInitialStateMap,
+  computeWcagContrastX10,
   escapeHtml,
   evaluateFullEnv,
+  formatContrastRatio,
   getCollectionSchemas,
   getIncomingEdge,
   getNodeById,
@@ -522,6 +524,60 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return wrap;
     }
 
+    if (node.kind === 'navbar') {
+      const nav = document.createElement('nav');
+      nav.className = 'gen-navbar';
+      applyWiredStyle(nav, node.id);
+      const brand = resolveViewResource(node.id, node.resourceKey, node.brand || node.name);
+      const links = (node.links || []).map((l) => `<a href="#" class="gen-nav-link">${escapeHtml(l)}</a>`).join('');
+      nav.innerHTML = `<strong class="gen-nav-brand">${escapeHtml(brand)}</strong><div class="gen-nav-links">${links}</div>`;
+      nav.querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => e.preventDefault()));
+      return nav;
+    }
+
+    if (node.kind === 'badge') {
+      const span = document.createElement('span');
+      span.className = `gen-pill variant-${node.variant || 'info'}`;
+      span.dataset.previewNodeId = node.id;
+      applyWiredStyle(span, node.id);
+      span.textContent = resolveViewResource(node.id, node.resourceKey, node.label || node.name);
+      return span;
+    }
+
+    if (node.kind === 'avatar') {
+      const sz = Math.max(16, Math.floor(node.sizePx || 36));
+      const src = resolveViewResource(node.id, node.resourceKey, node.src || '');
+      if (src) {
+        const img = document.createElement('img');
+        img.className = 'gen-avatar';
+        img.src = src;
+        img.alt = node.alt || '';
+        img.width = sz;
+        img.height = sz;
+        return img;
+      }
+      const sp = document.createElement('span');
+      sp.className = 'gen-avatar';
+      sp.setAttribute('role', 'img');
+      sp.setAttribute('aria-label', node.alt || node.name);
+      sp.style.width = `${sz}px`;
+      sp.style.height = `${sz}px`;
+      sp.textContent = node.initials || 'LU';
+      return sp;
+    }
+
+    if (node.kind === 'divider') {
+      if (node.label) {
+        const d = document.createElement('div');
+        d.className = 'gen-divider-lbl';
+        d.innerHTML = `<span>${escapeHtml(node.label)}</span>`;
+        return d;
+      }
+      const hr = document.createElement('hr');
+      hr.className = 'gen-divider';
+      return hr;
+    }
+
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `gen-btn variant-${node.variant || 'primary'}`;
@@ -542,6 +598,29 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
   }
 
   roots.forEach((r) => mount.appendChild(buildDom(r)));
+
+  // Verified Design System & Resource Bundle View Strip (renders Styles & Resources as verified visual previews)
+  const styles = getNodesByKind(state.nodes, 'style');
+  if (styles.length || resNodes.length) {
+    const strip = document.createElement('section');
+    strip.className = 'gen-design-audit-strip';
+    const styleBadges = styles
+      .map((st) => {
+        const ratio = computeWcagContrastX10(st.fgHex, st.bgHex);
+        const pass = ratio >= (st.minContrastX10 || 45);
+        return `<span class="gen-design-chip" style="background:${escapeHtml(st.bgHex)};color:${escapeHtml(st.fgHex)};border-color:${escapeHtml(st.borderHex)}">${escapeHtml(st.tokenName)} • ${formatContrastRatio(ratio)} ${pass ? '✓ AA' : '✗'}</span>`;
+      })
+      .join('');
+    const resBadges = resNodes
+      .map(
+        (r) =>
+          `<span class="gen-design-chip res">i18n ${escapeHtml(r.name)} (${escapeHtml(state.previewLocale.toUpperCase())} • ${r.entries.length} keys)</span>`
+      )
+      .join('');
+    strip.innerHTML = `<div class="gen-design-audit-title">Verified Design &amp; Resource Views</div><div class="gen-design-audit-row">${styleBadges}${resBadges}</div>`;
+    mount.appendChild(strip);
+  }
+
   updatePreviewBindings(state, callbacks);
 }
 

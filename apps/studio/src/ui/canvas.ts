@@ -107,6 +107,14 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `${node.ordered ? '<ol>' : '<ul>'} "${node.itemTemplate}"`;
     case 'table':
       return `<table> ${(node.columns || []).map((c) => c.header).join(' | ')}`;
+    case 'navbar':
+      return `<nav> "${node.brand}" [${(node.links || []).slice(0, 3).join(', ')}]`;
+    case 'badge':
+      return `[${node.variant}] ${node.label}`;
+    case 'avatar':
+      return `<avatar ${node.sizePx}px> "${node.initials || node.alt}"`;
+    case 'divider':
+      return node.label ? `── ${node.label} ──` : `── ${node.orientation} ──`;
   }
 }
 
@@ -178,6 +186,14 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'List';
     case 'table':
       return 'Table';
+    case 'navbar':
+      return 'Nav';
+    case 'badge':
+      return 'Pill';
+    case 'avatar':
+      return 'Avtr';
+    case 'divider':
+      return 'HR';
   }
 }
 
@@ -758,6 +774,22 @@ export function renderEdges(state: StudioState, callbacks: StudioCallbacks): voi
     path.setAttribute('stroke', color);
     g.appendChild(path);
 
+    // Inline Port-Type Wire Label on Traced or Selected Edges at Full LOD
+    if ((isUp || isDown || isSel) && !isErr && lod === 2) {
+      const mx = (p1.x + p2.x) / 2;
+      const my = (p1.y + p2.y) / 2 - 8;
+      const labelTxt = `${edge.fromPort}→${edge.toPort}`;
+      const lblG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      lblG.setAttribute('transform', `translate(${mx}, ${my})`);
+      lblG.setAttribute('pointer-events', 'none');
+      const w = Math.max(48, labelTxt.length * 6.2 + 10);
+      lblG.innerHTML = `
+        <rect x="${-w / 2}" y="-9" width="${w}" height="16" rx="8" fill="#0b1120" stroke="${isUp ? '#38bdf8' : isDown ? '#f59e0b' : '#60a5fa'}" stroke-width="1" opacity="0.92"></rect>
+        <text x="0" y="2.5" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="9.5">${escapeHtml(labelTxt)}</text>
+      `;
+      g.appendChild(lblG);
+    }
+
     if ((isSel || isErr) && lod > 0) {
       const mx = (p1.x + p2.x) / 2;
       const my = (p1.y + p2.y) / 2;
@@ -872,6 +904,15 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
   // Render Visible Node Cards (Frustum Culling + 3-Tier LOD + Causal Wiring Trace)
   const traceActive = state.wiringTraceEnabled && state.selectedNodeIds.size > 0;
   const trace = traceActive ? computeCausalTrace(state, state.selectedNodeIds) : null;
+  const traceChip = document.getElementById('canvasTraceChip');
+  if (traceChip) {
+    if (trace) {
+      traceChip.hidden = false;
+      traceChip.textContent = `Trace: ${trace.upstreamNodeIds.size}↑ upstream • ${trace.downstreamNodeIds.size}↓ downstream`;
+    } else {
+      traceChip.hidden = true;
+    }
+  }
   let lastTapNodeId: string | null = null;
   let lastTapTime = 0;
   let visibleCount = 0;

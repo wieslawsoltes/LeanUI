@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "@leanui/lean-server": "*",
+    "@leanui/mcp-server": "*",
     "vite": "^6.2.0"
   },
   "scripts": {
