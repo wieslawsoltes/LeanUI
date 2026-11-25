@@ -3,16 +3,19 @@ import {
   escapeHtml,
   getAllModules,
   removeWorkflowLink,
+  type LeanUIModule,
+  type LeanUIProject,
   type WorkflowLinkKind
 } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
+import { getConnectedModules } from './module-live-renderer.js';
 
 const LINK_COLORS: Record<WorkflowLinkKind, string> = {
-  navigate: '#06b6d4',
-  event: '#f59e0b',
-  state_sync: '#10b981',
-  dependency: '#8b5cf6'
+  navigate: '#0d9488',
+  event: '#d97706',
+  state_sync: '#059669',
+  dependency: '#7c3aed'
 };
 
 export function renderWorkflowView(state: StudioState, callbacks: StudioCallbacks): void {
@@ -21,15 +24,15 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
   const allMods = getAllModules(sln);
   const ver = state.solutionVerification;
 
-  // Determine whether to show Project-Macro graph (for >48 modules unless filtered to 1 project) or Module graph
   const filterProjId = state.workflowFilterProjectId || 'all';
   const filteredProj = filterProjId !== 'all' ? sln.projects.find((p) => p.id === filterProjId) : null;
   const isMacroProjects = !filteredProj && allMods.length > 48;
+  const viewStyle = isMacroProjects ? 'graph' : state.workflowViewStyle || 'stages';
 
   const projectOpts = [
-    `<option value="all"${filterProjId === 'all' ? ' selected' : ''}>All Projects (${sln.projects.length} proj • ${allMods.length} modules)</option>`,
+    `<option value="all"${filterProjId === 'all' ? ' selected' : ''}>All Projects (${sln.projects.length} proj · ${allMods.length} mod)</option>`,
     ...sln.projects.map(
-      (p) => `<option value="${escapeHtml(p.id)}"${filterProjId === p.id ? ' selected' : ''}>${escapeHtml(p.name)} (${p.modules.length} modules)</option>`
+      (p) => `<option value="${escapeHtml(p.id)}"${filterProjId === p.id ? ' selected' : ''}>${escapeHtml(p.name)} (${p.modules.length} mod)</option>`
     )
   ].join('');
 
@@ -38,125 +41,8 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
     .map(({ project, module }) => `<option value="${escapeHtml(module.id)}">${escapeHtml(project.namespace)}.${escapeHtml(module.name)}</option>`)
     .join('');
 
-  // Compute node positions for SVG + HTML cards
-  interface WfNodeBox {
-    id: string;
-    title: string;
-    subtitle: string;
-    badge: string;
-    color: string;
-    x: number;
-    y: number;
-    openModuleId?: string;
-    drillProjectId?: string;
-    errors: number;
-  }
-
-  const boxes: WfNodeBox[] = [];
-  const edges: Array<{ id?: string; fromId: string; toId: string; label: string; color: string; removable?: boolean }> = [];
-
-  if (isMacroProjects) {
-    sln.projects.forEach((p, idx) => {
-      const col = idx % 4;
-      const row = Math.floor(idx / 4);
-      let projErrors = 0;
-      p.modules.forEach((m) => {
-        projErrors += ver?.moduleResults.get(m.id)?.errorCount ?? 0;
-      });
-      boxes.push({
-        id: p.id,
-        title: p.name,
-        subtitle: `${p.modules.length} Views & ViewModels`,
-        badge: p.namespace,
-        color: p.color,
-        x: 40 + col * 280,
-        y: 40 + row * 165,
-        drillProjectId: p.id,
-        errors: projErrors
-      });
-      p.references.forEach((refId) => {
-        edges.push({ fromId: refId, toId: p.id, label: 'ref', color: '#8b5cf6' });
-      });
-    });
-  } else {
-    const shownMods = filteredProj
-      ? filteredProj.modules.slice(0, 36).map((m) => ({ project: filteredProj, module: m }))
-      : allMods;
-    const shownSet = new Set(shownMods.map((x) => x.module.id));
-
-    shownMods.forEach(({ project, module }, idx) => {
-      const col = idx % 3;
-      const row = Math.floor(idx / 3);
-      boxes.push({
-        id: module.id,
-        title: module.name,
-        subtitle: `${project.name} / ${module.folder} • ${module.graph.nodes.length} nodes`,
-        badge: module.kind,
-        color: project.color,
-        x: 40 + col * 310,
-        y: 40 + row * 155,
-        openModuleId: module.id,
-        errors: ver?.moduleResults.get(module.id)?.errorCount ?? 0
-      });
-    });
-
-    sln.workflows.forEach((wf) => {
-      if (shownSet.has(wf.fromModuleId) && shownSet.has(wf.toModuleId)) {
-        edges.push({
-          id: wf.id,
-          fromId: wf.fromModuleId,
-          toId: wf.toModuleId,
-          label: `${wf.kind}: ${wf.label}`,
-          color: LINK_COLORS[wf.kind],
-          removable: true
-        });
-      }
-    });
-  }
-
-  const boxById = new Map(boxes.map((b) => [b.id, b]));
-  const maxX = Math.max(960, ...boxes.map((b) => b.x + 280));
-  const maxY = Math.max(540, ...boxes.map((b) => b.y + 160));
-
-  const svgPaths = edges
-    .map((e) => {
-      const a = boxById.get(e.fromId);
-      const b = boxById.get(e.toId);
-      if (!a || !b) return '';
-      const x1 = a.x + 240;
-      const y1 = a.y + 44;
-      const x2 = b.x;
-      const y2 = b.y + 44;
-      const dx = Math.max(50, Math.abs(x2 - x1) * 0.45);
-      const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
-      const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2 - 8;
-      return `<g class="wf-edge-g">
-        <path d="${d}" fill="none" stroke="${e.color}" stroke-width="2.2" opacity="0.85"></path>
-        <text x="${mx}" y="${my}" fill="#cbd5e1" font-size="10" text-anchor="middle" font-family="var(--font-mono)">${escapeHtml(e.label)}</text>
-      </g>`;
-    })
-    .join('');
-
-  const cardsHtml = boxes
-    .map(
-      (b) => `
-      <div class="wf-card" style="left:${b.x}px;top:${b.y}px;border-top:3px solid ${escapeHtml(b.color)}" data-wf-open="${escapeHtml(b.openModuleId || '')}" data-wf-drill="${escapeHtml(b.drillProjectId || '')}">
-        <div class="wf-card-top">
-          <span class="wf-card-title">${escapeHtml(b.title)}</span>
-          <span class="wf-card-badge">${escapeHtml(b.badge)}</span>
-        </div>
-        <div class="wf-card-sub">${escapeHtml(b.subtitle)}</div>
-        <div class="wf-card-foot">
-          <span class="${b.errors === 0 ? 'count-ok' : 'count-err'}">${b.errors === 0 ? '✓ Verified' : `✗ ${b.errors} err`}</span>
-          <span class="wf-card-hint">${b.openModuleId ? 'Double-click to open ↗' : 'Click to inspect project →'}</span>
-        </div>
-      </div>`
-    )
-    .join('');
-
   const linkListHtml = sln.workflows
-    .slice(0, 24)
+    .slice(0, 28)
     .map((wf) => {
       const from = allMods.find((x) => x.module.id === wf.fromModuleId)?.module.name || wf.fromModuleId;
       const to = allMods.find((x) => x.module.id === wf.toModuleId)?.module.name || wf.toModuleId;
@@ -168,12 +54,229 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
     })
     .join('');
 
+  let mainBodyHtml = '';
+
+  if (viewStyle === 'stages') {
+    const shownMods = filteredProj
+      ? filteredProj.modules.slice(0, 48).map((m) => ({ project: filteredProj, module: m }))
+      : allMods.slice(0, 48);
+
+    const lanes: Array<{
+      id: string;
+      title: string;
+      subtitle: string;
+      items: Array<{ project: LeanUIProject; module: LeanUIModule }>;
+    }> = [
+      {
+        id: 'vm',
+        title: 'Stage 1 · Shared ViewModels & Stores',
+        subtitle: 'State machines & cross-screen contracts',
+        items: shownMods.filter((x) => x.module.kind === 'viewmodel')
+      },
+      {
+        id: 'comp',
+        title: 'Stage 2 · Primitives & Reusable Components',
+        subtitle: 'Verified building blocks',
+        items: shownMods.filter((x) => x.module.kind === 'component')
+      },
+      {
+        id: 'screen',
+        title: 'Stage 3 · Interactive Screens & Flows',
+        subtitle: 'Navigable user journeys & prototype views',
+        items: shownMods.filter((x) => x.module.kind === 'screen' || x.module.kind === 'workflow')
+      }
+    ];
+
+    const lanesHtml = lanes
+      .map((lane) => {
+        const cards = lane.items.length
+          ? lane.items
+              .map(({ project, module }) => {
+                const errs = ver?.moduleResults.get(module.id)?.errorCount ?? 0;
+                const conns = getConnectedModules(state, module.id);
+                const isPinned = state.multiViewModuleIds.includes(module.id);
+                const outChips = conns.outgoing
+                  .map(
+                    (o) =>
+                      `<button type="button" class="mv-route-pill" data-wf-proto="${o.moduleId}" title="Navigate prototype to ${escapeHtml(o.moduleName)} (${escapeHtml(o.label)})">→ ${escapeHtml(o.moduleName)}</button>`
+                  )
+                  .join('');
+                return `<article class="wf-stage-card" style="border-left:3px solid ${escapeHtml(project.color)}">
+                  <div class="wf-card-top">
+                    <strong class="wf-card-title">${escapeHtml(module.name)}</strong>
+                    <span class="wf-card-badge">${escapeHtml(module.kind)}</span>
+                  </div>
+                  <div class="wf-card-sub">${escapeHtml(project.name)} / ${escapeHtml(module.folder)} · ${module.graph.nodes.length} nodes</div>
+                  ${outChips ? `<div class="wf-stage-routes">${outChips}</div>` : ''}
+                  <div class="wf-stage-foot">
+                    <span class="${errs === 0 ? 'count-ok' : 'count-err'}">${errs === 0 ? '✓ Verified' : `✗ ${errs} err`}</span>
+                    <div class="wf-stage-btns">
+                      <button type="button" class="mv-mini-btn" data-wf-edit="${module.id}" title="Edit node graph">◈ Graph</button>
+                      <button type="button" class="mv-mini-btn${isPinned ? ' active' : ''}" data-wf-pin="${module.id}" title="Open side-by-side in Multi-View">⊞ Multi</button>
+                      <button type="button" class="mv-mini-btn" data-wf-proto="${module.id}" title="Run in Interactive Prototype">▶ Proto</button>
+                    </div>
+                  </div>
+                </article>`;
+              })
+              .join('')
+          : `<div class="trace-empty">No modules in this stage.</div>`;
+
+        return `<section class="wf-lane">
+          <header class="wf-lane-head">
+            <div>
+              <div class="wf-lane-title">${escapeHtml(lane.title)}</div>
+              <div class="wf-lane-sub">${escapeHtml(lane.subtitle)}</div>
+            </div>
+            <span class="mv-count-pill">${lane.items.length}</span>
+          </header>
+          <div class="wf-lane-cards scroller">${cards}</div>
+        </section>`;
+      })
+      .join('');
+
+    mainBodyHtml = `<div class="wf-stages-board scroller">${lanesHtml}</div>`;
+  } else {
+    interface WfNodeBox {
+      id: string;
+      title: string;
+      subtitle: string;
+      badge: string;
+      color: string;
+      x: number;
+      y: number;
+      openModuleId?: string;
+      drillProjectId?: string;
+      errors: number;
+    }
+
+    const boxes: WfNodeBox[] = [];
+    const edges: Array<{ id?: string; fromId: string; toId: string; label: string; color: string }> = [];
+
+    if (isMacroProjects) {
+      sln.projects.forEach((p, idx) => {
+        const col = idx % 4;
+        const row = Math.floor(idx / 4);
+        let projErrors = 0;
+        p.modules.forEach((m) => {
+          projErrors += ver?.moduleResults.get(m.id)?.errorCount ?? 0;
+        });
+        boxes.push({
+          id: p.id,
+          title: p.name,
+          subtitle: `${p.modules.length} Views & ViewModels`,
+          badge: p.namespace,
+          color: p.color,
+          x: 36 + col * 276,
+          y: 36 + row * 158,
+          drillProjectId: p.id,
+          errors: projErrors
+        });
+        p.references.forEach((refId) => {
+          edges.push({ fromId: refId, toId: p.id, label: 'ref', color: '#7c3aed' });
+        });
+      });
+    } else {
+      const shownMods = filteredProj
+        ? filteredProj.modules.slice(0, 36).map((m) => ({ project: filteredProj, module: m }))
+        : allMods;
+      const shownSet = new Set(shownMods.map((x) => x.module.id));
+
+      shownMods.forEach(({ project, module }, idx) => {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        boxes.push({
+          id: module.id,
+          title: module.name,
+          subtitle: `${project.name} / ${module.folder} · ${module.graph.nodes.length} nodes`,
+          badge: module.kind,
+          color: project.color,
+          x: 36 + col * 304,
+          y: 36 + row * 150,
+          openModuleId: module.id,
+          errors: ver?.moduleResults.get(module.id)?.errorCount ?? 0
+        });
+      });
+
+      sln.workflows.forEach((wf) => {
+        if (shownSet.has(wf.fromModuleId) && shownSet.has(wf.toModuleId)) {
+          edges.push({
+            id: wf.id,
+            fromId: wf.fromModuleId,
+            toId: wf.toModuleId,
+            label: `${wf.kind}: ${wf.label}`,
+            color: LINK_COLORS[wf.kind]
+          });
+        }
+      });
+    }
+
+    const boxById = new Map(boxes.map((b) => [b.id, b]));
+    const maxX = Math.max(940, ...boxes.map((b) => b.x + 280));
+    const maxY = Math.max(520, ...boxes.map((b) => b.y + 160));
+
+    const svgPaths = edges
+      .map((e) => {
+        const a = boxById.get(e.fromId);
+        const b = boxById.get(e.toId);
+        if (!a || !b) return '';
+        const x1 = a.x + 240;
+        const y1 = a.y + 44;
+        const x2 = b.x;
+        const y2 = b.y + 44;
+        const dx = Math.max(48, Math.abs(x2 - x1) * 0.45);
+        const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2 - 8;
+        return `<g class="wf-edge-g">
+          <path d="${d}" fill="none" stroke="${e.color}" stroke-width="2" opacity="0.85"></path>
+          <text x="${mx}" y="${my}" fill="var(--text-secondary)" font-size="10" text-anchor="middle" font-family="var(--font-mono)">${escapeHtml(e.label)}</text>
+        </g>`;
+      })
+      .join('');
+
+    const cardsHtml = boxes
+      .map(
+        (b) => `
+        <div class="wf-card" style="left:${b.x}px;top:${b.y}px;border-left:3px solid ${escapeHtml(b.color)}" data-wf-open="${escapeHtml(b.openModuleId || '')}" data-wf-drill="${escapeHtml(b.drillProjectId || '')}">
+          <div class="wf-card-top">
+            <span class="wf-card-title">${escapeHtml(b.title)}</span>
+            <span class="wf-card-badge">${escapeHtml(b.badge)}</span>
+          </div>
+          <div class="wf-card-sub">${escapeHtml(b.subtitle)}</div>
+          <div class="wf-card-foot">
+            <span class="${b.errors === 0 ? 'count-ok' : 'count-err'}">${b.errors === 0 ? '✓ Verified' : `✗ ${b.errors} err`}</span>
+            ${
+              b.openModuleId
+                ? `<div class="wf-stage-btns">
+                    <button type="button" class="mv-mini-btn" data-wf-edit="${b.openModuleId}">◈</button>
+                    <button type="button" class="mv-mini-btn" data-wf-pin="${b.openModuleId}" title="Pin Multi-View">⊞</button>
+                    <button type="button" class="mv-mini-btn" data-wf-proto="${b.openModuleId}" title="Run Prototype">▶</button>
+                  </div>`
+                : `<span class="wf-card-hint">Click to inspect →</span>`
+            }
+          </div>
+        </div>`
+      )
+      .join('');
+
+    mainBodyHtml = `<div class="wf-canvas scroller">
+      <div class="wf-world" style="width:${maxX}px;height:${maxY}px">
+        <svg class="wf-svg" width="${maxX}" height="${maxY}">${svgPaths}</svg>
+        ${cardsHtml}
+      </div>
+    </div>`;
+  }
+
   host.innerHTML = `
     <div class="wf-toolbar">
       <div class="wf-toolbar-left">
-        <strong>Solution Architecture &amp; Cross-Module Workflows</strong>
+        <strong>Stage Board &amp; Connected Flows</strong>
+        <div class="stage-mode-seg compact" role="group" aria-label="Stage Display">
+          <button type="button" class="stage-seg-btn${viewStyle === 'stages' ? ' active' : ''}" data-wf-style="stages" ${isMacroProjects ? 'disabled' : ''}>Stage Lanes</button>
+          <button type="button" class="stage-seg-btn${viewStyle === 'graph' ? ' active' : ''}" data-wf-style="graph">Flow Graph</button>
+        </div>
         <select id="wfProjFilter" class="console-select">${projectOpts}</select>
-        ${isMacroProjects ? `<span class="wf-mode-chip">Macro Project Graph (${allMods.length} modules)</span>` : ''}
+        ${isMacroProjects ? `<span class="wf-mode-chip">Macro (${allMods.length} mod)</span>` : ''}
       </div>
       <div class="wf-toolbar-right">
         <select id="wfFromMod" class="console-select" title="Source Module">${modOptions}</select>
@@ -185,17 +288,19 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
           <option value="state_sync">state_sync</option>
           <option value="dependency">dependency</option>
         </select>
-        <button type="button" class="btn btn-sm btn-primary" id="wfAddLinkBtn">+ Connect Modules</button>
+        <button type="button" class="btn btn-sm" id="wfAddLinkBtn">+ Connect</button>
       </div>
     </div>
     <div class="wf-links-strip scroller">${linkListHtml || '<span style="color:var(--text-muted);font-size:11px">No cross-module workflows defined yet.</span>'}</div>
-    <div class="wf-canvas scroller">
-      <div class="wf-world" style="width:${maxX}px;height:${maxY}px">
-        <svg class="wf-svg" width="${maxX}" height="${maxY}">${svgPaths}</svg>
-        ${cardsHtml}
-      </div>
-    </div>
+    ${mainBodyHtml}
   `;
+
+  host.querySelectorAll<HTMLButtonElement>('[data-wf-style]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.workflowViewStyle = btn.dataset.wfStyle as 'graph' | 'stages';
+      renderWorkflowView(state, callbacks);
+    });
+  });
 
   getRequiredEl<HTMLSelectElement>('wfProjFilter').addEventListener('change', (e) => {
     state.workflowFilterProjectId = (e.target as HTMLSelectElement).value;
@@ -231,12 +336,38 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
     });
   });
 
+  host.querySelectorAll<HTMLButtonElement>('[data-wf-edit]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.openModuleTab(btn.dataset.wfEdit!);
+      callbacks.setCenterStageMode('graph');
+    });
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-wf-pin]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.pinModuleToMultiView(btn.dataset.wfPin!, true);
+    });
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-wf-proto]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.setCenterStageMode('prototype', { moduleId: btn.dataset.wfProto! });
+    });
+  });
+
   host.querySelectorAll<HTMLElement>('.wf-card').forEach((card) => {
     card.addEventListener('dblclick', () => {
       const modId = card.dataset.wfOpen;
-      if (modId) callbacks.openModuleTab(modId);
+      if (modId) {
+        callbacks.openModuleTab(modId);
+        callbacks.setCenterStageMode('graph');
+      }
     });
-    card.addEventListener('click', () => {
+    card.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
       const projId = card.dataset.wfDrill;
       if (projId) {
         state.workflowFilterProjectId = projId;

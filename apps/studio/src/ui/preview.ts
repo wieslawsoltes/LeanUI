@@ -24,6 +24,7 @@ import {
 import { recordRuntimeStep, type StudioCallbacks, type StudioState } from '../state.js';
 import { evaluateDebugBreakpoint } from './debugger.js';
 import { getRequiredEl, showToast } from './dom.js';
+import { getConnectedModules } from './module-live-renderer.js';
 import { renderRuntimeMonitor } from './runtime-monitor.js';
 
 function commitRuntimeTransition(
@@ -791,6 +792,42 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       .join('');
     strip.innerHTML = `<div class="gen-design-audit-title">Verified Design &amp; Resource Views</div><div class="gen-design-audit-row">${styleBadges}${resBadges}</div>`;
     mount.appendChild(strip);
+  }
+
+  // Connected Views Navigation Strip inside Live Preview (jump to connected screens, Multi-View, or Prototype)
+  if (state.activeModuleId && callbacks) {
+    const conns = getConnectedModules(state, state.activeModuleId);
+    const links = [...conns.outgoing, ...conns.incoming];
+    if (links.length > 0) {
+      const navStrip = document.createElement('div');
+      navStrip.className = 'preview-connected-strip';
+      const pills = links
+        .slice(0, 5)
+        .map(
+          (l) =>
+            `<button type="button" class="mv-route-pill" data-prev-nav="${l.moduleId}" title="${escapeHtml(l.label)} (${escapeHtml(l.kind)})">${l.direction === 'out' ? '→' : '←'} ${escapeHtml(l.moduleName)}</button>`
+        )
+        .join('');
+      navStrip.innerHTML = `
+        <span class="prev-conn-lbl">Connected:</span>
+        <div class="prev-conn-pills">${pills}</div>
+        <div class="prev-conn-modes">
+          <button type="button" class="mv-mini-btn" data-prev-multi="1" title="Compare connected views side-by-side in Multi-View">⊞</button>
+          <button type="button" class="mv-mini-btn" data-prev-proto="1" title="Run connected flow in Interactive Prototype">▶</button>
+        </div>
+      `;
+      navStrip.querySelectorAll<HTMLButtonElement>('[data-prev-nav]').forEach((b) => {
+        b.addEventListener('click', () => callbacks.openModuleTab(b.dataset.prevNav!));
+      });
+      navStrip.querySelector('[data-prev-multi]')?.addEventListener('click', () => {
+        const pinIds = [state.activeModuleId, ...links.map((l) => l.moduleId)].slice(0, 4);
+        callbacks.setCenterStageMode('multi', { pinModules: pinIds });
+      });
+      navStrip.querySelector('[data-prev-proto]')?.addEventListener('click', () => {
+        callbacks.setCenterStageMode('prototype', { moduleId: state.activeModuleId });
+      });
+      mount.appendChild(navStrip);
+    }
   }
 
   updatePreviewBindings(state, callbacks);

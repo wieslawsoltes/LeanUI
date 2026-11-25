@@ -133,12 +133,28 @@ export interface RuntimeTraceEntry {
   forked?: boolean;
 }
 
+export type CenterStageMode = 'graph' | 'multi' | 'prototype' | 'stages';
+export type MultiViewDisplayMode = 'split' | 'ui' | 'vm';
+export type PrototypeViewportMode = 'desktop' | 'tablet' | 'mobile';
+
 export interface StudioState {
   /* Multi-Project Solution Workspace */
   solution: LeanUISolution;
   activeModuleId: string;
   openTabs: EditorTab[];
   activeTabId: string;
+  centerStageMode: CenterStageMode;
+  multiViewModuleIds: string[];
+  multiViewColumns: 2 | 3 | 4;
+  multiViewDisplay: MultiViewDisplayMode;
+  moduleRuntimeStates: Map<string, RuntimeStateMap>;
+  prototypeModuleId: string;
+  prototypeHistory: string[];
+  prototypeHistoryIndex: number;
+  prototypeViewport: PrototypeViewportMode;
+  prototypeShowFlowRail: boolean;
+  prototypeAutoFollow: boolean;
+  workflowViewStyle: 'graph' | 'stages';
   solutionVerification: SolutionVerificationResult | null;
   solutionCache: SolutionVerificationCache;
   explorerExpandedIds: Set<string>;
@@ -221,6 +237,10 @@ export interface StudioCallbacks {
   closeTab: (tabId: string) => void;
   switchTab: (tabId: string) => void;
   openWorkflowTab: () => void;
+  setCenterStageMode: (mode: CenterStageMode, opts?: { moduleId?: string; pinModules?: string[] }) => void;
+  pinModuleToMultiView: (moduleId: string, switchToMulti?: boolean) => void;
+  unpinModuleFromMultiView: (moduleId: string) => void;
+  navigatePrototypeTo: (moduleId: string, opts?: { pushHistory?: boolean }) => void;
   loadSolution: (solution: LeanUISolution) => void;
   verifyEntireSolution: () => void;
   runLeanProof: () => void;
@@ -258,6 +278,18 @@ export function createStudioState(): StudioState {
     activeModuleId: '',
     openTabs: [],
     activeTabId: '',
+    centerStageMode: 'graph',
+    multiViewModuleIds: ['mod_counter', 'mod_session', 'mod_cart', 'mod_tasks'],
+    multiViewColumns: 2,
+    multiViewDisplay: 'split',
+    moduleRuntimeStates: new Map(),
+    prototypeModuleId: defaultSln.activeModuleId || 'mod_counter',
+    prototypeHistory: [defaultSln.activeModuleId || 'mod_counter'],
+    prototypeHistoryIndex: 0,
+    prototypeViewport: 'desktop',
+    prototypeShowFlowRail: true,
+    prototypeAutoFollow: false,
+    workflowViewStyle: 'stages',
     solutionVerification: null,
     solutionCache: new Map(),
     explorerExpandedIds: expanded,

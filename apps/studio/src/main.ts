@@ -73,6 +73,7 @@ import {
 } from './ui/lean-bridge.js';
 import { LogicEditorController } from './ui/logic-editor.js';
 import { initMcpPanel } from './ui/mcp-panel.js';
+import { renderMultiViewStage } from './ui/multi-view-stage.js';
 import {
   applyPreviewNodeHighlight,
   initPreviewUiInspector,
@@ -80,6 +81,7 @@ import {
   updatePreviewBindings
 } from './ui/preview.js';
 import { renderProofsPanel } from './ui/proofs-panel.js';
+import { renderPrototypeStage } from './ui/prototype-stage.js';
 import { initRuntimeMonitor } from './ui/runtime-monitor.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { getLeanLineForTheorem, getPrimaryLineForNode, type CodeTarget } from './ui/source-map.js';
@@ -118,6 +120,10 @@ const callbacks: StudioCallbacks = {
   closeTab,
   switchTab,
   openWorkflowTab,
+  setCenterStageMode,
+  pinModuleToMultiView,
+  unpinModuleFromMultiView,
+  navigatePrototypeTo,
   loadSolution,
   verifyEntireSolution,
   runLeanProof: () => {
@@ -283,12 +289,92 @@ function renderDocumentTabs(): void {
   });
 
   const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
-  const isWorkflow = activeTab?.kind === 'workflow';
-  getRequiredEl('canvasViewport').hidden = isWorkflow;
-  getRequiredEl('workflowStage').hidden = !isWorkflow;
-  if (isWorkflow) {
+  const mode = activeTab?.kind === 'workflow' ? 'stages' : state.centerStageMode;
+
+  getRequiredEl('canvasViewport').hidden = mode !== 'graph';
+  getRequiredEl('multiViewStage').hidden = mode !== 'multi';
+  getRequiredEl('prototypeStage').hidden = mode !== 'prototype';
+  getRequiredEl('workflowStage').hidden = mode !== 'stages';
+
+  document.querySelectorAll<HTMLButtonElement>('[data-stage-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.stageMode === mode);
+  });
+
+  if (mode === 'stages') {
     renderWorkflowView(state, callbacks);
+  } else if (mode === 'multi') {
+    renderMultiViewStage(state, callbacks);
+  } else if (mode === 'prototype') {
+    renderPrototypeStage(state, callbacks);
+  } else {
+    requestAnimationFrame(() => callbacks.renderEdges());
   }
+}
+
+function setCenterStageMode(
+  mode: 'graph' | 'multi' | 'prototype' | 'stages',
+  opts?: { moduleId?: string; pinModules?: string[] }
+): void {
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  state.centerStageMode = mode;
+
+  // If leaving workflow pseudo-tab back to graph/multi/prototype, switch back to active module tab
+  const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
+  if (mode !== 'stages' && activeTab?.kind === 'workflow') {
+    const modTab = state.openTabs.find((t) => t.kind === 'module');
+    if (modTab) state.activeTabId = modTab.id;
+  }
+
+  if (opts?.pinModules?.length) {
+    state.multiViewModuleIds = [...new Set(opts.pinModules)];
+  }
+  if (mode === 'prototype') {
+    const targetMod = opts?.moduleId || state.prototypeModuleId || state.activeModuleId;
+    if (targetMod) {
+      if (state.prototypeModuleId !== targetMod) {
+        navigatePrototypeTo(targetMod, { pushHistory: true });
+        return;
+      }
+      state.prototypeModuleId = targetMod;
+    }
+  }
+  renderDocumentTabs();
+  renderBreadcrumbs();
+}
+
+function pinModuleToMultiView(moduleId: string, switchToMulti = false): void {
+  if (!state.multiViewModuleIds.includes(moduleId)) {
+    state.multiViewModuleIds.push(moduleId);
+  }
+  if (switchToMulti) {
+    setCenterStageMode('multi');
+  } else if (state.centerStageMode === 'multi') {
+    renderMultiViewStage(state, callbacks);
+  }
+}
+
+function unpinModuleFromMultiView(moduleId: string): void {
+  state.multiViewModuleIds = state.multiViewModuleIds.filter((id) => id !== moduleId);
+  if (state.centerStageMode === 'multi') {
+    renderMultiViewStage(state, callbacks);
+  }
+}
+
+function navigatePrototypeTo(moduleId: string, opts?: { pushHistory?: boolean }): void {
+  const found = findModuleInSolution(state.solution, moduleId);
+  if (!found) return;
+  if (opts?.pushHistory !== false) {
+    if (state.prototypeHistory[state.prototypeHistoryIndex] !== moduleId) {
+      state.prototypeHistory = state.prototypeHistory.slice(0, state.prototypeHistoryIndex + 1);
+      state.prototypeHistory.push(moduleId);
+      state.prototypeHistoryIndex = state.prototypeHistory.length - 1;
+    }
+  }
+  state.prototypeModuleId = moduleId;
+  state.centerStageMode = 'prototype';
+  renderDocumentTabs();
+  renderBreadcrumbs();
 }
 
 function renderBreadcrumbs(): void {
@@ -393,6 +479,9 @@ function openModuleTab(moduleId: string): void {
   state.activeTabId = tabId;
   state.activeModuleId = found.module.id;
   state.solution.activeModuleId = found.module.id;
+  if (state.centerStageMode === 'stages') {
+    state.centerStageMode = 'graph';
+  }
 
   // Sync preset dropdown if this is one of the built-in preset modules
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
@@ -413,17 +502,7 @@ function openModuleTab(moduleId: string): void {
 }
 
 function openWorkflowTab(): void {
-  const tabId = 'workflow:root';
-  if (!state.openTabs.some((t) => t.id === tabId)) {
-    state.openTabs.push({
-      id: tabId,
-      kind: 'workflow',
-      title: 'Solution Workflows'
-    });
-  }
-  state.activeTabId = tabId;
-  renderDocumentTabs();
-  renderBreadcrumbs();
+  setCenterStageMode('stages');
 }
 
 function switchTab(tabId: string): void {
@@ -472,6 +551,13 @@ function loadSolution(sln: LeanUISolution): void {
   state.navStack = [];
   state.solutionCache.clear();
   state.openTabs = [];
+  state.moduleRuntimeStates.clear();
+  const slnMods = getAllModules(sln);
+  state.multiViewModuleIds = slnMods.slice(0, Math.min(4, slnMods.length)).map((x) => x.module.id);
+  const protoStart = sln.activeModuleId || slnMods[0]?.module.id || '';
+  state.prototypeModuleId = protoStart;
+  state.prototypeHistory = protoStart ? [protoStart] : [];
+  state.prototypeHistoryIndex = 0;
   state.workflowFilterProjectId = 'all';
   state.explorerExpandedIds = new Set<string>();
   if (sln.projects.length <= 5) {
@@ -1173,7 +1259,10 @@ function bootstrap(): void {
   getRequiredEl('templatesBtn').addEventListener('click', () => templatesDialog.open());
   getRequiredEl('paletteTemplatesBtn').addEventListener('click', () => templatesDialog.open());
   getRequiredEl('searchNodesBtn').addEventListener('click', () => searchDialog.open());
-  getRequiredEl('openWorkflowTabBtn').addEventListener('click', () => openWorkflowTab());
+  getRequiredEl('openWorkflowTabBtn').addEventListener('click', () => setCenterStageMode('stages'));
+  document.getElementById('stageGraphBtn')?.addEventListener('click', () => setCenterStageMode('graph'));
+  document.getElementById('stageMultiBtn')?.addEventListener('click', () => setCenterStageMode('multi'));
+  document.getElementById('stageProtoBtn')?.addEventListener('click', () => setCenterStageMode('prototype'));
   document.getElementById('splitCenterBtn')?.addEventListener('click', () => {
     const opened = dockManager.toggleCenterSplit('lean');
     showToast(opened ? 'Opened side-by-side Center Split pane' : 'Closed Center Split pane');

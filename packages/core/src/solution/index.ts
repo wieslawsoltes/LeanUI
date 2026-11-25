@@ -401,6 +401,33 @@ export function createDefaultSolution(): LeanUISolution {
       toPort: 'items',
       kind: 'state_sync',
       label: 'Shared Bound Contract'
+    },
+    {
+      id: 'wf_5',
+      fromModuleId: 'mod_counter',
+      fromPort: 'Increment',
+      toModuleId: 'mod_cart',
+      toPort: 'input',
+      kind: 'navigate',
+      label: 'Open Cart Calculator'
+    },
+    {
+      id: 'wf_6',
+      fromModuleId: 'mod_form',
+      fromPort: 'Submit',
+      toModuleId: 'mod_tasks',
+      toPort: 'input',
+      kind: 'navigate',
+      label: 'Continue to Task Board'
+    },
+    {
+      id: 'wf_7',
+      fromModuleId: 'mod_design_portal',
+      fromPort: 'output',
+      toModuleId: 'mod_counter',
+      toPort: 'input',
+      kind: 'navigate',
+      label: 'Inspect Bounded Counter'
     }
   ];
 

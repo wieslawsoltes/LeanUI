@@ -182,13 +182,18 @@
 
         <!-- CENTER DOCUMENT STAGE (Multi-Tab Editor + Canvas + Workflow Graph + Bottom Dock) -->
         <main class="center-col">
-          <!-- Multi-Document Editor Tab Bar -->
+          <!-- Multi-Document Editor Tab Bar + Compact Stage Mode Switcher -->
           <div class="doc-tabs-bar" id="docTabsBar">
             <div class="doc-tabs-list scroller" id="docTabsList" role="tablist"></div>
-            <div class="doc-tabs-actions" style="display:flex;gap:4px">
-              <button type="button" class="btn btn-sm" id="openWorkflowTabBtn" title="Open Solution Workflow & Dependency Graph">⇄ Workflows</button>
-              <button type="button" class="btn btn-sm" id="splitCenterBtn" title="Split Center Canvas Side-by-Side with Any Panel">◫ Split</button>
-              <button type="button" class="btn btn-sm" id="maximizeCenterBtn" title="Maximize Center Canvas">⤢</button>
+            <div class="doc-tabs-actions">
+              <div class="stage-mode-seg" role="group" aria-label="Workspace Stage Mode">
+                <button type="button" class="stage-seg-btn active" data-stage-mode="graph" id="stageGraphBtn" title="Single Module Node Graph Editor">◈ Graph</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="multi" id="stageMultiBtn" title="Simultaneous Multi-View &amp; Multi-ViewModel Board">⊞ Multi</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="prototype" id="stageProtoBtn" title="Interactive Connected Prototype &amp; Screen Flow Runner">▶ Proto</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="stages" id="openWorkflowTabBtn" title="Solution Stages &amp; Cross-Module Workflow Map">⇄ Stages</button>
+              </div>
+              <button type="button" class="btn btn-sm" id="splitCenterBtn" title="Split Center Stage Side-by-Side with Any Panel">◫ Split</button>
+              <button type="button" class="btn btn-sm" id="maximizeCenterBtn" title="Maximize Center Stage">⤢</button>
             </div>
           </div>
 
@@ -265,8 +270,14 @@
               </div>
             </div>
 
-            <!-- SOLUTION WORKFLOW & DEPENDENCY GRAPH STAGE -->
+            <!-- SOLUTION WORKFLOW & STAGE BOARD -->
             <div class="workflow-stage" id="workflowStage" hidden></div>
+
+            <!-- SIMULTANEOUS MULTI-VIEW & MULTI-VIEWMODEL STAGE -->
+            <div class="multiview-stage" id="multiViewStage" hidden></div>
+
+            <!-- INTERACTIVE CONNECTED PROTOTYPE RUNNER STAGE -->
+            <div class="prototype-stage" id="prototypeStage" hidden></div>
 
             <!-- CENTER SPLIT DOCK ZONE (Drop any panel on Canvas right edge or click ◫ Split) -->
             <div class="resizer-v" id="centerSplitResizer" title="Drag to resize center split pane" hidden></div>
