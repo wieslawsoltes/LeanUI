@@ -2,18 +2,24 @@ import LeanUI.Expr
 
 /-!
   # LeanUI.VNode
-  Core typed declarative View AST (`VNode S A`) and serializable reactive view AST (`ReactiveVNode`)
-  for direct Lean 4 -> HTML/JS code generation.
+  Core typed declarative View AST (`VNode S A`), design-system Style & Resource
+  specifications, and serializable reactive view AST (`ReactiveVNode`).
 -/
 
 namespace LeanUI
 
 inductive VNode (S A : Type) where
   | container   (tag : String) (layout : String) (children : List (VNode S A))
+  | card        (title : String) (subtitle : String) (children : List (VNode S A))
+  | modal       (title : String) (isOpen : S → Bool) (children : List (VNode S A))
+  | accordion   (summary : String) (defaultOpen : Bool) (children : List (VNode S A))
   | conditional (invert : Bool) (whenCond : S → Bool) (children : List (VNode S A))
   | tabs        (labels : List String) (active : S → Nat) (children : List (VNode S A))
   | text        (tag : String) (render : S → String)
+  | stat        (label : String) (unit : String) (value : S → String)
+  | image       (src : String) (alt : String)
   | input       (kind : String) (label : String) (value : S → String) (onChange : String → Option A)
+  | slider      (label : String) (minVal maxVal : Nat) (value : S → Nat) (onChange : Nat → Option A)
   | textarea    (label : String) (value : S → String) (onChange : String → Option A)
   | select      (label : String) (options : List String) (value : S → String) (onChange : String → Option A)
   | toggle      (label : String) (checked : S → Bool) (onChange : Bool → Option A)
@@ -26,10 +32,16 @@ inductive VNode (S A : Type) where
 
 inductive ReactiveVNode where
   | container   (tag : String) (layout : String) (styleVariant : String) (children : List ReactiveVNode)
+  | card        (title : String) (subtitle : String) (footerText : String) (children : List ReactiveVNode)
+  | modal       (title : String) (openKey : Option String) (children : List ReactiveVNode)
+  | accordion   (summary : String) (defaultOpen : Bool) (children : List ReactiveVNode)
   | conditional (invert : Bool) (whenKey : Option String) (children : List ReactiveVNode)
   | tabs        (labels : List String) (activeKey : Option String) (children : List ReactiveVNode)
   | text        (tag : String) (staticText : String) (prefixText : String) (suffixText : String) (bindKey : Option String)
+  | stat        (label : String) (unit : String) (staticValue : String) (bindKey : Option String)
+  | image       (src : String) (alt : String)
   | input       (kind : String) (label : String) (placeholder : String) (bindState : Option String) (bindType : LeanType)
+  | slider      (label : String) (minVal maxVal stepVal : Nat) (unit : String) (bindState : Option String)
   | textarea    (label : String) (placeholder : String) (rows : Nat) (bindState : Option String)
   | select      (label : String) (options : List String) (bindState : Option String)
   | toggle      (label : String) (bindState : Option String)
@@ -40,5 +52,40 @@ inductive ReactiveVNode where
   | table       (headers : List String) (keys : List String) (emptyText : String) (rowsKey : Option String)
   | subprogram  (name : String)
   deriving Repr, BEq
+
+/-! ## Formally Verified Design System Styles & Localized Resources -/
+
+structure StyleTokenSpec where
+  name           : String
+  bgHex          : String
+  fgHex          : String
+  contrastX10    : Nat
+  minContrastX10 : Nat
+  radiusPx       : Nat
+  fontSizePx     : Nat
+  deriving Repr, BEq
+
+def nonEmptyStr (s : String) : Bool :=
+  match s.data with
+  | [] => false
+  | _ :: _ => true
+
+def StyleTokenSpec.isValid (t : StyleTokenSpec) : Bool :=
+  nonEmptyStr t.name && t.contrastX10 ≥ t.minContrastX10 && t.fontSizePx ≥ 10
+
+abbrev StyleSheetValid (styles : List StyleTokenSpec) : Prop :=
+  styles.all StyleTokenSpec.isValid = true
+
+structure ResourceEntrySpec where
+  key     : String
+  locales : List (String × String)
+  deriving Repr, BEq
+
+def ResourceEntrySpec.hasLocale (e : ResourceEntrySpec) (loc : String) : Bool :=
+  e.locales.any (fun p => p.1 == loc && nonEmptyStr p.2)
+
+abbrev ResourceBundleValid (requiredLocales : List String) (entries : List ResourceEntrySpec) (usedKeys : List String) : Prop :=
+  entries.all (fun e => nonEmptyStr e.key && requiredLocales.all e.hasLocale) = true ∧
+  usedKeys.all (fun k => entries.any (fun e => e.key == k)) = true
 
 end LeanUI

@@ -34,6 +34,19 @@ partial def renderVNode {S A : Type} (s : S) : VNode S A → String
     let htmlTag := safeContainerTag tag
     let inner := String.intercalate "\n" (children.map (renderVNode s))
     s!"<{htmlTag} class=\"card-box layout-{escapeHtml layout}\">\n{inner}\n</{htmlTag}>"
+  | .card title subtitle children =>
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<section class=\"card-box layout-col variant-card\"><header><h3>{escapeHtml title}</h3><p>{escapeHtml subtitle}</p></header>\n{inner}\n</section>"
+  | .modal title isOpen children =>
+    if isOpen s then
+      let inner := String.intercalate "\n" (children.map (renderVNode s))
+      s!"<dialog open class=\"gen-modal\"><h3>{escapeHtml title}</h3>\n{inner}\n</dialog>"
+    else
+      ""
+  | .accordion summary defaultOpen children =>
+    let openAttr := if defaultOpen then " open" else ""
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<details class=\"gen-accordion\"{openAttr}><summary>{escapeHtml summary}</summary>\n{inner}\n</details>"
   | .conditional invert whenCond children =>
     let showIt := if invert then !(whenCond s) else whenCond s
     if showIt then
@@ -48,12 +61,18 @@ partial def renderVNode {S A : Type} (s : S) : VNode S A → String
     let htmlTag := safeTextTag tag
     let cls := if tag == "badge" then "badge" else s!"txt-{escapeHtml tag}"
     s!"<{htmlTag} class=\"{cls}\">{escapeHtml (render s)}</{htmlTag}>"
+  | .stat label unit value =>
+    s!"<div class=\"stat-box\"><span class=\"stat-label\">{escapeHtml label}</span><strong class=\"stat-val\">{escapeHtml (value s)}{escapeHtml unit}</strong></div>"
+  | .image src alt =>
+    s!"<img class=\"gen-image\" src=\"{escapeHtml src}\" alt=\"{escapeHtml alt}\" />"
   | .input kind label value _ =>
     if kind == "checkbox" then
       let checkedAttr := if value s == "true" then " checked" else ""
       s!"<label class=\"check-row\"><input type=\"checkbox\"{checkedAttr} /> <span>{escapeHtml label}</span></label>"
     else
       s!"<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"{escapeHtml kind}\" value=\"{escapeHtml (value s)}\" /></label>"
+  | .slider label minVal maxVal value _ =>
+    s!"<label class=\"field-row\"><span>{escapeHtml label} ({value s})</span><input type=\"range\" min=\"{minVal}\" max=\"{maxVal}\" value=\"{value s}\" /></label>"
   | .textarea label value _ =>
     s!"<label class=\"field-row\"><span>{escapeHtml label}</span><textarea>{escapeHtml (value s)}</textarea></label>"
   | .select label options value _ =>
@@ -138,6 +157,20 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
     let formAttr := if htmlTag == "form" then " onsubmit=\"event.preventDefault()\"" else ""
     let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
     s!"{pad}<{htmlTag} class=\"{cls}\"{formAttr}>\n{inner}\n{pad}</{htmlTag}>"
+  | .card title subtitle footerText children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    s!"{pad}<section class=\"card-box layout-col variant-card\"><header><h3>{escapeHtml title}</h3><p>{escapeHtml subtitle}</p></header>\n{inner}\n{pad}<footer>{escapeHtml footerText}</footer></section>"
+  | .modal title openKey children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    let openAttr := match openKey with | some k => s!" data-bind-visible=\"{escapeHtml k}\"" | none => ""
+    s!"{pad}<div class=\"gen-modal\"{openAttr}><h3>{escapeHtml title}</h3>\n{inner}\n{pad}</div>"
+  | .accordion summary defaultOpen children =>
+    let pad := indentStr indent
+    let openAttr := if defaultOpen then " open" else ""
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    s!"{pad}<details class=\"gen-accordion\"{openAttr}><summary>{escapeHtml summary}</summary>\n{inner}\n{pad}</details>"
   | .conditional invert whenKey children =>
     let pad := indentStr indent
     let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
@@ -159,6 +192,13 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
       s!"{pad}<{htmlTag} class=\"{cls}\" data-bind-text=\"{escapeHtml k}\" data-prefix=\"{escapeHtml prefixText}\" data-suffix=\"{escapeHtml suffixText}\"></{htmlTag}>"
     | none =>
       s!"{pad}<{htmlTag} class=\"{cls}\">{escapeHtml staticText}</{htmlTag}>"
+  | .stat label unit staticValue bindKey =>
+    let pad := indentStr indent
+    let bindAttr := match bindKey with | some k => s!" data-bind-text=\"{escapeHtml k}\" data-suffix=\"{escapeHtml unit}\"" | none => ""
+    s!"{pad}<div class=\"stat-box\"><span>{escapeHtml label}</span><strong{bindAttr}>{escapeHtml staticValue}{escapeHtml unit}</strong></div>"
+  | .image src alt =>
+    let pad := indentStr indent
+    s!"{pad}<img class=\"gen-image\" src=\"{escapeHtml src}\" alt=\"{escapeHtml alt}\" />"
   | .input kind label placeholder bindState bindType =>
     let pad := indentStr indent
     let bindAttr := match bindState with
@@ -168,6 +208,12 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
       s!"{pad}<label class=\"check-row\"><input type=\"checkbox\"{bindAttr} /> <span>{escapeHtml label}</span></label>"
     else
       s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"{escapeHtml kind}\" placeholder=\"{escapeHtml placeholder}\"{bindAttr} /></label>"
+  | .slider label minVal maxVal stepVal _ bindState =>
+    let pad := indentStr indent
+    let bindAttr := match bindState with
+      | some k => s!" data-bind-input=\"{escapeHtml k}\" data-lean-type=\"Nat\""
+      | none   => ""
+    s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"range\" min=\"{minVal}\" max=\"{maxVal}\" step=\"{stepVal}\"{bindAttr} /></label>"
   | .textarea label placeholder rows bindState =>
     let pad := indentStr indent
     let bindAttr := match bindState with

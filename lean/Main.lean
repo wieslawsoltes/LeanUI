@@ -13,7 +13,8 @@ def main (args : List String) : IO Unit := do
     CartCalculator.reactiveSpec,
     ValidatedForm.reactiveSpec,
     TaskManager.reactiveSpec,
-    InventoryDashboard.reactiveSpec
+    InventoryDashboard.reactiveSpec,
+    VerifiedDesignPortal.reactiveSpec
   ]
   for spec in specs do
     let html := CodeGen.emitReactiveHtml spec
