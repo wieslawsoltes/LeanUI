@@ -1,0 +1,30 @@
+{
+  "name": "@leanui/mcp-server",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Model Context Protocol (MCP) server for LeanUI — stdio & Streamable HTTP tools, resources, prompts & real Lean 4 formal verification",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "leanui-mcp": "./dist/stdio.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "start:stdio": "node dist/stdio.js",
+    "start:http": "node dist/http.js"
+  },
+  "dependencies": {
+    "@leanui/core": "*",
+    "@leanui/verifier": "*",
+    "@leanui/codegen": "*",
+    "@leanui/lean-server": "*"
+  }
+}
