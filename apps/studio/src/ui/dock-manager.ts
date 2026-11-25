@@ -1,7 +1,7 @@
 import { escapeHtml } from '@leanui/core';
 import { getRequiredEl } from './dom.js';
 
-export type DockZoneId = 'left' | 'right' | 'bottom';
+export type DockZoneId = 'left' | 'right' | 'bottom' | 'centerSplit';
 export type DockPanelId =
   | 'explorer'
   | 'palette'
@@ -18,7 +18,8 @@ export type DockPresetKey = 'ide' | 'graph' | 'design' | 'architecture';
 interface DockZoneState {
   panels: DockPanelId[];
   active: DockPanelId | null;
-  secondaryActive?: DockPanelId | null;
+  secondaryActive: DockPanelId | null;
+  splitRatio: number; // 0.2..0.8 share for primary pane when split
   collapsed: boolean;
   size: number;
 }
@@ -35,8 +36,10 @@ export interface FloatingPanelState {
 export interface DockLayoutState {
   preset: DockPresetKey;
   zones: Record<DockZoneId, DockZoneState>;
-  floating?: FloatingPanelState[];
+  floating: FloatingPanelState[];
 }
+
+const ALL_ZONES: DockZoneId[] = ['left', 'right', 'bottom', 'centerSplit'];
 
 const PANEL_META: Record<DockPanelId, { label: string; short: string; icon: string; elId: string }> = {
   explorer: { label: 'Solution', short: 'Sln', icon: '⊞', elId: 'panel-explorer' },
@@ -51,7 +54,7 @@ const PANEL_META: Record<DockPanelId, { label: string; short: string; icon: stri
   mcp: { label: 'MCP', short: 'MCP', icon: '🔌', elId: 'panel-mcp' }
 };
 
-const STORAGE_KEY = 'leanui_dock_layout_v3';
+const STORAGE_KEY = 'leanui_dock_layout_v4';
 
 export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
   switch (preset) {
@@ -59,9 +62,10 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'graph',
         zones: {
-          left: { panels: ['explorer', 'palette', 'inspector'], active: 'palette', secondaryActive: null, collapsed: false, size: 244 },
-          right: { panels: ['preview', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: null, collapsed: true, size: 420 },
-          bottom: { panels: ['console', 'mcp'], active: 'console', collapsed: true, size: 156 }
+          left: { panels: ['explorer', 'palette', 'inspector'], active: 'palette', secondaryActive: null, splitRatio: 0.52, collapsed: false, size: 244 },
+          right: { panels: ['preview', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: null, splitRatio: 0.55, collapsed: true, size: 420 },
+          bottom: { panels: ['console', 'mcp'], active: 'console', secondaryActive: null, splitRatio: 0.55, collapsed: true, size: 156 },
+          centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 360 }
         },
         floating: []
       };
@@ -69,9 +73,10 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'design',
         zones: {
-          left: { panels: ['explorer', 'palette'], active: 'palette', secondaryActive: null, collapsed: false, size: 248 },
-          right: { panels: ['preview', 'inspector', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: 'inspector', collapsed: false, size: 470 },
-          bottom: { panels: ['console', 'mcp'], active: 'console', collapsed: false, size: 146 }
+          left: { panels: ['explorer', 'palette'], active: 'palette', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 248 },
+          right: { panels: ['preview', 'inspector', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: 'inspector', splitRatio: 0.56, collapsed: false, size: 470 },
+          bottom: { panels: ['console', 'mcp'], active: 'console', secondaryActive: 'mcp', splitRatio: 0.55, collapsed: false, size: 156 },
+          centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 360 }
         },
         floating: []
       };
@@ -79,9 +84,10 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'architecture',
         zones: {
-          left: { panels: ['explorer', 'inspector', 'palette'], active: 'explorer', secondaryActive: 'inspector', collapsed: false, size: 276 },
-          right: { panels: ['proofs', 'lean', 'html', 'tsx', 'preview'], active: 'proofs', secondaryActive: null, collapsed: false, size: 468 },
-          bottom: { panels: ['console', 'mcp'], active: 'mcp', collapsed: false, size: 170 }
+          left: { panels: ['explorer', 'inspector', 'palette'], active: 'explorer', secondaryActive: 'inspector', splitRatio: 0.54, collapsed: false, size: 276 },
+          right: { panels: ['proofs', 'lean', 'html', 'tsx'], active: 'proofs', secondaryActive: 'lean', splitRatio: 0.48, collapsed: false, size: 468 },
+          bottom: { panels: ['console', 'mcp'], active: 'console', secondaryActive: 'mcp', splitRatio: 0.52, collapsed: false, size: 170 },
+          centerSplit: { panels: ['preview'], active: 'preview', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 360 }
         },
         floating: []
       };
@@ -90,9 +96,10 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'ide',
         zones: {
-          left: { panels: ['explorer', 'palette', 'inspector'], active: 'explorer', secondaryActive: 'inspector', collapsed: false, size: 268 },
-          right: { panels: ['preview', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: null, collapsed: false, size: 432 },
-          bottom: { panels: ['console', 'mcp'], active: 'console', collapsed: false, size: 156 }
+          left: { panels: ['explorer', 'palette', 'inspector'], active: 'explorer', secondaryActive: 'inspector', splitRatio: 0.54, collapsed: false, size: 268 },
+          right: { panels: ['preview', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: null, splitRatio: 0.55, collapsed: false, size: 432 },
+          bottom: { panels: ['console', 'mcp'], active: 'console', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 156 },
+          centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 360 }
         },
         floating: []
       };
@@ -103,6 +110,7 @@ export class DockManager {
   public layout: DockLayoutState;
   private onLayoutChange: () => void;
   private draggingPanel: DockPanelId | null = null;
+  private dropSplitIntent = false;
   private preMaximizeSnapshot: Record<DockZoneId, boolean> | null = null;
 
   constructor(onLayoutChange: () => void) {
@@ -116,7 +124,20 @@ export class DockManager {
 
   private ensureAllPanelsPresent(): void {
     const present = new Set<DockPanelId>();
-    (['left', 'right', 'bottom'] as DockZoneId[]).forEach((z) => {
+    ALL_ZONES.forEach((z) => {
+      if (!this.layout.zones[z]) {
+        this.layout.zones[z] = {
+          panels: [],
+          active: null,
+          secondaryActive: null,
+          splitRatio: 0.52,
+          collapsed: z === 'centerSplit',
+          size: z === 'bottom' ? 156 : 360
+        };
+      }
+      if (typeof this.layout.zones[z].splitRatio !== 'number') {
+        this.layout.zones[z].splitRatio = 0.52;
+      }
       this.layout.zones[z].panels.forEach((p) => present.add(p));
     });
     (this.layout.floating ?? []).forEach((f) => present.add(f.panelId));
@@ -168,63 +189,131 @@ export class DockManager {
     return (
       this.layout.zones.left.collapsed &&
       this.layout.zones.right.collapsed &&
-      this.layout.zones.bottom.collapsed
+      this.layout.zones.bottom.collapsed &&
+      this.layout.zones.centerSplit.collapsed
     );
   }
 
   public toggleMaximizeCenter(): boolean {
     if (this.isCenterMaximized() && this.preMaximizeSnapshot) {
-      this.layout.zones.left.collapsed = this.preMaximizeSnapshot.left;
-      this.layout.zones.right.collapsed = this.preMaximizeSnapshot.right;
-      this.layout.zones.bottom.collapsed = this.preMaximizeSnapshot.bottom;
+      ALL_ZONES.forEach((z) => {
+        this.layout.zones[z].collapsed = this.preMaximizeSnapshot![z];
+      });
       this.preMaximizeSnapshot = null;
     } else if (this.isCenterMaximized()) {
       this.layout.zones.left.collapsed = false;
       this.layout.zones.right.collapsed = false;
       this.layout.zones.bottom.collapsed = false;
+      this.layout.zones.centerSplit.collapsed = this.layout.zones.centerSplit.panels.length === 0;
     } else {
       this.preMaximizeSnapshot = {
         left: this.layout.zones.left.collapsed,
         right: this.layout.zones.right.collapsed,
-        bottom: this.layout.zones.bottom.collapsed
+        bottom: this.layout.zones.bottom.collapsed,
+        centerSplit: this.layout.zones.centerSplit.collapsed
       };
-      this.layout.zones.left.collapsed = true;
-      this.layout.zones.right.collapsed = true;
-      this.layout.zones.bottom.collapsed = true;
+      ALL_ZONES.forEach((z) => {
+        this.layout.zones[z].collapsed = true;
+      });
     }
     this.saveLayout();
     this.apply();
     return this.isCenterMaximized();
   }
 
-  public toggleZoneSplit(zoneId: 'left' | 'right'): void {
+  /** Toggle side-by-side split pane inside the Center Canvas stage (e.g. Canvas + Preview or Lean 4). */
+  public toggleCenterSplit(preferredPanel: DockPanelId = 'lean'): boolean {
+    const cs = this.layout.zones.centerSplit;
+    if (!cs.collapsed && cs.panels.length > 0) {
+      // Dock its panels neatly back to right zone when closing center split
+      const toReturn = [...cs.panels];
+      cs.panels = [];
+      cs.active = null;
+      cs.secondaryActive = null;
+      cs.collapsed = true;
+      toReturn.forEach((pid) => {
+        if (!this.layout.zones.right.panels.includes(pid)) {
+          this.layout.zones.right.panels.push(pid);
+        }
+      });
+      if (!this.layout.zones.right.active && toReturn[0]) {
+        this.layout.zones.right.active = toReturn[0];
+      }
+      this.saveLayout();
+      this.apply();
+      return false;
+    }
+    this.movePanelToZone(preferredPanel, 'centerSplit', false);
+    return true;
+  }
+
+  /** Split ANY dock zone (left, right, bottom, centerSplit) to display two panels simultaneously! */
+  public toggleZoneSplit(zoneId: DockZoneId): void {
     const zone = this.layout.zones[zoneId];
     if (zone.secondaryActive) {
       zone.secondaryActive = null;
     } else {
-      const candidate = zone.panels.find((p) => p !== zone.active) ?? null;
+      let candidate = zone.panels.find((p) => p !== zone.active) ?? null;
+      // If zone only has 1 panel, borrow a complementary panel from another zone so ANY zone can split in 1 click!
+      if (!candidate) {
+        const donorOrder: DockPanelId[] = ['inspector', 'proofs', 'lean', 'mcp', 'palette', 'preview', 'console'];
+        for (const pid of donorOrder) {
+          if (pid !== zone.active) {
+            this.removePanelEverywhere(pid);
+            zone.panels.push(pid);
+            candidate = pid;
+            break;
+          }
+        }
+      }
       zone.secondaryActive = candidate;
+      zone.collapsed = false;
     }
     this.saveLayout();
     this.apply();
   }
 
-  public floatPanel(panelId: DockPanelId, fromZone: DockZoneId): void {
-    const z = this.layout.zones[fromZone];
-    const idx = z.panels.indexOf(panelId);
-    if (idx !== -1) z.panels.splice(idx, 1);
-    if (z.active === panelId) z.active = z.panels[0] ?? null;
-    if (z.secondaryActive === panelId) z.secondaryActive = null;
+  public setSecondaryPanel(zoneId: DockZoneId, panelId: DockPanelId): void {
+    const zone = this.layout.zones[zoneId];
+    if (!zone.panels.includes(panelId)) {
+      this.removePanelEverywhere(panelId);
+      zone.panels.push(panelId);
+    }
+    if (zone.active === panelId) {
+      zone.active = zone.panels.find((p) => p !== panelId) ?? panelId;
+    }
+    zone.secondaryActive = zone.active === panelId ? null : panelId;
+    zone.collapsed = false;
+    this.saveLayout();
+    this.apply();
+  }
 
+  private removePanelEverywhere(panelId: DockPanelId): void {
     this.layout.floating = (this.layout.floating ?? []).filter((f) => f.panelId !== panelId);
+    for (const zId of ALL_ZONES) {
+      const z = this.layout.zones[zId];
+      const idx = z.panels.indexOf(panelId);
+      if (idx !== -1) {
+        z.panels.splice(idx, 1);
+        if (z.active === panelId) z.active = z.panels[0] ?? null;
+        if (z.secondaryActive === panelId) z.secondaryActive = null;
+      }
+      if (zId === 'centerSplit' && z.panels.length === 0) {
+        z.collapsed = true;
+      }
+    }
+  }
+
+  public floatPanel(panelId: DockPanelId, fromZone: DockZoneId): void {
+    this.removePanelEverywhere(panelId);
     const offset = this.layout.floating.length * 26;
     this.layout.floating.push({
       panelId,
       x: Math.max(48, Math.round(window.innerWidth * 0.24) + offset),
       y: Math.max(76, 110 + offset),
-      width: 420,
-      height: 380,
-      returnZone: fromZone
+      width: 440,
+      height: 390,
+      returnZone: fromZone === 'centerSplit' ? 'right' : fromZone
     });
     this.saveLayout();
     this.apply();
@@ -232,8 +321,7 @@ export class DockManager {
 
   public dockFloatingPanel(panelId: DockPanelId, targetZone?: DockZoneId): void {
     const existing = (this.layout.floating ?? []).find((f) => f.panelId === panelId);
-    this.layout.floating = (this.layout.floating ?? []).filter((f) => f.panelId !== panelId);
-    this.movePanelToZone(panelId, targetZone ?? existing?.returnZone ?? 'right');
+    this.movePanelToZone(panelId, targetZone ?? existing?.returnZone ?? 'right', false);
   }
 
   public focusPanel(panelId: DockPanelId): void {
@@ -242,7 +330,7 @@ export class DockManager {
       this.apply();
       return;
     }
-    for (const zoneId of ['left', 'right', 'bottom'] as DockZoneId[]) {
+    for (const zoneId of ALL_ZONES) {
       const zone = this.layout.zones[zoneId];
       if (zone.panels.includes(panelId)) {
         if (zone.secondaryActive !== panelId) {
@@ -265,23 +353,24 @@ export class DockManager {
     this.apply();
   }
 
-  public movePanelToZone(panelId: DockPanelId, targetZoneId: DockZoneId): void {
-    this.layout.floating = (this.layout.floating ?? []).filter((f) => f.panelId !== panelId);
-    for (const zId of ['left', 'right', 'bottom'] as DockZoneId[]) {
-      const z = this.layout.zones[zId];
-      const idx = z.panels.indexOf(panelId);
-      if (idx !== -1) {
-        z.panels.splice(idx, 1);
-        if (z.active === panelId) z.active = z.panels[0] ?? null;
-        if (z.secondaryActive === panelId) z.secondaryActive = null;
-      }
-    }
+  public movePanelToZone(panelId: DockPanelId, targetZoneId: DockZoneId, asSplitSecondary = false): void {
+    const targetBefore = this.layout.zones[targetZoneId];
+    const prevActive = targetBefore.active;
+
+    this.removePanelEverywhere(panelId);
+
     const target = this.layout.zones[targetZoneId];
     if (!target.panels.includes(panelId)) {
       target.panels.push(panelId);
     }
-    target.active = panelId;
-    if (target.secondaryActive === panelId) target.secondaryActive = null;
+
+    if (asSplitSecondary && prevActive && prevActive !== panelId && target.panels.includes(prevActive)) {
+      target.active = prevActive;
+      target.secondaryActive = panelId;
+    } else {
+      target.active = panelId;
+      if (target.secondaryActive === panelId) target.secondaryActive = null;
+    }
     target.collapsed = false;
     this.preMaximizeSnapshot = null;
     this.saveLayout();
@@ -307,23 +396,45 @@ export class DockManager {
         header: getRequiredEl('dockBottomTabs'),
         body: getRequiredEl('dockBottomBody'),
         resizer: getRequiredEl('bottomResizer')
+      },
+      centerSplit: {
+        wrap: getRequiredEl('dockCenterSplit'),
+        header: getRequiredEl('dockCenterSplitTabs'),
+        body: getRequiredEl('dockCenterSplitBody'),
+        resizer: getRequiredEl('centerSplitResizer')
       }
     };
 
-    (['left', 'right', 'bottom'] as DockZoneId[]).forEach((zoneId) => {
+    ALL_ZONES.forEach((zoneId) => {
       const state = this.layout.zones[zoneId];
       const els = zoneEls[zoneId];
       const isEmpty = state.panels.length === 0;
       const collapsed = state.collapsed || isEmpty;
 
-      // Validate secondaryActive belongs to this zone & differs from primary
+      // Validate active & secondaryActive
+      if (state.active && !state.panels.includes(state.active)) {
+        state.active = state.panels[0] ?? null;
+      }
+      if (!state.active && state.panels.length > 0) {
+        state.active = state.panels[0];
+      }
       if (state.secondaryActive && (!state.panels.includes(state.secondaryActive) || state.secondaryActive === state.active)) {
         state.secondaryActive = null;
       }
 
+      if (zoneId === 'centerSplit') {
+        els.wrap.hidden = collapsed;
+        els.resizer.hidden = collapsed;
+      }
+
       els.wrap.classList.toggle('collapsed', collapsed);
       els.resizer.classList.toggle('hidden', collapsed);
-      els.body.classList.toggle('dock-split-body', !collapsed && Boolean(state.secondaryActive));
+
+      const isHorizontalSplit = zoneId === 'bottom';
+      const isSplit = !collapsed && Boolean(state.secondaryActive);
+      els.body.classList.toggle('dock-split-body', isSplit);
+      els.body.classList.toggle('dock-split-horizontal', isSplit && isHorizontalSplit);
+      els.body.classList.toggle('dock-split-vertical', isSplit && !isHorizontalSplit);
 
       if (!collapsed) {
         if (zoneId === 'bottom') {
@@ -355,25 +466,31 @@ export class DockManager {
           </div>
         `;
       } else {
-        const moveTargets = (['left', 'right', 'bottom'] as DockZoneId[]).filter((z) => z !== zoneId);
-        const zoneIcons: Record<DockZoneId, string> = { left: '◧', right: '◨', bottom: '⬓' };
+        const moveTargets = ALL_ZONES.filter((z) => z !== zoneId);
+        const zoneIcons: Record<DockZoneId, { ico: string; title: string }> = {
+          left: { ico: '◧', title: 'Dock to Left' },
+          right: { ico: '◨', title: 'Dock to Right' },
+          bottom: { ico: '⬓', title: 'Dock to Bottom' },
+          centerSplit: { ico: '◫', title: 'Dock Beside Canvas (Center Split)' }
+        };
 
         const tabsHtml = state.panels
           .map((pid) => {
             const meta = PANEL_META[pid];
             const isPrimary = state.active === pid && !collapsed;
             const isSec = state.secondaryActive === pid && !collapsed;
-            return `<button type="button" class="dock-tab${isPrimary ? ' active' : ''}${isSec ? ' split-active' : ''}" draggable="true" data-dock-panel="${pid}" data-dock-zone="${zoneId}" title="Click to focus • Drag to re-dock '${meta.label}'">
+            return `<button type="button" class="dock-tab${isPrimary ? ' active' : ''}${isSec ? ' split-active' : ''}" draggable="true" data-dock-panel="${pid}" data-dock-zone="${zoneId}" title="Click to focus • Shift+Click to split • Drag onto any zone or split edge">
               <span class="dock-tab-ico">${meta.icon}</span>
               <span class="dock-tab-lbl">${escapeHtml(meta.label)}</span>
+              ${isSec ? `<span class="dock-tab-split-tag">2</span>` : ''}
             </button>`;
           })
           .join('');
 
-        const splitBtnHtml =
-          (zoneId === 'left' || zoneId === 'right') && state.panels.length >= 2 && !collapsed
-            ? `<button type="button" class="dock-icon-btn${state.secondaryActive ? ' active' : ''}" data-split-zone="${zoneId}" title="${state.secondaryActive ? 'Close split pane' : 'Split dock vertically (stack 2 panels)'}">⊟</button>`
-            : '';
+        const splitIcon = isHorizontalSplit ? '◫' : '⊟';
+        const splitBtnHtml = !collapsed
+          ? `<button type="button" class="dock-icon-btn${state.secondaryActive ? ' active' : ''}" data-split-zone="${zoneId}" title="${state.secondaryActive ? 'Close split pane' : isHorizontalSplit ? 'Split horizontally (2 panes side-by-side)' : 'Split vertically (2 panes stacked)'}">${splitIcon}</button>`
+          : '';
 
         const floatBtnHtml =
           state.active && !collapsed
@@ -385,10 +502,15 @@ export class DockManager {
             ? moveTargets
                 .map(
                   (tz) =>
-                    `<button type="button" class="dock-icon-btn" data-move-active="${state.active}" data-move-to="${tz}" title="Move '${PANEL_META[state.active!].label}' to ${tz} dock">${zoneIcons[tz]}</button>`
+                    `<button type="button" class="dock-icon-btn" data-move-active="${state.active}" data-move-to="${tz}" title="Move '${PANEL_META[state.active!].label}' → ${zoneIcons[tz].title}">${zoneIcons[tz].ico}</button>`
                 )
                 .join('')
             : '';
+
+        const closeBtnHtml =
+          zoneId === 'centerSplit'
+            ? `<button type="button" class="dock-icon-btn" data-close-center-split="1" title="Close Center Split (returns panels to Right Dock)">×</button>`
+            : `<button type="button" class="dock-icon-btn" data-toggle-zone="${zoneId}" title="${collapsed ? 'Expand dock' : 'Collapse to icon rail'}">${collapsed ? '□' : '—'}</button>`;
 
         els.header.innerHTML = `
           <div class="dock-tab-list">${tabsHtml || `<span class="dock-empty-lbl">Drop panel here</span>`}</div>
@@ -396,7 +518,7 @@ export class DockManager {
             ${splitBtnHtml}
             ${floatBtnHtml}
             ${moveBtnsHtml}
-            <button type="button" class="dock-icon-btn" data-toggle-zone="${zoneId}" title="${collapsed ? 'Expand dock' : 'Collapse to icon rail'}">${collapsed ? '□' : '—'}</button>
+            ${closeBtnHtml}
           </div>
         `;
       }
@@ -414,7 +536,12 @@ export class DockManager {
 
       els.header.querySelectorAll<HTMLButtonElement>('[data-dock-panel]').forEach((btn) => {
         const pid = btn.dataset.dockPanel as DockPanelId;
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+          if (e.shiftKey) {
+            // Shift+Click any tab to split it directly as the 2nd pane of this zone!
+            this.setSecondaryPanel(zoneId, pid);
+            return;
+          }
           if (state.active === pid && !state.collapsed) return;
           if (state.secondaryActive === pid) {
             state.secondaryActive = state.active;
@@ -432,13 +559,16 @@ export class DockManager {
         });
         btn.addEventListener('dragend', () => {
           this.draggingPanel = null;
+          this.dropSplitIntent = false;
           document.body.classList.remove('dock-dragging');
-          document.querySelectorAll('.dock-drop-hover').forEach((el) => el.classList.remove('dock-drop-hover'));
+          document.querySelectorAll('.dock-drop-hover, .dock-drop-split').forEach((el) => {
+            el.classList.remove('dock-drop-hover', 'dock-drop-split');
+          });
         });
       });
 
       els.header.querySelector<HTMLButtonElement>('[data-split-zone]')?.addEventListener('click', () => {
-        if (zoneId === 'left' || zoneId === 'right') this.toggleZoneSplit(zoneId);
+        this.toggleZoneSplit(zoneId);
       });
 
       els.header.querySelector<HTMLButtonElement>('[data-float-panel]')?.addEventListener('click', (e) => {
@@ -448,7 +578,7 @@ export class DockManager {
 
       els.header.querySelectorAll<HTMLButtonElement>('[data-move-active]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          this.movePanelToZone(btn.dataset.moveActive as DockPanelId, btn.dataset.moveTo as DockZoneId);
+          this.movePanelToZone(btn.dataset.moveActive as DockPanelId, btn.dataset.moveTo as DockZoneId, false);
         });
       });
 
@@ -456,6 +586,17 @@ export class DockManager {
         this.toggleZoneCollapse(zoneId);
       });
 
+      els.header.querySelector<HTMLButtonElement>('[data-close-center-split]')?.addEventListener('click', () => {
+        this.toggleCenterSplit();
+      });
+
+      // Remove old inner split bar before ordering active panels
+      els.body.querySelectorAll('.dock-inner-splitter, .dock-sec-bar').forEach((n) => n.remove());
+
+      const primaryEl = state.active ? document.getElementById(PANEL_META[state.active].elId) : null;
+      const secondaryEl = isSplit && state.secondaryActive ? document.getElementById(PANEL_META[state.secondaryActive].elId) : null;
+
+      // Ensure all zone panels live in els.body & toggle visibility/flex ratios
       state.panels.forEach((pid) => {
         const panelEl = document.getElementById(PANEL_META[pid].elId);
         if (!panelEl) return;
@@ -463,10 +604,83 @@ export class DockManager {
           els.body.appendChild(panelEl);
         }
         const isPrimary = !collapsed && state.active === pid;
-        const isSecondary = !collapsed && state.secondaryActive === pid;
+        const isSecondary = isSplit && state.secondaryActive === pid;
         panelEl.classList.toggle('dock-panel-active', isPrimary || isSecondary);
         panelEl.classList.toggle('dock-panel-secondary', isSecondary);
+        panelEl.style.flex = '';
+        panelEl.style.order = isPrimary ? '1' : isSecondary ? '3' : '4';
       });
+
+      if (isSplit && primaryEl && secondaryEl && state.secondaryActive) {
+        const ratio = Math.min(0.8, Math.max(0.2, state.splitRatio || 0.52));
+        primaryEl.style.flex = `${ratio} 1 0px`;
+        secondaryEl.style.flex = `${1 - ratio} 1 0px`;
+
+        // Insert interactive draggable inner splitter bar with quick secondary panel switcher & close
+        const splitter = document.createElement('div');
+        splitter.className = `dock-inner-splitter ${isHorizontalSplit ? 'horizontal' : 'vertical'}`;
+        splitter.style.order = '2';
+        splitter.title = 'Drag to resize split panes';
+
+        const secMeta = PANEL_META[state.secondaryActive];
+        const secBar = document.createElement('div');
+        secBar.className = 'dock-sec-bar';
+        secBar.innerHTML = `
+          <span class="dock-sec-title">${secMeta.icon} ${escapeHtml(secMeta.label)}</span>
+          <div class="dock-zone-actions">
+            <select class="dock-sec-select" aria-label="Switch secondary split panel">
+              ${(Object.keys(PANEL_META) as DockPanelId[])
+                .filter((p) => p !== state.active)
+                .map((p) => `<option value="${p}"${p === state.secondaryActive ? ' selected' : ''}>${PANEL_META[p].icon} ${escapeHtml(PANEL_META[p].label)}</option>`)
+                .join('')}
+            </select>
+            <button type="button" class="dock-icon-btn" data-float-sec="${state.secondaryActive}" title="Float ${escapeHtml(secMeta.label)}">❐</button>
+            <button type="button" class="dock-icon-btn" data-close-sec="1" title="Close split pane">×</button>
+          </div>
+        `;
+        splitter.appendChild(secBar);
+
+        secBar.querySelector<HTMLSelectElement>('.dock-sec-select')?.addEventListener('change', (e) => {
+          this.setSecondaryPanel(zoneId, (e.target as HTMLSelectElement).value as DockPanelId);
+        });
+        secBar.querySelector<HTMLButtonElement>('[data-float-sec]')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.floatPanel((e.currentTarget as HTMLButtonElement).dataset.floatSec as DockPanelId, zoneId);
+        });
+        secBar.querySelector<HTMLButtonElement>('[data-close-sec]')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.secondaryActive = null;
+          this.saveLayout();
+          this.apply();
+        });
+
+        splitter.addEventListener('pointerdown', (e) => {
+          if ((e.target as HTMLElement).closest('button, select')) return;
+          e.preventDefault();
+          splitter.classList.add('active');
+          const rect = els.body.getBoundingClientRect();
+          const onMove = (ev: PointerEvent) => {
+            const rawRatio = isHorizontalSplit
+              ? (ev.clientX - rect.left) / Math.max(120, rect.width)
+              : (ev.clientY - rect.top) / Math.max(120, rect.height);
+            const clamped = Math.min(0.8, Math.max(0.2, rawRatio));
+            state.splitRatio = clamped;
+            primaryEl.style.flex = `${clamped} 1 0px`;
+            secondaryEl.style.flex = `${1 - clamped} 1 0px`;
+            this.onLayoutChange();
+          };
+          const onUp = () => {
+            splitter.classList.remove('active');
+            this.saveLayout();
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+
+        els.body.appendChild(splitter);
+      }
     });
 
     this.renderFloatingWindows();
@@ -479,6 +693,11 @@ export class DockManager {
       maxBtn.classList.toggle('active', maxed);
       maxBtn.title = maxed ? 'Restore docked panels' : 'Maximize Center Canvas';
     }
+    const splitCenterBtn = document.getElementById('splitCenterBtn');
+    if (splitCenterBtn) {
+      const active = !this.layout.zones.centerSplit.collapsed && this.layout.zones.centerSplit.panels.length > 0;
+      splitCenterBtn.classList.toggle('active', active);
+    }
 
     requestAnimationFrame(() => this.onLayoutChange());
   }
@@ -488,7 +707,6 @@ export class DockManager {
     if (!host) return;
     const activeFloatIds = new Set((this.layout.floating ?? []).map((f) => f.panelId));
 
-    // Remove closed floating wrappers (move their panel safely back if needed)
     host.querySelectorAll<HTMLElement>('.dock-float-win').forEach((win) => {
       const pid = win.dataset.floatWin as DockPanelId;
       if (!activeFloatIds.has(pid)) {
@@ -510,7 +728,10 @@ export class DockManager {
           <div class="dock-float-header">
             <span class="dock-float-title">${meta.icon} ${escapeHtml(meta.label)}</span>
             <div class="dock-zone-actions">
-              <button type="button" class="dock-icon-btn" data-dock-back="${fl.panelId}" title="Dock back to ${fl.returnZone}">⊡</button>
+              <button type="button" class="dock-icon-btn" data-float-dock="left" title="Dock to Left">◧</button>
+              <button type="button" class="dock-icon-btn" data-float-dock="centerSplit" title="Dock Beside Canvas">◫</button>
+              <button type="button" class="dock-icon-btn" data-float-dock="right" title="Dock to Right">◨</button>
+              <button type="button" class="dock-icon-btn" data-float-dock="bottom" title="Dock to Bottom">⬓</button>
             </div>
           </div>
           <div class="dock-float-body"></div>
@@ -539,8 +760,10 @@ export class DockManager {
           window.addEventListener('pointerup', onUp);
         });
 
-        win.querySelector<HTMLButtonElement>('[data-dock-back]')?.addEventListener('click', () => {
-          this.dockFloatingPanel(fl.panelId);
+        win.querySelectorAll<HTMLButtonElement>('[data-float-dock]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.dockFloatingPanel(fl.panelId, btn.dataset.floatDock as DockZoneId);
+          });
         });
 
         host.appendChild(win);
@@ -557,35 +780,85 @@ export class DockManager {
       }
       panelEl.classList.add('dock-panel-active');
       panelEl.classList.remove('dock-panel-secondary');
+      panelEl.style.flex = '1 1 auto';
+      panelEl.style.order = '';
     });
   }
 
   private initZoneDropTargets(): void {
-    (['left', 'right', 'bottom'] as DockZoneId[]).forEach((zoneId) => {
-      const targetEl = getRequiredEl(zoneId === 'left' ? 'dockLeft' : zoneId === 'right' ? 'dockRight' : 'dockBottom');
-      targetEl.dataset.dockDropLabel = `Drop to dock ${zoneId}`;
+    const idMap: Record<DockZoneId, string> = {
+      left: 'dockLeft',
+      right: 'dockRight',
+      bottom: 'dockBottom',
+      centerSplit: 'dockCenterSplit'
+    };
+
+    ALL_ZONES.forEach((zoneId) => {
+      const targetEl = getRequiredEl(idMap[zoneId]);
       targetEl.addEventListener('dragover', (e) => {
         if (!this.draggingPanel) return;
         e.preventDefault();
+        const rect = targetEl.getBoundingClientRect();
+        // Dropping in the second half (bottom half of vertical dock or right half of bottom dock) triggers Split!
+        const inSplitHalf =
+          zoneId === 'bottom'
+            ? e.clientX - rect.left > rect.width * 0.55
+            : e.clientY - rect.top > rect.height * 0.55;
+        const canSplit = this.layout.zones[zoneId].panels.length > 0 && !this.layout.zones[zoneId].collapsed;
+        this.dropSplitIntent = inSplitHalf && canSplit;
+        targetEl.dataset.dockDropLabel = this.dropSplitIntent
+          ? `Split ${zoneId} (Pane 2)`
+          : `Dock into ${zoneId}`;
         targetEl.classList.add('dock-drop-hover');
+        targetEl.classList.toggle('dock-drop-split', this.dropSplitIntent);
       });
       targetEl.addEventListener('dragleave', () => {
-        targetEl.classList.remove('dock-drop-hover');
+        targetEl.classList.remove('dock-drop-hover', 'dock-drop-split');
       });
       targetEl.addEventListener('drop', (e) => {
         e.preventDefault();
-        targetEl.classList.remove('dock-drop-hover');
+        const split = this.dropSplitIntent;
+        targetEl.classList.remove('dock-drop-hover', 'dock-drop-split');
         const pid = (this.draggingPanel || e.dataTransfer?.getData('text/plain')) as DockPanelId | undefined;
         if (pid && PANEL_META[pid]) {
-          this.movePanelToZone(pid, zoneId);
+          this.movePanelToZone(pid, zoneId, split);
         }
       });
     });
+
+    // Also allow dropping any dragged tab onto the right edge of the Canvas Stage to open Center Split!
+    const canvasVp = document.getElementById('canvasViewport');
+    if (canvasVp) {
+      canvasVp.addEventListener('dragover', (e) => {
+        if (!this.draggingPanel) return;
+        const rect = canvasVp.getBoundingClientRect();
+        if (e.clientX > rect.right - Math.min(220, rect.width * 0.35)) {
+          e.preventDefault();
+          canvasVp.classList.add('canvas-split-drop-hover');
+        } else {
+          canvasVp.classList.remove('canvas-split-drop-hover');
+        }
+      });
+      canvasVp.addEventListener('dragleave', () => {
+        canvasVp.classList.remove('canvas-split-drop-hover');
+      });
+      canvasVp.addEventListener('drop', (e) => {
+        if (!this.draggingPanel) return;
+        const rect = canvasVp.getBoundingClientRect();
+        canvasVp.classList.remove('canvas-split-drop-hover');
+        if (e.clientX > rect.right - Math.min(220, rect.width * 0.35)) {
+          e.preventDefault();
+          const pid = this.draggingPanel;
+          this.movePanelToZone(pid, 'centerSplit', false);
+        }
+      });
+    }
   }
 
   private initSplitters(): void {
-    const bindHorizontalSplitter = (resizerId: string, zoneId: 'left' | 'right') => {
+    const bindHorizontalSplitter = (resizerId: string, zoneId: 'left' | 'right' | 'centerSplit') => {
       const resizer = getRequiredEl(resizerId);
+      const targetId = zoneId === 'left' ? 'dockLeft' : zoneId === 'right' ? 'dockRight' : 'dockCenterSplit';
       resizer.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         resizer.classList.add('active');
@@ -593,9 +866,9 @@ export class DockManager {
         const startSize = this.layout.zones[zoneId].size;
         const onMove = (ev: PointerEvent) => {
           const delta = zoneId === 'left' ? ev.clientX - sx : sx - ev.clientX;
-          const next = Math.min(680, Math.max(204, Math.round(startSize + delta)));
+          const next = Math.min(720, Math.max(204, Math.round(startSize + delta)));
           this.layout.zones[zoneId].size = next;
-          getRequiredEl(zoneId === 'left' ? 'dockLeft' : 'dockRight').style.width = `${next}px`;
+          getRequiredEl(targetId).style.width = `${next}px`;
           this.onLayoutChange();
         };
         const onUp = () => {
@@ -611,6 +884,7 @@ export class DockManager {
 
     bindHorizontalSplitter('leftResizer', 'left');
     bindHorizontalSplitter('rightResizer', 'right');
+    bindHorizontalSplitter('centerSplitResizer', 'centerSplit');
 
     const bottomResizer = getRequiredEl('bottomResizer');
     bottomResizer.addEventListener('pointerdown', (e) => {
@@ -620,7 +894,7 @@ export class DockManager {
       const startH = this.layout.zones.bottom.size;
       const onMove = (ev: PointerEvent) => {
         const delta = sy - ev.clientY;
-        const next = Math.min(440, Math.max(96, Math.round(startH + delta)));
+        const next = Math.min(460, Math.max(96, Math.round(startH + delta)));
         this.layout.zones.bottom.size = next;
         getRequiredEl('dockBottom').style.height = `${next}px`;
         this.onLayoutChange();
