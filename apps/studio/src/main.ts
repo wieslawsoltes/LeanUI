@@ -74,6 +74,7 @@ import { LogicEditorController } from './ui/logic-editor.js';
 import { initMcpPanel } from './ui/mcp-panel.js';
 import { renderPreviewStructure, updatePreviewBindings } from './ui/preview.js';
 import { renderProofsPanel } from './ui/proofs-panel.js';
+import { initRuntimeMonitor } from './ui/runtime-monitor.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { initSearchDialog, initTemplatesDialog } from './ui/templates-dialog.js';
 import { renderWorkflowView } from './ui/workflow-view.js';
@@ -968,6 +969,7 @@ function bootstrap(): void {
 
   initCanvasEvents(state, callbacks);
   initMcpPanel(state, callbacks, (mcpGraph) => loadSpecGraph(mcpGraph, false));
+  initRuntimeMonitor(state, callbacks);
 
   // Probe both Browser WASM and Local Native Lean 4 backends
   void probeLeanBackends().then((st) => {

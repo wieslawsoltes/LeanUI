@@ -387,7 +387,7 @@
         <div class="inspector-section" id="inspectorPanel"></div>
       </section>
 
-      <!-- PANEL 4: Live Preview + Runtime Monitor -->
+      <!-- PANEL 4: Live Preview -->
       <section class="dock-panel" id="panel-preview">
         <div class="preview-stage scroller">
           <div class="preview-browser-frame">
@@ -406,20 +406,75 @@
             <div class="preview-mount" id="previewMount"></div>
           </div>
         </div>
+      </section>
 
-        <div class="runtime-monitor scroller">
+      <!-- PANEL 4A: Dockable Runtime State, Invariant Monitor & Timeline Debugger -->
+      <section class="dock-panel" id="panel-monitor">
+        <div class="runtime-monitor-panel" id="runtimeMonitorPanel">
           <div class="monitor-header">
             <div class="monitor-title">
               <span class="pulse-dot" id="runtimePulseDot"></span>
-              Runtime State &amp; Lean Invariant Monitor
+              <span>State &amp; Invariant Timeline</span>
+              <span class="time-travel-pill" id="timeTravelBadge" hidden>TIME-TRAVEL</span>
             </div>
-            <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted)" id="runtimeStepCounter">step #0</span>
+            <div class="monitor-head-actions">
+              <span class="monitor-step-counter" id="runtimeStepCounter">step #0 / 0</span>
+              <button type="button" class="btn btn-sm" id="monitorReturnLiveBtn" hidden title="Return to latest live state">⏭ Live</button>
+              <button type="button" class="btn btn-sm" id="monitorResetBtn" title="Reset runtime state &amp; clear trace">↺ Reset</button>
+              <button type="button" class="btn btn-sm" id="monitorExportTraceBtn" title="Download full state history trace as JSON">⬇ Trace</button>
+            </div>
           </div>
-          <div class="monitor-grid" id="runtimeStateGrid"></div>
-          <div class="monitor-grid" id="runtimeInvGrid"></div>
-          <div class="action-log">
-            <span id="lastActionText">initState loaded</span>
-            <span>Reducer: LeanUI.update</span>
+
+          <div class="timeline-bar" aria-label="Timeline Debugger Controls">
+            <div class="timeline-transport">
+              <button type="button" class="timeline-btn" id="traceFirstBtn" title="Jump to initial state (step #0)" aria-label="First step">⏮</button>
+              <button type="button" class="timeline-btn" id="tracePrevBtn" title="Step backward (←)" aria-label="Step back">◀</button>
+              <button type="button" class="timeline-btn primary" id="tracePlayBtn" title="Replay recorded timeline" aria-label="Play or pause timeline">▶</button>
+              <button type="button" class="timeline-btn" id="traceNextBtn" title="Step forward (→)" aria-label="Step forward">▶|</button>
+              <button type="button" class="timeline-btn" id="traceLastBtn" title="Jump to latest step" aria-label="Latest step">⏭</button>
+            </div>
+            <div class="timeline-scrubber-wrap">
+              <input type="range" id="traceScrubber" class="timeline-scrubber" min="0" max="0" value="0" step="1" aria-label="Timeline step scrubber" />
+              <div class="timeline-pips" id="tracePips" role="list" aria-label="State transition markers"></div>
+            </div>
+          </div>
+
+          <div class="monitor-scroll scroller">
+            <div class="monitor-section">
+              <div class="monitor-subhead">
+                <span>State Snapshot</span>
+                <span class="monitor-action-tag" id="lastActionText">initState loaded</span>
+              </div>
+              <div class="monitor-grid" id="runtimeStateGrid"></div>
+            </div>
+
+            <div class="monitor-section" id="runtimeDiffSection">
+              <div class="monitor-subhead">
+                <span>Transition Diff</span>
+                <span class="monitor-submeta" id="runtimeDiffMeta">initState</span>
+              </div>
+              <div class="monitor-diff-list" id="runtimeDiffList"></div>
+            </div>
+
+            <div class="monitor-section">
+              <div class="monitor-subhead">
+                <span>Lean Invariants &amp; Proof Rules</span>
+                <span class="monitor-submeta">Reducer: LeanUI.update</span>
+              </div>
+              <div class="monitor-grid" id="runtimeInvGrid"></div>
+            </div>
+
+            <div class="monitor-section">
+              <div class="monitor-subhead">
+                <span>State History Trace (<span id="traceCountLabel">1</span>)</span>
+                <div class="trace-filter-chips" id="traceFilterChips" role="group" aria-label="Filter trace entries">
+                  <button type="button" class="filter-chip active" data-trace-filter="all">All</button>
+                  <button type="button" class="filter-chip" data-trace-filter="changed">Changed</button>
+                  <button type="button" class="filter-chip" data-trace-filter="violations">Violations</button>
+                </div>
+              </div>
+              <div class="trace-history-list" id="traceHistoryList" role="listbox" aria-label="State transition history"></div>
+            </div>
           </div>
         </div>
       </section>

@@ -1,14 +1,13 @@
 import {
-  ExprEngine,
   applyActionToState,
   buildStyleInlineCss,
+  cloneGraph,
   coerceInitValue,
   computeInitialStateMap,
   computeWcagContrastX10,
   escapeHtml,
   evaluateFullEnv,
   formatContrastRatio,
-  getCollectionSchemas,
   getIncomingEdge,
   getNodeById,
   getNodesByKind,
@@ -21,8 +20,25 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import type { StudioCallbacks, StudioState } from '../state.js';
-import { getRequiredEl } from './dom.js';
+import { recordRuntimeStep, type StudioCallbacks, type StudioState } from '../state.js';
+import { getRequiredEl, showToast } from './dom.js';
+import { renderRuntimeMonitor } from './runtime-monitor.js';
+
+function commitRuntimeTransition(
+  state: StudioState,
+  actionLabel: string,
+  mutate: () => void,
+  callbacks?: StudioCallbacks,
+  sourceNodeId?: string
+): void {
+  const before = cloneGraph(state.runtimeState);
+  mutate();
+  const { entry, forked } = recordRuntimeStep(state, actionLabel, before, { sourceNodeId });
+  if (forked) {
+    showToast(`Forked timeline at step #${entry.step} (${actionLabel})`);
+  }
+  updatePreviewBindings(state, callbacks);
+}
 
 function formatTemplate(tpl: string, row: RuntimeRecord): string {
   return (tpl || '{title}').replace(/\{(\w+)\}/g, (_, k) => String(row[k] ?? ''));
@@ -142,12 +158,17 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
             const clkEdge = getOutgoingEdge(sub.subGraph.edges, n.id, 'onClick');
             const act = clkEdge ? getNodeById(sub.subGraph.nodes, clkEdge.toNode) : null;
             if (act && act.kind === 'action') {
-              const nextSub = applyActionToState(sub.subGraph, act, subState);
-              state.subRuntimeStates.set(sub.id, nextSub);
-              state.runtimeStep++;
-              state.lastAction = `dispatch ${sub.name}.Action.${toPascalCase(act.name)}`;
+              commitRuntimeTransition(
+                state,
+                `dispatch ${sub.name}.Action.${toPascalCase(act.name)}`,
+                () => {
+                  const nextSub = applyActionToState(sub.subGraph, act, subState);
+                  state.subRuntimeStates.set(sub.id, nextSub);
+                },
+                callbacks,
+                sub.id
+              );
               renderSubBody();
-              updatePreviewBindings(state, callbacks);
             }
           });
           return btn;
@@ -300,10 +321,15 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
         inp.setAttribute('aria-valuetext', `${clamped}${node.unit || ''}`);
         out.textContent = `${clamped}${node.unit || ''}`;
         if (bindState) {
-          state.runtimeState[bindState.name] = clamped;
-          state.runtimeStep++;
-          state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(${clamped})`;
-          updatePreviewBindings(state, callbacks);
+          commitRuntimeTransition(
+            state,
+            `dispatch Action.set${toPascalCase(bindState.name)}(${clamped})`,
+            () => {
+              state.runtimeState[bindState.name] = clamped;
+            },
+            callbacks,
+            node.id
+          );
         }
       });
 
@@ -369,10 +395,15 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
         inp.dataset.previewNodeId = node.id;
         inp.addEventListener('change', () => {
           if (bindState) {
-            state.runtimeState[bindState.name] = inp.checked;
-            state.runtimeStep++;
-            state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(${inp.checked})`;
-            updatePreviewBindings(state, callbacks);
+            commitRuntimeTransition(
+              state,
+              `dispatch Action.set${toPascalCase(bindState.name)}(${inp.checked})`,
+              () => {
+                state.runtimeState[bindState.name] = inp.checked;
+              },
+              callbacks,
+              node.id
+            );
           }
         });
         const span = document.createElement('span');
@@ -394,10 +425,16 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       inp.dataset.previewNodeId = node.id;
       inp.addEventListener('input', () => {
         if (bindState) {
-          state.runtimeState[bindState.name] = coerceInitValue(inp.value, bindState.leanType);
-          state.runtimeStep++;
-          state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(${JSON.stringify(state.runtimeState[bindState.name])})`;
-          updatePreviewBindings(state, callbacks);
+          const coerced = coerceInitValue(inp.value, bindState.leanType);
+          commitRuntimeTransition(
+            state,
+            `dispatch Action.set${toPascalCase(bindState.name)}(${JSON.stringify(coerced)})`,
+            () => {
+              state.runtimeState[bindState.name] = coerced;
+            },
+            callbacks,
+            node.id
+          );
         }
       });
       wrap.appendChild(lbl);
@@ -421,10 +458,15 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       ta.dataset.previewNodeId = node.id;
       ta.addEventListener('input', () => {
         if (bindState) {
-          state.runtimeState[bindState.name] = ta.value;
-          state.runtimeStep++;
-          state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(...)`;
-          updatePreviewBindings(state, callbacks);
+          commitRuntimeTransition(
+            state,
+            `dispatch Action.set${toPascalCase(bindState.name)}(${JSON.stringify(ta.value.slice(0, 24))})`,
+            () => {
+              state.runtimeState[bindState.name] = ta.value;
+            },
+            callbacks,
+            node.id
+          );
         }
       });
       wrap.appendChild(lbl);
@@ -452,10 +494,15 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       });
       sel.addEventListener('change', () => {
         if (bindState) {
-          state.runtimeState[bindState.name] = sel.value;
-          state.runtimeStep++;
-          state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(${JSON.stringify(sel.value)})`;
-          updatePreviewBindings(state, callbacks);
+          commitRuntimeTransition(
+            state,
+            `dispatch Action.set${toPascalCase(bindState.name)}(${JSON.stringify(sel.value)})`,
+            () => {
+              state.runtimeState[bindState.name] = sel.value;
+            },
+            callbacks,
+            node.id
+          );
         }
       });
       wrap.appendChild(lbl);
@@ -475,10 +522,15 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       inp.dataset.previewNodeId = node.id;
       inp.addEventListener('change', () => {
         if (bindState) {
-          state.runtimeState[bindState.name] = inp.checked;
-          state.runtimeStep++;
-          state.lastAction = `dispatch Action.set${toPascalCase(bindState.name)}(${inp.checked})`;
-          updatePreviewBindings(state, callbacks);
+          commitRuntimeTransition(
+            state,
+            `dispatch Action.set${toPascalCase(bindState.name)}(${inp.checked})`,
+            () => {
+              state.runtimeState[bindState.name] = inp.checked;
+            },
+            callbacks,
+            node.id
+          );
         }
       });
       const track = document.createElement('span');
@@ -588,10 +640,15 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       const clkEdge = getOutgoingEdge(state.edges, node.id, 'onClick');
       const act = clkEdge ? getNodeById(state.nodes, clkEdge.toNode) : null;
       if (act && act.kind === 'action') {
-        state.runtimeState = applyActionToState(state, act, state.runtimeState);
-        state.runtimeStep++;
-        state.lastAction = `dispatch Action.${toPascalCase(act.name)}`;
-        updatePreviewBindings(state, callbacks);
+        commitRuntimeTransition(
+          state,
+          `dispatch Action.${toPascalCase(act.name)}`,
+          () => {
+            state.runtimeState = applyActionToState(state, act, state.runtimeState);
+          },
+          callbacks,
+          act.id
+        );
       }
     });
     return btn;
@@ -626,7 +683,6 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
 
 export function updatePreviewBindings(state: StudioState, callbacks?: StudioCallbacks): void {
   const env = evaluateFullEnv(state, state.runtimeState);
-  const collectionSchemas = getCollectionSchemas(state.nodes);
   const mount = getRequiredEl('previewMount');
 
   getNodesByKind(state.nodes, 'text').forEach((node) => {
@@ -802,11 +858,16 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
         del.textContent = '×';
         del.title = 'Remove item';
         del.addEventListener('click', () => {
-          const cur = (state.runtimeState[src.name] as RuntimeRecord[]) || [];
-          state.runtimeState[src.name] = cur.filter((_, i) => i !== idx);
-          state.runtimeStep++;
-          state.lastAction = `removeAt(${src.name}, ${idx})`;
-          updatePreviewBindings(state, callbacks);
+          commitRuntimeTransition(
+            state,
+            `removeAt(${src.name}, ${idx})`,
+            () => {
+              const cur = (state.runtimeState[src.name] as RuntimeRecord[]) || [];
+              state.runtimeState[src.name] = cur.filter((_, i) => i !== idx);
+            },
+            callbacks,
+            src.id
+          );
         });
         li.appendChild(del);
       }
@@ -883,11 +944,16 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
           del.className = 'gen-row-del';
           del.textContent = '×';
           del.addEventListener('click', () => {
-            const cur = (state.runtimeState[src.name] as RuntimeRecord[]) || [];
-            state.runtimeState[src.name] = cur.filter((_, i) => i !== origIdx);
-            state.runtimeStep++;
-            state.lastAction = `removeAt(${src.name}, ${origIdx})`;
-            updatePreviewBindings(state, callbacks);
+            commitRuntimeTransition(
+              state,
+              `removeAt(${src.name}, ${origIdx})`,
+              () => {
+                const cur = (state.runtimeState[src.name] as RuntimeRecord[]) || [];
+                state.runtimeState[src.name] = cur.filter((_, i) => i !== origIdx);
+              },
+              callbacks,
+              src.id
+            );
           });
           td.appendChild(del);
           tr.appendChild(td);
@@ -900,61 +966,6 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     wrap.appendChild(table);
   });
 
-  // Update Runtime Monitor Strip
-  const stateGrid = getRequiredEl('runtimeStateGrid');
-  const invGrid = getRequiredEl('runtimeInvGrid');
-  const states = getNodesByKind(state.nodes, 'state');
-  const collections = getNodesByKind(state.nodes, 'collection');
-  const computeds = getNodesByKind(state.nodes, 'computed');
-  const predicates = getNodesByKind(state.nodes, 'predicate');
-  const invariants = getNodesByKind(state.nodes, 'invariant');
-
-  const chips: string[] = [];
-  states.forEach((s) => {
-    const v = state.runtimeState[s.name];
-    const formatted = s.leanType === 'String' ? JSON.stringify(String(v ?? '')) : String(v);
-    chips.push(
-      `<div class="state-chip"><span class="k">${escapeHtml(s.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">${escapeHtml(formatted)}</span></div>`
-    );
-  });
-  collections.forEach((c) => {
-    const rows = Array.isArray(state.runtimeState[c.name]) ? (state.runtimeState[c.name] as RuntimeRecord[]) : [];
-    chips.push(
-      `<div class="state-chip collection"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">[${rows.length} rows]</span></div>`
-    );
-  });
-  computeds.forEach((c) => {
-    const v = env[c.name];
-    const formatted = c.leanType === 'String' ? JSON.stringify(String(v ?? '')) : String(v);
-    chips.push(
-      `<div class="state-chip computed"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">⇒</span><span class="v">${escapeHtml(formatted)}</span></div>`
-    );
-  });
-  predicates.forEach((p) => {
-    const v = Boolean(env[p.name]);
-    chips.push(
-      `<div class="state-chip predicate"><span class="k">${escapeHtml(p.name)}</span><span style="color:var(--text-muted)">?</span><span class="v">${v}</span></div>`
-    );
-  });
-  stateGrid.innerHTML = chips.join('') || `<span style="color:var(--text-muted);font-size:11px">No ViewModel fields yet</span>`;
-
-  let allHold = true;
-  const invChips = invariants.map((inv) => {
-    let holds = false;
-    try {
-      const ast = ExprEngine.parse(inv.expr);
-      holds = Boolean(ExprEngine.evaluate(ast, env, collectionSchemas));
-    } catch {
-      holds = false;
-    }
-    if (!holds) allHold = false;
-    return `<div class="inv-chip ${holds ? 'holds' : 'violated'}"><span>${holds ? '✓' : '✗'}</span><span>${escapeHtml(inv.name)}: ${holds ? 'Holds' : 'Violated'}</span></div>`;
-  });
-  invGrid.innerHTML = invChips.join('');
-
-  const pulseDot = getRequiredEl('runtimePulseDot');
-  pulseDot.style.background = allHold ? '#10b981' : '#f43f5e';
-  pulseDot.style.boxShadow = allHold ? '0 0 8px #10b981' : '0 0 8px #f43f5e';
-  getRequiredEl('runtimeStepCounter').textContent = `step #${state.runtimeStep}`;
-  getRequiredEl('lastActionText').textContent = state.lastAction;
+  // Update Dockable Runtime State, Invariant Monitor & Timeline Debugger
+  renderRuntimeMonitor(state, callbacks);
 }

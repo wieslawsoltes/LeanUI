@@ -1,8 +1,12 @@
 import {
+  ExprEngine,
   cloneGraph,
   computeInitialStateMap,
   createDefaultSolution,
+  evaluateFullEnv,
   findModuleInSolution,
+  getCollectionSchemas,
+  getNodesByKind,
   type AlignmentKind,
   type Diagnostic,
   type GraphClipboard,
@@ -75,6 +79,37 @@ export interface LeanProofState {
   lastProvedCode: string | null;
 }
 
+export interface RuntimeStateDiffItem {
+  field: string;
+  kind: 'state' | 'collection';
+  before: unknown;
+  after: unknown;
+}
+
+export interface RuntimeInvariantStatus {
+  id: string;
+  name: string;
+  expr: string;
+  holds: boolean;
+  kind: 'invariant' | 'proof_rule';
+}
+
+export interface RuntimeTraceEntry {
+  id: number;
+  step: number;
+  timestamp: number;
+  action: string;
+  sourceNodeId?: string;
+  stateBefore: RuntimeStateMap;
+  stateAfter: RuntimeStateMap;
+  subStatesAfter: Record<string, RuntimeStateMap>;
+  diff: RuntimeStateDiffItem[];
+  computed: Record<string, unknown>;
+  invariants: RuntimeInvariantStatus[];
+  allInvariantsHold: boolean;
+  forked?: boolean;
+}
+
 export interface StudioState {
   /* Multi-Project Solution Workspace */
   solution: LeanUISolution;
@@ -119,6 +154,11 @@ export interface StudioState {
   tabsActiveIndex: Map<string, number>;
   runtimeStep: number;
   lastAction: string;
+  runtimeTrace: RuntimeTraceEntry[];
+  runtimeTraceIndex: number;
+  runtimeTraceSeq: number;
+  runtimeTraceFilter: 'all' | 'changed' | 'violations';
+  runtimeReplayTimer: number | null;
   generatedLean: string;
   generatedLeanStandalone: string;
   generatedHtml: string;
@@ -219,6 +259,11 @@ export function createStudioState(): StudioState {
     tabsActiveIndex: new Map(),
     runtimeStep: 0,
     lastAction: 'initState loaded',
+    runtimeTrace: [],
+    runtimeTraceIndex: 0,
+    runtimeTraceSeq: 0,
+    runtimeTraceFilter: 'all',
+    runtimeReplayTimer: null,
     generatedLean: '',
     generatedLeanStandalone: '',
     generatedHtml: '',
@@ -330,6 +375,164 @@ export function syncActiveModuleToSolution(state: StudioState): void {
   found.module.version = (found.module.version ?? 1) + 1;
 }
 
+const MAX_RUNTIME_TRACE = 500;
+
+function serializeSubStates(map: Map<string, RuntimeStateMap>): Record<string, RuntimeStateMap> {
+  const out: Record<string, RuntimeStateMap> = {};
+  map.forEach((v, k) => {
+    out[k] = cloneGraph(v);
+  });
+  return out;
+}
+
+function valuesEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
+function buildTraceEntry(
+  state: StudioState,
+  step: number,
+  action: string,
+  stateBefore: RuntimeStateMap,
+  stateAfter: RuntimeStateMap,
+  opts?: { sourceNodeId?: string; forked?: boolean }
+): RuntimeTraceEntry {
+  const env = evaluateFullEnv(state, stateAfter);
+  const collectionSchemas = getCollectionSchemas(state.nodes);
+  const states = getNodesByKind(state.nodes, 'state');
+  const collections = getNodesByKind(state.nodes, 'collection');
+  const computeds = getNodesByKind(state.nodes, 'computed');
+  const predicates = getNodesByKind(state.nodes, 'predicate');
+  const invariants = getNodesByKind(state.nodes, 'invariant');
+  const proofRules = getNodesByKind(state.nodes, 'proof_rule');
+
+  const diff: RuntimeStateDiffItem[] = [];
+  if (step > 0) {
+    states.forEach((s) => {
+      if (!valuesEqual(stateBefore[s.name], stateAfter[s.name])) {
+        diff.push({ field: s.name, kind: 'state', before: cloneGraph(stateBefore[s.name]), after: cloneGraph(stateAfter[s.name]) });
+      }
+    });
+    collections.forEach((c) => {
+      if (!valuesEqual(stateBefore[c.name], stateAfter[c.name])) {
+        diff.push({ field: c.name, kind: 'collection', before: cloneGraph(stateBefore[c.name]), after: cloneGraph(stateAfter[c.name]) });
+      }
+    });
+  }
+
+  const computed: Record<string, unknown> = {};
+  computeds.forEach((c) => {
+    computed[c.name] = cloneGraph(env[c.name]);
+  });
+  predicates.forEach((p) => {
+    computed[p.name] = Boolean(env[p.name]);
+  });
+
+  const invStatuses: RuntimeInvariantStatus[] = [];
+  invariants.forEach((inv) => {
+    let holds = false;
+    try {
+      holds = Boolean(ExprEngine.evaluate(ExprEngine.parse(inv.expr), env, collectionSchemas));
+    } catch {
+      holds = false;
+    }
+    invStatuses.push({ id: inv.id, name: inv.name, expr: inv.expr, holds, kind: 'invariant' });
+  });
+  proofRules.forEach((pr) => {
+    if (!pr.expr?.trim()) return;
+    let holds = false;
+    try {
+      holds = Boolean(ExprEngine.evaluate(ExprEngine.parse(pr.expr), env, collectionSchemas));
+    } catch {
+      holds = false;
+    }
+    invStatuses.push({ id: pr.id, name: pr.name, expr: pr.expr, holds, kind: 'proof_rule' });
+  });
+
+  return {
+    id: ++state.runtimeTraceSeq,
+    step,
+    timestamp: Date.now(),
+    action,
+    sourceNodeId: opts?.sourceNodeId,
+    stateBefore: cloneGraph(stateBefore),
+    stateAfter: cloneGraph(stateAfter),
+    subStatesAfter: serializeSubStates(state.subRuntimeStates),
+    diff,
+    computed,
+    invariants: invStatuses,
+    allInvariantsHold: invStatuses.every((i) => i.holds),
+    forked: opts?.forked
+  };
+}
+
+export function stopRuntimeReplay(state: StudioState): void {
+  if (state.runtimeReplayTimer !== null) {
+    window.clearInterval(state.runtimeReplayTimer);
+    state.runtimeReplayTimer = null;
+  }
+}
+
+export function initRuntimeTrace(state: StudioState): void {
+  stopRuntimeReplay(state);
+  const snap = cloneGraph(state.runtimeState);
+  const entry = buildTraceEntry(state, 0, 'initState loaded', snap, snap);
+  state.runtimeTrace = [entry];
+  state.runtimeTraceIndex = 0;
+  state.runtimeStep = 0;
+  state.lastAction = 'initState loaded';
+}
+
+export function recordRuntimeStep(
+  state: StudioState,
+  action: string,
+  stateBefore: RuntimeStateMap,
+  opts?: { sourceNodeId?: string }
+): { entry: RuntimeTraceEntry; forked: boolean } {
+  stopRuntimeReplay(state);
+  let forked = false;
+  if (state.runtimeTrace.length === 0) {
+    initRuntimeTrace(state);
+  }
+  if (state.runtimeTraceIndex < state.runtimeTrace.length - 1) {
+    state.runtimeTrace = state.runtimeTrace.slice(0, state.runtimeTraceIndex + 1);
+    forked = true;
+  }
+  const prevStep = state.runtimeTrace[state.runtimeTrace.length - 1]?.step ?? 0;
+  const nextStep = prevStep + 1;
+  const entry = buildTraceEntry(state, nextStep, action, stateBefore, state.runtimeState, {
+    sourceNodeId: opts?.sourceNodeId,
+    forked
+  });
+  state.runtimeTrace.push(entry);
+  if (state.runtimeTrace.length > MAX_RUNTIME_TRACE) {
+    state.runtimeTrace.shift();
+  }
+  state.runtimeTraceIndex = state.runtimeTrace.length - 1;
+  state.runtimeStep = entry.step;
+  state.lastAction = action;
+  return { entry, forked };
+}
+
+export function jumpToRuntimeTrace(state: StudioState, targetIndex: number): RuntimeTraceEntry | null {
+  if (!state.runtimeTrace.length) return null;
+  const clamped = Math.max(0, Math.min(state.runtimeTrace.length - 1, Math.round(targetIndex)));
+  const entry = state.runtimeTrace[clamped];
+  state.runtimeTraceIndex = clamped;
+  state.runtimeState = cloneGraph(entry.stateAfter);
+  state.subRuntimeStates = new Map(
+    Object.entries(entry.subStatesAfter || {}).map(([k, v]) => [k, cloneGraph(v)])
+  );
+  state.runtimeStep = entry.step;
+  state.lastAction = entry.action;
+  return entry;
+}
+
 export function syncRuntimeStateSchema(state: StudioState, resetAll = false): void {
   const init = computeInitialStateMap(state);
   if (resetAll) {
@@ -337,8 +540,7 @@ export function syncRuntimeStateSchema(state: StudioState, resetAll = false): vo
     state.subRuntimeStates.clear();
     state.tableSortState.clear();
     state.tabsActiveIndex.clear();
-    state.runtimeStep = 0;
-    state.lastAction = 'initState loaded';
+    initRuntimeTrace(state);
     return;
   }
   const next: RuntimeStateMap = {};
@@ -348,4 +550,7 @@ export function syncRuntimeStateSchema(state: StudioState, resetAll = false): vo
       : cloneGraph(init[k]);
   });
   state.runtimeState = next;
+  if (state.runtimeTrace.length === 0) {
+    initRuntimeTrace(state);
+  }
 }

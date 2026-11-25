@@ -7,6 +7,7 @@ export type DockPanelId =
   | 'palette'
   | 'inspector'
   | 'preview'
+  | 'monitor'
   | 'proofs'
   | 'lean'
   | 'html'
@@ -46,6 +47,7 @@ const PANEL_META: Record<DockPanelId, { label: string; short: string; icon: stri
   palette: { label: 'Palette', short: 'Add', icon: '◈', elId: 'panel-palette' },
   inspector: { label: 'Inspector', short: 'Props', icon: '⚙', elId: 'panel-inspector' },
   preview: { label: 'Preview', short: 'UI', icon: '▶', elId: 'panel-preview' },
+  monitor: { label: 'Timeline', short: 'Trace', icon: '⏱', elId: 'panel-monitor' },
   proofs: { label: 'Proofs', short: 'Proof', icon: '✓', elId: 'panel-proofs' },
   lean: { label: 'Lean 4', short: 'Lean', icon: 'λ', elId: 'panel-lean' },
   html: { label: 'HTML', short: 'HTML', icon: '◇', elId: 'panel-html' },
@@ -54,7 +56,7 @@ const PANEL_META: Record<DockPanelId, { label: string; short: string; icon: stri
   mcp: { label: 'MCP', short: 'MCP', icon: '🔌', elId: 'panel-mcp' }
 };
 
-const STORAGE_KEY = 'leanui_dock_layout_v4';
+const STORAGE_KEY = 'leanui_dock_layout_v5';
 
 export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
   switch (preset) {
@@ -63,7 +65,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
         preset: 'graph',
         zones: {
           left: { panels: ['explorer', 'palette', 'inspector'], active: 'palette', secondaryActive: null, splitRatio: 0.52, collapsed: false, size: 244 },
-          right: { panels: ['preview', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: null, splitRatio: 0.55, collapsed: true, size: 420 },
+          right: { panels: ['preview', 'monitor', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: 'monitor', splitRatio: 0.52, collapsed: true, size: 420 },
           bottom: { panels: ['console', 'mcp'], active: 'console', secondaryActive: null, splitRatio: 0.55, collapsed: true, size: 156 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 360 }
         },
@@ -74,7 +76,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
         preset: 'design',
         zones: {
           left: { panels: ['explorer', 'palette'], active: 'palette', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 248 },
-          right: { panels: ['preview', 'inspector', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: 'inspector', splitRatio: 0.56, collapsed: false, size: 470 },
+          right: { panels: ['preview', 'monitor', 'inspector', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: 'monitor', splitRatio: 0.52, collapsed: false, size: 470 },
           bottom: { panels: ['console', 'mcp'], active: 'console', secondaryActive: 'mcp', splitRatio: 0.55, collapsed: false, size: 156 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 360 }
         },
@@ -86,7 +88,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
         zones: {
           left: { panels: ['explorer', 'inspector', 'palette'], active: 'explorer', secondaryActive: 'inspector', splitRatio: 0.54, collapsed: false, size: 276 },
           right: { panels: ['proofs', 'lean', 'html', 'tsx'], active: 'proofs', secondaryActive: 'lean', splitRatio: 0.48, collapsed: false, size: 468 },
-          bottom: { panels: ['console', 'mcp'], active: 'console', secondaryActive: 'mcp', splitRatio: 0.52, collapsed: false, size: 170 },
+          bottom: { panels: ['console', 'monitor', 'mcp'], active: 'console', secondaryActive: 'monitor', splitRatio: 0.5, collapsed: false, size: 185 },
           centerSplit: { panels: ['preview'], active: 'preview', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 360 }
         },
         floating: []
@@ -97,7 +99,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
         preset: 'ide',
         zones: {
           left: { panels: ['explorer', 'palette', 'inspector'], active: 'explorer', secondaryActive: 'inspector', splitRatio: 0.54, collapsed: false, size: 268 },
-          right: { panels: ['preview', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: null, splitRatio: 0.55, collapsed: false, size: 432 },
+          right: { panels: ['preview', 'monitor', 'proofs', 'lean', 'html', 'tsx'], active: 'preview', secondaryActive: 'monitor', splitRatio: 0.48, collapsed: false, size: 444 },
           bottom: { panels: ['console', 'mcp'], active: 'console', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 156 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 360 }
         },
