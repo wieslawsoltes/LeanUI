@@ -413,4 +413,18 @@ test('All 6 Solution templates, 6 Project templates, and 14 Item/Module template
     0,
     `All 6 Project templates combined must verify with 0 errors: ${JSON.stringify(hostRes.diagnostics.filter((d) => d.severity === 'error'))}`
   );
+
+  // Verify WF002 catches broken WorkflowLink port contracts
+  const badPortSln = createDefaultSolution();
+  badPortSln.workflows.push({
+    id: 'wf_bad_port',
+    fromModuleId: 'mod_counter',
+    fromPort: 'nonExistentAction',
+    toModuleId: 'mod_cart',
+    toPort: 'input',
+    kind: 'navigate',
+    label: 'Broken Port Route'
+  });
+  const badRes = verifySolution(badPortSln);
+  assert.ok(badRes.diagnostics.some((d) => d.code === 'WF002'), 'verifySolution must flag unknown workflow port with WF002');
 });

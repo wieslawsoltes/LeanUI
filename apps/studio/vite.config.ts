@@ -77,6 +77,7 @@ export default defineConfig({
             id.includes('/apps/studio/src/ui/proofs-panel') ||
             id.includes('/apps/studio/src/ui/logic-editor') ||
             id.includes('/apps/studio/src/ui/workflow-view') ||
+            id.includes('/apps/studio/src/ui/app-flow-stage') ||
             id.includes('/apps/studio/src/ui/solution-explorer') ||
             id.includes('/apps/studio/src/ui/solution-dialogs') ||
             id.includes('/apps/studio/src/ui/solution-store') ||

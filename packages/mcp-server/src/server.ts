@@ -9,12 +9,15 @@ import {
   SOLUTION_TEMPLATES,
   addWorkflowLink,
   advanceStateMachine,
+  analyzeSolutionArchitecture,
   applyActionToState,
   applyLayoutMode,
   cloneGraph,
   clonePreset,
+  computeArchitectureLayout,
   computeCausalTrace,
   computeInitialStateMap,
+  computeProjectClusterGraph,
   computeWcagContrastX10,
   createDefaultNode,
   createDefaultSolution,
@@ -39,8 +42,10 @@ import {
   parseAndNormalizeSolution,
   removeWorkflowLink,
   serializeSolution,
+  simulateSolutionWorkflowStep,
   uid,
   validateForeignKeys,
+  type ArchitectureLayoutMode,
   type ControlTemplateNode,
   type ControlTemplateRootContainer,
   type GraphNode,
@@ -49,6 +54,7 @@ import {
   type NodeKind,
   type PresetKey,
   type ProofRuleKind,
+  type RouteTransitionKind,
   type RuntimeRecord,
   type RuntimeStateMap,
   type SpecGraph,
@@ -477,10 +483,26 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
         toPort: { type: 'string', description: 'Target port/action name (default: "input")' },
         kind: { type: 'string', enum: ['navigate', 'event', 'state_sync', 'dependency'], description: 'Workflow link kind (default: "navigate")' },
         label: { type: 'string', description: 'Human-readable workflow link label' },
+        guardExpr: { type: 'string', description: 'Optional boolean guard expression evaluated on source state' },
+        transition: { type: 'string', enum: ['none', 'fade', 'slide', 'modal'], description: 'Optional navigation transition style' },
         linkId: { type: 'string', description: 'WorkflowLink ID to remove (required for action="remove")' },
         startModuleId: { type: 'string', description: 'Optional starting module ID for action="export_prototype"' }
       },
       required: ['action']
+    }
+  },
+  {
+    name: 'analyze_solution_architecture',
+    description: 'Analyze macro View & ViewModel architecture of the active Solution (navigation reachability from entry screen, orphan/dead-end screens, shared ViewModel hubs, broken workflow port contracts), compute App Flow layouts (layered|swimlanes|clusters) or Project Cluster super-nodes, or simulate a live cross-module workflow action step.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['analyze', 'layout', 'clusters', 'simulate'], description: 'Architecture operation (default: "analyze")' },
+        layoutMode: { type: 'string', enum: ['layered', 'swimlanes', 'clusters'], description: 'Layout algorithm for action="layout"' },
+        projectId: { type: 'string', description: 'Optional project ID filter for action="layout"' },
+        sourceModuleId: { type: 'string', description: 'Source module ID for action="simulate"' },
+        actionName: { type: 'string', description: 'Action or FSM name to dispatch for action="simulate"' }
+      }
     }
   },
   {
@@ -1319,13 +1341,19 @@ export class LeanUIMcpServer {
           const kind: WorkflowLinkKind = (['navigate', 'event', 'state_sync', 'dependency'].includes(kindRaw)
             ? kindRaw
             : 'navigate') as WorkflowLinkKind;
+          const transitionRaw = String(args.transition ?? '');
+          const transition = (['none', 'fade', 'slide', 'modal'].includes(transitionRaw) ? transitionRaw : undefined) as
+            | RouteTransitionKind
+            | undefined;
           const created = addWorkflowLink(this.solution, {
             fromModuleId,
             fromPort: String(args.fromPort ?? 'output'),
             toModuleId,
             toPort: String(args.toPort ?? 'input'),
             kind,
-            label: typeof args.label === 'string' && args.label.trim() ? args.label.trim() : `${kind}: ${fromModuleId} → ${toModuleId}`
+            label: typeof args.label === 'string' && args.label.trim() ? args.label.trim() : `${kind}: ${fromModuleId} → ${toModuleId}`,
+            ...(typeof args.guardExpr === 'string' && args.guardExpr.trim() ? { guardExpr: args.guardExpr.trim() } : {}),
+            ...(transition ? { transition } : {})
           });
           return toolJsonResult({ added: created, workflowCount: this.solution.workflows.length });
         }
@@ -1347,6 +1375,50 @@ export class LeanUIMcpServer {
           });
         }
         return toolJsonResult({ error: `Unknown manage_solution_workflow action '${op}'` }, true);
+      }
+
+      case 'analyze_solution_architecture': {
+        const op = String(args.action ?? 'analyze');
+        if (op === 'analyze') {
+          return toolJsonResult({
+            solutionName: this.solution.name,
+            analysis: analyzeSolutionArchitecture(this.solution)
+          });
+        }
+        if (op === 'layout') {
+          const modeRaw = String(args.layoutMode ?? 'layered');
+          const mode: ArchitectureLayoutMode =
+            modeRaw === 'swimlanes' || modeRaw === 'clusters' ? modeRaw : 'layered';
+          const projFilter = typeof args.projectId === 'string' && args.projectId.trim() ? args.projectId.trim() : 'all';
+          const layout = computeArchitectureLayout(this.solution, mode, projFilter);
+          return toolJsonResult({
+            solutionName: this.solution.name,
+            mode: layout.mode,
+            nodeCount: Object.keys(layout.positions).length,
+            frameCount: layout.frames.length,
+            frames: layout.frames,
+            positions: layout.positions
+          });
+        }
+        if (op === 'clusters') {
+          const clusterGraph = computeProjectClusterGraph(this.solution);
+          return toolJsonResult({
+            solutionName: this.solution.name,
+            ...clusterGraph
+          });
+        }
+        if (op === 'simulate') {
+          const srcModId = String(args.sourceModuleId ?? this.solution.activeModuleId ?? '');
+          const actName = String(args.actionName ?? 'output');
+          const rtMap = new Map<string, RuntimeStateMap>();
+          const step = simulateSolutionWorkflowStep(this.solution, rtMap, srcModId, actName);
+          return toolJsonResult({
+            solutionName: this.solution.name,
+            step,
+            updatedStates: Object.fromEntries(step.updatedModuleIds.map((id) => [id, rtMap.get(id) ?? {}]))
+          });
+        }
+        return toolJsonResult({ error: `Unknown analyze_solution_architecture action '${op}'` }, true);
       }
 
       case 'scaffold_solution': {

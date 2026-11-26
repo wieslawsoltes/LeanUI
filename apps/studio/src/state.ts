@@ -159,7 +159,7 @@ export interface RuntimeTraceEntry {
   forked?: boolean;
 }
 
-export type CenterStageMode = 'graph' | 'multi' | 'prototype' | 'stages';
+export type CenterStageMode = 'graph' | 'appflow' | 'multi' | 'prototype' | 'stages';
 export type MultiViewDisplayMode = 'split' | 'ui' | 'vm';
 export type PrototypeViewportMode = 'desktop' | 'tablet' | 'mobile';
 

@@ -273,6 +273,7 @@
             <div class="doc-tabs-actions">
               <div class="stage-mode-seg" role="group" aria-label="Workspace Stage Mode">
                 <button type="button" class="stage-seg-btn active" data-stage-mode="graph" id="stageGraphBtn" title="Single Module Node Graph Editor">◈ Graph</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="appflow" id="stageAppFlowBtn" title="Macro App Flow Architecture Editor (Views &amp; ViewModels as Nodes, Live State &amp; Navigation Wiring)">⬡ Flow</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="multi" id="stageMultiBtn" title="Simultaneous Multi-View &amp; Multi-ViewModel Board">⊞ Multi</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="prototype" id="stageProtoBtn" title="Interactive Connected Prototype &amp; Screen Flow Runner">▶ Proto</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="stages" id="openWorkflowTabBtn" title="Solution Stages &amp; Cross-Module Workflow Map">⇄ Stages</button>
@@ -365,6 +366,9 @@
                 <button type="button" class="hud-btn" id="canvasMenuBtn" title="Canvas Actions Menu" aria-label="Canvas Actions Menu">⋯</button>
               </div>
             </div>
+
+            <!-- MACRO APP FLOW ARCHITECTURE EDITOR (Views & ViewModels as Nodes) -->
+            <div class="appflow-stage" id="appFlowStage" hidden></div>
 
             <!-- SOLUTION WORKFLOW & STAGE BOARD -->
             <div class="workflow-stage" id="workflowStage" hidden></div>

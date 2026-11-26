@@ -1,6 +1,32 @@
 # 04 · Multi-View, Stages, Prototype & Large-Scale Solutions
 
-LeanUI is engineered for large-scale applications with **1,000+ Views and ViewModels** and lets you work across multiple connected views and ViewModels simultaneously using the compact 4-mode Stage Switcher (`◈ Graph | ⊞ Multi | ▶ Proto | ⇄ Stages`) in the center document bar.
+LeanUI is engineered for large-scale applications with **1,000+ Views and ViewModels** and provides a 5-mode center Stage Switcher (`◈ Graph | ⬡ Flow | ⊞ Multi | ▶ Proto | ⇄ Stages`) in the document bar so you can fluidly switch between micro node-graph editing, macro multi-view/multi-VM architecture wiring, simultaneous live boards, interactive prototypes, and stage lanes.
+
+---
+
+## 0. Macro App Flow Architecture Editor (`⬡ Flow`)
+
+Switch to **`⬡ Flow`** to edit your **entire multi-view, multi-ViewModel application as an interactive infinite-canvas node graph**:
+
+- **Views & ViewModels as First-Class Macro Nodes**:
+  - **View / Screen / Workflow Nodes** display a project color stripe, entry screen badge (`★ Entry`), live state summary pills, verification status, quick jump buttons (`◈` Micro Graph, `▶` Prototype, `⊞` Multi-View), left input ports (`▸ Route In`, `⇢ VM / Data In`, `⇄ State Sync`, `⚡ Event In`), and right output ports (`⚡ Action`, `⇄ State`, `⇢ Export`).
+  - **ViewModel / Proof / Data Nodes** feature a distinct violet/emerald data-hub visual style showing live evaluated state key-value chips, live invariant health (`✓ N/N inv`), and inline clickable **`⚡ Action`** dispatch buttons.
+- **3-Tier Semantic Zoom LOD & 1,200-Module Scalability**:
+  - **LOD 0 (`◧ Bird's-Eye` Project Cluster Super-Nodes)**: Automatically activates when viewing massive solutions (`> 65` modules across all projects, e.g. the 1,200-module Enterprise Scale benchmark) or on demand — collapsing each `LeanUIProject` into a rich cluster card with weighted inter-project bridges and 1-click drill-down.
+  - **LOD 1 (Architecture Overview)**: Clean compact cards with counts and verification dots when zoomed out (`< 62%`).
+  - **LOD 2 (Full Port-Level Editing)**: Interactive draggable nodes (persisted to `solution.appFlowLayout.positions`), true port-to-port drag wiring, live state strips, and a 2D hardware minimap.
+- **3 Macro Auto-Layouts & Neighborhood Focus**:
+  - **`Layered Flow DAG`**: Topological left-to-right flow layout with balanced 2D sub-column wrapping for dense projects.
+  - **`MVVM Swimlanes`**: Three labeled horizontal architectural bands (*ViewModels/Proofs/Data* → *Components/ControlTemplates/Design* → *Interactive Views/Workflows*).
+  - **`Project Clusters`**: Groups every project inside a translucent C4 domain cluster frame.
+  - **`◎ Focus` (`Off` / `1-Hop` / `2-Hop`)** & **Link Kind Filter Pills** (`→ Navigate`, `⚡ Event`, `⇄ State Sync`, `⇢ Dependency`) isolate any user journey inside massive solutions.
+- **Port-to-Port Drag Wiring & Connection Inspector**:
+  - Drag any output port dot onto any input port dot (or drop onto a target node card) to automatically classify and create `navigate`, `event`, `state_sync`, or `dependency` connections.
+  - Click any wire or midpoint badge to edit its **Link Kind**, **Source/Target Ports**, **Guard Expression** (`guardExpr`, e.g. `apiQuota > 0`), **Route Transition** (`none` / `fade` / `slide` / `modal`), and **Label**.
+  - **1-Click Connected Scaffolding**: From the Architecture Inspector, click **`+ Connect New View →`** or **`+ Attach ViewModel ←`** to create a verified View or ViewModel positioned next to the selected node and wired automatically.
+- **Live Cross-Module Workflow Simulation (`▶ Simulate`) & Formal Reachability**:
+  - Enable **`▶ Simulate`** and click any inline **`⚡ Action`** button on a View or ViewModel node to watch live state updates, animated glowing flow pulses across fired edges, active screen halo transitions, and the recorded **Live App Flow Sim** journey trail.
+  - Deselect to inspect the **App Flow Architecture Health** dashboard: Entry Screen selector, BFS navigation reachability, clickable **Unreachable / Orphan Screens**, shared ViewModel hubs, and **`WF002` broken port contract** warnings.
 
 ---
 

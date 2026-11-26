@@ -1339,6 +1339,7 @@ export interface LeanUIProject {
 }
 
 export type WorkflowLinkKind = 'navigate' | 'event' | 'state_sync' | 'dependency';
+export type ArchitectureLayoutMode = 'layered' | 'swimlanes' | 'clusters';
 
 export interface WorkflowLink {
   id: string;
@@ -1348,6 +1349,18 @@ export interface WorkflowLink {
   toPort: string;
   kind: WorkflowLinkKind;
   label: string;
+  /** Optional boolean guard expression evaluated against source module state before firing. */
+  guardExpr?: string;
+  /** Optional screen transition animation for `navigate` links. */
+  transition?: RouteTransitionKind;
+  /** Optional state mapping note/expression for `state_sync` links. */
+  payloadMapping?: string;
+}
+
+export interface SolutionAppFlowLayout {
+  mode?: ArchitectureLayoutMode;
+  positions?: Record<string, { x: number; y: number }>;
+  collapsedProjects?: string[];
 }
 
 export interface LeanUISolution {
@@ -1359,6 +1372,10 @@ export interface LeanUISolution {
   createdAt?: string;
   updatedAt?: string;
   activeModuleId: string;
+  /** Formal entry/root screen module ID used for navigation reachability & workflow simulation. */
+  entryModuleId?: string;
+  /** Persisted macro canvas positions & cluster state for the App Flow architecture editor. */
+  appFlowLayout?: SolutionAppFlowLayout;
   projects: LeanUIProject[];
   workflows: WorkflowLink[];
 }

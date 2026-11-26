@@ -362,7 +362,12 @@ export function parseAndNormalizeSolution(input: string | unknown): LeanUISoluti
           kind: (['navigate', 'event', 'state_sync', 'dependency'].includes(String(w.kind))
             ? String(w.kind)
             : 'navigate') as WorkflowLink['kind'],
-          label: typeof w.label === 'string' ? w.label : 'Link'
+          label: typeof w.label === 'string' ? w.label : 'Link',
+          ...(typeof w.guardExpr === 'string' && w.guardExpr.trim() ? { guardExpr: w.guardExpr.trim() } : {}),
+          ...(typeof w.transition === 'string' && ['none', 'fade', 'slide', 'modal'].includes(w.transition)
+            ? { transition: w.transition as WorkflowLink['transition'] }
+            : {}),
+          ...(typeof w.payloadMapping === 'string' && w.payloadMapping.trim() ? { payloadMapping: w.payloadMapping.trim() } : {})
         }))
     : [];
 
@@ -370,6 +375,33 @@ export function parseAndNormalizeSolution(input: string | unknown): LeanUISoluti
   const activeModuleId = allModIds.has(activeCandidate)
     ? activeCandidate
     : (projects.flatMap((p) => p.modules)[0]?.id ?? '');
+
+  const entryCandidate = typeof obj.entryModuleId === 'string' ? obj.entryModuleId : '';
+  const entryModuleId = allModIds.has(entryCandidate) ? entryCandidate : undefined;
+
+  const rawLayout = obj.appFlowLayout && typeof obj.appFlowLayout === 'object' ? (obj.appFlowLayout as Record<string, unknown>) : null;
+  let appFlowLayout: LeanUISolution['appFlowLayout'];
+  if (rawLayout) {
+    const positions: Record<string, { x: number; y: number }> = {};
+    if (rawLayout.positions && typeof rawLayout.positions === 'object') {
+      for (const [k, v] of Object.entries(rawLayout.positions as Record<string, unknown>)) {
+        if (v && typeof v === 'object') {
+          const pt = v as Record<string, unknown>;
+          if (typeof pt.x === 'number' && typeof pt.y === 'number' && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+            positions[k] = { x: Math.round(pt.x), y: Math.round(pt.y) };
+          }
+        }
+      }
+    }
+    const modeRaw = String(rawLayout.mode ?? '');
+    appFlowLayout = {
+      ...(modeRaw === 'layered' || modeRaw === 'swimlanes' || modeRaw === 'clusters' ? { mode: modeRaw } : {}),
+      positions,
+      ...(Array.isArray(rawLayout.collapsedProjects)
+        ? { collapsedProjects: rawLayout.collapsedProjects.map((x) => String(x)) }
+        : {})
+    };
+  }
 
   return {
     id: typeof obj.id === 'string' && obj.id.trim() ? obj.id : uid('sln'),
@@ -380,6 +412,8 @@ export function parseAndNormalizeSolution(input: string | unknown): LeanUISoluti
     createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : new Date().toISOString(),
     updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : new Date().toISOString(),
     activeModuleId,
+    ...(entryModuleId ? { entryModuleId } : {}),
+    ...(appFlowLayout ? { appFlowLayout } : {}),
     projects,
     workflows
   };
@@ -834,7 +868,7 @@ export function createDefaultSolution(): LeanUISolution {
     {
       id: 'wf_3',
       fromModuleId: 'mod_cart',
-      fromPort: 'AddItem',
+      fromPort: 'AddOne',
       toModuleId: 'mod_form',
       toPort: 'Submit',
       kind: 'navigate',
@@ -1246,3 +1280,4 @@ export function cloneSolution(solution: LeanUISolution): LeanUISolution {
 }
 
 export * from './templates.js';
+export * from './architecture.js';

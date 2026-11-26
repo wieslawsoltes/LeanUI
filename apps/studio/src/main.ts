@@ -5,6 +5,7 @@ import './styles/panels.css';
 import './styles/preview.css';
 import './styles/dialogs.css';
 import './styles/ide-dock.css';
+import './styles/app-flow.css';
 
 import { generatePrototypeHtml, generateSolutionLakefile } from '@leanui/codegen';
 import {
@@ -107,6 +108,7 @@ import {
 } from './ui/lean-bridge.js';
 import { LogicEditorController } from './ui/logic-editor.js';
 import { initMcpPanel } from './ui/mcp-panel.js';
+import { renderAppFlowStage } from './ui/app-flow-stage.js';
 import { renderMultiViewStage } from './ui/multi-view-stage.js';
 import {
   applyPreviewNodeHighlight,
@@ -340,6 +342,7 @@ function renderDocumentTabs(): void {
   const mode = activeTab?.kind === 'workflow' ? 'stages' : state.centerStageMode;
 
   getRequiredEl('canvasViewport').hidden = mode !== 'graph';
+  getRequiredEl('appFlowStage').hidden = mode !== 'appflow';
   getRequiredEl('multiViewStage').hidden = mode !== 'multi';
   getRequiredEl('prototypeStage').hidden = mode !== 'prototype';
   getRequiredEl('workflowStage').hidden = mode !== 'stages';
@@ -350,6 +353,8 @@ function renderDocumentTabs(): void {
 
   if (mode === 'stages') {
     renderWorkflowView(state, callbacks);
+  } else if (mode === 'appflow') {
+    renderAppFlowStage(state, callbacks);
   } else if (mode === 'multi') {
     renderMultiViewStage(state, callbacks);
   } else if (mode === 'prototype') {
@@ -360,7 +365,7 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'multi' | 'prototype' | 'stages',
+  mode: 'graph' | 'appflow' | 'multi' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[] }
 ): void {
   syncActiveSubProgramBack(state);
@@ -1995,6 +2000,7 @@ function bootstrap(): void {
   getRequiredEl('searchNodesBtn').addEventListener('click', () => searchDialog.open());
   getRequiredEl('openWorkflowTabBtn').addEventListener('click', () => setCenterStageMode('stages'));
   document.getElementById('stageGraphBtn')?.addEventListener('click', () => setCenterStageMode('graph'));
+  document.getElementById('stageAppFlowBtn')?.addEventListener('click', () => setCenterStageMode('appflow'));
   document.getElementById('stageMultiBtn')?.addEventListener('click', () => setCenterStageMode('multi'));
   document.getElementById('stageProtoBtn')?.addEventListener('click', () => setCenterStageMode('prototype'));
   document.getElementById('splitCenterBtn')?.addEventListener('click', () => {

@@ -10,13 +10,19 @@ import {
   PRESET_LIST,
   PROJECT_TEMPLATES,
   SOLUTION_TEMPLATES,
+  addWorkflowLink,
   advanceStateMachine,
   alignNodes,
+  analyzeSolutionArchitecture,
   applyActionToState,
   applyLayoutMode,
   autoLayoutControlTemplateGraph,
+  classifyMacroConnection,
+  computeArchitectureLayout,
   computeCausalTrace,
   computeInitialStateMap,
+  computeNeighborhood,
+  computeProjectClusterGraph,
   computeWcagContrastX10,
   controlTemplateToGraph,
   controlTemplateToSpecGraph,
@@ -45,6 +51,7 @@ import {
   extractModuleExports,
   extractSelectionToSubProgram,
   extractIcuPlaceholders,
+  extractModuleArchSummary,
   extractTemplatePropRefs,
   extractTemplateResourceKeys,
   fetchDataSourceRows,
@@ -89,6 +96,7 @@ import {
   resolveResourceValue,
   routeGraphEdges,
   serializeToCsv,
+  simulateSolutionWorkflowStep,
   snapCoord,
   spliceNodeOnEdge,
   spliceRerouteOnEdge,
@@ -1165,4 +1173,76 @@ test('Solution templates (6), Project templates (6), Item templates (14), nested
   // Delete project cleans up cleanly
   assert.equal(deleteProjectFromSolution(restored, proofProj.id), true);
   assert.equal(restored.projects.length, 1);
+});
+
+test('App Flow Architecture Engine: macro ports, 3 layouts, 1.2k clusters, reachability, neighborhood focus & live cross-module simulation', () => {
+  const sln = createDefaultSolution();
+
+  // 1. Port extraction & smart macro link classification
+  const counterMod = sln.projects[0].modules.find((m) => m.id === 'mod_counter');
+  const cartMod = sln.projects.find((p) => p.id === 'proj_commerce').modules.find((m) => m.id === 'mod_cart');
+  const cSummary = extractModuleArchSummary(counterMod);
+  const cartSummary = extractModuleArchSummary(cartMod);
+  assert.ok(cSummary.actionNames.includes('Increment'));
+  assert.ok(cSummary.stateNames.includes('count'));
+  assert.ok(cartSummary.inputs.some((p) => p.id === 'route_in'));
+
+  const outActPort = cSummary.outputs.find((p) => p.id === 'action_out:Increment');
+  const inRoutePort = cartSummary.inputs.find((p) => p.id === 'route_in');
+  const classified = classifyMacroConnection(counterMod, outActPort, cartMod, inRoutePort);
+  assert.equal(classified.kind, 'navigate');
+  assert.equal(classified.transition, 'slide');
+
+  // 2. All 3 macro layout algorithms produce finite coordinates & frames
+  for (const mode of ['layered', 'swimlanes', 'clusters']) {
+    const lay = computeArchitectureLayout(sln, mode);
+    assert.equal(Object.keys(lay.positions).length, getAllModules(sln).length);
+    if (mode !== 'layered') {
+      assert.ok(lay.frames.length >= 2, `Mode '${mode}' should generate architectural frames`);
+    }
+  }
+
+  // 3. 1,200-module solution collapses into 12 Bird's-Eye Project Cluster super-nodes rapidly
+  const big = generateLargeScaleSolution(1200);
+  const { clusters, edges } = computeProjectClusterGraph(big);
+  assert.equal(clusters.length, 12);
+  assert.ok(edges.length >= 11);
+
+  // 4. Neighborhood focus (1-hop & 2-hop)
+  const n1 = computeNeighborhood(sln, 'mod_counter', 1);
+  assert.ok(n1.moduleIds.has('mod_cart'));
+  const n2 = computeNeighborhood(sln, 'mod_counter', 2);
+  assert.ok(n2.moduleIds.has('mod_form'), '2-hop neighborhood should reach mod_form via mod_cart');
+
+  // 5. Formal reachability analysis + broken port detection
+  const analysis = analyzeSolutionArchitecture(sln);
+  assert.equal(analysis.entryModuleId, 'mod_counter');
+  assert.ok(analysis.reachableModuleIds.includes('mod_cart'));
+  assert.ok(analysis.reachableModuleIds.includes('mod_form'));
+  assert.equal(analysis.brokenPortLinks.length, 0);
+
+  // 6. Live cross-module workflow simulation with guard expression
+  const guardedSln = createSolutionFromTemplate('mvvm_app', 'SimGuardApp');
+  const dash = getAllModules(guardedSln).find((x) => x.module.name === 'OverviewDashboard').module;
+  const form = getAllModules(guardedSln).find((x) => x.module.name === 'SettingsForm').module;
+  guardedSln.workflows[0].guardExpr = 'cpuLoad >= 40';
+  guardedSln.workflows[0].transition = 'fade';
+  guardedSln.entryModuleId = dash.id;
+  guardedSln.appFlowLayout = { mode: 'swimlanes', positions: { [dash.id]: { x: 120, y: 240 } } };
+
+  const rtMap = new Map();
+  // Initial cpuLoad is 35; AddLoad increments to 45 (>= 40) so guarded navigate fires!
+  const step = simulateSolutionWorkflowStep(guardedSln, rtMap, dash.id, 'AddLoad');
+  assert.equal(rtMap.get(dash.id).cpuLoad, 45);
+  assert.equal(step.navigatedToModuleId, form.id);
+  assert.equal(step.activeTransition, 'fade');
+  assert.ok(step.firedLinkIds.length >= 1);
+
+  // 7. Lossless round-trip of entryModuleId, appFlowLayout, guardExpr & transition
+  const restored = parseAndNormalizeSolution(serializeSolution(guardedSln));
+  assert.equal(restored.entryModuleId, dash.id);
+  assert.equal(restored.appFlowLayout?.mode, 'swimlanes');
+  assert.deepEqual(restored.appFlowLayout?.positions?.[dash.id], { x: 120, y: 240 });
+  assert.equal(restored.workflows[0].guardExpr, 'cpuLoad >= 40');
+  assert.equal(restored.workflows[0].transition, 'fade');
 });

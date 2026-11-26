@@ -1,4 +1,5 @@
 import {
+  analyzeSolutionArchitecture,
   getAllModules,
   getNodesByKind,
   type LeanUISolution,
@@ -140,7 +141,7 @@ export function verifySolution(
     }
   }
 
-  // 4. Validate cross-module WorkflowLinks (WF001)
+  // 4. Validate cross-module WorkflowLinks (WF001 missing module, WF002 port contract drift)
   for (const wf of solution.workflows) {
     if (!moduleMap.has(wf.fromModuleId) || !moduleMap.has(wf.toModuleId)) {
       diagnostics.push({
@@ -149,6 +150,16 @@ export function verifySolution(
         message: `Workflow link '${wf.label}' references a missing source or target module`
       });
     }
+  }
+  const arch = analyzeSolutionArchitecture(solution);
+  for (const broken of arch.brokenPortLinks) {
+    diagnostics.push({
+      severity: 'warning',
+      code: 'WF002',
+      moduleId: broken.moduleId,
+      moduleName: broken.moduleName,
+      message: `Workflow link '${broken.label}' references unknown ${broken.side === 'from' ? 'source' : 'target'} port '${broken.port}' on '${broken.moduleName}'`
+    });
   }
 
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;

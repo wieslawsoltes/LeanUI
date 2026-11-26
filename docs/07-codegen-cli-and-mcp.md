@@ -85,7 +85,7 @@ LeanUI ships a full **MCP (`2025-03-26`) server** enabling AI coding agents (Ant
 }
 ```
 
-### All 27 MCP Tools
+### All 28 MCP Tools
 
 | Category | Tool Name | Description |
 | :--- | :--- | :--- |
@@ -108,7 +108,8 @@ LeanUI ships a full **MCP (`2025-03-26`) server** enabling AI coding agents (Ant
 | **Layout, Diff & Workflows** | `apply_layout` | Run one of the 5 automatic layout algorithms (`layered`, `hierarchical`, `grouped`, `tree`, `grid`). |
 | | `trace_wiring` | Compute upstream & downstream causal wiring cone for specified node IDs. |
 | | `diff_workspace_graph` | Compute structural & proof-level diffs (added/modified/removed nodes, wires, and invariant/theorem regressions) against any preset or base graph. |
-| | `manage_solution_workflow` | List, add, or remove cross-module `WorkflowLink`s (`navigate\|event\|state_sync\|dependency`) on the active Solution, or export a Connected Prototype HTML. |
+| | `manage_solution_workflow` | List, add (with optional `guardExpr` & `transition`), or remove cross-module `WorkflowLink`s (`navigate\|event\|state_sync\|dependency`) on the active Solution, or export a Connected Prototype HTML. |
+| | `analyze_solution_architecture` | Analyze macro View & ViewModel reachability, orphan/dead-end screens, shared ViewModel hubs, and `WF002` port contracts; compute `layered`/`swimlanes`/`clusters` layouts or Bird's-Eye clusters; or simulate live cross-module workflow hops. |
 | | `scaffold_solution` | List all 26 Solution/Project/Item templates, create a new Solution from any template, add structured Projects or any of the 14 Item types, create nested folders, and serialize/load full `.leanui-sln.json` workspaces. |
 | **Verification & Proofs** | `verify_graph` | Run the instant `@leanui/verifier` static & bounded invariant checker. |
 | | `prove_lean` | Run the **real Lean 4 compiler** (`lake env lean`) to mechanically prove all generated theorems. |

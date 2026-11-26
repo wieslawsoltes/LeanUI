@@ -17,8 +17,9 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 27, 'Should expose all 27 MCP tools');
+  assert.equal(toolsRes.result.tools.length, 28, 'Should expose all 28 MCP tools');
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'scaffold_solution'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'analyze_solution_architecture'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'prove_lean'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'add_proof_rule'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'trace_wiring'));
@@ -384,4 +385,29 @@ test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Di
   assert.equal(reloaded.result.structuredContent.loaded, true);
   assert.equal(reloaded.result.structuredContent.solutionName, 'McpMvvmApp');
   assert.equal(reloaded.result.structuredContent.errorCount, 0);
+
+  // 8. Analyze App Flow architecture, compute swimlanes layout & simulate live workflow via MCP
+  const archAnalyze = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 115,
+    method: 'tools/call',
+    params: { name: 'analyze_solution_architecture', arguments: { action: 'analyze' } }
+  });
+  assert.ok(archAnalyze.result.structuredContent.analysis.totalModules >= 7);
+
+  const archLayout = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 116,
+    method: 'tools/call',
+    params: { name: 'analyze_solution_architecture', arguments: { action: 'layout', layoutMode: 'swimlanes' } }
+  });
+  assert.ok(archLayout.result.structuredContent.frameCount >= 2);
+
+  const archClusters = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 117,
+    method: 'tools/call',
+    params: { name: 'analyze_solution_architecture', arguments: { action: 'clusters' } }
+  });
+  assert.equal(archClusters.result.structuredContent.clusters.length, 3);
 });
