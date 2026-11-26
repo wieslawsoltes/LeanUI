@@ -398,10 +398,28 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (62 Kinds)</span>
+            <span class="section-title">Node Palette (67 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
+
+          <div class="palette-group palette-group-tpl-scope">
+            <div class="palette-group-label" style="color:#c026d3">❖ Control Template Nodes (Active Scope)</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="tpl_prop"><span class="badge-dot" style="background:#3b82f6"></span>Template Prop</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_resource"><span class="badge-dot" style="background:#14b8a6"></span>Resource Token</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_part" data-part-kind="text"><span class="badge-dot" style="background:#d946ef"></span>Part: Text</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_part" data-part-kind="badge"><span class="badge-dot" style="background:#d946ef"></span>Part: Badge</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_part" data-part-kind="button"><span class="badge-dot" style="background:#d946ef"></span>Part: Button</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_part" data-part-kind="progress"><span class="badge-dot" style="background:#10b981"></span>Part: Progress</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_part" data-part-kind="icon"><span class="badge-dot" style="background:#8b5cf6"></span>Part: Icon</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_part" data-part-kind="content_presenter"><span class="badge-dot" style="background:#6366f1"></span>ContentSlot</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_part" data-part-kind="divider"><span class="badge-dot" style="background:#64748b"></span>Part: Divider</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_part" data-part-kind="border"><span class="badge-dot" style="background:#c026d3"></span>Part: Border</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_trigger"><span class="badge-dot" style="background:#f59e0b"></span>State Trigger</button>
+              <button type="button" class="palette-btn" data-add-kind="tpl_root"><span class="badge-dot" style="background:#10b981"></span>Template Root</button>
+            </div>
+          </div>
 
           <div class="palette-group">
             <div class="palette-group-label">Lean 4 Proof Language (Types, Defs, Theorems &amp; Tactics)</div>

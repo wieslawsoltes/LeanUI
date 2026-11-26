@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { PRESET_LIST, clonePreset } from '@leanui/core';
+import { PRESET_LIST, clonePreset, controlTemplateToSpecGraph } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen';
 import { getLeanStatus, verifyLeanCode } from '../dist/index.js';
 
@@ -47,4 +47,24 @@ test('Real Lean 4 compiler rejects a false user-authored lean_theorem', async ()
   const result = await verifyLeanCode(leanSource, { leanProjectDir: LEAN_PROJECT_DIR });
   assert.equal(result.ok, false, 'False user-authored Lean theorem must be rejected by the Lean 4 kernel');
   assert.ok(result.diagnostics.some((d) => d.severity === 'error'));
+});
+
+test('Real Lean 4 compiler verifies unified ControlTemplate SpecGraph scope (Lake & WASM standalone) with 0 errors and 0 warnings', async () => {
+  const tk = clonePreset('templated_kit');
+  const bundle = tk.nodes.find((n) => n.id === 'res_tokens');
+  const metricTpl = tk.nodes.find((n) => n.id === 'tpl_metric');
+  const tplSpec = controlTemplateToSpecGraph(metricTpl, bundle);
+
+  for (const importLeanUI of [true, false]) {
+    const leanSource = generateLeanSpec(tplSpec, { importLeanUI, contextResourceBundle: bundle });
+    assert.ok(leanSource.includes('theorem control_templates_valid'), 'Expected synthesized control_templates_valid theorem');
+    const result = await verifyLeanCode(leanSource, { leanProjectDir: LEAN_PROJECT_DIR });
+    assert.equal(
+      result.ok,
+      true,
+      `ControlTemplate SpecGraph Lean 4 verification (${importLeanUI ? 'Lake' : 'WASM standalone'}) failed: ${JSON.stringify(result.diagnostics)}`
+    );
+    const warnings = result.diagnostics.filter((d) => d.severity === 'warning');
+    assert.equal(warnings.length, 0, `Expected 0 Lean 4 warnings in ControlTemplate scope, got: ${JSON.stringify(warnings)}`);
+  }
 });

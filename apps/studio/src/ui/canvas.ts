@@ -102,6 +102,20 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `Validate ${(node.rules || []).length} rule(s)`;
     case 'control_template':
       return `<Template ${node.templateName}> • ${(node.props || []).length} props • ${(node.parts || []).length} parts`;
+    case 'tpl_prop':
+      return `{tpl:${node.propName}} : ${node.propType} = ${node.defaultValue || '""'}`;
+    case 'tpl_resource':
+      return `{res:${node.resourceKey}}`;
+    case 'tpl_part':
+      return node.partKind === 'content_presenter'
+        ? '⊞ ContentPresenter (Child Slot)'
+        : node.partKind === 'progress'
+          ? `progress (${node.valueExpr || '72'}%)`
+          : `${node.partKind} • ${node.text || node.bg || node.fg || ''}`;
+    case 'tpl_trigger':
+      return `:${node.triggerState} → ${node.border || node.bg || (node.opacity !== undefined ? `opacity:${node.opacity}` : 'override')}`;
+    case 'tpl_root':
+      return `<${node.templateName}> (${node.targetKind}) • Y-order parts`;
     case 'state':
       return `init := ${leanLiteral(coerceInitValue(node.initValue, node.leanType), node.leanType)}`;
     case 'collection':
@@ -250,6 +264,16 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'Valid';
     case 'control_template':
       return 'Template';
+    case 'tpl_prop':
+      return node.propType || 'Prop';
+    case 'tpl_resource':
+      return 'Res';
+    case 'tpl_part':
+      return node.partKind || 'Part';
+    case 'tpl_trigger':
+      return `:${node.triggerState}`;
+    case 'tpl_root':
+      return 'Root';
     case 'state':
     case 'computed':
     case 'portal_out':
@@ -363,6 +387,11 @@ function getNodeMinimapColor(node: GraphNode): string {
   if (node.kind === 'group') return node.color || '#3b82f6';
   if (node.category === 'lean') return '#6366f1';
   if (node.kind === 'control_template' || node.kind === 'templated_control') return '#d946ef';
+  if (node.kind === 'tpl_prop') return '#3b82f6';
+  if (node.kind === 'tpl_resource') return '#14b8a6';
+  if (node.kind === 'tpl_part') return '#d946ef';
+  if (node.kind === 'tpl_trigger') return '#f59e0b';
+  if (node.kind === 'tpl_root') return '#10b981';
   if (node.category === 'view') return '#06b6d4';
   switch (node.kind) {
     case 'state':

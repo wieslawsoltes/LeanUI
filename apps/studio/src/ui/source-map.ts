@@ -106,11 +106,18 @@ export function buildSourceMapIndex(
       leanMatchers.push({ node, re: new RegExp(`^(theorem|lemma|example|axiom)\\s+${escIdent}\\b`), role: 'lean_theorem' });
     } else if (node.kind === 'lean_tactic') {
       leanMatchers.push({ node, re: new RegExp(`^(macro|syntax|notation)\\b|${escIdent}`), role: 'lean_tactic' });
-    } else if (node.kind === 'control_template') {
-      const tplNm = escapeRegExp(node.templateName || ident);
-      leanMatchers.push({ node, re: new RegExp(`"${tplNm}"|controlTemplates|control_templates_valid`), role: 'control_template' });
-      htmlMatchers.push({ node, re: new RegExp(`${tplNm}`), role: 'control_template' });
-      tsxMatchers.push({ node, re: new RegExp(`${tplNm}`), role: 'control_template' });
+    } else if (node.kind === 'control_template' || node.kind === 'tpl_root' || node.kind === 'tpl_part' || node.kind === 'tpl_prop' || node.kind === 'tpl_resource' || node.kind === 'tpl_trigger') {
+      const key =
+        node.kind === 'control_template' || node.kind === 'tpl_root'
+          ? escapeRegExp(node.templateName || ident)
+          : node.kind === 'tpl_prop'
+            ? escapeRegExp(node.propName || ident)
+            : node.kind === 'tpl_resource'
+              ? escapeRegExp(node.resourceKey || ident)
+              : escapeRegExp(node.kind === 'tpl_part' ? node.partKind : node.triggerState);
+      leanMatchers.push({ node, re: new RegExp(`"${key}"|controlTemplates|control_templates_valid`), role: node.kind });
+      htmlMatchers.push({ node, re: new RegExp(`${key}`), role: node.kind });
+      tsxMatchers.push({ node, re: new RegExp(`${key}`), role: node.kind });
     } else if (node.kind === 'style') {
       const tok = escapeRegExp(node.tokenName || ident);
       leanMatchers.push({ node, re: new RegExp(`"${tok}"|styleSheet|styles_wcag_aa`), role: 'style' });

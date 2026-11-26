@@ -473,6 +473,11 @@
 .node-validator { --node-accent: #ec4899; }
 .node-control_template { --node-accent: #d946ef; }
 .node-view-templated_control { --node-accent: #c026d3; }
+.node-tpl_prop { --node-accent: #3b82f6; }
+.node-tpl_resource { --node-accent: #14b8a6; }
+.node-tpl_part { --node-accent: #d946ef; }
+.node-tpl_trigger { --node-accent: #f59e0b; }
+.node-tpl_root { --node-accent: #10b981; }
 .node-effect { --node-accent: #c2410c; }
 .node-view { --node-accent: #0d9488; }
 .node-subprogram { --node-accent: #6d28d9; }

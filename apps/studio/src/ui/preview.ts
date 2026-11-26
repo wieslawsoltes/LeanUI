@@ -26,6 +26,7 @@ import {
   resolveResourceValue,
   savePersistedDataSourceRows,
   serializeToCsv,
+  specGraphToControlTemplate,
   subscribeRealtimeDataSource,
   toPascalCase,
   type ControlTemplateNode,
@@ -38,7 +39,14 @@ import {
   type TemplatedControlNode,
   type ViewNode
 } from '@leanui/core';
-import { recordRuntimeStep, type StudioCallbacks, type StudioState } from '../state.js';
+import {
+  getActiveContextResourceBundle,
+  getPrimarySelectedNodeId,
+  isInControlTemplateScope,
+  recordRuntimeStep,
+  type StudioCallbacks,
+  type StudioState
+} from '../state.js';
 import { evaluateDebugBreakpoint } from './debugger.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { getConnectedModules } from './module-live-renderer.js';
@@ -129,6 +137,11 @@ export function applyPreviewNodeHighlight(state: StudioState, nodeId: string | n
   const mount = document.getElementById('previewMount');
   if (!mount) return;
   mount.querySelectorAll('.preview-debug-highlight').forEach((el) => el.classList.remove('preview-debug-highlight'));
+  if (isInControlTemplateScope(state)) {
+    mount.querySelectorAll<HTMLElement>('.tpl-wysiwyg-part').forEach((el) => {
+      el.classList.toggle('selected', Boolean(nodeId && el.dataset.previewNodeId === nodeId));
+    });
+  }
   if (!nodeId) return;
 
   const targetIds = new Set<string>([nodeId]);
@@ -225,15 +238,215 @@ function formatTemplate(tpl: string, row: RuntimeRecord): string {
   return (tpl || '{title}').replace(/\{(\w+)\}/g, (_, k) => String(row[k] ?? ''));
 }
 
+function renderControlTemplateLivePreview(
+  mount: HTMLElement,
+  state: StudioState,
+  bundle: ResourceBundleNode | null,
+  callbacks?: StudioCallbacks
+): void {
+  const compiled = specGraphToControlTemplate(state);
+  const synthTpl: ControlTemplateNode = {
+    id: 'tpl_live_preview',
+    category: 'design',
+    kind: 'control_template',
+    name: compiled.templateName || 'ControlTemplate',
+    templateName: compiled.templateName,
+    targetKind: compiled.targetKind,
+    description: compiled.description,
+    props: compiled.props,
+    parts: compiled.parts,
+    stateTriggers: compiled.stateTriggers,
+    x: 0,
+    y: 0
+  };
+
+  const sim = state.controlTemplatePreview;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  const defaultDark =
+    meta?.content === 'dark' ||
+    (meta?.content !== 'light' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false));
+  const darkMode = sim.simDark ?? defaultDark;
+  const locale = state.previewLocale || bundle?.locales?.[0] || 'en';
+  const selectedId = getPrimarySelectedNodeId(state);
+
+  const interp = (raw?: string) =>
+    interpolateTemplateString(raw, {
+      template: synthTpl,
+      propValues: compiled.samplePropValues,
+      resourceBundle: bundle,
+      locale,
+      darkMode
+    });
+
+  // Top Interactive Simulator Toolbar (State, Light/Dark, Slot Sample)
+  const toolbar = document.createElement('div');
+  toolbar.className = 'tpl-stage-toolbar';
+  toolbar.style.borderRadius = '8px';
+  toolbar.style.border = '1px solid var(--border)';
+  toolbar.style.marginBottom = '12px';
+  toolbar.innerHTML = `
+    <div class="tpl-stage-group" role="group" aria-label="ControlTemplate State Simulator">
+      <span class="tpl-stage-lbl">State:</span>
+      ${(['normal', 'hover', 'active', 'disabled', 'checked'] as const)
+        .map(
+          (st) =>
+            `<button type="button" class="tpl-pill-btn${sim.simState === st ? ' active' : ''}" data-live-tpl-state="${st}">${st === 'normal' ? 'Normal' : `:${st}`}</button>`
+        )
+        .join('')}
+    </div>
+    <div class="tpl-stage-group">
+      <button type="button" class="tpl-pill-btn${darkMode ? ' active' : ''}" id="liveTplThemeBtn">${darkMode ? '☾ Dark' : '☀ Light'}</button>
+      <button type="button" class="tpl-pill-btn${sim.showSlotSample ? ' active' : ''}" id="liveTplSlotBtn">⊞ Slot</button>
+    </div>
+  `;
+  toolbar.querySelectorAll<HTMLButtonElement>('[data-live-tpl-state]').forEach((b) => {
+    b.addEventListener('click', () => {
+      sim.simState = (b.dataset.liveTplState as typeof sim.simState) || 'normal';
+      renderPreviewStructure(state, callbacks);
+    });
+  });
+  toolbar.querySelector('#liveTplThemeBtn')?.addEventListener('click', () => {
+    sim.simDark = !darkMode;
+    renderPreviewStructure(state, callbacks);
+  });
+  toolbar.querySelector('#liveTplSlotBtn')?.addEventListener('click', () => {
+    sim.showSlotSample = !sim.showSlotSample;
+    renderPreviewStructure(state, callbacks);
+  });
+  mount.appendChild(toolbar);
+
+  // WYSIWYG Preview Surface
+  const stage = document.createElement('div');
+  stage.className = `tpl-stage-canvas ${darkMode ? 'sim-dark' : 'sim-light'}`;
+  stage.style.borderRadius = '10px';
+  stage.style.border = '1px solid var(--border)';
+  stage.style.minHeight = '240px';
+
+  const shell = document.createElement('div');
+  shell.className = 'tpl-stage-card-shell';
+
+  const root = document.createElement('div');
+  root.className = 'gen-templated-control';
+  const rootNode = getNodesByKind(state.nodes, 'tpl_root')[0];
+  if (rootNode) root.dataset.previewNodeId = rootNode.id;
+
+  const surfaceBg = resolveResourceToken(bundle, 'surfaceBg', { locale, darkMode });
+  const surfaceFg = resolveResourceToken(bundle, 'surfaceFg', { locale, darkMode });
+  const cardRadius = resolveResourceToken(bundle, 'cardRadius', { locale, darkMode });
+  if (surfaceBg) root.style.setProperty('--tpl-bg', surfaceBg);
+  if (surfaceFg) root.style.setProperty('--tpl-fg', surfaceFg);
+  if (cardRadius) root.style.setProperty('--tpl-radius', cardRadius);
+
+  if (sim.simState !== 'normal') {
+    const activeTrigger = compiled.stateTriggers.find((tr) => tr.state === sim.simState);
+    if (sim.simState === 'disabled') root.style.opacity = String(activeTrigger?.opacity ?? 0.5);
+    if (activeTrigger?.bg) root.style.background = interp(activeTrigger.bg);
+    if (activeTrigger?.fg) root.style.color = interp(activeTrigger.fg);
+    if (activeTrigger?.border) root.style.borderColor = interp(activeTrigger.border);
+    if (typeof activeTrigger?.opacity === 'number') root.style.opacity = String(activeTrigger.opacity);
+  }
+
+  if (!compiled.parts.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'font-size:12px;opacity:0.68;text-align:center;padding:18px 8px';
+    empty.textContent = 'Drag or click Visual Part nodes from the Palette and wire them into Template Root.';
+    root.appendChild(empty);
+  } else {
+    compiled.parts.forEach((part) => {
+      const wrapper = document.createElement('div');
+      wrapper.className = `tpl-wysiwyg-part${part.id === selectedId ? ' selected' : ''}`;
+      wrapper.dataset.previewNodeId = part.id;
+      wrapper.innerHTML = `<span class="tpl-wysiwyg-tag">${escapeHtml(part.kind)}</span>`;
+
+      const applyPartStyle = (el: HTMLElement) => {
+        if (part.bg) el.style.background = interp(part.bg);
+        if (part.fg) el.style.color = interp(part.fg);
+        if (part.border) el.style.border = `1px solid ${interp(part.border)}`;
+        if (part.radius) el.style.borderRadius = interp(part.radius);
+        if (part.padding) el.style.padding = interp(part.padding);
+        if (part.fontSize) el.style.fontSize = interp(part.fontSize);
+      };
+
+      let inner: HTMLElement;
+      if (part.kind === 'content_presenter') {
+        inner = document.createElement('div');
+        inner.className = 'gen-tpl-slot';
+        applyPartStyle(inner);
+        inner.innerHTML = sim.showSlotSample
+          ? `<div class="tpl-slot-placeholder"><span>⊞ <strong>ContentPresenter</strong> (Projected Child)</span><span style="color:#f59e0b;font-size:14px">★★★★☆</span></div>`
+          : `<div class="tpl-slot-placeholder" style="opacity:0.65"><span>⊞ ContentPresenter (Empty Slot)</span></div>`;
+      } else if (part.kind === 'divider') {
+        inner = document.createElement('hr');
+        inner.className = 'gen-divider';
+        applyPartStyle(inner);
+      } else if (part.kind === 'badge') {
+        inner = document.createElement('span');
+        inner.className = 'gen-tpl-badge';
+        inner.textContent = interp(part.text || 'BADGE');
+        applyPartStyle(inner);
+      } else if (part.kind === 'button') {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'gen-tpl-btn';
+        b.textContent = interp(part.text || 'Button');
+        applyPartStyle(b);
+        inner = b;
+      } else if (part.kind === 'progress') {
+        inner = document.createElement('div');
+        inner.className = 'gen-progress-track';
+        const fill = document.createElement('div');
+        fill.className = 'gen-progress-fill';
+        const pct = Math.max(0, Math.min(100, Number(interp(part.valueExpr || '72')) || 0));
+        fill.style.width = `${pct}%`;
+        if (part.bg) fill.style.background = interp(part.bg);
+        inner.appendChild(fill);
+      } else {
+        inner = document.createElement('div');
+        inner.textContent = interp(part.text || part.kind);
+        if (part.kind === 'text' && (!part.fontSize || parseInt(part.fontSize, 10) >= 14)) {
+          inner.style.fontWeight = '700';
+        }
+        applyPartStyle(inner);
+      }
+
+      wrapper.appendChild(inner);
+      wrapper.addEventListener('click', (e) => {
+        e.stopPropagation();
+        callbacks?.focusNodeEverywhere(part.id, { pan: true, focusInspector: true, flashPreview: false });
+      });
+      root.appendChild(wrapper);
+    });
+  }
+
+  shell.appendChild(root);
+  stage.appendChild(shell);
+  mount.appendChild(stage);
+
+  // Live Resource Dictionary & Order Tip Footer
+  const info = document.createElement('div');
+  info.className = 'gen-design-audit-strip';
+  info.innerHTML = `
+    <div class="gen-design-audit-title">ControlTemplate Live Stage · Click any part to select its canvas node · Drag part nodes vertically to reorder</div>
+    <div class="gen-design-audit-row">
+      <span class="gen-design-chip res">${escapeHtml(compiled.templateName)} (${escapeHtml(compiled.targetKind)})</span>
+      <span class="gen-design-chip res">${compiled.props.length} Props • ${compiled.parts.length} Parts • ${compiled.stateTriggers.length} Triggers</span>
+      ${bundle ? `<span class="gen-design-chip res">RES: ${escapeHtml(bundle.name)} (${(bundle.tokens || []).length} tokens)</span>` : ''}
+    </div>
+  `;
+  mount.appendChild(info);
+}
+
 export function renderPreviewStructure(state: StudioState, callbacks?: StudioCallbacks): void {
   const mount = getRequiredEl('previewMount');
   mount.innerHTML = '';
 
-  // Sync live i18n Locale Switcher in preview browser bar when graph has Resource bundles
+  // Sync live i18n Locale Switcher in preview browser bar when graph or active ControlTemplate scope has Resource bundles
   const localeSel = document.getElementById('previewLocaleSelect') as HTMLSelectElement | null;
+  const ctxBundle = getActiveContextResourceBundle(state);
   const resNodes = getNodesByKind(state.nodes, 'resource');
+  const effectiveBundles = resNodes.length > 0 ? resNodes : ctxBundle ? [ctxBundle] : [];
   if (localeSel) {
-    const locales = [...new Set(resNodes.flatMap((r) => r.locales || []))];
+    const locales = [...new Set(effectiveBundles.flatMap((r) => r.locales || []))];
     if (locales.length > 0) {
       localeSel.hidden = false;
       if (!locales.includes(state.previewLocale)) {
@@ -245,6 +458,13 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     } else {
       localeSel.hidden = true;
     }
+  }
+
+  // Specialized Live Interactive WYSIWYG Stage when inside ControlTemplate Visual Graph Scope!
+  if (isInControlTemplateScope(state)) {
+    renderControlTemplateLivePreview(mount, state, ctxBundle, callbacks);
+    renderRuntimeMonitor(state, callbacks);
+    return;
   }
 
   const resolveViewResource = (nodeId: string, resourceKey: string | undefined, fallback: string): string => {

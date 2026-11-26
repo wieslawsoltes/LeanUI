@@ -170,6 +170,17 @@ function layoutHierarchicalSwimlanes(nodes: GraphNode[]): void {
       ...getNodesByKind(nodes, 'effect'),
       ...getNodesByKind(nodes, 'subprogram')
     ],
+    [
+      ...getNodesByKind(nodes, 'tpl_prop'),
+      ...getNodesByKind(nodes, 'tpl_resource')
+    ],
+    [
+      ...getNodesByKind(nodes, 'tpl_part'),
+      ...getNodesByKind(nodes, 'tpl_trigger')
+    ],
+    [
+      ...getNodesByKind(nodes, 'tpl_root')
+    ],
     nodes.filter((n) => n.category === 'view' && CONTAINER_VIEW_KINDS.has(n.kind)),
     nodes.filter((n) => n.category === 'view' && !CONTAINER_VIEW_KINDS.has(n.kind))
   ].filter((c) => c.length > 0);
@@ -283,6 +294,24 @@ function layoutAutoGroupedSwimlanes(nodes: GraphNode[]): void {
       name: 'ViewModel, Logic & Proofs',
       color: '#10b981',
       members: nodes.filter((n) => n.category === 'viewmodel')
+    },
+    {
+      id: 'grp_auto_tpl_inputs',
+      name: 'Template Props & Resources',
+      color: '#3b82f6',
+      members: nodes.filter((n) => n.kind === 'tpl_prop' || n.kind === 'tpl_resource')
+    },
+    {
+      id: 'grp_auto_tpl_parts',
+      name: 'Visual Parts & State Triggers',
+      color: '#d946ef',
+      members: nodes.filter((n) => n.kind === 'tpl_part' || n.kind === 'tpl_trigger')
+    },
+    {
+      id: 'grp_auto_tpl_root',
+      name: 'Control Template Root',
+      color: '#10b981',
+      members: nodes.filter((n) => n.kind === 'tpl_root')
     },
     {
       id: 'grp_auto_view',

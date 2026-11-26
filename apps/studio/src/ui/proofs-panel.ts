@@ -128,7 +128,7 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
       scope: 'Templated Controls Props & Resource Token Coverage',
       formula: `ControlTemplatesValid controlTemplates`,
       ok: !hasErrorCode(['TPL']),
-      visible: controlTemplates.length > 0
+      visible: controlTemplates.length > 0 || state.nodes.some((n) => n.category === 'template')
     }
   ];
 

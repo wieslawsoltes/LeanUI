@@ -7,6 +7,7 @@ import {
   findModuleInSolution,
   getCollectionSchemas,
   getNodesByKind,
+  specGraphToControlTemplate,
   type AlignmentKind,
   type AutoConnectSuggestion,
   type Diagnostic,
@@ -19,6 +20,7 @@ import {
   type NodeKind,
   type PortType,
   type PresetKey,
+  type ResourceBundleNode,
   type RuntimeStateMap,
   type SolutionVerificationResult,
   type SpecGraph,
@@ -49,8 +51,16 @@ export interface GraphSnapshot {
 export interface SubProgramNavFrame {
   subProgramId: string;
   title: string;
+  scopeKind?: 'subprogram' | 'control_template';
+  resourceBundle?: ResourceBundleNode | null;
   parentGraph: SpecGraph;
   parentPan: { panX: number; panY: number; zoom: number };
+}
+
+export interface ControlTemplatePreviewSimState {
+  simState: 'normal' | 'hover' | 'active' | 'disabled' | 'checked';
+  simDark: boolean | null;
+  showSlotSample: boolean;
 }
 
 export interface TemplateEditSession {
@@ -194,6 +204,7 @@ export interface StudioState {
   clipboard: GraphClipboard | null;
   navStack: SubProgramNavFrame[];
   editingTemplate: TemplateEditSession | null;
+  controlTemplatePreview: ControlTemplatePreviewSimState;
   mobileTab: 'explorer' | 'palette' | 'inspector' | 'canvas' | 'preview' | 'proofs';
   panX: number;
   panY: number;
@@ -347,6 +358,11 @@ export function createStudioState(): StudioState {
     clipboard: null,
     navStack: [],
     editingTemplate: null,
+    controlTemplatePreview: {
+      simState: 'normal',
+      simDark: null,
+      showSlotSample: true
+    },
     mobileTab: 'canvas',
     panX: 18,
     panY: 18,
@@ -452,7 +468,22 @@ export function toSpecGraph(state: StudioState): SpecGraph {
   };
 }
 
-/** Propagate edits in the active sub-program back up the navigation stack so parent graphs stay in sync. */
+export function getActiveControlTemplateFrame(state: StudioState): SubProgramNavFrame | null {
+  const top = state.navStack[state.navStack.length - 1];
+  return top && top.scopeKind === 'control_template' ? top : null;
+}
+
+export function isInControlTemplateScope(state: StudioState): boolean {
+  return Boolean(getActiveControlTemplateFrame(state)) || state.nodes.some((n) => n.category === 'template');
+}
+
+export function getActiveContextResourceBundle(state: StudioState): ResourceBundleNode | null {
+  const frame = getActiveControlTemplateFrame(state);
+  if (frame?.resourceBundle) return frame.resourceBundle;
+  return getNodesByKind(state.nodes, 'resource')[0] || null;
+}
+
+/** Propagate edits in the active sub-program or ControlTemplate scope back up the navigation stack so parent graphs stay in sync. */
 export function syncActiveSubProgramBack(state: StudioState): void {
   if (state.navStack.length === 0) return;
   let childGraph: SpecGraph = {
@@ -462,11 +493,26 @@ export function syncActiveSubProgramBack(state: StudioState): void {
   };
   for (let i = state.navStack.length - 1; i >= 0; i--) {
     const frame = state.navStack[i];
-    const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === 'subprogram');
-    if (target && target.kind === 'subprogram') {
-      target.subGraph = childGraph;
-      target.name = childGraph.title || target.name;
-      frame.title = target.name;
+    if (frame.scopeKind === 'control_template') {
+      const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === 'control_template');
+      if (target && target.kind === 'control_template') {
+        const compiled = specGraphToControlTemplate(childGraph, target);
+        target.templateName = compiled.templateName || target.name;
+        target.targetKind = compiled.targetKind;
+        target.description = compiled.description;
+        target.props = compiled.props;
+        target.parts = compiled.parts;
+        target.stateTriggers = compiled.stateTriggers;
+        target.templateSpecGraph = cloneGraph(childGraph);
+        frame.title = target.templateName;
+      }
+    } else {
+      const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === 'subprogram');
+      if (target && target.kind === 'subprogram') {
+        target.subGraph = childGraph;
+        target.name = childGraph.title || target.name;
+        frame.title = target.name;
+      }
     }
     childGraph = cloneGraph(frame.parentGraph);
   }

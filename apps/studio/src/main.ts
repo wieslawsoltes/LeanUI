@@ -14,6 +14,7 @@ import {
   applyLayoutMode,
   cloneGraph,
   clonePreset,
+  controlTemplateToSpecGraph,
   copySelection as copySelectionOp,
   createDefaultNode,
   createGroupForSelection,
@@ -25,7 +26,9 @@ import {
   findModuleInSolution,
   findWireInsertPlan,
   getAllModules,
+  getIncomingEdge,
   getNodeById,
+  getNodesByKind,
   getNodePorts,
   healBypassNode as healBypassNodeOp,
   isPortCompatible,
@@ -52,7 +55,10 @@ import {
   captureSnapshot,
   clearHistory,
   createStudioState,
+  getActiveContextResourceBundle,
+  getActiveControlTemplateFrame,
   getPrimarySelectedNodeId,
+  isInControlTemplateScope,
   pushHistory,
   syncActiveModuleToSolution,
   syncActiveSubProgramBack,
@@ -95,7 +101,6 @@ import { renderPrototypeStage } from './ui/prototype-stage.js';
 import { initRuntimeMonitor } from './ui/runtime-monitor.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { getLeanLineForTheorem, getPrimaryLineForNode, type CodeTarget } from './ui/source-map.js';
-import { TemplateEditorController } from './ui/template-editor.js';
 import {
   getOriginalBuiltinTemplate,
   resetBuiltinTemplateOverride,
@@ -107,7 +112,6 @@ import { renderWorkflowView } from './ui/workflow-view.js';
 
 const state = createStudioState();
 let logicEditor: LogicEditorController;
-let templateEditor: TemplateEditorController;
 let dockManager: DockManager;
 let solutionExplorer: SolutionExplorerController;
 
@@ -127,7 +131,7 @@ const callbacks: StudioCallbacks = {
   alignSelection,
   distributeSelection,
   openLogicEditor: (nodeId) => logicEditor.open(state, callbacks, nodeId),
-  openTemplateEditor: (nodeId) => templateEditor.open(state, callbacks, nodeId),
+  openTemplateEditor: (nodeId) => enterControlTemplate(nodeId),
   enterTemplateEditMode,
   enterSubProgram,
   navigateBreadcrumb,
@@ -426,14 +430,17 @@ function renderBreadcrumbs(): void {
     ];
     bar.innerHTML = `
       <div class="tpl-edit-banner-inputs">
-        <span class="tpl-edit-banner-tag">❖ ${sess.isBuiltIn ? 'Editing Built-In Verified Template' : 'Editing Custom Template'}</span>
-        <input class="input-ctrl tpl-edit-banner-name" id="tplBannerNameInp" value="${escapeHtml(sess.name)}" aria-label="Template Name" title="Template Name" />
-        <select class="select-ctrl tpl-edit-banner-name" id="tplBannerCatSel" style="width:140px" aria-label="Template Category">
+        <span class="tpl-edit-banner-tag">❖ ${sess.isBuiltIn ? 'Built-In Verified Template' : 'Custom Template'}</span>
+        <input class="input-ctrl tpl-edit-banner-name" id="tplBannerNameInp" value="${escapeHtml(sess.name)}" aria-label="Template Name" title="Template Name" placeholder="Template Name" />
+        <select class="select-ctrl tpl-edit-banner-name" id="tplBannerCatSel" style="width:136px" aria-label="Template Category">
           ${cats.map((c) => `<option value="${escapeHtml(c)}"${sess.category === c ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('')}
         </select>
+        <input class="input-ctrl tpl-edit-banner-name" id="tplBannerDescInp" style="width:210px" value="${escapeHtml(sess.description || '')}" aria-label="Template Description" title="Template Description" placeholder="Description…" />
       </div>
       <div class="tpl-edit-banner-actions">
+        <button type="button" class="btn btn-sm" id="tplBannerProveBtn" title="Run real Lean 4 theorem prover on this template">λ Prove</button>
         <button type="button" class="btn btn-sm btn-emerald" id="tplBannerSaveBtn">✓ Save Template</button>
+        <button type="button" class="btn btn-sm" id="tplBannerSaveCopyBtn" title="Save edited graph as a new custom template copy">⧉ Save Copy</button>
         ${sess.isBuiltIn ? `<button type="button" class="btn btn-sm" id="tplBannerResetBtn" title="Restore original built-in verified template">↺ Reset Default</button>` : ''}
         <button type="button" class="btn btn-sm" id="tplBannerExitBtn">✕ Exit</button>
       </div>
@@ -446,7 +453,12 @@ function renderBreadcrumbs(): void {
         state.editingTemplate.category = (e.currentTarget as HTMLSelectElement).value as TemplateDefinition['category'];
       }
     });
+    getRequiredEl<HTMLInputElement>('tplBannerDescInp').addEventListener('input', (e) => {
+      if (state.editingTemplate) state.editingTemplate.description = (e.currentTarget as HTMLInputElement).value;
+    });
+    getRequiredEl('tplBannerProveBtn').addEventListener('click', () => callbacks.runLeanProof());
     getRequiredEl('tplBannerSaveBtn').addEventListener('click', () => saveEditingTemplate());
+    getRequiredEl('tplBannerSaveCopyBtn').addEventListener('click', () => saveEditingTemplateAsCopy());
     document.getElementById('tplBannerResetBtn')?.addEventListener('click', () => resetEditingTemplateToDefault());
     getRequiredEl('tplBannerExitBtn').addEventListener('click', () => exitTemplateEditMode(false));
     return;
@@ -457,21 +469,73 @@ function renderBreadcrumbs(): void {
     bar.innerHTML = '';
     return;
   }
+
   bar.hidden = false;
+  const activeTplFrame = getActiveControlTemplateFrame(state);
+  const rootLabel = state.editingTemplate
+    ? `❖ Template: ${state.editingTemplate.name}`
+    : `⌂ ${state.navStack[0].parentGraph.title || 'Root'}`;
   const crumbs: string[] = [
-    `<button type="button" class="crumb-btn" data-crumb-idx="0">⌂ ${escapeHtml(state.navStack[0].parentGraph.title || 'Root')}</button>`
+    `<button type="button" class="crumb-btn" data-crumb-idx="0">${escapeHtml(rootLabel)}</button>`
   ];
   state.navStack.forEach((frame, idx) => {
     const isLast = idx === state.navStack.length - 1;
+    const prefix = frame.scopeKind === 'control_template' ? '❖ ControlTemplate' : 'Sub-Program';
     crumbs.push(`<span class="crumb-sep">›</span>`);
     if (isLast) {
-      crumbs.push(`<span class="crumb-current">Sub-Program: ${escapeHtml(state.appTitle || frame.title)}</span>`);
+      crumbs.push(`<span class="crumb-current">${prefix}: ${escapeHtml(state.appTitle || frame.title)}</span>`);
     } else {
       crumbs.push(
-        `<button type="button" class="crumb-btn" data-crumb-idx="${idx + 1}">${escapeHtml(frame.title)}</button>`
+        `<button type="button" class="crumb-btn" data-crumb-idx="${idx + 1}">${prefix}: ${escapeHtml(frame.title)}</button>`
       );
     }
   });
+
+  if (activeTplFrame) {
+    const rootNode = getNodesByKind(state.nodes, 'tpl_root')[0] || null;
+    const resName = activeTplFrame.resourceBundle?.name;
+    bar.innerHTML = `
+      <div class="crumb-list">
+        ${crumbs.join('')}
+        ${resName ? `<span class="tpl-edit-banner-tag" style="margin-left:6px">RES: ${escapeHtml(resName)}</span>` : ''}
+      </div>
+      <div class="tpl-edit-banner-actions">
+        ${
+          rootNode
+            ? `<input class="input-ctrl mono tpl-edit-banner-name" id="ctBannerNameInp" style="width:130px" value="${escapeHtml(rootNode.templateName)}" aria-label="Template Name" title="Template Name" />
+               <select class="select-ctrl mono tpl-edit-banner-name" id="ctBannerTargetSel" style="width:90px" aria-label="Target Kind">
+                 ${(['card', 'button', 'stat', 'badge', 'banner', 'custom'] as const)
+                   .map((k) => `<option value="${k}"${rootNode.targetKind === k ? ' selected' : ''}>${k}</option>`)
+                   .join('')}
+               </select>`
+            : ''
+        }
+        <button type="button" class="btn btn-sm" id="ctBannerProveBtn" title="Verify control_templates_valid in real Lean 4">λ Prove</button>
+        <button type="button" class="btn btn-sm btn-emerald" id="crumbBackBtn">✓ Apply &amp; Back</button>
+        <button type="button" class="btn btn-sm" id="ctBannerCancelBtn" title="Discard edits and return to parent graph">✕ Cancel</button>
+      </div>
+    `;
+    bar.querySelectorAll<HTMLButtonElement>('[data-crumb-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => navigateBreadcrumb(Number(btn.dataset.crumbIdx)));
+    });
+    document.getElementById('ctBannerNameInp')?.addEventListener('input', (e) => {
+      if (!rootNode) return;
+      rootNode.templateName = (e.currentTarget as HTMLInputElement).value;
+      rootNode.name = rootNode.templateName || 'TemplateRoot';
+      state.appTitle = rootNode.templateName || state.appTitle;
+      refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+    document.getElementById('ctBannerTargetSel')?.addEventListener('change', (e) => {
+      if (!rootNode) return;
+      rootNode.targetKind = (e.currentTarget as HTMLSelectElement).value as typeof rootNode.targetKind;
+      refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+    document.getElementById('ctBannerProveBtn')?.addEventListener('click', () => callbacks.runLeanProof());
+    getRequiredEl('crumbBackBtn').addEventListener('click', () => navigateBreadcrumb(state.navStack.length - 1));
+    getRequiredEl('ctBannerCancelBtn').addEventListener('click', () => cancelControlTemplateEdit());
+    return;
+  }
+
   bar.innerHTML = `
     <div class="crumb-list">${crumbs.join('')}</div>
     <button type="button" class="btn btn-sm btn-cyan" id="crumbBackBtn">← Back to Parent</button>
@@ -488,10 +552,20 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   syncActiveSubProgramBack(state);
   syncActiveModuleToSolution(state);
 
-  const result = verifyGraph(state);
+  const result = verifyGraph(state, { contextResourceBundle: getActiveContextResourceBundle(state) });
   state.diagnostics = result.diagnostics;
   state.invalidEdgeIds = result.invalidEdgeIds;
   state.invalidNodeIds = result.invalidNodeIds;
+
+  // Adapt Node Palette scope visibility dynamically for ControlTemplate vs Built-In Template vs App mode
+  const paletteEl = document.getElementById('panel-palette');
+  if (paletteEl) {
+    paletteEl.dataset.editorScope = isInControlTemplateScope(state)
+      ? 'control_template'
+      : state.editingTemplate
+        ? 'builtin_template'
+        : 'app';
+  }
 
   // Update incremental cache entry for the active module so Solution Explorer status stays live
   if (state.activeModuleId) {
@@ -1105,6 +1179,109 @@ function exitTemplateEditMode(saved = false, savedName?: string): void {
   showToast(saved ? `Saved visual template '${savedName || sess.name}'` : `Exited template editor`);
 }
 
+function saveEditingTemplateAsCopy(): void {
+  const sess = state.editingTemplate;
+  if (!sess) return;
+  const copy = createTemplateFromSelection({
+    name: `${sess.name.trim() || 'Template'} (Copy)`,
+    category: sess.category,
+    description: sess.description,
+    nodes: state.nodes,
+    edges: state.edges
+  });
+  upsertCustomTemplate(copy);
+  showToast(`Saved copy '${copy.name}' to My Custom Templates`);
+}
+
+function enterControlTemplate(nodeId: string): void {
+  const rawNode = getNodeById(state.nodes, nodeId);
+  if (!rawNode) return;
+
+  let tplNode = rawNode.kind === 'control_template' ? rawNode : null;
+  let initialSampleProps: Record<string, string> | undefined;
+
+  if (rawNode.kind === 'templated_control') {
+    initialSampleProps = { ...(rawNode.propValues || {}) };
+    const edge = getIncomingEdge(state.edges, rawNode.id, 'template');
+    const wired = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    if (wired && wired.kind === 'control_template') {
+      tplNode = wired;
+    } else {
+      tplNode =
+        getNodesByKind(state.nodes, 'control_template').find(
+          (t) => t.templateName === rawNode.templateName || t.name === rawNode.templateName
+        ) || null;
+    }
+  }
+
+  if (!tplNode) {
+    showToast('Wire a ControlTemplate node first to edit it visually on the Canvas');
+    return;
+  }
+
+  // Resolve bound ResourceBundleNode from templated_control, control_template, or parent graph
+  const ownResEdge = rawNode.kind === 'templated_control' ? getIncomingEdge(state.edges, rawNode.id, 'res') : null;
+  const ownRes = ownResEdge ? getNodeById(state.nodes, ownResEdge.fromNode) : null;
+  const tplResEdge = getIncomingEdge(state.edges, tplNode.id, 'res');
+  const tplRes = tplResEdge ? getNodeById(state.nodes, tplResEdge.fromNode) : null;
+  const boundResource =
+    ownRes && ownRes.kind === 'resource'
+      ? ownRes
+      : tplRes && tplRes.kind === 'resource'
+        ? tplRes
+        : getNodesByKind(state.nodes, 'resource')[0] || null;
+
+  cancelWiring(state, callbacks);
+  state.navStack.push({
+    subProgramId: tplNode.id,
+    title: tplNode.templateName || tplNode.name,
+    scopeKind: 'control_template',
+    resourceBundle: boundResource ? cloneGraph(boundResource) : null,
+    parentGraph: cloneGraph(toSpecGraph(state)),
+    parentPan: { panX: state.panX, panY: state.panY, zoom: state.zoom }
+  });
+
+  const tplGraph = controlTemplateToSpecGraph(tplNode, boundResource, initialSampleProps);
+  state.centerStageMode = 'graph';
+  clearHistory(state);
+  state.appTitle = tplNode.templateName || tplNode.name;
+  state.nodes = cloneGraph(tplGraph.nodes);
+  state.edges = cloneGraph(tplGraph.edges);
+  state.controlTemplatePreview.simState = 'normal';
+  state.controlTemplatePreview.showSlotSample = true;
+  const firstPart = state.nodes.find((n) => n.kind === 'tpl_part');
+  state.selectedNodeIds = new Set(firstPart ? [firstPart.id] : state.nodes[0] ? [state.nodes[0].id] : []);
+  state.selectedEdgeId = null;
+  state.leanProof.status = 'idle';
+  state.leanProof.diagnostics = [];
+  syncRuntimeStateSchema(state, true);
+  refreshAll({ rebuildPreview: true });
+  requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
+  showToast(`Entered ControlTemplate Visual Graph: ${tplNode.templateName || tplNode.name}`);
+}
+
+function cancelControlTemplateEdit(): void {
+  const top = state.navStack[state.navStack.length - 1];
+  if (!top || top.scopeKind !== 'control_template') return;
+  const frame = state.navStack.pop()!;
+  cancelWiring(state, callbacks);
+  clearHistory(state);
+  state.appTitle = frame.parentGraph.title;
+  state.nodes = cloneGraph(frame.parentGraph.nodes);
+  state.edges = cloneGraph(frame.parentGraph.edges);
+  state.panX = frame.parentPan.panX;
+  state.panY = frame.parentPan.panY;
+  state.zoom = frame.parentPan.zoom;
+  state.selectedNodeIds = new Set([frame.subProgramId]);
+  state.selectedEdgeId = null;
+  state.leanProof.status = 'idle';
+  state.leanProof.diagnostics = [];
+  syncRuntimeStateSchema(state, true);
+  applyCanvasTransform(state, callbacks);
+  refreshAll({ rebuildPreview: true });
+  showToast(`Cancelled ControlTemplate edits`);
+}
+
 function enterSubProgram(nodeId: string): void {
   const node = getNodeById(state.nodes, nodeId);
   if (!node || node.kind !== 'subprogram') return;
@@ -1171,6 +1348,17 @@ function addNodeAt(kind: NodeKind, worldPos?: { x: number; y: number }): void {
 
   const newNode = createDefaultNode(kind, count, x, y);
   state.nodes.push(newNode);
+  if (newNode.kind === 'tpl_part') {
+    const root = getNodesByKind(state.nodes, 'tpl_root')[0];
+    if (root) {
+      state.edges.push({ id: uid('edge'), fromNode: newNode.id, fromPort: 'part', toNode: root.id, toPort: 'parts' });
+    }
+  } else if (newNode.kind === 'tpl_trigger') {
+    const root = getNodesByKind(state.nodes, 'tpl_root')[0];
+    if (root) {
+      state.edges.push({ id: uid('edge'), fromNode: newNode.id, fromPort: 'trigger', toNode: root.id, toPort: 'triggers' });
+    }
+  }
   state.selectedNodeIds = new Set([newNode.id]);
   state.selectedEdgeId = null;
   syncRuntimeStateSchema(state, false);
@@ -1233,6 +1421,18 @@ function dropNodeFromPalette(
     }
     if (wiredCount > 0) {
       feedbackMsg = `⚡ Dropped & auto-connected '${newNode.name}' (${wiredCount} wire${wiredCount > 1 ? 's' : ''})`;
+    } else if (newNode.kind === 'tpl_part') {
+      const root = getNodesByKind(state.nodes, 'tpl_root')[0];
+      if (root) {
+        state.edges.push({ id: uid('edge'), fromNode: newNode.id, fromPort: 'part', toNode: root.id, toPort: 'parts' });
+        feedbackMsg = `⚡ Placed Visual Part '${newNode.name}' & wired → Template Root`;
+      }
+    } else if (newNode.kind === 'tpl_trigger') {
+      const root = getNodesByKind(state.nodes, 'tpl_root')[0];
+      if (root) {
+        state.edges.push({ id: uid('edge'), fromNode: newNode.id, fromPort: 'trigger', toNode: root.id, toPort: 'triggers' });
+        feedbackMsg = `⚡ Placed State Trigger '${newNode.name}' & wired → Template Root`;
+      }
     }
   }
 
@@ -1482,18 +1682,29 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
   items.push(`<button type="button" class="ctx-item" data-ctx="selAll">Select All <span class="ctx-kbd">⌘A</span></button>`);
   items.push(`<div class="ctx-sep"></div>`);
   items.push(`<div class="ctx-heading">Quick Add Here</div>`);
-  const quickKinds: Array<[NodeKind, string]> = [
-    ['state', 'State Field'],
-    ['collection', 'Collection (List)'],
-    ['predicate', 'Predicate'],
-    ['module_ref', 'Module Ref (Cross-Graph)'],
-    ['reroute', 'Reroute Waypoint'],
-    ['portal_out', 'Portal Out (Wireless)'],
-    ['portal_in', 'Portal In (Wireless)'],
-    ['list', 'List View'],
-    ['table', 'Data Table'],
-    ['group', 'Group Frame']
-  ];
+  const quickKinds: Array<[NodeKind, string]> = isInControlTemplateScope(state)
+    ? [
+        ['tpl_prop', 'Template Prop ({tpl:...})'],
+        ['tpl_resource', 'Resource Token ({res:...})'],
+        ['tpl_part', 'Visual Part'],
+        ['tpl_trigger', 'Visual State Trigger'],
+        ['reroute', 'Reroute Waypoint'],
+        ['portal_out', 'Portal Out (Wireless)'],
+        ['portal_in', 'Portal In (Wireless)'],
+        ['group', 'Group Frame']
+      ]
+    : [
+        ['state', 'State Field'],
+        ['collection', 'Collection (List)'],
+        ['predicate', 'Predicate'],
+        ['module_ref', 'Module Ref (Cross-Graph)'],
+        ['reroute', 'Reroute Waypoint'],
+        ['portal_out', 'Portal Out (Wireless)'],
+        ['portal_in', 'Portal In (Wireless)'],
+        ['list', 'List View'],
+        ['table', 'Data Table'],
+        ['group', 'Group Frame']
+      ];
   quickKinds.forEach(([k, label]) => {
     items.push(`<button type="button" class="ctx-item" data-ctx-add="${k}">+ ${label}</button>`);
   });
@@ -1634,7 +1845,6 @@ function bootstrap(): void {
     requestAnimationFrame(() => callbacks.renderEdges());
   });
   logicEditor = new LogicEditorController();
-  templateEditor = new TemplateEditorController();
   solutionExplorer = new SolutionExplorerController(state, callbacks);
   const templatesDialog = initTemplatesDialog(state, callbacks);
   const searchDialog = initSearchDialog(state, callbacks, dockManager);
@@ -1900,7 +2110,33 @@ function bootstrap(): void {
     btn.addEventListener('click', () => {
       closeMenus();
       const kind = btn.dataset.addKind as NodeKind | undefined;
-      if (kind) addNodeAt(kind);
+      if (!kind) return;
+      const partKind = btn.dataset.partKind;
+      if (kind === 'tpl_part' && partKind) {
+        const vp = getRequiredEl('canvasViewport').getBoundingClientRect();
+        const wx = Math.round((vp.width * 0.42 - state.panX) / state.zoom + (Math.random() * 40 - 20));
+        const wy = Math.round((vp.height * 0.35 - state.panY) / state.zoom + (Math.random() * 40 - 20));
+        const extraProps = {
+          partKind,
+          name: `${partKind}_${state.nodes.filter((n) => n.kind === 'tpl_part').length + 1}`,
+          ...(partKind === 'badge'
+            ? { text: 'VERIFIED', bg: '{res:brandAccent}', fg: '#ffffff' }
+            : partKind === 'button'
+              ? { text: 'Action', bg: '{res:brandAccent}', fg: '#ffffff' }
+              : partKind === 'progress'
+                ? { valueExpr: '72', bg: '{res:brandAccent}', text: undefined }
+                : partKind === 'content_presenter'
+                  ? { padding: '6px 0 0 0', text: undefined }
+                  : partKind === 'divider'
+                    ? { text: undefined }
+                    : partKind === 'icon'
+                      ? { text: '✦', fg: '{res:brandAccent}', fontSize: '18px' }
+                      : {})
+        } as Partial<GraphNode>;
+        dropNodeFromPalette(kind, { x: wx, y: wy }, { extraProps });
+      } else {
+        addNodeAt(kind);
+      }
     });
   });
 

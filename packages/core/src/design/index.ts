@@ -5,12 +5,21 @@ import type {
   ControlTemplateNode,
   ControlTemplatePart,
   ControlTemplateStateTrigger,
+  GraphEdge,
+  GraphNode,
   ResourceBundleNode,
   RuntimeStateMap,
+  SpecGraph,
   StyleTokenNode,
-  TemplatePropDef
+  TemplatePropDef,
+  TplPartNode,
+  TplPropNode,
+  TplResourceNode,
+  TplRootNode,
+  TplTriggerNode
 } from '../types.js';
-import { uid } from '../utils.js';
+import { cloneGraph, uid } from '../utils.js';
+import { resolveEffectiveSource } from '../graph/queries.js';
 
 export function isValidHexColor(hex: string): boolean {
   return /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.test((hex || '').trim());
@@ -506,4 +515,339 @@ export function graphToControlTemplate(
   });
 
   return { props, parts, stateTriggers };
+}
+
+/**
+ * Convert a ControlTemplateNode into a full main-canvas SpecGraph using first-class
+ * `tpl_prop`, `tpl_resource`, `tpl_part`, `tpl_trigger`, and `tpl_root` nodes.
+ * Preserves any saved `templateSpecGraph` (including Groups, Reroutes & Wireless Portals).
+ */
+export function controlTemplateToSpecGraph(
+  tpl: ControlTemplateNode,
+  bundle?: ResourceBundleNode | null,
+  initialSampleValues?: Record<string, string>
+): SpecGraph {
+  if (tpl.templateSpecGraph && tpl.templateSpecGraph.nodes.some((n) => n.kind === 'tpl_root')) {
+    const saved = cloneGraph(tpl.templateSpecGraph);
+    if (initialSampleValues) {
+      saved.nodes.forEach((n) => {
+        if (n.kind === 'tpl_prop' && initialSampleValues[n.propName] !== undefined) {
+          n.sampleValue = initialSampleValues[n.propName];
+        }
+      });
+    }
+    return saved;
+  }
+
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+
+  const rootId = 'tpl_root_main';
+  const rootNode: TplRootNode = {
+    id: rootId,
+    category: 'template',
+    kind: 'tpl_root',
+    name: tpl.templateName || tpl.name || 'TemplateRoot',
+    templateName: tpl.templateName || tpl.name || 'CustomTemplate',
+    targetKind: tpl.targetKind || 'card',
+    description: tpl.description || '',
+    x: 680,
+    y: 160
+  };
+  nodes.push(rootNode);
+
+  const propNodeByName = new Map<string, string>();
+  let leftY = 50;
+  (tpl.props || []).forEach((p, idx) => {
+    const id = `tpl_prop_${idx}`;
+    propNodeByName.set(p.name, id);
+    const pn: TplPropNode = {
+      id,
+      category: 'template',
+      kind: 'tpl_prop',
+      name: p.name,
+      propName: p.name,
+      propType: p.propType,
+      defaultValue: p.defaultValue,
+      sampleValue: initialSampleValues?.[p.name] ?? p.defaultValue,
+      x: 40,
+      y: leftY
+    };
+    nodes.push(pn);
+    leftY += 155;
+  });
+
+  const refResKeys = extractTemplateResourceKeys(tpl);
+  const availKeys = [
+    ...(bundle?.tokens || []).map((t) => t.key),
+    ...(bundle?.entries || []).map((e) => e.key)
+  ];
+  const resKeysToCreate = [...new Set(refResKeys)];
+  if (resKeysToCreate.length === 0 && availKeys.length > 0) {
+    resKeysToCreate.push(...availKeys.slice(0, 3));
+  }
+
+  const resNodeByKey = new Map<string, string>();
+  if (propsOrAny(tpl.props) && resKeysToCreate.length > 0) leftY += 20;
+  resKeysToCreate.forEach((key, idx) => {
+    const id = `tpl_res_${idx}`;
+    resNodeByKey.set(key, id);
+    const rn: TplResourceNode = {
+      id,
+      category: 'template',
+      kind: 'tpl_resource',
+      name: key,
+      resourceKey: key,
+      x: 40,
+      y: leftY
+    };
+    nodes.push(rn);
+    leftY += 145;
+  });
+
+  const tryWireToken = (raw: string | undefined, toNode: string, toPort: string): void => {
+    if (!raw) return;
+    const trimmed = raw.trim();
+    const tplMatch = trimmed.match(/^\{tpl:([a-zA-Z0-9_]+)\}$/);
+    if (tplMatch && propNodeByName.has(tplMatch[1])) {
+      edges.push({
+        id: uid('te'),
+        fromNode: propNodeByName.get(tplMatch[1])!,
+        fromPort: 'val',
+        toNode,
+        toPort
+      });
+      return;
+    }
+    const resMatch = trimmed.match(/^\{res:([a-zA-Z0-9_.-]+)\}$/);
+    if (resMatch && resNodeByKey.has(resMatch[1])) {
+      edges.push({
+        id: uid('te'),
+        fromNode: resNodeByKey.get(resMatch[1])!,
+        fromPort: 'val',
+        toNode,
+        toPort
+      });
+    }
+  };
+
+  let midY = 50;
+  (tpl.parts || []).forEach((part, idx) => {
+    const id = part.id || `tpl_part_${idx}`;
+    const partNode: TplPartNode = {
+      id,
+      category: 'template',
+      kind: 'tpl_part',
+      name: `${part.kind}_${idx + 1}`,
+      partKind: part.kind,
+      text: part.text,
+      bg: part.bg,
+      fg: part.fg,
+      border: part.border,
+      radius: part.radius,
+      padding: part.padding,
+      fontSize: part.fontSize,
+      valueExpr: part.valueExpr,
+      visibleProp: part.visibleProp,
+      x: 360,
+      y: midY
+    };
+    nodes.push(partNode);
+    midY += 178;
+
+    tryWireToken(part.text, id, 'text');
+    tryWireToken(part.bg, id, 'bg');
+    tryWireToken(part.fg, id, 'fg');
+    tryWireToken(part.border, id, 'border');
+    if (part.visibleProp && propNodeByName.has(part.visibleProp)) {
+      edges.push({
+        id: uid('te'),
+        fromNode: propNodeByName.get(part.visibleProp)!,
+        fromPort: 'val',
+        toNode: id,
+        toPort: 'visible'
+      });
+    }
+    edges.push({
+      id: uid('te'),
+      fromNode: id,
+      fromPort: 'part',
+      toNode: rootId,
+      toPort: 'parts'
+    });
+  });
+
+  if ((tpl.parts || []).length > 0 && (tpl.stateTriggers || []).length > 0) midY += 20;
+  (tpl.stateTriggers || []).forEach((tr, idx) => {
+    const id = `tpl_trig_${idx}`;
+    const trigNode: TplTriggerNode = {
+      id,
+      category: 'template',
+      kind: 'tpl_trigger',
+      name: `on_${tr.state}`,
+      triggerState: tr.state,
+      bg: tr.bg,
+      fg: tr.fg,
+      border: tr.border,
+      opacity: tr.opacity,
+      x: 360,
+      y: midY
+    };
+    nodes.push(trigNode);
+    midY += 160;
+
+    tryWireToken(tr.bg, id, 'bg');
+    tryWireToken(tr.fg, id, 'fg');
+    tryWireToken(tr.border, id, 'border');
+    edges.push({
+      id: uid('te'),
+      fromNode: id,
+      fromPort: 'trigger',
+      toNode: rootId,
+      toPort: 'triggers'
+    });
+  });
+
+  rootNode.y = Math.max(90, Math.round(Math.max(leftY, midY) / 2 - 70));
+
+  return {
+    title: tpl.templateName || tpl.name || 'ControlTemplate',
+    nodes,
+    edges
+  };
+}
+
+function propsOrAny(arr?: unknown[]): boolean {
+  return Boolean(arr && arr.length > 0);
+}
+
+/**
+ * Compile a full main-canvas ControlTemplate SpecGraph back into canonical ControlTemplateNode fields.
+ * Transparently resolves bindings routed through Reroute waypoints & Wireless Portals (`portal_out`/`portal_in`).
+ */
+export function specGraphToControlTemplate(
+  graph: Pick<SpecGraph, 'nodes' | 'edges'>,
+  baseTpl?: Partial<ControlTemplateNode>
+): {
+  templateName: string;
+  targetKind: ControlTemplateNode['targetKind'];
+  description: string;
+  props: TemplatePropDef[];
+  parts: ControlTemplatePart[];
+  stateTriggers: ControlTemplateStateTrigger[];
+  samplePropValues: Record<string, string>;
+} {
+  const rootNode = graph.nodes.find((n): n is TplRootNode => n.kind === 'tpl_root') || null;
+
+  const resolveBinding = (targetNodeId: string, toPort: string): string | null => {
+    const src = resolveEffectiveSource(graph, targetNodeId, toPort);
+    if (!src) return null;
+    if (src.kind === 'tpl_prop') return `{tpl:${src.propName || src.name}}`;
+    if (src.kind === 'tpl_resource') return `{res:${src.resourceKey || src.name}}`;
+    return null;
+  };
+
+  const resolveVisibleProp = (targetNodeId: string): string | undefined => {
+    const src = resolveEffectiveSource(graph, targetNodeId, 'visible');
+    if (src && src.kind === 'tpl_prop') return src.propName || src.name;
+    return undefined;
+  };
+
+  // Resolve ALL effective upstream nodes wired into a multi-input port (supporting reroutes & wireless portals!)
+  const collectMultiInputSources = (targetNodeId: string, toPort: string): Set<string> => {
+    const result = new Set<string>();
+    const visited = new Set<string>();
+    const walk = (nodeId: string, portId: string): void => {
+      const key = `${nodeId}:${portId}`;
+      if (visited.has(key)) return;
+      visited.add(key);
+      for (const edge of graph.edges) {
+        if (edge.toNode !== nodeId || edge.toPort !== portId) continue;
+        const src = graph.nodes.find((n) => n.id === edge.fromNode);
+        if (!src) continue;
+        if (src.kind === 'reroute') {
+          walk(src.id, 'in');
+        } else if (src.kind === 'portal_in') {
+          const sender = graph.nodes.find((n) => n.kind === 'portal_out' && n.channel === src.channel);
+          if (sender) walk(sender.id, 'in');
+        } else {
+          result.add(src.id);
+        }
+      }
+    };
+    walk(targetNodeId, toPort);
+    return result;
+  };
+
+  const propNodes = graph.nodes
+    .filter((n): n is TplPropNode => n.kind === 'tpl_prop')
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+
+  const samplePropValues: Record<string, string> = {};
+  const props: TemplatePropDef[] = propNodes.map((pn) => {
+    const pName = (pn.propName || pn.name || 'prop').trim() || 'prop';
+    samplePropValues[pName] = pn.sampleValue ?? pn.defaultValue ?? '';
+    return {
+      name: pName,
+      propType: pn.propType || 'String',
+      defaultValue: pn.defaultValue ?? ''
+    };
+  });
+
+  const connectedPartIds = rootNode ? collectMultiInputSources(rootNode.id, 'parts') : new Set<string>();
+  const partNodes = graph.nodes
+    .filter((n): n is TplPartNode => n.kind === 'tpl_part' && (connectedPartIds.size === 0 || connectedPartIds.has(n.id)))
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+
+  const parts: ControlTemplatePart[] = partNodes.map((pn) => {
+    const part: ControlTemplatePart = {
+      id: pn.id,
+      kind: pn.partKind || 'text'
+    };
+    const textVal = resolveBinding(pn.id, 'text') ?? pn.text;
+    const bgVal = resolveBinding(pn.id, 'bg') ?? pn.bg;
+    const fgVal = resolveBinding(pn.id, 'fg') ?? pn.fg;
+    const borderVal = resolveBinding(pn.id, 'border') ?? pn.border;
+    const visProp = resolveVisibleProp(pn.id) ?? pn.visibleProp;
+
+    if (textVal) part.text = textVal;
+    if (bgVal) part.bg = bgVal;
+    if (fgVal) part.fg = fgVal;
+    if (borderVal) part.border = borderVal;
+    if (pn.radius) part.radius = pn.radius;
+    if (pn.padding) part.padding = pn.padding;
+    if (pn.fontSize) part.fontSize = pn.fontSize;
+    if (pn.valueExpr) part.valueExpr = pn.valueExpr;
+    if (visProp) part.visibleProp = visProp;
+    return part;
+  });
+
+  const connectedTrigIds = rootNode ? collectMultiInputSources(rootNode.id, 'triggers') : new Set<string>();
+  const trigNodes = graph.nodes
+    .filter((n): n is TplTriggerNode => n.kind === 'tpl_trigger' && (connectedTrigIds.size === 0 || connectedTrigIds.has(n.id)))
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+
+  const stateTriggers: ControlTemplateStateTrigger[] = trigNodes.map((tn) => {
+    const tr: ControlTemplateStateTrigger = {
+      state: tn.triggerState || 'hover'
+    };
+    const bgVal = resolveBinding(tn.id, 'bg') ?? tn.bg;
+    const fgVal = resolveBinding(tn.id, 'fg') ?? tn.fg;
+    const borderVal = resolveBinding(tn.id, 'border') ?? tn.border;
+    if (bgVal) tr.bg = bgVal;
+    if (fgVal) tr.fg = fgVal;
+    if (borderVal) tr.border = borderVal;
+    if (typeof tn.opacity === 'number' && !Number.isNaN(tn.opacity)) tr.opacity = tn.opacity;
+    return tr;
+  });
+
+  return {
+    templateName: (rootNode?.templateName || baseTpl?.templateName || baseTpl?.name || 'CustomTemplate').trim(),
+    targetKind: rootNode?.targetKind || baseTpl?.targetKind || 'card',
+    description: rootNode?.description ?? baseTpl?.description ?? '',
+    props,
+    parts,
+    stateTriggers,
+    samplePropValues
+  };
 }

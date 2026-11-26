@@ -7,7 +7,13 @@ import {
   highlightTsxLine
 } from '@leanui/codegen';
 import { escapeHtml, sanitizeIdent } from '@leanui/core';
-import { getPrimarySelectedNodeId, toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
+import {
+  getActiveContextResourceBundle,
+  getPrimarySelectedNodeId,
+  toSpecGraph,
+  type StudioCallbacks,
+  type StudioState
+} from '../state.js';
 import { getRequiredEl } from './dom.js';
 import { buildSourceMapIndex, type CodeTarget } from './source-map.js';
 
@@ -133,8 +139,9 @@ export function syncCodeHighlights(state: StudioState): void {
 
 export function renderCodePanels(state: StudioState, callbacks?: StudioCallbacks): void {
   const graph = toSpecGraph(state);
-  const nextLean = generateLeanSpec(graph, { importLeanUI: true });
-  const nextLeanStandalone = generateLeanSpec(graph, { importLeanUI: false });
+  const contextResourceBundle = getActiveContextResourceBundle(state);
+  const nextLean = generateLeanSpec(graph, { importLeanUI: true, contextResourceBundle });
+  const nextLeanStandalone = generateLeanSpec(graph, { importLeanUI: false, contextResourceBundle });
 
   if (state.leanProof.lastProvedCode && state.leanProof.lastProvedCode !== nextLean) {
     state.leanProof.status = 'idle';

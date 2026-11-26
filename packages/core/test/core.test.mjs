@@ -16,6 +16,7 @@ import {
   computeInitialStateMap,
   computeWcagContrastX10,
   controlTemplateToGraph,
+  controlTemplateToSpecGraph,
   copySelection,
   createDefaultNode,
   createDefaultSolution,
@@ -58,6 +59,7 @@ import {
   polylineHitsObstacle,
   resolveEffectiveSource,
   resolveResourceToken,
+  specGraphToControlTemplate,
   resolveResourceValue,
   routeGraphEdges,
   serializeToCsv,
@@ -761,4 +763,65 @@ test('Lean 4 def app-interop, expanded ExprEngine, visual tactic graph round-tri
 
   autoLayoutControlTemplateGraph(ctGraph);
   assert.ok(ctGraph.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y)));
+});
+
+test('Unified ControlTemplate SpecGraph compiler supports full main-canvas parity (reroutes, portals, Y-order, 5 auto-layouts)', () => {
+  const tk = structuredClone(PRESETS.templated_kit);
+  const bundle = tk.nodes.find((n) => n.id === 'res_tokens');
+  const metricTpl = tk.nodes.find((n) => n.id === 'tpl_metric');
+  const tplSpec = controlTemplateToSpecGraph(metricTpl, bundle);
+
+  assert.ok(tplSpec.nodes.every((n) => n.category === 'template'));
+  assert.equal(tplSpec.nodes.filter((n) => n.kind === 'tpl_root').length, 1);
+  assert.equal(tplSpec.nodes.filter((n) => n.kind === 'tpl_prop').length, 4);
+  assert.equal(tplSpec.nodes.filter((n) => n.kind === 'tpl_part').length, 4);
+  assert.equal(tplSpec.nodes.filter((n) => n.kind === 'tpl_trigger').length, 2);
+
+  // 1. Splice a main-canvas reroute waypoint onto a prop -> part.text wire
+  const textEdge = tplSpec.edges.find((e) => e.toPort === 'text');
+  assert.ok(textEdge, 'Expected a wired text binding edge');
+  const targetPartId = textEdge.toNode;
+  const origSrcProp = tplSpec.nodes.find((n) => n.id === textEdge.fromNode);
+  const rer = spliceRerouteOnEdge(tplSpec, textEdge.id, 240, 120);
+  assert.ok(rer && rer.kind === 'reroute');
+
+  // 2. Split a resource -> part.bg (or fg) wire into wireless portals (portal_out -> portal_in)
+  const brushEdge = tplSpec.edges.find((e) => e.toPort === 'bg' || e.toPort === 'fg');
+  assert.ok(brushEdge, 'Expected a wired brush binding edge');
+  const brushTargetId = brushEdge.toNode;
+  const brushPort = brushEdge.toPort;
+  const origResNode = tplSpec.nodes.find((n) => n.id === brushEdge.fromNode);
+  const portals = splitEdgeWithPortals(tplSpec, brushEdge.id, 260, 220);
+  assert.ok(portals && portals.sendNode.kind === 'portal_out' && portals.recvNode.kind === 'portal_in');
+
+  // 3. Reorder first two tpl_part nodes vertically
+  const partsByY = tplSpec.nodes.filter((n) => n.kind === 'tpl_part').sort((a, b) => a.y - b.y);
+  const firstKind = partsByY[0].partKind;
+  const secondKind = partsByY[1].partKind;
+  [partsByY[0].y, partsByY[1].y] = [partsByY[1].y, partsByY[0].y];
+
+  // Clear inline fallbacks on the rerouted & portal-split parts to prove resolution traverses reroute & portals!
+  const targetPartNode = tplSpec.nodes.find((n) => n.id === targetPartId);
+  targetPartNode.text = '';
+  const brushPartNode = tplSpec.nodes.find((n) => n.id === brushTargetId);
+  brushPartNode[brushPort] = '';
+
+  const compiled = specGraphToControlTemplate(tplSpec, metricTpl);
+  assert.equal(compiled.props.length, 4);
+  assert.equal(compiled.parts.length, 4);
+  assert.equal(compiled.stateTriggers.length, 2);
+  assert.equal(compiled.parts[0].kind, secondKind);
+  assert.equal(compiled.parts[1].kind, firstKind);
+
+  const recompiledTextPart = compiled.parts.find((p) => p.id === targetPartId);
+  assert.equal(recompiledTextPart?.text, `{tpl:${origSrcProp.propName}}`, 'Rerouted binding must resolve through reroute node');
+  const recompiledBrushPart = compiled.parts.find((p) => p.id === brushTargetId);
+  assert.equal(recompiledBrushPart?.[brushPort], `{res:${origResNode.resourceKey}}`, 'Wireless portal binding must resolve through portal_out/portal_in');
+
+  // 4. All 5 main Studio Auto-Layouts work cleanly on a ControlTemplate SpecGraph
+  for (const mode of ['layered', 'hierarchical', 'grouped', 'tree', 'grid']) {
+    const copy = structuredClone(tplSpec);
+    applyLayoutMode(copy.nodes, copy.edges, mode);
+    assert.ok(copy.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y)), `Layout '${mode}' failed on ControlTemplate SpecGraph`);
+  }
 });

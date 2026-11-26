@@ -19,15 +19,23 @@ import {
   getResourceMissingLocales,
   isPortCompatible,
   isValidHexColor,
+  specGraphToControlTemplate,
   toPascalCase,
   validateForeignKeys,
+  type ControlTemplateNode,
   type Diagnostic,
   type LeanType,
+  type ResourceBundleNode,
   type RuntimeStateMap,
   type RuntimeValue,
   type SpecGraph,
   type VerificationResult
 } from '@leanui/core';
+
+export interface VerifyGraphOptions {
+  depth?: number;
+  contextResourceBundle?: ResourceBundleNode | null;
+}
 
 function getBoundaryProbeValues(leanType: LeanType): RuntimeValue[] {
   switch (leanType) {
@@ -60,10 +68,17 @@ function validateInitLiteral(raw: string, leanType: LeanType): string | null {
   return null;
 }
 
-export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0): VerificationResult {
+export function verifyGraph(
+  graph: Pick<SpecGraph, 'nodes' | 'edges'>,
+  depthOrOpts: number | VerifyGraphOptions = 0
+): VerificationResult {
+  const depth = typeof depthOrOpts === 'number' ? depthOrOpts : depthOrOpts.depth ?? 0;
+  const contextResourceBundle = typeof depthOrOpts === 'number' ? null : depthOrOpts.contextResourceBundle ?? null;
   const diagnostics: Diagnostic[] = [];
   const invalidEdgeIds = new Set<string>();
   const invalidNodeIds = new Set<string>();
+
+  const tplScopeNodes = graph.nodes.filter((n) => n.category === 'template');
 
   const leanTypes = getNodesByKind(graph.nodes, 'lean_type');
   const leanDefs = getNodesByKind(graph.nodes, 'lean_def');
@@ -1277,6 +1292,100 @@ export function verifyGraph(graph: Pick<SpecGraph, 'nodes' | 'edges'>, depth = 0
       }
     });
   });
+
+  // 6j. ControlTemplate Visual Graph Scope Verification (when editing a ControlTemplate directly on the Main Canvas)
+  if (tplScopeNodes.length > 0) {
+    const compiled = specGraphToControlTemplate(graph);
+    const rootNode = getNodesByKind(graph.nodes, 'tpl_root')[0] || null;
+    const synthTpl: ControlTemplateNode = {
+      id: rootNode?.id || 'tpl_root_main',
+      category: 'design',
+      kind: 'control_template',
+      name: compiled.templateName || 'ControlTemplate',
+      templateName: compiled.templateName,
+      targetKind: compiled.targetKind,
+      props: compiled.props,
+      parts: compiled.parts,
+      stateTriggers: compiled.stateTriggers,
+      x: 0,
+      y: 0
+    };
+    if (!rootNode) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'TPL001',
+        nodeId: tplScopeNodes[0]?.id,
+        message: `ControlTemplate graph requires a 'Template Root' (tpl_root) node`
+      });
+    } else if (!compiled.templateName.trim() || compiled.parts.length === 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'TPL001',
+        nodeId: rootNode.id,
+        message: `ControlTemplate '${compiled.templateName || rootNode.name}' requires a templateName and at least 1 Visual Part wired into parts[]`
+      });
+      invalidNodeIds.add(rootNode.id);
+    }
+
+    const declaredProps = new Set(compiled.props.map((p) => p.name));
+    extractTemplatePropRefs(synthTpl).forEach((propRef) => {
+      if (!declaredProps.has(propRef)) {
+        const offendingPart = compiled.parts.find((pt) =>
+          [pt.text, pt.bg, pt.fg, pt.border, pt.radius, pt.padding, pt.fontSize].some((v) =>
+            v?.includes(`{tpl:${propRef}}`)
+          ) || pt.visibleProp === propRef
+        );
+        const offenderId = offendingPart?.id || rootNode?.id || tplScopeNodes[0]?.id;
+        diagnostics.push({
+          severity: 'error',
+          code: 'TPL002',
+          nodeId: offenderId,
+          message: `ControlTemplate references undeclared TemplateBinding '{tpl:${propRef}}' (add a tpl_prop node named '${propRef}')`
+        });
+        if (offenderId) invalidNodeIds.add(offenderId);
+      }
+    });
+
+    const availBundle = contextResourceBundle || resources[0] || null;
+    if (availBundle) {
+      const availKeys = new Set<string>([
+        ...(availBundle.tokens ?? []).map((t) => t.key),
+        ...(availBundle.entries ?? []).map((e) => e.key)
+      ]);
+      const reportedResKeys = new Set<string>();
+      extractTemplateResourceKeys(synthTpl).forEach((resKey) => {
+        if (!availKeys.has(resKey)) {
+          reportedResKeys.add(resKey);
+          const offendingResNode = getNodesByKind(graph.nodes, 'tpl_resource').find((rn) => rn.resourceKey === resKey);
+          const offendingPart = compiled.parts.find((pt) =>
+            [pt.text, pt.bg, pt.fg, pt.border, pt.radius, pt.padding, pt.fontSize].some((v) =>
+              v?.includes(`{res:${resKey}}`)
+            )
+          );
+          const offenderId = offendingResNode?.id || offendingPart?.id || rootNode?.id;
+          diagnostics.push({
+            severity: 'error',
+            code: 'TPL003',
+            nodeId: offenderId,
+            message: `Unresolved resource key '{res:${resKey}}' in bound Resource Dictionary '${availBundle.name}'`
+          });
+          if (offenderId) invalidNodeIds.add(offenderId);
+        }
+      });
+      getNodesByKind(graph.nodes, 'tpl_resource').forEach((rn) => {
+        const key = (rn.resourceKey || '').trim();
+        if (key && !availKeys.has(key) && !reportedResKeys.has(key)) {
+          diagnostics.push({
+            severity: 'error',
+            code: 'TPL003',
+            nodeId: rn.id,
+            message: `Resource Token node '${rn.name}' references missing key '{res:${key}}' in '${availBundle.name}'`
+          });
+          invalidNodeIds.add(rn.id);
+        }
+      });
+    }
+  }
 
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));

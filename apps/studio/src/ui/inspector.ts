@@ -3,6 +3,7 @@ import {
   DATA_PROVIDER_META,
   coerceInitValue,
   computeWcagContrastX10,
+  createDefaultNode,
   escapeHtml,
   extractModuleExports,
   fetchDataSourceRows,
@@ -11,6 +12,7 @@ import {
   getNodeById,
   getNodesByKind,
   parseLocalDataFile,
+  resolveResourceToken,
   savePersistedDataSourceRows,
   serializeToCsv,
   type CollectionFieldDef,
@@ -34,6 +36,7 @@ import {
   type TemplatePropType
 } from '@leanui/core';
 import {
+  getActiveContextResourceBundle,
   getPrimarySelectedNodeId,
   syncActiveModuleToSolution,
   syncActiveSubProgramBack,
@@ -59,6 +62,11 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   style: '#f43f5e',
   resource: '#14b8a6',
   control_template: '#d946ef',
+  tpl_prop: '#3b82f6',
+  tpl_resource: '#14b8a6',
+  tpl_part: '#d946ef',
+  tpl_trigger: '#f59e0b',
+  tpl_root: '#c026d3',
   datasource: '#f97316',
   data_query: '#0284c7',
   effect: '#f97316',
@@ -1302,6 +1310,258 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <textarea class="textarea-ctrl mono" id="insp_val_rules" rows="5">${escapeHtml((node.rules || []).map((r) => `${r.label} | ${r.expr} | ${r.message}`).join('\n'))}</textarea>
       </div>
     `;
+  } else if (node.kind === 'tpl_prop') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_tplp_name">Prop Identifier <span class="field-hint">{tpl:${escapeHtml(node.propName)}}</span></label>
+        <input class="input-ctrl mono" id="insp_tplp_name" value="${escapeHtml(node.propName || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplp_type">Lean Prop Type</label>
+        <select class="select-ctrl mono" id="insp_tplp_type">
+          ${(['String', 'Nat', 'Bool', 'Color'] as TemplatePropType[])
+            .map((t) => `<option value="${t}"${node.propType === t ? ' selected' : ''}>${t}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplp_def">Default Value</label>
+        <input class="input-ctrl mono" id="insp_tplp_def" value="${escapeHtml(node.defaultValue ?? '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplp_sample">Live Preview Sample Value <span class="field-hint">WYSIWYG test</span></label>
+        <input class="input-ctrl mono" id="insp_tplp_sample" value="${escapeHtml(node.sampleValue ?? node.defaultValue ?? '')}" />
+      </div>
+    `;
+  } else if (node.kind === 'tpl_resource') {
+    const bundle = getActiveContextResourceBundle(state);
+    const tokenKeys = (bundle?.tokens || []).map((t) => t.key);
+    const entryKeys = (bundle?.entries || []).map((e) => e.key);
+    const allKeys = Array.from(new Set([...tokenKeys, ...entryKeys]));
+    const resolvedVal = resolveResourceToken(bundle, node.resourceKey, {
+      locale: state.previewLocale || 'en',
+      darkMode: Boolean(state.controlTemplatePreview.simDark)
+    });
+    const isColor = Boolean(resolvedVal && /^#[0-9a-f]{3,8}$/i.test(resolvedVal));
+    fieldsHtml += `
+      ${
+        resolvedVal
+          ? `<div class="proof-design-row" style="cursor:default">
+              ${isColor ? `<span class="proof-swatch" style="background:${escapeHtml(resolvedVal)};width:26px;height:26px"></span>` : `<span class="proof-swatch">Res</span>`}
+              <div class="proof-design-info">
+                <div class="proof-design-name">{res:${escapeHtml(node.resourceKey)}}</div>
+                <div class="proof-row-meta mono">${escapeHtml(resolvedVal)}</div>
+              </div>
+              <span class="proof-badge ok">✓ Resolved</span>
+            </div>`
+          : `<div class="proof-design-row" style="cursor:default">
+              <div class="proof-design-info">
+                <div class="proof-design-name">{res:${escapeHtml(node.resourceKey)}}</div>
+                <div class="proof-row-meta">${bundle ? `Not found in ${escapeHtml(bundle.name)}` : 'No parent ResourceBundle wired'}</div>
+              </div>
+              <span class="proof-badge ${bundle ? 'err' : 'ok'}">${bundle ? '⚠ TPL002' : 'Fallback'}</span>
+            </div>`
+      }
+      ${
+        allKeys.length
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_tplr_pick">Pick from ${escapeHtml(bundle?.name || 'Resources')}</label>
+              <select class="select-ctrl mono" id="insp_tplr_pick">
+                <option value="">-- Choose Token / i18n Key --</option>
+                ${allKeys
+                  .map((k) => `<option value="${escapeHtml(k)}"${node.resourceKey === k ? ' selected' : ''}>${escapeHtml(k)}</option>`)
+                  .join('')}
+              </select>
+            </div>`
+          : ''
+      }
+      <div class="field-group">
+        <label class="field-label" for="insp_tplr_key">Resource Key <span class="field-hint">{res:key}</span></label>
+        <input class="input-ctrl mono" id="insp_tplr_key" value="${escapeHtml(node.resourceKey || '')}" />
+      </div>
+    `;
+  } else if (node.kind === 'tpl_part') {
+    const propNodes = getNodesByKind(state.nodes, 'tpl_prop');
+    const resNodes = getNodesByKind(state.nodes, 'tpl_resource');
+    const bundle = getActiveContextResourceBundle(state);
+    const resKeys = Array.from(
+      new Set([
+        ...resNodes.map((r) => r.resourceKey),
+        ...(bundle?.tokens || []).map((t) => t.key)
+      ])
+    ).slice(0, 8);
+    const hexOrFallback = (v: string | undefined, fb: string) => (v && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : fb);
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_tplpt_kind">Visual Part Kind</label>
+        <select class="select-ctrl mono" id="insp_tplpt_kind">
+          ${(
+            ['text', 'badge', 'button', 'progress', 'icon', 'content_presenter', 'divider', 'border', 'row', 'stack'] as ControlTemplatePartKind[]
+          )
+            .map((k) => `<option value="${k}"${node.partKind === k ? ' selected' : ''}>${k}</option>`)
+            .join('')}
+        </select>
+      </div>
+      ${
+        node.partKind !== 'divider' && node.partKind !== 'content_presenter'
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_tplpt_text">Text / Content <span class="field-hint">{tpl:...} or {res:...}</span></label>
+              <input class="input-ctrl mono" id="insp_tplpt_text" value="${escapeHtml(node.text || '')}" placeholder="{tpl:title}" />
+            </div>`
+          : ''
+      }
+      ${
+        node.partKind === 'progress'
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_tplpt_val">Progress Value (0–100 or {tpl:...})</label>
+              <input class="input-ctrl mono" id="insp_tplpt_val" value="${escapeHtml(node.valueExpr || '72')}" />
+            </div>`
+          : ''
+      }
+      <div class="field-group">
+        <label class="field-label" for="insp_tplpt_bg">Background Brush</label>
+        <div class="schema-row">
+          <input class="input-ctrl mono" id="insp_tplpt_bg" value="${escapeHtml(node.bg || '')}" placeholder="{res:surfaceBg} or #hex" style="flex:1" />
+          <input type="color" id="insp_tplpt_bg_pick" value="${hexOrFallback(node.bg, '#1e293b')}" style="width:32px;height:28px;padding:1px;border:1px solid var(--border);border-radius:4px;background:none" title="Pick literal color" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplpt_fg">Foreground Brush</label>
+        <div class="schema-row">
+          <input class="input-ctrl mono" id="insp_tplpt_fg" value="${escapeHtml(node.fg || '')}" placeholder="{res:surfaceFg} or #hex" style="flex:1" />
+          <input type="color" id="insp_tplpt_fg_pick" value="${hexOrFallback(node.fg, '#f8fafc')}" style="width:32px;height:28px;padding:1px;border:1px solid var(--border);border-radius:4px;background:none" title="Pick literal color" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplpt_border">Border Brush</label>
+        <div class="schema-row">
+          <input class="input-ctrl mono" id="insp_tplpt_border" value="${escapeHtml(node.border || '')}" placeholder="{res:brandAccent} or #hex" style="flex:1" />
+          <input type="color" id="insp_tplpt_border_pick" value="${hexOrFallback(node.border, '#3b82f6')}" style="width:32px;height:28px;padding:1px;border:1px solid var(--border);border-radius:4px;background:none" title="Pick literal color" />
+        </div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_tplpt_fs">Font Size</label>
+          <input class="input-ctrl mono" id="insp_tplpt_fs" value="${escapeHtml(node.fontSize || '')}" placeholder="14px" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_tplpt_rad">Radius</label>
+          <input class="input-ctrl mono" id="insp_tplpt_rad" value="${escapeHtml(node.radius || '')}" placeholder="8px" />
+        </div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_tplpt_pad">Padding</label>
+          <input class="input-ctrl mono" id="insp_tplpt_pad" value="${escapeHtml(node.padding || '')}" placeholder="6px 10px" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_tplpt_vis">Visible Prop</label>
+          <select class="select-ctrl mono" id="insp_tplpt_vis">
+            <option value="">Always visible</option>
+            ${propNodes
+              .map(
+                (p) =>
+                  `<option value="${escapeHtml(p.propName)}"${node.visibleProp === p.propName ? ' selected' : ''}>${escapeHtml(p.propName)}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+      </div>
+      ${
+        propNodes.length || resKeys.length
+          ? `<div class="field-group">
+              <label class="field-label">One-Click Canvas Wiring <span class="field-hint">creates real wires</span></label>
+              <div style="display:flex;flex-wrap:wrap;gap:4px">
+                ${
+                  node.partKind !== 'divider' && node.partKind !== 'content_presenter' && node.partKind !== 'progress'
+                    ? propNodes
+                        .slice(0, 6)
+                        .map(
+                          (p) =>
+                            `<button type="button" class="btn btn-sm" data-tpl-wire-prop="${escapeHtml(p.id)}" data-tpl-wire-port="text" title="Wire {tpl:${escapeHtml(p.propName)}} → text">→ text:{tpl:${escapeHtml(p.propName)}}</button>`
+                        )
+                        .join('')
+                    : ''
+                }
+                ${resKeys
+                  .slice(0, 4)
+                  .map(
+                    (k) =>
+                      `<button type="button" class="btn btn-sm" data-tpl-wire-res="${escapeHtml(k)}" data-tpl-wire-port="bg" title="Wire {res:${escapeHtml(k)}} → bg">→ bg:${escapeHtml(k)}</button>`
+                  )
+                  .join('')}
+                ${resKeys
+                  .slice(0, 4)
+                  .map(
+                    (k) =>
+                      `<button type="button" class="btn btn-sm" data-tpl-wire-res="${escapeHtml(k)}" data-tpl-wire-port="fg" title="Wire {res:${escapeHtml(k)}} → fg">→ fg:${escapeHtml(k)}</button>`
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : ''
+      }
+    `;
+  } else if (node.kind === 'tpl_trigger') {
+    const hexOrFallback = (v: string | undefined, fb: string) => (v && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : fb);
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_tplt_state">Visual State Selector</label>
+        <select class="select-ctrl mono" id="insp_tplt_state">
+          ${(['hover', 'active', 'disabled', 'checked'] as const)
+            .map((s) => `<option value="${s}"${node.triggerState === s ? ' selected' : ''}>:${s}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplt_opacity">Opacity (0.0 – 1.0, optional)</label>
+        <input class="input-ctrl mono" id="insp_tplt_opacity" type="number" step="0.05" min="0" max="1" value="${node.opacity ?? ''}" placeholder="e.g. 0.5" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplt_bg">Override Background</label>
+        <div class="schema-row">
+          <input class="input-ctrl mono" id="insp_tplt_bg" value="${escapeHtml(node.bg || '')}" placeholder="{res:brandAccent} or #hex" style="flex:1" />
+          <input type="color" id="insp_tplt_bg_pick" value="${hexOrFallback(node.bg, '#1e293b')}" style="width:32px;height:28px;padding:1px;border:1px solid var(--border);border-radius:4px;background:none" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplt_fg">Override Foreground</label>
+        <div class="schema-row">
+          <input class="input-ctrl mono" id="insp_tplt_fg" value="${escapeHtml(node.fg || '')}" placeholder="{res:surfaceFg} or #hex" style="flex:1" />
+          <input type="color" id="insp_tplt_fg_pick" value="${hexOrFallback(node.fg, '#f8fafc')}" style="width:32px;height:28px;padding:1px;border:1px solid var(--border);border-radius:4px;background:none" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplt_border">Override Border</label>
+        <div class="schema-row">
+          <input class="input-ctrl mono" id="insp_tplt_border" value="${escapeHtml(node.border || '')}" placeholder="{res:brandAccent} or #hex" style="flex:1" />
+          <input type="color" id="insp_tplt_border_pick" value="${hexOrFallback(node.border, '#3b82f6')}" style="width:32px;height:28px;padding:1px;border:1px solid var(--border);border-radius:4px;background:none" />
+        </div>
+      </div>
+    `;
+  } else if (node.kind === 'tpl_root') {
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_tplrt_name">Template Name</label>
+        <input class="input-ctrl mono" id="insp_tplrt_name" value="${escapeHtml(node.templateName || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplrt_target">Target Control Role</label>
+        <select class="select-ctrl" id="insp_tplrt_target">
+          ${(['card', 'button', 'stat', 'badge', 'banner', 'custom'] as const)
+            .map((k) => `<option value="${k}"${node.targetKind === k ? ' selected' : ''}>${k}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplrt_desc">Description</label>
+        <textarea class="textarea-ctrl" id="insp_tplrt_desc" rows="2">${escapeHtml(node.description || '')}</textarea>
+      </div>
+      <div class="multi-ops-grid">
+        <button type="button" class="btn btn-sm btn-emerald" id="inspTplProveBtn">λ Prove Template</button>
+        <button type="button" class="btn btn-sm btn-primary" id="inspTplApplyBtn">✓ Apply &amp; Back</button>
+      </div>
+    `;
   } else if (node.kind === 'control_template') {
     const propsHtml = (node.props || [])
       .map(
@@ -2083,6 +2343,128 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         .map((l) => l.split('|').map((x) => x.trim()))
         .filter((p) => p.length >= 2 && p[0])
         .map(([label, expr, message]) => ({ label, expr: expr || 'true', message: message || label }));
+    });
+  } else if (node.kind === 'tpl_prop') {
+    wireSimple('insp_tplp_name', (v) => {
+      node.propName = v;
+      node.name = v || node.name;
+    });
+    wireSimple('insp_tplp_type', (v) => { node.propType = v as TemplatePropType; }, 'change');
+    wireSimple('insp_tplp_def', (v) => { node.defaultValue = v; });
+    wireSimple('insp_tplp_sample', (v) => { node.sampleValue = v; });
+  } else if (node.kind === 'tpl_resource') {
+    const pickSel = document.getElementById('insp_tplr_pick') as HTMLSelectElement | null;
+    pickSel?.addEventListener('change', () => {
+      if (!pickSel.value) return;
+      callbacks.recordHistory();
+      node.resourceKey = pickSel.value;
+      node.name = pickSel.value;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    wireSimple('insp_tplr_key', (v) => {
+      node.resourceKey = v;
+      node.name = v || node.name;
+    });
+  } else if (node.kind === 'tpl_part') {
+    const kindSel = document.getElementById('insp_tplpt_kind') as HTMLSelectElement | null;
+    kindSel?.addEventListener('change', () => {
+      callbacks.recordHistory();
+      node.partKind = kindSel.value as ControlTemplatePartKind;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    wireSimple('insp_tplpt_text', (v) => { node.text = v || undefined; });
+    wireSimple('insp_tplpt_val', (v) => { node.valueExpr = v || undefined; });
+    wireSimple('insp_tplpt_bg', (v) => { node.bg = v || undefined; });
+    wireSimple('insp_tplpt_fg', (v) => { node.fg = v || undefined; });
+    wireSimple('insp_tplpt_border', (v) => { node.border = v || undefined; });
+    wireSimple('insp_tplpt_fs', (v) => { node.fontSize = v || undefined; });
+    wireSimple('insp_tplpt_rad', (v) => { node.radius = v || undefined; });
+    wireSimple('insp_tplpt_pad', (v) => { node.padding = v || undefined; });
+    wireSimple('insp_tplpt_vis', (v) => { node.visibleProp = v || undefined; }, 'change');
+
+    const bindColorPick = (pickId: string, textId: string, field: 'bg' | 'fg' | 'border') => {
+      const picker = document.getElementById(pickId) as HTMLInputElement | null;
+      const textInp = document.getElementById(textId) as HTMLInputElement | null;
+      picker?.addEventListener('input', () => {
+        node[field] = picker.value;
+        if (textInp) textInp.value = picker.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    };
+    bindColorPick('insp_tplpt_bg_pick', 'insp_tplpt_bg', 'bg');
+    bindColorPick('insp_tplpt_fg_pick', 'insp_tplpt_fg', 'fg');
+    bindColorPick('insp_tplpt_border_pick', 'insp_tplpt_border', 'border');
+
+    // One-click real main-canvas wiring from tpl_prop / tpl_resource → this tpl_part
+    panel.querySelectorAll<HTMLButtonElement>('[data-tpl-wire-prop]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const srcId = btn.dataset.tplWireProp!;
+        const toPort = btn.dataset.tplWirePort || 'text';
+        const srcNode = getNodeById(state.nodes, srcId);
+        if (srcNode && srcNode.kind === 'tpl_prop' && toPort === 'text') {
+          node.text = `{tpl:${srcNode.propName}}`;
+        }
+        callbacks.connectPorts(srcId, 'val', node.id, toPort);
+      });
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-tpl-wire-res]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const resKey = btn.dataset.tplWireRes!;
+        const toPort = (btn.dataset.tplWirePort || 'bg') as 'bg' | 'fg' | 'border';
+        let resNode = getNodesByKind(state.nodes, 'tpl_resource').find((r) => r.resourceKey === resKey);
+        if (!resNode) {
+          callbacks.recordHistory();
+          const created = createDefaultNode('tpl_resource', state.nodes.length + 1, Math.max(40, node.x - 280), node.y);
+          if (created.kind === 'tpl_resource') {
+            created.resourceKey = resKey;
+            created.name = resKey;
+            state.nodes.push(created);
+            resNode = created;
+          }
+        }
+        if (resNode) {
+          node[toPort] = `{res:${resKey}}`;
+          callbacks.connectPorts(resNode.id, 'val', node.id, toPort);
+        }
+      });
+    });
+  } else if (node.kind === 'tpl_trigger') {
+    wireSimple('insp_tplt_state', (v) => {
+      node.triggerState = v as typeof node.triggerState;
+      node.name = `:${v}`;
+    }, 'change');
+    wireSimple('insp_tplt_opacity', (v) => {
+      const n = v.trim() === '' ? undefined : Number(v);
+      node.opacity = typeof n === 'number' && !Number.isNaN(n) ? Math.max(0, Math.min(1, n)) : undefined;
+    });
+    wireSimple('insp_tplt_bg', (v) => { node.bg = v || undefined; });
+    wireSimple('insp_tplt_fg', (v) => { node.fg = v || undefined; });
+    wireSimple('insp_tplt_border', (v) => { node.border = v || undefined; });
+    const bindTrigColor = (pickId: string, textId: string, field: 'bg' | 'fg' | 'border') => {
+      const picker = document.getElementById(pickId) as HTMLInputElement | null;
+      const textInp = document.getElementById(textId) as HTMLInputElement | null;
+      picker?.addEventListener('input', () => {
+        node[field] = picker.value;
+        if (textInp) textInp.value = picker.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    };
+    bindTrigColor('insp_tplt_bg_pick', 'insp_tplt_bg', 'bg');
+    bindTrigColor('insp_tplt_fg_pick', 'insp_tplt_fg', 'fg');
+    bindTrigColor('insp_tplt_border_pick', 'insp_tplt_border', 'border');
+  } else if (node.kind === 'tpl_root') {
+    wireSimple('insp_tplrt_name', (v) => { node.templateName = v; });
+    wireSimple('insp_tplrt_target', (v) => { node.targetKind = v as typeof node.targetKind; }, 'change');
+    wireSimple('insp_tplrt_desc', (v) => { node.description = v; });
+    document.getElementById('inspTplProveBtn')?.addEventListener('click', () => {
+      document.getElementById('proveLeanBtn')?.click();
+    });
+    document.getElementById('inspTplApplyBtn')?.addEventListener('click', () => {
+      callbacks.navigateBreadcrumb(Math.max(0, state.navStack.length - 1));
     });
   } else if (node.kind === 'control_template') {
     document.getElementById('inspOpenTplDesignerBtn')?.addEventListener('click', () => {

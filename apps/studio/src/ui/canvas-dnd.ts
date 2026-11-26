@@ -761,12 +761,33 @@ export function initPaletteAndExplorerDragDrop(
     window.addEventListener('keyup', onKey);
   }
 
-  // 1. Bind pointer drag on all 39 Node Palette buttons
+  // 1. Bind pointer drag on all Node Palette buttons (forwarding specialized data-part-kind for ControlTemplate scope!)
   document.querySelectorAll<HTMLElement>('#panel-palette .palette-btn[data-add-kind]').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => {
       const kind = btn.dataset.addKind as NodeKind | undefined;
       if (!kind) return;
-      beginDragSession(e, btn, kind);
+      const partKind = btn.dataset.partKind;
+      const extraProps =
+        kind === 'tpl_part' && partKind
+          ? ({
+              partKind,
+              name: `${partKind}_${state.nodes.filter((n) => n.kind === 'tpl_part').length + 1}`,
+              ...(partKind === 'badge'
+                ? { text: 'VERIFIED', bg: '{res:brandAccent}', fg: '#ffffff' }
+                : partKind === 'button'
+                  ? { text: 'Action', bg: '{res:brandAccent}', fg: '#ffffff' }
+                  : partKind === 'progress'
+                    ? { valueExpr: '72', bg: '{res:brandAccent}', text: undefined }
+                    : partKind === 'content_presenter'
+                      ? { padding: '6px 0 0 0', text: undefined }
+                      : partKind === 'divider'
+                        ? { text: undefined }
+                        : partKind === 'icon'
+                          ? { text: '✦', fg: '{res:brandAccent}', fontSize: '18px' }
+                          : {})
+            } as Partial<GraphNode>)
+          : undefined;
+      beginDragSession(e, btn, kind, extraProps);
     });
   });
 

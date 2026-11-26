@@ -41,7 +41,10 @@ export const SINGLE_INPUT_PORTS = new Set([
   'filter',
   'param',
   'template',
-  'data'
+  'data',
+  'bg',
+  'fg',
+  'border'
 ]);
 
 export interface GraphClipboard {
@@ -244,6 +247,65 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
           { state: 'hover', border: '{res:brandAccent}' },
           { state: 'disabled', opacity: 0.55 }
         ],
+        x,
+        y
+      };
+    case 'tpl_prop':
+      return {
+        id,
+        category: 'template',
+        kind: 'tpl_prop',
+        name: `prop${count}`,
+        propName: `prop${count}`,
+        propType: 'String',
+        defaultValue: 'Sample',
+        sampleValue: 'Sample',
+        x,
+        y
+      };
+    case 'tpl_resource':
+      return {
+        id,
+        category: 'template',
+        kind: 'tpl_resource',
+        name: `brandAccent`,
+        resourceKey: 'brandAccent',
+        x,
+        y
+      };
+    case 'tpl_part':
+      return {
+        id,
+        category: 'template',
+        kind: 'tpl_part',
+        name: `Part${count}`,
+        partKind: 'text',
+        text: '{tpl:title}',
+        fg: '{res:surfaceFg}',
+        fontSize: '14px',
+        x,
+        y
+      };
+    case 'tpl_trigger':
+      return {
+        id,
+        category: 'template',
+        kind: 'tpl_trigger',
+        name: `on_hover_${count}`,
+        triggerState: 'hover',
+        border: '{res:brandAccent}',
+        x,
+        y
+      };
+    case 'tpl_root':
+      return {
+        id,
+        category: 'template',
+        kind: 'tpl_root',
+        name: `TemplateRoot`,
+        templateName: `CustomControl${count}`,
+        targetKind: 'card',
+        description: 'Visual ControlTemplate root',
         x,
         y
       };
@@ -1260,7 +1322,9 @@ export function splitEdgeWithPortals(
   const leanType: LeanType =
     srcPort && (['Nat', 'Int', 'String', 'Bool', 'List'] as const).includes(srcPort.portType as LeanType)
       ? (srcPort.portType as LeanType)
-      : 'Nat';
+      : srcPort?.portType === 'TemplateBinding'
+        ? 'String'
+        : 'Nat';
 
   const existingChannels = new Set(
     graph.nodes

@@ -11,10 +11,14 @@ export type PortType =
   | 'Style'
   | 'Resource'
   | 'Template'
+  | 'TemplateBinding'
+  | 'TemplatePart'
+  | 'TemplateTrigger'
   | 'LeanDecl';
 
-export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data';
+export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
+export type TemplateScopeNodeKind = 'tpl_prop' | 'tpl_resource' | 'tpl_part' | 'tpl_trigger' | 'tpl_root';
 export type ViewModelNodeKind =
   | 'state'
   | 'collection'
@@ -74,6 +78,7 @@ export type NodeKind =
   | ViewModelNodeKind
   | DataNodeKind
   | DesignNodeKind
+  | TemplateScopeNodeKind
   | ViewNodeKind
   | OrganizationNodeKind;
 
@@ -448,8 +453,59 @@ export interface ControlTemplateNode extends BaseNode {
   props: TemplatePropDef[];
   parts: ControlTemplatePart[];
   stateTriggers?: ControlTemplateStateTrigger[];
-  /** Optional saved visual node-graph layout for the Node-Based Control Template Designer. */
+  /** Optional saved legacy dialog layout. */
   templateGraph?: ControlTemplateGraph;
+  /** Saved full main-canvas SpecGraph (with groups, reroutes, portals, layout) when editing visually on the Studio canvas. */
+  templateSpecGraph?: SpecGraph;
+}
+
+/* First-Class Main-Canvas Nodes for ControlTemplate Visual Scope (Full Studio Canvas Parity) */
+export interface TplPropNode extends BaseNode {
+  category: 'template';
+  kind: 'tpl_prop';
+  propName: string;
+  propType: TemplatePropType;
+  defaultValue: string;
+  sampleValue?: string;
+}
+
+export interface TplResourceNode extends BaseNode {
+  category: 'template';
+  kind: 'tpl_resource';
+  resourceKey: string;
+}
+
+export interface TplPartNode extends BaseNode {
+  category: 'template';
+  kind: 'tpl_part';
+  partKind: ControlTemplatePartKind;
+  text?: string;
+  bg?: string;
+  fg?: string;
+  border?: string;
+  radius?: string;
+  padding?: string;
+  fontSize?: string;
+  valueExpr?: string;
+  visibleProp?: string;
+}
+
+export interface TplTriggerNode extends BaseNode {
+  category: 'template';
+  kind: 'tpl_trigger';
+  triggerState: 'hover' | 'active' | 'disabled' | 'checked';
+  bg?: string;
+  fg?: string;
+  border?: string;
+  opacity?: number;
+}
+
+export interface TplRootNode extends BaseNode {
+  category: 'template';
+  kind: 'tpl_root';
+  templateName: string;
+  targetKind: 'custom' | 'button' | 'card' | 'stat' | 'badge' | 'banner';
+  description?: string;
 }
 
 /* Full Lean 4 Proof Language Layer (Inductive/Structure/Class, Pure Defs, Theorems/Tactics, Macros) */
@@ -1017,14 +1073,27 @@ export type ViewNode =
   | TemplatedControlNode;
 
 export type OrganizationNode = GroupNode | RerouteNode | PortalOutNode | PortalInNode;
+export type TemplateScopeNode = TplPropNode | TplResourceNode | TplPartNode | TplTriggerNode | TplRootNode;
 
-export type GraphNode = LeanNode | ViewModelNode | DataNode | DesignNode | ViewNode | OrganizationNode;
+export type GraphNode =
+  | LeanNode
+  | ViewModelNode
+  | DataNode
+  | DesignNode
+  | TemplateScopeNode
+  | ViewNode
+  | OrganizationNode;
 
 export type NodeByKindMap = {
   lean_type: LeanTypeNode;
   lean_def: LeanDefNode;
   lean_theorem: LeanTheoremNode;
   lean_tactic: LeanTacticNode;
+  tpl_prop: TplPropNode;
+  tpl_resource: TplResourceNode;
+  tpl_part: TplPartNode;
+  tpl_trigger: TplTriggerNode;
+  tpl_root: TplRootNode;
   state: StateNode;
   collection: CollectionNode;
   computed: ComputedNode;

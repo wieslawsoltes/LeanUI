@@ -251,6 +251,125 @@ export function getNodePorts(node: GraphNode): NodePorts {
         outputs: [{ id: 'template', label: `${node.templateName || 'template'} : Template`, portType: 'Template', color: '#d946ef' }]
       };
 
+    /* ControlTemplate Visual Graph Scope Nodes (Full Main-Canvas Parity) */
+    case 'tpl_prop':
+      return {
+        inputs: [],
+        outputs: [
+          {
+            id: 'val',
+            label: `{tpl:${node.propName || node.name}}`,
+            portType: 'TemplateBinding',
+            color: '#3b82f6'
+          }
+        ]
+      };
+    case 'tpl_resource':
+      return {
+        inputs: [],
+        outputs: [
+          {
+            id: 'val',
+            label: `{res:${node.resourceKey || node.name}}`,
+            portType: 'TemplateBinding',
+            color: '#14b8a6'
+          }
+        ]
+      };
+    case 'tpl_part': {
+      const inputs: PortDefinition[] = [];
+      if (node.partKind !== 'divider' && node.partKind !== 'content_presenter' && node.partKind !== 'progress') {
+        inputs.push({
+          id: 'text',
+          label: 'text : Bind',
+          portType: 'TemplateBinding',
+          accepts: ['TemplateBinding', 'String', 'AnyValue'],
+          color: '#3b82f6'
+        });
+      }
+      inputs.push(
+        {
+          id: 'bg',
+          label: 'bg : Brush',
+          portType: 'TemplateBinding',
+          accepts: ['TemplateBinding', 'String', 'AnyValue'],
+          color: '#14b8a6'
+        },
+        {
+          id: 'fg',
+          label: 'fg : Brush',
+          portType: 'TemplateBinding',
+          accepts: ['TemplateBinding', 'String', 'AnyValue'],
+          color: '#14b8a6'
+        },
+        {
+          id: 'border',
+          label: 'border : Brush',
+          portType: 'TemplateBinding',
+          accepts: ['TemplateBinding', 'String', 'AnyValue'],
+          color: '#14b8a6'
+        },
+        {
+          id: 'visible',
+          label: 'visible : Prop',
+          portType: 'TemplateBinding',
+          accepts: ['TemplateBinding', 'Bool', 'AnyValue'],
+          color: '#ec4899'
+        }
+      );
+      return {
+        inputs,
+        outputs: [{ id: 'part', label: 'part : VisualPart', portType: 'TemplatePart', color: '#d946ef' }]
+      };
+    }
+    case 'tpl_trigger':
+      return {
+        inputs: [
+          {
+            id: 'bg',
+            label: 'bg : Brush',
+            portType: 'TemplateBinding',
+            accepts: ['TemplateBinding', 'String', 'AnyValue'],
+            color: '#14b8a6'
+          },
+          {
+            id: 'fg',
+            label: 'fg : Brush',
+            portType: 'TemplateBinding',
+            accepts: ['TemplateBinding', 'String', 'AnyValue'],
+            color: '#14b8a6'
+          },
+          {
+            id: 'border',
+            label: 'border : Brush',
+            portType: 'TemplateBinding',
+            accepts: ['TemplateBinding', 'String', 'AnyValue'],
+            color: '#14b8a6'
+          }
+        ],
+        outputs: [{ id: 'trigger', label: `:${node.triggerState} : Trigger`, portType: 'TemplateTrigger', color: '#f59e0b' }]
+      };
+    case 'tpl_root':
+      return {
+        inputs: [
+          {
+            id: 'parts',
+            label: 'parts[] : VisualPart',
+            portType: 'TemplatePart',
+            accepts: ['TemplatePart', 'AnyValue'],
+            color: '#d946ef'
+          },
+          {
+            id: 'triggers',
+            label: 'triggers[] : Trigger',
+            portType: 'TemplateTrigger',
+            accepts: ['TemplateTrigger', 'AnyValue'],
+            color: '#f59e0b'
+          }
+        ],
+        outputs: []
+      };
+
     /* Data Source & Relational Query Layer (REST, Firebase, MS Access, SQL, Local Files) */
     case 'datasource':
       return {
@@ -303,7 +422,24 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'in',
             label: 'in',
             portType: pt,
-            accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'Event', 'VNode', 'Style', 'Resource', 'Template', 'LeanDecl', 'AnyValue'],
+            accepts: [
+              'Nat',
+              'Int',
+              'String',
+              'Bool',
+              'List',
+              'Effect',
+              'Event',
+              'VNode',
+              'Style',
+              'Resource',
+              'Template',
+              'TemplateBinding',
+              'TemplatePart',
+              'TemplateTrigger',
+              'LeanDecl',
+              'AnyValue'
+            ],
             color: '#94a3b8'
           }
         ],
@@ -317,7 +453,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'in',
             label: `→ ${node.channel}`,
             portType: node.leanType,
-            accepts: [node.leanType, 'AnyValue'],
+            accepts: [node.leanType, 'TemplateBinding', 'TemplatePart', 'TemplateTrigger', 'AnyValue'],
             color: '#14b8a6'
           }
         ],

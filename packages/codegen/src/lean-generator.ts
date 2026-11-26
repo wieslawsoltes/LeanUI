@@ -17,15 +17,18 @@ import {
   leanLiteral,
   resolveResourceValue,
   sanitizeIdent,
+  specGraphToControlTemplate,
   toPascalCase,
   type CollectionFieldDef,
   type CollectionNode,
+  type ControlTemplateNode,
   type DataSourceNode,
   type LeanDefNode,
   type LeanTacticNode,
   type LeanTheoremNode,
   type LeanType,
   type LeanTypeNode,
+  type ResourceBundleNode,
   type SpecGraph,
   type SubProgramNode,
   type ViewNode
@@ -37,6 +40,8 @@ export interface GenerateLeanOptions {
    * When false, emits everything inline for single-file readability & browser Lean 4 WASM.
    */
   importLeanUI?: boolean;
+  /** Optional parent ResourceBundleNode when generating Lean 4 inside a ControlTemplate scope. */
+  contextResourceBundle?: ResourceBundleNode | null;
 }
 
 interface InputSetter {
@@ -306,7 +311,7 @@ function emitCollectionRowLean(
 function emitModuleBody(
   graph: SpecGraph,
   lines: string[],
-  options: { importLeanUI: boolean; isNested: boolean }
+  options: { importLeanUI: boolean; isNested: boolean; contextResourceBundle?: ResourceBundleNode | null }
 ): void {
   const { importLeanUI, isNested } = options;
 
@@ -1237,22 +1242,45 @@ function emitModuleBody(
     lines.push(``);
   }
 
-  if (controlTemplates.length > 0) {
+  const effectiveControlTemplates: ControlTemplateNode[] = [...controlTemplates];
+  if (graph.nodes.some((n) => n.category === 'template')) {
+    const compiled = specGraphToControlTemplate(graph);
+    effectiveControlTemplates.push({
+      id: 'tpl_scope_compiled',
+      category: 'design',
+      kind: 'control_template',
+      name: compiled.templateName || 'ControlTemplate',
+      templateName: compiled.templateName,
+      targetKind: compiled.targetKind,
+      description: compiled.description,
+      props: compiled.props,
+      parts: compiled.parts,
+      stateTriggers: compiled.stateTriggers,
+      x: 0,
+      y: 0
+    });
+  }
+
+  if (effectiveControlTemplates.length > 0) {
     lines.push(`/-! ## Formally Verified Templated Controls & Resource Bindings -/`);
     lines.push(`def controlTemplates : List ControlTemplateSpec := [`);
     lines.push(
-      controlTemplates
+      effectiveControlTemplates
         .map((tpl) => {
           const resEdge = getIncomingEdge(graph.edges, tpl.id, 'res');
           const resNode = resEdge ? getNodeById(graph.nodes, resEdge.fromNode) : null;
+          const ctxBundle = options.contextResourceBundle || null;
           const availResKeys =
             resNode && resNode.kind === 'resource'
               ? [...new Set([...(resNode.tokens ?? []).map((t) => t.key), ...(resNode.entries ?? []).map((e) => e.key)])]
-              : resources.flatMap((r) => [...(r.tokens ?? []).map((t) => t.key), ...(r.entries ?? []).map((e) => e.key)]);
+              : ctxBundle
+                ? [...new Set([...(ctxBundle.tokens ?? []).map((t) => t.key), ...(ctxBundle.entries ?? []).map((e) => e.key)])]
+                : resources.flatMap((r) => [...(r.tokens ?? []).map((t) => t.key), ...(r.entries ?? []).map((e) => e.key)]);
           const declaredProps = (tpl.props ?? []).map((p) => p.name);
           const usedProps = extractTemplatePropRefs(tpl);
           const usedResKeys = extractTemplateResourceKeys(tpl);
-          return `  { name := ${JSON.stringify(tpl.templateName || tpl.name)}, targetKind := ${JSON.stringify(tpl.targetKind || 'custom')}, declaredProps := [${declaredProps.map((p) => JSON.stringify(p)).join(', ')}], usedProps := [${usedProps.map((p) => JSON.stringify(p)).join(', ')}], availableResKeys := [${[...new Set(availResKeys)].map((k) => JSON.stringify(k)).join(', ')}], usedResKeys := [${usedResKeys.map((k) => JSON.stringify(k)).join(', ')}], partCount := ${(tpl.parts ?? []).length} }`;
+          const finalAvailRes = availResKeys.length > 0 ? availResKeys : usedResKeys;
+          return `  { name := ${JSON.stringify(tpl.templateName || tpl.name)}, targetKind := ${JSON.stringify(tpl.targetKind || 'custom')}, declaredProps := [${declaredProps.map((p) => JSON.stringify(p)).join(', ')}], usedProps := [${usedProps.map((p) => JSON.stringify(p)).join(', ')}], availableResKeys := [${[...new Set(finalAvailRes)].map((k) => JSON.stringify(k)).join(', ')}], usedResKeys := [${usedResKeys.map((k) => JSON.stringify(k)).join(', ')}], partCount := ${(tpl.parts ?? []).length} }`;
         })
         .join(',\n')
     );
@@ -1755,7 +1783,11 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
     emitInlineCoreDefs(lines);
   }
 
-  emitModuleBody(graph, lines, { importLeanUI, isNested: false });
+  emitModuleBody(graph, lines, {
+    importLeanUI,
+    isNested: false,
+    contextResourceBundle: options.contextResourceBundle ?? null
+  });
 
   if (importLeanUI) {
     lines.push(`/-! ## Verified HTML Code Generation Entry Point -/`);

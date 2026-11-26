@@ -17,6 +17,21 @@
 
 .palette-group { margin-bottom: 10px; }
 .palette-group:last-child { margin-bottom: 0; }
+.palette-group-tpl-scope { display: none; }
+#panel-palette[data-editor-scope="control_template"] .palette-group-tpl-scope {
+  display: block;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(217, 70, 239, 0.45);
+  background: rgba(217, 70, 239, 0.06);
+  margin-bottom: 12px;
+}
+#panel-palette[data-editor-scope="control_template"] .palette-group:not(.palette-group-tpl-scope) {
+  opacity: 0.45;
+}
+#panel-palette[data-editor-scope="control_template"] .palette-group:not(.palette-group-tpl-scope):hover {
+  opacity: 0.95;
+}
 
 .palette-group-label {
   font-size: 9.5px;

@@ -227,3 +227,33 @@ test('Verifier validates Lean 4 proof nodes, ControlTemplates, Resource tokens, 
   assert.ok(viewRes.diagnostics.some((d) => d.code === 'VIEW006'));
   assert.ok(viewRes.diagnostics.some((d) => d.code === 'VIEW011'));
 });
+
+test('Verifier validates unified ControlTemplate SpecGraph scope with contextResourceBundle (TPL001–TPL003)', async () => {
+  const { controlTemplateToSpecGraph } = await import('@leanui/core');
+  const tk = clonePreset('templated_kit');
+  const bundle = tk.nodes.find((n) => n.id === 'res_tokens');
+  const metricTpl = tk.nodes.find((n) => n.id === 'tpl_metric');
+
+  // Valid ControlTemplate SpecGraph passes with 0 errors
+  const validSpec = controlTemplateToSpecGraph(metricTpl, bundle);
+  const okRes = verifyGraph(validSpec, { contextResourceBundle: bundle });
+  assert.equal(okRes.errorCount, 0, `Expected 0 errors in ControlTemplate scope, got: ${JSON.stringify(okRes.diagnostics)}`);
+
+  // Undeclared {tpl:...} (on unwired text) triggers TPL002 pinned to offending tpl_part; missing {res:...} triggers TPL003
+  const badRefSpec = structuredClone(validSpec);
+  const firstPart = badRefSpec.nodes.find((n) => n.kind === 'tpl_part');
+  badRefSpec.edges = badRefSpec.edges.filter((e) => !(e.toNode === firstPart.id && e.toPort === 'text'));
+  firstPart.text = '{tpl:unknownProp}';
+  const firstRes = badRefSpec.nodes.find((n) => n.kind === 'tpl_resource');
+  firstRes.resourceKey = 'nonExistentToken';
+  const badRefRes = verifyGraph(badRefSpec, { contextResourceBundle: bundle });
+  assert.ok(badRefRes.diagnostics.some((d) => d.code === 'TPL002' && d.nodeId === firstPart.id));
+  assert.ok(badRefRes.diagnostics.some((d) => d.code === 'TPL003' && d.nodeId === firstRes.id));
+
+  // Deleting all visual parts triggers TPL001 pinned to tpl_root
+  const emptyPartsSpec = structuredClone(validSpec);
+  emptyPartsSpec.nodes = emptyPartsSpec.nodes.filter((n) => n.kind !== 'tpl_part');
+  const rootNode = emptyPartsSpec.nodes.find((n) => n.kind === 'tpl_root');
+  const emptyRes = verifyGraph(emptyPartsSpec, { contextResourceBundle: bundle });
+  assert.ok(emptyRes.diagnostics.some((d) => d.code === 'TPL001' && d.nodeId === rootNode.id));
+});

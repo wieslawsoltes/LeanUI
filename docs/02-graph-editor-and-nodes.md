@@ -1,10 +1,10 @@
-# 02 · Graph Editor & All 62 Node Kinds
+# 02 · Graph Editor & All 67 Node Kinds
 
-The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a 2D minimap, multi-selection operations, visual logic & Lean 4 tactic proof editors, groups, and nested sub-programs.
+The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a minimizable 2D minimap, multi-selection operations, visual logic & Lean 4 tactic proof editors, groups, nested sub-programs, and unified full-parity visual editing scopes for both **Control Templates (`❖`)** and **Built-In Verified / Custom Component Templates**.
 
 ---
 
-## Complete Catalog of 62 Node Kinds
+## Complete Catalog of 67 Node Kinds
 
 ### 1. Full Lean 4 Proof Language Layer — 4 Kinds
 
@@ -119,17 +119,22 @@ Every logic-bearing node (`computed`, `predicate`, `action`, `invariant`, `proof
 
 ---
 
-## Node-Based Control Template Designer (`❖`) & Editable Built-In / Custom Templates
+## Unified Main-Canvas Visual Editing for Control Templates (`❖`) & Built-In / Custom Templates
 
-LeanUI Studio uses a unified **node-based visual editing model** for BOTH `control_template` blueprints AND all built-in / custom reusable Component Templates:
+LeanUI Studio uses **the exact same full-featured main Graph Canvas** for BOTH `control_template` blueprints AND all Built-In Verified / Custom Component Templates — giving both scopes 100% parity with main editing while specializing the Palette, Breadcrumb Bar, Inspector, Live Preview, Verification, and Lean 4 Proving:
 
-- **Node-Based Control Template Designer (`❖`)**:
+- **Scope 1 — ControlTemplate Visual Graph Scope (`❖`, 5 First-Class Node Kinds)**:
   - **Open it** by double-clicking any `control_template` node on the Canvas, clicking the `❖` chip on a `control_template` or `templated_control` card header, clicking **❖ Open Visual Template Designer** in the Inspector, clicking `❖` in the `✓ Proofs` panel, or via **❖ Edit Node Graph** in the **Templates** dialog.
-  - **Interactive Node Graph + Live WYSIWYG Split (`❖ Split` | `◈ Nodes` | `▶ Preview`)**: Powered by a bidirectional `ControlTemplateGraph` compiler (`controlTemplateToGraph` ↔ `graphToControlTemplate`). Author and wire **Template Prop** (`tpl_prop`), **Resource Token** (`tpl_resource`), **Visual Part** (`tpl_part`), **State Trigger** (`tpl_trigger`), and **Template Root** (`tpl_root`) nodes directly on the canvas — dragging a Visual Part node up/down dynamically reorders it on the live preview, clicking any wire disconnects it, and clicking one-click `{tpl:...}` / `{res:...}` chips creates live wires!
-  - **Live Simulators & Formal Verification**: Toggle **State Simulator** (`Normal` / `:hover` / `:active` / `:disabled` / `:checked`), **Light/Dark** Resource Dictionary preview, **Locale** (`EN` / `DE`), **ContentPresenter Slot Sample**, and **Auto-Layout**, with real-time `TPL001`–`TPL003` & Lean 4 `ControlTemplateSpec` validation.
-- **Visual Node-Wire Editing for Built-In Verified & Custom Templates (`Templates` dialog)**:
-  - Click **`◈ Edit Visually`** on **any Built-In Verified Template** (e.g. *Bounded Counter Block*, *Lean 4 Function + Proof Pair*, *Resource + Templated Control Kit*, etc.) or **My Custom Template** to open its full node-and-wire graph directly on the main Studio Canvas inside a dedicated **Visual Template Editing Banner** (complete with Live Preview, Inspector, all 62 node kinds, static verification, and real Lean 4 `λ Prove`).
-  - Click **`✓ Save Template`** to persist your customized built-in or custom template cleanly (`localStorage`) so all future insertions use your edits, or **`↺ Reset Default`** to restore any built-in verified template back to its original definition.
+  - **100% Main-Canvas Parity**: Powered by the bidirectional `SpecGraph` compiler (`controlTemplateToSpecGraph` ↔ `specGraphToControlTemplate`) and 5 first-class `category: 'template'` node kinds (`tpl_prop`, `tpl_resource`, `tpl_part`, `tpl_trigger`, `tpl_root`). Every main editor tool works seamlessly inside a ControlTemplate: infinite pan/zoom, minimizable Minimap, Libavoid/ELK obstacle-avoiding `Ortho`/`Curve`/`Line` wire routing, `reroute` waypoints, wireless `portal_out`/`portal_in` portals (transparently resolved during compilation!), `group` frames, marquee multi-selection, Undo/Redo, Copy/Cut/Paste/Duplicate, Align/Distribute, Bypass & Heal (`⌥⌫`), all 5 Auto-Layouts, Palette drag-and-drop with ghost preview & magnetic auto-connect, and Causal Wire Trace.
+  - **Specialized for ControlTemplates**:
+    - **Nested Breadcrumb Bar**: `⌂ Parent › ❖ ControlTemplate: [Name] [card ▾] · [λ Prove] [✓ Apply & Back] [✕ Cancel]` — supports nesting inside Sub-Programs AND inside Built-In Verified Templates!
+    - **Scope-Aware Node Palette**: Promotes the highlighted **Control Template Nodes (Active Scope)** section (auto-wiring new `tpl_part` / `tpl_trigger` nodes directly into `tpl_root`).
+    - **Specialized Inspector**: Edit live `sampleValue`, pick bound `ResourceBundle` tokens with color swatches, use native color pickers, and click **One-Click Canvas Wiring** chips (`→ text:{tpl:...}`, `→ bg:{res:...}`, `→ fg:{res:...}`) to spawn and connect real main-canvas wires.
+    - **Live WYSIWYG Preview Dock**: Interactive **State Simulator** (`Normal` / `:hover` / `:active` / `:disabled` / `:checked`), **Light/Dark** Resource Dictionary toggle, **Locale** (`EN` / `DE`), **ContentPresenter Slot Sample**, click-any-part to select its `tpl_part` node on the Main Canvas, and drag `tpl_part` nodes vertically to reorder.
+    - **Real-Time Verification & Lean 4 Proving**: Instant `TPL001`–`TPL003` diagnostics pinned to offending `tpl_part`/`tpl_resource`/`tpl_root` nodes plus one-click **`λ Prove`** verifying `theorem control_templates_valid : ControlTemplatesValid controlTemplates := by decide` in both Lake & browser WASM!
+- **Scope 2 — Built-In Verified & Custom Component Templates (`Templates` dialog)**:
+  - Click **`◈ Edit Visually`** on **any Built-In Verified Template** (e.g. *Bounded Counter Block*, *Lean 4 Function + Proof Pair*, *Resource + Templated Control Kit*, etc.) or **My Custom Template** to open its full node-and-wire graph on the main Studio Canvas with a specialized editing banner featuring inline **Name**, **Category**, and **Description** inputs, direct **`λ Prove`**, **`✓ Save Template`**, **`⧉ Save Copy`**, **`↺ Reset Default`**, and **`✕ Exit`**.
+  - **Seamless Nested Drill-Down**: While editing a Built-In Verified Template such as *Resource + Templated Control Kit*, double-clicking its `InfoTileTemplate` node drills right into Scope 1 (`⌂ Built-In Template › ❖ ControlTemplate`), and clicking **`✓ Apply & Back`** writes your updated parts/props/triggers straight back into the Built-In Template!
   - Save any canvas selection (or full graph) into **My Custom Templates**, update from canvas (`↻ From Canvas`), or fork any built-in template (`⧉ Fork`).
 
 ---
