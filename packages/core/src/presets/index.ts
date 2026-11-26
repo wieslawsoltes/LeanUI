@@ -3,6 +3,7 @@ import { cloneGraph } from '../utils.js';
 import { ACCESS_CRM_PRESET } from './access-crm.js';
 import { CART_PRESET } from './cart.js';
 import { COUNTER_PRESET } from './counter.js';
+import { CUSTOM_LOGIC_PRESET } from './custom-logic.js';
 import { FIREBASE_BOARD_PRESET } from './firebase-board.js';
 import { FORM_PRESET } from './form.js';
 import { HACKER_NEWS_PRESET } from './hacker-news.js';
@@ -11,6 +12,7 @@ import { LEAN_WORKBENCH_PRESET } from './lean-workbench.js';
 import { TASKS_PRESET } from './tasks.js';
 import { TEMPLATED_KIT_PRESET } from './templated-kit.js';
 import { VERIFIED_PORTAL_PRESET } from './verified-portal.js';
+import { VERIFIED_TEMPLATES_PRESET } from './verified-templates.js';
 
 export {
   COUNTER_PRESET,
@@ -23,7 +25,9 @@ export {
   ACCESS_CRM_PRESET,
   FIREBASE_BOARD_PRESET,
   LEAN_WORKBENCH_PRESET,
-  TEMPLATED_KIT_PRESET
+  TEMPLATED_KIT_PRESET,
+  VERIFIED_TEMPLATES_PRESET,
+  CUSTOM_LOGIC_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -37,7 +41,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   access_crm: ACCESS_CRM_PRESET,
   firebase_board: FIREBASE_BOARD_PRESET,
   lean_workbench: LEAN_WORKBENCH_PRESET,
-  templated_kit: TEMPLATED_KIT_PRESET
+  templated_kit: TEMPLATED_KIT_PRESET,
+  verified_templates: VERIFIED_TEMPLATES_PRESET,
+  custom_logic: CUSTOM_LOGIC_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -51,7 +57,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   ACCESS_CRM_PRESET,
   FIREBASE_BOARD_PRESET,
   LEAN_WORKBENCH_PRESET,
-  TEMPLATED_KIT_PRESET
+  TEMPLATED_KIT_PRESET,
+  VERIFIED_TEMPLATES_PRESET,
+  CUSTOM_LOGIC_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

@@ -857,3 +857,39 @@ test('Unified ControlTemplate SpecGraph compiler supports full main-canvas parit
   const rowLayout = resolveControlTemplateRootLayout({ rootContainer: 'row' });
   assert.equal(rowLayout.inlineStyles.flexDirection, 'row');
 });
+
+test('Verified Control Templates and Custom Logic showcase presets evaluate cleanly', () => {
+  // 1. Verified Control Templates preset exercises card, grid, and button root containers
+  const vt = structuredClone(PRESETS.verified_templates);
+  const tpls = vt.nodes.filter((n) => n.kind === 'control_template');
+  assert.deepEqual(
+    tpls.map((t) => t.rootContainer).sort(),
+    ['button', 'card', 'grid']
+  );
+  let vtState = computeInitialStateMap(vt);
+  assert.equal(vtState.health, 70);
+  const boostAct = vt.nodes.find((n) => n.id === 'act_boost');
+  vtState = applyActionToState(vt, boostAct, vtState);
+  assert.equal(vtState.health, 80);
+  assert.equal(vtState.checks, 4);
+
+  // 2. Custom Logic preset bridges Lean 4 defs (discountPct, applyDiscount), multi-rule Validator & FSM
+  const cl = structuredClone(PRESETS.custom_logic);
+  let clState = computeInitialStateMap(cl);
+  let env = evaluateFullEnv(cl, clState);
+  assert.equal(env.grossTotal, 75);
+  assert.equal(env.appliedPct, 0);
+  assert.equal(env.netTotal, 75);
+  assert.equal(env.orderValidator, true);
+
+  // Enable VIP -> 20% discount via custom lean_def
+  clState.vip = true;
+  env = evaluateFullEnv(cl, clState);
+  assert.equal(env.appliedPct, 20);
+  assert.equal(env.netTotal, 60);
+  assert.equal(env.discountActive, true);
+
+  // Advance OrderWorkflow FSM
+  clState = advanceStateMachine(cl, 'fsm_order', clState, 'next');
+  assert.equal(clState.orderFsm, 'reviewed');
+});

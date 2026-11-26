@@ -311,6 +311,28 @@ export function createDefaultSolution(): LeanUISolution {
           tags: ['templates', 'resources', 'controls', 'widgets'],
           graph: clonePreset('templated_kit'),
           version: 1
+        },
+        {
+          id: 'mod_verified_templates',
+          projectId: 'proj_core',
+          name: 'VerifiedTemplatesStudio',
+          folder: 'DesignSystem',
+          kind: 'screen',
+          description: 'Multi-root ControlTemplates (Card, Grid, <button>) formally verified with WCAG AAA, Hoare triples & Lean 4 theorems',
+          tags: ['templates', 'proofs', 'wcag', 'multi-root'],
+          graph: clonePreset('verified_templates'),
+          version: 1
+        },
+        {
+          id: 'mod_custom_logic',
+          projectId: 'proj_core',
+          name: 'CustomLogicEngine',
+          folder: 'Proofs',
+          kind: 'screen',
+          description: 'Custom Lean 4 pricing defs, algebraic theorems, Multi-Rule Validator & Order Workflow FSM',
+          tags: ['custom-logic', 'lean4', 'fsm', 'validator'],
+          graph: clonePreset('custom_logic'),
+          version: 1
         }
       ]
     },

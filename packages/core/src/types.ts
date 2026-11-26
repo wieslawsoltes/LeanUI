@@ -1225,7 +1225,9 @@ export type PresetKey =
   | 'access_crm'
   | 'firebase_board'
   | 'lean_workbench'
-  | 'templated_kit';
+  | 'templated_kit'
+  | 'verified_templates'
+  | 'custom_logic';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

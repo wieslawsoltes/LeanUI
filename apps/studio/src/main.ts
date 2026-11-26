@@ -655,7 +655,11 @@ function openModuleTab(moduleId: string): void {
     mod_design_portal: 'design_system',
     mod_hacker_news: 'hacker_news',
     mod_access_crm: 'access_crm',
-    mod_firebase_board: 'firebase_board'
+    mod_firebase_board: 'firebase_board',
+    mod_lean_workbench: 'lean_workbench',
+    mod_templated_kit: 'templated_kit',
+    mod_verified_templates: 'verified_templates',
+    mod_custom_logic: 'custom_logic'
   };
   if (presetSel && presetMap[moduleId]) {
     presetSel.value = presetMap[moduleId];
@@ -1841,7 +1845,9 @@ function loadPreset(key: PresetKey): void {
     access_crm: 'mod_access_crm',
     firebase_board: 'mod_firebase_board',
     lean_workbench: 'mod_lean_workbench',
-    templated_kit: 'mod_templated_kit'
+    templated_kit: 'mod_templated_kit',
+    verified_templates: 'mod_verified_templates',
+    custom_logic: 'mod_custom_logic'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {
