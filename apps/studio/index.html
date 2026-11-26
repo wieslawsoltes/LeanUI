@@ -183,14 +183,17 @@
           <div class="dropdown-wrap tb-secondary">
             <button id="exportMenuBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false">Export</button>
             <div id="exportMenu" class="dropdown-menu dropdown-menu-right" role="menu">
-              <div class="dropdown-heading">Git Folder &amp; Visual Diff</div>
-              <button type="button" class="dropdown-item" role="menuitem" id="syncGitFolderBtn"><span class="dot" style="background:#10b981"></span>Sync Local Git Folder…</button>
+              <div class="dropdown-heading">Solution Workspace (.leanui-sln.json)</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="newSolutionMenuBtn"><span class="dot" style="background:#3b82f6"></span>+ New Solution from Template…</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="openSolutionHubMenuBtn"><span class="dot" style="background:#8b5cf6"></span>Open / Manage Solutions…</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="saveSolutionBtn"><span class="dot" style="background:#10b981"></span>Save Solution (.leanui-sln.json)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="loadSolutionBtn"><span class="dot" style="background:var(--accent-computed)"></span>Open Solution File (.leanui-sln.json)…</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportLakefileBtn"><span class="dot" style="background:var(--accent-invariant)"></span>Export Solution Lakefile (.lean)</button>
+              <div class="dropdown-heading">Local Folder Sync &amp; Visual Diff</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="openLocalFolderMenuBtn"><span class="dot" style="background:#06b6d4"></span>Open Solution from Local Folder…</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="syncGitFolderBtn"><span class="dot" style="background:#10b981"></span>Save / Sync Local Folder…</button>
               <button type="button" class="dropdown-item" role="menuitem" id="pullGitFolderBtn"><span class="dot" style="background:#06b6d4"></span>Pull Folder Changes (.leanui.json)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="visualDiffBtn"><span class="dot" style="background:#f59e0b"></span>Visual Graph Diff &amp; Regressions…</button>
-              <div class="dropdown-heading">Solution Workspace (.leanui-sln.json)</div>
-              <button type="button" class="dropdown-item" role="menuitem" id="saveSolutionBtn"><span class="dot" style="background:var(--accent-computed)"></span>Save Full Solution (.leanui-sln.json)</button>
-              <button type="button" class="dropdown-item" role="menuitem" id="loadSolutionBtn"><span class="dot" style="background:var(--accent-computed)"></span>Load Solution (.leanui-sln.json)</button>
-              <button type="button" class="dropdown-item" role="menuitem" id="exportLakefileBtn"><span class="dot" style="background:var(--accent-invariant)"></span>Export Solution Lakefile (.lean)</button>
               <div class="dropdown-heading">Active Module Spec (.leanui.json)</div>
               <button type="button" class="dropdown-item" role="menuitem" id="saveJsonBtn"><span class="dot" style="background:var(--accent-state)"></span>Save Module Graph (.leanui.json)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="loadJsonBtn"><span class="dot" style="background:var(--accent-computed)"></span>Load Module Graph (.leanui.json)</button>
@@ -403,21 +406,36 @@
       <section class="dock-panel" id="panel-explorer">
         <div class="explorer-head">
           <div class="explorer-title-row">
-            <span class="explorer-sln-name" id="explorerSlnName">LeanUI Enterprise Suite</span>
-            <span class="explorer-stats" id="explorerStatsBadge">4 proj • 6 mod</span>
+            <div class="explorer-title-wrap">
+              <span class="explorer-sln-name" id="explorerSlnName">LeanUI Enterprise Suite</span>
+              <button type="button" class="explorer-rename-btn" id="explorerRenameSlnBtn" title="Rename Solution" aria-label="Rename Solution">✎</button>
+            </div>
+            <span class="explorer-stats" id="explorerStatsBadge">5 proj • 14 mod</span>
+          </div>
+          <div class="explorer-io-row">
+            <button type="button" class="btn btn-sm btn-hero" id="explorerNewSlnBtn" title="Create New Solution from Template">+ New</button>
+            <button type="button" class="btn btn-sm" id="explorerOpenSlnBtn" title="Open Saved Solution, .leanui-sln.json File, or Local Folder">Open</button>
+            <button type="button" class="btn btn-sm" id="explorerSaveSlnBtn" title="Save Solution to Disk (Cmd/Ctrl+S)">Save</button>
+            <button type="button" class="btn btn-sm" id="explorerSyncFolderBtn" title="Save / Sync Solution with Local Folder">📁</button>
           </div>
           <div class="explorer-actions">
-            <button type="button" class="btn btn-sm" id="explorerNewProjBtn" title="Add Project">+ Proj</button>
-            <button type="button" class="btn btn-sm" id="explorerNewModBtn" title="Add View/ViewModel Module">+ Mod</button>
-            <button type="button" class="btn btn-sm" id="explorerWorkflowBtn" title="Open Cross-Module Workflow Graph">⇄ Flow</button>
-            <button type="button" class="btn btn-sm" id="explorerScaleBenchBtn" title="Generate 1,200-Module + 249-Node Stress Benchmark">⚡ 1.2k</button>
+            <button type="button" class="btn btn-sm" id="explorerNewProjBtn" title="Add Project from Template">+ Proj</button>
+            <button type="button" class="btn btn-sm" id="explorerNewModBtn" title="Add View, ViewModel, ControlTemplate, Proof, Design, Data or Workflow">+ Item</button>
+            <button type="button" class="btn btn-sm" id="explorerNewFolderBtn" title="Create New Folder / Subfolder">+ Dir</button>
+            <button type="button" class="btn btn-sm" id="explorerToggleExpandBtn" title="Expand or Collapse All Projects &amp; Folders">⊞</button>
+            <button type="button" class="btn btn-sm" id="explorerWorkflowBtn" title="Open Cross-Module Workflow Graph">⇄</button>
+            <button type="button" class="btn btn-sm" id="explorerScaleBenchBtn" title="Generate 1,200-Module + 249-Node Stress Benchmark">⚡</button>
           </div>
-          <input id="explorerSearchInput" class="input-ctrl mono" placeholder="Filter 1,000+ modules, folders, tags…" aria-label="Filter Solution Explorer" />
+          <input id="explorerSearchInput" class="input-ctrl mono" placeholder="Filter modules, folders, tags…" aria-label="Filter Solution Explorer" />
           <div class="explorer-filter-chips">
             <button type="button" class="filter-chip active" data-kind-filter="all">All</button>
-            <button type="button" class="filter-chip" data-kind-filter="screen">Screens</button>
+            <button type="button" class="filter-chip" data-kind-filter="screen">Views</button>
             <button type="button" class="filter-chip" data-kind-filter="viewmodel">VMs</button>
             <button type="button" class="filter-chip" data-kind-filter="component">Comp</button>
+            <button type="button" class="filter-chip" data-kind-filter="control_template">Tpl</button>
+            <button type="button" class="filter-chip" data-kind-filter="proof">Proofs</button>
+            <button type="button" class="filter-chip" data-kind-filter="design">Design</button>
+            <button type="button" class="filter-chip" data-kind-filter="data">Data</button>
             <button type="button" class="filter-chip" data-kind-filter="workflow">Flow</button>
           </div>
         </div>

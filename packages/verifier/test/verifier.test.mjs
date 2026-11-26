@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PRESET_LIST, clonePreset, createDefaultSolution, generateLargeScaleSolution } from '@leanui/core';
+import {
+  MODULE_TEMPLATES,
+  PRESET_LIST,
+  PROJECT_TEMPLATES,
+  SOLUTION_TEMPLATES,
+  clonePreset,
+  createDefaultSolution,
+  createProjectFromTemplate,
+  createSolutionFromTemplate,
+  generateLargeScaleSolution
+} from '@leanui/core';
 import { verifyGraph, verifySolution } from '../dist/index.js';
 
 test('All built-in presets verify with 0 errors', () => {
@@ -370,4 +380,37 @@ test('Phase 2: Verifier enforces style inheritance cycles (STYLE004), ICU placeh
   const badAlias = structuredClone(g);
   badAlias.nodes[2].tokens[0].value = '{res:brandAlias}';
   assert.ok(verifyGraph(badAlias).diagnostics.some((d) => d.code === 'RES004'));
+});
+
+test('All 6 Solution templates, 6 Project templates, and 14 Item/Module templates verify with 0 errors', () => {
+  for (const tpl of MODULE_TEMPLATES) {
+    const g = tpl.createGraph(tpl.defaultName);
+    const res = verifyGraph(g);
+    assert.equal(
+      res.errorCount,
+      0,
+      `Module template '${tpl.id}' must verify with 0 errors: ${JSON.stringify(res.diagnostics.filter((d) => d.severity === 'error'))}`
+    );
+  }
+
+  for (const sTpl of SOLUTION_TEMPLATES) {
+    const sln = createSolutionFromTemplate(sTpl.id, `Verify_${sTpl.id}`);
+    const res = verifySolution(sln);
+    assert.equal(
+      res.errorCount,
+      0,
+      `Solution template '${sTpl.id}' must verify with 0 errors: ${JSON.stringify(res.diagnostics.filter((d) => d.severity === 'error'))}`
+    );
+  }
+
+  const host = createSolutionFromTemplate('blank', 'ProjectTplVerifyHost');
+  for (const pTpl of PROJECT_TEMPLATES) {
+    createProjectFromTemplate(host, pTpl.id, `Proj_${pTpl.id}`);
+  }
+  const hostRes = verifySolution(host);
+  assert.equal(
+    hostRes.errorCount,
+    0,
+    `All 6 Project templates combined must verify with 0 errors: ${JSON.stringify(hostRes.diagnostics.filter((d) => d.severity === 'error'))}`
+  );
 });

@@ -3,10 +3,13 @@ import test from 'node:test';
 import {
   COMPONENT_TEMPLATES,
   ExprEngine,
+  MODULE_TEMPLATES,
   NODE_CARD_HEIGHT,
   NODE_CARD_WIDTH,
   PRESETS,
   PRESET_LIST,
+  PROJECT_TEMPLATES,
+  SOLUTION_TEMPLATES,
   advanceStateMachine,
   alignNodes,
   applyActionToState,
@@ -20,14 +23,21 @@ import {
   copySelection,
   createDefaultNode,
   createDefaultSolution,
+  createFolderInProject,
   createGroupForSelection,
+  createModuleFromTemplate,
   createNewModule,
   createNewProject,
+  createProjectFromTemplate,
+  createSolutionFromTemplate,
   createTemplateFromSelection,
+  deleteFolderInProject,
+  deleteProjectFromSolution,
   diffSpecGraphs,
   distanceToPolyline,
   distanceToWirePath,
   distributeNodes,
+  duplicateModuleInSolution,
   duplicateSelection,
   evaluateFullEnv,
   executeDataQuery,
@@ -47,6 +57,7 @@ import {
   getCollectionSchemas,
   getLeanDefFunctions,
   getNodePorts,
+  getProjectFolders,
   getControlTemplateVisualCount,
   getResourceMissingLocales,
   getTemplateChildren,
@@ -59,14 +70,21 @@ import {
   isPortCompatible,
   logicGraphToExpr,
   logicGraphToTactics,
+  moveModuleToFolder,
+  parseAndNormalizeSolution,
   parseCsvText,
   parseLocalDataFile,
   pasteClipboard,
   polylineHitsObstacle,
+  renameFolderInProject,
+  renameModuleInSolution,
+  renameProject,
+  renameSolution,
   resolveEffectiveSource,
   resolveEffectiveStyleNode,
   resolveControlTemplateRootLayout,
   resolveResourceToken,
+  serializeSolution,
   specGraphToControlTemplate,
   resolveResourceValue,
   routeGraphEdges,
@@ -1064,4 +1082,87 @@ test('Phase 3: diffSpecGraphs detects added, modified, removed nodes, edges & pr
   assert.equal(d.proofChanges.length, 1);
   assert.equal(d.proofChanges[0].status, 'modified');
   assert.equal(d.statusByNodeId[inv.id], 'modified');
+});
+
+test('Solution templates (6), Project templates (6), Item templates (14), nested folders & lossless save/load round-trip', () => {
+  assert.equal(SOLUTION_TEMPLATES.length, 6);
+  assert.equal(PROJECT_TEMPLATES.length, 6);
+  assert.equal(MODULE_TEMPLATES.length, 14);
+
+  // 1. Create a solution from every Solution Template
+  for (const tpl of SOLUTION_TEMPLATES) {
+    const sln = createSolutionFromTemplate(tpl.id, `Test_${tpl.id}`, 'Automated check');
+    assert.ok(sln.projects.length >= 1, `Solution template ${tpl.id} must create >= 1 project`);
+    assert.ok(getAllModules(sln).length >= 1, `Solution template ${tpl.id} must create >= 1 module`);
+    assert.equal(sln.schemaVersion, 2);
+  }
+
+  // 2. Test nested folders, explicit empty folders, CRUD, and tree flattening
+  const sln = createSolutionFromTemplate('blank', 'AcmeSuite');
+  const appProj = sln.projects[0];
+  assert.ok(createFolderInProject(sln, appProj.id, 'Views/Admin/Billing'));
+  assert.ok(createFolderInProject(sln, appProj.id, 'Proofs/EmptyDrafts'));
+
+  const folders = getProjectFolders(appProj);
+  assert.ok(folders.includes('Views/Admin'));
+  assert.ok(folders.includes('Views/Admin/Billing'));
+  assert.ok(folders.includes('Proofs/EmptyDrafts'));
+
+  // Add all 6 project templates and all 14 module templates
+  const proofProj = createProjectFromTemplate(sln, 'proofs_lib', 'CoreProofs');
+  assert.ok(proofProj.modules.length >= 2);
+  const tplMod = createModuleFromTemplate(sln, appProj.id, 'interactive_button_template', 'PrimaryBtnTpl', 'Views/Admin/Billing');
+  assert.equal(tplMod.kind, 'control_template');
+  assert.equal(tplMod.folder, 'Views/Admin/Billing');
+
+  // Nested folder tree depths: Project(0) -> Views(1) -> Admin(2) -> Billing(3) -> PrimaryBtnTpl(4)
+  const expanded = new Set([
+    appProj.id,
+    `${appProj.id}::folder::Views`,
+    `${appProj.id}::folder::Views/Admin`,
+    `${appProj.id}::folder::Views/Admin/Billing`,
+    `${appProj.id}::folder::Proofs`
+  ]);
+  const rows = flattenSolutionTree(sln, expanded);
+  const billingRow = rows.find((r) => r.rowType === 'folder' && r.folderPath === 'Views/Admin/Billing');
+  const modRow = rows.find((r) => r.rowType === 'module' && r.moduleId === tplMod.id);
+  const emptyRow = rows.find((r) => r.rowType === 'folder' && r.folderPath === 'Proofs/EmptyDrafts');
+  assert.equal(billingRow?.depth, 3);
+  assert.equal(modRow?.depth, 4);
+  assert.ok(emptyRow, 'Explicit empty folders must appear in the Solution Explorer tree');
+  assert.equal(emptyRow.count, 0);
+
+  // Rename folder updates nested module paths
+  renameFolderInProject(sln, appProj.id, 'Views/Admin', 'Views/Enterprise');
+  assert.equal(tplMod.folder, 'Views/Enterprise/Billing');
+
+  // Rename, duplicate, and move module across projects
+  renameSolution(sln, 'AcmeVerifiedSuite');
+  renameProject(sln, proofProj.id, 'VerificationCore', 'VerifyCore');
+  renameModuleInSolution(sln, tplMod.id, 'VerifiedCtaButton');
+  assert.equal(tplMod.graph.title, 'VerifiedCtaButton');
+
+  const dup = duplicateModuleInSolution(sln, tplMod.id);
+  assert.ok(dup && dup.name === 'VerifiedCtaButtonCopy');
+  assert.equal(moveModuleToFolder(sln, dup.id, proofProj.id, 'Controls/Custom'), true);
+  assert.equal(dup.projectId, proofProj.id);
+  assert.equal(dup.folder, 'Controls/Custom');
+
+  // Delete folder moves child modules safely to parent
+  const delF = deleteFolderInProject(sln, appProj.id, 'Views/Enterprise/Billing');
+  assert.equal(delF.deleted, true);
+  assert.equal(delF.movedModules, 1);
+  assert.equal(tplMod.folder, 'Views/Enterprise');
+
+  // Lossless serialize & parse/normalize round-trip
+  const json = serializeSolution(sln);
+  const restored = parseAndNormalizeSolution(json);
+  assert.equal(restored.name, 'AcmeVerifiedSuite');
+  assert.equal(restored.projects.length, sln.projects.length);
+  assert.equal(getAllModules(restored).length, getAllModules(sln).length);
+  assert.ok(getProjectFolders(restored.projects[0]).includes('Proofs/EmptyDrafts'));
+
+  // Delete project cleans up cleanly
+  assert.equal(deleteProjectFromSolution(restored, proofProj.id), true);
+  assert.equal(restored.projects.length, 1);
 });

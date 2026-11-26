@@ -62,16 +62,23 @@ Even while editing in standard **`◈ Graph`** mode, whenever the active module 
 
 ---
 
-## 5. Large-Scale Enterprise Solutions (1,000+ Views & ViewModels)
+## 5. Solution Management, Templates, Nested Folders & Save / Open
 
-LeanUI structures large applications as a 3-level hierarchy: **`LeanUISolution` → `LeanUIProject` → `LeanUIModule`**:
+LeanUI structures applications as a clean, lossless hierarchy: **`LeanUISolution` → `LeanUIProject` → Nested Folders (`Views/Admin/Billing`) → `LeanUIModule`**, covering all **8 supported `ModuleKind`s** (`screen`, `viewmodel`, `component`, `control_template`, `proof`, `design`, `data`, `workflow`):
 
-- **Virtualized Solution Explorer (`⊞ Solution`)**:
-  - Renders 1,000+ modules at 60 FPS using virtual row windowing (`explorerRows`), instant full-text search across names/folders/tags, and kind filters (`All`, `Screens`, `VMs`, `Comp`, `Flow`).
-  - Click **`⚡ 1.2k`** to generate a deterministic **1,200-module, 12-project + 249-node Stress Benchmark** solution on demand.
-- **Incremental Solution Verification**:
+- **Solution Explorer (`⊞ Solution`)**:
+  - **Easy Create, Open & Save Header**: 1-click **`+ New`** (Create New Solution wizard), **`Open`** (Open & Saved Solutions Hub), **`Save`** (`Cmd/Ctrl+S` in-place `.leanui-sln.json` save), and **`📁`** (Local Folder Sync), plus inline Solution rename (`✎`), **`+ Proj`**, **`+ Item`**, **`+ Dir`**, Expand/Collapse All (`⊞`), Workflow Map (`⇄`), and **`⚡`** 1,200-module Stress Benchmark.
+  - **True Nested & Explicit Empty Folders**: Supports multi-level slash paths (`Views/Checkout/Buttons`, `Proofs/Logic`) and persists explicit empty folders (`project.folders`) across save/load.
+  - **All 8 Kind Filter Chips**: Filter instantaneously across `All`, `Views`, `VMs`, `Comp`, `Tpl`, `Proofs`, `Design`, `Data`, and `Flow`, plus full-text search across 1,000+ modules at 60 FPS via virtualized row rendering.
+  - **Drag-and-Drop & Context Menus**: Drag any module onto any folder or project in the tree to reorganize; drop `.leanui-sln.json` or `.leanui.json` files directly from your OS onto the Solution Explorer; right-click any Project, Folder, or Module for Rename, Duplicate, Move to Project/Folder, Add Item/Subfolder, Export, and Delete.
+- **Turnkey Solution, Project & Item Templates (26 Formally Verified Templates)**:
+  - **6 Solution Templates (`+ New`)**: *Blank Verified Solution*, *MVVM Multi-Layer Application* (3 projects), *Verified Design System & Templates*, *Lean 4 Formal Verification Lab*, *Data-Driven App Suite*, and *LeanUI Enterprise Suite (Full Showcase)*.
+  - **6 Project Templates (`+ Proj`)**: *Application UI Project*, *ViewModel & Logic Library*, *Control Templates & UI Kit*, *Design System & i18n Library*, *Lean 4 Formal Proofs Library*, and *Data Connectors & Queries* — each with accent color, Lean 4 namespace, project references, and pre-organized folders.
+  - **14 Item / Module Templates (`+ Item`)**: Categorized across **Views** (Blank Screen, KPI Dashboard, Validated Form, Data Table & Sub-Program), **ViewModels** (State Store VM, Typed Collection VM), **Components** (Reusable Widget), **Control Templates** (Verified Multi-Root Suite, Interactive `<button>` Template), **Proofs** (Lean 4 Types/Defs/Theorems, Hoare Triples), **Design** (WCAG Tokens & i18n Dictionary), **Data** (Relational DataSource & JOIN Query), and **Workflows** (FSM & Multi-Rule Validator).
+- **Effortless Save, Open & Auto-Persistence**:
+  - **Browser Workspace Auto-Save**: Edits automatically persist to the browser's Saved Solutions library (`Open` tab lists all saved solutions with timestamps, 1-click Open, Export, and Delete) and restore automatically on reload.
+  - **File Save / Open (`.leanui-sln.json`, `Cmd/Ctrl+S` / `Cmd/Ctrl+Shift+S`)**: Uses the File System Access API (`showSaveFilePicker` / `showOpenFilePicker`) for true in-place saves when supported, with seamless download / file-input fallback everywhere else, and lossless v1→v2 normalization (`parseAndNormalizeSolution`).
+  - **Full Bidirectional Local Folder Save & Open (`Open Solution from Local Folder…` / `Save / Sync Local Folder…`)**: Writes `solution.leanui-sln.json`, `lakefile.lean`, nested `projects/<Namespace>/<Folder>/<Module>.leanui.json` (preserving empty folders!), and `generated/<Namespace>/<Folder>/<Module>.{lean,html,tsx}` — and re-opens entire solutions (or imports arbitrary folders of `.leanui.json` specs) back into Studio.
+- **Incremental Solution Verification & Visual Diff**:
   - Click **`✓ Verify Solution`** in the Verification Console to incrementally verify every module and cross-module `module_ref` contract using per-module version caching (`solutionCache`).
-- **Save / Load, Local Git Folder Sync & Visual Graph Diff**:
-  - Under **`Export ▾`**: Save/load full multi-project solutions (`.leanui-sln.json`), individual modules (`.leanui.json`), export a multi-project **`lakefile.lean`**, or export a standalone connected prototype (`-prototype.html`).
-  - **Local Git Folder Sync (`Sync Local Git Folder…` / `Pull Folder Changes`)**: Uses the browser File System Access API to write one clean Git-friendly `.leanui.json` per module (`specs/<Project>/<Module>.leanui.json`) plus generated `.lean` / `.html` / `.tsx` artifacts (`generated/<Project>/`) and `lakefile.lean`, and pull external edits back into Studio.
-  - **Visual Spec Diff & Proof Regression Viewer (`Visual Graph Diff…`)**: Compares the active module against any built-in baseline preset or saved `.leanui.json` file, highlighting added (green) and modified (amber) nodes directly on the canvas and listing added/modified/removed formal proofs & invariants.
+  - **Visual Spec Diff & Proof Regression Viewer (`Export ▾ → Visual Graph Diff…`)**: Compares the active module against any built-in baseline preset or saved `.leanui.json` file, highlighting added (green) and modified (amber) nodes directly on the canvas and listing added/modified/removed formal proofs & invariants.

@@ -17,7 +17,8 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 26, 'Should expose all 26 MCP tools');
+  assert.equal(toolsRes.result.tools.length, 27, 'Should expose all 27 MCP tools');
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'scaffold_solution'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'prove_lean'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'add_proof_rule'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'trace_wiring'));
@@ -335,4 +336,52 @@ test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Di
   });
   assert.equal(remWf.result.structuredContent.removed, true);
   assert.equal(remWf.result.structuredContent.workflowCount, initialCount);
+
+  // 7. Scaffold Solution from template, add Project + Item + nested folder, export & reload JSON
+  const tplList = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 110,
+    method: 'tools/call',
+    params: { name: 'scaffold_solution', arguments: { action: 'list_templates' } }
+  });
+  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 6);
+  assert.equal(tplList.result.structuredContent.projectTemplates.length, 6);
+  assert.equal(tplList.result.structuredContent.moduleTemplates.length, 14);
+
+  const createdSln = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 111,
+    method: 'tools/call',
+    params: { name: 'scaffold_solution', arguments: { action: 'create_solution', templateId: 'mvvm_app', name: 'McpMvvmApp' } }
+  });
+  assert.equal(createdSln.result.structuredContent.projectCount, 3);
+  assert.equal(createdSln.result.structuredContent.errorCount, 0);
+
+  const addedItem = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 112,
+    method: 'tools/call',
+    params: {
+      name: 'scaffold_solution',
+      arguments: { action: 'add_item', templateId: 'lean_proof_module', name: 'BillingProofs', folder: 'Proofs/Billing' }
+    }
+  });
+  assert.equal(addedItem.result.structuredContent.addedModule.kind, 'proof');
+  assert.equal(addedItem.result.structuredContent.errorCount, 0);
+
+  const exported = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 113,
+    method: 'tools/call',
+    params: { name: 'scaffold_solution', arguments: { action: 'export_json' } }
+  });
+  const reloaded = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 114,
+    method: 'tools/call',
+    params: { name: 'scaffold_solution', arguments: { action: 'load_json', solutionJson: exported.result.structuredContent.json } }
+  });
+  assert.equal(reloaded.result.structuredContent.loaded, true);
+  assert.equal(reloaded.result.structuredContent.solutionName, 'McpMvvmApp');
+  assert.equal(reloaded.result.structuredContent.errorCount, 0);
 });

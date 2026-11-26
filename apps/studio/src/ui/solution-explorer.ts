@@ -1,26 +1,42 @@
 import {
-  createNewModule,
-  createNewProject,
+  createFolderInProject,
+  createModuleFromGraph,
+  deleteFolderInProject,
   deleteModuleFromSolution,
+  deleteProjectFromSolution,
+  duplicateModuleInSolution,
   escapeHtml,
+  findModuleInSolution,
   flattenSolutionTree,
   generateLargeScaleSolution,
   getAllModules,
+  getProjectFolders,
+  moveModuleToFolder,
+  normalizeFolderPath,
+  parseAndNormalizeSolution,
+  renameFolderInProject,
+  renameModuleInSolution,
+  renameProject,
+  renameSolution,
+  sanitizeIdent,
   type ModuleKind,
-  type SolutionTreeRow
+  type SolutionTreeRow,
+  type SpecGraph
 } from '@leanui/core';
-import type { StudioCallbacks, StudioState } from '../state.js';
-import { getRequiredEl, showToast } from './dom.js';
+import { syncActiveModuleToSolution, syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
+import { downloadFile, getRequiredEl, showToast } from './dom.js';
+import { connectAndWriteLocalFolder, getConnectedFolderName } from './folder-sync.js';
+import {
+  MODULE_KIND_META,
+  openMoveModuleDialog,
+  openNewItemDialog,
+  openNewProjectDialog,
+  openSolutionHubDialog
+} from './solution-dialogs.js';
+import { getActiveSolutionFileName, saveSolutionToBrowser, saveSolutionToDisk } from './solution-store.js';
 
 const ROW_HEIGHT = 28;
 const OVERSCAN = 8;
-
-const KIND_ICONS: Record<ModuleKind, { icon: string; color: string }> = {
-  screen: { icon: '▣', color: '#06b6d4' },
-  viewmodel: { icon: 'λ', color: '#8b5cf6' },
-  component: { icon: '❖', color: '#3b82f6' },
-  workflow: { icon: '⇄', color: '#f59e0b' }
-};
 
 export class SolutionExplorerController {
   private state: StudioState;
@@ -30,6 +46,8 @@ export class SolutionExplorerController {
   private spacerEl: HTMLElement;
   private viewportEl: HTMLElement;
   private initialized = false;
+  private draggingModId: string | null = null;
+  private treeMenuEl: HTMLElement | null = null;
 
   constructor(state: StudioState, callbacks: StudioCallbacks) {
     this.state = state;
@@ -38,6 +56,59 @@ export class SolutionExplorerController {
     this.spacerEl = getRequiredEl('explorerSpacer');
     this.viewportEl = getRequiredEl('explorerRows');
     this.initEvents();
+  }
+
+  private getOrCreateTreeMenu(): HTMLElement {
+    if (!this.treeMenuEl) {
+      this.treeMenuEl = document.createElement('div');
+      this.treeMenuEl.className = 'context-menu';
+      this.treeMenuEl.hidden = true;
+      document.body.appendChild(this.treeMenuEl);
+      document.addEventListener('click', () => {
+        if (this.treeMenuEl) this.treeMenuEl.hidden = true;
+      });
+    }
+    return this.treeMenuEl;
+  }
+
+  private showTreeContextMenu(
+    x: number,
+    y: number,
+    items: Array<{ label: string; danger?: boolean; sep?: boolean; onClick?: () => void }>
+  ): void {
+    const menu = this.getOrCreateTreeMenu();
+    menu.innerHTML = items
+      .map((item, idx) =>
+        item.sep
+          ? `<div class="ctx-sep"></div>`
+          : `<button type="button" class="ctx-item${item.danger ? ' danger' : ''}" data-tctx="${idx}">${escapeHtml(item.label)}</button>`
+      )
+      .join('');
+    menu.hidden = false;
+    const mw = 210;
+    const mh = Math.min(340, items.length * 30 + 16);
+    menu.style.left = `${Math.max(6, Math.min(window.innerWidth - mw - 6, x))}px`;
+    menu.style.top = `${Math.max(6, Math.min(window.innerHeight - mh - 6, y))}px`;
+
+    menu.querySelectorAll<HTMLButtonElement>('[data-tctx]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        menu.hidden = true;
+        const idx = Number(btn.dataset.tctx);
+        items[idx]?.onClick?.();
+      });
+    });
+  }
+
+  private expandPath(projectId: string, folderPath?: string): void {
+    this.state.explorerExpandedIds.add(projectId);
+    if (!folderPath) return;
+    const parts = normalizeFolderPath(folderPath, '').split('/').filter(Boolean);
+    let acc = '';
+    for (const seg of parts) {
+      acc = acc ? `${acc}/${seg}` : seg;
+      this.state.explorerExpandedIds.add(`${projectId}::folder::${acc}`);
+    }
   }
 
   private initEvents(): void {
@@ -66,37 +137,84 @@ export class SolutionExplorerController {
       });
     });
 
-    getRequiredEl('explorerNewProjBtn').addEventListener('click', () => {
-      const name = window.prompt('New Project Name:', `Domain${this.state.solution.projects.length + 1}`);
-      if (!name) return;
-      const proj = createNewProject(this.state.solution, name);
-      const mod = createNewModule(this.state.solution, proj.id, `${proj.namespace}Home`, 'screen', 'Screens');
-      this.state.explorerExpandedIds.add(proj.id);
-      if (mod) {
-        this.state.explorerExpandedIds.add(`${proj.id}::folder::${mod.folder}`);
-        this.callbacks.openModuleTab(mod.id);
-      }
-      this.callbacks.verifyEntireSolution();
+    // Rename active Solution
+    document.getElementById('explorerRenameSlnBtn')?.addEventListener('click', () => {
+      const next = window.prompt('Rename Solution:', this.state.solution.name);
+      if (!next || !next.trim()) return;
+      renameSolution(this.state.solution, next);
+      saveSolutionToBrowser(this.state.solution);
       this.render();
-      showToast(`Created Project '${proj.name}'`);
+      showToast(`Renamed Solution to '${this.state.solution.name}'`);
     });
 
+    // Solution Hub: Create New Solution / Open & Manage Solutions
+    document.getElementById('explorerNewSlnBtn')?.addEventListener('click', () => {
+      openSolutionHubDialog(this.state, this.callbacks, 'create');
+    });
+
+    document.getElementById('explorerOpenSlnBtn')?.addEventListener('click', () => {
+      openSolutionHubDialog(this.state, this.callbacks, 'open');
+    });
+
+    document.getElementById('explorerSaveSlnBtn')?.addEventListener('click', () => {
+      syncActiveSubProgramBack(this.state);
+      syncActiveModuleToSolution(this.state);
+      void saveSolutionToDisk(this.state.solution, { saveAs: false }).then(() => this.render());
+    });
+
+    document.getElementById('explorerSyncFolderBtn')?.addEventListener('click', () => {
+      syncActiveSubProgramBack(this.state);
+      syncActiveModuleToSolution(this.state);
+      void connectAndWriteLocalFolder(this.state.solution).then(() => this.render());
+    });
+
+    // Add Project from Template Dialog
+    getRequiredEl('explorerNewProjBtn').addEventListener('click', () => {
+      openNewProjectDialog(this.state, this.callbacks);
+    });
+
+    // Add Item / Module from Template Dialog
     getRequiredEl('explorerNewModBtn').addEventListener('click', () => {
-      const activeProjId =
-        this.state.solution.projects.find((p) => p.modules.some((m) => m.id === this.state.activeModuleId))?.id ||
-        this.state.solution.projects[0]?.id;
-      if (!activeProjId) return;
-      const name = window.prompt('New Module Name:', `Screen${getAllModules(this.state.solution).length + 1}`);
-      if (!name) return;
-      const mod = createNewModule(this.state.solution, activeProjId, name, 'screen', 'Screens');
-      if (mod) {
-        this.state.explorerExpandedIds.add(activeProjId);
-        this.state.explorerExpandedIds.add(`${activeProjId}::folder::${mod.folder}`);
-        this.callbacks.openModuleTab(mod.id);
-        this.callbacks.verifyEntireSolution();
-        this.render();
-        showToast(`Created Module '${mod.name}'`);
+      openNewItemDialog(this.state, this.callbacks);
+    });
+
+    // Add Folder inside active Project
+    document.getElementById('explorerNewFolderBtn')?.addEventListener('click', () => {
+      const activeProj =
+        this.state.solution.projects.find((p) => p.modules.some((m) => m.id === this.state.activeModuleId)) ||
+        this.state.solution.projects[0];
+      if (!activeProj) {
+        openNewProjectDialog(this.state, this.callbacks);
+        return;
       }
+      const raw = window.prompt(
+        `New folder path in '${activeProj.name}' (use / for nested folders, e.g. Views/Admin):`,
+        'Views/Feature'
+      );
+      if (!raw || !raw.trim()) return;
+      const created = createFolderInProject(this.state.solution, activeProj.id, raw);
+      if (created) {
+        this.expandPath(activeProj.id, created);
+        saveSolutionToBrowser(this.state.solution);
+        this.render();
+        showToast(`Created folder '${created}' in ${activeProj.name}`);
+      }
+    });
+
+    // Expand / Collapse All toggle
+    document.getElementById('explorerToggleExpandBtn')?.addEventListener('click', () => {
+      const anyExpanded = this.state.explorerExpandedIds.size > 0;
+      if (anyExpanded) {
+        this.state.explorerExpandedIds.clear();
+      } else {
+        for (const p of this.state.solution.projects) {
+          this.state.explorerExpandedIds.add(p.id);
+          for (const f of getProjectFolders(p)) {
+            this.expandPath(p.id, f);
+          }
+        }
+      }
+      this.render();
     });
 
     getRequiredEl('explorerWorkflowBtn').addEventListener('click', () => {
@@ -110,6 +228,60 @@ export class SolutionExplorerController {
       this.callbacks.loadSolution(big);
       showToast(`Generated 1,200-Module Enterprise Solution in ${genMs}ms`);
     });
+
+    // OS File Drag & Drop (.leanui-sln.json or .leanui.json) directly onto Solution Explorer!
+    const panelEl = document.getElementById('panel-explorer');
+    if (panelEl) {
+      panelEl.addEventListener('dragover', (e) => {
+        if (e.dataTransfer?.types.includes('Files')) {
+          e.preventDefault();
+          panelEl.classList.add('explorer-file-drop');
+        }
+      });
+      panelEl.addEventListener('dragleave', () => {
+        panelEl.classList.remove('explorer-file-drop');
+      });
+      panelEl.addEventListener('drop', (e) => {
+        panelEl.classList.remove('explorer-file-drop');
+        const file = e.dataTransfer?.files?.[0];
+        if (!file || !file.name.endsWith('.json')) return;
+        e.preventDefault();
+        void file.text().then((raw) => {
+          try {
+            const parsed = JSON.parse(raw) as Record<string, unknown>;
+            if (Array.isArray(parsed.projects)) {
+              const sln = parseAndNormalizeSolution(parsed);
+              saveSolutionToBrowser(sln);
+              this.callbacks.loadSolution(sln);
+              showToast(`✓ Opened Solution '${sln.name}' from ${file.name}`);
+            } else if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
+              const graph = parsed as unknown as SpecGraph;
+              const targetProj = this.state.solution.projects[0];
+              if (!targetProj) return;
+              const mod = createModuleFromGraph(
+                this.state.solution,
+                targetProj.id,
+                graph.title || file.name.replace(/\.leanui\.json$|\.json$/, ''),
+                'screen',
+                'Imported',
+                graph
+              );
+              if (mod) {
+                this.expandPath(targetProj.id, mod.folder);
+                saveSolutionToBrowser(this.state.solution);
+                this.callbacks.openModuleTab(mod.id);
+                this.callbacks.verifyEntireSolution();
+                showToast(`✓ Imported module '${mod.name}' into ${targetProj.name}/Imported`);
+              }
+            } else {
+              throw new Error('Expected a LeanUI Solution (.leanui-sln.json) or Module Graph (.leanui.json)');
+            }
+          } catch (err) {
+            showToast(`Drop failed: ${err instanceof Error ? err.message : String(err)}`);
+          }
+        });
+      });
+    }
   }
 
   public render(): void {
@@ -118,7 +290,15 @@ export class SolutionExplorerController {
     const ver = this.state.solutionVerification;
 
     getRequiredEl('explorerSlnName').textContent = sln.name;
-    getRequiredEl('explorerStatsBadge').textContent = `${sln.projects.length} proj • ${totalMods.toLocaleString()} mod${ver ? ` • ${ver.errorCount} err` : ''}`;
+    const activeFile = getActiveSolutionFileName();
+    const activeFolder = getConnectedFolderName();
+    const badgeEl = getRequiredEl('explorerStatsBadge');
+    badgeEl.textContent = `${sln.projects.length} proj • ${totalMods.toLocaleString()} mod${ver ? ` • ${ver.errorCount} err` : ''}`;
+    badgeEl.title = activeFile
+      ? `Linked file: ${activeFile}`
+      : activeFolder
+        ? `Synced folder: ${activeFolder}`
+        : 'Auto-saved to browser workspace';
 
     this.rows = flattenSolutionTree(
       sln,
@@ -150,22 +330,32 @@ export class SolutionExplorerController {
       .map((row) => {
         const pad = 8 + row.depth * 14;
         if (row.rowType === 'project') {
-          return `<div class="tree-row tree-project" style="padding-left:${pad}px" data-tree-toggle="${escapeHtml(row.id)}">
+          return `<div class="tree-row tree-project" style="padding-left:${pad}px" data-tree-toggle="${escapeHtml(row.id)}" data-drop-proj="${escapeHtml(row.projectId)}" data-ctx-proj="${escapeHtml(row.projectId)}">
             <span class="tree-chev">${row.expanded ? '▾' : '▸'}</span>
             <span class="tree-proj-dot" style="background:${escapeHtml(row.color || '#3b82f6')}"></span>
             <span class="tree-label">${escapeHtml(row.label)}</span>
             <span class="tree-count">${row.count}</span>
+            <span class="tree-row-actions">
+              <button type="button" class="tree-act-btn" data-proj-add-mod="${escapeHtml(row.projectId)}" title="Add Item to Project">+</button>
+              <button type="button" class="tree-act-btn" data-proj-add-dir="${escapeHtml(row.projectId)}" title="New Folder in Project">📁</button>
+              <button type="button" class="tree-del-btn" data-del-proj="${escapeHtml(row.projectId)}" title="Delete Project">×</button>
+            </span>
           </div>`;
         }
         if (row.rowType === 'folder') {
-          return `<div class="tree-row tree-folder" style="padding-left:${pad}px" data-tree-toggle="${escapeHtml(row.id)}">
+          const fp = row.folderPath || row.label;
+          return `<div class="tree-row tree-folder" style="padding-left:${pad}px" data-tree-toggle="${escapeHtml(row.id)}" data-drop-proj="${escapeHtml(row.projectId)}" data-drop-folder="${escapeHtml(fp)}" data-ctx-folder="${escapeHtml(row.projectId)}::${escapeHtml(fp)}">
             <span class="tree-chev">${row.expanded ? '▾' : '▸'}</span>
-            <span class="tree-folder-ico">▸</span>
+            <span class="tree-folder-ico">${row.expanded ? '📂' : '📁'}</span>
             <span class="tree-label">${escapeHtml(row.label)}</span>
             <span class="tree-count">${row.count}</span>
+            <span class="tree-row-actions">
+              <button type="button" class="tree-act-btn" data-folder-add-mod="${escapeHtml(row.projectId)}::${escapeHtml(fp)}" title="Add Item in '${escapeHtml(fp)}'">+</button>
+              <button type="button" class="tree-act-btn" data-folder-add-sub="${escapeHtml(row.projectId)}::${escapeHtml(fp)}" title="New Subfolder in '${escapeHtml(fp)}'">📁</button>
+            </span>
           </div>`;
         }
-        const meta = KIND_ICONS[row.kind || 'screen'];
+        const meta = MODULE_KIND_META[row.kind || 'screen'] || MODULE_KIND_META.screen;
         const isActive = row.moduleId === this.state.activeModuleId;
         const mRes = row.moduleId ? modResults?.get(row.moduleId) : null;
         const statusDot =
@@ -174,18 +364,27 @@ export class SolutionExplorerController {
             : mRes && mRes.warningCount > 0
               ? `<span class="tree-status warn" title="${mRes.warningCount} warnings">●</span>`
               : `<span class="tree-status ok" title="Verified">●</span>`;
-        return `<div class="tree-row tree-module${isActive ? ' active' : ''}" style="padding-left:${pad}px" data-open-mod="${escapeHtml(row.moduleId || '')}" title="${escapeHtml(row.label)} (${row.nodeCount ?? 0} nodes)">
+        return `<div class="tree-row tree-module${isActive ? ' active' : ''}" draggable="true" style="padding-left:${pad}px" data-open-mod="${escapeHtml(row.moduleId || '')}" data-drag-mod="${escapeHtml(row.moduleId || '')}" title="${escapeHtml(row.label)} (${meta.label} • ${row.nodeCount ?? 0} nodes)">
           <span class="tree-mod-ico" style="color:${meta.color}">${meta.icon}</span>
           <span class="tree-label">${escapeHtml(row.label)}</span>
           ${statusDot}
           <span class="tree-node-cnt">${row.nodeCount ?? 0}</span>
-          <button type="button" class="tree-del-btn" data-del-mod="${escapeHtml(row.moduleId || '')}" title="Delete module">×</button>
+          <span class="tree-row-actions">
+            <button type="button" class="tree-act-btn" data-ren-mod="${escapeHtml(row.moduleId || '')}" title="Rename module">✎</button>
+            <button type="button" class="tree-del-btn" data-del-mod="${escapeHtml(row.moduleId || '')}" title="Delete module">×</button>
+          </span>
         </div>`;
       })
       .join('');
 
+    this.wireRowInteractions();
+  }
+
+  private wireRowInteractions(): void {
+    // Expand / Collapse toggle
     this.viewportEl.querySelectorAll<HTMLElement>('[data-tree-toggle]').forEach((el) => {
-      el.addEventListener('click', () => {
+      el.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('.tree-row-actions')) return;
         const id = el.dataset.treeToggle!;
         if (this.state.explorerExpandedIds.has(id)) this.state.explorerExpandedIds.delete(id);
         else this.state.explorerExpandedIds.add(id);
@@ -193,11 +392,176 @@ export class SolutionExplorerController {
       });
     });
 
+    // Open module
     this.viewportEl.querySelectorAll<HTMLElement>('[data-open-mod]').forEach((el) => {
       el.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('[data-del-mod]')) return;
+        if ((e.target as HTMLElement).closest('.tree-row-actions')) return;
         const modId = el.dataset.openMod;
         if (modId) this.callbacks.openModuleTab(modId);
+      });
+      el.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const modId = el.dataset.openMod;
+        if (!modId) return;
+        const found = findModuleInSolution(this.state.solution, modId);
+        if (!found) return;
+        this.showTreeContextMenu(e.clientX, e.clientY, [
+          { label: `Open '${found.module.name}'`, onClick: () => this.callbacks.openModuleTab(modId) },
+          { label: 'Pin to Multi-View Board', onClick: () => this.callbacks.pinModuleToMultiView(modId, true) },
+          { sep: true, label: '' },
+          { label: 'Rename Module…', onClick: () => this.promptRenameModule(modId) },
+          {
+            label: 'Duplicate Module',
+            onClick: () => {
+              const dup = duplicateModuleInSolution(this.state.solution, modId);
+              if (dup) {
+                this.expandPath(dup.projectId, dup.folder);
+                saveSolutionToBrowser(this.state.solution);
+                this.callbacks.openModuleTab(dup.id);
+                this.callbacks.verifyEntireSolution();
+                showToast(`Duplicated '${dup.name}'`);
+              }
+            }
+          },
+          { label: 'Move to Project / Folder…', onClick: () => openMoveModuleDialog(this.state, this.callbacks, modId) },
+          {
+            label: 'Export Module (.leanui.json)',
+            onClick: () => {
+              const fn = `${sanitizeIdent(found.module.name, 'Module')}.leanui.json`;
+              downloadFile(fn, JSON.stringify(found.module.graph, null, 2), 'application/json;charset=utf-8');
+            }
+          },
+          { sep: true, label: '' },
+          { label: 'Delete Module', danger: true, onClick: () => this.confirmDeleteModule(modId) }
+        ]);
+      });
+    });
+
+    // Project context menu
+    this.viewportEl.querySelectorAll<HTMLElement>('[data-ctx-proj]').forEach((el) => {
+      el.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const projId = el.dataset.ctxProj!;
+        const proj = this.state.solution.projects.find((p) => p.id === projId);
+        if (!proj) return;
+        this.showTreeContextMenu(e.clientX, e.clientY, [
+          { label: '+ Add Item from Template…', onClick: () => openNewItemDialog(this.state, this.callbacks, { projectId: projId }) },
+          { label: '+ New Folder…', onClick: () => this.promptNewFolder(projId) },
+          { sep: true, label: '' },
+          {
+            label: 'Rename Project…',
+            onClick: () => {
+              const next = window.prompt('Rename Project:', proj.name);
+              if (!next || !next.trim()) return;
+              renameProject(this.state.solution, projId, next);
+              saveSolutionToBrowser(this.state.solution);
+              this.callbacks.verifyEntireSolution();
+              this.render();
+              showToast(`Renamed project to '${proj.name}'`);
+            }
+          },
+          { label: 'Delete Project', danger: true, onClick: () => this.confirmDeleteProject(projId) }
+        ]);
+      });
+    });
+
+    // Folder context menu
+    this.viewportEl.querySelectorAll<HTMLElement>('[data-ctx-folder]').forEach((el) => {
+      el.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const raw = el.dataset.ctxFolder!;
+        const sep = raw.indexOf('::');
+        const projId = raw.slice(0, sep);
+        const folderPath = raw.slice(sep + 2);
+        this.showTreeContextMenu(e.clientX, e.clientY, [
+          {
+            label: `+ Add Item in '${folderPath}'…`,
+            onClick: () => openNewItemDialog(this.state, this.callbacks, { projectId: projId, folder: folderPath })
+          },
+          { label: '+ New Subfolder…', onClick: () => this.promptNewFolder(projId, folderPath) },
+          { sep: true, label: '' },
+          {
+            label: 'Rename Folder…',
+            onClick: () => {
+              const next = window.prompt('Rename Folder Path:', folderPath);
+              if (!next || !next.trim() || next.trim() === folderPath) return;
+              const renamed = renameFolderInProject(this.state.solution, projId, folderPath, next);
+              if (renamed) {
+                this.expandPath(projId, renamed);
+                saveSolutionToBrowser(this.state.solution);
+                this.render();
+                showToast(`Renamed folder to '${renamed}'`);
+              }
+            }
+          },
+          {
+            label: 'Delete Folder',
+            danger: true,
+            onClick: () => {
+              const res = deleteFolderInProject(this.state.solution, projId, folderPath);
+              if (res.deleted) {
+                saveSolutionToBrowser(this.state.solution);
+                this.render();
+                showToast(
+                  res.movedModules > 0
+                    ? `Removed folder '${folderPath}' (moved ${res.movedModules} module(s) to parent)`
+                    : `Deleted empty folder '${folderPath}'`
+                );
+              }
+            }
+          }
+        ]);
+      });
+    });
+
+    // Inline hover action buttons
+    this.viewportEl.querySelectorAll<HTMLButtonElement>('[data-proj-add-mod]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openNewItemDialog(this.state, this.callbacks, { projectId: btn.dataset.projAddMod! });
+      });
+    });
+
+    this.viewportEl.querySelectorAll<HTMLButtonElement>('[data-proj-add-dir]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.promptNewFolder(btn.dataset.projAddDir!);
+      });
+    });
+
+    this.viewportEl.querySelectorAll<HTMLButtonElement>('[data-del-proj]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.confirmDeleteProject(btn.dataset.delProj!);
+      });
+    });
+
+    this.viewportEl.querySelectorAll<HTMLButtonElement>('[data-folder-add-mod]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const raw = btn.dataset.folderAddMod!;
+        const sep = raw.indexOf('::');
+        openNewItemDialog(this.state, this.callbacks, {
+          projectId: raw.slice(0, sep),
+          folder: raw.slice(sep + 2)
+        });
+      });
+    });
+
+    this.viewportEl.querySelectorAll<HTMLButtonElement>('[data-folder-add-sub]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const raw = btn.dataset.folderAddSub!;
+        const sep = raw.indexOf('::');
+        this.promptNewFolder(raw.slice(0, sep), raw.slice(sep + 2));
+      });
+    });
+
+    this.viewportEl.querySelectorAll<HTMLButtonElement>('[data-ren-mod]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const modId = btn.dataset.renMod;
+        if (modId) this.promptRenameModule(modId);
       });
     });
 
@@ -205,17 +569,111 @@ export class SolutionExplorerController {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const modId = btn.dataset.delMod;
-        if (!modId) return;
-        if (getAllModules(this.state.solution).length <= 1) {
-          showToast('Cannot delete the last module in the Solution');
-          return;
-        }
-        deleteModuleFromSolution(this.state.solution, modId);
-        this.callbacks.closeTab(`mod:${modId}`);
-        this.callbacks.verifyEntireSolution();
-        this.render();
-        showToast('Module deleted');
+        if (modId) this.confirmDeleteModule(modId);
       });
     });
+
+    // Drag-and-drop module reorganization across folders & projects
+    this.viewportEl.querySelectorAll<HTMLElement>('[data-drag-mod]').forEach((el) => {
+      el.addEventListener('dragstart', (e) => {
+        const modId = el.dataset.dragMod || null;
+        this.draggingModId = modId;
+        if (e.dataTransfer && modId) {
+          e.dataTransfer.setData('text/plain', modId);
+          e.dataTransfer.effectAllowed = 'move';
+        }
+      });
+      el.addEventListener('dragend', () => {
+        this.draggingModId = null;
+        this.viewportEl.querySelectorAll('.tree-drop-over').forEach((n) => n.classList.remove('tree-drop-over'));
+      });
+    });
+
+    this.viewportEl.querySelectorAll<HTMLElement>('[data-drop-proj]').forEach((target) => {
+      target.addEventListener('dragover', (e) => {
+        if (!this.draggingModId) return;
+        e.preventDefault();
+        target.classList.add('tree-drop-over');
+      });
+      target.addEventListener('dragleave', () => {
+        target.classList.remove('tree-drop-over');
+      });
+      target.addEventListener('drop', (e) => {
+        target.classList.remove('tree-drop-over');
+        if (!this.draggingModId) return;
+        e.preventDefault();
+        const modId = this.draggingModId;
+        this.draggingModId = null;
+        const projId = target.dataset.dropProj!;
+        const folder = target.dataset.dropFolder || 'Views';
+        if (moveModuleToFolder(this.state.solution, modId, projId, folder)) {
+          this.expandPath(projId, folder);
+          saveSolutionToBrowser(this.state.solution);
+          this.callbacks.verifyEntireSolution();
+          this.render();
+          showToast(`Moved module to ${folder}`);
+        }
+      });
+    });
+  }
+
+  private promptNewFolder(projectId: string, parentFolder?: string): void {
+    const label = parentFolder ? `New subfolder inside '${parentFolder}':` : 'New folder path (use / for nested):';
+    const raw = window.prompt(label, parentFolder ? `${parentFolder}/Sub` : 'Views/Feature');
+    if (!raw || !raw.trim()) return;
+    const created = createFolderInProject(this.state.solution, projectId, raw);
+    if (created) {
+      this.expandPath(projectId, created);
+      saveSolutionToBrowser(this.state.solution);
+      this.render();
+      showToast(`Created folder '${created}'`);
+    }
+  }
+
+  private promptRenameModule(modId: string): void {
+    const found = findModuleInSolution(this.state.solution, modId);
+    if (!found) return;
+    const next = window.prompt('Rename Module:', found.module.name);
+    if (!next || !next.trim()) return;
+    const updated = renameModuleInSolution(this.state.solution, modId, next);
+    if (updated) {
+      const tab = this.state.openTabs.find((t) => t.moduleId === modId);
+      if (tab) tab.title = updated.name;
+      if (this.state.activeModuleId === modId) this.state.appTitle = updated.name;
+      saveSolutionToBrowser(this.state.solution);
+      this.callbacks.refreshAll({ rebuildPreview: false, skipInspector: true });
+      this.callbacks.verifyEntireSolution();
+      showToast(`Renamed module to '${updated.name}'`);
+    }
+  }
+
+  private confirmDeleteModule(modId: string): void {
+    if (getAllModules(this.state.solution).length <= 1) {
+      showToast('Cannot delete the last module in the Solution');
+      return;
+    }
+    deleteModuleFromSolution(this.state.solution, modId);
+    this.callbacks.closeTab(`mod:${modId}`);
+    saveSolutionToBrowser(this.state.solution);
+    this.callbacks.verifyEntireSolution();
+    this.render();
+    showToast('Module deleted');
+  }
+
+  private confirmDeleteProject(projId: string): void {
+    if (this.state.solution.projects.length <= 1) {
+      showToast('Cannot delete the last project in the Solution');
+      return;
+    }
+    const proj = this.state.solution.projects.find((p) => p.id === projId);
+    if (!proj) return;
+    if (!window.confirm(`Delete project '${proj.name}' and its ${proj.modules.length} module(s)?`)) return;
+    const modIds = proj.modules.map((m) => m.id);
+    deleteProjectFromSolution(this.state.solution, projId);
+    modIds.forEach((id) => this.callbacks.closeTab(`mod:${id}`));
+    saveSolutionToBrowser(this.state.solution);
+    this.callbacks.verifyEntireSolution();
+    this.render();
+    showToast(`Deleted project '${proj.name}'`);
   }
 }

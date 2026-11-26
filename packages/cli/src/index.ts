@@ -6,9 +6,13 @@ import { dirname, join, resolve } from 'node:path';
 import {
   PRESETS,
   PRESET_LIST,
+  SOLUTION_TEMPLATES,
   createDefaultSolution,
+  createSolutionFromTemplate,
   getAllModules,
+  parseAndNormalizeSolution,
   sanitizeIdent,
+  serializeSolution,
   type LeanUISolution,
   type PresetKey,
   type SpecGraph
@@ -29,6 +33,9 @@ interface CliOptions {
   input?: string;
   solution?: string;
   defaultSolution: boolean;
+  newSolutionTemplate?: string;
+  solutionName?: string;
+  outPath?: string;
   prototypeOut?: string;
   leanDir?: string;
   htmlDir?: string;
@@ -61,6 +68,9 @@ function parseArgs(argv: string[]): CliOptions {
     else if (arg === '--preset' && argv[i + 1]) opts.preset = argv[++i] as PresetKey;
     else if (arg === '--input' && argv[i + 1]) opts.input = argv[++i];
     else if (arg === '--solution' && argv[i + 1]) opts.solution = argv[++i];
+    else if (arg === '--new-solution' && argv[i + 1]) opts.newSolutionTemplate = argv[++i];
+    else if (arg === '--name' && argv[i + 1]) opts.solutionName = argv[++i];
+    else if (arg === '--out' && argv[i + 1]) opts.outPath = argv[++i];
     else if (arg === '--prototype' && argv[i + 1]) opts.prototypeOut = argv[++i];
     else if (arg === '--lean-dir' && argv[i + 1]) opts.leanDir = argv[++i];
     else if (arg === '--html-dir' && argv[i + 1]) opts.htmlDir = argv[++i];
@@ -71,12 +81,14 @@ function parseArgs(argv: string[]): CliOptions {
       if (fmt === 'json' || fmt === 'text') opts.format = fmt;
     } else if (arg === '--help' || arg === '-h') {
       const presetKeys = Object.keys(PRESETS).join('|');
+      const slnTpls = SOLUTION_TEMPLATES.map((t) => t.id).join('|');
       console.log(`LeanUI CLI — Verify specs/solutions and generate Lean 4 (.lean), HTML (.html), React (.tsx) & Prototypes
 
 Usage:
   leanui --all [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--verify-lean] [--format text|json]
   leanui --preset <${presetKeys}> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--check] [--format text|json]
   leanui --input <spec.leanui.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--watch] [--format text|json]
+  leanui --new-solution <${slnTpls}> [--name <SolutionName>] --out <app.leanui-sln.json> [--format text|json]
   leanui --solution <app.leanui-sln.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--prototype <out.html>] [--check] [--watch] [--format text|json]
   leanui --default-solution [--prototype <out.html>] [--check] [--format text|json]
   leanui --verify-lean [--lean-project <dir>]
@@ -272,9 +284,23 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
 }
 
 function runOnce(opts: CliOptions): boolean {
+  if (opts.newSolutionTemplate) {
+    const sln = createSolutionFromTemplate(opts.newSolutionTemplate, opts.solutionName || 'NewLeanUISolution');
+    const outFile = resolve(opts.outPath || `${sanitizeIdent(sln.name, 'LeanUISolution')}.leanui-sln.json`);
+    mkdirSync(dirname(outFile), { recursive: true });
+    writeFileSync(outFile, serializeSolution(sln), 'utf8');
+    const { ok, report } = processSolution(sln, opts);
+    if (opts.format === 'json') {
+      console.log(JSON.stringify({ ...report, createdFile: outFile, templateId: opts.newSolutionTemplate, ok }, null, 2));
+    } else {
+      console.log(`  → Created Solution '${sln.name}' from template '${opts.newSolutionTemplate}': ${outFile}`);
+    }
+    return ok;
+  }
+
   if (opts.solution || opts.defaultSolution) {
     const solution: LeanUISolution = opts.solution
-      ? (JSON.parse(readFileSync(resolve(opts.solution), 'utf8')) as LeanUISolution)
+      ? parseAndNormalizeSolution(readFileSync(resolve(opts.solution), 'utf8'))
       : createDefaultSolution();
     const { ok, report } = processSolution(solution, opts);
     let finalOk = ok;

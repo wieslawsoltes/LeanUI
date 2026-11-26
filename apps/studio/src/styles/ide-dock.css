@@ -525,10 +525,97 @@
   flex-shrink: 0;
 }
 
-.explorer-actions {
+.explorer-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.explorer-rename-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+.explorer-rename-btn:hover {
+  opacity: 1;
+  background: var(--bg-800);
+  color: var(--text-primary);
+}
+
+.explorer-io-row {
   display: flex;
   gap: 4px;
+  align-items: center;
+}
+.explorer-io-row .btn {
+  flex: 1;
+  justify-content: center;
+  padding: 0 6px;
+}
+.explorer-io-row #explorerSyncFolderBtn {
+  flex: 0 0 auto;
+  padding: 0 7px;
+}
+
+.explorer-actions {
+  display: flex;
+  gap: 3px;
   flex-wrap: wrap;
+}
+.explorer-actions .btn {
+  padding: 0 6px;
+}
+
+.explorer-file-drop {
+  outline: 2px dashed var(--accent-focus);
+  outline-offset: -3px;
+}
+
+.tree-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0;
+  flex-shrink: 0;
+}
+.tree-row:hover .tree-row-actions,
+.tree-row:focus-within .tree-row-actions {
+  opacity: 1;
+}
+
+.tree-act-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0 3px;
+  border-radius: 3px;
+  line-height: 1.2;
+}
+.tree-act-btn:hover {
+  background: var(--bg-750);
+  color: var(--text-primary);
+}
+
+.tree-folder-ico {
+  font-size: 11px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.tree-drop-over {
+  background: rgba(37, 99, 235, 0.18) !important;
+  outline: 1px dashed var(--accent-focus);
+  outline-offset: -1px;
 }
 
 .explorer-filter-chips {

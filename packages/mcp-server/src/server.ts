@@ -2,8 +2,11 @@ import { resolve } from 'node:path';
 import {
   DATA_PROVIDER_META,
   ExprEngine,
+  MODULE_TEMPLATES,
   PRESETS,
   PRESET_LIST,
+  PROJECT_TEMPLATES,
+  SOLUTION_TEMPLATES,
   addWorkflowLink,
   advanceStateMachine,
   applyActionToState,
@@ -15,6 +18,10 @@ import {
   computeWcagContrastX10,
   createDefaultNode,
   createDefaultSolution,
+  createFolderInProject,
+  createModuleFromTemplate,
+  createProjectFromTemplate,
+  createSolutionFromTemplate,
   diffSpecGraphs,
   evaluateFullEnv,
   fetchDataSourceRows,
@@ -27,8 +34,11 @@ import {
   getNodeById,
   getNodePorts,
   getNodesByKind,
+  getProjectFolders,
   isPortCompatible,
+  parseAndNormalizeSolution,
   removeWorkflowLink,
+  serializeSolution,
   uid,
   validateForeignKeys,
   type ControlTemplateNode,
@@ -469,6 +479,27 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
         label: { type: 'string', description: 'Human-readable workflow link label' },
         linkId: { type: 'string', description: 'WorkflowLink ID to remove (required for action="remove")' },
         startModuleId: { type: 'string', description: 'Optional starting module ID for action="export_prototype"' }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'scaffold_solution',
+    description: 'List all Solution/Project/Item templates, create a new structured Solution from a template, add a Project from a template, add any of the 14 verified Item/Module types (Views, ViewModels, Components, ControlTemplates, Proofs, Design, Data, Workflows), create nested folders, or serialize/load a full .leanui-sln.json.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['list_templates', 'create_solution', 'add_project', 'add_item', 'create_folder', 'export_json', 'load_json'],
+          description: 'Solution scaffolding operation'
+        },
+        templateId: { type: 'string', description: 'Template ID (for create_solution, add_project, or add_item)' },
+        name: { type: 'string', description: 'Name for the new Solution, Project, or Item' },
+        description: { type: 'string', description: 'Optional description for a new Solution' },
+        projectId: { type: 'string', description: 'Target project ID (defaults to first project in active Solution)' },
+        folder: { type: 'string', description: 'Target folder or nested folder path (e.g. "Views/Admin")' },
+        solutionJson: { type: 'string', description: 'Raw .leanui-sln.json string (for action="load_json")' }
       },
       required: ['action']
     }
@@ -1316,6 +1347,123 @@ export class LeanUIMcpServer {
           });
         }
         return toolJsonResult({ error: `Unknown manage_solution_workflow action '${op}'` }, true);
+      }
+
+      case 'scaffold_solution': {
+        const op = String(args.action ?? 'list_templates');
+        if (op === 'list_templates') {
+          return toolJsonResult({
+            solutionTemplates: SOLUTION_TEMPLATES.map((t) => ({
+              id: t.id,
+              name: t.name,
+              category: t.category,
+              badge: t.badge,
+              description: t.description,
+              projectsSummary: t.projectsSummary
+            })),
+            projectTemplates: PROJECT_TEMPLATES.map((t) => ({
+              id: t.id,
+              name: t.name,
+              defaultNamespace: t.defaultNamespace,
+              folders: t.folders,
+              description: t.description
+            })),
+            moduleTemplates: MODULE_TEMPLATES.map((t) => ({
+              id: t.id,
+              name: t.name,
+              kind: t.kind,
+              category: t.category,
+              defaultFolder: t.defaultFolder,
+              defaultName: t.defaultName,
+              description: t.description
+            }))
+          });
+        }
+        if (op === 'create_solution') {
+          const tplId = String(args.templateId ?? 'blank');
+          const name = String(args.name ?? 'NewSolution');
+          const desc = typeof args.description === 'string' ? args.description : undefined;
+          this.solution = createSolutionFromTemplate(tplId, name, desc);
+          const firstMod = getAllModules(this.solution)[0]?.module;
+          if (firstMod) this.graph = cloneGraph(firstMod.graph);
+          const ver = verifySolution(this.solution);
+          return toolJsonResult({
+            solutionName: this.solution.name,
+            projectCount: this.solution.projects.length,
+            moduleCount: ver.totalModuleCount,
+            errorCount: ver.errorCount,
+            projects: this.solution.projects.map((p) => ({
+              id: p.id,
+              name: p.name,
+              folders: getProjectFolders(p),
+              moduleCount: p.modules.length
+            }))
+          });
+        }
+        if (op === 'add_project') {
+          const tplId = String(args.templateId ?? 'app_ui');
+          const name = String(args.name ?? `Project${this.solution.projects.length + 1}`);
+          const proj = createProjectFromTemplate(this.solution, tplId, name);
+          const ver = verifySolution(this.solution);
+          return toolJsonResult({
+            addedProject: {
+              id: proj.id,
+              name: proj.name,
+              namespace: proj.namespace,
+              folders: getProjectFolders(proj),
+              modules: proj.modules.map((m) => ({ id: m.id, name: m.name, kind: m.kind, folder: m.folder }))
+            },
+            errorCount: ver.errorCount
+          });
+        }
+        if (op === 'add_item') {
+          const projId = String(args.projectId ?? this.solution.projects[0]?.id ?? '');
+          const tplId = String(args.templateId ?? 'blank_screen');
+          const mod = createModuleFromTemplate(
+            this.solution,
+            projId,
+            tplId,
+            typeof args.name === 'string' ? args.name : undefined,
+            typeof args.folder === 'string' ? args.folder : undefined
+          );
+          if (!mod) return toolJsonResult({ error: `Project '${projId}' not found in active Solution` }, true);
+          this.graph = cloneGraph(mod.graph);
+          const ver = verifySolution(this.solution);
+          return toolJsonResult({
+            addedModule: { id: mod.id, name: mod.name, kind: mod.kind, folder: mod.folder, nodeCount: mod.graph.nodes.length },
+            errorCount: ver.errorCount
+          });
+        }
+        if (op === 'create_folder') {
+          const projId = String(args.projectId ?? this.solution.projects[0]?.id ?? '');
+          const created = createFolderInProject(this.solution, projId, String(args.folder ?? 'Views/Feature'));
+          if (!created) return toolJsonResult({ error: `Could not create folder in project '${projId}'` }, true);
+          return toolJsonResult({ projectId: projId, folder: created });
+        }
+        if (op === 'export_json') {
+          const json = serializeSolution(this.solution);
+          return toolJsonResult({
+            solutionName: this.solution.name,
+            bytes: Buffer.byteLength(json, 'utf8'),
+            json
+          });
+        }
+        if (op === 'load_json') {
+          const raw = String(args.solutionJson ?? '');
+          const parsed = parseAndNormalizeSolution(raw);
+          this.solution = parsed;
+          const firstMod = getAllModules(this.solution)[0]?.module;
+          if (firstMod) this.graph = cloneGraph(firstMod.graph);
+          const ver = verifySolution(this.solution);
+          return toolJsonResult({
+            loaded: true,
+            solutionName: this.solution.name,
+            projectCount: this.solution.projects.length,
+            moduleCount: ver.totalModuleCount,
+            errorCount: ver.errorCount
+          });
+        }
+        return toolJsonResult({ error: `Unknown scaffold_solution action '${op}'` }, true);
       }
 
       default:

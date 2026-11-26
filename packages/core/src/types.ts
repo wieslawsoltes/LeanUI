@@ -1297,7 +1297,15 @@ export interface VerificationResult {
 }
 
 /* Large-Scale Solution / Project / Module / Cross-Graph Workflow Types */
-export type ModuleKind = 'screen' | 'viewmodel' | 'component' | 'workflow';
+export type ModuleKind =
+  | 'screen'
+  | 'viewmodel'
+  | 'component'
+  | 'control_template'
+  | 'proof'
+  | 'design'
+  | 'data'
+  | 'workflow';
 
 export interface ModuleContractPort {
   name: string;
@@ -1309,6 +1317,7 @@ export interface LeanUIModule {
   id: string;
   projectId: string;
   name: string;
+  /** Slash-separated folder path inside the project (e.g. "Views", "Views/Admin", "Proofs/Invariants"). */
   folder: string;
   kind: ModuleKind;
   description?: string;
@@ -1324,6 +1333,8 @@ export interface LeanUIProject {
   description: string;
   color: string;
   references: string[];
+  /** Explicit folder paths (including empty folders & nested folders like "Views/Modals"). */
+  folders?: string[];
   modules: LeanUIModule[];
 }
 
@@ -1342,10 +1353,57 @@ export interface WorkflowLink {
 export interface LeanUISolution {
   id: string;
   name: string;
+  description?: string;
   version: string;
+  schemaVersion?: number;
+  createdAt?: string;
+  updatedAt?: string;
   activeModuleId: string;
   projects: LeanUIProject[];
   workflows: WorkflowLink[];
+}
+
+export interface SolutionTemplateMeta {
+  id: string;
+  name: string;
+  category: 'Starter' | 'Architecture' | 'Design System' | 'Formal Proofs' | 'Data & Cloud' | 'Showcase';
+  description: string;
+  badge: string;
+  projectsSummary: string[];
+  create: (solutionName: string, description?: string) => LeanUISolution;
+}
+
+export interface ProjectTemplateMeta {
+  id: string;
+  name: string;
+  defaultNamespace: string;
+  color: string;
+  description: string;
+  folders: string[];
+  modulesSummary: string[];
+  create: (solution: LeanUISolution, projectName: string, options?: { namespace?: string; color?: string; references?: string[] }) => LeanUIProject;
+}
+
+export type ModuleTemplateCategory =
+  | 'Views'
+  | 'ViewModels'
+  | 'Components'
+  | 'Control Templates'
+  | 'Proofs'
+  | 'Design'
+  | 'Data'
+  | 'Workflows';
+
+export interface ModuleTemplateMeta {
+  id: string;
+  name: string;
+  kind: ModuleKind;
+  category: ModuleTemplateCategory;
+  defaultFolder: string;
+  defaultName: string;
+  description: string;
+  tags: string[];
+  createGraph: (moduleName: string) => SpecGraph;
 }
 
 export interface SolutionDiagnostic extends Diagnostic {

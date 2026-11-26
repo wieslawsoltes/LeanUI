@@ -69,20 +69,22 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
     }> = [
       {
         id: 'vm',
-        title: 'Stage 1 · Shared ViewModels & Stores',
-        subtitle: 'State machines & cross-screen contracts',
-        items: shownMods.filter((x) => x.module.kind === 'viewmodel')
+        title: 'Stage 1 · ViewModels, Proofs & Data',
+        subtitle: 'State stores, Lean 4 proofs & data connectors',
+        items: shownMods.filter((x) => x.module.kind === 'viewmodel' || x.module.kind === 'proof' || x.module.kind === 'data')
       },
       {
         id: 'comp',
-        title: 'Stage 2 · Primitives & Reusable Components',
-        subtitle: 'Verified building blocks',
-        items: shownMods.filter((x) => x.module.kind === 'component')
+        title: 'Stage 2 · Components, Templates & Design',
+        subtitle: 'Verified building blocks, ControlTemplates & WCAG tokens',
+        items: shownMods.filter(
+          (x) => x.module.kind === 'component' || x.module.kind === 'control_template' || x.module.kind === 'design'
+        )
       },
       {
         id: 'screen',
-        title: 'Stage 3 · Interactive Screens & Flows',
-        subtitle: 'Navigable user journeys & prototype views',
+        title: 'Stage 3 · Interactive Screens & Workflows',
+        subtitle: 'Navigable user journeys, FSMs & prototype views',
         items: shownMods.filter((x) => x.module.kind === 'screen' || x.module.kind === 'workflow')
       }
     ];

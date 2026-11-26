@@ -32,8 +32,10 @@ import {
   getNodeById,
   getNodesByKind,
   getNodePorts,
+  getProjectFolders,
   healBypassNode as healBypassNodeOp,
   isPortCompatible,
+  parseAndNormalizeSolution,
   pasteClipboard as pasteClipboardOp,
   sanitizeIdent,
   spliceNodeOnEdge,
@@ -82,8 +84,20 @@ import { renderVerificationUI } from './ui/console.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { DockManager, type DockPanelId, type DockPresetKey } from './ui/dock-manager.js';
 import { bindCopyCommands, downloadFile, getRequiredEl, showToast } from './ui/dom.js';
-import { connectAndWriteLocalFolder, pullModulesFromLocalFolder } from './ui/folder-sync.js';
+import {
+  connectAndWriteLocalFolder,
+  openSolutionFromLocalFolder,
+  pullModulesFromLocalFolder
+} from './ui/folder-sync.js';
 import { applyCanvasDiffHighlights, openGraphDiffDialog } from './ui/graph-diff.js';
+import { openSolutionHubDialog } from './ui/solution-dialogs.js';
+import {
+  loadLastActiveSolutionFromBrowser,
+  openSolutionFromDisk,
+  saveSolutionToBrowser,
+  saveSolutionToDisk,
+  scheduleSolutionAutoSave
+} from './ui/solution-store.js';
 import { renderInspector } from './ui/inspector.js';
 import {
   ensureCrossOriginIsolation,
@@ -607,6 +621,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   solutionExplorer?.render();
   syncAppTitleInput();
   updateHistoryButtons();
+  scheduleSolutionAutoSave(state.solution);
 }
 
 function verifyEntireSolution(): void {
@@ -735,14 +750,17 @@ function loadSolution(sln: LeanUISolution): void {
   if (sln.projects.length <= 5) {
     sln.projects.forEach((p) => {
       state.explorerExpandedIds.add(p.id);
-      p.modules.forEach((m) => state.explorerExpandedIds.add(`${p.id}::folder::${m.folder}`));
+      for (const f of getProjectFolders(p)) {
+        state.explorerExpandedIds.add(`${p.id}::folder::${f}`);
+      }
     });
   } else if (sln.projects[0]) {
     state.explorerExpandedIds.add(sln.projects[0].id);
-    const firstFolder = sln.projects[0].modules[0]?.folder;
+    const firstFolder = getProjectFolders(sln.projects[0])[0];
     if (firstFolder) state.explorerExpandedIds.add(`${sln.projects[0].id}::folder::${firstFolder}`);
   }
 
+  saveSolutionToBrowser(sln);
   state.solutionVerification = verifySolution(sln, state.solutionCache);
   const startModId = sln.activeModuleId || getAllModules(sln)[0]?.module.id;
   if (startModId) openModuleTab(startModId);
@@ -2315,28 +2333,51 @@ function bootstrap(): void {
     showToast(`Applied ${state.layoutMode} auto-layout`);
   });
 
-  // Solution JSON Save / Load & Lakefile Export
+  // Solution Hub, File Save / Open, Local Folder Open & Lakefile Export
+  document.getElementById('newSolutionMenuBtn')?.addEventListener('click', () => {
+    closeMenus();
+    openSolutionHubDialog(state, callbacks, 'create');
+  });
+
+  document.getElementById('openSolutionHubMenuBtn')?.addEventListener('click', () => {
+    closeMenus();
+    openSolutionHubDialog(state, callbacks, 'open');
+  });
+
+  document.getElementById('openLocalFolderMenuBtn')?.addEventListener('click', () => {
+    closeMenus();
+    void openSolutionFromLocalFolder().then((loaded) => {
+      if (loaded) {
+        saveSolutionToBrowser(loaded);
+        loadSolution(loaded);
+      }
+    });
+  });
+
   getRequiredEl('saveSolutionBtn').addEventListener('click', () => {
     closeMenus();
     syncActiveSubProgramBack(state);
     syncActiveModuleToSolution(state);
-    const name = sanitizeIdent(state.solution.name, 'LeanUISolution');
-    downloadFile(`${name}.leanui-sln.json`, JSON.stringify(state.solution, null, 2), 'application/json;charset=utf-8');
+    void saveSolutionToDisk(state.solution, { saveAs: false }).then(() => solutionExplorer?.render());
   });
 
   const loadSolutionInput = getRequiredEl<HTMLInputElement>('loadSolutionInput');
   getRequiredEl('loadSolutionBtn').addEventListener('click', () => {
     closeMenus();
-    loadSolutionInput.value = '';
-    loadSolutionInput.click();
+    void openSolutionFromDisk(loadSolutionInput).then((loaded) => {
+      if (loaded) {
+        loadSolution(loaded);
+        showToast(`Loaded Solution: ${loaded.name}`);
+      }
+    });
   });
   loadSolutionInput.addEventListener('change', () => {
     const file = loadSolutionInput.files?.[0];
     if (!file) return;
     void file.text().then((raw) => {
       try {
-        const parsed = JSON.parse(raw) as LeanUISolution;
-        if (!Array.isArray(parsed.projects)) throw new Error('Expected `projects` array');
+        const parsed = parseAndNormalizeSolution(raw);
+        saveSolutionToBrowser(parsed);
         loadSolution(parsed);
         showToast(`Loaded Solution: ${parsed.name}`);
       } catch (err) {
@@ -2445,6 +2486,13 @@ function bootstrap(): void {
       searchDialog.open();
       return;
     }
+    if (mod && key === 's') {
+      e.preventDefault();
+      syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
+      void saveSolutionToDisk(state.solution, { saveAs: e.shiftKey }).then(() => solutionExplorer?.render());
+      return;
+    }
     if (anyModalOpen || inFormField) return;
 
     if (mod && key === 'z') {
@@ -2524,8 +2572,9 @@ function bootstrap(): void {
     requestAnimationFrame(() => callbacks.renderEdges());
   });
 
-  // Boot default Enterprise Solution
-  loadSolution(state.solution);
+  // Restore last active saved Solution from browser workspace, or boot default Enterprise Suite
+  const restored = loadLastActiveSolutionFromBrowser();
+  loadSolution(restored ?? state.solution);
 }
 
 if (document.readyState === 'loading') {

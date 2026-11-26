@@ -35,6 +35,9 @@ node packages/cli/dist/index.js --preset custom_logic --lean-dir lean/Examples -
 # Compile & live-watch a custom exported Studio spec JSON
 node packages/cli/dist/index.js --input ./MyApp.leanui.json --lean-dir ./out/lean --html-dir ./out/html --tsx-dir ./out/tsx --watch
 
+# Scaffold a brand-new verified Solution from any of the 6 Solution Templates
+node packages/cli/dist/index.js --new-solution mvvm_app --name AcmeSuite --out ./AcmeSuite.leanui-sln.json --format json
+
 # Verify & batch-compile a multi-project Solution (.leanui-sln.json) + emit Connected Prototype HTML
 node packages/cli/dist/index.js --solution ./Enterprise.leanui-sln.json --lean-dir ./out/lean --html-dir ./out/html --prototype ./out/prototype.html --format json
 
@@ -82,7 +85,7 @@ LeanUI ships a full **MCP (`2025-03-26`) server** enabling AI coding agents (Ant
 }
 ```
 
-### All 26 MCP Tools
+### All 27 MCP Tools
 
 | Category | Tool Name | Description |
 | :--- | :--- | :--- |
@@ -106,6 +109,7 @@ LeanUI ships a full **MCP (`2025-03-26`) server** enabling AI coding agents (Ant
 | | `trace_wiring` | Compute upstream & downstream causal wiring cone for specified node IDs. |
 | | `diff_workspace_graph` | Compute structural & proof-level diffs (added/modified/removed nodes, wires, and invariant/theorem regressions) against any preset or base graph. |
 | | `manage_solution_workflow` | List, add, or remove cross-module `WorkflowLink`s (`navigate\|event\|state_sync\|dependency`) on the active Solution, or export a Connected Prototype HTML. |
+| | `scaffold_solution` | List all 26 Solution/Project/Item templates, create a new Solution from any template, add structured Projects or any of the 14 Item types, create nested folders, and serialize/load full `.leanui-sln.json` workspaces. |
 | **Verification & Proofs** | `verify_graph` | Run the instant `@leanui/verifier` static & bounded invariant checker. |
 | | `prove_lean` | Run the **real Lean 4 compiler** (`lake env lean`) to mechanically prove all generated theorems. |
 | | `add_proof_rule` | Add a user-defined `proof_rule` (Hoare triple, View constraint, or Reachability theorem). |

@@ -50,3 +50,32 @@ test('CLI --default-solution --prototype writes connected multi-screen prototype
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('CLI --new-solution creates a structured .leanui-sln.json and --solution --check verifies it cleanly', () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'leanui-cli-sln-'));
+  try {
+    const slnPath = join(tmpDir, 'AcmeApp.leanui-sln.json');
+    const createOut = execFileSync(
+      process.execPath,
+      [CLI_BIN, '--new-solution', 'mvvm_app', '--name', 'AcmeApp', '--out', slnPath, '--format', 'json'],
+      { encoding: 'utf8' }
+    );
+    const created = JSON.parse(createOut);
+    assert.equal(created.ok, true);
+    assert.equal(created.solutionName, 'AcmeApp');
+    assert.equal(created.projectCount, 3);
+    assert.ok(existsSync(slnPath), 'Created solution JSON file should exist');
+
+    const checkOut = execFileSync(
+      process.execPath,
+      [CLI_BIN, '--solution', slnPath, '--check', '--format', 'json'],
+      { encoding: 'utf8' }
+    );
+    const checked = JSON.parse(checkOut);
+    assert.equal(checked.ok, true);
+    assert.equal(checked.solutionName, 'AcmeApp');
+    assert.equal(checked.errorCount, 0);
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
