@@ -62,6 +62,40 @@ export interface DetectedCodingAgent {
   authHint: string;
 }
 
+export type ModelDiscoverySource = 'live_api' | 'live_acp' | 'cli_detected' | 'builtin' | 'catalog';
+
+export interface DiscoveredModelEntry {
+  id: string;
+  name: string;
+  provider: AgentProviderId;
+  description?: string;
+  supportsReasoning?: boolean;
+  contextWindow?: number;
+}
+
+export interface ModelDiscoveryRequest {
+  provider: AgentProviderId;
+  apiKey?: string;
+  baseUrl?: string;
+  bearerToken?: string;
+  acpCommand?: string;
+  acpArgs?: string[];
+  acpRemoteUrl?: string;
+  signal?: AbortSignal;
+}
+
+export interface ModelDiscoveryResult {
+  ok: boolean;
+  provider: AgentProviderId;
+  source: ModelDiscoverySource;
+  fetchedAt: string;
+  models: DiscoveredModelEntry[];
+  modes?: AcpModeInfo[];
+  configOptions?: AcpConfigOption[];
+  cliVersion?: string;
+  warning?: string;
+}
+
 export interface AgentRunConfig {
   provider: AgentProviderId;
   model?: string;

@@ -171,6 +171,9 @@ LeanUI ships a full **MCP (`2025-03-26`) server** with **full IDE parity** enabl
 ### Harness Architecture, Reasoning & Safety Controls
 
 - **Plan → Tool Loop → Auto-Verify → Optional Real Lean 4 Prove**: Streams live SSE events (`run_started`, `plan`, `thought`, `tool_call`, `tool_result`, `permission_request`, `message_delta`, `workspace_synced`, `completed`) to Studio's **`🤖 Agent & MCP`** panel.
+- **Live Model Discovery Across All Modes (`POST /agent/models`)**:
+  - Dynamically fetches the current model list from **Gemini** (`/v1beta/models`), **OpenAI / Codex / Ollama / OpenRouter** (`/v1/models`), **Anthropic Claude** (`/v1/models`), **Subscription CLIs** (`claude`, `codex`, `gemini` version & model detection), and **Live ACP v1** (`initialize` + `session/new` over Local STDIO or Remote HTTP) with graceful catalog fallback and live source badges (`● Live API`, `● Live ACP`, `● CLI`).
+  - Studio's bottom composer features zero-clunk **inline pickers** (top-layer searchable Model & Provider popover + inline Mode, Reasoning & Approval selectors) and persists preferences in `localStorage`.
 - **Full Model Catalog & Reasoning Effort (`off` | `minimal` | `low` | `medium` | `high` | `max`)**:
   - Dynamically selects any model across Gemini (`gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-3-pro-preview`), OpenAI/Codex (`gpt-5-codex`, `gpt-5`, `o3`, `o4-mini`, `gpt-4.1`), Claude (`claude-opus-4-1`, `claude-sonnet-4-5`, `claude-3-7-sonnet-latest`), Subscription CLIs, Built-In, and ACP `session/set_model`.
   - Wires reasoning effort directly to each provider: Gemini `thinkingConfig.thinkingBudget`, OpenAI/Codex `reasoning_effort`, Claude Extended `thinking.budget_tokens`, Codex CLI `model_reasoning_effort`, and ACP `session/set_config_option("reasoning_effort", ...)`.

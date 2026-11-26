@@ -10,13 +10,14 @@ import {
   LeanUIAcpAgent
 } from './acp-server.js';
 import { AgentHarnessEngine } from './harness.js';
-import { detectLocalCodingAgents, PROVIDER_CATALOG } from './providers.js';
+import { detectLocalCodingAgents, fetchProviderModels, PROVIDER_CATALOG } from './providers.js';
 import {
   ACP_PROTOCOL_VERSION,
   type AcpJsonRpcRequest,
   type AgentApprovalDecision,
   type AgentHarnessEvent,
   type AgentMode,
+  type AgentProviderId,
   type AgentRunConfig
 } from './types.js';
 
@@ -76,6 +77,7 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
     const isAcp = url === acpPath || url === `${acpPath}/info`;
     const isAgent =
       url === `${agentPath}/info` ||
+      url === `${agentPath}/models` ||
       url === `${agentPath}/run` ||
       url === `${agentPath}/permission` ||
       url === `${agentPath}/cancel` ||
@@ -157,6 +159,108 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
         activeSolutionName: sln.name,
         activeGraphTitle: mcpServer.getGraph().title
       });
+      return;
+    }
+
+    // 2b. Live Model Discovery across ALL Modes (`POST /agent/models`)
+    if (url === `${agentPath}/models` && req.method === 'POST') {
+      try {
+        const body = JSON.parse(await readJsonBody(req)) as {
+          provider?: AgentProviderId;
+          apiKey?: string;
+          baseUrl?: string;
+          bearerToken?: string;
+          acpCommand?: string;
+          acpArgs?: string[];
+          acpRemoteUrl?: string;
+        };
+        const provider = body.provider || 'leanui_builtin';
+
+        // Live ACP discovery via initialize + session/new
+        if (provider === 'acp_local' || provider === 'acp_remote') {
+          const fetchedAt = new Date().toISOString();
+          try {
+            if (provider === 'acp_remote' && body.acpRemoteUrl) {
+              const client = new AcpRemoteHttpClient(body.acpRemoteUrl, { bearerToken: body.bearerToken });
+              await client.initialize();
+              const sess = await client.newSession(process.cwd(), []);
+              const models = (sess.models?.availableModels ?? []).map((m) => ({
+                id: m.modelId,
+                name: m.name,
+                provider: 'acp_remote' as const,
+                description: m.description,
+                supportsReasoning: m.supportsReasoning ?? true
+              }));
+              sendJson(res, 200, {
+                ok: true,
+                provider,
+                source: 'live_acp',
+                fetchedAt,
+                models,
+                modes: sess.modes?.availableModes,
+                configOptions: sess.configOptions
+              });
+              return;
+            }
+            const cmd = body.acpCommand?.trim() || process.execPath;
+            const cmdArgs =
+              body.acpArgs && body.acpArgs.length > 0
+                ? body.acpArgs
+                : [resolve(import.meta.dirname, './acp-stdio.js'), '--lean-project', mcpServer.getLeanProjectDir()];
+            const client = new AcpStdioClient();
+            try {
+              client.start(cmd, cmdArgs, { cwd: process.cwd() });
+              await client.initialize();
+              const sess = await client.newSession(process.cwd(), []);
+              const models = (sess.models?.availableModels ?? []).map((m) => ({
+                id: m.modelId,
+                name: m.name,
+                provider: 'acp_local' as const,
+                description: m.description,
+                supportsReasoning: m.supportsReasoning ?? true
+              }));
+              sendJson(res, 200, {
+                ok: true,
+                provider,
+                source: 'live_acp',
+                fetchedAt,
+                models,
+                modes: sess.modes?.availableModes,
+                configOptions: sess.configOptions
+              });
+            } finally {
+              client.close();
+            }
+            return;
+          } catch (err) {
+            sendJson(res, 200, {
+              ok: true,
+              provider,
+              source: 'catalog',
+              fetchedAt,
+              models: getAllAcpModels().map((m) => ({
+                id: m.modelId,
+                name: m.name,
+                provider,
+                description: m.description,
+                supportsReasoning: m.supportsReasoning
+              })),
+              warning: `Live ACP discovery failed (${err instanceof Error ? err.message : String(err)}); showing local ACP catalog.`
+            });
+            return;
+          }
+        }
+
+        const result = await fetchProviderModels({
+          provider,
+          apiKey: body.apiKey,
+          baseUrl: body.baseUrl,
+          bearerToken: body.bearerToken
+        });
+        sendJson(res, 200, result);
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
       return;
     }
 

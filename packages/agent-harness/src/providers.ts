@@ -9,6 +9,9 @@ import type {
   AgentProviderId,
   AgentReasoningEffort,
   DetectedCodingAgent,
+  DiscoveredModelEntry,
+  ModelDiscoveryRequest,
+  ModelDiscoveryResult,
   ProviderModelCatalogEntry
 } from './types.js';
 
@@ -723,4 +726,253 @@ export async function runSubscriptionCliAgent(opts: {
   } finally {
     if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
   }
+}
+
+/* =========================================================================
+ * LIVE MODEL DISCOVERY ACROSS ALL API, SUBSCRIPTION CLI & BUILT-IN PROVIDERS
+ * ========================================================================= */
+
+function rankModelId(id: string): number {
+  const low = id.toLowerCase();
+  if (low.includes('gpt-5-codex') || low.includes('gemini-3') || low.includes('claude-opus-4-1') || low.includes('claude-sonnet-4-5')) return 0;
+  if (low.includes('gpt-5') || low.includes('gemini-2.5-pro') || low.includes('claude-opus-4') || low.includes('claude-sonnet-4')) return 1;
+  if (low.includes('codex') || low.includes('o4-mini') || low.includes('o3') || low.includes('gemini-2.5-flash') || low.includes('claude-3-7')) return 2;
+  if (low.includes('gpt-4.1') || low.includes('gpt-4o') || low.includes('gemini-2.0') || low.includes('haiku')) return 3;
+  return 4;
+}
+
+function catalogFallbackModels(provider: AgentProviderId): DiscoveredModelEntry[] {
+  const entry = PROVIDER_CATALOG.find((p) => p.provider === provider);
+  if (!entry) return [];
+  return entry.models.map((m) => ({
+    id: m,
+    name: m,
+    provider,
+    supportsReasoning: entry.supportsReasoning,
+    description: entry.description
+  }));
+}
+
+async function fetchGeminiLiveModels(apiKey: string, baseUrl?: string, signal?: AbortSignal): Promise<DiscoveredModelEntry[]> {
+  const base = (baseUrl || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+  const url = `${base}/models?key=${encodeURIComponent(apiKey)}&pageSize=100`;
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`Gemini models API HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    models?: Array<{
+      name?: string;
+      displayName?: string;
+      description?: string;
+      inputTokenLimit?: number;
+      supportedGenerationMethods?: string[];
+    }>;
+  };
+  const list = (data.models ?? [])
+    .filter((m) => {
+      const id = (m.name || '').replace(/^models\//, '');
+      if (!id) return false;
+      const methods = m.supportedGenerationMethods ?? [];
+      if (methods.length > 0 && !methods.includes('generateContent')) return false;
+      return !/(embedding|aqa|imagen|veo|tts|bison|gecko)/i.test(id);
+    })
+    .map((m): DiscoveredModelEntry => {
+      const id = (m.name || '').replace(/^models\//, '');
+      return {
+        id,
+        name: m.displayName ? `${m.displayName} (${id})` : id,
+        provider: 'gemini',
+        description: m.description,
+        contextWindow: m.inputTokenLimit,
+        supportsReasoning: /(2\.5|3\.|thinking)/i.test(id)
+      };
+    });
+  list.sort((a, b) => rankModelId(a.id) - rankModelId(b.id) || a.id.localeCompare(b.id));
+  return list;
+}
+
+async function fetchOpenAiLiveModels(apiKey: string, baseUrl?: string, signal?: AbortSignal): Promise<DiscoveredModelEntry[]> {
+  const base = (baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const url = `${base}/models`;
+  const headers: Record<string, string> = {};
+  if (apiKey.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`;
+  const res = await fetch(url, { headers, signal });
+  if (!res.ok) throw new Error(`OpenAI/Codex models API HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    data?: Array<{ id?: string; owned_by?: string }>;
+  };
+  const list = (data.data ?? [])
+    .filter((m) => {
+      const id = m.id || '';
+      if (!id) return false;
+      return !/(embedding|whisper|tts|dall-e|moderation|babbage|davinci|transcribe|realtime|audio|sora|omni-moderation|text-)/i.test(id);
+    })
+    .map((m): DiscoveredModelEntry => {
+      const id = m.id!;
+      return {
+        id,
+        name: id,
+        provider: 'openai_codex',
+        description: m.owned_by ? `Owner: ${m.owned_by}` : undefined,
+        supportsReasoning: /(^o[134]|codex|gpt-5|reasoner|r1)/i.test(id)
+      };
+    });
+  list.sort((a, b) => rankModelId(a.id) - rankModelId(b.id) || a.id.localeCompare(b.id));
+  return list;
+}
+
+async function fetchClaudeLiveModels(apiKey: string, baseUrl?: string, signal?: AbortSignal): Promise<DiscoveredModelEntry[]> {
+  const base = (baseUrl || 'https://api.anthropic.com/v1').replace(/\/+$/, '');
+  const url = `${base}/models?limit=100`;
+  const res = await fetch(url, {
+    headers: {
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01'
+    },
+    signal
+  });
+  if (!res.ok) throw new Error(`Claude models API HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    data?: Array<{ id?: string; display_name?: string; created_at?: string }>;
+  };
+  const list = (data.data ?? [])
+    .filter((m) => Boolean(m.id))
+    .map((m): DiscoveredModelEntry => ({
+      id: m.id!,
+      name: m.display_name ? `${m.display_name} (${m.id})` : m.id!,
+      provider: 'claude',
+      supportsReasoning: /(claude-4|opus-4|sonnet-4|3-7-sonnet|3\.7)/i.test(m.id!)
+    }));
+  list.sort((a, b) => rankModelId(a.id) - rankModelId(b.id) || a.id.localeCompare(b.id));
+  return list;
+}
+
+/**
+ * Fetch the live current list of models for API-key providers, Subscription CLIs, and Built-In.
+ * Gracefully falls back to curated catalog with an informative warning if offline or no key is set.
+ */
+export async function fetchProviderModels(req: ModelDiscoveryRequest): Promise<ModelDiscoveryResult> {
+  const fetchedAt = new Date().toISOString();
+  const provider = req.provider;
+
+  if (provider === 'leanui_builtin') {
+    return {
+      ok: true,
+      provider,
+      source: 'builtin',
+      fetchedAt,
+      models: catalogFallbackModels(provider)
+    };
+  }
+
+  // API-key providers: query live provider /models endpoint
+  if (provider === 'gemini' || provider === 'openai_codex' || provider === 'claude') {
+    const apiKey =
+      req.apiKey?.trim() ||
+      (provider === 'gemini'
+        ? process.env.GEMINI_API_KEY
+        : provider === 'openai_codex'
+          ? process.env.OPENAI_API_KEY
+          : process.env.ANTHROPIC_API_KEY) ||
+      '';
+    const hasCustomLocalBase = Boolean(req.baseUrl && /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(req.baseUrl));
+
+    if (!apiKey && !hasCustomLocalBase) {
+      return {
+        ok: true,
+        provider,
+        source: 'catalog',
+        fetchedAt,
+        models: catalogFallbackModels(provider),
+        warning: `Set ${provider === 'gemini' ? 'GEMINI_API_KEY' : provider === 'openai_codex' ? 'OPENAI_API_KEY' : 'ANTHROPIC_API_KEY'} (or a local Base URL) to fetch live models from the provider.`
+      };
+    }
+
+    try {
+      const live =
+        provider === 'gemini'
+          ? await fetchGeminiLiveModels(apiKey, req.baseUrl, req.signal)
+          : provider === 'openai_codex'
+            ? await fetchOpenAiLiveModels(apiKey, req.baseUrl, req.signal)
+            : await fetchClaudeLiveModels(apiKey, req.baseUrl, req.signal);
+      if (live.length > 0) {
+        return { ok: true, provider, source: 'live_api', fetchedAt, models: live };
+      }
+      return {
+        ok: true,
+        provider,
+        source: 'catalog',
+        fetchedAt,
+        models: catalogFallbackModels(provider),
+        warning: 'Provider returned an empty model list; showing curated catalog.'
+      };
+    } catch (err) {
+      return {
+        ok: true,
+        provider,
+        source: 'catalog',
+        fetchedAt,
+        models: catalogFallbackModels(provider),
+        warning: `Live model fetch failed (${err instanceof Error ? err.message : String(err)}); showing curated catalog.`
+      };
+    }
+  }
+
+  // Subscription CLIs: probe local CLI binary + optionally enrich with live API models if env key is available
+  if (provider === 'claude_code_sub' || provider === 'codex_sub' || provider === 'gemini_cli_sub') {
+    const cmd = provider === 'claude_code_sub' ? 'claude' : provider === 'codex_sub' ? 'codex' : 'gemini';
+    const probed = probeBinary(cmd);
+    const baseModels = catalogFallbackModels(provider);
+    const envKey =
+      provider === 'claude_code_sub'
+        ? process.env.ANTHROPIC_API_KEY
+        : provider === 'codex_sub'
+          ? process.env.OPENAI_API_KEY
+          : process.env.GEMINI_API_KEY;
+
+    if (envKey) {
+      try {
+        const live =
+          provider === 'claude_code_sub'
+            ? await fetchClaudeLiveModels(envKey, undefined, req.signal)
+            : provider === 'codex_sub'
+              ? await fetchOpenAiLiveModels(envKey, undefined, req.signal)
+              : await fetchGeminiLiveModels(envKey, undefined, req.signal);
+        const seen = new Set(baseModels.map((m) => m.id));
+        const merged = [
+          ...baseModels,
+          ...live
+            .filter((m) => !seen.has(m.id))
+            .map((m) => ({ ...m, provider }))
+        ];
+        return {
+          ok: true,
+          provider,
+          source: 'live_api',
+          fetchedAt,
+          cliVersion: probed.version,
+          models: merged
+        };
+      } catch {
+        // fall through to CLI-detected curated list
+      }
+    }
+
+    return {
+      ok: true,
+      provider,
+      source: probed.installed ? 'cli_detected' : 'catalog',
+      fetchedAt,
+      cliVersion: probed.version,
+      models: baseModels,
+      ...(!probed.installed ? { warning: `Local '${cmd}' CLI not detected on PATH.` } : {})
+    };
+  }
+
+  return {
+    ok: true,
+    provider,
+    source: 'catalog',
+    fetchedAt,
+    models: catalogFallbackModels(provider)
+  };
 }

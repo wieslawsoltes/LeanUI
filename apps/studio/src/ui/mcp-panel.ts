@@ -53,6 +53,27 @@ interface DetectedCliAgent {
   authHint: string;
 }
 
+interface DiscoveredModelEntry {
+  id: string;
+  name: string;
+  provider: string;
+  description?: string;
+  supportsReasoning?: boolean;
+  contextWindow?: number;
+}
+
+interface ModelDiscoveryResponse {
+  ok: boolean;
+  provider: string;
+  source: 'live_api' | 'live_acp' | 'cli_detected' | 'builtin' | 'catalog';
+  fetchedAt: string;
+  models: DiscoveredModelEntry[];
+  modes?: Array<{ id: string; name: string; description?: string }>;
+  configOptions?: AcpConfigOption[];
+  cliVersion?: string;
+  warning?: string;
+}
+
 interface AcpOptionItem {
   id?: string;
   value?: string;
@@ -110,6 +131,52 @@ type ToolCategory = 'All' | 'Solution' | 'Graph' | 'Templates' | 'Design' | 'Pro
 
 const TOOL_CATEGORIES: ToolCategory[] = ['All', 'Solution', 'Graph', 'Templates', 'Design', 'Proofs', 'Debug', 'Data', 'Build'];
 
+const PREFS_KEY = 'leanui_agent_prefs_v1';
+
+interface SavedAgentPrefs {
+  provider: string;
+  model: string;
+  mode: string;
+  reasoningEffort: string;
+  permissionMode: string;
+  autoSync: boolean;
+  autoProve: boolean;
+}
+
+function loadPrefs(): Partial<SavedAgentPrefs> {
+  try {
+    const raw = window.localStorage.getItem(PREFS_KEY);
+    return raw ? (JSON.parse(raw) as Partial<SavedAgentPrefs>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePrefs(prefs: SavedAgentPrefs): void {
+  try {
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadSessionSecret(key: string): string {
+  try {
+    return window.sessionStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function saveSessionSecret(key: string, value: string): void {
+  try {
+    if (value) window.sessionStorage.setItem(key, value);
+    else window.sessionStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
 function categorizeMcpTool(name: string): Exclude<ToolCategory, 'All'> {
   if (/(solution|module|workflow|architecture)/.test(name)) return 'Solution';
   if (/(template)/.test(name)) return 'Templates';
@@ -145,67 +212,79 @@ const STARTER_CARDS: Array<{ icon: string; title: string; desc: string; prompt: 
   {
     icon: '⊞',
     title: 'Scaffold MVVM Solution',
-    desc: 'Create a structured multi-project MVVM app + verified ControlTemplate.',
+    desc: 'Multi-project MVVM app + verified ControlTemplate.',
     prompt: 'Create a new mvvm_app solution named AgentBuiltApp and add a control template'
   },
   {
     icon: '⬡',
     title: 'Add View + ViewModel',
-    desc: 'Generate wired View & ViewModel modules and verify contracts.',
+    desc: 'Generate wired View & ViewModel modules & verify.',
     prompt: 'Add a new ViewModel and View module, wire interactive controls, and verify the solution'
   },
   {
     icon: 'λ',
     title: 'Author Lean 4 Theorem',
-    desc: 'Add a formal Lean 4 proof node and verify all invariants.',
+    desc: 'Add a formal Lean 4 proof node & check invariants.',
     prompt: 'Add a Lean 4 theorem proof node to the active module and verify all invariants'
   },
   {
     icon: '✓',
     title: 'Audit & Verify Solution',
-    desc: 'Inspect architecture, WCAG contrast, and verification diagnostics.',
+    desc: 'Inspect architecture, WCAG contrast & diagnostics.',
     prompt: 'Inspect the active solution overview, run verification, and audit design system contrast'
   }
 ];
 
-const FALLBACK_MODES: Array<{ id: string; name: string }> = [
-  { id: 'full', name: 'Full Autonomous' },
-  { id: 'builder', name: 'Builder (Full IDE)' },
-  { id: 'architect', name: 'Architect (Multi-View)' },
-  { id: 'plan', name: 'Plan Only (No Writes)' },
-  { id: 'verifier', name: 'Verifier (Prove & Audit)' },
-  { id: 'debug', name: 'Debugger (Trace & Tests)' },
-  { id: 'read_only', name: 'Read-Only (Inspect)' }
+const PROVIDER_SHORT_PILLS: Array<{ id: string; short: string }> = [
+  { id: 'leanui_builtin', short: 'Built-In' },
+  { id: 'gemini', short: 'Gemini' },
+  { id: 'openai_codex', short: 'Codex API' },
+  { id: 'claude', short: 'Claude' },
+  { id: 'claude_code_sub', short: 'Claude Sub' },
+  { id: 'codex_sub', short: 'Codex Sub' },
+  { id: 'gemini_cli_sub', short: 'Gemini Sub' },
+  { id: 'acp_local', short: 'ACP Local' },
+  { id: 'acp_remote', short: 'ACP Remote' }
 ];
 
-const FALLBACK_REASONING: Array<{ value: string; name: string }> = [
-  { value: 'off', name: 'Off (Direct)' },
-  { value: 'minimal', name: 'Minimal (~512t)' },
-  { value: 'low', name: 'Low (~2k)' },
-  { value: 'medium', name: 'Medium (~8k)' },
-  { value: 'high', name: 'High (~16k)' },
-  { value: 'max', name: 'Max (Deep Think ~32k)' }
+const MODES_META: Array<{ id: string; label: string; short: string }> = [
+  { id: 'full', label: 'Full Autonomous', short: '⚡ Full' },
+  { id: 'builder', label: 'Builder (Full IDE)', short: 'Builder' },
+  { id: 'architect', label: 'Architect (Multi-View)', short: 'Architect' },
+  { id: 'plan', label: 'Plan Only (No Writes)', short: 'Plan' },
+  { id: 'verifier', label: 'Verifier (Prove & Audit)', short: 'Verify' },
+  { id: 'debug', label: 'Debugger (Trace & Tests)', short: 'Debug' },
+  { id: 'read_only', label: 'Read-Only (Inspect)', short: 'Read-Only' }
 ];
 
-const FALLBACK_APPROVALS: Array<{ value: string; name: string }> = [
-  { value: 'full_auto', name: 'Full Auto (Unrestricted)' },
-  { value: 'auto', name: 'Auto (Safe Edits)' },
-  { value: 'ask_destructive', name: 'Ask on Destructive' },
-  { value: 'ask', name: 'Ask Before Write' },
-  { value: 'plan_only', name: 'Plan Only (No Writes)' },
-  { value: 'read_only', name: 'Read-Only Gate' }
+const REASONING_META: Array<{ value: string; label: string; short: string }> = [
+  { value: 'off', label: 'Off (Direct)', short: 'Off' },
+  { value: 'minimal', label: 'Minimal (~512t)', short: 'Min' },
+  { value: 'low', label: 'Low (~2k)', short: 'Low' },
+  { value: 'medium', label: 'Medium (~8k)', short: 'Med' },
+  { value: 'high', label: 'High (~16k)', short: 'High' },
+  { value: 'max', label: 'Max (Deep ~32k)', short: 'Max' }
+];
+
+const APPROVAL_META: Array<{ value: string; label: string; short: string }> = [
+  { value: 'full_auto', label: 'Full Auto (Unrestricted)', short: 'Full Auto' },
+  { value: 'auto', label: 'Auto (Safe Edits)', short: 'Safe Auto' },
+  { value: 'ask_destructive', label: 'Ask on Destructive', short: 'Ask Del' },
+  { value: 'ask', label: 'Ask Before Write', short: 'Ask All' },
+  { value: 'plan_only', label: 'Plan Only (No Writes)', short: 'Plan Only' },
+  { value: 'read_only', label: 'Read-Only Gate', short: 'Read-Only' }
 ];
 
 const FALLBACK_PROVIDERS: ProviderCatalogEntry[] = [
   { provider: 'leanui_builtin', label: 'Built-In Architect', authMode: 'none', category: 'builtin', defaultModel: 'leanui-architect-v1', models: ['leanui-architect-v1', 'leanui-verifier-v1'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Deterministic offline LeanUI architect using all 41 MCP tools.' },
-  { provider: 'gemini', label: 'Google Gemini API', authMode: 'api_key', category: 'api', defaultModel: 'gemini-2.5-pro', models: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-pro-preview', 'gemini-2.0-flash'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Native Gemini function-calling loop with thinkingBudget over all 41 MCP tools.', envVarHint: 'GEMINI_API_KEY' },
-  { provider: 'openai_codex', label: 'OpenAI / Codex API', authMode: 'api_key', category: 'api', defaultModel: 'gpt-5-codex', models: ['gpt-5-codex', 'gpt-5', 'gpt-5-mini', 'o3', 'o4-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o'], supportsReasoning: true, defaultReasoning: 'medium', description: 'OpenAI Chat/Codex function-calling loop with reasoning_effort over all 41 MCP tools.', envVarHint: 'OPENAI_API_KEY' },
-  { provider: 'claude', label: 'Anthropic Claude API', authMode: 'api_key', category: 'api', defaultModel: 'claude-sonnet-4-5', models: ['claude-opus-4-1', 'claude-sonnet-4-5', 'claude-sonnet-4-20250514', 'claude-opus-4-20250514', 'claude-3-7-sonnet-latest', 'claude-3-5-haiku-latest'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Anthropic Messages API native tool_use loop with Extended Thinking over all 41 MCP tools.', envVarHint: 'ANTHROPIC_API_KEY' },
-  { provider: 'claude_code_sub', label: 'Claude Code CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'sonnet', models: ['claude-code-subscription', 'opus', 'sonnet', 'haiku', 'claude-opus-4-1', 'claude-sonnet-4-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local Claude Code CLI with your Pro/Max/Team subscription & LeanUI MCP attached.', cliCommand: 'claude' },
-  { provider: 'codex_sub', label: 'OpenAI Codex CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'gpt-5-codex', models: ['codex-subscription', 'gpt-5-codex', 'gpt-5', 'o3', 'o4-mini'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local OpenAI Codex CLI with your ChatGPT Plus/Pro/Team subscription & LeanUI MCP attached.', cliCommand: 'codex' },
-  { provider: 'gemini_cli_sub', label: 'Gemini CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'gemini-2.5-pro', models: ['gemini-cli-subscription', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3-pro-preview'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local Gemini CLI with your Google account subscription & LeanUI MCP attached.', cliCommand: 'gemini' },
-  { provider: 'acp_local', label: 'Local ACP (STDIO)', authMode: 'none', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'gemini:gemini-2.5-pro', 'openai_codex:gpt-5-codex', 'claude:claude-sonnet-4-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Connects over ACP v1 JSON-RPC STDIO with full model, mode, reasoning & approval controls.' },
-  { provider: 'acp_remote', label: 'Remote ACP (HTTP)', authMode: 'bearer', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'gemini:gemini-2.5-pro', 'openai_codex:gpt-5-codex', 'claude:claude-sonnet-4-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Connects over ACP v1 JSON-RPC HTTP + Bearer token with full model, mode, reasoning & approval controls.' }
+  { provider: 'gemini', label: 'Google Gemini API', authMode: 'api_key', category: 'api', defaultModel: 'gemini-2.5-pro', models: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-pro-preview', 'gemini-2.0-flash'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Native Gemini function-calling with thinkingBudget.', envVarHint: 'GEMINI_API_KEY' },
+  { provider: 'openai_codex', label: 'OpenAI / Codex API', authMode: 'api_key', category: 'api', defaultModel: 'gpt-5-codex', models: ['gpt-5-codex', 'gpt-5', 'gpt-5-mini', 'o3', 'o4-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o'], supportsReasoning: true, defaultReasoning: 'medium', description: 'OpenAI/Codex function-calling with reasoning_effort.', envVarHint: 'OPENAI_API_KEY' },
+  { provider: 'claude', label: 'Anthropic Claude API', authMode: 'api_key', category: 'api', defaultModel: 'claude-sonnet-4-5', models: ['claude-opus-4-1', 'claude-sonnet-4-5', 'claude-sonnet-4-20250514', 'claude-opus-4-20250514', 'claude-3-7-sonnet-latest', 'claude-3-5-haiku-latest'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Anthropic Messages API with Extended Thinking.', envVarHint: 'ANTHROPIC_API_KEY' },
+  { provider: 'claude_code_sub', label: 'Claude Code CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'sonnet', models: ['claude-code-subscription', 'opus', 'sonnet', 'haiku', 'claude-opus-4-1', 'claude-sonnet-4-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local Claude Code CLI subscription.', cliCommand: 'claude' },
+  { provider: 'codex_sub', label: 'OpenAI Codex CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'gpt-5-codex', models: ['codex-subscription', 'gpt-5-codex', 'gpt-5', 'o3', 'o4-mini'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local OpenAI Codex CLI subscription.', cliCommand: 'codex' },
+  { provider: 'gemini_cli_sub', label: 'Gemini CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'gemini-2.5-pro', models: ['gemini-cli-subscription', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3-pro-preview'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local Gemini CLI subscription.', cliCommand: 'gemini' },
+  { provider: 'acp_local', label: 'Local ACP (STDIO)', authMode: 'none', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'gemini:gemini-2.5-pro', 'openai_codex:gpt-5-codex', 'claude:claude-sonnet-4-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local ACP v1 STDIO agent.' },
+  { provider: 'acp_remote', label: 'Remote ACP (HTTP)', authMode: 'bearer', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'gemini:gemini-2.5-pro', 'openai_codex:gpt-5-codex', 'claude:claude-sonnet-4-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Remote ACP v1 HTTP + Bearer agent.' }
 ];
 
 let mcpRpcId = 100;
@@ -218,23 +297,6 @@ async function callLocalMcp(method: string, params: Record<string, unknown> = {}
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
-}
-
-function loadSessionSecret(key: string): string {
-  try {
-    return window.sessionStorage.getItem(key) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function saveSessionSecret(key: string, value: string): void {
-  try {
-    if (value) window.sessionStorage.setItem(key, value);
-    else window.sessionStorage.removeItem(key);
-  } catch {
-    // ignore storage restrictions
-  }
 }
 
 function renderSimpleMarkdown(raw: string): string {
@@ -290,10 +352,8 @@ function renderSimpleMarkdown(raw: string): string {
   return blocks.join('');
 }
 
-function providerShortLabel(providerId: string, catalog: ProviderCatalogEntry[]): string {
-  const m = catalog.find((p) => p.provider === providerId) ?? FALLBACK_PROVIDERS.find((p) => p.provider === providerId);
-  if (!m) return providerId;
-  return m.label.replace(/\s*\([^)]*\)/g, '').trim();
+function providerShortLabel(providerId: string): string {
+  return PROVIDER_SHORT_PILLS.find((p) => p.id === providerId)?.short || providerId;
 }
 
 export function initMcpPanel(
@@ -303,6 +363,27 @@ export function initMcpPanel(
 ): void {
   const host = document.getElementById('mcpPanelBody');
   if (!host) return;
+
+  const saved = loadPrefs();
+  let activeProvider = saved.provider || 'leanui_builtin';
+  let activeModel = saved.model || 'leanui-architect-v1';
+  let activeMode = saved.mode || 'builder';
+  let activeReasoning = saved.reasoningEffort || 'medium';
+  let activeApproval = saved.permissionMode || 'auto';
+  let autoSync = saved.autoSync ?? true;
+  let autoProve = saved.autoProve ?? false;
+
+  const persistCurrentPrefs = () => {
+    savePrefs({
+      provider: activeProvider,
+      model: activeModel,
+      mode: activeMode,
+      reasoningEffort: activeReasoning,
+      permissionMode: activeApproval,
+      autoSync,
+      autoProve
+    });
+  };
 
   const stdioMcpSnippet = JSON.stringify(
     {
@@ -343,8 +424,14 @@ export function initMcpPanel(
   );
 
   let providersCatalog: ProviderCatalogEntry[] = [...FALLBACK_PROVIDERS];
-  let acpModelsCatalog: AcpOptionItem[] = FALLBACK_PROVIDERS.filter((p) => p.category !== 'acp').flatMap((p) =>
-    p.models.map((m) => ({ modelId: `${p.provider}:${m}`, name: `${providerShortLabel(p.provider, FALLBACK_PROVIDERS)} — ${m}` }))
+  const discoveredModelsByProvider = new Map<string, ModelDiscoveryResponse>();
+  let acpModelsCatalog: DiscoveredModelEntry[] = FALLBACK_PROVIDERS.filter((p) => p.category !== 'acp').flatMap((p) =>
+    p.models.map((m) => ({
+      id: `${p.provider}:${m}`,
+      name: `${providerShortLabel(p.provider)} — ${m}`,
+      provider: p.provider,
+      supportsReasoning: p.supportsReasoning
+    }))
   );
   let allMcpTools: McpToolDescriptor[] = Object.keys(DEFAULT_TOOL_ARGS).map((name) => ({ name }));
   let selectedMcpCategory: ToolCategory = 'All';
@@ -371,14 +458,14 @@ export function initMcpPanel(
           </span>
         </div>
         <div class="aiw-header-right">
-          <button type="button" class="aiw-icon-btn" id="mcpPushSlnBtn" title="Push entire active Studio Solution to live /mcp & /acp server">↑<span class="aiw-sync-lbl"> Push</span></button>
+          <button type="button" class="aiw-icon-btn" id="mcpPushSlnBtn" title="Push Studio Solution to live /mcp & /acp server">↑<span class="aiw-sync-lbl"> Push</span></button>
           <button type="button" class="aiw-icon-btn" id="mcpPullSlnBtn" title="Pull Solution changes from /mcp & /acp into Studio">↓<span class="aiw-sync-lbl"> Pull</span></button>
-          <button type="button" class="aiw-icon-btn" id="aiwSettingsBtn" title="Configure Provider, Model, Reasoning, Mode, Approval & Auth" aria-expanded="false">⚙</button>
-          <button type="button" class="aiw-icon-btn" id="aiwNewChatBtn" title="Start a clean agent conversation">+</button>
+          <button type="button" class="aiw-icon-btn" id="aiwConnBtn" title="Connection, API Keys, ACP Endpoint & Proof Toggles" aria-expanded="false">⚙</button>
+          <button type="button" class="aiw-icon-btn" id="aiwNewChatBtn" title="Start a fresh agent conversation">+</button>
         </div>
       </header>
 
-      <!-- TAB 1: CHAT-FIRST AGENT HARNESS -->
+      <!-- TAB 1: STREAMLINED CHAT-FIRST AGENT HARNESS -->
       <section class="aiw-pane" id="agentTabPane" data-pane="agent">
         <div class="aiw-feed scroller" id="agentFeed" aria-live="polite"></div>
 
@@ -395,98 +482,75 @@ export function initMcpPanel(
           </div>
         </div>
 
-        <!-- Collapsible Provider, Model, Reasoning, Mode & Approval Drawer -->
-        <div class="aiw-settings-drawer scroller" id="aiwSettingsDrawer" hidden>
+        <!-- Slim Connection & Auth Drawer (ONLY Auth / Endpoint / Toggles — never clutters model switching!) -->
+        <div class="aiw-conn-drawer scroller" id="aiwConnDrawer" hidden>
           <div class="aiw-settings-hdr">
-            <span>Agent Model, Reasoning, Mode &amp; Approval</span>
-            <button type="button" class="aiw-icon-btn" id="aiwCloseSettingsBtn" aria-label="Close settings">✕</button>
+            <span id="aiwConnTitle">Connection &amp; Options</span>
+            <div style="display:flex;gap:4px">
+              <button type="button" class="aiw-icon-btn" id="aiwConnRefreshModelsBtn" style="height:20px" title="Fetch current live models from provider">↻ Models</button>
+              <button type="button" class="aiw-icon-btn" id="aiwCloseConnBtn" style="height:20px" aria-label="Close connection settings">✕</button>
+            </div>
           </div>
-          <div class="aiw-settings-grid">
-            <label class="aiw-field full">
-              <span>Provider</span>
-              <select id="agentProviderSelect" class="select-ctrl" aria-label="Coding Agent Provider">
-                <optgroup label="Built-In (Offline · No Key)">
-                  <option value="leanui_builtin">LeanUI Built-In Architect</option>
-                </optgroup>
-                <optgroup label="Token / API Key (41 MCP Tools)">
-                  <option value="gemini">Google Gemini API</option>
-                  <option value="openai_codex">OpenAI / Codex API</option>
-                  <option value="claude">Anthropic Claude API</option>
-                </optgroup>
-                <optgroup label="Subscription Local Coding CLI">
-                  <option value="claude_code_sub">Claude Code CLI (Subscription)</option>
-                  <option value="codex_sub">OpenAI Codex CLI (Subscription)</option>
-                  <option value="gemini_cli_sub">Gemini CLI (Subscription)</option>
-                </optgroup>
-                <optgroup label="Agent Client Protocol (ACP v1)">
-                  <option value="acp_local">Local ACP Agent (STDIO)</option>
-                  <option value="acp_remote">Remote ACP Agent (HTTP + Bearer)</option>
-                </optgroup>
-              </select>
-            </label>
-
-            <label class="aiw-field full">
-              <span>Model</span>
-              <select id="agentModelSelect" class="select-ctrl mono" aria-label="Select Model"></select>
-            </label>
-
-            <label class="aiw-field full" id="agentCustomModelWrap" hidden>
-              <span>Custom Model ID</span>
-              <input id="agentModelInput" class="input-ctrl mono" placeholder="Enter custom model id…" aria-label="Custom Model ID" />
-            </label>
-
-            <label class="aiw-field">
-              <span>Mode</span>
-              <select id="agentModeSelect" class="select-ctrl" aria-label="Agent Mode">
-                ${FALLBACK_MODES.map((m) => `<option value="${m.id}" ${m.id === 'builder' ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
-              </select>
-            </label>
-
-            <label class="aiw-field">
-              <span>Reasoning</span>
-              <select id="agentReasoningSelect" class="select-ctrl" aria-label="Reasoning Effort">
-                ${FALLBACK_REASONING.map((r) => `<option value="${r.value}" ${r.value === 'medium' ? 'selected' : ''}>${escapeHtml(r.name)}</option>`).join('')}
-              </select>
-            </label>
-
-            <label class="aiw-field full">
-              <span>Approval Policy</span>
-              <select id="agentPermSelect" class="select-ctrl" aria-label="Approval Policy">
-                ${FALLBACK_APPROVALS.map((a) => `<option value="${a.value}" ${a.value === 'auto' ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('')}
-              </select>
-            </label>
-          </div>
-          <div id="agentAuthBar" hidden></div>
+          <div id="agentAuthBar"></div>
           <div class="aiw-toggles-row">
-            <label class="aiw-toggle" title="Push Studio Solution before run and pull changes live into Canvas & Explorer">
-              <input type="checkbox" id="agentAutoSyncChk" checked />
+            <label class="aiw-toggle" title="Automatically push Studio Solution before run and pull edits back into Canvas">
+              <input type="checkbox" id="agentAutoSyncChk" ${autoSync ? 'checked' : ''} />
               <span>Auto-Sync Studio</span>
             </label>
             <label class="aiw-toggle" title="Run real Lean 4 theorem prover after edits">
-              <input type="checkbox" id="agentAutoProveChk" />
+              <input type="checkbox" id="agentAutoProveChk" ${autoProve ? 'checked' : ''} />
               <span>Auto-Prove Lean 4</span>
             </label>
           </div>
         </div>
 
-        <!-- Bottom-Pinned Modern Chat Composer -->
+        <!-- Bottom-Pinned Modern Chat Composer with Inline Zero-Clunk Pickers -->
         <div class="aiw-composer-wrap">
           <form id="agentChatForm" class="aiw-composer">
             <label for="agentPromptInput" class="aiw-sr-only">Message coding agent</label>
             <textarea
               id="agentPromptInput"
               class="aiw-composer-input"
-              placeholder="Ask the agent to build a Solution, wire Views &amp; ViewModels, create ControlTemplates, or prove theorems…"
+              placeholder="Ask the agent to build a Solution, wire Views &amp; ViewModels, or prove Lean 4 theorems… (Enter to send)"
             ></textarea>
             <div class="aiw-composer-bar">
-              <div class="aiw-composer-left">
-                <button type="button" class="aiw-provider-pill" id="aiwProviderPillBtn" title="Configure Provider, Model, Reasoning, Mode & Approval">
-                  <span class="aiw-provider-pill-txt" id="aiwProviderPillTxt">Built-In Architect</span>
+              <div class="aiw-composer-controls">
+                <button
+                  type="button"
+                  class="aiw-model-trigger"
+                  id="aiwModelTriggerBtn"
+                  popovertarget="aiwModelPopover"
+                  title="Switch Provider &amp; Live Models"
+                >
+                  <span class="aiw-model-trigger-txt" id="aiwModelTriggerTxt">Built-In</span>
                   <span aria-hidden="true">▾</span>
                 </button>
-                <span class="aiw-mode-chip" id="aiwModeChip" title="Active Mode & Approval Policy">builder</span>
-                <span class="aiw-mode-chip" id="aiwReasonChip" title="Reasoning Effort">med</span>
+
+                <label for="agentModeSelect" class="aiw-sr-only">Agent Mode</label>
+                <select id="agentModeSelect" class="aiw-inline-select" title="Agent Operating Mode">
+                  ${MODES_META.map(
+                    (m) =>
+                      `<option value="${m.id}" ${m.id === activeMode ? 'selected' : ''}>${escapeHtml(m.short)}</option>`
+                  ).join('')}
+                </select>
+
+                <label for="agentReasoningSelect" class="aiw-sr-only">Reasoning Effort</label>
+                <select id="agentReasoningSelect" class="aiw-inline-select" title="Reasoning / Thinking Effort">
+                  ${REASONING_META.map(
+                    (r) =>
+                      `<option value="${r.value}" ${r.value === activeReasoning ? 'selected' : ''}>🧠 ${escapeHtml(r.short)}</option>`
+                  ).join('')}
+                </select>
+
+                <label for="agentPermSelect" class="aiw-sr-only">Approval Policy</label>
+                <select id="agentPermSelect" class="aiw-inline-select" title="Tool Approval Policy">
+                  ${APPROVAL_META.map(
+                    (a) =>
+                      `<option value="${a.value}" ${a.value === activeApproval ? 'selected' : ''}>${escapeHtml(a.short)}</option>`
+                  ).join('')}
+                </select>
               </div>
+
               <div class="aiw-composer-right">
                 <button type="button" class="aiw-stop-btn" id="agentStopBtn" hidden>⏹ Stop</button>
                 <button type="submit" class="aiw-send-btn" id="agentRunBtn">▶ Send</button>
@@ -494,18 +558,48 @@ export function initMcpPanel(
             </div>
           </form>
         </div>
+
+        <!-- Top-Layer Searchable Model & Provider Popover (Native Popover API + CSS Anchor Positioning) -->
+        <div id="aiwModelPopover" popover="auto" class="aiw-model-popover">
+          <div class="aiw-pop-head">
+            <div class="aiw-pop-providers" id="aiwPopProviders">
+              ${PROVIDER_SHORT_PILLS.map(
+                (p) =>
+                  `<button type="button" class="aiw-prov-chip ${p.id === activeProvider ? 'active' : ''}" data-pop-prov="${p.id}">${escapeHtml(p.short)}</button>`
+              ).join('')}
+            </div>
+            <div class="aiw-pop-search-row">
+              <label for="aiwModelSearchInput" class="aiw-sr-only">Filter models</label>
+              <input id="aiwModelSearchInput" class="input-ctrl mono" placeholder="Search current models…" />
+              <button type="button" class="aiw-icon-btn" id="aiwPopRefreshBtn" title="Fetch current live models from provider">↻</button>
+            </div>
+            <div class="aiw-pop-status-row">
+              <span id="aiwPopStatusText">Curated catalog</span>
+              <span class="aiw-source-pill" id="aiwPopSourcePill">catalog</span>
+            </div>
+          </div>
+          <div class="aiw-pop-list scroller" id="aiwPopModelList"></div>
+          <div class="aiw-pop-footer">
+            <label for="aiwCustomModelInput" class="aiw-sr-only">Custom model ID</label>
+            <input id="aiwCustomModelInput" class="input-ctrl mono" placeholder="Custom model ID…" style="font-size:10.5px;padding:4px 7px" />
+            <button type="button" class="aiw-icon-btn" id="aiwApplyCustomModelBtn">Use</button>
+          </div>
+        </div>
       </section>
 
-      <!-- TAB 2: 41-TOOL MCP EXPLORER & RUNNER -->
+      <!-- TAB 2: 41-TOOL MCP EXPLORER & WORKBENCH -->
       <section class="aiw-pane" id="mcpTabPane" data-pane="mcp" hidden>
         <div class="aiw-mcp-wrap">
           <div class="aiw-mcp-toolbar">
             <div class="aiw-mcp-search-row">
               <label for="mcpToolFilter" class="aiw-sr-only">Search MCP tools</label>
               <input id="mcpToolFilter" class="input-ctrl mono" placeholder="Search 41 MCP tools…" />
-              <select id="mcpToolSelect" class="select-ctrl mono aiw-sr-only" aria-label="Select MCP Tool"></select>
             </div>
             <div class="aiw-cat-strip" id="mcpCatStrip" role="group" aria-label="Filter MCP tools by category"></div>
+            <div class="aiw-mcp-narrow-picker">
+              <label for="mcpToolSelect" class="aiw-sr-only">Select MCP tool</label>
+              <select id="mcpToolSelect" class="select-ctrl mono" aria-label="Select MCP Tool"></select>
+            </div>
           </div>
 
           <div class="aiw-mcp-split">
@@ -513,8 +607,8 @@ export function initMcpPanel(
             <div class="aiw-mcp-detail scroller">
               <div class="aiw-mcp-detail-head">
                 <span class="aiw-mcp-detail-title" id="mcpActiveToolTitle">get_solution_overview</span>
-                <div style="display:flex;gap:5px">
-                  <button type="button" class="aiw-icon-btn" id="mcpResetArgsBtn" title="Reset example arguments">↺ Reset</button>
+                <div style="display:flex;gap:5px;align-items:center">
+                  <button type="button" class="aiw-icon-btn" id="mcpResetArgsBtn" title="Reset example arguments">↺</button>
                   <button type="button" class="aiw-send-btn" id="mcpRunToolBtn">▶ Execute</button>
                 </div>
               </div>
@@ -546,7 +640,7 @@ export function initMcpPanel(
         </div>
       </section>
 
-      <!-- TAB 3: ACP v1 LOCAL & REMOTE HUB -->
+      <!-- TAB 3: STREAMLINED ACP v1 LOCAL & REMOTE HUB -->
       <section class="aiw-pane" id="acpTabPane" data-pane="acp" hidden>
         <div class="aiw-acp-scroll scroller">
           <div class="aiw-acp-stats">
@@ -555,63 +649,64 @@ export function initMcpPanel(
               <span class="aiw-stat-val" id="acpStatProto">ACP v1</span>
             </div>
             <div class="aiw-stat-card">
-              <span class="aiw-stat-lbl">Models</span>
+              <span class="aiw-stat-lbl">Live Models</span>
               <span class="aiw-stat-val" id="acpStatModels">${acpModelsCatalog.length}</span>
             </div>
             <div class="aiw-stat-card">
-              <span class="aiw-stat-lbl">Tool Bridge</span>
+              <span class="aiw-stat-lbl">Bridge</span>
               <span class="aiw-stat-val" id="acpStatTools">41 MCP</span>
             </div>
           </div>
 
-          <!-- LIVE ACP v1 SESSION CONFIGURATOR (Models, Reasoning, Full Mode & All Approvals) -->
+          <!-- LIVE ACP v1 SESSION CONFIGURATOR -->
           <div class="aiw-section">
             <div class="aiw-section-hdr">
-              <span>ACP Session Model, Reasoning &amp; Approval</span>
+              <span>Live ACP Session &amp; Models</span>
               <span class="aiw-mode-chip" id="acpSessionBadge">ready</span>
             </div>
             <div class="aiw-handshake-card">
+              <div class="aiw-handshake-btns">
+                <button type="button" class="aiw-send-btn" id="acpTestLocalBtn">⚡ Connect STDIO</button>
+                <button type="button" class="aiw-icon-btn" id="acpTestRemoteBtn" style="height:25px;padding:0 9px">🌐 Connect HTTP</button>
+                <button type="button" class="aiw-icon-btn" id="acpFetchModelsBtn" style="height:25px;padding:0 8px" title="Fetch current live models from ACP server">↻ Models</button>
+                <button type="button" class="aiw-icon-btn" id="acpApplyToChatBtn" style="height:25px;padding:0 9px">Chat →</button>
+              </div>
               <div class="aiw-settings-grid">
                 <label class="aiw-field full">
                   <span>ACP Model (<code>session/set_model</code>)</span>
                   <select id="acpCfgModelSelect" class="select-ctrl mono" aria-label="ACP Session Model"></select>
                 </label>
                 <label class="aiw-field">
-                  <span>Mode (<code>session/set_mode</code>)</span>
+                  <span>Mode</span>
                   <select id="acpCfgModeSelect" class="select-ctrl" aria-label="ACP Session Mode">
-                    ${FALLBACK_MODES.map((m) => `<option value="${m.id}" ${m.id === 'full' ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
+                    ${MODES_META.map((m) => `<option value="${m.id}" ${m.id === 'full' ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
                   </select>
                 </label>
                 <label class="aiw-field">
-                  <span>Reasoning (<code>reasoning_effort</code>)</span>
+                  <span>Reasoning</span>
                   <select id="acpCfgReasoningSelect" class="select-ctrl" aria-label="ACP Reasoning Effort">
-                    ${FALLBACK_REASONING.map((r) => `<option value="${r.value}" ${r.value === 'high' ? 'selected' : ''}>${escapeHtml(r.name)}</option>`).join('')}
+                    ${REASONING_META.map((r) => `<option value="${r.value}" ${r.value === 'high' ? 'selected' : ''}>${escapeHtml(r.label)}</option>`).join('')}
                   </select>
                 </label>
                 <label class="aiw-field">
-                  <span>Approval (<code>approval_policy</code>)</span>
+                  <span>Approval</span>
                   <select id="acpCfgApprovalSelect" class="select-ctrl" aria-label="ACP Approval Policy">
-                    ${FALLBACK_APPROVALS.map((a) => `<option value="${a.value}" ${a.value === 'full_auto' ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('')}
+                    ${APPROVAL_META.map((a) => `<option value="${a.value}" ${a.value === 'full_auto' ? 'selected' : ''}>${escapeHtml(a.label)}</option>`).join('')}
                   </select>
                 </label>
                 <label class="aiw-field">
                   <span>Auto-Prove Lean 4</span>
                   <select id="acpCfgProveSelect" class="select-ctrl" aria-label="ACP Auto Prove Lean">
-                    <option value="false">Off (Static Verify)</option>
+                    <option value="false">Off</option>
                     <option value="true">On (Real Lean 4)</option>
                   </select>
                 </label>
               </div>
-              <div class="aiw-handshake-btns">
-                <button type="button" class="aiw-send-btn" id="acpTestLocalBtn">⚡ Test Local STDIO</button>
-                <button type="button" class="aiw-icon-btn" id="acpTestRemoteBtn" style="height:26px;padding:0 10px">🌐 Test Remote HTTP</button>
-                <button type="button" class="aiw-icon-btn" id="acpApplyToChatBtn" style="height:26px;padding:0 10px">Chat via ACP →</button>
-              </div>
-              <div id="acpHandshakeSummary" class="aiw-handshake-result">Select ACP model, mode, reasoning &amp; approval above, then run a live ACP v1 handshake or jump into Chat.</div>
+              <div id="acpHandshakeSummary" class="aiw-handshake-result">Click Connect STDIO or Connect HTTP to discover live ACP models, modes &amp; configOptions.</div>
               <details class="aiw-disclosure" id="acpRawDetails">
-                <summary><span>Raw ACP JSON-RPC Handshake &amp; ConfigOptions</span><span>▾</span></summary>
+                <summary><span>Raw ACP JSON-RPC Payload</span><span>▾</span></summary>
                 <div class="aiw-disclosure-body" style="padding:0">
-                  <pre id="acpHandshakeOut" class="aiw-code-pre scroller" style="max-height:160px">No handshake run yet.</pre>
+                  <pre id="acpHandshakeOut" class="aiw-code-pre scroller" style="max-height:150px">No handshake run yet.</pre>
                 </div>
               </details>
             </div>
@@ -623,26 +718,24 @@ export function initMcpPanel(
               <button type="button" class="aiw-icon-btn" id="acpRescanBtn" style="height:20px">↻ Rescan</button>
             </div>
             <div id="acpDetectedList" class="aiw-agent-cards">
-              <div class="aiw-handshake-result">Scanning local PATH for Claude Code, Codex, Gemini CLI, OpenCode, and Goose…</div>
+              <div class="aiw-handshake-result">Scanning local PATH…</div>
             </div>
           </div>
 
           <div class="aiw-section">
-            <div class="aiw-section-hdr">
-              <span>ACP Server Integration Configs</span>
-            </div>
+            <div class="aiw-section-hdr"><span>Server Integration Configs</span></div>
             <details class="aiw-disclosure">
               <summary><span>Zed / JetBrains Local STDIO Config</span><span>▾</span></summary>
               <div class="aiw-disclosure-body">
                 <div><button type="button" class="aiw-icon-btn" id="acpCopyStdioBtn">⧉ Copy STDIO JSON</button></div>
-                <pre class="aiw-code-pre scroller" style="max-height:130px">${escapeHtml(acpStdioSnippet)}</pre>
+                <pre class="aiw-code-pre scroller" style="max-height:125px">${escapeHtml(acpStdioSnippet)}</pre>
               </div>
             </details>
             <details class="aiw-disclosure">
               <summary><span>Remote HTTP + Bearer Endpoint Config</span><span>▾</span></summary>
               <div class="aiw-disclosure-body">
                 <div><button type="button" class="aiw-icon-btn" id="acpCopyHttpBtn">⧉ Copy HTTP JSON</button></div>
-                <pre class="aiw-code-pre scroller" style="max-height:110px">${escapeHtml(acpRemoteSnippet)}</pre>
+                <pre class="aiw-code-pre scroller" style="max-height:105px">${escapeHtml(acpRemoteSnippet)}</pre>
               </div>
             </details>
           </div>
@@ -658,18 +751,27 @@ export function initMcpPanel(
   const acpVerBadge = host.querySelector<HTMLElement>('#acpVerBadge')!;
   const tabBtns = host.querySelectorAll<HTMLButtonElement>('[data-mcp-tab]');
   const panes = host.querySelectorAll<HTMLElement>('[data-pane]');
-  const settingsBtn = host.querySelector<HTMLButtonElement>('#aiwSettingsBtn')!;
-  const settingsDrawer = host.querySelector<HTMLElement>('#aiwSettingsDrawer')!;
-  const closeSettingsBtn = host.querySelector<HTMLButtonElement>('#aiwCloseSettingsBtn')!;
+  const connBtn = host.querySelector<HTMLButtonElement>('#aiwConnBtn')!;
+  const connDrawer = host.querySelector<HTMLElement>('#aiwConnDrawer')!;
+  const connTitle = host.querySelector<HTMLElement>('#aiwConnTitle')!;
+  const closeConnBtn = host.querySelector<HTMLButtonElement>('#aiwCloseConnBtn')!;
+  const connRefreshModelsBtn = host.querySelector<HTMLButtonElement>('#aiwConnRefreshModelsBtn')!;
   const newChatBtn = host.querySelector<HTMLButtonElement>('#aiwNewChatBtn')!;
 
   // Agent elements
   const feedEl = host.querySelector<HTMLElement>('#agentFeed')!;
   const chatForm = host.querySelector<HTMLFormElement>('#agentChatForm')!;
-  const providerSelect = host.querySelector<HTMLSelectElement>('#agentProviderSelect')!;
-  const modelSelect = host.querySelector<HTMLSelectElement>('#agentModelSelect')!;
-  const customModelWrap = host.querySelector<HTMLElement>('#agentCustomModelWrap')!;
-  const modelInput = host.querySelector<HTMLInputElement>('#agentModelInput')!;
+  const modelTriggerBtn = host.querySelector<HTMLButtonElement>('#aiwModelTriggerBtn')!;
+  const modelTriggerTxt = host.querySelector<HTMLElement>('#aiwModelTriggerTxt')!;
+  const modelPopover = host.querySelector<HTMLElement>('#aiwModelPopover')!;
+  const popProvidersEl = host.querySelector<HTMLElement>('#aiwPopProviders')!;
+  const popSearchInput = host.querySelector<HTMLInputElement>('#aiwModelSearchInput')!;
+  const popRefreshBtn = host.querySelector<HTMLButtonElement>('#aiwPopRefreshBtn')!;
+  const popStatusText = host.querySelector<HTMLElement>('#aiwPopStatusText')!;
+  const popSourcePill = host.querySelector<HTMLElement>('#aiwPopSourcePill')!;
+  const popModelList = host.querySelector<HTMLElement>('#aiwPopModelList')!;
+  const customModelInput = host.querySelector<HTMLInputElement>('#aiwCustomModelInput')!;
+  const applyCustomModelBtn = host.querySelector<HTMLButtonElement>('#aiwApplyCustomModelBtn')!;
   const modeSelect = host.querySelector<HTMLSelectElement>('#agentModeSelect')!;
   const reasoningSelect = host.querySelector<HTMLSelectElement>('#agentReasoningSelect')!;
   const permSelect = host.querySelector<HTMLSelectElement>('#agentPermSelect')!;
@@ -679,10 +781,6 @@ export function initMcpPanel(
   const promptInput = host.querySelector<HTMLTextAreaElement>('#agentPromptInput')!;
   const runBtn = host.querySelector<HTMLButtonElement>('#agentRunBtn')!;
   const stopBtn = host.querySelector<HTMLButtonElement>('#agentStopBtn')!;
-  const providerPillBtn = host.querySelector<HTMLButtonElement>('#aiwProviderPillBtn')!;
-  const providerPillTxt = host.querySelector<HTMLElement>('#aiwProviderPillTxt')!;
-  const modeChip = host.querySelector<HTMLElement>('#aiwModeChip')!;
-  const reasonChip = host.querySelector<HTMLElement>('#aiwReasonChip')!;
   const permBanner = host.querySelector<HTMLElement>('#agentPermBanner')!;
   const permText = host.querySelector<HTMLElement>('#agentPermText')!;
   const permArgs = host.querySelector<HTMLElement>('#agentPermArgs')!;
@@ -717,46 +815,29 @@ export function initMcpPanel(
   const acpCfgApprovalSelect = host.querySelector<HTMLSelectElement>('#acpCfgApprovalSelect')!;
   const acpCfgProveSelect = host.querySelector<HTMLSelectElement>('#acpCfgProveSelect')!;
 
-  const getActiveModelValue = () =>
-    modelSelect.value === '__custom__' ? modelInput.value.trim() : modelSelect.value;
+  // Fallback popover positioning when CSS Anchor Positioning (`position-area`) is unavailable
+  modelPopover.addEventListener('beforetoggle', (e) => {
+    const toggleEv = e as ToggleEvent;
+    if (toggleEv.newState !== 'open') return;
+    if (!CSS.supports('position-area: block-start')) {
+      const rect = modelTriggerBtn.getBoundingClientRect();
+      const popW = Math.min(360, window.innerWidth - 24);
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - popW - 12));
+      modelPopover.style.position = 'fixed';
+      modelPopover.style.left = `${left}px`;
+      modelPopover.style.bottom = `${Math.max(12, window.innerHeight - rect.top + 6)}px`;
+      modelPopover.style.top = 'auto';
+      modelPopover.style.margin = '0';
+    }
+    requestAnimationFrame(() => popSearchInput.focus());
+  });
 
-  const populateAcpModelDropdown = () => {
-    const prev = acpCfgModelSelect.value;
-    acpCfgModelSelect.innerHTML = acpModelsCatalog
-      .map((m) => {
-        const val = m.modelId || m.value || '';
-        return `<option value="${escapeHtml(val)}">${escapeHtml(m.name || val)}</option>`;
-      })
-      .join('');
-    if (prev && [...acpCfgModelSelect.options].some((o) => o.value === prev)) {
-      acpCfgModelSelect.value = prev;
+  const closeModelPopover = () => {
+    try {
+      (modelPopover as HTMLElement & { hidePopover?: () => void }).hidePopover?.();
+    } catch {
+      // ignore if already closed
     }
-    acpStatModels.textContent = String(acpModelsCatalog.length);
-  };
-  populateAcpModelDropdown();
-
-  const populateAgentModelDropdown = (provId: string) => {
-    const meta =
-      providersCatalog.find((p) => p.provider === provId) ??
-      FALLBACK_PROVIDERS.find((p) => p.provider === provId);
-    let optionsHtml = '';
-    if (provId === 'acp_local' || provId === 'acp_remote') {
-      optionsHtml = acpModelsCatalog
-        .map((m) => {
-          const val = m.modelId || m.value || '';
-          return `<option value="${escapeHtml(val)}">${escapeHtml(m.name || val)}</option>`;
-        })
-        .join('');
-    } else {
-      const models = meta?.models?.length ? meta.models : [meta?.defaultModel || 'leanui-architect-v1'];
-      optionsHtml = models.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
-    }
-    optionsHtml += '<option value="__custom__">Custom model ID…</option>';
-    modelSelect.innerHTML = optionsHtml;
-    if (meta?.defaultModel && [...modelSelect.options].some((o) => o.value === meta.defaultModel)) {
-      modelSelect.value = meta.defaultModel;
-    }
-    customModelWrap.hidden = modelSelect.value !== '__custom__';
   };
 
   // Tab switching
@@ -770,130 +851,241 @@ export function initMcpPanel(
       p.hidden = p.dataset.pane !== tabId;
     });
     newChatBtn.hidden = tabId !== 'agent';
-    settingsBtn.hidden = tabId !== 'agent';
+    connBtn.hidden = tabId !== 'agent';
   };
   tabBtns.forEach((btn) => {
     btn.addEventListener('click', () => activateTab((btn.dataset.mcpTab as 'agent' | 'mcp' | 'acp') || 'agent'));
   });
 
-  // Settings drawer toggle
-  const setSettingsOpen = (open: boolean) => {
-    settingsDrawer.hidden = !open;
-    settingsBtn.classList.toggle('active', open);
-    settingsBtn.setAttribute('aria-expanded', String(open));
+  // Slim connection drawer toggle
+  const setConnOpen = (open: boolean) => {
+    connDrawer.hidden = !open;
+    connBtn.classList.toggle('active', open);
+    connBtn.setAttribute('aria-expanded', String(open));
   };
-  settingsBtn.addEventListener('click', () => setSettingsOpen(settingsDrawer.hidden));
-  providerPillBtn.addEventListener('click', () => setSettingsOpen(settingsDrawer.hidden));
-  closeSettingsBtn.addEventListener('click', () => setSettingsOpen(false));
+  connBtn.addEventListener('click', () => setConnOpen(connDrawer.hidden));
+  closeConnBtn.addEventListener('click', () => setConnOpen(false));
 
-  const updateComposerBadges = () => {
-    const provId = providerSelect.value;
-    const shortName = providerShortLabel(provId, providersCatalog);
-    const mod = getActiveModelValue();
-    const compactMod = mod.includes(':') ? mod.split(':')[1] : mod;
-    providerPillTxt.textContent =
-      compactMod && provId !== 'leanui_builtin' ? `${shortName} · ${compactMod}` : shortName;
-    const permShort =
-      permSelect.value === 'full_auto'
-        ? 'full-auto'
-        : permSelect.value === 'ask'
-          ? 'ask'
-          : permSelect.value === 'ask_destructive'
-            ? 'ask-del'
-            : permSelect.value === 'plan_only'
-              ? 'plan'
-              : permSelect.value === 'read_only'
-                ? 'RO'
-                : '';
-    modeChip.textContent = permShort && modeSelect.value !== permShort ? `${modeSelect.value}·${permShort}` : modeSelect.value;
-    const rVal = reasoningSelect.value;
-    reasonChip.textContent = rVal === 'off' ? 'no-think' : rVal === 'medium' ? 'med' : rVal;
+  const updateTriggerDisplay = () => {
+    const compactMod = activeModel.includes(':') ? activeModel.split(':')[1] : activeModel;
+    const provLbl = providerShortLabel(activeProvider);
+    modelTriggerTxt.textContent =
+      activeProvider === 'leanui_builtin' ? `${provLbl}` : `${provLbl} · ${compactMod}`;
+    modelTriggerBtn.title = `${provLbl} — ${activeModel} (click to switch provider & live models)`;
+
+    // Highlight gear subtly when API provider has no session key yet
+    const meta = providersCatalog.find((p) => p.provider === activeProvider);
+    const needsKey =
+      meta?.category === 'api' && !loadSessionSecret(`leanui_key_${activeProvider}`) && !loadSessionSecret(`leanui_base_${activeProvider}`);
+    connBtn.classList.toggle('needs-auth', Boolean(needsKey));
+    persistCurrentPrefs();
   };
 
-  // Render Welcome Empty State
-  const renderWelcome = () => {
-    hasConversation = false;
-    feedEl.innerHTML = `
-      <div class="aiw-welcome">
-        <div class="aiw-welcome-hero">
-          <div class="aiw-welcome-title">
-            <span>LeanUI Coding Agent</span>
-            <span class="aiw-mode-chip">41 MCP · ACP v1</span>
-          </div>
-          <div class="aiw-welcome-sub">
-            Build multi-project Solutions, wire Views &amp; ViewModels, craft ControlTemplates, and prove Lean 4 theorems with full model, reasoning, mode &amp; approval control across Built-In, Gemini/Codex/Claude APIs, Subscription CLIs &amp; ACP v1.
-          </div>
-        </div>
-        <div class="aiw-starter-grid">
-          ${STARTER_CARDS.map(
-            (s, i) => `
-              <button type="button" class="aiw-starter-card" data-starter-idx="${i}">
-                <span class="aiw-starter-head"><span>${s.icon}</span><span>${escapeHtml(s.title)}</span></span>
-                <span class="aiw-starter-desc">${escapeHtml(s.desc)}</span>
+  // =========================================================================
+  // LIVE MODEL DISCOVERY (`POST /agent/models`) ACROSS ALL PROVIDERS & ACP
+  // =========================================================================
+  const getModelsForProvider = (provId: string): DiscoveredModelEntry[] => {
+    const cached = discoveredModelsByProvider.get(provId);
+    if (cached?.models?.length) return cached.models;
+    if (provId === 'acp_local' || provId === 'acp_remote') return acpModelsCatalog;
+    const meta = providersCatalog.find((p) => p.provider === provId) ?? FALLBACK_PROVIDERS.find((p) => p.provider === provId);
+    return (meta?.models ?? []).map((m) => ({
+      id: m,
+      name: m,
+      provider: provId,
+      supportsReasoning: meta?.supportsReasoning,
+      description: meta?.description
+    }));
+  };
+
+  const renderModelPopoverList = () => {
+    const provId = activeProvider;
+    popProvidersEl.querySelectorAll<HTMLButtonElement>('[data-pop-prov]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.popProv === provId);
+    });
+
+    const disc = discoveredModelsByProvider.get(provId);
+    const models = getModelsForProvider(provId);
+    const q = popSearchInput.value.trim().toLowerCase();
+    const filtered = q
+      ? models.filter(
+          (m) =>
+            m.id.toLowerCase().includes(q) ||
+            m.name.toLowerCase().includes(q) ||
+            (m.description ?? '').toLowerCase().includes(q)
+        )
+      : models;
+
+    if (disc) {
+      const isLive = disc.source === 'live_api' || disc.source === 'live_acp';
+      popSourcePill.className = `aiw-source-pill ${isLive ? 'live' : ''}`;
+      popSourcePill.textContent =
+        disc.source === 'live_api'
+          ? '● Live API'
+          : disc.source === 'live_acp'
+            ? '● Live ACP'
+            : disc.source === 'cli_detected'
+              ? `● CLI ${disc.cliVersion?.split(' ')[0] || ''}`.trim()
+              : disc.source === 'builtin'
+                ? 'Built-In'
+                : 'Catalog';
+      popStatusText.textContent = disc.warning
+        ? disc.warning
+        : `${models.length} model${models.length === 1 ? '' : 's'} available`;
+    } else {
+      popSourcePill.className = 'aiw-source-pill';
+      popSourcePill.textContent = 'Catalog';
+      popStatusText.textContent = `${models.length} models · click ↻ to fetch live`;
+    }
+
+    popModelList.innerHTML = filtered.length
+      ? filtered
+          .map((m) => {
+            const isActive = m.id === activeModel;
+            return `
+              <button type="button" class="aiw-model-opt ${isActive ? 'active' : ''}" data-pick-model="${escapeHtml(m.id)}">
+                <span class="aiw-model-opt-main">
+                  <span class="aiw-model-opt-id">${escapeHtml(m.id)}</span>
+                  ${m.name && m.name !== m.id ? `<span class="aiw-model-opt-desc">${escapeHtml(m.name)}</span>` : ''}
+                </span>
+                <span class="aiw-model-opt-right">
+                  ${m.supportsReasoning ? '<span title="Supports reasoning / thinking">🧠</span>' : ''}
+                  ${isActive ? '<span>✓</span>' : ''}
+                </span>
               </button>
-            `
-          ).join('')}
-        </div>
-      </div>
-    `;
-    feedEl.querySelectorAll<HTMLButtonElement>('[data-starter-idx]').forEach((btn) => {
+            `;
+          })
+          .join('')
+      : '<div style="padding:10px;font-size:11px;color:var(--text-muted)">No models match search.</div>';
+
+    popModelList.querySelectorAll<HTMLButtonElement>('[data-pick-model]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const idx = Number(btn.dataset.starterIdx ?? -1);
-        if (STARTER_CARDS[idx]) {
-          promptInput.value = STARTER_CARDS[idx].prompt;
-          promptInput.focus();
+        if (btn.dataset.pickModel) {
+          activeModel = btn.dataset.pickModel;
+          updateTriggerDisplay();
+          renderModelPopoverList();
+          closeModelPopover();
         }
       });
     });
   };
-  renderWelcome();
-  newChatBtn.addEventListener('click', () => {
-    if (activeAbortCtrl) return;
-    renderWelcome();
-    showToast('Started a fresh agent thread');
-  });
 
-  // Render dynamic auth inputs for selected provider
-  const renderAuthBar = () => {
-    const provId = providerSelect.value;
-    const meta =
-      providersCatalog.find((p) => p.provider === provId) ??
-      FALLBACK_PROVIDERS.find((p) => p.provider === provId);
-    populateAgentModelDropdown(provId);
-    updateComposerBadges();
+  const populateAcpModelDropdown = () => {
+    const prev = acpCfgModelSelect.value;
+    acpCfgModelSelect.innerHTML = acpModelsCatalog
+      .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name || m.id)}</option>`)
+      .join('');
+    if (prev && [...acpCfgModelSelect.options].some((o) => o.value === prev)) {
+      acpCfgModelSelect.value = prev;
+    }
+    acpStatModels.textContent = String(acpModelsCatalog.length);
+  };
+  populateAcpModelDropdown();
+
+  const fetchLiveModelsFor = async (provId: string, opts?: { silent?: boolean; autoSelectDefault?: boolean }) => {
+    popStatusText.textContent = `Fetching current models for ${providerShortLabel(provId)}…`;
+    popRefreshBtn.disabled = true;
+    connRefreshModelsBtn.disabled = true;
+    try {
+      const payload: Record<string, unknown> = { provider: provId };
+      const apiKey = loadSessionSecret(`leanui_key_${provId}`);
+      const baseUrl = loadSessionSecret(`leanui_base_${provId}`);
+      if (apiKey) payload.apiKey = apiKey;
+      if (baseUrl) payload.baseUrl = baseUrl;
+
+      if (provId === 'acp_local') {
+        payload.acpCommand = loadSessionSecret('leanui_acp_cmd') || undefined;
+        const rawArgs = loadSessionSecret('leanui_acp_args');
+        if (rawArgs) payload.acpArgs = rawArgs.split(/\s+/).filter(Boolean);
+      } else if (provId === 'acp_remote') {
+        payload.acpRemoteUrl = loadSessionSecret('leanui_acp_url') || `${window.location.origin}/acp`;
+        const tok = loadSessionSecret('leanui_acp_token');
+        if (tok) payload.bearerToken = tok;
+      }
+
+      const resp = await fetch('/agent/models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = (await resp.json()) as ModelDiscoveryResponse;
+      discoveredModelsByProvider.set(provId, data);
+
+      if ((provId === 'acp_local' || provId === 'acp_remote') && data.models?.length) {
+        acpModelsCatalog = data.models;
+        populateAcpModelDropdown();
+      }
+      if (opts?.autoSelectDefault && data.models?.length && !data.models.some((m) => m.id === activeModel)) {
+        activeModel = data.models[0].id;
+      }
+      updateTriggerDisplay();
+      renderModelPopoverList();
+      if (!opts?.silent) {
+        showToast(
+          data.source === 'live_api' || data.source === 'live_acp'
+            ? `Fetched ${data.models.length} live models (${providerShortLabel(provId)})`
+            : `${data.models.length} models loaded (${data.source})`
+        );
+      }
+      return data;
+    } catch (err) {
+      if (!opts?.silent) {
+        showToast(`Model refresh failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      renderModelPopoverList();
+      return null;
+    } finally {
+      popRefreshBtn.disabled = false;
+      connRefreshModelsBtn.disabled = false;
+    }
+  };
+
+  // Render contextual Connection & Auth fields inside the slim ⚙ drawer
+  const renderConnectionDrawer = () => {
+    const provId = activeProvider;
+    const meta = providersCatalog.find((p) => p.provider === provId) ?? FALLBACK_PROVIDERS.find((p) => p.provider === provId);
+    connTitle.textContent = `${providerShortLabel(provId)} Connection`;
 
     if (!meta || meta.category === 'builtin') {
-      authBar.hidden = true;
-      authBar.innerHTML = '';
+      authBar.innerHTML = `<div class="aiw-auth-note">Offline deterministic LeanUI Architect — zero API keys required.</div>`;
       return;
     }
-
-    authBar.hidden = false;
     if (meta.category === 'api') {
       const savedKey = loadSessionSecret(`leanui_key_${provId}`);
       const savedBase = loadSessionSecret(`leanui_base_${provId}`);
       authBar.innerHTML = `
         <div class="aiw-settings-grid">
           <label class="aiw-field full">
-            <span>API Key (${escapeHtml(meta.envVarHint || 'Token')} — optional if set in env)</span>
-            <input type="password" id="agentApiKeyInput" class="input-ctrl mono" placeholder="Paste key or leave blank to use server ${escapeHtml(meta.envVarHint || 'env')}" value="${escapeHtml(savedKey)}" />
+            <span>API Key (${escapeHtml(meta.envVarHint || 'Token')})</span>
+            <input type="password" id="agentApiKeyInput" class="input-ctrl mono" placeholder="Paste key or leave blank to use server env" value="${escapeHtml(savedKey)}" />
           </label>
           <label class="aiw-field full">
-            <span>Custom Base URL (optional)</span>
+            <span>Base URL (optional — OpenRouter / Ollama / Proxy)</span>
             <input type="text" id="agentBaseUrlInput" class="input-ctrl mono" placeholder="Default provider endpoint" value="${escapeHtml(savedBase)}" />
           </label>
         </div>
       `;
-      authBar.querySelector<HTMLInputElement>('#agentApiKeyInput')?.addEventListener('input', (e) => {
-        saveSessionSecret(`leanui_key_${provId}`, (e.target as HTMLInputElement).value.trim());
+      const keyEl = authBar.querySelector<HTMLInputElement>('#agentApiKeyInput');
+      const baseEl = authBar.querySelector<HTMLInputElement>('#agentBaseUrlInput');
+      keyEl?.addEventListener('input', () => {
+        saveSessionSecret(`leanui_key_${provId}`, keyEl.value.trim());
+        updateTriggerDisplay();
       });
-      authBar.querySelector<HTMLInputElement>('#agentBaseUrlInput')?.addEventListener('input', (e) => {
-        saveSessionSecret(`leanui_base_${provId}`, (e.target as HTMLInputElement).value.trim());
+      keyEl?.addEventListener('change', () => {
+        if (keyEl.value.trim()) void fetchLiveModelsFor(provId, { silent: false });
+      });
+      baseEl?.addEventListener('input', () => {
+        saveSessionSecret(`leanui_base_${provId}`, baseEl.value.trim());
+        updateTriggerDisplay();
+      });
+      baseEl?.addEventListener('change', () => {
+        if (baseEl.value.trim()) void fetchLiveModelsFor(provId, { silent: false });
       });
     } else if (meta.category === 'subscription') {
       authBar.innerHTML = `
         <div class="aiw-auth-note">
-          <strong>Subscription CLI:</strong> Uses your local signed-in <code>${escapeHtml(meta.cliCommand || provId.replace('_sub', ''))}</code> CLI with selected model, reasoning &amp; approval flags, attaching LeanUI's 41-tool MCP server automatically.
+          Uses your local signed-in <code>${escapeHtml(meta.cliCommand || provId.replace('_sub', ''))}</code> CLI with LeanUI's 41-tool MCP server auto-attached.
         </div>
       `;
     } else if (provId === 'acp_local') {
@@ -906,7 +1098,7 @@ export function initMcpPanel(
             <input type="text" id="agentAcpCmdInput" class="input-ctrl mono" value="${escapeHtml(savedCmd)}" />
           </label>
           <label class="aiw-field">
-            <span>ACP STDIO Args</span>
+            <span>STDIO Args</span>
             <input type="text" id="agentAcpArgsInput" class="input-ctrl mono" value="${escapeHtml(savedArgs)}" />
           </label>
         </div>
@@ -941,25 +1133,132 @@ export function initMcpPanel(
     }
   };
 
-  providerSelect.addEventListener('change', renderAuthBar);
-  modelSelect.addEventListener('change', () => {
-    customModelWrap.hidden = modelSelect.value !== '__custom__';
-    if (modelSelect.value === '__custom__') modelInput.focus();
-    updateComposerBadges();
+  const selectProvider = (provId: string, opts?: { openConnIfNeeded?: boolean }) => {
+    activeProvider = provId;
+    const meta = providersCatalog.find((p) => p.provider === provId) ?? FALLBACK_PROVIDERS.find((p) => p.provider === provId);
+    const list = getModelsForProvider(provId);
+    if (!list.some((m) => m.id === activeModel)) {
+      activeModel = meta?.defaultModel || list[0]?.id || 'leanui-architect-v1';
+    }
+    renderConnectionDrawer();
+    updateTriggerDisplay();
+    renderModelPopoverList();
+    void fetchLiveModelsFor(provId, { silent: true, autoSelectDefault: false });
+    if (opts?.openConnIfNeeded && meta?.category === 'api' && !loadSessionSecret(`leanui_key_${provId}`)) {
+      setConnOpen(true);
+    }
+  };
+
+  // Wire Model Popover events
+  popProvidersEl.querySelectorAll<HTMLButtonElement>('[data-pop-prov]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.popProv) selectProvider(btn.dataset.popProv);
+    });
   });
-  modelInput.addEventListener('input', updateComposerBadges);
+  popSearchInput.addEventListener('input', renderModelPopoverList);
+  popRefreshBtn.addEventListener('click', () => void fetchLiveModelsFor(activeProvider, { silent: false }));
+  connRefreshModelsBtn.addEventListener('click', () => void fetchLiveModelsFor(activeProvider, { silent: false }));
+  applyCustomModelBtn.addEventListener('click', () => {
+    const custom = customModelInput.value.trim();
+    if (!custom) return;
+    activeModel = custom;
+    customModelInput.value = '';
+    updateTriggerDisplay();
+    renderModelPopoverList();
+    closeModelPopover();
+  });
+  customModelInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (e.isComposing || e.keyCode === 229) return;
+      applyCustomModelBtn.click();
+    }
+  });
+
+  // Wire inline Mode, Reasoning, Approval & toggles
   modeSelect.addEventListener('change', () => {
-    if (modeSelect.value === 'full') permSelect.value = 'full_auto';
-    else if (modeSelect.value === 'plan') permSelect.value = 'plan_only';
-    else if (modeSelect.value === 'read_only') permSelect.value = 'read_only';
-    updateComposerBadges();
+    activeMode = modeSelect.value;
+    if (activeMode === 'full') {
+      activeApproval = 'full_auto';
+      permSelect.value = 'full_auto';
+    } else if (activeMode === 'plan') {
+      activeApproval = 'plan_only';
+      permSelect.value = 'plan_only';
+    } else if (activeMode === 'read_only') {
+      activeApproval = 'read_only';
+      permSelect.value = 'read_only';
+    }
+    persistCurrentPrefs();
   });
-  reasoningSelect.addEventListener('change', updateComposerBadges);
-  permSelect.addEventListener('change', updateComposerBadges);
-  renderAuthBar();
+  reasoningSelect.addEventListener('change', () => {
+    activeReasoning = reasoningSelect.value;
+    persistCurrentPrefs();
+  });
+  permSelect.addEventListener('change', () => {
+    activeApproval = permSelect.value;
+    persistCurrentPrefs();
+  });
+  autoSyncChk.addEventListener('change', () => {
+    autoSync = autoSyncChk.checked;
+    persistCurrentPrefs();
+  });
+  autoProveChk.addEventListener('change', () => {
+    autoProve = autoProveChk.checked;
+    persistCurrentPrefs();
+  });
+
+  // Welcome State
+  const renderWelcome = () => {
+    hasConversation = false;
+    feedEl.innerHTML = `
+      <div class="aiw-welcome">
+        <div class="aiw-welcome-intro">
+          <div class="aiw-welcome-title">
+            <span>LeanUI Coding Agent</span>
+            <span class="aiw-mode-chip">41 MCP · ACP v1</span>
+          </div>
+          <div class="aiw-welcome-sub">
+            Switch providers, live models, reasoning effort, modes &amp; approvals directly in the bar below.
+          </div>
+        </div>
+        <div class="aiw-starter-grid">
+          ${STARTER_CARDS.map(
+            (s, i) => `
+              <button type="button" class="aiw-starter-card" data-starter-idx="${i}">
+                <span class="aiw-starter-body">
+                  <span class="aiw-starter-head"><span>${s.icon}</span><span>${escapeHtml(s.title)}</span></span>
+                  <span class="aiw-starter-desc">${escapeHtml(s.desc)}</span>
+                </span>
+                <span class="aiw-starter-arrow" aria-hidden="true">→</span>
+              </button>
+            `
+          ).join('')}
+        </div>
+      </div>
+    `;
+    feedEl.querySelectorAll<HTMLButtonElement>('[data-starter-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.starterIdx ?? -1);
+        if (STARTER_CARDS[idx]) {
+          promptInput.value = STARTER_CARDS[idx].prompt;
+          promptInput.focus();
+        }
+      });
+    });
+  };
+  renderWelcome();
+  newChatBtn.addEventListener('click', () => {
+    if (activeAbortCtrl) return;
+    renderWelcome();
+    showToast('Started a fresh agent thread');
+  });
+
+  renderConnectionDrawer();
+  updateTriggerDisplay();
+  renderModelPopoverList();
 
   // =========================================================================
-  // MCP 41-TOOL EXPLORER RENDERING
+  // MCP 41-TOOL EXPLORER
   // =========================================================================
   const selectMcpTool = (toolName: string, resetArgs = true) => {
     selectedMcpToolName = toolName;
@@ -995,9 +1294,6 @@ export function initMcpPanel(
 
   const renderMcpExplorer = () => {
     const q = toolFilter.value.trim().toLowerCase();
-    toolSelect.innerHTML = allMcpTools
-      .map((t) => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)}</option>`)
-      .join('');
 
     const counts = new Map<ToolCategory, number>();
     counts.set('All', allMcpTools.length);
@@ -1021,6 +1317,10 @@ export function initMcpPanel(
       const qOk = !q || t.name.toLowerCase().includes(q) || (t.description ?? '').toLowerCase().includes(q);
       return catOk && qOk;
     });
+
+    toolSelect.innerHTML = filtered
+      .map((t) => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)} — ${categorizeMcpTool(t.name)}</option>`)
+      .join('');
 
     toolListEl.innerHTML = filtered.length
       ? filtered
@@ -1107,7 +1407,6 @@ export function initMcpPanel(
       showToast(`Push failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   });
-
   host.querySelector('#mcpPullSlnBtn')?.addEventListener('click', async () => {
     try {
       await pullSolutionFromServer(false);
@@ -1116,26 +1415,20 @@ export function initMcpPanel(
       showToast(`Pull failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   });
-
   host.querySelector('#mcpPushBtn')?.addEventListener('click', async () => {
     try {
-      const res = await callLocalMcp('tools/call', {
-        name: 'set_workspace_graph',
-        arguments: { graph: toSpecGraph(state) }
-      });
+      const res = await callLocalMcp('tools/call', { name: 'set_workspace_graph', arguments: { graph: toSpecGraph(state) } });
       outputPre.textContent = JSON.stringify(res, null, 2);
       showToast(`Pushed graph '${state.appTitle}'`);
     } catch (err) {
       outputPre.textContent = `Error: ${err instanceof Error ? err.message : String(err)}`;
     }
   });
-
   host.querySelector('#mcpPullBtn')?.addEventListener('click', async () => {
     try {
-      const res = (await callLocalMcp('tools/call', {
-        name: 'get_workspace_graph',
-        arguments: {}
-      })) as { result?: { structuredContent?: { graph?: SpecGraph } } };
+      const res = (await callLocalMcp('tools/call', { name: 'get_workspace_graph', arguments: {} })) as {
+        result?: { structuredContent?: { graph?: SpecGraph } };
+      };
       const graph = res?.result?.structuredContent?.graph;
       if (graph && Array.isArray(graph.nodes)) {
         loadGraphFromMcp(graph);
@@ -1147,7 +1440,6 @@ export function initMcpPanel(
       outputPre.textContent = `Error: ${err instanceof Error ? err.message : String(err)}`;
     }
   });
-
   host.querySelector('#mcpCopyCfgBtn')?.addEventListener('click', () => {
     void navigator.clipboard?.writeText(stdioMcpSnippet);
     showToast('Copied MCP STDIO config JSON');
@@ -1178,13 +1470,19 @@ export function initMcpPanel(
   });
 
   // =========================================================================
-  // ACP HANDSHAKE & LIVE SESSION CONFIG MUTATION
+  // ACP HANDSHAKE & LIVE CONFIG SYNC
   // =========================================================================
   const syncAcpConfigControlsFromOptions = (opts?: AcpConfigOption[]) => {
     if (!Array.isArray(opts)) return;
     for (const o of opts) {
       if (o.id === 'model' && o.options?.length) {
-        acpModelsCatalog = o.options.map((x) => ({ modelId: x.value, name: x.name, description: x.description }));
+        acpModelsCatalog = o.options.map((x) => ({
+          id: x.value,
+          name: x.name,
+          provider: 'acp_remote',
+          description: x.description,
+          supportsReasoning: true
+        }));
         populateAcpModelDropdown();
         acpCfgModelSelect.value = o.currentValue;
       } else if (o.id === 'mode') {
@@ -1207,15 +1505,15 @@ export function initMcpPanel(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId: activeAcpHttpSessionId, configId, value })
       });
-      const json = (await resp.json()) as { ok?: boolean; result?: { configOptions?: AcpConfigOption[] }; error?: string };
+      const json = (await resp.json()) as { ok?: boolean; result?: { configOptions?: AcpConfigOption[] } };
       if (json.ok) {
         syncAcpConfigControlsFromOptions(json.result?.configOptions);
         handshakeOut.textContent = JSON.stringify(json.result, null, 2);
         handshakeSummary.className = 'aiw-handshake-result ok';
-        handshakeSummary.textContent = `✓ Live ACP session/set_config_option (${configId} = ${value}) applied to ${activeAcpHttpSessionId}`;
+        handshakeSummary.textContent = `✓ Live ACP ${configId} = ${value} (${activeAcpHttpSessionId})`;
       }
     } catch {
-      // ignore if offline
+      // ignore
     }
   };
 
@@ -1239,7 +1537,7 @@ export function initMcpPanel(
   const runAcpHandshake = async (transport: 'local_stdio' | 'remote_http') => {
     const label = transport === 'remote_http' ? 'Remote HTTP' : 'Local STDIO';
     handshakeSummary.className = 'aiw-handshake-result';
-    handshakeSummary.textContent = `Running ACP v1 ${label} handshake + configuring model/mode/reasoning/approval…`;
+    handshakeSummary.textContent = `Connecting ACP v1 ${label}…`;
     handshakeOut.textContent = 'Connecting…';
     try {
       const payload: Record<string, unknown> = {
@@ -1259,7 +1557,7 @@ export function initMcpPanel(
       const json = (await resp.json()) as {
         ok?: boolean;
         error?: string;
-        init?: { protocolVersion?: number; agentInfo?: { name?: string } };
+        init?: { protocolVersion?: number };
         session?: { sessionId?: string; configOptions?: AcpConfigOption[] };
       };
       handshakeOut.textContent = JSON.stringify(json, null, 2);
@@ -1272,11 +1570,11 @@ export function initMcpPanel(
         }
         syncAcpConfigControlsFromOptions(json.session?.configOptions);
         handshakeSummary.className = 'aiw-handshake-result ok';
-        handshakeSummary.textContent = `✓ ${label} · ACP v${json.init?.protocolVersion ?? 1} · ${acpCfgModeSelect.value} · ${acpCfgReasoningSelect.value} · ${acpCfgApprovalSelect.value} · ${json.session?.sessionId ?? 'ok'}`;
-        showToast(`ACP v${json.init?.protocolVersion ?? 1} ${label} configured & verified`);
+        handshakeSummary.textContent = `✓ ${label} · ACP v${json.init?.protocolVersion ?? 1} · ${acpCfgModeSelect.value} · ${acpCfgReasoningSelect.value} · ${acpCfgApprovalSelect.value}`;
+        showToast(`ACP v${json.init?.protocolVersion ?? 1} ${label} connected`);
       } else {
         handshakeSummary.className = 'aiw-handshake-result err';
-        handshakeSummary.textContent = `✕ ${label} Handshake failed: ${json.error || 'Unknown error'}`;
+        handshakeSummary.textContent = `✕ ${label} failed: ${json.error || 'Unknown error'}`;
         acpRawDetails.open = true;
       }
     } catch (err) {
@@ -1287,19 +1585,25 @@ export function initMcpPanel(
 
   host.querySelector('#acpTestLocalBtn')?.addEventListener('click', () => void runAcpHandshake('local_stdio'));
   host.querySelector('#acpTestRemoteBtn')?.addEventListener('click', () => void runAcpHandshake('remote_http'));
+  host.querySelector('#acpFetchModelsBtn')?.addEventListener('click', () => {
+    void fetchLiveModelsFor(activeAcpHttpSessionId ? 'acp_remote' : 'acp_local', { silent: false });
+  });
   host.querySelector('#acpApplyToChatBtn')?.addEventListener('click', () => {
-    providerSelect.value = activeAcpHttpSessionId ? 'acp_remote' : 'acp_local';
-    renderAuthBar();
-    if ([...modelSelect.options].some((o) => o.value === acpCfgModelSelect.value)) {
-      modelSelect.value = acpCfgModelSelect.value;
-    }
-    modeSelect.value = acpCfgModeSelect.value;
-    reasoningSelect.value = acpCfgReasoningSelect.value;
-    permSelect.value = acpCfgApprovalSelect.value;
-    autoProveChk.checked = acpCfgProveSelect.value === 'true';
-    updateComposerBadges();
+    activeProvider = activeAcpHttpSessionId ? 'acp_remote' : 'acp_local';
+    activeModel = acpCfgModelSelect.value;
+    activeMode = acpCfgModeSelect.value;
+    activeReasoning = acpCfgReasoningSelect.value;
+    activeApproval = acpCfgApprovalSelect.value;
+    autoProve = acpCfgProveSelect.value === 'true';
+    modeSelect.value = activeMode;
+    reasoningSelect.value = activeReasoning;
+    permSelect.value = activeApproval;
+    autoProveChk.checked = autoProve;
+    renderConnectionDrawer();
+    updateTriggerDisplay();
+    renderModelPopoverList();
     activateTab('agent');
-    showToast(`Switched Agent chat to ACP (${acpCfgModeSelect.value} · ${acpCfgReasoningSelect.value})`);
+    showToast(`Switched Agent chat to ACP (${activeMode} · ${activeReasoning})`);
   });
   host.querySelector('#acpRescanBtn')?.addEventListener('click', () => {
     void probeBackends();
@@ -1307,7 +1611,7 @@ export function initMcpPanel(
   });
 
   // =========================================================================
-  // PERMISSION APPROVAL HANDLERS (Allow Once / Allow Session / Deny)
+  // PERMISSION APPROVAL HANDLERS
   // =========================================================================
   const resolvePermission = async (decision: 'allow_once' | 'allow_session' | 'deny') => {
     if (!pendingPermissionRequestId) return;
@@ -1339,15 +1643,16 @@ export function initMcpPanel(
       feedEl.innerHTML = '';
       hasConversation = true;
     }
-    setSettingsOpen(false);
+    setConnOpen(false);
+    closeModelPopover();
     promptInput.value = '';
     runBtn.disabled = true;
     stopBtn.hidden = false;
     permBanner.hidden = true;
 
-    const provId = providerSelect.value;
-    const provLabel = providerShortLabel(provId, providersCatalog);
-    const modelVal = getActiveModelValue();
+    const provId = activeProvider;
+    const provLabel = providerShortLabel(provId);
+    const modelVal = activeModel;
 
     const turnEl = document.createElement('div');
     turnEl.className = 'aiw-turn';
@@ -1370,7 +1675,7 @@ export function initMcpPanel(
           <div class="aiw-disclosure-body" data-role="tools-body"></div>
         </details>
         <details class="aiw-disclosure" hidden data-role="thought">
-          <summary><span>Reasoning trace (${escapeHtml(reasoningSelect.value)})</span><span>▾</span></summary>
+          <summary><span>Reasoning trace (${escapeHtml(activeReasoning)})</span><span>▾</span></summary>
           <div class="aiw-disclosure-body" data-role="thought-body" style="font-size:11px;color:var(--text-secondary)"></div>
         </details>
         <div class="aiw-sync-banner" hidden data-role="sync"></div>
@@ -1434,37 +1739,32 @@ export function initMcpPanel(
     };
 
     try {
-      if (autoSyncChk.checked) {
-        await pushSolutionToServer(true);
-      }
+      if (autoSync) await pushSolutionToServer(true);
 
       const config: Record<string, unknown> = {
         provider: provId,
         model: modelVal || undefined,
         ...(provId === 'acp_local' || provId === 'acp_remote' ? { acpModelId: modelVal || undefined } : {}),
-        mode: modeSelect.value,
-        permissionMode: permSelect.value,
-        reasoningEffort: reasoningSelect.value,
-        autoProveLean: autoProveChk.checked,
+        mode: activeMode,
+        permissionMode: activeApproval,
+        reasoningEffort: activeReasoning,
+        autoProveLean: autoProve,
         mcpEndpointUrl: `${window.location.origin}/mcp`
       };
 
-      const apiKeyEl = authBar.querySelector<HTMLInputElement>('#agentApiKeyInput');
-      const baseUrlEl = authBar.querySelector<HTMLInputElement>('#agentBaseUrlInput');
-      if (apiKeyEl?.value.trim()) config.apiKey = apiKeyEl.value.trim();
-      if (baseUrlEl?.value.trim()) config.baseUrl = baseUrlEl.value.trim();
+      const apiKey = loadSessionSecret(`leanui_key_${provId}`);
+      const baseUrl = loadSessionSecret(`leanui_base_${provId}`);
+      if (apiKey) config.apiKey = apiKey;
+      if (baseUrl) config.baseUrl = baseUrl;
 
       if (provId === 'acp_local') {
-        const cmd = authBar.querySelector<HTMLInputElement>('#agentAcpCmdInput')?.value.trim() || 'node';
+        config.acpCommand = loadSessionSecret('leanui_acp_cmd') || 'node';
         const argsStr =
-          authBar.querySelector<HTMLInputElement>('#agentAcpArgsInput')?.value.trim() ||
-          'packages/agent-harness/dist/acp-stdio.js --lean-project lean';
-        config.acpCommand = cmd;
+          loadSessionSecret('leanui_acp_args') || 'packages/agent-harness/dist/acp-stdio.js --lean-project lean';
         config.acpArgs = argsStr.split(/\s+/).filter(Boolean);
       } else if (provId === 'acp_remote') {
-        config.acpRemoteUrl =
-          authBar.querySelector<HTMLInputElement>('#agentAcpUrlInput')?.value.trim() || `${window.location.origin}/acp`;
-        const tok = authBar.querySelector<HTMLInputElement>('#agentAcpTokenInput')?.value.trim();
+        config.acpRemoteUrl = loadSessionSecret('leanui_acp_url') || `${window.location.origin}/acp`;
+        const tok = loadSessionSecret('leanui_acp_token');
         if (tok) config.bearerToken = tok;
       }
 
@@ -1475,9 +1775,7 @@ export function initMcpPanel(
         body: JSON.stringify({ prompt, config }),
         signal: activeAbortCtrl.signal
       });
-      if (!resp.ok || !resp.body) {
-        throw new Error(`Agent endpoint returned HTTP ${resp.status}`);
-      }
+      if (!resp.ok || !resp.body) throw new Error(`Agent endpoint returned HTTP ${resp.status}`);
 
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
@@ -1521,12 +1819,7 @@ export function initMcpPanel(
             thoughtDetails.hidden = false;
             thoughtBody.textContent = thoughts.join('\n');
           } else if (evt.type === 'tool_call' && evt.call) {
-            toolRecords.push({
-              id: evt.call.id,
-              name: evt.call.name,
-              status: 'running',
-              args: evt.call.args || {}
-            });
+            toolRecords.push({ id: evt.call.id, name: evt.call.name, status: 'running', args: evt.call.args || {} });
             renderToolsBox();
           } else if (evt.type === 'tool_result' && evt.call) {
             const match = toolRecords.find((t) => t.id === evt.call.id) ?? toolRecords[toolRecords.length - 1];
@@ -1566,12 +1859,12 @@ export function initMcpPanel(
         }
       }
 
-      if (shouldPullSolution && autoSyncChk.checked) {
+      if (shouldPullSolution && autoSync) {
         const pulled = await pullSolutionFromServer(true);
         if (pulled) {
           syncBanner.hidden = false;
           const modTotal = pulled.projects.reduce((s, p) => s + p.modules.length, 0);
-          syncBanner.innerHTML = `<span>✓ Synced '${escapeHtml(pulled.name)}' into Studio (${pulled.projects.length} proj · ${modTotal} mod)</span>`;
+          syncBanner.innerHTML = `<span>✓ Synced '${escapeHtml(pulled.name)}' (${pulled.projects.length} proj · ${modTotal} mod)</span>`;
           showToast(`Agent synced '${pulled.name}' into Studio`);
         }
       }
@@ -1655,11 +1948,17 @@ export function initMcpPanel(
           providersCatalog = aInfo.providers;
         }
         if (Array.isArray(aInfo.acpModels) && aInfo.acpModels.length) {
-          acpModelsCatalog = aInfo.acpModels;
+          acpModelsCatalog = aInfo.acpModels.map((m) => ({
+            id: m.modelId || m.value || '',
+            name: m.name,
+            provider: 'acp_remote',
+            description: m.description,
+            supportsReasoning: true
+          }));
           populateAcpModelDropdown();
         }
-        populateAgentModelDropdown(providerSelect.value);
-        updateComposerBadges();
+        renderModelPopoverList();
+        updateTriggerDisplay();
 
         if (Array.isArray(aInfo.detectedAgents)) {
           detectedList.innerHTML = aInfo.detectedAgents
@@ -1678,8 +1977,7 @@ export function initMcpPanel(
                     </div>
                   </div>
                   <div class="aiw-agent-card-acts">
-                    <span class="aiw-mode-chip">${a.acpCapable ? 'ACP' : 'MCP'}</span>
-                    <button type="button" class="aiw-icon-btn" data-use-provider="${escapeHtml(a.provider)}">Use →</button>
+                    <button type="button" class="aiw-icon-btn" data-use-provider="${escapeHtml(a.provider)}">Chat →</button>
                   </div>
                 </div>
               `
@@ -1687,11 +1985,10 @@ export function initMcpPanel(
             .join('');
           detectedList.querySelectorAll<HTMLButtonElement>('[data-use-provider]').forEach((b) => {
             b.addEventListener('click', () => {
-              providerSelect.value = b.dataset.useProvider || 'leanui_builtin';
-              renderAuthBar();
+              const prov = b.dataset.useProvider || 'leanui_builtin';
+              selectProvider(prov, { openConnIfNeeded: false });
               activateTab('agent');
-              setSettingsOpen(true);
-              showToast(`Selected '${providerShortLabel(providerSelect.value, providersCatalog)}'`);
+              showToast(`Switched to ${providerShortLabel(prov)}`);
             });
           });
         }
@@ -1704,6 +2001,8 @@ export function initMcpPanel(
           allMcpTools = listRes.result.tools;
           renderMcpExplorer();
         }
+        // Automatically refresh live models for the active provider on boot
+        void fetchLiveModelsFor(activeProvider, { silent: true });
       } else {
         statusPill.className = 'aiw-status-badge';
         statusText.textContent = 'Offline';

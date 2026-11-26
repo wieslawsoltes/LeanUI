@@ -11,6 +11,7 @@ import {
   LeanUIAcpAgent,
   PROVIDER_CATALOG,
   detectLocalCodingAgents,
+  fetchProviderModels,
   startHttpAcpServer
 } from '../dist/index.js';
 
@@ -502,5 +503,91 @@ test('ACP v1 full model catalog, reasoning_effort, all 7 modes (including full) 
     assert.deepEqual(claudeThoughts, ['Claude reasoning']);
   } finally {
     await mockSrv.close();
+  }
+});
+
+test('Live model discovery (POST /agent/models & fetchProviderModels) works across Gemini, OpenAI/Codex, Claude, Built-In & ACP v1', async () => {
+  // 1. Mock live /models endpoints for Gemini, OpenAI/Codex & Claude
+  const mockModelsSrv = await startMockHttpServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url.startsWith('/models?key=')) {
+      res.end(
+        JSON.stringify({
+          models: [
+            { name: 'models/gemini-3-pro-preview', displayName: 'Gemini 3 Pro Preview', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemini-2.5-pro', displayName: 'Gemini 2.5 Pro', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/text-embedding-004', displayName: 'Embedding', supportedGenerationMethods: ['embedContent'] }
+          ]
+        })
+      );
+    } else if (req.url === '/models' && req.headers.authorization === 'Bearer test-oai') {
+      res.end(
+        JSON.stringify({
+          data: [
+            { id: 'gpt-5-codex', owned_by: 'openai' },
+            { id: 'o4-mini', owned_by: 'openai' },
+            { id: 'text-embedding-3-large', owned_by: 'openai' }
+          ]
+        })
+      );
+    } else if (req.url.startsWith('/models?limit=') && req.headers['x-api-key'] === 'test-claude') {
+      res.end(
+        JSON.stringify({
+          data: [
+            { id: 'claude-opus-4-1', display_name: 'Claude Opus 4.1' },
+            { id: 'claude-sonnet-4-5', display_name: 'Claude Sonnet 4.5' }
+          ]
+        })
+      );
+    } else {
+      res.statusCode = 404;
+      res.end('{}');
+    }
+  });
+
+  const acpSrv = startHttpAcpServer(0, { leanProjectDir: LEAN_PROJECT_DIR });
+  await new Promise((r) => (acpSrv.listening ? r() : acpSrv.once('listening', r)));
+  const port = acpSrv.address().port;
+
+  try {
+    const gem = await fetchProviderModels({ provider: 'gemini', apiKey: 'test-gem', baseUrl: mockModelsSrv.baseUrl });
+    assert.equal(gem.source, 'live_api');
+    assert.equal(gem.models.length, 2, 'Should filter out embedding models');
+    assert.equal(gem.models[0].id, 'gemini-3-pro-preview');
+
+    const oai = await fetchProviderModels({ provider: 'openai_codex', apiKey: 'test-oai', baseUrl: mockModelsSrv.baseUrl });
+    assert.equal(oai.source, 'live_api');
+    assert.equal(oai.models.length, 2, 'Should filter out embedding models');
+    assert.equal(oai.models[0].id, 'gpt-5-codex');
+
+    const cla = await fetchProviderModels({ provider: 'claude', apiKey: 'test-claude', baseUrl: mockModelsSrv.baseUrl });
+    assert.equal(cla.source, 'live_api');
+    assert.equal(cla.models.length, 2);
+    assert.equal(cla.models[0].id, 'claude-opus-4-1');
+
+    // 2. Live ACP model discovery via POST /agent/models (both remote_http & local_stdio)
+    const acpRemoteRes = await fetch(`http://127.0.0.1:${port}/agent/models`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'acp_remote', acpRemoteUrl: `http://127.0.0.1:${port}/acp` })
+    });
+    assert.equal(acpRemoteRes.status, 200);
+    const acpRemoteData = await acpRemoteRes.json();
+    assert.equal(acpRemoteData.source, 'live_acp');
+    assert.ok(acpRemoteData.models.length >= 20);
+    assert.equal(acpRemoteData.modes.length, 7);
+
+    const acpLocalRes = await fetch(`http://127.0.0.1:${port}/agent/models`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'acp_local' })
+    });
+    assert.equal(acpLocalRes.status, 200);
+    const acpLocalData = await acpLocalRes.json();
+    assert.equal(acpLocalData.source, 'live_acp');
+    assert.ok(acpLocalData.models.length >= 20);
+  } finally {
+    await mockModelsSrv.close();
+    await new Promise((r) => acpSrv.close(() => r()));
   }
 });
