@@ -1,7 +1,7 @@
 import { uid } from '@leanui/core';
 import type { LeanUIMcpServer } from '@leanui/mcp-server';
 import { AgentHarnessEngine } from './harness.js';
-import { PROVIDER_CATALOG } from './providers.js';
+import { getLiveProviderCatalog, PROVIDER_CATALOG } from './providers.js';
 import {
   ACP_PROTOCOL_VERSION,
   type AcpConfigOption,
@@ -54,7 +54,8 @@ export const ACP_APPROVAL_OPTIONS: Array<{ value: AgentPermissionMode; name: str
 export function getAllAcpModels(): AcpModelInfo[] {
   const out: AcpModelInfo[] = [];
   const seen = new Set<string>();
-  for (const c of PROVIDER_CATALOG) {
+  const catalog = getLiveProviderCatalog();
+  for (const c of catalog) {
     if (c.category === 'acp') continue;
     for (const m of c.models) {
       const modelId = `${c.provider}:${m}`;

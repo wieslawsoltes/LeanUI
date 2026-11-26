@@ -12,6 +12,7 @@ import {
   PROVIDER_CATALOG,
   detectLocalCodingAgents,
   fetchProviderModels,
+  getLiveProviderCatalog,
   startHttpAcpServer
 } from '../dist/index.js';
 
@@ -586,6 +587,14 @@ test('Live model discovery (POST /agent/models & fetchProviderModels) works acro
     const acpLocalData = await acpLocalRes.json();
     assert.equal(acpLocalData.source, 'live_acp');
     assert.ok(acpLocalData.models.length >= 20);
+
+    // 3. Local CLI live provider catalog hydration (codex, claude, gemini)
+    const liveCat = getLiveProviderCatalog();
+    assert.equal(liveCat.length, 9);
+    for (const pid of ['codex_sub', 'claude_code_sub', 'gemini_cli_sub']) {
+      const p = liveCat.find((x) => x.provider === pid);
+      assert.ok(p && p.models.length >= 3, `Expected current models for ${pid}`);
+    }
   } finally {
     await mockModelsSrv.close();
     await new Promise((r) => acpSrv.close(() => r()));

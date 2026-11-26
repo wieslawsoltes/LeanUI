@@ -56,6 +56,8 @@ interface DetectedCliAgent {
   command: string;
   installed: boolean;
   version?: string;
+  authenticated?: boolean;
+  authStatus?: string;
   acpCapable: boolean;
   authHint: string;
 }
@@ -66,7 +68,9 @@ interface DiscoveredModelEntry {
   provider: string;
   description?: string;
   supportsReasoning?: boolean;
+  reasoningEfforts?: string[];
   contextWindow?: number;
+  isDefault?: boolean;
 }
 
 interface ModelDiscoveryResponse {
@@ -316,14 +320,14 @@ const APPROVAL_META: Array<{ value: string; label: string; short: string }> = [
 
 const FALLBACK_PROVIDERS: ProviderCatalogEntry[] = [
   { provider: 'leanui_builtin', label: 'Built-In Architect', authMode: 'none', category: 'builtin', defaultModel: 'leanui-architect-v1', models: ['leanui-architect-v1', 'leanui-verifier-v1'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Deterministic offline LeanUI architect using all 41 MCP tools.' },
-  { provider: 'gemini', label: 'Google Gemini API', authMode: 'api_key', category: 'api', defaultModel: 'gemini-2.5-pro', models: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-pro-preview', 'gemini-2.0-flash'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Native Gemini function-calling with thinkingBudget.', envVarHint: 'GEMINI_API_KEY' },
-  { provider: 'openai_codex', label: 'OpenAI / Codex API', authMode: 'api_key', category: 'api', defaultModel: 'gpt-5-codex', models: ['gpt-5-codex', 'gpt-5', 'gpt-5-mini', 'o3', 'o4-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o'], supportsReasoning: true, defaultReasoning: 'medium', description: 'OpenAI/Codex function-calling with reasoning_effort.', envVarHint: 'OPENAI_API_KEY' },
-  { provider: 'claude', label: 'Anthropic Claude API', authMode: 'api_key', category: 'api', defaultModel: 'claude-sonnet-4-5', models: ['claude-opus-4-1', 'claude-sonnet-4-5', 'claude-sonnet-4-20250514', 'claude-opus-4-20250514', 'claude-3-7-sonnet-latest', 'claude-3-5-haiku-latest'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Anthropic Messages API with Extended Thinking.', envVarHint: 'ANTHROPIC_API_KEY' },
-  { provider: 'claude_code_sub', label: 'Claude Code CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'sonnet', models: ['claude-code-subscription', 'opus', 'sonnet', 'haiku', 'claude-opus-4-1', 'claude-sonnet-4-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local Claude Code CLI subscription.', cliCommand: 'claude' },
-  { provider: 'codex_sub', label: 'OpenAI Codex CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'gpt-5-codex', models: ['codex-subscription', 'gpt-5-codex', 'gpt-5', 'o3', 'o4-mini'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local OpenAI Codex CLI subscription.', cliCommand: 'codex' },
-  { provider: 'gemini_cli_sub', label: 'Gemini CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'gemini-2.5-pro', models: ['gemini-cli-subscription', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3-pro-preview'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local Gemini CLI subscription.', cliCommand: 'gemini' },
-  { provider: 'acp_local', label: 'Local ACP (STDIO)', authMode: 'none', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'gemini:gemini-2.5-pro', 'openai_codex:gpt-5-codex', 'claude:claude-sonnet-4-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local ACP v1 STDIO agent.' },
-  { provider: 'acp_remote', label: 'Remote ACP (HTTP)', authMode: 'bearer', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'gemini:gemini-2.5-pro', 'openai_codex:gpt-5-codex', 'claude:claude-sonnet-4-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Remote ACP v1 HTTP + Bearer agent.' }
+  { provider: 'gemini', label: 'Google Gemini API', authMode: 'api_key', category: 'api', defaultModel: 'gemini-3.5-flash', models: ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-pro'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Native Gemini function-calling with thinkingBudget.', envVarHint: 'GEMINI_API_KEY' },
+  { provider: 'openai_codex', label: 'OpenAI / Codex API', authMode: 'api_key', category: 'api', defaultModel: 'gpt-6.2-sol', models: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6.1-sol'], supportsReasoning: true, defaultReasoning: 'medium', description: 'OpenAI/Codex function-calling with reasoning_effort.', envVarHint: 'OPENAI_API_KEY' },
+  { provider: 'claude', label: 'Anthropic Claude API', authMode: 'api_key', category: 'api', defaultModel: 'claude-sonnet-5-5', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Anthropic Messages API with Extended Thinking.', envVarHint: 'ANTHROPIC_API_KEY' },
+  { provider: 'claude_code_sub', label: 'Claude Code CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'claude-sonnet-5-5', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5', 'sonnet', 'opus', 'haiku'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local Claude Code CLI subscription.', cliCommand: 'claude' },
+  { provider: 'codex_sub', label: 'OpenAI Codex CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'gpt-6.2-sol', models: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6.1-sol'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local OpenAI Codex CLI subscription.', cliCommand: 'codex' },
+  { provider: 'gemini_cli_sub', label: 'Gemini CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'auto', models: ['auto', 'gemini-3.5-flash', 'gemini-2.5-pro', 'gemini-3.1-flash-lite'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local Gemini CLI subscription.', cliCommand: 'gemini' },
+  { provider: 'acp_local', label: 'Local ACP (STDIO)', authMode: 'none', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'codex_sub:gpt-6.2-sol', 'claude_code_sub:claude-opus-5-5', 'gemini_cli_sub:gemini-3.5-flash'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local ACP v1 STDIO agent.' },
+  { provider: 'acp_remote', label: 'Remote ACP (HTTP)', authMode: 'bearer', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'codex_sub:gpt-6.2-sol', 'claude_code_sub:claude-opus-5-5', 'gemini_cli_sub:gemini-3.5-flash'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Remote ACP v1 HTTP + Bearer agent.' }
 ];
 
 let mcpRpcId = 100;
@@ -1049,13 +1053,22 @@ export function initMcpPanel(
           .map((m, i) => {
             const isActive = m.id === activeModel;
             const isKbd = i === popoverFocusIdx;
+            const ctxBadge =
+              typeof m.contextWindow === 'number' && m.contextWindow > 0
+                ? m.contextWindow >= 1_000_000
+                  ? `${Math.round(m.contextWindow / 100_000) / 10}M`
+                  : `${Math.round(m.contextWindow / 1000)}k`
+                : '';
+            const subLine =
+              m.name && m.name !== m.id ? m.name : m.description ? m.description.slice(0, 64) : '';
             return `
               <button type="button" class="aiw-model-opt ${isActive ? 'active' : ''} ${isKbd ? 'kbd-focus' : ''}" data-pick-model="${escapeHtml(m.id)}">
                 <span class="aiw-model-opt-main">
                   <span class="aiw-model-opt-id">${escapeHtml(m.id)}</span>
-                  ${m.name && m.name !== m.id ? `<span class="aiw-model-opt-desc">${escapeHtml(m.name)}</span>` : ''}
+                  ${subLine ? `<span class="aiw-model-opt-desc">${escapeHtml(subLine)}</span>` : ''}
                 </span>
                 <span class="aiw-model-opt-right">
+                  ${ctxBadge ? `<span style="font-size:9px;opacity:0.75">${ctxBadge}</span>` : ''}
                   ${m.supportsReasoning ? '<span title="Supports reasoning / thinking">🧠</span>' : ''}
                   ${isActive ? '<span>✓</span>' : ''}
                 </span>
@@ -1114,12 +1127,15 @@ export function initMcpPanel(
   };
   populateAcpModelDropdown();
 
-  const fetchLiveModelsFor = async (provId: string, opts?: { silent?: boolean; autoSelectDefault?: boolean }) => {
+  const fetchLiveModelsFor = async (
+    provId: string,
+    opts?: { silent?: boolean; autoSelectDefault?: boolean; forceRefresh?: boolean }
+  ) => {
     popStatusText.textContent = `Fetching current models for ${providerShortLabel(provId)}…`;
     popRefreshBtn.disabled = true;
     connRefreshModelsBtn.disabled = true;
     try {
-      const payload: Record<string, unknown> = { provider: provId };
+      const payload: Record<string, unknown> = { provider: provId, ...(opts?.forceRefresh ? { forceRefresh: true } : {}) };
       const apiKey = loadSessionSecret(`leanui_key_${provId}`);
       const baseUrl = loadSessionSecret(`leanui_base_${provId}`);
       if (apiKey) payload.apiKey = apiKey;
@@ -1294,8 +1310,8 @@ export function initMcpPanel(
     popoverFocusIdx = -1;
     renderModelPopoverList();
   });
-  popRefreshBtn.addEventListener('click', () => void fetchLiveModelsFor(activeProvider, { silent: false }));
-  connRefreshModelsBtn.addEventListener('click', () => void fetchLiveModelsFor(activeProvider, { silent: false }));
+  popRefreshBtn.addEventListener('click', () => void fetchLiveModelsFor(activeProvider, { silent: false, forceRefresh: true }));
+  connRefreshModelsBtn.addEventListener('click', () => void fetchLiveModelsFor(activeProvider, { silent: false, forceRefresh: true }));
   applyCustomModelBtn.addEventListener('click', () => {
     const custom = customModelInput.value.trim();
     if (!custom) return;
@@ -2197,21 +2213,33 @@ export function initMcpPanel(
             syncBanner.hidden = false;
             syncBanner.innerHTML = `<span>✓ Verified '${escapeHtml(evt.solutionName)}' · ${evt.moduleCount} modules · ${evt.errorCount} err</span>`;
           } else if (evt.type === 'message_delta' && evt.text) {
-            messageBuf += (messageBuf ? '\n' : '') + evt.text;
+            messageBuf += evt.text;
             proseEl.innerHTML = renderSimpleMarkdown(messageBuf);
           } else if (evt.type === 'error') {
             cardEl.classList.add('is-error');
+            runPill.className = 'aiw-run-pill error';
+            runPill.innerHTML = '<span>✕ Error</span>';
             errorEl.hidden = false;
             errorEl.textContent = evt.message || 'Agent run failed';
           } else if (evt.type === 'completed') {
-            if (evt.toolCalls.length > 0) shouldPullSolution = true;
-            if (!messageBuf && evt.summary) {
-              messageBuf = evt.summary;
-              proseEl.innerHTML = renderSimpleMarkdown(messageBuf);
-            }
             const elapsed = Math.round(performance.now() - t0);
-            runPill.className = 'aiw-run-pill done';
-            runPill.innerHTML = `<span>✓ ${toolRecords.length} tools · ${elapsed}ms</span>`;
+            if (evt.stopReason === 'error') {
+              cardEl.classList.add('is-error');
+              runPill.className = 'aiw-run-pill error';
+              runPill.innerHTML = `<span>✕ Error · ${elapsed}ms</span>`;
+              if (errorEl.hidden && evt.summary) {
+                errorEl.hidden = false;
+                errorEl.textContent = evt.summary;
+              }
+            } else {
+              if (evt.toolCalls.length > 0) shouldPullSolution = true;
+              if (!messageBuf && evt.summary) {
+                messageBuf = evt.summary;
+                proseEl.innerHTML = renderSimpleMarkdown(messageBuf);
+              }
+              runPill.className = 'aiw-run-pill done';
+              runPill.innerHTML = `<span>✓ ${toolRecords.length} tools · ${elapsed}ms</span>`;
+            }
           }
           feedEl.scrollTop = feedEl.scrollHeight;
         }
@@ -2306,6 +2334,11 @@ export function initMcpPanel(
         acpStatProto.textContent = `ACP v${acpVer}`;
         if (Array.isArray(aInfo.providers) && aInfo.providers.length) {
           providersCatalog = aInfo.providers;
+          // Auto-migrate stale persisted model IDs if they no longer exist in the live discovered catalog
+          const activeMeta = providersCatalog.find((p) => p.provider === activeProvider);
+          if (activeMeta && activeMeta.models.length > 0 && !activeMeta.models.includes(activeModel)) {
+            activeModel = activeMeta.defaultModel || activeMeta.models[0];
+          }
         }
         if (Array.isArray(aInfo.acpModels) && aInfo.acpModels.length) {
           acpModelsCatalog = aInfo.acpModels.map((m) => ({
@@ -2322,26 +2355,33 @@ export function initMcpPanel(
 
         if (Array.isArray(aInfo.detectedAgents)) {
           detectedList.innerHTML = aInfo.detectedAgents
-            .map(
-              (a) => `
+            .map((a) => {
+              const isReady = a.installed && a.authenticated !== false;
+              const statusTxt = !a.installed
+                ? 'not installed'
+                : a.authStatus
+                  ? `${a.version || 'installed'} · ${a.authStatus}`
+                  : a.version || 'installed';
+              const dotClass = !a.installed ? 'off' : isReady ? 'on' : 'warn';
+              return `
                 <div class="aiw-agent-card">
                   <div class="aiw-agent-card-info">
                     <div class="aiw-agent-card-top">
-                      <span class="aiw-dot ${a.installed ? 'on' : 'off'}" title="${a.installed ? 'Installed' : 'Not found in PATH'}"></span>
+                      <span class="aiw-dot ${dotClass}" title="${escapeHtml(statusTxt)}"></span>
                       <span class="aiw-agent-card-name" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</span>
                     </div>
                     <div class="aiw-agent-card-sub">
                       <code>${escapeHtml(a.command)}</code>
                       <span>·</span>
-                      <span class="aiw-agent-card-ver" title="${escapeHtml(a.version || a.authHint)}">${escapeHtml(a.installed ? a.version || 'installed' : 'not installed')}</span>
+                      <span class="aiw-agent-card-ver" title="${escapeHtml(statusTxt)}">${escapeHtml(statusTxt)}</span>
                     </div>
                   </div>
                   <div class="aiw-agent-card-acts">
                     <button type="button" class="aiw-icon-btn" data-use-provider="${escapeHtml(a.provider)}">Chat →</button>
                   </div>
                 </div>
-              `
-            )
+              `;
+            })
             .join('');
           detectedList.querySelectorAll<HTMLButtonElement>('[data-use-provider]').forEach((b) => {
             b.addEventListener('click', () => {

@@ -10,7 +10,7 @@ import {
   LeanUIAcpAgent
 } from './acp-server.js';
 import { AgentHarnessEngine } from './harness.js';
-import { detectLocalCodingAgents, fetchProviderModels, PROVIDER_CATALOG } from './providers.js';
+import { detectLocalCodingAgents, fetchProviderModels, getLiveProviderCatalog } from './providers.js';
 import {
   ACP_PROTOCOL_VERSION,
   type AcpJsonRpcRequest,
@@ -143,14 +143,14 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
       return;
     }
 
-    // 2. Agent Harness Info (providers + detected local subscription CLIs + full ACP model/mode/reasoning/approval catalog)
+    // 2. Agent Harness Info (live local CLI models + detected subscription CLIs with auth status + ACP catalog)
     if (url === `${agentPath}/info` && req.method === 'GET') {
       const sln = mcpServer.getSolution();
       sendJson(res, 200, {
         acpProtocolVersion: ACP_PROTOCOL_VERSION,
         acpEndpoint: acpPath,
         mcpToolCount: LEANUI_MCP_TOOLS.length,
-        providers: PROVIDER_CATALOG,
+        providers: getLiveProviderCatalog(),
         detectedAgents: detectLocalCodingAgents(),
         acpModes: ACP_AVAILABLE_MODES,
         acpModels: getAllAcpModels(),
@@ -173,6 +173,7 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
           acpCommand?: string;
           acpArgs?: string[];
           acpRemoteUrl?: string;
+          forceRefresh?: boolean;
         };
         const provider = body.provider || 'leanui_builtin';
 
@@ -255,7 +256,8 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
           provider,
           apiKey: body.apiKey,
           baseUrl: body.baseUrl,
-          bearerToken: body.bearerToken
+          bearerToken: body.bearerToken,
+          forceRefresh: body.forceRefresh
         });
         sendJson(res, 200, result);
       } catch (err) {

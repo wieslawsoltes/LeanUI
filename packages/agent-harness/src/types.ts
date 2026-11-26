@@ -58,6 +58,8 @@ export interface DetectedCodingAgent {
   command: string;
   installed: boolean;
   version?: string;
+  authenticated?: boolean;
+  authStatus?: string;
   acpCapable: boolean;
   authHint: string;
 }
@@ -70,7 +72,9 @@ export interface DiscoveredModelEntry {
   provider: AgentProviderId;
   description?: string;
   supportsReasoning?: boolean;
+  reasoningEfforts?: string[];
   contextWindow?: number;
+  isDefault?: boolean;
 }
 
 export interface ModelDiscoveryRequest {
@@ -81,6 +85,7 @@ export interface ModelDiscoveryRequest {
   acpCommand?: string;
   acpArgs?: string[];
   acpRemoteUrl?: string;
+  forceRefresh?: boolean;
   signal?: AbortSignal;
 }
 

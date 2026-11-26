@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { McpToolDefinition } from '@leanui/mcp-server';
 import type {
@@ -8,6 +8,7 @@ import type {
   AgentPermissionMode,
   AgentProviderId,
   AgentReasoningEffort,
+  AgentToolCallRecord,
   DetectedCodingAgent,
   DiscoveredModelEntry,
   ModelDiscoveryRequest,
@@ -32,13 +33,12 @@ export const PROVIDER_CATALOG: ProviderModelCatalogEntry[] = [
     label: 'Google Gemini (Token / API Key)',
     authMode: 'api_key',
     category: 'api',
-    defaultModel: 'gemini-2.5-pro',
+    defaultModel: 'gemini-3.5-flash',
     models: [
+      'gemini-3.5-flash',
+      'gemini-3.1-flash-lite',
       'gemini-2.5-pro',
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      'gemini-3-pro-preview',
-      'gemini-2.0-flash'
+      'gemini-2.5-flash'
     ],
     supportsReasoning: true,
     defaultReasoning: 'medium',
@@ -50,16 +50,15 @@ export const PROVIDER_CATALOG: ProviderModelCatalogEntry[] = [
     label: 'OpenAI / Codex (Token / API Key)',
     authMode: 'api_key',
     category: 'api',
-    defaultModel: 'gpt-5-codex',
+    defaultModel: 'gpt-6.2-sol',
     models: [
-      'gpt-5-codex',
-      'gpt-5',
-      'gpt-5-mini',
-      'o3',
-      'o4-mini',
-      'gpt-4.1',
-      'gpt-4.1-mini',
-      'gpt-4o'
+      'gpt-6.2-sol',
+      'gpt-6.2-astra',
+      'gpt-6.1-terra',
+      'gpt-6.1-sol',
+      'gpt-6-astra',
+      'gpt-6-sol',
+      'gpt-5.6-sol'
     ],
     supportsReasoning: true,
     defaultReasoning: 'medium',
@@ -71,14 +70,14 @@ export const PROVIDER_CATALOG: ProviderModelCatalogEntry[] = [
     label: 'Anthropic Claude (Token / API Key)',
     authMode: 'api_key',
     category: 'api',
-    defaultModel: 'claude-sonnet-4-5',
+    defaultModel: 'claude-sonnet-5-5',
     models: [
-      'claude-opus-4-1',
-      'claude-sonnet-4-5',
-      'claude-sonnet-4-20250514',
-      'claude-opus-4-20250514',
-      'claude-3-7-sonnet-latest',
-      'claude-3-5-haiku-latest'
+      'claude-opus-5-5',
+      'claude-sonnet-5-5',
+      'claude-fable-5-2',
+      'claude-haiku-5-5',
+      'claude-opus-4-8',
+      'claude-sonnet-4-6'
     ],
     supportsReasoning: true,
     defaultReasoning: 'medium',
@@ -90,36 +89,36 @@ export const PROVIDER_CATALOG: ProviderModelCatalogEntry[] = [
     label: 'Claude Code CLI (Subscription Auth)',
     authMode: 'subscription',
     category: 'subscription',
-    defaultModel: 'sonnet',
-    models: ['claude-code-subscription', 'opus', 'sonnet', 'haiku', 'claude-opus-4-1', 'claude-sonnet-4-5'],
+    defaultModel: 'claude-sonnet-5-5',
+    models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5', 'sonnet', 'opus', 'haiku'],
     supportsReasoning: true,
     defaultReasoning: 'medium',
     cliCommand: 'claude',
-    description: 'Uses your local Claude Pro/Max subscription CLI (`claude -p`) with permission modes & auto-injected LeanUI MCP config.'
+    description: 'Uses your local Claude Pro/Max subscription CLI (`claude -p`) with streaming JSON, effort levels & LeanUI MCP.'
   },
   {
     provider: 'codex_sub',
     label: 'OpenAI Codex CLI (Subscription Auth)',
     authMode: 'subscription',
     category: 'subscription',
-    defaultModel: 'gpt-5-codex',
-    models: ['codex-subscription', 'gpt-5-codex', 'gpt-5', 'o3', 'o4-mini'],
+    defaultModel: 'gpt-6.2-sol',
+    models: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-sol', 'gpt-5.6-sol'],
     supportsReasoning: true,
     defaultReasoning: 'medium',
     cliCommand: 'codex',
-    description: 'Uses your local ChatGPT Plus/Pro Codex CLI (`codex exec`) with reasoning effort, approval modes & LeanUI MCP.'
+    description: 'Uses your local ChatGPT Plus/Pro Codex CLI (`codex exec --json`) with live LeanUI MCP tools & reasoning effort.'
   },
   {
     provider: 'gemini_cli_sub',
     label: 'Gemini CLI (Subscription / Google Auth)',
     authMode: 'subscription',
     category: 'subscription',
-    defaultModel: 'gemini-2.5-pro',
-    models: ['gemini-cli-subscription', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3-pro-preview'],
+    defaultModel: 'auto',
+    models: ['auto', 'gemini-3.5-flash', 'gemini-2.5-pro', 'gemini-3.1-flash-lite'],
     supportsReasoning: true,
     defaultReasoning: 'medium',
     cliCommand: 'gemini',
-    description: 'Uses your local Gemini CLI (Google account / Code Assist subscription) with approval modes & LeanUI MCP.'
+    description: 'Uses your local Gemini CLI (`gemini -p -o stream-json`) with approval modes & live `gemini models` discovery.'
   },
   {
     provider: 'acp_local',
@@ -130,19 +129,16 @@ export const PROVIDER_CATALOG: ProviderModelCatalogEntry[] = [
     models: [
       'leanui_builtin:leanui-architect-v1',
       'leanui_builtin:leanui-verifier-v1',
-      'gemini:gemini-2.5-pro',
-      'gemini:gemini-2.5-flash',
-      'gemini:gemini-3-pro-preview',
-      'openai_codex:gpt-5-codex',
-      'openai_codex:gpt-5',
-      'openai_codex:o3',
-      'openai_codex:o4-mini',
-      'claude:claude-opus-4-1',
-      'claude:claude-sonnet-4-5',
-      'claude_code_sub:sonnet',
-      'claude_code_sub:opus',
-      'codex_sub:gpt-5-codex',
-      'gemini_cli_sub:gemini-2.5-pro'
+      'codex_sub:gpt-6.2-sol',
+      'codex_sub:gpt-6.2-astra',
+      'claude_code_sub:claude-opus-5-5',
+      'claude_code_sub:claude-sonnet-5-5',
+      'gemini_cli_sub:auto',
+      'gemini_cli_sub:gemini-3.5-flash',
+      'gemini_cli_sub:gemini-2.5-pro',
+      'openai_codex:gpt-6.2-sol',
+      'claude:claude-opus-5-5',
+      'gemini:gemini-3.5-flash'
     ],
     supportsReasoning: true,
     defaultReasoning: 'medium',
@@ -157,19 +153,16 @@ export const PROVIDER_CATALOG: ProviderModelCatalogEntry[] = [
     models: [
       'leanui_builtin:leanui-architect-v1',
       'leanui_builtin:leanui-verifier-v1',
-      'gemini:gemini-2.5-pro',
-      'gemini:gemini-2.5-flash',
-      'gemini:gemini-3-pro-preview',
-      'openai_codex:gpt-5-codex',
-      'openai_codex:gpt-5',
-      'openai_codex:o3',
-      'openai_codex:o4-mini',
-      'claude:claude-opus-4-1',
-      'claude:claude-sonnet-4-5',
-      'claude_code_sub:sonnet',
-      'claude_code_sub:opus',
-      'codex_sub:gpt-5-codex',
-      'gemini_cli_sub:gemini-2.5-pro'
+      'codex_sub:gpt-6.2-sol',
+      'codex_sub:gpt-6.2-astra',
+      'claude_code_sub:claude-opus-5-5',
+      'claude_code_sub:claude-sonnet-5-5',
+      'gemini_cli_sub:auto',
+      'gemini_cli_sub:gemini-3.5-flash',
+      'gemini_cli_sub:gemini-2.5-pro',
+      'openai_codex:gpt-6.2-sol',
+      'claude:claude-opus-5-5',
+      'gemini:gemini-3.5-flash'
     ],
     supportsReasoning: true,
     defaultReasoning: 'medium',
@@ -188,7 +181,7 @@ export const REASONING_EFFORT_BUDGETS: Record<AgentReasoningEffort, number> = {
 
 function probeBinary(cmd: string, versionArgs = ['--version']): { installed: boolean; version?: string } {
   try {
-    const res = spawnSync(cmd, versionArgs, { stdio: 'pipe', timeout: 2000, encoding: 'utf8' });
+    const res = spawnSync(cmd, versionArgs, { stdio: 'pipe', timeout: 2500, encoding: 'utf8' });
     if (res.status === 0 || (res.stdout && res.stdout.trim().length > 0)) {
       const firstLine = (res.stdout || res.stderr || '').trim().split('\n')[0]?.slice(0, 64);
       return { installed: true, version: firstLine || 'installed' };
@@ -199,7 +192,267 @@ function probeBinary(cmd: string, versionArgs = ['--version']): { installed: boo
   }
 }
 
-/** Detect locally installed subscription-based & ACP coding agent CLIs without touching external auth state. */
+/* =========================================================================
+ * LIVE LOCAL CLI MODEL & AUTH DISCOVERY (CODEX, CLAUDE CODE, GEMINI CLI)
+ * ========================================================================= */
+const LOCAL_CLI_CACHE_TTL_MS = 30_000;
+let codexLocalCache: { at: number; models: DiscoveredModelEntry[]; defaultModel?: string } | null = null;
+let claudeLocalCache: { at: number; models: DiscoveredModelEntry[] } | null = null;
+let geminiLocalCache: { at: number; models: DiscoveredModelEntry[] } | null = null;
+
+function readCodexDefaultModelFromConfig(codexHome: string): string | undefined {
+  try {
+    const cfgPath = join(codexHome, 'config.toml');
+    if (!existsSync(cfgPath)) return undefined;
+    const raw = readFileSync(cfgPath, 'utf8');
+    // Only scan top-level TOML keys before the first [table] header
+    for (const line of raw.split('\n')) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('[')) break;
+      const m = trimmed.match(/^model\s*=\s*["']([^"']+)["']/);
+      if (m?.[1]) return m[1];
+    }
+  } catch {
+    // ignore
+  }
+  return undefined;
+}
+
+/** Read current live Codex models from `$CODEX_HOME/models_cache.json` (updated by codex-cli). */
+export function readCodexLocalModels(forceRefresh = false): { models: DiscoveredModelEntry[]; defaultModel?: string } {
+  if (!forceRefresh && codexLocalCache && Date.now() - codexLocalCache.at < LOCAL_CLI_CACHE_TTL_MS) {
+    return { models: codexLocalCache.models, defaultModel: codexLocalCache.defaultModel };
+  }
+  const codexHome = process.env.CODEX_HOME || join(homedir(), '.codex');
+  const cachePath = join(codexHome, 'models_cache.json');
+  const configuredDefault = readCodexDefaultModelFromConfig(codexHome);
+  const out: DiscoveredModelEntry[] = [];
+
+  try {
+    if (existsSync(cachePath)) {
+      const parsed = JSON.parse(readFileSync(cachePath, 'utf8')) as {
+        models?: Array<{
+          slug?: string;
+          display_name?: string;
+          description?: string;
+          visibility?: string;
+          context_window?: number;
+          supported_reasoning_levels?: Array<{ effort?: string } | string>;
+        }>;
+      };
+      for (const m of parsed.models ?? []) {
+        if (!m.slug || m.visibility === 'hide') continue;
+        const efforts = (m.supported_reasoning_levels ?? [])
+          .map((r) => (typeof r === 'string' ? r : r?.effort || ''))
+          .filter(Boolean);
+        out.push({
+          id: m.slug,
+          name: m.display_name || m.slug,
+          provider: 'codex_sub',
+          description: m.description,
+          contextWindow: typeof m.context_window === 'number' ? m.context_window : undefined,
+          supportsReasoning: efforts.length > 0,
+          reasoningEfforts: efforts.length > 0 ? efforts : undefined,
+          isDefault: m.slug === configuredDefault
+        });
+      }
+      if (configuredDefault) {
+        const idx = out.findIndex((m) => m.id === configuredDefault);
+        if (idx > 0) {
+          const [picked] = out.splice(idx, 1);
+          out.unshift(picked);
+        }
+      }
+    }
+  } catch {
+    // fall through to empty
+  }
+
+  codexLocalCache = { at: Date.now(), models: out, defaultModel: configuredDefault || out[0]?.id };
+  return { models: out, defaultModel: codexLocalCache.defaultModel };
+}
+
+/** Read current live Claude Code models from `~/.claude/cache/model-catalog/*.json`. */
+export function readClaudeLocalModels(forceRefresh = false): DiscoveredModelEntry[] {
+  if (!forceRefresh && claudeLocalCache && Date.now() - claudeLocalCache.at < LOCAL_CLI_CACHE_TTL_MS) {
+    return claudeLocalCache.models;
+  }
+  const catalogDir = join(homedir(), '.claude', 'cache', 'model-catalog');
+  const out: DiscoveredModelEntry[] = [];
+  try {
+    if (existsSync(catalogDir)) {
+      const files = readdirSync(catalogDir)
+        .filter((f) => f.endsWith('.json'))
+        .map((f) => ({ path: join(catalogDir, f), mtime: statSync(join(catalogDir, f)).mtimeMs }))
+        .sort((a, b) => b.mtime - a.mtime);
+      if (files.length > 0) {
+        const parsed = JSON.parse(readFileSync(files[0].path, 'utf8')) as {
+          catalog?: {
+            config?: {
+              models?: Array<{
+                id?: string;
+                name?: string;
+                section?: string;
+                runtime?: { max_input_tokens?: number; effort_levels?: string[] };
+              }>;
+            };
+          };
+        };
+        const seen = new Set<string>();
+        for (const m of parsed.catalog?.config?.models ?? []) {
+          if (!m.id || seen.has(m.id)) continue;
+          seen.add(m.id);
+          const efforts = m.runtime?.effort_levels;
+          out.push({
+            id: m.id,
+            name: m.name ? `${m.name} (${m.id})` : m.id,
+            provider: 'claude_code_sub',
+            description: m.section === 'main' ? 'Primary Claude model' : 'Claude catalog model',
+            contextWindow: m.runtime?.max_input_tokens,
+            supportsReasoning: Array.isArray(efforts) && efforts.length > 0,
+            reasoningEfforts: efforts
+          });
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  claudeLocalCache = { at: Date.now(), models: out };
+  return out;
+}
+
+/** Query live Gemini CLI models via `gemini models -o json` (with text fallback). */
+export function readGeminiLocalModels(forceRefresh = false): DiscoveredModelEntry[] {
+  if (!forceRefresh && geminiLocalCache && Date.now() - geminiLocalCache.at < LOCAL_CLI_CACHE_TTL_MS) {
+    return geminiLocalCache.models;
+  }
+  const out: DiscoveredModelEntry[] = [];
+  try {
+    const res = spawnSync('gemini', ['models', '-o', 'json'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 7000,
+      encoding: 'utf8'
+    });
+    const raw = (res.stdout || '').trim();
+    const jsonStart = raw.indexOf('[');
+    if (res.status === 0 && jsonStart >= 0) {
+      const arr = JSON.parse(raw.slice(jsonStart)) as Array<{
+        modelId?: string;
+        id?: string;
+        name?: string;
+        displayName?: string;
+        description?: string;
+        contextLimits?: { inputTokens?: number; outputTokens?: number };
+      }>;
+      for (const m of arr) {
+        const id = m.modelId || m.id || '';
+        if (!id) continue;
+        out.push({
+          id,
+          name: m.displayName || m.name || id,
+          provider: 'gemini_cli_sub',
+          description: m.description || undefined,
+          contextWindow: m.contextLimits?.inputTokens,
+          supportsReasoning: true
+        });
+      }
+    }
+  } catch {
+    // ignore
+  }
+  geminiLocalCache = { at: Date.now(), models: out };
+  return out;
+}
+
+export function probeCliAuthStatus(cmd: string): { authenticated?: boolean; authStatus?: string } {
+  try {
+    if (cmd === 'codex') {
+      const res = spawnSync('codex', ['login', 'status'], { stdio: ['ignore', 'pipe', 'pipe'], timeout: 2500, encoding: 'utf8' });
+      const text = `${res.stdout || ''} ${res.stderr || ''}`.trim();
+      if (/logged in/i.test(text)) return { authenticated: true, authStatus: text.split('\n')[0] };
+      return { authenticated: false, authStatus: "Not signed in — run 'codex login'" };
+    }
+    if (cmd === 'claude') {
+      const res = spawnSync('claude', ['auth', 'status'], { stdio: ['ignore', 'pipe', 'pipe'], timeout: 2500, encoding: 'utf8' });
+      const raw = (res.stdout || '').trim();
+      if (raw.startsWith('{')) {
+        const parsed = JSON.parse(raw) as { loggedIn?: boolean; authMethod?: string };
+        if (parsed.loggedIn) {
+          return { authenticated: true, authStatus: `Signed in (${parsed.authMethod || 'subscription'})` };
+        }
+        return { authenticated: false, authStatus: "Not signed in — run 'claude auth login'" };
+      }
+      return { authenticated: false, authStatus: "Not signed in — run 'claude auth login'" };
+    }
+    if (cmd === 'gemini') {
+      if (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY) {
+        return { authenticated: true, authStatus: 'Signed in (API key env)' };
+      }
+      const oauthCreds = join(homedir(), '.gemini', 'oauth_creds.json');
+      if (existsSync(oauthCreds)) {
+        return { authenticated: true, authStatus: 'Signed in (Google OAuth)' };
+      }
+      return { authenticated: false, authStatus: "Not signed in — run 'gemini' in terminal to sign in" };
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+/**
+ * Returns PROVIDER_CATALOG dynamically hydrated with the real current models from local
+ * Codex (`~/.codex/models_cache.json`), Claude (`~/.claude/cache/model-catalog`), and Gemini (`gemini models -o json`).
+ */
+export function getLiveProviderCatalog(forceRefresh = false): ProviderModelCatalogEntry[] {
+  const codexLocal = readCodexLocalModels(forceRefresh);
+  const claudeLocal = readClaudeLocalModels(forceRefresh);
+  const geminiLocal = readGeminiLocalModels(forceRefresh);
+
+  const codexIds = codexLocal.models.map((m) => m.id);
+  const claudeIds = claudeLocal.map((m) => m.id);
+  const geminiIds = geminiLocal.map((m) => m.id);
+  const geminiNonAutoIds = geminiIds.filter((id) => id !== 'auto');
+
+  return PROVIDER_CATALOG.map((entry) => {
+    if (entry.provider === 'codex_sub' && codexIds.length > 0) {
+      return { ...entry, defaultModel: codexLocal.defaultModel || codexIds[0], models: codexIds };
+    }
+    if (entry.provider === 'openai_codex' && codexIds.length > 0) {
+      return { ...entry, defaultModel: codexLocal.defaultModel || codexIds[0], models: codexIds };
+    }
+    if (entry.provider === 'claude_code_sub' && claudeIds.length > 0) {
+      const merged = [...claudeIds, ...['sonnet', 'opus', 'haiku'].filter((a) => !claudeIds.includes(a))];
+      return { ...entry, defaultModel: claudeIds[0], models: merged };
+    }
+    if (entry.provider === 'claude' && claudeIds.length > 0) {
+      return { ...entry, defaultModel: claudeIds[0], models: claudeIds };
+    }
+    if (entry.provider === 'gemini_cli_sub' && geminiIds.length > 0) {
+      return { ...entry, defaultModel: geminiIds[0], models: geminiIds };
+    }
+    if (entry.provider === 'gemini' && geminiNonAutoIds.length > 0) {
+      return { ...entry, defaultModel: geminiNonAutoIds[0], models: geminiNonAutoIds };
+    }
+    if (entry.provider === 'acp_local' || entry.provider === 'acp_remote') {
+      const acpModels = [
+        'leanui_builtin:leanui-architect-v1',
+        'leanui_builtin:leanui-verifier-v1',
+        ...(codexIds.length ? codexIds.slice(0, 6) : ['gpt-6.2-sol', 'gpt-6.2-astra']).map((m) => `codex_sub:${m}`),
+        ...(claudeIds.length ? claudeIds.slice(0, 6) : ['claude-opus-5-5', 'claude-sonnet-5-5']).map((m) => `claude_code_sub:${m}`),
+        ...(geminiIds.length ? geminiIds : ['auto', 'gemini-3.5-flash', 'gemini-2.5-pro']).map((m) => `gemini_cli_sub:${m}`),
+        ...(codexIds.length ? codexIds.slice(0, 4) : ['gpt-6.2-sol']).map((m) => `openai_codex:${m}`),
+        ...(claudeIds.length ? claudeIds.slice(0, 4) : ['claude-opus-5-5']).map((m) => `claude:${m}`),
+        ...(geminiNonAutoIds.length ? geminiNonAutoIds : ['gemini-3.5-flash', 'gemini-2.5-pro']).map((m) => `gemini:${m}`)
+      ];
+      return { ...entry, models: acpModels };
+    }
+    return { ...entry, models: [...entry.models] };
+  });
+}
+
+/** Detect locally installed subscription-based & ACP coding agent CLIs plus real auth status. */
 export function detectLocalCodingAgents(): DetectedCodingAgent[] {
   const candidates: Array<{
     id: string;
@@ -215,7 +468,7 @@ export function detectLocalCodingAgents(): DetectedCodingAgent[] {
       provider: 'claude_code_sub',
       command: 'claude',
       acpCapable: true,
-      authHint: 'Uses Claude Pro/Max OAuth login (`claude login`)'
+      authHint: 'Uses Claude Pro/Max OAuth login (`claude auth login`)'
     },
     {
       id: 'codex_cli',
@@ -253,10 +506,13 @@ export function detectLocalCodingAgents(): DetectedCodingAgent[] {
 
   return candidates.map((c) => {
     const p = probeBinary(c.command);
+    const auth = p.installed ? probeCliAuthStatus(c.command) : {};
     return {
       ...c,
       installed: p.installed,
-      ...(p.version ? { version: p.version } : {})
+      ...(p.version ? { version: p.version } : {}),
+      ...(auth.authenticated !== undefined ? { authenticated: auth.authenticated } : {}),
+      ...(auth.authStatus ? { authStatus: auth.authStatus } : {})
     };
   });
 }
@@ -612,9 +868,31 @@ export async function callLlmApiProvider(opts: ApiProviderCallOptions): Promise<
   return callClaudeApi(opts);
 }
 
+function mapCodexCliReasoningEffort(effort?: AgentReasoningEffort): string | undefined {
+  if (!effort || effort === 'off') return undefined;
+  if (effort === 'minimal') return 'low';
+  if (effort === 'low' || effort === 'medium' || effort === 'high' || effort === 'max') return effort;
+  return 'medium';
+}
+
+function mapClaudeCliEffort(effort?: AgentReasoningEffort): 'low' | 'medium' | 'high' | undefined {
+  if (!effort || effort === 'off') return undefined;
+  if (effort === 'minimal' || effort === 'low') return 'low';
+  if (effort === 'medium') return 'medium';
+  return 'high';
+}
+
+export interface SubscriptionCliRunResult {
+  text: string;
+  exitCode: number;
+  isError?: boolean;
+  errorMessage?: string;
+}
+
 /**
  * Execute a locally authenticated subscription-based coding agent CLI (`claude`, `codex`, or `gemini`)
- * with auto-injected LeanUI MCP configuration, model, reasoning effort, and approval mode flags.
+ * with real JSONL streaming, auto-injected LeanUI MCP configuration, model, reasoning effort,
+ * approval/sandbox flags, and instant auth-prompt hang protection.
  */
 export async function runSubscriptionCliAgent(opts: {
   provider: 'claude_code_sub' | 'codex_sub' | 'gemini_cli_sub';
@@ -627,19 +905,28 @@ export async function runSubscriptionCliAgent(opts: {
   mcpEndpointUrl?: string;
   mcpStdioScript?: string;
   leanProjectDir?: string;
+  readOnlyTools?: string[];
   onChunk?: (text: string) => void;
+  onThought?: (text: string) => void;
+  onToolCall?: (call: AgentToolCallRecord) => void;
+  onToolResult?: (call: AgentToolCallRecord) => void;
   signal?: AbortSignal;
-}): Promise<{ text: string; exitCode: number }> {
+}): Promise<SubscriptionCliRunResult> {
   const cmd = opts.provider === 'claude_code_sub' ? 'claude' : opts.provider === 'codex_sub' ? 'codex' : 'gemini';
   const probe = probeBinary(cmd);
   if (!probe.installed) {
-    throw new Error(
-      `Subscription CLI '${cmd}' is not installed on PATH. Install it and sign in with your subscription, or choose an API Key / ACP / Built-In provider.`
-    );
+    return {
+      text: `Subscription CLI '${cmd}' is not installed on PATH. Install it and sign in with your subscription, or choose an API Key / ACP / Built-In provider.`,
+      exitCode: 127,
+      isError: true,
+      errorMessage: `Subscription CLI '${cmd}' is not installed on PATH.`
+    };
   }
 
   let tmpDir: string | null = null;
   const args: string[] = [];
+  const isReadOnly =
+    opts.permissionMode === 'read_only' || opts.permissionMode === 'plan_only' || opts.mode === 'plan' || opts.mode === 'read_only';
 
   if (opts.provider === 'claude_code_sub') {
     tmpDir = mkdtempSync(join(tmpdir(), 'leanui-claude-mcp-'));
@@ -651,46 +938,82 @@ export async function runSubscriptionCliAgent(opts: {
           args: [opts.mcpStdioScript || 'packages/mcp-server/dist/stdio.js', '--lean-project', opts.leanProjectDir || 'lean']
         };
     writeFileSync(mcpCfgPath, JSON.stringify({ mcpServers: { leanui: mcpServerEntry } }, null, 2), 'utf8');
-    args.push('-p', opts.prompt, '--mcp-config', mcpCfgPath);
+    args.push(
+      '-p',
+      opts.prompt,
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--include-partial-messages',
+      '--no-session-persistence',
+      '--mcp-config',
+      mcpCfgPath
+    );
     if (opts.model && opts.model !== 'claude-code-subscription') {
       args.push('--model', opts.model);
     }
+    const claudeEffort = mapClaudeCliEffort(opts.reasoningEffort);
+    if (claudeEffort) {
+      args.push('--effort', claudeEffort);
+    }
     if (opts.permissionMode === 'full_auto' || opts.mode === 'full') {
       args.push('--permission-mode', 'bypassPermissions');
-    } else if (opts.permissionMode === 'plan_only' || opts.mode === 'plan' || opts.permissionMode === 'read_only') {
+    } else if (isReadOnly) {
       args.push('--permission-mode', 'plan');
     } else if (opts.permissionMode === 'auto') {
       args.push('--permission-mode', 'acceptEdits');
+    } else if (opts.permissionMode === 'ask_destructive') {
+      args.push('--permission-mode', 'dontAsk');
     }
   } else if (opts.provider === 'codex_sub') {
-    args.push('exec');
+    args.push('exec', '--json', '--ephemeral', '--skip-git-repo-check');
     if (opts.model && opts.model !== 'codex-subscription') {
-      args.push('--model', opts.model);
-    }
-    if (opts.permissionMode === 'full_auto' || opts.mode === 'full') {
-      args.push('--dangerously-bypass-approvals-and-sandbox');
-    } else if (opts.permissionMode === 'auto') {
-      args.push('--approve-for-me');
-    } else if (opts.permissionMode === 'read_only' || opts.permissionMode === 'plan_only' || opts.mode === 'plan') {
-      args.push('--sandbox', 'read-only');
-    }
-    const effort = mapOpenAiReasoningEffort(opts.reasoningEffort);
-    if (effort) {
-      args.push('-c', `model_reasoning_effort="${effort}"`);
-    }
-    args.push('--', opts.prompt);
-  } else {
-    args.push('-p', opts.prompt);
-    if (opts.model && opts.model !== 'gemini-cli-subscription') {
       args.push('-m', opts.model);
     }
     if (opts.permissionMode === 'full_auto' || opts.mode === 'full') {
-      args.push('--yolo');
+      args.push('--dangerously-bypass-approvals-and-sandbox');
+    } else if (isReadOnly) {
+      args.push('-s', 'read-only');
+    } else {
+      args.push('--approve-for-me');
     }
+    const effort = mapCodexCliReasoningEffort(opts.reasoningEffort);
+    if (effort) {
+      args.push('-c', `model_reasoning_effort="${effort}"`);
+    }
+    // Auto-inject LeanUI's live 41-tool MCP server directly into Codex!
+    if (opts.mcpEndpointUrl) {
+      args.push('-c', `mcp_servers.leanui.url="${opts.mcpEndpointUrl}"`);
+    } else if (opts.mcpStdioScript) {
+      args.push('-c', `mcp_servers.leanui.command="${process.execPath}"`);
+      args.push(
+        '-c',
+        `mcp_servers.leanui.args=${JSON.stringify([opts.mcpStdioScript, '--lean-project', opts.leanProjectDir || 'lean'])}`
+      );
+    }
+    if (isReadOnly && opts.readOnlyTools && opts.readOnlyTools.length > 0) {
+      args.push('-c', `mcp_servers.leanui.enabled_tools=${JSON.stringify(opts.readOnlyTools)}`);
+    }
+    args.push('--', opts.prompt);
+  } else {
+    args.push('--skip-trust', '-o', 'stream-json');
+    if (opts.model && opts.model !== 'gemini-cli-subscription' && opts.model !== 'auto') {
+      args.push('-m', opts.model);
+    }
+    if (opts.permissionMode === 'full_auto' || opts.mode === 'full') {
+      args.push('--approval-mode', 'yolo');
+    } else if (isReadOnly) {
+      args.push('--approval-mode', 'plan');
+    } else if (opts.permissionMode === 'auto') {
+      args.push('--approval-mode', 'auto_edit');
+    } else {
+      args.push('--approval-mode', 'default');
+    }
+    args.push('-p', opts.prompt);
   }
 
   try {
-    return await new Promise<{ text: string; exitCode: number }>((resolveRun, rejectRun) => {
+    return await new Promise<SubscriptionCliRunResult>((resolveRun, rejectRun) => {
       const child = spawn(cmd, args, {
         cwd: opts.cwd,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -700,8 +1023,176 @@ export async function runSubscriptionCliAgent(opts: {
         }
       });
 
-      let stdoutBuf = '';
+      let lineBuf = '';
+      let rawStdout = '';
       let stderrBuf = '';
+      let streamedText = '';
+      let finalResultText = '';
+      let detectedError: string | undefined;
+      let killedForAuthPrompt = false;
+      const seenTools = new Map<string, AgentToolCallRecord>();
+
+      const emitCleanText = (piece: string) => {
+        if (!piece) return;
+        streamedText += piece;
+        opts.onChunk?.(piece);
+      };
+
+      const checkInteractiveAuthHang = (chunkStr: string) => {
+        if (killedForAuthPrompt) return;
+        if (/Opening authentication page|Do you want to continue\?\s*\[Y\/n\]|Please visit the following URL to authorize/i.test(chunkStr)) {
+          killedForAuthPrompt = true;
+          detectedError =
+            opts.provider === 'gemini_cli_sub'
+              ? "Gemini CLI is not signed in (tried to open interactive browser auth). Run 'gemini' once in your terminal to sign in, or switch to Gemini API Key."
+              : `${cmd} CLI requires interactive login. Run '${cmd} login' in your terminal first.`;
+          child.kill('SIGTERM');
+        }
+      };
+
+      const processJsonLine = (rawLine: string) => {
+        const line = rawLine.trim();
+        if (!line) return;
+        if (!line.startsWith('{')) {
+          checkInteractiveAuthHang(line);
+          return;
+        }
+        let ev: Record<string, unknown>;
+        try {
+          ev = JSON.parse(line) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+
+        if (opts.provider === 'codex_sub') {
+          const evType = String(ev.type || '');
+          if (evType === 'error' || evType === 'turn.failed') {
+            const msg =
+              typeof ev.message === 'string'
+                ? ev.message
+                : typeof (ev.error as { message?: string } | undefined)?.message === 'string'
+                  ? (ev.error as { message: string }).message
+                  : 'Codex turn failed.';
+            detectedError = msg;
+            return;
+          }
+          const item = ev.item as Record<string, unknown> | undefined;
+          if (!item) return;
+          const itemType = String(item.type || '');
+          const itemId = String(item.id || `codex_${Date.now()}`);
+          if (evType === 'item.completed' && itemType === 'agent_message' && typeof item.text === 'string') {
+            const prefix = streamedText.length > 0 && !streamedText.endsWith('\n') ? '\n\n' : '';
+            emitCleanText(prefix + item.text);
+          } else if (itemType === 'reasoning' && typeof item.text === 'string' && evType === 'item.completed') {
+            opts.onThought?.(item.text);
+          } else if (itemType === 'mcp_tool_call') {
+            const toolName = String(item.tool || item.server || 'mcp_tool');
+            const toolArgs = (item.arguments && typeof item.arguments === 'object' ? item.arguments : {}) as Record<string, unknown>;
+            if (evType === 'item.started') {
+              const rec: AgentToolCallRecord = { id: itemId, name: toolName, args: toolArgs };
+              seenTools.set(itemId, rec);
+              opts.onToolCall?.(rec);
+            } else if (evType === 'item.completed') {
+              const rec: AgentToolCallRecord = seenTools.get(itemId) ?? { id: itemId, name: toolName, args: toolArgs };
+              const errObj = item.error as { message?: string } | null | undefined;
+              rec.ok = item.status === 'completed' && !errObj;
+              rec.output = errObj ?? (item.result as { structured_content?: unknown } | undefined)?.structured_content ?? item.result ?? {};
+              opts.onToolResult?.(rec);
+            }
+          } else if (itemType === 'command_execution') {
+            const cmdStr = String(item.command || 'shell');
+            if (evType === 'item.started') {
+              const rec: AgentToolCallRecord = { id: itemId, name: 'shell', args: { command: cmdStr } };
+              seenTools.set(itemId, rec);
+              opts.onToolCall?.(rec);
+            } else if (evType === 'item.completed') {
+              const rec: AgentToolCallRecord = seenTools.get(itemId) ?? { id: itemId, name: 'shell', args: { command: cmdStr } };
+              rec.ok = item.exit_code === 0 || item.status === 'completed';
+              rec.output = { exitCode: item.exit_code, output: String(item.aggregated_output || '').slice(0, 600) };
+              opts.onToolResult?.(rec);
+            }
+          }
+          return;
+        }
+
+        if (opts.provider === 'claude_code_sub') {
+          const evType = String(ev.type || '');
+          if (evType === 'stream_event') {
+            const inner = ev.event as Record<string, unknown> | undefined;
+            const delta = inner?.delta as Record<string, unknown> | undefined;
+            if (delta?.type === 'text_delta' && typeof delta.text === 'string') {
+              emitCleanText(delta.text);
+            } else if (delta?.type === 'thinking_delta' && typeof delta.thinking === 'string') {
+              opts.onThought?.(delta.thinking);
+            }
+          } else if (evType === 'assistant') {
+            if (ev.error === 'authentication_failed') {
+              detectedError = "Claude Code CLI is not signed in. Run 'claude auth login' in your terminal (or switch to Claude API Key).";
+              return;
+            }
+            const msg = ev.message as { content?: Array<Record<string, unknown>> } | undefined;
+            for (const block of msg?.content ?? []) {
+              if (block.type === 'tool_use' && typeof block.name === 'string') {
+                const rec: AgentToolCallRecord = {
+                  id: String(block.id || `cld_${Date.now()}`),
+                  name: block.name.replace(/^mcp__leanui__/, ''),
+                  args: (block.input && typeof block.input === 'object' ? block.input : {}) as Record<string, unknown>
+                };
+                seenTools.set(rec.id, rec);
+                opts.onToolCall?.(rec);
+              } else if (block.type === 'text' && typeof block.text === 'string' && !streamedText) {
+                finalResultText = block.text;
+              }
+            }
+          } else if (evType === 'user') {
+            const msg = ev.message as { content?: Array<Record<string, unknown>> } | undefined;
+            for (const block of msg?.content ?? []) {
+              if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') {
+                const rec = seenTools.get(block.tool_use_id);
+                if (rec) {
+                  rec.ok = !block.is_error;
+                  rec.output = block.content;
+                  opts.onToolResult?.(rec);
+                }
+              }
+            }
+          } else if (evType === 'result') {
+            const resText = typeof ev.result === 'string' ? ev.result : '';
+            if (ev.is_error) {
+              detectedError = /not logged in|login/i.test(resText)
+                ? "Claude Code CLI is not signed in. Run 'claude auth login' in your terminal (or switch to Claude API Key)."
+                : resText || 'Claude Code CLI returned an error.';
+            } else if (resText && !streamedText) {
+              finalResultText = resText;
+            }
+          }
+          return;
+        }
+
+        // Gemini CLI `-o stream-json`
+        const evType = String(ev.type || '');
+        if (evType === 'error') {
+          detectedError = String(ev.message || (ev.error as { message?: string } | undefined)?.message || 'Gemini CLI error');
+        } else if (evType === 'message' && ev.role === 'assistant' && typeof ev.content === 'string') {
+          emitCleanText(ev.content);
+        } else if (evType === 'tool_use') {
+          const rec: AgentToolCallRecord = {
+            id: String(ev.tool_id || ev.id || `gem_${Date.now()}`),
+            name: String(ev.tool_name || ev.name || 'tool'),
+            args: (ev.parameters && typeof ev.parameters === 'object' ? ev.parameters : {}) as Record<string, unknown>
+          };
+          seenTools.set(rec.id, rec);
+          opts.onToolCall?.(rec);
+        } else if (evType === 'tool_result') {
+          const id = String(ev.tool_id || ev.id || '');
+          const rec = seenTools.get(id) ?? { id: id || `gem_${Date.now()}`, name: String(ev.tool_name || 'tool'), args: {} };
+          rec.ok = ev.status !== 'error';
+          rec.output = ev.output ?? ev.error ?? {};
+          opts.onToolResult?.(rec);
+        } else if (evType === 'result' && typeof ev.response === 'string' && !streamedText) {
+          finalResultText = ev.response;
+        }
+      };
 
       const onAbort = () => {
         child.kill('SIGTERM');
@@ -710,20 +1201,48 @@ export async function runSubscriptionCliAgent(opts: {
 
       child.stdout.on('data', (chunk: Buffer) => {
         const str = chunk.toString('utf8');
-        stdoutBuf += str;
-        opts.onChunk?.(str);
+        rawStdout += str;
+        checkInteractiveAuthHang(str);
+        lineBuf += str;
+        const lines = lineBuf.split('\n');
+        lineBuf = lines.pop() ?? '';
+        for (const l of lines) processJsonLine(l);
       });
+
       child.stderr.on('data', (chunk: Buffer) => {
-        stderrBuf += chunk.toString('utf8');
+        const str = chunk.toString('utf8');
+        stderrBuf += str;
+        checkInteractiveAuthHang(str);
       });
+
       child.on('error', (err) => {
         opts.signal?.removeEventListener('abort', onAbort);
         rejectRun(err);
       });
+
       child.on('close', (code) => {
         opts.signal?.removeEventListener('abort', onAbort);
-        const combined = stdoutBuf.trim() || stderrBuf.trim() || `${cmd} exited with code ${code ?? 0}`;
-        resolveRun({ text: combined, exitCode: code ?? 0 });
+        if (lineBuf.trim()) processJsonLine(lineBuf);
+        const exitCode = killedForAuthPrompt ? 1 : (code ?? 0);
+        if (detectedError) {
+          resolveRun({ text: detectedError, exitCode: exitCode || 1, isError: true, errorMessage: detectedError });
+          return;
+        }
+        const cleanText = streamedText.trim() || finalResultText.trim();
+        if (exitCode !== 0 && !cleanText) {
+          const errMsg = stderrBuf.trim() || rawStdout.trim() || `${cmd} exited with code ${exitCode}`;
+          resolveRun({ text: errMsg, exitCode, isError: true, errorMessage: errMsg });
+          return;
+        }
+        if (!streamedText && finalResultText) {
+          opts.onChunk?.(finalResultText);
+        }
+        resolveRun({
+          text: cleanText || rawStdout.trim() || `${cmd} completed.`,
+          exitCode,
+          isError: exitCode !== 0,
+          ...(exitCode !== 0 ? { errorMessage: stderrBuf.trim() || `${cmd} exited with code ${exitCode}` } : {})
+        });
       });
     });
   } finally {
@@ -737,14 +1256,43 @@ export async function runSubscriptionCliAgent(opts: {
 
 function rankModelId(id: string): number {
   const low = id.toLowerCase();
-  if (low.includes('gpt-5-codex') || low.includes('gemini-3') || low.includes('claude-opus-4-1') || low.includes('claude-sonnet-4-5')) return 0;
-  if (low.includes('gpt-5') || low.includes('gemini-2.5-pro') || low.includes('claude-opus-4') || low.includes('claude-sonnet-4')) return 1;
-  if (low.includes('codex') || low.includes('o4-mini') || low.includes('o3') || low.includes('gemini-2.5-flash') || low.includes('claude-3-7')) return 2;
-  if (low.includes('gpt-4.1') || low.includes('gpt-4o') || low.includes('gemini-2.0') || low.includes('haiku')) return 3;
-  return 4;
+  if (low === 'auto') return 0;
+  if (/(gpt-6\.2|claude-opus-5-5|claude-sonnet-5-5|claude-fable-5-2|gemini-3\.5|gemini-3-pro)/i.test(low)) return 0;
+  if (/(gpt-6\.1|gpt-6-|claude-haiku-5-5|claude-opus-5|claude-sonnet-5|gemini-3\.1|gemini-2\.5-pro)/i.test(low)) return 1;
+  if (/(gpt-5\.6|gpt-5-codex|claude-opus-4-8|claude-opus-4-7|claude-opus-4-6|claude-sonnet-4-6|claude-opus-4-1|claude-sonnet-4-5)/i.test(low)) return 2;
+  if (/(gpt-5|codex|o4-mini|o3|gemini-2\.5-flash|claude-opus-4|claude-sonnet-4)/i.test(low)) return 3;
+  if (/(gpt-4\.1|gpt-4o|gemini-2\.0|haiku)/i.test(low)) return 4;
+  return 5;
 }
 
-function catalogFallbackModels(provider: AgentProviderId): DiscoveredModelEntry[] {
+function catalogFallbackModels(provider: AgentProviderId, forceRefresh = false): DiscoveredModelEntry[] {
+  if (provider === 'codex_sub') {
+    const local = readCodexLocalModels(forceRefresh);
+    if (local.models.length > 0) return local.models;
+  } else if (provider === 'openai_codex') {
+    const local = readCodexLocalModels(forceRefresh);
+    if (local.models.length > 0) return local.models.map((m) => ({ ...m, provider: 'openai_codex' }));
+  } else if (provider === 'claude_code_sub') {
+    const local = readClaudeLocalModels(forceRefresh);
+    if (local.length > 0) {
+      return [
+        ...local,
+        { id: 'sonnet', name: 'Sonnet (Latest CLI Alias)', provider: 'claude_code_sub', supportsReasoning: true },
+        { id: 'opus', name: 'Opus (Latest CLI Alias)', provider: 'claude_code_sub', supportsReasoning: true },
+        { id: 'haiku', name: 'Haiku (Latest CLI Alias)', provider: 'claude_code_sub', supportsReasoning: true }
+      ];
+    }
+  } else if (provider === 'claude') {
+    const local = readClaudeLocalModels(forceRefresh);
+    if (local.length > 0) return local.map((m) => ({ ...m, provider: 'claude' }));
+  } else if (provider === 'gemini_cli_sub') {
+    const local = readGeminiLocalModels(forceRefresh);
+    if (local.length > 0) return local;
+  } else if (provider === 'gemini') {
+    const local = readGeminiLocalModels(forceRefresh).filter((m) => m.id !== 'auto');
+    if (local.length > 0) return local.map((m) => ({ ...m, provider: 'gemini' }));
+  }
+
   const entry = PROVIDER_CATALOG.find((p) => p.provider === provider);
   if (!entry) return [];
   return entry.models.map((m) => ({
@@ -880,13 +1428,14 @@ export async function fetchProviderModels(req: ModelDiscoveryRequest): Promise<M
     const hasCustomLocalBase = Boolean(req.baseUrl && /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(req.baseUrl));
 
     if (!apiKey && !hasCustomLocalBase) {
+      const fallback = catalogFallbackModels(provider, req.forceRefresh);
       return {
         ok: true,
         provider,
         source: 'catalog',
         fetchedAt,
-        models: catalogFallbackModels(provider),
-        warning: `Set ${provider === 'gemini' ? 'GEMINI_API_KEY' : provider === 'openai_codex' ? 'OPENAI_API_KEY' : 'ANTHROPIC_API_KEY'} (or a local Base URL) to fetch live models from the provider.`
+        models: fallback,
+        warning: `Set ${provider === 'gemini' ? 'GEMINI_API_KEY' : provider === 'openai_codex' ? 'OPENAI_API_KEY' : 'ANTHROPIC_API_KEY'} (or a local Base URL) to query live provider /models API.`
       };
     }
 
@@ -905,8 +1454,8 @@ export async function fetchProviderModels(req: ModelDiscoveryRequest): Promise<M
         provider,
         source: 'catalog',
         fetchedAt,
-        models: catalogFallbackModels(provider),
-        warning: 'Provider returned an empty model list; showing curated catalog.'
+        models: catalogFallbackModels(provider, req.forceRefresh),
+        warning: 'Provider returned an empty model list; showing current local catalog.'
       };
     } catch (err) {
       return {
@@ -914,17 +1463,18 @@ export async function fetchProviderModels(req: ModelDiscoveryRequest): Promise<M
         provider,
         source: 'catalog',
         fetchedAt,
-        models: catalogFallbackModels(provider),
-        warning: `Live model fetch failed (${err instanceof Error ? err.message : String(err)}); showing curated catalog.`
+        models: catalogFallbackModels(provider, req.forceRefresh),
+        warning: `Live model fetch failed (${err instanceof Error ? err.message : String(err)}); showing local catalog.`
       };
     }
   }
 
-  // Subscription CLIs: probe local CLI binary + optionally enrich with live API models if env key is available
+  // Subscription CLIs: probe local CLI binary + live local model catalog/command + auth status
   if (provider === 'claude_code_sub' || provider === 'codex_sub' || provider === 'gemini_cli_sub') {
     const cmd = provider === 'claude_code_sub' ? 'claude' : provider === 'codex_sub' ? 'codex' : 'gemini';
     const probed = probeBinary(cmd);
-    const baseModels = catalogFallbackModels(provider);
+    const auth = probed.installed ? probeCliAuthStatus(cmd) : {};
+    const baseModels = catalogFallbackModels(provider, req.forceRefresh);
     const envKey =
       provider === 'claude_code_sub'
         ? process.env.ANTHROPIC_API_KEY
@@ -956,9 +1506,15 @@ export async function fetchProviderModels(req: ModelDiscoveryRequest): Promise<M
           models: merged
         };
       } catch {
-        // fall through to CLI-detected curated list
+        // fall through to CLI-detected live local models
       }
     }
+
+    const warning = !probed.installed
+      ? `Local '${cmd}' CLI not detected on PATH.`
+      : auth.authenticated === false
+        ? auth.authStatus
+        : undefined;
 
     return {
       ok: true,
@@ -967,7 +1523,7 @@ export async function fetchProviderModels(req: ModelDiscoveryRequest): Promise<M
       fetchedAt,
       cliVersion: probed.version,
       models: baseModels,
-      ...(!probed.installed ? { warning: `Local '${cmd}' CLI not detected on PATH.` } : {})
+      ...(warning ? { warning } : {})
     };
   }
 
@@ -976,6 +1532,6 @@ export async function fetchProviderModels(req: ModelDiscoveryRequest): Promise<M
     provider,
     source: 'catalog',
     fetchedAt,
-    models: catalogFallbackModels(provider)
+    models: catalogFallbackModels(provider, req.forceRefresh)
   };
 }

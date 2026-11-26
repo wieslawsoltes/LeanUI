@@ -1,7 +1,12 @@
 import { cloneGraph, getAllModules, uid } from '@leanui/core';
 import { LEANUI_MCP_TOOLS, type LeanUIMcpServer } from '@leanui/mcp-server';
 import { verifySolution } from '@leanui/verifier';
-import { callLlmApiProvider, PROVIDER_CATALOG, runSubscriptionCliAgent, type LlmMessage } from './providers.js';
+import {
+  callLlmApiProvider,
+  getLiveProviderCatalog,
+  runSubscriptionCliAgent,
+  type LlmMessage
+} from './providers.js';
 import type {
   AgentApprovalDecision,
   AgentHarnessEvent,
@@ -443,7 +448,7 @@ export class AgentHarnessEngine {
 
   public async run(prompt: string, config: AgentRunConfig, callbacks: AgentHarnessCallbacks = {}): Promise<AgentRunResult> {
     const runId = uid('run');
-    const catalog = PROVIDER_CATALOG.find((p) => p.provider === config.provider);
+    const catalog = getLiveProviderCatalog().find((p) => p.provider === config.provider);
     const model = config.model?.trim() || catalog?.defaultModel || 'leanui-architect-v1';
     const { mode, permissionMode, reasoningEffort } = this.resolveEffectivePolicy(config);
     callbacks.onEvent?.({
@@ -460,17 +465,20 @@ export class AgentHarnessEngine {
       return this.runBuiltinAgent(prompt, config, callbacks, runId);
     }
 
-    // Subscription CLI coding agents (Claude Code / Codex / Gemini CLI)
+    // Subscription CLI coding agents (Claude Code / Codex / Gemini CLI) with live JSONL streaming & MCP tools
     if (
       config.provider === 'claude_code_sub' ||
       config.provider === 'codex_sub' ||
       config.provider === 'gemini_cli_sub'
     ) {
       const plan: AgentPlanStep[] = [
-        { id: 's1', title: `Launch ${catalog?.label || config.provider} (${model} · ${mode} · ${permissionMode})`, status: 'in_progress' },
+        { id: 's1', title: `Run ${catalog?.label || config.provider} (${model} · ${mode})`, status: 'in_progress' },
         { id: 's2', title: 'Sync & verify resulting LeanUI Solution', status: 'pending' }
       ];
       callbacks.onEvent?.({ type: 'plan', steps: plan });
+      const toolCalls: AgentToolCallRecord[] = [];
+      let anyMutatingMcpTool = false;
+
       const res = await runSubscriptionCliAgent({
         provider: config.provider,
         prompt: `${this.buildSystemPrompt(config)}\n\nUser Request:\n${prompt}`,
@@ -482,13 +490,66 @@ export class AgentHarnessEngine {
         mcpEndpointUrl: config.mcpEndpointUrl,
         mcpStdioScript: config.mcpStdioScript,
         leanProjectDir: config.leanProjectDir || this.mcpServer.getLeanProjectDir(),
+        readOnlyTools: [...READ_ONLY_TOOLS],
         onChunk: (chunk) => callbacks.onEvent?.({ type: 'message_delta', text: chunk }),
+        onThought: (thought) => callbacks.onEvent?.({ type: 'thought', text: thought }),
+        onToolCall: (call) => {
+          toolCalls.push(call);
+          callbacks.onEvent?.({ type: 'tool_call', call });
+        },
+        onToolResult: (call) => {
+          const existing = toolCalls.find((c) => c.id === call.id);
+          if (existing) {
+            existing.ok = call.ok;
+            existing.output = call.output;
+            existing.durationMs = call.durationMs;
+          } else {
+            toolCalls.push(call);
+          }
+          if (call.ok && !READ_ONLY_TOOLS.has(call.name)) anyMutatingMcpTool = true;
+          callbacks.onEvent?.({ type: 'tool_result', call });
+        },
         signal: callbacks.signal
       });
-      plan[0].status = res.exitCode === 0 ? 'completed' : 'failed';
-      plan[1].status = 'completed';
+
+      const failed = Boolean(res.isError || res.exitCode !== 0);
+      plan[0].status = failed ? 'failed' : 'completed';
+      plan[1].status = failed ? 'failed' : 'completed';
       callbacks.onEvent?.({ type: 'plan', steps: plan });
-      callbacks.onEvent?.({ type: 'completed', stopReason: 'end_turn', summary: res.text, toolCalls: [] });
+
+      if (failed) {
+        const errMsg = res.errorMessage || res.text || `${config.provider} exited with code ${res.exitCode}`;
+        callbacks.onEvent?.({ type: 'error', message: errMsg });
+        callbacks.onEvent?.({ type: 'completed', stopReason: 'error', summary: errMsg, toolCalls });
+        return {
+          runId,
+          provider: config.provider,
+          model,
+          mode,
+          permissionMode,
+          reasoningEffort,
+          stopReason: 'error',
+          finalMessage: errMsg,
+          plan,
+          toolCalls,
+          solutionMutated: false,
+          graphMutated: false
+        };
+      }
+
+      if (anyMutatingMcpTool) {
+        const sln = this.mcpServer.getSolution();
+        const ver = verifySolution(sln);
+        callbacks.onEvent?.({
+          type: 'workspace_synced',
+          solutionName: sln.name,
+          activeGraphTitle: this.mcpServer.getGraph().title,
+          moduleCount: ver.totalModuleCount,
+          errorCount: ver.errorCount
+        });
+      }
+
+      callbacks.onEvent?.({ type: 'completed', stopReason: 'end_turn', summary: res.text, toolCalls });
       return {
         runId,
         provider: config.provider,
@@ -499,11 +560,11 @@ export class AgentHarnessEngine {
         stopReason: 'end_turn',
         finalMessage: res.text,
         plan,
-        toolCalls: [],
-        solutionMutated: true,
-        graphMutated: true,
-        updatedSolution: cloneGraph(this.mcpServer.getSolution()),
-        updatedGraph: cloneGraph(this.mcpServer.getGraph())
+        toolCalls,
+        solutionMutated: anyMutatingMcpTool,
+        graphMutated: anyMutatingMcpTool,
+        ...(anyMutatingMcpTool ? { updatedSolution: cloneGraph(this.mcpServer.getSolution()) } : {}),
+        ...(anyMutatingMcpTool ? { updatedGraph: cloneGraph(this.mcpServer.getGraph()) } : {})
       };
     }
 
