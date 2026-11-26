@@ -933,4 +933,44 @@ test('Verified Control Templates and Custom Logic showcase presets evaluate clea
   const pPorts = getNodePorts(nestedTpl.templateSpecGraph.nodes[0]);
   const statPorts = getNodePorts(nestedTpl.templateSpecGraph.nodes[3]);
   assert.equal(isPortCompatible(pPorts.outputs[0], statPorts.inputs.find((p) => p.id === 'value')), true);
+
+  // 4. Phase 1: Two-way template prop mode + custom named events round-trip & dynamic TemplatedControl event ports
+  const interactiveTpl = {
+    id: 'tpl_interactive',
+    category: 'design',
+    kind: 'control_template',
+    name: 'ConfirmDialog',
+    templateName: 'ConfirmDialog',
+    targetKind: 'card',
+    rootContainer: 'card',
+    props: [{ name: 'note', propType: 'String', defaultValue: 'Draft', mode: 'twoWay' }],
+    events: ['onConfirm', 'onDismiss'],
+    parts: [
+      { id: 'pt_ok', kind: 'button', text: 'Confirm', eventName: 'onConfirm' },
+      { id: 'pt_cancel', kind: 'button', text: 'Cancel', eventName: 'onDismiss' }
+    ],
+    x: 0,
+    y: 0
+  };
+  const sg = controlTemplateToSpecGraph(interactiveTpl);
+  const compiled = specGraphToControlTemplate(sg);
+  assert.equal(compiled.props[0].mode, 'twoWay');
+  assert.deepEqual(compiled.events, ['onConfirm', 'onDismiss']);
+  assert.equal(compiled.parts[0].eventName, 'onConfirm');
+  assert.equal(compiled.parts[1].eventName, 'onDismiss');
+
+  const tcInstance = {
+    id: 'tc_confirm',
+    category: 'view',
+    kind: 'templated_control',
+    name: 'ConfirmBox',
+    templateName: 'ConfirmDialog',
+    propValues: { note: '{draftNote}' },
+    templateEvents: compiled.events,
+    x: 0,
+    y: 0
+  };
+  const tcPorts = getNodePorts(tcInstance);
+  const outIds = tcPorts.outputs.map((p) => p.id);
+  assert.ok(outIds.includes('onClick') && outIds.includes('onConfirm') && outIds.includes('onDismiss'));
 });

@@ -196,4 +196,51 @@ def ControlTemplateSpec.isValid (t : ControlTemplateSpec) : Bool :=
 abbrev ControlTemplatesValid (templates : List ControlTemplateSpec) : Prop :=
   templates.all ControlTemplateSpec.isValid = true
 
+/-! ## Formally Verified State Machines (FSMs) & Multi-Rule Validators -/
+
+structure FSMTransitionSpec where
+  fromState : String
+  event     : String
+  toState   : String
+  deriving Repr, BEq
+
+structure FSMSpec where
+  name           : String
+  states         : List String
+  initialState   : String
+  terminalStates : List String
+  transitions    : List FSMTransitionSpec
+  deriving Repr, BEq
+
+def FSMSpec.isValid (m : FSMSpec) : Bool :=
+  nonEmptyStr m.name &&
+  !m.states.isEmpty &&
+  m.states.any (fun s => s == m.initialState) &&
+  m.terminalStates.all (fun t => m.states.any (fun s => s == t)) &&
+  m.transitions.all (fun tr =>
+    nonEmptyStr tr.event &&
+    m.states.any (fun s => s == tr.fromState) &&
+    m.states.any (fun s => s == tr.toState))
+
+abbrev FSMsValid (fsms : List FSMSpec) : Prop :=
+  fsms.all FSMSpec.isValid = true
+
+structure ValidatorRuleSpec where
+  label   : String
+  message : String
+  deriving Repr, BEq
+
+structure ValidatorSpec where
+  name  : String
+  rules : List ValidatorRuleSpec
+  deriving Repr, BEq
+
+def ValidatorSpec.isValid (v : ValidatorSpec) : Bool :=
+  nonEmptyStr v.name &&
+  !v.rules.isEmpty &&
+  v.rules.all (fun r => nonEmptyStr r.label && nonEmptyStr r.message)
+
+abbrev ValidatorsValid (validators : List ValidatorSpec) : Prop :=
+  validators.all ValidatorSpec.isValid = true
+
 end LeanUI

@@ -27,6 +27,8 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
   const leanTheorems = getNodesByKind(state.nodes, 'lean_theorem');
   const leanTactics = getNodesByKind(state.nodes, 'lean_tactic');
   const controlTemplates = getNodesByKind(state.nodes, 'control_template');
+  const stateMachines = getNodesByKind(state.nodes, 'state_machine');
+  const validators = getNodesByKind(state.nodes, 'validator');
   const styles = getNodesByKind(state.nodes, 'style');
   const resources = getNodesByKind(state.nodes, 'resource');
   const dataSources = getNodesByKind(state.nodes, 'datasource');
@@ -129,6 +131,20 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
       formula: `ControlTemplatesValid controlTemplates`,
       ok: !hasErrorCode(['TPL']),
       visible: controlTemplates.length > 0 || state.nodes.some((n) => n.category === 'template')
+    },
+    {
+      name: 'state_machines_valid',
+      scope: 'Finite State Machine States, Init & Transition Closure',
+      formula: `FSMsValid stateMachines`,
+      ok: !hasErrorCode(['FSM']),
+      visible: stateMachines.length > 0
+    },
+    {
+      name: 'validators_valid',
+      scope: 'Multi-Rule Validation Pipeline Completeness & Types',
+      formula: `ValidatorsValid validators`,
+      ok: !hasErrorCode(['VAL']),
+      visible: validators.length > 0
     }
   ];
 

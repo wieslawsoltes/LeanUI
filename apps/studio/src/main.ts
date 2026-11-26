@@ -6,7 +6,7 @@ import './styles/preview.css';
 import './styles/dialogs.css';
 import './styles/ide-dock.css';
 
-import { generateSolutionLakefile } from '@leanui/codegen';
+import { generatePrototypeHtml, generateSolutionLakefile } from '@leanui/codegen';
 import {
   CONTAINER_VIEW_KINDS,
   CONTROL_TEMPLATE_ROOT_CONTAINERS,
@@ -2288,6 +2288,16 @@ function bootstrap(): void {
     closeMenus();
     const name = sanitizeIdent(state.appTitle, 'GeneratedApp');
     downloadFile(`${name}.html`, state.generatedHtml, 'text/html;charset=utf-8');
+  });
+
+  document.getElementById('exportPrototypeBtn')?.addEventListener('click', () => {
+    closeMenus();
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    const name = sanitizeIdent(state.solution.name || 'LeanUIPrototype', 'LeanUIPrototype');
+    const html = generatePrototypeHtml(state.solution, state.prototypeModuleId || state.activeModuleId || undefined);
+    downloadFile(`${name}-prototype.html`, html, 'text/html;charset=utf-8');
+    showToast(`Exported connected multi-screen prototype (${name}-prototype.html)`);
   });
 
   getRequiredEl('exportTsxBtn').addEventListener('click', () => {

@@ -196,6 +196,48 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`abbrev ControlTemplatesValid (templates : List ControlTemplateSpec) : Prop :=`);
   lines.push(`  templates.all ControlTemplateSpec.isValid = true`);
   lines.push(``);
+  lines.push(`structure FSMTransitionSpec where`);
+  lines.push(`  fromState : String`);
+  lines.push(`  event     : String`);
+  lines.push(`  toState   : String`);
+  lines.push(`  deriving Repr, BEq`);
+  lines.push(``);
+  lines.push(`structure FSMSpec where`);
+  lines.push(`  name           : String`);
+  lines.push(`  states         : List String`);
+  lines.push(`  initialState   : String`);
+  lines.push(`  terminalStates : List String`);
+  lines.push(`  transitions    : List FSMTransitionSpec`);
+  lines.push(`  deriving Repr, BEq`);
+  lines.push(``);
+  lines.push(`def FSMSpec.isValid (m : FSMSpec) : Bool :=`);
+  lines.push(`  nonEmptyStr m.name &&`);
+  lines.push(`  !m.states.isEmpty &&`);
+  lines.push(`  m.states.any (fun s => s == m.initialState) &&`);
+  lines.push(`  m.terminalStates.all (fun t => m.states.any (fun s => s == t)) &&`);
+  lines.push(`  m.transitions.all (fun tr => nonEmptyStr tr.event && m.states.any (fun s => s == tr.fromState) && m.states.any (fun s => s == tr.toState))`);
+  lines.push(``);
+  lines.push(`abbrev FSMsValid (fsms : List FSMSpec) : Prop :=`);
+  lines.push(`  fsms.all FSMSpec.isValid = true`);
+  lines.push(``);
+  lines.push(`structure ValidatorRuleSpec where`);
+  lines.push(`  label   : String`);
+  lines.push(`  message : String`);
+  lines.push(`  deriving Repr, BEq`);
+  lines.push(``);
+  lines.push(`structure ValidatorSpec where`);
+  lines.push(`  name  : String`);
+  lines.push(`  rules : List ValidatorRuleSpec`);
+  lines.push(`  deriving Repr, BEq`);
+  lines.push(``);
+  lines.push(`def ValidatorSpec.isValid (v : ValidatorSpec) : Bool :=`);
+  lines.push(`  nonEmptyStr v.name &&`);
+  lines.push(`  !v.rules.isEmpty &&`);
+  lines.push(`  v.rules.all (fun r => nonEmptyStr r.label && nonEmptyStr r.message)`);
+  lines.push(``);
+  lines.push(`abbrev ValidatorsValid (validators : List ValidatorSpec) : Prop :=`);
+  lines.push(`  validators.all ValidatorSpec.isValid = true`);
+  lines.push(``);
   lines.push(`mutual`);
   lines.push(`  def VNode.wellFormed {S A : Type} (s : S) : VNode S A → Prop`);
   lines.push(`    | .container _ _ children       => VNode.listWellFormed s children`);
@@ -1300,6 +1342,53 @@ function emitModuleBody(
     lines.push(`]`);
     lines.push(``);
     lines.push(`theorem control_templates_valid : ControlTemplatesValid controlTemplates := by`);
+    lines.push(`  decide`);
+    lines.push(``);
+  }
+
+  const stateMachines = getNodesByKind(graph.nodes, 'state_machine');
+  if (stateMachines.length > 0) {
+    lines.push(`/-! ## Formally Verified Finite State Machines (FSMs) -/`);
+    lines.push(`def stateMachines : List FSMSpec := [`);
+    lines.push(
+      stateMachines
+        .map((sm) => {
+          const statesLit = (sm.states ?? []).map((s) => JSON.stringify(s)).join(', ');
+          const termLit = (sm.terminalStates ?? []).map((s) => JSON.stringify(s)).join(', ');
+          const transLit = (sm.transitions ?? [])
+            .map(
+              (tr) =>
+                `{ fromState := ${JSON.stringify(tr.from)}, event := ${JSON.stringify(tr.event)}, toState := ${JSON.stringify(tr.to)} }`
+            )
+            .join(', ');
+          return `  { name := ${JSON.stringify(sm.name)}, states := [${statesLit}], initialState := ${JSON.stringify(sm.initialState)}, terminalStates := [${termLit}], transitions := [${transLit}] }`;
+        })
+        .join(',\n')
+    );
+    lines.push(`]`);
+    lines.push(``);
+    lines.push(`theorem state_machines_valid : FSMsValid stateMachines := by`);
+    lines.push(`  decide`);
+    lines.push(``);
+  }
+
+  const validators = getNodesByKind(graph.nodes, 'validator');
+  if (validators.length > 0) {
+    lines.push(`/-! ## Formally Verified Multi-Rule Validators -/`);
+    lines.push(`def validators : List ValidatorSpec := [`);
+    lines.push(
+      validators
+        .map((v) => {
+          const rulesLit = (v.rules ?? [])
+            .map((r) => `{ label := ${JSON.stringify(r.label)}, message := ${JSON.stringify(r.message || r.label)} }`)
+            .join(', ');
+          return `  { name := ${JSON.stringify(v.name)}, rules := [${rulesLit}] }`;
+        })
+        .join(',\n')
+    );
+    lines.push(`]`);
+    lines.push(``);
+    lines.push(`theorem validators_valid : ValidatorsValid validators := by`);
     lines.push(`  decide`);
     lines.push(``);
   }

@@ -93,11 +93,11 @@ Open **Topbar Preset → `Custom Logic, Rules & FSM Engine`** (or Solution Explo
 
 | Kind | Purpose | Ports |
 | :--- | :--- | :--- |
-| `tpl_prop` | Declares a typed `{tpl:propName}` input (`String`, `Nat`, `Bool`, `Color`) with `defaultValue` and WYSIWYG `sampleValue`. | Out: `val : TemplateBinding` |
+| `tpl_prop` | Declares a typed `{tpl:propName}` input (`String`, `Nat`, `Bool`, `Color`) with `mode: 'oneWay' \| 'twoWay'`, `defaultValue`, and WYSIWYG `sampleValue`. When `mode = 'twoWay'`, nested interactive controls (`input`, `textarea`, `select`, `toggle`, `slider`, `date_picker`, `color_picker`, `chip_group`, `rating`) write mutations back into the parent screen's bound `state` node and record Timeline Debugger steps. | Out: `val : TemplateBinding` |
 | `tpl_resource` | References a `{res:resourceKey}` token or i18n entry from the parent's wired `ResourceBundle` (live swatch preview & `TPL003` check). | Out: `val : TemplateBinding` |
-| `tpl_part` | Visual part (`text`, `badge`, `button`, `progress`, `icon`, **`content_presenter`**, `divider`, `border`, `row`, `stack`). Can wire either into `tpl_root.parts` OR nest inside any View container via `parent : VNode`. | In: `parent`, `text`, `bg`, `fg`, `border`, `visible` · Out: `part : TemplatePart` |
+| `tpl_part` | Visual part (`text`, `badge`, `button`, `progress`, `icon`, **`content_presenter`**, `divider`, `border`, `row`, `stack`). Button parts accept a custom `eventName` (e.g. `onConfirm`, `onDismiss`) surfaced as a dynamic `Event` output port on `templated_control`. Can wire either into `tpl_root.parts` OR nest inside any View container via `parent : VNode`. | In: `parent`, `text`, `bg`, `fg`, `border`, `visible` · Out: `part : TemplatePart` |
 | `tpl_trigger` | Visual state override (`:hover`, `:active`, `:disabled`, `:checked`) setting `bg`, `fg`, `border`, and `opacity`. | In: `bg`, `fg`, `border` · Out: `trigger : TemplateTrigger` |
-| `tpl_root` | ControlTemplate root hosting `templateName`, `targetKind`, configurable **Root Container**, wireable root brushes, `parts[]`, `triggers[]`, and `children : VNode` for nested View controls. | In: `parts`, `triggers`, `bg`, `fg`, `border` · Out: `children : VNode` |
+| `tpl_root` | ControlTemplate root hosting `templateName`, `targetKind`, configurable **Root Container**, custom `events[]` ports (`onConfirm, onDismiss`), wireable root brushes, `parts[]`, `triggers[]`, and `children : VNode` for nested View controls (including live interactive `tabs`). | In: `parts`, `triggers`, `bg`, `fg`, `border` · Out: `children : VNode` |
 
 > **Full Routing Parity**: `reroute` waypoints (`Shift+Click` / double-click on any wire) and wireless `portal_out`/`portal_in` pairs work transparently on every `TemplateBinding`, `TemplatePart`, `TemplateTrigger`, and `VNode` edge — `specGraphToControlTemplate` follows them cleanly!
 

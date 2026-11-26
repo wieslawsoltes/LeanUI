@@ -34,6 +34,7 @@ import {
   type LeanTypeDeclKind,
   type ProofRuleKind,
   type ResourceTokenKind,
+  type RouteTransitionKind,
   type RuntimeRecord,
   type TableColumnDef,
   type TemplatePropType
@@ -41,6 +42,7 @@ import {
 import {
   getActiveContextResourceBundle,
   getPrimarySelectedNodeId,
+  isInControlTemplateScope,
   syncActiveModuleToSolution,
   syncActiveSubProgramBack,
   type StudioCallbacks,
@@ -1023,6 +1025,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       </div>
     `;
   } else if (node.kind === 'button') {
+    const allMods = getAllModules(state.solution);
     fieldsHtml += `
       <div class="field-group">
         <label class="field-label" for="insp_label">Button Label</label>
@@ -1041,6 +1044,36 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <label class="field-label" for="insp_resourceKey">Resource Key (i18n)</label>
         <input class="input-ctrl mono" id="insp_resourceKey" value="${escapeHtml(node.resourceKey || '')}" />
       </div>
+      ${
+        isInControlTemplateScope(state)
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_btn_eventName">Template Event Port <span class="field-hint">e.g. onClick, onConfirm</span></label>
+              <input class="input-ctrl mono" id="insp_btn_eventName" value="${escapeHtml(node.eventName || 'onClick')}" placeholder="onClick" />
+            </div>`
+          : `<div class="multi-ops-grid">
+              <div class="field-group">
+                <label class="field-label" for="insp_btn_navMod">Navigate Screen <span class="field-hint">Prototype</span></label>
+                <select class="select-ctrl mono" id="insp_btn_navMod">
+                  <option value="">None</option>
+                  ${allMods
+                    .slice(0, 80)
+                    .map(
+                      ({ module: m }) =>
+                        `<option value="${escapeHtml(m.id)}"${node.navigateToModuleId === m.id ? ' selected' : ''}>${escapeHtml(m.name)}</option>`
+                    )
+                    .join('')}
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="insp_btn_navTrans">Transition</label>
+                <select class="select-ctrl mono" id="insp_btn_navTrans">
+                  ${(['none', 'fade', 'slide', 'modal'] as RouteTransitionKind[])
+                    .map((t) => `<option value="${t}"${(node.routeTransition || 'fade') === t ? ' selected' : ''}>${t}</option>`)
+                    .join('')}
+                </select>
+              </div>
+            </div>`
+      }
     `;
   } else if (node.kind === 'progress') {
     fieldsHtml += `
@@ -1319,13 +1352,22 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <label class="field-label" for="insp_tplp_name">Prop Identifier <span class="field-hint">{tpl:${escapeHtml(node.propName)}}</span></label>
         <input class="input-ctrl mono" id="insp_tplp_name" value="${escapeHtml(node.propName || '')}" />
       </div>
-      <div class="field-group">
-        <label class="field-label" for="insp_tplp_type">Lean Prop Type</label>
-        <select class="select-ctrl mono" id="insp_tplp_type">
-          ${(['String', 'Nat', 'Bool', 'Color'] as TemplatePropType[])
-            .map((t) => `<option value="${t}"${node.propType === t ? ' selected' : ''}>${t}</option>`)
-            .join('')}
-        </select>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_tplp_type">Lean Prop Type</label>
+          <select class="select-ctrl mono" id="insp_tplp_type">
+            ${(['String', 'Nat', 'Bool', 'Color'] as TemplatePropType[])
+              .map((t) => `<option value="${t}"${node.propType === t ? ' selected' : ''}>${t}</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_tplp_mode">Binding Mode</label>
+          <select class="select-ctrl mono" id="insp_tplp_mode">
+            <option value="oneWay"${(node.mode || 'oneWay') === 'oneWay' ? ' selected' : ''}>oneWay</option>
+            <option value="twoWay"${node.mode === 'twoWay' ? ' selected' : ''}>twoWay ⇄</option>
+          </select>
+        </div>
       </div>
       <div class="field-group">
         <label class="field-label" for="insp_tplp_def">Default Value</label>
@@ -1418,6 +1460,14 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
           ? `<div class="field-group">
               <label class="field-label" for="insp_tplpt_val">Progress Value (0–100 or {tpl:...})</label>
               <input class="input-ctrl mono" id="insp_tplpt_val" value="${escapeHtml(node.valueExpr || '72')}" />
+            </div>`
+          : ''
+      }
+      ${
+        node.partKind === 'button'
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_tplpt_evt">Event Port Name <span class="field-hint">e.g. onClick, onConfirm</span></label>
+              <input class="input-ctrl mono" id="insp_tplpt_evt" value="${escapeHtml(node.eventName || 'onClick')}" placeholder="onClick" />
             </div>`
           : ''
       }
@@ -1661,6 +1711,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
           : ''
       }
       <div class="field-group">
+        <label class="field-label" for="insp_tplrt_events">Custom Event Ports <span class="field-hint">comma-separated, e.g. onConfirm, onDismiss</span></label>
+        <input class="input-ctrl mono" id="insp_tplrt_events" value="${escapeHtml((node.events || []).join(', '))}" placeholder="onConfirm, onDismiss" />
+      </div>
+      <div class="field-group">
         <label class="field-label" for="insp_tplrt_desc">Description</label>
         <textarea class="textarea-ctrl" id="insp_tplrt_desc" rows="2">${escapeHtml(node.description || '')}</textarea>
       </div>
@@ -1746,6 +1800,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         }
       </div>
       <div class="field-group">
+        <label class="field-label" for="insp_tpl_events">Custom Event Ports <span class="field-hint">comma-separated</span></label>
+        <input class="input-ctrl mono" id="insp_tpl_events" value="${escapeHtml((node.events || []).join(', '))}" placeholder="onConfirm, onDismiss" />
+      </div>
+      <div class="field-group">
         <label class="field-label">Template Properties ({tpl:...}) <button type="button" class="btn btn-sm" id="inspTplAddProp">+ Prop</button></label>
         <div class="schema-list">${propsHtml}</div>
       </div>
@@ -1755,6 +1813,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       </div>
     `;
   } else if (node.kind === 'templated_control') {
+    const allMods = getAllModules(state.solution);
     const pvLines = Object.entries(node.propValues || {})
       .map(([k, v]) => `${k} = ${v}`)
       .join('\n');
@@ -1771,8 +1830,31 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <input class="input-ctrl" id="insp_tc_aria" value="${escapeHtml(node.ariaLabel || '')}" />
       </div>
       <div class="field-group">
-        <label class="field-label" for="insp_tc_props">Property Bindings <span class="field-hint">key = value ({res:...}) per line</span></label>
+        <label class="field-label" for="insp_tc_props">Property Bindings <span class="field-hint">key = value ({res:...} or {stateField}) per line</span></label>
         <textarea class="textarea-ctrl mono" id="insp_tc_props" rows="5">${escapeHtml(pvLines)}</textarea>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_tc_navMod">Navigate Screen</label>
+          <select class="select-ctrl mono" id="insp_tc_navMod">
+            <option value="">None</option>
+            ${allMods
+              .slice(0, 80)
+              .map(
+                ({ module: m }) =>
+                  `<option value="${escapeHtml(m.id)}"${node.navigateToModuleId === m.id ? ' selected' : ''}>${escapeHtml(m.name)}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_tc_navTrans">Transition</label>
+          <select class="select-ctrl mono" id="insp_tc_navTrans">
+            ${(['none', 'fade', 'slide', 'modal'] as RouteTransitionKind[])
+              .map((t) => `<option value="${t}"${(node.routeTransition || 'fade') === t ? ' selected' : ''}>${t}</option>`)
+              .join('')}
+          </select>
+        </div>
       </div>
     `;
   } else if (node.kind === 'grid') {
@@ -2491,6 +2573,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       node.name = v || node.name;
     });
     wireSimple('insp_tplp_type', (v) => { node.propType = v as TemplatePropType; }, 'change');
+    wireSimple('insp_tplp_mode', (v) => { node.mode = v === 'twoWay' ? 'twoWay' : 'oneWay'; }, 'change');
     wireSimple('insp_tplp_def', (v) => { node.defaultValue = v; });
     wireSimple('insp_tplp_sample', (v) => { node.sampleValue = v; });
   } else if (node.kind === 'tpl_resource') {
@@ -2517,6 +2600,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     });
     wireSimple('insp_tplpt_text', (v) => { node.text = v || undefined; });
     wireSimple('insp_tplpt_val', (v) => { node.valueExpr = v || undefined; });
+    wireSimple('insp_tplpt_evt', (v) => { node.eventName = v.trim() || undefined; });
     wireSimple('insp_tplpt_bg', (v) => { node.bg = v || undefined; });
     wireSimple('insp_tplpt_fg', (v) => { node.fg = v || undefined; });
     wireSimple('insp_tplpt_border', (v) => { node.border = v || undefined; });
@@ -2619,6 +2703,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_tplrt_border', (v) => { node.rootBorder = v || undefined; });
     wireSimple('insp_tplrt_rad', (v) => { node.rootRadius = v || undefined; });
     wireSimple('insp_tplrt_pad', (v) => { node.rootPadding = v || undefined; });
+    wireSimple('insp_tplrt_events', (v) => {
+      const evts = v.split(',').map((s) => s.trim()).filter(Boolean);
+      node.events = evts.length ? evts : undefined;
+    });
     wireSimple('insp_tplrt_desc', (v) => { node.description = v; });
 
     const bindRootColor = (pickId: string, textId: string, field: 'rootBg' | 'rootFg' | 'rootBorder') => {
@@ -2681,6 +2769,13 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_tpl_rootCols', (v) => { node.rootColumns = Math.max(1, Math.min(6, Number(v) || 2)); });
     wireSimple('insp_tpl_rootMaxH', (v) => { node.rootMaxHeightPx = Math.max(0, Number(v) || 240); });
     wireSimple('insp_tpl_rootAlign', (v) => { node.rootAlign = v as ControlTemplateRootAlign; }, 'change');
+    wireSimple('insp_tpl_events', (v) => {
+      const evts = v.split(',').map((s) => s.trim()).filter(Boolean);
+      node.events = evts.length ? evts : undefined;
+      getNodesByKind(state.nodes, 'templated_control').forEach((tc) => {
+        if (tc.templateName === node.templateName) tc.templateEvents = node.events;
+      });
+    });
     document.getElementById('inspTplAddProp')?.addEventListener('click', () => {
       callbacks.recordHistory();
       node.props.push({ name: `prop${node.props.length + 1}`, propType: 'String', defaultValue: 'Value' });
@@ -2729,6 +2824,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       const i = Number(el.dataset.tplPartDel);
       el.addEventListener('click', () => { callbacks.recordHistory(); node.parts.splice(i, 1); syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true }); });
     });
+  } else if (node.kind === 'button') {
+    wireSimple('insp_btn_eventName', (v) => { node.eventName = v.trim() || undefined; });
+    wireSimple('insp_btn_navMod', (v) => { node.navigateToModuleId = v || undefined; }, 'change');
+    wireSimple('insp_btn_navTrans', (v) => { node.routeTransition = (v || 'fade') as RouteTransitionKind; }, 'change');
   } else if (node.kind === 'templated_control') {
     document.getElementById('inspEditWiredTplBtn')?.addEventListener('click', () => {
       callbacks.openTemplateEditor(node.id);
@@ -2743,6 +2842,8 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       });
       node.propValues = next;
     });
+    wireSimple('insp_tc_navMod', (v) => { node.navigateToModuleId = v || undefined; }, 'change');
+    wireSimple('insp_tc_navTrans', (v) => { node.routeTransition = (v || 'fade') as RouteTransitionKind; }, 'change');
   } else if (node.kind === 'grid') {
     wireSimple('insp_grid_cols', (v) => { node.columns = Math.max(1, Math.min(6, Number(v) || 2)); });
     wireSimple('insp_grid_gap', (v) => { node.gapPx = Math.max(0, Number(v) || 12); });

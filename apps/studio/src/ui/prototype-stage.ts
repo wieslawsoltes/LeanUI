@@ -5,19 +5,23 @@ import {
   findModuleInSolution,
   getAllModules,
   getNodeById,
+  sanitizeIdent,
+  type RouteTransitionKind,
   type WorkflowLinkKind
 } from '@leanui/core';
+import { generatePrototypeHtml } from '@leanui/codegen';
 import {
   recordRuntimeStep,
   type PrototypeViewportMode,
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
-import { getRequiredEl, showToast } from './dom.js';
+import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import {
   evaluateModuleSummary,
   getConnectedModules,
   getModuleRuntimeState,
+  propagateWorkflowEffects,
   renderLiveModuleUi,
   resetAllModuleRuntimeStates
 } from './module-live-renderer.js';
@@ -169,6 +173,7 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
           <span>Auto-Follow</span>
         </label>
         <button type="button" class="btn btn-sm" id="protoToggleRailBtn">${state.prototypeShowFlowRail ? '◧ Hide Map' : '◧ Flow Map'}</button>
+        <button type="button" class="btn btn-sm" id="protoExportHtmlBtn" title="Export self-contained interactive multi-screen HTML prototype">⬇ Export Proto</button>
         <button type="button" class="btn btn-sm" id="protoEditGraphBtn" title="Edit this view's node graph">◈ Edit</button>
         <button type="button" class="btn btn-sm" id="protoResetBtn" title="Reset prototype runtime states">↺</button>
       </div>
@@ -247,11 +252,28 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
 
   // Mount live interactive UI inside prototype device frame
   const mountEl = getRequiredEl('protoLiveMount');
+  const animateTransition = (transition?: RouteTransitionKind) => {
+    const frame = host.querySelector<HTMLElement>('.proto-device-frame');
+    if (!frame || !transition || transition === 'none') return;
+    frame.style.transition = 'opacity 180ms ease, transform 200ms ease';
+    frame.style.opacity = '0.2';
+    frame.style.transform = transition === 'slide' ? 'translateX(18px)' : transition === 'modal' ? 'scale(0.96)' : 'none';
+    requestAnimationFrame(() => {
+      frame.style.opacity = '1';
+      frame.style.transform = 'none';
+    });
+  };
   renderLiveModuleUi({
     mountEl,
     graph,
     rtState,
     locale: state.previewLocale,
+    onNavigateModule: (targetId, transition) => {
+      const targetMod = findModuleInSolution(state.solution, targetId)?.module;
+      callbacks.navigatePrototypeTo(targetId, { pushHistory: true });
+      animateTransition(transition || 'fade');
+      if (targetMod) showToast(`→ Navigated to ${targetMod.name}`);
+    },
     onStateMutated: (nextState, actionName, actionNodeId) => {
       if (modId === state.activeModuleId) {
         const before = { ...state.runtimeState };
@@ -261,6 +283,13 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
         callbacks.renderDebugger();
       } else {
         state.moduleRuntimeStates.set(modId, nextState);
+      }
+
+      // Live Cross-Module state_sync & event WorkflowLink propagation
+      const synced = propagateWorkflowEffects(state, modId, nextState, actionName);
+      if (synced.length) {
+        updatePreviewBindings(state, callbacks);
+        showToast(`⇄ Synced: ${synced.join(' · ')}`);
       }
 
       // Check if Auto-Follow is enabled and an outgoing `navigate` link matches this action!
@@ -273,6 +302,7 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
         if (navLink) {
           showToast(`→ Auto-navigated to ${navLink.moduleName} (${navLink.label})`);
           callbacks.navigatePrototypeTo(navLink.moduleId, { pushHistory: true });
+          animateTransition('slide');
           return;
         }
       }
@@ -337,6 +367,13 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
     renderPrototypeStage(state, callbacks);
   });
 
+  host.querySelector('#protoExportHtmlBtn')?.addEventListener('click', () => {
+    const html = generatePrototypeHtml(state.solution, modId);
+    const name = sanitizeIdent(state.solution.name || 'LeanUIPrototype', 'LeanUIPrototype');
+    downloadFile(`${name}-prototype.html`, html, 'text/html;charset=utf-8');
+    showToast(`Exported connected prototype (${allMods.length} screens) as ${name}-prototype.html`);
+  });
+
   host.querySelector('#protoEditGraphBtn')?.addEventListener('click', () => {
     callbacks.openModuleTab(modId);
     callbacks.setCenterStageMode('graph');
@@ -363,8 +400,10 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
       const next = applyActionToState(vmFound.module.graph, actNode, vmRt);
       state.moduleRuntimeStates.set(vmModId, next);
       if (vmModId === state.activeModuleId) state.runtimeState = next;
+      const synced = propagateWorkflowEffects(state, vmModId, next, actNode.name);
+      updatePreviewBindings(state, callbacks);
       renderPrototypeStage(state, callbacks);
-      showToast(`Dispatched ${vmFound.module.name}.${actNode.name}`);
+      showToast(synced.length ? `Dispatched ${vmFound.module.name}.${actNode.name} · ${synced.join(', ')}` : `Dispatched ${vmFound.module.name}.${actNode.name}`);
     });
   });
 

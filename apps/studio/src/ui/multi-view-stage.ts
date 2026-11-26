@@ -11,6 +11,7 @@ import {
   evaluateModuleSummary,
   getConnectedModules,
   getModuleRuntimeState,
+  propagateWorkflowEffects,
   renderLiveModuleUi,
   resetAllModuleRuntimeStates,
   resetModuleRuntimeState
@@ -174,6 +175,12 @@ export function renderMultiViewStage(state: StudioState, callbacks: StudioCallba
         graph,
         rtState,
         locale: state.previewLocale,
+        onNavigateModule: (targetId) => {
+          if (!state.multiViewModuleIds.includes(targetId)) {
+            callbacks.pinModuleToMultiView(targetId, true);
+          }
+          showToast(`→ Navigated to connected module`);
+        },
         onStateMutated: (nextState, actionName, actionNodeId) => {
           if (modId === state.activeModuleId) {
             const before = { ...state.runtimeState };
@@ -183,6 +190,11 @@ export function renderMultiViewStage(state: StudioState, callbacks: StudioCallba
             callbacks.renderDebugger();
           } else {
             state.moduleRuntimeStates.set(modId, nextState);
+          }
+          const synced = propagateWorkflowEffects(state, modId, nextState, actionName);
+          if (synced.length) {
+            updatePreviewBindings(state, callbacks);
+            showToast(`⇄ ${synced.join(' · ')}`);
           }
           renderMultiViewStage(state, callbacks);
         }
@@ -203,6 +215,11 @@ export function renderMultiViewStage(state: StudioState, callbacks: StudioCallba
           callbacks.renderDebugger();
         } else {
           state.moduleRuntimeStates.set(modId, nextState);
+        }
+        const synced = propagateWorkflowEffects(state, modId, nextState, actNode.name);
+        if (synced.length) {
+          updatePreviewBindings(state, callbacks);
+          showToast(`⇄ ${synced.join(' · ')}`);
         }
         renderMultiViewStage(state, callbacks);
       });

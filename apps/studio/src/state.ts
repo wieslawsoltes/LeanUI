@@ -512,8 +512,20 @@ export function syncActiveSubProgramBack(state: StudioState): void {
         target.description = compiled.description;
         target.props = compiled.props;
         target.parts = compiled.parts;
+        target.events = compiled.events;
         target.stateTriggers = compiled.stateTriggers;
         target.templateSpecGraph = cloneGraph(childGraph);
+        // Mirror template's custom events onto any TemplatedControl instances wired to it
+        frame.parentGraph.nodes.forEach((pn) => {
+          if (pn.kind === 'templated_control') {
+            const wired = frame.parentGraph.edges.some(
+              (e) => e.fromNode === target.id && e.toNode === pn.id && e.toPort === 'template'
+            );
+            if (wired || pn.templateName === target.templateName) {
+              pn.templateEvents = [...compiled.events];
+            }
+          }
+        });
         frame.title = target.templateName;
       }
     } else {

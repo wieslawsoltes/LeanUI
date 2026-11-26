@@ -3,6 +3,7 @@ import test from 'node:test';
 import { PRESET_LIST, clonePreset, createDefaultSolution } from '@leanui/core';
 import {
   generateLeanSpec,
+  generatePrototypeHtml,
   generateReactTsx,
   generateSolutionLakefile,
   generateSolutionLeanIndex,
@@ -133,4 +134,26 @@ test('CodeGen emits semantic root containers (button, grid, scroll, row) for Tem
   const tsxVt = generateReactTsx(vt);
   assert.ok(htmlVt.includes('stat-tile') && htmlVt.includes('GRID ROOT'));
   assert.ok(tsxVt.includes('stat-tile') && tsxVt.includes('GRID ROOT'));
+});
+
+test('Phase 1: Lean 4 emits formal FSM & Validator theorems and Solution emits connected Prototype HTML', () => {
+  const cl = clonePreset('custom_logic');
+  const leanLake = generateLeanSpec(cl);
+  const leanWasm = generateLeanSpec(cl, { importLeanUI: false });
+
+  for (const lean of [leanLake, leanWasm]) {
+    assert.ok(lean.includes('def stateMachines : List FSMSpec :='));
+    assert.ok(lean.includes('theorem state_machines_valid : FSMsValid stateMachines := by'));
+    assert.ok(lean.includes('def validators : List ValidatorSpec :='));
+    assert.ok(lean.includes('theorem validators_valid : ValidatorsValid validators := by'));
+  }
+  assert.ok(leanWasm.includes('structure FSMSpec where') && leanWasm.includes('structure ValidatorSpec where'));
+
+  const sln = createDefaultSolution();
+  const protoHtml = generatePrototypeHtml(sln);
+  assert.ok(protoHtml.startsWith('<!DOCTYPE html>'));
+  assert.ok(protoHtml.includes('Connected LeanUI Prototype'));
+  assert.ok(protoHtml.includes('BoundedCounter'));
+  assert.ok(protoHtml.includes('navigateTo('));
+  assert.ok(protoHtml.includes('data-vp="mobile"'));
 });

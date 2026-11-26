@@ -772,7 +772,11 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: []
       };
-    case 'templated_control':
+    case 'templated_control': {
+      const extraEvents = (node.templateEvents ?? [])
+        .map((ev) => ev.trim())
+        .filter((ev) => ev && ev !== 'onClick')
+        .map<PortDefinition>((ev) => ({ id: ev, label: ev, portType: 'Event', color: '#f59e0b' }));
       return {
         inputs: [
           PARENT_IN,
@@ -788,8 +792,9 @@ export function getNodePorts(node: GraphNode): NodePorts {
           },
           { id: 'disabled', label: 'disabled : Bool', portType: 'Bool', accepts: ['Bool'], color: '#8b5cf6' }
         ],
-        outputs: [CHILDREN_OUT, { id: 'onClick', label: 'onClick', portType: 'Event', color: '#f59e0b' }]
+        outputs: [CHILDREN_OUT, { id: 'onClick', label: 'onClick', portType: 'Event', color: '#f59e0b' }, ...extraEvents]
       };
+    }
   }
 }
 

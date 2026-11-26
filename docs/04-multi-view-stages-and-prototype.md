@@ -11,9 +11,9 @@ Switch to **`⊞ Multi`** to view, inspect, and interact with **2 to 4+ Views an
 - **Grid & Tile Display Controls**:
   - Layout columns: **`2-Up`**, **`3-Up`**, **`4-Up`** (automatically adapts via CSS `@container` queries when docks narrow the center stage).
   - Tile content: **`UI + VM`** (live interactive UI + ViewModel controls), **`Live UI`**, or **`VM & Nodes`**.
-- **Isolated & Synced Live Execution**:
-  - Every pinned module maintains its own persistent live `RuntimeStateMap` (and the active module stays live-synced with the right-hand Preview, Timeline, and Debugger).
-  - Interact with UI buttons, inputs, sliders, lists, and tables across multiple screens simultaneously.
+- **Isolated & Live Cross-Module Reactive Execution**:
+  - Every pinned module renders **all 36 View controls** (including `grid`, `split_view`, `drawer`, `textarea`, `select`, `stepper`, `breadcrumb`, `chip_group`, `date_picker`, `color_picker`, `rating`, `code_block`, `tree_view`, `chart`, `templated_control`, interactive `tabs`, and recursive `subprogram`s) with its own persistent `RuntimeStateMap`.
+  - **Live `state_sync` & `event` Propagation**: Whenever a module mutates state or dispatches an action, outgoing `state_sync` WorkflowLinks automatically synchronize matching state fields into connected modules, and outgoing `event` WorkflowLinks trigger matching target Actions or State Machines live (with cycle protection and toast trace notifications).
   - Pure **ViewModel modules** (like `SessionStore`) display live State/Computed chips, Invariant badges (`✓ quotaNonNeg`), and clickable **`⚡ Action`** dispatch buttons (`⚡ ConsumeQuota`) right beside UI screens.
 - **Pinning & Connected Navigation**:
   - Use **`+ Pin`** dropdown to add any module from the Solution, or click **`⇄ Pin Connected`** to pin the active module plus every module connected to it via `workflows` or `module_ref`.
@@ -27,10 +27,13 @@ Switch to **`⊞ Multi`** to view, inspect, and interact with **2 to 4+ Views an
 Switch to **`▶ Proto`** to test connected multi-screen user journeys and shared ViewModels interactively:
 
 - **Device Viewport Frames**: Toggle **`Desktop`**, **`Tablet`**, and **`Mobile`** frames to preview responsive presentation.
-- **Connected Screen Navigation**:
+- **Connected Screen Navigation, Direct Button Routes & Animated Transitions**:
   - Click any outgoing transition card under the device frame (e.g., `navigate · Open Cart Calculator → CartCalculator`, `navigate · Proceed to Checkout Form → ValidatedForm`) to transition smoothly between views.
+  - Configure **`Navigate Screen` (`navigateToModuleId`)** and **`Transition` (`none` / `fade` / `slide` / `modal`)** directly in the Inspector of any `button` or `templated_control` to navigate directly from UI controls with animated frame transitions.
   - Use **`← Back`**, **`→ Forward`**, and the interactive **Breadcrumb Trail** (`BoundedCounter › CartCalculator › ValidatedForm`) to move anywhere along your navigation history.
   - Enable **`Auto-Follow`** to automatically follow wired `navigate` routes when clicking matching action buttons inside the live UI.
+- **Standalone Multi-Screen Prototype Export (`⬇ Export Proto`)**:
+  - Click **`⬇ Export Proto`** in the Prototype toolbar (or **`Export ▾ → Export Connected Prototype (.html)`**) to generate a single self-contained, offline-runnable HTML file bundling every screen in the Solution with Back/Forward history, Desktop/Tablet/Mobile viewport toggles, animated fade/slide transitions, and interactive route navigation.
 - **Flow Map Rail & Shared ViewModels (`◧ Flow Map`)**:
   - Lists every screen/component in the Solution with outgoing route counts (`2→`) and highlights modules directly connected to the current view.
   - Displays live **Shared ViewModels** (e.g., `λ SessionStore`) with persistent state (`apiQuota := 49`) and clickable action triggers across screen transitions.

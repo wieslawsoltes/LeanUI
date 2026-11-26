@@ -1,5 +1,6 @@
 import {
   ExprEngine,
+  advanceStateMachine,
   applyActionToState,
   buildStyleInlineCss,
   cloneGraph,
@@ -18,9 +19,13 @@ import {
   getOutgoingEdge,
   getRootViews,
   getViewChildren,
+  interpolateTemplateString,
+  resolveControlTemplateRootLayout,
+  resolveResourceToken,
   resolveResourceValue,
   type LeanUIModule,
   type LeanUIProject,
+  type RouteTransitionKind,
   type RuntimeRecord,
   type RuntimeStateMap,
   type SpecGraph,
@@ -75,6 +80,115 @@ export function resetAllModuleRuntimeStates(state: StudioState): void {
   getAllModules(state.solution).forEach(({ module }) => {
     state.moduleRuntimeStates.set(module.id, cloneGraph(computeInitialStateMap(module.graph)));
   });
+}
+
+/**
+ * Live Cross-Module Reactive Propagation Engine:
+ * Executes outgoing `state_sync` and `event` WorkflowLinks whenever a module mutates state or dispatches an action.
+ * Returns human-readable summaries of propagated effects for toast/trace feedback.
+ */
+export function propagateWorkflowEffects(
+  state: StudioState,
+  sourceModuleId: string,
+  sourceState: RuntimeStateMap,
+  actionName?: string,
+  visited = new Set<string>()
+): string[] {
+  if (visited.has(sourceModuleId)) return [];
+  visited.add(sourceModuleId);
+
+  const effects: string[] = [];
+  const outgoing = state.solution.workflows.filter(
+    (wf) => wf.fromModuleId === sourceModuleId && wf.toModuleId !== sourceModuleId
+  );
+
+  for (const wf of outgoing) {
+    const targetFound = findModuleInSolution(state.solution, wf.toModuleId);
+    if (!targetFound) continue;
+    const targetMod = targetFound.module;
+    const targetGraph =
+      targetMod.id === state.activeModuleId
+        ? { title: state.appTitle, nodes: state.nodes, edges: state.edges }
+        : targetMod.graph;
+    const curTargetState = getModuleRuntimeState(state, targetMod.id, targetGraph);
+
+    if (wf.kind === 'state_sync') {
+      const nextTarget = cloneGraph(curTargetState);
+      let changed = false;
+
+      // Exact port-to-port mapping (if fromPort/toPort match named state fields)
+      const srcField = wf.fromPort && wf.fromPort !== 'output' && wf.fromPort !== 'state' ? wf.fromPort : null;
+      const dstField = wf.toPort && wf.toPort !== 'input' && wf.toPort !== 'state' ? wf.toPort : srcField;
+      if (srcField && dstField && srcField in sourceState && dstField in nextTarget) {
+        if (JSON.stringify(nextTarget[dstField]) !== JSON.stringify(sourceState[srcField])) {
+          nextTarget[dstField] = cloneGraph(sourceState[srcField]);
+          changed = true;
+        }
+      } else {
+        // Auto-sync all matching state/collection keys shared between source & target
+        for (const key of Object.keys(nextTarget)) {
+          if (key in sourceState && JSON.stringify(nextTarget[key]) !== JSON.stringify(sourceState[key])) {
+            nextTarget[key] = cloneGraph(sourceState[key]);
+            changed = true;
+          }
+        }
+      }
+
+      if (changed) {
+        state.moduleRuntimeStates.set(targetMod.id, nextTarget);
+        if (targetMod.id === state.activeModuleId) {
+          state.runtimeState = nextTarget;
+        }
+        effects.push(`state_sync → ${targetMod.name}`);
+        effects.push(...propagateWorkflowEffects(state, targetMod.id, nextTarget, undefined, visited));
+      }
+    } else if (wf.kind === 'event' && actionName) {
+      const normAct = actionName.replace(/^dispatch\s+Action\./i, '').toLowerCase();
+      const fromMatches =
+        !wf.fromPort ||
+        wf.fromPort === 'output' ||
+        wf.fromPort === 'event' ||
+        wf.fromPort.toLowerCase() === normAct ||
+        normAct.includes(wf.fromPort.toLowerCase());
+      if (!fromMatches) continue;
+
+      const targetActions = getNodesByKind(targetGraph.nodes, 'action');
+      const matchedAct =
+        targetActions.find((a) => a.name.toLowerCase() === (wf.toPort || '').toLowerCase()) ||
+        targetActions.find((a) => a.name.toLowerCase() === normAct) ||
+        (wf.toPort === 'input' || wf.toPort === 'event' ? targetActions[0] : undefined);
+
+      if (matchedAct) {
+        const nextTarget = applyActionToState(targetGraph, matchedAct, curTargetState);
+        state.moduleRuntimeStates.set(targetMod.id, nextTarget);
+        if (targetMod.id === state.activeModuleId) {
+          state.runtimeState = nextTarget;
+        }
+        effects.push(`event → ${targetMod.name}.${matchedAct.name}`);
+        effects.push(...propagateWorkflowEffects(state, targetMod.id, nextTarget, matchedAct.name, visited));
+      } else {
+        const targetFsms = getNodesByKind(targetGraph.nodes, 'state_machine');
+        for (const fsm of targetFsms) {
+          const cur = String(curTargetState[fsm.name] ?? fsm.initialState);
+          const tr = (fsm.transitions || []).find(
+            (t) => t.from === cur && (t.event.toLowerCase() === (wf.toPort || '').toLowerCase() || t.event.toLowerCase() === normAct)
+          );
+          if (tr) {
+            const nextTarget = advanceStateMachine(targetGraph, fsm.id, curTargetState, tr.event);
+            state.moduleRuntimeStates.set(targetMod.id, nextTarget);
+            if (targetMod.id === state.activeModuleId) {
+              state.runtimeState = nextTarget;
+            }
+            effects.push(`event → ${targetMod.name}.${fsm.name}.${tr.event}`);
+            effects.push(...propagateWorkflowEffects(state, targetMod.id, nextTarget, tr.event, visited));
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  return effects;
 }
 
 /** Resolves all incoming/outgoing WorkflowLinks & ModuleRef connections for a module. */
@@ -249,16 +363,18 @@ function formatTpl(tpl: string, row: RuntimeRecord): string {
 
 /**
  * Renders any SpecGraph as a self-contained, live interactive UI inside `mountEl`
- * for Multi-View tiles AND Interactive Prototype screens.
+ * for Sub-Programs, Multi-View tiles, AND Interactive Prototype screens (all 36 View controls).
  */
 export function renderLiveModuleUi(args: {
   mountEl: HTMLElement;
   graph: SpecGraph;
   rtState: RuntimeStateMap;
   locale?: string;
+  depth?: number;
   onStateMutated: (nextState: RuntimeStateMap, actionName: string, actionNodeId?: string) => void;
+  onNavigateModule?: (targetModuleId: string, transition?: RouteTransitionKind) => void;
 }): void {
-  const { mountEl, graph, rtState, locale = 'en', onStateMutated } = args;
+  const { mountEl, graph, rtState, locale = 'en', depth = 0, onStateMutated, onNavigateModule } = args;
   mountEl.innerHTML = '';
 
   const roots = getRootViews(graph);
@@ -268,6 +384,10 @@ export function renderLiveModuleUi(args: {
   }
 
   const env = evaluateFullEnv(graph, rtState);
+  const resNodes = getNodesByKind(graph.nodes, 'resource');
+  const darkMode =
+    typeof document !== 'undefined' &&
+    document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')?.content === 'dark';
 
   const resolveRes = (nodeId: string, resourceKey: string | undefined, fallback: string): string => {
     const resEdge = getIncomingEdge(graph.edges, nodeId, 'res');
@@ -288,11 +408,48 @@ export function renderLiveModuleUi(args: {
     }
   };
 
-  const buildNode = (node: ViewNode | { kind: 'subprogram'; id: string; name: string }): HTMLElement => {
+  const dispatchPort = (sourceNodeId: string, portId = 'onClick'): void => {
+    const edge = getOutgoingEdge(graph.edges, sourceNodeId, portId);
+    const target = edge ? getNodeById(graph.nodes, edge.toNode) : null;
+    if (target && target.kind === 'action') {
+      const next = applyActionToState(graph, target, rtState);
+      onStateMutated(next, target.name, target.id);
+    } else if (target && target.kind === 'state_machine') {
+      const cur = String(rtState[target.name] ?? target.initialState);
+      const tr = (target.transitions || []).find((t) => t.from === cur);
+      if (tr) {
+        const next = advanceStateMachine(graph, target.id, rtState, tr.event);
+        onStateMutated(next, `${target.name}.${tr.event}`, target.id);
+      }
+    }
+  };
+
+  const buildNode = (node: ViewNode | { kind: 'subprogram'; id: string; name: string; subGraph?: SpecGraph }): HTMLElement => {
     if (node.kind === 'subprogram') {
-      const box = document.createElement('div');
+      const box = document.createElement('section');
       box.className = 'gen-subprogram';
       box.innerHTML = `<div class="gen-subprogram-head"><span>Sub-Program: <strong>${escapeHtml(node.name)}</strong></span></div>`;
+      if (node.subGraph && depth < 4) {
+        const subBody = document.createElement('div');
+        subBody.className = 'gen-subprogram-body';
+        let nestedState = computeInitialStateMap(node.subGraph);
+        const renderNested = () => {
+          renderLiveModuleUi({
+            mountEl: subBody,
+            graph: node.subGraph!,
+            rtState: nestedState,
+            locale,
+            depth: depth + 1,
+            onStateMutated: (nextSub) => {
+              nestedState = nextSub;
+              renderNested();
+            },
+            onNavigateModule
+          });
+        };
+        renderNested();
+        box.appendChild(subBody);
+      }
       return box;
     }
 
@@ -302,6 +459,30 @@ export function renderLiveModuleUi(args: {
       el.className = `gen-container layout-${node.layout || 'col'} variant-${node.styleVariant || 'card'}`;
       applyStyle(el, node.id);
       if (tag === 'form') el.addEventListener('submit', (e) => e.preventDefault());
+      getViewChildren(graph, node.id).forEach((ch) => el.appendChild(buildNode(ch)));
+      return el;
+    }
+
+    if (node.kind === 'grid') {
+      const el = document.createElement('div');
+      el.className = 'gen-grid';
+      el.style.display = 'grid';
+      el.style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(6, node.columns || 2))}, minmax(0, 1fr))`;
+      el.style.gap = `${Math.max(0, node.gapPx ?? 12)}px`;
+      applyStyle(el, node.id);
+      getViewChildren(graph, node.id).forEach((ch) => el.appendChild(buildNode(ch)));
+      return el;
+    }
+
+    if (node.kind === 'split_view') {
+      const el = document.createElement('div');
+      el.className = `gen-split orient-${node.orientation || 'horizontal'}`;
+      el.style.display = 'grid';
+      const pct = Math.max(15, Math.min(85, node.ratioPercent || 50));
+      if (node.orientation === 'vertical') el.style.gridTemplateRows = `${pct}% ${100 - pct}%`;
+      else el.style.gridTemplateColumns = `${pct}% ${100 - pct}%`;
+      el.style.gap = '10px';
+      applyStyle(el, node.id);
       getViewChildren(graph, node.id).forEach((ch) => el.appendChild(buildNode(ch)));
       return el;
     }
@@ -320,6 +501,12 @@ export function renderLiveModuleUi(args: {
       body.className = 'gen-card-body layout-col';
       getViewChildren(graph, node.id).forEach((ch) => body.appendChild(buildNode(ch)));
       el.appendChild(body);
+      if (node.footerText) {
+        const ft = document.createElement('footer');
+        ft.className = 'gen-card-footer';
+        ft.textContent = node.footerText;
+        el.appendChild(ft);
+      }
       return el;
     }
 
@@ -371,17 +558,22 @@ export function renderLiveModuleUi(args: {
       return det;
     }
 
-    if (node.kind === 'modal') {
+    if (node.kind === 'modal' || node.kind === 'drawer') {
       const wrap = document.createElement('div');
-      wrap.className = 'gen-modal-box';
+      wrap.className = node.kind === 'modal' ? 'gen-modal-box' : `gen-drawer side-${node.side || 'right'}`;
       const edge = getIncomingEdge(graph.edges, node.id, 'open');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       if (src && !env[src.name]) wrap.style.display = 'none';
-      wrap.innerHTML = `<div class="gen-modal-head"><strong>${escapeHtml(resolveRes(node.id, node.resourceKey, node.title || node.name))}</strong></div>`;
+      const title =
+        node.kind === 'modal'
+          ? resolveRes(node.id, node.resourceKey, node.title || node.name)
+          : node.title || node.name;
+      wrap.innerHTML = `<div class="gen-modal-head"><strong>${escapeHtml(title)}</strong></div>`;
       const body = document.createElement('div');
       body.className = 'gen-modal-body';
       getViewChildren(graph, node.id).forEach((ch) => body.appendChild(buildNode(ch)));
       wrap.appendChild(body);
+      applyStyle(wrap, node.id);
       return wrap;
     }
 
@@ -389,7 +581,41 @@ export function renderLiveModuleUi(args: {
       const wrap = document.createElement('div');
       wrap.className = 'gen-tabs';
       const children = getViewChildren(graph, node.id);
-      if (children[0]) wrap.appendChild(buildNode(children[0]));
+      const tabLabels = node.tabs?.length ? node.tabs : children.map((c) => c.name);
+      const bar = document.createElement('div');
+      bar.className = 'gen-tabs-bar';
+      const panelsWrap = document.createElement('div');
+      panelsWrap.className = 'gen-tabs-body';
+      let activeIdx = 0;
+
+      const panels = children.map((ch, idx) => {
+        const p = document.createElement('div');
+        p.style.display = idx === 0 ? '' : 'none';
+        p.appendChild(buildNode(ch));
+        panelsWrap.appendChild(p);
+        return p;
+      });
+
+      const buttons: HTMLButtonElement[] = [];
+      tabLabels.forEach((lbl, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `gen-tab-btn${idx === 0 ? ' active' : ''}`;
+        b.textContent = lbl;
+        b.addEventListener('click', () => {
+          activeIdx = idx;
+          buttons.forEach((btn, i) => btn.classList.toggle('active', i === activeIdx));
+          panels.forEach((p, i) => {
+            p.style.display = i === activeIdx ? '' : 'none';
+          });
+        });
+        buttons.push(b);
+        bar.appendChild(b);
+      });
+
+      if (tabLabels.length) wrap.appendChild(bar);
+      wrap.appendChild(panelsWrap);
+      applyStyle(wrap, node.id);
       return wrap;
     }
 
@@ -397,9 +623,10 @@ export function renderLiveModuleUi(args: {
       const tag = ['h1', 'h2', 'h3', 'p', 'span', 'code'].includes(node.tag) ? node.tag : 'div';
       const el = document.createElement(tag);
       el.className = node.tag === 'badge' ? 'gen-badge' : `gen-${node.tag || 'p'}`;
+      applyStyle(el, node.id);
       const edge = getIncomingEdge(graph.edges, node.id, 'text');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
-      if (src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate')) {
+      if (src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate' || src.kind === 'state_machine' || src.kind === 'validator')) {
         el.textContent = `${node.prefixText || ''}${String(env[src.name] ?? '')}${node.suffixText || ''}`;
       } else {
         el.textContent = resolveRes(node.id, node.resourceKey, node.staticText || '');
@@ -491,6 +718,58 @@ export function renderLiveModuleUi(args: {
       return wrap;
     }
 
+    if (node.kind === 'textarea') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-field';
+      const lbl = document.createElement('label');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const ta = document.createElement('textarea');
+      ta.className = 'gen-input';
+      ta.rows = Math.max(1, node.rows || 3);
+      ta.placeholder = node.placeholder || '';
+      ta.value = bindState ? String(rtState[bindState.name] ?? '') : '';
+      ta.addEventListener('change', () => {
+        if (!bindState) return;
+        const next = { ...cloneGraph(rtState), [bindState.name]: ta.value };
+        onStateMutated(next, `set(${bindState.name}=${JSON.stringify(ta.value)})`, node.id);
+      });
+      wrap.append(lbl, ta);
+      return wrap;
+    }
+
+    if (node.kind === 'select') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-field';
+      const lbl = document.createElement('label');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const sel = document.createElement('select');
+      sel.className = 'gen-input';
+      const curVal = bindState ? String(rtState[bindState.name] ?? '') : '';
+      (node.options || ['Option A', 'Option B']).forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt;
+        o.textContent = opt;
+        if (opt === curVal) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', () => {
+        if (!bindState) return;
+        const coerced = coerceInitValue(sel.value, bindState.leanType);
+        const next = { ...cloneGraph(rtState), [bindState.name]: coerced };
+        onStateMutated(next, `set(${bindState.name}=${JSON.stringify(coerced)})`, node.id);
+      });
+      wrap.append(lbl, sel);
+      return wrap;
+    }
+
     if (node.kind === 'toggle') {
       const edge = getIncomingEdge(graph.edges, node.id, 'checked');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -512,6 +791,193 @@ export function renderLiveModuleUi(args: {
       sp.textContent = node.label || node.name;
       lbl.append(inp, track, sp);
       return lbl;
+    }
+
+    if (node.kind === 'date_picker') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-field';
+      const lbl = document.createElement('label');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const inp = document.createElement('input');
+      inp.type = node.mode === 'time' ? 'time' : node.mode === 'datetime-local' ? 'datetime-local' : 'date';
+      inp.className = 'gen-input';
+      if (node.minDate) inp.min = node.minDate;
+      if (node.maxDate) inp.max = node.maxDate;
+      inp.value = bindState ? String(rtState[bindState.name] ?? '') : '';
+      inp.addEventListener('change', () => {
+        if (!bindState) return;
+        const next = { ...cloneGraph(rtState), [bindState.name]: inp.value };
+        onStateMutated(next, `set(${bindState.name}=${JSON.stringify(inp.value)})`, node.id);
+      });
+      wrap.append(lbl, inp);
+      return wrap;
+    }
+
+    if (node.kind === 'color_picker') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const curHex = bindState && /^#[0-9a-f]{6}$/i.test(String(rtState[bindState.name] ?? ''))
+        ? String(rtState[bindState.name])
+        : node.presets?.[0] || '#2563eb';
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-color-field';
+      const lbl = document.createElement('label');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const row = document.createElement('div');
+      row.className = 'gen-color-row';
+      const inp = document.createElement('input');
+      inp.type = 'color';
+      inp.className = 'gen-color-input';
+      inp.value = curHex;
+      inp.addEventListener('change', () => {
+        if (!bindState) return;
+        const next = { ...cloneGraph(rtState), [bindState.name]: inp.value };
+        onStateMutated(next, `set(${bindState.name}=${JSON.stringify(inp.value)})`, node.id);
+      });
+      const hexOut = document.createElement('span');
+      hexOut.className = 'gen-color-hex';
+      hexOut.textContent = curHex;
+      row.append(inp, hexOut);
+      wrap.append(lbl, row);
+      return wrap;
+    }
+
+    if (node.kind === 'chip_group') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const curVal = bindState ? String(rtState[bindState.name] ?? '') : node.options?.[0] ?? '';
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-chip-group';
+      const lbl = document.createElement('span');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const row = document.createElement('div');
+      row.className = 'gen-chip-row';
+      (node.options || ['Option A', 'Option B']).forEach((opt) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `gen-chip${opt === curVal ? ' active' : ''}`;
+        chip.textContent = opt;
+        chip.addEventListener('click', () => {
+          if (!bindState) return;
+          const next = { ...cloneGraph(rtState), [bindState.name]: opt };
+          onStateMutated(next, `set(${bindState.name}=${JSON.stringify(opt)})`, node.id);
+        });
+        row.appendChild(chip);
+      });
+      wrap.append(lbl, row);
+      return wrap;
+    }
+
+    if (node.kind === 'rating') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const bindState = src && src.kind === 'state' ? src : null;
+      const maxStars = Math.max(1, Math.min(10, Math.round(node.maxStars || 5)));
+      const cur = Math.max(0, Math.min(maxStars, Number(bindState ? rtState[bindState.name] : 0) || 0));
+      const wrap = document.createElement('div');
+      wrap.className = 'gen-rating-field';
+      const lbl = document.createElement('span');
+      lbl.className = 'gen-label';
+      lbl.textContent = node.label || node.name;
+      const row = document.createElement('div');
+      row.className = 'gen-rating-stars';
+      for (let i = 1; i <= maxStars; i++) {
+        const star = document.createElement('button');
+        star.type = 'button';
+        star.className = `gen-star-btn${i <= cur ? ' filled' : ''}`;
+        star.textContent = '★';
+        star.disabled = Boolean(node.readonly);
+        star.addEventListener('click', () => {
+          if (node.readonly || !bindState) return;
+          const next = { ...cloneGraph(rtState), [bindState.name]: i };
+          onStateMutated(next, `set(${bindState.name}=${i})`, node.id);
+        });
+        row.appendChild(star);
+      }
+      wrap.append(lbl, row);
+      return wrap;
+    }
+
+    if (node.kind === 'stepper') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'active');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const activeIdx = src ? Math.max(0, Number(env[src.name]) || 0) : 0;
+      const ol = document.createElement('ol');
+      ol.className = `gen-stepper orient-${node.orientation || 'horizontal'}`;
+      (node.steps || ['Step 1', 'Step 2']).forEach((lbl, idx) => {
+        const li = document.createElement('li');
+        li.className = `gen-step-item${idx < activeIdx ? ' done' : idx === activeIdx ? ' active' : ''}`;
+        li.innerHTML = `<span class="gen-step-num">${idx + 1}</span><span>${escapeHtml(lbl)}</span>`;
+        ol.appendChild(li);
+      });
+      return ol;
+    }
+
+    if (node.kind === 'breadcrumb') {
+      const nav = document.createElement('nav');
+      nav.className = 'gen-breadcrumb';
+      const sep = node.separator || '/';
+      const items = node.items || ['Home', 'Detail'];
+      nav.innerHTML = items
+        .map((it, i) => (i > 0 ? `<span class="gen-crumb-sep">${escapeHtml(sep)}</span>` : '') + `<span>${escapeHtml(it)}</span>`)
+        .join('');
+      return nav;
+    }
+
+    if (node.kind === 'code_block') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'code');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const code = src ? String(env[src.name] ?? '') : node.staticCode || '';
+      const box = document.createElement('div');
+      box.className = 'gen-code-block';
+      box.innerHTML = `<div class="gen-code-head"><span>${escapeHtml(node.title || node.name)}</span><span class="gen-code-lang">${escapeHtml(node.language || 'lean')}</span></div><pre class="gen-code-pre"><code>${escapeHtml(code)}</code></pre>`;
+      return box;
+    }
+
+    if (node.kind === 'tree_view') {
+      const box = document.createElement('div');
+      box.className = 'gen-tree-view';
+      applyStyle(box, node.id);
+      if (node.title) box.innerHTML = `<div class="gen-tree-title">${escapeHtml(node.title)}</div>`;
+      (node.items || []).forEach((it) => {
+        const leaf = document.createElement('div');
+        leaf.className = 'gen-tree-leaf';
+        leaf.innerHTML = `<span>${escapeHtml(it.label)}</span>${it.badge ? `<span class="gen-tree-badge">${escapeHtml(it.badge)}</span>` : ''}`;
+        box.appendChild(leaf);
+      });
+      return box;
+    }
+
+    if (node.kind === 'chart') {
+      const edge = getIncomingEdge(graph.edges, node.id, 'rows');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+      const rows = src && Array.isArray(env[src.name]) ? (env[src.name] as RuntimeRecord[]) : [];
+      const vals = rows.length
+        ? rows.slice(0, 8).map((r) => ({ lbl: String(r[node.labelField || 'title'] ?? ''), v: Math.max(0, Number(r[node.valueField || 'value']) || 0) }))
+        : [
+            { lbl: 'A', v: 42 },
+            { lbl: 'B', v: 78 },
+            { lbl: 'C', v: 64 },
+            { lbl: 'D', v: 92 }
+          ];
+      const maxV = Math.max(1, ...vals.map((x) => x.v));
+      const box = document.createElement('div');
+      box.className = 'gen-chart';
+      box.innerHTML = `<div class="gen-chart-head"><strong>${escapeHtml(node.title || node.name)}</strong><span class="gen-chart-type-pill">${escapeHtml(node.chartType || 'bar')}</span></div><div style="display:flex;align-items:flex-end;gap:6px;height:72px;padding-top:8px">${vals
+        .map(
+          (x) =>
+            `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end"><div style="width:100%;height:${Math.max(8, Math.round((x.v / maxV) * 100))}%;background:${escapeHtml(node.accentHex || '#2563eb')};border-radius:4px 4px 0 0;opacity:0.88" title="${escapeHtml(x.lbl)}: ${x.v}"></div><span style="font-size:9px;opacity:0.7;overflow:hidden;text-overflow:ellipsis;max-width:44px;white-space:nowrap">${escapeHtml(x.lbl)}</span></div>`
+        )
+        .join('')}</div>`;
+      return box;
     }
 
     if (node.kind === 'progress') {
@@ -642,41 +1108,106 @@ export function renderLiveModuleUi(args: {
       return img;
     }
 
-    if (node.kind === 'textarea' || node.kind === 'select') {
-      const el = document.createElement('div');
-      el.className = 'gen-p';
-      el.textContent = node.label || node.name;
-      return el;
-    }
+    if (node.kind === 'templated_control') {
+      const tplEdge = getIncomingEdge(graph.edges, node.id, 'template');
+      const tplByEdge = tplEdge ? getNodeById(graph.nodes, tplEdge.fromNode) : null;
+      const tpl =
+        tplByEdge && tplByEdge.kind === 'control_template'
+          ? tplByEdge
+          : getNodesByKind(graph.nodes, 'control_template').find(
+              (t) => t.templateName === node.templateName || t.name === node.templateName
+            ) || null;
+      const ownResEdge = getIncomingEdge(graph.edges, node.id, 'res');
+      const ownRes = ownResEdge ? getNodeById(graph.nodes, ownResEdge.fromNode) : null;
+      const bundle = ownRes && ownRes.kind === 'resource' ? ownRes : resNodes[0] || null;
+      const interp = (raw?: string) =>
+        interpolateTemplateString(raw, {
+          template: tpl,
+          propValues: node.propValues,
+          resourceBundle: bundle,
+          env,
+          locale,
+          darkMode
+        });
+      const rootLayout = resolveControlTemplateRootLayout(tpl, interp);
+      const wrap = document.createElement(rootLayout.htmlTag);
+      if (wrap instanceof HTMLButtonElement) wrap.type = 'button';
+      wrap.className = rootLayout.className;
+      Object.assign(wrap.style, rootLayout.inlineStyles);
+      const surfaceBg = resolveResourceToken(bundle, 'surfaceBg', { locale, darkMode });
+      const surfaceFg = resolveResourceToken(bundle, 'surfaceFg', { locale, darkMode });
+      if (surfaceBg) wrap.style.setProperty('--tpl-bg', surfaceBg);
+      if (surfaceFg) wrap.style.setProperty('--tpl-fg', surfaceFg);
+      applyStyle(wrap, node.id);
 
-    if (node.kind === 'button') {
-      // Button node
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `gen-btn variant-${node.variant || 'primary'}`;
-      btn.textContent = resolveRes(node.id, node.resourceKey, node.label || node.name);
-      applyStyle(btn, node.id);
-      const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
-      const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
-      btn.disabled = Boolean(disSrc && env[disSrc.name]);
-      btn.addEventListener('click', () => {
-        const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
-        const act = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
-        if (act && act.kind === 'action') {
-          const next = applyActionToState(graph, act, rtState);
-          onStateMutated(next, act.name, act.id);
+      const children = getViewChildren(graph, node.id);
+      let projected = false;
+      (tpl?.parts || []).forEach((part) => {
+        if (part.kind === 'content_presenter') {
+          projected = true;
+          const slot = document.createElement('div');
+          slot.className = 'gen-tpl-slot';
+          children.forEach((ch) => slot.appendChild(buildNode(ch)));
+          wrap.appendChild(slot);
+        } else if (part.kind === 'button') {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'gen-tpl-btn';
+          b.textContent = interp(part.text || node.name);
+          if (part.bg) b.style.background = interp(part.bg);
+          if (part.fg) b.style.color = interp(part.fg);
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dispatchPort(node.id, part.eventName || 'onClick');
+            if (node.navigateToModuleId) onNavigateModule?.(node.navigateToModuleId, node.routeTransition);
+          });
+          wrap.appendChild(b);
+        } else if (part.kind === 'badge') {
+          const sp = document.createElement('span');
+          sp.className = 'gen-tpl-badge';
+          sp.textContent = interp(part.text);
+          if (part.bg) sp.style.background = interp(part.bg);
+          if (part.fg) sp.style.color = interp(part.fg);
+          wrap.appendChild(sp);
+        } else if (part.kind === 'divider') {
+          const hr = document.createElement('hr');
+          hr.className = 'gen-divider';
+          wrap.appendChild(hr);
+        } else {
+          const d = document.createElement('div');
+          d.textContent = interp(part.text);
+          if (part.fg) d.style.color = interp(part.fg);
+          wrap.appendChild(d);
         }
       });
-      return btn;
+      if (!projected && children.length) {
+        children.forEach((ch) => wrap.appendChild(buildNode(ch)));
+      }
+      if (!wrap.querySelector('button') && (getOutgoingEdge(graph.edges, node.id, 'onClick') || node.navigateToModuleId)) {
+        wrap.addEventListener('click', () => {
+          dispatchPort(node.id, 'onClick');
+          if (node.navigateToModuleId) onNavigateModule?.(node.navigateToModuleId, node.routeTransition);
+        });
+      }
+      return wrap;
     }
 
-    // Expanded view elements & templated_control compact summary for Multi-View / Prototype stages
-    const fallbackBox = document.createElement('div');
-    fallbackBox.className = 'gen-card';
-    fallbackBox.style.padding = '8px 10px';
-    fallbackBox.innerHTML = `<div style="font-size:11.5px;font-weight:700">${escapeHtml(node.name)} <span style="opacity:0.6;font-weight:500">(${escapeHtml(node.kind)})</span></div>`;
-    getViewChildren(graph, node.id).forEach((ch) => fallbackBox.appendChild(buildNode(ch)));
-    return fallbackBox;
+    // Button node (with Action, StateMachine, and direct Route Navigation support)
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `gen-btn variant-${node.variant || 'primary'}`;
+    btn.textContent = resolveRes(node.id, node.resourceKey, node.label || node.name);
+    applyStyle(btn, node.id);
+    const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+    const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
+    btn.disabled = Boolean(disSrc && env[disSrc.name]);
+    btn.addEventListener('click', () => {
+      dispatchPort(node.id, 'onClick');
+      if (node.navigateToModuleId) {
+        onNavigateModule?.(node.navigateToModuleId, node.routeTransition);
+      }
+    });
+    return btn;
   };
 
   roots.forEach((r) => mountEl.appendChild(buildNode(r)));

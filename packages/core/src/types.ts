@@ -358,6 +358,8 @@ export interface TemplatePropDef {
   name: string;
   propType: TemplatePropType;
   defaultValue: string;
+  /** Binding direction: 'oneWay' (read-only) or 'twoWay' (inner controls write back to bound parent state). */
+  mode?: 'oneWay' | 'twoWay';
 }
 
 export type ControlTemplatePartKind =
@@ -385,6 +387,8 @@ export interface ControlTemplatePart {
   fontSize?: string;
   valueExpr?: string;
   visibleProp?: string;
+  /** Optional named event emitted by button parts (defaults to 'onClick'). */
+  eventName?: string;
 }
 
 export interface ControlTemplateStateTrigger {
@@ -475,6 +479,8 @@ export interface ControlTemplateNode extends BaseNode {
   description?: string;
   props: TemplatePropDef[];
   parts: ControlTemplatePart[];
+  /** Custom named Event ports exposed on TemplatedControl instances (in addition to default 'onClick'). */
+  events?: string[];
   stateTriggers?: ControlTemplateStateTrigger[];
   /** Optional saved legacy dialog layout. */
   templateGraph?: ControlTemplateGraph;
@@ -490,6 +496,7 @@ export interface TplPropNode extends BaseNode {
   propType: TemplatePropType;
   defaultValue: string;
   sampleValue?: string;
+  mode?: 'oneWay' | 'twoWay';
 }
 
 export interface TplResourceNode extends BaseNode {
@@ -511,6 +518,7 @@ export interface TplPartNode extends BaseNode {
   fontSize?: string;
   valueExpr?: string;
   visibleProp?: string;
+  eventName?: string;
 }
 
 export interface TplTriggerNode extends BaseNode {
@@ -538,6 +546,7 @@ export interface TplRootNode extends BaseNode {
   rootBorder?: string;
   rootRadius?: string;
   rootPadding?: string;
+  events?: string[];
   description?: string;
 }
 
@@ -854,12 +863,19 @@ export interface ToggleNode extends BaseNode {
   label: string;
 }
 
+export type RouteTransitionKind = 'none' | 'fade' | 'slide' | 'modal';
+
 export interface ButtonNode extends BaseNode {
   category: 'view';
   kind: 'button';
   label: string;
   variant: ButtonVariant;
   resourceKey?: string;
+  /** Optional named event emitted when used inside a ControlTemplate (defaults to 'onClick'). */
+  eventName?: string;
+  /** Optional target Solution Module ID to navigate to on click in Prototype / Multi-Screen apps. */
+  navigateToModuleId?: string;
+  routeTransition?: RouteTransitionKind;
 }
 
 export interface ProgressNode extends BaseNode {
@@ -1044,7 +1060,11 @@ export interface TemplatedControlNode extends BaseNode {
   kind: 'templated_control';
   templateName?: string;
   propValues: Record<string, string>;
+  /** Extra named Event output ports mirroring the wired ControlTemplate's `events[]` (e.g. 'onConfirm', 'onDismiss'). */
+  templateEvents?: string[];
   ariaLabel?: string;
+  navigateToModuleId?: string;
+  routeTransition?: RouteTransitionKind;
 }
 
 export type LeanNode = LeanTypeNode | LeanDefNode | LeanTheoremNode | LeanTacticNode;

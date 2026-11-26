@@ -731,6 +731,7 @@ export function controlTemplateToSpecGraph(
         if (tpl.rootBorder !== undefined) n.rootBorder = tpl.rootBorder;
         if (tpl.rootRadius !== undefined) n.rootRadius = tpl.rootRadius;
         if (tpl.rootPadding !== undefined) n.rootPadding = tpl.rootPadding;
+        if (tpl.events) n.events = [...tpl.events];
       } else if (initialSampleValues && n.kind === 'tpl_prop' && initialSampleValues[n.propName] !== undefined) {
         n.sampleValue = initialSampleValues[n.propName];
       }
@@ -759,6 +760,7 @@ export function controlTemplateToSpecGraph(
     rootBorder: tpl.rootBorder,
     rootRadius: tpl.rootRadius,
     rootPadding: tpl.rootPadding,
+    events: tpl.events ? [...tpl.events] : [],
     description: tpl.description || '',
     x: 680,
     y: 160
@@ -779,6 +781,7 @@ export function controlTemplateToSpecGraph(
       propType: p.propType,
       defaultValue: p.defaultValue,
       sampleValue: initialSampleValues?.[p.name] ?? p.defaultValue,
+      mode: p.mode || 'oneWay',
       x: 40,
       y: leftY
     };
@@ -858,6 +861,7 @@ export function controlTemplateToSpecGraph(
       fontSize: part.fontSize,
       valueExpr: part.valueExpr,
       visibleProp: part.visibleProp,
+      eventName: part.eventName,
       x: 360,
       y: midY
     };
@@ -957,6 +961,7 @@ export function specGraphToControlTemplate(
   description: string;
   props: TemplatePropDef[];
   parts: ControlTemplatePart[];
+  events: string[];
   stateTriggers: ControlTemplateStateTrigger[];
   samplePropValues: Record<string, string>;
   viewNodeCount: number;
@@ -1014,7 +1019,8 @@ export function specGraphToControlTemplate(
     return {
       name: pName,
       propType: pn.propType || 'String',
-      defaultValue: pn.defaultValue ?? ''
+      defaultValue: pn.defaultValue ?? '',
+      mode: pn.mode || 'oneWay'
     };
   });
 
@@ -1052,6 +1058,7 @@ export function specGraphToControlTemplate(
     if (pn.fontSize) part.fontSize = pn.fontSize;
     if (pn.valueExpr) part.valueExpr = pn.valueExpr;
     if (visProp) part.visibleProp = visProp;
+    if (pn.eventName) part.eventName = pn.eventName;
     return part;
   });
 
@@ -1078,6 +1085,15 @@ export function specGraphToControlTemplate(
   const rootFg = (rootNode ? resolveBinding(rootNode.id, 'fg') : null) ?? rootNode?.rootFg ?? baseTpl?.rootFg;
   const rootBorder = (rootNode ? resolveBinding(rootNode.id, 'border') : null) ?? rootNode?.rootBorder ?? baseTpl?.rootBorder;
 
+  const declaredEvents = new Set<string>(rootNode?.events ?? baseTpl?.events ?? []);
+  graph.nodes.forEach((n) => {
+    if (n.kind === 'tpl_part' && n.eventName?.trim() && n.eventName.trim() !== 'onClick') {
+      declaredEvents.add(n.eventName.trim());
+    } else if (n.kind === 'button' && n.eventName?.trim() && n.eventName.trim() !== 'onClick') {
+      declaredEvents.add(n.eventName.trim());
+    }
+  });
+
   return {
     templateName: (rootNode?.templateName || baseTpl?.templateName || baseTpl?.name || 'CustomTemplate').trim(),
     targetKind: rootNode?.targetKind || baseTpl?.targetKind || 'card',
@@ -1094,6 +1110,7 @@ export function specGraphToControlTemplate(
     description: rootNode?.description ?? baseTpl?.description ?? '',
     props,
     parts,
+    events: [...declaredEvents],
     stateTriggers,
     samplePropValues,
     viewNodeCount

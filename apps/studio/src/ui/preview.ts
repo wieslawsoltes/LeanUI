@@ -55,7 +55,7 @@ import {
 } from '../state.js';
 import { evaluateDebugBreakpoint } from './debugger.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
-import { getConnectedModules } from './module-live-renderer.js';
+import { getConnectedModules, renderLiveModuleUi } from './module-live-renderer.js';
 import { renderRuntimeMonitor } from './runtime-monitor.js';
 
 const dsStatusById = new Map<string, { text: string; kind: 'live' | 'idle' | 'err' }>();
@@ -254,6 +254,8 @@ interface TemplateSceneRenderCtx {
   showSlotSample: boolean;
   projectSlot?: () => HTMLElement;
   onActionClick?: () => void;
+  onNamedEvent?: (eventName: string) => void;
+  onTwoWayChange?: (propName: string, nextValue: RuntimePrimitive) => void;
   callbacks?: StudioCallbacks;
   onProjectedSlot?: () => void;
   depth?: number;
@@ -325,10 +327,11 @@ function renderTemplateSceneNode(
       b.className = 'gen-tpl-btn';
       b.textContent = ctx.interp(node.text || node.name);
       applyPartStyle(b);
-      if (ctx.onActionClick && !ctx.selectable) {
+      if ((ctx.onNamedEvent || ctx.onActionClick) && !ctx.selectable) {
         b.addEventListener('click', (e) => {
           e.stopPropagation();
-          ctx.onActionClick?.();
+          if (ctx.onNamedEvent) ctx.onNamedEvent(node.eventName || 'onClick');
+          else ctx.onActionClick?.();
         });
       }
       return wrapSelectable(b);
@@ -345,6 +348,13 @@ function renderTemplateSceneNode(
     if (!src) return null;
     if (src.kind === 'tpl_prop') return ctx.interp(`{tpl:${src.propName || src.name}}`);
     if (src.kind === 'tpl_resource') return ctx.interp(`{res:${src.resourceKey || src.name}}`);
+    return null;
+  };
+  const wiredTwoWayProp = (portId: string): string | null => {
+    const src = resolveEffectiveSource(sg, node.id, portId);
+    if (src && src.kind === 'tpl_prop' && src.mode === 'twoWay') {
+      return src.propName || src.name;
+    }
     return null;
   };
   const wiredStyle = (el: HTMLElement): void => {
@@ -463,17 +473,35 @@ function renderTemplateSceneNode(
       el.className = 'gen-tabs';
       const bar = document.createElement('div');
       bar.className = 'gen-tabs-bar';
+      const body = document.createElement('div');
+      body.className = 'gen-tabs-body';
+      const tplChildren = depth < 8 ? getTemplateChildren(sg, node.id) : [];
+      const panels = tplChildren.map((ch, idx) => {
+        const pane = document.createElement('div');
+        pane.style.display = idx === 0 ? '' : 'none';
+        pane.appendChild(renderTemplateSceneNode(sg, ch, { ...ctx, depth: depth + 1 }));
+        body.appendChild(pane);
+        return pane;
+      });
+      const tabBtns: HTMLButtonElement[] = [];
       (node.tabs || ['Tab 1', 'Tab 2']).forEach((lbl, i) => {
         const tb = document.createElement('button');
         tb.type = 'button';
         tb.className = `gen-tab-btn${i === 0 ? ' active' : ''}`;
         tb.textContent = ctx.interp(lbl);
+        tb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          tabBtns.forEach((b, bi) => b.classList.toggle('active', bi === i));
+          if (panels.length > 1) {
+            panels.forEach((p, pi) => {
+              p.style.display = pi === i ? '' : 'none';
+            });
+          }
+        });
+        tabBtns.push(tb);
         bar.appendChild(tb);
       });
       el.appendChild(bar);
-      const body = document.createElement('div');
-      body.className = 'gen-tabs-body';
-      appendChildren(body);
       el.appendChild(body);
       wiredStyle(el);
       return wrapSelectable(el);
@@ -524,10 +552,11 @@ function renderTemplateSceneNode(
       btn.textContent = resolveText(node.label || node.name, node.resourceKey);
       const dis = wiredVal('disabled');
       if (dis && ['true', '1'].includes(dis.trim().toLowerCase())) btn.disabled = true;
-      if (ctx.onActionClick && !ctx.selectable) {
+      if ((ctx.onNamedEvent || ctx.onActionClick) && !ctx.selectable) {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          ctx.onActionClick?.();
+          if (ctx.onNamedEvent) ctx.onNamedEvent(node.eventName || 'onClick');
+          else ctx.onActionClick?.();
         });
       }
       wiredStyle(btn);
@@ -626,12 +655,16 @@ function renderTemplateSceneNode(
       lbl.textContent = ctx.interp(node.label || node.name);
       wrap.appendChild(lbl);
       const val = wiredVal('value') ?? wiredVal('checked') ?? '';
+      const twoWayProp = wiredTwoWayProp('value') ?? wiredTwoWayProp('checked');
       if (node.kind === 'textarea') {
         const ta = document.createElement('textarea');
         ta.className = 'gen-input';
         ta.rows = node.rows || 2;
         ta.placeholder = ctx.interp(node.placeholder);
         ta.value = val;
+        if (twoWayProp && !ctx.selectable && ctx.onTwoWayChange) {
+          ta.addEventListener('change', () => ctx.onTwoWayChange?.(twoWayProp, ta.value));
+        }
         wrap.appendChild(ta);
       } else if (node.kind === 'select') {
         const sel = document.createElement('select');
@@ -643,11 +676,17 @@ function renderTemplateSceneNode(
           if (opt.value === val) opt.selected = true;
           sel.appendChild(opt);
         });
+        if (twoWayProp && !ctx.selectable && ctx.onTwoWayChange) {
+          sel.addEventListener('change', () => ctx.onTwoWayChange?.(twoWayProp, sel.value));
+        }
         wrap.appendChild(sel);
       } else if (node.kind === 'toggle') {
         const cb = document.createElement('input');
         cb.type = 'checkbox';
         cb.checked = ['true', '1'].includes(val.trim().toLowerCase());
+        if (twoWayProp && !ctx.selectable && ctx.onTwoWayChange) {
+          cb.addEventListener('change', () => ctx.onTwoWayChange?.(twoWayProp, cb.checked));
+        }
         wrap.prepend(cb);
       } else if (node.kind === 'slider') {
         const rg = document.createElement('input');
@@ -656,17 +695,26 @@ function renderTemplateSceneNode(
         rg.max = String(node.max ?? 100);
         rg.step = String(node.step ?? 1);
         rg.value = val || String(Math.round(((node.min ?? 0) + (node.max ?? 100)) / 2));
+        if (twoWayProp && !ctx.selectable && ctx.onTwoWayChange) {
+          rg.addEventListener('change', () => ctx.onTwoWayChange?.(twoWayProp, Number(rg.value) || 0));
+        }
         wrap.appendChild(rg);
       } else if (node.kind === 'date_picker') {
         const inp = document.createElement('input');
         inp.className = 'gen-input';
         inp.type = node.mode || 'date';
         inp.value = val;
+        if (twoWayProp && !ctx.selectable && ctx.onTwoWayChange) {
+          inp.addEventListener('change', () => ctx.onTwoWayChange?.(twoWayProp, inp.value));
+        }
         wrap.appendChild(inp);
       } else if (node.kind === 'color_picker') {
         const inp = document.createElement('input');
         inp.type = 'color';
         inp.value = /^#[0-9a-f]{6}$/i.test(val) ? val : node.presets?.[0] || '#2563eb';
+        if (twoWayProp && !ctx.selectable && ctx.onTwoWayChange) {
+          inp.addEventListener('change', () => ctx.onTwoWayChange?.(twoWayProp, inp.value));
+        }
         wrap.appendChild(inp);
       } else {
         const inp = document.createElement('input');
@@ -674,6 +722,17 @@ function renderTemplateSceneNode(
         inp.type = node.inputType || 'text';
         inp.placeholder = ctx.interp(node.placeholder);
         inp.value = val;
+        if (twoWayProp && !ctx.selectable && ctx.onTwoWayChange) {
+          inp.addEventListener('change', () => {
+            const nextVal: RuntimePrimitive =
+              node.inputType === 'checkbox'
+                ? inp.checked
+                : node.inputType === 'number' || node.inputType === 'range'
+                  ? Number(inp.value) || 0
+                  : inp.value;
+            ctx.onTwoWayChange?.(twoWayProp, nextVal);
+          });
+        }
         wrap.appendChild(inp);
       }
       return wrapSelectable(wrap);
@@ -682,12 +741,19 @@ function renderTemplateSceneNode(
       const el = document.createElement('div');
       el.className = 'gen-chip-group';
       const active = wiredVal('value') ?? node.options?.[0] ?? '';
+      const twoWayProp = wiredTwoWayProp('value');
       (node.options || ['Option A', 'Option B']).forEach((o) => {
         const b = document.createElement('button');
         b.type = 'button';
         const txt = ctx.interp(o);
         b.className = `gen-chip${txt === active ? ' active' : ''}`;
         b.textContent = txt;
+        if (twoWayProp && !ctx.selectable && ctx.onTwoWayChange) {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            ctx.onTwoWayChange?.(twoWayProp, txt);
+          });
+        }
         el.appendChild(b);
       });
       return wrapSelectable(el);
@@ -697,7 +763,26 @@ function renderTemplateSceneNode(
       el.className = 'gen-rating-field';
       const maxS = Math.max(1, node.maxStars || 5);
       const cur = Math.max(0, Math.min(maxS, Number(wiredVal('value') ?? 4) || 0));
-      el.innerHTML = `<span class="gen-field-label">${escapeHtml(ctx.interp(node.label || node.name))}</span><div class="gen-rating-stars">${Array.from({ length: maxS }, (_, i) => `<span class="gen-star-btn${i < cur ? ' filled' : ''}">${i < cur ? '★' : '☆'}</span>`).join('')}</div>`;
+      const twoWayProp = wiredTwoWayProp('value');
+      const lbl = document.createElement('span');
+      lbl.className = 'gen-field-label';
+      lbl.textContent = ctx.interp(node.label || node.name);
+      const row = document.createElement('div');
+      row.className = 'gen-rating-stars';
+      for (let i = 1; i <= maxS; i++) {
+        const st = document.createElement('button');
+        st.type = 'button';
+        st.className = `gen-star-btn${i <= cur ? ' filled' : ''}`;
+        st.textContent = i <= cur ? '★' : '☆';
+        if (twoWayProp && !ctx.selectable && ctx.onTwoWayChange && !node.readonly) {
+          st.addEventListener('click', (e) => {
+            e.stopPropagation();
+            ctx.onTwoWayChange?.(twoWayProp, i);
+          });
+        }
+        row.appendChild(st);
+      }
+      el.append(lbl, row);
       return wrapSelectable(el);
     }
     case 'code_block': {
@@ -1049,68 +1134,28 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     body.className = 'gen-subprogram-body';
 
     const renderSubBody = () => {
-      body.innerHTML = '';
       const subState = state.subRuntimeStates.get(sub.id) || computeInitialStateMap(sub.subGraph);
-      const subEnv = evaluateFullEnv(sub.subGraph, subState);
-      const subRoots = getRootViews(sub.subGraph);
-
-      const buildSubNode = (n: ViewNode | SubProgramNode): HTMLElement => {
-        if (n.kind === 'subprogram') {
-          const d = document.createElement('div');
-          d.textContent = `Sub-Program: ${n.name}`;
-          return d;
+      renderLiveModuleUi({
+        mountEl: body,
+        graph: sub.subGraph,
+        rtState: subState,
+        locale: state.previewLocale,
+        onStateMutated: (nextSub, actionName) => {
+          commitRuntimeTransition(
+            state,
+            `dispatch ${sub.name}.${actionName}`,
+            () => {
+              state.subRuntimeStates.set(sub.id, nextSub);
+            },
+            callbacks,
+            sub.id
+          );
+          renderSubBody();
+        },
+        onNavigateModule: (targetId) => {
+          callbacks?.setCenterStageMode('prototype', { moduleId: targetId });
         }
-        if (n.kind === 'container') {
-          const el = document.createElement('div');
-          el.className = `gen-container layout-${n.layout || 'col'} variant-${n.styleVariant || 'plain'}`;
-          getViewChildren(sub.subGraph, n.id).forEach((ch) => el.appendChild(buildSubNode(ch)));
-          return el;
-        }
-        if (n.kind === 'text') {
-          const el = document.createElement('div');
-          el.className = n.tag === 'badge' ? 'gen-badge' : `gen-${n.tag || 'p'}`;
-          const edge = getIncomingEdge(sub.subGraph.edges, n.id, 'text');
-          const src = edge ? getNodeById(sub.subGraph.nodes, edge.fromNode) : null;
-          el.textContent =
-            src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate')
-              ? `${n.prefixText || ''}${String(subEnv[src.name] ?? '')}${n.suffixText || ''}`
-              : n.staticText || '';
-          return el;
-        }
-        if (n.kind === 'button') {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = `gen-btn variant-${n.variant || 'secondary'}`;
-          btn.textContent = n.label || n.name;
-          const disEdge = getIncomingEdge(sub.subGraph.edges, n.id, 'disabled');
-          const disSrc = disEdge ? getNodeById(sub.subGraph.nodes, disEdge.fromNode) : null;
-          btn.disabled = Boolean(disSrc && subEnv[disSrc.name]);
-          btn.addEventListener('click', () => {
-            const clkEdge = getOutgoingEdge(sub.subGraph.edges, n.id, 'onClick');
-            const act = clkEdge ? getNodeById(sub.subGraph.nodes, clkEdge.toNode) : null;
-            if (act && act.kind === 'action') {
-              commitRuntimeTransition(
-                state,
-                `dispatch ${sub.name}.Action.${toPascalCase(act.name)}`,
-                () => {
-                  const nextSub = applyActionToState(sub.subGraph, act, subState);
-                  state.subRuntimeStates.set(sub.id, nextSub);
-                },
-                callbacks,
-                sub.id
-              );
-              renderSubBody();
-            }
-          });
-          return btn;
-        }
-        const span = document.createElement('span');
-        span.className = 'gen-span';
-        span.textContent = n.name;
-        return span;
-      };
-
-      subRoots.forEach((r) => body.appendChild(buildSubNode(r)));
+      });
     };
 
     renderSubBody();
@@ -1950,7 +1995,10 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     btn.dataset.previewNodeId = node.id;
     applyWiredStyle(btn, node.id);
     btn.addEventListener('click', () => {
-      dispatchClickTarget(node.id);
+      dispatchNamedEvent(node.id, 'onClick');
+      if (node.navigateToModuleId) {
+        callbacks?.setCenterStageMode('prototype', { moduleId: node.navigateToModuleId });
+      }
     });
     return btn;
   }
@@ -1987,8 +2035,10 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     return { tpl, bundle };
   }
 
-  function dispatchClickTarget(sourceNodeId: string): void {
-    const clkEdge = getOutgoingEdge(state.edges, sourceNodeId, 'onClick');
+  function dispatchNamedEvent(sourceNodeId: string, portId = 'onClick'): void {
+    const clkEdge =
+      getOutgoingEdge(state.edges, sourceNodeId, portId) ??
+      (portId !== 'onClick' ? getOutgoingEdge(state.edges, sourceNodeId, 'onClick') : undefined);
     const target = clkEdge ? getNodeById(state.nodes, clkEdge.toNode) : null;
     if (target && target.kind === 'action') {
       commitRuntimeTransition(
@@ -2009,7 +2059,9 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       void runLiveDataSourceFetch(state, target, callbacks);
     } else if (target && target.kind === 'state_machine') {
       const curState = String(state.runtimeState[target.name] ?? target.initialState);
-      const firstMatching = (target.transitions || []).find((tr) => tr.from === curState);
+      const firstMatching =
+        (target.transitions || []).find((tr) => tr.from === curState && tr.event.toLowerCase() === portId.replace(/^on/i, '').toLowerCase()) ||
+        (target.transitions || []).find((tr) => tr.from === curState);
       if (firstMatching) {
         commitRuntimeTransition(
           state,
@@ -2129,7 +2181,10 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
           applyPartStyle(b);
           b.addEventListener('click', (e) => {
             e.stopPropagation();
-            dispatchClickTarget(node.id);
+            dispatchNamedEvent(node.id, part.eventName || 'onClick');
+            if (node.navigateToModuleId) {
+              callbacks?.setCenterStageMode('prototype', { moduleId: node.navigateToModuleId });
+            }
           });
           wrap.appendChild(b);
           return;
@@ -2158,6 +2213,30 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
 
       // Render ALL nested main-scene ViewNodes composed inside tpl.templateSpecGraph!
       if (tpl.templateSpecGraph && tplSceneChildren.length > 0) {
+        const handleTwoWayWriteBack = (propName: string, nextVal: RuntimePrimitive) => {
+          const bindingExpr = (node.propValues?.[propName] || '').trim();
+          const m = bindingExpr.match(/^\{(\w+)\}$/) || bindingExpr.match(/^(\w+)$/);
+          const fieldName = m?.[1];
+          const targetStateNode = fieldName
+            ? getNodesByKind(state.nodes, 'state').find((s) => s.name === fieldName)
+            : null;
+          if (targetStateNode) {
+            const coerced = coerceInitValue(String(nextVal), targetStateNode.leanType);
+            commitRuntimeTransition(
+              state,
+              `twoWay ${node.name}.${propName} → ${targetStateNode.name}=${JSON.stringify(coerced)}`,
+              () => {
+                state.runtimeState[targetStateNode.name] = coerced;
+              },
+              callbacks,
+              node.id
+            );
+          } else {
+            node.propValues = { ...(node.propValues || {}), [propName]: String(nextVal) };
+            renderPreviewStructure(state, callbacks);
+          }
+        };
+
         tplSceneChildren.forEach((child) => {
           wrap.appendChild(
             renderTemplateSceneNode(tpl.templateSpecGraph!, child, {
@@ -2177,7 +2256,14 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
               onProjectedSlot: () => {
                 projectedSlot = true;
               },
-              onActionClick: hasClickAction ? () => dispatchClickTarget(node.id) : undefined,
+              onActionClick: hasClickAction ? () => dispatchNamedEvent(node.id, 'onClick') : undefined,
+              onNamedEvent: (evtName) => {
+                dispatchNamedEvent(node.id, evtName);
+                if (node.navigateToModuleId) {
+                  callbacks?.setCenterStageMode('prototype', { moduleId: node.navigateToModuleId });
+                }
+              },
+              onTwoWayChange: handleTwoWayWriteBack,
               callbacks
             })
           );
@@ -2192,9 +2278,18 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       wrap.appendChild(slot);
     }
 
-    if (hasClickAction && (tpl?.targetKind === 'button' || rootLayout.container === 'button') && !wrap.querySelector('.gen-tpl-btn')) {
+    if (
+      (hasClickAction || node.navigateToModuleId) &&
+      (tpl?.targetKind === 'button' || rootLayout.container === 'button') &&
+      !wrap.querySelector('.gen-tpl-btn')
+    ) {
       wrap.classList.add('clickable');
-      wrap.addEventListener('click', () => dispatchClickTarget(node.id));
+      wrap.addEventListener('click', () => {
+        dispatchNamedEvent(node.id, 'onClick');
+        if (node.navigateToModuleId) {
+          callbacks?.setCenterStageMode('prototype', { moduleId: node.navigateToModuleId });
+        }
+      });
     }
 
     return wrap;

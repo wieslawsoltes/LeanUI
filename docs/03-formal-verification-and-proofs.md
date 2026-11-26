@@ -21,7 +21,7 @@ Click **`λ Prove`** in the topbar (or inside the **`✓ Proofs`** panel) to run
 
 ---
 
-## All 12 Built-In Lean 4 Theorems & User-Authored Proof Language
+## All 14 Built-In Lean 4 Theorems & User-Authored Proof Language
 
 Every generated Lean 4 specification emits your user-authored Lean 4 declarations (`lean_type`, `lean_tactic`, `lean_def`, `lean_theorem`) together with a formal MVU model (`structure ViewModel`, `def initState`, `inductive Action`, `def update`, `def Invariant`, `def rootView`) and machine-checked theorems:
 
@@ -39,6 +39,8 @@ Every generated Lean 4 specification emits your user-authored Lean 4 declaration
 | `foreign_keys_valid` *(when FKs exist)* | Relational Foreign Key Integrity Proof | `ForeignKeysValid foreignKeyChecks` (proves every MS Access / SQL foreign key references an existing table & column and every seed record satisfies referential integrity) |
 | `data_queries_valid` *(when `data_query` nodes exist)* | Declarative Query Schema Proof | `DataQueriesValid dataQueries` (proves every wired `data_query` has a valid primary source, join keys, and schema-resolved sort/search/aggregate fields) |
 | `control_templates_valid` *(when `control_template` or template-scope nodes exist)* | Templated Control, Root Container & Resource Proof | `ControlTemplatesValid controlTemplates` (proves every template has ≥ 1 visual part or nested View control, every `{tpl:prop}` across root/parts/nested controls is declared, and every `{res:token}` resolves in the wired Resource Dictionary; paired with static `TPL001`–`TPL005` checks including `grid` columns & `scroll` min-height bounds — see [Chapter 08](./08-control-templates-and-visual-verification.md)) |
+| `state_machines_valid` *(when `state_machine` nodes exist)* | Finite State Machine Transition Soundness | `FSMsValid stateMachines := by decide` (proves every `state_machine` declares ≥ 1 state, its `initialState` belongs to `states`, and every transition's `from`/`to` endpoints are valid declared states with non-empty `event` names) |
+| `validators_valid` *(when `validator` nodes exist)* | Multi-Rule Validator Completeness | `ValidatorsValid validators := by decide` (proves every `validator` declares ≥ 1 rule and every rule carries non-empty `label`, `expr`, and error `message`) |
 
 ---
 
