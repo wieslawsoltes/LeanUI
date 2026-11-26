@@ -16,10 +16,17 @@ interface McpInfoResponse {
   activeSolutionModules?: number;
 }
 
+interface McpToolPropSchema {
+  type?: string;
+  description?: string;
+  enum?: string[];
+  default?: unknown;
+}
+
 interface McpToolSchema {
   type?: string;
   required?: string[];
-  properties?: Record<string, { type?: string; description?: string; enum?: string[] }>;
+  properties?: Record<string, McpToolPropSchema>;
 }
 
 interface McpToolDescriptor {
@@ -131,6 +138,29 @@ type ToolCategory = 'All' | 'Solution' | 'Graph' | 'Templates' | 'Design' | 'Pro
 
 const TOOL_CATEGORIES: ToolCategory[] = ['All', 'Solution', 'Graph', 'Templates', 'Design', 'Proofs', 'Debug', 'Data', 'Build'];
 
+const READ_ONLY_MCP_TOOLS = new Set([
+  'list_presets',
+  'get_workspace_graph',
+  'verify_graph',
+  'prove_lean',
+  'trace_wiring',
+  'check_wcag_contrast',
+  'generate_code',
+  'verify_solution',
+  'list_data_providers',
+  'query_data_source',
+  'inspect_control_template',
+  'run_runtime_trace',
+  'step_state_machine',
+  'diff_workspace_graph',
+  'analyze_solution_architecture',
+  'get_solution_overview',
+  'get_active_solution',
+  'build_solution_targets',
+  'run_debugger_session',
+  'list_ide_capabilities'
+]);
+
 const PREFS_KEY = 'leanui_agent_prefs_v1';
 
 interface SavedAgentPrefs {
@@ -233,6 +263,15 @@ const STARTER_CARDS: Array<{ icon: string; title: string; desc: string; prompt: 
     desc: 'Inspect architecture, WCAG contrast & diagnostics.',
     prompt: 'Inspect the active solution overview, run verification, and audit design system contrast'
   }
+];
+
+const SLASH_COMMANDS: Array<{ cmd: string; desc: string }> = [
+  { cmd: '/full', desc: 'Full Autonomous + Full Auto' },
+  { cmd: '/plan', desc: 'Plan Only (no writes)' },
+  { cmd: '/verify', desc: 'Verify Solution & invariants' },
+  { cmd: '/prove', desc: 'Run real Lean 4 proofs' },
+  { cmd: '/models', desc: 'Open live Model Picker' },
+  { cmd: '/clear', desc: 'Start fresh conversation' }
 ];
 
 const PROVIDER_SHORT_PILLS: Array<{ id: string; short: string }> = [
@@ -372,6 +411,11 @@ export function initMcpPanel(
   let activeApproval = saved.permissionMode || 'auto';
   let autoSync = saved.autoSync ?? true;
   let autoProve = saved.autoProve ?? false;
+  let acpTransport: 'local_stdio' | 'remote_http' = 'remote_http';
+  let mcpInputMode: 'form' | 'json' = 'form';
+  let mcpAutoSync = true;
+  let popoverFocusIdx = -1;
+  const recentMcpCalls: string[] = [];
 
   const persistCurrentPrefs = () => {
     savePrefs({
@@ -482,7 +526,10 @@ export function initMcpPanel(
           </div>
         </div>
 
-        <!-- Slim Connection & Auth Drawer (ONLY Auth / Endpoint / Toggles — never clutters model switching!) -->
+        <!-- Slash Commands Quick Bar (appears when typing / in composer) -->
+        <div class="aiw-slash-bar" id="aiwSlashBar" hidden></div>
+
+        <!-- Slim Connection & Auth Drawer -->
         <div class="aiw-conn-drawer scroller" id="aiwConnDrawer" hidden>
           <div class="aiw-settings-hdr">
             <span id="aiwConnTitle">Connection &amp; Options</span>
@@ -493,7 +540,7 @@ export function initMcpPanel(
           </div>
           <div id="agentAuthBar"></div>
           <div class="aiw-toggles-row">
-            <label class="aiw-toggle" title="Automatically push Studio Solution before run and pull edits back into Canvas">
+            <label class="aiw-toggle" title="Push Studio Solution before run and pull edits live into Canvas">
               <input type="checkbox" id="agentAutoSyncChk" ${autoSync ? 'checked' : ''} />
               <span>Auto-Sync Studio</span>
             </label>
@@ -504,28 +551,11 @@ export function initMcpPanel(
           </div>
         </div>
 
-        <!-- Bottom-Pinned Modern Chat Composer with Inline Zero-Clunk Pickers -->
+        <!-- Two-Zone Streamlined Composer (Zero Orphan Wrapping!) -->
         <div class="aiw-composer-wrap">
           <form id="agentChatForm" class="aiw-composer">
-            <label for="agentPromptInput" class="aiw-sr-only">Message coding agent</label>
-            <textarea
-              id="agentPromptInput"
-              class="aiw-composer-input"
-              placeholder="Ask the agent to build a Solution, wire Views &amp; ViewModels, or prove Lean 4 theorems… (Enter to send)"
-            ></textarea>
-            <div class="aiw-composer-bar">
-              <div class="aiw-composer-controls">
-                <button
-                  type="button"
-                  class="aiw-model-trigger"
-                  id="aiwModelTriggerBtn"
-                  popovertarget="aiwModelPopover"
-                  title="Switch Provider &amp; Live Models"
-                >
-                  <span class="aiw-model-trigger-txt" id="aiwModelTriggerTxt">Built-In</span>
-                  <span aria-hidden="true">▾</span>
-                </button>
-
+            <div class="aiw-composer-top">
+              <div class="aiw-composer-pills">
                 <label for="agentModeSelect" class="aiw-sr-only">Agent Mode</label>
                 <select id="agentModeSelect" class="aiw-inline-select" title="Agent Operating Mode">
                   ${MODES_META.map(
@@ -550,6 +580,27 @@ export function initMcpPanel(
                   ).join('')}
                 </select>
               </div>
+              <span class="aiw-context-pill" id="aiwContextPill" title="Active Studio Solution context">⊞ ${escapeHtml(state.solution.name)}</span>
+            </div>
+
+            <label for="agentPromptInput" class="aiw-sr-only">Message coding agent</label>
+            <textarea
+              id="agentPromptInput"
+              class="aiw-composer-input"
+              placeholder="Ask anything or type / for commands… (Enter to send)"
+            ></textarea>
+
+            <div class="aiw-composer-bar">
+              <button
+                type="button"
+                class="aiw-model-trigger"
+                id="aiwModelTriggerBtn"
+                popovertarget="aiwModelPopover"
+                title="Switch Provider &amp; Live Models"
+              >
+                <span class="aiw-model-trigger-txt" id="aiwModelTriggerTxt">Built-In</span>
+                <span aria-hidden="true">▾</span>
+              </button>
 
               <div class="aiw-composer-right">
                 <button type="button" class="aiw-stop-btn" id="agentStopBtn" hidden>⏹ Stop</button>
@@ -559,7 +610,7 @@ export function initMcpPanel(
           </form>
         </div>
 
-        <!-- Top-Layer Searchable Model & Provider Popover (Native Popover API + CSS Anchor Positioning) -->
+        <!-- Top-Layer Searchable Model & Provider Popover (with ↑/↓/Enter keyboard nav) -->
         <div id="aiwModelPopover" popover="auto" class="aiw-model-popover">
           <div class="aiw-pop-head">
             <div class="aiw-pop-providers" id="aiwPopProviders">
@@ -570,7 +621,7 @@ export function initMcpPanel(
             </div>
             <div class="aiw-pop-search-row">
               <label for="aiwModelSearchInput" class="aiw-sr-only">Filter models</label>
-              <input id="aiwModelSearchInput" class="input-ctrl mono" placeholder="Search current models…" />
+              <input id="aiwModelSearchInput" class="input-ctrl mono" placeholder="Search current models (↑/↓/Enter)…" />
               <button type="button" class="aiw-icon-btn" id="aiwPopRefreshBtn" title="Fetch current live models from provider">↻</button>
             </div>
             <div class="aiw-pop-status-row">
@@ -587,7 +638,7 @@ export function initMcpPanel(
         </div>
       </section>
 
-      <!-- TAB 2: 41-TOOL MCP EXPLORER & WORKBENCH -->
+      <!-- TAB 2: 41-TOOL MCP EXPLORER & AUTO-FORM / JSON WORKBENCH -->
       <section class="aiw-pane" id="mcpTabPane" data-pane="mcp" hidden>
         <div class="aiw-mcp-wrap">
           <div class="aiw-mcp-toolbar">
@@ -605,23 +656,37 @@ export function initMcpPanel(
           <div class="aiw-mcp-split">
             <div class="aiw-mcp-list scroller" id="mcpToolList" role="listbox" aria-label="MCP Tools"></div>
             <div class="aiw-mcp-detail scroller">
+              <div class="aiw-recent-strip" id="mcpRecentStrip" hidden></div>
               <div class="aiw-mcp-detail-head">
                 <span class="aiw-mcp-detail-title" id="mcpActiveToolTitle">get_solution_overview</span>
-                <div style="display:flex;gap:5px;align-items:center">
+                <div style="display:flex;gap:4px;align-items:center">
+                  <div class="aiw-seg" role="group" aria-label="Arguments editor mode">
+                    <button type="button" class="aiw-seg-btn active" data-mcp-mode="form">Form</button>
+                    <button type="button" class="aiw-seg-btn" data-mcp-mode="json">JSON</button>
+                  </div>
                   <button type="button" class="aiw-icon-btn" id="mcpResetArgsBtn" title="Reset example arguments">↺</button>
-                  <button type="button" class="aiw-send-btn" id="mcpRunToolBtn">▶ Execute</button>
+                  <button type="button" class="aiw-send-btn" id="mcpRunToolBtn">▶ Run</button>
                 </div>
               </div>
-              <div class="aiw-mcp-detail-desc" id="mcpToolDesc">Select any of the 41 LeanUI MCP tools to inspect parameters and invoke live JSON-RPC 2.0.</div>
-              <div class="aiw-param-pills" id="mcpParamPills"></div>
+              <div class="aiw-mcp-detail-desc" id="mcpToolDesc">Select any of the 41 LeanUI MCP tools to configure parameters and invoke live JSON-RPC 2.0.</div>
+
+              <div class="aiw-mcp-form" id="mcpDynamicForm"></div>
+
               <label for="mcpArgsInput" class="aiw-sr-only">MCP Tool Arguments JSON</label>
-              <textarea id="mcpArgsInput" class="aiw-json-editor" spellcheck="false">{}</textarea>
+              <textarea id="mcpArgsInput" class="aiw-json-editor" spellcheck="false" hidden>{}</textarea>
+
               <div class="aiw-output-box">
                 <div class="aiw-output-bar">
                   <span id="mcpOutputStatus">Response</span>
-                  <button type="button" class="aiw-icon-btn" id="mcpCopyOutBtn" style="height:20px">Copy</button>
+                  <div style="display:flex;gap:5px;align-items:center">
+                    <label class="aiw-toggle" style="font-size:10px" title="Auto-pull Solution into Studio after mutating MCP calls">
+                      <input type="checkbox" id="mcpAutoSyncChk" checked />
+                      <span>Sync</span>
+                    </label>
+                    <button type="button" class="aiw-icon-btn" id="mcpCopyOutBtn" style="height:20px">Copy</button>
+                  </div>
                 </div>
-                <pre id="mcpOutputPre" class="aiw-code-pre scroller">Click "▶ Execute" to invoke this tool against the shared live server.</pre>
+                <pre id="mcpOutputPre" class="aiw-code-pre scroller">Click "▶ Run" to invoke this tool against the shared live server.</pre>
               </div>
 
               <details class="aiw-disclosure">
@@ -658,19 +723,25 @@ export function initMcpPanel(
             </div>
           </div>
 
-          <!-- LIVE ACP v1 SESSION CONFIGURATOR -->
+          <!-- STREAMLINED TRANSPORT SWITCHER + LIVE ACP SESSION -->
           <div class="aiw-section">
             <div class="aiw-section-hdr">
-              <span>Live ACP Session &amp; Models</span>
+              <span>ACP Session &amp; Live Config</span>
               <span class="aiw-mode-chip" id="acpSessionBadge">ready</span>
             </div>
             <div class="aiw-handshake-card">
-              <div class="aiw-handshake-btns">
-                <button type="button" class="aiw-send-btn" id="acpTestLocalBtn">⚡ Connect STDIO</button>
-                <button type="button" class="aiw-icon-btn" id="acpTestRemoteBtn" style="height:25px;padding:0 9px">🌐 Connect HTTP</button>
-                <button type="button" class="aiw-icon-btn" id="acpFetchModelsBtn" style="height:25px;padding:0 8px" title="Fetch current live models from ACP server">↻ Models</button>
-                <button type="button" class="aiw-icon-btn" id="acpApplyToChatBtn" style="height:25px;padding:0 9px">Chat →</button>
+              <div class="aiw-handshake-row">
+                <div class="aiw-seg" role="group" aria-label="ACP Transport">
+                  <button type="button" class="aiw-seg-btn" data-acp-transport="local_stdio">Local STDIO</button>
+                  <button type="button" class="aiw-seg-btn active" data-acp-transport="remote_http">Remote HTTP</button>
+                </div>
+                <div style="display:flex;gap:4px">
+                  <button type="button" class="aiw-send-btn" id="acpConnectBtn">⚡ Connect</button>
+                  <button type="button" class="aiw-icon-btn" id="acpFetchModelsBtn" style="height:25px" title="Fetch current live models from ACP server">↻</button>
+                  <button type="button" class="aiw-icon-btn" id="acpApplyToChatBtn" style="height:25px;padding:0 8px">Chat →</button>
+                </div>
               </div>
+
               <div class="aiw-settings-grid">
                 <label class="aiw-field full">
                   <span>ACP Model (<code>session/set_model</code>)</span>
@@ -702,7 +773,7 @@ export function initMcpPanel(
                   </select>
                 </label>
               </div>
-              <div id="acpHandshakeSummary" class="aiw-handshake-result">Click Connect STDIO or Connect HTTP to discover live ACP models, modes &amp; configOptions.</div>
+              <div id="acpHandshakeSummary" class="aiw-handshake-result">Click Connect to open a live ACP v1 session and sync models, modes &amp; configOptions.</div>
               <details class="aiw-disclosure" id="acpRawDetails">
                 <summary><span>Raw ACP JSON-RPC Payload</span><span>▾</span></summary>
                 <div class="aiw-disclosure-body" style="padding:0">
@@ -761,6 +832,8 @@ export function initMcpPanel(
   // Agent elements
   const feedEl = host.querySelector<HTMLElement>('#agentFeed')!;
   const chatForm = host.querySelector<HTMLFormElement>('#agentChatForm')!;
+  const contextPill = host.querySelector<HTMLElement>('#aiwContextPill')!;
+  const slashBar = host.querySelector<HTMLElement>('#aiwSlashBar')!;
   const modelTriggerBtn = host.querySelector<HTMLButtonElement>('#aiwModelTriggerBtn')!;
   const modelTriggerTxt = host.querySelector<HTMLElement>('#aiwModelTriggerTxt')!;
   const modelPopover = host.querySelector<HTMLElement>('#aiwModelPopover')!;
@@ -793,12 +866,15 @@ export function initMcpPanel(
   const toolSelect = host.querySelector<HTMLSelectElement>('#mcpToolSelect')!;
   const catStrip = host.querySelector<HTMLElement>('#mcpCatStrip')!;
   const toolListEl = host.querySelector<HTMLElement>('#mcpToolList')!;
+  const recentStrip = host.querySelector<HTMLElement>('#mcpRecentStrip')!;
   const activeToolTitle = host.querySelector<HTMLElement>('#mcpActiveToolTitle')!;
   const toolDesc = host.querySelector<HTMLElement>('#mcpToolDesc')!;
-  const paramPills = host.querySelector<HTMLElement>('#mcpParamPills')!;
+  const dynamicForm = host.querySelector<HTMLElement>('#mcpDynamicForm')!;
   const argsInput = host.querySelector<HTMLTextAreaElement>('#mcpArgsInput')!;
   const outputPre = host.querySelector<HTMLElement>('#mcpOutputPre')!;
   const outputStatus = host.querySelector<HTMLElement>('#mcpOutputStatus')!;
+  const mcpAutoSyncChk = host.querySelector<HTMLInputElement>('#mcpAutoSyncChk')!;
+  const mcpModeBtns = host.querySelectorAll<HTMLButtonElement>('[data-mcp-mode]');
 
   // ACP elements
   const detectedList = host.querySelector<HTMLElement>('#acpDetectedList')!;
@@ -814,29 +890,48 @@ export function initMcpPanel(
   const acpCfgReasoningSelect = host.querySelector<HTMLSelectElement>('#acpCfgReasoningSelect')!;
   const acpCfgApprovalSelect = host.querySelector<HTMLSelectElement>('#acpCfgApprovalSelect')!;
   const acpCfgProveSelect = host.querySelector<HTMLSelectElement>('#acpCfgProveSelect')!;
+  const acpTransportBtns = host.querySelectorAll<HTMLButtonElement>('[data-acp-transport]');
 
-  // Fallback popover positioning when CSS Anchor Positioning (`position-area`) is unavailable
+  const refreshContextBadge = () => {
+    const slnName = state.solution?.name || 'Solution';
+    const modTitle = state.appTitle || '';
+    contextPill.textContent = modTitle ? `⊞ ${slnName} · ${modTitle}` : `⊞ ${slnName}`;
+    contextPill.title = `Active Studio context: ${slnName}${modTitle ? ` / ${modTitle}` : ''}`;
+  };
+  refreshContextBadge();
+
+  // Fallback popover positioning when CSS Anchor Positioning is unavailable
   modelPopover.addEventListener('beforetoggle', (e) => {
     const toggleEv = e as ToggleEvent;
     if (toggleEv.newState !== 'open') return;
+    popoverFocusIdx = -1;
     if (!CSS.supports('position-area: block-start')) {
       const rect = modelTriggerBtn.getBoundingClientRect();
-      const popW = Math.min(360, window.innerWidth - 24);
-      const left = Math.max(12, Math.min(rect.left, window.innerWidth - popW - 12));
+      const popW = Math.min(350, window.innerWidth - 24);
+      const rightAlignedLeft = rect.right - popW;
+      const left = Math.max(12, Math.min(rightAlignedLeft, window.innerWidth - popW - 12));
       modelPopover.style.position = 'fixed';
       modelPopover.style.left = `${left}px`;
-      modelPopover.style.bottom = `${Math.max(12, window.innerHeight - rect.top + 6)}px`;
+      modelPopover.style.bottom = `${Math.max(12, window.innerHeight - rect.top + 8)}px`;
       modelPopover.style.top = 'auto';
       modelPopover.style.margin = '0';
     }
     requestAnimationFrame(() => popSearchInput.focus());
   });
 
+  const openModelPopover = () => {
+    try {
+      (modelPopover as HTMLElement & { showPopover?: () => void }).showPopover?.();
+    } catch {
+      // ignore
+    }
+  };
+
   const closeModelPopover = () => {
     try {
       (modelPopover as HTMLElement & { hidePopover?: () => void }).hidePopover?.();
     } catch {
-      // ignore if already closed
+      // ignore
     }
   };
 
@@ -870,19 +965,19 @@ export function initMcpPanel(
     const compactMod = activeModel.includes(':') ? activeModel.split(':')[1] : activeModel;
     const provLbl = providerShortLabel(activeProvider);
     modelTriggerTxt.textContent =
-      activeProvider === 'leanui_builtin' ? `${provLbl}` : `${provLbl} · ${compactMod}`;
+      activeProvider === 'leanui_builtin' ? `${provLbl} · ${compactMod}` : `${provLbl} · ${compactMod}`;
     modelTriggerBtn.title = `${provLbl} — ${activeModel} (click to switch provider & live models)`;
 
-    // Highlight gear subtly when API provider has no session key yet
     const meta = providersCatalog.find((p) => p.provider === activeProvider);
     const needsKey =
       meta?.category === 'api' && !loadSessionSecret(`leanui_key_${activeProvider}`) && !loadSessionSecret(`leanui_base_${activeProvider}`);
     connBtn.classList.toggle('needs-auth', Boolean(needsKey));
+    refreshContextBadge();
     persistCurrentPrefs();
   };
 
   // =========================================================================
-  // LIVE MODEL DISCOVERY (`POST /agent/models`) ACROSS ALL PROVIDERS & ACP
+  // LIVE MODEL DISCOVERY + KEYBOARD-NAVIGABLE POPOVER
   // =========================================================================
   const getModelsForProvider = (provId: string): DiscoveredModelEntry[] => {
     const cached = discoveredModelsByProvider.get(provId);
@@ -896,6 +991,15 @@ export function initMcpPanel(
       supportsReasoning: meta?.supportsReasoning,
       description: meta?.description
     }));
+  };
+
+  const pickModelAndClose = (modelId: string) => {
+    activeModel = modelId;
+    popoverFocusIdx = -1;
+    updateTriggerDisplay();
+    renderModelPopoverList();
+    closeModelPopover();
+    promptInput.focus();
   };
 
   const renderModelPopoverList = () => {
@@ -938,12 +1042,15 @@ export function initMcpPanel(
       popStatusText.textContent = `${models.length} models · click ↻ to fetch live`;
     }
 
+    if (popoverFocusIdx >= filtered.length) popoverFocusIdx = filtered.length - 1;
+
     popModelList.innerHTML = filtered.length
       ? filtered
-          .map((m) => {
+          .map((m, i) => {
             const isActive = m.id === activeModel;
+            const isKbd = i === popoverFocusIdx;
             return `
-              <button type="button" class="aiw-model-opt ${isActive ? 'active' : ''}" data-pick-model="${escapeHtml(m.id)}">
+              <button type="button" class="aiw-model-opt ${isActive ? 'active' : ''} ${isKbd ? 'kbd-focus' : ''}" data-pick-model="${escapeHtml(m.id)}">
                 <span class="aiw-model-opt-main">
                   <span class="aiw-model-opt-id">${escapeHtml(m.id)}</span>
                   ${m.name && m.name !== m.id ? `<span class="aiw-model-opt-desc">${escapeHtml(m.name)}</span>` : ''}
@@ -961,14 +1068,39 @@ export function initMcpPanel(
     popModelList.querySelectorAll<HTMLButtonElement>('[data-pick-model]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.dataset.pickModel) {
-          activeModel = btn.dataset.pickModel;
-          updateTriggerDisplay();
-          renderModelPopoverList();
-          closeModelPopover();
+          pickModelAndClose(btn.dataset.pickModel);
         }
       });
     });
+
+    if (popoverFocusIdx >= 0) {
+      const kbdEl = popModelList.querySelector<HTMLElement>('.kbd-focus');
+      kbdEl?.scrollIntoView({ block: 'nearest' });
+    }
   };
+
+  const handlePopoverNavKey = (e: KeyboardEvent) => {
+    if (e.target === customModelInput) return;
+    const items = popModelList.querySelectorAll<HTMLButtonElement>('[data-pick-model]');
+    if (!items.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      popoverFocusIdx = (popoverFocusIdx + 1) % items.length;
+      renderModelPopoverList();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      popoverFocusIdx = popoverFocusIdx <= 0 ? items.length - 1 : popoverFocusIdx - 1;
+      renderModelPopoverList();
+    } else if (e.key === 'Enter' && (e.target === popSearchInput || popoverFocusIdx >= 0)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return;
+      const target = items[popoverFocusIdx >= 0 ? popoverFocusIdx : 0];
+      const pickedId = target?.dataset.pickModel;
+      if (pickedId) pickModelAndClose(pickedId);
+    }
+  };
+  modelPopover.addEventListener('keydown', handlePopoverNavKey);
 
   const populateAcpModelDropdown = () => {
     const prev = acpCfgModelSelect.value;
@@ -1041,7 +1173,7 @@ export function initMcpPanel(
     }
   };
 
-  // Render contextual Connection & Auth fields inside the slim ⚙ drawer
+  // Render contextual Connection & Auth drawer
   const renderConnectionDrawer = () => {
     const provId = activeProvider;
     const meta = providersCatalog.find((p) => p.provider === provId) ?? FALLBACK_PROVIDERS.find((p) => p.provider === provId);
@@ -1135,6 +1267,7 @@ export function initMcpPanel(
 
   const selectProvider = (provId: string, opts?: { openConnIfNeeded?: boolean }) => {
     activeProvider = provId;
+    popoverFocusIdx = -1;
     const meta = providersCatalog.find((p) => p.provider === provId) ?? FALLBACK_PROVIDERS.find((p) => p.provider === provId);
     const list = getModelsForProvider(provId);
     if (!list.some((m) => m.id === activeModel)) {
@@ -1149,13 +1282,18 @@ export function initMcpPanel(
     }
   };
 
-  // Wire Model Popover events
   popProvidersEl.querySelectorAll<HTMLButtonElement>('[data-pop-prov]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (btn.dataset.popProv) selectProvider(btn.dataset.popProv);
+      if (btn.dataset.popProv) {
+        selectProvider(btn.dataset.popProv);
+        popSearchInput.focus();
+      }
     });
   });
-  popSearchInput.addEventListener('input', renderModelPopoverList);
+  popSearchInput.addEventListener('input', () => {
+    popoverFocusIdx = -1;
+    renderModelPopoverList();
+  });
   popRefreshBtn.addEventListener('click', () => void fetchLiveModelsFor(activeProvider, { silent: false }));
   connRefreshModelsBtn.addEventListener('click', () => void fetchLiveModelsFor(activeProvider, { silent: false }));
   applyCustomModelBtn.addEventListener('click', () => {
@@ -1175,7 +1313,7 @@ export function initMcpPanel(
     }
   });
 
-  // Wire inline Mode, Reasoning, Approval & toggles
+  // Inline Mode, Reasoning, Approval & toggles
   modeSelect.addEventListener('change', () => {
     activeMode = modeSelect.value;
     if (activeMode === 'full') {
@@ -1207,7 +1345,66 @@ export function initMcpPanel(
     persistCurrentPrefs();
   });
 
-  // Welcome State
+  // Slash command helper bar
+  const applySlashCommand = (cmd: string) => {
+    slashBar.hidden = true;
+    promptInput.value = '';
+    if (cmd === '/full') {
+      activeMode = 'full';
+      activeApproval = 'full_auto';
+      modeSelect.value = 'full';
+      permSelect.value = 'full_auto';
+      persistCurrentPrefs();
+      showToast('Switched to ⚡ Full Autonomous + Full Auto');
+    } else if (cmd === '/plan') {
+      activeMode = 'plan';
+      activeApproval = 'plan_only';
+      modeSelect.value = 'plan';
+      permSelect.value = 'plan_only';
+      persistCurrentPrefs();
+      showToast('Switched to Plan Only mode');
+    } else if (cmd === '/verify') {
+      promptInput.value = 'Inspect the active solution overview, run verification, and audit design system contrast';
+      void runAgent();
+    } else if (cmd === '/prove') {
+      autoProve = true;
+      autoProveChk.checked = true;
+      persistCurrentPrefs();
+      promptInput.value = 'Verify active module and prove all invariants with real Lean 4';
+      void runAgent();
+    } else if (cmd === '/models') {
+      openModelPopover();
+    } else if (cmd === '/clear') {
+      if (!activeAbortCtrl) {
+        renderWelcome();
+        showToast('Started a fresh agent thread');
+      }
+    }
+  };
+
+  promptInput.addEventListener('input', () => {
+    const val = promptInput.value.trim();
+    if (val.startsWith('/') && !val.includes(' ')) {
+      const q = val.toLowerCase();
+      const matches = SLASH_COMMANDS.filter((c) => c.cmd.startsWith(q));
+      if (matches.length) {
+        slashBar.hidden = false;
+        slashBar.innerHTML = matches
+          .map(
+            (c) =>
+              `<button type="button" class="aiw-slash-item" data-slash-cmd="${c.cmd}"><code>${c.cmd}</code><span>${escapeHtml(c.desc)}</span></button>`
+          )
+          .join('');
+        slashBar.querySelectorAll<HTMLButtonElement>('[data-slash-cmd]').forEach((b) => {
+          b.addEventListener('click', () => b.dataset.slashCmd && applySlashCommand(b.dataset.slashCmd));
+        });
+        return;
+      }
+    }
+    slashBar.hidden = true;
+  });
+
+  // Welcome State (1-click instant run!)
   const renderWelcome = () => {
     hasConversation = false;
     feedEl.innerHTML = `
@@ -1218,13 +1415,13 @@ export function initMcpPanel(
             <span class="aiw-mode-chip">41 MCP · ACP v1</span>
           </div>
           <div class="aiw-welcome-sub">
-            Switch providers, live models, reasoning effort, modes &amp; approvals directly in the bar below.
+            Pick a starter action to run immediately, type <code>/</code> for quick commands, or switch live models below.
           </div>
         </div>
         <div class="aiw-starter-grid">
           ${STARTER_CARDS.map(
             (s, i) => `
-              <button type="button" class="aiw-starter-card" data-starter-idx="${i}">
+              <button type="button" class="aiw-starter-card" data-starter-idx="${i}" title="${escapeHtml(s.prompt)}">
                 <span class="aiw-starter-body">
                   <span class="aiw-starter-head"><span>${s.icon}</span><span>${escapeHtml(s.title)}</span></span>
                   <span class="aiw-starter-desc">${escapeHtml(s.desc)}</span>
@@ -1241,7 +1438,7 @@ export function initMcpPanel(
         const idx = Number(btn.dataset.starterIdx ?? -1);
         if (STARTER_CARDS[idx]) {
           promptInput.value = STARTER_CARDS[idx].prompt;
-          promptInput.focus();
+          void runAgent();
         }
       });
     });
@@ -1258,8 +1455,133 @@ export function initMcpPanel(
   renderModelPopoverList();
 
   // =========================================================================
-  // MCP 41-TOOL EXPLORER
+  // MCP 41-TOOL AUTO-FORM + JSON WORKBENCH
   // =========================================================================
+  const setMcpEditorMode = (mode: 'form' | 'json') => {
+    mcpInputMode = mode;
+    mcpModeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mcpMode === mode));
+    dynamicForm.hidden = mode !== 'form';
+    argsInput.hidden = mode !== 'json';
+  };
+  mcpModeBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      const m = (b.dataset.mcpMode as 'form' | 'json') || 'form';
+      setMcpEditorMode(m);
+      if (m === 'form') renderDynamicMcpForm();
+    });
+  });
+
+  const renderDynamicMcpForm = () => {
+    const found = allMcpTools.find((t) => t.name === selectedMcpToolName);
+    const props = found?.inputSchema?.properties ?? {};
+    const reqSet = new Set(found?.inputSchema?.required ?? []);
+    const entries = Object.entries(props);
+
+    let currentObj: Record<string, unknown> = {};
+    try {
+      currentObj = argsInput.value.trim() ? (JSON.parse(argsInput.value) as Record<string, unknown>) : {};
+    } catch {
+      currentObj = {};
+    }
+
+    if (!entries.length) {
+      dynamicForm.innerHTML = `<div style="grid-column:1/-1;font-size:11px;color:var(--text-muted)">No parameters required — click <strong>▶ Run</strong> directly.</div>`;
+      return;
+    }
+
+    const scalarEntries = entries.filter(([, s]) => s.type !== 'object' && s.type !== 'array');
+    const complexCount = entries.length - scalarEntries.length;
+
+    const htmlParts = scalarEntries.slice(0, 8).map(([key, schema]) => {
+      const val = currentObj[key];
+      const isReq = reqSet.has(key);
+      const labelTxt = `${key}${isReq ? '*' : ''}`;
+      if (Array.isArray(schema.enum) && schema.enum.length) {
+        return `
+          <label class="aiw-field">
+            <span title="${escapeHtml(schema.description || '')}">${escapeHtml(labelTxt)}</span>
+            <select class="select-ctrl mono" data-mcp-field="${escapeHtml(key)}" data-mcp-type="string">
+              <option value="">(unset)</option>
+              ${schema.enum
+                .map((opt) => `<option value="${escapeHtml(opt)}" ${String(val ?? '') === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`)
+                .join('')}
+            </select>
+          </label>
+        `;
+      }
+      if (schema.type === 'boolean') {
+        return `
+          <label class="aiw-toggle" style="padding-top:12px">
+            <input type="checkbox" data-mcp-field="${escapeHtml(key)}" data-mcp-type="boolean" ${val ? 'checked' : ''} />
+            <span title="${escapeHtml(schema.description || '')}">${escapeHtml(labelTxt)}</span>
+          </label>
+        `;
+      }
+      const isNum = schema.type === 'number' || schema.type === 'integer';
+      return `
+        <label class="aiw-field">
+          <span title="${escapeHtml(schema.description || '')}">${escapeHtml(labelTxt)}</span>
+          <input
+            type="${isNum ? 'number' : 'text'}"
+            class="input-ctrl mono"
+            data-mcp-field="${escapeHtml(key)}"
+            data-mcp-type="${isNum ? 'number' : 'string'}"
+            placeholder="${escapeHtml(schema.description?.slice(0, 32) || schema.type || '')}"
+            value="${val !== undefined && val !== null ? escapeHtml(String(val)) : ''}"
+          />
+        </label>
+      `;
+    });
+
+    if (complexCount > 0) {
+      htmlParts.push(
+        `<div style="grid-column:1/-1;font-size:10px;color:var(--text-muted)">+${complexCount} array/object parameter(s) editable in <strong>JSON</strong> mode.</div>`
+      );
+    }
+
+    dynamicForm.innerHTML = htmlParts.join('');
+    dynamicForm.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-mcp-field]').forEach((ctrl) => {
+      const syncBack = () => {
+        let obj: Record<string, unknown> = {};
+        try {
+          obj = argsInput.value.trim() ? (JSON.parse(argsInput.value) as Record<string, unknown>) : {};
+        } catch {
+          obj = {};
+        }
+        const key = ctrl.dataset.mcpField!;
+        const typ = ctrl.dataset.mcpType;
+        if (typ === 'boolean') {
+          obj[key] = (ctrl as HTMLInputElement).checked;
+        } else if (typ === 'number') {
+          if (ctrl.value === '') delete obj[key];
+          else obj[key] = Number(ctrl.value);
+        } else {
+          if (ctrl.value === '') delete obj[key];
+          else obj[key] = ctrl.value;
+        }
+        argsInput.value = JSON.stringify(obj, null, 2);
+      };
+      ctrl.addEventListener('input', syncBack);
+      ctrl.addEventListener('change', syncBack);
+    });
+  };
+
+  const renderRecentStrip = () => {
+    if (!recentMcpCalls.length) {
+      recentStrip.hidden = true;
+      return;
+    }
+    recentStrip.hidden = false;
+    recentStrip.innerHTML =
+      `<span style="font-size:9.5px;color:var(--text-muted);font-weight:700">RECENT:</span>` +
+      recentMcpCalls
+        .map((n) => `<button type="button" class="aiw-cat-chip" data-recent-tool="${escapeHtml(n)}">${escapeHtml(n)}</button>`)
+        .join('');
+    recentStrip.querySelectorAll<HTMLButtonElement>('[data-recent-tool]').forEach((b) => {
+      b.addEventListener('click', () => b.dataset.recentTool && selectMcpTool(b.dataset.recentTool, false));
+    });
+  };
+
   const selectMcpTool = (toolName: string, resetArgs = true) => {
     selectedMcpToolName = toolName;
     toolSelect.value = toolName;
@@ -1268,22 +1590,10 @@ export function initMcpPanel(
     activeToolTitle.textContent = found.name;
     toolDesc.textContent = found.description || `Execute LeanUI MCP tool '${found.name}'.`;
 
-    const props = found.inputSchema?.properties ?? {};
-    const reqSet = new Set(found.inputSchema?.required ?? []);
-    const entries = Object.entries(props);
-    paramPills.innerHTML = entries.length
-      ? entries
-          .slice(0, 10)
-          .map(([k, v]) => {
-            const isReq = reqSet.has(k);
-            return `<span class="aiw-param-pill ${isReq ? 'req' : ''}" title="${escapeHtml(v.description || '')}">${escapeHtml(k)}${isReq ? '*' : ''}: ${escapeHtml(v.type || 'any')}</span>`;
-          })
-          .join('')
-      : '<span class="aiw-param-pill">no arguments required</span>';
-
     if (resetArgs) {
       argsInput.value = JSON.stringify(DEFAULT_TOOL_ARGS[found.name] ?? {}, null, 2);
     }
+    renderDynamicMcpForm();
 
     toolListEl.querySelectorAll<HTMLButtonElement>('.aiw-mcp-item').forEach((btn) => {
       const active = btn.dataset.toolName === found.name;
@@ -1294,7 +1604,6 @@ export function initMcpPanel(
 
   const renderMcpExplorer = () => {
     const q = toolFilter.value.trim().toLowerCase();
-
     const counts = new Map<ToolCategory, number>();
     counts.set('All', allMcpTools.length);
     for (const t of allMcpTools) {
@@ -1338,9 +1647,7 @@ export function initMcpPanel(
       : '<div style="padding:10px;font-size:11px;color:var(--text-muted)">No tools match filter.</div>';
 
     toolListEl.querySelectorAll<HTMLButtonElement>('.aiw-mcp-item').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (btn.dataset.toolName) selectMcpTool(btn.dataset.toolName, true);
-      });
+      btn.addEventListener('click', () => btn.dataset.toolName && selectMcpTool(btn.dataset.toolName, true));
     });
 
     if (filtered.length && !filtered.some((t) => t.name === selectedMcpToolName)) {
@@ -1352,8 +1659,12 @@ export function initMcpPanel(
 
   toolFilter.addEventListener('input', renderMcpExplorer);
   toolSelect.addEventListener('change', () => selectMcpTool(toolSelect.value, true));
+  mcpAutoSyncChk.addEventListener('change', () => {
+    mcpAutoSync = mcpAutoSyncChk.checked;
+  });
   host.querySelector('#mcpResetArgsBtn')?.addEventListener('click', () => {
     argsInput.value = JSON.stringify(DEFAULT_TOOL_ARGS[selectedMcpToolName] ?? {}, null, 2);
+    renderDynamicMcpForm();
   });
   host.querySelector('#mcpCopyOutBtn')?.addEventListener('click', () => {
     void navigator.clipboard?.writeText(outputPre.textContent || '');
@@ -1386,6 +1697,7 @@ export function initMcpPanel(
       callbacks.loadSolution(sln);
       const targetModId = res?.result?.structuredContent?.activeModuleId;
       if (targetModId) callbacks.openModuleTab(targetModId);
+      refreshContextBadge();
       if (!silent) {
         outputPre.textContent = JSON.stringify(
           { pulledSolution: sln.name, projects: sln.projects.length, activeModuleId: targetModId },
@@ -1463,6 +1775,19 @@ export function initMcpPanel(
       const ms = Math.round(performance.now() - t0);
       outputStatus.textContent = `✓ ${selectedMcpToolName} · ${ms}ms`;
       outputPre.textContent = JSON.stringify(res, null, 2);
+
+      // Track recent tools (max 4)
+      const prevIdx = recentMcpCalls.indexOf(selectedMcpToolName);
+      if (prevIdx !== -1) recentMcpCalls.splice(prevIdx, 1);
+      recentMcpCalls.unshift(selectedMcpToolName);
+      if (recentMcpCalls.length > 4) recentMcpCalls.pop();
+      renderRecentStrip();
+
+      // Auto-sync mutated Studio Solution if enabled
+      if (mcpAutoSync && !READ_ONLY_MCP_TOOLS.has(selectedMcpToolName)) {
+        await pullSolutionFromServer(true);
+        outputStatus.textContent = `✓ ${selectedMcpToolName} · ${ms}ms · Synced`;
+      }
     } catch (err) {
       outputStatus.textContent = '✕ Error';
       outputPre.textContent = `Error: ${err instanceof Error ? err.message : String(err)}`;
@@ -1470,8 +1795,15 @@ export function initMcpPanel(
   });
 
   // =========================================================================
-  // ACP HANDSHAKE & LIVE CONFIG SYNC
+  // STREAMLINED ACP v1 TRANSPORT SWITCHER & LIVE CONFIG SYNC
   // =========================================================================
+  acpTransportBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      acpTransport = (b.dataset.acpTransport as 'local_stdio' | 'remote_http') || 'remote_http';
+      acpTransportBtns.forEach((x) => x.classList.toggle('active', x.dataset.acpTransport === acpTransport));
+    });
+  });
+
   const syncAcpConfigControlsFromOptions = (opts?: AcpConfigOption[]) => {
     if (!Array.isArray(opts)) return;
     for (const o of opts) {
@@ -1479,7 +1811,7 @@ export function initMcpPanel(
         acpModelsCatalog = o.options.map((x) => ({
           id: x.value,
           name: x.name,
-          provider: 'acp_remote',
+          provider: acpTransport === 'local_stdio' ? 'acp_local' : 'acp_remote',
           description: x.description,
           supportsReasoning: true
         }));
@@ -1509,6 +1841,8 @@ export function initMcpPanel(
       if (json.ok) {
         syncAcpConfigControlsFromOptions(json.result?.configOptions);
         handshakeOut.textContent = JSON.stringify(json.result, null, 2);
+        acpSessionBadge.className = 'aiw-mode-chip ok';
+        acpSessionBadge.textContent = `✓ synced`;
         handshakeSummary.className = 'aiw-handshake-result ok';
         handshakeSummary.textContent = `✓ Live ACP ${configId} = ${value} (${activeAcpHttpSessionId})`;
       }
@@ -1564,9 +1898,11 @@ export function initMcpPanel(
       if (json.ok) {
         if (transport === 'remote_http' && json.session?.sessionId) {
           activeAcpHttpSessionId = json.session.sessionId;
-          acpSessionBadge.textContent = json.session.sessionId;
+          acpSessionBadge.className = 'aiw-mode-chip ok';
+          acpSessionBadge.textContent = `● ${json.session.sessionId}`;
         } else if (json.session?.sessionId) {
-          acpSessionBadge.textContent = `stdio · ${json.session.sessionId}`;
+          acpSessionBadge.className = 'aiw-mode-chip ok';
+          acpSessionBadge.textContent = `● stdio`;
         }
         syncAcpConfigControlsFromOptions(json.session?.configOptions);
         handshakeSummary.className = 'aiw-handshake-result ok';
@@ -1583,13 +1919,12 @@ export function initMcpPanel(
     }
   };
 
-  host.querySelector('#acpTestLocalBtn')?.addEventListener('click', () => void runAcpHandshake('local_stdio'));
-  host.querySelector('#acpTestRemoteBtn')?.addEventListener('click', () => void runAcpHandshake('remote_http'));
+  host.querySelector('#acpConnectBtn')?.addEventListener('click', () => void runAcpHandshake(acpTransport));
   host.querySelector('#acpFetchModelsBtn')?.addEventListener('click', () => {
-    void fetchLiveModelsFor(activeAcpHttpSessionId ? 'acp_remote' : 'acp_local', { silent: false });
+    void fetchLiveModelsFor(acpTransport === 'local_stdio' ? 'acp_local' : 'acp_remote', { silent: false });
   });
   host.querySelector('#acpApplyToChatBtn')?.addEventListener('click', () => {
-    activeProvider = activeAcpHttpSessionId ? 'acp_remote' : 'acp_local';
+    activeProvider = acpTransport === 'local_stdio' ? 'acp_local' : 'acp_remote';
     activeModel = acpCfgModelSelect.value;
     activeMode = acpCfgModeSelect.value;
     activeReasoning = acpCfgReasoningSelect.value;
@@ -1635,9 +1970,14 @@ export function initMcpPanel(
   // =========================================================================
   // CHAT-FIRST AGENT RUNNER OVER SSE (/agent/run)
   // =========================================================================
-  const runAgent = async () => {
-    const prompt = promptInput.value.trim();
+  const runAgent = async (overridePrompt?: string) => {
+    const prompt = (overridePrompt ?? promptInput.value).trim();
     if (!prompt || activeAbortCtrl) return;
+
+    if (prompt.startsWith('/') && SLASH_COMMANDS.some((c) => c.cmd === prompt.toLowerCase())) {
+      applySlashCommand(prompt.toLowerCase());
+      return;
+    }
 
     if (!hasConversation) {
       feedEl.innerHTML = '';
@@ -1645,6 +1985,7 @@ export function initMcpPanel(
     }
     setConnOpen(false);
     closeModelPopover();
+    slashBar.hidden = true;
     promptInput.value = '';
     runBtn.disabled = true;
     stopBtn.hidden = false;
@@ -1681,6 +2022,11 @@ export function initMcpPanel(
         <div class="aiw-sync-banner" hidden data-role="sync"></div>
         <div class="aiw-prose" data-role="prose"></div>
         <div class="aiw-error-banner" hidden data-role="error"></div>
+        <div class="aiw-turn-actions" hidden data-role="actions">
+          <button type="button" class="aiw-icon-btn" style="height:20px" data-act="copy">⧉ Copy</button>
+          <button type="button" class="aiw-icon-btn" style="height:20px" data-act="retry">↻ Retry</button>
+          <button type="button" class="aiw-icon-btn" style="height:20px" data-act="sync">↓ Pull</button>
+        </div>
       </div>
     `;
     feedEl.appendChild(turnEl);
@@ -1699,6 +2045,7 @@ export function initMcpPanel(
     const syncBanner = turnEl.querySelector<HTMLElement>('[data-role="sync"]')!;
     const proseEl = turnEl.querySelector<HTMLElement>('[data-role="prose"]')!;
     const errorEl = turnEl.querySelector<HTMLElement>('[data-role="error"]')!;
+    const actionsRow = turnEl.querySelector<HTMLElement>('[data-role="actions"]')!;
 
     const toolRecords: Array<{
       id: string;
@@ -1712,6 +2059,17 @@ export function initMcpPanel(
     const thoughts: string[] = [];
     let shouldPullSolution = false;
     const t0 = performance.now();
+
+    actionsRow.querySelector<HTMLButtonElement>('[data-act="copy"]')?.addEventListener('click', () => {
+      void navigator.clipboard?.writeText(messageBuf || proseEl.textContent || '');
+      showToast('Copied agent response');
+    });
+    actionsRow.querySelector<HTMLButtonElement>('[data-act="retry"]')?.addEventListener('click', () => {
+      void runAgent(prompt);
+    });
+    actionsRow.querySelector<HTMLButtonElement>('[data-act="sync"]')?.addEventListener('click', () => {
+      void pullSolutionFromServer(false);
+    });
 
     const renderToolsBox = () => {
       if (!toolRecords.length) return;
@@ -1888,9 +2246,11 @@ export function initMcpPanel(
       runBtn.disabled = false;
       stopBtn.hidden = true;
       permBanner.hidden = true;
+      actionsRow.hidden = false;
       pendingPermissionRequestId = null;
       activeRunId = null;
       activeAbortCtrl = null;
+      refreshContextBadge();
       feedEl.scrollTop = feedEl.scrollHeight;
     }
   };
@@ -2001,7 +2361,6 @@ export function initMcpPanel(
           allMcpTools = listRes.result.tools;
           renderMcpExplorer();
         }
-        // Automatically refresh live models for the active provider on boot
         void fetchLiveModelsFor(activeProvider, { silent: true });
       } else {
         statusPill.className = 'aiw-status-badge';

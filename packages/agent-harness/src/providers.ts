@@ -663,12 +663,14 @@ export async function runSubscriptionCliAgent(opts: {
       args.push('--permission-mode', 'acceptEdits');
     }
   } else if (opts.provider === 'codex_sub') {
-    args.push('exec', opts.prompt);
+    args.push('exec');
     if (opts.model && opts.model !== 'codex-subscription') {
       args.push('--model', opts.model);
     }
     if (opts.permissionMode === 'full_auto' || opts.mode === 'full') {
-      args.push('--full-auto');
+      args.push('--dangerously-bypass-approvals-and-sandbox');
+    } else if (opts.permissionMode === 'auto') {
+      args.push('--approve-for-me');
     } else if (opts.permissionMode === 'read_only' || opts.permissionMode === 'plan_only' || opts.mode === 'plan') {
       args.push('--sandbox', 'read-only');
     }
@@ -676,6 +678,7 @@ export async function runSubscriptionCliAgent(opts: {
     if (effort) {
       args.push('-c', `model_reasoning_effort="${effort}"`);
     }
+    args.push('--', opts.prompt);
   } else {
     args.push('-p', opts.prompt);
     if (opts.model && opts.model !== 'gemini-cli-subscription') {
