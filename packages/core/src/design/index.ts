@@ -166,19 +166,163 @@ export function formatContrastRatio(contrastX10: number): string {
   return `${(contrastX10 / 10).toFixed(1)}:1`;
 }
 
+/**
+ * Formats parameterized i18n strings and ICU plural blocks:
+ *   - Simple params: `"Hello {name}!"`
+ *   - ICU plurals: `"{count, plural, =0 {No items} one {# item} other {# items}}"`
+ */
+export function formatIcuMessage(template: string, params?: Record<string, unknown>): string {
+  if (!template) return '';
+  if (!params) return template;
+
+  // 1. Evaluate `{var, plural, ...}` blocks (balanced single-level braces inside options)
+  let out = '';
+  let i = 0;
+  while (i < template.length) {
+    const start = template.indexOf('{', i);
+    if (start === -1) {
+      out += template.slice(i);
+      break;
+    }
+    const headerMatch = template.slice(start).match(/^\{([a-zA-Z_][a-zA-Z0-9_]*)\s*,\s*plural\s*,/);
+    if (!headerMatch) {
+      out += template.slice(i, start + 1);
+      i = start + 1;
+      continue;
+    }
+    out += template.slice(i, start);
+    const varName = headerMatch[1];
+    let pos = start + headerMatch[0].length;
+    let depth = 1;
+    let bodyEnd = -1;
+    while (pos < template.length) {
+      if (template[pos] === '{') depth++;
+      else if (template[pos] === '}') {
+        depth--;
+        if (depth === 0) {
+          bodyEnd = pos;
+          break;
+        }
+      }
+      pos++;
+    }
+    if (bodyEnd === -1) {
+      out += template.slice(start);
+      break;
+    }
+    const body = template.slice(start + headerMatch[0].length, bodyEnd);
+    const forms = new Map<string, string>();
+    const formRe = /(=-?\d+|zero|one|two|few|many|other)\s*\{([^{}]*)\}/g;
+    let fm: RegExpExecArray | null;
+    while ((fm = formRe.exec(body)) !== null) {
+      forms.set(fm[1], fm[2]);
+    }
+    const rawNum = Number(params[varName]);
+    const n = Number.isFinite(rawNum) ? rawNum : 0;
+    const chosen =
+      forms.get(`=${n}`) ??
+      (n === 0 ? forms.get('zero') : undefined) ??
+      (n === 1 ? forms.get('one') : undefined) ??
+      (n === 2 ? forms.get('two') : undefined) ??
+      forms.get('other') ??
+      '';
+    out += chosen.replace(/#/g, String(n));
+    i = bodyEnd + 1;
+  }
+
+  // 2. Interpolate simple `{param}` placeholders (skip `{tpl:...}` and `{res:...}`)
+  return out.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (full, ident: string) => {
+    if (Object.prototype.hasOwnProperty.call(params, ident) && params[ident] !== undefined) {
+      return String(params[ident]);
+    }
+    return full;
+  });
+}
+
+/** Extract unique placeholder variable names from an i18n/ICU message (e.g. `{name}`, `{count, plural, ...}`). */
+export function extractIcuPlaceholders(template: string): string[] {
+  if (!template) return [];
+  const vars = new Set<string>();
+  let stripped = '';
+  let i = 0;
+  while (i < template.length) {
+    const start = template.indexOf('{', i);
+    if (start === -1) {
+      stripped += template.slice(i);
+      break;
+    }
+    const headerMatch = template.slice(start).match(/^\{([a-zA-Z_][a-zA-Z0-9_]*)\s*,\s*plural\s*,/);
+    if (!headerMatch) {
+      stripped += template.slice(i, start + 1);
+      i = start + 1;
+      continue;
+    }
+    stripped += template.slice(i, start);
+    vars.add(headerMatch[1]);
+    let pos = start + headerMatch[0].length;
+    let depth = 1;
+    let bodyEnd = -1;
+    while (pos < template.length) {
+      if (template[pos] === '{') depth++;
+      else if (template[pos] === '}') {
+        depth--;
+        if (depth === 0) {
+          bodyEnd = pos;
+          break;
+        }
+      }
+      pos++;
+    }
+    if (bodyEnd === -1) break;
+    i = bodyEnd + 1;
+  }
+  const simpleRe = /\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g;
+  let m: RegExpExecArray | null;
+  while ((m = simpleRe.exec(stripped)) !== null) vars.add(m[1]);
+  return [...vars].sort();
+}
+
+export function getResourcePlaceholderMismatches(
+  bundle: ResourceBundleNode
+): Array<{ key: string; baseLocale: string; locale: string; expected: string[]; actual: string[] }> {
+  const mismatches: Array<{ key: string; baseLocale: string; locale: string; expected: string[]; actual: string[] }> = [];
+  const locales = bundle.locales || [];
+  if (locales.length < 2) return mismatches;
+  const baseLoc = locales[0];
+  for (const entry of bundle.entries || []) {
+    const baseVal = entry.values?.[baseLoc];
+    if (!baseVal) continue;
+    const expected = extractIcuPlaceholders(baseVal);
+    for (const loc of locales.slice(1)) {
+      const val = entry.values?.[loc];
+      if (!val) continue;
+      const actual = extractIcuPlaceholders(val);
+      if (expected.join(',') !== actual.join(',')) {
+        mismatches.push({ key: entry.key, baseLocale: baseLoc, locale: loc, expected, actual });
+      }
+    }
+  }
+  return mismatches;
+}
+
 export function resolveResourceValue(
   bundle: ResourceBundleNode | null | undefined,
   key: string | undefined,
-  locale = 'en'
+  locale = 'en',
+  params?: Record<string, unknown>
 ): string | null {
   if (!bundle || !key) return null;
   const entry = bundle.entries.find((e) => e.key === key);
   if (!entry) return null;
+  let raw: string | null = null;
   if (entry.values[locale] !== undefined && entry.values[locale] !== '') {
-    return entry.values[locale];
+    raw = entry.values[locale];
+  } else {
+    const firstLocale = bundle.locales[0];
+    raw = (firstLocale && entry.values[firstLocale]) || Object.values(entry.values)[0] || null;
   }
-  const firstLocale = bundle.locales[0];
-  return (firstLocale && entry.values[firstLocale]) || Object.values(entry.values)[0] || null;
+  if (raw === null) return null;
+  return params ? formatIcuMessage(raw, params) : raw;
 }
 
 export function getResourceMissingLocales(bundle: ResourceBundleNode): Array<{ key: string; locale: string }> {
@@ -194,32 +338,145 @@ export function getResourceMissingLocales(bundle: ResourceBundleNode): Array<{ k
   return missing;
 }
 
-export function buildStyleInlineCss(style: StyleTokenNode | null | undefined): string {
+/**
+ * Resolves a StyleTokenNode along its `extendsToken` inheritance chain with cycle detection.
+ */
+export function resolveEffectiveStyleNode(
+  style: StyleTokenNode,
+  allStyles: StyleTokenNode[] = []
+): {
+  effective: StyleTokenNode;
+  chain: string[];
+  hasCycle: boolean;
+  missingParent: string | null;
+} {
+  const byToken = new Map<string, StyleTokenNode>();
+  allStyles.forEach((s) => {
+    if (s.tokenName) byToken.set(s.tokenName, s);
+    if (s.name) byToken.set(s.name, s);
+  });
+
+  const lineage: StyleTokenNode[] = [style];
+  const seen = new Set<string>([style.tokenName || style.name || style.id]);
+  let hasCycle = false;
+  let missingParent: string | null = null;
+  let cur: StyleTokenNode = style;
+
+  while (cur.extendsToken && cur.extendsToken.trim()) {
+    const parentName = cur.extendsToken.trim();
+    if (seen.has(parentName)) {
+      hasCycle = true;
+      break;
+    }
+    const parent = byToken.get(parentName);
+    if (!parent) {
+      missingParent = parentName;
+      break;
+    }
+    seen.add(parentName);
+    lineage.push(parent);
+    cur = parent;
+  }
+
+  // Merge base-first so child overrides parent when non-empty
+  let merged: StyleTokenNode = { ...lineage[lineage.length - 1] };
+  for (let idx = lineage.length - 2; idx >= 0; idx--) {
+    const child = lineage[idx];
+    merged = {
+      ...merged,
+      ...child,
+      bgHex: child.bgHex?.trim() ? child.bgHex : merged.bgHex,
+      fgHex: child.fgHex?.trim() ? child.fgHex : merged.fgHex,
+      accentHex: child.accentHex?.trim() ? child.accentHex : merged.accentHex,
+      borderHex: child.borderHex?.trim() ? child.borderHex : merged.borderHex,
+      radiusPx: typeof child.radiusPx === 'number' && !Number.isNaN(child.radiusPx) ? child.radiusPx : merged.radiusPx,
+      paddingPx: typeof child.paddingPx === 'number' && !Number.isNaN(child.paddingPx) ? child.paddingPx : merged.paddingPx,
+      fontSizePx: typeof child.fontSizePx === 'number' && !Number.isNaN(child.fontSizePx) ? child.fontSizePx : merged.fontSizePx,
+      minContrastX10: child.minContrastX10 || merged.minContrastX10
+    };
+  }
+
+  return {
+    effective: merged,
+    chain: lineage.map((s) => s.tokenName || s.name),
+    hasCycle,
+    missingParent
+  };
+}
+
+export function buildStyleInlineCss(
+  style: StyleTokenNode | null | undefined,
+  allStyles?: StyleTokenNode[]
+): string {
   if (!style) return '';
+  const eff = allStyles && style.extendsToken ? resolveEffectiveStyleNode(style, allStyles).effective : style;
   return [
-    `background-color:${style.bgHex}`,
-    `color:${style.fgHex}`,
-    `border-color:${style.borderHex}`,
-    `border-radius:${Math.max(0, style.radiusPx)}px`,
-    `padding:${Math.max(0, style.paddingPx)}px`,
-    `font-size:${Math.max(10, style.fontSizePx)}px`,
-    `--lean-accent:${style.accentHex}`
+    `background-color:${eff.bgHex}`,
+    `color:${eff.fgHex}`,
+    `border-color:${eff.borderHex}`,
+    `border-radius:${Math.max(0, eff.radiusPx)}px`,
+    `padding:${Math.max(0, eff.paddingPx)}px`,
+    `font-size:${Math.max(10, eff.fontSizePx)}px`,
+    `--lean-accent:${eff.accentHex}`
   ].join(';');
 }
 
-/** Resolve a `{res:key}` design/theme token or localized string entry from a ResourceBundleNode. */
+/** Detect circular `{res:alias}` chains among a ResourceBundleNode's design tokens. */
+export function detectResourceTokenCycles(bundle: ResourceBundleNode): string[][] {
+  const cycles: string[][] = [];
+  const tokens = bundle.tokens ?? [];
+  const byKey = new Map(tokens.map((t) => [t.key, t]));
+  const aliasRe = /^\{res:([a-zA-Z0-9_.-]+)\}$/;
+
+  for (const tok of tokens) {
+    for (const raw of [tok.value, tok.darkValue].filter((v): v is string => Boolean(v?.trim()))) {
+      const path: string[] = [tok.key];
+      let curRaw = raw.trim();
+      for (let step = 0; step < 12; step++) {
+        const m = curRaw.match(aliasRe);
+        if (!m) break;
+        const nextKey = m[1];
+        if (path.includes(nextKey)) {
+          cycles.push([...path, nextKey]);
+          break;
+        }
+        const nextTok = byKey.get(nextKey);
+        if (!nextTok) break;
+        path.push(nextKey);
+        curRaw = (nextTok.value || '').trim();
+      }
+    }
+  }
+  return cycles;
+}
+
+/** Resolve a `{res:key}` design/theme token (following semantic `{res:alias}` chains) or localized string entry. */
 export function resolveResourceToken(
   bundle: ResourceBundleNode | null | undefined,
   key: string | undefined,
-  opts?: { locale?: string; darkMode?: boolean }
+  opts?: { locale?: string; darkMode?: boolean; params?: Record<string, unknown> }
 ): string | null {
   if (!bundle || !key) return null;
-  const tok = (bundle.tokens ?? []).find((t) => t.key === key);
-  if (tok) {
-    if (opts?.darkMode && tok.darkValue && tok.darkValue.trim()) return tok.darkValue.trim();
-    return tok.value;
+  const aliasRe = /^\{res:([a-zA-Z0-9_.-]+)\}$/;
+  const visited = new Set<string>();
+  let curKey = key;
+
+  for (let depth = 0; depth < 8; depth++) {
+    if (visited.has(curKey)) return null; // Cycle guard
+    visited.add(curKey);
+    const tok = (bundle.tokens ?? []).find((t) => t.key === curKey);
+    if (tok) {
+      const raw = opts?.darkMode && tok.darkValue && tok.darkValue.trim() ? tok.darkValue.trim() : tok.value;
+      const m = (raw || '').trim().match(aliasRe);
+      if (m) {
+        curKey = m[1];
+        continue;
+      }
+      return raw;
+    }
+    return resolveResourceValue(bundle, curKey, opts?.locale ?? 'en', opts?.params);
   }
-  return resolveResourceValue(bundle, key, opts?.locale ?? 'en');
+  return null;
 }
 
 /** Scan every string property of all nested ViewNodes inside a ControlTemplate's SpecGraph. */
@@ -388,19 +645,15 @@ export function interpolateTemplateString(
       .replace(/\{res:([a-zA-Z0-9_.-]+)\}/g, (_, key: string) => {
         const resolved = resolveResourceToken(opts.resourceBundle, key, {
           locale: opts.locale,
-          darkMode: opts.darkMode
+          darkMode: opts.darkMode,
+          params: opts.env
         });
         return resolved ?? key;
       })
-      .replace(/\{data\}/g, () => (opts.dataValue !== undefined ? String(opts.dataValue) : ''))
-      .replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (full, ident: string) => {
-        if (opts.env && Object.prototype.hasOwnProperty.call(opts.env, ident)) {
-          return String(opts.env[ident]);
-        }
-        return full;
-      });
-  // Two passes so `{tpl:title}` -> `"{res:heroTitle}"` -> localized/themed resource value!
-  return resolveSinglePass(resolveSinglePass(raw));
+      .replace(/\{data\}/g, () => (opts.dataValue !== undefined ? String(opts.dataValue) : ''));
+  // Two passes so `{tpl:title}` -> `"{res:heroTitle}"` -> localized/themed/ICU resource value!
+  const twoPass = resolveSinglePass(resolveSinglePass(raw));
+  return opts.env ? formatIcuMessage(twoPass, opts.env) : twoPass;
 }
 
 /** Auto-layout a ControlTemplateGraph into 3 clean topological columns (Sources → Parts/Triggers → Template Root). */

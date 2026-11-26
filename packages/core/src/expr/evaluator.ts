@@ -33,10 +33,11 @@ const BUILTIN_FUNCS = new Set([
   'removeAt',
   'take',
   'drop',
-  'reverse'
+  'reverse',
+  'match'
 ]);
 
-const COLLECTION_AGG_METHODS = new Set(['count', 'sum', 'avg', 'any', 'all', 'minOf', 'maxOf']);
+const COLLECTION_AGG_METHODS = new Set(['count', 'sum', 'avg', 'any', 'all', 'minOf', 'maxOf', 'filter', 'map']);
 
 function computeGcd(a: number, b: number): number {
   let x = Math.abs(Math.trunc(a));
@@ -219,6 +220,16 @@ export function evaluate(
             return rows.length === 0 ? 0 : Math.min(...rows.map((row) => Number(row[fieldName]) || 0));
           case 'maxOf':
             return rows.length === 0 ? 0 : Math.max(...rows.map((row) => Number(row[fieldName]) || 0));
+          case 'filter':
+            return rows.filter(evalRowPred);
+          case 'map':
+            return rows.map((row) =>
+              fieldName
+                ? row[fieldName]
+                : fieldArg
+                  ? evaluate(fieldArg, { ...env, ...row }, collectionSchemas, customFuncs, depth + 1)
+                  : row
+            );
         }
       }
 
@@ -233,6 +244,18 @@ export function evaluate(
         fnName = ast.callee.property;
       }
 
+      if (fnName === 'match' && ast.args.length >= 2) {
+        const scrutinee = evaluate(ast.args[0], env, collectionSchemas, customFuncs, depth);
+        for (let i = 1; i + 1 < ast.args.length; i += 2) {
+          const pat = evaluate(ast.args[i], env, collectionSchemas, customFuncs, depth);
+          if (scrutinee === pat) {
+            return evaluate(ast.args[i + 1], env, collectionSchemas, customFuncs, depth);
+          }
+        }
+        return ast.args.length % 2 === 0
+          ? evaluate(ast.args[ast.args.length - 1], env, collectionSchemas, customFuncs, depth)
+          : undefined;
+      }
       if (fnName === 'push') {
         const listExpr = ast.args[0];
         const listVal = evaluate(listExpr, env, collectionSchemas, customFuncs, depth);

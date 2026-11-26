@@ -359,45 +359,55 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
     let pad := indentStr indent
     let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
     s!"{pad}<div class=\"gen-split orient-{escapeHtml orientation}\" data-ratio=\"{ratio}\">\n{inner}\n{pad}</div>"
-  | .drawer title side _ children =>
+  | .drawer title side openKey children =>
     let pad := indentStr indent
     let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
-    s!"{pad}<aside class=\"gen-drawer side-{escapeHtml side}\"><h3>{escapeHtml title}</h3>\n{inner}\n{pad}</aside>"
-  | .chart chartType title _ =>
+    let visAttr := match openKey with | some k => s!" data-bind-visible=\"{escapeHtml k}\"" | none => ""
+    s!"{pad}<aside class=\"gen-drawer side-{escapeHtml side}\"{visAttr}><h3>{escapeHtml title}</h3>\n{inner}\n{pad}</aside>"
+  | .chart chartType title rowsKey =>
     let pad := indentStr indent
-    s!"{pad}<figure class=\"gen-chart chart-{escapeHtml chartType}\"><figcaption>{escapeHtml title}</figcaption></figure>"
-  | .stepper steps _ =>
+    let keyAttr := match rowsKey with | some k => s!" data-bind-chart=\"{escapeHtml k}\"" | none => ""
+    s!"{pad}<figure class=\"gen-chart chart-{escapeHtml chartType}\"{keyAttr}><figcaption>{escapeHtml title}</figcaption><div class=\"chart-bars\"></div></figure>"
+  | .stepper steps activeKey =>
     let pad := indentStr indent
-    let items := String.intercalate "" (steps.map fun st => s!"<span class=\"step-item\">{escapeHtml st}</span>")
-    s!"{pad}<div class=\"gen-stepper\">{items}</div>"
+    let actAttr := match activeKey with | some k => s!" data-bind-stepper=\"{escapeHtml k}\"" | none => ""
+    let items := String.intercalate "" (steps.enum.map fun (idx, st) => s!"<span class=\"step-item\" data-step-idx=\"{idx}\">{idx + 1}. {escapeHtml st}</span>")
+    s!"{pad}<div class=\"gen-stepper\"{actAttr}>{items}</div>"
   | .breadcrumb items sep =>
     let pad := indentStr indent
     let body := String.intercalate s!" <span>{escapeHtml sep}</span> " (items.map escapeHtml)
     s!"{pad}<nav class=\"gen-breadcrumb\">{body}</nav>"
-  | .chipGroup label opts _ =>
+  | .chipGroup label opts bindState =>
     let pad := indentStr indent
-    let chips := String.intercalate "" (opts.map fun o => s!"<span class=\"chip\">{escapeHtml o}</span>")
-    s!"{pad}<div class=\"gen-chips\"><span>{escapeHtml label}</span>{chips}</div>"
-  | .datePicker label mode _ =>
+    let bindAttr := match bindState with | some k => s!" data-bind-chips=\"{escapeHtml k}\"" | none => ""
+    let chips := String.intercalate "" (opts.map fun o => s!"<button type=\"button\" class=\"chip\" data-chip-val=\"{escapeHtml o}\">{escapeHtml o}</button>")
+    s!"{pad}<div class=\"gen-chips\"{bindAttr}><span>{escapeHtml label}</span>{chips}</div>"
+  | .datePicker label mode bindState =>
     let pad := indentStr indent
-    s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"{escapeHtml mode}\" /></label>"
-  | .colorPicker label _ =>
+    let bindAttr := match bindState with | some k => s!" data-bind-input=\"{escapeHtml k}\" data-lean-type=\"String\"" | none => ""
+    s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"{escapeHtml mode}\"{bindAttr} /></label>"
+  | .colorPicker label bindState =>
     let pad := indentStr indent
-    s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"color\" /></label>"
-  | .rating label maxStars _ =>
+    let bindAttr := match bindState with | some k => s!" data-bind-input=\"{escapeHtml k}\" data-lean-type=\"String\"" | none => ""
+    s!"{pad}<label class=\"field-row\"><span>{escapeHtml label}</span><input type=\"color\"{bindAttr} /></label>"
+  | .rating label maxStars bindState =>
     let pad := indentStr indent
-    s!"{pad}<div class=\"gen-rating\"><span>{escapeHtml label} (/{maxStars})</span></div>"
-  | .codeBlock title lang staticCode _ =>
+    let bindAttr := match bindState with | some k => s!" data-bind-rating=\"{escapeHtml k}\"" | none => ""
+    let stars := String.intercalate "" ((List.range maxStars).map fun i => s!"<button type=\"button\" class=\"star-btn\" data-star=\"{i + 1}\">★</button>")
+    s!"{pad}<div class=\"gen-rating\"{bindAttr} data-max-stars=\"{maxStars}\"><span>{escapeHtml label}</span><div class=\"stars-row\">{stars}</div></div>"
+  | .codeBlock title lang staticCode bindKey =>
     let pad := indentStr indent
-    s!"{pad}<div class=\"gen-code-block\"><div>{escapeHtml title} ({escapeHtml lang})</div><pre><code>{escapeHtml staticCode}</code></pre></div>"
+    let bindAttr := match bindKey with | some k => s!" data-bind-text=\"{escapeHtml k}\"" | none => ""
+    s!"{pad}<div class=\"gen-code-block\"><div class=\"code-head\">{escapeHtml title} ({escapeHtml lang})</div><pre><code{bindAttr}>{escapeHtml staticCode}</code></pre></div>"
   | .treeView title labels =>
     let pad := indentStr indent
     let lis := String.intercalate "" (labels.map fun l => s!"<li>{escapeHtml l}</li>")
     s!"{pad}<div class=\"gen-tree\"><strong>{escapeHtml title}</strong><ul>{lis}</ul></div>"
-  | .templatedControl tpl aria _ children =>
+  | .templatedControl tpl aria actionName children =>
     let pad := indentStr indent
+    let actAttr := match actionName with | some a => s!" data-action=\"{escapeHtml a}\"" | none => ""
     let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
-    s!"{pad}<div class=\"gen-templated\" data-template=\"{escapeHtml tpl}\" aria-label=\"{escapeHtml aria}\">\n{inner}\n{pad}</div>"
+    s!"{pad}<div class=\"gen-templated\" data-template=\"{escapeHtml tpl}\" aria-label=\"{escapeHtml aria}\"{actAttr}>\n{inner}\n{pad}</div>"
 
 def emitReactiveHtml (spec : ReactiveAppSpec) : String :=
   let markup := String.intercalate "\n" (spec.roots.map (renderReactiveMarkup 4))
@@ -460,6 +470,13 @@ def emitReactiveHtml (spec : ReactiveAppSpec) : String :=
     "    .data-table th, .data-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #e2e8f0; }",
     "    .inv-bar { background: #1e293b; color: #a7f3d0; border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; font-family: ui-monospace, monospace; font-size: 11.5px; }",
     "    .inv-bar.violated { background: rgba(244, 63, 94, 0.16); color: #fecdd3; border-color: rgba(244, 63, 94, 0.55); }",
+    "    .gen-grid { width: 100%; } @media (max-width: 540px) { .gen-grid { grid-template-columns: 1fr !important; } }",
+    "    .gen-stepper { display: flex; gap: 6px; flex-wrap: wrap; } .step-item { padding: 4px 10px; border-radius: 999px; background: #f1f5f9; font-size: 12px; } .step-item.active { background: #2563eb; color: #fff; font-weight: 600; }",
+    "    .gen-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .chip { padding: 4px 10px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-size: 12px; } .chip.active { background: #2563eb; color: #fff; border-color: #2563eb; }",
+    "    .gen-rating { display: flex; align-items: center; gap: 8px; } .star-btn { background: none; border: none; font-size: 18px; color: #cbd5e1; cursor: pointer; } .star-btn.filled { color: #f59e0b; }",
+    "    .gen-chart { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; } .chart-bars { display: flex; align-items: flex-end; gap: 6px; height: 72px; margin-top: 8px; }",
+    "    .gen-code-block { border: 1px solid #334155; border-radius: 8px; background: #0f172a; color: #e2e8f0; overflow: hidden; } .gen-code-block .code-head { padding: 6px 10px; background: #1e293b; font-size: 11px; } .gen-code-block pre { padding: 10px; font-size: 12px; overflow-x: auto; }",
+    "    .gen-templated { border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }",
     "  </style>",
     "</head>",
     "<body>",
@@ -530,6 +547,24 @@ def emitReactiveHtml (spec : ReactiveAppSpec) : String :=
     "        if (el.type === 'checkbox') el.checked = Boolean(state[key]);",
     "        else if (document.activeElement !== el) el.value = String(state[key] ?? '');",
     "      });",
+    "      document.querySelectorAll('[data-bind-stepper]').forEach(el => {",
+    "        const cur = Number(env[el.getAttribute('data-bind-stepper')]) || 0;",
+    "        el.querySelectorAll('[data-step-idx]').forEach(it => it.classList.toggle('active', Number(it.getAttribute('data-step-idx')) <= cur));",
+    "      });",
+    "      document.querySelectorAll('[data-bind-chips]').forEach(el => {",
+    "        const cur = String(state[el.getAttribute('data-bind-chips')] ?? '');",
+    "        el.querySelectorAll('[data-chip-val]').forEach(b => b.classList.toggle('active', b.getAttribute('data-chip-val') === cur));",
+    "      });",
+    "      document.querySelectorAll('[data-bind-rating]').forEach(el => {",
+    "        const cur = Number(state[el.getAttribute('data-bind-rating')]) || 0;",
+    "        el.querySelectorAll('[data-star]').forEach(b => b.classList.toggle('filled', Number(b.getAttribute('data-star')) <= cur));",
+    "      });",
+    "      document.querySelectorAll('[data-bind-chart]').forEach(el => {",
+    "        const rows = Array.isArray(env[el.getAttribute('data-bind-chart')]) ? env[el.getAttribute('data-bind-chart')] : [];",
+    "        const bars = el.querySelector('.chart-bars'); if (!bars) return; bars.innerHTML = '';",
+    "        const maxV = Math.max(1, ...rows.map(r => Number(r.value ?? r.score ?? r.amount ?? 1) || 0));",
+    "        rows.slice(0, 8).forEach(r => { const v = Math.max(0, Number(r.value ?? r.score ?? r.amount ?? 0) || 0); const d = document.createElement('div'); d.style.cssText = 'flex:1;background:#2563eb;border-radius:4px 4px 0 0;height:' + Math.max(8, Math.round((v / maxV) * 100)) + '%'; bars.appendChild(d); });",
+    "      });",
     "      const invs = checkInvariants(env);",
     "      const statusEl = document.getElementById('invariantStatus');",
     "      if (statusEl) {",
@@ -550,6 +585,14 @@ def emitReactiveHtml (spec : ReactiveAppSpec) : String :=
     "        render();",
     "      };",
     "      inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', handler);",
+    "    });",
+    "    document.querySelectorAll('[data-bind-chips]').forEach(box => {",
+    "      const key = box.getAttribute('data-bind-chips');",
+    "      box.querySelectorAll('[data-chip-val]').forEach(btn => btn.addEventListener('click', () => { state[key] = btn.getAttribute('data-chip-val'); render(); }));",
+    "    });",
+    "    document.querySelectorAll('[data-bind-rating]').forEach(box => {",
+    "      const key = box.getAttribute('data-bind-rating');",
+    "      box.querySelectorAll('[data-star]').forEach(btn => btn.addEventListener('click', () => { state[key] = Number(btn.getAttribute('data-star')) || 0; render(); }));",
     "    });",
     "    render();",
     "  </script>",

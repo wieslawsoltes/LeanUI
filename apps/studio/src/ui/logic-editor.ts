@@ -1,3 +1,4 @@
+import { generateLeanSpec } from '@leanui/codegen';
 import {
   ExprEngine,
   autoLayoutLogicGraph,
@@ -19,8 +20,9 @@ import {
   type LogicGraphNode,
   type LogicNodeKind
 } from '@leanui/core';
-import type { StudioCallbacks, StudioState } from '../state.js';
+import { toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
+import { verifyWithLeanKernel } from './lean-bridge.js';
 
 type EditableLogicNode = Extract<
   GraphNode,
@@ -93,12 +95,15 @@ const PALETTE_GROUPS: Array<{ title: string; items: Array<{ kind: LogicNodeKind;
       { kind: 'iff', label: 'Iff (↔)', color: '#10b981' },
       { kind: 'xor', label: 'Xor (⊕)', color: '#ec4899' },
       { kind: 'ite', label: 'If / Else', color: '#f59e0b' },
+      { kind: 'matchExpr', label: 'match (x)', color: '#f59e0b' },
       { kind: 'coalesce', label: 'Coalesce (??)', color: '#f59e0b' }
     ]
   },
   {
     title: 'Collections & Higher-Order',
     items: [
+      { kind: 'listFilter', label: '.filter(f)', color: '#0ea5e9' },
+      { kind: 'listMap', label: '.map(f)', color: '#0ea5e9' },
       { kind: 'listCount', label: '.count(f)', color: '#0ea5e9' },
       { kind: 'listSum', label: '.sum(f)', color: '#0ea5e9' },
       { kind: 'listAvg', label: '.avg(f)', color: '#0ea5e9' },
@@ -226,6 +231,10 @@ export class LogicEditorController {
       showToast(`Updated ${this.targetNode.kind} '${this.targetNode.name}' from Visual Editor`);
     });
 
+    document.getElementById('logicCheckLeanBtn')?.addEventListener('click', () => {
+      void this.runLiveLeanTacticCheck();
+    });
+
     const stage = getRequiredEl('logicStage');
     stage.addEventListener('pointerdown', (e) => {
       if (e.target === stage && this.wiring) {
@@ -276,10 +285,87 @@ export class LogicEditorController {
           : 'Wire symbols, Lean Defs, math/string/collection ops & formal logic (→, ↔, ⊕) into Result';
     }
 
+    const checkBtn = document.getElementById('logicCheckLeanBtn') as HTMLButtonElement | null;
+    if (checkBtn) checkBtn.hidden = this.mode !== 'tactic';
+
     this.renderPalette();
     this.renderAll();
     if (!this.dialog.open) {
       this.dialog.showModal();
+    }
+  }
+
+  /** Appends a quick-fix tactic node and automatically splices it right before `tactic_qed`. */
+  private insertQuickFixTactic(kind: LogicNodeKind, arg = ''): void {
+    const qed = this.logicGraph.nodes.find((n) => n.kind === 'tactic_qed');
+    const newNode: LogicGraphNode = {
+      id: uid('ln'),
+      kind,
+      x: Math.max(40, (qed?.x ?? 380) - 180),
+      y: qed?.y ?? 100,
+      tacticArg: arg
+    };
+    this.logicGraph.nodes.push(newNode);
+    if (qed) {
+      const prevEdge = this.logicGraph.edges.find((e) => e.toNode === qed.id);
+      if (prevEdge) {
+        prevEdge.toNode = newNode.id;
+        prevEdge.toPort = 'in';
+      }
+      this.logicGraph.edges.push({
+        id: uid('le'),
+        fromNode: newNode.id,
+        fromPort: 'out',
+        toNode: qed.id,
+        toPort: 'in'
+      });
+    }
+    autoLayoutLogicGraph(this.logicGraph);
+    this.renderAll();
+  }
+
+  /** Runs the real Lean 4 WASM/Native compiler on the current draft tactic proof and surfaces live goal feedback. */
+  private async runLiveLeanTacticCheck(): Promise<void> {
+    if (!this.activeState || !this.targetNode || this.targetNode.kind !== 'lean_theorem') return;
+    const statusOut = getRequiredEl('logicCompiledStatus');
+    const checkBtn = document.getElementById('logicCheckLeanBtn') as HTMLButtonElement | null;
+    const draftTactics = logicGraphToTactics(this.logicGraph);
+
+    statusOut.className = 'logic-status';
+    statusOut.textContent = '⏳ Checking with Lean 4 kernel…';
+    if (checkBtn) checkBtn.disabled = true;
+
+    try {
+      const draftGraph = cloneGraph(toSpecGraph(this.activeState));
+      const draftThm = draftGraph.nodes.find((n) => n.id === this.targetNode!.id);
+      if (draftThm && draftThm.kind === 'lean_theorem') {
+        draftThm.tactics = draftTactics;
+        draftThm.proofMode = 'tactic';
+      }
+      const lakeCode = generateLeanSpec(draftGraph, { importLeanUI: true });
+      const standaloneCode = generateLeanSpec(draftGraph, { importLeanUI: false });
+      const res = await verifyWithLeanKernel({
+        backend: this.activeState.leanProof.backend,
+        lakeCode,
+        standaloneCode
+      });
+      if (!res.available) {
+        statusOut.className = 'logic-status err';
+        statusOut.textContent = `⚠ Lean backend unavailable (${res.errorMessage || 'offline'})`;
+      } else if (res.ok) {
+        statusOut.className = 'logic-status ok';
+        statusOut.textContent = `✓ QED verified by Lean 4 (${res.backend}) in ${res.durationMs}ms`;
+      } else {
+        const firstErr = res.diagnostics.find((d) => d.severity === 'error');
+        const msg = firstErr ? firstErr.message.replace(/\s+/g, ' ').slice(0, 140) : res.errorMessage || 'Unsolved goal';
+        statusOut.className = 'logic-status err';
+        statusOut.textContent = `✗ Goal: ${msg}`;
+      }
+    } catch (err) {
+      statusOut.className = 'logic-status err';
+      statusOut.textContent = `✗ ${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      if (checkBtn) checkBtn.disabled = false;
     }
   }
 
@@ -326,7 +412,8 @@ export class LogicEditorController {
       newNode.literalType = 'Nat';
       newNode.literalValue = '0';
     }
-    if (kind === 'listCount' || kind === 'listAny' || kind === 'listAll') newNode.fieldName = 'done';
+    if (kind === 'listCount' || kind === 'listAny' || kind === 'listAll' || kind === 'listFilter') newNode.fieldName = 'done';
+    if (kind === 'listMap') newNode.fieldName = 'title';
     if (kind === 'listSum' || kind === 'listAvg' || kind === 'listMin' || kind === 'listMax') newNode.fieldName = 'score';
     if (kind === 'listPush') newNode.extraArgs = 2;
     if (kind === 'assign') newNode.fieldName = mutables[0] || 'count';
@@ -344,6 +431,14 @@ export class LogicEditorController {
 
     let html = '';
     if (this.mode === 'tactic') {
+      html += `<div class="logic-pal-group"><div class="logic-pal-title">⚡ Quick-Fix Tactics (Splice before QED)</div><div class="logic-pal-grid">
+        <button type="button" class="logic-pal-btn" data-quick-tactic="tactic_omega" data-quick-arg=""><span class="dot" style="background:#059669"></span>+ omega</button>
+        <button type="button" class="logic-pal-btn" data-quick-tactic="tactic_simp" data-quick-arg="[]"><span class="dot" style="background:#8b5cf6"></span>+ simp</button>
+        <button type="button" class="logic-pal-btn" data-quick-tactic="tactic_decide" data-quick-arg=""><span class="dot" style="background:#059669"></span>+ decide</button>
+        <button type="button" class="logic-pal-btn" data-quick-tactic="tactic_rfl" data-quick-arg=""><span class="dot" style="background:#059669"></span>+ rfl</button>
+        <button type="button" class="logic-pal-btn" data-quick-tactic="tactic_intro" data-quick-arg="h"><span class="dot" style="background:#10b981"></span>+ intro h</button>
+        <button type="button" class="logic-pal-btn" data-quick-tactic="tactic_cases" data-quick-arg="x"><span class="dot" style="background:#10b981"></span>+ cases</button>
+      </div></div>`;
       TACTIC_PALETTE_GROUPS.forEach((grp) => {
         html += `<div class="logic-pal-group"><div class="logic-pal-title">${escapeHtml(grp.title)}</div><div class="logic-pal-grid">`;
         grp.items.forEach((item) => {
@@ -390,6 +485,11 @@ export class LogicEditorController {
     });
     container.querySelectorAll<HTMLButtonElement>('[data-add-logic]').forEach((btn) => {
       btn.addEventListener('click', () => this.addLogicNode(btn.dataset.addLogic as LogicNodeKind));
+    });
+    container.querySelectorAll<HTMLButtonElement>('[data-quick-tactic]').forEach((btn) => {
+      btn.addEventListener('click', () =>
+        this.insertQuickFixTactic(btn.dataset.quickTactic as LogicNodeKind, btn.dataset.quickArg || '')
+      );
     });
   }
 
@@ -503,7 +603,9 @@ export class LogicEditorController {
         node.kind === 'listAny' ||
         node.kind === 'listAll' ||
         node.kind === 'listMin' ||
-        node.kind === 'listMax'
+        node.kind === 'listMax' ||
+        node.kind === 'listFilter' ||
+        node.kind === 'listMap'
       ) {
         ctrlHtml = `<input class="logic-inline-ctrl" data-ctrl="fieldName" placeholder="field name" value="${escapeHtml(node.fieldName ?? '')}" />`;
       } else if (node.kind.startsWith('tactic_') && node.kind !== 'tactic_qed' && node.kind !== 'tactic_omega' && node.kind !== 'tactic_decide' && node.kind !== 'tactic_rfl' && node.kind !== 'tactic_constructor') {

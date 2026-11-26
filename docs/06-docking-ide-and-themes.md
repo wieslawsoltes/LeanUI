@@ -51,6 +51,8 @@ LeanUI uses an **achromatic industrial gray palette** (Obsidian/Graphite in Dark
 
 - **FOUC-Free Initialization**: `<meta name="color-scheme" content="light dark">` paired with a synchronous inline `<script>` restores your saved preference before first paint.
 - **Smart Theme Toggle (`☀ / ☾`)**: Follows OS preference by default (`light dark`); clicking toggles between Light and Dark, persists explicit overrides in `localStorage` (`color-scheme`), clears storage when returning to OS preference, and syncs live across browser tabs via `storage` events.
+- **High-Contrast WCAG AAA Mode (`AAA`) & UI Density Presets (`Normal / Compact / Touch`)**: Click **`AAA`** in the topbar for a pure-black/pure-white WCAG AAA high-contrast Studio chrome (`data-contrast="aaa"`), and switch UI density (`Compact`, `Normal`, `Touch` 36px targets via `data-density`), persisted in `localStorage`.
+- **Responsive Main Preview Viewport Switcher (`Desk | Tab | Mob`)**: Switch the Live Preview browser frame between Desktop, Tablet (`768px`), and Mobile (`390px`) to preview responsive `grid` (`mdColumns`/`smColumns`), `container` (`mobileLayout`), and `split_view` (`mobileLayout`) breakpoints live.
 
 ---
 

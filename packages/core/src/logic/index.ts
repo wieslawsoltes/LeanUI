@@ -417,6 +417,34 @@ export function getLogicNodeSpec(node: Pick<LogicGraphNode, 'kind' | 'extraArgs'
         inputs: [{ id: 'list', label: 'list', color: '#0ea5e9' }],
         outputs: [{ id: 'out', label: 'List', color: '#0ea5e9' }]
       };
+    case 'listFilter':
+      return {
+        title: 'List Filter (λ)',
+        category: 'collection',
+        inputs: [{ id: 'a', label: 'list', color: '#0ea5e9' }],
+        outputs: [{ id: 'out', label: 'List', color: '#0ea5e9' }]
+      };
+    case 'listMap':
+      return {
+        title: 'List Map (λ)',
+        category: 'collection',
+        inputs: [{ id: 'a', label: 'list', color: '#0ea5e9' }],
+        outputs: [{ id: 'out', label: 'List', color: '#0ea5e9' }]
+      };
+    case 'matchExpr':
+      return {
+        title: 'Pattern Match',
+        category: 'logic',
+        inputs: [
+          { id: 'val', label: 'match', color: '#3b82f6' },
+          { id: 'pat1', label: 'case 1', color: '#64748b' },
+          { id: 'res1', label: '⇒ 1', color: '#8b5cf6' },
+          { id: 'pat2', label: 'case 2', color: '#64748b' },
+          { id: 'res2', label: '⇒ 2', color: '#8b5cf6' },
+          { id: 'fallback', label: '_ ⇒', color: '#f59e0b' }
+        ],
+        outputs: [{ id: 'out', label: 'result', color: '#8b5cf6' }]
+      };
     case 'tactic_intro':
     case 'tactic_simp':
     case 'tactic_omega':
@@ -629,7 +657,7 @@ export function exprToLogicGraph(exprStr: string, mode: 'expr' | 'action'): Logi
       case 'call': {
         if (
           ast.callee.kind === 'member' &&
-          ['count', 'sum', 'avg', 'any', 'all', 'minOf', 'maxOf'].includes(ast.callee.property)
+          ['count', 'sum', 'avg', 'any', 'all', 'minOf', 'maxOf', 'filter', 'map'].includes(ast.callee.property)
         ) {
           const id = uid('ln');
           const fieldArg = ast.args[0];
@@ -641,7 +669,9 @@ export function exprToLogicGraph(exprStr: string, mode: 'expr' | 'action'): Logi
             any: 'listAny',
             all: 'listAll',
             minOf: 'listMin',
-            maxOf: 'listMax'
+            maxOf: 'listMax',
+            filter: 'listFilter',
+            map: 'listMap'
           };
           nodes.push({ id, kind: propToKind[ast.callee.property] ?? 'listCount', x: 0, y: 0, fieldName });
           addEdge(buildAst(ast.callee.object), 'out', id, 'a');
@@ -721,6 +751,21 @@ export function exprToLogicGraph(exprStr: string, mode: 'expr' | 'action'): Logi
           nodes.push({ id, kind: fnName === 'removeAt' ? 'listRemoveAt' : 'listTake', x: 0, y: 0 });
           if (ast.args[0]) addEdge(buildAst(ast.args[0]), 'out', id, 'list');
           if (ast.args[1]) addEdge(buildAst(ast.args[1]), 'out', id, fnName === 'removeAt' ? 'idx' : 'n');
+          return id;
+        }
+        if (fnName === 'match' && ast.args.length >= 4) {
+          const id = uid('ln');
+          nodes.push({ id, kind: 'matchExpr', x: 0, y: 0 });
+          addEdge(buildAst(ast.args[0]), 'out', id, 'val');
+          if (ast.args[1]) addEdge(buildAst(ast.args[1]), 'out', id, 'pat1');
+          if (ast.args[2]) addEdge(buildAst(ast.args[2]), 'out', id, 'res1');
+          if (ast.args.length >= 6) {
+            addEdge(buildAst(ast.args[3]), 'out', id, 'pat2');
+            addEdge(buildAst(ast.args[4]), 'out', id, 'res2');
+            addEdge(buildAst(ast.args[ast.args.length - 1]), 'out', id, 'fallback');
+          } else {
+            addEdge(buildAst(ast.args[ast.args.length - 1]), 'out', id, 'fallback');
+          }
           return id;
         }
         // User-defined Lean 4 `lean_def` call node!
@@ -965,6 +1010,23 @@ export function logicGraphToExpr(graph: LogicGraph, mode: 'expr' | 'action'): st
       case 'listClear':
         out = `clear(${getInputExpr(node.id, 'list', 'items')})`;
         break;
+      case 'listFilter':
+        out = `${getInputExpr(node.id, 'a', 'items')}.filter(${node.fieldName || 'done'})`;
+        break;
+      case 'listMap':
+        out = `${getInputExpr(node.id, 'a', 'items')}.map(${node.fieldName || 'title'})`;
+        break;
+      case 'matchExpr': {
+        const val = getInputExpr(node.id, 'val', 'status');
+        const pat1 = getInputExpr(node.id, 'pat1', '"draft"');
+        const res1 = getInputExpr(node.id, 'res1', '0');
+        const hasPat2 = graph.edges.some((e) => e.toNode === node.id && (e.toPort === 'pat2' || e.toPort === 'res2'));
+        const fb = getInputExpr(node.id, 'fallback', '0');
+        out = hasPat2
+          ? `match(${val}, ${pat1}, ${res1}, ${getInputExpr(node.id, 'pat2', '"done"')}, ${getInputExpr(node.id, 'res2', '1')}, ${fb})`
+          : `match(${val}, ${pat1}, ${res1}, ${fb})`;
+        break;
+      }
       case 'output':
         out = getInputExpr(node.id, 'in', 'true');
         break;

@@ -2030,6 +2030,58 @@ function bootstrap(): void {
     requestAnimationFrame(() => callbacks.renderNodes());
   });
 
+  // High-Contrast WCAG AAA Studio Theme Toggle & Density Presets
+  const contrastBtn = document.getElementById('contrastToggleBtn') as HTMLButtonElement | null;
+  const applyContrast = (aaa: boolean) => {
+    if (aaa) document.documentElement.setAttribute('data-contrast', 'aaa');
+    else document.documentElement.removeAttribute('data-contrast');
+    contrastBtn?.setAttribute('aria-pressed', String(aaa));
+    contrastBtn?.classList.toggle('active', aaa);
+    try {
+      localStorage.setItem('leanui-contrast', aaa ? 'aaa' : 'standard');
+    } catch {}
+  };
+  try {
+    if (localStorage.getItem('leanui-contrast') === 'aaa') applyContrast(true);
+  } catch {}
+  contrastBtn?.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-contrast') !== 'aaa';
+    applyContrast(next);
+    showToast(next ? 'High Contrast WCAG AAA Studio mode enabled' : 'Standard contrast mode restored');
+  });
+
+  const densitySel = document.getElementById('densitySelect') as HTMLSelectElement | null;
+  const applyDensity = (d: string) => {
+    document.documentElement.setAttribute('data-density', d);
+    if (densitySel) densitySel.value = d;
+    try {
+      localStorage.setItem('leanui-density', d);
+    } catch {}
+  };
+  try {
+    const savedD = localStorage.getItem('leanui-density');
+    if (savedD === 'compact' || savedD === 'comfortable' || savedD === 'touch') applyDensity(savedD);
+  } catch {}
+  densitySel?.addEventListener('change', () => {
+    applyDensity(densitySel.value);
+    showToast(`UI Density: ${densitySel.value}`);
+  });
+
+  // Main Preview Viewport Switcher (Desktop / Tablet / Mobile)
+  const previewFrame = document.querySelector<HTMLElement>('.preview-browser-frame');
+  document.querySelectorAll<HTMLButtonElement>('[data-preview-vp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const vp = btn.dataset.previewVp || 'desktop';
+      document.querySelectorAll<HTMLButtonElement>('[data-preview-vp]').forEach((b) => b.classList.toggle('active', b === btn));
+      if (previewFrame) {
+        previewFrame.classList.remove('vp-tablet', 'vp-mobile');
+        if (vp === 'tablet') previewFrame.classList.add('vp-tablet');
+        else if (vp === 'mobile') previewFrame.classList.add('vp-mobile');
+      }
+      showToast(`Preview viewport: ${vp}`);
+    });
+  });
+
   // Preview Locale Switcher
   const previewLocaleSel = document.getElementById('previewLocaleSelect') as HTMLSelectElement | null;
   previewLocaleSel?.addEventListener('change', () => {

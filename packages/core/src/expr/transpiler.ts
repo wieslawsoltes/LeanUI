@@ -117,7 +117,7 @@ export function toLean(ast: ExprAst | null | undefined, ctx: ToLeanContext = {})
       // Collection aggregations: count, sum, avg, any, all, minOf, maxOf
       if (
         ast.callee.kind === 'member' &&
-        ['count', 'sum', 'avg', 'any', 'all', 'minOf', 'maxOf'].includes(ast.callee.property)
+        ['count', 'sum', 'avg', 'any', 'all', 'minOf', 'maxOf', 'filter', 'map'].includes(ast.callee.property)
       ) {
         const obj = toLean(ast.callee.object, { ...ctx, asProp: false });
         const fieldArg = ast.args[0];
@@ -142,6 +142,10 @@ export function toLean(ast: ExprAst | null | undefined, ctx: ToLeanContext = {})
             return `(${obj}.foldl (fun acc item => Nat.min acc item.${fieldName}) (match ${obj} with | [] => 0 | h :: _ => h.${fieldName}))`;
           case 'maxOf':
             return `(${obj}.foldl (fun acc item => Nat.max acc item.${fieldName}) 0)`;
+          case 'filter':
+            return `(List.filter (fun item => item.${fieldName}) ${obj})`;
+          case 'map':
+            return `(${obj}.map (fun item => item.${fieldName}))`;
         }
       }
 
@@ -156,6 +160,18 @@ export function toLean(ast: ExprAst | null | undefined, ctx: ToLeanContext = {})
         fnName = ast.callee.property;
       }
 
+      if (fnName === 'match' && ast.args.length >= 4 && ast.args.length % 2 === 0) {
+        const scrut = toLean(ast.args[0], { ...ctx, asProp: false });
+        const arms: string[] = [];
+        for (let i = 1; i + 1 < ast.args.length; i += 2) {
+          const pat = toLean(ast.args[i], { ...ctx, asProp: false });
+          const res = toLean(ast.args[i + 1], { ...ctx, asProp });
+          arms.push(`| ${pat} => ${res}`);
+        }
+        const fb = toLean(ast.args[ast.args.length - 1], { ...ctx, asProp });
+        arms.push(`| _ => ${fb}`);
+        return `(match ${scrut} with ${arms.join(' ')})`;
+      }
       if (fnName === 'push' && ast.args.length >= 1) {
         const collAst = ast.args[0];
         const collLean = toLean(collAst, { ...ctx, asProp: false });
@@ -350,7 +366,7 @@ export function transformExprToJs(
         case 'call': {
           if (
             node.callee.kind === 'member' &&
-            ['count', 'sum', 'avg', 'any', 'all', 'minOf', 'maxOf'].includes(node.callee.property)
+            ['count', 'sum', 'avg', 'any', 'all', 'minOf', 'maxOf', 'filter', 'map'].includes(node.callee.property)
           ) {
             const obj = emit(node.callee.object);
             const fieldArg = node.args[0];
@@ -376,6 +392,10 @@ export function transformExprToJs(
                 return `((__xs => __xs.length ? Math.min(...__xs.map(__r => Number(__r[${fk}]) || 0)) : 0)(${obj} || []))`;
               case 'maxOf':
                 return `((__xs => __xs.length ? Math.max(...__xs.map(__r => Number(__r[${fk}]) || 0)) : 0)(${obj} || []))`;
+              case 'filter':
+                return `(${obj} || []).filter(__r => Boolean(__r[${fk}]))`;
+              case 'map':
+                return `(${obj} || []).map(__r => __r[${fk}])`;
             }
           }
 
@@ -390,6 +410,14 @@ export function transformExprToJs(
             fnName = node.callee.property;
           }
 
+          if (fnName === 'match' && node.args.length >= 4 && node.args.length % 2 === 0) {
+            const scrutJs = emit(node.args[0]);
+            let chain = emit(node.args[node.args.length - 1]);
+            for (let i = node.args.length - 3; i >= 1; i -= 2) {
+              chain = `((__m === (${emit(node.args[i])})) ? (${emit(node.args[i + 1])}) : (${chain}))`;
+            }
+            return `((__m => ${chain})(${scrutJs}))`;
+          }
           if (fnName === 'push' && node.args.length >= 1) {
             const collAst = node.args[0];
             const collJs = emit(collAst);

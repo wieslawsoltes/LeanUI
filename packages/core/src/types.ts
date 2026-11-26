@@ -201,6 +201,9 @@ export type LogicNodeKind =
   | 'listTake'
   | 'listReverse'
   | 'listClear'
+  | 'listFilter'
+  | 'listMap'
+  | 'matchExpr'
   | 'tactic_intro'
   | 'tactic_simp'
   | 'tactic_omega'
@@ -332,6 +335,8 @@ export interface StyleTokenNode extends BaseNode {
   category: 'design';
   kind: 'style';
   tokenName: string;
+  /** Optional parent style token name to inherit colors/spacing from. */
+  extendsToken?: string;
   bgHex: string;
   fgHex: string;
   accentHex: string;
@@ -595,6 +600,8 @@ export interface LeanTheoremNode extends BaseNode {
   proofMode: 'tactic' | 'term';
   tactics: string;
   openNamespaces?: string;
+  /** Optional external Lake module imports (emitted in native Lake mode). */
+  customImports?: string[];
   attributes?: string;
   description?: string;
   /** Visual tactic pipeline graph editable inside the Visual Logic/Proof Editor (`ƒ`). */
@@ -743,6 +750,8 @@ export interface ContainerNode extends BaseNode {
   kind: 'container';
   tag: ContainerTag;
   layout: ContainerLayout;
+  /** Optional responsive layout override on mobile viewports (<= 540px). */
+  mobileLayout?: ContainerLayout;
   styleVariant: ContainerStyleVariant;
 }
 
@@ -953,6 +962,10 @@ export interface GridNode extends BaseNode {
   category: 'view';
   kind: 'grid';
   columns: number;
+  /** Optional responsive column count on mobile viewports (<= 540px). */
+  smColumns?: number;
+  /** Optional responsive column count on tablet viewports (<= 860px). */
+  mdColumns?: number;
   minColWidthPx: number;
   gapPx: number;
 }
@@ -961,6 +974,8 @@ export interface SplitViewNode extends BaseNode {
   category: 'view';
   kind: 'split_view';
   orientation: 'horizontal' | 'vertical';
+  /** Optional responsive orientation on mobile viewports (defaults to 'vertical'). */
+  mobileLayout?: 'horizontal' | 'vertical';
   ratioPercent: number;
 }
 

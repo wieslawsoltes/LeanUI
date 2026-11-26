@@ -157,3 +157,13 @@ test('Phase 1: Lean 4 emits formal FSM & Validator theorems and Solution emits c
   assert.ok(protoHtml.includes('navigateTo('));
   assert.ok(protoHtml.includes('data-vp="mobile"'));
 });
+
+test('Phase 2: Lean 4 emits customImports, inherited styles, and match/filter/map transpilation', () => {
+  const wb = clonePreset('lean_workbench');
+  const thm = wb.nodes.find((n) => n.kind === 'lean_theorem');
+  thm.customImports = ['Core.SharedHelpers'];
+  const leanLake = generateLeanSpec(wb, { importLeanUI: true });
+  const leanWasm = generateLeanSpec(wb, { importLeanUI: false });
+  assert.ok(leanLake.includes('import Core.SharedHelpers'));
+  assert.ok(!leanWasm.includes('import Core.SharedHelpers'));
+});

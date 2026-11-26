@@ -351,6 +351,8 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <button type="button" class="btn btn-emerald" id="inspOpenLogicBtn">ƒ Open Proof Logic Editor</button>
     `;
   } else if (node.kind === 'style') {
+    const allStyles = getNodesByKind(state.nodes, 'style');
+    const otherStyles = allStyles.filter((s) => s.id !== node.id);
     const ratioX10 = computeWcagContrastX10(node.fgHex, node.bgHex);
     const minReq = node.minContrastX10 || 45;
     const pass = ratioX10 >= minReq;
@@ -363,9 +365,23 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         </div>
         <span class="proof-badge ${pass ? 'ok' : 'err'}">${formatContrastRatio(ratioX10)} ${pass ? '✓ AA' : '✗ FAIL'}</span>
       </div>
-      <div class="field-group">
-        <label class="field-label" for="insp_tokenName">Token Name</label>
-        <input class="input-ctrl mono" id="insp_tokenName" value="${escapeHtml(node.tokenName)}" />
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_tokenName">Token Name</label>
+          <input class="input-ctrl mono" id="insp_tokenName" value="${escapeHtml(node.tokenName)}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_extendsToken">Extends Parent</label>
+          <select class="select-ctrl mono" id="insp_extendsToken">
+            <option value="">(None / Base)</option>
+            ${otherStyles
+              .map(
+                (s) =>
+                  `<option value="${escapeHtml(s.tokenName)}"${node.extendsToken === s.tokenName ? ' selected' : ''}>${escapeHtml(s.tokenName)}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
       </div>
       <div class="multi-ops-grid">
         <div class="field-group">
@@ -777,6 +793,14 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
           <option value="col"${node.layout === 'col' ? ' selected' : ''}>Column (Vertical)</option>
           <option value="row"${node.layout === 'row' ? ' selected' : ''}>Row (Horizontal)</option>
           <option value="grid"${node.layout === 'grid' ? ' selected' : ''}>Responsive Grid</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_mobileLayout">Mobile Breakpoint Layout <span class="field-hint">≤ 540px</span></label>
+        <select class="select-ctrl" id="insp_mobileLayout">
+          <option value="">Inherit default</option>
+          <option value="col"${node.mobileLayout === 'col' ? ' selected' : ''}>Stack Vertically (col)</option>
+          <option value="row"${node.mobileLayout === 'row' ? ' selected' : ''}>Wrap Horizontally (row)</option>
         </select>
       </div>
       <div class="field-group">
@@ -1299,6 +1323,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label" for="insp_lthm_tactics">Tactic Script / Proof Term</label>
         <textarea class="textarea-ctrl mono" id="insp_lthm_tactics" rows="5">${escapeHtml(node.tactics || '')}</textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_lthm_imports">Custom Lake Imports <span class="field-hint">comma-separated, Lake mode</span></label>
+        <input class="input-ctrl mono" id="insp_lthm_imports" value="${escapeHtml((node.customImports || []).join(', '))}" placeholder="e.g. Core.SharedDefs" />
       </div>
       <div class="field-group">
         <label class="field-label" for="insp_lthm_desc">Description</label>
@@ -1859,12 +1887,21 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     `;
   } else if (node.kind === 'grid') {
     fieldsHtml += `
-      <div class="field-group"><label class="field-label" for="insp_grid_cols">Columns</label><input class="input-ctrl mono" id="insp_grid_cols" type="number" min="1" max="6" value="${node.columns || 2}" /></div>
-      <div class="field-group"><label class="field-label" for="insp_grid_gap">Gap (px)</label><input class="input-ctrl mono" id="insp_grid_gap" type="number" min="0" max="48" value="${node.gapPx || 12}" /></div>
+      <div class="multi-ops-grid">
+        <div class="field-group"><label class="field-label" for="insp_grid_cols">Desktop Cols</label><input class="input-ctrl mono" id="insp_grid_cols" type="number" min="1" max="6" value="${node.columns || 2}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_grid_gap">Gap (px)</label><input class="input-ctrl mono" id="insp_grid_gap" type="number" min="0" max="48" value="${node.gapPx || 12}" /></div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group"><label class="field-label" for="insp_grid_md">Tablet Cols <span class="field-hint">md</span></label><input class="input-ctrl mono" id="insp_grid_md" type="number" min="1" max="6" value="${node.mdColumns ?? ''}" placeholder="auto" /></div>
+        <div class="field-group"><label class="field-label" for="insp_grid_sm">Mobile Cols <span class="field-hint">sm</span></label><input class="input-ctrl mono" id="insp_grid_sm" type="number" min="1" max="6" value="${node.smColumns ?? ''}" placeholder="1" /></div>
+      </div>
     `;
   } else if (node.kind === 'split_view') {
     fieldsHtml += `
-      <div class="field-group"><label class="field-label" for="insp_orientation">Orientation</label><select class="select-ctrl" id="insp_orientation"><option value="horizontal"${node.orientation === 'horizontal' ? ' selected' : ''}>Horizontal</option><option value="vertical"${node.orientation === 'vertical' ? ' selected' : ''}>Vertical</option></select></div>
+      <div class="multi-ops-grid">
+        <div class="field-group"><label class="field-label" for="insp_orientation">Orientation</label><select class="select-ctrl" id="insp_orientation"><option value="horizontal"${node.orientation === 'horizontal' ? ' selected' : ''}>Horizontal</option><option value="vertical"${node.orientation === 'vertical' ? ' selected' : ''}>Vertical</option></select></div>
+        <div class="field-group"><label class="field-label" for="insp_split_mobile">Mobile Layout</label><select class="select-ctrl" id="insp_split_mobile"><option value="">Auto</option><option value="vertical"${node.mobileLayout === 'vertical' ? ' selected' : ''}>Stack Vertical</option><option value="horizontal"${node.mobileLayout === 'horizontal' ? ' selected' : ''}>Keep Horizontal</option></select></div>
+      </div>
       <div class="field-group"><label class="field-label" for="insp_split_ratio">Split Ratio (10–90%)</label><input class="input-ctrl mono" id="insp_split_ratio" type="number" min="10" max="90" value="${node.ratioPercent || 50}" /></div>
     `;
   } else if (node.kind === 'drawer') {
@@ -2544,6 +2581,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_lthm_stmt', (v) => { node.statement = v; }, 'input', false);
     wireSimple('insp_lthm_mode', (v) => { node.proofMode = v as 'tactic' | 'term'; }, 'change', false);
     wireSimple('insp_lthm_tactics', (v) => { node.tactics = v; }, 'input', false);
+    wireSimple('insp_lthm_imports', (v) => {
+      const imps = v.split(',').map((s) => s.trim()).filter(Boolean);
+      node.customImports = imps.length ? imps : undefined;
+    }, 'input', false);
     wireSimple('insp_lthm_desc', (v) => { node.description = v; }, 'input', false);
   } else if (node.kind === 'lean_tactic') {
     wireSimple('insp_ltac_declKind', (v) => { node.declKind = v as LeanTacticDeclKind; }, 'change', false);
@@ -2844,11 +2885,18 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     });
     wireSimple('insp_tc_navMod', (v) => { node.navigateToModuleId = v || undefined; }, 'change');
     wireSimple('insp_tc_navTrans', (v) => { node.routeTransition = (v || 'fade') as RouteTransitionKind; }, 'change');
+  } else if (node.kind === 'style') {
+    wireSimple('insp_extendsToken', (v) => { node.extendsToken = v || undefined; }, 'change', true);
+  } else if (node.kind === 'container') {
+    wireSimple('insp_mobileLayout', (v) => { node.mobileLayout = (v || undefined) as typeof node.mobileLayout; }, 'change', true);
   } else if (node.kind === 'grid') {
     wireSimple('insp_grid_cols', (v) => { node.columns = Math.max(1, Math.min(6, Number(v) || 2)); });
     wireSimple('insp_grid_gap', (v) => { node.gapPx = Math.max(0, Number(v) || 12); });
+    wireSimple('insp_grid_md', (v) => { node.mdColumns = v.trim() ? Math.max(1, Math.min(6, Number(v) || 2)) : undefined; });
+    wireSimple('insp_grid_sm', (v) => { node.smColumns = v.trim() ? Math.max(1, Math.min(6, Number(v) || 1)) : undefined; });
   } else if (node.kind === 'split_view') {
     wireSimple('insp_split_ratio', (v) => { node.ratioPercent = Math.min(90, Math.max(10, Number(v) || 50)); });
+    wireSimple('insp_split_mobile', (v) => { node.mobileLayout = (v || undefined) as typeof node.mobileLayout; }, 'change', true);
   } else if (node.kind === 'drawer') {
     wireSimple('insp_drawer_side', (v) => { node.side = v as 'left' | 'right' | 'bottom'; }, 'change');
   } else if (node.kind === 'chart') {

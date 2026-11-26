@@ -4,6 +4,7 @@ import {
   applyActionToState,
   computeInitialStateMap,
   computeWcagContrastX10,
+  detectResourceTokenCycles,
   evaluateFullEnv,
   extractTemplatePropRefs,
   extractTemplateResourceKeys,
@@ -18,8 +19,10 @@ import {
   getNodeById,
   getNodesByKind,
   getResourceMissingLocales,
+  getResourcePlaceholderMismatches,
   isPortCompatible,
   isValidHexColor,
+  resolveEffectiveStyleNode,
   specGraphToControlTemplate,
   toPascalCase,
   validateForeignKeys,
@@ -677,19 +680,38 @@ export function verifyGraph(
     }
   });
 
-  // 6c. Formally Verified Style Tokens (WCAG Contrast & Geometry Bounds)
+  // 6c. Formally Verified Style Tokens (Inheritance, WCAG Contrast & Geometry Bounds)
   styles.forEach((st) => {
-    if (!isValidHexColor(st.bgHex) || !isValidHexColor(st.fgHex)) {
+    const resolved = resolveEffectiveStyleNode(st, styles);
+    if (resolved.hasCycle) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'STYLE004',
+        nodeId: st.id,
+        message: `Style '${st.name}' has a circular inheritance chain (${resolved.chain.join(' → ')})`
+      });
+      invalidNodeIds.add(st.id);
+    } else if (resolved.missingParent) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'STYLE004',
+        nodeId: st.id,
+        message: `Style '${st.name}' extends unknown parent token '${resolved.missingParent}'`
+      });
+      invalidNodeIds.add(st.id);
+    }
+    const eff = resolved.effective;
+    if (!isValidHexColor(eff.bgHex) || !isValidHexColor(eff.fgHex)) {
       diagnostics.push({
         severity: 'error',
         code: 'STYLE001',
         nodeId: st.id,
-        message: `Style '${st.name}' has invalid hex color (bg='${st.bgHex}', fg='${st.fgHex}')`
+        message: `Style '${st.name}' has invalid hex color (bg='${eff.bgHex}', fg='${eff.fgHex}')`
       });
       invalidNodeIds.add(st.id);
     } else {
-      const ratioX10 = computeWcagContrastX10(st.fgHex, st.bgHex);
-      const minX10 = st.minContrastX10 || 45;
+      const ratioX10 = computeWcagContrastX10(eff.fgHex, eff.bgHex);
+      const minX10 = eff.minContrastX10 || 45;
       if (ratioX10 < minX10) {
         diagnostics.push({
           severity: 'error',
@@ -700,18 +722,18 @@ export function verifyGraph(
         invalidNodeIds.add(st.id);
       }
     }
-    if ((st.fontSizePx || 14) < 10) {
+    if ((eff.fontSizePx || 14) < 10) {
       diagnostics.push({
         severity: 'error',
         code: 'STYLE003',
         nodeId: st.id,
-        message: `Style '${st.name}' fontSize (${st.fontSizePx}px) violates minimum legible size (10px)`
+        message: `Style '${st.name}' fontSize (${eff.fontSizePx}px) violates minimum legible size (10px)`
       });
       invalidNodeIds.add(st.id);
     }
   });
 
-  // 6d. Formally Verified Resource & Localization Bundles
+  // 6d. Formally Verified Resource & Localization Bundles (Coverage, ICU Placeholder Parity & Alias Cycles)
   resources.forEach((res) => {
     const missing = getResourceMissingLocales(res);
     missing.slice(0, 6).forEach(({ key, locale }) => {
@@ -720,6 +742,28 @@ export function verifyGraph(
         code: 'RES001',
         nodeId: res.id,
         message: `theorem resources_resolved failed in Resource '${res.name}': key '${key}' missing non-empty value for locale '${locale}'`
+      });
+      invalidNodeIds.add(res.id);
+    });
+
+    const mismatches = getResourcePlaceholderMismatches(res);
+    mismatches.slice(0, 6).forEach(({ key, baseLocale, locale, expected, actual }) => {
+      diagnostics.push({
+        severity: 'error',
+        code: 'RES003',
+        nodeId: res.id,
+        message: `ICU placeholder mismatch in Resource '${res.name}' key '${key}': locale '${locale}' has [${actual.join(', ')}] vs '${baseLocale}' [${expected.join(', ')}]`
+      });
+      invalidNodeIds.add(res.id);
+    });
+
+    const aliasCycles = detectResourceTokenCycles(res);
+    aliasCycles.slice(0, 4).forEach((cycle) => {
+      diagnostics.push({
+        severity: 'error',
+        code: 'RES004',
+        nodeId: res.id,
+        message: `Circular resource token alias in '${res.name}': ${cycle.join(' → ')}`
       });
       invalidNodeIds.add(res.id);
     });

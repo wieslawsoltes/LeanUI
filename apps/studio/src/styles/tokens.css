@@ -510,6 +510,53 @@ h1, h2, h3 {
   overflow-wrap: anywhere;
 }
 
+/* High-Contrast WCAG AAA Studio Theme Override (`data-contrast="aaa"`) */
+:root[data-contrast="aaa"] {
+  --bg-950: #000000;
+  --bg-900: #050507;
+  --bg-850: #0c0d10;
+  --bg-800: #16181d;
+  --bg-surface: #000000;
+  --bg-header: #08090c;
+  --bg-topbar-start: #000000;
+  --bg-topbar-end: #000000;
+  --bg-canvas: #040406;
+  --bg-node: #000000;
+  --bg-node-code: #0b0c10;
+  --border: #7c8596;
+  --border-strong: #c7d2fe;
+  --text-primary: #ffffff;
+  --text-secondary: #e5e7eb;
+  --text-muted: #cbd5e1;
+  --accent-focus: #60a5fa;
+  --accent-primary-text: #93c5fd;
+  --accent-emerald-text: #6ee7b7;
+  --accent-danger-text: #fca5a5;
+  --accent-warn-text: #fde047;
+}
+
+/* Studio UI Density Presets (`data-density="compact" | "comfortable" | "touch"`) */
+:root[data-density="compact"] {
+  --btn-pad-y: 3px;
+  --btn-pad-x: 7px;
+}
+:root[data-density="compact"] body {
+  font-size: 11.5px;
+}
+:root[data-density="compact"] .btn {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+:root[data-density="touch"] body {
+  font-size: 13.5px;
+}
+:root[data-density="touch"] .btn,
+:root[data-density="touch"] .input-ctrl,
+:root[data-density="touch"] .select-ctrl {
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
 /* Standard Scrollbar Styling (do NOT animate scrollbar-color per WebKit bug 311752) */
 .scroller {
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);

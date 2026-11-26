@@ -22,6 +22,38 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   overflow: hidden;
+  transition: max-width 0.2s ease;
+}
+
+.preview-browser-frame.vp-tablet {
+  max-width: 768px;
+}
+
+.preview-browser-frame.vp-mobile {
+  max-width: 390px;
+}
+
+/* Responsive Breakpoint Overrides in Mobile / Tablet Preview Frames */
+.preview-browser-frame.vp-tablet .gen-grid[data-md-cols] {
+  grid-template-columns: repeat(var(--grid-md-cols, 2), minmax(0, 1fr)) !important;
+}
+
+.preview-browser-frame.vp-mobile .gen-grid[data-sm-cols] {
+  grid-template-columns: repeat(var(--grid-sm-cols, 1), minmax(0, 1fr)) !important;
+}
+
+.preview-browser-frame.vp-mobile .gen-container[data-mobile-layout="col"] {
+  flex-direction: column !important;
+}
+
+.preview-browser-frame.vp-mobile .gen-container[data-mobile-layout="row"] {
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+}
+
+.preview-browser-frame.vp-mobile .gen-split[data-mobile-layout="vertical"] {
+  grid-template-columns: 1fr !important;
+  grid-template-rows: auto auto !important;
 }
 
 .preview-browser-bar {

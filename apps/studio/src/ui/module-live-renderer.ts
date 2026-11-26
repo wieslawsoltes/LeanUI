@@ -398,11 +398,12 @@ export function renderLiveModuleUi(args: {
     return fallback;
   };
 
+  const allStyles = getNodesByKind(graph.nodes, 'style');
   const applyStyle = (el: HTMLElement, nodeId: string): void => {
     const stEdge = getIncomingEdge(graph.edges, nodeId, 'style');
     const stNode = stEdge ? getNodeById(graph.nodes, stEdge.fromNode) : null;
     if (stNode && stNode.kind === 'style') {
-      const css = buildStyleInlineCss(stNode);
+      const css = buildStyleInlineCss(stNode, allStyles);
       el.setAttribute('style', `${el.getAttribute('style') ? el.getAttribute('style') + '; ' : ''}${css}`);
       el.classList.add('gen-styled-surface');
     }

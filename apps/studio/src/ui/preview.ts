@@ -1091,11 +1091,12 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     return fallback;
   };
 
+  const allStyles = getNodesByKind(state.nodes, 'style');
   const applyWiredStyle = (el: HTMLElement, nodeId: string): void => {
     const styleEdge = getIncomingEdge(state.edges, nodeId, 'style');
     const styleNode = styleEdge ? getNodeById(state.nodes, styleEdge.fromNode) : null;
     if (styleNode && styleNode.kind === 'style') {
-      const css = buildStyleInlineCss(styleNode);
+      const css = buildStyleInlineCss(styleNode, allStyles);
       el.setAttribute('style', `${el.getAttribute('style') ? el.getAttribute('style') + '; ' : ''}${css}`);
       el.classList.add('gen-styled-surface');
     }
@@ -1172,6 +1173,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       const tag = ['div', 'section', 'form', 'main', 'header', 'footer', 'article'].includes(node.tag) ? node.tag : 'div';
       const el = document.createElement(tag);
       el.className = `gen-container layout-${node.layout || 'col'} variant-${node.styleVariant || 'card'}`;
+      if (node.mobileLayout) el.dataset.mobileLayout = node.mobileLayout;
       el.dataset.previewNodeId = node.id;
       applyWiredStyle(el, node.id);
       if (tag === 'form') el.addEventListener('submit', (e) => e.preventDefault());
@@ -1645,6 +1647,14 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       el.dataset.previewNodeId = node.id;
       const minW = Math.max(0, Math.round(node.minColWidthPx || 0));
       const cols = Math.max(1, Math.min(12, Math.round(node.columns || 2)));
+      if (node.mdColumns) {
+        el.dataset.mdCols = String(node.mdColumns);
+        el.style.setProperty('--grid-md-cols', String(node.mdColumns));
+      }
+      if (node.smColumns) {
+        el.dataset.smCols = String(node.smColumns);
+        el.style.setProperty('--grid-sm-cols', String(node.smColumns));
+      }
       el.style.gridTemplateColumns =
         minW > 0 ? `repeat(auto-fit, minmax(${minW}px, 1fr))` : `repeat(${cols}, minmax(0, 1fr))`;
       el.style.gap = `${Math.max(0, Math.round(node.gapPx ?? 12))}px`;
@@ -1656,7 +1666,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     if (node.kind === 'split_view') {
       const el = document.createElement('div');
       const orient = node.orientation || 'horizontal';
-      el.className = `gen-split-view dir-${orient}`;
+      el.className = `gen-split-view gen-split dir-${orient}`;
+      if (node.mobileLayout) el.dataset.mobileLayout = node.mobileLayout;
       el.dataset.previewNodeId = node.id;
       const pct = Math.max(15, Math.min(85, Math.round(node.ratioPercent || 45)));
       if (orient === 'horizontal') {

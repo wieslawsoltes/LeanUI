@@ -33,12 +33,14 @@ import {
   exprToLogicGraph,
   extractModuleExports,
   extractSelectionToSubProgram,
+  extractIcuPlaceholders,
   extractTemplatePropRefs,
   extractTemplateResourceKeys,
   fetchDataSourceRows,
   findBestAutoConnect,
   findWireInsertPlan,
   flattenSolutionTree,
+  formatIcuMessage,
   generateLargeScaleSolution,
   getAllModules,
   getCollectionSchemas,
@@ -61,6 +63,7 @@ import {
   pasteClipboard,
   polylineHitsObstacle,
   resolveEffectiveSource,
+  resolveEffectiveStyleNode,
   resolveControlTemplateRootLayout,
   resolveResourceToken,
   specGraphToControlTemplate,
@@ -973,4 +976,67 @@ test('Verified Control Templates and Custom Logic showcase presets evaluate clea
   const tcPorts = getNodePorts(tcInstance);
   const outIds = tcPorts.outputs.map((p) => p.id);
   assert.ok(outIds.includes('onClick') && outIds.includes('onConfirm') && outIds.includes('onDismiss'));
+});
+
+test('Phase 2: Style inheritance, semantic token aliases, ICU pluralization & filter/map/match in ExprEngine + LogicGraph', () => {
+  // 1. Style inheritance resolution
+  const baseSt = { id: 's1', category: 'design', kind: 'style', name: 'Base', tokenName: 'Base', bgHex: '#0f172a', fgHex: '#f8fafc', accentHex: '#3b82f6', borderHex: '#334155', radiusPx: 10, paddingPx: 12, fontSizePx: 14, minContrastX10: 45, x: 0, y: 0 };
+  const childSt = { id: 's2', category: 'design', kind: 'style', name: 'Child', tokenName: 'Child', extendsToken: 'Base', bgHex: '', fgHex: '', accentHex: '#10b981', borderHex: '', radiusPx: 16, paddingPx: 12, fontSizePx: 14, minContrastX10: 45, x: 0, y: 0 };
+  const resStyle = resolveEffectiveStyleNode(childSt, [baseSt, childSt]);
+  assert.equal(resStyle.hasCycle, false);
+  assert.equal(resStyle.effective.bgHex, '#0f172a');
+  assert.equal(resStyle.effective.accentHex, '#10b981');
+  assert.equal(resStyle.effective.radiusPx, 16);
+
+  // 2. Semantic {res:alias} chain & ICU pluralization
+  const bundle = {
+    id: 'rb',
+    category: 'design',
+    kind: 'resource',
+    name: 'Tokens',
+    locales: ['en'],
+    entries: [{ key: 'cart', kind: 'string', values: { en: '{count, plural, =0 {Empty} one {# item} other {# items}} for {user}' } }],
+    tokens: [
+      { key: 'blue', kind: 'color', value: '#2563eb' },
+      { key: 'primary', kind: 'color', value: '{res:blue}' }
+    ],
+    x: 0,
+    y: 0
+  };
+  assert.equal(resolveResourceToken(bundle, 'primary'), '#2563eb');
+  assert.equal(formatIcuMessage(bundle.entries[0].values.en, { count: 0, user: 'Ada' }), 'Empty for Ada');
+  assert.equal(formatIcuMessage(bundle.entries[0].values.en, { count: 1, user: 'Ada' }), '1 item for Ada');
+  assert.equal(formatIcuMessage(bundle.entries[0].values.en, { count: 5, user: 'Ada' }), '5 items for Ada');
+  assert.deepEqual(extractIcuPlaceholders(bundle.entries[0].values.en), ['count', 'user']);
+
+  // 3. Collection .filter(), .map() & pattern match() in ExprEngine + Lean 4 transpiler + LogicGraph round-trip
+  const rows = [
+    { title: 'A', done: true },
+    { title: 'B', done: false },
+    { title: 'C', done: true }
+  ];
+  const schemas = { items: { itemName: 'Item', schema: [{ name: 'title', type: 'String' }, { name: 'done', type: 'Bool' }] } };
+  const syms = { items: 'List', status: 'String' };
+
+  const filterAst = ExprEngine.parse('items.filter(done)');
+  assert.equal(ExprEngine.inferType(filterAst, syms, [], schemas), 'List');
+  assert.equal(ExprEngine.evaluate(filterAst, { items: rows }, schemas).length, 2);
+  assert.equal(
+    ExprEngine.toLean(filterAst, { stateNames: new Set(), computedNames: new Set(), collectionNames: new Set(['items']), collectionSchemas: schemas, symbolTypes: syms }),
+    '(List.filter (fun item => item.done) s.items)'
+  );
+
+  const mapAst = ExprEngine.parse('items.map(title)');
+  assert.deepEqual(ExprEngine.evaluate(mapAst, { items: rows }, schemas), ['A', 'B', 'C']);
+
+  const matchExprStr = 'match(status, "draft", 0, "done", 2, 1)';
+  const matchAst = ExprEngine.parse(matchExprStr);
+  assert.equal(ExprEngine.inferType(matchAst, syms, [], schemas), 'Nat');
+  assert.equal(ExprEngine.evaluate(matchAst, { status: 'done' }, schemas), 2);
+  assert.equal(ExprEngine.evaluate(matchAst, { status: 'other' }, schemas), 1);
+  assert.ok(
+    ExprEngine.toLean(matchAst, { stateNames: new Set(['status']), computedNames: new Set(), collectionNames: new Set(), collectionSchemas: {}, symbolTypes: syms }).includes('match s.status with | "draft" => 0 | "done" => 2 | _ => 1')
+  );
+  const lg = exprToLogicGraph(matchExprStr, 'expr');
+  assert.equal(logicGraphToExpr(lg, 'expr'), matchExprStr);
 });

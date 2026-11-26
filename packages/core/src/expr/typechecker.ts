@@ -11,7 +11,7 @@ function areCompatibleTypes(a: InferredType, b: InferredType): boolean {
   return (a === 'Nat' && b === 'Int') || (a === 'Int' && b === 'Nat');
 }
 
-const AGG_METHODS = new Set(['count', 'sum', 'avg', 'any', 'all', 'minOf', 'maxOf']);
+const AGG_METHODS = new Set(['count', 'sum', 'avg', 'any', 'all', 'minOf', 'maxOf', 'filter', 'map']);
 
 export function inferType(
   ast: ExprAst | null | undefined,
@@ -138,7 +138,7 @@ export function inferType(
           const fieldDef = schema.find((f) => f.name === fieldName);
           if (!fieldDef) {
             errors.push(`collection '${collName}' has no field '${fieldName}'`);
-          } else if ((prop === 'count' || prop === 'any' || prop === 'all') && fieldDef.type !== 'Bool') {
+          } else if ((prop === 'count' || prop === 'any' || prop === 'all' || prop === 'filter') && fieldDef.type !== 'Bool') {
             errors.push(`'.${prop}(${fieldName})' expects a Bool field, got '${fieldDef.type}'`);
           } else if (prop === 'sum' || prop === 'avg' || prop === 'minOf' || prop === 'maxOf') {
             if (fieldDef.type !== 'Nat' && fieldDef.type !== 'Int') {
@@ -147,6 +147,7 @@ export function inferType(
             return fieldDef.type === 'Int' ? 'Int' : 'Nat';
           }
         }
+        if (prop === 'filter' || prop === 'map') return 'List';
         return prop === 'any' || prop === 'all' ? 'Bool' : 'Nat';
       }
 
@@ -159,6 +160,32 @@ export function inferType(
         ast.callee.object.name === 'Math'
       ) {
         fnName = ast.callee.property;
+      }
+
+      if (fnName === 'match') {
+        if (ast.args.length < 4 || ast.args.length % 2 !== 0) {
+          errors.push(`function 'match' expects (value, pat1, res1, ..., fallback) with even argument count >= 4`);
+          return 'Unknown';
+        }
+        const valT = inferType(ast.args[0], symbolTypes, errors, collectionSchemas, customFuncs);
+        let resT: InferredType = 'Unknown';
+        for (let i = 1; i + 1 < ast.args.length; i += 2) {
+          const patT = inferType(ast.args[i], symbolTypes, errors, collectionSchemas, customFuncs);
+          if (!areCompatibleTypes(valT, patT)) {
+            errors.push(`match pattern #${(i + 1) / 2} type '${patT}' incompatible with scrutinee '${valT}'`);
+          }
+          const branchT = inferType(ast.args[i + 1], symbolTypes, errors, collectionSchemas, customFuncs);
+          if (resT === 'Unknown') resT = branchT;
+          else if (!areCompatibleTypes(resT, branchT)) {
+            errors.push(`match branch #${(i + 1) / 2} type '${branchT}' incompatible with '${resT}'`);
+          } else if (branchT === 'Int') resT = 'Int';
+        }
+        const fbT = inferType(ast.args[ast.args.length - 1], symbolTypes, errors, collectionSchemas, customFuncs);
+        if (resT === 'Unknown') resT = fbT;
+        else if (!areCompatibleTypes(resT, fbT)) {
+          errors.push(`match fallback type '${fbT}' incompatible with '${resT}'`);
+        } else if (fbT === 'Int') resT = 'Int';
+        return resT;
       }
 
       // Collection mutation helpers

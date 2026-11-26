@@ -16,6 +16,7 @@ import {
   getRootViews,
   getViewChildren,
   leanLiteral,
+  resolveEffectiveStyleNode,
   resolveResourceValue,
   sanitizeIdent,
   specGraphToControlTemplate,
@@ -1173,8 +1174,9 @@ function emitModuleBody(
     lines.push(
       styles
         .map((st) => {
-          const contrastX10 = computeWcagContrastX10(st.fgHex, st.bgHex);
-          return `  { name := ${JSON.stringify(st.tokenName || st.name)}, bgHex := ${JSON.stringify(st.bgHex)}, fgHex := ${JSON.stringify(st.fgHex)}, contrastX10 := ${contrastX10}, minContrastX10 := ${Math.max(10, Math.floor(st.minContrastX10 || 45))}, radiusPx := ${Math.max(0, Math.floor(st.radiusPx || 0))}, fontSizePx := ${Math.max(0, Math.floor(st.fontSizePx || 14))} }`;
+          const eff = st.extendsToken ? resolveEffectiveStyleNode(st, styles).effective : st;
+          const contrastX10 = computeWcagContrastX10(eff.fgHex, eff.bgHex);
+          return `  { name := ${JSON.stringify(st.tokenName || st.name)}, bgHex := ${JSON.stringify(eff.bgHex)}, fgHex := ${JSON.stringify(eff.fgHex)}, contrastX10 := ${contrastX10}, minContrastX10 := ${Math.max(10, Math.floor(eff.minContrastX10 || 45))}, radiusPx := ${Math.max(0, Math.floor(eff.radiusPx || 0))}, fontSizePx := ${Math.max(0, Math.floor(eff.fontSizePx || 14))} }`;
         })
         .join(',\n')
     );
@@ -1867,6 +1869,14 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
 
   if (importLeanUI) {
     lines.push(`import LeanUI`);
+    const customImports = [
+      ...new Set(
+        getNodesByKind(graph.nodes, 'lean_theorem').flatMap((t) =>
+          (t.customImports || []).map((imp) => imp.trim()).filter(Boolean)
+        )
+      )
+    ];
+    customImports.forEach((imp) => lines.push(`import ${imp}`));
     lines.push(``);
   }
   lines.push(`/-!`);

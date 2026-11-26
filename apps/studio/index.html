@@ -207,6 +207,12 @@
             </div>
           </div>
 
+          <button id="contrastToggleBtn" class="btn btn-sm btn-ghost tb-secondary" type="button" title="Toggle High Contrast WCAG AAA Studio Mode" aria-pressed="false">AAA</button>
+          <select id="densitySelect" class="toolbar-select tb-secondary" title="UI Density Preset" aria-label="UI Density Preset" style="width:94px">
+            <option value="comfortable">Normal</option>
+            <option value="compact">Compact</option>
+            <option value="touch">Touch</option>
+          </select>
           <button id="themeToggleBtn" class="btn btn-icon btn-ghost theme-toggle-btn" type="button" title="Toggle Light / Dark theme">
             <span class="theme-opt-to-dark" aria-hidden="true">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -547,6 +553,11 @@
               </div>
               <div class="preview-url" id="previewUrlLabel">leanui://BoundedCounter.html</div>
               <div class="preview-bar-actions">
+                <div class="stage-mode-seg compact" role="group" aria-label="Preview Viewport">
+                  <button type="button" class="stage-seg-btn active" data-preview-vp="desktop" title="Desktop Viewport">Desk</button>
+                  <button type="button" class="stage-seg-btn" data-preview-vp="tablet" title="Tablet Viewport (768px)">Tab</button>
+                  <button type="button" class="stage-seg-btn" data-preview-vp="mobile" title="Mobile Viewport (390px)">Mob</button>
+                </div>
                 <button type="button" class="btn btn-sm" id="previewInspectBtn" title="Inspect Live UI elements to trace &amp; select connected Canvas nodes, State, and Generated Code">⌖ Inspect</button>
                 <select id="previewLocaleSelect" class="console-select" aria-label="Preview Locale" title="Switch verified i18n resource locale" hidden></select>
                 <button type="button" class="btn btn-sm" id="resetRuntimeBtn" title="Reset live preview state to initState">Reset</button>
@@ -766,6 +777,7 @@
         </div>
       </div>
       <div class="dialog-footer-btns">
+        <button type="button" class="btn btn-sm" id="logicCheckLeanBtn" hidden title="Run real Lean 4 compiler on this draft theorem &amp; inspect live goal feedback">λ Check Proof</button>
         <button type="button" class="btn" id="logicCancelBtn">Cancel</button>
         <button type="button" class="btn btn-emerald" id="logicApplyBtn">✓ Apply to Node</button>
       </div>

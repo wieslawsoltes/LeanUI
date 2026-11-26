@@ -288,3 +288,86 @@ test('Verifier validates unified ControlTemplate SpecGraph scope with contextRes
   pureViewSpec.nodes[3].staticText = '{tpl:undeclaredInNestedView}';
   assert.ok(verifyGraph(pureViewSpec, { contextResourceBundle: bundle }).diagnostics.some((d) => d.code === 'TPL002'));
 });
+
+test('Phase 2: Verifier enforces style inheritance cycles (STYLE004), ICU placeholder parity (RES003), and token alias cycles (RES004)', () => {
+  const g = {
+    title: 'DesignV2Verify',
+    nodes: [
+      {
+        id: 'st_base',
+        category: 'design',
+        kind: 'style',
+        name: 'BaseSurface',
+        tokenName: 'BaseSurface',
+        bgHex: '#0f172a',
+        fgHex: '#f8fafc',
+        accentHex: '#3b82f6',
+        borderHex: '#334155',
+        radiusPx: 10,
+        paddingPx: 12,
+        fontSizePx: 14,
+        minContrastX10: 45,
+        x: 0,
+        y: 0
+      },
+      {
+        id: 'st_child',
+        category: 'design',
+        kind: 'style',
+        name: 'ChildSurface',
+        tokenName: 'ChildSurface',
+        extendsToken: 'BaseSurface',
+        bgHex: '',
+        fgHex: '',
+        accentHex: '#10b981',
+        borderHex: '',
+        radiusPx: 12,
+        paddingPx: 14,
+        fontSizePx: 14,
+        minContrastX10: 45,
+        x: 200,
+        y: 0
+      },
+      {
+        id: 'res_icu',
+        category: 'design',
+        kind: 'resource',
+        name: 'IcuBundle',
+        locales: ['en', 'de'],
+        entries: [
+          {
+            key: 'itemsMsg',
+            kind: 'string',
+            values: {
+              en: '{count, plural, =0 {No items} one {# item} other {# items}} for {user}',
+              de: '{count, plural, =0 {Keine} one {# Element} other {# Elemente}} für {user}'
+            }
+          }
+        ],
+        tokens: [
+          { key: 'brandBase', kind: 'color', value: '#2563eb' },
+          { key: 'brandAlias', kind: 'color', value: '{res:brandBase}' }
+        ],
+        x: 0,
+        y: 200
+      }
+    ],
+    edges: []
+  };
+  assert.equal(verifyGraph(g).errorCount, 0);
+
+  // Break inheritance with cycle
+  const cyc = structuredClone(g);
+  cyc.nodes[0].extendsToken = 'ChildSurface';
+  assert.ok(verifyGraph(cyc).diagnostics.some((d) => d.code === 'STYLE004'));
+
+  // Break ICU placeholder parity (missing {user} in 'de')
+  const badIcu = structuredClone(g);
+  badIcu.nodes[2].entries[0].values.de = '{count, plural, one {# Element} other {# Elemente}}';
+  assert.ok(verifyGraph(badIcu).diagnostics.some((d) => d.code === 'RES003'));
+
+  // Break resource token alias with cycle
+  const badAlias = structuredClone(g);
+  badAlias.nodes[2].tokens[0].value = '{res:brandAlias}';
+  assert.ok(verifyGraph(badAlias).diagnostics.some((d) => d.code === 'RES004'));
+});

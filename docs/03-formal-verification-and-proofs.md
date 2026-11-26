@@ -50,7 +50,7 @@ Use the **Lean 4 Proof Language** nodes directly on the canvas (see the **`Lean 
 
 - **`lean_type`**: Define algebraic `inductive` types, `structure` records, `class` typeclasses, or `abbrev` aliases with `deriving` clauses.
 - **`lean_def`**: Define verified pure functions (`def`, `partial def`, `noncomputable def`, `instance`) that are **simultaneously proved by your `lean_theorem` nodes AND called directly inside App `computed`, `predicate`, and `action` expressions** (e.g., `used = safeConsume(used, 10, tierLimit(tier))`).
-- **`lean_theorem`**: Write standalone or app-linked `theorem`, `lemma`, `example`, or `axiom` blocks using either raw Lean 4 tactics/terms OR the **Visual Tactic Proof Builder (`ƒ`)** (`intro`, `simp`, `rw`, `cases`, `induction`, `split`, `apply`, `exact`, `have`, `omega`, `decide`, `rfl`, `constructor`, `linarith`, `aesop`).
+- **`lean_theorem`**: Write standalone or app-linked `theorem`, `lemma`, `example`, or `axiom` blocks using either raw Lean 4 tactics/terms OR the **Visual Tactic Proof Builder (`ƒ`)** (`intro`, `simp`, `rw`, `cases`, `induction`, `split`, `apply`, `exact`, `have`, `omega`, `decide`, `rfl`, `constructor`). Inside `ƒ`, click **`λ Check Proof`** to run the live Lean 4 WASM/Native kernel on your draft tactic script and inspect goal diagnostics, or click **⚡ Quick-Fix Tactics (`+ omega`, `+ simp`, `+ decide`, `+ rfl`, `+ intro h`, `+ cases`)** to splice tactics directly before `∎ QED`. Also supports `customImports` for referencing shared Lake modules in native mode.
 - **`lean_tactic`**: Define reusable `macro`, `syntax`, `notation`, and `@[simp]` tactic helpers.
 
 ---
@@ -70,16 +70,16 @@ Each `proof_rule` supports:
 
 ---
 
-## Verified Styles (WCAG AA) & i18n Resources
+## Verified Styles (Inheritance & WCAG AA/AAA) & Parameterized ICU i18n Resources
 
 - **Style Nodes (`style`)**:
-  - Define `tokenName`, `bgHex`, `fgHex`, `borderHex`, `fontSizePx`, `radiusPx`, `paddingPx`, and `minContrastX10` (default `45` = `4.5:1` WCAG AA normal text; `30` = `3.0:1` large text; `70` = `7.0:1` AAA).
+  - Define `tokenName`, optional parent **`extendsToken`** (style token inheritance with automatic cycle/missing-parent detection `STYLE004`), `bgHex`, `fgHex`, `borderHex`, `fontSizePx`, `radiusPx`, `paddingPx`, and `minContrastX10` (default `45` = `4.5:1` WCAG AA; `70` = `7.0:1` WCAG AAA).
   - Wire the `style` output port into any View node's `style` input port.
-  - Both `@leanui/verifier` and the Lean 4 `styles_wcag_aa` theorem reject insufficient contrast or dangling token references.
+  - Both `@leanui/verifier` and the Lean 4 `styles_wcag_aa` theorem evaluate the resolved inherited style and reject insufficient contrast or dangling token references.
 - **Resource Nodes (`resource`)**:
-  - Define supported `locales` (e.g., `["en", "de", "pl"]`) and keyed translation `entries`.
-  - Wire the `res` output port into View nodes and set `resourceKey`.
-  - Switch locales live inside the **Live Preview** dropdown (`🌐 EN` / `DE` / `PL`); missing translations fail both static verification (`RES001`) and the Lean 4 `resources_resolved` theorem.
+  - Define supported `locales` (e.g., `["en", "de", "pl"]`), keyed translation `entries` with **parameterized `{name}` & ICU pluralization (`{count, plural, =0 {Empty} one {# item} other {# items}}`)**, and design tokens supporting **semantic `{res:alias}` → `{res:base}` chains**.
+  - `@leanui/verifier` enforces full locale coverage (`RES001`), valid view keys (`RES002`), **cross-locale ICU placeholder parity (`RES003`)**, and **token alias cycle detection (`RES004`)** alongside the Lean 4 `resources_resolved` theorem.
+  - Switch locales live inside the **Live Preview** dropdown (`🌐 EN` / `DE` / `PL`) and test responsive layouts across **`Desk | Tab | Mob`** preview frames.
 
 ---
 
