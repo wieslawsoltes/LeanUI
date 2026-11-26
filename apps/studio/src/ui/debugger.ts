@@ -37,8 +37,25 @@ export function evaluateDebugBreakpoint(
   let hitIdx = -1;
   let reason: string | null = null;
 
+  const postEnv = evaluateFullEnv(state, entry.stateAfter);
+  const schemas = getCollectionSchemas(state.nodes);
+
   for (let i = 0; i < steps.length; i++) {
-    if (state.debug.breakpoints.has(steps[i].nodeId)) {
+    const nid = steps[i].nodeId;
+    if (state.debug.breakpoints.has(nid)) {
+      const condExpr = state.debug.breakpointConditions.get(nid)?.trim();
+      if (condExpr) {
+        let matched = false;
+        try {
+          matched = Boolean(ExprEngine.evaluate(ExprEngine.parse(condExpr), postEnv, schemas));
+        } catch {
+          matched = true;
+        }
+        if (!matched) continue;
+        hitIdx = i;
+        reason = `Conditional breakpoint on '${steps[i].name}' (${condExpr})`;
+        break;
+      }
       hitIdx = i;
       reason = `Breakpoint hit on '${steps[i].name}'`;
       break;
@@ -291,19 +308,21 @@ export function renderDebuggerPanel(state: StudioState, callbacks: StudioCallbac
     `;
   }
 
-  // 3. Breakpoints List
+  // 3. Breakpoints List (with Conditional Expression support)
   const bpIds = [...state.debug.breakpoints].filter((id) => Boolean(getNodeById(state.nodes, id)));
   const bpHtml = bpIds.length
     ? bpIds
         .map((id) => {
           const n = getNodeById(state.nodes, id)!;
           const leanLn = getPrimaryLineForNode(srcMap, 'lean', id);
+          const cond = state.debug.breakpointConditions.get(id) || '';
           return `
-            <div class="dbg-bp-row">
+            <div class="dbg-bp-row" style="flex-wrap:wrap">
               <span class="dbg-bp-dot set"></span>
               <button type="button" class="dbg-bp-name" data-dbg-nav-node="${id}">${escapeHtml(n.name)} <span class="dbg-step-role">${escapeHtml(n.kind)}</span></button>
               ${leanLn ? `<button type="button" class="dbg-jump-btn" data-dbg-nav-code="lean" data-dbg-nav-id="${id}" title="Lean line ${leanLn}">:${leanLn}</button>` : ''}
               <button type="button" class="dbg-jump-btn danger" data-dbg-bp="${id}" title="Remove breakpoint">×</button>
+              <input type="text" class="input-ctrl mono" data-dbg-bp-cond="${id}" value="${escapeHtml(cond)}" placeholder="Condition (opt), e.g. count > 5" style="width:100%;margin-top:4px;font-size:10.5px;padding:3px 6px" />
             </div>
           `;
         })
@@ -426,9 +445,20 @@ export function renderDebuggerPanel(state: StudioState, callbacks: StudioCallbac
   });
   container.querySelector('#dbgClearBpsBtn')?.addEventListener('click', () => {
     state.debug.breakpoints.clear();
+    state.debug.breakpointConditions.clear();
     callbacks.renderNodes();
     callbacks.renderDebugger();
     showToast('Cleared all breakpoints');
+  });
+
+  container.querySelectorAll<HTMLInputElement>('[data-dbg-bp-cond]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      const id = inp.dataset.dbgBpCond!;
+      const expr = inp.value.trim();
+      if (expr) state.debug.breakpointConditions.set(id, expr);
+      else state.debug.breakpointConditions.delete(id);
+      showToast(expr ? `Set breakpoint condition: ${expr}` : 'Cleared breakpoint condition');
+    });
   });
 
   container.querySelectorAll<HTMLElement>('[data-dbg-step-idx]').forEach((row) => {

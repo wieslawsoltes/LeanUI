@@ -1,4 +1,7 @@
+import { generateTraceTestSuite } from '@leanui/codegen';
 import {
+  cloneGraph,
+  coerceInitValue,
   escapeHtml,
   evaluateFullEnv,
   getNodesByKind,
@@ -7,8 +10,10 @@ import {
 } from '@leanui/core';
 import {
   jumpToRuntimeTrace,
+  recordRuntimeStep,
   stopRuntimeReplay,
   syncRuntimeStateSchema,
+  toSpecGraph,
   type RuntimeStateDiffItem,
   type RuntimeTraceEntry,
   type StudioCallbacks,
@@ -121,6 +126,45 @@ export function initRuntimeMonitor(state: StudioState, callbacks: StudioCallback
     showToast(`Exported ${state.runtimeTrace.length} timeline frame(s)`);
   });
 
+  const importTraceBtn = document.getElementById('monitorImportTraceBtn');
+  const importTraceInput = document.getElementById('monitorImportTraceInput') as HTMLInputElement | null;
+  importTraceBtn?.addEventListener('click', () => {
+    if (!importTraceInput) return;
+    importTraceInput.value = '';
+    importTraceInput.click();
+  });
+  importTraceInput?.addEventListener('change', () => {
+    const file = importTraceInput.files?.[0];
+    if (!file) return;
+    void file.text().then((raw) => {
+      try {
+        const parsed = JSON.parse(raw) as { trace?: RuntimeTraceEntry[] };
+        const entries = Array.isArray(parsed.trace) ? parsed.trace : Array.isArray(parsed) ? (parsed as unknown as RuntimeTraceEntry[]) : null;
+        if (!entries || !entries.length) throw new Error('Expected non-empty trace array');
+        stopRuntimeReplay(state);
+        state.runtimeTrace = entries;
+        state.runtimeTraceSeq = entries.length;
+        applyTraceJump(state, 0, callbacks);
+        showToast(`Imported ${entries.length} timeline frame(s) — click ▶ to replay`);
+      } catch (err) {
+        showToast(`Failed to import trace: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    });
+  });
+
+  document.getElementById('monitorExportTestBtn')?.addEventListener('click', () => {
+    const name = sanitizeIdent(state.appTitle, 'GeneratedApp');
+    const frames = state.runtimeTrace.map((f) => ({
+      step: f.step,
+      action: f.action,
+      state: f.stateAfter,
+      allInvariantsHold: f.allInvariantsHold
+    }));
+    const testSrc = generateTraceTestSuite(toSpecGraph(state), frames, 'node');
+    downloadFile(`${name}.trace.test.mjs`, testSrc, 'text/javascript;charset=utf-8');
+    showToast(`Exported deterministic regression test (${frames.length} frames)`);
+  });
+
   filterChips?.querySelectorAll<HTMLButtonElement>('[data-trace-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mode = btn.dataset.traceFilter as 'all' | 'changed' | 'violations';
@@ -170,7 +214,7 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
     const formatted = s.leanType === 'String' ? JSON.stringify(String(v ?? '')) : String(v);
     const ch = changedFields.has(s.name) ? ' changed' : '';
     chips.push(
-      `<button type="button" class="state-chip interactive${ch}" data-mon-nav-node="${s.id}" title="Click to trace '${escapeHtml(s.name)}' on Canvas, UI &amp; Code"><span class="k">${escapeHtml(s.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">${escapeHtml(formatted)}</span><span class="chip-jump-ico" data-mon-nav-lean="${s.id}" title="Jump to Lean 4 definition">λ</span></button>`
+      `<button type="button" class="state-chip interactive${ch}" data-mon-nav-node="${s.id}" title="Click to trace '${escapeHtml(s.name)}' · Click ✎ to edit inline"><span class="k">${escapeHtml(s.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">${escapeHtml(formatted)}</span><span class="chip-jump-ico" data-mon-edit-state="${escapeHtml(s.name)}" title="Edit '${escapeHtml(s.name)}' inline">✎</span><span class="chip-jump-ico" data-mon-nav-lean="${s.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   collections.forEach((c) => {
@@ -249,9 +293,27 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
       )
       .join('') || `<span style="color:var(--text-muted);font-size:11px">No invariants or proof rules defined</span>`;
 
-  // Wire omnidirectional chip navigation in State, Diff & Invariants strips
+  // Wire omnidirectional chip navigation & inline state editing in State, Diff & Invariants strips
   const bindChipNav = (root: HTMLElement | null) => {
     if (!root || !callbacks) return;
+    root.querySelectorAll<HTMLElement>('[data-mon-edit-state]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const fieldName = el.dataset.monEditState!;
+        const stNode = getNodesByKind(state.nodes, 'state').find((s) => s.name === fieldName);
+        if (!stNode) return;
+        const curVal = state.runtimeState[fieldName];
+        const nextRaw = window.prompt(`Edit live state '${fieldName}' (${stNode.leanType}):`, String(curVal ?? ''));
+        if (nextRaw === null) return;
+        const before = cloneGraph(state.runtimeState);
+        const coerced = coerceInitValue(nextRaw, stNode.leanType);
+        state.runtimeState[fieldName] = coerced;
+        recordRuntimeStep(state, `edit ${fieldName}=${JSON.stringify(coerced)}`, before, { sourceNodeId: stNode.id });
+        updatePreviewBindings(state, callbacks);
+        callbacks.renderDebugger();
+        showToast(`Edited ${fieldName} := ${JSON.stringify(coerced)}`);
+      });
+    });
     root.querySelectorAll<HTMLElement>('[data-mon-nav-lean]').forEach((el) => {
       el.addEventListener('click', (e) => {
         e.stopPropagation();

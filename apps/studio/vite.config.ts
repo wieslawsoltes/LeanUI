@@ -64,6 +64,33 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    sourcemap: true
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/packages/core/')) return 'leanui-core';
+          if (id.includes('/packages/verifier/')) return 'leanui-verifier';
+          if (id.includes('/packages/codegen/')) return 'leanui-codegen';
+          if (id.includes('/packages/lean-wasm/')) return 'leanui-wasm';
+          if (
+            id.includes('/apps/studio/src/ui/proof-visualizer') ||
+            id.includes('/apps/studio/src/ui/proofs-panel') ||
+            id.includes('/apps/studio/src/ui/logic-editor') ||
+            id.includes('/apps/studio/src/ui/workflow-view') ||
+            id.includes('/apps/studio/src/ui/solution-explorer') ||
+            id.includes('/apps/studio/src/ui/mcp-panel') ||
+            id.includes('/apps/studio/src/ui/folder-sync') ||
+            id.includes('/apps/studio/src/ui/graph-diff') ||
+            id.includes('/apps/studio/src/ui/templates-dialog') ||
+            id.includes('/apps/studio/src/ui/code-panels') ||
+            id.includes('/apps/studio/src/ui/console')
+          ) {
+            return 'studio-tools';
+          }
+          if (id.includes('/apps/studio/src/ui/')) return 'studio-workspace';
+          return undefined;
+        }
+      }
+    }
   }
 });

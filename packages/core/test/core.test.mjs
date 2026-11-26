@@ -24,6 +24,7 @@ import {
   createNewModule,
   createNewProject,
   createTemplateFromSelection,
+  diffSpecGraphs,
   distanceToPolyline,
   distanceToWirePath,
   distributeNodes,
@@ -1039,4 +1040,28 @@ test('Phase 2: Style inheritance, semantic token aliases, ICU pluralization & fi
   );
   const lg = exprToLogicGraph(matchExprStr, 'expr');
   assert.equal(logicGraphToExpr(lg, 'expr'), matchExprStr);
+});
+
+test('Phase 3: diffSpecGraphs detects added, modified, removed nodes, edges & proof regressions while ignoring layout coords', () => {
+  const base = structuredClone(PRESETS.counter);
+  const head = structuredClone(PRESETS.counter);
+  // Pure x/y move produces NO semantic diff
+  head.nodes[0].x += 120;
+  head.nodes[0].y -= 60;
+  assert.equal(diffSpecGraphs(base, head).hasChanges, false);
+
+  // Modify invariant, add a new node, remove an edge
+  const inv = head.nodes.find((n) => n.kind === 'invariant');
+  inv.expr = 'count <= maxLimit && count >= 0';
+  head.nodes.push(createDefaultNode('text', 99, 500, 400));
+  head.edges.pop();
+
+  const d = diffSpecGraphs(base, head);
+  assert.equal(d.hasChanges, true);
+  assert.equal(d.addedNodes.length, 1);
+  assert.equal(d.modifiedNodes.length, 1);
+  assert.equal(d.removedEdges.length, 1);
+  assert.equal(d.proofChanges.length, 1);
+  assert.equal(d.proofChanges[0].status, 'modified');
+  assert.equal(d.statusByNodeId[inv.id], 'modified');
 });

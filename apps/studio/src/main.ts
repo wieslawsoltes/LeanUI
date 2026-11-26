@@ -80,8 +80,10 @@ import {
 import { highlightAndScrollCodeLine, renderCodePanels, syncCodeHighlights } from './ui/code-panels.js';
 import { renderVerificationUI } from './ui/console.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
-import { DockManager, type DockPresetKey } from './ui/dock-manager.js';
+import { DockManager, type DockPanelId, type DockPresetKey } from './ui/dock-manager.js';
 import { bindCopyCommands, downloadFile, getRequiredEl, showToast } from './ui/dom.js';
+import { connectAndWriteLocalFolder, pullModulesFromLocalFolder } from './ui/folder-sync.js';
+import { applyCanvasDiffHighlights, openGraphDiffDialog } from './ui/graph-diff.js';
 import { renderInspector } from './ui/inspector.js';
 import {
   ensureCrossOriginIsolation,
@@ -597,6 +599,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   renderVerificationUI(state, callbacks);
   renderProofsPanel(state, callbacks);
   renderNodes(state, callbacks);
+  applyCanvasDiffHighlights();
   if (!skipInspector) renderInspector(state, callbacks);
   if (rebuildPreview) renderPreviewStructure(state, callbacks);
   else updatePreviewBindings(state, callbacks);
@@ -2135,6 +2138,8 @@ function bootstrap(): void {
   // Dropdown menus (including responsive compact Tools overflow menu)
   const quickAddBtn = getRequiredEl('quickAddBtn');
   const quickAddMenu = getRequiredEl('quickAddMenu');
+  const panelsMenuBtn = document.getElementById('panelsMenuBtn');
+  const panelsMenu = document.getElementById('panelsMenu');
   const exportMenuBtn = getRequiredEl('exportMenuBtn');
   const exportMenu = getRequiredEl('exportMenu');
   const mobileToolsBtn = document.getElementById('mobileToolsBtn');
@@ -2143,11 +2148,59 @@ function bootstrap(): void {
   const closeMenus = () => {
     quickAddMenu.classList.remove('open');
     quickAddBtn.setAttribute('aria-expanded', 'false');
+    panelsMenu?.classList.remove('open');
+    panelsMenuBtn?.setAttribute('aria-expanded', 'false');
     exportMenu.classList.remove('open');
     exportMenuBtn.setAttribute('aria-expanded', 'false');
     mobileToolsMenu?.classList.remove('open');
     mobileToolsBtn?.setAttribute('aria-expanded', 'false');
   };
+
+  panelsMenuBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    quickAddMenu.classList.remove('open');
+    exportMenu.classList.remove('open');
+    mobileToolsMenu?.classList.remove('open');
+    const open = panelsMenu?.classList.toggle('open') ?? false;
+    panelsMenuBtn.setAttribute('aria-expanded', String(open));
+  });
+
+  panelsMenu?.querySelectorAll<HTMLButtonElement>('[data-focus-panel]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      closeMenus();
+      const pid = btn.dataset.focusPanel as DockPanelId;
+      dockManager.focusPanel(pid);
+    });
+  });
+
+  document.getElementById('resetDockPanelsBtn')?.addEventListener('click', () => {
+    closeMenus();
+    dockManager.applyPreset('ide');
+    showToast('Restored default IDE docking layout');
+  });
+
+  document.getElementById('syncGitFolderBtn')?.addEventListener('click', () => {
+    closeMenus();
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    void connectAndWriteLocalFolder(state.solution);
+  });
+
+  document.getElementById('pullGitFolderBtn')?.addEventListener('click', () => {
+    closeMenus();
+    void pullModulesFromLocalFolder(state.solution).then((count) => {
+      if (count > 0 && state.activeModuleId) {
+        const cur = findModuleInSolution(state.solution, state.activeModuleId);
+        if (cur) loadSpecGraph(cur.module.graph, false);
+        verifyEntireSolution();
+      }
+    });
+  });
+
+  document.getElementById('visualDiffBtn')?.addEventListener('click', () => {
+    closeMenus();
+    openGraphDiffDialog(state, callbacks);
+  });
 
   quickAddBtn.addEventListener('click', (e) => {
     e.stopPropagation();

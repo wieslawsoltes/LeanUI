@@ -130,6 +130,8 @@ export interface DebugState {
   paused: boolean;
   activePathStep: number;
   breakpoints: Set<string>;
+  /** Optional conditional expressions per breakpoint nodeId (e.g. `count > 5`). */
+  breakpointConditions: Map<string, string>;
   breakOnViolation: boolean;
   uiInspectMode: boolean;
   highlightedNodeId: string | null;
@@ -388,6 +390,7 @@ export function createStudioState(): StudioState {
       paused: false,
       activePathStep: -1,
       breakpoints: new Set<string>(),
+      breakpointConditions: new Map<string, string>(),
       breakOnViolation: true,
       uiInspectMode: false,
       highlightedNodeId: null,

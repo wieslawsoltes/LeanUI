@@ -99,6 +99,44 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--grp-color, #3b82f6) 22%, transparent);
 }
 
+/* Visual Graph Diff Highlights on Canvas Nodes */
+.graph-node.diff-added {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.18);
+}
+.graph-node.diff-added::after {
+  content: '+ ADDED';
+  position: absolute;
+  top: -18px;
+  right: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #10b981;
+  color: #ffffff;
+  pointer-events: none;
+}
+.graph-node.diff-modified {
+  outline: 2px solid #f59e0b;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.18);
+}
+.graph-node.diff-modified::after {
+  content: '~ MODIFIED';
+  position: absolute;
+  top: -18px;
+  right: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f59e0b;
+  color: #111827;
+  pointer-events: none;
+}
+
 .group-header {
   height: 32px;
   padding: 0 10px;

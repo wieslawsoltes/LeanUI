@@ -19,9 +19,10 @@ The **`⏱ Timeline`** panel is a standalone dockable, splittable, and floatable
 - **Time-Travel & Timeline Forking**:
   - Scrubbing to any earlier frame displays the amber **`TIME-TRAVEL`** badge and **`⏭ Live`** button while immediately rewinding the **Live Preview**, **State Snapshot**, **Diff**, **Watches**, and **Canvas Execution Path Overlay** to that exact moment!
   - Dispatching a new action while time-traveling **forks the timeline cleanly** from the current step (dropping stale future frames and marking the branch with **`⑂ fork`**).
-- **Filtering & Export**:
+- **Inline State Editing, Trace Import & Automated Test Export**:
+  - Click the **`✎`** icon on any State Snapshot chip to edit its live value inline (type-coerced and recorded as a new Timeline step).
   - Filter the State History list by **`All`**, **`Changed`** (non-idempotent steps), or **`Violations`** (invariant failures).
-  - Click **`⬇ Trace`** to export the full recorded execution history as `<ModuleName>.trace.json`.
+  - Click **`⬇ Trace`** to export the full recorded execution history as `<ModuleName>.trace.json`, **`⬆ Import`** to load and replay any saved `.trace.json` session, or **`🧪 Test`** to generate a runnable deterministic regression test (`<ModuleName>.trace.test.mjs`) directly from your recorded timeline.
 
 ---
 
@@ -36,6 +37,7 @@ The **`⌖ Debug`** panel (dockable in Bottom, Right, Left, Center Split, or Flo
   3. Click **`○ BP / ● BP On`** in the **Node Inspector**.
   4. Click **`●`** on any step or rule in the **`⌖ Debug`** or **`✓ Proofs`** panel.
   5. Select any node and press **`F9`**.
+- **Conditional Breakpoints**: Enter any LeanUI boolean expression (e.g. `count > 5`, `items.length == 0`) directly below any breakpoint in the **`⌖ Debug`** panel so execution only pauses when that condition holds.
 - **Break on Violation**: Toggle **`Break on Violation`** in the Debug panel to pause automatically whenever any Lean invariant or user proof rule fails at runtime.
 
 ### Execution Path Step-Through (`F5` / `F10`)

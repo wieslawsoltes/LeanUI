@@ -8,6 +8,7 @@ import {
   generateSolutionLakefile,
   generateSolutionLeanIndex,
   generateStandaloneHtml,
+  generateTraceTestSuite,
   highlightLeanLine,
   highlightTsxLine
 } from '../dist/index.js';
@@ -166,4 +167,20 @@ test('Phase 2: Lean 4 emits customImports, inherited styles, and match/filter/ma
   const leanWasm = generateLeanSpec(wb, { importLeanUI: false });
   assert.ok(leanLake.includes('import Core.SharedHelpers'));
   assert.ok(!leanWasm.includes('import Core.SharedHelpers'));
+});
+
+test('Phase 3: generateTraceTestSuite emits runnable Node and Playwright regression tests from recorded traces', () => {
+  const ctr = clonePreset('counter');
+  const frames = [
+    { step: 0, action: 'initState', state: { count: 0, maxLimit: 10 }, allInvariantsHold: true },
+    { step: 1, action: 'dispatch Action.Increment', state: { count: 1, maxLimit: 10 }, allInvariantsHold: true }
+  ];
+  const nodeTest = generateTraceTestSuite(ctr, frames, 'node');
+  assert.ok(nodeTest.includes("import test from 'node:test'"));
+  assert.ok(nodeTest.includes('applyActionToState'));
+  assert.ok(nodeTest.includes('Frame #1'));
+
+  const pwTest = generateTraceTestSuite(ctr, frames, 'playwright');
+  assert.ok(pwTest.includes("import { test, expect } from '@playwright/test'"));
+  assert.ok(pwTest.includes('#invariantStatus'));
 });

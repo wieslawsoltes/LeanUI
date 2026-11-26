@@ -160,8 +160,33 @@
           </select>
 
           <div class="dropdown-wrap tb-secondary">
+            <button id="panelsMenuBtn" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" title="Show or Focus Any Dockable IDE Panel">Panels</button>
+            <div id="panelsMenu" class="dropdown-menu dropdown-menu-right" role="menu">
+              <div class="dropdown-heading">Dockable IDE Panels (12)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="explorer">⊞ Solution Explorer</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="palette">◈ Node Palette</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="inspector">⚙ Property Inspector</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="preview">▶ Live Preview</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="monitor">⏱ State &amp; Invariant Timeline</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="debug">⌖ Omnidirectional Debugger</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="proofs">✓ Formal Proofs &amp; Visualizer</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="lean">λ Lean 4 Specification</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="html">◇ Standalone HTML</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="tsx">⚛ React TSX</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="console">▤ Verification Console</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="mcp">🔌 MCP Server</button>
+              <div class="dropdown-heading">Workspace Layout</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="resetDockPanelsBtn">↺ Reset Default IDE Layout</button>
+            </div>
+          </div>
+
+          <div class="dropdown-wrap tb-secondary">
             <button id="exportMenuBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false">Export</button>
             <div id="exportMenu" class="dropdown-menu dropdown-menu-right" role="menu">
+              <div class="dropdown-heading">Git Folder &amp; Visual Diff</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="syncGitFolderBtn"><span class="dot" style="background:#10b981"></span>Sync Local Git Folder…</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="pullGitFolderBtn"><span class="dot" style="background:#06b6d4"></span>Pull Folder Changes (.leanui.json)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="visualDiffBtn"><span class="dot" style="background:#f59e0b"></span>Visual Graph Diff &amp; Regressions…</button>
               <div class="dropdown-heading">Solution Workspace (.leanui-sln.json)</div>
               <button type="button" class="dropdown-item" role="menuitem" id="saveSolutionBtn"><span class="dot" style="background:var(--accent-computed)"></span>Save Full Solution (.leanui-sln.json)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="loadSolutionBtn"><span class="dot" style="background:var(--accent-computed)"></span>Load Solution (.leanui-sln.json)</button>
@@ -581,7 +606,10 @@
               <span class="monitor-step-counter" id="runtimeStepCounter">step #0 / 0</span>
               <button type="button" class="btn btn-sm" id="monitorReturnLiveBtn" hidden title="Return to latest live state">⏭ Live</button>
               <button type="button" class="btn btn-sm" id="monitorResetBtn" title="Reset runtime state &amp; clear trace">↺ Reset</button>
+              <button type="button" class="btn btn-sm" id="monitorImportTraceBtn" title="Import a saved .trace.json session for VCR replay">⬆ Import</button>
               <button type="button" class="btn btn-sm" id="monitorExportTraceBtn" title="Download full state history trace as JSON">⬇ Trace</button>
+              <button type="button" class="btn btn-sm" id="monitorExportTestBtn" title="Generate a runnable automated regression test from this recorded trace">🧪 Test</button>
+              <input type="file" id="monitorImportTraceInput" accept=".json,.trace.json,application/json" hidden />
             </div>
           </div>
 
@@ -780,88 +808,6 @@
         <button type="button" class="btn btn-sm" id="logicCheckLeanBtn" hidden title="Run real Lean 4 compiler on this draft theorem &amp; inspect live goal feedback">λ Check Proof</button>
         <button type="button" class="btn" id="logicCancelBtn">Cancel</button>
         <button type="button" class="btn btn-emerald" id="logicApplyBtn">✓ Apply to Node</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- VISUAL CONTROL TEMPLATE DESIGNER DIALOG (WYSIWYG Parts, Resource Tokens, Props & State Triggers) -->
-  <dialog id="templateEditorDialog" class="studio-dialog tpl-editor-dialog" aria-labelledby="tplDialogTitle" closedby="any">
-    <div class="dialog-header">
-      <div>
-        <h2 id="tplDialogTitle" class="dialog-title">Visual Control Template Designer</h2>
-        <p id="tplDialogSubtitle" class="dialog-subtitle"></p>
-      </div>
-      <div class="dialog-header-actions">
-        <div class="tpl-view-switch" role="group" aria-label="Template Designer View Mode">
-          <button type="button" class="tpl-pill-btn active" data-tpl-view-mode="split" title="Side-by-side Node Graph + Live WYSIWYG Preview">❖ Split</button>
-          <button type="button" class="tpl-pill-btn" data-tpl-view-mode="graph" title="Full-width Node-Based Template Graph">◈ Nodes</button>
-          <button type="button" class="tpl-pill-btn" data-tpl-view-mode="preview" title="Full-width Live WYSIWYG Preview">▶ Preview</button>
-        </div>
-        <button type="button" class="btn btn-sm" id="tplAutoLayoutBtn" title="Auto-arrange Template Graph nodes into 3 clean columns">Auto-Layout</button>
-        <input id="tplMetaNameInput" class="input-ctrl mono tpl-meta-input" aria-label="Template Name" title="Template Name" placeholder="TemplateName" />
-        <select id="tplMetaTargetSelect" class="select-ctrl tpl-meta-select" aria-label="Target Control Role" title="Target Control Role">
-          <option value="card">card</option>
-          <option value="button">button</option>
-          <option value="stat">stat</option>
-          <option value="badge">badge</option>
-          <option value="banner">banner</option>
-          <option value="custom">custom</option>
-        </select>
-        <button type="button" class="btn btn-icon" id="tplCloseBtn" aria-label="Close template designer">×</button>
-      </div>
-    </div>
-
-    <div class="tpl-editor-body">
-      <!-- LEFT: Node Palette, Visual Tree, Props & Triggers -->
-      <aside class="tpl-editor-left scroller" id="tplLeftPane"></aside>
-
-      <!-- CENTER: Node-Based Control Template Graph + Live Interactive WYSIWYG Preview Stage -->
-      <section class="tpl-editor-center" id="tplCenterPane" data-view-mode="split">
-        <div class="tpl-stage-toolbar">
-          <div class="tpl-stage-group" role="group" aria-label="Visual State Simulator">
-            <span class="tpl-stage-lbl">State:</span>
-            <button type="button" class="tpl-pill-btn active" data-tpl-sim-state="normal">Normal</button>
-            <button type="button" class="tpl-pill-btn" data-tpl-sim-state="hover">:hover</button>
-            <button type="button" class="tpl-pill-btn" data-tpl-sim-state="active">:active</button>
-            <button type="button" class="tpl-pill-btn" data-tpl-sim-state="disabled">:disabled</button>
-            <button type="button" class="tpl-pill-btn" data-tpl-sim-state="checked">:checked</button>
-          </div>
-          <div class="tpl-stage-group">
-            <button type="button" class="tpl-pill-btn" id="tplSimThemeBtn" title="Toggle Light/Dark Resource Dictionary preview">☀ Light</button>
-            <select id="tplSimLocaleSel" class="select-ctrl tpl-stage-select" aria-label="Preview Locale" hidden></select>
-            <button type="button" class="tpl-pill-btn active" id="tplSimSlotBtn" title="Toggle sample child content inside ContentPresenter">⊞ Slot Sample</button>
-          </div>
-        </div>
-        <div class="tpl-center-split">
-          <div class="tpl-graph-stage scroller" id="tplGraphStage">
-            <svg class="tpl-graph-svg" id="tplGraphSvg">
-              <g id="tplGraphEdgesLayer"></g>
-            </svg>
-            <div class="tpl-graph-nodes-layer" id="tplGraphNodesLayer"></div>
-          </div>
-          <div class="tpl-stage-canvas scroller" id="tplPreviewStage"></div>
-        </div>
-        <div class="tpl-stage-hint">Wire <strong>Prop</strong> &amp; <strong>Resource</strong> nodes into <strong>Visual Part</strong> ports · Drag part nodes up/down to reorder · Click any wire to disconnect · Click any preview part to inspect.</div>
-      </section>
-
-      <!-- RIGHT: Selected Part Inspector + One-Click {tpl:...} & {res:...} Pickers -->
-      <aside class="tpl-editor-right scroller" id="tplRightPane"></aside>
-    </div>
-
-    <div class="logic-editor-footer">
-      <div class="logic-preview-lines">
-        <div class="logic-preview-row">
-          <span class="logic-preview-label">Verify:</span>
-          <span id="tplVerifyStatus" class="logic-status ok"></span>
-        </div>
-        <div class="logic-preview-row">
-          <span class="logic-preview-label">Lean 4:</span>
-          <code id="tplLeanPreview" class="logic-preview-code lean"></code>
-        </div>
-      </div>
-      <div class="dialog-footer-btns">
-        <button type="button" class="btn" id="tplCancelBtn">Cancel</button>
-        <button type="button" class="btn btn-emerald" id="tplApplyBtn">✓ Apply Template</button>
       </div>
     </div>
   </dialog>

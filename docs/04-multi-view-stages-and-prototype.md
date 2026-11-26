@@ -71,5 +71,7 @@ LeanUI structures large applications as a 3-level hierarchy: **`LeanUISolution` 
   - Click **`⚡ 1.2k`** to generate a deterministic **1,200-module, 12-project + 249-node Stress Benchmark** solution on demand.
 - **Incremental Solution Verification**:
   - Click **`✓ Verify Solution`** in the Verification Console to incrementally verify every module and cross-module `module_ref` contract using per-module version caching (`solutionCache`).
-- **Save / Load & Lakefile Export**:
-  - Under **`Export ▾`**: Save/load full multi-project solutions (`.leanui-sln.json`), individual modules (`.leanui.json`), or export a generated multi-project **`lakefile.lean`**.
+- **Save / Load, Local Git Folder Sync & Visual Graph Diff**:
+  - Under **`Export ▾`**: Save/load full multi-project solutions (`.leanui-sln.json`), individual modules (`.leanui.json`), export a multi-project **`lakefile.lean`**, or export a standalone connected prototype (`-prototype.html`).
+  - **Local Git Folder Sync (`Sync Local Git Folder…` / `Pull Folder Changes`)**: Uses the browser File System Access API to write one clean Git-friendly `.leanui.json` per module (`specs/<Project>/<Module>.leanui.json`) plus generated `.lean` / `.html` / `.tsx` artifacts (`generated/<Project>/`) and `lakefile.lean`, and pull external edits back into Studio.
+  - **Visual Spec Diff & Proof Regression Viewer (`Visual Graph Diff…`)**: Compares the active module against any built-in baseline preset or saved `.leanui.json` file, highlighting added (green) and modified (amber) nodes directly on the canvas and listing added/modified/removed formal proofs & invariants.
