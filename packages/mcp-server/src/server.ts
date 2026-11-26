@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import {
+  COMPONENT_TEMPLATES,
   DATA_PROVIDER_META,
   ExprEngine,
   MODULE_TEMPLATES,
@@ -9,6 +10,7 @@ import {
   SOLUTION_TEMPLATES,
   addWorkflowLink,
   advanceStateMachine,
+  alignNodes,
   analyzeSolutionArchitecture,
   applyActionToState,
   applyLayoutMode,
@@ -22,12 +24,20 @@ import {
   createDefaultNode,
   createDefaultSolution,
   createFolderInProject,
+  createGroupForSelection,
   createModuleFromTemplate,
   createProjectFromTemplate,
   createSolutionFromTemplate,
+  deleteFolderInProject,
+  deleteModuleFromSolution,
+  deleteProjectFromSolution,
   diffSpecGraphs,
+  distributeNodes,
+  duplicateModuleInSolution,
   evaluateFullEnv,
+  extractSelectionToSubProgram,
   fetchDataSourceRows,
+  findModuleInSolution,
   findPortDef,
   formatContrastRatio,
   generateLargeScaleSolution,
@@ -38,29 +48,60 @@ import {
   getNodePorts,
   getNodesByKind,
   getProjectFolders,
+  instantiateTemplate,
   isPortCompatible,
+  moveModuleToFolder,
   parseAndNormalizeSolution,
   removeWorkflowLink,
+  renameFolderInProject,
+  renameModuleInSolution,
+  renameProject,
+  renameSolution,
+  sanitizeIdent,
   serializeSolution,
   simulateSolutionWorkflowStep,
+  spliceRerouteOnEdge,
+  splitEdgeWithPortals,
   uid,
   validateForeignKeys,
+  type AlignmentKind,
   type ArchitectureLayoutMode,
   type ControlTemplateNode,
+  type ControlTemplatePart,
   type ControlTemplateRootContainer,
+  type ControlTemplateStateTrigger,
   type GraphNode,
   type LayoutMode,
+  type LeanDefNode,
+  type LeanTacticNode,
+  type LeanTheoremNode,
+  type LeanTypeNode,
   type LeanUISolution,
   type NodeKind,
   type PresetKey,
   type ProofRuleKind,
+  type ResourceBundleNode,
+  type ResourceEntry,
+  type ResourceToken,
   type RouteTransitionKind,
   type RuntimeRecord,
   type RuntimeStateMap,
   type SpecGraph,
+  type StyleTokenNode,
+  type TemplatePropDef,
   type WorkflowLinkKind
 } from '@leanui/core';
-import { generateLeanSpec, generatePrototypeHtml, generateReactTsx, generateStandaloneHtml } from '@leanui/codegen';
+import {
+  generateLeanSpec,
+  generatePrototypeHtml,
+  generateReactTsx,
+  generateSolutionLakefile,
+  generateSolutionLeanIndex,
+  generateStandaloneHtml,
+  generateTraceTestSuite,
+  type RecordedTraceFrame,
+  type TraceTestTarget
+} from '@leanui/codegen';
 import { getLeanStatus, verifyLeanCode } from '@leanui/lean-server';
 import { verifyGraph, verifySolution } from '@leanui/verifier';
 import {
@@ -525,6 +566,252 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
       },
       required: ['action']
     }
+  },
+  // Full-IDE Parity Tools (29..40)
+  {
+    name: 'get_solution_overview',
+    description: 'Return the complete active Solution structure: name, version, entryModuleId, activeModuleId, all projects with namespaces/folders/references, all modules with kinds/node counts, workflows, and verification summary.',
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'get_active_solution',
+    description: 'Return the full lossless LeanUISolution JSON currently held in the MCP server (used for full IDE Solution pull sync).',
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'set_active_solution',
+    description: 'Replace the active Solution in the MCP server with a supplied LeanUISolution JSON object or string (used for full IDE Solution push sync).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        solution: { description: 'LeanUISolution JSON object or serialized JSON string' }
+      },
+      required: ['solution']
+    }
+  },
+  {
+    name: 'select_module',
+    description: 'Switch the MCP server active editing graph to any module inside the active Solution (automatically syncing current graph edits back to the previously active module).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        moduleId: { type: 'string', description: 'Module ID or exact module name inside the active Solution' }
+      },
+      required: ['moduleId']
+    }
+  },
+  {
+    name: 'manage_solution_items',
+    description: 'Perform full IDE Solution CRUD on any part of the Solution: rename_solution, rename_project, delete_project, rename_folder, delete_folder, rename_module, duplicate_module, move_module, delete_module, set_entry_module.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: [
+            'rename_solution',
+            'rename_project',
+            'delete_project',
+            'rename_folder',
+            'delete_folder',
+            'rename_module',
+            'duplicate_module',
+            'move_module',
+            'delete_module',
+            'set_entry_module'
+          ]
+        },
+        projectId: { type: 'string' },
+        moduleId: { type: 'string' },
+        name: { type: 'string' },
+        namespace: { type: 'string' },
+        folder: { type: 'string' },
+        newFolder: { type: 'string' },
+        targetProjectId: { type: 'string' }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'build_solution_targets',
+    description: 'Build & emit code for the entire active Solution (or a specific projectId/moduleId): generates Lean 4 (lakefile.lean, solution index, per-module .lean), Standalone HTML, React TSX, and/or Connected Multi-Screen Prototype HTML, with static verification report.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        targets: {
+          type: 'array',
+          items: { type: 'string', enum: ['lean', 'html', 'tsx', 'prototype', 'lakefile'] },
+          description: 'Build targets to emit (default: ["lean", "lakefile"])'
+        },
+        projectId: { type: 'string', description: 'Optional project ID to scope the build' },
+        moduleId: { type: 'string', description: 'Optional single module ID to scope the build' },
+        includeCode: { type: 'boolean', description: 'When true, returns full generated file contents; otherwise returns file manifest + sizes (default: false)' }
+      }
+    }
+  },
+  {
+    name: 'edit_graph_batch',
+    description: 'Atomically apply multiple graph edits in a single tool call: add nodes (with optional tempId aliases), update nodes, delete nodes/edges, and connect ports — then auto-layout and verify.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        moduleId: { type: 'string', description: 'Optional target module ID in Solution (defaults to active graph)' },
+        addNodes: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              tempId: { type: 'string' },
+              kind: { type: 'string' },
+              name: { type: 'string' },
+              x: { type: 'number' },
+              y: { type: 'number' },
+              props: { type: 'object' }
+            },
+            required: ['kind']
+          }
+        },
+        updateNodes: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { nodeId: { type: 'string' }, props: { type: 'object' } },
+            required: ['nodeId', 'props']
+          }
+        },
+        connect: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              fromNode: { type: 'string' },
+              fromPort: { type: 'string' },
+              toNode: { type: 'string' },
+              toPort: { type: 'string' }
+            },
+            required: ['fromNode', 'fromPort', 'toNode', 'toPort']
+          }
+        },
+        deleteNodeIds: { type: 'array', items: { type: 'string' } },
+        deleteEdgeIds: { type: 'array', items: { type: 'string' } },
+        autoLayout: { type: 'string', enum: ['layered', 'hierarchical', 'grouped', 'tree', 'grid'] }
+      }
+    }
+  },
+  {
+    name: 'manage_subprogram_or_group',
+    description: 'IDE graph refactoring operations: group nodes, extract selection into a nested Sub-Program, insert a reusable built-in Component Template, align/distribute nodes, or split a wire with reroute/wireless portals.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['group', 'extract_subprogram', 'insert_template', 'align', 'distribute', 'splice_reroute', 'split_portals', 'list_templates']
+        },
+        nodeIds: { type: 'array', items: { type: 'string' } },
+        edgeId: { type: 'string' },
+        name: { type: 'string' },
+        templateId: { type: 'string' },
+        alignment: { type: 'string', enum: ['left', 'center', 'right', 'top', 'middle', 'bottom'] },
+        axis: { type: 'string', enum: ['horizontal', 'vertical'] },
+        x: { type: 'number' },
+        y: { type: 'number' }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'manage_design_system',
+    description: 'Author or update WCAG AA/AAA StyleTokens (with extendsToken inheritance) and multi-locale ICU Resource Dictionaries (entries + theme tokens) in the active graph, returning instant contrast and i18n verification.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['upsert_style', 'upsert_resource', 'audit'] },
+        name: { type: 'string' },
+        tokenName: { type: 'string' },
+        extendsToken: { type: 'string' },
+        bgHex: { type: 'string' },
+        fgHex: { type: 'string' },
+        accentHex: { type: 'string' },
+        borderHex: { type: 'string' },
+        minContrastX10: { type: 'number' },
+        locales: { type: 'array', items: { type: 'string' } },
+        entries: { type: 'array', items: { type: 'object' } },
+        tokens: { type: 'array', items: { type: 'object' } }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'manage_control_template',
+    description: 'Create or update a full ControlTemplate blueprint on the active graph — configuring rootContainer, props (oneWay/twoWay), visual parts, stateTriggers, custom events, and optional nested templateSpecGraph view nodes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['create', 'update', 'add_prop', 'add_part', 'add_trigger'] },
+        templateId: { type: 'string', description: 'Existing template node ID or name (for update/add_*)' },
+        name: { type: 'string' },
+        targetKind: { type: 'string', enum: ['custom', 'button', 'card', 'stat', 'badge', 'banner'] },
+        rootContainer: { type: 'string', enum: ['border', 'stack', 'row', 'grid', 'scroll', 'card', 'panel', 'button'] },
+        props: { type: 'array', items: { type: 'object' } },
+        parts: { type: 'array', items: { type: 'object' } },
+        stateTriggers: { type: 'array', items: { type: 'object' } },
+        events: { type: 'array', items: { type: 'string' } },
+        prop: { type: 'object' },
+        part: { type: 'object' },
+        trigger: { type: 'object' }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'manage_lean_proof_nodes',
+    description: 'Author or update first-class Lean 4 Proof Language nodes on the canvas: lean_type (inductive/structure/class), lean_def (app-callable pure functions), lean_theorem (theorem/lemma + customImports + tactics), or lean_tactic (macro/notation), with optional immediate Lean 4 kernel check.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['lean_type', 'lean_def', 'lean_theorem', 'lean_tactic'] },
+        nodeId: { type: 'string', description: 'Optional existing node ID to update instead of creating new' },
+        name: { type: 'string' },
+        declKind: { type: 'string' },
+        params: { type: 'string' },
+        returnType: { type: 'string' },
+        statement: { type: 'string' },
+        tactics: { type: 'string' },
+        body: { type: 'string' },
+        appExpr: { type: 'string' },
+        customImports: { type: 'array', items: { type: 'string' } },
+        verifyWithLean: { type: 'boolean', description: 'Run real Lean 4 compiler check after adding/updating (default: false)' }
+      },
+      required: ['kind', 'name']
+    }
+  },
+  {
+    name: 'run_debugger_session',
+    description: 'Run an interactive Omnidirectional Debugger trace with conditional breakpoints, watch expressions, invariant-violation breaking, and optional runnable Node.js or Playwright regression test suite export.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        preset: { type: 'string', description: 'Optional preset key (defaults to active graph)' },
+        actions: { type: 'array', items: { type: 'string' }, description: 'Ordered Action names to execute' },
+        watches: { type: 'array', items: { type: 'string' }, description: 'Expressions to evaluate at every step' },
+        breakpoints: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { nodeId: { type: 'string' }, condition: { type: 'string' } },
+            required: ['nodeId']
+          }
+        },
+        breakOnViolation: { type: 'boolean' },
+        exportTestTarget: { type: 'string', enum: ['node', 'playwright'], description: 'When set, also emits a runnable regression test file' }
+      }
+    }
+  },
+  {
+    name: 'list_ide_capabilities',
+    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 40 MCP tools, 67 node kinds, 13 presets, 26 Solution/Project/Item templates, 9 data providers, and 5 layout modes.',
+    inputSchema: { type: 'object', properties: {} }
   }
 ];
 
@@ -552,6 +839,18 @@ export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
     name: 'Active Workspace Lean 4 Formal Spec',
     description: 'Generated Lean 4 specification with proofs for the active MCP workspace graph.',
     mimeType: 'text/plain'
+  },
+  {
+    uri: 'leanui://solution/active',
+    name: 'Active Multi-Project LeanUI Solution JSON',
+    description: 'Complete active LeanUISolution including all projects, nested folders, modules, workflows & App Flow layout.',
+    mimeType: 'application/json'
+  },
+  {
+    uri: 'leanui://solution/architecture',
+    name: 'Active Solution Architecture & Reachability Report',
+    description: 'Live macro architecture analysis (entry screen, reachability, orphan views, ViewModel hubs, WF002 port contracts).',
+    mimeType: 'application/json'
   }
 ];
 
@@ -604,6 +903,14 @@ export const LEANUI_MCP_PROMPTS: McpPromptDefinition[] = [
     arguments: [
       { name: 'layoutMode', description: 'Preferred layout mode (layered, hierarchical, tree, grid, grouped)', required: false }
     ]
+  },
+  {
+    name: 'build_full_solution_app',
+    description: 'End-to-end architectural blueprint to scaffold a multi-project Solution, build Views, ViewModels, ControlTemplates, Lean 4 proofs, wire cross-module navigation/state_sync, verify reachability, and prove in Lean 4.',
+    arguments: [
+      { name: 'solutionName', description: 'Name of the new Solution', required: true },
+      { name: 'domainBrief', description: 'Screens, ViewModels, workflows, and formal invariants required', required: true }
+    ]
   }
 ];
 
@@ -611,15 +918,49 @@ export class LeanUIMcpServer {
   private leanProjectDir: string;
   private graph: SpecGraph;
   private solution: LeanUISolution;
+  private activeModuleId: string | null = null;
 
   constructor(options: LeanUIMcpServerOptions = {}) {
     this.leanProjectDir = options.leanProjectDir ?? resolve(import.meta.dirname, '../../../lean');
-    this.graph = clonePreset(options.initialPreset ?? 'design_system');
     this.solution = createDefaultSolution();
+    if (options.initialPreset) {
+      this.graph = clonePreset(options.initialPreset);
+    } else {
+      this.graph = clonePreset('design_system');
+      this.activeModuleId = 'mod_design_portal';
+    }
+  }
+
+  public getLeanProjectDir(): string {
+    return this.leanProjectDir;
   }
 
   public getSolution(): LeanUISolution {
+    this.syncActiveGraphToSolution();
     return this.solution;
+  }
+
+  public setSolution(next: LeanUISolution): void {
+    this.solution = parseAndNormalizeSolution(next);
+    const startId = this.solution.activeModuleId || getAllModules(this.solution)[0]?.module.id || null;
+    this.activeModuleId = startId;
+    if (startId) {
+      const found = findModuleInSolution(this.solution, startId);
+      if (found) this.graph = cloneGraph(found.module.graph);
+    }
+  }
+
+  public getActiveModuleId(): string | null {
+    return this.activeModuleId;
+  }
+
+  private syncActiveGraphToSolution(): void {
+    if (!this.activeModuleId) return;
+    const found = findModuleInSolution(this.solution, this.activeModuleId);
+    if (found) {
+      found.module.graph = cloneGraph(this.graph);
+      found.module.version = (found.module.version ?? 1) + 1;
+    }
   }
 
   public getGraph(): SpecGraph {
@@ -1538,6 +1879,683 @@ export class LeanUIMcpServer {
         return toolJsonResult({ error: `Unknown scaffold_solution action '${op}'` }, true);
       }
 
+      // =========================================================================
+      // FULL-IDE PARITY TOOLS (29..40)
+      // =========================================================================
+      case 'get_solution_overview': {
+        this.syncActiveGraphToSolution();
+        const ver = verifySolution(this.solution);
+        const arch = analyzeSolutionArchitecture(this.solution);
+        return toolJsonResult({
+          id: this.solution.id,
+          name: this.solution.name,
+          description: this.solution.description,
+          version: this.solution.version,
+          entryModuleId: arch.entryModuleId,
+          activeModuleId: this.activeModuleId ?? this.solution.activeModuleId,
+          projectCount: this.solution.projects.length,
+          totalModuleCount: ver.totalModuleCount,
+          errorCount: ver.errorCount,
+          warningCount: ver.warningCount,
+          projects: this.solution.projects.map((p) => ({
+            id: p.id,
+            name: p.name,
+            namespace: p.namespace,
+            color: p.color,
+            references: p.references,
+            folders: getProjectFolders(p),
+            modules: p.modules.map((m) => ({
+              id: m.id,
+              name: m.name,
+              kind: m.kind,
+              folder: m.folder,
+              nodeCount: m.graph.nodes.length,
+              edgeCount: m.graph.edges.length,
+              errors: ver.moduleResults.get(m.id)?.errorCount ?? 0
+            }))
+          })),
+          workflows: this.solution.workflows,
+          architecture: {
+            reachableCount: arch.reachableModuleIds.length,
+            unreachableViewIds: arch.unreachableViewIds,
+            brokenPortCount: arch.brokenPortLinks.length
+          }
+        });
+      }
+
+      case 'get_active_solution': {
+        this.syncActiveGraphToSolution();
+        return toolJsonResult({
+          solution: this.solution,
+          activeModuleId: this.activeModuleId
+        });
+      }
+
+      case 'set_active_solution': {
+        const parsed = parseAndNormalizeSolution(args.solution);
+        this.setSolution(parsed);
+        const ver = verifySolution(this.solution);
+        return toolJsonResult({
+          updated: true,
+          solutionName: this.solution.name,
+          projectCount: this.solution.projects.length,
+          moduleCount: ver.totalModuleCount,
+          activeModuleId: this.activeModuleId,
+          errorCount: ver.errorCount
+        });
+      }
+
+      case 'select_module': {
+        const ref = String(args.moduleId ?? '').trim();
+        this.syncActiveGraphToSolution();
+        const all = getAllModules(this.solution);
+        const target = all.find((x) => x.module.id === ref || x.module.name === ref);
+        if (!target) {
+          return toolJsonResult({ error: `Module '${ref}' not found in active Solution '${this.solution.name}'` }, true);
+        }
+        this.activeModuleId = target.module.id;
+        this.solution.activeModuleId = target.module.id;
+        this.graph = cloneGraph(target.module.graph);
+        const ver = verifyGraph(this.graph);
+        return toolJsonResult({
+          selected: {
+            projectId: target.project.id,
+            projectName: target.project.name,
+            moduleId: target.module.id,
+            moduleName: target.module.name,
+            kind: target.module.kind,
+            folder: target.module.folder,
+            nodeCount: this.graph.nodes.length,
+            edgeCount: this.graph.edges.length
+          },
+          errorCount: ver.errorCount,
+          warningCount: ver.warningCount
+        });
+      }
+
+      case 'manage_solution_items': {
+        this.syncActiveGraphToSolution();
+        const op = String(args.action ?? '');
+        if (op === 'rename_solution') {
+          const next = renameSolution(this.solution, String(args.name ?? ''));
+          return toolJsonResult({ renamed: true, solutionName: next });
+        }
+        if (op === 'rename_project') {
+          const ok = renameProject(
+            this.solution,
+            String(args.projectId ?? ''),
+            String(args.name ?? ''),
+            typeof args.namespace === 'string' ? args.namespace : undefined
+          );
+          return toolJsonResult({ ok }, !ok);
+        }
+        if (op === 'delete_project') {
+          const ok = deleteProjectFromSolution(this.solution, String(args.projectId ?? ''));
+          return toolJsonResult({ ok, projectCount: this.solution.projects.length }, !ok);
+        }
+        if (op === 'rename_folder') {
+          const res = renameFolderInProject(
+            this.solution,
+            String(args.projectId ?? ''),
+            String(args.folder ?? ''),
+            String(args.newFolder ?? '')
+          );
+          return toolJsonResult({ renamed: Boolean(res), folder: res }, !res);
+        }
+        if (op === 'delete_folder') {
+          const res = deleteFolderInProject(this.solution, String(args.projectId ?? ''), String(args.folder ?? ''));
+          return toolJsonResult(res, !res.deleted);
+        }
+        if (op === 'rename_module') {
+          const mod = renameModuleInSolution(this.solution, String(args.moduleId ?? ''), String(args.name ?? ''));
+          if (mod && this.activeModuleId === mod.id) this.graph.title = mod.name;
+          return toolJsonResult({ ok: Boolean(mod), moduleName: mod?.name }, !mod);
+        }
+        if (op === 'duplicate_module') {
+          const dup = duplicateModuleInSolution(this.solution, String(args.moduleId ?? ''));
+          return toolJsonResult(
+            dup ? { duplicated: true, id: dup.id, name: dup.name, folder: dup.folder } : { error: 'Module not found' },
+            !dup
+          );
+        }
+        if (op === 'move_module') {
+          const ok = moveModuleToFolder(
+            this.solution,
+            String(args.moduleId ?? ''),
+            String(args.targetProjectId ?? args.projectId ?? ''),
+            String(args.folder ?? 'Views')
+          );
+          return toolJsonResult({ moved: ok }, !ok);
+        }
+        if (op === 'delete_module') {
+          const ok = deleteModuleFromSolution(this.solution, String(args.moduleId ?? ''));
+          return toolJsonResult({ deleted: ok, moduleCount: getAllModules(this.solution).length }, !ok);
+        }
+        if (op === 'set_entry_module') {
+          const modId = String(args.moduleId ?? '');
+          const found = findModuleInSolution(this.solution, modId);
+          if (!found) return toolJsonResult({ error: `Module '${modId}' not found` }, true);
+          this.solution.entryModuleId = found.module.id;
+          return toolJsonResult({ entryModuleId: found.module.id, moduleName: found.module.name });
+        }
+        return toolJsonResult({ error: `Unknown manage_solution_items action '${op}'` }, true);
+      }
+
+      case 'build_solution_targets': {
+        this.syncActiveGraphToSolution();
+        const targets = Array.isArray(args.targets) && args.targets.length > 0 ? args.targets.map(String) : ['lean', 'lakefile'];
+        const filterProjId = typeof args.projectId === 'string' && args.projectId.trim() ? args.projectId.trim() : null;
+        const filterModId = typeof args.moduleId === 'string' && args.moduleId.trim() ? args.moduleId.trim() : null;
+        const includeCode = Boolean(args.includeCode);
+
+        const slnVer = verifySolution(this.solution);
+        const scopedMods = getAllModules(this.solution).filter(
+          ({ project, module }) =>
+            (!filterProjId || project.id === filterProjId) && (!filterModId || module.id === filterModId)
+        );
+
+        const files: Array<{ path: string; target: string; bytes: number; content?: string }> = [];
+        const addArtifact = (path: string, target: string, content: string) => {
+          files.push({
+            path,
+            target,
+            bytes: Buffer.byteLength(content, 'utf8'),
+            ...(includeCode ? { content } : {})
+          });
+        };
+
+        if (targets.includes('lakefile')) {
+          addArtifact('lakefile.lean', 'lakefile', generateSolutionLakefile(this.solution));
+          addArtifact(
+            `${sanitizeIdent(this.solution.name, 'Solution')}.lean`,
+            'lean',
+            generateSolutionLeanIndex(this.solution)
+          );
+        }
+        for (const { project, module } of scopedMods) {
+          const ns = sanitizeIdent(project.namespace || project.name, 'Project');
+          const mn = sanitizeIdent(module.name, 'Module');
+          if (targets.includes('lean')) {
+            addArtifact(`${ns}/${mn}.lean`, 'lean', generateLeanSpec(module.graph, { importLeanUI: true }));
+          }
+          if (targets.includes('html')) {
+            addArtifact(`html/${ns}/${mn}.html`, 'html', generateStandaloneHtml(module.graph));
+          }
+          if (targets.includes('tsx')) {
+            addArtifact(`tsx/${ns}/${mn}.tsx`, 'tsx', generateReactTsx(module.graph));
+          }
+        }
+        if (targets.includes('prototype')) {
+          addArtifact(
+            `${sanitizeIdent(this.solution.name, 'Solution')}-prototype.html`,
+            'prototype',
+            generatePrototypeHtml(this.solution, this.solution.entryModuleId || this.solution.activeModuleId)
+          );
+        }
+
+        return toolJsonResult({
+          solutionName: this.solution.name,
+          ok: slnVer.errorCount === 0,
+          verifiedModuleCount: slnVer.verifiedModuleCount,
+          totalModuleCount: slnVer.totalModuleCount,
+          errorCount: slnVer.errorCount,
+          warningCount: slnVer.warningCount,
+          fileCount: files.length,
+          totalBytes: files.reduce((s, f) => s + f.bytes, 0),
+          files
+        });
+      }
+
+      case 'edit_graph_batch': {
+        if (typeof args.moduleId === 'string' && args.moduleId.trim()) {
+          const sel = findModuleInSolution(this.solution, args.moduleId.trim());
+          if (!sel) return toolJsonResult({ error: `Module '${args.moduleId}' not found` }, true);
+          this.syncActiveGraphToSolution();
+          this.activeModuleId = sel.module.id;
+          this.graph = cloneGraph(sel.module.graph);
+        }
+
+        const aliasMap = new Map<string, string>();
+        const createdIds: string[] = [];
+        const addList = Array.isArray(args.addNodes) ? (args.addNodes as Array<Record<string, unknown>>) : [];
+        for (const spec of addList) {
+          const kind = String(spec.kind ?? '') as NodeKind;
+          if (!ALL_NODE_KINDS.includes(kind)) {
+            return toolJsonResult({ error: `Invalid node kind '${kind}' in edit_graph_batch` }, true);
+          }
+          const x = typeof spec.x === 'number' ? spec.x : 80 + this.graph.nodes.length * 40;
+          const y = typeof spec.y === 'number' ? spec.y : 80 + (this.graph.nodes.length % 5) * 140;
+          const node = createDefaultNode(kind, this.graph.nodes.length + 1, x, y);
+          if (typeof spec.name === 'string' && spec.name.trim()) node.name = spec.name.trim();
+          if (spec.props && typeof spec.props === 'object') {
+            Object.assign(node, spec.props as Record<string, unknown>);
+          }
+          this.graph.nodes.push(node);
+          createdIds.push(node.id);
+          if (typeof spec.tempId === 'string' && spec.tempId.trim()) {
+            aliasMap.set(spec.tempId.trim(), node.id);
+          }
+        }
+
+        const resolveId = (raw: string) => aliasMap.get(raw) ?? raw;
+
+        const updateList = Array.isArray(args.updateNodes) ? (args.updateNodes as Array<Record<string, unknown>>) : [];
+        let updatedCount = 0;
+        for (const u of updateList) {
+          const target = getNodeById(this.graph.nodes, resolveId(String(u.nodeId ?? '')));
+          if (target && u.props && typeof u.props === 'object') {
+            Object.assign(target, u.props as Record<string, unknown>);
+            updatedCount++;
+          }
+        }
+
+        const delNodeIds = new Set(
+          (Array.isArray(args.deleteNodeIds) ? args.deleteNodeIds : []).map((x) => resolveId(String(x)))
+        );
+        if (delNodeIds.size > 0) {
+          this.graph.nodes = this.graph.nodes.filter((n) => !delNodeIds.has(n.id));
+          this.graph.edges = this.graph.edges.filter((e) => !delNodeIds.has(e.fromNode) && !delNodeIds.has(e.toNode));
+        }
+
+        const delEdgeIds = new Set((Array.isArray(args.deleteEdgeIds) ? args.deleteEdgeIds : []).map(String));
+        if (delEdgeIds.size > 0) {
+          this.graph.edges = this.graph.edges.filter((e) => !delEdgeIds.has(e.id));
+        }
+
+        const connectList = Array.isArray(args.connect) ? (args.connect as Array<Record<string, unknown>>) : [];
+        const createdEdges: string[] = [];
+        const skippedEdges: Array<{ reason: string; spec: Record<string, unknown> }> = [];
+        for (const c of connectList) {
+          const fromNode = resolveId(String(c.fromNode ?? ''));
+          const fromPort = String(c.fromPort ?? '');
+          const toNode = resolveId(String(c.toNode ?? ''));
+          const toPort = String(c.toPort ?? '');
+          const src = getNodeById(this.graph.nodes, fromNode);
+          const dst = getNodeById(this.graph.nodes, toNode);
+          const outDef = findPortDef(src, fromPort, 'out');
+          const inDef = findPortDef(dst, toPort, 'in');
+          if (!src || !dst || !outDef || !inDef || !isPortCompatible(outDef, inDef)) {
+            skippedEdges.push({ reason: `Incompatible or missing ports (${fromNode}.${fromPort} -> ${toNode}.${toPort})`, spec: c });
+            continue;
+          }
+          const edge = { id: uid('e'), fromNode, fromPort, toNode, toPort };
+          this.graph.edges.push(edge);
+          createdEdges.push(edge.id);
+        }
+
+        if (typeof args.autoLayout === 'string') {
+          applyLayoutMode(this.graph.nodes, this.graph.edges, args.autoLayout as LayoutMode);
+        }
+
+        this.syncActiveGraphToSolution();
+        const ver = verifyGraph(this.graph);
+        return toolJsonResult({
+          title: this.graph.title,
+          createdNodeIds: createdIds,
+          aliasMap: Object.fromEntries(aliasMap.entries()),
+          updatedCount,
+          createdEdgeIds: createdEdges,
+          skippedEdges,
+          nodeCount: this.graph.nodes.length,
+          edgeCount: this.graph.edges.length,
+          errorCount: ver.errorCount,
+          warningCount: ver.warningCount,
+          diagnostics: ver.diagnostics.filter((d) => d.severity !== 'info').slice(0, 20)
+        });
+      }
+
+      case 'manage_subprogram_or_group': {
+        const op = String(args.action ?? '');
+        const ids = new Set((Array.isArray(args.nodeIds) ? args.nodeIds : []).map(String));
+        if (op === 'list_templates') {
+          return toolJsonResult({
+            templates: COMPONENT_TEMPLATES.map((t) => ({
+              id: t.id,
+              name: t.name,
+              category: t.category,
+              description: t.description,
+              nodeCount: t.nodes.length
+            }))
+          });
+        }
+        if (op === 'group') {
+          const grp = createGroupForSelection(this.graph.nodes, ids, typeof args.name === 'string' ? args.name : 'Group');
+          if (!grp) return toolJsonResult({ error: 'Select at least 1 valid nodeId to group' }, true);
+          this.graph.nodes.push(grp);
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({ grouped: true, groupId: grp.id, name: grp.name });
+        }
+        if (op === 'extract_subprogram') {
+          const extracted = extractSelectionToSubProgram(this.graph, ids, typeof args.name === 'string' ? args.name : 'SubModule');
+          if (!extracted) return toolJsonResult({ error: 'Select at least 1 valid nodeId to extract' }, true);
+          this.graph.nodes = [...extracted.remainingNodes, extracted.subProgram];
+          this.graph.edges = extracted.remainingEdges;
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({
+            extracted: true,
+            subProgramId: extracted.subProgram.id,
+            name: extracted.subProgram.name
+          });
+        }
+        if (op === 'insert_template') {
+          const tpl = COMPONENT_TEMPLATES.find((t) => t.id === String(args.templateId ?? ''));
+          if (!tpl) return toolJsonResult({ error: `Template '${args.templateId}' not found` }, true);
+          const inserted = instantiateTemplate(
+            tpl,
+            typeof args.x === 'number' ? args.x : 120,
+            typeof args.y === 'number' ? args.y : 120,
+            this.graph.nodes
+          );
+          this.graph.nodes.push(...inserted.nodes);
+          this.graph.edges.push(...inserted.edges);
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({
+            inserted: true,
+            templateId: tpl.id,
+            addedNodeIds: inserted.nodes.map((n) => n.id),
+            addedEdgeCount: inserted.edges.length
+          });
+        }
+        if (op === 'align') {
+          const count = alignNodes(this.graph.nodes, ids, (String(args.alignment ?? 'left') as AlignmentKind));
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({ alignedCount: count });
+        }
+        if (op === 'distribute') {
+          const count = distributeNodes(this.graph.nodes, ids, String(args.axis ?? 'horizontal') === 'vertical' ? 'vertical' : 'horizontal');
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({ distributedCount: count });
+        }
+        if (op === 'splice_reroute') {
+          const res = spliceRerouteOnEdge(
+            this.graph,
+            String(args.edgeId ?? ''),
+            typeof args.x === 'number' ? args.x : 240,
+            typeof args.y === 'number' ? args.y : 160
+          );
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({ spliced: Boolean(res), rerouteId: res?.id }, !res);
+        }
+        if (op === 'split_portals') {
+          const res = splitEdgeWithPortals(
+            this.graph,
+            String(args.edgeId ?? ''),
+            typeof args.x === 'number' ? args.x : 240,
+            typeof args.y === 'number' ? args.y : 160
+          );
+          this.syncActiveGraphToSolution();
+          return toolJsonResult(
+            res ? { split: true, portalOutId: res.sendNode.id, portalInId: res.recvNode.id } : { error: 'Edge not found' },
+            !res
+          );
+        }
+        return toolJsonResult({ error: `Unknown manage_subprogram_or_group action '${op}'` }, true);
+      }
+
+      case 'manage_design_system': {
+        const op = String(args.action ?? 'audit');
+        if (op === 'upsert_style') {
+          const tokName = String(args.tokenName ?? args.name ?? 'BrandSurface');
+          let node = getNodesByKind(this.graph.nodes, 'style').find((s) => s.tokenName === tokName || s.name === tokName);
+          if (!node) {
+            node = createDefaultNode('style', this.graph.nodes.length + 1, 80, 320) as StyleTokenNode;
+            this.graph.nodes.push(node);
+          }
+          node.name = String(args.name ?? tokName);
+          node.tokenName = tokName;
+          if (typeof args.extendsToken === 'string') node.extendsToken = args.extendsToken || undefined;
+          if (typeof args.bgHex === 'string') node.bgHex = args.bgHex;
+          if (typeof args.fgHex === 'string') node.fgHex = args.fgHex;
+          if (typeof args.accentHex === 'string') node.accentHex = args.accentHex;
+          if (typeof args.borderHex === 'string') node.borderHex = args.borderHex;
+          if (typeof args.minContrastX10 === 'number') node.minContrastX10 = args.minContrastX10;
+          this.syncActiveGraphToSolution();
+          const ratioX10 = computeWcagContrastX10(node.fgHex || '#f8fafc', node.bgHex || '#0f172a');
+          const ver = verifyGraph(this.graph);
+          return toolJsonResult({
+            style: node,
+            contrastRatio: formatContrastRatio(ratioX10),
+            passesAA: ratioX10 >= 45,
+            passesAAA: ratioX10 >= 70,
+            styleDiagnostics: ver.diagnostics.filter((d) => d.code.startsWith('STYLE'))
+          });
+        }
+        if (op === 'upsert_resource') {
+          const resName = String(args.name ?? 'AppResources');
+          let node = getNodesByKind(this.graph.nodes, 'resource').find((r) => r.name === resName);
+          if (!node) {
+            node = createDefaultNode('resource', this.graph.nodes.length + 1, 80, 480) as ResourceBundleNode;
+            this.graph.nodes.push(node);
+          }
+          node.name = resName;
+          if (Array.isArray(args.locales)) node.locales = args.locales.map(String);
+          if (Array.isArray(args.entries)) node.entries = args.entries as ResourceEntry[];
+          if (Array.isArray(args.tokens)) node.tokens = args.tokens as ResourceToken[];
+          this.syncActiveGraphToSolution();
+          const ver = verifyGraph(this.graph);
+          return toolJsonResult({
+            resource: node,
+            resourceDiagnostics: ver.diagnostics.filter((d) => d.code.startsWith('RES'))
+          });
+        }
+        const ver = verifyGraph(this.graph);
+        return toolJsonResult({
+          styles: getNodesByKind(this.graph.nodes, 'style').map((s) => ({
+            id: s.id,
+            tokenName: s.tokenName,
+            extendsToken: s.extendsToken,
+            contrast: formatContrastRatio(computeWcagContrastX10(s.fgHex, s.bgHex))
+          })),
+          resources: getNodesByKind(this.graph.nodes, 'resource').map((r) => ({
+            id: r.id,
+            name: r.name,
+            locales: r.locales,
+            entryCount: r.entries.length,
+            tokenCount: (r.tokens ?? []).length
+          })),
+          diagnostics: ver.diagnostics.filter((d) => d.code.startsWith('STYLE') || d.code.startsWith('RES'))
+        });
+      }
+
+      case 'manage_control_template': {
+        const op = String(args.action ?? 'create');
+        if (op === 'create') {
+          const tpl = createDefaultNode('control_template', this.graph.nodes.length + 1, 280, 220) as ControlTemplateNode;
+          const nm = String(args.name ?? tpl.templateName);
+          tpl.name = nm;
+          tpl.templateName = nm;
+          if (typeof args.targetKind === 'string') tpl.targetKind = args.targetKind as ControlTemplateNode['targetKind'];
+          if (typeof args.rootContainer === 'string') tpl.rootContainer = args.rootContainer as ControlTemplateRootContainer;
+          if (Array.isArray(args.props)) tpl.props = args.props as TemplatePropDef[];
+          if (Array.isArray(args.parts)) tpl.parts = args.parts as ControlTemplatePart[];
+          if (Array.isArray(args.stateTriggers)) tpl.stateTriggers = args.stateTriggers as ControlTemplateStateTrigger[];
+          if (Array.isArray(args.events)) tpl.events = args.events.map(String);
+          this.graph.nodes.push(tpl);
+          this.syncActiveGraphToSolution();
+          const ver = verifyGraph(this.graph);
+          return toolJsonResult({
+            created: true,
+            template: tpl,
+            diagnostics: ver.diagnostics.filter((d) => d.code.startsWith('TPL'))
+          });
+        }
+        const ref = String(args.templateId ?? args.name ?? '');
+        const tpl = getNodesByKind(this.graph.nodes, 'control_template').find(
+          (t) => t.id === ref || t.name === ref || t.templateName === ref
+        );
+        if (!tpl) return toolJsonResult({ error: `ControlTemplate '${ref}' not found` }, true);
+        if (op === 'update') {
+          if (typeof args.rootContainer === 'string') tpl.rootContainer = args.rootContainer as ControlTemplateRootContainer;
+          if (typeof args.targetKind === 'string') tpl.targetKind = args.targetKind as ControlTemplateNode['targetKind'];
+          if (Array.isArray(args.props)) tpl.props = args.props as TemplatePropDef[];
+          if (Array.isArray(args.parts)) tpl.parts = args.parts as ControlTemplatePart[];
+          if (Array.isArray(args.stateTriggers)) tpl.stateTriggers = args.stateTriggers as ControlTemplateStateTrigger[];
+          if (Array.isArray(args.events)) tpl.events = args.events.map(String);
+        } else if (op === 'add_prop' && args.prop && typeof args.prop === 'object') {
+          tpl.props.push(args.prop as TemplatePropDef);
+        } else if (op === 'add_part' && args.part && typeof args.part === 'object') {
+          tpl.parts.push(args.part as ControlTemplatePart);
+        } else if (op === 'add_trigger' && args.trigger && typeof args.trigger === 'object') {
+          if (!tpl.stateTriggers) tpl.stateTriggers = [];
+          tpl.stateTriggers.push(args.trigger as ControlTemplateStateTrigger);
+        }
+        this.syncActiveGraphToSolution();
+        const ver = verifyGraph(this.graph);
+        return toolJsonResult({
+          updated: true,
+          templateId: tpl.id,
+          name: tpl.templateName,
+          propCount: tpl.props.length,
+          partCount: tpl.parts.length,
+          diagnostics: ver.diagnostics.filter((d) => d.code.startsWith('TPL'))
+        });
+      }
+
+      case 'manage_lean_proof_nodes': {
+        const kind = String(args.kind ?? 'lean_theorem') as 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
+        const existing =
+          typeof args.nodeId === 'string' && args.nodeId.trim()
+            ? getNodeById(this.graph.nodes, args.nodeId.trim())
+            : this.graph.nodes.find((n) => n.kind === kind && n.name === String(args.name ?? ''));
+        const node = (existing ?? createDefaultNode(kind, this.graph.nodes.length + 1, 60, 60)) as
+          | LeanTypeNode
+          | LeanDefNode
+          | LeanTheoremNode
+          | LeanTacticNode;
+        if (!existing) this.graph.nodes.push(node);
+
+        node.name = String(args.name ?? node.name);
+        if (typeof args.declKind === 'string') (node as { declKind?: string }).declKind = args.declKind;
+        if (typeof args.params === 'string' && 'params' in node) node.params = args.params;
+        if (typeof args.returnType === 'string' && 'returnType' in node) node.returnType = args.returnType;
+        if (typeof args.statement === 'string' && 'statement' in node) node.statement = args.statement;
+        if (typeof args.tactics === 'string' && 'tactics' in node) node.tactics = args.tactics;
+        if (typeof args.body === 'string' && 'body' in node) node.body = args.body;
+        if (typeof args.appExpr === 'string' && 'appExpr' in node) node.appExpr = args.appExpr;
+        if (Array.isArray(args.customImports) && 'customImports' in node) {
+          node.customImports = args.customImports.map(String);
+        }
+
+        this.syncActiveGraphToSolution();
+        const ver = verifyGraph(this.graph);
+        let leanCheck: unknown = undefined;
+        if (args.verifyWithLean) {
+          const code = generateLeanSpec(this.graph, { importLeanUI: true });
+          leanCheck = await verifyLeanCode(code, { leanProjectDir: this.leanProjectDir });
+        }
+        return toolJsonResult({
+          node,
+          staticOk: ver.errorCount === 0,
+          staticErrors: ver.errorCount,
+          ...(leanCheck ? { leanCheck } : {})
+        });
+      }
+
+      case 'run_debugger_session': {
+        const target = this.resolveTargetGraph(args.preset);
+        const actions = Array.isArray(args.actions) ? args.actions.map(String) : [];
+        const watches = Array.isArray(args.watches) ? args.watches.map(String) : [];
+        const bpList = Array.isArray(args.breakpoints)
+          ? (args.breakpoints as Array<{ nodeId: string; condition?: string }>)
+          : [];
+        const breakOnViolation = Boolean(args.breakOnViolation);
+
+        const schemas = getCollectionSchemas(target.nodes);
+        const customFuncs = getLeanDefFunctions(target.nodes);
+        const invariants = getNodesByKind(target.nodes, 'invariant');
+        const actionNodes = getNodesByKind(target.nodes, 'action');
+
+        let curState = computeInitialStateMap(target);
+        const evalWatchMap = (env: RuntimeStateMap) => {
+          const out: Record<string, unknown> = {};
+          for (const expr of watches) {
+            try {
+              out[expr] = ExprEngine.evaluate(ExprEngine.parse(expr), env, schemas, customFuncs);
+            } catch (err) {
+              out[expr] = `Error: ${err instanceof Error ? err.message : String(err)}`;
+            }
+          }
+          return out;
+        };
+
+        const checkInvs = (env: RuntimeStateMap) =>
+          invariants.every((inv) => {
+            try {
+              return Boolean(ExprEngine.evaluate(ExprEngine.parse(inv.expr), env, schemas, customFuncs));
+            } catch {
+              return false;
+            }
+          });
+
+        const initEnv = evaluateFullEnv(target, curState);
+        const frames: RecordedTraceFrame[] = [
+          { step: 0, action: 'init', state: { ...initEnv }, allInvariantsHold: checkInvs(initEnv) }
+        ];
+        const hits: Array<{ step: number; reason: string; nodeId?: string }> = [];
+        const stepWatches: Array<{ step: number; action: string; watches: Record<string, unknown>; allInvariantsHold: boolean }> = [
+          { step: 0, action: 'init', watches: evalWatchMap(initEnv), allInvariantsHold: frames[0].allInvariantsHold }
+        ];
+
+        for (let i = 0; i < actions.length; i++) {
+          const actName = actions[i];
+          const act = actionNodes.find((a) => a.name === actName || a.id === actName);
+          if (act) curState = applyActionToState(target, act, curState);
+          const env = evaluateFullEnv(target, curState);
+          const ok = checkInvs(env);
+          frames.push({ step: i + 1, action: `dispatch Action.${actName}`, state: { ...env }, allInvariantsHold: ok });
+          stepWatches.push({ step: i + 1, action: actName, watches: evalWatchMap(env), allInvariantsHold: ok });
+
+          if (breakOnViolation && !ok) {
+            hits.push({ step: i + 1, reason: 'Invariant violation' });
+          }
+          for (const bp of bpList) {
+            if (act && bp.nodeId === act.id) {
+              let condOk = true;
+              if (bp.condition && bp.condition.trim()) {
+                try {
+                  condOk = Boolean(ExprEngine.evaluate(ExprEngine.parse(bp.condition), env, schemas, customFuncs));
+                } catch {
+                  condOk = false;
+                }
+              }
+              if (condOk) hits.push({ step: i + 1, reason: bp.condition ? `Breakpoint (${bp.condition})` : 'Breakpoint', nodeId: bp.nodeId });
+            }
+          }
+        }
+
+        const testTarget =
+          args.exportTestTarget === 'node' || args.exportTestTarget === 'playwright'
+            ? (args.exportTestTarget as TraceTestTarget)
+            : null;
+        const exportedTestCode = testTarget ? generateTraceTestSuite(target, frames, testTarget) : undefined;
+
+        return toolJsonResult({
+          title: target.title,
+          totalSteps: actions.length,
+          allInvariantsHold: frames.every((f) => f.allInvariantsHold),
+          breakpointHits: hits,
+          finalState: frames[frames.length - 1].state,
+          stepWatches,
+          ...(exportedTestCode ? { exportedTestTarget: testTarget, exportedTestCode } : {})
+        });
+      }
+
+      case 'list_ide_capabilities': {
+        return toolJsonResult({
+          protocolVersion: MCP_PROTOCOL_VERSION,
+          toolCount: LEANUI_MCP_TOOLS.length,
+          tools: LEANUI_MCP_TOOLS.map((t) => ({ name: t.name, description: t.description })),
+          nodeKindCount: ALL_NODE_KINDS.length,
+          presetCount: PRESET_LIST.length,
+          solutionTemplates: SOLUTION_TEMPLATES.map((t) => t.id),
+          projectTemplates: PROJECT_TEMPLATES.map((t) => t.id),
+          moduleTemplates: MODULE_TEMPLATES.map((t) => ({ id: t.id, kind: t.kind, category: t.category })),
+          dataProviders: Object.keys(DATA_PROVIDER_META),
+          layoutModes: ['layered', 'hierarchical', 'grouped', 'tree', 'grid'],
+          appFlowLayouts: ['layered', 'swimlanes', 'clusters']
+        });
+      }
+
       default:
         return toolJsonResult({ error: `Unknown tool '${name}'` }, true);
     }
@@ -1569,6 +2587,14 @@ export class LeanUIMcpServer {
     }
     if (uri === 'leanui://workspace/lean') {
       return [{ uri, mimeType: 'text/plain', text: generateLeanSpec(this.graph, { importLeanUI: true }) }];
+    }
+    if (uri === 'leanui://solution/active') {
+      this.syncActiveGraphToSolution();
+      return [{ uri, mimeType: 'application/json', text: serializeSolution(this.solution) }];
+    }
+    if (uri === 'leanui://solution/architecture') {
+      this.syncActiveGraphToSolution();
+      return [{ uri, mimeType: 'application/json', text: JSON.stringify(analyzeSolutionArchitecture(this.solution), null, 2) }];
     }
 
     const match = uri.match(/^leanui:\/\/preset\/([a-z_]+)(?:\/(lean|html|tsx))?$/);
@@ -1641,6 +2667,22 @@ export class LeanUIMcpServer {
             content: {
               type: 'text',
               text: `Inspect the active workspace graph via get_workspace_graph, trace key state hubs via trace_wiring, apply automatic layout via apply_layout(mode="${mode}"), and verify 0 regressions via verify_graph.`
+            }
+          }
+        ]
+      };
+    }
+    if (name === 'build_full_solution_app') {
+      const solutionName = args.solutionName || 'VerifiedEnterpriseApp';
+      const brief = args.domainBrief || 'Multi-screen application with shared ViewModel, verified ControlTemplate, and Lean 4 proofs.';
+      return {
+        description: `Build full multi-project LeanUI Solution "${solutionName}"`,
+        messages: [
+          {
+            role: 'user',
+            content: {
+              type: 'text',
+              text: `Build the multi-project LeanUI Solution "${solutionName}" using all LeanUI MCP tools.\n\nBrief:\n${brief}\n\nWorkflow:\n1. Call scaffold_solution(action="create_solution", templateId="mvvm_app", name="${solutionName}").\n2. Add additional projects (scaffold_solution add_project) and screens/ViewModels/ControlTemplates/Proofs (scaffold_solution add_item).\n3. Use select_module + edit_graph_batch + manage_design_system + manage_control_template + manage_lean_proof_nodes to customize each module.\n4. Wire cross-module navigation/event/state_sync links with manage_solution_workflow.\n5. Run analyze_solution_architecture(action="analyze") and verify_solution to guarantee 0 errors and valid reachability.\n6. Run prove_lean on key modules and build_solution_targets(targets=["lean", "html", "tsx", "prototype", "lakefile"]).`
             }
           }
         ]

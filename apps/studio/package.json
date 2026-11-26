@@ -12,6 +12,7 @@
   "devDependencies": {
     "@leanui/lean-server": "*",
     "@leanui/mcp-server": "*",
+    "@leanui/agent-harness": "*",
     "vite": "^6.2.0"
   },
   "scripts": {

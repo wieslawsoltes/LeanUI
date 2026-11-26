@@ -1,0 +1,31 @@
+{
+  "name": "@leanui/agent-harness",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "State-of-the-art Agentic Coding Harness & Agent Client Protocol (ACP v1) Server/Client for LeanUI — Gemini, Codex/OpenAI, Claude (API Key & Subscription CLIs) + Local/Remote ACP",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "leanui-acp": "./dist/acp-stdio.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "start:acp-stdio": "node dist/acp-stdio.js",
+    "start:acp-http": "node dist/http.js"
+  },
+  "dependencies": {
+    "@leanui/core": "*",
+    "@leanui/verifier": "*",
+    "@leanui/codegen": "*",
+    "@leanui/lean-server": "*",
+    "@leanui/mcp-server": "*"
+  }
+}

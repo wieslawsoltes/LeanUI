@@ -17,7 +17,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 28, 'Should expose all 28 MCP tools');
+  assert.equal(toolsRes.result.tools.length, 41, 'Should expose all 41 full-IDE MCP tools');
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'scaffold_solution'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'analyze_solution_architecture'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'prove_lean'));
@@ -29,9 +29,24 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'step_state_machine'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'diff_workspace_graph'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_solution_workflow'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'get_solution_overview'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'set_active_solution'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'select_module'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_solution_items'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'build_solution_targets'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'edit_graph_batch'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_subprogram_or_group'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_design_system'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_control_template'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_lean_proof_nodes'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'run_debugger_session'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'list_ide_capabilities'));
 
   const resList = await mcp.handleRequest({ jsonrpc: '2.0', id: 4, method: 'resources/list' });
+  assert.equal(resList.result.resources.length, 6, 'Should expose 6 MCP resources');
   assert.ok(resList.result.resources.some((r) => r.uri === 'leanui://node-kinds'));
+  assert.ok(resList.result.resources.some((r) => r.uri === 'leanui://solution/active'));
+  assert.ok(resList.result.resources.some((r) => r.uri === 'leanui://solution/architecture'));
 
   const nodeKindsRead = await mcp.handleRequest({
     jsonrpc: '2.0',
@@ -62,7 +77,9 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.equal(queryRes.result.structuredContent.sources[1].fkViolations.length, 0);
 
   const promptsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 6, method: 'prompts/list' });
+  assert.equal(promptsRes.result.prompts.length, 4, 'Should expose 4 MCP prompts');
   assert.ok(promptsRes.result.prompts.some((p) => p.name === 'design_verified_ui'));
+  assert.ok(promptsRes.result.prompts.some((p) => p.name === 'build_full_solution_app'));
 });
 
 test('MCP end-to-end graph construction, wiring, grouped layout, WCAG check, static verify & REAL Lean 4 proof', async () => {
@@ -410,4 +427,178 @@ test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Di
     params: { name: 'analyze_solution_architecture', arguments: { action: 'clusters' } }
   });
   assert.equal(archClusters.result.structuredContent.clusters.length, 3);
+});
+
+test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, design system, control templates, proofs, debugger & multi-target build', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+
+  // 1. Capabilities + Solution overview
+  const caps = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 201,
+    method: 'tools/call',
+    params: { name: 'list_ide_capabilities', arguments: {} }
+  });
+  assert.equal(caps.result.structuredContent.toolCount, 41);
+  assert.equal(caps.result.structuredContent.nodeKindCount, 67);
+
+  // 2. Create fresh MVVM solution, get/set active solution & select module
+  await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 202,
+    method: 'tools/call',
+    params: { name: 'scaffold_solution', arguments: { action: 'create_solution', templateId: 'mvvm_app', name: 'FullIdeTestApp' } }
+  });
+
+  const overview = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 203,
+    method: 'tools/call',
+    params: { name: 'get_solution_overview', arguments: {} }
+  });
+  assert.equal(overview.result.structuredContent.name, 'FullIdeTestApp');
+  const firstModId = overview.result.structuredContent.projects[0].modules[0].id;
+
+  const selRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 204,
+    method: 'tools/call',
+    params: { name: 'select_module', arguments: { moduleId: firstModId } }
+  });
+  assert.equal(selRes.result.structuredContent.selected.moduleId, firstModId);
+
+  // 3. Solution item management (rename solution, duplicate module)
+  const renSln = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 205,
+    method: 'tools/call',
+    params: { name: 'manage_solution_items', arguments: { action: 'rename_solution', name: 'RenamedIdeApp' } }
+  });
+  assert.equal(renSln.result.structuredContent.solutionName, 'RenamedIdeApp');
+
+  const dupMod = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 206,
+    method: 'tools/call',
+    params: { name: 'manage_solution_items', arguments: { action: 'duplicate_module', moduleId: firstModId } }
+  });
+  assert.equal(dupMod.result.structuredContent.duplicated, true);
+
+  // 4. Atomic edit_graph_batch with tempId wiring + layout
+  const batchRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 207,
+    method: 'tools/call',
+    params: {
+      name: 'edit_graph_batch',
+      arguments: {
+        addNodes: [
+          { tempId: 's1', kind: 'state', name: 'batchVal', props: { leanType: 'Nat', initValue: '5' } },
+          { tempId: 'sl1', kind: 'slider', name: 'BatchSlider', props: { label: 'Batch Level', min: 0, max: 50, step: 5 } }
+        ],
+        connect: [{ fromNode: 's1', fromPort: 'val', toNode: 'sl1', toPort: 'value' }],
+        autoLayout: 'grouped'
+      }
+    }
+  });
+  assert.equal(batchRes.result.structuredContent.createdNodeIds.length, 2);
+  assert.equal(batchRes.result.structuredContent.createdEdgeIds.length, 1);
+
+  // 5. SubProgram / Group / Templates tool
+  const tplList = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 208,
+    method: 'tools/call',
+    params: { name: 'manage_subprogram_or_group', arguments: { action: 'list_templates' } }
+  });
+  assert.ok(tplList.result.structuredContent.templates.length >= 4);
+
+  const grpRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 209,
+    method: 'tools/call',
+    params: {
+      name: 'manage_subprogram_or_group',
+      arguments: { action: 'group', nodeIds: batchRes.result.structuredContent.createdNodeIds, name: 'BatchGroup' }
+    }
+  });
+  assert.equal(grpRes.result.structuredContent.grouped, true);
+
+  // 6. Design System + Control Template + Lean Proof Nodes
+  const dsRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 210,
+    method: 'tools/call',
+    params: {
+      name: 'manage_design_system',
+      arguments: { action: 'upsert_style', tokenName: 'AgentDark', bgHex: '#0f172a', fgHex: '#f8fafc', minContrastX10: 45 }
+    }
+  });
+  assert.equal(dsRes.result.structuredContent.passesAA, true);
+  assert.equal(dsRes.result.structuredContent.style.tokenName, 'AgentDark');
+
+  const ctRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 211,
+    method: 'tools/call',
+    params: {
+      name: 'manage_control_template',
+      arguments: { action: 'create', name: 'AgentButton', targetKind: 'button' }
+    }
+  });
+  assert.equal(ctRes.result.structuredContent.created, true);
+
+  const proofNodeRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 212,
+    method: 'tools/call',
+    params: {
+      name: 'manage_lean_proof_nodes',
+      arguments: { kind: 'lean_theorem', name: 'batch_always_true', statement: 'True', tactics: 'trivial' }
+    }
+  });
+  assert.equal(proofNodeRes.result.structuredContent.node.name, 'batch_always_true');
+
+  // 7. Interactive Debugger Session with Node trace test suite export
+  const dbgRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 213,
+    method: 'tools/call',
+    params: {
+      name: 'run_debugger_session',
+      arguments: { preset: 'counter', actions: ['Increment'], watches: ['count'], breakOnViolation: true, exportTestTarget: 'node' }
+    }
+  });
+  assert.equal(dbgRes.result.structuredContent.totalSteps, 1);
+  assert.equal(dbgRes.result.structuredContent.allInvariantsHold, true);
+  assert.ok(String(dbgRes.result.structuredContent.exportedTestCode).includes('node:test'));
+
+  // 8. Build Solution Targets (lean + html + tsx + lakefile)
+  const buildRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 214,
+    method: 'tools/call',
+    params: {
+      name: 'build_solution_targets',
+      arguments: { moduleId: firstModId, targets: ['lean', 'html', 'tsx', 'lakefile'], includeCode: true }
+    }
+  });
+  assert.ok(buildRes.result.structuredContent.fileCount >= 4);
+  const lakeFile = buildRes.result.structuredContent.files.find((f) => f.path === 'lakefile.lean');
+  assert.ok(lakeFile && lakeFile.content.includes('package'));
+
+  // 9. Round-trip get_active_solution -> set_active_solution
+  const activeSln = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 215,
+    method: 'tools/call',
+    params: { name: 'get_active_solution', arguments: {} }
+  });
+  const setRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 216,
+    method: 'tools/call',
+    params: { name: 'set_active_solution', arguments: { solution: activeSln.result.structuredContent.solution } }
+  });
+  assert.equal(setRes.result.structuredContent.updated, true);
 });

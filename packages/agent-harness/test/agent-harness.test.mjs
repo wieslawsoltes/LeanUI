@@ -1,0 +1,361 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import { LeanUIMcpServer } from '@leanui/mcp-server';
+import {
+  ACP_PROTOCOL_VERSION,
+  AcpRemoteHttpClient,
+  AcpStdioClient,
+  AgentHarnessEngine,
+  LeanUIAcpAgent,
+  PROVIDER_CATALOG,
+  detectLocalCodingAgents,
+  startHttpAcpServer
+} from '../dist/index.js';
+
+const LEAN_PROJECT_DIR = resolve(import.meta.dirname, '../../../lean');
+
+function startMockHttpServer(handler) {
+  return new Promise((resolveSrv) => {
+    const srv = createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8');
+        let parsed = null;
+        try {
+          parsed = body ? JSON.parse(body) : null;
+        } catch {
+          parsed = null;
+        }
+        handler(req, res, parsed);
+      });
+    });
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      resolveSrv({
+        server: srv,
+        baseUrl: `http://127.0.0.1:${addr.port}`,
+        close: () => new Promise((r) => srv.close(() => r()))
+      });
+    });
+  });
+}
+
+test('Provider catalog & local CLI agent detector report all 9 providers cleanly', () => {
+  assert.equal(PROVIDER_CATALOG.length, 9);
+  const ids = PROVIDER_CATALOG.map((p) => p.provider);
+  for (const expected of [
+    'leanui_builtin',
+    'gemini',
+    'openai_codex',
+    'claude',
+    'claude_code_sub',
+    'codex_sub',
+    'gemini_cli_sub',
+    'acp_local',
+    'acp_remote'
+  ]) {
+    assert.ok(ids.includes(expected), `Missing provider ${expected}`);
+  }
+
+  const detected = detectLocalCodingAgents();
+  assert.equal(detected.length, 5);
+  assert.ok(detected.some((d) => d.command === 'claude'));
+  assert.ok(detected.some((d) => d.command === 'codex'));
+  assert.ok(detected.some((d) => d.command === 'gemini'));
+});
+
+test('AgentHarnessEngine built-in architect creates Solution, ControlTemplate & verifies + honors read_only and ask permission gates', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+  const engine = new AgentHarnessEngine(mcp);
+
+  // 1. Auto-approve build run
+  const events = [];
+  const res = await engine.run(
+    'Create a new mvvm_app solution named HarnessBuiltApp and add a control template',
+    { provider: 'leanui_builtin', mode: 'builder', permissionMode: 'auto', autoVerify: true },
+    { onEvent: (e) => events.push(e) }
+  );
+  assert.equal(res.stopReason, 'end_turn');
+  assert.equal(res.solutionMutated, true);
+  assert.equal(mcp.getSolution().name, 'HarnessBuiltApp');
+  assert.ok(events.some((e) => e.type === 'plan'));
+  assert.ok(events.some((e) => e.type === 'tool_call'));
+  assert.ok(events.some((e) => e.type === 'workspace_synced'));
+
+  // 2. Read-only mode blocks mutating tools safely
+  const roRes = await engine.run(
+    'Create a new saas_suite solution named ShouldNotMutate',
+    { provider: 'leanui_builtin', mode: 'read_only', permissionMode: 'read_only' }
+  );
+  assert.equal(roRes.stopReason, 'end_turn');
+  assert.equal(mcp.getSolution().name, 'HarnessBuiltApp', 'Read-only policy must prevent solution mutation');
+
+  // 3. Interactive `ask` permission gate denies mutation when callback returns false
+  let askedTools = [];
+  await engine.run(
+    'Create a new saas_suite solution named DeniedApp',
+    { provider: 'leanui_builtin', mode: 'builder', permissionMode: 'ask' },
+    {
+      onPermissionRequest: async (req) => {
+        askedTools.push(req.toolName);
+        return false;
+      }
+    }
+  );
+  assert.ok(askedTools.length >= 1, 'Ask mode must invoke onPermissionRequest for mutating tools');
+  assert.equal(mcp.getSolution().name, 'HarnessBuiltApp', 'Denied tool must not mutate Solution');
+});
+
+test('Token/API-Key Multi-Turn Tool Calling: Gemini API, OpenAI/Codex API & Anthropic Claude API adapters', async () => {
+  // 1. Gemini API mock server (Turn 1: functionCall -> Turn 2: final text)
+  let geminiCalls = 0;
+  const geminiMock = await startMockHttpServer((req, res, body) => {
+    geminiCalls++;
+    assert.ok(req.url.includes(':generateContent'));
+    assert.ok(body.tools?.[0]?.functionDeclarations?.length === 41, 'Gemini must receive all 41 MCP tools');
+    res.setHeader('Content-Type', 'application/json');
+    if (geminiCalls === 1) {
+      res.end(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    functionCall: {
+                      name: 'scaffold_solution',
+                      args: { action: 'create_solution', templateId: 'mvvm_app', name: 'GeminiApiApp' }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        })
+      );
+    } else {
+      res.end(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: 'Created and verified GeminiApiApp.' }] } }]
+        })
+      );
+    }
+  });
+
+  // 2. OpenAI / Codex API mock server
+  let openaiCalls = 0;
+  const openaiMock = await startMockHttpServer((req, res, body) => {
+    openaiCalls++;
+    assert.equal(req.url, '/chat/completions');
+    assert.equal(req.headers.authorization, 'Bearer test-openai-key');
+    assert.equal(body.tools?.length, 41, 'OpenAI/Codex must receive all 41 MCP tools');
+    res.setHeader('Content-Type', 'application/json');
+    if (openaiCalls === 1) {
+      res.end(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                content: null,
+                tool_calls: [
+                  {
+                    id: 'call_codex_1',
+                    type: 'function',
+                    function: {
+                      name: 'scaffold_solution',
+                      arguments: JSON.stringify({ action: 'create_solution', templateId: 'mvvm_app', name: 'CodexApiApp' })
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        })
+      );
+    } else {
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'Created CodexApiApp cleanly.' } }] }));
+    }
+  });
+
+  // 3. Anthropic Claude API mock server
+  let claudeCalls = 0;
+  const claudeMock = await startMockHttpServer((req, res, body) => {
+    claudeCalls++;
+    assert.equal(req.url, '/messages');
+    assert.equal(req.headers['x-api-key'], 'test-claude-key');
+    assert.equal(body.tools?.length, 41, 'Claude must receive all 41 MCP tools');
+    res.setHeader('Content-Type', 'application/json');
+    if (claudeCalls === 1) {
+      res.end(
+        JSON.stringify({
+          content: [
+            {
+              type: 'tool_use',
+              id: 'toolu_claude_1',
+              name: 'scaffold_solution',
+              input: { action: 'create_solution', templateId: 'mvvm_app', name: 'ClaudeApiApp' }
+            }
+          ]
+        })
+      );
+    } else {
+      res.end(JSON.stringify({ content: [{ type: 'text', text: 'Created ClaudeApiApp cleanly.' }] }));
+    }
+  });
+
+  try {
+    const mcpGem = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+    const gemRes = await new AgentHarnessEngine(mcpGem).run('Build GeminiApiApp', {
+      provider: 'gemini',
+      model: 'gemini-2.5-pro',
+      apiKey: 'test-gemini-key',
+      baseUrl: geminiMock.baseUrl
+    });
+    assert.equal(gemRes.stopReason, 'end_turn');
+    assert.equal(mcpGem.getSolution().name, 'GeminiApiApp');
+    assert.equal(geminiCalls, 2);
+
+    const mcpOai = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+    const oaiRes = await new AgentHarnessEngine(mcpOai).run('Build CodexApiApp', {
+      provider: 'openai_codex',
+      model: 'gpt-5-codex',
+      apiKey: 'test-openai-key',
+      baseUrl: openaiMock.baseUrl
+    });
+    assert.equal(oaiRes.stopReason, 'end_turn');
+    assert.equal(mcpOai.getSolution().name, 'CodexApiApp');
+    assert.equal(openaiCalls, 2);
+
+    const mcpCla = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+    const claRes = await new AgentHarnessEngine(mcpCla).run('Build ClaudeApiApp', {
+      provider: 'claude',
+      model: 'claude-sonnet-4-5',
+      apiKey: 'test-claude-key',
+      baseUrl: claudeMock.baseUrl
+    });
+    assert.equal(claRes.stopReason, 'end_turn');
+    assert.equal(mcpCla.getSolution().name, 'ClaudeApiApp');
+    assert.equal(claudeCalls, 2);
+  } finally {
+    await Promise.all([geminiMock.close(), openaiMock.close(), claudeMock.close()]);
+  }
+});
+
+test('ACP v1 Local STDIO Server & AcpStdioClient full handshake, session/new & streaming session/prompt', async () => {
+  const acpStdioBin = resolve(import.meta.dirname, '../dist/acp-stdio.js');
+  const updates = [];
+  const client = new AcpStdioClient({ onUpdate: (u) => updates.push(u) });
+
+  try {
+    client.start(process.execPath, [acpStdioBin, '--lean-project', LEAN_PROJECT_DIR], { cwd: process.cwd() });
+    const init = await client.initialize();
+    assert.equal(init.protocolVersion, ACP_PROTOCOL_VERSION);
+    assert.equal(init.agentInfo.name, '@leanui/acp-agent');
+
+    const sess = await client.newSession(process.cwd(), []);
+    assert.ok(sess.sessionId.startsWith('acp_sess_'));
+    assert.ok(sess.modes.availableModes.length >= 3);
+
+    await client.request('session/set_mode', { sessionId: sess.sessionId, modeId: 'builder' });
+    const promptRes = await client.prompt(
+      sess.sessionId,
+      'Create a new mvvm_app solution named AcpStdioApp and verify'
+    );
+    assert.equal(promptRes.stopReason, 'end_turn');
+    assert.ok(updates.some((u) => u.params?.update?.sessionUpdate === 'plan'));
+    assert.ok(updates.some((u) => u.params?.update?.sessionUpdate === 'tool_call'));
+    assert.ok(updates.some((u) => u.params?.update?.sessionUpdate === 'agent_message_chunk'));
+  } finally {
+    client.close();
+  }
+});
+
+test('ACP v1 Remote HTTP Server + Bearer Auth + AcpRemoteHttpClient + SSE /agent/run', async () => {
+  const secret = 'leanui-acp-test-secret';
+  const server = startHttpAcpServer(0, {
+    leanProjectDir: LEAN_PROJECT_DIR,
+    remoteBearerToken: secret
+  });
+  await new Promise((r) => (server.listening ? r() : server.once('listening', r)));
+  const port = server.address().port;
+  const acpUrl = `http://127.0.0.1:${port}/acp`;
+  const agentUrl = `http://127.0.0.1:${port}/agent`;
+
+  try {
+    // 1. Unauthorized remote ACP call must return HTTP 401
+    const unauth = await fetch(acpUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: 1 } })
+    });
+    assert.equal(unauth.status, 401);
+
+    // 2. Authorized AcpRemoteHttpClient round-trip
+    const updates = [];
+    const client = new AcpRemoteHttpClient(acpUrl, {
+      bearerToken: secret,
+      callbacks: { onUpdate: (u) => updates.push(u) }
+    });
+    const init = await client.initialize();
+    assert.equal(init.protocolVersion, ACP_PROTOCOL_VERSION);
+
+    const sess = await client.newSession(process.cwd(), []);
+    const turn = await client.prompt(sess.sessionId, 'Inspect the active solution overview and verify');
+    assert.equal(turn.stopReason, 'end_turn');
+
+    // 3. GET /agent/info reports 41 tools, 9 providers, 5 detected local agents
+    const infoRes = await fetch(`${agentUrl}/info`);
+    assert.equal(infoRes.status, 200);
+    const info = await infoRes.json();
+    assert.equal(info.acpProtocolVersion, ACP_PROTOCOL_VERSION);
+    assert.equal(info.mcpToolCount, 41);
+    assert.equal(info.providers.length, 9);
+    assert.equal(info.detectedAgents.length, 5);
+
+    // 4. POST /agent/run streams SSE events cleanly
+    const sseRes = await fetch(`${agentUrl}/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt: 'Inspect the active solution overview and verify',
+        config: { provider: 'leanui_builtin', mode: 'verifier' }
+      })
+    });
+    assert.equal(sseRes.status, 200);
+    const sseText = await sseRes.text();
+    assert.ok(sseText.includes('"type":"run_started"'));
+    assert.ok(sseText.includes('"type":"completed"'));
+  } finally {
+    await new Promise((r) => server.close(() => r()));
+  }
+});
+
+test('LeanUIAcpAgent in-process session/load & session/set_model', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+  const agent = new LeanUIAcpAgent({ mcpServer: mcp });
+  const init = await agent.handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: 1 } });
+  assert.equal(init.result.protocolVersion, 1);
+
+  const created = await agent.handleRequest({ jsonrpc: '2.0', id: 2, method: 'session/new', params: { cwd: process.cwd() } });
+  const sid = created.result.sessionId;
+
+  const setModel = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'session/set_model',
+    params: { sessionId: sid, modelId: 'gemini:gemini-2.5-pro' }
+  });
+  assert.equal(setModel.result.currentModelId, 'gemini:gemini-2.5-pro');
+
+  const loaded = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 4,
+    method: 'session/load',
+    params: { sessionId: sid }
+  });
+  assert.equal(loaded.result.sessionId, sid);
+});

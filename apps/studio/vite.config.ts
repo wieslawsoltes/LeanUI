@@ -2,10 +2,12 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { leanVerifierVitePlugin } from '@leanui/lean-server';
-import { leanMcpVitePlugin } from '@leanui/mcp-server';
+import { LeanUIMcpServer, leanMcpVitePlugin } from '@leanui/mcp-server';
+import { leanAgentAcpVitePlugin } from '@leanui/agent-harness';
 
 const leanProjectDir = resolve(import.meta.dirname, '../../lean');
 const publicDir = resolve(import.meta.dirname, 'public');
+const sharedMcpServer = new LeanUIMcpServer({ leanProjectDir });
 
 const coiHeaders = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -51,7 +53,12 @@ export default defineConfig({
   plugins: [
     leanWasmMissingFileGuard(),
     leanVerifierVitePlugin({ leanProjectDir }),
-    leanMcpVitePlugin({ leanProjectDir })
+    leanMcpVitePlugin({ leanProjectDir, serverInstance: sharedMcpServer }),
+    leanAgentAcpVitePlugin({
+      leanProjectDir,
+      mcpServer: sharedMcpServer,
+      mcpEndpointUrl: 'http://localhost:5173/mcp'
+    })
   ],
   server: {
     port: 5173,

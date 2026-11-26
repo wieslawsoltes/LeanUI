@@ -8,13 +8,15 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=@leanui/core && npm run build --workspace=@leanui/verifier && npm run build --workspace=@leanui/codegen && npm run build --workspace=@leanui/lean-wasm && npm run build --workspace=@leanui/lean-server && npm run build --workspace=@leanui/mcp-server && npm run build --workspace=@leanui/cli && npm run build --workspace=@leanui/studio",
-    "test": "npm run test --workspace=@leanui/core && npm run test --workspace=@leanui/verifier && npm run test --workspace=@leanui/codegen && npm run test --workspace=@leanui/lean-server && npm run test --workspace=@leanui/mcp-server && npm run test --workspace=@leanui/cli",
-    "typecheck": "npm run typecheck --workspace=@leanui/core && npm run typecheck --workspace=@leanui/verifier && npm run typecheck --workspace=@leanui/codegen && npm run typecheck --workspace=@leanui/lean-wasm && npm run typecheck --workspace=@leanui/lean-server && npm run typecheck --workspace=@leanui/mcp-server && npm run typecheck --workspace=@leanui/cli && npm run typecheck --workspace=@leanui/studio",
+    "build": "npm run build --workspace=@leanui/core && npm run build --workspace=@leanui/verifier && npm run build --workspace=@leanui/codegen && npm run build --workspace=@leanui/lean-wasm && npm run build --workspace=@leanui/lean-server && npm run build --workspace=@leanui/mcp-server && npm run build --workspace=@leanui/agent-harness && npm run build --workspace=@leanui/cli && npm run build --workspace=@leanui/studio",
+    "test": "npm run test --workspace=@leanui/core && npm run test --workspace=@leanui/verifier && npm run test --workspace=@leanui/codegen && npm run test --workspace=@leanui/lean-server && npm run test --workspace=@leanui/mcp-server && npm run test --workspace=@leanui/agent-harness && npm run test --workspace=@leanui/cli",
+    "typecheck": "npm run typecheck --workspace=@leanui/core && npm run typecheck --workspace=@leanui/verifier && npm run typecheck --workspace=@leanui/codegen && npm run typecheck --workspace=@leanui/lean-wasm && npm run typecheck --workspace=@leanui/lean-server && npm run typecheck --workspace=@leanui/mcp-server && npm run typecheck --workspace=@leanui/agent-harness && npm run typecheck --workspace=@leanui/cli && npm run typecheck --workspace=@leanui/studio",
     "dev": "npm run dev --workspace=@leanui/studio",
     "preview": "npm run preview --workspace=@leanui/studio",
     "mcp:stdio": "node packages/mcp-server/dist/stdio.js --lean-project lean",
     "mcp:http": "node packages/mcp-server/dist/http.js --lean-project lean --port 4178",
+    "acp:stdio": "node packages/agent-harness/dist/acp-stdio.js --lean-project lean",
+    "acp:http": "node packages/agent-harness/dist/http.js --lean-project lean --port 4179",
     "fetch:lean-wasm": "node packages/lean-wasm/bin/fetch-assets.mjs apps/studio/public --only wasm",
     "generate:examples": "node packages/cli/dist/index.js --all --lean-dir lean/Examples --html-dir examples --tsx-dir examples/react",
     "verify:lean": "node packages/cli/dist/index.js --verify-lean --lean-project lean",

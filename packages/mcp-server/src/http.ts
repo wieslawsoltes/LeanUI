@@ -5,6 +5,8 @@ import { LEANUI_MCP_PROMPTS, LEANUI_MCP_RESOURCES, LEANUI_MCP_TOOLS, LeanUIMcpSe
 export interface LeanMcpHttpOptions {
   leanProjectDir?: string;
   mcpPath?: string;
+  /** Optional shared LeanUIMcpServer instance (so /mcp, /acp and /agent share live state!). */
+  serverInstance?: LeanUIMcpServer;
 }
 
 function readJsonBody(req: IncomingMessage): Promise<string> {
@@ -30,9 +32,9 @@ function sendJson(res: ServerResponse, statusCode: number, body: unknown): void 
  */
 export function createMcpHttpMiddleware(options: LeanMcpHttpOptions = {}) {
   const mcpPath = options.mcpPath ?? '/mcp';
-  const server = new LeanUIMcpServer({ leanProjectDir: options.leanProjectDir });
+  const server = options.serverInstance ?? new LeanUIMcpServer({ leanProjectDir: options.leanProjectDir });
 
-  return async function mcpMiddleware(
+  const middleware = async function mcpMiddleware(
     req: IncomingMessage,
     res: ServerResponse,
     next?: () => void
@@ -59,7 +61,9 @@ export function createMcpHttpMiddleware(options: LeanMcpHttpOptions = {}) {
         resourceCount: LEANUI_MCP_RESOURCES.length,
         promptCount: LEANUI_MCP_PROMPTS.length,
         activeGraphTitle: server.getGraph().title,
-        activeNodeCount: server.getGraph().nodes.length
+        activeNodeCount: server.getGraph().nodes.length,
+        activeSolutionName: server.getSolution().name,
+        activeSolutionModules: server.getSolution().projects.reduce((s, p) => s + p.modules.length, 0)
       });
       return;
     }
@@ -88,6 +92,9 @@ export function createMcpHttpMiddleware(options: LeanMcpHttpOptions = {}) {
 
     sendJson(res, 405, { error: 'Method not allowed' });
   };
+
+  (middleware as unknown as { mcpServer: LeanUIMcpServer }).mcpServer = server;
+  return middleware as typeof middleware & { mcpServer: LeanUIMcpServer };
 }
 
 /** Vite plugin mounting the live Streamable HTTP MCP server at `/mcp` inside LeanUI Studio. */

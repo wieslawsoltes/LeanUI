@@ -20,7 +20,8 @@ LeanUI/
 │   ├── codegen/                 # @leanui/codegen — Multi-target emitters: Lean 4 (.lean), Standalone HTML (.html), Connected Prototype (.html), React (.tsx), Trace Test Suites, Lakefile
 │   ├── lean-wasm/               # @leanui/lean-wasm — Real Lean 4 WebAssembly kernel running 100% client-side in a Web Worker
 │   ├── lean-server/             # @leanui/lean-server — Optional local native Lean 4 bridge (`lake env lean --json`)
-│   ├── mcp-server/              # @leanui/mcp-server — MCP 2025-03-26 server (STDIO + Streamable HTTP, 28 tools, 67-node catalog, 8 resources, 3 prompts)
+│   ├── mcp-server/              # @leanui/mcp-server — Full-IDE MCP 2025-03-26 server (STDIO + Streamable HTTP, 41 tools, 67-node catalog, 6 resources, 4 templates, 4 prompts)
+│   ├── agent-harness/           # @leanui/agent-harness — Coding Agent Harness (Gemini/Codex/Claude API + Claude Code/Codex/Gemini Sub CLIs + Offline Architect) & ACP v1 Server/Client (Local STDIO & Remote HTTP+Bearer)
 │   └── cli/                     # @leanui/cli — CLI compiler & formal verifier (`--preset`, `--all`, `--new-solution`, `--solution`, `--prototype`, `--watch`, `--format json`, `--verify-lean`)
 ├── lean/                        # Real Lean 4.14.0 Lake project (core library, verified examples, Lean-native HTML/JS compiler)
 └── examples/                    # Generated standalone HTML, React TSX, and Lean-compiled HTML apps
@@ -37,18 +38,22 @@ npm install
 # Fetch Lean 4 WASM Init assets (~47.7 MiB compressed, gitignored) for client-side browser proofs
 npm run fetch:lean-wasm
 
-# Build all 8 workspace packages & LeanUI Studio
+# Build all 9 workspace packages & LeanUI Studio
 npm run build
 
-# Run all 58 unit, CLI, real Lean 4 compiler & MCP integration tests
+# Run all unit, CLI, real Lean 4 compiler, 41-tool MCP & Agent Harness / ACP v1 tests
 npm test
 
-# Start LeanUI Studio (http://localhost:5173) — Browser Lean 4 WASM + Native Lean 4 + live /mcp endpoint
+# Start LeanUI Studio (http://localhost:5173) — Browser Lean 4 WASM + Native Lean 4 + live /mcp, /acp & /agent endpoints
 npm run dev
 
 # Optional: Run MCP server over STDIO or Standalone HTTP (:4178)
 npm run mcp:stdio
 npm run mcp:http
+
+# Optional: Run ACP v1 Coding Agent Server over STDIO or Remote HTTP+Bearer (:4179)
+npm run acp:stdio
+npm run acp:http
 
 # Optional: Verify all presets with native Lean 4 and regenerate examples
 npm run generate:examples
@@ -69,7 +74,7 @@ npm run codegen:lean
 | **04** | [`docs/04-multi-view-stages-and-prototype.md`](./docs/04-multi-view-stages-and-prototype.md) | Simultaneous Multi-View & ViewModel Board, Interactive Prototype Runner, Stage Lanes & 1,000+ module Solutions |
 | **05** | [`docs/05-debugger-timeline-and-ui-inspector.md`](./docs/05-debugger-timeline-and-ui-inspector.md) | Time-travel Timeline, Breakpoints, Execution Path tracing, Watches, Source Maps & Live UI Element Picker |
 | **06** | [`docs/06-docking-ide-and-themes.md`](./docs/06-docking-ide-and-themes.md) | 12 dockable panels, 60fps pointer drag, live previews, 5-way compass, minimizable minimap, industrial Light/Dark themes & shortcuts |
-| **07** | [`docs/07-codegen-cli-and-mcp.md`](./docs/07-codegen-cli-and-mcp.md) | Code generation, `@leanui/cli` (`--solution`, `--prototype`, `--watch`, `--format json`), Lean-native compiler & full `@leanui/mcp-server` reference (26 tools, 67 node kinds) |
+| **07** | [`docs/07-codegen-cli-and-mcp.md`](./docs/07-codegen-cli-and-mcp.md) | Code generation, `@leanui/cli`, full-IDE `@leanui/mcp-server` (**41 tools**, 67 node kinds), `@leanui/agent-harness` (Gemini/Codex/Claude API + Subscription CLIs) & **ACP v1** (Local STDIO & Remote HTTP+Bearer) |
 | **08** | [`docs/08-control-templates-and-visual-verification.md`](./docs/08-control-templates-and-visual-verification.md) | Visual walkthrough of Control Template verification (`TPL001`–`TPL005` & Lean 4 `control_templates_valid`), 8 configurable root containers, nesting all 36 main-scene UI controls inside templates, editable Built-In Templates & showcase samples |
 
 ---
@@ -101,7 +106,7 @@ npm run codegen:lean
 | **Debugging** | Live UI Element Inspector (`⌖ Inspect` / `Alt+Click`) | ✅ Implemented | Pick any rendered Live Preview DOM element to select & trace its View node, connected State/Action nodes, and generated code lines — and highlight bound DOM elements when selecting any node. | [Ch. 05](./docs/05-debugger-timeline-and-ui-inspector.md) |
 | **Docking IDE** | State-of-the-Art Pointer Docking (12 Panels) + `Panels ▾` Menu & Code-Split Bundles | ✅ Implemented | All 12 panels dockable across 4 zones (`Left`, `Right`, `Bottom`, `Center Split`) + Floating Windows; topbar **`Panels ▾`** quick-focus/restore menu; vertical/horizontal split panes; 60fps pointer drag ghost, geometric drop preview, 5-way dock compass, 4 layout presets, **Local Git Folder Sync** (File System Access API), **Visual Graph Diff & Proof Regression Viewer**, and Vite `manualChunks` code-splitting (<300 kB per chunk). | [Ch. 06](./docs/06-docking-ide-and-themes.md) |
 | **UI/UX & Themes** | Industrial Neutral Gray Light / Dark / System, **WCAG AAA High-Contrast & Density Presets** | ✅ Implemented | Achromatic graphite dark, drafting-paper light, **High-Contrast WCAG AAA (`AAA`)**, and **`Compact / Normal / Touch` density presets**, `light-dark()` + media fallback, FOUC-free boot script, cross-tab sync, **responsive `Desk | Tab | Mob` Preview viewport switcher** with `grid`/`container`/`split_view` breakpoints, and matte 3px-stripe node cards. | [Ch. 06](./docs/06-docking-ide-and-themes.md) |
-| **CodeGen, CLI & MCP** | Multi-Target CodeGen, Pure Lean-Native 37-Widget Compiler, CLI & MCP Server (`2025-03-26`) | ✅ Implemented | Generates `.lean` (with `customImports`), `.html`, connected multi-screen prototype `.html`, `.tsx`, Node/Playwright trace test suites, `lakefile.lean`; pure Lean 4 `LeanUI/CodeGen.lean` emitting interactive HTML/JS across all 37 `VNode` constructors; `@leanui/cli` (`--all`, `--preset`, `--input`, `--new-solution`, `--solution`, `--default-solution`, `--prototype`, `--watch`, `--format json`, `--verify-lean`); full `@leanui/mcp-server` (STDIO + HTTP + Vite `/mcp`, **28 tools**, **67-node catalog**, 4 resources, 4 templates, 3 prompts, and `🔌 MCP` IDE panel). | [Ch. 07](./docs/07-codegen-cli-and-mcp.md) |
+| **CodeGen, CLI, MCP & Agent/ACP** | Multi-Target CodeGen, Pure Lean-Native Compiler, CLI, **41-Tool Full-IDE MCP (`2025-03-26`)**, **Agentic Harness (API + Subscription)** & **ACP v1 (Local & Remote)** | ✅ Implemented | Generates `.lean`, `.html`, connected prototype `.html`, `.tsx`, Node/Playwright trace tests, `lakefile.lean`; pure Lean 4 `LeanUI/CodeGen.lean`; `@leanui/cli`; `@leanui/mcp-server` (**41 tools**, 6 resources, 4 templates, 4 prompts covering full Solution CRUD, batch edits, templates, design system, Lean proof nodes, debugger & multi-target build); `@leanui/agent-harness` supporting **Gemini / OpenAI Codex / Claude API** tool calling, **Claude Code / Codex / Gemini Subscription CLIs**, offline Architect, `auto\|ask\|read_only` permission gates, and full **ACP v1 Server & Client** over Local STDIO & Remote HTTP+Bearer, all unified in Studio's 3-tab **`🤖 Agent & MCP`** Mission Control. | [Ch. 07](./docs/07-codegen-cli-and-mcp.md) |
 
 ---
 
@@ -115,7 +120,7 @@ The table below transparently tracks every requested capability that is **partia
 | **Lean 4 Proofs & WASM** | Arbitrary user `proof_rule` auto-proof synthesis | 🟡 Partial | Linear inequalities, boolean guards, and bounded properties auto-prove cleanly in Lean 4. | Arbitrary complex/nonlinear/existential user-authored proof rules may not close automatically with `omega`/`simp` and require manual Lean tactic refinement after export. |
 | **Large-Scale Solutions** | Joint multi-file Lean 4 `import` proof composition across projects | 🟡 Partial | Static `verifySolution` validates cross-module `module_ref` contracts incrementally; `lakefile.lean` export, Local Git Folder Sync, and `lean_theorem.customImports` are supported. | Compiling and mechanically proving cross-module `state_sync` / `event` theorems across multiple generated `.lean` files in a single Lean 4 build is not yet automated. |
 | **Data Sources & Databases** | Native binary `.accdb` / direct TCP Postgres/MySQL/SQLite wire drivers | 🟡 Partial | Supports live HTTP REST/GraphQL/Hacker News, live Firebase RTDB/Firestore REST + multi-tab `BroadcastChannel` realtime emulator, browser-persisted MS Access/SQL tables (Autonumber PK, FK integrity, inline Auto-Form, `INNER`/`LEFT JOIN` queries, aggregates), and Local CSV/TSV/JSON/NDJSON upload & export. | Direct TCP/binary database drivers (PostgreSQL/MySQL wire protocol, native Microsoft `.accdb` binary files) and OAuth2 token refresh flows require a backend proxy or REST/GraphQL gateway when running inside a browser sandbox. |
-| **MCP Support** | Full MCP 2025-03-26 Automation (ControlTemplates, Workflows, Runtime Trace, FSM & Diff) | ✅ Implemented | All 26 MCP tools cover all 13 presets, 67-node CRUD, ControlTemplates (`inspect_control_template`, `set_template_root_container`), Runtime Trace & FSM stepping (`run_runtime_trace`, `step_state_machine`), Graph Diff (`diff_workspace_graph`), Solution Workflows & Prototype export (`manage_solution_workflow`), Data Sources & Queries, layout, wire trace, WCAG check, static verify, real Lean 4 proof, and codegen over STDIO & HTTP (`/mcp` HTTP is naturally unavailable on static GitHub Pages). | [Ch. 07](./docs/07-codegen-cli-and-mcp.md) |
+| **MCP, Agents & ACP v1** | Full-IDE 41-Tool MCP + API/Subscription Agent Harness + Local/Remote ACP v1 | ✅ Implemented | All 41 MCP tools cover full multi-project Solution CRUD & multi-target builds, atomic batch graph edits, subprograms/groups/templates, design system, ControlTemplates, Lean 4 proof nodes, interactive Debugger sessions, App Flow analysis, Data Sources, real Lean 4 proofs, and live Solution Push/Pull; `@leanui/agent-harness` integrates Gemini/Codex/Claude APIs, Claude Code/Codex/Gemini subscription CLIs, and Local STDIO + Remote HTTP+Bearer ACP v1 (`/mcp`, `/acp`, `/agent` HTTP endpoints require a local/remote Node host and are unavailable on static GitHub Pages). | [Ch. 07](./docs/07-codegen-cli-and-mcp.md) |
 | **Docking System** | Recursive N-level binary tree splits & OS multi-monitor pop-outs | 🟡 Partial | All 12 panels support 4 dock zones, 2-pane resizable splits per zone, Center Split beside Canvas, 60fps pointer drag with ghost/preview/compass, tab reordering, context menu, topbar `Panels ▾` quick-focus/reset menu, and in-viewport Floating Windows. | Arbitrary 3+ nested sub-splits inside a single dock zone (recursive BSP tree) and native OS multi-monitor pop-out windows (`window.open`) are not yet implemented. |
 | **Mobile & Touch UX** | Adaptive Responsive Layout (Laptop / Tablet / Mobile) | ✅ Implemented | `100dvh` dynamic viewport, safe-area insets (`env(safe-area-inset-*)`), balanced `901–1180px` tablet 3-column band, container-query dock adaptation, single-row mobile topbar with `⋯` Tools overflow menu & viewport-clamped menus, 6-tab mobile bottom nav (`Sln`, `Add`, `Graph`, `Edit`, `Live`, `Proofs`), auto-collapsed console, full-bleed mobile dialog sheets, stacked Prototype rail, and 44px coarse-pointer touch targets. | [Ch. 06](./docs/06-docking-ide-and-themes.md) |
 | **Themes & Accessibility** | WCAG AAA High-Contrast & Density Presets | ✅ Implemented | Industrial Light, Dark, System, **WCAG AAA High-Contrast (`AAA`)**, and **`Compact / Normal / Touch` density presets** with FOUC prevention, cross-tab sync, and responsive `Desk \| Tab \| Mob` Preview switcher. | [Ch. 06](./docs/06-docking-ide-and-themes.md) |

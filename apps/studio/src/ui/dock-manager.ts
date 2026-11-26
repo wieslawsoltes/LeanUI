@@ -63,7 +63,7 @@ const PANEL_META: Record<DockPanelId, { label: string; short: string; icon: stri
   html: { label: 'HTML', short: 'HTML', icon: '◇', elId: 'panel-html' },
   tsx: { label: 'React', short: 'TSX', icon: '⚛', elId: 'panel-tsx' },
   console: { label: 'Console', short: 'Log', icon: '▤', elId: 'panel-console' },
-  mcp: { label: 'MCP', short: 'MCP', icon: '🔌', elId: 'panel-mcp' }
+  mcp: { label: 'Agent & MCP', short: 'AI/MCP', icon: '🤖', elId: 'panel-mcp' }
 };
 
 const ZONE_LABELS: Record<DockZoneId, string> = {
