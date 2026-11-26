@@ -168,11 +168,15 @@ LeanUI ships a full **MCP (`2025-03-26`) server** with **full IDE parity** enabl
 | **ACP v1 (Local & Remote)** | `acp_local` | STDIO Subprocess (`AcpStdioClient`) | Speaks strict line-delimited JSON-RPC 2.0 ACP v1 over stdin/stdout to any local ACP coding agent (`leanui`, `gemini`, `opencode acp`, `goose acp`, `claude-code-acp`). |
 | | `acp_remote` | HTTP + Bearer (`AcpRemoteHttpClient`) | Connects over ACP v1 JSON-RPC HTTP with optional `Authorization: Bearer <token>` to any remote ACP coding agent harness. |
 
-### Harness Architecture & Safety Controls
+### Harness Architecture, Reasoning & Safety Controls
 
 - **Plan → Tool Loop → Auto-Verify → Optional Real Lean 4 Prove**: Streams live SSE events (`run_started`, `plan`, `thought`, `tool_call`, `tool_result`, `permission_request`, `message_delta`, `workspace_synced`, `completed`) to Studio's **`🤖 Agent & MCP`** panel.
-- **4 Agent Modes**: `builder` (full Solution & Graph authoring), `architect` (macro Views/ViewModels & App Flow), `verifier` (formal proofs & audits), `read_only` (inspection only).
-- **3 Permission Gates**: `auto` (auto-approve), `ask` (pauses before every mutating tool and shows interactive **`✓ Allow` / `✕ Deny`** buttons in Studio), and `read_only` (blocks all mutating tools).
+- **Full Model Catalog & Reasoning Effort (`off` | `minimal` | `low` | `medium` | `high` | `max`)**:
+  - Dynamically selects any model across Gemini (`gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-3-pro-preview`), OpenAI/Codex (`gpt-5-codex`, `gpt-5`, `o3`, `o4-mini`, `gpt-4.1`), Claude (`claude-opus-4-1`, `claude-sonnet-4-5`, `claude-3-7-sonnet-latest`), Subscription CLIs, Built-In, and ACP `session/set_model`.
+  - Wires reasoning effort directly to each provider: Gemini `thinkingConfig.thinkingBudget`, OpenAI/Codex `reasoning_effort`, Claude Extended `thinking.budget_tokens`, Codex CLI `model_reasoning_effort`, and ACP `session/set_config_option("reasoning_effort", ...)`.
+- **All 7 Agent Modes (`session/set_mode`)**: `full` (**Full Autonomous**), `builder`, `architect`, `plan` (**Plan Only**), `verifier`, `debug`, and `read_only`.
+- **All 6 Approval Policies (`approval_policy`)**: `full_auto` (Unrestricted), `auto` (Safe Edits), `ask_destructive` (Confirm Deletes/Overwrites), `ask` (Confirm Every Write with **Allow Once** / **Allow Session** / **Deny**), `plan_only`, and `read_only`.
+- **Live ACP v1 Session Configurator**: `session/new` returns full `modes`, `models`, and `configOptions`; `session/set_config_option` live-updates `model`, `mode`, `reasoning_effort`, `approval_policy`, `auto_prove_lean`, and `max_turns` over Local STDIO and Remote HTTP.
 - **Live Auto-Sync**: Automatically pushes Studio's active Solution before a run and pulls mutated Solutions straight back into Studio's Solution Explorer & Canvas.
 
 ### Running LeanUI as an ACP v1 Agent Server (Local STDIO or Remote HTTP)

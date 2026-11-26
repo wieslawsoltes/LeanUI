@@ -2,13 +2,21 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { resolve } from 'node:path';
 import { LEANUI_MCP_TOOLS, LeanUIMcpServer } from '@leanui/mcp-server';
 import { AcpRemoteHttpClient, AcpStdioClient } from './acp-client.js';
-import { LeanUIAcpAgent } from './acp-server.js';
+import {
+  ACP_APPROVAL_OPTIONS,
+  ACP_AVAILABLE_MODES,
+  ACP_REASONING_OPTIONS,
+  getAllAcpModels,
+  LeanUIAcpAgent
+} from './acp-server.js';
 import { AgentHarnessEngine } from './harness.js';
 import { detectLocalCodingAgents, PROVIDER_CATALOG } from './providers.js';
 import {
   ACP_PROTOCOL_VERSION,
   type AcpJsonRpcRequest,
+  type AgentApprovalDecision,
   type AgentHarnessEvent,
+  type AgentMode,
   type AgentRunConfig
 } from './types.js';
 
@@ -47,7 +55,7 @@ function writeSseEvent(res: ServerResponse, event: AgentHarnessEvent): void {
 /**
  * Unified HTTP + SSE middleware exposing BOTH:
  * - Official Remote ACP v1 Server (`POST /acp`, `GET /acp/info`)
- * - Studio Agentic Harness API (`GET /agent/info`, `POST /agent/run` SSE stream, `POST /agent/permission`, `POST /agent/cancel`, `POST /agent/acp-handshake`)
+ * - Studio Agentic Harness API (`GET /agent/info`, `POST /agent/run` SSE stream, `POST /agent/permission`, `POST /agent/cancel`, `POST /agent/acp-handshake`, `POST /agent/acp-config`)
  */
 export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = {}) {
   const acpPath = options.acpPath ?? '/acp';
@@ -56,7 +64,7 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
   const acpAgent = new LeanUIAcpAgent({ mcpServer });
   const engine = new AgentHarnessEngine(mcpServer);
 
-  const pendingPermissions = new Map<string, (approved: boolean) => void>();
+  const pendingPermissions = new Map<string, (decision: AgentApprovalDecision) => void>();
   const activeRuns = new Map<string, AbortController>();
 
   return async function agentAcpMiddleware(
@@ -71,7 +79,8 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
       url === `${agentPath}/run` ||
       url === `${agentPath}/permission` ||
       url === `${agentPath}/cancel` ||
-      url === `${agentPath}/acp-handshake`;
+      url === `${agentPath}/acp-handshake` ||
+      url === `${agentPath}/acp-config`;
 
     if (!isAcp && !isAgent) {
       if (next) next();
@@ -101,6 +110,10 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
         endpoint: acpPath,
         transports: ['stdio', 'http'],
         mcpToolCount: LEANUI_MCP_TOOLS.length,
+        availableModes: ACP_AVAILABLE_MODES,
+        availableModels: getAllAcpModels(),
+        reasoningOptions: ACP_REASONING_OPTIONS,
+        approvalOptions: ACP_APPROVAL_OPTIONS,
         activeSessions: acpAgent.listSessions(),
         authRequired: Boolean(expectedToken)
       });
@@ -128,7 +141,7 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
       return;
     }
 
-    // 2. Agent Harness Info (providers + detected local subscription CLIs + ACP status)
+    // 2. Agent Harness Info (providers + detected local subscription CLIs + full ACP model/mode/reasoning/approval catalog)
     if (url === `${agentPath}/info` && req.method === 'GET') {
       const sln = mcpServer.getSolution();
       sendJson(res, 200, {
@@ -137,6 +150,10 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
         mcpToolCount: LEANUI_MCP_TOOLS.length,
         providers: PROVIDER_CATALOG,
         detectedAgents: detectLocalCodingAgents(),
+        acpModes: ACP_AVAILABLE_MODES,
+        acpModels: getAllAcpModels(),
+        acpReasoningOptions: ACP_REASONING_OPTIONS,
+        acpApprovalOptions: ACP_APPROVAL_OPTIONS,
         activeSolutionName: sln.name,
         activeGraphTitle: mcpServer.getGraph().title
       });
@@ -146,12 +163,22 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
     // 3. Interactive Permission Resolution (`POST /agent/permission`)
     if (url === `${agentPath}/permission` && req.method === 'POST') {
       try {
-        const body = JSON.parse(await readJsonBody(req)) as { requestId?: string; approved?: boolean };
+        const body = JSON.parse(await readJsonBody(req)) as {
+          requestId?: string;
+          approved?: boolean;
+          decision?: AgentApprovalDecision;
+        };
         const resolver = body.requestId ? pendingPermissions.get(body.requestId) : undefined;
         if (resolver) {
           pendingPermissions.delete(body.requestId!);
-          resolver(Boolean(body.approved));
-          sendJson(res, 200, { ok: true, requestId: body.requestId, approved: Boolean(body.approved) });
+          const decision: AgentApprovalDecision =
+            body.decision === 'allow_once' || body.decision === 'allow_session' || body.decision === 'deny'
+              ? body.decision
+              : body.approved
+                ? 'allow_once'
+                : 'deny';
+          resolver(decision);
+          sendJson(res, 200, { ok: true, requestId: body.requestId, decision, approved: decision !== 'deny' });
         } else {
           sendJson(res, 404, { error: 'Permission request not found or already resolved' });
         }
@@ -180,7 +207,7 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
       return;
     }
 
-    // 5. Live ACP Handshake Tester (Local STDIO or Remote HTTP)
+    // 5. Live ACP Handshake & Config Tester (Local STDIO or Remote HTTP)
     if (url === `${agentPath}/acp-handshake` && req.method === 'POST') {
       try {
         const body = JSON.parse(await readJsonBody(req)) as {
@@ -189,12 +216,48 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
           args?: string[];
           url?: string;
           bearerToken?: string;
+          mode?: AgentMode;
+          modelId?: string;
+          reasoningEffort?: string;
+          approvalPolicy?: string;
+          autoProveLean?: boolean;
         };
+        const applyConfig = async (client: AcpStdioClient | AcpRemoteHttpClient, sessionId: string) => {
+          let latestConfigOptions: unknown = undefined;
+          if (body.mode) {
+            const r = await client.setMode(sessionId, body.mode);
+            latestConfigOptions = r.configOptions ?? latestConfigOptions;
+          }
+          if (body.modelId) {
+            const r = await client.setModel(sessionId, body.modelId);
+            latestConfigOptions = r.configOptions ?? latestConfigOptions;
+          }
+          if (body.reasoningEffort) {
+            const r = await client.setConfigOption(sessionId, 'reasoning_effort', body.reasoningEffort);
+            latestConfigOptions = r.configOptions ?? latestConfigOptions;
+          }
+          if (body.approvalPolicy) {
+            const r = await client.setConfigOption(sessionId, 'approval_policy', body.approvalPolicy);
+            latestConfigOptions = r.configOptions ?? latestConfigOptions;
+          }
+          if (typeof body.autoProveLean === 'boolean') {
+            const r = await client.setConfigOption(sessionId, 'auto_prove_lean', String(body.autoProveLean));
+            latestConfigOptions = r.configOptions ?? latestConfigOptions;
+          }
+          return latestConfigOptions;
+        };
+
         if (body.transport === 'remote_http' && body.url) {
           const client = new AcpRemoteHttpClient(body.url, { bearerToken: body.bearerToken });
           const init = await client.initialize();
           const sess = await client.newSession(process.cwd(), []);
-          sendJson(res, 200, { ok: true, transport: 'remote_http', init, session: sess });
+          const updatedConfig = await applyConfig(client, sess.sessionId);
+          sendJson(res, 200, {
+            ok: true,
+            transport: 'remote_http',
+            init,
+            session: { ...sess, ...(updatedConfig ? { configOptions: updatedConfig } : {}) }
+          });
           return;
         }
         const cmd = body.command || process.execPath;
@@ -206,10 +269,50 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
           client.start(cmd, cmdArgs, { cwd: process.cwd() });
           const init = await client.initialize();
           const sess = await client.newSession(process.cwd(), []);
-          sendJson(res, 200, { ok: true, transport: 'local_stdio', command: cmd, init, session: sess });
+          const updatedConfig = await applyConfig(client, sess.sessionId);
+          sendJson(res, 200, {
+            ok: true,
+            transport: 'local_stdio',
+            command: cmd,
+            init,
+            session: { ...sess, ...(updatedConfig ? { configOptions: updatedConfig } : {}) }
+          });
         } finally {
           client.close();
         }
+      } catch (err) {
+        sendJson(res, 500, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+      return;
+    }
+
+    // 5b. Live ACP Session Config Mutation (`POST /agent/acp-config`) against active remote/local HTTP ACP session
+    if (url === `${agentPath}/acp-config` && req.method === 'POST') {
+      try {
+        const body = JSON.parse(await readJsonBody(req)) as {
+          sessionId: string;
+          configId: string;
+          value: string;
+          remoteUrl?: string;
+          bearerToken?: string;
+        };
+        if (body.remoteUrl) {
+          const client = new AcpRemoteHttpClient(body.remoteUrl, { bearerToken: body.bearerToken });
+          const result = await client.setConfigOption(body.sessionId, body.configId, body.value);
+          sendJson(res, 200, { ok: true, result });
+          return;
+        }
+        const rpc = await acpAgent.handleRequest({
+          jsonrpc: '2.0',
+          id: Date.now(),
+          method: 'session/set_config_option',
+          params: { sessionId: body.sessionId, configId: body.configId, value: body.value }
+        });
+        if (rpc?.error) {
+          sendJson(res, 400, { ok: false, error: rpc.error.message });
+          return;
+        }
+        sendJson(res, 200, { ok: true, result: rpc?.result });
       } catch (err) {
         sendJson(res, 500, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }
@@ -238,13 +341,16 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
           leanProjectDir: mcpServer.getLeanProjectDir()
         };
 
-        // Route Local or Remote ACP Clients cleanly through SSE!
+        // Route Local or Remote ACP Clients cleanly through SSE with full Model, Mode, Reasoning & Approval config!
         if (cfg.provider === 'acp_local' || cfg.provider === 'acp_remote') {
           writeSseEvent(res, {
             type: 'run_started',
             runId: 'acp_run',
             provider: cfg.provider,
-            model: cfg.acpRemoteUrl || cfg.acpCommand || 'acp-v1'
+            model: cfg.acpModelId || cfg.model || cfg.acpRemoteUrl || cfg.acpCommand || 'acp-v1',
+            mode: cfg.mode,
+            permissionMode: cfg.permissionMode,
+            reasoningEffort: cfg.reasoningEffort
           });
           const onUpdate = (note: { params: { update: Record<string, unknown> } }) => {
             const u = note.params?.update;
@@ -295,6 +401,45 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
             }
           ];
 
+          const configureAcpSession = async (client: AcpStdioClient | AcpRemoteHttpClient, sessionId: string) => {
+            if (cfg.mode) {
+              try {
+                await client.setMode(sessionId, cfg.mode);
+              } catch {
+                // External ACP agents may support a subset of modes
+              }
+            }
+            const targetModel = cfg.acpModelId || cfg.model;
+            if (targetModel && targetModel !== 'acp-v1' && targetModel !== 'acp-v1-stdio' && targetModel !== 'acp-v1-remote') {
+              try {
+                await client.setModel(sessionId, targetModel, { apiKey: cfg.apiKey, baseUrl: cfg.baseUrl });
+              } catch {
+                // ignore if external ACP agent does not support session/set_model
+              }
+            }
+            if (cfg.reasoningEffort) {
+              try {
+                await client.setConfigOption(sessionId, 'reasoning_effort', cfg.reasoningEffort);
+              } catch {
+                // ignore if external ACP agent lacks this configId
+              }
+            }
+            if (cfg.permissionMode) {
+              try {
+                await client.setConfigOption(sessionId, 'approval_policy', cfg.permissionMode);
+              } catch {
+                // ignore if external ACP agent lacks this configId
+              }
+            }
+            if (typeof cfg.autoProveLean === 'boolean') {
+              try {
+                await client.setConfigOption(sessionId, 'auto_prove_lean', String(cfg.autoProveLean));
+              } catch {
+                // ignore
+              }
+            }
+          };
+
           if (cfg.provider === 'acp_remote') {
             if (!cfg.acpRemoteUrl) throw new Error('acpRemoteUrl is required for remote ACP mode');
             const client = new AcpRemoteHttpClient(cfg.acpRemoteUrl, {
@@ -303,6 +448,7 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
             });
             await client.initialize(ac.signal);
             const sess = await client.newSession(cfg.cwd || process.cwd(), mcpSpecs, undefined, ac.signal);
+            await configureAcpSession(client, sess.sessionId);
             const out = await client.prompt(sess.sessionId, body.prompt, ac.signal);
             writeSseEvent(res, {
               type: 'completed',
@@ -321,6 +467,7 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
               client.start(cmd, args, { cwd: cfg.cwd || process.cwd() });
               await client.initialize();
               const sess = await client.newSession(cfg.cwd || process.cwd(), mcpSpecs);
+              await configureAcpSession(client, sess.sessionId);
               const out = await client.prompt(sess.sessionId, body.prompt);
               writeSseEvent(res, {
                 type: 'completed',
@@ -346,13 +493,12 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
             writeSseEvent(res, ev);
           },
           onPermissionRequest: (perm) =>
-            new Promise<boolean>((resolvePerm) => {
+            new Promise<AgentApprovalDecision>((resolvePerm) => {
               pendingPermissions.set(perm.requestId, resolvePerm);
-              // Safety timeout (120s)
               setTimeout(() => {
                 if (pendingPermissions.has(perm.requestId)) {
                   pendingPermissions.delete(perm.requestId);
-                  resolvePerm(false);
+                  resolvePerm('deny');
                 }
               }, 120000);
             })

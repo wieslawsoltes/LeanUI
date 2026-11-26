@@ -3,8 +3,12 @@ import { LEANUI_MCP_TOOLS, type LeanUIMcpServer } from '@leanui/mcp-server';
 import { verifySolution } from '@leanui/verifier';
 import { callLlmApiProvider, PROVIDER_CATALOG, runSubscriptionCliAgent, type LlmMessage } from './providers.js';
 import type {
+  AgentApprovalDecision,
   AgentHarnessEvent,
+  AgentMode,
+  AgentPermissionMode,
   AgentPlanStep,
+  AgentReasoningEffort,
   AgentRunConfig,
   AgentRunResult,
   AgentToolCallRecord
@@ -37,6 +41,26 @@ const DESTRUCTIVE_OR_MUTATING_TOOLS = new Set(
   LEANUI_MCP_TOOLS.map((t) => t.name).filter((name) => !READ_ONLY_TOOLS.has(name))
 );
 
+const STRICTLY_DESTRUCTIVE_TOOLS = new Set([
+  'delete_node',
+  'disconnect_edge',
+  'set_workspace_graph',
+  'set_active_solution',
+  'create_spec_graph'
+]);
+
+function isDestructiveCall(name: string, args: Record<string, unknown>): boolean {
+  if (STRICTLY_DESTRUCTIVE_TOOLS.has(name)) return true;
+  if (name === 'manage_solution_items' && typeof args.action === 'string' && args.action.startsWith('delete_')) {
+    return true;
+  }
+  if (name === 'manage_solution_workflow' && args.action === 'remove') return true;
+  if (name === 'edit_graph_batch' && ((Array.isArray(args.deleteNodeIds) && args.deleteNodeIds.length > 0) || (Array.isArray(args.deleteEdgeIds) && args.deleteEdgeIds.length > 0))) {
+    return true;
+  }
+  return false;
+}
+
 export interface AgentHarnessCallbacks {
   onEvent?: (event: AgentHarnessEvent) => void;
   onPermissionRequest?: (req: {
@@ -44,7 +68,7 @@ export interface AgentHarnessCallbacks {
     toolName: string;
     args: Record<string, unknown>;
     reason: string;
-  }) => Promise<boolean>;
+  }) => Promise<boolean | AgentApprovalDecision>;
   signal?: AbortSignal;
 }
 
@@ -59,20 +83,37 @@ export class AgentHarnessEngine {
     return this.mcpServer;
   }
 
+  private resolveEffectivePolicy(config: AgentRunConfig): {
+    mode: AgentMode;
+    permissionMode: AgentPermissionMode;
+    reasoningEffort: AgentReasoningEffort;
+  } {
+    const mode: AgentMode = config.mode ?? 'builder';
+    let permissionMode: AgentPermissionMode =
+      config.permissionMode ??
+      (mode === 'full' ? 'full_auto' : mode === 'plan' ? 'plan_only' : mode === 'read_only' ? 'read_only' : 'auto');
+    if (mode === 'read_only') permissionMode = 'read_only';
+    if (mode === 'plan' && permissionMode !== 'read_only') permissionMode = 'plan_only';
+    const reasoningEffort: AgentReasoningEffort = config.reasoningEffort ?? 'medium';
+    return { mode, permissionMode, reasoningEffort };
+  }
+
   private buildSystemPrompt(config: AgentRunConfig): string {
     const sln = this.mcpServer.getSolution();
     const graph = this.mcpServer.getGraph();
-    const mode = config.mode ?? 'builder';
+    const { mode, permissionMode, reasoningEffort } = this.resolveEffectivePolicy(config);
     const mods = getAllModules(sln);
     return [
-      `You are the LeanUI Formal UI Coding Agent operating in '${mode}' mode.`,
+      `You are the LeanUI Formal UI Coding Agent operating in '${mode}' mode (approval: '${permissionMode}', reasoning: '${reasoningEffort}').`,
       `You have direct access to ${LEANUI_MCP_TOOLS.length} LeanUI IDE MCP tools covering full multi-project Solution scaffolding, nested folders, Views, ViewModels, ControlTemplates, WCAG AA/AAA Design Systems, i18n Resource Dictionaries, Lean 4 proof nodes (inductive/def/theorem/tactic), App Flow wiring, live simulation, debugger traces, and real Lean 4 formal theorem proving.`,
       `Active Solution: "${sln.name}" (${sln.projects.length} projects, ${mods.length} modules, ${sln.workflows.length} workflows).`,
       `Active Module Graph: "${graph.title}" (${graph.nodes.length} nodes, ${graph.edges.length} edges).`,
       `Always verify your edits with verify_graph or verify_solution, and keep errorCount = 0. Use edit_graph_batch for efficient multi-node construction.`,
-      config.permissionMode === 'read_only'
-        ? `STRICT READ-ONLY MODE: Only call inspection, analysis, verification, and codegen tools.`
-        : `When modifying a Solution, report every created/updated project, module, workflow link, and verification result concisely.`
+      permissionMode === 'read_only' || permissionMode === 'plan_only'
+        ? `PLAN / READ-ONLY MODE: Do NOT call mutating tools. Inspect, verify, and output a clear structured plan.`
+        : mode === 'full'
+          ? `FULL AUTONOMOUS MODE: Architect, build, wire, verify invariants, and compile/prove targets end-to-end.`
+          : `When modifying a Solution, report every created/updated project, module, workflow link, and verification result concisely.`
     ].join('\n');
   }
 
@@ -81,19 +122,37 @@ export class AgentHarnessEngine {
     args: Record<string, unknown>,
     config: AgentRunConfig,
     callbacks: AgentHarnessCallbacks,
-    toolCalls: AgentToolCallRecord[]
+    toolCalls: AgentToolCallRecord[],
+    sessionState: { approvedAll: boolean }
   ): Promise<{ ok: boolean; output: unknown; mutated: boolean }> {
+    const { permissionMode } = this.resolveEffectivePolicy(config);
     const isMutating = DESTRUCTIVE_OR_MUTATING_TOOLS.has(name);
-    if (config.permissionMode === 'read_only' && isMutating) {
-      return { ok: false, output: { error: `Tool '${name}' blocked in read_only permission mode.` }, mutated: false };
+    const isDestructive = isDestructiveCall(name, args);
+
+    if ((permissionMode === 'read_only' || permissionMode === 'plan_only') && isMutating) {
+      return {
+        ok: false,
+        output: { error: `Tool '${name}' blocked in '${permissionMode}' approval mode.` },
+        mutated: false
+      };
     }
 
-    if (config.permissionMode === 'ask' && isMutating && callbacks.onPermissionRequest) {
+    const needsPrompt =
+      isMutating &&
+      !sessionState.approvedAll &&
+      permissionMode !== 'full_auto' &&
+      (permissionMode === 'ask' || ((permissionMode === 'ask_destructive' || permissionMode === 'auto') && isDestructive));
+
+    if (needsPrompt && callbacks.onPermissionRequest) {
       const requestId = uid('perm');
-      const reason = `Agent requests permission to run mutating IDE tool '${name}'`;
+      const reason = isDestructive
+        ? `Destructive IDE tool '${name}' requires approval (${permissionMode})`
+        : `Mutating IDE tool '${name}' requires approval (${permissionMode})`;
       callbacks.onEvent?.({ type: 'permission_request', requestId, toolName: name, args, reason });
-      const approved = await callbacks.onPermissionRequest({ requestId, toolName: name, args, reason });
-      if (!approved) {
+      const decision = await callbacks.onPermissionRequest({ requestId, toolName: name, args, reason });
+      if (decision === 'allow_session') {
+        sessionState.approvedAll = true;
+      } else if (decision === false || decision === 'deny') {
         return { ok: false, output: { error: `User denied permission for '${name}'.` }, mutated: false };
       }
     }
@@ -141,6 +200,8 @@ export class AgentHarnessEngine {
     runId: string
   ): Promise<AgentRunResult> {
     const low = prompt.toLowerCase();
+    const { mode, permissionMode, reasoningEffort } = this.resolveEffectivePolicy(config);
+    const sessionState = { approvedAll: false };
     const toolCalls: AgentToolCallRecord[] = [];
     const plan: AgentPlanStep[] = [];
     let solutionMutated = false;
@@ -160,11 +221,16 @@ export class AgentHarnessEngine {
     const wantsAddView = /\b(add|create|build)\b.*\b(view|screen|dashboard|form)\b/.test(low);
     const wantsAddVm = /\b(add|create|build)\b.*\b(viewmodel|vm|store)\b/.test(low);
     const wantsProveLean = /\b(prove|lean\s*4\s*proof|formal\s*proof)\b/.test(low) || Boolean(config.autoProveLean);
-    const wantsBuild = /\b(build|export|prototype|generate|compile)\b/.test(low);
+    const wantsBuild = /\b(build|export|prototype|generate|compile)\b/.test(low) || mode === 'full';
+    const wantsDebug = /\b(debug|trace|simulate)\b/.test(low) || mode === 'debug';
 
     const sAction =
       wantsNewSln || wantsAddProj || wantsAddTemplate || wantsAddProof || wantsAddView || wantsAddVm
-        ? addStep('Execute Solution / Graph authoring MCP tools')
+        ? addStep(
+            permissionMode === 'plan_only' || permissionMode === 'read_only'
+              ? 'Draft non-mutating architectural plan'
+              : 'Execute Solution / Graph authoring MCP tools'
+          )
         : null;
     const sVerify = addStep('Verify Solution contracts, reachability & formal invariants');
     const sBuild = wantsBuild ? addStep('Build requested code / prototype targets') : null;
@@ -174,9 +240,15 @@ export class AgentHarnessEngine {
     // Step 1: Inspect
     sInspect.status = 'in_progress';
     callbacks.onEvent?.({ type: 'plan', steps: [...plan] });
-    callbacks.onEvent?.({ type: 'thought', text: 'Inspecting active LeanUI Solution structure and macro architecture…' });
-    await this.executeToolWithGuard('get_solution_overview', {}, config, callbacks, toolCalls);
-    await this.executeToolWithGuard('analyze_solution_architecture', { action: 'analyze' }, config, callbacks, toolCalls);
+    callbacks.onEvent?.({
+      type: 'thought',
+      text: `Operating in ${mode} mode (approval: ${permissionMode}, reasoning: ${reasoningEffort}). Inspecting active LeanUI Solution structure…`
+    });
+    await this.executeToolWithGuard('get_solution_overview', {}, config, callbacks, toolCalls, sessionState);
+    await this.executeToolWithGuard('analyze_solution_architecture', { action: 'analyze' }, config, callbacks, toolCalls, sessionState);
+    if (wantsDebug) {
+      await this.executeToolWithGuard('run_debugger_session', { actions: [], breakOnViolation: true }, config, callbacks, toolCalls, sessionState);
+    }
     sInspect.status = 'completed';
     callbacks.onEvent?.({ type: 'plan', steps: [...plan] });
 
@@ -204,7 +276,8 @@ export class AgentHarnessEngine {
           { action: 'create_solution', templateId: tpl, name: slnName },
           config,
           callbacks,
-          toolCalls
+          toolCalls,
+          sessionState
         );
         if (r.mutated) {
           solutionMutated = true;
@@ -230,7 +303,8 @@ export class AgentHarnessEngine {
           { action: 'add_project', templateId: pTpl, name: `Agent${pTpl.replace(/_/g, '')}` },
           config,
           callbacks,
-          toolCalls
+          toolCalls,
+          sessionState
         );
         if (r.mutated) {
           solutionMutated = true;
@@ -244,7 +318,8 @@ export class AgentHarnessEngine {
           { action: 'add_item', templateId: 'interactive_button_template', name: 'AgentCtaButton', folder: 'Templates/Controls' },
           config,
           callbacks,
-          toolCalls
+          toolCalls,
+          sessionState
         );
         if (r.mutated) {
           solutionMutated = true;
@@ -259,7 +334,8 @@ export class AgentHarnessEngine {
           { action: 'add_item', templateId: 'hoare_rules_module', name: 'AgentHoareProofs', folder: 'Proofs/Hoare' },
           config,
           callbacks,
-          toolCalls
+          toolCalls,
+          sessionState
         );
         if (r.mutated) {
           solutionMutated = true;
@@ -275,7 +351,8 @@ export class AgentHarnessEngine {
           { action: 'add_item', templateId: tplId, name: 'AgentScreenView', folder: 'Views/Generated' },
           config,
           callbacks,
-          toolCalls
+          toolCalls,
+          sessionState
         );
         if (r.mutated) {
           solutionMutated = true;
@@ -290,7 +367,8 @@ export class AgentHarnessEngine {
           { action: 'add_item', templateId: 'state_store_vm', name: 'AgentStoreVM', folder: 'ViewModels' },
           config,
           callbacks,
-          toolCalls
+          toolCalls,
+          sessionState
         );
         if (r.mutated) {
           solutionMutated = true;
@@ -306,8 +384,8 @@ export class AgentHarnessEngine {
     // Step 3: Verify (+ optional Real Lean 4 proof)
     sVerify.status = 'in_progress';
     callbacks.onEvent?.({ type: 'plan', steps: [...plan] });
-    const verRes = await this.executeToolWithGuard('verify_graph', {}, config, callbacks, toolCalls);
-    const slnRes = await this.executeToolWithGuard('get_solution_overview', {}, config, callbacks, toolCalls);
+    const verRes = await this.executeToolWithGuard('verify_graph', {}, config, callbacks, toolCalls, sessionState);
+    const slnRes = await this.executeToolWithGuard('get_solution_overview', {}, config, callbacks, toolCalls, sessionState);
     const ov = (slnRes.output ?? {}) as { totalModuleCount?: number; errorCount?: number; name?: string };
     summaryLines.push(
       `Verified Solution **${ov.name ?? this.mcpServer.getSolution().name}**: ${ov.totalModuleCount ?? 0} modules, ${ov.errorCount ?? 0} errors.`
@@ -315,7 +393,7 @@ export class AgentHarnessEngine {
 
     if (wantsProveLean && !callbacks.signal?.aborted) {
       callbacks.onEvent?.({ type: 'thought', text: 'Invoking real Lean 4 compiler via prove_lean…' });
-      const proofRes = await this.executeToolWithGuard('prove_lean', { standalone: false }, config, callbacks, toolCalls);
+      const proofRes = await this.executeToolWithGuard('prove_lean', { standalone: false }, config, callbacks, toolCalls, sessionState);
       const pr = (proofRes.output ?? {}) as { ok?: boolean; theoremsProved?: string[] };
       summaryLines.push(
         pr.ok
@@ -334,7 +412,7 @@ export class AgentHarnessEngine {
       if (low.includes('html')) targets.push('html');
       if (low.includes('react') || low.includes('tsx')) targets.push('tsx');
       if (low.includes('proto')) targets.push('prototype');
-      const bRes = await this.executeToolWithGuard('build_solution_targets', { targets }, config, callbacks, toolCalls);
+      const bRes = await this.executeToolWithGuard('build_solution_targets', { targets }, config, callbacks, toolCalls, sessionState);
       const br = (bRes.output ?? {}) as { fileCount?: number; totalBytes?: number };
       summaryLines.push(`Built ${br.fileCount ?? 0} artifact(s) (${br.totalBytes ?? 0} bytes) for targets [${targets.join(', ')}].`);
       sBuild.status = 'completed';
@@ -348,7 +426,10 @@ export class AgentHarnessEngine {
     return {
       runId,
       provider: 'leanui_builtin',
-      model: 'leanui-architect-v1',
+      model: config.model?.trim() || 'leanui-architect-v1',
+      mode,
+      permissionMode,
+      reasoningEffort,
       stopReason: 'end_turn',
       finalMessage,
       plan,
@@ -364,7 +445,16 @@ export class AgentHarnessEngine {
     const runId = uid('run');
     const catalog = PROVIDER_CATALOG.find((p) => p.provider === config.provider);
     const model = config.model?.trim() || catalog?.defaultModel || 'leanui-architect-v1';
-    callbacks.onEvent?.({ type: 'run_started', runId, provider: config.provider, model });
+    const { mode, permissionMode, reasoningEffort } = this.resolveEffectivePolicy(config);
+    callbacks.onEvent?.({
+      type: 'run_started',
+      runId,
+      provider: config.provider,
+      model,
+      mode,
+      permissionMode,
+      reasoningEffort
+    });
 
     if (config.provider === 'leanui_builtin') {
       return this.runBuiltinAgent(prompt, config, callbacks, runId);
@@ -377,7 +467,7 @@ export class AgentHarnessEngine {
       config.provider === 'gemini_cli_sub'
     ) {
       const plan: AgentPlanStep[] = [
-        { id: 's1', title: `Launch ${catalog?.label || config.provider} with LeanUI MCP`, status: 'in_progress' },
+        { id: 's1', title: `Launch ${catalog?.label || config.provider} (${model} · ${mode} · ${permissionMode})`, status: 'in_progress' },
         { id: 's2', title: 'Sync & verify resulting LeanUI Solution', status: 'pending' }
       ];
       callbacks.onEvent?.({ type: 'plan', steps: plan });
@@ -386,6 +476,9 @@ export class AgentHarnessEngine {
         prompt: `${this.buildSystemPrompt(config)}\n\nUser Request:\n${prompt}`,
         cwd: config.cwd || process.cwd(),
         model,
+        mode,
+        permissionMode,
+        reasoningEffort,
         mcpEndpointUrl: config.mcpEndpointUrl,
         mcpStdioScript: config.mcpStdioScript,
         leanProjectDir: config.leanProjectDir || this.mcpServer.getLeanProjectDir(),
@@ -400,6 +493,9 @@ export class AgentHarnessEngine {
         runId,
         provider: config.provider,
         model,
+        mode,
+        permissionMode,
+        reasoningEffort,
         stopReason: 'end_turn',
         finalMessage: res.text,
         plan,
@@ -421,12 +517,13 @@ export class AgentHarnessEngine {
             ? process.env.OPENAI_API_KEY
             : process.env.ANTHROPIC_API_KEY) ||
         '';
-      const maxTurns = Math.max(1, Math.min(20, config.maxTurns ?? 10));
+      const maxTurns = Math.max(1, Math.min(20, config.maxTurns ?? (mode === 'full' ? 15 : 10)));
       const systemPrompt = this.buildSystemPrompt(config);
       const messages: LlmMessage[] = [{ role: 'user', text: prompt }];
       const toolCalls: AgentToolCallRecord[] = [];
+      const sessionState = { approvedAll: false };
       const plan: AgentPlanStep[] = [
-        { id: 'p1', title: `Reason & invoke LeanUI MCP tools (${model})`, status: 'in_progress' },
+        { id: 'p1', title: `Reason (${reasoningEffort}) & invoke LeanUI MCP tools (${model})`, status: 'in_progress' },
         { id: 'p2', title: 'Verify final Solution & invariants', status: 'pending' }
       ];
       callbacks.onEvent?.({ type: 'plan', steps: plan });
@@ -437,7 +534,7 @@ export class AgentHarnessEngine {
       let stopReason: AgentRunResult['stopReason'] = 'max_turn_requests';
 
       const allowedTools =
-        config.permissionMode === 'read_only'
+        permissionMode === 'read_only' || permissionMode === 'plan_only'
           ? LEANUI_MCP_TOOLS.filter((t) => READ_ONLY_TOOLS.has(t.name))
           : LEANUI_MCP_TOOLS;
 
@@ -454,9 +551,14 @@ export class AgentHarnessEngine {
           systemPrompt,
           messages,
           tools: allowedTools,
+          reasoningEffort,
+          thinkingBudgetTokens: config.thinkingBudgetTokens,
           signal: callbacks.signal
         });
 
+        if (reply.thinking) {
+          callbacks.onEvent?.({ type: 'thought', text: reply.thinking });
+        }
         if (reply.text) {
           finalText = reply.text;
           callbacks.onEvent?.({ type: 'message_delta', text: reply.text });
@@ -470,7 +572,7 @@ export class AgentHarnessEngine {
         }
 
         for (const tc of reply.toolCalls) {
-          const exec = await this.executeToolWithGuard(tc.name, tc.args, config, callbacks, toolCalls);
+          const exec = await this.executeToolWithGuard(tc.name, tc.args, config, callbacks, toolCalls, sessionState);
           if (exec.mutated) {
             solutionMutated = true;
             graphMutated = true;
@@ -488,9 +590,9 @@ export class AgentHarnessEngine {
       if (config.autoVerify !== false && (solutionMutated || graphMutated)) {
         plan[1].status = 'in_progress';
         callbacks.onEvent?.({ type: 'plan', steps: plan });
-        await this.executeToolWithGuard('verify_graph', {}, config, callbacks, toolCalls);
+        await this.executeToolWithGuard('verify_graph', {}, config, callbacks, toolCalls, sessionState);
         if (config.autoProveLean) {
-          await this.executeToolWithGuard('prove_lean', { standalone: false }, config, callbacks, toolCalls);
+          await this.executeToolWithGuard('prove_lean', { standalone: false }, config, callbacks, toolCalls, sessionState);
         }
       }
       plan[1].status = 'completed';
@@ -501,6 +603,9 @@ export class AgentHarnessEngine {
         runId,
         provider: config.provider,
         model,
+        mode,
+        permissionMode,
+        reasoningEffort,
         stopReason,
         finalMessage: finalText || 'Completed agent turn.',
         plan,

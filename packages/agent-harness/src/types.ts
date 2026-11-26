@@ -12,8 +12,30 @@ export type AgentProviderId =
   | 'acp_remote';
 
 export type AgentAuthMode = 'none' | 'api_key' | 'subscription' | 'bearer';
-export type AgentPermissionMode = 'auto' | 'ask' | 'read_only';
-export type AgentMode = 'builder' | 'architect' | 'verifier' | 'read_only';
+
+/** All supported approval / permission policies across Harness, Subscription CLIs & ACP v1. */
+export type AgentPermissionMode =
+  | 'full_auto'
+  | 'auto'
+  | 'ask_destructive'
+  | 'ask'
+  | 'plan_only'
+  | 'read_only';
+
+/** All supported coding agent operating modes (including Full Autonomous & Plan Only). */
+export type AgentMode =
+  | 'full'
+  | 'builder'
+  | 'architect'
+  | 'plan'
+  | 'verifier'
+  | 'debug'
+  | 'read_only';
+
+/** Unified reasoning / thinking effort levels across Gemini, OpenAI/Codex, Claude, CLIs & ACP v1. */
+export type AgentReasoningEffort = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'max';
+
+export type AgentApprovalDecision = 'allow_once' | 'allow_session' | 'deny';
 
 export interface ProviderModelCatalogEntry {
   provider: AgentProviderId;
@@ -22,6 +44,8 @@ export interface ProviderModelCatalogEntry {
   category: 'builtin' | 'api' | 'subscription' | 'acp';
   defaultModel: string;
   models: string[];
+  supportsReasoning: boolean;
+  defaultReasoning: AgentReasoningEffort;
   description: string;
   envVarHint?: string;
   cliCommand?: string;
@@ -41,6 +65,7 @@ export interface DetectedCodingAgent {
 export interface AgentRunConfig {
   provider: AgentProviderId;
   model?: string;
+  acpModelId?: string;
   apiKey?: string;
   baseUrl?: string;
   bearerToken?: string;
@@ -50,6 +75,8 @@ export interface AgentRunConfig {
   cwd?: string;
   mode?: AgentMode;
   permissionMode?: AgentPermissionMode;
+  reasoningEffort?: AgentReasoningEffort;
+  thinkingBudgetTokens?: number;
   maxTurns?: number;
   autoVerify?: boolean;
   autoProveLean?: boolean;
@@ -74,7 +101,15 @@ export interface AgentToolCallRecord {
 }
 
 export type AgentHarnessEvent =
-  | { type: 'run_started'; runId: string; provider: AgentProviderId; model: string }
+  | {
+      type: 'run_started';
+      runId: string;
+      provider: AgentProviderId;
+      model: string;
+      mode?: AgentMode;
+      permissionMode?: AgentPermissionMode;
+      reasoningEffort?: AgentReasoningEffort;
+    }
   | { type: 'plan'; steps: AgentPlanStep[] }
   | { type: 'thought'; text: string }
   | { type: 'tool_call'; call: AgentToolCallRecord }
@@ -89,6 +124,9 @@ export interface AgentRunResult {
   runId: string;
   provider: AgentProviderId;
   model: string;
+  mode: AgentMode;
+  permissionMode: AgentPermissionMode;
+  reasoningEffort: AgentReasoningEffort;
   stopReason: 'end_turn' | 'cancelled' | 'max_turn_requests' | 'error';
   finalMessage: string;
   plan: AgentPlanStep[];
@@ -128,6 +166,49 @@ export interface AcpMcpServerSpec {
   headers?: Array<{ name: string; value: string }>;
 }
 
+export interface AcpConfigOptionValue {
+  value: string;
+  name: string;
+  description?: string;
+}
+
+export interface AcpConfigOption {
+  id: string;
+  name: string;
+  description?: string;
+  category?: 'model' | 'mode' | 'thought_level' | 'approval' | 'boolean' | 'other';
+  type: 'select';
+  currentValue: string;
+  options: AcpConfigOptionValue[];
+}
+
+export interface AcpModeInfo {
+  id: AgentMode;
+  name: string;
+  description: string;
+}
+
+export interface AcpModelInfo {
+  modelId: string;
+  name: string;
+  description: string;
+  provider?: AgentProviderId;
+  supportsReasoning?: boolean;
+}
+
+export interface AcpSessionNewResult {
+  sessionId: string;
+  modes: {
+    currentModeId: AgentMode;
+    availableModes: AcpModeInfo[];
+  };
+  models: {
+    currentModelId: string;
+    availableModels: AcpModelInfo[];
+  };
+  configOptions: AcpConfigOption[];
+}
+
 export interface AcpInitializeParams {
   protocolVersion: number;
   clientInfo?: { name: string; version?: string };
@@ -161,6 +242,9 @@ export interface AcpSessionNewParams {
   baseUrl?: string;
   mode?: AgentMode;
   permissionMode?: AgentPermissionMode;
+  reasoningEffort?: AgentReasoningEffort;
+  autoProveLean?: boolean;
+  maxTurns?: number;
 }
 
 export interface AcpContentBlock {
@@ -179,6 +263,8 @@ export type AcpSessionUpdatePayload =
   | { sessionUpdate: 'plan'; entries: Array<{ content: string; priority: 'high' | 'medium' | 'low'; status: 'pending' | 'in_progress' | 'completed' }> }
   | { sessionUpdate: 'agent_thought_chunk'; content: { type: 'text'; text: string } }
   | { sessionUpdate: 'agent_message_chunk'; content: { type: 'text'; text: string } }
+  | { sessionUpdate: 'current_mode_update'; currentModeId: string }
+  | { sessionUpdate: 'config_option_update'; configOptions: AcpConfigOption[] }
   | {
       sessionUpdate: 'tool_call';
       toolCallId: string;

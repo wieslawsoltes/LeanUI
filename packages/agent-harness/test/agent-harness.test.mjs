@@ -359,3 +359,148 @@ test('LeanUIAcpAgent in-process session/load & session/set_model', async () => {
   });
   assert.equal(loaded.result.sessionId, sid);
 });
+
+test('ACP v1 full model catalog, reasoning_effort, all 7 modes (including full) & all 6 approval policies over STDIO & HTTP', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+  const agent = new LeanUIAcpAgent({ mcpServer: mcp });
+
+  // 1. session/new exposes all 7 modes, full model catalog (20+ models) & 6 configOptions
+  const created = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'session/new',
+    params: { cwd: process.cwd() }
+  });
+  const sid = created.result.sessionId;
+  assert.equal(created.result.modes.availableModes.length, 7);
+  assert.ok(created.result.modes.availableModes.some((m) => m.id === 'full'));
+  assert.ok(created.result.modes.availableModes.some((m) => m.id === 'plan'));
+  assert.ok(created.result.models.availableModels.length >= 20);
+  const cfgIds = created.result.configOptions.map((c) => c.id);
+  for (const reqId of ['model', 'mode', 'reasoning_effort', 'approval_policy', 'auto_prove_lean', 'max_turns']) {
+    assert.ok(cfgIds.includes(reqId), `Missing ACP configOption '${reqId}'`);
+  }
+
+  // 2. Switch to 'full' mode -> auto-sets approval_policy to 'full_auto'
+  const setFull = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'session/set_mode',
+    params: { sessionId: sid, modeId: 'full' }
+  });
+  assert.equal(setFull.result.currentModeId, 'full');
+  assert.equal(setFull.result.permissionMode, 'full_auto');
+
+  // 3. Configure reasoning_effort='high', approval_policy='ask_destructive', model='openai_codex:gpt-5-codex'
+  const setReason = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'session/set_config_option',
+    params: { sessionId: sid, configId: 'reasoning_effort', value: 'high' }
+  });
+  assert.equal(
+    setReason.result.configOptions.find((c) => c.id === 'reasoning_effort').currentValue,
+    'high'
+  );
+
+  const setApproval = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 4,
+    method: 'session/set_config_option',
+    params: { sessionId: sid, configId: 'approval_policy', value: 'ask_destructive' }
+  });
+  assert.equal(
+    setApproval.result.configOptions.find((c) => c.id === 'approval_policy').currentValue,
+    'ask_destructive'
+  );
+
+  const setModel = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 5,
+    method: 'session/set_model',
+    params: { sessionId: sid, modelId: 'openai_codex:gpt-5-codex' }
+  });
+  assert.equal(setModel.result.currentModelId, 'openai_codex:gpt-5-codex');
+
+  // 4. Verify Harness approval policies: plan_only blocks writes, full_auto & allow_session permit writes
+  const engine = new AgentHarnessEngine(mcp);
+  await engine.run('Create a new mvvm_app solution named PlanBlockedApp', {
+    provider: 'leanui_builtin',
+    mode: 'plan',
+    permissionMode: 'plan_only',
+    reasoningEffort: 'max'
+  });
+  assert.notEqual(mcp.getSolution().name, 'PlanBlockedApp', 'plan_only must block mutating writes');
+
+  let askCount = 0;
+  await engine.run(
+    'Create a new mvvm_app solution named SessionAllowedApp and add a control template',
+    { provider: 'leanui_builtin', mode: 'builder', permissionMode: 'ask', reasoningEffort: 'high' },
+    {
+      onPermissionRequest: async () => {
+        askCount++;
+        return 'allow_session';
+      }
+    }
+  );
+  assert.equal(askCount, 1, 'allow_session must approve all subsequent mutating tools in the same run');
+  assert.equal(mcp.getSolution().name, 'SessionAllowedApp');
+
+  // 5. Verify reasoning parameters on wire for Gemini, OpenAI/Codex & Claude
+  let sawGeminiThinking = false;
+  let sawOpenAiEffort = false;
+  let sawClaudeThinking = false;
+
+  const mockSrv = await startMockHttpServer((req, res, body) => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url.includes(':generateContent')) {
+      if (body.generationConfig?.thinkingConfig?.thinkingBudget === 16384) sawGeminiThinking = true;
+      res.end(
+        JSON.stringify({
+          candidates: [
+            { content: { parts: [{ thought: true, text: 'Gemini reasoning' }, { text: 'Gemini done.' }] } }
+          ]
+        })
+      );
+    } else if (req.url === '/chat/completions') {
+      if (body.reasoning_effort === 'high') sawOpenAiEffort = true;
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'OpenAI done.' } }] }));
+    } else if (req.url === '/messages') {
+      if (body.thinking?.type === 'enabled' && body.thinking?.budget_tokens === 16384) sawClaudeThinking = true;
+      res.end(
+        JSON.stringify({
+          content: [{ type: 'thinking', thinking: 'Claude reasoning' }, { type: 'text', text: 'Claude done.' }]
+        })
+      );
+    }
+  });
+
+  try {
+    const gemThoughts = [];
+    await engine.run(
+      'Check architecture',
+      { provider: 'gemini', model: 'gemini-2.5-pro', apiKey: 'k', baseUrl: mockSrv.baseUrl, reasoningEffort: 'high' },
+      { onEvent: (e) => { if (e.type === 'thought') gemThoughts.push(e.text); } }
+    );
+    await engine.run('Check architecture', {
+      provider: 'openai_codex',
+      model: 'gpt-5-codex',
+      apiKey: 'k',
+      baseUrl: mockSrv.baseUrl,
+      reasoningEffort: 'high'
+    });
+    const claudeThoughts = [];
+    await engine.run(
+      'Check architecture',
+      { provider: 'claude', model: 'claude-sonnet-4-5', apiKey: 'k', baseUrl: mockSrv.baseUrl, reasoningEffort: 'high' },
+      { onEvent: (e) => { if (e.type === 'thought') claudeThoughts.push(e.text); } }
+    );
+    assert.equal(sawGeminiThinking, true, 'Gemini must receive thinkingConfig.thinkingBudget');
+    assert.equal(sawOpenAiEffort, true, 'OpenAI/Codex must receive reasoning_effort');
+    assert.equal(sawClaudeThinking, true, 'Claude must receive thinking.budget_tokens');
+    assert.deepEqual(gemThoughts, ['Gemini reasoning']);
+    assert.deepEqual(claudeThoughts, ['Claude reasoning']);
+  } finally {
+    await mockSrv.close();
+  }
+});

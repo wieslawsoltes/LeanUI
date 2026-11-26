@@ -1,11 +1,14 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import {
   ACP_PROTOCOL_VERSION,
+  type AcpConfigOption,
   type AcpInitializeResult,
   type AcpJsonRpcRequest,
   type AcpJsonRpcResponse,
   type AcpMcpServerSpec,
-  type AcpSessionUpdateNotification
+  type AcpSessionNewResult,
+  type AcpSessionUpdateNotification,
+  type AgentMode
 } from './types.js';
 
 export interface AcpClientCallbacks {
@@ -67,7 +70,6 @@ export class AcpStdioClient {
   }
 
   private async handleIncoming(msg: AcpJsonRpcRequest & AcpJsonRpcResponse): Promise<void> {
-    // Response to our request
     if (msg.id !== undefined && msg.id !== null && !msg.method) {
       const slot = this.pending.get(Number(msg.id));
       if (!slot) return;
@@ -77,13 +79,11 @@ export class AcpStdioClient {
       return;
     }
 
-    // Server -> Client notification (`session/update`)
     if (msg.method === 'session/update') {
       this.callbacks.onUpdate?.(msg as unknown as AcpSessionUpdateNotification);
       return;
     }
 
-    // Server -> Client request (`session/request_permission`)
     if (msg.method === 'session/request_permission' && msg.id !== undefined) {
       const allow = this.callbacks.onPermissionRequest ? await this.callbacks.onPermissionRequest(msg.params ?? {}) : true;
       const resp: AcpJsonRpcResponse = {
@@ -124,13 +124,42 @@ export class AcpStdioClient {
   public async initialize(): Promise<AcpInitializeResult> {
     return this.request<AcpInitializeResult>('initialize', {
       protocolVersion: ACP_PROTOCOL_VERSION,
-      clientInfo: { name: 'LeanUI Studio', version: '0.1.0' },
+      clientInfo: { name: 'LeanUI Studio', version: '0.2.0' },
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }
     });
   }
 
-  public async newSession(cwd: string, mcpServers: AcpMcpServerSpec[] = []): Promise<{ sessionId: string }> {
-    return this.request<{ sessionId: string }>('session/new', { cwd, mcpServers });
+  public async newSession(
+    cwd: string,
+    mcpServers: AcpMcpServerSpec[] = [],
+    extra: Record<string, unknown> = {}
+  ): Promise<AcpSessionNewResult> {
+    return this.request<AcpSessionNewResult>('session/new', { cwd, mcpServers, ...extra });
+  }
+
+  public async setMode(sessionId: string, modeId: AgentMode): Promise<{ sessionId: string; currentModeId: string; configOptions?: AcpConfigOption[] }> {
+    return this.request('session/set_mode', { sessionId, modeId });
+  }
+
+  public async setModel(
+    sessionId: string,
+    modelId: string,
+    opts?: { apiKey?: string; baseUrl?: string }
+  ): Promise<{ sessionId: string; currentModelId: string; configOptions?: AcpConfigOption[] }> {
+    return this.request('session/set_model', {
+      sessionId,
+      modelId,
+      ...(opts?.apiKey ? { apiKey: opts.apiKey } : {}),
+      ...(opts?.baseUrl ? { baseUrl: opts.baseUrl } : {})
+    });
+  }
+
+  public async setConfigOption(
+    sessionId: string,
+    configId: string,
+    value: string
+  ): Promise<{ sessionId: string; configId: string; value: string; configOptions: AcpConfigOption[] }> {
+    return this.request('session/set_config_option', { sessionId, configId, value });
   }
 
   public async prompt(sessionId: string, text: string): Promise<{ stopReason: string; message?: string }> {
@@ -150,7 +179,7 @@ export class AcpStdioClient {
 
 /**
  * Remote ACP v1 HTTP Client — connects to ANY remote ACP coding agent harness over HTTP JSON-RPC
- * (with optional Bearer token / custom headers) and replays `session/update` events into callbacks.
+ * (with optional Bearer token / custom headers) and supports full model/mode/reasoning/approval config.
  */
 export class AcpRemoteHttpClient {
   private url: string;
@@ -197,7 +226,7 @@ export class AcpRemoteHttpClient {
       'initialize',
       {
         protocolVersion: ACP_PROTOCOL_VERSION,
-        clientInfo: { name: 'LeanUI Studio Remote Client', version: '0.1.0' },
+        clientInfo: { name: 'LeanUI Studio Remote Client', version: '0.2.0' },
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }
       },
       signal
@@ -209,8 +238,43 @@ export class AcpRemoteHttpClient {
     mcpServers: AcpMcpServerSpec[] = [],
     extra?: Record<string, unknown>,
     signal?: AbortSignal
-  ): Promise<{ sessionId: string }> {
-    return this.request<{ sessionId: string }>('session/new', { cwd, mcpServers, ...(extra || {}) }, signal);
+  ): Promise<AcpSessionNewResult> {
+    return this.request<AcpSessionNewResult>('session/new', { cwd, mcpServers, ...(extra || {}) }, signal);
+  }
+
+  public async setMode(
+    sessionId: string,
+    modeId: AgentMode,
+    signal?: AbortSignal
+  ): Promise<{ sessionId: string; currentModeId: string; configOptions?: AcpConfigOption[] }> {
+    return this.request('session/set_mode', { sessionId, modeId }, signal);
+  }
+
+  public async setModel(
+    sessionId: string,
+    modelId: string,
+    opts?: { apiKey?: string; baseUrl?: string },
+    signal?: AbortSignal
+  ): Promise<{ sessionId: string; currentModelId: string; configOptions?: AcpConfigOption[] }> {
+    return this.request(
+      'session/set_model',
+      {
+        sessionId,
+        modelId,
+        ...(opts?.apiKey ? { apiKey: opts.apiKey } : {}),
+        ...(opts?.baseUrl ? { baseUrl: opts.baseUrl } : {})
+      },
+      signal
+    );
+  }
+
+  public async setConfigOption(
+    sessionId: string,
+    configId: string,
+    value: string,
+    signal?: AbortSignal
+  ): Promise<{ sessionId: string; configId: string; value: string; configOptions: AcpConfigOption[] }> {
+    return this.request('session/set_config_option', { sessionId, configId, value }, signal);
   }
 
   public async prompt(
