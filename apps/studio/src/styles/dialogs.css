@@ -364,8 +364,210 @@ dialog.studio-dialog::backdrop {
 
 /* Visual Control Template Designer Dialog */
 .tpl-editor-dialog {
-  width: min(1160px, 96vw);
-  height: min(760px, 92vh);
+  width: min(1320px, 97vw);
+  height: min(810px, 94vh);
+}
+
+.tpl-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-850);
+}
+
+.tpl-center-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.35fr 0.95fr;
+  overflow: hidden;
+}
+
+.tpl-editor-center[data-view-mode="graph"] .tpl-center-split {
+  grid-template-columns: 1fr;
+}
+.tpl-editor-center[data-view-mode="graph"] .tpl-stage-canvas {
+  display: none;
+}
+.tpl-editor-center[data-view-mode="preview"] .tpl-center-split {
+  grid-template-columns: 1fr;
+}
+.tpl-editor-center[data-view-mode="preview"] .tpl-graph-stage {
+  display: none;
+}
+
+.tpl-graph-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.tpl-graph-svg {
+  position: absolute;
+  inset: 0;
+  width: 1100px;
+  height: 900px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.tpl-graph-edge {
+  fill: none;
+  stroke-width: 2.2;
+  pointer-events: stroke;
+  cursor: pointer;
+  opacity: 0.9;
+  transition: stroke-width 0.12s ease, opacity 0.12s ease;
+}
+.tpl-graph-edge:hover {
+  stroke-width: 3.4;
+  opacity: 1;
+}
+
+.tpl-graph-nodes-layer {
+  position: relative;
+  width: 1100px;
+  height: 900px;
+}
+
+.tpl-gnode {
+  position: absolute;
+  width: 204px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid #d946ef;
+  border-radius: 8px;
+  box-shadow: var(--shadow-card);
+  user-select: none;
+  transition: box-shadow 0.12s ease, border-color 0.12s ease;
+}
+.tpl-gnode.kind-tpl_prop { border-left-color: #3b82f6; width: 196px; }
+.tpl-gnode.kind-tpl_resource { border-left-color: #14b8a6; width: 196px; }
+.tpl-gnode.kind-tpl_part { border-left-color: #d946ef; width: 214px; }
+.tpl-gnode.kind-tpl_trigger { border-left-color: #f59e0b; width: 204px; }
+.tpl-gnode.kind-tpl_root { border-left-color: #10b981; width: 204px; }
+.tpl-gnode.selected {
+  border-color: #d946ef;
+  box-shadow: 0 0 0 2px rgba(217, 70, 239, 0.28), var(--shadow-card);
+}
+
+.tpl-gnode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  font-size: 11px;
+  font-weight: 700;
+}
+.tpl-gnode-head:active { cursor: grabbing; }
+
+.tpl-gnode-kind {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--bg-850);
+  color: var(--text-secondary);
+}
+
+.tpl-gnode-body {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tpl-gnode-summary {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tpl-gnode-ports {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.tpl-gnode-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tpl-gnode-col.outs {
+  align-items: flex-end;
+  margin-left: auto;
+}
+
+.tpl-gport {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.tpl-gport-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid var(--bg-surface);
+  cursor: crosshair;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.35);
+  transition: transform 0.1s ease;
+}
+.tpl-gport-dot:hover,
+.tpl-gport-dot.wiring-active {
+  transform: scale(1.35);
+  box-shadow: 0 0 0 2px #d946ef;
+}
+
+/* Built-In / Custom Visual Template Editing Banner (in #breadcrumbBar) */
+.tpl-edit-banner-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(217, 70, 239, 0.16);
+  border: 1px solid rgba(217, 70, 239, 0.45);
+  color: #c026d3;
+}
+.tpl-edit-banner-inputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tpl-edit-banner-name {
+  height: 24px;
+  width: 190px;
+  font-size: 11.5px;
+  padding: 2px 7px;
+}
+.tpl-edit-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .tpl-meta-input {

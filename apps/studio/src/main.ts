@@ -17,6 +17,7 @@ import {
   copySelection as copySelectionOp,
   createDefaultNode,
   createGroupForSelection,
+  createTemplateFromSelection,
   distributeNodes,
   duplicateSelection as duplicateSelectionOp,
   escapeHtml,
@@ -42,6 +43,7 @@ import {
   type NodeKind,
   type PresetKey,
   type SpecGraph,
+  type TemplateDefinition,
   type WireInsertPlan
 } from '@leanui/core';
 import { verifyGraph, verifySolution } from '@leanui/verifier';
@@ -94,6 +96,12 @@ import { initRuntimeMonitor } from './ui/runtime-monitor.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { getLeanLineForTheorem, getPrimaryLineForNode, type CodeTarget } from './ui/source-map.js';
 import { TemplateEditorController } from './ui/template-editor.js';
+import {
+  getOriginalBuiltinTemplate,
+  resetBuiltinTemplateOverride,
+  saveBuiltinTemplateOverride,
+  upsertCustomTemplate
+} from './ui/template-store.js';
 import { initSearchDialog, initTemplatesDialog } from './ui/templates-dialog.js';
 import { renderWorkflowView } from './ui/workflow-view.js';
 
@@ -120,6 +128,7 @@ const callbacks: StudioCallbacks = {
   distributeSelection,
   openLogicEditor: (nodeId) => logicEditor.open(state, callbacks, nodeId),
   openTemplateEditor: (nodeId) => templateEditor.open(state, callbacks, nodeId),
+  enterTemplateEditMode,
   enterSubProgram,
   navigateBreadcrumb,
   openContextMenu,
@@ -397,7 +406,53 @@ function navigatePrototypeTo(moduleId: string, opts?: { pushHistory?: boolean })
 function renderBreadcrumbs(): void {
   const bar = getRequiredEl('breadcrumbBar');
   const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
-  if (state.navStack.length === 0 || activeTab?.kind === 'workflow') {
+  if (activeTab?.kind === 'workflow') {
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
+
+  // Visual Node-Based Template Editing Mode Banner (for Built-In Verified & Custom Templates)
+  if (state.editingTemplate && state.navStack.length === 0) {
+    const sess = state.editingTemplate;
+    bar.hidden = false;
+    const cats: TemplateDefinition['category'][] = [
+      'ViewModel',
+      'Data & Lists',
+      'Forms & Controls',
+      'Architecture',
+      'Lean 4 Proofs',
+      'Design & Templates'
+    ];
+    bar.innerHTML = `
+      <div class="tpl-edit-banner-inputs">
+        <span class="tpl-edit-banner-tag">❖ ${sess.isBuiltIn ? 'Editing Built-In Verified Template' : 'Editing Custom Template'}</span>
+        <input class="input-ctrl tpl-edit-banner-name" id="tplBannerNameInp" value="${escapeHtml(sess.name)}" aria-label="Template Name" title="Template Name" />
+        <select class="select-ctrl tpl-edit-banner-name" id="tplBannerCatSel" style="width:140px" aria-label="Template Category">
+          ${cats.map((c) => `<option value="${escapeHtml(c)}"${sess.category === c ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="tpl-edit-banner-actions">
+        <button type="button" class="btn btn-sm btn-emerald" id="tplBannerSaveBtn">✓ Save Template</button>
+        ${sess.isBuiltIn ? `<button type="button" class="btn btn-sm" id="tplBannerResetBtn" title="Restore original built-in verified template">↺ Reset Default</button>` : ''}
+        <button type="button" class="btn btn-sm" id="tplBannerExitBtn">✕ Exit</button>
+      </div>
+    `;
+    getRequiredEl<HTMLInputElement>('tplBannerNameInp').addEventListener('input', (e) => {
+      if (state.editingTemplate) state.editingTemplate.name = (e.currentTarget as HTMLInputElement).value;
+    });
+    getRequiredEl<HTMLSelectElement>('tplBannerCatSel').addEventListener('change', (e) => {
+      if (state.editingTemplate) {
+        state.editingTemplate.category = (e.currentTarget as HTMLSelectElement).value as TemplateDefinition['category'];
+      }
+    });
+    getRequiredEl('tplBannerSaveBtn').addEventListener('click', () => saveEditingTemplate());
+    document.getElementById('tplBannerResetBtn')?.addEventListener('click', () => resetEditingTemplateToDefault());
+    getRequiredEl('tplBannerExitBtn').addEventListener('click', () => exitTemplateEditMode(false));
+    return;
+  }
+
+  if (state.navStack.length === 0) {
     bar.hidden = true;
     bar.innerHTML = '';
     return;
@@ -482,6 +537,7 @@ function openModuleTab(moduleId: string): void {
   if (!found) return;
   syncActiveSubProgramBack(state);
   syncActiveModuleToSolution(state);
+  state.editingTemplate = null;
 
   const tabId = `mod:${found.module.id}`;
   if (!state.openTabs.some((t) => t.id === tabId)) {
@@ -947,6 +1003,106 @@ function distributeSelection(axis: 'horizontal' | 'vertical'): void {
   pushHistory(state);
   distributeNodes(state.nodes, state.selectedNodeIds, axis);
   refreshAll({ rebuildPreview: false });
+}
+
+function enterTemplateEditMode(template: TemplateDefinition, isBuiltIn: boolean): void {
+  cancelWiring(state, callbacks);
+  if (state.navStack.length > 0) {
+    navigateBreadcrumb(0);
+  }
+  const returnGraph = state.editingTemplate ? state.editingTemplate.returnGraph : cloneGraph(toSpecGraph(state));
+  const returnModuleId = state.editingTemplate ? state.editingTemplate.returnModuleId : state.activeModuleId;
+  const returnPan = state.editingTemplate
+    ? state.editingTemplate.returnPan
+    : { panX: state.panX, panY: state.panY, zoom: state.zoom };
+
+  state.editingTemplate = {
+    id: template.id,
+    isBuiltIn,
+    name: template.name,
+    category: template.category,
+    description: template.description,
+    returnGraph,
+    returnModuleId,
+    returnPan
+  };
+
+  state.centerStageMode = 'graph';
+  clearHistory(state);
+  state.appTitle = sanitizeIdent(template.name, 'TemplateSpec');
+  state.nodes = cloneGraph(template.nodes);
+  state.edges = cloneGraph(template.edges);
+  state.selectedNodeIds = new Set(state.nodes[0] ? [state.nodes[0].id] : []);
+  state.selectedEdgeId = null;
+  state.leanProof.status = 'idle';
+  state.leanProof.diagnostics = [];
+  syncRuntimeStateSchema(state, true);
+  renderDocumentTabs();
+  refreshAll({ rebuildPreview: true });
+  requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
+  showToast(`Opened '${template.name}' in Node-Based Visual Template Editor`);
+}
+
+function saveEditingTemplate(): void {
+  const sess = state.editingTemplate;
+  if (!sess) return;
+  const saved = createTemplateFromSelection({
+    name: sess.name.trim() || 'Template',
+    category: sess.category,
+    description: sess.description,
+    nodes: state.nodes,
+    edges: state.edges,
+    existingId: sess.id
+  });
+  if (sess.isBuiltIn) {
+    saveBuiltinTemplateOverride(saved);
+  } else {
+    upsertCustomTemplate(saved);
+  }
+  exitTemplateEditMode(true, saved.name);
+}
+
+function resetEditingTemplateToDefault(): void {
+  const sess = state.editingTemplate;
+  if (!sess || !sess.isBuiltIn) return;
+  const orig = resetBuiltinTemplateOverride(sess.id) || getOriginalBuiltinTemplate(sess.id);
+  if (!orig) return;
+  sess.name = orig.name;
+  sess.category = orig.category;
+  sess.description = orig.description;
+  clearHistory(state);
+  state.appTitle = sanitizeIdent(orig.name, 'TemplateSpec');
+  state.nodes = cloneGraph(orig.nodes);
+  state.edges = cloneGraph(orig.edges);
+  state.selectedNodeIds = new Set(state.nodes[0] ? [state.nodes[0].id] : []);
+  state.selectedEdgeId = null;
+  syncRuntimeStateSchema(state, true);
+  refreshAll({ rebuildPreview: true });
+  requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
+  showToast(`Restored built-in verified template '${orig.name}' to default`);
+}
+
+function exitTemplateEditMode(saved = false, savedName?: string): void {
+  const sess = state.editingTemplate;
+  if (!sess) return;
+  state.editingTemplate = null;
+  cancelWiring(state, callbacks);
+  clearHistory(state);
+  state.activeModuleId = sess.returnModuleId;
+  state.appTitle = sess.returnGraph.title;
+  state.nodes = cloneGraph(sess.returnGraph.nodes);
+  state.edges = cloneGraph(sess.returnGraph.edges);
+  state.panX = sess.returnPan.panX;
+  state.panY = sess.returnPan.panY;
+  state.zoom = sess.returnPan.zoom;
+  state.selectedNodeIds = new Set(state.nodes[0] ? [state.nodes[0].id] : []);
+  state.selectedEdgeId = null;
+  state.leanProof.status = 'idle';
+  state.leanProof.diagnostics = [];
+  syncRuntimeStateSchema(state, true);
+  applyCanvasTransform(state, callbacks);
+  refreshAll({ rebuildPreview: true });
+  showToast(saved ? `Saved visual template '${savedName || sess.name}'` : `Exited template editor`);
 }
 
 function enterSubProgram(nodeId: string): void {
@@ -1430,6 +1586,7 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
 
 function loadSpecGraph(graph: SpecGraph, resetHistory = true): void {
   state.navStack = [];
+  state.editingTemplate = null;
   if (resetHistory) clearHistory(state);
   else pushHistory(state);
   state.appTitle = graph.title || 'GeneratedApp';

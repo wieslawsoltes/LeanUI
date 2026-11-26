@@ -759,6 +759,12 @@
         <p id="tplDialogSubtitle" class="dialog-subtitle"></p>
       </div>
       <div class="dialog-header-actions">
+        <div class="tpl-view-switch" role="group" aria-label="Template Designer View Mode">
+          <button type="button" class="tpl-pill-btn active" data-tpl-view-mode="split" title="Side-by-side Node Graph + Live WYSIWYG Preview">❖ Split</button>
+          <button type="button" class="tpl-pill-btn" data-tpl-view-mode="graph" title="Full-width Node-Based Template Graph">◈ Nodes</button>
+          <button type="button" class="tpl-pill-btn" data-tpl-view-mode="preview" title="Full-width Live WYSIWYG Preview">▶ Preview</button>
+        </div>
+        <button type="button" class="btn btn-sm" id="tplAutoLayoutBtn" title="Auto-arrange Template Graph nodes into 3 clean columns">Auto-Layout</button>
         <input id="tplMetaNameInput" class="input-ctrl mono tpl-meta-input" aria-label="Template Name" title="Template Name" placeholder="TemplateName" />
         <select id="tplMetaTargetSelect" class="select-ctrl tpl-meta-select" aria-label="Target Control Role" title="Target Control Role">
           <option value="card">card</option>
@@ -773,11 +779,11 @@
     </div>
 
     <div class="tpl-editor-body">
-      <!-- LEFT: Visual Parts Tree, Add Palette, Props & State Triggers -->
+      <!-- LEFT: Node Palette, Visual Tree, Props & Triggers -->
       <aside class="tpl-editor-left scroller" id="tplLeftPane"></aside>
 
-      <!-- CENTER: Live Interactive WYSIWYG Preview Stage -->
-      <section class="tpl-editor-center">
+      <!-- CENTER: Node-Based Control Template Graph + Live Interactive WYSIWYG Preview Stage -->
+      <section class="tpl-editor-center" id="tplCenterPane" data-view-mode="split">
         <div class="tpl-stage-toolbar">
           <div class="tpl-stage-group" role="group" aria-label="Visual State Simulator">
             <span class="tpl-stage-lbl">State:</span>
@@ -793,8 +799,16 @@
             <button type="button" class="tpl-pill-btn active" id="tplSimSlotBtn" title="Toggle sample child content inside ContentPresenter">⊞ Slot Sample</button>
           </div>
         </div>
-        <div class="tpl-stage-canvas scroller" id="tplPreviewStage"></div>
-        <div class="tpl-stage-hint">Click any visual part on the preview canvas to edit its styling, text, <code>{tpl:...}</code> prop bindings, or <code>{res:...}</code> resource tokens.</div>
+        <div class="tpl-center-split">
+          <div class="tpl-graph-stage scroller" id="tplGraphStage">
+            <svg class="tpl-graph-svg" id="tplGraphSvg">
+              <g id="tplGraphEdgesLayer"></g>
+            </svg>
+            <div class="tpl-graph-nodes-layer" id="tplGraphNodesLayer"></div>
+          </div>
+          <div class="tpl-stage-canvas scroller" id="tplPreviewStage"></div>
+        </div>
+        <div class="tpl-stage-hint">Wire <strong>Prop</strong> &amp; <strong>Resource</strong> nodes into <strong>Visual Part</strong> ports · Drag part nodes up/down to reorder · Click any wire to disconnect · Click any preview part to inspect.</div>
       </section>
 
       <!-- RIGHT: Selected Part Inspector + One-Click {tpl:...} & {res:...} Pickers -->

@@ -22,6 +22,7 @@ import {
   type RuntimeStateMap,
   type SolutionVerificationResult,
   type SpecGraph,
+  type TemplateDefinition,
   type WireInsertPlan,
   type WireRoutingMode
 } from '@leanui/core';
@@ -50,6 +51,17 @@ export interface SubProgramNavFrame {
   title: string;
   parentGraph: SpecGraph;
   parentPan: { panX: number; panY: number; zoom: number };
+}
+
+export interface TemplateEditSession {
+  id: string;
+  isBuiltIn: boolean;
+  name: string;
+  category: TemplateDefinition['category'];
+  description: string;
+  returnGraph: SpecGraph;
+  returnModuleId: string;
+  returnPan: { panX: number; panY: number; zoom: number };
 }
 
 export interface EditorTab {
@@ -181,6 +193,7 @@ export interface StudioState {
   previewLocale: string;
   clipboard: GraphClipboard | null;
   navStack: SubProgramNavFrame[];
+  editingTemplate: TemplateEditSession | null;
   mobileTab: 'explorer' | 'palette' | 'inspector' | 'canvas' | 'preview' | 'proofs';
   panX: number;
   panY: number;
@@ -230,6 +243,7 @@ export interface StudioCallbacks {
   distributeSelection: (axis: 'horizontal' | 'vertical') => void;
   openLogicEditor: (nodeId: string) => void;
   openTemplateEditor: (nodeId: string) => void;
+  enterTemplateEditMode: (template: TemplateDefinition, isBuiltIn: boolean) => void;
   enterSubProgram: (nodeId: string) => void;
   navigateBreadcrumb: (depthIndex: number) => void;
   openContextMenu: (clientX: number, clientY: number, targetNodeId?: string | null) => void;
@@ -332,6 +346,7 @@ export function createStudioState(): StudioState {
     previewLocale: 'en',
     clipboard: null,
     navStack: [],
+    editingTemplate: null,
     mobileTab: 'canvas',
     panX: 18,
     panY: 18,
@@ -459,7 +474,7 @@ export function syncActiveSubProgramBack(state: StudioState): void {
 
 /** Persist active canvas changes back into the active Solution Module and bump its version for incremental verification. */
 export function syncActiveModuleToSolution(state: StudioState): void {
-  if (!state.activeModuleId) return;
+  if (!state.activeModuleId || state.editingTemplate) return;
   const found = findModuleInSolution(state.solution, state.activeModuleId);
   if (!found) return;
   const rootGraph: SpecGraph =

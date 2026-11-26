@@ -119,15 +119,18 @@ Every logic-bearing node (`computed`, `predicate`, `action`, `invariant`, `proof
 
 ---
 
-## Visual Control Template Designer (`❖`) & Editable Custom Templates
+## Node-Based Control Template Designer (`❖`) & Editable Built-In / Custom Templates
 
-LeanUI Studio includes a full **3-Pane WYSIWYG Visual Control Template Designer (`❖`)** for authoring and editing `control_template` blueprints visually:
+LeanUI Studio uses a unified **node-based visual editing model** for BOTH `control_template` blueprints AND all built-in / custom reusable Component Templates:
 
-- **Open it** by double-clicking any `control_template` node on the Canvas, clicking the `❖` chip on a `control_template` or `templated_control` card header, clicking **❖ Open Visual Template Designer** in the Inspector, clicking `❖` in the `✓ Proofs` panel, or via the **Templates** dialog.
-- **Left Pane (Parts Tree, Props & Visual State Triggers)**: Add any of the 10 visual part kinds (`text`, `badge`, `button`, `icon`, `progress`, `divider`, `content_presenter`, `border`, `stack`, `row`), drag-and-drop or `↑`/`↓` reorder parts, duplicate/delete parts, edit typed `{tpl:...}` properties with live test preview overrides, and configure `:hover` / `:active` / `:disabled` / `:checked` visual state triggers.
-- **Center Pane (Live Interactive WYSIWYG Stage)**: Click any rendered part directly on the canvas to select it; toggle **State Simulator** (`Normal` / `:hover` / `:active` / `:disabled` / `:checked`), **Light/Dark** Resource Dictionary preview, **Locale** (`EN` / `DE`), and **ContentPresenter Slot Sample** with live `TPL001`–`TPL003` & Lean 4 `ControlTemplateSpec` validation in the footer.
-- **Right Pane (Selected Part Inspector & Binding Pickers)**: Edit text, native color pickers, brushes, font size, radius, padding, and conditional `visibleProp` — with **one-click `{tpl:...}` prop chips and color-swatched `{res:...}` Resource Dictionary chips**.
-- **Editable & Saveable Component Templates (`Templates` dialog)**: Save any canvas selection (or full graph) into persistent **My Custom Templates** (`localStorage`), edit metadata, update template nodes/wires directly from the canvas (`↻ From Canvas`), fork any built-in template (`⧉ Fork`), or launch the Visual Control Template Designer on any `control_template` in the active graph.
+- **Node-Based Control Template Designer (`❖`)**:
+  - **Open it** by double-clicking any `control_template` node on the Canvas, clicking the `❖` chip on a `control_template` or `templated_control` card header, clicking **❖ Open Visual Template Designer** in the Inspector, clicking `❖` in the `✓ Proofs` panel, or via **❖ Edit Node Graph** in the **Templates** dialog.
+  - **Interactive Node Graph + Live WYSIWYG Split (`❖ Split` | `◈ Nodes` | `▶ Preview`)**: Powered by a bidirectional `ControlTemplateGraph` compiler (`controlTemplateToGraph` ↔ `graphToControlTemplate`). Author and wire **Template Prop** (`tpl_prop`), **Resource Token** (`tpl_resource`), **Visual Part** (`tpl_part`), **State Trigger** (`tpl_trigger`), and **Template Root** (`tpl_root`) nodes directly on the canvas — dragging a Visual Part node up/down dynamically reorders it on the live preview, clicking any wire disconnects it, and clicking one-click `{tpl:...}` / `{res:...}` chips creates live wires!
+  - **Live Simulators & Formal Verification**: Toggle **State Simulator** (`Normal` / `:hover` / `:active` / `:disabled` / `:checked`), **Light/Dark** Resource Dictionary preview, **Locale** (`EN` / `DE`), **ContentPresenter Slot Sample**, and **Auto-Layout**, with real-time `TPL001`–`TPL003` & Lean 4 `ControlTemplateSpec` validation.
+- **Visual Node-Wire Editing for Built-In Verified & Custom Templates (`Templates` dialog)**:
+  - Click **`◈ Edit Visually`** on **any Built-In Verified Template** (e.g. *Bounded Counter Block*, *Lean 4 Function + Proof Pair*, *Resource + Templated Control Kit*, etc.) or **My Custom Template** to open its full node-and-wire graph directly on the main Studio Canvas inside a dedicated **Visual Template Editing Banner** (complete with Live Preview, Inspector, all 62 node kinds, static verification, and real Lean 4 `λ Prove`).
+  - Click **`✓ Save Template`** to persist your customized built-in or custom template cleanly (`localStorage`) so all future insertions use your edits, or **`↺ Reset Default`** to restore any built-in verified template back to its original definition.
+  - Save any canvas selection (or full graph) into **My Custom Templates**, update from canvas (`↻ From Canvas`), or fork any built-in template (`⧉ Fork`).
 
 ---
 

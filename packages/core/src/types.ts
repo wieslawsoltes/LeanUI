@@ -390,6 +390,55 @@ export interface ControlTemplateStateTrigger {
   opacity?: number;
 }
 
+export type ControlTemplateGraphNodeKind =
+  | 'tpl_prop'
+  | 'tpl_resource'
+  | 'tpl_part'
+  | 'tpl_trigger'
+  | 'tpl_root';
+
+export interface ControlTemplateGraphNode {
+  id: string;
+  kind: ControlTemplateGraphNodeKind;
+  x: number;
+  y: number;
+  label?: string;
+  /* tpl_prop fields */
+  propName?: string;
+  propType?: TemplatePropType;
+  defaultValue?: string;
+  /* tpl_resource fields */
+  resourceKey?: string;
+  /* tpl_part fields */
+  partId?: string;
+  partKind?: ControlTemplatePartKind;
+  text?: string;
+  bg?: string;
+  fg?: string;
+  border?: string;
+  radius?: string;
+  padding?: string;
+  fontSize?: string;
+  valueExpr?: string;
+  visibleProp?: string;
+  /* tpl_trigger fields */
+  triggerState?: 'hover' | 'active' | 'disabled' | 'checked';
+  triggerOpacity?: number;
+}
+
+export interface ControlTemplateGraphEdge {
+  id: string;
+  fromNode: string;
+  fromPort: string;
+  toNode: string;
+  toPort: string;
+}
+
+export interface ControlTemplateGraph {
+  nodes: ControlTemplateGraphNode[];
+  edges: ControlTemplateGraphEdge[];
+}
+
 export interface ControlTemplateNode extends BaseNode {
   category: 'design';
   kind: 'control_template';
@@ -399,6 +448,8 @@ export interface ControlTemplateNode extends BaseNode {
   props: TemplatePropDef[];
   parts: ControlTemplatePart[];
   stateTriggers?: ControlTemplateStateTrigger[];
+  /** Optional saved visual node-graph layout for the Node-Based Control Template Designer. */
+  templateGraph?: ControlTemplateGraph;
 }
 
 /* Full Lean 4 Proof Language Layer (Inductive/Structure/Class, Pure Defs, Theorems/Tactics, Macros) */

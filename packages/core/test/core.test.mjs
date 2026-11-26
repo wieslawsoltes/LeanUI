@@ -11,9 +11,11 @@ import {
   alignNodes,
   applyActionToState,
   applyLayoutMode,
+  autoLayoutControlTemplateGraph,
   computeCausalTrace,
   computeInitialStateMap,
   computeWcagContrastX10,
+  controlTemplateToGraph,
   copySelection,
   createDefaultNode,
   createDefaultSolution,
@@ -42,6 +44,7 @@ import {
   getLeanDefFunctions,
   getNodePorts,
   getResourceMissingLocales,
+  graphToControlTemplate,
   healBypassNode,
   insertDataSourceRecord,
   instantiateTemplate,
@@ -730,4 +733,32 @@ test('Lean 4 def app-interop, expanded ExprEngine, visual tactic graph round-tri
   assert.equal(instantiated.nodes.length, 2);
   assert.equal(instantiated.edges.length, 1);
   assert.ok(instantiated.nodes.every((n) => !tk.nodes.some((orig) => orig.id === n.id)));
+
+  // 7. Node-Based ControlTemplateGraph bidirectional compiler & Y-order reordering
+  const ctGraph = controlTemplateToGraph(metricTpl, bundle);
+  assert.ok(ctGraph.nodes.some((n) => n.kind === 'tpl_root'));
+  assert.equal(ctGraph.nodes.filter((n) => n.kind === 'tpl_prop').length, 4);
+  assert.equal(ctGraph.nodes.filter((n) => n.kind === 'tpl_part').length, 4);
+  assert.equal(ctGraph.nodes.filter((n) => n.kind === 'tpl_trigger').length, 2);
+  assert.ok(ctGraph.edges.some((e) => e.toPort === 'text'), 'Prop wired into Visual Part text port');
+  assert.ok(ctGraph.edges.some((e) => e.toPort === 'parts'), 'Visual Parts wired into Template Root');
+
+  // Reorder parts vertically by dragging second part above first part
+  const partNodes = ctGraph.nodes.filter((n) => n.kind === 'tpl_part').sort((a, b) => a.y - b.y);
+  const origFirstKind = partNodes[0].partKind;
+  const origSecondKind = partNodes[1].partKind;
+  const tmpY = partNodes[0].y;
+  partNodes[0].y = partNodes[1].y;
+  partNodes[1].y = tmpY;
+
+  const recompiled = graphToControlTemplate(ctGraph);
+  assert.equal(recompiled.props.length, 4);
+  assert.equal(recompiled.parts.length, 4);
+  assert.equal(recompiled.stateTriggers.length, 2);
+  assert.equal(recompiled.parts[0].kind, origSecondKind);
+  assert.equal(recompiled.parts[1].kind, origFirstKind);
+  assert.equal(recompiled.parts[0].text, '{tpl:badge}');
+
+  autoLayoutControlTemplateGraph(ctGraph);
+  assert.ok(ctGraph.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y)));
 });

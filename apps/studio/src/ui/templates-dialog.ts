@@ -1,5 +1,4 @@
 import {
-  COMPONENT_TEMPLATES,
   cloneGraph,
   createTemplateFromSelection,
   escapeHtml,
@@ -20,6 +19,14 @@ import {
 import { applyCanvasTransform, fitGraphToView } from './canvas.js';
 import type { DockManager, DockPresetKey } from './dock-manager.js';
 import { getRequiredEl, showToast } from './dom.js';
+import {
+  deleteCustomTemplate,
+  getEffectiveBuiltinTemplates,
+  loadCustomTemplates,
+  resetBuiltinTemplateOverride,
+  saveCustomTemplates,
+  upsertCustomTemplate
+} from './template-store.js';
 
 function addOutsideClickFallback(dialog: HTMLDialogElement): void {
   if ('closedBy' in HTMLDialogElement.prototype) return;
@@ -35,7 +42,6 @@ function addOutsideClickFallback(dialog: HTMLDialogElement): void {
   });
 }
 
-const CUSTOM_TEMPLATES_STORAGE_KEY = 'leanui_custom_templates_v1';
 const TEMPLATE_CATEGORIES: TemplateDefinition['category'][] = [
   'ViewModel',
   'Data & Lists',
@@ -44,25 +50,6 @@ const TEMPLATE_CATEGORIES: TemplateDefinition['category'][] = [
   'Lean 4 Proofs',
   'Design & Templates'
 ];
-
-function loadCustomTemplates(): TemplateDefinition[] {
-  try {
-    const raw = localStorage.getItem(CUSTOM_TEMPLATES_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveCustomTemplates(list: TemplateDefinition[]): void {
-  try {
-    localStorage.setItem(CUSTOM_TEMPLATES_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // Ignore storage quota / privacy mode failures
-  }
-}
 
 export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbacks): { open: () => void } {
   const dialog = getRequiredEl<HTMLDialogElement>('templatesDialog');
@@ -101,6 +88,7 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
   }
 
   function renderTemplates(): void {
+    const builtins = getEffectiveBuiltinTemplates();
     const selCount = state.selectedNodeIds.size;
     const captureLabel = selCount > 0 ? `Save Selection (${selCount} nodes)` : `Save Active Graph (${state.nodes.length} nodes)`;
     const editingItem = editingCustomId ? customTemplates.find((t) => t.id === editingCustomId) || null : null;
@@ -109,9 +97,9 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
       <div class="templates-toolbar-row">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           <button type="button" class="btn btn-primary btn-sm" id="tplLibToggleSaveBtn">+ ${escapeHtml(captureLabel)} as Template</button>
-          <button type="button" class="btn btn-sm" id="tplLibNewControlTplBtn">❖ New Control Template &amp; Edit Visually</button>
+          <button type="button" class="btn btn-sm" id="tplLibNewControlTplBtn">❖ New Control Template (Node Graph)</button>
         </div>
-        <span class="template-meta">${customTemplates.length} custom • ${COMPONENT_TEMPLATES.length} built-in</span>
+        <span class="template-meta">${customTemplates.length} custom • ${builtins.length} built-in (${builtins.filter((b) => b.isCustomized).length} customized)</span>
       </div>
       ${
         showSaveForm || editingItem
@@ -171,8 +159,7 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
           edges: state.edges,
           selectedNodeIds: state.selectedNodeIds
         });
-        customTemplates = [created, ...customTemplates];
-        saveCustomTemplates(customTemplates);
+        customTemplates = upsertCustomTemplate(created);
         showSaveForm = false;
         showToast(`Saved custom template '${created.name}' (${created.nodes.length} nodes)`);
       }
@@ -183,7 +170,7 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
     const sections: string[] = [];
 
     if (controlTemplates.length > 0) {
-      sections.push(`<div class="templates-section-hdr"><span>Visual Control Templates in Active Graph (${controlTemplates.length})</span></div>`);
+      sections.push(`<div class="templates-section-hdr"><span>Node-Based Control Templates in Active Graph (${controlTemplates.length})</span></div>`);
       controlTemplates.forEach((ct) => {
         sections.push(`
           <div class="template-card">
@@ -192,9 +179,9 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
               <span class="template-meta">${(ct.props || []).length} props • ${(ct.parts || []).length} parts</span>
             </div>
             <div class="template-name">${escapeHtml(ct.name)} <span style="opacity:0.65;font-weight:500">(${escapeHtml(ct.templateName)})</span></div>
-            <p class="template-desc">${escapeHtml(ct.description || 'Reusable visual control template bound to Resource tokens & ContentPresenter')}</p>
+            <p class="template-desc">${escapeHtml(ct.description || 'Reusable node-based ControlTemplate bound to Resource tokens & ContentPresenter')}</p>
             <div class="template-card-actions">
-              <button type="button" class="btn btn-primary btn-sm" data-open-visual-ctpl="${escapeHtml(ct.id)}">❖ Edit Visually</button>
+              <button type="button" class="btn btn-primary btn-sm" data-open-visual-ctpl="${escapeHtml(ct.id)}">❖ Edit Node Graph</button>
             </div>
           </div>
         `);
@@ -214,7 +201,8 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
             <p class="template-desc">${escapeHtml(tpl.description)}</p>
             <div class="template-card-actions">
               <button type="button" class="btn btn-primary btn-sm" data-insert-custom-tpl="${escapeHtml(tpl.id)}">+ Insert</button>
-              <button type="button" class="btn btn-sm" data-edit-custom-tpl="${escapeHtml(tpl.id)}" title="Edit template title, category & description">✎ Edit</button>
+              <button type="button" class="btn btn-sm" data-visual-edit-custom-tpl="${escapeHtml(tpl.id)}" title="Open this template on the Node-Wire Canvas to edit visually">◈ Edit Visually</button>
+              <button type="button" class="btn btn-sm" data-edit-custom-tpl="${escapeHtml(tpl.id)}" title="Edit template title, category & description">✎ Info</button>
               <button type="button" class="btn btn-sm" data-replace-custom-tpl="${escapeHtml(tpl.id)}" title="Update template nodes/wires from current canvas selection">↻ From Canvas</button>
               <button type="button" class="btn btn-sm" data-del-custom-tpl="${escapeHtml(tpl.id)}" title="Delete custom template">×</button>
             </div>
@@ -223,19 +211,21 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
       });
     }
 
-    sections.push(`<div class="templates-section-hdr"><span>Built-In Verified Templates (${COMPONENT_TEMPLATES.length})</span></div>`);
-    COMPONENT_TEMPLATES.forEach((tpl) => {
+    sections.push(`<div class="templates-section-hdr"><span>Built-In Verified Templates (${builtins.length}) — Editable Node Graphs</span></div>`);
+    builtins.forEach((tpl) => {
       sections.push(`
         <div class="template-card">
           <div class="template-card-top">
-            <span class="template-cat">${escapeHtml(tpl.category)}</span>
+            <span class="template-cat">${escapeHtml(tpl.category)}${tpl.isCustomized ? ' · Customized' : ''}</span>
             <span class="template-meta">${tpl.nodes.length} nodes • ${tpl.edges.length} wires</span>
           </div>
           <div class="template-name">${escapeHtml(tpl.name)}</div>
           <p class="template-desc">${escapeHtml(tpl.description)}</p>
           <div class="template-card-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-insert-tpl="${escapeHtml(tpl.id)}">+ Insert on Canvas</button>
-            <button type="button" class="btn btn-sm" data-fork-tpl="${escapeHtml(tpl.id)}" title="Copy into My Custom Templates to customize">⧉ Fork</button>
+            <button type="button" class="btn btn-primary btn-sm" data-insert-tpl="${escapeHtml(tpl.id)}">+ Insert</button>
+            <button type="button" class="btn btn-sm" data-visual-edit-builtin-tpl="${escapeHtml(tpl.id)}" title="Edit this built-in verified template visually on the Node-Wire Canvas">◈ Edit Visually</button>
+            <button type="button" class="btn btn-sm" data-fork-tpl="${escapeHtml(tpl.id)}" title="Copy into My Custom Templates">⧉ Fork</button>
+            ${tpl.isCustomized ? `<button type="button" class="btn btn-sm" data-reset-builtin-tpl="${escapeHtml(tpl.id)}" title="Restore original built-in verified template">↺ Reset</button>` : ''}
           </div>
         </div>
       `);
@@ -253,22 +243,39 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
 
     grid.querySelectorAll<HTMLButtonElement>('[data-insert-tpl]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const tpl = COMPONENT_TEMPLATES.find((t) => t.id === btn.dataset.insertTpl);
+        const tpl = builtins.find((t) => t.id === btn.dataset.insertTpl);
         if (tpl) insertTemplateOnCanvas(tpl);
+      });
+    });
+
+    grid.querySelectorAll<HTMLButtonElement>('[data-visual-edit-builtin-tpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tpl = builtins.find((t) => t.id === btn.dataset.visualEditBuiltinTpl);
+        if (!tpl) return;
+        dialog.close();
+        callbacks.enterTemplateEditMode(tpl, true);
+      });
+    });
+
+    grid.querySelectorAll<HTMLButtonElement>('[data-reset-builtin-tpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.resetBuiltinTpl!;
+        const orig = resetBuiltinTemplateOverride(id);
+        renderTemplates();
+        if (orig) showToast(`Reset '${orig.name}' to original verified template`);
       });
     });
 
     grid.querySelectorAll<HTMLButtonElement>('[data-fork-tpl]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const orig = COMPONENT_TEMPLATES.find((t) => t.id === btn.dataset.forkTpl);
+        const orig = builtins.find((t) => t.id === btn.dataset.forkTpl);
         if (!orig) return;
         const copy: TemplateDefinition = {
           ...cloneGraph(orig),
           id: uid('custom_tpl'),
           name: `${orig.name} (Custom)`
         };
-        customTemplates = [copy, ...customTemplates];
-        saveCustomTemplates(customTemplates);
+        customTemplates = upsertCustomTemplate(copy);
         editingCustomId = copy.id;
         renderTemplates();
         showToast(`Forked '${orig.name}' into My Custom Templates`);
@@ -279,6 +286,15 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
       btn.addEventListener('click', () => {
         const tpl = customTemplates.find((t) => t.id === btn.dataset.insertCustomTpl);
         if (tpl) insertTemplateOnCanvas(tpl);
+      });
+    });
+
+    grid.querySelectorAll<HTMLButtonElement>('[data-visual-edit-custom-tpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tpl = customTemplates.find((t) => t.id === btn.dataset.visualEditCustomTpl);
+        if (!tpl) return;
+        dialog.close();
+        callbacks.enterTemplateEditMode(tpl, false);
       });
     });
 
@@ -303,8 +319,7 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
           selectedNodeIds: state.selectedNodeIds,
           existingId: tpl.id
         });
-        customTemplates = customTemplates.map((t) => (t.id === tpl.id ? updated : t));
-        saveCustomTemplates(customTemplates);
+        customTemplates = upsertCustomTemplate(updated);
         renderTemplates();
         showToast(`Updated '${tpl.name}' from canvas (${updated.nodes.length} nodes)`);
       });
@@ -314,9 +329,8 @@ export function initTemplatesDialog(state: StudioState, callbacks: StudioCallbac
       btn.addEventListener('click', () => {
         const id = btn.dataset.delCustomTpl!;
         const target = customTemplates.find((t) => t.id === id);
-        customTemplates = customTemplates.filter((t) => t.id !== id);
+        customTemplates = deleteCustomTemplate(id);
         if (editingCustomId === id) editingCustomId = null;
-        saveCustomTemplates(customTemplates);
         renderTemplates();
         if (target) showToast(`Deleted custom template '${target.name}'`);
       });

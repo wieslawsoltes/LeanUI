@@ -1,5 +1,7 @@
 import {
+  autoLayoutControlTemplateGraph,
   cloneGraph,
+  controlTemplateToGraph,
   escapeHtml,
   evaluateFullEnv,
   extractTemplatePropRefs,
@@ -7,13 +9,14 @@ import {
   getIncomingEdge,
   getNodeById,
   getNodesByKind,
+  graphToControlTemplate,
   interpolateTemplateString,
   resolveResourceToken,
   uid,
+  type ControlTemplateGraph,
+  type ControlTemplateGraphNode,
   type ControlTemplateNode,
-  type ControlTemplatePart,
   type ControlTemplatePartKind,
-  type ControlTemplateStateTrigger,
   type ResourceBundleNode,
   type TemplatePropType
 } from '@leanui/core';
@@ -33,7 +36,7 @@ const PART_KINDS: ControlTemplatePartKind[] = [
   'row'
 ];
 
-const PART_DEFAULTS: Record<ControlTemplatePartKind, () => Partial<ControlTemplatePart>> = {
+const PART_DEFAULTS: Record<ControlTemplatePartKind, () => Partial<ControlTemplateGraphNode>> = {
   text: () => ({ text: '{tpl:title}', fg: '{res:surfaceFg}', fontSize: '14px' }),
   badge: () => ({ text: 'VERIFIED', bg: '{res:brandAccent}', fg: '#ffffff' }),
   button: () => ({ text: 'Action', bg: '{res:brandAccent}', fg: '#ffffff' }),
@@ -47,7 +50,86 @@ const PART_DEFAULTS: Record<ControlTemplatePartKind, () => Partial<ControlTempla
 };
 
 type SimVisualState = 'normal' | 'hover' | 'active' | 'disabled' | 'checked';
-type EditablePartField = 'text' | 'bg' | 'fg' | 'border' | 'radius' | 'padding' | 'fontSize' | 'valueExpr';
+type DesignerViewMode = 'split' | 'graph' | 'preview';
+type EditableField = 'text' | 'bg' | 'fg' | 'border' | 'radius' | 'padding' | 'fontSize' | 'valueExpr';
+
+interface PortSpec {
+  id: string;
+  label: string;
+  color: string;
+  multi?: boolean;
+}
+
+interface PendingWire {
+  nodeId: string;
+  portId: string;
+  dir: 'in' | 'out';
+}
+
+function getTemplateGraphPorts(node: ControlTemplateGraphNode): { inputs: PortSpec[]; outputs: PortSpec[] } {
+  if (node.kind === 'tpl_prop') {
+    return {
+      inputs: [],
+      outputs: [{ id: 'val', label: `{tpl:${node.propName || 'prop'}}`, color: '#3b82f6' }]
+    };
+  }
+  if (node.kind === 'tpl_resource') {
+    return {
+      inputs: [],
+      outputs: [{ id: 'val', label: `{res:${node.resourceKey || 'key'}}`, color: '#14b8a6' }]
+    };
+  }
+  if (node.kind === 'tpl_trigger') {
+    return {
+      inputs: [
+        { id: 'bg', label: 'bg', color: '#14b8a6' },
+        { id: 'fg', label: 'fg', color: '#14b8a6' },
+        { id: 'border', label: 'border', color: '#14b8a6' }
+      ],
+      outputs: [{ id: 'trigger', label: 'trigger', color: '#f59e0b' }]
+    };
+  }
+  if (node.kind === 'tpl_root') {
+    return {
+      inputs: [
+        { id: 'parts', label: 'parts[]', color: '#d946ef', multi: true },
+        { id: 'triggers', label: 'triggers[]', color: '#f59e0b', multi: true }
+      ],
+      outputs: []
+    };
+  }
+  // tpl_part
+  const inputs: PortSpec[] = [];
+  if (node.partKind !== 'divider' && node.partKind !== 'content_presenter' && node.partKind !== 'progress') {
+    inputs.push({ id: 'text', label: 'text', color: '#3b82f6' });
+  }
+  inputs.push(
+    { id: 'bg', label: 'bg', color: '#14b8a6' },
+    { id: 'fg', label: 'fg', color: '#14b8a6' },
+    { id: 'border', label: 'border', color: '#14b8a6' },
+    { id: 'visible', label: 'visible', color: '#ec4899' }
+  );
+  return {
+    inputs,
+    outputs: [{ id: 'part', label: 'part', color: '#d946ef' }]
+  };
+}
+
+function isTemplateWireCompatible(
+  fromNode: ControlTemplateGraphNode,
+  fromPort: string,
+  toNode: ControlTemplateGraphNode,
+  toPort: string
+): boolean {
+  if (fromNode.id === toNode.id) return false;
+  if (fromPort === 'part') return toNode.kind === 'tpl_root' && toPort === 'parts';
+  if (fromPort === 'trigger') return toNode.kind === 'tpl_root' && toPort === 'triggers';
+  if (fromPort === 'val') {
+    if (toPort === 'visible') return fromNode.kind === 'tpl_prop';
+    return (toNode.kind === 'tpl_part' || toNode.kind === 'tpl_trigger') && ['text', 'bg', 'fg', 'border'].includes(toPort);
+  }
+  return false;
+}
 
 export class TemplateEditorController {
   private dialog: HTMLDialogElement;
@@ -55,7 +137,11 @@ export class TemplateEditorController {
   private subtitleEl: HTMLElement;
   private metaNameInput: HTMLInputElement;
   private metaTargetSelect: HTMLSelectElement;
+  private centerPane: HTMLElement;
   private leftPane: HTMLElement;
+  private graphStage: HTMLElement;
+  private graphEdgesLayer: SVGGElement;
+  private graphNodesLayer: HTMLElement;
   private previewStage: HTMLElement;
   private rightPane: HTMLElement;
   private verifyStatusEl: HTMLElement;
@@ -68,14 +154,16 @@ export class TemplateEditorController {
   private activeCallbacks: StudioCallbacks | null = null;
   private targetNodeId: string | null = null;
   private draft: ControlTemplateNode | null = null;
-  private selectedPartId: string | null = null;
+  private draftGraph: ControlTemplateGraph = { nodes: [], edges: [] };
+  private selectedGraphNodeId: string | null = null;
+  private pendingWire: PendingWire | null = null;
+  private viewMode: DesignerViewMode = 'split';
   private simState: SimVisualState = 'normal';
   private simDark = false;
   private simLocale = 'en';
   private showSlotSample = true;
   private samplePropValues: Record<string, string> = {};
-  private lastFocusedField: EditablePartField = 'text';
-  private dragPartIndex: number | null = null;
+  private lastFocusedField: EditableField = 'text';
 
   constructor() {
     this.dialog = getRequiredEl<HTMLDialogElement>('templateEditorDialog');
@@ -83,7 +171,11 @@ export class TemplateEditorController {
     this.subtitleEl = getRequiredEl('tplDialogSubtitle');
     this.metaNameInput = getRequiredEl<HTMLInputElement>('tplMetaNameInput');
     this.metaTargetSelect = getRequiredEl<HTMLSelectElement>('tplMetaTargetSelect');
+    this.centerPane = getRequiredEl('tplCenterPane');
     this.leftPane = getRequiredEl('tplLeftPane');
+    this.graphStage = getRequiredEl('tplGraphStage');
+    this.graphEdgesLayer = document.getElementById('tplGraphEdgesLayer') as unknown as SVGGElement;
+    this.graphNodesLayer = getRequiredEl('tplGraphNodesLayer');
     this.previewStage = getRequiredEl('tplPreviewStage');
     this.rightPane = getRequiredEl('tplRightPane');
     this.verifyStatusEl = getRequiredEl('tplVerifyStatus');
@@ -106,11 +198,29 @@ export class TemplateEditorController {
     getRequiredEl('tplCancelBtn').addEventListener('click', () => this.close());
     getRequiredEl('tplApplyBtn').addEventListener('click', () => this.apply());
 
+    getRequiredEl('tplAutoLayoutBtn').addEventListener('click', () => {
+      autoLayoutControlTemplateGraph(this.draftGraph);
+      this.syncCompiledDraft();
+      this.renderAll();
+    });
+
+    this.dialog.querySelectorAll<HTMLButtonElement>('[data-tpl-view-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.viewMode = (btn.dataset.tplViewMode as DesignerViewMode) || 'split';
+        this.syncStageToolbar();
+        requestAnimationFrame(() => this.renderGraphEdges());
+      });
+    });
+
     this.metaNameInput.addEventListener('input', () => {
       if (!this.draft) return;
       this.draft.templateName = this.metaNameInput.value;
+      const root = this.draftGraph.nodes.find((n) => n.kind === 'tpl_root');
+      if (root) root.label = this.draft.templateName || this.draft.name;
+      this.renderGraphNodes();
       this.renderVerificationFooter();
     });
+
     this.metaTargetSelect.addEventListener('change', () => {
       if (!this.draft) return;
       this.draft.targetKind = this.metaTargetSelect.value as ControlTemplateNode['targetKind'];
@@ -129,6 +239,7 @@ export class TemplateEditorController {
     this.simThemeBtn.addEventListener('click', () => {
       this.simDark = !this.simDark;
       this.syncStageToolbar();
+      this.renderGraphNodes();
       this.renderPreviewStage();
       this.renderRightPane();
     });
@@ -142,6 +253,13 @@ export class TemplateEditorController {
       this.showSlotSample = !this.showSlotSample;
       this.syncStageToolbar();
       this.renderPreviewStage();
+    });
+
+    this.graphStage.addEventListener('click', (e) => {
+      if (e.target === this.graphStage || e.target === this.graphNodesLayer) {
+        this.pendingWire = null;
+        this.renderGraphNodes();
+      }
     });
   }
 
@@ -180,17 +298,28 @@ export class TemplateEditorController {
     this.draft.props = this.draft.props || [];
     this.draft.parts = this.draft.parts || [];
     this.draft.stateTriggers = this.draft.stateTriggers || [];
-    this.selectedPartId = this.draft.parts[0]?.id ?? null;
+
+    const bundle = this.getResourceBundle();
+    // Use saved templateGraph if present and valid, else generate cleanly from canonical props/parts/triggers
+    if (tplNode.templateGraph && tplNode.templateGraph.nodes.some((n) => n.kind === 'tpl_root')) {
+      this.draftGraph = cloneGraph(tplNode.templateGraph);
+    } else {
+      this.draftGraph = controlTemplateToGraph(this.draft, bundle);
+    }
+    this.syncCompiledDraft();
+
+    const firstPart = this.draftGraph.nodes.find((n) => n.kind === 'tpl_part');
+    this.selectedGraphNodeId = firstPart?.id ?? this.draftGraph.nodes[0]?.id ?? null;
+    this.pendingWire = null;
+    this.viewMode = 'split';
     this.simState = 'normal';
     this.showSlotSample = true;
     this.lastFocusedField = 'text';
 
-    // Initialize theme & locale from current Studio preview
     const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
     this.simDark =
       meta?.content === 'dark' ||
       (meta?.content !== 'light' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false));
-    const bundle = this.getResourceBundle();
     this.simLocale = state.previewLocale || bundle?.locales?.[0] || 'en';
 
     this.samplePropValues = {};
@@ -198,7 +327,7 @@ export class TemplateEditorController {
       this.samplePropValues[p.name] = initialSampleProps[p.name] ?? p.defaultValue ?? '';
     });
 
-    this.titleEl.textContent = `Visual Control Template Designer — ${tplNode.name}`;
+    this.titleEl.textContent = `Node-Based Control Template Designer — ${tplNode.name}`;
     this.subtitleEl.textContent = bundle
       ? `Bound Resource Dictionary: ${bundle.name} (${(bundle.tokens || []).length} tokens • ${(bundle.entries || []).length} i18n keys)`
       : 'Tip: Wire a Resource Dictionary node to `res` for live Light/Dark tokens & i18n keys';
@@ -211,12 +340,14 @@ export class TemplateEditorController {
     if (!this.dialog.open) {
       this.dialog.showModal();
     }
+    requestAnimationFrame(() => this.renderGraphEdges());
   }
 
   public close(): void {
     if (this.dialog.open) this.dialog.close();
     this.draft = null;
     this.targetNodeId = null;
+    this.pendingWire = null;
   }
 
   private getResourceBundle(): ResourceBundleNode | null {
@@ -227,7 +358,25 @@ export class TemplateEditorController {
     return getNodesByKind(this.activeState.nodes, 'resource')[0] || null;
   }
 
+  private syncCompiledDraft(): void {
+    if (!this.draft) return;
+    const compiled = graphToControlTemplate(this.draftGraph);
+    this.draft.props = compiled.props;
+    this.draft.parts = compiled.parts;
+    this.draft.stateTriggers = compiled.stateTriggers;
+    // Keep samplePropValues populated for any newly added prop
+    this.draft.props.forEach((p) => {
+      if (this.samplePropValues[p.name] === undefined) {
+        this.samplePropValues[p.name] = p.defaultValue ?? '';
+      }
+    });
+  }
+
   private syncStageToolbar(): void {
+    this.centerPane.dataset.viewMode = this.viewMode;
+    this.dialog.querySelectorAll<HTMLButtonElement>('[data-tpl-view-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tplViewMode === this.viewMode);
+    });
     this.dialog.querySelectorAll<HTMLButtonElement>('[data-tpl-sim-state]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tplSimState === this.simState);
     });
@@ -249,85 +398,245 @@ export class TemplateEditorController {
   }
 
   private renderAll(): void {
+    this.syncCompiledDraft();
     this.renderLeftPane();
+    this.renderGraphNodes();
     this.renderPreviewStage();
     this.renderRightPane();
     this.renderVerificationFooter();
+    requestAnimationFrame(() => this.renderGraphEdges());
+  }
+
+  private addPartNode(kind: ControlTemplatePartKind): void {
+    const partNodes = this.draftGraph.nodes.filter((n) => n.kind === 'tpl_part');
+    const maxY = partNodes.length ? Math.max(...partNodes.map((n) => n.y)) + 122 : 28;
+    const id = uid('part');
+    const node: ControlTemplateGraphNode = {
+      id,
+      kind: 'tpl_part',
+      partId: id,
+      partKind: kind,
+      label: kind,
+      x: 280,
+      y: maxY,
+      ...PART_DEFAULTS[kind]()
+    };
+    this.draftGraph.nodes.push(node);
+    const root = this.draftGraph.nodes.find((n) => n.kind === 'tpl_root');
+    if (root) {
+      this.draftGraph.edges.push({
+        id: uid('cte'),
+        fromNode: id,
+        fromPort: 'part',
+        toNode: root.id,
+        toPort: 'parts'
+      });
+    }
+    this.selectedGraphNodeId = id;
+    this.renderAll();
+  }
+
+  private addPropNode(): void {
+    const propNodes = this.draftGraph.nodes.filter((n) => n.kind === 'tpl_prop');
+    const name = `prop${propNodes.length + 1}`;
+    const maxY = propNodes.length ? Math.max(...propNodes.map((n) => n.y)) + 76 : 28;
+    const id = uid('ct_prop');
+    this.draftGraph.nodes.push({
+      id,
+      kind: 'tpl_prop',
+      label: name,
+      propName: name,
+      propType: 'String',
+      defaultValue: 'Sample',
+      x: 24,
+      y: maxY
+    });
+    this.samplePropValues[name] = 'Sample';
+    this.selectedGraphNodeId = id;
+    this.renderAll();
+  }
+
+  private addResourceNode(resourceKey: string): void {
+    const existing = this.draftGraph.nodes.find((n) => n.kind === 'tpl_resource' && n.resourceKey === resourceKey);
+    if (existing) {
+      this.selectedGraphNodeId = existing.id;
+      this.renderAll();
+      return;
+    }
+    const leftNodes = this.draftGraph.nodes.filter((n) => n.kind === 'tpl_prop' || n.kind === 'tpl_resource');
+    const maxY = leftNodes.length ? Math.max(...leftNodes.map((n) => n.y)) + 72 : 240;
+    const id = uid('ct_res');
+    this.draftGraph.nodes.push({
+      id,
+      kind: 'tpl_resource',
+      label: resourceKey,
+      resourceKey,
+      x: 24,
+      y: maxY
+    });
+    this.selectedGraphNodeId = id;
+    this.renderAll();
+  }
+
+  private addTriggerNode(): void {
+    const trNodes = this.draftGraph.nodes.filter((n) => n.kind === 'tpl_trigger');
+    const used = new Set(trNodes.map((n) => n.triggerState));
+    const nextState = (['hover', 'active', 'disabled', 'checked'] as const).find((s) => !used.has(s)) || 'hover';
+    const midNodes = this.draftGraph.nodes.filter((n) => n.kind === 'tpl_part' || n.kind === 'tpl_trigger');
+    const maxY = midNodes.length ? Math.max(...midNodes.map((n) => n.y)) + 105 : 360;
+    const id = uid('ct_trig');
+    this.draftGraph.nodes.push({
+      id,
+      kind: 'tpl_trigger',
+      label: `:${nextState}`,
+      triggerState: nextState,
+      border: nextState === 'disabled' ? undefined : '{res:brandAccent}',
+      triggerOpacity: nextState === 'disabled' ? 0.5 : undefined,
+      x: 280,
+      y: maxY
+    });
+    const root = this.draftGraph.nodes.find((n) => n.kind === 'tpl_root');
+    if (root) {
+      this.draftGraph.edges.push({
+        id: uid('cte'),
+        fromNode: id,
+        fromPort: 'trigger',
+        toNode: root.id,
+        toPort: 'triggers'
+      });
+    }
+    this.selectedGraphNodeId = id;
+    this.renderAll();
+  }
+
+  private deleteGraphNode(nodeId: string): void {
+    const target = this.draftGraph.nodes.find((n) => n.id === nodeId);
+    if (!target || target.kind === 'tpl_root') return;
+    this.draftGraph.nodes = this.draftGraph.nodes.filter((n) => n.id !== nodeId);
+    this.draftGraph.edges = this.draftGraph.edges.filter((e) => e.fromNode !== nodeId && e.toNode !== nodeId);
+    if (this.selectedGraphNodeId === nodeId) {
+      this.selectedGraphNodeId = this.draftGraph.nodes.find((n) => n.kind === 'tpl_part')?.id ?? this.draftGraph.nodes[0]?.id ?? null;
+    }
+    this.renderAll();
+  }
+
+  private movePartOrder(partNodeId: string, delta: -1 | 1): void {
+    const parts = this.draftGraph.nodes.filter((n) => n.kind === 'tpl_part').sort((a, b) => a.y - b.y);
+    const idx = parts.findIndex((p) => p.id === partNodeId);
+    const swapIdx = idx + delta;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= parts.length) return;
+    const tmpY = parts[idx].y;
+    parts[idx].y = parts[swapIdx].y;
+    parts[swapIdx].y = tmpY;
+    this.renderAll();
+  }
+
+  private duplicatePartNode(partNodeId: string): void {
+    const orig = this.draftGraph.nodes.find((n) => n.id === partNodeId && n.kind === 'tpl_part');
+    if (!orig) return;
+    const id = uid('part');
+    const copy: ControlTemplateGraphNode = {
+      ...cloneGraph(orig),
+      id,
+      partId: id,
+      y: orig.y + 52
+    };
+    this.draftGraph.nodes.push(copy);
+    const root = this.draftGraph.nodes.find((n) => n.kind === 'tpl_root');
+    if (root) {
+      this.draftGraph.edges.push({
+        id: uid('cte'),
+        fromNode: id,
+        fromPort: 'part',
+        toNode: root.id,
+        toPort: 'parts'
+      });
+    }
+    this.selectedGraphNodeId = id;
+    this.renderAll();
   }
 
   private renderLeftPane(): void {
     if (!this.draft) return;
-    const draft = this.draft;
+    const bundle = this.getResourceBundle();
 
-    const addChipsHtml = PART_KINDS.map(
+    const addPartChips = PART_KINDS.map(
       (k) => `<button type="button" class="tpl-add-chip" data-tpl-add-part="${k}">+ ${k}</button>`
     ).join('');
 
-    const partsHtml = draft.parts.length
-      ? draft.parts
-          .map((part, idx) => {
-            const selected = part.id === this.selectedPartId;
+    const partNodes = this.draftGraph.nodes.filter((n) => n.kind === 'tpl_part').sort((a, b) => a.y - b.y);
+    const partsHtml = partNodes.length
+      ? partNodes
+          .map((pn, idx) => {
+            const selected = pn.id === this.selectedGraphNodeId;
+            const compiledPart = this.draft!.parts.find((p) => p.id === (pn.partId || pn.id));
             const summary =
-              part.kind === 'content_presenter'
+              pn.partKind === 'content_presenter'
                 ? 'Child Slot'
-                : part.kind === 'divider'
+                : pn.partKind === 'divider'
                   ? 'Horizontal Rule'
-                  : part.text || part.valueExpr || part.id;
+                  : compiledPart?.text || pn.text || pn.valueExpr || pn.id;
             return `
-              <div class="tpl-part-row${selected ? ' selected' : ''}" data-tpl-select-part="${escapeHtml(part.id)}" data-tpl-part-idx="${idx}" draggable="true">
-                <span class="tpl-part-kind-pill">${escapeHtml(part.kind)}</span>
+              <div class="tpl-part-row${selected ? ' selected' : ''}" data-tpl-select-node="${escapeHtml(pn.id)}">
+                <span class="tpl-part-kind-pill">${escapeHtml(pn.partKind || 'text')}</span>
                 <span class="tpl-part-label" title="${escapeHtml(summary)}">${escapeHtml(summary)}</span>
                 <span class="tpl-part-row-btns">
-                  <button type="button" class="tpl-mini-ico" data-tpl-move-up="${idx}" title="Move up" ${idx === 0 ? 'disabled' : ''}>↑</button>
-                  <button type="button" class="tpl-mini-ico" data-tpl-move-dn="${idx}" title="Move down" ${idx === draft.parts.length - 1 ? 'disabled' : ''}>↓</button>
-                  <button type="button" class="tpl-mini-ico" data-tpl-dup-part="${idx}" title="Duplicate part">⧉</button>
-                  <button type="button" class="tpl-mini-ico" data-tpl-del-part="${idx}" title="Delete part">×</button>
+                  <button type="button" class="tpl-mini-ico" data-tpl-move-up="${escapeHtml(pn.id)}" title="Move up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                  <button type="button" class="tpl-mini-ico" data-tpl-move-dn="${escapeHtml(pn.id)}" title="Move down" ${idx === partNodes.length - 1 ? 'disabled' : ''}>↓</button>
+                  <button type="button" class="tpl-mini-ico" data-tpl-dup-part="${escapeHtml(pn.id)}" title="Duplicate part node">⧉</button>
+                  <button type="button" class="tpl-mini-ico" data-tpl-del-node="${escapeHtml(pn.id)}" title="Delete part node">×</button>
                 </span>
               </div>
             `;
           })
           .join('')
-      : `<div style="font-size:11px;color:var(--text-muted);padding:6px 2px">No visual parts yet. Click a part above to add one.</div>`;
+      : `<div style="font-size:11px;color:var(--text-muted)">Click a part chip above to add a node.</div>`;
 
-    const propsHtml = draft.props
+    const propNodes = this.draftGraph.nodes.filter((n) => n.kind === 'tpl_prop').sort((a, b) => a.y - b.y);
+    const propsHtml = propNodes
       .map(
-        (p, idx) => `
-          <div class="tpl-prop-card">
+        (pn) => `
+          <div class="tpl-prop-card" data-tpl-select-node="${escapeHtml(pn.id)}" style="${pn.id === this.selectedGraphNodeId ? 'border-color:#3b82f6' : ''}">
             <div class="tpl-prop-row">
-              <input class="input-ctrl mono" data-tpl-ed-pname="${idx}" value="${escapeHtml(p.name)}" placeholder="prop" style="flex:1;min-width:0" />
-              <select class="select-ctrl mono" data-tpl-ed-ptype="${idx}" style="width:74px">
+              <input class="input-ctrl mono" data-tpl-ed-pname="${escapeHtml(pn.id)}" value="${escapeHtml(pn.propName || '')}" placeholder="prop" style="flex:1;min-width:0" />
+              <select class="select-ctrl mono" data-tpl-ed-ptype="${escapeHtml(pn.id)}" style="width:72px">
                 ${(['String', 'Nat', 'Bool', 'Color'] as TemplatePropType[])
-                  .map((t) => `<option value="${t}"${p.propType === t ? ' selected' : ''}>${t}</option>`)
+                  .map((t) => `<option value="${t}"${(pn.propType || 'String') === t ? ' selected' : ''}>${t}</option>`)
                   .join('')}
               </select>
-              <button type="button" class="tpl-mini-ico" data-tpl-ed-pdel="${idx}" title="Remove property">×</button>
+              <button type="button" class="tpl-mini-ico" data-tpl-del-node="${escapeHtml(pn.id)}" title="Remove prop node">×</button>
             </div>
             <div class="tpl-prop-row">
-              <input class="input-ctrl mono" data-tpl-ed-pdef="${idx}" value="${escapeHtml(p.defaultValue)}" placeholder="Default ({res:...})" title="Default value" style="flex:1;min-width:0" />
-              <input class="input-ctrl mono" data-tpl-ed-psample="${escapeHtml(p.name)}" value="${escapeHtml(this.samplePropValues[p.name] ?? p.defaultValue)}" placeholder="Preview value" title="Live preview test value" style="flex:1;min-width:0" />
+              <input class="input-ctrl mono" data-tpl-ed-pdef="${escapeHtml(pn.id)}" value="${escapeHtml(pn.defaultValue || '')}" placeholder="Default" title="Default value" style="flex:1;min-width:0" />
+              <input class="input-ctrl mono" data-tpl-ed-psample="${escapeHtml(pn.propName || '')}" value="${escapeHtml(this.samplePropValues[pn.propName || ''] ?? pn.defaultValue ?? '')}" placeholder="Preview" title="Live preview value" style="flex:1;min-width:0" />
             </div>
           </div>
         `
       )
       .join('');
 
-    const triggersHtml = (draft.stateTriggers || [])
+    const resPaletteChips = bundle
+      ? [
+          ...(bundle.tokens || []).map((t) => {
+            const val = this.simDark && t.darkValue ? t.darkValue : t.value;
+            const swatch = t.kind === 'color' ? `<span class="tpl-bind-swatch" style="background:${escapeHtml(val)}"></span>` : '';
+            return `<button type="button" class="tpl-bind-chip res" data-tpl-add-res="${escapeHtml(t.key)}" title="Add Resource Token node to graph">${swatch}+ ${escapeHtml(t.key)}</button>`;
+          }),
+          ...(bundle.entries || []).map(
+            (e) =>
+              `<button type="button" class="tpl-bind-chip res" data-tpl-add-res="${escapeHtml(e.key)}" title="Add i18n Resource node to graph">🌐 + ${escapeHtml(e.key)}</button>`
+          )
+        ].join('')
+      : `<span style="font-size:10.5px;color:var(--text-muted)">No Resource Dictionary wired.</span>`;
+
+    const triggerNodes = this.draftGraph.nodes.filter((n) => n.kind === 'tpl_trigger').sort((a, b) => a.y - b.y);
+    const triggersHtml = triggerNodes
       .map(
-        (tr, idx) => `
-          <div class="tpl-trigger-card">
-            <div class="tpl-prop-row">
-              <select class="select-ctrl mono" data-tpl-tr-state="${idx}" style="width:94px">
-                ${(['hover', 'active', 'disabled', 'checked'] as const)
-                  .map((st) => `<option value="${st}"${tr.state === st ? ' selected' : ''}>:${st}</option>`)
-                  .join('')}
-              </select>
-              <input class="input-ctrl mono" data-tpl-tr-op="${idx}" type="number" step="0.05" min="0" max="1" value="${tr.opacity ?? ''}" placeholder="opacity" style="flex:1;min-width:0" />
-              <button type="button" class="tpl-mini-ico" data-tpl-tr-del="${idx}" title="Remove trigger">×</button>
-            </div>
-            <div class="tpl-prop-row">
-              <input class="input-ctrl mono" data-tpl-tr-bg="${idx}" value="${escapeHtml(tr.bg || '')}" placeholder="bg ({res:...})" style="flex:1;min-width:0" />
-              <input class="input-ctrl mono" data-tpl-tr-border="${idx}" value="${escapeHtml(tr.border || '')}" placeholder="border" style="flex:1;min-width:0" />
-            </div>
+        (tn) => `
+          <div class="tpl-part-row${tn.id === this.selectedGraphNodeId ? ' selected' : ''}" data-tpl-select-node="${escapeHtml(tn.id)}">
+            <span class="tpl-part-kind-pill" style="background:rgba(245,158,11,0.18);color:#d97706">:${escapeHtml(tn.triggerState || 'hover')}</span>
+            <span class="tpl-part-label">${escapeHtml(tn.border || tn.bg || (tn.triggerOpacity !== undefined ? `opacity:${tn.triggerOpacity}` : 'trigger'))}</span>
+            <button type="button" class="tpl-mini-ico" data-tpl-del-node="${escapeHtml(tn.id)}" title="Delete trigger node">×</button>
           </div>
         `
       )
@@ -335,131 +644,86 @@ export class TemplateEditorController {
 
     this.leftPane.innerHTML = `
       <div class="tpl-sec-block">
-        <div class="tpl-sec-head"><span>Add Visual Part</span></div>
-        <div class="tpl-add-grid">${addChipsHtml}</div>
+        <div class="tpl-sec-head"><span>Add Visual Part Node</span></div>
+        <div class="tpl-add-grid">${addPartChips}</div>
       </div>
 
       <div class="tpl-sec-block">
-        <div class="tpl-sec-head"><span>Visual Tree (${draft.parts.length})</span><span style="font-weight:500;opacity:0.7">Drag to reorder</span></div>
+        <div class="tpl-sec-head"><span>Visual Tree (${partNodes.length})</span><span style="font-weight:500;opacity:0.7">Y-order</span></div>
         <div class="tpl-parts-list">${partsHtml}</div>
       </div>
 
       <div class="tpl-sec-block">
-        <div class="tpl-sec-head"><span>Template Props ({tpl:...})</span><button type="button" class="btn btn-sm" id="tplEdAddPropBtn">+ Prop</button></div>
-        ${propsHtml || '<div style="font-size:11px;color:var(--text-muted)">No properties declared.</div>'}
+        <div class="tpl-sec-head"><span>Template Prop Nodes ({tpl:...})</span><button type="button" class="btn btn-sm" id="tplEdAddPropBtn">+ Prop</button></div>
+        ${propsHtml || '<div style="font-size:11px;color:var(--text-muted)">No prop nodes yet.</div>'}
+      </div>
+
+      <div class="tpl-sec-block">
+        <div class="tpl-sec-head"><span>Add Resource Token Node</span></div>
+        <div class="tpl-bind-chips">${resPaletteChips}</div>
       </div>
 
       <div class="tpl-sec-block">
         <div class="tpl-sec-head"><span>Visual State Triggers</span><button type="button" class="btn btn-sm" id="tplEdAddTriggerBtn">+ Trigger</button></div>
-        ${triggersHtml || '<div style="font-size:11px;color:var(--text-muted)">Add :hover, :active, :disabled, or :checked triggers.</div>'}
+        <div class="tpl-parts-list">${triggersHtml || '<div style="font-size:11px;color:var(--text-muted)">No state triggers.</div>'}</div>
       </div>
     `;
 
-    // Bind Add Part
-    this.leftPane.querySelectorAll<HTMLButtonElement>('[data-tpl-add-part]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const kind = btn.dataset.tplAddPart as ControlTemplatePartKind;
-        const part: ControlTemplatePart = {
-          id: uid('part'),
-          kind,
-          ...PART_DEFAULTS[kind]()
-        };
-        draft.parts.push(part);
-        this.selectedPartId = part.id;
-        this.renderAll();
-      });
+    this.leftPane.querySelectorAll<HTMLButtonElement>('[data-tpl-add-part]').forEach((b) => {
+      b.addEventListener('click', () => this.addPartNode(b.dataset.tplAddPart as ControlTemplatePartKind));
+    });
+    this.leftPane.querySelector('#tplEdAddPropBtn')?.addEventListener('click', () => this.addPropNode());
+    this.leftPane.querySelector('#tplEdAddTriggerBtn')?.addEventListener('click', () => this.addTriggerNode());
+    this.leftPane.querySelectorAll<HTMLButtonElement>('[data-tpl-add-res]').forEach((b) => {
+      b.addEventListener('click', () => this.addResourceNode(b.dataset.tplAddRes!));
     });
 
-    // Bind Select / Drag-Reorder / Move / Dup / Delete on Visual Tree
-    this.leftPane.querySelectorAll<HTMLElement>('[data-tpl-select-part]').forEach((row) => {
-      const idx = Number(row.dataset.tplPartIdx);
+    this.leftPane.querySelectorAll<HTMLElement>('[data-tpl-select-node]').forEach((row) => {
       row.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('button')) return;
-        this.selectedPartId = row.dataset.tplSelectPart!;
+        if ((e.target as HTMLElement).closest('button, input, select')) return;
+        this.selectedGraphNodeId = row.dataset.tplSelectNode!;
         this.renderLeftPane();
+        this.renderGraphNodes();
         this.renderPreviewStage();
         this.renderRightPane();
-      });
-      row.addEventListener('dragstart', () => {
-        this.dragPartIndex = idx;
-      });
-      row.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        row.classList.add('drag-over');
-      });
-      row.addEventListener('dragleave', () => {
-        row.classList.remove('drag-over');
-      });
-      row.addEventListener('drop', (e) => {
-        e.preventDefault();
-        row.classList.remove('drag-over');
-        if (this.dragPartIndex === null || this.dragPartIndex === idx) return;
-        const [moved] = draft.parts.splice(this.dragPartIndex, 1);
-        draft.parts.splice(idx, 0, moved);
-        this.dragPartIndex = null;
-        this.renderAll();
       });
     });
 
     this.leftPane.querySelectorAll<HTMLButtonElement>('[data-tpl-move-up]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        const i = Number(b.dataset.tplMoveUp);
-        if (i > 0) {
-          [draft.parts[i - 1], draft.parts[i]] = [draft.parts[i], draft.parts[i - 1]];
-          this.renderAll();
-        }
+        this.movePartOrder(b.dataset.tplMoveUp!, -1);
       });
     });
     this.leftPane.querySelectorAll<HTMLButtonElement>('[data-tpl-move-dn]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        const i = Number(b.dataset.tplMoveDn);
-        if (i < draft.parts.length - 1) {
-          [draft.parts[i], draft.parts[i + 1]] = [draft.parts[i + 1], draft.parts[i]];
-          this.renderAll();
-        }
+        this.movePartOrder(b.dataset.tplMoveDn!, 1);
       });
     });
     this.leftPane.querySelectorAll<HTMLButtonElement>('[data-tpl-dup-part]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        const i = Number(b.dataset.tplDupPart);
-        const orig = draft.parts[i];
-        if (!orig) return;
-        const copy: ControlTemplatePart = { ...cloneGraph(orig), id: uid('part') };
-        draft.parts.splice(i + 1, 0, copy);
-        this.selectedPartId = copy.id;
-        this.renderAll();
+        this.duplicatePartNode(b.dataset.tplDupPart!);
       });
     });
-    this.leftPane.querySelectorAll<HTMLButtonElement>('[data-tpl-del-part]').forEach((b) => {
+    this.leftPane.querySelectorAll<HTMLButtonElement>('[data-tpl-del-node]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.stopPropagation();
-        const i = Number(b.dataset.tplDelPart);
-        const removed = draft.parts.splice(i, 1)[0];
-        if (removed && this.selectedPartId === removed.id) {
-          this.selectedPartId = draft.parts[Math.min(i, draft.parts.length - 1)]?.id ?? null;
-        }
-        this.renderAll();
+        this.deleteGraphNode(b.dataset.tplDelNode!);
       });
     });
 
-    // Bind Props CRUD
-    this.leftPane.querySelector('#tplEdAddPropBtn')?.addEventListener('click', () => {
-      const name = `prop${draft.props.length + 1}`;
-      draft.props.push({ name, propType: 'String', defaultValue: 'Sample' });
-      this.samplePropValues[name] = 'Sample';
-      this.renderAll();
-    });
     this.leftPane.querySelectorAll<HTMLInputElement>('[data-tpl-ed-pname]').forEach((el) => {
       el.addEventListener('change', () => {
-        const idx = Number(el.dataset.tplEdPname);
-        const oldName = draft.props[idx].name;
+        const pn = this.draftGraph.nodes.find((n) => n.id === el.dataset.tplEdPname);
+        if (!pn) return;
+        const oldName = pn.propName || '';
         const nextName = el.value.trim() || oldName;
-        draft.props[idx].name = nextName;
+        pn.propName = nextName;
+        pn.label = nextName;
         if (oldName !== nextName) {
-          this.samplePropValues[nextName] = this.samplePropValues[oldName] ?? draft.props[idx].defaultValue;
+          this.samplePropValues[nextName] = this.samplePropValues[oldName] ?? pn.defaultValue ?? '';
           delete this.samplePropValues[oldName];
         }
         this.renderAll();
@@ -467,17 +731,24 @@ export class TemplateEditorController {
     });
     this.leftPane.querySelectorAll<HTMLSelectElement>('[data-tpl-ed-ptype]').forEach((el) => {
       el.addEventListener('change', () => {
-        draft.props[Number(el.dataset.tplEdPtype)].propType = el.value as TemplatePropType;
-        this.renderVerificationFooter();
+        const pn = this.draftGraph.nodes.find((n) => n.id === el.dataset.tplEdPtype);
+        if (pn) {
+          pn.propType = el.value as TemplatePropType;
+          this.syncCompiledDraft();
+          this.renderVerificationFooter();
+        }
       });
     });
     this.leftPane.querySelectorAll<HTMLInputElement>('[data-tpl-ed-pdef]').forEach((el) => {
       el.addEventListener('input', () => {
-        const idx = Number(el.dataset.tplEdPdef);
-        draft.props[idx].defaultValue = el.value;
-        this.samplePropValues[draft.props[idx].name] = el.value;
-        this.renderPreviewStage();
-        this.renderVerificationFooter();
+        const pn = this.draftGraph.nodes.find((n) => n.id === el.dataset.tplEdPdef);
+        if (pn) {
+          pn.defaultValue = el.value;
+          if (pn.propName) this.samplePropValues[pn.propName] = el.value;
+          this.syncCompiledDraft();
+          this.renderPreviewStage();
+          this.renderVerificationFooter();
+        }
       });
     });
     this.leftPane.querySelectorAll<HTMLInputElement>('[data-tpl-ed-psample]').forEach((el) => {
@@ -486,63 +757,253 @@ export class TemplateEditorController {
         this.renderPreviewStage();
       });
     });
-    this.leftPane.querySelectorAll<HTMLButtonElement>('[data-tpl-ed-pdel]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const removed = draft.props.splice(Number(el.dataset.tplEdPdel), 1)[0];
-        if (removed) delete this.samplePropValues[removed.name];
-        this.renderAll();
+  }
+
+  private renderGraphNodes(): void {
+    const bundle = this.getResourceBundle();
+    this.graphNodesLayer.innerHTML = '';
+
+    let maxX = 820;
+    let maxY = 580;
+
+    this.draftGraph.nodes.forEach((node) => {
+      maxX = Math.max(maxX, node.x + 260);
+      maxY = Math.max(maxY, node.y + 180);
+
+      const card = document.createElement('div');
+      card.className = `tpl-gnode kind-${node.kind}${node.id === this.selectedGraphNodeId ? ' selected' : ''}`;
+      card.dataset.tplGnodeId = node.id;
+      card.style.left = `${node.x}px`;
+      card.style.top = `${node.y}px`;
+
+      const ports = getTemplateGraphPorts(node);
+      const kindBadge =
+        node.kind === 'tpl_prop'
+          ? 'PROP'
+          : node.kind === 'tpl_resource'
+            ? 'RES'
+            : node.kind === 'tpl_part'
+              ? (node.partKind || 'part').toUpperCase()
+              : node.kind === 'tpl_trigger'
+                ? 'STATE'
+                : 'ROOT';
+
+      const title =
+        node.kind === 'tpl_prop'
+          ? node.propName || 'prop'
+          : node.kind === 'tpl_resource'
+            ? node.resourceKey || 'resource'
+            : node.kind === 'tpl_part'
+              ? node.partKind || 'part'
+              : node.kind === 'tpl_trigger'
+                ? `:${node.triggerState || 'hover'}`
+                : this.draft?.templateName || 'Template Root';
+
+      let summaryHtml = '';
+      if (node.kind === 'tpl_prop') {
+        summaryHtml = `<div class="tpl-gnode-summary">${escapeHtml(node.propType || 'String')} = ${escapeHtml(node.defaultValue || '""')}</div>`;
+      } else if (node.kind === 'tpl_resource') {
+        const resolved = resolveResourceToken(bundle, node.resourceKey, { locale: this.simLocale, darkMode: this.simDark }) || node.resourceKey || '';
+        const isHex = /^#[0-9a-fA-F]{3,8}$/.test(resolved);
+        summaryHtml = `<div class="tpl-gnode-summary" style="display:flex;align-items:center;gap:5px">${isHex ? `<span class="tpl-bind-swatch" style="background:${escapeHtml(resolved)}"></span>` : ''}${escapeHtml(resolved)}</div>`;
+      } else if (node.kind === 'tpl_part') {
+        const compiled = this.draft?.parts.find((p) => p.id === (node.partId || node.id));
+        const txt = compiled?.text || node.text || (node.partKind === 'content_presenter' ? '⊞ Child Slot' : node.partKind === 'progress' ? `${node.valueExpr || 72}%` : '');
+        if (txt) summaryHtml = `<div class="tpl-gnode-summary">${escapeHtml(txt)}</div>`;
+      } else if (node.kind === 'tpl_trigger') {
+        summaryHtml = `<div class="tpl-gnode-summary">${escapeHtml(node.border || node.bg || (node.triggerOpacity !== undefined ? `opacity: ${node.triggerOpacity}` : 'visual override'))}</div>`;
+      } else {
+        summaryHtml = `<div class="tpl-gnode-summary">${this.draft?.parts.length || 0} parts • ${(this.draft?.stateTriggers || []).length} triggers</div>`;
+      }
+
+      const insHtml = ports.inputs
+        .map((p) => {
+          const active = this.pendingWire?.nodeId === node.id && this.pendingWire.portId === p.id && this.pendingWire.dir === 'in';
+          return `<div class="tpl-gport"><span class="tpl-gport-dot${active ? ' wiring-active' : ''}" style="background:${p.color}" data-gport-node="${escapeHtml(node.id)}" data-gport-id="${p.id}" data-gport-dir="in" title="Input: ${p.label}"></span><span>${escapeHtml(p.label)}</span></div>`;
+        })
+        .join('');
+
+      const outsHtml = ports.outputs
+        .map((p) => {
+          const active = this.pendingWire?.nodeId === node.id && this.pendingWire.portId === p.id && this.pendingWire.dir === 'out';
+          return `<div class="tpl-gport"><span>${escapeHtml(p.label)}</span><span class="tpl-gport-dot${active ? ' wiring-active' : ''}" style="background:${p.color}" data-gport-node="${escapeHtml(node.id)}" data-gport-id="${p.id}" data-gport-dir="out" title="Output: ${p.label}"></span></div>`;
+        })
+        .join('');
+
+      card.innerHTML = `
+        <div class="tpl-gnode-head">
+          <span style="display:flex;align-items:center;gap:5px;min-width:0"><span class="tpl-gnode-kind">${escapeHtml(kindBadge)}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(title)}</span></span>
+          ${node.kind !== 'tpl_root' ? `<button type="button" class="tpl-mini-ico" data-gnode-del="${escapeHtml(node.id)}" title="Remove node">×</button>` : ''}
+        </div>
+        <div class="tpl-gnode-body">
+          ${summaryHtml}
+          <div class="tpl-gnode-ports">
+            <div class="tpl-gnode-col">${insHtml}</div>
+            <div class="tpl-gnode-col outs">${outsHtml}</div>
+          </div>
+        </div>
+      `;
+
+      // Select node on click
+      card.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('.tpl-gport-dot, button')) return;
+        e.stopPropagation();
+        this.selectedGraphNodeId = node.id;
+        this.renderLeftPane();
+        this.renderGraphNodes();
+        this.renderPreviewStage();
+        this.renderRightPane();
       });
+
+      card.querySelector<HTMLButtonElement>('[data-gnode-del]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.deleteGraphNode(node.id);
+      });
+
+      // Port click-to-wire
+      card.querySelectorAll<HTMLElement>('.tpl-gport-dot').forEach((dot) => {
+        dot.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.handlePortClick(dot.dataset.gportNode!, dot.dataset.gportId!, dot.dataset.gportDir as 'in' | 'out');
+        });
+      });
+
+      // Smooth drag on node header
+      const head = card.querySelector<HTMLElement>('.tpl-gnode-head')!;
+      head.addEventListener('pointerdown', (e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.selectedGraphNodeId = node.id;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origX = node.x;
+        const origY = node.y;
+
+        const onMove = (ev: PointerEvent) => {
+          node.x = Math.max(8, Math.round(origX + (ev.clientX - startX)));
+          node.y = Math.max(8, Math.round(origY + (ev.clientY - startY)));
+          card.style.left = `${node.x}px`;
+          card.style.top = `${node.y}px`;
+          this.renderGraphEdges();
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          this.renderAll();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+
+      this.graphNodesLayer.appendChild(card);
     });
 
-    // Bind Visual State Triggers CRUD
-    this.leftPane.querySelector('#tplEdAddTriggerBtn')?.addEventListener('click', () => {
-      draft.stateTriggers = draft.stateTriggers || [];
-      const used = new Set(draft.stateTriggers.map((t) => t.state));
-      const nextState = (['hover', 'active', 'disabled', 'checked'] as const).find((s) => !used.has(s)) || 'hover';
-      const newTrigger: ControlTemplateStateTrigger =
-        nextState === 'disabled'
-          ? { state: 'disabled', opacity: 0.5 }
-          : { state: nextState, border: '{res:brandAccent}' };
-      draft.stateTriggers.push(newTrigger);
-      this.renderAll();
-    });
-    this.leftPane.querySelectorAll<HTMLSelectElement>('[data-tpl-tr-state]').forEach((el) => {
-      el.addEventListener('change', () => {
-        if (!draft.stateTriggers) return;
-        draft.stateTriggers[Number(el.dataset.tplTrState)].state = el.value as ControlTemplateStateTrigger['state'];
-        this.renderPreviewStage();
-        this.renderVerificationFooter();
+    this.graphNodesLayer.style.width = `${maxX}px`;
+    this.graphNodesLayer.style.height = `${maxY}px`;
+    const svg = getRequiredEl('tplGraphSvg');
+    svg.style.width = `${maxX}px`;
+    svg.style.height = `${maxY}px`;
+  }
+
+  private handlePortClick(nodeId: string, portId: string, dir: 'in' | 'out'): void {
+    if (!this.pendingWire) {
+      this.pendingWire = { nodeId, portId, dir };
+      this.renderGraphNodes();
+      return;
+    }
+
+    if (this.pendingWire.nodeId === nodeId && this.pendingWire.portId === portId) {
+      this.pendingWire = null;
+      this.renderGraphNodes();
+      return;
+    }
+
+    if (this.pendingWire.dir === dir) {
+      this.pendingWire = { nodeId, portId, dir };
+      this.renderGraphNodes();
+      return;
+    }
+
+    const from = this.pendingWire.dir === 'out' ? this.pendingWire : { nodeId, portId, dir };
+    const to = this.pendingWire.dir === 'in' ? this.pendingWire : { nodeId, portId, dir };
+    const fromNode = this.draftGraph.nodes.find((n) => n.id === from.nodeId);
+    const toNode = this.draftGraph.nodes.find((n) => n.id === to.nodeId);
+
+    this.pendingWire = null;
+
+    if (!fromNode || !toNode || !isTemplateWireCompatible(fromNode, from.portId, toNode, to.portId)) {
+      showToast('Incompatible ControlTemplate ports');
+      this.renderGraphNodes();
+      return;
+    }
+
+    const toPortDef = getTemplateGraphPorts(toNode).inputs.find((p) => p.id === to.portId);
+    if (!toPortDef?.multi) {
+      this.draftGraph.edges = this.draftGraph.edges.filter((e) => !(e.toNode === to.nodeId && e.toPort === to.portId));
+    }
+    const exists = this.draftGraph.edges.some(
+      (e) => e.fromNode === from.nodeId && e.fromPort === from.portId && e.toNode === to.nodeId && e.toPort === to.portId
+    );
+    if (!exists) {
+      this.draftGraph.edges.push({
+        id: uid('cte'),
+        fromNode: from.nodeId,
+        fromPort: from.portId,
+        toNode: to.nodeId,
+        toPort: to.portId
       });
-    });
-    this.leftPane.querySelectorAll<HTMLInputElement>('[data-tpl-tr-op]').forEach((el) => {
-      el.addEventListener('input', () => {
-        if (!draft.stateTriggers) return;
-        const v = el.value.trim();
-        draft.stateTriggers[Number(el.dataset.tplTrOp)].opacity = v === '' ? undefined : Math.max(0, Math.min(1, Number(v)));
-        this.renderPreviewStage();
-      });
-    });
-    this.leftPane.querySelectorAll<HTMLInputElement>('[data-tpl-tr-bg]').forEach((el) => {
-      el.addEventListener('input', () => {
-        if (!draft.stateTriggers) return;
-        draft.stateTriggers[Number(el.dataset.tplTrBg)].bg = el.value || undefined;
-        this.renderPreviewStage();
-        this.renderVerificationFooter();
-      });
-    });
-    this.leftPane.querySelectorAll<HTMLInputElement>('[data-tpl-tr-border]').forEach((el) => {
-      el.addEventListener('input', () => {
-        if (!draft.stateTriggers) return;
-        draft.stateTriggers[Number(el.dataset.tplTrBorder)].border = el.value || undefined;
-        this.renderPreviewStage();
-        this.renderVerificationFooter();
-      });
-    });
-    this.leftPane.querySelectorAll<HTMLButtonElement>('[data-tpl-tr-del]').forEach((el) => {
-      el.addEventListener('click', () => {
-        draft.stateTriggers?.splice(Number(el.dataset.tplTrDel), 1);
+    }
+    this.renderAll();
+  }
+
+  private renderGraphEdges(): void {
+    if (this.viewMode === 'preview') return;
+    this.graphEdgesLayer.innerHTML = '';
+    const stageRect = this.graphNodesLayer.getBoundingClientRect();
+    if (stageRect.width === 0) return;
+
+    const getPortPos = (nodeId: string, portId: string, dir: 'in' | 'out'): { x: number; y: number } | null => {
+      const dot = this.graphNodesLayer.querySelector<HTMLElement>(
+        `.tpl-gport-dot[data-gport-node="${nodeId}"][data-gport-id="${portId}"][data-gport-dir="${dir}"]`
+      );
+      if (!dot) return null;
+      const r = dot.getBoundingClientRect();
+      return {
+        x: r.left - stageRect.left + r.width / 2,
+        y: r.top - stageRect.top + r.height / 2
+      };
+    };
+
+    this.draftGraph.edges.forEach((edge) => {
+      const p1 = getPortPos(edge.fromNode, edge.fromPort, 'out');
+      const p2 = getPortPos(edge.toNode, edge.toPort, 'in');
+      if (!p1 || !p2) return;
+
+      const fromNode = this.draftGraph.nodes.find((n) => n.id === edge.fromNode);
+      const color =
+        fromNode?.kind === 'tpl_prop'
+          ? '#3b82f6'
+          : fromNode?.kind === 'tpl_resource'
+            ? '#14b8a6'
+            : fromNode?.kind === 'tpl_trigger'
+              ? '#f59e0b'
+              : '#d946ef';
+
+      const dx = Math.max(40, Math.abs(p2.x - p1.x) * 0.48);
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('class', 'tpl-graph-edge');
+      path.setAttribute('stroke', color);
+      path.setAttribute('d', `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`);
+      const titleEl = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+      titleEl.textContent = `${edge.fromPort} → ${edge.toPort} (click to disconnect)`;
+      path.appendChild(titleEl);
+      path.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.draftGraph.edges = this.draftGraph.edges.filter((x) => x.id !== edge.id);
         this.renderAll();
       });
+      this.graphEdgesLayer.appendChild(path);
     });
   }
 
@@ -579,12 +1040,9 @@ export class TemplateEditorController {
     if (surfaceFg) root.style.setProperty('--tpl-fg', surfaceFg);
     if (cardRadius) root.style.setProperty('--tpl-radius', cardRadius);
 
-    // Apply simulated visual state trigger (:hover / :active / :disabled / :checked) directly!
     if (this.simState !== 'normal') {
       const activeTrigger = (draft.stateTriggers || []).find((tr) => tr.state === this.simState);
-      if (this.simState === 'disabled') {
-        root.style.opacity = String(activeTrigger?.opacity ?? 0.5);
-      }
+      if (this.simState === 'disabled') root.style.opacity = String(activeTrigger?.opacity ?? 0.5);
       if (activeTrigger?.bg) root.style.background = interp(activeTrigger.bg);
       if (activeTrigger?.fg) root.style.color = interp(activeTrigger.fg);
       if (activeTrigger?.border) root.style.borderColor = interp(activeTrigger.border);
@@ -594,12 +1052,13 @@ export class TemplateEditorController {
     if (!draft.parts.length) {
       const empty = document.createElement('div');
       empty.style.cssText = 'font-size:12px;opacity:0.65;text-align:center;padding:18px 8px';
-      empty.textContent = 'Add parts from the left palette to compose this ControlTemplate.';
+      empty.textContent = 'Add Visual Part nodes on the left or wire parts into Template Root.';
       root.appendChild(empty);
     } else {
       draft.parts.forEach((part) => {
+        const gNode = this.draftGraph.nodes.find((n) => n.kind === 'tpl_part' && (n.partId || n.id) === part.id);
         const wrapper = document.createElement('div');
-        wrapper.className = `tpl-wysiwyg-part${part.id === this.selectedPartId ? ' selected' : ''}`;
+        wrapper.className = `tpl-wysiwyg-part${gNode && gNode.id === this.selectedGraphNodeId ? ' selected' : ''}`;
         wrapper.dataset.wysiwygPartId = part.id;
         wrapper.innerHTML = `<span class="tpl-wysiwyg-tag">${escapeHtml(part.kind)}</span>`;
 
@@ -657,10 +1116,13 @@ export class TemplateEditorController {
         wrapper.appendChild(inner);
         wrapper.addEventListener('click', (e) => {
           e.stopPropagation();
-          this.selectedPartId = part.id;
-          this.renderLeftPane();
-          this.renderPreviewStage();
-          this.renderRightPane();
+          if (gNode) {
+            this.selectedGraphNodeId = gNode.id;
+            this.renderLeftPane();
+            this.renderGraphNodes();
+            this.renderPreviewStage();
+            this.renderRightPane();
+          }
         });
         root.appendChild(wrapper);
       });
@@ -673,14 +1135,153 @@ export class TemplateEditorController {
   private renderRightPane(): void {
     if (!this.draft) return;
     const draft = this.draft;
-    const part = draft.parts.find((p) => p.id === this.selectedPartId) || null;
+    const node = this.draftGraph.nodes.find((n) => n.id === this.selectedGraphNodeId) || null;
     const bundle = this.getResourceBundle();
 
-    if (!part) {
-      this.rightPane.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:12px 4px">Select a visual part from the tree or live preview canvas to edit its properties and bindings.</div>`;
+    if (!node) {
+      this.rightPane.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:12px 4px">Select any node on the Template Graph or click a visual part on the Preview stage to inspect it.</div>`;
       return;
     }
 
+    if (node.kind === 'tpl_root') {
+      this.rightPane.innerHTML = `
+        <div class="tpl-sec-block">
+          <div class="tpl-sec-head"><span>Template Root</span><span class="tpl-part-kind-pill" style="background:rgba(16,185,129,0.18);color:#10b981">ROOT</span></div>
+          <p style="font-size:11.5px;color:var(--text-secondary)">Connect <strong>Visual Part</strong> nodes into <code>parts[]</code> (ordered top-to-bottom by Y position) and <strong>State Trigger</strong> nodes into <code>triggers[]</code>.</p>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-primary)">Connected parts: ${draft.parts.length}<br/>Connected triggers: ${(draft.stateTriggers || []).length}</div>
+        </div>
+      `;
+      return;
+    }
+
+    if (node.kind === 'tpl_prop') {
+      this.rightPane.innerHTML = `
+        <div class="tpl-sec-block">
+          <div class="tpl-sec-head"><span>Template Prop Node</span><span class="tpl-part-kind-pill" style="background:rgba(59,130,246,0.18);color:#3b82f6">PROP</span></div>
+          <div class="field-group">
+            <label class="field-label" for="tplRNPropName">Property Name</label>
+            <input class="input-ctrl mono" id="tplRNPropName" value="${escapeHtml(node.propName || '')}" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tplRNPropType">Type</label>
+            <select class="select-ctrl mono" id="tplRNPropType">
+              ${(['String', 'Nat', 'Bool', 'Color'] as TemplatePropType[]).map((t) => `<option value="${t}"${(node.propType || 'String') === t ? ' selected' : ''}>${t}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tplRNPropDef">Default Value</label>
+            <input class="input-ctrl mono" id="tplRNPropDef" value="${escapeHtml(node.defaultValue || '')}" />
+          </div>
+          <p style="font-size:11px;color:var(--text-muted)">Wire the blue <code>{tpl:${escapeHtml(node.propName || 'prop')}}</code> output dot into any Visual Part's <code>text</code>, <code>bg</code>, <code>fg</code>, <code>border</code>, or <code>visible</code> port.</p>
+        </div>
+      `;
+      this.rightPane.querySelector<HTMLInputElement>('#tplRNPropName')?.addEventListener('change', (e) => {
+        const old = node.propName || '';
+        const next = (e.currentTarget as HTMLInputElement).value.trim() || old;
+        node.propName = next;
+        node.label = next;
+        if (old !== next) {
+          this.samplePropValues[next] = this.samplePropValues[old] ?? node.defaultValue ?? '';
+          delete this.samplePropValues[old];
+        }
+        this.renderAll();
+      });
+      this.rightPane.querySelector<HTMLSelectElement>('#tplRNPropType')?.addEventListener('change', (e) => {
+        node.propType = (e.currentTarget as HTMLSelectElement).value as TemplatePropType;
+        this.renderAll();
+      });
+      this.rightPane.querySelector<HTMLInputElement>('#tplRNPropDef')?.addEventListener('input', (e) => {
+        node.defaultValue = (e.currentTarget as HTMLInputElement).value;
+        if (node.propName) this.samplePropValues[node.propName] = node.defaultValue;
+        this.syncCompiledDraft();
+        this.renderGraphNodes();
+        this.renderPreviewStage();
+        this.renderVerificationFooter();
+      });
+      return;
+    }
+
+    if (node.kind === 'tpl_resource') {
+      const allKeys = bundle
+        ? [...new Set([...(bundle.tokens || []).map((t) => t.key), ...(bundle.entries || []).map((e) => e.key)])]
+        : [];
+      this.rightPane.innerHTML = `
+        <div class="tpl-sec-block">
+          <div class="tpl-sec-head"><span>Resource Token Node</span><span class="tpl-part-kind-pill" style="background:rgba(20,184,166,0.18);color:#14b8a6">RES</span></div>
+          <div class="field-group">
+            <label class="field-label" for="tplRNResKey">Resource Key</label>
+            ${
+              allKeys.length
+                ? `<select class="select-ctrl mono" id="tplRNResKey">${allKeys.map((k) => `<option value="${escapeHtml(k)}"${node.resourceKey === k ? ' selected' : ''}>${escapeHtml(k)}</option>`).join('')}</select>`
+                : `<input class="input-ctrl mono" id="tplRNResKey" value="${escapeHtml(node.resourceKey || '')}" />`
+            }
+          </div>
+          <p style="font-size:11px;color:var(--text-muted)">Wire the teal <code>{res:${escapeHtml(node.resourceKey || 'key')}}</code> output dot into any Visual Part or State Trigger brush/text port.</p>
+        </div>
+      `;
+      this.rightPane.querySelector<HTMLInputElement | HTMLSelectElement>('#tplRNResKey')?.addEventListener('change', (e) => {
+        node.resourceKey = (e.currentTarget as HTMLInputElement | HTMLSelectElement).value;
+        node.label = node.resourceKey;
+        this.renderAll();
+      });
+      return;
+    }
+
+    if (node.kind === 'tpl_trigger') {
+      this.rightPane.innerHTML = `
+        <div class="tpl-sec-block">
+          <div class="tpl-sec-head"><span>State Trigger Node</span><span class="tpl-part-kind-pill" style="background:rgba(245,158,11,0.18);color:#d97706">STATE</span></div>
+          <div class="field-group">
+            <label class="field-label" for="tplRNTrState">Visual State</label>
+            <select class="select-ctrl mono" id="tplRNTrState">
+              ${(['hover', 'active', 'disabled', 'checked'] as const).map((s) => `<option value="${s}"${(node.triggerState || 'hover') === s ? ' selected' : ''}>:${s}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tplRNTrBg">Override Background</label>
+            <input class="input-ctrl mono" id="tplRNTrBg" value="${escapeHtml(node.bg || '')}" placeholder="{res:brandAccent} or wire bg" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tplRNTrBorder">Override Border</label>
+            <input class="input-ctrl mono" id="tplRNTrBorder" value="${escapeHtml(node.border || '')}" placeholder="{res:brandAccent} or wire border" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tplRNTrOp">Opacity (0.0 – 1.0)</label>
+            <input class="input-ctrl mono" id="tplRNTrOp" type="number" step="0.05" min="0" max="1" value="${node.triggerOpacity ?? ''}" />
+          </div>
+        </div>
+      `;
+      this.rightPane.querySelector<HTMLSelectElement>('#tplRNTrState')?.addEventListener('change', (e) => {
+        node.triggerState = (e.currentTarget as HTMLSelectElement).value as ControlTemplateGraphNode['triggerState'];
+        node.label = `:${node.triggerState}`;
+        this.renderAll();
+      });
+      this.rightPane.querySelector<HTMLInputElement>('#tplRNTrBg')?.addEventListener('input', (e) => {
+        node.bg = (e.currentTarget as HTMLInputElement).value || undefined;
+        this.syncCompiledDraft();
+        this.renderGraphNodes();
+        this.renderPreviewStage();
+        this.renderVerificationFooter();
+      });
+      this.rightPane.querySelector<HTMLInputElement>('#tplRNTrBorder')?.addEventListener('input', (e) => {
+        node.border = (e.currentTarget as HTMLInputElement).value || undefined;
+        this.syncCompiledDraft();
+        this.renderGraphNodes();
+        this.renderPreviewStage();
+        this.renderVerificationFooter();
+      });
+      this.rightPane.querySelector<HTMLInputElement>('#tplRNTrOp')?.addEventListener('input', (e) => {
+        const v = (e.currentTarget as HTMLInputElement).value.trim();
+        node.triggerOpacity = v === '' ? undefined : Math.max(0, Math.min(1, Number(v)));
+        this.syncCompiledDraft();
+        this.renderGraphNodes();
+        this.renderPreviewStage();
+      });
+      return;
+    }
+
+    // Selected Visual Part Node (`tpl_part`)
+    const compiledPart = draft.parts.find((p) => p.id === (node.partId || node.id));
     const resolveHexForPicker = (raw?: string, fallback = '#2563eb'): string => {
       if (!raw) return fallback;
       const resolved = interpolateTemplateString(raw, {
@@ -697,50 +1298,50 @@ export class TemplateEditorController {
       ? draft.props
           .map(
             (p) =>
-              `<button type="button" class="tpl-bind-chip" data-insert-token="{tpl:${escapeHtml(p.name)}}" title="Insert {tpl:${escapeHtml(p.name)}} into focused field">{tpl:${escapeHtml(p.name)}}</button>`
+              `<button type="button" class="tpl-bind-chip" data-insert-token="{tpl:${escapeHtml(p.name)}}" title="Wire/bind {tpl:${escapeHtml(p.name)}}">{tpl:${escapeHtml(p.name)}}</button>`
           )
           .join('')
-      : `<span style="font-size:10.5px;color:var(--text-muted)">Add Template Props on the left to bind them.</span>`;
+      : `<span style="font-size:10.5px;color:var(--text-muted)">Add Template Props on the left.</span>`;
 
     const resTokensHtml = bundle
       ? [
           ...(bundle.tokens || []).map((t) => {
             const val = this.simDark && t.darkValue ? t.darkValue : t.value;
             const swatch = t.kind === 'color' ? `<span class="tpl-bind-swatch" style="background:${escapeHtml(val)}"></span>` : '';
-            return `<button type="button" class="tpl-bind-chip res" data-insert-token="{res:${escapeHtml(t.key)}}" title="${escapeHtml(t.key)} = ${escapeHtml(val)}">${swatch}{res:${escapeHtml(t.key)}}</button>`;
+            return `<button type="button" class="tpl-bind-chip res" data-insert-token="{res:${escapeHtml(t.key)}}" title="Wire/bind {res:${escapeHtml(t.key)}} = ${escapeHtml(val)}">${swatch}{res:${escapeHtml(t.key)}}</button>`;
           }),
           ...(bundle.entries || []).map(
             (e) =>
-              `<button type="button" class="tpl-bind-chip res" data-insert-token="{res:${escapeHtml(e.key)}}" title="i18n string: ${escapeHtml(e.values[this.simLocale] || '')}">🌐 {res:${escapeHtml(e.key)}}</button>`
+              `<button type="button" class="tpl-bind-chip res" data-insert-token="{res:${escapeHtml(e.key)}}" title="i18n string">🌐 {res:${escapeHtml(e.key)}}</button>`
           )
         ].join('')
       : `<span style="font-size:10.5px;color:var(--text-muted)">Wire a Resource Dictionary node to bind tokens.</span>`;
 
     this.rightPane.innerHTML = `
       <div class="tpl-sec-block">
-        <div class="tpl-sec-head"><span>Selected Part Inspector</span><span class="tpl-part-kind-pill">${escapeHtml(part.kind)}</span></div>
+        <div class="tpl-sec-head"><span>Visual Part Node</span><span class="tpl-part-kind-pill">${escapeHtml(node.partKind || 'text')}</span></div>
 
         <div class="field-group">
           <label class="field-label" for="tplPartKindSel">Part Kind</label>
           <select class="select-ctrl mono" id="tplPartKindSel">
-            ${PART_KINDS.map((k) => `<option value="${k}"${part.kind === k ? ' selected' : ''}>${k}</option>`).join('')}
+            ${PART_KINDS.map((k) => `<option value="${k}"${node.partKind === k ? ' selected' : ''}>${k}</option>`).join('')}
           </select>
         </div>
 
         ${
-          part.kind !== 'divider' && part.kind !== 'content_presenter' && part.kind !== 'progress'
+          node.partKind !== 'divider' && node.partKind !== 'content_presenter' && node.partKind !== 'progress'
             ? `<div class="field-group">
-                <label class="field-label" for="tplPartTextInp">Text / Label <span class="field-hint">{tpl:...} / {res:...}</span></label>
-                <input class="input-ctrl mono" id="tplPartTextInp" data-part-field="text" value="${escapeHtml(part.text || '')}" placeholder="{tpl:title}" />
+                <label class="field-label" for="tplPartTextInp">Text / Label <span class="field-hint">wire or type</span></label>
+                <input class="input-ctrl mono" id="tplPartTextInp" data-part-field="text" value="${escapeHtml(compiledPart?.text || node.text || '')}" placeholder="{tpl:title}" />
               </div>`
             : ''
         }
 
         ${
-          part.kind === 'progress'
+          node.partKind === 'progress'
             ? `<div class="field-group">
-                <label class="field-label" for="tplPartValInp">Progress Value (0–100 or {tpl:...})</label>
-                <input class="input-ctrl mono" id="tplPartValInp" data-part-field="valueExpr" value="${escapeHtml(part.valueExpr || '65')}" />
+                <label class="field-label" for="tplPartValInp">Progress Value (0–100)</label>
+                <input class="input-ctrl mono" id="tplPartValInp" data-part-field="valueExpr" value="${escapeHtml(node.valueExpr || '72')}" />
               </div>`
             : ''
         }
@@ -748,74 +1349,69 @@ export class TemplateEditorController {
         <div class="field-group">
           <label class="field-label" for="tplPartBgInp">Background Brush</label>
           <div class="tpl-color-input-row">
-            <input type="color" class="tpl-color-mini" id="tplPartBgColor" value="${resolveHexForPicker(part.bg, '#2563eb')}" aria-label="Pick background color" />
-            <input class="input-ctrl mono" id="tplPartBgInp" data-part-field="bg" value="${escapeHtml(part.bg || '')}" placeholder="{res:brandAccent} or #hex" style="flex:1" />
+            <input type="color" class="tpl-color-mini" id="tplPartBgColor" value="${resolveHexForPicker(compiledPart?.bg || node.bg, '#2563eb')}" aria-label="Pick background color" />
+            <input class="input-ctrl mono" id="tplPartBgInp" data-part-field="bg" value="${escapeHtml(compiledPart?.bg || node.bg || '')}" placeholder="{res:brandAccent}" style="flex:1" />
           </div>
         </div>
 
         <div class="field-group">
-          <label class="field-label" for="tplPartFgInp">Foreground / Text Brush</label>
+          <label class="field-label" for="tplPartFgInp">Foreground Brush</label>
           <div class="tpl-color-input-row">
-            <input type="color" class="tpl-color-mini" id="tplPartFgColor" value="${resolveHexForPicker(part.fg, '#0f172a')}" aria-label="Pick text color" />
-            <input class="input-ctrl mono" id="tplPartFgInp" data-part-field="fg" value="${escapeHtml(part.fg || '')}" placeholder="{res:surfaceFg} or #ffffff" style="flex:1" />
+            <input type="color" class="tpl-color-mini" id="tplPartFgColor" value="${resolveHexForPicker(compiledPart?.fg || node.fg, '#0f172a')}" aria-label="Pick text color" />
+            <input class="input-ctrl mono" id="tplPartFgInp" data-part-field="fg" value="${escapeHtml(compiledPart?.fg || node.fg || '')}" placeholder="{res:surfaceFg}" style="flex:1" />
           </div>
         </div>
 
         <div class="field-group">
           <label class="field-label" for="tplPartBorderInp">Border Brush</label>
           <div class="tpl-color-input-row">
-            <input type="color" class="tpl-color-mini" id="tplPartBorderColor" value="${resolveHexForPicker(part.border, '#cbd5e1')}" aria-label="Pick border color" />
-            <input class="input-ctrl mono" id="tplPartBorderInp" data-part-field="border" value="${escapeHtml(part.border || '')}" placeholder="{res:brandAccent}" style="flex:1" />
+            <input type="color" class="tpl-color-mini" id="tplPartBorderColor" value="${resolveHexForPicker(compiledPart?.border || node.border, '#cbd5e1')}" aria-label="Pick border color" />
+            <input class="input-ctrl mono" id="tplPartBorderInp" data-part-field="border" value="${escapeHtml(compiledPart?.border || node.border || '')}" placeholder="{res:brandAccent}" style="flex:1" />
           </div>
         </div>
 
         <div class="tpl-prop-row">
           <div class="field-group" style="flex:1">
             <label class="field-label" for="tplPartFontInp">Font Size</label>
-            <input class="input-ctrl mono" id="tplPartFontInp" data-part-field="fontSize" value="${escapeHtml(part.fontSize || '')}" placeholder="14px" />
+            <input class="input-ctrl mono" id="tplPartFontInp" data-part-field="fontSize" value="${escapeHtml(node.fontSize || '')}" placeholder="14px" />
           </div>
           <div class="field-group" style="flex:1">
             <label class="field-label" for="tplPartRadInp">Radius</label>
-            <input class="input-ctrl mono" id="tplPartRadInp" data-part-field="radius" value="${escapeHtml(part.radius || '')}" placeholder="{res:cardRadius}" />
+            <input class="input-ctrl mono" id="tplPartRadInp" data-part-field="radius" value="${escapeHtml(node.radius || '')}" placeholder="{res:cardRadius}" />
           </div>
         </div>
 
         <div class="field-group">
           <label class="field-label" for="tplPartPadInp">Padding</label>
-          <input class="input-ctrl mono" id="tplPartPadInp" data-part-field="padding" value="${escapeHtml(part.padding || '')}" placeholder="6px 10px" />
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" for="tplPartVisSel">Visible When Prop (Optional)</label>
-          <select class="select-ctrl mono" id="tplPartVisSel">
-            <option value="">Always visible</option>
-            ${draft.props
-              .map((p) => `<option value="${escapeHtml(p.name)}"${part.visibleProp === p.name ? ' selected' : ''}>${escapeHtml(p.name)} (${p.propType})</option>`)
-              .join('')}
-          </select>
+          <input class="input-ctrl mono" id="tplPartPadInp" data-part-field="padding" value="${escapeHtml(node.padding || '')}" placeholder="6px 10px" />
         </div>
       </div>
 
       <div class="tpl-sec-block">
-        <div class="tpl-sec-head"><span>Click to Bind Prop → <code>${escapeHtml(this.lastFocusedField)}</code></span></div>
+        <div class="tpl-sec-head"><span>Click to Wire Prop → <code>${escapeHtml(this.lastFocusedField)}</code></span></div>
         <div class="tpl-bind-chips">${propChipsHtml}</div>
       </div>
 
       <div class="tpl-sec-block">
-        <div class="tpl-sec-head"><span>Click to Bind Resource → <code>${escapeHtml(this.lastFocusedField)}</code></span></div>
+        <div class="tpl-sec-head"><span>Click to Wire Resource → <code>${escapeHtml(this.lastFocusedField)}</code></span></div>
         <div class="tpl-bind-chips">${resTokensHtml}</div>
       </div>
     `;
 
-    // Bind Part Kind
     this.rightPane.querySelector<HTMLSelectElement>('#tplPartKindSel')?.addEventListener('change', (e) => {
-      part.kind = (e.currentTarget as HTMLSelectElement).value as ControlTemplatePartKind;
+      node.partKind = (e.currentTarget as HTMLSelectElement).value as ControlTemplatePartKind;
+      node.label = node.partKind;
       this.renderAll();
     });
 
-    // Bind text/style inputs & track lastFocusedField
+    const clearPortWireIfManual = (field: EditableField) => {
+      if (['text', 'bg', 'fg', 'border'].includes(field)) {
+        this.draftGraph.edges = this.draftGraph.edges.filter((e) => !(e.toNode === node.id && e.toPort === field));
+      }
+    };
+
     this.rightPane.querySelectorAll<HTMLInputElement>('[data-part-field]').forEach((inp) => {
-      const field = inp.dataset.partField as EditablePartField;
+      const field = inp.dataset.partField as EditableField;
       inp.addEventListener('focus', () => {
         this.lastFocusedField = field;
         this.rightPane.querySelectorAll('.tpl-sec-head code').forEach((c) => {
@@ -823,49 +1419,73 @@ export class TemplateEditorController {
         });
       });
       inp.addEventListener('input', () => {
-        (part as unknown as Record<string, string | undefined>)[field] = inp.value || undefined;
+        clearPortWireIfManual(field);
+        (node as unknown as Record<string, string | undefined>)[field] = inp.value || undefined;
+        this.syncCompiledDraft();
         this.renderLeftPane();
+        this.renderGraphNodes();
         this.renderPreviewStage();
         this.renderVerificationFooter();
+        requestAnimationFrame(() => this.renderGraphEdges());
       });
     });
 
-    // Bind native color pickers
     const bindColor = (pickerId: string, inputId: string, field: 'bg' | 'fg' | 'border') => {
       const picker = this.rightPane.querySelector<HTMLInputElement>(pickerId);
       const txt = this.rightPane.querySelector<HTMLInputElement>(inputId);
       picker?.addEventListener('input', () => {
-        part[field] = picker.value;
+        clearPortWireIfManual(field);
+        node[field] = picker.value;
         if (txt) txt.value = picker.value;
         this.lastFocusedField = field;
+        this.syncCompiledDraft();
+        this.renderGraphNodes();
         this.renderPreviewStage();
         this.renderVerificationFooter();
+        requestAnimationFrame(() => this.renderGraphEdges());
       });
     };
     bindColor('#tplPartBgColor', '#tplPartBgInp', 'bg');
     bindColor('#tplPartFgColor', '#tplPartFgInp', 'fg');
     bindColor('#tplPartBorderColor', '#tplPartBorderInp', 'border');
 
-    // Bind visibleProp
-    this.rightPane.querySelector<HTMLSelectElement>('#tplPartVisSel')?.addEventListener('change', (e) => {
-      part.visibleProp = (e.currentTarget as HTMLSelectElement).value || undefined;
-      this.renderPreviewStage();
-      this.renderVerificationFooter();
-    });
-
-    // Bind one-click {tpl:...} / {res:...} token insertion chips
+    // One-click binding chips actually CREATE A LIVE WIRE on the Control Template Node Graph!
     this.rightPane.querySelectorAll<HTMLButtonElement>('[data-insert-token]').forEach((chip) => {
       chip.addEventListener('click', () => {
         const token = chip.dataset.insertToken!;
         const field = this.lastFocusedField;
-        const targetInp = this.rightPane.querySelector<HTMLInputElement>(`[data-part-field="${field}"]`);
-        const isBrush = field === 'bg' || field === 'fg' || field === 'border' || field === 'radius';
-        const nextVal = isBrush ? token : `${(part[field] || '').trim() ? `${part[field]} ` : ''}${token}`;
-        (part as unknown as Record<string, string | undefined>)[field] = nextVal;
-        if (targetInp) targetInp.value = nextVal;
-        this.renderLeftPane();
-        this.renderPreviewStage();
-        this.renderVerificationFooter();
+        const tplMatch = token.match(/^\{tpl:([a-zA-Z0-9_]+)\}$/);
+        const resMatch = token.match(/^\{res:([a-zA-Z0-9_.-]+)\}$/);
+
+        if (['text', 'bg', 'fg', 'border'].includes(field) && (tplMatch || resMatch)) {
+          let srcNode: ControlTemplateGraphNode | undefined;
+          if (tplMatch) {
+            srcNode = this.draftGraph.nodes.find((n) => n.kind === 'tpl_prop' && n.propName === tplMatch[1]);
+          } else if (resMatch) {
+            srcNode = this.draftGraph.nodes.find((n) => n.kind === 'tpl_resource' && n.resourceKey === resMatch[1]);
+            if (!srcNode) {
+              this.addResourceNode(resMatch[1]);
+              srcNode = this.draftGraph.nodes.find((n) => n.kind === 'tpl_resource' && n.resourceKey === resMatch[1]);
+            }
+          }
+          if (srcNode) {
+            this.draftGraph.edges = this.draftGraph.edges.filter((e) => !(e.toNode === node.id && e.toPort === field));
+            this.draftGraph.edges.push({
+              id: uid('cte'),
+              fromNode: srcNode.id,
+              fromPort: 'val',
+              toNode: node.id,
+              toPort: field
+            });
+            (node as unknown as Record<string, string | undefined>)[field] = token;
+            this.selectedGraphNodeId = node.id;
+            this.renderAll();
+            return;
+          }
+        }
+
+        (node as unknown as Record<string, string | undefined>)[field] = token;
+        this.renderAll();
       });
     });
   }
@@ -887,13 +1507,13 @@ export class TemplateEditorController {
     const missingRes = bundle ? usedRes.filter((k) => !availRes.has(k)) : [];
 
     const errors: string[] = [];
-    if (!draft.parts.length) errors.push('TPL001: needs ≥ 1 part');
+    if (!draft.parts.length) errors.push('TPL001: wire ≥ 1 Visual Part node into Template Root');
     if (missingProps.length) errors.push(`TPL002: undeclared {tpl:${missingProps.join(', ')}}`);
     if (missingRes.length) errors.push(`TPL003: unresolved {res:${missingRes.join(', ')}}`);
 
     if (errors.length === 0) {
       this.verifyStatusEl.className = 'logic-status ok';
-      this.verifyStatusEl.textContent = `✓ Valid (${draft.props.length} props · ${draft.parts.length} parts · ${usedRes.length} {res} bindings) — Lean 4 control_templates_valid ready`;
+      this.verifyStatusEl.textContent = `✓ Valid (${this.draftGraph.nodes.length} nodes · ${this.draftGraph.edges.length} wires · ${draft.parts.length} parts) — Lean 4 control_templates_valid ready`;
     } else {
       this.verifyStatusEl.className = 'logic-status err';
       this.verifyStatusEl.textContent = `✗ ${errors.join(' | ')}`;
@@ -910,16 +1530,18 @@ export class TemplateEditorController {
       return;
     }
 
+    this.syncCompiledDraft();
     this.activeCallbacks.recordHistory();
     target.templateName = this.draft.templateName.trim() || target.name;
     target.targetKind = this.draft.targetKind;
     target.props = cloneGraph(this.draft.props);
     target.parts = cloneGraph(this.draft.parts);
     target.stateTriggers = cloneGraph(this.draft.stateTriggers || []);
+    target.templateGraph = cloneGraph(this.draftGraph);
 
     const cb = this.activeCallbacks;
     this.close();
     cb.refreshAll({ rebuildPreview: true });
-    showToast(`Applied visual template '${target.templateName}' (${target.parts.length} parts)`);
+    showToast(`Applied node-based template '${target.templateName}' (${target.parts.length} parts, ${this.draftGraph.edges.length} wires)`);
   }
 }

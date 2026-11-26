@@ -1,4 +1,16 @@
-import type { ControlTemplateNode, ResourceBundleNode, RuntimeStateMap, StyleTokenNode } from '../types.js';
+import type {
+  ControlTemplateGraph,
+  ControlTemplateGraphEdge,
+  ControlTemplateGraphNode,
+  ControlTemplateNode,
+  ControlTemplatePart,
+  ControlTemplateStateTrigger,
+  ResourceBundleNode,
+  RuntimeStateMap,
+  StyleTokenNode,
+  TemplatePropDef
+} from '../types.js';
+import { uid } from '../utils.js';
 
 export function isValidHexColor(hex: string): boolean {
   return /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.test((hex || '').trim());
@@ -192,4 +204,306 @@ export function interpolateTemplateString(
       });
   // Two passes so `{tpl:title}` -> `"{res:heroTitle}"` -> localized/themed resource value!
   return resolveSinglePass(resolveSinglePass(raw));
+}
+
+/** Auto-layout a ControlTemplateGraph into 3 clean topological columns (Sources → Parts/Triggers → Template Root). */
+export function autoLayoutControlTemplateGraph(graph: ControlTemplateGraph): void {
+  const props = graph.nodes.filter((n) => n.kind === 'tpl_prop');
+  const resources = graph.nodes.filter((n) => n.kind === 'tpl_resource');
+  const parts = graph.nodes.filter((n) => n.kind === 'tpl_part');
+  const triggers = graph.nodes.filter((n) => n.kind === 'tpl_trigger');
+  const roots = graph.nodes.filter((n) => n.kind === 'tpl_root');
+
+  let leftY = 28;
+  props.forEach((n) => {
+    n.x = 24;
+    n.y = leftY;
+    leftY += 76;
+  });
+  if (props.length && resources.length) leftY += 14;
+  resources.forEach((n) => {
+    n.x = 24;
+    n.y = leftY;
+    leftY += 68;
+  });
+
+  let midY = 28;
+  parts.forEach((n) => {
+    n.x = 280;
+    n.y = midY;
+    midY += 126;
+  });
+  if (parts.length && triggers.length) midY += 14;
+  triggers.forEach((n) => {
+    n.x = 280;
+    n.y = midY;
+    midY += 96;
+  });
+
+  const centerY = Math.max(80, Math.round(Math.max(leftY, midY) / 2 - 58));
+  roots.forEach((n, idx) => {
+    n.x = 560;
+    n.y = centerY + idx * 120;
+  });
+}
+
+/** Convert a ControlTemplateNode into an editable, wired Node-Based ControlTemplateGraph. */
+export function controlTemplateToGraph(
+  tpl: ControlTemplateNode,
+  bundle?: ResourceBundleNode | null
+): ControlTemplateGraph {
+  const nodes: ControlTemplateGraphNode[] = [];
+  const edges: ControlTemplateGraphEdge[] = [];
+
+  const rootId = 'ct_root';
+  nodes.push({
+    id: rootId,
+    kind: 'tpl_root',
+    label: tpl.templateName || tpl.name || 'ControlTemplate',
+    x: 560,
+    y: 120
+  });
+
+  const propNodeByName = new Map<string, string>();
+  (tpl.props || []).forEach((p, idx) => {
+    const id = `ct_prop_${idx}`;
+    propNodeByName.set(p.name, id);
+    nodes.push({
+      id,
+      kind: 'tpl_prop',
+      label: p.name,
+      propName: p.name,
+      propType: p.propType,
+      defaultValue: p.defaultValue,
+      x: 24,
+      y: 28 + idx * 76
+    });
+  });
+
+  // Collect all referenced `{res:key}` keys (plus key tokens if none referenced yet)
+  const refResKeys = extractTemplateResourceKeys(tpl);
+  const availKeys = new Set<string>([
+    ...(bundle?.tokens || []).map((t) => t.key),
+    ...(bundle?.entries || []).map((e) => e.key)
+  ]);
+  const resKeysToCreate = [...new Set(refResKeys)];
+  if (resKeysToCreate.length === 0 && availKeys.size > 0) {
+    resKeysToCreate.push(...[...availKeys].slice(0, 3));
+  }
+
+  const resNodeByKey = new Map<string, string>();
+  resKeysToCreate.forEach((key, idx) => {
+    const id = `ct_res_${idx}`;
+    resNodeByKey.set(key, id);
+    nodes.push({
+      id,
+      kind: 'tpl_resource',
+      label: key,
+      resourceKey: key,
+      x: 24,
+      y: 300 + idx * 68
+    });
+  });
+
+  const tryWireToken = (raw: string | undefined, toNode: string, toPort: string): void => {
+    if (!raw) return;
+    const trimmed = raw.trim();
+    const tplMatch = trimmed.match(/^\{tpl:([a-zA-Z0-9_]+)\}$/);
+    if (tplMatch && propNodeByName.has(tplMatch[1])) {
+      edges.push({
+        id: uid('cte'),
+        fromNode: propNodeByName.get(tplMatch[1])!,
+        fromPort: 'val',
+        toNode,
+        toPort
+      });
+      return;
+    }
+    const resMatch = trimmed.match(/^\{res:([a-zA-Z0-9_.-]+)\}$/);
+    if (resMatch && resNodeByKey.has(resMatch[1])) {
+      edges.push({
+        id: uid('cte'),
+        fromNode: resNodeByKey.get(resMatch[1])!,
+        fromPort: 'val',
+        toNode,
+        toPort
+      });
+    }
+  };
+
+  (tpl.parts || []).forEach((part, idx) => {
+    const id = part.id || `ct_part_${idx}`;
+    nodes.push({
+      id,
+      kind: 'tpl_part',
+      partId: id,
+      partKind: part.kind,
+      label: part.kind,
+      text: part.text,
+      bg: part.bg,
+      fg: part.fg,
+      border: part.border,
+      radius: part.radius,
+      padding: part.padding,
+      fontSize: part.fontSize,
+      valueExpr: part.valueExpr,
+      visibleProp: part.visibleProp,
+      x: 280,
+      y: 28 + idx * 126
+    });
+    tryWireToken(part.text, id, 'text');
+    tryWireToken(part.bg, id, 'bg');
+    tryWireToken(part.fg, id, 'fg');
+    tryWireToken(part.border, id, 'border');
+    if (part.visibleProp && propNodeByName.has(part.visibleProp)) {
+      edges.push({
+        id: uid('cte'),
+        fromNode: propNodeByName.get(part.visibleProp)!,
+        fromPort: 'val',
+        toNode: id,
+        toPort: 'visible'
+      });
+    }
+    edges.push({
+      id: uid('cte'),
+      fromNode: id,
+      fromPort: 'part',
+      toNode: rootId,
+      toPort: 'parts'
+    });
+  });
+
+  (tpl.stateTriggers || []).forEach((tr, idx) => {
+    const id = `ct_trig_${idx}`;
+    nodes.push({
+      id,
+      kind: 'tpl_trigger',
+      label: `:${tr.state}`,
+      triggerState: tr.state,
+      bg: tr.bg,
+      fg: tr.fg,
+      border: tr.border,
+      triggerOpacity: tr.opacity,
+      x: 280,
+      y: 420 + idx * 96
+    });
+    tryWireToken(tr.bg, id, 'bg');
+    tryWireToken(tr.fg, id, 'fg');
+    tryWireToken(tr.border, id, 'border');
+    edges.push({
+      id: uid('cte'),
+      fromNode: id,
+      fromPort: 'trigger',
+      toNode: rootId,
+      toPort: 'triggers'
+    });
+  });
+
+  const graph: ControlTemplateGraph = { nodes, edges };
+  autoLayoutControlTemplateGraph(graph);
+  return graph;
+}
+
+/** Compile a Node-Based ControlTemplateGraph back into canonical ControlTemplateNode props, parts & stateTriggers. */
+export function graphToControlTemplate(
+  graph: ControlTemplateGraph
+): {
+  props: TemplatePropDef[];
+  parts: ControlTemplatePart[];
+  stateTriggers: ControlTemplateStateTrigger[];
+} {
+  const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
+  const rootNode = graph.nodes.find((n) => n.kind === 'tpl_root') || null;
+
+  const resolveWiredBinding = (targetNodeId: string, toPort: string): string | null => {
+    const edge = graph.edges.find((e) => e.toNode === targetNodeId && e.toPort === toPort);
+    if (!edge) return null;
+    const src = nodeById.get(edge.fromNode);
+    if (!src) return null;
+    if (src.kind === 'tpl_prop' && src.propName) return `{tpl:${src.propName}}`;
+    if (src.kind === 'tpl_resource' && src.resourceKey) return `{res:${src.resourceKey}}`;
+    return null;
+  };
+
+  const resolveWiredPropName = (targetNodeId: string, toPort: string): string | undefined => {
+    const edge = graph.edges.find((e) => e.toNode === targetNodeId && e.toPort === toPort);
+    if (!edge) return undefined;
+    const src = nodeById.get(edge.fromNode);
+    return src && src.kind === 'tpl_prop' && src.propName ? src.propName : undefined;
+  };
+
+  const props: TemplatePropDef[] = graph.nodes
+    .filter((n) => n.kind === 'tpl_prop')
+    .sort((a, b) => a.y - b.y)
+    .map((n) => ({
+      name: (n.propName || n.label || 'prop').trim() || 'prop',
+      propType: n.propType || 'String',
+      defaultValue: n.defaultValue ?? ''
+    }));
+
+  // Parts wired into Template Root (or all tpl_part nodes if root has no wires yet), ordered top-to-bottom by Y!
+  const wiredPartIds = rootNode
+    ? new Set(
+        graph.edges
+          .filter((e) => e.toNode === rootNode.id && e.toPort === 'parts')
+          .map((e) => e.fromNode)
+      )
+    : new Set<string>();
+
+  const partNodes = graph.nodes
+    .filter((n) => n.kind === 'tpl_part' && (wiredPartIds.size === 0 || wiredPartIds.has(n.id)))
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+
+  const parts: ControlTemplatePart[] = partNodes.map((n) => {
+    const part: ControlTemplatePart = {
+      id: n.partId || n.id,
+      kind: n.partKind || 'text'
+    };
+    const textVal = resolveWiredBinding(n.id, 'text') ?? n.text;
+    const bgVal = resolveWiredBinding(n.id, 'bg') ?? n.bg;
+    const fgVal = resolveWiredBinding(n.id, 'fg') ?? n.fg;
+    const borderVal = resolveWiredBinding(n.id, 'border') ?? n.border;
+    const visProp = resolveWiredPropName(n.id, 'visible') ?? n.visibleProp;
+
+    if (textVal) part.text = textVal;
+    if (bgVal) part.bg = bgVal;
+    if (fgVal) part.fg = fgVal;
+    if (borderVal) part.border = borderVal;
+    if (n.radius) part.radius = n.radius;
+    if (n.padding) part.padding = n.padding;
+    if (n.fontSize) part.fontSize = n.fontSize;
+    if (n.valueExpr) part.valueExpr = n.valueExpr;
+    if (visProp) part.visibleProp = visProp;
+    return part;
+  });
+
+  const wiredTriggerIds = rootNode
+    ? new Set(
+        graph.edges
+          .filter((e) => e.toNode === rootNode.id && e.toPort === 'triggers')
+          .map((e) => e.fromNode)
+      )
+    : new Set<string>();
+
+  const triggerNodes = graph.nodes
+    .filter((n) => n.kind === 'tpl_trigger' && (wiredTriggerIds.size === 0 || wiredTriggerIds.has(n.id)))
+    .sort((a, b) => a.y - b.y);
+
+  const stateTriggers: ControlTemplateStateTrigger[] = triggerNodes.map((n) => {
+    const tr: ControlTemplateStateTrigger = {
+      state: n.triggerState || 'hover'
+    };
+    const bgVal = resolveWiredBinding(n.id, 'bg') ?? n.bg;
+    const fgVal = resolveWiredBinding(n.id, 'fg') ?? n.fg;
+    const borderVal = resolveWiredBinding(n.id, 'border') ?? n.border;
+    if (bgVal) tr.bg = bgVal;
+    if (fgVal) tr.fg = fgVal;
+    if (borderVal) tr.border = borderVal;
+    if (typeof n.triggerOpacity === 'number' && !Number.isNaN(n.triggerOpacity)) {
+      tr.opacity = n.triggerOpacity;
+    }
+    return tr;
+  });
+
+  return { props, parts, stateTriggers };
 }
