@@ -40,7 +40,7 @@ LeanUI Studio is organized into three clean industrial layers:
 
 1. **Compact 44px Top Command Bar**:
    - **Left**: Brand mark + editable active module namespace (`LeanUI / BoundedCounter`).
-   - **Center**: Specification Preset selector (9 verified presets), `+ Node` menu (all 42 node kinds), `Templates`, `⌘K` Command & Module Search Palette, `↶ / ↷` Undo/Redo, Auto-Layout selector (`DAG Layered`, `Swimlanes`, `Auto-Grouped`, `View Tree`, `Compact Grid`) + `Layout`, Docking Layout Preset (`IDE Default`, `Graph Focus`, `Design & UI`, `Proofs & Code`), and `Export ▾` (Solution JSON, Module JSON, Lakefile, `.lean`, `.html`, `.tsx`).
+   - **Center**: Specification Preset selector (13 verified presets), `+ Node` menu (all 67 node kinds), `Templates` (editable Built-In Verified & Custom Component Templates), `⌘K` Command & Module Search Palette, `↶ / ↷` Undo/Redo, Auto-Layout selector (`DAG Layered`, `Swimlanes`, `Auto-Grouped`, `View Tree`, `Compact Grid`) + `Layout`, Docking Layout Preset (`IDE Default`, `Graph Focus`, `Design & UI`, `Proofs & Code`), and `Export ▾` (Solution JSON, Module JSON, Lakefile, `.lean`, `.html`, `.tsx`).
    - **Right**: Hero **`λ Prove`** CTA (triggers real Lean 4 formal verification), **`● Verified (0 err)`** live status badge (click to jump to Console), and **`☀ / ☾`** Light/Dark theme toggle.
 2. **Center Document Bar & 4-Mode Stage Switcher**:
    - Open module tabs on the left (`◈ BoundedCounter`, etc.).
@@ -57,13 +57,17 @@ LeanUI Studio is organized into three clean industrial layers:
 
 ## Built-In Verified Presets & Default Enterprise Solution
 
-When Studio boots, it loads the **LeanUI Enterprise Suite** multi-project solution containing 5 projects and 10 interconnected modules:
+When Studio boots, it loads the **LeanUI Enterprise Suite** multi-project solution containing 5 projects and 14 interconnected modules (covering all 13 built-in verified presets plus shared `SessionStore`):
 
 | Module | Project | Kind | Highlights |
 | :--- | :--- | :--- | :--- |
 | **BoundedCounter** | `CoreDesignSystem` | Component | Bounded `Nat` counter (`0 ≤ count ≤ maxLimit`) with formal invariant & disabled guard. |
 | **SessionStore** | `CoreDesignSystem` | ViewModel | Shared operator session & `apiQuota` store imported across modules via `module_ref`. |
 | **VerifiedDesignPortal** | `CoreDesignSystem` | Screen | Verified WCAG AA `style` tokens, multi-locale `resource` i18n bundle (`en`/`de`/`pl`), `slider` bounds, `accordion`, and user `proof_rule` theorems. |
+| **LeanTheoremWorkbench** | `CoreDesignSystem` | Screen | Full Lean 4 proof language workbench (`inductive`, `macro`, `def`, `theorem`/`lemma`) bridged directly into live App UI expressions. |
+| **TemplatedDesignStudio** | `CoreDesignSystem` | Screen | Reusable `control_template` blueprints with Light/Dark & EN/DE Resource Dictionaries, `ContentPresenter`, and expanded UI widgets. |
+| **VerifiedTemplatesStudio** | `CoreDesignSystem` | Screen | Multi-root `control_template` blueprints (`card`, `grid` with nested `stat`/`badge` View controls, semantic `<button>` root) verified with WCAG AAA, Hoare triples, view constraints, and Lean 4 `control_templates_valid`. |
+| **CustomLogicEngine** | `CoreDesignSystem` | Screen | Custom Lean 4 pricing functions (`discountPct`, `applyDiscount`), algebraic theorems, 3-rule `orderValidator`, and 4-state `orderFsm` workflow stepper. |
 | **TaskManager** | `TaskWorkspace` | Screen | Typed `collection` list, filter predicates, `List.length_filter_le` invariant, and `SessionRef` import. |
 | **InventoryDashboard** | `InventoryOps` | Screen | Sortable Data Table + nested `AuditCounter` **Sub-Program** module. |
 | **CartCalculator** | `CommerceSuite` | Screen | Reactive quantity/price computed expressions + non-negative total invariant. |

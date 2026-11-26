@@ -9,12 +9,12 @@ LeanUI Studio features a pointer-driven docking workspace across **12 modular pa
 | Icon & Tab | Panel ID | Purpose |
 | :--- | :--- | :--- |
 | `⊞ Solution` | `explorer` | Virtualized Solution Explorer for 1,000+ modules, projects, filters, and 1.2k stress generator. |
-| `◈ Palette` | `palette` | Categorized quick-add palette for all 39 node kinds + Templates launcher. |
-| `⚙ Inspector` | `inspector` | Properties, typed signatures, connected wires, and omnidirectional debug/code links for selected node(s) or edge. |
-| `▶ Preview` | `preview` | Live interactive UI preview frame with `⌖ Inspect` element picker, i18n locale switcher, Reset, and Connected Views strip. |
+| `◈ Palette` | `palette` | Categorized quick-add palette for all 67 node kinds (scope-aware for ControlTemplate editing) + Editable Templates launcher. |
+| `⚙ Inspector` | `inspector` | Properties, typed signatures, root container controls, one-click canvas wiring, connected wires, and omnidirectional debug/code links for selected node(s) or edge. |
+| `▶ Preview` | `preview` | Live interactive UI preview frame (and WYSIWYG ControlTemplate Stage with State/Theme/Locale/Slot simulators when inside `❖` scope) with `⌖ Inspect` element picker, i18n locale switcher, Reset, and Connected Views strip. |
 | `⏱ Timeline` | `monitor` | Runtime State & Lean Invariant Monitor with full state history tracing, diff inspector, VCR replay, scrubber, and JSON trace export. |
 | `⌖ Debug` | `debug` | Execution path step-through debugger, breakpoint manager, watch expressions, and omnidirectional scope links. |
-| `✓ Proofs` | `proofs` | Formal Proofs & Constraints matrix (8 built-in Lean 4 theorems, user `proof_rule` cards, WCAG style & i18n resource audits). |
+| `✓ Proofs` | `proofs` | Formal Proofs & Constraints matrix (12 built-in Lean 4 theorems, user `lean_theorem` & `proof_rule` cards, `control_templates_valid`, WCAG style & i18n resource audits) + 5-mode Interactive Proof Visualizer. |
 | `λ Lean 4` | `lean` | Live syntax-highlighted Lean 4 specification with bidirectional source-map line jumps and gutter breakpoints. |
 | `◇ HTML` | `html` | Live syntax-highlighted standalone HTML/JS output with bidirectional source-map line jumps. |
 | `⚛ React` | `tsx` | Live syntax-highlighted typed React + TypeScript output with bidirectional source-map line jumps. |
@@ -39,7 +39,8 @@ Every one of the 12 panels can live in **Left**, **Right**, **Bottom**, **Center
 - **Hover-Revealed Move Arrows**: Hover over any dock tab bar to reveal 1-click zone transfer buttons (`◧`, `◫`, `◨`, `⬓`).
 - **Right-Click Tab Context Menu**: Right-click any tab for instant `Split`, `Pop Out`, `Move to Zone`, `Maximize Zone`, or `Reset Default Dock Layout`.
 - **Double-Click Zone Maximize**: Double-click empty space in any dock tab bar to zoom that zone; double-click again to restore.
-- **Collapsed Activity Rails**: Click **`—`** on Left or Right dock to collapse it into a 40px vertical icon rail; click any rail icon to expand straight to that panel.
+- **Collapsed Activity Rails**: Click **`—`** on Left or Right dock to collapse it into a clean 40px vertical icon rail (with zero horizontal scrollbar overflow); click any rail icon to expand straight to that panel.
+- **Minimizable 2D Canvas Minimap**: Click the **`−`** minimize button in the Minimap overlay header to collapse it into a compact floating pill (persisted in `localStorage`), or toggle visibility with **`Map`** in the Canvas HUD.
 - **4 Built-In Docking Presets** (topbar selector): `IDE Default`, `Graph Focus`, `Design & UI`, and `Proofs & Code`.
 
 ---

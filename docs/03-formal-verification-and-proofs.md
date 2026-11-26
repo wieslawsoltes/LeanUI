@@ -38,7 +38,7 @@ Every generated Lean 4 specification emits your user-authored Lean 4 declaration
 | `data_sources_valid` *(when `datasource` nodes exist)* | Data Source Schema & Endpoint Proof | `DataSourcesValid dataSources` (proves non-empty schemas, unique fields, valid online endpoints, and defined primary keys) |
 | `foreign_keys_valid` *(when FKs exist)* | Relational Foreign Key Integrity Proof | `ForeignKeysValid foreignKeyChecks` (proves every MS Access / SQL foreign key references an existing table & column and every seed record satisfies referential integrity) |
 | `data_queries_valid` *(when `data_query` nodes exist)* | Declarative Query Schema Proof | `DataQueriesValid dataQueries` (proves every wired `data_query` has a valid primary source, join keys, and schema-resolved sort/search/aggregate fields) |
-| `control_templates_valid` *(when `control_template` nodes exist)* | Templated Control & Resource Proof | `ControlTemplatesValid controlTemplates` (proves every template has ≥ 1 visual part, every `{tpl:prop}` is declared, and every `{res:token}` resolves in the wired Resource Dictionary) |
+| `control_templates_valid` *(when `control_template` or template-scope nodes exist)* | Templated Control, Root Container & Resource Proof | `ControlTemplatesValid controlTemplates` (proves every template has ≥ 1 visual part or nested View control, every `{tpl:prop}` across root/parts/nested controls is declared, and every `{res:token}` resolves in the wired Resource Dictionary; paired with static `TPL001`–`TPL005` checks including `grid` columns & `scroll` min-height bounds — see [Chapter 08](./08-control-templates-and-visual-verification.md)) |
 
 ---
 
