@@ -6,6 +6,7 @@ import './styles/preview.css';
 import './styles/dialogs.css';
 import './styles/ide-dock.css';
 import './styles/app-flow.css';
+import './styles/agent-workbench.css';
 
 import { generatePrototypeHtml, generateSolutionLakefile } from '@leanui/codegen';
 import {
