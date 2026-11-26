@@ -222,7 +222,84 @@ export function resolveResourceToken(
   return resolveResourceValue(bundle, key, opts?.locale ?? 'en');
 }
 
-/** Collect all `{res:...}` keys referenced across a ControlTemplate's parts, default props, and state triggers. */
+/** Scan every string property of all nested ViewNodes inside a ControlTemplate's SpecGraph. */
+function scanTemplateViewNodes(
+  tpl: ControlTemplateNode,
+  scan: (val?: string) => void,
+  onPropRef?: (propName: string) => void,
+  onResKey?: (resKey: string) => void
+): void {
+  const sg = tpl.templateSpecGraph;
+  if (!sg) return;
+  for (const n of sg.nodes) {
+    if (n.category !== 'view') continue;
+    const rec = n as unknown as Record<string, unknown>;
+    const strFields = [
+      'staticText',
+      'prefixText',
+      'suffixText',
+      'label',
+      'title',
+      'subtitle',
+      'footerText',
+      'summary',
+      'staticValue',
+      'unit',
+      'placeholder',
+      'emptyText',
+      'itemTemplate',
+      'brand',
+      'initials',
+      'alt',
+      'src',
+      'staticCode',
+      'ariaLabel',
+      'separator'
+    ];
+    for (const f of strFields) {
+      if (typeof rec[f] === 'string') scan(rec[f] as string);
+    }
+    if (typeof rec.resourceKey === 'string' && (rec.resourceKey as string).trim()) {
+      onResKey?.((rec.resourceKey as string).trim());
+    }
+    if (n.kind === 'templated_control' && n.propValues) {
+      Object.values(n.propValues).forEach((v) => scan(v));
+    }
+    if (Array.isArray(rec.options)) (rec.options as string[]).forEach((v) => scan(v));
+    if (Array.isArray(rec.tabs)) (rec.tabs as string[]).forEach((v) => scan(v));
+    if (Array.isArray(rec.steps)) (rec.steps as string[]).forEach((v) => scan(v));
+    if (Array.isArray(rec.links)) (rec.links as string[]).forEach((v) => scan(v));
+    if (Array.isArray(rec.items)) {
+      (rec.items as unknown[]).forEach((it) => {
+        if (typeof it === 'string') scan(it);
+        else if (it && typeof it === 'object') {
+          const obj = it as Record<string, unknown>;
+          if (typeof obj.label === 'string') scan(obj.label);
+          if (typeof obj.badge === 'string') scan(obj.badge);
+        }
+      });
+    }
+    // Also detect direct wires from tpl_prop / tpl_resource into any port of this ViewNode
+    for (const e of sg.edges) {
+      if (e.toNode !== n.id) continue;
+      const src = resolveEffectiveSource(sg, n.id, e.toPort);
+      if (src?.kind === 'tpl_prop' && (src.propName || src.name)) {
+        onPropRef?.(src.propName || src.name);
+      } else if (src?.kind === 'tpl_resource' && (src.resourceKey || src.name)) {
+        onResKey?.(src.resourceKey || src.name);
+      }
+    }
+  }
+}
+
+/** Count how many visual elements (flat tpl_parts + nested ViewNodes) a ControlTemplate defines. */
+export function getControlTemplateVisualCount(tpl: ControlTemplateNode): number {
+  const partCount = (tpl.parts ?? []).length;
+  const viewCount = (tpl.templateSpecGraph?.nodes ?? []).filter((n) => n.category === 'view').length;
+  return partCount + viewCount;
+}
+
+/** Collect all `{res:...}` keys referenced across a ControlTemplate's root, parts, nested ViewNodes, default props, and triggers. */
 export function extractTemplateResourceKeys(tpl: ControlTemplateNode): string[] {
   const keys = new Set<string>();
   const scan = (val?: string) => {
@@ -251,10 +328,11 @@ export function extractTemplateResourceKeys(tpl: ControlTemplateNode): string[] 
     scan(tr.fg);
     scan(tr.border);
   });
+  scanTemplateViewNodes(tpl, scan, undefined, (rk) => keys.add(rk));
   return [...keys];
 }
 
-/** Collect all `{tpl:...}` TemplateBinding property names referenced inside a ControlTemplate. */
+/** Collect all `{tpl:...}` TemplateBinding property names referenced inside a ControlTemplate (root, parts & nested ViewNodes). */
 export function extractTemplatePropRefs(tpl: ControlTemplateNode): string[] {
   const refs = new Set<string>();
   const scan = (val?: string) => {
@@ -278,6 +356,7 @@ export function extractTemplatePropRefs(tpl: ControlTemplateNode): string[] {
     scan(part.fontSize);
     if (part.visibleProp) refs.add(part.visibleProp);
   });
+  scanTemplateViewNodes(tpl, scan, (pn) => refs.add(pn));
   return [...refs];
 }
 
@@ -880,6 +959,7 @@ export function specGraphToControlTemplate(
   parts: ControlTemplatePart[];
   stateTriggers: ControlTemplateStateTrigger[];
   samplePropValues: Record<string, string>;
+  viewNodeCount: number;
 } {
   const rootNode = graph.nodes.find((n): n is TplRootNode => n.kind === 'tpl_root') || null;
 
@@ -939,9 +1019,18 @@ export function specGraphToControlTemplate(
   });
 
   const connectedPartIds = rootNode ? collectMultiInputSources(rootNode.id, 'parts') : new Set<string>();
+  const parentedPartIds = new Set(
+    graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode)
+  );
   const partNodes = graph.nodes
-    .filter((n): n is TplPartNode => n.kind === 'tpl_part' && (connectedPartIds.size === 0 || connectedPartIds.has(n.id)))
+    .filter(
+      (n): n is TplPartNode =>
+        n.kind === 'tpl_part' &&
+        !parentedPartIds.has(n.id) &&
+        (connectedPartIds.size === 0 || connectedPartIds.has(n.id))
+    )
     .sort((a, b) => a.y - b.y || a.x - b.x);
+  const viewNodeCount = graph.nodes.filter((n) => n.category === 'view').length;
 
   const parts: ControlTemplatePart[] = partNodes.map((pn) => {
     const part: ControlTemplatePart = {
@@ -1006,6 +1095,7 @@ export function specGraphToControlTemplate(
     props,
     parts,
     stateTriggers,
-    samplePropValues
+    samplePropValues,
+    viewNodeCount
   };
 }

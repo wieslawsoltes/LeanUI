@@ -269,4 +269,22 @@ test('Verifier validates unified ControlTemplate SpecGraph scope with contextRes
   sRoot.rootContainer = 'scroll';
   sRoot.rootMaxHeightPx = 40;
   assert.ok(verifyGraph(badScrollRoot, { contextResourceBundle: bundle }).diagnostics.some((d) => d.code === 'TPL005' && d.nodeId === sRoot.id));
+
+  // ControlTemplate built purely from nested main-scene ViewNodes passes TPL001 and catches nested {tpl:...} errors
+  const pureViewSpec = {
+    title: 'ViewOnlyTemplate',
+    nodes: [
+      { id: 'p_t', category: 'template', kind: 'tpl_prop', name: 'title', propName: 'title', propType: 'String', defaultValue: 'Hi', x: 0, y: 0 },
+      { id: 'r_m', category: 'template', kind: 'tpl_root', name: 'ViewOnlyTemplate', templateName: 'ViewOnlyTemplate', targetKind: 'card', rootContainer: 'card', x: 260, y: 0 },
+      { id: 'v_g', category: 'view', kind: 'grid', name: 'G', columns: 2, minColWidthPx: 120, gapPx: 8, x: 520, y: 0 },
+      { id: 'v_tx', category: 'view', kind: 'text', name: 'T', tag: 'h3', staticText: '{tpl:title}', prefixText: '', suffixText: '', x: 760, y: 0 }
+    ],
+    edges: [
+      { id: 'e1', fromNode: 'r_m', fromPort: 'children', toNode: 'v_g', toPort: 'parent' },
+      { id: 'e2', fromNode: 'v_g', fromPort: 'children', toNode: 'v_tx', toPort: 'parent' }
+    ]
+  };
+  assert.equal(verifyGraph(pureViewSpec, { contextResourceBundle: bundle }).errorCount, 0);
+  pureViewSpec.nodes[3].staticText = '{tpl:undeclaredInNestedView}';
+  assert.ok(verifyGraph(pureViewSpec, { contextResourceBundle: bundle }).diagnostics.some((d) => d.code === 'TPL002'));
 });

@@ -8,6 +8,7 @@ import './styles/ide-dock.css';
 
 import { generateSolutionLakefile } from '@leanui/codegen';
 import {
+  CONTAINER_VIEW_KINDS,
   CONTROL_TEMPLATE_ROOT_CONTAINERS,
   PRESETS,
   SINGLE_INPUT_PORTS,
@@ -1367,14 +1368,29 @@ function addNodeAt(kind: NodeKind, worldPos?: { x: number; y: number }): void {
   const newNode = createDefaultNode(kind, count, x, y);
   state.nodes.push(newNode);
   if (newNode.kind === 'tpl_part') {
-    const root = getNodesByKind(state.nodes, 'tpl_root')[0];
-    if (root) {
-      state.edges.push({ id: uid('edge'), fromNode: newNode.id, fromPort: 'part', toNode: root.id, toPort: 'parts' });
+    const selPrimary = getNodeById(state.nodes, getPrimarySelectedNodeId(state));
+    if (selPrimary && selPrimary.category === 'view' && CONTAINER_VIEW_KINDS.has(selPrimary.kind)) {
+      state.edges.push({ id: uid('edge'), fromNode: selPrimary.id, fromPort: 'children', toNode: newNode.id, toPort: 'parent' });
+    } else {
+      const root = getNodesByKind(state.nodes, 'tpl_root')[0];
+      if (root) {
+        state.edges.push({ id: uid('edge'), fromNode: newNode.id, fromPort: 'part', toNode: root.id, toPort: 'parts' });
+      }
     }
   } else if (newNode.kind === 'tpl_trigger') {
     const root = getNodesByKind(state.nodes, 'tpl_root')[0];
     if (root) {
       state.edges.push({ id: uid('edge'), fromNode: newNode.id, fromPort: 'trigger', toNode: root.id, toPort: 'triggers' });
+    }
+  } else if (isInControlTemplateScope(state) && newNode.category === 'view') {
+    const selPrimary = getNodeById(state.nodes, getPrimarySelectedNodeId(state));
+    if (selPrimary && selPrimary.category === 'view' && CONTAINER_VIEW_KINDS.has(selPrimary.kind)) {
+      state.edges.push({ id: uid('edge'), fromNode: selPrimary.id, fromPort: 'children', toNode: newNode.id, toPort: 'parent' });
+    } else {
+      const root = getNodesByKind(state.nodes, 'tpl_root')[0];
+      if (root) {
+        state.edges.push({ id: uid('edge'), fromNode: root.id, fromPort: 'children', toNode: newNode.id, toPort: 'parent' });
+      }
     }
   }
   state.selectedNodeIds = new Set([newNode.id]);
@@ -1450,6 +1466,12 @@ function dropNodeFromPalette(
       if (root) {
         state.edges.push({ id: uid('edge'), fromNode: newNode.id, fromPort: 'trigger', toNode: root.id, toPort: 'triggers' });
         feedbackMsg = `⚡ Placed State Trigger '${newNode.name}' & wired → Template Root`;
+      }
+    } else if (isInControlTemplateScope(state) && newNode.category === 'view') {
+      const root = getNodesByKind(state.nodes, 'tpl_root')[0];
+      if (root) {
+        state.edges.push({ id: uid('edge'), fromNode: root.id, fromPort: 'children', toNode: newNode.id, toPort: 'parent' });
+        feedbackMsg = `⚡ Placed ${kind} '${newNode.name}' inside Template Root`;
       }
     }
   }

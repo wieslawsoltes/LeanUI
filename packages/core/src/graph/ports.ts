@@ -277,7 +277,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ]
       };
     case 'tpl_part': {
-      const inputs: PortDefinition[] = [];
+      const inputs: PortDefinition[] = [PARENT_IN];
       if (node.partKind !== 'divider' && node.partKind !== 'content_presenter' && node.partKind !== 'progress') {
         inputs.push({
           id: 'text',
@@ -388,7 +388,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
             color: '#14b8a6'
           }
         ],
-        outputs: []
+        outputs: [CHILDREN_OUT]
       };
 
     /* Data Source & Relational Query Layer (REST, Firebase, MS Access, SQL, Local Files) */
@@ -811,5 +811,17 @@ export function isPortCompatible(
 ): boolean {
   if (!outPort || !inPort || !inPort.accepts) return false;
   if (outPort.portType === 'AnyValue') return true;
+  if (outPort.portType === 'TemplateBinding') {
+    return inPort.accepts.some((t) =>
+      t === 'TemplateBinding' ||
+      t === 'String' ||
+      t === 'Nat' ||
+      t === 'Int' ||
+      t === 'Bool' ||
+      t === 'Display' ||
+      t === 'Resource' ||
+      t === 'AnyValue'
+    );
+  }
   return inPort.accepts.includes(outPort.portType);
 }

@@ -10,6 +10,7 @@ import {
   findPortDef,
   formatContrastRatio,
   getCollectionSchemas,
+  getControlTemplateVisualCount,
   getDerivedEvaluationOrder,
   getEffectiveQuerySchema,
   getIncomingEdge,
@@ -1252,12 +1253,12 @@ export function verifyGraph(
 
   // 6i. Formally Verified Templated Controls & Resource Bindings
   controlTemplates.forEach((tpl) => {
-    if (!(tpl.templateName || tpl.name || '').trim() || !(tpl.parts || []).length) {
+    if (!(tpl.templateName || tpl.name || '').trim() || getControlTemplateVisualCount(tpl) === 0) {
       diagnostics.push({
         severity: 'error',
         code: 'TPL001',
         nodeId: tpl.id,
-        message: `ControlTemplate '${tpl.name}' requires a non-empty templateName and at least 1 visual part`
+        message: `ControlTemplate '${tpl.name}' requires a non-empty templateName and at least 1 visual part or nested View control`
       });
       invalidNodeIds.add(tpl.id);
     }
@@ -1335,6 +1336,7 @@ export function verifyGraph(
       props: compiled.props,
       parts: compiled.parts,
       stateTriggers: compiled.stateTriggers,
+      templateSpecGraph: { title: compiled.templateName || 'ControlTemplate', nodes: graph.nodes, edges: graph.edges },
       x: 0,
       y: 0
     };
@@ -1346,12 +1348,12 @@ export function verifyGraph(
         message: `ControlTemplate graph requires a 'Template Root' (tpl_root) node`
       });
     } else {
-      if (!compiled.templateName.trim() || compiled.parts.length === 0) {
+      if (!compiled.templateName.trim() || (compiled.parts.length === 0 && compiled.viewNodeCount === 0)) {
         diagnostics.push({
           severity: 'error',
           code: 'TPL001',
           nodeId: rootNode.id,
-          message: `ControlTemplate '${compiled.templateName || rootNode.name}' requires a templateName and at least 1 Visual Part wired into parts[]`
+          message: `ControlTemplate '${compiled.templateName || rootNode.name}' requires a templateName and at least 1 Visual Part or nested View control`
         });
         invalidNodeIds.add(rootNode.id);
       }

@@ -5,6 +5,7 @@ import {
   extractTemplatePropRefs,
   extractTemplateResourceKeys,
   getCollectionSchemas,
+  getControlTemplateVisualCount,
   getDerivedEvaluationOrder,
   getEffectiveQuerySchema,
   getIncomingEdge,
@@ -1266,6 +1267,7 @@ function emitModuleBody(
       props: compiled.props,
       parts: compiled.parts,
       stateTriggers: compiled.stateTriggers,
+      templateSpecGraph: graph,
       x: 0,
       y: 0
     });
@@ -1290,7 +1292,8 @@ function emitModuleBody(
           const usedProps = extractTemplatePropRefs(tpl);
           const usedResKeys = extractTemplateResourceKeys(tpl);
           const finalAvailRes = availResKeys.length > 0 ? availResKeys : usedResKeys;
-          return `  { name := ${JSON.stringify(tpl.templateName || tpl.name)}, targetKind := ${JSON.stringify(tpl.targetKind || 'custom')}, declaredProps := [${declaredProps.map((p) => JSON.stringify(p)).join(', ')}], usedProps := [${usedProps.map((p) => JSON.stringify(p)).join(', ')}], availableResKeys := [${[...new Set(finalAvailRes)].map((k) => JSON.stringify(k)).join(', ')}], usedResKeys := [${usedResKeys.map((k) => JSON.stringify(k)).join(', ')}], partCount := ${(tpl.parts ?? []).length} }`;
+          const visualCount = getControlTemplateVisualCount(tpl);
+          return `  { name := ${JSON.stringify(tpl.templateName || tpl.name)}, targetKind := ${JSON.stringify(tpl.targetKind || 'custom')}, declaredProps := [${declaredProps.map((p) => JSON.stringify(p)).join(', ')}], usedProps := [${usedProps.map((p) => JSON.stringify(p)).join(', ')}], availableResKeys := [${[...new Set(finalAvailRes)].map((k) => JSON.stringify(k)).join(', ')}], usedResKeys := [${usedResKeys.map((k) => JSON.stringify(k)).join(', ')}], partCount := ${visualCount} }`;
         })
         .join(',\n')
     );

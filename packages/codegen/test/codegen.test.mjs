@@ -126,4 +126,11 @@ test('CodeGen emits semantic root containers (button, grid, scroll, row) for Tem
   const tsxScroll = generateReactTsx(tkScroll);
   assert.ok(htmlScroll.includes('max-height:180px') && htmlScroll.includes('overflow-y:auto'));
   assert.ok(tsxScroll.includes('"maxHeight":"180px"') && tsxScroll.includes('"overflowY":"auto"'));
+
+  // Nested main-scene ViewNodes inside ControlTemplate's templateSpecGraph emit cleanly in HTML & TSX
+  const vt = clonePreset('verified_templates');
+  const htmlVt = generateStandaloneHtml(vt);
+  const tsxVt = generateReactTsx(vt);
+  assert.ok(htmlVt.includes('stat-tile') && htmlVt.includes('GRID ROOT'));
+  assert.ok(tsxVt.includes('stat-tile') && tsxVt.includes('GRID ROOT'));
 });

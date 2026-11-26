@@ -44,7 +44,10 @@ import {
   getCollectionSchemas,
   getLeanDefFunctions,
   getNodePorts,
+  getControlTemplateVisualCount,
   getResourceMissingLocales,
+  getTemplateChildren,
+  getTemplateRootViewChildren,
   graphToControlTemplate,
   healBypassNode,
   insertDataSourceRecord,
@@ -892,4 +895,42 @@ test('Verified Control Templates and Custom Logic showcase presets evaluate clea
   // Advance OrderWorkflow FSM
   clState = advanceStateMachine(cl, 'fsm_order', clState, 'next');
   assert.equal(clState.orderFsm, 'reviewed');
+
+  // 3. ControlTemplates support ANY of the 36 main-scene ViewNodes in nested parent -> child configurations
+  const nestedTpl = {
+    id: 'tpl_nested',
+    category: 'design',
+    kind: 'control_template',
+    name: 'CompositeCard',
+    templateName: 'CompositeCard',
+    targetKind: 'card',
+    rootContainer: 'card',
+    props: [{ name: 'heading', propType: 'String', defaultValue: 'Telemetry' }],
+    parts: [],
+    templateSpecGraph: {
+      title: 'CompositeCard',
+      nodes: [
+        { id: 'p_h', category: 'template', kind: 'tpl_prop', name: 'heading', propName: 'heading', propType: 'String', defaultValue: 'Telemetry', x: 0, y: 0 },
+        { id: 'r_root', category: 'template', kind: 'tpl_root', name: 'CompositeCard', templateName: 'CompositeCard', targetKind: 'card', rootContainer: 'card', x: 260, y: 0 },
+        { id: 'v_grid', category: 'view', kind: 'grid', name: 'InnerGrid', columns: 2, minColWidthPx: 140, gapPx: 8, x: 520, y: 0 },
+        { id: 'v_stat', category: 'view', kind: 'stat', name: 'Metric', label: '{tpl:heading}', staticValue: '99', unit: '%', trend: 'up', x: 780, y: 0 },
+        { id: 'v_slot', category: 'template', kind: 'tpl_part', name: 'Slot', partKind: 'content_presenter', x: 780, y: 140 }
+      ],
+      edges: [
+        { id: 'ne1', fromNode: 'r_root', fromPort: 'children', toNode: 'v_grid', toPort: 'parent' },
+        { id: 'ne2', fromNode: 'v_grid', fromPort: 'children', toNode: 'v_stat', toPort: 'parent' },
+        { id: 'ne3', fromNode: 'v_grid', fromPort: 'children', toNode: 'v_slot', toPort: 'parent' },
+        { id: 'ne4', fromNode: 'p_h', fromPort: 'val', toNode: 'v_stat', toPort: 'value' }
+      ]
+    },
+    x: 0,
+    y: 0
+  };
+  assert.equal(getControlTemplateVisualCount(nestedTpl), 2);
+  assert.equal(getTemplateRootViewChildren(nestedTpl.templateSpecGraph).length, 1);
+  assert.equal(getTemplateChildren(nestedTpl.templateSpecGraph, 'v_grid').length, 2);
+  assert.deepEqual(extractTemplatePropRefs(nestedTpl), ['heading']);
+  const pPorts = getNodePorts(nestedTpl.templateSpecGraph.nodes[0]);
+  const statPorts = getNodePorts(nestedTpl.templateSpecGraph.nodes[3]);
+  assert.equal(isPortCompatible(pPorts.outputs[0], statPorts.inputs.find((p) => p.id === 'value')), true);
 });

@@ -104,6 +104,62 @@ export const VERIFIED_TEMPLATES_PRESET: PresetDefinition = {
         { id: 'vtg_tag', kind: 'badge', text: '{tpl:tag}', bg: '{res:brandAccent}', fg: '#ffffff' }
       ],
       stateTriggers: [{ state: 'hover', border: '{res:brandAccent}' }],
+      templateSpecGraph: {
+        title: 'MetricGridTile',
+        nodes: [
+          { id: 'mgt_p_lbl', category: 'template', kind: 'tpl_prop', name: 'label', propName: 'label', propType: 'String', defaultValue: 'Health Score', sampleValue: 'Active Audits: 3 / 10', x: 40, y: 60 },
+          { id: 'mgt_p_tag', category: 'template', kind: 'tpl_prop', name: 'tag', propName: 'tag', propType: 'String', defaultValue: 'WCAG AAA', sampleValue: 'GRID ROOT', x: 40, y: 220 },
+          { id: 'mgt_r_bg', category: 'template', kind: 'tpl_resource', name: 'surfaceBg', resourceKey: 'surfaceBg', x: 40, y: 380 },
+          { id: 'mgt_r_fg', category: 'template', kind: 'tpl_resource', name: 'surfaceFg', resourceKey: 'surfaceFg', x: 40, y: 520 },
+          {
+            id: 'mgt_root',
+            category: 'template',
+            kind: 'tpl_root',
+            name: 'MetricGridTile',
+            templateName: 'MetricGridTile',
+            targetKind: 'stat',
+            rootContainer: 'grid',
+            rootColumns: 2,
+            rootGapPx: 8,
+            rootAlign: 'center',
+            rootBg: '{res:surfaceBg}',
+            rootFg: '{res:surfaceFg}',
+            rootRadius: '{res:cardRadius}',
+            rootPadding: '10px',
+            x: 340,
+            y: 180
+          },
+          {
+            id: 'mgt_vw_stat',
+            category: 'view',
+            kind: 'stat',
+            name: 'AuditStat',
+            label: '{tpl:label}',
+            staticValue: '{checks}',
+            unit: '/ 10',
+            trend: 'up',
+            x: 680,
+            y: 80
+          },
+          {
+            id: 'mgt_vw_badge',
+            category: 'view',
+            kind: 'badge',
+            name: 'RootBadge',
+            label: '{tpl:tag}',
+            variant: 'info',
+            x: 680,
+            y: 260
+          }
+        ],
+        edges: [
+          { id: 'mgt_e1', fromNode: 'mgt_r_bg', fromPort: 'val', toNode: 'mgt_root', toPort: 'bg' },
+          { id: 'mgt_e2', fromNode: 'mgt_r_fg', fromPort: 'val', toNode: 'mgt_root', toPort: 'fg' },
+          { id: 'mgt_e3', fromNode: 'mgt_root', fromPort: 'children', toNode: 'mgt_vw_stat', toPort: 'parent' },
+          { id: 'mgt_e4', fromNode: 'mgt_root', fromPort: 'children', toNode: 'mgt_vw_badge', toPort: 'parent' },
+          { id: 'mgt_e5', fromNode: 'mgt_p_tag', fromPort: 'val', toNode: 'mgt_vw_badge', toPort: 'text' }
+        ]
+      },
       x: 360,
       y: 230
     },

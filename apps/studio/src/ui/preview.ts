@@ -18,11 +18,14 @@ import {
   getNodesByKind,
   getOutgoingEdge,
   getRootViews,
+  getTemplateChildren,
+  getTemplateRootViewChildren,
   getViewChildren,
   insertDataSourceRecord,
   interpolateTemplateString,
   parseLocalDataFile,
   resolveControlTemplateRootLayout,
+  resolveEffectiveSource,
   resolveResourceToken,
   resolveResourceValue,
   savePersistedDataSourceRows,
@@ -36,8 +39,10 @@ import {
   type ResourceBundleNode,
   type RuntimePrimitive,
   type RuntimeRecord,
+  type SpecGraph,
   type SubProgramNode,
   type TemplatedControlNode,
+  type TplPartNode,
   type ViewNode
 } from '@leanui/core';
 import {
@@ -239,6 +244,499 @@ function formatTemplate(tpl: string, row: RuntimeRecord): string {
   return (tpl || '{title}').replace(/\{(\w+)\}/g, (_, k) => String(row[k] ?? ''));
 }
 
+interface TemplateSceneRenderCtx {
+  interp: (raw?: string) => string;
+  bundle: ResourceBundleNode | null;
+  locale: string;
+  darkMode: boolean;
+  selectable: boolean;
+  selectedId: string | null;
+  showSlotSample: boolean;
+  projectSlot?: () => HTMLElement;
+  onActionClick?: () => void;
+  callbacks?: StudioCallbacks;
+  onProjectedSlot?: () => void;
+  depth?: number;
+}
+
+/**
+ * Full-coverage recursive renderer for ANY of the 36 ViewNode controls (plus nested `tpl_part` / `ContentPresenter`)
+ * composed in arbitrary parent → child trees inside a ControlTemplate's SpecGraph.
+ */
+function renderTemplateSceneNode(
+  sg: Pick<SpecGraph, 'nodes' | 'edges'>,
+  node: ViewNode | TplPartNode,
+  ctx: TemplateSceneRenderCtx
+): HTMLElement {
+  const depth = ctx.depth ?? 0;
+  const wrapSelectable = (el: HTMLElement): HTMLElement => {
+    el.dataset.previewNodeId = node.id;
+    if (ctx.selectable) {
+      el.classList.add('tpl-wysiwyg-part');
+      if (node.id === ctx.selectedId) el.classList.add('selected');
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        ctx.callbacks?.focusNodeEverywhere(node.id, { pan: true, focusInspector: true, flashPreview: false });
+      });
+    }
+    return el;
+  };
+
+  if (node.kind === 'tpl_part') {
+    const applyPartStyle = (el: HTMLElement) => {
+      if (node.bg) el.style.background = ctx.interp(node.bg);
+      if (node.fg) el.style.color = ctx.interp(node.fg);
+      if (node.border) el.style.border = `1px solid ${ctx.interp(node.border)}`;
+      if (node.radius) el.style.borderRadius = ctx.interp(node.radius);
+      if (node.padding) el.style.padding = ctx.interp(node.padding);
+      if (node.fontSize) el.style.fontSize = ctx.interp(node.fontSize);
+    };
+    if (node.partKind === 'content_presenter') {
+      ctx.onProjectedSlot?.();
+      if (ctx.projectSlot) {
+        const slot = ctx.projectSlot();
+        applyPartStyle(slot);
+        return wrapSelectable(slot);
+      }
+      const slot = document.createElement('div');
+      slot.className = 'gen-tpl-slot';
+      applyPartStyle(slot);
+      slot.innerHTML = ctx.showSlotSample
+        ? `<div class="tpl-slot-placeholder"><span>⊞ <strong>ContentPresenter</strong> (Projected Child)</span><span style="color:#f59e0b;font-size:14px">★★★★☆</span></div>`
+        : `<div class="tpl-slot-placeholder" style="opacity:0.65"><span>⊞ ContentPresenter (Empty Slot)</span></div>`;
+      return wrapSelectable(slot);
+    }
+    if (node.partKind === 'divider') {
+      const hr = document.createElement('hr');
+      hr.className = 'gen-divider';
+      applyPartStyle(hr);
+      return wrapSelectable(hr);
+    }
+    if (node.partKind === 'badge') {
+      const sp = document.createElement('span');
+      sp.className = 'gen-tpl-badge';
+      sp.textContent = ctx.interp(node.text || 'BADGE');
+      applyPartStyle(sp);
+      return wrapSelectable(sp);
+    }
+    if (node.partKind === 'button') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'gen-tpl-btn';
+      b.textContent = ctx.interp(node.text || node.name);
+      applyPartStyle(b);
+      if (ctx.onActionClick && !ctx.selectable) {
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          ctx.onActionClick?.();
+        });
+      }
+      return wrapSelectable(b);
+    }
+    const div = document.createElement('div');
+    div.textContent = ctx.interp(node.text || node.name);
+    applyPartStyle(div);
+    return wrapSelectable(div);
+  }
+
+  // Helper: read a wired tpl_prop / tpl_resource binding on any ViewNode input port
+  const wiredVal = (portId: string): string | null => {
+    const src = resolveEffectiveSource(sg, node.id, portId);
+    if (!src) return null;
+    if (src.kind === 'tpl_prop') return ctx.interp(`{tpl:${src.propName || src.name}}`);
+    if (src.kind === 'tpl_resource') return ctx.interp(`{res:${src.resourceKey || src.name}}`);
+    return null;
+  };
+  const wiredStyle = (el: HTMLElement): void => {
+    const src = resolveEffectiveSource(sg, node.id, 'style');
+    if (src && src.kind === 'style') {
+      const css = buildStyleInlineCss(src);
+      el.setAttribute('style', `${el.getAttribute('style') ? el.getAttribute('style') + '; ' : ''}${css}`);
+      el.classList.add('gen-styled-surface');
+    }
+  };
+  const appendChildren = (host: HTMLElement) => {
+    if (depth >= 8) return;
+    getTemplateChildren(sg, node.id).forEach((ch) => {
+      host.appendChild(renderTemplateSceneNode(sg, ch, { ...ctx, depth: depth + 1 }));
+    });
+  };
+  const resolveText = (raw?: string, resKey?: string): string => {
+    if (resKey && ctx.bundle) {
+      const rv = resolveResourceValue(ctx.bundle, resKey, ctx.locale);
+      if (rv) return ctx.interp(rv);
+    }
+    return ctx.interp(raw);
+  };
+
+  switch (node.kind) {
+    case 'container': {
+      const el = document.createElement(node.tag || 'div');
+      el.className = `gen-container layout-${node.layout || 'col'} variant-${node.styleVariant || 'plain'}`;
+      wiredStyle(el);
+      appendChildren(el);
+      return wrapSelectable(el);
+    }
+    case 'grid': {
+      const el = document.createElement('div');
+      el.className = 'gen-grid';
+      el.style.gridTemplateColumns = `repeat(${Math.max(1, node.columns || 2)}, minmax(0, 1fr))`;
+      el.style.gap = `${Math.max(0, node.gapPx ?? 10)}px`;
+      wiredStyle(el);
+      appendChildren(el);
+      return wrapSelectable(el);
+    }
+    case 'split_view': {
+      const el = document.createElement('div');
+      el.className = `gen-split orient-${node.orientation || 'horizontal'}`;
+      el.style.display = 'grid';
+      const pct = Math.max(15, Math.min(85, node.ratioPercent || 50));
+      if (node.orientation === 'vertical') el.style.gridTemplateRows = `${pct}% ${100 - pct}%`;
+      else el.style.gridTemplateColumns = `${pct}% ${100 - pct}%`;
+      el.style.gap = '10px';
+      wiredStyle(el);
+      appendChildren(el);
+      return wrapSelectable(el);
+    }
+    case 'scroll': {
+      const el = document.createElement('div');
+      el.className = `gen-scroll dir-${node.direction || 'vertical'} sb-${node.showScrollbar || 'thin'}${node.bordered !== false ? ' bordered' : ''}`;
+      el.style.maxHeight = `${Math.max(80, node.maxHeightPx ?? 220)}px`;
+      el.style.padding = `${Math.max(0, node.paddingPx ?? 8)}px`;
+      const inner = document.createElement('div');
+      inner.className = `gen-scroll-inner layout-${node.layout || 'col'}`;
+      appendChildren(inner);
+      el.appendChild(inner);
+      wiredStyle(el);
+      return wrapSelectable(el);
+    }
+    case 'card': {
+      const el = document.createElement('section');
+      el.className = `gen-card${node.elevated ? ' elevated' : ''}`;
+      if (node.title || node.subtitle) {
+        const hdr = document.createElement('header');
+        hdr.className = 'gen-card-header';
+        if (node.title) hdr.innerHTML += `<h3 class="gen-card-title">${escapeHtml(ctx.interp(node.title))}</h3>`;
+        if (node.subtitle) hdr.innerHTML += `<p class="gen-card-sub">${escapeHtml(ctx.interp(node.subtitle))}</p>`;
+        el.appendChild(hdr);
+      }
+      const body = document.createElement('div');
+      body.className = 'gen-card-body';
+      appendChildren(body);
+      el.appendChild(body);
+      if (node.footerText) {
+        const ft = document.createElement('footer');
+        ft.className = 'gen-card-footer';
+        ft.textContent = ctx.interp(node.footerText);
+        el.appendChild(ft);
+      }
+      wiredStyle(el);
+      return wrapSelectable(el);
+    }
+    case 'accordion': {
+      const det = document.createElement('details');
+      det.className = 'gen-accordion';
+      det.open = Boolean(node.defaultOpen);
+      const sum = document.createElement('summary');
+      sum.textContent = ctx.interp(node.summary || node.name);
+      det.appendChild(sum);
+      const body = document.createElement('div');
+      body.className = 'gen-accordion-body';
+      appendChildren(body);
+      det.appendChild(body);
+      wiredStyle(det);
+      return wrapSelectable(det);
+    }
+    case 'conditional': {
+      const rawWhen = wiredVal('when');
+      const condVal = rawWhen === null ? true : !['false', '0', ''].includes(rawWhen.trim().toLowerCase());
+      const show = node.invert ? !condVal : condVal;
+      const el = document.createElement('div');
+      el.className = 'gen-conditional';
+      if (!show && !ctx.selectable) el.hidden = true;
+      else if (!show && ctx.selectable) el.style.opacity = '0.45';
+      appendChildren(el);
+      return wrapSelectable(el);
+    }
+    case 'tabs': {
+      const el = document.createElement('div');
+      el.className = 'gen-tabs';
+      const bar = document.createElement('div');
+      bar.className = 'gen-tabs-bar';
+      (node.tabs || ['Tab 1', 'Tab 2']).forEach((lbl, i) => {
+        const tb = document.createElement('button');
+        tb.type = 'button';
+        tb.className = `gen-tab-btn${i === 0 ? ' active' : ''}`;
+        tb.textContent = ctx.interp(lbl);
+        bar.appendChild(tb);
+      });
+      el.appendChild(bar);
+      const body = document.createElement('div');
+      body.className = 'gen-tabs-body';
+      appendChildren(body);
+      el.appendChild(body);
+      wiredStyle(el);
+      return wrapSelectable(el);
+    }
+    case 'modal':
+    case 'drawer': {
+      const el = document.createElement('aside');
+      el.className = node.kind === 'modal' ? 'gen-modal-box' : `gen-drawer side-${node.side || 'right'}`;
+      const hdr = document.createElement('div');
+      hdr.className = 'gen-card-header';
+      hdr.innerHTML = `<h3 class="gen-card-title">${escapeHtml(ctx.interp(node.title || node.name))}</h3>`;
+      el.appendChild(hdr);
+      const body = document.createElement('div');
+      body.className = 'gen-card-body';
+      appendChildren(body);
+      el.appendChild(body);
+      wiredStyle(el);
+      return wrapSelectable(el);
+    }
+    case 'text': {
+      const tag = node.tag === 'badge' ? 'span' : node.tag || 'p';
+      const el = document.createElement(tag);
+      el.className = node.tag === 'badge' ? 'gen-badge' : `gen-text tag-${node.tag || 'p'}`;
+      const body = wiredVal('text') ?? resolveText(node.staticText || node.name, node.resourceKey);
+      el.textContent = `${ctx.interp(node.prefixText)}${body}${ctx.interp(node.suffixText)}`;
+      wiredStyle(el);
+      return wrapSelectable(el);
+    }
+    case 'stat': {
+      const el = document.createElement('div');
+      el.className = `gen-stat trend-${node.trend || 'neutral'}`;
+      const val = wiredVal('value') ?? ctx.interp(node.staticValue || '0');
+      el.innerHTML = `<div class="gen-stat-label">${escapeHtml(ctx.interp(node.label || node.name))}</div><div class="gen-stat-val">${escapeHtml(val)}<span class="gen-stat-unit">${escapeHtml(ctx.interp(node.unit))}</span></div>`;
+      wiredStyle(el);
+      return wrapSelectable(el);
+    }
+    case 'badge': {
+      const el = document.createElement('span');
+      el.className = `gen-badge badge-${node.variant || 'info'}`;
+      el.textContent = wiredVal('text') ?? resolveText(node.label || node.name, node.resourceKey);
+      wiredStyle(el);
+      return wrapSelectable(el);
+    }
+    case 'button': {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `gen-btn variant-${node.variant || 'primary'}`;
+      btn.textContent = resolveText(node.label || node.name, node.resourceKey);
+      const dis = wiredVal('disabled');
+      if (dis && ['true', '1'].includes(dis.trim().toLowerCase())) btn.disabled = true;
+      if (ctx.onActionClick && !ctx.selectable) {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          ctx.onActionClick?.();
+        });
+      }
+      wiredStyle(btn);
+      return wrapSelectable(btn);
+    }
+    case 'progress': {
+      const el = document.createElement('div');
+      el.className = `gen-progress variant-${node.variant || 'primary'}`;
+      const maxVal = Math.max(1, Number(wiredVal('max') ?? node.max) || 100);
+      const curVal = Math.max(0, Math.min(maxVal, Number(wiredVal('value') ?? Math.round(maxVal * 0.72)) || 0));
+      const pct = Math.round((curVal / maxVal) * 100);
+      el.innerHTML = `<div class="gen-progress-head"><span>${escapeHtml(ctx.interp(node.label || node.name))}</span>${node.showPercent !== false ? `<span>${pct}%</span>` : ''}</div><div class="gen-progress-track"><div class="gen-progress-fill" style="width:${pct}%"></div></div>`;
+      wiredStyle(el);
+      return wrapSelectable(el);
+    }
+    case 'alert': {
+      const el = document.createElement('div');
+      el.className = `gen-alert variant-${node.variant || 'info'}`;
+      const msg = wiredVal('text') ?? ctx.interp(node.staticText || '');
+      el.innerHTML = `<strong>${escapeHtml(ctx.interp(node.title || node.name))}</strong>${msg ? `<p>${escapeHtml(msg)}</p>` : ''}`;
+      wiredStyle(el);
+      return wrapSelectable(el);
+    }
+    case 'avatar': {
+      const sz = Math.max(16, Math.floor(node.sizePx || 36));
+      if (node.src) {
+        const img = document.createElement('img');
+        img.className = 'gen-avatar';
+        img.src = ctx.interp(node.src);
+        img.alt = ctx.interp(node.alt || node.name);
+        img.width = sz;
+        img.height = sz;
+        return wrapSelectable(img);
+      }
+      const sp = document.createElement('span');
+      sp.className = 'gen-avatar';
+      sp.style.width = `${sz}px`;
+      sp.style.height = `${sz}px`;
+      sp.textContent = ctx.interp(node.initials || 'LU');
+      return wrapSelectable(sp);
+    }
+    case 'image': {
+      const img = document.createElement('img');
+      img.className = `gen-image${node.rounded ? ' rounded' : ''}`;
+      img.src = ctx.interp(node.src);
+      img.alt = ctx.interp(node.alt || node.name);
+      return wrapSelectable(img);
+    }
+    case 'divider': {
+      if (node.label) {
+        const d = document.createElement('div');
+        d.className = 'gen-divider-lbl';
+        d.innerHTML = `<span>${escapeHtml(ctx.interp(node.label))}</span>`;
+        return wrapSelectable(d);
+      }
+      const hr = document.createElement('hr');
+      hr.className = 'gen-divider';
+      return wrapSelectable(hr);
+    }
+    case 'stepper': {
+      const el = document.createElement('div');
+      el.className = `gen-stepper orient-${node.orientation || 'horizontal'}`;
+      const activeIdx = Math.max(0, Number(wiredVal('active') ?? 0) || 0);
+      (node.steps || ['Step 1', 'Step 2']).forEach((s, i) => {
+        const item = document.createElement('span');
+        item.className = `gen-step-item${i <= activeIdx ? ' active' : ''}`;
+        item.textContent = `${i + 1}. ${ctx.interp(s)}`;
+        el.appendChild(item);
+      });
+      return wrapSelectable(el);
+    }
+    case 'breadcrumb': {
+      const nav = document.createElement('nav');
+      nav.className = 'gen-breadcrumb';
+      nav.textContent = (node.items || ['Home', 'Detail']).map((s) => ctx.interp(s)).join(` ${node.separator || '/'} `);
+      return wrapSelectable(nav);
+    }
+    case 'navbar': {
+      const nav = document.createElement('nav');
+      nav.className = 'gen-navbar';
+      nav.innerHTML = `<strong>${escapeHtml(resolveText(node.brand || node.name, node.resourceKey))}</strong><div class="gen-nav-links">${(node.links || []).map((l) => `<span>${escapeHtml(ctx.interp(l))}</span>`).join('')}</div>`;
+      wiredStyle(nav);
+      return wrapSelectable(nav);
+    }
+    case 'input':
+    case 'textarea':
+    case 'select':
+    case 'toggle':
+    case 'slider':
+    case 'date_picker':
+    case 'color_picker': {
+      const wrap = document.createElement('label');
+      wrap.className = 'gen-field';
+      const lbl = document.createElement('span');
+      lbl.className = 'gen-field-label';
+      lbl.textContent = ctx.interp(node.label || node.name);
+      wrap.appendChild(lbl);
+      const val = wiredVal('value') ?? wiredVal('checked') ?? '';
+      if (node.kind === 'textarea') {
+        const ta = document.createElement('textarea');
+        ta.className = 'gen-input';
+        ta.rows = node.rows || 2;
+        ta.placeholder = ctx.interp(node.placeholder);
+        ta.value = val;
+        wrap.appendChild(ta);
+      } else if (node.kind === 'select') {
+        const sel = document.createElement('select');
+        sel.className = 'gen-input';
+        (node.options || ['Option A', 'Option B']).forEach((o) => {
+          const opt = document.createElement('option');
+          opt.value = ctx.interp(o);
+          opt.textContent = ctx.interp(o);
+          if (opt.value === val) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        wrap.appendChild(sel);
+      } else if (node.kind === 'toggle') {
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = ['true', '1'].includes(val.trim().toLowerCase());
+        wrap.prepend(cb);
+      } else if (node.kind === 'slider') {
+        const rg = document.createElement('input');
+        rg.type = 'range';
+        rg.min = String(node.min ?? 0);
+        rg.max = String(node.max ?? 100);
+        rg.step = String(node.step ?? 1);
+        rg.value = val || String(Math.round(((node.min ?? 0) + (node.max ?? 100)) / 2));
+        wrap.appendChild(rg);
+      } else if (node.kind === 'date_picker') {
+        const inp = document.createElement('input');
+        inp.className = 'gen-input';
+        inp.type = node.mode || 'date';
+        inp.value = val;
+        wrap.appendChild(inp);
+      } else if (node.kind === 'color_picker') {
+        const inp = document.createElement('input');
+        inp.type = 'color';
+        inp.value = /^#[0-9a-f]{6}$/i.test(val) ? val : node.presets?.[0] || '#2563eb';
+        wrap.appendChild(inp);
+      } else {
+        const inp = document.createElement('input');
+        inp.className = 'gen-input';
+        inp.type = node.inputType || 'text';
+        inp.placeholder = ctx.interp(node.placeholder);
+        inp.value = val;
+        wrap.appendChild(inp);
+      }
+      return wrapSelectable(wrap);
+    }
+    case 'chip_group': {
+      const el = document.createElement('div');
+      el.className = 'gen-chip-group';
+      const active = wiredVal('value') ?? node.options?.[0] ?? '';
+      (node.options || ['Option A', 'Option B']).forEach((o) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const txt = ctx.interp(o);
+        b.className = `gen-chip${txt === active ? ' active' : ''}`;
+        b.textContent = txt;
+        el.appendChild(b);
+      });
+      return wrapSelectable(el);
+    }
+    case 'rating': {
+      const el = document.createElement('div');
+      el.className = 'gen-rating-field';
+      const maxS = Math.max(1, node.maxStars || 5);
+      const cur = Math.max(0, Math.min(maxS, Number(wiredVal('value') ?? 4) || 0));
+      el.innerHTML = `<span class="gen-field-label">${escapeHtml(ctx.interp(node.label || node.name))}</span><div class="gen-rating-stars">${Array.from({ length: maxS }, (_, i) => `<span class="gen-star-btn${i < cur ? ' filled' : ''}">${i < cur ? '★' : '☆'}</span>`).join('')}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'code_block': {
+      const el = document.createElement('div');
+      el.className = 'gen-code-block';
+      const code = wiredVal('code') ?? ctx.interp(node.staticCode || '');
+      el.innerHTML = `<div class="gen-code-head"><span>${escapeHtml(ctx.interp(node.title || node.name))}</span><span class="gen-code-lang">${escapeHtml(node.language || 'lean4')}</span></div><pre class="gen-code-pre"><code>${escapeHtml(code)}</code></pre>`;
+      return wrapSelectable(el);
+    }
+    case 'tree_view': {
+      const el = document.createElement('div');
+      el.className = 'gen-tree-view';
+      el.innerHTML = `<div class="gen-tree-title">${escapeHtml(ctx.interp(node.title || node.name))}</div>${(node.items || []).map((it) => `<div class="gen-tree-leaf"><span>${escapeHtml(ctx.interp(it.label))}</span>${it.badge ? `<span class="gen-tree-badge">${escapeHtml(ctx.interp(it.badge))}</span>` : ''}</div>`).join('')}`;
+      return wrapSelectable(el);
+    }
+    case 'chart': {
+      const el = document.createElement('div');
+      el.className = 'gen-chart';
+      el.innerHTML = `<div class="gen-chart-title">${escapeHtml(ctx.interp(node.title || node.name))} (${escapeHtml(node.chartType || 'bar')})</div><div style="display:flex;align-items:flex-end;gap:6px;height:64px;padding-top:6px">${[42, 78, 64, 92].map((h) => `<div style="flex:1;height:${h}%;background:${escapeHtml(node.accentHex || '#2563eb')};border-radius:4px 4px 0 0;opacity:0.85"></div>`).join('')}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'list':
+    case 'table': {
+      const el = document.createElement('div');
+      el.className = 'gen-card';
+      el.style.padding = '8px 10px';
+      el.innerHTML = `<div style="font-size:11px;font-weight:600;opacity:0.78">${escapeHtml(node.kind === 'table' ? `Table: ${node.name} (${(node.columns || []).length} cols)` : `List: ${node.name}`)}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'templated_control': {
+      const el = document.createElement('div');
+      el.className = 'gen-templated-control';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700">${escapeHtml(ctx.interp(node.templateName || node.name))}</div>`;
+      appendChildren(el);
+      return wrapSelectable(el);
+    }
+  }
+}
+
 function renderControlTemplateLivePreview(
   mount: HTMLElement,
   state: StudioState,
@@ -361,10 +859,11 @@ function renderControlTemplateLivePreview(
     if (typeof activeTrigger?.opacity === 'number') root.style.opacity = String(activeTrigger.opacity);
   }
 
-  if (!compiled.parts.length) {
+  const topViewChildren = getTemplateRootViewChildren(state);
+  if (!compiled.parts.length && !topViewChildren.length) {
     const empty = document.createElement('div');
     empty.style.cssText = 'font-size:12px;opacity:0.68;text-align:center;padding:18px 8px';
-    empty.textContent = 'Drag or click Visual Part nodes from the Palette and wire them into Template Root.';
+    empty.textContent = 'Drag or click Visual Parts OR any of the 36 View controls from the Palette and wire them into Template Root.';
     root.appendChild(empty);
   } else {
     compiled.parts.forEach((part) => {
@@ -431,6 +930,22 @@ function renderControlTemplateLivePreview(
       });
       root.appendChild(wrapper);
     });
+
+    // Also render ALL full-scene ViewNodes composed under tpl_root.children (or unparented inside this template)!
+    topViewChildren.forEach((child) => {
+      root.appendChild(
+        renderTemplateSceneNode(state, child, {
+          interp,
+          bundle,
+          locale,
+          darkMode,
+          selectable: true,
+          selectedId,
+          showSlotSample: sim.showSlotSample,
+          callbacks
+        })
+      );
+    });
   }
 
   shell.appendChild(root);
@@ -444,7 +959,7 @@ function renderControlTemplateLivePreview(
     <div class="gen-design-audit-title">ControlTemplate Live Stage · Click any part to select its canvas node · Drag part nodes vertically to reorder</div>
     <div class="gen-design-audit-row">
       <span class="gen-design-chip res">${escapeHtml(compiled.templateName)} (${escapeHtml(compiled.targetKind)} · root:${escapeHtml(rootLayout.container)})</span>
-      <span class="gen-design-chip res">${compiled.props.length} Props • ${compiled.parts.length} Parts • ${compiled.stateTriggers.length} Triggers</span>
+      <span class="gen-design-chip res">${compiled.props.length} Props • ${compiled.parts.length} Parts${compiled.viewNodeCount ? ` • ${compiled.viewNodeCount} Controls` : ''} • ${compiled.stateTriggers.length} Triggers</span>
       ${bundle ? `<span class="gen-design-chip res">RES: ${escapeHtml(bundle.name)} (${(bundle.tokens || []).length} tokens)</span>` : ''}
     </div>
   `;
@@ -1559,8 +2074,9 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     const hasClickAction = Boolean(getOutgoingEdge(state.edges, node.id, 'onClick'));
     const children = getViewChildren(state, node.id);
     let projectedSlot = false;
+    const tplSceneChildren = tpl?.templateSpecGraph ? getTemplateRootViewChildren(tpl.templateSpecGraph) : [];
 
-    if (!tpl || !tpl.parts?.length) {
+    if (!tpl || (!tpl.parts?.length && !tplSceneChildren.length)) {
       const fb = document.createElement('div');
       fb.textContent = `${node.name} (${node.templateName || 'No template wired'})`;
       wrap.appendChild(fb);
@@ -1639,6 +2155,34 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
         applyPartStyle(txt);
         wrap.appendChild(txt);
       });
+
+      // Render ALL nested main-scene ViewNodes composed inside tpl.templateSpecGraph!
+      if (tpl.templateSpecGraph && tplSceneChildren.length > 0) {
+        tplSceneChildren.forEach((child) => {
+          wrap.appendChild(
+            renderTemplateSceneNode(tpl.templateSpecGraph!, child, {
+              interp,
+              bundle,
+              locale,
+              darkMode,
+              selectable: false,
+              selectedId: null,
+              showSlotSample: false,
+              projectSlot: () => {
+                const slot = document.createElement('div');
+                slot.className = 'gen-tpl-slot';
+                children.forEach((ch) => slot.appendChild(buildDom(ch)));
+                return slot;
+              },
+              onProjectedSlot: () => {
+                projectedSlot = true;
+              },
+              onActionClick: hasClickAction ? () => dispatchClickTarget(node.id) : undefined,
+              callbacks
+            })
+          );
+        });
+      }
     }
 
     if (!projectedSlot && children.length > 0) {

@@ -26,12 +26,6 @@
   background: rgba(217, 70, 239, 0.06);
   margin-bottom: 12px;
 }
-#panel-palette[data-editor-scope="control_template"] .palette-group:not(.palette-group-tpl-scope) {
-  opacity: 0.45;
-}
-#panel-palette[data-editor-scope="control_template"] .palette-group:not(.palette-group-tpl-scope):hover {
-  opacity: 0.95;
-}
 
 .palette-group-label {
   font-size: 9.5px;

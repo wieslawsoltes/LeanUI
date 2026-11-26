@@ -9,14 +9,18 @@ import {
   getNodesByKind,
   getOutgoingEdge,
   getRootViews,
+  getTemplateChildren,
+  getTemplateRootViewChildren,
   getViewChildren,
   interpolateTemplateString,
   resolveControlTemplateRootLayout,
+  resolveEffectiveSource,
   sanitizeIdent,
   toPascalCase,
   type LeanType,
   type SpecGraph,
   type SubProgramNode,
+  type TplPartNode,
   type ViewNode
 } from '@leanui/core';
 
@@ -473,20 +477,84 @@ export function generateReactTsx(graph: SpecGraph): string {
       const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
       const clkAttr = clkAct && clkAct.kind === 'action' ? ` onClick={() => dispatch({ type: ${JSON.stringify(toPascalCase(clkAct.name))} })}` : '';
       const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
+      const interpRoot = (raw?: string) =>
+        interpolateTemplateString(raw, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
       const partsJsx = (tpl?.parts ?? []).map((p) => {
         if (p.kind === 'content_presenter') return children.join('\n');
-        const txt = interpolateTemplateString(p.text, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
+        const txt = interpRoot(p.text);
         if (p.kind === 'badge') return `${pad}  <span className="badge">${txt}</span>`;
         if (p.kind === 'button') return `${pad}  <button type="button" className="btn btn-primary"${clkAttr}>${txt}</button>`;
         return `${pad}  <div className="tpl-part">${txt}</div>`;
       });
-      const interpRoot = (raw?: string) =>
-        interpolateTemplateString(raw, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
+
+      const renderTplSceneJsx = (sg: SpecGraph, child: ViewNode | TplPartNode, curIndent: number): string => {
+        const cpad = ' '.repeat(curIndent);
+        if (child.kind === 'tpl_part') {
+          if (child.partKind === 'content_presenter') return children.join('\n');
+          const txt = interpRoot(child.text);
+          if (child.partKind === 'badge') return `${cpad}<span className="badge">${txt}</span>`;
+          if (child.partKind === 'button') return `${cpad}<button type="button" className="btn btn-primary"${clkAttr}>${txt}</button>`;
+          if (child.partKind === 'divider') return `${cpad}<hr className="gen-divider" />`;
+          return `${cpad}<div className="tpl-part">${txt}</div>`;
+        }
+        const wiredStr = (portId: string): string | null => {
+          const src = resolveEffectiveSource(sg, child.id, portId);
+          if (src?.kind === 'tpl_prop') return interpRoot(`{tpl:${src.propName || src.name}}`);
+          if (src?.kind === 'tpl_resource') return interpRoot(`{res:${src.resourceKey || src.name}}`);
+          return null;
+        };
+        const subJsx = getTemplateChildren(sg, child.id)
+          .map((ch) => renderTplSceneJsx(sg, ch, curIndent + 2))
+          .join('\n');
+        switch (child.kind) {
+          case 'container':
+            return `${cpad}<${child.tag || 'div'} className="card-box layout-${child.layout || 'col'}">\n${subJsx}\n${cpad}</${child.tag || 'div'}>`;
+          case 'grid':
+            return `${cpad}<div className="gen-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(${Math.max(1, child.columns || 2)}, minmax(0, 1fr))', gap: ${Math.max(0, child.gapPx || 12)} }}>\n${subJsx}\n${cpad}</div>`;
+          case 'split_view':
+            return `${cpad}<div className="gen-split" style={{ display: 'flex', flexDirection: ${child.orientation === 'vertical' ? "'column'" : "'row'"}, gap: 12 }}>\n${subJsx}\n${cpad}</div>`;
+          case 'scroll':
+            return `${cpad}<div className="scroll-box" style={{ maxHeight: ${Math.max(80, child.maxHeightPx || 240)}, overflow: 'auto' }}>\n${subJsx}\n${cpad}</div>`;
+          case 'card':
+            return `${cpad}<section className="card-box"><h3>${interpRoot(child.title || child.name)}</h3>\n${subJsx}\n${cpad}</section>`;
+          case 'accordion':
+            return `${cpad}<details open={${Boolean(child.defaultOpen)}}><summary>${interpRoot(child.summary || child.name)}</summary>\n${subJsx}\n${cpad}</details>`;
+          case 'text': {
+            const tag = child.tag === 'badge' ? 'span' : child.tag || 'p';
+            const val = wiredStr('text') ?? interpRoot(child.staticText || child.name);
+            return `${cpad}<${tag}>${interpRoot(child.prefixText)}${val}${interpRoot(child.suffixText)}</${tag}>`;
+          }
+          case 'stat': {
+            const val = wiredStr('value') ?? interpRoot(child.staticValue || '0');
+            return `${cpad}<div className="stat-tile"><span>${interpRoot(child.label || child.name)}</span><strong>${val} ${interpRoot(child.unit)}</strong></div>`;
+          }
+          case 'badge':
+            return `${cpad}<span className="badge">${wiredStr('text') ?? interpRoot(child.label || child.name)}</span>`;
+          case 'button':
+            return `${cpad}<button type="button" className="btn btn-${child.variant || 'primary'}"${clkAttr}>${interpRoot(child.label || child.name)}</button>`;
+          case 'progress':
+            return `${cpad}<progress value={${Math.max(0, Number(wiredStr('value') ?? 50) || 0)}} max={${Math.max(1, child.max || 100)}} />`;
+          case 'alert':
+            return `${cpad}<div className="alert-box"><strong>${interpRoot(child.title || child.name)}</strong><p>${wiredStr('text') ?? interpRoot(child.staticText)}</p></div>`;
+          case 'divider':
+            return `${cpad}<hr className="gen-divider" />`;
+          default:
+            return `${cpad}<div className="tpl-part">${interpRoot(('label' in child && child.label) || ('title' in child && child.title) || child.name)}</div>`;
+        }
+      };
+
+      const viewSceneJsx = tpl?.templateSpecGraph
+        ? getTemplateRootViewChildren(tpl.templateSpecGraph)
+            .map((ch) => renderTplSceneJsx(tpl.templateSpecGraph!, ch, indent + 2))
+            .join('\n')
+        : '';
+      const combinedJsx = [partsJsx.join('\n'), viewSceneJsx].filter(Boolean).join('\n') || children.join('\n');
+
       const rootLayout = resolveControlTemplateRootLayout(tpl, interpRoot);
       const rootTag = rootLayout.htmlTag;
       const rootBtnAttrs = rootTag === 'button' ? ` type="button"${clkAttr}` : '';
       const styleJson = JSON.stringify(rootLayout.inlineStyles);
-      return `${pad}<${rootTag}${rootBtnAttrs} className="${rootLayout.className}" data-template=${JSON.stringify(tpl?.templateName || node.templateName || node.name)} data-root-container=${JSON.stringify(rootLayout.container)} aria-label=${JSON.stringify(node.ariaLabel || node.name)} style={${styleJson}}>\n${partsJsx.join('\n') || children.join('\n')}\n${pad}</${rootTag}>`;
+      return `${pad}<${rootTag}${rootBtnAttrs} className="${rootLayout.className}" data-template=${JSON.stringify(tpl?.templateName || node.templateName || node.name)} data-root-container=${JSON.stringify(rootLayout.container)} aria-label=${JSON.stringify(node.ariaLabel || node.name)} style={${styleJson}}>\n${combinedJsx}\n${pad}</${rootTag}>`;
     }
 
     const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');

@@ -8,6 +8,7 @@ import type {
   NodeKind,
   SpecGraph,
   SubProgramNode,
+  TplPartNode,
   ViewNode
 } from '../types.js';
 
@@ -32,6 +33,43 @@ export function getViewChildren(
     .map((id) => getNodeById(graph.nodes, id))
     .filter((n): n is ViewNode | SubProgramNode => Boolean(n && (n.category === 'view' || n.kind === 'subprogram')))
     .sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+/**
+ * Return direct child nodes (`ViewNode | TplPartNode`) parented under a `tpl_root` or any nested container `ViewNode`
+ * inside a ControlTemplate SpecGraph, ordered top-to-bottom by Y (then X).
+ */
+export function getTemplateChildren(
+  graph: Pick<SpecGraph, 'nodes' | 'edges'>,
+  containerId: string
+): Array<ViewNode | TplPartNode> {
+  const childIds = new Set<string>();
+  for (const e of graph.edges) {
+    if (e.fromNode === containerId && e.fromPort === 'children' && e.toPort === 'parent') {
+      childIds.add(e.toNode);
+    }
+  }
+  return [...childIds]
+    .map((id) => getNodeById(graph.nodes, id))
+    .filter((n): n is ViewNode | TplPartNode => Boolean(n && (n.category === 'view' || n.kind === 'tpl_part')))
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+/**
+ * Return all top-level ViewNodes (and parented ContentPresenter/parts) directly under `tpl_root.children`,
+ * plus any unparented ViewNodes placed inside a ControlTemplate SpecGraph.
+ */
+export function getTemplateRootViewChildren(
+  graph: Pick<SpecGraph, 'nodes' | 'edges'>
+): Array<ViewNode | TplPartNode> {
+  const rootNode = graph.nodes.find((n) => n.kind === 'tpl_root');
+  const fromRoot = rootNode ? getTemplateChildren(graph, rootNode.id) : [];
+  const hasParent = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
+  const seen = new Set(fromRoot.map((n) => n.id));
+  const orphans = graph.nodes.filter(
+    (n): n is ViewNode => n.category === 'view' && !hasParent.has(n.id) && !seen.has(n.id)
+  );
+  return [...fromRoot, ...orphans].sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
 /**

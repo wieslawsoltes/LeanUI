@@ -13,13 +13,17 @@ import {
   getNodesByKind,
   getOutgoingEdge,
   getRootViews,
+  getTemplateChildren,
+  getTemplateRootViewChildren,
   getViewChildren,
   interpolateTemplateString,
   resolveControlTemplateRootLayout,
+  resolveEffectiveSource,
   resolveResourceValue,
   sanitizeIdent,
   type SpecGraph,
   type SubProgramNode,
+  type TplPartNode,
   type ViewNode
 } from '@leanui/core';
 
@@ -400,18 +404,108 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
       const actAttr = clkAct && clkAct.kind === 'action' ? ` data-action="${escapeHtml(clkAct.name)}"` : '';
       const childrenHtml = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      const interpRoot = (raw?: string) =>
+        interpolateTemplateString(raw, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
       const partsHtml = (tpl?.parts ?? []).map((p) => {
         if (p.kind === 'content_presenter') return childrenHtml;
-        const txt = interpolateTemplateString(p.text, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
-        const bg = interpolateTemplateString(p.bg, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
-        const fg = interpolateTemplateString(p.fg, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
+        const txt = interpRoot(p.text);
+        const bg = interpRoot(p.bg);
+        const fg = interpRoot(p.fg);
         const st = `${bg ? `background:${escapeHtml(bg)};` : ''}${fg ? `color:${escapeHtml(fg)};` : ''}`;
         if (p.kind === 'badge') return `${pad}  <span class="badge" style="${st}">${escapeHtml(txt)}</span>`;
         if (p.kind === 'button') return `${pad}  <button type="button" class="btn btn-primary"${actAttr} style="${st}">${escapeHtml(txt)}</button>`;
         return `${pad}  <div style="${st}">${escapeHtml(txt)}</div>`;
       }).join('\n');
-      const interpRoot = (raw?: string) =>
-        interpolateTemplateString(raw, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
+
+      // Also recursively emit any full-scene ViewNodes composed inside tpl.templateSpecGraph!
+      const renderTplSceneHtml = (
+        sg: SpecGraph,
+        child: ViewNode | TplPartNode,
+        curIndent: number
+      ): string => {
+        const cpad = ' '.repeat(curIndent);
+        if (child.kind === 'tpl_part') {
+          if (child.partKind === 'content_presenter') return childrenHtml;
+          const txt = interpRoot(child.text);
+          if (child.partKind === 'badge') return `${cpad}<span class="badge">${escapeHtml(txt)}</span>`;
+          if (child.partKind === 'button') return `${cpad}<button type="button" class="btn btn-primary"${actAttr}>${escapeHtml(txt)}</button>`;
+          if (child.partKind === 'divider') return `${cpad}<hr class="gen-divider" />`;
+          return `${cpad}<div>${escapeHtml(txt)}</div>`;
+        }
+        const wiredStr = (portId: string): string | null => {
+          const src = resolveEffectiveSource(sg, child.id, portId);
+          if (src?.kind === 'tpl_prop') return interpRoot(`{tpl:${src.propName || src.name}}`);
+          if (src?.kind === 'tpl_resource') return interpRoot(`{res:${src.resourceKey || src.name}}`);
+          return null;
+        };
+        const subInner = getTemplateChildren(sg, child.id)
+          .map((ch) => renderTplSceneHtml(sg, ch, curIndent + 2))
+          .join('\n');
+        switch (child.kind) {
+          case 'container':
+            return `${cpad}<${child.tag || 'div'} class="card-box layout-${child.layout || 'col'} variant-${child.styleVariant || 'plain'}">\n${subInner}\n${cpad}</${child.tag || 'div'}>`;
+          case 'grid':
+            return `${cpad}<div class="gen-grid" style="display:grid;grid-template-columns:repeat(${Math.max(1, child.columns || 2)},minmax(0,1fr));gap:${Math.max(0, child.gapPx || 12)}px">\n${subInner}\n${cpad}</div>`;
+          case 'split_view':
+            return `${cpad}<div class="gen-split" style="display:flex;flex-direction:${child.orientation === 'vertical' ? 'column' : 'row'};gap:12px">\n${subInner}\n${cpad}</div>`;
+          case 'scroll':
+            return `${cpad}<div class="scroll-box" style="max-height:${Math.max(80, child.maxHeightPx || 240)}px;overflow:auto">\n${subInner}\n${cpad}</div>`;
+          case 'card':
+            return `${cpad}<section class="card-box layout-col variant-card"><h3>${escapeHtml(interpRoot(child.title || child.name))}</h3>${child.subtitle ? `<p>${escapeHtml(interpRoot(child.subtitle))}</p>` : ''}\n${subInner}\n${cpad}</section>`;
+          case 'accordion':
+            return `${cpad}<details class="acc-box"${child.defaultOpen ? ' open' : ''}><summary>${escapeHtml(interpRoot(child.summary || child.name))}</summary>\n${subInner}\n${cpad}</details>`;
+          case 'conditional':
+          case 'tabs':
+          case 'modal':
+          case 'drawer':
+            return `${cpad}<div class="card-box layout-col variant-plain">\n${subInner}\n${cpad}</div>`;
+          case 'text': {
+            const val = wiredStr('text') ?? interpRoot(child.staticText || child.name);
+            const tag = child.tag === 'badge' ? 'span' : child.tag || 'p';
+            return `${cpad}<${tag}${child.tag === 'badge' ? ' class="badge"' : ''}>${escapeHtml(interpRoot(child.prefixText))}${escapeHtml(val)}${escapeHtml(interpRoot(child.suffixText))}</${tag}>`;
+          }
+          case 'stat': {
+            const val = wiredStr('value') ?? interpRoot(child.staticValue || '0');
+            return `${cpad}<div class="stat-tile"><div class="stat-label">${escapeHtml(interpRoot(child.label || child.name))}</div><div class="stat-value">${escapeHtml(val)} ${escapeHtml(interpRoot(child.unit))}</div></div>`;
+          }
+          case 'badge':
+            return `${cpad}<span class="badge badge-${child.variant || 'info'}">${escapeHtml(wiredStr('text') ?? interpRoot(child.label || child.name))}</span>`;
+          case 'button':
+            return `${cpad}<button type="button" class="btn btn-${child.variant || 'primary'}"${actAttr}>${escapeHtml(interpRoot(child.label || child.name))}</button>`;
+          case 'progress': {
+            const v = Math.max(0, Number(wiredStr('value') ?? 50) || 0);
+            return `${cpad}<div class="progress-wrap"><span>${escapeHtml(interpRoot(child.label || child.name))}</span><progress value="${v}" max="${Math.max(1, child.max || 100)}"></progress></div>`;
+          }
+          case 'alert':
+            return `${cpad}<div class="alert-box alert-${child.variant || 'info'}"><strong>${escapeHtml(interpRoot(child.title || child.name))}</strong><p>${escapeHtml(wiredStr('text') ?? interpRoot(child.staticText))}</p></div>`;
+          case 'avatar':
+            return `${cpad}<span class="gen-avatar" role="img" aria-label="${escapeHtml(interpRoot(child.alt || child.name))}">${escapeHtml(interpRoot(child.initials || 'LU'))}</span>`;
+          case 'divider':
+            return child.label ? `${cpad}<div class="gen-divider-lbl"><span>${escapeHtml(interpRoot(child.label))}</span></div>` : `${cpad}<hr class="gen-divider" />`;
+          case 'stepper':
+            return `${cpad}<div class="layout-row">${(child.steps || []).map((s, i) => `<span class="badge">${i + 1}. ${escapeHtml(interpRoot(s))}</span>`).join(' ')}</div>`;
+          case 'breadcrumb':
+            return `${cpad}<nav>${(child.items || []).map((s) => escapeHtml(interpRoot(s))).join(` ${escapeHtml(child.separator || '/')} `)}</nav>`;
+          case 'rating': {
+            const stars = Math.max(0, Number(wiredStr('value') ?? 4) || 0);
+            return `${cpad}<div>${escapeHtml(interpRoot(child.label || child.name))}: ${'★'.repeat(Math.min(child.maxStars || 5, stars))}</div>`;
+          }
+          case 'code_block':
+            return `${cpad}<pre class="txt-code"><code>${escapeHtml(wiredStr('code') ?? interpRoot(child.staticCode || ''))}</code></pre>`;
+          case 'image':
+            return `${cpad}<img src="${escapeHtml(interpRoot(child.src))}" alt="${escapeHtml(interpRoot(child.alt || child.name))}" />`;
+          default:
+            return `${cpad}<div>${escapeHtml(interpRoot(('label' in child && child.label) || ('title' in child && child.title) || child.name))}</div>`;
+        }
+      };
+
+      const viewSceneHtml = tpl?.templateSpecGraph
+        ? getTemplateRootViewChildren(tpl.templateSpecGraph)
+            .map((ch) => renderTplSceneHtml(tpl.templateSpecGraph!, ch, indent + 2))
+            .join('\n')
+        : '';
+      const combinedBody = [partsHtml, viewSceneHtml].filter(Boolean).join('\n') || childrenHtml;
+
       const rootLayout = resolveControlTemplateRootLayout(tpl, interpRoot);
       const camelToKebab = (s: string) => s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
       const rootInlineCss = Object.entries(rootLayout.inlineStyles)
@@ -426,7 +520,7 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
         rootLayout.container === 'panel' || rootLayout.container === 'stack'
           ? rootLayout.className
           : `card-box variant-bordered ${rootLayout.className}`;
-      return `${pad}<${rootTag}${rootBtnAttrs} class="${rootCls}" data-template="${escapeHtml(tpl?.templateName || node.templateName || node.name)}" data-root-container="${rootLayout.container}" aria-label="${escapeHtml(node.ariaLabel || node.name)}"${mergedStyle}>\n${partsHtml || childrenHtml}\n${pad}</${rootTag}>`;
+      return `${pad}<${rootTag}${rootBtnAttrs} class="${rootCls}" data-template="${escapeHtml(tpl?.templateName || node.templateName || node.name)}" data-root-container="${rootLayout.container}" aria-label="${escapeHtml(node.ariaLabel || node.name)}"${mergedStyle}>\n${combinedBody}\n${pad}</${rootTag}>`;
     }
     const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
     const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
