@@ -499,6 +499,16 @@ export function syncActiveSubProgramBack(state: StudioState): void {
         const compiled = specGraphToControlTemplate(childGraph, target);
         target.templateName = compiled.templateName || target.name;
         target.targetKind = compiled.targetKind;
+        target.rootContainer = compiled.rootContainer;
+        target.rootGapPx = compiled.rootGapPx;
+        target.rootColumns = compiled.rootColumns;
+        target.rootMaxHeightPx = compiled.rootMaxHeightPx;
+        target.rootAlign = compiled.rootAlign;
+        target.rootBg = compiled.rootBg;
+        target.rootFg = compiled.rootFg;
+        target.rootBorder = compiled.rootBorder;
+        target.rootRadius = compiled.rootRadius;
+        target.rootPadding = compiled.rootPadding;
         target.description = compiled.description;
         target.props = compiled.props;
         target.parts = compiled.parts;

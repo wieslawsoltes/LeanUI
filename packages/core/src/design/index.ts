@@ -4,6 +4,8 @@ import type {
   ControlTemplateGraphNode,
   ControlTemplateNode,
   ControlTemplatePart,
+  ControlTemplateRootAlign,
+  ControlTemplateRootContainer,
   ControlTemplateStateTrigger,
   GraphEdge,
   GraphNode,
@@ -18,6 +20,103 @@ import type {
   TplRootNode,
   TplTriggerNode
 } from '../types.js';
+
+export const CONTROL_TEMPLATE_ROOT_CONTAINERS: Array<{
+  id: ControlTemplateRootContainer;
+  label: string;
+  tag: 'div' | 'section' | 'button';
+  shortLabel: string;
+}> = [
+  { id: 'border', label: 'Border (Surface Box)', tag: 'section', shortLabel: 'Border' },
+  { id: 'stack', label: 'StackPanel (Vertical)', tag: 'div', shortLabel: 'Stack' },
+  { id: 'row', label: 'RowPanel (Horizontal)', tag: 'div', shortLabel: 'Row' },
+  { id: 'grid', label: 'Grid (Columns)', tag: 'div', shortLabel: 'Grid' },
+  { id: 'scroll', label: 'ScrollView (Bounded)', tag: 'div', shortLabel: 'Scroll' },
+  { id: 'card', label: 'Card (Elevated)', tag: 'section', shortLabel: 'Card' },
+  { id: 'panel', label: 'Panel (Plain / Chrome-free)', tag: 'div', shortLabel: 'Panel' },
+  { id: 'button', label: 'Button (Semantic <button>)', tag: 'button', shortLabel: '<button>' }
+];
+
+export interface ResolvedTemplateRootLayout {
+  container: ControlTemplateRootContainer;
+  htmlTag: 'div' | 'section' | 'button';
+  className: string;
+  inlineStyles: Record<string, string>;
+}
+
+/** Resolve semantic root element tag, CSS class, and inline styles for a ControlTemplate's chosen rootContainer. */
+export function resolveControlTemplateRootLayout(
+  tpl: Partial<
+    Pick<
+      ControlTemplateNode,
+      | 'rootContainer'
+      | 'rootGapPx'
+      | 'rootColumns'
+      | 'rootMaxHeightPx'
+      | 'rootAlign'
+      | 'rootBg'
+      | 'rootFg'
+      | 'rootBorder'
+      | 'rootRadius'
+      | 'rootPadding'
+    >
+  > | null | undefined,
+  interp: (raw?: string) => string = (v) => v || ''
+): ResolvedTemplateRootLayout {
+  const container: ControlTemplateRootContainer = tpl?.rootContainer || 'border';
+  const meta = CONTROL_TEMPLATE_ROOT_CONTAINERS.find((c) => c.id === container) ?? CONTROL_TEMPLATE_ROOT_CONTAINERS[0];
+  const gapPx = typeof tpl?.rootGapPx === 'number' && !Number.isNaN(tpl.rootGapPx) ? Math.max(0, tpl.rootGapPx) : 6;
+  const alignMap: Record<ControlTemplateRootAlign, string> = {
+    stretch: 'stretch',
+    start: 'flex-start',
+    center: 'center',
+    end: 'flex-end'
+  };
+  const align = alignMap[tpl?.rootAlign || 'stretch'] || 'stretch';
+
+  const inlineStyles: Record<string, string> = {
+    gap: `${gapPx}px`,
+    alignItems: align
+  };
+
+  if (container === 'grid') {
+    const cols = Math.max(1, Math.min(6, Math.floor(tpl?.rootColumns || 2)));
+    inlineStyles.display = 'grid';
+    inlineStyles.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  } else if (container === 'row') {
+    inlineStyles.display = 'flex';
+    inlineStyles.flexDirection = 'row';
+    inlineStyles.flexWrap = 'wrap';
+  } else {
+    inlineStyles.display = 'flex';
+    inlineStyles.flexDirection = 'column';
+  }
+
+  if (container === 'scroll') {
+    const maxH = Math.max(80, Math.floor(tpl?.rootMaxHeightPx || 240));
+    inlineStyles.maxHeight = `${maxH}px`;
+    inlineStyles.overflowY = 'auto';
+  }
+
+  const bg = interp(tpl?.rootBg).trim();
+  const fg = interp(tpl?.rootFg).trim();
+  const border = interp(tpl?.rootBorder).trim();
+  const radius = interp(tpl?.rootRadius).trim();
+  const padding = interp(tpl?.rootPadding).trim();
+
+  if (bg) inlineStyles.background = bg;
+  if (fg) inlineStyles.color = fg;
+  if (border) inlineStyles.border = `1px solid ${border}`;
+  if (radius) inlineStyles.borderRadius = radius;
+  if (padding) inlineStyles.padding = padding;
+
+  return {
+    container,
+    htmlTag: meta.tag,
+    className: `gen-templated-control gen-tpl-root-${container}`,
+    inlineStyles
+  };
+}
 import { cloneGraph, uid } from '../utils.js';
 import { resolveEffectiveSource } from '../graph/queries.js';
 
@@ -132,6 +231,11 @@ export function extractTemplateResourceKeys(tpl: ControlTemplateNode): string[] 
     let m: RegExpExecArray | null;
     while ((m = re.exec(val)) !== null) keys.add(m[1]);
   };
+  scan(tpl.rootBg);
+  scan(tpl.rootFg);
+  scan(tpl.rootBorder);
+  scan(tpl.rootRadius);
+  scan(tpl.rootPadding);
   (tpl.props ?? []).forEach((p) => scan(p.defaultValue));
   (tpl.parts ?? []).forEach((part) => {
     scan(part.text);
@@ -159,6 +263,11 @@ export function extractTemplatePropRefs(tpl: ControlTemplateNode): string[] {
     let m: RegExpExecArray | null;
     while ((m = re.exec(val)) !== null) refs.add(m[1]);
   };
+  scan(tpl.rootBg);
+  scan(tpl.rootFg);
+  scan(tpl.rootBorder);
+  scan(tpl.rootRadius);
+  scan(tpl.rootPadding);
   (tpl.parts ?? []).forEach((part) => {
     scan(part.text);
     scan(part.bg);
@@ -529,13 +638,24 @@ export function controlTemplateToSpecGraph(
 ): SpecGraph {
   if (tpl.templateSpecGraph && tpl.templateSpecGraph.nodes.some((n) => n.kind === 'tpl_root')) {
     const saved = cloneGraph(tpl.templateSpecGraph);
-    if (initialSampleValues) {
-      saved.nodes.forEach((n) => {
-        if (n.kind === 'tpl_prop' && initialSampleValues[n.propName] !== undefined) {
-          n.sampleValue = initialSampleValues[n.propName];
-        }
-      });
-    }
+    saved.nodes.forEach((n) => {
+      if (n.kind === 'tpl_root') {
+        n.templateName = tpl.templateName || n.templateName;
+        n.targetKind = tpl.targetKind || n.targetKind;
+        if (tpl.rootContainer) n.rootContainer = tpl.rootContainer;
+        if (tpl.rootGapPx !== undefined) n.rootGapPx = tpl.rootGapPx;
+        if (tpl.rootColumns !== undefined) n.rootColumns = tpl.rootColumns;
+        if (tpl.rootMaxHeightPx !== undefined) n.rootMaxHeightPx = tpl.rootMaxHeightPx;
+        if (tpl.rootAlign) n.rootAlign = tpl.rootAlign;
+        if (tpl.rootBg !== undefined) n.rootBg = tpl.rootBg;
+        if (tpl.rootFg !== undefined) n.rootFg = tpl.rootFg;
+        if (tpl.rootBorder !== undefined) n.rootBorder = tpl.rootBorder;
+        if (tpl.rootRadius !== undefined) n.rootRadius = tpl.rootRadius;
+        if (tpl.rootPadding !== undefined) n.rootPadding = tpl.rootPadding;
+      } else if (initialSampleValues && n.kind === 'tpl_prop' && initialSampleValues[n.propName] !== undefined) {
+        n.sampleValue = initialSampleValues[n.propName];
+      }
+    });
     return saved;
   }
 
@@ -550,6 +670,16 @@ export function controlTemplateToSpecGraph(
     name: tpl.templateName || tpl.name || 'TemplateRoot',
     templateName: tpl.templateName || tpl.name || 'CustomTemplate',
     targetKind: tpl.targetKind || 'card',
+    rootContainer: tpl.rootContainer || 'border',
+    rootGapPx: tpl.rootGapPx ?? 6,
+    rootColumns: tpl.rootColumns ?? 2,
+    rootMaxHeightPx: tpl.rootMaxHeightPx ?? 240,
+    rootAlign: tpl.rootAlign || 'stretch',
+    rootBg: tpl.rootBg,
+    rootFg: tpl.rootFg,
+    rootBorder: tpl.rootBorder,
+    rootRadius: tpl.rootRadius,
+    rootPadding: tpl.rootPadding,
     description: tpl.description || '',
     x: 680,
     y: 160
@@ -708,6 +838,10 @@ export function controlTemplateToSpecGraph(
     });
   });
 
+  tryWireToken(tpl.rootBg, rootId, 'bg');
+  tryWireToken(tpl.rootFg, rootId, 'fg');
+  tryWireToken(tpl.rootBorder, rootId, 'border');
+
   rootNode.y = Math.max(90, Math.round(Math.max(leftY, midY) / 2 - 70));
 
   return {
@@ -731,6 +865,16 @@ export function specGraphToControlTemplate(
 ): {
   templateName: string;
   targetKind: ControlTemplateNode['targetKind'];
+  rootContainer: ControlTemplateRootContainer;
+  rootGapPx?: number;
+  rootColumns?: number;
+  rootMaxHeightPx?: number;
+  rootAlign?: ControlTemplateRootAlign;
+  rootBg?: string;
+  rootFg?: string;
+  rootBorder?: string;
+  rootRadius?: string;
+  rootPadding?: string;
   description: string;
   props: TemplatePropDef[];
   parts: ControlTemplatePart[];
@@ -841,9 +985,23 @@ export function specGraphToControlTemplate(
     return tr;
   });
 
+  const rootBg = (rootNode ? resolveBinding(rootNode.id, 'bg') : null) ?? rootNode?.rootBg ?? baseTpl?.rootBg;
+  const rootFg = (rootNode ? resolveBinding(rootNode.id, 'fg') : null) ?? rootNode?.rootFg ?? baseTpl?.rootFg;
+  const rootBorder = (rootNode ? resolveBinding(rootNode.id, 'border') : null) ?? rootNode?.rootBorder ?? baseTpl?.rootBorder;
+
   return {
     templateName: (rootNode?.templateName || baseTpl?.templateName || baseTpl?.name || 'CustomTemplate').trim(),
     targetKind: rootNode?.targetKind || baseTpl?.targetKind || 'card',
+    rootContainer: rootNode?.rootContainer || baseTpl?.rootContainer || 'border',
+    rootGapPx: rootNode?.rootGapPx ?? baseTpl?.rootGapPx,
+    rootColumns: rootNode?.rootColumns ?? baseTpl?.rootColumns,
+    rootMaxHeightPx: rootNode?.rootMaxHeightPx ?? baseTpl?.rootMaxHeightPx,
+    rootAlign: rootNode?.rootAlign || baseTpl?.rootAlign,
+    rootBg: rootBg || undefined,
+    rootFg: rootFg || undefined,
+    rootBorder: rootBorder || undefined,
+    rootRadius: rootNode?.rootRadius ?? baseTpl?.rootRadius,
+    rootPadding: rootNode?.rootPadding ?? baseTpl?.rootPadding,
     description: rootNode?.description ?? baseTpl?.description ?? '',
     props,
     parts,

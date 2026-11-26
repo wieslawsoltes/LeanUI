@@ -1,4 +1,5 @@
 import {
+  CONTROL_TEMPLATE_ROOT_CONTAINERS,
   DATA_PROVIDER_LIST,
   DATA_PROVIDER_META,
   coerceInitValue,
@@ -17,6 +18,8 @@ import {
   serializeToCsv,
   type CollectionFieldDef,
   type ControlTemplatePartKind,
+  type ControlTemplateRootAlign,
+  type ControlTemplateRootContainer,
   type DataFieldDef,
   type DataFileFormat,
   type DataJoinType,
@@ -1540,19 +1543,123 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       </div>
     `;
   } else if (node.kind === 'tpl_root') {
+    const rc: ControlTemplateRootContainer = node.rootContainer || 'border';
+    const resNodes = getNodesByKind(state.nodes, 'tpl_resource');
+    const bundle = getActiveContextResourceBundle(state);
+    const resKeys = Array.from(
+      new Set([
+        ...resNodes.map((r) => r.resourceKey),
+        ...(bundle?.tokens || []).map((t) => t.key)
+      ])
+    ).slice(0, 6);
+    const hexOrFb = (v: string | undefined, fb: string) => (v && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : fb);
     fieldsHtml += `
       <div class="field-group">
         <label class="field-label" for="insp_tplrt_name">Template Name</label>
         <input class="input-ctrl mono" id="insp_tplrt_name" value="${escapeHtml(node.templateName || '')}" />
       </div>
-      <div class="field-group">
-        <label class="field-label" for="insp_tplrt_target">Target Control Role</label>
-        <select class="select-ctrl" id="insp_tplrt_target">
-          ${(['card', 'button', 'stat', 'badge', 'banner', 'custom'] as const)
-            .map((k) => `<option value="${k}"${node.targetKind === k ? ' selected' : ''}>${k}</option>`)
-            .join('')}
-        </select>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_tplrt_target">Control Role</label>
+          <select class="select-ctrl" id="insp_tplrt_target">
+            ${(['card', 'button', 'stat', 'badge', 'banner', 'custom'] as const)
+              .map((k) => `<option value="${k}"${node.targetKind === k ? ' selected' : ''}>${k}</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_tplrt_container">Root Container</label>
+          <select class="select-ctrl mono" id="insp_tplrt_container">
+            ${CONTROL_TEMPLATE_ROOT_CONTAINERS.map(
+              (c) => `<option value="${c.id}"${rc === c.id ? ' selected' : ''}>${escapeHtml(c.label)}</option>`
+            ).join('')}
+          </select>
+        </div>
       </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_tplrt_gap">Gap (px)</label>
+          <input class="input-ctrl mono" id="insp_tplrt_gap" type="number" min="0" max="48" value="${node.rootGapPx ?? 6}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_tplrt_align">Cross Align</label>
+          <select class="select-ctrl mono" id="insp_tplrt_align">
+            ${(['stretch', 'start', 'center', 'end'] as ControlTemplateRootAlign[])
+              .map((a) => `<option value="${a}"${(node.rootAlign || 'stretch') === a ? ' selected' : ''}>${a}</option>`)
+              .join('')}
+          </select>
+        </div>
+      </div>
+      ${
+        rc === 'grid'
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_tplrt_cols">Grid Columns (1–6)</label>
+              <input class="input-ctrl mono" id="insp_tplrt_cols" type="number" min="1" max="6" value="${node.rootColumns ?? 2}" />
+            </div>`
+          : ''
+      }
+      ${
+        rc === 'scroll'
+          ? `<div class="field-group">
+              <label class="field-label" for="insp_tplrt_maxh">Scroll Max Height (px, ≥ 80)</label>
+              <input class="input-ctrl mono" id="insp_tplrt_maxh" type="number" min="80" max="1200" value="${node.rootMaxHeightPx ?? 240}" />
+            </div>`
+          : ''
+      }
+      <div class="field-group">
+        <label class="field-label" for="insp_tplrt_bg">Root Background</label>
+        <div class="schema-row">
+          <input class="input-ctrl mono" id="insp_tplrt_bg" value="${escapeHtml(node.rootBg || '')}" placeholder="{res:surfaceBg} or #hex" style="flex:1" />
+          <input type="color" id="insp_tplrt_bg_pick" value="${hexOrFb(node.rootBg, '#1e293b')}" style="width:32px;height:28px;padding:1px;border:1px solid var(--border);border-radius:4px;background:none" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplrt_fg">Root Foreground</label>
+        <div class="schema-row">
+          <input class="input-ctrl mono" id="insp_tplrt_fg" value="${escapeHtml(node.rootFg || '')}" placeholder="{res:surfaceFg} or #hex" style="flex:1" />
+          <input type="color" id="insp_tplrt_fg_pick" value="${hexOrFb(node.rootFg, '#f8fafc')}" style="width:32px;height:28px;padding:1px;border:1px solid var(--border);border-radius:4px;background:none" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tplrt_border">Root Border</label>
+        <div class="schema-row">
+          <input class="input-ctrl mono" id="insp_tplrt_border" value="${escapeHtml(node.rootBorder || '')}" placeholder="{res:brandAccent} or #hex" style="flex:1" />
+          <input type="color" id="insp_tplrt_border_pick" value="${hexOrFb(node.rootBorder, '#3b82f6')}" style="width:32px;height:28px;padding:1px;border:1px solid var(--border);border-radius:4px;background:none" />
+        </div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_tplrt_rad">Root Radius</label>
+          <input class="input-ctrl mono" id="insp_tplrt_rad" value="${escapeHtml(node.rootRadius || '')}" placeholder="{res:cardRadius}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_tplrt_pad">Root Padding</label>
+          <input class="input-ctrl mono" id="insp_tplrt_pad" value="${escapeHtml(node.rootPadding || '')}" placeholder="12px" />
+        </div>
+      </div>
+      ${
+        resKeys.length
+          ? `<div class="field-group">
+              <label class="field-label">Wire Root Brushes <span class="field-hint">canvas wires</span></label>
+              <div style="display:flex;flex-wrap:wrap;gap:4px">
+                ${resKeys
+                  .slice(0, 4)
+                  .map(
+                    (k) =>
+                      `<button type="button" class="btn btn-sm" data-tplrt-wire-res="${escapeHtml(k)}" data-tplrt-wire-port="bg">→ bg:${escapeHtml(k)}</button>`
+                  )
+                  .join('')}
+                ${resKeys
+                  .slice(0, 3)
+                  .map(
+                    (k) =>
+                      `<button type="button" class="btn btn-sm" data-tplrt-wire-res="${escapeHtml(k)}" data-tplrt-wire-port="border">→ border:${escapeHtml(k)}</button>`
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : ''
+      }
       <div class="field-group">
         <label class="field-label" for="insp_tplrt_desc">Description</label>
         <textarea class="textarea-ctrl" id="insp_tplrt_desc" rows="2">${escapeHtml(node.description || '')}</textarea>
@@ -1603,6 +1710,40 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <select class="select-ctrl" id="insp_tpl_target">
           ${(['card', 'button', 'stat', 'badge', 'banner', 'custom'] as const).map((k) => `<option value="${k}"${node.targetKind === k ? ' selected' : ''}>${k}</option>`).join('')}
         </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tpl_rootContainer">Root Container Element</label>
+        <select class="select-ctrl mono" id="insp_tpl_rootContainer">
+          ${CONTROL_TEMPLATE_ROOT_CONTAINERS.map(
+            (c) => `<option value="${c.id}"${(node.rootContainer || 'border') === c.id ? ' selected' : ''}>${escapeHtml(c.label)}</option>`
+          ).join('')}
+        </select>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_tpl_rootGap">Root Gap (px)</label>
+          <input class="input-ctrl mono" id="insp_tpl_rootGap" type="number" min="0" max="48" value="${node.rootGapPx ?? 6}" />
+        </div>
+        ${
+          node.rootContainer === 'grid'
+            ? `<div class="field-group">
+                <label class="field-label" for="insp_tpl_rootCols">Grid Cols</label>
+                <input class="input-ctrl mono" id="insp_tpl_rootCols" type="number" min="1" max="6" value="${node.rootColumns ?? 2}" />
+              </div>`
+            : node.rootContainer === 'scroll'
+              ? `<div class="field-group">
+                  <label class="field-label" for="insp_tpl_rootMaxH">Max Height (px)</label>
+                  <input class="input-ctrl mono" id="insp_tpl_rootMaxH" type="number" min="80" max="1200" value="${node.rootMaxHeightPx ?? 240}" />
+                </div>`
+              : `<div class="field-group">
+                  <label class="field-label" for="insp_tpl_rootAlign">Align</label>
+                  <select class="select-ctrl mono" id="insp_tpl_rootAlign">
+                    ${(['stretch', 'start', 'center', 'end'] as ControlTemplateRootAlign[])
+                      .map((a) => `<option value="${a}"${(node.rootAlign || 'stretch') === a ? ' selected' : ''}>${a}</option>`)
+                      .join('')}
+                  </select>
+                </div>`
+        }
       </div>
       <div class="field-group">
         <label class="field-label">Template Properties ({tpl:...}) <button type="button" class="btn btn-sm" id="inspTplAddProp">+ Prop</button></label>
@@ -2457,9 +2598,66 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     bindTrigColor('insp_tplt_fg_pick', 'insp_tplt_fg', 'fg');
     bindTrigColor('insp_tplt_border_pick', 'insp_tplt_border', 'border');
   } else if (node.kind === 'tpl_root') {
-    wireSimple('insp_tplrt_name', (v) => { node.templateName = v; });
+    wireSimple('insp_tplrt_name', (v) => {
+      node.templateName = v;
+      node.name = v || 'TemplateRoot';
+    });
     wireSimple('insp_tplrt_target', (v) => { node.targetKind = v as typeof node.targetKind; }, 'change');
+    const rcSel = document.getElementById('insp_tplrt_container') as HTMLSelectElement | null;
+    rcSel?.addEventListener('change', () => {
+      callbacks.recordHistory();
+      node.rootContainer = rcSel.value as ControlTemplateRootContainer;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    wireSimple('insp_tplrt_gap', (v) => { node.rootGapPx = Math.max(0, Number(v) || 0); });
+    wireSimple('insp_tplrt_align', (v) => { node.rootAlign = v as ControlTemplateRootAlign; }, 'change');
+    wireSimple('insp_tplrt_cols', (v) => { node.rootColumns = Math.max(1, Math.min(6, Number(v) || 2)); });
+    wireSimple('insp_tplrt_maxh', (v) => { node.rootMaxHeightPx = Math.max(0, Number(v) || 240); });
+    wireSimple('insp_tplrt_bg', (v) => { node.rootBg = v || undefined; });
+    wireSimple('insp_tplrt_fg', (v) => { node.rootFg = v || undefined; });
+    wireSimple('insp_tplrt_border', (v) => { node.rootBorder = v || undefined; });
+    wireSimple('insp_tplrt_rad', (v) => { node.rootRadius = v || undefined; });
+    wireSimple('insp_tplrt_pad', (v) => { node.rootPadding = v || undefined; });
     wireSimple('insp_tplrt_desc', (v) => { node.description = v; });
+
+    const bindRootColor = (pickId: string, textId: string, field: 'rootBg' | 'rootFg' | 'rootBorder') => {
+      const picker = document.getElementById(pickId) as HTMLInputElement | null;
+      const textInp = document.getElementById(textId) as HTMLInputElement | null;
+      picker?.addEventListener('input', () => {
+        node[field] = picker.value;
+        if (textInp) textInp.value = picker.value;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    };
+    bindRootColor('insp_tplrt_bg_pick', 'insp_tplrt_bg', 'rootBg');
+    bindRootColor('insp_tplrt_fg_pick', 'insp_tplrt_fg', 'rootFg');
+    bindRootColor('insp_tplrt_border_pick', 'insp_tplrt_border', 'rootBorder');
+
+    panel.querySelectorAll<HTMLButtonElement>('[data-tplrt-wire-res]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const resKey = btn.dataset.tplrtWireRes!;
+        const toPort = (btn.dataset.tplrtWirePort || 'bg') as 'bg' | 'fg' | 'border';
+        let resNode = getNodesByKind(state.nodes, 'tpl_resource').find((r) => r.resourceKey === resKey);
+        if (!resNode) {
+          callbacks.recordHistory();
+          const created = createDefaultNode('tpl_resource', state.nodes.length + 1, Math.max(40, node.x - 420), node.y);
+          if (created.kind === 'tpl_resource') {
+            created.resourceKey = resKey;
+            created.name = resKey;
+            state.nodes.push(created);
+            resNode = created;
+          }
+        }
+        if (resNode) {
+          const field = toPort === 'bg' ? 'rootBg' : toPort === 'fg' ? 'rootFg' : 'rootBorder';
+          node[field] = `{res:${resKey}}`;
+          callbacks.connectPorts(resNode.id, 'val', node.id, toPort);
+        }
+      });
+    });
+
     document.getElementById('inspTplProveBtn')?.addEventListener('click', () => {
       document.getElementById('proveLeanBtn')?.click();
     });
@@ -2472,6 +2670,17 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     });
     wireSimple('insp_tpl_name', (v) => { node.templateName = v; });
     wireSimple('insp_tpl_target', (v) => { node.targetKind = v as typeof node.targetKind; }, 'change');
+    const tplRcSel = document.getElementById('insp_tpl_rootContainer') as HTMLSelectElement | null;
+    tplRcSel?.addEventListener('change', () => {
+      callbacks.recordHistory();
+      node.rootContainer = tplRcSel.value as ControlTemplateRootContainer;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    wireSimple('insp_tpl_rootGap', (v) => { node.rootGapPx = Math.max(0, Number(v) || 0); });
+    wireSimple('insp_tpl_rootCols', (v) => { node.rootColumns = Math.max(1, Math.min(6, Number(v) || 2)); });
+    wireSimple('insp_tpl_rootMaxH', (v) => { node.rootMaxHeightPx = Math.max(0, Number(v) || 240); });
+    wireSimple('insp_tpl_rootAlign', (v) => { node.rootAlign = v as ControlTemplateRootAlign; }, 'change');
     document.getElementById('inspTplAddProp')?.addEventListener('click', () => {
       callbacks.recordHistory();
       node.props.push({ name: `prop${node.props.length + 1}`, propType: 'String', defaultValue: 'Value' });

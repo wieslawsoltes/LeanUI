@@ -256,4 +256,17 @@ test('Verifier validates unified ControlTemplate SpecGraph scope with contextRes
   const rootNode = emptyPartsSpec.nodes.find((n) => n.kind === 'tpl_root');
   const emptyRes = verifyGraph(emptyPartsSpec, { contextResourceBundle: bundle });
   assert.ok(emptyRes.diagnostics.some((d) => d.code === 'TPL001' && d.nodeId === rootNode.id));
+
+  // Invalid grid/scroll rootContainer constraints trigger TPL005 pinned to tpl_root
+  const badGridRoot = structuredClone(validSpec);
+  const gRoot = badGridRoot.nodes.find((n) => n.kind === 'tpl_root');
+  gRoot.rootContainer = 'grid';
+  gRoot.rootColumns = 0;
+  assert.ok(verifyGraph(badGridRoot, { contextResourceBundle: bundle }).diagnostics.some((d) => d.code === 'TPL005' && d.nodeId === gRoot.id));
+
+  const badScrollRoot = structuredClone(validSpec);
+  const sRoot = badScrollRoot.nodes.find((n) => n.kind === 'tpl_root');
+  sRoot.rootContainer = 'scroll';
+  sRoot.rootMaxHeightPx = 40;
+  assert.ok(verifyGraph(badScrollRoot, { contextResourceBundle: bundle }).diagnostics.some((d) => d.code === 'TPL005' && d.nodeId === sRoot.id));
 });

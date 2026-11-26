@@ -98,3 +98,32 @@ test('Solution CodeGen emits Lakefile and multi-project Lean 4 index', () => {
   assert.ok(idx.includes('import Core.BoundedCounter'));
   assert.ok(idx.includes('import Tasks.TaskManager'));
 });
+
+test('CodeGen emits semantic root containers (button, grid, scroll, row) for Templated Controls in HTML & React TSX', () => {
+  const tkBtn = clonePreset('templated_kit');
+  const tpl = tkBtn.nodes.find((n) => n.id === 'tpl_metric');
+  tpl.rootContainer = 'button';
+  tpl.rootGapPx = 8;
+  const htmlBtn = generateStandaloneHtml(tkBtn);
+  const tsxBtn = generateReactTsx(tkBtn);
+  assert.ok(htmlBtn.includes('<button type="button"') && htmlBtn.includes('data-root-container="button"'));
+  assert.ok(tsxBtn.includes('<button type="button"') && tsxBtn.includes('data-root-container="button"'));
+
+  const tkGrid = clonePreset('templated_kit');
+  const tplGrid = tkGrid.nodes.find((n) => n.id === 'tpl_metric');
+  tplGrid.rootContainer = 'grid';
+  tplGrid.rootColumns = 3;
+  const htmlGrid = generateStandaloneHtml(tkGrid);
+  const tsxGrid = generateReactTsx(tkGrid);
+  assert.ok(htmlGrid.includes('grid-template-columns:repeat(3, minmax(0, 1fr))'));
+  assert.ok(tsxGrid.includes('"gridTemplateColumns":"repeat(3, minmax(0, 1fr))"'));
+
+  const tkScroll = clonePreset('templated_kit');
+  const tplScroll = tkScroll.nodes.find((n) => n.id === 'tpl_metric');
+  tplScroll.rootContainer = 'scroll';
+  tplScroll.rootMaxHeightPx = 180;
+  const htmlScroll = generateStandaloneHtml(tkScroll);
+  const tsxScroll = generateReactTsx(tkScroll);
+  assert.ok(htmlScroll.includes('max-height:180px') && htmlScroll.includes('overflow-y:auto'));
+  assert.ok(tsxScroll.includes('"maxHeight":"180px"') && tsxScroll.includes('"overflowY":"auto"'));
+});

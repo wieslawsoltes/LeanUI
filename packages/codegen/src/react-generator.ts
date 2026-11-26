@@ -11,6 +11,7 @@ import {
   getRootViews,
   getViewChildren,
   interpolateTemplateString,
+  resolveControlTemplateRootLayout,
   sanitizeIdent,
   toPascalCase,
   type LeanType,
@@ -479,7 +480,13 @@ export function generateReactTsx(graph: SpecGraph): string {
         if (p.kind === 'button') return `${pad}  <button type="button" className="btn btn-primary"${clkAttr}>${txt}</button>`;
         return `${pad}  <div className="tpl-part">${txt}</div>`;
       });
-      return `${pad}<div className="gen-templated" data-template=${JSON.stringify(tpl?.templateName || node.templateName || node.name)} aria-label=${JSON.stringify(node.ariaLabel || node.name)}>\n${partsJsx.join('\n') || children.join('\n')}\n${pad}</div>`;
+      const interpRoot = (raw?: string) =>
+        interpolateTemplateString(raw, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
+      const rootLayout = resolveControlTemplateRootLayout(tpl, interpRoot);
+      const rootTag = rootLayout.htmlTag;
+      const rootBtnAttrs = rootTag === 'button' ? ` type="button"${clkAttr}` : '';
+      const styleJson = JSON.stringify(rootLayout.inlineStyles);
+      return `${pad}<${rootTag}${rootBtnAttrs} className="${rootLayout.className}" data-template=${JSON.stringify(tpl?.templateName || node.templateName || node.name)} data-root-container=${JSON.stringify(rootLayout.container)} aria-label=${JSON.stringify(node.ariaLabel || node.name)} style={${styleJson}}>\n${partsJsx.join('\n') || children.join('\n')}\n${pad}</${rootTag}>`;
     }
 
     const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');

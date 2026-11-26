@@ -365,6 +365,27 @@ export function getNodePorts(node: GraphNode): NodePorts {
             portType: 'TemplateTrigger',
             accepts: ['TemplateTrigger', 'AnyValue'],
             color: '#f59e0b'
+          },
+          {
+            id: 'bg',
+            label: 'bg : Brush',
+            portType: 'TemplateBinding',
+            accepts: ['TemplateBinding', 'String', 'AnyValue'],
+            color: '#14b8a6'
+          },
+          {
+            id: 'fg',
+            label: 'fg : Brush',
+            portType: 'TemplateBinding',
+            accepts: ['TemplateBinding', 'String', 'AnyValue'],
+            color: '#14b8a6'
+          },
+          {
+            id: 'border',
+            label: 'border : Brush',
+            portType: 'TemplateBinding',
+            accepts: ['TemplateBinding', 'String', 'AnyValue'],
+            color: '#14b8a6'
           }
         ],
         outputs: []

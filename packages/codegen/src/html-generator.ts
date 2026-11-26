@@ -15,6 +15,7 @@ import {
   getRootViews,
   getViewChildren,
   interpolateTemplateString,
+  resolveControlTemplateRootLayout,
   resolveResourceValue,
   sanitizeIdent,
   type SpecGraph,
@@ -409,7 +410,23 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
         if (p.kind === 'button') return `${pad}  <button type="button" class="btn btn-primary"${actAttr} style="${st}">${escapeHtml(txt)}</button>`;
         return `${pad}  <div style="${st}">${escapeHtml(txt)}</div>`;
       }).join('\n');
-      return `${pad}<section class="card-box layout-col variant-bordered" data-template="${escapeHtml(tpl?.templateName || node.templateName || node.name)}" aria-label="${escapeHtml(node.ariaLabel || node.name)}"${styleAttr}>\n${partsHtml || childrenHtml}\n${pad}</section>`;
+      const interpRoot = (raw?: string) =>
+        interpolateTemplateString(raw, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
+      const rootLayout = resolveControlTemplateRootLayout(tpl, interpRoot);
+      const camelToKebab = (s: string) => s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+      const rootInlineCss = Object.entries(rootLayout.inlineStyles)
+        .map(([k, v]) => `${camelToKebab(k)}:${escapeHtml(v)}`)
+        .join(';');
+      const mergedStyle = styleAttr
+        ? styleAttr.replace(/style="([^"]*)"/, (_, existing) => `style="${rootInlineCss};${existing}"`)
+        : ` style="${rootInlineCss}"`;
+      const rootTag = rootLayout.htmlTag;
+      const rootBtnAttrs = rootTag === 'button' ? ` type="button"${actAttr}` : '';
+      const rootCls =
+        rootLayout.container === 'panel' || rootLayout.container === 'stack'
+          ? rootLayout.className
+          : `card-box variant-bordered ${rootLayout.className}`;
+      return `${pad}<${rootTag}${rootBtnAttrs} class="${rootCls}" data-template="${escapeHtml(tpl?.templateName || node.templateName || node.name)}" data-root-container="${rootLayout.container}" aria-label="${escapeHtml(node.ariaLabel || node.name)}"${mergedStyle}>\n${partsHtml || childrenHtml}\n${pad}</${rootTag}>`;
     }
     const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
     const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;

@@ -22,6 +22,7 @@ import {
   insertDataSourceRecord,
   interpolateTemplateString,
   parseLocalDataFile,
+  resolveControlTemplateRootLayout,
   resolveResourceToken,
   resolveResourceValue,
   savePersistedDataSourceRows,
@@ -252,6 +253,16 @@ function renderControlTemplateLivePreview(
     name: compiled.templateName || 'ControlTemplate',
     templateName: compiled.templateName,
     targetKind: compiled.targetKind,
+    rootContainer: compiled.rootContainer,
+    rootGapPx: compiled.rootGapPx,
+    rootColumns: compiled.rootColumns,
+    rootMaxHeightPx: compiled.rootMaxHeightPx,
+    rootAlign: compiled.rootAlign,
+    rootBg: compiled.rootBg,
+    rootFg: compiled.rootFg,
+    rootBorder: compiled.rootBorder,
+    rootRadius: compiled.rootRadius,
+    rootPadding: compiled.rootPadding,
     description: compiled.description,
     props: compiled.props,
     parts: compiled.parts,
@@ -325,8 +336,12 @@ function renderControlTemplateLivePreview(
   const shell = document.createElement('div');
   shell.className = 'tpl-stage-card-shell';
 
-  const root = document.createElement('div');
-  root.className = 'gen-templated-control';
+  const rootLayout = resolveControlTemplateRootLayout(synthTpl, interp);
+  const root = document.createElement(rootLayout.htmlTag);
+  if (root instanceof HTMLButtonElement) root.type = 'button';
+  root.className = rootLayout.className;
+  root.dataset.rootContainer = rootLayout.container;
+  Object.assign(root.style, rootLayout.inlineStyles);
   const rootNode = getNodesByKind(state.nodes, 'tpl_root')[0];
   if (rootNode) root.dataset.previewNodeId = rootNode.id;
 
@@ -428,7 +443,7 @@ function renderControlTemplateLivePreview(
   info.innerHTML = `
     <div class="gen-design-audit-title">ControlTemplate Live Stage · Click any part to select its canvas node · Drag part nodes vertically to reorder</div>
     <div class="gen-design-audit-row">
-      <span class="gen-design-chip res">${escapeHtml(compiled.templateName)} (${escapeHtml(compiled.targetKind)})</span>
+      <span class="gen-design-chip res">${escapeHtml(compiled.templateName)} (${escapeHtml(compiled.targetKind)} · root:${escapeHtml(rootLayout.container)})</span>
       <span class="gen-design-chip res">${compiled.props.length} Props • ${compiled.parts.length} Parts • ${compiled.stateTriggers.length} Triggers</span>
       ${bundle ? `<span class="gen-design-chip res">RES: ${escapeHtml(bundle.name)} (${(bundle.tokens || []).length} tokens)</span>` : ''}
     </div>
@@ -1514,10 +1529,14 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
         dataValue
       });
 
-    const wrap = document.createElement('div');
-    wrap.className = 'gen-templated-control';
+    const rootLayout = resolveControlTemplateRootLayout(tpl, interp);
+    const wrap = document.createElement(rootLayout.htmlTag);
+    if (wrap instanceof HTMLButtonElement) wrap.type = 'button';
+    wrap.className = rootLayout.className;
+    wrap.dataset.rootContainer = rootLayout.container;
     wrap.dataset.previewNodeId = node.id;
     wrap.setAttribute('aria-label', node.ariaLabel || node.name);
+    Object.assign(wrap.style, rootLayout.inlineStyles);
 
     const surfaceBg = resolveResourceToken(bundle, 'surfaceBg', { locale, darkMode });
     const surfaceFg = resolveResourceToken(bundle, 'surfaceFg', { locale, darkMode });
@@ -1629,7 +1648,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       wrap.appendChild(slot);
     }
 
-    if (hasClickAction && tpl?.targetKind === 'button' && !wrap.querySelector('.gen-tpl-btn')) {
+    if (hasClickAction && (tpl?.targetKind === 'button' || rootLayout.container === 'button') && !wrap.querySelector('.gen-tpl-btn')) {
       wrap.classList.add('clickable');
       wrap.addEventListener('click', () => dispatchClickTarget(node.id));
     }

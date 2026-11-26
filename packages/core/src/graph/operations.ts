@@ -305,6 +305,11 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         name: `TemplateRoot`,
         templateName: `CustomControl${count}`,
         targetKind: 'card',
+        rootContainer: 'border',
+        rootGapPx: 6,
+        rootColumns: 2,
+        rootMaxHeightPx: 240,
+        rootAlign: 'stretch',
         description: 'Visual ControlTemplate root',
         x,
         y

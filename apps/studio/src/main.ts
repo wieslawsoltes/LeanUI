@@ -8,6 +8,7 @@ import './styles/ide-dock.css';
 
 import { generateSolutionLakefile } from '@leanui/codegen';
 import {
+  CONTROL_TEMPLATE_ROOT_CONTAINERS,
   PRESETS,
   SINGLE_INPUT_PORTS,
   alignNodes,
@@ -503,10 +504,16 @@ function renderBreadcrumbs(): void {
         ${
           rootNode
             ? `<input class="input-ctrl mono tpl-edit-banner-name" id="ctBannerNameInp" style="width:130px" value="${escapeHtml(rootNode.templateName)}" aria-label="Template Name" title="Template Name" />
-               <select class="select-ctrl mono tpl-edit-banner-name" id="ctBannerTargetSel" style="width:90px" aria-label="Target Kind">
+               <select class="select-ctrl mono tpl-edit-banner-name" id="ctBannerTargetSel" style="width:86px" aria-label="Target Kind" title="Target Control Role">
                  ${(['card', 'button', 'stat', 'badge', 'banner', 'custom'] as const)
                    .map((k) => `<option value="${k}"${rootNode.targetKind === k ? ' selected' : ''}>${k}</option>`)
                    .join('')}
+               </select>
+               <select class="select-ctrl mono tpl-edit-banner-name" id="ctBannerRootSel" style="width:118px" aria-label="Root Container" title="Root Container Element & Layout">
+                 ${CONTROL_TEMPLATE_ROOT_CONTAINERS.map(
+                   (rc) =>
+                     `<option value="${rc.id}"${(rootNode.rootContainer || 'border') === rc.id ? ' selected' : ''}>root: ${rc.shortLabel}</option>`
+                 ).join('')}
                </select>`
             : ''
         }
@@ -529,6 +536,13 @@ function renderBreadcrumbs(): void {
       if (!rootNode) return;
       rootNode.targetKind = (e.currentTarget as HTMLSelectElement).value as typeof rootNode.targetKind;
       refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+    document.getElementById('ctBannerRootSel')?.addEventListener('change', (e) => {
+      if (!rootNode) return;
+      pushHistory(state);
+      rootNode.rootContainer = (e.currentTarget as HTMLSelectElement).value as typeof rootNode.rootContainer;
+      refreshAll({ rebuildPreview: true });
+      showToast(`Changed template root container to ${rootNode.rootContainer}`);
     });
     document.getElementById('ctBannerProveBtn')?.addEventListener('click', () => callbacks.runLeanProof());
     getRequiredEl('crumbBackBtn').addEventListener('click', () => navigateBreadcrumb(state.navStack.length - 1));

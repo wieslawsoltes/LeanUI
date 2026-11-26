@@ -1261,6 +1261,24 @@ export function verifyGraph(
       });
       invalidNodeIds.add(tpl.id);
     }
+    if (tpl.rootContainer === 'grid' && typeof tpl.rootColumns === 'number' && tpl.rootColumns < 1) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'TPL005',
+        nodeId: tpl.id,
+        message: `ControlTemplate '${tpl.name}' grid rootContainer requires rootColumns >= 1`
+      });
+      invalidNodeIds.add(tpl.id);
+    }
+    if (tpl.rootContainer === 'scroll' && typeof tpl.rootMaxHeightPx === 'number' && tpl.rootMaxHeightPx < 80) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'TPL005',
+        nodeId: tpl.id,
+        message: `ControlTemplate '${tpl.name}' scroll rootContainer requires rootMaxHeightPx >= 80px`
+      });
+      invalidNodeIds.add(tpl.id);
+    }
     const declaredProps = new Set((tpl.props || []).map((p) => p.name));
     extractTemplatePropRefs(tpl).forEach((propRef) => {
       if (!declaredProps.has(propRef)) {
@@ -1304,6 +1322,16 @@ export function verifyGraph(
       name: compiled.templateName || 'ControlTemplate',
       templateName: compiled.templateName,
       targetKind: compiled.targetKind,
+      rootContainer: compiled.rootContainer,
+      rootGapPx: compiled.rootGapPx,
+      rootColumns: compiled.rootColumns,
+      rootMaxHeightPx: compiled.rootMaxHeightPx,
+      rootAlign: compiled.rootAlign,
+      rootBg: compiled.rootBg,
+      rootFg: compiled.rootFg,
+      rootBorder: compiled.rootBorder,
+      rootRadius: compiled.rootRadius,
+      rootPadding: compiled.rootPadding,
       props: compiled.props,
       parts: compiled.parts,
       stateTriggers: compiled.stateTriggers,
@@ -1317,14 +1345,34 @@ export function verifyGraph(
         nodeId: tplScopeNodes[0]?.id,
         message: `ControlTemplate graph requires a 'Template Root' (tpl_root) node`
       });
-    } else if (!compiled.templateName.trim() || compiled.parts.length === 0) {
-      diagnostics.push({
-        severity: 'error',
-        code: 'TPL001',
-        nodeId: rootNode.id,
-        message: `ControlTemplate '${compiled.templateName || rootNode.name}' requires a templateName and at least 1 Visual Part wired into parts[]`
-      });
-      invalidNodeIds.add(rootNode.id);
+    } else {
+      if (!compiled.templateName.trim() || compiled.parts.length === 0) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TPL001',
+          nodeId: rootNode.id,
+          message: `ControlTemplate '${compiled.templateName || rootNode.name}' requires a templateName and at least 1 Visual Part wired into parts[]`
+        });
+        invalidNodeIds.add(rootNode.id);
+      }
+      if (compiled.rootContainer === 'grid' && typeof compiled.rootColumns === 'number' && compiled.rootColumns < 1) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TPL005',
+          nodeId: rootNode.id,
+          message: `Template Root '${compiled.templateName || rootNode.name}' grid container requires rootColumns >= 1`
+        });
+        invalidNodeIds.add(rootNode.id);
+      }
+      if (compiled.rootContainer === 'scroll' && typeof compiled.rootMaxHeightPx === 'number' && compiled.rootMaxHeightPx < 80) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TPL005',
+          nodeId: rootNode.id,
+          message: `Template Root '${compiled.templateName || rootNode.name}' scroll container requires rootMaxHeightPx >= 80px`
+        });
+        invalidNodeIds.add(rootNode.id);
+      }
     }
 
     const declaredProps = new Set(compiled.props.map((p) => p.name));

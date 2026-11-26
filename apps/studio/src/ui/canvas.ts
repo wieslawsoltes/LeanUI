@@ -101,7 +101,7 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
     case 'validator':
       return `Validate ${(node.rules || []).length} rule(s)`;
     case 'control_template':
-      return `<Template ${node.templateName}> • ${(node.props || []).length} props • ${(node.parts || []).length} parts`;
+      return `<Template ${node.templateName}> [${node.rootContainer || 'border'}] • ${(node.props || []).length} props • ${(node.parts || []).length} parts`;
     case 'tpl_prop':
       return `{tpl:${node.propName}} : ${node.propType} = ${node.defaultValue || '""'}`;
     case 'tpl_resource':
@@ -114,8 +114,16 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
           : `${node.partKind} • ${node.text || node.bg || node.fg || ''}`;
     case 'tpl_trigger':
       return `:${node.triggerState} → ${node.border || node.bg || (node.opacity !== undefined ? `opacity:${node.opacity}` : 'override')}`;
-    case 'tpl_root':
-      return `<${node.templateName}> (${node.targetKind}) • Y-order parts`;
+    case 'tpl_root': {
+      const rc = node.rootContainer || 'border';
+      const detail =
+        rc === 'grid'
+          ? `grid ${node.rootColumns || 2}×`
+          : rc === 'scroll'
+            ? `scroll ${node.rootMaxHeightPx || 240}px`
+            : rc;
+      return `<${node.templateName}> • root: ${detail} (${node.targetKind})`;
+    }
     case 'state':
       return `init := ${leanLiteral(coerceInitValue(node.initValue, node.leanType), node.leanType)}`;
     case 'collection':
@@ -273,7 +281,7 @@ function getNodeHeaderType(node: GraphNode): string {
     case 'tpl_trigger':
       return `:${node.triggerState}`;
     case 'tpl_root':
-      return 'Root';
+      return `Root:${node.rootContainer || 'border'}`;
     case 'state':
     case 'computed':
     case 'portal_out':

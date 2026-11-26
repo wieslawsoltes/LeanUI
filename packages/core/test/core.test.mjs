@@ -58,6 +58,7 @@ import {
   pasteClipboard,
   polylineHitsObstacle,
   resolveEffectiveSource,
+  resolveControlTemplateRootLayout,
   resolveResourceToken,
   specGraphToControlTemplate,
   resolveResourceValue,
@@ -824,4 +825,35 @@ test('Unified ControlTemplate SpecGraph compiler supports full main-canvas parit
     applyLayoutMode(copy.nodes, copy.edges, mode);
     assert.ok(copy.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y)), `Layout '${mode}' failed on ControlTemplate SpecGraph`);
   }
+
+  // 5. Configurable Root Containers (border/stack/row/grid/scroll/card/panel/button) + wired tpl_root brushes
+  const rootNode = tplSpec.nodes.find((n) => n.kind === 'tpl_root');
+  rootNode.rootContainer = 'grid';
+  rootNode.rootColumns = 3;
+  rootNode.rootGapPx = 10;
+  rootNode.rootAlign = 'center';
+  const resNode = tplSpec.nodes.find((n) => n.kind === 'tpl_resource');
+  tplSpec.edges.push({ id: 'e_root_bg', fromNode: resNode.id, fromPort: 'val', toNode: rootNode.id, toPort: 'bg' });
+  const compiledGrid = specGraphToControlTemplate(tplSpec, metricTpl);
+  assert.equal(compiledGrid.rootContainer, 'grid');
+  assert.equal(compiledGrid.rootColumns, 3);
+  assert.equal(compiledGrid.rootGapPx, 10);
+  assert.equal(compiledGrid.rootAlign, 'center');
+  assert.equal(compiledGrid.rootBg, `{res:${resNode.resourceKey}}`);
+
+  const gridLayout = resolveControlTemplateRootLayout(compiledGrid);
+  assert.equal(gridLayout.htmlTag, 'div');
+  assert.equal(gridLayout.inlineStyles.display, 'grid');
+  assert.equal(gridLayout.inlineStyles.gridTemplateColumns, 'repeat(3, minmax(0, 1fr))');
+
+  const btnLayout = resolveControlTemplateRootLayout({ rootContainer: 'button', rootGapPx: 4 });
+  assert.equal(btnLayout.htmlTag, 'button');
+  assert.equal(btnLayout.container, 'button');
+
+  const scrollLayout = resolveControlTemplateRootLayout({ rootContainer: 'scroll', rootMaxHeightPx: 180 });
+  assert.equal(scrollLayout.inlineStyles.maxHeight, '180px');
+  assert.equal(scrollLayout.inlineStyles.overflowY, 'auto');
+
+  const rowLayout = resolveControlTemplateRootLayout({ rootContainer: 'row' });
+  assert.equal(rowLayout.inlineStyles.flexDirection, 'row');
 });

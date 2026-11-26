@@ -1578,6 +1578,46 @@
   color: var(--tpl-fg, inherit);
   border: 1px solid var(--tpl-border, rgba(148, 163, 184, 0.35));
   transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+  text-align: left;
+  width: 100%;
+  box-sizing: border-box;
+}
+.gen-templated-control.gen-tpl-root-stack {
+  background: transparent;
+  border-color: transparent;
+  padding: 4px 0;
+  border-radius: 0;
+}
+.gen-templated-control.gen-tpl-root-panel {
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+}
+.gen-templated-control.gen-tpl-root-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.gen-templated-control.gen-tpl-root-grid {
+  display: grid;
+}
+.gen-templated-control.gen-tpl-root-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.gen-templated-control.gen-tpl-root-card {
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.08);
+  padding: 14px;
+}
+.gen-templated-control.gen-tpl-root-button {
+  appearance: none;
+  font: inherit;
+  cursor: pointer;
+  padding: 10px 14px;
+}
+.gen-templated-control.gen-tpl-root-button:active:not(.is-disabled):not(:disabled) {
+  transform: translateY(1px);
 }
 .gen-templated-control.clickable {
   cursor: pointer;

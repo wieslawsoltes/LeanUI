@@ -444,11 +444,34 @@ export interface ControlTemplateGraph {
   edges: ControlTemplateGraphEdge[];
 }
 
+export type ControlTemplateRootContainer =
+  | 'border'
+  | 'stack'
+  | 'row'
+  | 'grid'
+  | 'scroll'
+  | 'card'
+  | 'panel'
+  | 'button';
+
+export type ControlTemplateRootAlign = 'stretch' | 'start' | 'center' | 'end';
+
 export interface ControlTemplateNode extends BaseNode {
   category: 'design';
   kind: 'control_template';
   templateName: string;
   targetKind: 'custom' | 'button' | 'card' | 'stat' | 'badge' | 'banner';
+  /** Root container element & layout hosting the template's visual parts (default: 'border'). */
+  rootContainer?: ControlTemplateRootContainer;
+  rootGapPx?: number;
+  rootColumns?: number;
+  rootMaxHeightPx?: number;
+  rootAlign?: ControlTemplateRootAlign;
+  rootBg?: string;
+  rootFg?: string;
+  rootBorder?: string;
+  rootRadius?: string;
+  rootPadding?: string;
   description?: string;
   props: TemplatePropDef[];
   parts: ControlTemplatePart[];
@@ -505,6 +528,16 @@ export interface TplRootNode extends BaseNode {
   kind: 'tpl_root';
   templateName: string;
   targetKind: 'custom' | 'button' | 'card' | 'stat' | 'badge' | 'banner';
+  rootContainer?: ControlTemplateRootContainer;
+  rootGapPx?: number;
+  rootColumns?: number;
+  rootMaxHeightPx?: number;
+  rootAlign?: ControlTemplateRootAlign;
+  rootBg?: string;
+  rootFg?: string;
+  rootBorder?: string;
+  rootRadius?: string;
+  rootPadding?: string;
   description?: string;
 }
 
