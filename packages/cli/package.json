@@ -13,6 +13,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "test": "node --test test/cli.test.mjs",
     "typecheck": "tsc --noEmit"
   }
 }

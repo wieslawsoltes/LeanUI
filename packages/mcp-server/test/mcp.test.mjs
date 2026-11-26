@@ -17,10 +17,16 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.ok(toolsRes.result.tools.length >= 17, 'Should expose >= 17 MCP tools');
+  assert.equal(toolsRes.result.tools.length, 26, 'Should expose all 26 MCP tools');
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'prove_lean'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'add_proof_rule'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'trace_wiring'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_control_template'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'set_template_root_container'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'run_runtime_trace'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'step_state_machine'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'diff_workspace_graph'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_solution_workflow'));
 
   const resList = await mcp.handleRequest({ jsonrpc: '2.0', id: 4, method: 'resources/list' });
   assert.ok(resList.result.resources.some((r) => r.uri === 'leanui://node-kinds'));
@@ -32,7 +38,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
     params: { uri: 'leanui://node-kinds' }
   });
   const kinds = JSON.parse(nodeKindsRead.result.contents[0].text);
-  assert.equal(kinds.length, 42, 'All 42 LeanUI node kinds must be exposed via MCP resource');
+  assert.equal(kinds.length, 67, 'All 67 LeanUI node kinds must be exposed via MCP resource');
 
   const provRes = await mcp.handleRequest({
     jsonrpc: '2.0',
@@ -209,4 +215,124 @@ test('STDIO MCP transport responds cleanly to JSON-RPC initialize & tools/list',
 
   assert.equal(responses[0].result.serverInfo.name, '@leanui/mcp-server');
   assert.equal(responses[1].result.structuredContent.presets.length, 13);
+});
+
+test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Diff & Solution Workflow/Prototype', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR, initialPreset: 'verified_templates' });
+
+  // 1. Inspect ControlTemplates on verified_templates preset
+  const inspectRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 101,
+    method: 'tools/call',
+    params: { name: 'inspect_control_template', arguments: {} }
+  });
+  assert.ok(inspectRes.result.structuredContent.templateCount >= 2);
+  const firstTpl = inspectRes.result.structuredContent.templates[0];
+  assert.ok(firstTpl.id);
+
+  // 2. Reconfigure rootContainer + custom events via set_template_root_container
+  const rootRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 102,
+    method: 'tools/call',
+    params: {
+      name: 'set_template_root_container',
+      arguments: {
+        templateId: firstTpl.id,
+        rootContainer: 'grid',
+        rootColumns: 2,
+        rootGapPx: 10,
+        events: ['onApprove', 'onReset']
+      }
+    }
+  });
+  assert.equal(rootRes.result.structuredContent.updated.rootContainer, 'grid');
+  assert.equal(rootRes.result.structuredContent.updated.rootColumns, 2);
+  assert.deepEqual(rootRes.result.structuredContent.updated.events, ['onApprove', 'onReset']);
+
+  // 3. Diff modified workspace against pristine verified_templates preset
+  const diffRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 103,
+    method: 'tools/call',
+    params: { name: 'diff_workspace_graph', arguments: { basePreset: 'verified_templates' } }
+  });
+  assert.equal(diffRes.result.structuredContent.hasChanges, true);
+  assert.ok(diffRes.result.structuredContent.summary.modifiedNodes >= 1);
+
+  // 4. Simulate runtime trace on counter preset (Increment -> Increment -> Reset -> Increment = 1)
+  const traceRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 104,
+    method: 'tools/call',
+    params: {
+      name: 'run_runtime_trace',
+      arguments: { preset: 'counter', actions: ['Increment', 'Increment', 'Reset', 'Increment'] }
+    }
+  });
+  assert.equal(traceRes.result.structuredContent.totalSteps, 4);
+  assert.equal(traceRes.result.structuredContent.allInvariantsHold, true);
+  assert.equal(traceRes.result.structuredContent.finalState.count, 1);
+
+  // 5. Step State Machine on custom_logic preset (draft -> reviewed -> approved -> dispatched)
+  const fsmRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 105,
+    method: 'tools/call',
+    params: {
+      name: 'step_state_machine',
+      arguments: { preset: 'custom_logic', events: ['next', 'next', 'next'] }
+    }
+  });
+  assert.equal(fsmRes.result.structuredContent.history.length, 3);
+  assert.equal(fsmRes.result.structuredContent.stepCount, 3);
+  assert.equal(fsmRes.result.structuredContent.currentState, 'dispatched');
+  assert.equal(fsmRes.result.structuredContent.isTerminal, true);
+
+  // 6. Manage Solution Workflows & export Connected Multi-Screen Prototype HTML
+  const listWf = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 106,
+    method: 'tools/call',
+    params: { name: 'manage_solution_workflow', arguments: { action: 'list' } }
+  });
+  assert.ok(listWf.result.structuredContent.moduleCount >= 10);
+  const initialCount = listWf.result.structuredContent.workflows.length;
+
+  const addWf = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 107,
+    method: 'tools/call',
+    params: {
+      name: 'manage_solution_workflow',
+      arguments: {
+        action: 'add',
+        fromModuleId: 'mod_verified_templates',
+        toModuleId: 'mod_custom_logic',
+        kind: 'navigate',
+        label: 'Open Custom Logic'
+      }
+    }
+  });
+  assert.equal(addWf.result.structuredContent.workflowCount, initialCount + 1);
+  const addedId = addWf.result.structuredContent.added.id;
+
+  const protoRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 108,
+    method: 'tools/call',
+    params: { name: 'manage_solution_workflow', arguments: { action: 'export_prototype', startModuleId: 'mod_verified_templates' } }
+  });
+  assert.ok(protoRes.result.structuredContent.html.includes('Connected LeanUI Prototype'));
+  assert.ok(protoRes.result.structuredContent.bytes > 20000);
+
+  const remWf = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 109,
+    method: 'tools/call',
+    params: { name: 'manage_solution_workflow', arguments: { action: 'remove', linkId: addedId } }
+  });
+  assert.equal(remWf.result.structuredContent.removed, true);
+  assert.equal(remWf.result.structuredContent.workflowCount, initialCount);
 });

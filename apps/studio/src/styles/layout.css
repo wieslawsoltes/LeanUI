@@ -497,18 +497,24 @@
 }
 
 /* Compact Responsive Topbar (zero clipping across laptop, tablet & phone) */
-@media (max-width: 1360px) {
-  .toolbar-title-input { width: 112px; }
-  .toolbar-select { max-width: 124px; padding: 0 22px 0 7px; font-size: 11px; }
-  .topbar .btn { padding: 0 7px; font-size: 11px; }
+@media (max-width: 1460px) {
+  .topbar { gap: 5px; }
+  .toolbar-controls { gap: 5px; }
+  .control-group { gap: 3px; }
+  .tb-sep { margin: 0 1px; }
+  .toolbar-title-input { width: 92px; padding: 0 5px; font-size: 11px; }
+  .toolbar-select { max-width: 110px; padding: 0 18px 0 6px; font-size: 11px; }
+  .layout-select { max-width: 92px; }
+  #densitySelect { max-width: 72px; }
+  .topbar .btn { padding: 0 6px; font-size: 11px; }
   .topbar .btn-icon { padding: 0; }
-  .topbar .verify-pill { padding: 0 8px; font-size: 10.5px; }
+  .topbar .verify-pill { padding: 0 7px; font-size: 10.5px; }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   .tb-secondary { display: none !important; }
   .tb-overflow-wrap { display: block; }
-  .toolbar-title-input { width: 96px; }
+  .toolbar-title-input { width: 92px; }
 }
 
 @media (max-width: 768px) {

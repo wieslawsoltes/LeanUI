@@ -1,28 +1,54 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { PRESETS, PRESET_LIST, sanitizeIdent, type PresetKey, type SpecGraph } from '@leanui/core';
-import { generateLeanSpec, generateReactTsx, generateStandaloneHtml } from '@leanui/codegen';
-import { verifyGraph } from '@leanui/verifier';
+import { dirname, join, resolve } from 'node:path';
+import {
+  PRESETS,
+  PRESET_LIST,
+  createDefaultSolution,
+  getAllModules,
+  sanitizeIdent,
+  type LeanUISolution,
+  type PresetKey,
+  type SpecGraph
+} from '@leanui/core';
+import {
+  generateLeanSpec,
+  generatePrototypeHtml,
+  generateReactTsx,
+  generateSolutionLakefile,
+  generateSolutionLeanIndex,
+  generateStandaloneHtml
+} from '@leanui/codegen';
+import { verifyGraph, verifySolution } from '@leanui/verifier';
 
-function parseArgs(argv: string[]) {
-  const opts: {
-    all: boolean;
-    preset?: PresetKey;
-    input?: string;
-    leanDir?: string;
-    htmlDir?: string;
-    tsxDir?: string;
-    leanProjectDir: string;
-    checkOnly: boolean;
-    verifyLean: boolean;
-  } = {
+interface CliOptions {
+  all: boolean;
+  preset?: PresetKey;
+  input?: string;
+  solution?: string;
+  defaultSolution: boolean;
+  prototypeOut?: string;
+  leanDir?: string;
+  htmlDir?: string;
+  tsxDir?: string;
+  leanProjectDir: string;
+  checkOnly: boolean;
+  verifyLean: boolean;
+  watchMode: boolean;
+  format: 'text' | 'json';
+}
+
+function parseArgs(argv: string[]): CliOptions {
+  const opts: CliOptions = {
     all: false,
+    defaultSolution: false,
     leanProjectDir: 'lean',
     checkOnly: false,
-    verifyLean: false
+    verifyLean: false,
+    watchMode: false,
+    format: 'text'
   };
 
   for (let i = 0; i < argv.length; i++) {
@@ -30,20 +56,29 @@ function parseArgs(argv: string[]) {
     if (arg === '--all') opts.all = true;
     else if (arg === '--check') opts.checkOnly = true;
     else if (arg === '--verify-lean') opts.verifyLean = true;
+    else if (arg === '--default-solution') opts.defaultSolution = true;
+    else if (arg === '--watch' || arg === '-w') opts.watchMode = true;
     else if (arg === '--preset' && argv[i + 1]) opts.preset = argv[++i] as PresetKey;
     else if (arg === '--input' && argv[i + 1]) opts.input = argv[++i];
+    else if (arg === '--solution' && argv[i + 1]) opts.solution = argv[++i];
+    else if (arg === '--prototype' && argv[i + 1]) opts.prototypeOut = argv[++i];
     else if (arg === '--lean-dir' && argv[i + 1]) opts.leanDir = argv[++i];
     else if (arg === '--html-dir' && argv[i + 1]) opts.htmlDir = argv[++i];
     else if (arg === '--tsx-dir' && argv[i + 1]) opts.tsxDir = argv[++i];
     else if (arg === '--lean-project' && argv[i + 1]) opts.leanProjectDir = argv[++i];
-    else if (arg === '--help' || arg === '-h') {
-      console.log(`LeanUI CLI — Verify specs and generate Lean 4 (.lean), HTML (.html), and React (.tsx)
+    else if (arg === '--format' && argv[i + 1]) {
+      const fmt = argv[++i];
+      if (fmt === 'json' || fmt === 'text') opts.format = fmt;
+    } else if (arg === '--help' || arg === '-h') {
+      const presetKeys = Object.keys(PRESETS).join('|');
+      console.log(`LeanUI CLI — Verify specs/solutions and generate Lean 4 (.lean), HTML (.html), React (.tsx) & Prototypes
 
 Usage:
-  leanui --all [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--verify-lean]
-  leanui --preset <counter|cart|form|tasks|inventory|design_system|hacker_news|access_crm|firebase_board> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>]
-  leanui --input <spec.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>]
-  leanui --all --check
+  leanui --all [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--verify-lean] [--format text|json]
+  leanui --preset <${presetKeys}> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--check] [--format text|json]
+  leanui --input <spec.leanui.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--watch] [--format text|json]
+  leanui --solution <app.leanui-sln.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--prototype <out.html>] [--check] [--watch] [--format text|json]
+  leanui --default-solution [--prototype <out.html>] [--check] [--format text|json]
   leanui --verify-lean [--lean-project <dir>]
 `);
       process.exit(0);
@@ -62,101 +97,287 @@ function resolveLakeBinary(): string | null {
   return null;
 }
 
-function runLakeVerify(projectDir: string): boolean {
+function runLakeVerify(projectDir: string, quiet = false): boolean {
   const lakeBin = resolveLakeBinary();
   if (!lakeBin) {
-    console.error(
-      '\n[LeanUI] Lean 4 compiler (`lake`) not found on PATH or in ~/.elan/bin.\n' +
-        '         Install elan/Lean 4 (https://leanprover-community.github.io/get_started.html) to run machine-checked proofs.'
-    );
+    if (!quiet) {
+      console.error(
+        '\n[LeanUI] Lean 4 compiler (`lake`) not found on PATH or in ~/.elan/bin.\n' +
+          '         Install elan/Lean 4 (https://leanprover-community.github.io/get_started.html) to run machine-checked proofs.'
+      );
+    }
     return false;
   }
 
   const cwd = resolve(projectDir);
-  console.log(`\n[LeanUI] Running real Lean 4 formal verification via '${lakeBin} build' in ${cwd}...`);
-  const res = spawnSync(lakeBin, ['build'], { cwd, stdio: 'inherit' });
+  if (!quiet) {
+    console.log(`\n[LeanUI] Running real Lean 4 formal verification via '${lakeBin} build' in ${cwd}...`);
+  }
+  const res = spawnSync(lakeBin, ['build'], { cwd, stdio: quiet ? 'pipe' : 'inherit' });
   return res.status === 0;
+}
+
+interface GraphRunReport {
+  name: string;
+  ok: boolean;
+  errorCount: number;
+  warningCount: number;
+  diagnostics: Array<{ severity: string; code: string; message: string; nodeId?: string }>;
+  emittedFiles: string[];
 }
 
 function processGraph(
   graph: SpecGraph,
-  leanDir?: string,
-  htmlDir?: string,
-  tsxDir?: string,
-  checkOnly = false
-): boolean {
+  opts: CliOptions
+): GraphRunReport {
   const result = verifyGraph(graph);
   const name = sanitizeIdent(graph.title, 'GeneratedApp');
+  const emittedFiles: string[] = [];
 
-  console.log(`\n[LeanUI] Verifying ${name}...`);
-  for (const d of result.diagnostics) {
-    const icon = d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : '✓';
-    console.log(`  ${icon} [${d.code}] ${d.message}`);
+  if (opts.format === 'text') {
+    console.log(`\n[LeanUI] Verifying ${name}...`);
+    for (const d of result.diagnostics) {
+      const icon = d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : '✓';
+      console.log(`  ${icon} [${d.code}] ${d.message}`);
+    }
   }
 
-  if (result.errorCount > 0) {
-    return false;
-  }
-
-  if (!checkOnly) {
-    if (leanDir) {
-      const dir = resolve(leanDir);
+  if (result.errorCount === 0 && !opts.checkOnly) {
+    if (opts.leanDir) {
+      const dir = resolve(opts.leanDir);
       mkdirSync(dir, { recursive: true });
       const leanPath = resolve(dir, `${name}.lean`);
       writeFileSync(leanPath, generateLeanSpec(graph, { importLeanUI: true }), 'utf8');
-      console.log(`  → Wrote ${leanPath}`);
+      emittedFiles.push(leanPath);
+      if (opts.format === 'text') console.log(`  → Wrote ${leanPath}`);
     }
-    if (htmlDir) {
-      const dir = resolve(htmlDir);
+    if (opts.htmlDir) {
+      const dir = resolve(opts.htmlDir);
       mkdirSync(dir, { recursive: true });
       const htmlPath = resolve(dir, `${name}.html`);
       writeFileSync(htmlPath, generateStandaloneHtml(graph), 'utf8');
-      console.log(`  → Wrote ${htmlPath}`);
+      emittedFiles.push(htmlPath);
+      if (opts.format === 'text') console.log(`  → Wrote ${htmlPath}`);
     }
-    if (tsxDir) {
-      const dir = resolve(tsxDir);
+    if (opts.tsxDir) {
+      const dir = resolve(opts.tsxDir);
       mkdirSync(dir, { recursive: true });
       const tsxPath = resolve(dir, `${name}.tsx`);
       writeFileSync(tsxPath, generateReactTsx(graph), 'utf8');
-      console.log(`  → Wrote ${tsxPath}`);
+      emittedFiles.push(tsxPath);
+      if (opts.format === 'text') console.log(`  → Wrote ${tsxPath}`);
     }
   }
 
-  return true;
+  return {
+    name,
+    ok: result.errorCount === 0,
+    errorCount: result.errorCount,
+    warningCount: result.warningCount,
+    diagnostics: result.diagnostics.map((d) => ({
+      severity: d.severity,
+      code: d.code,
+      message: d.message,
+      ...(d.nodeId ? { nodeId: d.nodeId } : {})
+    })),
+    emittedFiles
+  };
 }
 
-function main() {
-  const opts = parseArgs(process.argv.slice(2));
-  const graphs: SpecGraph[] = [];
+function processSolution(solution: LeanUISolution, opts: CliOptions): {
+  ok: boolean;
+  report: Record<string, unknown>;
+} {
+  const slnResult = verifySolution(solution);
+  const emittedFiles: string[] = [];
 
+  if (opts.format === 'text') {
+    console.log(
+      `\n[LeanUI] Solution '${solution.name}': ${slnResult.verifiedModuleCount}/${slnResult.totalModuleCount} modules verified ` +
+        `(${slnResult.errorCount} errors, ${slnResult.warningCount} warnings in ${slnResult.durationMs}ms)`
+    );
+    for (const d of slnResult.diagnostics.slice(0, 40)) {
+      const icon = d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : '✓';
+      console.log(`  ${icon} [${d.code}] ${d.message}`);
+    }
+  }
+
+  const ok = slnResult.errorCount === 0;
+  if (ok && !opts.checkOnly) {
+    const allMods = getAllModules(solution);
+    if (opts.leanDir) {
+      const dir = resolve(opts.leanDir);
+      mkdirSync(dir, { recursive: true });
+      const lakePath = resolve(dir, 'lakefile.lean');
+      writeFileSync(lakePath, generateSolutionLakefile(solution), 'utf8');
+      emittedFiles.push(lakePath);
+      const indexPath = resolve(dir, `${sanitizeIdent(solution.name, 'Solution')}.lean`);
+      writeFileSync(indexPath, generateSolutionLeanIndex(solution), 'utf8');
+      emittedFiles.push(indexPath);
+      for (const { project, module } of allMods) {
+        const nsDir = resolve(dir, sanitizeIdent(project.namespace || project.name, 'Project'));
+        mkdirSync(nsDir, { recursive: true });
+        const modPath = resolve(nsDir, `${sanitizeIdent(module.name, 'Module')}.lean`);
+        writeFileSync(modPath, generateLeanSpec(module.graph, { importLeanUI: true }), 'utf8');
+        emittedFiles.push(modPath);
+      }
+      if (opts.format === 'text') console.log(`  → Wrote ${emittedFiles.length} Lean solution files under ${dir}`);
+    }
+    if (opts.htmlDir) {
+      const dir = resolve(opts.htmlDir);
+      mkdirSync(dir, { recursive: true });
+      for (const { module } of allMods) {
+        const htmlPath = resolve(dir, `${sanitizeIdent(module.name, 'Module')}.html`);
+        writeFileSync(htmlPath, generateStandaloneHtml(module.graph), 'utf8');
+        emittedFiles.push(htmlPath);
+      }
+      if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} HTML files under ${dir}`);
+    }
+    if (opts.tsxDir) {
+      const dir = resolve(opts.tsxDir);
+      mkdirSync(dir, { recursive: true });
+      for (const { module } of allMods) {
+        const tsxPath = resolve(dir, `${sanitizeIdent(module.name, 'Module')}.tsx`);
+        writeFileSync(tsxPath, generateReactTsx(module.graph), 'utf8');
+        emittedFiles.push(tsxPath);
+      }
+      if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} React TSX files under ${dir}`);
+    }
+    if (opts.prototypeOut) {
+      const outPath = resolve(opts.prototypeOut);
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, generatePrototypeHtml(solution), 'utf8');
+      emittedFiles.push(outPath);
+      if (opts.format === 'text') console.log(`  → Wrote Connected Prototype HTML: ${outPath}`);
+    }
+  }
+
+  return {
+    ok,
+    report: {
+      mode: 'solution',
+      solutionName: solution.name,
+      projectCount: solution.projects.length,
+      totalModuleCount: slnResult.totalModuleCount,
+      verifiedModuleCount: slnResult.verifiedModuleCount,
+      workflowCount: solution.workflows.length,
+      ok,
+      errorCount: slnResult.errorCount,
+      warningCount: slnResult.warningCount,
+      durationMs: slnResult.durationMs,
+      emittedFiles,
+      diagnostics: slnResult.diagnostics
+    }
+  };
+}
+
+function runOnce(opts: CliOptions): boolean {
+  if (opts.solution || opts.defaultSolution) {
+    const solution: LeanUISolution = opts.solution
+      ? (JSON.parse(readFileSync(resolve(opts.solution), 'utf8')) as LeanUISolution)
+      : createDefaultSolution();
+    const { ok, report } = processSolution(solution, opts);
+    let finalOk = ok;
+    let leanVerified: boolean | undefined;
+    if (finalOk && opts.verifyLean) {
+      leanVerified = runLakeVerify(opts.leanProjectDir, opts.format === 'json');
+      if (!leanVerified) finalOk = false;
+    }
+    if (opts.format === 'json') {
+      console.log(JSON.stringify({ ...report, ...(leanVerified !== undefined ? { leanVerified } : {}), ok: finalOk }, null, 2));
+    }
+    return finalOk;
+  }
+
+  const graphs: SpecGraph[] = [];
   if (opts.input) {
     const raw = readFileSync(resolve(opts.input), 'utf8');
     graphs.push(JSON.parse(raw) as SpecGraph);
   } else if (opts.preset) {
     const preset = PRESETS[opts.preset];
     if (!preset) {
-      console.error(`Unknown preset '${opts.preset}'. Available: ${Object.keys(PRESETS).join(', ')}`);
-      process.exit(1);
+      const msg = `Unknown preset '${opts.preset}'. Available: ${Object.keys(PRESETS).join(', ')}`;
+      if (opts.format === 'json') {
+        console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+      } else {
+        console.error(msg);
+      }
+      return false;
     }
     graphs.push(preset);
   } else if (opts.all) {
     graphs.push(...PRESET_LIST);
   } else if (!opts.verifyLean) {
-    console.error('Specify --all, --preset <key>, --input <file.json>, or --verify-lean. Use --help for usage.');
-    process.exit(1);
+    const msg = 'Specify --all, --preset <key>, --input <file.json>, --solution <file.json>, --default-solution, or --verify-lean. Use --help for usage.';
+    if (opts.format === 'json') {
+      console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+    } else {
+      console.error(msg);
+    }
+    return false;
   }
 
+  const reports: GraphRunReport[] = [];
   let ok = true;
   for (const g of graphs) {
-    if (!processGraph(g, opts.leanDir, opts.htmlDir, opts.tsxDir, opts.checkOnly)) {
-      ok = false;
-    }
+    const rep = processGraph(g, opts);
+    reports.push(rep);
+    if (!rep.ok) ok = false;
   }
 
+  let leanVerified: boolean | undefined;
   if (ok && opts.verifyLean) {
-    if (!runLakeVerify(opts.leanProjectDir)) {
-      ok = false;
+    leanVerified = runLakeVerify(opts.leanProjectDir, opts.format === 'json');
+    if (!leanVerified) ok = false;
+  }
+
+  if (opts.format === 'json') {
+    console.log(
+      JSON.stringify(
+        {
+          mode: 'graphs',
+          ok,
+          totalGraphs: reports.length,
+          totalErrors: reports.reduce((s, r) => s + r.errorCount, 0),
+          totalWarnings: reports.reduce((s, r) => s + r.warningCount, 0),
+          ...(leanVerified !== undefined ? { leanVerified } : {}),
+          graphs: reports
+        },
+        null,
+        2
+      )
+    );
+  }
+
+  return ok;
+}
+
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const ok = runOnce(opts);
+
+  if (opts.watchMode) {
+    const targetFile = opts.input ? resolve(opts.input) : opts.solution ? resolve(opts.solution) : null;
+    if (!targetFile) {
+      console.error('[LeanUI] --watch requires --input <spec.leanui.json> or --solution <app.leanui-sln.json>.');
+      process.exit(1);
     }
+    console.log(`\n[LeanUI] Watching ${targetFile} for changes (Ctrl+C to stop)...`);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    watch(targetFile, () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        try {
+          if (opts.format === 'text') {
+            console.log(`\n[LeanUI] Change detected at ${new Date().toLocaleTimeString()} — re-running...`);
+          }
+          runOnce(opts);
+        } catch (err) {
+          console.error('[LeanUI] Watch run failed:', err instanceof Error ? err.message : String(err));
+        }
+      }, 150);
+    });
+    return;
   }
 
   if (!ok) {
