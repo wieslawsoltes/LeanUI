@@ -99,13 +99,51 @@ interface AcpConfigOption {
   name: string;
   description?: string;
   category?: string;
-  type: 'select';
-  currentValue: string;
-  options: Array<{ value: string; name: string; description?: string }>;
+  type: 'select' | 'boolean';
+  currentValue: string | boolean;
+  options?: Array<{ value: string; name: string; description?: string }>;
+}
+
+interface AcpSessionSummaryItem {
+  sessionId: string;
+  cwd: string;
+  title?: string;
+  updatedAt?: string;
+  mode?: string;
+  model?: string;
+  protocolVersion?: number;
+  turns?: number;
+  cursor?: number;
+  usage?: { used: number; size: number };
+  parentSessionId?: string;
+  _meta?: {
+    provider?: string;
+    model?: string;
+    modelId?: string;
+    mode?: string;
+    permissionMode?: string;
+    reasoningEffort?: string;
+    protocolVersion?: number;
+    turns?: number;
+    cursor?: number;
+    usage?: { used: number; size: number };
+    parentSessionId?: string;
+  };
+}
+
+interface AcpAvailableCommandItem {
+  name: string;
+  description: string;
+  input?: { hint: string };
 }
 
 interface AgentInfoResponse {
   acpProtocolVersion: number;
+  acpLatestProtocolVersion?: number;
+  acpSupportedVersions?: number[];
+  acpSessionCapabilities?: Record<string, unknown>;
+  acpAvailableCommands?: AcpAvailableCommandItem[];
+  acpActiveSessions?: AcpSessionSummaryItem[];
   acpEndpoint: string;
   mcpToolCount: number;
   providers: ProviderCatalogEntry[];
@@ -136,6 +174,9 @@ type HarnessStreamEvent =
   | { type: 'permission_request'; requestId: string; toolName: string; args: Record<string, unknown>; reason: string }
   | { type: 'message_delta'; text: string }
   | { type: 'genui'; card: GenUiCardPayload }
+  | { type: 'usage_update'; used: number; size: number; sessionId?: string; cursor?: number }
+  | { type: 'session_info'; sessionId: string; title?: string; updatedAt?: string; protocolVersion?: number }
+  | { type: 'available_commands'; commands: AcpAvailableCommandItem[] }
   | { type: 'workspace_synced'; solutionName: string; activeGraphTitle: string; moduleCount: number; errorCount: number }
   | { type: 'completed'; stopReason: string; summary: string; toolCalls: AgentToolCallRecord[] }
   | { type: 'error'; message: string };
@@ -401,15 +442,15 @@ const APPROVAL_META: Array<{ value: string; label: string; short: string }> = [
 ];
 
 const FALLBACK_PROVIDERS: ProviderCatalogEntry[] = [
-  { provider: 'leanui_builtin', label: 'Built-In Architect', authMode: 'none', category: 'builtin', defaultModel: 'leanui-architect-v1', models: ['leanui-architect-v1', 'leanui-verifier-v1'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Deterministic offline LeanUI architect using all 41 MCP tools.' },
+  { provider: 'leanui_builtin', label: 'Built-In Architect', authMode: 'none', category: 'builtin', defaultModel: 'leanui-architect-v1', models: ['leanui-architect-v1', 'leanui-verifier-v1'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Deterministic offline LeanUI architect using all 54 MCP tools.' },
   { provider: 'gemini', label: 'Google Gemini API', authMode: 'api_key', category: 'api', defaultModel: 'gemini-3.5-flash', models: ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-pro'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Native Gemini function-calling with thinkingBudget.', envVarHint: 'GEMINI_API_KEY' },
   { provider: 'openai_codex', label: 'OpenAI / Codex API', authMode: 'api_key', category: 'api', defaultModel: 'gpt-6.2-sol', models: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6.1-sol'], supportsReasoning: true, defaultReasoning: 'medium', description: 'OpenAI/Codex function-calling with reasoning_effort.', envVarHint: 'OPENAI_API_KEY' },
   { provider: 'claude', label: 'Anthropic Claude API', authMode: 'api_key', category: 'api', defaultModel: 'claude-sonnet-5-5', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Anthropic Messages API with Extended Thinking.', envVarHint: 'ANTHROPIC_API_KEY' },
   { provider: 'claude_code_sub', label: 'Claude Code CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'claude-sonnet-5-5', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5', 'sonnet', 'opus', 'haiku'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local Claude Code CLI subscription.', cliCommand: 'claude' },
   { provider: 'codex_sub', label: 'OpenAI Codex CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'gpt-6.2-sol', models: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6.1-sol'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local OpenAI Codex CLI subscription.', cliCommand: 'codex' },
   { provider: 'gemini_cli_sub', label: 'Gemini CLI', authMode: 'subscription', category: 'subscription', defaultModel: 'auto', models: ['auto', 'gemini-3.5-flash', 'gemini-2.5-pro', 'gemini-3.1-flash-lite'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local Gemini CLI subscription.', cliCommand: 'gemini' },
-  { provider: 'acp_local', label: 'Local ACP (STDIO)', authMode: 'none', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'codex_sub:gpt-6.2-sol', 'claude_code_sub:claude-opus-5-5', 'gemini_cli_sub:gemini-3.5-flash'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local ACP v1 STDIO agent.' },
-  { provider: 'acp_remote', label: 'Remote ACP (HTTP)', authMode: 'bearer', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'codex_sub:gpt-6.2-sol', 'claude_code_sub:claude-opus-5-5', 'gemini_cli_sub:gemini-3.5-flash'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Remote ACP v1 HTTP + Bearer agent.' }
+  { provider: 'acp_local', label: 'Local ACP (STDIO)', authMode: 'none', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'codex_sub:gpt-6.2-sol', 'claude_code_sub:claude-opus-5-5', 'gemini_cli_sub:gemini-3.5-flash'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Local ACP v1/v2 STDIO agent.' },
+  { provider: 'acp_remote', label: 'Remote ACP (HTTP/SSE)', authMode: 'bearer', category: 'acp', defaultModel: 'leanui_builtin:leanui-architect-v1', models: ['leanui_builtin:leanui-architect-v1', 'codex_sub:gpt-6.2-sol', 'claude_code_sub:claude-opus-5-5', 'gemini_cli_sub:gemini-3.5-flash'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Remote ACP v1/v2 Streamable HTTP + Bearer agent.' }
 ];
 
 let mcpRpcId = 100;
@@ -529,6 +570,10 @@ export function initMcpPanel(
   let autoSync = saved.autoSync ?? true;
   let autoProve = saved.autoProve ?? false;
   let acpTransport: 'local_stdio' | 'remote_http' = 'remote_http';
+  let acpProtocolVersion: 1 | 2 = 2;
+  let acpActiveSessions: AcpSessionSummaryItem[] = [];
+  let acpAvailableCommands: AcpAvailableCommandItem[] = [];
+  let acpLatestUsage: { used: number; size: number } = { used: 0, size: 128000 };
   let mcpInputMode: 'form' | 'json' = 'form';
   let mcpAutoSync = true;
   let popoverFocusIdx = -1;
@@ -565,7 +610,8 @@ export function initMcpPanel(
         leanui: {
           command: 'node',
           args: ['packages/agent-harness/dist/acp-stdio.js', '--lean-project', 'lean'],
-          protocol: 'acp/v1'
+          protocol: 'acp/v2',
+          supportedProtocolVersions: [1, 2]
         }
       }
     },
@@ -578,7 +624,9 @@ export function initMcpPanel(
       endpoint: `${window.location.origin}/acp`,
       standaloneCommand: 'npm run acp:http',
       authHeader: 'Authorization: Bearer <YOUR_TOKEN>',
-      protocolVersion: 1
+      streamHeader: 'Accept: text/event-stream, application/json',
+      protocolVersion: 2,
+      supportedProtocolVersions: [1, 2]
     },
     null,
     2
@@ -614,7 +662,7 @@ export function initMcpPanel(
           <div class="aiw-tabs" role="tablist" aria-label="Agent Harness, MCP & ACP">
             <button type="button" class="aiw-tab active" data-mcp-tab="agent" role="tab" aria-selected="true">Agent</button>
             <button type="button" class="aiw-tab" data-mcp-tab="mcp" role="tab" aria-selected="false" id="mcpToolsTabBtn">MCP <span class="aiw-tab-count" id="mcpCountBadge">54</span></button>
-            <button type="button" class="aiw-tab" data-mcp-tab="acp" role="tab" aria-selected="false">ACP <span class="aiw-tab-count" id="acpVerBadge">v1</span></button>
+            <button type="button" class="aiw-tab" data-mcp-tab="acp" role="tab" aria-selected="false">ACP <span class="aiw-tab-count" id="acpVerBadge">v2</span></button>
           </div>
           <span class="aiw-status-badge" id="mcpStatusPill" title="Live server connection status">
             <span class="aiw-status-dot"></span>
@@ -845,13 +893,13 @@ export function initMcpPanel(
         </div>
       </section>
 
-      <!-- TAB 3: STREAMLINED ACP v1 LOCAL & REMOTE HUB -->
+      <!-- TAB 3: STREAMLINED ACP v1/v2 LATEST LOCAL & REMOTE HUB -->
       <section class="aiw-pane" id="acpTabPane" data-pane="acp" hidden>
         <div class="aiw-acp-scroll scroller">
           <div class="aiw-acp-stats">
             <div class="aiw-stat-card">
               <span class="aiw-stat-lbl">Protocol</span>
-              <span class="aiw-stat-val" id="acpStatProto">ACP v1</span>
+              <span class="aiw-stat-val" id="acpStatProto">ACP v2</span>
             </div>
             <div class="aiw-stat-card">
               <span class="aiw-stat-lbl">Live Models</span>
@@ -863,7 +911,17 @@ export function initMcpPanel(
             </div>
           </div>
 
-          <!-- STREAMLINED TRANSPORT SWITCHER + LIVE ACP SESSION -->
+          <div class="aiw-acp-caps" id="acpCapsStrip" aria-label="Negotiated ACP Capabilities">
+            <span class="aiw-cap-pill active">v1/v2 Negotiate</span>
+            <span class="aiw-cap-pill active">session/list</span>
+            <span class="aiw-cap-pill active">session/fork</span>
+            <span class="aiw-cap-pill active">session/resume</span>
+            <span class="aiw-cap-pill active">session/close</span>
+            <span class="aiw-cap-pill active">boolean config</span>
+            <span class="aiw-cap-pill active">HTTP SSE</span>
+          </div>
+
+          <!-- STREAMLINED TRANSPORT & PROTOCOL SWITCHER + LIVE ACP SESSION -->
           <div class="aiw-section">
             <div class="aiw-section-hdr">
               <span>ACP Session &amp; Live Config</span>
@@ -871,9 +929,15 @@ export function initMcpPanel(
             </div>
             <div class="aiw-handshake-card">
               <div class="aiw-handshake-row">
-                <div class="aiw-seg" role="group" aria-label="ACP Transport">
-                  <button type="button" class="aiw-seg-btn" data-acp-transport="local_stdio">Local STDIO</button>
-                  <button type="button" class="aiw-seg-btn active" data-acp-transport="remote_http">Remote HTTP</button>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+                  <div class="aiw-seg" role="group" aria-label="ACP Transport">
+                    <button type="button" class="aiw-seg-btn" data-acp-transport="local_stdio">STDIO</button>
+                    <button type="button" class="aiw-seg-btn active" data-acp-transport="remote_http">HTTP/SSE</button>
+                  </div>
+                  <div class="aiw-seg" role="group" aria-label="ACP Protocol Version">
+                    <button type="button" class="aiw-seg-btn active" data-acp-ver="2">v2 Latest</button>
+                    <button type="button" class="aiw-seg-btn" data-acp-ver="1">v1 Stable</button>
+                  </div>
                 </div>
                 <div style="display:flex;gap:4px">
                   <button type="button" class="aiw-send-btn" id="acpConnectBtn">⚡ Connect</button>
@@ -913,7 +977,19 @@ export function initMcpPanel(
                   </select>
                 </label>
               </div>
-              <div id="acpHandshakeSummary" class="aiw-handshake-result">Click Connect to open a live ACP v1 session and sync models, modes &amp; configOptions.</div>
+
+              <!-- Live Context Usage Meter (usage_update) -->
+              <div class="aiw-usage-bar-wrap" id="acpUsageMeter">
+                <div class="aiw-usage-head">
+                  <span>Context Usage (<code>usage_update</code>)</span>
+                  <span id="acpUsageLabel" class="mono">0 / 128k tokens</span>
+                </div>
+                <div class="aiw-usage-track">
+                  <div class="aiw-usage-fill" id="acpUsageFill" style="width:0%"></div>
+                </div>
+              </div>
+
+              <div id="acpHandshakeSummary" class="aiw-handshake-result">Click Connect to negotiate ACP v2 (Latest) and sync models, sessions &amp; configOptions.</div>
               <details class="aiw-disclosure" id="acpRawDetails">
                 <summary><span>Raw ACP JSON-RPC Payload</span><span>▾</span></summary>
                 <div class="aiw-disclosure-body" style="padding:0">
@@ -921,6 +997,25 @@ export function initMcpPanel(
                 </div>
               </details>
             </div>
+          </div>
+
+          <!-- LIVE ACP SESSION LIFECYCLE MANAGER (session/list, resume, fork, close) -->
+          <div class="aiw-section">
+            <div class="aiw-section-hdr">
+              <span>Active ACP Sessions (<span id="acpSessionCount">0</span>)</span>
+              <button type="button" class="aiw-icon-btn" id="acpRefreshSessionsBtn" style="height:20px">↻ Refresh</button>
+            </div>
+            <div id="acpSessionList" class="aiw-session-list">
+              <div class="aiw-handshake-result">No active ACP sessions yet — click <strong>⚡ Connect</strong> above to create one.</div>
+            </div>
+          </div>
+
+          <!-- AVAILABLE SLASH COMMANDS (available_commands_update) -->
+          <div class="aiw-section" id="acpCommandsSection">
+            <div class="aiw-section-hdr">
+              <span>ACP Advertised Commands (<code>available_commands_update</code>)</span>
+            </div>
+            <div id="acpCommandsStrip" class="aiw-cmd-strip"></div>
           </div>
 
           <div class="aiw-section">
@@ -943,10 +1038,10 @@ export function initMcpPanel(
               </div>
             </details>
             <details class="aiw-disclosure">
-              <summary><span>Remote HTTP + Bearer Endpoint Config</span><span>▾</span></summary>
+              <summary><span>Remote HTTP/SSE + Bearer Endpoint Config</span><span>▾</span></summary>
               <div class="aiw-disclosure-body">
                 <div><button type="button" class="aiw-icon-btn" id="acpCopyHttpBtn">⧉ Copy HTTP JSON</button></div>
-                <pre class="aiw-code-pre scroller" style="max-height:105px">${escapeHtml(acpRemoteSnippet)}</pre>
+                <pre class="aiw-code-pre scroller" style="max-height:115px">${escapeHtml(acpRemoteSnippet)}</pre>
               </div>
             </details>
           </div>
@@ -1031,6 +1126,12 @@ export function initMcpPanel(
   const acpCfgApprovalSelect = host.querySelector<HTMLSelectElement>('#acpCfgApprovalSelect')!;
   const acpCfgProveSelect = host.querySelector<HTMLSelectElement>('#acpCfgProveSelect')!;
   const acpTransportBtns = host.querySelectorAll<HTMLButtonElement>('[data-acp-transport]');
+  const acpVerBtns = host.querySelectorAll<HTMLButtonElement>('[data-acp-ver]');
+  const acpUsageLabel = host.querySelector<HTMLElement>('#acpUsageLabel')!;
+  const acpUsageFill = host.querySelector<HTMLElement>('#acpUsageFill')!;
+  const acpSessionCount = host.querySelector<HTMLElement>('#acpSessionCount')!;
+  const acpSessionListEl = host.querySelector<HTMLElement>('#acpSessionList')!;
+  const acpCommandsStrip = host.querySelector<HTMLElement>('#acpCommandsStrip')!;
 
   const refreshContextBadge = () => {
     const slnName = state.solution?.name || 'Solution';
@@ -1369,7 +1470,7 @@ export function initMcpPanel(
     } else if (meta.category === 'subscription') {
       authBar.innerHTML = `
         <div class="aiw-auth-note">
-          Uses your local signed-in <code>${escapeHtml(meta.cliCommand || provId.replace('_sub', ''))}</code> CLI with LeanUI's 41-tool MCP server auto-attached.
+          Uses your local signed-in <code>${escapeHtml(meta.cliCommand || provId.replace('_sub', ''))}</code> CLI with LeanUI's 54-tool MCP server auto-attached.
         </div>
       `;
     } else if (provId === 'acp_local') {
@@ -1399,7 +1500,7 @@ export function initMcpPanel(
       authBar.innerHTML = `
         <div class="aiw-settings-grid">
           <label class="aiw-field full">
-            <span>Remote ACP v1 HTTP Endpoint</span>
+            <span>Remote ACP v1/v2 HTTP/SSE Endpoint</span>
             <input type="text" id="agentAcpUrlInput" class="input-ctrl mono" value="${escapeHtml(savedUrl)}" />
           </label>
           <label class="aiw-field full">
@@ -1734,7 +1835,7 @@ export function initMcpPanel(
         <div class="aiw-welcome-intro">
           <div class="aiw-welcome-title">
             <span>LeanUI Coding Agent</span>
-            <span class="aiw-mode-chip">54 MCP · GenUI · ACP v1</span>
+            <span class="aiw-mode-chip">54 MCP · GenUI · ACP v2</span>
           </div>
           <div class="aiw-welcome-sub">
             Launch a GenUI workflow below, type <code>/</code> for macro commands, or <code>@</code> to target any module.
@@ -2121,8 +2222,158 @@ export function initMcpPanel(
   });
 
   // =========================================================================
-  // STREAMLINED ACP v1 TRANSPORT SWITCHER & LIVE CONFIG SYNC
+  // STREAMLINED ACP v1/v2 LATEST TRANSPORT, SESSION MANAGER & LIVE CONFIG SYNC
   // =========================================================================
+  const formatTokensShort = (n: number): string => {
+    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+    if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1)}k`;
+    return String(n);
+  };
+
+  const renderAcpUsageMeter = (usage?: { used: number; size: number }) => {
+    if (usage) acpLatestUsage = usage;
+    const used = Math.max(0, acpLatestUsage.used || 0);
+    const size = Math.max(1, acpLatestUsage.size || 128000);
+    const pct = Math.min(100, Math.round((used / size) * 1000) / 10);
+    acpUsageLabel.textContent = `${formatTokensShort(used)} / ${formatTokensShort(size)} tokens (${pct}%)`;
+    acpUsageFill.style.width = `${Math.max(used > 0 ? 2 : 0, pct)}%`;
+  };
+  renderAcpUsageMeter();
+
+  const renderAcpAvailableCommands = (cmds?: AcpAvailableCommandItem[]) => {
+    if (Array.isArray(cmds)) acpAvailableCommands = cmds;
+    if (!acpAvailableCommands.length) {
+      acpCommandsStrip.innerHTML = '<span style="font-size:10.5px;color:var(--text-muted)">Connect to load advertised ACP commands.</span>';
+      return;
+    }
+    acpCommandsStrip.innerHTML = acpAvailableCommands
+      .map(
+        (c) =>
+          `<button type="button" class="aiw-cmd-chip" data-acp-cmd="${escapeHtml(c.name)}" title="${escapeHtml(c.description)}">/${escapeHtml(c.name)}</button>`
+      )
+      .join('');
+    acpCommandsStrip.querySelectorAll<HTMLButtonElement>('[data-acp-cmd]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.acpCmd;
+        if (!name) return;
+        activeProvider = acpTransport === 'local_stdio' ? 'acp_local' : 'acp_remote';
+        activeModel = acpCfgModelSelect.value;
+        updateTriggerDisplay();
+        activateTab('agent');
+        applySlashCommand(`/${name}`);
+      });
+    });
+  };
+
+  const renderAcpSessionsList = (sessions?: AcpSessionSummaryItem[]) => {
+    if (Array.isArray(sessions)) acpActiveSessions = sessions;
+    acpSessionCount.textContent = String(acpActiveSessions.length);
+    if (!acpActiveSessions.length) {
+      acpSessionListEl.innerHTML =
+        '<div class="aiw-handshake-result">No active ACP sessions yet — click <strong>⚡ Connect</strong> above to create one.</div>';
+      return;
+    }
+    acpSessionListEl.innerHTML = acpActiveSessions
+      .map((s) => {
+        const isCurrent = s.sessionId === activeAcpHttpSessionId;
+        const meta = s._meta || {};
+        const proto = meta.protocolVersion ?? s.protocolVersion ?? 2;
+        const mode = meta.mode ?? s.mode ?? 'builder';
+        const turns = meta.turns ?? s.turns ?? 0;
+        const usage = meta.usage ?? s.usage;
+        const forkedFrom = meta.parentSessionId ?? s.parentSessionId;
+        const usageStr = usage ? ` · ${formatTokensShort(usage.used)}/${formatTokensShort(usage.size)}` : '';
+        return `
+          <div class="aiw-session-card ${isCurrent ? 'active' : ''}" data-acp-sid="${escapeHtml(s.sessionId)}">
+            <div class="aiw-session-info">
+              <div class="aiw-session-title">
+                <span class="aiw-mode-chip ${isCurrent ? 'ok' : ''}">v${proto}</span>
+                <span title="${escapeHtml(s.title || s.sessionId)}">${escapeHtml(s.title || s.sessionId)}</span>
+              </div>
+              <div class="aiw-session-meta">
+                ${escapeHtml(s.sessionId)} · ${escapeHtml(String(mode))} · ${turns} msgs${usageStr}${forkedFrom ? ` · forked` : ''}
+              </div>
+            </div>
+            <div class="aiw-session-acts">
+              <button type="button" class="aiw-icon-btn" data-sess-act="resume" data-sid="${escapeHtml(s.sessionId)}" title="Resume session (session/resume)">Resume</button>
+              <button type="button" class="aiw-icon-btn" data-sess-act="fork" data-sid="${escapeHtml(s.sessionId)}" title="Fork independent branch (session/fork)">Fork</button>
+              <button type="button" class="aiw-icon-btn" data-sess-act="close" data-sid="${escapeHtml(s.sessionId)}" title="Close session (session/close)">✕</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    acpSessionListEl.querySelectorAll<HTMLButtonElement>('[data-sess-act]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.sessAct as 'resume' | 'fork' | 'close';
+        const sid = btn.dataset.sid;
+        if (act && sid) void runAcpSessionAction(act, sid);
+      });
+    });
+  };
+
+  const runAcpSessionAction = async (action: 'list' | 'resume' | 'fork' | 'close', sessionId?: string) => {
+    try {
+      const resp = await fetch('/agent/acp-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, sessionId })
+      });
+      const json = (await resp.json()) as {
+        ok?: boolean;
+        error?: string;
+        result?: {
+          sessionId?: string;
+          configOptions?: AcpConfigOption[];
+          usage?: { used: number; size: number };
+          availableCommands?: AcpAvailableCommandItem[];
+          protocolVersion?: number;
+        };
+        sessions?: AcpSessionSummaryItem[];
+      };
+      if (!json.ok) {
+        showToast(`ACP ${action} failed: ${json.error || 'Unknown error'}`);
+        return;
+      }
+      handshakeOut.textContent = JSON.stringify(json.result, null, 2);
+      if (action === 'resume' && json.result?.sessionId) {
+        activeAcpHttpSessionId = json.result.sessionId;
+        acpSessionBadge.className = 'aiw-mode-chip ok';
+        acpSessionBadge.textContent = `● ${json.result.sessionId}`;
+        syncAcpConfigControlsFromOptions(json.result.configOptions);
+        if (json.result.usage) renderAcpUsageMeter(json.result.usage);
+        if (json.result.availableCommands) renderAcpAvailableCommands(json.result.availableCommands);
+        handshakeSummary.className = 'aiw-handshake-result ok';
+        handshakeSummary.textContent = `✓ Resumed ACP v${json.result.protocolVersion ?? acpProtocolVersion} session ${json.result.sessionId}`;
+        showToast(`Resumed ${json.result.sessionId}`);
+      } else if (action === 'fork' && json.result?.sessionId) {
+        activeAcpHttpSessionId = json.result.sessionId;
+        acpSessionBadge.className = 'aiw-mode-chip ok';
+        acpSessionBadge.textContent = `● ${json.result.sessionId}`;
+        syncAcpConfigControlsFromOptions(json.result.configOptions);
+        if (json.result.usage) renderAcpUsageMeter(json.result.usage);
+        handshakeSummary.className = 'aiw-handshake-result ok';
+        handshakeSummary.textContent = `✓ Forked new session ${json.result.sessionId} from ${sessionId}`;
+        showToast(`Forked → ${json.result.sessionId}`);
+      } else if (action === 'close') {
+        if (activeAcpHttpSessionId === sessionId) {
+          activeAcpHttpSessionId = null;
+          acpSessionBadge.className = 'aiw-mode-chip';
+          acpSessionBadge.textContent = 'ready';
+        }
+        handshakeSummary.className = 'aiw-handshake-result';
+        handshakeSummary.textContent = `Closed ACP session ${sessionId}`;
+        showToast(`Closed ${sessionId}`);
+      }
+      if (Array.isArray(json.sessions)) {
+        renderAcpSessionsList(json.sessions);
+      }
+    } catch (err) {
+      showToast(`ACP session action failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   acpTransportBtns.forEach((b) => {
     b.addEventListener('click', () => {
       acpTransport = (b.dataset.acpTransport as 'local_stdio' | 'remote_http') || 'remote_http';
@@ -2130,9 +2381,19 @@ export function initMcpPanel(
     });
   });
 
+  acpVerBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      acpProtocolVersion = Number(b.dataset.acpVer) === 1 ? 1 : 2;
+      acpVerBtns.forEach((x) => x.classList.toggle('active', Number(x.dataset.acpVer) === acpProtocolVersion));
+      acpStatProto.textContent = `ACP v${acpProtocolVersion}`;
+      acpVerBadge.textContent = `v${acpProtocolVersion}`;
+    });
+  });
+
   const syncAcpConfigControlsFromOptions = (opts?: AcpConfigOption[]) => {
     if (!Array.isArray(opts)) return;
     for (const o of opts) {
+      const strVal = typeof o.currentValue === 'boolean' ? String(o.currentValue) : String(o.currentValue ?? '');
       if (o.id === 'model' && o.options?.length) {
         acpModelsCatalog = o.options.map((x) => ({
           id: x.value,
@@ -2142,26 +2403,28 @@ export function initMcpPanel(
           supportsReasoning: true
         }));
         populateAcpModelDropdown();
-        acpCfgModelSelect.value = o.currentValue;
+        acpCfgModelSelect.value = strVal;
       } else if (o.id === 'mode') {
-        acpCfgModeSelect.value = o.currentValue;
+        acpCfgModeSelect.value = strVal;
       } else if (o.id === 'reasoning_effort') {
-        acpCfgReasoningSelect.value = o.currentValue;
+        acpCfgReasoningSelect.value = strVal;
       } else if (o.id === 'approval_policy') {
-        acpCfgApprovalSelect.value = o.currentValue;
+        acpCfgApprovalSelect.value = strVal;
       } else if (o.id === 'auto_prove_lean') {
-        acpCfgProveSelect.value = o.currentValue;
+        acpCfgProveSelect.value = strVal;
       }
     }
   };
 
-  const applyLiveAcpConfigChange = async (configId: string, value: string) => {
+  const applyLiveAcpConfigChange = async (configId: string, value: string | boolean) => {
     if (!activeAcpHttpSessionId) return;
     try {
+      const wireValue =
+        configId === 'auto_prove_lean' && acpProtocolVersion >= 2 ? value === true || value === 'true' : value;
       const resp = await fetch('/agent/acp-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: activeAcpHttpSessionId, configId, value })
+        body: JSON.stringify({ sessionId: activeAcpHttpSessionId, configId, value: wireValue })
       });
       const json = (await resp.json()) as { ok?: boolean; result?: { configOptions?: AcpConfigOption[] } };
       if (json.ok) {
@@ -2170,7 +2433,7 @@ export function initMcpPanel(
         acpSessionBadge.className = 'aiw-mode-chip ok';
         acpSessionBadge.textContent = `✓ synced`;
         handshakeSummary.className = 'aiw-handshake-result ok';
-        handshakeSummary.textContent = `✓ Live ACP ${configId} = ${value} (${activeAcpHttpSessionId})`;
+        handshakeSummary.textContent = `✓ Live ACP v${acpProtocolVersion} ${configId} = ${String(wireValue)} (${activeAcpHttpSessionId})`;
       }
     } catch {
       // ignore
@@ -2195,13 +2458,14 @@ export function initMcpPanel(
   );
 
   const runAcpHandshake = async (transport: 'local_stdio' | 'remote_http') => {
-    const label = transport === 'remote_http' ? 'Remote HTTP' : 'Local STDIO';
+    const label = transport === 'remote_http' ? 'Remote HTTP/SSE' : 'Local STDIO';
     handshakeSummary.className = 'aiw-handshake-result';
-    handshakeSummary.textContent = `Connecting ACP v1 ${label}…`;
+    handshakeSummary.textContent = `Negotiating ACP v${acpProtocolVersion} (${label})…`;
     handshakeOut.textContent = 'Connecting…';
     try {
       const payload: Record<string, unknown> = {
         transport,
+        protocolVersion: acpProtocolVersion,
         ...(transport === 'remote_http' ? { url: `${window.location.origin}/acp` } : {}),
         mode: acpCfgModeSelect.value,
         modelId: acpCfgModelSelect.value,
@@ -2218,22 +2482,34 @@ export function initMcpPanel(
         ok?: boolean;
         error?: string;
         init?: { protocolVersion?: number };
-        session?: { sessionId?: string; configOptions?: AcpConfigOption[] };
+        session?: {
+          sessionId?: string;
+          configOptions?: AcpConfigOption[];
+          usage?: { used: number; size: number };
+          availableCommands?: AcpAvailableCommandItem[];
+        };
+        sessions?: AcpSessionSummaryItem[];
       };
       handshakeOut.textContent = JSON.stringify(json, null, 2);
       if (json.ok) {
+        const negVer = json.init?.protocolVersion ?? acpProtocolVersion;
+        acpStatProto.textContent = `ACP v${negVer}`;
+        acpVerBadge.textContent = `v${negVer}`;
         if (transport === 'remote_http' && json.session?.sessionId) {
           activeAcpHttpSessionId = json.session.sessionId;
           acpSessionBadge.className = 'aiw-mode-chip ok';
           acpSessionBadge.textContent = `● ${json.session.sessionId}`;
         } else if (json.session?.sessionId) {
           acpSessionBadge.className = 'aiw-mode-chip ok';
-          acpSessionBadge.textContent = `● stdio`;
+          acpSessionBadge.textContent = `● stdio v${negVer}`;
         }
         syncAcpConfigControlsFromOptions(json.session?.configOptions);
+        if (json.session?.usage) renderAcpUsageMeter(json.session.usage);
+        if (json.session?.availableCommands) renderAcpAvailableCommands(json.session.availableCommands);
+        if (Array.isArray(json.sessions)) renderAcpSessionsList(json.sessions);
         handshakeSummary.className = 'aiw-handshake-result ok';
-        handshakeSummary.textContent = `✓ ${label} · ACP v${json.init?.protocolVersion ?? 1} · ${acpCfgModeSelect.value} · ${acpCfgReasoningSelect.value} · ${acpCfgApprovalSelect.value}`;
-        showToast(`ACP v${json.init?.protocolVersion ?? 1} ${label} connected`);
+        handshakeSummary.textContent = `✓ ${label} · ACP v${negVer} · ${acpCfgModeSelect.value} · ${acpCfgReasoningSelect.value} · ${acpCfgApprovalSelect.value}`;
+        showToast(`ACP v${negVer} ${label} connected`);
       } else {
         handshakeSummary.className = 'aiw-handshake-result err';
         handshakeSummary.textContent = `✕ ${label} failed: ${json.error || 'Unknown error'}`;
@@ -2246,6 +2522,7 @@ export function initMcpPanel(
   };
 
   host.querySelector('#acpConnectBtn')?.addEventListener('click', () => void runAcpHandshake(acpTransport));
+  host.querySelector('#acpRefreshSessionsBtn')?.addEventListener('click', () => void runAcpSessionAction('list'));
   host.querySelector('#acpFetchModelsBtn')?.addEventListener('click', () => {
     void fetchLiveModelsFor(acpTransport === 'local_stdio' ? 'acp_local' : 'acp_remote', { silent: false });
   });
@@ -2264,7 +2541,7 @@ export function initMcpPanel(
     updateTriggerDisplay();
     renderModelPopoverList();
     activateTab('agent');
-    showToast(`Switched Agent chat to ACP (${activeMode} · ${activeReasoning})`);
+    showToast(`Switched Agent chat to ACP v${acpProtocolVersion} (${activeMode} · ${activeReasoning})`);
   });
   host.querySelector('#acpRescanBtn')?.addEventListener('click', () => {
     void probeBackends();
@@ -2330,6 +2607,7 @@ export function initMcpPanel(
           <div class="aiw-turn-meta">
             <span class="aiw-turn-provider">${escapeHtml(provLabel)}</span>
             ${modelVal ? `<span class="aiw-turn-model">${escapeHtml(modelVal)}</span>` : ''}
+            <span class="aiw-usage-pill" data-role="usage" hidden></span>
           </div>
           <span class="aiw-run-pill running"><span class="aiw-pulse-dot"></span><span>Running</span></span>
         </div>
@@ -2371,6 +2649,7 @@ export function initMcpPanel(
     const thoughtBody = turnEl.querySelector<HTMLElement>('[data-role="thought-body"]')!;
     const syncBanner = turnEl.querySelector<HTMLElement>('[data-role="sync"]')!;
     const genuiSlot = turnEl.querySelector<HTMLElement>('[data-role="genui"]')!;
+    const usagePill = turnEl.querySelector<HTMLElement>('[data-role="usage"]')!;
     const proseEl = turnEl.querySelector<HTMLElement>('[data-role="prose"]')!;
     const errorEl = turnEl.querySelector<HTMLElement>('[data-role="error"]')!;
     const actionsRow = turnEl.querySelector<HTMLElement>('[data-role="actions"]')!;
@@ -2474,11 +2753,14 @@ export function initMcpPanel(
       if (baseUrl) config.baseUrl = baseUrl;
 
       if (provId === 'acp_local') {
+        config.acpProtocolVersion = acpProtocolVersion;
         config.acpCommand = loadSessionSecret('leanui_acp_cmd') || 'node';
         const argsStr =
           loadSessionSecret('leanui_acp_args') || 'packages/agent-harness/dist/acp-stdio.js --lean-project lean';
         config.acpArgs = argsStr.split(/\s+/).filter(Boolean);
       } else if (provId === 'acp_remote') {
+        config.acpProtocolVersion = acpProtocolVersion;
+        if (activeAcpHttpSessionId) config.acpSessionId = activeAcpHttpSessionId;
         config.acpRemoteUrl = loadSessionSecret('leanui_acp_url') || `${window.location.origin}/acp`;
         const tok = loadSessionSecret('leanui_acp_token');
         if (tok) config.bearerToken = tok;
@@ -2560,6 +2842,14 @@ export function initMcpPanel(
           } else if (evt.type === 'genui' && evt.card) {
             const genEl = renderGenUiCardElement(evt.card, makeGenUiHost());
             genuiSlot.appendChild(genEl);
+          } else if (evt.type === 'usage_update') {
+            renderAcpUsageMeter({ used: evt.used, size: evt.size });
+            usagePill.hidden = false;
+            usagePill.textContent = `${formatTokensShort(evt.used)} / ${formatTokensShort(evt.size)}`;
+          } else if (evt.type === 'available_commands' && Array.isArray(evt.commands)) {
+            renderAcpAvailableCommands(evt.commands);
+          } else if (evt.type === 'session_info' && evt.sessionId) {
+            activeAcpHttpSessionId = evt.sessionId;
           } else if (evt.type === 'error') {
             cardEl.classList.add('is-error');
             runPill.className = 'aiw-run-pill error';
@@ -2669,7 +2959,6 @@ export function initMcpPanel(
   const probeBackends = async () => {
     let mcpOk = false;
     let toolCount = 54;
-    let acpVer = 1;
     try {
       const [mcpRes, agentRes] = await Promise.all([fetch('/mcp/info'), fetch('/agent/info')]);
       if (mcpRes.ok) {
@@ -2681,9 +2970,18 @@ export function initMcpPanel(
       }
       if (agentRes.ok) {
         const aInfo = (await agentRes.json()) as AgentInfoResponse;
-        acpVer = aInfo.acpProtocolVersion;
-        acpVerBadge.textContent = `v${acpVer}`;
-        acpStatProto.textContent = `ACP v${acpVer}`;
+        const maxSupported = aInfo.acpLatestProtocolVersion ?? aInfo.acpProtocolVersion;
+        if (acpProtocolVersion > maxSupported) {
+          acpProtocolVersion = maxSupported >= 2 ? 2 : 1;
+        }
+        acpVerBadge.textContent = `v${acpProtocolVersion}`;
+        acpStatProto.textContent = `ACP v${acpProtocolVersion}`;
+        if (Array.isArray(aInfo.acpAvailableCommands)) {
+          renderAcpAvailableCommands(aInfo.acpAvailableCommands);
+        }
+        if (Array.isArray(aInfo.acpActiveSessions)) {
+          renderAcpSessionsList(aInfo.acpActiveSessions);
+        }
         if (Array.isArray(aInfo.providers) && aInfo.providers.length) {
           providersCatalog = aInfo.providers;
           // Auto-migrate stale persisted model IDs if they no longer exist in the live discovered catalog

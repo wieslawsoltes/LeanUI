@@ -148,6 +148,8 @@ export interface AgentRunConfig {
   acpCommand?: string;
   acpArgs?: string[];
   acpRemoteUrl?: string;
+  acpProtocolVersion?: 1 | 2;
+  acpSessionId?: string;
   cwd?: string;
   mode?: AgentMode;
   permissionMode?: AgentPermissionMode;
@@ -195,6 +197,22 @@ export type AgentHarnessEvent =
   | { type: 'permission_request'; requestId: string; toolName: string; args: Record<string, unknown>; reason: string }
   | { type: 'message_delta'; text: string }
   | { type: 'genui'; card: GenUiCard }
+  | {
+      type: 'usage_update';
+      used: number;
+      size: number;
+      cost?: { amount: number; currency: string };
+      sessionId?: string;
+      cursor?: number;
+    }
+  | {
+      type: 'session_info';
+      sessionId: string;
+      title?: string;
+      updatedAt?: string;
+      protocolVersion?: number;
+    }
+  | { type: 'available_commands'; commands: AcpAvailableCommand[] }
   | { type: 'workspace_synced'; solutionName: string; activeGraphTitle: string; moduleCount: number; errorCount: number }
   | { type: 'completed'; stopReason: 'end_turn' | 'cancelled' | 'max_turn_requests' | 'error'; summary: string; toolCalls: AgentToolCallRecord[] }
   | { type: 'error'; message: string };
@@ -217,9 +235,11 @@ export interface AgentRunResult {
 }
 
 /* =========================================================================
- * AGENT CLIENT PROTOCOL (ACP v1) OFFICIAL JSON-RPC 2.0 TYPES
+ * AGENT CLIENT PROTOCOL (ACP v1 / v2 LATEST) OFFICIAL JSON-RPC 2.0 TYPES
  * ========================================================================= */
 export const ACP_PROTOCOL_VERSION = 1;
+export const ACP_LATEST_PROTOCOL_VERSION = 2;
+export const ACP_SUPPORTED_PROTOCOL_VERSIONS = [1, 2] as const;
 
 export interface AcpJsonRpcRequest {
   jsonrpc: '2.0';
@@ -256,9 +276,9 @@ export interface AcpConfigOption {
   name: string;
   description?: string;
   category?: 'model' | 'mode' | 'thought_level' | 'approval' | 'boolean' | 'other';
-  type: 'select';
-  currentValue: string;
-  options: AcpConfigOptionValue[];
+  type: 'select' | 'boolean';
+  currentValue: string | boolean;
+  options?: AcpConfigOptionValue[];
 }
 
 export interface AcpModeInfo {
@@ -273,10 +293,53 @@ export interface AcpModelInfo {
   description: string;
   provider?: AgentProviderId;
   supportsReasoning?: boolean;
+  contextWindow?: number;
+}
+
+export interface AcpAvailableCommand {
+  name: string;
+  description: string;
+  input?: { hint: string };
+}
+
+export interface AcpUsageInfo {
+  used: number;
+  size: number;
+  cost?: { amount: number; currency: string };
+}
+
+export interface AcpSessionCapabilities {
+  list?: Record<string, unknown>;
+  fork?: Record<string, unknown>;
+  resume?: Record<string, unknown>;
+  close?: Record<string, unknown>;
+  configOptions?: { select?: boolean; boolean?: boolean };
+}
+
+export interface AcpSessionSummary {
+  sessionId: string;
+  cwd: string;
+  title?: string;
+  updatedAt: string;
+  _meta?: Record<string, unknown>;
+}
+
+export interface AcpSessionListParams {
+  cwd?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export interface AcpSessionListResult {
+  sessions: AcpSessionSummary[];
+  nextCursor?: string;
 }
 
 export interface AcpSessionNewResult {
   sessionId: string;
+  title?: string;
+  updatedAt?: string;
+  protocolVersion?: number;
   modes: {
     currentModeId: AgentMode;
     availableModes: AcpModeInfo[];
@@ -286,6 +349,47 @@ export interface AcpSessionNewResult {
     availableModels: AcpModelInfo[];
   };
   configOptions: AcpConfigOption[];
+  availableCommands?: AcpAvailableCommand[];
+  usage?: AcpUsageInfo;
+  cursor?: number;
+}
+
+export interface AcpSessionForkResult extends AcpSessionNewResult {
+  forkedFrom: string;
+  historyCount: number;
+}
+
+export interface AcpSessionResumeResult extends AcpSessionNewResult {
+  historyCount: number;
+}
+
+export interface AcpSessionCloseResult {
+  closed: boolean;
+  sessionId: string;
+}
+
+export interface AcpPermissionOption {
+  optionId: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always' | string;
+  name: string;
+  kind: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always';
+}
+
+export interface AcpPermissionRequestParams {
+  sessionId: string;
+  toolCall: {
+    toolCallId: string;
+    title: string;
+    kind: 'read' | 'edit' | 'execute' | 'think' | 'other';
+    rawInput?: unknown;
+  };
+  options: AcpPermissionOption[];
+  reason?: string;
+}
+
+export interface AcpPermissionOutcome {
+  outcome:
+    | { outcome: 'selected'; optionId: string }
+    | { outcome: 'cancelled' };
 }
 
 export interface AcpInitializeParams {
@@ -299,9 +403,11 @@ export interface AcpInitializeParams {
 
 export interface AcpInitializeResult {
   protocolVersion: number;
+  supportedProtocolVersions?: number[];
   agentInfo: { name: string; title: string; version: string };
   agentCapabilities: {
     loadSession: boolean;
+    sessionCapabilities?: AcpSessionCapabilities;
     promptCapabilities: { embeddedContext: boolean; image: boolean; audio: boolean };
     mcpCapabilities: { http: boolean; sse: boolean };
   };
@@ -314,6 +420,8 @@ export interface AcpInitializeResult {
 
 export interface AcpSessionNewParams {
   cwd: string;
+  title?: string;
+  protocolVersion?: number;
   mcpServers?: AcpMcpServerSpec[];
   provider?: AgentProviderId;
   model?: string;
@@ -327,23 +435,31 @@ export interface AcpSessionNewParams {
 }
 
 export interface AcpContentBlock {
-  type: 'text' | 'resource' | 'resource_link';
+  type: 'text' | 'resource' | 'resource_link' | 'image';
   text?: string;
   uri?: string;
   mimeType?: string;
+  data?: string;
+  resource?: { uri: string; text?: string; mimeType?: string };
 }
 
 export interface AcpSessionPromptParams {
   sessionId: string;
   prompt: AcpContentBlock[] | { content: AcpContentBlock[] };
+  steer?: boolean;
 }
 
 export type AcpSessionUpdatePayload =
   | { sessionUpdate: 'plan'; entries: Array<{ content: string; priority: 'high' | 'medium' | 'low'; status: 'pending' | 'in_progress' | 'completed' }> }
+  | { sessionUpdate: 'user_message_chunk'; content: { type: 'text'; text: string } }
   | { sessionUpdate: 'agent_thought_chunk'; content: { type: 'text'; text: string } }
   | { sessionUpdate: 'agent_message_chunk'; content: { type: 'text'; text: string } }
   | { sessionUpdate: 'current_mode_update'; currentModeId: string }
   | { sessionUpdate: 'config_option_update'; configOptions: AcpConfigOption[] }
+  | { sessionUpdate: 'available_commands_update'; availableCommands: AcpAvailableCommand[] }
+  | { sessionUpdate: 'session_info_update'; title?: string | null; updatedAt?: string | null; _meta?: Record<string, unknown> }
+  | { sessionUpdate: 'usage_update'; used: number; size: number; cost?: { amount: number; currency: string } }
+  | { sessionUpdate: 'cursor_update'; cursor: number; turnCount: number }
   | {
       sessionUpdate: 'tool_call';
       toolCallId: string;
@@ -351,6 +467,8 @@ export type AcpSessionUpdatePayload =
       kind: 'read' | 'edit' | 'execute' | 'think' | 'other';
       status: 'pending' | 'in_progress' | 'completed' | 'failed';
       rawInput?: unknown;
+      locations?: Array<{ path: string; line?: number }>;
+      _meta?: Record<string, unknown>;
     }
   | {
       sessionUpdate: 'tool_call_update';
@@ -358,6 +476,7 @@ export type AcpSessionUpdatePayload =
       status: 'in_progress' | 'completed' | 'failed';
       rawOutput?: unknown;
       content?: Array<{ type: 'content'; content: { type: 'text'; text: string } }>;
+      _meta?: Record<string, unknown>;
     };
 
 export interface AcpSessionUpdateNotification {

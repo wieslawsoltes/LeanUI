@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { LeanUIMcpServer } from '@leanui/mcp-server';
 import {
+  ACP_LATEST_PROTOCOL_VERSION,
   ACP_PROTOCOL_VERSION,
   AcpRemoteHttpClient,
   AcpStdioClient,
@@ -645,6 +646,230 @@ test('AgentHarness emits interactive GenUI cards (live_preview, solution_map, pr
     const gJson = await gRes.json();
     assert.equal(gJson.sections.length, 9);
     assert.ok(gJson.markdown.includes('Multi-Project Solution Structure'));
+  } finally {
+    await new Promise((r) => srv.close(() => r()));
+  }
+});
+
+test('ACP Latest (v2) protocol negotiation, session/list, fork, resume, load replay, close, boolean config & usage/cursor updates', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+  const notifications = [];
+  const agent = new LeanUIAcpAgent({
+    mcpServer: mcp,
+    onNotification: (n) => notifications.push(n)
+  });
+
+  // 1. Negotiate ACP v2 Latest
+  const init = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: ACP_LATEST_PROTOCOL_VERSION }
+  });
+  assert.equal(init.result.protocolVersion, 2);
+  assert.deepEqual(init.result.supportedProtocolVersions, [1, 2]);
+  assert.ok(init.result.agentCapabilities.sessionCapabilities.list);
+  assert.ok(init.result.agentCapabilities.sessionCapabilities.fork);
+  assert.ok(init.result.agentCapabilities.sessionCapabilities.resume);
+  assert.ok(init.result.agentCapabilities.sessionCapabilities.close);
+  assert.equal(init.result.agentCapabilities.sessionCapabilities.configOptions.boolean, true);
+  assert.equal(init.result.agentCapabilities.promptCapabilities.image, true);
+
+  // 2. session/new emits available_commands_update + session_info_update & exposes native boolean configOption
+  const created = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'session/new',
+    params: { cwd: '/tmp/leanui-v2-test' }
+  });
+  const sid1 = created.result.sessionId;
+  assert.equal(created.result.protocolVersion, 2);
+  assert.ok(created.result.availableCommands.length >= 10);
+  const boolOpt = created.result.configOptions.find((c) => c.id === 'auto_prove_lean');
+  assert.equal(boolOpt.type, 'boolean');
+  assert.equal(boolOpt.currentValue, false);
+  assert.ok(notifications.some((n) => n.params.update.sessionUpdate === 'available_commands_update'));
+  assert.ok(notifications.some((n) => n.params.update.sessionUpdate === 'session_info_update'));
+
+  // 3. Mutate native boolean configOption with boolean true
+  const setBool = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'session/set_config_option',
+    params: { sessionId: sid1, configId: 'auto_prove_lean', value: true }
+  });
+  assert.equal(setBool.result.value, true);
+  assert.equal(setBool.result.configOptions.find((c) => c.id === 'auto_prove_lean').currentValue, true);
+  // Turn back off so prompt doesn't invoke slow Lean build
+  await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 4,
+    method: 'session/set_config_option',
+    params: { sessionId: sid1, configId: 'auto_prove_lean', value: false }
+  });
+
+  // 4. Multi-block prompt emits usage_update, cursor_update, session_info_update & auto-title
+  const promptRes = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 5,
+    method: 'session/prompt',
+    params: {
+      sessionId: sid1,
+      prompt: [
+        { type: 'text', text: 'Inspect the active solution overview and verify' },
+        { type: 'resource', resource: { uri: 'leanui://solution/overview', text: 'Context check' } }
+      ]
+    }
+  });
+  assert.equal(promptRes.result.stopReason, 'end_turn');
+  assert.equal(promptRes.result.cursor, 1);
+  assert.ok(promptRes.result.usage.used > 0);
+  assert.ok(promptRes.result.usage.size >= 128000);
+  assert.ok(promptRes.result.updates.some((u) => u.params.update.sessionUpdate === 'usage_update'));
+  assert.ok(promptRes.result.updates.some((u) => u.params.update.sessionUpdate === 'cursor_update' && u.params.update.cursor === 1));
+
+  // 5. session/fork clones history & metadata into an independent session
+  const forked = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 6,
+    method: 'session/fork',
+    params: { sessionId: sid1, title: 'Experimental Branch' }
+  });
+  const sid2 = forked.result.sessionId;
+  assert.notEqual(sid2, sid1);
+  assert.equal(forked.result.forkedFrom, sid1);
+  assert.equal(forked.result.title, 'Experimental Branch');
+  assert.equal(forked.result.historyCount, 2);
+
+  // 6. session/list supports cwd filter & pagination
+  const listedPage1 = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 7,
+    method: 'session/list',
+    params: { cwd: '/tmp/leanui-v2-test', limit: 1 }
+  });
+  assert.equal(listedPage1.result.sessions.length, 1);
+  assert.equal(listedPage1.result.nextCursor, '1');
+  const listedPage2 = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 8,
+    method: 'session/list',
+    params: { cwd: '/tmp/leanui-v2-test', limit: 1, cursor: listedPage1.result.nextCursor }
+  });
+  assert.equal(listedPage2.result.sessions.length, 1);
+  assert.equal(listedPage2.result.nextCursor, undefined);
+
+  // 7. session/resume reconnects without replaying message chunks; session/load replays user & agent chunks
+  const resumed = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 9,
+    method: 'session/resume',
+    params: { sessionId: sid2 }
+  });
+  assert.equal(resumed.result.sessionId, sid2);
+  assert.equal(resumed.result.historyCount, 2);
+  assert.ok(!resumed.result.updates.some((u) => u.params.update.sessionUpdate === 'user_message_chunk'));
+
+  const loaded = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 10,
+    method: 'session/load',
+    params: { sessionId: sid1 }
+  });
+  assert.ok(loaded.result.updates.some((u) => u.params.update.sessionUpdate === 'user_message_chunk'));
+  assert.ok(loaded.result.updates.some((u) => u.params.update.sessionUpdate === 'agent_message_chunk'));
+
+  // 8. session/close deletes session cleanly
+  const closed = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 11,
+    method: 'session/close',
+    params: { sessionId: sid2 }
+  });
+  assert.equal(closed.result.closed, true);
+  const missing = await agent.handleRequest({
+    jsonrpc: '2.0',
+    id: 12,
+    method: 'session/resume',
+    params: { sessionId: sid2 }
+  });
+  assert.equal(missing.error.code, -32002);
+});
+
+test('ACP Latest (v2) bidirectional STDIO session/request_permission + Streamable HTTP SSE + /agent/acp-session', async () => {
+  // 1. Bidirectional STDIO permission request & session lifecycle over real subprocess
+  const acpStdioBin = resolve(import.meta.dirname, '../dist/acp-stdio.js');
+  const permPrompts = [];
+  const stdioUpdates = [];
+  const stdioClient = new AcpStdioClient({
+    onUpdate: (u) => stdioUpdates.push(u),
+    onPermissionRequest: async (params) => {
+      permPrompts.push(params);
+      return 'cancelled';
+    }
+  });
+  try {
+    stdioClient.start(process.execPath, [acpStdioBin, '--lean-project', LEAN_PROJECT_DIR], { cwd: process.cwd() });
+    const init = await stdioClient.initialize(ACP_LATEST_PROTOCOL_VERSION);
+    assert.equal(init.protocolVersion, 2);
+    const s1 = await stdioClient.newSession(process.cwd(), [], { permissionMode: 'ask' });
+    await stdioClient.prompt(s1.sessionId, 'Create a new mvvm_app solution named StdioPermDeniedApp');
+    assert.ok(permPrompts.length >= 1, 'STDIO ACP server must send bidirectional session/request_permission when approval=ask');
+    assert.ok(stdioUpdates.some((u) => u.params?.update?.sessionUpdate === 'cursor_update'));
+
+    const forked = await stdioClient.forkSession(s1.sessionId, { title: 'STDIO Fork' });
+    assert.equal(forked.forkedFrom, s1.sessionId);
+    const listed = await stdioClient.listSessions();
+    assert.equal(listed.sessions.length, 2);
+    const closed = await stdioClient.closeSession(forked.sessionId);
+    assert.equal(closed.closed, true);
+  } finally {
+    stdioClient.close();
+  }
+
+  // 2. Remote ACP v2 Streamable HTTP SSE (`Accept: text/event-stream`) + `/agent/acp-session`
+  const srv = startHttpAcpServer(0, { leanProjectDir: LEAN_PROJECT_DIR });
+  await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
+  const port = srv.address().port;
+  const acpUrl = `http://127.0.0.1:${port}/acp`;
+  const agentUrl = `http://127.0.0.1:${port}/agent`;
+
+  try {
+    const streamedUpdates = [];
+    const httpClient = new AcpRemoteHttpClient(acpUrl, {
+      stream: true,
+      callbacks: { onUpdate: (u) => streamedUpdates.push(u) }
+    });
+    const init = await httpClient.initialize({ protocolVersion: ACP_LATEST_PROTOCOL_VERSION });
+    assert.equal(init.protocolVersion, 2);
+    const sess = await httpClient.newSession(process.cwd(), [], { protocolVersion: 2 });
+    const turn = await httpClient.prompt(sess.sessionId, 'Inspect the active solution overview and verify', { stream: true });
+    assert.equal(turn.stopReason, 'end_turn');
+    assert.equal(turn.cursor, 1);
+    assert.ok(streamedUpdates.some((u) => u.params?.update?.sessionUpdate === 'usage_update'));
+    assert.ok(streamedUpdates.some((u) => u.params?.update?.sessionUpdate === 'cursor_update'));
+
+    // Exercise Studio's `/agent/acp-session` lifecycle endpoint
+    const forkResp = await fetch(`${agentUrl}/acp-session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'fork', sessionId: sess.sessionId, title: 'Studio Forked Session' })
+    });
+    assert.equal(forkResp.status, 200);
+    const forkJson = await forkResp.json();
+    assert.equal(forkJson.ok, true);
+    assert.equal(forkJson.result.forkedFrom, sess.sessionId);
+    assert.ok(forkJson.sessions.length >= 2);
+
+    const closeResp = await fetch(`${agentUrl}/acp-session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'close', sessionId: forkJson.result.sessionId })
+    });
+    assert.equal(closeResp.status, 200);
+    const closeJson = await closeResp.json();
+    assert.equal(closeJson.ok, true);
+    assert.equal(closeJson.result.closed, true);
   } finally {
     await new Promise((r) => srv.close(() => r()));
   }
