@@ -109,7 +109,15 @@ export type GenUiCardKind =
   | 'wcag_palette'
   | 'action_checklist'
   | 'diff_summary'
-  | 'interactive_form';
+  | 'interactive_form'
+  | 'guidelines_browser'
+  | 'viewmodel_workbench'
+  | 'fsm_simulator'
+  | 'control_template_showcase'
+  | 'data_explorer'
+  | 'code_inspector'
+  | 'trace_debugger'
+  | 'genui_spec_app';
 
 export interface GenUiCard {
   id: string;

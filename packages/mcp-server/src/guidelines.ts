@@ -209,6 +209,6 @@ export function buildCompactAgentGuidelinesPrompt(): string {
     '   - `describe_node_kinds` / `search_solution`: inspect exact port IDs & search entire Solution without guessing.',
     '   - `auto_fix_diagnostics`: automatically repair WCAG contrast, missing labels, and broken workflow links.',
     '4. Graph Hygiene: Keep modules <35 nodes, group logical sections, run `apply_layout(mode="grouped")`, and verify errorCount = 0 with `verify_graph` / `verify_solution`.',
-    '5. GenUI Cards: Use `render_genui_card` (live_preview, solution_map, kpi_dashboard, proof_matrix, wcag_palette, action_checklist, diff_summary, interactive_form) to give the user interactive visual feedback directly in Studio chat.'
+    '5. GenUI Cards (16 interactive widgets): Use `render_genui_card` (`live_preview`, `genui_spec_app`, `viewmodel_workbench`, `fsm_simulator`, `control_template_showcase`, `data_explorer`, `code_inspector`, `trace_debugger`, `solution_map`, `kpi_dashboard`, `proof_matrix`, `wcag_palette`, `action_checklist`, `diff_summary`, `interactive_form`, `guidelines_browser`) to render rich live interactive UI directly in Studio chat.'
   ].join('\n');
 }

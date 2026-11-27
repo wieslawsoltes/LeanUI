@@ -736,10 +736,33 @@ test('High-velocity macro MCP tools: guidelines, node catalog, search, DAG refs,
   const refCheck = await mcp.handleRequest({ jsonrpc: '2.0', id: 310, method: 'tools/call', params: { name: 'manage_project_references', arguments: { action: 'validate_dag' } } });
   assert.equal(refCheck.result.structuredContent.dagValid, true);
 
-  // 7. GenUI cards (live_preview, solution_map, proof_matrix, wcag_palette, kpi_dashboard)
-  for (const kind of ['live_preview', 'solution_map', 'proof_matrix', 'wcag_palette', 'kpi_dashboard']) {
-    const gen = await mcp.handleRequest({ jsonrpc: '2.0', id: 311, method: 'tools/call', params: { name: 'render_genui_card', arguments: { kind } } });
-    assert.equal(gen.result.structuredContent.rendered, true);
+  // 7. GenUI cards (all 16 full-IDE widget kinds!)
+  for (const kind of [
+    'live_preview',
+    'genui_spec_app',
+    'viewmodel_workbench',
+    'fsm_simulator',
+    'control_template_showcase',
+    'data_explorer',
+    'code_inspector',
+    'trace_debugger',
+    'solution_map',
+    'proof_matrix',
+    'wcag_palette',
+    'kpi_dashboard',
+    'diff_summary',
+    'action_checklist',
+    'interactive_form',
+    'guidelines_browser'
+  ]) {
+    const gen = await mcp.handleRequest({
+      jsonrpc: '2.0',
+      id: 311,
+      method: 'tools/call',
+      arguments: undefined,
+      params: { name: 'render_genui_card', arguments: { kind, ...(kind === 'diff_summary' ? { basePreset: 'counter' } : {}) } }
+    });
+    assert.equal(gen.result.structuredContent.rendered, true, `Expected GenUI '${kind}' to render`);
     assert.equal(gen.result.structuredContent.genui.kind, kind);
   }
 });

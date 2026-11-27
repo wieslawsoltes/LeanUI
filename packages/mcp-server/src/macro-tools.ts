@@ -1,12 +1,23 @@
 import {
+  DATA_PROVIDER_META,
+  PRESETS,
+  advanceStateMachine,
+  analyzeSolutionArchitecture,
+  addWorkflowLink,
+  applyActionToState,
   applyLayoutMode,
   cloneGraph,
+  clonePreset,
+  computeInitialStateMap,
   computeWcagContrastX10,
   createDefaultNode,
   createFolderInProject,
   createModuleFromTemplate,
   deleteFolderInProject,
+  diffSpecGraphs,
+  evaluateFullEnv,
   extractModuleExports,
+  fetchDataSourceRows,
   findModuleInSolution,
   findProjectInSolution,
   formatContrastRatio,
@@ -17,12 +28,10 @@ import {
   getProjectFolders,
   isPortCompatible,
   moveModuleToFolder,
-  sanitizeIdent,
-  advanceStateMachine,
-  analyzeSolutionArchitecture,
-  addWorkflowLink,
   removeWorkflowLink,
+  sanitizeIdent,
   uid,
+  type ControlTemplateNode,
   type DataQueryNode,
   type DataSourceNode,
   type DataSourceProvider,
@@ -37,16 +46,17 @@ import {
   type ModuleKind,
   type ModuleRefNode,
   type NodeKind,
+  type PresetKey,
   type ProofRuleKind,
   type ProofRuleNode,
+  type RuntimeRecord,
   type SpecGraph,
   type StateMachineNode,
   type StateMachineTransition,
   type StyleTokenNode,
-  type ValidatorNode,
   type WorkflowLinkKind
 } from '@leanui/core';
-import { generateLeanSpec, generateStandaloneHtml } from '@leanui/codegen';
+import { generateLeanSpec, generateReactTsx, generateStandaloneHtml } from '@leanui/codegen';
 import { verifyLeanCode } from '@leanui/lean-server';
 import { verifyGraph, verifySolution } from '@leanui/verifier';
 import {
@@ -378,7 +388,7 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'render_genui_card',
     description:
-      'Render a rich interactive GenUI widget card directly inside the LeanUI Studio Agent Chat stream (live_preview, solution_map, kpi_dashboard, proof_matrix, wcag_palette, action_checklist, diff_summary, or interactive_form). Automatically hydrates live data from the active Solution when fields are omitted.',
+      'Render any of the 16 interactive GenUI widgets inside LeanUI Studio Agent Chat — reusing LeanUI native live UI renderer, ViewModel engine, FSM stepper, ControlTemplates, Data Explorer, Proof Matrix, Syntax-Highlighted Code Inspector, Trace Debugger, Spec Diff, WCAG Palette, Interactive Form, Guidelines Browser, or an ephemeral verified GenUI Spec App.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -392,18 +402,31 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
             'wcag_palette',
             'action_checklist',
             'diff_summary',
-            'interactive_form'
+            'interactive_form',
+            'guidelines_browser',
+            'viewmodel_workbench',
+            'fsm_simulator',
+            'control_template_showcase',
+            'data_explorer',
+            'code_inspector',
+            'trace_debugger',
+            'genui_spec_app'
           ],
-          description: 'Interactive GenUI card widget type'
+          description: 'Interactive GenUI card widget type (16 full-IDE widget kinds)'
         },
         title: { type: 'string', description: 'Card title' },
         subtitle: { type: 'string', description: 'Optional subtitle / context caption' },
-        moduleId: { type: 'string', description: 'Optional module ID for live_preview or proof_matrix' },
+        moduleId: { type: 'string', description: 'Optional module ID or name to inspect/preview' },
+        target: { type: 'string', enum: ['lean', 'tsx', 'html'], description: 'Default code tab for code_inspector' },
+        basePreset: { type: 'string', description: 'Optional baseline preset key for diff_summary' },
+        traceActions: { type: 'array', items: { type: 'string' }, description: 'Action names to simulate for trace_debugger' },
+        graph: { type: 'object', description: 'Optional custom SpecGraph JSON for genui_spec_app or live_preview' },
         metrics: { type: 'array', items: { type: 'object' }, description: 'Custom KPI metric tiles for kpi_dashboard' },
         actions: { type: 'array', items: { type: 'object' }, description: 'Interactive action buttons for action_checklist' },
         fields: { type: 'array', items: { type: 'object' }, description: 'Structured form fields for interactive_form' },
         submitPromptTemplate: { type: 'string', description: 'Prompt template for interactive_form submission' },
-        diff: { type: 'object', description: 'Optional diff summary object for diff_summary' }
+        diff: { type: 'object', description: 'Optional diff summary object for diff_summary' },
+        topic: { type: 'string', description: 'Optional topic filter for guidelines_browser' }
       },
       required: ['kind']
     }
@@ -1502,12 +1525,237 @@ export async function handleExtraMcpTool(
       };
 
       if (kind === 'live_preview') {
-        const html = generateStandaloneHtml(targetGraph);
-        baseCard.title = baseCard.title || `Live Preview · ${targetGraph.title}`;
-        baseCard.subtitle = baseCard.subtitle || `${targetGraph.nodes.length} nodes · Interactive reactive runtime`;
+        const previewGraph =
+          args.graph && typeof args.graph === 'object' && Array.isArray((args.graph as SpecGraph).nodes)
+            ? (args.graph as SpecGraph)
+            : targetGraph;
+        const html = generateStandaloneHtml(previewGraph);
+        baseCard.title = baseCard.title || `Live Preview · ${previewGraph.title}`;
+        baseCard.subtitle = baseCard.subtitle || `${previewGraph.nodes.length} nodes · Live interactive LeanUI runtime`;
+        baseCard.moduleId = targetMod?.id ?? ctx.getActiveModuleId();
+        baseCard.moduleName = previewGraph.title;
+        baseCard.graph = cloneGraph(previewGraph);
+        baseCard.html = html;
+      } else if (kind === 'genui_spec_app') {
+        const customGraph =
+          args.graph && typeof args.graph === 'object' && Array.isArray((args.graph as SpecGraph).nodes)
+            ? cloneGraph(args.graph as SpecGraph)
+            : cloneGraph(targetGraph);
+        const verG = verifyGraph(customGraph);
+        const errCnt = verG.diagnostics.filter((d) => d.severity === 'error').length;
+        baseCard.title = baseCard.title || `GenUI Live App · ${customGraph.title}`;
+        baseCard.subtitle =
+          baseCard.subtitle || `${customGraph.nodes.length} nodes · ${errCnt === 0 ? '✓ Verified (0 err)' : `${errCnt} err`} · Native LeanUI SpecGraph`;
+        baseCard.moduleId = targetMod?.id ?? ctx.getActiveModuleId();
+        baseCard.moduleName = customGraph.title;
+        baseCard.graph = customGraph;
+        baseCard.errorCount = errCnt;
+        baseCard.leanCode = generateLeanSpec(customGraph, { importLeanUI: true });
+        baseCard.html = generateStandaloneHtml(customGraph);
+      } else if (kind === 'viewmodel_workbench') {
+        const states = getNodesByKind(targetGraph.nodes, 'state');
+        const computeds = getNodesByKind(targetGraph.nodes, 'computed');
+        const actions = getNodesByKind(targetGraph.nodes, 'action');
+        const invariants = getNodesByKind(targetGraph.nodes, 'invariant');
+        baseCard.title = baseCard.title || `ViewModel Workbench · ${targetGraph.title}`;
+        baseCard.subtitle =
+          baseCard.subtitle || `${states.length} states · ${computeds.length} computed · ${actions.length} actions · ${invariants.length} invariants`;
         baseCard.moduleId = targetMod?.id ?? ctx.getActiveModuleId();
         baseCard.moduleName = targetGraph.title;
-        baseCard.html = html;
+        baseCard.graph = cloneGraph(targetGraph);
+      } else if (kind === 'fsm_simulator') {
+        let fsmGraph = targetGraph;
+        let fsmModId = targetMod?.id ?? ctx.getActiveModuleId();
+        let fsms = getNodesByKind(fsmGraph.nodes, 'state_machine') as StateMachineNode[];
+        if (fsms.length === 0) {
+          for (const entry of getAllModules(sln)) {
+            const foundFsms = getNodesByKind(entry.module.graph.nodes, 'state_machine') as StateMachineNode[];
+            if (foundFsms.length > 0) {
+              fsmGraph = entry.module.graph;
+              fsmModId = entry.module.id;
+              fsms = foundFsms;
+              break;
+            }
+          }
+        }
+        baseCard.title = baseCard.title || `FSM Simulator · ${fsmGraph.title}`;
+        baseCard.subtitle =
+          baseCard.subtitle ||
+          (fsms.length > 0 ? `${fsms.length} state machine(s) · Interactive live stepping` : 'No state_machine nodes in Solution yet');
+        baseCard.moduleId = fsmModId;
+        baseCard.graph = cloneGraph(fsmGraph);
+        baseCard.fsms = fsms.map((f) => ({
+          id: f.id,
+          name: f.name,
+          states: f.states,
+          initialState: f.initialState,
+          terminalStates: f.terminalStates ?? [],
+          transitions: f.transitions ?? []
+        }));
+      } else if (kind === 'control_template_showcase') {
+        let tplGraph = targetGraph;
+        let tplModId = targetMod?.id ?? ctx.getActiveModuleId();
+        let tpls = getNodesByKind(tplGraph.nodes, 'control_template') as ControlTemplateNode[];
+        if (tpls.length === 0) {
+          for (const entry of getAllModules(sln)) {
+            const foundTpls = getNodesByKind(entry.module.graph.nodes, 'control_template') as ControlTemplateNode[];
+            if (foundTpls.length > 0) {
+              tplGraph = entry.module.graph;
+              tplModId = entry.module.id;
+              tpls = foundTpls;
+              break;
+            }
+          }
+        }
+        baseCard.title = baseCard.title || `ControlTemplates · ${tplGraph.title}`;
+        baseCard.subtitle =
+          baseCard.subtitle || `${tpls.length} reusable ControlTemplate(s) · Interactive state triggers`;
+        baseCard.moduleId = tplModId;
+        baseCard.graph = cloneGraph(tplGraph);
+        baseCard.templates = tpls.map((t) => ({
+          id: t.id,
+          name: t.name,
+          targetKind: t.targetKind,
+          rootContainer: t.rootContainer || 'border',
+          propsCount: (t.props ?? []).length,
+          partsCount: (t.parts ?? []).length,
+          triggers: (t.stateTriggers ?? []).map((tr) => tr.state),
+          events: t.events ?? []
+        }));
+      } else if (kind === 'data_explorer') {
+        let dataGraph = targetGraph;
+        let dataModId = targetMod?.id ?? ctx.getActiveModuleId();
+        let sources = getNodesByKind(dataGraph.nodes, 'datasource') as DataSourceNode[];
+        let collections = getNodesByKind(dataGraph.nodes, 'collection');
+        if (sources.length === 0 && collections.length === 0) {
+          for (const entry of getAllModules(sln)) {
+            const s = getNodesByKind(entry.module.graph.nodes, 'datasource') as DataSourceNode[];
+            const c = getNodesByKind(entry.module.graph.nodes, 'collection');
+            if (s.length > 0 || c.length > 0) {
+              dataGraph = entry.module.graph;
+              dataModId = entry.module.id;
+              sources = s;
+              collections = c;
+              break;
+            }
+          }
+        }
+        const tables: Array<{
+          nodeId: string;
+          name: string;
+          kind: string;
+          providerLabel: string;
+          columns: string[];
+          rows: RuntimeRecord[];
+        }> = [];
+        for (const ds of sources) {
+          const rows = (ds.seedRows ?? []).slice(0, 25);
+          const cols =
+            ds.schema?.length > 0
+              ? ds.schema.map((f) => f.name)
+              : rows[0]
+                ? Object.keys(rows[0])
+                : [];
+          tables.push({
+            nodeId: ds.id,
+            name: ds.name,
+            kind: 'datasource',
+            providerLabel: DATA_PROVIDER_META[ds.provider]?.label || ds.provider,
+            columns: cols,
+            rows
+          });
+        }
+        for (const col of collections) {
+          const rows = ((col as { initialRows?: RuntimeRecord[] }).initialRows ?? []).slice(0, 25);
+          const cols =
+            ((col as { schema?: Array<{ name: string }> }).schema ?? []).map((f) => f.name) ||
+            (rows[0] ? Object.keys(rows[0]) : []);
+          tables.push({
+            nodeId: col.id,
+            name: col.name,
+            kind: 'collection',
+            providerLabel: 'Collection State',
+            columns: cols,
+            rows
+          });
+        }
+        baseCard.title = baseCard.title || `Data & Collections · ${dataGraph.title}`;
+        baseCard.subtitle = baseCard.subtitle || `${tables.length} data table(s) · Filter & inspect live rows`;
+        baseCard.moduleId = dataModId;
+        baseCard.tables = tables;
+      } else if (kind === 'code_inspector') {
+        const lean = generateLeanSpec(targetGraph, { importLeanUI: true });
+        const tsx = generateReactTsx(targetGraph);
+        const html = generateStandaloneHtml(targetGraph);
+        baseCard.title = baseCard.title || `Verified Code · ${targetGraph.title}`;
+        baseCard.subtitle =
+          baseCard.subtitle ||
+          `Lean 4 (${lean.split('\n').length}L) · React TSX (${tsx.split('\n').length}L) · HTML (${html.split('\n').length}L)`;
+        baseCard.moduleId = targetMod?.id ?? ctx.getActiveModuleId();
+        baseCard.defaultTarget = typeof args.target === 'string' ? args.target : 'lean';
+        baseCard.files = { lean, tsx, html };
+      } else if (kind === 'trace_debugger') {
+        const actionNodes = getNodesByKind(targetGraph.nodes, 'action');
+        const requested =
+          Array.isArray(args.traceActions) && args.traceActions.length > 0
+            ? args.traceActions.map(String)
+            : actionNodes.slice(0, 4).map((a) => a.name);
+        let rtState = cloneGraph(computeInitialStateMap(targetGraph));
+        const invNodes = getNodesByKind(targetGraph.nodes, 'invariant');
+        const evalInvs = (st: typeof rtState) => {
+          const env = evaluateFullEnv(targetGraph, st);
+          return invNodes.map((inv) => ({
+            id: inv.id,
+            name: inv.name,
+            expr: (inv as { expr?: string }).expr || '',
+            holds: Boolean(env[inv.name] ?? true)
+          }));
+        };
+        const frames: Array<{
+          step: number;
+          action: string;
+          state: Record<string, unknown>;
+          changedKeys: string[];
+          invariants: Array<{ id: string; name: string; expr: string; holds: boolean }>;
+          allHold: boolean;
+        }> = [];
+        const initInvs = evalInvs(rtState);
+        frames.push({
+          step: 0,
+          action: 'Initial State',
+          state: cloneGraph(rtState),
+          changedKeys: [],
+          invariants: initInvs,
+          allHold: initInvs.every((i) => i.holds)
+        });
+        for (let i = 0; i < requested.length; i++) {
+          const actName = requested[i];
+          const actNode = actionNodes.find((a) => a.name === actName || a.id === actName);
+          if (!actNode) continue;
+          const prev = rtState;
+          const next = applyActionToState(targetGraph, actNode, prev);
+          const changedKeys = Object.keys(next).filter((k) => JSON.stringify(prev[k]) !== JSON.stringify(next[k]));
+          rtState = next;
+          const invs = evalInvs(rtState);
+          frames.push({
+            step: frames.length,
+            action: actNode.name,
+            state: cloneGraph(rtState),
+            changedKeys,
+            invariants: invs,
+            allHold: invs.every((x) => x.holds)
+          });
+        }
+        baseCard.title = baseCard.title || `Time-Travel Trace · ${targetGraph.title}`;
+        baseCard.subtitle =
+          baseCard.subtitle || `${frames.length} step(s) · ${frames.every((f) => f.allHold) ? '✓ All invariants hold' : '✕ Invariant violation detected'}`;
+        baseCard.moduleId = targetMod?.id ?? ctx.getActiveModuleId();
+        baseCard.frames = frames;
+      } else if (kind === 'guidelines_browser') {
+        const topic = (typeof args.topic === 'string' ? args.topic : 'all') as GuidelineTopic;
+        baseCard.title = baseCard.title || 'LeanUI Architecture & Agentic Guidelines';
+        baseCard.subtitle = baseCard.subtitle || 'Interactive reference — click any topic or MCP tool';
+        baseCard.sections = getGuidelinesForTopic(topic);
       } else if (kind === 'solution_map') {
         baseCard.title = baseCard.title || `Solution Architecture · ${sln.name}`;
         baseCard.subtitle =
@@ -1545,6 +1793,7 @@ export async function handleExtraMcpTool(
         baseCard.title = baseCard.title || `Proof & Invariant Matrix · ${targetGraph.title}`;
         baseCard.subtitle = baseCard.subtitle || `${invariants.length} invariants · ${rules.length} rules · ${theorems.length} Lean theorems`;
         baseCard.moduleId = targetMod?.id ?? ctx.getActiveModuleId();
+        baseCard.leanCode = generateLeanSpec(targetGraph, { importLeanUI: true });
         baseCard.items = [
           ...invariants.map((n) => ({
             nodeId: n.id,
@@ -1588,22 +1837,40 @@ export async function handleExtraMcpTool(
         });
       } else if (kind === 'action_checklist') {
         baseCard.title = baseCard.title || 'Quick Actions';
-        baseCard.actions = Array.isArray(args.actions) && args.actions.length > 0
-          ? args.actions
-          : [
-              { label: 'Organize Solution', prompt: 'Organize my solution folders and verify DAG references', icon: '⊞' },
-              { label: 'Run Lean 4 Proofs', studioAction: 'prove_lean', icon: 'λ' },
-              { label: 'Open App Flow', studioAction: 'open_flow', icon: '⬡' },
-              { label: 'Auto-Fix Diagnostics', prompt: 'Run auto_fix_diagnostics across the entire solution', icon: '✓' }
-            ];
+        baseCard.actions =
+          Array.isArray(args.actions) && args.actions.length > 0
+            ? args.actions
+            : [
+                { label: 'Organize Solution', prompt: 'Organize my solution folders and verify DAG references', icon: '⊞' },
+                { label: 'Run Lean 4 Proofs', studioAction: 'prove_lean', icon: 'λ' },
+                { label: 'Open App Flow', studioAction: 'open_flow', icon: '⬡' },
+                { label: 'Auto-Fix Diagnostics', prompt: 'Run auto_fix_diagnostics across the entire solution', icon: '✓' }
+              ];
       } else if (kind === 'diff_summary') {
-        baseCard.title = baseCard.title || `Changes · ${targetGraph.title}`;
-        baseCard.diff = args.diff ?? {
-          added: 0,
-          modified: 0,
-          removed: 0,
-          summary: `${targetGraph.nodes.length} nodes · ${targetGraph.edges.length} edges`
-        };
+        const baseKey = typeof args.basePreset === 'string' && args.basePreset in PRESETS ? (args.basePreset as PresetKey) : null;
+        if (baseKey) {
+          const computedDiff = diffSpecGraphs(clonePreset(baseKey), targetGraph);
+          baseCard.title = baseCard.title || `Spec Diff · ${baseKey} → ${targetGraph.title}`;
+          baseCard.diff = {
+            added: computedDiff.addedNodes.length,
+            modified: computedDiff.modifiedNodes.length,
+            removed: computedDiff.removedNodes.length,
+            addedEdges: computedDiff.addedEdges.length,
+            removedEdges: computedDiff.removedEdges.length,
+            addedNodes: computedDiff.addedNodes.slice(0, 10).map((n) => ({ id: n.id, name: n.name, kind: n.kind })),
+            modifiedNodes: computedDiff.modifiedNodes.slice(0, 10).map((n) => ({ id: n.id, name: n.name, kind: n.kind, fields: n.changedFields })),
+            proofChanges: computedDiff.proofChanges.slice(0, 8),
+            summary: `${computedDiff.baseTitle} → ${computedDiff.headTitle}`
+          };
+        } else {
+          baseCard.title = baseCard.title || `Changes · ${targetGraph.title}`;
+          baseCard.diff = args.diff ?? {
+            added: 0,
+            modified: 0,
+            removed: 0,
+            summary: `${targetGraph.nodes.length} nodes · ${targetGraph.edges.length} edges`
+          };
+        }
       } else if (kind === 'interactive_form') {
         baseCard.title = baseCard.title || 'Configure Specification';
         baseCard.fields = Array.isArray(args.fields) ? args.fields : [];

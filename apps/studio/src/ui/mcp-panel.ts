@@ -328,6 +328,7 @@ const STARTER_CARDS: Array<{ icon: string; title: string; desc: string; prompt: 
 ];
 
 const SLASH_COMMANDS: Array<{ cmd: string; desc: string }> = [
+  { cmd: '/genui', desc: 'Toggle 1-Click GenUI Widget Gallery' },
   { cmd: '/full', desc: 'Full Autonomous + Full Auto' },
   { cmd: '/plan', desc: 'Plan Only (no writes)' },
   { cmd: '/wizard', desc: 'GenUI Interactive Feature Wizard' },
@@ -342,6 +343,21 @@ const SLASH_COMMANDS: Array<{ cmd: string; desc: string }> = [
   { cmd: '/prove', desc: 'Run real Lean 4 proofs' },
   { cmd: '/models', desc: 'Open live Model Picker' },
   { cmd: '/clear', desc: 'Start fresh conversation' }
+];
+
+const GENUI_GALLERY_ITEMS: Array<{ kind: GenUiCardPayload['kind']; icon: string; label: string; extra?: Record<string, unknown> }> = [
+  { kind: 'live_preview', icon: '▶', label: 'Live UI' },
+  { kind: 'viewmodel_workbench', icon: 'ƒ', label: 'ViewModel' },
+  { kind: 'fsm_simulator', icon: '⇄', label: 'FSM' },
+  { kind: 'proof_matrix', icon: 'λ', label: 'Proofs' },
+  { kind: 'code_inspector', icon: '</>', label: 'Code' },
+  { kind: 'trace_debugger', icon: '⌖', label: 'Trace' },
+  { kind: 'control_template_showcase', icon: '❖', label: 'Templates' },
+  { kind: 'data_explorer', icon: '⛁', label: 'Data' },
+  { kind: 'solution_map', icon: '⊞', label: 'Solution Map' },
+  { kind: 'wcag_palette', icon: '◐', label: 'WCAG' },
+  { kind: 'diff_summary', icon: 'Δ', label: 'Diff', extra: { basePreset: 'counter' } },
+  { kind: 'genui_spec_app', icon: '✦', label: 'GenUI App' }
 ];
 
 const PROVIDER_SHORT_PILLS: Array<{ id: string; short: string }> = [
@@ -606,6 +622,7 @@ export function initMcpPanel(
           </span>
         </div>
         <div class="aiw-header-right">
+          <button type="button" class="aiw-icon-btn" id="aiwGenUiGalleryBtn" title="Open 1-Click GenUI Interactive Widget Gallery" aria-expanded="false">✦</button>
           <button type="button" class="aiw-icon-btn" id="aiwGuidelinesBtn" title="Open LeanUI Architecture & Graph Guidelines (GenUI)">📖</button>
           <button type="button" class="aiw-icon-btn" id="mcpPushSlnBtn" title="Push Studio Solution to live /mcp & /acp server">↑<span class="aiw-sync-lbl"> Push</span></button>
           <button type="button" class="aiw-icon-btn" id="mcpPullSlnBtn" title="Pull Solution changes from /mcp & /acp into Studio">↓<span class="aiw-sync-lbl"> Pull</span></button>
@@ -616,6 +633,20 @@ export function initMcpPanel(
 
       <!-- TAB 1: STREAMLINED CHAT-FIRST AGENT HARNESS -->
       <section class="aiw-pane" id="agentTabPane" data-pane="agent">
+        <!-- 1-Click GenUI Widget Gallery Bar (toggled via ✦ button or /genui) -->
+        <div class="genui-gallery-bar" id="aiwGenUiGallery" hidden>
+          <div class="genui-gallery-hdr">
+            <span>✦ Live GenUI Widgets (Active Module &amp; Solution)</span>
+            <button type="button" class="aiw-icon-btn" id="aiwCloseGenUiGalleryBtn" style="height:18px" aria-label="Close GenUI gallery">✕</button>
+          </div>
+          <div class="genui-gallery-chips">
+            ${GENUI_GALLERY_ITEMS.map(
+              (item, idx) =>
+                `<button type="button" class="genui-action-chip" data-gallery-idx="${idx}"><span>${item.icon}</span><span>${escapeHtml(item.label)}</span></button>`
+            ).join('')}
+          </div>
+        </div>
+
         <div class="aiw-feed scroller" id="agentFeed" aria-live="polite"></div>
 
         <!-- Interactive Permission Gate Sheet -->
@@ -1466,10 +1497,67 @@ export function initMcpPanel(
     persistCurrentPrefs();
   });
 
-  // Slash command & @Mention helper bar + Instant Guidelines GenUI card
+  // Slash command & @Mention helper bar + Instant Guidelines & GenUI Gallery
   const attachDiagBtn = host.querySelector<HTMLButtonElement>('#aiwAttachDiagBtn')!;
   const attachGraphBtn = host.querySelector<HTMLButtonElement>('#aiwAttachGraphBtn')!;
   const guidelinesBtn = host.querySelector<HTMLButtonElement>('#aiwGuidelinesBtn')!;
+  const genUiGalleryBtn = host.querySelector<HTMLButtonElement>('#aiwGenUiGalleryBtn')!;
+  const genUiGalleryEl = host.querySelector<HTMLElement>('#aiwGenUiGallery')!;
+  const closeGenUiGalleryBtn = host.querySelector<HTMLButtonElement>('#aiwCloseGenUiGalleryBtn')!;
+
+  const setGenUiGalleryOpen = (open: boolean) => {
+    genUiGalleryEl.hidden = !open;
+    genUiGalleryBtn.classList.toggle('active', open);
+    genUiGalleryBtn.setAttribute('aria-expanded', String(open));
+  };
+  genUiGalleryBtn.addEventListener('click', () => {
+    activateTab('agent');
+    setGenUiGalleryOpen(genUiGalleryEl.hidden);
+  });
+  closeGenUiGalleryBtn.addEventListener('click', () => setGenUiGalleryOpen(false));
+
+  const makeGenUiHost = () => ({
+    state,
+    callbacks,
+    sendPrompt: (p: string) => void runAgent(p),
+    openMcpTool: (toolName: string) => {
+      activateTab('mcp');
+      selectMcpTool(toolName, true);
+    }
+  });
+
+  const mountInstantGenUiCard = async (kind: GenUiCardPayload['kind'], extraArgs: Record<string, unknown> = {}) => {
+    activateTab('agent');
+    if (!hasConversation) {
+      feedEl.innerHTML = '';
+      hasConversation = true;
+    }
+    try {
+      await pushSolutionToServer(true);
+      const res = (await callLocalMcp('tools/call', {
+        name: 'render_genui_card',
+        arguments: { kind, moduleId: state.activeModuleId || undefined, ...extraArgs }
+      })) as { result?: { structuredContent?: { genui?: GenUiCardPayload } } };
+      const card = res?.result?.structuredContent?.genui;
+      if (!card) throw new Error('Server did not return a GenUI card payload');
+      const turnEl = document.createElement('div');
+      turnEl.className = 'aiw-turn';
+      turnEl.appendChild(renderGenUiCardElement(card, makeGenUiHost()));
+      feedEl.appendChild(turnEl);
+      feedEl.scrollTop = feedEl.scrollHeight;
+    } catch (err) {
+      showToast(`GenUI widget failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  genUiGalleryEl.querySelectorAll<HTMLButtonElement>('[data-gallery-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = GENUI_GALLERY_ITEMS[Number(btn.dataset.galleryIdx ?? -1)];
+      if (!item) return;
+      setGenUiGalleryOpen(false);
+      void mountInstantGenUiCard(item.kind, item.extra ?? {});
+    });
+  });
 
   attachDiagBtn.addEventListener('click', () => {
     attachDiagnostics = !attachDiagnostics;
@@ -1505,14 +1593,7 @@ export function initMcpPanel(
           subtitle: 'Interactive reference — click any topic or MCP tool below',
           sections: data.sections
         },
-        {
-          callbacks,
-          sendPrompt: (p) => void runAgent(p),
-          openMcpTool: (toolName) => {
-            activateTab('mcp');
-            selectMcpTool(toolName, true);
-          }
-        }
+        makeGenUiHost()
       );
       turnEl.appendChild(cardEl);
       feedEl.appendChild(turnEl);
@@ -1532,7 +1613,9 @@ export function initMcpPanel(
     slashBar.hidden = true;
     promptInput.value = '';
     autoResizeComposer();
-    if (cmd === '/full') {
+    if (cmd === '/genui') {
+      setGenUiGalleryOpen(true);
+    } else if (cmd === '/full') {
       activeMode = 'full';
       activeApproval = 'full_auto';
       modeSelect.value = 'full';
@@ -1602,17 +1685,23 @@ export function initMcpPanel(
       }
     }
 
-    // @Mention autocomplete for active Solution modules & projects
+    // @Mention autocomplete for active Solution modules & projects (screens & active module prioritized!)
     const mentionMatch = raw.match(/(?:^|\s)@([A-Za-z0-9_-]*)$/);
     if (mentionMatch) {
       const mq = mentionMatch[1].toLowerCase();
-      const allMods = getAllModules(state.solution);
+      const allMods = getAllModules(state.solution).sort((a, b) => {
+        if (a.module.id === state.activeModuleId) return -1;
+        if (b.module.id === state.activeModuleId) return 1;
+        if (a.module.kind === 'screen' && b.module.kind !== 'screen') return -1;
+        if (b.module.kind === 'screen' && a.module.kind !== 'screen') return 1;
+        return a.module.name.localeCompare(b.module.name);
+      });
       const candidates = [
-        ...state.solution.projects.map((p) => ({ label: p.name, sub: 'project' })),
-        ...allMods.map((m) => ({ label: m.module.name, sub: `${m.project.name}/${m.module.folder}` }))
+        ...allMods.map((m) => ({ label: m.module.name, sub: `${m.project.name}/${m.module.folder}` })),
+        ...state.solution.projects.map((p) => ({ label: p.name, sub: 'project' }))
       ]
         .filter((c) => c.label.toLowerCase().includes(mq))
-        .slice(0, 8);
+        .slice(0, 12);
       if (candidates.length) {
         slashBar.hidden = false;
         slashBar.innerHTML = candidates
@@ -2469,14 +2558,7 @@ export function initMcpPanel(
             messageBuf += evt.text;
             proseEl.innerHTML = renderSimpleMarkdown(messageBuf);
           } else if (evt.type === 'genui' && evt.card) {
-            const genEl = renderGenUiCardElement(evt.card, {
-              callbacks,
-              sendPrompt: (p) => void runAgent(p),
-              openMcpTool: (toolName) => {
-                activateTab('mcp');
-                selectMcpTool(toolName, true);
-              }
-            });
+            const genEl = renderGenUiCardElement(evt.card, makeGenUiHost());
             genuiSlot.appendChild(genEl);
           } else if (evt.type === 'error') {
             cardEl.classList.add('is-error');

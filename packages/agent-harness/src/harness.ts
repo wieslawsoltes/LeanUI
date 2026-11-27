@@ -620,14 +620,39 @@ export class AgentHarnessEngine {
       callbacks.onEvent?.({ type: 'plan', steps: [...plan] });
     }
 
-    // Emit rich interactive GenUI cards automatically based on the workflow performed!
+    // Emit rich interactive GenUI cards automatically covering 100% of IDE features!
     if (!callbacks.signal?.aborted && !wantsWizard) {
-      if (wantsAddView || wantsPreview || wantsAddTemplate) {
+      const wantsFsm = /\b(fsm|state\s*machine|transition)\b/.test(low);
+      const wantsData = /\b(data\s*source|data\s*query|sql|access|table|collection|rows)\b/.test(low);
+      const wantsCode = /\b(code|lean\s*code|tsx|react|html\s*code|export)\b/.test(low);
+      const wantsGenUiApp = /\b(genui|micro[\s-]*app|interactive\s+widget)\b/.test(low);
+
+      if (wantsGenUiApp) {
+        await this.emitGenUiCard('genui_spec_app', {}, callbacks);
+      } else if (wantsAddView || wantsPreview) {
         await this.emitGenUiCard('live_preview', {}, callbacks);
+      }
+      if (wantsAddVm) {
+        await this.emitGenUiCard('viewmodel_workbench', {}, callbacks);
+      }
+      if (wantsFsm) {
+        await this.emitGenUiCard('fsm_simulator', {}, callbacks);
+      }
+      if (wantsAddTemplate) {
+        await this.emitGenUiCard('control_template_showcase', {}, callbacks);
+      }
+      if (wantsData) {
+        await this.emitGenUiCard('data_explorer', {}, callbacks);
+      }
+      if (wantsDebug) {
+        await this.emitGenUiCard('trace_debugger', {}, callbacks);
+      }
+      if (wantsCode) {
+        await this.emitGenUiCard('code_inspector', {}, callbacks);
       }
       if (wantsNewSln || wantsAddProj || wantsOrganize) {
         await this.emitGenUiCard('solution_map', {}, callbacks);
-      } else {
+      } else if (!wantsGenUiApp) {
         await this.emitGenUiCard('kpi_dashboard', {}, callbacks);
       }
       if (wantsAddProof || wantsProveLean) {
@@ -642,9 +667,9 @@ export class AgentHarnessEngine {
           title: 'Next Steps',
           actions: [
             { label: 'Live Preview', prompt: 'Show live preview of the active module', icon: '▶' },
-            { label: 'Organize Solution', prompt: 'Organize my solution folders and auto-layout modules', icon: '⊞' },
-            { label: 'Prove in Lean 4', studioAction: 'prove_lean', icon: 'λ' },
-            { label: 'Open App Flow', studioAction: 'open_flow', icon: '⬡' }
+            { label: 'ViewModel Lab', prompt: 'Inspect viewmodel workbench for the active module', icon: 'ƒ' },
+            { label: 'Inspect Code', prompt: 'Show generated Lean 4, React TSX and HTML code', icon: 'λ' },
+            { label: 'Trace Debugger', prompt: 'Run debugger trace simulation on active module', icon: '⌖' }
           ]
         },
         callbacks
