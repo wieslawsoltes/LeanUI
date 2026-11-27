@@ -17,7 +17,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 41, 'Should expose all 41 full-IDE MCP tools');
+  assert.equal(toolsRes.result.tools.length, 54, 'Should expose all 54 full-IDE & macro MCP tools');
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'scaffold_solution'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'analyze_solution_architecture'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'prove_lean'));
@@ -41,9 +41,23 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_lean_proof_nodes'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'run_debugger_session'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'list_ide_capabilities'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'get_architecture_guidelines'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'describe_node_kinds'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'search_solution'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_project_references'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'organize_solution'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'build_viewmodel'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'build_view_ui'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'build_proof_suite'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_data_nodes'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_state_machine'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_module_contracts'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'auto_fix_diagnostics'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'render_genui_card'));
 
   const resList = await mcp.handleRequest({ jsonrpc: '2.0', id: 4, method: 'resources/list' });
-  assert.equal(resList.result.resources.length, 6, 'Should expose 6 MCP resources');
+  assert.equal(resList.result.resources.length, 7, 'Should expose 7 MCP resources including guidelines');
+  assert.ok(resList.result.resources.some((r) => r.uri === 'leanui://guidelines'));
   assert.ok(resList.result.resources.some((r) => r.uri === 'leanui://node-kinds'));
   assert.ok(resList.result.resources.some((r) => r.uri === 'leanui://solution/active'));
   assert.ok(resList.result.resources.some((r) => r.uri === 'leanui://solution/architecture'));
@@ -77,9 +91,11 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.equal(queryRes.result.structuredContent.sources[1].fkViolations.length, 0);
 
   const promptsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 6, method: 'prompts/list' });
-  assert.equal(promptsRes.result.prompts.length, 4, 'Should expose 4 MCP prompts');
+  assert.equal(promptsRes.result.prompts.length, 6, 'Should expose 6 MCP prompts');
   assert.ok(promptsRes.result.prompts.some((p) => p.name === 'design_verified_ui'));
   assert.ok(promptsRes.result.prompts.some((p) => p.name === 'build_full_solution_app'));
+  assert.ok(promptsRes.result.prompts.some((p) => p.name === 'organize_and_audit_solution'));
+  assert.ok(promptsRes.result.prompts.some((p) => p.name === 'build_mvvm_feature'));
 });
 
 test('MCP end-to-end graph construction, wiring, grouped layout, WCAG check, static verify & REAL Lean 4 proof', async () => {
@@ -439,7 +455,7 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 41);
+  assert.equal(caps.result.structuredContent.toolCount, 54);
   assert.equal(caps.result.structuredContent.nodeKindCount, 67);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module
@@ -601,4 +617,129 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     params: { name: 'set_active_solution', arguments: { solution: activeSln.result.structuredContent.solution } }
   });
   assert.equal(setRes.result.structuredContent.updated, true);
+});
+
+test('High-velocity macro MCP tools: guidelines, node catalog, search, DAG refs, organize_solution, build_viewmodel, build_view_ui, build_proof_suite, auto_fix & GenUI cards', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+
+  // 1. Guidelines & node catalog
+  const gRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 301, method: 'tools/call', params: { name: 'get_architecture_guidelines', arguments: { topic: 'all' } } });
+  assert.equal(gRes.result.structuredContent.sectionCount, 9);
+  assert.ok(gRes.result.structuredContent.markdown.includes('Multi-Project Solution Structure'));
+
+  const descRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 302, method: 'tools/call', params: { name: 'describe_node_kinds', arguments: { kinds: ['state', 'button', 'stat'] } } });
+  assert.equal(descRes.result.structuredContent.count, 3);
+  assert.ok(descRes.result.structuredContent.nodeKinds[0].outputs.length > 0);
+
+  // 2. build_viewmodel in 1 atomic call
+  const vmRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 303,
+    method: 'tools/call',
+    params: {
+      name: 'build_viewmodel',
+      arguments: {
+        createModule: true,
+        name: 'QuotaStore',
+        states: [
+          { name: 'used', leanType: 'Nat', initValue: '20' },
+          { name: 'limit', leanType: 'Nat', initValue: '100' }
+        ],
+        computeds: [{ name: 'remaining', expr: 'limit - used', leanType: 'Nat' }],
+        actions: [{ name: 'AddUsage', expr: 'used = Math.min(limit, used + 10)' }],
+        invariants: [{ name: 'withinLimit', expr: 'used <= limit' }]
+      }
+    }
+  });
+  assert.equal(vmRes.result.structuredContent.built, true);
+  assert.equal(vmRes.result.structuredContent.createdCount, 5);
+  assert.equal(vmRes.result.structuredContent.errorCount, 0);
+
+  // 3. build_view_ui in 1 atomic call with WCAG style & bindings
+  const viewRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 304,
+    method: 'tools/call',
+    params: {
+      name: 'build_view_ui',
+      arguments: {
+        styleToken: { name: 'BadContrast', bgHex: '#ffffff', fgHex: '#eeeeee' },
+        tree: {
+          kind: 'card',
+          name: 'QuotaCard',
+          children: [
+            { kind: 'stat', name: 'UsedStat', props: { label: 'Used Quota' }, bind: { value: 'used' } },
+            { kind: 'button', name: 'AddUsageBtn', props: { label: '+10 Usage' }, bind: { onClick: 'AddUsage' } }
+          ]
+        }
+      }
+    }
+  });
+  assert.equal(viewRes.result.structuredContent.built, true);
+  assert.equal(viewRes.result.structuredContent.createdNodes.length, 3);
+  assert.ok(viewRes.result.structuredContent.wiredBindings >= 2);
+
+  // 4. auto_fix_diagnostics automatically repairs the intentional low-contrast StyleToken!
+  const fixRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 305,
+    method: 'tools/call',
+    params: { name: 'auto_fix_diagnostics', arguments: { scope: 'graph', fixContrast: true } }
+  });
+  assert.ok(fixRes.result.structuredContent.fixCount >= 1);
+  assert.ok(fixRes.result.structuredContent.afterErrors <= fixRes.result.structuredContent.beforeErrors);
+
+  // 5. build_proof_suite + manage_state_machine + manage_data_nodes + manage_module_contracts
+  const pfRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 306,
+    method: 'tools/call',
+    params: {
+      name: 'build_proof_suite',
+      arguments: {
+        theorems: [{ name: 'quota_nonneg', statement: 'True', tactics: 'trivial' }],
+        proofRules: [{ name: 'add_usage_safe', ruleKind: 'invariant', expr: 'used <= limit' }]
+      }
+    }
+  });
+  assert.equal(pfRes.result.structuredContent.createdCount, 2);
+
+  const fsmRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 307,
+    method: 'tools/call',
+    params: {
+      name: 'manage_state_machine',
+      arguments: {
+        name: 'ApprovalFSM',
+        states: ['Draft', 'Submitted', 'Approved'],
+        initialState: 'Draft',
+        terminalStates: ['Approved'],
+        transitions: [
+          { from: 'Draft', to: 'Submitted', event: 'Submit' },
+          { from: 'Submitted', to: 'Approved', event: 'Approve' }
+        ],
+        simulateEvents: ['Submit', 'Approve']
+      }
+    }
+  });
+  assert.equal(fsmRes.result.structuredContent.created, true);
+  assert.equal(fsmRes.result.structuredContent.simulation[1].to, 'Approved');
+
+  // 6. search_solution & organize_solution & manage_project_references
+  const srch = await mcp.handleRequest({ jsonrpc: '2.0', id: 308, method: 'tools/call', params: { name: 'search_solution', arguments: { query: 'Quota' } } });
+  assert.ok(srch.result.structuredContent.hitCount >= 2);
+
+  const org = await mcp.handleRequest({ jsonrpc: '2.0', id: 309, method: 'tools/call', params: { name: 'organize_solution', arguments: { dryRun: false } } });
+  assert.equal(org.result.structuredContent.dagValid, true);
+
+  const refCheck = await mcp.handleRequest({ jsonrpc: '2.0', id: 310, method: 'tools/call', params: { name: 'manage_project_references', arguments: { action: 'validate_dag' } } });
+  assert.equal(refCheck.result.structuredContent.dagValid, true);
+
+  // 7. GenUI cards (live_preview, solution_map, proof_matrix, wcag_palette, kpi_dashboard)
+  for (const kind of ['live_preview', 'solution_map', 'proof_matrix', 'wcag_palette', 'kpi_dashboard']) {
+    const gen = await mcp.handleRequest({ jsonrpc: '2.0', id: 311, method: 'tools/call', params: { name: 'render_genui_card', arguments: { kind } } });
+    assert.equal(gen.result.structuredContent.rendered, true);
+    assert.equal(gen.result.structuredContent.genui.kind, kind);
+  }
 });

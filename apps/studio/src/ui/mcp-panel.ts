@@ -1,6 +1,7 @@
-import { escapeHtml, type LeanUISolution, type SpecGraph } from '@leanui/core';
+import { escapeHtml, getAllModules, type LeanUISolution, type SpecGraph } from '@leanui/core';
 import { syncActiveModuleToSolution, toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { showToast } from './dom.js';
+import { renderGenUiCardElement, type GenUiCardPayload } from './genui-renderer.js';
 
 interface McpInfoResponse {
   name: string;
@@ -134,13 +135,14 @@ type HarnessStreamEvent =
   | { type: 'tool_result'; call: AgentToolCallRecord }
   | { type: 'permission_request'; requestId: string; toolName: string; args: Record<string, unknown>; reason: string }
   | { type: 'message_delta'; text: string }
+  | { type: 'genui'; card: GenUiCardPayload }
   | { type: 'workspace_synced'; solutionName: string; activeGraphTitle: string; moduleCount: number; errorCount: number }
   | { type: 'completed'; stopReason: string; summary: string; toolCalls: AgentToolCallRecord[] }
   | { type: 'error'; message: string };
 
-type ToolCategory = 'All' | 'Solution' | 'Graph' | 'Templates' | 'Design' | 'Proofs' | 'Debug' | 'Data' | 'Build';
+type ToolCategory = 'All' | 'Macro' | 'Solution' | 'Graph' | 'Templates' | 'Design' | 'Proofs' | 'Debug' | 'Data' | 'Build';
 
-const TOOL_CATEGORIES: ToolCategory[] = ['All', 'Solution', 'Graph', 'Templates', 'Design', 'Proofs', 'Debug', 'Data', 'Build'];
+const TOOL_CATEGORIES: ToolCategory[] = ['All', 'Macro', 'Solution', 'Graph', 'Templates', 'Design', 'Proofs', 'Debug', 'Data', 'Build'];
 
 const READ_ONLY_MCP_TOOLS = new Set([
   'list_presets',
@@ -212,7 +214,10 @@ function saveSessionSecret(key: string, value: string): void {
 }
 
 function categorizeMcpTool(name: string): Exclude<ToolCategory, 'All'> {
-  if (/(solution|module|workflow|architecture)/.test(name)) return 'Solution';
+  if (/^(build_viewmodel|build_view_ui|build_proof_suite|organize_solution|auto_fix_diagnostics|render_genui_card|get_architecture_guidelines|describe_node_kinds|search_solution)$/.test(name)) {
+    return 'Macro';
+  }
+  if (/(solution|module|workflow|architecture|project_references)/.test(name)) return 'Solution';
   if (/(template)/.test(name)) return 'Templates';
   if (/(design|wcag|style|resource)/.test(name)) return 'Design';
   if (/(prove|proof|verify|lean)/.test(name)) return 'Proofs';
@@ -223,6 +228,47 @@ function categorizeMcpTool(name: string): Exclude<ToolCategory, 'All'> {
 }
 
 const DEFAULT_TOOL_ARGS: Record<string, Record<string, unknown>> = {
+  get_architecture_guidelines: { topic: 'all' },
+  describe_node_kinds: { kinds: ['state', 'computed', 'action', 'button', 'stat'] },
+  search_solution: { query: 'Dashboard', onlyErrors: false },
+  organize_solution: { dryRun: true, autoLayoutModules: false },
+  manage_project_references: { action: 'validate_dag' },
+  auto_fix_diagnostics: { scope: 'solution', dryRun: true },
+  render_genui_card: { kind: 'live_preview' },
+  build_viewmodel: {
+    createModule: true,
+    name: 'MetricsStore',
+    states: [
+      { name: 'active', leanType: 'Nat', initValue: '20' },
+      { name: 'cap', leanType: 'Nat', initValue: '100' }
+    ],
+    computeds: [{ name: 'headroom', expr: 'cap - active', leanType: 'Nat' }],
+    actions: [{ name: 'AddLoad', expr: 'active = Math.min(cap, active + 5)' }],
+    invariants: [{ name: 'bounded', expr: 'active <= cap' }]
+  },
+  build_view_ui: {
+    createModule: false,
+    tree: {
+      kind: 'card',
+      name: 'MetricsCard',
+      children: [
+        { kind: 'stat', name: 'ActiveStat', props: { label: 'Active' }, bind: { value: 'active' } },
+        { kind: 'button', name: 'AddBtn', props: { label: '+5 Load' }, bind: { onClick: 'AddLoad' } }
+      ]
+    }
+  },
+  build_proof_suite: {
+    theorems: [{ name: 'safety_holds', statement: 'True', tactics: 'trivial' }],
+    verifyWithLean: false
+  },
+  manage_data_nodes: { action: 'create_source', name: 'OrdersApi', provider: 'rest', endpoint: 'https://api.example.com/orders' },
+  manage_state_machine: {
+    name: 'OrderFSM',
+    states: ['Draft', 'Submitted', 'Approved'],
+    initialState: 'Draft',
+    transitions: [{ from: 'Draft', to: 'Submitted', event: 'Submit' }]
+  },
+  manage_module_contracts: { action: 'list_exports' },
   get_solution_overview: {},
   get_active_solution: {},
   verify_graph: {},
@@ -244,34 +290,54 @@ const DEFAULT_TOOL_ARGS: Record<string, Record<string, unknown>> = {
 
 const STARTER_CARDS: Array<{ icon: string; title: string; desc: string; prompt: string }> = [
   {
-    icon: '⊞',
-    title: 'Scaffold MVVM Solution',
-    desc: 'Multi-project MVVM app + verified ControlTemplate.',
-    prompt: 'Create a new mvvm_app solution named AgentBuiltApp and add a control template'
+    icon: '✦',
+    title: 'Interactive Feature Wizard',
+    desc: 'Open GenUI form to configure View, ViewModel & proofs.',
+    prompt: 'Open the interactive form wizard to configure app'
   },
   {
     icon: '⬡',
-    title: 'Add View + ViewModel',
-    desc: 'Generate wired View & ViewModel modules & verify.',
-    prompt: 'Add a new ViewModel and View module, wire interactive controls, and verify the solution'
+    title: 'Build View + ViewModel',
+    desc: 'Macro-build wired ViewModel, WCAG UI & live preview.',
+    prompt: 'Build a new ViewModel and View dashboard named TelemetryPanel and show live preview'
+  },
+  {
+    icon: '⊞',
+    title: 'Organize Projects & Folders',
+    desc: 'Tidy canonical folders, validate DAG refs & map app.',
+    prompt: 'Organize my solution folders, validate project references, and auto-layout modules'
   },
   {
     icon: 'λ',
-    title: 'Author Lean 4 Theorem',
-    desc: 'Add a formal Lean 4 proof node & check invariants.',
-    prompt: 'Add a Lean 4 theorem proof node to the active module and verify all invariants'
+    title: 'Author Lean 4 Proof Suite',
+    desc: 'Add formal theorems, invariants & interactive matrix.',
+    prompt: 'Add a Lean 4 theorem proof suite to the active module and verify all invariants'
   },
   {
     icon: '✓',
-    title: 'Audit & Verify Solution',
-    desc: 'Inspect architecture, WCAG contrast & diagnostics.',
-    prompt: 'Inspect the active solution overview, run verification, and audit design system contrast'
+    title: 'Auto-Fix & WCAG Audit',
+    desc: 'Repair contrast, labels & show live WCAG palette.',
+    prompt: 'Run auto_fix_diagnostics and audit WCAG contrast across the solution'
+  },
+  {
+    icon: '📖',
+    title: 'Architecture Guidelines',
+    desc: 'View best practices for Solutions, Views, Graphs & Proofs.',
+    prompt: '/guidelines'
   }
 ];
 
 const SLASH_COMMANDS: Array<{ cmd: string; desc: string }> = [
   { cmd: '/full', desc: 'Full Autonomous + Full Auto' },
   { cmd: '/plan', desc: 'Plan Only (no writes)' },
+  { cmd: '/wizard', desc: 'GenUI Interactive Feature Wizard' },
+  { cmd: '/viewmodel', desc: 'Build a wired ViewModel store' },
+  { cmd: '/view', desc: 'Build accessible View UI + Preview' },
+  { cmd: '/proof', desc: 'Author Lean 4 proof suite' },
+  { cmd: '/organize', desc: 'Organize folders & DAG refs' },
+  { cmd: '/fix', desc: 'Auto-fix WCAG & diagnostics' },
+  { cmd: '/preview', desc: 'Render inline GenUI Live Preview' },
+  { cmd: '/guidelines', desc: 'Open Architecture Guidelines card' },
   { cmd: '/verify', desc: 'Verify Solution & invariants' },
   { cmd: '/prove', desc: 'Run real Lean 4 proofs' },
   { cmd: '/models', desc: 'Open live Model Picker' },
@@ -353,42 +419,73 @@ function renderSimpleMarkdown(raw: string): string {
   const formatInline = (s: string) =>
     escapeHtml(s)
       .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>');
 
   const formatProse = (chunk: string) => {
     const lines = chunk.split('\n');
     const out: string[] = [];
-    let inList = false;
+    let inUl = false;
+    let inOl = false;
+    const closeLists = () => {
+      if (inUl) {
+        out.push('</ul>');
+        inUl = false;
+      }
+      if (inOl) {
+        out.push('</ol>');
+        inOl = false;
+      }
+    };
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed) {
-        if (inList) {
-          out.push('</ul>');
-          inList = false;
-        }
+        closeLists();
         continue;
       }
-      if (/^[-*•]\s+/.test(trimmed)) {
-        if (!inList) {
+      if (/^#{1,3}\s+/.test(trimmed)) {
+        closeLists();
+        const lvl = trimmed.startsWith('### ') ? 'h4' : trimmed.startsWith('## ') ? 'h3' : 'h2';
+        out.push(`<${lvl} class="aiw-md-h">${formatInline(trimmed.replace(/^#{1,3}\s+/, ''))}</${lvl}>`);
+      } else if (/^>\s+/.test(trimmed)) {
+        closeLists();
+        out.push(`<blockquote class="aiw-md-quote">${formatInline(trimmed.replace(/^>\s+/, ''))}</blockquote>`);
+      } else if (/^[-*•]\s+/.test(trimmed)) {
+        if (inOl) {
+          out.push('</ol>');
+          inOl = false;
+        }
+        if (!inUl) {
           out.push('<ul>');
-          inList = true;
+          inUl = true;
         }
         out.push(`<li>${formatInline(trimmed.replace(/^[-*•]\s+/, ''))}</li>`);
-      } else {
-        if (inList) {
+      } else if (/^\d+\.\s+/.test(trimmed)) {
+        if (inUl) {
           out.push('</ul>');
-          inList = false;
+          inUl = false;
         }
+        if (!inOl) {
+          out.push('<ol>');
+          inOl = true;
+        }
+        out.push(`<li>${formatInline(trimmed.replace(/^\d+\.\s+/, ''))}</li>`);
+      } else {
+        closeLists();
         out.push(`<p>${formatInline(trimmed)}</p>`);
       }
     }
-    if (inList) out.push('</ul>');
+    closeLists();
     return out.join('');
   };
 
   while ((match = codeRegex.exec(text)) !== null) {
     if (match.index > lastIdx) blocks.push(formatProse(text.slice(lastIdx, match.index)));
-    blocks.push(`<pre><code>${escapeHtml(match[2].trimEnd())}</code></pre>`);
+    const lang = (match[1] || 'code').trim();
+    const codeText = match[2].trimEnd();
+    blocks.push(
+      `<div class="aiw-code-wrap"><div class="aiw-code-hdr"><span>${escapeHtml(lang)}</span><button type="button" class="aiw-code-copy" data-copy-code="1">Copy</button></div><pre><code>${escapeHtml(codeText)}</code></pre></div>`
+    );
     lastIdx = match.index + match[0].length;
   }
   if (lastIdx < text.length) blocks.push(formatProse(text.slice(lastIdx)));
@@ -489,6 +586,9 @@ export function initMcpPanel(
   let pendingPermissionRequestId: string | null = null;
   let activeAcpHttpSessionId: string | null = null;
   let hasConversation = false;
+  let conversationHistory: Array<{ role: 'user' | 'assistant'; text: string }> = [];
+  let attachDiagnostics = false;
+  let attachActiveGraph = false;
 
   host.innerHTML = `
     <div class="aiw-root">
@@ -497,7 +597,7 @@ export function initMcpPanel(
         <div class="aiw-header-left">
           <div class="aiw-tabs" role="tablist" aria-label="Agent Harness, MCP & ACP">
             <button type="button" class="aiw-tab active" data-mcp-tab="agent" role="tab" aria-selected="true">Agent</button>
-            <button type="button" class="aiw-tab" data-mcp-tab="mcp" role="tab" aria-selected="false" id="mcpToolsTabBtn">MCP <span class="aiw-tab-count" id="mcpCountBadge">41</span></button>
+            <button type="button" class="aiw-tab" data-mcp-tab="mcp" role="tab" aria-selected="false" id="mcpToolsTabBtn">MCP <span class="aiw-tab-count" id="mcpCountBadge">54</span></button>
             <button type="button" class="aiw-tab" data-mcp-tab="acp" role="tab" aria-selected="false">ACP <span class="aiw-tab-count" id="acpVerBadge">v1</span></button>
           </div>
           <span class="aiw-status-badge" id="mcpStatusPill" title="Live server connection status">
@@ -506,6 +606,7 @@ export function initMcpPanel(
           </span>
         </div>
         <div class="aiw-header-right">
+          <button type="button" class="aiw-icon-btn" id="aiwGuidelinesBtn" title="Open LeanUI Architecture & Graph Guidelines (GenUI)">📖</button>
           <button type="button" class="aiw-icon-btn" id="mcpPushSlnBtn" title="Push Studio Solution to live /mcp & /acp server">↑<span class="aiw-sync-lbl"> Push</span></button>
           <button type="button" class="aiw-icon-btn" id="mcpPullSlnBtn" title="Pull Solution changes from /mcp & /acp into Studio">↓<span class="aiw-sync-lbl"> Pull</span></button>
           <button type="button" class="aiw-icon-btn" id="aiwConnBtn" title="Connection, API Keys, ACP Endpoint & Proof Toggles" aria-expanded="false">⚙</button>
@@ -530,7 +631,7 @@ export function initMcpPanel(
           </div>
         </div>
 
-        <!-- Slash Commands Quick Bar (appears when typing / in composer) -->
+        <!-- Slash Commands & @Mention Quick Bar -->
         <div class="aiw-slash-bar" id="aiwSlashBar" hidden></div>
 
         <!-- Slim Connection & Auth Drawer -->
@@ -584,14 +685,18 @@ export function initMcpPanel(
                   ).join('')}
                 </select>
               </div>
-              <span class="aiw-context-pill" id="aiwContextPill" title="Active Studio Solution context">⊞ ${escapeHtml(state.solution.name)}</span>
+              <div style="display:flex;align-items:center;gap:3px;min-inline-size:0">
+                <button type="button" class="aiw-ctx-toggle" id="aiwAttachDiagBtn" title="Attach active verification diagnostics to next turn">+Diag</button>
+                <button type="button" class="aiw-ctx-toggle" id="aiwAttachGraphBtn" title="Attach active module node summary to next turn">+Graph</button>
+                <span class="aiw-context-pill" id="aiwContextPill" title="Active Studio Solution context">⊞ ${escapeHtml(state.solution.name)}</span>
+              </div>
             </div>
 
             <label for="agentPromptInput" class="aiw-sr-only">Message coding agent</label>
             <textarea
               id="agentPromptInput"
               class="aiw-composer-input"
-              placeholder="Ask anything or type / for commands… (Enter to send)"
+              placeholder="Ask anything, / commands, or @module… (Enter to send)"
             ></textarea>
 
             <div class="aiw-composer-bar">
@@ -642,13 +747,13 @@ export function initMcpPanel(
         </div>
       </section>
 
-      <!-- TAB 2: 41-TOOL MCP EXPLORER & AUTO-FORM / JSON WORKBENCH -->
+      <!-- TAB 2: 54-TOOL MCP EXPLORER & AUTO-FORM / JSON WORKBENCH -->
       <section class="aiw-pane" id="mcpTabPane" data-pane="mcp" hidden>
         <div class="aiw-mcp-wrap">
           <div class="aiw-mcp-toolbar">
             <div class="aiw-mcp-search-row">
               <label for="mcpToolFilter" class="aiw-sr-only">Search MCP tools</label>
-              <input id="mcpToolFilter" class="input-ctrl mono" placeholder="Search 41 MCP tools…" />
+              <input id="mcpToolFilter" class="input-ctrl mono" placeholder="Search 54 MCP tools…" />
             </div>
             <div class="aiw-cat-strip" id="mcpCatStrip" role="group" aria-label="Filter MCP tools by category"></div>
             <div class="aiw-mcp-narrow-picker">
@@ -672,7 +777,7 @@ export function initMcpPanel(
                   <button type="button" class="aiw-send-btn" id="mcpRunToolBtn">▶ Run</button>
                 </div>
               </div>
-              <div class="aiw-mcp-detail-desc" id="mcpToolDesc">Select any of the 41 LeanUI MCP tools to configure parameters and invoke live JSON-RPC 2.0.</div>
+              <div class="aiw-mcp-detail-desc" id="mcpToolDesc">Select any of the 54 LeanUI MCP tools to configure parameters and invoke live JSON-RPC 2.0.</div>
 
               <div class="aiw-mcp-form" id="mcpDynamicForm"></div>
 
@@ -723,7 +828,7 @@ export function initMcpPanel(
             </div>
             <div class="aiw-stat-card">
               <span class="aiw-stat-lbl">Bridge</span>
-              <span class="aiw-stat-val" id="acpStatTools">41 MCP</span>
+              <span class="aiw-stat-val" id="acpStatTools">54 MCP</span>
             </div>
           </div>
 
@@ -1361,10 +1466,72 @@ export function initMcpPanel(
     persistCurrentPrefs();
   });
 
-  // Slash command helper bar
+  // Slash command & @Mention helper bar + Instant Guidelines GenUI card
+  const attachDiagBtn = host.querySelector<HTMLButtonElement>('#aiwAttachDiagBtn')!;
+  const attachGraphBtn = host.querySelector<HTMLButtonElement>('#aiwAttachGraphBtn')!;
+  const guidelinesBtn = host.querySelector<HTMLButtonElement>('#aiwGuidelinesBtn')!;
+
+  attachDiagBtn.addEventListener('click', () => {
+    attachDiagnostics = !attachDiagnostics;
+    attachDiagBtn.classList.toggle('active', attachDiagnostics);
+  });
+  attachGraphBtn.addEventListener('click', () => {
+    attachActiveGraph = !attachActiveGraph;
+    attachGraphBtn.classList.toggle('active', attachActiveGraph);
+  });
+
+  const smartScrollFeed = () => {
+    const distFromBottom = feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight;
+    if (distFromBottom < 140) feedEl.scrollTop = feedEl.scrollHeight;
+  };
+
+  const openGuidelinesCard = async () => {
+    activateTab('agent');
+    if (!hasConversation) {
+      feedEl.innerHTML = '';
+      hasConversation = true;
+    }
+    try {
+      const resp = await fetch('/agent/guidelines?topic=all');
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = (await resp.json()) as { sections: GenUiCardPayload['sections'] };
+      const turnEl = document.createElement('div');
+      turnEl.className = 'aiw-turn';
+      const cardEl = renderGenUiCardElement(
+        {
+          id: `guide_${Date.now()}`,
+          kind: 'guidelines_browser',
+          title: 'LeanUI Architecture & Agentic Guidelines',
+          subtitle: 'Interactive reference — click any topic or MCP tool below',
+          sections: data.sections
+        },
+        {
+          callbacks,
+          sendPrompt: (p) => void runAgent(p),
+          openMcpTool: (toolName) => {
+            activateTab('mcp');
+            selectMcpTool(toolName, true);
+          }
+        }
+      );
+      turnEl.appendChild(cardEl);
+      feedEl.appendChild(turnEl);
+      feedEl.scrollTop = feedEl.scrollHeight;
+    } catch (err) {
+      showToast(`Could not load guidelines: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+  guidelinesBtn.addEventListener('click', () => void openGuidelinesCard());
+
+  const autoResizeComposer = () => {
+    promptInput.style.height = 'auto';
+    promptInput.style.height = `${Math.min(132, Math.max(38, promptInput.scrollHeight))}px`;
+  };
+
   const applySlashCommand = (cmd: string) => {
     slashBar.hidden = true;
     promptInput.value = '';
+    autoResizeComposer();
     if (cmd === '/full') {
       activeMode = 'full';
       activeApproval = 'full_auto';
@@ -1379,19 +1546,34 @@ export function initMcpPanel(
       permSelect.value = 'plan_only';
       persistCurrentPrefs();
       showToast('Switched to Plan Only mode');
+    } else if (cmd === '/guidelines') {
+      void openGuidelinesCard();
+    } else if (cmd === '/wizard') {
+      void runAgent('Open the interactive form wizard to configure app');
+    } else if (cmd === '/viewmodel') {
+      void runAgent('Build a new ViewModel store with bounded state, computed values, actions, and invariants');
+    } else if (cmd === '/view') {
+      void runAgent('Build an accessible View dashboard screen with WCAG style and show live preview');
+    } else if (cmd === '/proof') {
+      void runAgent('Add a Lean 4 theorem proof suite to the active module and verify all invariants');
+    } else if (cmd === '/organize') {
+      void runAgent('Organize my solution folders, validate project references, and auto-layout modules');
+    } else if (cmd === '/fix') {
+      void runAgent('Run auto_fix_diagnostics and audit WCAG contrast across the solution');
+    } else if (cmd === '/preview') {
+      void runAgent('Show live preview of the active module');
     } else if (cmd === '/verify') {
-      promptInput.value = 'Inspect the active solution overview, run verification, and audit design system contrast';
-      void runAgent();
+      void runAgent('Inspect the active solution overview, run verification, and audit design system contrast');
     } else if (cmd === '/prove') {
       autoProve = true;
       autoProveChk.checked = true;
       persistCurrentPrefs();
-      promptInput.value = 'Verify active module and prove all invariants with real Lean 4';
-      void runAgent();
+      void runAgent('Verify active module and prove all invariants with real Lean 4');
     } else if (cmd === '/models') {
       openModelPopover();
     } else if (cmd === '/clear') {
       if (!activeAbortCtrl) {
+        conversationHistory = [];
         renderWelcome();
         showToast('Started a fresh agent thread');
       }
@@ -1399,7 +1581,9 @@ export function initMcpPanel(
   };
 
   promptInput.addEventListener('input', () => {
-    const val = promptInput.value.trim();
+    autoResizeComposer();
+    const raw = promptInput.value;
+    const val = raw.trim();
     if (val.startsWith('/') && !val.includes(' ')) {
       const q = val.toLowerCase();
       const matches = SLASH_COMMANDS.filter((c) => c.cmd.startsWith(q));
@@ -1417,21 +1601,54 @@ export function initMcpPanel(
         return;
       }
     }
+
+    // @Mention autocomplete for active Solution modules & projects
+    const mentionMatch = raw.match(/(?:^|\s)@([A-Za-z0-9_-]*)$/);
+    if (mentionMatch) {
+      const mq = mentionMatch[1].toLowerCase();
+      const allMods = getAllModules(state.solution);
+      const candidates = [
+        ...state.solution.projects.map((p) => ({ label: p.name, sub: 'project' })),
+        ...allMods.map((m) => ({ label: m.module.name, sub: `${m.project.name}/${m.module.folder}` }))
+      ]
+        .filter((c) => c.label.toLowerCase().includes(mq))
+        .slice(0, 8);
+      if (candidates.length) {
+        slashBar.hidden = false;
+        slashBar.innerHTML = candidates
+          .map(
+            (c) =>
+              `<button type="button" class="aiw-slash-item" data-mention="${escapeHtml(c.label)}"><code>@${escapeHtml(c.label)}</code><span>${escapeHtml(c.sub)}</span></button>`
+          )
+          .join('');
+        slashBar.querySelectorAll<HTMLButtonElement>('[data-mention]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const name = b.dataset.mention || '';
+            promptInput.value = promptInput.value.replace(/@[A-Za-z0-9_-]*$/, `@${name} `);
+            slashBar.hidden = true;
+            promptInput.focus();
+            autoResizeComposer();
+          });
+        });
+        return;
+      }
+    }
     slashBar.hidden = true;
   });
 
   // Welcome State (1-click instant run!)
   const renderWelcome = () => {
     hasConversation = false;
+    conversationHistory = [];
     feedEl.innerHTML = `
       <div class="aiw-welcome">
         <div class="aiw-welcome-intro">
           <div class="aiw-welcome-title">
             <span>LeanUI Coding Agent</span>
-            <span class="aiw-mode-chip">41 MCP · ACP v1</span>
+            <span class="aiw-mode-chip">54 MCP · GenUI · ACP v1</span>
           </div>
           <div class="aiw-welcome-sub">
-            Pick a starter action to run immediately, type <code>/</code> for quick commands, or switch live models below.
+            Launch a GenUI workflow below, type <code>/</code> for macro commands, or <code>@</code> to target any module.
           </div>
         </div>
         <div class="aiw-starter-grid">
@@ -1453,8 +1670,12 @@ export function initMcpPanel(
       btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.starterIdx ?? -1);
         if (STARTER_CARDS[idx]) {
-          promptInput.value = STARTER_CARDS[idx].prompt;
-          void runAgent();
+          const p = STARTER_CARDS[idx].prompt;
+          if (p === '/guidelines') {
+            void openGuidelinesCard();
+          } else {
+            void runAgent(p);
+          }
         }
       });
     });
@@ -2036,6 +2257,7 @@ export function initMcpPanel(
           <div class="aiw-disclosure-body" data-role="thought-body" style="font-size:11px;color:var(--text-secondary)"></div>
         </details>
         <div class="aiw-sync-banner" hidden data-role="sync"></div>
+        <div class="aiw-genui-slot" data-role="genui"></div>
         <div class="aiw-prose" data-role="prose"></div>
         <div class="aiw-error-banner" hidden data-role="error"></div>
         <div class="aiw-turn-actions" hidden data-role="actions">
@@ -2059,9 +2281,24 @@ export function initMcpPanel(
     const thoughtDetails = turnEl.querySelector<HTMLDetailsElement>('[data-role="thought"]')!;
     const thoughtBody = turnEl.querySelector<HTMLElement>('[data-role="thought-body"]')!;
     const syncBanner = turnEl.querySelector<HTMLElement>('[data-role="sync"]')!;
+    const genuiSlot = turnEl.querySelector<HTMLElement>('[data-role="genui"]')!;
     const proseEl = turnEl.querySelector<HTMLElement>('[data-role="prose"]')!;
     const errorEl = turnEl.querySelector<HTMLElement>('[data-role="error"]')!;
     const actionsRow = turnEl.querySelector<HTMLElement>('[data-role="actions"]')!;
+
+    // Click delegation for code block Copy buttons inside prose
+    proseEl.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-copy-code]');
+      if (!btn) return;
+      const codeEl = btn.closest('.aiw-code-wrap')?.querySelector('code');
+      if (codeEl?.textContent) {
+        void navigator.clipboard?.writeText(codeEl.textContent);
+        btn.textContent = 'Copied!';
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+        }, 1200);
+      }
+    });
 
     const toolRecords: Array<{
       id: string;
@@ -2075,6 +2312,16 @@ export function initMcpPanel(
     const thoughts: string[] = [];
     let shouldPullSolution = false;
     const t0 = performance.now();
+    const elapsedTimer = window.setInterval(() => {
+      if (runPill.classList.contains('running')) {
+        const secs = ((performance.now() - t0) / 1000).toFixed(1);
+        runPill.innerHTML = `<span class="aiw-pulse-dot"></span><span>${secs}s</span>`;
+      }
+    }, 250);
+    autoResizeComposer();
+
+    // Extract @mentions from prompt
+    const mentionedModules = [...prompt.matchAll(/@([A-Za-z0-9_-]+)/g)].map((m) => m[1]);
 
     actionsRow.querySelector<HTMLButtonElement>('[data-act="copy"]')?.addEventListener('click', () => {
       void navigator.clipboard?.writeText(messageBuf || proseEl.textContent || '');
@@ -2123,7 +2370,13 @@ export function initMcpPanel(
         permissionMode: activeApproval,
         reasoningEffort: activeReasoning,
         autoProveLean: autoProve,
-        mcpEndpointUrl: `${window.location.origin}/mcp`
+        mcpEndpointUrl: `${window.location.origin}/mcp`,
+        history: conversationHistory.slice(-10),
+        contextAttachments: {
+          includeDiagnostics: attachDiagnostics,
+          includeActiveGraph: attachActiveGraph,
+          mentionedModules
+        }
       };
 
       const apiKey = loadSessionSecret(`leanui_key_${provId}`);
@@ -2215,6 +2468,16 @@ export function initMcpPanel(
           } else if (evt.type === 'message_delta' && evt.text) {
             messageBuf += evt.text;
             proseEl.innerHTML = renderSimpleMarkdown(messageBuf);
+          } else if (evt.type === 'genui' && evt.card) {
+            const genEl = renderGenUiCardElement(evt.card, {
+              callbacks,
+              sendPrompt: (p) => void runAgent(p),
+              openMcpTool: (toolName) => {
+                activateTab('mcp');
+                selectMcpTool(toolName, true);
+              }
+            });
+            genuiSlot.appendChild(genEl);
           } else if (evt.type === 'error') {
             cardEl.classList.add('is-error');
             runPill.className = 'aiw-run-pill error';
@@ -2241,8 +2504,14 @@ export function initMcpPanel(
               runPill.innerHTML = `<span>✓ ${toolRecords.length} tools · ${elapsed}ms</span>`;
             }
           }
-          feedEl.scrollTop = feedEl.scrollHeight;
+          smartScrollFeed();
         }
+      }
+
+      if (messageBuf.trim()) {
+        conversationHistory.push({ role: 'user', text: prompt });
+        conversationHistory.push({ role: 'assistant', text: messageBuf.trim() });
+        if (conversationHistory.length > 20) conversationHistory = conversationHistory.slice(-20);
       }
 
       if (shouldPullSolution && autoSync) {
@@ -2271,6 +2540,7 @@ export function initMcpPanel(
         errorEl.textContent = err instanceof Error ? err.message : String(err);
       }
     } finally {
+      window.clearInterval(elapsedTimer);
       runBtn.disabled = false;
       stopBtn.hidden = true;
       permBanner.hidden = true;
@@ -2279,7 +2549,7 @@ export function initMcpPanel(
       activeRunId = null;
       activeAbortCtrl = null;
       refreshContextBadge();
-      feedEl.scrollTop = feedEl.scrollHeight;
+      smartScrollFeed();
     }
   };
 
@@ -2316,7 +2586,7 @@ export function initMcpPanel(
   // =========================================================================
   const probeBackends = async () => {
     let mcpOk = false;
-    let toolCount = 41;
+    let toolCount = 54;
     let acpVer = 1;
     try {
       const [mcpRes, agentRes] = await Promise.all([fetch('/mcp/info'), fetch('/agent/info')]);
@@ -2357,24 +2627,22 @@ export function initMcpPanel(
           detectedList.innerHTML = aInfo.detectedAgents
             .map((a) => {
               const isReady = a.installed && a.authenticated !== false;
-              const statusTxt = !a.installed
-                ? 'not installed'
-                : a.authStatus
-                  ? `${a.version || 'installed'} · ${a.authStatus}`
-                  : a.version || 'installed';
+              const verTxt = a.installed ? a.version || 'installed' : 'not installed';
+              const authTxt = a.installed ? a.authStatus || '' : '';
               const dotClass = !a.installed ? 'off' : isReady ? 'on' : 'warn';
               return `
                 <div class="aiw-agent-card">
                   <div class="aiw-agent-card-info">
                     <div class="aiw-agent-card-top">
-                      <span class="aiw-dot ${dotClass}" title="${escapeHtml(statusTxt)}"></span>
+                      <span class="aiw-dot ${dotClass}" title="${escapeHtml(authTxt || verTxt)}"></span>
                       <span class="aiw-agent-card-name" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</span>
                     </div>
                     <div class="aiw-agent-card-sub">
                       <code>${escapeHtml(a.command)}</code>
                       <span>·</span>
-                      <span class="aiw-agent-card-ver" title="${escapeHtml(statusTxt)}">${escapeHtml(statusTxt)}</span>
+                      <span class="aiw-agent-card-ver" title="${escapeHtml(verTxt)}">${escapeHtml(verTxt)}</span>
                     </div>
+                    ${authTxt ? `<div class="aiw-agent-auth-line ${isReady ? 'ok' : 'warn'}" title="${escapeHtml(authTxt)}">${escapeHtml(authTxt)}</div>` : ''}
                   </div>
                   <div class="aiw-agent-card-acts">
                     <button type="button" class="aiw-icon-btn" data-use-provider="${escapeHtml(a.provider)}">Chat →</button>

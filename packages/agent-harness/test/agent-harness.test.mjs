@@ -117,7 +117,7 @@ test('Token/API-Key Multi-Turn Tool Calling: Gemini API, OpenAI/Codex API & Anth
   const geminiMock = await startMockHttpServer((req, res, body) => {
     geminiCalls++;
     assert.ok(req.url.includes(':generateContent'));
-    assert.ok(body.tools?.[0]?.functionDeclarations?.length === 41, 'Gemini must receive all 41 MCP tools');
+    assert.ok(body.tools?.[0]?.functionDeclarations?.length === 54, 'Gemini must receive all 54 MCP tools');
     res.setHeader('Content-Type', 'application/json');
     if (geminiCalls === 1) {
       res.end(
@@ -153,7 +153,7 @@ test('Token/API-Key Multi-Turn Tool Calling: Gemini API, OpenAI/Codex API & Anth
     openaiCalls++;
     assert.equal(req.url, '/chat/completions');
     assert.equal(req.headers.authorization, 'Bearer test-openai-key');
-    assert.equal(body.tools?.length, 41, 'OpenAI/Codex must receive all 41 MCP tools');
+    assert.equal(body.tools?.length, 54, 'OpenAI/Codex must receive all 54 MCP tools');
     res.setHeader('Content-Type', 'application/json');
     if (openaiCalls === 1) {
       res.end(
@@ -189,7 +189,7 @@ test('Token/API-Key Multi-Turn Tool Calling: Gemini API, OpenAI/Codex API & Anth
     claudeCalls++;
     assert.equal(req.url, '/messages');
     assert.equal(req.headers['x-api-key'], 'test-claude-key');
-    assert.equal(body.tools?.length, 41, 'Claude must receive all 41 MCP tools');
+    assert.equal(body.tools?.length, 54, 'Claude must receive all 54 MCP tools');
     res.setHeader('Content-Type', 'application/json');
     if (claudeCalls === 1) {
       res.end(
@@ -309,12 +309,12 @@ test('ACP v1 Remote HTTP Server + Bearer Auth + AcpRemoteHttpClient + SSE /agent
     const turn = await client.prompt(sess.sessionId, 'Inspect the active solution overview and verify');
     assert.equal(turn.stopReason, 'end_turn');
 
-    // 3. GET /agent/info reports 41 tools, 9 providers, 5 detected local agents
+    // 3. GET /agent/info reports 54 tools, 9 providers, 5 detected local agents
     const infoRes = await fetch(`${agentUrl}/info`);
     assert.equal(infoRes.status, 200);
     const info = await infoRes.json();
     assert.equal(info.acpProtocolVersion, ACP_PROTOCOL_VERSION);
-    assert.equal(info.mcpToolCount, 41);
+    assert.equal(info.mcpToolCount, 54);
     assert.equal(info.providers.length, 9);
     assert.equal(info.detectedAgents.length, 5);
 
@@ -598,5 +598,54 @@ test('Live model discovery (POST /agent/models & fetchProviderModels) works acro
   } finally {
     await mockModelsSrv.close();
     await new Promise((r) => acpSrv.close(() => r()));
+  }
+});
+
+test('AgentHarness emits interactive GenUI cards (live_preview, solution_map, proof_matrix, interactive_form) & serves GET /agent/guidelines', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+  const engine = new AgentHarnessEngine(mcp);
+
+  // 1. Build View + ViewModel emits live_preview + kpi_dashboard + action_checklist GenUI cards
+  const viewEvents = [];
+  const viewRes = await engine.run(
+    'Build a new ViewModel and View dashboard named TelemetryPanel',
+    { provider: 'leanui_builtin', mode: 'full', permissionMode: 'full_auto' },
+    { onEvent: (e) => viewEvents.push(e) }
+  );
+  assert.equal(viewRes.stopReason, 'end_turn');
+  const genuiCards = viewEvents.filter((e) => e.type === 'genui').map((e) => e.card);
+  assert.ok(genuiCards.some((c) => c.kind === 'live_preview' && typeof c.html === 'string' && c.html.includes('<!DOCTYPE html>')));
+  assert.ok(genuiCards.some((c) => c.kind === 'action_checklist'));
+
+  // 2. Wizard prompt emits interactive_form GenUI card
+  const wizEvents = [];
+  await engine.run(
+    'Open the interactive form wizard to configure app',
+    { provider: 'leanui_builtin', mode: 'builder', permissionMode: 'auto' },
+    { onEvent: (e) => wizEvents.push(e) }
+  );
+  assert.ok(wizEvents.some((e) => e.type === 'genui' && e.card.kind === 'interactive_form'));
+
+  // 3. Organize prompt invokes organize_solution and emits solution_map GenUI card
+  const orgEvents = [];
+  await engine.run(
+    'Organize my solution folders and clean up projects',
+    { provider: 'leanui_builtin', mode: 'builder', permissionMode: 'auto' },
+    { onEvent: (e) => orgEvents.push(e) }
+  );
+  assert.ok(orgEvents.some((e) => e.type === 'genui' && e.card.kind === 'solution_map'));
+
+  // 4. GET /agent/guidelines endpoint serves all 9 architecture sections
+  const srv = startHttpAcpServer(0, { leanProjectDir: LEAN_PROJECT_DIR });
+  await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
+  const port = srv.address().port;
+  try {
+    const gRes = await fetch(`http://127.0.0.1:${port}/agent/guidelines?topic=all`);
+    assert.equal(gRes.status, 200);
+    const gJson = await gRes.json();
+    assert.equal(gJson.sections.length, 9);
+    assert.ok(gJson.markdown.includes('Multi-Project Solution Structure'));
+  } finally {
+    await new Promise((r) => srv.close(() => r()));
   }
 });

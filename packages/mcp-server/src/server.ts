@@ -117,6 +117,8 @@ import {
   type McpToolCallResult,
   type McpToolDefinition
 } from './protocol.js';
+import { formatGuidelinesMarkdown } from './guidelines.js';
+import { EXTRA_MCP_TOOLS, handleExtraMcpTool } from './macro-tools.js';
 
 export interface LeanUIMcpServerOptions {
   leanProjectDir?: string;
@@ -810,12 +812,19 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'list_ide_capabilities',
-    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 40 MCP tools, 67 node kinds, 13 presets, 26 Solution/Project/Item templates, 9 data providers, and 5 layout modes.',
+    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 54 MCP tools, 67 node kinds, 13 presets, 26 Solution/Project/Item templates, 9 data providers, 5 layout modes, and GenUI cards.',
     inputSchema: { type: 'object', properties: {} }
-  }
+  },
+  ...EXTRA_MCP_TOOLS
 ];
 
 export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
+  {
+    uri: 'leanui://guidelines',
+    name: 'LeanUI Architecture, Graph & Agentic Engineering Guidelines',
+    description: 'Official best-practice guidelines for organizing multi-project Solutions, folders, ViewModels, Views, Lean 4 proofs, and GenUI agent workflows.',
+    mimeType: 'text/markdown'
+  },
   {
     uri: 'leanui://presets',
     name: 'LeanUI Verified Presets Catalog',
@@ -910,6 +919,21 @@ export const LEANUI_MCP_PROMPTS: McpPromptDefinition[] = [
     arguments: [
       { name: 'solutionName', description: 'Name of the new Solution', required: true },
       { name: 'domainBrief', description: 'Screens, ViewModels, workflows, and formal invariants required', required: true }
+    ]
+  },
+  {
+    name: 'organize_and_audit_solution',
+    description: 'Audit and organize a multi-project LeanUI Solution into canonical folders, validate acyclic project references, repair WCAG/A11y diagnostics, and render interactive GenUI summary cards.',
+    arguments: [
+      { name: 'autoLayout', description: 'Set "true" to also apply grouped auto-layout to all modules', required: false }
+    ]
+  },
+  {
+    name: 'build_mvvm_feature',
+    description: 'Fast 3-step MVVM feature workflow using macro tools: build_viewmodel -> build_view_ui -> build_proof_suite + render_genui_card(live_preview).',
+    arguments: [
+      { name: 'featureName', description: 'PascalCase feature name (e.g. BillingOverview)', required: true },
+      { name: 'spec', description: 'State fields, actions, UI widgets, and formal invariants', required: true }
     ]
   }
 ];
@@ -2556,12 +2580,39 @@ export class LeanUIMcpServer {
         });
       }
 
-      default:
+      default: {
+        const extra = await handleExtraMcpTool(name, args, {
+          allNodeKinds: ALL_NODE_KINDS,
+          leanProjectDir: this.leanProjectDir,
+          getGraph: () => this.graph,
+          setGraph: (g) => {
+            this.graph = g;
+          },
+          getSolution: () => this.solution,
+          getActiveModuleId: () => this.activeModuleId,
+          selectModuleById: (idOrName) => {
+            this.syncActiveGraphToSolution();
+            const found =
+              findModuleInSolution(this.solution, idOrName) ??
+              getAllModules(this.solution).find((m) => m.module.name.toLowerCase() === idOrName.toLowerCase());
+            if (!found) return false;
+            this.activeModuleId = found.module.id;
+            this.solution.activeModuleId = found.module.id;
+            this.graph = cloneGraph(found.module.graph);
+            return true;
+          },
+          syncActiveGraphToSolution: () => this.syncActiveGraphToSolution()
+        });
+        if (extra) return extra;
         return toolJsonResult({ error: `Unknown tool '${name}'` }, true);
+      }
     }
   }
 
   private readResource(uri: string): Array<{ uri: string; mimeType: string; text: string }> {
+    if (uri === 'leanui://guidelines') {
+      return [{ uri, mimeType: 'text/markdown', text: formatGuidelinesMarkdown('all') }];
+    }
     if (uri === 'leanui://presets') {
       return [
         {
@@ -2682,7 +2733,38 @@ export class LeanUIMcpServer {
             role: 'user',
             content: {
               type: 'text',
-              text: `Build the multi-project LeanUI Solution "${solutionName}" using all LeanUI MCP tools.\n\nBrief:\n${brief}\n\nWorkflow:\n1. Call scaffold_solution(action="create_solution", templateId="mvvm_app", name="${solutionName}").\n2. Add additional projects (scaffold_solution add_project) and screens/ViewModels/ControlTemplates/Proofs (scaffold_solution add_item).\n3. Use select_module + edit_graph_batch + manage_design_system + manage_control_template + manage_lean_proof_nodes to customize each module.\n4. Wire cross-module navigation/event/state_sync links with manage_solution_workflow.\n5. Run analyze_solution_architecture(action="analyze") and verify_solution to guarantee 0 errors and valid reachability.\n6. Run prove_lean on key modules and build_solution_targets(targets=["lean", "html", "tsx", "prototype", "lakefile"]).`
+              text: `Build the multi-project LeanUI Solution "${solutionName}" using LeanUI's high-velocity MCP tools.\n\nBrief:\n${brief}\n\nWorkflow:\n1. Review get_architecture_guidelines(topic="solution") if needed, then call scaffold_solution(action="create_solution", templateId="mvvm_app", name="${solutionName}").\n2. Use build_viewmodel, build_view_ui, and build_proof_suite to build each ViewModel, View, and Proof module cleanly in 1 call per module.\n3. Wire cross-module navigation/event/state_sync links with manage_module_contracts / manage_solution_workflow.\n4. Run organize_solution, auto_fix_diagnostics, analyze_solution_architecture(action="analyze"), and verify_solution to guarantee 0 errors and clean reachability.\n5. Run prove_lean on key modules and call render_genui_card(kind="solution_map") + render_genui_card(kind="live_preview").`
+            }
+          }
+        ]
+      };
+    }
+    if (name === 'organize_and_audit_solution') {
+      const autoLayout = args.autoLayout === 'true';
+      return {
+        description: 'Organize & audit the active multi-project LeanUI Solution',
+        messages: [
+          {
+            role: 'user',
+            content: {
+              type: 'text',
+              text: `Inspect get_solution_overview, run organize_solution(autoLayoutModules=${autoLayout}), run auto_fix_diagnostics(scope="solution"), validate project references via manage_project_references(action="validate_dag"), and render render_genui_card(kind="solution_map") + render_genui_card(kind="kpi_dashboard").`
+            }
+          }
+        ]
+      };
+    }
+    if (name === 'build_mvvm_feature') {
+      const featureName = args.featureName || 'FeatureOverview';
+      const spec = args.spec || 'Bounded metric state, actions, accessible dashboard UI, and Lean 4 safety theorem.';
+      return {
+        description: `Fast MVVM feature authoring for ${featureName}`,
+        messages: [
+          {
+            role: 'user',
+            content: {
+              type: 'text',
+              text: `Build MVVM feature "${featureName}" rapidly using LeanUI macro tools:\n\nSpec:\n${spec}\n\n1. Call build_viewmodel(createModule=true, name="${featureName}Store", ...) with bounded states, computeds, actions, and invariants.\n2. Call build_view_ui(createModule=true, name="${featureName}View", ...) with an accessible nested tree + WCAG StyleToken.\n3. Wire the ViewModel and View via manage_module_contracts(action="bind_modules", linkKind="state_sync").\n4. Add formal theorems via build_proof_suite(verifyWithLean=true).\n5. Call render_genui_card(kind="live_preview") and render_genui_card(kind="proof_matrix").`
             }
           }
         ]

@@ -101,6 +101,35 @@ export interface ModelDiscoveryResult {
   warning?: string;
 }
 
+export type GenUiCardKind =
+  | 'live_preview'
+  | 'solution_map'
+  | 'kpi_dashboard'
+  | 'proof_matrix'
+  | 'wcag_palette'
+  | 'action_checklist'
+  | 'diff_summary'
+  | 'interactive_form';
+
+export interface GenUiCard {
+  id: string;
+  kind: GenUiCardKind;
+  title?: string;
+  subtitle?: string;
+  [key: string]: unknown;
+}
+
+export interface AgentChatHistoryItem {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export interface AgentContextAttachments {
+  includeActiveGraph?: boolean;
+  includeDiagnostics?: boolean;
+  mentionedModules?: string[];
+}
+
 export interface AgentRunConfig {
   provider: AgentProviderId;
   model?: string;
@@ -122,6 +151,8 @@ export interface AgentRunConfig {
   mcpEndpointUrl?: string;
   mcpStdioScript?: string;
   leanProjectDir?: string;
+  history?: AgentChatHistoryItem[];
+  contextAttachments?: AgentContextAttachments;
 }
 
 export interface AgentPlanStep {
@@ -155,6 +186,7 @@ export type AgentHarnessEvent =
   | { type: 'tool_result'; call: AgentToolCallRecord }
   | { type: 'permission_request'; requestId: string; toolName: string; args: Record<string, unknown>; reason: string }
   | { type: 'message_delta'; text: string }
+  | { type: 'genui'; card: GenUiCard }
   | { type: 'workspace_synced'; solutionName: string; activeGraphTitle: string; moduleCount: number; errorCount: number }
   | { type: 'completed'; stopReason: 'end_turn' | 'cancelled' | 'max_turn_requests' | 'error'; summary: string; toolCalls: AgentToolCallRecord[] }
   | { type: 'error'; message: string };

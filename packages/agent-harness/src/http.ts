@@ -1,6 +1,12 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
-import { LEANUI_MCP_TOOLS, LeanUIMcpServer } from '@leanui/mcp-server';
+import {
+  formatGuidelinesMarkdown,
+  getGuidelinesForTopic,
+  LEANUI_MCP_TOOLS,
+  LeanUIMcpServer,
+  type GuidelineTopic
+} from '@leanui/mcp-server';
 import { AcpRemoteHttpClient, AcpStdioClient } from './acp-client.js';
 import {
   ACP_APPROVAL_OPTIONS,
@@ -78,6 +84,7 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
     const isAgent =
       url === `${agentPath}/info` ||
       url === `${agentPath}/models` ||
+      url === `${agentPath}/guidelines` ||
       url === `${agentPath}/run` ||
       url === `${agentPath}/permission` ||
       url === `${agentPath}/cancel` ||
@@ -263,6 +270,18 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
       } catch (err) {
         sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
       }
+      return;
+    }
+
+    // 2c. LeanUI Architecture & Agent Guidelines (`GET /agent/guidelines?topic=all`)
+    if (url === `${agentPath}/guidelines` && req.method === 'GET') {
+      const qs = new URLSearchParams((req.url || '').split('?')[1] || '');
+      const topic = (qs.get('topic') || 'all') as GuidelineTopic;
+      sendJson(res, 200, {
+        topic,
+        sections: getGuidelinesForTopic(topic),
+        markdown: formatGuidelinesMarkdown(topic)
+      });
       return;
     }
 
@@ -496,6 +515,10 @@ export function createAgentAcpHttpMiddleware(options: LeanAgentAcpHttpOptions = 
                   output: u.rawOutput
                 }
               });
+              const maybeGenUi = (u.rawOutput as { genui?: import('./types.js').GenUiCard } | undefined)?.genui;
+              if (maybeGenUi && maybeGenUi.kind) {
+                writeSseEvent(res, { type: 'genui', card: maybeGenUi });
+              }
             }
           };
 

@@ -89,6 +89,7 @@ export default defineConfig({
             id.includes('/apps/studio/src/ui/solution-dialogs') ||
             id.includes('/apps/studio/src/ui/solution-store') ||
             id.includes('/apps/studio/src/ui/mcp-panel') ||
+            id.includes('/apps/studio/src/ui/genui-renderer') ||
             id.includes('/apps/studio/src/ui/folder-sync') ||
             id.includes('/apps/studio/src/ui/graph-diff') ||
             id.includes('/apps/studio/src/ui/templates-dialog') ||

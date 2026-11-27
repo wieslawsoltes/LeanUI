@@ -1,6 +1,10 @@
 import { cloneGraph, getAllModules, uid } from '@leanui/core';
-import { LEANUI_MCP_TOOLS, type LeanUIMcpServer } from '@leanui/mcp-server';
-import { verifySolution } from '@leanui/verifier';
+import {
+  buildCompactAgentGuidelinesPrompt,
+  LEANUI_MCP_TOOLS,
+  type LeanUIMcpServer
+} from '@leanui/mcp-server';
+import { verifyGraph, verifySolution } from '@leanui/verifier';
 import {
   callLlmApiProvider,
   getLiveProviderCatalog,
@@ -16,7 +20,8 @@ import type {
   AgentReasoningEffort,
   AgentRunConfig,
   AgentRunResult,
-  AgentToolCallRecord
+  AgentToolCallRecord,
+  GenUiCard
 } from './types.js';
 
 const READ_ONLY_TOOLS = new Set([
@@ -39,7 +44,11 @@ const READ_ONLY_TOOLS = new Set([
   'get_active_solution',
   'build_solution_targets',
   'run_debugger_session',
-  'list_ide_capabilities'
+  'list_ide_capabilities',
+  'get_architecture_guidelines',
+  'describe_node_kinds',
+  'search_solution',
+  'render_genui_card'
 ]);
 
 const DESTRUCTIVE_OR_MUTATING_TOOLS = new Set(
@@ -60,7 +69,13 @@ function isDestructiveCall(name: string, args: Record<string, unknown>): boolean
     return true;
   }
   if (name === 'manage_solution_workflow' && args.action === 'remove') return true;
-  if (name === 'edit_graph_batch' && ((Array.isArray(args.deleteNodeIds) && args.deleteNodeIds.length > 0) || (Array.isArray(args.deleteEdgeIds) && args.deleteEdgeIds.length > 0))) {
+  if (name === 'manage_project_references' && (args.action === 'remove' || args.action === 'set')) return true;
+  if (name === 'build_view_ui' && args.replaceExistingViews === true) return true;
+  if (
+    name === 'edit_graph_batch' &&
+    ((Array.isArray(args.deleteNodeIds) && args.deleteNodeIds.length > 0) ||
+      (Array.isArray(args.deleteEdgeIds) && args.deleteEdgeIds.length > 0))
+  ) {
     return true;
   }
   return false;
@@ -108,18 +123,60 @@ export class AgentHarnessEngine {
     const graph = this.mcpServer.getGraph();
     const { mode, permissionMode, reasoningEffort } = this.resolveEffectivePolicy(config);
     const mods = getAllModules(sln);
-    return [
+    const parts = [
       `You are the LeanUI Formal UI Coding Agent operating in '${mode}' mode (approval: '${permissionMode}', reasoning: '${reasoningEffort}').`,
-      `You have direct access to ${LEANUI_MCP_TOOLS.length} LeanUI IDE MCP tools covering full multi-project Solution scaffolding, nested folders, Views, ViewModels, ControlTemplates, WCAG AA/AAA Design Systems, i18n Resource Dictionaries, Lean 4 proof nodes (inductive/def/theorem/tactic), App Flow wiring, live simulation, debugger traces, and real Lean 4 formal theorem proving.`,
+      `You have direct access to ${LEANUI_MCP_TOOLS.length} LeanUI IDE MCP tools covering full multi-project Solution scaffolding, canonical folder organization, high-velocity macro builders (build_viewmodel, build_view_ui, build_proof_suite, organize_solution, auto_fix_diagnostics), WCAG AA/AAA Design Systems, i18n Resource Dictionaries, Lean 4 proof nodes, App Flow wiring, live simulation, debugger traces, real Lean 4 formal proving, and GenUI interactive cards (render_genui_card).`,
       `Active Solution: "${sln.name}" (${sln.projects.length} projects, ${mods.length} modules, ${sln.workflows.length} workflows).`,
       `Active Module Graph: "${graph.title}" (${graph.nodes.length} nodes, ${graph.edges.length} edges).`,
-      `Always verify your edits with verify_graph or verify_solution, and keep errorCount = 0. Use edit_graph_batch for efficient multi-node construction.`,
+      buildCompactAgentGuidelinesPrompt()
+    ];
+
+    if (config.contextAttachments?.mentionedModules?.length) {
+      parts.push(`User referenced modules/projects: ${config.contextAttachments.mentionedModules.join(', ')}.`);
+    }
+    if (config.contextAttachments?.includeDiagnostics) {
+      const ver = verifyGraph(graph);
+      const errs = ver.diagnostics.filter((d) => d.severity === 'error');
+      parts.push(
+        errs.length > 0
+          ? `Active Graph Diagnostics (${errs.length} errors): ${errs.slice(0, 8).map((d) => `[${d.code}] ${d.message}`).join(' | ')}`
+          : `Active Graph Diagnostics: 0 errors.`
+      );
+    }
+    if (config.contextAttachments?.includeActiveGraph) {
+      parts.push(
+        `Active Graph Nodes Summary: ${graph.nodes
+          .slice(0, 35)
+          .map((n) => `${n.kind}:${n.name}(${n.id})`)
+          .join(', ')}`
+      );
+    }
+
+    parts.push(
       permissionMode === 'read_only' || permissionMode === 'plan_only'
         ? `PLAN / READ-ONLY MODE: Do NOT call mutating tools. Inspect, verify, and output a clear structured plan.`
         : mode === 'full'
-          ? `FULL AUTONOMOUS MODE: Architect, build, wire, verify invariants, and compile/prove targets end-to-end.`
+          ? `FULL AUTONOMOUS MODE: Architect, build, wire, verify invariants, compile/prove targets, and emit helpful GenUI cards end-to-end.`
           : `When modifying a Solution, report every created/updated project, module, workflow link, and verification result concisely.`
-    ].join('\n');
+    );
+    return parts.join('\n');
+  }
+
+  private async emitGenUiCard(kind: GenUiCard['kind'], extraArgs: Record<string, unknown>, callbacks: AgentHarnessCallbacks): Promise<void> {
+    try {
+      const rpcRes = await this.mcpServer.handleRequest({
+        jsonrpc: '2.0',
+        id: uid('genui_rpc'),
+        method: 'tools/call',
+        params: { name: 'render_genui_card', arguments: { kind, ...extraArgs } }
+      });
+      const result = (rpcRes?.result ?? {}) as { structuredContent?: { genui?: GenUiCard } };
+      if (result.structuredContent?.genui) {
+        callbacks.onEvent?.({ type: 'genui', card: result.structuredContent.genui });
+      }
+    } catch {
+      // non-fatal
+    }
   }
 
   private async executeToolWithGuard(
@@ -179,6 +236,11 @@ export class AgentHarnessEngine {
     callRec.output = result.structuredContent ?? result.content ?? rpcRes?.error ?? {};
     callbacks.onEvent?.({ type: 'tool_result', call: callRec });
 
+    if (name === 'render_genui_card' && callRec.ok) {
+      const card = (callRec.output as { genui?: GenUiCard } | undefined)?.genui;
+      if (card) callbacks.onEvent?.({ type: 'genui', card });
+    }
+
     if (isMutating && callRec.ok) {
       const sln = this.mcpServer.getSolution();
       const ver = verifySolution(sln);
@@ -219,26 +281,41 @@ export class AgentHarnessEngine {
     };
 
     const sInspect = addStep('Inspect active Solution & Architecture health');
+    const wantsGuidelines = /\b(guideline|guidelines|best\s*practice|how\s+to\s+structure|architecture\s+guide)\b/.test(low);
+    const wantsOrganize = /\b(organize|clean\s*up|tidy|reorganize|canonical\s+folder)\b/.test(low);
+    const wantsAutoFix = /\b(auto[\s-]*fix|fix\s+diagnostic|fix\s+contrast|repair\s+contrast|fix\s+error)\b/.test(low);
+    const wantsWizard = /\b(wizard|configure\s+app|interactive\s+form|genui\s+form)\b/.test(low);
+    const wantsPreview = /\b(preview|live\s+preview|show\s+ui)\b/.test(low);
     const wantsNewSln = /\b(create|new|scaffold|build)\b.*\bsolution\b/.test(low);
     const wantsAddProj = /\b(add|create|new)\b.*\bproject\b/.test(low);
     const wantsAddTemplate = /\b(control\s*template|button\s*template)\b/.test(low);
-    const wantsAddProof = /\b(proof|theorem|hoare|lean\s*4\s*def)\b/.test(low);
-    const wantsAddView = /\b(add|create|build)\b.*\b(view|screen|dashboard|form)\b/.test(low);
-    const wantsAddVm = /\b(add|create|build)\b.*\b(viewmodel|vm|store)\b/.test(low);
+    const wantsAddProof = /\b(proof|theorem|hoare|lean\s*4\s*def|proof\s*suite)\b/.test(low);
+    const wantsAddView = /\b(add|create|build)\b.*\b(view|screen|dashboard|form|ui)\b/.test(low);
+    const wantsAddVm = /\b(add|create|build)\b.*\b(viewmodel|vm|store|fsm|state\s*machine)\b/.test(low);
     const wantsProveLean = /\b(prove|lean\s*4\s*proof|formal\s*proof)\b/.test(low) || Boolean(config.autoProveLean);
     const wantsBuild = /\b(build|export|prototype|generate|compile)\b/.test(low) || mode === 'full';
     const wantsDebug = /\b(debug|trace|simulate)\b/.test(low) || mode === 'debug';
+    const wantsContrastAudit = /\b(wcag|contrast|design\s*system|palette|style)\b/.test(low);
 
     const sAction =
-      wantsNewSln || wantsAddProj || wantsAddTemplate || wantsAddProof || wantsAddView || wantsAddVm
+      wantsGuidelines ||
+      wantsOrganize ||
+      wantsAutoFix ||
+      wantsWizard ||
+      wantsNewSln ||
+      wantsAddProj ||
+      wantsAddTemplate ||
+      wantsAddProof ||
+      wantsAddView ||
+      wantsAddVm
         ? addStep(
             permissionMode === 'plan_only' || permissionMode === 'read_only'
-              ? 'Draft non-mutating architectural plan'
-              : 'Execute Solution / Graph authoring MCP tools'
+              ? 'Draft non-mutating architectural plan & GenUI cards'
+              : 'Execute high-velocity LeanUI macro MCP tools'
           )
         : null;
     const sVerify = addStep('Verify Solution contracts, reachability & formal invariants');
-    const sBuild = wantsBuild ? addStep('Build requested code / prototype targets') : null;
+    const sBuild = wantsBuild && !wantsGuidelines && !wantsWizard ? addStep('Build requested code / prototype targets') : null;
 
     callbacks.onEvent?.({ type: 'plan', steps: [...plan] });
 
@@ -333,27 +410,97 @@ export class AgentHarnessEngine {
         }
       }
 
-      if (wantsAddProof && !wantsNewSln) {
-        const r = await this.executeToolWithGuard(
-          'scaffold_solution',
-          { action: 'add_item', templateId: 'hoare_rules_module', name: 'AgentHoareProofs', folder: 'Proofs/Hoare' },
+      if (wantsGuidelines) {
+        const gRes = await this.executeToolWithGuard(
+          'get_architecture_guidelines',
+          { topic: 'all' },
           config,
           callbacks,
           toolCalls,
           sessionState
         );
-        if (r.mutated) {
-          solutionMutated = true;
-          graphMutated = true;
-          summaryLines.push(`Added Hoare & Invariant proof module **AgentHoareProofs** in \`Proofs/Hoare\`.`);
-        }
+        const gOut = (gRes.output ?? {}) as { markdown?: string; sectionCount?: number };
+        summaryLines.push(
+          `Loaded **${gOut.sectionCount ?? 9} LeanUI Architecture & Engineering Guideline sections**:\n\n${gOut.markdown ?? ''}`
+        );
       }
 
-      if (wantsAddView && !wantsNewSln) {
-        const tplId = low.includes('dashboard') ? 'dashboard_screen' : low.includes('form') ? 'crud_form_screen' : 'blank_screen';
+      if (wantsWizard) {
+        await this.executeToolWithGuard(
+          'render_genui_card',
+          {
+            kind: 'interactive_form',
+            title: 'Scaffold Verified LeanUI Feature',
+            subtitle: 'Fill options below — submits directly to the active coding agent',
+            fields: [
+              { name: 'featureName', label: 'Feature / Module Name', type: 'text', defaultValue: 'MetricsOverview' },
+              {
+                name: 'template',
+                label: 'Architecture Pattern',
+                type: 'select',
+                options: ['MVVM View + ViewModel', 'Full Multi-Project Solution', 'ControlTemplate Library', 'Lean 4 Proof Suite'],
+                defaultValue: 'MVVM View + ViewModel'
+              },
+              { name: 'wcagLevel', label: 'WCAG Contrast Target', type: 'select', options: ['AA (4.5:1)', 'AAA (7.0:1)'], defaultValue: 'AAA (7.0:1)' },
+              { name: 'proveLean', label: 'Run real Lean 4 formal proofs', type: 'boolean', defaultValue: true }
+            ],
+            submitPromptTemplate:
+              'Build a verified {{template}} named {{featureName}} targeting WCAG {{wcagLevel}} (proveLean={{proveLean}}), organize folders, and render live preview & proof matrix.'
+          },
+          config,
+          callbacks,
+          toolCalls,
+          sessionState
+        );
+        summaryLines.push('Opened interactive **GenUI Feature Configuration Form** — choose your options and click **Submit** to scaffold immediately.');
+      }
+
+      if (wantsOrganize) {
+        const oRes = await this.executeToolWithGuard(
+          'organize_solution',
+          { dryRun: permissionMode === 'plan_only' || permissionMode === 'read_only', autoLayoutModules: true },
+          config,
+          callbacks,
+          toolCalls,
+          sessionState
+        );
+        const oOut = (oRes.output ?? {}) as { movedModules?: number; prunedFolders?: number; removedWorkflowLinks?: number; relaidOutModules?: number };
+        if (oRes.mutated) {
+          solutionMutated = true;
+          graphMutated = true;
+        }
+        summaryLines.push(
+          `Organized Solution: **${oOut.movedModules ?? 0}** modules placed in canonical folders, **${oOut.prunedFolders ?? 0}** empty folders pruned, **${oOut.removedWorkflowLinks ?? 0}** broken links cleaned, **${oOut.relaidOutModules ?? 0}** graphs auto-laid out.`
+        );
+      }
+
+      if (wantsAutoFix) {
+        const fRes = await this.executeToolWithGuard(
+          'auto_fix_diagnostics',
+          { scope: 'solution', dryRun: permissionMode === 'plan_only' || permissionMode === 'read_only', applyGroupedLayout: true },
+          config,
+          callbacks,
+          toolCalls,
+          sessionState
+        );
+        const fOut = (fRes.output ?? {}) as { fixCount?: number; beforeErrors?: number; afterErrors?: number };
+        if (fRes.mutated) {
+          solutionMutated = true;
+          graphMutated = true;
+        }
+        summaryLines.push(
+          `Auto-Fix applied **${fOut.fixCount ?? 0}** repair(s) (errors: ${fOut.beforeErrors ?? 0} → ${fOut.afterErrors ?? 0}).`
+        );
+      }
+
+      if (wantsAddProof && !wantsNewSln) {
         const r = await this.executeToolWithGuard(
-          'scaffold_solution',
-          { action: 'add_item', templateId: tplId, name: 'AgentScreenView', folder: 'Views/Generated' },
+          'build_proof_suite',
+          {
+            theorems: [{ name: 'agent_safety_holds', statement: 'True', tactics: 'trivial' }],
+            proofRules: [{ name: 'agent_state_safe', ruleKind: 'invariant', expr: 'true', description: 'Formal safety guarantee' }],
+            verifyWithLean: wantsProveLean
+          },
           config,
           callbacks,
           toolCalls,
@@ -362,14 +509,30 @@ export class AgentHarnessEngine {
         if (r.mutated) {
           solutionMutated = true;
           graphMutated = true;
-          summaryLines.push(`Added verified View **AgentScreenView** (\`${tplId}\`) in \`Views/Generated\`.`);
+          summaryLines.push(`Authored Lean 4 proof suite (\`agent_safety_holds\` + \`agent_state_safe\`) in 1 atomic call.`);
         }
       }
 
       if (wantsAddVm && !wantsNewSln) {
+        const nameMatch = prompt.match(/(?:named|called)\s+["']?([A-Za-z0-9_-]+)["']?/i);
+        const vmName = nameMatch?.[1] || 'AgentMetricsStore';
         const r = await this.executeToolWithGuard(
-          'scaffold_solution',
-          { action: 'add_item', templateId: 'state_store_vm', name: 'AgentStoreVM', folder: 'ViewModels' },
+          'build_viewmodel',
+          {
+            createModule: true,
+            name: vmName,
+            folder: 'ViewModels',
+            states: [
+              { name: 'activeCount', leanType: 'Nat', initValue: '24' },
+              { name: 'maxCapacity', leanType: 'Nat', initValue: '100' }
+            ],
+            computeds: [{ name: 'available', expr: 'maxCapacity - activeCount', leanType: 'Nat' }],
+            actions: [
+              { name: 'Allocate', expr: 'activeCount = Math.min(maxCapacity, activeCount + 5)' },
+              { name: 'Release', expr: 'activeCount = Math.max(0, activeCount - 5)' }
+            ],
+            invariants: [{ name: 'capacityBound', expr: 'activeCount <= maxCapacity' }]
+          },
           config,
           callbacks,
           toolCalls,
@@ -378,7 +541,40 @@ export class AgentHarnessEngine {
         if (r.mutated) {
           solutionMutated = true;
           graphMutated = true;
-          summaryLines.push(`Added verified ViewModel **AgentStoreVM** in \`ViewModels\`.`);
+          summaryLines.push(`Built verified ViewModel **${vmName}** (\`activeCount\`, \`maxCapacity\`, \`available\`, \`Allocate\`, \`Release\`, \`capacityBound\`) in \`ViewModels\`.`);
+        }
+      }
+
+      if (wantsAddView && !wantsNewSln) {
+        const nameMatch = prompt.match(/(?:named|called)\s+["']?([A-Za-z0-9_-]+)["']?/i);
+        const viewName = nameMatch?.[1] || 'AgentOverviewScreen';
+        const r = await this.executeToolWithGuard(
+          'build_view_ui',
+          {
+            createModule: !wantsAddVm,
+            name: viewName,
+            folder: 'Views',
+            styleToken: { name: 'VerifiedSurface', bgHex: '#0f172a', fgHex: '#f8fafc', accentHex: '#3b82f6' },
+            tree: {
+              kind: 'card',
+              name: `${viewName}Root`,
+              props: { title: viewName },
+              children: [
+                { kind: 'stat', name: 'PrimaryMetric', props: { label: 'Active Capacity' }, bind: { value: 'activeCount' } },
+                { kind: 'progress', name: 'CapacityBar', props: { label: 'Utilization', max: 100 }, bind: { value: 'activeCount' } },
+                { kind: 'button', name: 'PrimaryActionBtn', props: { label: 'Allocate +5' }, bind: { onClick: 'Allocate' } }
+              ]
+            }
+          },
+          config,
+          callbacks,
+          toolCalls,
+          sessionState
+        );
+        if (r.mutated) {
+          solutionMutated = true;
+          graphMutated = true;
+          summaryLines.push(`Built accessible View **${viewName}** with WCAG AAA Surface style & reactive bindings in 1 call.`);
         }
       }
 
@@ -422,6 +618,37 @@ export class AgentHarnessEngine {
       summaryLines.push(`Built ${br.fileCount ?? 0} artifact(s) (${br.totalBytes ?? 0} bytes) for targets [${targets.join(', ')}].`);
       sBuild.status = 'completed';
       callbacks.onEvent?.({ type: 'plan', steps: [...plan] });
+    }
+
+    // Emit rich interactive GenUI cards automatically based on the workflow performed!
+    if (!callbacks.signal?.aborted && !wantsWizard) {
+      if (wantsAddView || wantsPreview || wantsAddTemplate) {
+        await this.emitGenUiCard('live_preview', {}, callbacks);
+      }
+      if (wantsNewSln || wantsAddProj || wantsOrganize) {
+        await this.emitGenUiCard('solution_map', {}, callbacks);
+      } else {
+        await this.emitGenUiCard('kpi_dashboard', {}, callbacks);
+      }
+      if (wantsAddProof || wantsProveLean) {
+        await this.emitGenUiCard('proof_matrix', {}, callbacks);
+      }
+      if (wantsContrastAudit || wantsAutoFix) {
+        await this.emitGenUiCard('wcag_palette', {}, callbacks);
+      }
+      await this.emitGenUiCard(
+        'action_checklist',
+        {
+          title: 'Next Steps',
+          actions: [
+            { label: 'Live Preview', prompt: 'Show live preview of the active module', icon: '▶' },
+            { label: 'Organize Solution', prompt: 'Organize my solution folders and auto-layout modules', icon: '⊞' },
+            { label: 'Prove in Lean 4', studioAction: 'prove_lean', icon: 'λ' },
+            { label: 'Open App Flow', studioAction: 'open_flow', icon: '⬡' }
+          ]
+        },
+        callbacks
+      );
     }
 
     const finalMessage = summaryLines.join('\n');
@@ -479,9 +706,18 @@ export class AgentHarnessEngine {
       const toolCalls: AgentToolCallRecord[] = [];
       let anyMutatingMcpTool = false;
 
+      const historyBlock =
+        config.history && config.history.length > 0
+          ? `\n\nRecent Conversation History:\n${config.history
+              .slice(-6)
+              .map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.text.slice(0, 600)}`)
+              .join('\n')}`
+          : '';
+      let cliEmittedGenUi = false;
+
       const res = await runSubscriptionCliAgent({
         provider: config.provider,
-        prompt: `${this.buildSystemPrompt(config)}\n\nUser Request:\n${prompt}`,
+        prompt: `${this.buildSystemPrompt(config)}${historyBlock}\n\nUser Request:\n${prompt}`,
         cwd: config.cwd || process.cwd(),
         model,
         mode,
@@ -508,6 +744,11 @@ export class AgentHarnessEngine {
           }
           if (call.ok && !READ_ONLY_TOOLS.has(call.name)) anyMutatingMcpTool = true;
           callbacks.onEvent?.({ type: 'tool_result', call });
+          const maybeGenUi = (call.output as { genui?: GenUiCard } | undefined)?.genui;
+          if (maybeGenUi && maybeGenUi.kind) {
+            cliEmittedGenUi = true;
+            callbacks.onEvent?.({ type: 'genui', card: maybeGenUi });
+          }
         },
         signal: callbacks.signal
       });
@@ -547,6 +788,10 @@ export class AgentHarnessEngine {
           moduleCount: ver.totalModuleCount,
           errorCount: ver.errorCount
         });
+        if (!cliEmittedGenUi) {
+          await this.emitGenUiCard('solution_map', {}, callbacks);
+          await this.emitGenUiCard('live_preview', {}, callbacks);
+        }
       }
 
       callbacks.onEvent?.({ type: 'completed', stopReason: 'end_turn', summary: res.text, toolCalls });
@@ -580,7 +825,11 @@ export class AgentHarnessEngine {
         '';
       const maxTurns = Math.max(1, Math.min(20, config.maxTurns ?? (mode === 'full' ? 15 : 10)));
       const systemPrompt = this.buildSystemPrompt(config);
-      const messages: LlmMessage[] = [{ role: 'user', text: prompt }];
+      const historyMsgs: LlmMessage[] = (config.history ?? []).slice(-10).map((h) => ({
+        role: h.role,
+        text: h.text
+      }));
+      const messages: LlmMessage[] = [...historyMsgs, { role: 'user', text: prompt }];
       const toolCalls: AgentToolCallRecord[] = [];
       const sessionState = { approvedAll: false };
       const plan: AgentPlanStep[] = [
