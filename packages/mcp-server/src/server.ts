@@ -57,6 +57,7 @@ import {
   renameModuleInSolution,
   renameProject,
   renameSolution,
+  resolveModuleGraph,
   sanitizeIdent,
   serializeSolution,
   simulateSolutionWorkflowStep,
@@ -1067,7 +1068,9 @@ export class LeanUIMcpServer {
     if (typeof presetKey === 'string' && presetKey in PRESETS) {
       return clonePreset(presetKey as PresetKey);
     }
-    return this.graph;
+    return this.activeModuleId
+      ? resolveModuleGraph(this.solution, this.activeModuleId, this.graph)
+      : this.graph;
   }
 
   private async callTool(name: string, args: Record<string, unknown>): Promise<McpToolCallResult> {
@@ -1980,7 +1983,7 @@ export class LeanUIMcpServer {
         this.activeModuleId = target.module.id;
         this.solution.activeModuleId = target.module.id;
         this.graph = cloneGraph(target.module.graph);
-        const ver = verifyGraph(this.graph);
+        const ver = verifyGraph(this.resolveTargetGraph());
         return toolJsonResult({
           selected: {
             projectId: target.project.id,
@@ -2099,14 +2102,15 @@ export class LeanUIMcpServer {
         for (const { project, module } of scopedMods) {
           const ns = sanitizeIdent(project.namespace || project.name, 'Project');
           const mn = sanitizeIdent(module.name, 'Module');
+          const graph = resolveModuleGraph(this.solution, module.id, module.graph);
           if (targets.includes('lean')) {
-            addArtifact(`${ns}/${mn}.lean`, 'lean', generateLeanSpec(module.graph, { importLeanUI: true }));
+            addArtifact(`${ns}/${mn}.lean`, 'lean', generateLeanSpec(graph, { importLeanUI: true }));
           }
           if (targets.includes('html')) {
-            addArtifact(`html/${ns}/${mn}.html`, 'html', generateStandaloneHtml(module.graph));
+            addArtifact(`html/${ns}/${mn}.html`, 'html', generateStandaloneHtml(graph));
           }
           if (targets.includes('tsx')) {
-            addArtifact(`tsx/${ns}/${mn}.tsx`, 'tsx', generateReactTsx(module.graph));
+            addArtifact(`tsx/${ns}/${mn}.tsx`, 'tsx', generateReactTsx(graph));
           }
         }
         if (targets.includes('prototype')) {
@@ -2212,7 +2216,7 @@ export class LeanUIMcpServer {
         }
 
         this.syncActiveGraphToSolution();
-        const ver = verifyGraph(this.graph);
+        const ver = verifyGraph(this.resolveTargetGraph());
         return toolJsonResult({
           title: this.graph.title,
           createdNodeIds: createdIds,

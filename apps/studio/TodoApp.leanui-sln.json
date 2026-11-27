@@ -1,0 +1,944 @@
+{
+  "id": "sln_3f6urs",
+  "name": "TodoApp",
+  "description": "A simple personal to-do list.",
+  "version": "1.0.0",
+  "schemaVersion": 2,
+  "createdAt": "2026-11-27T11:12:41.465Z",
+  "updatedAt": "2026-11-27T11:14:10.408Z",
+  "activeModuleId": "mod_t8lk6s",
+  "entryModuleId": "mod_t8lk6s",
+  "appFlowLayout": {
+    "mode": "layered",
+    "positions": {
+      "mod_t8lk6s": {
+        "x": 60,
+        "y": 60
+      }
+    }
+  },
+  "projects": [
+    {
+      "id": "proj_5zn691",
+      "name": "App",
+      "namespace": "App",
+      "description": "Main application project",
+      "color": "#3b82f6",
+      "references": [],
+      "folders": [
+        "Views"
+      ],
+      "modules": [
+        {
+          "id": "mod_t8lk6s",
+          "projectId": "proj_5zn691",
+          "name": "TodoView",
+          "folder": "Views",
+          "kind": "screen",
+          "description": "Clean starter View with bounded State, Action, Invariant theorem, and Card UI.",
+          "tags": [
+            "screen",
+            "starter",
+            "verified"
+          ],
+          "graph": {
+            "title": "TodoView",
+            "nodes": [
+              {
+                "id": "col_hz57qb",
+                "category": "viewmodel",
+                "kind": "collection",
+                "name": "openTasks",
+                "itemName": "OpenTask",
+                "schema": [
+                  {
+                    "name": "title",
+                    "type": "String"
+                  }
+                ],
+                "initialRows": [],
+                "x": 380,
+                "y": 394
+              },
+              {
+                "id": "col_amuomf",
+                "category": "viewmodel",
+                "kind": "collection",
+                "name": "completedTasks",
+                "itemName": "CompletedTask",
+                "schema": [
+                  {
+                    "name": "title",
+                    "type": "String"
+                  }
+                ],
+                "initialRows": [],
+                "x": 380,
+                "y": 566
+              },
+              {
+                "id": "sta_md71wt",
+                "category": "viewmodel",
+                "kind": "state",
+                "name": "taskTitle",
+                "leanType": "String",
+                "initValue": "",
+                "x": 380,
+                "y": 50
+              },
+              {
+                "id": "sta_vkilbi",
+                "category": "viewmodel",
+                "kind": "state",
+                "name": "taskPosition",
+                "leanType": "Nat",
+                "initValue": "1",
+                "x": 380,
+                "y": 222
+              },
+              {
+                "id": "com_3iywvi",
+                "category": "viewmodel",
+                "kind": "computed",
+                "name": "openCount",
+                "leanType": "Nat",
+                "expr": "openTasks.length",
+                "x": 1044,
+                "y": 50
+              },
+              {
+                "id": "com_rolrta",
+                "category": "viewmodel",
+                "kind": "computed",
+                "name": "completedCount",
+                "leanType": "Nat",
+                "expr": "completedTasks.length",
+                "x": 1044,
+                "y": 222
+              },
+              {
+                "id": "pre_uoht2s",
+                "category": "viewmodel",
+                "kind": "predicate",
+                "name": "canAdd",
+                "expr": "trim(taskTitle).length > 0",
+                "x": 1044,
+                "y": 394
+              },
+              {
+                "id": "pre_p4d30t",
+                "category": "viewmodel",
+                "kind": "predicate",
+                "name": "cannotAdd",
+                "expr": "!canAdd",
+                "x": 1044,
+                "y": 566
+              },
+              {
+                "id": "pre_3ht4ky",
+                "category": "viewmodel",
+                "kind": "predicate",
+                "name": "canComplete",
+                "expr": "taskPosition > 0 && taskPosition <= openCount",
+                "x": 1044,
+                "y": 738
+              },
+              {
+                "id": "pre_8hfn16",
+                "category": "viewmodel",
+                "kind": "predicate",
+                "name": "cannotComplete",
+                "expr": "!canComplete",
+                "x": 1044,
+                "y": 910
+              },
+              {
+                "id": "pre_ijq8ov",
+                "category": "viewmodel",
+                "kind": "predicate",
+                "name": "canReopen",
+                "expr": "taskPosition > 0 && taskPosition <= completedCount",
+                "x": 1340,
+                "y": 50
+              },
+              {
+                "id": "pre_mn46k8",
+                "category": "viewmodel",
+                "kind": "predicate",
+                "name": "cannotReopen",
+                "expr": "!canReopen",
+                "x": 1340,
+                "y": 222
+              },
+              {
+                "id": "act_6x2hlz",
+                "category": "viewmodel",
+                "kind": "action",
+                "name": "AddTask",
+                "expr": "openTasks = push(openTasks, trim(taskTitle)); taskTitle = \"\"",
+                "x": 380,
+                "y": 738
+              },
+              {
+                "id": "act_24m10a",
+                "category": "viewmodel",
+                "kind": "action",
+                "name": "CompleteTask",
+                "expr": "completedTasks = push(completedTasks, strConcat(\"\", take(drop(openTasks, taskPosition - 1), 1).map(title))); openTasks = removeAt(openTasks, taskPosition - 1); taskPosition = 1",
+                "x": 380,
+                "y": 910
+              },
+              {
+                "id": "act_6r1ago",
+                "category": "viewmodel",
+                "kind": "action",
+                "name": "ReopenTask",
+                "expr": "openTasks = push(openTasks, strConcat(\"\", take(drop(completedTasks, taskPosition - 1), 1).map(title))); completedTasks = removeAt(completedTasks, taskPosition - 1); taskPosition = 1",
+                "x": 676,
+                "y": 50
+              },
+              {
+                "id": "sty_em2z1w",
+                "category": "design",
+                "kind": "style",
+                "name": "TodoSurface",
+                "tokenName": "TodoSurface",
+                "bgHex": "#EBF3EE",
+                "fgHex": "#182E26",
+                "accentHex": "#15634C",
+                "borderHex": "#A1BBAE",
+                "radiusPx": 24,
+                "paddingPx": 24,
+                "fontSizePx": 16,
+                "minContrastX10": 70,
+                "x": 64,
+                "y": 50
+              },
+              {
+                "id": "con_fulqvr",
+                "category": "view",
+                "kind": "container",
+                "name": "TodoPage",
+                "tag": "main",
+                "layout": "col",
+                "styleVariant": "card",
+                "x": 1656,
+                "y": 50
+              },
+              {
+                "id": "tex_0d3j14",
+                "category": "view",
+                "kind": "text",
+                "name": "PageTitle",
+                "tag": "h1",
+                "staticText": "My tasks",
+                "prefixText": "",
+                "suffixText": "",
+                "x": 2004,
+                "y": 50
+              },
+              {
+                "id": "con_xes36t",
+                "category": "view",
+                "kind": "templated_control",
+                "name": "Composer",
+                "x": 1656,
+                "y": 222,
+                "ariaLabel": "Add a task",
+                "propValues": {
+                  "heading": "Add a task",
+                  "instructions": "",
+                  "surface": "{res:entryBg}",
+                  "border": "{res:entryBorder}"
+                },
+                "templateName": "TodoTaskForm"
+              },
+              {
+                "id": "inp_663njr",
+                "category": "view",
+                "kind": "input",
+                "name": "TaskInput",
+                "inputType": "text",
+                "label": "New task",
+                "placeholder": "e.g. Send the weekly update",
+                "x": 2004,
+                "y": 222
+              },
+              {
+                "id": "but_lhyfmu",
+                "category": "view",
+                "kind": "button",
+                "name": "AddButton",
+                "label": "Add task",
+                "variant": "primary",
+                "x": 2004,
+                "y": 394
+              },
+              {
+                "id": "con_oxk5uz",
+                "category": "view",
+                "kind": "templated_control",
+                "name": "TaskActions",
+                "x": 1656,
+                "y": 738,
+                "ariaLabel": "Change task status",
+                "propValues": {
+                  "heading": "Change task status",
+                  "instructions": "Enter a task’s position from the top of its list.",
+                  "surface": "{res:surfaceBg}",
+                  "border": "{res:panelBorder}"
+                },
+                "templateName": "TodoTaskForm"
+              },
+              {
+                "id": "inp_0iq5vt",
+                "category": "view",
+                "kind": "input",
+                "name": "PositionInput",
+                "inputType": "number",
+                "label": "Task number",
+                "placeholder": "1",
+                "x": 2004,
+                "y": 566
+              },
+              {
+                "id": "but_76k80y",
+                "category": "view",
+                "kind": "button",
+                "name": "CompleteButton",
+                "label": "Mark done",
+                "variant": "secondary",
+                "x": 2004,
+                "y": 738
+              },
+              {
+                "id": "but_yxrhj6",
+                "category": "view",
+                "kind": "button",
+                "name": "ReopenButton",
+                "label": "Reopen",
+                "variant": "secondary",
+                "x": 2004,
+                "y": 910
+              },
+              {
+                "id": "con_xe3n75",
+                "category": "view",
+                "kind": "templated_control",
+                "name": "OpenSection",
+                "x": 1656,
+                "y": 394,
+                "ariaLabel": "To-do tasks",
+                "propValues": {
+                  "surface": "{res:surfaceBg}"
+                },
+                "templateName": "TodoTaskList"
+              },
+              {
+                "id": "tex_7qhaau",
+                "category": "view",
+                "kind": "text",
+                "name": "OpenHeading",
+                "tag": "h2",
+                "staticText": "",
+                "prefixText": "To do · ",
+                "suffixText": "",
+                "x": 2300,
+                "y": 50
+              },
+              {
+                "id": "lis_kibp68",
+                "category": "view",
+                "kind": "list",
+                "name": "OpenList",
+                "itemTemplate": "{title}",
+                "emptyText": "No tasks to do. Add one above.",
+                "ordered": true,
+                "showRemoveButton": true,
+                "x": 2300,
+                "y": 222
+              },
+              {
+                "id": "con_ki8p8p",
+                "category": "view",
+                "kind": "templated_control",
+                "name": "CompletedSection",
+                "x": 1656,
+                "y": 566,
+                "ariaLabel": "Completed tasks",
+                "propValues": {
+                  "surface": "{res:doneBg}"
+                },
+                "templateName": "TodoTaskList"
+              },
+              {
+                "id": "tex_2m6h7w",
+                "category": "view",
+                "kind": "text",
+                "name": "CompletedHeading",
+                "tag": "h2",
+                "staticText": "",
+                "prefixText": "Done · ",
+                "suffixText": "",
+                "x": 2300,
+                "y": 394
+              },
+              {
+                "id": "lis_c5pl21",
+                "category": "view",
+                "kind": "list",
+                "name": "CompletedList",
+                "itemTemplate": "{title}",
+                "emptyText": "Completed tasks will appear here.",
+                "ordered": true,
+                "showRemoveButton": true,
+                "x": 2300,
+                "y": 566
+              },
+              {
+                "id": "res_dz5yl7",
+                "category": "design",
+                "kind": "resource",
+                "name": "TodoTheme",
+                "locales": [
+                  "en"
+                ],
+                "entries": [],
+                "tokens": [
+                  {
+                    "key": "surfaceBg",
+                    "kind": "color",
+                    "value": "#FAFDFB"
+                  },
+                  {
+                    "key": "surfaceFg",
+                    "kind": "color",
+                    "value": "#182E26"
+                  },
+                  {
+                    "key": "panelBorder",
+                    "kind": "color",
+                    "value": "#A1BBAE"
+                  },
+                  {
+                    "key": "entryBg",
+                    "kind": "color",
+                    "value": "#DDEFE4"
+                  },
+                  {
+                    "key": "entryBorder",
+                    "kind": "color",
+                    "value": "#87A997"
+                  },
+                  {
+                    "key": "doneBg",
+                    "kind": "color",
+                    "value": "#F0F6F2"
+                  },
+                  {
+                    "key": "mutedFg",
+                    "kind": "color",
+                    "value": "#38584C"
+                  },
+                  {
+                    "key": "cardRadius",
+                    "kind": "radius",
+                    "value": "16px"
+                  },
+                  {
+                    "key": "panelPadding",
+                    "kind": "length",
+                    "value": "16px"
+                  }
+                ],
+                "x": 64,
+                "y": 222
+              },
+              {
+                "id": "con_4td1af",
+                "category": "design",
+                "kind": "control_template",
+                "name": "TodoTaskForm",
+                "templateName": "TodoTaskForm",
+                "targetKind": "card",
+                "description": "A titled panel with optional instructions and a slot for task controls.",
+                "props": [
+                  {
+                    "name": "heading",
+                    "propType": "String",
+                    "defaultValue": "Tasks",
+                    "mode": "oneWay"
+                  },
+                  {
+                    "name": "instructions",
+                    "propType": "String",
+                    "defaultValue": "",
+                    "mode": "oneWay"
+                  },
+                  {
+                    "name": "surface",
+                    "propType": "Color",
+                    "defaultValue": "{res:surfaceBg}",
+                    "mode": "oneWay"
+                  },
+                  {
+                    "name": "border",
+                    "propType": "Color",
+                    "defaultValue": "{res:panelBorder}",
+                    "mode": "oneWay"
+                  }
+                ],
+                "parts": [
+                  {
+                    "id": "heading",
+                    "kind": "text",
+                    "text": "{tpl:heading}",
+                    "fg": "{res:surfaceFg}",
+                    "fontSize": "16px"
+                  },
+                  {
+                    "id": "instructions",
+                    "kind": "text",
+                    "text": "{tpl:instructions}",
+                    "fg": "{res:mutedFg}",
+                    "fontSize": "13px",
+                    "visibleProp": "instructions"
+                  },
+                  {
+                    "id": "content",
+                    "kind": "content_presenter"
+                  }
+                ],
+                "stateTriggers": [],
+                "x": 64,
+                "y": 394,
+                "rootContainer": "border",
+                "rootGapPx": 10,
+                "rootBg": "{tpl:surface}",
+                "rootFg": "{res:surfaceFg}",
+                "rootBorder": "{tpl:border}",
+                "rootRadius": "{res:cardRadius}",
+                "rootPadding": "{res:panelPadding}"
+              },
+              {
+                "id": "con_wkgvre",
+                "category": "design",
+                "kind": "control_template",
+                "name": "TodoTaskList",
+                "templateName": "TodoTaskList",
+                "targetKind": "card",
+                "description": "A task-list panel that projects the live heading, count, and rows.",
+                "props": [
+                  {
+                    "name": "surface",
+                    "propType": "Color",
+                    "defaultValue": "{res:surfaceBg}",
+                    "mode": "oneWay"
+                  }
+                ],
+                "parts": [
+                  {
+                    "id": "content",
+                    "kind": "content_presenter"
+                  }
+                ],
+                "stateTriggers": [],
+                "x": 64,
+                "y": 566,
+                "rootContainer": "border",
+                "rootGapPx": 10,
+                "rootBg": "{tpl:surface}",
+                "rootFg": "{res:surfaceFg}",
+                "rootBorder": "{res:panelBorder}",
+                "rootRadius": "{res:cardRadius}",
+                "rootPadding": "{res:panelPadding}"
+              }
+            ],
+            "edges": [
+              {
+                "id": "e_3sn7xv",
+                "fromNode": "sta_md71wt",
+                "fromPort": "val",
+                "toNode": "pre_uoht2s",
+                "toPort": "in"
+              },
+              {
+                "id": "e_r0r3zd",
+                "fromNode": "pre_uoht2s",
+                "fromPort": "out",
+                "toNode": "pre_p4d30t",
+                "toPort": "in"
+              },
+              {
+                "id": "e_x5g4xq",
+                "fromNode": "sta_vkilbi",
+                "fromPort": "val",
+                "toNode": "pre_3ht4ky",
+                "toPort": "in"
+              },
+              {
+                "id": "e_1wpk18",
+                "fromNode": "com_3iywvi",
+                "fromPort": "out",
+                "toNode": "pre_3ht4ky",
+                "toPort": "in"
+              },
+              {
+                "id": "e_zj59bo",
+                "fromNode": "pre_3ht4ky",
+                "fromPort": "out",
+                "toNode": "pre_8hfn16",
+                "toPort": "in"
+              },
+              {
+                "id": "e_tif6b3",
+                "fromNode": "sta_vkilbi",
+                "fromPort": "val",
+                "toNode": "pre_ijq8ov",
+                "toPort": "in"
+              },
+              {
+                "id": "e_3vsqek",
+                "fromNode": "com_rolrta",
+                "fromPort": "out",
+                "toNode": "pre_ijq8ov",
+                "toPort": "in"
+              },
+              {
+                "id": "e_4tpwum",
+                "fromNode": "pre_ijq8ov",
+                "fromPort": "out",
+                "toNode": "pre_mn46k8",
+                "toPort": "in"
+              },
+              {
+                "id": "e_bcq5jg",
+                "fromNode": "sty_em2z1w",
+                "fromPort": "style",
+                "toNode": "con_fulqvr",
+                "toPort": "style"
+              },
+              {
+                "id": "e_ol3lz2",
+                "fromNode": "con_fulqvr",
+                "fromPort": "children",
+                "toNode": "tex_0d3j14",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_qplcl4",
+                "fromNode": "con_fulqvr",
+                "fromPort": "children",
+                "toNode": "con_xes36t",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_efq533",
+                "fromNode": "con_xes36t",
+                "fromPort": "children",
+                "toNode": "inp_663njr",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_e2xam9",
+                "fromNode": "sta_md71wt",
+                "fromPort": "val",
+                "toNode": "inp_663njr",
+                "toPort": "value"
+              },
+              {
+                "id": "e_z2mrtw",
+                "fromNode": "con_xes36t",
+                "fromPort": "children",
+                "toNode": "but_lhyfmu",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_qhzn1p",
+                "fromNode": "but_lhyfmu",
+                "fromPort": "onClick",
+                "toNode": "act_6x2hlz",
+                "toPort": "trigger"
+              },
+              {
+                "id": "e_c88bba",
+                "fromNode": "pre_p4d30t",
+                "fromPort": "out",
+                "toNode": "but_lhyfmu",
+                "toPort": "disabled"
+              },
+              {
+                "id": "e_8z0vqr",
+                "fromNode": "con_fulqvr",
+                "fromPort": "children",
+                "toNode": "con_oxk5uz",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_okjvw1",
+                "fromNode": "con_oxk5uz",
+                "fromPort": "children",
+                "toNode": "inp_0iq5vt",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_zd8gzp",
+                "fromNode": "sta_vkilbi",
+                "fromPort": "val",
+                "toNode": "inp_0iq5vt",
+                "toPort": "value"
+              },
+              {
+                "id": "e_fi6rg6",
+                "fromNode": "con_oxk5uz",
+                "fromPort": "children",
+                "toNode": "but_76k80y",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_xznfzb",
+                "fromNode": "but_76k80y",
+                "fromPort": "onClick",
+                "toNode": "act_24m10a",
+                "toPort": "trigger"
+              },
+              {
+                "id": "e_39wdfy",
+                "fromNode": "pre_8hfn16",
+                "fromPort": "out",
+                "toNode": "but_76k80y",
+                "toPort": "disabled"
+              },
+              {
+                "id": "e_v01j6v",
+                "fromNode": "con_oxk5uz",
+                "fromPort": "children",
+                "toNode": "but_yxrhj6",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_jvjw9x",
+                "fromNode": "but_yxrhj6",
+                "fromPort": "onClick",
+                "toNode": "act_6r1ago",
+                "toPort": "trigger"
+              },
+              {
+                "id": "e_528cnv",
+                "fromNode": "pre_mn46k8",
+                "fromPort": "out",
+                "toNode": "but_yxrhj6",
+                "toPort": "disabled"
+              },
+              {
+                "id": "e_wnyq65",
+                "fromNode": "con_fulqvr",
+                "fromPort": "children",
+                "toNode": "con_xe3n75",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_7m5dpp",
+                "fromNode": "con_xe3n75",
+                "fromPort": "children",
+                "toNode": "tex_7qhaau",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_2irxaw",
+                "fromNode": "com_3iywvi",
+                "fromPort": "out",
+                "toNode": "tex_7qhaau",
+                "toPort": "text"
+              },
+              {
+                "id": "e_31u5gw",
+                "fromNode": "con_xe3n75",
+                "fromPort": "children",
+                "toNode": "lis_kibp68",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_6h82fy",
+                "fromNode": "col_hz57qb",
+                "fromPort": "items",
+                "toNode": "lis_kibp68",
+                "toPort": "items"
+              },
+              {
+                "id": "e_a4dcls",
+                "fromNode": "con_fulqvr",
+                "fromPort": "children",
+                "toNode": "con_ki8p8p",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_083hp9",
+                "fromNode": "con_ki8p8p",
+                "fromPort": "children",
+                "toNode": "tex_2m6h7w",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_dn2ip7",
+                "fromNode": "com_rolrta",
+                "fromPort": "out",
+                "toNode": "tex_2m6h7w",
+                "toPort": "text"
+              },
+              {
+                "id": "e_kta163",
+                "fromNode": "con_ki8p8p",
+                "fromPort": "children",
+                "toNode": "lis_c5pl21",
+                "toPort": "parent"
+              },
+              {
+                "id": "e_bbwhr9",
+                "fromNode": "col_amuomf",
+                "fromPort": "items",
+                "toNode": "lis_c5pl21",
+                "toPort": "items"
+              },
+              {
+                "id": "e_fyerxo",
+                "fromNode": "col_hz57qb",
+                "fromPort": "items",
+                "toNode": "com_3iywvi",
+                "toPort": "in"
+              },
+              {
+                "id": "e_b8x0g2",
+                "fromNode": "col_amuomf",
+                "fromPort": "items",
+                "toNode": "com_rolrta",
+                "toPort": "in"
+              },
+              {
+                "id": "e_bo68nw",
+                "fromNode": "pre_uoht2s",
+                "fromPort": "out",
+                "toNode": "act_6x2hlz",
+                "toPort": "guard"
+              },
+              {
+                "id": "e_od8at6",
+                "fromNode": "pre_3ht4ky",
+                "fromPort": "out",
+                "toNode": "act_24m10a",
+                "toPort": "guard"
+              },
+              {
+                "id": "e_pktd8n",
+                "fromNode": "pre_ijq8ov",
+                "fromPort": "out",
+                "toNode": "act_6r1ago",
+                "toPort": "guard"
+              },
+              {
+                "id": "e_2ho1h6",
+                "fromNode": "act_6x2hlz",
+                "fromPort": "effect",
+                "toNode": "col_hz57qb",
+                "toPort": "mutate"
+              },
+              {
+                "id": "e_bvgvfi",
+                "fromNode": "act_6x2hlz",
+                "fromPort": "effect",
+                "toNode": "sta_md71wt",
+                "toPort": "mutate"
+              },
+              {
+                "id": "e_8blrft",
+                "fromNode": "act_24m10a",
+                "fromPort": "effect",
+                "toNode": "col_hz57qb",
+                "toPort": "mutate"
+              },
+              {
+                "id": "e_1dram2",
+                "fromNode": "act_24m10a",
+                "fromPort": "effect",
+                "toNode": "col_amuomf",
+                "toPort": "mutate"
+              },
+              {
+                "id": "e_1w3pli",
+                "fromNode": "act_24m10a",
+                "fromPort": "effect",
+                "toNode": "sta_vkilbi",
+                "toPort": "mutate"
+              },
+              {
+                "id": "e_rw4ap9",
+                "fromNode": "act_6r1ago",
+                "fromPort": "effect",
+                "toNode": "col_hz57qb",
+                "toPort": "mutate"
+              },
+              {
+                "id": "e_9495xf",
+                "fromNode": "act_6r1ago",
+                "fromPort": "effect",
+                "toNode": "col_amuomf",
+                "toPort": "mutate"
+              },
+              {
+                "id": "e_kg9ku8",
+                "fromNode": "act_6r1ago",
+                "fromPort": "effect",
+                "toNode": "sta_vkilbi",
+                "toPort": "mutate"
+              },
+              {
+                "id": "e_r00rfo",
+                "fromNode": "res_dz5yl7",
+                "fromPort": "res",
+                "toNode": "con_4td1af",
+                "toPort": "res"
+              },
+              {
+                "id": "e_cir8kz",
+                "fromNode": "res_dz5yl7",
+                "fromPort": "res",
+                "toNode": "con_wkgvre",
+                "toPort": "res"
+              },
+              {
+                "id": "e_pdctpp",
+                "fromNode": "con_4td1af",
+                "fromPort": "template",
+                "toNode": "con_xes36t",
+                "toPort": "template"
+              },
+              {
+                "id": "e_ilfb00",
+                "fromNode": "con_4td1af",
+                "fromPort": "template",
+                "toNode": "con_oxk5uz",
+                "toPort": "template"
+              },
+              {
+                "id": "e_wd0ghz",
+                "fromNode": "con_wkgvre",
+                "fromPort": "template",
+                "toNode": "con_xe3n75",
+                "toPort": "template"
+              },
+              {
+                "id": "e_2o3p5w",
+                "fromNode": "con_wkgvre",
+                "fromPort": "template",
+                "toNode": "con_ki8p8p",
+                "toPort": "template"
+              }
+            ]
+          },
+          "version": 34
+        }
+      ]
+    }
+  ],
+  "workflows": []
+}

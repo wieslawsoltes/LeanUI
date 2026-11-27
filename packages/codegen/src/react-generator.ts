@@ -1,5 +1,6 @@
 import {
   ExprEngine,
+  buildStyleProperties,
   computeInitialStateMap,
   getCollectionSchemas,
   getDerivedEvaluationOrder,
@@ -23,6 +24,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
+import { COMPACT_VIEW_CSS } from './compact-view-css.js';
 
 function leanTypeToTs(t: LeanType): string {
   if (t === 'Nat' || t === 'Int') return 'number';
@@ -58,6 +60,8 @@ export function generateReactTsx(graph: SpecGraph): string {
   const leanDefs = getNodesByKind(graph.nodes, 'lean_def');
   const customFuncs = getLeanDefFunctions(graph.nodes);
   const collectionSchemas = getCollectionSchemas(graph.nodes);
+  const styles = getNodesByKind(graph.nodes, 'style');
+  const compactView = styles.some((style) => style.density === 'compact');
 
   const appName = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
   const knownNames = [
@@ -260,8 +264,13 @@ export function generateReactTsx(graph: SpecGraph): string {
       const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
       const formAttr = tag === 'form' ? ' onSubmit={(e) => e.preventDefault()}' : '';
       const cls = `card-box layout-${node.layout || 'col'} variant-${node.styleVariant || 'card'}`;
-      if (!children.length) return `${pad}<${tag} className="${cls}"${formAttr} />`;
-      return `${pad}<${tag} className="${cls}"${formAttr}>\n${children.join('\n')}\n${pad}</${tag}>`;
+      const styleSource = resolveEffectiveSource(graph, node.id, 'style');
+      const styleAttr = styleSource?.kind === 'style'
+        ? ` style={${JSON.stringify(buildStyleProperties(styleSource, styles))} as React.CSSProperties}`
+        : '';
+      const density = styleSource?.kind === 'style' && styleSource.density === 'compact' ? ' data-view-density="compact"' : '';
+      if (!children.length) return `${pad}<${tag} className="${cls}"${formAttr}${styleAttr}${density} />`;
+      return `${pad}<${tag} className="${cls}"${formAttr}${styleAttr}${density}>\n${children.join('\n')}\n${pad}</${tag}>`;
     }
     if (node.kind === 'conditional') {
       const whenEdge = getIncomingEdge(graph.edges, node.id, 'when');
@@ -367,7 +376,12 @@ export function generateReactTsx(graph: SpecGraph): string {
           : null;
       const tag = node.ordered ? 'ol' : 'ul';
       if (!key) return `${pad}<${tag} className="data-list" />`;
-      return `${pad}<${tag} className="data-list">{env.${key}.map((item, idx) => <li key={idx}>{${JSON.stringify(node.itemTemplate || '{title}')}.replace(/\\{(\\w+)\\}/g, (_, k) => String((item as Record<string, unknown>)[k] ?? ''))}</li>)}</${tag}>`;
+      const itemLabel = `${JSON.stringify(node.itemTemplate || '{title}')}.replace(/\\{(\\w+)\\}/g, (_, key) => String((item as unknown as Record<string, unknown>)[key] ?? ''))`;
+      const remove = node.showRemoveButton && (src?.kind === 'collection' || src?.kind === 'datasource')
+        ? `<button type="button" className="row-del-btn" aria-label={'Remove task: ' + label} onClick={() => dispatch({ type: ${JSON.stringify(`remove${toPascalCase(src.name)}At`)}, index: idx })}>×</button>`
+        : '';
+      const empty = `<li className="data-list-empty">{${JSON.stringify(node.emptyText || 'No items')}}</li>`;
+      return `${pad}<${tag} className="data-list">{env.${key}.length ? env.${key}.map((item, idx) => { const label = ${itemLabel}; return <li key={idx}><span>{label}</span>${remove}</li>; }) : ${empty}}</${tag}>`;
     }
     if (node.kind === 'table') {
       const edge = getIncomingEdge(graph.edges, node.id, 'rows');
@@ -476,6 +490,9 @@ export function generateReactTsx(graph: SpecGraph): string {
       const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
       const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
       const clkAttr = clkAct && clkAct.kind === 'action' ? ` onClick={() => dispatch({ type: ${JSON.stringify(toPascalCase(clkAct.name))} })}` : '';
+      const disabledEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+      const disabledSource = disabledEdge ? getNodeById(graph.nodes, disabledEdge.fromNode) : null;
+      const disabledAttr = disabledSource ? ` disabled={Boolean(env.${sanitizeIdent(disabledSource.name)})}` : '';
       const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
       const interpRoot = (raw?: string) =>
         interpolateTemplateString(raw, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
@@ -483,7 +500,7 @@ export function generateReactTsx(graph: SpecGraph): string {
         if (p.kind === 'content_presenter') return children.join('\n');
         const txt = interpRoot(p.text);
         if (p.kind === 'badge') return `${pad}  <span className="badge">${txt}</span>`;
-        if (p.kind === 'button') return `${pad}  <button type="button" className="btn btn-primary"${clkAttr}>${txt}</button>`;
+        if (p.kind === 'button') return `${pad}  <button type="button" className="btn btn-primary"${clkAttr}${disabledAttr}>${txt}</button>`;
         return `${pad}  <div className="tpl-part">${txt}</div>`;
       });
 
@@ -493,7 +510,7 @@ export function generateReactTsx(graph: SpecGraph): string {
           if (child.partKind === 'content_presenter') return children.join('\n');
           const txt = interpRoot(child.text);
           if (child.partKind === 'badge') return `${cpad}<span className="badge">${txt}</span>`;
-          if (child.partKind === 'button') return `${cpad}<button type="button" className="btn btn-primary"${clkAttr}>${txt}</button>`;
+          if (child.partKind === 'button') return `${cpad}<button type="button" className="btn btn-primary"${clkAttr}${disabledAttr}>${txt}</button>`;
           if (child.partKind === 'divider') return `${cpad}<hr className="gen-divider" />`;
           return `${cpad}<div className="tpl-part">${txt}</div>`;
         }
@@ -552,7 +569,7 @@ export function generateReactTsx(graph: SpecGraph): string {
 
       const rootLayout = resolveControlTemplateRootLayout(tpl, interpRoot);
       const rootTag = rootLayout.htmlTag;
-      const rootBtnAttrs = rootTag === 'button' ? ` type="button"${clkAttr}` : '';
+      const rootBtnAttrs = rootTag === 'button' ? ` type="button"${clkAttr}${disabledAttr}` : '';
       const styleJson = JSON.stringify(rootLayout.inlineStyles);
       return `${pad}<${rootTag}${rootBtnAttrs} className="${rootLayout.className}" data-template=${JSON.stringify(tpl?.templateName || node.templateName || node.name)} data-root-container=${JSON.stringify(rootLayout.container)} aria-label=${JSON.stringify(node.ariaLabel || node.name)} style={${styleJson}}>\n${combinedJsx}\n${pad}</${rootTag}>`;
     }
@@ -653,12 +670,13 @@ export function ${appName}(): React.JSX.Element {
 
   return (
     <div className="app-root">
+${compactView ? `      <style>{${JSON.stringify(COMPACT_VIEW_CSS)}}</style>` : ''}
 ${jsxTree || '      <div />'}
-      <div className={allHold ? 'inv-bar' : 'inv-bar violated'}>
+      ${compactView ? '{invariants.length > 0 && ' : ''}<div className={allHold ? 'inv-bar' : 'inv-bar violated'}>
         {invariants.length
           ? invariants.map((i) => \`\${i.holds ? '✓' : '✗'} \${i.name}\`).join('  |  ')
           : '✓ Specification active'}
-      </div>
+      </div>${compactView ? '}' : ''}
     </div>
   );
 }

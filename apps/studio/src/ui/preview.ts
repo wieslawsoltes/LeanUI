@@ -50,6 +50,7 @@ import {
   getPrimarySelectedNodeId,
   isInControlTemplateScope,
   recordRuntimeStep,
+  toRuntimeGraph,
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
@@ -64,8 +65,9 @@ const dsOpenFormIds = new Set<string>();
 let activeRealtimeUnsubs: Array<() => void> = [];
 
 function getWiredParamValue(state: StudioState, dsNode: DataSourceNode): RuntimePrimitive | undefined {
-  const paramEdge = getIncomingEdge(state.edges, dsNode.id, 'param');
-  const paramSrc = paramEdge ? getNodeById(state.nodes, paramEdge.fromNode) : null;
+  const graph = toRuntimeGraph(state);
+  const paramEdge = getIncomingEdge(graph.edges, dsNode.id, 'param');
+  const paramSrc = paramEdge ? getNodeById(graph.nodes, paramEdge.fromNode) : null;
   if (paramSrc && (paramSrc.kind === 'state' || paramSrc.kind === 'computed')) {
     const val = state.runtimeState[paramSrc.name];
     if (!Array.isArray(val)) return val;
@@ -87,7 +89,7 @@ export async function runLiveDataSourceFetch(
   const res = await fetchDataSourceRows(dsNode, { paramValue });
 
   // Abort if user switched away to a different module while fetch was in flight
-  if (!state.nodes.some((n) => n.id === dsNode.id)) return;
+  if (!toRuntimeGraph(state).nodes.some((n) => n.id === dsNode.id)) return;
 
   dsStatusById.set(dsNode.id, {
     text: res.statusText,
@@ -363,6 +365,7 @@ function renderTemplateSceneNode(
       const css = buildStyleInlineCss(src);
       el.setAttribute('style', `${el.getAttribute('style') ? el.getAttribute('style') + '; ' : ''}${css}`);
       el.classList.add('gen-styled-surface');
+      if (src.density) el.dataset.viewDensity = src.density;
     }
   };
   const appendChildren = (host: HTMLElement) => {
@@ -1052,13 +1055,14 @@ function renderControlTemplateLivePreview(
 }
 
 export function renderPreviewStructure(state: StudioState, callbacks?: StudioCallbacks): void {
+  const graph = toRuntimeGraph(state);
   const mount = getRequiredEl('previewMount');
   mount.innerHTML = '';
 
   // Sync live i18n Locale Switcher in preview browser bar when graph or active ControlTemplate scope has Resource bundles
   const localeSel = document.getElementById('previewLocaleSelect') as HTMLSelectElement | null;
   const ctxBundle = getActiveContextResourceBundle(state);
-  const resNodes = getNodesByKind(state.nodes, 'resource');
+  const resNodes = getNodesByKind(graph.nodes, 'resource');
   const effectiveBundles = resNodes.length > 0 ? resNodes : ctxBundle ? [ctxBundle] : [];
   if (localeSel) {
     const locales = [...new Set(effectiveBundles.flatMap((r) => r.locales || []))];
@@ -1083,26 +1087,27 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
   }
 
   const resolveViewResource = (nodeId: string, resourceKey: string | undefined, fallback: string): string => {
-    const resEdge = getIncomingEdge(state.edges, nodeId, 'res');
-    const resNode = resEdge ? getNodeById(state.nodes, resEdge.fromNode) : null;
+    const resEdge = getIncomingEdge(graph.edges, nodeId, 'res');
+    const resNode = resEdge ? getNodeById(graph.nodes, resEdge.fromNode) : null;
     if (resNode && resNode.kind === 'resource' && resourceKey) {
       return resolveResourceValue(resNode, resourceKey, state.previewLocale || resNode.locales[0] || 'en') ?? fallback;
     }
     return fallback;
   };
 
-  const allStyles = getNodesByKind(state.nodes, 'style');
+  const allStyles = getNodesByKind(graph.nodes, 'style');
   const applyWiredStyle = (el: HTMLElement, nodeId: string): void => {
-    const styleEdge = getIncomingEdge(state.edges, nodeId, 'style');
-    const styleNode = styleEdge ? getNodeById(state.nodes, styleEdge.fromNode) : null;
+    const styleEdge = getIncomingEdge(graph.edges, nodeId, 'style');
+    const styleNode = styleEdge ? getNodeById(graph.nodes, styleEdge.fromNode) : null;
     if (styleNode && styleNode.kind === 'style') {
       const css = buildStyleInlineCss(styleNode, allStyles);
       el.setAttribute('style', `${el.getAttribute('style') ? el.getAttribute('style') + '; ' : ''}${css}`);
       el.classList.add('gen-styled-surface');
+      if (styleNode.density) el.dataset.viewDensity = styleNode.density;
     }
   };
 
-  const roots = getRootViews(state);
+  const roots = getRootViews(graph);
   if (!roots.length) {
     mount.innerHTML = `<div style="text-align:center;color:#64748b;padding:30px 10px;font-size:13px;">Add View Layer nodes (Container, Text, Input, List, Table, Button) on the canvas to build your live UI.</div>`;
     updatePreviewBindings(state, callbacks);
@@ -1177,7 +1182,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       el.dataset.previewNodeId = node.id;
       applyWiredStyle(el, node.id);
       if (tag === 'form') el.addEventListener('submit', (e) => e.preventDefault());
-      getViewChildren(state, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
+      getViewChildren(graph, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
       return el;
     }
 
@@ -1197,7 +1202,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       }
       const body = document.createElement('div');
       body.className = `gen-card-body layout-col`;
-      getViewChildren(state, node.id).forEach((ch) => body.appendChild(buildDom(ch)));
+      getViewChildren(graph, node.id).forEach((ch) => body.appendChild(buildDom(ch)));
       el.appendChild(body);
       if (node.footerText) {
         const ft = document.createElement('footer');
@@ -1219,7 +1224,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       wrap.appendChild(hdr);
       const body = document.createElement('div');
       body.className = 'gen-modal-body';
-      getViewChildren(state, node.id).forEach((ch) => body.appendChild(buildDom(ch)));
+      getViewChildren(graph, node.id).forEach((ch) => body.appendChild(buildDom(ch)));
       wrap.appendChild(body);
       return wrap;
     }
@@ -1242,7 +1247,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       }
       el.style.padding = `${Math.max(0, Math.round(node.paddingPx ?? 8))}px`;
       applyWiredStyle(el, node.id);
-      getViewChildren(state, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
+      getViewChildren(graph, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
       return el;
     }
 
@@ -1256,7 +1261,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       det.appendChild(sum);
       const content = document.createElement('div');
       content.className = 'gen-accordion-body';
-      getViewChildren(state, node.id).forEach((ch) => content.appendChild(buildDom(ch)));
+      getViewChildren(graph, node.id).forEach((ch) => content.appendChild(buildDom(ch)));
       det.appendChild(content);
       return det;
     }
@@ -1284,8 +1289,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
 
     if (node.kind === 'slider') {
       // Built per modern-web-guidance `slider` guide: native labeled <input type="range">, aria-valuetext & CSS custom properties
-      const edge = getIncomingEdge(state.edges, node.id, 'value');
-      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       const bindState = src && src.kind === 'state' ? src : null;
       const lo = Math.max(0, Math.floor(node.min));
       const hi = Math.max(lo + 1, Math.floor(node.max));
@@ -1344,7 +1349,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       const el = document.createElement('div');
       el.className = 'gen-conditional';
       el.dataset.previewNodeId = node.id;
-      getViewChildren(state, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
+      getViewChildren(graph, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
       return el;
     }
 
@@ -1367,7 +1372,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
         bar.appendChild(b);
       });
       wrap.appendChild(bar);
-      const children = getViewChildren(state, node.id);
+      const children = getViewChildren(graph, node.id);
       if (children.length) {
         const chosen = children[Math.min(activeIdx, children.length - 1)];
         wrap.appendChild(buildDom(chosen));
@@ -1384,8 +1389,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     }
 
     if (node.kind === 'input') {
-      const edge = getIncomingEdge(state.edges, node.id, 'value');
-      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       const bindState = src && src.kind === 'state' ? src : null;
 
       if (node.inputType === 'checkbox') {
@@ -1423,6 +1428,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       const inp = document.createElement('input');
       inp.type = node.inputType || 'text';
       inp.className = 'gen-input';
+      inp.id = `preview_input_${node.id}`;
+      lbl.htmlFor = inp.id;
       inp.placeholder = node.placeholder || '';
       inp.dataset.previewNodeId = node.id;
       inp.addEventListener('input', () => {
@@ -1445,8 +1452,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     }
 
     if (node.kind === 'textarea') {
-      const edge = getIncomingEdge(state.edges, node.id, 'value');
-      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       const bindState = src && src.kind === 'state' ? src : null;
       const wrap = document.createElement('div');
       wrap.className = 'gen-field';
@@ -1477,8 +1484,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     }
 
     if (node.kind === 'select') {
-      const edge = getIncomingEdge(state.edges, node.id, 'value');
-      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       const bindState = src && src.kind === 'state' ? src : null;
       const wrap = document.createElement('div');
       wrap.className = 'gen-field';
@@ -1506,8 +1513,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
             node.id
           );
           // Re-fetch any online DataSource whose `param` input is wired to this state (e.g. HN Feed selector!)
-          getNodesByKind(state.nodes, 'datasource').forEach((ds) => {
-            const pEdge = getIncomingEdge(state.edges, ds.id, 'param');
+          getNodesByKind(graph.nodes, 'datasource').forEach((ds) => {
+            const pEdge = getIncomingEdge(graph.edges, ds.id, 'param');
             if (pEdge && pEdge.fromNode === bindState.id) {
               void runLiveDataSourceFetch(state, ds, callbacks);
             }
@@ -1520,8 +1527,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     }
 
     if (node.kind === 'toggle') {
-      const edge = getIncomingEdge(state.edges, node.id, 'checked');
-      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const edge = getIncomingEdge(graph.edges, node.id, 'checked');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       const bindState = src && src.kind === 'state' ? src : null;
       const label = document.createElement('label');
       label.className = 'gen-toggle-row';
@@ -1659,7 +1666,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
         minW > 0 ? `repeat(auto-fit, minmax(${minW}px, 1fr))` : `repeat(${cols}, minmax(0, 1fr))`;
       el.style.gap = `${Math.max(0, Math.round(node.gapPx ?? 12))}px`;
       applyWiredStyle(el, node.id);
-      getViewChildren(state, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
+      getViewChildren(graph, node.id).forEach((ch) => el.appendChild(buildDom(ch)));
       return el;
     }
 
@@ -1676,7 +1683,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
         el.style.gridTemplateRows = `${pct}% 1fr`;
       }
       applyWiredStyle(el, node.id);
-      const children = getViewChildren(state, node.id);
+      const children = getViewChildren(graph, node.id);
       const leftPane = document.createElement('div');
       leftPane.className = 'gen-split-pane';
       const rightPane = document.createElement('div');
@@ -1699,7 +1706,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       head.innerHTML = `<span>${escapeHtml(node.title || node.name)}</span><span class="gen-chart-type-pill">${escapeHtml(node.side || 'right')}</span>`;
       const body = document.createElement('div');
       body.className = 'gen-drawer-body';
-      getViewChildren(state, node.id).forEach((ch) => body.appendChild(buildDom(ch)));
+      getViewChildren(graph, node.id).forEach((ch) => body.appendChild(buildDom(ch)));
       aside.appendChild(head);
       aside.appendChild(body);
       return aside;
@@ -1757,8 +1764,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     }
 
     if (node.kind === 'chip_group') {
-      const edge = getIncomingEdge(state.edges, node.id, 'value');
-      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       const bindState = src && src.kind === 'state' ? src : null;
       const wrap = document.createElement('div');
       wrap.className = 'gen-chip-group';
@@ -1799,8 +1806,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     }
 
     if (node.kind === 'date_picker') {
-      const edge = getIncomingEdge(state.edges, node.id, 'value');
-      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       const bindState = src && src.kind === 'state' ? src : null;
       const wrap = document.createElement('div');
       wrap.className = 'gen-field';
@@ -1832,8 +1839,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     }
 
     if (node.kind === 'color_picker') {
-      const edge = getIncomingEdge(state.edges, node.id, 'value');
-      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       const bindState = src && src.kind === 'state' ? src : null;
       const wrap = document.createElement('div');
       wrap.className = 'gen-color-field';
@@ -1890,8 +1897,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     }
 
     if (node.kind === 'rating') {
-      const edge = getIncomingEdge(state.edges, node.id, 'value');
-      const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+      const edge = getIncomingEdge(graph.edges, node.id, 'value');
+      const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
       const bindState = src && src.kind === 'state' ? src : null;
       const maxStars = Math.max(1, Math.min(10, Math.round(node.maxStars || 5)));
       const wrap = document.createElement('div');
@@ -2025,18 +2032,18 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     tpl: ControlTemplateNode | null;
     bundle: ResourceBundleNode | null;
   } {
-    const tplEdge = getIncomingEdge(state.edges, node.id, 'template');
-    const tplByEdge = tplEdge ? getNodeById(state.nodes, tplEdge.fromNode) : null;
+    const tplEdge = getIncomingEdge(graph.edges, node.id, 'template');
+    const tplByEdge = tplEdge ? getNodeById(graph.nodes, tplEdge.fromNode) : null;
     const tpl =
       tplByEdge && tplByEdge.kind === 'control_template'
         ? tplByEdge
-        : getNodesByKind(state.nodes, 'control_template').find(
+        : getNodesByKind(graph.nodes, 'control_template').find(
             (t) => t.templateName === node.templateName || t.name === node.templateName
           ) || null;
-    const ownResEdge = getIncomingEdge(state.edges, node.id, 'res');
-    const ownRes = ownResEdge ? getNodeById(state.nodes, ownResEdge.fromNode) : null;
-    const tplResEdge = tpl ? getIncomingEdge(state.edges, tpl.id, 'res') : null;
-    const tplRes = tplResEdge ? getNodeById(state.nodes, tplResEdge.fromNode) : null;
+    const ownResEdge = getIncomingEdge(graph.edges, node.id, 'res');
+    const ownRes = ownResEdge ? getNodeById(graph.nodes, ownResEdge.fromNode) : null;
+    const tplResEdge = tpl ? getIncomingEdge(graph.edges, tpl.id, 'res') : null;
+    const tplRes = tplResEdge ? getNodeById(graph.nodes, tplResEdge.fromNode) : null;
     const bundle =
       ownRes && ownRes.kind === 'resource'
         ? ownRes
@@ -2048,16 +2055,16 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
 
   function dispatchNamedEvent(sourceNodeId: string, portId = 'onClick'): void {
     const clkEdge =
-      getOutgoingEdge(state.edges, sourceNodeId, portId) ??
-      (portId !== 'onClick' ? getOutgoingEdge(state.edges, sourceNodeId, 'onClick') : undefined);
-    const target = clkEdge ? getNodeById(state.nodes, clkEdge.toNode) : null;
+      getOutgoingEdge(graph.edges, sourceNodeId, portId) ??
+      (portId !== 'onClick' ? getOutgoingEdge(graph.edges, sourceNodeId, 'onClick') : undefined);
+    const target = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
     if (target && target.kind === 'action') {
       commitRuntimeTransition(
         state,
         `dispatch Action.${toPascalCase(target.name)}`,
         () => {
-          state.runtimeState = applyActionToState(state, target, state.runtimeState);
-          getNodesByKind(state.nodes, 'datasource').forEach((ds) => {
+          state.runtimeState = applyActionToState(graph, target, state.runtimeState);
+          getNodesByKind(graph.nodes, 'datasource').forEach((ds) => {
             if (ds.persistLocally !== false && Array.isArray(state.runtimeState[ds.name])) {
               savePersistedDataSourceRows(ds, state.runtimeState[ds.name] as RuntimeRecord[]);
             }
@@ -2078,7 +2085,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
           state,
           `fsm ${target.name}.${firstMatching.event}`,
           () => {
-            state.runtimeState = advanceStateMachine(state, target.id, state.runtimeState, firstMatching.event);
+            state.runtimeState = advanceStateMachine(graph, target.id, state.runtimeState, firstMatching.event);
           },
           callbacks,
           target.id
@@ -2091,9 +2098,9 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     const { tpl, bundle } = resolveTemplateAndBundle(node);
     const darkMode = isPreviewDarkMode();
     const locale = state.previewLocale || bundle?.locales[0] || 'en';
-    const env = evaluateFullEnv(state, state.runtimeState);
-    const dataEdge = getIncomingEdge(state.edges, node.id, 'data');
-    const dataSrc = dataEdge ? getNodeById(state.nodes, dataEdge.fromNode) : null;
+    const env = evaluateFullEnv(graph, state.runtimeState);
+    const dataEdge = getIncomingEdge(graph.edges, node.id, 'data');
+    const dataSrc = dataEdge ? getNodeById(graph.nodes, dataEdge.fromNode) : null;
     const dataValue = dataSrc ? env[dataSrc.name] : undefined;
 
     const interp = (raw?: string) =>
@@ -2134,8 +2141,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
 
     applyWiredStyle(wrap, node.id);
 
-    const hasClickAction = Boolean(getOutgoingEdge(state.edges, node.id, 'onClick'));
-    const children = getViewChildren(state, node.id);
+    const hasClickAction = Boolean(getOutgoingEdge(graph.edges, node.id, 'onClick'));
+    const children = getViewChildren(graph, node.id);
     let projectedSlot = false;
     const tplSceneChildren = tpl?.templateSpecGraph ? getTemplateRootViewChildren(tpl.templateSpecGraph) : [];
 
@@ -2229,7 +2236,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
           const m = bindingExpr.match(/^\{(\w+)\}$/) || bindingExpr.match(/^(\w+)$/);
           const fieldName = m?.[1];
           const targetStateNode = fieldName
-            ? getNodesByKind(state.nodes, 'state').find((s) => s.name === fieldName)
+            ? getNodesByKind(graph.nodes, 'state').find((s) => s.name === fieldName)
             : null;
           if (targetStateNode) {
             const coerced = coerceInitValue(String(nextVal), targetStateNode.leanType);
@@ -2311,7 +2318,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
   activeRealtimeUnsubs = [];
 
   // Render Live DataSource Control Bar (Hacker News / REST Refresh, MS Access Auto-Form + FK Lookup, Firebase Sync, Local File Import/CSV Export)
-  const dataSources = getNodesByKind(state.nodes, 'datasource');
+  const dataSources = getNodesByKind(graph.nodes, 'datasource');
   if (dataSources.length > 0) {
     const dsBar = document.createElement('div');
     dsBar.className = 'ds-live-bar';
@@ -2516,7 +2523,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       // Attach Firebase / MS Access live multi-tab BroadcastChannel sync
       if (ds.realtimeSync) {
         const unsub = subscribeRealtimeDataSource(ds, (syncedRows) => {
-          if (!state.nodes.some((n) => n.id === ds.id)) return;
+          if (!toRuntimeGraph(state).nodes.some((n) => n.id === ds.id)) return;
           dsStatusById.set(ds.id, { text: `● Live Tab Sync (${syncedRows.length} rows)`, kind: 'live' });
           state.runtimeState[ds.name] = syncedRows;
           state.runtimeState[`${ds.name}_count`] = syncedRows.length;
@@ -2541,7 +2548,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
   roots.forEach((r) => mount.appendChild(buildDom(r)));
 
   // Verified Design System & Resource Bundle View Strip (renders Styles & Resources as verified visual previews)
-  const styles = getNodesByKind(state.nodes, 'style');
+  const styles = getNodesByKind(graph.nodes, 'style');
   if (styles.length || resNodes.length) {
     const strip = document.createElement('section');
     strip.className = 'gen-design-audit-strip';
@@ -2602,19 +2609,20 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
 }
 
 export function updatePreviewBindings(state: StudioState, callbacks?: StudioCallbacks): void {
-  const env = evaluateFullEnv(state, state.runtimeState);
+  const graph = toRuntimeGraph(state);
+  const env = evaluateFullEnv(graph, state.runtimeState);
   const mount = getRequiredEl('previewMount');
 
-  getNodesByKind(state.nodes, 'text').forEach((node) => {
+  getNodesByKind(graph.nodes, 'text').forEach((node) => {
     const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'text');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'text');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     if (src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate')) {
       el.textContent = `${node.prefixText || ''}${String(env[src.name] ?? '')}${node.suffixText || ''}`;
     } else {
-      const resEdge = getIncomingEdge(state.edges, node.id, 'res');
-      const resNode = resEdge ? getNodeById(state.nodes, resEdge.fromNode) : null;
+      const resEdge = getIncomingEdge(graph.edges, node.id, 'res');
+      const resNode = resEdge ? getNodeById(graph.nodes, resEdge.fromNode) : null;
       const localized =
         resNode && resNode.kind === 'resource' && node.resourceKey
           ? resolveResourceValue(resNode, node.resourceKey, state.previewLocale || resNode.locales[0] || 'en')
@@ -2623,21 +2631,21 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     }
   });
 
-  getNodesByKind(state.nodes, 'stat').forEach((node) => {
+  getNodesByKind(graph.nodes, 'stat').forEach((node) => {
     const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'value');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'value');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     const val = src && (src.kind === 'state' || src.kind === 'computed') ? String(env[src.name] ?? '0') : node.staticValue || '0';
     const valEl = el.querySelector<HTMLElement>('.gen-stat-val');
     if (valEl) valEl.textContent = `${val}${node.unit || ''}`;
   });
 
-  getNodesByKind(state.nodes, 'slider').forEach((node) => {
+  getNodesByKind(graph.nodes, 'slider').forEach((node) => {
     const inp = mount.querySelector<HTMLInputElement>(`input[data-preview-node-id="${node.id}"]`);
     if (!inp) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'value');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'value');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     const val = src && (src.kind === 'state' || src.kind === 'computed') ? Number(env[src.name] ?? node.min) : node.min;
     const clamped = Math.min(node.max, Math.max(node.min, Math.round(val)));
     inp.value = String(clamped);
@@ -2647,70 +2655,70 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     if (out) out.textContent = `${clamped}${node.unit || ''}`;
   });
 
-  getNodesByKind(state.nodes, 'modal').forEach((node) => {
+  getNodesByKind(graph.nodes, 'modal').forEach((node) => {
     const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'open');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'open');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     el.style.display = src && !env[src.name] ? 'none' : '';
   });
 
-  getNodesByKind(state.nodes, 'input').forEach((node) => {
+  getNodesByKind(graph.nodes, 'input').forEach((node) => {
     const el = mount.querySelector<HTMLInputElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'value');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'value');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     if (src && (src.kind === 'state' || src.kind === 'computed')) {
       if (node.inputType === 'checkbox') el.checked = Boolean(env[src.name]);
       else if (document.activeElement !== el) el.value = String(env[src.name] ?? '');
     }
   });
 
-  getNodesByKind(state.nodes, 'textarea').forEach((node) => {
+  getNodesByKind(graph.nodes, 'textarea').forEach((node) => {
     const el = mount.querySelector<HTMLTextAreaElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'value');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'value');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     if (src && (src.kind === 'state' || src.kind === 'computed') && document.activeElement !== el) {
       el.value = String(env[src.name] ?? '');
     }
   });
 
-  getNodesByKind(state.nodes, 'select').forEach((node) => {
+  getNodesByKind(graph.nodes, 'select').forEach((node) => {
     const el = mount.querySelector<HTMLSelectElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'value');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'value');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     if (src && (src.kind === 'state' || src.kind === 'computed') && document.activeElement !== el) {
       el.value = String(env[src.name] ?? '');
     }
   });
 
-  getNodesByKind(state.nodes, 'toggle').forEach((node) => {
+  getNodesByKind(graph.nodes, 'toggle').forEach((node) => {
     const el = mount.querySelector<HTMLInputElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'checked');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'checked');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     if (src && (src.kind === 'state' || src.kind === 'computed' || src.kind === 'predicate')) {
       el.checked = Boolean(env[src.name]);
     }
   });
 
-  getNodesByKind(state.nodes, 'button').forEach((node) => {
+  getNodesByKind(graph.nodes, 'button').forEach((node) => {
     const el = mount.querySelector<HTMLButtonElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const disEdge = getIncomingEdge(state.edges, node.id, 'disabled');
-    const disSrc = disEdge ? getNodeById(state.nodes, disEdge.fromNode) : null;
+    const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+    const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
     el.disabled = Boolean(
       disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed' || disSrc.kind === 'predicate') && env[disSrc.name]
     );
   });
 
-  getNodesByKind(state.nodes, 'conditional').forEach((node) => {
+  getNodesByKind(graph.nodes, 'conditional').forEach((node) => {
     const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'when');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'when');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     if (!src) {
       el.style.display = '';
       return;
@@ -2719,29 +2727,29 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     el.style.display = (node.invert ? !val : val) ? '' : 'none';
   });
 
-  getNodesByKind(state.nodes, 'alert').forEach((node) => {
+  getNodesByKind(graph.nodes, 'alert').forEach((node) => {
     const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const visEdge = getIncomingEdge(state.edges, node.id, 'visible');
-    const visSrc = visEdge ? getNodeById(state.nodes, visEdge.fromNode) : null;
+    const visEdge = getIncomingEdge(graph.edges, node.id, 'visible');
+    const visSrc = visEdge ? getNodeById(graph.nodes, visEdge.fromNode) : null;
     if (visSrc) {
       el.style.display = env[visSrc.name] ? '' : 'none';
     }
-    const txtEdge = getIncomingEdge(state.edges, node.id, 'text');
-    const txtSrc = txtEdge ? getNodeById(state.nodes, txtEdge.fromNode) : null;
+    const txtEdge = getIncomingEdge(graph.edges, node.id, 'text');
+    const txtSrc = txtEdge ? getNodeById(graph.nodes, txtEdge.fromNode) : null;
     const bodyEl = el.querySelector<HTMLElement>('.gen-alert-body');
     if (bodyEl) {
       bodyEl.textContent = txtSrc ? String(env[txtSrc.name] ?? '') : node.staticText || '';
     }
   });
 
-  getNodesByKind(state.nodes, 'progress').forEach((node) => {
+  getNodesByKind(graph.nodes, 'progress').forEach((node) => {
     const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const valEdge = getIncomingEdge(state.edges, node.id, 'value');
-    const valSrc = valEdge ? getNodeById(state.nodes, valEdge.fromNode) : null;
-    const maxEdge = getIncomingEdge(state.edges, node.id, 'max');
-    const maxSrc = maxEdge ? getNodeById(state.nodes, maxEdge.fromNode) : null;
+    const valEdge = getIncomingEdge(graph.edges, node.id, 'value');
+    const valSrc = valEdge ? getNodeById(graph.nodes, valEdge.fromNode) : null;
+    const maxEdge = getIncomingEdge(graph.edges, node.id, 'max');
+    const maxSrc = maxEdge ? getNodeById(graph.nodes, maxEdge.fromNode) : null;
     const val = valSrc ? Math.max(0, Number(env[valSrc.name]) || 0) : 0;
     const max = Math.max(1, maxSrc ? Number(env[maxSrc.name]) || 1 : node.max || 100);
     const pct = Math.min(100, Math.round((val / max) * 100));
@@ -2751,11 +2759,11 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     if (pctEl) pctEl.textContent = node.showPercent ? `${val}/${max} (${pct}%)` : `${val}/${max}`;
   });
 
-  getNodesByKind(state.nodes, 'list').forEach((node) => {
+  getNodesByKind(graph.nodes, 'list').forEach((node) => {
     const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'items');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'items');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     const rows = src && Array.isArray(env[src.name]) ? (env[src.name] as RuntimeRecord[]) : [];
     el.innerHTML = '';
     if (!rows.length) {
@@ -2776,7 +2784,7 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
         del.type = 'button';
         del.className = 'gen-row-del';
         del.textContent = '×';
-        del.title = 'Remove item';
+        del.setAttribute('aria-label', `Remove task: ${span.textContent}`);
         del.addEventListener('click', () => {
           commitRuntimeTransition(
             state,
@@ -2799,11 +2807,11 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     });
   });
 
-  getNodesByKind(state.nodes, 'table').forEach((node) => {
+  getNodesByKind(graph.nodes, 'table').forEach((node) => {
     const wrap = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!wrap) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'rows');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'rows');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     const rawRows = src && Array.isArray(env[src.name]) ? (env[src.name] as RuntimeRecord[]) : [];
     const sortInfo = state.tableSortState.get(node.id);
     const indexed = rawRows.map((row, origIdx) => ({ row, origIdx }));
@@ -2906,7 +2914,7 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
   });
 
   // Refresh live DataSource status labels in the Preview DataSource Bar
-  getNodesByKind(state.nodes, 'datasource').forEach((ds) => {
+  getNodesByKind(graph.nodes, 'datasource').forEach((ds) => {
     const statusEl = mount.querySelector<HTMLElement>(`[data-ds-status="${ds.id}"]`);
     if (!statusEl) return;
     const stInfo = dsStatusById.get(ds.id);
@@ -2917,19 +2925,19 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
   });
 
   // Reactive bindings for expanded visual UI elements & Templated Controls
-  getNodesByKind(state.nodes, 'drawer').forEach((node) => {
+  getNodesByKind(graph.nodes, 'drawer').forEach((node) => {
     const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'open');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'open');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     if (src) el.style.display = env[src.name] ? '' : 'none';
   });
 
-  getNodesByKind(state.nodes, 'stepper').forEach((node) => {
+  getNodesByKind(graph.nodes, 'stepper').forEach((node) => {
     const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'active') || getIncomingEdge(state.edges, node.id, 'step');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'active') || getIncomingEdge(graph.edges, node.id, 'step');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     const activeIdx = Math.max(0, Math.floor(src ? Number(env[src.name] ?? 0) : 0));
     el.querySelectorAll<HTMLElement>('.gen-step-item').forEach((item, idx) => {
       item.classList.toggle('done', idx < activeIdx);
@@ -2937,11 +2945,11 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     });
   });
 
-  getNodesByKind(state.nodes, 'chip_group').forEach((node) => {
+  getNodesByKind(graph.nodes, 'chip_group').forEach((node) => {
     const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!el) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'value');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'value');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     const curVal = src ? String(env[src.name] ?? '') : node.options[0] || '';
     el.querySelectorAll<HTMLButtonElement>('.gen-chip').forEach((chip) => {
       const active = chip.dataset.chipOption === curVal;
@@ -2950,21 +2958,21 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     });
   });
 
-  getNodesByKind(state.nodes, 'date_picker').forEach((node) => {
+  getNodesByKind(graph.nodes, 'date_picker').forEach((node) => {
     const inp = mount.querySelector<HTMLInputElement>(`input[data-preview-node-id="${node.id}"]`);
     if (!inp) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'value');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'value');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     if (src && document.activeElement !== inp) {
       inp.value = String(env[src.name] ?? '');
     }
   });
 
-  getNodesByKind(state.nodes, 'color_picker').forEach((node) => {
+  getNodesByKind(graph.nodes, 'color_picker').forEach((node) => {
     const wrap = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!wrap) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'value');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'value');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     const hex = String(src ? env[src.name] ?? '#2563eb' : node.presets?.[0] ?? '#2563eb');
     const inp = wrap.querySelector<HTMLInputElement>('.gen-color-input');
     const hexOut = wrap.querySelector<HTMLElement>('.gen-color-hex');
@@ -2982,11 +2990,11 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     }
   });
 
-  getNodesByKind(state.nodes, 'rating').forEach((node) => {
+  getNodesByKind(graph.nodes, 'rating').forEach((node) => {
     const wrap = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!wrap) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'value');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'value');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     const maxStars = Math.max(1, Math.min(10, Math.round(node.maxStars || 5)));
     const val = Math.max(0, Math.min(maxStars, Math.round(src ? Number(env[src.name] ?? 0) : 3)));
     wrap.querySelectorAll<HTMLButtonElement>('.gen-star-btn').forEach((star) => {
@@ -2998,13 +3006,13 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     if (readout) readout.textContent = `${val}/${maxStars}`;
   });
 
-  getNodesByKind(state.nodes, 'code_block').forEach((node) => {
+  getNodesByKind(graph.nodes, 'code_block').forEach((node) => {
     const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!box) return;
     const pre = box.querySelector<HTMLElement>('.gen-code-pre');
     if (!pre) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'code') || getIncomingEdge(state.edges, node.id, 'text');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'code') || getIncomingEdge(graph.edges, node.id, 'text');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     const raw = src ? String(env[src.name] ?? node.staticCode ?? '') : node.staticCode || '';
     const lang = node.language || 'lean4';
     pre.innerHTML = raw
@@ -3024,14 +3032,14 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
       .join('');
   });
 
-  getNodesByKind(state.nodes, 'chart').forEach((node) => {
+  getNodesByKind(graph.nodes, 'chart').forEach((node) => {
     const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!box) return;
     const canvas = box.querySelector<HTMLElement>('.gen-chart-canvas');
     const legend = box.querySelector<HTMLElement>('.gen-chart-legend');
     if (!canvas) return;
-    const edge = getIncomingEdge(state.edges, node.id, 'items');
-    const src = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    const edge = getIncomingEdge(graph.edges, node.id, 'items');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     const rows = src && Array.isArray(env[src.name]) ? (env[src.name] as RuntimeRecord[]) : [];
     const h = Math.max(90, Math.min(340, Math.round(node.heightPx || 145)));
     const accent = node.accentHex || '#2563eb';
@@ -3116,29 +3124,30 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     }
   });
 
-  getNodesByKind(state.nodes, 'templated_control').forEach((node) => {
+  getNodesByKind(graph.nodes, 'templated_control').forEach((node) => {
     const wrap = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!wrap) return;
-    const disEdge = getIncomingEdge(state.edges, node.id, 'disabled');
-    const disSrc = disEdge ? getNodeById(state.nodes, disEdge.fromNode) : null;
+    const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+    const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
     const isDisabled = Boolean(disSrc && env[disSrc.name]);
     wrap.classList.toggle('is-disabled', isDisabled);
+    if (wrap instanceof HTMLButtonElement) wrap.disabled = isDisabled;
     wrap.querySelectorAll<HTMLButtonElement>('.gen-tpl-btn').forEach((b) => {
       b.disabled = isDisabled;
     });
-    const tplEdge = getIncomingEdge(state.edges, node.id, 'template');
-    const tplByEdge = tplEdge ? getNodeById(state.nodes, tplEdge.fromNode) : null;
+    const tplEdge = getIncomingEdge(graph.edges, node.id, 'template');
+    const tplByEdge = tplEdge ? getNodeById(graph.nodes, tplEdge.fromNode) : null;
     const tpl =
       tplByEdge && tplByEdge.kind === 'control_template'
         ? tplByEdge
-        : getNodesByKind(state.nodes, 'control_template').find(
+        : getNodesByKind(graph.nodes, 'control_template').find(
             (t) => t.templateName === node.templateName || t.name === node.templateName
           ) || null;
-    const ownResEdge = getIncomingEdge(state.edges, node.id, 'res');
-    const ownRes = ownResEdge ? getNodeById(state.nodes, ownResEdge.fromNode) : null;
-    const tplResEdge = tpl ? getIncomingEdge(state.edges, tpl.id, 'res') : null;
-    const tplRes = tplResEdge ? getNodeById(state.nodes, tplResEdge.fromNode) : null;
-    const allRes = getNodesByKind(state.nodes, 'resource');
+    const ownResEdge = getIncomingEdge(graph.edges, node.id, 'res');
+    const ownRes = ownResEdge ? getNodeById(graph.nodes, ownResEdge.fromNode) : null;
+    const tplResEdge = tpl ? getIncomingEdge(graph.edges, tpl.id, 'res') : null;
+    const tplRes = tplResEdge ? getNodeById(graph.nodes, tplResEdge.fromNode) : null;
+    const allRes = getNodesByKind(graph.nodes, 'resource');
     const bundle =
       ownRes && ownRes.kind === 'resource'
         ? ownRes
@@ -3150,8 +3159,8 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
       meta?.content === 'dark' ||
       (meta?.content !== 'light' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false));
     const locale = state.previewLocale || bundle?.locales[0] || 'en';
-    const dataEdge = getIncomingEdge(state.edges, node.id, 'data');
-    const dataSrc = dataEdge ? getNodeById(state.nodes, dataEdge.fromNode) : null;
+    const dataEdge = getIncomingEdge(graph.edges, node.id, 'data');
+    const dataSrc = dataEdge ? getNodeById(graph.nodes, dataEdge.fromNode) : null;
     const dataValue = dataSrc ? env[dataSrc.name] : undefined;
     wrap.querySelectorAll<HTMLElement>('[data-tpl-part-text]').forEach((el) => {
       const raw = el.dataset.tplPartText || '';

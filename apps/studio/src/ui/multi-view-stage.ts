@@ -3,7 +3,8 @@ import {
   escapeHtml,
   findModuleInSolution,
   getAllModules,
-  getNodeById
+  getNodeById,
+  resolveModuleGraph
 } from '@leanui/core';
 import { recordRuntimeStep, type MultiViewDisplayMode, type StudioCallbacks, type StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
@@ -79,9 +80,9 @@ export function renderMultiViewStage(state: StudioState, callbacks: StudioCallba
     if (!found) return;
     const { project, module } = found;
     const isActive = modId === state.activeModuleId;
-    const graph = isActive
+    const graph = resolveModuleGraph(state.solution, modId, isActive
       ? { title: state.appTitle, nodes: state.nodes, edges: state.edges }
-      : module.graph;
+      : module.graph);
     const rtState = getModuleRuntimeState(state, modId, graph);
     const summary = evaluateModuleSummary(graph, rtState);
     const conns = getConnectedModules(state, modId);

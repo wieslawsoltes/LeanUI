@@ -10,7 +10,7 @@ import { escapeHtml, sanitizeIdent } from '@leanui/core';
 import {
   getActiveContextResourceBundle,
   getPrimarySelectedNodeId,
-  toSpecGraph,
+  toRuntimeGraph,
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
@@ -138,7 +138,7 @@ export function syncCodeHighlights(state: StudioState): void {
 }
 
 export function renderCodePanels(state: StudioState, callbacks?: StudioCallbacks): void {
-  const graph = toSpecGraph(state);
+  const graph = toRuntimeGraph(state);
   const contextResourceBundle = getActiveContextResourceBundle(state);
   const nextLean = generateLeanSpec(graph, { importLeanUI: true, contextResourceBundle });
   const nextLeanStandalone = generateLeanSpec(graph, { importLeanUI: false, contextResourceBundle });

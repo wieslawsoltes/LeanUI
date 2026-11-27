@@ -223,7 +223,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
         outputs: [{ id: 'out', label: 'ready : Bool', portType: 'Bool', color: '#a855f7' }]
       };
     case 'module_ref':
-      return {
+      return node.binding?.ports ?? {
         inputs: [
           { id: 'parent', label: 'mount', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
           { id: 'trigger', label: 'dispatch', portType: 'Event', accepts: ['Event'], color: '#f59e0b' }

@@ -11,6 +11,7 @@ import {
   formatContrastRatio,
   getAllModules,
   getNodeById,
+  getNodePorts,
   getNodesByKind,
   parseLocalDataFile,
   resolveResourceToken,
@@ -419,6 +420,17 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
           <input class="input-ctrl mono" id="insp_minContrastX10" type="number" min="10" value="${minReq}" />
         </div>
       </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_fontFamily">Font family</label>
+        <input class="input-ctrl" id="insp_fontFamily" value="${escapeHtml(node.fontFamily || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_viewDensity">View density</label>
+        <select class="select-ctrl" id="insp_viewDensity">
+          <option value="">Default</option>
+          <option value="compact"${node.density === 'compact' ? ' selected' : ''}>Compact</option>
+        </select>
+      </div>
     `;
   } else if (node.kind === 'resource') {
     const locList = node.locales || ['en'];
@@ -702,6 +714,9 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     const allMods = getAllModules(state.solution).filter((x) => x.module.id !== state.activeModuleId);
     const targetEntry = allMods.find((x) => x.module.id === node.targetModuleId);
     const exportsList = targetEntry ? extractModuleExports(targetEntry.module) : [];
+    const targetNodes = targetEntry?.module.graph.nodes.filter(
+      (target) => target.kind !== 'module_ref' && target.kind !== 'group'
+    ) ?? [];
     fieldsHtml += `
       <div class="field-group">
         <label class="field-label" for="insp_targetModuleId">Target Solution Module</label>
@@ -717,6 +732,13 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         </select>
       </div>
       <div class="field-group">
+        <label class="field-label" for="insp_boundModuleNode">Graph Node</label>
+        <select class="select-ctrl mono" id="insp_boundModuleNode">
+          <option value="">Module link only</option>
+          ${targetNodes.map((target) => `<option value="${escapeHtml(target.id)}"${node.binding?.nodeId === target.id ? ' selected' : ''}>${escapeHtml(target.name)} · ${target.kind}</option>`).join('')}
+        </select>
+      </div>
+      ${node.binding ? '' : `<div class="field-group">
         <label class="field-label" for="insp_importedSymbol">Imported Export Symbol</label>
         ${
           exportsList.length
@@ -731,7 +753,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <select class="select-ctrl mono" id="insp_leanType">
           ${(['Nat', 'Int', 'String', 'Bool'] as LeanType[]).map((t) => `<option value="${t}"${node.leanType === t ? ' selected' : ''}>${t}</option>`).join('')}
         </select>
-      </div>
+      </div>`}
       ${
         node.targetModuleId
           ? `<button type="button" class="btn btn-cyan" id="inspOpenRefModBtn">↗ Open '${escapeHtml(node.targetModuleName)}' Tab</button>`
@@ -2073,6 +2095,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       node.targetModuleId = targetId;
       node.targetProjectId = found?.project.id;
       node.targetModuleName = found?.module.name || 'UnlinkedModule';
+      delete node.binding;
       const ex = found ? extractModuleExports(found.module)[0] : null;
       if (ex) {
         node.importedSymbol = ex.name;
@@ -2082,6 +2105,21 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       }
       syncActiveSubProgramBack(state);
       syncActiveModuleToSolution(state);
+      callbacks.syncRuntimeStateSchema();
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    const binding = document.getElementById('insp_boundModuleNode') as HTMLSelectElement | null;
+    binding?.addEventListener('change', () => {
+      callbacks.recordHistory();
+      const targetModule = getAllModules(state.solution).find((x) => x.module.id === node.targetModuleId)?.module;
+      const target = targetModule?.graph.nodes.find((candidate) => candidate.id === binding.value);
+      if (target) {
+        node.importedSymbol = target.name;
+        node.binding = { nodeId: target.id, ports: getNodePorts(target) };
+      } else {
+        delete node.binding;
+      }
+      callbacks.syncRuntimeStateSchema();
       callbacks.refreshAll({ rebuildPreview: true });
     });
     document.getElementById('inspOpenRefModBtn')?.addEventListener('click', () => {
@@ -2132,6 +2170,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   bindField('insp_radiusPx', 'radiusPx');
   bindField('insp_paddingPx', 'paddingPx');
   bindField('insp_fontSizePx', 'fontSizePx');
+  bindField('insp_fontFamily', 'fontFamily');
+  bindField('insp_viewDensity', 'density', (value) => {
+    if (node.kind === 'style' && !value) delete node.density;
+  });
   bindField('insp_minContrastX10', 'minContrastX10');
   bindField('insp_itemTemplate', 'itemTemplate');
   bindField('insp_emptyText', 'emptyText');

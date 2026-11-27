@@ -30,6 +30,7 @@ import {
   moveModuleToFolder,
   removeWorkflowLink,
   sanitizeIdent,
+  resolveModuleGraph,
   uid,
   type ControlTemplateNode,
   type DataQueryNode,
@@ -1513,7 +1514,7 @@ export async function handleExtraMcpTool(
           : ctx.getActiveModuleId()
             ? findModuleInSolution(sln, ctx.getActiveModuleId()!)?.module
             : null;
-      const targetGraph = targetMod?.graph ?? ctx.getGraph();
+      const targetGraph = targetMod ? resolveModuleGraph(sln, targetMod.id, targetMod.graph) : ctx.getGraph();
       const verSln = verifySolution(sln);
       const arch = analyzeSolutionArchitecture(sln);
 

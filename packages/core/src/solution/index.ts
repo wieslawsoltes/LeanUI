@@ -1281,3 +1281,4 @@ export function cloneSolution(solution: LeanUISolution): LeanUISolution {
 
 export * from './templates.js';
 export * from './architecture.js';
+export * from './module-graph.js';

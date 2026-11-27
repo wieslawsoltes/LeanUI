@@ -21,6 +21,7 @@ import {
   getViewChildren,
   interpolateTemplateString,
   resolveControlTemplateRootLayout,
+  resolveModuleGraph,
   resolveResourceToken,
   resolveResourceValue,
   type LeanUIModule,
@@ -78,7 +79,7 @@ export function resetModuleRuntimeState(state: StudioState, moduleId: string, gr
 export function resetAllModuleRuntimeStates(state: StudioState): void {
   state.moduleRuntimeStates.clear();
   getAllModules(state.solution).forEach(({ module }) => {
-    state.moduleRuntimeStates.set(module.id, cloneGraph(computeInitialStateMap(module.graph)));
+    state.moduleRuntimeStates.set(module.id, cloneGraph(computeInitialStateMap(resolveModuleGraph(state.solution, module.id, module.graph))));
   });
 }
 
@@ -106,10 +107,10 @@ export function propagateWorkflowEffects(
     const targetFound = findModuleInSolution(state.solution, wf.toModuleId);
     if (!targetFound) continue;
     const targetMod = targetFound.module;
-    const targetGraph =
+    const targetGraph = resolveModuleGraph(state.solution, targetMod.id,
       targetMod.id === state.activeModuleId
         ? { title: state.appTitle, nodes: state.nodes, edges: state.edges }
-        : targetMod.graph;
+        : targetMod.graph);
     const curTargetState = getModuleRuntimeState(state, targetMod.id, targetGraph);
 
     if (wf.kind === 'state_sync') {
@@ -406,6 +407,7 @@ export function renderLiveModuleUi(args: {
       const css = buildStyleInlineCss(stNode, allStyles);
       el.setAttribute('style', `${el.getAttribute('style') ? el.getAttribute('style') + '; ' : ''}${css}`);
       el.classList.add('gen-styled-surface');
+      if (stNode.density) el.dataset.viewDensity = stNode.density;
     }
   };
 
@@ -458,6 +460,7 @@ export function renderLiveModuleUi(args: {
       const tag = ['div', 'section', 'form', 'main', 'header', 'footer', 'article'].includes(node.tag) ? node.tag : 'div';
       const el = document.createElement(tag);
       el.className = `gen-container layout-${node.layout || 'col'} variant-${node.styleVariant || 'card'}`;
+      if (node.mobileLayout) el.dataset.mobileLayout = node.mobileLayout;
       applyStyle(el, node.id);
       if (tag === 'form') el.addEventListener('submit', (e) => e.preventDefault());
       getViewChildren(graph, node.id).forEach((ch) => el.appendChild(buildNode(ch)));
@@ -698,9 +701,9 @@ export function renderLiveModuleUi(args: {
         lbl.appendChild(sp);
         return lbl;
       }
-      const wrap = document.createElement('div');
+      const wrap = document.createElement('label');
       wrap.className = 'gen-field';
-      const lbl = document.createElement('label');
+      const lbl = document.createElement('span');
       lbl.className = 'gen-label';
       lbl.textContent = node.label || node.name;
       const inp = document.createElement('input');
@@ -714,8 +717,7 @@ export function renderLiveModuleUi(args: {
         const next = { ...cloneGraph(rtState), [bindState.name]: coerced };
         onStateMutated(next, `set(${bindState.name}=${JSON.stringify(coerced)})`, node.id);
       });
-      wrap.appendChild(lbl);
-      wrap.appendChild(inp);
+      wrap.append(lbl, inp);
       return wrap;
     }
 
@@ -1027,6 +1029,7 @@ export function renderLiveModuleUi(args: {
             del.type = 'button';
             del.className = 'gen-row-del';
             del.textContent = '×';
+            del.setAttribute('aria-label', `Remove task: ${sp.textContent}`);
             del.addEventListener('click', () => {
               const cur = (rtState[src.name] as RuntimeRecord[]) || [];
               const next = { ...cloneGraph(rtState), [src.name]: cur.filter((_, i) => i !== idx) };
@@ -1120,7 +1123,9 @@ export function renderLiveModuleUi(args: {
             ) || null;
       const ownResEdge = getIncomingEdge(graph.edges, node.id, 'res');
       const ownRes = ownResEdge ? getNodeById(graph.nodes, ownResEdge.fromNode) : null;
-      const bundle = ownRes && ownRes.kind === 'resource' ? ownRes : resNodes[0] || null;
+      const tplResEdge = tpl ? getIncomingEdge(graph.edges, tpl.id, 'res') : null;
+      const tplRes = tplResEdge ? getNodeById(graph.nodes, tplResEdge.fromNode) : null;
+      const bundle = ownRes?.kind === 'resource' ? ownRes : tplRes?.kind === 'resource' ? tplRes : resNodes[0] || null;
       const interp = (raw?: string) =>
         interpolateTemplateString(raw, {
           template: tpl,
@@ -1132,8 +1137,16 @@ export function renderLiveModuleUi(args: {
         });
       const rootLayout = resolveControlTemplateRootLayout(tpl, interp);
       const wrap = document.createElement(rootLayout.htmlTag);
-      if (wrap instanceof HTMLButtonElement) wrap.type = 'button';
+      const disabledEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+      const disabledSource = disabledEdge ? getNodeById(graph.nodes, disabledEdge.fromNode) : null;
+      const disabled = Boolean(disabledSource && env[disabledSource.name]);
+      if (wrap instanceof HTMLButtonElement) {
+        wrap.type = 'button';
+        wrap.disabled = disabled;
+      }
       wrap.className = rootLayout.className;
+      wrap.setAttribute('aria-label', node.ariaLabel || node.name);
+      wrap.classList.toggle('is-disabled', disabled);
       Object.assign(wrap.style, rootLayout.inlineStyles);
       const surfaceBg = resolveResourceToken(bundle, 'surfaceBg', { locale, darkMode });
       const surfaceFg = resolveResourceToken(bundle, 'surfaceFg', { locale, darkMode });
@@ -1154,6 +1167,7 @@ export function renderLiveModuleUi(args: {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'gen-tpl-btn';
+          b.disabled = disabled;
           b.textContent = interp(part.text || node.name);
           if (part.bg) b.style.background = interp(part.bg);
           if (part.fg) b.style.color = interp(part.fg);

@@ -5,6 +5,7 @@ import {
   findModuleInSolution,
   getAllModules,
   getNodeById,
+  resolveModuleGraph,
   sanitizeIdent,
   type RouteTransitionKind,
   type WorkflowLinkKind
@@ -52,9 +53,9 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
   const { project, module } = found;
   const modId = module.id;
   const isActive = modId === state.activeModuleId;
-  const graph = isActive
+  const graph = resolveModuleGraph(state.solution, modId, isActive
     ? { title: state.appTitle, nodes: state.nodes, edges: state.edges }
-    : module.graph;
+    : module.graph);
   const rtState = getModuleRuntimeState(state, modId, graph);
   const summary = evaluateModuleSummary(graph, rtState);
   const conns = getConnectedModules(state, modId);
@@ -100,8 +101,9 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
 
   const sharedVmsHtml = sharedVms
     .map(({ module: vm, reason }) => {
-      const vmRt = getModuleRuntimeState(state, vm.id, vm.graph);
-      const vmSum = evaluateModuleSummary(vm.graph, vmRt);
+      const vmGraph = resolveModuleGraph(state.solution, vm.id, vm.graph);
+      const vmRt = getModuleRuntimeState(state, vm.id, vmGraph);
+      const vmSum = evaluateModuleSummary(vmGraph, vmRt);
       return `<div class="proto-vm-card">
         <div class="proto-vm-head">
           <strong>λ ${escapeHtml(vm.name)}</strong>

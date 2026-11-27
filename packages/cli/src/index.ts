@@ -11,6 +11,7 @@ import {
   createSolutionFromTemplate,
   getAllModules,
   parseAndNormalizeSolution,
+  resolveModuleGraph,
   sanitizeIdent,
   serializeSolution,
   type LeanUISolution,
@@ -230,7 +231,7 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
         const nsDir = resolve(dir, sanitizeIdent(project.namespace || project.name, 'Project'));
         mkdirSync(nsDir, { recursive: true });
         const modPath = resolve(nsDir, `${sanitizeIdent(module.name, 'Module')}.lean`);
-        writeFileSync(modPath, generateLeanSpec(module.graph, { importLeanUI: true }), 'utf8');
+        writeFileSync(modPath, generateLeanSpec(resolveModuleGraph(solution, module.id, module.graph), { importLeanUI: true }), 'utf8');
         emittedFiles.push(modPath);
       }
       if (opts.format === 'text') console.log(`  → Wrote ${emittedFiles.length} Lean solution files under ${dir}`);
@@ -240,7 +241,7 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
       mkdirSync(dir, { recursive: true });
       for (const { module } of allMods) {
         const htmlPath = resolve(dir, `${sanitizeIdent(module.name, 'Module')}.html`);
-        writeFileSync(htmlPath, generateStandaloneHtml(module.graph), 'utf8');
+        writeFileSync(htmlPath, generateStandaloneHtml(resolveModuleGraph(solution, module.id, module.graph)), 'utf8');
         emittedFiles.push(htmlPath);
       }
       if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} HTML files under ${dir}`);
@@ -250,7 +251,7 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
       mkdirSync(dir, { recursive: true });
       for (const { module } of allMods) {
         const tsxPath = resolve(dir, `${sanitizeIdent(module.name, 'Module')}.tsx`);
-        writeFileSync(tsxPath, generateReactTsx(module.graph), 'utf8');
+        writeFileSync(tsxPath, generateReactTsx(resolveModuleGraph(solution, module.id, module.graph)), 'utf8');
         emittedFiles.push(tsxPath);
       }
       if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} React TSX files under ${dir}`);

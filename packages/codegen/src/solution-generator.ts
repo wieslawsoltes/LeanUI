@@ -1,4 +1,4 @@
-import { escapeHtml, escapeInlineScriptString, getAllModules, sanitizeIdent, type LeanUISolution } from '@leanui/core';
+import { escapeHtml, escapeInlineScriptString, getAllModules, resolveModuleGraph, sanitizeIdent, type LeanUISolution } from '@leanui/core';
 import { generateStandaloneHtml } from './html-generator.js';
 
 /** Emit a Lean 4 Lake root module importing every project & module in the Solution. */
@@ -63,7 +63,7 @@ export function generatePrototypeHtml(solution: LeanUISolution, startModuleId?: 
       color: project.color,
       kind: module.kind,
       outgoing,
-      html: generateStandaloneHtml(module.graph)
+      html: generateStandaloneHtml(resolveModuleGraph(solution, module.id, module.graph))
     };
   });
   const initialId =

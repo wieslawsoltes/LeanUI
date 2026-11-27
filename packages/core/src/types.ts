@@ -344,6 +344,8 @@ export interface StyleTokenNode extends BaseNode {
   radiusPx: number;
   paddingPx: number;
   fontSizePx: number;
+  fontFamily?: string;
+  density?: 'compact';
   minContrastX10: number;
 }
 
@@ -712,6 +714,8 @@ export interface ModuleRefNode extends BaseNode {
   targetModuleName: string;
   importedSymbol?: string;
   leanType: LeanType;
+  /** Typed wires on this node are resolved to the selected node in the imported module. */
+  binding?: { nodeId: string; ports: NodePorts };
 }
 
 /* Organization Layer Nodes */

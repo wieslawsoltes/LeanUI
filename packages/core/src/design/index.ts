@@ -408,17 +408,27 @@ export function buildStyleInlineCss(
   style: StyleTokenNode | null | undefined,
   allStyles?: StyleTokenNode[]
 ): string {
-  if (!style) return '';
+  return Object.entries(buildStyleProperties(style, allStyles))
+    .map(([key, value]) => `${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}:${value}`)
+    .join(';');
+}
+
+export function buildStyleProperties(
+  style: StyleTokenNode | null | undefined,
+  allStyles?: StyleTokenNode[]
+): Record<string, string> {
+  if (!style) return {};
   const eff = allStyles && style.extendsToken ? resolveEffectiveStyleNode(style, allStyles).effective : style;
-  return [
-    `background-color:${eff.bgHex}`,
-    `color:${eff.fgHex}`,
-    `border-color:${eff.borderHex}`,
-    `border-radius:${Math.max(0, eff.radiusPx)}px`,
-    `padding:${Math.max(0, eff.paddingPx)}px`,
-    `font-size:${Math.max(10, eff.fontSizePx)}px`,
-    `--lean-accent:${eff.accentHex}`
-  ].join(';');
+  return {
+    backgroundColor: eff.bgHex,
+    color: eff.fgHex,
+    borderColor: eff.borderHex,
+    borderRadius: `${Math.max(0, eff.radiusPx)}px`,
+    padding: `${Math.max(0, eff.paddingPx)}px`,
+    fontSize: `${Math.max(10, eff.fontSizePx)}px`,
+    ...(eff.fontFamily ? { fontFamily: eff.fontFamily } : {}),
+    '--lean-accent': eff.accentHex
+  };
 }
 
 /** Detect circular `{res:alias}` chains among a ResourceBundleNode's design tokens. */

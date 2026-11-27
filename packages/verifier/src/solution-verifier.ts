@@ -2,6 +2,7 @@ import {
   analyzeSolutionArchitecture,
   getAllModules,
   getNodesByKind,
+  resolveModuleGraph,
   type LeanUISolution,
   type SolutionDiagnostic,
   type SolutionVerificationResult,
@@ -78,11 +79,12 @@ export function verifySolution(
   for (const { project, module } of allMods) {
     const ver = module.version ?? 1;
     let res: VerificationResult;
+    const graph = resolveModuleGraph(solution, module.id, module.graph);
     const cached = cache?.get(module.id);
-    if (cached && cached.version === ver) {
+    if (graph === module.graph && cached && cached.version === ver) {
       res = cached.result;
     } else {
-      res = verifyGraph(module.graph);
+      res = verifyGraph(graph);
       cache?.set(module.id, { version: ver, result: res });
     }
     moduleResults.set(module.id, res);
@@ -136,6 +138,19 @@ export function verifySolution(
           moduleName: module.name,
           nodeId: refNode.id,
           message: `Project '${project.name}' must reference project '${target.project.name}' to import '${target.module.name}'`
+        });
+      }
+      if (refNode.binding && (target.module.id === module.id || !target.module.graph.nodes.some(
+        (n) => n.id === refNode.binding?.nodeId && n.kind !== 'module_ref'
+      ))) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'MOD003',
+          projectId: project.id,
+          moduleId: module.id,
+          moduleName: module.name,
+          nodeId: refNode.id,
+          message: `ModuleRef '${refNode.name}' must bind to an existing node in another module`
         });
       }
     }

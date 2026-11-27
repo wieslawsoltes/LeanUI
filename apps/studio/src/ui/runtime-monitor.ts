@@ -13,7 +13,7 @@ import {
   recordRuntimeStep,
   stopRuntimeReplay,
   syncRuntimeStateSchema,
-  toSpecGraph,
+  toRuntimeGraph,
   type RuntimeStateDiffItem,
   type RuntimeTraceEntry,
   type StudioCallbacks,
@@ -160,7 +160,7 @@ export function initRuntimeMonitor(state: StudioState, callbacks: StudioCallback
       state: f.stateAfter,
       allInvariantsHold: f.allInvariantsHold
     }));
-    const testSrc = generateTraceTestSuite(toSpecGraph(state), frames, 'node');
+    const testSrc = generateTraceTestSuite(toRuntimeGraph(state), frames, 'node');
     downloadFile(`${name}.trace.test.mjs`, testSrc, 'text/javascript;charset=utf-8');
     showToast(`Exported deterministic regression test (${frames.length} frames)`);
   });
@@ -194,13 +194,14 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
   const isTimeTraveling = trace.length > 0 && curIdx < maxIdx;
   const isPlaying = state.runtimeReplayTimer !== null;
 
-  const env = evaluateFullEnv(state, state.runtimeState);
-  const states = getNodesByKind(state.nodes, 'state');
-  const collections = getNodesByKind(state.nodes, 'collection');
-  const datasources = getNodesByKind(state.nodes, 'datasource');
-  const dataQueries = getNodesByKind(state.nodes, 'data_query');
-  const computeds = getNodesByKind(state.nodes, 'computed');
-  const predicates = getNodesByKind(state.nodes, 'predicate');
+  const graph = toRuntimeGraph(state);
+  const env = evaluateFullEnv(graph, state.runtimeState);
+  const states = getNodesByKind(graph.nodes, 'state');
+  const collections = getNodesByKind(graph.nodes, 'collection');
+  const datasources = getNodesByKind(graph.nodes, 'datasource');
+  const dataQueries = getNodesByKind(graph.nodes, 'data_query');
+  const computeds = getNodesByKind(graph.nodes, 'computed');
+  const predicates = getNodesByKind(graph.nodes, 'predicate');
 
   const changedFields = new Set((currentEntry?.diff || []).map((d) => d.field));
 
@@ -300,7 +301,7 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         const fieldName = el.dataset.monEditState!;
-        const stNode = getNodesByKind(state.nodes, 'state').find((s) => s.name === fieldName);
+        const stNode = states.find((s) => s.name === fieldName);
         if (!stNode) return;
         const curVal = state.runtimeState[fieldName];
         const nextRaw = window.prompt(`Edit live state '${fieldName}' (${stNode.leanType}):`, String(curVal ?? ''));

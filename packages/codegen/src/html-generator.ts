@@ -26,6 +26,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
+import { COMPACT_VIEW_CSS } from './compact-view-css.js';
 
 function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
@@ -42,6 +43,8 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
   const leanDefs = getNodesByKind(graph.nodes, 'lean_def');
   const customFuncs = getLeanDefFunctions(graph.nodes);
   const collectionSchemas = getCollectionSchemas(graph.nodes);
+  const styles = getNodesByKind(graph.nodes, 'style');
+  const compactView = styles.some((style) => style.density === 'compact');
 
   const appName = graph.title || 'GeneratedApp';
   const knownNames = [
@@ -120,7 +123,8 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     const edge = getIncomingEdge(graph.edges, nodeId, 'style');
     const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     if (src && src.kind === 'style') {
-      return ` style="${escapeHtml(buildStyleInlineCss(src))}"`;
+      const density = src.density === 'compact' ? ' data-view-density="compact"' : '';
+      return ` style="${escapeHtml(buildStyleInlineCss(src, styles))}"${density}`;
     }
     return '';
   }
@@ -192,7 +196,7 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       const inner = getViewChildren(graph, node.id)
         .map((ch) => renderHtmlNode(ch, indent + 2))
         .join('\n');
-      return `${pad}<${tag} class="${cls}"${tag === 'form' ? ' onsubmit="event.preventDefault()"' : ''}>\n${inner}\n${pad}</${tag}>`;
+      return `${pad}<${tag} class="${cls}"${styleAttr}${tag === 'form' ? ' onsubmit="event.preventDefault()"' : ''}>\n${inner}\n${pad}</${tag}>`;
     }
     if (node.kind === 'conditional') {
       const whenEdge = getIncomingEdge(graph.edges, node.id, 'when');
@@ -403,6 +407,9 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       const clkEdge = getOutgoingEdge(graph.edges, node.id, 'onClick');
       const clkAct = clkEdge ? getNodeById(graph.nodes, clkEdge.toNode) : null;
       const actAttr = clkAct && clkAct.kind === 'action' ? ` data-action="${escapeHtml(clkAct.name)}"` : '';
+      const disabledEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+      const disabledSource = disabledEdge ? getNodeById(graph.nodes, disabledEdge.fromNode) : null;
+      const disabledAttr = disabledSource ? ` data-bind-disabled="${escapeHtml(sanitizeIdent(disabledSource.name))}"` : '';
       const childrenHtml = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
       const interpRoot = (raw?: string) =>
         interpolateTemplateString(raw, { template: tpl, propValues: node.propValues, resourceBundle: resBundle });
@@ -413,7 +420,7 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
         const fg = interpRoot(p.fg);
         const st = `${bg ? `background:${escapeHtml(bg)};` : ''}${fg ? `color:${escapeHtml(fg)};` : ''}`;
         if (p.kind === 'badge') return `${pad}  <span class="badge" style="${st}">${escapeHtml(txt)}</span>`;
-        if (p.kind === 'button') return `${pad}  <button type="button" class="btn btn-primary"${actAttr} style="${st}">${escapeHtml(txt)}</button>`;
+        if (p.kind === 'button') return `${pad}  <button type="button" class="btn btn-primary"${actAttr}${disabledAttr} style="${st}">${escapeHtml(txt)}</button>`;
         return `${pad}  <div style="${st}">${escapeHtml(txt)}</div>`;
       }).join('\n');
 
@@ -428,7 +435,7 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
           if (child.partKind === 'content_presenter') return childrenHtml;
           const txt = interpRoot(child.text);
           if (child.partKind === 'badge') return `${cpad}<span class="badge">${escapeHtml(txt)}</span>`;
-          if (child.partKind === 'button') return `${cpad}<button type="button" class="btn btn-primary"${actAttr}>${escapeHtml(txt)}</button>`;
+          if (child.partKind === 'button') return `${cpad}<button type="button" class="btn btn-primary"${actAttr}${disabledAttr}>${escapeHtml(txt)}</button>`;
           if (child.partKind === 'divider') return `${cpad}<hr class="gen-divider" />`;
           return `${cpad}<div>${escapeHtml(txt)}</div>`;
         }
@@ -515,9 +522,9 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
         ? styleAttr.replace(/style="([^"]*)"/, (_, existing) => `style="${rootInlineCss};${existing}"`)
         : ` style="${rootInlineCss}"`;
       const rootTag = rootLayout.htmlTag;
-      const rootBtnAttrs = rootTag === 'button' ? ` type="button"${actAttr}` : '';
+      const rootBtnAttrs = rootTag === 'button' ? ` type="button"${actAttr}${disabledAttr}` : '';
       const rootCls =
-        rootLayout.container === 'panel' || rootLayout.container === 'stack'
+        rootLayout.container === 'panel' || rootLayout.container === 'stack' || rootTag === 'button'
           ? rootLayout.className
           : `card-box variant-bordered ${rootLayout.className}`;
       return `${pad}<${rootTag}${rootBtnAttrs} class="${rootCls}" data-template="${escapeHtml(tpl?.templateName || node.templateName || node.name)}" data-root-container="${rootLayout.container}" aria-label="${escapeHtml(node.ariaLabel || node.name)}"${mergedStyle}>\n${combinedBody}\n${pad}</${rootTag}>`;
@@ -649,12 +656,14 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     .subprogram-title { font-weight: 700; margin-bottom: 3px; }
     .inv-bar { background: #1e293b; color: #a7f3d0; border: 1px solid #334155; border-radius: 10px; padding: 10px 14px; font-family: ui-monospace, monospace; font-size: 11.5px; }
     .inv-bar.violated { background: rgba(244, 63, 94, 0.16); color: #fecdd3; border-color: rgba(244, 63, 94, 0.55); }
+    ${compactView ? `body { background: #f5f5f5; align-items: flex-start; padding: clamp(8px, 3vw, 24px); }
+    .app-root { max-width: 720px; }${COMPACT_VIEW_CSS}` : ''}
   </style>
 </head>
 <body>
   <div class="app-root">
 ${markup}
-    <div class="inv-bar" id="invariantStatus">Checking Lean 4 invariants...</div>
+    ${!compactView || invariants.length ? '<div class="inv-bar" id="invariantStatus">Checking Lean 4 invariants...</div>' : ''}
   </div>
 
   <script>
@@ -733,6 +742,7 @@ ${actionCases || '      default: break;'}
         el.innerHTML = '';
         if (!rows.length) {
           const li = document.createElement('li');
+          li.className = 'data-list-empty';
           li.textContent = el.getAttribute('data-empty') || 'No items';
           el.appendChild(li);
           return;
@@ -747,6 +757,7 @@ ${actionCases || '      default: break;'}
             btn.type = 'button';
             btn.className = 'row-del-btn';
             btn.textContent = '×';
+            btn.setAttribute('aria-label', 'Remove task: ' + span.textContent);
             btn.onclick = () => { state[key] = state[key].filter((_, i) => i !== idx); render(); };
             li.appendChild(btn);
           }

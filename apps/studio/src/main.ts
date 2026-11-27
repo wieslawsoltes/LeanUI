@@ -8,7 +8,7 @@ import './styles/ide-dock.css';
 import './styles/app-flow.css';
 import './styles/agent-workbench.css';
 
-import { generatePrototypeHtml, generateSolutionLakefile } from '@leanui/codegen';
+import { COMPACT_VIEW_CSS, generatePrototypeHtml, generateSolutionLakefile } from '@leanui/codegen';
 import {
   CONTAINER_VIEW_KINDS,
   CONTROL_TEMPLATE_ROOT_CONTAINERS,
@@ -69,6 +69,7 @@ import {
   syncActiveModuleToSolution,
   syncActiveSubProgramBack,
   syncRuntimeStateSchema,
+  toRuntimeGraph,
   toSpecGraph,
   type StudioCallbacks,
   type StudioState
@@ -589,7 +590,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   syncActiveSubProgramBack(state);
   syncActiveModuleToSolution(state);
 
-  const result = verifyGraph(state, { contextResourceBundle: getActiveContextResourceBundle(state) });
+  const result = verifyGraph(toRuntimeGraph(state), { contextResourceBundle: getActiveContextResourceBundle(state) });
   state.diagnostics = result.diagnostics;
   state.invalidEdgeIds = result.invalidEdgeIds;
   state.invalidNodeIds = result.invalidNodeIds;
@@ -1239,17 +1240,26 @@ function saveEditingTemplateAsCopy(): void {
   showToast(`Saved copy '${copy.name}' to My Custom Templates`);
 }
 
-function enterControlTemplate(nodeId: string): void {
+function enterControlTemplate(nodeId: string, sampleProps?: Record<string, string>): void {
   const rawNode = getNodeById(state.nodes, nodeId);
   if (!rawNode) return;
 
   let tplNode = rawNode.kind === 'control_template' ? rawNode : null;
-  let initialSampleProps: Record<string, string> | undefined;
+  let initialSampleProps = sampleProps;
 
   if (rawNode.kind === 'templated_control') {
     initialSampleProps = { ...(rawNode.propValues || {}) };
     const edge = getIncomingEdge(state.edges, rawNode.id, 'template');
     const wired = edge ? getNodeById(state.nodes, edge.fromNode) : null;
+    if (wired?.kind === 'module_ref' && wired.binding) {
+      const owner = findModuleInSolution(state.solution, wired.targetModuleId);
+      const imported = owner && getNodeById(owner.module.graph.nodes, wired.binding.nodeId);
+      if (owner && imported?.kind === 'control_template') {
+        openModuleTab(owner.module.id);
+        enterControlTemplate(imported.id, initialSampleProps);
+        return;
+      }
+    }
     if (wired && wired.kind === 'control_template') {
       tplNode = wired;
     } else {
@@ -1266,16 +1276,17 @@ function enterControlTemplate(nodeId: string): void {
   }
 
   // Resolve bound ResourceBundleNode from templated_control, control_template, or parent graph
-  const ownResEdge = rawNode.kind === 'templated_control' ? getIncomingEdge(state.edges, rawNode.id, 'res') : null;
-  const ownRes = ownResEdge ? getNodeById(state.nodes, ownResEdge.fromNode) : null;
-  const tplResEdge = getIncomingEdge(state.edges, tplNode.id, 'res');
-  const tplRes = tplResEdge ? getNodeById(state.nodes, tplResEdge.fromNode) : null;
+  const graph = toRuntimeGraph(state);
+  const ownResEdge = rawNode.kind === 'templated_control' ? getIncomingEdge(graph.edges, rawNode.id, 'res') : null;
+  const ownRes = ownResEdge ? getNodeById(graph.nodes, ownResEdge.fromNode) : null;
+  const tplResEdge = getIncomingEdge(graph.edges, tplNode.id, 'res');
+  const tplRes = tplResEdge ? getNodeById(graph.nodes, tplResEdge.fromNode) : null;
   const boundResource =
     ownRes && ownRes.kind === 'resource'
       ? ownRes
       : tplRes && tplRes.kind === 'resource'
         ? tplRes
-        : getNodesByKind(state.nodes, 'resource')[0] || null;
+        : getNodesByKind(graph.nodes, 'resource')[0] || null;
 
   cancelWiring(state, callbacks);
   state.navStack.push({
@@ -1910,6 +1921,9 @@ function loadPreset(key: PresetKey): void {
 
 function bootstrap(): void {
   ensureCrossOriginIsolation();
+  const previewStyle = document.createElement('style');
+  previewStyle.textContent = COMPACT_VIEW_CSS;
+  document.head.appendChild(previewStyle);
   dockManager = new DockManager(() => {
     requestAnimationFrame(() => callbacks.renderEdges());
   });

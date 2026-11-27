@@ -7,6 +7,7 @@ import {
   escapeHtml,
   findModuleInSolution,
   getNodesByKind,
+  resolveModuleGraph,
   type ControlTemplateNode,
   type RuntimeRecord,
   type RuntimeStateMap,
@@ -22,7 +23,7 @@ import {
   highlightLeanLine,
   highlightTsxLine
 } from '@leanui/codegen';
-import { syncActiveModuleToSolution, toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
+import { syncActiveModuleToSolution, toRuntimeGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { downloadFile, showToast } from './dom.js';
 import { openGraphDiffDialog } from './graph-diff.js';
 import {
@@ -234,15 +235,15 @@ function runStudioAction(actionName: string, host: GenUiHostActions, moduleId?: 
 function resolveCardGraph(card: GenUiCardPayload, state: StudioState): { graph: SpecGraph; moduleId: string } {
   if (card.moduleId) {
     if (card.moduleId === state.activeModuleId) {
-      return { graph: toSpecGraph(state), moduleId: state.activeModuleId };
+      return { graph: toRuntimeGraph(state), moduleId: state.activeModuleId };
     }
     const found = findModuleInSolution(state.solution, card.moduleId);
-    if (found) return { graph: found.module.graph, moduleId: found.module.id };
+    if (found) return { graph: resolveModuleGraph(state.solution, found.module.id, found.module.graph), moduleId: found.module.id };
   }
   if (card.graph && Array.isArray(card.graph.nodes)) {
     return { graph: card.graph, moduleId: card.moduleId || `ephemeral_${card.id}` };
   }
-  return { graph: toSpecGraph(state), moduleId: state.activeModuleId || 'active' };
+  return { graph: toRuntimeGraph(state), moduleId: state.activeModuleId || 'active' };
 }
 
 function openGenUiPopoutDialog(card: GenUiCardPayload, host: GenUiHostActions): void {

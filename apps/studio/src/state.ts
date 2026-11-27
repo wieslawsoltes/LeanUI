@@ -7,6 +7,7 @@ import {
   findModuleInSolution,
   getCollectionSchemas,
   getNodesByKind,
+  resolveModuleGraph,
   specGraphToControlTemplate,
   type AlignmentKind,
   type AutoConnectSuggestion,
@@ -471,6 +472,13 @@ export function toSpecGraph(state: StudioState): SpecGraph {
   };
 }
 
+export function toRuntimeGraph(state: StudioState): SpecGraph {
+  const graph = toSpecGraph(state);
+  return state.activeModuleId && state.navStack.length === 0 && !state.editingTemplate
+    ? resolveModuleGraph(state.solution, state.activeModuleId, graph)
+    : graph;
+}
+
 export function getActiveControlTemplateFrame(state: StudioState): SubProgramNavFrame | null {
   const top = state.navStack[state.navStack.length - 1];
   return top && top.scopeKind === 'control_template' ? top : null;
@@ -588,16 +596,17 @@ function buildTraceEntry(
   stateAfter: RuntimeStateMap,
   opts?: { sourceNodeId?: string; forked?: boolean }
 ): RuntimeTraceEntry {
-  const env = evaluateFullEnv(state, stateAfter);
-  const collectionSchemas = getCollectionSchemas(state.nodes);
-  const states = getNodesByKind(state.nodes, 'state');
-  const collections = getNodesByKind(state.nodes, 'collection');
-  const datasources = getNodesByKind(state.nodes, 'datasource');
-  const computeds = getNodesByKind(state.nodes, 'computed');
-  const dataQueries = getNodesByKind(state.nodes, 'data_query');
-  const predicates = getNodesByKind(state.nodes, 'predicate');
-  const invariants = getNodesByKind(state.nodes, 'invariant');
-  const proofRules = getNodesByKind(state.nodes, 'proof_rule');
+  const graph = toRuntimeGraph(state);
+  const env = evaluateFullEnv(graph, stateAfter);
+  const collectionSchemas = getCollectionSchemas(graph.nodes);
+  const states = getNodesByKind(graph.nodes, 'state');
+  const collections = getNodesByKind(graph.nodes, 'collection');
+  const datasources = getNodesByKind(graph.nodes, 'datasource');
+  const computeds = getNodesByKind(graph.nodes, 'computed');
+  const dataQueries = getNodesByKind(graph.nodes, 'data_query');
+  const predicates = getNodesByKind(graph.nodes, 'predicate');
+  const invariants = getNodesByKind(graph.nodes, 'invariant');
+  const proofRules = getNodesByKind(graph.nodes, 'proof_rule');
 
   const diff: RuntimeStateDiffItem[] = [];
   if (step > 0) {
@@ -651,8 +660,8 @@ function buildTraceEntry(
   });
 
   const execPath = computeExecutionPathTrace({
-    nodes: state.nodes,
-    edges: state.edges,
+    nodes: graph.nodes,
+    edges: graph.edges,
     step,
     action,
     sourceNodeId: opts?.sourceNodeId,
@@ -745,7 +754,7 @@ export function jumpToRuntimeTrace(state: StudioState, targetIndex: number): Run
 }
 
 export function syncRuntimeStateSchema(state: StudioState, resetAll = false): void {
-  const init = computeInitialStateMap(state);
+  const init = computeInitialStateMap(toRuntimeGraph(state));
   if (resetAll) {
     state.runtimeState = cloneGraph(init);
     state.subRuntimeStates.clear();
