@@ -42,6 +42,7 @@ import {
   type DragDropFeedback
 } from './canvas-dnd.js';
 import { getRequiredEl, showToast } from './dom.js';
+import { mountAppPreviewNodeBody, mountTemplatePreviewNodeBody } from './preview-nodes.js';
 
 const CULL_MARGIN_PX = 340;
 const MIN_ZOOM = 0.12;
@@ -173,6 +174,10 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `send → #${node.channel}`;
     case 'portal_in':
       return `recv ← #${node.channel}`;
+    case 'app_preview':
+      return `Live View • ${node.targetModuleName || state.appTitle || 'Active Module'} (${Math.round((node.previewScale || 0.78) * 100)}%)`;
+    case 'template_preview':
+      return `Template Preview • ${node.templateName || 'Auto'} [${node.simState || 'normal'}]`;
     case 'container':
       return `<${node.tag || 'div'}> • ${node.layout}`;
     case 'scroll':
@@ -288,6 +293,10 @@ function getNodeHeaderType(node: GraphNode): string {
     case 'portal_in':
     case 'module_ref':
       return node.leanType;
+    case 'app_preview':
+      return 'Live UI';
+    case 'template_preview':
+      return 'Tpl View';
     case 'collection':
       return 'List';
     case 'predicate':
@@ -429,6 +438,10 @@ function getNodeMinimapColor(node: GraphNode): string {
     case 'portal_in':
     case 'portal_out':
       return '#14b8a6';
+    case 'app_preview':
+      return '#0ea5e9';
+    case 'template_preview':
+      return '#d946ef';
     default:
       return '#94a3b8';
   }
@@ -1659,6 +1672,15 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
         ? `<span class="node-exec-badge${isDebugActive ? ' current' : ''}" title="Execution path step #${execOrder}">${execOrder}</span>`
         : '';
 
+      const isLivePreviewCard = node.kind === 'app_preview' || node.kind === 'template_preview';
+      if (isLivePreviewCard) {
+        const w =
+          node.kind === 'app_preview'
+            ? Math.max(240, Math.min(640, Number(node.previewWidth) || 320))
+            : Math.max(220, Math.min(520, Number(node.previewWidth) || 280));
+        card.style.width = `${w}px`;
+      }
+
       card.innerHTML = `
         ${execBadge}
         <div class="node-header">
@@ -1673,13 +1695,25 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
           </div>
         </div>
         <div class="node-body">
-          ${lod === 2 ? `<div class="node-code-preview" title="${escapeHtml(previewText)}">${escapeHtml(previewText)}</div>` : ''}
+          ${lod === 2 && !isLivePreviewCard ? `<div class="node-code-preview" title="${escapeHtml(previewText)}">${escapeHtml(previewText)}</div>` : ''}
+          ${lod >= 1 && isLivePreviewCard ? `<div class="node-live-preview-host" data-live-preview-node="${node.id}"></div>` : ''}
           <div class="node-ports">
             <div class="ports-col inputs">${inputsHtml}</div>
             <div class="ports-col outputs">${outputsHtml}</div>
           </div>
         </div>
       `;
+
+      if (lod >= 1 && isLivePreviewCard) {
+        const pHost = card.querySelector<HTMLElement>('[data-live-preview-node]');
+        if (pHost) {
+          if (node.kind === 'app_preview') {
+            mountAppPreviewNodeBody(pHost, state, node, callbacks);
+          } else {
+            mountTemplatePreviewNodeBody(pHost, state, node, callbacks);
+          }
+        }
+      }
     }
 
     card.querySelector<HTMLButtonElement>('[data-toggle-bp]')?.addEventListener('click', (e) => {

@@ -129,6 +129,7 @@ function commitRuntimeTransition(
     callbacks.renderNodes();
     callbacks.renderEdges();
     callbacks.renderDebugger();
+    callbacks.renderSpatialStages?.();
     if (!bp.hit && sourceNodeId) {
       applyPreviewNodeHighlight(state, sourceNodeId);
     }

@@ -160,7 +160,7 @@ export interface RuntimeTraceEntry {
   forked?: boolean;
 }
 
-export type CenterStageMode = 'graph' | 'appflow' | 'multi' | 'prototype' | 'stages';
+export type CenterStageMode = 'graph' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'prototype' | 'stages';
 export type MultiViewDisplayMode = 'split' | 'ui' | 'vm';
 export type PrototypeViewportMode = 'desktop' | 'tablet' | 'mobile';
 
@@ -307,6 +307,7 @@ export interface StudioCallbacks {
   toggleUiInspectMode: (force?: boolean) => void;
   highlightPreviewNode: (nodeId: string | null) => void;
   renderDebugger: () => void;
+  renderSpatialStages?: () => void;
 }
 
 const MAX_HISTORY = 50;

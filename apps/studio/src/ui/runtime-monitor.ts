@@ -49,6 +49,7 @@ function applyTraceJump(state: StudioState, index: number, callbacks?: StudioCal
   callbacks?.renderNodes();
   callbacks?.renderEdges();
   callbacks?.renderDebugger();
+  callbacks?.renderSpatialStages?.();
 }
 
 export function initRuntimeMonitor(state: StudioState, callbacks: StudioCallbacks): void {

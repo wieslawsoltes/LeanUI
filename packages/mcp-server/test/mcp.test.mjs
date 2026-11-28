@@ -69,7 +69,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
     params: { uri: 'leanui://node-kinds' }
   });
   const kinds = JSON.parse(nodeKindsRead.result.contents[0].text);
-  assert.equal(kinds.length, 67, 'All 67 LeanUI node kinds must be exposed via MCP resource');
+  assert.equal(kinds.length, 69, 'All 69 LeanUI node kinds must be exposed via MCP resource');
 
   const provRes = await mcp.handleRequest({
     jsonrpc: '2.0',
@@ -456,7 +456,7 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
   assert.equal(caps.result.structuredContent.toolCount, 54);
-  assert.equal(caps.result.structuredContent.nodeKindCount, 67);
+  assert.equal(caps.result.structuredContent.nodeKindCount, 69);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module
   await mcp.handleRequest({

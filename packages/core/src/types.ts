@@ -72,7 +72,13 @@ export type ViewNodeKind =
   | 'avatar'
   | 'divider'
   | 'templated_control';
-export type OrganizationNodeKind = 'group' | 'reroute' | 'portal_out' | 'portal_in';
+export type OrganizationNodeKind =
+  | 'group'
+  | 'reroute'
+  | 'portal_out'
+  | 'portal_in'
+  | 'app_preview'
+  | 'template_preview';
 export type NodeKind =
   | LeanNodeKind
   | ViewModelNodeKind
@@ -748,6 +754,32 @@ export interface PortalInNode extends BaseNode {
   leanType: LeanType;
 }
 
+export interface AppPreviewNode extends BaseNode {
+  category: 'organization';
+  kind: 'app_preview';
+  /** Empty = live preview of active module; otherwise Solution module ID. */
+  targetModuleId?: string;
+  targetModuleName?: string;
+  previewWidth: number;
+  previewHeight: number;
+  previewScale: number;
+  interactive: boolean;
+  showChrome?: boolean;
+}
+
+export interface TemplatePreviewNode extends BaseNode {
+  category: 'organization';
+  kind: 'template_preview';
+  /** Optional explicit ControlTemplate node ID; auto-binds if wired to `template` input port. */
+  templateId?: string;
+  templateName?: string;
+  simState: 'normal' | 'hover' | 'active' | 'disabled' | 'checked';
+  previewWidth: number;
+  previewHeight: number;
+  showSlotSample: boolean;
+  propOverrides?: Record<string, string>;
+}
+
 /* View Layer Nodes */
 export interface ContainerNode extends BaseNode {
   category: 'view';
@@ -1144,7 +1176,13 @@ export type ViewNode =
   | DividerNode
   | TemplatedControlNode;
 
-export type OrganizationNode = GroupNode | RerouteNode | PortalOutNode | PortalInNode;
+export type OrganizationNode =
+  | GroupNode
+  | RerouteNode
+  | PortalOutNode
+  | PortalInNode
+  | AppPreviewNode
+  | TemplatePreviewNode;
 export type TemplateScopeNode = TplPropNode | TplResourceNode | TplPartNode | TplTriggerNode | TplRootNode;
 
 export type GraphNode =
@@ -1187,6 +1225,8 @@ export type NodeByKindMap = {
   reroute: RerouteNode;
   portal_out: PortalOutNode;
   portal_in: PortalInNode;
+  app_preview: AppPreviewNode;
+  template_preview: TemplatePreviewNode;
   container: ContainerNode;
   grid: GridNode;
   split_view: SplitViewNode;

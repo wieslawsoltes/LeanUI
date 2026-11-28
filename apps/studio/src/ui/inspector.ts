@@ -50,6 +50,7 @@ import {
   type StudioState
 } from '../state.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
+import { findAllControlTemplatesInWorkspace } from './preview-nodes.js';
 
 const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   lean_type: '#6366f1',
@@ -82,6 +83,8 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   reroute: '#94a3b8',
   portal_out: '#14b8a6',
   portal_in: '#14b8a6',
+  app_preview: '#0ea5e9',
+  template_preview: '#d946ef',
   container: 'var(--accent-view)',
   grid: '#06b6d4',
   split_view: '#06b6d4',
@@ -773,6 +776,76 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         </select>
       </div>
       <button type="button" class="btn btn-cyan" id="inspJumpPortalBtn">⇄ Jump to Matching Portal</button>
+    `;
+  } else if (node.kind === 'app_preview') {
+    const allMods = getAllModules(state.solution);
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_apTargetMod">Target View / Module</label>
+        <select class="select-ctrl mono" id="insp_apTargetMod">
+          <option value=""${!node.targetModuleId ? ' selected' : ''}>● Active Module (${escapeHtml(state.appTitle)})</option>
+          ${allMods
+            .map(
+              ({ project, module }) =>
+                `<option value="${escapeHtml(module.id)}"${node.targetModuleId === module.id ? ' selected' : ''}>${escapeHtml(project.name)} / ${escapeHtml(module.name)} (${module.kind})</option>`
+            )
+            .join('')}
+        </select>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_previewWidth">Width (px)</label>
+          <input class="input-ctrl mono" id="insp_previewWidth" type="number" min="240" max="640" value="${node.previewWidth}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_previewHeight">Height (px)</label>
+          <input class="input-ctrl mono" id="insp_previewHeight" type="number" min="150" max="540" value="${node.previewHeight}" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_previewScale">Preview Scale (${Math.round((node.previewScale || 0.78) * 100)}%)</label>
+        <input class="input-ctrl" id="insp_previewScale" type="range" min="0.45" max="1.1" step="0.05" value="${node.previewScale || 0.78}" />
+      </div>
+      <label class="checkbox-row"><input type="checkbox" id="insp_apInteractive"${node.interactive ? ' checked' : ''} /><span>Interactive Controls (live state &amp; timeline sync)</span></label>
+      <div class="multi-ops-grid" style="margin-top:6px">
+        <button type="button" class="btn btn-sm btn-cyan" id="inspOpenExplodeFromPreview">❖ Explode View</button>
+        <button type="button" class="btn btn-sm" id="inspOpenOrbitFromPreview">🧊 3D Orbit</button>
+      </div>
+    `;
+  } else if (node.kind === 'template_preview') {
+    const allTpls = findAllControlTemplatesInWorkspace(state);
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_tpTemplateId">Control Template Source</label>
+        <select class="select-ctrl mono" id="insp_tpTemplateId">
+          <option value=""${!node.templateId ? ' selected' : ''}>(Auto / Wired Template Port)</option>
+          ${allTpls
+            .map(
+              (t) =>
+                `<option value="${escapeHtml(t.id)}"${node.templateId === t.id ? ' selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.moduleName)})</option>`
+            )
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_tpSimState">Simulated Visual State</label>
+        <select class="select-ctrl mono" id="insp_tpSimState">
+          ${(['normal', 'hover', 'active', 'disabled', 'checked'] as const)
+            .map((st) => `<option value="${st}"${node.simState === st ? ' selected' : ''}>:${st}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group">
+          <label class="field-label" for="insp_previewWidth">Width (px)</label>
+          <input class="input-ctrl mono" id="insp_previewWidth" type="number" min="220" max="520" value="${node.previewWidth}" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="insp_previewHeight">Height (px)</label>
+          <input class="input-ctrl mono" id="insp_previewHeight" type="number" min="120" max="440" value="${node.previewHeight}" />
+        </div>
+      </div>
+      <label class="checkbox-row"><input type="checkbox" id="insp_tpSlotSample"${node.showSlotSample ? ' checked' : ''} /><span>Show ContentPresenter Slot Sample</span></label>
     `;
   } else if (node.kind === 'reroute') {
     fieldsHtml += `
@@ -2127,6 +2200,61 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     });
   }
   document.getElementById('inspJumpPortalBtn')?.addEventListener('click', () => callbacks.jumpToPortalPeer(node.id));
+  if (node.kind === 'app_preview') {
+    const sel = document.getElementById('insp_apTargetMod') as HTMLSelectElement | null;
+    sel?.addEventListener('change', () => {
+      callbacks.recordHistory();
+      node.targetModuleId = sel.value;
+      const found = getAllModules(state.solution).find((x) => x.module.id === sel.value);
+      node.targetModuleName = found?.module.name || '';
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+      callbacks.renderInspector();
+    });
+    const sc = document.getElementById('insp_previewScale') as HTMLInputElement | null;
+    sc?.addEventListener('input', () => {
+      node.previewScale = Number(sc.value) || 0.78;
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+    });
+    const inter = document.getElementById('insp_apInteractive') as HTMLInputElement | null;
+    inter?.addEventListener('change', () => {
+      node.interactive = inter.checked;
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+    });
+    document.getElementById('inspOpenExplodeFromPreview')?.addEventListener('click', () =>
+      callbacks.setCenterStageMode('explode')
+    );
+    document.getElementById('inspOpenOrbitFromPreview')?.addEventListener('click', () =>
+      callbacks.setCenterStageMode('orbit3d')
+    );
+  }
+  if (node.kind === 'template_preview') {
+    const tplSel = document.getElementById('insp_tpTemplateId') as HTMLSelectElement | null;
+    tplSel?.addEventListener('change', () => {
+      callbacks.recordHistory();
+      node.templateId = tplSel.value;
+      const found = findAllControlTemplatesInWorkspace(state).find((t) => t.id === tplSel.value);
+      node.templateName = found?.name || '';
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+    });
+    const simSel = document.getElementById('insp_tpSimState') as HTMLSelectElement | null;
+    simSel?.addEventListener('change', () => {
+      node.simState = simSel.value as typeof node.simState;
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+    });
+    const slotChk = document.getElementById('insp_tpSlotSample') as HTMLInputElement | null;
+    slotChk?.addEventListener('change', () => {
+      node.showSlotSample = slotChk.checked;
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+    });
+  }
+  bindField('insp_previewWidth', 'previewWidth');
+  bindField('insp_previewHeight', 'previewHeight');
   bindField('insp_width', 'width');
   bindField('insp_height', 'height');
   bindField('insp_tag', 'tag');

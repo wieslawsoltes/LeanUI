@@ -440,6 +440,38 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'app_preview':
+      return {
+        id,
+        category: 'organization',
+        kind: 'app_preview',
+        name: `AppPreview${count}`,
+        targetModuleId: '',
+        targetModuleName: '',
+        previewWidth: 320,
+        previewHeight: 240,
+        previewScale: 0.78,
+        interactive: true,
+        showChrome: true,
+        x,
+        y
+      };
+    case 'template_preview':
+      return {
+        id,
+        category: 'organization',
+        kind: 'template_preview',
+        name: `TemplatePreview${count}`,
+        templateId: '',
+        templateName: '',
+        simState: 'normal',
+        previewWidth: 280,
+        previewHeight: 168,
+        showSlotSample: true,
+        propOverrides: {},
+        x,
+        y
+      };
     case 'module_ref':
       return {
         id,

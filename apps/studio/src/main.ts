@@ -7,6 +7,7 @@ import './styles/dialogs.css';
 import './styles/ide-dock.css';
 import './styles/app-flow.css';
 import './styles/agent-workbench.css';
+import './styles/spatial-views.css';
 
 import { COMPACT_VIEW_CSS, generatePrototypeHtml, generateSolutionLakefile } from '@leanui/codegen';
 import {
@@ -111,7 +112,9 @@ import {
 import { LogicEditorController } from './ui/logic-editor.js';
 import { initMcpPanel } from './ui/mcp-panel.js';
 import { renderAppFlowStage } from './ui/app-flow-stage.js';
+import { renderExplodeStage, setExplodeScope } from './ui/explode-stage.js';
 import { renderMultiViewStage } from './ui/multi-view-stage.js';
+import { renderOrbit3dStage } from './ui/orbit-3d-stage.js';
 import {
   applyPreviewNodeHighlight,
   initPreviewUiInspector,
@@ -196,7 +199,11 @@ const callbacks: StudioCallbacks = {
   setDebugPathStep,
   toggleUiInspectMode,
   highlightPreviewNode: (nodeId) => applyPreviewNodeHighlight(state, nodeId),
-  renderDebugger: () => renderDebuggerPanel(state, callbacks)
+  renderDebugger: () => renderDebuggerPanel(state, callbacks),
+  renderSpatialStages: () => {
+    if (state.centerStageMode === 'explode') renderExplodeStage(state, callbacks);
+    else if (state.centerStageMode === 'orbit3d') renderOrbit3dStage(state, callbacks);
+  }
 };
 
 function focusNodeEverywhere(
@@ -345,6 +352,8 @@ function renderDocumentTabs(): void {
 
   getRequiredEl('canvasViewport').hidden = mode !== 'graph';
   getRequiredEl('appFlowStage').hidden = mode !== 'appflow';
+  getRequiredEl('explodeStage').hidden = mode !== 'explode';
+  getRequiredEl('orbit3dStage').hidden = mode !== 'orbit3d';
   getRequiredEl('multiViewStage').hidden = mode !== 'multi';
   getRequiredEl('prototypeStage').hidden = mode !== 'prototype';
   getRequiredEl('workflowStage').hidden = mode !== 'stages';
@@ -357,6 +366,10 @@ function renderDocumentTabs(): void {
     renderWorkflowView(state, callbacks);
   } else if (mode === 'appflow') {
     renderAppFlowStage(state, callbacks);
+  } else if (mode === 'explode') {
+    renderExplodeStage(state, callbacks);
+  } else if (mode === 'orbit3d') {
+    renderOrbit3dStage(state, callbacks);
   } else if (mode === 'multi') {
     renderMultiViewStage(state, callbacks);
   } else if (mode === 'prototype') {
@@ -367,11 +380,17 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'appflow' | 'multi' | 'prototype' | 'stages',
+  mode: 'graph' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[] }
 ): void {
+  const prevMode = state.centerStageMode;
   syncActiveSubProgramBack(state);
   syncActiveModuleToSolution(state);
+  if (mode === 'explode' && prevMode === 'appflow') {
+    setExplodeScope('solution');
+  } else if (mode === 'explode' && prevMode === 'graph') {
+    setExplodeScope('module');
+  }
   state.centerStageMode = mode;
 
   // If leaving workflow pseudo-tab back to graph/multi/prototype, switch back to active module tab
@@ -1623,6 +1642,8 @@ function openQuickWirePicker(clientX: number, clientY: number, worldPos: { x: nu
     'reroute',
     'portal_out',
     'portal_in',
+    'app_preview',
+    'template_preview',
     'computed',
     'predicate',
     'action',
@@ -1776,6 +1797,8 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
         ['collection', 'Collection (List)'],
         ['predicate', 'Predicate'],
         ['module_ref', 'Module Ref (Cross-Graph)'],
+        ['app_preview', 'Live App View Preview'],
+        ['template_preview', 'Control Template Preview'],
         ['reroute', 'Reroute Waypoint'],
         ['portal_out', 'Portal Out (Wireless)'],
         ['portal_in', 'Portal In (Wireless)'],
@@ -2016,6 +2039,8 @@ function bootstrap(): void {
   getRequiredEl('openWorkflowTabBtn').addEventListener('click', () => setCenterStageMode('stages'));
   document.getElementById('stageGraphBtn')?.addEventListener('click', () => setCenterStageMode('graph'));
   document.getElementById('stageAppFlowBtn')?.addEventListener('click', () => setCenterStageMode('appflow'));
+  document.getElementById('stageExplodeBtn')?.addEventListener('click', () => setCenterStageMode('explode'));
+  document.getElementById('stageOrbit3dBtn')?.addEventListener('click', () => setCenterStageMode('orbit3d'));
   document.getElementById('stageMultiBtn')?.addEventListener('click', () => setCenterStageMode('multi'));
   document.getElementById('stageProtoBtn')?.addEventListener('click', () => setCenterStageMode('prototype'));
   document.getElementById('splitCenterBtn')?.addEventListener('click', () => {

@@ -526,6 +526,140 @@
 .node-data_query { --node-accent: #0284c7; }
 .node-portal_out,
 .node-portal_in { --node-accent: #0f766e; }
+.node-app_preview { --node-accent: #0ea5e9; min-width: 240px; max-width: 640px; }
+.node-template_preview { --node-accent: #d946ef; min-width: 220px; max-width: 520px; }
+
+/* Embedded Live App Preview & Control Template Preview Nodes on Normal Graph Canvas */
+.node-live-preview-host {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.pnode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-850);
+  border: 1px solid var(--border);
+}
+
+.pnode-badge {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #0284c7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pnode-badge.tpl { color: #c026d3; }
+
+.pnode-mini-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.pnode-mini-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.pnode-mini-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
+.pnode-mini-btn.active { background: var(--accent-state-bg); border-color: var(--accent-focus); color: var(--accent-primary-text); }
+
+.pnode-state-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.pnode-state-pill {
+  border: 1px solid var(--border);
+  background: var(--bg-850);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pnode-state-pill.active {
+  background: color-mix(in srgb, #d946ef 18%, transparent);
+  border-color: #d946ef;
+  color: #d946ef;
+}
+
+.pnode-viewport {
+  position: relative;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-900);
+  overflow: auto;
+  padding: 8px;
+}
+
+.pnode-viewport.tpl-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+.pnode-tpl-mount { width: 100%; }
+
+.pnode-empty-tpl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  padding: 8px 4px;
+}
+
+.ctp-slot-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  font-size: 10.5px;
+}
+
+.ctp-progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.ctp-progress-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #0ea5e9, #10b981);
+  border-radius: 999px;
+}
 
 /* Causal Wiring Tracking Highlights */
 .graph-node.trace-upstream {

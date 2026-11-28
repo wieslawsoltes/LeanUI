@@ -59,6 +59,7 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
     if (n.kind === 'data_query') return 1;
     if (n.kind === 'state' || n.kind === 'collection' || n.kind === 'action' || n.kind === 'module_ref') return 0;
     if (n.category === 'viewmodel') return 1;
+    if (n.kind === 'app_preview' || n.kind === 'template_preview') return 4;
     if (CONTAINER_VIEW_KINDS.has(n.kind)) return 2;
     if (n.category === 'view') return 3;
     return 1;
@@ -182,7 +183,11 @@ function layoutHierarchicalSwimlanes(nodes: GraphNode[]): void {
       ...getNodesByKind(nodes, 'tpl_root')
     ],
     nodes.filter((n) => n.category === 'view' && CONTAINER_VIEW_KINDS.has(n.kind)),
-    nodes.filter((n) => n.category === 'view' && !CONTAINER_VIEW_KINDS.has(n.kind))
+    nodes.filter((n) => n.category === 'view' && !CONTAINER_VIEW_KINDS.has(n.kind)),
+    [
+      ...getNodesByKind(nodes, 'app_preview'),
+      ...getNodesByKind(nodes, 'template_preview')
+    ]
   ].filter((c) => c.length > 0);
 
   let colX = 40;

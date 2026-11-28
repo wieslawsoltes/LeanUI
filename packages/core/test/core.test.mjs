@@ -1246,3 +1246,44 @@ test('App Flow Architecture Engine: macro ports, 3 layouts, 1.2k clusters, reach
   assert.equal(restored.workflows[0].guardExpr, 'cpuLoad >= 40');
   assert.equal(restored.workflows[0].transition, 'fade');
 });
+
+test('Live canvas preview nodes (app_preview & template_preview) expose typed ports & layout cleanly', () => {
+  const g = structuredClone(PRESETS.templated_kit);
+  const appPrev = createDefaultNode('app_preview', 1, 900, 80);
+  const tplPrev = createDefaultNode('template_preview', 1, 900, 360);
+
+  assert.equal(appPrev.kind, 'app_preview');
+  assert.equal(appPrev.category, 'organization');
+  assert.equal(appPrev.interactive, true);
+  assert.equal(tplPrev.kind, 'template_preview');
+  assert.equal(tplPrev.category, 'organization');
+  assert.equal(tplPrev.simState, 'normal');
+
+  const apPorts = getNodePorts(appPrev);
+  assert.ok(apPorts.inputs.some((p) => p.id === 'source'));
+  assert.ok(apPorts.outputs.some((p) => p.id === 'preview'));
+
+  const tpPorts = getNodePorts(tplPrev);
+  assert.ok(tpPorts.inputs.some((p) => p.id === 'template' && p.portType === 'Template'));
+  assert.ok(tpPorts.inputs.some((p) => p.id === 'res' && p.portType === 'Resource'));
+  assert.ok(tpPorts.outputs.some((p) => p.id === 'preview'));
+
+  // Wire a control_template node directly into template_preview.template
+  const ct = g.nodes.find((n) => n.kind === 'control_template');
+  assert.ok(ct, 'Expected control_template in templated_kit preset');
+  const ctOut = getNodePorts(ct).outputs.find((p) => p.id === 'template');
+  const tpIn = tpPorts.inputs.find((p) => p.id === 'template');
+  assert.equal(isPortCompatible(ctOut, tpIn), true);
+
+  g.nodes.push(appPrev, tplPrev);
+  g.edges.push({ id: 'e_tp_prev', fromNode: ct.id, fromPort: 'template', toNode: tplPrev.id, toPort: 'template' });
+
+  for (const mode of ['layered', 'hierarchical', 'grouped']) {
+    const copy = structuredClone(g);
+    applyLayoutMode(copy.nodes, copy.edges, mode);
+    const p1 = copy.nodes.find((n) => n.id === appPrev.id);
+    const p2 = copy.nodes.find((n) => n.id === tplPrev.id);
+    assert.ok(p1 && Number.isFinite(p1.x) && Number.isFinite(p1.y), `app_preview layout valid in ${mode}`);
+    assert.ok(p2 && Number.isFinite(p2.x) && Number.isFinite(p2.y), `template_preview layout valid in ${mode}`);
+  }
+});

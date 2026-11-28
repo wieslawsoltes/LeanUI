@@ -81,7 +81,9 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="resource"><span class="dot" style="background:#0f766e"></span>Resource Dictionary (Tokens + i18n)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="control_template"><span class="dot" style="background:#d946ef"></span>Control Template (Resource Blueprint)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="templated_control"><span class="dot" style="background:#c026d3"></span>Templated Control Instance</button>
-              <div class="dropdown-heading">Scale, Routing &amp; Modules</div>
+              <div class="dropdown-heading">Scale, Routing &amp; Live Canvas Previews</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="app_preview"><span class="dot" style="background:#0ea5e9"></span>Live App View Preview (Node)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="template_preview"><span class="dot" style="background:#d946ef"></span>Control Template Preview (Node)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="module_ref"><span class="dot" style="background:#6d28d9"></span>Module Reference (Cross-Graph)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="subprogram"><span class="dot" style="background:#6d28d9"></span>Sub-Program Module</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="group"><span class="dot" style="background:#71717a"></span>Group Frame</button>
@@ -274,6 +276,8 @@
               <div class="stage-mode-seg" role="group" aria-label="Workspace Stage Mode">
                 <button type="button" class="stage-seg-btn active" data-stage-mode="graph" id="stageGraphBtn" title="Single Module Node Graph Editor">◈ Graph</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="appflow" id="stageAppFlowBtn" title="Macro App Flow Architecture Editor (Views &amp; ViewModels as Nodes, Live State &amp; Navigation Wiring)">⬡ Flow</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="explode" id="stageExplodeBtn" title="CAD-Style Exploded Assembly View (UI Parts, Templates, Wiring &amp; State Graph)">❖ Explode</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="orbit3d" id="stageOrbit3dBtn" title="3D Isometric Orbit Timeline View (Stacked State Frames &amp; Connected Flow Changes)">🧊 3D Orbit</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="multi" id="stageMultiBtn" title="Simultaneous Multi-View &amp; Multi-ViewModel Board">⊞ Multi</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="prototype" id="stageProtoBtn" title="Interactive Connected Prototype &amp; Screen Flow Runner">▶ Proto</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="stages" id="openWorkflowTabBtn" title="Solution Stages &amp; Cross-Module Workflow Map">⇄ Stages</button>
@@ -370,6 +374,12 @@
             <!-- MACRO APP FLOW ARCHITECTURE EDITOR (Views & ViewModels as Nodes) -->
             <div class="appflow-stage" id="appFlowStage" hidden></div>
 
+            <!-- CAD-LIKE EXPLODED ASSEMBLY VIEW (UI Parts, Templates, Wiring & State Graph) -->
+            <div class="explode-stage" id="explodeStage" hidden></div>
+
+            <!-- 3D ISOMETRIC ORBIT TIMELINE VIEW (Stacked Recorded State Frames & Flow Changes) -->
+            <div class="orbit3d-stage" id="orbit3dStage" hidden></div>
+
             <!-- SOLUTION WORKFLOW & STAGE BOARD -->
             <div class="workflow-stage" id="workflowStage" hidden></div>
 
@@ -454,7 +464,7 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (67 Kinds)</span>
+            <span class="section-title">Node Palette (69 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
@@ -523,8 +533,10 @@
           </div>
 
           <div class="palette-group">
-            <div class="palette-group-label">Large-Graph Routing &amp; Modules</div>
+            <div class="palette-group-label">Live Canvas Previews, Routing &amp; Modules</div>
             <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="app_preview"><span class="badge-dot" style="background:#0ea5e9"></span>App View Preview</button>
+              <button type="button" class="palette-btn" data-add-kind="template_preview"><span class="badge-dot" style="background:#d946ef"></span>Template Preview</button>
               <button type="button" class="palette-btn" data-add-kind="module_ref"><span class="badge-dot" style="background:#a855f7"></span>Module Ref</button>
               <button type="button" class="palette-btn" data-add-kind="group"><span class="badge-dot" style="background:#64748b"></span>Group Box</button>
               <button type="button" class="palette-btn" data-add-kind="reroute"><span class="badge-dot" style="background:#94a3b8"></span>Reroute Dot</button>

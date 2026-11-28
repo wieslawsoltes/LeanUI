@@ -485,6 +485,24 @@ export function getNodePorts(node: GraphNode): NodePorts {
         inputs: [],
         outputs: [{ id: 'out', label: `${node.channel} : ${node.leanType}`, portType: node.leanType, color: '#14b8a6' }]
       };
+    case 'app_preview':
+      return {
+        inputs: [
+          {
+            id: 'source',
+            label: 'source : View/Mod',
+            portType: 'VNode',
+            accepts: ['VNode', 'AnyValue', 'Nat', 'Int', 'String', 'Bool', 'List', 'Effect', 'Style', 'Resource', 'Template'],
+            color: '#0ea5e9'
+          }
+        ],
+        outputs: [{ id: 'preview', label: 'preview : VNode', portType: 'VNode', color: '#0ea5e9' }]
+      };
+    case 'template_preview':
+      return {
+        inputs: [TEMPLATE_IN, RESOURCE_IN, STYLE_IN],
+        outputs: [{ id: 'preview', label: 'preview : VNode', portType: 'VNode', color: '#d946ef' }]
+      };
 
     /* View Layer */
     case 'container':

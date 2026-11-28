@@ -28,6 +28,7 @@ import {
 import type { StudioCallbacks, StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
 import { evaluateModuleSummary } from './module-live-renderer.js';
+import { setExplodeScope } from './explode-stage.js';
 import { MODULE_KIND_META, openNewItemDialog } from './solution-dialogs.js';
 import { saveSolutionToBrowser } from './solution-store.js';
 
@@ -862,6 +863,8 @@ class AppFlowStageController {
           <button type="button" class="btn btn-sm${this.focusHops > 0 ? ' btn-hero' : ''}" id="afFocusBtn" title="Cycle Neighborhood Focus (Off / 1-Hop / 2-Hop around selected node)">◎ Focus: ${this.focusHops === 0 ? 'Off' : `${this.focusHops}-Hop`}</button>
           <button type="button" class="btn btn-sm${this.isBirdsEyeActive(state) ? ' btn-hero' : ''}" id="afBirdsEyeBtn" title="Toggle Bird's-Eye Project Cluster Overview (LOD 0)">◧ Bird's-Eye</button>
           <button type="button" class="btn btn-sm af-sim-btn${this.simulateMode ? ' active' : ''}" id="afSimToggleBtn" title="Toggle Live Cross-Module Workflow Simulation">▶ Simulate</button>
+          <button type="button" class="btn btn-sm" id="afExplodeFlowBtn" title="Open CAD Exploded View of Full App Flow">❖ Explode</button>
+          <button type="button" class="btn btn-sm" id="afOrbit3dBtn" title="Open 3D Isometric Orbit Timeline View">🧊 3D</button>
           <span class="af-tb-sep"></span>
           <button type="button" class="btn btn-sm" id="afAddViewBtn" title="Add New View Module">+ View</button>
           <button type="button" class="btn btn-sm" id="afAddVmBtn" title="Add New ViewModel Module">+ VM</button>
@@ -1213,6 +1216,13 @@ class AppFlowStageController {
       this.applyAutoLayout(state, this.layoutMode);
       this.render(state, callbacks);
       showToast(`Recomputed ${this.layoutMode} layout`);
+    });
+    host.querySelector('#afExplodeFlowBtn')?.addEventListener('click', () => {
+      setExplodeScope('solution');
+      callbacks.setCenterStageMode('explode');
+    });
+    host.querySelector('#afOrbit3dBtn')?.addEventListener('click', () => {
+      callbacks.setCenterStageMode('orbit3d');
     });
 
     const searchInp = host.querySelector<HTMLInputElement>('#afSearchInput');

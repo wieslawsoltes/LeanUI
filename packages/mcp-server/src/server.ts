@@ -158,11 +158,13 @@ const ALL_NODE_KINDS: NodeKind[] = [
   'tpl_part',
   'tpl_trigger',
   'tpl_root',
-  // Organization (4)
+  // Organization & Live Canvas Previews (6)
   'group',
   'reroute',
   'portal_out',
   'portal_in',
+  'app_preview',
+  'template_preview',
   // View Controls & Widgets (37)
   'container',
   'grid',
