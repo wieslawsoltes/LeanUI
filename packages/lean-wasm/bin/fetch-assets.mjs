@@ -88,7 +88,12 @@ const mb = (bytes) => (bytes / 1048576).toFixed(1) + ' MiB';
 async function fetchRetry(url, attempts = 4) {
 	for (let attempt = 0; attempt < attempts; attempt++) {
 		try {
-			const response = await fetch(url);
+			const response = await fetch(url, {
+				headers: {
+					'User-Agent': 'Mozilla/5.0 (compatible; LeanUI-AssetFetcher/1.0)',
+					Accept: '*/*'
+				}
+			});
 			if (response.status === 404) return null;
 			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			return Buffer.from(await response.arrayBuffer());
