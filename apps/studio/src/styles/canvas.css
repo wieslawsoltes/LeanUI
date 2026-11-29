@@ -333,6 +333,8 @@
 .graph-node {
   --node-accent: #71717a;
   position: absolute;
+  z-index: 2;
+  isolation: isolate;
   width: 222px;
   display: flex;
   flex-direction: column;
@@ -634,6 +636,8 @@
 
 .pnode-viewport {
   position: relative;
+  box-sizing: border-box;
+  width: 100%;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-900);
@@ -641,14 +645,46 @@
   padding: 8px;
 }
 
+.pnode-scale-sizer {
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  min-height: 24px;
+}
+
+.pnode-scaled-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  transform-origin: top left;
+}
+
+.pnode-scaled-canvas *,
+.pnode-tpl-mount * {
+  box-sizing: border-box;
+}
+
 .pnode-viewport.tpl-stage {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   padding: 10px;
 }
 
-.pnode-tpl-mount { width: 100%; }
+.pnode-tpl-mount {
+  margin: auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.pnode-tpl-mount > .ctp-live-root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
 
 .pnode-empty-tpl {
   display: flex;

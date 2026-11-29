@@ -37,7 +37,7 @@ import {
   propagateWorkflowEffects,
   renderLiveModuleUi
 } from './module-live-renderer.js';
-import { computePreviewCardScale, measureNodeLiveContentHint } from './node-resizer.js';
+import { computePreviewCardScale, measureNodeLiveContentHint, syncAppPreviewViewportLayout } from './node-resizer.js';
 import { renderPreviewStructure, updatePreviewBindings } from './preview.js';
 
 export interface WorkspaceTemplateEntry {
@@ -311,12 +311,15 @@ export function mountAppPreviewNodeBody(
       </div>
     </div>
     <div class="pnode-viewport scroller" style="height:${height}px">
-      <div class="pnode-scaled-canvas" style="width:${Math.max(200, Math.round((width - 20) / scale))}px;transform:scale(${scale});transform-origin:top left;${node.interactive ? '' : 'pointer-events:none;'}"></div>
+      <div class="pnode-scale-sizer">
+        <div class="pnode-scaled-canvas" style="${node.interactive ? '' : 'pointer-events:none;'}"></div>
+      </div>
     </div>
   `;
 
-  const stage = host.querySelector<HTMLElement>('.pnode-scaled-canvas')!;
   const viewportEl = host.querySelector<HTMLElement>('.pnode-viewport')!;
+  const sizerEl = host.querySelector<HTMLElement>('.pnode-scale-sizer')!;
+  const stage = host.querySelector<HTMLElement>('.pnode-scaled-canvas')!;
 
   // Isolate interactive preview controls from node dragging while still selecting the node
   viewportEl.addEventListener('pointerdown', (e) => {
@@ -325,7 +328,9 @@ export function mountAppPreviewNodeBody(
     }
   });
   viewportEl.addEventListener('wheel', (e) => {
-    if (viewportEl.scrollHeight > viewportEl.clientHeight + 4) {
+    const canScrollY = viewportEl.scrollHeight > viewportEl.clientHeight + 2;
+    const canScrollX = viewportEl.scrollWidth > viewportEl.clientWidth + 2;
+    if (canScrollY || canScrollX) {
       e.stopPropagation();
     }
   });
@@ -367,6 +372,34 @@ export function mountAppPreviewNodeBody(
       }
     }
   });
+
+  // Sync scaled sizer immediately, after layout attachment (rAF), and on inner content resize
+  const syncSizer = () => {
+    const curW = Math.max(220, Math.min(1400, Math.round(Number(node.width ?? node.previewWidth) || width)));
+    const effScale = computePreviewCardScale(node, curW);
+    syncAppPreviewViewportLayout(viewportEl, sizerEl, stage, effScale, curW);
+  };
+  syncSizer();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      if (viewportEl.isConnected) syncSizer();
+    });
+  }
+  if (typeof ResizeObserver === 'function') {
+    let roRaf = 0;
+    const ro = new ResizeObserver(() => {
+      if (!viewportEl.isConnected) {
+        ro.disconnect();
+        return;
+      }
+      if (roRaf) return;
+      roRaf = requestAnimationFrame(() => {
+        roRaf = 0;
+        if (viewportEl.isConnected) syncSizer();
+      });
+    });
+    ro.observe(stage);
+  }
 
   host.querySelector<HTMLButtonElement>('[data-pnode-act="toggle-live"]')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -504,7 +537,24 @@ export function mountTemplatePreviewNodeBody(
     </div>
   `;
 
+  const viewportEl = host.querySelector<HTMLElement>('.pnode-viewport')!;
   const mountEl = host.querySelector<HTMLElement>('.pnode-tpl-mount')!;
+
+  // Isolate wheel scrolling & inner button clicks from canvas zoom/drag
+  viewportEl.addEventListener('pointerdown', (e) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, input, select, textarea, a')) {
+      e.stopPropagation();
+    }
+  });
+  viewportEl.addEventListener('wheel', (e) => {
+    const canScrollY = viewportEl.scrollHeight > viewportEl.clientHeight + 2;
+    const canScrollX = viewportEl.scrollWidth > viewportEl.clientWidth + 2;
+    if (canScrollY || canScrollX) {
+      e.stopPropagation();
+    }
+  });
+
   if (resolvedTpl) {
     renderControlTemplateLiveCard(mountEl, resolvedTpl, {
       simState: node.simState || 'normal',

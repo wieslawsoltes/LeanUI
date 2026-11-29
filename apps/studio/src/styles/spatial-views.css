@@ -331,9 +331,10 @@
 }
 
 .cad-tpl-mini {
+  box-sizing: border-box;
   transform: scale(0.84);
   transform-origin: top left;
-  width: 118%;
+  width: 119.04%;
   pointer-events: none;
 }
 
@@ -937,9 +938,10 @@
 }
 
 .orbit-slab-ui-inner {
+  box-sizing: border-box;
   transform: scale(0.72);
   transform-origin: top left;
-  width: 138%;
+  width: 138.88%;
   pointer-events: none;
 }
 

@@ -42,35 +42,95 @@ export function computePreviewCardScale(node: AppPreviewNode, cardWidth: number)
   return baseScale;
 }
 
+/**
+ * Synchronizes the layout-clamping `.pnode-scale-sizer` and `.pnode-scaled-canvas`
+ * inside an `app_preview` node so CSS `transform: scale(s)` never causes bogus
+ * horizontal scrollbars or phantom vertical scroll whitespace.
+ */
+export function syncAppPreviewViewportLayout(
+  viewportEl: HTMLElement | null,
+  sizerEl: HTMLElement | null,
+  stageEl: HTMLElement | null,
+  scale: number,
+  fallbackCardWidth: number
+): void {
+  if (!viewportEl || !sizerEl || !stageEl) return;
+  const effScale = Math.max(0.4, Math.min(1.35, Number(scale) || 0.78));
+  const cs = typeof getComputedStyle === 'function' ? getComputedStyle(viewportEl) : null;
+  const padX = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 16;
+
+  const computeAvailW = () =>
+    viewportEl.clientWidth > padX + 40
+      ? Math.max(120, Math.floor(viewportEl.clientWidth - padX))
+      : Math.max(120, Math.floor(fallbackCardWidth - 42));
+
+  const applyPass = (availW: number) => {
+    const unscaledW = Math.max(160, Math.floor(availW / effScale));
+    stageEl.style.width = `${unscaledW}px`;
+    stageEl.style.transform = `scale(${effScale})`;
+    stageEl.style.transformOrigin = 'top left';
+
+    const rawW = Math.max(stageEl.scrollWidth, stageEl.offsetWidth, unscaledW);
+    const rawH = Math.max(stageEl.scrollHeight, stageEl.offsetHeight, 32);
+    const scaledW = rawW <= unscaledW + 2 ? availW : Math.ceil(rawW * effScale);
+    const scaledH = Math.max(24, Math.ceil(rawH * effScale));
+    sizerEl.style.width = `${scaledW}px`;
+    sizerEl.style.height = `${scaledH}px`;
+  };
+
+  const firstAvailW = computeAvailW();
+  applyPass(firstAvailW);
+
+  // If vertical overflow just added a vertical scrollbar that narrowed clientWidth,
+  // re-fit once to the narrower inner width so a horizontal scrollbar never appears.
+  const afterAvailW = computeAvailW();
+  if (afterAvailW < firstAvailW - 1) {
+    applyPass(afterAvailW);
+  }
+}
+
 /** Measures real DOM content dimensions for a mounted node (especially `app_preview` & `template_preview`). */
 export function measureNodeLiveContentHint(node: GraphNode): { width?: number; height?: number } | undefined {
   const card = document.querySelector<HTMLElement>(`.graph-node[data-node-id="${node.id}"]`);
   if (!card) return undefined;
 
   if (node.kind === 'app_preview') {
+    const viewport = card.querySelector<HTMLElement>('.pnode-viewport');
+    const sizer = card.querySelector<HTMLElement>('.pnode-scale-sizer');
     const stage = card.querySelector<HTMLElement>('.pnode-scaled-canvas');
     if (!stage) return undefined;
-    // Measure natural layout size inside the unscaled stage container
+    const cardW = card.offsetWidth > 20 ? card.offsetWidth : Number(node.width ?? node.previewWidth) || 320;
+    const scale = computePreviewCardScale(node, cardW);
+
+    // Measure natural unscaled layout size accurately without transform distortion
     const prevW = stage.style.width;
     const prevTransform = stage.style.transform;
+    const prevPos = stage.style.position;
     stage.style.transform = 'none';
+    stage.style.position = 'static';
     stage.style.width = 'max-content';
-    const naturalW = Math.max(260, Math.min(1120, Math.ceil(stage.scrollWidth)));
-    stage.style.width = `${Math.max(300, Math.min(720, naturalW))}px`;
-    const naturalH = Math.max(160, Math.min(920, Math.ceil(stage.scrollHeight)));
+    const rawNaturalW = Math.ceil(stage.scrollWidth);
+    const targetUnscaledW = Math.max(280, Math.min(760, rawNaturalW));
+    stage.style.width = `${targetUnscaledW}px`;
+    const naturalH = Math.max(120, Math.min(920, Math.ceil(stage.scrollHeight)));
+
+    stage.style.position = prevPos;
     stage.style.width = prevW;
     stage.style.transform = prevTransform;
-    return { width: naturalW, height: naturalH };
+    syncAppPreviewViewportLayout(viewport, sizer, stage, scale, cardW);
+    return { width: targetUnscaledW, height: naturalH };
   }
 
   if (node.kind === 'template_preview') {
     const liveRoot = card.querySelector<HTMLElement>('.ctp-live-root');
     if (!liveRoot) return undefined;
-    const rect = liveRoot.getBoundingClientRect();
-    const canvasZoom = getActiveCanvasZoom();
-    const w = Math.max(180, Math.ceil(Math.max(liveRoot.scrollWidth, rect.width / canvasZoom)));
-    const h = Math.max(96, Math.ceil(Math.max(liveRoot.scrollHeight, rect.height / canvasZoom)));
-    return { width: w, height: h };
+    const prevW = liveRoot.style.width;
+    liveRoot.style.width = 'max-content';
+    const naturalW = Math.max(180, Math.min(720, Math.ceil(liveRoot.scrollWidth)));
+    liveRoot.style.width = `${naturalW}px`;
+    const naturalH = Math.max(88, Math.min(640, Math.ceil(liveRoot.scrollHeight)));
+    liveRoot.style.width = prevW;
+    return { width: naturalW, height: naturalH };
   }
 
   return undefined;
@@ -86,14 +146,6 @@ export function measureAllLiveContentHints(state: StudioState): Map<string, { wi
     }
   }
   return hints;
-}
-
-function getActiveCanvasZoom(): number {
-  const world = document.getElementById('canvasWorld');
-  if (!world) return 1;
-  const m = world.style.transform.match(/scale\(([^)]+)\)/);
-  const parsed = m ? Number(m[1]) : 1;
-  return Number.isFinite(parsed) && parsed > 0.05 ? parsed : 1;
 }
 
 /** Renders live magnetic alignment & equal-size guides into `#resizeGuidesLayer`. */
@@ -203,15 +255,15 @@ function applyLiveDomGeometry(
   if (node.kind === 'app_preview') {
     const vpH = Math.max(140, rect.height - APP_PREVIEW_CHROME_H);
     const vp = el.querySelector<HTMLElement>('.pnode-viewport');
-    if (vp) vp.style.height = `${vpH}px`;
+    const sizer = el.querySelector<HTMLElement>('.pnode-scale-sizer');
     const stage = el.querySelector<HTMLElement>('.pnode-scaled-canvas');
-    if (stage) {
-      const effScale = computePreviewCardScale(node, rect.width);
-      stage.style.width = `${Math.max(200, Math.round((rect.width - 20) / effScale))}px`;
-      stage.style.transform = `scale(${effScale})`;
-    }
+    if (vp) vp.style.height = `${vpH}px`;
+    const effScale = computePreviewCardScale(node, rect.width);
+    syncAppPreviewViewportLayout(vp, sizer, stage, effScale, rect.width);
     const dimPill = el.querySelector<HTMLElement>('[data-pnode-dim]');
     if (dimPill) dimPill.textContent = `${rect.width}×${vpH}`;
+    const scaleBtn = el.querySelector<HTMLElement>('[data-pnode-act="cycle-scale"]');
+    if (scaleBtn) scaleBtn.textContent = `${Math.round(effScale * 100)}%`;
     return;
   }
 
@@ -219,9 +271,7 @@ function applyLiveDomGeometry(
     const vpH = Math.max(110, rect.height - TPL_PREVIEW_CHROME_H);
     const vp = el.querySelector<HTMLElement>('.pnode-viewport');
     if (vp) {
-      vp.style.minHeight = `${Math.min(vpH, 140)}px`;
       vp.style.height = `${vpH}px`;
-      vp.style.maxHeight = `${vpH}px`;
     }
     const dimPill = el.querySelector<HTMLElement>('[data-pnode-dim]');
     if (dimPill) dimPill.textContent = `${rect.width}×${vpH}`;

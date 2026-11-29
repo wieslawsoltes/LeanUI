@@ -322,12 +322,12 @@ export function computeIntrinsicAutoSize(
 
   if (node.kind === 'app_preview') {
     if (opts.contentHint?.width || opts.contentHint?.height) {
-      const scale = clampNum(Number(node.previewScale) || 0.78, 0.4, 1.25);
+      const scale = clampNum(Number(node.previewScale) || 0.78, 0.4, 1.35);
       const targetW = opts.contentHint.width
-        ? Math.round(opts.contentHint.width * scale + 36)
+        ? Math.round(opts.contentHint.width * scale + 46)
         : Math.round((node.previewWidth || 340) * padScale);
       const targetViewportH = opts.contentHint.height
-        ? Math.round(opts.contentHint.height * scale + 28)
+        ? Math.round(opts.contentHint.height * scale + 24)
         : Math.round((node.previewHeight || 260) * padScale);
       return {
         width: clampNum(targetW, c.minWidth, c.maxWidth),
@@ -344,8 +344,8 @@ export function computeIntrinsicAutoSize(
 
   if (node.kind === 'template_preview') {
     if (opts.contentHint?.width || opts.contentHint?.height) {
-      const targetW = opts.contentHint.width ? Math.round(opts.contentHint.width + 44) : 300;
-      const targetH = opts.contentHint.height ? Math.round(opts.contentHint.height + 34) : 180;
+      const targetW = opts.contentHint.width ? Math.round(opts.contentHint.width + 48) : 300;
+      const targetH = opts.contentHint.height ? Math.round(opts.contentHint.height + 28) : 180;
       return {
         width: clampNum(targetW, c.minWidth, c.maxWidth),
         height: clampNum(targetH + TPL_PREVIEW_CHROME_H, c.minHeight, c.maxHeight)
