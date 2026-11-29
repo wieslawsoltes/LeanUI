@@ -6,4 +6,5 @@ export * from './solution-generator.js';
 export * from './trace-test-generator.js';
 export * from './compact-view-css.js';
 export * from './diagram-svg.js';
+export * from './studio-snapshot-svg.js';
 export * from './pdf-builder.js';

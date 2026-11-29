@@ -16,6 +16,7 @@ import {
 } from '../packages/core/dist/index.js';
 import { renderDiagramSvg, simulateSampleTimeline } from '../packages/codegen/dist/index.js';
 import { generateTutorialStepDiagrams } from './doc-tutorial-diagrams.mjs';
+import { generateStudioGranularSnapshots } from './doc-studio-snapshots.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const repoRoot = resolve(__dirname, '..');
@@ -38,8 +39,10 @@ const DOC_SECTIONS = [
     id: 'guides',
     title: 'Step-by-Step Guides',
     pages: [
-      { file: 'guide-build-first-app.md', slug: 'guide-build-first-app', label: 'Tutorial 1: Build Verified App (7 Steps)' },
-      { file: 'guide-build-task-app.md', slug: 'guide-build-task-app', label: 'Tutorial 2: Styled Task Tracker (5 Steps)' },
+      { file: 'guide-studio-panels.md', slug: 'guide-studio-panels', label: 'Every Studio Panel & Interactions (12)' },
+      { file: 'guide-studio-modes.md', slug: 'guide-studio-modes', label: 'All 7 Stage Modes — Step by Step' },
+      { file: 'guide-build-first-app.md', slug: 'guide-build-first-app', label: 'Tutorial 1: Build Verified App (Granular)' },
+      { file: 'guide-build-task-app.md', slug: 'guide-build-task-app', label: 'Tutorial 2: Styled Task Tracker (Granular)' },
       { file: 'guide-data-and-queries.md', slug: 'guide-data-and-queries', label: 'Connect Real Data & Tables' },
       {
         file: '08-control-templates-and-visual-verification.md',
@@ -781,6 +784,7 @@ function generateDocDiagrams(outDir) {
     generatedCount += 2;
   }
   generatedCount += generateTutorialStepDiagrams(diagDir);
+  generatedCount += generateStudioGranularSnapshots(diagDir);
   return generatedCount;
 }
 

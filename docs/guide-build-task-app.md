@@ -58,7 +58,12 @@ LeanUI verifies your visual design system with the exact same mathematical rigor
    - **Name**: `TaskStrings` · **Locales**: `en, de`
    - Add localized entries (`title`, `add`) and a theme token (`surfaceBg` with Light `#ffffff` / Dark `#0f172a`).
 
-<!-- diagram: tut2-step3-design-system | Step 3 Snapshot — WCAG AAA StyleToken (17.8:1) and multi-locale EN/DE Resource Dictionary -->
+<!-- diagram: tut2-step3-design-system | Step 3a Snapshot — WCAG AAA StyleToken (17.8:1) and multi-locale EN/DE Resource Dictionary -->
+
+### Inspect & Tune Contrast Live in the Property Inspector
+- Click **`TaskSurface`** on the canvas and inspect its live **WCAG contrast badge** (`17.8:1 ✓ AAA`), border radius, padding, and device sizing controls in the **`⚙ Inspector`** panel.
+
+<!-- diagram: tut2-step3b-inspector-wcag | Step 3b Focused Panel Snapshot — Editing TaskSurface StyleToken & Checking WCAG AAA Contrast in Property Inspector -->
 
 > **Tip:** Want reusable multi-part controls? Add a **`Control Template`** (`control_template`) node and double-click it to enter the unified **`❖ ControlTemplate`** visual graph editor (see [Control Templates & Design](./08-control-templates-and-visual-verification.md)).
 
@@ -79,9 +84,14 @@ Connect your design tokens, draft form state, and typed collection into an inter
    - **`Table`** (`TaskTable`, columns: `Title | Priority | Done`, Striped & Removable) ← `tasks.items` → `rows`
 3. Click **`Layout`** (`DAG Layered`) and **`⊡ Size`** (`Auto-Size All`) to make every card crisp and spacious.
 
-<!-- diagram: tut2-step4-ui-table | Step 4 Snapshot — Complete StyledTaskTracker graph with live evaluated values, WCAG styles & sortable Table binding -->
+<!-- diagram: tut2-step4-ui-table | Step 4a Snapshot — Complete StyledTaskTracker graph with live evaluated values, WCAG styles & sortable Table binding -->
 
-> **Try it live:** Type a task name into **New Task** in the right-hand Live Preview, click **`+ Add Task`**, click column headers to sort rows, and toggle the **Locale** dropdown (`EN` ↔ `DE`)!
+### Test the Live App End-to-End Across All Studio Panels
+- Type a new task into **New Task** inside the right-hand **`▶ Preview`** panel, click **`+ Add Task`**, scrub the **`⏱ Timeline`** slider below it, and verify `0 errors` in **`▤ Console`**.
+
+<!-- diagram: tut2-step4b-studio-live | Step 4b Full Studio Workspace Snapshot — Running StyledTaskTracker Live Across Preview, Timeline & Console -->
+
+> **Try it live:** Click column headers in the rendered `TaskTable` to sort rows, click row remove icons, and toggle the **Locale** dropdown (`EN` ↔ `DE`)!
 
 ---
 

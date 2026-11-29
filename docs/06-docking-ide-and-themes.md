@@ -2,6 +2,10 @@
 
 LeanUI Studio features a pointer-driven docking workspace across **12 modular panels** and an **industrial neutral gray** Light / Dark / System theme engine designed so IDE chrome stays quiet and your graph, UI, proofs, and code stay in focus.
 
+<!-- diagram: studio-app-docking-split | Docking IDE Zones, Layout Presets, Drag-to-Split & Floating Panel Windows -->
+
+> **Want a focused snapshot + interaction playbook for every single panel?** See **[Every Studio Panel & Interactions Guide (All 12 Panels)](./guide-studio-panels.md)**.
+
 ---
 
 ## 1. All 12 Dockable, Splittable & Floatable Panels

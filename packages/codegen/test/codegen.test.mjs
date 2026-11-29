@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PRESET_LIST, clonePreset, createDefaultSolution } from '@leanui/core';
 import {
+  ALL_STUDIO_SNAPSHOT_PANELS,
   buildPdfFromJpegPages,
   generateLeanSpec,
   generatePrototypeHtml,
@@ -247,4 +248,48 @@ test('buildPdfFromJpegPages creates valid single-page and multi-page PDF 1.4 bin
   const text3 = new TextDecoder().decode(multi);
   assert.ok(text3.includes('/Count 3'));
   assert.ok(text3.includes('/Im3 Do'));
+});
+
+test('renderDiagramSvg renders Entire Studio App, all 14 Selected Panels, and Interaction Overlays', () => {
+  const ctr = clonePreset('counter');
+  const sln = createDefaultSolution();
+
+  // Full Studio IDE App snapshot with interaction callouts
+  const fullApp = renderDiagramSvg(ctr, {
+    mode: 'studio_app',
+    studioStageMode: 'graph',
+    activeLeftPanel: 'palette',
+    activeRightPanel: 'preview',
+    activeBottomPanel: 'console',
+    solution: sln,
+    theme: 'light',
+    interactions: [
+      { badge: '1', kind: 'drag', title: 'Drag Node onto Canvas', description: 'Drag State or Action from Palette onto canvas.', x: 0.1, y: 0.3, toX: 0.42, toY: 0.4, relative: true },
+      { badge: '2', kind: 'click', title: 'Run Lean 4 Proof', description: 'Click λ Prove in the topbar.', x: 0.78, y: 0.03, relative: true, shortcut: '⌘⇧P' }
+    ]
+  });
+  assert.ok(fullApp.svg.includes('studio-topbar'));
+  assert.ok(fullApp.svg.includes('studio-center-stage'));
+  assert.ok(fullApp.svg.includes('diagram-interactions-overlay'));
+  assert.ok(fullApp.svg.includes('⌘⇧P'));
+  assert.ok(fullApp.svg.includes('ANNOTATED GUIDE'));
+
+  // All 14 selected panel snapshots render cleanly in both light & dark themes
+  assert.equal(ALL_STUDIO_SNAPSHOT_PANELS.length, 14);
+  for (const panel of ALL_STUDIO_SNAPSHOT_PANELS) {
+    for (const theme of ['light', 'dark']) {
+      const p = renderDiagramSvg(ctr, {
+        mode: 'panel',
+        panelId: panel.id,
+        solution: sln,
+        theme,
+        interactions: [
+          { badge: '1', kind: 'click', title: `Interact with ${panel.label}`, description: 'Verify click overlay.', x: 0.25, y: 0.25, relative: true }
+        ]
+      });
+      assert.ok(p.svg.startsWith('<?xml version="1.0"'), `Panel ${panel.id} (${theme}) XML header`);
+      assert.ok(p.svg.includes('diagram-interactions-overlay'), `Panel ${panel.id} (${theme}) interactions overlay`);
+      assert.ok(p.svg.includes('</svg>'), `Panel ${panel.id} (${theme}) closes SVG`);
+    }
+  }
 });

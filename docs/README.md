@@ -32,22 +32,26 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 - **Safety built in**: Every wire is type-checked, every style is checked for WCAG contrast, every data Foreign Key is validated, and **`λ Prove`** runs the real Lean 4 kernel directly in your browser.
 - **Export publication-ready diagrams**: Click **`Export ▾ → 🖼 Export Diagram (SVG / PNG / PDF)…`** (or **`⤓ Export`** in the Canvas HUD) to export Clean State, Live Current State, Timeline History, CAD Explode, 3D Orbit, or Complete Multi-Page PDF Architecture Decks with optional numbered Help Callouts.
 
-<!-- diagram: overview-bounded-counter | Live Annotated BoundedCounter Graph — State, Action Reducer, Computed Guard, Lean 4 Invariant & Reactive View (generated directly from the real app) -->
+<!-- diagram: studio-app-overview | Entire LeanUI Studio IDE Workspace — All 4 Dock Zones, Top Toolbar, Live Stage & Core 6-Step Interactions (auto-generated on every build) -->
+
+<!-- diagram: overview-bounded-counter | Live Annotated BoundedCounter Graph — State, Action Reducer, Computed Guard, Lean 4 Invariant & Reactive View -->
 
 ---
 
 ## What Would You Like to Do?
 
 ### 1. Start Here (New Users)
-- **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, learn the workspace in 2 minutes, and explore all 13 built-in verified presets.
-- **[Tutorial 1: Build Your First Verified App (7 Visual Steps)](./guide-build-first-app.md)** — Follow 8 progressive annotated Studio snapshots from a single `State` node to a proved, debugged, 3D-exploded **Server Load Monitor** app.
-- **[Tutorial 2: Build a Styled Task Tracker (5 Visual Steps)](./guide-build-task-app.md)** — Build a complete **Styled Task Tracker** with `Collection`, `ListView`, `Style` / `Theme`, live preview resizing, and `3D Orbit` time-travel stacks.
+- **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, learn the workspace with annotated full-app snapshots, and explore all 13 built-in verified presets.
+- **[Every Studio Panel & Interactions (All 12 Panels)](./guide-studio-panels.md)** — Dedicated live annotated snapshot + exact click, drag, and keyboard shortcut playbook for every dockable panel, topbar, and export dialog.
+- **[All 7 Stage Modes — Step-by-Step Guide](./guide-studio-modes.md)** — Granular visual walkthrough of `◈ Graph`, `⬡ Flow`, `❖ Explode`, `🧊 3D Orbit`, `⊞ Multi`, `▶ Proto`, `◫ Stages`, and `⊞ Split`.
 
 ### 2. Step-by-Step Usage Guides (How to Build)
 | Guide | What You Will Build & Learn |
 | :--- | :--- |
-| **[Tutorial 1 · Server Load Monitor (7 Visual Steps)](./guide-build-first-app.md)** | Progressive snapshots for `State`, `Computed`, `Action`, `Invariant`, `View`, `Preview` resizing, execution trace debugging, `Explode`, and Diagram/Code Export. |
-| **[Tutorial 2 · Styled Task Tracker (5 Visual Steps)](./guide-build-task-app.md)** | Progressive snapshots for `Collection`, `ListView` + `DataTemplate`, `Style` & `Theme`, `Preview` device presets + `Auto-Size`, and `3D Orbit` history layers. |
+| **[Every Studio Panel & Interactions (12)](./guide-studio-panels.md)** | Dedicated snapshot & interaction guide for `Solution`, `Palette`, `Inspector`, `Preview`, `Timeline`, `Debug`, `Proofs`, `Lean 4`, `HTML`, `React`, `Console`, `Agent & MCP`, and `Export`. |
+| **[All 7 Stage Modes — Step by Step](./guide-studio-modes.md)** | Granular interaction guide for every visual stage mode (`Graph`, `Flow`, `Explode`, `3D Orbit`, `Multi`, `Proto`, `Stages` & `Split`). |
+| **[Tutorial 1 · Server Load Monitor (Granular)](./guide-build-first-app.md)** | 11 progressive full-app, panel & graph snapshots from blank workspace to proved, debugged, 3D-exploded, exported app. |
+| **[Tutorial 2 · Styled Task Tracker (Granular)](./guide-build-task-app.md)** | 7 progressive snapshots covering `Collection`, `ListView`/Table, WCAG AAA `StyleToken` Inspector, full-app Live Testing, and `3D Orbit` time-travel. |
 | **[Connect Real Data & Relational Tables](./guide-data-and-queries.md)** | Wire Hacker News / REST APIs, Firebase realtime sync, MS Access / SQL Foreign Keys & JOINs, and CSV files. |
 | **[Control Templates & Design System](./08-control-templates-and-visual-verification.md)** | Create reusable multi-root Control Templates, Light/Dark & i18n Resource Dictionaries, and WCAG AA/AAA styles. |
 | **[Multi-Screen Apps, App Flow & Prototypes](./04-multi-view-stages-and-prototype.md)** | Connect multiple Views & ViewModels (`⬡ Flow`), run `⊞ Multi` side-by-side, and export clickable Prototypes (`▶ Proto`). |

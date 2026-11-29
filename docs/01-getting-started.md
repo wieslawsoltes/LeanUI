@@ -35,6 +35,10 @@ npm run dev
 
 ## Your First 2 Minutes in LeanUI Studio
 
+<!-- diagram: studio-app-overview | Entire LeanUI Studio Workspace — Annotated Tour of All 4 Dock Zones, Top Toolbar & Core Interactions -->
+
+<!-- diagram: panel-topbar | Studio Top Command Bar & 7-Mode Stage Switcher with Click & Shortcut Annotations -->
+
 When Studio opens, you will see three clean areas:
 
 1. **Top Command Bar**:

@@ -34,6 +34,10 @@ You no longer need to switch away from the graph canvas to see how your ViewMode
 
 Switch to **`❖ Explode`** in the center stage mode bar to explode the active module (or entire Solution) into 4 architectural depth planes.
 
+<!-- diagram: mode-explode-interactions | CAD Explode Interactions — Front-Based 4-Plane Orbit Drag, Layer Selection & ViewCube Snapping -->
+
+<!-- diagram: studio-app-3d-orbit | Full Studio Workspace in 3D Orbit Timeline Mode with Formal Proof Visualizer & Timeline Dock -->
+
 <!-- diagram: guide-cad-explode-3d | Live CAD 4-Plane Isometric Exploded Assembly — L0 State/Proofs, L1 Logic, L2 Design & L3 Live UI Parts with Signal Beams -->
 
 ### Scopes

@@ -8,6 +8,10 @@ LeanUI provides a tightly integrated, omnidirectional debugging suite linking **
 
 The **`⏱ Timeline`** panel is a standalone dockable, splittable, and floatable time-travel debugger recording every runtime transition from `step #0` (`initState`) onwards:
 
+<!-- diagram: studio-app-debug-session | Entire Studio App During Live Debugging — Breakpoint Pause, #1–#5 Step Badges & Time-Travel Scrubbing -->
+
+<!-- diagram: panel-monitor | State & Invariant Timeline Panel — Transport Bar, Time-Travel Scrubber, Branch Fork & Playwright Test Export -->
+
 <!-- diagram: guide-first-app-live-timeline | Live Timeline Storyboard — Exportable as SVG, High-DPI PNG, or Multi-Page PDF Timeline Book -->
 
 - **Recorded Per-Step Telemetry**:
@@ -31,6 +35,10 @@ The **`⏱ Timeline`** panel is a standalone dockable, splittable, and floatable
 ## 2. Full-Featured Omnidirectional Debugger (`⌖ Debug`)
 
 The **`⌖ Debug`** panel (dockable in Bottom, Right, Left, Center Split, or Floating) provides breakpoints, causal step-through, watch expressions, and omnidirectional scope inspection:
+
+<!-- diagram: panel-debug | Omnidirectional Debugger Panel — Resume/Step (F8/F10), Break on Violation, Breakpoints & Live Watches -->
+
+<!-- diagram: panel-preview | Live Preview Panel — ⌖ Inspect Interactive UI Element Picker & Responsive Viewport Switcher -->
 
 ### Breakpoints & Break-on-Violation
 - **Set/Remove Breakpoints** in 5 places:

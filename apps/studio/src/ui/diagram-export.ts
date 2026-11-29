@@ -1,4 +1,5 @@
 import {
+  ALL_STUDIO_SNAPSHOT_PANELS,
   buildPdfFromJpegPages,
   dataUrlToBytes,
   renderDiagramSvg,
@@ -11,7 +12,8 @@ import {
   type DiagramTheme,
   type DiagramTimelineFrame,
   type PdfImagePage,
-  type PdfPagePreset
+  type PdfPagePreset,
+  type StudioSnapshotPanelId
 } from '@leanui/codegen';
 import { computeCausalTrace, sanitizeIdent, type WireRoutingMode } from '@leanui/core';
 import { syncActiveModuleToSolution, syncActiveSubProgramBack, toSpecGraph, type StudioState } from '../state.js';
@@ -55,6 +57,8 @@ export function buildStudioDiagramOptions(
     showRuntimeValues: boolean;
     autoAnnotate: boolean;
     showResizeHandles: boolean;
+    panelId?: StudioSnapshotPanelId;
+    studioStageMode?: Exclude<DiagramExportMode, 'studio_app' | 'panel'>;
   }
 ): DiagramRenderOptions {
   const theme: DiagramTheme = overrides.themeChoice === 'match' ? getActiveStudioTheme() : overrides.themeChoice;
@@ -98,7 +102,9 @@ export function buildStudioDiagramOptions(
     executionStepOrder: isCurrent && curEntry ? curEntry.stepOrderByNode : {},
     timelineFrames: buildTimelineFramesFromState(state),
     solution: state.solution,
-    multiViewModuleIds: [...state.multiViewModuleIds]
+    multiViewModuleIds: [...state.multiViewModuleIds],
+    panelId: overrides.panelId,
+    studioStageMode: overrides.studioStageMode
   };
 }
 
@@ -177,6 +183,8 @@ export function openDiagramExportDialog(state: StudioState): void {
       : 'graph';
 
   let curMode: DiagramExportMode = defaultMode;
+  let curPanelId: StudioSnapshotPanelId = 'inspector';
+  let curStudioStageMode: Exclude<DiagramExportMode, 'studio_app' | 'panel'> = defaultMode;
   let curStateCapture: DiagramStateCapture = state.runtimeStep > 0 ? 'current' : 'clean';
   let curThemeChoice: 'match' | DiagramTheme = 'match';
   let curBackground: DiagramBackground = 'grid';
@@ -189,11 +197,15 @@ export function openDiagramExportDialog(state: StudioState): void {
   let pdfMode: PdfExportBundleMode = 'single';
   let latestResult: DiagramSvgResult | null = null;
 
+  const panelOptionsHtml = ALL_STUDIO_SNAPSHOT_PANELS.map(
+    (p) => `<option value="${p.id}">${p.icon} ${p.label}</option>`
+  ).join('');
+
   dialog.innerHTML = `
     <div class="dialog-header">
       <div>
         <div class="dialog-title">Export Visual Diagram (SVG · PNG · PDF)</div>
-        <div class="dialog-subtitle">Render any Studio view &amp; state cleanly for documentation, architecture reviews, and slides.</div>
+        <div class="dialog-subtitle">Render any Studio view, Entire IDE Workspace, or Selected Panel cleanly for docs, reviews &amp; slides.</div>
       </div>
       <div class="dialog-header-actions">
         <span class="diag-export-meta" id="diagExportMeta">—</span>
@@ -203,16 +215,42 @@ export function openDiagramExportDialog(state: StudioState): void {
     <div class="diag-export-body">
       <aside class="diag-export-controls scroller">
         <div class="field-group">
-          <label class="field-label" for="diagModeSel">Studio Stage / View Mode</label>
+          <label class="field-label" for="diagModeSel">Capture Target / Studio Mode</label>
           <select class="select-ctrl" id="diagModeSel">
-            <option value="graph">◈ 2D Node Graph Canvas</option>
-            <option value="timeline">⏱ Timeline History Storyboard</option>
-            <option value="appflow">⬡ Macro App Flow Architecture</option>
-            <option value="explode">❖ CAD 4-Plane Exploded Assembly</option>
-            <option value="orbit3d">🧊 3D Isometric Orbit Timeline</option>
-            <option value="multi">⊞ Multi-View &amp; ViewModel Board</option>
-            <option value="stages">⇄ Solution Stages &amp; Workflow</option>
-            <option value="prototype">▶ Connected Prototype Screen Flow</option>
+            <optgroup label="Stage Modes">
+              <option value="graph">◈ 2D Node Graph Canvas</option>
+              <option value="timeline">⏱ Timeline History Storyboard</option>
+              <option value="appflow">⬡ Macro App Flow Architecture</option>
+              <option value="explode">❖ CAD 4-Plane Exploded Assembly</option>
+              <option value="orbit3d">🧊 3D Isometric Orbit Timeline</option>
+              <option value="multi">⊞ Multi-View &amp; ViewModel Board</option>
+              <option value="stages">⇄ Solution Stages &amp; Workflow</option>
+              <option value="prototype">▶ Connected Prototype Screen Flow</option>
+            </optgroup>
+            <optgroup label="Full IDE &amp; Individual Panels">
+              <option value="studio_app">🖥 Entire Studio IDE App</option>
+              <option value="panel">◫ Selected Studio Panel…</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <div class="field-group" id="diagPanelGroup" hidden>
+          <label class="field-label" for="diagPanelSel">Selected Studio Panel (14)</label>
+          <select class="select-ctrl" id="diagPanelSel">
+            ${panelOptionsHtml}
+          </select>
+        </div>
+
+        <div class="field-group" id="diagStudioStageGroup" hidden>
+          <label class="field-label" for="diagStudioStageSel">Embedded Center Stage Mode</label>
+          <select class="select-ctrl" id="diagStudioStageSel">
+            <option value="graph">◈ 2D Node Graph</option>
+            <option value="appflow">⬡ Macro App Flow</option>
+            <option value="explode">❖ CAD Explode</option>
+            <option value="orbit3d">🧊 3D Orbit Timeline</option>
+            <option value="multi">⊞ Multi-View Board</option>
+            <option value="prototype">▶ Interactive Prototype</option>
+            <option value="stages">⇄ Solution Stages</option>
           </select>
         </div>
 
@@ -301,6 +339,10 @@ export function openDiagramExportDialog(state: StudioState): void {
   `;
 
   const modeSel = dialog.querySelector<HTMLSelectElement>('#diagModeSel')!;
+  const panelGroup = dialog.querySelector<HTMLElement>('#diagPanelGroup')!;
+  const panelSel = dialog.querySelector<HTMLSelectElement>('#diagPanelSel')!;
+  const studioStageGroup = dialog.querySelector<HTMLElement>('#diagStudioStageGroup')!;
+  const studioStageSel = dialog.querySelector<HTMLSelectElement>('#diagStudioStageSel')!;
   const themeSel = dialog.querySelector<HTMLSelectElement>('#diagThemeSel')!;
   const bgSel = dialog.querySelector<HTMLSelectElement>('#diagBgSel')!;
   const wireSel = dialog.querySelector<HTMLSelectElement>('#diagWireSel')!;
@@ -314,6 +356,8 @@ export function openDiagramExportDialog(state: StudioState): void {
   const stageEl = dialog.querySelector<HTMLElement>('#diagPreviewStage')!;
 
   modeSel.value = curMode;
+  panelSel.value = curPanelId;
+  studioStageSel.value = curStudioStageMode;
   wireSel.value = curWireMode;
   showRuntimeChk.checked = showRuntimeValues;
 
@@ -321,6 +365,8 @@ export function openDiagramExportDialog(state: StudioState): void {
     dialog!.querySelectorAll<HTMLButtonElement>('[data-diag-state]').forEach((b) => {
       b.classList.toggle('btn-primary', b.dataset.diagState === curStateCapture);
     });
+    panelGroup.hidden = curMode !== 'panel';
+    studioStageGroup.hidden = curMode !== 'studio_app';
   };
 
   const renderPreview = () => {
@@ -335,7 +381,9 @@ export function openDiagramExportDialog(state: StudioState): void {
       showTitle,
       showRuntimeValues,
       autoAnnotate,
-      showResizeHandles
+      showResizeHandles,
+      panelId: curPanelId,
+      studioStageMode: curStudioStageMode
     });
     latestResult = renderDiagramSvg(graph, opts);
     metaEl.textContent = `${latestResult.width}×${latestResult.height}px · ${latestResult.nodeCount} items · ${latestResult.edgeCount} links`;
@@ -344,7 +392,8 @@ export function openDiagramExportDialog(state: StudioState): void {
 
   const baseFileName = () => {
     const cleanTitle = sanitizeIdent(state.appTitle || 'LeanUI', 'LeanUI');
-    return `${cleanTitle}-${curMode}-${curStateCapture}`;
+    const suffix = curMode === 'panel' ? `panel-${curPanelId}` : curMode;
+    return `${cleanTitle}-${suffix}-${curStateCapture}`;
   };
 
   dialog.querySelectorAll<HTMLButtonElement>('[data-diag-state]').forEach((btn) => {
@@ -366,6 +415,14 @@ export function openDiagramExportDialog(state: StudioState): void {
   modeSel.addEventListener('change', () => {
     curMode = modeSel.value as DiagramExportMode;
     if (curMode === 'timeline' || curMode === 'orbit3d') curStateCapture = 'timeline';
+    renderPreview();
+  });
+  panelSel.addEventListener('change', () => {
+    curPanelId = panelSel.value as StudioSnapshotPanelId;
+    renderPreview();
+  });
+  studioStageSel.addEventListener('change', () => {
+    curStudioStageMode = studioStageSel.value as Exclude<DiagramExportMode, 'studio_app' | 'panel'>;
     renderPreview();
   });
   themeSel.addEventListener('change', () => {

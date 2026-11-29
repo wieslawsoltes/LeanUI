@@ -8,6 +8,8 @@ LeanUI is engineered for large-scale applications with **1,000+ Views and ViewMo
 
 Switch to **`⬡ Flow`** to edit your **entire multi-view, multi-ViewModel application as an interactive infinite-canvas node graph**:
 
+<!-- diagram: mode-appflow-interactions | Macro App Flow Interactive Guide — Drag Cross-Module Workflow Links & Double-Click Any Module to Edit -->
+
 <!-- diagram: guide-multi-screen-appflow | Live Macro App Flow Architecture — 14-Module Enterprise Solution with Cross-Module Workflow Links -->
 
 - **Views & ViewModels as First-Class Macro Nodes**:

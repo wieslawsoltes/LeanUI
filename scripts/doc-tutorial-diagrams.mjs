@@ -29,6 +29,56 @@ export function generateTutorialStepDiagrams(diagDir) {
     edges: []
   };
 
+  // Step 0 Snapshot: Entire Studio Workspace Opening State + Palette Drag Interaction
+  specs.push({
+    id: 'tut1-step0-workspace',
+    graph: cloneGraph(sm),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      title: 'Step 0 · Open LeanUI Studio & Start ServerMonitor Workspace',
+      subtitle: 'Rename the module in the Topbar, drag State nodes from Palette, and edit fields in the split Inspector',
+      verificationSummary: '✓ Step 0/7 · Workspace Ready',
+      interactions: [
+        {
+          badge: '1',
+          kind: 'click',
+          title: 'Rename Module Title to ServerMonitor',
+          description: 'Click the title input next to LeanUI / in the Topbar and type ServerMonitor.',
+          x: 0.12,
+          y: 0.028,
+          relative: true,
+          color: '#2563eb'
+        },
+        {
+          badge: '2',
+          kind: 'drag',
+          title: 'Drag State Field from Left Palette onto Canvas',
+          description: 'Drop two State nodes (cpuLoad = 0, maxLoad = 100) cleanly onto the center canvas.',
+          x: 0.09,
+          y: 0.2,
+          toX: 0.36,
+          toY: 0.32,
+          relative: true,
+          color: '#7c3aed'
+        },
+        {
+          badge: '3',
+          kind: 'click',
+          title: 'Set Lean 4 Type & Initial Value in Inspector',
+          description: 'Select each node and set Type = Nat and Initial Value in the split bottom-left Inspector.',
+          x: 0.1,
+          y: 0.72,
+          relative: true,
+          color: '#059669'
+        }
+      ]
+    }
+  });
+
   // Step 1 Snapshot: Typed State
   specs.push({
     id: 'tut1-step1-state',
@@ -213,6 +263,41 @@ export function generateTutorialStepDiagrams(diagDir) {
     }
   });
 
+  // Step 3b Snapshot: Verification Proofs & Console after clicking λ Prove
+  specs.push({
+    id: 'tut1-step3b-proofs-console',
+    graph: cloneGraph(sm),
+    opts: {
+      mode: 'panel',
+      panelId: 'proofs',
+      title: 'Step 3b · Inspect Formal Proof Matrix After Clicking λ Prove',
+      subtitle: 'Lean 4 proves init_preserves_inv, SpikeLoad_preserves_inv & CoolDown_preserves_inv with 0 sorry',
+      verificationSummary: '✓ 4/4 Theorems QED',
+      interactions: [
+        {
+          badge: '1',
+          kind: 'click',
+          title: 'Switch Proof Visualizer Modes (Matrix / Dep Graph / Tactics)',
+          description: 'Inspect how cpuLoad <= maxLoad is proved by omega across initState and both Action reducers.',
+          x: 0.42,
+          y: 0.16,
+          relative: true,
+          color: '#2563eb'
+        },
+        {
+          badge: '2',
+          kind: 'click',
+          title: 'Click Any Proved Theorem Row to Highlight Its Nodes',
+          description: 'Highlights SpikeLoad, cpuLoad, maxLoad, and loadSafe directly on the center canvas.',
+          x: 0.45,
+          y: 0.52,
+          relative: true,
+          color: '#059669'
+        }
+      ]
+    }
+  });
+
   // Step 7: 3D CAD Exploded Assembly & Multi-Target Export
   specs.push({
     id: 'tut1-step7-explode-export',
@@ -227,6 +312,43 @@ export function generateTutorialStepDiagrams(diagDir) {
         { badge: '1', title: '❖ 3D CAD Explode & 🧊 3D Orbit', description: 'Orbit 360° with the AutoCAD ViewCube & 3DFORBIT ring to inspect every layer.', color: '#06b6d4' },
         { badge: '2', title: 'Export Code (HTML / React / Lean 4)', description: 'Open Export ▾ in the topbar to download standalone HTML, React TSX, or .lean proofs.', color: '#059669' },
         { badge: '3', title: 'Export Visuals (SVG / PNG / PDF)', description: 'Click ⤓ Export in the Canvas HUD for Clean, Live, Timeline, or 6-Page Deck PDFs.', color: '#2563eb' }
+      ]
+    }
+  });
+
+  // Step 7b Snapshot: Export Diagram Dialog for ServerMonitor (SVG / PNG / PDF)
+  specs.push({
+    id: 'tut1-step7b-export-dialog',
+    graph: cloneGraph(smLaidOut),
+    opts: {
+      mode: 'panel',
+      panelId: 'export_dialog',
+      stateCapture: 'current',
+      runtimeState: { cpuLoad: 50, maxLoad: 100 },
+      title: 'Step 7b · Export ServerMonitor via Export Diagram Dialog (SVG / PNG / PDF)',
+      subtitle: 'Export Clean Spec, Current Live State, Timeline Book, Entire Studio App, or Individual Panels',
+      verificationSummary: '✓ Export Ready',
+      interactions: [
+        {
+          badge: '1',
+          kind: 'click',
+          title: 'Choose Format (SVG / PNG / PDF) & Target Mode',
+          description: 'Switch between Stage Modes, Entire Studio App, or any Selected Panel with instant preview.',
+          x: 0.15,
+          y: 0.29,
+          relative: true,
+          color: '#2563eb'
+        },
+        {
+          badge: '2',
+          kind: 'click',
+          title: 'Copy SVG or Download High-DPI PNG / Multi-Page PDF',
+          description: 'Save publication-ready vector architecture diagrams or multi-page architecture slide decks.',
+          x: 0.84,
+          y: 0.88,
+          relative: true,
+          color: '#059669'
+        }
       ]
     }
   });
@@ -341,6 +463,42 @@ export function generateTutorialStepDiagrams(diagDir) {
     }
   });
 
+  // Step 3b Snapshot: Inspector editing WCAG AAA StyleToken
+  specs.push({
+    id: 'tut2-step3b-inspector-wcag',
+    graph: cloneGraph(tt),
+    opts: {
+      mode: 'panel',
+      panelId: 'inspector',
+      selectedNodeIds: ['sty_card'],
+      title: 'Step 3b · Edit StyleToken Colors & Check Live WCAG AAA Contrast in Inspector',
+      subtitle: 'Inspect #0f172a / #f8fafc (17.8:1 AAA), adjust W/H sizing, or wire style directly to TaskBoard',
+      verificationSummary: '✓ WCAG AAA 17.8:1',
+      interactions: [
+        {
+          badge: '1',
+          kind: 'click',
+          title: 'Edit StyleToken Name & Colors',
+          description: 'Set Background #0f172a and Foreground #f8fafc — contrast updates live with WCAG AA/AAA badges.',
+          x: 0.45,
+          y: 0.47,
+          relative: true,
+          color: '#e11d48'
+        },
+        {
+          badge: '2',
+          kind: 'click',
+          title: 'Apply Device Presets & Auto-Size',
+          description: 'Click Mob / Tab / Desk or Auto-Size to calibrate preview & node dimensions cleanly.',
+          x: 0.48,
+          y: 0.63,
+          relative: true,
+          color: '#2563eb'
+        }
+      ]
+    }
+  });
+
   // Step 4: Wire Complete Interactive Table & Form UI
   tt.nodes.push(
     { id: 'vw_board', category: 'view', kind: 'card', name: 'TaskBoard', title: 'Task Tracker', subtitle: 'Verified Collection UI', elevated: true, x: 650, y: 120 },
@@ -393,6 +551,57 @@ export function generateTutorialStepDiagrams(diagDir) {
         { badge: '1', nodeId: 'vw_board', title: 'Styled & Localized Root Card', description: 'Receives both WCAG StyleToken (style) and EN/DE ResourceBundle (res).', color: '#e11d48' },
         { badge: '2', nodeId: 'vw_inp', title: 'Two-Way Bound Input', description: 'Typing in Live Preview automatically dispatches Action.setDraftTitle.', color: '#2563eb' },
         { badge: '3', nodeId: 'vw_tbl', title: 'Sortable Typed Data Table', description: 'Bound directly to tasks.items with column sorting and row deletion.', color: '#0284c7' }
+      ]
+    }
+  });
+
+  // Step 4b Snapshot: Entire Studio App Testing StyledTaskTracker Live
+  specs.push({
+    id: 'tut2-step4b-studio-live',
+    graph: cloneGraph(ttLaidOut),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'inspector',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      stateCapture: 'current',
+      title: 'Step 4b · Entire Studio Workspace Running StyledTaskTracker Live',
+      subtitle: 'Type a new task in Right Live Preview → Click + Add Task → Watch Timeline & Console Verify Invariants',
+      verificationSummary: '✓ Step 4b/5 · Live App Verified',
+      interactions: [
+        {
+          badge: '1',
+          kind: 'click',
+          title: 'Type & Click + Add Task in Live Preview',
+          description: 'Dispatches Action.AddTask, appends to tasks Collection, and updates OpenTasksStat live.',
+          x: 0.87,
+          y: 0.27,
+          relative: true,
+          color: '#0ea5e9'
+        },
+        {
+          badge: '2',
+          kind: 'drag',
+          title: 'Scrub Recorded Task History in Timeline',
+          description: 'Rewind to before or after AddTask and verify boundedList (tasks.length <= 20) holds at every step.',
+          x: 0.81,
+          y: 0.66,
+          toX: 0.94,
+          toY: 0.66,
+          relative: true,
+          color: '#7c3aed'
+        },
+        {
+          badge: '3',
+          kind: 'click',
+          title: 'Confirm Zero Verification & WCAG Errors in Console',
+          description: 'Console verifies both Lean 4 formal invariants and WCAG AAA contrast compliance automatically.',
+          x: 0.45,
+          y: 0.89,
+          relative: true,
+          color: '#059669'
+        }
       ]
     }
   });

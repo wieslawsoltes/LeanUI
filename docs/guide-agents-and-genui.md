@@ -2,6 +2,8 @@
 
 LeanUI includes an integrated **Agent & MCP Mission Control (`🤖 AI/M…`)** right inside the IDE dock. You can ask an AI agent to scaffold entire multi-project apps, wire ViewModels and Views, write Lean 4 proofs, audit accessibility, organize messy graphs, and render live interactive **GenUI** cards directly inside the chat thread.
 
+<!-- diagram: panel-mcp | AI Agent, 16-Widget GenUI & MCP/ACP v2 Panel — Provider Picker, Approval Modes, /commands & Interactive GenUI Cards -->
+
 ---
 
 ## 1. Choosing Your Agent Provider & Model

@@ -7,11 +7,13 @@ In this visual, step-by-step walkthrough, you will build a complete **Server Loa
 
 ---
 
-## Before You Start: Create a Clean Module
+## Before You Start: Create a Clean Module (Step 0)
 
 1. Open **LeanUI Studio** and open the **`⊞ Solution`** tab in the left dock (or click **`Export ▾ → + New Solution from Template…`**).
-2. Click **`+ Module`**, name it **`ServerMonitor`**, and confirm the center bar is on **`◈ Graph`**.
-3. Keep the **Node Palette** on the left, **Property Inspector** below or beside it, and **Live Preview** on the right.
+2. Click **`+ Module`**, name it **`ServerMonitor`** (or type `ServerMonitor` in the topbar title box), and confirm the center bar is on **`◈ Graph`**.
+3. Keep the **Node Palette** on the left, **Property Inspector** split below it, **Live Preview + Timeline** on the right, and **Console** at the bottom.
+
+<!-- diagram: tut1-step0-workspace | Step 0 Full Workspace Snapshot — Entire LeanUI Studio Setup, Topbar Rename, Palette Drag & Split Inspector -->
 
 ---
 
@@ -69,6 +71,12 @@ Actions define the only way state can change. By clamping inside pure expression
    - Wire `CoolDown.effect` → `cpuLoad.mutate`.
 
 <!-- diagram: tut1-step3-actions | Step 3 Snapshot — Pure bounded Action reducers wired to cpuLoad.mutate so Lean 4 can prove step_preserves_inv -->
+
+### Verify Your Logic Immediately with `λ Prove` & Proofs Panel
+1. Click the dark **`λ Prove`** button in the top-right toolbar (or press **`Cmd/Ctrl+Shift+P`**).
+2. Open the **`✓ Proofs`** tab in the right dock to inspect every proved obligation (`init_preserves_inv`, `SpikeLoad_preserves_inv`, `CoolDown_preserves_inv`) and switch across **Matrix**, **Dep Graph**, **Tactic Tree**, **Counterexample**, and **AST** views.
+
+<!-- diagram: tut1-step3b-proofs-console | Step 3b Focused Panel Snapshot — Formal Proof Matrix Confirming Zero-Sorry QED Proofs After Clicking λ Prove -->
 
 > **Try breaking a proof on purpose!** Temporarily change `SpikeLoad` to `cpuLoad = cpuLoad + 25` (without `Math.min`). LeanUI's instant verifier immediately highlights `loadSafe` in red with a concrete counterexample (`cpuLoad = 125`), then restores green as soon as you put `Math.min` back.
 
@@ -148,9 +156,12 @@ Now explore your verified app in 3D and ship production artifacts in one click.
 4. **Export Visual Diagrams (`SVG / PNG / Multi-Page PDF`)**:
    - Click **`⤓ Export`** in the bottom Canvas HUD (or **`Export ▾ → 🖼 Export Diagram…`**) to export **Clean State**, **Current Live State**, **Timeline History Book**, or a **6-Page Complete Architecture Deck PDF**!
 
-<!-- diagram: tut1-step7-explode-export | Step 7 Snapshot — Completed ServerMonitor in 3D CAD Explode View ready to export as HTML, React TSX, Lean 4, SVG, PNG, or Multi-Page PDF -->
+<!-- diagram: tut1-step7-explode-export | Step 7a Snapshot — Completed ServerMonitor in 3D CAD Explode View ready to inspect across L0–L3 planes -->
+
+<!-- diagram: tut1-step7b-export-dialog | Step 7b Focused Dialog Snapshot — Exporting ServerMonitor as SVG, Retina PNG, Multi-Page PDF, Entire App, or Selected Panel -->
 
 ---
 
-### Next Up
-Ready to work with **typed record lists (`Collection`), WCAG AAA design tokens, multi-locale i18n, and sortable data tables**? Continue to **[Tutorial 2 · Build a Styled Task Tracker (5 Visual Steps)](./guide-build-task-app.md)**!
+### Continue Learning
+- Explore every single panel & gesture in **[Every Studio Panel & Interactions (12)](./guide-studio-panels.md)** and **[All 7 Stage Modes](./guide-studio-modes.md)**.
+- Ready to work with **typed record lists (`Collection`), WCAG AAA design tokens, multi-locale i18n, and sortable data tables**? Continue to **[Tutorial 2 · Build a Styled Task Tracker](./guide-build-task-app.md)**!

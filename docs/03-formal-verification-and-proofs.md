@@ -19,6 +19,12 @@ In the **Verification Console (`▤ Console`)**, switch the backend dropdown bet
 
 Click **`λ Prove`** in the topbar (or inside the **`✓ Proofs`** panel) to run the Lean 4 kernel on the active specification.
 
+<!-- diagram: panel-proofs | Formal Proofs & 5-Mode Proof Visualizer Panel — Matrix, Dependency Graph, Tactic Tree, Counterexample & AST -->
+
+<!-- diagram: panel-console | Verification Console Panel — WASM vs Native Lake Backend, Solution Verification & Clickable Diagnostics -->
+
+<!-- diagram: panel-lean | Lean 4 Specification Panel — Live Formal Code & Bidirectional Line-to-Node Mapping -->
+
 ---
 
 ## All 14 Built-In Lean 4 Theorems & User-Authored Proof Language

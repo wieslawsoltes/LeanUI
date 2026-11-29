@@ -27,6 +27,13 @@ import {
   type SpecGraph,
   type WireRoutingMode
 } from '@leanui/core';
+import {
+  mergeInteractionAnnotations,
+  renderInteractionsOverlaySvg,
+  renderStudioAppSvg,
+  renderStudioPanelSvg,
+  type StudioSnapshotPanelId
+} from './studio-snapshot-svg.js';
 
 export type DiagramExportMode =
   | 'graph'
@@ -36,11 +43,14 @@ export type DiagramExportMode =
   | 'timeline'
   | 'multi'
   | 'stages'
-  | 'prototype';
+  | 'prototype'
+  | 'studio_app'
+  | 'panel';
 
 export type DiagramStateCapture = 'clean' | 'current' | 'timeline';
 export type DiagramTheme = 'light' | 'dark';
 export type DiagramBackground = 'grid' | 'solid' | 'transparent';
+export type DiagramInteractionKind = 'click' | 'drag' | 'double_click' | 'hover' | 'shortcut' | 'callout';
 
 export interface DiagramAnnotation {
   badge: string;
@@ -51,6 +61,21 @@ export interface DiagramAnnotation {
   targetY?: number;
   color?: string;
   highlightBox?: boolean;
+}
+
+export interface DiagramInteraction {
+  badge: string;
+  kind: DiagramInteractionKind;
+  title: string;
+  description: string;
+  x: number;
+  y: number;
+  toX?: number;
+  toY?: number;
+  relative?: boolean;
+  shortcut?: string;
+  box?: { x: number; y: number; width: number; height: number };
+  color?: string;
 }
 
 export interface DiagramTimelineFrame {
@@ -76,6 +101,7 @@ export interface DiagramRenderOptions {
   showResizeHandles?: boolean;
   autoAnnotate?: boolean;
   annotations?: DiagramAnnotation[];
+  interactions?: DiagramInteraction[];
   title?: string;
   subtitle?: string;
   verificationSummary?: string;
@@ -93,6 +119,14 @@ export interface DiagramRenderOptions {
   solution?: LeanUISolution;
   multiViewModuleIds?: string[];
   explodeOrientation?: 'front' | 'floor';
+  /** Target panel when mode === 'panel'. */
+  panelId?: StudioSnapshotPanelId;
+  /** Active center stage mode shown inside mode === 'studio_app'. */
+  studioStageMode?: Exclude<DiagramExportMode, 'studio_app' | 'panel'>;
+  activeLeftPanel?: 'explorer' | 'palette' | 'inspector';
+  activeRightPanel?: 'preview' | 'mcp' | 'monitor' | 'proofs' | 'lean' | 'html' | 'tsx';
+  activeBottomPanel?: 'console' | 'debug';
+  highlightZone?: 'topbar' | 'left' | 'center' | 'right' | 'bottom';
 }
 
 export interface DiagramSvgResult {
@@ -131,7 +165,7 @@ interface ThemePalette {
   shadowOpacity: number;
 }
 
-const PALETTES: Record<DiagramTheme, ThemePalette> = {
+export const PALETTES: Record<DiagramTheme, ThemePalette> = {
   light: {
     bgCanvas: '#e5eaf3',
     bgHeader: '#eef2f8',
@@ -184,7 +218,7 @@ const PALETTES: Record<DiagramTheme, ThemePalette> = {
   }
 };
 
-function escXml(raw: unknown): string {
+export function escXml(raw: unknown): string {
   return String(raw ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -193,13 +227,13 @@ function escXml(raw: unknown): string {
     .replace(/'/g, '&apos;');
 }
 
-function trunc(raw: string, maxChars: number): string {
+export function trunc(raw: string, maxChars: number): string {
   const s = String(raw ?? '').replace(/\s+/g, ' ').trim();
   if (s.length <= maxChars) return s;
   return `${s.slice(0, Math.max(1, maxChars - 1))}…`;
 }
 
-function formatVal(val: unknown): string {
+export function formatVal(val: unknown): string {
   if (val === undefined) return '—';
   if (val === null) return 'null';
   if (Array.isArray(val)) return `[${val.length} items]`;
@@ -208,7 +242,7 @@ function formatVal(val: unknown): string {
   return String(val);
 }
 
-function getNodeAccent(node: GraphNode): string {
+export function getNodeAccent(node: GraphNode): string {
   if (node.kind === 'group') return node.color || '#3b82f6';
   if (node.category === 'lean') return '#6366f1';
   if (node.kind === 'control_template' || node.kind === 'templated_control' || node.kind === 'template_preview') return '#d946ef';
@@ -514,7 +548,7 @@ export function generateAutoAnnotations(graph: SpecGraph, mode: DiagramExportMod
 }
 
 /** Renders a clean miniature Live UI SVG block representing the rendered app state inside a box. */
-function renderMiniLiveUiSvg(
+export function renderMiniLiveUiSvg(
   graph: SpecGraph,
   rtState: RuntimeStateMap,
   x: number,
@@ -631,7 +665,7 @@ function renderMiniLiveUiSvg(
 }
 
 /** Renders the shared outer SVG frame (defs, background, header banner, content, annotation legend). */
-function wrapSvgDocument(params: {
+export function wrapSvgDocument(params: {
   width: number;
   height: number;
   theme: DiagramTheme;
@@ -642,16 +676,20 @@ function wrapSvgDocument(params: {
   showTitle: boolean;
   bodySvg: string;
   annotations?: DiagramAnnotation[];
+  interactions?: DiagramInteraction[];
 }): DiagramSvgResult {
   const pal = PALETTES[params.theme];
   const headerH = params.showTitle ? 54 : 0;
-  const annList = params.annotations?.length ? params.annotations : [];
+  const annList = mergeInteractionAnnotations(params.annotations, params.interactions);
   const annCols = Math.min(3, Math.max(1, annList.length));
   const annRows = annList.length ? Math.ceil(annList.length / annCols) : 0;
   const footerH = annList.length ? 30 + annRows * 54 + 14 : 0;
 
   const totalW = Math.max(params.showTitle && params.verificationSummary ? 780 : 640, Math.round(params.width));
   const totalH = Math.round(headerH + params.height + footerH);
+  const interactionOverlay = params.interactions?.length
+    ? renderInteractionsOverlaySvg(params.interactions, totalW, params.height, params.theme)
+    : '';
   const badgeW = params.verificationSummary ? Math.min(240, Math.max(150, params.verificationSummary.length * 6.8 + 26)) : 0;
   const headerAvailW = Math.max(200, totalW - 54 - (badgeW ? badgeW + 30 : 20));
   const titleText = trunc(params.title || 'LeanUI Diagram', Math.max(24, Math.floor(headerAvailW / 7.8)));
@@ -737,6 +775,7 @@ function wrapSvgDocument(params: {
   ${headerSvg}
   <g transform="translate(0, ${headerH})">
     ${params.bodySvg}
+    ${interactionOverlay}
   </g>
   ${annotationsBarSvg}
 </svg>`;
@@ -1069,7 +1108,8 @@ function renderGraphModeSvg(graph: SpecGraph, opts: DiagramRenderOptions): Diagr
     verificationSummary: opts.verificationSummary ?? '✓ Lean 4 Verified (0 err)',
     showTitle: opts.showTitle !== false,
     bodySvg: layers.join('\n'),
-    annotations
+    annotations,
+    interactions: opts.interactions
   });
   return { ...doc, mode: 'graph', stateCapture, nodeCount: visibleNodes.length, edgeCount: routeInputs.length };
 }
@@ -1152,7 +1192,8 @@ function renderTimelineModeSvg(graph: SpecGraph, opts: DiagramRenderOptions): Di
     verificationSummary: opts.verificationSummary ?? `✓ ${shown.filter((f) => f.allInvariantsHold !== false).length}/${shown.length} Steps Verified`,
     showTitle: opts.showTitle !== false,
     bodySvg: parts.join('\n'),
-    annotations: opts.annotations
+    annotations: opts.annotations,
+    interactions: opts.interactions
   });
   return { ...doc, mode: 'timeline', stateCapture: 'timeline', nodeCount: shown.length, edgeCount: Math.max(0, shown.length - 1) };
 }
@@ -1266,7 +1307,8 @@ function renderExplodeModeSvg(graph: SpecGraph, opts: DiagramRenderOptions): Dia
     verificationSummary: opts.verificationSummary ?? '✓ 4 Planes · CAD BOM Ready',
     showTitle: opts.showTitle !== false,
     bodySvg: `${beams.join('\n')}\n${parts.join('\n')}\n${viewCubeSvg}`,
-    annotations: opts.annotations
+    annotations: opts.annotations,
+    interactions: opts.interactions
   });
   return { ...doc, mode: 'explode', stateCapture: opts.stateCapture ?? 'clean', nodeCount: graph.nodes.length, edgeCount: beams.length };
 }
@@ -1325,7 +1367,8 @@ function renderOrbit3dModeSvg(graph: SpecGraph, opts: DiagramRenderOptions): Dia
     verificationSummary: opts.verificationSummary ?? '✓ 3D Orbit · Unlimited 360°',
     showTitle: opts.showTitle !== false,
     bodySvg: parts.join('\n'),
-    annotations: opts.annotations
+    annotations: opts.annotations,
+    interactions: opts.interactions
   });
   return { ...doc, mode: 'orbit3d', stateCapture: 'timeline', nodeCount: frames.length, edgeCount: Math.max(0, frames.length - 1) };
 }
@@ -1456,18 +1499,20 @@ function renderSolutionStageSvg(
     verificationSummary: opts.verificationSummary ?? `✓ ${items.length}/${items.length} Modules Verified`,
     showTitle: opts.showTitle !== false,
     bodySvg: `${wireSvg.join('\n')}\n${cardSvg}`,
-    annotations: opts.annotations
+    annotations: opts.annotations,
+    interactions: opts.interactions
   });
   return { ...doc, mode, stateCapture: opts.stateCapture ?? 'clean', nodeCount: items.length, edgeCount: wireSvg.length };
 }
 
 /**
- * Primary isomorphic entry point: renders ANY LeanUI Studio stage mode & state capture
- * (`graph`, `appflow`, `explode`, `orbit3d`, `timeline`, `multi`, `stages`, `prototype`)
- * into a self-contained, crisp vector SVG (with optional numbered Help Annotations).
+ * Primary isomorphic entry point: renders ANY LeanUI Studio stage mode, full IDE workspace (`studio_app`),
+ * or selected panel (`panel`) into a self-contained, crisp vector SVG (with Help & Interaction Annotations).
  */
 export function renderDiagramSvg(graph: SpecGraph, opts: DiagramRenderOptions = {}): DiagramSvgResult {
   const mode: DiagramExportMode = opts.mode ?? (opts.stateCapture === 'timeline' ? 'timeline' : 'graph');
+  if (mode === 'studio_app') return renderStudioAppSvg(graph, opts);
+  if (mode === 'panel') return renderStudioPanelSvg(graph, opts);
   if (mode === 'timeline') return renderTimelineModeSvg(graph, opts);
   if (mode === 'explode') return renderExplodeModeSvg(graph, opts);
   if (mode === 'orbit3d') return renderOrbit3dModeSvg(graph, opts);
