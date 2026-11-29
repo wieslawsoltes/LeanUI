@@ -2533,30 +2533,74 @@
 }
 .node-bp-btn:hover { transform: scale(1.25); }
 
+/* Execution Path Step Order Pill — docked cleanly on top edge inset from NW/NE corner resize handles */
 .node-exec-badge {
   position: absolute;
-  top: -8px;
-  left: -8px;
-  width: 19px;
-  height: 19px;
-  border-radius: 99px;
+  top: -12px;
+  left: 16px;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
   background: var(--bg-surface);
   border: 1.5px solid var(--accent-warn);
   color: var(--accent-warn-text);
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 700;
-  display: flex;
+  line-height: 1;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  z-index: 5;
+  gap: 2px;
+  z-index: 12;
+  pointer-events: none;
   box-shadow: var(--shadow-card);
+  white-space: nowrap;
 }
 .node-exec-badge.current {
   background: var(--accent-focus);
   border-color: var(--accent-focus);
   color: #fff;
-  transform: scale(1.15);
+  transform: scale(1.08);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent-focus) 45%, transparent);
+}
+.node-reroute .node-exec-badge {
+  left: 50%;
+  top: -13px;
+  transform: translateX(-50%);
+}
+.node-reroute .node-exec-badge.current {
+  transform: translateX(-50%) scale(1.08);
+}
+
+:root[data-density="compact"] .node-exec-badge {
+  top: -10px;
+  left: 14px;
+  min-width: 19px;
+  height: 16px;
+  padding: 0 5px;
+  font-size: 9px;
+}
+
+:root[data-density="touch"] .node-exec-badge {
+  top: -14px;
+  left: 20px;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+
+:root[data-contrast="aaa"] .node-exec-badge {
+  background: #000000;
+  border: 2px solid #fde047;
+  color: #fde047;
+}
+:root[data-contrast="aaa"] .node-exec-badge.current {
+  background: #60a5fa;
+  border-color: #ffffff;
+  color: #000000;
 }
 
 .graph-node.debug-current-step {

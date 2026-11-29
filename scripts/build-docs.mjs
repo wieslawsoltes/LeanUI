@@ -15,6 +15,7 @@ import {
   createDefaultSolution
 } from '../packages/core/dist/index.js';
 import { renderDiagramSvg, simulateSampleTimeline } from '../packages/codegen/dist/index.js';
+import { generateTutorialStepDiagrams } from './doc-tutorial-diagrams.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const repoRoot = resolve(__dirname, '..');
@@ -37,7 +38,8 @@ const DOC_SECTIONS = [
     id: 'guides',
     title: 'Step-by-Step Guides',
     pages: [
-      { file: 'guide-build-first-app.md', slug: 'guide-build-first-app', label: 'Build Your First Verified App' },
+      { file: 'guide-build-first-app.md', slug: 'guide-build-first-app', label: 'Tutorial 1: Build Verified App (7 Steps)' },
+      { file: 'guide-build-task-app.md', slug: 'guide-build-task-app', label: 'Tutorial 2: Styled Task Tracker (5 Steps)' },
       { file: 'guide-data-and-queries.md', slug: 'guide-data-and-queries', label: 'Connect Real Data & Tables' },
       {
         file: '08-control-templates-and-visual-verification.md',
@@ -778,6 +780,7 @@ function generateDocDiagrams(outDir) {
     writeFileSync(join(diagDir, `${spec.id}-dark.svg`), darkSvg.svg, 'utf8');
     generatedCount += 2;
   }
+  generatedCount += generateTutorialStepDiagrams(diagDir);
   return generatedCount;
 }
 

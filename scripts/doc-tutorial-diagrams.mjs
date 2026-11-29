@@ -1,0 +1,423 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  applyLayoutMode,
+  applyPreviewViewportPreset,
+  cloneGraph,
+  createDefaultNode
+} from '../packages/core/dist/index.js';
+import { renderDiagramSvg, simulateSampleTimeline } from '../packages/codegen/dist/index.js';
+
+/**
+ * Generates progressive, step-by-step live annotated Light + Dark SVG snapshots
+ * for the hands-on tutorials (`guide-build-first-app.md` & `guide-build-task-app.md`).
+ * Runs automatically on every `npm run build:docs` and GitHub Pages deploy so
+ * every step screenshot is guaranteed to reflect the exact live LeanUI renderer.
+ */
+export function generateTutorialStepDiagrams(diagDir) {
+  const specs = [];
+
+  // =========================================================================
+  // TUTORIAL 1: Build Your First Verified App — ServerMonitor (7 Visual Steps)
+  // =========================================================================
+  const sm = {
+    title: 'ServerMonitor',
+    nodes: [
+      { id: 'st_cpu', category: 'viewmodel', kind: 'state', name: 'cpuLoad', leanType: 'Nat', initValue: '0', x: 40, y: 40 },
+      { id: 'st_max', category: 'viewmodel', kind: 'state', name: 'maxLoad', leanType: 'Nat', initValue: '100', x: 40, y: 190 }
+    ],
+    edges: []
+  };
+
+  // Step 1 Snapshot: Typed State
+  specs.push({
+    id: 'tut1-step1-state',
+    graph: cloneGraph(sm),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 1 · Add Typed State Fields (cpuLoad & maxLoad)',
+      subtitle: 'Drag State nodes from the left Palette and set Lean 4 Type & Initial Value in the Inspector',
+      verificationSummary: '✓ Step 1/7 · 2 State Nodes',
+      annotations: [
+        { badge: '1', nodeId: 'st_cpu', title: 'Primary State (cpuLoad : Nat)', description: 'Drag State from Palette → rename to cpuLoad → Lean 4 Type = Nat, init = 0.', color: '#2563eb' },
+        { badge: '2', nodeId: 'st_max', title: 'Upper Bound (maxLoad : Nat)', description: 'Add a second State node maxLoad = 100 so proofs can check cpuLoad <= maxLoad.', color: '#0284c7' }
+      ]
+    }
+  });
+
+  // Step 2: Add Computed Guard & Formal Lean 4 Invariant
+  sm.nodes.push(
+    { id: 'cmp_over', category: 'viewmodel', kind: 'computed', name: 'overloaded', leanType: 'Bool', expr: 'cpuLoad >= maxLoad', x: 330, y: 40 },
+    { id: 'inv_safe', category: 'viewmodel', kind: 'invariant', name: 'loadSafe', expr: 'cpuLoad <= maxLoad', x: 330, y: 190 }
+  );
+  sm.edges.push(
+    { id: 'sm_e1', fromNode: 'st_cpu', fromPort: 'val', toNode: 'cmp_over', toPort: 'in' },
+    { id: 'sm_e2', fromNode: 'st_max', fromPort: 'val', toNode: 'cmp_over', toPort: 'in' },
+    { id: 'sm_e3', fromNode: 'st_cpu', fromPort: 'val', toNode: 'inv_safe', toPort: 'check' },
+    { id: 'sm_e4', fromNode: 'st_max', fromPort: 'val', toNode: 'inv_safe', toPort: 'check' }
+  );
+
+  specs.push({
+    id: 'tut1-step2-logic-proof',
+    graph: cloneGraph(sm),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 2 · Wire Computed Guard & Lean 4 Safety Invariant',
+      subtitle: 'Drag from output port dots to input dots — double-click any logic node to open the ƒ Visual Logic Editor',
+      verificationSummary: '✓ Step 2/7 · Invariant Ready',
+      annotations: [
+        { badge: '1', nodeId: 'cmp_over', title: 'Derived Boolean Guard', description: 'overloaded := cpuLoad >= maxLoad (will disable Spike button at 100%).', color: '#7c3aed' },
+        { badge: '2', nodeId: 'inv_safe', title: 'Formal Lean 4 Invariant', description: 'loadSafe := cpuLoad <= maxLoad — proved mathematically across every action.', color: '#059669' }
+      ]
+    }
+  });
+
+  // Step 3: Add Pure Action Reducers
+  sm.nodes.push(
+    { id: 'act_spike', category: 'viewmodel', kind: 'action', name: 'SpikeLoad', expr: 'cpuLoad = Math.min(maxLoad, cpuLoad + 25)', x: 40, y: 340 },
+    { id: 'act_cool', category: 'viewmodel', kind: 'action', name: 'CoolDown', expr: 'cpuLoad = Math.max(0, cpuLoad - 25)', x: 330, y: 340 }
+  );
+  sm.edges.push(
+    { id: 'sm_e5', fromNode: 'act_spike', fromPort: 'effect', toNode: 'st_cpu', toPort: 'mutate' },
+    { id: 'sm_e6', fromNode: 'act_cool', fromPort: 'effect', toNode: 'st_cpu', toPort: 'mutate' }
+  );
+
+  specs.push({
+    id: 'tut1-step3-actions',
+    graph: cloneGraph(sm),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 3 · Add Pure Bounded Action Reducers',
+      subtitle: 'Wire action.effect → state.mutate so every mutation is checked against loadSafe in Lean 4',
+      verificationSummary: '✓ Step 3/7 · Actions Verified',
+      annotations: [
+        { badge: '1', nodeId: 'act_spike', title: 'Bounded Spike (+25%)', description: 'Math.min(maxLoad, cpuLoad + 25) guarantees cpuLoad can never exceed 100.', color: '#d97706' },
+        { badge: '2', nodeId: 'act_cool', title: 'Safe Cooldown (-25%)', description: 'Math.max(0, cpuLoad - 25) clamps safely at 0 for Lean 4 Nat arithmetic.', color: '#f59e0b' }
+      ]
+    }
+  });
+
+  // Step 4: Build & Wire the Live View Hierarchy
+  sm.nodes.push(
+    { id: 'vw_card', category: 'view', kind: 'card', name: 'MonitorCard', title: 'Server Load Monitor', subtitle: 'Formally Verified Capacity', footerText: 'Lean 4 Proved', elevated: true, x: 630, y: 120 },
+    { id: 'vw_stat', category: 'view', kind: 'stat', name: 'LoadStat', label: 'CPU Load', staticValue: '0', unit: '%', trend: 'up', x: 920, y: 20 },
+    { id: 'vw_bar', category: 'view', kind: 'progress', name: 'LoadBar', label: 'Utilization', max: 100, x: 920, y: 165 },
+    { id: 'vw_spike', category: 'view', kind: 'button', name: 'SpikeBtn', label: '+25% Spike', variant: 'primary', x: 920, y: 310 },
+    { id: 'vw_cool', category: 'view', kind: 'button', name: 'CoolBtn', label: '-25% Cool Down', variant: 'secondary', x: 920, y: 455 }
+  );
+  sm.edges.push(
+    { id: 'sm_e7', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_stat', toPort: 'parent' },
+    { id: 'sm_e8', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_bar', toPort: 'parent' },
+    { id: 'sm_e9', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_spike', toPort: 'parent' },
+    { id: 'sm_e10', fromNode: 'vw_card', fromPort: 'children', toNode: 'vw_cool', toPort: 'parent' },
+    { id: 'sm_e11', fromNode: 'st_cpu', fromPort: 'val', toNode: 'vw_stat', toPort: 'value' },
+    { id: 'sm_e12', fromNode: 'st_cpu', fromPort: 'val', toNode: 'vw_bar', toPort: 'value' },
+    { id: 'sm_e13', fromNode: 'cmp_over', fromPort: 'out', toNode: 'vw_spike', toPort: 'disabled' },
+    { id: 'sm_e14', fromNode: 'vw_spike', fromPort: 'onClick', toNode: 'act_spike', toPort: 'trigger' },
+    { id: 'sm_e15', fromNode: 'vw_cool', fromPort: 'onClick', toNode: 'act_cool', toPort: 'trigger' }
+  );
+
+  const smLaidOut = cloneGraph(sm);
+  applyLayoutMode(smLaidOut.nodes, smLaidOut.edges, 'layered');
+
+  specs.push({
+    id: 'tut1-step4-view-ui',
+    graph: cloneGraph(smLaidOut),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 4 · Build & Wire the Reactive View Hierarchy',
+      subtitle: 'Connect children → parent for layout, val → value for data binding, and onClick → trigger for actions',
+      verificationSummary: '✓ Step 4/7 · Full MVU Wired',
+      annotations: [
+        { badge: '1', nodeId: 'vw_card', title: 'Root Card Container', description: 'Drag Card from Palette; wire children → parent to every child control.', color: '#0d9488' },
+        { badge: '2', nodeId: 'vw_stat', title: 'Live KPI Stat & Progress', description: 'Bind st_cpu.val → LoadStat.value and LoadBar.value for reactive telemetry.', color: '#0284c7' },
+        { badge: '3', nodeId: 'vw_spike', title: 'Guarded Action Button', description: 'Wire overloaded.out → disabled and SpikeBtn.onClick → SpikeLoad.trigger.', color: '#2563eb' }
+      ]
+    }
+  });
+
+  // Step 5: Embed Resizable Live Preview Node & Auto-Size + Prove in Lean 4
+  const smStep5 = cloneGraph(smLaidOut);
+  const maxRight5 = Math.max(...smStep5.nodes.map((n) => n.x)) + 260;
+  const ap5 = createDefaultNode('app_preview', 1, maxRight5, 40);
+  if (ap5.kind === 'app_preview') {
+    applyPreviewViewportPreset(ap5, 'mobile');
+    ap5.name = 'LiveMonitorPreview';
+    ap5.previewWidth = 340;
+    ap5.previewHeight = 250;
+    ap5.width = 340;
+    ap5.height = 360;
+  }
+  smStep5.nodes.push(ap5);
+
+  specs.push({
+    id: 'tut1-step5-live-preview',
+    graph: smStep5,
+    opts: {
+      mode: 'graph',
+      stateCapture: 'current',
+      runtimeState: { cpuLoad: 50, maxLoad: 100 },
+      showRuntimeValues: true,
+      showResizeHandles: true,
+      selectedNodeIds: [ap5.id],
+      title: 'Step 5 · Embed a Resizable Live Preview & Prove with λ Prove',
+      subtitle: 'Drop app_preview on canvas, drag 8 handles or click Mob/Tab/Desk, click ⊡ Size, then click λ Prove',
+      verificationSummary: '✓ Lean 4 Proved (0 err)',
+      annotations: [
+        { badge: '1', nodeId: ap5.id, title: 'Live Embedded App Preview', description: 'Interact right on the canvas! Drag any of 8 handles or pick Mob/Tab/Desk/Wide.', color: '#0ea5e9' },
+        { badge: '2', nodeId: 'inv_safe', title: 'Click λ Prove in Topbar', description: 'Runs the real Lean 4 WASM/Native kernel proving init_preserves_inv & step_preserves_inv.', color: '#059669' },
+        { badge: '3', nodeId: 'st_cpu', title: 'Live Evaluated Value (= 50)', description: 'Clicking +25% Spike twice updates cpuLoad live across canvas, preview & timeline.', color: '#2563eb' }
+      ]
+    }
+  });
+
+  // Step 6a: Debug Step-Order Graph Snapshot (non-overlapping top-edge #1..#5 step pills!)
+  specs.push({
+    id: 'tut1-step6-debug-steps',
+    graph: cloneGraph(smLaidOut),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'current',
+      runtimeState: { cpuLoad: 50, maxLoad: 100 },
+      showRuntimeValues: true,
+      showResizeHandles: true,
+      selectedNodeIds: ['act_spike'],
+      executionNodeIds: ['vw_spike', 'act_spike', 'st_cpu', 'cmp_over', 'inv_safe'],
+      executionEdgeIds: ['sm_e14', 'sm_e5', 'sm_e1', 'sm_e3'],
+      executionStepOrder: { vw_spike: 1, act_spike: 2, st_cpu: 3, cmp_over: 4, inv_safe: 5 },
+      title: 'Step 6 · Debug Execution Path Order (#1 → #5) & Time-Travel',
+      subtitle: 'Every transition paints clean step-order badges along the top edge (clear of all 8 resize handles)',
+      verificationSummary: '⏸ Debug Step #2/5 · All Hold',
+      annotations: [
+        { badge: '1', nodeId: 'vw_spike', title: 'Step #1: User Trigger', description: 'Click +25% Spike in Live Preview to start a traced execution step.', color: '#d97706' },
+        { badge: '2', nodeId: 'act_spike', title: 'Step #2: Reducer Execution', description: 'Set a red breakpoint dot (F9) on SpikeLoad to step node-by-node with F10.', color: '#2563eb' },
+        { badge: '3', nodeId: 'inv_safe', title: 'Step #5: Live Invariant Check', description: 'loadSafe evaluates to ✓ Holds after cpuLoad mutates from 25 → 50.', color: '#059669' }
+      ]
+    }
+  });
+
+  // Step 6b: Timeline Storyboard Snapshot
+  specs.push({
+    id: 'tut1-step6-timeline',
+    graph: cloneGraph(smLaidOut),
+    opts: {
+      mode: 'timeline',
+      stateCapture: 'timeline',
+      timelineFrames: simulateSampleTimeline(smLaidOut, 4),
+      title: 'Step 6 (cont.) · Recorded Timeline History Storyboard',
+      subtitle: 'Scrub back in time in the ⏱ Timeline panel or export the entire history as a Multi-Page PDF Book'
+    }
+  });
+
+  // Step 7: 3D CAD Exploded Assembly & Multi-Target Export
+  specs.push({
+    id: 'tut1-step7-explode-export',
+    graph: cloneGraph(smLaidOut),
+    opts: {
+      mode: 'explode',
+      stateCapture: 'clean',
+      title: 'Step 7 · Inspect in 3D CAD Explode & Export Production Code / PDF',
+      subtitle: 'Switch to ❖ Explode or 🧊 3D Orbit, then click Export ▾ for HTML, React TSX, Lean 4, SVG, PNG, or PDF',
+      verificationSummary: '✓ Ready to Ship · 4 Targets',
+      annotations: [
+        { badge: '1', title: '❖ 3D CAD Explode & 🧊 3D Orbit', description: 'Orbit 360° with the AutoCAD ViewCube & 3DFORBIT ring to inspect every layer.', color: '#06b6d4' },
+        { badge: '2', title: 'Export Code (HTML / React / Lean 4)', description: 'Open Export ▾ in the topbar to download standalone HTML, React TSX, or .lean proofs.', color: '#059669' },
+        { badge: '3', title: 'Export Visuals (SVG / PNG / PDF)', description: 'Click ⤓ Export in the Canvas HUD for Clean, Live, Timeline, or 6-Page Deck PDFs.', color: '#2563eb' }
+      ]
+    }
+  });
+
+  // =========================================================================
+  // TUTORIAL 2: Build a Styled Collection Task Tracker (5 Visual Steps)
+  // =========================================================================
+  const tt = {
+    title: 'StyledTaskTracker',
+    nodes: [
+      {
+        id: 'col_tasks',
+        category: 'viewmodel',
+        kind: 'collection',
+        name: 'tasks',
+        itemName: 'TaskItem',
+        schema: [
+          { name: 'title', type: 'String' },
+          { name: 'priority', type: 'Nat' },
+          { name: 'done', type: 'Bool' }
+        ],
+        initialRows: [
+          { title: 'Verify Lean proofs', priority: 1, done: true },
+          { title: 'Ship responsive UI', priority: 2, done: false }
+        ],
+        x: 40,
+        y: 40
+      },
+      { id: 'st_draft', category: 'viewmodel', kind: 'state', name: 'draftTitle', leanType: 'String', initValue: 'Write docs', x: 40, y: 205 },
+      { id: 'cmp_cnt', category: 'viewmodel', kind: 'computed', name: 'taskCount', leanType: 'Nat', expr: 'tasks.length', x: 340, y: 80 }
+    ],
+    edges: [{ id: 'tt_e1', fromNode: 'col_tasks', fromPort: 'items', toNode: 'cmp_cnt', toPort: 'in' }]
+  };
+
+  specs.push({
+    id: 'tut2-step1-collection',
+    graph: cloneGraph(tt),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 1 · Define Typed Collection (List TaskItem) & Draft State',
+      subtitle: 'Add a Collection node with typed columns (title, priority, done) and derive taskCount',
+      verificationSummary: '✓ Step 1/5 · Typed Schema',
+      annotations: [
+        { badge: '1', nodeId: 'col_tasks', title: 'Typed Record Collection', description: 'Define schema columns in the Inspector — compiles to structure TaskItem + List TaskItem.', color: '#0284c7' },
+        { badge: '2', nodeId: 'st_draft', title: 'Form Draft Input State', description: 'String state bound two-way to a text input for adding new tasks.', color: '#2563eb' },
+        { badge: '3', nodeId: 'cmp_cnt', title: 'List Derived Metric', description: 'tasks.length automatically recalculates whenever rows are added or cleared.', color: '#7c3aed' }
+      ]
+    }
+  });
+
+  // Step 2: Actions & List Invariant
+  tt.nodes.push(
+    { id: 'act_add', category: 'viewmodel', kind: 'action', name: 'AddTask', expr: 'tasks = tasks.length < 20 ? tasks.concat([{ title: draftTitle, priority: 1, done: false }]) : tasks', x: 40, y: 360 },
+    { id: 'act_clear', category: 'viewmodel', kind: 'action', name: 'ClearAll', expr: 'tasks = []', x: 340, y: 360 },
+    { id: 'inv_cap', category: 'viewmodel', kind: 'invariant', name: 'boundedList', expr: 'tasks.length <= 20', x: 340, y: 220 }
+  );
+  tt.edges.push(
+    { id: 'tt_e2', fromNode: 'act_add', fromPort: 'effect', toNode: 'col_tasks', toPort: 'mutate' },
+    { id: 'tt_e3', fromNode: 'act_clear', fromPort: 'effect', toNode: 'col_tasks', toPort: 'mutate' },
+    { id: 'tt_e4', fromNode: 'col_tasks', fromPort: 'items', toNode: 'inv_cap', toPort: 'check' }
+  );
+
+  specs.push({
+    id: 'tut2-step2-actions-proof',
+    graph: cloneGraph(tt),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 2 · Add Collection Actions & List Capacity Invariant',
+      subtitle: 'Guard list growth (tasks.length <= 20) and prove list safety automatically',
+      verificationSummary: '✓ Step 2/5 · List Proved',
+      annotations: [
+        { badge: '1', nodeId: 'act_add', title: 'Guarded Append Action', description: 'Appends a typed TaskItem only when below the 20-item bound.', color: '#d97706' },
+        { badge: '2', nodeId: 'inv_cap', title: 'Collection Safety Invariant', description: 'tasks.length <= 20 is verified on initState, AddTask, and ClearAll.', color: '#059669' }
+      ]
+    }
+  });
+
+  // Step 3: Add WCAG StyleToken & i18n Resource Dictionary
+  tt.nodes.push(
+    { id: 'sty_card', category: 'design', kind: 'style', name: 'TaskSurface', tokenName: 'TaskSurface', bgHex: '#0f172a', fgHex: '#f8fafc', accentHex: '#38bdf8', borderHex: '#334155', radiusPx: 10, paddingPx: 14, fontSizePx: 13, minContrastX10: 45, x: 40, y: 500 },
+    {
+      id: 'res_i18n',
+      category: 'design',
+      kind: 'resource',
+      name: 'TaskStrings',
+      locales: ['en', 'de'],
+      entries: [
+        { key: 'title', values: { en: 'Task Tracker', de: 'Aufgabenliste' } },
+        { key: 'add', values: { en: '+ Add Task', de: '+ Hinzufügen' } }
+      ],
+      tokens: [{ key: 'surfaceBg', kind: 'color', value: '#ffffff', darkValue: '#0f172a' }],
+      x: 340,
+      y: 500
+    }
+  );
+
+  specs.push({
+    id: 'tut2-step3-design-system',
+    graph: cloneGraph(tt),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 3 · Add WCAG AAA StyleToken & Multi-Locale Resource Bundle',
+      subtitle: 'LeanUI checks contrast ratios (≥ 4.5:1) and 100% EN/DE locale key coverage in real time',
+      verificationSummary: '✓ Step 3/5 · WCAG AAA 17.8:1',
+      annotations: [
+        { badge: '1', nodeId: 'sty_card', title: 'Verified WCAG StyleToken', description: '#0f172a / #f8fafc passes WCAG AAA (17.8:1) — verified by styles_wcag_aa.', color: '#e11d48' },
+        { badge: '2', nodeId: 'res_i18n', title: 'i18n & Theme Resource Bundle', description: 'Provides EN/DE copy & Light/Dark tokens via {res:...} with 100% key coverage.', color: '#0f766e' }
+      ]
+    }
+  });
+
+  // Step 4: Wire Complete Interactive Table & Form UI
+  tt.nodes.push(
+    { id: 'vw_board', category: 'view', kind: 'card', name: 'TaskBoard', title: 'Task Tracker', subtitle: 'Verified Collection UI', elevated: true, x: 650, y: 120 },
+    { id: 'vw_cnt', category: 'view', kind: 'stat', name: 'OpenTasksStat', label: 'Total Tasks', staticValue: '2', unit: 'items', trend: 'neutral', x: 940, y: 20 },
+    { id: 'vw_inp', category: 'view', kind: 'input', name: 'DraftInput', label: 'New Task', inputType: 'text', placeholder: 'Describe task…', x: 940, y: 155 },
+    { id: 'vw_add', category: 'view', kind: 'button', name: 'AddTaskBtn', label: '+ Add Task', variant: 'primary', x: 940, y: 295 },
+    {
+      id: 'vw_tbl',
+      category: 'view',
+      kind: 'table',
+      name: 'TaskTable',
+      columns: [
+        { header: 'Title', field: 'title' },
+        { header: 'Priority', field: 'priority' },
+        { header: 'Done', field: 'done' }
+      ],
+      striped: true,
+      allowRemove: true,
+      x: 940,
+      y: 435
+    }
+  );
+  tt.edges.push(
+    { id: 'tt_e5', fromNode: 'sty_card', fromPort: 'style', toNode: 'vw_board', toPort: 'style' },
+    { id: 'tt_e6', fromNode: 'res_i18n', fromPort: 'res', toNode: 'vw_board', toPort: 'res' },
+    { id: 'tt_e7', fromNode: 'vw_board', fromPort: 'children', toNode: 'vw_cnt', toPort: 'parent' },
+    { id: 'tt_e8', fromNode: 'vw_board', fromPort: 'children', toNode: 'vw_inp', toPort: 'parent' },
+    { id: 'tt_e9', fromNode: 'vw_board', fromPort: 'children', toNode: 'vw_add', toPort: 'parent' },
+    { id: 'tt_e10', fromNode: 'vw_board', fromPort: 'children', toNode: 'vw_tbl', toPort: 'parent' },
+    { id: 'tt_e11', fromNode: 'cmp_cnt', fromPort: 'out', toNode: 'vw_cnt', toPort: 'value' },
+    { id: 'tt_e12', fromNode: 'st_draft', fromPort: 'val', toNode: 'vw_inp', toPort: 'value' },
+    { id: 'tt_e13', fromNode: 'vw_add', fromPort: 'onClick', toNode: 'act_add', toPort: 'trigger' },
+    { id: 'tt_e14', fromNode: 'col_tasks', fromPort: 'items', toNode: 'vw_tbl', toPort: 'rows' }
+  );
+
+  const ttLaidOut = cloneGraph(tt);
+  applyLayoutMode(ttLaidOut.nodes, ttLaidOut.edges, 'layered');
+
+  specs.push({
+    id: 'tut2-step4-ui-table',
+    graph: cloneGraph(ttLaidOut),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'current',
+      showRuntimeValues: true,
+      title: 'Step 4 · Wire Styled Card, Input, Button & Sortable Data Table',
+      subtitle: 'Connect Style & Resource tokens to TaskBoard and bind tasks.items → TaskTable.rows',
+      verificationSummary: '✓ Step 4/5 · Styled & Verified',
+      annotations: [
+        { badge: '1', nodeId: 'vw_board', title: 'Styled & Localized Root Card', description: 'Receives both WCAG StyleToken (style) and EN/DE ResourceBundle (res).', color: '#e11d48' },
+        { badge: '2', nodeId: 'vw_inp', title: 'Two-Way Bound Input', description: 'Typing in Live Preview automatically dispatches Action.setDraftTitle.', color: '#2563eb' },
+        { badge: '3', nodeId: 'vw_tbl', title: 'Sortable Typed Data Table', description: 'Bound directly to tasks.items with column sorting and row deletion.', color: '#0284c7' }
+      ]
+    }
+  });
+
+  // Step 5: 3D Orbit Timeline Stack
+  specs.push({
+    id: 'tut2-step5-orbit-3d',
+    graph: cloneGraph(ttLaidOut),
+    opts: {
+      mode: 'orbit3d',
+      stateCapture: 'timeline',
+      timelineFrames: simulateSampleTimeline(ttLaidOut, 4),
+      title: 'Step 5 · Inspect State Evolution in 3D Orbit & Export Complete Deck',
+      subtitle: 'Watch every AddTask step stack in 3D Orbit, then export HTML / React TSX / Multi-Page PDF',
+      verificationSummary: '✓ Step 5/5 · Ready for Production'
+    }
+  });
+
+  let count = 0;
+  for (const spec of specs) {
+    const light = renderDiagramSvg(spec.graph, { ...spec.opts, theme: 'light' });
+    const dark = renderDiagramSvg(spec.graph, { ...spec.opts, theme: 'dark' });
+    writeFileSync(join(diagDir, `${spec.id}.svg`), light.svg, 'utf8');
+    writeFileSync(join(diagDir, `${spec.id}-dark.svg`), dark.svg, 'utf8');
+    count += 2;
+  }
+  return count;
+}

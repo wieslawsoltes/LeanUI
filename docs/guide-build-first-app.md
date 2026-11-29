@@ -1,122 +1,156 @@
-# Build Your First Verified App (Step-by-Step)
+# Tutorial 1 · Build Your First Verified App (7 Visual Steps)
 
-In this 5-minute hands-on walkthrough, you will build a complete **Server Load Monitor** app from scratch inside LeanUI Studio, prove its safety rules mathematically with Lean 4, preview it live on the canvas, inspect it in 3D CAD Explode & 3D Orbit, and export a standalone HTML & React app.
+In this visual, step-by-step walkthrough, you will build a complete **Server Load Monitor (`ServerMonitor`)** app from scratch in LeanUI Studio — watching the graph evolve at every single step with live annotated snapshots, proving its safety rules mathematically in **Lean 4**, resizing an embedded **Live App Preview**, stepping through execution with the **Debugger & Timeline**, inspecting it in **3D CAD Explode**, and exporting clean **HTML, React TSX, Lean 4, SVG, PNG, and Multi-Page PDF** artifacts.
 
-> **Tip:** You can follow every step directly in your browser at https://wieslawsoltes.github.io/LeanUI/ — no local install needed!
-
----
-
-## How the Pieces Connect
-
-Every LeanUI app follows one simple, reactive loop from left to right:
-
-```text
-  [ State ] ──▶ [ Computed / Predicate ] ──▶ [ View UI (Card, Stat, Progress, Button) ]
-      ▲                   │                                      │
-      │                   ▼                                      │ onClick / onChange
-      │            [ Invariant ] ──▶ λ Prove (Lean 4)            │
-      └────────────── [ Action ] ◀───────────────────────────────┘
-```
-
-1. **State** holds your source-of-truth values.
-2. **Computed & Predicate** nodes derive metrics and boolean guards from State.
-3. **Actions** update State safely when triggered by UI controls.
-4. **Invariants** define safety rules that **Lean 4** proves can never be broken.
-5. **Views** display State/Computed values and wire user clicks back to Actions.
-
-<!-- diagram: overview-bounded-counter | Annotated Architecture of a Verified LeanUI Module (State → Computed/Invariant → View → Action loop) -->
-
-<!-- diagram: guide-first-app-live-timeline | Live State & Invariant Timeline Storyboard — step-by-step execution history with before → after state diffs -->
+> **Follow along live in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/  
+> Every diagram below is **auto-generated directly from the live LeanUI engine on every deployment** — click any figure to enlarge (`⤢ Zoom`) or toggle Light/Dark mode in the top-right bar.
 
 ---
 
-## Step 1: Create a Clean Module
+## Before You Start: Create a Clean Module
 
-1. Open LeanUI Studio and click **`Export ▾ → + New Solution from Template…`** (or open the **`⊞ Solution`** panel on the left and click **`+ Module`**).
-2. Name the module **`ServerMonitor`** in the top-left namespace input (`LeanUI / ServerMonitor`).
-3. Make sure you are in **`◈ Graph`** mode in the center document bar.
-
----
-
-## Step 2: Add State & Derived Logic (The ViewModel)
-
-Drag nodes from the **`+ Add` Node Palette** on the left (or use **`+ Node`** in the topbar):
-
-1. **Add `State` (`load`)**:
-   - Select it and set `name: load`, `type: Nat`, `initValue: 25` in the **Property Inspector**.
-2. **Add `State` (`maxLoad`)**:
-   - Set `name: maxLoad`, `type: Nat`, `initValue: 100`.
-3. **Add `Computed` (`headroom`)**:
-   - Set `expression: maxLoad - load` (or double-click the node to build it visually in the **`ƒ` Logic Editor**).
-   - Wire `load.val → headroom.in` and `maxLoad.val → headroom.in`.
-4. **Add `Predicate` (`isFull`)**:
-   - Set `expression: load >= maxLoad`.
-   - Wire `load.val → isFull.in` and `maxLoad.val → isFull.in`.
+1. Open **LeanUI Studio** and open the **`⊞ Solution`** tab in the left dock (or click **`Export ▾ → + New Solution from Template…`**).
+2. Click **`+ Module`**, name it **`ServerMonitor`**, and confirm the center bar is on **`◈ Graph`**.
+3. Keep the **Node Palette** on the left, **Property Inspector** below or beside it, and **Live Preview** on the right.
 
 ---
 
-## Step 3: Add Safe Actions & a Formal Invariant
+## Step 1 · Add Typed State Fields (`cpuLoad` & `maxLoad`)
 
-1. **Add `Action` (`AddLoad`)**:
-   - Set `body: load = Math.min(maxLoad, load + 15)`.
-   - Wire `AddLoad` back to `load.mutate`.
-2. **Add `Action` (`CoolDown`)**:
-   - Set `body: load = Math.max(0, load - 15)`.
-   - Wire `CoolDown` back to `load.mutate`.
-3. **Add `Invariant` (`loadWithinBounds`)**:
-   - Set `expression: load <= maxLoad`.
-   - Wire `load.val → loadWithinBounds.check` and `maxLoad.val → loadWithinBounds.check`.
+Every LeanUI app starts with strongly typed **State** nodes that become the fields of your Lean 4 `structure ViewModel`.
 
-> **Check your status pill:** Notice the top-right status pill immediately turns green (**`● Verified (0 err)`**) — LeanUI's static checker verifies every port type and bounded transition as you edit.
+### How to Do This in LeanUI Studio
+1. Drag a **`State`** node from the left **Node Palette** (under *ViewModel, Complex Logic & Proof Rules*) onto the canvas — or click **`+ Node ▾ → State`**.
+2. Click the new node to select it, then edit its properties in the **Node Inspector**:
+   - **Name**: `cpuLoad`
+   - **Lean 4 Type**: `Nat`
+   - **Initial Value**: `0`
+3. Drag a second **`State`** node right below it and configure:
+   - **Name**: `maxLoad`
+   - **Lean 4 Type**: `Nat`
+   - **Initial Value**: `100`
 
----
+<!-- diagram: tut1-step1-state | Step 1 Snapshot — Two typed State nodes (cpuLoad := 0, maxLoad := 100) placed on the Graph Canvas -->
 
-## Step 4: Prove It Mathematically with Lean 4
-
-1. Click the **`λ Prove`** button in the topbar.
-2. LeanUI compiles your graph into a real Lean 4 module (`ViewModel`, `Action`, `update`, `Invariant`, and preservation theorems) and runs the **real Lean 4 kernel** inside your browser WebAssembly worker (or local Lake).
-3. Open the **`✓ Proofs`** panel on the right dock to inspect the **Proof Matrix**, **Dependency DAG**, and **Deduction Tree** showing `init_preserves_inv`, `step_preserves_inv`, and `reachable_preserves_inv` all mathematically proved.
+> **Checkpoint:** The topbar status pill shows **`● Verified (0 err)`**, and the **Lean 4** code panel already displays `structure ViewModel where cpuLoad : Nat; maxLoad : Nat`.
 
 ---
 
-## Step 5: Build the Visual UI & Wire Interactions
+## Step 2 · Wire a Computed Guard & Lean 4 Safety Invariant
 
-Now add the visual controls that turn your ViewModel into an interactive app:
+Next, derive a boolean guard (`overloaded`) so the UI knows when capacity is full, and declare a mathematical **Invariant (`loadSafe`)** that Lean 4 will prove can never be violated.
 
-1. Add a **`Card`** (`MonitorCard`, title `"Server Load Monitor"`) — this is your root layout container.
-2. Add a **`Stat`** (`LoadTile`, label `"Current Load"`, unit `"%"`) and wire:
-   - `MonitorCard.children → LoadTile.parent`
-   - `load.val → LoadTile.value`
-3. Add a **`Progress`** bar (`LoadBar`, label `"Utilization"`) and wire:
-   - `MonitorCard.children → LoadBar.parent`
-   - `load.val → LoadBar.value` and `maxLoad.val → LoadBar.max`
-4. Add two **`Button`** nodes:
-   - **`AddBtn`** (label `"+15% Load"`): wire `MonitorCard.children → AddBtn.parent`, `isFull.bool → AddBtn.disabled`, and `AddBtn.onClick → AddLoad.trigger`.
-   - **`CoolBtn`** (label `"Cool Down"`): wire `MonitorCard.children → CoolBtn.parent` and `CoolBtn.onClick → CoolDown.trigger`.
-5. Click **`Layout`** in the topbar (with `DAG Layered` or `Auto-Grouped`) to organize your graph cleanly with obstacle-avoiding wires.
+### How to Do This in LeanUI Studio
+1. Drag a **`Computed`** node to the right of your State nodes:
+   - **Name**: `overloaded` · **Lean 4 Type**: `Bool` · **Expression**: `cpuLoad >= maxLoad`
+   - *(Tip: Double-click any Computed, Action, or Invariant node — or click `ƒ` on its header — to build expressions visually with zero syntax typos!)*
+2. Drag an **`Invariant`** node below `overloaded`:
+   - **Name**: `loadSafe` · **Expression**: `cpuLoad <= maxLoad`
+3. **Wire the typed ports** by dragging from an output dot on the right edge of a node to an input dot on the left edge:
+   - `cpuLoad.val` → `overloaded.in` and `loadSafe.check`
+   - `maxLoad.val` → `overloaded.in` and `loadSafe.check`
 
----
+<!-- diagram: tut1-step2-logic-proof | Step 2 Snapshot — Derived Computed guard (overloaded) and formal Lean 4 Invariant (loadSafe) wired to State -->
 
-## Step 6: Preview Live, Inspect in 3D & Time-Travel Debug
-
-1. **Test in Live Preview (`▶ UI` panel)** — or add an **`app_preview`** node straight onto the graph canvas (`+ Node → Live App View Preview`) to click **`+15% Load`** and **`Cool Down`** right beside your nodes.
-2. **Explode in 3D (`❖ Explode`)**: Click **`❖ Explode`** in the stage switcher to see your app separated into 4 architectural planes (`L0 State/Proofs`, `L1 Logic/Actions`, `L2 Design`, `L3 Live UI`). Click the **ViewCube** faces (`FRONT`, `RIGHT`, `TOP`) or drag to orbit 360°.
-3. **Inspect State History in 3D (`🧊 3D Orbit`)**: Click **`🧊 3D Orbit`** and press **`✦ Record Sequence`** to watch every state transition stack into upright 3D screens connected by animated Action & State Mutation arcs.
-4. **Scrub Time (`⏱ Trace`)**: Open the **Timeline** panel to rewind to any earlier state, inspect exact `Before → After` diffs, or export a Playwright/Node regression test (`🧪 Test`).
+> **Checkpoint:** Notice how port dots highlight green when compatible and reject type mismatches automatically!
 
 ---
 
-## Step 7: Export Production Code
+## Step 3 · Add Pure Bounded Action Reducers (`SpikeLoad` & `CoolDown`)
 
-Open **`Export ▾`** in the topbar to download any verified target:
-- **Standalone HTML (`.html`)** — zero-dependency single-file reactive web app.
-- **React Component (`.tsx`)** — typed TypeScript + React component & reducer.
-- **Lean 4 Spec (`.lean`)** — machine-checkable Lean 4 module & `lakefile.lean`.
+Actions define the only way state can change. By clamping inside pure expressions, Lean 4 can prove your invariant holds across **every reachable state**.
+
+### How to Do This in LeanUI Studio
+1. Add an **`Action`** node named **`SpikeLoad`**:
+   - **Expression**: `cpuLoad = Math.min(maxLoad, cpuLoad + 25)`
+   - Wire `SpikeLoad.effect` → `cpuLoad.mutate`.
+2. Add a second **`Action`** node named **`CoolDown`**:
+   - **Expression**: `cpuLoad = Math.max(0, cpuLoad - 25)`
+   - Wire `CoolDown.effect` → `cpuLoad.mutate`.
+
+<!-- diagram: tut1-step3-actions | Step 3 Snapshot — Pure bounded Action reducers wired to cpuLoad.mutate so Lean 4 can prove step_preserves_inv -->
+
+> **Try breaking a proof on purpose!** Temporarily change `SpikeLoad` to `cpuLoad = cpuLoad + 25` (without `Math.min`). LeanUI's instant verifier immediately highlights `loadSafe` in red with a concrete counterexample (`cpuLoad = 125`), then restores green as soon as you put `Math.min` back.
 
 ---
 
-## Next Steps
+## Step 4 · Build & Wire the Reactive View Hierarchy
 
-- **Want to wire real APIs, databases, or CSV files?** Continue to [Connect Real Data & Relational Tables](./guide-data-and-queries.md).
-- **Want custom reusable UI widgets & themes?** Continue to [Control Templates & Design System](./08-control-templates-and-visual-verification.md).
-- **Want AI to build & verify modules for you?** Jump to [Work with AI Agents, GenUI & ACP v2](./guide-agents-and-genui.md).
+Now connect your verified ViewModel to real interactive UI controls (`Card`, `Stat`, `Progress`, and `Button`).
+
+### How to Do This in LeanUI Studio
+1. Drag a **`Card`** (`MonitorCard`, Title: `"Server Load Monitor"`) to the right of your ViewModel.
+2. Add four View children and wire `MonitorCard.children` → each child's **`parent`** port:
+   - **`Stat`** (`LoadStat`, Label: `"CPU Load"`, Unit: `"%"`)
+   - **`Progress`** (`LoadBar`, Label: `"Utilization"`, Max: `100`)
+   - **`Button`** (`SpikeBtn`, Label: `"+25% Spike"`, Variant: `Primary`)
+   - **`Button`** (`CoolBtn`, Label: `"-25% Cool Down"`, Variant: `Secondary`)
+3. **Bind data & events**:
+   - `cpuLoad.val` → `LoadStat.value` and `LoadBar.value`
+   - `overloaded.out` → `SpikeBtn.disabled` *(automatically disables `+25% Spike` at 100%!)*
+   - `SpikeBtn.onClick` → `SpikeLoad.trigger`
+   - `CoolBtn.onClick` → `CoolDown.trigger`
+4. Click **`Layout`** in the topbar (`DAG Layered`) to arrange every node and obstacle-avoiding wire neatly.
+
+<!-- diagram: tut1-step4-view-ui | Step 4 Snapshot — Complete MVU graph connecting State, Computed, Invariant, Actions & Reactive View controls -->
+
+> **Checkpoint:** Look at the right-hand **Live Preview** dock — your `Server Load Monitor` card is already live and interactive!
+
+---
+
+## Step 5 · Embed a Resizable Live Preview, Auto-Size & Run `λ Prove`
+
+You can also place a **live interactive preview directly on the Graph Canvas**, resize any node with 8 handles, auto-size the whole graph, and formally prove all theorems in the real Lean 4 kernel.
+
+### How to Do This in LeanUI Studio
+1. Click **`+ Node ▾ → Live App View Preview (Node)`** to drop **`LiveMonitorPreview`** (`app_preview`) right onto the canvas.
+2. **Resize & test responsive layouts**:
+   - Drag any of the **8 resize handles** (corners or edges) — hold **`Shift`** to lock aspect ratio, **`Alt`** to resize from center, or **double-click any handle** to auto-fit to live UI content.
+   - Click **`Mob` / `Tab` / `Desk` / `Wide`** inside the preview header to snap to device viewports, or toggle **`Reflow` ↔ `Scale`**.
+   - Click **`⊡ Size`** in the bottom Canvas HUD to auto-size all nodes cleanly without overlap.
+3. Click the black **`λ Prove`** hero button in the topbar:
+   - Runs the real **Lean 4 WASM kernel** in your browser (or local Native `lake` if running locally) and verifies `init_preserves_inv`, `step_preserves_inv`, and `view_well_formed`.
+
+<!-- diagram: tut1-step5-live-preview | Step 5 Snapshot — Live embedded app_preview card with 8 resize handles, evaluated runtime values (= 50) & Lean 4 proof verified -->
+
+---
+
+## Step 6 · Debug Execution Step Order & Time-Travel Timeline
+
+Click **`+25% Spike`** twice in Live Preview (or inside `LiveMonitorPreview`) to record live state transitions and watch LeanUI's omnidirectional debugger in action.
+
+### How to Do This in LeanUI Studio
+1. **Execution Path Step-Order Pills (`#1`..`#5`)**:
+   - After dispatching `SpikeLoad`, every touched node displays an amber **`#1`, `#2`, `#3`…** step-order pill docked cleanly along its top edge (completely clear of all 8 resize handles across Normal, Compact, Touch, and High-Contrast AAA modes!).
+   - Click the small circle on `SpikeLoad`'s header (or press **`F9`**) to set a breakpoint, then step node-by-node with **`F10`** in the **`⌖ Debug`** panel.
+
+<!-- diagram: tut1-step6-debug-steps | Step 6a Snapshot — Live debug execution path showing top-edge #1 → #5 step-order pills and evaluated state badges -->
+
+2. **Time-Travel in `⏱ Timeline`**:
+   - Open the **`⏱ Timeline`** dock on the right to see every recorded frame (`#0 initState` → `#1 SpikeLoad (0 → 25)` → `#2 SpikeLoad (25 → 50)` → `#3 SpikeLoad (50 → 75)`).
+   - Drag the scrubber backward to rewind Live Preview & Canvas state, or click **`🧪 Test`** to export a runnable Playwright / Node regression test!
+
+<!-- diagram: tut1-step6-timeline | Step 6b Snapshot — Recorded State & Invariant Timeline Storyboard with before → after diffs -->
+
+---
+
+## Step 7 · Inspect in 3D CAD Explode & Export Code or Multi-Page PDF
+
+Now explore your verified app in 3D and ship production artifacts in one click.
+
+### How to Do This in LeanUI Studio
+1. Click **`❖ Explode`** in the center stage bar to separate your app into **4 architectural depth planes (`L0`–`L3`)** — drag to orbit 360° or click any face/corner on the **AutoCAD 3D ViewCube**.
+2. Click **`🧊 3D Orbit`** to inspect your recorded state frames stacked in 3D space with animated flow arcs.
+3. **Export Production Code**: Open **`Export ▾`** in the topbar to download:
+   - **Standalone HTML (`ServerMonitor.html`)** — single zero-dependency interactive web app
+   - **React Component (`ServerMonitor.tsx`)** — typed TypeScript React component
+   - **Lean 4 Spec (`ServerMonitor.lean`)** — full machine-checkable Lean 4 module
+4. **Export Visual Diagrams (`SVG / PNG / Multi-Page PDF`)**:
+   - Click **`⤓ Export`** in the bottom Canvas HUD (or **`Export ▾ → 🖼 Export Diagram…`**) to export **Clean State**, **Current Live State**, **Timeline History Book**, or a **6-Page Complete Architecture Deck PDF**!
+
+<!-- diagram: tut1-step7-explode-export | Step 7 Snapshot — Completed ServerMonitor in 3D CAD Explode View ready to export as HTML, React TSX, Lean 4, SVG, PNG, or Multi-Page PDF -->
+
+---
+
+### Next Up
+Ready to work with **typed record lists (`Collection`), WCAG AAA design tokens, multi-locale i18n, and sortable data tables**? Continue to **[Tutorial 2 · Build a Styled Task Tracker (5 Visual Steps)](./guide-build-task-app.md)**!

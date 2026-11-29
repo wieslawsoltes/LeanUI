@@ -40,12 +40,14 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 ### 1. Start Here (New Users)
 - **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, learn the workspace in 2 minutes, and explore all 13 built-in verified presets.
-- **[Build Your First Verified App](./guide-build-first-app.md)** — Follow a 5-minute step-by-step tutorial from blank canvas to proved, 3D-inspected, exported app.
+- **[Tutorial 1: Build Your First Verified App (7 Visual Steps)](./guide-build-first-app.md)** — Follow 8 progressive annotated Studio snapshots from a single `State` node to a proved, debugged, 3D-exploded **Server Load Monitor** app.
+- **[Tutorial 2: Build a Styled Task Tracker (5 Visual Steps)](./guide-build-task-app.md)** — Build a complete **Styled Task Tracker** with `Collection`, `ListView`, `Style` / `Theme`, live preview resizing, and `3D Orbit` time-travel stacks.
 
 ### 2. Step-by-Step Usage Guides (How to Build)
 | Guide | What You Will Build & Learn |
 | :--- | :--- |
-| **[Build Your First Verified App](./guide-build-first-app.md)** | Create State, Computed, Actions, Invariants, Views, run `λ Prove`, preview in 3D, and export HTML/React. |
+| **[Tutorial 1 · Server Load Monitor (7 Visual Steps)](./guide-build-first-app.md)** | Progressive snapshots for `State`, `Computed`, `Action`, `Invariant`, `View`, `Preview` resizing, execution trace debugging, `Explode`, and Diagram/Code Export. |
+| **[Tutorial 2 · Styled Task Tracker (5 Visual Steps)](./guide-build-task-app.md)** | Progressive snapshots for `Collection`, `ListView` + `DataTemplate`, `Style` & `Theme`, `Preview` device presets + `Auto-Size`, and `3D Orbit` history layers. |
 | **[Connect Real Data & Relational Tables](./guide-data-and-queries.md)** | Wire Hacker News / REST APIs, Firebase realtime sync, MS Access / SQL Foreign Keys & JOINs, and CSV files. |
 | **[Control Templates & Design System](./08-control-templates-and-visual-verification.md)** | Create reusable multi-root Control Templates, Light/Dark & i18n Resource Dictionaries, and WCAG AA/AAA styles. |
 | **[Multi-Screen Apps, App Flow & Prototypes](./04-multi-view-stages-and-prototype.md)** | Connect multiple Views & ViewModels (`⬡ Flow`), run `⊞ Multi` side-by-side, and export clickable Prototypes (`▶ Proto`). |

@@ -988,6 +988,17 @@ body.is-resizing-node {
   cursor: ns-resize;
 }
 
+/* Keep top resize rail safely clear of the debug execution step pill whenever active */
+.graph-node.exec-touched > .node-resizer .resize-handle-n,
+.graph-node.debug-current-step > .node-resizer .resize-handle-n {
+  left: 50px;
+}
+
+:root[data-density="touch"] .graph-node.exec-touched > .node-resizer .resize-handle-n,
+:root[data-density="touch"] .graph-node.debug-current-step > .node-resizer .resize-handle-n {
+  left: 58px;
+}
+
 .resize-handle-s {
   bottom: -4px;
   left: 10px;
@@ -1058,6 +1069,41 @@ body.is-resizing-node {
 .resize-handle-ne { top: -4.5px; right: -4.5px; cursor: nesw-resize; }
 .resize-handle-se { bottom: -4.5px; right: -4.5px; cursor: nwse-resize; }
 .resize-handle-sw { bottom: -4.5px; left: -4.5px; cursor: nesw-resize; }
+
+/* Density & High-Contrast Mode Support for Universal 8-Handle Resizer */
+:root[data-density="compact"] .resize-corner {
+  width: 8px;
+  height: 8px;
+}
+:root[data-density="compact"] .resize-handle-nw { top: -4px; left: -4px; }
+:root[data-density="compact"] .resize-handle-ne { top: -4px; right: -4px; }
+:root[data-density="compact"] .resize-handle-se { bottom: -4px; right: -4px; }
+:root[data-density="compact"] .resize-handle-sw { bottom: -4px; left: -4px; }
+
+:root[data-density="touch"] .resize-corner {
+  width: 13px;
+  height: 13px;
+  border-radius: 3.5px;
+  border-width: 2px;
+}
+:root[data-density="touch"] .resize-handle-nw { top: -6.5px; left: -6.5px; }
+:root[data-density="touch"] .resize-handle-ne { top: -6.5px; right: -6.5px; }
+:root[data-density="touch"] .resize-handle-se { bottom: -6.5px; right: -6.5px; }
+:root[data-density="touch"] .resize-handle-sw { bottom: -6.5px; left: -6.5px; }
+:root[data-density="touch"] .resize-handle-n,
+:root[data-density="touch"] .resize-handle-s { height: 10px; left: 14px; right: 14px; }
+:root[data-density="touch"] .resize-handle-e,
+:root[data-density="touch"] .resize-handle-w { width: 9px; top: 14px; bottom: 14px; }
+
+:root[data-contrast="aaa"] .resize-corner {
+  background: #ffffff;
+  border: 2px solid #60a5fa;
+  box-shadow: 0 0 0 1px #000000;
+}
+:root[data-contrast="aaa"] .resize-corner:hover {
+  background: #fde047;
+  border-color: #ffffff;
+}
 
 /* Make sure port dots stay clickable above E/W rails */
 .port-dot {

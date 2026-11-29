@@ -88,6 +88,7 @@ export interface DiagramRenderOptions {
   traceDownstreamEdgeIds?: string[];
   executionNodeIds?: string[];
   executionEdgeIds?: string[];
+  executionStepOrder?: Record<string, number>;
   timelineFrames?: DiagramTimelineFrame[];
   solution?: LeanUISolution;
   multiViewModuleIds?: string[];
@@ -649,8 +650,15 @@ function wrapSvgDocument(params: {
   const annRows = annList.length ? Math.ceil(annList.length / annCols) : 0;
   const footerH = annList.length ? 30 + annRows * 54 + 14 : 0;
 
-  const totalW = Math.max(640, Math.round(params.width));
+  const totalW = Math.max(params.showTitle && params.verificationSummary ? 780 : 640, Math.round(params.width));
   const totalH = Math.round(headerH + params.height + footerH);
+  const badgeW = params.verificationSummary ? Math.min(240, Math.max(150, params.verificationSummary.length * 6.8 + 26)) : 0;
+  const headerAvailW = Math.max(200, totalW - 54 - (badgeW ? badgeW + 30 : 20));
+  const titleText = trunc(params.title || 'LeanUI Diagram', Math.max(24, Math.floor(headerAvailW / 7.8)));
+  const subtitleText = trunc(
+    params.subtitle || 'Formally Verified Spec-Driven UI Architecture',
+    Math.max(32, Math.floor(headerAvailW / 5.7))
+  );
 
   const bgRect =
     params.background === 'transparent'
@@ -666,13 +674,13 @@ function wrapSvgDocument(params: {
     <line x1="0" y1="${headerH}" x2="${totalW}" y2="${headerH}" stroke="${pal.border}" stroke-width="1" />
     <rect x="18" y="14" width="26" height="26" rx="6" fill="${pal.textPrimary}" />
     <text x="31" y="31.5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="14" font-weight="800" fill="${params.theme === 'dark' ? '#0f172a' : '#ffffff'}">λ</text>
-    <text x="54" y="25" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="${pal.textPrimary}">${escXml(params.title || 'LeanUI Diagram')}</text>
-    <text x="54" y="41" font-family="Inter,system-ui,sans-serif" font-size="10.5" fill="${pal.textMuted}">${escXml(params.subtitle || 'Formally Verified Spec-Driven UI Architecture')}</text>
+    <text x="54" y="25" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="${pal.textPrimary}">${escXml(titleText)}</text>
+    <text x="54" y="41" font-family="Inter,system-ui,sans-serif" font-size="10.5" fill="${pal.textMuted}">${escXml(subtitleText)}</text>
     ${
       params.verificationSummary
         ? `<g transform="translate(${totalW - 18}, 16)">
-            <rect x="-210" y="0" width="210" height="22" rx="11" fill="${pal.emeraldBg}" stroke="${pal.emerald}" stroke-opacity="0.4" stroke-width="1" />
-            <text x="-105" y="14.5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" font-weight="700" fill="${pal.emerald}">${escXml(trunc(params.verificationSummary, 30))}</text>
+            <rect x="${-badgeW}" y="0" width="${badgeW}" height="22" rx="11" fill="${pal.emeraldBg}" stroke="${pal.emerald}" stroke-opacity="0.4" stroke-width="1" />
+            <text x="${-badgeW / 2}" y="14.5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" font-weight="700" fill="${pal.emerald}">${escXml(trunc(params.verificationSummary, 32))}</text>
           </g>`
         : ''
     }
@@ -843,6 +851,7 @@ function renderGraphModeSvg(graph: SpecGraph, opts: DiagramRenderOptions): Diagr
   const downEdges = new Set(isCurrent ? opts.traceDownstreamEdgeIds ?? [] : []);
   const execNodes = new Set(isCurrent ? opts.executionNodeIds ?? [] : []);
   const execEdges = new Set(isCurrent ? opts.executionEdgeIds ?? [] : []);
+  const execStepOrder = isCurrent ? opts.executionStepOrder ?? {} : {};
   const traceActive = isCurrent && (upNodes.size > 0 || downNodes.size > 0);
 
   const layers: string[] = [];
@@ -992,6 +1001,14 @@ function renderGraphModeSvg(graph: SpecGraph, opts: DiagramRenderOptions): Diagr
         <rect x="${node.x + sz.width - 4}" y="${node.y + sz.height - 4}" width="8" height="8" rx="2" fill="${pal.accentFocus}" stroke="${pal.accentFocus}" stroke-width="1.5" />`
         : '';
 
+    // Execution step-order pill (docked cleanly along top edge away from NW/NE resize corners!)
+    const stepNum = execStepOrder[node.id] ?? 0;
+    const execOrderPillSvg = stepNum > 0
+      ? `
+        <rect x="${node.x + 14}" y="${node.y - 11}" width="26" height="17" rx="8.5" fill="${pal.bgNode}" stroke="${pal.amber}" stroke-width="1.5" />
+        <text x="${node.x + 27}" y="${node.y + 0.5}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" font-weight="800" fill="${pal.amber}">#${stepNum}</text>`
+      : '';
+
     layers.push(`
       <g class="svg-node" data-node-id="${escXml(node.id)}"${opAttr}>
         <rect x="${node.x}" y="${node.y}" width="${sz.width}" height="${sz.height}" rx="7" fill="${pal.bgNode}" stroke="${borderStroke}" stroke-width="${borderW}" filter="url(#nodeShadow)" />
@@ -1006,6 +1023,7 @@ function renderGraphModeSvg(graph: SpecGraph, opts: DiagramRenderOptions): Diagr
         ${innerContentSvg}
         ${portSvg.join('')}
         ${handlesSvg}
+        ${execOrderPillSvg}
         ${livePillSvg}
       </g>`);
   }
@@ -1024,8 +1042,8 @@ function renderGraphModeSvg(graph: SpecGraph, opts: DiagramRenderOptions): Diagr
             `<rect x="${target.x - 5}" y="${target.y - 5}" width="${sz.width + 10}" height="${sz.height + 10}" rx="10" fill="none" stroke="${accent}" stroke-width="1.8" stroke-dasharray="5 3" />`
           );
         }
-        ax = target.x - 5;
-        ay = target.y - 5;
+        ax = target.x + 22;
+        ay = target.y - 10;
       }
     }
     if (ax !== undefined && ay !== undefined) {

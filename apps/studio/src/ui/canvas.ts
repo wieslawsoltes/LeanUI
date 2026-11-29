@@ -1537,15 +1537,24 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     card.style.top = `${node.y}px`;
 
     // Compact Reroute Waypoint Node
+    const execBadge = execOrder
+      ? `<span class="node-exec-badge${isDebugActive ? ' current' : ''}" title="Execution path step #${execOrder}">#${execOrder}</span>`
+      : '';
+
     if (node.kind === 'reroute') {
       card.innerHTML = `
+        ${execBadge}
         <span class="port-dot reroute-in" data-port-node="${node.id}" data-port-id="in" data-port-dir="in" title="Reroute input"></span>
         <span class="reroute-core" title="Reroute waypoint (drag to shape wire)"></span>
         <span class="port-dot reroute-out" data-port-node="${node.id}" data-port-id="out" data-port-dir="out" title="Reroute output"></span>
       `;
     } else if (lod === 0) {
       // Macro LOD 0: ultra-lightweight block for 60 FPS overview across hundreds of nodes
+      if (isCustomSized || node.kind === 'app_preview' || node.kind === 'template_preview') {
+        card.style.width = `${effSize.width}px`;
+      }
       card.innerHTML = `
+        ${execBadge}
         <div class="node-header">
           <div class="node-title-wrap">
             <span class="node-kind-badge">${escapeHtml(node.kind)}</span>
@@ -1625,9 +1634,6 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       }
 
       const bpBtn = `<button type="button" class="node-bp-btn${hasBp ? ' set' : ''}" data-toggle-bp="${node.id}" title="${hasBp ? 'Remove breakpoint (F9)' : 'Set debugger breakpoint (F9)'}" aria-label="Toggle breakpoint"></button>`;
-      const execBadge = execOrder
-        ? `<span class="node-exec-badge${isDebugActive ? ' current' : ''}" title="Execution path step #${execOrder}">${execOrder}</span>`
-        : '';
 
       const isLivePreviewCard = node.kind === 'app_preview' || node.kind === 'template_preview';
       if (isLivePreviewCard) {

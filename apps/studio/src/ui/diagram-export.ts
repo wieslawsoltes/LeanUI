@@ -95,6 +95,7 @@ export function buildStudioDiagramOptions(
     traceDownstreamEdgeIds: trace ? [...trace.downstreamEdgeIds] : [],
     executionNodeIds: isCurrent && curEntry ? curEntry.executionSteps.map((s) => s.nodeId) : [],
     executionEdgeIds: isCurrent && curEntry ? curEntry.executionEdgeIds : [],
+    executionStepOrder: isCurrent && curEntry ? curEntry.stepOrderByNode : {},
     timelineFrames: buildTimelineFramesFromState(state),
     solution: state.solution,
     multiViewModuleIds: [...state.multiViewModuleIds]
