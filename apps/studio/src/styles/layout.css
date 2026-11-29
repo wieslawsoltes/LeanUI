@@ -250,13 +250,13 @@
 
 /* Restrained Semantic Utility Variants (Used in Dialogs / Proof Actions / Delete) */
 .btn-primary {
-  background: var(--bg-surface);
-  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--accent-focus) 12%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--accent-focus) 52%, var(--border-strong));
   color: var(--accent-primary-text);
   font-weight: 600;
 }
 .btn-primary:hover:not(:disabled) {
-  background: rgba(37, 99, 235, 0.1);
+  background: color-mix(in srgb, var(--accent-focus) 20%, var(--bg-surface));
   border-color: var(--accent-focus);
 }
 

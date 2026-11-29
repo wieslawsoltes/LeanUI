@@ -11,10 +11,10 @@ Every time you edit a template or its parent screen, LeanUI runs a **two-tier ve
 ```mermaid
 flowchart LR
   subgraph S1["Parent App Canvas (e.g. VerifiedTemplatesStudio)"]
-    RES["resource: VerifiedTokens\n(EN/DE + Light/Dark Tokens)"]
-    STY["style: VerifiedSurface\n(WCAG AAA 15.8:1)"]
-    TPL["control_template: MetricGridTile\n(root: grid 2× + nested ViewNodes)"]
-    TC["templated_control: ChecksGridTile\n(propValues + ContentPresenter children)"]
+    RES["resource: VerifiedTokens<br/>(EN/DE + Light/Dark Tokens)"]
+    STY["style: VerifiedSurface<br/>(WCAG AAA 15.8:1)"]
+    TPL["control_template: MetricGridTile<br/>(root: grid 2× + nested ViewNodes)"]
+    TC["templated_control: ChecksGridTile<br/>(propValues + ContentPresenter children)"]
     RES -->|"res"| TPL
     RES -->|"res"| TC
     TPL -->|"template"| TC
@@ -23,7 +23,7 @@ flowchart LR
   subgraph S2["Drilled-In ControlTemplate Canvas (❖ Scope)"]
     P["tpl_prop: {tpl:label}, {tpl:tag}"]
     R["tpl_resource: {res:surfaceBg}, {res:surfaceFg}"]
-    ROOT["tpl_root: MetricGridTile\n(root: grid 2×, bg/fg/border)"]
+    ROOT["tpl_root: MetricGridTile<br/>(root: grid 2×, bg/fg/border)"]
     STAT["view: stat (AuditStat)"]
     BADGE["view: badge (RootBadge)"]
     R -->|"bg / fg"| ROOT
@@ -33,11 +33,11 @@ flowchart LR
   end
 
   subgraph S3["Tier 1: Instant Static Gate (<15 ms)"]
-    CHK["TPL001 ≥1 part/view\nTPL002 {tpl:...} declared\nTPL003 {res:...} exists\nTPL004 wired template\nTPL005 grid/scroll bounds"]
+    CHK["TPL001 ≥1 part/view<br/>TPL002 {tpl:...} declared<br/>TPL003 {res:...} exists<br/>TPL004 wired template<br/>TPL005 grid/scroll bounds"]
   end
 
   subgraph S4["Tier 2: Real Lean 4 Kernel (λ Prove)"]
-    LEAN["theorem control_templates_valid : by decide\ntheorem styles_wcag_aa : by decide\ntheorem resources_resolved : by decide\ntheorem step_preserves_inv : by omega\ntheorem rule_* (Hoare & View rules)"]
+    LEAN["theorem control_templates_valid : by decide<br/>theorem styles_wcag_aa : by decide<br/>theorem resources_resolved : by decide<br/>theorem step_preserves_inv : by omega<br/>theorem rule_* (Hoare & View rules)"]
   end
 
   TPL -. "Double-click / ❖" .-> S2

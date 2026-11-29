@@ -67,6 +67,9 @@ export function ensureCrossOriginIsolation(): void {
 }
 
 async function fetchNativeLeanStatus(): Promise<{ available: boolean; leanVersion: string | null }> {
+  if (typeof location !== 'undefined' && /\.github\.io$/i.test(location.hostname)) {
+    return { available: false, leanVersion: null };
+  }
   try {
     const res = await fetch('/api/lean-status', { method: 'GET' });
     if (!res.ok) return { available: false, leanVersion: null };

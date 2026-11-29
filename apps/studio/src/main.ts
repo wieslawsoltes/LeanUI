@@ -636,12 +636,14 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
         : 'app';
   }
 
-  // Update incremental cache entry for the active module so Solution Explorer status stays live
+  // Update incremental cache entry for the active module so Solution Explorer & Console status stay live
   if (state.activeModuleId) {
     const found = findModuleInSolution(state.solution, state.activeModuleId);
     if (found) {
       state.solutionCache.set(found.module.id, { version: found.module.version ?? 1, result });
-      state.solutionVerification?.moduleResults.set(found.module.id, result);
+      if (state.solutionVerification) {
+        state.solutionVerification = verifySolution(state.solution, state.solutionCache);
+      }
     }
   }
 
@@ -667,6 +669,7 @@ function verifyEntireSolution(): void {
   syncActiveModuleToSolution(state);
   const res = verifySolution(state.solution, state.solutionCache);
   state.solutionVerification = res;
+  renderVerificationUI(state, callbacks);
   solutionExplorer?.render();
   const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
   if (activeTab?.kind === 'workflow') {
@@ -2695,11 +2698,26 @@ function bootstrap(): void {
     dockManager.focusPanel('console');
   });
 
+  // Track whether the user's most recent pointer interaction was inside the Graph Canvas
+  // so pressing Backspace/Delete while interacting with Preview, Timeline, Inspector, or Sidebars
+  // NEVER accidentally deletes a selected graph node.
+  let lastInteractionInCanvas = false;
+  window.addEventListener(
+    'pointerdown',
+    (ev) => {
+      const t = ev.target as HTMLElement | null;
+      lastInteractionInCanvas = Boolean(t?.closest('#canvasViewport'));
+    },
+    true
+  );
+
   // Keyboard shortcuts (Command Palette ⌘K / ⌘P, Undo/Redo, Multi-select, Clipboard, Group, Delete)
   document.addEventListener('keydown', (e) => {
     const anyModalOpen = Boolean(document.querySelector('dialog[open]'));
-    const tag = (document.activeElement?.tagName || '').toLowerCase();
-    const inFormField = ['input', 'textarea', 'select'].includes(tag);
+    const activeEl = document.activeElement as HTMLElement | null;
+    const tag = (activeEl?.tagName || '').toLowerCase();
+    const inFormField =
+      ['input', 'textarea', 'select'].includes(tag) || Boolean(activeEl?.isContentEditable);
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
 
@@ -2717,6 +2735,11 @@ function bootstrap(): void {
     }
     if (anyModalOpen || inFormField) return;
 
+    const canvasFocused =
+      state.centerStageMode === 'graph' &&
+      lastInteractionInCanvas &&
+      (!activeEl || activeEl === document.body || Boolean(activeEl.closest('#canvasViewport')));
+
     if (mod && key === 'z') {
       e.preventDefault();
       if (e.shiftKey) redo();
@@ -2728,33 +2751,33 @@ function bootstrap(): void {
       redo();
       return;
     }
-    if (mod && key === 'a') {
+    if (mod && key === 'a' && canvasFocused) {
       e.preventDefault();
       setSelection(state.nodes.map((n) => n.id));
       showToast(`Selected all ${state.nodes.length} nodes`);
       return;
     }
-    if (mod && key === 'c' && state.selectedNodeIds.size > 0) {
+    if (mod && key === 'c' && canvasFocused && state.selectedNodeIds.size > 0) {
       e.preventDefault();
       copySelection();
       return;
     }
-    if (mod && key === 'x' && state.selectedNodeIds.size > 0) {
+    if (mod && key === 'x' && canvasFocused && state.selectedNodeIds.size > 0) {
       e.preventDefault();
       cutSelection();
       return;
     }
-    if (mod && key === 'v' && state.clipboard) {
+    if (mod && key === 'v' && canvasFocused && state.clipboard) {
       e.preventDefault();
       pasteClipboard();
       return;
     }
-    if (mod && key === 'd' && state.selectedNodeIds.size > 0) {
+    if (mod && key === 'd' && canvasFocused && state.selectedNodeIds.size > 0) {
       e.preventDefault();
       duplicateSelection();
       return;
     }
-    if (mod && key === 'g' && state.selectedNodeIds.size > 0) {
+    if (mod && key === 'g' && canvasFocused && state.selectedNodeIds.size > 0) {
       e.preventDefault();
       groupSelection();
       return;
@@ -2763,19 +2786,19 @@ function bootstrap(): void {
     if (e.key === 'Escape') {
       if (state.wiring) cancelWiring(state, callbacks);
       else if (state.selectedNodeIds.size > 0) setSelection([]);
-    } else if ((e.key === 'f' || e.key === 'F') && !mod && !e.altKey) {
+    } else if ((e.key === 'f' || e.key === 'F') && !mod && !e.altKey && canvasFocused) {
       e.preventDefault();
       fitGraphToView(state, callbacks.renderEdges, callbacks, {
         selectedOnly: state.selectedNodeIds.size > 0
       });
-    } else if (e.key === '0' && !mod && !e.altKey) {
+    } else if (e.key === '0' && !mod && !e.altKey && canvasFocused) {
       e.preventDefault();
       state.zoom = 1;
       state.panX = 40;
       state.panY = 40;
       applyCanvasTransform(state, callbacks);
       showToast('Reset canvas view to origin (0, 0) at 100%');
-    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && canvasFocused) {
       if (e.altKey && state.selectedNodeIds.size === 1) {
         e.preventDefault();
         const primary = getPrimarySelectedNodeId(state);

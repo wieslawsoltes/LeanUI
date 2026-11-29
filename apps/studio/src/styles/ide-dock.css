@@ -239,7 +239,7 @@
   color: var(--text-primary);
   font-weight: 600;
   border-bottom-color: var(--accent-focus);
-  background: transparent;
+  background: var(--bg-900);
 }
 
 .dock-tab.split-active {

@@ -2959,6 +2959,11 @@ export function initMcpPanel(
   const probeBackends = async () => {
     let mcpOk = false;
     let toolCount = 54;
+    if (typeof location !== 'undefined' && /\.github\.io$/i.test(location.hostname)) {
+      mcpCountBadge.textContent = String(toolCount);
+      acpStatTools.textContent = `${toolCount} MCP`;
+      return;
+    }
     try {
       const [mcpRes, agentRes] = await Promise.all([fetch('/mcp/info'), fetch('/agent/info')]);
       if (mcpRes.ok) {

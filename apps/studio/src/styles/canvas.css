@@ -288,7 +288,7 @@
 
 .edge-path {
   fill: none;
-  stroke-width: 2px;
+  stroke-width: 2.2px;
   pointer-events: none;
   transition: stroke-width 0.12s ease, opacity 0.12s ease;
 }
@@ -338,7 +338,7 @@
   flex-direction: column;
   background: var(--bg-node);
   border: 1px solid var(--border-strong);
-  border-left: 3px solid var(--node-accent);
+  border-left: 3.5px solid var(--node-accent);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   pointer-events: auto;
@@ -385,7 +385,7 @@
 
 .node-header {
   padding: 6px 9px;
-  background: transparent;
+  background: color-mix(in srgb, var(--node-accent) 9%, var(--bg-node));
   border-bottom: 1px solid var(--border);
   border-radius: 0 6px 0 0;
   display: flex;
@@ -483,9 +483,10 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
+  font-size: 10.5px;
   font-family: var(--font-mono);
-  color: var(--text-secondary);
+  font-weight: 500;
+  color: var(--text-primary);
   position: relative;
 }
 
@@ -694,7 +695,7 @@
   border-color: #d97706;
   box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.28), var(--shadow-card);
 }
-.graph-node.trace-dimmed { opacity: 0.34; }
+.graph-node.trace-dimmed { opacity: 0.62; }
 
 .edge-group.trace-up .edge-path {
   stroke: #0284c7;
@@ -708,7 +709,7 @@
   stroke-dasharray: 7 4;
   animation: dashFlow 0.85s linear infinite;
 }
-.edge-group.trace-dimmed .edge-path { opacity: 0.14; }
+.edge-group.trace-dimmed .edge-path { opacity: 0.28; }
 
 /* Canvas HUD Controls (Quiet Neutral Matte Pills) */
 .canvas-hud-top {
@@ -801,8 +802,8 @@
 }
 
 .hud-btn.active {
-  background: var(--bg-750);
-  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent-focus) 15%, var(--bg-surface));
+  color: var(--accent-primary-text);
   font-weight: 600;
 }
 

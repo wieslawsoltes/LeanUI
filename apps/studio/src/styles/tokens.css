@@ -7,41 +7,41 @@
   /* MANDATORY: Keep base color-scheme as `light dark` so OS preference works without JS */
   color-scheme: light dark;
 
-  /* === LIGHT THEME: Architectural Drafting Paper / Brushed Aluminum === */
-  --bg-950-light: #e8eaee;
-  --bg-900-light: #f6f7f9;
-  --bg-850-light: #eef0f3;
-  --bg-800-light: #e4e6eb;
-  --bg-750-light: #d6d9e0;
+  /* === LIGHT THEME: Crisp Architectural Slate & Elevated Paper (Clear 4-Tier Hierarchy) === */
+  --bg-950-light: #d6dde8;
+  --bg-900-light: #f1f4f9;
+  --bg-850-light: #e5ebf3;
+  --bg-800-light: #d8e0ec;
+  --bg-750-light: #c8d3e3;
   --bg-surface-light: #ffffff;
-  --bg-topbar-start-light: #f3f4f6;
-  --bg-topbar-end-light: #f3f4f6;
-  --bg-header-light: #eff0f3;
-  --bg-docbar-light: #e7e9ed;
-  --bg-canvas-light: #f3f4f6;
-  --canvas-dot-light: rgba(24, 24, 27, 0.13);
+  --bg-topbar-start-light: #e8edf5;
+  --bg-topbar-end-light: #e2e8f2;
+  --bg-header-light: #e3e8f1;
+  --bg-docbar-light: #dce3ee;
+  --bg-canvas-light: #e5eaf3;
+  --canvas-dot-light: rgba(15, 23, 42, 0.21);
   --bg-node-light: #ffffff;
-  --bg-node-code-light: #f3f4f6;
-  --bg-code-light: #fafafa;
-  --bg-float-light: rgba(249, 250, 251, 0.98);
-  --bg-hud-light: rgba(255, 255, 255, 0.94);
-  --bg-preview-stage-light: #e9ebef;
-  --bg-monitor-light: #f6f7f9;
-  --bg-toast-light: #18181b;
-  --bg-hover-subtle-light: rgba(0, 0, 0, 0.045);
+  --bg-node-code-light: #f1f5f9;
+  --bg-code-light: #f8fafc;
+  --bg-float-light: rgba(255, 255, 255, 0.98);
+  --bg-hud-light: rgba(255, 255, 255, 0.96);
+  --bg-preview-stage-light: #dfe5f0;
+  --bg-monitor-light: #f1f4f9;
+  --bg-toast-light: #0f172a;
+  --bg-hover-subtle-light: rgba(15, 23, 42, 0.06);
 
-  --border-light: #dadce2;
-  --border-strong-light: #c3c6cf;
+  --border-light: #c2cbd9;
+  --border-strong-light: #96a4ba;
 
-  --text-primary-light: #141518;
-  --text-secondary-light: #4e525d;
-  --text-muted-light: #7c818d;
-  --text-code-light: #1f2328;
-  --text-title-input-light: #141518;
+  --text-primary-light: #0f172a;
+  --text-secondary-light: #334155;
+  --text-muted-light: #526176;
+  --text-code-light: #1e293b;
+  --text-title-input-light: #0f172a;
   --text-inverse-light: #ffffff;
 
-  --scrollbar-thumb-light: #a1a6b2;
-  --scrollbar-track-light: #ebedf0;
+  --scrollbar-thumb-light: #94a3b8;
+  --scrollbar-track-light: #e2e8f0;
 
   /* Disciplined Light Semantic Text Signals */
   --accent-primary-text-light: #1d4ed8;
@@ -61,61 +61,61 @@
   --tok-type-light: #0369a1;
   --tok-str-light: #15803d;
   --tok-num-light: #c2410c;
-  --tok-cm-light: #7c818d;
+  --tok-cm-light: #64748b;
   --tok-fn-light: #1d4ed8;
   --tok-op-light: #be185d;
   --tok-tag-light: #0f766e;
   --tok-attr-light: #b45309;
 
-  --shadow-card-light: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 12px -4px rgba(0, 0, 0, 0.08);
-  --shadow-float-light: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);
-  --minimap-bg-light: #f3f4f6;
-  --minimap-sel-light: #141518;
+  --shadow-card-light: 0 1px 3px rgba(15, 23, 42, 0.09), 0 6px 16px -4px rgba(15, 23, 42, 0.13);
+  --shadow-float-light: 0 14px 36px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
+  --minimap-bg-light: #eef2f7;
+  --minimap-sel-light: #0f172a;
 
-  /* === DARK THEME: Obsidian / Industrial Graphite (Zero Blue Cast) === */
-  --bg-950-dark: #0e0f11;
-  --bg-900-dark: #151619;
-  --bg-850-dark: #1b1d21;
-  --bg-800-dark: #23252a;
-  --bg-750-dark: #2d3037;
-  --bg-surface-dark: #1c1e23;
-  --bg-topbar-start-dark: #131417;
-  --bg-topbar-end-dark: #131417;
-  --bg-header-dark: #121316;
-  --bg-docbar-dark: #0f1013;
-  --bg-canvas-dark: #101114;
-  --canvas-dot-dark: rgba(255, 255, 255, 0.085);
-  --bg-node-dark: #1b1d22;
-  --bg-node-code-dark: #121317;
-  --bg-code-dark: #111215;
-  --bg-float-dark: rgba(22, 23, 27, 0.98);
-  --bg-hud-dark: rgba(23, 24, 28, 0.94);
-  --bg-preview-stage-dark: #0f1013;
-  --bg-monitor-dark: #151619;
-  --bg-toast-dark: #272930;
-  --bg-hover-subtle-dark: rgba(255, 255, 255, 0.05);
+  /* === DARK THEME: Rich Deep Slate-Graphite (High Legibility & Clear Elevation) === */
+  --bg-950-dark: #090c12;
+  --bg-900-dark: #131924;
+  --bg-850-dark: #1a2232;
+  --bg-800-dark: #222c40;
+  --bg-750-dark: #2c3852;
+  --bg-surface-dark: #1c2435;
+  --bg-topbar-start-dark: #101622;
+  --bg-topbar-end-dark: #0d121d;
+  --bg-header-dark: #101622;
+  --bg-docbar-dark: #0d121c;
+  --bg-canvas-dark: #0b0f17;
+  --canvas-dot-dark: rgba(148, 163, 184, 0.16);
+  --bg-node-dark: #1a2232;
+  --bg-node-code-dark: #101623;
+  --bg-code-dark: #0e1420;
+  --bg-float-dark: rgba(20, 27, 40, 0.98);
+  --bg-hud-dark: rgba(20, 27, 40, 0.96);
+  --bg-preview-stage-dark: #0d121c;
+  --bg-monitor-dark: #131924;
+  --bg-toast-dark: #263248;
+  --bg-hover-subtle-dark: rgba(148, 163, 184, 0.09);
 
-  --border-dark: #25272d;
-  --border-strong-dark: #353841;
+  --border-dark: #273247;
+  --border-strong-dark: #3b4b69;
 
-  --text-primary-dark: #eceef2;
-  --text-secondary-dark: #9a9fa9;
-  --text-muted-dark: #6b707b;
-  --text-code-dark: #dfe2e8;
-  --text-title-input-dark: #eceef2;
-  --text-inverse-dark: #111215;
+  --text-primary-dark: #f1f5f9;
+  --text-secondary-dark: #c0cadb;
+  --text-muted-dark: #8898b2;
+  --text-code-dark: #e2e8f0;
+  --text-title-input-dark: #f1f5f9;
+  --text-inverse-dark: #0f172a;
 
-  --scrollbar-thumb-dark: #454954;
-  --scrollbar-track-dark: #151619;
+  --scrollbar-thumb-dark: #475569;
+  --scrollbar-track-dark: #131924;
 
   /* Disciplined Dark Semantic Text Signals */
-  --accent-primary-text-dark: #7aa7ff;
+  --accent-primary-text-dark: #7db4ff;
   --accent-emerald-text-dark: #34d399;
   --accent-cyan-text-dark: #5eead4;
   --accent-danger-text-dark: #f87171;
   --accent-warn-text-dark: #fbbf24;
   --accent-view-text-dark: #5eead4;
-  --accent-focus-dark: #5890ff;
+  --accent-focus-dark: #60a5fa;
 
   --diag-err-fg-dark: #fecaca;
   --diag-warn-fg-dark: #fde68a;
@@ -126,16 +126,16 @@
   --tok-type-dark: #67e8f9;
   --tok-str-dark: #6ee7b7;
   --tok-num-dark: #fdba74;
-  --tok-cm-dark: #6b707b;
-  --tok-fn-dark: #7aa7ff;
+  --tok-cm-dark: #8898b2;
+  --tok-fn-dark: #7db4ff;
   --tok-op-dark: #f472b6;
   --tok-tag-dark: #5eead4;
   --tok-attr-dark: #fcd34d;
 
-  --shadow-card-dark: 0 2px 6px rgba(0, 0, 0, 0.36), 0 8px 20px -6px rgba(0, 0, 0, 0.45);
-  --shadow-float-dark: 0 20px 52px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04);
-  --minimap-bg-dark: #101114;
-  --minimap-sel-dark: #eceef2;
+  --shadow-card-dark: 0 2px 6px rgba(0, 0, 0, 0.44), 0 10px 24px -6px rgba(0, 0, 0, 0.56);
+  --shadow-float-dark: 0 20px 52px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(148, 163, 184, 0.08);
+  --minimap-bg-dark: #0d121c;
+  --minimap-sel-dark: #f1f5f9;
 
   /* Default (Light fallback for browsers without light-dark()) */
   --bg-950: var(--bg-950-light);

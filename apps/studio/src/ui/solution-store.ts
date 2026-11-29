@@ -7,9 +7,9 @@ import {
 } from '@leanui/core';
 import { downloadFile, showToast } from './dom.js';
 
-const INDEX_KEY = 'leanui_saved_solutions_v2';
-const ACTIVE_ID_KEY = 'leanui_active_solution_id_v2';
-const DATA_PREFIX = 'leanui_solution_v2:';
+const INDEX_KEY = 'leanui_saved_solutions_v3';
+const ACTIVE_ID_KEY = 'leanui_active_solution_id_v3';
+const DATA_PREFIX = 'leanui_solution_v3:';
 const MAX_LOCAL_BYTES = 2_200_000;
 
 export interface SavedSolutionEntry {

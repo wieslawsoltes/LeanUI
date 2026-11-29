@@ -174,6 +174,7 @@ function renderMarkdown(md) {
   const html = [];
   const headings = [];
   const usedSlugs = new Map();
+  let hasMermaid = false;
 
   const nextSlug = (rawText) => {
     const base = slugify(rawText) || 'section';
@@ -201,9 +202,17 @@ function renderMarkdown(md) {
         i++;
       }
       i++;
-      html.push(
-        `<div class="code-wrap"><div class="code-bar"><span class="code-lang">${escapeHtml(lang)}</span><button type="button" class="copy-code-btn">Copy</button></div><pre><code class="lang-${escapeHtml(lang)}">${escapeHtml(codeLines.join('\n'))}</code></pre></div>`
-      );
+      const rawCode = codeLines.join('\n');
+      if (lang.toLowerCase() === 'mermaid') {
+        hasMermaid = true;
+        html.push(
+          `<div class="mermaid-wrap"><div class="mermaid-bar"><span class="mermaid-lang">Mermaid Diagram</span><button type="button" class="copy-code-btn" data-copy-mermaid>Copy Source</button></div><div class="mermaid-stage" data-mermaid-src="${escapeHtml(rawCode)}"><pre class="mermaid">${escapeHtml(rawCode)}</pre></div></div>`
+        );
+      } else {
+        html.push(
+          `<div class="code-wrap"><div class="code-bar"><span class="code-lang">${escapeHtml(lang)}</span><button type="button" class="copy-code-btn">Copy</button></div><pre><code class="lang-${escapeHtml(lang)}">${escapeHtml(rawCode)}</code></pre></div>`
+        );
+      }
       continue;
     }
 
@@ -238,8 +247,9 @@ function renderMarkdown(md) {
         qLines.push(lines[i].replace(/^\s*>\s?/, ''));
         i++;
       }
-      const inner = renderMarkdown(qLines.join('\n')).html;
-      html.push(`<blockquote class="doc-callout">${inner}</blockquote>`);
+      const innerRes = renderMarkdown(qLines.join('\n'));
+      if (innerRes.hasMermaid) hasMermaid = true;
+      html.push(`<blockquote class="doc-callout">${innerRes.html}</blockquote>`);
       continue;
     }
 
@@ -331,7 +341,7 @@ function renderMarkdown(md) {
     html.push(`<p>${renderInline(pLines.join(' '))}</p>`);
   }
 
-  return { html: html.join('\n'), headings };
+  return { html: html.join('\n'), headings, hasMermaid };
 }
 
 const HOME_QUICKSTART_CARDS = `
@@ -500,6 +510,15 @@ h1:hover .h-anchor, h2:hover .h-anchor, h3:hover .h-anchor, h4:hover .h-anchor {
 .code-wrap pre { margin: 0; padding: 14px 16px; overflow-x: auto; font-size: 13px; line-height: 1.55; color: var(--code-fg); }
 .code-wrap pre code { background: transparent; color: inherit; padding: 0; font-size: inherit; }
 
+.mermaid-wrap { margin: 18px 0 24px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-strong); background: var(--surface); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06); }
+.mermaid-bar { display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; background: var(--bg-subtle); border-bottom: 1px solid var(--border); }
+.mermaid-lang { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.mermaid-wrap .copy-code-btn { border-color: var(--border-strong); color: var(--text-2); }
+.mermaid-wrap .copy-code-btn:hover { background: var(--surface-alt); color: var(--text); }
+.mermaid-stage { padding: 18px 14px; overflow-x: auto; display: flex; justify-content: center; align-items: center; min-height: 120px; }
+.mermaid-stage svg { max-width: 100%; height: auto !important; display: block; }
+.mermaid-stage pre.mermaid { margin: 0; font-size: 12px; color: var(--text-2); white-space: pre-wrap; }
+
 .doc-callout { margin: 18px 0; padding: 14px 18px; border-left: 3.5px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--accent-soft); }
 .doc-callout p:last-child, .doc-callout ul:last-child { margin-bottom: 0; }
 
@@ -558,6 +577,7 @@ export function buildDocsSite(outDirArg) {
         title: h1.replace(/^\d+\s*·\s*/, ''),
         html: rendered.html,
         headings: rendered.headings,
+        hasMermaid: rendered.hasMermaid,
         searchText: raw.replace(/```[\s\S]*?```/g, ' ').replace(/[#*`|>]/g, ' ').replace(/\s+/g, ' ').slice(0, 4000)
       });
     }
@@ -686,16 +706,21 @@ export function buildDocsSite(outDirArg) {
         var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
         root.setAttribute('data-theme', next);
         try { localStorage.setItem('color-scheme', next); } catch(e) {}
+        window.dispatchEvent(new CustomEvent('leanui-docs-theme-change', { detail: next }));
       });
       document.getElementById('menuBtn')?.addEventListener('click', function(){
         document.getElementById('sidebar')?.classList.toggle('open');
       });
       document.querySelectorAll('.copy-code-btn').forEach(function(btn){
         btn.addEventListener('click', function(){
-          var code = btn.closest('.code-wrap')?.querySelector('pre code')?.textContent || '';
+          var isMmd = btn.hasAttribute('data-copy-mermaid');
+          var code = isMmd
+            ? (btn.closest('.mermaid-wrap')?.querySelector('.mermaid-stage')?.getAttribute('data-mermaid-src') || '')
+            : (btn.closest('.code-wrap')?.querySelector('pre code')?.textContent || '');
           navigator.clipboard?.writeText(code).then(function(){
+            var prevLabel = btn.textContent;
             btn.textContent = 'Copied!';
-            setTimeout(function(){ btn.textContent = 'Copy'; }, 1400);
+            setTimeout(function(){ btn.textContent = prevLabel; }, 1400);
           });
         });
       });
@@ -727,7 +752,38 @@ export function buildDocsSite(outDirArg) {
         });
       });
     })();
-  </script>
+  </script>${
+    page.hasMermaid
+      ? `
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    let renderSeq = 0;
+    async function renderMermaidDiagrams() {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'loose',
+        theme: dark ? 'dark' : 'default',
+        flowchart: { htmlLabels: true, curve: 'basis', useMaxWidth: true }
+      });
+      const stages = document.querySelectorAll('.mermaid-stage[data-mermaid-src]');
+      for (const stage of stages) {
+        const src = stage.getAttribute('data-mermaid-src') || '';
+        if (!src.trim()) continue;
+        try {
+          const id = 'leanui_mmd_' + (++renderSeq);
+          const { svg } = await mermaid.render(id, src);
+          stage.innerHTML = svg;
+        } catch (err) {
+          console.warn('Mermaid render fallback:', err);
+        }
+      }
+    }
+    renderMermaidDiagrams();
+    window.addEventListener('leanui-docs-theme-change', () => { renderMermaidDiagrams(); });
+  </script>`
+      : ''
+  }
 </body>
 </html>`;
 
