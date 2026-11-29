@@ -77,21 +77,24 @@ npm run codegen:lean
 
 ## Documentation
 
-Browse the interactive [Hosted Documentation Portal](https://wieslawsoltes.github.io/LeanUI/docs/) (searchable, Light/Dark synced) or read the Markdown guides directly in [`docs/`](./docs/README.md):
+Browse the interactive [Hosted Documentation Portal](https://wieslawsoltes.github.io/LeanUI/docs/) (searchable, grouped by learning stage, Light/Dark synced) or read the Markdown guides in [`docs/`](./docs/README.md):
 
-| Chapter | Guide | Summary |
-| :---: | :--- | :--- |
-| **Index** | [`docs/README.md`](./docs/README.md) | Table of contents & role-based reading paths |
-| **01** | [Getting Started](./docs/01-getting-started.md) | Installation, Studio workspace tour, 13 verified presets & GitHub Pages WASM |
-| **02** | [Graph Editor & All 69 Node Kinds](./docs/02-graph-editor-and-nodes.md) | Complete node reference, Visual Logic & Tactic Proof Editor (`ƒ`), smart wiring & auto-layouts |
-| **03** | [Formal Verification & Lean 4 Proofs](./docs/03-formal-verification-and-proofs.md) | Static + WASM/Native Lean 4 proving, 14 built-in theorems, custom Lean nodes & Proof Visualizer |
-| **04** | [Multi-View, App Flow, Stages & Prototype](./docs/04-multi-view-stages-and-prototype.md) | Macro App Flow (`⬡ Flow`), Multi-View Board (`⊞ Multi`), Prototype Runner (`▶ Proto`) & 1k+ module Solutions |
-| **05** | [Debugger, Timeline & Live UI Inspector](./docs/05-debugger-timeline-and-ui-inspector.md) | Time-travel debugging, conditional breakpoints, execution traces, Source Maps & UI element picker |
-| **06** | [Docking IDE, Themes & Shortcuts](./docs/06-docking-ide-and-themes.md) | 12 dockable panels, pointer docking compass, Light/Dark/AAA themes, density & keyboard shortcuts |
-| **07** | [CodeGen, CLI, 54-Tool MCP, GenUI & ACP v2](./docs/07-codegen-cli-and-mcp.md) | Multi-target codegen, CLI, all 54 MCP tools, 16 GenUI widgets & ACP Latest (v2) server/client |
-| **08** | [Control Templates & Visual Verification](./docs/08-control-templates-and-visual-verification.md) | Multi-root Control Templates, `TPL001`–`TPL005`, Lean 4 `control_templates_valid` & showcase walkthroughs |
-| **09** | [Architecture & Agentic Engineering Guidelines](./docs/09-architecture-and-agent-guidelines.md) | Multi-project layering, ViewModel/View hygiene, Lean 4 proof practices & fast macro MCP workflows |
-| **10** | [Live Preview Nodes, CAD Explode & 3D Orbit](./docs/10-live-preview-nodes-cad-explode-and-3d-orbit.md) | Inline `app_preview`/`template_preview` nodes, 4-plane CAD Explode, 3D Orbit Timeline, ViewCube & `3DFORBIT` |
+| Track | Guide | What You'll Learn |
+| :--- | :--- | :--- |
+| **Start Here** | [Overview & Feature Map](./docs/README.md) | Big-picture map of every feature and how everything connects |
+| **Start Here** | [Quick Start & Studio Tour](./docs/01-getting-started.md) | Open in browser or locally in 2 minutes + all 13 verified presets |
+| **Step-by-Step** | [Build Your First Verified App](./docs/guide-build-first-app.md) | 5-minute walkthrough: State, Actions, Lean 4 `λ Prove`, UI, 3D & Export |
+| **Step-by-Step** | [Connect Real Data & Tables](./docs/guide-data-and-queries.md) | Wire REST/HN APIs, Firebase realtime sync, MS Access/SQL FKs & CSV files |
+| **Step-by-Step** | [Control Templates & Design](./docs/08-control-templates-and-visual-verification.md) | Multi-root Control Templates, Light/Dark/i18n dictionaries & WCAG proofs |
+| **Step-by-Step** | [Multi-Screen Apps & Prototypes](./docs/04-multi-view-stages-and-prototype.md) | Macro App Flow (`⬡ Flow`), Multi-View (`⊞ Multi`) & Prototype Runner (`▶ Proto`) |
+| **Step-by-Step** | [3D CAD Explode & 3D Orbit](./docs/10-live-preview-nodes-cad-explode-and-3d-orbit.md) | Inline preview nodes, 4-plane CAD Explode, 3D Orbit Timeline, ViewCube & `3DFORBIT` |
+| **Step-by-Step** | [Debug & Time-Travel Timeline](./docs/05-debugger-timeline-and-ui-inspector.md) | Recording traces, scrubbing/forking time, conditional breakpoints & test export |
+| **Advanced** | [Formal Verification & Lean 4](./docs/03-formal-verification-and-proofs.md) | WASM vs Native Lake, 14 built-in theorems, custom Lean 4 nodes & Proof Visualizer |
+| **Advanced** | [AI Agents, GenUI & ACP v2](./docs/guide-agents-and-genui.md) | Studio AI chat, `/` commands, `@` mentions, 16 GenUI widgets & ACP v2 sessions |
+| **Advanced** | [Docking Workspace & Themes](./docs/06-docking-ide-and-themes.md) | 12 dockable panels, Light/Dark/AAA themes, density presets & shortcuts |
+| **Reference** | [Node Catalog (69 Kinds)](./docs/02-graph-editor-and-nodes.md) | Port-by-port reference for every node kind, Visual Logic Editor (`ƒ`) & layouts |
+| **Reference** | [CodeGen, CLI, MCP & ACP v2](./docs/07-codegen-cli-and-mcp.md) | All 54 MCP tools, CLI flags, code targets & external IDE/ACP configs |
+| **Architecture** | [Architecture & Guidelines](./docs/09-architecture-and-agent-guidelines.md) | Multi-project Solution layering, graph hygiene & agentic engineering rules |
 
 ---
 
