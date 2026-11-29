@@ -24,7 +24,10 @@ import {
   generateReactTsx,
   generateSolutionLakefile,
   generateSolutionLeanIndex,
-  generateStandaloneHtml
+  generateStandaloneHtml,
+  renderDiagramSvg,
+  type DiagramExportMode,
+  type DiagramTheme
 } from '@leanui/codegen';
 import { verifyGraph, verifySolution } from '@leanui/verifier';
 
@@ -41,6 +44,10 @@ interface CliOptions {
   leanDir?: string;
   htmlDir?: string;
   tsxDir?: string;
+  svgDir?: string;
+  svgMode: DiagramExportMode;
+  svgTheme: DiagramTheme;
+  svgAnnotate: boolean;
   leanProjectDir: string;
   checkOnly: boolean;
   verifyLean: boolean;
@@ -52,6 +59,9 @@ function parseArgs(argv: string[]): CliOptions {
   const opts: CliOptions = {
     all: false,
     defaultSolution: false,
+    svgMode: 'graph',
+    svgTheme: 'light',
+    svgAnnotate: false,
     leanProjectDir: 'lean',
     checkOnly: false,
     verifyLean: false,
@@ -76,6 +86,10 @@ function parseArgs(argv: string[]): CliOptions {
     else if (arg === '--lean-dir' && argv[i + 1]) opts.leanDir = argv[++i];
     else if (arg === '--html-dir' && argv[i + 1]) opts.htmlDir = argv[++i];
     else if (arg === '--tsx-dir' && argv[i + 1]) opts.tsxDir = argv[++i];
+    else if (arg === '--svg-dir' && argv[i + 1]) opts.svgDir = argv[++i];
+    else if (arg === '--svg-mode' && argv[i + 1]) opts.svgMode = argv[++i] as DiagramExportMode;
+    else if (arg === '--theme' && argv[i + 1]) opts.svgTheme = argv[++i] === 'dark' ? 'dark' : 'light';
+    else if (arg === '--annotate') opts.svgAnnotate = true;
     else if (arg === '--lean-project' && argv[i + 1]) opts.leanProjectDir = argv[++i];
     else if (arg === '--format' && argv[i + 1]) {
       const fmt = argv[++i];
@@ -179,6 +193,19 @@ function processGraph(
       writeFileSync(tsxPath, generateReactTsx(graph), 'utf8');
       emittedFiles.push(tsxPath);
       if (opts.format === 'text') console.log(`  → Wrote ${tsxPath}`);
+    }
+    if (opts.svgDir) {
+      const dir = resolve(opts.svgDir);
+      mkdirSync(dir, { recursive: true });
+      const svgPath = resolve(dir, `${name}-${opts.svgMode}.svg`);
+      const rendered = renderDiagramSvg(graph, {
+        mode: opts.svgMode,
+        theme: opts.svgTheme,
+        autoAnnotate: opts.svgAnnotate
+      });
+      writeFileSync(svgPath, rendered.svg, 'utf8');
+      emittedFiles.push(svgPath);
+      if (opts.format === 'text') console.log(`  → Wrote ${svgPath} (${rendered.width}×${rendered.height})`);
     }
   }
 

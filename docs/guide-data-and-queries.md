@@ -15,6 +15,8 @@ Add a **`Data Source` (`datasource`)** node to your graph and pick any of the **
 | **Relational Tables** | `ms_access`, `sql_db` | Local relational databases with Autonumber primary keys, verified Foreign Keys, lookup dropdown Auto-Forms, and SQL `JOIN`s. |
 | **Local Files** | `local_file` | Letting users upload/import and export `.csv`, `.tsv`, `.json`, or `.ndjson` files right in the browser. |
 
+<!-- diagram: guide-data-queries-crm | Live Annotated AccessOrderDatabase Graph — Relational Tables, Foreign Key Verification & JOIN Query Pipeline -->
+
 ---
 
 ## Walkthrough 1: Connect a Live REST / Hacker News API

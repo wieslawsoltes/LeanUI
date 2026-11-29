@@ -393,6 +393,7 @@ export function initSearchDialog(
     { id: 'cmd_reset_sizes', label: 'Reset All Node Sizes to Hug Content', extra: 'Sizing', run: () => callbacks.resetNodeSizes(false) },
     { id: 'cmd_autofit_groups', label: 'Auto-Fit All Group Frames', extra: 'Sizing', run: () => callbacks.autoFitGroups() },
     { id: 'cmd_toggle_autosize_layout', label: 'Toggle Auto-Size Nodes on Auto-Layout', extra: 'Sizing', run: () => callbacks.toggleAutoSizeOnLayout() },
+    { id: 'cmd_export_diagram', label: 'Export Visual Diagram (SVG / PNG / Multi-Page PDF)…', extra: 'Export', run: () => callbacks.openDiagramExport() },
     { id: 'cmd_lay_ide', label: 'Dock Layout: IDE Default', extra: 'Layout Preset', run: () => dockManager.applyPreset('ide' as DockPresetKey) },
     { id: 'cmd_lay_graph', label: 'Dock Layout: Graph Focus (Max Canvas)', extra: 'Layout Preset', run: () => dockManager.applyPreset('graph' as DockPresetKey) },
     { id: 'cmd_lay_design', label: 'Dock Layout: Design & Preview', extra: 'Layout Preset', run: () => dockManager.applyPreset('design' as DockPresetKey) },

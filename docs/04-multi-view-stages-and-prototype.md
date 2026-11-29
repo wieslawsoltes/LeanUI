@@ -8,6 +8,8 @@ LeanUI is engineered for large-scale applications with **1,000+ Views and ViewMo
 
 Switch to **`⬡ Flow`** to edit your **entire multi-view, multi-ViewModel application as an interactive infinite-canvas node graph**:
 
+<!-- diagram: guide-multi-screen-appflow | Live Macro App Flow Architecture — 14-Module Enterprise Solution with Cross-Module Workflow Links -->
+
 - **Views & ViewModels as First-Class Macro Nodes**:
   - **View / Screen / Workflow Nodes** display a project color stripe, entry screen badge (`★ Entry`), live state summary pills, verification status, quick jump buttons (`◈` Micro Graph, `▶` Prototype, `⊞` Multi-View), left input ports (`▸ Route In`, `⇢ VM / Data In`, `⇄ State Sync`, `⚡ Event In`), and right output ports (`⚡ Action`, `⇄ State`, `⇢ Export`).
   - **ViewModel / Proof / Data Nodes** feature a distinct violet/emerald data-hub visual style showing live evaluated state key-value chips, live invariant health (`✓ N/N inv`), and inline clickable **`⚡ Action`** dispatch buttons.

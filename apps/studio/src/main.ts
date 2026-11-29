@@ -91,6 +91,7 @@ import {
 import { highlightAndScrollCodeLine, renderCodePanels, syncCodeHighlights } from './ui/code-panels.js';
 import { renderVerificationUI } from './ui/console.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
+import { openDiagramExportDialog } from './ui/diagram-export.js';
 import { DockManager, type DockPanelId, type DockPresetKey } from './ui/dock-manager.js';
 import { bindCopyCommands, downloadFile, getRequiredEl, showToast } from './ui/dom.js';
 import {
@@ -167,6 +168,7 @@ const callbacks: StudioCallbacks = {
   matchSelectionSizes,
   autoFitGroups: autoFitGroupsAction,
   toggleAutoSizeOnLayout,
+  openDiagramExport: () => openDiagramExportDialog(state),
   openLogicEditor: (nodeId) => logicEditor.open(state, callbacks, nodeId),
   openTemplateEditor: (nodeId) => enterControlTemplate(nodeId),
   enterTemplateEditMode,
@@ -1914,6 +1916,7 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
   items.push(`<button type="button" class="ctx-item" data-ctx="autoFitGroups">⊞ Auto-Fit Group Frames</button>`);
   items.push(`<button type="button" class="ctx-item" data-ctx="resetSizeAll">↺ Reset All Sizes (Hug)</button>`);
   items.push(`<button type="button" class="ctx-item" data-ctx="toggleAutoSizeLayout">${state.autoSizeOnLayout ? '✓' : '○'} Auto-Size on Layout</button>`);
+  items.push(`<button type="button" class="ctx-item accent" data-ctx="exportDiagram">🖼 Export Diagram (SVG / PNG / PDF)…</button>`);
   items.push(`<div class="ctx-sep"></div>`);
   items.push(`<div class="ctx-heading">Quick Add Here</div>`);
   const quickKinds: Array<[NodeKind, string]> = isInControlTemplateScope(state)
@@ -2036,6 +2039,9 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
           break;
         case 'toggleAutoSizeLayout':
           toggleAutoSizeOnLayout();
+          break;
+        case 'exportDiagram':
+          openDiagramExportDialog(state);
           break;
         case 'bypass':
           if (targetNode) healBypassNode(targetNode.id);
@@ -2337,6 +2343,7 @@ function bootstrap(): void {
   });
   getRequiredEl('selBarDel').addEventListener('click', deleteSelection);
   document.getElementById('autoSizeAllBtn')?.addEventListener('click', () => autoSizeAllNodes('comfortable'));
+  document.getElementById('exportDiagramHudBtn')?.addEventListener('click', () => openDiagramExportDialog(state));
   document.querySelectorAll<HTMLButtonElement>('[data-bar-align]').forEach((b) => {
     b.addEventListener('click', () => alignSelection(b.dataset.barAlign as AlignmentKind));
   });
@@ -2479,6 +2486,7 @@ function bootstrap(): void {
       else if (act === 'redo') document.getElementById('redoBtn')?.click();
       else if (act === 'layout') document.getElementById('autoLayoutBtn')?.click();
       else if (act === 'templates') document.getElementById('templatesBtn')?.click();
+      else if (act === 'export-diagram') openDiagramExportDialog(state);
       else if (act === 'export-lean') document.getElementById('exportLeanBtn')?.click();
       else if (act === 'export-html') document.getElementById('exportHtmlBtn')?.click();
       else if (act === 'export-tsx') document.getElementById('exportTsxBtn')?.click();
@@ -2646,6 +2654,12 @@ function bootstrap(): void {
         showToast(`Failed to load JSON: ${msg}`);
       }
     });
+  });
+
+  // Visual Diagram Exporter (SVG / PNG / Multi-Page PDF)
+  document.getElementById('exportDiagramBtn')?.addEventListener('click', () => {
+    closeMenus();
+    openDiagramExportDialog(state);
   });
 
   // Code Exports (.lean, .html, .tsx)

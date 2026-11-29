@@ -171,6 +171,13 @@ Every resizable node kind — including **Live App View Previews (`app_preview`)
   - Select 2+ nodes to **Match Width (`↔ W`)**, **Match Height (`↕ H`)**, or **Match Size (`⤢ Size`)** from the floating Selection Bar, Inspector, context menu, or `⌘K` Command Palette.
   - All sizing operations (`auto_size_all`, `auto_size_selected`, `reset_sizes`, `match_width`, `match_height`, `match_size`, `auto_fit_groups`, `apply_preview_preset`, and `apply_layout(autoSizeNodes: true)`) are also exposed to AI agents via `@leanui/mcp-server`.
 
+<!-- diagram: guide-node-resizing-preview | Live Annotated 8-Handle Node Resizing & Embedded Live App Preview Card (with Resize Handles, Smart Guides & Auto-Size Callouts) -->
+
+### Export Diagrams as SVG, High-DPI PNG & Multi-Page PDF
+- Open **`Export ▾ → 🖼 Export Diagram (SVG / PNG / PDF)…`**, click **`⤓ Export`** in the bottom Canvas HUD, right-click the canvas, or press `⌘K` and search *Export Visual Diagram*.
+- Export **any Studio stage mode** (`Graph`, `Timeline Storyboard`, `App Flow`, `CAD Explode`, `3D Orbit`, `Multi-View`, `Solution Stages`, `Prototype Flow`) in **Clean (`initState`)**, **Current Live State** (including runtime values, selection & causal wiring trace), or **Timeline History**!
+- Choose **SVG** (crisp self-contained vector + Copy SVG), **PNG** (`1×` / `2× Retina` / `3× Print` + Copy PNG), or **PDF** (Auto-Fit, A4 Landscape, 16:9 Slide, **Multi-Page Timeline History Book**, or **Complete Architecture Deck** combining all modes in one PDF!), with optional **Auto-Annotate Help Callouts (`① ② ③…`)**.
+
 ---
 
 ## Infinite Canvas, Drag & Drop, Wire Splitting & Auto-Connect

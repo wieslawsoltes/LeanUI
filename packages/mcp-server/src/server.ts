@@ -110,6 +110,10 @@ import {
   generateSolutionLeanIndex,
   generateStandaloneHtml,
   generateTraceTestSuite,
+  renderDiagramSvg,
+  type DiagramExportMode,
+  type DiagramStateCapture,
+  type DiagramTheme,
   type RecordedTraceFrame,
   type TraceTestTarget
 } from '@leanui/codegen';
@@ -398,12 +402,24 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'generate_code',
-    description: 'Generate verified target code (`lean`, `lean_standalone`, `html`, or `tsx`) from the active graph or a preset.',
+    description: 'Generate verified target code (`lean`, `lean_standalone`, `html`, `tsx`) or visual SVG diagram (`svg`) from the active graph or a preset.',
     inputSchema: {
       type: 'object',
       properties: {
-        target: { type: 'string', enum: ['lean', 'lean_standalone', 'html', 'tsx'], description: 'Code generation target' },
-        preset: { type: 'string', description: 'Optional preset key to generate from instead of active workspace' }
+        target: { type: 'string', enum: ['lean', 'lean_standalone', 'html', 'tsx', 'svg'], description: 'Code or visual diagram generation target' },
+        preset: { type: 'string', description: 'Optional preset key to generate from instead of active workspace' },
+        mode: {
+          type: 'string',
+          enum: ['graph', 'appflow', 'explode', 'orbit3d', 'timeline', 'multi', 'stages', 'prototype'],
+          description: 'Diagram view mode when target="svg" (default: graph)'
+        },
+        stateCapture: {
+          type: 'string',
+          enum: ['clean', 'current', 'timeline'],
+          description: 'State snapshot mode when target="svg" (default: clean)'
+        },
+        theme: { type: 'string', enum: ['light', 'dark'], description: 'Diagram theme when target="svg"' },
+        autoAnnotate: { type: 'boolean', description: 'Include numbered help callout annotations when target="svg"' }
       },
       required: ['target']
     }
@@ -1357,6 +1373,26 @@ export class LeanUIMcpServer {
         }
         if (target === 'tsx') {
           return toolJsonResult({ target, title: targetGraph.title, code: generateReactTsx(targetGraph) });
+        }
+        if (target === 'svg') {
+          const mode = (typeof args.mode === 'string' ? args.mode : 'graph') as DiagramExportMode;
+          const stateCapture = (typeof args.stateCapture === 'string' ? args.stateCapture : 'clean') as DiagramStateCapture;
+          const theme: DiagramTheme = args.theme === 'dark' ? 'dark' : 'light';
+          const rendered = renderDiagramSvg(targetGraph, {
+            mode,
+            stateCapture,
+            theme,
+            autoAnnotate: Boolean(args.autoAnnotate),
+            solution: this.solution
+          });
+          return toolJsonResult({
+            target,
+            title: targetGraph.title,
+            mode: rendered.mode,
+            width: rendered.width,
+            height: rendered.height,
+            code: rendered.svg
+          });
         }
         return toolJsonResult({ error: `Unsupported target '${target}'` }, true);
       }

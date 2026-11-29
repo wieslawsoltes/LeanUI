@@ -8,6 +8,8 @@ LeanUI provides a tightly integrated, omnidirectional debugging suite linking **
 
 The **`⏱ Timeline`** panel is a standalone dockable, splittable, and floatable time-travel debugger recording every runtime transition from `step #0` (`initState`) onwards:
 
+<!-- diagram: guide-first-app-live-timeline | Live Timeline Storyboard — Exportable as SVG, High-DPI PNG, or Multi-Page PDF Timeline Book -->
+
 - **Recorded Per-Step Telemetry**:
   - Exact `stateBefore` & `stateAfter` snapshots (including collections and nested sub-program states).
   - Exact **Transition Diff** (`count: 0 → 1`, `items: [2 rows] → [3 rows]`) with amber highlight on modified state chips.

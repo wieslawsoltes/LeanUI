@@ -199,6 +199,8 @@
               <div class="dropdown-heading">Active Module Spec (.leanui.json)</div>
               <button type="button" class="dropdown-item" role="menuitem" id="saveJsonBtn"><span class="dot" style="background:var(--accent-state)"></span>Save Module Graph (.leanui.json)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="loadJsonBtn"><span class="dot" style="background:var(--accent-computed)"></span>Load Module Graph (.leanui.json)</button>
+              <div class="dropdown-heading">Visual Diagrams (SVG · PNG · PDF)</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportDiagramBtn"><span class="dot" style="background:#0ea5e9"></span>🖼 Export Diagram (SVG / PNG / PDF)…</button>
               <div class="dropdown-heading">Generated Code Targets</div>
               <button type="button" class="dropdown-item" role="menuitem" id="exportLeanBtn"><span class="dot" style="background:var(--accent-invariant)"></span>Export Lean 4 Spec (.lean)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportHtmlBtn"><span class="dot" style="background:var(--accent-view)"></span>Export Standalone HTML (.html)</button>
@@ -230,6 +232,7 @@
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="templates">❖ Insert Template…</button>
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="console">▤ Toggle Verification Console</button>
               <div class="dropdown-heading">Export &amp; Save</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-diagram">🖼 Export Diagram (SVG / PNG / PDF)…</button>
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-lean">λ Export Lean 4 (.lean)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-html">◇ Export HTML (.html)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-tsx">⚛ Export React (.tsx)</button>
@@ -381,6 +384,7 @@
                 <button type="button" class="hud-btn" id="zoomInBtn" title="Zoom In">+</button>
                 <button type="button" class="hud-btn" id="fitViewBtn" title="Fit Graph to Screen">Fit</button>
                 <button type="button" class="hud-btn" id="autoSizeAllBtn" title="Auto-Size All Nodes to Fit Content (click or right-click menu for densities)">⊡ Size</button>
+                <button type="button" class="hud-btn" id="exportDiagramHudBtn" title="Export Visual Diagram as SVG, PNG, or Multi-Page PDF">⤓ Export</button>
                 <button type="button" class="hud-btn" id="canvasMenuBtn" title="Canvas Actions Menu" aria-label="Canvas Actions Menu">⋯</button>
               </div>
             </div>

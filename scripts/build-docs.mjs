@@ -7,6 +7,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  applyLayoutMode,
+  applyPreviewViewportPreset,
+  clonePreset,
+  createDefaultNode,
+  createDefaultSolution
+} from '../packages/core/dist/index.js';
+import { renderDiagramSvg, simulateSampleTimeline } from '../packages/codegen/dist/index.js';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const repoRoot = resolve(__dirname, '..');
@@ -188,6 +196,30 @@ function renderMarkdown(md) {
     const line = lines[i];
 
     if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    const diagMatch = line.trim().match(/^<!--\s*diagram:\s*([a-z0-9_-]+)(?:\s*\|\s*(.+?))?\s*-->$/i);
+    if (diagMatch) {
+      const id = diagMatch[1];
+      const caption = (diagMatch[2] || id).trim();
+      html.push(
+        `<figure class="doc-diagram" data-diagram-id="${escapeHtml(id)}">
+          <div class="doc-diagram-bar">
+            <span class="doc-diagram-tag">LIVE GENERATED SVG · AUTO-UPDATED ON BUILD</span>
+            <div class="doc-diagram-acts">
+              <button type="button" class="copy-code-btn" data-zoom-diagram="${escapeHtml(id)}" data-zoom-caption="${escapeHtml(caption)}">⤢ Zoom</button>
+              <a class="copy-code-btn doc-diagram-open" href="./assets/diagrams/${escapeHtml(id)}.svg" target="_blank" rel="noopener">Open SVG ↗</a>
+            </div>
+          </div>
+          <div class="doc-diagram-stage" data-zoom-diagram="${escapeHtml(id)}" data-zoom-caption="${escapeHtml(caption)}" title="Click to enlarge diagram">
+            <img class="doc-diagram-img diagram-light" src="./assets/diagrams/${escapeHtml(id)}.svg" alt="${escapeHtml(caption)}" loading="lazy" />
+            <img class="doc-diagram-img diagram-dark" src="./assets/diagrams/${escapeHtml(id)}-dark.svg" alt="${escapeHtml(caption)}" loading="lazy" />
+          </div>
+          <figcaption class="doc-diagram-cap">${renderInline(caption)}</figcaption>
+        </figure>`
+      );
       i++;
       continue;
     }
@@ -519,6 +551,26 @@ h1:hover .h-anchor, h2:hover .h-anchor, h3:hover .h-anchor, h4:hover .h-anchor {
 .mermaid-stage svg { max-width: 100%; height: auto !important; display: block; }
 .mermaid-stage pre.mermaid { margin: 0; font-size: 12px; color: var(--text-2); white-space: pre-wrap; }
 
+/* Auto-Generated Live Annotated Documentation SVG Figures */
+.doc-diagram { margin: 20px 0 26px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-strong); background: var(--surface); box-shadow: 0 3px 14px rgba(15, 23, 42, 0.08); }
+.doc-diagram-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 13px; background: var(--bg-subtle); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.doc-diagram-tag { font-family: ui-monospace, monospace; font-size: 10.5px; font-weight: 700; color: var(--accent); letter-spacing: 0.04em; }
+.doc-diagram-acts { display: inline-flex; align-items: center; gap: 6px; }
+.doc-diagram .copy-code-btn { border-color: var(--border-strong); color: var(--text-2); text-decoration: none; }
+.doc-diagram .copy-code-btn:hover { background: var(--surface-alt); color: var(--text); text-decoration: none; }
+.doc-diagram-stage { padding: 12px; background: var(--bg); cursor: zoom-in; display: flex; justify-content: center; }
+.doc-diagram-img { display: block; width: 100%; height: auto; border-radius: 6px; }
+:root[data-theme="dark"] .doc-diagram-img.diagram-light { display: none; }
+:root:not([data-theme="dark"]) .doc-diagram-img.diagram-dark { display: none; }
+.doc-diagram-cap { padding: 9px 14px; font-size: 12.5px; color: var(--text-2); border-top: 1px solid var(--border); background: var(--bg-subtle); }
+
+.diagram-lightbox { margin: auto; padding: 0; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text); max-width: 96vw; max-height: 94vh; width: min(1280px, 96vw); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48); overflow: hidden; }
+.diagram-lightbox::backdrop { background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px); }
+.diagram-lightbox[open] { display: flex; flex-direction: column; }
+.diagram-lb-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--bg-subtle); border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; }
+.diagram-lb-body { flex: 1; min-height: 0; overflow: auto; padding: 14px; background: var(--bg); text-align: center; }
+.diagram-lb-body img { max-width: 100%; height: auto; display: inline-block; border-radius: 6px; }
+
 .doc-callout { margin: 18px 0; padding: 14px 18px; border-left: 3.5px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--accent-soft); }
 .doc-callout p:last-child, .doc-callout ul:last-child { margin-bottom: 0; }
 
@@ -557,9 +609,182 @@ tr:last-child td { border-bottom: none; }
 }
 `;
 
+function generateDocDiagrams(outDir) {
+  const diagDir = join(outDir, 'assets', 'diagrams');
+  mkdirSync(diagDir, { recursive: true });
+  const sln = createDefaultSolution();
+
+  // 1. BoundedCounter Annotated Overview (Clean & Live State)
+  const counter = clonePreset('counter');
+  applyLayoutMode(counter.nodes, counter.edges, 'layered');
+
+  // 2. BoundedCounter + Embedded Resizable Live App Preview Node
+  const counterWithPreview = clonePreset('counter');
+  applyLayoutMode(counterWithPreview.nodes, counterWithPreview.edges, 'layered');
+  const maxRight = Math.max(...counterWithPreview.nodes.map((n) => n.x)) + 260;
+  const apNode = createDefaultNode('app_preview', 1, maxRight, 40);
+  if (apNode.kind === 'app_preview') {
+    applyPreviewViewportPreset(apNode, 'mobile');
+    apNode.previewWidth = 340;
+    apNode.previewHeight = 250;
+    apNode.width = 340;
+    apNode.height = 360;
+  }
+  counterWithPreview.nodes.push(apNode);
+
+  // 3. Access CRM Relational DB & Query Pipeline
+  const crm = clonePreset('access_crm');
+  applyLayoutMode(crm.nodes, crm.edges, 'layered');
+
+  // 4. Templated Design Studio
+  const tplKit = clonePreset('templated_kit');
+  applyLayoutMode(tplKit.nodes, tplKit.edges, 'layered');
+
+  // 5. Verified Design Portal (CAD Explode)
+  const designPortal = clonePreset('design_system');
+
+  const specs = [
+    {
+      id: 'overview-bounded-counter',
+      graph: counter,
+      opts: {
+        mode: 'graph',
+        stateCapture: 'current',
+        runtimeState: { count: 4, maxLimit: 10 },
+        showRuntimeValues: true,
+        title: 'BoundedCounter — Live Verified Spec Graph',
+        subtitle: 'Every node compiles simultaneously to Lean 4 proofs, standalone HTML & React TSX',
+        verificationSummary: '✓ Lean 4 Proved · 0 Errors',
+        annotations: [
+          { badge: '1', nodeId: 'st_count', title: 'Typed State Field', description: 'count : Nat initialized to 0 (shown live at count = 4).', color: '#2563eb' },
+          { badge: '2', nodeId: 'act_inc', title: 'Pure Action Reducer', description: 'Bounded transition Math.min(maxLimit, count + 1) → Lean 4 def update.', color: '#d97706' },
+          { badge: '3', nodeId: 'cmp_limit', title: 'Derived Computed Guard', description: 'atLimit : Bool automatically disables the button when count >= maxLimit.', color: '#7c3aed' },
+          { badge: '4', nodeId: 'inv_bounds', title: 'Formal Lean 4 Invariant', description: 'count <= maxLimit machine-checked on initState and every action.', color: '#059669' },
+          { badge: '5', nodeId: 'vw_inc_btn', title: 'Bound Reactive View', description: 'Button wires disabled ← atLimit and onClick → Increment.', color: '#0d9488' }
+        ]
+      }
+    },
+    {
+      id: 'guide-first-app-live-timeline',
+      graph: counter,
+      opts: {
+        mode: 'timeline',
+        stateCapture: 'timeline',
+        timelineFrames: simulateSampleTimeline(counter, 4),
+        title: 'BoundedCounter — State & Invariant Timeline Storyboard',
+        subtitle: 'Live recorded state transitions with automatic before → after diffs & invariant proof checks',
+        annotations: [
+          { badge: '1', title: 'Deterministic Steps (#0..#3)', description: 'Each action produces a pure immutable state snapshot and live UI preview.', color: '#2563eb' },
+          { badge: '2', title: 'Exact State Diffs', description: 'Highlights mutated fields (e.g. count: 0 → 1 → 2) between frames.', color: '#0284c7' },
+          { badge: '3', title: 'Continuous Invariant Proof', description: 'Verifies withinBounds holds at every step — ready to export as Playwright/Node tests.', color: '#059669' }
+        ]
+      }
+    },
+    {
+      id: 'guide-data-queries-crm',
+      graph: crm,
+      opts: {
+        mode: 'graph',
+        stateCapture: 'clean',
+        title: 'AccessOrderDatabase — Relational Tables, Foreign Keys & JOIN Query',
+        subtitle: 'Formally verified schema, referential integrity (DATA001–DATA005) & live table bindings',
+        autoAnnotate: true
+      }
+    },
+    {
+      id: 'guide-control-templates',
+      graph: tplKit,
+      opts: {
+        mode: 'graph',
+        stateCapture: 'clean',
+        title: 'TemplatedDesignStudio — Resource Dictionaries & ControlTemplates',
+        subtitle: 'Reusable Avalonia/WPF-style templates with {res:...} theme tokens & ContentPresenter slots',
+        autoAnnotate: true
+      }
+    },
+    {
+      id: 'guide-multi-screen-appflow',
+      graph: counter,
+      opts: {
+        mode: 'appflow',
+        stateCapture: 'clean',
+        solution: sln,
+        title: 'Enterprise SaaS Suite — Macro App Flow Architecture',
+        subtitle: 'Multi-project Solution connecting Views, ViewModels, Data Sources & Workflows',
+        annotations: [
+          { badge: '1', title: 'Verified Modules', description: 'Each card represents a full module with independent Lean 4 proofs and live runtime.', color: '#2563eb' },
+          { badge: '2', title: 'Cross-Module Workflows', description: 'Colored wires link navigation routes, shared state_sync, and cross-module events.', color: '#06b6d4' },
+          { badge: '3', title: 'Connected Prototype Export', description: 'Compile the entire multi-screen Solution into one interactive HTML prototype.', color: '#059669' }
+        ]
+      }
+    },
+    {
+      id: 'guide-cad-explode-3d',
+      graph: designPortal,
+      opts: {
+        mode: 'explode',
+        stateCapture: 'clean',
+        title: 'VerifiedDesignPortal — CAD 4-Plane Exploded Assembly',
+        subtitle: 'Front-based 3D inspection separating State/Proofs (L0), Logic (L1), Design (L2) & Live UI (L3)',
+        annotations: [
+          { badge: '1', title: 'L0 · State & Proofs', description: 'Core data models and Lean 4 invariants anchored on the base architectural plane.', color: '#3b82f6' },
+          { badge: '2', title: 'L1 & L2 · Logic & Design', description: 'Pure actions, computeds, WCAG StyleTokens, and i18n Resource Dictionaries.', color: '#d946ef' },
+          { badge: '3', title: 'L3 · Live UI Parts & ViewCube', description: 'Interactive UI controls with glowing cross-plane signal beams & 360° AutoCAD ViewCube.', color: '#06b6d4' }
+        ]
+      }
+    },
+    {
+      id: 'guide-orbit-3d-timeline',
+      graph: counter,
+      opts: {
+        mode: 'orbit3d',
+        stateCapture: 'timeline',
+        timelineFrames: simulateSampleTimeline(counter, 4),
+        title: 'BoundedCounter — 3D Isometric Orbit Timeline Stack',
+        subtitle: 'Stacked state frames in 3D space with animated Action & State-Diff flow arcs',
+        annotations: [
+          { badge: '1', title: 'Stacked 3D State Frames', description: 'Every dispatched action appends a live UI & state frame along the timeline axis.', color: '#2563eb' },
+          { badge: '2', title: 'State-Mutation Flow Arcs', description: 'Curved amber/cyan arcs highlight the exact state changes between consecutive frames.', color: '#d97706' },
+          { badge: '3', title: '360° Orbit & Ribbon/Stack', description: 'Inspect from any angle with 3DFORBIT ring, ViewCube, or click any slab to time-travel.', color: '#059669' }
+        ]
+      }
+    },
+    {
+      id: 'guide-node-resizing-preview',
+      graph: counterWithPreview,
+      opts: {
+        mode: 'graph',
+        stateCapture: 'current',
+        runtimeState: { count: 6, maxLimit: 10 },
+        showRuntimeValues: true,
+        showResizeHandles: true,
+        selectedNodeIds: [apNode.id],
+        title: 'Universal 8-Handle Node Resizing & Embedded Live App Preview',
+        subtitle: 'Drag any edge/corner handle, double-click to fit content, or snap to Mob/Tab/Desk/Wide presets',
+        annotations: [
+          { badge: '1', nodeId: apNode.id, title: 'Resizable Live App Preview', description: 'Drag 8 handles (up to 1400×1000), switch Reflow vs Scale, or click Mob/Tab/Desk/Wide.', color: '#0ea5e9' },
+          { badge: '2', nodeId: 'st_count', title: 'Live Value & Smart Guides', description: 'Magnetic cyan alignment lines & magenta =W/=H equal-size brackets snap nodes cleanly.', color: '#2563eb' },
+          { badge: '3', nodeId: 'act_inc', title: 'Auto-Size All & Match Size', description: 'Click ⊡ Size in the HUD or ↔ W / ↕ H / ⤢ Size on multi-selections to tidy any graph.', color: '#d97706' }
+        ]
+      }
+    }
+  ];
+
+  let generatedCount = 0;
+  for (const spec of specs) {
+    const lightSvg = renderDiagramSvg(spec.graph, { ...spec.opts, theme: 'light' });
+    const darkSvg = renderDiagramSvg(spec.graph, { ...spec.opts, theme: 'dark' });
+    writeFileSync(join(diagDir, `${spec.id}.svg`), lightSvg.svg, 'utf8');
+    writeFileSync(join(diagDir, `${spec.id}-dark.svg`), darkSvg.svg, 'utf8');
+    generatedCount += 2;
+  }
+  return generatedCount;
+}
+
 export function buildDocsSite(outDirArg) {
   const outDir = resolve(outDirArg || join(repoRoot, 'apps/studio/dist/docs'));
   mkdirSync(outDir, { recursive: true });
+  const generatedDiagrams = generateDocDiagrams(outDir);
 
   const flatPages = [];
   for (const section of DOC_SECTIONS) {
@@ -699,6 +924,14 @@ export function buildDocsSite(outDirArg) {
     ${tocHtml}
   </div>
 
+  <dialog class="diagram-lightbox" id="diagramLightbox">
+    <div class="diagram-lb-bar">
+      <span id="diagramLbTitle">Diagram Preview</span>
+      <button type="button" class="btn" id="diagramLbClose">✕ Close</button>
+    </div>
+    <div class="diagram-lb-body"><img id="diagramLbImg" alt="Enlarged diagram" /></div>
+  </dialog>
+
   <script>
     (function(){
       var root = document.documentElement;
@@ -706,7 +939,27 @@ export function buildDocsSite(outDirArg) {
         var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
         root.setAttribute('data-theme', next);
         try { localStorage.setItem('color-scheme', next); } catch(e) {}
+        document.querySelectorAll('.doc-diagram[data-diagram-id] .doc-diagram-open').forEach(function(a){
+          var id = a.closest('.doc-diagram').getAttribute('data-diagram-id');
+          a.setAttribute('href', './assets/diagrams/' + id + (next === 'dark' ? '-dark.svg' : '.svg'));
+        });
         window.dispatchEvent(new CustomEvent('leanui-docs-theme-change', { detail: next }));
+      });
+      var lb = document.getElementById('diagramLightbox');
+      var lbImg = document.getElementById('diagramLbImg');
+      var lbTitle = document.getElementById('diagramLbTitle');
+      document.getElementById('diagramLbClose')?.addEventListener('click', function(){ lb && lb.close(); });
+      lb?.addEventListener('click', function(ev){ if (ev.target === lb) lb.close(); });
+      document.querySelectorAll('[data-zoom-diagram]').forEach(function(el){
+        el.addEventListener('click', function(){
+          if (!lb || !lbImg) return;
+          var id = el.getAttribute('data-zoom-diagram');
+          var cap = el.getAttribute('data-zoom-caption') || id;
+          var isDark = root.getAttribute('data-theme') === 'dark';
+          lbImg.src = './assets/diagrams/' + id + (isDark ? '-dark.svg' : '.svg');
+          if (lbTitle) lbTitle.textContent = cap;
+          if (!lb.open) lb.showModal();
+        });
       });
       document.getElementById('menuBtn')?.addEventListener('click', function(){
         document.getElementById('sidebar')?.classList.toggle('open');
@@ -790,10 +1043,12 @@ export function buildDocsSite(outDirArg) {
     writeFileSync(join(outDir, page.href), docHtml, 'utf8');
   }
 
-  return { outDir, count: flatPages.length };
+  return { outDir, count: flatPages.length, generatedDiagrams };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const result = buildDocsSite(process.argv[2]);
-  console.log(`Built ${result.count} LeanUI documentation pages into ${result.outDir}`);
+  console.log(
+    `Built ${result.count} LeanUI documentation pages + ${result.generatedDiagrams} live annotated SVG diagrams into ${result.outDir}`
+  );
 }

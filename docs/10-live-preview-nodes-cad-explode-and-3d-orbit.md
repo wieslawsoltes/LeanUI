@@ -34,6 +34,8 @@ You no longer need to switch away from the graph canvas to see how your ViewMode
 
 Switch to **`❖ Explode`** in the center stage mode bar to explode the active module (or entire Solution) into 4 architectural depth planes.
 
+<!-- diagram: guide-cad-explode-3d | Live CAD 4-Plane Isometric Exploded Assembly — L0 State/Proofs, L1 Logic, L2 Design & L3 Live UI Parts with Signal Beams -->
+
 ### Scopes
 | Scope | What It Explodes |
 | :--- | :--- |
@@ -56,6 +58,8 @@ Switch to **`❖ Explode`** in the center stage mode bar to explode the active m
 ## 3. 3D Isometric Orbit Timeline (`🧊 3D Orbit`)
 
 Switch to **`🧊 3D Orbit`** (or click **`🧊 3D Orbit →`** from Explode View) to inspect your application's **state evolution over time** as stacked 3D UI frames.
+
+<!-- diagram: guide-orbit-3d-timeline | Live 3D Isometric Orbit Timeline Stack — Stacked State Frames with Action & State-Diff Flow Arcs -->
 
 ### Recording & Scrubbing Frames
 - Click any **`⚡ Action`** button in the toolbar to dispatch a single state transition and append a new 3D frame slab.

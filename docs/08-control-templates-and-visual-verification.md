@@ -47,6 +47,8 @@ flowchart LR
   S3 -. "Red node border + Console pin" .-> S2
 ```
 
+<!-- diagram: guide-control-templates | Live Annotated TemplatedDesignStudio Graph — Resource Dictionary ({res:...}), ControlTemplate Blueprint & TemplatedControl -->
+
 ### Visual Feedback Loop on the Canvas
 
 | Verification State | What You See on the Graph Canvas | What You See in Console & `✓ Proofs` |

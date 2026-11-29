@@ -263,6 +263,7 @@ export interface StudioCallbacks {
   matchSelectionSizes: (axis: 'width' | 'height' | 'both') => void;
   autoFitGroups: () => void;
   toggleAutoSizeOnLayout: () => void;
+  openDiagramExport: () => void;
   openLogicEditor: (nodeId: string) => void;
   openTemplateEditor: (nodeId: string) => void;
   enterTemplateEditMode: (template: TemplateDefinition, isBuiltIn: boolean) => void;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PRESET_LIST, clonePreset, createDefaultSolution } from '@leanui/core';
 import {
+  buildPdfFromJpegPages,
   generateLeanSpec,
   generatePrototypeHtml,
   generateReactTsx,
@@ -10,7 +11,9 @@ import {
   generateStandaloneHtml,
   generateTraceTestSuite,
   highlightLeanLine,
-  highlightTsxLine
+  highlightTsxLine,
+  renderDiagramSvg,
+  simulateSampleTimeline
 } from '../dist/index.js';
 
 test('generateLeanSpec produces complete Lean 4 specs for all presets', () => {
@@ -183,4 +186,65 @@ test('Phase 3: generateTraceTestSuite emits runnable Node and Playwright regress
   const pwTest = generateTraceTestSuite(ctr, frames, 'playwright');
   assert.ok(pwTest.includes("import { test, expect } from '@playwright/test'"));
   assert.ok(pwTest.includes('#invariantStatus'));
+});
+
+test('renderDiagramSvg renders all 8 Studio modes, clean/current/timeline states, themes & annotations', () => {
+  const sln = createDefaultSolution();
+  const ctr = clonePreset('counter');
+
+  // All 8 diagram modes produce valid self-contained SVGs
+  const modes = ['graph', 'appflow', 'explode', 'orbit3d', 'timeline', 'multi', 'stages', 'prototype'];
+  for (const mode of modes) {
+    const res = renderDiagramSvg(ctr, { mode, solution: sln, theme: 'light', autoAnnotate: mode === 'graph' });
+    assert.ok(res.svg.startsWith('<?xml version="1.0"'), `Mode ${mode} should emit XML header`);
+    assert.ok(res.svg.includes('<svg xmlns="http://www.w3.org/2000/svg"'), `Mode ${mode} should emit SVG root`);
+    assert.ok(res.svg.includes('</svg>'), `Mode ${mode} should close SVG cleanly`);
+    assert.ok(res.width >= 640 && res.height >= 240, `Mode ${mode} dimensions valid (${res.width}x${res.height})`);
+  }
+
+  // Current live state renders evaluated values & annotations
+  const live = renderDiagramSvg(ctr, {
+    mode: 'graph',
+    stateCapture: 'current',
+    theme: 'dark',
+    runtimeState: { count: 7, maxLimit: 10 },
+    autoAnnotate: true
+  });
+  assert.ok(live.svg.includes('= 7'), 'Live state export must show current evaluated runtime state value');
+  assert.ok(live.svg.includes('✓ Holds'), 'Live state export must show invariant status badge');
+  assert.ok(live.svg.includes('ANNOTATED GUIDE'), 'Auto-annotate must emit help callout legend');
+
+  // Simulated timeline captures real state progression
+  const frames = simulateSampleTimeline(ctr, 4);
+  assert.equal(frames.length, 4);
+  assert.equal(frames[0].step, 0);
+  assert.equal(frames[1].stateAfter.count, 1);
+  const tlSvg = renderDiagramSvg(ctr, { mode: 'timeline', timelineFrames: frames });
+  assert.ok(tlSvg.svg.includes('0 → 1'), 'Timeline SVG must display state diff progression');
+});
+
+test('buildPdfFromJpegPages creates valid single-page and multi-page PDF 1.4 binaries', () => {
+  const fakeJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]);
+  const single = buildPdfFromJpegPages([{ jpegBytes: fakeJpeg, pixelWidth: 1200, pixelHeight: 800 }], {
+    title: 'BoundedCounter',
+    pagePreset: 'auto'
+  });
+  const text1 = new TextDecoder().decode(single);
+  assert.ok(text1.startsWith('%PDF-1.4\n'));
+  assert.ok(text1.includes('/Count 1'));
+  assert.ok(text1.includes('/Filter /DCTDecode'));
+  assert.ok(text1.includes('xref'));
+  assert.ok(text1.includes('%%EOF'));
+
+  const multi = buildPdfFromJpegPages(
+    [
+      { jpegBytes: fakeJpeg, pixelWidth: 1200, pixelHeight: 800, bgHex: '#e5eaf3' },
+      { jpegBytes: fakeJpeg, pixelWidth: 1200, pixelHeight: 800, bgHex: '#0b0f17' },
+      { jpegBytes: fakeJpeg, pixelWidth: 1200, pixelHeight: 800, bgHex: '#e5eaf3' }
+    ],
+    { title: 'TimelineBook', pagePreset: 'a4-landscape' }
+  );
+  const text3 = new TextDecoder().decode(multi);
+  assert.ok(text3.includes('/Count 3'));
+  assert.ok(text3.includes('/Im3 Do'));
 });

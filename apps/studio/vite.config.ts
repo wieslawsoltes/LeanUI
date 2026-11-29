@@ -95,9 +95,11 @@ function leanDocsDevPlugin() {
         ? 'text/html; charset=utf-8'
         : ext === 'css'
           ? 'text/css; charset=utf-8'
-          : ext === 'json'
-            ? 'application/json; charset=utf-8'
-            : 'application/octet-stream';
+          : ext === 'svg'
+            ? 'image/svg+xml; charset=utf-8'
+            : ext === 'json'
+              ? 'application/json; charset=utf-8'
+              : 'application/octet-stream';
     res.statusCode = 200;
     res.setHeader('Content-Type', ct);
     res.end(readFileSync(target));

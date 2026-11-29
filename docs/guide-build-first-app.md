@@ -24,6 +24,10 @@ Every LeanUI app follows one simple, reactive loop from left to right:
 4. **Invariants** define safety rules that **Lean 4** proves can never be broken.
 5. **Views** display State/Computed values and wire user clicks back to Actions.
 
+<!-- diagram: overview-bounded-counter | Annotated Architecture of a Verified LeanUI Module (State → Computed/Invariant → View → Action loop) -->
+
+<!-- diagram: guide-first-app-live-timeline | Live State & Invariant Timeline Storyboard — step-by-step execution history with before → after state diffs -->
+
 ---
 
 ## Step 1: Create a Clean Module

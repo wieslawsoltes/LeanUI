@@ -30,6 +30,9 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 - **Edit once, see everywhere**: Changing a `state` or `action` node immediately updates Live Preview, inline canvas `app_preview` cards, 3D CAD Explode layers, 3D Orbit frames, formal proofs, and generated code.
 - **Safety built in**: Every wire is type-checked, every style is checked for WCAG contrast, every data Foreign Key is validated, and **`λ Prove`** runs the real Lean 4 kernel directly in your browser.
+- **Export publication-ready diagrams**: Click **`Export ▾ → 🖼 Export Diagram (SVG / PNG / PDF)…`** (or **`⤓ Export`** in the Canvas HUD) to export Clean State, Live Current State, Timeline History, CAD Explode, 3D Orbit, or Complete Multi-Page PDF Architecture Decks with optional numbered Help Callouts.
+
+<!-- diagram: overview-bounded-counter | Live Annotated BoundedCounter Graph — State, Action Reducer, Computed Guard, Lean 4 Invariant & Reactive View (generated directly from the real app) -->
 
 ---
 
