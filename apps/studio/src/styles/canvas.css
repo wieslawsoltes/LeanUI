@@ -555,6 +555,12 @@
 .node-portal_in { --node-accent: #0f766e; }
 .node-app_preview { --node-accent: #0ea5e9; min-width: 220px; max-width: 1400px; }
 .node-template_preview { --node-accent: #d946ef; min-width: 200px; max-width: 960px; }
+.node-nav_rail { --node-accent: #0ea5e9; }
+.node-command_bar { --node-accent: #2563eb; }
+.node-dock_layout { --node-accent: #6366f1; }
+.node-dock_pane { --node-accent: #8b5cf6; }
+.node-tab_view { --node-accent: #14b8a6; }
+.node-tab_page { --node-accent: #10b981; }
 
 /* Embedded Live App Preview & Control Template Preview Nodes on Normal Graph Canvas */
 .node-live-preview-host {

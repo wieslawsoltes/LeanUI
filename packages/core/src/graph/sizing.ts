@@ -269,6 +269,18 @@ function measureNodeTextSummary(node: GraphNode): { primaryLen: number; extraLin
       return { primaryLen: `${node.prefixText || ''}${node.staticText || ''}${node.suffixText || ''}`.length + 8, extraLines: 0 };
     case 'alert':
       return { primaryLen: `${node.title || ''} ${node.staticText || ''}`.length + 6, extraLines: 0 };
+    case 'nav_rail':
+      return { primaryLen: `${node.brand || ''} ${(node.items || []).map((i) => i.label).join(' · ')}`.length + 8, extraLines: 0 };
+    case 'command_bar':
+      return { primaryLen: `${node.title || ''} ${(node.items || []).map((i) => i.label).join(' | ')}`.length + 8, extraLines: 0 };
+    case 'dock_layout':
+      return { primaryLen: `${node.title || ''} L:${node.leftSizePx} R:${node.rightSizePx} B:${node.bottomSizePx}`.length + 8, extraLines: 0 };
+    case 'dock_pane':
+      return { primaryLen: `${node.zone.toUpperCase()} · ${node.title || node.name}`.length + 10, extraLines: 0 };
+    case 'tab_view':
+      return { primaryLen: `${node.variant} [${(node.tabs || []).map((t) => t.label).join(' | ')}]`.length + 8, extraLines: 0 };
+    case 'tab_page':
+      return { primaryLen: `${node.title || node.name} (${node.layout})`.length + 10, extraLines: 0 };
     default:
       return { primaryLen: Math.max(18, node.name.length + 12), extraLines: 0 };
   }

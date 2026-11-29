@@ -84,6 +84,12 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`  | grid        (columns : Nat) (gapPx : Nat) (children : List (VNode S A))`);
   lines.push(`  | splitView   (orientation : String) (ratioPercent : Nat) (children : List (VNode S A))`);
   lines.push(`  | drawer      (title : String) (side : String) (isOpen : S → Bool) (children : List (VNode S A))`);
+  lines.push(`  | navRail     (brand : String) (variant : String) (items : List String) (active : S → String) (children : List (VNode S A))`);
+  lines.push(`  | commandBar  (title : String) (items : List String) (children : List (VNode S A))`);
+  lines.push(`  | dockLayout  (title : String) (leftPx rightPx bottomPx : Nat) (children : List (VNode S A))`);
+  lines.push(`  | dockPane    (title : String) (zone : String) (isOpen : S → Bool) (children : List (VNode S A))`);
+  lines.push(`  | tabView     (variant : String) (position : String) (labels : List String) (active : S → Nat) (children : List (VNode S A))`);
+  lines.push(`  | tabPage     (title : String) (disabled : S → Bool) (children : List (VNode S A))`);
   lines.push(`  | chart       (chartType : String) (title : String) (values : S → List (String × Nat))`);
   lines.push(`  | stepper     (steps : List String) (active : S → Nat)`);
   lines.push(`  | breadcrumb  (items : List String) (separator : String)`);
@@ -268,6 +274,12 @@ function emitInlineCoreDefs(lines: string[]): void {
   lines.push(`    | .grid cols _ children         => cols ≥ 1 ∧ VNode.listWellFormed s children`);
   lines.push(`    | .splitView _ ratio children   => ratio ≥ 10 ∧ ratio ≤ 90 ∧ VNode.listWellFormed s children`);
   lines.push(`    | .drawer title _ _ children    => title.length > 0 ∧ VNode.listWellFormed s children`);
+  lines.push(`    | .navRail _ _ items _ children => items.length > 0 ∧ VNode.listWellFormed s children`);
+  lines.push(`    | .commandBar title items children => title.length > 0 ∧ items.length > 0 ∧ VNode.listWellFormed s children`);
+  lines.push(`    | .dockLayout _ l r b children  => l ≥ 100 ∧ r ≥ 100 ∧ b ≥ 60 ∧ VNode.listWellFormed s children`);
+  lines.push(`    | .dockPane title _ _ children  => title.length > 0 ∧ VNode.listWellFormed s children`);
+  lines.push(`    | .tabView _ _ labels _ children => labels.length > 0 ∧ VNode.listWellFormed s children`);
+  lines.push(`    | .tabPage title _ children     => title.length > 0 ∧ VNode.listWellFormed s children`);
   lines.push(`    | .chart _ title _              => title.length > 0`);
   lines.push(`    | .stepper steps _              => steps.length > 0`);
   lines.push(`    | .breadcrumb items _           => items.length > 0`);
@@ -1031,6 +1043,77 @@ function emitModuleBody(
       const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
       return `${pad}.drawer ${JSON.stringify(node.title || node.name)} ${JSON.stringify(node.side || 'right')} ${openFn} ${childBlock}`;
     }
+    if (node.kind === 'nav_rail') {
+      hasListChildrenInView = true;
+      const actEdge = getIncomingEdge(graph.edges, node.id, 'active');
+      const actSrc = actEdge ? getNodeById(graph.nodes, actEdge.fromNode) : null;
+      const actFn =
+        actSrc && (actSrc.kind === 'state' || actSrc.kind === 'computed')
+          ? actSrc.leanType === 'String'
+            ? `(fun s => s.${sanitizeIdent(actSrc.name)})`
+            : `(fun s => toString s.${sanitizeIdent(actSrc.name)})`
+          : `(fun _ => ${JSON.stringify(node.items?.[0]?.id || 'overview')})`;
+      const itemLabels = `[${(node.items || []).map((it) => JSON.stringify(it.label || it.id)).join(', ')}]`;
+      const children = getViewChildren(graph, node.id);
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      return `${pad}.navRail ${JSON.stringify(node.brand || node.name)} ${JSON.stringify(node.variant || 'sidebar')} ${itemLabels} ${actFn} ${childBlock}`;
+    }
+    if (node.kind === 'command_bar') {
+      hasListChildrenInView = true;
+      const itemLabels = `[${(node.items || []).map((it) => JSON.stringify(it.label || it.id)).join(', ')}]`;
+      const children = getViewChildren(graph, node.id);
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      return `${pad}.commandBar ${JSON.stringify(node.title || node.name)} ${itemLabels} ${childBlock}`;
+    }
+    if (node.kind === 'dock_layout') {
+      hasListChildrenInView = true;
+      const l = Math.max(100, Math.floor(node.leftSizePx || 210));
+      const r = Math.max(100, Math.floor(node.rightSizePx || 230));
+      const b = Math.max(60, Math.floor(node.bottomSizePx || 120));
+      const children = getViewChildren(graph, node.id);
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      return `${pad}.dockLayout ${JSON.stringify(node.title || node.name)} ${l} ${r} ${b} ${childBlock}`;
+    }
+    if (node.kind === 'dock_pane') {
+      hasListChildrenInView = true;
+      const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+      const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+      const openFn =
+        openSrc && (openSrc.kind === 'state' || openSrc.kind === 'computed' || openSrc.kind === 'predicate')
+          ? `(fun s => s.${sanitizeIdent(openSrc.name)})`
+          : `(fun _ => true)`;
+      const children = getViewChildren(graph, node.id);
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      return `${pad}.dockPane ${JSON.stringify(node.title || node.name)} ${JSON.stringify(node.zone || 'center')} ${openFn} ${childBlock}`;
+    }
+    if (node.kind === 'tab_view') {
+      hasListChildrenInView = true;
+      const actEdge = getIncomingEdge(graph.edges, node.id, 'activeTab');
+      const actSrc = actEdge ? getNodeById(graph.nodes, actEdge.fromNode) : null;
+      const actFn =
+        actSrc && (actSrc.kind === 'state' || actSrc.kind === 'computed') && actSrc.leanType === 'Nat'
+          ? `(fun s => s.${sanitizeIdent(actSrc.name)})`
+          : `(fun _ => 0)`;
+      const children = getViewChildren(graph, node.id);
+      const derivedLabels = (node.tabs || []).length
+        ? (node.tabs || []).map((t) => t.label || t.id)
+        : children.map((ch) => (ch.kind === 'tab_page' ? ch.title || ch.name : ch.name));
+      const labelsList = `[${derivedLabels.map((l) => JSON.stringify(l)).join(', ')}]`;
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      return `${pad}.tabView ${JSON.stringify(node.variant || 'underline')} ${JSON.stringify(node.tabPosition || 'top')} ${labelsList} ${actFn} ${childBlock}`;
+    }
+    if (node.kind === 'tab_page') {
+      hasListChildrenInView = true;
+      const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+      const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
+      const disFn =
+        disSrc && (disSrc.kind === 'state' || disSrc.kind === 'computed' || disSrc.kind === 'predicate')
+          ? `(fun s => s.${sanitizeIdent(disSrc.name)})`
+          : `(fun _ => ${node.disabled ? 'true' : 'false'})`;
+      const children = getViewChildren(graph, node.id);
+      const childBlock = children.length ? `[\n${children.map((ch) => emitVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+      return `${pad}.tabPage ${JSON.stringify(node.title || node.name)} ${disFn} ${childBlock}`;
+    }
     if (node.kind === 'chart') {
       const edge = getIncomingEdge(graph.edges, node.id, 'items');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -1710,6 +1793,60 @@ function emitModuleBody(
         const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
         const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
         return `${pad}.drawer ${JSON.stringify(node.title || node.name)} ${JSON.stringify(node.side || 'right')} ${openKey} ${block}`;
+      }
+      if (node.kind === 'nav_rail') {
+        const actEdge = getIncomingEdge(graph.edges, node.id, 'active');
+        const actSrc = actEdge ? getNodeById(graph.nodes, actEdge.fromNode) : null;
+        const actKey = actSrc ? `(some ${JSON.stringify(sanitizeIdent(actSrc.name))})` : 'none';
+        const labels = `[${(node.items || []).map((it) => JSON.stringify(it.label || it.id)).join(', ')}]`;
+        const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
+        const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
+        return `${pad}.navRail ${JSON.stringify(node.brand || node.name)} ${JSON.stringify(node.variant || 'sidebar')} ${labels} ${actKey} ${block}`;
+      }
+      if (node.kind === 'command_bar') {
+        const qEdge = getIncomingEdge(graph.edges, node.id, 'query');
+        const qSrc = qEdge ? getNodeById(graph.nodes, qEdge.fromNode) : null;
+        const qKey = qSrc ? `(some ${JSON.stringify(sanitizeIdent(qSrc.name))})` : 'none';
+        const labels = `[${(node.items || []).map((it) => JSON.stringify(it.label || it.id)).join(', ')}]`;
+        const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
+        const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
+        return `${pad}.commandBar ${JSON.stringify(node.title || node.name)} ${labels} ${qKey} ${block}`;
+      }
+      if (node.kind === 'dock_layout') {
+        const l = Math.max(100, Math.floor(node.leftSizePx || 210));
+        const r = Math.max(100, Math.floor(node.rightSizePx || 230));
+        const b = Math.max(60, Math.floor(node.bottomSizePx || 120));
+        const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
+        const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
+        return `${pad}.dockLayout ${JSON.stringify(node.title || node.name)} ${l} ${r} ${b} ${block}`;
+      }
+      if (node.kind === 'dock_pane') {
+        const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+        const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+        const openKey = openSrc ? `(some ${JSON.stringify(sanitizeIdent(openSrc.name))})` : 'none';
+        const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
+        const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
+        return `${pad}.dockPane ${JSON.stringify(node.title || node.name)} ${JSON.stringify(node.zone || 'center')} ${openKey} ${block}`;
+      }
+      if (node.kind === 'tab_view') {
+        const actEdge = getIncomingEdge(graph.edges, node.id, 'activeTab');
+        const actSrc = actEdge ? getNodeById(graph.nodes, actEdge.fromNode) : null;
+        const actKey = actSrc ? `(some ${JSON.stringify(sanitizeIdent(actSrc.name))})` : 'none';
+        const children = getViewChildren(graph, node.id);
+        const derivedLabels = (node.tabs || []).length
+          ? (node.tabs || []).map((t) => t.label || t.id)
+          : children.map((ch) => (ch.kind === 'tab_page' ? ch.title || ch.name : ch.name));
+        const labels = `[${derivedLabels.map((l) => JSON.stringify(l)).join(', ')}]`;
+        const block = children.length ? `[\n${children.map((ch) => emitReactiveVNode(ch, indent + 2)).join(',\n')}\n${pad}]` : `[]`;
+        return `${pad}.tabView ${JSON.stringify(node.variant || 'underline')} ${JSON.stringify(node.tabPosition || 'top')} ${labels} ${actKey} ${block}`;
+      }
+      if (node.kind === 'tab_page') {
+        const disEdge = getIncomingEdge(graph.edges, node.id, 'disabled');
+        const disSrc = disEdge ? getNodeById(graph.nodes, disEdge.fromNode) : null;
+        const disKey = disSrc ? `(some ${JSON.stringify(sanitizeIdent(disSrc.name))})` : 'none';
+        const children = getViewChildren(graph, node.id).map((ch) => emitReactiveVNode(ch, indent + 2));
+        const block = children.length ? `[\n${children.join(',\n')}\n${pad}]` : `[]`;
+        return `${pad}.tabPage ${JSON.stringify(node.title || node.name)} ${disKey} ${block}`;
       }
       if (node.kind === 'chart') {
         const edge = getIncomingEdge(graph.edges, node.id, 'items');

@@ -511,12 +511,19 @@ function renderTemplateSceneNode(
       return wrapSelectable(el);
     }
     case 'modal':
-    case 'drawer': {
+    case 'drawer':
+    case 'nav_rail':
+    case 'command_bar':
+    case 'dock_layout':
+    case 'dock_pane':
+    case 'tab_view':
+    case 'tab_page': {
       const el = document.createElement('aside');
-      el.className = node.kind === 'modal' ? 'gen-modal-box' : `gen-drawer side-${node.side || 'right'}`;
+      el.className = node.kind === 'modal' ? 'gen-modal-box' : node.kind === 'drawer' ? `gen-drawer side-${node.side || 'right'}` : `gen-${node.kind.replace('_', '-')}`;
       const hdr = document.createElement('div');
       hdr.className = 'gen-card-header';
-      hdr.innerHTML = `<h3 class="gen-card-title">${escapeHtml(ctx.interp(node.title || node.name))}</h3>`;
+      const hdrTitle = 'title' in node && node.title ? node.title : 'brand' in node && node.brand ? node.brand : node.name;
+      hdr.innerHTML = `<h3 class="gen-card-title">${escapeHtml(ctx.interp(hdrTitle))}</h3>`;
       el.appendChild(hdr);
       const body = document.createElement('div');
       body.className = 'gen-card-body';
@@ -1711,6 +1718,484 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       aside.appendChild(head);
       aside.appendChild(body);
       return aside;
+    }
+
+    if (node.kind === 'nav_rail') {
+      const setFieldAndRefresh = (field: string, val: string | number | boolean, srcId: string) => {
+        commitRuntimeTransition(state, `set ${field}`, () => { state.runtimeState[field] = val; }, callbacks, srcId);
+      };
+      const dispatchActionAndRefresh = (actionId: string, srcId: string) => {
+        const act = getNodeById(graph.nodes, actionId);
+        if (act?.kind !== 'action') return;
+        commitRuntimeTransition(state, `dispatch Action.${act.name}`, () => {
+          state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+        }, callbacks, srcId);
+      };
+      const shell = document.createElement('div');
+      const variant = node.variant || 'sidebar';
+      shell.className = `gen-nav-rail variant-${variant}${node.defaultCollapsed ? ' is-collapsed' : ''}`;
+      shell.dataset.previewNodeId = node.id;
+      applyWiredStyle(shell, node.id);
+
+      const actEdge = getIncomingEdge(graph.edges, node.id, 'active');
+      const actSrc = actEdge ? getNodeById(graph.nodes, actEdge.fromNode) : null;
+      const actState = actSrc?.kind === 'state' ? actSrc : null;
+      const colEdge = getIncomingEdge(graph.edges, node.id, 'collapsed');
+      const colSrc = colEdge ? getNodeById(graph.nodes, colEdge.fromNode) : null;
+      const colState = colSrc?.kind === 'state' ? colSrc : null;
+      const selOut = getOutgoingEdge(graph.edges, node.id, 'onSelect');
+      const selAct = selOut ? getNodeById(graph.nodes, selOut.toNode) : null;
+
+      const nav = document.createElement('nav');
+      nav.className = 'gen-nav-rail-bar';
+      nav.setAttribute('aria-label', node.brand || node.name);
+      if (variant !== 'bottom') {
+        nav.style.setProperty('--nav-w', `${Math.max(64, Math.min(340, node.widthPx || 200))}px`);
+      }
+
+      const head = document.createElement('div');
+      head.className = 'gen-nav-rail-head';
+      const brandEl = document.createElement('span');
+      brandEl.className = 'gen-nav-rail-brand';
+      brandEl.textContent = node.brand || node.name;
+      head.appendChild(brandEl);
+      if (node.collapsible && variant !== 'bottom') {
+        const colBtn = document.createElement('button');
+        colBtn.type = 'button';
+        colBtn.className = 'gen-nav-collapse-btn';
+        colBtn.title = 'Toggle sidebar collapse';
+        colBtn.textContent = '◧';
+        colBtn.addEventListener('click', () => {
+          const nextCollapsed = !shell.classList.contains('is-collapsed');
+          shell.classList.toggle('is-collapsed', nextCollapsed);
+          if (colState) {
+            setFieldAndRefresh(colState.name, nextCollapsed, colState.id);
+          }
+        });
+        head.appendChild(colBtn);
+      }
+      nav.appendChild(head);
+
+      const list = document.createElement('div');
+      list.className = 'gen-nav-rail-items';
+      (node.items || []).forEach((it, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `gen-nav-item${idx === 0 ? ' active' : ''}`;
+        btn.dataset.navItemId = it.id;
+        btn.dataset.navItemIdx = String(idx);
+        btn.innerHTML = `<span class="gen-nav-icon" aria-hidden="true">${escapeHtml(it.icon || '◈')}</span><span class="gen-nav-lbl">${escapeHtml(it.label)}</span>${it.badge ? `<span class="gen-nav-badge">${escapeHtml(it.badge)}</span>` : ''}`;
+        btn.addEventListener('click', () => {
+          list.querySelectorAll('.gen-nav-item').forEach((b) => b.classList.toggle('active', b === btn));
+          if (actState) {
+            const val = actState.leanType === 'Nat' || actState.leanType === 'Int' ? idx : it.id;
+            setFieldAndRefresh(actState.name, val, actState.id);
+          }
+          if (selAct?.kind === 'action') {
+            dispatchActionAndRefresh(selAct.id, node.id);
+          }
+        });
+        list.appendChild(btn);
+      });
+      nav.appendChild(list);
+
+      const main = document.createElement('div');
+      main.className = 'gen-nav-rail-main';
+      getViewChildren(graph, node.id).forEach((ch) => main.appendChild(buildDom(ch)));
+
+      shell.appendChild(nav);
+      shell.appendChild(main);
+      return shell;
+    }
+
+    if (node.kind === 'command_bar') {
+      const setFieldAndRefresh = (field: string, val: string | number | boolean, srcId: string) => {
+        commitRuntimeTransition(state, `set ${field}`, () => { state.runtimeState[field] = val; }, callbacks, srcId);
+      };
+      const dispatchActionAndRefresh = (actionId: string, srcId: string) => {
+        const act = getNodeById(graph.nodes, actionId);
+        if (act?.kind !== 'action') return;
+        commitRuntimeTransition(state, `dispatch Action.${act.name}`, () => {
+          state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+        }, callbacks, srcId);
+      };
+      const bar = document.createElement('header');
+      bar.className = `gen-cmd-bar${node.sticky ? ' is-sticky' : ''}`;
+      bar.dataset.previewNodeId = node.id;
+      applyWiredStyle(bar, node.id);
+
+      const qEdge = getIncomingEdge(graph.edges, node.id, 'query');
+      const qSrc = qEdge ? getNodeById(graph.nodes, qEdge.fromNode) : null;
+      const qState = qSrc?.kind === 'state' ? qSrc : null;
+      const cmdOut = getOutgoingEdge(graph.edges, node.id, 'onCommand');
+      const cmdAct = cmdOut ? getNodeById(graph.nodes, cmdOut.toNode) : null;
+
+      const left = document.createElement('div');
+      left.className = 'gen-cmd-left';
+      left.innerHTML = `<strong class="gen-cmd-title">${escapeHtml(node.title || node.name)}</strong>${node.subtitle ? `<span class="gen-cmd-sub">${escapeHtml(node.subtitle)}</span>` : ''}`;
+      bar.appendChild(left);
+
+      const right = document.createElement('div');
+      right.className = 'gen-cmd-right';
+      if (node.showSearch) {
+        const search = document.createElement('input');
+        search.type = 'search';
+        search.className = 'gen-cmd-search';
+        search.placeholder = node.searchPlaceholder || 'Search…';
+        search.dataset.cmdSearch = node.id;
+        if (qState) {
+          search.value = String(state.runtimeState[qState.name] ?? '');
+          search.addEventListener('input', () => {
+            setFieldAndRefresh(qState.name, search.value, qState.id);
+          });
+        }
+        right.appendChild(search);
+      }
+
+      (node.items || []).forEach((it) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `gen-cmd-btn variant-${it.variant || 'default'}`;
+        btn.innerHTML = `${it.icon ? `<span>${escapeHtml(it.icon)}</span>` : ''}<span>${escapeHtml(it.label)}</span>${it.shortcut ? `<kbd>${escapeHtml(it.shortcut)}</kbd>` : ''}`;
+        btn.addEventListener('click', () => {
+          if (cmdAct?.kind === 'action') {
+            dispatchActionAndRefresh(cmdAct.id, node.id);
+          }
+        });
+        right.appendChild(btn);
+      });
+      getViewChildren(graph, node.id).forEach((ch) => right.appendChild(buildDom(ch)));
+      bar.appendChild(right);
+      return bar;
+    }
+
+    if (node.kind === 'dock_layout') {
+      const wrap = document.createElement('section');
+      wrap.className = 'gen-dock-layout';
+      wrap.dataset.previewNodeId = node.id;
+      wrap.style.minHeight = `${Math.max(200, node.minHeightPx || 340)}px`;
+      applyWiredStyle(wrap, node.id);
+
+      const children = getViewChildren(graph, node.id);
+      const panes = children.filter((c): c is Extract<ViewNode, { kind: 'dock_pane' }> => c.kind === 'dock_pane');
+      const leftPanes = panes.filter((p) => p.zone === 'left');
+      const rightPanes = panes.filter((p) => p.zone === 'right');
+      const bottomPanes = panes.filter((p) => p.zone === 'bottom');
+      const centerPanes = panes.filter((p) => p.zone === 'center' || p.zone === 'floating');
+      const loose = children.filter((c) => c.kind !== 'dock_pane');
+
+      const zoneState = {
+        left: node.showLeft && leftPanes.length > 0,
+        right: node.showRight && rightPanes.length > 0,
+        bottom: node.showBottom && bottomPanes.length > 0
+      };
+
+      const topBar = document.createElement('div');
+      topBar.className = 'gen-dock-chrome';
+      topBar.innerHTML = `<span class="gen-dock-chrome-title">⊞ ${escapeHtml(node.title || node.name)}</span>`;
+      const toggles = document.createElement('div');
+      toggles.className = 'gen-dock-toggles';
+
+      const midRow = document.createElement('div');
+      midRow.className = 'gen-dock-mid';
+
+      const buildZone = (zoneKey: 'left' | 'center' | 'right' | 'bottom', items: Array<ViewNode | SubProgramNode>) => {
+        const z = document.createElement('div');
+        z.className = `gen-dock-zone zone-${zoneKey}`;
+        if (items.length > 1) {
+          const tabStrip = document.createElement('div');
+          tabStrip.className = 'gen-dock-zone-tabs';
+          const bodies: HTMLElement[] = [];
+          items.forEach((item, idx) => {
+            const tabBtn = document.createElement('button');
+            tabBtn.type = 'button';
+            tabBtn.className = `gen-dock-ztab${idx === 0 ? ' active' : ''}`;
+            const lbl = item.kind === 'dock_pane' ? `${item.icon ? `${item.icon} ` : ''}${item.title}` : item.name;
+            tabBtn.textContent = lbl;
+            const body = buildDom(item);
+            if (idx > 0) body.hidden = true;
+            bodies.push(body);
+            tabBtn.addEventListener('click', () => {
+              tabStrip.querySelectorAll('.gen-dock-ztab').forEach((b, i) => b.classList.toggle('active', i === idx));
+              bodies.forEach((b, i) => {
+                b.hidden = i !== idx;
+              });
+            });
+            tabStrip.appendChild(tabBtn);
+          });
+          z.appendChild(tabStrip);
+          bodies.forEach((b) => z.appendChild(b));
+        } else {
+          items.forEach((item) => z.appendChild(buildDom(item)));
+        }
+        return z;
+      };
+
+      const leftEl = leftPanes.length ? buildZone('left', leftPanes) : null;
+      const centerEl = buildZone('center', [...centerPanes, ...loose]);
+      const rightEl = rightPanes.length ? buildZone('right', rightPanes) : null;
+      const bottomEl = bottomPanes.length ? buildZone('bottom', bottomPanes) : null;
+
+      const syncGrid = () => {
+        const cols: string[] = [];
+        if (leftEl) {
+          leftEl.hidden = !zoneState.left;
+          if (zoneState.left) cols.push(`minmax(110px, ${Math.min(240, Math.max(110, node.leftSizePx || 170))}px)`);
+        }
+        cols.push('minmax(0, 1fr)');
+        if (rightEl) {
+          rightEl.hidden = !zoneState.right;
+          if (zoneState.right) cols.push(`minmax(110px, ${Math.min(240, Math.max(110, node.rightSizePx || 180))}px)`);
+        }
+        midRow.style.gridTemplateColumns = cols.join(' ');
+        if (bottomEl) {
+          bottomEl.hidden = !zoneState.bottom;
+          bottomEl.style.minHeight = `${Math.max(60, Math.min(200, node.bottomSizePx || 100))}px`;
+        }
+      };
+
+      const makeToggle = (key: 'left' | 'right' | 'bottom', label: string, enabled: boolean) => {
+        if (!enabled) return;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `gen-dock-toggle-btn${zoneState[key] ? ' active' : ''}`;
+        b.textContent = label;
+        b.addEventListener('click', () => {
+          zoneState[key] = !zoneState[key];
+          b.classList.toggle('active', zoneState[key]);
+          syncGrid();
+        });
+        toggles.appendChild(b);
+      };
+      makeToggle('left', '◧ Left', leftPanes.length > 0);
+      makeToggle('bottom', '⬓ Bottom', bottomPanes.length > 0);
+      makeToggle('right', '◨ Right', rightPanes.length > 0);
+
+      topBar.appendChild(toggles);
+      wrap.appendChild(topBar);
+      if (leftEl) midRow.appendChild(leftEl);
+      midRow.appendChild(centerEl);
+      if (rightEl) midRow.appendChild(rightEl);
+      wrap.appendChild(midRow);
+      if (bottomEl) wrap.appendChild(bottomEl);
+      syncGrid();
+      return wrap;
+    }
+
+    if (node.kind === 'dock_pane') {
+      const setFieldAndRefresh = (field: string, val: string | number | boolean, srcId: string) => {
+        commitRuntimeTransition(state, `set ${field}`, () => { state.runtimeState[field] = val; }, callbacks, srcId);
+      };
+      const dispatchActionAndRefresh = (actionId: string, srcId: string) => {
+        const act = getNodeById(graph.nodes, actionId);
+        if (act?.kind !== 'action') return;
+        commitRuntimeTransition(state, `dispatch Action.${act.name}`, () => {
+          state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+        }, callbacks, srcId);
+      };
+      const pane = document.createElement('section');
+      pane.className = `gen-dock-pane zone-${node.zone || 'center'}`;
+      pane.dataset.previewNodeId = node.id;
+      applyWiredStyle(pane, node.id);
+
+      const closeOut = getOutgoingEdge(graph.edges, node.id, 'onClose');
+      const closeAct = closeOut ? getNodeById(graph.nodes, closeOut.toNode) : null;
+      const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+      const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+      const openState = openSrc?.kind === 'state' ? openSrc : null;
+
+      const head = document.createElement('header');
+      head.className = 'gen-dock-pane-head';
+      head.innerHTML = `<span class="gen-dock-pane-title">${node.icon ? `<span>${escapeHtml(node.icon)}</span>` : ''}<span>${escapeHtml(node.title || node.name)}</span>${node.badge ? `<span class="gen-dock-pane-badge">${escapeHtml(node.badge)}</span>` : ''}</span>`;
+      const acts = document.createElement('div');
+      acts.className = 'gen-dock-pane-acts';
+
+      const body = document.createElement('div');
+      body.className = 'gen-dock-pane-body layout-col';
+      getViewChildren(graph, node.id).forEach((ch) => body.appendChild(buildDom(ch)));
+
+      if (node.collapsible) {
+        const colBtn = document.createElement('button');
+        colBtn.type = 'button';
+        colBtn.className = 'gen-dock-pane-btn';
+        colBtn.title = 'Collapse pane';
+        colBtn.textContent = '▾';
+        colBtn.addEventListener('click', () => {
+          body.hidden = !body.hidden;
+          colBtn.textContent = body.hidden ? '▸' : '▾';
+        });
+        acts.appendChild(colBtn);
+      }
+      if (node.floatable) {
+        const fltBtn = document.createElement('button');
+        fltBtn.type = 'button';
+        fltBtn.className = 'gen-dock-pane-btn';
+        fltBtn.title = 'Toggle floating highlight';
+        fltBtn.textContent = '❐';
+        fltBtn.addEventListener('click', () => {
+          pane.classList.toggle('is-floating');
+        });
+        acts.appendChild(fltBtn);
+      }
+      if (node.closable) {
+        const clsBtn = document.createElement('button');
+        clsBtn.type = 'button';
+        clsBtn.className = 'gen-dock-pane-btn';
+        clsBtn.title = 'Close pane';
+        clsBtn.textContent = '×';
+        clsBtn.addEventListener('click', () => {
+          if (openState) {
+            setFieldAndRefresh(openState.name, false, openState.id);
+          } else if (closeAct?.kind === 'action') {
+            dispatchActionAndRefresh(closeAct.id, node.id);
+          } else {
+            pane.hidden = true;
+          }
+        });
+        acts.appendChild(clsBtn);
+      }
+      head.appendChild(acts);
+      pane.appendChild(head);
+      pane.appendChild(body);
+      return pane;
+    }
+
+    if (node.kind === 'tab_view') {
+      const setFieldAndRefresh = (field: string, val: string | number | boolean, srcId: string) => {
+        commitRuntimeTransition(state, `set ${field}`, () => { state.runtimeState[field] = val; }, callbacks, srcId);
+      };
+      const dispatchActionAndRefresh = (actionId: string, srcId: string) => {
+        const act = getNodeById(graph.nodes, actionId);
+        if (act?.kind !== 'action') return;
+        commitRuntimeTransition(state, `dispatch Action.${act.name}`, () => {
+          state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+        }, callbacks, srcId);
+      };
+      const wrap = document.createElement('section');
+      const variant = node.variant || 'underline';
+      const pos = variant === 'vertical' ? 'left' : node.tabPosition || 'top';
+      wrap.className = `gen-tab-view variant-${variant} pos-${pos}`;
+      wrap.dataset.previewNodeId = node.id;
+      applyWiredStyle(wrap, node.id);
+
+      const actEdge = getIncomingEdge(graph.edges, node.id, 'activeTab');
+      const actSrc = actEdge ? getNodeById(graph.nodes, actEdge.fromNode) : null;
+      const actState = actSrc?.kind === 'state' ? actSrc : null;
+      const changeOut = getOutgoingEdge(graph.edges, node.id, 'onTabChange');
+      const changeAct = changeOut ? getNodeById(graph.nodes, changeOut.toNode) : null;
+      const addOut = getOutgoingEdge(graph.edges, node.id, 'onTabAdd');
+      const addAct = addOut ? getNodeById(graph.nodes, addOut.toNode) : null;
+
+      const children = getViewChildren(graph, node.id);
+      const tabDefs = children.some((c) => c.kind === 'tab_page')
+        ? children.map((ch, idx) =>
+            ch.kind === 'tab_page'
+              ? {
+                  id: ch.id,
+                  label: ch.title || ch.name,
+                  icon: ch.icon,
+                  badge: ch.badge,
+                  closable: ch.closable || node.closable,
+                  disabled: ch.disabled
+                }
+              : { id: ch.id, label: node.tabs?.[idx]?.label || ch.name, icon: node.tabs?.[idx]?.icon, badge: node.tabs?.[idx]?.badge, closable: node.closable, disabled: false }
+          )
+        : (node.tabs || []).map((t) => ({ ...t, closable: t.closable ?? node.closable, disabled: false }));
+
+      const bar = document.createElement('div');
+      bar.className = 'gen-tab-view-bar';
+      bar.setAttribute('role', 'tablist');
+
+      const bodyWrap = document.createElement('div');
+      bodyWrap.className = 'gen-tab-view-body';
+
+      const panels = children.map((ch, idx) => {
+        const panel = document.createElement('div');
+        panel.className = 'gen-tab-panel';
+        panel.setAttribute('role', 'tabpanel');
+        panel.dataset.tabPanelIdx = String(idx);
+        panel.appendChild(buildDom(ch));
+        if (idx > 0) panel.hidden = true;
+        bodyWrap.appendChild(panel);
+        return panel;
+      });
+
+      const activate = (idx: number, emitState = true) => {
+        bar.querySelectorAll<HTMLButtonElement>('.gen-tv-tab').forEach((b) => {
+          const bIdx = Number(b.dataset.tabIdx);
+          b.classList.toggle('active', bIdx === idx);
+          b.setAttribute('aria-selected', String(bIdx === idx));
+        });
+        panels.forEach((p, i) => {
+          p.hidden = i !== idx;
+        });
+        if (emitState && actState) {
+          const val = actState.leanType === 'String' ? tabDefs[idx]?.id || String(idx) : idx;
+          setFieldAndRefresh(actState.name, val, actState.id);
+        }
+        if (emitState && changeAct?.kind === 'action') {
+          dispatchActionAndRefresh(changeAct.id, node.id);
+        }
+      };
+
+      tabDefs.forEach((t, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `gen-tv-tab${idx === 0 ? ' active' : ''}`;
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', idx === 0 ? 'true' : 'false');
+        btn.dataset.tabIdx = String(idx);
+        btn.dataset.tabId = t.id;
+        if (t.disabled) btn.disabled = true;
+        btn.innerHTML = `${t.icon ? `<span class="gen-tv-icon">${escapeHtml(t.icon)}</span>` : ''}<span>${escapeHtml(t.label)}</span>${t.badge ? `<span class="gen-tv-badge">${escapeHtml(t.badge)}</span>` : ''}`;
+        if (t.closable) {
+          const x = document.createElement('span');
+          x.className = 'gen-tv-close';
+          x.title = 'Close tab';
+          x.textContent = '×';
+          x.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            btn.hidden = true;
+            if (panels[idx]) panels[idx].hidden = true;
+            const nextBtn = Array.from(bar.querySelectorAll<HTMLButtonElement>('.gen-tv-tab')).find((b) => !b.hidden);
+            if (nextBtn) activate(Number(nextBtn.dataset.tabIdx) || 0, true);
+          });
+          btn.appendChild(x);
+        }
+        btn.addEventListener('click', () => activate(idx, true));
+        bar.appendChild(btn);
+      });
+
+      if (node.addable) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'gen-tv-add-btn';
+        addBtn.title = 'Add tab / trigger action';
+        addBtn.textContent = '+';
+        addBtn.addEventListener('click', () => {
+          const hiddenTab = Array.from(bar.querySelectorAll<HTMLButtonElement>('.gen-tv-tab')).find((b) => b.hidden);
+          if (hiddenTab) {
+            hiddenTab.hidden = false;
+            activate(Number(hiddenTab.dataset.tabIdx) || 0, true);
+          } else if (addAct?.kind === 'action') {
+            dispatchActionAndRefresh(addAct.id, node.id);
+          }
+        });
+        bar.appendChild(addBtn);
+      }
+
+      wrap.appendChild(bar);
+      wrap.appendChild(bodyWrap);
+      return wrap;
+    }
+
+    if (node.kind === 'tab_page') {
+      const page = document.createElement('div');
+      page.className = `gen-tab-page layout-${node.layout || 'col'}`;
+      page.dataset.previewNodeId = node.id;
+      applyWiredStyle(page, node.id);
+      getViewChildren(graph, node.id).forEach((ch) => page.appendChild(buildDom(ch)));
+      return page;
     }
 
     if (node.kind === 'chart') {
@@ -2932,6 +3417,69 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     const edge = getIncomingEdge(graph.edges, node.id, 'open');
     const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
     if (src) el.style.display = env[src.name] ? '' : 'none';
+  });
+
+  getNodesByKind(graph.nodes, 'dock_pane').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(graph.edges, node.id, 'open');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+    if (src) el.style.display = env[src.name] ? '' : 'none';
+  });
+
+  getNodesByKind(graph.nodes, 'nav_rail').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(graph.edges, node.id, 'active');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+    if (src) {
+      const cur = env[src.name];
+      el.querySelectorAll<HTMLButtonElement>('.gen-nav-item').forEach((b) => {
+        const match = typeof cur === 'number' ? Number(b.dataset.navItemIdx) === cur : b.dataset.navItemId === String(cur);
+        b.classList.toggle('active', match);
+      });
+    }
+    const colEdge = getIncomingEdge(graph.edges, node.id, 'collapsed');
+    const colSrc = colEdge ? getNodeById(graph.nodes, colEdge.fromNode) : null;
+    if (colSrc) {
+      el.classList.toggle('is-collapsed', Boolean(env[colSrc.name]));
+    }
+  });
+
+  getNodesByKind(graph.nodes, 'command_bar').forEach((node) => {
+    const inp = mount.querySelector<HTMLInputElement>(`input[data-cmd-search="${node.id}"]`);
+    if (!inp) return;
+    const edge = getIncomingEdge(graph.edges, node.id, 'query');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+    if (src && document.activeElement !== inp) {
+      inp.value = String(env[src.name] ?? '');
+    }
+  });
+
+  getNodesByKind(graph.nodes, 'tab_view').forEach((node) => {
+    const el = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!el) return;
+    const edge = getIncomingEdge(graph.edges, node.id, 'activeTab');
+    const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
+    if (src) {
+      const cur = env[src.name];
+      let activeIdx = 0;
+      const tabBtns = Array.from(el.querySelectorAll<HTMLButtonElement>(':scope > .gen-tab-view-bar > .gen-tv-tab'));
+      if (typeof cur === 'number') {
+        activeIdx = Math.max(0, Math.min(Math.max(0, tabBtns.length - 1), Math.floor(cur)));
+      } else {
+        const found = tabBtns.findIndex((b) => b.dataset.tabId === String(cur));
+        activeIdx = found >= 0 ? found : 0;
+      }
+      tabBtns.forEach((b) => {
+        const bIdx = Number(b.dataset.tabIdx);
+        b.classList.toggle('active', bIdx === activeIdx);
+        b.setAttribute('aria-selected', String(bIdx === activeIdx));
+      });
+      el.querySelectorAll<HTMLElement>(':scope > .gen-tab-view-body > .gen-tab-panel').forEach((p, i) => {
+        p.hidden = i !== activeIdx;
+      });
+    }
   });
 
   getNodesByKind(graph.nodes, 'stepper').forEach((node) => {

@@ -47,6 +47,8 @@
             <option value="templated_kit">Templated Controls &amp; Resources Kit</option>
             <option value="verified_templates">Verified Control Templates (Proofs + Multi-Root)</option>
             <option value="custom_logic">Custom Logic, Rules &amp; FSM Engine</option>
+            <option value="workspace_ide">Docking IDE &amp; Tabbed Workbench</option>
+            <option value="nav_dashboard">Navigation Rail &amp; Tabbed Analytics Portal</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -115,6 +117,13 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="badge"><span class="dot" style="background:var(--accent-invariant)"></span>Status Badge</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="avatar"><span class="dot" style="background:var(--accent-computed)"></span>Avatar</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="divider"><span class="dot" style="background:#71717a"></span>Divider</button>
+              <div class="dropdown-heading">Navigation, Docking &amp; Tabbed Views</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="nav_rail"><span class="dot" style="background:#0ea5e9"></span>Navigation Rail / Sidebar</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="command_bar"><span class="dot" style="background:#2563eb"></span>Command / Tool Bar</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dock_layout"><span class="dot" style="background:#6366f1"></span>Docking Workspace Layout</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dock_pane"><span class="dot" style="background:#8b5cf6"></span>Dockable Zone Pane</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="tab_view"><span class="dot" style="background:#14b8a6"></span>Tabbed View Container</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="tab_page"><span class="dot" style="background:#10b981"></span>Named Tab Page</button>
               <div class="dropdown-heading">Expanded Visual UI Elements</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="grid"><span class="dot" style="background:#06b6d4"></span>Responsive Grid</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="split_view"><span class="dot" style="background:#06b6d4"></span>Split View</button>
@@ -482,7 +491,7 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (69 Kinds)</span>
+            <span class="section-title">Node Palette (75 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
@@ -560,6 +569,18 @@
               <button type="button" class="palette-btn" data-add-kind="reroute"><span class="badge-dot" style="background:#94a3b8"></span>Reroute Dot</button>
               <button type="button" class="palette-btn" data-add-kind="portal_out"><span class="badge-dot" style="background:#14b8a6"></span>Portal Out</button>
               <button type="button" class="palette-btn" data-add-kind="portal_in"><span class="badge-dot" style="background:#14b8a6"></span>Portal In</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">Navigation, Docking &amp; Tabbed Views</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="nav_rail"><span class="badge-dot" style="background:#0ea5e9"></span>Nav Rail</button>
+              <button type="button" class="palette-btn" data-add-kind="command_bar"><span class="badge-dot" style="background:#2563eb"></span>Command Bar</button>
+              <button type="button" class="palette-btn" data-add-kind="dock_layout"><span class="badge-dot" style="background:#6366f1"></span>Dock Layout</button>
+              <button type="button" class="palette-btn" data-add-kind="dock_pane"><span class="badge-dot" style="background:#8b5cf6"></span>Dock Pane</button>
+              <button type="button" class="palette-btn" data-add-kind="tab_view"><span class="badge-dot" style="background:#14b8a6"></span>Tab View</button>
+              <button type="button" class="palette-btn" data-add-kind="tab_page"><span class="badge-dot" style="background:#10b981"></span>Tab Page</button>
             </div>
           </div>
 

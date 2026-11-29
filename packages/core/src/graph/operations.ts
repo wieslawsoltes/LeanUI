@@ -701,6 +701,110 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'nav_rail':
+      return {
+        id,
+        category: 'view',
+        kind: 'nav_rail',
+        name: `NavRail${count}`,
+        brand: 'LeanUI App',
+        variant: 'sidebar',
+        items: [
+          { id: 'overview', label: 'Overview', icon: '◈', badge: 'Live' },
+          { id: 'analytics', label: 'Analytics', icon: '📊', badge: '3' },
+          { id: 'settings', label: 'Settings', icon: '⚙' }
+        ],
+        collapsible: true,
+        defaultCollapsed: false,
+        widthPx: 210,
+        x,
+        y
+      };
+    case 'command_bar':
+      return {
+        id,
+        category: 'view',
+        kind: 'command_bar',
+        name: `CommandBar${count}`,
+        title: 'Workspace',
+        subtitle: 'Verified Shell',
+        items: [
+          { id: 'run', label: 'Run', icon: '▶', shortcut: 'F5', variant: 'primary' },
+          { id: 'prove', label: 'Prove', icon: 'λ', shortcut: '⌘P', variant: 'default' },
+          { id: 'reset', label: 'Reset', icon: '↺', variant: 'default' }
+        ],
+        showSearch: true,
+        searchPlaceholder: 'Search commands or views…',
+        sticky: true,
+        x,
+        y
+      };
+    case 'dock_layout':
+      return {
+        id,
+        category: 'view',
+        kind: 'dock_layout',
+        name: `DockLayout${count}`,
+        title: `Workspace Dock ${count}`,
+        leftSizePx: 210,
+        rightSizePx: 230,
+        bottomSizePx: 120,
+        showLeft: true,
+        showRight: true,
+        showBottom: true,
+        resizable: true,
+        minHeightPx: 360,
+        x,
+        y
+      };
+    case 'dock_pane':
+      return {
+        id,
+        category: 'view',
+        kind: 'dock_pane',
+        name: `DockPane${count}`,
+        title: `Panel ${count}`,
+        zone: 'center',
+        icon: '◫',
+        closable: true,
+        collapsible: true,
+        floatable: true,
+        x,
+        y
+      };
+    case 'tab_view':
+      return {
+        id,
+        category: 'view',
+        kind: 'tab_view',
+        name: `TabView${count}`,
+        variant: 'underline',
+        tabPosition: 'top',
+        tabs: [
+          { id: 'tab1', label: 'Overview', icon: '◈' },
+          { id: 'tab2', label: 'Details', icon: '▤', badge: '2' },
+          { id: 'tab3', label: 'Activity', icon: '⏱' }
+        ],
+        closable: false,
+        addable: false,
+        scrollable: true,
+        x,
+        y
+      };
+    case 'tab_page':
+      return {
+        id,
+        category: 'view',
+        kind: 'tab_page',
+        name: `TabPage${count}`,
+        title: `Page ${count}`,
+        icon: '◇',
+        closable: false,
+        disabled: false,
+        layout: 'col',
+        x,
+        y
+      };
     case 'chart':
       return {
         id,

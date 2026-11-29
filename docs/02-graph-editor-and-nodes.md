@@ -220,3 +220,20 @@ Every resizable node kind — including **Live App View Previews (`app_preview`)
   - **On-Wire Labels & Exact Hit-Testing**: Inline `fromPort→toPort` trace pills and delete badges are anchored directly onto the routed wire's longest unobstructed segment (with label-to-label collision nudging), and drag-and-drop wire splitting/tapping hit-tests against the exact routed polyline.
 - **Causal Wiring Cone (`Trace`)**: Toggle **`Trace`** in the bottom Canvas HUD to illuminate every upstream input (`↑`) and downstream consumer (`↓`) of the selected node(s) with inline `fromPort→toPort` labels.
 - **Large-Graph Performance**: Graphs with >35 nodes automatically enable frustum culling, 3-tier Zoom LOD (`Full` / `Mid` / `Macro`), and a hardware-accelerated 2D **Minimap** (`Map` toggle; click or drag to pan).
+
+---
+
+## Navigation, Docking & Tabbed Views Controls (6 Enterprise Controls)
+
+| Node Kind | Category | Inputs | Outputs | Purpose & Interactions |
+| :--- | :--- | :--- | :--- | :--- |
+| **`nav_rail`** | Navigation | `parent`, `active` (`String`/`Nat`), `collapsed` (`Bool`), `style`, `res` | `children`, `onSelect` | Collapsible sidebar / icon rail / bottom navigation bar with badges; clicking items updates bound route state & fires `onSelect`. |
+| **`command_bar`** | Navigation | `parent`, `query` (`String`), `style`, `res` | `children`, `onCommand` | Sticky workspace command & search toolbar with shortcut badges (`F5`, `⌘P`), live search binding, and action triggers. |
+| **`dock_layout`** | Docking | `parent`, `activePane` (`String`), `style` | `children` | Full multi-zone IDE docking workspace (`left`, `center`, `right`, `bottom`) with zone visibility toggles & stacked zone tabs. |
+| **`dock_pane`** | Docking | `parent`, `open` (`Bool`), `style` | `children`, `onClose` | Titled dockable panel slotted into `left` / `center` / `right` / `bottom` / `floating` with collapse (`▾`), float (`❐`), and close (`×`). |
+| **`tab_view`** | Tabbed Views | `parent`, `activeTab` (`Nat`/`String`), `style`, `res` | `children`, `onTabChange`, `onTabAdd` | Rich tabbed container (`underline`, `pills`, `cards`, `segmented`, `vertical` + `top`/`left`/`bottom`) with optional closable (`×`) and addable (`+`) tabs. |
+| **`tab_page`** | Tabbed Views | `parent`, `disabled` (`Bool`), `style` | `children` | Semantic named tab page with icon, badge, layout (`col`/`row`/`grid`), and formal disabled guard wired directly inside a `tab_view`. |
+
+<!-- diagram: sample-workspace-ide | WorkspaceIDE Showcase — command_bar, dock_layout, 4 dock_panes, cards tab_view & 3 tab_pages -->
+
+<!-- diagram: sample-nav-dashboard | NavAnalyticsPortal Showcase — Collapsible nav_rail, command_bar & pill tab_view -->

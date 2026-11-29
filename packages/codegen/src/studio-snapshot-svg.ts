@@ -54,7 +54,7 @@ export type StudioSnapshotPanelId =
 
 export const ALL_STUDIO_SNAPSHOT_PANELS: Array<{ id: StudioSnapshotPanelId; label: string; icon: string }> = [
   { id: 'explorer', label: 'Solution Explorer', icon: '⊞' },
-  { id: 'palette', label: 'Node Palette (69 Kinds)', icon: '◈' },
+  { id: 'palette', label: 'Node Palette (75 Kinds)', icon: '◈' },
   { id: 'inspector', label: 'Property Inspector', icon: '⚙' },
   { id: 'preview', label: 'Live Preview', icon: '▶' },
   { id: 'monitor', label: 'State & Invariant Timeline', icon: '⏱' },
@@ -403,7 +403,7 @@ function renderPanelInnerSvg(
       }
       inner = `
         <rect x="10" y="10" width="${w - 86}" height="24" rx="5" fill="${pal.bgNodeCode}" stroke="${pal.border}" stroke-width="0.9" />
-        <text x="18" y="25.5" font-family="Inter,system-ui,sans-serif" font-size="9.8" fill="${pal.textMuted}">Filter 69 node kinds…</text>
+        <text x="18" y="25.5" font-family="Inter,system-ui,sans-serif" font-size="9.8" fill="${pal.textMuted}">Filter 75 node kinds…</text>
         <rect x="${w - 70}" y="10" width="60" height="24" rx="5" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.9" />
         <text x="${w - 40}" y="25.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.2" font-weight="600" fill="${pal.textPrimary}">Templates</text>
         ${chunks.join('\n')}`;

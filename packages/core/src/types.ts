@@ -68,6 +68,12 @@ export type ViewNodeKind =
   | 'table'
   | 'tree_view'
   | 'navbar'
+  | 'nav_rail'
+  | 'command_bar'
+  | 'dock_layout'
+  | 'dock_pane'
+  | 'tab_view'
+  | 'tab_page'
   | 'badge'
   | 'avatar'
   | 'divider'
@@ -1143,6 +1149,107 @@ export interface TemplatedControlNode extends BaseNode {
   routeTransition?: RouteTransitionKind;
 }
 
+/* Navigation, Docking & Tabbed Views Controls (6 enterprise workspace controls) */
+export interface NavRailItemDef {
+  id: string;
+  label: string;
+  icon?: string;
+  badge?: string;
+  route?: string;
+}
+
+export interface NavRailNode extends BaseNode {
+  category: 'view';
+  kind: 'nav_rail';
+  brand: string;
+  variant: 'sidebar' | 'rail' | 'bottom';
+  items: NavRailItemDef[];
+  collapsible: boolean;
+  defaultCollapsed: boolean;
+  widthPx: number;
+  resourceKey?: string;
+}
+
+export interface CommandBarItemDef {
+  id: string;
+  label: string;
+  icon?: string;
+  shortcut?: string;
+  variant?: 'default' | 'primary' | 'danger';
+}
+
+export interface CommandBarNode extends BaseNode {
+  category: 'view';
+  kind: 'command_bar';
+  title: string;
+  subtitle?: string;
+  items: CommandBarItemDef[];
+  showSearch: boolean;
+  searchPlaceholder?: string;
+  sticky: boolean;
+  resourceKey?: string;
+}
+
+export interface DockLayoutNode extends BaseNode {
+  category: 'view';
+  kind: 'dock_layout';
+  title: string;
+  leftSizePx: number;
+  rightSizePx: number;
+  bottomSizePx: number;
+  showLeft: boolean;
+  showRight: boolean;
+  showBottom: boolean;
+  resizable: boolean;
+  minHeightPx: number;
+}
+
+export type DockPaneZone = 'left' | 'center' | 'right' | 'bottom' | 'floating';
+
+export interface DockPaneNode extends BaseNode {
+  category: 'view';
+  kind: 'dock_pane';
+  title: string;
+  zone: DockPaneZone;
+  icon?: string;
+  badge?: string;
+  closable: boolean;
+  collapsible: boolean;
+  floatable: boolean;
+}
+
+export interface TabViewItemDef {
+  id: string;
+  label: string;
+  icon?: string;
+  badge?: string;
+  closable?: boolean;
+}
+
+export type TabViewVariant = 'underline' | 'pills' | 'cards' | 'segmented' | 'vertical';
+
+export interface TabViewNode extends BaseNode {
+  category: 'view';
+  kind: 'tab_view';
+  variant: TabViewVariant;
+  tabPosition: 'top' | 'left' | 'bottom';
+  tabs: TabViewItemDef[];
+  closable: boolean;
+  addable: boolean;
+  scrollable: boolean;
+}
+
+export interface TabPageNode extends BaseNode {
+  category: 'view';
+  kind: 'tab_page';
+  title: string;
+  icon?: string;
+  badge?: string;
+  closable: boolean;
+  disabled: boolean;
+  layout: 'col' | 'row' | 'grid';
+}
+
 export type LeanNode = LeanTypeNode | LeanDefNode | LeanTheoremNode | LeanTacticNode;
 
 export type ViewModelNode =
@@ -1196,6 +1303,12 @@ export type ViewNode =
   | TableViewNode
   | TreeViewNode
   | NavbarNode
+  | NavRailNode
+  | CommandBarNode
+  | DockLayoutNode
+  | DockPaneNode
+  | TabViewNode
+  | TabPageNode
   | BadgeNode
   | AvatarNode
   | DividerNode
@@ -1285,6 +1398,12 @@ export type NodeByKindMap = {
   table: TableViewNode;
   tree_view: TreeViewNode;
   navbar: NavbarNode;
+  nav_rail: NavRailNode;
+  command_bar: CommandBarNode;
+  dock_layout: DockLayoutNode;
+  dock_pane: DockPaneNode;
+  tab_view: TabViewNode;
+  tab_page: TabPageNode;
   badge: BadgeNode;
   avatar: AvatarNode;
   divider: DividerNode;
@@ -1331,7 +1450,9 @@ export type PresetKey =
   | 'lean_workbench'
   | 'templated_kit'
   | 'verified_templates'
-  | 'custom_logic';
+  | 'custom_logic'
+  | 'workspace_ide'
+  | 'nav_dashboard';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

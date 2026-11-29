@@ -66,13 +66,15 @@ When Studio opens, you will see three clean areas:
 
 ---
 
-## Explore the 13 Built-In Verified Presets
+## Explore the 15 Built-In Verified Presets
 
 Switch presets anytime using the **Preset dropdown** in the topbar or browse them in the **`⊞ Solution`** Explorer:
 
 | Preset | Category | What It Demonstrates |
 | :--- | :--- | :--- |
 | **Bounded Counter** | Starter | Bounded `Nat` state (`0 ≤ count ≤ maxLimit`), safe actions, disabled guard & Lean 4 invariant proof. |
+| **Docking IDE & Tabbed Workbench** | Navigation, Docking & Tabs | `command_bar`, 4-zone `dock_layout`, collapsible/floatable `dock_pane`s, closable/addable `tab_view` (`cards`) & named `tab_page`s with formal Lean 4 bounds proofs. |
+| **Navigation Rail & Tabbed Analytics Portal** | Navigation & Tabbed Views | Collapsible `nav_rail` sidebar, `command_bar`, `pills` `tab_view` + 3 `tab_page` views, live `slider`, WCAG AAA style & formal SLA invariants. |
 | **Verified Design Portal** | Design & i18n | WCAG AA `style` tokens, EN/DE/PL `resource` dictionary, bounded `slider`, `accordion`, and custom `proof_rule`. |
 | **Lean 4 Proof Workbench** | Formal Methods | Custom `lean_type`, `lean_def`, `lean_tactic`, and `lean_theorem` nodes called directly inside live UI expressions. |
 | **Templated Controls Kit** | Design System | Reusable `control_template` blueprints with Light/Dark tokens and `ContentPresenter` slots. |
@@ -85,6 +87,10 @@ Switch presets anytime using the **Preset dropdown** in the topbar or browse the
 | **Hacker News Reader** | Live API | Real Hacker News Firebase API `datasource` + reactive `data_query` search & score filter. |
 | **MS Access Orders DB** | Relational DB | Relational `customers` + `orders` tables with Autonumber PK, verified Foreign Key, `INNER JOIN` & Auto-Form. |
 | **Firebase Live & Local CSV** | Realtime & Files | Multi-tab synced Firestore emulator (`BroadcastChannel`) paired with drag-and-drop CSV/JSON upload. |
+
+<!-- diagram: sample-workspace-ide | Showcase Preset — Docking IDE & Tabbed Workbench (command_bar, dock_layout, 4 dock_panes, tab_view & tab_pages) -->
+
+<!-- diagram: sample-nav-dashboard | Showcase Preset — Navigation Rail & Tabbed Analytics Portal (collapsible nav_rail, command_bar & pill tab_view) -->
 
 ---
 

@@ -13,6 +13,8 @@ import { TASKS_PRESET } from './tasks.js';
 import { TEMPLATED_KIT_PRESET } from './templated-kit.js';
 import { VERIFIED_PORTAL_PRESET } from './verified-portal.js';
 import { VERIFIED_TEMPLATES_PRESET } from './verified-templates.js';
+import { WORKSPACE_IDE_PRESET } from './workspace-ide.js';
+import { NAV_DASHBOARD_PRESET } from './nav-dashboard.js';
 
 export {
   COUNTER_PRESET,
@@ -27,7 +29,9 @@ export {
   LEAN_WORKBENCH_PRESET,
   TEMPLATED_KIT_PRESET,
   VERIFIED_TEMPLATES_PRESET,
-  CUSTOM_LOGIC_PRESET
+  CUSTOM_LOGIC_PRESET,
+  WORKSPACE_IDE_PRESET,
+  NAV_DASHBOARD_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -43,7 +47,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   lean_workbench: LEAN_WORKBENCH_PRESET,
   templated_kit: TEMPLATED_KIT_PRESET,
   verified_templates: VERIFIED_TEMPLATES_PRESET,
-  custom_logic: CUSTOM_LOGIC_PRESET
+  custom_logic: CUSTOM_LOGIC_PRESET,
+  workspace_ide: WORKSPACE_IDE_PRESET,
+  nav_dashboard: NAV_DASHBOARD_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -59,7 +65,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   LEAN_WORKBENCH_PRESET,
   TEMPLATED_KIT_PRESET,
   VERIFIED_TEMPLATES_PRESET,
-  CUSTOM_LOGIC_PRESET
+  CUSTOM_LOGIC_PRESET,
+  WORKSPACE_IDE_PRESET,
+  NAV_DASHBOARD_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

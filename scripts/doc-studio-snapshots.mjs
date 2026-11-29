@@ -1176,5 +1176,36 @@ export function generateStudioGranularSnapshots(diagramsDir) {
     ]
   });
 
+  // =========================================================================
+  // D. NEW NAVIGATION, DOCKING & TABBED VIEWS SHOWCASE PRESETS
+  // =========================================================================
+  const workspaceIde = clonePreset('workspace_ide');
+  writePair('sample-workspace-ide', workspaceIde, {
+    mode: 'graph',
+    stateCapture: 'clean',
+    title: 'Showcase Preset · Docking IDE & Tabbed Workbench (WorkspaceIDE)',
+    subtitle: 'command_bar + dock_layout + 4 dock_pane zones + closable/addable tab_view (cards) + 3 tab_pages · Lean 4 Proved',
+    verificationSummary: '✓ Lean 4 Proved (0 err)',
+    annotations: [
+      { badge: '1', nodeId: 'vw_cmdbar', title: 'Command Bar (command_bar)', description: 'Top workspace toolbar with live search query binding & Run Build / Prove commands.', color: '#2563eb' },
+      { badge: '2', nodeId: 'vw_dock', title: 'Docking Workspace (dock_layout)', description: 'Multi-zone IDE shell slotting left, center, right, and bottom dock_pane nodes.', color: '#6366f1' },
+      { badge: '3', nodeId: 'vw_tabs', title: 'Tabbed Document View (tab_view)', description: 'Cards-variant tabbed container with closable/addable tabs bound to activeTab <= 2.', color: '#14b8a6' }
+    ]
+  });
+
+  const navDash = clonePreset('nav_dashboard');
+  writePair('sample-nav-dashboard', navDash, {
+    mode: 'graph',
+    stateCapture: 'clean',
+    title: 'Showcase Preset · Navigation Rail & Tabbed Analytics Portal',
+    subtitle: 'Collapsible nav_rail sidebar + command_bar + pills tab_view + 3 tab_pages + WCAG AAA StyleToken · Lean 4 Proved',
+    verificationSummary: '✓ Lean 4 Proved (0 err)',
+    annotations: [
+      { badge: '1', nodeId: 'vw_rail', title: 'Collapsible Navigation Rail (nav_rail)', description: 'Icon+badge sidebar bound to activeSection & railCollapsed with collapsible toggle.', color: '#0ea5e9' },
+      { badge: '2', nodeId: 'vw_tabs', title: 'Pill Tabbed View (tab_view + tab_page)', description: 'Switches Overview, Telemetry (Slider), and Alerts pages with reactive state.', color: '#14b8a6' },
+      { badge: '3', nodeId: 'inv_thresh', title: 'Formal Safety Invariants', description: 'Lean 4 proves alertThreshold <= 100 and activeUsers <= 500 across every action.', color: '#059669' }
+    ]
+  });
+
   return count;
 }

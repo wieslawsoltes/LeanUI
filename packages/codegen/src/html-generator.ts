@@ -349,6 +349,97 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
       return `${pad}<aside class="card-box layout-col variant-bordered"${visAttr}><h3>${escapeHtml(node.title)}</h3>\n${inner}\n${pad}</aside>`;
     }
+    if (node.kind === 'nav_rail') {
+      const actEdge = getIncomingEdge(graph.edges, node.id, 'active');
+      const actSrc = actEdge ? getNodeById(graph.nodes, actEdge.fromNode) : null;
+      const bindState = actSrc && actSrc.kind === 'state' ? sanitizeIdent(actSrc.name) : '';
+      const isBottom = node.variant === 'bottom';
+      const navBtns = (node.items || [])
+        .map(
+          (it, idx) =>
+            `<button type="button" class="btn btn-secondary nav-rail-item${idx === 0 ? ' active' : ''}" data-nav-rail-btn="${escapeHtml(node.id)}" data-nav-val="${escapeHtml(actSrc?.kind === 'state' && actSrc.leanType === 'Nat' ? String(idx) : it.id)}"${bindState ? ` data-bind-nav-state="${escapeHtml(bindState)}"` : ''}>${it.icon ? `${escapeHtml(it.icon)} ` : ''}${escapeHtml(it.label)}${it.badge ? ` <span class="badge">${escapeHtml(it.badge)}</span>` : ''}</button>`
+        )
+        .join('');
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      return `${pad}<div class="gen-nav-rail variant-${escapeHtml(node.variant || 'sidebar')}" style="display:flex;flex-direction:${isBottom ? 'column-reverse' : 'row'};gap:12px;width:100%"><nav aria-label="${escapeHtml(node.brand || node.name)}" style="display:flex;flex-direction:${isBottom ? 'row' : 'column'};gap:6px;min-width:${isBottom ? '100%' : `${Math.max(64, node.widthPx || 200)}px`};padding:10px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc"><strong>${escapeHtml(node.brand || node.name)}</strong>${navBtns}</nav><div class="layout-col" style="flex:1;min-width:0">\n${inner}\n${pad}</div></div>`;
+    }
+    if (node.kind === 'command_bar') {
+      const qEdge = getIncomingEdge(graph.edges, node.id, 'query');
+      const qSrc = qEdge ? getNodeById(graph.nodes, qEdge.fromNode) : null;
+      const cmdEdge = getOutgoingEdge(graph.edges, node.id, 'onCommand');
+      const cmdAct = cmdEdge ? getNodeById(graph.nodes, cmdEdge.toNode) : null;
+      const actAttr = cmdAct && cmdAct.kind === 'action' ? ` data-action="${escapeHtml(sanitizeIdent(cmdAct.name))}"` : '';
+      const searchHtml = node.showSearch
+        ? `<input type="search" placeholder="${escapeHtml(node.searchPlaceholder || 'Search…')}" style="max-width:220px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px"${qSrc && qSrc.kind === 'state' ? ` data-bind-input="${escapeHtml(sanitizeIdent(qSrc.name))}" data-lean-type="String"` : ''} />`
+        : '';
+      const btns = (node.items || [])
+        .map(
+          (it) =>
+            `<button type="button" class="btn btn-${it.variant === 'primary' ? 'primary' : it.variant === 'danger' ? 'danger' : 'secondary'}"${actAttr}>${it.icon ? `${escapeHtml(it.icon)} ` : ''}${escapeHtml(it.label)}${it.shortcut ? ` <kbd>${escapeHtml(it.shortcut)}</kbd>` : ''}</button>`
+        )
+        .join('');
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      return `${pad}<header class="gen-command-bar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff"><div><strong>${escapeHtml(node.title || node.name)}</strong>${node.subtitle ? ` <span style="font-size:12px;color:#64748b">${escapeHtml(node.subtitle)}</span>` : ''}</div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${searchHtml}${btns}${inner}</div></header>`;
+    }
+    if (node.kind === 'dock_layout') {
+      const children = getViewChildren(graph, node.id);
+      const panes = children.filter((c) => c.kind === 'dock_pane');
+      const leftPanes = panes.filter((p) => p.zone === 'left');
+      const rightPanes = panes.filter((p) => p.zone === 'right');
+      const bottomPanes = panes.filter((p) => p.zone === 'bottom');
+      const centerPanes = panes.filter((p) => p.zone === 'center' || p.zone === 'floating');
+      const others = children.filter((c) => c.kind !== 'dock_pane');
+      const cols = [
+        node.showLeft && leftPanes.length ? `${Math.max(120, node.leftSizePx || 210)}px` : '',
+        'minmax(0,1fr)',
+        node.showRight && rightPanes.length ? `${Math.max(120, node.rightSizePx || 230)}px` : ''
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const leftHtml = node.showLeft && leftPanes.length ? `<div class="dock-zone dock-left">${leftPanes.map((p) => renderHtmlNode(p, indent + 4)).join('\n')}</div>` : '';
+      const centerHtml = `<div class="dock-zone dock-center" style="min-width:0">${[...centerPanes, ...others].map((p) => renderHtmlNode(p, indent + 4)).join('\n')}</div>`;
+      const rightHtml = node.showRight && rightPanes.length ? `<div class="dock-zone dock-right">${rightPanes.map((p) => renderHtmlNode(p, indent + 4)).join('\n')}</div>` : '';
+      const bottomHtml = node.showBottom && bottomPanes.length ? `<div class="dock-zone dock-bottom" style="border-top:1px solid #e2e8f0;padding-top:8px">${bottomPanes.map((p) => renderHtmlNode(p, indent + 4)).join('\n')}</div>` : '';
+      return `${pad}<section class="gen-dock-layout" aria-label="${escapeHtml(node.title || node.name)}" style="display:flex;flex-direction:column;gap:8px;min-height:${Math.max(200, node.minHeightPx || 360)}px;padding:10px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc"><div style="display:grid;grid-template-columns:${cols};gap:8px;flex:1;min-height:0">${leftHtml}${centerHtml}${rightHtml}</div>${bottomHtml}</section>`;
+    }
+    if (node.kind === 'dock_pane') {
+      const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+      const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+      const visAttr = openSrc ? ` data-bind-visible="${escapeHtml(sanitizeIdent(openSrc.name))}"` : '';
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      return `${pad}<section class="gen-dock-pane zone-${escapeHtml(node.zone || 'center')}"${visAttr} style="border:1px solid #e2e8f0;border-radius:8px;background:#ffffff;overflow:hidden"><header style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#f1f5f9;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700"><span>${node.icon ? `${escapeHtml(node.icon)} ` : ''}${escapeHtml(node.title || node.name)}</span>${node.badge ? `<span class="badge">${escapeHtml(node.badge)}</span>` : ''}</header><div class="layout-col" style="padding:10px">\n${inner}\n${pad}</div></section>`;
+    }
+    if (node.kind === 'tab_view') {
+      const actEdge = getIncomingEdge(graph.edges, node.id, 'activeTab');
+      const actSrc = actEdge ? getNodeById(graph.nodes, actEdge.fromNode) : null;
+      const children = getViewChildren(graph, node.id);
+      const tabDefs = (node.tabs || []).length
+        ? node.tabs
+        : children.map((ch, idx) => ({
+            id: `tab_${idx}`,
+            label: ch.kind === 'tab_page' ? ch.title || ch.name : ch.name,
+            icon: ch.kind === 'tab_page' ? ch.icon : undefined,
+            badge: ch.kind === 'tab_page' ? ch.badge : undefined
+          }));
+      const isVert = node.variant === 'vertical' || node.tabPosition === 'left';
+      const tabBtns = tabDefs
+        .map(
+          (t, idx) =>
+            `<button type="button" role="tab" aria-selected="${idx === 0 ? 'true' : 'false'}" class="btn ${idx === 0 ? 'btn-primary' : 'btn-secondary'}" data-tab-view="${escapeHtml(node.id)}" data-tab-idx="${idx}"${actSrc && actSrc.kind === 'state' ? ` data-bind-tab-state="${escapeHtml(sanitizeIdent(actSrc.name))}"` : ''}>${t.icon ? `${escapeHtml(t.icon)} ` : ''}${escapeHtml(t.label)}${t.badge ? ` <span class="badge">${escapeHtml(t.badge)}</span>` : ''}</button>`
+        )
+        .join('');
+      const panels = children
+        .map(
+          (ch, idx) =>
+            `<div role="tabpanel" data-tab-panel="${escapeHtml(node.id)}" data-panel-idx="${idx}"${idx === 0 ? '' : ' hidden'}>\n${renderHtmlNode(ch, indent + 4)}\n${pad}  </div>`
+        )
+        .join('\n');
+      return `${pad}<section class="gen-tab-view variant-${escapeHtml(node.variant || 'underline')}" style="display:flex;flex-direction:${isVert ? 'row' : node.tabPosition === 'bottom' ? 'column-reverse' : 'column'};gap:8px;border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#ffffff"><div role="tablist" style="display:flex;flex-direction:${isVert ? 'column' : 'row'};gap:6px;flex-wrap:wrap">${tabBtns}</div><div style="flex:1;min-width:0">\n${panels}\n${pad}</div></section>`;
+    }
+    if (node.kind === 'tab_page') {
+      const inner = getViewChildren(graph, node.id).map((ch) => renderHtmlNode(ch, indent + 2)).join('\n');
+      return `${pad}<div class="gen-tab-page layout-${escapeHtml(node.layout || 'col')}" data-title="${escapeHtml(node.title || node.name)}">\n${inner}\n${pad}</div>`;
+    }
     if (node.kind === 'chart') {
       const edge = getIncomingEdge(graph.edges, node.id, 'items');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -938,6 +1029,40 @@ ${actionCases || '      default: break;'}
 
     document.querySelectorAll('[data-action]').forEach(btn => {
       btn.addEventListener('click', () => dispatch(btn.getAttribute('data-action')));
+    });
+
+    document.querySelectorAll('[data-tab-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tvId = btn.getAttribute('data-tab-view');
+        const idx = Number(btn.getAttribute('data-tab-idx')) || 0;
+        const bindKey = btn.getAttribute('data-bind-tab-state');
+        if (bindKey && bindKey in state) {
+          state[bindKey] = idx;
+          render();
+        }
+        document.querySelectorAll('[data-tab-view="' + tvId + '"]').forEach((b, i) => {
+          b.setAttribute('aria-selected', i === idx ? 'true' : 'false');
+          b.className = i === idx ? 'btn btn-primary' : 'btn btn-secondary';
+        });
+        document.querySelectorAll('[data-tab-panel="' + tvId + '"]').forEach((p, i) => {
+          p.hidden = i !== idx;
+        });
+      });
+    });
+
+    document.querySelectorAll('[data-nav-rail-btn]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nrId = btn.getAttribute('data-nav-rail-btn');
+        const val = btn.getAttribute('data-nav-val') || '';
+        const bindKey = btn.getAttribute('data-bind-nav-state');
+        if (bindKey && bindKey in state) {
+          state[bindKey] = typeof state[bindKey] === 'number' ? Number(val) || 0 : val;
+          render();
+        }
+        document.querySelectorAll('[data-nav-rail-btn="' + nrId + '"]').forEach(b => {
+          b.classList.toggle('active', b === btn);
+        });
+      });
     });
 
     document.querySelectorAll('[data-refresh-ds]').forEach(btn => {

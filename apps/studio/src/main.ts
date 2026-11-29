@@ -2104,7 +2104,9 @@ function loadPreset(key: PresetKey): void {
     lean_workbench: 'mod_lean_workbench',
     templated_kit: 'mod_templated_kit',
     verified_templates: 'mod_verified_templates',
-    custom_logic: 'mod_custom_logic'
+    custom_logic: 'mod_custom_logic',
+    workspace_ide: 'mod_workspace_ide',
+    nav_dashboard: 'mod_nav_dashboard'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {

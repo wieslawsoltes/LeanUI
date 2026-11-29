@@ -709,6 +709,68 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: [CHILDREN_OUT, { id: 'onClose', label: 'onClose', portType: 'Event', color: '#f59e0b' }]
       };
+    case 'nav_rail':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'active', label: 'active : String/Nat', portType: 'String', accepts: ['String', 'Nat', 'Int'], color: '#3b82f6' },
+          { id: 'collapsed', label: 'collapsed : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ec4899' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [CHILDREN_OUT, { id: 'onSelect', label: 'onSelect', portType: 'Event', color: '#f59e0b' }]
+      };
+    case 'command_bar':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'query', label: 'query : String', portType: 'String', accepts: ['String'], color: '#3b82f6' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [CHILDREN_OUT, { id: 'onCommand', label: 'onCommand', portType: 'Event', color: '#f59e0b' }]
+      };
+    case 'dock_layout':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'activePane', label: 'activePane : String', portType: 'String', accepts: ['String', 'Nat'], color: '#3b82f6' },
+          STYLE_IN
+        ],
+        outputs: [CHILDREN_OUT]
+      };
+    case 'dock_pane':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'open', label: 'open : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ec4899' },
+          STYLE_IN
+        ],
+        outputs: [CHILDREN_OUT, { id: 'onClose', label: 'onClose', portType: 'Event', color: '#f59e0b' }]
+      };
+    case 'tab_view':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'activeTab', label: 'activeTab : Nat/Str', portType: 'Nat', accepts: ['Nat', 'Int', 'String'], color: '#3b82f6' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [
+          CHILDREN_OUT,
+          { id: 'onTabChange', label: 'onTabChange', portType: 'Event', color: '#f59e0b' },
+          { id: 'onTabAdd', label: 'onTabAdd', portType: 'Event', color: '#10b981' }
+        ]
+      };
+    case 'tab_page':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'disabled', label: 'disabled : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ec4899' },
+          STYLE_IN
+        ],
+        outputs: [CHILDREN_OUT]
+      };
     case 'chart':
       return {
         inputs: [

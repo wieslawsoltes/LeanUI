@@ -422,6 +422,18 @@ function getNodeSummaryLine(graph: SpecGraph, node: GraphNode): string {
       return `FSM [${(node.states || []).join(' → ')}]`;
     case 'templated_control':
       return `<${node.templateName || 'Template'}>`;
+    case 'nav_rail':
+      return `<nav:${node.variant}> ${(node.items || []).map((i) => i.label).join(' · ')}`;
+    case 'command_bar':
+      return `<cmdbar> "${node.title || node.name}" (${(node.items || []).length} cmds)`;
+    case 'dock_layout':
+      return `<dock> L:${node.leftSizePx} R:${node.rightSizePx} B:${node.bottomSizePx}`;
+    case 'dock_pane':
+      return `<pane:${node.zone}> "${node.title || node.name}"`;
+    case 'tab_view':
+      return `<tabs:${node.variant}> ${(node.tabs || []).map((t) => t.label).join(' | ')}`;
+    case 'tab_page':
+      return `<tabpage> "${node.title || node.name}"`;
     default:
       return node.name;
   }

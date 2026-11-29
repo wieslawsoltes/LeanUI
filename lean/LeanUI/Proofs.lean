@@ -40,6 +40,12 @@ mutual
     | .grid cols _ children         => cols ≥ 1 ∧ VNode.listWellFormed s children
     | .splitView _ ratio children   => ratio ≥ 10 ∧ ratio ≤ 90 ∧ VNode.listWellFormed s children
     | .drawer title _ _ children    => title.length > 0 ∧ VNode.listWellFormed s children
+    | .navRail _ _ items _ children => items.length > 0 ∧ VNode.listWellFormed s children
+    | .commandBar title items children => title.length > 0 ∧ items.length > 0 ∧ VNode.listWellFormed s children
+    | .dockLayout _ l r b children  => l ≥ 100 ∧ r ≥ 100 ∧ b ≥ 60 ∧ VNode.listWellFormed s children
+    | .dockPane title _ _ children  => title.length > 0 ∧ VNode.listWellFormed s children
+    | .tabView _ _ labels _ children => labels.length > 0 ∧ VNode.listWellFormed s children
+    | .tabPage title _ children     => title.length > 0 ∧ VNode.listWellFormed s children
     | .chart _ title _              => title.length > 0
     | .stepper steps _              => steps.length > 0
     | .breadcrumb items _           => items.length > 0

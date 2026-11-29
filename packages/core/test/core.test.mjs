@@ -1411,3 +1411,29 @@ test('Universal node sizing, preview presets, 8-handle smart resize, auto-size a
   assert.equal(actNode.sizingMode, 'hug');
   assert.equal(appPrev.previewWidth, 320);
 });
+
+test('Navigation, Docking & Tabbed View controls (nav_rail, command_bar, dock_layout, dock_pane, tab_view, tab_page) & showcase presets', () => {
+  const kinds = ['nav_rail', 'command_bar', 'dock_layout', 'dock_pane', 'tab_view', 'tab_page'];
+  for (const kind of kinds) {
+    const n = createDefaultNode(kind, 1, 100, 100);
+    assert.equal(n.kind, kind);
+    const ports = getNodePorts(n);
+    assert.ok(ports.inputs.some((p) => p.id === 'parent'), `${kind} exposes parent input port`);
+    assert.ok(ports.outputs.some((p) => p.id === 'children'), `${kind} exposes children output port`);
+  }
+
+  const ide = structuredClone(PRESETS.workspace_ide);
+  assert.equal(ide.title, 'WorkspaceIDE');
+  assert.ok(ide.nodes.some((n) => n.kind === 'command_bar'));
+  assert.ok(ide.nodes.some((n) => n.kind === 'dock_layout'));
+  assert.equal(ide.nodes.filter((n) => n.kind === 'dock_pane').length, 4);
+  assert.ok(ide.nodes.some((n) => n.kind === 'tab_view'));
+  assert.equal(ide.nodes.filter((n) => n.kind === 'tab_page').length, 3);
+
+  const nav = structuredClone(PRESETS.nav_dashboard);
+  assert.equal(nav.title, 'NavAnalyticsPortal');
+  assert.ok(nav.nodes.some((n) => n.kind === 'nav_rail'));
+  assert.ok(nav.nodes.some((n) => n.kind === 'command_bar'));
+  assert.ok(nav.nodes.some((n) => n.kind === 'tab_view'));
+  assert.equal(nav.nodes.filter((n) => n.kind === 'tab_page').length, 3);
+});

@@ -148,6 +148,31 @@ partial def renderVNode {S A : Type} (s : S) : VNode S A → String
       let inner := String.intercalate "\n" (children.map (renderVNode s))
       s!"<aside class=\"gen-drawer side-{escapeHtml side}\"><h3>{escapeHtml title}</h3>\n{inner}\n</aside>"
     else ""
+  | .navRail brand variant items active children =>
+    let cur := active s
+    let navs := String.intercalate "" (items.map fun it => s!"<span class=\"nav-item{if it == cur then " active" else ""}\">{escapeHtml it}</span>")
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<div class=\"gen-nav-rail variant-{escapeHtml variant}\"><nav><strong>{escapeHtml brand}</strong>{navs}</nav><div class=\"nav-main\">\n{inner}\n</div></div>"
+  | .commandBar title items children =>
+    let cmds := String.intercalate "" (items.map fun it => s!"<button type=\"button\">{escapeHtml it}</button>")
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<header class=\"gen-cmd-bar\"><strong>{escapeHtml title}</strong><div>{cmds}</div>{inner}</header>"
+  | .dockLayout title l r b children =>
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<section class=\"gen-dock-layout\" data-title=\"{escapeHtml title}\" data-zones=\"{l},{r},{b}\">\n{inner}\n</section>"
+  | .dockPane title zone isOpen children =>
+    if isOpen s then
+      let inner := String.intercalate "\n" (children.map (renderVNode s))
+      s!"<section class=\"gen-dock-pane zone-{escapeHtml zone}\"><header>{escapeHtml title}</header>\n{inner}\n</section>"
+    else ""
+  | .tabView variant pos labels active children =>
+    let cur := active s
+    let btns := String.intercalate "" (labels.enum.map fun (idx, lbl) => s!"<button type=\"button\" class=\"tab-btn{if idx == cur then " active" else ""}\">{escapeHtml lbl}</button>")
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<section class=\"gen-tab-view variant-{escapeHtml variant} pos-{escapeHtml pos}\"><div role=\"tablist\">{btns}</div>\n{inner}\n</section>"
+  | .tabPage title _ children =>
+    let inner := String.intercalate "\n" (children.map (renderVNode s))
+    s!"<div role=\"tabpanel\" data-title=\"{escapeHtml title}\">\n{inner}\n</div>"
   | .chart chartType title _ =>
     s!"<figure class=\"gen-chart chart-{escapeHtml chartType}\"><figcaption>{escapeHtml title}</figcaption></figure>"
   | .stepper steps active =>
@@ -364,6 +389,37 @@ partial def renderReactiveMarkup (indent : Nat) : ReactiveVNode → String
     let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
     let visAttr := match openKey with | some k => s!" data-bind-visible=\"{escapeHtml k}\"" | none => ""
     s!"{pad}<aside class=\"gen-drawer side-{escapeHtml side}\"{visAttr}><h3>{escapeHtml title}</h3>\n{inner}\n{pad}</aside>"
+  | .navRail brand variant items activeKey children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    let actAttr := match activeKey with | some k => s!" data-bind-nav=\"{escapeHtml k}\"" | none => ""
+    let navs := String.intercalate "" (items.map fun it => s!"<button type=\"button\" class=\"nav-item\">{escapeHtml it}</button>")
+    s!"{pad}<div class=\"gen-nav-rail variant-{escapeHtml variant}\"{actAttr}><nav><strong>{escapeHtml brand}</strong>{navs}</nav><div>\n{inner}\n{pad}</div></div>"
+  | .commandBar title items queryKey children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    let qAttr := match queryKey with | some k => s!" data-bind-query=\"{escapeHtml k}\"" | none => ""
+    let cmds := String.intercalate "" (items.map fun it => s!"<button type=\"button\">{escapeHtml it}</button>")
+    s!"{pad}<header class=\"gen-cmd-bar\"{qAttr}><strong>{escapeHtml title}</strong><div>{cmds}</div>{inner}</header>"
+  | .dockLayout title l r b children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    s!"{pad}<section class=\"gen-dock-layout\" data-title=\"{escapeHtml title}\" data-zones=\"{l},{r},{b}\">\n{inner}\n{pad}</section>"
+  | .dockPane title zone openKey children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    let visAttr := match openKey with | some k => s!" data-bind-visible=\"{escapeHtml k}\"" | none => ""
+    s!"{pad}<section class=\"gen-dock-pane zone-{escapeHtml zone}\"{visAttr}><header>{escapeHtml title}</header>\n{inner}\n{pad}</section>"
+  | .tabView variant pos labels activeKey children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    let actAttr := match activeKey with | some k => s!" data-bind-tabs=\"{escapeHtml k}\"" | none => ""
+    let btns := String.intercalate "" (labels.map fun lbl => s!"<button type=\"button\" class=\"tab-btn\">{escapeHtml lbl}</button>")
+    s!"{pad}<section class=\"gen-tab-view variant-{escapeHtml variant} pos-{escapeHtml pos}\"{actAttr}><div role=\"tablist\">{btns}</div>\n{inner}\n{pad}</section>"
+  | .tabPage title _ children =>
+    let pad := indentStr indent
+    let inner := String.intercalate "\n" (children.map (renderReactiveMarkup (indent + 2)))
+    s!"{pad}<div role=\"tabpanel\" data-title=\"{escapeHtml title}\">\n{inner}\n{pad}</div>"
   | .chart chartType title rowsKey =>
     let pad := indentStr indent
     let keyAttr := match rowsKey with | some k => s!" data-bind-chart=\"{escapeHtml k}\"" | none => ""

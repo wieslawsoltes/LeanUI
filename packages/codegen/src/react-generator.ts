@@ -96,6 +96,9 @@ export function generateReactTsx(graph: SpecGraph): string {
   datePickers.forEach((n) => registerSetter(n.id, 'value'));
   colorPickers.forEach((n) => registerSetter(n.id, 'value'));
   ratings.forEach((n) => registerSetter(n.id, 'value'));
+  getNodesByKind(graph.nodes, 'nav_rail').forEach((n) => registerSetter(n.id, 'active'));
+  getNodesByKind(graph.nodes, 'command_bar').forEach((n) => registerSetter(n.id, 'query'));
+  getNodesByKind(graph.nodes, 'tab_view').forEach((n) => registerSetter(n.id, 'activeTab'));
 
   const itemInterfaces = allListSources
     .map((col) => {
@@ -430,6 +433,69 @@ export function generateReactTsx(graph: SpecGraph): string {
       const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 4));
       const cond = openSrc ? `Boolean(env.${sanitizeIdent(openSrc.name)})` : 'false';
       return `${pad}{${cond} && <aside className="gen-drawer side-${node.side || 'right'}"><h3>${node.title}</h3>\n${children.join('\n')}\n${pad}</aside>}`;
+    }
+    if (node.kind === 'nav_rail') {
+      const actEdge = getIncomingEdge(graph.edges, node.id, 'active');
+      const actSrc = actEdge ? getNodeById(graph.nodes, actEdge.fromNode) : null;
+      const bindState = actSrc && actSrc.kind === 'state' ? actSrc : null;
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 4));
+      const itemsJson = JSON.stringify(node.items || []);
+      const clickHandler = bindState
+        ? bindState.leanType === 'Nat'
+          ? `onClick={() => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: idx })}`
+          : `onClick={() => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: it.id })}`
+        : '';
+      const isActiveExpr = bindState
+        ? bindState.leanType === 'Nat'
+          ? `state.${sanitizeIdent(bindState.name)} === idx`
+          : `state.${sanitizeIdent(bindState.name)} === it.id`
+        : 'idx === 0';
+      return `${pad}<div className="gen-nav-rail variant-${node.variant || 'sidebar'}" style={{ display: 'flex', gap: 12 }}>\n${pad}  <nav aria-label=${JSON.stringify(node.brand || node.name)} style={{ minWidth: ${Math.max(64, node.widthPx || 200)} }}>\n${pad}    <strong>${node.brand || node.name}</strong>\n${pad}    {${itemsJson}.map((it, idx) => <button type="button" key={it.id} className={${isActiveExpr} ? 'nav-item active' : 'nav-item'} ${clickHandler}>{it.icon ? it.icon + ' ' : ''}{it.label}</button>)}\n${pad}  </nav>\n${pad}  <div className="gen-nav-main" style={{ flex: 1, minWidth: 0 }}>\n${children.join('\n')}\n${pad}  </div>\n${pad}</div>`;
+    }
+    if (node.kind === 'command_bar') {
+      const qEdge = getIncomingEdge(graph.edges, node.id, 'query');
+      const qSrc = qEdge ? getNodeById(graph.nodes, qEdge.fromNode) : null;
+      const qState = qSrc && qSrc.kind === 'state' ? qSrc : null;
+      const cmdEdge = getOutgoingEdge(graph.edges, node.id, 'onCommand');
+      const cmdAct = cmdEdge ? getNodeById(graph.nodes, cmdEdge.toNode) : null;
+      const actClick = cmdAct && cmdAct.kind === 'action' ? `onClick={() => dispatch({ type: ${JSON.stringify(sanitizeIdent(cmdAct.name))} })}` : '';
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 4));
+      const searchJsx = node.showSearch
+        ? `<input type="search" placeholder=${JSON.stringify(node.searchPlaceholder || 'Search…')}${qState ? ` value={state.${sanitizeIdent(qState.name)}} onChange={(e) => dispatch({ type: ${JSON.stringify(`set${toPascalCase(qState.name)}`)}, value: e.target.value })}` : ''} />`
+        : '';
+      return `${pad}<header className="gen-command-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>\n${pad}  <strong>${node.title || node.name}</strong>\n${pad}  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>${searchJsx}{${JSON.stringify(node.items || [])}.map((it) => <button type="button" key={it.id} ${actClick}>{it.label}</button>)}</div>\n${children.join('\n')}\n${pad}</header>`;
+    }
+    if (node.kind === 'dock_layout') {
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
+      return `${pad}<section className="gen-dock-layout" aria-label=${JSON.stringify(node.title || node.name)} style={{ minHeight: ${Math.max(200, node.minHeightPx || 360)} }}>\n${children.join('\n')}\n${pad}</section>`;
+    }
+    if (node.kind === 'dock_pane') {
+      const openEdge = getIncomingEdge(graph.edges, node.id, 'open');
+      const openSrc = openEdge ? getNodeById(graph.nodes, openEdge.fromNode) : null;
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 4));
+      const inner = `<section className="gen-dock-pane zone-${node.zone || 'center'}"><header>${node.title || node.name}</header>\n${children.join('\n')}\n${pad}</section>`;
+      return openSrc ? `${pad}{Boolean(env.${sanitizeIdent(openSrc.name)}) && ${inner}}` : `${pad}${inner}`;
+    }
+    if (node.kind === 'tab_view') {
+      const actEdge = getIncomingEdge(graph.edges, node.id, 'activeTab');
+      const actSrc = actEdge ? getNodeById(graph.nodes, actEdge.fromNode) : null;
+      const bindState = actSrc && actSrc.kind === 'state' ? actSrc : null;
+      const children = getViewChildren(graph, node.id);
+      const labels = (node.tabs || []).length
+        ? (node.tabs || []).map((t) => t.label || t.id)
+        : children.map((ch) => (ch.kind === 'tab_page' ? ch.title || ch.name : ch.name));
+      const actExpr = bindState ? `Number(state.${sanitizeIdent(bindState.name)})` : '0';
+      const tabClick = bindState
+        ? `onClick={() => dispatch({ type: ${JSON.stringify(`set${toPascalCase(bindState.name)}`)}, value: idx })}`
+        : '';
+      const childJsx = children
+        .map((ch, idx) => `${pad}  {${actExpr} === ${idx} && (\n${renderJsxNode(ch, indent + 4)}\n${pad}  )}`)
+        .join('\n');
+      return `${pad}<section className="gen-tab-view variant-${node.variant || 'underline'}">\n${pad}  <div role="tablist">{${JSON.stringify(labels)}.map((lbl, idx) => <button type="button" role="tab" key={idx} aria-selected={${actExpr} === idx} ${tabClick}>{lbl}</button>)}</div>\n${childJsx}\n${pad}</section>`;
+    }
+    if (node.kind === 'tab_page') {
+      const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 2));
+      return `${pad}<div role="tabpanel" className="gen-tab-page layout-${node.layout || 'col'}">\n${children.join('\n')}\n${pad}</div>`;
     }
     if (node.kind === 'chart') {
       const edge = getIncomingEdge(graph.edges, node.id, 'items');

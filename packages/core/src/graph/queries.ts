@@ -121,6 +121,12 @@ export const CONTAINER_VIEW_KINDS = new Set([
   'accordion',
   'conditional',
   'tabs',
+  'nav_rail',
+  'command_bar',
+  'dock_layout',
+  'dock_pane',
+  'tab_view',
+  'tab_page',
   'templated_control'
 ]);
 

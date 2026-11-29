@@ -106,6 +106,12 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   card: 'var(--accent-view)',
   modal: '#f59e0b',
   drawer: '#f59e0b',
+  nav_rail: '#0ea5e9',
+  command_bar: '#2563eb',
+  dock_layout: '#6366f1',
+  dock_pane: '#8b5cf6',
+  tab_view: '#14b8a6',
+  tab_page: '#10b981',
   accordion: 'var(--accent-view)',
   conditional: '#ec4899',
   tabs: 'var(--accent-view)',
@@ -2007,6 +2013,78 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group"><label class="field-label" for="insp_title">Drawer Title</label><input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" /></div>
       <div class="field-group"><label class="field-label" for="insp_drawer_side">Side</label><select class="select-ctrl" id="insp_drawer_side">${(['right', 'left', 'bottom'] as const).map((s) => `<option value="${s}"${node.side === s ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
     `;
+  } else if (node.kind === 'nav_rail') {
+    const itemsText = (node.items || []).map((i) => `${i.id} | ${i.label} | ${i.icon || ''} | ${i.badge || ''}`).join('\n');
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_nav_brand">Brand / Workspace Title</label><input class="input-ctrl" id="insp_nav_brand" value="${escapeHtml(node.brand || '')}" /></div>
+      <div class="multi-ops-grid">
+        <div class="field-group"><label class="field-label" for="insp_nav_variant">Variant</label><select class="select-ctrl" id="insp_nav_variant">${(['sidebar', 'rail', 'bottom'] as const).map((v) => `<option value="${v}"${node.variant === v ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_nav_width">Width (px)</label><input class="input-ctrl mono" id="insp_nav_width" type="number" min="64" max="360" value="${node.widthPx || 210}" /></div>
+      </div>
+      <div class="field-group"><label class="check-ctrl-row"><input type="checkbox" id="insp_nav_collapsible"${node.collapsible ? ' checked' : ''} /><span>Collapsible Sidebar Toggle</span></label></div>
+      <div class="field-group"><label class="field-label" for="insp_nav_items">Navigation Items <span class="field-hint">id | label | icon | badge (one per line)</span></label><textarea class="textarea-ctrl mono" id="insp_nav_items" rows="4">${escapeHtml(itemsText)}</textarea></div>
+    `;
+  } else if (node.kind === 'command_bar') {
+    const itemsText = (node.items || []).map((i) => `${i.id} | ${i.label} | ${i.icon || ''} | ${i.shortcut || ''} | ${i.variant || 'default'}`).join('\n');
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_title">Command Bar Title</label><input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_cmd_sub">Subtitle</label><input class="input-ctrl" id="insp_cmd_sub" value="${escapeHtml(node.subtitle || '')}" /></div>
+      <div class="field-group"><label class="check-ctrl-row"><input type="checkbox" id="insp_cmd_search"${node.showSearch ? ' checked' : ''} /><span>Show Live Search Box</span></label></div>
+      <div class="field-group"><label class="field-label" for="insp_cmd_items">Commands <span class="field-hint">id | label | icon | shortcut | variant</span></label><textarea class="textarea-ctrl mono" id="insp_cmd_items" rows="4">${escapeHtml(itemsText)}</textarea></div>
+    `;
+  } else if (node.kind === 'dock_layout') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_title">Dock Workspace Title</label><input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="multi-ops-grid">
+        <div class="field-group"><label class="field-label" for="insp_dock_l">Left px</label><input class="input-ctrl mono" id="insp_dock_l" type="number" min="100" max="420" value="${node.leftSizePx || 210}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dock_r">Right px</label><input class="input-ctrl mono" id="insp_dock_r" type="number" min="100" max="420" value="${node.rightSizePx || 230}" /></div>
+      </div>
+      <div class="multi-ops-grid">
+        <div class="field-group"><label class="field-label" for="insp_dock_b">Bottom px</label><input class="input-ctrl mono" id="insp_dock_b" type="number" min="60" max="320" value="${node.bottomSizePx || 120}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dock_minh">Min Height</label><input class="input-ctrl mono" id="insp_dock_minh" type="number" min="200" max="900" value="${node.minHeightPx || 360}" /></div>
+      </div>
+      <div class="field-group">
+        <label class="check-ctrl-row"><input type="checkbox" id="insp_dock_showl"${node.showLeft ? ' checked' : ''} /><span>Show Left Dock</span></label>
+        <label class="check-ctrl-row"><input type="checkbox" id="insp_dock_showr"${node.showRight ? ' checked' : ''} /><span>Show Right Dock</span></label>
+        <label class="check-ctrl-row"><input type="checkbox" id="insp_dock_showb"${node.showBottom ? ' checked' : ''} /><span>Show Bottom Dock</span></label>
+      </div>
+    `;
+  } else if (node.kind === 'dock_pane') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_title">Pane Title</label><input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="multi-ops-grid">
+        <div class="field-group"><label class="field-label" for="insp_pane_zone">Dock Zone</label><select class="select-ctrl" id="insp_pane_zone">${(['left', 'center', 'right', 'bottom', 'floating'] as const).map((z) => `<option value="${z}"${node.zone === z ? ' selected' : ''}>${z}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_pane_icon">Icon</label><input class="input-ctrl" id="insp_pane_icon" value="${escapeHtml(node.icon || '')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_pane_badge">Badge</label><input class="input-ctrl" id="insp_pane_badge" value="${escapeHtml(node.badge || '')}" /></div>
+      <div class="field-group">
+        <label class="check-ctrl-row"><input type="checkbox" id="insp_pane_closable"${node.closable ? ' checked' : ''} /><span>Closable</span></label>
+        <label class="check-ctrl-row"><input type="checkbox" id="insp_pane_floatable"${node.floatable ? ' checked' : ''} /><span>Floatable / Pop-out</span></label>
+      </div>
+    `;
+  } else if (node.kind === 'tab_view') {
+    const tabsText = (node.tabs || []).map((t) => `${t.id} | ${t.label} | ${t.icon || ''} | ${t.badge || ''}`).join('\n');
+    fieldsHtml += `
+      <div class="multi-ops-grid">
+        <div class="field-group"><label class="field-label" for="insp_tv_variant">Tab Variant</label><select class="select-ctrl" id="insp_tv_variant">${(['underline', 'pills', 'cards', 'segmented', 'vertical'] as const).map((v) => `<option value="${v}"${node.variant === v ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_tv_pos">Tab Position</label><select class="select-ctrl" id="insp_tv_pos">${(['top', 'left', 'bottom'] as const).map((p) => `<option value="${p}"${node.tabPosition === p ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group">
+        <label class="check-ctrl-row"><input type="checkbox" id="insp_tv_closable"${node.closable ? ' checked' : ''} /><span>Closable Tabs (×)</span></label>
+        <label class="check-ctrl-row"><input type="checkbox" id="insp_tv_addable"${node.addable ? ' checked' : ''} /><span>Add Tab Button (+)</span></label>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_tv_tabs">Tabs <span class="field-hint">id | label | icon | badge (or wire TabPage children)</span></label><textarea class="textarea-ctrl mono" id="insp_tv_tabs" rows="4">${escapeHtml(tabsText)}</textarea></div>
+    `;
+  } else if (node.kind === 'tab_page') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_title">Tab Page Title</label><input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="multi-ops-grid">
+        <div class="field-group"><label class="field-label" for="insp_tp_icon">Icon</label><input class="input-ctrl" id="insp_tp_icon" value="${escapeHtml(node.icon || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_tp_badge">Badge</label><input class="input-ctrl" id="insp_tp_badge" value="${escapeHtml(node.badge || '')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_tp_layout">Layout</label><select class="select-ctrl" id="insp_tp_layout">${(['col', 'row', 'grid'] as const).map((l) => `<option value="${l}"${node.layout === l ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="field-group"><label class="check-ctrl-row"><input type="checkbox" id="insp_tp_closable"${node.closable ? ' checked' : ''} /><span>Closable Tab Page</span></label></div>
+    `;
   } else if (node.kind === 'chart') {
     fieldsHtml += `
       <div class="field-group"><label class="field-label" for="insp_title">Chart Title</label><input class="input-ctrl" id="insp_title" value="${escapeHtml(node.title || '')}" /></div>
@@ -3329,6 +3407,71 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_split_mobile', (v) => { node.mobileLayout = (v || undefined) as typeof node.mobileLayout; }, 'change', true);
   } else if (node.kind === 'drawer') {
     wireSimple('insp_drawer_side', (v) => { node.side = v as 'left' | 'right' | 'bottom'; }, 'change');
+  } else if (node.kind === 'nav_rail') {
+    wireSimple('insp_nav_brand', (v) => { node.brand = v; });
+    wireSimple('insp_nav_variant', (v) => { node.variant = v as typeof node.variant; }, 'change', true);
+    wireSimple('insp_nav_width', (v) => { node.widthPx = Math.max(64, Math.min(360, Number(v) || 210)); });
+    document.getElementById('insp_nav_collapsible')?.addEventListener('change', (e) => {
+      node.collapsible = (e.target as HTMLInputElement).checked;
+      callbacks.refreshAll();
+    });
+    wireSimple('insp_nav_items', (v) => {
+      node.items = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p[0])
+        .map((p, idx) => ({ id: p[0] || `item_${idx}`, label: p[1] || p[0], icon: p[2] || undefined, badge: p[3] || undefined }));
+    });
+  } else if (node.kind === 'command_bar') {
+    wireSimple('insp_cmd_sub', (v) => { node.subtitle = v; });
+    document.getElementById('insp_cmd_search')?.addEventListener('change', (e) => {
+      node.showSearch = (e.target as HTMLInputElement).checked;
+      callbacks.refreshAll();
+    });
+    wireSimple('insp_cmd_items', (v) => {
+      node.items = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p[0])
+        .map((p, idx) => ({
+          id: p[0] || `cmd_${idx}`,
+          label: p[1] || p[0],
+          icon: p[2] || undefined,
+          shortcut: p[3] || undefined,
+          variant: (p[4] === 'primary' || p[4] === 'danger' ? p[4] : 'default') as 'default' | 'primary' | 'danger'
+        }));
+    });
+  } else if (node.kind === 'dock_layout') {
+    wireSimple('insp_dock_l', (v) => { node.leftSizePx = Math.max(100, Math.min(420, Number(v) || 210)); });
+    wireSimple('insp_dock_r', (v) => { node.rightSizePx = Math.max(100, Math.min(420, Number(v) || 230)); });
+    wireSimple('insp_dock_b', (v) => { node.bottomSizePx = Math.max(60, Math.min(320, Number(v) || 120)); });
+    wireSimple('insp_dock_minh', (v) => { node.minHeightPx = Math.max(200, Math.min(900, Number(v) || 360)); });
+    document.getElementById('insp_dock_showl')?.addEventListener('change', (e) => { node.showLeft = (e.target as HTMLInputElement).checked; callbacks.refreshAll(); });
+    document.getElementById('insp_dock_showr')?.addEventListener('change', (e) => { node.showRight = (e.target as HTMLInputElement).checked; callbacks.refreshAll(); });
+    document.getElementById('insp_dock_showb')?.addEventListener('change', (e) => { node.showBottom = (e.target as HTMLInputElement).checked; callbacks.refreshAll(); });
+  } else if (node.kind === 'dock_pane') {
+    wireSimple('insp_pane_zone', (v) => { node.zone = v as typeof node.zone; }, 'change', true);
+    wireSimple('insp_pane_icon', (v) => { node.icon = v || undefined; });
+    wireSimple('insp_pane_badge', (v) => { node.badge = v || undefined; });
+    document.getElementById('insp_pane_closable')?.addEventListener('change', (e) => { node.closable = (e.target as HTMLInputElement).checked; callbacks.refreshAll(); });
+    document.getElementById('insp_pane_floatable')?.addEventListener('change', (e) => { node.floatable = (e.target as HTMLInputElement).checked; callbacks.refreshAll(); });
+  } else if (node.kind === 'tab_view') {
+    wireSimple('insp_tv_variant', (v) => { node.variant = v as typeof node.variant; }, 'change', true);
+    wireSimple('insp_tv_pos', (v) => { node.tabPosition = v as typeof node.tabPosition; }, 'change', true);
+    document.getElementById('insp_tv_closable')?.addEventListener('change', (e) => { node.closable = (e.target as HTMLInputElement).checked; callbacks.refreshAll(); });
+    document.getElementById('insp_tv_addable')?.addEventListener('change', (e) => { node.addable = (e.target as HTMLInputElement).checked; callbacks.refreshAll(); });
+    wireSimple('insp_tv_tabs', (v) => {
+      node.tabs = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p[0])
+        .map((p, idx) => ({ id: p[0] || `tab_${idx}`, label: p[1] || p[0], icon: p[2] || undefined, badge: p[3] || undefined }));
+    });
+  } else if (node.kind === 'tab_page') {
+    wireSimple('insp_tp_icon', (v) => { node.icon = v || undefined; });
+    wireSimple('insp_tp_badge', (v) => { node.badge = v || undefined; });
+    wireSimple('insp_tp_layout', (v) => { node.layout = v as typeof node.layout; }, 'change', true);
+    document.getElementById('insp_tp_closable')?.addEventListener('change', (e) => { node.closable = (e.target as HTMLInputElement).checked; callbacks.refreshAll(); });
   } else if (node.kind === 'chart') {
     wireSimple('insp_chart_type', (v) => { node.chartType = v as typeof node.chartType; }, 'change');
     wireSimple('insp_chart_lbl', (v) => { node.labelField = v; });

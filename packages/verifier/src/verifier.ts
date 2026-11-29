@@ -20,6 +20,7 @@ import {
   getNodesByKind,
   getResourceMissingLocales,
   getResourcePlaceholderMismatches,
+  getViewChildren,
   isPortCompatible,
   isValidHexColor,
   resolveEffectiveStyleNode,
@@ -824,6 +825,51 @@ export function verifyGraph(
     }
     if (v.kind === 'rating' && (v.maxStars || 0) < 1) {
       diagnostics.push({ severity: 'error', code: 'VIEW011', nodeId: v.id, message: `Rating '${v.name}' requires maxStars >= 1` });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'nav_rail' && (!v.items || v.items.length === 0)) {
+      diagnostics.push({ severity: 'error', code: 'VIEW012', nodeId: v.id, message: `NavRail '${v.name}' requires at least 1 navigation item` });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'command_bar') {
+      if (!(v.title || '').trim()) {
+        diagnostics.push({ severity: 'error', code: 'VIEW013', nodeId: v.id, message: `CommandBar '${v.name}' requires a non-empty title` });
+        invalidNodeIds.add(v.id);
+      }
+      if (!v.items || v.items.length === 0) {
+        diagnostics.push({ severity: 'error', code: 'VIEW013', nodeId: v.id, message: `CommandBar '${v.name}' requires at least 1 command item` });
+        invalidNodeIds.add(v.id);
+      }
+    }
+    if (v.kind === 'dock_layout') {
+      if ((v.leftSizePx || 0) < 100 || (v.rightSizePx || 0) < 100 || (v.bottomSizePx || 0) < 60) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'VIEW014',
+          nodeId: v.id,
+          message: `DockLayout '${v.name}' requires leftSizePx >= 100, rightSizePx >= 100, and bottomSizePx >= 60`
+        });
+        invalidNodeIds.add(v.id);
+      }
+    }
+    if (v.kind === 'dock_pane' && !(v.title || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'VIEW015', nodeId: v.id, message: `DockPane '${v.name}' requires a non-empty title` });
+      invalidNodeIds.add(v.id);
+    }
+    if (v.kind === 'tab_view') {
+      const tabChildren = getViewChildren(graph, v.id).filter((ch) => ch.kind === 'tab_page');
+      if ((!v.tabs || v.tabs.length === 0) && tabChildren.length === 0) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'VIEW016',
+          nodeId: v.id,
+          message: `TabView '${v.name}' requires at least 1 tab item or child TabPage`
+        });
+        invalidNodeIds.add(v.id);
+      }
+    }
+    if (v.kind === 'tab_page' && !(v.title || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'VIEW017', nodeId: v.id, message: `TabPage '${v.name}' requires a non-empty title` });
       invalidNodeIds.add(v.id);
     }
     if (v.kind === 'templated_control') {

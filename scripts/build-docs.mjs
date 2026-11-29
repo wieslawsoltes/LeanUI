@@ -83,7 +83,7 @@ const DOC_SECTIONS = [
     id: 'reference',
     title: 'Reference & Architecture',
     pages: [
-      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog (69 Kinds)' },
+      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog (75 Kinds)' },
       { file: '07-codegen-cli-and-mcp.md', slug: '07-codegen-cli-and-mcp', label: 'CodeGen, CLI, MCP & ACP v2' },
       {
         file: '09-architecture-and-agent-guidelines.md',
@@ -400,7 +400,7 @@ const HOME_QUICKSTART_CARDS = `
   </a>
   <a class="hero-card" href="./02-graph-editor-and-nodes.html">
     <span class="hero-card-kicker">Reference</span>
-    <strong>Browse All 69 Typed Node Kinds</strong>
+    <strong>Browse All 75 Typed Node Kinds</strong>
     <span>Complete port-by-port reference for Lean 4 proofs, ViewModels, Data Sources, Templates &amp; 36 UI controls.</span>
   </a>
 </div>`;

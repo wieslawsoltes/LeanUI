@@ -235,6 +235,18 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `<split ${node.orientation} ${node.ratioPercent}%>`;
     case 'drawer':
       return `<drawer ${node.side}> "${node.title}"`;
+    case 'nav_rail':
+      return `<nav:${node.variant}> "${node.brand}" [${(node.items || []).map((i) => i.label).slice(0, 3).join(', ')}]`;
+    case 'command_bar':
+      return `<cmdbar> "${node.title}" (${(node.items || []).length} cmds)`;
+    case 'dock_layout':
+      return `<dock> "${node.title}" L:${node.leftSizePx} R:${node.rightSizePx} B:${node.bottomSizePx}`;
+    case 'dock_pane':
+      return `<pane:${node.zone}> "${node.title}"`;
+    case 'tab_view':
+      return `<tabs:${node.variant}> [${(node.tabs || []).map((t) => t.label).slice(0, 3).join(' | ')}]`;
+    case 'tab_page':
+      return `<tabpage> "${node.title}" (${node.layout})`;
     case 'chart':
       return `<chart ${node.chartType}> "${node.title}"`;
     case 'stepper':
@@ -374,6 +386,18 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'Split';
     case 'drawer':
       return 'Drawer';
+    case 'nav_rail':
+      return node.variant === 'bottom' ? 'NavBar' : 'NavRail';
+    case 'command_bar':
+      return 'CmdBar';
+    case 'dock_layout':
+      return 'Dock';
+    case 'dock_pane':
+      return node.zone;
+    case 'tab_view':
+      return 'TabView';
+    case 'tab_page':
+      return 'TabPage';
     case 'chart':
       return node.chartType;
     case 'stepper':
