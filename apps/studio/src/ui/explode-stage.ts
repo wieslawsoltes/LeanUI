@@ -5,7 +5,6 @@ import {
   computeWcagContrastX10,
   escapeHtml,
   evaluateFullEnv,
-  findModuleInSolution,
   formatContrastRatio,
   getAllModules,
   getIncomingEdge,
@@ -35,6 +34,18 @@ import {
 } from './module-live-renderer.js';
 import { renderControlTemplateLiveCard } from './preview-nodes.js';
 import { updatePreviewBindings } from './preview.js';
+import {
+  SpatialCameraRig,
+  projectOrtho3D,
+  quatFromElevAzim,
+  quatToCssMatrix3d,
+  quatToMat3,
+  quatToOrientationAngles,
+  transformLocalBoxPoint,
+  type Quat,
+  type SpatialBox3D
+} from './spatial-camera.js';
+import { renderViewCubeMarkup, syncViewCubeTransform, wireViewCube } from './view-cube.js';
 
 export type ExplodeScope = 'module' | 'solution';
 
@@ -49,6 +60,7 @@ interface CadItem3D {
   x: number;
   y: number;
   z: number;
+  rawZ: number;
   w: number;
   h: number;
   subText: string;
@@ -57,6 +69,17 @@ interface CadItem3D {
   sourceNode?: GraphNode;
   sourceModule?: LeanUIModule;
   viewDepth?: number;
+}
+
+interface CadPlaneRect {
+  idx: 0 | 1 | 2 | 3;
+  name: string;
+  color: string;
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
 }
 
 interface CadLink3D {
@@ -76,42 +99,11 @@ const PLANE_META = [
   { idx: 3 as const, id: 'ui', name: 'L3 · Exploded Live UI Parts', color: '#06b6d4' }
 ];
 
-function projectIso3D(
-  x: number,
-  y: number,
-  z: number,
-  cam: { pitch: number; yaw: number; zoom: number; panX: number; panY: number; cx: number; cy: number }
-): { sx: number; sy: number; depth: number } {
-  const radZ = (cam.yaw * Math.PI) / 180;
-  const radX = (cam.pitch * Math.PI) / 180;
-  const cz = Math.cos(radZ);
-  const sz = Math.sin(radZ);
-  const cxR = Math.cos(radX);
-  const sxR = Math.sin(radX);
-
-  const x1 = x * cz - y * sz;
-  const y1 = x * sz + y * cz;
-  const z1 = z;
-
-  const x2 = x1;
-  const y2 = y1 * cxR - z1 * sxR;
-  const z2 = y1 * sxR + z1 * cxR;
-
-  return {
-    sx: cam.cx + cam.panX + x2 * cam.zoom,
-    sy: cam.cy + cam.panY + y2 * cam.zoom,
-    depth: z2
-  };
-}
-
 class ExplodeStageController {
   private scope: ExplodeScope = 'module';
-  private explodeFactor = 0.72; // 0..1
-  private pitch = 56;
-  private yaw = -36;
-  private zoom = 0.78;
-  private panX = 0;
-  private panY = 12;
+  private explodeFactor = 0.72;
+  /** User-configurable assembly tilt in degrees: 0° = Front-based Upright Layers (+Z), 90° = Floor-to-Roof Horizontal Stack (-Y) */
+  private layerTilt = 0;
   private showLeaders = true;
   private showCallouts = true;
   private xrayGlass = true;
@@ -122,64 +114,114 @@ class ExplodeStageController {
   private hoveredItemId: string | null = null;
 
   private items: CadItem3D[] = [];
+  private planes: CadPlaneRect[] = [];
   private links: CadLink3D[] = [];
   private lastState: StudioState | null = null;
-  private lastCallbacks: StudioCallbacks | null = null;
+  private lastContextKey = '';
+  private needsAutoFit = true;
 
-  private dragging = false;
-  private dragMode: 'orbit' | 'pan' = 'orbit';
-  private dragStartX = 0;
-  private dragStartY = 0;
-  private dragStartPitch = 56;
-  private dragStartYaw = -36;
-  private dragStartPanX = 0;
-  private dragStartPanY = 0;
-  private pointerBound = false;
+  private camera: SpatialCameraRig;
+
+  constructor() {
+    const homeQuat = this.getOptimalIsoQuat();
+    this.camera = new SpatialCameraRig({
+      initial: { quat: homeQuat, zoom: 0.78, panX: 0, panY: 0 },
+      homeQuat,
+      onUpdate: () => this.applyCameraAndConnectors(),
+      getFitBoxes: () => this.computeVisibleBoxes(),
+      getFitPadding: () => ({ top: 54, right: 124, bottom: 64, left: 28 })
+    });
+  }
+
+  /** Returns the cleanest Front-based isometric camera angle for the active assembly tilt. */
+  private getOptimalIsoQuat(): Quat {
+    return this.layerTilt >= 45 ? quatFromElevAzim(48, -22) : quatFromElevAzim(18, -28);
+  }
+
+  /** Applies exact `rotateX(+layerTilt)` around assembly centroid: 0° = Upright Front (+Z), 90° = Floor Stack facing TOP (-Y). */
+  private toWorldPos(x: number, y: number, z: number): { x: number; y: number; z: number } {
+    if (this.layerTilt === 0) return { x, y, z };
+    return transformLocalBoxPoint(0, 0, 0, x, y, z, this.layerTilt, 0);
+  }
 
   public setScope(scope: ExplodeScope): void {
-    this.scope = scope;
-    this.selectedItemId = null;
+    if (this.scope !== scope) {
+      this.scope = scope;
+      this.selectedItemId = null;
+      this.needsAutoFit = true;
+    }
   }
 
   public getScope(): ExplodeScope {
     return this.scope;
   }
 
-  private bindPointerEvents(): void {
-    if (this.pointerBound) return;
-    this.pointerBound = true;
-
-    window.addEventListener('pointermove', (e) => {
-      if (!this.dragging) return;
-      const stage = document.getElementById('explodeStage');
-      if (!stage || stage.hidden) {
-        this.dragging = false;
-        return;
-      }
-      const dx = e.clientX - this.dragStartX;
-      const dy = e.clientY - this.dragStartY;
-      if (this.dragMode === 'pan') {
-        this.panX = this.dragStartPanX + dx;
-        this.panY = this.dragStartPanY + dy;
-      } else {
-        this.yaw = Math.max(-180, Math.min(180, this.dragStartYaw + dx * 0.42));
-        this.pitch = Math.max(8, Math.min(82, this.dragStartPitch - dy * 0.36));
-      }
-      this.applyCameraAndConnectors();
-    });
-
-    window.addEventListener('pointerup', () => {
-      this.dragging = false;
-    });
+  private computeVisibleBoxes(): SpatialBox3D[] {
+    const boxes: SpatialBox3D[] = [];
+    const rx = this.layerTilt;
+    for (const p of this.planes) {
+      if (!this.visiblePlanes.has(p.idx)) continue;
+      const wp = this.toWorldPos(p.x, p.y, p.z);
+      boxes.push({ x: wp.x, y: wp.y, z: wp.z, w: p.w, h: p.h, rotX: rx });
+    }
+    for (const it of this.items) {
+      if (!this.visiblePlanes.has(it.planeIndex)) continue;
+      const wp = this.toWorldPos(it.x, it.y, it.z);
+      boxes.push({ x: wp.x, y: wp.y, z: wp.z, w: it.w, h: it.h, rotX: rx });
+    }
+    return boxes;
   }
 
-  private buildModuleCadModel(state: StudioState): { items: CadItem3D[]; links: CadLink3D[] } {
+  private finalizeCentroidsAndPlanes(rawItems: CadItem3D[], layerGap: number): { items: CadItem3D[]; planes: CadPlaneRect[] } {
+    if (!rawItems.length) return { items: [], planes: [] };
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const it of rawItems) {
+      if (it.rawZ < minZ) minZ = it.rawZ;
+      if (it.rawZ > maxZ) maxZ = it.rawZ;
+    }
+    const midZ = (minZ + maxZ) / 2;
+    const items = rawItems.map((it) => ({ ...it, z: it.rawZ - midZ }));
+
+    const planes: CadPlaneRect[] = [];
+    for (const pm of PLANE_META) {
+      const members = items.filter((i) => i.planeIndex === pm.idx);
+      if (!members.length) continue;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const m of members) {
+        minX = Math.min(minX, m.x - m.w / 2);
+        maxX = Math.max(maxX, m.x + m.w / 2);
+        minY = Math.min(minY, m.y - m.h / 2);
+        maxY = Math.max(maxY, m.y + m.h / 2);
+      }
+      const padX = 36;
+      const padY = 30;
+      const w = Math.max(320, Math.round(maxX - minX + padX * 2));
+      const h = Math.max(180, Math.round(maxY - minY + padY * 2 + 16));
+      planes.push({
+        idx: pm.idx,
+        name: pm.name,
+        color: pm.color,
+        x: Math.round((minX + maxX) / 2),
+        y: Math.round((minY + maxY) / 2 + 6),
+        z: pm.idx * layerGap - midZ,
+        w,
+        h
+      });
+    }
+    return { items, planes };
+  }
+
+  private buildModuleCadModel(state: StudioState): { items: CadItem3D[]; planes: CadPlaneRect[]; links: CadLink3D[] } {
     const graph = toRuntimeGraph(state);
     const env = evaluateFullEnv(graph, state.runtimeState);
-    const items: CadItem3D[] = [];
+    const rawItems: CadItem3D[] = [];
     const links: CadLink3D[] = [];
-    const layerGap = 36 + this.explodeFactor * 135;
-    const radialSpread = 1 + this.explodeFactor * 0.34;
+    const layerGap = 32 + this.explodeFactor * 124;
+    const radialSpread = 1 + this.explodeFactor * 0.28;
     let partSeq = 1;
     const nextPart = () => `#${String(partSeq++).padStart(2, '0')}`;
 
@@ -192,7 +234,6 @@ class ExplodeStageController {
     const plane2Nodes = graph.nodes.filter((n) => ['style', 'resource', 'control_template'].includes(n.kind));
     const viewNodes = graph.nodes.filter((n) => n.category === 'view') as ViewNode[];
 
-    // Compute view hierarchy depth so child widgets float slightly above parent cards/containers
     const depthByViewId = new Map<string, number>();
     const roots = getRootViews(graph);
     const walkDepth = (nid: string, d: number, seen = new Set<string>()) => {
@@ -215,15 +256,16 @@ class ExplodeStageController {
     ) => {
       const cols = Math.max(1, Math.min(colsMax, Math.ceil(Math.sqrt(nodes.length * 1.4))));
       const rows = Math.max(1, Math.ceil(nodes.length / cols));
-      const stepX = (w + 26) * radialSpread;
-      const stepY = (h + 22) * radialSpread;
+      const stepX = (w + 24) * radialSpread;
+      const stepY = (h + 20) * radialSpread;
       nodes.forEach((n, i) => {
         const col = i % cols;
         const row = Math.floor(i / cols);
         const x = (col - (cols - 1) / 2) * stepX;
         const y = (row - (rows - 1) / 2) * stepY;
         const m = makeMeta(n);
-        items.push({
+        const rawZ = planeIdx * layerGap + (m.zExtra ?? 0);
+        rawItems.push({
           id: n.id,
           partNo: nextPart(),
           label: n.name,
@@ -233,7 +275,8 @@ class ExplodeStageController {
           accent: m.accent,
           x,
           y,
-          z: planeIdx * layerGap + (m.zExtra ?? 0),
+          z: rawZ,
+          rawZ,
           w,
           h,
           subText: m.subText,
@@ -245,7 +288,7 @@ class ExplodeStageController {
       });
     };
 
-    placeGrid(plane0Nodes, 0, 168, 66, 4, (n) => {
+    placeGrid(plane0Nodes, 0, 166, 64, 4, (n) => {
       if (n.kind === 'state') {
         const val = state.runtimeState[n.name];
         return { accent: '#3b82f6', subText: `${n.leanType} := ${JSON.stringify(val ?? n.initValue)}`, badgeText: 'STATE' };
@@ -270,7 +313,7 @@ class ExplodeStageController {
       return { accent: '#6366f1', subText: n.kind, badgeText: 'LEAN' };
     });
 
-    placeGrid(plane1Nodes, 1, 172, 66, 4, (n) => {
+    placeGrid(plane1Nodes, 1, 170, 64, 4, (n) => {
       if (n.kind === 'computed' || n.kind === 'predicate') {
         const val = env[n.name];
         return {
@@ -285,7 +328,7 @@ class ExplodeStageController {
       return { accent: '#a855f7', subText: n.kind, badgeText: n.kind.toUpperCase() };
     });
 
-    placeGrid(plane2Nodes, 2, 184, 78, 3, (n) => {
+    placeGrid(plane2Nodes, 2, 182, 74, 3, (n) => {
       if (n.kind === 'style') {
         const ratio = computeWcagContrastX10(n.fgHex, n.bgHex);
         const ok = ratio >= (n.minContrastX10 || 45);
@@ -309,16 +352,17 @@ class ExplodeStageController {
       return { accent: '#14b8a6', subText: n.kind, badgeText: 'DESIGN' };
     });
 
-    placeGrid(viewNodes, 3, 182, 82, 4, (n) => {
+    placeGrid(viewNodes, 3, 180, 80, 4, (n) => {
       const depth = depthByViewId.get(n.id) ?? 0;
       return {
         accent: n.kind === 'button' ? '#f59e0b' : n.kind === 'stat' || n.kind === 'progress' ? '#10b981' : '#06b6d4',
         subText: `Depth ${depth} · <${n.kind}>`,
         badgeText: n.kind.toUpperCase(),
-        zExtra: depth * (14 + this.explodeFactor * 26)
+        zExtra: depth * (12 + this.explodeFactor * 22)
       };
     });
 
+    const { items, planes } = this.finalizeCentroidsAndPlanes(rawItems, layerGap);
     const itemSet = new Set(items.map((it) => it.id));
     graph.edges.forEach((e) => {
       if (!itemSet.has(e.fromNode) || !itemSet.has(e.toNode)) return;
@@ -338,15 +382,15 @@ class ExplodeStageController {
       });
     });
 
-    return { items, links };
+    return { items, planes, links };
   }
 
-  private buildSolutionCadModel(state: StudioState): { items: CadItem3D[]; links: CadLink3D[] } {
+  private buildSolutionCadModel(state: StudioState): { items: CadItem3D[]; planes: CadPlaneRect[]; links: CadLink3D[] } {
     const allMods = getAllModules(state.solution);
-    const items: CadItem3D[] = [];
+    const rawItems: CadItem3D[] = [];
     const links: CadLink3D[] = [];
-    const layerGap = 44 + this.explodeFactor * 145;
-    const radialSpread = 1 + this.explodeFactor * 0.28;
+    const layerGap = 40 + this.explodeFactor * 134;
+    const radialSpread = 1 + this.explodeFactor * 0.24;
     let partSeq = 1;
     const nextPart = () => `#${String(partSeq++).padStart(2, '0')}`;
 
@@ -362,8 +406,8 @@ class ExplodeStageController {
     ) => {
       const cols = Math.max(1, Math.min(4, Math.ceil(Math.sqrt(mods.length * 1.4))));
       const rows = Math.max(1, Math.ceil(mods.length / cols));
-      const stepX = (w + 28) * radialSpread;
-      const stepY = (h + 24) * radialSpread;
+      const stepX = (w + 26) * radialSpread;
+      const stepY = (h + 22) * radialSpread;
       mods.forEach(({ project, module }, idx) => {
         const col = idx % cols;
         const row = Math.floor(idx / cols);
@@ -372,7 +416,8 @@ class ExplodeStageController {
         const g = resolveModuleGraph(state.solution, module.id, module.graph);
         const rt = getModuleRuntimeState(state, module.id, g);
         const summary = evaluateModuleSummary(g, rt);
-        items.push({
+        const rawZ = planeIdx * layerGap;
+        rawItems.push({
           id: module.id,
           partNo: nextPart(),
           label: module.name,
@@ -382,7 +427,8 @@ class ExplodeStageController {
           accent: project.color || '#06b6d4',
           x,
           y,
-          z: planeIdx * layerGap,
+          z: rawZ,
+          rawZ,
           w,
           h,
           subText: `${project.name} · ${summary.states.length}S / ${summary.actions.length}A / ${g.nodes.length}N`,
@@ -393,10 +439,11 @@ class ExplodeStageController {
       });
     };
 
-    placeMods(vmDataMods, 0, 196, 82);
-    placeMods(designMods, 2, 196, 78);
-    placeMods(screenMods, 3, 224, 152);
+    placeMods(vmDataMods, 0, 194, 80);
+    placeMods(designMods, 2, 194, 76);
+    placeMods(screenMods, 3, 218, 146);
 
+    const { items, planes } = this.finalizeCentroidsAndPlanes(rawItems, layerGap);
     const itemSet = new Set(items.map((i) => i.id));
     state.solution.workflows.forEach((wf) => {
       if (!itemSet.has(wf.fromModuleId) || !itemSet.has(wf.toModuleId)) return;
@@ -413,7 +460,7 @@ class ExplodeStageController {
       });
     });
 
-    return { items, links };
+    return { items, planes, links };
   }
 
   private getHighlightSet(): { nodes: Set<string>; links: Set<string> } | null {
@@ -453,6 +500,7 @@ class ExplodeStageController {
       btn.textContent = node.label || node.name;
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (this.camera.wasDragRecently()) return;
         const edge = getOutgoingEdge(graph.edges, node.id, 'onClick');
         const act = edge ? getNodeById(graph.nodes, edge.toNode) : null;
         if (act && act.kind === 'action') {
@@ -518,19 +566,29 @@ class ExplodeStageController {
     if (!vp || !world || !svg) return;
 
     const rect = vp.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
     const cx = rect.width / 2;
     const cy = rect.height / 2;
+    const cam = this.camera.cam;
+    const mat = quatToMat3(cam.quat);
+    const mat3dCss = quatToCssMatrix3d(cam.quat);
 
-    world.style.transform = `translate(${cx + this.panX}px, ${cy + this.panY}px) scale(${this.zoom}) rotateX(${this.pitch}deg) rotateZ(${this.yaw}deg)`;
+    world.style.transform = `translate(${(cx + cam.panX).toFixed(1)}px, ${(cy + cam.panY).toFixed(1)}px) scale(${cam.zoom.toFixed(4)}) ${mat3dCss}`;
 
-    // Update axis triad orientation
     if (gizmo) {
-      gizmo.style.transform = `rotateX(${this.pitch}deg) rotateZ(${this.yaw}deg)`;
+      gizmo.style.transform = mat3dCss;
+    }
+    syncViewCubeTransform('cad', cam.quat);
+
+    const zoomLbl = document.getElementById('cadZoomLbl');
+    if (zoomLbl) zoomLbl.textContent = `${Math.round(cam.zoom * 100)}%`;
+    const angLbl = document.getElementById('cadAngleLbl');
+    if (angLbl) {
+      const { elev, azimuth, roll } = quatToOrientationAngles(cam.quat);
+      angLbl.textContent = roll !== 0 ? `${elev}° / ${azimuth}° / ↻${roll}°` : `${elev}° / ${azimuth}°`;
     }
 
-    // Update SVG 3D-projected CAD leader lines & animated flow conduits
     svg.setAttribute('viewBox', `0 0 ${Math.max(1, rect.width)} ${Math.max(1, rect.height)}`);
-    const cam = { pitch: this.pitch, yaw: this.yaw, zoom: this.zoom, panX: this.panX, panY: this.panY, cx, cy };
     const itemMap = new Map(this.items.map((it) => [it.id, it]));
     const hl = this.getHighlightSet();
 
@@ -542,10 +600,12 @@ class ExplodeStageController {
         if (!a || !b) continue;
         if (!this.visiblePlanes.has(a.planeIndex) || !this.visiblePlanes.has(b.planeIndex)) continue;
 
-        const p1 = projectIso3D(a.x, a.y, a.z, cam);
-        const p2 = projectIso3D(b.x, b.y, b.z, cam);
+        const wa = this.toWorldPos(a.x, a.y, a.z);
+        const wb = this.toWorldPos(b.x, b.y, b.z);
+        const p1 = projectOrtho3D(wa.x, wa.y, wa.z, cam, cx, cy, mat);
+        const p2 = projectOrtho3D(wb.x, wb.y, wb.z, cam, cx, cy, mat);
         const isHighlighted = hl ? hl.links.has(link.id) || (hl.nodes.has(a.id) && hl.nodes.has(b.id)) : false;
-        const opacity = hl ? (isHighlighted ? 0.96 : 0.14) : a.planeIndex !== b.planeIndex ? 0.65 : 0.42;
+        const opacity = hl ? (isHighlighted ? 0.96 : 0.14) : a.planeIndex !== b.planeIndex ? 0.68 : 0.44;
         const strokeW = isHighlighted ? 2.6 : a.planeIndex !== b.planeIndex ? 1.65 : 1.25;
 
         const mx = (p1.sx + p2.sx) / 2;
@@ -565,7 +625,6 @@ class ExplodeStageController {
     }
     svg.innerHTML = parts.join('');
 
-    // Apply causal highlight/dim classes onto 3D cards
     world.querySelectorAll<HTMLElement>('[data-cad-item]').forEach((el) => {
       const id = el.dataset.cadItem!;
       el.classList.toggle('selected', id === this.selectedItemId);
@@ -591,19 +650,20 @@ class ExplodeStageController {
             <strong>${escapeHtml(selected.label)}</strong>
             <span class="cad-kind-pill">${escapeHtml(selected.kind)}</span>
           </div>
-          <div class="cad-sel-meta">${escapeHtml(selected.planeName)} · Z=${Math.round(selected.z)}px</div>
+          <div class="cad-sel-meta">${escapeHtml(selected.planeName)} · Z=${Math.round(selected.rawZ)}px</div>
           <div class="cad-sel-sub mono">${escapeHtml(selected.subText)}</div>
           <div class="cad-sel-io">
             <div><span class="k">Driven By (${incoming.length}):</span> ${incoming.map((l) => `<code>${escapeHtml(byId.get(l.fromId)?.label || l.fromId)}</code>`).join(', ') || '<span class="muted">root / source</span>'}</div>
             <div><span class="k">Drives (${outgoing.length}):</span> ${outgoing.map((l) => `<code>${escapeHtml(byId.get(l.toId)?.label || l.toId)}</code>`).join(', ') || '<span class="muted">leaf output</span>'}</div>
           </div>
           <div class="cad-sel-acts">
+            <button type="button" class="btn btn-sm" id="cadFocusPartCamBtn" title="Center camera on this part">◎ Frame</button>
             ${
               selected.sourceNode
                 ? `<button type="button" class="btn btn-sm btn-cyan" id="cadFocusGraphBtn">◈ Graph</button>
                    <button type="button" class="btn btn-sm" id="cadJumpLeanBtn">λ Lean</button>`
                 : selected.sourceModule
-                  ? `<button type="button" class="btn btn-sm btn-cyan" id="cadOpenModBtn">↗ Open Module</button>`
+                  ? `<button type="button" class="btn btn-sm btn-cyan" id="cadOpenModBtn">↗ Open</button>`
                   : ''
             }
             <button type="button" class="btn btn-sm" id="cadClearSelBtn">Clear</button>
@@ -648,6 +708,14 @@ class ExplodeStageController {
         this.renderBomInspector(state, callbacks);
       });
     });
+    document.getElementById('cadFocusPartCamBtn')?.addEventListener('click', () => {
+      if (!selected) return;
+      const wp = this.toWorldPos(selected.x, selected.y, selected.z);
+      this.camera.fitToView({
+        animate: true,
+        boxes: [{ x: wp.x, y: wp.y, z: wp.z, w: selected.w * 2.2, h: selected.h * 2.2, rotX: this.layerTilt }]
+      });
+    });
     document.getElementById('cadFocusGraphBtn')?.addEventListener('click', () => {
       if (!selected?.sourceNode) return;
       callbacks.setCenterStageMode('graph');
@@ -671,17 +739,21 @@ class ExplodeStageController {
 
   public render(state: StudioState, callbacks: StudioCallbacks): void {
     this.lastState = state;
-    this.lastCallbacks = callbacks;
-    this.bindPointerEvents();
 
     const host = document.getElementById('explodeStage');
     if (!host || host.hidden) return;
 
+    const ctxKey = `${this.scope}:${state.solution.id}:${state.activeModuleId}`;
+    if (this.lastContextKey !== ctxKey) {
+      this.lastContextKey = ctxKey;
+      this.needsAutoFit = true;
+    }
+
     const model = this.scope === 'solution' ? this.buildSolutionCadModel(state) : this.buildModuleCadModel(state);
     this.items = model.items;
+    this.planes = model.planes;
     this.links = model.links;
 
-    const layerGap = this.scope === 'solution' ? 44 + this.explodeFactor * 145 : 36 + this.explodeFactor * 135;
     const activePlanes = PLANE_META.filter((p) => this.items.some((i) => i.planeIndex === p.idx));
     const graph = toRuntimeGraph(state);
 
@@ -692,16 +764,25 @@ class ExplodeStageController {
             <button type="button" class="stage-seg-btn${this.scope === 'module' ? ' active' : ''}" data-cad-scope="module">◈ Module CAD</button>
             <button type="button" class="stage-seg-btn${this.scope === 'solution' ? ' active' : ''}" data-cad-scope="solution">⬡ App Flow CAD</button>
           </div>
+          <div class="stage-mode-seg compact" role="group" aria-label="Exploded Layer Orientation">
+            <button type="button" class="stage-seg-btn${this.layerTilt < 45 ? ' active' : ''}" data-cad-orient="front" title="Front-Facing Upright Layers (0°)">▥ Front</button>
+            <button type="button" class="stage-seg-btn${this.layerTilt >= 45 ? ' active' : ''}" data-cad-orient="floor" title="Horizontal Floor-to-Roof Stack (90°)">▤ Floor</button>
+          </div>
           <label class="spatial-slider-ctrl" title="CAD Explode Separation Distance">
             <span>Explode</span>
             <input type="range" id="explodeDistSlider" min="0" max="100" value="${Math.round(this.explodeFactor * 100)}" />
             <code id="explodeDistVal">${Math.round(this.explodeFactor * 100)}%</code>
           </label>
+          <label class="spatial-slider-ctrl" title="Custom Layer Tilt Angle (0° Front ↔ 90° Floor)">
+            <span>Tilt</span>
+            <input type="range" id="explodeTiltSlider" min="0" max="90" value="${Math.round(this.layerTilt)}" />
+            <code id="explodeTiltVal">${Math.round(this.layerTilt)}°</code>
+          </label>
         </div>
         <div class="spatial-tb-group">
-          <button type="button" class="hud-btn" data-cad-cam="iso" title="Standard Isometric 56°/-36°">Iso</button>
-          <button type="button" class="hud-btn" data-cad-cam="elev" title="High Axonometric">High</button>
-          <button type="button" class="hud-btn" data-cad-cam="side" title="Side Cutaway Elevation">Side</button>
+          <button type="button" class="hud-btn" data-cad-cam="iso" title="Clean Isometric View (Auto-Fit)">Iso</button>
+          <button type="button" class="hud-btn" data-cad-cam="front" title="Front Elevation">Front</button>
+          <button type="button" class="hud-btn" data-cad-cam="right" title="Right Side Profile">Side</button>
           <button type="button" class="hud-btn" data-cad-cam="top" title="Top-Down X-Ray">Top</button>
           <span class="sel-bar-sep"></span>
           <button type="button" class="hud-btn${this.showLeaders ? ' active' : ''}" id="cadToggleLeaders">Beams</button>
@@ -724,27 +805,46 @@ class ExplodeStageController {
           </div>
 
           <div class="spatial-3d-world" id="explodeWorld">
-            ${activePlanes
+            ${this.planes
               .filter((p) => this.visiblePlanes.has(p.idx))
-              .map(
-                (p) => `
-                  <div class="cad-plane" data-plane-idx="${p.idx}" style="--plane-c:${p.color};transform:translate3d(-380px, -250px, ${p.idx * layerGap}px)">
+              .map((p) => {
+                const wp = this.toWorldPos(p.x, p.y, p.z);
+                const rotCss = this.layerTilt !== 0 ? ` rotateX(${this.layerTilt}deg)` : '';
+                return `
+                  <div class="cad-plane" data-plane-idx="${p.idx}" style="--plane-c:${p.color};width:${p.w}px;height:${p.h}px;transform:translate3d(${Math.round(wp.x - p.w / 2)}px, ${Math.round(wp.y - p.h / 2)}px, ${Math.round(wp.z)}px)${rotCss}">
                     <div class="cad-plane-label">${escapeHtml(p.name)}</div>
                   </div>
-                `
-              )
+                `;
+              })
               .join('')}
           </div>
 
           <svg class="spatial-svg-overlay" id="explodeSvgOverlay" aria-hidden="true"></svg>
 
-          <div class="spatial-gizmo-wrap" title="Drag viewport to orbit · Shift+Drag pan · Scroll zoom">
+          <!-- AutoCAD-style 3D ViewCube (Front-Based: 6 Faces, 12 Edges, 8 Corners + Drag-to-Orbit + Roll) -->
+          ${renderViewCubeMarkup('cad')}
+
+          <!-- Interactive 3D Axis Orientation Gizmo (X=Right, Y=Top, Z=Front) -->
+          <div class="spatial-gizmo-wrap" title="Click X/Y/Z axes to snap · Level 360° Turntable Orbit · Alt+Drag Roll · Space+Drag Pan · Double-Click Fit">
             <div class="spatial-gizmo" id="explodeAxisGizmo">
-              <span class="axis-x">X</span>
-              <span class="axis-y">Y</span>
-              <span class="axis-z">Z</span>
+              <button type="button" class="axis-btn axis-x" data-cad-cam="right" title="Snap Right (+X)">X</button>
+              <button type="button" class="axis-btn axis-y" data-cad-cam="top" title="Snap Top (-Y)">Y</button>
+              <button type="button" class="axis-btn axis-z" data-cad-cam="front" title="Snap Front (+Z)">Z</button>
             </div>
-            <span class="spatial-hint">Drag Orbit · Scroll Zoom · Click Part to Trace</span>
+            <span class="spatial-angle-lbl mono" id="cadAngleLbl">18° / -28°</span>
+          </div>
+
+          <!-- Bottom-Right Ergonomic AutoCAD 3D Camera HUD -->
+          <div class="spatial-cam-hud" role="toolbar" aria-label="3D Viewport Camera Controls">
+            <button type="button" class="hud-btn${this.camera.toolMode === 'orbit' ? ' active' : ''}" id="cadModeOrbitBtn" title="Intuitive Level 360° Turntable Orbit (Alt+Drag to Roll)">Orbit</button>
+            <button type="button" class="hud-btn${this.camera.toolMode === 'ring' ? ' active' : ''}" id="cadModeRingBtn" title="AutoCAD 3DFORBIT Ring: Inside = Free Trackball, 4 Handles = Axis Orbit, Outside = Z-Roll">◎ Ring</button>
+            <button type="button" class="hud-btn${this.camera.toolMode === 'pan' ? ' active' : ''}" id="cadModePanBtn" title="Drag to Pan Camera (or hold Space/Shift)">Pan</button>
+            <span class="sel-bar-sep"></span>
+            <button type="button" class="hud-btn" id="cadZoomOutBtn" title="Zoom Out (−)">−</button>
+            <button type="button" class="hud-btn mono" id="cadZoomLbl" title="Reset Zoom to 100%">${Math.round(this.camera.cam.zoom * 100)}%</button>
+            <button type="button" class="hud-btn" id="cadZoomInBtn" title="Zoom In (+)">+</button>
+            <button type="button" class="hud-btn" id="cadLevelBtn" title="Level Horizon / Remove Roll (L)">Level</button>
+            <button type="button" class="hud-btn" id="cadFitViewBtn" title="Fit Entire 3D Assembly to Viewport (F or Double-Click)">Fit</button>
           </div>
         </div>
 
@@ -757,7 +857,6 @@ class ExplodeStageController {
       </div>
     `;
 
-    // Populate 3D CAD item cards into #explodeWorld
     const world = host.querySelector<HTMLElement>('#explodeWorld')!;
     const activeRes = getNodesByKind(state.nodes, 'resource')[0] ?? null;
 
@@ -769,7 +868,9 @@ class ExplodeStageController {
       card.style.setProperty('--part-accent', item.accent);
       card.style.width = `${item.w}px`;
       card.style.minHeight = `${item.h}px`;
-      card.style.transform = `translate3d(${Math.round(item.x - item.w / 2)}px, ${Math.round(item.y - item.h / 2)}px, ${Math.round(item.z + 6)}px)`;
+      const wp = this.toWorldPos(item.x, item.y, item.z + 6);
+      const rotCss = this.layerTilt !== 0 ? ` rotateX(${this.layerTilt}deg)` : '';
+      card.style.transform = `translate3d(${Math.round(wp.x - item.w / 2)}px, ${Math.round(wp.y - item.h / 2)}px, ${Math.round(wp.z)}px)${rotCss}`;
 
       card.innerHTML = `
         <div class="cad-card-head">
@@ -835,6 +936,7 @@ class ExplodeStageController {
       });
       card.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (this.camera.wasDragRecently()) return;
         this.selectedItemId = this.selectedItemId === item.id ? null : item.id;
         this.applyCameraAndConnectors();
         this.renderBomInspector(state, callbacks);
@@ -843,37 +945,28 @@ class ExplodeStageController {
       world.appendChild(card);
     }
 
-    // Wire viewport orbit & zoom controls
     const vp = host.querySelector<HTMLElement>('#explodeViewport')!;
-    vp.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('button, input, select')) return;
-      this.dragging = true;
-      this.dragMode = e.button === 2 || e.shiftKey ? 'pan' : 'orbit';
-      this.dragStartX = e.clientX;
-      this.dragStartY = e.clientY;
-      this.dragStartPitch = this.pitch;
-      this.dragStartYaw = this.yaw;
-      this.dragStartPanX = this.panX;
-      this.dragStartPanY = this.panY;
-    });
-    vp.addEventListener('contextmenu', (e) => e.preventDefault());
-    vp.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.09 : 0.92;
-        this.zoom = Math.max(0.35, Math.min(1.85, this.zoom * factor));
-        this.applyCameraAndConnectors();
-      },
-      { passive: false }
-    );
+    this.camera.attachViewport(vp);
+    wireViewCube('cad', this.camera);
 
     // Wire toolbar controls
     host.querySelectorAll<HTMLButtonElement>('[data-cad-scope]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.scope = (btn.dataset.cadScope as ExplodeScope) || 'module';
         this.selectedItemId = null;
+        this.needsAutoFit = true;
         this.render(state, callbacks);
+      });
+    });
+
+    host.querySelectorAll<HTMLButtonElement>('[data-cad-orient]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTilt = btn.dataset.cadOrient === 'floor' ? 90 : 0;
+        this.layerTilt = nextTilt;
+        const isoQ = this.getOptimalIsoQuat();
+        this.camera.setHomeQuat(isoQ);
+        this.render(state, callbacks);
+        requestAnimationFrame(() => this.camera.fitToView({ quat: isoQ, animate: true }));
       });
     });
 
@@ -885,29 +978,23 @@ class ExplodeStageController {
       this.render(state, callbacks);
     });
 
+    const tiltSlider = host.querySelector<HTMLInputElement>('#explodeTiltSlider');
+    tiltSlider?.addEventListener('input', () => {
+      this.layerTilt = Number(tiltSlider.value) || 0;
+      this.camera.setHomeQuat(this.getOptimalIsoQuat());
+      const lbl = host.querySelector('#explodeTiltVal');
+      if (lbl) lbl.textContent = `${Math.round(this.layerTilt)}°`;
+      this.render(state, callbacks);
+    });
+
     host.querySelectorAll<HTMLButtonElement>('[data-cad-cam]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const preset = btn.dataset.cadCam;
-        if (preset === 'iso') {
-          this.pitch = 56;
-          this.yaw = -36;
-          this.zoom = 0.78;
-          this.panX = 0;
-          this.panY = 12;
-        } else if (preset === 'elev') {
-          this.pitch = 68;
-          this.yaw = -24;
-          this.zoom = 0.74;
-        } else if (preset === 'side') {
-          this.pitch = 80;
-          this.yaw = -4;
-          this.zoom = 0.76;
-        } else if (preset === 'top') {
-          this.pitch = 14;
-          this.yaw = 0;
-          this.zoom = 0.82;
-        }
-        this.applyCameraAndConnectors();
+        if (preset === 'iso') this.camera.resetHome(true);
+        else if (preset === 'front') this.camera.snapToDirection(0, 0, 1, true);
+        else if (preset === 'side' || preset === 'right') this.camera.snapToDirection(1, 0, 0, true);
+        else if (preset === 'top') this.camera.snapToDirection(0, -1, 0, true);
       });
     });
 
@@ -919,6 +1006,7 @@ class ExplodeStageController {
         } else {
           this.visiblePlanes.add(idx);
         }
+        this.needsAutoFit = true;
         this.render(state, callbacks);
       });
     });
@@ -937,14 +1025,46 @@ class ExplodeStageController {
     });
     host.querySelector('#cadToggleInsp')?.addEventListener('click', () => {
       this.showInspector = !this.showInspector;
+      this.needsAutoFit = true;
       this.render(state, callbacks);
     });
     host.querySelector('#cadToOrbitBtn')?.addEventListener('click', () => {
       callbacks.setCenterStageMode('orbit3d');
     });
 
+    // Bottom-right AutoCAD Camera HUD
+    const syncCadToolBtns = () => {
+      host.querySelector('#cadModeOrbitBtn')?.classList.toggle('active', this.camera.toolMode === 'orbit');
+      host.querySelector('#cadModeRingBtn')?.classList.toggle('active', this.camera.toolMode === 'ring');
+      host.querySelector('#cadModePanBtn')?.classList.toggle('active', this.camera.toolMode === 'pan');
+    };
+    host.querySelector('#cadModeOrbitBtn')?.addEventListener('click', () => {
+      this.camera.setToolMode('orbit');
+      syncCadToolBtns();
+    });
+    host.querySelector('#cadModeRingBtn')?.addEventListener('click', () => {
+      this.camera.setToolMode(this.camera.toolMode === 'ring' ? 'orbit' : 'ring');
+      syncCadToolBtns();
+    });
+    host.querySelector('#cadModePanBtn')?.addEventListener('click', () => {
+      this.camera.setToolMode('pan');
+      syncCadToolBtns();
+    });
+    host.querySelector('#cadZoomOutBtn')?.addEventListener('click', () => this.camera.zoomByFactor(0.84, true));
+    host.querySelector('#cadZoomInBtn')?.addEventListener('click', () => this.camera.zoomByFactor(1.2, true));
+    host.querySelector('#cadZoomLbl')?.addEventListener('click', () => this.camera.animateTo({ zoom: 1 }, 200));
+    host.querySelector('#cadLevelBtn')?.addEventListener('click', () => this.camera.levelHorizon(true));
+    host.querySelector('#cadFitViewBtn')?.addEventListener('click', () => this.camera.fitToView({ animate: true }));
+
     this.renderBomInspector(state, callbacks);
-    requestAnimationFrame(() => this.applyCameraAndConnectors());
+    requestAnimationFrame(() => {
+      if (this.needsAutoFit) {
+        this.needsAutoFit = false;
+        this.camera.fitToView({ animate: false });
+      } else {
+        this.applyCameraAndConnectors();
+      }
+    });
   }
 }
 

@@ -20,6 +20,18 @@ import { showToast } from './dom.js';
 import { propagateWorkflowEffects, renderLiveModuleUi } from './module-live-renderer.js';
 import { updatePreviewBindings } from './preview.js';
 import { renderRuntimeMonitor } from './runtime-monitor.js';
+import {
+  SpatialCameraRig,
+  projectOrtho3D,
+  quatFromElevAzim,
+  quatToCssMatrix3d,
+  quatToMat3,
+  quatToOrientationAngles,
+  transformLocalBoxPoint,
+  type Quat,
+  type SpatialBox3D
+} from './spatial-camera.js';
+import { renderViewCubeMarkup, syncViewCubeTransform, wireViewCube } from './view-cube.js';
 
 type OrbitStackLayout = 'ribbon' | 'zstack';
 type OrbitFrameDisplay = 'live' | 'exploded' | 'compact';
@@ -34,34 +46,6 @@ interface PlacedFrame3D {
   h: number;
 }
 
-function projectOrbit3D(
-  x: number,
-  y: number,
-  z: number,
-  cam: { pitch: number; yaw: number; zoom: number; panX: number; panY: number; cx: number; cy: number }
-): { sx: number; sy: number; depth: number } {
-  const radZ = (cam.yaw * Math.PI) / 180;
-  const radX = (cam.pitch * Math.PI) / 180;
-  const cz = Math.cos(radZ);
-  const sz = Math.sin(radZ);
-  const cxR = Math.cos(radX);
-  const sxR = Math.sin(radX);
-
-  const x1 = x * cz - y * sz;
-  const y1 = x * sz + y * cz;
-  const z1 = z;
-
-  const x2 = x1;
-  const y2 = y1 * cxR - z1 * sxR;
-  const z2 = y1 * sxR + z1 * cxR;
-
-  return {
-    sx: cam.cx + cam.panX + x2 * cam.zoom,
-    sy: cam.cy + cam.panY + y2 * cam.zoom,
-    depth: z2
-  };
-}
-
 function fmtShortVal(v: unknown): string {
   if (Array.isArray(v)) return `[${v.length}]`;
   if (typeof v === 'string') return v.length > 14 ? `"${v.slice(0, 12)}…"` : JSON.stringify(v);
@@ -69,55 +53,86 @@ function fmtShortVal(v: unknown): string {
 }
 
 class Orbit3DStageController {
-  private pitch = 52;
-  private yaw = -34;
-  private zoom = 0.76;
-  private panX = 0;
-  private panY = 18;
-  private frameSpacing = 128;
+  private frameSpacing = 124;
   private stackLayout: OrbitStackLayout = 'ribbon';
   private frameDisplay: OrbitFrameDisplay = 'live';
+  /** User-configurable frame tilt: 0° = Upright Front-Facing Screens (+Z, default), 90° = Horizontal Floor Deck (-Y) */
+  private frameTilt = 0;
+  /** User-configurable frame yaw/fan angle (-45°..+45°) around vertical Y axis */
+  private frameAngle = 0;
   private focusActiveFrame = false;
   private showFlowArcs = true;
   private showInspector = true;
 
   private placedFrames: PlacedFrame3D[] = [];
-  private dragging = false;
-  private dragMode: 'orbit' | 'pan' = 'orbit';
-  private dragStartX = 0;
-  private dragStartY = 0;
-  private dragStartPitch = 52;
-  private dragStartYaw = -34;
-  private dragStartPanX = 0;
-  private dragStartPanY = 0;
-  private pointerBound = false;
+  private lastLayoutKey = '';
+  private needsAutoFit = true;
+  private camera: SpatialCameraRig;
 
-  private bindPointerEvents(): void {
-    if (this.pointerBound) return;
-    this.pointerBound = true;
-
-    window.addEventListener('pointermove', (e) => {
-      if (!this.dragging) return;
-      const stage = document.getElementById('orbit3dStage');
-      if (!stage || stage.hidden) {
-        this.dragging = false;
-        return;
-      }
-      const dx = e.clientX - this.dragStartX;
-      const dy = e.clientY - this.dragStartY;
-      if (this.dragMode === 'pan') {
-        this.panX = this.dragStartPanX + dx;
-        this.panY = this.dragStartPanY + dy;
-      } else {
-        this.yaw = Math.max(-180, Math.min(180, this.dragStartYaw + dx * 0.42));
-        this.pitch = Math.max(8, Math.min(82, this.dragStartPitch - dy * 0.36));
-      }
-      this.applyCameraAndArcs();
+  constructor() {
+    const homeQuat = this.getOptimalIsoQuat();
+    this.camera = new SpatialCameraRig({
+      initial: { quat: homeQuat, zoom: 0.76, panX: 0, panY: 0 },
+      homeQuat,
+      onUpdate: () => this.applyCameraAndArcs(),
+      getFitBoxes: () => this.computeFrameBoxes(),
+      getFitPadding: () => ({ top: 54, right: 124, bottom: 64, left: 32 })
     });
+  }
 
-    window.addEventListener('pointerup', () => {
-      this.dragging = false;
-    });
+  /** Returns a crisp Front-based 3/4 isometric camera angle tailored to Front vs Floor frames & layout. */
+  private getOptimalIsoQuat(): Quat {
+    if (this.frameTilt < 45) {
+      return this.stackLayout === 'zstack' ? quatFromElevAzim(18, -32) : quatFromElevAzim(16, -24);
+    }
+    return quatFromElevAzim(48, -22);
+  }
+
+  private computeFrameBoxes(): SpatialBox3D[] {
+    return this.placedFrames.map((f) => ({
+      x: f.x,
+      y: f.y,
+      z: f.z,
+      w: f.w,
+      h: f.h,
+      depth: this.frameDisplay === 'exploded' ? 38 : 12,
+      rotX: this.frameTilt,
+      rotY: this.frameAngle
+    }));
+  }
+
+  private frameActiveSlab(activeIdx: number, animate = true): void {
+    const active = this.placedFrames.find((f) => f.idx === activeIdx);
+    if (!active) {
+      this.camera.fitToView({ animate });
+      return;
+    }
+    const prev = this.placedFrames.find((f) => f.idx === activeIdx - 1);
+    const boxes: SpatialBox3D[] = [
+      {
+        x: active.x,
+        y: active.y,
+        z: active.z,
+        w: active.w * 1.15,
+        h: active.h * 1.15,
+        depth: 36,
+        rotX: this.frameTilt,
+        rotY: this.frameAngle
+      }
+    ];
+    if (prev) {
+      boxes.push({
+        x: prev.x,
+        y: prev.y,
+        z: prev.z,
+        w: prev.w,
+        h: prev.h,
+        depth: 24,
+        rotX: this.frameTilt,
+        rotY: this.frameAngle
+      });
+    }
+    this.camera.fitToView({ animate, boxes });
   }
 
   private dispatchModuleAction(state: StudioState, callbacks: StudioCallbacks, act: ActionNode): void {
@@ -134,6 +149,7 @@ class Orbit3DStageController {
     callbacks.renderNodes();
     callbacks.renderEdges();
     callbacks.renderDebugger();
+    this.needsAutoFit = true;
     this.render(state, callbacks);
   }
 
@@ -144,7 +160,6 @@ class Orbit3DStageController {
       showToast('No Action nodes in active module to record');
       return;
     }
-    // Run up to 4 actions (e.g. Increment x3 + Decrement/Reset) to showcase stacked 3D transitions!
     const primary = actions[0];
     const secondary = actions[1] ?? actions[0];
     const seq: ActionNode[] = [primary, primary, primary, secondary];
@@ -162,6 +177,7 @@ class Orbit3DStageController {
     callbacks.renderNodes();
     callbacks.renderEdges();
     callbacks.renderDebugger();
+    this.needsAutoFit = true;
     this.render(state, callbacks);
     showToast(`Recorded ${seq.length} state frames into 3D Isometric Timeline Stack`);
   }
@@ -186,12 +202,25 @@ class Orbit3DStageController {
     if (!vp || !world || !svg) return;
 
     const rect = vp.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
     const cx = rect.width / 2;
     const cy = rect.height / 2;
+    const cam = this.camera.cam;
+    const mat = quatToMat3(cam.quat);
+    const mat3dCss = quatToCssMatrix3d(cam.quat);
 
-    world.style.transform = `translate(${cx + this.panX}px, ${cy + this.panY}px) scale(${this.zoom}) rotateX(${this.pitch}deg) rotateZ(${this.yaw}deg)`;
+    world.style.transform = `translate(${(cx + cam.panX).toFixed(1)}px, ${(cy + cam.panY).toFixed(1)}px) scale(${cam.zoom.toFixed(4)}) ${mat3dCss}`;
     if (gizmo) {
-      gizmo.style.transform = `rotateX(${this.pitch}deg) rotateZ(${this.yaw}deg)`;
+      gizmo.style.transform = mat3dCss;
+    }
+    syncViewCubeTransform('orbit', cam.quat);
+
+    const zoomLbl = document.getElementById('orbitZoomLbl');
+    if (zoomLbl) zoomLbl.textContent = `${Math.round(cam.zoom * 100)}%`;
+    const angLbl = document.getElementById('orbitAngleLbl');
+    if (angLbl) {
+      const { elev, azimuth, roll } = quatToOrientationAngles(cam.quat);
+      angLbl.textContent = roll !== 0 ? `${elev}° / ${azimuth}° / ↻${roll}°` : `${elev}° / ${azimuth}°`;
     }
 
     svg.setAttribute('viewBox', `0 0 ${Math.max(1, rect.width)} ${Math.max(1, rect.height)}`);
@@ -200,9 +229,13 @@ class Orbit3DStageController {
       return;
     }
 
-    const cam = { pitch: this.pitch, yaw: this.yaw, zoom: this.zoom, panX: this.panX, panY: this.panY, cx, cy };
     const activeIdx = Number(world.dataset.activeIdx ?? 0);
     const pieces: string[] = [];
+
+    const frameAnchor = (f: PlacedFrame3D, lx: number, ly: number, lz: number) => {
+      const wp = transformLocalBoxPoint(f.x, f.y, f.z, lx, ly, lz, this.frameTilt, this.frameAngle);
+      return projectOrtho3D(wp.x, wp.y, wp.z, cam, cx, cy, mat);
+    };
 
     for (let i = 1; i < this.placedFrames.length; i++) {
       const prev = this.placedFrames[i - 1];
@@ -210,9 +243,8 @@ class Orbit3DStageController {
       const isFocusedTransition = i === activeIdx || i - 1 === activeIdx;
       const baseOpacity = this.focusActiveFrame ? (isFocusedTransition ? 0.96 : 0.18) : isFocusedTransition ? 0.98 : 0.62;
 
-      // 1. Primary Action Flow Arc (Amber or Rose on invariant failure)
-      const pFrom = projectOrbit3D(prev.x + prev.w * 0.25, prev.y - prev.h * 0.2, prev.z + 8, cam);
-      const pTo = projectOrbit3D(curr.x - curr.w * 0.25, curr.y - curr.h * 0.2, curr.z + 8, cam);
+      const pFrom = frameAnchor(prev, prev.w * 0.36, -prev.h * 0.34, 8);
+      const pTo = frameAnchor(curr, -curr.w * 0.36, -curr.h * 0.34, 8);
       const actColor = !curr.entry.allInvariantsHold ? '#f43f5e' : '#f59e0b';
       const midX = (pFrom.sx + pTo.sx) / 2;
       const midY = (pFrom.sy + pTo.sy) / 2 - 22;
@@ -227,7 +259,6 @@ class Orbit3DStageController {
         `<circle cx="${pTo.sx.toFixed(1)}" cy="${pTo.sy.toFixed(1)}" r="4.2" fill="${actColor}" fill-opacity="${baseOpacity}" />`
       );
 
-      // Floating transition label pill on focused or compact stacks
       if (isFocusedTransition || this.placedFrames.length <= 7) {
         const lbl = curr.entry.action.length > 18 ? `${curr.entry.action.slice(0, 16)}…` : curr.entry.action;
         const pillW = Math.max(54, lbl.length * 6.4 + 18);
@@ -239,12 +270,11 @@ class Orbit3DStageController {
         );
       }
 
-      // 2. State Mutation Flow Conduits (Cyan) for changed fields between prev -> curr
       const diffs = curr.entry.diff.slice(0, 3);
       diffs.forEach((d, dIdx) => {
-        const yOff = (dIdx - (diffs.length - 1) / 2) * 28 + 26;
-        const s1 = projectOrbit3D(prev.x + prev.w * 0.18, prev.y + yOff, prev.z + 4, cam);
-        const s2 = projectOrbit3D(curr.x - curr.w * 0.18, curr.y + yOff, curr.z + 4, cam);
+        const yOff = (dIdx - (diffs.length - 1) / 2) * 26 + 8;
+        const s1 = frameAnchor(prev, prev.w * 0.44, yOff, 4);
+        const s2 = frameAnchor(curr, -curr.w * 0.44, yOff, 4);
         const smx = (s1.sx + s2.sx) / 2;
         const smy = (s1.sy + s2.sy) / 2 + 16;
         pieces.push(
@@ -265,13 +295,12 @@ class Orbit3DStageController {
         }
       });
 
-      // 3. Computed Cascade Flow Arc (Violet) if computed values changed
       const prevComp = prev.entry.computed || {};
       const currComp = curr.entry.computed || {};
       const changedComps = Object.keys(currComp).filter((k) => JSON.stringify(prevComp[k]) !== JSON.stringify(currComp[k]));
       if (changedComps.length > 0) {
-        const c1 = projectOrbit3D(prev.x, prev.y + prev.h * 0.36, prev.z + 4, cam);
-        const c2 = projectOrbit3D(curr.x, curr.y + curr.h * 0.36, curr.z + 4, cam);
+        const c1 = frameAnchor(prev, prev.w * 0.25, prev.h * 0.42, 4);
+        const c2 = frameAnchor(curr, -curr.w * 0.25, curr.h * 0.42, 4);
         const cmx = (c1.sx + c2.sx) / 2;
         const cmy = (c1.sy + c2.sy) / 2 + 24;
         pieces.push(
@@ -315,8 +344,9 @@ class Orbit3DStageController {
         </div>
         <div class="cad-sel-meta">Index ${curIdx + 1} of ${trace.length}${entry.forked ? ' · ⑂ Forked branch' : ''}</div>
         <div class="cad-sel-acts">
-          <button type="button" class="btn btn-sm btn-cyan" id="orbitExplodeFrameBtn">❖ Explode Frame</button>
-          ${entry.sourceNodeId ? `<button type="button" class="btn btn-sm" id="orbitFocusSrcBtn">◈ Source Node</button>` : ''}
+          <button type="button" class="btn btn-sm" id="orbitCenterCurBtn" title="Center 3D camera on this frame">◎ Frame</button>
+          <button type="button" class="btn btn-sm btn-cyan" id="orbitExplodeFrameBtn">❖ Explode</button>
+          ${entry.sourceNodeId ? `<button type="button" class="btn btn-sm" id="orbitFocusSrcBtn">◈ Source</button>` : ''}
         </div>
       </div>
 
@@ -408,6 +438,9 @@ class Orbit3DStageController {
       </div>
     `;
 
+    body.querySelector('#orbitCenterCurBtn')?.addEventListener('click', () => {
+      this.frameActiveSlab(curIdx, true);
+    });
     body.querySelector('#orbitExplodeFrameBtn')?.addEventListener('click', () => {
       callbacks.setCenterStageMode('explode');
     });
@@ -431,7 +464,6 @@ class Orbit3DStageController {
   }
 
   public render(state: StudioState, callbacks: StudioCallbacks): void {
-    this.bindPointerEvents();
     const host = document.getElementById('orbit3dStage');
     if (!host || host.hidden) return;
 
@@ -442,7 +474,12 @@ class Orbit3DStageController {
     const curIdx = Math.max(0, Math.min(maxIdx, state.runtimeTraceIndex));
     const isPlaying = state.runtimeReplayTimer !== null;
 
-    // Show up to the latest 14 frames in 3D space (centered around active frame if trace is huge)
+    const layoutKey = `${state.activeModuleId}:${this.stackLayout}:${this.frameDisplay}:${trace.length}`;
+    if (this.lastLayoutKey !== layoutKey) {
+      this.lastLayoutKey = layoutKey;
+      this.needsAutoFit = true;
+    }
+
     const maxVisible = 14;
     const startWindow =
       trace.length <= maxVisible
@@ -450,42 +487,85 @@ class Orbit3DStageController {
         : Math.max(0, Math.min(trace.length - maxVisible, curIdx - Math.floor(maxVisible / 2)));
     const visibleSlice = trace.slice(startWindow, startWindow + maxVisible);
 
-    const cardW = this.frameDisplay === 'compact' ? 230 : 284;
-    const cardH = this.frameDisplay === 'compact' ? 124 : 210;
+    const cardW = this.frameDisplay === 'compact' ? 228 : 278;
+    const cardH = this.frameDisplay === 'compact' ? 122 : 206;
 
-    this.placedFrames = visibleSlice.map((entry, localIdx) => {
+    const isFrontMode = this.frameTilt < 45;
+    const rawFrames = visibleSlice.map((entry, localIdx) => {
       const globalIdx = startWindow + localIdx;
       const centered = localIdx - (visibleSlice.length - 1) / 2;
-      const focusBoost = this.focusActiveFrame && globalIdx === curIdx ? 36 : 0;
-      if (this.stackLayout === 'zstack') {
+      const focusBoost = this.focusActiveFrame && globalIdx === curIdx ? 28 : 0;
+      if (isFrontMode) {
+        if (this.stackLayout === 'zstack') {
+          // Clean front-to-back Time Machine Depth Stack along +Z (newest frame closest to FRONT viewer)
+          return {
+            idx: globalIdx,
+            entry,
+            x: 0,
+            y: -focusBoost * 0.45,
+            rawZ: centered * (this.frameSpacing * 1.15),
+            w: cardW,
+            h: cardH
+          };
+        }
+        // Clean aligned horizontal Front-Facing 3D Screen Gallery along +X
         return {
           idx: globalIdx,
           entry,
-          x: centered * (this.frameSpacing * 0.45),
-          y: centered * (this.frameSpacing * 0.2),
-          z: localIdx * (this.frameSpacing * 0.92) + focusBoost,
+          x: centered * (cardW + this.frameSpacing * 0.48),
+          y: 0,
+          rawZ: focusBoost,
           w: cardW,
           h: cardH
         };
       }
-      // Diagonal isometric time ribbon
+      // Floor Deck (45°..90°) layouts facing TOP (-Y)
+      if (this.stackLayout === 'zstack') {
+        return {
+          idx: globalIdx,
+          entry,
+          x: 0,
+          y: -centered * (this.frameSpacing * 0.85) - focusBoost,
+          rawZ: 0,
+          w: cardW,
+          h: cardH
+        };
+      }
       return {
         idx: globalIdx,
         entry,
-        x: centered * (this.frameSpacing * 1.65),
-        y: -centered * (this.frameSpacing * 0.35),
-        z: localIdx * (this.frameSpacing * 0.42) + focusBoost,
+        x: centered * (cardW + this.frameSpacing * 0.42),
+        y: -centered * (this.frameSpacing * 0.24) - focusBoost,
+        rawZ: 0,
         w: cardW,
         h: cardH
       };
     });
 
+    // Center Z-origin on the stack's depth midpoint so orbiting pivots smoothly around stack center
+    const zMin = rawFrames.length ? Math.min(...rawFrames.map((f) => f.rawZ)) : 0;
+    const zMax = rawFrames.length ? Math.max(...rawFrames.map((f) => f.rawZ)) : 0;
+    const zMid = (zMin + zMax) / 2;
+    this.placedFrames = rawFrames.map((f) => ({
+      idx: f.idx,
+      entry: f.entry,
+      x: f.x,
+      y: f.y,
+      z: f.rawZ - zMid,
+      w: f.w,
+      h: f.h
+    }));
+
     host.innerHTML = `
       <div class="spatial-toolbar">
         <div class="spatial-tb-group">
           <div class="stage-mode-seg compact" role="group" aria-label="3D Stack Layout">
-            <button type="button" class="stage-seg-btn${this.stackLayout === 'ribbon' ? ' active' : ''}" data-orbit-layout="ribbon">⬒ Time Ribbon</button>
-            <button type="button" class="stage-seg-btn${this.stackLayout === 'zstack' ? ' active' : ''}" data-orbit-layout="zstack">☰ Z-Stack</button>
+            <button type="button" class="stage-seg-btn${this.stackLayout === 'ribbon' ? ' active' : ''}" data-orbit-layout="ribbon">⬒ Ribbon</button>
+            <button type="button" class="stage-seg-btn${this.stackLayout === 'zstack' ? ' active' : ''}" data-orbit-layout="zstack">☰ Depth Stack</button>
+          </div>
+          <div class="stage-mode-seg compact" role="group" aria-label="Frame Orientation">
+            <button type="button" class="stage-seg-btn${this.frameTilt < 45 ? ' active' : ''}" data-orbit-orient="front" title="Front-Facing Upright App Screens (0°)">▥ Front</button>
+            <button type="button" class="stage-seg-btn${this.frameTilt >= 45 ? ' active' : ''}" data-orbit-orient="floor" title="Horizontal Floor Deck Stack (90°)">▤ Floor</button>
           </div>
           <div class="stage-mode-seg compact" role="group" aria-label="Frame Render Mode">
             <button type="button" class="stage-seg-btn${this.frameDisplay === 'live' ? ' active' : ''}" data-orbit-disp="live">Live UI</button>
@@ -495,6 +575,16 @@ class Orbit3DStageController {
           <label class="spatial-slider-ctrl" title="Spacing between stacked timeline frames">
             <span>Spread</span>
             <input type="range" id="orbitSpacingSlider" min="64" max="200" value="${this.frameSpacing}" />
+          </label>
+          <label class="spatial-slider-ctrl" title="Frame Tilt Angle (0° Front ↔ 90° Floor)">
+            <span>Tilt</span>
+            <input type="range" id="orbitTiltSlider" min="0" max="90" value="${Math.round(this.frameTilt)}" />
+            <code id="orbitTiltVal">${Math.round(this.frameTilt)}°</code>
+          </label>
+          <label class="spatial-slider-ctrl" title="Frame Fan / Yaw Angle (−45° to +45°)">
+            <span>Angle</span>
+            <input type="range" id="orbitAngleSlider" min="-45" max="45" value="${Math.round(this.frameAngle)}" />
+            <code id="orbitFrameAngVal">${Math.round(this.frameAngle)}°</code>
           </label>
         </div>
 
@@ -508,9 +598,10 @@ class Orbit3DStageController {
             .join('')}
           <button type="button" class="btn btn-sm btn-emerald" id="orbitRecordSeqBtn" title="Record a 4-step sequence of state transitions to inspect in 3D">✦ Record Sequence</button>
           <span class="sel-bar-sep"></span>
-          <button type="button" class="hud-btn" data-orbit-cam="iso">Iso</button>
-          <button type="button" class="hud-btn" data-orbit-cam="side">Side</button>
-          <button type="button" class="hud-btn" data-orbit-cam="top">Top</button>
+          <button type="button" class="hud-btn" data-orbit-cam="iso" title="Clean Isometric View">Iso</button>
+          <button type="button" class="hud-btn" data-orbit-cam="front" title="Straight-On Front View">Front</button>
+          <button type="button" class="hud-btn" data-orbit-cam="right" title="Side Profile View">Side</button>
+          <button type="button" class="hud-btn" data-orbit-cam="top" title="Top-Down View">Top</button>
           <button type="button" class="hud-btn${this.focusActiveFrame ? ' active' : ''}" id="orbitFocusBtn">Focus</button>
           <button type="button" class="hud-btn${this.showFlowArcs ? ' active' : ''}" id="orbitArcsBtn">Flows</button>
           <button type="button" class="hud-btn${this.showInspector ? ' active' : ''}" id="orbitToggleInspBtn" title="Toggle Frame Diff Inspector">⚙ Diff</button>
@@ -530,13 +621,31 @@ class Orbit3DStageController {
             <div class="spatial-3d-world" id="orbit3dWorld" data-active-idx="${curIdx}"></div>
             <svg class="spatial-svg-overlay" id="orbit3dSvgOverlay" aria-hidden="true"></svg>
 
-            <div class="spatial-gizmo-wrap" title="Drag to orbit 3D Isometric camera · Shift+Drag to pan · Scroll to zoom">
+            <!-- AutoCAD-style 3D ViewCube (6 Faces, 12 Edges, 8 Corners + Drag-to-Orbit + Roll) -->
+            ${renderViewCubeMarkup('orbit')}
+
+            <!-- Interactive 3D Axis Orientation Gizmo (X=Right, Y=Top, Z=Front) -->
+            <div class="spatial-gizmo-wrap" title="Click X/Y/Z axes to snap · Level 360° Turntable Orbit · Alt+Drag Roll · Space+Drag Pan · Double-Click Fit">
               <div class="spatial-gizmo" id="orbit3dAxisGizmo">
-                <span class="axis-x">X</span>
-                <span class="axis-y">Y</span>
-                <span class="axis-z">T</span>
+                <button type="button" class="axis-btn axis-x" data-orbit-cam="right" title="Right Profile (+X)">X</button>
+                <button type="button" class="axis-btn axis-y" data-orbit-cam="top" title="Top Timeline (-Y)">Y</button>
+                <button type="button" class="axis-btn axis-z" data-orbit-cam="front" title="Front View (+Z)">Z</button>
               </div>
-              <span class="spatial-hint">Drag Orbit · Scroll Zoom · Click Any Stacked Frame to Time-Travel</span>
+              <span class="spatial-angle-lbl mono" id="orbitAngleLbl">16° / -24°</span>
+            </div>
+
+            <!-- Bottom-Right Ergonomic AutoCAD 3D Camera HUD -->
+            <div class="spatial-cam-hud" role="toolbar" aria-label="3D Timeline Camera Controls">
+              <button type="button" class="hud-btn${this.camera.toolMode === 'orbit' ? ' active' : ''}" id="orbitModeOrbitBtn" title="Intuitive Level 360° Turntable Orbit (Alt+Drag to Roll)">Orbit</button>
+              <button type="button" class="hud-btn${this.camera.toolMode === 'ring' ? ' active' : ''}" id="orbitModeRingBtn" title="AutoCAD 3DFORBIT Ring: Inside = Free Trackball, 4 Handles = Axis Orbit, Outside = Z-Roll">◎ Ring</button>
+              <button type="button" class="hud-btn${this.camera.toolMode === 'pan' ? ' active' : ''}" id="orbitModePanBtn" title="Drag to Pan (or hold Space/Shift)">Pan</button>
+              <span class="sel-bar-sep"></span>
+              <button type="button" class="hud-btn" id="orbitZoomOutBtn" title="Zoom Out (−)">−</button>
+              <button type="button" class="hud-btn mono" id="orbitZoomLbl" title="Reset Zoom to 100%">${Math.round(this.camera.cam.zoom * 100)}%</button>
+              <button type="button" class="hud-btn" id="orbitZoomInBtn" title="Zoom In (+)">+</button>
+              <button type="button" class="hud-btn" id="orbitLevelBtn" title="Level Horizon / Remove Roll (L)">Level</button>
+              <button type="button" class="hud-btn" id="orbitFrameActiveBtn" title="Center Camera on Active Timeline Frame">◎</button>
+              <button type="button" class="hud-btn" id="orbitFitViewBtn" title="Fit Entire Timeline Stack to Viewport (F or Double-Click)">Fit</button>
             </div>
           </div>
 
@@ -573,7 +682,6 @@ class Orbit3DStageController {
       </div>
     `;
 
-    // Render stacked 3D Frame Slabs
     const world = host.querySelector<HTMLElement>('#orbit3dWorld')!;
     const stateNodes = getNodesByKind(graph.nodes, 'state');
 
@@ -586,7 +694,9 @@ class Orbit3DStageController {
       slab.dataset.orbitFrameIdx = String(pf.idx);
       slab.style.width = `${pf.w}px`;
       slab.style.minHeight = `${pf.h}px`;
-      slab.style.transform = `translate3d(${Math.round(pf.x - pf.w / 2)}px, ${Math.round(pf.y - pf.h / 2)}px, ${Math.round(pf.z)}px)`;
+      const rotYCss = this.frameAngle !== 0 ? ` rotateY(${this.frameAngle}deg)` : '';
+      const rotXCss = this.frameTilt !== 0 ? ` rotateX(${this.frameTilt}deg)` : '';
+      slab.style.transform = `translate3d(${Math.round(pf.x - pf.w / 2)}px, ${Math.round(pf.y - pf.h / 2)}px, ${Math.round(pf.z)}px)${rotYCss}${rotXCss}`;
 
       const changedSet = new Set(pf.entry.diff.map((d) => d.field));
       const stateChipsHtml = stateNodes
@@ -625,13 +735,14 @@ class Orbit3DStageController {
           rtState: pf.entry.stateAfter,
           locale: state.previewLocale,
           onStateMutated: () => {
-            // Clicking inside a historical 3D frame selects that frame for inspection
+            // Historical frame snapshot preview
           }
         });
       }
 
       slab.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (this.camera.wasDragRecently()) return;
         stopRuntimeReplay(state);
         this.jumpFrame(state, callbacks, pf.idx);
       });
@@ -639,47 +750,54 @@ class Orbit3DStageController {
       world.appendChild(slab);
     }
 
-    // Wire 3D viewport orbit / pan / zoom
     const vp = host.querySelector<HTMLElement>('#orbit3dViewport')!;
-    vp.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('button, input, select')) return;
-      this.dragging = true;
-      this.dragMode = e.button === 2 || e.shiftKey ? 'pan' : 'orbit';
-      this.dragStartX = e.clientX;
-      this.dragStartY = e.clientY;
-      this.dragStartPitch = this.pitch;
-      this.dragStartYaw = this.yaw;
-      this.dragStartPanX = this.panX;
-      this.dragStartPanY = this.panY;
-    });
-    vp.addEventListener('contextmenu', (e) => e.preventDefault());
-    vp.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.09 : 0.92;
-        this.zoom = Math.max(0.32, Math.min(1.9, this.zoom * factor));
-        this.applyCameraAndArcs();
-      },
-      { passive: false }
-    );
+    this.camera.attachViewport(vp);
+    wireViewCube('orbit', this.camera);
 
     // Wire toolbar controls
     host.querySelectorAll<HTMLButtonElement>('[data-orbit-layout]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.stackLayout = (btn.dataset.orbitLayout as OrbitStackLayout) || 'ribbon';
+        const isoQ = this.getOptimalIsoQuat();
+        this.camera.setHomeQuat(isoQ);
         this.render(state, callbacks);
+        requestAnimationFrame(() => this.camera.fitToView({ quat: isoQ, animate: true }));
+      });
+    });
+    host.querySelectorAll<HTMLButtonElement>('[data-orbit-orient]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.frameTilt = btn.dataset.orbitOrient === 'floor' ? 90 : 0;
+        const isoQ = this.getOptimalIsoQuat();
+        this.camera.setHomeQuat(isoQ);
+        this.render(state, callbacks);
+        requestAnimationFrame(() => this.camera.fitToView({ quat: isoQ, animate: true }));
       });
     });
     host.querySelectorAll<HTMLButtonElement>('[data-orbit-disp]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.frameDisplay = (btn.dataset.orbitDisp as OrbitFrameDisplay) || 'live';
+        this.needsAutoFit = true;
         this.render(state, callbacks);
       });
     });
     const spSlider = host.querySelector<HTMLInputElement>('#orbitSpacingSlider');
     spSlider?.addEventListener('input', () => {
-      this.frameSpacing = Number(spSlider.value) || 128;
+      this.frameSpacing = Number(spSlider.value) || 124;
+      this.render(state, callbacks);
+    });
+    const tiltSlider = host.querySelector<HTMLInputElement>('#orbitTiltSlider');
+    tiltSlider?.addEventListener('input', () => {
+      this.frameTilt = Number(tiltSlider.value) || 0;
+      this.camera.setHomeQuat(this.getOptimalIsoQuat());
+      const lbl = host.querySelector('#orbitTiltVal');
+      if (lbl) lbl.textContent = `${Math.round(this.frameTilt)}°`;
+      this.render(state, callbacks);
+    });
+    const angSlider = host.querySelector<HTMLInputElement>('#orbitAngleSlider');
+    angSlider?.addEventListener('input', () => {
+      this.frameAngle = Number(angSlider.value) || 0;
+      const lbl = host.querySelector('#orbitFrameAngVal');
+      if (lbl) lbl.textContent = `${Math.round(this.frameAngle)}°`;
       this.render(state, callbacks);
     });
     host.querySelectorAll<HTMLButtonElement>('[data-orbit-act]').forEach((btn) => {
@@ -690,29 +808,21 @@ class Orbit3DStageController {
     });
     host.querySelector('#orbitRecordSeqBtn')?.addEventListener('click', () => this.recordSampleSequence(state, callbacks));
     host.querySelectorAll<HTMLButtonElement>('[data-orbit-cam]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const c = btn.dataset.orbitCam;
-        if (c === 'iso') {
-          this.pitch = 52;
-          this.yaw = -34;
-          this.zoom = 0.76;
-          this.panX = 0;
-          this.panY = 18;
-        } else if (c === 'side') {
-          this.pitch = 72;
-          this.yaw = -10;
-          this.zoom = 0.72;
-        } else if (c === 'top') {
-          this.pitch = 16;
-          this.yaw = -12;
-          this.zoom = 0.8;
-        }
-        this.applyCameraAndArcs();
+        if (c === 'iso') this.camera.resetHome(true);
+        else if (c === 'front') this.camera.snapToDirection(0, 0, 1, true);
+        else if (c === 'side' || c === 'right') this.camera.snapToDirection(1, 0, 0, true);
+        else if (c === 'top') this.camera.snapToDirection(0, -1, 0, true);
       });
     });
     host.querySelector('#orbitFocusBtn')?.addEventListener('click', () => {
       this.focusActiveFrame = !this.focusActiveFrame;
       this.render(state, callbacks);
+      if (this.focusActiveFrame) {
+        requestAnimationFrame(() => this.frameActiveSlab(curIdx, true));
+      }
     });
     host.querySelector('#orbitArcsBtn')?.addEventListener('click', () => {
       this.showFlowArcs = !this.showFlowArcs;
@@ -720,10 +830,36 @@ class Orbit3DStageController {
     });
     host.querySelector('#orbitToggleInspBtn')?.addEventListener('click', () => {
       this.showInspector = !this.showInspector;
+      this.needsAutoFit = true;
       this.render(state, callbacks);
     });
 
-    // Wire synchronized Timeline Transport & Scrubber
+    // Bottom-right AutoCAD Camera HUD
+    const syncOrbitToolBtns = () => {
+      host.querySelector('#orbitModeOrbitBtn')?.classList.toggle('active', this.camera.toolMode === 'orbit');
+      host.querySelector('#orbitModeRingBtn')?.classList.toggle('active', this.camera.toolMode === 'ring');
+      host.querySelector('#orbitModePanBtn')?.classList.toggle('active', this.camera.toolMode === 'pan');
+    };
+    host.querySelector('#orbitModeOrbitBtn')?.addEventListener('click', () => {
+      this.camera.setToolMode('orbit');
+      syncOrbitToolBtns();
+    });
+    host.querySelector('#orbitModeRingBtn')?.addEventListener('click', () => {
+      this.camera.setToolMode(this.camera.toolMode === 'ring' ? 'orbit' : 'ring');
+      syncOrbitToolBtns();
+    });
+    host.querySelector('#orbitModePanBtn')?.addEventListener('click', () => {
+      this.camera.setToolMode('pan');
+      syncOrbitToolBtns();
+    });
+    host.querySelector('#orbitZoomOutBtn')?.addEventListener('click', () => this.camera.zoomByFactor(0.84, true));
+    host.querySelector('#orbitZoomInBtn')?.addEventListener('click', () => this.camera.zoomByFactor(1.2, true));
+    host.querySelector('#orbitZoomLbl')?.addEventListener('click', () => this.camera.animateTo({ zoom: 1 }, 200));
+    host.querySelector('#orbitLevelBtn')?.addEventListener('click', () => this.camera.levelHorizon(true));
+    host.querySelector('#orbitFrameActiveBtn')?.addEventListener('click', () => this.frameActiveSlab(curIdx, true));
+    host.querySelector('#orbitFitViewBtn')?.addEventListener('click', () => this.camera.fitToView({ animate: true }));
+
+    // Synchronized Timeline Transport & Scrubber
     const jumpManual = (idx: number) => {
       stopRuntimeReplay(state);
       this.jumpFrame(state, callbacks, idx);
@@ -767,12 +903,20 @@ class Orbit3DStageController {
     host.querySelector('#orbitResetTraceBtn')?.addEventListener('click', () => {
       syncRuntimeStateSchema(state, true);
       updatePreviewBindings(state, callbacks);
+      this.needsAutoFit = true;
       this.render(state, callbacks);
       showToast('Reset timeline trace');
     });
 
     this.renderFrameInspector(state, callbacks);
-    requestAnimationFrame(() => this.applyCameraAndArcs());
+    requestAnimationFrame(() => {
+      if (this.needsAutoFit) {
+        this.needsAutoFit = false;
+        this.camera.fitToView({ animate: false });
+      } else {
+        this.applyCameraAndArcs();
+      }
+    });
   }
 }
 

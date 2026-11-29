@@ -52,7 +52,7 @@
 }
 
 .spatial-slider-ctrl input[type="range"] {
-  width: 84px;
+  width: 64px;
   accent-color: var(--accent-focus);
   cursor: pointer;
 }
@@ -87,6 +87,8 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  container-type: inline-size;
+  container-name: spatial-vp;
   cursor: grab;
   user-select: none;
   background-color: var(--bg-900);
@@ -96,15 +98,37 @@
   background-size: 28px 28px;
 }
 
-.spatial-viewport:active {
+.spatial-viewport:active,
+.spatial-viewport.dragging {
   cursor: grabbing;
+}
+
+.spatial-viewport.pan-cursor {
+  cursor: move;
+}
+
+.spatial-viewport.cursor-axis-h {
+  cursor: ew-resize;
+}
+
+.spatial-viewport.cursor-axis-v {
+  cursor: ns-resize;
+}
+
+.spatial-viewport.cursor-roll {
+  cursor: crosshair;
+}
+
+.spatial-viewport:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: -2px;
 }
 
 .spatial-hud-pills {
   position: absolute;
   top: 10px;
   left: 10px;
-  right: 10px;
+  right: 130px;
   z-index: 12;
   display: flex;
   flex-wrap: wrap;
@@ -173,13 +197,11 @@
   to { stroke-dashoffset: 0; }
 }
 
-/* CAD Architectural Elevation Planes */
+/* CAD Architectural Elevation Planes (dynamically sized to plane contents) */
 .cad-plane {
   position: absolute;
-  width: 760px;
-  height: 500px;
-  border-radius: 16px;
-  border: 1.5px dashed color-mix(in srgb, var(--plane-c, #0ea5e9) 48%, transparent);
+  border-radius: 14px;
+  border: 1.5px dashed color-mix(in srgb, var(--plane-c, #0ea5e9) 50%, transparent);
   background: color-mix(in srgb, var(--plane-c, #0ea5e9) 6%, var(--bg-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--plane-c, #0ea5e9) 14%, transparent);
   pointer-events: none;
@@ -373,47 +395,435 @@
   border: 1px solid var(--border);
 }
 
-/* 3D Axis Triad Orientation Gizmo */
+/* 3D Axis Triad Orientation Gizmo (clickable X/Y/Z snap) & Bottom-Right Camera HUD */
 .spatial-gizmo-wrap {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
+  left: 10px;
+  bottom: 10px;
   z-index: 12;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 10px;
+  gap: 8px;
+  padding: 4px 9px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
   backdrop-filter: blur(6px);
-  pointer-events: none;
+  box-shadow: var(--shadow-card);
 }
 
 .spatial-gizmo {
   position: relative;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   transform-style: preserve-3d;
 }
 
-.spatial-gizmo > span {
+.spatial-gizmo .axis-btn {
   position: absolute;
   top: 50%;
   left: 50%;
+  width: 15px;
+  height: 15px;
+  margin: -7.5px 0 0 -7.5px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg-900) 80%, transparent);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  cursor: pointer;
   transform-origin: center;
+  transition: transform 0.12s ease, background-color 0.12s ease;
 }
 
-.spatial-gizmo .axis-x { color: #f43f5e; transform: translate3d(10px, -6px, 0); }
-.spatial-gizmo .axis-y { color: #10b981; transform: translate3d(-4px, 8px, 0); }
-.spatial-gizmo .axis-z { color: #38bdf8; transform: translate3d(-12px, -12px, 8px); }
+.spatial-gizmo .axis-btn:hover {
+  background: var(--bg-800);
+}
 
-.spatial-hint {
-  font-size: 10px;
+.spatial-gizmo .axis-x { color: #f43f5e; transform: translate3d(11px, -3px, 0); }
+.spatial-gizmo .axis-y { color: #10b981; transform: translate3d(-2px, 10px, 0); }
+.spatial-gizmo .axis-z { color: #38bdf8; transform: translate3d(-9px, -9px, 8px); }
+
+.spatial-angle-lbl {
+  font-size: 9.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.spatial-cam-hud {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-card);
+}
+
+.spatial-cam-hud .hud-btn {
+  font-size: 10px;
+  padding: 2px 6px;
+}
+
+/* =========================================================================
+ * AutoCAD-Style 3D ViewCube (Top-Right Face / Edge / Corner Selector + Compass)
+ * ========================================================================= */
+.vc-container {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 16;
+  width: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 5px 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  background: color-mix(in srgb, var(--bg-surface) 84%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-card);
+  user-select: none;
+}
+
+.vc-top-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.vc-roll-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.vc-mini-btn {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-900);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.vc-mini-btn:hover {
+  border-color: var(--accent-focus);
+  color: var(--accent-focus);
+  background: color-mix(in srgb, var(--accent-focus) 12%, var(--bg-900));
+}
+
+.vc-stage {
+  position: relative;
+  width: 98px;
+  height: 98px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 340px;
+  cursor: grab;
+  z-index: 2;
+}
+
+.vc-stage.dragging {
+  cursor: grabbing;
+}
+
+.vc-cube {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  transform-style: preserve-3d;
+  will-change: transform;
+  z-index: 2;
+}
+
+.vc-face {
+  position: absolute;
+  inset: 0;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  grid-template-columns: 9px 1fr 9px;
+  grid-template-rows: 9px 1fr 9px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--bg-surface) 95%, #ffffff 5%),
+    color-mix(in srgb, var(--bg-850) 94%, #0f172a 6%)
+  );
+  border: 1px solid color-mix(in srgb, var(--border-strong) 88%, var(--accent-focus) 12%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bg-900) 45%, transparent);
+  backface-visibility: hidden;
+}
+
+.vc-face-front {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, #38bdf8 18%, var(--bg-surface)),
+    color-mix(in srgb, var(--bg-850) 92%, #0284c7 8%)
+  );
+}
+
+.vc-face-top {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, #10b981 12%, var(--bg-surface)),
+    color-mix(in srgb, var(--bg-850) 94%, #0f172a 6%)
+  );
+}
+
+.vc-face-bottom {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--bg-900) 90%, #64748b 10%),
+    color-mix(in srgb, var(--bg-800) 92%, #0f172a 8%)
+  );
+}
+
+.vc-zone {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.1s ease, box-shadow 0.1s ease;
+}
+
+.vc-zone.vc-edge {
+  border-radius: 1px;
+}
+
+.vc-zone.vc-corner {
+  border-radius: 2px;
+}
+
+.vc-zone:hover,
+.vc-zone.vc-hot {
+  background: color-mix(in srgb, #38bdf8 52%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.9);
+}
+
+.vc-zone.vc-corner:hover,
+.vc-zone.vc-corner.vc-hot {
+  background: color-mix(in srgb, #f59e0b 65%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.95);
+}
+
+.vc-face-lbl {
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+  pointer-events: none;
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--bg-900) 70%, transparent);
+}
+
+.vc-zone.vc-face:hover .vc-face-lbl,
+.vc-zone.vc-face.vc-hot .vc-face-lbl {
+  color: #ffffff;
+}
+
+/* Circular AutoCAD Cardinal Compass Ring around the ViewCube */
+.vc-compass {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 86px;
+  height: 86px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px dashed color-mix(in srgb, var(--border-strong) 75%, transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.vc-cardinal {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-900);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  font-weight: 800;
+  color: var(--text-muted);
+  cursor: pointer;
+  line-height: 12px;
+  text-align: center;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+}
+
+.vc-cardinal.vc-n { top: 0; left: 50%; color: #f43f5e; border-color: color-mix(in srgb, #f43f5e 55%, var(--border)); }
+.vc-cardinal.vc-s { top: 100%; left: 50%; }
+.vc-cardinal.vc-e { top: 50%; left: 100%; }
+.vc-cardinal.vc-w { top: 50%; left: 0; }
+
+.vc-cardinal:hover {
+  color: var(--accent-focus);
+  border-color: var(--accent-focus);
+}
+
+.vc-hover-lbl {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  text-align: center;
+  max-width: 92px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* =========================================================================
+ * AutoCAD 3DFORBIT Free Orbit Ring Reticle (Inside: Free · Handles: Axis · Outside: Roll)
+ * ========================================================================= */
+.autocad-orbit-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  pointer-events: none;
+  border-radius: 50%;
+}
+
+.autocad-orbit-ring[hidden] {
+  display: none;
+}
+
+.autocad-ring-circle {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(16, 185, 129, 0.72);
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.2),
+    inset 0 0 24px rgba(16, 185, 129, 0.05);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.autocad-orbit-ring[data-zone="free"] .autocad-ring-circle {
+  border-color: rgba(56, 189, 248, 0.85);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22), inset 0 0 32px rgba(56, 189, 248, 0.08);
+}
+
+.autocad-orbit-ring[data-zone="roll"] .autocad-ring-circle {
+  border-color: rgba(245, 158, 11, 0.9);
+  border-style: dashed;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+
+.autocad-ring-cross-h,
+.autocad-ring-cross-v {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  background: rgba(16, 185, 129, 0.36);
+  transform: translate(-50%, -50%);
+}
+
+.autocad-ring-cross-h {
+  width: 18px;
+  height: 1px;
+}
+
+.autocad-ring-cross-v {
+  width: 1px;
+  height: 18px;
+}
+
+.autocad-ring-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #10b981;
+  background: color-mix(in srgb, var(--bg-900) 85%, transparent);
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+  transform: translate(-50%, -50%);
+  transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.autocad-ring-handle.h-top { top: 0; left: 50%; }
+.autocad-ring-handle.h-bottom { top: 100%; left: 50%; }
+.autocad-ring-handle.h-left { top: 50%; left: 0; }
+.autocad-ring-handle.h-right { top: 50%; left: 100%; }
+
+.autocad-orbit-ring[data-zone="axis-v"] .h-top,
+.autocad-orbit-ring[data-zone="axis-v"] .h-bottom {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.35);
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+.autocad-orbit-ring[data-zone="axis-h"] .h-left,
+.autocad-orbit-ring[data-zone="axis-h"] .h-right {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.35);
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+.autocad-ring-badge {
+  position: absolute;
+  left: 50%;
+  bottom: -28px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  color: var(--text-primary);
+  font-size: 9px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+
+@container spatial-vp (max-width: 480px) {
+  .spatial-angle-lbl {
+    display: none;
+  }
+  .spatial-gizmo-wrap {
+    padding: 3px 5px;
+    gap: 0;
+  }
+  .spatial-cam-hud {
+    gap: 2px;
+    padding: 2px 4px;
+  }
+  .spatial-cam-hud .hud-btn {
+    padding: 2px 4px;
+    font-size: 9.5px;
+  }
 }
 
 /* 3D Isometric Orbit Stacked Frame Slabs */
