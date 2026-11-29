@@ -13,7 +13,10 @@ import {
   alignNodes,
   analyzeSolutionArchitecture,
   applyActionToState,
+  applyAutoSizeToNodes,
   applyLayoutMode,
+  applyPreviewViewportPreset,
+  autoFitGroupFrames,
   cloneGraph,
   clonePreset,
   computeArchitectureLayout,
@@ -43,6 +46,7 @@ import {
   generateLargeScaleSolution,
   getAllModules,
   getCollectionSchemas,
+  getEffectiveNodeSize,
   getLeanDefFunctions,
   getNodeById,
   getNodePorts,
@@ -50,6 +54,7 @@ import {
   getProjectFolders,
   instantiateTemplate,
   isPortCompatible,
+  matchNodeSizes,
   moveModuleToFolder,
   parseAndNormalizeSolution,
   removeWorkflowLink,
@@ -57,9 +62,11 @@ import {
   renameModuleInSolution,
   renameProject,
   renameSolution,
+  resetNodeSizes,
   resolveModuleGraph,
   sanitizeIdent,
   serializeSolution,
+  setNodeSize,
   simulateSolutionWorkflowStep,
   spliceRerouteOnEdge,
   splitEdgeWithPortals,
@@ -67,6 +74,7 @@ import {
   validateForeignKeys,
   type AlignmentKind,
   type ArchitectureLayoutMode,
+  type AutoSizeDensity,
   type ControlTemplateNode,
   type ControlTemplatePart,
   type ControlTemplateRootContainer,
@@ -79,7 +87,9 @@ import {
   type LeanTypeNode,
   type LeanUISolution,
   type NodeKind,
+  type NodeSizingMode,
   type PresetKey,
+  type PreviewViewportPreset,
   type ProofRuleKind,
   type ResourceBundleNode,
   type ResourceEntry,
@@ -332,7 +342,7 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'apply_layout',
-    description: 'Run one of the 5 automatic graph layout algorithms (layered, hierarchical, tree, grid, grouped) on the active graph.',
+    description: 'Run one of the 5 size-aware automatic graph layout algorithms (layered, hierarchical, tree, grid, grouped) on the active graph, with optional automatic node sizing.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -340,6 +350,15 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
           type: 'string',
           enum: ['layered', 'hierarchical', 'tree', 'grid', 'grouped'],
           description: 'Automatic layout algorithm mode'
+        },
+        autoSizeNodes: {
+          type: 'boolean',
+          description: 'When true, automatically sizes all unlocked nodes to fit content before laying out'
+        },
+        density: {
+          type: 'string',
+          enum: ['compact', 'comfortable', 'expanded'],
+          description: 'Auto-size density when autoSizeNodes is true (default: comfortable)'
         }
       },
       required: ['mode']
@@ -705,13 +724,30 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'manage_subprogram_or_group',
-    description: 'IDE graph refactoring operations: group nodes, extract selection into a nested Sub-Program, insert a reusable built-in Component Template, align/distribute nodes, or split a wire with reroute/wireless portals.',
+    description: 'IDE graph refactoring & sizing operations: group nodes, extract selection into a Sub-Program, insert a Component Template, align/distribute nodes, split wires, or auto-size/match/reset/preset node dimensions.',
     inputSchema: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
-          enum: ['group', 'extract_subprogram', 'insert_template', 'align', 'distribute', 'splice_reroute', 'split_portals', 'list_templates']
+          enum: [
+            'group',
+            'extract_subprogram',
+            'insert_template',
+            'align',
+            'distribute',
+            'splice_reroute',
+            'split_portals',
+            'list_templates',
+            'auto_size_all',
+            'auto_size_selected',
+            'reset_sizes',
+            'match_width',
+            'match_height',
+            'match_size',
+            'auto_fit_groups',
+            'apply_preview_preset'
+          ]
         },
         nodeIds: { type: 'array', items: { type: 'string' } },
         edgeId: { type: 'string' },
@@ -719,6 +755,10 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
         templateId: { type: 'string' },
         alignment: { type: 'string', enum: ['left', 'center', 'right', 'top', 'middle', 'bottom'] },
         axis: { type: 'string', enum: ['horizontal', 'vertical'] },
+        density: { type: 'string', enum: ['compact', 'comfortable', 'expanded'] },
+        strategy: { type: 'string', enum: ['max', 'min', 'average', 'first'] },
+        viewportPreset: { type: 'string', enum: ['compact', 'mobile', 'tablet', 'desktop', 'wide'] },
+        resolveOverlaps: { type: 'boolean' },
         x: { type: 'number' },
         y: { type: 'number' }
       },
@@ -1167,7 +1207,21 @@ export class LeanUIMcpServer {
         void _ignoreKind;
         void _ignoreCat;
         Object.assign(node, safeProps);
-        return toolJsonResult({ updated: true, node });
+        if (
+          (node.kind === 'app_preview' || node.kind === 'template_preview') &&
+          typeof safeProps.viewportPreset === 'string' &&
+          safeProps.viewportPreset !== 'custom'
+        ) {
+          applyPreviewViewportPreset(node, safeProps.viewportPreset as Exclude<PreviewViewportPreset, 'custom'>);
+        } else if (typeof safeProps.width === 'number' || typeof safeProps.height === 'number') {
+          setNodeSize(node, {
+            width: typeof safeProps.width === 'number' ? safeProps.width : undefined,
+            height: typeof safeProps.height === 'number' ? safeProps.height : undefined,
+            sizingMode: typeof safeProps.sizingMode === 'string' ? (safeProps.sizingMode as NodeSizingMode) : 'fixed'
+          });
+        }
+        this.syncActiveGraphToSolution();
+        return toolJsonResult({ updated: true, node, effectiveSize: getEffectiveNodeSize(node) });
       }
 
       case 'delete_node': {
@@ -1219,11 +1273,19 @@ export class LeanUIMcpServer {
 
       case 'apply_layout': {
         const mode = String(args.mode ?? 'layered') as LayoutMode;
-        applyLayoutMode(this.graph.nodes, this.graph.edges, mode);
+        const autoSizeNodes = Boolean(args.autoSizeNodes);
+        const density =
+          args.density === 'compact' || args.density === 'expanded' ? (args.density as AutoSizeDensity) : 'comfortable';
+        applyLayoutMode(this.graph.nodes, this.graph.edges, mode, { autoSizeNodes, density });
+        this.syncActiveGraphToSolution();
         return toolJsonResult({
           layoutMode: mode,
+          autoSizeNodes,
           nodeCount: this.graph.nodes.length,
-          positions: this.graph.nodes.map((n) => ({ id: n.id, name: n.name, kind: n.kind, x: n.x, y: n.y }))
+          positions: this.graph.nodes.map((n) => {
+            const sz = getEffectiveNodeSize(n);
+            return { id: n.id, name: n.name, kind: n.kind, x: n.x, y: n.y, width: sz.width, height: sz.height };
+          })
         });
       }
 
@@ -2318,6 +2380,51 @@ export class LeanUIMcpServer {
             res ? { split: true, portalOutId: res.sendNode.id, portalInId: res.recvNode.id } : { error: 'Edge not found' },
             !res
           );
+        }
+        if (op === 'auto_size_all' || op === 'auto_size_selected') {
+          const density =
+            args.density === 'compact' || args.density === 'expanded' ? (args.density as AutoSizeDensity) : 'comfortable';
+          const targetSet = op === 'auto_size_selected' && ids.size > 0 ? ids : null;
+          const updatedCount = applyAutoSizeToNodes(this.graph.nodes, targetSet, {
+            density,
+            resolveOverlaps: args.resolveOverlaps !== false && op === 'auto_size_all',
+            respectLock: true
+          });
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({ action: op, density, updatedCount });
+        }
+        if (op === 'reset_sizes') {
+          const resetCount = resetNodeSizes(this.graph.nodes, ids.size > 0 ? ids : null);
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({ action: op, resetCount });
+        }
+        if (op === 'match_width' || op === 'match_height' || op === 'match_size') {
+          const axis = op === 'match_width' ? 'width' : op === 'match_height' ? 'height' : 'both';
+          const strategy =
+            args.strategy === 'min' || args.strategy === 'average' || args.strategy === 'first'
+              ? args.strategy
+              : 'max';
+          const matchedCount = matchNodeSizes(this.graph.nodes, ids, axis, strategy);
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({ action: op, axis, strategy, matchedCount });
+        }
+        if (op === 'auto_fit_groups') {
+          autoFitGroupFrames(this.graph.nodes);
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({ action: op, fitted: true });
+        }
+        if (op === 'apply_preview_preset') {
+          const preset = String(args.viewportPreset ?? 'desktop') as Exclude<PreviewViewportPreset, 'custom'>;
+          let count = 0;
+          for (const n of this.graph.nodes) {
+            if (ids.size > 0 && !ids.has(n.id)) continue;
+            if (n.kind === 'app_preview' || n.kind === 'template_preview') {
+              applyPreviewViewportPreset(n, preset);
+              count++;
+            }
+          }
+          this.syncActiveGraphToSolution();
+          return toolJsonResult({ action: op, viewportPreset: preset, updatedCount: count });
         }
         return toolJsonResult({ error: `Unknown manage_subprogram_or_group action '${op}'` }, true);
       }

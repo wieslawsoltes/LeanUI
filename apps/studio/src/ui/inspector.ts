@@ -1,8 +1,14 @@
 import {
+  APP_PREVIEW_CHROME_H,
+  APP_PREVIEW_VIEWPORT_PRESETS,
   CONTROL_TEMPLATE_ROOT_CONTAINERS,
   DATA_PROVIDER_LIST,
   DATA_PROVIDER_META,
+  TEMPLATE_PREVIEW_VIEWPORT_PRESETS,
+  TPL_PREVIEW_CHROME_H,
+  applyPreviewViewportPreset,
   coerceInitValue,
+  computeIntrinsicAutoSize,
   computeWcagContrastX10,
   createDefaultNode,
   escapeHtml,
@@ -10,13 +16,17 @@ import {
   fetchDataSourceRows,
   formatContrastRatio,
   getAllModules,
+  getEffectiveNodeSize,
   getNodeById,
   getNodePorts,
+  getNodeSizeConstraints,
   getNodesByKind,
   parseLocalDataFile,
+  resetNodeSizes as resetNodeSizesOp,
   resolveResourceToken,
   savePersistedDataSourceRows,
   serializeToCsv,
+  setNodeSize,
   type CollectionFieldDef,
   type ControlTemplatePartKind,
   type ControlTemplateRootAlign,
@@ -33,6 +43,9 @@ import {
   type LeanTheoremDeclKind,
   type LeanType,
   type LeanTypeDeclKind,
+  type NodeSizingMode,
+  type PreviewResizeFitMode,
+  type PreviewViewportPreset,
   type ProofRuleKind,
   type ResourceTokenKind,
   type RouteTransitionKind,
@@ -50,6 +63,7 @@ import {
   type StudioState
 } from '../state.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
+import { computePreviewCardScale, measureNodeLiveContentHint } from './node-resizer.js';
 import { findAllControlTemplatesInWorkspace } from './preview-nodes.js';
 
 const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
@@ -144,6 +158,18 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <button type="button" class="btn btn-sm btn-cyan" id="inspExtractMulti">↗ Extract Sub-Program</button>
       </div>
       <div class="field-group">
+        <label class="field-label">Size &amp; Match</label>
+        <div class="align-grid">
+          <button type="button" class="btn btn-sm" data-match-size="width" title="Match maximum width across selected nodes">↔ Width</button>
+          <button type="button" class="btn btn-sm" data-match-size="height" title="Match maximum height across selected nodes">↕ Height</button>
+          <button type="button" class="btn btn-sm" data-match-size="both" title="Match both width and height">⤢ Both</button>
+        </div>
+        <div class="multi-ops-grid" style="margin-top:4px">
+          <button type="button" class="btn btn-sm" id="inspAutoSizeMulti" title="Auto-size selected nodes to fit content">⊡ Auto-Size</button>
+          <button type="button" class="btn btn-sm" id="inspResetSizeMulti" title="Reset selected nodes to Hug sizing">↺ Reset Sizes</button>
+        </div>
+      </div>
+      <div class="field-group">
         <label class="field-label">Align Nodes</label>
         <div class="align-grid">
           <button type="button" class="btn btn-sm" data-align="left">Left</button>
@@ -172,7 +198,14 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     getRequiredEl('inspCopyMulti').addEventListener('click', () => callbacks.copySelection());
     getRequiredEl('inspGroupMulti').addEventListener('click', () => callbacks.groupSelection());
     getRequiredEl('inspExtractMulti').addEventListener('click', () => callbacks.extractSubProgram());
+    getRequiredEl('inspAutoSizeMulti').addEventListener('click', () => callbacks.autoSizeSelection());
+    getRequiredEl('inspResetSizeMulti').addEventListener('click', () => callbacks.resetNodeSizes(true));
     getRequiredEl('inspDelMulti').addEventListener('click', () => callbacks.deleteSelection());
+    panel.querySelectorAll<HTMLButtonElement>('[data-match-size]').forEach((b) => {
+      b.addEventListener('click', () =>
+        callbacks.matchSelectionSizes(b.dataset.matchSize as 'width' | 'height' | 'both')
+      );
+    });
     panel.querySelectorAll<HTMLButtonElement>('[data-align]').forEach((b) => {
       b.addEventListener('click', () => callbacks.alignSelection(b.dataset.align as 'left'));
     });
@@ -792,19 +825,9 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
             .join('')}
         </select>
       </div>
-      <div class="multi-ops-grid">
-        <div class="field-group">
-          <label class="field-label" for="insp_previewWidth">Width (px)</label>
-          <input class="input-ctrl mono" id="insp_previewWidth" type="number" min="240" max="640" value="${node.previewWidth}" />
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="insp_previewHeight">Height (px)</label>
-          <input class="input-ctrl mono" id="insp_previewHeight" type="number" min="150" max="540" value="${node.previewHeight}" />
-        </div>
-      </div>
       <div class="field-group">
-        <label class="field-label" for="insp_previewScale">Preview Scale (${Math.round((node.previewScale || 0.78) * 100)}%)</label>
-        <input class="input-ctrl" id="insp_previewScale" type="range" min="0.45" max="1.1" step="0.05" value="${node.previewScale || 0.78}" />
+        <label class="field-label" for="insp_previewScale">Preview Zoom Scale (${Math.round((node.previewScale || 0.78) * 100)}%)</label>
+        <input class="input-ctrl" id="insp_previewScale" type="range" min="0.4" max="1.35" step="0.05" value="${node.previewScale || 0.78}" />
       </div>
       <label class="checkbox-row"><input type="checkbox" id="insp_apInteractive"${node.interactive ? ' checked' : ''} /><span>Interactive Controls (live state &amp; timeline sync)</span></label>
       <div class="multi-ops-grid" style="margin-top:6px">
@@ -835,16 +858,6 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
             .join('')}
         </select>
       </div>
-      <div class="multi-ops-grid">
-        <div class="field-group">
-          <label class="field-label" for="insp_previewWidth">Width (px)</label>
-          <input class="input-ctrl mono" id="insp_previewWidth" type="number" min="220" max="520" value="${node.previewWidth}" />
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="insp_previewHeight">Height (px)</label>
-          <input class="input-ctrl mono" id="insp_previewHeight" type="number" min="120" max="440" value="${node.previewHeight}" />
-        </div>
-      </div>
       <label class="checkbox-row"><input type="checkbox" id="insp_tpSlotSample"${node.showSlotSample ? ' checked' : ''} /><span>Show ContentPresenter Slot Sample</span></label>
     `;
   } else if (node.kind === 'reroute') {
@@ -859,16 +872,6 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <label class="field-label">Group Accent Color</label>
         <div class="color-swatches">
           ${GROUP_COLORS.map((c) => `<button type="button" class="color-swatch${node.color === c ? ' active' : ''}" data-grp-color="${c}" style="background:${c}" title="${c}"></button>`).join('')}
-        </div>
-      </div>
-      <div class="multi-ops-grid">
-        <div class="field-group">
-          <label class="field-label" for="insp_width">Width</label>
-          <input class="input-ctrl mono" id="insp_width" type="number" value="${node.width}" />
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="insp_height">Height</label>
-          <input class="input-ctrl mono" id="insp_height" type="number" value="${node.height}" />
         </div>
       </div>
     `;
@@ -2085,6 +2088,103 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         </div>`
       : '';
 
+  // Universal Size & Layout Panel for EVERY resizable node (including App Preview, Template Preview, Group & Standard Nodes)
+  const sizeConstraints = getNodeSizeConstraints(node);
+  const effSize = getEffectiveNodeSize(node);
+  let sizeLayoutHtml = '';
+  if (sizeConstraints.resizable) {
+    const isPreviewNode = node.kind === 'app_preview' || node.kind === 'template_preview';
+    const displayW = isPreviewNode ? Math.round(node.width ?? node.previewWidth) : effSize.width;
+    const displayH = isPreviewNode ? Math.round(node.previewHeight) : effSize.height;
+    const heightLabel = isPreviewNode ? 'Viewport H' : 'Height';
+    const minHInput = node.kind === 'app_preview' ? 140 : node.kind === 'template_preview' ? 110 : sizeConstraints.minHeight;
+    const maxHInput = node.kind === 'app_preview' ? 1000 : node.kind === 'template_preview' ? 760 : sizeConstraints.maxHeight;
+    const curMode: NodeSizingMode = effSize.sizingMode;
+    const presetDefs =
+      node.kind === 'app_preview'
+        ? APP_PREVIEW_VIEWPORT_PRESETS
+        : node.kind === 'template_preview'
+          ? TEMPLATE_PREVIEW_VIEWPORT_PRESETS
+          : null;
+    const curPreset = isPreviewNode ? node.viewportPreset || 'custom' : 'custom';
+
+    sizeLayoutHtml = `
+      <div class="field-group" style="border-top:1px solid var(--border);padding-top:8px;margin-top:6px;">
+        <label class="field-label">Size &amp; Layout <span class="field-hint">${effSize.width}×${effSize.height}px</span></label>
+        <div class="size-mode-seg" role="group" aria-label="Node Sizing Mode">
+          ${(['hug', 'auto', 'fixed'] as NodeSizingMode[])
+            .map(
+              (m) =>
+                `<button type="button" class="btn btn-sm${curMode === m ? ' btn-primary' : ''}" data-size-mode="${m}" title="${
+                  m === 'hug' ? 'Hug natural content size' : m === 'auto' ? 'Auto-size to content & labels' : 'Fixed explicit dimensions'
+                }">${m === 'hug' ? 'Hug' : m === 'auto' ? 'Auto' : 'Fixed'}</button>`
+            )
+            .join('')}
+        </div>
+        ${
+          presetDefs
+            ? `<div class="size-preset-grid" role="group" aria-label="Viewport Size Presets">
+                ${presetDefs
+                  .map(
+                    (p) =>
+                      `<button type="button" class="btn btn-sm${curPreset === p.id ? ' btn-primary' : ''}" data-vp-preset="${p.id}" title="${escapeHtml(p.label)}">${escapeHtml(p.shortLabel)}</button>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
+        <div class="size-dim-grid">
+          <div class="field-group" style="margin:0">
+            <label class="field-label" for="insp_sizeW">Width</label>
+            <input class="input-ctrl mono" id="insp_sizeW" type="number" min="${sizeConstraints.minWidth}" max="${sizeConstraints.maxWidth}" value="${displayW}"${node.sizeLocked ? ' disabled' : ''} />
+          </div>
+          <button type="button" class="btn btn-sm size-ratio-btn${node.aspectRatioLocked ? ' active' : ''}" id="inspToggleRatioBtn" title="${node.aspectRatioLocked ? 'Aspect ratio locked (click to unlock)' : 'Lock aspect ratio (or hold Shift while dragging)'}">${node.aspectRatioLocked ? '🔒' : '🔓'}</button>
+          <div class="field-group" style="margin:0">
+            <label class="field-label" for="insp_sizeH">${heightLabel}</label>
+            <input class="input-ctrl mono" id="insp_sizeH" type="number" min="${minHInput}" max="${maxHInput}" value="${displayH}"${node.sizeLocked ? ' disabled' : ''} />
+          </div>
+        </div>
+        ${
+          node.kind === 'app_preview'
+            ? `<div class="field-group" style="margin-top:6px;margin-bottom:0">
+                <label class="field-label" for="insp_apResizeFit">Resize Behavior</label>
+                <select class="select-ctrl" id="insp_apResizeFit">
+                  <option value="reflow"${(node.resizeFitMode || 'reflow') === 'reflow' ? ' selected' : ''}>Reflow Responsive Container</option>
+                  <option value="scale"${node.resizeFitMode === 'scale' ? ' selected' : ''}>Scale Proportionally (Zoom-to-Fit)</option>
+                </select>
+              </div>`
+            : ''
+        }
+        <div class="size-action-row">
+          <button type="button" class="btn btn-sm" id="inspFitContentBtn" title="Auto-fit this node to its live content"${node.sizeLocked ? ' disabled' : ''}>⊡ Fit Content</button>
+          <button type="button" class="btn btn-sm" id="inspResetSizeBtn" title="Reset back to default Hug size"${node.sizeLocked ? ' disabled' : ''}>↺ Reset</button>
+          <button type="button" class="btn btn-sm${node.sizeLocked ? ' btn-primary' : ''}" id="inspLockSizeBtn" title="Prevent accidental drag or bulk auto-resize">${node.sizeLocked ? '🔐 Locked' : '🔓 Lock'}</button>
+        </div>
+        <details style="margin-top:6px">
+          <summary style="font-size:10.5px;color:var(--text-muted);cursor:pointer">Min / Max Constraints</summary>
+          <div class="multi-ops-grid" style="margin-top:4px">
+            <div class="field-group" style="margin:0">
+              <label class="field-label" for="insp_minW">Min W</label>
+              <input class="input-ctrl mono" id="insp_minW" type="number" placeholder="${sizeConstraints.minWidth}" value="${node.minWidth ?? ''}" />
+            </div>
+            <div class="field-group" style="margin:0">
+              <label class="field-label" for="insp_maxW">Max W</label>
+              <input class="input-ctrl mono" id="insp_maxW" type="number" placeholder="${sizeConstraints.maxWidth}" value="${node.maxWidth ?? ''}" />
+            </div>
+            <div class="field-group" style="margin:0">
+              <label class="field-label" for="insp_minH">Min H</label>
+              <input class="input-ctrl mono" id="insp_minH" type="number" placeholder="${sizeConstraints.minHeight}" value="${node.minHeight ?? ''}" />
+            </div>
+            <div class="field-group" style="margin:0">
+              <label class="field-label" for="insp_maxH">Max H</label>
+              <input class="input-ctrl mono" id="insp_maxH" type="number" placeholder="${sizeConstraints.maxHeight}" value="${node.maxHeight ?? ''}" />
+            </div>
+          </div>
+        </details>
+      </div>
+    `;
+  }
+
   panel.innerHTML = `
     <div class="section-header">
       <span class="section-title">Node Inspector</span>
@@ -2096,6 +2196,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     </div>
     ${navBarHtml}
     ${fieldsHtml}
+    ${sizeLayoutHtml}
     ${
       node.kind !== 'group'
         ? `<div class="field-group" style="margin-top:4px;">
@@ -2253,10 +2354,169 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       callbacks.renderNodes();
     });
   }
-  bindField('insp_previewWidth', 'previewWidth');
-  bindField('insp_previewHeight', 'previewHeight');
-  bindField('insp_width', 'width');
-  bindField('insp_height', 'height');
+  // Universal Size & Layout event wiring (all resizable nodes)
+  if (sizeConstraints.resizable) {
+    const isPreviewNode = node.kind === 'app_preview' || node.kind === 'template_preview';
+    const chromeH = node.kind === 'app_preview' ? APP_PREVIEW_CHROME_H : node.kind === 'template_preview' ? TPL_PREVIEW_CHROME_H : 0;
+
+    panel.querySelectorAll<HTMLButtonElement>('[data-size-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.sizeMode as NodeSizingMode;
+        callbacks.recordHistory();
+        if (mode === 'hug') {
+          resetNodeSizesOp(state.nodes, new Set([node.id]));
+        } else if (mode === 'auto') {
+          const hint = measureNodeLiveContentHint(node);
+          const ideal = computeIntrinsicAutoSize(node, { density: 'comfortable', contentHint: hint, allNodes: state.nodes });
+          setNodeSize(node, { width: ideal.width, height: ideal.height, sizingMode: 'auto' });
+        } else {
+          const cur = getEffectiveNodeSize(node);
+          setNodeSize(node, { width: cur.width, height: cur.height, sizingMode: 'fixed' });
+        }
+        syncActiveSubProgramBack(state);
+        syncActiveModuleToSolution(state);
+        callbacks.renderNodes();
+        callbacks.renderEdges();
+        callbacks.renderInspector();
+      });
+    });
+
+    panel.querySelectorAll<HTMLButtonElement>('[data-vp-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!isPreviewNode || node.sizeLocked) return;
+        const presetId = btn.dataset.vpPreset as Exclude<PreviewViewportPreset, 'custom'>;
+        callbacks.recordHistory();
+        applyPreviewViewportPreset(node, presetId);
+        syncActiveSubProgramBack(state);
+        syncActiveModuleToSolution(state);
+        callbacks.renderNodes();
+        callbacks.renderEdges();
+        callbacks.renderInspector();
+        showToast(`Applied ${presetId} preset (${node.previewWidth}×${node.previewHeight})`);
+      });
+    });
+
+    const wInput = document.getElementById('insp_sizeW') as HTMLInputElement | null;
+    const hInput = document.getElementById('insp_sizeH') as HTMLInputElement | null;
+    let dimRecorded = false;
+    wInput?.addEventListener('focus', () => { dimRecorded = false; });
+    hInput?.addEventListener('focus', () => { dimRecorded = false; });
+
+    const commitDimensions = (changedAxis: 'w' | 'h') => {
+      if (node.sizeLocked || !wInput || !hInput) return;
+      if (!dimRecorded) {
+        callbacks.recordHistory();
+        dimRecorded = true;
+      }
+      const prevEff = getEffectiveNodeSize(node);
+      const prevDisplayW = isPreviewNode ? (node.width ?? node.previewWidth) : prevEff.width;
+      const prevDisplayH = isPreviewNode ? node.previewHeight : prevEff.height;
+      let nextW = Number(wInput.value) || prevDisplayW;
+      let nextH = Number(hInput.value) || prevDisplayH;
+      if (node.aspectRatioLocked && prevDisplayW > 0 && prevDisplayH > 0) {
+        const ratio = prevDisplayW / prevDisplayH;
+        if (changedAxis === 'w') {
+          nextH = Math.round(nextW / ratio);
+          hInput.value = String(nextH);
+        } else {
+          nextW = Math.round(nextH * ratio);
+          wInput.value = String(nextW);
+        }
+      }
+      setNodeSize(node, {
+        width: nextW,
+        height: isPreviewNode ? nextH + chromeH : nextH,
+        sizingMode: 'fixed'
+      });
+      if (node.kind === 'app_preview' && node.resizeFitMode === 'scale') {
+        node.previewScale = computePreviewCardScale(node, node.previewWidth);
+      }
+      syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+      callbacks.renderEdges();
+    };
+
+    wInput?.addEventListener('input', () => commitDimensions('w'));
+    hInput?.addEventListener('input', () => commitDimensions('h'));
+
+    document.getElementById('inspToggleRatioBtn')?.addEventListener('click', () => {
+      callbacks.recordHistory();
+      node.aspectRatioLocked = !node.aspectRatioLocked;
+      syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
+      callbacks.renderInspector();
+      showToast(node.aspectRatioLocked ? 'Aspect ratio locked' : 'Aspect ratio unlocked');
+    });
+
+    const fitSel = document.getElementById('insp_apResizeFit') as HTMLSelectElement | null;
+    fitSel?.addEventListener('change', () => {
+      if (node.kind !== 'app_preview') return;
+      callbacks.recordHistory();
+      node.resizeFitMode = fitSel.value as PreviewResizeFitMode;
+      if (node.resizeFitMode === 'scale') {
+        node.previewScale = computePreviewCardScale(node, node.previewWidth);
+      }
+      syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+      callbacks.renderInspector();
+    });
+
+    document.getElementById('inspFitContentBtn')?.addEventListener('click', () => {
+      if (node.sizeLocked) return;
+      callbacks.recordHistory();
+      const hint = measureNodeLiveContentHint(node);
+      const ideal = computeIntrinsicAutoSize(node, { density: 'comfortable', contentHint: hint, allNodes: state.nodes });
+      setNodeSize(node, { width: ideal.width, height: ideal.height, sizingMode: 'auto' });
+      syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+      callbacks.renderEdges();
+      callbacks.renderInspector();
+      showToast(`⊡ Fitted '${node.name}' to ${ideal.width}×${ideal.height}`);
+    });
+
+    document.getElementById('inspResetSizeBtn')?.addEventListener('click', () => {
+      if (node.sizeLocked) return;
+      callbacks.recordHistory();
+      resetNodeSizesOp(state.nodes, new Set([node.id]));
+      syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+      callbacks.renderEdges();
+      callbacks.renderInspector();
+      showToast(`Reset '${node.name}' to default Hug size`);
+    });
+
+    document.getElementById('inspLockSizeBtn')?.addEventListener('click', () => {
+      callbacks.recordHistory();
+      node.sizeLocked = !node.sizeLocked;
+      syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+      callbacks.renderInspector();
+      showToast(node.sizeLocked ? `🔐 Locked size of '${node.name}'` : `🔓 Unlocked size of '${node.name}'`);
+    });
+
+    const bindConstraint = (elId: string, prop: 'minWidth' | 'maxWidth' | 'minHeight' | 'maxHeight') => {
+      const inp = document.getElementById(elId) as HTMLInputElement | null;
+      inp?.addEventListener('change', () => {
+        callbacks.recordHistory();
+        const trimmed = inp.value.trim();
+        node[prop] = trimmed ? Math.max(40, Math.round(Number(trimmed))) : undefined;
+        syncActiveSubProgramBack(state);
+        syncActiveModuleToSolution(state);
+        callbacks.renderNodes();
+        callbacks.renderInspector();
+      });
+    };
+    bindConstraint('insp_minW', 'minWidth');
+    bindConstraint('insp_maxW', 'maxWidth');
+    bindConstraint('insp_minH', 'minHeight');
+    bindConstraint('insp_maxH', 'maxHeight');
+  }
+
   bindField('insp_tag', 'tag');
   bindField('insp_layout', 'layout');
   bindField('insp_styleVariant', 'styleVariant');

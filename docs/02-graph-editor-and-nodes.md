@@ -145,9 +145,31 @@ LeanUI Studio uses **the exact same full-featured main Graph Canvas** for BOTH `
 ## Multi-Selection, Groups, Sub-Programs & Templates
 
 - **Multi-Selection**: Hold `Shift` or `Cmd/Ctrl` while clicking nodes, press `Cmd/Ctrl+A` to select all, or switch to **`Select`** mode in the bottom Canvas HUD to drag a marquee box.
-- **Selection Action Bar**: Selecting 1+ nodes displays a floating bar with **Dup (`⌘D`)**, **Group (`⌘G`)**, **↗ Sub** (extract selection into a nested Sub-Program), **Align** (Left / Center / Right / Top / Middle / Bottom), **Distribute** (Horizontal / Vertical), and **Delete**.
+- **Selection Action Bar**: Selecting 1+ nodes displays a floating bar with **Dup (`⌘D`)**, **Group (`⌘G`)**, **↗ Sub** (extract selection into a nested Sub-Program), **⊡ Fit** (Auto-Size Selected), **↔ W / ↕ H / ⤢ Size** (Match Width / Height / Both), **Align** (Left / Center / Right / Top / Middle / Bottom), **Distribute** (Horizontal / Vertical), and **Delete**.
 - **Sub-Program Drill-Down**: Double-click any `subprogram` node (or click `↗`) to enter its inner graph; use the breadcrumb bar (`⌂ Parent › Sub-Program`) to navigate back up at any depth.
 - **Reusable Templates**: Click **`Templates`** in the topbar or Palette to insert pre-wired multi-node patterns (e.g., Bounded Counter, Searchable List, Validated Input, Modal Confirmation) directly onto the canvas.
+
+---
+
+## Universal Node Resizing, Smart Guides & Auto-Size All
+
+Every resizable node kind — including **Live App View Previews (`app_preview`)**, **Template Previews (`template_preview`)**, **Group frames (`group`)**, and all standard View, ViewModel, Data, Design, and Lean 4 nodes — supports industry-standard interactive resizing and automatic content-aware sizing:
+
+- **8-Handle Interactive Resizer**: Hover or select any node or Group frame to reveal **4 edge rails (`N`, `E`, `S`, `W`)** and **4 corner handles (`NW`, `NE`, `SE`, `SW`)** with live 60fps wire re-routing and minimap updates:
+  - **`Shift + Drag`**: Toggle **Aspect Ratio Lock** dynamically mid-drag.
+  - **`Alt / Option + Drag`**: Resize **symmetrically from the node's center**.
+  - **`Cmd / Ctrl + Drag`**: Temporarily bypass grid and magnetic guide snapping for free pixel precision.
+  - **`Escape` during drag**: Cancel and smoothly restore the original dimensions and position.
+  - **Double-click any resize handle**: Instant **Fit-to-Content** (`E`/`W` fits width, `N`/`S` fits height, corners fit both dimensions — measuring live rendered UI content for preview nodes).
+- **Magnetic Smart Guides & Live Dimension HUD**: While dragging any handle, LeanUI renders live cyan **neighbor edge/center alignment guides**, magenta **equal-dimension match brackets (`=W` / `=H`)**, and a floating `W × H` Dimension HUD pill showing active modifier badges (`🔒 Ratio`, `⊕ Center`, `=W`, `=H`, `Free`).
+- **Universal "Size & Layout" Inspector Card**: Available on every resizable node with:
+  - **Sizing Modes**: **`Hug`** (natural content default) | **`Auto`** (content-aware fit) | **`Fixed`** (explicit pixel dimensions).
+  - **Exact `W` × `H` Inputs**, **Aspect Ratio Lock (`🔒`)**, **Size Lock (`🔐`)** (protects nodes from accidental drags or bulk auto-resize), **`⊡ Fit Content`**, **`↺ Reset`**, and collapsible **Min / Max Constraints**.
+- **Auto-Size All Nodes & Multi-Select Matching**:
+  - Click **`⊡ Size`** in the bottom Canvas HUD (or use the right-click **Auto-Size Graph** menu / `⌘K` Command Palette) to auto-size all unlocked nodes with **`Compact`**, **`Comfortable`**, or **`Expanded`** density, automatically resolving sibling overlaps and re-wrapping Group frames.
+  - Toggle **`Auto-Size on Layout`** (context menu or `⌘K`) to automatically size all nodes right before running any of the 5 size-aware Auto-Layout algorithms (`layered`, `hierarchical`, `tree`, `grid`, `grouped`).
+  - Select 2+ nodes to **Match Width (`↔ W`)**, **Match Height (`↕ H`)**, or **Match Size (`⤢ Size`)** from the floating Selection Bar, Inspector, context menu, or `⌘K` Command Palette.
+  - All sizing operations (`auto_size_all`, `auto_size_selected`, `reset_sizes`, `match_width`, `match_height`, `match_size`, `auto_fit_groups`, `apply_preview_preset`, and `apply_layout(autoSizeNodes: true)`) are also exposed to AI agents via `@leanui/mcp-server`.
 
 ---
 

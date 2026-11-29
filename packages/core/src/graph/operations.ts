@@ -15,6 +15,7 @@ import type {
 } from '../types.js';
 import { cloneGraph, sanitizeIdent, uid } from '../utils.js';
 import { findPortDef, getNodePorts, isPortCompatible } from './ports.js';
+import { getEffectiveNodeSize } from './sizing.js';
 
 export const NODE_CARD_WIDTH = 224;
 export const NODE_CARD_HEIGHT = 128;
@@ -901,8 +902,9 @@ export function getNodesInsideGroup(nodes: readonly GraphNode[], group: GroupNod
   const gy2 = group.y + group.height;
   return nodes.filter((n) => {
     if (n.id === group.id || n.kind === 'group') return false;
-    const cx = n.x + NODE_CARD_WIDTH / 2;
-    const cy = n.y + NODE_CARD_HEIGHT / 2;
+    const sz = getEffectiveNodeSize(n);
+    const cx = n.x + sz.width / 2;
+    const cy = n.y + sz.height / 2;
     return cx >= gx1 && cx <= gx2 && cy >= gy1 && cy <= gy2;
   });
 }
@@ -921,10 +923,11 @@ export function createGroupForSelection(
   let maxX = -Infinity;
   let maxY = -Infinity;
   targets.forEach((n) => {
+    const sz = getEffectiveNodeSize(n);
     minX = Math.min(minX, n.x);
     minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x + NODE_CARD_WIDTH);
-    maxY = Math.max(maxY, n.y + NODE_CARD_HEIGHT);
+    maxX = Math.max(maxX, n.x + sz.width);
+    maxY = Math.max(maxY, n.y + sz.height);
   });
 
   const padX = 28;
@@ -995,32 +998,36 @@ export function alignNodes(nodes: GraphNode[], selectedIds: Set<string>, alignme
   const targets = nodes.filter((n) => selectedIds.has(n.id) && n.kind !== 'group');
   if (targets.length < 2) return;
 
-  const xs = targets.map((n) => n.x);
-  const ys = targets.map((n) => n.y);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
+  const rects = targets.map((n) => {
+    const sz = getEffectiveNodeSize(n);
+    return { n, w: sz.width, h: sz.height };
+  });
+  const minX = Math.min(...rects.map((r) => r.n.x));
+  const maxR = Math.max(...rects.map((r) => r.n.x + r.w));
+  const minY = Math.min(...rects.map((r) => r.n.y));
+  const maxB = Math.max(...rects.map((r) => r.n.y + r.h));
+  const midX = (minX + maxR) / 2;
+  const midY = (minY + maxB) / 2;
 
-  targets.forEach((n) => {
+  rects.forEach(({ n, w, h }) => {
     switch (alignment) {
       case 'left':
         n.x = minX;
         break;
       case 'center':
-        n.x = Math.round((minX + maxX) / 2);
+        n.x = Math.round(midX - w / 2);
         break;
       case 'right':
-        n.x = maxX;
+        n.x = Math.round(maxR - w);
         break;
       case 'top':
         n.y = minY;
         break;
       case 'middle':
-        n.y = Math.round((minY + maxY) / 2);
+        n.y = Math.round(midY - h / 2);
         break;
       case 'bottom':
-        n.y = maxY;
+        n.y = Math.round(maxB - h);
         break;
     }
   });
@@ -1036,19 +1043,31 @@ export function distributeNodes(
 
   if (axis === 'horizontal') {
     targets.sort((a, b) => a.x - b.x);
-    const first = targets[0].x;
-    const last = targets[targets.length - 1].x;
-    const step = (last - first) / (targets.length - 1);
+    const first = targets[0];
+    const last = targets[targets.length - 1];
+    const totalSpan = last.x + getEffectiveNodeSize(last).width - first.x;
+    const sumW = targets.reduce((acc, n) => acc + getEffectiveNodeSize(n).width, 0);
+    const gap = (totalSpan - sumW) / (targets.length - 1);
+    let cursor = first.x;
     targets.forEach((n, idx) => {
-      n.x = Math.round(first + step * idx);
+      if (idx > 0 && idx < targets.length - 1) {
+        n.x = Math.round(cursor);
+      }
+      cursor += getEffectiveNodeSize(n).width + gap;
     });
   } else {
     targets.sort((a, b) => a.y - b.y);
-    const first = targets[0].y;
-    const last = targets[targets.length - 1].y;
-    const step = (last - first) / (targets.length - 1);
+    const first = targets[0];
+    const last = targets[targets.length - 1];
+    const totalSpan = last.y + getEffectiveNodeSize(last).height - first.y;
+    const sumH = targets.reduce((acc, n) => acc + getEffectiveNodeSize(n).height, 0);
+    const gap = (totalSpan - sumH) / (targets.length - 1);
+    let cursor = first.y;
     targets.forEach((n, idx) => {
-      n.y = Math.round(first + step * idx);
+      if (idx > 0 && idx < targets.length - 1) {
+        n.y = Math.round(cursor);
+      }
+      cursor += getEffectiveNodeSize(n).height + gap;
     });
   }
 }

@@ -334,6 +334,8 @@
   --node-accent: #71717a;
   position: absolute;
   width: 222px;
+  display: flex;
+  flex-direction: column;
   background: var(--bg-node);
   border: 1px solid var(--border-strong);
   border-left: 3px solid var(--node-accent);
@@ -342,6 +344,25 @@
   pointer-events: auto;
   user-select: none;
   transition: box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.graph-node.resizing,
+.graph-group.resizing {
+  transition: none !important;
+  border-color: var(--accent-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-focus) 36%, transparent), var(--shadow-card);
+  z-index: 30;
+}
+
+.graph-node.size-locked {
+  border-style: solid;
+}
+
+.graph-node.is-tall-node .node-code-preview {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: auto;
+  max-height: 240px;
 }
 
 .graph-node:hover {
@@ -421,6 +442,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: 1;
+  min-height: 0;
 }
 
 .node-code-preview {
@@ -441,6 +464,7 @@
   justify-content: space-between;
   gap: 8px;
   padding-top: 2px;
+  margin-top: auto;
 }
 
 .ports-col {
@@ -526,8 +550,8 @@
 .node-data_query { --node-accent: #0284c7; }
 .node-portal_out,
 .node-portal_in { --node-accent: #0f766e; }
-.node-app_preview { --node-accent: #0ea5e9; min-width: 240px; max-width: 640px; }
-.node-template_preview { --node-accent: #d946ef; min-width: 220px; max-width: 520px; }
+.node-app_preview { --node-accent: #0ea5e9; min-width: 220px; max-width: 1400px; }
+.node-template_preview { --node-accent: #d946ef; min-width: 200px; max-width: 960px; }
 
 /* Embedded Live App Preview & Control Template Preview Nodes on Normal Graph Canvas */
 .node-live-preview-host {
@@ -915,4 +939,264 @@
   border-color: var(--accent-focus);
   background: color-mix(in srgb, var(--accent-focus) 10%, var(--bg-900));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-focus) 28%, transparent);
+}
+
+/* ═══ Universal 8-Handle Node & Group Resizer (Figma / React Flow / Miro Pattern) ═══ */
+body.is-resizing-node {
+  user-select: none !important;
+}
+
+.node-resizer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.resize-handle {
+  position: absolute;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.12s ease;
+}
+
+.graph-node:hover > .node-resizer .resize-handle,
+.graph-node.selected > .node-resizer .resize-handle,
+.graph-node.resizing > .node-resizer .resize-handle,
+.graph-group:hover > .node-resizer .resize-handle,
+.graph-group.selected > .node-resizer .resize-handle,
+.graph-group.resizing > .node-resizer .resize-handle {
+  opacity: 1;
+}
+
+.node-resizer.is-locked .resize-handle {
+  cursor: not-allowed !important;
+  opacity: 0 !important;
+}
+
+/* Invisible 7px Edge Resize Rails (avoid overlapping side ports by insetting N/S and keeping thin E/W rails) */
+.resize-edge {
+  background: transparent;
+}
+
+.resize-handle-n {
+  top: -4px;
+  left: 10px;
+  right: 10px;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.resize-handle-s {
+  bottom: -4px;
+  left: 10px;
+  right: 10px;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.resize-handle-e {
+  right: -4px;
+  top: 10px;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.resize-handle-w {
+  left: -4px;
+  top: 10px;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.resize-edge:hover::after {
+  content: '';
+  position: absolute;
+  background: var(--accent-focus);
+  border-radius: 2px;
+  opacity: 0.72;
+}
+
+.resize-handle-n:hover::after,
+.resize-handle-s:hover::after {
+  left: 15%;
+  right: 15%;
+  top: 2.5px;
+  height: 2px;
+}
+
+.resize-handle-e:hover::after,
+.resize-handle-w:hover::after {
+  top: 15%;
+  bottom: 15%;
+  left: 2px;
+  width: 2px;
+}
+
+/* Crisp 8×8 Corner Resize Handles */
+.resize-corner {
+  width: 9px;
+  height: 9px;
+  border-radius: 2.5px;
+  background: var(--bg-node);
+  border: 1.5px solid var(--accent-focus);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  z-index: 8;
+}
+
+.resize-corner:hover,
+.graph-node.resizing .resize-corner,
+.graph-group.resizing .resize-corner {
+  background: var(--accent-focus);
+  transform: scale(1.22);
+}
+
+.resize-handle-nw { top: -4.5px; left: -4.5px; cursor: nwse-resize; }
+.resize-handle-ne { top: -4.5px; right: -4.5px; cursor: nesw-resize; }
+.resize-handle-se { bottom: -4.5px; right: -4.5px; cursor: nwse-resize; }
+.resize-handle-sw { bottom: -4.5px; left: -4.5px; cursor: nesw-resize; }
+
+/* Make sure port dots stay clickable above E/W rails */
+.port-dot {
+  z-index: 9;
+}
+
+/* Size Lock Badge in Node Header */
+.node-size-lock-badge {
+  font-size: 9px;
+  color: var(--text-muted);
+  margin-right: 2px;
+  flex-shrink: 0;
+}
+
+/* Live Magnetic Smart Guides SVG Layer */
+.resize-guide-line.align {
+  stroke: #0ea5e9;
+  stroke-width: 1.25px;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+.resize-guide-line.match-size {
+  stroke: #d946ef;
+  stroke-width: 1.5px;
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}
+
+.resize-guide-badge rect {
+  fill: #d946ef;
+  stroke: rgba(255, 255, 255, 0.25);
+  stroke-width: 1px;
+}
+
+.resize-guide-badge text {
+  fill: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+/* Floating Live Dimension HUD Pill During Resize */
+.resize-dim-hud {
+  position: absolute;
+  z-index: 45;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-header);
+  border: 1px solid var(--accent-focus);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.resize-hud-dim {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.resize-hud-tags {
+  color: var(--accent-primary-text);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+/* Live Preview Node Quick Viewport Presets & Dimensions Pill */
+.pnode-preset-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pnode-preset-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pnode-dim-pill {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--bg-850);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+/* Universal Inspector Size & Layout Grid */
+.size-mode-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  margin-bottom: 6px;
+}
+
+.size-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  margin-bottom: 6px;
+}
+
+.size-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.size-dim-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 5px;
+}
+
+.size-ratio-btn {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.size-ratio-btn.active {
+  background: var(--accent-state-bg);
+  border-color: var(--accent-focus);
+  color: var(--accent-primary-text);
 }

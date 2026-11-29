@@ -325,6 +325,11 @@
                 <button type="button" class="hud-btn" id="selBarDup" title="Duplicate (Cmd/Ctrl+D)">Dup</button>
                 <button type="button" class="hud-btn" id="selBarGroup" title="Group Selected (Cmd/Ctrl+G)">Group</button>
                 <button type="button" class="hud-btn" id="selBarExtract" title="Extract into Sub-Program">↗ Sub</button>
+                <button type="button" class="hud-btn" id="selBarAutoSize" title="Auto-Size Selected Nodes to Content">⊡ Fit</button>
+                <span class="sel-bar-sep" data-min-sel="2"></span>
+                <button type="button" class="hud-btn" data-min-sel="2" data-bar-match="width" title="Match Width of Selected Nodes">↔ W</button>
+                <button type="button" class="hud-btn" data-min-sel="2" data-bar-match="height" title="Match Height of Selected Nodes">↕ H</button>
+                <button type="button" class="hud-btn" data-min-sel="2" data-bar-match="both" title="Match Both Width & Height">⤢ Size</button>
                 <span class="sel-bar-sep" data-min-sel="2"></span>
                 <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="left" title="Align Left">⇤</button>
                 <button type="button" class="hud-btn" data-min-sel="2" data-bar-align="center" title="Align Horizontal Center">⇹</button>
@@ -336,6 +341,7 @@
               </div>
 
               <div class="marquee-box" id="marqueeBox" hidden></div>
+              <div class="resize-dim-hud" id="resizeDimHud" hidden></div>
               <div class="sr-only" id="canvasAriaLive" aria-live="polite"></div>
 
               <div class="canvas-world" id="canvasWorld" data-lod="2">
@@ -344,6 +350,7 @@
                 <svg class="edges-svg" id="edgesSvg">
                   <g id="edgesLayer"></g>
                   <g id="dropPreviewLayer"></g>
+                  <g id="resizeGuidesLayer"></g>
                   <path id="wirePreview" class="wire-preview" d="" style="display:none;"></path>
                 </svg>
                 <div class="nodes-layer" id="nodesLayer"></div>
@@ -373,6 +380,7 @@
                 <button type="button" class="hud-btn" id="zoomResetBtn" title="Reset Zoom">100%</button>
                 <button type="button" class="hud-btn" id="zoomInBtn" title="Zoom In">+</button>
                 <button type="button" class="hud-btn" id="fitViewBtn" title="Fit Graph to Screen">Fit</button>
+                <button type="button" class="hud-btn" id="autoSizeAllBtn" title="Auto-Size All Nodes to Fit Content (click or right-click menu for densities)">⊡ Size</button>
                 <button type="button" class="hud-btn" id="canvasMenuBtn" title="Canvas Actions Menu" aria-label="Canvas Actions Menu">⋯</button>
               </div>
             </div>

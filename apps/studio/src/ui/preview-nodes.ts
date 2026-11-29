@@ -1,6 +1,8 @@
 import {
+  applyPreviewViewportPreset,
   buildStyleInlineCss,
   cloneGraph,
+  computeIntrinsicAutoSize,
   escapeHtml,
   findModuleInSolution,
   getAllModules,
@@ -11,9 +13,11 @@ import {
   resolveControlTemplateRootLayout,
   resolveModuleGraph,
   resolveResourceToken,
+  setNodeSize,
   specGraphToControlTemplate,
   type AppPreviewNode,
   type ControlTemplateNode,
+  type PreviewViewportPreset,
   type ResourceBundleNode,
   type SpecGraph,
   type StyleTokenNode,
@@ -22,6 +26,7 @@ import {
 import {
   recordRuntimeStep,
   syncActiveModuleToSolution,
+  syncActiveSubProgramBack,
   toRuntimeGraph,
   type StudioCallbacks,
   type StudioState
@@ -32,6 +37,7 @@ import {
   propagateWorkflowEffects,
   renderLiveModuleUi
 } from './module-live-renderer.js';
+import { computePreviewCardScale, measureNodeLiveContentHint } from './node-resizer.js';
 import { renderPreviewStructure, updatePreviewBindings } from './preview.js';
 
 export interface WorkspaceTemplateEntry {
@@ -240,9 +246,11 @@ export function mountAppPreviewNodeBody(
   node: AppPreviewNode,
   callbacks: StudioCallbacks
 ): void {
-  const scale = Math.max(0.45, Math.min(1.15, Number(node.previewScale) || 0.78));
-  const width = Math.max(240, Math.min(640, Number(node.previewWidth) || 320));
-  const height = Math.max(150, Math.min(540, Number(node.previewHeight) || 240));
+  const width = Math.max(220, Math.min(1400, Math.round(Number(node.width ?? node.previewWidth) || 320)));
+  const height = Math.max(140, Math.min(1000, Math.round(Number(node.previewHeight) || 240)));
+  const scale = computePreviewCardScale(node, width);
+  const fitMode = node.resizeFitMode || 'reflow';
+  const curPreset = node.viewportPreset || 'custom';
 
   // Resolve target module: wired `source` (module_ref / subprogram) -> explicit targetModuleId -> Self (active module)
   let targetModuleId = node.targetModuleId || '';
@@ -272,17 +280,38 @@ export function mountAppPreviewNodeBody(
     ? state.runtimeState
     : getModuleRuntimeState(state, targetModuleId || resolvedGraph.title, resolvedGraph);
 
+  const quickPresets: Array<{ id: Exclude<PreviewViewportPreset, 'custom'>; label: string; title: string }> = [
+    { id: 'mobile', label: 'Mob', title: 'Mobile viewport (375×520)' },
+    { id: 'tablet', label: 'Tab', title: 'Tablet viewport (560×440)' },
+    { id: 'desktop', label: 'Desk', title: 'Desktop viewport (760×500)' },
+    { id: 'wide', label: 'Wide', title: 'Wide viewport (960×580)' }
+  ];
+  const presetBtns = quickPresets
+    .map(
+      (p) =>
+        `<button type="button" class="pnode-mini-btn${curPreset === p.id ? ' active' : ''}" data-pnode-preset="${p.id}" title="${p.title}">${p.label}</button>`
+    )
+    .join('');
+
   host.innerHTML = `
     <div class="pnode-bar">
       <span class="pnode-badge" title="Target View">${isSelf ? '● LIVE' : '⇄ MOD'} ${escapeHtml(targetTitle)}</span>
       <div class="pnode-mini-acts">
+        <span class="pnode-dim-pill" data-pnode-dim title="Viewport dimensions (drag edges/corners or double-click handle to fit)">${width}×${height}</span>
         <button type="button" class="pnode-mini-btn${node.interactive ? ' active' : ''}" data-pnode-act="toggle-live" title="Toggle interactive preview controls">${node.interactive ? '⚡' : '🔒'}</button>
         <button type="button" class="pnode-mini-btn" data-pnode-act="cycle-scale" title="Cycle preview zoom scale">${Math.round(scale * 100)}%</button>
         <button type="button" class="pnode-mini-btn" data-pnode-act="explode" title="Open in CAD Explode View">❖</button>
       </div>
     </div>
+    <div class="pnode-preset-strip">
+      <div class="pnode-preset-group">${presetBtns}</div>
+      <div class="pnode-preset-group">
+        <button type="button" class="pnode-mini-btn${fitMode === 'scale' ? ' active' : ''}" data-pnode-act="toggle-fit-mode" title="Resize behavior: Reflow responsive container vs Scale proportionally">${fitMode === 'scale' ? 'Scale' : 'Reflow'}</button>
+        <button type="button" class="pnode-mini-btn" data-pnode-act="fit-content" title="Auto-fit preview size to rendered UI content">⊡ Fit</button>
+      </div>
+    </div>
     <div class="pnode-viewport scroller" style="height:${height}px">
-      <div class="pnode-scaled-canvas" style="width:${Math.round((width - 20) / scale)}px;transform:scale(${scale});transform-origin:top left;${node.interactive ? '' : 'pointer-events:none;'}"></div>
+      <div class="pnode-scaled-canvas" style="width:${Math.max(200, Math.round((width - 20) / scale))}px;transform:scale(${scale});transform-origin:top left;${node.interactive ? '' : 'pointer-events:none;'}"></div>
     </div>
   `;
 
@@ -348,8 +377,9 @@ export function mountAppPreviewNodeBody(
   });
   host.querySelector<HTMLButtonElement>('[data-pnode-act="cycle-scale"]')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    const steps = [0.6, 0.78, 1.0];
+    const steps = [0.6, 0.78, 1.0, 1.15];
     const nextIdx = (steps.findIndex((s) => Math.abs(s - scale) < 0.08) + 1) % steps.length;
+    node.resizeFitMode = 'reflow';
     node.previewScale = steps[nextIdx];
     syncActiveModuleToSolution(state);
     callbacks.renderNodes();
@@ -358,6 +388,54 @@ export function mountAppPreviewNodeBody(
   host.querySelector<HTMLButtonElement>('[data-pnode-act="explode"]')?.addEventListener('click', (e) => {
     e.stopPropagation();
     callbacks.setCenterStageMode('explode');
+  });
+  host.querySelectorAll<HTMLButtonElement>('[data-pnode-preset]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (node.sizeLocked) {
+        showToast(`'${node.name}' size is locked`);
+        return;
+      }
+      const preset = btn.dataset.pnodePreset as Exclude<PreviewViewportPreset, 'custom'>;
+      callbacks.recordHistory();
+      applyPreviewViewportPreset(node, preset);
+      syncActiveSubProgramBack(state);
+      syncActiveModuleToSolution(state);
+      callbacks.renderNodes();
+      callbacks.renderEdges();
+      callbacks.renderInspector();
+      showToast(`Preview '${node.name}' → ${preset} (${node.previewWidth}×${node.previewHeight})`);
+    });
+  });
+  host.querySelector<HTMLButtonElement>('[data-pnode-act="toggle-fit-mode"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    callbacks.recordHistory();
+    node.resizeFitMode = node.resizeFitMode === 'scale' ? 'reflow' : 'scale';
+    if (node.resizeFitMode === 'scale') {
+      node.previewScale = computePreviewCardScale(node, width);
+    }
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    callbacks.renderNodes();
+    callbacks.renderInspector();
+    showToast(`Preview resize mode: ${node.resizeFitMode === 'scale' ? 'Scale proportionally' : 'Reflow responsive'}`);
+  });
+  host.querySelector<HTMLButtonElement>('[data-pnode-act="fit-content"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (node.sizeLocked) {
+      showToast(`'${node.name}' size is locked`);
+      return;
+    }
+    callbacks.recordHistory();
+    const hint = measureNodeLiveContentHint(node);
+    const ideal = computeIntrinsicAutoSize(node, { density: 'comfortable', contentHint: hint });
+    setNodeSize(node, { width: ideal.width, height: ideal.height, sizingMode: 'auto' });
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    callbacks.renderNodes();
+    callbacks.renderEdges();
+    callbacks.renderInspector();
+    showToast(`⊡ Fitted '${node.name}' to ${node.previewWidth}×${node.previewHeight}`);
   });
 }
 
@@ -376,7 +454,8 @@ export function mountTemplatePreviewNodeBody(
   node: TemplatePreviewNode,
   callbacks: StudioCallbacks
 ): void {
-  const height = Math.max(120, Math.min(440, Number(node.previewHeight) || 168));
+  const width = Math.max(200, Math.min(960, Math.round(Number(node.width ?? node.previewWidth) || 280)));
+  const height = Math.max(110, Math.min(760, Math.round(Number(node.previewHeight) || 168)));
   const allTemplates = findAllControlTemplatesInWorkspace(state);
 
   // 1. Check wired `template` input port
@@ -414,11 +493,13 @@ export function mountTemplatePreviewNodeBody(
     <div class="pnode-bar">
       <span class="pnode-badge tpl" title="Previewed ControlTemplate">❖ ${escapeHtml(resolvedTpl ? resolvedTpl.templateName || resolvedTpl.name : 'No Template')}</span>
       <div class="pnode-mini-acts">
+        <span class="pnode-dim-pill" data-pnode-dim title="Viewport dimensions">${width}×${height}</span>
+        <button type="button" class="pnode-mini-btn" data-pnode-act="fit-tpl" title="Auto-fit to template content">⊡</button>
         ${resolvedTpl && state.nodes.some((n) => n.id === resolvedTpl!.id) ? `<button type="button" class="pnode-mini-btn" data-pnode-act="edit-tpl" title="Open Visual Control Template Designer">✎</button>` : ''}
       </div>
     </div>
     <div class="pnode-state-strip">${statePills}</div>
-    <div class="pnode-viewport tpl-stage scroller" style="min-height:${Math.min(height, 140)}px;max-height:${height}px">
+    <div class="pnode-viewport tpl-stage scroller" style="height:${height}px">
       <div class="pnode-tpl-mount"></div>
     </div>
   `;
@@ -461,6 +542,24 @@ export function mountTemplatePreviewNodeBody(
       mountTemplatePreviewNodeBody(host, state, node, callbacks);
       callbacks.renderInspector();
     });
+  });
+
+  host.querySelector<HTMLButtonElement>('[data-pnode-act="fit-tpl"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (node.sizeLocked) {
+      showToast(`'${node.name}' size is locked`);
+      return;
+    }
+    callbacks.recordHistory();
+    const hint = measureNodeLiveContentHint(node);
+    const ideal = computeIntrinsicAutoSize(node, { density: 'comfortable', contentHint: hint });
+    setNodeSize(node, { width: ideal.width, height: ideal.height, sizingMode: 'auto' });
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    callbacks.renderNodes();
+    callbacks.renderEdges();
+    callbacks.renderInspector();
+    showToast(`⊡ Fitted '${node.name}' to ${node.previewWidth}×${node.previewHeight}`);
   });
 
   host.querySelector<HTMLButtonElement>('[data-pnode-act="edit-tpl"]')?.addEventListener('click', (e) => {

@@ -1,13 +1,12 @@
 import {
   DATA_PROVIDER_META,
-  NODE_CARD_HEIGHT,
-  NODE_CARD_WIDTH,
   coerceInitValue,
   computeCausalTrace,
   computeWcagContrastX10,
   escapeHtml,
   findPortDef,
   formatContrastRatio,
+  getEffectiveNodeSize,
   getIncomingEdge,
   getNodeById,
   getNodePorts,
@@ -42,6 +41,7 @@ import {
   type DragDropFeedback
 } from './canvas-dnd.js';
 import { getRequiredEl, showToast } from './dom.js';
+import { attachNodeResizeHandles } from './node-resizer.js';
 import { mountAppPreviewNodeBody, mountTemplatePreviewNodeBody } from './preview-nodes.js';
 
 const CULL_MARGIN_PX = 340;
@@ -63,15 +63,12 @@ function collectNodeObstacles(state: StudioState): RouteObstacle[] {
   for (const n of state.nodes) {
     if (n.kind === 'group' || n.kind === 'reroute') continue;
     const el = document.querySelector<HTMLElement>(`.graph-node[data-node-id="${n.id}"]`);
-    let w = NODE_CARD_WIDTH;
-    let h = NODE_CARD_HEIGHT;
+    const eff = getEffectiveNodeSize(n);
+    let w = eff.width;
+    let h = eff.height;
     if (el && el.offsetWidth > 20 && el.offsetHeight > 20) {
       w = el.offsetWidth;
       h = el.offsetHeight;
-    } else {
-      const ports = getNodePorts(n);
-      const maxPorts = Math.max(ports.inputs.length, ports.outputs.length, 1);
-      h = Math.max(NODE_CARD_HEIGHT, 74 + maxPorts * 21);
     }
     obstacles.push({ id: n.id, x: n.x, y: n.y, width: w, height: h });
   }
@@ -482,12 +479,13 @@ function approxPortWorldCoords(node: GraphNode, portId: string, dir: 'in' | 'out
   if (node.kind === 'reroute') {
     return { x: node.x + (dir === 'out' ? 28 : 4), y: node.y + 16 };
   }
+  const sz = getEffectiveNodeSize(node);
   const ports = getNodePorts(node);
   const list = dir === 'out' ? ports.outputs : ports.inputs;
   const idx = Math.max(0, list.findIndex((p) => p.id === portId));
   return {
-    x: node.x + (dir === 'out' ? NODE_CARD_WIDTH : 0),
-    y: node.y + 68 + idx * 20
+    x: node.x + (dir === 'out' ? sz.width : 0),
+    y: node.y + Math.min(sz.height - 16, 68 + idx * 20)
   };
 }
 
@@ -589,12 +587,11 @@ export function renderMinimap(state: StudioState): void {
   let maxX = -Infinity;
   let maxY = -Infinity;
   state.nodes.forEach((n) => {
-    const nw = n.kind === 'group' ? n.width : n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
-    const nh = n.kind === 'group' ? (n.collapsed ? 42 : n.height) : n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
+    const sz = getEffectiveNodeSize(n);
     minX = Math.min(minX, n.x);
     minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x + nw);
-    maxY = Math.max(maxY, n.y + nh);
+    maxX = Math.max(maxX, n.x + sz.width);
+    maxY = Math.max(maxY, n.y + sz.height);
   });
 
   // Include current viewport camera frustum gently so panning far into negative space stays visible on minimap
@@ -650,10 +647,11 @@ export function renderMinimap(state: StudioState): void {
   // Draw non-group nodes
   state.nodes.forEach((n) => {
     if (n.kind === 'group') return;
+    const sz = getEffectiveNodeSize(n);
     const rx = offsetX + (n.x - minX) * scale;
     const ry = offsetY + (n.y - minY) * scale;
-    const rw = Math.max(3, (n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH) * scale);
-    const rh = Math.max(2.5, (n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT) * scale);
+    const rw = Math.max(3, sz.width * scale);
+    const rh = Math.max(2.5, sz.height * scale);
     ctx.fillStyle = state.selectedNodeIds.has(n.id) ? selFill : getNodeMinimapColor(n);
     ctx.fillRect(rx, ry, rw, rh);
   });
@@ -727,12 +725,11 @@ export function fitGraphToView(
   let maxX = -Infinity;
   let maxY = -Infinity;
   pool.forEach((n) => {
-    const w = n.kind === 'group' ? n.width : n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH + 10;
-    const h = n.kind === 'group' ? (n.collapsed ? 42 : n.height) : n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT + 10;
+    const sz = getEffectiveNodeSize(n);
     minX = Math.min(minX, n.x);
     minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x + w);
-    maxY = Math.max(maxY, n.y + h);
+    maxX = Math.max(maxX, n.x + sz.width + 10);
+    maxY = Math.max(maxY, n.y + sz.height + 10);
   });
 
   const graphW = Math.max(200, maxX - minX);
@@ -1215,51 +1212,6 @@ function startMultiNodeDrag(
   window.addEventListener('pointercancel', onUp);
 }
 
-function startGroupResize(
-  e: PointerEvent,
-  state: StudioState,
-  group: GroupNode,
-  callbacks: StudioCallbacks
-): void {
-  e.stopPropagation();
-  const sx = e.clientX;
-  const sy = e.clientY;
-  const origW = group.width;
-  const origH = group.height;
-  let moved = false;
-
-  function onMove(ev: PointerEvent): void {
-    if (!moved) {
-      moved = true;
-      callbacks.recordHistory();
-    }
-    const dw = (ev.clientX - sx) / state.zoom;
-    const dh = (ev.clientY - sy) / state.zoom;
-    group.width = Math.max(220, Math.round(origW + dw));
-    group.height = Math.max(140, Math.round(origH + dh));
-    const el = document.querySelector<HTMLElement>(`.graph-group[data-node-id="${group.id}"]`);
-    if (el) {
-      el.style.width = `${group.width}px`;
-      el.style.height = `${group.height}px`;
-    }
-    renderMinimap(state);
-  }
-
-  function onUp(): void {
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onUp);
-    if (moved) {
-      syncActiveSubProgramBack(state);
-      syncActiveModuleToSolution(state);
-    }
-  }
-
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onUp);
-}
-
 export function renderEdges(state: StudioState, callbacks: StudioCallbacks): void {
   const svgLayer = document.getElementById('edgesLayer');
   if (!svgLayer) return;
@@ -1474,7 +1426,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     const insideCount = getNodesInsideGroup(state.nodes, grp).length;
     const isSelected = state.selectedNodeIds.has(grp.id);
     const frame = document.createElement('div');
-    frame.className = `graph-group${isSelected ? ' selected' : ''}${grp.collapsed ? ' collapsed' : ''}`;
+    frame.className = `graph-group${isSelected ? ' selected' : ''}${grp.collapsed ? ' collapsed' : ''}${grp.sizeLocked ? ' size-locked' : ''}`;
     frame.dataset.nodeId = grp.id;
     frame.style.left = `${grp.x}px`;
     frame.style.top = `${grp.y}px`;
@@ -1488,10 +1440,10 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
           <span class="group-dot" style="background:${escapeHtml(grp.color || '#3b82f6')}"></span>
           <span class="group-name">${escapeHtml(grp.name)}</span>
           <span class="group-count">${insideCount}</span>
+          ${grp.sizeLocked ? `<span class="node-size-lock-badge" title="Group size locked">🔒</span>` : ''}
         </div>
         <button type="button" class="group-collapse-btn" title="${grp.collapsed ? 'Expand group' : 'Collapse group'}">${grp.collapsed ? '+' : '−'}</button>
       </div>
-      ${grp.collapsed ? '' : `<div class="group-resize-handle" title="Drag to resize group"></div>`}
     `;
 
     frame.querySelector<HTMLButtonElement>('.group-collapse-btn')?.addEventListener('click', (e) => {
@@ -1503,9 +1455,9 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       callbacks.renderNodes();
     });
 
-    frame.querySelector<HTMLElement>('.group-resize-handle')?.addEventListener('pointerdown', (e) => {
-      startGroupResize(e, state, grp, callbacks);
-    });
+    if (lod >= 1 && !grp.collapsed) {
+      attachNodeResizeHandles(frame, state, grp, callbacks, renderMinimap);
+    }
 
     frame.querySelector<HTMLElement>('.group-header')?.addEventListener('pointerdown', (e) => {
       if ((e.target as HTMLElement).closest('button')) return;
@@ -1553,8 +1505,9 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
   state.nodes.forEach((node) => {
     if (node.kind === 'group' || collapsedHiddenIds.has(node.id)) return;
 
-    const nw = node.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
-    const nh = node.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
+    const effSize = getEffectiveNodeSize(node);
+    const nw = effSize.width;
+    const nh = effSize.height;
     const isSelected = state.selectedNodeIds.has(node.id);
     const isWiringSrc = state.wiring?.nodeId === node.id;
 
@@ -1574,7 +1527,11 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     const isUp = Boolean(trace && trace.upstreamNodeIds.has(node.id));
     const isDown = Boolean(trace && trace.downstreamNodeIds.has(node.id));
     const isDim = Boolean(trace && !isSelected && !isUp && !isDown && !isDebugActive && !execOrder);
-    card.className = `graph-node ${catClass} lod-${lod}${isSelected ? ' selected' : ''}${hasErr ? ' has-error' : ''}${hasBp ? ' has-bp' : ''}${execOrder ? ' exec-touched' : ''}${isDebugActive ? ' debug-current-step' : ''}${isUp ? ' trace-upstream' : ''}${isDown ? ' trace-downstream' : ''}${isDim ? ' trace-dimmed' : ''}`;
+    const hasCustomW = node.kind !== 'reroute' && node.width !== undefined && node.width > 0;
+    const hasCustomH = node.kind !== 'reroute' && node.height !== undefined && node.height > 0;
+    const isCustomSized = hasCustomW || hasCustomH;
+    const isTallNode = hasCustomH && effSize.height >= 150 && node.kind !== 'app_preview' && node.kind !== 'template_preview';
+    card.className = `graph-node ${catClass} lod-${lod}${isSelected ? ' selected' : ''}${hasErr ? ' has-error' : ''}${hasBp ? ' has-bp' : ''}${execOrder ? ' exec-touched' : ''}${isDebugActive ? ' debug-current-step' : ''}${isUp ? ' trace-upstream' : ''}${isDown ? ' trace-downstream' : ''}${isDim ? ' trace-dimmed' : ''}${isCustomSized ? ' is-custom-sized' : ''}${isTallNode ? ' is-tall-node' : ''}${node.sizeLocked ? ' size-locked' : ''}`;
     card.dataset.nodeId = node.id;
     card.style.left = `${node.x}px`;
     card.style.top = `${node.y}px`;
@@ -1674,12 +1631,12 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
 
       const isLivePreviewCard = node.kind === 'app_preview' || node.kind === 'template_preview';
       if (isLivePreviewCard) {
-        const w =
-          node.kind === 'app_preview'
-            ? Math.max(240, Math.min(640, Number(node.previewWidth) || 320))
-            : Math.max(220, Math.min(520, Number(node.previewWidth) || 280));
-        card.style.width = `${w}px`;
+        card.style.width = `${effSize.width}px`;
+      } else {
+        if (hasCustomW) card.style.width = `${effSize.width}px`;
+        if (hasCustomH) card.style.minHeight = `${effSize.height}px`;
       }
+      const lockBadge = node.sizeLocked ? `<span class="node-size-lock-badge" title="Size locked">🔒</span>` : '';
 
       card.innerHTML = `
         ${execBadge}
@@ -1690,6 +1647,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
             <span class="node-name">${escapeHtml(node.name)}</span>
           </div>
           <div class="node-header-right">
+            ${lockBadge}
             ${actionChip}
             <span class="node-type-pill">${escapeHtml(getNodeHeaderType(node))}</span>
           </div>
@@ -1714,6 +1672,9 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
           }
         }
       }
+
+      // Attach universal 8-handle resizer to every resizable node card (LOD 1 & 2)
+      attachNodeResizeHandles(card, state, node, callbacks, renderMinimap);
     }
 
     card.querySelector<HTMLButtonElement>('[data-toggle-bp]')?.addEventListener('click', (e) => {
@@ -1743,7 +1704,8 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     });
 
     card.addEventListener('dblclick', (e) => {
-      if ((e.target as HTMLElement).classList.contains('port-dot')) return;
+      const t = e.target as HTMLElement;
+      if (t.classList.contains('port-dot') || t.classList.contains('resize-handle')) return;
       e.stopPropagation();
       if (isLogicEditable(node)) callbacks.openLogicEditor(node.id);
       else if (node.kind === 'control_template') callbacks.openTemplateEditor(node.id);
@@ -1762,7 +1724,10 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     card.addEventListener('pointerdown', (e) => {
       if (e.button === 1 || isSpacePressed) return; // Allow Space+Drag or Middle-Click pan right through nodes!
       if (e.button === 2) return;
-      if (e.target instanceof HTMLElement && (e.target.classList.contains('port-dot') || e.target.closest('button'))) {
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.classList.contains('port-dot') || e.target.classList.contains('resize-handle') || e.target.closest('button'))
+      ) {
         return;
       }
       e.stopPropagation();
@@ -2006,9 +1971,8 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
 
         const nextSel = new Set<string>(e.shiftKey ? state.selectedNodeIds : []);
         state.nodes.forEach((n) => {
-          const nw = n.kind === 'group' ? n.width : n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
-          const nh = n.kind === 'group' ? (n.collapsed ? 42 : n.height) : n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
-          const overlaps = n.x < rx2 && n.x + nw > rx1 && n.y < ry2 && n.y + nh > ry1;
+          const sz = getEffectiveNodeSize(n);
+          const overlaps = n.x < rx2 && n.x + sz.width > rx1 && n.y < ry2 && n.y + sz.height > ry1;
           if (overlaps) nextSel.add(n.id);
         });
         callbacks.setSelection(nextSel);

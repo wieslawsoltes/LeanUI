@@ -16,7 +16,9 @@ import {
   PRESETS,
   SINGLE_INPUT_PORTS,
   alignNodes,
+  applyAutoSizeToNodes,
   applyLayoutMode,
+  autoFitGroupFrames,
   cloneGraph,
   clonePreset,
   controlTemplateToSpecGraph,
@@ -38,8 +40,10 @@ import {
   getProjectFolders,
   healBypassNode as healBypassNodeOp,
   isPortCompatible,
+  matchNodeSizes,
   parseAndNormalizeSolution,
   pasteClipboard as pasteClipboardOp,
+  resetNodeSizes as resetNodeSizesOp,
   sanitizeIdent,
   spliceNodeOnEdge,
   spliceRerouteOnEdge,
@@ -47,6 +51,7 @@ import {
   uid,
   type AlignmentKind,
   type AutoConnectSuggestion,
+  type AutoSizeDensity,
   type GraphNode,
   type LayoutMode,
   type LeanUISolution,
@@ -114,6 +119,7 @@ import { initMcpPanel } from './ui/mcp-panel.js';
 import { renderAppFlowStage } from './ui/app-flow-stage.js';
 import { renderExplodeStage, setExplodeScope } from './ui/explode-stage.js';
 import { renderMultiViewStage } from './ui/multi-view-stage.js';
+import { measureAllLiveContentHints } from './ui/node-resizer.js';
 import { renderOrbit3dStage } from './ui/orbit-3d-stage.js';
 import {
   applyPreviewNodeHighlight,
@@ -155,6 +161,12 @@ const callbacks: StudioCallbacks = {
   extractSubProgram,
   alignSelection,
   distributeSelection,
+  autoSizeAllNodes,
+  autoSizeSelection,
+  resetNodeSizes: resetNodeSizesAction,
+  matchSelectionSizes,
+  autoFitGroups: autoFitGroupsAction,
+  toggleAutoSizeOnLayout,
   openLogicEditor: (nodeId) => logicEditor.open(state, callbacks, nodeId),
   openTemplateEditor: (nodeId) => enterControlTemplate(nodeId),
   enterTemplateEditMode,
@@ -1145,6 +1157,109 @@ function distributeSelection(axis: 'horizontal' | 'vertical'): void {
   refreshAll({ rebuildPreview: false });
 }
 
+function autoSizeAllNodes(density: AutoSizeDensity = 'comfortable'): void {
+  if (!state.nodes.length) return;
+  pushHistory(state);
+  const hints = measureAllLiveContentHints(state);
+  const updated = applyAutoSizeToNodes(state.nodes, null, {
+    density,
+    contentHints: hints,
+    resolveOverlaps: true,
+    respectLock: true
+  });
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  renderNodes(state, callbacks);
+  renderEdges(state, callbacks);
+  renderInspector(state, callbacks);
+  updateHistoryButtons();
+  const msg = `⊡ Auto-sized ${updated} node(s) (${density})`;
+  showToast(msg);
+  announceCanvasStatus(msg);
+}
+
+function autoSizeSelection(density: AutoSizeDensity = 'comfortable'): void {
+  if (state.selectedNodeIds.size === 0) {
+    autoSizeAllNodes(density);
+    return;
+  }
+  pushHistory(state);
+  const hints = measureAllLiveContentHints(state);
+  const updated = applyAutoSizeToNodes(state.nodes, state.selectedNodeIds, {
+    density,
+    contentHints: hints,
+    resolveOverlaps: false,
+    respectLock: true
+  });
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  renderNodes(state, callbacks);
+  renderEdges(state, callbacks);
+  renderInspector(state, callbacks);
+  updateHistoryButtons();
+  const msg = updated > 0 ? `⊡ Auto-sized ${updated} selected node(s)` : 'Selected node(s) are locked or fixed-size';
+  showToast(msg);
+  announceCanvasStatus(msg);
+}
+
+function resetNodeSizesAction(selectedOnly = false): void {
+  const targets = selectedOnly && state.selectedNodeIds.size > 0 ? state.selectedNodeIds : null;
+  pushHistory(state);
+  const count = resetNodeSizesOp(state.nodes, targets);
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  renderNodes(state, callbacks);
+  renderEdges(state, callbacks);
+  renderInspector(state, callbacks);
+  updateHistoryButtons();
+  const msg = `↺ Reset ${count} node(s) to default Hug size`;
+  showToast(msg);
+  announceCanvasStatus(msg);
+}
+
+function matchSelectionSizes(axis: 'width' | 'height' | 'both'): void {
+  if (state.selectedNodeIds.size < 2) {
+    showToast('Select at least 2 nodes to match sizes');
+    return;
+  }
+  pushHistory(state);
+  const count = matchNodeSizes(state.nodes, state.selectedNodeIds, axis, 'max');
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  renderNodes(state, callbacks);
+  renderEdges(state, callbacks);
+  renderInspector(state, callbacks);
+  updateHistoryButtons();
+  const label = axis === 'width' ? 'width' : axis === 'height' ? 'height' : 'width & height';
+  showToast(count >= 2 ? `Matched ${label} across ${count} node(s)` : 'Select at least 2 unlocked nodes');
+}
+
+function autoFitGroupsAction(): void {
+  pushHistory(state);
+  autoFitGroupFrames(state.nodes);
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  renderNodes(state, callbacks);
+  renderEdges(state, callbacks);
+  renderInspector(state, callbacks);
+  updateHistoryButtons();
+  showToast('⊞ Auto-fitted all Group frames around their nodes');
+}
+
+function toggleAutoSizeOnLayout(): void {
+  state.autoSizeOnLayout = !state.autoSizeOnLayout;
+  try {
+    localStorage.setItem('leanui-autosize-on-layout', state.autoSizeOnLayout ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+  showToast(
+    state.autoSizeOnLayout
+      ? 'Auto-Size on Layout enabled (auto-sizes all nodes before laying out)'
+      : 'Auto-Size on Layout disabled'
+  );
+}
+
 function enterTemplateEditMode(template: TemplateDefinition, isBuiltIn: boolean): void {
   cancelWiring(state, callbacks);
   if (state.navStack.length > 0) {
@@ -1774,11 +1889,28 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
     items.push(`<button type="button" class="ctx-item" data-ctx="group">Group Selected <span class="ctx-kbd">⌘G</span></button>`);
     items.push(`<button type="button" class="ctx-item" data-ctx="extract">↗ Extract to Sub-Program</button>`);
     items.push(`<div class="ctx-sep"></div>`);
+    items.push(`<div class="ctx-heading">Node Sizing</div>`);
+    items.push(`<button type="button" class="ctx-item accent" data-ctx="autoSizeSel">⊡ Auto-Size Selected to Content</button>`);
+    if (state.selectedNodeIds.size >= 2) {
+      items.push(`<button type="button" class="ctx-item" data-ctx="matchW">↔ Match Width</button>`);
+      items.push(`<button type="button" class="ctx-item" data-ctx="matchH">↕ Match Height</button>`);
+      items.push(`<button type="button" class="ctx-item" data-ctx="matchBoth">⤢ Match Size (W &amp; H)</button>`);
+    }
+    items.push(`<button type="button" class="ctx-item" data-ctx="resetSizeSel">↺ Reset Selected to Hug</button>`);
+    items.push(`<div class="ctx-sep"></div>`);
   }
   if (state.clipboard && state.clipboard.nodes.length > 0) {
     items.push(`<button type="button" class="ctx-item" data-ctx="paste">Paste Here <span class="ctx-kbd">⌘V</span></button>`);
   }
   items.push(`<button type="button" class="ctx-item" data-ctx="selAll">Select All <span class="ctx-kbd">⌘A</span></button>`);
+  items.push(`<div class="ctx-sep"></div>`);
+  items.push(`<div class="ctx-heading">Auto-Size Graph</div>`);
+  items.push(`<button type="button" class="ctx-item accent" data-ctx="autoSizeAll">⊡ Auto-Size All Nodes (Comfortable)</button>`);
+  items.push(`<button type="button" class="ctx-item" data-ctx="autoSizeCompact">⊡ Auto-Size All (Compact)</button>`);
+  items.push(`<button type="button" class="ctx-item" data-ctx="autoSizeExpanded">⊡ Auto-Size All (Expanded)</button>`);
+  items.push(`<button type="button" class="ctx-item" data-ctx="autoFitGroups">⊞ Auto-Fit Group Frames</button>`);
+  items.push(`<button type="button" class="ctx-item" data-ctx="resetSizeAll">↺ Reset All Sizes (Hug)</button>`);
+  items.push(`<button type="button" class="ctx-item" data-ctx="toggleAutoSizeLayout">${state.autoSizeOnLayout ? '✓' : '○'} Auto-Size on Layout</button>`);
   items.push(`<div class="ctx-sep"></div>`);
   items.push(`<div class="ctx-heading">Quick Add Here</div>`);
   const quickKinds: Array<[NodeKind, string]> = isInControlTemplateScope(state)
@@ -1868,6 +2000,39 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
           break;
         case 'selAll':
           setSelection(state.nodes.map((n) => n.id));
+          break;
+        case 'autoSizeSel':
+          autoSizeSelection('comfortable');
+          break;
+        case 'matchW':
+          matchSelectionSizes('width');
+          break;
+        case 'matchH':
+          matchSelectionSizes('height');
+          break;
+        case 'matchBoth':
+          matchSelectionSizes('both');
+          break;
+        case 'resetSizeSel':
+          resetNodeSizesAction(true);
+          break;
+        case 'autoSizeAll':
+          autoSizeAllNodes('comfortable');
+          break;
+        case 'autoSizeCompact':
+          autoSizeAllNodes('compact');
+          break;
+        case 'autoSizeExpanded':
+          autoSizeAllNodes('expanded');
+          break;
+        case 'autoFitGroups':
+          autoFitGroupsAction();
+          break;
+        case 'resetSizeAll':
+          resetNodeSizesAction(false);
+          break;
+        case 'toggleAutoSizeLayout':
+          toggleAutoSizeOnLayout();
           break;
         case 'bypass':
           if (targetNode) healBypassNode(targetNode.id);
@@ -2161,7 +2326,14 @@ function bootstrap(): void {
   getRequiredEl('selBarDup').addEventListener('click', duplicateSelection);
   getRequiredEl('selBarGroup').addEventListener('click', groupSelection);
   getRequiredEl('selBarExtract').addEventListener('click', extractSubProgram);
+  document.getElementById('selBarAutoSize')?.addEventListener('click', () => autoSizeSelection('comfortable'));
+  document.querySelectorAll<HTMLButtonElement>('[data-bar-match]').forEach((b) => {
+    b.addEventListener('click', () =>
+      matchSelectionSizes(b.dataset.barMatch as 'width' | 'height' | 'both')
+    );
+  });
   getRequiredEl('selBarDel').addEventListener('click', deleteSelection);
+  document.getElementById('autoSizeAllBtn')?.addEventListener('click', () => autoSizeAllNodes('comfortable'));
   document.querySelectorAll<HTMLButtonElement>('[data-bar-align]').forEach((b) => {
     b.addEventListener('click', () => alignSelection(b.dataset.barAlign as AlignmentKind));
   });
@@ -2359,24 +2531,28 @@ function bootstrap(): void {
   layoutModeSelect?.addEventListener('change', () => {
     state.layoutMode = layoutModeSelect.value as LayoutMode;
     pushHistory(state);
-    applyLayoutMode(state.nodes, state.edges, state.layoutMode);
+    applyLayoutMode(state.nodes, state.edges, state.layoutMode, {
+      autoSizeNodes: state.autoSizeOnLayout
+    });
     syncActiveSubProgramBack(state);
     syncActiveModuleToSolution(state);
     renderNodes(state, callbacks);
     fitGraphToView(state, callbacks.renderEdges, callbacks);
     updateHistoryButtons();
-    showToast(`Applied ${state.layoutMode} auto-layout`);
+    showToast(`Applied ${state.layoutMode} auto-layout${state.autoSizeOnLayout ? ' + auto-size' : ''}`);
   });
 
   getRequiredEl('autoLayoutBtn').addEventListener('click', () => {
     pushHistory(state);
-    applyLayoutMode(state.nodes, state.edges, state.layoutMode);
+    applyLayoutMode(state.nodes, state.edges, state.layoutMode, {
+      autoSizeNodes: state.autoSizeOnLayout
+    });
     syncActiveSubProgramBack(state);
     syncActiveModuleToSolution(state);
     renderNodes(state, callbacks);
     fitGraphToView(state, callbacks.renderEdges, callbacks);
     updateHistoryButtons();
-    showToast(`Applied ${state.layoutMode} auto-layout`);
+    showToast(`Applied ${state.layoutMode} auto-layout${state.autoSizeOnLayout ? ' + auto-size' : ''}`);
   });
 
   // Solution Hub, File Save / Open, Local Folder Open & Lakefile Export

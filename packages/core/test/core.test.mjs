@@ -15,14 +15,18 @@ import {
   alignNodes,
   analyzeSolutionArchitecture,
   applyActionToState,
+  applyAutoSizeToNodes,
   applyLayoutMode,
+  applyPreviewViewportPreset,
   autoLayoutControlTemplateGraph,
   classifyMacroConnection,
   computeArchitectureLayout,
   computeCausalTrace,
   computeInitialStateMap,
+  computeIntrinsicAutoSize,
   computeNeighborhood,
   computeProjectClusterGraph,
+  computeSmartResizeRect,
   computeWcagContrastX10,
   controlTemplateToGraph,
   controlTemplateToSpecGraph,
@@ -43,6 +47,11 @@ import {
   distanceToPolyline,
   distanceToWirePath,
   distributeNodes,
+  getEffectiveNodeSize,
+  getNodeSizeConstraints,
+  matchNodeSizes,
+  resetNodeSizes,
+  setNodeSize,
   duplicateModuleInSolution,
   duplicateSelection,
   evaluateFullEnv,
@@ -1286,4 +1295,119 @@ test('Live canvas preview nodes (app_preview & template_preview) expose typed po
     assert.ok(p1 && Number.isFinite(p1.x) && Number.isFinite(p1.y), `app_preview layout valid in ${mode}`);
     assert.ok(p2 && Number.isFinite(p2.x) && Number.isFinite(p2.y), `template_preview layout valid in ${mode}`);
   }
+});
+
+test('Universal node sizing, preview presets, 8-handle smart resize, auto-size all, match-size & size-aware layout', () => {
+  const g = structuredClone(PRESETS.counter);
+  const appPrev = createDefaultNode('app_preview', 1, 800, 60);
+  const tplPrev = createDefaultNode('template_preview', 1, 800, 480);
+  g.nodes.push(appPrev, tplPrev);
+
+  // 1. Device viewport presets sync width/height/previewWidth/previewHeight/scale
+  const mob = applyPreviewViewportPreset(appPrev, 'mobile');
+  assert.equal(appPrev.previewWidth, 375);
+  assert.equal(appPrev.previewHeight, 520);
+  assert.equal(appPrev.width, 375);
+  assert.equal(mob.width, 375);
+  assert.equal(appPrev.viewportPreset, 'mobile');
+  assert.equal(appPrev.sizingMode, 'fixed');
+
+  const desk = applyPreviewViewportPreset(appPrev, 'desktop');
+  assert.equal(appPrev.previewWidth, 760);
+  assert.equal(appPrev.previewHeight, 500);
+  assert.equal(desk.width, 760);
+
+  // 2. Manual setNodeSize clamps and updates preview dimensions + standard nodes
+  setNodeSize(appPrev, { width: 520, height: 420, sizingMode: 'fixed' });
+  assert.equal(appPrev.width, 520);
+  assert.equal(appPrev.previewWidth, 520);
+  assert.equal(appPrev.previewHeight, 310);
+
+  const stNode = g.nodes.find((n) => n.kind === 'state');
+  const actNode = g.nodes.find((n) => n.kind === 'action');
+  setNodeSize(stNode, { width: 340, height: 180, sizingMode: 'fixed' });
+  assert.equal(getEffectiveNodeSize(stNode).width, 340);
+  assert.equal(getEffectiveNodeSize(stNode).height, 180);
+
+  // 3. Multi-select Match Width / Height / Size
+  const matched = matchNodeSizes(g.nodes, new Set([stNode.id, actNode.id]), 'both', 'max');
+  assert.equal(matched, 2);
+  assert.equal(getEffectiveNodeSize(actNode).width, 340);
+  assert.equal(getEffectiveNodeSize(actNode).height, 180);
+
+  // 4. 8-handle smart resize: NW corner, Aspect Ratio lock, Center anchor, Magnetic =W snap
+  const constraints = getNodeSizeConstraints(appPrev);
+  const nwRes = computeSmartResizeRect({
+    handle: 'nw',
+    origRect: { x: 200, y: 200, width: 400, height: 300 },
+    dx: -40,
+    dy: -30,
+    constraints,
+    keepAspectRatio: true
+  });
+  assert.equal(nwRes.x, 160);
+  assert.equal(nwRes.y, 170);
+  assert.equal(nwRes.width, 440);
+  assert.equal(nwRes.height, 330);
+
+  const centerRes = computeSmartResizeRect({
+    handle: 'e',
+    origRect: { x: 200, y: 200, width: 400, height: 300 },
+    dx: 25,
+    dy: 0,
+    constraints,
+    centerAnchor: true
+  });
+  assert.equal(centerRes.width, 450);
+  assert.equal(centerRes.x, 175); // shifted left by half the delta
+
+  const snapRes = computeSmartResizeRect({
+    handle: 'e',
+    origRect: { x: 100, y: 100, width: 300, height: 260 },
+    dx: 42, // brings width to 342 -> within 7px of neighbor width 340!
+    dy: 0,
+    constraints,
+    neighbors: [{ id: 'nb1', x: 500, y: 100, width: 340, height: 260 }]
+  });
+  assert.equal(snapRes.width, 340);
+  assert.equal(snapRes.matchedW, true);
+  assert.ok(snapRes.guides.some((gd) => gd.kind === 'match-size'));
+
+  // 5. Auto-Size All Nodes respects sizeLocked & updates unlocked nodes + size-aware layout
+  stNode.sizeLocked = true;
+  const lockedW = stNode.width;
+  const autoCount = applyAutoSizeToNodes(g.nodes, null, {
+    density: 'comfortable',
+    contentHints: new Map([[appPrev.id, { width: 460, height: 320 }]]),
+    resolveOverlaps: true
+  });
+  assert.ok(autoCount >= 5);
+  assert.equal(stNode.width, lockedW, 'Locked node must not be resized by Auto-Size All');
+  assert.equal(appPrev.sizingMode, 'auto');
+  assert.ok(computeIntrinsicAutoSize(actNode, { density: 'expanded' }).width >= computeIntrinsicAutoSize(actNode, { density: 'compact' }).width);
+
+  // 6. Size-aware layout keeps large app_preview non-overlapping
+  stNode.sizeLocked = false;
+  applyPreviewViewportPreset(appPrev, 'desktop'); // 760px wide
+  applyLayoutMode(g.nodes, g.edges, 'layered', { autoSizeNodes: false });
+  for (let i = 0; i < g.nodes.length; i++) {
+    const a = g.nodes[i];
+    if (a.kind === 'group' || a.kind === 'reroute') continue;
+    const sa = getEffectiveNodeSize(a);
+    for (let j = i + 1; j < g.nodes.length; j++) {
+      const b = g.nodes[j];
+      if (b.kind === 'group' || b.kind === 'reroute') continue;
+      const sb = getEffectiveNodeSize(b);
+      const ovX = Math.min(a.x + sa.width, b.x + sb.width) - Math.max(a.x, b.x);
+      const ovY = Math.min(a.y + sa.height, b.y + sb.height) - Math.max(a.y, b.y);
+      assert.equal(ovX > 0 && ovY > 0, false, `Layout must prevent overlap between ${a.name} and ${b.name}`);
+    }
+  }
+
+  // 7. Reset Sizes restores Hug mode cleanly
+  const resetCount = resetNodeSizes(g.nodes);
+  assert.ok(resetCount >= 5);
+  assert.equal(actNode.width, undefined);
+  assert.equal(actNode.sizingMode, 'hug');
+  assert.equal(appPrev.previewWidth, 320);
 });

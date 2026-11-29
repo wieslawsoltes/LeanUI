@@ -766,3 +766,79 @@ test('High-velocity macro MCP tools: guidelines, node catalog, search, DAG refs,
     assert.equal(gen.result.structuredContent.genui.kind, kind);
   }
 });
+
+test('MCP node sizing, preview viewport presets, auto-size all, match sizes & size-aware layout', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+  await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 401,
+    method: 'tools/call',
+    params: { name: 'load_preset', arguments: { preset: 'counter' } }
+  });
+
+  // Add an app_preview node and apply desktop viewport preset via update_node
+  const apRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 402,
+    method: 'tools/call',
+    params: { name: 'add_node', arguments: { kind: 'app_preview', name: 'LiveBoard', x: 100, y: 100 } }
+  });
+  const apId = apRes.result.structuredContent.node.id;
+
+  const presetRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 403,
+    method: 'tools/call',
+    params: { name: 'update_node', arguments: { nodeId: apId, props: { viewportPreset: 'desktop' } } }
+  });
+  assert.equal(presetRes.result.structuredContent.effectiveSize.width, 760);
+  assert.equal(presetRes.result.structuredContent.node.previewWidth, 760);
+  assert.equal(presetRes.result.structuredContent.node.previewHeight, 500);
+
+  // Auto-size all nodes via manage_subprogram_or_group
+  const autoRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 404,
+    method: 'tools/call',
+    params: { name: 'manage_subprogram_or_group', arguments: { action: 'auto_size_all', density: 'comfortable' } }
+  });
+  assert.ok(autoRes.result.structuredContent.updatedCount >= 3);
+
+  // Match width across two nodes
+  const graphRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 405,
+    method: 'tools/call',
+    params: { name: 'get_workspace_graph', arguments: {} }
+  });
+  const twoIds = graphRes.result.structuredContent.graph.nodes
+    .filter((n) => n.kind !== 'group' && n.kind !== 'reroute')
+    .slice(0, 2)
+    .map((n) => n.id);
+  const matchRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 406,
+    method: 'tools/call',
+    params: { name: 'manage_subprogram_or_group', arguments: { action: 'match_width', nodeIds: twoIds } }
+  });
+  assert.equal(matchRes.result.structuredContent.matchedCount, 2);
+
+  // Size-aware apply_layout with autoSizeNodes: true
+  const layRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 407,
+    method: 'tools/call',
+    params: { name: 'apply_layout', arguments: { mode: 'grouped', autoSizeNodes: true, density: 'compact' } }
+  });
+  assert.equal(layRes.result.structuredContent.autoSizeNodes, true);
+  assert.ok(layRes.result.structuredContent.positions.every((p) => p.width > 0 && p.height > 0));
+
+  // Reset all sizes back to Hug
+  const resetRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 408,
+    method: 'tools/call',
+    params: { name: 'manage_subprogram_or_group', arguments: { action: 'reset_sizes' } }
+  });
+  assert.ok(resetRes.result.structuredContent.resetCount >= 3);
+});

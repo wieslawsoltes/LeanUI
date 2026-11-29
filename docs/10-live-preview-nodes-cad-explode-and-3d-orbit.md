@@ -19,9 +19,13 @@ You no longer need to switch away from the graph canvas to see how your ViewMode
   - **`app_preview` (Live App View Preview)**: Renders an interactive mini application directly inside a resizable graph node. Clicking buttons, editing inputs, or toggling controls inside the node dispatches real actions, mutates live runtime state, updates the Timeline, and propagates cross-module `state_sync` / `event` links.
   - **`template_preview` (Control Template Preview)**: Renders any `control_template` (built-in or custom) inline on the canvas with live Light/Dark surface styling, resource token resolution, and state/slot simulation.
 
-### Cross-Module Previews & Typed Ports
+### Cross-Module Previews, Responsive Resizing & Viewport Presets
 - Set **`targetModuleId`** in the Property Inspector to preview any other module in your Solution (including cross-module `module_ref` resolution).
-- Wire **`state_in`**, **`style_in`**, or **`template_in`** ports directly into a preview node to visually anchor live previews beside the ViewModel or Design tokens that drive them.
+- Wire **`source`**, **`state`**, **`style`**, or **`template`** ports directly into a preview node to visually anchor live previews beside the ViewModel or Design tokens that drive them.
+- **8-Handle Direct Resizing (up to `1400 × 1000` for `app_preview`, `960 × 760` for `template_preview`)**: Drag any edge or corner handle right on the canvas to expand or shrink a live preview node with 60fps responsive reflow, magnetic smart guides, `Shift` aspect-ratio lock, `Alt` center-anchored scaling, and live `W × H` readout.
+- **One-Click Device Viewport Presets**: Click **`Mob` (`375×520`)**, **`Tab` (`560×440`)**, **`Desk` (`760×500`)**, or **`Wide` (`960×580`)** directly inside the preview node header (or **`Cmp`–`Wide`** in the Inspector) to test responsive layouts inline on the graph canvas.
+- **Resize Behavior (`Reflow` vs `Scale`)**: Toggle **`Reflow`** (reflows responsive CSS grids/columns inside the new width) vs **`Scale`** (scales the rendered UI proportionally like a live zoomed frame) directly in the preview node bar or Inspector.
+- **Content-Aware Auto-Fit (`⊡ Fit`)**: Click **`⊡ Fit`** in the preview header or **double-click any resize handle** to measure the actual rendered UI DOM and snap the preview card tightly around its live content.
 - Toggle **Compact** / **Normal** / **Touch** density from the topbar to keep inline preview cards crisp at any zoom level.
 
 ---

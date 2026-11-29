@@ -254,6 +254,12 @@ export interface LogicGraph {
   edges: LogicGraphEdge[];
 }
 
+export type NodeSizingMode = 'hug' | 'auto' | 'fixed';
+export type AutoSizeDensity = 'compact' | 'comfortable' | 'expanded';
+export type PreviewViewportPreset = 'custom' | 'compact' | 'mobile' | 'tablet' | 'desktop' | 'wide';
+export type PreviewResizeFitMode = 'reflow' | 'scale';
+export type ResizeHandleDir = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+
 export interface BaseNode {
   id: string;
   category: NodeCategory;
@@ -261,6 +267,20 @@ export interface BaseNode {
   name: string;
   x: number;
   y: number;
+  /** Optional explicit width in world pixels (when resized or auto-sized). */
+  width?: number;
+  /** Optional explicit height in world pixels (when resized or auto-sized). */
+  height?: number;
+  /** Sizing strategy: 'hug' wraps tightly, 'auto' fits content smartly, 'fixed' honors manual W/H. */
+  sizingMode?: NodeSizingMode;
+  minWidth?: number;
+  maxWidth?: number;
+  minHeight?: number;
+  maxHeight?: number;
+  /** Keep width:height ratio locked during resize (Shift temporarily toggles mid-drag). */
+  aspectRatioLocked?: boolean;
+  /** Prevent accidental resizing on canvas until unlocked. */
+  sizeLocked?: boolean;
 }
 
 /* ViewModel Layer Nodes */
@@ -765,6 +785,10 @@ export interface AppPreviewNode extends BaseNode {
   previewScale: number;
   interactive: boolean;
   showChrome?: boolean;
+  /** Responsive device viewport preset ('custom' | 'compact' | 'mobile' | 'tablet' | 'desktop' | 'wide'). */
+  viewportPreset?: PreviewViewportPreset;
+  /** How resizing affects live UI: 'reflow' (responsive container) or 'scale' (proportional zoom). */
+  resizeFitMode?: PreviewResizeFitMode;
 }
 
 export interface TemplatePreviewNode extends BaseNode {
@@ -778,6 +802,7 @@ export interface TemplatePreviewNode extends BaseNode {
   previewHeight: number;
   showSlotSample: boolean;
   propOverrides?: Record<string, string>;
+  viewportPreset?: PreviewViewportPreset;
 }
 
 /* View Layer Nodes */

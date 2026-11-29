@@ -11,6 +11,7 @@ import {
   specGraphToControlTemplate,
   type AlignmentKind,
   type AutoConnectSuggestion,
+  type AutoSizeDensity,
   type Diagnostic,
   type GraphClipboard,
   type GraphEdge,
@@ -201,6 +202,7 @@ export interface StudioState {
   showMinimap: boolean;
   minimapMinimized: boolean;
   layoutMode: LayoutMode;
+  autoSizeOnLayout: boolean;
   wireRoutingMode: WireRoutingMode;
   wiringTraceEnabled: boolean;
   previewLocale: string;
@@ -255,6 +257,12 @@ export interface StudioCallbacks {
   extractSubProgram: () => void;
   alignSelection: (alignment: AlignmentKind) => void;
   distributeSelection: (axis: 'horizontal' | 'vertical') => void;
+  autoSizeAllNodes: (density?: AutoSizeDensity) => void;
+  autoSizeSelection: (density?: AutoSizeDensity) => void;
+  resetNodeSizes: (selectedOnly?: boolean) => void;
+  matchSelectionSizes: (axis: 'width' | 'height' | 'both') => void;
+  autoFitGroups: () => void;
+  toggleAutoSizeOnLayout: () => void;
   openLogicEditor: (nodeId: string) => void;
   openTemplateEditor: (nodeId: string) => void;
   enterTemplateEditMode: (template: TemplateDefinition, isBuiltIn: boolean) => void;
@@ -356,6 +364,8 @@ export function createStudioState(): StudioState {
     minimapMinimized:
       typeof localStorage !== 'undefined' && localStorage.getItem('leanui-minimap-minimized') === '1',
     layoutMode: 'layered',
+    autoSizeOnLayout:
+      typeof localStorage !== 'undefined' && localStorage.getItem('leanui-autosize-on-layout') === '1',
     wireRoutingMode: 'bezier',
     wiringTraceEnabled: true,
     previewLocale: 'en',

@@ -1,8 +1,9 @@
-import type { GraphEdge, GraphNode, GroupNode, LayoutMode } from '../types.js';
-import { NODE_CARD_HEIGHT, NODE_CARD_WIDTH, createGroupForSelection, getNodesInsideGroup } from './operations.js';
+import type { AutoSizeDensity, GraphEdge, GraphNode, GroupNode, LayoutMode } from '../types.js';
+import { createGroupForSelection, getNodesInsideGroup } from './operations.js';
 import { CONTAINER_VIEW_KINDS, getNodesByKind, getRootViews, getViewChildren } from './queries.js';
+import { applyAutoSizeToNodes, getEffectiveNodeSize } from './sizing.js';
 
-/** Resize every Group frame cleanly to wrap all nodes currently inside it. */
+/** Resize every Group frame cleanly to wrap all nodes currently inside it using exact node sizes. */
 export function autoFitGroupFrames(nodes: GraphNode[]): void {
   const groups = nodes.filter((n): n is GroupNode => n.kind === 'group');
   for (const grp of groups) {
@@ -13,12 +14,11 @@ export function autoFitGroupFrames(nodes: GraphNode[]): void {
     let maxX = -Infinity;
     let maxY = -Infinity;
     for (const n of inside) {
-      const w = n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
-      const h = n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
+      const sz = getEffectiveNodeSize(n);
       minX = Math.min(minX, n.x);
       minY = Math.min(minY, n.y);
-      maxX = Math.max(maxX, n.x + w);
-      maxY = Math.max(maxY, n.y + h);
+      maxX = Math.max(maxX, n.x + sz.width);
+      maxY = Math.max(maxY, n.y + sz.height);
     }
     grp.x = Math.round(minX - 32);
     grp.y = Math.round(minY - 48);
@@ -128,14 +128,22 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
     }
   }
 
-  const colSpacing = 324;
-  const rowSpacing = 176;
-  sortedRanks.forEach((r, colIdx) => {
+  // Size-aware column & row placement so resized nodes & large app previews never overlap
+  const colGap = 96;
+  const rowGap = 44;
+  let cursorX = 40;
+  sortedRanks.forEach((r) => {
     const col = layers.get(r)!;
-    col.forEach((n, rowIdx) => {
-      n.x = 40 + colIdx * colSpacing;
-      n.y = 48 + rowIdx * rowSpacing;
+    let maxColW = 222;
+    let cursorY = 48;
+    col.forEach((n) => {
+      const sz = getEffectiveNodeSize(n);
+      n.x = Math.round(cursorX);
+      n.y = Math.round(cursorY);
+      if (sz.width > maxColW) maxColW = sz.width;
+      cursorY += sz.height + rowGap;
     });
+    cursorX += maxColW + colGap;
   });
 }
 
@@ -192,16 +200,23 @@ function layoutHierarchicalSwimlanes(nodes: GraphNode[]): void {
 
   let colX = 40;
   cols.forEach((col) => {
-    let y = 50;
     const perCol = Math.max(6, Math.ceil(Math.sqrt(col.length * 2.2)));
-    col.forEach((n, idx) => {
-      const subCol = Math.floor(idx / perCol);
-      const subRow = idx % perCol;
-      n.x = colX + subCol * 296;
-      n.y = y + subRow * 172;
-    });
-    const subColsUsed = Math.max(1, Math.ceil(col.length / perCol));
-    colX += subColsUsed * 316 + 32;
+    const subColsCount = Math.max(1, Math.ceil(col.length / perCol));
+    let subCursorX = colX;
+    for (let sc = 0; sc < subColsCount; sc++) {
+      const slice = col.slice(sc * perCol, (sc + 1) * perCol);
+      let cursorY = 50;
+      let maxW = 222;
+      slice.forEach((n) => {
+        const sz = getEffectiveNodeSize(n);
+        n.x = Math.round(subCursorX);
+        n.y = Math.round(cursorY);
+        if (sz.width > maxW) maxW = sz.width;
+        cursorY += sz.height + 42;
+      });
+      subCursorX += maxW + 76;
+    }
+    colX = subCursorX + 24;
   });
 }
 
@@ -215,11 +230,12 @@ function layoutViewTree(nodes: GraphNode[], edges: GraphEdge[]): void {
   const placeSubtree = (node: GraphNode, depth: number): number => {
     if (placed.has(node.id)) return node.y;
     placed.add(node.id);
+    const sz = getEffectiveNodeSize(node);
     const children = getViewChildren(graph, node.id);
-    node.x = 640 + depth * 285;
+    node.x = 640 + depth * 300;
     if (!children.length) {
       node.y = nextLeafY;
-      nextLeafY += 155;
+      nextLeafY += sz.height + 42;
       return node.y;
     }
     const childYs = children.map((ch) => placeSubtree(ch, depth + 1));
@@ -242,26 +258,58 @@ function layoutViewTree(nodes: GraphNode[], edges: GraphEdge[]): void {
   const col0Set = new Set(col0.map((n) => n.id));
   const col1 = leftNodes.filter((n) => !col0Set.has(n.id));
 
-  col0.forEach((n, i) => {
+  let y0 = 50;
+  let maxW0 = 222;
+  col0.forEach((n) => {
+    const sz = getEffectiveNodeSize(n);
     n.x = 40;
-    n.y = 50 + i * 152;
+    n.y = Math.round(y0);
+    if (sz.width > maxW0) maxW0 = sz.width;
+    y0 += sz.height + 38;
   });
-  col1.forEach((n, i) => {
-    n.x = 335;
-    n.y = 50 + i * 152;
+  let y1 = 50;
+  const col1X = Math.round(40 + maxW0 + 76);
+  col1.forEach((n) => {
+    const sz = getEffectiveNodeSize(n);
+    n.x = col1X;
+    n.y = Math.round(y1);
+    y1 += sz.height + 38;
   });
 }
 
-/** 4. Compact Collision-Free Clustered Grid (ideal for 100–500 node graphs) */
+/** 4. Compact Collision-Free Clustered Grid (size-aware for heterogeneous cards & live previews) */
 function layoutCompactGrid(nodes: GraphNode[]): void {
   const active = nodes.filter((n) => n.kind !== 'group');
   if (!active.length) return;
   const cols = Math.max(3, Math.ceil(Math.sqrt(active.length * 1.25)));
+  const rows = Math.ceil(active.length / cols);
+  const colWidths = Array.from({ length: cols }, () => 222);
+  const rowHeights = Array.from({ length: rows }, () => 112);
+
   active.forEach((n, idx) => {
     const col = idx % cols;
     const row = Math.floor(idx / cols);
-    n.x = 40 + col * 270;
-    n.y = 50 + row * 155;
+    const sz = getEffectiveNodeSize(n);
+    if (sz.width > colWidths[col]) colWidths[col] = sz.width;
+    if (sz.height > rowHeights[row]) rowHeights[row] = sz.height;
+  });
+
+  const colXs: number[] = [];
+  let cx = 40;
+  for (let c = 0; c < cols; c++) {
+    colXs.push(cx);
+    cx += colWidths[c] + 52;
+  }
+  const rowYs: number[] = [];
+  let cy = 50;
+  for (let r = 0; r < rows; r++) {
+    rowYs.push(cy);
+    cy += rowHeights[r] + 40;
+  }
+
+  active.forEach((n, idx) => {
+    n.x = Math.round(colXs[idx % cols]);
+    n.y = Math.round(rowYs[Math.floor(idx / cols)]);
   });
 }
 
@@ -323,6 +371,12 @@ function layoutAutoGroupedSwimlanes(nodes: GraphNode[]): void {
       name: 'Verified View Hierarchy',
       color: '#06b6d4',
       members: nodes.filter((n) => n.category === 'view')
+    },
+    {
+      id: 'grp_auto_previews',
+      name: 'Live Canvas Previews',
+      color: '#0ea5e9',
+      members: nodes.filter((n) => n.kind === 'app_preview' || n.kind === 'template_preview')
     }
   ];
 
@@ -331,7 +385,7 @@ function layoutAutoGroupedSwimlanes(nodes: GraphNode[]): void {
   for (const b of buckets) {
     if (!b.members.length) continue;
     const minX = Math.min(...b.members.map((m) => m.x));
-    const maxX = Math.max(...b.members.map((m) => m.x + NODE_CARD_WIDTH));
+    const maxX = Math.max(...b.members.map((m) => m.x + getEffectiveNodeSize(m).width));
     const shiftX = cursorX + 28 - minX;
     b.members.forEach((m) => {
       m.x = Math.round(m.x + shiftX);
@@ -352,7 +406,16 @@ function layoutAutoGroupedSwimlanes(nodes: GraphNode[]): void {
   }
 }
 
-export function applyLayoutMode(nodes: GraphNode[], edges: GraphEdge[], mode: LayoutMode = 'layered'): void {
+export function applyLayoutMode(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+  mode: LayoutMode = 'layered',
+  opts: { autoSizeNodes?: boolean; density?: AutoSizeDensity } = {}
+): void {
+  if (opts.autoSizeNodes) {
+    applyAutoSizeToNodes(nodes, null, { density: opts.density ?? 'comfortable', resolveOverlaps: false });
+  }
+
   if (mode === 'grouped') {
     layoutAutoGroupedSwimlanes(nodes);
     return;
@@ -379,7 +442,7 @@ export function applyLayoutMode(nodes: GraphNode[], edges: GraphEdge[], mode: La
       break;
   }
 
-  // Re-wrap each Group around its original member nodes
+  // Re-wrap each Group around its original member nodes using exact effective sizes
   for (const grp of groups) {
     const members = groupMembers.get(grp.id) ?? [];
     if (!members.length) continue;
@@ -388,12 +451,11 @@ export function applyLayoutMode(nodes: GraphNode[], edges: GraphEdge[], mode: La
     let maxX = -Infinity;
     let maxY = -Infinity;
     for (const n of members) {
-      const w = n.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
-      const h = n.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
+      const sz = getEffectiveNodeSize(n);
       minX = Math.min(minX, n.x);
       minY = Math.min(minY, n.y);
-      maxX = Math.max(maxX, n.x + w);
-      maxY = Math.max(maxY, n.y + h);
+      maxX = Math.max(maxX, n.x + sz.width);
+      maxY = Math.max(maxY, n.y + sz.height);
     }
     grp.x = Math.round(minX - 32);
     grp.y = Math.round(minY - 48);
