@@ -1,12 +1,15 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { leanVerifierVitePlugin } from '@leanui/lean-server';
 import { LeanUIMcpServer, leanMcpVitePlugin } from '@leanui/mcp-server';
 import { leanAgentAcpVitePlugin } from '@leanui/agent-harness';
 
-const leanProjectDir = resolve(import.meta.dirname, '../../lean');
+const repoRoot = resolve(import.meta.dirname, '../..');
+const leanProjectDir = resolve(repoRoot, 'lean');
 const publicDir = resolve(import.meta.dirname, 'public');
+const devDocsDir = resolve(import.meta.dirname, '.vite/docs-site');
 const sharedMcpServer = new LeanUIMcpServer({ leanProjectDir });
 
 const coiHeaders = {
@@ -48,9 +51,71 @@ function leanWasmMissingFileGuard() {
   };
 }
 
+function leanDocsDevPlugin() {
+  let built = false;
+  const ensureBuilt = () => {
+    if (built && existsSync(join(devDocsDir, 'index.html'))) return;
+    try {
+      execFileSync(process.execPath, [join(repoRoot, 'scripts/build-docs.mjs'), devDocsDir], {
+        stdio: 'ignore'
+      });
+      built = true;
+    } catch {
+      // ignore if script unavailable
+    }
+  };
+
+  const middleware = (
+    req: { url?: string },
+    res: { statusCode: number; setHeader: (k: string, v: string) => void; end: (body?: string | Buffer) => void },
+    next: () => void
+  ) => {
+    const pathname = (req.url || '').split('?')[0];
+    if (pathname === '/docs') {
+      res.statusCode = 302;
+      res.setHeader('Location', '/docs/');
+      res.end();
+      return;
+    }
+    if (!pathname.startsWith('/docs/')) {
+      next();
+      return;
+    }
+    ensureBuilt();
+    const rel = pathname === '/docs/' ? 'index.html' : pathname.slice('/docs/'.length);
+    const safeRel = rel.replace(/\.\./g, '');
+    const target = join(devDocsDir, safeRel);
+    if (!existsSync(target)) {
+      next();
+      return;
+    }
+    const ext = target.split('.').pop()?.toLowerCase();
+    const ct =
+      ext === 'html'
+        ? 'text/html; charset=utf-8'
+        : ext === 'css'
+          ? 'text/css; charset=utf-8'
+          : ext === 'json'
+            ? 'application/json; charset=utf-8'
+            : 'application/octet-stream';
+    res.statusCode = 200;
+    res.setHeader('Content-Type', ct);
+    res.end(readFileSync(target));
+  };
+
+  return {
+    name: 'leanui-docs-dev',
+    configureServer(server: { middlewares: { use: (fn: typeof middleware) => void } }) {
+      ensureBuilt();
+      server.middlewares.use(middleware);
+    }
+  };
+}
+
 export default defineConfig({
   base: './',
   plugins: [
+    leanDocsDevPlugin(),
     leanWasmMissingFileGuard(),
     leanVerifierVitePlugin({ leanProjectDir }),
     leanMcpVitePlugin({ leanProjectDir, serverInstance: sharedMcpServer }),

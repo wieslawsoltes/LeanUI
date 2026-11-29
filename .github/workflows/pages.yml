@@ -76,6 +76,9 @@ jobs:
       - name: Build LeanUI Studio static bundle
         run: npm run build --workspace=@leanui/studio
 
+      - name: Build LeanUI Documentation Portal into Pages artifact
+        run: npm run build:docs
+
       - name: Copy generated standalone examples & .nojekyll into Pages artifact
         run: |
           mkdir -p apps/studio/dist/examples

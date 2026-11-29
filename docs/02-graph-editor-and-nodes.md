@@ -1,10 +1,10 @@
-# 02 · Graph Editor & All 67 Node Kinds
+# 02 · Graph Editor & All 69 Node Kinds
 
-The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a minimizable 2D minimap, multi-selection operations, visual logic & Lean 4 tactic proof editors, groups, nested sub-programs, and unified full-parity visual editing scopes for both **Control Templates (`❖`)** and **Built-In Verified / Custom Component Templates**.
+The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a minimizable 2D minimap, multi-selection operations, inline **Live App View & Control Template Preview Nodes (`app_preview`, `template_preview`)**, visual logic & Lean 4 tactic proof editors, groups, nested sub-programs, and unified full-parity visual editing scopes for both **Control Templates (`❖`)** and **Built-In Verified / Custom Component Templates**.
 
 ---
 
-## Complete Catalog of 67 Node Kinds
+## Complete Catalog of 69 Node Kinds
 
 ### 1. Full Lean 4 Proof Language Layer — 4 Kinds
 
@@ -47,10 +47,12 @@ The **Graph Editor (`◈ Graph`)** is a high-performance visual specification ca
 | `control_template` | Design | Avalonia/WPF-style reusable control blueprint defining typed `props[]` (`{tpl:propName}`), visual `parts[]` (`border`, `stack`, `row`, `text`, `badge`, `icon`, `progress`, `button`, `divider`, **`content_presenter`**), `{res:token}` resource bindings, and `stateTriggers[]` (`:hover`, `:active`, `:disabled`, `:checked`). Verified by `TPL001`–`TPL003` and Lean 4 `control_templates_valid`. | In: `res` · Out: `template` |
 | `templated_control` | View | Instantiates a wired `control_template` with `propValues`, optional `res` dictionary override, `data` & `disabled` bindings, `onClick` action/FSM dispatch, and child View projection into the template's `ContentPresenter` slot. Verified by `TPL004`. | In: `parent`, `template`, `res`, `style`, `data`, `disabled` · Out: `children`, `onClick` |
 
-### 5. Large-Scale Routing & Cross-Module Composition — 5 Kinds
+### 5. Large-Scale Routing, Cross-Module Composition & Live Canvas Previews — 7 Kinds
 
 | Kind | Category | Purpose | Key Ports |
 | :--- | :--- | :--- | :--- |
+| `app_preview` | Preview | Embeds a **live interactive App View preview** directly on the 2D graph canvas (supports active module or cross-module `targetModuleId` with `module_ref` resolution, live action dispatch, and synchronized runtime state). See [Chapter 10](./10-live-preview-nodes-cad-explode-and-3d-orbit.md). | In: `state_in`, `style_in` |
+| `template_preview` | Preview | Embeds a **live interactive Control Template preview** directly on the 2D graph canvas for any built-in or custom `control_template`, with Light/Dark and Resource Dictionary token preview. See [Chapter 10](./10-live-preview-nodes-cad-explode-and-3d-orbit.md). | In: `template_in`, `style_in` |
 | `module_ref` | Scale | Typed cross-module import referencing an exported State/Computed/Predicate from another module in the Solution. | Out: `val` |
 | `group` | Organization | Resizable, collapsible visual frame grouping related nodes; dragging the header moves all enclosed nodes together. | — |
 | `reroute` | Routing | Compact waypoint dot spliced onto any wire (`Shift+Click` on wire) to keep dense graphs cleanly routed. | In: `in` · Out: `out` |

@@ -70,9 +70,9 @@ MyEnterpriseSolution
 
 ---
 
-## 6. High-Velocity Agent & GenUI Workflow
+## 6. High-Velocity Agent, 16-Widget GenUI & ACP v2 Workflow
 
-When working with LeanUI's built-in agent, API providers (Gemini, OpenAI/Codex, Claude), local subscription CLIs (`codex`, `claude`, `gemini`), or ACP v1:
+When working with LeanUI's built-in agent, API providers (Gemini, OpenAI/Codex, Claude), local subscription CLIs (`codex`, `claude`, `gemini`), or **ACP Latest (v2)** (Local STDIO or Remote HTTP+SSE):
 
 | Task | Fast Macro MCP Tool | Why It's Faster |
 | :--- | :--- | :--- |

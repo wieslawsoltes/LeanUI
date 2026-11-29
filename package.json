@@ -8,7 +8,8 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=@leanui/core && npm run build --workspace=@leanui/verifier && npm run build --workspace=@leanui/codegen && npm run build --workspace=@leanui/lean-wasm && npm run build --workspace=@leanui/lean-server && npm run build --workspace=@leanui/mcp-server && npm run build --workspace=@leanui/agent-harness && npm run build --workspace=@leanui/cli && npm run build --workspace=@leanui/studio",
+    "build": "npm run build --workspace=@leanui/core && npm run build --workspace=@leanui/verifier && npm run build --workspace=@leanui/codegen && npm run build --workspace=@leanui/lean-wasm && npm run build --workspace=@leanui/lean-server && npm run build --workspace=@leanui/mcp-server && npm run build --workspace=@leanui/agent-harness && npm run build --workspace=@leanui/cli && npm run build --workspace=@leanui/studio && npm run build:docs",
+    "build:docs": "node scripts/build-docs.mjs apps/studio/dist/docs",
     "test": "npm run test --workspace=@leanui/core && npm run test --workspace=@leanui/verifier && npm run test --workspace=@leanui/codegen && npm run test --workspace=@leanui/lean-server && npm run test --workspace=@leanui/mcp-server && npm run test --workspace=@leanui/agent-harness && npm run test --workspace=@leanui/cli",
     "typecheck": "npm run typecheck --workspace=@leanui/core && npm run typecheck --workspace=@leanui/verifier && npm run typecheck --workspace=@leanui/codegen && npm run typecheck --workspace=@leanui/lean-wasm && npm run typecheck --workspace=@leanui/lean-server && npm run typecheck --workspace=@leanui/mcp-server && npm run typecheck --workspace=@leanui/agent-harness && npm run typecheck --workspace=@leanui/cli && npm run typecheck --workspace=@leanui/studio",
     "dev": "npm run dev --workspace=@leanui/studio",

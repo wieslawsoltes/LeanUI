@@ -1,9 +1,10 @@
-# 07 · Code Generation, CLI, Full-IDE MCP (41 Tools), Agent Harness & ACP v1
+# 07 · Code Generation, CLI, Full-IDE MCP (54 Tools), GenUI (16 Widgets) & ACP v2
 
 LeanUI compiles every verified graph & multi-project Solution specification to deterministic targets and exposes the **entire IDE** over:
 1. **Command-Line Interface (`@leanui/cli`)**
-2. **Full-IDE Model Context Protocol Server (`@leanui/mcp-server`)** — **41 MCP tools**, 6 resources, 4 URI templates, 4 prompts
-3. **Agentic Coding Harness & Official ACP v1 Protocol (`@leanui/agent-harness`)** — Token/API-key LLMs (**Gemini**, **OpenAI / Codex**, **Claude**), Subscription Coding CLIs (**Claude Code**, **Codex CLI**, **Gemini CLI**), and **Local (STDIO) & Remote (HTTP + Bearer) ACP v1** server & client!
+2. **Full-IDE Model Context Protocol Server (`@leanui/mcp-server`)** — **54 MCP tools** (41 core IDE tools + 13 high-velocity macro & GenUI tools), **7 resources**, **4 URI templates**, **6 guided prompts**
+3. **Full 16-Widget Reusable GenUI System** — renders rich, interactive previews, solution maps, proof matrices, WCAG palettes, FSM simulators, data explorers, trace debuggers, and live generated apps directly inline in Studio Agent chat
+4. **Agentic Coding Harness & Official ACP Latest (v2) Protocol (`@leanui/agent-harness`)** — Token/API-key LLMs (**Gemini**, **OpenAI / Codex**, **Claude**), Subscription Coding CLIs (**Claude Code**, **Codex CLI**, **Gemini CLI**), and **Local (STDIO) & Remote (HTTP + Bearer + SSE) ACP v2** server & client!
 
 ---
 
@@ -56,9 +57,9 @@ npm run codegen:lean
 
 ---
 
-## 3. Full-IDE MCP Server (`@leanui/mcp-server` — 41 Tools)
+## 3. Full-IDE MCP Server (`@leanui/mcp-server` — 54 Tools)
 
-LeanUI ships a full **MCP (`2025-03-26`) server** with **full IDE parity** enabling external and embedded AI coding agents to create, structure, edit, batch-wire, style, template, debug, formally prove in real Lean 4, and build every part of a multi-project Solution.
+LeanUI ships a full **MCP (`2025-03-26`) server** with **full IDE parity** enabling external and embedded AI coding agents to create, structure, edit, batch-wire, style, template, debug, formally prove in real Lean 4, render interactive GenUI cards, and build every part of a multi-project Solution.
 
 ### Transports
 
@@ -88,7 +89,7 @@ LeanUI ships a full **MCP (`2025-03-26`) server** with **full IDE parity** enabl
 }
 ```
 
-### All 41 MCP Tools
+### All 54 MCP Tools (41 Core IDE + 13 High-Velocity Macro & GenUI)
 
 | Category | Tool Name | Description |
 | :--- | :--- | :--- |
@@ -133,26 +134,65 @@ LeanUI ships a full **MCP (`2025-03-26`) server** with **full IDE parity** enabl
 | | `manage_lean_proof_nodes` | Author full Lean 4 proof language nodes (`lean_type`, `lean_def`, `lean_theorem`, `lean_tactic`) with custom imports & optional real Lean 4 check. |
 | | `check_wcag_contrast` | Compute exact WCAG contrast ratio (`x10`) and AA/AAA pass status for any foreground/background hex pair. |
 | **Code Generation** | `generate_code` | Generate `lean`, `lean_standalone`, `html`, or `tsx` targets from the active workspace graph. |
+| **High-Velocity Macro & GenUI Tools (13)** | `get_architecture_guidelines` | Return structured LeanUI architectural rules, canonical folder layouts, anti-patterns, and recommended tools by topic. |
+| | `describe_node_kinds` | Inspect exact typed input/output port schemas and defaults for any of the **69 node kinds** before wiring. |
+| | `search_solution` | Cross-project search across all modules, nodes, diagnostics, templates, and workflow links. |
+| | `manage_project_references` | Manage acyclic project dependency DAG references (`add`, `remove`, `validate`) across multi-project Solutions. |
+| | `organize_solution` | Auto-organize modules into canonical folders, prune empty folders, validate reference DAGs, and clean broken links. |
+| | `build_viewmodel` | Atomically scaffold states, collections, computeds, predicates, actions, FSMs, and invariants wired and laid out in one call. |
+| | `build_view_ui` | Atomically construct a full nested View hierarchy bound to ViewModel outputs & action triggers with auto-layout. |
+| | `build_proof_suite` | Author `lean_type`, `lean_def`, `lean_theorem`, `lean_tactic`, and `proof_rule` suites with optional real Lean 4 verification. |
+| | `manage_data_nodes` | Create, configure, and wire `datasource` (all 9 providers) & `data_query` pipelines in one call. |
+| | `manage_state_machine` | Create/update `state_machine` FSM states, guarded transitions, and terminal states. |
+| | `manage_module_contracts` | Wire cross-module `module_ref` nodes and typed `WorkflowLink` contracts (`state_sync`, `navigate`, `event`, `dependency`). |
+| | `auto_fix_diagnostics` | Automatically repair common verification issues (WCAG contrast, missing accessible labels, broken links/edges). |
+| | `render_genui_card` | Emit any of the **16 interactive GenUI widgets** directly into Studio Agent chat. |
 
-### MCP Resources (6), URI Templates (4) & Prompts (4)
+### MCP Resources (7), URI Templates (4) & Guided Prompts (6)
 
-- **6 Static Resources**:
+- **7 Static Resources**:
+  - `leanui://guidelines` — LeanUI Architecture, Graph & Agentic Engineering Guidelines
   - `leanui://presets` — LeanUI Verified Presets Catalog (all 13 presets)
-  - `leanui://node-kinds` — All 67 Node Kinds & Typed Port Schemas
+  - `leanui://node-kinds` — All 69 Node Kinds & Typed Port Schemas
   - `leanui://workspace/active` — Active LeanUI Workspace Graph JSON
   - `leanui://workspace/lean` — Active Workspace Lean 4 Formal Spec
   - `leanui://solution/active` — Complete Active `LeanUISolution` JSON
   - `leanui://solution/architecture` — Live Macro App Flow Architecture & Reachability Analysis
 - **4 Resource URI Templates**:
   - `leanui://preset/{key}`, `leanui://preset/{key}/lean`, `leanui://preset/{key}/html`, `leanui://preset/{key}/tsx`
-- **4 Guided Prompts**:
-  - `design_verified_ui`, `prove_view_constraints`, `refactor_large_graph`, `build_full_solution_app`
+- **6 Guided Prompts**:
+  - `design_verified_ui`, `prove_view_constraints`, `refactor_large_graph`, `build_full_solution_app`, `organize_and_audit_solution`, `build_mvvm_feature`
 
 ---
 
-## 4. Agentic Coding Harness & ACP v1 Protocol (`@leanui/agent-harness`)
+## 4. Full 16-Widget Reusable GenUI System
 
-`@leanui/agent-harness` delivers a state-of-the-art coding agent harness and full **Agent Client Protocol (ACP v1)** server & client support across **all 9 provider modes**:
+LeanUI's Agent Chat renders **16 rich, interactive GenUI widget kinds** (`render_genui_card` + automatic harness emissions), reusing Studio's live module renderer, proof visualizer, WCAG contrast calculator, FSM engine, and code highlighters:
+
+| Widget Kind | Interactive Capabilities |
+| :--- | :--- |
+| `live_preview` | Live interactive module UI rendered inline with real action dispatch & state sync back to Studio. |
+| `solution_map` | Clickable multi-project tree with module counts, error badges, workflow edges, and 1-click tab opening. |
+| `kpi_dashboard` | Metric KPI tiles (`ok` / `warn` / `err` / `neutral`) for verification, coverage, and architecture health. |
+| `proof_matrix` | Theorem & invariant status table with 1-click jump to node or Lean 4 proof check. |
+| `wcag_palette` | Interactive color swatch cards displaying live WCAG AA/AAA contrast ratios and pass/fail badges. |
+| `action_checklist` | Clickable follow-up prompt chips and direct Studio actions (`prove`, `layout`, `explode`, `orbit3d`). |
+| `diff_summary` | Structural graph diff + proof regression summary with direct link to Visual Graph Diff dialog. |
+| `interactive_form` | Structured agent form (`text`, `select`, `boolean`, `number`, `color`, `slider`, `chips`) submitting directly back to the agent. |
+| `guidelines_browser` | Searchable interactive browser for LeanUI architectural guidelines, rules, and anti-patterns. |
+| `viewmodel_workbench` | Live ViewModel state inspector, computed evaluator, and interactive action trigger buttons inline in chat. |
+| `fsm_simulator` | Interactive finite state machine transition stepper highlighting active/terminal states and guard status. |
+| `control_template_showcase` | Live rendered `control_template` gallery with Light/Dark preview and slot inspection. |
+| `data_explorer` | Interactive table & query inspector for `datasource` and `data_query` records. |
+| `code_inspector` | Tabbed syntax-highlighted Lean 4 / Standalone HTML / React TSX viewer with copy & download buttons. |
+| `trace_debugger` | Inline runtime execution trace scrubber with per-step state diffs and invariant indicators. |
+| `genui_spec_app` | Full self-contained live SpecGraph mini-app synthesized on the fly with 1-click **Import into Solution**. |
+
+---
+
+## 5. Agentic Coding Harness & ACP Latest (v2) Protocol (`@leanui/agent-harness`)
+
+`@leanui/agent-harness` delivers a state-of-the-art coding agent harness and full **Agent Client Protocol (ACP v2 Latest, backward-compatible with v1)** server & client support across **all 9 provider modes**:
 
 ### Supported Coding Agent Providers
 
@@ -179,20 +219,23 @@ LeanUI ships a full **MCP (`2025-03-26`) server** with **full IDE parity** enabl
   - Wires reasoning effort directly to each provider: Gemini `thinkingConfig.thinkingBudget`, OpenAI/Codex `reasoning_effort`, Claude Extended `thinking.budget_tokens`, Codex CLI `model_reasoning_effort`, and ACP `session/set_config_option("reasoning_effort", ...)`.
 - **All 7 Agent Modes (`session/set_mode`)**: `full` (**Full Autonomous**), `builder`, `architect`, `plan` (**Plan Only**), `verifier`, `debug`, and `read_only`.
 - **All 6 Approval Policies (`approval_policy`)**: `full_auto` (Unrestricted), `auto` (Safe Edits), `ask_destructive` (Confirm Deletes/Overwrites), `ask` (Confirm Every Write with **Allow Once** / **Allow Session** / **Deny**), `plan_only`, and `read_only`.
-- **Live ACP v1 Session Configurator**: `session/new` returns full `modes`, `models`, and `configOptions`; `session/set_config_option` live-updates `model`, `mode`, `reasoning_effort`, `approval_policy`, `auto_prove_lean`, and `max_turns` over Local STDIO and Remote HTTP.
+- **Full ACP Latest (v2) Session Lifecycle & Streaming**:
+  - Negotiates `protocolVersion: 2` (with automatic v1 fallback) across Local STDIO (`AcpStdioClient`) and Remote Streamable HTTP + SSE (`AcpRemoteHttpClient` / `/agent/acp-session`).
+  - Full session management: `session/new`, `session/list`, `session/load` (with history replay), `session/fork`, `session/resume`, `session/close`, `session/set_mode`, `session/set_model`, and `session/set_config_option` (including boolean toggles like `auto_prove_lean`).
+  - Bidirectional `session/request_permission` approval handshake (`Allow Once` / `Allow Session` / `Deny`) plus real-time token usage & cursor updates.
 - **Live Auto-Sync**: Automatically pushes Studio's active Solution before a run and pulls mutated Solutions straight back into Studio's Solution Explorer & Canvas.
 
-### Running LeanUI as an ACP v1 Agent Server (Local STDIO or Remote HTTP)
+### Running LeanUI as an ACP v2 Agent Server (Local STDIO or Remote HTTP)
 
 ```bash
-# 1. Local ACP v1 STDIO Server (for Zed, JetBrains, or any ACP v1 client)
+# 1. Local ACP v2 STDIO Server (for Zed, JetBrains, or any ACP v1/v2 client)
 npm run acp:stdio
 # Runs: node packages/agent-harness/dist/acp-stdio.js --lean-project lean
 
-# 2. Standalone Remote ACP v1 + Agent Harness HTTP Server (:4179)
+# 2. Standalone Remote ACP v2 + Agent Harness HTTP Server (:4179)
 #    Optional: export LEANUI_ACP_TOKEN=your-secret-bearer-token
 npm run acp:http
-# Exposes: POST /acp, GET /acp/info, GET /agent/info, POST /agent/run (SSE), POST /agent/permission, POST /agent/cancel, POST /agent/acp-handshake
+# Exposes: POST /acp, GET /acp/info, GET /agent/info, POST /agent/run (SSE), POST /agent/acp-session, POST /agent/permission, POST /agent/cancel, POST /agent/acp-handshake
 ```
 
 #### Zed / JetBrains ACP STDIO Client Config
@@ -203,7 +246,7 @@ npm run acp:http
     "leanui": {
       "command": "node",
       "args": ["/absolute/path/to/LeanUI/packages/agent-harness/dist/acp-stdio.js", "--lean-project", "/absolute/path/to/LeanUI/lean"],
-      "protocol": "acp/v1"
+      "protocol": "acp/v2"
     }
   }
 }
