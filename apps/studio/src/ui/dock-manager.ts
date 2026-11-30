@@ -1,5 +1,14 @@
 import { escapeHtml } from '@leanui/core';
 import { getRequiredEl } from './dom.js';
+import {
+  animateTabFlip,
+  announceTabStatus,
+  attachTabStripControls,
+  captureTabRects,
+  computeHorizontalInsertSlot,
+  createEdgeAutoScroller,
+  scrollTabIntoView
+} from './tab-strip.js';
 
 export type DockZoneId = 'left' | 'right' | 'bottom' | 'centerSplit';
 export type DockPanelId =
@@ -45,7 +54,7 @@ export interface DockLayoutState {
 }
 
 type DropAction =
-  | { kind: 'tab-insert'; zoneId: DockZoneId; insertIndex: number; caretRect: { x: number; y: number; h: number }; label: string }
+  | { kind: 'tab-insert'; zoneId: DockZoneId; insertIndex: number; caretRect: { x: number; y: number; h: number }; label: string; isNoOp?: boolean }
   | { kind: 'zone-merge'; zoneId: DockZoneId; previewRect: DOMRect; label: string }
   | { kind: 'zone-split-first'; zoneId: DockZoneId; previewRect: DOMRect; label: string }
   | { kind: 'zone-split-second'; zoneId: DockZoneId; previewRect: DOMRect; label: string }
@@ -150,10 +159,17 @@ export class DockManager {
   private tabCaretEl: HTMLDivElement;
   private compassEl: HTMLDivElement;
   private tabContextMenuEl: HTMLDivElement;
+  private tabOverflowMenuEl: HTMLDivElement;
+  private zoneTabScrollLeft = new Map<DockZoneId, number>();
+  private zoneTabCleanups = new Map<DockZoneId, () => void>();
+  private revealNextActive = new Set<DockZoneId>();
+  private suppressClickUntil = 0;
   private activeDrag: {
     panelId: DockPanelId;
     sourceZone: DockZoneId | 'floating';
     fromFloating?: FloatingPanelState;
+    draggedTabEl?: HTMLElement | null;
+    lastPointer: { x: number; y: number };
     currentAction: DropAction | null;
     hoveredZone: DockZoneId | null;
   } | null = null;
@@ -209,9 +225,30 @@ export class DockManager {
     this.tabContextMenuEl.hidden = true;
     document.body.appendChild(this.tabContextMenuEl);
 
+    this.tabOverflowMenuEl = document.createElement('div');
+    this.tabOverflowMenuEl.className = 'dock-tab-ctx-menu dock-tab-overflow-menu';
+    this.tabOverflowMenuEl.setAttribute('role', 'menu');
+    this.tabOverflowMenuEl.hidden = true;
+    document.body.appendChild(this.tabOverflowMenuEl);
+
     document.addEventListener('pointerdown', (e) => {
-      if (!this.tabContextMenuEl.hidden && !this.tabContextMenuEl.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (!this.tabContextMenuEl.hidden && !this.tabContextMenuEl.contains(target)) {
         this.tabContextMenuEl.hidden = true;
+      }
+      if (
+        !this.tabOverflowMenuEl.hidden &&
+        !this.tabOverflowMenuEl.contains(target) &&
+        !(target instanceof HTMLElement && target.closest('[data-tab-overflow]'))
+      ) {
+        this.tabOverflowMenuEl.hidden = true;
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!this.tabContextMenuEl.hidden) this.tabContextMenuEl.hidden = true;
+        if (!this.tabOverflowMenuEl.hidden) this.tabOverflowMenuEl.hidden = true;
       }
     });
 
@@ -488,11 +525,62 @@ export class DockManager {
         }
         zone.collapsed = false;
         this.preMaximizeSnapshot = null;
+        this.revealNextActive.add(zoneId);
         this.saveLayout();
         this.apply();
         return;
       }
     }
+  }
+
+  public reorderPanelInZone(
+    zoneId: DockZoneId,
+    panelId: DockPanelId,
+    targetIndex: number,
+    opts?: { focusTab?: boolean }
+  ): boolean {
+    const zone = this.layout.zones[zoneId];
+    const fromIndex = zone.panels.indexOf(panelId);
+    if (fromIndex === -1) return false;
+
+    const clamped = Math.max(0, Math.min(zone.panels.length - 1, targetIndex));
+    if (clamped === fromIndex) return false;
+
+    const hdr = this.getZoneHeaderEl(zoneId);
+    const listBefore = hdr.querySelector<HTMLElement>('.dock-tab-list');
+    const prevRects = listBefore ? captureTabRects(listBefore, '.dock-tab', 'data-dock-panel') : new Map<string, number>();
+
+    zone.panels.splice(fromIndex, 1);
+    zone.panels.splice(clamped, 0, panelId);
+    this.revealNextActive.add(zoneId);
+    this.saveLayout();
+    this.apply();
+
+    const listAfter = this.getZoneHeaderEl(zoneId).querySelector<HTMLElement>('.dock-tab-list');
+    if (listAfter) {
+      const movedBtn = listAfter.querySelector<HTMLButtonElement>(`[data-dock-panel="${panelId}"]`);
+      if (movedBtn) {
+        scrollTabIntoView(movedBtn, { behavior: 'auto' });
+        if (opts?.focusTab) movedBtn.focus({ preventScroll: true });
+      }
+      animateTabFlip(listAfter, '.dock-tab', 'data-dock-panel', prevRects);
+    }
+
+    const meta = PANEL_META[panelId];
+    announceTabStatus(`${meta.label} moved to position ${clamped + 1} of ${zone.panels.length} in ${ZONE_LABELS[zoneId]}`);
+    return true;
+  }
+
+  public movePanelByOffset(
+    zoneId: DockZoneId,
+    panelId: DockPanelId,
+    delta: -1 | 1,
+    opts?: { focusTab?: boolean }
+  ): boolean {
+    const zone = this.layout.zones[zoneId];
+    const idx = zone.panels.indexOf(panelId);
+    if (idx === -1) return false;
+    return this.reorderPanelInZone(zoneId, panelId, idx + delta, opts);
   }
 
   public toggleZoneCollapse(zoneId: DockZoneId): void {
@@ -513,6 +601,10 @@ export class DockManager {
     const targetBefore = this.layout.zones[targetZoneId];
     const prevActive = targetBefore.active;
     const prevIdx = targetBefore.panels.indexOf(panelId);
+    const sameZoneReorder = prevIdx !== -1 && typeof opts?.insertIndex === 'number' && !asSplitSecondary && !opts?.asSplitPrimary;
+
+    const listBefore = sameZoneReorder ? this.getZoneHeaderEl(targetZoneId).querySelector<HTMLElement>('.dock-tab-list') : null;
+    const prevRects = listBefore ? captureTabRects(listBefore, '.dock-tab', 'data-dock-panel') : new Map<string, number>();
 
     this.removePanelEverywhere(panelId);
 
@@ -539,8 +631,20 @@ export class DockManager {
 
     target.collapsed = false;
     this.preMaximizeSnapshot = null;
+    this.revealNextActive.add(targetZoneId);
     this.saveLayout();
     this.apply();
+
+    if (prevRects.size > 0) {
+      const listAfter = this.getZoneHeaderEl(targetZoneId).querySelector<HTMLElement>('.dock-tab-list');
+      if (listAfter) {
+        animateTabFlip(listAfter, '.dock-tab', 'data-dock-panel', prevRects);
+      }
+    }
+    const newIdx = target.panels.indexOf(panelId);
+    if (newIdx !== -1) {
+      announceTabStatus(`${PANEL_META[panelId].label} placed at position ${newIdx + 1} of ${target.panels.length} in ${ZONE_LABELS[targetZoneId]}`);
+    }
   }
 
   private getZoneEl(zoneId: DockZoneId): HTMLElement {
@@ -628,31 +732,32 @@ export class DockManager {
       const zEl = this.getZoneEl(zId);
       if (zEl.hidden) continue;
       const hdr = this.getZoneHeaderEl(zId);
-      const hr = hdr.getBoundingClientRect();
-      if (hr.width <= 44 || hr.height <= 0) continue;
-      if (clientX >= hr.left && clientX <= hr.right && clientY >= hr.top - 4 && clientY <= hr.bottom + 4) {
-        const tabs = [...hdr.querySelectorAll<HTMLElement>('.dock-tab')];
-        let insertIndex = tabs.length;
-        let caretX = hr.left + 8;
-        for (let i = 0; i < tabs.length; i++) {
-          const tr = tabs[i].getBoundingClientRect();
-          const mid = tr.left + tr.width / 2;
-          if (clientX < mid) {
-            insertIndex = i;
-            caretX = tr.left - 1;
-            break;
-          }
-          caretX = tr.right + 1;
-        }
-        const beforeName = tabs[insertIndex]?.textContent?.trim();
-        const label = beforeName ? `Insert before '${beforeName}'` : `Add tab to ${ZONE_LABELS[zId]}`;
+      const listEl = hdr.querySelector<HTMLElement>('.dock-tab-list');
+      const targetRect = (listEl ?? hdr).getBoundingClientRect();
+      const hdrRect = hdr.getBoundingClientRect();
+      if (hdrRect.width <= 44 || hdrRect.height <= 0) continue;
+      if (
+        clientX >= hdrRect.left - 4 &&
+        clientX <= hdrRect.right + 4 &&
+        clientY >= hdrRect.top - 6 &&
+        clientY <= hdrRect.bottom + 6
+      ) {
+        const clampedX = Math.max(targetRect.left, Math.min(targetRect.right, clientX));
+        const draggedEl = listEl?.querySelector<HTMLElement>(`[data-dock-panel="${panelId}"]`) ?? null;
+        const slot = computeHorizontalInsertSlot(listEl ?? hdr, '.dock-tab', clampedX, draggedEl);
+        const label = slot.isNoOp
+          ? 'Current position'
+          : slot.beforeLabel
+            ? `Insert before '${slot.beforeLabel}'`
+            : `Move to end of ${ZONE_LABELS[zId]}`;
         return {
           action: {
             kind: 'tab-insert',
             zoneId: zId,
-            insertIndex,
-            caretRect: { x: caretX, y: hr.top + 4, h: hr.height - 8 },
-            label
+            insertIndex: slot.insertIndex,
+            caretRect: { x: slot.caretX, y: slot.caretY, h: slot.caretH },
+            label,
+            isNoOp: slot.isNoOp
           },
           compassZone: null,
           activeCompassDir: null
@@ -800,64 +905,84 @@ export class DockManager {
 
   /**
    * Starts a 60fps pointer-driven drag session for any Dock Tab, Secondary Split Bar, or Floating Window!
+   * - Tracks a single pointerId (ignores multi-touch interference)
+   * - On touch over a tab strip, lets horizontal swipes scroll natively via `touch-action: pan-x`
+   *   and activates drag via brief hold (~260ms) or deliberate vertical pull
+   * - Auto-scrolls overflowing tab strips smoothly when dragging near left/right edges
+   * - Supports `Escape` to cancel drag cleanly
    */
   private beginPointerDrag(
     e: PointerEvent,
     panelId: DockPanelId,
     sourceZone: DockZoneId | 'floating',
-    opts?: { floatWinEl?: HTMLElement; floatState?: FloatingPanelState }
+    opts?: { floatWinEl?: HTMLElement; floatState?: FloatingPanelState; tabEl?: HTMLElement }
   ): void {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (this.activeDrag) return;
+
+    const pointerId = e.pointerId;
+    const isTouchTab = e.pointerType === 'touch' && !opts?.floatWinEl;
     const startX = e.clientX;
     const startY = e.clientY;
+    let lastX = startX;
+    let lastY = startY;
     const origFloatX = opts?.floatState?.x ?? 0;
     const origFloatY = opts?.floatState?.y ?? 0;
     let dragging = false;
+    let touchLongPressTimer: number | null = null;
+    let aborted = false;
 
     const meta = PANEL_META[panelId];
 
-    const onMove = (ev: PointerEvent) => {
-      const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      if (!dragging && dist < 6) return;
-      if (!dragging) {
-        dragging = true;
-        document.body.classList.add('dock-dragging');
-        this.activeDrag = {
-          panelId,
-          sourceZone,
-          fromFloating: opts?.floatState,
-          currentAction: null,
-          hoveredZone: null
-        };
+    const findHoveredTabList = (): HTMLElement | null => {
+      for (const zId of ALL_ZONES) {
+        const zEl = this.getZoneEl(zId);
+        if (zEl.hidden) continue;
+        const listEl = this.getZoneHeaderEl(zId).querySelector<HTMLElement>('.dock-tab-list');
+        if (!listEl) continue;
+        const r = listEl.getBoundingClientRect();
+        if (lastY >= r.top - 32 && lastY <= r.bottom + 32 && lastX >= r.left - 96 && lastX <= r.right + 96) {
+          return listEl;
+        }
       }
+      return null;
+    };
+
+    const updateDragVisuals = (clientX: number, clientY: number) => {
+      if (!this.activeDrag) return;
+      this.activeDrag.lastPointer = { x: clientX, y: clientY };
 
       // If dragging a floating window, move the live window directly too
       if (opts?.floatWinEl && opts.floatState) {
-        opts.floatState.x = Math.max(8, Math.min(window.innerWidth - 120, origFloatX + (ev.clientX - startX)));
-        opts.floatState.y = Math.max(46, Math.min(window.innerHeight - 60, origFloatY + (ev.clientY - startY)));
+        opts.floatState.x = Math.max(8, Math.min(window.innerWidth - 120, origFloatX + (clientX - startX)));
+        opts.floatState.y = Math.max(46, Math.min(window.innerHeight - 60, origFloatY + (clientY - startY)));
         opts.floatWinEl.style.left = `${opts.floatState.x}px`;
         opts.floatWinEl.style.top = `${opts.floatState.y}px`;
       }
 
-      const hit = this.computeDropTarget(ev.clientX, ev.clientY, panelId);
-      this.activeDrag!.currentAction = hit.action;
-      this.activeDrag!.hoveredZone = hit.compassZone;
+      const hit = this.computeDropTarget(clientX, clientY, panelId);
+      this.activeDrag.currentAction = hit.action;
+      this.activeDrag.hoveredZone = hit.compassZone;
 
       // Update Ghost Pill Preview
       this.dragGhostEl.hidden = false;
-      this.dragGhostEl.style.transform = `translate3d(${Math.round(ev.clientX + 14)}px, ${Math.round(ev.clientY + 12)}px, 0)`;
+      this.dragGhostEl.style.transform = `translate3d(${Math.round(clientX + 14)}px, ${Math.round(clientY + 12)}px, 0)`;
       this.dragGhostEl.innerHTML = `
         <span class="dock-ghost-head">${meta.icon} <strong>${escapeHtml(meta.label)}</strong></span>
         <span class="dock-ghost-sub">${escapeHtml(hit.action.label)}</span>
       `;
 
-      // Update Tab Caret OR Geometric Drop Preview Rectangle
+      // Update Tab Caret OR Geometric Drop Preview Rectangle (skip caret on no-op drop)
       if (hit.action.kind === 'tab-insert') {
         this.dropPreviewEl.hidden = true;
-        this.tabCaretEl.hidden = false;
-        this.tabCaretEl.style.left = `${Math.round(hit.action.caretRect.x)}px`;
-        this.tabCaretEl.style.top = `${Math.round(hit.action.caretRect.y)}px`;
-        this.tabCaretEl.style.height = `${Math.round(hit.action.caretRect.h)}px`;
+        if (hit.action.isNoOp) {
+          this.tabCaretEl.hidden = true;
+        } else {
+          this.tabCaretEl.hidden = false;
+          this.tabCaretEl.style.left = `${Math.round(hit.action.caretRect.x)}px`;
+          this.tabCaretEl.style.top = `${Math.round(hit.action.caretRect.y)}px`;
+          this.tabCaretEl.style.height = `${Math.round(hit.action.caretRect.h)}px`;
+        }
       } else if (hit.action.kind === 'float') {
         this.tabCaretEl.hidden = true;
         this.dropPreviewEl.hidden = true;
@@ -886,30 +1011,150 @@ export class DockManager {
       }
     };
 
+    const autoScroller = createEdgeAutoScroller(
+      findHoveredTabList,
+      () => (dragging ? { x: lastX, y: lastY } : null),
+      () => updateDragVisuals(lastX, lastY)
+    );
+
+    const activateDrag = (clientX: number, clientY: number) => {
+      if (dragging || aborted) return;
+      dragging = true;
+      if (touchLongPressTimer !== null) {
+        window.clearTimeout(touchLongPressTimer);
+        touchLongPressTimer = null;
+      }
+      document.documentElement.classList.add('dock-dragging');
+      document.body.classList.add('dock-dragging');
+      opts?.tabEl?.classList.add('dragging');
+      if (isTouchTab && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(12);
+        } catch {
+          // ignore vibration unsupported
+        }
+      }
+      try {
+        opts?.tabEl?.setPointerCapture(pointerId);
+      } catch {
+        // ignore if pointer capture unavailable
+      }
+      this.activeDrag = {
+        panelId,
+        sourceZone,
+        fromFloating: opts?.floatState,
+        draggedTabEl: opts?.tabEl ?? null,
+        lastPointer: { x: clientX, y: clientY },
+        currentAction: null,
+        hoveredZone: null
+      };
+      autoScroller.start();
+      updateDragVisuals(clientX, clientY);
+    };
+
+    if (isTouchTab) {
+      touchLongPressTimer = window.setTimeout(() => {
+        touchLongPressTimer = null;
+        if (!aborted && !dragging) {
+          activateDrag(lastX, lastY);
+        }
+      }, 260);
+    }
+
     const cleanup = () => {
+      aborted = true;
+      if (touchLongPressTimer !== null) {
+        window.clearTimeout(touchLongPressTimer);
+        touchLongPressTimer = null;
+      }
+      autoScroller.stop();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('keydown', onKeyDown, true);
+      document.documentElement.classList.remove('dock-dragging');
       document.body.classList.remove('dock-dragging');
+      opts?.tabEl?.classList.remove('dragging');
+      try {
+        if (opts?.tabEl?.hasPointerCapture(pointerId)) {
+          opts.tabEl.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // ignore
+      }
       this.dragGhostEl.hidden = true;
       this.dropPreviewEl.hidden = true;
       this.tabCaretEl.hidden = true;
       this.compassEl.hidden = true;
     };
 
-    const onCancel = () => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && dragging) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (opts?.floatWinEl && opts.floatState) {
+          opts.floatState.x = origFloatX;
+          opts.floatState.y = origFloatY;
+          opts.floatWinEl.style.left = `${origFloatX}px`;
+          opts.floatWinEl.style.top = `${origFloatY}px`;
+        }
+        cleanup();
+        this.activeDrag = null;
+        this.suppressClickUntil = performance.now() + 240;
+        announceTabStatus(`Cancelled moving ${meta.label}`);
+      }
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      const dist = Math.hypot(dx, dy);
+
+      if (!dragging) {
+        if (isTouchTab) {
+          // If the user is swiping horizontally along the tab strip, let native touch scroll take over!
+          if (Math.abs(dx) > 8 && Math.abs(dx) >= Math.abs(dy)) {
+            cleanup();
+            return;
+          }
+          // Deliberate vertical pull off the tab bar enters drag immediately
+          if (Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+            activateDrag(ev.clientX, ev.clientY);
+          } else {
+            return;
+          }
+        } else {
+          if (dist < 5) return;
+          activateDrag(ev.clientX, ev.clientY);
+        }
+      }
+
+      if (ev.cancelable) ev.preventDefault();
+      updateDragVisuals(ev.clientX, ev.clientY);
+    };
+
+    const onCancel = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
       cleanup();
       this.activeDrag = null;
     };
 
-    const onUp = () => {
+    const onUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
       const drag = this.activeDrag;
+      const wasDragging = dragging;
       cleanup();
       this.activeDrag = null;
-      if (!dragging || !drag?.currentAction) return;
+      if (!wasDragging) return;
+      this.suppressClickUntil = performance.now() + 260;
+      if (!drag?.currentAction) return;
 
       const act = drag.currentAction;
       if (act.kind === 'tab-insert') {
+        if (act.isNoOp) return;
         this.movePanelToZone(panelId, act.zoneId, false, { insertIndex: act.insertIndex });
       } else if (act.kind === 'zone-merge') {
         this.movePanelToZone(panelId, act.zoneId, false);
@@ -926,17 +1171,101 @@ export class DockManager {
       }
     };
 
-    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKeyDown, true);
+  }
+
+  private openTabOverflowMenu(anchorBtn: HTMLButtonElement, zoneId: DockZoneId): void {
+    const menu = this.tabOverflowMenuEl;
+    if (!menu.hidden && menu.dataset.zoneId === zoneId) {
+      menu.hidden = true;
+      return;
+    }
+    this.tabContextMenuEl.hidden = true;
+    const state = this.layout.zones[zoneId];
+    menu.dataset.zoneId = zoneId;
+    menu.innerHTML = `
+      <div class="dock-ctx-head">${escapeHtml(ZONE_LABELS[zoneId])} Tabs (${state.panels.length})</div>
+      ${state.panels
+        .map((pid, idx) => {
+          const m = PANEL_META[pid];
+          const isActive = !state.collapsed && state.active === pid;
+          const isSec = state.secondaryActive === pid;
+          return `<div class="dock-overflow-row">
+            <button type="button" class="dock-ctx-item dock-overflow-pick${isActive ? ' active' : ''}" role="menuitem" data-pick-panel="${pid}">
+              <span>${m.icon} ${escapeHtml(m.label)}</span>
+              <span class="dock-overflow-badges">${isActive ? '●' : ''}${isSec ? ' 2' : ''}</span>
+            </button>
+            <div class="dock-overflow-reorder">
+              <button type="button" class="dock-mini-order-btn" data-ov-move="${pid}" data-ov-dir="-1" title="Move '${escapeHtml(m.label)}' left" aria-label="Move ${escapeHtml(m.label)} left"${idx === 0 ? ' disabled' : ''}>←</button>
+              <button type="button" class="dock-mini-order-btn" data-ov-move="${pid}" data-ov-dir="1" title="Move '${escapeHtml(m.label)}' right" aria-label="Move ${escapeHtml(m.label)} right"${idx === state.panels.length - 1 ? ' disabled' : ''}>→</button>
+            </div>
+          </div>`;
+        })
+        .join('')}
+    `;
+    menu.hidden = false;
+    const rect = anchorBtn.getBoundingClientRect();
+    const menuW = 228;
+    const left = Math.max(8, Math.min(window.innerWidth - menuW - 8, rect.right - menuW));
+    const estH = Math.min(360, state.panels.length * 30 + 38);
+    const top = rect.bottom + estH > window.innerHeight - 12 ? Math.max(8, rect.top - estH - 4) : rect.bottom + 4;
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+
+    menu.querySelectorAll<HTMLButtonElement>('[data-pick-panel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pid = btn.dataset.pickPanel as DockPanelId;
+        menu.hidden = true;
+        this.focusPanel(pid);
+      });
+    });
+
+    menu.querySelectorAll<HTMLButtonElement>('[data-ov-move]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pid = btn.dataset.ovMove as DockPanelId;
+        const dir = Number(btn.dataset.ovDir) as -1 | 1;
+        this.movePanelByOffset(zoneId, pid, dir);
+        // Re-open updated menu in place so user can tap multiple times effortlessly
+        menu.hidden = true;
+        const freshAnchor = this.getZoneHeaderEl(zoneId).querySelector<HTMLButtonElement>('[data-tab-overflow]');
+        if (freshAnchor && !freshAnchor.hidden) {
+          this.openTabOverflowMenu(freshAnchor, zoneId);
+        }
+      });
+    });
   }
 
   private openTabContextMenu(clientX: number, clientY: number, panelId: DockPanelId, zoneId: DockZoneId): void {
+    this.tabOverflowMenuEl.hidden = true;
     const meta = PANEL_META[panelId];
+    const zone = this.layout.zones[zoneId];
+    const idx = zone.panels.indexOf(panelId);
+    const lastIdx = zone.panels.length - 1;
     const menu = this.tabContextMenuEl;
     const isMax = this.maximizedZone?.zoneId === zoneId;
     menu.innerHTML = `
-      <div class="dock-ctx-head">${meta.icon} ${escapeHtml(meta.label)}</div>
+      <div class="dock-ctx-head">${meta.icon} ${escapeHtml(meta.label)} (${idx + 1}/${zone.panels.length})</div>
+      ${
+        zone.panels.length > 1
+          ? `
+        <button type="button" class="dock-ctx-item" data-dctx="order:left"${idx <= 0 ? ' disabled' : ''}>← Move Tab Left <span class="dock-ctx-kbd">Alt+←</span></button>
+        <button type="button" class="dock-ctx-item" data-dctx="order:right"${idx >= lastIdx ? ' disabled' : ''}>→ Move Tab Right <span class="dock-ctx-kbd">Alt+→</span></button>
+        ${
+          zone.panels.length > 2
+            ? `
+          <button type="button" class="dock-ctx-item" data-dctx="order:first"${idx <= 0 ? ' disabled' : ''}>⇤ Move to First</button>
+          <button type="button" class="dock-ctx-item" data-dctx="order:last"${idx >= lastIdx ? ' disabled' : ''}>⇥ Move to Last</button>
+        `
+            : ''
+        }
+        <div class="dock-ctx-sep"></div>
+      `
+          : ''
+      }
       <button type="button" class="dock-ctx-item" data-dctx="split">⊟ Split Pane in ${escapeHtml(ZONE_LABELS[zoneId])}</button>
       <button type="button" class="dock-ctx-item" data-dctx="float">❐ Pop Out as Floating Window</button>
       <div class="dock-ctx-sep"></div>
@@ -948,14 +1277,19 @@ export class DockManager {
       <button type="button" class="dock-ctx-item" data-dctx="reset">↺ Reset Default Dock Layout</button>
     `;
     menu.hidden = false;
-    menu.style.left = `${Math.min(window.innerWidth - 216, clientX)}px`;
-    menu.style.top = `${Math.min(window.innerHeight - 260, clientY)}px`;
+    menu.style.left = `${Math.max(8, Math.min(window.innerWidth - 224, clientX))}px`;
+    menu.style.top = `${Math.max(8, Math.min(window.innerHeight - 340, clientY))}px`;
 
     menu.querySelectorAll<HTMLButtonElement>('[data-dctx]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (btn.disabled) return;
         const act = btn.dataset.dctx!;
         menu.hidden = true;
-        if (act === 'split') this.setSecondaryPanel(zoneId, panelId);
+        if (act === 'order:left') this.movePanelByOffset(zoneId, panelId, -1);
+        else if (act === 'order:right') this.movePanelByOffset(zoneId, panelId, 1);
+        else if (act === 'order:first') this.reorderPanelInZone(zoneId, panelId, 0);
+        else if (act === 'order:last') this.reorderPanelInZone(zoneId, panelId, zone.panels.length - 1);
+        else if (act === 'split') this.setSecondaryPanel(zoneId, panelId);
         else if (act === 'float') this.floatPanel(panelId, zoneId);
         else if (act.startsWith('move:')) this.movePanelToZone(panelId, act.slice(5) as DockZoneId, false);
         else if (act === 'max') this.toggleMaximizeZone(zoneId);
@@ -1015,6 +1349,17 @@ export class DockManager {
 
       const moveTargets = ALL_ZONES.filter((z) => z !== zoneId);
 
+      // Save existing tab-strip scroll position & clean up previous observers before re-render
+      const prevTabList = els.header.querySelector<HTMLElement>('.dock-tab-list');
+      if (prevTabList) {
+        this.zoneTabScrollLeft.set(zoneId, prevTabList.scrollLeft);
+      }
+      const prevCleanup = this.zoneTabCleanups.get(zoneId);
+      if (prevCleanup) {
+        prevCleanup();
+        this.zoneTabCleanups.delete(zoneId);
+      }
+
       // Collapsed Side Dock Activity Rail
       if (collapsed && (zoneId === 'left' || zoneId === 'right')) {
         const railItems = state.panels
@@ -1037,7 +1382,7 @@ export class DockManager {
             const m = PANEL_META[pid];
             const isActive = !collapsed && state.active === pid;
             const isSec = isSplit && state.secondaryActive === pid;
-            return `<button type="button" class="dock-tab${isActive ? ' active' : ''}${isSec ? ' split-active' : ''}" data-dock-panel="${pid}" title="${escapeHtml(m.label)} — Drag to reorder/dock/float · Shift+Click to split · Right-click for menu">
+            return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" class="dock-tab${isActive ? ' active' : ''}${isSec ? ' split-active' : ''}" data-dock-panel="${pid}" title="${escapeHtml(m.label)} — Drag or Alt+←/→ to reorder · Wheel/Swipe to scroll · Shift+Click to split · Right-click for menu">
               <span class="dock-tab-ico">${m.icon}</span>
               <span class="dock-tab-lbl">${escapeHtml(m.label)}</span>
               ${isSec ? `<span class="dock-tab-split-tag">2</span>` : ''}
@@ -1073,7 +1418,12 @@ export class DockManager {
             : `<button type="button" class="dock-icon-btn" data-toggle-zone="${zoneId}" title="${collapsed ? 'Expand dock' : 'Collapse to icon rail'}">${collapsed ? '□' : '—'}</button>`;
 
         els.header.innerHTML = `
-          <div class="dock-tab-list">${tabsHtml || `<span class="dock-empty-lbl">Drop panel here</span>`}</div>
+          <div class="dock-tab-strip-wrap">
+            <button type="button" class="dock-scroll-btn" data-tab-scroll="prev" aria-label="Scroll ${ZONE_LABELS[zoneId]} tabs left" title="Scroll tabs left" hidden>‹</button>
+            <div class="dock-tab-list tab-strip-scroll" role="tablist" aria-label="${escapeHtml(ZONE_LABELS[zoneId])} panels">${tabsHtml || `<span class="dock-empty-lbl">Drop panel here</span>`}</div>
+            <button type="button" class="dock-scroll-btn" data-tab-scroll="next" aria-label="Scroll ${ZONE_LABELS[zoneId]} tabs right" title="Scroll tabs right" hidden>›</button>
+            <button type="button" class="dock-scroll-btn dock-overflow-btn" data-tab-overflow="${zoneId}" aria-label="All tabs in ${ZONE_LABELS[zoneId]}" aria-haspopup="menu" title="All ${state.panels.length} tabs in ${ZONE_LABELS[zoneId]} (jump or reorder)" hidden>▾</button>
+          </div>
           <div class="dock-zone-actions">
             ${moveBtnsHtml ? `<span class="dock-move-cluster">${moveBtnsHtml}</span>` : ''}
             ${splitBtnHtml}
@@ -1081,6 +1431,30 @@ export class DockManager {
             ${closeBtnHtml}
           </div>
         `;
+
+        const newTabList = els.header.querySelector<HTMLElement>('.dock-tab-list');
+        if (newTabList) {
+          const savedScroll = this.zoneTabScrollLeft.get(zoneId) ?? 0;
+          if (savedScroll > 0) {
+            newTabList.scrollLeft = savedScroll;
+          }
+          const cleanupStrip = attachTabStripControls(newTabList, {
+            prevBtn: els.header.querySelector<HTMLButtonElement>('[data-tab-scroll="prev"]'),
+            nextBtn: els.header.querySelector<HTMLButtonElement>('[data-tab-scroll="next"]'),
+            overflowBtn: els.header.querySelector<HTMLButtonElement>('[data-tab-overflow]'),
+            onOpenOverflow: (anchor) => this.openTabOverflowMenu(anchor, zoneId),
+            itemSelector: '.dock-tab'
+          });
+          this.zoneTabCleanups.set(zoneId, cleanupStrip);
+
+          if (this.revealNextActive.has(zoneId)) {
+            this.revealNextActive.delete(zoneId);
+            const activeTabEl = newTabList.querySelector<HTMLElement>('.dock-tab.active');
+            if (activeTabEl) {
+              requestAnimationFrame(() => scrollTabIntoView(activeTabEl, { behavior: 'auto' }));
+            }
+          }
+        }
       }
 
       // Double-click empty space in tab bar to maximize/restore this zone
@@ -1095,6 +1469,7 @@ export class DockManager {
           state.active = pid;
           state.collapsed = false;
           this.preMaximizeSnapshot = null;
+          this.revealNextActive.add(zoneId);
           this.saveLayout();
           this.apply();
         });
@@ -1103,22 +1478,63 @@ export class DockManager {
       els.header.querySelectorAll<HTMLButtonElement>('[data-dock-panel]').forEach((btn) => {
         const pid = btn.dataset.dockPanel as DockPanelId;
         btn.addEventListener('pointerdown', (e) => {
-          this.beginPointerDrag(e, pid, zoneId);
+          this.beginPointerDrag(e, pid, zoneId, { tabEl: btn });
         });
         btn.addEventListener('click', (e) => {
+          if (performance.now() < this.suppressClickUntil) {
+            e.preventDefault();
+            return;
+          }
           if (e.shiftKey) {
             this.setSecondaryPanel(zoneId, pid);
             return;
           }
-          if (state.active === pid && !state.collapsed) return;
+          if (state.active === pid && !state.collapsed) {
+            scrollTabIntoView(btn, { behavior: 'smooth' });
+            return;
+          }
           if (state.secondaryActive === pid) {
             state.secondaryActive = state.active;
           }
           state.active = pid;
           state.collapsed = false;
           this.preMaximizeSnapshot = null;
+          this.revealNextActive.add(zoneId);
           this.saveLayout();
           this.apply();
+        });
+        btn.addEventListener('keydown', (e) => {
+          const tabs = [...els.header.querySelectorAll<HTMLButtonElement>('.dock-tab')];
+          const idx = tabs.indexOf(btn);
+          if (idx === -1) return;
+
+          if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')) {
+            e.preventDefault();
+            const isRtl = getComputedStyle(btn.parentElement || btn).direction === 'rtl';
+            if (e.key === 'Home') {
+              this.reorderPanelInZone(zoneId, pid, 0, { focusTab: true });
+            } else if (e.key === 'End') {
+              this.reorderPanelInZone(zoneId, pid, state.panels.length - 1, { focusTab: true });
+            } else {
+              const dir: -1 | 1 =
+                (e.key === 'ArrowLeft' && !isRtl) || (e.key === 'ArrowRight' && isRtl) ? -1 : 1;
+              this.movePanelByOffset(zoneId, pid, dir, { focusTab: true });
+            }
+            return;
+          }
+
+          if (!e.altKey && !e.ctrlKey && !e.metaKey) {
+            let nextIdx: number | null = null;
+            if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+            else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+            else if (e.key === 'Home') nextIdx = 0;
+            else if (e.key === 'End') nextIdx = tabs.length - 1;
+            if (nextIdx !== null && tabs[nextIdx]) {
+              e.preventDefault();
+              tabs[nextIdx].focus();
+              scrollTabIntoView(tabs[nextIdx], { behavior: 'auto' });
+            }
+          }
         });
         btn.addEventListener('contextmenu', (e) => {
           e.preventDefault();

@@ -306,7 +306,12 @@
         <main class="center-col">
           <!-- Multi-Document Editor Tab Bar + Compact Stage Mode Switcher -->
           <div class="doc-tabs-bar" id="docTabsBar">
-            <div class="doc-tabs-list scroller" id="docTabsList" role="tablist"></div>
+            <div class="doc-tabs-strip-wrap">
+              <button type="button" class="dock-scroll-btn" id="docTabsPrevBtn" aria-label="Scroll document tabs left" title="Scroll tabs left" hidden>‹</button>
+              <div class="doc-tabs-list tab-strip-scroll scroller" id="docTabsList" role="tablist" aria-label="Open documents"></div>
+              <button type="button" class="dock-scroll-btn" id="docTabsNextBtn" aria-label="Scroll document tabs right" title="Scroll tabs right" hidden>›</button>
+              <button type="button" class="dock-scroll-btn dock-overflow-btn" id="docTabsOverflowBtn" aria-label="All open document tabs" aria-haspopup="menu" title="All open tabs (jump or reorder)" hidden>▾</button>
+            </div>
             <div class="doc-tabs-actions">
               <div class="stage-mode-seg" role="group" aria-label="Workspace Stage Mode">
                 <button type="button" class="stage-seg-btn active" data-stage-mode="graph" id="stageGraphBtn" title="Single Module Node Graph Editor">◈ Graph</button>

@@ -104,6 +104,7 @@ import { renderVerificationUI } from './ui/console.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { openDiagramExportDialog } from './ui/diagram-export.js';
 import { DockManager, type DockPanelId, type DockPresetKey } from './ui/dock-manager.js';
+import { DocumentTabsController } from './ui/doc-tabs.js';
 import { bindCopyCommands, downloadFile, getRequiredEl, showToast } from './ui/dom.js';
 import {
   connectAndWriteLocalFolder,
@@ -157,6 +158,7 @@ const state = createStudioState();
 let logicEditor: LogicEditorController;
 let dockManager: DockManager;
 let solutionExplorer: SolutionExplorerController;
+let docTabsController: DocumentTabsController | null = null;
 
 const callbacks: StudioCallbacks = {
   refreshAll,
@@ -344,33 +346,44 @@ function syncAppTitleInput(): void {
   }
 }
 
-function renderDocumentTabs(): void {
-  const list = getRequiredEl('docTabsList');
-  list.innerHTML = state.openTabs
-    .map((tab) => {
-      const isActive = tab.id === state.activeTabId;
-      const ico = tab.kind === 'workflow' ? '⇄' : '◈';
-      const dot = tab.projectColor ? `<span class="doc-tab-dot" style="background:${escapeHtml(tab.projectColor)}"></span>` : '';
-      return `<div class="doc-tab${isActive ? ' active' : ''}" role="tab" aria-selected="${isActive}" data-doc-tab="${escapeHtml(tab.id)}" title="${escapeHtml(tab.title)}">
-        ${dot}<span class="doc-tab-ico">${ico}</span>
-        <span class="doc-tab-title">${escapeHtml(tab.title)}</span>
-        ${state.openTabs.length > 1 ? `<button type="button" class="doc-tab-close" data-close-tab="${escapeHtml(tab.id)}" aria-label="Close tab">×</button>` : ''}
-      </div>`;
-    })
-    .join('');
+function getDocTabsController(): DocumentTabsController {
+  if (!docTabsController) {
+    docTabsController = new DocumentTabsController(
+      {
+        listEl: getRequiredEl('docTabsList'),
+        prevBtn: document.getElementById('docTabsPrevBtn') as HTMLButtonElement | null,
+        nextBtn: document.getElementById('docTabsNextBtn') as HTMLButtonElement | null,
+        overflowBtn: document.getElementById('docTabsOverflowBtn') as HTMLButtonElement | null
+      },
+      {
+        getTabs: () => state.openTabs,
+        getActiveTabId: () => state.activeTabId,
+        onSwitchTab: (tabId) => switchTab(tabId),
+        onCloseTab: (tabId) => closeTab(tabId),
+        onReorderTab: (fromIdx, toIdx) => {
+          if (fromIdx < 0 || fromIdx >= state.openTabs.length) return;
+          const [moved] = state.openTabs.splice(fromIdx, 1);
+          const clamped = Math.max(0, Math.min(state.openTabs.length, toIdx));
+          state.openTabs.splice(clamped, 0, moved);
+        },
+        onCloseOtherTabs: (keepTabId) => {
+          const keep = state.openTabs.find((t) => t.id === keepTabId);
+          if (!keep) return;
+          state.openTabs = [keep];
+          if (state.activeTabId !== keepTabId) {
+            switchTab(keepTabId);
+          } else {
+            renderDocumentTabs();
+          }
+        }
+      }
+    );
+  }
+  return docTabsController;
+}
 
-  list.querySelectorAll<HTMLElement>('[data-doc-tab]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('[data-close-tab]')) return;
-      switchTab(el.dataset.docTab!);
-    });
-  });
-  list.querySelectorAll<HTMLButtonElement>('[data-close-tab]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      closeTab(btn.dataset.closeTab!);
-    });
-  });
+function renderDocumentTabs(): void {
+  getDocTabsController().render();
 
   const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
   const mode = activeTab?.kind === 'workflow' ? 'stages' : state.centerStageMode;
