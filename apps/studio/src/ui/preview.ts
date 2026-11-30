@@ -1,5 +1,6 @@
 import { highlightHtmlLine, highlightLeanLine, highlightTsxLine } from '@leanui/codegen';
 import { mountCanvas2DControl, mountViewport3DControl } from './graphics-renderer.js';
+import { mountRichDocumentControl } from './richtext-renderer.js';
 import {
   DATA_PROVIDER_META,
   advanceStateMachine,
@@ -844,6 +845,12 @@ function renderTemplateSceneNode(
       const el = document.createElement('div');
       el.className = 'gen-viewport-3d';
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#38bdf8">3D WebGL Viewport · ${node.widthPx}×${node.heightPx}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'rich_document': {
+      const el = document.createElement('div');
+      el.className = 'gen-rich-doc';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#0ea5e9">Rich Document · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
       return wrapSelectable(el);
     }
   }
@@ -2473,6 +2480,14 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
+    if (node.kind === 'rich_document') {
+      const box = document.createElement('div');
+      box.className = 'gen-richdoc-wrap';
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      return box;
+    }
+
     if (node.kind === 'tree_view') {
       const box = document.createElement('div');
       box.className = 'gen-tree-view';
@@ -3812,6 +3827,33 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
           if (act && act.kind === 'action') {
             const nextState = applyActionToState(graph, act, state.runtimeState);
             state.runtimeState = nextState;
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      }
+    });
+  });
+
+  getNodesByKind(graph.nodes, 'rich_document').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountRichDocumentControl(box, node, graph, env, {
+      onChange: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onChange');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      },
+      onExport: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onExport');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            state.runtimeState = applyActionToState(graph, act, state.runtimeState);
             updatePreviewBindings(state, callbacks);
           }
         }

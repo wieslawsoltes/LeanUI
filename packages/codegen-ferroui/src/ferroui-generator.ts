@@ -21,7 +21,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitRustDomainAndDi, emitRustGraphics } from '@leanui/codegen-common';
+import { buildZipArchive, emitRustDomainAndDi, emitRustGraphics, emitRustRichDocuments } from '@leanui/codegen-common';
 import {
   generateFerroUIMvvmXamlBundle,
   generateFerroUIMvvmXamlProject,
@@ -897,6 +897,15 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
         const bProps = [p('padding', '12.0'), p('corner_radius', '8.0'), p('background', rsStr(node.bgHex || '#0b1120'))];
         return syntax === 'rsx' ? wrapRsx('Border', bProps, [tb]) : wrapBuilder('border', bProps, [tb]);
       }
+      case 'rich_document': {
+        const lbl = rsStr(`RichDocument · ${node.title || node.name} (${node.docTheme})`);
+        const tb =
+          syntax === 'rsx'
+            ? `${next}TextBlock { text: ${lbl}, font_size: 13.0, foreground: "#0ea5e9" }`
+            : `${next}text_block().text(${lbl}).font_size(13.0).foreground("#0ea5e9")`;
+        const bProps = [p('padding', '14.0'), p('corner_radius', '8.0'), p('background', '"#ffffff"')];
+        return syntax === 'rsx' ? wrapRsx('Border', bProps, [tb]) : wrapBuilder('border', bProps, [tb]);
+      }
       case 'alert': {
         const props = [
           p('is_open', 'true'),
@@ -1360,7 +1369,7 @@ mod tests {
         assert!(all_invariants_hold(&s));
     }
 }
-${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}`;
+${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}`;
 }
 
 function buildFerroCargoToml(pkgSlug: string, title: string, options: FerroUIProjectOptions): string {

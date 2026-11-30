@@ -19,6 +19,8 @@ import { DI_SIMPLE_PRESET } from './di-simple.js';
 import { CLEAN_ARCH_ORM_PRESET } from './clean-arch-orm.js';
 import { CANVAS_2D_STUDIO_PRESET } from './canvas-2d-studio.js';
 import { WEBGL_3D_STUDIO_PRESET } from './webgl-3d-studio.js';
+import { RICH_DOC_EDITOR_PRESET } from './rich-doc-editor.js';
+import { CONTRACT_REPORT_BUILDER_PRESET } from './contract-report-builder.js';
 
 export {
   COUNTER_PRESET,
@@ -39,7 +41,9 @@ export {
   DI_SIMPLE_PRESET,
   CLEAN_ARCH_ORM_PRESET,
   CANVAS_2D_STUDIO_PRESET,
-  WEBGL_3D_STUDIO_PRESET
+  WEBGL_3D_STUDIO_PRESET,
+  RICH_DOC_EDITOR_PRESET,
+  CONTRACT_REPORT_BUILDER_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -61,7 +65,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   di_simple: DI_SIMPLE_PRESET,
   clean_arch_orm: CLEAN_ARCH_ORM_PRESET,
   canvas_2d_studio: CANVAS_2D_STUDIO_PRESET,
-  webgl_3d_studio: WEBGL_3D_STUDIO_PRESET
+  webgl_3d_studio: WEBGL_3D_STUDIO_PRESET,
+  rich_doc_editor: RICH_DOC_EDITOR_PRESET,
+  contract_report_builder: CONTRACT_REPORT_BUILDER_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -83,7 +89,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   DI_SIMPLE_PRESET,
   CLEAN_ARCH_ORM_PRESET,
   CANVAS_2D_STUDIO_PRESET,
-  WEBGL_3D_STUDIO_PRESET
+  WEBGL_3D_STUDIO_PRESET,
+  RICH_DOC_EDITOR_PRESET,
+  CONTRACT_REPORT_BUILDER_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

@@ -1101,10 +1101,10 @@ test('Phase 3: diffSpecGraphs detects added, modified, removed nodes, edges & pr
   assert.equal(d.statusByNodeId[inv.id], 'modified');
 });
 
-test('Solution templates (13), Project templates (8), Item templates (21), nested folders & lossless save/load round-trip', () => {
-  assert.equal(SOLUTION_TEMPLATES.length, 13);
-  assert.equal(PROJECT_TEMPLATES.length, 8);
-  assert.equal(MODULE_TEMPLATES.length, 21);
+test('Solution templates (15), Project templates (9), Item templates (24), nested folders & lossless save/load round-trip', () => {
+  assert.equal(SOLUTION_TEMPLATES.length, 15);
+  assert.equal(PROJECT_TEMPLATES.length, 9);
+  assert.equal(MODULE_TEMPLATES.length, 24);
 
   // 1. Create a solution from every Solution Template
   for (const tpl of SOLUTION_TEMPLATES) {

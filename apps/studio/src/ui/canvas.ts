@@ -294,6 +294,16 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `${node.primitive} • ${node.material?.colorHex || '#38bdf8'} (${node.segments} segs)`;
     case 'light_3d':
       return `${node.lightKind} light ${node.colorHex} ×${node.intensity}`;
+    case 'rich_document':
+      return `<richdoc:${node.docTheme}> "${node.title}" (${node.pageSize.toUpperCase()})`;
+    case 'doc_section':
+      return `H${node.headingLevel || 2} "${node.heading}"${(node.columns || 1) > 1 ? ` • ${node.columns} cols` : ''}`;
+    case 'doc_paragraph':
+      return `${node.blockKind || 'paragraph'} • "${(node.text || '').slice(0, 32)}"`;
+    case 'doc_table':
+      return `Table "${node.caption || node.name}" (${(node.headers || []).length} cols)`;
+    case 'doc_callout':
+      return `${node.calloutKind} "${node.title}"`;
   }
 }
 
@@ -469,6 +479,16 @@ function getNodeHeaderType(node: GraphNode): string {
       return node.primitive;
     case 'light_3d':
       return 'Light3D';
+    case 'rich_document':
+      return 'RichDoc';
+    case 'doc_section':
+      return `H${node.headingLevel || 2}`;
+    case 'doc_paragraph':
+      return node.blockKind === 'code' ? 'Code' : node.blockKind === 'checklist' ? 'Check' : 'Para';
+    case 'doc_table':
+      return 'DocTbl';
+    case 'doc_callout':
+      return node.calloutKind || 'Note';
   }
 }
 
@@ -506,6 +526,14 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#0ea5e9';
     case 'light_3d':
       return '#f59e0b';
+    case 'doc_section':
+      return '#38bdf8';
+    case 'doc_paragraph':
+      return '#a855f7';
+    case 'doc_table':
+      return '#0284c7';
+    case 'doc_callout':
+      return '#14b8a6';
     case 'resource':
       return '#14b8a6';
     case 'datasource':

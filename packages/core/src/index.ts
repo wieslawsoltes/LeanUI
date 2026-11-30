@@ -5,6 +5,7 @@ export * from './design/index.js';
 export * from './data/index.js';
 export * from './domain/index.js';
 export * from './graphics/index.js';
+export * from './richtext/index.js';
 export * from './graph/index.js';
 export * from './logic/index.js';
 export * from './presets/index.js';

@@ -20,7 +20,9 @@ export type PortType =
   | 'Service'
   | 'DrawShape'
   | 'DrawCmd'
-  | 'Scene3D';
+  | 'Scene3D'
+  | 'DocBlock'
+  | 'DocInline';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
@@ -53,7 +55,11 @@ export type DesignNodeKind =
   | 'shape_2d'
   | 'drawing_context'
   | 'model_3d'
-  | 'light_3d';
+  | 'light_3d'
+  | 'doc_section'
+  | 'doc_paragraph'
+  | 'doc_table'
+  | 'doc_callout';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -99,7 +105,8 @@ export type ViewNodeKind =
   | 'divider'
   | 'templated_control'
   | 'canvas_2d'
-  | 'viewport_3d';
+  | 'viewport_3d'
+  | 'rich_document';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1296,7 +1303,11 @@ export type DesignNode =
   | Shape2DNode
   | DrawingContextNode
   | Model3DNode
-  | Light3DNode;
+  | Light3DNode
+  | DocSectionNode
+  | DocParagraphNode
+  | DocTableNode
+  | DocCalloutNode;
 
 /* =========================================================================
  * 2D CANVAS, SHAPES, LOW-LEVEL DRAWING CONTEXT & 3D WEBGL GRAPHICS ENGINE
@@ -1484,6 +1495,156 @@ export interface Light3DNode extends BaseNode {
   posY: number;
   posZ: number;
   castShadows?: boolean;
+}
+
+/* =========================================================================
+ * COMPOSABLE RICH TEXT DOCUMENT PRIMITIVES, EDITOR & MULTI-FORMAT EXPORT
+ * ========================================================================= */
+
+export type RichTextAlign = 'left' | 'center' | 'right' | 'justify';
+export type RichDocumentPageSize = 'fluid' | 'a4' | 'letter';
+export type RichDocumentTheme = 'editorial' | 'technical' | 'minimal' | 'executive';
+
+export interface RichTextInline {
+  kind: 'text' | 'link' | 'badge' | 'variable' | 'footnote_ref' | 'line_break';
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  code?: boolean;
+  superscript?: boolean;
+  subscript?: boolean;
+  colorHex?: string;
+  highlightHex?: string;
+  fontSizePx?: number;
+  href?: string;
+  variant?: 'info' | 'success' | 'warning' | 'danger' | 'neutral';
+  expr?: string;
+  id?: string;
+}
+
+export type RichTextBlock =
+  | { kind: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; id?: string; align?: RichTextAlign; inlines: RichTextInline[] }
+  | { kind: 'paragraph'; align?: RichTextAlign; inlines: RichTextInline[] }
+  | { kind: 'blockquote'; cite?: string; inlines: RichTextInline[] }
+  | { kind: 'callout'; variant: 'info' | 'tip' | 'warning' | 'danger' | 'note'; title: string; inlines: RichTextInline[] }
+  | {
+      kind: 'list';
+      listStyle: 'bullet' | 'numbered' | 'checklist';
+      items: Array<{ text: string; checked?: boolean; inlines?: RichTextInline[] }>;
+    }
+  | { kind: 'code'; language: string; code: string; caption?: string }
+  | {
+      kind: 'table';
+      caption?: string;
+      headers: string[];
+      rows: string[][];
+      aligns?: Array<'left' | 'center' | 'right'>;
+      striped?: boolean;
+    }
+  | { kind: 'image'; src: string; alt: string; caption?: string; widthPct?: number }
+  | { kind: 'columns'; columnCount: 2 | 3; columns: RichTextBlock[][] }
+  | { kind: 'divider'; style?: 'solid' | 'dashed' | 'ornament' }
+  | { kind: 'page_break' }
+  | { kind: 'toc'; title?: string };
+
+export interface RichTextDocumentAst {
+  title: string;
+  subtitle?: string;
+  author?: string;
+  pageSize: RichDocumentPageSize;
+  theme: RichDocumentTheme;
+  fontFamily: string;
+  baseFontSizePx: number;
+  lineHeight: number;
+  showToc: boolean;
+  showWordCount: boolean;
+  blocks: RichTextBlock[];
+}
+
+export interface RichDocumentNode extends BaseNode {
+  category: 'view';
+  kind: 'rich_document';
+  title: string;
+  subtitle?: string;
+  author?: string;
+  pageSize: RichDocumentPageSize;
+  docTheme: RichDocumentTheme;
+  fontFamily?: string;
+  baseFontSizePx?: number;
+  lineHeight?: number;
+  editable: boolean;
+  showToolbar: boolean;
+  showOutline: boolean;
+  showWordCount: boolean;
+  showExportBar: boolean;
+  markdownSource?: string;
+  blocks: RichTextBlock[];
+  ariaLabel?: string;
+}
+
+export interface DocSectionNode extends BaseNode {
+  category: 'design';
+  kind: 'doc_section';
+  heading: string;
+  headingLevel: 1 | 2 | 3 | 4 | 5 | 6;
+  bodyMarkdown: string;
+  align?: RichTextAlign;
+  pageBreakBefore?: boolean;
+  columns?: 1 | 2 | 3;
+}
+
+export type DocParagraphBlockKind =
+  | 'paragraph'
+  | 'blockquote'
+  | 'bullet_list'
+  | 'numbered_list'
+  | 'checklist'
+  | 'code'
+  | 'callout'
+  | 'divider'
+  | 'toc'
+  | 'page_break';
+
+export interface DocParagraphNode extends BaseNode {
+  category: 'design';
+  kind: 'doc_paragraph';
+  blockKind: DocParagraphBlockKind;
+  text: string;
+  align?: RichTextAlign;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  codeLang?: string;
+  calloutTitle?: string;
+  calloutVariant?: 'info' | 'tip' | 'warning' | 'danger' | 'note';
+  linkHref?: string;
+  colorHex?: string;
+  highlightHex?: string;
+}
+
+export interface DocTableNode extends BaseNode {
+  category: 'design';
+  kind: 'doc_table';
+  caption?: string;
+  headers: string[];
+  staticRows: string[][];
+  striped?: boolean;
+  bordered?: boolean;
+}
+
+export type DocCalloutKind = 'info' | 'tip' | 'warning' | 'danger' | 'quote' | 'figure' | 'signature';
+
+export interface DocCalloutNode extends BaseNode {
+  category: 'design';
+  kind: 'doc_callout';
+  calloutKind: DocCalloutKind;
+  title: string;
+  body: string;
+  citeOrCaption?: string;
+  imageSrc?: string;
+  accentHex?: string;
 }
 export type DataNode = DataSourceNode | DataQueryNode;
 
@@ -1717,7 +1878,8 @@ export type ViewNode =
   | DividerNode
   | TemplatedControlNode
   | Canvas2DNode
-  | Viewport3DNode;
+  | Viewport3DNode
+  | RichDocumentNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -1775,6 +1937,10 @@ export type NodeByKindMap = {
   drawing_context: DrawingContextNode;
   model_3d: Model3DNode;
   light_3d: Light3DNode;
+  doc_section: DocSectionNode;
+  doc_paragraph: DocParagraphNode;
+  doc_table: DocTableNode;
+  doc_callout: DocCalloutNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
@@ -1826,6 +1992,7 @@ export type NodeByKindMap = {
   templated_control: TemplatedControlNode;
   canvas_2d: Canvas2DNode;
   viewport_3d: Viewport3DNode;
+  rich_document: RichDocumentNode;
 };
 
 export interface GraphEdge {
@@ -1874,7 +2041,9 @@ export type PresetKey =
   | 'di_simple'
   | 'clean_arch_orm'
   | 'canvas_2d_studio'
-  | 'webgl_3d_studio';
+  | 'webgl_3d_studio'
+  | 'rich_doc_editor'
+  | 'contract_report_builder';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -2189,7 +2358,8 @@ export type ModuleTemplateCategory =
   | 'Data'
   | 'Workflows'
   | 'Domain & DI'
-  | 'Graphics & 3D';
+  | 'Graphics & 3D'
+  | 'Rich Documents';
 
 export interface ModuleTemplateMeta {
   id: string;

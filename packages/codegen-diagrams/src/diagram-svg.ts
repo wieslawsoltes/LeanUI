@@ -363,6 +363,16 @@ function getNodeTypeBadge(node: GraphNode): string {
       return node.primitive;
     case 'light_3d':
       return 'Light3D';
+    case 'rich_document':
+      return 'RichDoc';
+    case 'doc_section':
+      return `H${node.headingLevel || 2}`;
+    case 'doc_paragraph':
+      return 'Para';
+    case 'doc_table':
+      return 'DocTbl';
+    case 'doc_callout':
+      return node.calloutKind || 'Note';
     default:
       return node.kind.slice(0, 8);
   }

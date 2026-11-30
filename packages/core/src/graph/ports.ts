@@ -605,6 +605,8 @@ export function getNodePorts(node: GraphNode): NodePorts {
               'DrawShape',
               'DrawCmd',
               'Scene3D',
+              'DocBlock',
+              'DocInline',
               'AnyValue'
             ],
             color: '#94a3b8'
@@ -1111,6 +1113,90 @@ export function getNodePorts(node: GraphNode): NodePorts {
           STYLE_IN
         ],
         outputs: [{ id: 'onOrbit', label: 'onOrbit', portType: 'Event', color: '#f59e0b' }]
+      };
+
+    /* Rich Text Document Primitives & Composable Document Control */
+    case 'doc_section':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List'],
+            color: '#38bdf8'
+          },
+          { id: 'children', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'DocInline'], color: '#0ea5e9' },
+          STYLE_IN
+        ],
+        outputs: [{ id: 'block', label: `H${node.headingLevel || 2} : DocBlock`, portType: 'DocBlock', color: '#0ea5e9' }]
+      };
+    case 'doc_paragraph':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          { id: 'inlines', label: 'inlines : DocInline', portType: 'DocInline', accepts: ['DocInline'], color: '#a855f7' },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'block', label: `${node.blockKind || 'paragraph'} : DocBlock`, portType: 'DocBlock', color: '#0ea5e9' },
+          { id: 'inline', label: 'run : DocInline', portType: 'DocInline', color: '#a855f7' }
+        ]
+      };
+    case 'doc_table':
+      return {
+        inputs: [
+          { id: 'rows', label: 'rows : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          STYLE_IN
+        ],
+        outputs: [{ id: 'block', label: 'table : DocBlock', portType: 'DocBlock', color: '#0ea5e9' }]
+      };
+    case 'doc_callout':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          STYLE_IN
+        ],
+        outputs: [{ id: 'block', label: `${node.calloutKind || 'info'} : DocBlock`, portType: 'DocBlock', color: '#14b8a6' }]
+      };
+    case 'rich_document':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'blocks', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'DocInline'], color: '#0ea5e9' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List'],
+            color: '#38bdf8'
+          },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [
+          { id: 'onChange', label: 'onChange', portType: 'Event', color: '#f59e0b' },
+          { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' }
+        ]
       };
   }
 }

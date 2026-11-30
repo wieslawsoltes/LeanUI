@@ -22,6 +22,7 @@ import {
   getResourcePlaceholderMismatches,
   getViewChildren,
   isPortCompatible,
+  isSafeDocUrl,
   isValidHexColor,
   resolveDiContainerGraph,
   resolveEffectiveStyleNode,
@@ -99,6 +100,11 @@ export function verifyGraph(
   const viewports3d = getNodesByKind(graph.nodes, 'viewport_3d');
   const models3d = getNodesByKind(graph.nodes, 'model_3d');
   const lights3d = getNodesByKind(graph.nodes, 'light_3d');
+  const richDocs = getNodesByKind(graph.nodes, 'rich_document');
+  const docSections = getNodesByKind(graph.nodes, 'doc_section');
+  const docParagraphs = getNodesByKind(graph.nodes, 'doc_paragraph');
+  const docTables = getNodesByKind(graph.nodes, 'doc_table');
+  const docCallouts = getNodesByKind(graph.nodes, 'doc_callout');
   const customFuncs = getLeanDefFunctions(graph.nodes);
 
   const states = getNodesByKind(graph.nodes, 'state');
@@ -1916,6 +1922,144 @@ export function verifyGraph(
     }
   });
 
+  // 6h. Rich Text Document Primitives Verification (DOC001–DOC003)
+  const checkDocExpressions = (nodeId: string, nodeName: string, raw: string | undefined) => {
+    if (!raw) return;
+    const re = /\{([^{}]+)\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(raw)) !== null) {
+      const expr = m[1].trim();
+      if (!expr) continue;
+      try {
+        ExprEngine.parse(expr);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DOC003',
+          nodeId,
+          message: `Rich document node '${nodeName}' has invalid expression '{${expr}}': ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(nodeId);
+      }
+    }
+  };
+
+  richDocs.forEach((doc) => {
+    if (!String(doc.title || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC001',
+        nodeId: doc.id,
+        message: `RichDocument '${doc.name}' must have a non-empty title`
+      });
+      invalidNodeIds.add(doc.id);
+    }
+    checkDocExpressions(doc.id, doc.name, doc.title);
+    checkDocExpressions(doc.id, doc.name, doc.subtitle);
+    checkDocExpressions(doc.id, doc.name, doc.author);
+    checkDocExpressions(doc.id, doc.name, doc.markdownSource);
+    const hasWiredBlocks = graph.edges.some((e) => e.toNode === doc.id && e.toPort === 'blocks');
+    if (!hasWiredBlocks && !doc.markdownSource?.trim() && !(doc.blocks && doc.blocks.length)) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'DOC001',
+        nodeId: doc.id,
+        message: `RichDocument '${doc.name}' has no inline blocks, markdownSource, or wired DocBlock primitives`
+      });
+    }
+  });
+
+  docSections.forEach((sec) => {
+    if ((sec.headingLevel ?? 2) < 1 || (sec.headingLevel ?? 2) > 6) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: sec.id,
+        message: `DocSection '${sec.name}' headingLevel (${sec.headingLevel}) must be between 1 and 6`
+      });
+      invalidNodeIds.add(sec.id);
+    }
+    if (sec.columns !== undefined && (sec.columns < 1 || sec.columns > 3)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: sec.id,
+        message: `DocSection '${sec.name}' columns (${sec.columns}) must be 1, 2, or 3`
+      });
+      invalidNodeIds.add(sec.id);
+    }
+    checkDocExpressions(sec.id, sec.name, sec.heading);
+    checkDocExpressions(sec.id, sec.name, sec.bodyMarkdown);
+  });
+
+  docParagraphs.forEach((dp) => {
+    if (dp.colorHex && !isValidHexColor(dp.colorHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: dp.id,
+        message: `DocParagraph '${dp.name}' has invalid colorHex '${dp.colorHex}'`
+      });
+      invalidNodeIds.add(dp.id);
+    }
+    if (dp.highlightHex && !isValidHexColor(dp.highlightHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: dp.id,
+        message: `DocParagraph '${dp.name}' has invalid highlightHex '${dp.highlightHex}'`
+      });
+      invalidNodeIds.add(dp.id);
+    }
+    if (dp.linkHref && !isSafeDocUrl(dp.linkHref)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC003',
+        nodeId: dp.id,
+        message: `DocParagraph '${dp.name}' linkHref '${dp.linkHref}' uses an unsafe URL scheme`
+      });
+      invalidNodeIds.add(dp.id);
+    }
+    checkDocExpressions(dp.id, dp.name, dp.text);
+  });
+
+  docTables.forEach((dt) => {
+    const hasRowsEdge = graph.edges.some((e) => e.toNode === dt.id && e.toPort === 'rows');
+    if (!hasRowsEdge && (!dt.headers || dt.headers.length === 0)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: dt.id,
+        message: `DocTable '${dt.name}' must define at least one header column or bind a List to 'rows'`
+      });
+      invalidNodeIds.add(dt.id);
+    }
+    checkDocExpressions(dt.id, dt.name, dt.caption);
+  });
+
+  docCallouts.forEach((dc) => {
+    if (dc.accentHex && !isValidHexColor(dc.accentHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: dc.id,
+        message: `DocCallout '${dc.name}' has invalid accentHex '${dc.accentHex}'`
+      });
+      invalidNodeIds.add(dc.id);
+    }
+    if (dc.imageSrc && !isSafeDocUrl(dc.imageSrc)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC003',
+        nodeId: dc.id,
+        message: `DocCallout '${dc.name}' imageSrc '${dc.imageSrc}' uses an unsafe URL scheme`
+      });
+      invalidNodeIds.add(dc.id);
+    }
+    checkDocExpressions(dc.id, dc.name, dc.title);
+    checkDocExpressions(dc.id, dc.name, dc.body);
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -1957,6 +2101,9 @@ export function verifyGraph(
     if (viewports3d.length) extras.push(`${viewports3d.length} Viewport3D`);
     if (models3d.length) extras.push(`${models3d.length} Model3D`);
     if (lights3d.length) extras.push(`${lights3d.length} Light3D`);
+    if (richDocs.length) extras.push(`${richDocs.length} RichDoc`);
+    const docPrims = docSections.length + docParagraphs.length + docTables.length + docCallouts.length;
+    if (docPrims) extras.push(`${docPrims} DocBlock`);
     const extraStr = extras.length ? `, ${extras.join(', ')}` : '';
     diagnostics.unshift({
       severity: 'info',

@@ -708,6 +708,109 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
       g.title = name;
       return g;
     }
+  },
+  {
+    id: 'rich_doc_page',
+    name: 'Rich Text Document & WYSIWYG Editor',
+    kind: 'screen',
+    category: 'Rich Documents',
+    defaultFolder: 'Documents/Editor',
+    defaultName: 'SpecificationDocument',
+    description: 'Interactive multi-section Rich Text Document with live WYSIWYG toolbar, outline TOC, checklists, tables, callouts & multi-format export.',
+    tags: ['richtext', 'document', 'wysiwyg', 'export'],
+    createGraph: (name) => {
+      const g = clonePreset('rich_doc_editor');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'dynamic_report_doc',
+    name: 'Dynamic Data-Driven Proposal / Invoice Document',
+    kind: 'screen',
+    category: 'Rich Documents',
+    defaultFolder: 'Documents/Reports',
+    defaultName: 'CommercialProposalDoc',
+    description: 'Data-driven executive A4 document binding live ViewModel state, Computed totals & Collection tables directly into rich document primitives.',
+    tags: ['richtext', 'report', 'invoice', 'collection', 'a4'],
+    createGraph: (name) => {
+      const g = clonePreset('contract_report_builder');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'doc_primitives_kit',
+    name: 'Composable Document Primitives Kit',
+    kind: 'design',
+    category: 'Rich Documents',
+    defaultFolder: 'Documents/Primitives',
+    defaultName: 'EditorialBlocksKit',
+    description: 'Reusable building blocks (DocSection, DocParagraph, DocTable, DocCallout) wired cleanly into a print-ready RichDocument surface.',
+    tags: ['richtext', 'primitives', 'blocks', 'editorial'],
+    createGraph: (name) => {
+      const rootId = uid('v');
+      const docId = uid('v');
+      const secId = uid('ds');
+      const calId = uid('dc');
+      return {
+        title: name,
+        nodes: [
+          {
+            id: secId,
+            category: 'design',
+            kind: 'doc_section',
+            name: `${name}Intro`,
+            heading: `${name} — Editorial Primer`,
+            headingLevel: 2,
+            bodyMarkdown: 'Compose rich documents from **Sections**, *Paragraphs*, `Code`, Tables, and Callouts with live preview and instant export.',
+            align: 'left',
+            columns: 1,
+            x: 80,
+            y: 60
+          },
+          {
+            id: calId,
+            category: 'design',
+            kind: 'doc_callout',
+            name: `${name}Note`,
+            calloutKind: 'info',
+            title: 'Reusable Block Primitive',
+            body: 'Wire any number of `DocBlock` nodes into `RichDocument.blocks` to assemble complex technical reports.',
+            accentHex: '#0ea5e9',
+            x: 80,
+            y: 230
+          },
+          { id: rootId, category: 'view', kind: 'container', name: `${name}Root`, tag: 'section', layout: 'col', styleVariant: 'card', x: 380, y: 40 },
+          {
+            id: docId,
+            category: 'view',
+            kind: 'rich_document',
+            name: `${name}Doc`,
+            title: name,
+            subtitle: 'Composed from LeanUI Rich Text Primitives',
+            author: 'Documentation Desk',
+            pageSize: 'fluid',
+            docTheme: 'technical',
+            editable: true,
+            showToolbar: true,
+            showOutline: true,
+            showWordCount: true,
+            showExportBar: true,
+            markdownSource: '',
+            blocks: [],
+            ariaLabel: `${name} Rich Document`,
+            x: 680,
+            y: 60
+          }
+        ],
+        edges: [
+          { id: uid('e'), fromNode: secId, fromPort: 'block', toNode: docId, toPort: 'blocks' },
+          { id: uid('e'), fromNode: calId, fromPort: 'block', toNode: docId, toPort: 'blocks' },
+          { id: uid('e'), fromNode: rootId, fromPort: 'children', toNode: docId, toPort: 'parent' }
+        ]
+      };
+    }
   }
 ];
 
@@ -934,6 +1037,28 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       createModuleFromTemplate(solution, proj.id, 'canvas_2d_drawing', `${proj.namespace}Canvas2D`, 'Canvas2D');
       createModuleFromTemplate(solution, proj.id, 'drawing_context_custom', `${proj.namespace}GaugeCtx`, 'DrawingContext');
       createModuleFromTemplate(solution, proj.id, 'webgl_3d_scene', `${proj.namespace}Scene3D`, 'Scenes3D');
+      return proj;
+    }
+  },
+  {
+    id: 'document_publishing_layer',
+    name: 'Rich Text Documents & Publishing Engine',
+    defaultNamespace: 'DocumentPublishing',
+    color: '#0ea5e9',
+    description: 'Composable Rich Text Documents, WYSIWYG editors, dynamic data-bound reports, and multi-format HTML/Markdown/Word/PDF exporters.',
+    folders: ['Documents/Editor', 'Documents/Reports', 'Documents/Primitives'],
+    modulesSummary: ['SpecificationDocument (Editor)', 'CommercialProposalDoc (Report)', 'EditorialBlocksKit (Primitives)'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#0ea5e9',
+        description: 'Rich Text Documents, Dynamic Reports & Publishing Primitives',
+        folders: ['Documents/Editor', 'Documents/Reports', 'Documents/Primitives'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'rich_doc_page', `${proj.namespace}Editor`, 'Documents/Editor');
+      createModuleFromTemplate(solution, proj.id, 'dynamic_report_doc', `${proj.namespace}Proposal`, 'Documents/Reports');
+      createModuleFromTemplate(solution, proj.id, 'doc_primitives_kit', `${proj.namespace}Blocks`, 'Documents/Primitives');
       return proj;
     }
   }
@@ -2013,6 +2138,104 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.scratchpads = [
         createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', webgl3d.id, '2D Canvas + 3D WebGL CAD Comparison'),
         createScratchpadBoardFromTemplate(sln, 'boundary_stress', sketch2d.id, '2D Shape Radius Boundary Stress')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'rich_doc_starter',
+    name: 'Rich Text Document & WYSIWYG Publishing Starter',
+    category: 'Starter',
+    badge: '2 Projects · 3 Document Views · WYSIWYG + Export',
+    description: 'Clean starter uniting an interactive WYSIWYG Rich Text Document Editor with a dynamic data-bound Commercial Proposal & Invoice Builder.',
+    projectsSummary: [
+      'Documents.Primitives (EditorialBlocksKit)',
+      'Documents.Apps (SpecificationDocument, CommercialProposalDoc)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Rich Text Document & WYSIWYG Publishing Starter');
+      const primProj = addProjectShell(sln, 'Documents.Primitives', {
+        namespace: 'Docs.Primitives',
+        color: '#a855f7',
+        description: 'Reusable document sections, tables, callouts & editorial blocks',
+        folders: ['Primitives']
+      });
+      const appProj = addProjectShell(sln, 'Documents.Apps', {
+        namespace: 'Docs.Apps',
+        color: '#0ea5e9',
+        description: 'Interactive WYSIWYG editors and reactive commercial report documents',
+        folders: ['Editor', 'Reports'],
+        references: [primProj.id]
+      });
+      const kit = createModuleFromTemplate(sln, primProj.id, 'doc_primitives_kit', 'EditorialBlocksKit', 'Primitives')!;
+      const ed = createModuleFromTemplate(sln, appProj.id, 'rich_doc_page', 'SpecificationDocument', 'Editor')!;
+      const rep = createModuleFromTemplate(sln, appProj.id, 'dynamic_report_doc', 'CommercialProposalDoc', 'Reports')!;
+
+      addWorkflowLink(sln, { fromModuleId: kit.id, fromPort: 'output', toModuleId: ed.id, toPort: 'input', kind: 'dependency', label: 'Primitives → Editor' });
+      addWorkflowLink(sln, { fromModuleId: ed.id, fromPort: 'output', toModuleId: rep.id, toPort: 'input', kind: 'navigate', label: 'Open Proposal Builder →', transition: 'slide' });
+
+      sln.activeModuleId = ed.id;
+      sln.entryModuleId = ed.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', ed.id, 'Rich Document Editor & Proposal Lab')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'enterprise_doc_publishing_suite',
+    name: 'Enterprise Document Publishing & Report Suite',
+    category: 'Showcase',
+    badge: '3 Projects · 6 Modules · WYSIWYG + Dynamic Reports + Scratchpad',
+    description:
+      'Complete multi-project enterprise publishing workspace featuring Shared Document ViewModels, Reusable Editorial Block Kits, RFC WYSIWYG Editor, Executive A4 Proposal Builder, Contract Review Board, and Scratchpad visual regression tests.',
+    projectsSummary: [
+      'Publishing.ViewModels (EditorialMetaVM)',
+      'Publishing.Primitives (EditorialBlocksKit, ComplianceChecklist)',
+      'Publishing.Documents (ArchitectureRfcEditor, ExecutiveProposalDoc, ReleaseNotesDoc)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Enterprise Document Publishing & Report Suite');
+      const vmProj = addProjectShell(sln, 'Publishing.ViewModels', {
+        namespace: 'Pub.ViewModels',
+        color: '#8b5cf6',
+        description: 'Shared metadata, client parameters & revision ViewModels',
+        folders: ['ViewModels']
+      });
+      const primProj = addProjectShell(sln, 'Publishing.Primitives', {
+        namespace: 'Pub.Primitives',
+        color: '#a855f7',
+        description: 'Reusable editorial sections, callouts & verified compliance checklists',
+        folders: ['Blocks', 'Compliance'],
+        references: [vmProj.id]
+      });
+      const docProj = addProjectShell(sln, 'Publishing.Documents', {
+        namespace: 'Pub.Documents',
+        color: '#0ea5e9',
+        description: 'Interactive WYSIWYG editors, A4 proposals & multi-format exporters',
+        folders: ['RFC', 'Commercial', 'Releases'],
+        references: [vmProj.id, primProj.id]
+      });
+
+      const vm = createModuleFromTemplate(sln, vmProj.id, 'viewmodel_store', 'EditorialMetaVM', 'ViewModels')!;
+      const kit = createModuleFromTemplate(sln, primProj.id, 'doc_primitives_kit', 'EditorialBlocksKit', 'Blocks')!;
+      const chk = createModuleFromTemplate(sln, primProj.id, 'doc_primitives_kit', 'ComplianceChecklist', 'Compliance')!;
+      const rfc = createModuleFromTemplate(sln, docProj.id, 'rich_doc_page', 'ArchitectureRfcEditor', 'RFC')!;
+      const prop = createModuleFromTemplate(sln, docProj.id, 'dynamic_report_doc', 'ExecutiveProposalDoc', 'Commercial')!;
+      const rel = createModuleFromTemplate(sln, docProj.id, 'rich_doc_page', 'ReleaseNotesDoc', 'Releases')!;
+
+      addWorkflowLink(sln, { fromModuleId: vm.id, fromPort: 'output', toModuleId: rfc.id, toPort: 'input', kind: 'state_sync', label: 'Sync Editorial Meta' });
+      addWorkflowLink(sln, { fromModuleId: vm.id, fromPort: 'output', toModuleId: prop.id, toPort: 'input', kind: 'state_sync', label: 'Sync Client Pricing' });
+      addWorkflowLink(sln, { fromModuleId: kit.id, fromPort: 'output', toModuleId: rfc.id, toPort: 'input', kind: 'dependency', label: 'Editorial Primitives' });
+      addWorkflowLink(sln, { fromModuleId: chk.id, fromPort: 'output', toModuleId: prop.id, toPort: 'input', kind: 'dependency', label: 'Compliance Checklist' });
+      addWorkflowLink(sln, { fromModuleId: rfc.id, fromPort: 'output', toModuleId: prop.id, toPort: 'input', kind: 'navigate', label: 'Switch to Commercial Proposal →', transition: 'slide' });
+      addWorkflowLink(sln, { fromModuleId: prop.id, fromPort: 'output', toModuleId: rel.id, toPort: 'input', kind: 'navigate', label: 'Publish Release Notes →', transition: 'fade' });
+
+      sln.activeModuleId = prop.id;
+      sln.entryModuleId = rfc.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', prop.id, 'RFC + Proposal Live Comparison Board'),
+        createScratchpadBoardFromTemplate(sln, 'boundary_stress', prop.id, 'Discount Invariant Boundary Stress')
       ];
       return sln;
     }

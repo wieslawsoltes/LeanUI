@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanDomainAndDi, emitLeanGraphics } from '@leanui/codegen-common';
+import { emitLeanDomainAndDi, emitLeanGraphics, emitLeanRichDocuments } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1134,6 +1134,9 @@ function emitModuleBody(
     if (node.kind === 'viewport_3d') {
       return `${pad}.text "div" (fun _ => ${JSON.stringify(`Viewport3D(${node.name}, ${node.widthPx}x${node.heightPx}, fov=${node.fovDeg})`)})`;
     }
+    if (node.kind === 'rich_document') {
+      return `${pad}.text "article" (fun _ => ${JSON.stringify(`RichDocument(${node.name}, ${node.pageSize}, ${node.docTheme})`)})`;
+    }
     if (node.kind === 'stepper') {
       const edge = getIncomingEdge(graph.edges, node.id, 'active');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -1867,6 +1870,9 @@ function emitModuleBody(
       if (node.kind === 'viewport_3d') {
         return `${pad}.text "div" ${JSON.stringify(`Viewport3D(${node.name}, ${node.widthPx}x${node.heightPx})`)} "" "" none`;
       }
+      if (node.kind === 'rich_document') {
+        return `${pad}.text "article" ${JSON.stringify(`RichDocument(${node.name}, ${node.pageSize})`)} "" "" none`;
+      }
       if (node.kind === 'stepper') {
         const edge = getIncomingEdge(graph.edges, node.id, 'active');
         const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -2058,6 +2064,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const gfxLines = emitLeanGraphics(graph);
   if (gfxLines.length) {
     lines.push(...gfxLines);
+  }
+  const docLines = emitLeanRichDocuments(graph);
+  if (docLines.length) {
+    lines.push(...docLines);
   }
 
   if (importLeanUI) {

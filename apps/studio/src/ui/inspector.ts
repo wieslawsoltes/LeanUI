@@ -161,7 +161,12 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   drawing_context: '#f43f5e',
   viewport_3d: '#06b6d4',
   model_3d: '#0ea5e9',
-  light_3d: '#f59e0b'
+  light_3d: '#f59e0b',
+  rich_document: '#0ea5e9',
+  doc_section: '#38bdf8',
+  doc_paragraph: '#a855f7',
+  doc_table: '#0284c7',
+  doc_callout: '#14b8a6'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -2457,6 +2462,71 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <div class="field-group"><label class="field-label" for="insp_l3d_pz">Pos Z</label><input class="input-ctrl mono" id="insp_l3d_pz" type="number" step="0.5" value="${node.posZ ?? 5}" /></div>
       </div>
     `;
+  } else if (node.kind === 'rich_document') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_rd_title">Document Title</label><input class="input-ctrl" id="insp_rd_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_rd_sub">Subtitle</label><input class="input-ctrl" id="insp_rd_sub" value="${escapeHtml(node.subtitle || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_rd_auth">Author</label><input class="input-ctrl" id="insp_rd_auth" value="${escapeHtml(node.author || '')}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rd_theme">Theme</label><select class="select-ctrl mono" id="insp_rd_theme">${(['editorial', 'technical', 'minimal', 'executive'] as const).map((t) => `<option value="${t}"${node.docTheme === t ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rd_page">Page Size</label><select class="select-ctrl mono" id="insp_rd_page">${(['fluid', 'a4', 'letter'] as const).map((p) => `<option value="${p}"${node.pageSize === p ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_rd_edit"${node.editable ? ' checked' : ''} /> Editable</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_rd_tb"${node.showToolbar ? ' checked' : ''} /> Toolbar</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_rd_toc"${node.showOutline ? ' checked' : ''} /> Outline TOC</label>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_rd_wc"${node.showWordCount ? ' checked' : ''} /> Word Count</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_rd_exp"${node.showExportBar ? ' checked' : ''} /> Export Bar</label>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_rd_md">Inline Markdown Source <span class="field-hint">optional — combines with wired DocBlock nodes</span></label><textarea class="textarea-ctrl mono" id="insp_rd_md" rows="5">${escapeHtml(node.markdownSource || '')}</textarea></div>
+    `;
+  } else if (node.kind === 'doc_section') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_ds_head">Section Heading</label><input class="input-ctrl" id="insp_ds_head" value="${escapeHtml(node.heading || '')}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ds_lvl">Heading Level</label><select class="select-ctrl mono" id="insp_ds_lvl">${([1, 2, 3, 4, 5, 6] as const).map((l) => `<option value="${l}"${node.headingLevel === l ? ' selected' : ''}>H${l}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_ds_cols">Columns</label><select class="select-ctrl mono" id="insp_ds_cols">${([1, 2, 3] as const).map((c) => `<option value="${c}"${(node.columns || 1) === c ? ' selected' : ''}>${c} col</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_ds_pb"${node.pageBreakBefore ? ' checked' : ''} /> Page Break Before</label>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_ds_body">Body Markdown</label><textarea class="textarea-ctrl mono" id="insp_ds_body" rows="6">${escapeHtml(node.bodyMarkdown || '')}</textarea></div>
+    `;
+  } else if (node.kind === 'doc_paragraph') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dp_bk">Block Kind</label><select class="select-ctrl mono" id="insp_dp_bk">${(['paragraph', 'blockquote', 'bullet_list', 'numbered_list', 'checklist', 'code', 'callout', 'divider', 'toc', 'page_break'] as const).map((k) => `<option value="${k}"${node.blockKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_dp_al">Align</label><select class="select-ctrl mono" id="insp_dp_al">${(['left', 'center', 'right', 'justify'] as const).map((a) => `<option value="${a}"${(node.align || 'left') === a ? ' selected' : ''}>${a}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dp_txt">Text / Items / Code</label><textarea class="textarea-ctrl mono" id="insp_dp_txt" rows="5">${escapeHtml(node.text || '')}</textarea></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dp_lang">Code Lang</label><input class="input-ctrl mono" id="insp_dp_lang" value="${escapeHtml(node.codeLang || 'lean4')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dp_href">Link URL</label><input class="input-ctrl mono" id="insp_dp_href" value="${escapeHtml(node.linkHref || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_dp_b"${node.bold ? ' checked' : ''} /> Bold</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_dp_i"${node.italic ? ' checked' : ''} /> Italic</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_dp_u"${node.underline ? ' checked' : ''} /> Underline</label>
+      </div>
+    `;
+  } else if (node.kind === 'doc_table') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_dt_cap">Caption</label><input class="input-ctrl" id="insp_dt_cap" value="${escapeHtml(node.caption || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_dt_hdrs">Headers (comma-separated)</label><input class="input-ctrl mono" id="insp_dt_hdrs" value="${escapeHtml((node.headers || []).join(', '))}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_dt_rows">Static Rows <span class="field-hint">pipe-separated per line (ignored when Collection wired to rows)</span></label><textarea class="textarea-ctrl mono" id="insp_dt_rows" rows="5">${escapeHtml((node.staticRows || []).map((r) => r.join(' | ')).join('\n'))}</textarea></div>
+    `;
+  } else if (node.kind === 'doc_callout') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dco_kind">Callout Kind</label><select class="select-ctrl mono" id="insp_dco_kind">${(['info', 'tip', 'warning', 'danger', 'quote', 'figure', 'signature'] as const).map((k) => `<option value="${k}"${node.calloutKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_dco_acc">Accent Hex</label><input class="input-ctrl mono" id="insp_dco_acc" value="${escapeHtml(node.accentHex || '#10b981')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dco_title">Title</label><input class="input-ctrl" id="insp_dco_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_dco_body">Body</label><textarea class="textarea-ctrl mono" id="insp_dco_body" rows="4">${escapeHtml(node.body || '')}</textarea></div>
+      <div class="field-group"><label class="field-label" for="insp_dco_cite">Citation / Caption</label><input class="input-ctrl" id="insp_dco_cite" value="${escapeHtml(node.citeOrCaption || '')}" /></div>
+    `;
   }
 
   const connectedEdges = state.edges.filter((e) => e.fromNode === node.id || e.toNode === node.id);
@@ -4070,6 +4140,60 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_l3d_px', (v) => { node.posX = Number(v) || 0; });
     wireSimple('insp_l3d_py', (v) => { node.posY = Number(v) || 0; });
     wireSimple('insp_l3d_pz', (v) => { node.posZ = Number(v) || 0; });
+  } else if (node.kind === 'rich_document') {
+    wireSimple('insp_rd_title', (v) => { node.title = v; });
+    wireSimple('insp_rd_sub', (v) => { node.subtitle = v; });
+    wireSimple('insp_rd_auth', (v) => { node.author = v; });
+    wireSimple('insp_rd_theme', (v) => { node.docTheme = v as typeof node.docTheme; }, 'change');
+    wireSimple('insp_rd_page', (v) => { node.pageSize = v as typeof node.pageSize; }, 'change');
+    wireSimple('insp_rd_md', (v) => { node.markdownSource = v; });
+    const wireChk = (id: string, fn: (checked: boolean) => void) => {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        fn((e.target as HTMLInputElement).checked);
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    };
+    wireChk('insp_rd_edit', (c) => { node.editable = c; });
+    wireChk('insp_rd_tb', (c) => { node.showToolbar = c; });
+    wireChk('insp_rd_toc', (c) => { node.showOutline = c; });
+    wireChk('insp_rd_wc', (c) => { node.showWordCount = c; });
+    wireChk('insp_rd_exp', (c) => { node.showExportBar = c; });
+  } else if (node.kind === 'doc_section') {
+    wireSimple('insp_ds_head', (v) => { node.heading = v; });
+    wireSimple('insp_ds_lvl', (v) => { node.headingLevel = Math.min(6, Math.max(1, Number(v) || 2)) as 1 | 2 | 3 | 4 | 5 | 6; }, 'change');
+    wireSimple('insp_ds_cols', (v) => { node.columns = Math.min(3, Math.max(1, Number(v) || 1)) as 1 | 2 | 3; }, 'change');
+    wireSimple('insp_ds_body', (v) => { node.bodyMarkdown = v; });
+    document.getElementById('insp_ds_pb')?.addEventListener('change', (e) => {
+      node.pageBreakBefore = (e.target as HTMLInputElement).checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  } else if (node.kind === 'doc_paragraph') {
+    wireSimple('insp_dp_bk', (v) => { node.blockKind = v as typeof node.blockKind; }, 'change');
+    wireSimple('insp_dp_al', (v) => { node.align = v as typeof node.align; }, 'change');
+    wireSimple('insp_dp_txt', (v) => { node.text = v; });
+    wireSimple('insp_dp_lang', (v) => { node.codeLang = v; });
+    wireSimple('insp_dp_href', (v) => { node.linkHref = v.trim(); });
+    for (const [id, key] of [['insp_dp_b', 'bold'], ['insp_dp_i', 'italic'], ['insp_dp_u', 'underline']] as const) {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        node[key] = (e.target as HTMLInputElement).checked;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    }
+  } else if (node.kind === 'doc_table') {
+    wireSimple('insp_dt_cap', (v) => { node.caption = v; });
+    wireSimple('insp_dt_hdrs', (v) => { node.headers = v.split(',').map((s) => s.trim()).filter(Boolean); });
+    wireSimple('insp_dt_rows', (v) => {
+      node.staticRows = v.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.split('|').map((c) => c.trim()));
+    });
+  } else if (node.kind === 'doc_callout') {
+    wireSimple('insp_dco_kind', (v) => { node.calloutKind = v as typeof node.calloutKind; }, 'change');
+    wireSimple('insp_dco_acc', (v) => { node.accentHex = v.trim(); });
+    wireSimple('insp_dco_title', (v) => { node.title = v; });
+    wireSimple('insp_dco_body', (v) => { node.body = v; });
+    wireSimple('insp_dco_cite', (v) => { node.citeOrCaption = v; });
   }
   void ('' as unknown as ResourceTokenKind);
 

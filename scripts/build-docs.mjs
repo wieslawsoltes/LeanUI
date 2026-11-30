@@ -49,6 +49,7 @@ const DOC_SECTIONS = [
       { file: 'guide-explode-and-3d-orbit.md', slug: 'guide-explode-and-3d-orbit', label: 'Tutorial · Explode & 3D Orbit' },
       { file: 'guide-di-ioc-domain-orm-mocking.md', slug: 'guide-di-ioc-domain-orm-mocking', label: 'Tutorial · DI, Domain, ORM & Mocks' },
       { file: 'guide-canvas-drawing-and-3d.md', slug: 'guide-canvas-drawing-and-3d', label: 'Tutorial · 2D Canvas, DrawingCtx & 3D WebGL' },
+      { file: 'guide-rich-text-documents.md', slug: 'guide-rich-text-documents', label: 'Tutorial · Rich Text Documents & Export' },
       {
         file: '13-large-scale-architecture-and-scratchpad.md',
         slug: '13-large-scale-architecture-and-scratchpad',
@@ -99,6 +100,7 @@ const DOC_SECTIONS = [
       { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog (75 Kinds)' },
       { file: '14-di-domain-orm-reference.md', slug: '14-di-domain-orm-reference', label: 'DI, Domain, ORM & Mock Ref' },
       { file: '15-graphics-2d-3d-reference.md', slug: '15-graphics-2d-3d-reference', label: '2D Canvas, DrawingCtx & 3D WebGL Ref' },
+      { file: '16-rich-text-documents-reference.md', slug: '16-rich-text-documents-reference', label: 'Rich Text Documents & Export Ref' },
       { file: '07-codegen-cli-and-mcp.md', slug: '07-codegen-cli-and-mcp', label: 'CodeGen, CLI, MCP & ACP v2' },
       {
         file: '09-architecture-and-agent-guidelines.md',

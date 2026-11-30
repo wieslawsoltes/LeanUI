@@ -26,7 +26,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitJsDomainAndDi, emitJsGraphicsRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsRichDocRuntime } from '@leanui/codegen-common';
 
 function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
@@ -452,6 +452,9 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     if (node.kind === 'viewport_3d') {
       return `${pad}<div style="content-visibility:auto;contain-intrinsic-size:auto 300px"><canvas data-lean-viewport3d="${escapeHtml(node.name)}" width="${node.widthPx || 460}" height="${node.heightPx || 280}" data-bg="${escapeHtml(node.bgHex || '#0b1120')}" role="img" aria-label="${escapeHtml(node.ariaLabel || node.name)}" style="width:100%;max-width:${node.widthPx || 460}px;border-radius:8px;border:1px solid #334155"></canvas></div>`;
     }
+    if (node.kind === 'rich_document') {
+      return `${pad}<article data-lean-richdoc="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}" data-subtitle="${escapeHtml(node.subtitle || '')}" data-author="${escapeHtml(node.author || '')}" ${node.editable ? 'contenteditable="true"' : ''} style="border:1px solid #cbd5e1;border-radius:10px;padding:18px;background:#ffffff;color:#0f172a"></article>`;
+    }
     if (node.kind === 'stepper') {
       const stepsHtml = (node.steps || []).map((s, i) => `<span class="badge">${i + 1}. ${escapeHtml(s)}</span>`).join(' ');
       return `${pad}<div class="layout-row">${stepsHtml}</div>`;
@@ -803,6 +806,7 @@ ${actionCases || '      default: break;'}
     function render() {
       const env = deriveEnv();
       if (typeof __renderAllGraphics === 'function') __renderAllGraphics(env);
+      if (typeof __renderAllRichDocs === 'function') __renderAllRichDocs(env);
 
       document.querySelectorAll('[data-bind-text]').forEach(el => {
         const key = el.getAttribute('data-bind-text');
@@ -1092,7 +1096,7 @@ ${actionCases || '      default: break;'}
 
     render();
     DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
-${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}  </script>
+${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}  </script>
 </body>
 </html>
 `;

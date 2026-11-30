@@ -1194,6 +1194,92 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'doc_section':
+      return {
+        id,
+        category: 'design',
+        kind: 'doc_section',
+        name: `Section${count}`,
+        heading: `Section ${count}: Overview`,
+        headingLevel: 2,
+        bodyMarkdown: 'Write **rich formatted** body text with *italics*, `inline code`, and reactive `{state}` tokens.',
+        align: 'left',
+        pageBreakBefore: false,
+        columns: 1,
+        x,
+        y
+      };
+    case 'doc_paragraph':
+      return {
+        id,
+        category: 'design',
+        kind: 'doc_paragraph',
+        name: `Paragraph${count}`,
+        blockKind: 'paragraph',
+        text: 'Composable rich text paragraph supporting **bold**, *italic*, <u>underline</u>, and live state bindings.',
+        align: 'left',
+        bold: false,
+        italic: false,
+        underline: false,
+        codeLang: 'lean4',
+        calloutTitle: 'Note',
+        calloutVariant: 'info',
+        x,
+        y
+      };
+    case 'doc_table':
+      return {
+        id,
+        category: 'design',
+        kind: 'doc_table',
+        name: `DocTable${count}`,
+        caption: `Table ${count}: Key Metrics`,
+        headers: ['Item', 'Category', 'Status'],
+        staticRows: [
+          ['Formal Spec', 'Verification', 'Proved'],
+          ['Rich Document', 'Publishing', 'Ready']
+        ],
+        striped: true,
+        bordered: true,
+        x,
+        y
+      };
+    case 'doc_callout':
+      return {
+        id,
+        category: 'design',
+        kind: 'doc_callout',
+        name: `Callout${count}`,
+        calloutKind: 'tip',
+        title: `Executive Highlight ${count}`,
+        body: 'All document sections, tables, and callouts export cleanly to **HTML**, **Markdown**, **Word (.doc)**, **JSON AST**, and **Print/PDF**.',
+        citeOrCaption: 'LeanUI Publishing Engine',
+        accentHex: '#10b981',
+        x,
+        y
+      };
+    case 'rich_document':
+      return {
+        id,
+        category: 'view',
+        kind: 'rich_document',
+        name: `RichDoc${count}`,
+        title: `Technical Specification ${count}`,
+        subtitle: 'Composable Rich Text Document built from common primitives',
+        author: 'LeanUI Studio',
+        pageSize: 'fluid',
+        docTheme: 'editorial',
+        editable: true,
+        showToolbar: true,
+        showOutline: true,
+        showWordCount: true,
+        showExportBar: true,
+        markdownSource: '',
+        blocks: [],
+        ariaLabel: `Rich Text Document ${count}`,
+        x,
+        y
+      };
   }
 }
 

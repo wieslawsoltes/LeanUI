@@ -36,6 +36,7 @@ import {
 } from '@leanui/core';
 import type { StudioState } from '../state.js';
 import { mountCanvas2DControl, mountViewport3DControl } from './graphics-renderer.js';
+import { mountRichDocumentControl } from './richtext-renderer.js';
 
 export interface ConnectedModuleLink {
   id: string;
@@ -1221,6 +1222,13 @@ export function renderLiveModuleUi(args: {
       const box = document.createElement('div');
       box.className = 'gen-viewport3d-wrap';
       mountViewport3DControl(box, node, graph, env, { compact: true });
+      return box;
+    }
+
+    if (node.kind === 'rich_document') {
+      const box = document.createElement('div');
+      box.className = 'gen-richdoc-wrap';
+      mountRichDocumentControl(box, node, graph, env, { compact: true });
       return box;
     }
 
