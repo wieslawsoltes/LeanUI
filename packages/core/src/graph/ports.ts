@@ -110,6 +110,13 @@ export function getNodePorts(node: GraphNode): NodePorts {
       return {
         inputs: [
           {
+            id: 'members',
+            label: 'fields/methods : Member',
+            portType: 'DomainMember',
+            accepts: ['DomainMember', 'ServiceMember'],
+            color: '#38bdf8'
+          },
+          {
             id: 'deps',
             label: 'refs : Domain',
             portType: 'DomainModel',
@@ -123,6 +130,26 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'schema', label: 'schema : List', portType: 'List', color: '#0284c7' }
         ]
       };
+    case 'domain_field':
+      return {
+        inputs: [
+          {
+            id: 'ref',
+            label: 'fk : Domain',
+            portType: 'DomainModel',
+            accepts: ['DomainModel'],
+            color: '#0ea5e9'
+          }
+        ],
+        outputs: [
+          {
+            id: 'field',
+            label: `${node.fieldName || 'field'} : ${node.fieldType}`,
+            portType: 'DomainMember',
+            color: '#38bdf8'
+          }
+        ]
+      };
     case 'db_mapping':
       return {
         inputs: [
@@ -132,6 +159,13 @@ export function getNodePorts(node: GraphNode): NodePorts {
             portType: 'DomainModel',
             accepts: ['DomainModel'],
             color: '#0ea5e9'
+          },
+          {
+            id: 'columns',
+            label: 'cols : DbSchema',
+            portType: 'DbSchemaPart',
+            accepts: ['DbSchemaPart', 'DomainMember'],
+            color: '#14b8a6'
           },
           {
             id: 'source',
@@ -147,9 +181,26 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'ddl', label: 'ddl : String', portType: 'String', color: '#14b8a6' }
         ]
       };
+    case 'db_column':
+      return {
+        inputs: [
+          { id: 'field', label: 'from : Field', portType: 'DomainMember', accepts: ['DomainMember'], color: '#38bdf8' },
+          { id: 'target', label: 'fk : Domain', portType: 'DomainModel', accepts: ['DomainModel'], color: '#0ea5e9' }
+        ],
+        outputs: [
+          { id: 'col', label: `${node.column || node.property} : DbCol`, portType: 'DbSchemaPart', color: '#14b8a6' }
+        ]
+      };
     case 'service_contract':
       return {
         inputs: [
+          {
+            id: 'members',
+            label: 'methods : Member',
+            portType: 'ServiceMember',
+            accepts: ['ServiceMember'],
+            color: '#818cf8'
+          },
           {
             id: 'models',
             label: 'models : Domain',
@@ -178,6 +229,13 @@ export function getNodePorts(node: GraphNode): NodePorts {
             color: '#6366f1'
           },
           {
+            id: 'members',
+            label: 'methods : Member',
+            portType: 'ServiceMember',
+            accepts: ['ServiceMember'],
+            color: '#818cf8'
+          },
+          {
             id: 'inject',
             label: 'inject : Service',
             portType: 'Service',
@@ -197,6 +255,17 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'result', label: 'result : Any', portType: 'AnyValue', color: '#a855f7' }
         ]
       };
+    case 'service_method':
+      return {
+        inputs: [
+          { id: 'inject', label: 'uses : Service', portType: 'Service', accepts: ['Service'], color: '#8b5cf6' },
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'method', label: `${node.methodName || 'method'}() : ${node.returnType}`, portType: 'ServiceMember', color: '#818cf8' },
+          { id: 'result', label: `out : ${node.returnType}`, portType: node.returnType, color: '#a855f7' }
+        ]
+      };
     case 'di_container':
       return {
         inputs: [
@@ -204,8 +273,15 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'register',
             label: 'register : Service',
             portType: 'Service',
-            accepts: ['Service'],
+            accepts: ['Service', 'DiBinding'],
             color: '#8b5cf6'
+          },
+          {
+            id: 'bindings',
+            label: 'bindings : DiBinding',
+            portType: 'DiBinding',
+            accepts: ['DiBinding', 'Service'],
+            color: '#c084fc'
           },
           {
             id: 'contracts',
@@ -220,6 +296,30 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'healthy', label: 'healthy : Bool', portType: 'Bool', color: '#10b981' }
         ]
       };
+    case 'di_binding':
+      return {
+        inputs: [
+          { id: 'contract', label: 'token : Contract', portType: 'ServiceContract', accepts: ['ServiceContract'], color: '#6366f1' },
+          { id: 'impl', label: 'impl : Service', portType: 'Service', accepts: ['Service'], color: '#8b5cf6' }
+        ],
+        outputs: [
+          { id: 'binding', label: `${node.lifetime} : DiBinding`, portType: 'DiBinding', color: '#c084fc' },
+          { id: 'service', label: 'svc : Service', portType: 'Service', color: '#8b5cf6' }
+        ]
+      };
+    case 'di_module':
+      return {
+        inputs: [
+          { id: 'import', label: 'imports : Service', portType: 'Service', accepts: ['Service', 'DiBinding', 'DomainModel', 'ServiceContract'], color: '#a855f7' },
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'module', label: `${node.moduleName || 'Module'} : Service`, portType: 'Service', color: '#a855f7' },
+          { id: 'binding', label: 'exports : DiBinding', portType: 'DiBinding', color: '#c084fc' },
+          { id: 'model', label: 'models : Domain', portType: 'DomainModel', color: '#0ea5e9' },
+          { id: 'contract', label: 'contracts : Contract', portType: 'ServiceContract', color: '#6366f1' }
+        ]
+      };
     case 'mock_service':
       return {
         inputs: [
@@ -229,6 +329,13 @@ export function getNodePorts(node: GraphNode): NodePorts {
             portType: 'ServiceContract',
             accepts: ['ServiceContract'],
             color: '#6366f1'
+          },
+          {
+            id: 'stubs',
+            label: 'stubs : MockRule',
+            portType: 'MockRule',
+            accepts: ['MockRule'],
+            color: '#fbbf24'
           },
           {
             id: 'models',
@@ -241,6 +348,15 @@ export function getNodePorts(node: GraphNode): NodePorts {
         outputs: [
           { id: 'service', label: `mock (${node.mockMode})`, portType: 'Service', color: '#f59e0b' },
           { id: 'calls', label: 'calls : Nat', portType: 'Nat', color: '#f59e0b' }
+        ]
+      };
+    case 'mock_stub':
+      return {
+        inputs: [
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'stub', label: `${node.method || 'stub'}() : MockRule`, portType: 'MockRule', color: '#fbbf24' }
         ]
       };
 
@@ -369,6 +485,8 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: [
           { id: 'out', label: 'ready : Bool', portType: 'Bool', color: '#a855f7' },
+          { id: 'service', label: 'di : Service', portType: 'Service', color: '#8b5cf6' },
+          { id: 'model', label: 'domain : Domain', portType: 'DomainModel', color: '#0ea5e9' },
           { id: 'draw', label: 'ctx : DrawCmd', portType: 'DrawCmd', color: '#f43f5e' },
           { id: 'scene', label: 'scene : Scene3D', portType: 'Scene3D', color: '#06b6d4' }
         ]

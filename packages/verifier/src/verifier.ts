@@ -2,6 +2,7 @@ import {
   CONTAINER_VIEW_KINDS,
   ExprEngine,
   applyActionToState,
+  compileEffectiveDomainGraph,
   computeInitialStateMap,
   computeWcagContrastX10,
   detectResourceTokenCycles,
@@ -1552,13 +1553,85 @@ export function verifyGraph(
     }
   }
 
-  // 6k. Domain Models, Database/ORM Mappings, Services, DI/IoC Containers & Mocks Verification
-  const domainEntities = getNodesByKind(graph.nodes, 'domain_entity');
-  const dbMappings = getNodesByKind(graph.nodes, 'db_mapping');
-  const serviceContracts = getNodesByKind(graph.nodes, 'service_contract');
-  const serviceClasses = getNodesByKind(graph.nodes, 'service_class');
-  const diContainers = getNodesByKind(graph.nodes, 'di_container');
-  const mockServices = getNodesByKind(graph.nodes, 'mock_service');
+  // 6k. Domain Models, Database/ORM Mappings, Services, DI/IoC Containers, Atomic Nodes & Sub-Program Modules Verification
+  const effDomain = compileEffectiveDomainGraph(graph);
+  const domainEntities = effDomain.entities;
+  const dbMappings = effDomain.mappings;
+  const serviceContracts = effDomain.contracts;
+  const serviceClasses = effDomain.services;
+  const diContainers = effDomain.containers;
+  const mockServices = effDomain.mocks;
+  const diModules = effDomain.modules;
+
+  // Validate syntax on standalone, wired, AND sub-program ServiceMethodNode & MockStubNode expressions
+  const checkedExprKeys = new Set<string>();
+  effDomain.allNodes.forEach((dn) => {
+    if (dn.kind === 'service_method' && dn.bodyExpr?.trim()) {
+      checkedExprKeys.add(`sm:${dn.methodName || dn.name}:${dn.bodyExpr}`);
+      try {
+        ExprEngine.parse(dn.bodyExpr);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DI002',
+          nodeId: dn.id,
+          message: `ServiceMethod '${dn.methodName || dn.name}' has invalid bodyExpr '${dn.bodyExpr}': ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(dn.id);
+      }
+    } else if (dn.kind === 'mock_stub' && dn.returnExpr?.trim()) {
+      checkedExprKeys.add(`ms:${dn.method || dn.name}:${dn.returnExpr}`);
+      try {
+        ExprEngine.parse(dn.returnExpr);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'MOCK001',
+          nodeId: dn.id,
+          message: `MockStub '${dn.method || dn.name}' has invalid returnExpr '${dn.returnExpr}': ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(dn.id);
+      }
+    }
+  });
+  serviceClasses.forEach((svc) => {
+    (svc.methods || []).forEach((m) => {
+      if (!m.bodyExpr?.trim()) return;
+      const key = `sm:${m.name}:${m.bodyExpr}`;
+      if (checkedExprKeys.has(key)) return;
+      checkedExprKeys.add(key);
+      try {
+        ExprEngine.parse(m.bodyExpr);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DI002',
+          nodeId: svc.id,
+          message: `Service '${svc.className || svc.name}' method '${m.name}' has invalid bodyExpr '${m.bodyExpr}': ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(svc.id);
+      }
+    });
+  });
+  mockServices.forEach((mk) => {
+    (mk.stubs || []).forEach((s) => {
+      if (!s.returnExpr?.trim()) return;
+      const key = `ms:${s.method}:${s.returnExpr}`;
+      if (checkedExprKeys.has(key)) return;
+      checkedExprKeys.add(key);
+      try {
+        ExprEngine.parse(s.returnExpr);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'MOCK001',
+          nodeId: mk.id,
+          message: `Mock '${mk.name}' stub '${s.method}' has invalid returnExpr '${s.returnExpr}': ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(mk.id);
+      }
+    });
+  });
 
   const entityByName = new Map(domainEntities.map((e) => [e.name, e]));
   const contractByName = new Map<string, typeof serviceContracts[number]>();
@@ -1634,12 +1707,9 @@ export function verifyGraph(
       });
       invalidNodeIds.add(dbm.id);
     }
-    const entityEdge = getIncomingEdge(graph.edges, dbm.id, 'entity');
-    const wiredEntity = entityEdge ? getNodeById(graph.nodes, entityEdge.fromNode) : null;
-    const targetEnt =
-      wiredEntity && wiredEntity.kind === 'domain_entity'
-        ? wiredEntity
-        : entityByName.get(dbm.entityName) ?? null;
+    const entityEdge = getIncomingEdge(effDomain.allEdges, dbm.id, 'entity');
+    const wiredEntity = entityEdge ? effDomain.entities.find((e) => e.id === entityEdge.fromNode) ?? null : null;
+    const targetEnt = wiredEntity ?? entityByName.get(dbm.entityName) ?? null;
 
     if (targetEnt) {
       const validProps = new Set((targetEnt.fields || []).map((f) => f.name));
@@ -2621,6 +2691,7 @@ export function verifyGraph(
     if (dbMappings.length) extras.push(`${dbMappings.length} DbMap`);
     if (serviceClasses.length) extras.push(`${serviceClasses.length} Service`);
     if (diContainers.length) extras.push(`${diContainers.length} IoC`);
+    if (diModules.length) extras.push(`${diModules.length} DiModule`);
     if (mockServices.length) extras.push(`${mockServices.length} Mock`);
     if (canvases2d.length) extras.push(`${canvases2d.length} Canvas2D`);
     if (shapes2d.length) extras.push(`${shapes2d.length} Shape2D`);

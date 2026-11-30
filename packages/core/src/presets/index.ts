@@ -17,6 +17,8 @@ import { WORKSPACE_IDE_PRESET } from './workspace-ide.js';
 import { NAV_DASHBOARD_PRESET } from './nav-dashboard.js';
 import { DI_SIMPLE_PRESET } from './di-simple.js';
 import { CLEAN_ARCH_ORM_PRESET } from './clean-arch-orm.js';
+import { DI_NODE_GRAPH_STUDIO_PRESET } from './di-node-graph-studio.js';
+import { DI_MODULAR_SUBPROGRAMS_PRESET } from './di-modular-subprograms.js';
 import { CANVAS_2D_STUDIO_PRESET } from './canvas-2d-studio.js';
 import { WEBGL_3D_STUDIO_PRESET } from './webgl-3d-studio.js';
 import { DRAW_CTX_PROGRAM_STUDIO_PRESET } from './draw-ctx-program-studio.js';
@@ -47,6 +49,8 @@ export {
   NAV_DASHBOARD_PRESET,
   DI_SIMPLE_PRESET,
   CLEAN_ARCH_ORM_PRESET,
+  DI_NODE_GRAPH_STUDIO_PRESET,
+  DI_MODULAR_SUBPROGRAMS_PRESET,
   CANVAS_2D_STUDIO_PRESET,
   WEBGL_3D_STUDIO_PRESET,
   DRAW_CTX_PROGRAM_STUDIO_PRESET,
@@ -78,6 +82,8 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   nav_dashboard: NAV_DASHBOARD_PRESET,
   di_simple: DI_SIMPLE_PRESET,
   clean_arch_orm: CLEAN_ARCH_ORM_PRESET,
+  di_node_graph_studio: DI_NODE_GRAPH_STUDIO_PRESET,
+  di_modular_subprograms: DI_MODULAR_SUBPROGRAMS_PRESET,
   canvas_2d_studio: CANVAS_2D_STUDIO_PRESET,
   webgl_3d_studio: WEBGL_3D_STUDIO_PRESET,
   draw_ctx_program_studio: DRAW_CTX_PROGRAM_STUDIO_PRESET,
@@ -109,6 +115,8 @@ export const PRESET_LIST: PresetDefinition[] = [
   NAV_DASHBOARD_PRESET,
   DI_SIMPLE_PRESET,
   CLEAN_ARCH_ORM_PRESET,
+  DI_NODE_GRAPH_STUDIO_PRESET,
+  DI_MODULAR_SUBPROGRAMS_PRESET,
   CANVAS_2D_STUDIO_PRESET,
   WEBGL_3D_STUDIO_PRESET,
   DRAW_CTX_PROGRAM_STUDIO_PRESET,

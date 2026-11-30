@@ -618,6 +618,36 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
     }
   },
   {
+    id: 'di_node_graph_composable',
+    name: 'Visual Node-Graph DI/IoC & Service Sub-Programs',
+    kind: 'service',
+    category: 'Domain & DI',
+    defaultFolder: 'Services/NodeGraphDI',
+    defaultName: 'DiNodeGraphStudio',
+    description: 'Every DI/ORM/Service part defined via atomic nodes (DomainField, DbColumn, ServiceMethod, DiBinding, MockStub) and drill-down Sub-Programs.',
+    tags: ['di', 'ioc', 'service-method', 'subprogram', 'di-module'],
+    createGraph: (name) => {
+      const g = clonePreset('di_node_graph_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'di_modular_subprogram_stack',
+    name: 'Reusable Multi-Module DI Sub-Programs Stack',
+    kind: 'service',
+    category: 'Domain & DI',
+    defaultFolder: 'Services/ModularDI',
+    defaultName: 'ModularDiSubPrograms',
+    description: 'Composes AuthDiModule, BillingDiModule, and AnalyticsSubProgram into a verified RootCompositionContainer with dual live mocks.',
+    tags: ['di', 'ioc', 'di-module', 'subprogram', 'clean-arch'],
+    createGraph: (name) => {
+      const g = clonePreset('di_modular_subprograms');
+      g.title = name;
+      return g;
+    }
+  },
+  {
     id: 'canvas_2d_drawing',
     name: '2D Vector Canvas & Shapes Board',
     kind: 'screen',

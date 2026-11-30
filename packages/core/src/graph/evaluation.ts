@@ -1,5 +1,5 @@
 import { coerceRowsToSchema, executeDataQuery } from '../data/index.js';
-import { evaluateDomainRuntimeIntoEnv } from '../domain/index.js';
+import { compileEffectiveDomainGraph, evaluateDomainRuntimeIntoEnv } from '../domain/index.js';
 import { ExprEngine } from '../expr/index.js';
 import type {
   ActionNode,
@@ -41,17 +41,18 @@ export function computeInitialStateMap(graph: Pick<SpecGraph, 'nodes'>): Runtime
     map[`${sm.name}_step`] = 0;
     map[`${sm.name}_done`] = Boolean((sm.terminalStates || []).includes(String(map[sm.name])));
   });
-  getNodesByKind(graph.nodes, 'db_mapping').forEach((dbm) => {
+  const effectiveDom = compileEffectiveDomainGraph({ nodes: graph.nodes, edges: [] });
+  effectiveDom.mappings.forEach((dbm) => {
     const rows = cloneGraph(dbm.seedRows ?? []);
     map[dbm.name] = rows;
     map[`${dbm.name}_count`] = rows.length;
   });
-  getNodesByKind(graph.nodes, 'mock_service').forEach((mk) => {
+  effectiveDom.mocks.forEach((mk) => {
     map[`${mk.name}_enabled`] = Boolean(mk.enabled);
     map[`${mk.name}_mode`] = mk.mockMode;
     map[`${mk.name}_calls`] = 0;
   });
-  getNodesByKind(graph.nodes, 'di_container').forEach((ctr) => {
+  effectiveDom.containers.forEach((ctr) => {
     map[`${ctr.name}_env`] = ctr.environment;
   });
   return map;
@@ -272,10 +273,10 @@ export function applyActionToState(
     // Ignore malformed actions at runtime
   }
 
-  // Record spy call counts on any active MockService wired into this action or DI container
+  // Record spy call counts on any active MockService wired into this action or DI container (including nested di_module/subprogram mocks)
   const diEdge = getIncomingEdge(graph.edges, actionNode.id, 'di');
   if (diEdge) {
-    getNodesByKind(graph.nodes, 'mock_service').forEach((mk) => {
+    compileEffectiveDomainGraph(graph).mocks.forEach((mk) => {
       const enabled = next[`${mk.name}_enabled`] !== undefined ? Boolean(next[`${mk.name}_enabled`]) : mk.enabled;
       if (enabled) {
         next[`${mk.name}_calls`] = Number(next[`${mk.name}_calls`] ?? 0) + 1;

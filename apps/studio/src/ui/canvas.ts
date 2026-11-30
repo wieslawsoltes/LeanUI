@@ -94,21 +94,43 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `⊢ ${node.statement || 'True'}`;
     case 'lean_tactic':
       return `${node.declKind} ${node.pattern || ''}`;
-    case 'domain_entity':
-      return `${node.entityKind} ${node.name} (${(node.fields || []).length} fields · ${(node.invariants || []).length} inv)`;
-    case 'db_mapping':
-      return `${node.dialect.toUpperCase()} ${node.tableName} (${(node.columns || []).length} cols · ${(node.seedRows || []).length} rows)`;
-    case 'service_contract':
-      return `interface ${node.interfaceName} (${(node.methods || []).length} methods)`;
-    case 'service_class':
-      return `${node.lifetime} ${node.className}${node.implementsContract ? ` : ${node.implementsContract}` : ''}`;
-    case 'di_container':
-      return `IoC [${node.environment}] • ${(node.registrations || []).length} regs`;
+    case 'domain_entity': {
+      const subN = node.subGraph?.nodes.length ?? 0;
+      return `${node.entityKind} ${node.name} (${subN > 0 ? `↗ ${subN} sub` : `${(node.fields || []).length} fields`})`;
+    }
+    case 'domain_field':
+      return `${node.fieldName} : ${node.fieldType}${node.primaryKey ? ' [PK]' : ''}${node.foreignKey ? ` → ${node.foreignKey.targetSource}` : ''}`;
+    case 'db_mapping': {
+      const subN = node.subGraph?.nodes.length ?? 0;
+      return `${node.dialect.toUpperCase()} ${node.tableName} (${subN > 0 ? `↗ ${subN} cols` : `${(node.columns || []).length} cols`})`;
+    }
+    case 'db_column':
+      return `${node.column} ${node.sqlType}${node.primaryKey ? ' PK' : ''}${node.targetEntity ? ` → ${node.targetEntity}` : ''}`;
+    case 'service_contract': {
+      const subN = node.subGraph?.nodes.length ?? 0;
+      return `interface ${node.interfaceName} (${subN > 0 ? `↗ ${subN} sub` : `${(node.methods || []).length} methods`})`;
+    }
+    case 'service_class': {
+      const subN = node.subGraph?.nodes.length ?? 0;
+      return `${node.lifetime} ${node.className}${subN > 0 ? ` • ↗ ${subN} sub` : node.implementsContract ? ` : ${node.implementsContract}` : ''}`;
+    }
+    case 'service_method':
+      return `ƒ ${node.methodName}(${node.params || ''}) : ${node.returnType} = ${node.bodyExpr || '0'}`;
+    case 'di_container': {
+      const subN = node.subGraph?.nodes.length ?? 0;
+      return `IoC [${node.environment}] • ${subN > 0 ? `↗ ${subN} sub` : `${(node.registrations || []).length} regs`}`;
+    }
+    case 'di_binding':
+      return `${node.lifetime}: ${node.token} → ${node.implementation}${node.isMock ? ' [MOCK]' : ''}`;
+    case 'di_module':
+      return `↗ DI Module ${node.moduleName} (${node.subGraph?.nodes.length ?? 0} nodes)`;
     case 'mock_service': {
       const enabled = state.runtimeState[`${node.name}_enabled`] !== undefined ? Boolean(state.runtimeState[`${node.name}_enabled`]) : node.enabled;
       const calls = Number(state.runtimeState[`${node.name}_calls`] ?? 0);
       return `${enabled ? '● ACTIVE' : '○ standby'} ${node.mockMode} → ${node.targetContract} (${calls} calls)`;
     }
+    case 'mock_stub':
+      return `ƒ stub ${node.method}() ⇒ ${node.returnExpr}${node.assertMinCalls ? ` (≥${node.assertMinCalls})` : ''}`;
     case 'state_machine':
       return `FSM [${(node.states || []).join(' → ')}] (${(node.transitions || []).length} edges)`;
     case 'validator':
@@ -353,16 +375,28 @@ function getNodeHeaderType(node: GraphNode): string {
       return node.declKind;
     case 'domain_entity':
       return node.entityKind === 'aggregate' ? 'Aggregate' : node.entityKind === 'value_object' ? 'VO' : node.entityKind === 'dto' ? 'DTO' : 'Entity';
+    case 'domain_field':
+      return node.fieldType;
     case 'db_mapping':
       return node.dialect.toUpperCase();
+    case 'db_column':
+      return 'DbCol';
     case 'service_contract':
       return 'Contract';
     case 'service_class':
       return node.lifetime;
+    case 'service_method':
+      return 'Method';
     case 'di_container':
       return `IoC:${node.environment}`;
+    case 'di_binding':
+      return 'Bind';
+    case 'di_module':
+      return 'DiMod';
     case 'mock_service':
       return node.mockMode.toUpperCase();
+    case 'mock_stub':
+      return 'Stub';
     case 'state_machine':
       return 'FSM';
     case 'validator':
@@ -641,7 +675,25 @@ function isLogicEditable(node: GraphNode): boolean {
     node.kind === 'invariant' ||
     node.kind === 'action' ||
     node.kind === 'proof_rule' ||
-    node.kind === 'lean_theorem'
+    node.kind === 'lean_theorem' ||
+    node.kind === 'service_method' ||
+    node.kind === 'mock_stub'
+  );
+}
+
+function isSubProgramDrillable(node: GraphNode): boolean {
+  return (
+    node.kind === 'subprogram' ||
+    node.kind === 'drawing_context' ||
+    node.kind === 'draw_group_2d' ||
+    node.kind === 'transform_3d' ||
+    node.kind === 'domain_entity' ||
+    node.kind === 'db_mapping' ||
+    node.kind === 'service_contract' ||
+    node.kind === 'service_class' ||
+    node.kind === 'di_container' ||
+    node.kind === 'mock_service' ||
+    node.kind === 'di_module'
   );
 }
 
@@ -1815,12 +1867,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
         actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Open Visual Control Template Designer (double-click)">❖</button>`;
       } else if (node.kind === 'templated_control') {
         actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Edit Wired Control Template Visually">❖</button>`;
-      } else if (
-        node.kind === 'subprogram' ||
-        node.kind === 'drawing_context' ||
-        node.kind === 'draw_group_2d' ||
-        node.kind === 'transform_3d'
-      ) {
+      } else if (isSubProgramDrillable(node)) {
         const subHint =
           node.kind === 'drawing_context'
             ? 'Edit DrawingContext Sub-Program Graph (double-click)'
@@ -1828,7 +1875,11 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
               ? 'Edit 2D DrawGroup Sub-Program Graph (double-click)'
               : node.kind === 'transform_3d'
                 ? 'Edit 3D Transform Sub-Program Graph (double-click)'
-                : 'Enter Sub-Program Editor (double-click)';
+                : node.kind === 'di_module'
+                  ? 'Edit Reusable DI Module Sub-Program (double-click)'
+                  : node.category === 'domain'
+                    ? `Edit ${node.name} Visual Sub-Program Graph (double-click)`
+                    : 'Enter Sub-Program Editor (double-click)';
         actionChip = `<button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="${subHint}">↗</button>`;
       } else if (node.kind === 'module_ref' && node.targetModuleId) {
         actionChip = `<button type="button" class="node-action-chip sub" data-open-ref="${node.targetModuleId}" title="Open Referenced Module '${escapeHtml(node.targetModuleName)}'">↗</button>`;
@@ -1918,13 +1969,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       e.stopPropagation();
       if (isLogicEditable(node)) callbacks.openLogicEditor(node.id);
       else if (node.kind === 'control_template') callbacks.openTemplateEditor(node.id);
-      else if (
-        node.kind === 'subprogram' ||
-        node.kind === 'drawing_context' ||
-        node.kind === 'draw_group_2d' ||
-        node.kind === 'transform_3d'
-      )
-        callbacks.enterSubProgram(node.id);
+      else if (isSubProgramDrillable(node)) callbacks.enterSubProgram(node.id);
       else if (node.kind === 'module_ref' && node.targetModuleId) callbacks.openModuleTab(node.targetModuleId);
       else if (node.kind === 'portal_in' || node.kind === 'portal_out') callbacks.jumpToPortalPeer(node.id);
     });
@@ -1953,13 +1998,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
           lastTapNodeId = null;
           if (isLogicEditable(node)) callbacks.openLogicEditor(node.id);
           else if (node.kind === 'control_template') callbacks.openTemplateEditor(node.id);
-          else if (
-        node.kind === 'subprogram' ||
-        node.kind === 'drawing_context' ||
-        node.kind === 'draw_group_2d' ||
-        node.kind === 'transform_3d'
-      )
-        callbacks.enterSubProgram(node.id);
+          else if (isSubProgramDrillable(node)) callbacks.enterSubProgram(node.id);
           else if (node.kind === 'module_ref' && node.targetModuleId) callbacks.openModuleTab(node.targetModuleId);
           return;
         }

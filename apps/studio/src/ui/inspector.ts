@@ -11,6 +11,9 @@ import {
   computeIntrinsicAutoSize,
   computeWcagContrastX10,
   createDefaultNode,
+  dbMappingToSubGraph,
+  diContainerToSubGraph,
+  domainEntityToSubGraph,
   drawingCommandsToSubGraph,
   escapeHtml,
   extractModuleExports,
@@ -23,12 +26,15 @@ import {
   getNodePorts,
   getNodeSizeConstraints,
   getNodesByKind,
+  mockServiceToSubGraph,
   parseLocalDataFile,
   resetNodeSizes as resetNodeSizesOp,
   resolveDiContainerGraph,
   resolveResourceToken,
   savePersistedDataSourceRows,
   serializeToCsv,
+  serviceClassToSubGraph,
+  serviceContractToSubGraph,
   setNodeSize,
   type CollectionFieldDef,
   type ControlTemplatePartKind,
@@ -81,11 +87,17 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   lean_theorem: '#10b981',
   lean_tactic: '#a855f7',
   domain_entity: '#0ea5e9',
+  domain_field: '#38bdf8',
   db_mapping: '#14b8a6',
+  db_column: '#2dd4bf',
   service_contract: '#6366f1',
   service_class: '#8b5cf6',
+  service_method: '#818cf8',
   di_container: '#10b981',
+  di_binding: '#c084fc',
+  di_module: '#a855f7',
   mock_service: '#f59e0b',
+  mock_stub: '#fbbf24',
   state: 'var(--accent-state)',
   collection: '#0ea5e9',
   computed: 'var(--accent-computed)',
@@ -1503,6 +1515,11 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       .map((f) => `${f.name}:${f.type}${f.primaryKey ? ':pk' : ''}${f.required ? ':req' : ''}${f.unique ? ':uniq' : ''}`)
       .join('\n');
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} sub-program nodes</span> • <span>${(node.fields || []).length} inline fields</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Domain Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertDiSubBtn" title="Convert fields & methods into visual DomainField/ServiceMethod nodes">⇄ To Nodes</button>
+      </div>
       <div class="field-group">
         <label class="field-label" for="insp_dom_kind">Domain Kind</label>
         <select class="select-ctrl mono" id="insp_dom_kind">
@@ -1528,6 +1545,23 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <textarea class="textarea-ctrl mono" id="insp_dom_invs" rows="2">${escapeHtml((node.invariants || []).join('\n'))}</textarea>
       </div>
     `;
+  } else if (node.kind === 'domain_field') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_df_name">Field Name</label><input class="input-ctrl mono" id="insp_df_name" value="${escapeHtml(node.fieldName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_df_type">Lean Type</label><select class="select-ctrl mono" id="insp_df_type">${(['Nat', 'Int', 'String', 'Bool'] as const).map((t) => `<option value="${t}"${node.fieldType === t ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_df_col">SQL Column</label><input class="input-ctrl mono" id="insp_df_col" value="${escapeHtml(node.columnName || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_df_def">Default Value</label><input class="input-ctrl mono" id="insp_df_def" value="${escapeHtml(node.defaultValue || '')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_df_val">Validation Invariant Expr</label><input class="input-ctrl mono" id="insp_df_val" value="${escapeHtml(node.validationExpr || '')}" placeholder="e.g. totalCents >= 0" /></div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_df_pk"${node.primaryKey ? ' checked' : ''} /> Primary Key</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_df_req"${node.required ? ' checked' : ''} /> Required</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_df_uniq"${node.unique ? ' checked' : ''} /> Unique</label>
+      </div>
+    `;
   } else if (node.kind === 'db_mapping') {
     const colsText = (node.columns || [])
       .map((c) => `${c.property}|${c.column}|${c.sqlType}${c.primaryKey ? '|pk' : ''}${c.indexed ? '|idx' : ''}`)
@@ -1538,6 +1572,11 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     const entMatch = getNodesByKind(state.nodes, 'domain_entity').find((e) => e.name === node.entityName) ?? null;
     const ddlPreview = generateSqlDdl(node, entMatch);
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} DB column nodes</span> • <span>${(node.columns || []).length} inline cols</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit ORM Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertDiSubBtn" title="Convert columns & relations into visual DbColumn nodes">⇄ To Nodes</button>
+      </div>
       <div class="field-group">
         <label class="field-label" for="insp_db_dialect">ORM / SQL Dialect</label>
         <select class="select-ctrl mono" id="insp_db_dialect">
@@ -1571,11 +1610,33 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <pre class="mono" style="font-size:10px;padding:6px;border-radius:6px;background:var(--bg-950);border:1px solid var(--border);overflow:auto;max-height:130px;white-space:pre-wrap">${escapeHtml(ddlPreview)}</pre>
       </div>
     `;
+  } else if (node.kind === 'db_column') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dbc_prop">Entity Property</label><input class="input-ctrl mono" id="insp_dbc_prop" value="${escapeHtml(node.property)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dbc_col">SQL Column</label><input class="input-ctrl mono" id="insp_dbc_col" value="${escapeHtml(node.column)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dbc_type">SQL Type</label><input class="input-ctrl mono" id="insp_dbc_type" value="${escapeHtml(node.sqlType)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dbc_target">FK Target Entity</label><input class="input-ctrl mono" id="insp_dbc_target" value="${escapeHtml(node.targetEntity || '')}" placeholder="e.g. Customer" /></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_dbc_pk"${node.primaryKey ? ' checked' : ''} /> PK</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_dbc_ai"${node.autoIncrement ? ' checked' : ''} /> AutoInc</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_dbc_idx"${node.indexed ? ' checked' : ''} /> Indexed</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_dbc_null"${node.nullable ? ' checked' : ''} /> Nullable</label>
+      </div>
+    `;
   } else if (node.kind === 'service_contract') {
     const methodsText = (node.methods || [])
       .map((m) => `${m.name}|${(m.params || []).map((p) => `${p.name}:${p.type}`).join(',')}|${m.returnType}|${m.isAsync ? 'async' : 'sync'}`)
       .join('\n');
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} method nodes</span> • <span>${(node.methods || []).length} inline signatures</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Contract Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertDiSubBtn" title="Convert method signatures into visual ServiceMethod nodes">⇄ To Nodes</button>
+      </div>
       <div class="field-group">
         <label class="field-label" for="insp_sc_iface">Interface / Contract Name</label>
         <input class="input-ctrl mono" id="insp_sc_iface" value="${escapeHtml(node.interfaceName)}" />
@@ -1594,6 +1655,11 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       .map((m) => `${m.name}|${m.returnType}|${m.bodyExpr}`)
       .join('\n');
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} sub-program nodes</span> • <span>${(node.methods || []).length} inline methods</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Service Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertDiSubBtn" title="Convert service methods into visual ServiceMethod nodes with LogicGraph ƒ">⇄ To Nodes</button>
+      </div>
       <div class="field-group">
         <label class="field-label" for="insp_svc_cls">Class Name</label>
         <input class="input-ctrl mono" id="insp_svc_cls" value="${escapeHtml(node.className)}" />
@@ -1619,6 +1685,18 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <textarea class="textarea-ctrl mono" id="insp_svc_methods" rows="3">${escapeHtml(methodsText)}</textarea>
       </div>
     `;
+  } else if (node.kind === 'service_method') {
+    fieldsHtml += `
+      <button type="button" class="btn btn-primary" id="inspOpenLogicBtn" style="width:100%;margin-bottom:8px">ƒ Open Visual Logic Node Editor</button>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sm_name">Method Name</label><input class="input-ctrl mono" id="insp_sm_name" value="${escapeHtml(node.methodName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sm_ret">Return Type</label><select class="select-ctrl mono" id="insp_sm_ret">${(['Nat', 'Int', 'String', 'Bool', 'List'] as const).map((t) => `<option value="${t}"${node.returnType === t ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_sm_params">Parameters <span class="field-hint">e.g. amount : Nat, tax : Nat</span></label><input class="input-ctrl mono" id="insp_sm_params" value="${escapeHtml(node.params || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_sm_body">Body Expression</label><textarea class="textarea-ctrl mono" id="insp_sm_body" rows="3">${escapeHtml(node.bodyExpr || '')}</textarea></div>
+      <div class="field-group"><label class="field-label" for="insp_sm_post">Postcondition (Contract)</label><input class="input-ctrl mono" id="insp_sm_post" value="${escapeHtml(node.postcondition || '')}" /></div>
+      <label class="checkbox-label"><input type="checkbox" id="insp_sm_async"${node.isAsync ? ' checked' : ''} /> Async Method</label>
+    `;
   } else if (node.kind === 'di_container') {
     const diRep = resolveDiContainerGraph({ nodes: state.nodes, edges: state.edges });
     const regsText = (node.registrations || [])
@@ -1626,6 +1704,11 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       .join('\n');
     const healthy = diRep.cycles.length === 0 && diRep.missingContracts.length === 0 && diRep.captiveDeps.length === 0;
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} sub-program nodes</span> • <span>${diRep.totalDiModules} DI modules</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit IoC Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertDiSubBtn" title="Convert registrations into visual DiBinding nodes">⇄ To Nodes</button>
+      </div>
       <div class="field-group">
         <div class="inspector-node-banner" style="border-color:${healthy ? '#10b981' : '#ef4444'};font-size:10.5px">
           <span>${healthy ? '✓ IoC Graph Verified' : '✗ DI Diagnostics Found'} · ${diRep.bindings.length} bindings · ${diRep.activeMockCount} active mock(s)</span>
@@ -1648,6 +1731,29 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <textarea class="textarea-ctrl mono" id="insp_di_regs" rows="5">${escapeHtml(regsText)}</textarea>
       </div>
     `;
+  } else if (node.kind === 'di_binding') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dib_tok">Contract Token</label><input class="input-ctrl mono" id="insp_dib_tok" value="${escapeHtml(node.token)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dib_impl">Implementation</label><input class="input-ctrl mono" id="insp_dib_impl" value="${escapeHtml(node.implementation)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dib_life">Lifetime</label><select class="select-ctrl mono" id="insp_dib_life">${(['singleton', 'scoped', 'transient'] as ServiceLifetime[]).map((l) => `<option value="${l}"${node.lifetime === l ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_dib_fac">Factory Expr</label><input class="input-ctrl mono" id="insp_dib_fac" value="${escapeHtml(node.factoryExpr || '')}" /></div>
+      </div>
+      <label class="checkbox-label"><input type="checkbox" id="insp_dib_mock"${node.isMock ? ' checked' : ''} /> Register as Mock Override</label>
+    `;
+  } else if (node.kind === 'di_module') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} nodes</span> • <span>${node.subGraph?.edges.length ?? 0} wires</span></div>
+      <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="width:100%;margin-bottom:8px">↗ Edit Reusable DI Module Sub-Program</button>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dim_name">Module Name</label><input class="input-ctrl mono" id="insp_dim_name" value="${escapeHtml(node.moduleName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dim_ns">Namespace</label><input class="input-ctrl mono" id="insp_dim_ns" value="${escapeHtml(node.namespace || 'App.Modules')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dim_toks">Exported Tokens <span class="field-hint">comma-separated</span></label><input class="input-ctrl mono" id="insp_dim_toks" value="${escapeHtml((node.exportedTokens || []).join(', '))}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_dim_desc">Description</label><input class="input-ctrl" id="insp_dim_desc" value="${escapeHtml(node.description || '')}" /></div>
+    `;
   } else if (node.kind === 'mock_service') {
     const stubsText = (node.stubs || [])
       .map((s) => `${s.method}|${s.returnExpr}${s.assertMinCalls ? `|${s.assertMinCalls}` : ''}`)
@@ -1659,6 +1765,11 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       )
       .join('');
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} stub nodes</span> • <span>${(node.stubs || []).length} inline stubs</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Mock Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertDiSubBtn" title="Convert stub rules into visual MockStub nodes with LogicGraph ƒ">⇄ To Nodes</button>
+      </div>
       <div class="field-group">
         <label class="dbg-check-inline"><input type="checkbox" id="insp_mk_enabled" ${node.enabled ? 'checked' : ''} /> <span><strong>Enable Mock Override in IoC Container</strong></span></label>
       </div>
@@ -1683,6 +1794,16 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <label class="field-label" for="insp_mk_stubs">Method Stubs <span class="field-hint">method|returnExpr[|minCalls]</span></label>
         <textarea class="textarea-ctrl mono" id="insp_mk_stubs" rows="3">${escapeHtml(stubsText)}</textarea>
       </div>
+    `;
+  } else if (node.kind === 'mock_stub') {
+    fieldsHtml += `
+      <button type="button" class="btn btn-primary" id="inspOpenLogicBtn" style="width:100%;margin-bottom:8px">ƒ Open Visual Logic Node Editor</button>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ms_method">Target Method</label><input class="input-ctrl mono" id="insp_ms_method" value="${escapeHtml(node.method)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ms_calls">Assert Min Calls</label><input class="input-ctrl mono" id="insp_ms_calls" type="number" min="0" value="${node.assertMinCalls ?? 0}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_ms_ret">Return Expression</label><textarea class="textarea-ctrl mono" id="insp_ms_ret" rows="3">${escapeHtml(node.returnExpr || '')}</textarea></div>
+      <div class="field-group"><label class="field-label" for="insp_ms_err">Optional Fault Error</label><input class="input-ctrl mono" id="insp_ms_err" value="${escapeHtml(node.errorMessage || '')}" /></div>
     `;
   } else if (node.kind === 'state_machine') {
     fieldsHtml += `
@@ -3938,6 +4059,47 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
           ...(minCalls ? { assertMinCalls: Number(minCalls) || 0 } : {})
         }));
     }, 'change', true);
+  } else if (node.kind === 'domain_field') {
+    wireSimple('insp_df_name', (v) => { node.fieldName = v.trim(); });
+    wireSimple('insp_df_type', (v) => { node.fieldType = v as typeof node.fieldType; }, 'change', true);
+    wireSimple('insp_df_col', (v) => { node.columnName = v.trim(); });
+    wireSimple('insp_df_def', (v) => { node.defaultValue = v; });
+    wireSimple('insp_df_val', (v) => { node.validationExpr = v.trim(); });
+    document.getElementById('insp_df_pk')?.addEventListener('change', (e) => { node.primaryKey = (e.target as HTMLInputElement).checked; callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    document.getElementById('insp_df_req')?.addEventListener('change', (e) => { node.required = (e.target as HTMLInputElement).checked; callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    document.getElementById('insp_df_uniq')?.addEventListener('change', (e) => { node.unique = (e.target as HTMLInputElement).checked; callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+  } else if (node.kind === 'db_column') {
+    wireSimple('insp_dbc_prop', (v) => { node.property = v.trim(); });
+    wireSimple('insp_dbc_col', (v) => { node.column = v.trim(); });
+    wireSimple('insp_dbc_type', (v) => { node.sqlType = v.trim(); });
+    wireSimple('insp_dbc_target', (v) => { node.targetEntity = v.trim() || undefined; });
+    document.getElementById('insp_dbc_pk')?.addEventListener('change', (e) => { node.primaryKey = (e.target as HTMLInputElement).checked; callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    document.getElementById('insp_dbc_ai')?.addEventListener('change', (e) => { node.autoIncrement = (e.target as HTMLInputElement).checked; callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    document.getElementById('insp_dbc_idx')?.addEventListener('change', (e) => { node.indexed = (e.target as HTMLInputElement).checked; callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    document.getElementById('insp_dbc_null')?.addEventListener('change', (e) => { node.nullable = (e.target as HTMLInputElement).checked; callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+  } else if (node.kind === 'service_method') {
+    wireSimple('insp_sm_name', (v) => { node.methodName = v.trim(); });
+    wireSimple('insp_sm_ret', (v) => { node.returnType = v as typeof node.returnType; }, 'change', true);
+    wireSimple('insp_sm_params', (v) => { node.params = v; });
+    wireSimple('insp_sm_body', (v) => { node.bodyExpr = v; });
+    wireSimple('insp_sm_post', (v) => { node.postcondition = v; });
+    document.getElementById('insp_sm_async')?.addEventListener('change', (e) => { node.isAsync = (e.target as HTMLInputElement).checked; callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+  } else if (node.kind === 'di_binding') {
+    wireSimple('insp_dib_tok', (v) => { node.token = v.trim(); });
+    wireSimple('insp_dib_impl', (v) => { node.implementation = v.trim(); });
+    wireSimple('insp_dib_life', (v) => { node.lifetime = v as ServiceLifetime; }, 'change', true);
+    wireSimple('insp_dib_fac', (v) => { node.factoryExpr = v; });
+    document.getElementById('insp_dib_mock')?.addEventListener('change', (e) => { node.isMock = (e.target as HTMLInputElement).checked; callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+  } else if (node.kind === 'di_module') {
+    wireSimple('insp_dim_name', (v) => { node.moduleName = v.trim(); });
+    wireSimple('insp_dim_ns', (v) => { node.namespace = v.trim(); });
+    wireSimple('insp_dim_toks', (v) => { node.exportedTokens = v.split(',').map((s) => s.trim()).filter(Boolean); });
+    wireSimple('insp_dim_desc', (v) => { node.description = v; });
+  } else if (node.kind === 'mock_stub') {
+    wireSimple('insp_ms_method', (v) => { node.method = v.trim(); });
+    wireSimple('insp_ms_calls', (v) => { node.assertMinCalls = Math.max(0, Number(v) || 0); });
+    wireSimple('insp_ms_ret', (v) => { node.returnExpr = v; });
+    wireSimple('insp_ms_err', (v) => { node.errorMessage = v; });
   } else if (node.kind === 'state_machine') {
     wireSimple('insp_fsm_states', (v) => { node.states = v.split(',').map((s) => s.trim()).filter(Boolean); });
     wireSimple('insp_fsm_init', (v) => { node.initialState = v.trim(); });
@@ -4677,6 +4839,32 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   });
   document.getElementById('inspOpenLogicBtn')?.addEventListener('click', () => callbacks.openLogicEditor(node.id));
   document.getElementById('inspEnterSubBtn')?.addEventListener('click', () => callbacks.enterSubProgram(node.id));
+  document.getElementById('inspConvertDiSubBtn')?.addEventListener('click', () => {
+    if (node.kind === 'domain_entity') {
+      node.subGraph = domainEntityToSubGraph(node);
+      node.fields = [];
+      node.methods = [];
+    } else if (node.kind === 'db_mapping') {
+      node.subGraph = dbMappingToSubGraph(node);
+      node.columns = [];
+      node.relations = [];
+    } else if (node.kind === 'service_contract') {
+      node.subGraph = serviceContractToSubGraph(node);
+      node.methods = [];
+    } else if (node.kind === 'service_class') {
+      node.subGraph = serviceClassToSubGraph(node);
+      node.methods = [];
+    } else if (node.kind === 'di_container') {
+      node.subGraph = diContainerToSubGraph(node);
+      node.registrations = [];
+    } else if (node.kind === 'mock_service') {
+      node.subGraph = mockServiceToSubGraph(node);
+      node.stubs = [];
+    }
+    syncActiveSubProgramBack(state);
+    callbacks.refreshAll({ rebuildPreview: true });
+    callbacks.enterSubProgram(node.id);
+  });
   getRequiredEl('inspDeleteNodeBtn').addEventListener('click', () => callbacks.deleteNode(node.id));
   panel.querySelectorAll<HTMLButtonElement>('[data-unlink-edge]').forEach((btn) => {
     btn.addEventListener('click', () => {

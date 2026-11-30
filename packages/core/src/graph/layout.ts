@@ -80,9 +80,10 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
     )
       return 1;
     if (n.category === 'design' || n.kind === 'datasource') return 0;
+    if (n.kind === 'domain_field' || n.kind === 'db_column' || n.kind === 'service_method' || n.kind === 'mock_stub') return 0;
     if (n.kind === 'domain_entity' || n.kind === 'service_contract') return 0;
-    if (n.kind === 'db_mapping' || n.kind === 'service_class' || n.kind === 'mock_service') return 1;
-    if (n.kind === 'di_container') return 2;
+    if (n.kind === 'db_mapping' || n.kind === 'service_class' || n.kind === 'mock_service' || n.kind === 'di_module') return 1;
+    if (n.kind === 'di_binding' || n.kind === 'di_container') return 2;
     if (n.kind === 'data_query') return 1;
     if (n.kind === 'state' || n.kind === 'collection' || n.kind === 'action' || n.kind === 'module_ref') return 0;
     if (n.category === 'viewmodel') return 1;

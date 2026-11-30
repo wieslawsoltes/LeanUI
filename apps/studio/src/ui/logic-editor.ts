@@ -26,8 +26,32 @@ import { verifyWithLeanKernel } from './lean-bridge.js';
 
 type EditableLogicNode = Extract<
   GraphNode,
-  { kind: 'computed' | 'predicate' | 'invariant' | 'action' | 'proof_rule' | 'lean_theorem' }
+  {
+    kind:
+      | 'computed'
+      | 'predicate'
+      | 'invariant'
+      | 'action'
+      | 'proof_rule'
+      | 'lean_theorem'
+      | 'service_method'
+      | 'mock_stub';
+  }
 >;
+
+function getLogicNodeExpr(n: EditableLogicNode): string {
+  if (n.kind === 'lean_theorem') return n.tactics || '';
+  if (n.kind === 'service_method') return n.bodyExpr || '';
+  if (n.kind === 'mock_stub') return n.returnExpr || '';
+  return n.expr || '';
+}
+
+function setLogicNodeExpr(n: EditableLogicNode, val: string): void {
+  if (n.kind === 'lean_theorem') n.tactics = val;
+  else if (n.kind === 'service_method') n.bodyExpr = val;
+  else if (n.kind === 'mock_stub') n.returnExpr = val;
+  else n.expr = val;
+}
 
 interface LogicWiring {
   nodeId: string;
@@ -208,7 +232,7 @@ export class LogicEditorController {
       if (this.mode === 'tactic' && this.targetNode.kind === 'lean_theorem') {
         this.logicGraph = tacticsToLogicGraph(this.targetNode.tactics || 'omega');
       } else if (this.targetNode.kind !== 'lean_theorem') {
-        this.logicGraph = exprToLogicGraph(this.targetNode.expr, this.mode === 'action' ? 'action' : 'expr');
+        this.logicGraph = exprToLogicGraph(getLogicNodeExpr(this.targetNode), this.mode === 'action' ? 'action' : 'expr');
       }
       this.renderAll();
       showToast(this.mode === 'tactic' ? 'Rebuilt tactic proof pipeline from Lean script' : 'Rebuilt logic graph from current expression');
@@ -223,7 +247,7 @@ export class LogicEditorController {
         this.targetNode.logicGraph = cloneGraph(this.logicGraph);
       } else if (this.targetNode.kind !== 'lean_theorem') {
         const compiled = logicGraphToExpr(this.logicGraph, this.mode === 'action' ? 'action' : 'expr');
-        this.targetNode.expr = compiled;
+        setLogicNodeExpr(this.targetNode, compiled);
         this.targetNode.logicGraph = cloneGraph(this.logicGraph);
       }
       this.activeCallbacks.refreshAll({ rebuildPreview: true });
@@ -247,8 +271,15 @@ export class LogicEditorController {
   public open(state: StudioState, callbacks: StudioCallbacks, nodeId: string): void {
     this.initOnce();
     const node = state.nodes.find((n) => n.id === nodeId);
-    if (!node || !['computed', 'predicate', 'invariant', 'action', 'proof_rule', 'lean_theorem'].includes(node.kind)) {
-      showToast('Visual Logic & Proof Editor supports Computed, Predicate, Invariant, Action, Proof Rule, and Lean Theorem nodes');
+    if (
+      !node ||
+      !['computed', 'predicate', 'invariant', 'action', 'proof_rule', 'lean_theorem', 'service_method', 'mock_stub'].includes(
+        node.kind
+      )
+    ) {
+      showToast(
+        'Visual Logic & Proof Editor supports Computed, Predicate, Invariant, Action, Proof Rule, Lean Theorem, Service Method, and Mock Stub nodes'
+      );
       return;
     }
 
@@ -268,15 +299,16 @@ export class LogicEditorController {
       getRequiredEl('logicDialogSubtitle').textContent = `Goal: ${node.params ? `${node.params} → ` : ''}${node.statement} — Wire Lean 4 tactics into ∎ QED`;
     } else if (this.targetNode.kind !== 'lean_theorem') {
       const emode = this.mode === 'action' ? 'action' : 'expr';
+      const curExpr = getLogicNodeExpr(this.targetNode);
       if (this.targetNode.logicGraph && this.targetNode.logicGraph.nodes.length > 0) {
         const compiledFromStored = logicGraphToExpr(this.targetNode.logicGraph, emode);
-        if (compiledFromStored.trim() === (this.targetNode.expr || '').trim()) {
+        if (compiledFromStored.trim() === curExpr.trim()) {
           this.logicGraph = cloneGraph(this.targetNode.logicGraph);
         } else {
-          this.logicGraph = exprToLogicGraph(this.targetNode.expr || '', emode);
+          this.logicGraph = exprToLogicGraph(curExpr, emode);
         }
       } else {
-        this.logicGraph = exprToLogicGraph(this.targetNode.expr || '', emode);
+        this.logicGraph = exprToLogicGraph(curExpr, emode);
       }
       getRequiredEl('logicDialogTitle').textContent = `Logic Node Editor — ${node.kind.toUpperCase()} ${node.name}`;
       getRequiredEl('logicDialogSubtitle').textContent =
@@ -733,14 +765,28 @@ export class LogicEditorController {
     exprOut.textContent = compiled || '(empty)';
 
     if (!this.activeState) return;
-    const symbolTypes = getSymbolTypeMap(this.activeState.nodes);
-    const collectionSchemas = getCollectionSchemas(this.activeState.nodes);
-    const customFuncs = getLeanDefFunctions(this.activeState.nodes);
-    const stateNames = new Set(getNodesByKind(this.activeState.nodes, 'state').map((s) => s.name));
-    const collectionNames = new Set(getNodesByKind(this.activeState.nodes, 'collection').map((c) => c.name));
+    const scopeNodes = this.activeState.navStack.length
+      ? [...this.activeState.navStack[0].parentGraph.nodes, ...this.activeState.nodes]
+      : this.activeState.nodes;
+    const symbolTypes = getSymbolTypeMap(scopeNodes);
+    if (this.targetNode?.kind === 'service_method' && this.targetNode.params) {
+      this.targetNode.params.split(',').forEach((part) => {
+        const trimmed = part.trim();
+        if (!trimmed) return;
+        const [pName, pType] = trimmed.split(':').map((s) => s.trim());
+        if (pName) {
+          const t = (pType === 'Int' || pType === 'String' || pType === 'Bool' || pType === 'Nat' ? pType : 'Nat') as LeanType;
+          symbolTypes[pName] = t;
+        }
+      });
+    }
+    const collectionSchemas = getCollectionSchemas(scopeNodes);
+    const customFuncs = getLeanDefFunctions(scopeNodes);
+    const stateNames = new Set(getNodesByKind(scopeNodes, 'state').map((s) => s.name));
+    const collectionNames = new Set(getNodesByKind(scopeNodes, 'collection').map((c) => c.name));
     const computedNames = new Set([
-      ...getNodesByKind(this.activeState.nodes, 'computed').map((c) => c.name),
-      ...getNodesByKind(this.activeState.nodes, 'predicate').map((p) => p.name)
+      ...getNodesByKind(scopeNodes, 'computed').map((c) => c.name),
+      ...getNodesByKind(scopeNodes, 'predicate').map((p) => p.name)
     ]);
 
     try {

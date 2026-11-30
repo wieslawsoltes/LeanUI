@@ -1,6 +1,6 @@
 import {
+  compileEffectiveDomainGraph,
   generateSqlDdl,
-  getNodesByKind,
   resolveDiContainerGraph,
   sanitizeIdent,
   toPascalCase,
@@ -9,7 +9,11 @@ import {
 } from '@leanui/core';
 
 export function hasDomainOrDiNodes(graph: Pick<SpecGraph, 'nodes'>): boolean {
-  return graph.nodes.some((n) => n.category === 'domain');
+  return graph.nodes.some(
+    (n) =>
+      n.category === 'domain' ||
+      (n.kind === 'subprogram' && Boolean(n.subGraph?.nodes.some((sn) => sn.category === 'domain')))
+  );
 }
 
 function leanTypeToTs(t: LeanType | 'List'): string {
@@ -51,12 +55,7 @@ function toSnake(name: string): string {
  */
 export function emitLeanDomainAndDi(graph: SpecGraph): string[] {
   if (!hasDomainOrDiNodes(graph)) return [];
-  const entities = getNodesByKind(graph.nodes, 'domain_entity');
-  const mappings = getNodesByKind(graph.nodes, 'db_mapping');
-  const contracts = getNodesByKind(graph.nodes, 'service_contract');
-  const services = getNodesByKind(graph.nodes, 'service_class');
-  const containers = getNodesByKind(graph.nodes, 'di_container');
-  const mocks = getNodesByKind(graph.nodes, 'mock_service');
+  const { entities, mappings, contracts, services, containers, mocks, modules } = compileEffectiveDomainGraph(graph);
   const diReport = resolveDiContainerGraph(graph);
   const entityByName = new Map(entities.map((e) => [e.name, e]));
 
@@ -142,22 +141,23 @@ export function emitLeanDomainAndDi(graph: SpecGraph): string[] {
     lines.push(``);
   }
 
+  for (const mod of modules) {
+    const modIdent = sanitizeIdent(mod.moduleName || mod.name, 'DiModule');
+    lines.push(`def ${modIdent}_subProgramNodes : Nat := ${mod.subGraph?.nodes.length ?? 0}`);
+  }
+  if (modules.length > 0) lines.push(``);
+
   return lines;
 }
 
 /**
  * 2. TYPESCRIPT / REACT EMITTER:
  * Emits Domain Models, SQL DDL + Repository classes, Service Contracts, Concrete Services,
- * Mock/Stub/Fault classes with Spy counters, and a typed IoC Container factory.
+ * Mock/Stub/Fault classes with Spy counters, Reusable DI Modules, and a typed IoC Container factory.
  */
 export function emitTsDomainAndDi(graph: SpecGraph): string {
   if (!hasDomainOrDiNodes(graph)) return '';
-  const entities = getNodesByKind(graph.nodes, 'domain_entity');
-  const mappings = getNodesByKind(graph.nodes, 'db_mapping');
-  const contracts = getNodesByKind(graph.nodes, 'service_contract');
-  const services = getNodesByKind(graph.nodes, 'service_class');
-  const containers = getNodesByKind(graph.nodes, 'di_container');
-  const mocks = getNodesByKind(graph.nodes, 'mock_service');
+  const { entities, mappings, contracts, services, containers, mocks, modules } = compileEffectiveDomainGraph(graph);
   const entityByName = new Map(entities.map((e) => [e.name, e]));
 
   const lines: string[] = [];
@@ -284,6 +284,10 @@ export function emitTsDomainAndDi(graph: SpecGraph): string {
     lines.push(``);
   }
 
+  if (modules.length > 0) {
+    lines.push(`export const DI_MODULES = ${JSON.stringify(modules.map((m) => ({ name: m.moduleName || m.name, namespace: m.namespace || 'App.Modules', exportedTokens: m.exportedTokens || [], subProgramNodes: m.subGraph?.nodes.length ?? 0 })))} as const;`);
+  }
+
   return lines.join('\n');
 }
 
@@ -293,10 +297,7 @@ export function emitTsDomainAndDi(graph: SpecGraph): string {
  */
 export function emitJsDomainAndDi(graph: SpecGraph): string {
   if (!hasDomainOrDiNodes(graph)) return '';
-  const mappings = getNodesByKind(graph.nodes, 'db_mapping');
-  const services = getNodesByKind(graph.nodes, 'service_class');
-  const mocks = getNodesByKind(graph.nodes, 'mock_service');
-  const entities = getNodesByKind(graph.nodes, 'domain_entity');
+  const { entities, mappings, services, mocks, modules } = compileEffectiveDomainGraph(graph);
   const entityByName = new Map(entities.map((e) => [e.name, e]));
 
   const ddlMap: Record<string, string> = {};
@@ -304,6 +305,7 @@ export function emitJsDomainAndDi(graph: SpecGraph): string {
     ddlMap[dbm.name] = generateSqlDdl(dbm, entityByName.get(dbm.entityName) ?? null);
   }
   const diMeta = {
+    modules: modules.map((m) => ({ name: m.moduleName || m.name, tokens: m.exportedTokens || [] })),
     services: services.map((s) => ({ name: s.className || s.name, contract: s.implementsContract || s.className, lifetime: s.lifetime })),
     mocks: mocks.map((m) => ({ name: m.name, contract: m.targetContract, mode: m.mockMode, enabled: m.enabled })),
     ddl: ddlMap
@@ -332,11 +334,7 @@ export function emitJsDomainAndDi(graph: SpecGraph): string {
  */
 export function emitCSharpDomainAndDi(graph: SpecGraph, namespaceName = 'LeanUI.Generated'): string {
   if (!hasDomainOrDiNodes(graph)) return '';
-  const entities = getNodesByKind(graph.nodes, 'domain_entity');
-  const mappings = getNodesByKind(graph.nodes, 'db_mapping');
-  const contracts = getNodesByKind(graph.nodes, 'service_contract');
-  const services = getNodesByKind(graph.nodes, 'service_class');
-  const mocks = getNodesByKind(graph.nodes, 'mock_service');
+  const { entities, mappings, contracts, services, mocks } = compileEffectiveDomainGraph(graph);
   const entityByName = new Map(entities.map((e) => [e.name, e]));
 
   const lines: string[] = [];
@@ -452,11 +450,7 @@ export function emitCSharpDomainAndDi(graph: SpecGraph, namespaceName = 'LeanUI.
  */
 export function emitRustDomainAndDi(graph: SpecGraph): string {
   if (!hasDomainOrDiNodes(graph)) return '';
-  const entities = getNodesByKind(graph.nodes, 'domain_entity');
-  const mappings = getNodesByKind(graph.nodes, 'db_mapping');
-  const contracts = getNodesByKind(graph.nodes, 'service_contract');
-  const services = getNodesByKind(graph.nodes, 'service_class');
-  const mocks = getNodesByKind(graph.nodes, 'mock_service');
+  const { entities, mappings, contracts, services, mocks } = compileEffectiveDomainGraph(graph);
   const entityByName = new Map(entities.map((e) => [e.name, e]));
 
   const lines: string[] = [];

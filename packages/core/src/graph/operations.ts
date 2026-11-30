@@ -242,6 +242,144 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'domain_field':
+      return {
+        id,
+        category: 'domain',
+        kind: 'domain_field',
+        name: `Field${count}`,
+        fieldName: `field${count}`,
+        fieldType: 'String',
+        primaryKey: false,
+        required: true,
+        unique: false,
+        nullable: false,
+        defaultValue: '',
+        validationExpr: '',
+        columnName: `field_${count}`,
+        x,
+        y
+      };
+    case 'db_column':
+      return {
+        id,
+        category: 'domain',
+        kind: 'db_column',
+        name: `Col${count}`,
+        property: `field${count}`,
+        column: `col_${count}`,
+        sqlType: 'VARCHAR(160)',
+        nullable: false,
+        primaryKey: false,
+        autoIncrement: false,
+        unique: false,
+        indexed: false,
+        x,
+        y
+      };
+    case 'service_method':
+      return {
+        id,
+        category: 'domain',
+        kind: 'service_method',
+        name: `ComputeMethod${count}`,
+        methodName: `compute${count}`,
+        params: 'amount : Nat',
+        returnType: 'Nat',
+        bodyExpr: 'amount',
+        postcondition: '',
+        isAsync: false,
+        latencyMs: 0,
+        summary: 'Composable visual service method node (double-click ƒ to edit LogicGraph)',
+        x,
+        y
+      };
+    case 'di_binding':
+      return {
+        id,
+        category: 'domain',
+        kind: 'di_binding',
+        name: `Binding${count}`,
+        token: `IService${count}`,
+        implementation: `ServiceImpl${count}`,
+        lifetime: 'scoped',
+        isMock: false,
+        factoryExpr: '',
+        tags: [],
+        x,
+        y
+      };
+    case 'mock_stub':
+      return {
+        id,
+        category: 'domain',
+        kind: 'mock_stub',
+        name: `StubRule${count}`,
+        method: `compute${count}`,
+        returnExpr: '42',
+        assertMinCalls: 1,
+        latencyMs: 10,
+        x,
+        y
+      };
+    case 'di_module':
+      return {
+        id,
+        category: 'domain',
+        kind: 'di_module',
+        name: `DiModule${count}`,
+        moduleName: `FeatureDiModule${count}`,
+        namespace: 'App.Modules',
+        exportedTokens: [`IFeatureService${count}`],
+        description: 'Reusable DI/IoC Sub-Program Module (double-click to edit contracts, services, bindings & mocks)',
+        subGraph: {
+          title: `FeatureDiModule${count}`,
+          nodes: [
+            {
+              id: `${id}_sc`,
+              category: 'domain',
+              kind: 'service_contract',
+              name: `IFeatureService${count}`,
+              interfaceName: `IFeatureService${count}`,
+              namespace: 'App.Modules',
+              methods: [{ name: 'run', params: [], returnType: 'Nat', isAsync: false }],
+              x: 60,
+              y: 80
+            },
+            {
+              id: `${id}_svc`,
+              category: 'domain',
+              kind: 'service_class',
+              name: `FeatureService${count}`,
+              className: `FeatureService${count}`,
+              lifetime: 'scoped',
+              implementsContract: `IFeatureService${count}`,
+              constructorDeps: [],
+              methods: [{ name: 'run', params: '', returnType: 'Nat', bodyExpr: '100', isAsync: false }],
+              x: 370,
+              y: 80
+            },
+            {
+              id: `${id}_bind`,
+              category: 'domain',
+              kind: 'di_binding',
+              name: `BindFeature${count}`,
+              token: `IFeatureService${count}`,
+              implementation: `FeatureService${count}`,
+              lifetime: 'scoped',
+              x: 680,
+              y: 80
+            }
+          ],
+          edges: [
+            { id: `${id}_e1`, fromNode: `${id}_sc`, fromPort: 'contract', toNode: `${id}_svc`, toPort: 'contract' },
+            { id: `${id}_e2`, fromNode: `${id}_sc`, fromPort: 'contract', toNode: `${id}_bind`, toPort: 'contract' },
+            { id: `${id}_e3`, fromNode: `${id}_svc`, fromPort: 'service', toNode: `${id}_bind`, toPort: 'impl' }
+          ]
+        },
+        x,
+        y
+      };
     case 'state':
       return { id, category: 'viewmodel', kind: 'state', name: `field${count}`, leanType: 'Nat', initValue: '0', x, y };
     case 'collection':

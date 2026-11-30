@@ -52,3 +52,35 @@ test('Verifier catches DI001 (circular), DI002 (missing), DI003 (captive), DOM00
   const mockRes = verifyGraph(gMock);
   assert.ok(mockRes.diagnostics.some((d) => d.code === 'MOCK001'), 'Expected MOCK001 unknown stubbed method');
 });
+
+test('Verifier passes di_node_graph_studio & di_modular_subprograms with 0 errors and catches sub-program errors', () => {
+  for (const key of ['di_node_graph_studio', 'di_modular_subprograms']) {
+    const res = verifyGraph(clonePreset(key));
+    assert.equal(res.errorCount, 0, `${key} should verify with 0 errors: ${JSON.stringify(res.diagnostics)}`);
+  }
+
+  // Invalid service_method.bodyExpr inside PricingService.subGraph -> DI002
+  const gBadMethod = clonePreset('di_node_graph_studio');
+  const pricingSvc = gBadMethod.nodes.find((n) => n.id === 'svc_pricing');
+  pricingSvc.subGraph.nodes[0].bodyExpr = 'subtotal + * )';
+  const badMethodRes = verifyGraph(gBadMethod);
+  assert.ok(badMethodRes.diagnostics.some((d) => d.code === 'DI002'), 'Expected DI002 on malformed service_method.bodyExpr');
+
+  // Invalid mock_stub.returnExpr on main graph -> MOCK001
+  const gBadStub = clonePreset('di_node_graph_studio');
+  const stub = gBadStub.nodes.find((n) => n.id === 'mstub_calc');
+  stub.returnExpr = '42 + * )';
+  const badStubRes = verifyGraph(gBadStub);
+  assert.ok(badStubRes.diagnostics.some((d) => d.code === 'MOCK001'), 'Expected MOCK001 on malformed mock_stub.returnExpr');
+
+  // Cross-di_module captive dependency: make AuthDiModule's JwtAuthService scoped while a singleton injects it -> DI003
+  const gCrossCap = clonePreset('di_modular_subprograms');
+  const billingMod = gCrossCap.nodes.find((n) => n.id === 'mod_billing');
+  const stripeSvc = billingMod.subGraph.nodes.find((n) => n.id === 'bill_svc');
+  stripeSvc.lifetime = 'singleton';
+  const crossCapRes = verifyGraph(gCrossCap);
+  assert.ok(
+    crossCapRes.diagnostics.some((d) => d.code === 'DI003'),
+    'Expected DI003 when singleton StripeBillingService injects scoped ISubscriptionRepository inside BillingDiModule'
+  );
+});

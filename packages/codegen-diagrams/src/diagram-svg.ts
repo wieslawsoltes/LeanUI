@@ -353,6 +353,30 @@ function getNodeTypeBadge(node: GraphNode): string {
       return node.chartType;
     case 'canvas_2d':
       return 'Canvas2D';
+    case 'domain_entity':
+      return 'Entity';
+    case 'domain_field':
+      return 'Field';
+    case 'db_mapping':
+      return 'DbMap';
+    case 'db_column':
+      return 'DbCol';
+    case 'service_contract':
+      return 'Contract';
+    case 'service_class':
+      return 'Service';
+    case 'service_method':
+      return 'Method';
+    case 'di_container':
+      return 'IoC';
+    case 'di_binding':
+      return 'Bind';
+    case 'di_module':
+      return 'DiMod';
+    case 'mock_service':
+      return 'Mock';
+    case 'mock_stub':
+      return 'Stub';
     case 'shape_2d':
       return node.shapeKind;
     case 'drawing_context':

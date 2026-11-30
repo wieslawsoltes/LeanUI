@@ -42,8 +42,14 @@ import {
   createDefaultNode,
   createGroupForSelection,
   createTemplateFromSelection,
+  dbMappingToSubGraph,
+  diContainerToSubGraph,
   distributeNodes,
+  domainEntityToSubGraph,
   drawingCommandsToSubGraph,
+  mockServiceToSubGraph,
+  serviceClassToSubGraph,
+  serviceContractToSubGraph,
   duplicateSelection as duplicateSelectionOp,
   escapeHtml,
   extractSelectionToSubProgram,
@@ -1525,7 +1531,14 @@ function enterSubProgram(nodeId: string): void {
     (node.kind !== 'subprogram' &&
       node.kind !== 'drawing_context' &&
       node.kind !== 'draw_group_2d' &&
-      node.kind !== 'transform_3d')
+      node.kind !== 'transform_3d' &&
+      node.kind !== 'domain_entity' &&
+      node.kind !== 'db_mapping' &&
+      node.kind !== 'service_contract' &&
+      node.kind !== 'service_class' &&
+      node.kind !== 'di_container' &&
+      node.kind !== 'mock_service' &&
+      node.kind !== 'di_module')
   ) {
     return;
   }
@@ -1549,8 +1562,27 @@ function enterSubProgram(nodeId: string): void {
         edges: []
       };
       node.subGraph = subGraph;
+    } else if (node.kind === 'domain_entity') {
+      subGraph = domainEntityToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'db_mapping') {
+      subGraph = dbMappingToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'service_contract') {
+      subGraph = serviceContractToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'service_class') {
+      subGraph = serviceClassToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'di_container') {
+      subGraph = diContainerToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'mock_service') {
+      subGraph = mockServiceToSubGraph(node);
+      node.subGraph = subGraph;
     } else {
       subGraph = { title: node.name, nodes: [], edges: [] };
+      node.subGraph = subGraph;
     }
   }
 
@@ -1573,15 +1605,19 @@ function enterSubProgram(nodeId: string): void {
   syncRuntimeStateSchema(state, true);
   refreshAll({ rebuildPreview: true });
   requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
-  const scopeLabel =
-    node.kind === 'drawing_context'
-      ? 'DrawingContext Sub-Program'
-      : node.kind === 'draw_group_2d'
-        ? '2D DrawGroup Sub-Program'
-        : node.kind === 'transform_3d'
-          ? '3D Transform Sub-Program'
-          : 'Sub-Program';
-  showToast(`Entered ${scopeLabel}: ${node.name}`);
+  const scopeLabels: Record<string, string> = {
+    drawing_context: 'DrawingContext Sub-Program',
+    draw_group_2d: '2D DrawGroup Sub-Program',
+    transform_3d: '3D Transform Sub-Program',
+    domain_entity: 'Domain Entity Sub-Program',
+    db_mapping: 'ORM DbMapping Sub-Program',
+    service_contract: 'Service Contract Sub-Program',
+    service_class: 'Service Class Sub-Program',
+    di_container: 'IoC Container Sub-Program',
+    mock_service: 'Mock Service Sub-Program',
+    di_module: 'DI Module Sub-Program'
+  };
+  showToast(`Entered ${scopeLabels[node.kind] || 'Sub-Program'}: ${node.name}`);
 }
 
 function navigateBreadcrumb(depthIndex: number): void {
@@ -2191,6 +2227,8 @@ function loadPreset(key: PresetKey): void {
     nav_dashboard: 'mod_nav_dashboard',
     di_simple: 'mod_di_simple',
     clean_arch_orm: 'mod_clean_arch_orm',
+    di_node_graph_studio: 'mod_di_node_graph_studio',
+    di_modular_subprograms: 'mod_di_modular_subprograms',
     canvas_2d_studio: 'mod_canvas_2d_studio',
     webgl_3d_studio: 'mod_webgl_3d_studio',
     draw_ctx_program_studio: 'mod_draw_ctx_program_studio',

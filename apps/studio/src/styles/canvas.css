@@ -535,11 +535,17 @@
 .node-lean_theorem { --node-accent: #10b981; }
 .node-lean_tactic { --node-accent: #a855f7; }
 .node-domain_entity { --node-accent: #0ea5e9; }
+.node-domain_field { --node-accent: #38bdf8; }
 .node-db_mapping { --node-accent: #14b8a6; }
+.node-db_column { --node-accent: #2dd4bf; }
 .node-service_contract { --node-accent: #6366f1; }
 .node-service_class { --node-accent: #8b5cf6; }
+.node-service_method { --node-accent: #818cf8; }
 .node-di_container { --node-accent: #10b981; }
+.node-di_binding { --node-accent: #c084fc; }
+.node-di_module { --node-accent: #a855f7; }
 .node-mock_service { --node-accent: #f59e0b; }
+.node-mock_stub { --node-accent: #fbbf24; }
 .node-state_machine { --node-accent: #f59e0b; }
 .node-validator { --node-accent: #ec4899; }
 .node-control_template { --node-accent: #d946ef; }

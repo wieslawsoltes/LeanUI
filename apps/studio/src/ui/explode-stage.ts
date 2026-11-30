@@ -233,7 +233,9 @@ class ExplodeStageController {
         'collection',
         'datasource',
         'domain_entity',
+        'domain_field',
         'db_mapping',
+        'db_column',
         'state_machine',
         'invariant',
         'proof_rule',
@@ -254,8 +256,12 @@ class ExplodeStageController {
         'subprogram',
         'service_contract',
         'service_class',
+        'service_method',
         'di_container',
-        'mock_service'
+        'di_binding',
+        'di_module',
+        'mock_service',
+        'mock_stub'
       ].includes(n.kind)
     );
     const plane2Nodes = graph.nodes.filter((n) => ['style', 'resource', 'control_template'].includes(n.kind));
@@ -337,8 +343,14 @@ class ExplodeStageController {
       if (n.kind === 'domain_entity') {
         return { accent: '#0ea5e9', subText: `${n.entityKind} · ${(n.fields || []).length} fields`, badgeText: 'DOMAIN' };
       }
+      if (n.kind === 'domain_field') {
+        return { accent: '#38bdf8', subText: `${n.fieldName} : ${n.fieldType}`, badgeText: 'FIELD' };
+      }
       if (n.kind === 'db_mapping') {
         return { accent: '#14b8a6', subText: `${n.dialect.toUpperCase()} ${n.tableName}`, badgeText: 'ORM' };
+      }
+      if (n.kind === 'db_column') {
+        return { accent: '#2dd4bf', subText: `${n.column} ${n.sqlType}`, badgeText: 'DB COL' };
       }
       if (n.kind === 'state_machine') {
         return { accent: '#f59e0b', subText: `Active: ${String(state.runtimeState[n.name] ?? n.initialState)}`, badgeText: 'FSM' };
@@ -361,11 +373,23 @@ class ExplodeStageController {
       if (n.kind === 'service_class') {
         return { accent: '#8b5cf6', subText: `${n.lifetime} ${n.className}`, badgeText: 'SERVICE' };
       }
+      if (n.kind === 'service_method') {
+        return { accent: '#818cf8', subText: `ƒ ${n.methodName}() : ${n.returnType}`, badgeText: 'METHOD' };
+      }
       if (n.kind === 'di_container') {
         return { accent: '#10b981', subText: `${n.environment} · ${(n.registrations || []).length} regs`, badgeText: 'IoC' };
       }
+      if (n.kind === 'di_binding') {
+        return { accent: '#c084fc', subText: `${n.token} → ${n.implementation}`, badgeText: 'BIND' };
+      }
+      if (n.kind === 'di_module') {
+        return { accent: '#a855f7', subText: `${n.moduleName} (${n.subGraph?.nodes.length ?? 0})`, badgeText: 'DI MOD' };
+      }
       if (n.kind === 'mock_service') {
         return { accent: '#f59e0b', subText: `${n.mockMode} → ${n.targetContract}`, badgeText: n.enabled ? 'MOCK ON' : 'MOCK' };
+      }
+      if (n.kind === 'mock_stub') {
+        return { accent: '#fbbf24', subText: `${n.method} ⇒ ${n.returnExpr}`, badgeText: 'STUB' };
       }
       if (n.kind === 'action') {
         return { accent: '#f59e0b', subText: n.expr || 'reducer', badgeText: 'ACTION' };

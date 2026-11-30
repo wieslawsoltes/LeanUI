@@ -53,7 +53,19 @@ export interface GraphSnapshot {
 export interface SubProgramNavFrame {
   subProgramId: string;
   title: string;
-  scopeKind?: 'subprogram' | 'control_template' | 'drawing_context' | 'draw_group_2d' | 'transform_3d';
+  scopeKind?:
+    | 'subprogram'
+    | 'control_template'
+    | 'drawing_context'
+    | 'draw_group_2d'
+    | 'transform_3d'
+    | 'domain_entity'
+    | 'db_mapping'
+    | 'service_contract'
+    | 'service_class'
+    | 'di_container'
+    | 'mock_service'
+    | 'di_module';
   resourceBundle?: ResourceBundleNode | null;
   parentGraph: SpecGraph;
   parentPan: { panX: number; panY: number; zoom: number };
@@ -567,10 +579,21 @@ export function syncActiveSubProgramBack(state: StudioState): void {
         });
         frame.title = target.templateName;
       }
-    } else if (frame.scopeKind === 'drawing_context' || frame.scopeKind === 'draw_group_2d' || frame.scopeKind === 'transform_3d') {
+    } else if (
+      frame.scopeKind === 'drawing_context' ||
+      frame.scopeKind === 'draw_group_2d' ||
+      frame.scopeKind === 'transform_3d' ||
+      frame.scopeKind === 'domain_entity' ||
+      frame.scopeKind === 'db_mapping' ||
+      frame.scopeKind === 'service_contract' ||
+      frame.scopeKind === 'service_class' ||
+      frame.scopeKind === 'di_container' ||
+      frame.scopeKind === 'mock_service' ||
+      frame.scopeKind === 'di_module'
+    ) {
       const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === frame.scopeKind);
-      if (target && (target.kind === 'drawing_context' || target.kind === 'draw_group_2d' || target.kind === 'transform_3d')) {
-        target.subGraph = childGraph;
+      if (target && 'subGraph' in target) {
+        (target as { subGraph?: SpecGraph }).subGraph = childGraph;
         frame.title = target.name;
       }
     } else {

@@ -10,6 +10,7 @@ import {
   buildStyleInlineCss,
   cloneGraph,
   coerceInitValue,
+  compileEffectiveDomainGraph,
   computeCausalTrace,
   computeInitialStateMap,
   computeWcagContrastX10,
@@ -3182,11 +3183,12 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     }
   }
 
-  // Render Live IoC / DI Container & Swappable Mock Control Strip when Domain/DI/ORM/Mock nodes exist!
-  const diContainers = getNodesByKind(graph.nodes, 'di_container');
-  const mockSvcs = getNodesByKind(graph.nodes, 'mock_service');
-  const dbMaps = getNodesByKind(graph.nodes, 'db_mapping');
-  if (diContainers.length > 0 || mockSvcs.length > 0 || dbMaps.length > 0) {
+  // Render Live IoC / DI Container & Swappable Mock Control Strip (including nodes inside DiModules & SubPrograms!)
+  const effDomain = compileEffectiveDomainGraph(graph);
+  const diContainers = effDomain.containers;
+  const mockSvcs = effDomain.mocks;
+  const dbMaps = effDomain.mappings;
+  if (diContainers.length > 0 || mockSvcs.length > 0 || dbMaps.length > 0 || effDomain.modules.length > 0) {
     const diReport = resolveDiContainerGraph(graph);
     const healthy =
       diReport.cycles.length === 0 && diReport.missingContracts.length === 0 && diReport.captiveDeps.length === 0;
@@ -4038,6 +4040,27 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
       }
     });
   });
+
+  // Keep Live IoC / Mock Spy Call Counter pills synchronized on every state mutation
+  const effMocks = compileEffectiveDomainGraph(graph).mocks;
+  if (effMocks.length > 0) {
+    mount.querySelectorAll<HTMLButtonElement>('[data-prev-toggle-mock]').forEach((btn) => {
+      const mk = effMocks.find((m) => m.id === btn.dataset.prevToggleMock);
+      if (!mk) return;
+      const enabled =
+        state.runtimeState[`${mk.name}_enabled`] !== undefined
+          ? Boolean(state.runtimeState[`${mk.name}_enabled`])
+          : mk.enabled;
+      const mode = String(state.runtimeState[`${mk.name}_mode`] ?? mk.mockMode);
+      const calls = Number(state.runtimeState[`${mk.name}_calls`] ?? 0);
+      const pillBg = !enabled ? 'rgba(16,185,129,0.14)' : mode === 'fault' ? 'rgba(239,68,68,0.18)' : 'rgba(245,158,11,0.18)';
+      const pillFg = !enabled ? '#10b981' : mode === 'fault' ? '#ef4444' : '#f59e0b';
+      btn.style.background = pillBg;
+      btn.style.color = pillFg;
+      btn.style.borderColor = `${pillFg}55`;
+      btn.textContent = `🎭 ${mk.targetContract}: ${!enabled ? 'LIVE' : mode.toUpperCase()} (${calls})`;
+    });
+  }
 
   // Update Dockable Runtime State, Invariant Monitor & Timeline Debugger
   renderRuntimeMonitor(state, callbacks);

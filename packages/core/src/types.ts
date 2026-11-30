@@ -16,8 +16,13 @@ export type PortType =
   | 'TemplateTrigger'
   | 'LeanDecl'
   | 'DomainModel'
+  | 'DomainMember'
+  | 'DbSchemaPart'
   | 'ServiceContract'
+  | 'ServiceMember'
   | 'Service'
+  | 'DiBinding'
+  | 'MockRule'
   | 'DrawShape'
   | 'DrawCmd'
   | 'DrawFlow'
@@ -37,11 +42,17 @@ export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'des
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
 export type DomainNodeKind =
   | 'domain_entity'
+  | 'domain_field'
   | 'db_mapping'
+  | 'db_column'
   | 'service_contract'
   | 'service_class'
+  | 'service_method'
   | 'di_container'
-  | 'mock_service';
+  | 'di_binding'
+  | 'di_module'
+  | 'mock_service'
+  | 'mock_stub';
 export type TemplateScopeNodeKind = 'tpl_prop' | 'tpl_resource' | 'tpl_part' | 'tpl_trigger' | 'tpl_root';
 export type ViewModelNodeKind =
   | 'state'
@@ -2135,6 +2146,25 @@ export interface DomainEntityNode extends BaseNode {
   invariants: string[];
   methods?: DomainMethodDef[];
   description?: string;
+  /** Optional embedded visual sub-program SpecGraph composed of `domain_field`, `service_method` & `invariant` nodes. */
+  subGraph?: SpecGraph;
+}
+
+/** First-class atomic Domain Entity field / property / FK / validation node. */
+export interface DomainFieldNode extends BaseNode {
+  category: 'domain';
+  kind: 'domain_field';
+  fieldName: string;
+  fieldType: LeanType;
+  primaryKey?: boolean;
+  required?: boolean;
+  unique?: boolean;
+  nullable?: boolean;
+  defaultValue?: string;
+  validationExpr?: string;
+  columnName?: string;
+  foreignKey?: DataForeignKeyRef;
+  description?: string;
 }
 
 export type DbDialect = 'sqlite' | 'postgres' | 'sqlserver' | 'ef_core' | 'prisma' | 'diesel';
@@ -2172,6 +2202,25 @@ export interface DbMappingNode extends BaseNode {
   relations: DbRelationDef[];
   indexes?: string[];
   seedRows?: RuntimeRecord[];
+  /** Optional embedded visual sub-program SpecGraph composed of `db_column` nodes. */
+  subGraph?: SpecGraph;
+}
+
+/** First-class atomic Database/ORM column, index & foreign-key relation node. */
+export interface DbColumnNode extends BaseNode {
+  category: 'domain';
+  kind: 'db_column';
+  property: string;
+  column: string;
+  sqlType: string;
+  nullable?: boolean;
+  primaryKey?: boolean;
+  autoIncrement?: boolean;
+  unique?: boolean;
+  indexed?: boolean;
+  relationKind?: DbRelationKind;
+  targetEntity?: string;
+  cascadeDelete?: boolean;
 }
 
 export interface ServiceMethodParamDef {
@@ -2195,6 +2244,8 @@ export interface ServiceContractNode extends BaseNode {
   namespace?: string;
   methods: ServiceMethodDef[];
   description?: string;
+  /** Optional embedded visual sub-program SpecGraph composed of `service_method` signature nodes. */
+  subGraph?: SpecGraph;
 }
 
 export type ServiceLifetime = 'singleton' | 'scoped' | 'transient';
@@ -2217,6 +2268,23 @@ export interface ServiceClassNode extends BaseNode {
   constructorDeps: string[];
   methods: ServiceImplMethodDef[];
   description?: string;
+  /** Optional embedded visual sub-program SpecGraph composed of `service_method` & helper nodes. */
+  subGraph?: SpecGraph;
+}
+
+/** First-class atomic Service Method node (works for ServiceContract signatures, ServiceClass implementations & Domain methods — with optional LogicGraph!). */
+export interface ServiceMethodNode extends BaseNode {
+  category: 'domain';
+  kind: 'service_method';
+  methodName: string;
+  params: string;
+  returnType: LeanType | 'List';
+  bodyExpr: string;
+  postcondition?: string;
+  isAsync?: boolean;
+  latencyMs?: number;
+  summary?: string;
+  logicGraph?: LogicGraph;
 }
 
 export type DiEnvironment = 'production' | 'staging' | 'test';
@@ -2239,6 +2307,31 @@ export interface DiContainerNode extends BaseNode {
   strictCaptiveCheck: boolean;
   registrations: DiRegistrationDef[];
   description?: string;
+  /** Optional embedded visual IoC Composition Root sub-program SpecGraph (`di_binding`, `di_module`, `service_class`, `mock_service`). */
+  subGraph?: SpecGraph;
+}
+
+/** First-class atomic DI/IoC Registration Binding node (`token -> implementation` with lifetime & optional factory). */
+export interface DiBindingNode extends BaseNode {
+  category: 'domain';
+  kind: 'di_binding';
+  token: string;
+  implementation: string;
+  lifetime: ServiceLifetime;
+  isMock?: boolean;
+  factoryExpr?: string;
+  tags?: string[];
+}
+
+/** Reusable DI/IoC Composition Sub-Program Module node (packages entities, contracts, services, bindings & mocks for reuse across containers & screens). */
+export interface DiModuleNode extends BaseNode {
+  category: 'domain';
+  kind: 'di_module';
+  moduleName: string;
+  namespace?: string;
+  exportedTokens?: string[];
+  description?: string;
+  subGraph: SpecGraph;
 }
 
 export type MockMode = 'stub' | 'fake' | 'spy' | 'fault';
@@ -2273,15 +2366,35 @@ export interface MockServiceNode extends BaseNode {
   activePresetId?: string;
   presets?: MockPresetDef[];
   description?: string;
+  /** Optional embedded visual sub-program SpecGraph composed of `mock_stub` nodes. */
+  subGraph?: SpecGraph;
+}
+
+/** First-class atomic Mock Method Stub / Spy Assertion node (supports visual LogicGraph!). */
+export interface MockStubNode extends BaseNode {
+  category: 'domain';
+  kind: 'mock_stub';
+  method: string;
+  returnExpr: string;
+  assertMinCalls?: number;
+  latencyMs?: number;
+  errorMessage?: string;
+  logicGraph?: LogicGraph;
 }
 
 export type DomainNode =
   | DomainEntityNode
+  | DomainFieldNode
   | DbMappingNode
+  | DbColumnNode
   | ServiceContractNode
   | ServiceClassNode
+  | ServiceMethodNode
   | DiContainerNode
-  | MockServiceNode;
+  | DiBindingNode
+  | DiModuleNode
+  | MockServiceNode
+  | MockStubNode;
 
 export type ViewNode =
   | ContainerNode
@@ -2359,11 +2472,17 @@ export type NodeByKindMap = {
   lean_theorem: LeanTheoremNode;
   lean_tactic: LeanTacticNode;
   domain_entity: DomainEntityNode;
+  domain_field: DomainFieldNode;
   db_mapping: DbMappingNode;
+  db_column: DbColumnNode;
   service_contract: ServiceContractNode;
   service_class: ServiceClassNode;
+  service_method: ServiceMethodNode;
   di_container: DiContainerNode;
+  di_binding: DiBindingNode;
+  di_module: DiModuleNode;
   mock_service: MockServiceNode;
+  mock_stub: MockStubNode;
   tpl_prop: TplPropNode;
   tpl_resource: TplResourceNode;
   tpl_part: TplPartNode;
@@ -2509,6 +2628,8 @@ export type PresetKey =
   | 'nav_dashboard'
   | 'di_simple'
   | 'clean_arch_orm'
+  | 'di_node_graph_studio'
+  | 'di_modular_subprograms'
   | 'canvas_2d_studio'
   | 'webgl_3d_studio'
   | 'draw_ctx_program_studio'

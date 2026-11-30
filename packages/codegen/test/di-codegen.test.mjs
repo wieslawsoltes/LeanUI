@@ -6,7 +6,8 @@ import {
   generateLeanSpec,
   generateReactTsx,
   generateStandaloneHtml,
-  generateUnoReactorCs
+  generateUnoReactorCs,
+  renderDiagramSvg
 } from '../dist/index.js';
 
 test('All 5 CodeGen targets emit Domain Models, ORM/SQL DDL, Contracts, Services, IoC Containers & Mocks', () => {
@@ -48,4 +49,55 @@ test('All 5 CodeGen targets emit Domain Models, ORM/SQL DDL, Contracts, Services
   assert.match(rs, /pub trait IPaymentGateway: Send \+ Sync/);
   assert.match(rs, /pub struct MockPaymentGateway \{ pub calls: std::sync::atomic::AtomicUsize \}/);
   assert.match(rs, /pub struct ServiceContainer/);
+});
+
+test('All 5 CodeGen targets + SVG diagrams emit effective atomic DI/Domain nodes & reusable di_module sub-programs', () => {
+  // 1. di_node_graph_studio (atomic domain_field, db_column, service_method, mock_stub, di_binding & AuditDiModule)
+  const studio = clonePreset('di_node_graph_studio');
+  const leanStudio = generateLeanSpec(studio, { importLeanUI: false });
+  assert.match(leanStudio, /structure Invoice where/);
+  assert.match(leanStudio, /amountCents : Nat/);
+  assert.match(leanStudio, /def InvoicesTable_ddl : String/);
+  assert.match(leanStudio, /structure IPricingServiceContract where/);
+  assert.match(leanStudio, /structure IAuditLoggerContract where/);
+  assert.match(leanStudio, /theorem AppDiContainer_di_verified/);
+
+  const tsxStudio = generateReactTsx(studio);
+  assert.match(tsxStudio, /export interface Invoice \{/);
+  assert.match(tsxStudio, /export class PricingService/);
+  assert.match(tsxStudio, /export class ConsoleAuditLogger/);
+  assert.match(tsxStudio, /export class AppDiContainer/);
+
+  const htmlStudio = generateStandaloneHtml(studio);
+  assert.match(htmlStudio, /CREATE TABLE IF NOT EXISTS public\.invoices/);
+  assert.match(htmlStudio, /AuditDiModule/);
+
+  const csStudio = generateUnoReactorCs(studio);
+  assert.match(csStudio, /public sealed record Invoice\(/);
+  assert.match(csStudio, /public interface IPricingService/);
+  assert.match(csStudio, /public sealed class MockPricingService/);
+
+  const rsStudio = generateFerroUIRs(studio);
+  assert.match(rsStudio, /pub struct Invoice \{/);
+  assert.match(rsStudio, /pub trait IPricingService: Send \+ Sync/);
+  assert.match(rsStudio, /pub trait IAuditLogger: Send \+ Sync/);
+
+  const svgStudio = renderDiagramSvg(studio);
+  assert.match(svgStudio.svg, /Field|Column|Method|DI Mod/);
+
+  // 2. di_modular_subprograms (AuthDiModule + BillingDiModule + generic AnalyticsSubProgram -> RootCompositionContainer)
+  const modGraph = clonePreset('di_modular_subprograms');
+  const leanMod = generateLeanSpec(modGraph, { importLeanUI: false });
+  assert.match(leanMod, /structure UserAccount where/);
+  assert.match(leanMod, /structure Subscription where/);
+  assert.match(leanMod, /structure IAuthServiceContract where/);
+  assert.match(leanMod, /structure IBillingServiceContract where/);
+  assert.match(leanMod, /structure IAnalyticsSinkContract where/);
+  assert.match(leanMod, /theorem RootCompositionContainer_di_verified/);
+
+  const tsxMod = generateReactTsx(modGraph);
+  assert.match(tsxMod, /export class JwtAuthService/);
+  assert.match(tsxMod, /export class StripeBillingService/);
+  assert.match(tsxMod, /export class TelemetryAnalyticsSink/);
+  assert.match(tsxMod, /export class RootCompositionContainer/);
 });
