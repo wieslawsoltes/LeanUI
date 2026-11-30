@@ -1,113 +1,95 @@
-# Tutorial: 2D Canvas, Vector Shapes, Low-Level `DrawingContext` & 3D WebGL Rendering
+# Tutorial: 2D Canvas, Node-Graph `DrawingContext` Sub-Programs & 3D WebGL Scene Graphs
 
-This step-by-step tutorial walks you through building interactive **2D vector drawing canvases**, **low-level imperative `DrawingContext` renderers**, and **hardware-accelerated 3D WebGL model scenes** in LeanUI Studio — all wired cleanly through the same typed node graph, Live Preview, Flow, Scratchpad, 3D CAD Explode, and 5-target CodeGen pipeline.
-
----
-
-## 1. Quick Start — Explore the 2 Built-In Graphics Presets
-
-1. In the Studio top toolbar, open the **Preset selector** and choose:
-   - **`2D Canvas, Shapes & DrawingContext Studio`** (`canvas_2d_studio`) — demonstrates reactive `State` (`radius`, `angle`, `sides`), verified `Invariant` (`RadiusSafeBounds`), declarative `Shape2D` nodes (`HeroStarShape`, `MetricBadgeShape`), a low-level `DrawingContext` (`VectorHudContext`), and an interactive `Canvas2D` control with a Pen/Rect/Circle/Line/Eraser toolbar and PNG export.
-   - **`3D WebGL Model & Scene Renderer Studio`** (`webgl_3d_studio`) — demonstrates a real hardware-accelerated **WebGL2 / WebGL** `Viewport3D` control rendering procedural 3D meshes (`HeroTorusKnot`, `StagePedestal`), a custom **Wavefront `.obj` 3D crystal mesh** (`CrystalObjModel`), and two scene lights (`KeySunLight`, `CyanRimLight`) wired to live ViewModel controls.
-2. You can also open complete multi-project Solutions via **Solution Hub → New from Template**:
-   - **`2D Canvas & 3D WebGL Graphics Starter`** (`graphics_2d_3d_starter`)
-   - **`Full 2D/3D CAD & Visual Studio Suite`** (`graphics_cad_suite`) — includes 3 projects, 6 interconnected modules, Flow links, and 2 Scratchpad visual comparison boards.
+This step-by-step tutorial teaches you how to build **interactive 2D vector canvases**, **fully visual node-graph 2D `DrawingContext` programs** (defined either directly as **Main Program nodes** or as reusable **Visual Sub-Programs**), and **hierarchical 3D WebGL scene graphs** with procedural instancing, reactive cameras, and custom PBR shader materials — all wired through LeanUI's typed node graph, Live Preview, Flow, Scratchpad, 3D CAD Explode, and 5-target CodeGen pipeline.
 
 ---
 
-## 2. Building an Interactive 2D Vector Canvas & Drawing Board
+## 1. Quick Start — Explore All 5 Built-In 2D/3D Graphics Presets
 
-### Step 1 — Add ViewModel State & Controls
-1. Drag a **`State Field`** from the Palette (`radius : Nat`, initial `52`) and a second **`State Field`** (`angle : Nat`, initial `15`).
-2. Add a **`Bounded Slider`** (`min: 12`, `max: 110`) and wire `radius.val → Slider.value`.
-3. Add a **`Button`** (`Rotate +15°`) and an **`Action Reducer`** (`angle = (angle + 15) % 360`), then wire `Button.onClick → Action.trigger` and `Action.effect → angle.mutate`.
+Open the **Preset selector** in the Studio top toolbar to try every workflow live:
 
-### Step 2 — Add Composable `Shape2D` Nodes
-1. Under **2D Canvas, DrawingContext & 3D WebGL** in the Palette, drag **`Shape 2D`** onto the canvas.
-2. In the **Inspector**:
-   - Choose **`Shape Kind`** (`rect`, `rounded_rect`, `circle`, `ellipse`, `line`, `polygon`, `star`, `path`, `text`, or `bezier`).
-   - Bind reactive expressions to geometry fields:
-     - `Radius Expr`: `radius`
-     - `Rotation° Expr`: `angle`
-     - `Label / Text Template`: `R={radius}px`
-   - Pick **Fill Hex** (`#38bdf8`) and **Stroke Hex** (`#bae6fd`).
-3. Wire `radius.val → Shape2D.data` and `angle.val → Shape2D.data`.
+1. **`2D Canvas, Shapes & DrawingContext Studio`** (`canvas_2d_studio`) — Reactive ViewModel (`radius`, `angle`, `sides`), verified `Invariant` (`RadiusSafeBounds`), declarative `Shape2D` nodes, a `DrawingContext` (`VectorHudContext`), and an interactive `Canvas2D` with a Pen/Rect/Circle/Line/Eraser toolbar & PNG export.
+2. **`2D DrawingContext Node Program & Sub-Programs Studio`** (`draw_ctx_program_studio`) — Showcases **BOTH** authoring modes side by side:
+   - **Main-Program Chained `DrawCmd 2D` Nodes** (`CmdRadialBackdrop` → `CmdOrbitArc` → `CmdSignalBezier` → `CmdHudLabel`) wired via `prev → next` (`DrawFlow`) straight into `MainDrawCanvas.draw`.
+   - **Visual Sub-Program #1 (`SpiroPetalSubProgram` — `draw_group_2d`)**: Double-click to drill into its embedded 2D drawing sub-program repeated `petals` times around a center with `stepAngleExpr: "360 / petals"`.
+   - **Visual Sub-Program #2 (`TelemetryGaugeSubProgram` — `drawing_context`)**: Double-click to edit its embedded harmonic bar-spectrum sub-program using `sin(phase + i * 32)` and `repeatCountExpr: "8"`.
+3. **`3D WebGL Model & Scene Renderer Studio`** (`webgl_3d_studio`) — Hardware-accelerated WebGL2/WebGL `Viewport3D` rendering a `torus_knot`, a custom **Wavefront `.obj` crystal mesh**, and dual scene lights.
+4. **`3D Scene Graph, Procedural Sub-Programs & Materials Studio`** (`procedural_3d_assembly`) — Showcases reactive **`Camera3D`**, reusable procedural **`Material3D`** shaders (`plasma`, `checker`, `fresnel_glow`), new **`octahedron` / `gear` / `capsule` / `prism`** primitives, and a double-clickable **`Transform3D` (`SatelliteRingSubProgram`)** instancing a multi-mesh 3D satellite pod sub-program around the reactor core!
+5. **`Hybrid 2D Node-Graph HUD + 3D WebGL CAD Assembly`** (`hybrid_2d_3d_cad_hud`) — Combines a live 2D CAD telemetry HUD (main-program `draw_cmd_2d` chain + reusable `SubProgram` oscilloscope) alongside a live 3D WebGL turbine rotor (`gear` + instanced `transform_3d` blades + `grid` shader), all bound to the same formally verified ViewModel (`rpm`, `blades`).
 
-### Step 3 — Wire into `Canvas 2D` and Draw Live
-1. Drag **`Canvas 2D`** from the Palette and connect it to a parent **`Container`**.
-2. Wire `Shape2D.shape → Canvas2D.shapes` (magenta `DrawShape` port).
-3. In **Live Preview**, your shape updates immediately as you move the **Radius** slider or click **Rotate +15°**.
-4. With **Interactive Draw** enabled in the Inspector, use the inline toolbar directly inside Live Preview:
-   - **`✏ Pen`**, **`▭ Rect`**, **`◯ Circle`**, **`╱ Line`**, **`⌫ Erase`**
-   - Color swatch picker, **`↶ Undo`**, **`Clear`**, and **`⬇ PNG`** export.
-   - Your hand-drawn strokes persist across reactive state updates!
+You can also scaffold complete multi-project graphics solutions via **Solution Hub → New from Template**:
+- **`2D Canvas & 3D WebGL Graphics Starter`** (`graphics_2d_3d_starter`)
+- **`Full 2D/3D CAD & Visual Studio Suite`** (`graphics_cad_suite`)
 
 ---
 
-## 3. Low-Level Imperative `DrawingContext` API
+## 2. Authoring 2D `DrawingContext` Commands as Main-Program Nodes
 
-When you need custom gauges, HUD overlays, gradients, arcs, transform stacks, or procedural graphics, use the **`DrawingCtx` (`drawing_context`)** node:
+You never have to hand-write JSON or text scripts to drive low-level 2D drawing. Every `DrawingContext` command is a first-class **`DrawCmd 2D` (`draw_cmd_2d`)** node you can drag onto the **Main Program Graph** and wire in execution order:
 
-1. Drag **`DrawingCtx`** from the Palette onto the canvas.
-2. Wire `State.val → DrawingCtx.data` and `DrawingCtx.draw → Canvas2D.draw` (rose `DrawCmd` port).
-3. You can author draw instructions in **two interchangeable ways** in the Inspector:
-   - **Mini-DSL Script** (one command per line):
-     ```text
-     fillRect 24 24 140 60 #1e293b
-     drawCircle 220 120 42 #10b981
-     drawLine 24 180 340 180 #f59e0b 3
-     drawText 32 204 "Heading: {angle}°" #f8fafc
-     ```
-   - **Structured JSON Commands** supporting the full low-level API: `save`, `restore`, `translate`, `rotate`, `scale`, `setGradient`, `setShadow`, `setStyle`, `fillRect`, `strokeRect`, `drawCircle`, `drawEllipse`, `drawLine`, `drawArc`, `drawPath`, `drawText`.
-4. All numeric expression fields (`xExpr`, `yExpr`, `rExpr`, `endAngleExpr`, etc.) are statically checked by Verifier rule **`GFX002`** and evaluated reactively against live ViewModel state!
+### Step 1 — Chain `DrawCmd 2D` Nodes with `DrawFlow` (`prev → next`)
+1. Open the Palette section **2D Canvas, DrawCmds & 3D WebGL** and drag 3 **`DrawCmd 2D`** nodes onto the main canvas:
+   - Node 1: `op = setRadialGradient`, `xExpr = 175`, `yExpr = 140`, `rExpr = 240`, `color = #1e1b4b`, `color2 = #090d1a`
+   - Node 2: `op = drawArc`, `xExpr = 175`, `yExpr = 140`, `rExpr = radius + 32`, `startAngleExpr = phase`, `endAngleExpr = phase + 250`, `lineDash = 8,4`
+   - Node 3: `op = drawBezier`, `xExpr = 310`, `yExpr = 150`, `cy1Expr = 150 - sin(phase) * 52`, `cy2Expr = 150 + cos(phase) * 52`, `x2Expr = 462`, `y2Expr = 150`
+2. Wire **`Node 1.next → Node 2.prev`** and **`Node 2.next → Node 3.prev`** (coral `DrawFlow` ports) to lock deterministic top-to-bottom paint order.
+3. Wire the terminal node **`Node 3.draw → Canvas2D.draw`** (or into `DrawingCtx.cmds`) — LeanUI automatically walks upstream along `prev` edges and executes the entire chain in exact topological order!
 
----
-
-## 4. Hardware-Accelerated 3D WebGL Rendering & Custom 3D Models
-
-### Step 1 — Create a `Viewport 3D` Scene
-1. Drag **`Viewport 3D`** from the Palette and parent it to a **`Container`**.
-2. In the Inspector, configure:
-   - **API Backend**: `auto` (prefers **WebGL2**, falls back cleanly to **WebGL**, and automatically renders a 2D software-projected fallback if WebGL is disabled).
-   - **Shading**: `pbr`, `phong`, `flat`, or `wireframe`.
-   - **Camera**: `perspective` or `orthographic`, **FOV** (`10°–150°`, verified by **`GFX003`**), **Camera Dist**, **Orbit Drag**, **Auto-Spin**, and **Ground Grid**.
-
-### Step 2 — Add Procedural 3D Models & Wavefront `.obj` Meshes
-1. Drag **`3D Model`** (`model_3d`) onto the canvas and wire `Model3D.scene → Viewport3D.scene` (cyan `Scene3D` port).
-2. Choose any of the **9 built-in watertight procedural 3D meshes** (`cube`, `sphere`, `torus`, `cylinder`, `cone`, `pyramid`, `plane`, `icosahedron`, `torus_knot`) OR select **`custom_obj`** and paste any **Wavefront `.obj`** file into **Wavefront .OBJ Source**:
-   ```obj
-   v 0.0 1.2 0.0
-   v 0.9 0.0 0.0
-   v 0.0 0.0 0.9
-   v -0.9 0.0 0.0
-   v 0.0 0.0 -0.9
-   v 0.0 -1.2 0.0
-   f 1 3 2
-   f 1 4 3
-   f 1 5 4
-   f 1 2 5
-   f 6 2 3
-   f 6 3 4
-   f 6 4 5
-   f 6 5 2
-   ```
-   LeanUI automatically centers, normalizes bounding radius, triangulates quads/n-gons, and computes normals!
-3. Bind reactive transform expressions (`Pos X/Y/Z`, `Rot X/Y/Z`, `Scale Expr`, e.g. `scalePct / 100`) and PBR material properties (`Material Color`, `Metallic`, `Roughness`).
-
-### Step 3 — Light & Orbit Your 3D Scene
-1. Add one or more **`3D Light`** (`light_3d`) nodes (`directional`, `point`, `hemisphere`, `ambient`) and wire `Light3D.scene → Viewport3D.scene`.
-2. Interact with the live 3D scene in **Live Preview**, **Multi-View**, **Prototype**, or **Scratchpad**:
-   - **Drag** to orbit yaw/pitch, **Scroll wheel** to zoom.
-   - **Keyboard controls** (focus the canvas): `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown` orbit, `+`/`-` zoom, `W` wireframe, `Space` toggle auto-spin.
-   - **Background efficiency**: Off-screen 3D viewports automatically pause their `requestAnimationFrame` loops via CSS `content-visibility: auto` + `contentvisibilityautostatechange` / `IntersectionObserver`.
+### Step 2 — Procedural Loops & Trig Math in Any Command Node
+Every numeric expression field on `draw_cmd_2d`, `draw_group_2d`, `shape_2d`, `model_3d`, `transform_3d`, and `camera_3d` supports floating-point math and degree-based trigonometry:
+- `sin(deg)`, `cos(deg)`, `tan(deg)`, `sqrt(x)`, `abs(x)`, `min(a,b)`, `max(a,b)`, `clamp(v,lo,hi)`, `floor(x)`, `ceil(x)`, `round(x)`, `pow(a,b)`, `PI`, `TAU`
+- Set **`Repeat Count (i)`** (e.g. `12` or a ViewModel variable like `petals`) on any `draw_cmd_2d` or `draw_group_2d` to run the command `n` times while exposing loop index **`i`** (`0..n-1`) and **`n`** to every expression and `{i}` text template!
 
 ---
 
-## 5. Multi-Target CodeGen & Solution Modes
+## 3. Authoring Reusable 2D Drawing Sub-Programs (Drill-Down Canvas)
 
-Every 2D Canvas, `DrawingContext`, and 3D WebGL graph works across **all Studio modes** and exports clean, idiomatic code for **all 5 targets**:
-- **Lean 4**: Typed `Canvas2DSpec`, `Shape2DSpec`, `DrawingContextSpec`, `Model3DSpec`, `Light3DSpec`, `Viewport3DSpec` plus formal `theorem ... := by decide` dimension & FOV safety certificates.
-- **React / TypeScript**: Runnable `<LeanCanvas2DView />` and `<LeanViewport3DView />` components with typed geometry & drawing context registries.
-- **Standalone HTML / JS**: Zero-dependency browser runtime rendering 2D Canvas shapes, DrawingContext ops, and WebGL 3D directly in a single `.html` file.
-- **Uno Platform (C#)**: `IDrawingContext2D` SkiaSharp command renderer, `GraphicsSceneRegistry`, `Shape2DSpec`, `Model3DAsset`, and `Light3DDescriptor`.
-- **FerroUI (Rust)**: `DrawingContext`, `DrawOp` enum, `Shape2D`, `Model3D`, `Light3D`, and `Viewport3DConfig` structs.
+When a 2D drawing routine grows complex (e.g., a radial dial, animated oscilloscope, icon badge, or parametric spirograph), encapsulate it inside a **Visual Sub-Program** — LeanUI supports **three seamless sub-program containers** for 2D drawing:
+
+1. **`DrawingCtx` (`drawing_context`) Sub-Program**:
+   - **Double-click** any `DrawingCtx` node (or click the **`↗`** header chip / **`↗ Edit Drawing Sub-Program`** button in the Inspector) to drill straight into its dedicated `subGraph` on the Studio canvas with breadcrumbs, palette, drag-and-drop, wiring, and undo/redo!
+   - Have an existing `DrawingCtx` with JSON `commands` or a mini-DSL `script`? Click **`⇄ To Nodes`** in the Inspector to automatically convert every command into a laid-out, chained `draw_cmd_2d` visual sub-program!
+2. **`DrawGroup` (`draw_group_2d`) Transform & Repeat Sub-Program**:
+   - Automatically wraps all wired child nodes AND its embedded `subGraph` in `save() → translate → rotate → scale → alpha → optional clipRect → [repeat loop i = 0..n-1] → restore()`.
+   - Double-click the `DrawGroup` card to edit its internal `draw_cmd_2d` sub-program visually, then click the breadcrumb bar to return to the parent graph — your edits sync back immediately and Live Preview updates live!
+3. **Generic `SubProgram` (`subprogram`) Outputting `DrawCmd`**:
+   - Any standard `SubProgram` node now exposes **`draw : DrawCmd`** and **`scene : Scene3D`** output ports (plus `data : AnyValue` input), so you can package an entire 2D or 3D sub-graph (including local helper `State` defaults) and wire `SubProgram.draw → Canvas2D.draw`!
+
+> [!TIP]
+> You can freely mix **Main-Program `draw_cmd_2d` chains**, **`draw_group_2d` sub-programs**, **`drawing_context` sub-programs**, **`subprogram` nodes**, and declarative **`shape_2d` nodes** on the same `Canvas2D`!
+
+---
+
+## 4. Extended 3D WebGL Scene Graphs, Sub-Programs, Cameras & Shader Materials
+
+LeanUI's 3D engine now supports full hierarchical scene graphs, reusable procedural materials, reactive cameras, 3D instancing, and 15 mesh primitives:
+
+### Step 1 — Build a Hierarchical 3D Sub-Program with `Transform 3D`
+1. Drag **`Transform 3D`** (`transform_3d`) onto the canvas and wire **`Transform3D.scene → Viewport3D.scene`**.
+2. Set parent position/rotation/scale expressions (`Pos X/Y/Z`, `Rot X/Y/Z`, `Scale`).
+3. To create a **procedural instanced 3D array** (e.g., an orbital satellite ring, turbine blades, or spiral colonnade), set **`Instances (i)`** (e.g. `satCount`) and **`Step RotY°`** (`360 / satCount`).
+4. **Double-click** the `Transform 3D` node (or click **`↗ Edit 3D Assembly Sub-Program`** in Inspector) to drill into its embedded 3D `subGraph` and compose multiple `model_3d` + `material_3d` + nested `transform_3d` nodes!
+
+### Step 2 — Share Procedural PBR Shaders with `Material 3D`
+1. Drag **`Material 3D`** (`material_3d`) from the Palette and wire **`Material3D.material → Model3D.material`** (violet `Material3D` port) — one material can drive any number of meshes!
+2. Choose a live GLSL **Shader Pattern**:
+   - `solid` — Smooth PBR metallic/roughness surface
+   - `checker` — 3D volumetric checkerboard between Primary & Secondary Hex
+   - `stripes` — Diagonal procedural banding
+   - `grid` — Crisp CAD wireframe-style surface grid overlay
+   - `plasma` — Harmonic sinusoidal iridescent blend
+   - `fresnel_glow` — View-angle-dependent rim emission
+3. Choose any of **15 3D primitives** on `Model 3D`: `cube`, `sphere`, `torus`, `cylinder`, `cone`, `pyramid`, `plane`, `icosahedron`, **`octahedron`**, **`capsule`**, **`prism`**, **`gear`**, `torus_knot`, `custom_obj` (Wavefront `.obj`), or `gltf_url`.
+
+### Step 3 — Wire a Reactive `Camera 3D`
+1. Drag **`Camera 3D`** (`camera_3d`) onto the canvas and wire **`Camera3D.camera → Viewport3D.camera`**.
+2. Bind `FOV° Expr` (e.g. `camFov`) and `Eye X/Y/Z` / `Target X/Y/Z` expressions to ViewModel sliders so users can dynamically adjust lens FOV and vantage points while still enjoying interactive drag orbit, scroll zoom, wireframe (`W`), auto-spin (`Space`), and the colored **3D XYZ Axis Gizmo** (`showAxes`).
+
+---
+
+## 5. Multi-Target CodeGen & Formal Verification
+
+Every 2D command node, sub-program, 3D transform hierarchy, camera, and material is checked statically by **`GFX001`–`GFX003`** and emitted cleanly across all 5 targets:
+- **Lean 4**: `DrawCmd2DSpec`, `DrawGroup2DSpec`, `DrawingContextSpec`, `Canvas2DSpec`, `Model3DSpec`, `Transform3DSpec`, `Camera3DSpec`, `Material3DSpec`, `Light3DSpec`, `Viewport3DSpec` + `by decide` theorems proving canvas bounds, FOV safety, camera frustum (`0 < near < far`), and PBR `[0..100%]` ranges.
+- **React / TypeScript** & **Standalone HTML / JS**: Full runnable 2D Canvas + WebGL runtime including repeat loops, trig/math helpers, and all 27 2D DrawingContext ops.
+- **Uno Platform (C#)** & **FerroUI (Rust)**: Typed `IDrawingContext2D` / `DrawOp` enums, `DrawCmdNodeSpec`, `DrawGroupSpec`, `Transform3DSpec`, `Camera3DSpec`, and `Material3DSpec` registries.

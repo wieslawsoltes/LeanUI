@@ -286,14 +286,26 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `<canvas2d> ${node.widthPx}×${node.heightPx} • ${node.interactiveDraw ? `Draw:${node.activeTool}` : 'Static'}`;
     case 'shape_2d':
       return `${node.shapeKind} (${node.xExpr}, ${node.yExpr}) ${node.fillHex}`;
-    case 'drawing_context':
-      return `DrawingContext • ${(node.commands || []).length} cmds${node.script?.trim() ? ' + script' : ''}`;
+    case 'drawing_context': {
+      const subN = node.subGraph?.nodes.length ?? 0;
+      return `DrawingContext • ${subN > 0 ? `↗ ${subN} nodes` : `${(node.commands || []).length} cmds`}${node.script?.trim() ? ' + script' : ''}`;
+    }
+    case 'draw_cmd_2d':
+      return `${node.op} (${node.xExpr || '0'}, ${node.yExpr || '0'})${node.repeatCountExpr?.trim() ? ` ×${node.repeatCountExpr}` : ''}`;
+    case 'draw_group_2d':
+      return `↗ ${node.subGraph?.nodes.length ?? 0} nodes • T(${node.translateXExpr || '0'},${node.translateYExpr || '0'})${node.repeatCountExpr?.trim() ? ` ×${node.repeatCountExpr}` : ''}`;
     case 'viewport_3d':
       return `<webgl3d:${node.shading}> ${node.widthPx}×${node.heightPx} FOV:${node.fovDeg}°`;
     case 'model_3d':
       return `${node.primitive} • ${node.material?.colorHex || '#38bdf8'} (${node.segments} segs)`;
     case 'light_3d':
       return `${node.lightKind} light ${node.colorHex} ×${node.intensity}`;
+    case 'transform_3d':
+      return `↗ ${node.subGraph?.nodes.length ?? 0} nodes • P(${node.posXExpr},${node.posYExpr},${node.posZExpr})${node.repeatCountExpr?.trim() ? ` ×${node.repeatCountExpr}` : ''}`;
+    case 'camera_3d':
+      return `${node.cameraMode} FOV:${node.fovExpr}° (${node.eyeXExpr},${node.eyeYExpr},${node.eyeZExpr})`;
+    case 'material_3d':
+      return `${node.pattern} • ${node.colorHex} M:${node.metallic} R:${node.roughness}`;
     case 'rich_document':
       return `<richdoc:${node.docTheme}> "${node.title}" (${node.pageSize.toUpperCase()})`;
     case 'doc_section':
@@ -495,12 +507,22 @@ function getNodeHeaderType(node: GraphNode): string {
       return node.shapeKind;
     case 'drawing_context':
       return 'DrawCtx';
+    case 'draw_cmd_2d':
+      return node.op;
+    case 'draw_group_2d':
+      return 'DrawGrp';
     case 'viewport_3d':
       return 'WebGL3D';
     case 'model_3d':
       return node.primitive;
     case 'light_3d':
       return 'Light3D';
+    case 'transform_3d':
+      return 'Xform3D';
+    case 'camera_3d':
+      return 'Cam3D';
+    case 'material_3d':
+      return node.pattern || 'Mat3D';
     case 'rich_document':
       return 'RichDoc';
     case 'doc_section':
@@ -565,9 +587,16 @@ function getNodeMinimapColor(node: GraphNode): string {
     case 'shape_2d':
       return '#ec4899';
     case 'drawing_context':
+    case 'draw_cmd_2d':
+    case 'draw_group_2d':
       return '#f43f5e';
     case 'model_3d':
+    case 'transform_3d':
       return '#0ea5e9';
+    case 'camera_3d':
+      return '#22d3ee';
+    case 'material_3d':
+      return '#a855f7';
     case 'light_3d':
       return '#f59e0b';
     case 'doc_section':
@@ -1786,8 +1815,21 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
         actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Open Visual Control Template Designer (double-click)">❖</button>`;
       } else if (node.kind === 'templated_control') {
         actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Edit Wired Control Template Visually">❖</button>`;
-      } else if (node.kind === 'subprogram') {
-        actionChip = `<button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="Enter Sub-Program Editor (double-click)">↗</button>`;
+      } else if (
+        node.kind === 'subprogram' ||
+        node.kind === 'drawing_context' ||
+        node.kind === 'draw_group_2d' ||
+        node.kind === 'transform_3d'
+      ) {
+        const subHint =
+          node.kind === 'drawing_context'
+            ? 'Edit DrawingContext Sub-Program Graph (double-click)'
+            : node.kind === 'draw_group_2d'
+              ? 'Edit 2D DrawGroup Sub-Program Graph (double-click)'
+              : node.kind === 'transform_3d'
+                ? 'Edit 3D Transform Sub-Program Graph (double-click)'
+                : 'Enter Sub-Program Editor (double-click)';
+        actionChip = `<button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="${subHint}">↗</button>`;
       } else if (node.kind === 'module_ref' && node.targetModuleId) {
         actionChip = `<button type="button" class="node-action-chip sub" data-open-ref="${node.targetModuleId}" title="Open Referenced Module '${escapeHtml(node.targetModuleName)}'">↗</button>`;
       } else if (node.kind === 'portal_in' || node.kind === 'portal_out') {
@@ -1876,7 +1918,13 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       e.stopPropagation();
       if (isLogicEditable(node)) callbacks.openLogicEditor(node.id);
       else if (node.kind === 'control_template') callbacks.openTemplateEditor(node.id);
-      else if (node.kind === 'subprogram') callbacks.enterSubProgram(node.id);
+      else if (
+        node.kind === 'subprogram' ||
+        node.kind === 'drawing_context' ||
+        node.kind === 'draw_group_2d' ||
+        node.kind === 'transform_3d'
+      )
+        callbacks.enterSubProgram(node.id);
       else if (node.kind === 'module_ref' && node.targetModuleId) callbacks.openModuleTab(node.targetModuleId);
       else if (node.kind === 'portal_in' || node.kind === 'portal_out') callbacks.jumpToPortalPeer(node.id);
     });
@@ -1905,7 +1953,13 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
           lastTapNodeId = null;
           if (isLogicEditable(node)) callbacks.openLogicEditor(node.id);
           else if (node.kind === 'control_template') callbacks.openTemplateEditor(node.id);
-          else if (node.kind === 'subprogram') callbacks.enterSubProgram(node.id);
+          else if (
+        node.kind === 'subprogram' ||
+        node.kind === 'drawing_context' ||
+        node.kind === 'draw_group_2d' ||
+        node.kind === 'transform_3d'
+      )
+        callbacks.enterSubProgram(node.id);
           else if (node.kind === 'module_ref' && node.targetModuleId) callbacks.openModuleTab(node.targetModuleId);
           return;
         }

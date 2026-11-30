@@ -29,6 +29,7 @@ import {
   specGraphToControlTemplate,
   toPascalCase,
   validateForeignKeys,
+  validateGraphicsNumericExpr,
   type ControlTemplateNode,
   type Diagnostic,
   type LeanType,
@@ -97,9 +98,14 @@ export function verifyGraph(
   const canvases2d = getNodesByKind(graph.nodes, 'canvas_2d');
   const shapes2d = getNodesByKind(graph.nodes, 'shape_2d');
   const drawingContexts = getNodesByKind(graph.nodes, 'drawing_context');
+  const drawCmds2d = getNodesByKind(graph.nodes, 'draw_cmd_2d');
+  const drawGroups2d = getNodesByKind(graph.nodes, 'draw_group_2d');
   const viewports3d = getNodesByKind(graph.nodes, 'viewport_3d');
   const models3d = getNodesByKind(graph.nodes, 'model_3d');
   const lights3d = getNodesByKind(graph.nodes, 'light_3d');
+  const transforms3d = getNodesByKind(graph.nodes, 'transform_3d');
+  const cameras3d = getNodesByKind(graph.nodes, 'camera_3d');
+  const materials3d = getNodesByKind(graph.nodes, 'material_3d');
   const richDocs = getNodesByKind(graph.nodes, 'rich_document');
   const docSections = getNodesByKind(graph.nodes, 'doc_section');
   const docParagraphs = getNodesByKind(graph.nodes, 'doc_paragraph');
@@ -1786,16 +1792,13 @@ export function verifyGraph(
       ['sidesExpr', sh.sidesExpr]
     ];
     for (const [label, raw] of exprFields) {
-      const trimmed = String(raw ?? '').trim();
-      if (!trimmed || /^-?\d+(\.\d+)?$/.test(trimmed)) continue;
-      try {
-        ExprEngine.parse(trimmed);
-      } catch (err) {
+      const errMsg = validateGraphicsNumericExpr(raw);
+      if (errMsg) {
         diagnostics.push({
           severity: 'error',
           code: 'GFX002',
           nodeId: sh.id,
-          message: `Shape2D '${sh.name}' has invalid expression in ${label} ('${trimmed}'): ${err instanceof Error ? err.message : String(err)}`
+          message: `Shape2D '${sh.name}' has invalid expression in ${label} ('${String(raw).trim()}'): ${errMsg}`
         });
         invalidNodeIds.add(sh.id);
       }
@@ -1811,22 +1814,101 @@ export function verifyGraph(
     }
   });
 
+  const verifyDrawCmdFields = (nodeId: string, ownerLabel: string, cmd: { op: string; xExpr?: string; yExpr?: string; wExpr?: string; hExpr?: string; rExpr?: string; x2Expr?: string; y2Expr?: string; cx1Expr?: string; cy1Expr?: string; cx2Expr?: string; cy2Expr?: string; angleExpr?: string; startAngleExpr?: string; endAngleExpr?: string; sidesExpr?: string; repeatCountExpr?: string; stepXExpr?: string; stepYExpr?: string; stepAngleExpr?: string; stepScaleExpr?: string; color?: string; color2?: string; strokeColor?: string }) => {
+    const exprList: Array<[string, string | undefined]> = [
+      ['xExpr', cmd.xExpr],
+      ['yExpr', cmd.yExpr],
+      ['wExpr', cmd.wExpr],
+      ['hExpr', cmd.hExpr],
+      ['rExpr', cmd.rExpr],
+      ['x2Expr', cmd.x2Expr],
+      ['y2Expr', cmd.y2Expr],
+      ['cx1Expr', cmd.cx1Expr],
+      ['cy1Expr', cmd.cy1Expr],
+      ['cx2Expr', cmd.cx2Expr],
+      ['cy2Expr', cmd.cy2Expr],
+      ['angleExpr', cmd.angleExpr],
+      ['startAngleExpr', cmd.startAngleExpr],
+      ['endAngleExpr', cmd.endAngleExpr],
+      ['sidesExpr', cmd.sidesExpr],
+      ['repeatCountExpr', cmd.repeatCountExpr],
+      ['stepXExpr', cmd.stepXExpr],
+      ['stepYExpr', cmd.stepYExpr],
+      ['stepAngleExpr', cmd.stepAngleExpr],
+      ['stepScaleExpr', cmd.stepScaleExpr]
+    ];
+    for (const [lbl, raw] of exprList) {
+      const errMsg = validateGraphicsNumericExpr(raw);
+      if (errMsg) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'GFX002',
+          nodeId,
+          message: `${ownerLabel} op '${cmd.op}' has invalid expression in ${lbl} ('${String(raw).trim()}'): ${errMsg}`
+        });
+        invalidNodeIds.add(nodeId);
+      }
+    }
+    for (const [lbl, hex] of [['color', cmd.color], ['color2', cmd.color2], ['strokeColor', cmd.strokeColor]] as const) {
+      if (hex && hex.startsWith('#') && !isValidHexColor(hex)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'GFX001',
+          nodeId,
+          message: `${ownerLabel} has invalid ${lbl} hex '${hex}'`
+        });
+        invalidNodeIds.add(nodeId);
+      }
+    }
+  };
+
   drawingContexts.forEach((dc) => {
     for (const cmd of dc.commands || []) {
-      const fields = [cmd.xExpr, cmd.yExpr, cmd.wExpr, cmd.hExpr, cmd.rExpr, cmd.x2Expr, cmd.y2Expr, cmd.angleExpr, cmd.startAngleExpr, cmd.endAngleExpr];
-      for (const raw of fields) {
-        const trimmed = String(raw ?? '').trim();
-        if (!trimmed || /^-?\d+(\.\d+)?$/.test(trimmed)) continue;
-        try {
-          ExprEngine.parse(trimmed);
-        } catch (err) {
-          diagnostics.push({
-            severity: 'error',
-            code: 'GFX002',
-            nodeId: dc.id,
-            message: `DrawingContext '${dc.name}' op '${cmd.op}' has invalid expression '${trimmed}': ${err instanceof Error ? err.message : String(err)}`
-          });
-          invalidNodeIds.add(dc.id);
+      verifyDrawCmdFields(dc.id, `DrawingContext '${dc.name}'`, cmd);
+    }
+    if (dc.subGraph && dc.subGraph.nodes.length > 0) {
+      for (const sn of dc.subGraph.nodes) {
+        if (sn.kind === 'draw_cmd_2d') {
+          verifyDrawCmdFields(dc.id, `DrawingContext '${dc.name}' sub-program node '${sn.name}'`, sn);
+        }
+      }
+    }
+  });
+
+  drawCmds2d.forEach((cmd) => {
+    verifyDrawCmdFields(cmd.id, `DrawCmd2D '${cmd.name}'`, cmd);
+  });
+
+  drawGroups2d.forEach((grp) => {
+    const grpExprs: Array<[string, string | undefined]> = [
+      ['translateXExpr', grp.translateXExpr],
+      ['translateYExpr', grp.translateYExpr],
+      ['rotateExpr', grp.rotateExpr],
+      ['scaleXExpr', grp.scaleXExpr],
+      ['scaleYExpr', grp.scaleYExpr],
+      ['alphaExpr', grp.alphaExpr],
+      ['repeatCountExpr', grp.repeatCountExpr],
+      ['stepXExpr', grp.stepXExpr],
+      ['stepYExpr', grp.stepYExpr],
+      ['stepAngleExpr', grp.stepAngleExpr],
+      ['stepScaleExpr', grp.stepScaleExpr]
+    ];
+    for (const [lbl, raw] of grpExprs) {
+      const errMsg = validateGraphicsNumericExpr(raw);
+      if (errMsg) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'GFX002',
+          nodeId: grp.id,
+          message: `DrawGroup2D '${grp.name}' has invalid expression in ${lbl} ('${String(raw).trim()}'): ${errMsg}`
+        });
+        invalidNodeIds.add(grp.id);
+      }
+    }
+    if (grp.subGraph && grp.subGraph.nodes.length > 0) {
+      for (const sn of grp.subGraph.nodes) {
+        if (sn.kind === 'draw_cmd_2d') {
+          verifyDrawCmdFields(grp.id, `DrawGroup2D '${grp.name}' sub-program node '${sn.name}'`, sn);
         }
       }
     }
@@ -1882,16 +1964,13 @@ export function verifyGraph(
       ['scaleExpr', m.scaleExpr]
     ];
     for (const [label, raw] of exprs) {
-      const trimmed = String(raw ?? '').trim();
-      if (!trimmed || /^-?\d+(\.\d+)?$/.test(trimmed)) continue;
-      try {
-        ExprEngine.parse(trimmed);
-      } catch (err) {
+      const errMsg = validateGraphicsNumericExpr(raw);
+      if (errMsg) {
         diagnostics.push({
           severity: 'error',
           code: 'GFX002',
           nodeId: m.id,
-          message: `Model3D '${m.name}' has invalid expression in ${label} ('${trimmed}'): ${err instanceof Error ? err.message : String(err)}`
+          message: `Model3D '${m.name}' has invalid expression in ${label} ('${String(raw).trim()}'): ${errMsg}`
         });
         invalidNodeIds.add(m.id);
       }
@@ -1913,6 +1992,99 @@ export function verifyGraph(
         message: `Model3D '${m.name}' material has invalid hex color '${m.material.colorHex}'`
       });
       invalidNodeIds.add(m.id);
+    }
+  });
+
+  transforms3d.forEach((tr) => {
+    const trExprs: Array<[string, string | undefined]> = [
+      ['posXExpr', tr.posXExpr],
+      ['posYExpr', tr.posYExpr],
+      ['posZExpr', tr.posZExpr],
+      ['rotXExpr', tr.rotXExpr],
+      ['rotYExpr', tr.rotYExpr],
+      ['rotZExpr', tr.rotZExpr],
+      ['scaleExpr', tr.scaleExpr],
+      ['repeatCountExpr', tr.repeatCountExpr],
+      ['stepPosXExpr', tr.stepPosXExpr],
+      ['stepPosYExpr', tr.stepPosYExpr],
+      ['stepPosZExpr', tr.stepPosZExpr],
+      ['stepRotYExpr', tr.stepRotYExpr],
+      ['stepScaleExpr', tr.stepScaleExpr]
+    ];
+    for (const [label, raw] of trExprs) {
+      const errMsg = validateGraphicsNumericExpr(raw);
+      if (errMsg) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'GFX002',
+          nodeId: tr.id,
+          message: `Transform3D '${tr.name}' has invalid expression in ${label} ('${String(raw).trim()}'): ${errMsg}`
+        });
+        invalidNodeIds.add(tr.id);
+      }
+    }
+  });
+
+  cameras3d.forEach((cam) => {
+    const camExprs: Array<[string, string | undefined]> = [
+      ['fovExpr', cam.fovExpr],
+      ['eyeXExpr', cam.eyeXExpr],
+      ['eyeYExpr', cam.eyeYExpr],
+      ['eyeZExpr', cam.eyeZExpr],
+      ['targetXExpr', cam.targetXExpr],
+      ['targetYExpr', cam.targetYExpr],
+      ['targetZExpr', cam.targetZExpr]
+    ];
+    for (const [label, raw] of camExprs) {
+      const errMsg = validateGraphicsNumericExpr(raw);
+      if (errMsg) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'GFX002',
+          nodeId: cam.id,
+          message: `Camera3D '${cam.name}' has invalid expression in ${label} ('${String(raw).trim()}'): ${errMsg}`
+        });
+        invalidNodeIds.add(cam.id);
+      }
+    }
+    if ((cam.near ?? 0.1) <= 0 || (cam.far ?? 100) <= (cam.near ?? 0.1)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX003',
+        nodeId: cam.id,
+        message: `Camera3D '${cam.name}' requires 0 < near (${cam.near}) < far (${cam.far})`
+      });
+      invalidNodeIds.add(cam.id);
+    }
+  });
+
+  materials3d.forEach((mat) => {
+    if (mat.colorHex && !isValidHexColor(mat.colorHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX001',
+        nodeId: mat.id,
+        message: `Material3D '${mat.name}' has invalid primary hex color '${mat.colorHex}'`
+      });
+      invalidNodeIds.add(mat.id);
+    }
+    if (mat.secondaryColorHex && !isValidHexColor(mat.secondaryColorHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX001',
+        nodeId: mat.id,
+        message: `Material3D '${mat.name}' has invalid secondary hex color '${mat.secondaryColorHex}'`
+      });
+      invalidNodeIds.add(mat.id);
+    }
+    if ((mat.metallic ?? 0) < 0 || (mat.metallic ?? 0) > 1 || (mat.roughness ?? 0.3) < 0 || (mat.roughness ?? 0.3) > 1) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX003',
+        nodeId: mat.id,
+        message: `Material3D '${mat.name}' metallic & roughness must be in [0, 1]`
+      });
+      invalidNodeIds.add(mat.id);
     }
   });
 
@@ -2453,9 +2625,14 @@ export function verifyGraph(
     if (canvases2d.length) extras.push(`${canvases2d.length} Canvas2D`);
     if (shapes2d.length) extras.push(`${shapes2d.length} Shape2D`);
     if (drawingContexts.length) extras.push(`${drawingContexts.length} DrawingCtx`);
+    if (drawCmds2d.length) extras.push(`${drawCmds2d.length} DrawCmd2D`);
+    if (drawGroups2d.length) extras.push(`${drawGroups2d.length} DrawGroup2D`);
     if (viewports3d.length) extras.push(`${viewports3d.length} Viewport3D`);
     if (models3d.length) extras.push(`${models3d.length} Model3D`);
     if (lights3d.length) extras.push(`${lights3d.length} Light3D`);
+    if (transforms3d.length) extras.push(`${transforms3d.length} Transform3D`);
+    if (cameras3d.length) extras.push(`${cameras3d.length} Camera3D`);
+    if (materials3d.length) extras.push(`${materials3d.length} Material3D`);
     if (richDocs.length) extras.push(`${richDocs.length} RichDoc`);
     const docPrims = docSections.length + docParagraphs.length + docTables.length + docCallouts.length;
     if (docPrims) extras.push(`${docPrims} DocBlock`);

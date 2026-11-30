@@ -1086,16 +1086,168 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         category: 'design',
         kind: 'drawing_context',
         name: `DrawingCtx${count}`,
-        description: 'Low-level immediate DrawingContext command stream',
+        description: 'Low-level DrawingContext — edit commands as visual sub-program or wire DrawCmd nodes',
         clearBeforeDraw: false,
         commands: [
           { op: 'setGradient', xExpr: '0', yExpr: '0', x2Expr: '360', y2Expr: '220', color: '#1e3a8a', color2: '#7c3aed' },
-          { op: 'fillRect', xExpr: '24', yExpr: '24', wExpr: '140', hExpr: '84', color: '#3b82f6', alpha: 0.88 },
+          { op: 'roundRect', xExpr: '24', yExpr: '24', wExpr: '140', hExpr: '84', rExpr: '14', color: '#3b82f6', strokeColor: '#93c5fd', lineWidth: 2, alpha: 0.9 },
           { op: 'drawCircle', xExpr: '240', yExpr: '110', rExpr: '48', color: '#10b981', strokeColor: '#a7f3d0', lineWidth: 2.5 },
           { op: 'drawLine', xExpr: '30', yExpr: '168', x2Expr: '320', y2Expr: '168', strokeColor: '#f59e0b', lineWidth: 3 },
           { op: 'drawText', xExpr: '32', yExpr: '198', text: 'DrawingContext 2D API', color: '#f8fafc', font: '600 13px Inter, system-ui, sans-serif' }
         ],
         script: '',
+        x,
+        y
+      };
+    case 'draw_cmd_2d':
+      return {
+        id,
+        category: 'design',
+        kind: 'draw_cmd_2d',
+        name: `DrawCmd${count}`,
+        op: 'drawCircle',
+        xExpr: '160',
+        yExpr: '120',
+        wExpr: '120',
+        hExpr: '72',
+        rExpr: '42',
+        x2Expr: '280',
+        y2Expr: '120',
+        angleExpr: '0',
+        startAngleExpr: '0',
+        endAngleExpr: '270',
+        sidesExpr: '6',
+        color: '#38bdf8',
+        color2: '#6366f1',
+        strokeColor: '#bae6fd',
+        lineWidth: 2.5,
+        alpha: 0.95,
+        text: 'DrawCmd',
+        font: '600 13px Inter, system-ui, sans-serif',
+        x,
+        y
+      };
+    case 'draw_group_2d':
+      return {
+        id,
+        category: 'design',
+        kind: 'draw_group_2d',
+        name: `DrawGroup${count}`,
+        description: '2D Transform, Repeat Loop & Visual Drawing Sub-Program Group',
+        translateXExpr: '220',
+        translateYExpr: '130',
+        rotateExpr: '0',
+        scaleXExpr: '1',
+        scaleYExpr: '1',
+        alphaExpr: '1',
+        clipEnabled: false,
+        repeatCountExpr: '1',
+        stepXExpr: '0',
+        stepYExpr: '0',
+        stepAngleExpr: '30',
+        stepScaleExpr: '1',
+        subGraph: {
+          title: `DrawGroup${count} Sub-Program`,
+          nodes: [
+            {
+              id: `${id}_cmd1`,
+              category: 'design',
+              kind: 'draw_cmd_2d',
+              name: 'PetalArc',
+              op: 'drawArc',
+              xExpr: '0',
+              yExpr: '0',
+              rExpr: '46',
+              startAngleExpr: '0',
+              endAngleExpr: '180',
+              strokeColor: '#38bdf8',
+              lineWidth: 3,
+              alpha: 0.9,
+              x: 120,
+              y: 100
+            },
+            {
+              id: `${id}_cmd2`,
+              category: 'design',
+              kind: 'draw_cmd_2d',
+              name: 'CenterDot',
+              op: 'drawCircle',
+              xExpr: '34',
+              yExpr: '0',
+              rExpr: '8',
+              color: '#f472b6',
+              strokeColor: '#fbcfe8',
+              lineWidth: 1.5,
+              alpha: 0.95,
+              x: 420,
+              y: 100
+            }
+          ],
+          edges: [
+            { id: `${id}_e1`, fromNode: `${id}_cmd1`, fromPort: 'next', toNode: `${id}_cmd2`, toPort: 'prev' }
+          ]
+        },
+        x,
+        y
+      };
+    case 'transform_3d':
+      return {
+        id,
+        category: 'design',
+        kind: 'transform_3d',
+        name: `Transform3D${count}`,
+        description: '3D Hierarchical Transform, Instanced Array & 3D Assembly Sub-Program',
+        posXExpr: '0',
+        posYExpr: '0',
+        posZExpr: '0',
+        rotXExpr: '0',
+        rotYExpr: '0',
+        rotZExpr: '0',
+        scaleExpr: '1',
+        repeatCountExpr: '1',
+        stepPosXExpr: '0',
+        stepPosYExpr: '0',
+        stepPosZExpr: '0',
+        stepRotYExpr: '45',
+        stepScaleExpr: '1',
+        x,
+        y
+      };
+    case 'camera_3d':
+      return {
+        id,
+        category: 'design',
+        kind: 'camera_3d',
+        name: `Camera3D${count}`,
+        cameraMode: 'perspective',
+        fovExpr: '45',
+        eyeXExpr: '3.2',
+        eyeYExpr: '2.1',
+        eyeZExpr: '4.2',
+        targetXExpr: '0',
+        targetYExpr: '0',
+        targetZExpr: '0',
+        near: 0.1,
+        far: 120,
+        x,
+        y
+      };
+    case 'material_3d':
+      return {
+        id,
+        category: 'design',
+        kind: 'material_3d',
+        name: `Material3D${count}`,
+        colorHex: '#38bdf8',
+        secondaryColorHex: '#1e1b4b',
+        metallic: 0.45,
+        roughness: 0.25,
+        emissiveHex: '#0c4a6e',
+        opacity: 1,
+        wireframe: false,
+        doubleSided: false,
+        pattern: 'checker',
+        patternScale: 4,
         x,
         y
       };

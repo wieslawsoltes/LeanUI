@@ -20,7 +20,10 @@ export type PortType =
   | 'Service'
   | 'DrawShape'
   | 'DrawCmd'
+  | 'DrawFlow'
   | 'Scene3D'
+  | 'Camera3D'
+  | 'Material3D'
   | 'DocBlock'
   | 'DocInline'
   | 'AudioSignal'
@@ -60,8 +63,13 @@ export type DesignNodeKind =
   | 'control_template'
   | 'shape_2d'
   | 'drawing_context'
+  | 'draw_cmd_2d'
+  | 'draw_group_2d'
   | 'model_3d'
   | 'light_3d'
+  | 'transform_3d'
+  | 'camera_3d'
+  | 'material_3d'
   | 'doc_section'
   | 'doc_paragraph'
   | 'doc_table'
@@ -1319,8 +1327,13 @@ export type DesignNode =
   | ControlTemplateNode
   | Shape2DNode
   | DrawingContextNode
+  | DrawCmd2DNode
+  | DrawGroup2DNode
   | Model3DNode
   | Light3DNode
+  | Transform3DNode
+  | Camera3DNode
+  | Material3DNode
   | DocSectionNode
   | DocParagraphNode
   | DocTableNode
@@ -1397,15 +1410,28 @@ export type DrawCommandOp =
   | 'scale'
   | 'fillRect'
   | 'strokeRect'
+  | 'roundRect'
+  | 'clearRect'
   | 'drawCircle'
   | 'drawEllipse'
   | 'drawLine'
   | 'drawArc'
+  | 'drawPolygon'
+  | 'drawBezier'
+  | 'drawQuadratic'
   | 'drawPath'
   | 'drawText'
   | 'setGradient'
+  | 'setRadialGradient'
   | 'setShadow'
-  | 'setStyle';
+  | 'setStyle'
+  | 'setLineDash'
+  | 'setAlpha'
+  | 'setComposite'
+  | 'clipRect'
+  | 'clipCircle';
+
+export type DrawCompositeOp = 'source-over' | 'lighter' | 'multiply' | 'screen' | 'overlay';
 
 export interface DrawCommandDef {
   op: DrawCommandOp;
@@ -1416,14 +1442,21 @@ export interface DrawCommandDef {
   rExpr?: string;
   x2Expr?: string;
   y2Expr?: string;
+  cx1Expr?: string;
+  cy1Expr?: string;
+  cx2Expr?: string;
+  cy2Expr?: string;
   angleExpr?: string;
   startAngleExpr?: string;
   endAngleExpr?: string;
+  sidesExpr?: string;
   color?: string;
   color2?: string;
   strokeColor?: string;
   lineWidth?: number;
   alpha?: number;
+  lineDash?: string;
+  compositeOp?: DrawCompositeOp;
   text?: string;
   font?: string;
   path?: string;
@@ -1437,6 +1470,70 @@ export interface DrawingContextNode extends BaseNode {
   commands: DrawCommandDef[];
   /** Optional multi-line imperative DrawingContext mini-DSL script. */
   script?: string;
+  /** Optional visual sub-program SpecGraph composed of `draw_cmd_2d`, `draw_group_2d` & `shape_2d` nodes. */
+  subGraph?: SpecGraph;
+}
+
+/** First-class atomic 2D DrawingContext command node — wire on Main Graph or inside a Drawing Sub-Program! */
+export interface DrawCmd2DNode extends BaseNode {
+  category: 'design';
+  kind: 'draw_cmd_2d';
+  op: DrawCommandOp;
+  xExpr?: string;
+  yExpr?: string;
+  wExpr?: string;
+  hExpr?: string;
+  rExpr?: string;
+  x2Expr?: string;
+  y2Expr?: string;
+  cx1Expr?: string;
+  cy1Expr?: string;
+  cx2Expr?: string;
+  cy2Expr?: string;
+  angleExpr?: string;
+  startAngleExpr?: string;
+  endAngleExpr?: string;
+  sidesExpr?: string;
+  color?: string;
+  color2?: string;
+  strokeColor?: string;
+  lineWidth?: number;
+  alpha?: number;
+  lineDash?: string;
+  compositeOp?: DrawCompositeOp;
+  text?: string;
+  font?: string;
+  path?: string;
+  /** Optional procedural loop count expression (exposes loop index `i` and total `n` to all expressions). */
+  repeatCountExpr?: string;
+  stepXExpr?: string;
+  stepYExpr?: string;
+  stepAngleExpr?: string;
+  stepScaleExpr?: string;
+}
+
+/** 2D Transform, Clip, Procedural Repeat & Sub-Program Group node for hierarchical 2D drawing. */
+export interface DrawGroup2DNode extends BaseNode {
+  category: 'design';
+  kind: 'draw_group_2d';
+  description?: string;
+  translateXExpr?: string;
+  translateYExpr?: string;
+  rotateExpr?: string;
+  scaleXExpr?: string;
+  scaleYExpr?: string;
+  alphaExpr?: string;
+  clipEnabled?: boolean;
+  clipWExpr?: string;
+  clipHExpr?: string;
+  /** Optional procedural repeat count expression (injects loop index `i` and total `n`). */
+  repeatCountExpr?: string;
+  stepXExpr?: string;
+  stepYExpr?: string;
+  stepAngleExpr?: string;
+  stepScaleExpr?: string;
+  /** Optional embedded visual 2D drawing sub-program SpecGraph (double-click to edit). */
+  subGraph?: SpecGraph;
 }
 
 export type Viewport3DRenderer = 'webgl2' | 'webgl' | 'auto';
@@ -1477,18 +1574,27 @@ export type Model3DPrimitive =
   | 'pyramid'
   | 'plane'
   | 'icosahedron'
+  | 'octahedron'
+  | 'capsule'
+  | 'prism'
+  | 'gear'
   | 'torus_knot'
   | 'custom_obj'
   | 'gltf_url';
 
+export type Material3DPattern = 'solid' | 'checker' | 'stripes' | 'grid' | 'plasma' | 'fresnel_glow';
+
 export interface Material3DDef {
   colorHex: string;
+  secondaryColorHex?: string;
   metallic: number;
   roughness: number;
   emissiveHex?: string;
   opacity?: number;
   wireframe?: boolean;
   doubleSided?: boolean;
+  pattern?: Material3DPattern;
+  patternScale?: number;
 }
 
 export interface Model3DNode extends BaseNode {
@@ -1520,6 +1626,61 @@ export interface Light3DNode extends BaseNode {
   posY: number;
   posZ: number;
   castShadows?: boolean;
+}
+
+/** 3D Hierarchical Transform, Instanced Procedural Array & Sub-Program Group node. */
+export interface Transform3DNode extends BaseNode {
+  category: 'design';
+  kind: 'transform_3d';
+  description?: string;
+  posXExpr: string;
+  posYExpr: string;
+  posZExpr: string;
+  rotXExpr: string;
+  rotYExpr: string;
+  rotZExpr: string;
+  scaleExpr: string;
+  /** Optional procedural instancing count expression (injects loop index `i` and total `n`). */
+  repeatCountExpr?: string;
+  stepPosXExpr?: string;
+  stepPosYExpr?: string;
+  stepPosZExpr?: string;
+  stepRotYExpr?: string;
+  stepScaleExpr?: string;
+  /** Optional embedded 3D scene assembly sub-program SpecGraph (double-click to edit). */
+  subGraph?: SpecGraph;
+}
+
+/** Reactive 3D Camera node wired into Viewport3D. */
+export interface Camera3DNode extends BaseNode {
+  category: 'design';
+  kind: 'camera_3d';
+  cameraMode: 'perspective' | 'orthographic';
+  fovExpr: string;
+  eyeXExpr: string;
+  eyeYExpr: string;
+  eyeZExpr: string;
+  targetXExpr: string;
+  targetYExpr: string;
+  targetZExpr: string;
+  near: number;
+  far: number;
+}
+
+/** Reusable PBR & Procedural Pattern 3D Material node wired into one or more Model3D nodes. */
+export interface Material3DNode extends BaseNode {
+  category: 'design';
+  kind: 'material_3d';
+  colorHex: string;
+  secondaryColorHex?: string;
+  metallic: number;
+  roughness: number;
+  emissiveHex?: string;
+  opacity?: number;
+  wireframe?: boolean;
+  doubleSided?: boolean;
+  pattern: Material3DPattern;
+  patternScale: number;
 }
 
 /* =========================================================================
@@ -2227,8 +2388,13 @@ export type NodeByKindMap = {
   control_template: ControlTemplateNode;
   shape_2d: Shape2DNode;
   drawing_context: DrawingContextNode;
+  draw_cmd_2d: DrawCmd2DNode;
+  draw_group_2d: DrawGroup2DNode;
   model_3d: Model3DNode;
   light_3d: Light3DNode;
+  transform_3d: Transform3DNode;
+  camera_3d: Camera3DNode;
+  material_3d: Material3DNode;
   doc_section: DocSectionNode;
   doc_paragraph: DocParagraphNode;
   doc_table: DocTableNode;
@@ -2345,6 +2511,9 @@ export type PresetKey =
   | 'clean_arch_orm'
   | 'canvas_2d_studio'
   | 'webgl_3d_studio'
+  | 'draw_ctx_program_studio'
+  | 'procedural_3d_assembly'
+  | 'hybrid_2d_3d_cad_hud'
   | 'rich_doc_editor'
   | 'contract_report_builder'
   | 'audio_dsp_studio'

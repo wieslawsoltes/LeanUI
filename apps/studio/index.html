@@ -52,7 +52,10 @@
             <option value="di_simple">DI &amp; Mocking Quickstart (Simple)</option>
             <option value="clean_arch_orm">Clean Architecture: Domain, ORM, DI/IoC &amp; Mocks</option>
             <option value="canvas_2d_studio">2D Canvas, Shapes &amp; DrawingContext Studio</option>
+            <option value="draw_ctx_program_studio">2D DrawingContext Node Program &amp; Sub-Programs Studio</option>
             <option value="webgl_3d_studio">3D WebGL Model &amp; Scene Renderer Studio</option>
+            <option value="procedural_3d_assembly">3D Scene Graph, Procedural Sub-Programs &amp; Materials Studio</option>
+            <option value="hybrid_2d_3d_cad_hud">Hybrid 2D Node-Graph HUD + 3D WebGL CAD Assembly</option>
             <option value="rich_doc_editor">Rich Text Document Studio &amp; WYSIWYG Editor</option>
             <option value="contract_report_builder">Dynamic Proposal &amp; Invoice Document Builder</option>
             <option value="audio_dsp_studio">Audio Editor &amp; Multi-Stage Low-Level DSP Studio</option>
@@ -157,9 +160,14 @@
               <div class="dropdown-heading">2D Canvas, DrawingContext &amp; 3D WebGL Graphics</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="canvas_2d"><span class="dot" style="background:#ec4899"></span>2D Drawing Canvas Control</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shape_2d"><span class="dot" style="background:#f472b6"></span>2D Vector Shape Primitive</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="drawing_context"><span class="dot" style="background:#f43f5e"></span>Low-Level DrawingContext API</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="drawing_context"><span class="dot" style="background:#f43f5e"></span>Low-Level DrawingContext (Sub-Program)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="draw_cmd_2d"><span class="dot" style="background:#fb7185"></span>2D Draw Command Node (Main / Sub)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="draw_group_2d"><span class="dot" style="background:#e11d48"></span>2D Draw Transform / Loop Group</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="viewport_3d"><span class="dot" style="background:#06b6d4"></span>3D WebGL Viewport Control</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="model_3d"><span class="dot" style="background:#0ea5e9"></span>3D Mesh / OBJ Model</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="transform_3d"><span class="dot" style="background:#0284c7"></span>3D Transform / Array Sub-Program</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="camera_3d"><span class="dot" style="background:#22d3ee"></span>3D Reactive Camera</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="material_3d"><span class="dot" style="background:#a855f7"></span>3D PBR / Procedural Material</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="light_3d"><span class="dot" style="background:#f59e0b"></span>3D Scene Light</button>
               <div class="dropdown-heading">Rich Text Documents &amp; Composable Primitives</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="rich_document"><span class="dot" style="background:#0ea5e9"></span>Rich Text Document &amp; WYSIWYG Editor</button>
@@ -718,13 +726,18 @@
           </div>
 
           <div class="palette-group">
-            <div class="palette-group-label">2D Canvas, DrawingContext &amp; 3D WebGL</div>
+            <div class="palette-group-label">2D Canvas, DrawCmds &amp; 3D WebGL</div>
             <div class="palette-grid">
               <button type="button" class="palette-btn" data-add-kind="canvas_2d"><span class="badge-dot" style="background:#ec4899"></span>Canvas 2D</button>
               <button type="button" class="palette-btn" data-add-kind="shape_2d"><span class="badge-dot" style="background:#f472b6"></span>Shape 2D</button>
               <button type="button" class="palette-btn" data-add-kind="drawing_context"><span class="badge-dot" style="background:#f43f5e"></span>DrawingCtx</button>
+              <button type="button" class="palette-btn" data-add-kind="draw_cmd_2d"><span class="badge-dot" style="background:#fb7185"></span>DrawCmd 2D</button>
+              <button type="button" class="palette-btn" data-add-kind="draw_group_2d"><span class="badge-dot" style="background:#e11d48"></span>DrawGroup</button>
               <button type="button" class="palette-btn" data-add-kind="viewport_3d"><span class="badge-dot" style="background:#06b6d4"></span>Viewport 3D</button>
               <button type="button" class="palette-btn" data-add-kind="model_3d"><span class="badge-dot" style="background:#0ea5e9"></span>3D Model</button>
+              <button type="button" class="palette-btn" data-add-kind="transform_3d"><span class="badge-dot" style="background:#0284c7"></span>Transform 3D</button>
+              <button type="button" class="palette-btn" data-add-kind="camera_3d"><span class="badge-dot" style="background:#22d3ee"></span>Camera 3D</button>
+              <button type="button" class="palette-btn" data-add-kind="material_3d"><span class="badge-dot" style="background:#a855f7"></span>Material 3D</button>
               <button type="button" class="palette-btn" data-add-kind="light_3d"><span class="badge-dot" style="background:#f59e0b"></span>3D Light</button>
             </div>
           </div>

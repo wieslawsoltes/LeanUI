@@ -357,12 +357,22 @@ function getNodeTypeBadge(node: GraphNode): string {
       return node.shapeKind;
     case 'drawing_context':
       return 'DrawCtx';
+    case 'draw_cmd_2d':
+      return node.op;
+    case 'draw_group_2d':
+      return 'DrawGrp';
     case 'viewport_3d':
       return 'WebGL3D';
     case 'model_3d':
       return node.primitive;
     case 'light_3d':
       return 'Light3D';
+    case 'transform_3d':
+      return 'Xform3D';
+    case 'camera_3d':
+      return 'Cam3D';
+    case 'material_3d':
+      return node.pattern || 'Mat3D';
     case 'rich_document':
       return 'RichDoc';
     case 'doc_section':

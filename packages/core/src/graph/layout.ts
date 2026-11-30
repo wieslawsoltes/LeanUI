@@ -58,8 +58,13 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
     if (
       n.kind === 'shape_2d' ||
       n.kind === 'drawing_context' ||
+      n.kind === 'draw_cmd_2d' ||
+      n.kind === 'draw_group_2d' ||
       n.kind === 'model_3d' ||
       n.kind === 'light_3d' ||
+      n.kind === 'transform_3d' ||
+      n.kind === 'camera_3d' ||
+      n.kind === 'material_3d' ||
       n.kind === 'doc_section' ||
       n.kind === 'doc_paragraph' ||
       n.kind === 'doc_table' ||

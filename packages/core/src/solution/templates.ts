@@ -633,6 +633,51 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
     }
   },
   {
+    id: 'draw_ctx_node_program',
+    name: '2D DrawingContext Node Program & Sub-Programs',
+    kind: 'screen',
+    category: 'Graphics & 3D',
+    defaultFolder: 'Graphics/2D',
+    defaultName: 'DrawCtxNodeProgramView',
+    description: 'Main-program chained DrawCmd2D nodes + double-clickable DrawGroup2D & DrawingContext visual sub-programs with trig/loop expressions.',
+    tags: ['canvas', '2d', 'draw-cmd', 'subprogram', 'drawing-context'],
+    createGraph: (name) => {
+      const g = clonePreset('draw_ctx_program_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'procedural_3d_scene_graph',
+    name: '3D Procedural Scene Graph & Materials Studio',
+    kind: 'screen',
+    category: 'Graphics & 3D',
+    defaultFolder: 'Graphics/3D',
+    defaultName: 'Procedural3DAssemblyView',
+    description: 'Hierarchical Transform3D instanced sub-program arrays, Camera3D, procedural Material3D shaders (plasma/checker/fresnel) & Gear/Capsule/Prism meshes.',
+    tags: ['webgl', '3d', 'transform-3d', 'camera-3d', 'material-3d', 'subprogram'],
+    createGraph: (name) => {
+      const g = clonePreset('procedural_3d_assembly');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'hybrid_2d_3d_cad',
+    name: 'Hybrid 2D Node-Graph HUD + 3D CAD Assembly',
+    kind: 'screen',
+    category: 'Graphics & 3D',
+    defaultFolder: 'Graphics/Hybrid',
+    defaultName: 'HybridCadHudView',
+    description: 'Unified ViewModel driving a 2D DrawCmd HUD + SubProgram oscilloscope alongside a 3D WebGL turbine assembly.',
+    tags: ['canvas', 'webgl', '2d', '3d', 'hud', 'cad', 'subprogram'],
+    createGraph: (name) => {
+      const g = clonePreset('hybrid_2d_3d_cad_hud');
+      g.title = name;
+      return g;
+    }
+  },
+  {
     id: 'drawing_context_custom',
     name: 'Low-Level DrawingContext Custom Visual',
     kind: 'design',

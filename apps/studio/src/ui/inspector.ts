@@ -11,6 +11,7 @@ import {
   computeIntrinsicAutoSize,
   computeWcagContrastX10,
   createDefaultNode,
+  drawingCommandsToSubGraph,
   escapeHtml,
   extractModuleExports,
   fetchDataSourceRows,
@@ -159,8 +160,13 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   canvas_2d: '#ec4899',
   shape_2d: '#f472b6',
   drawing_context: '#f43f5e',
+  draw_cmd_2d: '#fb7185',
+  draw_group_2d: '#e11d48',
   viewport_3d: '#06b6d4',
   model_3d: '#0ea5e9',
+  transform_3d: '#0284c7',
+  camera_3d: '#22d3ee',
+  material_3d: '#a855f7',
   light_3d: '#f59e0b',
   rich_document: '#0ea5e9',
   doc_section: '#38bdf8',
@@ -2402,10 +2408,89 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group"><label class="field-label" for="insp_s2d_path">SVG Path (when kind=path)</label><input class="input-ctrl mono" id="insp_s2d_path" value="${escapeHtml(node.svgPath || '')}" placeholder="M0 0 L60 20 Z" /></div>
     `;
   } else if (node.kind === 'drawing_context') {
+    const subNodes = node.subGraph?.nodes.length ?? 0;
+    const subEdges = node.subGraph?.edges.length ?? 0;
     fieldsHtml += `
+      <div class="subprogram-stats">
+        <span>${subNodes} visual sub-program nodes</span> • <span>${subEdges} edges</span> • <span>${(node.commands || []).length} JSON cmds</span>
+      </div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Drawing Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertCmdsBtn" title="Convert JSON commands & script into visual DrawCmd2D nodes">⇄ To Nodes</button>
+      </div>
       <div class="field-group"><label class="field-label" for="insp_dc_desc">Description</label><input class="input-ctrl" id="insp_dc_desc" value="${escapeHtml(node.description || '')}" /></div>
-      <div class="field-group"><label class="field-label" for="insp_dc_script">DrawingContext Script <span class="field-hint">fillRect | drawCircle | drawLine | drawText | rotate | translate</span></label><textarea class="textarea-ctrl mono" id="insp_dc_script" rows="6" placeholder="drawCircle 220 120 40 #10b981&#10;drawText 24 40 &quot;Angle: {angle}&quot; #f8fafc">${escapeHtml(node.script || '')}</textarea></div>
-      <div class="field-group"><label class="field-label" for="insp_dc_cmds">Structured Commands (JSON)</label><textarea class="textarea-ctrl mono" id="insp_dc_cmds" rows="6">${escapeHtml(JSON.stringify(node.commands || [], null, 2))}</textarea></div>
+      <div class="field-group"><label class="field-label" for="insp_dc_script">DrawingContext Script <span class="field-hint">fillRect | roundRect | drawCircle | drawPolygon | drawLine | drawText | rotate | translate</span></label><textarea class="textarea-ctrl mono" id="insp_dc_script" rows="5" placeholder="drawCircle 220 120 40 #10b981&#10;drawText 24 40 &quot;Angle: {angle}&quot; #f8fafc">${escapeHtml(node.script || '')}</textarea></div>
+      <div class="field-group"><label class="field-label" for="insp_dc_cmds">Structured Commands (JSON)</label><textarea class="textarea-ctrl mono" id="insp_dc_cmds" rows="5">${escapeHtml(JSON.stringify(node.commands || [], null, 2))}</textarea></div>
+    `;
+  } else if (node.kind === 'draw_cmd_2d') {
+    const allOps = [
+      'fillRect', 'strokeRect', 'roundRect', 'clearRect', 'drawCircle', 'drawEllipse',
+      'drawLine', 'drawArc', 'drawPolygon', 'drawBezier', 'drawQuadratic', 'drawPath', 'drawText',
+      'setGradient', 'setRadialGradient', 'setShadow', 'setStyle', 'setLineDash', 'setAlpha',
+      'setComposite', 'clipRect', 'clipCircle', 'save', 'restore', 'translate', 'rotate', 'scale'
+    ] as const;
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_dcmd_op">2D DrawingContext Op</label><select class="select-ctrl mono" id="insp_dcmd_op">${allOps.map((o) => `<option value="${o}"${node.op === o ? ' selected' : ''}>${o}</option>`).join('')}</select></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dcmd_x">X Expr</label><input class="input-ctrl mono" id="insp_dcmd_x" value="${escapeHtml(node.xExpr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_y">Y Expr</label><input class="input-ctrl mono" id="insp_dcmd_y" value="${escapeHtml(node.yExpr || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dcmd_w">W Expr</label><input class="input-ctrl mono" id="insp_dcmd_w" value="${escapeHtml(node.wExpr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_h">H Expr</label><input class="input-ctrl mono" id="insp_dcmd_h" value="${escapeHtml(node.hExpr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_r">R Expr</label><input class="input-ctrl mono" id="insp_dcmd_r" value="${escapeHtml(node.rExpr || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dcmd_x2">X2 Expr</label><input class="input-ctrl mono" id="insp_dcmd_x2" value="${escapeHtml(node.x2Expr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_y2">Y2 Expr</label><input class="input-ctrl mono" id="insp_dcmd_y2" value="${escapeHtml(node.y2Expr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_ang">Angle°</label><input class="input-ctrl mono" id="insp_dcmd_ang" value="${escapeHtml(node.angleExpr || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dcmd_sa">Start°</label><input class="input-ctrl mono" id="insp_dcmd_sa" value="${escapeHtml(node.startAngleExpr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_ea">End°</label><input class="input-ctrl mono" id="insp_dcmd_ea" value="${escapeHtml(node.endAngleExpr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_sides">Sides</label><input class="input-ctrl mono" id="insp_dcmd_sides" value="${escapeHtml(node.sidesExpr || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dcmd_col">Fill / Color 1</label><input class="input-ctrl mono" id="insp_dcmd_col" value="${escapeHtml(node.color || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_col2">Color 2</label><input class="input-ctrl mono" id="insp_dcmd_col2" value="${escapeHtml(node.color2 || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_scol">Stroke</label><input class="input-ctrl mono" id="insp_dcmd_scol" value="${escapeHtml(node.strokeColor || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dcmd_lw">Line W</label><input class="input-ctrl mono" id="insp_dcmd_lw" type="number" step="0.5" min="0" max="48" value="${node.lineWidth ?? 2}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_alpha">Alpha</label><input class="input-ctrl mono" id="insp_dcmd_alpha" type="number" step="0.05" min="0" max="1" value="${node.alpha ?? 1}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_dash">Dash</label><input class="input-ctrl mono" id="insp_dcmd_dash" value="${escapeHtml(node.lineDash || '')}" placeholder="6,4" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dcmd_txt">Text / Template <span class="field-hint">supports {var} &amp; loop {i}</span></label><input class="input-ctrl" id="insp_dcmd_txt" value="${escapeHtml(node.text || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_dcmd_path">SVG Path (drawPath)</label><input class="input-ctrl mono" id="insp_dcmd_path" value="${escapeHtml(node.path || '')}" placeholder="M0 0 L80 40 Z" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dcmd_rep">Repeat Count (i)</label><input class="input-ctrl mono" id="insp_dcmd_rep" value="${escapeHtml(node.repeatCountExpr || '')}" placeholder="e.g. 12" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_sx">Step dX</label><input class="input-ctrl mono" id="insp_dcmd_sx" value="${escapeHtml(node.stepXExpr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_sy">Step dY</label><input class="input-ctrl mono" id="insp_dcmd_sy" value="${escapeHtml(node.stepYExpr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dcmd_sang">Step °</label><input class="input-ctrl mono" id="insp_dcmd_sang" value="${escapeHtml(node.stepAngleExpr || '')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'draw_group_2d') {
+    fieldsHtml += `
+      <div class="subprogram-stats">
+        <span>${node.subGraph?.nodes.length ?? 0} sub-program nodes</span> • <span>${node.subGraph?.edges.length ?? 0} edges</span>
+      </div>
+      <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="width:100%;margin-bottom:8px">↗ Edit 2D DrawGroup Sub-Program</button>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dg_tx">Translate X</label><input class="input-ctrl mono" id="insp_dg_tx" value="${escapeHtml(node.translateXExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dg_ty">Translate Y</label><input class="input-ctrl mono" id="insp_dg_ty" value="${escapeHtml(node.translateYExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dg_rot">Rotate°</label><input class="input-ctrl mono" id="insp_dg_rot" value="${escapeHtml(node.rotateExpr || '0')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dg_sx">Scale X</label><input class="input-ctrl mono" id="insp_dg_sx" value="${escapeHtml(node.scaleXExpr || '1')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dg_sy">Scale Y</label><input class="input-ctrl mono" id="insp_dg_sy" value="${escapeHtml(node.scaleYExpr || '1')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dg_alpha">Alpha</label><input class="input-ctrl mono" id="insp_dg_alpha" value="${escapeHtml(node.alphaExpr || '1')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dg_rep">Repeat Count (i)</label><input class="input-ctrl mono" id="insp_dg_rep" value="${escapeHtml(node.repeatCountExpr || '1')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dg_stepx">Step X</label><input class="input-ctrl mono" id="insp_dg_stepx" value="${escapeHtml(node.stepXExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dg_stepy">Step Y</label><input class="input-ctrl mono" id="insp_dg_stepy" value="${escapeHtml(node.stepYExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dg_stepa">Step °</label><input class="input-ctrl mono" id="insp_dg_stepa" value="${escapeHtml(node.stepAngleExpr || '0')}" /></div>
+      </div>
     `;
   } else if (node.kind === 'viewport_3d') {
     fieldsHtml += `
@@ -2437,7 +2522,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   } else if (node.kind === 'model_3d') {
     fieldsHtml += `
       <div class="field-row">
-        <div class="field-group"><label class="field-label" for="insp_m3d_prim">3D Mesh / Primitive</label><select class="select-ctrl mono" id="insp_m3d_prim">${(['cube', 'sphere', 'torus', 'cylinder', 'cone', 'pyramid', 'plane', 'icosahedron', 'torus_knot', 'custom_obj', 'gltf_url'] as const).map((p) => `<option value="${p}"${node.primitive === p ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_m3d_prim">3D Mesh / Primitive</label><select class="select-ctrl mono" id="insp_m3d_prim">${(['cube', 'sphere', 'torus', 'cylinder', 'cone', 'pyramid', 'plane', 'icosahedron', 'octahedron', 'capsule', 'prism', 'gear', 'torus_knot', 'custom_obj', 'gltf_url'] as const).map((p) => `<option value="${p}"${node.primitive === p ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
         <div class="field-group"><label class="field-label" for="insp_m3d_segs">Segments</label><input class="input-ctrl mono" id="insp_m3d_segs" type="number" min="3" max="96" value="${node.segments || 24}" /></div>
       </div>
       <div class="field-row">
@@ -2471,6 +2556,61 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <div class="field-group"><label class="field-label" for="insp_l3d_px">Pos X</label><input class="input-ctrl mono" id="insp_l3d_px" type="number" step="0.5" value="${node.posX ?? 4}" /></div>
         <div class="field-group"><label class="field-label" for="insp_l3d_py">Pos Y</label><input class="input-ctrl mono" id="insp_l3d_py" type="number" step="0.5" value="${node.posY ?? 6}" /></div>
         <div class="field-group"><label class="field-label" for="insp_l3d_pz">Pos Z</label><input class="input-ctrl mono" id="insp_l3d_pz" type="number" step="0.5" value="${node.posZ ?? 5}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'transform_3d') {
+    fieldsHtml += `
+      <div class="subprogram-stats">
+        <span>${node.subGraph?.nodes.length ?? 0} 3D sub-program nodes</span> • <span>${node.subGraph?.edges.length ?? 0} edges</span>
+      </div>
+      <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="width:100%;margin-bottom:8px">↗ Edit 3D Assembly Sub-Program</button>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_t3d_px">Pos X</label><input class="input-ctrl mono" id="insp_t3d_px" value="${escapeHtml(node.posXExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_t3d_py">Pos Y</label><input class="input-ctrl mono" id="insp_t3d_py" value="${escapeHtml(node.posYExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_t3d_pz">Pos Z</label><input class="input-ctrl mono" id="insp_t3d_pz" value="${escapeHtml(node.posZExpr || '0')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_t3d_rx">Rot X°</label><input class="input-ctrl mono" id="insp_t3d_rx" value="${escapeHtml(node.rotXExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_t3d_ry">Rot Y°</label><input class="input-ctrl mono" id="insp_t3d_ry" value="${escapeHtml(node.rotYExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_t3d_rz">Rot Z°</label><input class="input-ctrl mono" id="insp_t3d_rz" value="${escapeHtml(node.rotZExpr || '0')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_t3d_sc">Scale</label><input class="input-ctrl mono" id="insp_t3d_sc" value="${escapeHtml(node.scaleExpr || '1')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_t3d_rep">Instances (i)</label><input class="input-ctrl mono" id="insp_t3d_rep" value="${escapeHtml(node.repeatCountExpr || '1')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_t3d_sry">Step RotY°</label><input class="input-ctrl mono" id="insp_t3d_sry" value="${escapeHtml(node.stepRotYExpr || '0')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'camera_3d') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_cam_mode">Projection</label><select class="select-ctrl mono" id="insp_cam_mode">${(['perspective', 'orthographic'] as const).map((m) => `<option value="${m}"${node.cameraMode === m ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_cam_fov">FOV° Expr</label><input class="input-ctrl mono" id="insp_cam_fov" value="${escapeHtml(node.fovExpr || '45')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_cam_ex">Eye X</label><input class="input-ctrl mono" id="insp_cam_ex" value="${escapeHtml(node.eyeXExpr || '3.2')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_cam_ey">Eye Y</label><input class="input-ctrl mono" id="insp_cam_ey" value="${escapeHtml(node.eyeYExpr || '2.1')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_cam_ez">Eye Z</label><input class="input-ctrl mono" id="insp_cam_ez" value="${escapeHtml(node.eyeZExpr || '4.2')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_cam_tx">Target X</label><input class="input-ctrl mono" id="insp_cam_tx" value="${escapeHtml(node.targetXExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_cam_ty">Target Y</label><input class="input-ctrl mono" id="insp_cam_ty" value="${escapeHtml(node.targetYExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_cam_tz">Target Z</label><input class="input-ctrl mono" id="insp_cam_tz" value="${escapeHtml(node.targetZExpr || '0')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'material_3d') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mat_pat">Shader Pattern</label><select class="select-ctrl mono" id="insp_mat_pat">${(['solid', 'checker', 'stripes', 'grid', 'plasma', 'fresnel_glow'] as const).map((p) => `<option value="${p}"${node.pattern === p ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_mat_ps">Pattern Scale</label><input class="input-ctrl mono" id="insp_mat_ps" type="number" step="0.5" min="0.5" max="32" value="${node.patternScale ?? 4}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mat_c1">Primary Hex</label><input class="input-ctrl mono" id="insp_mat_c1" value="${escapeHtml(node.colorHex || '#38bdf8')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mat_c2">Secondary Hex</label><input class="input-ctrl mono" id="insp_mat_c2" value="${escapeHtml(node.secondaryColorHex || '#1e1b4b')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mat_met">Metallic</label><input class="input-ctrl mono" id="insp_mat_met" type="number" step="0.05" min="0" max="1" value="${node.metallic ?? 0.45}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mat_rgh">Roughness</label><input class="input-ctrl mono" id="insp_mat_rgh" type="number" step="0.05" min="0.05" max="1" value="${node.roughness ?? 0.25}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mat_op">Opacity</label><input class="input-ctrl mono" id="insp_mat_op" type="number" step="0.05" min="0.1" max="1" value="${node.opacity ?? 1}" /></div>
       </div>
     `;
   } else if (node.kind === 'rich_document') {
@@ -4242,6 +4382,50 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         // Keep previous commands while typing invalid JSON
       }
     });
+    document.getElementById('inspConvertCmdsBtn')?.addEventListener('click', () => {
+      node.subGraph = drawingCommandsToSubGraph(node.name, node.commands || [], node.script);
+      node.commands = [];
+      node.script = '';
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true });
+      callbacks.enterSubProgram(node.id);
+    });
+  } else if (node.kind === 'draw_cmd_2d') {
+    wireSimple('insp_dcmd_op', (v) => { node.op = v as typeof node.op; }, 'change');
+    wireSimple('insp_dcmd_x', (v) => { node.xExpr = v; });
+    wireSimple('insp_dcmd_y', (v) => { node.yExpr = v; });
+    wireSimple('insp_dcmd_w', (v) => { node.wExpr = v; });
+    wireSimple('insp_dcmd_h', (v) => { node.hExpr = v; });
+    wireSimple('insp_dcmd_r', (v) => { node.rExpr = v; });
+    wireSimple('insp_dcmd_x2', (v) => { node.x2Expr = v; });
+    wireSimple('insp_dcmd_y2', (v) => { node.y2Expr = v; });
+    wireSimple('insp_dcmd_ang', (v) => { node.angleExpr = v; });
+    wireSimple('insp_dcmd_sa', (v) => { node.startAngleExpr = v; });
+    wireSimple('insp_dcmd_ea', (v) => { node.endAngleExpr = v; });
+    wireSimple('insp_dcmd_sides', (v) => { node.sidesExpr = v; });
+    wireSimple('insp_dcmd_col', (v) => { node.color = v.trim(); });
+    wireSimple('insp_dcmd_col2', (v) => { node.color2 = v.trim(); });
+    wireSimple('insp_dcmd_scol', (v) => { node.strokeColor = v.trim(); });
+    wireSimple('insp_dcmd_lw', (v) => { node.lineWidth = Math.max(0, Number(v) || 0); });
+    wireSimple('insp_dcmd_alpha', (v) => { node.alpha = Math.max(0, Math.min(1, Number(v) || 1)); });
+    wireSimple('insp_dcmd_dash', (v) => { node.lineDash = v.trim(); });
+    wireSimple('insp_dcmd_txt', (v) => { node.text = v; });
+    wireSimple('insp_dcmd_path', (v) => { node.path = v; });
+    wireSimple('insp_dcmd_rep', (v) => { node.repeatCountExpr = v.trim(); });
+    wireSimple('insp_dcmd_sx', (v) => { node.stepXExpr = v.trim(); });
+    wireSimple('insp_dcmd_sy', (v) => { node.stepYExpr = v.trim(); });
+    wireSimple('insp_dcmd_sang', (v) => { node.stepAngleExpr = v.trim(); });
+  } else if (node.kind === 'draw_group_2d') {
+    wireSimple('insp_dg_tx', (v) => { node.translateXExpr = v; });
+    wireSimple('insp_dg_ty', (v) => { node.translateYExpr = v; });
+    wireSimple('insp_dg_rot', (v) => { node.rotateExpr = v; });
+    wireSimple('insp_dg_sx', (v) => { node.scaleXExpr = v; });
+    wireSimple('insp_dg_sy', (v) => { node.scaleYExpr = v; });
+    wireSimple('insp_dg_alpha', (v) => { node.alphaExpr = v; });
+    wireSimple('insp_dg_rep', (v) => { node.repeatCountExpr = v; });
+    wireSimple('insp_dg_stepx', (v) => { node.stepXExpr = v; });
+    wireSimple('insp_dg_stepy', (v) => { node.stepYExpr = v; });
+    wireSimple('insp_dg_stepa', (v) => { node.stepAngleExpr = v; });
   } else if (node.kind === 'viewport_3d') {
     wireSimple('insp_v3d_w', (v) => { node.widthPx = Number(v) || 460; });
     wireSimple('insp_v3d_h', (v) => { node.heightPx = Number(v) || 280; });
@@ -4292,6 +4476,33 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_l3d_px', (v) => { node.posX = Number(v) || 0; });
     wireSimple('insp_l3d_py', (v) => { node.posY = Number(v) || 0; });
     wireSimple('insp_l3d_pz', (v) => { node.posZ = Number(v) || 0; });
+  } else if (node.kind === 'transform_3d') {
+    wireSimple('insp_t3d_px', (v) => { node.posXExpr = v; });
+    wireSimple('insp_t3d_py', (v) => { node.posYExpr = v; });
+    wireSimple('insp_t3d_pz', (v) => { node.posZExpr = v; });
+    wireSimple('insp_t3d_rx', (v) => { node.rotXExpr = v; });
+    wireSimple('insp_t3d_ry', (v) => { node.rotYExpr = v; });
+    wireSimple('insp_t3d_rz', (v) => { node.rotZExpr = v; });
+    wireSimple('insp_t3d_sc', (v) => { node.scaleExpr = v; });
+    wireSimple('insp_t3d_rep', (v) => { node.repeatCountExpr = v; });
+    wireSimple('insp_t3d_sry', (v) => { node.stepRotYExpr = v; });
+  } else if (node.kind === 'camera_3d') {
+    wireSimple('insp_cam_mode', (v) => { node.cameraMode = v as typeof node.cameraMode; }, 'change');
+    wireSimple('insp_cam_fov', (v) => { node.fovExpr = v; });
+    wireSimple('insp_cam_ex', (v) => { node.eyeXExpr = v; });
+    wireSimple('insp_cam_ey', (v) => { node.eyeYExpr = v; });
+    wireSimple('insp_cam_ez', (v) => { node.eyeZExpr = v; });
+    wireSimple('insp_cam_tx', (v) => { node.targetXExpr = v; });
+    wireSimple('insp_cam_ty', (v) => { node.targetYExpr = v; });
+    wireSimple('insp_cam_tz', (v) => { node.targetZExpr = v; });
+  } else if (node.kind === 'material_3d') {
+    wireSimple('insp_mat_pat', (v) => { node.pattern = v as typeof node.pattern; }, 'change');
+    wireSimple('insp_mat_ps', (v) => { node.patternScale = Math.max(0.5, Number(v) || 4); });
+    wireSimple('insp_mat_c1', (v) => { node.colorHex = v.trim(); });
+    wireSimple('insp_mat_c2', (v) => { node.secondaryColorHex = v.trim(); });
+    wireSimple('insp_mat_met', (v) => { node.metallic = Math.max(0, Math.min(1, Number(v) || 0)); });
+    wireSimple('insp_mat_rgh', (v) => { node.roughness = Math.max(0.05, Math.min(1, Number(v) || 0.25)); });
+    wireSimple('insp_mat_op', (v) => { node.opacity = Math.max(0.1, Math.min(1, Number(v) || 1)); });
   } else if (node.kind === 'rich_document') {
     wireSimple('insp_rd_title', (v) => { node.title = v; });
     wireSimple('insp_rd_sub', (v) => { node.subtitle = v; });

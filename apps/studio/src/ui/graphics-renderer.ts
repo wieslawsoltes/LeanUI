@@ -1,15 +1,16 @@
 import {
   buildProceduralMesh3D,
-  evaluateDrawingContext,
-  evaluateLight3D,
-  evaluateModel3DTransform,
+  composeMat4TRS,
+  evaluateCanvas2DGraph,
+  evaluateScene3DGraph,
   evaluateShape2D,
-  getNodeById,
+  resolveMaterial3D,
   type Canvas2DNode,
   type Canvas2DTool,
-  type DrawingContextNode,
   type EvaluatedDrawOp,
-  type Light3DNode,
+  type EvaluatedMaterial3D,
+  type EvaluatedModel3DInstance,
+  type Material3DPattern,
   type Mesh3DGeometry,
   type Model3DNode,
   type RuntimeStateMap,
@@ -55,6 +56,23 @@ function hexToRgb01(hex: string | undefined, fallback: [number, number, number] 
     if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return [r / 255, g / 255, b / 255];
   }
   return fallback;
+}
+
+function patternToUniform(pattern: Material3DPattern | undefined): number {
+  switch (pattern) {
+    case 'checker':
+      return 1;
+    case 'stripes':
+      return 2;
+    case 'grid':
+      return 3;
+    case 'plasma':
+      return 4;
+    case 'fresnel_glow':
+      return 5;
+    default:
+      return 0;
+  }
 }
 
 /**
@@ -114,54 +132,85 @@ function attachVisibilityPauseController(
 }
 
 /* =========================================================================
- * 2D CANVAS, SHAPES & LOW-LEVEL DRAWING CONTEXT RENDERER
+ * 2D CANVAS, SHAPES, NODE-GRAPH DRAW COMMANDS & SUB-PROGRAM RENDERER
  * ========================================================================= */
 
-function executeDrawOp(ctx: CanvasRenderingContext2D, op: EvaluatedDrawOp): void {
-  ctx.save();
-  ctx.globalAlpha = op.alpha;
+function executeDrawOp(ctx: CanvasRenderingContext2D, op: EvaluatedDrawOp, width: number, height: number): void {
+  // Stack / state-mutating ops execute directly on the active Canvas2D context stack
   switch (op.op) {
     case 'save':
-      ctx.restore();
       ctx.save();
       return;
     case 'restore':
       ctx.restore();
-      ctx.restore();
       return;
     case 'translate':
-      ctx.restore();
       ctx.translate(op.x, op.y);
       return;
     case 'rotate':
-      ctx.restore();
       ctx.rotate((op.angle * Math.PI) / 180);
       return;
     case 'scale':
-      ctx.restore();
       ctx.scale(op.x || 1, op.y || 1);
       return;
-    case 'setGradient': {
-      const grad = ctx.createLinearGradient(op.x, op.y, op.x2, op.y2);
-      grad.addColorStop(0, op.color);
-      grad.addColorStop(1, op.color2);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-      break;
-    }
+    case 'setAlpha':
+      ctx.globalAlpha = Math.max(0, Math.min(1, op.alpha));
+      return;
+    case 'setComposite':
+      ctx.globalCompositeOperation = op.compositeOp || 'source-over';
+      return;
+    case 'setLineDash':
+      if (typeof ctx.setLineDash === 'function') ctx.setLineDash(op.lineDash || []);
+      return;
     case 'setShadow':
-      ctx.restore();
       ctx.shadowColor = op.color;
       ctx.shadowBlur = Math.max(0, op.r);
       ctx.shadowOffsetX = op.x;
       ctx.shadowOffsetY = op.y;
       return;
     case 'setStyle':
-      ctx.restore();
       ctx.fillStyle = op.color;
       ctx.strokeStyle = op.strokeColor;
       ctx.lineWidth = op.lineWidth;
       return;
+    case 'clipRect':
+      ctx.beginPath();
+      ctx.rect(op.x, op.y, op.w, op.h);
+      ctx.clip();
+      return;
+    case 'clipCircle':
+      ctx.beginPath();
+      ctx.arc(op.x, op.y, op.r, 0, Math.PI * 2);
+      ctx.clip();
+      return;
+  }
+
+  // Geometry / paint ops preserve active transform/clip while isolating local alpha & dash
+  ctx.save();
+  if (op.alpha < 1) ctx.globalAlpha = ctx.globalAlpha * op.alpha;
+  if (op.lineDash.length > 0 && typeof ctx.setLineDash === 'function') {
+    ctx.setLineDash(op.lineDash);
+  }
+  switch (op.op) {
+    case 'clearRect':
+      ctx.clearRect(op.x, op.y, op.w, op.h);
+      break;
+    case 'setGradient': {
+      const grad = ctx.createLinearGradient(op.x, op.y, op.x2, op.y2);
+      grad.addColorStop(0, op.color);
+      grad.addColorStop(1, op.color2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+      break;
+    }
+    case 'setRadialGradient': {
+      const grad = ctx.createRadialGradient(op.x, op.y, Math.max(1, op.r * 0.08), op.x, op.y, Math.max(2, op.r));
+      grad.addColorStop(0, op.color);
+      grad.addColorStop(1, op.color2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+      break;
+    }
     case 'fillRect':
       ctx.fillStyle = op.color;
       ctx.fillRect(op.x, op.y, op.w, op.h);
@@ -171,6 +220,23 @@ function executeDrawOp(ctx: CanvasRenderingContext2D, op: EvaluatedDrawOp): void
       ctx.lineWidth = op.lineWidth;
       ctx.strokeRect(op.x, op.y, op.w, op.h);
       break;
+    case 'roundRect': {
+      const rr = Math.min(op.r, Math.abs(op.w) / 2, Math.abs(op.h) / 2);
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(op.x, op.y, op.w, op.h, rr);
+      } else {
+        ctx.rect(op.x, op.y, op.w, op.h);
+      }
+      ctx.fillStyle = op.color;
+      ctx.fill();
+      if (op.lineWidth > 0 && op.strokeColor) {
+        ctx.strokeStyle = op.strokeColor;
+        ctx.lineWidth = op.lineWidth;
+        ctx.stroke();
+      }
+      break;
+    }
     case 'drawCircle':
       ctx.beginPath();
       ctx.arc(op.x, op.y, op.r, 0, Math.PI * 2);
@@ -193,6 +259,27 @@ function executeDrawOp(ctx: CanvasRenderingContext2D, op: EvaluatedDrawOp): void
         ctx.stroke();
       }
       break;
+    case 'drawPolygon': {
+      const sides = Math.max(3, op.sides || 6);
+      const baseAngle = (op.angle * Math.PI) / 180 - Math.PI / 2;
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const a = baseAngle + (i / sides) * Math.PI * 2;
+        const px = op.x + Math.cos(a) * op.r;
+        const py = op.y + Math.sin(a) * op.r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = op.color;
+      ctx.fill();
+      if (op.lineWidth > 0 && op.strokeColor) {
+        ctx.strokeStyle = op.strokeColor;
+        ctx.lineWidth = op.lineWidth;
+        ctx.stroke();
+      }
+      break;
+    }
     case 'drawLine':
       ctx.beginPath();
       ctx.moveTo(op.x, op.y);
@@ -205,6 +292,24 @@ function executeDrawOp(ctx: CanvasRenderingContext2D, op: EvaluatedDrawOp): void
     case 'drawArc':
       ctx.beginPath();
       ctx.arc(op.x, op.y, op.r, (op.startAngle * Math.PI) / 180, (op.endAngle * Math.PI) / 180);
+      ctx.strokeStyle = op.strokeColor;
+      ctx.lineWidth = op.lineWidth;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      break;
+    case 'drawBezier':
+      ctx.beginPath();
+      ctx.moveTo(op.x, op.y);
+      ctx.bezierCurveTo(op.cx1, op.cy1, op.cx2, op.cy2, op.x2, op.y2);
+      ctx.strokeStyle = op.strokeColor;
+      ctx.lineWidth = op.lineWidth;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      break;
+    case 'drawQuadratic':
+      ctx.beginPath();
+      ctx.moveTo(op.x, op.y);
+      ctx.quadraticCurveTo(op.cx1, op.cy1, op.x2, op.y2);
       ctx.strokeStyle = op.strokeColor;
       ctx.lineWidth = op.lineWidth;
       ctx.lineCap = 'round';
@@ -260,16 +365,7 @@ function drawShape2D(ctx: CanvasRenderingContext2D, shapeNode: Shape2DNode, env:
       if (typeof ctx.roundRect === 'function') {
         ctx.roundRect(s.x, s.y, s.width, s.height, r);
       } else {
-        ctx.moveTo(s.x + r, s.y);
-        ctx.lineTo(s.x + s.width - r, s.y);
-        ctx.quadraticCurveTo(s.x + s.width, s.y, s.x + s.width, s.y + r);
-        ctx.lineTo(s.x + s.width, s.y + s.height - r);
-        ctx.quadraticCurveTo(s.x + s.width, s.y + s.height, s.x + s.width - r, s.y + s.height);
-        ctx.lineTo(s.x + r, s.y + s.height);
-        ctx.quadraticCurveTo(s.x, s.y + s.height, s.x, s.y + s.height - r);
-        ctx.lineTo(s.x, s.y + r);
-        ctx.quadraticCurveTo(s.x, s.y, s.x + r, s.y);
-        ctx.closePath();
+        ctx.rect(s.x, s.y, s.width, s.height);
       }
       ctx.fill();
       if (s.strokeWidth > 0) ctx.stroke();
@@ -341,7 +437,6 @@ function drawShape2D(ctx: CanvasRenderingContext2D, shapeNode: Shape2DNode, env:
       break;
   }
 
-  // Optional overlay text inside rect / rounded_rect / circle
   if (shapeNode.textContent && (s.shapeKind === 'rect' || s.shapeKind === 'rounded_rect' || s.shapeKind === 'circle')) {
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 12px Inter, system-ui, sans-serif';
@@ -401,31 +496,9 @@ export function mountCanvas2DControl(
   const height = Math.max(120, node.heightPx || 260);
   const bgHex = node.bgHex || '#0f172a';
 
-  // Gather wired DrawingContext & Shape2D nodes
-  const drawCtxNodes: DrawingContextNode[] = [];
-  const shapeNodes: Shape2DNode[] = [];
-  const seenShapeIds = new Set<string>();
-
-  for (const e of graph.edges.filter((ed) => ed.toNode === node.id && ed.toPort === 'draw')) {
-    const src = getNodeById(graph.nodes, e.fromNode);
-    if (src && src.kind === 'drawing_context') {
-      drawCtxNodes.push(src);
-      for (const se of graph.edges.filter((ed) => ed.toNode === src.id && ed.toPort === 'shapes')) {
-        const sSrc = getNodeById(graph.nodes, se.fromNode);
-        if (sSrc && sSrc.kind === 'shape_2d' && !seenShapeIds.has(sSrc.id)) {
-          seenShapeIds.add(sSrc.id);
-          shapeNodes.push(sSrc);
-        }
-      }
-    }
-  }
-  for (const e of graph.edges.filter((ed) => ed.toNode === node.id && ed.toPort === 'shapes')) {
-    const src = getNodeById(graph.nodes, e.fromNode);
-    if (src && src.kind === 'shape_2d' && !seenShapeIds.has(src.id)) {
-      seenShapeIds.add(src.id);
-      shapeNodes.push(src);
-    }
-  }
+  // Evaluate complete 2D node-graph: main-program DrawCmd2D chains, DrawGroup2D loops/sub-programs,
+  // DrawingContext (JSON + script + subGraph + wired cmds), SubProgram 2D graphs, and Shape2D nodes!
+  const evaluated = evaluateCanvas2DGraph(node, graph, env);
 
   let activeTool: Canvas2DTool = node.activeTool || 'pen';
   let brushColor = node.brushColor || '#38bdf8';
@@ -433,14 +506,14 @@ export function mountCanvas2DControl(
   const strokes = canvasStrokeStore.get(node.id) ?? [];
   canvasStrokeStore.set(node.id, strokes);
 
-  // Interactive Drawing Toolbar
   if (node.interactiveDraw && !opts.compact) {
     const bar = document.createElement('div');
     bar.className = 'gfx-toolbar';
 
     const badge = document.createElement('span');
     badge.className = 'gfx-badge gfx-badge-2d';
-    badge.textContent = `2D Canvas • ${shapeNodes.length} shapes • ${drawCtxNodes.length} ctx`;
+    const subCount = evaluated.drawContextCount + evaluated.drawGroupCount + evaluated.subProgramCount;
+    badge.textContent = `2D Canvas • ${evaluated.ops.length} ops • ${evaluated.shapes.length} shapes${subCount > 0 ? ` • ${subCount} prog` : ''}`;
     bar.appendChild(badge);
 
     const tools: Array<{ id: Canvas2DTool; label: string }> = [
@@ -534,21 +607,20 @@ export function mountCanvas2DControl(
 
   const redraw = () => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
     ctx.fillStyle = bgHex;
     ctx.fillRect(0, 0, width, height);
 
-    // 1. Optional DrawingContext backgrounds / gradients / commands
-    for (const dc of drawCtxNodes) {
-      const ops = evaluateDrawingContext(dc, env);
-      for (const op of ops) {
-        executeDrawOp(ctx, op);
-      }
-    }
-
-    // 2. Coordinate grid
-    if (node.showGrid) {
+    // 1. Optional coordinate grid under drawing ops if no full-bleed gradient background
+    const hasBgGrad = evaluated.ops.some((o) => o.op === 'setGradient' || o.op === 'setRadialGradient');
+    const drawGrid = () => {
+      if (!node.showGrid) return;
       const step = Math.max(8, node.gridStepPx || 24);
       ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
       ctx.lineWidth = 1;
       for (let gx = step; gx < width; gx += step) {
@@ -564,10 +636,22 @@ export function mountCanvas2DControl(
         ctx.stroke();
       }
       ctx.restore();
+    };
+
+    if (!hasBgGrad) drawGrid();
+
+    // 2. Execute evaluated DrawingContext / DrawCmd2D / DrawGroup2D / SubProgram ops
+    ctx.save();
+    for (const op of evaluated.ops) {
+      executeDrawOp(ctx, op, width, height);
     }
+    ctx.restore();
+
+    if (hasBgGrad) drawGrid();
 
     // 3. Declarative Shape2D nodes
-    for (const sh of shapeNodes) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const sh of evaluated.shapes) {
       drawShape2D(ctx, sh, env);
     }
 
@@ -693,33 +777,6 @@ function mat4LookAt(eye: [number, number, number], target: [number, number, numb
   return m;
 }
 
-function mat4TRS(tx: number, ty: number, tz: number, rxDeg: number, ryDeg: number, rzDeg: number, s: number): Mat4 {
-  const rx = (rxDeg * Math.PI) / 180;
-  const ry = (ryDeg * Math.PI) / 180;
-  const rz = (rzDeg * Math.PI) / 180;
-  const cx = Math.cos(rx), sx = Math.sin(rx);
-  const cy = Math.cos(ry), sy = Math.sin(ry);
-  const cz = Math.cos(rz), sz = Math.sin(rz);
-
-  // R = Rz * Ry * Rx
-  const r00 = cy * cz;
-  const r01 = sx * sy * cz - cx * sz;
-  const r02 = cx * sy * cz + sx * sz;
-  const r10 = cy * sz;
-  const r11 = sx * sy * sz + cx * cz;
-  const r12 = cx * sy * sz - sx * cz;
-  const r20 = -sy;
-  const r21 = sx * cy;
-  const r22 = cx * cy;
-
-  const m = new Float32Array(16);
-  m[0] = r00 * s; m[1] = r10 * s; m[2] = r20 * s; m[3] = 0;
-  m[4] = r01 * s; m[5] = r11 * s; m[6] = r21 * s; m[7] = 0;
-  m[8] = r02 * s; m[9] = r12 * s; m[10] = r22 * s; m[11] = 0;
-  m[12] = tx; m[13] = ty; m[14] = tz; m[15] = 1;
-  return m;
-}
-
 const VERT_SRC = `
 attribute vec3 aPos;
 attribute vec3 aNorm;
@@ -727,9 +784,11 @@ uniform mat4 uMVP;
 uniform mat4 uModel;
 varying vec3 vNorm;
 varying vec3 vWorldPos;
+varying vec3 vLocalPos;
 void main() {
   vec4 wp = uModel * vec4(aPos, 1.0);
   vWorldPos = wp.xyz;
+  vLocalPos = aPos;
   vNorm = normalize(mat3(uModel) * aNorm);
   gl_Position = uMVP * vec4(aPos, 1.0);
 }
@@ -739,7 +798,9 @@ const FRAG_SRC = `
 precision mediump float;
 varying vec3 vNorm;
 varying vec3 vWorldPos;
+varying vec3 vLocalPos;
 uniform vec3 uColor;
+uniform vec3 uColor2;
 uniform vec3 uEmissive;
 uniform vec3 uAmbient;
 uniform vec3 uKeyDir;
@@ -750,9 +811,35 @@ uniform vec3 uEyePos;
 uniform float uRoughness;
 uniform float uMetallic;
 uniform float uUnlit;
+uniform float uPattern;
+uniform float uPatternScale;
+uniform float uOpacity;
+
+vec3 computePatternColor(vec3 baseCol, vec3 altCol, vec3 p, float pat, float sc, float fresnel) {
+  if (pat < 0.5) return baseCol;
+  if (pat < 1.5) {
+    float c = mod(floor(p.x * sc) + floor(p.y * sc) + floor(p.z * sc), 2.0);
+    return mix(baseCol, altCol, step(0.5, c));
+  }
+  if (pat < 2.5) {
+    float s = step(0.5, fract((p.y + p.x * 0.35) * sc));
+    return mix(baseCol, altCol, s);
+  }
+  if (pat < 3.5) {
+    vec3 g = abs(fract(p * sc - 0.5) - 0.5);
+    float line = 1.0 - smoothstep(0.04, 0.09, min(g.x, min(g.y, g.z)));
+    return mix(baseCol, altCol, line);
+  }
+  if (pat < 4.5) {
+    float w = 0.5 + 0.5 * sin(p.x * sc * 2.1 + sin(p.y * sc * 1.9) + cos(p.z * sc * 2.3));
+    return mix(baseCol, altCol, w);
+  }
+  return mix(baseCol, altCol, clamp(fresnel * 1.4, 0.0, 1.0));
+}
+
 void main() {
   if (uUnlit > 0.5) {
-    gl_FragColor = vec4(uColor, 1.0);
+    gl_FragColor = vec4(uColor, uOpacity);
     return;
   }
   vec3 N = normalize(vNorm);
@@ -762,26 +849,29 @@ void main() {
 
   float diff1 = max(dot(N, L1), 0.0);
   float diff2 = max(dot(N, L2), 0.0) * 0.45;
+  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+
+  vec3 surfCol = computePatternColor(uColor, uColor2, vLocalPos, uPattern, max(0.5, uPatternScale), fresnel);
 
   vec3 H1 = normalize(L1 + V);
   float shininess = mix(96.0, 8.0, clamp(uRoughness, 0.05, 1.0));
   float spec = pow(max(dot(N, H1), 0.0), shininess) * mix(0.28, 0.88, clamp(uMetallic, 0.0, 1.0));
-  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0) * (0.2 + 0.4 * uMetallic);
 
-  vec3 col = uAmbient * uColor
-           + uColor * uKeyColor * diff1
-           + uColor * uRimColor * diff2
-           + mix(vec3(1.0), uColor, uMetallic) * spec
-           + uRimColor * fresnel * 0.35
+  vec3 col = uAmbient * surfCol
+           + surfCol * uKeyColor * diff1
+           + surfCol * uRimColor * diff2
+           + mix(vec3(1.0), surfCol, uMetallic) * spec
+           + uRimColor * fresnel * (0.2 + 0.4 * uMetallic) * 0.45
            + uEmissive * 0.35;
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), uOpacity);
 }
 `;
 
 interface PreparedModel3D {
-  node: Model3DNode;
+  instance: EvaluatedModel3DInstance;
   mesh: Mesh3DGeometry;
-  transform: ReturnType<typeof evaluateModel3DTransform>;
+  worldMat: Float32Array;
+  material: EvaluatedMaterial3D;
   posBuf?: WebGLBuffer | null;
   normBuf?: WebGLBuffer | null;
   idxBuf?: WebGLBuffer | null;
@@ -824,6 +914,8 @@ function render2DSoftwareFallback(
   models: PreparedModel3D[],
   bgHex: string,
   cam: OrbitCameraState,
+  target: [number, number, number],
+  fovDeg: number,
   width: number,
   height: number,
   dpr: number
@@ -837,22 +929,20 @@ function render2DSoftwareFallback(
   const yaw = (cam.yawDeg * Math.PI) / 180;
   const pitch = (cam.pitchDeg * Math.PI) / 180;
   const eye: [number, number, number] = [
-    cam.dist * Math.cos(pitch) * Math.sin(yaw),
-    cam.dist * Math.sin(pitch),
-    cam.dist * Math.cos(pitch) * Math.cos(yaw)
+    target[0] + cam.dist * Math.cos(pitch) * Math.sin(yaw),
+    target[1] + cam.dist * Math.sin(pitch),
+    target[2] + cam.dist * Math.cos(pitch) * Math.cos(yaw)
   ];
-  const view = mat4LookAt(eye, [0, 0, 0], [0, 1, 0]);
-  const proj = mat4Perspective((45 * Math.PI) / 180, width / height, 0.1, 100);
+  const view = mat4LookAt(eye, target, [0, 1, 0]);
+  const proj = mat4Perspective((fovDeg * Math.PI) / 180, width / height, 0.1, 100);
   const vp = mat4Mul(proj, view);
 
   const tris: Array<{ z: number; pts: Array<[number, number]>; fill: string; stroke: string }> = [];
   const lightDir = [0.55, 0.72, 0.42];
 
   for (const pm of models) {
-    const t = pm.transform;
-    const modelMat = mat4TRS(t.posX, t.posY, t.posZ, t.rotXDeg, t.rotYDeg, t.rotZDeg, t.scale);
-    const mvp = mat4Mul(vp, modelMat);
-    const [r0, g0, b0] = hexToRgb01(pm.node.material?.colorHex);
+    const mvp = mat4Mul(vp, pm.worldMat);
+    const [r0, g0, b0] = hexToRgb01(pm.material.colorHex);
     const pos = pm.mesh.positions;
     const norm = pm.mesh.normals;
     const idx = pm.mesh.indices;
@@ -862,7 +952,7 @@ function render2DSoftwareFallback(
       const y = mvp[1] * vx + mvp[5] * vy + mvp[9] * vz + mvp[13];
       const z = mvp[2] * vx + mvp[6] * vy + mvp[10] * vz + mvp[14];
       const w = mvp[3] * vx + mvp[7] * vy + mvp[11] * vz + mvp[15] || 1;
-      return [(x / w * 0.5 + 0.5) * width, (0.5 - y / w * 0.5) * height, z / w];
+      return [((x / w) * 0.5 + 0.5) * width, (0.5 - (y / w) * 0.5) * height, z / w];
     };
 
     for (let i = 0; i < idx.length; i += 3) {
@@ -877,7 +967,7 @@ function render2DSoftwareFallback(
         z: (p0[2] + p1[2] + p2[2]) / 3,
         pts: [[p0[0], p0[1]], [p1[0], p1[1]], [p2[0], p2[1]]],
         fill,
-        stroke: pm.node.material?.colorHex || '#38bdf8'
+        stroke: pm.material.colorHex || '#38bdf8'
       });
     }
   }
@@ -914,17 +1004,10 @@ export function mountViewport3DControl(
   const height = Math.max(150, node.heightPx || 280);
   const bgHex = node.bgHex || '#0b1120';
 
-  // Collect wired Model3D and Light3D nodes
-  const modelNodes: Model3DNode[] = [];
-  const lightNodes: Light3DNode[] = [];
-  for (const e of graph.edges.filter((ed) => ed.toNode === node.id && ed.toPort === 'scene')) {
-    const src = getNodeById(graph.nodes, e.fromNode);
-    if (!src) continue;
-    if (src.kind === 'model_3d') modelNodes.push(src);
-    else if (src.kind === 'light_3d') lightNodes.push(src);
-  }
+  // Evaluate complete 3D scene graph: Model3D, Light3D, Transform3D hierarchies/arrays/subGraphs,
+  // Material3D overrides, Camera3D reactive cameras, and wired SubProgram 3D assemblies!
+  const evaluatedScene = evaluateScene3DGraph(node, graph, env);
 
-  // Default showcase cube if nothing wired yet
   const fallbackCube: Model3DNode = {
     id: 'default_cube',
     category: 'design',
@@ -944,25 +1027,67 @@ export function mountViewport3DControl(
     x: 0,
     y: 0
   };
-  const activeModelNodes: Model3DNode[] = modelNodes.length > 0 ? modelNodes : [fallbackCube];
-  const preparedModels: PreparedModel3D[] = activeModelNodes.map((m) => ({
-    node: m,
-    mesh: buildProceduralMesh3D(m.primitive, m.segments || 24, m.objSource),
-    transform: evaluateModel3DTransform(m, env)
-  }));
+
+  const instances: EvaluatedModel3DInstance[] =
+    evaluatedScene.models.length > 0
+      ? evaluatedScene.models
+      : [
+          {
+            instanceKey: 'default_cube',
+            node: fallbackCube,
+            transform: { posX: 0, posY: 0, posZ: 0, rotXDeg: 18, rotYDeg: 32, rotZDeg: 0, scale: 1 },
+            worldMatrix: composeMat4TRS(0, 0, 0, 18, 32, 0, 1),
+            material: resolveMaterial3D(fallbackCube.material)
+          }
+        ];
+
+  const meshCache = new Map<string, Mesh3DGeometry>();
+  const preparedModels: PreparedModel3D[] = instances.map((inst) => {
+    const cacheKey = `${inst.node.primitive}:${inst.node.segments || 24}:${inst.node.objSource || ''}`;
+    let mesh = meshCache.get(cacheKey);
+    if (!mesh) {
+      mesh = buildProceduralMesh3D(inst.node.primitive, inst.node.segments || 24, inst.node.objSource);
+      meshCache.set(cacheKey, mesh);
+    }
+    return {
+      instance: inst,
+      mesh,
+      worldMat: new Float32Array(inst.worldMatrix),
+      material: inst.material
+    };
+  });
 
   const totalTriangles = preparedModels.reduce((acc, m) => acc + m.mesh.triangleCount, 0);
 
+  // Derive initial orbit pose from wired Camera3D if present
+  const wiredCam = evaluatedScene.camera;
+  let defaultYaw = node.cameraYawDeg ?? 32;
+  let defaultPitch = node.cameraPitchDeg ?? 20;
+  let defaultDist = Math.max(1.5, node.cameraDist ?? 4.6);
+  const camTarget: [number, number, number] = wiredCam ? wiredCam.target : [0, 0, 0];
+  const camMode = wiredCam?.cameraMode || node.cameraMode || 'perspective';
+  const camFov = wiredCam?.fovDeg ?? node.fovDeg ?? 45;
+  const camNear = wiredCam?.near ?? 0.1;
+  const camFar = wiredCam?.far ?? 120;
+
+  if (wiredCam) {
+    const dx = wiredCam.eye[0] - camTarget[0];
+    const dy = wiredCam.eye[1] - camTarget[1];
+    const dz = wiredCam.eye[2] - camTarget[2];
+    defaultDist = Math.max(1.5, Math.hypot(dx, dy, dz));
+    defaultYaw = (Math.atan2(dx, dz) * 180) / Math.PI;
+    defaultPitch = (Math.asin(Math.max(-0.98, Math.min(0.98, dy / defaultDist))) * 180) / Math.PI;
+  }
+
   const camState: OrbitCameraState = viewportCameraStore.get(node.id) ?? {
-    yawDeg: node.cameraYawDeg ?? 32,
-    pitchDeg: node.cameraPitchDeg ?? 20,
-    dist: Math.max(1.5, node.cameraDist ?? 4.6),
+    yawDeg: defaultYaw,
+    pitchDeg: defaultPitch,
+    dist: defaultDist,
     wireframe: Boolean(node.wireframe || node.shading === 'wireframe'),
     autoRotate: Boolean(node.autoRotate)
   };
   viewportCameraStore.set(node.id, camState);
 
-  // Try creating WebGL2 or WebGL1 context
   const canvas = document.createElement('canvas');
   canvas.className = 'gfx-canvas-surface gfx-webgl-surface';
   canvas.setAttribute('role', 'img');
@@ -992,14 +1117,14 @@ export function mountViewport3DControl(
     gl = null;
   }
 
-  // Compact HUD Bar
   if (!opts.compact) {
     const bar = document.createElement('div');
     bar.className = 'gfx-toolbar';
 
     const badge = document.createElement('span');
     badge.className = 'gfx-badge gfx-badge-3d';
-    badge.textContent = `${rendererLabel} • ${preparedModels.length} mesh • ${totalTriangles} tris`;
+    const xformTag = evaluatedScene.transformCount > 0 ? ` • ${evaluatedScene.transformCount} xform` : '';
+    badge.textContent = `${rendererLabel} • ${preparedModels.length} inst • ${totalTriangles} tris${xformTag}`;
     bar.appendChild(badge);
 
     const wireBtn = document.createElement('button');
@@ -1029,9 +1154,9 @@ export function mountViewport3DControl(
     resetBtn.className = 'gfx-tool-btn';
     resetBtn.textContent = 'Reset Cam';
     resetBtn.addEventListener('click', () => {
-      camState.yawDeg = node.cameraYawDeg ?? 32;
-      camState.pitchDeg = node.cameraPitchDeg ?? 20;
-      camState.dist = Math.max(1.5, node.cameraDist ?? 4.6);
+      camState.yawDeg = defaultYaw;
+      camState.pitchDeg = defaultPitch;
+      camState.dist = defaultDist;
       renderOnce();
     });
     bar.appendChild(resetBtn);
@@ -1041,12 +1166,12 @@ export function mountViewport3DControl(
 
   hostEl.appendChild(canvas);
 
-  // Compile WebGL Program & Upload Buffers
   let program: WebGLProgram | null = null;
   let aPosLoc = -1, aNormLoc = -1;
   let uMVPLoc: WebGLUniformLocation | null = null;
   let uModelLoc: WebGLUniformLocation | null = null;
   let uColorLoc: WebGLUniformLocation | null = null;
+  let uColor2Loc: WebGLUniformLocation | null = null;
   let uEmissiveLoc: WebGLUniformLocation | null = null;
   let uAmbientLoc: WebGLUniformLocation | null = null;
   let uKeyDirLoc: WebGLUniformLocation | null = null;
@@ -1057,8 +1182,12 @@ export function mountViewport3DControl(
   let uRoughnessLoc: WebGLUniformLocation | null = null;
   let uMetallicLoc: WebGLUniformLocation | null = null;
   let uUnlitLoc: WebGLUniformLocation | null = null;
+  let uPatternLoc: WebGLUniformLocation | null = null;
+  let uPatternScaleLoc: WebGLUniformLocation | null = null;
+  let uOpacityLoc: WebGLUniformLocation | null = null;
   let gridBuf: WebGLBuffer | null = null;
   let gridVertCount = 0;
+  let axisBuf: WebGLBuffer | null = null;
 
   if (gl) {
     const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
@@ -1081,6 +1210,7 @@ export function mountViewport3DControl(
       uMVPLoc = gl.getUniformLocation(program, 'uMVP');
       uModelLoc = gl.getUniformLocation(program, 'uModel');
       uColorLoc = gl.getUniformLocation(program, 'uColor');
+      uColor2Loc = gl.getUniformLocation(program, 'uColor2');
       uEmissiveLoc = gl.getUniformLocation(program, 'uEmissive');
       uAmbientLoc = gl.getUniformLocation(program, 'uAmbient');
       uKeyDirLoc = gl.getUniformLocation(program, 'uKeyDir');
@@ -1091,6 +1221,9 @@ export function mountViewport3DControl(
       uRoughnessLoc = gl.getUniformLocation(program, 'uRoughness');
       uMetallicLoc = gl.getUniformLocation(program, 'uMetallic');
       uUnlitLoc = gl.getUniformLocation(program, 'uUnlit');
+      uPatternLoc = gl.getUniformLocation(program, 'uPattern');
+      uPatternScaleLoc = gl.getUniformLocation(program, 'uPatternScale');
+      uOpacityLoc = gl.getUniformLocation(program, 'uOpacity');
 
       for (const pm of preparedModels) {
         pm.posBuf = gl.createBuffer();
@@ -1117,15 +1250,27 @@ export function mountViewport3DControl(
       gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
       gl.bufferData(gl.ARRAY_BUFFER, gridData, gl.STATIC_DRAW);
       gridVertCount = gridData.length / 3;
+
+      axisBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, axisBuf);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([
+          0, 0, 0, 1.5, 0, 0,
+          0, 0, 0, 0, 1.5, 0,
+          0, 0, 0, 0, 0, 1.5
+        ]),
+        gl.STATIC_DRAW
+      );
     }
   }
 
-  // Evaluate scene lights
-  const evalLights = lightNodes.map((l) => evaluateLight3D(l, env));
+  const evalLights = evaluatedScene.lights;
   const keyLight = evalLights.find((l) => l.lightKind === 'directional') || evalLights[0];
   const rimLight = evalLights.find((l) => l.lightKind === 'point') || evalLights[1];
-  const ambRgb = hexToRgb01(node.ambientLightHex, [0.4, 0.45, 0.55]);
-  const ambInt = node.ambientIntensity ?? 0.35;
+  const ambLight = evalLights.find((l) => l.lightKind === 'ambient' || l.lightKind === 'hemisphere');
+  const ambRgb = hexToRgb01(ambLight?.colorHex || node.ambientLightHex, [0.4, 0.45, 0.55]);
+  const ambInt = ambLight?.intensity ?? node.ambientIntensity ?? 0.35;
   const keyRgb = hexToRgb01(keyLight?.colorHex || node.keyLightHex, [1, 0.98, 0.94]);
   const keyInt = keyLight?.intensity ?? 1.25;
   const keyPos: [number, number, number] = keyLight
@@ -1138,7 +1283,7 @@ export function mountViewport3DControl(
 
   const renderOnce = () => {
     if (!gl || !program) {
-      render2DSoftwareFallback(canvas, preparedModels, bgHex, camState, width, height, dpr);
+      render2DSoftwareFallback(canvas, preparedModels, bgHex, camState, camTarget, camFov, width, height, dpr);
       return;
     }
 
@@ -1146,22 +1291,24 @@ export function mountViewport3DControl(
     gl.clearColor(bgRgb[0], bgRgb[1], bgRgb[2], 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(program);
 
     const yaw = (camState.yawDeg * Math.PI) / 180;
     const pitch = Math.max(-1.42, Math.min(1.42, (camState.pitchDeg * Math.PI) / 180));
     const eye: [number, number, number] = [
-      camState.dist * Math.cos(pitch) * Math.sin(yaw),
-      camState.dist * Math.sin(pitch),
-      camState.dist * Math.cos(pitch) * Math.cos(yaw)
+      camTarget[0] + camState.dist * Math.cos(pitch) * Math.sin(yaw),
+      camTarget[1] + camState.dist * Math.sin(pitch),
+      camTarget[2] + camState.dist * Math.cos(pitch) * Math.cos(yaw)
     ];
 
     const aspect = width / height;
     const proj =
-      node.cameraMode === 'orthographic'
-        ? mat4Ortho(camState.dist * 0.48, aspect, 0.1, 100)
-        : mat4Perspective(((node.fovDeg || 45) * Math.PI) / 180, aspect, 0.1, 100);
-    const view = mat4LookAt(eye, [0, 0, 0], [0, 1, 0]);
+      camMode === 'orthographic'
+        ? mat4Ortho(camState.dist * 0.48, aspect, camNear, camFar)
+        : mat4Perspective((camFov * Math.PI) / 180, aspect, camNear, camFar);
+    const view = mat4LookAt(eye, camTarget, [0, 1, 0]);
     const vp = mat4Mul(proj, view);
 
     gl.uniform3f(uAmbientLoc, ambRgb[0] * ambInt, ambRgb[1] * ambInt, ambRgb[2] * ambInt);
@@ -1170,6 +1317,7 @@ export function mountViewport3DControl(
     gl.uniform3f(uRimDirLoc, rimPos[0], rimPos[1], rimPos[2]);
     gl.uniform3f(uRimColorLoc, rimRgb[0] * rimInt, rimRgb[1] * rimInt, rimRgb[2] * rimInt);
     gl.uniform3f(uEyePosLoc, eye[0], eye[1], eye[2]);
+    gl.uniform1f(uOpacityLoc, 1.0);
 
     // Ground grid
     if (node.showGrid && gridBuf && aPosLoc >= 0) {
@@ -1185,22 +1333,43 @@ export function mountViewport3DControl(
       gl.drawArrays(gl.LINES, 0, gridVertCount);
     }
 
-    // Draw Models
+    // 3D XYZ Axis Gizmo
+    if (node.showAxes && axisBuf && aPosLoc >= 0) {
+      const idMat = mat4Identity();
+      gl.uniformMatrix4fv(uModelLoc, false, idMat);
+      gl.uniformMatrix4fv(uMVPLoc, false, vp);
+      gl.uniform1f(uUnlitLoc, 1.0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, axisBuf);
+      gl.enableVertexAttribArray(aPosLoc);
+      gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+      if (aNormLoc >= 0) gl.disableVertexAttribArray(aNormLoc);
+      gl.uniform3f(uColorLoc, 0.96, 0.28, 0.38);
+      gl.drawArrays(gl.LINES, 0, 2);
+      gl.uniform3f(uColorLoc, 0.2, 0.85, 0.52);
+      gl.drawArrays(gl.LINES, 2, 2);
+      gl.uniform3f(uColorLoc, 0.22, 0.68, 0.98);
+      gl.drawArrays(gl.LINES, 4, 2);
+    }
+
+    // Draw Models (pre-composed Transform3D hierarchies + instanced arrays + procedural shader patterns)
     gl.uniform1f(uUnlitLoc, 0.0);
     for (const pm of preparedModels) {
       if (!pm.posBuf || !pm.normBuf || !pm.idxBuf) continue;
-      const t = pm.transform;
-      const modelMat = mat4TRS(t.posX, t.posY, t.posZ, t.rotXDeg, t.rotYDeg, t.rotZDeg, t.scale);
-      const mvp = mat4Mul(vp, modelMat);
-      const col = hexToRgb01(pm.node.material?.colorHex, [0.22, 0.74, 0.97]);
-      const em = hexToRgb01(pm.node.material?.emissiveHex, [0.05, 0.08, 0.16]);
+      const mvp = mat4Mul(vp, pm.worldMat);
+      const col = hexToRgb01(pm.material.colorHex, [0.22, 0.74, 0.97]);
+      const col2 = hexToRgb01(pm.material.secondaryColorHex, [0.12, 0.16, 0.28]);
+      const em = hexToRgb01(pm.material.emissiveHex, [0.05, 0.08, 0.16]);
 
-      gl.uniformMatrix4fv(uModelLoc, false, modelMat);
+      gl.uniformMatrix4fv(uModelLoc, false, pm.worldMat);
       gl.uniformMatrix4fv(uMVPLoc, false, mvp);
       gl.uniform3f(uColorLoc, col[0], col[1], col[2]);
+      gl.uniform3f(uColor2Loc, col2[0], col2[1], col2[2]);
       gl.uniform3f(uEmissiveLoc, em[0], em[1], em[2]);
-      gl.uniform1f(uRoughnessLoc, pm.node.material?.roughness ?? 0.35);
-      gl.uniform1f(uMetallicLoc, pm.node.material?.metallic ?? 0.3);
+      gl.uniform1f(uRoughnessLoc, pm.material.roughness);
+      gl.uniform1f(uMetallicLoc, pm.material.metallic);
+      gl.uniform1f(uPatternLoc, patternToUniform(pm.material.pattern));
+      gl.uniform1f(uPatternScaleLoc, pm.material.patternScale);
+      gl.uniform1f(uOpacityLoc, pm.material.opacity);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, pm.posBuf);
       gl.enableVertexAttribArray(aPosLoc);
@@ -1212,7 +1381,7 @@ export function mountViewport3DControl(
         gl.vertexAttribPointer(aNormLoc, 3, gl.FLOAT, false, 0, 0);
       }
 
-      if ((camState.wireframe || pm.node.material?.wireframe) && pm.wireIdxBuf && pm.wireCount) {
+      if ((camState.wireframe || pm.material.wireframe) && pm.wireIdxBuf && pm.wireCount) {
         gl.uniform1f(uUnlitLoc, 1.0);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, pm.wireIdxBuf);
         gl.drawElements(gl.LINES, pm.wireCount, gl.UNSIGNED_SHORT, 0);
@@ -1224,10 +1393,8 @@ export function mountViewport3DControl(
     }
   };
 
-  // Initial synchronous frame
   renderOnce();
 
-  // Efficient Background-Aware Animation Loop (`content-visibility: auto` + `IntersectionObserver`)
   let rafId = 0;
   let lastTs = 0;
   let isVisible = true;
@@ -1280,7 +1447,6 @@ export function mountViewport3DControl(
     scheduleLoop();
   }
 
-  // Interactive Orbit Controls (Mouse / Touch / Wheel / Keyboard)
   if (node.enableOrbit) {
     let lastX = 0, lastY = 0;
     canvas.style.cursor = 'grab';

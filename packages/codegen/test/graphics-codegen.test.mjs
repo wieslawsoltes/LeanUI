@@ -69,3 +69,43 @@ test('All 5 codegen targets + SVG diagram emit WebGL 3D Model & Scene artifacts 
   const diag = renderDiagramSvg(g, { mode: 'clean' });
   assert.ok(diag.svg.includes('WebGL3D'), 'SVG diagram WebGL3D');
 });
+
+test('All 5 codegen targets + SVG diagrams emit extended 2D/3D node-graph & sub-program artifacts', () => {
+  const g2d = clonePreset('draw_ctx_program_studio');
+  const lean2d = generateLeanSpec(g2d, { importLeanUI: false });
+  assert.ok(lean2d.includes('structure DrawCmd2DSpec'));
+  assert.ok(lean2d.includes('structure DrawGroup2DSpec'));
+  assert.ok(lean2d.includes('def drawCmd_'));
+  assert.ok(lean2d.includes('def drawGroup_'));
+  const react2d = generateReactTsx(g2d);
+  assert.ok(react2d.includes('GRAPHICS_DRAW_COMMANDS_2D'));
+  assert.ok(react2d.includes('GRAPHICS_DRAW_GROUPS_2D'));
+  const html2d = generateStandaloneHtml(g2d);
+  assert.ok(html2d.includes('__GFX_DRAW_CMDS__'));
+  const uno2d = generateUnoReactorCs(g2d);
+  assert.ok(uno2d.includes('MainGraphDrawProgramRenderer'));
+  const ferro2d = generateFerroUIRs(g2d);
+  assert.ok(ferro2d.includes('graphics_draw_cmds_2d'));
+  assert.ok(ferro2d.includes('graphics_draw_groups_2d'));
+
+  const g3d = clonePreset('procedural_3d_assembly');
+  const lean3d = generateLeanSpec(g3d, { importLeanUI: false });
+  assert.ok(lean3d.includes('structure Transform3DSpec'));
+  assert.ok(lean3d.includes('structure Camera3DSpec'));
+  assert.ok(lean3d.includes('structure Material3DSpec'));
+  assert.ok(lean3d.includes('_frustum_valid'));
+  assert.ok(lean3d.includes('_pbr_range'));
+  const react3d = generateReactTsx(g3d);
+  assert.ok(react3d.includes('GRAPHICS_TRANSFORMS_3D'));
+  assert.ok(react3d.includes('GRAPHICS_CAMERAS_3D'));
+  assert.ok(react3d.includes('GRAPHICS_MATERIALS_3D'));
+  const uno3d = generateUnoReactorCs(g3d);
+  assert.ok(uno3d.includes('Transform3DSpec'));
+  assert.ok(uno3d.includes('Material3DSpec'));
+  const ferro3d = generateFerroUIRs(g3d);
+  assert.ok(ferro3d.includes('graphics_materials_3d'));
+
+  const diag3d = renderDiagramSvg(g3d, { mode: 'clean' });
+  assert.ok(diag3d.svg.includes('Xform3D'));
+  assert.ok(diag3d.svg.includes('Cam3D'));
+});

@@ -53,7 +53,7 @@ export interface GraphSnapshot {
 export interface SubProgramNavFrame {
   subProgramId: string;
   title: string;
-  scopeKind?: 'subprogram' | 'control_template';
+  scopeKind?: 'subprogram' | 'control_template' | 'drawing_context' | 'draw_group_2d' | 'transform_3d';
   resourceBundle?: ResourceBundleNode | null;
   parentGraph: SpecGraph;
   parentPan: { panX: number; panY: number; zoom: number };
@@ -566,6 +566,12 @@ export function syncActiveSubProgramBack(state: StudioState): void {
           }
         });
         frame.title = target.templateName;
+      }
+    } else if (frame.scopeKind === 'drawing_context' || frame.scopeKind === 'draw_group_2d' || frame.scopeKind === 'transform_3d') {
+      const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === frame.scopeKind);
+      if (target && (target.kind === 'drawing_context' || target.kind === 'draw_group_2d' || target.kind === 'transform_3d')) {
+        target.subGraph = childGraph;
+        frame.title = target.name;
       }
     } else {
       const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === 'subprogram');

@@ -1300,8 +1300,13 @@ body.is-resizing-node {
 .graph-node.node-canvas_2d { border-top: 2px solid #ec4899; }
 .graph-node.node-shape_2d { border-top: 2px solid #f472b6; }
 .graph-node.node-drawing_context { border-top: 2px solid #f43f5e; }
+.graph-node.node-draw_cmd_2d { border-top: 2px solid #fb7185; }
+.graph-node.node-draw_group_2d { border-top: 2px solid #e11d48; }
 .graph-node.node-viewport_3d { border-top: 2px solid #06b6d4; }
 .graph-node.node-model_3d { border-top: 2px solid #0ea5e9; }
+.graph-node.node-transform_3d { border-top: 2px solid #0284c7; }
+.graph-node.node-camera_3d { border-top: 2px solid #22d3ee; }
+.graph-node.node-material_3d { border-top: 2px solid #a855f7; }
 .graph-node.node-light_3d { border-top: 2px solid #f59e0b; }
 
 .gfx-viewport-host {

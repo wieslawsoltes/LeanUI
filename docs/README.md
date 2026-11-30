@@ -3,7 +3,7 @@
 **LeanUI** is a visual IDE and formal verification framework for building reliable, accessible applications. Design your app's data, domain, state, logic, UI, 2D/3D graphics, rich documents, media DSP pipelines, and Office Ribbons visually — **prove invariants mathematically with Lean 4**, inspect in **3D CAD Explode & 3D Orbit**, test at **10,000+ view scale**, and export clean **HTML**, **React TSX**, **Uno 7 (C#)**, **FerroUI (Rust)**, and **Lean 4** code.
 
 > [!TIP]
-> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all 34 guides, 80 node kinds, and verifier rules instantaneously.
+> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all 34 guides, 85 node kinds, and verifier rules instantaneously.
 
 ---
 
@@ -16,7 +16,7 @@ Think of LeanUI as one connected workspace where every view looks at the same si
   ┌──────────────────┐         ┌──────────────────┐         ┌────────────────────────┐
   │ Data Sources     │────────▶│ Computed & FSM   │────────▶│ Style & Resource i18n  │
   │ Domain, ORM & DI │         │ Actions & Rules  │         │ Control Templates      │
-  │ State & Lists    │◀────────│ Lean 4 Theorems  │         │ 80 Typed Node Kinds    │
+  │ State & Lists    │◀────────│ Lean 4 Theorems  │         │ 85 Typed Node Kinds    │
   └──────────────────┘         └──────────────────┘         │ Ribbon, Docs, 3D, DSP  │
            │                            │                   └────────────────────────┘
            └────────────────────────────┼──────────────────────────────┘
@@ -42,7 +42,7 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 ## Granular Curriculum Map (7 Tracks · 34 Guides)
 
 ### 1. 🚀 Getting Started
-- **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, explore the workspace with annotated full-app snapshots, and try all 25 verified presets.
+- **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, explore the workspace with annotated full-app snapshots, and try all 28 verified presets.
 - **[Tutorial 1 · Server Load Monitor (First Verified App)](./guide-build-first-app.md)** — 11 progressive snapshots from blank canvas to Lean 4 proved, debugged, 3D-exploded, and exported app.
 - **[Tutorial 2 · Styled Task Tracker](./guide-build-task-app.md)** — 7 progressive snapshots covering `Collection`, `ListView`/Table, WCAG AAA `StyleToken`, Live Testing, and `3D Orbit` time-travel.
 
@@ -64,7 +64,7 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 - **[Office-Compatible Ribbon Control](./guide-office-ribbon-control.md)** — Build Microsoft Word & Excel-compatible node-based Ribbons with File Backstage, QAT, Contextual Tabs, Split Buttons, Styles Galleries, KeyTips & ControlTemplates.
 - **[Audio & Video Media DSP Stack](./guide-media-audio-video-dsp.md)** — Low-level PCM Audio DSP pipelines (RBJ Biquad, EQ3, Compressor, Reverb, FFT, WAV) and Frame-by-Frame RGBA Video editors (Sobel, Chroma Key, LUTs, Pixel Paint, PNG/WebM).
 - **[Rich Text Documents & WYSIWYG Export](./guide-rich-text-documents.md)** — Compose complex documents from common primitives (`Section`, `Paragraph`, `Table`, `Callout`), edit in WYSIWYG, and export to HTML5, Markdown, Word, JSON & PDF.
-- **[2D Canvas, DrawingContext & 3D WebGL](./guide-canvas-drawing-and-3d.md)** — Interactive 2D drawing canvases, reactive vector shapes, low-level `DrawingContext` pipelines, and WebGL 3D scenes with `.obj` import.
+- **[2D Canvas, Node-Graph DrawingContext & 3D WebGL](./guide-canvas-drawing-and-3d.md)** — Interactive 2D canvases, main-program `DrawCmd 2D` chains, drill-down 2D/3D visual sub-programs, `Transform3D` instancing, `Camera3D`, procedural `Material3D` shaders, and 15 WebGL 3D primitives.
 - **[Control Templates & Visual Verification](./08-control-templates-and-visual-verification.md)** — Reusable multi-root Control Templates, Light/Dark & i18n Resource Dictionaries, and WCAG AA/AAA contrast checking.
 - **[Live Preview Nodes & ViewCube](./10-live-preview-nodes-cad-explode-and-3d-orbit.md)** — Embed resizable live app/template previews directly on canvas and master 3D CAD inspection.
 
@@ -82,10 +82,10 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 ### 7. 📚 Technical Reference
 | Reference | What You Can Look Up |
 | :--- | :--- |
-| **[Node Catalog Reference (All 80 Node Kinds)](./02-graph-editor-and-nodes.md)** | Port-by-port reference for every node kind, Visual Logic Editor (`ƒ`), smart wiring, and 5 auto-layouts. |
+| **[Node Catalog Reference (All 85 Node Kinds)](./02-graph-editor-and-nodes.md)** | Port-by-port reference for every node kind, Visual Logic Editor (`ƒ`), smart wiring, and 5 auto-layouts. |
 | **[Office Ribbon Control Reference](./18-office-ribbon-control-reference.md)** | 5 Office Ribbon nodes, `RibbonTab`/`RibbonGroup`/`RibbonItem` ports, Backstage, QAT, Contextual Tabs, Galleries, `RIB001`–`RIB003` & 5-target CodeGen. |
 | **[Audio & Video Media DSP Reference](./17-media-audio-video-dsp-reference.md)** | 6 Media nodes, `AudioSignal`/`VideoStream`/`MediaTimeline` ports, PCM & RGBA DSP kernels, RIFF/WAV codec, `MED001`–`MED003` & 5-target CodeGen. |
 | **[Rich Text Documents & Export Reference](./16-rich-text-documents-reference.md)** | Common inline/block AST primitives, 5 document nodes, `DocBlock`/`DocInline` ports, `DOC001`–`DOC003` & 5-format exporter. |
-| **[2D Canvas, DrawingContext & 3D WebGL Reference](./15-graphics-2d-3d-reference.md)** | 6 graphics node kinds, `DrawShape`/`DrawCmd`/`Scene3D` ports, Wavefront `.obj` parser, `GFX001`–`GFX003` & 5-target CodeGen. |
+| **[2D Canvas, Node-Graph DrawingContext & 3D WebGL Reference](./15-graphics-2d-3d-reference.md)** | 11 graphics node kinds, 6 typed ports (`DrawFlow`/`DrawCmd`/`Camera3D`/`Material3D`), 27 draw ops, visual sub-programs, 15 3D primitives, `GFX001`–`GFX003` & 5-target CodeGen. |
 | **[Domain, ORM, DI/IoC & Mocking Reference](./14-di-domain-orm-reference.md)** | Schemas, typed ports (`DomainModel`/`ServiceContract`/`Service`), `DI001`–`DI004`/`DOM`/`ORM`/`MOCK` rules & lifetime matrix. |
 | **[CodeGen, CLI, 54-Tool MCP & ACP v2 Reference](./07-codegen-cli-and-mcp.md)** | Multi-target emitters, `@leanui/cli` flags, all 54 MCP tools, 7 resources, 6 prompts, and external IDE configs. |

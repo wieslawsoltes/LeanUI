@@ -43,6 +43,7 @@ import {
   createGroupForSelection,
   createTemplateFromSelection,
   distributeNodes,
+  drawingCommandsToSubGraph,
   duplicateSelection as duplicateSelectionOp,
   escapeHtml,
   extractSelectionToSubProgram,
@@ -1519,18 +1520,52 @@ function cancelControlTemplateEdit(): void {
 
 function enterSubProgram(nodeId: string): void {
   const node = getNodeById(state.nodes, nodeId);
-  if (!node || node.kind !== 'subprogram') return;
+  if (
+    !node ||
+    (node.kind !== 'subprogram' &&
+      node.kind !== 'drawing_context' &&
+      node.kind !== 'draw_group_2d' &&
+      node.kind !== 'transform_3d')
+  ) {
+    return;
+  }
+
+  let subGraph = node.subGraph;
+  if (!subGraph || subGraph.nodes.length === 0) {
+    if (node.kind === 'drawing_context') {
+      subGraph = drawingCommandsToSubGraph(node.name, node.commands || [], node.script);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'draw_group_2d') {
+      subGraph = {
+        title: `${node.name} Draw Sub-Program`,
+        nodes: [createDefaultNode('draw_cmd_2d', 1, 120, 100)],
+        edges: []
+      };
+      node.subGraph = subGraph;
+    } else if (node.kind === 'transform_3d') {
+      subGraph = {
+        title: `${node.name} 3D Sub-Program`,
+        nodes: [createDefaultNode('model_3d', 1, 140, 100)],
+        edges: []
+      };
+      node.subGraph = subGraph;
+    } else {
+      subGraph = { title: node.name, nodes: [], edges: [] };
+    }
+  }
+
   cancelWiring(state, callbacks);
   state.navStack.push({
     subProgramId: node.id,
     title: node.name,
+    scopeKind: node.kind,
     parentGraph: cloneGraph(toSpecGraph(state)),
     parentPan: { panX: state.panX, panY: state.panY, zoom: state.zoom }
   });
   clearHistory(state);
-  state.appTitle = node.subGraph.title || node.name;
-  state.nodes = cloneGraph(node.subGraph.nodes);
-  state.edges = cloneGraph(node.subGraph.edges);
+  state.appTitle = subGraph.title || node.name;
+  state.nodes = cloneGraph(subGraph.nodes);
+  state.edges = cloneGraph(subGraph.edges);
   state.selectedNodeIds = new Set(state.nodes[0] ? [state.nodes[0].id] : []);
   state.selectedEdgeId = null;
   state.leanProof.status = 'idle';
@@ -1538,7 +1573,15 @@ function enterSubProgram(nodeId: string): void {
   syncRuntimeStateSchema(state, true);
   refreshAll({ rebuildPreview: true });
   requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
-  showToast(`Entered Sub-Program: ${node.name}`);
+  const scopeLabel =
+    node.kind === 'drawing_context'
+      ? 'DrawingContext Sub-Program'
+      : node.kind === 'draw_group_2d'
+        ? '2D DrawGroup Sub-Program'
+        : node.kind === 'transform_3d'
+          ? '3D Transform Sub-Program'
+          : 'Sub-Program';
+  showToast(`Entered ${scopeLabel}: ${node.name}`);
 }
 
 function navigateBreadcrumb(depthIndex: number): void {
@@ -2150,6 +2193,9 @@ function loadPreset(key: PresetKey): void {
     clean_arch_orm: 'mod_clean_arch_orm',
     canvas_2d_studio: 'mod_canvas_2d_studio',
     webgl_3d_studio: 'mod_webgl_3d_studio',
+    draw_ctx_program_studio: 'mod_draw_ctx_program_studio',
+    procedural_3d_assembly: 'mod_procedural_3d_assembly',
+    hybrid_2d_3d_cad_hud: 'mod_hybrid_2d_3d_cad_hud',
     rich_doc_editor: 'mod_rich_doc_editor',
     contract_report_builder: 'mod_contract_report_builder',
     audio_dsp_studio: 'mod_audio_dsp_studio',

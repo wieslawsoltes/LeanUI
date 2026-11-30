@@ -398,10 +398,25 @@ class ExplodeStageController {
         return { accent: '#f472b6', subText: `${n.shapeKind} (${n.xExpr}, ${n.yExpr})`, badgeText: 'SHAPE 2D' };
       }
       if (n.kind === 'drawing_context') {
-        return { accent: '#f43f5e', subText: `${(n.commands || []).length} draw ops`, badgeText: 'DRAW CTX' };
+        return { accent: '#f43f5e', subText: `${(n.commands || []).length} draw ops${n.subGraph?.nodes.length ? ` · ${n.subGraph.nodes.length} sub` : ''}`, badgeText: 'DRAW CTX' };
+      }
+      if (n.kind === 'draw_cmd_2d') {
+        return { accent: '#fb7185', subText: `${n.op} (${n.xExpr || '0'}, ${n.yExpr || '0'})`, badgeText: 'DRAW CMD' };
+      }
+      if (n.kind === 'draw_group_2d') {
+        return { accent: '#e11d48', subText: `${n.subGraph?.nodes.length ?? 0} sub · ×${n.repeatCountExpr || '1'}`, badgeText: 'DRAW GRP' };
       }
       if (n.kind === 'model_3d') {
         return { accent: '#0ea5e9', subText: `${n.primitive} · ${n.segments} segs`, badgeText: 'MODEL 3D' };
+      }
+      if (n.kind === 'transform_3d') {
+        return { accent: '#0284c7', subText: `${n.subGraph?.nodes.length ?? 0} sub · ×${n.repeatCountExpr || '1'}`, badgeText: 'XFORM 3D' };
+      }
+      if (n.kind === 'camera_3d') {
+        return { accent: '#22d3ee', subText: `${n.cameraMode} FOV:${n.fovExpr}°`, badgeText: 'CAM 3D' };
+      }
+      if (n.kind === 'material_3d') {
+        return { accent: '#a855f7', subText: `${n.pattern} · ${n.colorHex}`, badgeText: 'MAT 3D' };
       }
       if (n.kind === 'light_3d') {
         return { accent: '#f59e0b', subText: `${n.lightKind} ×${n.intensity}`, badgeText: 'LIGHT 3D' };

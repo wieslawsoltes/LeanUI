@@ -17,6 +17,11 @@ test('Verifier passes canvas_2d_studio, webgl_3d_studio, graphics_2d_3d_starter 
 
   const s2 = verifySolution(createSolutionFromTemplate('graphics_cad_suite', 'CadSuite'));
   assert.equal(s2.errorCount, 0, JSON.stringify(s2.diagnostics));
+
+  for (const key of ['draw_ctx_program_studio', 'procedural_3d_assembly', 'hybrid_2d_3d_cad_hud']) {
+    const res = verifyGraph(clonePreset(key));
+    assert.equal(res.errorCount, 0, `${key}: ${JSON.stringify(res.diagnostics)}`);
+  }
 });
 
 test('Verifier catches GFX001 (dimensions & hex), GFX002 (expr & custom_obj) & GFX003 (FOV & segments)', () => {
@@ -51,4 +56,20 @@ test('Verifier catches GFX001 (dimensions & hex), GFX002 (expr & custom_obj) & G
   assert.ok(codes.has('GFX001'), `Expected GFX001, got ${[...codes].join(', ')}`);
   assert.ok(codes.has('GFX002'), `Expected GFX002, got ${[...codes].join(', ')}`);
   assert.ok(codes.has('GFX003'), `Expected GFX003, got ${[...codes].join(', ')}`);
+});
+
+test('Verifier checks DrawCmd2D, DrawGroup2D, Transform3D, Camera3D & Material3D rules', () => {
+  const cmd = createDefaultNode('draw_cmd_2d', 1, 0, 0);
+  cmd.xExpr = '1 + * broken';
+  cmd.color = '#zzbad';
+  const cam = createDefaultNode('camera_3d', 1, 0, 0);
+  cam.near = 50;
+  cam.far = 10;
+  const mat = createDefaultNode('material_3d', 1, 0, 0);
+  mat.metallic = 2.5;
+  const res = verifyGraph({ nodes: [cmd, cam, mat], edges: [] });
+  const codes = new Set(res.diagnostics.filter((d) => d.severity === 'error').map((d) => d.code));
+  assert.ok(codes.has('GFX001'), 'Invalid DrawCmd color');
+  assert.ok(codes.has('GFX002'), 'Invalid DrawCmd expr');
+  assert.ok(codes.has('GFX003'), 'Invalid Camera3D frustum & Material3D metallic');
 });

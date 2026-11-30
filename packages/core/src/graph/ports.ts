@@ -358,9 +358,20 @@ export function getNodePorts(node: GraphNode): NodePorts {
       return {
         inputs: [
           { id: 'parent', label: 'mount', portType: 'VNode', accepts: ['VNode'], color: '#06b6d4' },
-          { id: 'trigger', label: 'trigger', portType: 'Event', accepts: ['Event'], color: '#f59e0b' }
+          { id: 'trigger', label: 'trigger', portType: 'Event', accepts: ['Event'], color: '#f59e0b' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
         ],
-        outputs: [{ id: 'out', label: 'ready : Bool', portType: 'Bool', color: '#a855f7' }]
+        outputs: [
+          { id: 'out', label: 'ready : Bool', portType: 'Bool', color: '#a855f7' },
+          { id: 'draw', label: 'ctx : DrawCmd', portType: 'DrawCmd', color: '#f43f5e' },
+          { id: 'scene', label: 'scene : Scene3D', portType: 'Scene3D', color: '#06b6d4' }
+        ]
       };
     case 'module_ref':
       return node.binding?.ports ?? {
@@ -1030,7 +1041,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
       };
     }
 
-    /* 2D Canvas, Shapes, Low-Level DrawingContext & 3D WebGL Graphics Layer */
+    /* 2D Canvas, Shapes, Low-Level DrawingContext, DrawCmd Nodes & 3D WebGL Graphics Layer */
     case 'shape_2d':
       return {
         inputs: [
@@ -1045,9 +1056,47 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: [{ id: 'shape', label: `${node.shapeKind} : DrawShape`, portType: 'DrawShape', color: '#ec4899' }]
       };
+    case 'draw_cmd_2d':
+      return {
+        inputs: [
+          { id: 'prev', label: 'prev : DrawFlow', portType: 'DrawFlow', accepts: ['DrawFlow', 'DrawCmd'], color: '#fb7185' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'next', label: 'next : DrawFlow', portType: 'DrawFlow', color: '#fb7185' },
+          { id: 'draw', label: `${node.op} : DrawCmd`, portType: 'DrawCmd', color: '#f43f5e' }
+        ]
+      };
+    case 'draw_group_2d':
+      return {
+        inputs: [
+          { id: 'prev', label: 'prev : DrawFlow', portType: 'DrawFlow', accepts: ['DrawFlow', 'DrawCmd'], color: '#fb7185' },
+          { id: 'cmds', label: 'cmds : DrawCmd', portType: 'DrawCmd', accepts: ['DrawCmd', 'DrawFlow'], color: '#f43f5e' },
+          { id: 'shapes', label: 'shapes : DrawShape', portType: 'DrawShape', accepts: ['DrawShape'], color: '#ec4899' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [
+          { id: 'next', label: 'next : DrawFlow', portType: 'DrawFlow', color: '#fb7185' },
+          { id: 'draw', label: 'group : DrawCmd', portType: 'DrawCmd', color: '#f43f5e' }
+        ]
+      };
     case 'drawing_context':
       return {
         inputs: [
+          { id: 'cmds', label: 'cmds : DrawCmd', portType: 'DrawCmd', accepts: ['DrawCmd', 'DrawFlow'], color: '#f43f5e' },
           {
             id: 'data',
             label: 'bind : Any',
@@ -1065,7 +1114,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
         inputs: [
           PARENT_IN,
           { id: 'shapes', label: 'shapes : DrawShape', portType: 'DrawShape', accepts: ['DrawShape'], color: '#ec4899' },
-          { id: 'draw', label: 'ctx : DrawCmd', portType: 'DrawCmd', accepts: ['DrawCmd'], color: '#f43f5e' },
+          { id: 'draw', label: 'ctx : DrawCmd', portType: 'DrawCmd', accepts: ['DrawCmd', 'DrawFlow'], color: '#f43f5e' },
           {
             id: 'data',
             label: 'bind : Any',
@@ -1087,9 +1136,53 @@ export function getNodePorts(node: GraphNode): NodePorts {
             accepts: ['Nat', 'Int', 'String', 'Bool'],
             color: '#38bdf8'
           },
+          { id: 'material', label: 'mat : Material3D', portType: 'Material3D', accepts: ['Material3D'], color: '#a855f7' },
           STYLE_IN
         ],
         outputs: [{ id: 'scene', label: `${node.primitive} : Scene3D`, portType: 'Scene3D', color: '#06b6d4' }]
+      };
+    case 'material_3d':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [{ id: 'material', label: `${node.pattern || 'solid'} : Material3D`, portType: 'Material3D', color: '#a855f7' }]
+      };
+    case 'transform_3d':
+      return {
+        inputs: [
+          { id: 'scene', label: 'children : Scene3D', portType: 'Scene3D', accepts: ['Scene3D'], color: '#06b6d4' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [{ id: 'scene', label: 'xform : Scene3D', portType: 'Scene3D', color: '#06b6d4' }]
+      };
+    case 'camera_3d':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [
+          { id: 'camera', label: `${node.cameraMode} : Camera3D`, portType: 'Camera3D', color: '#22d3ee' },
+          { id: 'scene', label: 'cam : Scene3D', portType: 'Scene3D', color: '#06b6d4' }
+        ]
       };
     case 'light_3d':
       return {
@@ -1109,6 +1202,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
         inputs: [
           PARENT_IN,
           { id: 'scene', label: 'scene : Scene3D', portType: 'Scene3D', accepts: ['Scene3D'], color: '#06b6d4' },
+          { id: 'camera', label: 'camera : Camera3D', portType: 'Camera3D', accepts: ['Camera3D'], color: '#22d3ee' },
           {
             id: 'data',
             label: 'bind : Any',
