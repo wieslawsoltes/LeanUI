@@ -157,6 +157,11 @@ Use **`◫ Stages`** to audit every module grouped by architecture stage, and **
 
 ---
 
-## Next Steps
-- Explore every dockable panel in **[Every Studio Panel & Interactions Guide](./guide-studio-panels.md)**.
-- Follow a complete hands-on build in **[Tutorial 1: Server Load Monitor](./guide-build-first-app.md)** or **[Tutorial 2: Styled Task Tracker](./guide-build-task-app.md)**.
+## Dedicated Step-by-Step Tutorials for Every Stage Mode
+- **`◈ Graph`** → **[Tutorial 1: Server Load Monitor](./guide-build-first-app.md)** & **[Tutorial 2: Styled Task Tracker](./guide-build-task-app.md)**
+- **`⬡ Flow` (5 to 10,000+ Modules)** → **[Tutorial · `⬡ Flow` Mode Step-by-Step](./guide-flow-mode.md)**
+- **`✎ Scratchpad` (Multi-View Live Testing)** → **[Tutorial · `✎ Scratchpad` Testing Mode Step-by-Step](./guide-scratchpad-testing.md)**
+- **`⊞ Multi` (Side-by-Side Board)** → **[Tutorial · `⊞ Multi` Mode Step-by-Step](./guide-multi-view-mode.md)**
+- **`▶ Proto` & `⇄ Stages`** → **[Tutorial · `▶ Proto` & `⇄ Stages` Modes Step-by-Step](./guide-prototype-and-stages.md)**
+- **`❖ Explode` & `🧊 3D Orbit`** → **[Tutorial · `❖ Explode` & `🧊 3D Orbit` Modes Step-by-Step](./guide-explode-and-3d-orbit.md)**
+- **All 12 Dockable Panels** → **[Every Studio Panel & Interactions Guide](./guide-studio-panels.md)**

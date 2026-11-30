@@ -40,11 +40,16 @@ const DOC_SECTIONS = [
     title: 'Step-by-Step Guides',
     pages: [
       { file: 'guide-studio-panels.md', slug: 'guide-studio-panels', label: 'Every Studio Panel & Interactions (12)' },
-      { file: 'guide-studio-modes.md', slug: 'guide-studio-modes', label: 'All 8 Stage Modes — Step by Step' },
+      { file: 'guide-studio-modes.md', slug: 'guide-studio-modes', label: 'All 8 Stage Modes — Overview' },
+      { file: 'guide-flow-mode.md', slug: 'guide-flow-mode', label: 'Tutorial · Flow Mode (5–10k Views)' },
+      { file: 'guide-scratchpad-testing.md', slug: 'guide-scratchpad-testing', label: 'Tutorial · Scratchpad Testing' },
+      { file: 'guide-multi-view-mode.md', slug: 'guide-multi-view-mode', label: 'Tutorial · Multi-View Board' },
+      { file: 'guide-prototype-and-stages.md', slug: 'guide-prototype-and-stages', label: 'Tutorial · Prototype & Stages' },
+      { file: 'guide-explode-and-3d-orbit.md', slug: 'guide-explode-and-3d-orbit', label: 'Tutorial · Explode & 3D Orbit' },
       {
         file: '13-large-scale-architecture-and-scratchpad.md',
         slug: '13-large-scale-architecture-and-scratchpad',
-        label: '10k+ Scale & Scratchpad Lab'
+        label: '10k+ Scale & Scratchpad Ref'
       },
       { file: 'guide-build-first-app.md', slug: 'guide-build-first-app', label: 'Tutorial 1: Build Verified App (Granular)' },
       { file: 'guide-build-task-app.md', slug: 'guide-build-task-app', label: 'Tutorial 2: Styled Task Tracker (Granular)' },

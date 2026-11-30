@@ -11,6 +11,8 @@ import {
   computeNeighborhood,
   computeProjectClusterGraph,
   createModuleFromTemplate,
+  createScratchpadBoardFromTemplate,
+  createSolutionFromTemplate,
   escapeHtml,
   findModuleInSolution,
   getSolutionGraphIndex,
@@ -74,6 +76,8 @@ class AppFlowStageController {
   private firedLinkIds = new Set<string>();
   private pulsedModuleIds = new Set<string>();
   private journeyHops: SolutionSimulationHop[] = [];
+  private autoWalkTimer: number | null = null;
+  private autoWalking = false;
 
   private lastSolutionId = '';
   private cachedWorldKey = '';
@@ -232,6 +236,7 @@ class AppFlowStageController {
       this.journeyHops = [];
       this.firedLinkIds.clear();
       this.pulsedModuleIds.clear();
+      this.stopAutoWalk();
       this.cachedWorld = null;
       this.cachedAnalysis = null;
       this.minimapCacheKey = '';
@@ -973,6 +978,54 @@ class AppFlowStageController {
     }
   }
 
+  private stopAutoWalk(): void {
+    this.autoWalking = false;
+    if (this.autoWalkTimer !== null) {
+      window.clearInterval(this.autoWalkTimer);
+      this.autoWalkTimer = null;
+    }
+  }
+
+  private toggleAutoWalk(state: StudioState, callbacks: StudioCallbacks): void {
+    if (this.autoWalking) {
+      this.stopAutoWalk();
+      this.render(state, callbacks);
+      return;
+    }
+    this.simulateMode = true;
+    this.autoWalking = true;
+    if (!this.activeSimModuleId) {
+      this.activeSimModuleId = this.getAnalysis(state).entryModuleId || state.activeModuleId || null;
+    }
+    const stepOnce = () => {
+      const host = document.getElementById('appFlowStage');
+      if (!host || host.hidden || !this.lastState || !this.lastCallbacks) {
+        this.stopAutoWalk();
+        return;
+      }
+      const idx = getSolutionGraphIndex(this.lastState.solution);
+      const curId = this.activeSimModuleId || this.getAnalysis(this.lastState).entryModuleId || idx.allModules[0]?.module.id;
+      if (!curId) {
+        this.stopAutoWalk();
+        return;
+      }
+      const outs = (idx.outLinks.get(curId) ?? []).filter((w) => w.kind === 'navigate' || w.kind === 'event');
+      const nextLink = outs[0];
+      const summary = idx.getSummary(curId);
+      const actionToRun =
+        (nextLink && nextLink.fromPort && nextLink.fromPort !== 'output' ? nextLink.fromPort : null) ||
+        summary?.actionNames[0] ||
+        'output';
+      this.fireSimulatedAction(this.lastState, this.lastCallbacks, curId, actionToRun);
+      // If we reached a dead end, loop back to entry screen on next tick
+      if (!outs.length) {
+        this.activeSimModuleId = this.getAnalysis(this.lastState).entryModuleId || curId;
+      }
+    };
+    stepOnce();
+    this.autoWalkTimer = window.setInterval(stepOnce, 1200);
+  }
+
   private fireSimulatedAction(state: StudioState, callbacks: StudioCallbacks, modId: string, actionName: string): void {
     this.simulateMode = true;
     const result = simulateSolutionWorkflowStep(state.solution, state.moduleRuntimeStates, modId, actionName);
@@ -1369,6 +1422,8 @@ class AppFlowStageController {
         <div class="af-tb-group">
           <button type="button" class="btn btn-sm${this.focusHops > 0 ? ' btn-hero' : ''}" id="afFocusBtn" title="Cycle Neighborhood Focus (Off / 1-Hop / 2-Hop around selected node)">◎ Focus: ${this.focusHops === 0 ? 'Off' : `${this.focusHops}-Hop`}</button>
           <button type="button" class="btn btn-sm af-sim-btn${this.simulateMode ? ' active' : ''}" id="afSimToggleBtn" title="Toggle Live Cross-Module Workflow Simulation">▶ Simulate</button>
+          <button type="button" class="btn btn-sm${this.autoWalking ? ' btn-hero' : ''}" id="afAutoWalkBtn" title="Auto-Walk Connected Views &amp; ViewModels along Flow Wires">${this.autoWalking ? '⏸ Stop Walk' : '⏭ Auto-Walk'}</button>
+          <button type="button" class="btn btn-sm" id="afLoadSaasBtn" title="Load Connected Multi-View SaaS Showcase (18 Views &amp; VMs, 27 Wires)">⬡ 18-View SaaS</button>
           <button type="button" class="btn btn-sm" id="afExplodeFlowBtn" title="Open CAD Exploded View of Active Slice">❖ Explode</button>
           <button type="button" class="btn btn-sm" id="afOrbit3dBtn" title="Open 3D Isometric Orbit Timeline View">🧊 3D</button>
           <span class="af-tb-sep"></span>
@@ -1554,10 +1609,11 @@ class AppFlowStageController {
             </div>
 
             <div class="af-insp-card">
-              <div class="af-insp-label">1-Click Connected Scaffolding</div>
+              <div class="af-insp-label">1-Click Connected Scaffolding &amp; Testing</div>
               <div style="display:flex;gap:5px;flex-wrap:wrap">
                 <button type="button" class="btn btn-sm" id="afSpawnViewBtn">+ Connect New View →</button>
                 <button type="button" class="btn btn-sm" id="afAttachVmBtn">+ Attach ViewModel ←</button>
+                <button type="button" class="btn btn-sm btn-hero" id="afTestClusterScratchpadBtn" title="Build a live Scratchpad test board with this module + its connected Flow neighbors">✎ Test Cluster in Scratchpad</button>
               </div>
             </div>
 
@@ -1929,10 +1985,23 @@ class AppFlowStageController {
 
     host.querySelector('#afSimToggleBtn')?.addEventListener('click', () => {
       this.simulateMode = !this.simulateMode;
+      if (!this.simulateMode) this.stopAutoWalk();
       if (this.simulateMode && !this.activeSimModuleId) {
         this.activeSimModuleId = state.solution.entryModuleId || state.activeModuleId || null;
       }
       this.render(state, callbacks);
+    });
+
+    host.querySelector('#afAutoWalkBtn')?.addEventListener('click', () => {
+      this.toggleAutoWalk(state, callbacks);
+    });
+
+    host.querySelector('#afLoadSaasBtn')?.addEventListener('click', () => {
+      this.stopAutoWalk();
+      const saas = createSolutionFromTemplate('enterprise_connected_app', 'Connected Multi-View SaaS Showcase');
+      callbacks.loadSolution(saas);
+      callbacks.setCenterStageMode('appflow');
+      showToast('Loaded Connected Multi-View SaaS Showcase (18 Views & VMs · 27 Flow wires)');
     });
 
     host.querySelector('#afResetSimBtn')?.addEventListener('click', () => {
@@ -2203,6 +2272,16 @@ class AppFlowStageController {
     });
     host.querySelector('#afAttachVmBtn')?.addEventListener('click', () => {
       if (this.selectedModuleId) this.spawnConnectedModule(state, callbacks, this.selectedModuleId, 'viewmodel');
+    });
+    host.querySelector('#afTestClusterScratchpadBtn')?.addEventListener('click', () => {
+      if (!this.selectedModuleId) return;
+      const board = createScratchpadBoardFromTemplate(state.solution, 'connected_flow_harness', this.selectedModuleId);
+      if (!state.solution.scratchpads) state.solution.scratchpads = [];
+      state.solution.scratchpads.push(board);
+      state.activeScratchpadBoardId = board.id;
+      saveSolutionToBrowser(state.solution);
+      callbacks.setCenterStageMode('scratchpad');
+      showToast(`Created Scratchpad Test Harness '${board.name}' (${board.cards.length} connected views)`);
     });
 
     // Connection Inspector field editors

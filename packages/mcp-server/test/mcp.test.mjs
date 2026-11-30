@@ -380,7 +380,7 @@ test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Di
     method: 'tools/call',
     params: { name: 'scaffold_solution', arguments: { action: 'list_templates' } }
   });
-  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 8);
+  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 9);
   assert.equal(tplList.result.structuredContent.projectTemplates.length, 6);
   assert.equal(tplList.result.structuredContent.moduleTemplates.length, 14);
 
@@ -862,7 +862,32 @@ test('MCP 10k-scale inspect_folder_clusters & manage_scratchpad tools', async ()
     method: 'tools/call',
     params: { name: 'manage_scratchpad', arguments: { action: 'list' } }
   });
-  assert.equal(listRes.result.structuredContent.count, 3);
+  assert.equal(listRes.result.structuredContent.count, 5);
+
+  const tplRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 5021,
+    method: 'tools/call',
+    params: { name: 'manage_scratchpad', arguments: { action: 'list_templates' } }
+  });
+  assert.equal(tplRes.result.structuredContent.count, 6);
+
+  const runRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 5022,
+    method: 'tools/call',
+    params: { name: 'manage_scratchpad', arguments: { action: 'run_tests', boardId: 'sp_board_fuzz_stress' } }
+  });
+  assert.ok(runRes.result.structuredContent.totalCases >= 5);
+  assert.equal(runRes.result.structuredContent.failedCases, 0);
+
+  const fromTplRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 5023,
+    method: 'tools/call',
+    params: { name: 'manage_scratchpad', arguments: { action: 'create_from_template', templateId: 'responsive_trio' } }
+  });
+  assert.equal(fromTplRes.result.structuredContent.created, true);
 
   const evalRes = await mcp.handleRequest({
     jsonrpc: '2.0',

@@ -1101,8 +1101,8 @@ test('Phase 3: diffSpecGraphs detects added, modified, removed nodes, edges & pr
   assert.equal(d.statusByNodeId[inv.id], 'modified');
 });
 
-test('Solution templates (8), Project templates (6), Item templates (14), nested folders & lossless save/load round-trip', () => {
-  assert.equal(SOLUTION_TEMPLATES.length, 8);
+test('Solution templates (9), Project templates (6), Item templates (14), nested folders & lossless save/load round-trip', () => {
+  assert.equal(SOLUTION_TEMPLATES.length, 9);
   assert.equal(PROJECT_TEMPLATES.length, 6);
   assert.equal(MODULE_TEMPLATES.length, 14);
 

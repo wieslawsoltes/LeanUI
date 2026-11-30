@@ -16,6 +16,7 @@ import {
   generateLargeScaleSolution,
   normalizeFolderPath
 } from './index.js';
+import { createScratchpadBoardFromTemplate } from './scratchpad.js';
 
 /* =========================================================================
  * 14 VERIFIED ITEM / MODULE TEMPLATES (Covering ALL Supported LeanUI Types)
@@ -720,9 +721,9 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
     id: 'blank',
     name: 'Blank Verified Solution',
     category: 'Starter',
-    badge: '1 Project',
-    description: 'Clean minimal solution with organized Views/, ViewModels/, Templates/, and Proofs/ folders and a starter HomeView.',
-    projectsSummary: ['App (Views, ViewModels, Templates, Proofs)'],
+    badge: '1 Project · Scratchpad Ready',
+    description: 'Clean minimal solution with organized Views/, ViewModels/, Templates/, and Proofs/ folders, starter HomeView, and a pre-wired Responsive Scratchpad board.',
+    projectsSummary: ['App (Views, ViewModels, Templates, Proofs)', 'Starter Responsive Trio Scratchpad Board'],
     create: (name, description) => {
       const sln = createBlankSolutionShell(name, description || 'Minimal formally verified LeanUI solution');
       const app = addProjectShell(sln, 'App', {
@@ -732,7 +733,20 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
         folders: ['Views', 'ViewModels', 'Templates', 'Proofs']
       });
       const home = createModuleFromTemplate(sln, app.id, 'blank_screen', 'HomeView', 'Views');
+      const vm = createModuleFromTemplate(sln, app.id, 'state_store_vm', 'HomeStoreVM', 'ViewModels');
+      if (vm && home) {
+        addWorkflowLink(sln, {
+          fromModuleId: vm.id,
+          fromPort: 'hasFunds',
+          toModuleId: home.id,
+          toPort: 'import_in',
+          kind: 'dependency',
+          label: 'HomeStoreVM → HomeView'
+        });
+      }
       sln.activeModuleId = home?.id ?? '';
+      sln.entryModuleId = home?.id ?? '';
+      sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'responsive_trio', home?.id, 'HomeView Responsive Trio')];
       return sln;
     }
   },
@@ -740,12 +754,17 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
     id: 'mvvm_app',
     name: 'MVVM Multi-Layer Application',
     category: 'Architecture',
-    badge: '3 Projects',
-    description: 'Clean 3-tier architecture separating Core ViewModels/Proofs, ControlTemplates UI Kit, and Screen Views with wired navigation.',
-    projectsSummary: ['AppCore (ViewModels + Proofs)', 'AppUIKit (ControlTemplates + Design)', 'AppScreens (Dashboard + Forms)'],
+    badge: '3 Projects · 10 Views/VMs',
+    description: 'Clean 3-tier architecture separating Core ViewModels/FSMs, ControlTemplates UI Kit, and 4 interconnected Screen Views with 10 typed Flow wires & 2 Scratchpad test suites.',
+    projectsSummary: [
+      'AppCore (CoreStore, AuthSessionVM, OrderWorkflow)',
+      'AppUIKit (Templates, ActionButton, ScoreWidget)',
+      'AppScreens (OverviewDashboard, SettingsForm, InventoryConsole, TaskQueueView)'
+    ],
     create: (name, description) => {
       const sln = createBlankSolutionShell(name, description || 'Multi-layer MVVM formally verified application');
       const core = createProjectFromTemplate(sln, 'viewmodel_lib', 'AppCore', { namespace: 'Core', color: '#8b5cf6' });
+      const authVm = createModuleFromTemplate(sln, core.id, 'state_store_vm', 'AuthSessionVM', 'Stores');
       const uikit = createProjectFromTemplate(sln, 'control_templates_lib', 'AppUIKit', {
         namespace: 'UIKit',
         color: '#d946ef',
@@ -755,22 +774,60 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
         namespace: 'Screens',
         color: '#3b82f6',
         description: 'Application screens and interactive flows',
-        folders: ['Views/Dashboards', 'Views/Forms'],
+        folders: ['Views/Dashboards', 'Views/Forms', 'Views/Operations'],
         references: [core.id, uikit.id]
       });
       const dash = createModuleFromTemplate(sln, screens.id, 'dashboard_screen', 'OverviewDashboard', 'Views/Dashboards');
       const form = createModuleFromTemplate(sln, screens.id, 'crud_form_screen', 'SettingsForm', 'Views/Forms');
+      const inv = createModuleFromTemplate(sln, screens.id, 'master_detail_screen', 'InventoryConsole', 'Views/Operations');
+      const tasks = createModuleFromTemplate(sln, screens.id, 'collection_vm', 'TaskQueueView', 'Views/Operations');
+
+      const coreStore = core.modules[0];
+      const coreFlow = core.modules[1];
+      const uiTpl = uikit.modules[0];
+      const uiBtn = uikit.modules[1];
+      const uiWidget = uikit.modules[2];
+
       if (dash && form) {
-        addWorkflowLink(sln, {
-          fromModuleId: dash.id,
-          fromPort: 'AddLoad',
-          toModuleId: form.id,
-          toPort: 'Submit',
-          kind: 'navigate',
-          label: 'Configure Limits →'
-        });
+        addWorkflowLink(sln, { fromModuleId: dash.id, fromPort: 'AddLoad', toModuleId: form.id, toPort: 'Submit', kind: 'navigate', label: 'Configure Limits →', transition: 'slide' });
       }
-      sln.activeModuleId = dash?.id ?? core.modules[0]?.id ?? '';
+      if (coreStore && dash) {
+        addWorkflowLink(sln, { fromModuleId: coreStore.id, fromPort: 'hasFunds', toModuleId: dash.id, toPort: 'import_in', kind: 'dependency', label: 'CoreStore → Dashboard' });
+      }
+      if (authVm && dash) {
+        addWorkflowLink(sln, { fromModuleId: authVm.id, fromPort: 'hasFunds', toModuleId: dash.id, toPort: 'import_in', kind: 'dependency', label: 'AuthSession → Dashboard' });
+      }
+      if (authVm && form) {
+        addWorkflowLink(sln, { fromModuleId: authVm.id, fromPort: 'balance', toModuleId: form.id, toPort: 'import_in', kind: 'dependency', label: 'AuthSession → Settings' });
+      }
+      if (uiTpl && dash) {
+        addWorkflowLink(sln, { fromModuleId: uiTpl.id, fromPort: 'output', toModuleId: dash.id, toPort: 'import_in', kind: 'dependency', label: 'Templates → Dashboard' });
+      }
+      if (uiBtn && form) {
+        addWorkflowLink(sln, { fromModuleId: uiBtn.id, fromPort: 'output', toModuleId: form.id, toPort: 'import_in', kind: 'dependency', label: 'ActionButton → Form' });
+      }
+      if (uiWidget && inv) {
+        addWorkflowLink(sln, { fromModuleId: uiWidget.id, fromPort: 'score', toModuleId: inv.id, toPort: 'import_in', kind: 'dependency', label: 'ScoreWidget → Inventory' });
+      }
+      if (dash && inv) {
+        addWorkflowLink(sln, { fromModuleId: dash.id, fromPort: 'CoolDown', toModuleId: inv.id, toPort: 'input', kind: 'navigate', label: 'Inspect Inventory →', transition: 'fade' });
+      }
+      if (form && tasks) {
+        addWorkflowLink(sln, { fromModuleId: form.id, fromPort: 'Submit', toModuleId: tasks.id, toPort: 'AddTask', kind: 'event', label: 'Settings Saved → Queue Task' });
+      }
+      if (inv && coreFlow) {
+        addWorkflowLink(sln, { fromModuleId: inv.id, fromPort: 'RestockSample', toModuleId: coreFlow.id, toPort: 'input', kind: 'navigate', label: 'Restock → Order FSM', transition: 'slide' });
+      }
+      if (coreFlow && tasks) {
+        addWorkflowLink(sln, { fromModuleId: coreFlow.id, fromPort: 'output', toModuleId: tasks.id, toPort: 'AddTask', kind: 'event', label: 'Order FSM → Fulfill Task' });
+      }
+
+      sln.activeModuleId = dash?.id ?? coreStore?.id ?? '';
+      sln.entryModuleId = dash?.id ?? '';
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', dash?.id, 'MVVM Connected Flow Harness'),
+        createScratchpadBoardFromTemplate(sln, 'form_validation_matrix', form?.id, 'SettingsForm Validation Matrix')
+      ];
       return sln;
     }
   },
@@ -778,9 +835,13 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
     id: 'design_system',
     name: 'Verified Design System & Templates',
     category: 'Design System',
-    badge: '2 Projects',
-    description: 'Focused on WCAG AA/AAA Style Tokens, Light/Dark ICU Resource Dictionaries, and multi-root verified ControlTemplates.',
-    projectsSummary: ['DesignTokens (WCAG Styles + i18n)', 'ControlKit (Multi-Root Templates + Buttons)'],
+    badge: '3 Projects · 6 Views/Templates',
+    description: 'WCAG AA/AAA Style Tokens, Light/Dark ICU Resource Dictionaries, multi-root ControlTemplates, and live showcase screens wired in Flow & Scratchpad.',
+    projectsSummary: [
+      'DesignTokens (WCAG Styles + i18n)',
+      'ControlKit (Multi-Root Templates + Buttons + Widgets)',
+      'DesignShowcase (Live Dashboard + Form Preview Screens)'
+    ],
     create: (name, description) => {
       const sln = createBlankSolutionShell(name, description || 'WCAG-verified Design System & Control Templates Suite');
       const tokens = createProjectFromTemplate(sln, 'design_system_lib', 'DesignTokens', { namespace: 'Tokens', color: '#e11d48' });
@@ -789,7 +850,38 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
         color: '#d946ef',
         references: [tokens.id]
       });
-      sln.activeModuleId = kit.modules[0]?.id ?? tokens.modules[0]?.id ?? '';
+      const showcase = addProjectShell(sln, 'DesignShowcase', {
+        namespace: 'Showcase',
+        color: '#3b82f6',
+        description: 'Live interactive showcase views consuming DesignTokens & ControlKit',
+        folders: ['Screens'],
+        references: [tokens.id, kit.id]
+      });
+      const dash = createModuleFromTemplate(sln, showcase.id, 'dashboard_screen', 'TokensGalleryDashboard', 'Screens');
+      const form = createModuleFromTemplate(sln, showcase.id, 'crud_form_screen', 'AccessibleFormShowcase', 'Screens');
+
+      const tokMod = tokens.modules[0];
+      if (tokMod) {
+        for (const km of kit.modules) {
+          addWorkflowLink(sln, { fromModuleId: tokMod.id, fromPort: 'output', toModuleId: km.id, toPort: 'import_in', kind: 'dependency', label: `WCAG Tokens → ${km.name}` });
+        }
+      }
+      if (kit.modules[0] && dash) {
+        addWorkflowLink(sln, { fromModuleId: kit.modules[0].id, fromPort: 'output', toModuleId: dash.id, toPort: 'import_in', kind: 'dependency', label: 'Templates → Gallery' });
+      }
+      if (kit.modules[1] && form) {
+        addWorkflowLink(sln, { fromModuleId: kit.modules[1].id, fromPort: 'output', toModuleId: form.id, toPort: 'import_in', kind: 'dependency', label: 'ActionButton → Form' });
+      }
+      if (dash && form) {
+        addWorkflowLink(sln, { fromModuleId: dash.id, fromPort: 'AddLoad', toModuleId: form.id, toPort: 'input', kind: 'navigate', label: 'Inspect Form Controls →', transition: 'fade' });
+      }
+
+      sln.activeModuleId = kit.modules[0]?.id ?? tokMod?.id ?? '';
+      sln.entryModuleId = dash?.id ?? kit.modules[0]?.id ?? '';
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'responsive_trio', dash?.id, 'Design System Responsive Trio'),
+        createScratchpadBoardFromTemplate(sln, 'ab_comparison', kit.modules[2]?.id ?? dash?.id, 'ScoreWidget A/B State Comparison')
+      ];
       return sln;
     }
   },
@@ -797,9 +889,12 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
     id: 'lean_proof_lab',
     name: 'Lean 4 Formal Verification Lab',
     category: 'Formal Proofs',
-    badge: '2 Projects',
-    description: 'Author inductive types, pure Lean defs, tactic proofs, Hoare triples, multi-rule Validators, and verified State Machines.',
-    projectsSummary: ['FormalSpecs (Lean Types, Defs, Theorems, Hoare)', 'VerifiedEngines (FSM + Validator Workflows)'],
+    badge: '2 Projects · 6 Proved Modules',
+    description: 'Author inductive types, pure Lean defs, tactic proofs, Hoare triples, multi-rule Validators, and verified State Machines wired to live verification dashboards.',
+    projectsSummary: [
+      'FormalSpecs (Lean Types, Defs, Theorems, Hoare Rules)',
+      'VerifiedEngines (DomainStore, OrderWorkflow FSM, ProofMonitorDashboard, SafetyProbeView)'
+    ],
     create: (name, description) => {
       const sln = createBlankSolutionShell(name, description || 'Formal Verification & Lean 4 Proof Workbench');
       const specs = createProjectFromTemplate(sln, 'proofs_lib', 'FormalSpecs', { namespace: 'Specs', color: '#10b981' });
@@ -808,7 +903,36 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
         color: '#f59e0b',
         references: [specs.id]
       });
-      sln.activeModuleId = specs.modules[0]?.id ?? engines.modules[0]?.id ?? '';
+      const monitor = createModuleFromTemplate(sln, engines.id, 'dashboard_screen', 'ProofMonitorDashboard', 'Views');
+      const probe = createModuleFromTemplate(sln, engines.id, 'blank_screen', 'SafetyProbeView', 'Views');
+
+      const thms = specs.modules[0];
+      const hoare = specs.modules[1];
+      const store = engines.modules[0];
+      const fsm = engines.modules[1];
+
+      if (thms && fsm) {
+        addWorkflowLink(sln, { fromModuleId: thms.id, fromPort: 'output', toModuleId: fsm.id, toPort: 'import_in', kind: 'dependency', label: 'Lean Theorems → FSM' });
+      }
+      if (hoare && store) {
+        addWorkflowLink(sln, { fromModuleId: hoare.id, fromPort: 'level', toModuleId: store.id, toPort: 'import_in', kind: 'dependency', label: 'Hoare Safety → Store' });
+      }
+      if (store && monitor) {
+        addWorkflowLink(sln, { fromModuleId: store.id, fromPort: 'balance', toModuleId: monitor.id, toPort: 'import_in', kind: 'state_sync', label: 'Store Balance → Monitor' });
+      }
+      if (monitor && fsm) {
+        addWorkflowLink(sln, { fromModuleId: monitor.id, fromPort: 'AddLoad', toModuleId: fsm.id, toPort: 'input', kind: 'navigate', label: 'Verify Order Workflow →', transition: 'slide' });
+      }
+      if (monitor && probe) {
+        addWorkflowLink(sln, { fromModuleId: monitor.id, fromPort: 'CoolDown', toModuleId: probe.id, toPort: 'input', kind: 'navigate', label: 'Open Safety Probe →', transition: 'fade' });
+      }
+
+      sln.activeModuleId = thms?.id ?? store?.id ?? '';
+      sln.entryModuleId = monitor?.id ?? thms?.id ?? '';
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'boundary_stress', hoare?.id ?? probe?.id, 'Hoare & Invariant Boundary Stress Lab'),
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', monitor?.id, 'Verified Proof Flow Harness')
+      ];
       return sln;
     }
   },
@@ -816,9 +940,12 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
     id: 'data_workbench',
     name: 'Data-Driven App Suite',
     category: 'Data & Cloud',
-    badge: '2 Projects',
-    description: 'Relational MS Access / SQL tables with Foreign Keys & JOIN queries, live REST feeds, and KPI Dashboards.',
-    projectsSummary: ['DataConnectors (Orders DB + Live Feed)', 'Dashboards (KPI Views + Tables)'],
+    badge: '2 Projects · 7 Data Views',
+    description: 'Relational MS Access / SQL tables with Foreign Keys & JOIN queries, live REST feeds, and interconnected KPI & Operations Dashboards with live test suites.',
+    projectsSummary: [
+      'DataConnectors (Orders DB + Live Feed)',
+      'Dashboards (ExecutiveKPIs, OrdersExplorer, FeedMonitor, Home, StoreVM)'
+    ],
     create: (name, description) => {
       const sln = createBlankSolutionShell(name, description || 'Data Connectors, Relational Queries & Dashboard Suite');
       const data = createProjectFromTemplate(sln, 'data_layer_lib', 'DataConnectors', { namespace: 'Data', color: '#f97316' });
@@ -828,7 +955,181 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
         references: [data.id]
       });
       const dash = createModuleFromTemplate(sln, ui.id, 'dashboard_screen', 'ExecutiveKPIs', 'Views/Dashboards');
-      sln.activeModuleId = data.modules[0]?.id ?? dash?.id ?? '';
+      const ordersView = createModuleFromTemplate(sln, ui.id, 'master_detail_screen', 'OrdersExplorer', 'Views/Dashboards');
+      const alertForm = createModuleFromTemplate(sln, ui.id, 'crud_form_screen', 'AlertThresholdForm', 'Views/Forms');
+
+      const ordersDb = data.modules[0];
+      const liveFeed = data.modules[1];
+      const homeView = ui.modules[0];
+      const storeVm = ui.modules[1];
+
+      if (ordersDb && ordersView) {
+        addWorkflowLink(sln, { fromModuleId: ordersDb.id, fromPort: 'output', toModuleId: ordersView.id, toPort: 'import_in', kind: 'dependency', label: 'SQL JOIN → OrdersExplorer' });
+      }
+      if (liveFeed && dash) {
+        addWorkflowLink(sln, { fromModuleId: liveFeed.id, fromPort: 'output', toModuleId: dash.id, toPort: 'import_in', kind: 'dependency', label: 'REST Feed → ExecutiveKPIs' });
+      }
+      if (storeVm && dash) {
+        addWorkflowLink(sln, { fromModuleId: storeVm.id, fromPort: 'hasFunds', toModuleId: dash.id, toPort: 'import_in', kind: 'dependency', label: 'DashboardsStore → KPIs' });
+      }
+      if (dash && ordersView) {
+        addWorkflowLink(sln, { fromModuleId: dash.id, fromPort: 'AddLoad', toModuleId: ordersView.id, toPort: 'input', kind: 'navigate', label: 'Drill into Orders →', transition: 'slide' });
+      }
+      if (dash && alertForm) {
+        addWorkflowLink(sln, { fromModuleId: dash.id, fromPort: 'CoolDown', toModuleId: alertForm.id, toPort: 'input', kind: 'navigate', label: 'Configure Alerts →', transition: 'modal' });
+      }
+      if (homeView && dash) {
+        addWorkflowLink(sln, { fromModuleId: homeView.id, fromPort: 'Increment', toModuleId: dash.id, toPort: 'input', kind: 'navigate', label: 'Open Executive KPIs →', transition: 'fade' });
+      }
+
+      sln.activeModuleId = dash?.id ?? ordersDb?.id ?? '';
+      sln.entryModuleId = homeView?.id ?? dash?.id ?? '';
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', dash?.id, 'Data & KPI Connected Harness'),
+        createScratchpadBoardFromTemplate(sln, 'boundary_stress', dash?.id, 'CPU Load Boundary Stress Test')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'enterprise_connected_app',
+    name: 'Connected Multi-View SaaS Showcase (18 Views & VMs)',
+    category: 'Architecture',
+    badge: '4 Projects · 18 Views/VMs · 25+ Wires',
+    description:
+      'Flagship showcase demonstrating how 18 Views, Shared ViewModels, Design Templates, Workflows & Data Stores cleanly connect across 4 architectural layers in Flow, Multi-View, Prototype & Scratchpad.',
+    projectsSummary: [
+      'SharedViewModels (AuthSessionVM, BillingLedgerVM, TenantQuotaVM, TaskBacklogVM)',
+      'DesignSystemKit (BrandTokens, VerifiedCards, ActionButton, KpiScoreWidget)',
+      'DomainWorkflows (OrderPipelineFSM, PricingProofs, OrdersSQL, LiveTelemetryFeed)',
+      'ApplicationViews (LaunchpadHome, OperationsDashboard, CheckoutCart, CustomerOnboarding, InventoryOps, AdminSettings)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(
+        name || 'Connected Multi-View SaaS Showcase',
+        description || '18 deeply connected Views & ViewModels across 4 clean architectural tiers with 25+ Flow wires and 3 Scratchpad Testing Suites.'
+      );
+
+      // Layer 1: Shared ViewModels (4)
+      const pVm = addProjectShell(sln, 'SharedViewModels', {
+        namespace: 'VM',
+        color: '#8b5cf6',
+        description: '4 shared domain ViewModel stores driving multiple views simultaneously',
+        folders: ['Identity', 'Commerce', 'Operations']
+      });
+      const vmAuth = createModuleFromTemplate(sln, pVm.id, 'state_store_vm', 'AuthSessionVM', 'Identity')!;
+      const vmBilling = createModuleFromTemplate(sln, pVm.id, 'state_store_vm', 'BillingLedgerVM', 'Commerce')!;
+      const vmQuota = createModuleFromTemplate(sln, pVm.id, 'state_store_vm', 'TenantQuotaVM', 'Operations')!;
+      const vmBacklog = createModuleFromTemplate(sln, pVm.id, 'collection_vm', 'TaskBacklogVM', 'Operations')!;
+
+      // Layer 2: Design System & Control Templates (4)
+      const pUi = addProjectShell(sln, 'DesignSystemKit', {
+        namespace: 'UIKit',
+        color: '#d946ef',
+        description: 'WCAG AA/AAA style tokens, multi-root templates, and reusable widgets',
+        folders: ['Tokens', 'Templates', 'Components'],
+        references: [pVm.id]
+      });
+      const uiTokens = createModuleFromTemplate(sln, pUi.id, 'style_resource_system', 'BrandTokens', 'Tokens')!;
+      const uiCards = createModuleFromTemplate(sln, pUi.id, 'verified_control_template', 'VerifiedCards', 'Templates')!;
+      const uiBtn = createModuleFromTemplate(sln, pUi.id, 'interactive_button_template', 'ActionButton', 'Templates')!;
+      const uiScore = createModuleFromTemplate(sln, pUi.id, 'reusable_widget', 'KpiScoreWidget', 'Components')!;
+
+      // Layer 3: Domain Workflows, Data & Proofs (4)
+      const pDom = addProjectShell(sln, 'DomainWorkflows', {
+        namespace: 'Domain',
+        color: '#10b981',
+        description: 'Formal Lean 4 proofs, Order FSM validator, SQL JOIN DB & live REST feed',
+        folders: ['Proofs', 'Workflows', 'Data'],
+        references: [pVm.id]
+      });
+      const domProofs = createModuleFromTemplate(sln, pDom.id, 'hoare_rules_module', 'PricingSafetyProofs', 'Proofs')!;
+      const domFsm = createModuleFromTemplate(sln, pDom.id, 'fsm_validator_workflow', 'OrderPipelineFSM', 'Workflows')!;
+      const domSql = createModuleFromTemplate(sln, pDom.id, 'relational_data_module', 'OrdersSQL', 'Data')!;
+      const domFeed = createModuleFromGraph(sln, pDom.id, 'LiveTelemetryFeed', 'data', 'Data', clonePreset('hacker_news'), {
+        description: 'Live REST telemetry feed',
+        tags: ['data', 'rest']
+      })!;
+
+      // Layer 4: Application Interactive Screens (6)
+      const pApp = addProjectShell(sln, 'ApplicationViews', {
+        namespace: 'App',
+        color: '#06b6d4',
+        description: '6 user-facing interactive views wired end-to-end across the SaaS journey',
+        folders: ['Home', 'Dashboards', 'Commerce', 'Admin'],
+        references: [pVm.id, pUi.id, pDom.id]
+      });
+      const vHome = createModuleFromTemplate(sln, pApp.id, 'blank_screen', 'LaunchpadHome', 'Home')!;
+      const vOps = createModuleFromTemplate(sln, pApp.id, 'dashboard_screen', 'OperationsDashboard', 'Dashboards')!;
+      const vCart = createModuleFromGraph(sln, pApp.id, 'CheckoutCart', 'screen', 'Commerce', clonePreset('cart'), {
+        description: 'Verified reactive checkout cart',
+        tags: ['commerce', 'screen']
+      })!;
+      const vOnboard = createModuleFromTemplate(sln, pApp.id, 'crud_form_screen', 'CustomerOnboarding', 'Commerce')!;
+      const vInv = createModuleFromTemplate(sln, pApp.id, 'master_detail_screen', 'InventoryOps', 'Dashboards')!;
+      const vAdmin = createModuleFromTemplate(sln, pApp.id, 'dashboard_screen', 'AdminSettings', 'Admin')!;
+
+      // Wire 26 typed Flow connections across all 4 tiers (0 broken ports!)
+      const link = (
+        from: LeanUIModule,
+        fromPort: string,
+        to: LeanUIModule,
+        toPort: string,
+        kind: 'navigate' | 'event' | 'state_sync' | 'dependency',
+        label: string,
+        transition?: 'none' | 'fade' | 'slide' | 'modal'
+      ) => {
+        addWorkflowLink(sln, {
+          fromModuleId: from.id,
+          fromPort,
+          toModuleId: to.id,
+          toPort,
+          kind,
+          label,
+          ...(transition ? { transition } : {})
+        });
+      };
+
+      // Shared ViewModel dependencies & state syncs
+      link(vmAuth, 'hasFunds', vHome, 'import_in', 'dependency', 'Auth Session → Home');
+      link(vmAuth, 'hasFunds', vOps, 'import_in', 'dependency', 'Auth Session → Ops');
+      link(vmAuth, 'hasFunds', vAdmin, 'import_in', 'dependency', 'Auth Session → Admin');
+      link(vmBilling, 'balance', vCart, 'import_in', 'dependency', 'Billing Ledger → Checkout');
+      link(vmBilling, 'Deposit', vmQuota, 'Deposit', 'event', 'Payment → Credit Tenant Quota');
+      link(vmQuota, 'balance', vOps, 'import_in', 'state_sync', 'Tenant Quota → Ops Telemetry');
+      link(vmBacklog, 'output', vInv, 'import_in', 'dependency', 'Task Backlog → Inventory Ops');
+
+      // Design System & Proof dependencies
+      link(uiTokens, 'output', uiCards, 'import_in', 'dependency', 'Brand Tokens → Cards');
+      link(uiTokens, 'output', uiBtn, 'import_in', 'dependency', 'Brand Tokens → Buttons');
+      link(uiCards, 'output', vOps, 'import_in', 'dependency', 'Verified Cards → Ops');
+      link(uiBtn, 'output', vOnboard, 'import_in', 'dependency', 'Action Button → Onboarding');
+      link(uiScore, 'score', vAdmin, 'import_in', 'dependency', 'KPI Widget → Admin');
+      link(domProofs, 'level', domFsm, 'import_in', 'dependency', 'Hoare Proofs → Order FSM');
+      link(domSql, 'output', vInv, 'import_in', 'dependency', 'Orders SQL JOIN → Inventory');
+      link(domFeed, 'output', vOps, 'import_in', 'dependency', 'REST Telemetry → Ops');
+
+      // Full multi-screen navigation & event user journeys
+      link(vHome, 'Increment', vOps, 'input', 'navigate', 'Launch Operations →', 'slide');
+      link(vHome, 'output', vCart, 'input', 'navigate', 'Open Checkout Cart →', 'fade');
+      link(vHome, 'output', vAdmin, 'input', 'navigate', 'Open Admin Console →', 'fade');
+      link(vOps, 'AddLoad', vInv, 'input', 'navigate', 'Inspect Warehouse →', 'slide');
+      link(vOps, 'CoolDown', vAdmin, 'input', 'navigate', 'Tune Tenant Quotas →', 'modal');
+      link(vCart, 'AddOne', vOnboard, 'input', 'navigate', 'Proceed to Onboarding →', 'slide');
+      link(vCart, 'output', domFsm, 'input', 'navigate', 'Submit to Order FSM →', 'slide');
+      link(vOnboard, 'Submit', vmAuth, 'Deposit', 'event', 'Registered → Grant Credits');
+      link(vOnboard, 'Submit', vOps, 'input', 'navigate', 'Enter Operations →', 'fade');
+      link(vInv, 'RestockSample', vmBacklog, 'AddTask', 'event', 'Low Stock → Create Backlog Task');
+      link(domFsm, 'output', vInv, 'RestockSample', 'event', 'Order Shipped → Update Stock');
+      link(vAdmin, 'AddLoad', vmQuota, 'Deposit', 'event', 'Raise Quota Limit');
+
+      sln.activeModuleId = vHome.id;
+      sln.entryModuleId = vHome.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', vHome.id, 'SaaS Journey Connected Harness'),
+        createScratchpadBoardFromTemplate(sln, 'responsive_trio', vOps.id, 'OperationsDashboard Responsive Trio'),
+        createScratchpadBoardFromTemplate(sln, 'transform_pipeline', vHome.id, 'Home → Ops Derived Transform Suite')
+      ];
       return sln;
     }
   },
@@ -875,13 +1176,15 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
     id: 'scratchpad_showcase',
     name: 'Scratchpad Multi-View & Test-Data Lab',
     category: 'Scratchpad',
-    badge: '3 Pre-Wired Boards',
+    badge: '5 Pre-Wired Test Boards',
     description:
-      'Interactive multi-view design & testing lab with 3 pre-wired Scratchpad boards: Responsive & Boundary Matrix, Cross-View Master-Detail Pipeline, and Form Stress Validation.',
+      'Interactive multi-view design & testing lab with 5 pre-wired Scratchpad boards + live Assertions: Responsive Matrix, Cross-View Pipeline, Form Stress Lab, Boundary Fuzz Lab, and Design System Matrix.',
     projectsSummary: [
-      'Board 1: Responsive & Boundary Matrix (Mobile/Tablet/Desktop + Sweep Generator)',
-      'Board 2: Cross-View Master-Detail Pipeline (Fixture → Counter → Cart → Inventory)',
-      'Board 3: Form Validation & Logic Lab (Multi-Scenario Matrix → Dual Form Previews)'
+      'Board 1: Responsive & Boundary Matrix (Mobile/Tablet/Desktop + Sweep Generator + Assertions)',
+      'Board 2: Cross-View Master-Detail Pipeline (Fixture → SessionStore → TaskManager & Inventory)',
+      'Board 3: Form Validation & Stress Lab (Multi-Scenario Matrix → Dual Form Previews)',
+      'Board 4: Boundary Fuzz & Negative Invariant Lab (Safe Clamped vs Breach Probe)',
+      'Board 5: Design System & Control Templates Matrix (WCAG Tokens + Templates)'
     ],
     create: (name, description) => {
       const sln = createDefaultSolution();
@@ -1009,6 +1312,10 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
               label: 'Counter → Cart qty',
               enabled: true
             }
+          ],
+          assertions: [
+            { id: 'sp_rm_ast_1', name: 'Desktop 2× clamped counter stays ≤ 10', cardId: 'sp_rm_counter_desk', kind: 'invariant_holds', enabled: true },
+            { id: 'sp_rm_ast_2', name: 'Cart qty mirrors counter ≥ 0', cardId: 'sp_rm_cart_desk', kind: 'expr', expr: 'qty >= 0', enabled: true }
           ]
         },
         {
@@ -1071,6 +1378,10 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
               label: 'Inject Operator',
               enabled: true
             }
+          ],
+          assertions: [
+            { id: 'sp_pl_ast_1', name: 'SessionStore has active quota > 0', cardId: 'sp_pl_session', kind: 'expr', expr: 'apiQuota > 0', enabled: true },
+            { id: 'sp_pl_ast_2', name: 'All pipeline cards preserve Lean 4 invariants', cardId: '*', kind: 'invariant_holds', enabled: true }
           ]
         },
         {
@@ -1159,6 +1470,67 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
               label: 'Edge Payload',
               enabled: true
             }
+          ],
+          assertions: [
+            { id: 'sp_fl_ast_1', name: 'Valid Form canSubmit evaluates true', cardId: 'sp_fl_valid', kind: 'expr', expr: 'canSubmit == true', enabled: true },
+            { id: 'sp_fl_ast_2', name: 'All Form & FSM invariants hold', cardId: '*', kind: 'invariant_holds', enabled: true }
+          ]
+        },
+        {
+          id: 'sp_board_fuzz_stress',
+          name: 'Boundary Fuzz & Negative Invariant Lab',
+          description:
+            'Side-by-side positive vs negative invariant testing: Clamped Counter stays formally safe while Over-Limit Stress Probe verifies breach detection!',
+          snapGrid: true,
+          cards: [
+            { id: 'sp_fz_safe', moduleId: 'mod_counter', title: 'BoundedCounter · Clamped Safe', x: 420, y: 40, width: 360, height: 340, viewport: 'mobile' },
+            { id: 'sp_fz_breach', moduleId: 'mod_counter', title: 'BoundedCounter · Negative Breach Probe', x: 820, y: 40, width: 380, height: 340, viewport: 'mobile' }
+          ],
+          dataNodes: [
+            {
+              id: 'sp_fz_gen',
+              title: 'Fuzz Sweeper [0..10]',
+              kind: 'generator',
+              x: 36,
+              y: 40,
+              color: '#10b981',
+              values: { count: 4 },
+              generator: { field: 'count', min: 0, max: 10, step: 2, mode: 'boundary', current: 4 }
+            },
+            {
+              id: 'sp_fz_bad',
+              title: 'Over-Limit Breach Fixture',
+              kind: 'fixture',
+              x: 36,
+              y: 310,
+              color: '#ef4444',
+              values: { count: 25 }
+            }
+          ],
+          wires: [
+            { id: 'sp_fz_w1', fromKind: 'data', fromNodeId: 'sp_fz_gen', fromField: 'count', toCardId: 'sp_fz_safe', toField: 'count', transformExpr: 'Math.min(10, x)', label: 'Clamped ≤ 10', enabled: true },
+            { id: 'sp_fz_w2', fromKind: 'data', fromNodeId: 'sp_fz_bad', fromField: 'count', toCardId: 'sp_fz_breach', toField: 'count', label: 'Breach Probe (25)', enabled: true }
+          ],
+          assertions: [
+            { id: 'sp_fz_ast_1', name: 'Clamped card preserves bound invariant', cardId: 'sp_fz_safe', kind: 'invariant_holds', enabled: true },
+            { id: 'sp_fz_ast_2', name: 'Negative probe detects invariant violation', cardId: 'sp_fz_breach', kind: 'invariant_fails', enabled: true }
+          ]
+        },
+        {
+          id: 'sp_board_design_matrix',
+          name: 'Design System & Control Templates Matrix',
+          description:
+            'Inspect WCAG VerifiedDesignPortal, TemplatedDesignStudio, and VerifiedTemplatesStudio live side-by-side.',
+          snapGrid: true,
+          cards: [
+            { id: 'sp_ds_portal', moduleId: 'mod_design_portal', title: 'VerifiedDesignPortal (WCAG + i18n)', x: 60, y: 40, width: 460, height: 420, viewport: 'tablet' },
+            { id: 'sp_ds_kit', moduleId: 'mod_templated_kit', title: 'TemplatedDesignStudio (Controls)', x: 560, y: 40, width: 460, height: 420, viewport: 'tablet' },
+            { id: 'sp_ds_ver', moduleId: 'mod_verified_templates', title: 'VerifiedTemplatesStudio (Multi-Root)', x: 1060, y: 40, width: 460, height: 420, viewport: 'tablet' }
+          ],
+          dataNodes: [],
+          wires: [],
+          assertions: [
+            { id: 'sp_ds_ast_1', name: 'All Design System & Template views pass invariants', cardId: '*', kind: 'invariant_holds', enabled: true }
           ]
         }
       ];

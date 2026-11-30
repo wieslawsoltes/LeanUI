@@ -50,8 +50,13 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 | Guide | What You Will Build & Learn |
 | :--- | :--- |
 | **[Every Studio Panel & Interactions (12)](./guide-studio-panels.md)** | Dedicated snapshot & interaction guide for `Solution`, `Palette`, `Inspector`, `Preview`, `Timeline`, `Debug`, `Proofs`, `Lean 4`, `HTML`, `React`, `Console`, `Agent & MCP`, and `Export`. |
-| **[All 8 Stage Modes — Step by Step](./guide-studio-modes.md)** | Granular interaction guide for every visual stage mode (`Graph`, `Flow`, `Explode`, `3D Orbit`, `Multi`, `Scratchpad`, `Proto`, `Stages` & `Split`). |
-| **[10,000+ Scale & Scratchpad Lab](./13-large-scale-architecture-and-scratchpad.md)** | Navigate 10,000+ Views/ViewModels via 4-tier semantic zoom, 60fps Canvas World & Heatmaps, and wire live test data across multi-view `✎ Scratchpad` boards. |
+| **[All 8 Stage Modes — Overview](./guide-studio-modes.md)** | Visual map & quick comparison of all 8 Studio modes (`Graph`, `Flow`, `Explode`, `3D Orbit`, `Multi`, `Scratchpad`, `Proto`, `Stages` & `Split`). |
+| **[Tutorial · `⬡ Flow` Mode Step-by-Step](./guide-flow-mode.md)** | Connect 18-View SaaS & 10,000-Module Cloud apps: port wiring, 1-click scaffolding, Auto-Walk, 4-tier semantic zoom & 4 live Heatmaps. |
+| **[Tutorial · `✎ Scratchpad` Testing Mode](./guide-scratchpad-testing.md)** | Freeform multi-view live previews, Fixtures/Scenarios/Generators, 6 Testing Templates, Assertions, `▶ Run Tests` Matrix, Diff Snapshots & Test Export. |
+| **[Tutorial · `⊞ Multi` Mode Step-by-Step](./guide-multi-view-mode.md)** | Run Views & ViewModels side-by-side (`2-Up`/`3-Up`/`4-Up`), 10k quick-pin search, `⇄ Connected` & `📁 Folder` sets, and live sync. |
+| **[Tutorial · `▶ Proto` & `⇄ Stages` Modes](./guide-prototype-and-stages.md)** | Interactive multi-screen device prototypes, Auto-Follow transitions, Shared VMs rail, standalone HTML prototype export, and 3-Stage MVVM auditing. |
+| **[Tutorial · `❖ Explode` & `🧊 3D Orbit`](./guide-explode-and-3d-orbit.md)** | 4-plane 3D CAD assembly inspection, ViewCube & `3DFORBIT` arcball, live 3D buttons, and historical 3D state stacks. |
+| **[10,000+ Scale & Scratchpad Architecture](./13-large-scale-architecture-and-scratchpad.md)** | Deep architectural reference for `SolutionGraphIndex`, `SpatialGridIndex`, 10k verification deduplication, and Scratchpad internals. |
 | **[Tutorial 1 · Server Load Monitor (Granular)](./guide-build-first-app.md)** | 11 progressive full-app, panel & graph snapshots from blank workspace to proved, debugged, 3D-exploded, exported app. |
 | **[Tutorial 2 · Styled Task Tracker (Granular)](./guide-build-task-app.md)** | 7 progressive snapshots covering `Collection`, `ListView`/Table, WCAG AAA `StyleToken` Inspector, full-app Live Testing, and `3D Orbit` time-travel. |
 | **[Connect Real Data & Relational Tables](./guide-data-and-queries.md)** | Wire Hacker News / REST APIs, Firebase realtime sync, MS Access / SQL Foreign Keys & JOINs, and CSV files. |

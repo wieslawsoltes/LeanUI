@@ -1,6 +1,7 @@
 import {
   DATA_PROVIDER_META,
   PRESETS,
+  SCRATCHPAD_BOARD_TEMPLATES,
   advanceStateMachine,
   analyzeSolutionArchitecture,
   addWorkflowLink,
@@ -15,6 +16,7 @@ import {
   createDefaultNode,
   createFolderInProject,
   createModuleFromTemplate,
+  createScratchpadBoardFromTemplate,
   deleteFolderInProject,
   diffSpecGraphs,
   evaluateFullEnv,
@@ -33,6 +35,7 @@ import {
   isPortCompatible,
   moveModuleToFolder,
   removeWorkflowLink,
+  runScratchpadTestSuite,
   sanitizeIdent,
   resolveModuleGraph,
   stepScratchpadGenerator,
@@ -56,7 +59,9 @@ import {
   type ProofRuleKind,
   type ProofRuleNode,
   type RuntimeRecord,
+  type ScratchpadAssertionKind,
   type ScratchpadBoard,
+  type ScratchpadBoardTemplateId,
   type ScratchpadDataNode,
   type ScratchpadPreviewCard,
   type ScratchpadWire,
@@ -461,12 +466,29 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
       properties: {
         action: {
           type: 'string',
-          enum: ['list', 'create_board', 'add_card', 'add_data', 'add_wire', 'set_scenario', 'step_generator', 'evaluate'],
+          enum: [
+            'list',
+            'list_templates',
+            'create_board',
+            'create_from_template',
+            'add_card',
+            'add_data',
+            'add_wire',
+            'add_assertion',
+            'set_scenario',
+            'step_generator',
+            'evaluate',
+            'run_tests'
+          ],
           description: 'Scratchpad operation to perform'
         },
         boardId: { type: 'string', description: 'Target board ID (defaults to first board)' },
-        name: { type: 'string', description: 'Board or node title' },
-        moduleId: { type: 'string', description: 'Module ID for add_card' },
+        templateId: { type: 'string', description: 'Scratchpad template ID for create_from_template' },
+        name: { type: 'string', description: 'Board, node, or assertion title' },
+        moduleId: { type: 'string', description: 'Module ID for add_card or create_from_template' },
+        cardId: { type: 'string', description: 'Target card ID or "*" for add_assertion' },
+        assertionKind: { type: 'string', enum: ['invariant_holds', 'invariant_fails', 'expr'], description: 'Assertion kind for add_assertion' },
+        expr: { type: 'string', description: 'Boolean expression for add_assertion when assertionKind is "expr"' },
         viewport: { type: 'string', enum: ['mobile', 'tablet', 'desktop'], description: 'Viewport preset for add_card' },
         dataKind: { type: 'string', enum: ['fixture', 'scenario', 'generator'], description: 'Data node kind for add_data' },
         values: { type: 'object', description: 'Initial key-value map for add_data' },
@@ -1989,8 +2011,15 @@ export async function handleExtraMcpTool(
             name: b.name,
             cardCount: b.cards.length,
             dataNodeCount: b.dataNodes.length,
-            wireCount: b.wires.length
+            wireCount: b.wires.length,
+            assertionCount: b.assertions?.length ?? 0
           }))
+        });
+      }
+      if (action === 'list_templates') {
+        return toolJsonResult({
+          count: SCRATCHPAD_BOARD_TEMPLATES.length,
+          templates: SCRATCHPAD_BOARD_TEMPLATES
         });
       }
       if (action === 'create_board') {
@@ -1998,8 +2027,39 @@ export async function handleExtraMcpTool(
         sln.scratchpads.push(b);
         return toolJsonResult({ created: true, board: b });
       }
+      if (action === 'create_from_template') {
+        const tplId = (String(args.templateId || 'responsive_trio')) as ScratchpadBoardTemplateId;
+        const b = createScratchpadBoardFromTemplate(
+          sln,
+          tplId,
+          typeof args.moduleId === 'string' ? args.moduleId : undefined,
+          typeof args.name === 'string' && args.name.trim() ? args.name.trim() : undefined
+        );
+        sln.scratchpads.push(b);
+        return toolJsonResult({ created: true, templateId: tplId, board: b });
+      }
 
       const board = getBoard();
+      if (action === 'add_assertion') {
+        if (!board.assertions) board.assertions = [];
+        const kind = (args.assertionKind === 'invariant_fails' || args.assertionKind === 'expr'
+          ? args.assertionKind
+          : 'invariant_holds') as ScratchpadAssertionKind;
+        const ast = {
+          id: uid('sp_ast'),
+          name: typeof args.name === 'string' && args.name.trim() ? args.name.trim() : `Assert ${kind}`,
+          cardId: typeof args.cardId === 'string' && args.cardId.trim() ? args.cardId.trim() : '*',
+          kind,
+          ...(kind === 'expr' && typeof args.expr === 'string' ? { expr: args.expr } : {}),
+          enabled: true
+        };
+        board.assertions.push(ast);
+        return toolJsonResult({ boardId: board.id, addedAssertion: ast });
+      }
+      if (action === 'run_tests') {
+        const report = runScratchpadTestSuite(sln, board);
+        return toolJsonResult({ ...report });
+      }
       if (action === 'add_card') {
         const modId = String(args.moduleId || sln.activeModuleId || getSolutionGraphIndex(sln).allModules[0]?.module.id || '');
         const entry = getSolutionGraphIndex(sln).moduleById.get(modId);

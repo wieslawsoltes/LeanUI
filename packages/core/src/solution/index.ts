@@ -915,6 +915,105 @@ export function createDefaultSolution(): LeanUISolution {
       toPort: 'input',
       kind: 'navigate',
       label: 'Inspect Bounded Counter'
+    },
+    {
+      id: 'wf_8',
+      fromModuleId: 'mod_session',
+      fromPort: 'hasQuota',
+      toModuleId: 'mod_cart',
+      toPort: 'import_in',
+      kind: 'dependency',
+      label: 'Session Quota Guard → Cart'
+    },
+    {
+      id: 'wf_9',
+      fromModuleId: 'mod_session',
+      fromPort: 'operatorName',
+      toModuleId: 'mod_form',
+      toPort: 'import_in',
+      kind: 'dependency',
+      label: 'Operator Context → Form'
+    },
+    {
+      id: 'wf_10',
+      fromModuleId: 'mod_session',
+      fromPort: 'hasQuota',
+      toModuleId: 'mod_custom_logic',
+      toPort: 'import_in',
+      kind: 'dependency',
+      label: 'Quota Gate → Order FSM'
+    },
+    {
+      id: 'wf_11',
+      fromModuleId: 'mod_cart',
+      fromPort: 'output',
+      toModuleId: 'mod_custom_logic',
+      toPort: 'input',
+      kind: 'navigate',
+      label: 'Checkout → Order Workflow'
+    },
+    {
+      id: 'wf_12',
+      fromModuleId: 'mod_custom_logic',
+      fromPort: 'output',
+      toModuleId: 'mod_inventory',
+      toPort: 'RestockSample',
+      kind: 'event',
+      label: 'Fulfilled Order → Inventory Sync'
+    },
+    {
+      id: 'wf_13',
+      fromModuleId: 'mod_design_portal',
+      fromPort: 'output',
+      toModuleId: 'mod_templated_kit',
+      toPort: 'import_in',
+      kind: 'dependency',
+      label: 'WCAG Tokens → Template Kit'
+    },
+    {
+      id: 'wf_14',
+      fromModuleId: 'mod_templated_kit',
+      fromPort: 'output',
+      toModuleId: 'mod_verified_templates',
+      toPort: 'import_in',
+      kind: 'dependency',
+      label: 'Base Templates → Verified Suite'
+    },
+    {
+      id: 'wf_15',
+      fromModuleId: 'mod_lean_workbench',
+      fromPort: 'output',
+      toModuleId: 'mod_custom_logic',
+      toPort: 'import_in',
+      kind: 'dependency',
+      label: 'Lean 4 Proofs → Pricing Engine'
+    },
+    {
+      id: 'wf_16',
+      fromModuleId: 'mod_access_crm',
+      fromPort: 'output',
+      toModuleId: 'mod_inventory',
+      toPort: 'import_in',
+      kind: 'dependency',
+      label: 'Orders SQL JOIN → Ops Dashboard'
+    },
+    {
+      id: 'wf_17',
+      fromModuleId: 'mod_firebase_board',
+      fromPort: 'output',
+      toModuleId: 'mod_tasks',
+      toPort: 'import_in',
+      kind: 'state_sync',
+      label: 'Realtime Firestore → Task Board'
+    },
+    {
+      id: 'wf_18',
+      fromModuleId: 'mod_hacker_news',
+      fromPort: 'output',
+      toModuleId: 'mod_firebase_board',
+      toPort: 'import_in',
+      kind: 'event',
+      label: 'Live Feed Story → Pin Workspace'
     }
   ];
 
@@ -981,11 +1080,6 @@ export function createDefaultSolution(): LeanUISolution {
               id: 'scen_limit',
               name: 'Max Boundary',
               values: { count: 10, qty: 20, unitPrice: 99, username: 'EnterpriseArchitect', agreed: true }
-            },
-            {
-              id: 'scen_stress',
-              name: 'Over-Limit Probe',
-              values: { count: 14, qty: 25, unitPrice: 150, username: 'ab', agreed: false }
             }
           ]
         },
@@ -996,14 +1090,14 @@ export function createDefaultSolution(): LeanUISolution {
           x: 36,
           y: 360,
           color: '#10b981',
-          values: { count: 3 },
+          values: { count: 4 },
           generator: {
             field: 'count',
             min: 0,
-            max: 12,
+            max: 10,
             step: 2,
             mode: 'boundary',
-            current: 0
+            current: 4
           }
         }
       ],
@@ -1047,6 +1141,113 @@ export function createDefaultSolution(): LeanUISolution {
           toField: 'qty',
           transformExpr: 'x',
           label: 'Counter → Cart qty',
+          enabled: true
+        }
+      ],
+      assertions: [
+        {
+          id: 'sp_ast_ent_1',
+          name: 'BoundedCounter stays within [0..10]',
+          cardId: 'sp_card_counter_mob',
+          kind: 'invariant_holds',
+          enabled: true
+        },
+        {
+          id: 'sp_ast_ent_2',
+          name: 'CartCalculator invariants hold across sweep',
+          cardId: 'sp_card_cart_desk',
+          kind: 'invariant_holds',
+          enabled: true
+        },
+        {
+          id: 'sp_ast_ent_3',
+          name: 'Cart quantity mirrors counter non-negatively',
+          cardId: 'sp_card_cart_desk',
+          kind: 'expr',
+          expr: 'qty >= 0',
+          enabled: true
+        }
+      ]
+    },
+    {
+      id: 'sp_enterprise_ops',
+      name: 'Session, Tasks & Order FSM Test Harness',
+      description: 'Inspect shared SessionStore quota alongside TaskManager, InventoryDashboard, and CustomLogicEngine.',
+      snapGrid: true,
+      cards: [
+        {
+          id: 'sp_ops_sess',
+          moduleId: 'mod_session',
+          title: 'SessionStore (Auth VM)',
+          x: 410,
+          y: 40,
+          width: 360,
+          height: 300,
+          viewport: 'mobile'
+        },
+        {
+          id: 'sp_ops_tasks',
+          moduleId: 'mod_tasks',
+          title: 'TaskManager (Workspace)',
+          x: 810,
+          y: 40,
+          width: 470,
+          height: 410,
+          viewport: 'tablet'
+        },
+        {
+          id: 'sp_ops_logic',
+          moduleId: 'mod_custom_logic',
+          title: 'CustomLogicEngine (FSM + Pricing)',
+          x: 410,
+          y: 380,
+          width: 500,
+          height: 410,
+          viewport: 'tablet'
+        }
+      ],
+      dataNodes: [
+        {
+          id: 'sp_ops_scen',
+          title: 'Operator Quota Scenarios',
+          kind: 'scenario',
+          x: 36,
+          y: 40,
+          color: '#06b6d4',
+          values: { operatorName: 'ReleaseLead', apiQuota: 50 },
+          activeScenarioId: 'ops_active',
+          scenarios: [
+            { id: 'ops_active', name: 'Active Quota (50)', values: { operatorName: 'ReleaseLead', apiQuota: 50 } },
+            { id: 'ops_low', name: 'Low Quota (1)', values: { operatorName: 'OnCallSRE', apiQuota: 1 } },
+            { id: 'ops_zero', name: 'Exhausted (0)', values: { operatorName: 'GuestUser', apiQuota: 0 } }
+          ]
+        }
+      ],
+      wires: [
+        {
+          id: 'sp_ops_w1',
+          fromKind: 'data',
+          fromNodeId: 'sp_ops_scen',
+          fromField: '*',
+          toCardId: 'sp_ops_sess',
+          toField: '*',
+          label: 'Inject Operator Session',
+          enabled: true
+        }
+      ],
+      assertions: [
+        {
+          id: 'sp_ast_ops_1',
+          name: 'SessionStore quota remains non-negative',
+          cardId: 'sp_ops_sess',
+          kind: 'invariant_holds',
+          enabled: true
+        },
+        {
+          id: 'sp_ast_ops_2',
+          name: 'All Ops views satisfy invariants',
+          cardId: '*',
+          kind: 'invariant_holds',
           enabled: true
         }
       ]
@@ -1370,6 +1571,60 @@ export function generateLargeScaleSolution(targetModuleCount = 1200): LeanUISolu
           label: '2× Cascade',
           enabled: true
         }
+      ],
+      assertions: [
+        {
+          id: 'sp_sc_ast_1',
+          name: 'Auth & Billing views hold invariants at nominal load',
+          cardId: 'sp_sc_1',
+          kind: 'invariant_holds',
+          enabled: true
+        },
+        {
+          id: 'sp_sc_ast_2',
+          name: 'Derived Orders count stays non-negative',
+          cardId: 'sp_sc_3',
+          kind: 'expr',
+          expr: 'count >= 0',
+          enabled: true
+        }
+      ]
+    });
+
+    scratchpads.push({
+      id: 'sp_scale_responsive_trio',
+      name: 'Responsive 3-Viewport Audit (10k View)',
+      description: `Verify ${sampleMods[0].name} simultaneously across Mobile, Tablet, and Desktop viewports with automated invariant assertions.`,
+      snapGrid: true,
+      cards: [
+        { id: 'sp_rt_m', moduleId: sampleMods[0].id, title: `${sampleMods[0].name} · Mobile`, x: 400, y: 40, width: 340, height: 320, viewport: 'mobile' },
+        { id: 'sp_rt_t', moduleId: sampleMods[0].id, title: `${sampleMods[0].name} · Tablet`, x: 780, y: 40, width: 460, height: 320, viewport: 'tablet' },
+        { id: 'sp_rt_d', moduleId: sampleMods[0].id, title: `${sampleMods[0].name} · Desktop`, x: 400, y: 400, width: 620, height: 340, viewport: 'desktop' }
+      ],
+      dataNodes: [
+        {
+          id: 'sp_rt_scen',
+          title: 'Viewport Test Scenarios',
+          kind: 'scenario',
+          x: 36,
+          y: 40,
+          color: '#06b6d4',
+          values: { count: 8 },
+          activeScenarioId: 'rt_nom',
+          scenarios: [
+            { id: 'rt_zero', name: 'Zero (0)', values: { count: 0 } },
+            { id: 'rt_nom', name: 'Nominal (8)', values: { count: 8 } },
+            { id: 'rt_cap', name: 'At Cap (25)', values: { count: 25 } }
+          ]
+        }
+      ],
+      wires: [
+        { id: 'sp_rt_w1', fromKind: 'data', fromNodeId: 'sp_rt_scen', fromField: '*', toCardId: 'sp_rt_m', toField: '*', label: '→ Mobile', enabled: true },
+        { id: 'sp_rt_w2', fromKind: 'data', fromNodeId: 'sp_rt_scen', fromField: '*', toCardId: 'sp_rt_t', toField: '*', label: '→ Tablet', enabled: true },
+        { id: 'sp_rt_w3', fromKind: 'data', fromNodeId: 'sp_rt_scen', fromField: '*', toCardId: 'sp_rt_d', toField: '*', label: '→ Desktop', enabled: true }
+      ],
+      assertions: [
+        { id: 'sp_rt_ast_1', name: 'All 3 responsive viewports satisfy invariants', cardId: '*', kind: 'invariant_holds', enabled: true }
       ]
     });
   }

@@ -1596,6 +1596,68 @@ export interface ScratchpadWire {
   enabled?: boolean;
 }
 
+export type ScratchpadAssertionKind = 'invariant_holds' | 'invariant_fails' | 'expr';
+
+export interface ScratchpadAssertion {
+  id: string;
+  name: string;
+  /** Target preview card ID, or `*` to assert across every card on the board. */
+  cardId: string;
+  kind: ScratchpadAssertionKind;
+  /** Boolean expression evaluated against the target card's live ViewModel env when `kind === 'expr'`. */
+  expr?: string;
+  enabled?: boolean;
+}
+
+export interface ScratchpadAssertionResult {
+  assertionId: string;
+  name: string;
+  cardId: string;
+  cardTitle: string;
+  kind: ScratchpadAssertionKind;
+  passed: boolean;
+  detail: string;
+}
+
+export interface ScratchpadTestCaseResult {
+  id: string;
+  label: string;
+  kind: 'current' | 'scenario' | 'generator_step';
+  dataNodeId?: string;
+  scenarioId?: string;
+  generatorValue?: number;
+  passed: boolean;
+  cardInvariantFailures: Array<{ cardId: string; cardTitle: string; failedInvariants: string[] }>;
+  assertionResults: ScratchpadAssertionResult[];
+}
+
+export interface ScratchpadTestSuiteReport {
+  boardId: string;
+  boardName: string;
+  totalCases: number;
+  passedCases: number;
+  failedCases: number;
+  totalAssertions: number;
+  passedAssertions: number;
+  cases: ScratchpadTestCaseResult[];
+  durationMs: number;
+}
+
+export type ScratchpadBoardTemplateId =
+  | 'responsive_trio'
+  | 'boundary_stress'
+  | 'ab_comparison'
+  | 'connected_flow_harness'
+  | 'transform_pipeline'
+  | 'form_validation_matrix';
+
+export interface ScratchpadBoardTemplateMeta {
+  id: ScratchpadBoardTemplateId;
+  name: string;
+  badge: string;
+  description: string;
+}
+
 export interface ScratchpadBoard {
   id: string;
   name: string;
@@ -1604,6 +1666,7 @@ export interface ScratchpadBoard {
   cards: ScratchpadPreviewCard[];
   dataNodes: ScratchpadDataNode[];
   wires: ScratchpadWire[];
+  assertions?: ScratchpadAssertion[];
   panX?: number;
   panY?: number;
   zoom?: number;

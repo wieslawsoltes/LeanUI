@@ -1,20 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  SCRATCHPAD_BOARD_TEMPLATES,
   analyzeSolutionArchitecture,
   computeFastWorldLayout,
   computeFolderClusterGraph,
   computeNeighborhood,
   computeProjectClusterGraph,
   createAutoScratchpadBoard,
+  createScratchpadBoardFromTemplate,
   createSolutionFromTemplate,
+  evaluateScratchpadAssertions,
   evaluateScratchpadBoard,
   evaluateScratchpadTransform,
   findModuleInSolution,
   generateLargeScaleSolution,
+  generateScratchpadTestCode,
   getAllModules,
   getSolutionGraphIndex,
   parseAndNormalizeSolution,
+  runScratchpadTestSuite,
   serializeSolution,
   SpatialGridIndex,
   stepScratchpadGenerator
@@ -115,7 +120,7 @@ test('SpatialGridIndex handles negative coordinates, empty bounds, and limit cap
 
 test('Scratchpad Evaluator: fixtures, scenarios, generators, transforms, preview-to-preview wiring & JSON round-trip', () => {
   const sln = createSolutionFromTemplate('scratchpad_showcase', 'ScratchpadTest');
-  assert.equal(sln.scratchpads?.length, 3, 'scratchpad_showcase should include 3 pre-wired boards');
+  assert.equal(sln.scratchpads?.length, 5, 'scratchpad_showcase should include 5 pre-wired test boards');
 
   // Board 1: Responsive & Boundary Matrix
   const board1 = sln.scratchpads[0];
@@ -159,8 +164,43 @@ test('Scratchpad Evaluator: fixtures, scenarios, generators, transforms, preview
   // Lossless JSON serialization round-trip preserves scratchpads
   const json = serializeSolution(sln);
   const parsed = parseAndNormalizeSolution(json);
-  assert.equal(parsed.scratchpads?.length, 3);
+  assert.equal(parsed.scratchpads?.length, 5);
   assert.equal(parsed.scratchpads?.[0].wires.length, board1.wires.length);
+
+  // Automated Scratchpad Test Runner, Assertions (positive + negative) & Code Export
+  const fuzzBoard = sln.scratchpads.find((b) => b.id === 'sp_board_fuzz_stress');
+  assert.ok(fuzzBoard);
+  const fuzzEval = evaluateScratchpadBoard(sln, fuzzBoard);
+  const { assertionResults } = evaluateScratchpadAssertions(sln, fuzzBoard, fuzzEval);
+  assert.equal(assertionResults.length, 2);
+  assert.ok(assertionResults.every((r) => r.passed), 'Both clamped invariant_holds & breach probe invariant_fails should pass');
+
+  const suiteReport = runScratchpadTestSuite(sln, fuzzBoard);
+  assert.ok(suiteReport.totalCases >= 5, 'Should sweep current + boundary generator stops');
+  assert.equal(suiteReport.failedCases, 0, 'Every sweep stop on fuzz board should satisfy both positive & negative assertions');
+
+  const exportedCode = generateScratchpadTestCode(sln, fuzzBoard);
+  assert.ok(exportedCode.includes('runScratchpadTestSuite') && exportedCode.includes(fuzzBoard.id));
+
+  // All 6 Scratchpad Board Templates instantiate cleanly & run test suites
+  assert.equal(SCRATCHPAD_BOARD_TEMPLATES.length, 6);
+  for (const tpl of SCRATCHPAD_BOARD_TEMPLATES) {
+    const b = createScratchpadBoardFromTemplate(sln, tpl.id);
+    assert.ok(b.cards.length >= 2, `Template ${tpl.id} must create >= 2 preview cards`);
+    assert.ok(b.wires.length >= 2, `Template ${tpl.id} must create >= 2 wires`);
+    const rep = runScratchpadTestSuite(sln, b);
+    assert.ok(rep.totalCases >= 1);
+  }
+
+  // Flagship Connected Multi-View SaaS Showcase (18 Views & VMs, 25+ wires, 0 broken ports, 3 Scratchpad suites)
+  const saas = createSolutionFromTemplate('enterprise_connected_app', 'ConnectedSaaSBench');
+  assert.equal(saas.projects.length, 4);
+  assert.equal(getAllModules(saas).length, 18);
+  assert.ok(saas.workflows.length >= 25);
+  const saasArch = analyzeSolutionArchitecture(saas);
+  assert.equal(saasArch.brokenPortLinks.length, 0, 'Connected SaaS Showcase must have 0 broken workflow ports');
+  assert.equal(saasArch.unreachableViewIds.length, 0, 'Every screen in Connected SaaS Showcase must be reachable from entry');
+  assert.equal(saas.scratchpads?.length, 3);
 
   // Backwards compatibility: generateLargeScaleSolution(1200) still produces 1,200 modules across 12 projects
   const sln1200 = generateLargeScaleSolution(1200);

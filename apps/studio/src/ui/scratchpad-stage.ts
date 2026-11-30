@@ -1,24 +1,35 @@
 import {
+  SCRATCHPAD_BOARD_TEMPLATES,
   SCRATCHPAD_VIEWPORT_DIMS,
   createAutoScratchpadBoard,
+  createScratchpadBoardFromTemplate,
   createSolutionFromTemplate,
   escapeHtml,
+  evaluateScratchpadAssertions,
   evaluateScratchpadBoard,
+  generateScratchpadTestCode,
   getNodesByKind,
   getSolutionGraphIndex,
   resolveDataNodeValues,
   resolveModuleGraph,
+  runScratchpadTestSuite,
+  sanitizeIdent,
   stepScratchpadGenerator,
   uid,
   type RuntimeStateMap,
+  type ScratchpadAssertion,
+  type ScratchpadAssertionKind,
+  type ScratchpadAssertionResult,
   type ScratchpadBoard,
+  type ScratchpadBoardTemplateId,
   type ScratchpadDataNode,
   type ScratchpadPreviewCard,
+  type ScratchpadTestSuiteReport,
   type ScratchpadViewportPreset,
   type ScratchpadWire
 } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
-import { getRequiredEl, showToast } from './dom.js';
+import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { evaluateModuleSummary, renderLiveModuleUi } from './module-live-renderer.js';
 import { saveSolutionToBrowser } from './solution-store.js';
 
@@ -48,6 +59,8 @@ class ScratchpadStageController {
   private selectedWireId: string | null = null;
   private selectedDataNodeId: string | null = null;
   private selectedCardId: string | null = null;
+  private lastTestReport: ScratchpadTestSuiteReport | null = null;
+  private baselineSnapshots = new Map<string, RuntimeStateMap>();
   private playingGeneratorIds = new Set<string>();
   private generatorTimer: number | null = null;
 
@@ -87,6 +100,8 @@ class ScratchpadStageController {
       this.selectedWireId = null;
       this.selectedDataNodeId = null;
       this.selectedCardId = null;
+      this.lastTestReport = null;
+      this.baselineSnapshots.clear();
       this.stopAllGenerators();
       state.activeScratchpadBoardId = sln.scratchpads?.[0]?.id || '';
       state.scratchpadCardStates.clear();
@@ -506,10 +521,16 @@ class ScratchpadStageController {
     const idx = getSolutionGraphIndex(sln);
     const board = this.ensureActiveBoard(state);
     const evaluated = evaluateScratchpadBoard(sln, board, state.scratchpadCardStates);
+    const { assertionResults } = evaluateScratchpadAssertions(sln, board, evaluated);
+    const assertionsPass = assertionResults.filter((r) => r.passed).length;
 
     const boardsOpts = (sln.scratchpads || [])
       .map((b) => `<option value="${escapeHtml(b.id)}"${b.id === board.id ? ' selected' : ''}>${escapeHtml(b.name)} (${b.cards.length} views · ${b.wires.length} wires)</option>`)
       .join('');
+
+    const tplOpts = SCRATCHPAD_BOARD_TEMPLATES.map(
+      (t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name.replace(/\s*\([^)]*\)/g, ''))} (${escapeHtml(t.badge)})</option>`
+    ).join('');
 
     const addHits = this.addViewQuery.trim()
       ? idx.search(this.addViewQuery, { limit: 16 })
@@ -680,6 +701,20 @@ class ScratchpadStageController {
           })
           .join('');
 
+        const baseline = this.baselineSnapshots.get(card.id);
+        const diffBadges: string[] = [];
+        if (baseline) {
+          for (const st of stateNodes) {
+            const prevV = baseline[st.name];
+            const curV = evalCard.effectiveState[st.name];
+            if (prevV !== curV) {
+              diffBadges.push(
+                `<span class="sp-diff-pill" title="Changed since 📌 baseline snapshot">${escapeHtml(st.name)}: <s>${escapeHtml(String(prevV ?? ''))}</s> → <strong>${escapeHtml(String(curV ?? ''))}</strong></span>`
+              );
+            }
+          }
+        }
+
         return `<article class="sp-card${isSel ? ' selected' : ''}${!summary.allHold ? ' inv-fail' : ''}" data-sp-card="${escapeHtml(card.id)}" style="left:${card.x}px;top:${card.y}px;width:${card.width}px;height:${card.height}px">
           <div class="sp-node-stripe" style="background:${escapeHtml(entry.project.color)}"></div>
           <header class="sp-card-head" data-sp-drag-card="${escapeHtml(card.id)}">
@@ -692,6 +727,7 @@ class ScratchpadStageController {
               <button type="button" class="sp-vp-btn${card.viewport === 'mobile' ? ' active' : ''}" data-sp-card-vp="${escapeHtml(card.id)}" data-sp-vp="mobile" title="Mobile 340px">M</button>
               <button type="button" class="sp-vp-btn${card.viewport === 'tablet' ? ' active' : ''}" data-sp-card-vp="${escapeHtml(card.id)}" data-sp-vp="tablet" title="Tablet 480px">T</button>
               <button type="button" class="sp-vp-btn${card.viewport === 'desktop' ? ' active' : ''}" data-sp-card-vp="${escapeHtml(card.id)}" data-sp-vp="desktop" title="Desktop 640px">D</button>
+              <button type="button" class="mv-mini-btn${baseline ? ' active' : ''}" data-sp-snap-card="${escapeHtml(card.id)}" title="${baseline ? 'Clear/Update Baseline Diff Snapshot' : 'Pin Baseline State Snapshot for Live Diff'}">📌</button>
               <button type="button" class="mv-mini-btn" data-sp-dup-card="${escapeHtml(card.id)}" title="Duplicate preview card (compare same view side-by-side)">⧉</button>
               <button type="button" class="mv-mini-btn" data-sp-open-mod="${escapeHtml(entry.module.id)}" title="Open module Node Graph">◈</button>
               <button type="button" class="mv-mini-btn" data-sp-reset-card="${escapeHtml(card.id)}" title="Reset card local state">↺</button>
@@ -702,6 +738,7 @@ class ScratchpadStageController {
             <div class="sp-ports-group in">${inPortsHtml}</div>
             <div class="sp-ports-group out">${outPortsHtml}</div>
           </div>
+          ${diffBadges.length > 0 ? `<div class="sp-diff-strip">${diffBadges.join('')}</div>` : ''}
           <div class="sp-card-body scroller">
             <div class="sp-ui-mount" data-sp-ui-mount="${escapeHtml(card.id)}"></div>
           </div>
@@ -710,20 +747,57 @@ class ScratchpadStageController {
       })
       .join('');
 
-    const inspectorHtml = this.buildInspectorHtml(state, board, cardsPassCount, cardsFailCount);
+    const inspectorHtml = this.buildInspectorHtml(state, board, cardsPassCount, cardsFailCount, assertionResults);
+
+    const activeReport = this.lastTestReport && this.lastTestReport.boardId === board.id ? this.lastTestReport : null;
+    const testReportDrawerHtml = activeReport
+      ? `<section class="sp-test-drawer" id="spTestReportBar">
+          <div class="sp-test-drawer-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong>🧪 Automated Test Matrix</strong>
+              <span class="${activeReport.failedCases === 0 ? 'count-ok' : 'count-err'}" style="font-weight:700;font-size:11px">
+                ${activeReport.passedCases}/${activeReport.totalCases} cases passed
+              </span>
+              <span class="mono" style="font-size:10.5px;color:var(--text-muted)">
+                ${activeReport.passedAssertions}/${activeReport.totalAssertions} assertions · ${activeReport.durationMs}ms · Click any case to reproduce live
+              </span>
+            </div>
+            <button type="button" class="btn btn-sm" id="spCloseReportBtn">✕</button>
+          </div>
+          <div class="sp-test-cases scroller">
+            ${activeReport.cases
+              .map((tc) => {
+                const detail =
+                  tc.assertionResults
+                    .filter((a) => !a.passed)
+                    .map((a) => `${a.name}: ${a.detail}`)
+                    .join(' · ') ||
+                  tc.cardInvariantFailures.map((f) => `${f.cardTitle} breached ${f.failedInvariants.join(', ')}`).join(' · ') ||
+                  (tc.assertionResults.length ? `${tc.assertionResults.length} assertion(s) passed` : 'All invariants hold');
+                return `<button type="button" class="sp-test-case-row ${tc.passed ? 'pass' : 'fail'}" data-sp-repro-case="${escapeHtml(tc.id)}">
+                  <span class="sp-tc-status">${tc.passed ? '✓ PASS' : '✗ FAIL'}</span>
+                  <strong class="sp-tc-label">${escapeHtml(tc.label)}</strong>
+                  <span class="sp-tc-detail">${escapeHtml(detail)}</span>
+                </button>`;
+              })
+              .join('')}
+          </div>
+        </section>`
+      : '';
 
     host.innerHTML = `
       <div class="sp-toolbar">
         <div class="sp-tb-group">
           <select id="spBoardSelect" class="console-select" aria-label="Active Scratchpad Board">${boardsOpts}</select>
           <button type="button" class="btn btn-sm" id="spNewBoardBtn" title="Create Blank Scratchpad Board">+ Board</button>
-          <button type="button" class="btn btn-sm" id="spAutoBoardBtn" title="Auto-build pre-wired board from active views">✨ Auto-Wire</button>
+          <select id="spTemplateSelect" class="console-select" aria-label="Scratchpad Testing Template">${tplOpts}</select>
+          <button type="button" class="btn btn-sm" id="spCreateFromTplBtn" title="Create a new pre-wired Scratchpad Testing Board from the selected template">+ Template</button>
           ${(sln.scratchpads?.length || 0) > 1 ? `<button type="button" class="btn btn-sm" id="spDelBoardBtn" title="Delete Active Board">✕</button>` : ''}
         </div>
 
         <div class="sp-tb-group">
           <div class="sp-add-wrap">
-            <input id="spAddViewInput" class="input-ctrl mono" style="width:195px;height:24px;font-size:10.5px" placeholder="+ Insert View (${idx.allModules.length.toLocaleString()} avail)…" value="${escapeHtml(this.addViewQuery)}" />
+            <input id="spAddViewInput" class="input-ctrl mono" style="width:185px;height:24px;font-size:10.5px" placeholder="+ Insert View (${idx.allModules.length.toLocaleString()} avail)…" value="${escapeHtml(this.addViewQuery)}" />
             ${addDropdownHtml}
           </div>
           <button type="button" class="btn btn-sm" id="spAddFixtureBtn" title="Insert editable Key-Value Test Data Fixture">+ Fixture</button>
@@ -732,10 +806,12 @@ class ScratchpadStageController {
         </div>
 
         <div class="sp-tb-group">
+          <button type="button" class="btn btn-sm btn-hero" id="spRunTestsBtn" title="Automatically sweep all Scenarios &amp; Generator stops and verify all Lean 4 invariants + custom assertions">▶ Run Tests</button>
+          <button type="button" class="btn btn-sm" id="spExportTestsBtn" title="Export standalone node:test regression test file (.test.mjs)">⬇ Tests</button>
           <button type="button" class="btn btn-sm" id="spTidyBtn" title="Auto-arrange data nodes & preview cards">⊞ Tidy</button>
-          <button type="button" class="btn btn-sm" id="spResetAllBtn" title="Reset local interactive state across all preview cards">↺ Reset</button>
-          <button type="button" class="btn btn-sm" id="spLoadLabBtn" title="Open the 3-board Scratchpad Showcase Sample Solution">🧪 Lab Sample</button>
-          <button type="button" class="btn btn-sm${this.showInspector ? ' active' : ''}" id="spToggleInspBtn">⚙ Inspector</button>
+          <button type="button" class="btn btn-sm" id="spResetAllBtn" title="Reset local interactive state across all preview cards">↺</button>
+          <button type="button" class="btn btn-sm" id="spLoadLabBtn" title="Open the 5-board Scratchpad Testing Lab Showcase">🧪 5-Board Lab</button>
+          <button type="button" class="btn btn-sm${this.showInspector ? ' active' : ''}" id="spToggleInspBtn">⚙ Info</button>
         </div>
       </div>
 
@@ -758,7 +834,7 @@ class ScratchpadStageController {
           <div class="af-hud-bottom">
             <span class="mono" style="color:var(--text-muted);font-size:10px">
               ${board.cards.length} previews · ${board.dataNodes.length} data · ${board.wires.length} wires ·
-              <span class="count-ok">${cardsPassCount} ✓</span>${cardsFailCount ? ` · <span class="count-err">${cardsFailCount} ✗</span>` : ''}
+              <span class="count-ok">${cardsPassCount} ✓</span>${cardsFailCount ? ` · <span class="count-err">${cardsFailCount} ✗</span>` : ''}${assertionResults.length ? ` · <span class="${assertionsPass === assertionResults.length ? 'count-ok' : 'count-err'}">${assertionsPass}/${assertionResults.length} assert</span>` : ''}
             </span>
             <span class="af-tb-sep"></span>
             <button type="button" class="hud-btn" id="spZoomOutBtn">−</button>
@@ -772,6 +848,7 @@ class ScratchpadStageController {
           ${inspectorHtml}
         </aside>
       </div>
+      ${testReportDrawerHtml}
     `;
 
     // Mount live interactive UI inside each Scratchpad Preview Card!
@@ -805,7 +882,8 @@ class ScratchpadStageController {
     state: StudioState,
     board: ScratchpadBoard,
     passCount: number,
-    failCount: number
+    failCount: number,
+    assertionResults: ScratchpadAssertionResult[]
   ): string {
     const idx = getSolutionGraphIndex(state.solution);
 
@@ -971,6 +1049,39 @@ class ScratchpadStageController {
         }
 
         <div class="af-insp-card">
+          <div class="af-insp-label">Live Assertions (${assertionResults.filter((r) => r.passed).length}/${assertionResults.length})</div>
+          ${
+            assertionResults.length === 0
+              ? `<div style="font-size:11px;color:var(--text-muted)">Add invariant or expression assertions below, then click ▶ Run Tests.</div>`
+              : assertionResults
+                  .map(
+                    (ar) => `<div class="sp-ast-row ${ar.passed ? 'pass' : 'fail'}">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:4px">
+                        <strong>${ar.passed ? '✓' : '✗'} ${escapeHtml(ar.name)}</strong>
+                        <button type="button" class="unlink-btn" data-sp-del-ast="${escapeHtml(ar.assertionId)}" title="Remove assertion">×</button>
+                      </div>
+                      <div style="font-size:10px;opacity:0.8">${escapeHtml(ar.cardTitle)} · ${escapeHtml(ar.detail)}</div>
+                    </div>`
+                  )
+                  .join('')
+          }
+          <div class="sp-ast-add">
+            <input id="spAstNameInp" class="input-ctrl" placeholder="Assertion name…" />
+            <select id="spAstCardSel" class="select-ctrl">
+              <option value="*">* All Preview Cards</option>
+              ${cardOpts}
+            </select>
+            <select id="spAstKindSel" class="select-ctrl">
+              <option value="invariant_holds">✓ Lean 4 Invariants Hold</option>
+              <option value="invariant_fails">✗ Expect Invariant Breach (Negative)</option>
+              <option value="expr">ƒ Custom Expr (e.g. qty &gt;= 0)</option>
+            </select>
+            <input id="spAstExprInp" class="input-ctrl mono" placeholder="Boolean expr (when Custom Expr)" />
+            <button type="button" class="btn btn-sm" id="spAddAstBtn">+ Add Assertion</button>
+          </div>
+        </div>
+
+        <div class="af-insp-card">
           <div class="af-insp-label">Active Wires (${board.wires.length})</div>
           ${
             board.wires.length === 0
@@ -1020,14 +1131,111 @@ class ScratchpadStageController {
       showToast(`Created board '${nextBoard.name}'`);
     });
 
-    host.querySelector('#spAutoBoardBtn')?.addEventListener('click', () => {
-      const auto = createAutoScratchpadBoard(state.solution, `Auto Board ${(state.solution.scratchpads?.length || 0) + 1}`);
+    host.querySelector('#spCreateFromTplBtn')?.addEventListener('click', () => {
+      const tplId = (host.querySelector('#spTemplateSelect') as HTMLSelectElement | null)?.value as ScratchpadBoardTemplateId;
+      if (!tplId) return;
+      const created = createScratchpadBoardFromTemplate(state.solution, tplId, state.activeModuleId);
       if (!state.solution.scratchpads) state.solution.scratchpads = [];
-      state.solution.scratchpads.push(auto);
-      state.activeScratchpadBoardId = auto.id;
+      state.solution.scratchpads.push(created);
+      state.activeScratchpadBoardId = created.id;
+      this.lastTestReport = null;
       saveSolutionToBrowser(state.solution);
       this.render(state, callbacks);
-      showToast(`Auto-wired ${auto.cards.length} preview cards!`);
+      showToast(`Created '${created.name}' from template (${created.cards.length} views, ${created.wires.length} wires)`);
+    });
+
+    host.querySelector('#spRunTestsBtn')?.addEventListener('click', () => {
+      const report = runScratchpadTestSuite(state.solution, board, state.scratchpadCardStates);
+      this.lastTestReport = report;
+      this.render(state, callbacks);
+      showToast(
+        report.failedCases === 0
+          ? `✓ Scratchpad Suite: ${report.passedCases}/${report.totalCases} cases passed (${report.durationMs}ms)`
+          : `⚠ Scratchpad Suite: ${report.passedCases}/${report.totalCases} passed, ${report.failedCases} failed`
+      );
+    });
+
+    host.querySelector('#spExportTestsBtn')?.addEventListener('click', () => {
+      const code = generateScratchpadTestCode(state.solution, board);
+      const fname = `${sanitizeIdent(board.name, 'ScratchpadSuite')}.scratchpad.test.mjs`;
+      downloadFile(fname, code, 'text/javascript;charset=utf-8');
+      showToast(`⬇ Exported Scratchpad regression tests (${fname})`);
+    });
+
+    host.querySelector('#spCloseReportBtn')?.addEventListener('click', () => {
+      this.lastTestReport = null;
+      this.render(state, callbacks);
+    });
+
+    host.querySelectorAll<HTMLButtonElement>('[data-sp-repro-case]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tc = this.lastTestReport?.cases.find((c) => c.id === btn.dataset.spReproCase);
+        if (!tc) return;
+        if (tc.kind === 'scenario' && tc.dataNodeId && tc.scenarioId) {
+          const dn = board.dataNodes.find((d) => d.id === tc.dataNodeId);
+          if (dn) dn.activeScenarioId = tc.scenarioId;
+        } else if (tc.kind === 'generator_step' && tc.dataNodeId && typeof tc.generatorValue === 'number') {
+          const dn = board.dataNodes.find((d) => d.id === tc.dataNodeId);
+          if (dn?.generator) {
+            dn.generator.current = tc.generatorValue;
+            dn.values[dn.generator.field] = tc.generatorValue;
+          }
+        }
+        state.scratchpadCardStates.clear();
+        this.render(state, callbacks);
+        showToast(`Reproduced test case: ${tc.label}`);
+      });
+    });
+
+    host.querySelectorAll<HTMLButtonElement>('[data-sp-snap-card]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const cardId = btn.dataset.spSnapCard!;
+        if (this.baselineSnapshots.has(cardId)) {
+          this.baselineSnapshots.delete(cardId);
+          showToast('Cleared baseline diff snapshot');
+        } else {
+          const ev = evaluateScratchpadBoard(state.solution, board, state.scratchpadCardStates).get(cardId);
+          if (ev) {
+            this.baselineSnapshots.set(cardId, { ...ev.effectiveState });
+            showToast('📌 Pinned baseline state snapshot — switch scenarios to inspect live diffs!');
+          }
+        }
+        this.render(state, callbacks);
+      });
+    });
+
+    host.querySelector('#spAddAstBtn')?.addEventListener('click', () => {
+      const name = (host.querySelector('#spAstNameInp') as HTMLInputElement | null)?.value.trim();
+      const cardId = (host.querySelector('#spAstCardSel') as HTMLSelectElement | null)?.value || '*';
+      const kind = ((host.querySelector('#spAstKindSel') as HTMLSelectElement | null)?.value || 'invariant_holds') as ScratchpadAssertionKind;
+      const expr = (host.querySelector('#spAstExprInp') as HTMLInputElement | null)?.value.trim();
+      if (kind === 'expr' && !expr) {
+        showToast('Enter a boolean expression (e.g. count <= 10)');
+        return;
+      }
+      const created: ScratchpadAssertion = {
+        id: uid('sp_ast'),
+        name: name || (kind === 'expr' ? expr! : kind === 'invariant_fails' ? 'Expect Invariant Breach' : 'Invariants Hold'),
+        cardId,
+        kind,
+        ...(kind === 'expr' && expr ? { expr } : {}),
+        enabled: true
+      };
+      if (!board.assertions) board.assertions = [];
+      board.assertions.push(created);
+      saveSolutionToBrowser(state.solution);
+      this.render(state, callbacks);
+      showToast(`Added assertion '${created.name}'`);
+    });
+
+    host.querySelectorAll<HTMLButtonElement>('[data-sp-del-ast]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.spDelAst!;
+        board.assertions = (board.assertions || []).filter((a) => a.id !== id);
+        saveSolutionToBrowser(state.solution);
+        this.render(state, callbacks);
+      });
     });
 
     host.querySelector('#spDelBoardBtn')?.addEventListener('click', () => {
