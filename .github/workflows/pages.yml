@@ -34,7 +34,7 @@ jobs:
         run: |
           npm run build --workspace=@leanui/core
           npm run build --workspace=@leanui/verifier
-          npm run build --workspace=@leanui/codegen
+          npm run build:codegen
           npm run build --workspace=@leanui/lean-wasm
           npm run build --workspace=@leanui/lean-server
           npm run build --workspace=@leanui/mcp-server
@@ -45,7 +45,7 @@ jobs:
         run: |
           npm run test --workspace=@leanui/core
           npm run test --workspace=@leanui/verifier
-          npm run test --workspace=@leanui/codegen
+          npm run test:codegen
 
       - name: Cache Lean 4 WASM Init assets
         id: cache-lean-wasm
