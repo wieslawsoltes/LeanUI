@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanDomainAndDi } from '@leanui/codegen-common';
+import { emitLeanDomainAndDi, emitLeanGraphics } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1128,6 +1128,12 @@ function emitModuleBody(
       }
       return `${pad}.chart ${JSON.stringify(node.chartType || 'bar')} ${JSON.stringify(node.title || node.name)} ${valsFn}`;
     }
+    if (node.kind === 'canvas_2d') {
+      return `${pad}.text "div" (fun _ => ${JSON.stringify(`Canvas2D(${node.name}, ${node.widthPx}x${node.heightPx})`)})`;
+    }
+    if (node.kind === 'viewport_3d') {
+      return `${pad}.text "div" (fun _ => ${JSON.stringify(`Viewport3D(${node.name}, ${node.widthPx}x${node.heightPx}, fov=${node.fovDeg})`)})`;
+    }
     if (node.kind === 'stepper') {
       const edge = getIncomingEdge(graph.edges, node.id, 'active');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -1855,6 +1861,12 @@ function emitModuleBody(
         const key = src && (src.kind === 'collection' || src.kind === 'datasource') ? `(some ${JSON.stringify(sanitizeIdent(src.name))})` : 'none';
         return `${pad}.chart ${JSON.stringify(node.chartType || 'bar')} ${JSON.stringify(node.title || node.name)} ${key}`;
       }
+      if (node.kind === 'canvas_2d') {
+        return `${pad}.text "div" ${JSON.stringify(`Canvas2D(${node.name}, ${node.widthPx}x${node.heightPx})`)} "" "" none`;
+      }
+      if (node.kind === 'viewport_3d') {
+        return `${pad}.text "div" ${JSON.stringify(`Viewport3D(${node.name}, ${node.widthPx}x${node.heightPx})`)} "" "" none`;
+      }
       if (node.kind === 'stepper') {
         const edge = getIncomingEdge(graph.edges, node.id, 'active');
         const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -2042,6 +2054,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const domainLines = emitLeanDomainAndDi(graph);
   if (domainLines.length) {
     lines.push(...domainLines);
+  }
+  const gfxLines = emitLeanGraphics(graph);
+  if (gfxLines.length) {
+    lines.push(...gfxLines);
   }
 
   if (importLeanUI) {

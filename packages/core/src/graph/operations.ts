@@ -1058,6 +1058,142 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'shape_2d':
+      return {
+        id,
+        category: 'design',
+        kind: 'shape_2d',
+        name: `Shape2D${count}`,
+        shapeKind: 'rounded_rect',
+        xExpr: '70',
+        yExpr: '60',
+        widthExpr: '140',
+        heightExpr: '92',
+        radiusExpr: '18',
+        rotationExpr: '0',
+        fillHex: '#3b82f6',
+        strokeHex: '#93c5fd',
+        strokeWidth: 2,
+        opacity: 0.92,
+        textContent: `Shape ${count}`,
+        sides: 6,
+        x,
+        y
+      };
+    case 'drawing_context':
+      return {
+        id,
+        category: 'design',
+        kind: 'drawing_context',
+        name: `DrawingCtx${count}`,
+        description: 'Low-level immediate DrawingContext command stream',
+        clearBeforeDraw: false,
+        commands: [
+          { op: 'setGradient', xExpr: '0', yExpr: '0', x2Expr: '360', y2Expr: '220', color: '#1e3a8a', color2: '#7c3aed' },
+          { op: 'fillRect', xExpr: '24', yExpr: '24', wExpr: '140', hExpr: '84', color: '#3b82f6', alpha: 0.88 },
+          { op: 'drawCircle', xExpr: '240', yExpr: '110', rExpr: '48', color: '#10b981', strokeColor: '#a7f3d0', lineWidth: 2.5 },
+          { op: 'drawLine', xExpr: '30', yExpr: '168', x2Expr: '320', y2Expr: '168', strokeColor: '#f59e0b', lineWidth: 3 },
+          { op: 'drawText', xExpr: '32', yExpr: '198', text: 'DrawingContext 2D API', color: '#f8fafc', font: '600 13px Inter, system-ui, sans-serif' }
+        ],
+        script: '',
+        x,
+        y
+      };
+    case 'canvas_2d':
+      return {
+        id,
+        category: 'view',
+        kind: 'canvas_2d',
+        name: `Canvas2D${count}`,
+        widthPx: 460,
+        heightPx: 260,
+        bgHex: '#0f172a',
+        showGrid: true,
+        gridStepPx: 24,
+        interactiveDraw: true,
+        brushColor: '#38bdf8',
+        brushWidth: 3,
+        activeTool: 'pen',
+        zoom: 1,
+        ariaLabel: `2D Drawing Canvas ${count}`,
+        x,
+        y
+      };
+    case 'model_3d':
+      return {
+        id,
+        category: 'design',
+        kind: 'model_3d',
+        name: `Model3D${count}`,
+        primitive: 'torus_knot',
+        posXExpr: '0',
+        posYExpr: '0',
+        posZExpr: '0',
+        rotXExpr: '15',
+        rotYExpr: '30',
+        rotZExpr: '0',
+        scaleExpr: '1',
+        segments: 28,
+        objSource: '',
+        gltfUrl: '',
+        material: {
+          colorHex: '#38bdf8',
+          metallic: 0.35,
+          roughness: 0.32,
+          emissiveHex: '#0f172a',
+          opacity: 1,
+          wireframe: false,
+          doubleSided: false
+        },
+        x,
+        y
+      };
+    case 'light_3d':
+      return {
+        id,
+        category: 'design',
+        kind: 'light_3d',
+        name: `Light3D${count}`,
+        lightKind: 'directional',
+        colorHex: '#fffbeb',
+        intensity: 1.25,
+        posX: 4,
+        posY: 6,
+        posZ: 5,
+        castShadows: true,
+        x,
+        y
+      };
+    case 'viewport_3d':
+      return {
+        id,
+        category: 'view',
+        kind: 'viewport_3d',
+        name: `Viewport3D${count}`,
+        widthPx: 460,
+        heightPx: 280,
+        renderer: 'auto',
+        bgHex: '#0b1120',
+        cameraMode: 'perspective',
+        fovDeg: 45,
+        cameraDist: 4.5,
+        cameraYawDeg: 35,
+        cameraPitchDeg: 22,
+        autoRotate: true,
+        autoRotateSpeed: 24,
+        enableOrbit: true,
+        showGrid: true,
+        showAxes: true,
+        wireframe: false,
+        shading: 'pbr',
+        ambientLightHex: '#94a3b8',
+        ambientIntensity: 0.35,
+        keyLightPos: [4, 6, 5],
+        keyLightHex: '#ffffff',
+        ariaLabel: `WebGL 3D Viewport ${count}`,
+        x,
+        y
+      };
   }
 }
 

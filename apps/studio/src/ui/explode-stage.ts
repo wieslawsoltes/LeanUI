@@ -394,6 +394,18 @@ class ExplodeStageController {
       if (n.kind === 'resource') {
         return { accent: '#14b8a6', subText: `${(n.locales || []).join(', ')} · ${(n.tokens || []).length} tokens`, badgeText: 'RES' };
       }
+      if (n.kind === 'shape_2d') {
+        return { accent: '#f472b6', subText: `${n.shapeKind} (${n.xExpr}, ${n.yExpr})`, badgeText: 'SHAPE 2D' };
+      }
+      if (n.kind === 'drawing_context') {
+        return { accent: '#f43f5e', subText: `${(n.commands || []).length} draw ops`, badgeText: 'DRAW CTX' };
+      }
+      if (n.kind === 'model_3d') {
+        return { accent: '#0ea5e9', subText: `${n.primitive} · ${n.segments} segs`, badgeText: 'MODEL 3D' };
+      }
+      if (n.kind === 'light_3d') {
+        return { accent: '#f59e0b', subText: `${n.lightKind} ×${n.intensity}`, badgeText: 'LIGHT 3D' };
+      }
       return { accent: '#14b8a6', subText: n.kind, badgeText: 'DESIGN' };
     });
 

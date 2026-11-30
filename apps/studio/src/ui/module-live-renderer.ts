@@ -35,6 +35,7 @@ import {
   type WorkflowLinkKind
 } from '@leanui/core';
 import type { StudioState } from '../state.js';
+import { mountCanvas2DControl, mountViewport3DControl } from './graphics-renderer.js';
 
 export interface ConnectedModuleLink {
   id: string;
@@ -1206,6 +1207,20 @@ export function renderLiveModuleUi(args: {
             `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%;justify-content:flex-end"><div style="width:100%;height:${Math.max(8, Math.round((x.v / maxV) * 100))}%;background:${escapeHtml(node.accentHex || '#2563eb')};border-radius:4px 4px 0 0;opacity:0.88" title="${escapeHtml(x.lbl)}: ${x.v}"></div><span style="font-size:9px;opacity:0.7;overflow:hidden;text-overflow:ellipsis;max-width:44px;white-space:nowrap">${escapeHtml(x.lbl)}</span></div>`
         )
         .join('')}</div>`;
+      return box;
+    }
+
+    if (node.kind === 'canvas_2d') {
+      const box = document.createElement('div');
+      box.className = 'gen-canvas2d-wrap';
+      mountCanvas2DControl(box, node, graph, env, { compact: true });
+      return box;
+    }
+
+    if (node.kind === 'viewport_3d') {
+      const box = document.createElement('div');
+      box.className = 'gen-viewport3d-wrap';
+      mountViewport3DControl(box, node, graph, env, { compact: true });
       return box;
     }
 

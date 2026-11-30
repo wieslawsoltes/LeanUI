@@ -2147,7 +2147,9 @@ function loadPreset(key: PresetKey): void {
     workspace_ide: 'mod_workspace_ide',
     nav_dashboard: 'mod_nav_dashboard',
     di_simple: 'mod_di_simple',
-    clean_arch_orm: 'mod_clean_arch_orm'
+    clean_arch_orm: 'mod_clean_arch_orm',
+    canvas_2d_studio: 'mod_canvas_2d_studio',
+    webgl_3d_studio: 'mod_webgl_3d_studio'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {

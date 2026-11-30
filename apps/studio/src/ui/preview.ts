@@ -1,4 +1,5 @@
 import { highlightHtmlLine, highlightLeanLine, highlightTsxLine } from '@leanui/codegen';
+import { mountCanvas2DControl, mountViewport3DControl } from './graphics-renderer.js';
 import {
   DATA_PROVIDER_META,
   advanceStateMachine,
@@ -831,6 +832,18 @@ function renderTemplateSceneNode(
       el.className = 'gen-templated-control';
       el.innerHTML = `<div style="font-size:11px;font-weight:700">${escapeHtml(ctx.interp(node.templateName || node.name))}</div>`;
       appendChildren(el);
+      return wrapSelectable(el);
+    }
+    case 'canvas_2d': {
+      const el = document.createElement('div');
+      el.className = 'gen-canvas-2d';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#f472b6">2D Canvas · ${node.widthPx}×${node.heightPx}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'viewport_3d': {
+      const el = document.createElement('div');
+      el.className = 'gen-viewport-3d';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#38bdf8">3D WebGL Viewport · ${node.widthPx}×${node.heightPx}</div>`;
       return wrapSelectable(el);
     }
   }
@@ -2444,6 +2457,22 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
+    if (node.kind === 'canvas_2d') {
+      const box = document.createElement('div');
+      box.className = 'gen-canvas2d-wrap';
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      return box;
+    }
+
+    if (node.kind === 'viewport_3d') {
+      const box = document.createElement('div');
+      box.className = 'gen-viewport3d-wrap';
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      return box;
+    }
+
     if (node.kind === 'tree_view') {
       const box = document.createElement('div');
       box.className = 'gen-tree-view';
@@ -3752,6 +3781,42 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
         )
         .join('');
     }
+  });
+
+  getNodesByKind(graph.nodes, 'canvas_2d').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountCanvas2DControl(box, node, graph, env, {
+      onUserDraw: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onDraw');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            const nextState = applyActionToState(graph, act, state.runtimeState);
+            state.runtimeState = nextState;
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      }
+    });
+  });
+
+  getNodesByKind(graph.nodes, 'viewport_3d').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountViewport3DControl(box, node, graph, env, {
+      onUserOrbit: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onOrbit');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            const nextState = applyActionToState(graph, act, state.runtimeState);
+            state.runtimeState = nextState;
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      }
+    });
   });
 
   getNodesByKind(graph.nodes, 'templated_control').forEach((node) => {

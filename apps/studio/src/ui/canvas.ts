@@ -282,6 +282,18 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `<tree> "${node.title}" (${(node.items || []).length} nodes)`;
     case 'templated_control':
       return `<${node.templateName || 'Template'}> • ${Object.keys(node.propValues || {}).length} bindings`;
+    case 'canvas_2d':
+      return `<canvas2d> ${node.widthPx}×${node.heightPx} • ${node.interactiveDraw ? `Draw:${node.activeTool}` : 'Static'}`;
+    case 'shape_2d':
+      return `${node.shapeKind} (${node.xExpr}, ${node.yExpr}) ${node.fillHex}`;
+    case 'drawing_context':
+      return `DrawingContext • ${(node.commands || []).length} cmds${node.script?.trim() ? ' + script' : ''}`;
+    case 'viewport_3d':
+      return `<webgl3d:${node.shading}> ${node.widthPx}×${node.heightPx} FOV:${node.fovDeg}°`;
+    case 'model_3d':
+      return `${node.primitive} • ${node.material?.colorHex || '#38bdf8'} (${node.segments} segs)`;
+    case 'light_3d':
+      return `${node.lightKind} light ${node.colorHex} ×${node.intensity}`;
   }
 }
 
@@ -445,6 +457,18 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'Tree';
     case 'templated_control':
       return 'Tpl';
+    case 'canvas_2d':
+      return 'Canvas2D';
+    case 'shape_2d':
+      return node.shapeKind;
+    case 'drawing_context':
+      return 'DrawCtx';
+    case 'viewport_3d':
+      return 'WebGL3D';
+    case 'model_3d':
+      return node.primitive;
+    case 'light_3d':
+      return 'Light3D';
   }
 }
 
@@ -474,6 +498,14 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#10b981';
     case 'style':
       return '#f43f5e';
+    case 'shape_2d':
+      return '#ec4899';
+    case 'drawing_context':
+      return '#f43f5e';
+    case 'model_3d':
+      return '#0ea5e9';
+    case 'light_3d':
+      return '#f59e0b';
     case 'resource':
       return '#14b8a6';
     case 'datasource':

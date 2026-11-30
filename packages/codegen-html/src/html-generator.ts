@@ -26,7 +26,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitJsDomainAndDi } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitJsDomainAndDi, emitJsGraphicsRuntime } from '@leanui/codegen-common';
 
 function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
@@ -446,6 +446,12 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       const keyAttr = src ? ` data-bind-list="${escapeHtml(sanitizeIdent(src.name))}"` : '';
       return `${pad}<figure class="gen-chart"><figcaption style="font-weight:600;margin-bottom:6px">${escapeHtml(node.title)}</figcaption><ul class="data-list"${keyAttr} data-template="{${escapeHtml(node.labelField)}}: {${escapeHtml(node.valueField)}}" data-empty="No data"></ul></figure>`;
     }
+    if (node.kind === 'canvas_2d') {
+      return `${pad}<div style="content-visibility:auto;contain-intrinsic-size:auto 280px"><canvas data-lean-canvas2d="${escapeHtml(node.name)}" width="${node.widthPx || 460}" height="${node.heightPx || 260}" data-bg="${escapeHtml(node.bgHex || '#0f172a')}" role="img" aria-label="${escapeHtml(node.ariaLabel || node.name)}" style="width:100%;max-width:${node.widthPx || 460}px;border-radius:8px;border:1px solid #334155"></canvas></div>`;
+    }
+    if (node.kind === 'viewport_3d') {
+      return `${pad}<div style="content-visibility:auto;contain-intrinsic-size:auto 300px"><canvas data-lean-viewport3d="${escapeHtml(node.name)}" width="${node.widthPx || 460}" height="${node.heightPx || 280}" data-bg="${escapeHtml(node.bgHex || '#0b1120')}" role="img" aria-label="${escapeHtml(node.ariaLabel || node.name)}" style="width:100%;max-width:${node.widthPx || 460}px;border-radius:8px;border:1px solid #334155"></canvas></div>`;
+    }
     if (node.kind === 'stepper') {
       const stepsHtml = (node.steps || []).map((s, i) => `<span class="badge">${i + 1}. ${escapeHtml(s)}</span>`).join(' ');
       return `${pad}<div class="layout-row">${stepsHtml}</div>`;
@@ -796,6 +802,7 @@ ${actionCases || '      default: break;'}
 
     function render() {
       const env = deriveEnv();
+      if (typeof __renderAllGraphics === 'function') __renderAllGraphics(env);
 
       document.querySelectorAll('[data-bind-text]').forEach(el => {
         const key = el.getAttribute('data-bind-text');
@@ -1085,7 +1092,7 @@ ${actionCases || '      default: break;'}
 
     render();
     DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
-${emitJsDomainAndDi(graph)}  </script>
+${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}  </script>
 </body>
 </html>
 `;

@@ -55,6 +55,7 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
 
   // Assign base architectural layer floor so Design/Data/State/Logic/View never invert
   const minLayerFor = (n: GraphNode): number => {
+    if (n.kind === 'shape_2d' || n.kind === 'drawing_context' || n.kind === 'model_3d' || n.kind === 'light_3d') return 1;
     if (n.category === 'design' || n.kind === 'datasource') return 0;
     if (n.kind === 'domain_entity' || n.kind === 'service_contract') return 0;
     if (n.kind === 'db_mapping' || n.kind === 'service_class' || n.kind === 'mock_service') return 1;

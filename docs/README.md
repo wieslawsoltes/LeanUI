@@ -58,6 +58,7 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 | **[Tutorial · `▶ Proto` & `⇄ Stages` Modes](./guide-prototype-and-stages.md)** | Interactive multi-screen device prototypes, Auto-Follow transitions, Shared VMs rail, standalone HTML prototype export, and 3-Stage MVVM auditing. |
 | **[Tutorial · `❖ Explode` & `🧊 3D Orbit`](./guide-explode-and-3d-orbit.md)** | 4-plane 3D CAD assembly inspection, ViewCube & `3DFORBIT` arcball, live 3D buttons, and historical 3D state stacks. |
 | **[Tutorial · DI, IoC, Domain, ORM & Mocking](./guide-di-ioc-domain-orm-mocking.md)** | Build Clean Architecture apps: Domain Entities, SQL/EF/Diesel DB Mappings, Service Contracts, IoC Containers, Captive/Circular checks, Live Mocks & Multi-Target CodeGen. |
+| **[Tutorial · 2D Canvas, DrawingContext & 3D WebGL](./guide-canvas-drawing-and-3d.md)** | Build interactive 2D drawing canvases, reactive vector shapes, low-level `DrawingContext` pipelines, and hardware-accelerated WebGL 3D model scenes with `.obj` import & 5-target CodeGen. |
 | **[10,000+ Scale & Scratchpad Architecture](./13-large-scale-architecture-and-scratchpad.md)** | Deep architectural reference for `SolutionGraphIndex`, `SpatialGridIndex`, 10k verification deduplication, and Scratchpad internals. |
 | **[Tutorial 1 · Server Load Monitor (Granular)](./guide-build-first-app.md)** | 11 progressive full-app, panel & graph snapshots from blank workspace to proved, debugged, 3D-exploded, exported app. |
 | **[Tutorial 2 · Styled Task Tracker (Granular)](./guide-build-task-app.md)** | 7 progressive snapshots covering `Collection`, `ListView`/Table, WCAG AAA `StyleToken` Inspector, full-app Live Testing, and `3D Orbit` time-travel. |
@@ -79,5 +80,6 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 | :--- | :--- |
 | **[Node Catalog Reference (All 75 Node Kinds)](./02-graph-editor-and-nodes.md)** | Complete port-by-port reference for every node kind, Visual Logic Editor (`ƒ`), smart wiring, and 5 auto-layouts. |
 | **[Domain, ORM, DI/IoC & Mocking Reference](./14-di-domain-orm-reference.md)** | Schemas, typed ports (`DomainModel`/`ServiceContract`/`Service`), `DI001`–`DI004`/`DOM`/`ORM`/`MOCK` rules, lifetime matrix & templates. |
+| **[2D Canvas, DrawingContext & 3D WebGL Reference](./15-graphics-2d-3d-reference.md)** | All 6 graphics node kinds, `DrawShape`/`DrawCmd`/`Scene3D` ports, Wavefront `.obj` parser, `GFX001`–`GFX003` verifier rules & 5-target CodeGen. |
 | **[CodeGen, CLI, 54-Tool MCP & ACP v2 Reference](./07-codegen-cli-and-mcp.md)** | Multi-target emitters, `@leanui/cli` flags, all 54 MCP tools, 7 resources, 6 prompts, and external IDE configs. |
 | **[Architecture & Large-Scale Guidelines](./09-architecture-and-agent-guidelines.md)** | Canonical multi-project Solution layering, ViewModel/View hygiene, Lean 4 proof practices, and team/agent workflows. |

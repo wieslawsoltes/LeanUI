@@ -17,7 +17,10 @@ export type PortType =
   | 'LeanDecl'
   | 'DomainModel'
   | 'ServiceContract'
-  | 'Service';
+  | 'Service'
+  | 'DrawShape'
+  | 'DrawCmd'
+  | 'Scene3D';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
@@ -43,7 +46,14 @@ export type ViewModelNodeKind =
   | 'subprogram'
   | 'module_ref';
 export type DataNodeKind = 'datasource' | 'data_query';
-export type DesignNodeKind = 'style' | 'resource' | 'control_template';
+export type DesignNodeKind =
+  | 'style'
+  | 'resource'
+  | 'control_template'
+  | 'shape_2d'
+  | 'drawing_context'
+  | 'model_3d'
+  | 'light_3d';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -87,7 +97,9 @@ export type ViewNodeKind =
   | 'badge'
   | 'avatar'
   | 'divider'
-  | 'templated_control';
+  | 'templated_control'
+  | 'canvas_2d'
+  | 'viewport_3d';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1277,7 +1289,202 @@ export type ViewModelNode =
   | SubProgramNode
   | ModuleRefNode;
 
-export type DesignNode = StyleTokenNode | ResourceBundleNode | ControlTemplateNode;
+export type DesignNode =
+  | StyleTokenNode
+  | ResourceBundleNode
+  | ControlTemplateNode
+  | Shape2DNode
+  | DrawingContextNode
+  | Model3DNode
+  | Light3DNode;
+
+/* =========================================================================
+ * 2D CANVAS, SHAPES, LOW-LEVEL DRAWING CONTEXT & 3D WEBGL GRAPHICS ENGINE
+ * ========================================================================= */
+
+export type Canvas2DTool = 'pen' | 'rect' | 'circle' | 'line' | 'eraser' | 'select';
+
+export interface Canvas2DNode extends BaseNode {
+  category: 'view';
+  kind: 'canvas_2d';
+  widthPx: number;
+  heightPx: number;
+  bgHex: string;
+  showGrid: boolean;
+  gridStepPx: number;
+  interactiveDraw: boolean;
+  brushColor: string;
+  brushWidth: number;
+  activeTool: Canvas2DTool;
+  zoom?: number;
+  ariaLabel?: string;
+}
+
+export type Shape2DKind =
+  | 'rect'
+  | 'rounded_rect'
+  | 'circle'
+  | 'ellipse'
+  | 'line'
+  | 'polygon'
+  | 'star'
+  | 'path'
+  | 'text'
+  | 'bezier';
+
+export interface Shape2DNode extends BaseNode {
+  category: 'design';
+  kind: 'shape_2d';
+  shapeKind: Shape2DKind;
+  xExpr: string;
+  yExpr: string;
+  widthExpr: string;
+  heightExpr: string;
+  radiusExpr: string;
+  rotationExpr: string;
+  fillHex: string;
+  strokeHex: string;
+  strokeWidth: number;
+  opacity: number;
+  textContent?: string;
+  svgPath?: string;
+  points?: Array<{ x: number; y: number }>;
+  sides?: number;
+  sidesExpr?: string;
+}
+
+export type DrawCommandOp =
+  | 'save'
+  | 'restore'
+  | 'translate'
+  | 'rotate'
+  | 'scale'
+  | 'fillRect'
+  | 'strokeRect'
+  | 'drawCircle'
+  | 'drawEllipse'
+  | 'drawLine'
+  | 'drawArc'
+  | 'drawPath'
+  | 'drawText'
+  | 'setGradient'
+  | 'setShadow'
+  | 'setStyle';
+
+export interface DrawCommandDef {
+  op: DrawCommandOp;
+  xExpr?: string;
+  yExpr?: string;
+  wExpr?: string;
+  hExpr?: string;
+  rExpr?: string;
+  x2Expr?: string;
+  y2Expr?: string;
+  angleExpr?: string;
+  startAngleExpr?: string;
+  endAngleExpr?: string;
+  color?: string;
+  color2?: string;
+  strokeColor?: string;
+  lineWidth?: number;
+  alpha?: number;
+  text?: string;
+  font?: string;
+  path?: string;
+}
+
+export interface DrawingContextNode extends BaseNode {
+  category: 'design';
+  kind: 'drawing_context';
+  description?: string;
+  clearBeforeDraw?: boolean;
+  commands: DrawCommandDef[];
+  /** Optional multi-line imperative DrawingContext mini-DSL script. */
+  script?: string;
+}
+
+export type Viewport3DRenderer = 'webgl2' | 'webgl' | 'auto';
+export type Viewport3DShading = 'pbr' | 'phong' | 'flat' | 'wireframe';
+
+export interface Viewport3DNode extends BaseNode {
+  category: 'view';
+  kind: 'viewport_3d';
+  widthPx: number;
+  heightPx: number;
+  renderer: Viewport3DRenderer;
+  bgHex: string;
+  cameraMode: 'perspective' | 'orthographic';
+  fovDeg: number;
+  cameraDist: number;
+  cameraYawDeg: number;
+  cameraPitchDeg: number;
+  autoRotate: boolean;
+  autoRotateSpeed: number;
+  enableOrbit: boolean;
+  showGrid: boolean;
+  showAxes: boolean;
+  wireframe: boolean;
+  shading: Viewport3DShading;
+  ambientLightHex: string;
+  ambientIntensity: number;
+  keyLightPos: [number, number, number];
+  keyLightHex: string;
+  ariaLabel?: string;
+}
+
+export type Model3DPrimitive =
+  | 'cube'
+  | 'sphere'
+  | 'torus'
+  | 'cylinder'
+  | 'cone'
+  | 'pyramid'
+  | 'plane'
+  | 'icosahedron'
+  | 'torus_knot'
+  | 'custom_obj'
+  | 'gltf_url';
+
+export interface Material3DDef {
+  colorHex: string;
+  metallic: number;
+  roughness: number;
+  emissiveHex?: string;
+  opacity?: number;
+  wireframe?: boolean;
+  doubleSided?: boolean;
+}
+
+export interface Model3DNode extends BaseNode {
+  category: 'design';
+  kind: 'model_3d';
+  primitive: Model3DPrimitive;
+  posXExpr: string;
+  posYExpr: string;
+  posZExpr: string;
+  rotXExpr: string;
+  rotYExpr: string;
+  rotZExpr: string;
+  scaleExpr: string;
+  segments: number;
+  objSource?: string;
+  gltfUrl?: string;
+  material: Material3DDef;
+}
+
+export type Light3DKind = 'directional' | 'point' | 'hemisphere' | 'ambient';
+
+export interface Light3DNode extends BaseNode {
+  category: 'design';
+  kind: 'light_3d';
+  lightKind: Light3DKind;
+  colorHex: string;
+  intensity: number;
+  posX: number;
+  posY: number;
+  posZ: number;
+  castShadows?: boolean;
+}
 export type DataNode = DataSourceNode | DataQueryNode;
 
 /* =========================================================================
@@ -1508,7 +1715,9 @@ export type ViewNode =
   | BadgeNode
   | AvatarNode
   | DividerNode
-  | TemplatedControlNode;
+  | TemplatedControlNode
+  | Canvas2DNode
+  | Viewport3DNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -1562,6 +1771,10 @@ export type NodeByKindMap = {
   style: StyleTokenNode;
   resource: ResourceBundleNode;
   control_template: ControlTemplateNode;
+  shape_2d: Shape2DNode;
+  drawing_context: DrawingContextNode;
+  model_3d: Model3DNode;
+  light_3d: Light3DNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
@@ -1611,6 +1824,8 @@ export type NodeByKindMap = {
   avatar: AvatarNode;
   divider: DividerNode;
   templated_control: TemplatedControlNode;
+  canvas_2d: Canvas2DNode;
+  viewport_3d: Viewport3DNode;
 };
 
 export interface GraphEdge {
@@ -1657,7 +1872,9 @@ export type PresetKey =
   | 'workspace_ide'
   | 'nav_dashboard'
   | 'di_simple'
-  | 'clean_arch_orm';
+  | 'clean_arch_orm'
+  | 'canvas_2d_studio'
+  | 'webgl_3d_studio';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -1971,7 +2188,8 @@ export type ModuleTemplateCategory =
   | 'Design'
   | 'Data'
   | 'Workflows'
-  | 'Domain & DI';
+  | 'Domain & DI'
+  | 'Graphics & 3D';
 
 export interface ModuleTemplateMeta {
   id: string;

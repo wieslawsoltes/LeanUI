@@ -24,7 +24,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitTsDomainAndDi } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitTsDomainAndDi, emitTsGraphicsRuntime } from '@leanui/codegen-common';
 
 function leanTypeToTs(t: LeanType): string {
   if (t === 'Nat' || t === 'Int') return 'number';
@@ -503,6 +503,12 @@ export function generateReactTsx(graph: SpecGraph): string {
       const key = src && (src.kind === 'collection' || src.kind === 'datasource' || src.kind === 'data_query') ? sanitizeIdent(src.name) : null;
       return `${pad}<figure className="gen-chart"><figcaption>${node.title}</figcaption>${key ? `{env.${key}.map((r, i) => <div key={i}>{String((r as Record<string, unknown>)[${JSON.stringify(node.labelField)}])}: {String((r as Record<string, unknown>)[${JSON.stringify(node.valueField)}])}</div>)}` : ''}</figure>`;
     }
+    if (node.kind === 'canvas_2d') {
+      return `${pad}<LeanCanvas2DView widthPx={${node.widthPx || 460}} heightPx={${node.heightPx || 260}} bgHex={${JSON.stringify(node.bgHex || '#0f172a')}} showGrid={${Boolean(node.showGrid)}} interactiveDraw={${Boolean(node.interactiveDraw)}} brushColor={${JSON.stringify(node.brushColor || '#38bdf8')}} ariaLabel={${JSON.stringify(node.ariaLabel || node.name)}} env={env as unknown as Record<string, unknown>} />`;
+    }
+    if (node.kind === 'viewport_3d') {
+      return `${pad}<LeanViewport3DView widthPx={${node.widthPx || 460}} heightPx={${node.heightPx || 280}} bgHex={${JSON.stringify(node.bgHex || '#0b1120')}} fovDeg={${node.fovDeg || 45}} enableOrbit={${Boolean(node.enableOrbit)}} ariaLabel={${JSON.stringify(node.ariaLabel || node.name)}} env={env as unknown as Record<string, unknown>} />`;
+    }
     if (node.kind === 'stepper') {
       const edge = getIncomingEdge(graph.edges, node.id, 'active');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -748,5 +754,5 @@ ${jsxTree || '      <div />'}
 }
 
 export default ${appName};
-${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}`;
+${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}`;
 }

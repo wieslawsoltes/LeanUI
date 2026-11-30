@@ -616,6 +616,98 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
       g.title = name;
       return g;
     }
+  },
+  {
+    id: 'canvas_2d_drawing',
+    name: '2D Vector Canvas & Shapes Board',
+    kind: 'screen',
+    category: 'Graphics & 3D',
+    defaultFolder: 'Graphics/2D',
+    defaultName: 'VectorCanvasView',
+    description: 'Interactive 2D Drawing Canvas with reactive Shapes, DrawingContext overlay, and Pen/Rect/Circle/Line drawing toolbar.',
+    tags: ['canvas', '2d', 'shapes', 'drawing-context'],
+    createGraph: (name) => {
+      const g = clonePreset('canvas_2d_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'drawing_context_custom',
+    name: 'Low-Level DrawingContext Custom Visual',
+    kind: 'design',
+    category: 'Graphics & 3D',
+    defaultFolder: 'Graphics/DrawingContext',
+    defaultName: 'GaugeDrawingContext',
+    description: 'Imperative low-level DrawingContext pipeline with gradients, arcs, paths, transforms, and reactive state telemetry.',
+    tags: ['drawing-context', 'canvas', 'visual-api'],
+    createGraph: (name) => {
+      const rootId = uid('v');
+      const canvasId = uid('v');
+      const ctxId = uid('ctx');
+      const stId = uid('st');
+      return {
+        title: name,
+        nodes: [
+          { id: stId, category: 'viewmodel', kind: 'state', name: 'progress', leanType: 'Nat', initValue: '72', x: 40, y: 60 },
+          {
+            id: ctxId,
+            category: 'design',
+            kind: 'drawing_context',
+            name: `${name}Ctx`,
+            description: 'Custom radial gauge drawn via immediate DrawingContext primitives',
+            commands: [
+              { op: 'setGradient', xExpr: '0', yExpr: '0', x2Expr: '380', y2Expr: '220', color: '#0f172a', color2: '#1e293b' },
+              { op: 'drawArc', xExpr: '190', yExpr: '115', rExpr: '72', startAngleExpr: '0', endAngleExpr: '360', strokeColor: '#334155', lineWidth: 10 },
+              { op: 'drawArc', xExpr: '190', yExpr: '115', rExpr: '72', startAngleExpr: '0', endAngleExpr: 'progress * 3', strokeColor: '#10b981', lineWidth: 10 },
+              { op: 'drawText', xExpr: '152', yExpr: '120', text: '{progress}%', color: '#f8fafc', font: '700 24px Inter, system-ui, sans-serif' }
+            ],
+            script: '',
+            x: 320,
+            y: 60
+          },
+          { id: rootId, category: 'view', kind: 'container', name: `${name}Root`, tag: 'section', layout: 'col', styleVariant: 'card', x: 600, y: 40 },
+          {
+            id: canvasId,
+            category: 'view',
+            kind: 'canvas_2d',
+            name: `${name}Canvas`,
+            widthPx: 380,
+            heightPx: 220,
+            bgHex: '#0f172a',
+            showGrid: false,
+            gridStepPx: 20,
+            interactiveDraw: true,
+            brushColor: '#10b981',
+            brushWidth: 2,
+            activeTool: 'pen',
+            ariaLabel: `${name} DrawingContext Surface`,
+            x: 880,
+            y: 60
+          }
+        ],
+        edges: [
+          { id: uid('e'), fromNode: stId, fromPort: 'val', toNode: ctxId, toPort: 'data' },
+          { id: uid('e'), fromNode: ctxId, fromPort: 'draw', toNode: canvasId, toPort: 'draw' },
+          { id: uid('e'), fromNode: rootId, fromPort: 'children', toNode: canvasId, toPort: 'parent' }
+        ]
+      };
+    }
+  },
+  {
+    id: 'webgl_3d_scene',
+    name: '3D WebGL Model & Scene Viewport',
+    kind: 'screen',
+    category: 'Graphics & 3D',
+    defaultFolder: 'Graphics/3D',
+    defaultName: 'WebGLSceneView',
+    description: 'Hardware-accelerated WebGL 3D Viewport with procedural meshes, custom Wavefront .obj geometry, lights, and orbit camera.',
+    tags: ['webgl', '3d', 'models', 'obj', 'viewport'],
+    createGraph: (name) => {
+      const g = clonePreset('webgl_3d_studio');
+      g.title = name;
+      return g;
+    }
   }
 ];
 
@@ -820,6 +912,28 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       createModuleFromTemplate(solution, proj.id, 'domain_entity_model', `${proj.namespace}Entity`, 'Domain/Models');
       createModuleFromTemplate(solution, proj.id, 'db_orm_repository', `${proj.namespace}DbMap`, 'Infrastructure/Database');
       createModuleFromTemplate(solution, proj.id, 'di_service_container', `${proj.namespace}Container`, 'Services/DI');
+      return proj;
+    }
+  },
+  {
+    id: 'graphics_engine_layer',
+    name: '2D Canvas, DrawingContext & 3D WebGL Engine',
+    defaultNamespace: 'GraphicsEngine',
+    color: '#ec4899',
+    description: 'Interactive 2D vector drawing canvases, low-level DrawingContext visual renderers, and hardware-accelerated WebGL 3D model scenes.',
+    folders: ['Canvas2D', 'DrawingContext', 'Scenes3D'],
+    modulesSummary: ['VectorCanvasView (2D)', 'GaugeDrawingContext (Ctx)', 'WebGLSceneView (3D)'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#ec4899',
+        description: '2D Vector Canvases, DrawingContext Renderers & 3D WebGL Scenes',
+        folders: ['Canvas2D', 'DrawingContext', 'Scenes3D'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'canvas_2d_drawing', `${proj.namespace}Canvas2D`, 'Canvas2D');
+      createModuleFromTemplate(solution, proj.id, 'drawing_context_custom', `${proj.namespace}GaugeCtx`, 'DrawingContext');
+      createModuleFromTemplate(solution, proj.id, 'webgl_3d_scene', `${proj.namespace}Scene3D`, 'Scenes3D');
       return proj;
     }
   }
@@ -1800,6 +1914,105 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.scratchpads = [
         createScratchpadBoardFromTemplate(sln, 'di_mock_harness', checkoutView.id, 'Clean Arch · Live vs. Stub vs. 504 Fault'),
         createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', checkoutView.id, 'Connected DI & ORM Cluster Test')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'graphics_2d_3d_starter',
+    name: '2D Canvas & 3D WebGL Graphics Starter',
+    category: 'Starter',
+    badge: '2 Projects · 3 Graphics Views · Live 2D & 3D',
+    description: 'Clean starter combining a reactive 2D Vector Canvas & DrawingContext board with a live WebGL 3D Model Viewport and shared controls.',
+    projectsSummary: [
+      'Graphics.2D (VectorCanvasView, GaugeDrawingContext)',
+      'Graphics.3D (WebGLSceneView)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || '2D Canvas, DrawingContext & 3D WebGL Graphics Starter');
+      const p2d = addProjectShell(sln, 'Graphics.2D', {
+        namespace: 'Gfx.TwoD',
+        color: '#ec4899',
+        description: 'Interactive 2D Canvas controls, Vector Shapes & DrawingContext pipelines',
+        folders: ['Canvas', 'DrawingContext']
+      });
+      const p3d = addProjectShell(sln, 'Graphics.3D', {
+        namespace: 'Gfx.ThreeD',
+        color: '#06b6d4',
+        description: 'Hardware-accelerated WebGL 3D viewports, procedural meshes & Wavefront OBJ models',
+        folders: ['Scenes'],
+        references: [p2d.id]
+      });
+      const c2d = createModuleFromTemplate(sln, p2d.id, 'canvas_2d_drawing', 'VectorCanvasView', 'Canvas')!;
+      const gCtx = createModuleFromTemplate(sln, p2d.id, 'drawing_context_custom', 'GaugeDrawingContext', 'DrawingContext')!;
+      const v3d = createModuleFromTemplate(sln, p3d.id, 'webgl_3d_scene', 'WebGLSceneView', 'Scenes')!;
+
+      addWorkflowLink(sln, { fromModuleId: gCtx.id, fromPort: 'output', toModuleId: c2d.id, toPort: 'input', kind: 'dependency', label: 'DrawingContext → Canvas' });
+      addWorkflowLink(sln, { fromModuleId: c2d.id, fromPort: 'output', toModuleId: v3d.id, toPort: 'input', kind: 'navigate', label: 'Switch to 3D Viewport →', transition: 'slide' });
+      addWorkflowLink(sln, { fromModuleId: v3d.id, fromPort: 'output', toModuleId: c2d.id, toPort: 'input', kind: 'navigate', label: 'Back to 2D Canvas ←', transition: 'fade' });
+
+      sln.activeModuleId = v3d.id;
+      sln.entryModuleId = c2d.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', v3d.id, '2D Canvas & 3D WebGL Live Visual Lab')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'graphics_cad_suite',
+    name: 'Full 2D/3D CAD & Visual Studio Suite',
+    category: 'Showcase',
+    badge: '3 Projects · 6 Modules · 2D Canvas + DrawingContext + WebGL 3D',
+    description:
+      'Complete multi-view CAD & visualization showcase featuring 2D Vector Sketch Canvas, Low-Level DrawingContext HUD Gauges, WebGL 3D Mesh & OBJ Viewer, Shared ViewModels, Flow wiring, and Scratchpad visual regression boards.',
+    projectsSummary: [
+      'Shared.ViewModels (CadSceneViewModel)',
+      'Graphics.2D (SketchPadCanvas, TelemetryGaugeCtx)',
+      'Graphics.3D (AssemblyWebGL3D, CrystalObjInspector, OverviewDashboard)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Full 2D Canvas, DrawingContext & 3D WebGL CAD Showcase');
+      const vmProj = addProjectShell(sln, 'Shared.ViewModels', {
+        namespace: 'Cad.ViewModels',
+        color: '#8b5cf6',
+        description: 'Shared angle, scale, and geometry parameter ViewModels',
+        folders: ['ViewModels']
+      });
+      const twoDProj = addProjectShell(sln, 'Graphics.2D', {
+        namespace: 'Cad.TwoD',
+        color: '#ec4899',
+        description: 'Interactive 2D SketchPad & low-level DrawingContext visual layers',
+        folders: ['Canvas', 'DrawingContext'],
+        references: [vmProj.id]
+      });
+      const threeDProj = addProjectShell(sln, 'Graphics.3D', {
+        namespace: 'Cad.ThreeD',
+        color: '#06b6d4',
+        description: 'WebGL 3D model assembly scenes, custom OBJ models & lighting',
+        folders: ['Scenes', 'Dashboards'],
+        references: [vmProj.id, twoDProj.id]
+      });
+
+      const vmMod = createModuleFromTemplate(sln, vmProj.id, 'viewmodel_store', 'CadSceneViewModel', 'ViewModels')!;
+      const sketch2d = createModuleFromTemplate(sln, twoDProj.id, 'canvas_2d_drawing', 'SketchPadCanvas', 'Canvas')!;
+      const gaugeCtx = createModuleFromTemplate(sln, twoDProj.id, 'drawing_context_custom', 'TelemetryGaugeCtx', 'DrawingContext')!;
+      const webgl3d = createModuleFromTemplate(sln, threeDProj.id, 'webgl_3d_scene', 'AssemblyWebGL3D', 'Scenes')!;
+      const objInspect = createModuleFromTemplate(sln, threeDProj.id, 'webgl_3d_scene', 'CrystalObjInspector', 'Scenes')!;
+      const dash = createModuleFromTemplate(sln, threeDProj.id, 'dashboard_screen', 'OverviewDashboard', 'Dashboards')!;
+
+      addWorkflowLink(sln, { fromModuleId: vmMod.id, fromPort: 'output', toModuleId: sketch2d.id, toPort: 'input', kind: 'state_sync', label: 'Sync 2D Params' });
+      addWorkflowLink(sln, { fromModuleId: vmMod.id, fromPort: 'output', toModuleId: webgl3d.id, toPort: 'input', kind: 'state_sync', label: 'Sync 3D Transform' });
+      addWorkflowLink(sln, { fromModuleId: gaugeCtx.id, fromPort: 'output', toModuleId: sketch2d.id, toPort: 'input', kind: 'dependency', label: 'HUD DrawingContext' });
+      addWorkflowLink(sln, { fromModuleId: sketch2d.id, fromPort: 'output', toModuleId: webgl3d.id, toPort: 'input', kind: 'navigate', label: 'Extrude to 3D →', transition: 'slide' });
+      addWorkflowLink(sln, { fromModuleId: webgl3d.id, fromPort: 'output', toModuleId: objInspect.id, toPort: 'input', kind: 'navigate', label: 'Inspect OBJ Mesh →', transition: 'fade' });
+      addWorkflowLink(sln, { fromModuleId: dash.id, fromPort: 'output', toModuleId: sketch2d.id, toPort: 'input', kind: 'navigate', label: 'Open 2D SketchPad →', transition: 'slide' });
+
+      sln.activeModuleId = webgl3d.id;
+      sln.entryModuleId = sketch2d.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', webgl3d.id, '2D Canvas + 3D WebGL CAD Comparison'),
+        createScratchpadBoardFromTemplate(sln, 'boundary_stress', sketch2d.id, '2D Shape Radius Boundary Stress')
       ];
       return sln;
     }

@@ -93,6 +93,12 @@ export function verifyGraph(
   const stateMachines = getNodesByKind(graph.nodes, 'state_machine');
   const validators = getNodesByKind(graph.nodes, 'validator');
   const controlTemplates = getNodesByKind(graph.nodes, 'control_template');
+  const canvases2d = getNodesByKind(graph.nodes, 'canvas_2d');
+  const shapes2d = getNodesByKind(graph.nodes, 'shape_2d');
+  const drawingContexts = getNodesByKind(graph.nodes, 'drawing_context');
+  const viewports3d = getNodesByKind(graph.nodes, 'viewport_3d');
+  const models3d = getNodesByKind(graph.nodes, 'model_3d');
+  const lights3d = getNodesByKind(graph.nodes, 'light_3d');
   const customFuncs = getLeanDefFunctions(graph.nodes);
 
   const states = getNodesByKind(graph.nodes, 'state');
@@ -1726,6 +1732,190 @@ export function verifyGraph(
     }
   });
 
+  // 6g. 2D Canvas, Shapes, Low-Level DrawingContext & 3D WebGL Verification (GFX001–GFX003)
+  canvases2d.forEach((cv) => {
+    if ((cv.widthPx ?? 0) < 32 || (cv.heightPx ?? 0) < 32 || (cv.widthPx ?? 0) > 4096 || (cv.heightPx ?? 0) > 4096) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX001',
+        nodeId: cv.id,
+        message: `Canvas2D '${cv.name}' dimensions (${cv.widthPx}×${cv.heightPx}) must be within 32..4096px`
+      });
+      invalidNodeIds.add(cv.id);
+    }
+    if (cv.bgHex && !isValidHexColor(cv.bgHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX001',
+        nodeId: cv.id,
+        message: `Canvas2D '${cv.name}' has invalid background hex color '${cv.bgHex}'`
+      });
+      invalidNodeIds.add(cv.id);
+    }
+    if (cv.brushColor && !isValidHexColor(cv.brushColor)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX001',
+        nodeId: cv.id,
+        message: `Canvas2D '${cv.name}' has invalid brush hex color '${cv.brushColor}'`
+      });
+      invalidNodeIds.add(cv.id);
+    }
+  });
+
+  shapes2d.forEach((sh) => {
+    const exprFields: Array<[string, string | undefined]> = [
+      ['xExpr', sh.xExpr],
+      ['yExpr', sh.yExpr],
+      ['widthExpr', sh.widthExpr],
+      ['heightExpr', sh.heightExpr],
+      ['radiusExpr', sh.radiusExpr],
+      ['rotationExpr', sh.rotationExpr],
+      ['sidesExpr', sh.sidesExpr]
+    ];
+    for (const [label, raw] of exprFields) {
+      const trimmed = String(raw ?? '').trim();
+      if (!trimmed || /^-?\d+(\.\d+)?$/.test(trimmed)) continue;
+      try {
+        ExprEngine.parse(trimmed);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'GFX002',
+          nodeId: sh.id,
+          message: `Shape2D '${sh.name}' has invalid expression in ${label} ('${trimmed}'): ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(sh.id);
+      }
+    }
+    if (sh.fillHex && !isValidHexColor(sh.fillHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX001',
+        nodeId: sh.id,
+        message: `Shape2D '${sh.name}' has invalid fill color '${sh.fillHex}'`
+      });
+      invalidNodeIds.add(sh.id);
+    }
+  });
+
+  drawingContexts.forEach((dc) => {
+    for (const cmd of dc.commands || []) {
+      const fields = [cmd.xExpr, cmd.yExpr, cmd.wExpr, cmd.hExpr, cmd.rExpr, cmd.x2Expr, cmd.y2Expr, cmd.angleExpr, cmd.startAngleExpr, cmd.endAngleExpr];
+      for (const raw of fields) {
+        const trimmed = String(raw ?? '').trim();
+        if (!trimmed || /^-?\d+(\.\d+)?$/.test(trimmed)) continue;
+        try {
+          ExprEngine.parse(trimmed);
+        } catch (err) {
+          diagnostics.push({
+            severity: 'error',
+            code: 'GFX002',
+            nodeId: dc.id,
+            message: `DrawingContext '${dc.name}' op '${cmd.op}' has invalid expression '${trimmed}': ${err instanceof Error ? err.message : String(err)}`
+          });
+          invalidNodeIds.add(dc.id);
+        }
+      }
+    }
+  });
+
+  viewports3d.forEach((vp) => {
+    if ((vp.widthPx ?? 0) < 64 || (vp.heightPx ?? 0) < 64 || (vp.widthPx ?? 0) > 4096 || (vp.heightPx ?? 0) > 4096) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX001',
+        nodeId: vp.id,
+        message: `Viewport3D '${vp.name}' dimensions (${vp.widthPx}×${vp.heightPx}) must be within 64..4096px`
+      });
+      invalidNodeIds.add(vp.id);
+    }
+    if (vp.bgHex && !isValidHexColor(vp.bgHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX001',
+        nodeId: vp.id,
+        message: `Viewport3D '${vp.name}' has invalid background hex color '${vp.bgHex}'`
+      });
+      invalidNodeIds.add(vp.id);
+    }
+    if ((vp.fovDeg ?? 45) < 10 || (vp.fovDeg ?? 45) > 150) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX003',
+        nodeId: vp.id,
+        message: `Viewport3D '${vp.name}' camera FOV (${vp.fovDeg}°) must be between 10° and 150°`
+      });
+      invalidNodeIds.add(vp.id);
+    }
+  });
+
+  models3d.forEach((m) => {
+    if ((m.segments ?? 16) < 3) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX003',
+        nodeId: m.id,
+        message: `Model3D '${m.name}' segments (${m.segments}) must be at least 3`
+      });
+      invalidNodeIds.add(m.id);
+    }
+    const exprs: Array<[string, string | undefined]> = [
+      ['posXExpr', m.posXExpr],
+      ['posYExpr', m.posYExpr],
+      ['posZExpr', m.posZExpr],
+      ['rotXExpr', m.rotXExpr],
+      ['rotYExpr', m.rotYExpr],
+      ['rotZExpr', m.rotZExpr],
+      ['scaleExpr', m.scaleExpr]
+    ];
+    for (const [label, raw] of exprs) {
+      const trimmed = String(raw ?? '').trim();
+      if (!trimmed || /^-?\d+(\.\d+)?$/.test(trimmed)) continue;
+      try {
+        ExprEngine.parse(trimmed);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'GFX002',
+          nodeId: m.id,
+          message: `Model3D '${m.name}' has invalid expression in ${label} ('${trimmed}'): ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(m.id);
+      }
+    }
+    if (m.primitive === 'custom_obj' && (!m.objSource || !/^\s*v\s+/m.test(m.objSource) || !/^\s*f\s+/m.test(m.objSource))) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX002',
+        nodeId: m.id,
+        message: `Model3D '${m.name}' uses primitive 'custom_obj' but objSource is missing vertices ('v ') or faces ('f ')`
+      });
+      invalidNodeIds.add(m.id);
+    }
+    if (m.material?.colorHex && !isValidHexColor(m.material.colorHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX001',
+        nodeId: m.id,
+        message: `Model3D '${m.name}' material has invalid hex color '${m.material.colorHex}'`
+      });
+      invalidNodeIds.add(m.id);
+    }
+  });
+
+  lights3d.forEach((l) => {
+    if (l.colorHex && !isValidHexColor(l.colorHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'GFX001',
+        nodeId: l.id,
+        message: `Light3D '${l.name}' has invalid hex color '${l.colorHex}'`
+      });
+      invalidNodeIds.add(l.id);
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -1761,6 +1951,12 @@ export function verifyGraph(
     if (serviceClasses.length) extras.push(`${serviceClasses.length} Service`);
     if (diContainers.length) extras.push(`${diContainers.length} IoC`);
     if (mockServices.length) extras.push(`${mockServices.length} Mock`);
+    if (canvases2d.length) extras.push(`${canvases2d.length} Canvas2D`);
+    if (shapes2d.length) extras.push(`${shapes2d.length} Shape2D`);
+    if (drawingContexts.length) extras.push(`${drawingContexts.length} DrawingCtx`);
+    if (viewports3d.length) extras.push(`${viewports3d.length} Viewport3D`);
+    if (models3d.length) extras.push(`${models3d.length} Model3D`);
+    if (lights3d.length) extras.push(`${lights3d.length} Light3D`);
     const extraStr = extras.length ? `, ${extras.join(', ')}` : '';
     diagnostics.unshift({
       severity: 'info',

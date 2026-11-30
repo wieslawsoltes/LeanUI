@@ -599,6 +599,12 @@ export function getNodePorts(node: GraphNode): NodePorts {
               'TemplatePart',
               'TemplateTrigger',
               'LeanDecl',
+              'DomainModel',
+              'ServiceContract',
+              'Service',
+              'DrawShape',
+              'DrawCmd',
+              'Scene3D',
               'AnyValue'
             ],
             color: '#94a3b8'
@@ -1015,6 +1021,97 @@ export function getNodePorts(node: GraphNode): NodePorts {
         outputs: [CHILDREN_OUT, { id: 'onClick', label: 'onClick', portType: 'Event', color: '#f59e0b' }, ...extraEvents]
       };
     }
+
+    /* 2D Canvas, Shapes, Low-Level DrawingContext & 3D WebGL Graphics Layer */
+    case 'shape_2d':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          STYLE_IN
+        ],
+        outputs: [{ id: 'shape', label: `${node.shapeKind} : DrawShape`, portType: 'DrawShape', color: '#ec4899' }]
+      };
+    case 'drawing_context':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          { id: 'shapes', label: 'shapes : DrawShape', portType: 'DrawShape', accepts: ['DrawShape'], color: '#ec4899' },
+          STYLE_IN
+        ],
+        outputs: [{ id: 'draw', label: 'ctx : DrawCmd', portType: 'DrawCmd', color: '#f43f5e' }]
+      };
+    case 'canvas_2d':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'shapes', label: 'shapes : DrawShape', portType: 'DrawShape', accepts: ['DrawShape'], color: '#ec4899' },
+          { id: 'draw', label: 'ctx : DrawCmd', portType: 'DrawCmd', accepts: ['DrawCmd'], color: '#f43f5e' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          STYLE_IN
+        ],
+        outputs: [{ id: 'onDraw', label: 'onDraw', portType: 'Event', color: '#f59e0b' }]
+      };
+    case 'model_3d':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          STYLE_IN
+        ],
+        outputs: [{ id: 'scene', label: `${node.primitive} : Scene3D`, portType: 'Scene3D', color: '#06b6d4' }]
+      };
+    case 'light_3d':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [{ id: 'scene', label: `${node.lightKind} : Scene3D`, portType: 'Scene3D', color: '#f59e0b' }]
+      };
+    case 'viewport_3d':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'scene', label: 'scene : Scene3D', portType: 'Scene3D', accepts: ['Scene3D'], color: '#06b6d4' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          STYLE_IN
+        ],
+        outputs: [{ id: 'onOrbit', label: 'onOrbit', portType: 'Event', color: '#f59e0b' }]
+      };
   }
 }
 

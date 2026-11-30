@@ -21,7 +21,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitRustDomainAndDi } from '@leanui/codegen-common';
+import { buildZipArchive, emitRustDomainAndDi, emitRustGraphics } from '@leanui/codegen-common';
 import {
   generateFerroUIMvvmXamlBundle,
   generateFerroUIMvvmXamlProject,
@@ -879,6 +879,24 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
         ];
         return syntax === 'rsx' ? wrapRsx('Border', bProps, [tb]) : wrapBuilder('border', bProps, [tb]);
       }
+      case 'canvas_2d': {
+        const lbl = rsStr(`Canvas2D · ${node.name} (${node.widthPx}x${node.heightPx})`);
+        const tb =
+          syntax === 'rsx'
+            ? `${next}TextBlock { text: ${lbl}, font_size: 12.0, foreground: "#f472b6" }`
+            : `${next}text_block().text(${lbl}).font_size(12.0).foreground("#f472b6")`;
+        const bProps = [p('padding', '12.0'), p('corner_radius', '8.0'), p('background', rsStr(node.bgHex || '#0f172a'))];
+        return syntax === 'rsx' ? wrapRsx('Border', bProps, [tb]) : wrapBuilder('border', bProps, [tb]);
+      }
+      case 'viewport_3d': {
+        const lbl = rsStr(`Viewport3D · ${node.name} (${node.widthPx}x${node.heightPx}, FOV ${node.fovDeg}°)`);
+        const tb =
+          syntax === 'rsx'
+            ? `${next}TextBlock { text: ${lbl}, font_size: 12.0, foreground: "#38bdf8" }`
+            : `${next}text_block().text(${lbl}).font_size(12.0).foreground("#38bdf8")`;
+        const bProps = [p('padding', '12.0'), p('corner_radius', '8.0'), p('background', rsStr(node.bgHex || '#0b1120'))];
+        return syntax === 'rsx' ? wrapRsx('Border', bProps, [tb]) : wrapBuilder('border', bProps, [tb]);
+      }
       case 'alert': {
         const props = [
           p('is_open', 'true'),
@@ -1342,7 +1360,7 @@ mod tests {
         assert!(all_invariants_hold(&s));
     }
 }
-${emitRustDomainAndDi(graph)}`;
+${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}`;
 }
 
 function buildFerroCargoToml(pkgSlug: string, title: string, options: FerroUIProjectOptions): string {

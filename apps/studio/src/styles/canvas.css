@@ -1295,3 +1295,98 @@ body.is-resizing-node {
   border-color: var(--accent-focus);
   color: var(--accent-primary-text);
 }
+
+/* 2D Canvas, DrawingContext & 3D WebGL Graphics Nodes & Live Controls */
+.graph-node.node-canvas_2d { border-top: 2px solid #ec4899; }
+.graph-node.node-shape_2d { border-top: 2px solid #f472b6; }
+.graph-node.node-drawing_context { border-top: 2px solid #f43f5e; }
+.graph-node.node-viewport_3d { border-top: 2px solid #06b6d4; }
+.graph-node.node-model_3d { border-top: 2px solid #0ea5e9; }
+.graph-node.node-light_3d { border-top: 2px solid #f59e0b; }
+
+.gfx-viewport-host {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-850);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.gfx-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.gfx-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  margin-right: auto;
+}
+
+.gfx-badge-2d {
+  color: #f472b6;
+  background: rgba(236, 72, 153, 0.12);
+  border-color: rgba(236, 72, 153, 0.35);
+}
+
+.gfx-badge-3d {
+  color: #38bdf8;
+  background: rgba(6, 182, 212, 0.14);
+  border-color: rgba(6, 182, 212, 0.4);
+}
+
+.gfx-tool-btn {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-900);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.gfx-tool-btn:hover {
+  border-color: var(--accent-focus);
+}
+
+.gfx-tool-btn.active {
+  background: var(--accent-state-bg);
+  border-color: var(--accent-focus);
+  color: var(--accent-primary-text);
+}
+
+.gfx-color-input {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.gfx-canvas-surface {
+  display: block;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  touch-action: none;
+  outline: none;
+}
+
+.gfx-canvas-surface:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-focus);
+}

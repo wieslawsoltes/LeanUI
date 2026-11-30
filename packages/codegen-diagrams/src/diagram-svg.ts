@@ -351,6 +351,18 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'KPI';
     case 'chart':
       return node.chartType;
+    case 'canvas_2d':
+      return 'Canvas2D';
+    case 'shape_2d':
+      return node.shapeKind;
+    case 'drawing_context':
+      return 'DrawCtx';
+    case 'viewport_3d':
+      return 'WebGL3D';
+    case 'model_3d':
+      return node.primitive;
+    case 'light_3d':
+      return 'Light3D';
     default:
       return node.kind.slice(0, 8);
   }

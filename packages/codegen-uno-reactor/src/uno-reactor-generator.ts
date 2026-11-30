@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitCSharpDomainAndDi } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpDomainAndDi, emitCSharpGraphics } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -701,6 +701,12 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       case 'image': {
         return `${indent}Image(${csStringLiteral(node.src || '')})`;
       }
+      case 'canvas_2d': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`Canvas2D · ${node.name} (${node.widthPx}x${node.heightPx})`)}).Foreground("#f472b6"), Caption(${csStringLiteral(`Interactive DrawingContext (${node.activeTool})`)})).Padding(12)).CornerRadius(8).Background(${csStringLiteral(node.bgHex || '#0f172a')}).WithBorder("#334155", 1)`;
+      }
+      case 'viewport_3d': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`Viewport3D · ${node.name} (${node.widthPx}x${node.heightPx}, FOV ${node.fovDeg}°)`)}).Foreground("#38bdf8"), Caption(${csStringLiteral(`WebGL/Skia3D Renderer (${node.shading})`)})).Padding(12)).CornerRadius(8).Background(${csStringLiteral(node.bgHex || '#0b1120')}).WithBorder("#334155", 1)`;
+      }
       case 'accordion': {
         const inner = children.length
           ? `VStack(8,\n${children.map((ch) => renderViewNode(ch, nextIndent + '    ', depth + 1)).join(',\n')}\n${nextIndent})`
@@ -932,7 +938,7 @@ ${renderedRoots},
         );
     }
 }
-${emitCSharpDomainAndDi(graph, nsName)}`;
+${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}`;
 }
 
 function buildUnoCsproj(
