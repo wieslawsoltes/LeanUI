@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup>
+    <!-- Set to true (or pass -p:LeanUIEnableProofCheck=true) to run real Lean 4 verification during dotnet build -->
+    <LeanUIEnableProofCheck Condition="'$(LeanUIEnableProofCheck)' == ''">false</LeanUIEnableProofCheck>
+    <!-- When true, missing lean/lake toolchain emits a warning instead of failing the build -->
+    <LeanUIWarnOnly Condition="'$(LeanUIWarnOnly)' == ''">false</LeanUIWarnOnly>
+    <!-- Optional Lake project directory containing lakefile.lean -->
+    <LeanUILakeProjectDir Condition="'$(LeanUILakeProjectDir)' == ''"></LeanUILakeProjectDir>
+    <!-- Executable name/path for lean & lake -->
+    <LeanUILeanExecutable Condition="'$(LeanUILeanExecutable)' == ''">lean</LeanUILeanExecutable>
+    <LeanUILakeExecutable Condition="'$(LeanUILakeExecutable)' == ''">lake</LeanUILakeExecutable>
+    <!-- Automatically embed generated LeanUI.ProofManifest.g.json into the assembly -->
+    <LeanUIEmbedProofManifest Condition="'$(LeanUIEmbedProofManifest)' == ''">true</LeanUIEmbedProofManifest>
+  </PropertyGroup>
+
+  <!-- Automatically discover .lean specs under Specs/ unless opted out -->
+  <ItemGroup Condition="'$(LeanUIDisableDefaultSpecGlob)' != 'true'">
+    <LeanUISpecFile Include="Specs\**\*.lean" Condition="Exists('Specs')" />
+  </ItemGroup>
+</Project>

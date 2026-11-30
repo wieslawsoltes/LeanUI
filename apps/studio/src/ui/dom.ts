@@ -125,9 +125,10 @@ export function bindCopyCommands(getCodeForTargetId: (targetId: string) => { tex
   }
 }
 
-export function downloadFile(filename: string, content: string, mime: string): void {
+export function downloadFile(filename: string, content: string | Uint8Array, mime: string): void {
   try {
-    const blob = new Blob([content], { type: mime });
+    const part: BlobPart = typeof content === 'string' ? content : new Uint8Array(content);
+    const blob = new Blob([part], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

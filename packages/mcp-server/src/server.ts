@@ -103,13 +103,18 @@ import {
   type WorkflowLinkKind
 } from '@leanui/core';
 import {
+  generateFerroUIProject,
+  generateFerroUIRs,
   generateLeanSpec,
   generatePrototypeHtml,
+  generateReactProject,
   generateReactTsx,
   generateSolutionLakefile,
   generateSolutionLeanIndex,
   generateStandaloneHtml,
   generateTraceTestSuite,
+  generateUnoReactorCs,
+  generateUnoReactorProject,
   renderDiagramSvg,
   type DiagramExportMode,
   type DiagramStateCapture,
@@ -408,11 +413,15 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'generate_code',
-    description: 'Generate verified target code (`lean`, `lean_standalone`, `html`, `tsx`) or visual SVG diagram (`svg`) from the active graph or a preset.',
+    description: 'Generate verified target code (`lean`, `lean_standalone`, `html`, `tsx`, `react_project`, `uno_reactor`, `uno_project`, `ferro_rsx`, `ferro_builder`, `ferro_project`) or visual SVG diagram (`svg`) from the active graph or a preset.',
     inputSchema: {
       type: 'object',
       properties: {
-        target: { type: 'string', enum: ['lean', 'lean_standalone', 'html', 'tsx', 'svg'], description: 'Code or visual diagram generation target' },
+        target: {
+          type: 'string',
+          enum: ['lean', 'lean_standalone', 'html', 'tsx', 'react_project', 'uno_reactor', 'uno_project', 'ferro_rsx', 'ferro_builder', 'ferro_project', 'svg'],
+          description: 'Code, full project bundle, or visual diagram generation target'
+        },
         preset: { type: 'string', description: 'Optional preset key to generate from instead of active workspace' },
         mode: {
           type: 'string',
@@ -1380,6 +1389,28 @@ export class LeanUIMcpServer {
         if (target === 'tsx') {
           return toolJsonResult({ target, title: targetGraph.title, code: generateReactTsx(targetGraph) });
         }
+        if (target === 'react_project') {
+          const files = generateReactProject(targetGraph);
+          return toolJsonResult({ target, title: targetGraph.title, fileCount: Object.keys(files).length, files });
+        }
+        if (target === 'uno_reactor') {
+          return toolJsonResult({ target, title: targetGraph.title, code: generateUnoReactorCs(targetGraph) });
+        }
+        if (target === 'uno_project') {
+          const files = generateUnoReactorProject(targetGraph);
+          return toolJsonResult({ target, title: targetGraph.title, fileCount: Object.keys(files).length, files });
+        }
+        if (target === 'ferro_rsx') {
+          return toolJsonResult({ target, title: targetGraph.title, syntax: 'rsx', code: generateFerroUIRs(targetGraph, { syntax: 'rsx' }) });
+        }
+        if (target === 'ferro_builder') {
+          return toolJsonResult({ target, title: targetGraph.title, syntax: 'builder', code: generateFerroUIRs(targetGraph, { syntax: 'builder' }) });
+        }
+        if (target === 'ferro_project') {
+          const syntax = args.syntax === 'builder' ? 'builder' : 'rsx';
+          const files = generateFerroUIProject(targetGraph, { syntax });
+          return toolJsonResult({ target, title: targetGraph.title, syntax, fileCount: Object.keys(files).length, files });
+        }
         if (target === 'svg') {
           const mode = (typeof args.mode === 'string' ? args.mode : 'graph') as DiagramExportMode;
           const stateCapture = (typeof args.stateCapture === 'string' ? args.stateCapture : 'clean') as DiagramStateCapture;
@@ -2217,6 +2248,15 @@ export class LeanUIMcpServer {
           }
           if (targets.includes('tsx')) {
             addArtifact(`tsx/${ns}/${mn}.tsx`, 'tsx', generateReactTsx(graph));
+          }
+          if (targets.includes('uno_reactor')) {
+            addArtifact(`uno/${ns}/${mn}Component.cs`, 'uno_reactor', generateUnoReactorCs(graph));
+          }
+          if (targets.includes('ferro_rsx')) {
+            addArtifact(`ferro/${ns}/${mn}.rs`, 'ferro_rsx', generateFerroUIRs(graph, { syntax: 'rsx' }));
+          }
+          if (targets.includes('ferro_builder')) {
+            addArtifact(`ferro-builder/${ns}/${mn}.rs`, 'ferro_builder', generateFerroUIRs(graph, { syntax: 'builder' }));
           }
         }
         if (targets.includes('prototype')) {

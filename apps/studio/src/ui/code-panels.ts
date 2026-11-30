@@ -1,9 +1,13 @@
 import {
+  generateFerroUIRs,
   generateLeanSpec,
   generateReactTsx,
   generateStandaloneHtml,
+  generateUnoReactorCs,
+  highlightCSharpLine,
   highlightHtmlLine,
   highlightLeanLine,
+  highlightRustLine,
   highlightTsxLine
 } from '@leanui/codegen';
 import { escapeHtml, sanitizeIdent } from '@leanui/core';
@@ -20,7 +24,9 @@ import { buildSourceMapIndex, type CodeTarget } from './source-map.js';
 const OUTPUT_IDS: Record<CodeTarget, string> = {
   lean: 'leanCodeOutput',
   html: 'htmlCodeOutput',
-  tsx: 'tsxCodeOutput'
+  tsx: 'tsxCodeOutput',
+  uno: 'unoCodeOutput',
+  ferro: 'ferroCodeOutput'
 };
 
 function renderCodeLines(
@@ -44,7 +50,11 @@ function renderCodeLines(
           ? highlightLeanLine(line)
           : mode === 'html'
             ? highlightHtmlLine(line)
-            : highlightTsxLine(line);
+            : mode === 'uno'
+              ? highlightCSharpLine(line)
+              : mode === 'ferro'
+                ? highlightRustLine(line)
+                : highlightTsxLine(line);
       const isJumpTarget = activeHl && activeHl.target === mode && activeHl.line === ln;
       const isLinked = Boolean(binding && selectedId && binding.nodeId === selectedId);
       const hasBp = Boolean(binding && state.debug.breakpoints.has(binding.nodeId));
@@ -123,7 +133,7 @@ export function highlightAndScrollCodeLine(
 
 export function syncCodeHighlights(state: StudioState): void {
   const selectedId = getPrimarySelectedNodeId(state);
-  (['lean', 'html', 'tsx'] as CodeTarget[]).forEach((mode) => {
+  (['lean', 'html', 'tsx', 'uno', 'ferro'] as CodeTarget[]).forEach((mode) => {
     const container = document.getElementById(OUTPUT_IDS[mode]);
     if (!container) return;
     container.querySelectorAll<HTMLElement>('.code-line').forEach((row) => {
@@ -154,22 +164,34 @@ export function renderCodePanels(state: StudioState, callbacks?: StudioCallbacks
   state.generatedLeanStandalone = nextLeanStandalone;
   state.generatedHtml = generateStandaloneHtml(graph);
   state.generatedTsx = generateReactTsx(graph);
+  state.generatedUno = generateUnoReactorCs(graph);
+  state.generatedFerro = generateFerroUIRs(graph, { syntax: state.ferroSyntax });
 
-  // Build fast bidirectional source map across Lean 4, HTML, and React TSX
+  // Build fast bidirectional source map across Lean 4, HTML, React TSX, Uno 7 Reactor C#, and FerroUI Rust
   state.debug.sourceMap = buildSourceMapIndex(
     state.nodes,
     state.generatedLean,
     state.generatedHtml,
-    state.generatedTsx
+    state.generatedTsx,
+    state.generatedUno,
+    state.generatedFerro
   );
 
   const appName = sanitizeIdent(state.appTitle || 'GeneratedApp', 'GeneratedApp');
   getRequiredEl('leanFileName').textContent = `${appName}.lean`;
   getRequiredEl('htmlFileName').textContent = `${appName}.html`;
   getRequiredEl('tsxFileName').textContent = `${appName}.tsx`;
+  const unoFileEl = document.getElementById('unoFileName');
+  if (unoFileEl) unoFileEl.textContent = `${appName}Component.cs`;
+  const ferroFileEl = document.getElementById('ferroFileName');
+  if (ferroFileEl) ferroFileEl.textContent = `${appName}.rs`;
   getRequiredEl('previewUrlLabel').textContent = `leanui://${appName}.html`;
 
   renderCodeLines(getRequiredEl('leanCodeOutput'), state.generatedLean, 'lean', state, callbacks);
   renderCodeLines(getRequiredEl('htmlCodeOutput'), state.generatedHtml, 'html', state, callbacks);
   renderCodeLines(getRequiredEl('tsxCodeOutput'), state.generatedTsx, 'tsx', state, callbacks);
+  const unoOut = document.getElementById('unoCodeOutput');
+  if (unoOut) renderCodeLines(unoOut, state.generatedUno, 'uno', state, callbacks);
+  const ferroOut = document.getElementById('ferroCodeOutput');
+  if (ferroOut) renderCodeLines(ferroOut, state.generatedFerro, 'ferro', state, callbacks);
 }

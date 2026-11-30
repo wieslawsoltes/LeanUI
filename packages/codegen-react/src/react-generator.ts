@@ -24,7 +24,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS } from './compact-view-css.js';
+import { COMPACT_VIEW_CSS } from '@leanui/codegen-common';
 
 function leanTypeToTs(t: LeanType): string {
   if (t === 'Nat' || t === 'Int') return 'number';

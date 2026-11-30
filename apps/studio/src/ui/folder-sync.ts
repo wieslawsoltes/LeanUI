@@ -1,8 +1,10 @@
 import {
+  generateFerroUIRs,
   generateLeanSpec,
   generateReactTsx,
   generateSolutionLakefile,
-  generateStandaloneHtml
+  generateStandaloneHtml,
+  generateUnoReactorCs
 } from '@leanui/codegen';
 import {
   getAllModules,
@@ -134,6 +136,8 @@ export async function connectAndWriteLocalFolder(solution: LeanUISolution, pickN
       await writeTextFile(modGenDir, `${modName}.lean`, generateLeanSpec(module.graph));
       await writeTextFile(modGenDir, `${modName}.html`, generateStandaloneHtml(module.graph));
       await writeTextFile(modGenDir, `${modName}.tsx`, generateReactTsx(module.graph));
+      await writeTextFile(modGenDir, `${modName}Component.cs`, generateUnoReactorCs(module.graph));
+      await writeTextFile(modGenDir, `${modName}.rs`, generateFerroUIRs(module.graph, { syntax: 'rsx' }));
       written++;
     }
 

@@ -12,9 +12,9 @@ import {
   type RuntimeStateMap,
   type SpecGraph
 } from '@leanui/core';
-import { generateStandaloneHtml } from './html-generator.js';
-import { generateLeanSpec } from './lean-generator.js';
-import { generateReactTsx } from './react-generator.js';
+import { generateStandaloneHtml } from '@leanui/codegen-html';
+import { generateLeanSpec } from '@leanui/codegen-lean';
+import { generateReactTsx } from '@leanui/codegen-react';
 import type {
   DiagramAnnotation,
   DiagramExportMode,

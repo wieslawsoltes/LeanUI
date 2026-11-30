@@ -2,6 +2,7 @@
   "name": "@leanui/codegen",
   "version": "0.1.0",
   "type": "module",
+  "description": "Umbrella facade and default CodegenRegistry aggregating @leanui/codegen-common and all modular target codegen packages",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -11,7 +12,14 @@
     }
   },
   "dependencies": {
-    "@leanui/core": "*"
+    "@leanui/core": "*",
+    "@leanui/codegen-common": "*",
+    "@leanui/codegen-lean": "*",
+    "@leanui/codegen-html": "*",
+    "@leanui/codegen-react": "*",
+    "@leanui/codegen-uno-reactor": "*",
+    "@leanui/codegen-ferroui": "*",
+    "@leanui/codegen-diagrams": "*"
   },
   "scripts": {
     "build": "tsc",

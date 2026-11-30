@@ -173,7 +173,7 @@
           <div class="dropdown-wrap tb-secondary">
             <button id="panelsMenuBtn" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" title="Show or Focus Any Dockable IDE Panel">Panels</button>
             <div id="panelsMenu" class="dropdown-menu dropdown-menu-right" role="menu">
-              <div class="dropdown-heading">Dockable IDE Panels (12)</div>
+              <div class="dropdown-heading">Dockable IDE Panels (14)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="explorer">⊞ Solution Explorer</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="palette">◈ Node Palette</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="inspector">⚙ Property Inspector</button>
@@ -184,6 +184,8 @@
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="lean">λ Lean 4 Specification</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="html">◇ Standalone HTML</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="tsx">⚛ React TSX</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="uno">⚡ Uno 7 Reactor (C#)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="ferro">🦀 FerroUI (Rust)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="console">▤ Verification Console</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="mcp">🔌 MCP Server</button>
               <div class="dropdown-heading">Workspace Layout</div>
@@ -215,6 +217,16 @@
               <button type="button" class="dropdown-item" role="menuitem" id="exportHtmlBtn"><span class="dot" style="background:var(--accent-view)"></span>Export Standalone HTML (.html)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportPrototypeBtn"><span class="dot" style="background:#06b6d4"></span>Export Connected Prototype (.html)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportTsxBtn"><span class="dot" style="background:var(--accent-action)"></span>Export React Component (.tsx)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportReactZipBtn"><span class="dot" style="background:#0ea5e9"></span>📦 Download Full React Project (.zip)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportReactSolutionZipBtn"><span class="dot" style="background:#0284c7"></span>📦 Download Multi-Screen React Solution (.zip)</button>
+              <div class="dropdown-heading">Uno Platform 7 Reactor (.NET 10 + Lean 4 NuGet)</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportUnoBtn"><span class="dot" style="background:#7c3aed"></span>⚡ Export Uno 7 Reactor Component (.cs)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportUnoZipBtn"><span class="dot" style="background:#6366f1"></span>📦 Download Full Uno 7 Reactor Project (.zip)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportUnoSolutionZipBtn"><span class="dot" style="background:#4f46e5"></span>📦 Download Multi-Screen Uno 7 Solution (.zip)</button>
+              <div class="dropdown-heading">FerroUI (Rust — rsx! / Builder + Lean 4)</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportFerroBtn"><span class="dot" style="background:#ea580c"></span>🦀 Export FerroUI Component (.rs)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportFerroZipBtn"><span class="dot" style="background:#f97316"></span>📦 Download Full FerroUI Project (.zip)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportFerroSolutionZipBtn"><span class="dot" style="background:#c2410c"></span>📦 Download Multi-Screen FerroUI Solution (.zip)</button>
             </div>
             <input type="file" id="loadJsonInput" accept=".json,.leanui.json,application/json" hidden />
             <input type="file" id="loadSolutionInput" accept=".json,.leanui-sln.json,application/json" hidden />
@@ -245,6 +257,11 @@
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-lean">λ Export Lean 4 (.lean)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-html">◇ Export HTML (.html)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-tsx">⚛ Export React (.tsx)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-react-zip">📦 Download React Project (.zip)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-uno">⚡ Export Uno 7 Reactor (.cs)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-uno-zip">📦 Download Uno 7 Project (.zip)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-ferro">🦀 Export FerroUI (.rs)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-mtool="export-ferro-zip">📦 Download FerroUI Project (.zip)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="save-json">⬇ Save Module (.leanui.json)</button>
               <div class="dropdown-heading">Documentation</div>
               <a class="dropdown-item" role="menuitem" href="./docs/" target="_blank" rel="noopener">📖 Open LeanUI Docs &amp; Guides</a>
@@ -792,12 +809,53 @@
             <span id="tsxFileName">BoundedCounter.tsx</span>
           </span>
           <span class="copy-wrap">
+            <button class="btn btn-sm" id="panelDownloadReactZipBtn" type="button" title="Download complete runnable Vite + React + TypeScript project (.zip)">⬇ Project .zip</button>
             <button class="btn btn-sm btn-primary copy-btn" id="copyTsxBtn" type="button" command="--copy" commandfor="tsxCodeOutput">Copy TSX</button>
             <span class="copy-status" role="status"></span>
           </span>
         </div>
         <div class="code-scroll scroller">
           <pre class="code-pre" id="tsxCodeOutput" tabindex="0"></pre>
+        </div>
+      </section>
+
+      <!-- PANEL 7B: Generated Uno Platform 7 Reactor (C#) -->
+      <section class="dock-panel" id="panel-uno">
+        <div class="code-toolbar">
+          <span class="code-filename">
+            <span class="dot" style="background:#7c3aed"></span>
+            <span id="unoFileName">BoundedCounterComponent.cs</span>
+          </span>
+          <span class="copy-wrap">
+            <button class="btn btn-sm" id="panelDownloadUnoZipBtn" type="button" title="Download complete Uno Platform 7.0 Reactor + Lean 4 NuGet project (.zip)">⬇ Project .zip</button>
+            <button class="btn btn-sm btn-primary copy-btn" id="copyUnoBtn" type="button" command="--copy" commandfor="unoCodeOutput">Copy C#</button>
+            <span class="copy-status" role="status"></span>
+          </span>
+        </div>
+        <div class="code-scroll scroller">
+          <pre class="code-pre" id="unoCodeOutput" tabindex="0"></pre>
+        </div>
+      </section>
+
+      <!-- PANEL 7C: Generated FerroUI (Rust — rsx! / Builder) -->
+      <section class="dock-panel" id="panel-ferro">
+        <div class="code-toolbar">
+          <span class="code-filename">
+            <span class="dot" style="background:#ea580c"></span>
+            <span id="ferroFileName">BoundedCounter.rs</span>
+          </span>
+          <span class="copy-wrap">
+            <select id="ferroSyntaxSelect" class="console-select" aria-label="FerroUI Syntax Mode" title="Switch between React-like declarative rsx! macro and fluent Rust builder syntax">
+              <option value="rsx" selected>rsx! (React)</option>
+              <option value="builder">Builder</option>
+            </select>
+            <button class="btn btn-sm" id="panelDownloadFerroZipBtn" type="button" title="Download complete FerroUI (Rust) Cargo project + Lean 4 spec (.zip)">⬇ Project .zip</button>
+            <button class="btn btn-sm btn-primary copy-btn" id="copyFerroBtn" type="button" command="--copy" commandfor="ferroCodeOutput">Copy Rust</button>
+            <span class="copy-status" role="status"></span>
+          </span>
+        </div>
+        <div class="code-scroll scroller">
+          <pre class="code-pre" id="ferroCodeOutput" tabindex="0"></pre>
         </div>
       </section>
 

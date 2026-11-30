@@ -1,0 +1,22 @@
+{
+  "name": "@leanui/codegen-common",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Shared code generation infrastructure for LeanUI: CodegenPlugin contract, CodegenRegistry, PKZIP builder, PDF 1.4 builder, syntax highlighters, and common utilities",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@leanui/core": "*"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  }
+}

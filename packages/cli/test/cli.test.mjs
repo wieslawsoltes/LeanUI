@@ -79,3 +79,43 @@ test('CLI --new-solution creates a structured .leanui-sln.json and --solution --
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('CLI --uno-project, --ferro-project, and --react-project emit valid ZIP archives', () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'leanui-cli-zips-'));
+  try {
+    const unoZip = join(tmpDir, 'workspace-uno7.zip');
+    const reactZip = join(tmpDir, 'workspace-react.zip');
+    const ferroZip = join(tmpDir, 'workspace-ferro-builder.zip');
+    const out = execFileSync(
+      process.execPath,
+      [
+        CLI_BIN,
+        '--preset',
+        'workspace_ide',
+        '--uno-project',
+        unoZip,
+        '--react-project',
+        reactZip,
+        '--ferro-project',
+        ferroZip,
+        '--ferro-syntax',
+        'builder',
+        '--format',
+        'json'
+      ],
+      { encoding: 'utf8' }
+    );
+    const parsed = JSON.parse(out);
+    assert.equal(parsed.ok, true);
+    assert.ok(existsSync(unoZip), 'Uno 7 Reactor ZIP should exist');
+    assert.ok(existsSync(reactZip), 'React project ZIP should exist');
+    assert.ok(existsSync(ferroZip), 'FerroUI project ZIP should exist');
+    for (const p of [unoZip, reactZip, ferroZip]) {
+      const b = readFileSync(p);
+      assert.equal(b[0], 0x50);
+      assert.equal(b[1], 0x4b);
+    }
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

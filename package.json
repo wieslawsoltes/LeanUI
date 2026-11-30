@@ -8,10 +8,13 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=@leanui/core && npm run build --workspace=@leanui/verifier && npm run build --workspace=@leanui/codegen && npm run build --workspace=@leanui/lean-wasm && npm run build --workspace=@leanui/lean-server && npm run build --workspace=@leanui/mcp-server && npm run build --workspace=@leanui/agent-harness && npm run build --workspace=@leanui/cli && npm run build --workspace=@leanui/studio && npm run build:docs",
+    "build:codegen": "npm run build --workspace=@leanui/codegen-common && npm run build --workspace=@leanui/codegen-lean && npm run build --workspace=@leanui/codegen-html && npm run build --workspace=@leanui/codegen-react && npm run build --workspace=@leanui/codegen-uno-reactor && npm run build --workspace=@leanui/codegen-ferroui && npm run build --workspace=@leanui/codegen-diagrams && npm run build --workspace=@leanui/codegen",
+    "build": "npm run build --workspace=@leanui/core && npm run build --workspace=@leanui/verifier && npm run build:codegen && npm run build --workspace=@leanui/lean-wasm && npm run build --workspace=@leanui/lean-server && npm run build --workspace=@leanui/mcp-server && npm run build --workspace=@leanui/agent-harness && npm run build --workspace=@leanui/cli && npm run build --workspace=@leanui/studio && npm run build:docs",
     "build:docs": "node scripts/build-docs.mjs apps/studio/dist/docs",
-    "test": "npm run test --workspace=@leanui/core && npm run test --workspace=@leanui/verifier && npm run test --workspace=@leanui/codegen && npm run test --workspace=@leanui/lean-server && npm run test --workspace=@leanui/mcp-server && npm run test --workspace=@leanui/agent-harness && npm run test --workspace=@leanui/cli",
-    "typecheck": "npm run typecheck --workspace=@leanui/core && npm run typecheck --workspace=@leanui/verifier && npm run typecheck --workspace=@leanui/codegen && npm run typecheck --workspace=@leanui/lean-wasm && npm run typecheck --workspace=@leanui/lean-server && npm run typecheck --workspace=@leanui/mcp-server && npm run typecheck --workspace=@leanui/agent-harness && npm run typecheck --workspace=@leanui/cli && npm run typecheck --workspace=@leanui/studio",
+    "test:codegen": "npm run test --workspace=@leanui/codegen-common && npm run test --workspace=@leanui/codegen-lean && npm run test --workspace=@leanui/codegen-html && npm run test --workspace=@leanui/codegen-react && npm run test --workspace=@leanui/codegen-uno-reactor && npm run test --workspace=@leanui/codegen-ferroui && npm run test --workspace=@leanui/codegen-diagrams && npm run test --workspace=@leanui/codegen",
+    "test": "npm run test --workspace=@leanui/core && npm run test --workspace=@leanui/verifier && npm run test:codegen && npm run test --workspace=@leanui/lean-server && npm run test --workspace=@leanui/mcp-server && npm run test --workspace=@leanui/agent-harness && npm run test --workspace=@leanui/cli",
+    "typecheck:codegen": "npm run typecheck --workspace=@leanui/codegen-common && npm run typecheck --workspace=@leanui/codegen-lean && npm run typecheck --workspace=@leanui/codegen-html && npm run typecheck --workspace=@leanui/codegen-react && npm run typecheck --workspace=@leanui/codegen-uno-reactor && npm run typecheck --workspace=@leanui/codegen-ferroui && npm run typecheck --workspace=@leanui/codegen-diagrams && npm run typecheck --workspace=@leanui/codegen",
+    "typecheck": "npm run typecheck --workspace=@leanui/core && npm run typecheck --workspace=@leanui/verifier && npm run typecheck:codegen && npm run typecheck --workspace=@leanui/lean-wasm && npm run typecheck --workspace=@leanui/lean-server && npm run typecheck --workspace=@leanui/mcp-server && npm run typecheck --workspace=@leanui/agent-harness && npm run typecheck --workspace=@leanui/cli && npm run typecheck --workspace=@leanui/studio",
     "dev": "npm run dev --workspace=@leanui/studio",
     "preview": "npm run preview --workspace=@leanui/studio",
     "mcp:stdio": "node packages/mcp-server/dist/stdio.js --lean-project lean",
@@ -21,7 +24,9 @@
     "fetch:lean-wasm": "node packages/lean-wasm/bin/fetch-assets.mjs apps/studio/public --only wasm",
     "generate:examples": "node packages/cli/dist/index.js --all --lean-dir lean/Examples --html-dir examples --tsx-dir examples/react",
     "verify:lean": "node packages/cli/dist/index.js --verify-lean --lean-project lean",
-    "codegen:lean": "export PATH=\"$HOME/.elan/bin:$PATH\" && cd lean && lake build && lake env lean --run Main.lean ../examples/lean-compiled"
+    "codegen:lean": "export PATH=\"$HOME/.elan/bin:$PATH\" && cd lean && lake build && lake env lean --run Main.lean ../examples/lean-compiled",
+    "test:dotnet": "export PATH=\"$HOME/.elan/bin:$HOME/.dotnet:/usr/local/share/dotnet:$PATH\" && dotnet test dotnet/LeanUI.DotNet.sln -p:LeanUIEnableProofCheck=true",
+    "pack:dotnet": "export PATH=\"$HOME/.dotnet:/usr/local/share/dotnet:$PATH\" && dotnet pack dotnet/LeanUI.DotNet.sln -c Release -o dotnet/nupkgs"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",

@@ -19,15 +19,30 @@ import {
   type SpecGraph
 } from '@leanui/core';
 import {
+  generateFerroUIProject,
+  generateFerroUIProjectZip,
+  generateFerroUIRs,
+  generateFerroUISolutionProject,
+  generateFerroUISolutionProjectZip,
   generateLeanSpec,
   generatePrototypeHtml,
+  generateReactProject,
+  generateReactProjectZip,
+  generateReactSolutionProject,
+  generateReactSolutionProjectZip,
   generateReactTsx,
   generateSolutionLakefile,
   generateSolutionLeanIndex,
   generateStandaloneHtml,
+  generateUnoReactorCs,
+  generateUnoReactorProject,
+  generateUnoReactorProjectZip,
+  generateUnoReactorSolutionProject,
+  generateUnoReactorSolutionProjectZip,
   renderDiagramSvg,
   type DiagramExportMode,
-  type DiagramTheme
+  type DiagramTheme,
+  type FerroUISyntax
 } from '@leanui/codegen';
 import { verifyGraph, verifySolution } from '@leanui/verifier';
 
@@ -44,6 +59,12 @@ interface CliOptions {
   leanDir?: string;
   htmlDir?: string;
   tsxDir?: string;
+  unoDir?: string;
+  unoProjectOut?: string;
+  ferroDir?: string;
+  ferroProjectOut?: string;
+  ferroSyntax: FerroUISyntax;
+  reactProjectOut?: string;
   svgDir?: string;
   svgMode: DiagramExportMode;
   svgTheme: DiagramTheme;
@@ -59,6 +80,7 @@ function parseArgs(argv: string[]): CliOptions {
   const opts: CliOptions = {
     all: false,
     defaultSolution: false,
+    ferroSyntax: 'rsx',
     svgMode: 'graph',
     svgTheme: 'light',
     svgAnnotate: false,
@@ -86,6 +108,15 @@ function parseArgs(argv: string[]): CliOptions {
     else if (arg === '--lean-dir' && argv[i + 1]) opts.leanDir = argv[++i];
     else if (arg === '--html-dir' && argv[i + 1]) opts.htmlDir = argv[++i];
     else if (arg === '--tsx-dir' && argv[i + 1]) opts.tsxDir = argv[++i];
+    else if (arg === '--uno-dir' && argv[i + 1]) opts.unoDir = argv[++i];
+    else if (arg === '--uno-project' && argv[i + 1]) opts.unoProjectOut = argv[++i];
+    else if (arg === '--ferro-dir' && argv[i + 1]) opts.ferroDir = argv[++i];
+    else if (arg === '--ferro-project' && argv[i + 1]) opts.ferroProjectOut = argv[++i];
+    else if (arg === '--ferro-syntax' && argv[i + 1]) {
+      const s = argv[++i];
+      opts.ferroSyntax = s === 'builder' ? 'builder' : 'rsx';
+    }
+    else if (arg === '--react-project' && argv[i + 1]) opts.reactProjectOut = argv[++i];
     else if (arg === '--svg-dir' && argv[i + 1]) opts.svgDir = argv[++i];
     else if (arg === '--svg-mode' && argv[i + 1]) opts.svgMode = argv[++i] as DiagramExportMode;
     else if (arg === '--theme' && argv[i + 1]) opts.svgTheme = argv[++i] === 'dark' ? 'dark' : 'light';
@@ -97,15 +128,15 @@ function parseArgs(argv: string[]): CliOptions {
     } else if (arg === '--help' || arg === '-h') {
       const presetKeys = Object.keys(PRESETS).join('|');
       const slnTpls = SOLUTION_TEMPLATES.map((t) => t.id).join('|');
-      console.log(`LeanUI CLI — Verify specs/solutions and generate Lean 4 (.lean), HTML (.html), React (.tsx) & Prototypes
+      console.log(`LeanUI CLI — Verify specs/solutions and generate Lean 4 (.lean), HTML (.html), React (.tsx / .zip), Uno Platform 7 Reactor (.cs / .zip) & Prototypes
 
 Usage:
-  leanui --all [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--verify-lean] [--format text|json]
-  leanui --preset <${presetKeys}> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--check] [--format text|json]
-  leanui --input <spec.leanui.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--watch] [--format text|json]
+  leanui --all [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--uno-dir <dir>] [--verify-lean] [--format text|json]
+  leanui --preset <${presetKeys}> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--uno-dir <dir>] [--uno-project <dir|out.zip>] [--react-project <dir|out.zip>] [--check] [--format text|json]
+  leanui --input <spec.leanui.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--uno-dir <dir>] [--uno-project <dir|out.zip>] [--react-project <dir|out.zip>] [--watch] [--format text|json]
   leanui --new-solution <${slnTpls}> [--name <SolutionName>] --out <app.leanui-sln.json> [--format text|json]
-  leanui --solution <app.leanui-sln.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--prototype <out.html>] [--check] [--watch] [--format text|json]
-  leanui --default-solution [--prototype <out.html>] [--check] [--format text|json]
+  leanui --solution <app.leanui-sln.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--uno-dir <dir>] [--uno-project <dir|out.zip>] [--react-project <dir|out.zip>] [--prototype <out.html>] [--check] [--watch] [--format text|json]
+  leanui --default-solution [--prototype <out.html>] [--uno-project <dir|out.zip>] [--react-project <dir|out.zip>] [--check] [--format text|json]
   leanui --verify-lean [--lean-project <dir>]
 `);
       process.exit(0);
@@ -193,6 +224,76 @@ function processGraph(
       writeFileSync(tsxPath, generateReactTsx(graph), 'utf8');
       emittedFiles.push(tsxPath);
       if (opts.format === 'text') console.log(`  → Wrote ${tsxPath}`);
+    }
+    if (opts.unoDir) {
+      const dir = resolve(opts.unoDir);
+      mkdirSync(dir, { recursive: true });
+      const csPath = resolve(dir, `${name}Component.cs`);
+      writeFileSync(csPath, generateUnoReactorCs(graph), 'utf8');
+      emittedFiles.push(csPath);
+      if (opts.format === 'text') console.log(`  → Wrote ${csPath}`);
+    }
+    if (opts.ferroDir) {
+      const dir = resolve(opts.ferroDir);
+      mkdirSync(dir, { recursive: true });
+      const rsPath = resolve(dir, `${name}.rs`);
+      writeFileSync(rsPath, generateFerroUIRs(graph, { syntax: opts.ferroSyntax }), 'utf8');
+      emittedFiles.push(rsPath);
+      if (opts.format === 'text') console.log(`  → Wrote ${rsPath} (${opts.ferroSyntax})`);
+    }
+    if (opts.ferroProjectOut) {
+      const target = resolve(opts.ferroProjectOut);
+      if (target.endsWith('.zip')) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, generateFerroUIProjectZip(graph, { syntax: opts.ferroSyntax }));
+        emittedFiles.push(target);
+        if (opts.format === 'text') console.log(`  → Wrote FerroUI Project ZIP (${opts.ferroSyntax}): ${target}`);
+      } else {
+        const files = generateFerroUIProject(graph, { syntax: opts.ferroSyntax });
+        for (const [rel, content] of Object.entries(files)) {
+          const out = resolve(target, rel);
+          mkdirSync(dirname(out), { recursive: true });
+          writeFileSync(out, content, 'utf8');
+          emittedFiles.push(out);
+        }
+        if (opts.format === 'text') console.log(`  → Wrote FerroUI Project (${opts.ferroSyntax}, ${Object.keys(files).length} files) to ${target}`);
+      }
+    }
+    if (opts.unoProjectOut) {
+      const target = resolve(opts.unoProjectOut);
+      if (target.endsWith('.zip')) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, generateUnoReactorProjectZip(graph));
+        emittedFiles.push(target);
+        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Reactor Project ZIP: ${target}`);
+      } else {
+        const files = generateUnoReactorProject(graph);
+        for (const [rel, content] of Object.entries(files)) {
+          const out = resolve(target, rel);
+          mkdirSync(dirname(out), { recursive: true });
+          writeFileSync(out, content, 'utf8');
+          emittedFiles.push(out);
+        }
+        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Reactor Project (${Object.keys(files).length} files) to ${target}`);
+      }
+    }
+    if (opts.reactProjectOut) {
+      const target = resolve(opts.reactProjectOut);
+      if (target.endsWith('.zip')) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, generateReactProjectZip(graph));
+        emittedFiles.push(target);
+        if (opts.format === 'text') console.log(`  → Wrote React Project ZIP: ${target}`);
+      } else {
+        const files = generateReactProject(graph);
+        for (const [rel, content] of Object.entries(files)) {
+          const out = resolve(target, rel);
+          mkdirSync(dirname(out), { recursive: true });
+          writeFileSync(out, content, 'utf8');
+          emittedFiles.push(out);
+        }
+        if (opts.format === 'text') console.log(`  → Wrote React Project (${Object.keys(files).length} files) to ${target}`);
+      }
     }
     if (opts.svgDir) {
       const dir = resolve(opts.svgDir);
@@ -282,6 +383,80 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
         emittedFiles.push(tsxPath);
       }
       if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} React TSX files under ${dir}`);
+    }
+    if (opts.unoDir) {
+      const dir = resolve(opts.unoDir);
+      mkdirSync(dir, { recursive: true });
+      for (const { module } of allMods) {
+        const csPath = resolve(dir, `${sanitizeIdent(module.name, 'Module')}Component.cs`);
+        writeFileSync(csPath, generateUnoReactorCs(resolveModuleGraph(solution, module.id, module.graph)), 'utf8');
+        emittedFiles.push(csPath);
+      }
+      if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} Uno Platform 7 Reactor C# files under ${dir}`);
+    }
+    if (opts.ferroDir) {
+      const dir = resolve(opts.ferroDir);
+      mkdirSync(dir, { recursive: true });
+      for (const { module } of allMods) {
+        const rsPath = resolve(dir, `${sanitizeIdent(module.name, 'Module')}.rs`);
+        writeFileSync(rsPath, generateFerroUIRs(resolveModuleGraph(solution, module.id, module.graph), { syntax: opts.ferroSyntax }), 'utf8');
+        emittedFiles.push(rsPath);
+      }
+      if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} FerroUI Rust files (${opts.ferroSyntax}) under ${dir}`);
+    }
+    if (opts.ferroProjectOut) {
+      const target = resolve(opts.ferroProjectOut);
+      if (target.endsWith('.zip')) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, generateFerroUISolutionProjectZip(solution, { syntax: opts.ferroSyntax }));
+        emittedFiles.push(target);
+        if (opts.format === 'text') console.log(`  → Wrote FerroUI Solution ZIP (${opts.ferroSyntax}): ${target}`);
+      } else {
+        const files = generateFerroUISolutionProject(solution, { syntax: opts.ferroSyntax });
+        for (const [rel, content] of Object.entries(files)) {
+          const out = resolve(target, rel);
+          mkdirSync(dirname(out), { recursive: true });
+          writeFileSync(out, content, 'utf8');
+          emittedFiles.push(out);
+        }
+        if (opts.format === 'text') console.log(`  → Wrote FerroUI Solution (${opts.ferroSyntax}, ${Object.keys(files).length} files) to ${target}`);
+      }
+    }
+    if (opts.unoProjectOut) {
+      const target = resolve(opts.unoProjectOut);
+      if (target.endsWith('.zip')) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, generateUnoReactorSolutionProjectZip(solution));
+        emittedFiles.push(target);
+        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Reactor Solution ZIP: ${target}`);
+      } else {
+        const files = generateUnoReactorSolutionProject(solution);
+        for (const [rel, content] of Object.entries(files)) {
+          const out = resolve(target, rel);
+          mkdirSync(dirname(out), { recursive: true });
+          writeFileSync(out, content, 'utf8');
+          emittedFiles.push(out);
+        }
+        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Reactor Solution (${Object.keys(files).length} files) to ${target}`);
+      }
+    }
+    if (opts.reactProjectOut) {
+      const target = resolve(opts.reactProjectOut);
+      if (target.endsWith('.zip')) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, generateReactSolutionProjectZip(solution));
+        emittedFiles.push(target);
+        if (opts.format === 'text') console.log(`  → Wrote React Solution ZIP: ${target}`);
+      } else {
+        const files = generateReactSolutionProject(solution);
+        for (const [rel, content] of Object.entries(files)) {
+          const out = resolve(target, rel);
+          mkdirSync(dirname(out), { recursive: true });
+          writeFileSync(out, content, 'utf8');
+          emittedFiles.push(out);
+        }
+        if (opts.format === 'text') console.log(`  → Wrote React Solution (${Object.keys(files).length} files) to ${target}`);
+      }
     }
     if (opts.prototypeOut) {
       const outPath = resolve(opts.prototypeOut);

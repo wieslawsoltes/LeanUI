@@ -235,6 +235,9 @@ export interface StudioState {
   generatedLeanStandalone: string;
   generatedHtml: string;
   generatedTsx: string;
+  generatedUno: string;
+  generatedFerro: string;
+  ferroSyntax: 'rsx' | 'builder';
   history: {
     past: GraphSnapshot[];
     future: GraphSnapshot[];
@@ -415,6 +418,9 @@ export function createStudioState(): StudioState {
     generatedLeanStandalone: '',
     generatedHtml: '',
     generatedTsx: '',
+    generatedUno: '',
+    generatedFerro: '',
+    ferroSyntax: 'rsx',
     history: {
       past: [],
       future: []

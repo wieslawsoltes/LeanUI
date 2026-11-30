@@ -1,6 +1,6 @@
 import { sanitizeIdent, toPascalCase, type GraphNode } from '@leanui/core';
 
-export type CodeTarget = 'lean' | 'html' | 'tsx';
+export type CodeTarget = 'lean' | 'html' | 'tsx' | 'uno' | 'ferro';
 
 export interface CodeLineBinding {
   nodeId: string;
@@ -27,7 +27,7 @@ function addMapping(
   }
   let rec = index.nodeToLines.get(nodeId);
   if (!rec) {
-    rec = { lean: [], html: [], tsx: [] };
+    rec = { lean: [], html: [], tsx: [], uno: [], ferro: [] };
     index.nodeToLines.set(nodeId, rec);
   }
   if (!rec[target].includes(line)) {
@@ -47,11 +47,13 @@ export function buildSourceMapIndex(
   nodes: GraphNode[],
   leanCode: string,
   htmlCode: string,
-  tsxCode: string
+  tsxCode: string,
+  unoCode: string = '',
+  ferroCode: string = ''
 ): SourceMapIndex {
   const index: SourceMapIndex = {
     nodeToLines: new Map(),
-    lineToNode: { lean: new Map(), html: new Map(), tsx: new Map() },
+    lineToNode: { lean: new Map(), html: new Map(), tsx: new Map(), uno: new Map(), ferro: new Map() },
     theoremToLeanLine: new Map()
   };
 
@@ -59,6 +61,8 @@ export function buildSourceMapIndex(
   const leanMatchers: Array<{ node: GraphNode; re: RegExp; role: string }> = [];
   const htmlMatchers: Array<{ node: GraphNode; re: RegExp; role: string }> = [];
   const tsxMatchers: Array<{ node: GraphNode; re: RegExp; role: string }> = [];
+  const unoMatchers: Array<{ node: GraphNode; re: RegExp; role: string }> = [];
+  const ferroMatchers: Array<{ node: GraphNode; re: RegExp; role: string }> = [];
 
   for (const node of nodes) {
     if (node.kind === 'group' || node.kind === 'reroute') continue;
@@ -68,6 +72,12 @@ export function buildSourceMapIndex(
     const escId = escapeRegExp(node.id);
     const escIdent = escapeRegExp(ident);
     const escPascal = escapeRegExp(pascal);
+    const escSnake = escapeRegExp(
+      ident
+        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+        .replace(/[^a-zA-Z0-9_]+/g, '_')
+        .toLowerCase()
+    );
 
     if (node.kind === 'state' || node.kind === 'collection' || node.kind === 'datasource') {
       leanMatchers.push({
@@ -77,6 +87,8 @@ export function buildSourceMapIndex(
       });
       htmlMatchers.push({ node, re: new RegExp(`\\b${escIdent}\\b\\s*[:=]|state\\.${escIdent}\\b`), role: 'state' });
       tsxMatchers.push({ node, re: new RegExp(`\\b${escIdent}\\b\\s*[:=]|state\\.${escIdent}\\b`), role: 'state' });
+      unoMatchers.push({ node, re: new RegExp(`\\b${escPascal}\\b|state\\.${escPascal}\\b`), role: 'state' });
+      ferroMatchers.push({ node, re: new RegExp(`pub\\s+${escSnake}:|snap\\.${escSnake}\\b|state\\.${escSnake}\\b`), role: 'state' });
     } else if (node.kind === 'computed' || node.kind === 'predicate' || node.kind === 'data_query') {
       leanMatchers.push({
         node,
@@ -85,14 +97,20 @@ export function buildSourceMapIndex(
       });
       htmlMatchers.push({ node, re: new RegExp(`\\b${escIdent}\\b\\s*=|const\\s+${escIdent}\\b|queryRows\\.${escIdent}\\b`), role: node.kind });
       tsxMatchers.push({ node, re: new RegExp(`const\\s+${escIdent}\\b|\\b${escIdent}\\s*=`), role: node.kind });
+      unoMatchers.push({ node, re: new RegExp(`var\\s+${escPascal}\\b|computed\\.${escPascal}\\b`), role: node.kind });
+      ferroMatchers.push({ node, re: new RegExp(`let\\s+${escSnake}\\s*=|computed\\.${escSnake}\\b`), role: node.kind });
     } else if (node.kind === 'action') {
       leanMatchers.push({ node, re: new RegExp(`\\|\\s*\\.?${escPascal}\\b`), role: 'action' });
       htmlMatchers.push({ node, re: new RegExp(`case\\s+['"]${escPascal}['"]|dispatch\\(['"]${escPascal}['"]`), role: 'action' });
       tsxMatchers.push({ node, re: new RegExp(`case\\s+['"]${escPascal}['"]|type:\\s*['"]${escPascal}['"]`), role: 'action' });
+      unoMatchers.push({ node, re: new RegExp(`\\b${escPascal}Action\\b`), role: 'action' });
+      ferroMatchers.push({ node, re: new RegExp(`::${escPascal}\\b|^\\s*${escPascal},`), role: 'action' });
     } else if (node.kind === 'invariant') {
       leanMatchers.push({ node, re: new RegExp(`def\\s+Invariant\\b|${escIdent}`), role: 'invariant' });
       htmlMatchers.push({ node, re: new RegExp(`${escIdent}`), role: 'invariant' });
       tsxMatchers.push({ node, re: new RegExp(`${escIdent}`), role: 'invariant' });
+      unoMatchers.push({ node, re: new RegExp(`"${escIdent}"`), role: 'invariant' });
+      ferroMatchers.push({ node, re: new RegExp(`name:\\s*"${escIdent}"`), role: 'invariant' });
     } else if (node.kind === 'proof_rule') {
       const ruleName = `rule_${sanitizeIdent(node.name, 'userRule')}`;
       leanMatchers.push({ node, re: new RegExp(`theorem\\s+(reachable_)?${escapeRegExp(ruleName)}\\b`), role: 'proof_rule' });
@@ -186,6 +204,34 @@ export function buildSourceMapIndex(
     for (const m of tsxMatchers) {
       if (m.re.test(text)) {
         addMapping(index, 'tsx', ln, m.node.id, m.node.name, m.role);
+      }
+    }
+  }
+
+  // 4. Scan Uno Platform 7 Reactor C# lines
+  if (unoCode) {
+    const unoLines = unoCode.split('\n');
+    for (let i = 0; i < unoLines.length; i++) {
+      const ln = i + 1;
+      const text = unoLines[i];
+      for (const m of unoMatchers) {
+        if (m.re.test(text)) {
+          addMapping(index, 'uno', ln, m.node.id, m.node.name, m.role);
+        }
+      }
+    }
+  }
+
+  // 5. Scan FerroUI Rust lines
+  if (ferroCode) {
+    const ferroLines = ferroCode.split('\n');
+    for (let i = 0; i < ferroLines.length; i++) {
+      const ln = i + 1;
+      const text = ferroLines[i];
+      for (const m of ferroMatchers) {
+        if (m.re.test(text)) {
+          addMapping(index, 'ferro', ln, m.node.id, m.node.name, m.role);
+        }
       }
     }
   }

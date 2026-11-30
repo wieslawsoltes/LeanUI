@@ -9,7 +9,18 @@ import './styles/app-flow.css';
 import './styles/agent-workbench.css';
 import './styles/spatial-views.css';
 
-import { COMPACT_VIEW_CSS, generatePrototypeHtml, generateSolutionLakefile } from '@leanui/codegen';
+import {
+  COMPACT_VIEW_CSS,
+  generateFerroUIProjectZip,
+  generateFerroUISolutionProjectZip,
+  generatePrototypeHtml,
+  generateReactProjectZip,
+  generateReactSolutionProjectZip,
+  generateSolutionLakefile,
+  generateUnoReactorProjectZip,
+  generateUnoReactorSolutionProjectZip,
+  type FerroUISyntax
+} from '@leanui/codegen';
 import {
   CONTAINER_VIEW_KINDS,
   CONTROL_TEMPLATE_ROOT_CONTAINERS,
@@ -2492,6 +2503,11 @@ function bootstrap(): void {
       else if (act === 'export-lean') document.getElementById('exportLeanBtn')?.click();
       else if (act === 'export-html') document.getElementById('exportHtmlBtn')?.click();
       else if (act === 'export-tsx') document.getElementById('exportTsxBtn')?.click();
+      else if (act === 'export-react-zip') document.getElementById('exportReactZipBtn')?.click();
+      else if (act === 'export-uno') document.getElementById('exportUnoBtn')?.click();
+      else if (act === 'export-uno-zip') document.getElementById('exportUnoZipBtn')?.click();
+      else if (act === 'export-ferro') document.getElementById('exportFerroBtn')?.click();
+      else if (act === 'export-ferro-zip') document.getElementById('exportFerroZipBtn')?.click();
       else if (act === 'save-json') document.getElementById('saveJsonBtn')?.click();
       else if (act === 'console') {
         if (window.innerWidth <= 900) setMobileTab('canvas');
@@ -2693,6 +2709,88 @@ function bootstrap(): void {
     downloadFile(`${name}.tsx`, state.generatedTsx, 'text/plain;charset=utf-8');
   });
 
+  const downloadCurrentReactZip = () => {
+    closeMenus();
+    syncActiveSubProgramBack(state);
+    const graph = toRuntimeGraph(state);
+    const name = sanitizeIdent(graph.title || state.appTitle || 'GeneratedApp', 'GeneratedApp');
+    const zipBytes = generateReactProjectZip(graph);
+    downloadFile(`${name}-react-project.zip`, zipBytes, 'application/zip');
+  };
+
+  document.getElementById('exportReactZipBtn')?.addEventListener('click', downloadCurrentReactZip);
+  document.getElementById('panelDownloadReactZipBtn')?.addEventListener('click', downloadCurrentReactZip);
+
+  document.getElementById('exportReactSolutionZipBtn')?.addEventListener('click', () => {
+    closeMenus();
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    const name = sanitizeIdent(state.solution.name || 'LeanUISolution', 'LeanUISolution');
+    const zipBytes = generateReactSolutionProjectZip(state.solution);
+    downloadFile(`${name}-react-solution.zip`, zipBytes, 'application/zip');
+  });
+
+  document.getElementById('exportUnoBtn')?.addEventListener('click', () => {
+    closeMenus();
+    const name = sanitizeIdent(state.appTitle, 'GeneratedApp');
+    downloadFile(`${name}Component.cs`, state.generatedUno, 'text/plain;charset=utf-8');
+  });
+
+  const downloadCurrentUnoZip = () => {
+    closeMenus();
+    syncActiveSubProgramBack(state);
+    const graph = toRuntimeGraph(state);
+    const name = sanitizeIdent(graph.title || state.appTitle || 'GeneratedApp', 'GeneratedApp');
+    const zipBytes = generateUnoReactorProjectZip(graph);
+    downloadFile(`${name}-uno7-reactor.zip`, zipBytes, 'application/zip');
+  };
+
+  document.getElementById('exportUnoZipBtn')?.addEventListener('click', downloadCurrentUnoZip);
+  document.getElementById('panelDownloadUnoZipBtn')?.addEventListener('click', downloadCurrentUnoZip);
+
+  document.getElementById('exportUnoSolutionZipBtn')?.addEventListener('click', () => {
+    closeMenus();
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    const name = sanitizeIdent(state.solution.name || 'LeanUISolution', 'LeanUISolution');
+    const zipBytes = generateUnoReactorSolutionProjectZip(state.solution);
+    downloadFile(`${name}-uno7-solution.zip`, zipBytes, 'application/zip');
+  });
+
+  document.getElementById('ferroSyntaxSelect')?.addEventListener('change', (ev) => {
+    const val = (ev.target as HTMLSelectElement).value;
+    state.ferroSyntax = (val === 'builder' ? 'builder' : 'rsx') as FerroUISyntax;
+    renderCodePanels(state, callbacks);
+    showToast(`FerroUI syntax switched to ${state.ferroSyntax === 'builder' ? 'Fluent Builder' : 'rsx! (React-like declarative)'}`);
+  });
+
+  document.getElementById('exportFerroBtn')?.addEventListener('click', () => {
+    closeMenus();
+    const name = sanitizeIdent(state.appTitle, 'GeneratedApp');
+    downloadFile(`${name}.rs`, state.generatedFerro, 'text/plain;charset=utf-8');
+  });
+
+  const downloadCurrentFerroZip = () => {
+    closeMenus();
+    syncActiveSubProgramBack(state);
+    const graph = toRuntimeGraph(state);
+    const name = sanitizeIdent(graph.title || state.appTitle || 'GeneratedApp', 'GeneratedApp');
+    const zipBytes = generateFerroUIProjectZip(graph, { syntax: state.ferroSyntax });
+    downloadFile(`${name}-ferroui-${state.ferroSyntax}.zip`, zipBytes, 'application/zip');
+  };
+
+  document.getElementById('exportFerroZipBtn')?.addEventListener('click', downloadCurrentFerroZip);
+  document.getElementById('panelDownloadFerroZipBtn')?.addEventListener('click', downloadCurrentFerroZip);
+
+  document.getElementById('exportFerroSolutionZipBtn')?.addEventListener('click', () => {
+    closeMenus();
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+    const name = sanitizeIdent(state.solution.name || 'LeanUISolution', 'LeanUISolution');
+    const zipBytes = generateFerroUISolutionProjectZip(state.solution, { syntax: state.ferroSyntax });
+    downloadFile(`${name}-ferroui-solution-${state.ferroSyntax}.zip`, zipBytes, 'application/zip');
+  });
+
   getRequiredEl('proveLeanBtn').addEventListener('click', () => {
     void runRealLeanVerification();
   });
@@ -2701,6 +2799,8 @@ function bootstrap(): void {
     if (targetId === 'leanCodeOutput') return { text: state.generatedLean, toast: 'Copied Lean 4 specification' };
     if (targetId === 'htmlCodeOutput') return { text: state.generatedHtml, toast: 'Copied generated HTML' };
     if (targetId === 'tsxCodeOutput') return { text: state.generatedTsx, toast: 'Copied generated React TSX' };
+    if (targetId === 'unoCodeOutput') return { text: state.generatedUno, toast: 'Copied Uno Platform 7 Reactor C#' };
+    if (targetId === 'ferroCodeOutput') return { text: state.generatedFerro, toast: `Copied FerroUI Rust (${state.ferroSyntax})` };
     return null;
   });
 

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <PackageId>LeanUI.Runtime</PackageId>
+    <Title>LeanUI Runtime for .NET</Title>
+    <Description>Reusable Lean 4 formal-verification runtime, deterministic MVU reducer store, Lean arithmetic semantics, invariant enforcement, proof manifests, and Lean 4 CLI verifier bridge for any .NET application.</Description>
+    <PackageTags>lean4;formal-verification;mvu;state-machine;invariants;uno-platform;dotnet;leanui</PackageTags>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+</Project>

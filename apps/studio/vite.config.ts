@@ -144,7 +144,7 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('/packages/core/')) return 'leanui-core';
           if (id.includes('/packages/verifier/')) return 'leanui-verifier';
-          if (id.includes('/packages/codegen/')) return 'leanui-codegen';
+          if (id.includes('/packages/codegen')) return 'leanui-codegen';
           if (id.includes('/packages/lean-wasm/')) return 'leanui-wasm';
           if (
             id.includes('/apps/studio/src/ui/proof-visualizer') ||

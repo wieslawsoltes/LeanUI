@@ -3,15 +3,31 @@ import test from 'node:test';
 import { PRESET_LIST, clonePreset, createDefaultSolution } from '@leanui/core';
 import {
   ALL_STUDIO_SNAPSHOT_PANELS,
+  BUILTIN_CODEGEN_PLUGINS,
   buildPdfFromJpegPages,
+  buildZipArchive,
+  defaultCodegenRegistry,
+  generateFerroUIProject,
+  generateFerroUIProjectZip,
+  generateFerroUIRs,
+  generateFerroUISolutionProject,
   generateLeanSpec,
   generatePrototypeHtml,
+  generateReactProject,
+  generateReactProjectZip,
+  generateReactSolutionProject,
   generateReactTsx,
   generateSolutionLakefile,
   generateSolutionLeanIndex,
   generateStandaloneHtml,
   generateTraceTestSuite,
+  generateUnoReactorCs,
+  generateUnoReactorProject,
+  generateUnoReactorProjectZip,
+  generateUnoReactorSolutionProject,
+  highlightCSharpLine,
   highlightLeanLine,
+  highlightRustLine,
   highlightTsxLine,
   renderDiagramSvg,
   simulateSampleTimeline
@@ -290,6 +306,121 @@ test('renderDiagramSvg renders Entire Studio App, all 14 Selected Panels, and In
       assert.ok(p.svg.startsWith('<?xml version="1.0"'), `Panel ${panel.id} (${theme}) XML header`);
       assert.ok(p.svg.includes('diagram-interactions-overlay'), `Panel ${panel.id} (${theme}) interactions overlay`);
       assert.ok(p.svg.includes('</svg>'), `Panel ${panel.id} (${theme}) closes SVG`);
+    }
+  }
+});
+
+test('buildZipArchive, generateReactProjectZip & generateUnoReactorProjectZip produce valid PKZIP archives & full projects', () => {
+  const ide = clonePreset('workspace_ide');
+  const nav = clonePreset('nav_dashboard');
+  const sln = createDefaultSolution();
+
+  // 1. Uno Platform 7 Reactor single-file C# across all presets
+  for (const preset of PRESET_LIST) {
+    const cs = generateUnoReactorCs(preset);
+    assert.ok(cs.includes('using Microsoft.UI.Reactor;'), `${preset.title}: Reactor using`);
+    assert.ok(cs.includes('using static Microsoft.UI.Reactor.Factories;'), `${preset.title}: Reactor Factories`);
+    assert.ok(cs.includes('using LeanUI.Runtime;'), `${preset.title}: LeanUI.Runtime`);
+    assert.ok(cs.includes('using LeanUI.Uno.Reactor;'), `${preset.title}: LeanUI.Uno.Reactor`);
+    assert.ok(cs.includes(': Component'), `${preset.title}: Component subclass`);
+    assert.ok(cs.includes('UseReducer<'), `${preset.title}: UseReducer hook`);
+  }
+  assert.ok(highlightCSharpLine('public sealed class Demo : Component').includes('tok-kw'));
+
+  // 2. Full Uno Platform 7 Reactor Project (single & multi-screen solution)
+  const unoFiles = generateUnoReactorProject(ide);
+  assert.ok(unoFiles['global.json'].includes('"Uno.Sdk": "7.0.22"'));
+  assert.ok(unoFiles['WorkspaceIDE/WorkspaceIDE.csproj'].includes('<UnoFeatures>Reactor</UnoFeatures>'));
+  assert.ok(unoFiles['WorkspaceIDE/WorkspaceIDE.csproj'].includes('LeanUI.Runtime'));
+  assert.ok(unoFiles['WorkspaceIDE/WorkspaceIDE.csproj'].includes('LeanUI.Uno.Reactor'));
+  assert.ok(unoFiles['WorkspaceIDE/WorkspaceIDE.csproj'].includes('LeanUI.Lean.Build'));
+  assert.ok(unoFiles['WorkspaceIDE/Program.cs'].includes('ReactorApp.Run<WorkspaceIDEComponent>'));
+  assert.ok(unoFiles['WorkspaceIDE/Components/WorkspaceIDEComponent.cs'].includes('TabView('));
+  assert.ok(unoFiles['WorkspaceIDE/Specs/WorkspaceIDE.lean'].includes('theorem init_preserves_inv'));
+
+  const unoSlnFiles = generateUnoReactorSolutionProject(sln);
+  assert.ok(Object.keys(unoSlnFiles).some((k) => k.endsWith('AppShellComponent.cs')));
+
+  // 3. Full React Project (single & multi-screen solution)
+  const reactFiles = generateReactProject(nav);
+  assert.ok(reactFiles['package.json'].includes('"vite"'));
+  assert.ok(reactFiles['vite.config.ts'].includes('@vitejs/plugin-react'));
+  assert.ok(reactFiles['src/App.tsx'].includes('NavAnalyticsPortal'));
+  assert.ok(reactFiles['src/components/NavAnalyticsPortal.tsx'].includes('export function NavAnalyticsPortal'));
+  assert.ok(reactFiles['specs/NavAnalyticsPortal.lean'].includes('theorem init_preserves_inv'));
+
+  const reactSlnFiles = generateReactSolutionProject(sln);
+  assert.ok(reactSlnFiles['src/App.tsx'].includes('SCREENS'));
+
+  // 4. ZIP binary signature validation (PK\x03\x04 local header + PK\x05\x06 EOCD)
+  const unoZip = generateUnoReactorProjectZip(ide);
+  const reactZip = generateReactProjectZip(nav);
+  const customZip = buildZipArchive({ 'hello.txt': 'LeanUI' });
+  for (const z of [unoZip, reactZip, customZip]) {
+    assert.equal(z[0], 0x50);
+    assert.equal(z[1], 0x4b);
+    assert.equal(z[2], 0x03);
+    assert.equal(z[3], 0x04);
+    assert.ok(z.length > 50);
+  }
+});
+
+test('FerroUI Rust codegen supports both rsx! declarative and builder modes across all presets + full Cargo projects & ZIPs', () => {
+  const ide = clonePreset('workspace_ide');
+  const sln = createDefaultSolution();
+
+  for (const preset of PRESET_LIST) {
+    const rsxCode = generateFerroUIRs(preset, { syntax: 'rsx' });
+    assert.ok(rsxCode.includes('use ferroui_view::prelude::*;'), `${preset.title} rsx: prelude`);
+    assert.ok(rsxCode.includes('#[component(rerender)]'), `${preset.title} rsx: component macro`);
+    assert.ok(rsxCode.includes('rsx! {'), `${preset.title} rsx: rsx! macro`);
+    assert.ok(rsxCode.includes('use_signal('), `${preset.title} rsx: signal hook`);
+
+    const builderCode = generateFerroUIRs(preset, { syntax: 'builder' });
+    assert.ok(builderCode.includes('scroll_viewer()'), `${preset.title} builder: scroll_viewer builder`);
+    assert.ok(builderCode.includes('stack_panel()'), `${preset.title} builder: stack_panel builder`);
+    assert.ok(!builderCode.includes('rsx! {'), `${preset.title} builder: should not emit rsx! macro`);
+  }
+
+  assert.ok(highlightRustLine('#[component(rerender)] pub fn App() -> Element').includes('tok-kw'));
+
+  const projRsx = generateFerroUIProject(ide, { syntax: 'rsx' });
+  assert.ok(projRsx['Cargo.toml'].includes('ferroui-view = { version = "0.5.0"'));
+  assert.ok(projRsx['src/main.rs'].includes('ferroui_view::launch'));
+  assert.ok(projRsx['src/app.rs'].includes('TabControl {'));
+  assert.ok(projRsx['specs/WorkspaceIDE.lean'].includes('theorem init_preserves_inv'));
+
+  const projBuilder = generateFerroUIProject(ide, { syntax: 'builder' });
+  assert.ok(projBuilder['src/app.rs'].includes('tab_control()'));
+  assert.ok(projBuilder['src/main.rs'].includes('window()'));
+
+  const slnProj = generateFerroUISolutionProject(sln, { syntax: 'rsx' });
+  assert.ok(slnProj['src/screens/mod.rs'].includes('pub mod '));
+  assert.ok(slnProj['src/main.rs'].includes('fn AppShell() -> Element'));
+
+  const zipRsx = generateFerroUIProjectZip(ide, { syntax: 'rsx' });
+  const zipBuilder = generateFerroUIProjectZip(ide, { syntax: 'builder' });
+  for (const z of [zipRsx, zipBuilder]) {
+    assert.equal(z[0], 0x50);
+    assert.equal(z[1], 0x4b);
+    assert.equal(z[2], 0x03);
+    assert.equal(z[3], 0x04);
+  }
+});
+
+test('defaultCodegenRegistry exposes all 5 built-in target plugins via unified CodegenPlugin contract', () => {
+  assert.equal(BUILTIN_CODEGEN_PLUGINS.length, 5);
+  assert.deepEqual(defaultCodegenRegistry.listIds(), ['lean', 'html', 'react', 'uno_reactor', 'ferroui']);
+
+  const ide = clonePreset('workspace_ide');
+  for (const plugin of defaultCodegenRegistry.list()) {
+    const code = defaultCodegenRegistry.generateSingle(plugin.id, ide);
+    assert.ok(code.length > 100, `Plugin ${plugin.id} should generate non-empty output`);
+    assert.ok(plugin.getFileName(ide).endsWith(plugin.fileExtension), `Plugin ${plugin.id} filename extension`);
+    if (plugin.supportsProjectZip) {
+      const zip = defaultCodegenRegistry.generateProjectZip(plugin.id, ide);
+      assert.equal(zip[0], 0x50);
+      assert.equal(zip[1], 0x4b);
     }
   }
 });

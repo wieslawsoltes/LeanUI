@@ -1,0 +1,24 @@
+{
+  "name": "@leanui/codegen-react",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "React + TypeScript TSX component and full runnable Vite project (.zip) code generator for LeanUI",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@leanui/core": "*",
+    "@leanui/codegen-common": "*",
+    "@leanui/codegen-lean": "*"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  }
+}

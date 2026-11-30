@@ -8,19 +8,62 @@ LeanUI compiles every verified graph & multi-project Solution specification to d
 
 ---
 
-## 1. Multi-Target Code Generation (`@leanui/codegen`)
+## 1. Modular Multi-Target Code Generation Packages (`@leanui/codegen-*`)
 
-From Studio's **`Export ▾`** menu (or live code panels **`λ Lean 4`**, **`◇ HTML`**, **`⚛ React`**) you can copy or download:
+LeanUI splits every code generator into its own dedicated workspace package on top of a single shared infrastructure package (`@leanui/codegen-common`) and aggregates them via the plugin registry facade `@leanui/codegen`:
+
+| Package | Role | Depends On |
+| :--- | :--- | :--- |
+| **`@leanui/codegen-common`** | Shared infrastructure: `CodegenPlugin` contract, `CodegenRegistry`, zero-dependency PKZIP builder, PDF 1.4 builder, syntax highlighters, and Solution screen helpers. | `@leanui/core` |
+| **`@leanui/codegen-lean`** | Lean 4 formal specifications (`.lean`) & multi-project Solution `lakefile.lean` / index. | `@leanui/core`, `@leanui/codegen-common` |
+| **`@leanui/codegen-html`** | Zero-dependency standalone HTML5/JS apps & connected multi-screen Prototype HTML. | `@leanui/core`, `@leanui/codegen-common` |
+| **`@leanui/codegen-react`** | Typed React TSX components + full runnable Vite/TypeScript project & Solution `.zip`. | `@leanui/core`, `@leanui/codegen-common`, `@leanui/codegen-lean` |
+| **`@leanui/codegen-uno-reactor`** | Uno Platform 7.0 (`Microsoft.UI.Reactor`) C# components + full `.NET 10` project & Solution `.zip`. | `@leanui/core`, `@leanui/codegen-common`, `@leanui/codegen-lean` |
+| **`@leanui/codegen-ferroui`** | FerroUI (Rust `ferroui-view`) declarative `rsx!` & fluent builder components + full Cargo project & Solution `.zip`. | `@leanui/core`, `@leanui/codegen-common`, `@leanui/codegen-lean` |
+| **`@leanui/codegen-diagrams`** | SVG/PNG/PDF visual diagram renderer, Studio annotated snapshots, and trace regression tests. | `@leanui/core`, `@leanui/codegen-common`, `@leanui/codegen-lean`, `@leanui/codegen-html`, `@leanui/codegen-react` |
+| **`@leanui/codegen`** | Backwards-compatible umbrella facade & `defaultCodegenRegistry` pre-loaded with all target plugins. | All `@leanui/codegen-*` packages |
+
+> **Adding a new codegen target (e.g. SwiftUI, Flutter, Avalonia, Vue)**: create `packages/codegen-<target>/` depending on `@leanui/core` and `@leanui/codegen-common`, implement `CodegenPlugin`, export it, and register it in `defaultCodegenRegistry`.
+
+From Studio's **`Export ▾`** menu (or live code panels **`λ Lean 4`**, **`◇ HTML`**, **`⚛ React`**, **`⚡ Uno 7`**, **`🦀 FerroUI`**) you can copy or download:
 
 | Target | Extension | Description |
 | :--- | :--- | :--- |
 | **Lean 4 Formal Spec** | `.lean` | Complete machine-checkable Lean 4 module (`ViewModel`, `initState`, `Action`, `update`, `Invariant`, `rootView`, WCAG `styleSheet`, i18n `resourceBundle`, built-in theorems, and user `proof_rule` theorems). |
 | **Standalone HTML/JS** | `.html` | Zero-dependency, self-contained reactive HTML/CSS/JS application with `<script>` escaping and live state reducer. |
 | **Connected Prototype HTML** | `.html` | Self-contained multi-screen interactive Prototype bundling all Solution modules, cross-screen routes, Back/Forward history, transitions, and Desktop/Tablet/Mobile viewports. |
-| **React + TypeScript** | `.tsx` | Typed React functional component (`ViewModel` interface, `Action` discriminated union, pure reducer, and typed JSX). |
+| **React + TypeScript** | `.tsx` / `.zip` | Typed React functional component (`ViewModel` interface, `Action` discriminated union, pure reducer, and typed JSX) **and** one-click **Full Runnable React + Vite + TypeScript Project (`.zip`)** for single modules or multi-screen Solutions. |
+| **Uno Platform 7 Reactor (C#)** | `.cs` / `.zip` | Cross-platform **Uno Platform 7.0 (`Uno.Sdk 7.0.22` + `Microsoft.UI.Reactor`)** C# MVU components (`UseReducer`, `Factories`, `NavigationView`, `TabView`, docking layouts) **and** full multi-target `.NET 10` project (`.zip` / folder) wired with LeanUI's reusable NuGet packages (`LeanUI.Runtime`, `LeanUI.Uno.Reactor`, `LeanUI.Lean.Build`) and embedded Lean 4 specs. |
+| **FerroUI (Rust)** | `.rs` / `.zip` | Native cross-platform **FerroUI (`ferroui-view 0.5.0`)** Rust UI components supporting **switchable React-like declarative `rsx!` syntax OR fluent builder syntax** (`stack_panel()`, `tab_control()`, `border()`, `use_signal`, `#[component(rerender)]`), plus full **Cargo project (`.zip` / folder)** with `Cargo.toml`, `build.rs` Lean 4 proof verification (`LEANUI_VERIFY_LEAN=1`), unit tests, and standalone `specs/*.lean`. |
 | **Trace Regression Tests** | `.test.mjs` / `.spec.ts` | Runnable Node.js or Playwright regression test suites synthesized directly from recorded Debugger traces (`generateTraceTestSuite`). |
 | **Solution Lakefile** | `lakefile.lean` | Multi-project Lean 4 Lake manifest linking all projects & modules in the active `LeanUISolution`. |
 | **Module / Solution Spec** | `.leanui.json` / `.leanui-sln.json` | Lossless JSON graph/solution serialization for version control and CI pipelines. |
+
+---
+
+## 1B. Reusable .NET & Uno Platform 7 Reactor NuGet Packages (`dotnet/`)
+
+LeanUI ships three reusable `.NET` NuGet packages from `dotnet/` (`LeanUI.DotNet.sln`) that work in **any .NET 8/10 application** (Uno Platform 7 Reactor, Avalonia, MAUI, Blazor, WinUI, ASP.NET Core, Console):
+
+| Package ID | Target | Capabilities |
+| :--- | :--- | :--- |
+| **`LeanUI.Runtime`** | `net8.0;net10.0` | Deterministic `LeanReducerStore<TState, TAction>` with time-travel & strict/diagnostic invariant enforcement, `LeanMath` (total Lean 4 arithmetic & list semantics), `LeanProofManifest` SHA-256 verification, and `LeanVerifierRunner` to execute real `lean` / `lake` proofs from .NET code & tests. |
+| **`LeanUI.Lean.Build`** | `netstandard2.0` (MSBuild targets) | Development-dependency MSBuild integration (`build/` & `buildTransitive/`): discovers `Specs/**/*.lean`, runs real Lean 4 verification during `dotnet build -p:LeanUIEnableProofCheck=true`, and embeds `LeanUI.ProofManifest.g.json` (with SHA-256 hashes & extracted theorem names) into the compiled assembly. |
+| **`LeanUI.Uno.Reactor`** | `net8.0;net10.0` | Uno Platform 7.0 (`Microsoft.UI.Reactor`) MVU store host (`LeanReactorStoreHost`), WCAG contrast-verified `LeanReactorTheme`, docking/nav-rail/tab-view state controllers, and multi-screen `LeanReactorRouter`. |
+
+```bash
+# Run .NET unit tests with real Lean 4 proof checking during MSBuild
+npm run test:dotnet
+
+# Pack all 3 reusable NuGet packages (.nupkg) into dotnet/nupkgs/
+npm run pack:dotnet
+
+# Export a full Uno Platform 7 Reactor project (.zip or directory) from any preset
+node packages/cli/dist/index.js --preset workspace_ide --uno-project ./out/workspace-ide-uno7.zip
+
+# Export a full runnable React + Vite + TypeScript project (.zip or directory)
+node packages/cli/dist/index.js --preset nav_dashboard --react-project ./out/nav-dashboard-react.zip
+```
 
 ---
 

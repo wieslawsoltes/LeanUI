@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <PackageId>LeanUI.Lean.Build</PackageId>
+    <Title>LeanUI MSBuild Lean 4 Proof Verification Integration</Title>
+    <Description>Reusable MSBuild build-time integration package for any .NET project: discovers .lean formal specs, runs Lean 4 / Lake verification during dotnet build, and embeds a LeanUI.ProofManifest.g.json certificate into the compiled assembly.</Description>
+    <PackageTags>lean4;msbuild;formal-verification;proofs;dotnet;uno-platform;leanui</PackageTags>
+    <IsPackable>true</IsPackable>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="build\LeanUI.Lean.Build.props" Pack="true" PackagePath="build\;buildTransitive\" />
+    <None Include="build\LeanUI.Lean.Build.targets" Pack="true" PackagePath="build\;buildTransitive\" />
+  </ItemGroup>
+</Project>

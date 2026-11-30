@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!-- Exercise LeanUI.Lean.Build MSBuild props/targets directly during build -->
+  <Import Project="..\..\src\LeanUI.Lean.Build\build\LeanUI.Lean.Build.props" />
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LeanUI.Runtime\LeanUI.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\LeanUI.Uno.Reactor\LeanUI.Uno.Reactor.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\..\src\LeanUI.Lean.Build\build\LeanUI.Lean.Build.targets" />
+</Project>

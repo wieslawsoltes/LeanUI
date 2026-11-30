@@ -2,8 +2,16 @@
 node_modules/
 dist/
 build/
+!dotnet/src/LeanUI.Lean.Build/build/
+!dotnet/src/LeanUI.Lean.Build/build/*
 coverage/
 *.tsbuildinfo
+
+# .NET Build Outputs
+dotnet/**/bin/
+dotnet/**/obj/
+dotnet/nupkgs/
+LeanUI.ProofManifest.g.json
 
 # Vite / Logs
 .vite/
