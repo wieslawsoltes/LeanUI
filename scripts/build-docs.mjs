@@ -40,6 +40,7 @@ const DOC_SECTIONS = [
     title: 'Step-by-Step Guides',
     pages: [
       { file: 'guide-studio-panels.md', slug: 'guide-studio-panels', label: 'Every Studio Panel & Interactions (12)' },
+      { file: 'guide-drag-and-drop-wysiwyg.md', slug: 'guide-drag-and-drop-wysiwyg', label: 'Universal WYSIWYG Drag & Drop' },
       { file: 'guide-studio-modes.md', slug: 'guide-studio-modes', label: 'All 8 Stage Modes — Overview' },
       { file: 'guide-flow-mode.md', slug: 'guide-flow-mode', label: 'Tutorial · Flow Mode (5–10k Views)' },
       { file: 'guide-scratchpad-testing.md', slug: 'guide-scratchpad-testing', label: 'Tutorial · Scratchpad Testing' },

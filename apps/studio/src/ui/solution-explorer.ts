@@ -38,6 +38,12 @@ import { getActiveSolutionFileName, saveSolutionToBrowser, saveSolutionToDisk } 
 const ROW_HEIGHT = 28;
 const OVERSCAN = 8;
 
+let activeExplorerInstance: SolutionExplorerController | null = null;
+
+export function moveModuleInExplorer(modId: string, projId: string, folder: string): boolean {
+  return activeExplorerInstance?.moveModuleFromDrop(modId, projId, folder) ?? false;
+}
+
 export class SolutionExplorerController {
   private state: StudioState;
   private callbacks: StudioCallbacks;
@@ -46,7 +52,6 @@ export class SolutionExplorerController {
   private spacerEl: HTMLElement;
   private viewportEl: HTMLElement;
   private initialized = false;
-  private draggingModId: string | null = null;
   private treeMenuEl: HTMLElement | null = null;
 
   constructor(state: StudioState, callbacks: StudioCallbacks) {
@@ -55,6 +60,7 @@ export class SolutionExplorerController {
     this.scrollEl = getRequiredEl('explorerScroll');
     this.spacerEl = getRequiredEl('explorerSpacer');
     this.viewportEl = getRequiredEl('explorerRows');
+    activeExplorerInstance = this;
     this.initEvents();
   }
 
@@ -331,7 +337,7 @@ export class SolutionExplorerController {
       .map((row) => {
         const pad = 8 + row.depth * 14;
         if (row.rowType === 'project') {
-          return `<div class="tree-row tree-project" style="padding-left:${pad}px" data-tree-toggle="${escapeHtml(row.id)}" data-drop-proj="${escapeHtml(row.projectId)}" data-ctx-proj="${escapeHtml(row.projectId)}">
+          return `<div class="tree-row tree-project" style="padding-left:${pad}px" data-tree-toggle="${escapeHtml(row.id)}" data-drop-proj="${escapeHtml(row.projectId)}" data-dnd-proj="${escapeHtml(row.projectId)}" data-dnd-proj-name="${escapeHtml(row.label)}" data-dnd-proj-color="${escapeHtml(row.color || '#3b82f6')}" data-ctx-proj="${escapeHtml(row.projectId)}" title="Click to toggle · Drag project onto Scratchpad, Multi-View, or Flow">
             <span class="tree-chev">${row.expanded ? '▾' : '▸'}</span>
             <span class="tree-proj-dot" style="background:${escapeHtml(row.color || '#3b82f6')}"></span>
             <span class="tree-label">${escapeHtml(row.label)}</span>
@@ -345,7 +351,7 @@ export class SolutionExplorerController {
         }
         if (row.rowType === 'folder') {
           const fp = row.folderPath || row.label;
-          return `<div class="tree-row tree-folder" style="padding-left:${pad}px" data-tree-toggle="${escapeHtml(row.id)}" data-drop-proj="${escapeHtml(row.projectId)}" data-drop-folder="${escapeHtml(fp)}" data-ctx-folder="${escapeHtml(row.projectId)}::${escapeHtml(fp)}">
+          return `<div class="tree-row tree-folder" style="padding-left:${pad}px" data-tree-toggle="${escapeHtml(row.id)}" data-drop-proj="${escapeHtml(row.projectId)}" data-drop-folder="${escapeHtml(fp)}" data-dnd-folder-proj="${escapeHtml(row.projectId)}" data-dnd-folder-path="${escapeHtml(fp)}" data-ctx-folder="${escapeHtml(row.projectId)}::${escapeHtml(fp)}" title="Click to toggle · Drag folder onto Scratchpad, Multi-View, or Flow">
             <span class="tree-chev">${row.expanded ? '▾' : '▸'}</span>
             <span class="tree-folder-ico">${row.expanded ? '📂' : '📁'}</span>
             <span class="tree-label">${escapeHtml(row.label)}</span>
@@ -365,7 +371,7 @@ export class SolutionExplorerController {
             : mRes && mRes.warningCount > 0
               ? `<span class="tree-status warn" title="${mRes.warningCount} warnings">●</span>`
               : `<span class="tree-status ok" title="Verified">●</span>`;
-        return `<div class="tree-row tree-module${isActive ? ' active' : ''}" draggable="true" style="padding-left:${pad}px" data-open-mod="${escapeHtml(row.moduleId || '')}" data-drag-mod="${escapeHtml(row.moduleId || '')}" title="${escapeHtml(row.label)} (${meta.label} • ${row.nodeCount ?? 0} nodes)">
+        return `<div class="tree-row tree-module${isActive ? ' active' : ''}" style="padding-left:${pad}px" data-open-mod="${escapeHtml(row.moduleId || '')}" data-drag-mod="${escapeHtml(row.moduleId || '')}" title="${escapeHtml(row.label)} (${meta.label} • ${row.nodeCount ?? 0} nodes) · Drag onto Scratchpad, Flow, Multi-View, Prototype, Graph, 3D, or another Folder">
           <span class="tree-mod-ico" style="color:${meta.color}">${meta.icon}</span>
           <span class="tree-label">${escapeHtml(row.label)}</span>
           ${statusDot}
@@ -574,48 +580,19 @@ export class SolutionExplorerController {
       });
     });
 
-    // Drag-and-drop module reorganization across folders & projects
-    this.viewportEl.querySelectorAll<HTMLElement>('[data-drag-mod]').forEach((el) => {
-      el.addEventListener('dragstart', (e) => {
-        const modId = el.dataset.dragMod || null;
-        this.draggingModId = modId;
-        if (e.dataTransfer && modId) {
-          e.dataTransfer.setData('text/plain', modId);
-          e.dataTransfer.effectAllowed = 'move';
-        }
-      });
-      el.addEventListener('dragend', () => {
-        this.draggingModId = null;
-        this.viewportEl.querySelectorAll('.tree-drop-over').forEach((n) => n.classList.remove('tree-drop-over'));
-      });
-    });
+    // Keep OS file drag-and-drop; internal module/folder/project drags are handled by unified Studio DnD!
+  }
 
-    this.viewportEl.querySelectorAll<HTMLElement>('[data-drop-proj]').forEach((target) => {
-      target.addEventListener('dragover', (e) => {
-        if (!this.draggingModId) return;
-        e.preventDefault();
-        target.classList.add('tree-drop-over');
-      });
-      target.addEventListener('dragleave', () => {
-        target.classList.remove('tree-drop-over');
-      });
-      target.addEventListener('drop', (e) => {
-        target.classList.remove('tree-drop-over');
-        if (!this.draggingModId) return;
-        e.preventDefault();
-        const modId = this.draggingModId;
-        this.draggingModId = null;
-        const projId = target.dataset.dropProj!;
-        const folder = target.dataset.dropFolder || 'Views';
-        if (moveModuleToFolder(this.state.solution, modId, projId, folder)) {
-          this.expandPath(projId, folder);
-          saveSolutionToBrowser(this.state.solution);
-          this.callbacks.verifyEntireSolution();
-          this.render();
-          showToast(`Moved module to ${folder}`);
-        }
-      });
-    });
+  public moveModuleFromDrop(modId: string, projId: string, folder: string): boolean {
+    if (moveModuleToFolder(this.state.solution, modId, projId, folder)) {
+      this.expandPath(projId, folder);
+      saveSolutionToBrowser(this.state.solution);
+      this.callbacks.verifyEntireSolution();
+      this.render();
+      showToast(`Moved module to ${folder}`);
+      return true;
+    }
+    return false;
   }
 
   private promptNewFolder(projectId: string, parentFolder?: string): void {

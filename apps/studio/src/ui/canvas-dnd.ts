@@ -23,6 +23,7 @@ import {
 } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
 import { getRequiredEl } from './dom.js';
+import { initUniversalStudioDragDrop } from './studio-dnd.js';
 
 export interface CanvasGeometryHelpers {
   clientToWorld: (state: StudioState, clientX: number, clientY: number) => { x: number; y: number };
@@ -476,7 +477,7 @@ export function renderDropFeedback(
 }
 
 /** Build a lightweight visual node card DOM element matching the real canvas card for the floating drag ghost. */
-function buildGhostCardEl(node: GraphNode): HTMLElement {
+export function buildGhostCardEl(node: GraphNode): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = `palette-drag-ghost${node.kind === 'reroute' ? ' mode-reroute' : ''}`;
 
@@ -553,265 +554,20 @@ export function computeEdgeAutoPanDelta(
 }
 
 /**
- * Initialize pointer-based Drag & Drop from:
- * 1. All 39 Node Palette buttons (`#panel-palette .palette-btn[data-add-kind]`)
- * 2. Solution Explorer module rows (`#explorerRows [data-open-mod]`) -> drops pre-linked `module_ref`!
- *
- * Preserves normal single-click accessibility on both controls (5px movement threshold).
+ * Initialize unified Universal Studio Drag & Drop (Graph Canvas + Live Preview + Scratchpad +
+ * Flow + Multi-View + Prototype + Workflow Stages + 3D Explode/Orbit + Solution Explorer + Inspector).
  */
 export function initPaletteAndExplorerDragDrop(
   state: StudioState,
   callbacks: StudioCallbacks,
   helpers: CanvasGeometryHelpers
 ): void {
-  let suppressClickUntil = 0;
-
-  // Suppress synthetic click immediately after a completed drag-drop so buttons don't double-fire
-  document.addEventListener(
-    'click',
-    (e) => {
-      if (Date.now() < suppressClickUntil) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-      }
-    },
-    true
-  );
-
-  function beginDragSession(
-    startEvent: PointerEvent,
-    sourceEl: HTMLElement,
-    kind: NodeKind,
-    extraProps?: Partial<GraphNode>
-  ): void {
-    if (startEvent.button !== 0) return;
-
-    const startClientX = startEvent.clientX;
-    const startClientY = startEvent.clientY;
-    let lastClientX = startClientX;
-    let lastClientY = startClientY;
-    let altKey = startEvent.altKey;
-    let active = false;
-    let ghostEl: HTMLElement | null = null;
-    let statusPill: HTMLElement | null = null;
-    let previewNode: GraphNode | null = null;
-    let latestFeedback: DragDropFeedback | null = null;
-    let autoPanRaf: number | null = null;
-
-    const viewport = getRequiredEl('canvasViewport');
-
-    const isOverCanvas = (cx: number, cy: number): boolean => {
-      if (viewport.hidden) return false;
-      const r = viewport.getBoundingClientRect();
-      return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
-    };
-
-    const updatePreview = () => {
-      if (!active || !ghostEl || !previewNode || !statusPill) return;
-      const over = isOverCanvas(lastClientX, lastClientY);
-      viewport.classList.toggle('dnd-active', over);
-
-      const cardW = previewNode.kind === 'reroute' ? 32 : NODE_CARD_WIDTH;
-      const cardH = previewNode.kind === 'reroute' ? 32 : NODE_CARD_HEIGHT;
-
-      if (!over) {
-        clearDropFeedback();
-        latestFeedback = null;
-        ghostEl.className = `palette-drag-ghost${previewNode.kind === 'reroute' ? ' mode-reroute' : ''}`;
-        ghostEl.style.transform = `translate3d(${Math.round(lastClientX - cardW * 0.45)}px, ${Math.round(lastClientY - 24)}px, 0) scale(0.86)`;
-        statusPill.textContent = viewport.hidden
-          ? 'Switch to ◈ Graph stage to drop node'
-          : `Drag over Canvas to place ${previewNode.kind}`;
-        return;
-      }
-
-      const worldPtr = helpers.clientToWorld(state, lastClientX, lastClientY);
-      let wx = Math.round(worldPtr.x - cardW / 2);
-      let wy = Math.round(worldPtr.y - cardH / 2);
-      if (state.snapToGrid) {
-        wx = snapCoord(wx);
-        wy = snapCoord(wy);
-      }
-      previewNode.x = wx;
-      previewNode.y = wy;
-
-      latestFeedback = evaluateDropFeedback(state, previewNode, {
-        pointerWorldX: worldPtr.x,
-        pointerWorldY: worldPtr.y,
-        allowAutoConnect: true,
-        altSuppress: altKey,
-        getPortCoords: helpers.getPortWorldCoords,
-        getRoutedEdge: helpers.getRoutedEdge
-      });
-
-      // Position ghost card at exact projected world screen coordinates scaled by canvas zoom!
-      const vpRect = viewport.getBoundingClientRect();
-      const screenX = vpRect.left + state.panX + previewNode.x * state.zoom;
-      const screenY = vpRect.top + state.panY + previewNode.y * state.zoom;
-      const visualScale = Math.max(0.45, Math.min(1.5, state.zoom));
-
-      ghostEl.className = `palette-drag-ghost mode-${latestFeedback.mode}${previewNode.kind === 'reroute' ? ' mode-reroute' : ''}`;
-      ghostEl.style.transform = `translate3d(${Math.round(screenX)}px, ${Math.round(screenY)}px, 0) scale(${visualScale})`;
-      statusPill.textContent = latestFeedback.statusLabel;
-
-      renderDropFeedback(state, latestFeedback, helpers);
-    };
-
-    const runAutoPanLoop = () => {
-      if (!active) {
-        autoPanRaf = null;
-        return;
-      }
-      if (!viewport.hidden) {
-        const vpRect = viewport.getBoundingClientRect();
-        const { vx, vy } = computeEdgeAutoPanDelta(vpRect, lastClientX, lastClientY);
-        if (vx !== 0 || vy !== 0) {
-          state.panX += vx;
-          state.panY += vy;
-          helpers.applyCanvasTransform(state, callbacks);
-          updatePreview();
-        }
-      }
-      autoPanRaf = requestAnimationFrame(runAutoPanLoop);
-    };
-
-    const cleanup = (cancelled: boolean) => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onCancel);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('keyup', onKey);
-      if (autoPanRaf !== null) {
-        cancelAnimationFrame(autoPanRaf);
-        autoPanRaf = null;
-      }
-      sourceEl.classList.remove('dragging-source');
-      viewport.classList.remove('dnd-active');
-      clearDropFeedback();
-      ghostEl?.remove();
-      ghostEl = null;
-      if (active) {
-        suppressClickUntil = Date.now() + 260;
-        if (cancelled) {
-          callbacks.announceCanvasStatus('Cancelled node drag');
-        }
-      }
-      active = false;
-    };
-
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && active) {
-        ev.preventDefault();
-        cleanup(true);
-        return;
-      }
-      if (ev.altKey !== altKey) {
-        altKey = ev.altKey;
-        updatePreview();
-      }
-    };
-
-    const onMove = (ev: PointerEvent) => {
-      lastClientX = ev.clientX;
-      lastClientY = ev.clientY;
-      altKey = ev.altKey;
-
-      if (!active) {
-        if (Math.hypot(lastClientX - startClientX, lastClientY - startClientY) < 5) return;
-        active = true;
-        // Switch automatically to Graph mode if currently viewing Multi/Proto/Stages? Keep Graph visible if active.
-        const count = state.nodes.filter((n) => n.kind === kind).length + 1;
-        const created = Object.assign(createDefaultNode(kind, count, 0, 0), extraProps || {}) as GraphNode;
-        previewNode = created;
-        ghostEl = buildGhostCardEl(created);
-        statusPill = ghostEl.querySelector<HTMLElement>('.ghost-status-pill');
-        document.body.appendChild(ghostEl);
-        sourceEl.classList.add('dragging-source');
-        autoPanRaf = requestAnimationFrame(runAutoPanLoop);
-      }
-
-      updatePreview();
-    };
-
-    const onUp = (ev: PointerEvent) => {
-      lastClientX = ev.clientX;
-      lastClientY = ev.clientY;
-      altKey = ev.altKey;
-      if (active && previewNode && isOverCanvas(lastClientX, lastClientY)) {
-        updatePreview();
-        const dropPos = { x: previewNode.x, y: previewNode.y };
-        const fb = latestFeedback;
-        cleanup(false);
-        callbacks.dropNodeFromPalette(kind, dropPos, {
-          wirePlan: fb?.wirePlan ?? null,
-          autoConnects: fb?.autoConnects ?? [],
-          extraProps
-        });
-        return;
-      }
-      cleanup(false);
-    };
-
-    const onCancel = () => cleanup(true);
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onCancel);
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('keyup', onKey);
-  }
-
-  // 1. Bind pointer drag on all Node Palette buttons (forwarding specialized data-part-kind for ControlTemplate scope!)
-  document.querySelectorAll<HTMLElement>('#panel-palette .palette-btn[data-add-kind]').forEach((btn) => {
-    btn.addEventListener('pointerdown', (e) => {
-      const kind = btn.dataset.addKind as NodeKind | undefined;
-      if (!kind) return;
-      const partKind = btn.dataset.partKind;
-      const extraProps =
-        kind === 'tpl_part' && partKind
-          ? ({
-              partKind,
-              name: `${partKind}_${state.nodes.filter((n) => n.kind === 'tpl_part').length + 1}`,
-              ...(partKind === 'badge'
-                ? { text: 'VERIFIED', bg: '{res:brandAccent}', fg: '#ffffff' }
-                : partKind === 'button'
-                  ? { text: 'Action', bg: '{res:brandAccent}', fg: '#ffffff' }
-                  : partKind === 'progress'
-                    ? { valueExpr: '72', bg: '{res:brandAccent}', text: undefined }
-                    : partKind === 'content_presenter'
-                      ? { padding: '6px 0 0 0', text: undefined }
-                      : partKind === 'divider'
-                        ? { text: undefined }
-                        : partKind === 'icon'
-                          ? { text: '✦', fg: '{res:brandAccent}', fontSize: '18px' }
-                          : {})
-            } as Partial<GraphNode>)
-          : undefined;
-      beginDragSession(e, btn, kind, extraProps);
-    });
-  });
-
-  // 2. Bind delegated pointer drag on Solution Explorer module rows -> drops pre-linked `module_ref`!
-  const explorerRows = document.getElementById('explorerRows');
-  explorerRows?.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    if ((e.target as HTMLElement).closest('[data-del-mod]')) return;
-    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-open-mod]');
-    const modId = row?.dataset.openMod;
-    if (!row || !modId || modId === state.activeModuleId) return;
-    const found = findModuleInSolution(state.solution, modId);
-    if (!found) return;
-    const exportsList = extractModuleExports(found.module);
-    const primaryExport = exportsList[0];
-    const pt = primaryExport?.portType;
-    const leanType: 'Nat' | 'Int' | 'String' | 'Bool' =
-      pt === 'Nat' || pt === 'Int' || pt === 'String' || pt === 'Bool' ? pt : 'Nat';
-    beginDragSession(e, row, 'module_ref', {
-      name: `Ref_${found.module.name}`,
-      targetModuleId: found.module.id,
-      targetModuleName: found.module.name,
-      importedSymbol: primaryExport?.name || 'export',
-      leanType
-    });
-  });
+  void getRequiredEl;
+  void createDefaultNode;
+  void extractModuleExports;
+  void findModuleInSolution;
+  void snapCoord;
+  void NODE_CARD_WIDTH;
+  void NODE_CARD_HEIGHT;
+  initUniversalStudioDragDrop(state, callbacks, helpers);
 }

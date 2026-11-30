@@ -65,6 +65,7 @@ import {
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { computePreviewCardScale, measureNodeLiveContentHint } from './node-resizer.js';
 import { findAllControlTemplatesInWorkspace } from './preview-nodes.js';
+import { wireAccessibleVerticalListReorder } from './studio-dnd-types.js';
 
 const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   lean_type: '#6366f1',
@@ -3517,4 +3518,186 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       if (btn.dataset.unlinkEdge) callbacks.deleteEdge(btn.dataset.unlinkEdge);
     });
   });
+
+  enhanceInspectorDragAndDrop(panel, node, state, callbacks);
+}
+
+const INSPECTOR_ID_TO_PROP_KEY: Record<string, string> = {
+  insp_text: 'text',
+  insp_template: 'template',
+  insp_label: 'label',
+  insp_title: 'title',
+  insp_subtitle: 'subtitle',
+  insp_placeholder: 'placeholder',
+  insp_bg: 'bg',
+  insp_fg: 'fg',
+  insp_padding: 'padding',
+  insp_radius: 'radius',
+  insp_gap: 'gap',
+  insp_fontSize: 'fontSize',
+  insp_expr: 'expr',
+  insp_initValue: 'initValue',
+  insp_variant: 'variant',
+  insp_direction: 'direction',
+  insp_columns: 'columns',
+  insp_accentHex: 'accentHex',
+  insp_chart_color: 'accentHex',
+  insp_valueExpr: 'valueExpr',
+  insp_visibleExpr: 'visibleExpr',
+  insp_enabledExpr: 'enabledExpr',
+  insp_itemTemplate: 'itemTemplate',
+  insp_message: 'message',
+  insp_src: 'src',
+  insp_alt: 'alt'
+};
+
+function enhanceInspectorDragAndDrop(
+  panel: HTMLElement,
+  node: GraphNode,
+  state: StudioState,
+  callbacks: StudioCallbacks
+): void {
+  // 1. Make the Node Banner draggable (Style painter, State/Computed/Action/Invariant drag)
+  const banner = panel.querySelector<HTMLElement>('.inspector-node-banner');
+  if (banner) {
+    banner.dataset.dndInspNodeId = node.id;
+    banner.dataset.dndInspNodeKind = node.kind;
+    banner.dataset.dndInspNodeName = node.name;
+    banner.classList.add('dnd-draggable-chip');
+    banner.title = `Drag '${node.name}' (${node.kind}) onto Live Preview, Scratchpad, Graph, or 3D Orbit`;
+  }
+
+  // 2. Add drag-to-paint / drag-to-bind handles on every inspectable field group & mark drop-accepting inputs
+  panel.querySelectorAll<HTMLElement>('.field-group').forEach((group) => {
+    const labelEl = group.querySelector<HTMLLabelElement>('label.field-label');
+    const ctrl = group.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+      'input.input-ctrl, textarea.textarea-ctrl, select.select-ctrl'
+    );
+    if (!ctrl) return;
+
+    const ctrlId = ctrl.id;
+    // Any text/expr/color input (except the Lean identifier `insp_name`) accepts dropped bindings
+    if (
+      ctrlId !== 'insp_name' &&
+      ((ctrl instanceof HTMLInputElement && ctrl.type !== 'checkbox' && ctrl.type !== 'file') ||
+        ctrl instanceof HTMLTextAreaElement)
+    ) {
+      ctrl.dataset.dndAcceptBinding = '1';
+    }
+
+    if (!ctrlId || ctrlId === 'insp_name' || !labelEl) return;
+    const propKey = INSPECTOR_ID_TO_PROP_KEY[ctrlId] || ctrlId.replace(/^insp_/, '');
+    if (!propKey) return;
+
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'dnd-handle';
+    handle.textContent = '⠿';
+    handle.dataset.dndPropNode = node.id;
+    handle.dataset.dndPropNodeName = node.name;
+    handle.dataset.dndPropKey = propKey;
+    handle.dataset.dndPropInputId = ctrlId;
+    handle.dataset.dndPropLabel = (labelEl.textContent || propKey).trim().slice(0, 28);
+    handle.title = `Drag '${handle.dataset.dndPropLabel}' onto any Live Preview widget, Graph node, or Scratchpad`;
+    handle.setAttribute('aria-label', `Drag ${handle.dataset.dndPropLabel} property value`);
+    labelEl.classList.add('field-label-row');
+    labelEl.appendChild(handle);
+  });
+
+  // 3. Make Resource Token rows draggable as `{res:tokenName}` format painters!
+  panel.querySelectorAll<HTMLInputElement>('[data-res-key]').forEach((inp) => {
+    const row = inp.closest<HTMLElement>('.schema-row, .res-token-row, .field-row') || inp.parentElement;
+    if (!row || row.querySelector('.dnd-handle')) return;
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'dnd-handle';
+    handle.textContent = '⠿';
+    handle.dataset.dndResNode = node.id;
+    handle.dataset.dndResNodeName = node.name;
+    handle.dataset.dndResKeyIdx = inp.dataset.resKey || '0';
+    handle.title = `Drag resource token '{res:${inp.value}}' onto Live Preview, Graph node, or Inspector input`;
+    handle.setAttribute('aria-label', `Drag resource token ${inp.value}`);
+    row.prepend(handle);
+  });
+
+  // 4. Make Collection / DataSource Schema Fields reorderable (pointer + Alt+Arrow keys) & draggable!
+  const schemaInputs = panel.querySelectorAll<HTMLInputElement>('[data-schema-name]');
+  if (schemaInputs.length > 0 && (node.kind === 'collection' || node.kind === 'datasource')) {
+    const listEl = schemaInputs[0].closest<HTMLElement>('.schema-list');
+    if (listEl) {
+      listEl.querySelectorAll<HTMLElement>('.schema-row').forEach((row, idx) => {
+        row.classList.add('dnd-reorder-item');
+        const nameInp = row.querySelector<HTMLInputElement>('[data-schema-name]');
+        const typeSel = row.querySelector<HTMLSelectElement>('[data-schema-type]');
+        const fieldName = nameInp?.value || `field_${idx}`;
+        const fieldType = typeSel?.value || 'String';
+        row.dataset.dndSchemaNode = node.id;
+        row.dataset.dndSchemaNodeName = node.name;
+        row.dataset.dndSchemaField = fieldName;
+        row.dataset.dndSchemaType = fieldType;
+        if (!row.querySelector('.dnd-handle')) {
+          const h = document.createElement('button');
+          h.type = 'button';
+          h.className = 'dnd-handle';
+          h.textContent = '⠿';
+          h.title = `Drag to reorder '${fieldName}' (Alt+↑/↓) or drag onto Live Preview to bind`;
+          h.setAttribute('aria-label', `Reorder schema field ${fieldName}. Use Alt+ArrowUp or Alt+ArrowDown.`);
+          row.prepend(h);
+        }
+      });
+      wireAccessibleVerticalListReorder({
+        container: listEl,
+        itemSelector: '.schema-row',
+        getLabel: (el) => el.dataset.dndSchemaField || 'field',
+        onCommitOrder: (fromIdx, toIdx) => {
+          const arr = node.schema;
+          if (!Array.isArray(arr) || fromIdx === toIdx) return;
+          callbacks.recordHistory();
+          const [moved] = arr.splice(fromIdx, 1);
+          arr.splice(toIdx, 0, moved);
+          callbacks.refreshAll({ rebuildPreview: true });
+        }
+      });
+    }
+  }
+
+  // 5. Make Table Columns reorderable (pointer + Alt+Arrow keys)!
+  const colInputs = panel.querySelectorAll<HTMLInputElement>('[data-col-key]');
+  if (colInputs.length > 0 && node.kind === 'table') {
+    const listEl = colInputs[0].closest<HTMLElement>('.schema-list');
+    if (listEl) {
+      listEl.querySelectorAll<HTMLElement>('.schema-row').forEach((row, idx) => {
+        row.classList.add('dnd-reorder-item');
+        const keyInp = row.querySelector<HTMLInputElement>('[data-col-key]');
+        const keyName = keyInp?.value || `col_${idx}`;
+        row.dataset.dndSchemaNode = node.id;
+        row.dataset.dndSchemaNodeName = node.name;
+        row.dataset.dndSchemaField = keyName;
+        row.dataset.dndSchemaType = 'String';
+        if (!row.querySelector('.dnd-handle')) {
+          const h = document.createElement('button');
+          h.type = 'button';
+          h.className = 'dnd-handle';
+          h.textContent = '⠿';
+          h.title = `Drag to reorder column '${keyName}' (Alt+↑/↓)`;
+          h.setAttribute('aria-label', `Reorder table column ${keyName}. Use Alt+ArrowUp or Alt+ArrowDown.`);
+          row.prepend(h);
+        }
+      });
+      wireAccessibleVerticalListReorder({
+        container: listEl,
+        itemSelector: '.schema-row',
+        getLabel: (el) => el.dataset.dndSchemaField || 'column',
+        onCommitOrder: (fromIdx, toIdx) => {
+          const arr = node.columns;
+          if (!Array.isArray(arr) || fromIdx === toIdx) return;
+          callbacks.recordHistory();
+          const [moved] = arr.splice(fromIdx, 1);
+          arr.splice(toIdx, 0, moved);
+          callbacks.refreshAll({ rebuildPreview: true });
+        }
+      });
+    }
+  }
+  void state;
 }

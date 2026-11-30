@@ -92,7 +92,7 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
       const isCur = m.id === modId;
       const outLen = (idx.outLinks.get(m.id) ?? []).length;
       const isConnected = conns.outgoing.some((o) => o.moduleId === m.id) || conns.incoming.some((i) => i.moduleId === m.id);
-      return `<div class="proto-rail-item${isCur ? ' active' : ''}${isConnected ? ' connected' : ''}" data-proto-go="${m.id}">
+      return `<div class="proto-rail-item${isCur ? ' active' : ''}${isConnected ? ' connected' : ''}" data-proto-go="${m.id}" data-dnd-mod="${escapeHtml(m.id)}" data-dnd-mod-name="${escapeHtml(m.name)}" data-dnd-mod-kind="${escapeHtml(m.kind)}" data-dnd-mod-proj="${escapeHtml(p.id)}" data-dnd-mod-color="${escapeHtml(p.color)}" data-dnd-mod-folder="${escapeHtml(m.folder)}" title="Click to navigate · Drag onto Device Frame, Transitions card, Scratchpad, or Multi-View">
         <span class="doc-tab-dot" style="background:${escapeHtml(p.color)}"></span>
         <span class="proto-rail-name" title="${escapeHtml(p.namespace)}/${escapeHtml(m.folder)}/${escapeHtml(m.name)}">${escapeHtml(m.name)}</span>
         <span class="proto-rail-meta">${outLen ? `${outLen}→` : m.kind === 'viewmodel' ? 'VM' : ''}</span>
@@ -120,8 +120,8 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
           <span class="proto-vm-reason">${escapeHtml(reason)}</span>
         </div>
         <div class="mv-chips-row">
-          ${vmSum.states.map((s) => `<span class="mv-chip state"><span class="k">${escapeHtml(s.name)}</span>:=<strong>${escapeHtml(s.value)}</strong></span>`).join('')}
-          ${vmSum.computeds.map((c) => `<span class="mv-chip computed"><span class="k">${escapeHtml(c.name)}</span>⇒<strong>${escapeHtml(c.value)}</strong></span>`).join('')}
+          ${vmSum.states.map((s) => `<span class="mv-chip state dnd-draggable-chip" data-dnd-state-node="${escapeHtml(s.id)}" data-dnd-state-mod="${escapeHtml(vm.id)}" data-dnd-state-name="${escapeHtml(s.name)}" data-dnd-state-val="${escapeHtml(String(vmRt[s.name] ?? s.value))}" data-dnd-state-kind="state" title="Drag '${escapeHtml(s.name)}' to Scratchpad, Live Preview, or Inspector"><span class="k">${escapeHtml(s.name)}</span>:=<strong>${escapeHtml(s.value)}</strong></span>`).join('')}
+          ${vmSum.computeds.map((c) => `<span class="mv-chip computed dnd-draggable-chip" data-dnd-state-node="${escapeHtml(c.id)}" data-dnd-state-mod="${escapeHtml(vm.id)}" data-dnd-state-name="${escapeHtml(c.name)}" data-dnd-state-val="${escapeHtml(c.value)}" data-dnd-state-kind="computed" title="Drag '${escapeHtml(c.name)}' to Scratchpad, Live Preview, or Inspector"><span class="k">${escapeHtml(c.name)}</span>⇒<strong>${escapeHtml(c.value)}</strong></span>`).join('')}
         </div>
         ${
           vmSum.actions.length
@@ -451,4 +451,33 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
     renderPrototypeStage(state, callbacks);
     showToast(`Connected ${module.name} → ${targetMod?.name || targetId}`);
   });
+}
+
+export function dropModuleOntoPrototype(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  moduleId: string,
+  zone: 'screen' | 'transitions'
+): void {
+  const target = findModuleInSolution(state.solution, moduleId)?.module;
+  if (!target) return;
+  if (zone === 'transitions' && state.prototypeModuleId && state.prototypeModuleId !== moduleId) {
+    const cur = findModuleInSolution(state.solution, state.prototypeModuleId)?.module;
+    const kind: WorkflowLinkKind = target.kind === 'viewmodel' ? 'state_sync' : 'navigate';
+    addWorkflowLink(state.solution, {
+      fromModuleId: state.prototypeModuleId,
+      fromPort: 'output',
+      toModuleId: moduleId,
+      toPort: 'input',
+      kind,
+      label: kind === 'state_sync' ? `Sync ${target.name}` : `Go to ${target.name}`,
+      ...(kind === 'navigate' ? { transition: 'slide' } : {})
+    });
+    callbacks.verifyEntireSolution();
+    renderPrototypeStage(state, callbacks);
+    showToast(`Wired transition: ${cur?.name || 'Screen'} → ${target.name}`);
+    return;
+  }
+  callbacks.navigatePrototypeTo(moduleId, { pushHistory: true });
+  showToast(`Navigated Prototype to '${target.name}'`);
 }

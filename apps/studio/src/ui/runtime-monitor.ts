@@ -216,7 +216,7 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
     const formatted = s.leanType === 'String' ? JSON.stringify(String(v ?? '')) : String(v);
     const ch = changedFields.has(s.name) ? ' changed' : '';
     chips.push(
-      `<button type="button" class="state-chip interactive${ch}" data-mon-nav-node="${s.id}" title="Click to trace '${escapeHtml(s.name)}' · Click ✎ to edit inline"><span class="k">${escapeHtml(s.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">${escapeHtml(formatted)}</span><span class="chip-jump-ico" data-mon-edit-state="${escapeHtml(s.name)}" title="Edit '${escapeHtml(s.name)}' inline">✎</span><span class="chip-jump-ico" data-mon-nav-lean="${s.id}" title="Jump to Lean 4 definition">λ</span></button>`
+      `<button type="button" class="state-chip interactive dnd-draggable-chip${ch}" data-mon-nav-node="${s.id}" data-dnd-state-node="${s.id}" data-dnd-state-mod="${escapeHtml(state.activeModuleId)}" data-dnd-state-name="${escapeHtml(s.name)}" data-dnd-state-val="${escapeHtml(String(v ?? ''))}" data-dnd-state-kind="state" data-dnd-lean-type="${escapeHtml(s.leanType)}" title="Click to trace '${escapeHtml(s.name)}' · Drag to bind in Live Preview, Inspector, Graph, or Scratchpad"><span class="k">${escapeHtml(s.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">${escapeHtml(formatted)}</span><span class="chip-jump-ico" data-mon-edit-state="${escapeHtml(s.name)}" title="Edit '${escapeHtml(s.name)}' inline">✎</span><span class="chip-jump-ico" data-mon-nav-lean="${s.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   collections.forEach((c) => {
@@ -224,7 +224,7 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
     const rows = Array.isArray(state.runtimeState[c.name]) ? (state.runtimeState[c.name] as RuntimeRecord[]) : [];
     const ch = changedFields.has(c.name) ? ' changed' : '';
     chips.push(
-      `<button type="button" class="state-chip collection interactive${ch}" data-mon-nav-node="${c.id}" title="Click to trace '${escapeHtml(c.name)}' on Canvas, UI &amp; Code"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">[${rows.length} rows]</span><span class="chip-jump-ico" data-mon-nav-lean="${c.id}" title="Jump to Lean 4 definition">λ</span></button>`
+      `<button type="button" class="state-chip collection interactive dnd-draggable-chip${ch}" data-mon-nav-node="${c.id}" data-dnd-state-node="${c.id}" data-dnd-state-mod="${escapeHtml(state.activeModuleId)}" data-dnd-state-name="${escapeHtml(c.name)}" data-dnd-state-val="${rows.length}" data-dnd-state-kind="collection" title="Click to trace '${escapeHtml(c.name)}' · Drag onto List/Table in Live Preview, Graph, or Scratchpad"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">[${rows.length} rows]</span><span class="chip-jump-ico" data-mon-nav-lean="${c.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   datasources.forEach((d) => {
@@ -232,26 +232,26 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
     const rows = Array.isArray(state.runtimeState[d.name]) ? (state.runtimeState[d.name] as RuntimeRecord[]) : [];
     const ch = changedFields.has(d.name) ? ' changed' : '';
     chips.push(
-      `<button type="button" class="state-chip collection interactive${ch}" data-mon-nav-node="${d.id}" title="DataSource (${escapeHtml(d.provider)}) · Click to trace '${escapeHtml(d.name)}'"><span class="k">${escapeHtml(d.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">[${rows.length} rows]</span><span class="chip-jump-ico" data-mon-nav-lean="${d.id}" title="Jump to Lean 4 definition">λ</span></button>`
+      `<button type="button" class="state-chip collection interactive dnd-draggable-chip${ch}" data-mon-nav-node="${d.id}" data-dnd-state-node="${d.id}" data-dnd-state-mod="${escapeHtml(state.activeModuleId)}" data-dnd-state-name="${escapeHtml(d.name)}" data-dnd-state-val="${rows.length}" data-dnd-state-kind="datasource" title="DataSource (${escapeHtml(d.provider)}) · Drag onto Live Preview, Graph, or Scratchpad"><span class="k">${escapeHtml(d.name)}</span><span style="color:var(--text-muted)">:=</span><span class="v">[${rows.length} rows]</span><span class="chip-jump-ico" data-mon-nav-lean="${d.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   dataQueries.forEach((q) => {
     const rows = Array.isArray(env[q.name]) ? (env[q.name] as RuntimeRecord[]) : [];
     chips.push(
-      `<button type="button" class="state-chip computed interactive" data-mon-nav-node="${q.id}" title="DataQuery · Click to trace '${escapeHtml(q.name)}'"><span class="k">${escapeHtml(q.name)}</span><span style="color:var(--text-muted)">⇒</span><span class="v">[${rows.length} rows]</span><span class="chip-jump-ico" data-mon-nav-lean="${q.id}" title="Jump to Lean 4 definition">λ</span></button>`
+      `<button type="button" class="state-chip computed interactive dnd-draggable-chip" data-mon-nav-node="${q.id}" data-dnd-state-node="${q.id}" data-dnd-state-mod="${escapeHtml(state.activeModuleId)}" data-dnd-state-name="${escapeHtml(q.name)}" data-dnd-state-val="${rows.length}" data-dnd-state-kind="data_query" title="DataQuery · Drag onto Live Preview, Graph, or Scratchpad"><span class="k">${escapeHtml(q.name)}</span><span style="color:var(--text-muted)">⇒</span><span class="v">[${rows.length} rows]</span><span class="chip-jump-ico" data-mon-nav-lean="${q.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   computeds.forEach((c) => {
     const v = env[c.name];
     const formatted = c.leanType === 'String' ? JSON.stringify(String(v ?? '')) : String(v);
     chips.push(
-      `<button type="button" class="state-chip computed interactive" data-mon-nav-node="${c.id}" title="Click to trace computed '${escapeHtml(c.name)}' on Canvas, UI &amp; Code"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">⇒</span><span class="v">${escapeHtml(formatted)}</span><span class="chip-jump-ico" data-mon-nav-lean="${c.id}" title="Jump to Lean 4 definition">λ</span></button>`
+      `<button type="button" class="state-chip computed interactive dnd-draggable-chip" data-mon-nav-node="${c.id}" data-dnd-state-node="${c.id}" data-dnd-state-mod="${escapeHtml(state.activeModuleId)}" data-dnd-state-name="${escapeHtml(c.name)}" data-dnd-state-val="${escapeHtml(String(v ?? ''))}" data-dnd-state-kind="computed" data-dnd-lean-type="${escapeHtml(c.leanType)}" title="Click to trace computed '${escapeHtml(c.name)}' · Drag to bind in Live Preview, Inspector, Graph, or Scratchpad"><span class="k">${escapeHtml(c.name)}</span><span style="color:var(--text-muted)">⇒</span><span class="v">${escapeHtml(formatted)}</span><span class="chip-jump-ico" data-mon-nav-lean="${c.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   predicates.forEach((p) => {
     const v = Boolean(env[p.name]);
     chips.push(
-      `<button type="button" class="state-chip predicate interactive" data-mon-nav-node="${p.id}" title="Click to trace predicate '${escapeHtml(p.name)}' on Canvas, UI &amp; Code"><span class="k">${escapeHtml(p.name)}</span><span style="color:var(--text-muted)">?</span><span class="v">${v}</span><span class="chip-jump-ico" data-mon-nav-lean="${p.id}" title="Jump to Lean 4 definition">λ</span></button>`
+      `<button type="button" class="state-chip predicate interactive dnd-draggable-chip" data-mon-nav-node="${p.id}" data-dnd-state-node="${p.id}" data-dnd-state-mod="${escapeHtml(state.activeModuleId)}" data-dnd-state-name="${escapeHtml(p.name)}" data-dnd-state-val="${v}" data-dnd-state-kind="predicate" data-dnd-lean-type="Bool" title="Click to trace predicate '${escapeHtml(p.name)}' · Drag to bind in Live Preview, Inspector, Graph, or Scratchpad"><span class="k">${escapeHtml(p.name)}</span><span style="color:var(--text-muted)">?</span><span class="v">${v}</span><span class="chip-jump-ico" data-mon-nav-lean="${p.id}" title="Jump to Lean 4 definition">λ</span></button>`
     );
   });
   stateGrid.innerHTML =
@@ -291,7 +291,7 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
     invStatuses
       .map(
         (inv) =>
-          `<button type="button" class="inv-chip interactive ${inv.holds ? 'holds' : 'violated'}" data-mon-nav-node="${inv.id}" title="${escapeHtml(inv.expr)} · Click to inspect node &amp; proof"><span>${inv.holds ? '✓' : '✗'}</span><span>${inv.kind === 'proof_rule' ? 'Rule ' : ''}${escapeHtml(inv.name)}: ${inv.holds ? 'Holds' : 'Violated'}</span><span class="chip-jump-ico" data-mon-nav-lean="${inv.id}" title="Jump to Lean 4 theorem">λ</span></button>`
+          `<button type="button" class="inv-chip interactive dnd-draggable-chip ${inv.holds ? 'holds' : 'violated'}" data-mon-nav-node="${inv.id}" data-dnd-inv-node="${inv.id}" data-dnd-inv-name="${escapeHtml(inv.name)}" data-dnd-inv-expr="${escapeHtml(inv.expr)}" data-dnd-inv-mod="${escapeHtml(state.activeModuleId)}" title="${escapeHtml(inv.expr)} · Click to inspect · Drag onto Scratchpad to attach live assertion"><span>${inv.holds ? '✓' : '✗'}</span><span>${inv.kind === 'proof_rule' ? 'Rule ' : ''}${escapeHtml(inv.name)}: ${inv.holds ? 'Holds' : 'Violated'}</span><span class="chip-jump-ico" data-mon-nav-lean="${inv.id}" title="Jump to Lean 4 theorem">λ</span></button>`
       )
       .join('') || `<span style="color:var(--text-muted);font-size:11px">No invariants or proof rules defined</span>`;
 

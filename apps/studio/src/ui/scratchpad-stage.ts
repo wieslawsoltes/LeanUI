@@ -7,6 +7,7 @@ import {
   escapeHtml,
   evaluateScratchpadAssertions,
   evaluateScratchpadBoard,
+  findModuleInSolution,
   generateScratchpadTestCode,
   getNodesByKind,
   getSolutionGraphIndex,
@@ -694,7 +695,7 @@ class ScratchpadStageController {
           .slice(0, 3)
           .map((st) => {
             const val = evalCard.effectiveState[st.name];
-            return `<div class="sp-port-chip out">
+            return `<div class="sp-port-chip out dnd-draggable-chip" data-sp-card-field="${escapeHtml(st.name)}" data-sp-card-id="${escapeHtml(card.id)}" data-sp-card-val="${escapeHtml(String(val ?? ''))}" title="Drag '${escapeHtml(st.name)}' onto another Preview Card, Data Node, or Inspector field">
               <span class="mono">${escapeHtml(st.name)}=${escapeHtml(String(val ?? ''))}</span>
               <span class="sp-port-dot out" data-sp-port-out="${escapeHtml(st.name)}" data-sp-node-id="${escapeHtml(card.id)}" data-sp-node-kind="preview" style="background:#f59e0b" title="Drag wire from '${escapeHtml(st.name)}' to another Preview Card!"></span>
             </div>`;
@@ -1785,6 +1786,393 @@ class ScratchpadStageController {
       showToast(`Wired ${fromField} → ${toField}`);
     });
   }
+
+  public clientToWorld(clientX: number, clientY: number): { x: number; y: number } {
+    const vp = document.getElementById('spViewport');
+    if (!vp) return { x: 420, y: 60 };
+    const r = vp.getBoundingClientRect();
+    const wx = Math.round(((clientX - r.left - this.panX) / this.zoom) / 20) * 20;
+    const wy = Math.round(((clientY - r.top - this.panY) / this.zoom) / 20) * 20;
+    return { x: wx, y: wy };
+  }
+
+  public dropModuleAt(
+    state: StudioState,
+    callbacks: StudioCallbacks,
+    moduleId: string,
+    clientX: number,
+    clientY: number,
+    opts?: { targetCardId?: string | null; targetDataNodeId?: string | null }
+  ): void {
+    const board = this.ensureActiveBoard(state);
+    const idx = getSolutionGraphIndex(state.solution);
+    const entry = idx.moduleById.get(moduleId);
+    if (!entry) return;
+
+    const pos = this.clientToWorld(clientX, clientY);
+    let x = pos.x - 195;
+    let y = pos.y - 40;
+
+    if (opts?.targetCardId) {
+      const target = board.cards.find((c) => c.id === opts.targetCardId);
+      if (target) {
+        x = target.x + target.width + 64;
+        y = target.y;
+      }
+    }
+
+    const card: ScratchpadPreviewCard = {
+      id: uid('sp_card'),
+      moduleId: entry.module.id,
+      title: `${entry.module.name} (#${board.cards.length + 1})`,
+      x: Math.round(x / 20) * 20,
+      y: Math.round(y / 20) * 20,
+      width: 390,
+      height: 350,
+      viewport: 'mobile'
+    };
+    board.cards.push(card);
+
+    let extraMsg = '';
+    if (opts?.targetCardId) {
+      const wire: ScratchpadWire = {
+        id: uid('sp_w'),
+        fromKind: 'preview',
+        fromNodeId: opts.targetCardId,
+        fromField: '*',
+        toCardId: card.id,
+        toField: '*',
+        label: 'Sync All Fields',
+        enabled: true
+      };
+      board.wires.push(wire);
+      extraMsg = ' & wired sync';
+    } else if (opts?.targetDataNodeId) {
+      const wire: ScratchpadWire = {
+        id: uid('sp_w'),
+        fromKind: 'data',
+        fromNodeId: opts.targetDataNodeId,
+        fromField: '*',
+        toCardId: card.id,
+        toField: '*',
+        label: 'Inject All Fields',
+        enabled: true
+      };
+      board.wires.push(wire);
+      extraMsg = ' & wired test data';
+    } else if (board.dataNodes.length > 0) {
+      // Auto-wire matching fields from the nearest data node if any field names match!
+      const graph = resolveModuleGraph(state.solution, entry.module.id, entry.module.graph);
+      const stateNames = new Set(getNodesByKind(graph.nodes, 'state').map((s) => s.name));
+      const matchingDn = board.dataNodes.find((dn) =>
+        Object.keys(resolveDataNodeValues(dn)).some((k) => stateNames.has(k))
+      );
+      if (matchingDn) {
+        board.wires.push({
+          id: uid('sp_w'),
+          fromKind: 'data',
+          fromNodeId: matchingDn.id,
+          fromField: '*',
+          toCardId: card.id,
+          toField: '*',
+          label: `${matchingDn.title} → ${entry.module.name}`,
+          enabled: true
+        });
+        extraMsg = ` & auto-wired from ${matchingDn.title}`;
+      }
+    }
+
+    this.selectedCardId = card.id;
+    this.selectedDataNodeId = null;
+    this.selectedWireId = null;
+    saveSolutionToBrowser(state.solution);
+    this.render(state, callbacks);
+    showToast(`Dropped '${entry.module.name}' into Scratchpad${extraMsg}`);
+  }
+
+  public dropModulesBatchAt(
+    state: StudioState,
+    callbacks: StudioCallbacks,
+    moduleIds: string[],
+    batchLabel: string,
+    clientX: number,
+    clientY: number
+  ): void {
+    const board = this.ensureActiveBoard(state);
+    const idx = getSolutionGraphIndex(state.solution);
+    const slice = moduleIds.slice(0, 6);
+    if (!slice.length) return;
+    const base = this.clientToWorld(clientX, clientY);
+    const seedValues: Record<string, string | number | boolean> = {};
+    const addedCardIds: string[] = [];
+
+    slice.forEach((mid, i) => {
+      const entry = idx.moduleById.get(mid);
+      if (!entry) return;
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const card: ScratchpadPreviewCard = {
+        id: uid('sp_card'),
+        moduleId: entry.module.id,
+        title: entry.module.name,
+        x: Math.round((base.x + 320 + col * 430) / 20) * 20,
+        y: Math.round((base.y + row * 380) / 20) * 20,
+        width: 390,
+        height: 340,
+        viewport: 'mobile'
+      };
+      board.cards.push(card);
+      addedCardIds.push(card.id);
+      const graph = resolveModuleGraph(state.solution, entry.module.id, entry.module.graph);
+      for (const st of getNodesByKind(graph.nodes, 'state')) {
+        if (!(st.name in seedValues)) {
+          const v = st.initValue;
+          seedValues[st.name] = st.leanType === 'Bool' ? v === 'true' : st.leanType === 'Nat' || st.leanType === 'Int' ? Number(v) || 0 : String(v ?? '');
+        }
+      }
+    });
+
+    if (addedCardIds.length > 0 && Object.keys(seedValues).length > 0) {
+      const dn: ScratchpadDataNode = {
+        id: uid('sp_dn'),
+        kind: 'fixture',
+        title: `${batchLabel} Fixture`,
+        x: Math.round(base.x / 20) * 20,
+        y: Math.round(base.y / 20) * 20,
+        width: 280,
+        color: '#3b82f6',
+        values: seedValues
+      };
+      board.dataNodes.push(dn);
+      for (const cid of addedCardIds) {
+        board.wires.push({
+          id: uid('sp_w'),
+          fromKind: 'data',
+          fromNodeId: dn.id,
+          fromField: '*',
+          toCardId: cid,
+          toField: '*',
+          label: 'All Matching',
+          enabled: true
+        });
+      }
+    }
+
+    saveSolutionToBrowser(state.solution);
+    this.render(state, callbacks);
+    showToast(`Inserted ${addedCardIds.length} views from '${batchLabel}' with shared test fixture`);
+  }
+
+  public dropStateFieldAt(
+    state: StudioState,
+    callbacks: StudioCallbacks,
+    fieldName: string,
+    currentValue: unknown,
+    clientX: number,
+    clientY: number,
+    opts?: { targetDataNodeId?: string | null; targetCardId?: string | null }
+  ): void {
+    const board = this.ensureActiveBoard(state);
+    const prim: string | number | boolean =
+      typeof currentValue === 'boolean' || typeof currentValue === 'number' || typeof currentValue === 'string'
+        ? currentValue
+        : Array.isArray(currentValue)
+          ? currentValue.length
+          : 0;
+
+    if (opts?.targetDataNodeId) {
+      const dn = board.dataNodes.find((d) => d.id === opts.targetDataNodeId);
+      if (dn) {
+        dn.values[fieldName] = prim;
+        this.selectedDataNodeId = dn.id;
+        saveSolutionToBrowser(state.solution);
+        this.render(state, callbacks);
+        showToast(`Added '${fieldName} = ${JSON.stringify(prim)}' to ${dn.title}`);
+        return;
+      }
+    }
+
+    const pos = this.clientToWorld(clientX, clientY);
+    const targetCard = opts?.targetCardId ? board.cards.find((c) => c.id === opts.targetCardId) : null;
+    const dn: ScratchpadDataNode = {
+      id: uid('sp_dn'),
+      kind: typeof prim === 'number' ? 'generator' : 'fixture',
+      title: `Test · ${fieldName}`,
+      x: targetCard ? Math.max(20, targetCard.x - 320) : Math.round((pos.x - 140) / 20) * 20,
+      y: targetCard ? targetCard.y : Math.round((pos.y - 40) / 20) * 20,
+      width: 280,
+      color: typeof prim === 'number' ? '#10b981' : '#3b82f6',
+      values: { [fieldName]: prim },
+      ...(typeof prim === 'number'
+        ? {
+            generator: {
+              field: fieldName,
+              mode: 'boundary' as const,
+              min: Math.min(0, prim),
+              max: Math.max(10, prim * 2),
+              step: 1,
+              current: prim
+            }
+          }
+        : {})
+    };
+    board.dataNodes.push(dn);
+
+    const wireTarget = targetCard || board.cards[0];
+    if (wireTarget) {
+      board.wires.push({
+        id: uid('sp_w'),
+        fromKind: 'data',
+        fromNodeId: dn.id,
+        fromField: fieldName,
+        toCardId: wireTarget.id,
+        toField: fieldName,
+        label: `${fieldName} → ${fieldName}`,
+        enabled: true
+      });
+    }
+    this.selectedDataNodeId = dn.id;
+    this.selectedCardId = null;
+    this.selectedWireId = null;
+    saveSolutionToBrowser(state.solution);
+    this.render(state, callbacks);
+    showToast(`Dropped '${fieldName}' ${dn.kind} into Scratchpad${wireTarget ? ` → ${wireTarget.title || 'Card'}` : ''}`);
+  }
+
+  public dropInvariant(
+    state: StudioState,
+    callbacks: StudioCallbacks,
+    invariantName: string,
+    expr?: string,
+    moduleId?: string
+  ): void {
+    const board = this.ensureActiveBoard(state);
+    const matchingCard =
+      (moduleId ? board.cards.find((c) => c.moduleId === moduleId) : null) || board.cards[0];
+    if (!matchingCard) {
+      showToast('Add a preview card first to attach an assertion');
+      return;
+    }
+    if (!board.assertions) board.assertions = [];
+    board.assertions.push({
+      id: uid('sp_ast'),
+      name: `${invariantName} holds`,
+      cardId: matchingCard.id,
+      kind: 'invariant_holds',
+      ...(expr ? { expr } : {}),
+      enabled: true
+    });
+    this.showInspector = true;
+    saveSolutionToBrowser(state.solution);
+    this.render(state, callbacks);
+    showToast(`Added live assertion '${invariantName}' on ${matchingCard.title || matchingCard.moduleId}`);
+  }
+
+  public dropPaletteKindAt(
+    state: StudioState,
+    callbacks: StudioCallbacks,
+    kind: string,
+    clientX: number,
+    clientY: number
+  ): void {
+    const board = this.ensureActiveBoard(state);
+    const pos = this.clientToWorld(clientX, clientY);
+    if (kind === 'invariant' || kind === 'validator' || kind === 'predicate' || kind === 'proof_rule') {
+      const dn: ScratchpadDataNode = {
+        id: uid('sp_dn'),
+        kind: 'generator',
+        title: `Boundary Sweep #${board.dataNodes.length + 1}`,
+        x: Math.round((pos.x - 140) / 20) * 20,
+        y: Math.round((pos.y - 40) / 20) * 20,
+        width: 280,
+        color: '#10b981',
+        values: { count: 0 },
+        generator: { field: 'count', mode: 'boundary', min: 0, max: 12, step: 2, current: 0 }
+      };
+      board.dataNodes.push(dn);
+      this.selectedDataNodeId = dn.id;
+      saveSolutionToBrowser(state.solution);
+      this.render(state, callbacks);
+      showToast(`Dropped Boundary Generator from ${kind}`);
+      return;
+    }
+    if (kind === 'state_machine' || kind === 'action') {
+      const dn: ScratchpadDataNode = {
+        id: uid('sp_dn'),
+        kind: 'scenario',
+        title: `Scenario Matrix #${board.dataNodes.length + 1}`,
+        x: Math.round((pos.x - 140) / 20) * 20,
+        y: Math.round((pos.y - 40) / 20) * 20,
+        width: 280,
+        color: '#8b5cf6',
+        values: { count: 0 },
+        activeScenarioId: 'sc_init',
+        scenarios: [
+          { id: 'sc_init', name: 'Initial', values: { count: 0 } },
+          { id: 'sc_mid', name: 'Active', values: { count: 5 } },
+          { id: 'sc_edge', name: 'Boundary', values: { count: 10 } }
+        ]
+      };
+      board.dataNodes.push(dn);
+      this.selectedDataNodeId = dn.id;
+      saveSolutionToBrowser(state.solution);
+      this.render(state, callbacks);
+      showToast(`Dropped Scenario Switcher from ${kind}`);
+      return;
+    }
+    // Default: drop a Fixture pre-populated from active module state
+    const activeMod = findModuleInSolution(state.solution, state.activeModuleId)?.module;
+    const graph = activeMod ? resolveModuleGraph(state.solution, activeMod.id, activeMod.graph) : null;
+    const vals: Record<string, string | number | boolean> = {};
+    if (graph) {
+      for (const st of getNodesByKind(graph.nodes, 'state').slice(0, 4)) {
+        vals[st.name] = st.leanType === 'Bool' ? st.initValue === 'true' : st.leanType === 'Nat' || st.leanType === 'Int' ? Number(st.initValue) || 0 : String(st.initValue ?? '');
+      }
+    }
+    if (Object.keys(vals).length === 0) vals.value = 1;
+    const dn: ScratchpadDataNode = {
+      id: uid('sp_dn'),
+      kind: 'fixture',
+      title: `Fixture · ${kind}`,
+      x: Math.round((pos.x - 140) / 20) * 20,
+      y: Math.round((pos.y - 40) / 20) * 20,
+      width: 280,
+      color: '#3b82f6',
+      values: vals
+    };
+    board.dataNodes.push(dn);
+    this.selectedDataNodeId = dn.id;
+    saveSolutionToBrowser(state.solution);
+    this.render(state, callbacks);
+    showToast(`Dropped Test Fixture (${Object.keys(vals).join(', ')}) into Scratchpad`);
+  }
+
+  public wireCardFieldToCard(
+    state: StudioState,
+    callbacks: StudioCallbacks,
+    fromCardId: string,
+    fromField: string,
+    toCardId: string,
+    toField = fromField
+  ): void {
+    if (fromCardId === toCardId) return;
+    const board = this.ensureActiveBoard(state);
+    const created: ScratchpadWire = {
+      id: uid('sp_w'),
+      fromKind: 'preview',
+      fromNodeId: fromCardId,
+      fromField,
+      toCardId,
+      toField,
+      label: `${fromField} → ${toField}`,
+      enabled: true
+    };
+    board.wires.push(created);
+    this.selectedWireId = created.id;
+    saveSolutionToBrowser(state.solution);
+    this.render(state, callbacks);
+    showToast(`Wired preview card field ${fromField} → ${toField}`);
+  }
 }
 
 const scratchpadController = new ScratchpadStageController();
@@ -1795,4 +2183,69 @@ export function renderScratchpadStage(state: StudioState, callbacks: StudioCallb
 
 export function addModuleToScratchpad(state: StudioState, callbacks: StudioCallbacks, moduleId: string): void {
   scratchpadController.addCardForModule(state, callbacks, moduleId);
+}
+
+export function dropModuleOntoScratchpad(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  moduleId: string,
+  clientX: number,
+  clientY: number,
+  opts?: { targetCardId?: string | null; targetDataNodeId?: string | null }
+): void {
+  scratchpadController.dropModuleAt(state, callbacks, moduleId, clientX, clientY, opts);
+}
+
+export function dropModulesBatchOntoScratchpad(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  moduleIds: string[],
+  batchLabel: string,
+  clientX: number,
+  clientY: number
+): void {
+  scratchpadController.dropModulesBatchAt(state, callbacks, moduleIds, batchLabel, clientX, clientY);
+}
+
+export function dropStateFieldOntoScratchpad(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  fieldName: string,
+  currentValue: unknown,
+  clientX: number,
+  clientY: number,
+  opts?: { targetDataNodeId?: string | null; targetCardId?: string | null }
+): void {
+  scratchpadController.dropStateFieldAt(state, callbacks, fieldName, currentValue, clientX, clientY, opts);
+}
+
+export function dropInvariantOntoScratchpad(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  invariantName: string,
+  expr?: string,
+  moduleId?: string
+): void {
+  scratchpadController.dropInvariant(state, callbacks, invariantName, expr, moduleId);
+}
+
+export function dropPaletteNodeOntoScratchpad(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  kind: string,
+  clientX: number,
+  clientY: number
+): void {
+  scratchpadController.dropPaletteKindAt(state, callbacks, kind, clientX, clientY);
+}
+
+export function wireScratchpadCardFieldToCard(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  fromCardId: string,
+  fromField: string,
+  toCardId: string,
+  toField = fromField
+): void {
+  scratchpadController.wireCardFieldToCard(state, callbacks, fromCardId, fromField, toCardId, toField);
 }

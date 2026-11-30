@@ -48,3 +48,15 @@ Use the right-side toolbar to compose your exact comparison set:
 ## When to Use `⊞ Multi` vs `✎ Scratchpad`
 - Use **`⊞ Multi`** for fast structured grid inspection of **real Solution modules with live `⬡ Flow` workflow propagation** (`state_sync`, `event`, `navigate`).
 - Use **`✎ Scratchpad`** when you want **multiple copies of the same View**, custom **Test Fixtures / Scenario Matrices / Generators**, pure **`ƒ(x)` transform wires**, **Declarative Assertions**, and **`▶ Run Tests`** automated sweeps!
+
+
+---
+
+## WYSIWYG Drag & Drop in Multi-View Mode
+
+- **Pin by Dragging**: Drag any Module, Folder, or Project from **Solution Explorer** onto the Multi-View Grid to pin views at the exact visual slot shown by the vertical insertion bar.
+- **Reorder Tiles**: Drag any tile header (**`⠿`**) across the grid — or focus the **`⠿`** handle and press **`Alt+ArrowLeft`** / **`Alt+ArrowRight`** for keyboard reordering with ARIA announcements.
+- **Wire Views Directly**: Drag a tile header (or one of its **State chips**) onto another tile's **`Links:`** footer (purple halo) to create a live `navigate` or `state_sync` link between them.
+- **Cross-Mode Dragging**: Drag any tile's State, Computed, Action, or Invariant chip directly onto **Live Preview**, **Scratchpad**, **Inspector**, or **3D Orbit**.
+
+See the complete **[Universal WYSIWYG Drag & Drop Guide](./guide-drag-and-drop-wysiwyg.md)** for all cross-panel gestures.

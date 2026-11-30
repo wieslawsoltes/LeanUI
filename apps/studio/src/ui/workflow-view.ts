@@ -117,7 +117,7 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
                       `<button type="button" class="mv-route-pill" data-wf-proto="${o.moduleId}" title="Navigate prototype to ${escapeHtml(o.moduleName)} (${escapeHtml(o.label)})">→ ${escapeHtml(o.moduleName)}</button>`
                   )
                   .join('');
-                return `<article class="wf-stage-card" style="border-left:3px solid ${escapeHtml(project.color)}">
+                return `<article class="wf-stage-card" data-wf-card-mod="${escapeHtml(module.id)}" data-wf-card-name="${escapeHtml(module.name)}" data-wf-card-kind="${escapeHtml(module.kind)}" data-wf-card-color="${escapeHtml(project.color)}" style="border-left:3px solid ${escapeHtml(project.color)}" title="Drag between Stage lanes to reclassify, drop onto another card to wire, or drag to Scratchpad/Multi-View">
                   <div class="wf-card-top">
                     <strong class="wf-card-title">${escapeHtml(module.name)}</strong>
                     <span class="wf-card-badge">${escapeHtml(module.kind)}</span>
@@ -137,7 +137,7 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
               .join('')
           : `<div class="trace-empty">No modules in this stage.</div>`;
 
-        return `<section class="wf-lane">
+        return `<section class="wf-lane" data-wf-lane="${escapeHtml(lane.id)}">
           <header class="wf-lane-head">
             <div>
               <div class="wf-lane-title">${escapeHtml(lane.title)}</div>
@@ -427,4 +427,53 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
       }
     });
   });
+}
+
+export function dropModuleOntoWorkflowLane(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  moduleId: string,
+  lane: 'vm' | 'comp' | 'screen'
+): void {
+  const entry = getSolutionGraphIndex(state.solution).moduleById.get(moduleId);
+  if (!entry) return;
+  const targetKind = lane === 'vm' ? 'viewmodel' : lane === 'comp' ? 'component' : 'screen';
+  if (entry.module.kind === targetKind) {
+    showToast(`'${entry.module.name}' is already in this stage`);
+    return;
+  }
+  entry.module.kind = targetKind;
+  callbacks.verifyEntireSolution();
+  renderWorkflowView(state, callbacks);
+  showToast(`Moved '${entry.module.name}' to Stage (${targetKind})`);
+}
+
+export function wireModulesInWorkflow(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  fromModuleId: string,
+  toModuleId: string
+): void {
+  if (fromModuleId === toModuleId) return;
+  const idx = getSolutionGraphIndex(state.solution);
+  const from = idx.moduleById.get(fromModuleId)?.module;
+  const to = idx.moduleById.get(toModuleId)?.module;
+  if (!from || !to) return;
+  const kind: WorkflowLinkKind =
+    from.kind === 'viewmodel' || to.kind === 'viewmodel'
+      ? 'state_sync'
+      : from.kind === 'component' || from.kind === 'proof'
+        ? 'dependency'
+        : 'navigate';
+  addWorkflowLink(state.solution, {
+    fromModuleId,
+    fromPort: 'output',
+    toModuleId,
+    toPort: 'input',
+    kind,
+    label: `${from.name} → ${to.name}`
+  });
+  callbacks.verifyEntireSolution();
+  renderWorkflowView(state, callbacks);
+  showToast(`Wired ${from.name} → ${to.name} (${kind})`);
 }

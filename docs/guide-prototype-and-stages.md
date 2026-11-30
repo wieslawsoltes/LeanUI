@@ -48,3 +48,15 @@ Once your Views and ViewModels are connected in **`⬡ Flow`**, use **`▶ Proto
 1. Filter by **Project** using the project dropdown, or type into **`Filter … mod…`** for instant indexed search across 10,000+ modules.
 2. Browse large projects cleanly with the **`‹ 1/N ›`** page controls (48 modules per page) or switch to **`Flow Graph`** view for a macro project-level dependency canvas.
 3. Use the top-right **`+ Connect`** bar to add cross-module links, or click `×` on any pill in the links strip to remove obsolete links.
+
+
+---
+
+## WYSIWYG Drag & Drop in Prototype & Stages Modes
+
+- **Prototype Device Frame**: Drag any module from **Solution Explorer** or the **Left Flow Rail** onto the Device Frame to navigate immediately.
+- **Prototype Connected Transitions**: Drag any module onto the **Connected View Transitions** card below the Device Frame (purple halo) to wire a new clickable transition from the current screen.
+- **Prototype ViewModel Chips**: Drag live Shared ViewModel state chips directly onto **Scratchpad**, **Live Preview**, or **Inspector** inputs.
+- **Workflow Stages Lanes (`⇄ Stages`)**: Drag any stage card between **Stage 1 (`viewmodel`)**, **Stage 2 (`component`)**, and **Stage 3 (`screen`)** to reclassify its module kind visually — or drop one card directly onto another card to wire a `WorkflowLink`.
+
+See the complete **[Universal WYSIWYG Drag & Drop Guide](./guide-drag-and-drop-wysiwyg.md)** for all cross-panel gestures.

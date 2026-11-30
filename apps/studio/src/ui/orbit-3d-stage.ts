@@ -925,3 +925,29 @@ const orbitController = new Orbit3DStageController();
 export function renderOrbit3dStage(state: StudioState, callbacks: StudioCallbacks): void {
   orbitController.render(state, callbacks);
 }
+
+export function dropModuleOntoOrbit3D(state: StudioState, callbacks: StudioCallbacks, moduleId: string): void {
+  callbacks.openModuleTab(moduleId);
+  orbitController.render(state, callbacks);
+  showToast('Inspecting module timeline in 3D Orbit');
+}
+
+export function dropActionOntoOrbit3D(state: StudioState, callbacks: StudioCallbacks, actionNodeId: string): void {
+  const graph = toRuntimeGraph(state);
+  const act = getNodeById(graph.nodes, actionNodeId);
+  if (!act || act.kind !== 'action') return;
+  const before = cloneGraph(state.runtimeState);
+  const next = applyActionToState(graph, act, state.runtimeState);
+  state.runtimeState = next;
+  recordRuntimeStep(state, act.name, before, { sourceNodeId: act.id });
+  if (state.activeModuleId) {
+    state.moduleRuntimeStates.set(state.activeModuleId, next);
+    propagateWorkflowEffects(state, state.activeModuleId, next, act.name);
+  }
+  updatePreviewBindings(state, callbacks);
+  callbacks.renderNodes();
+  callbacks.renderEdges();
+  callbacks.renderDebugger();
+  orbitController.render(state, callbacks);
+  showToast(`Recorded new 3D Orbit slab: Action.${act.name}`);
+}

@@ -47,3 +47,14 @@ LeanUI Studio includes two spatial 3D inspection stages powered by a shared quat
 
 ### Step 6: Export Publication-Ready 3D Diagrams & PDF Decks
 - Click **`Export ▾ → 🖼 Export Diagram (SVG / PNG / PDF)…`** and select **`CAD Explode`**, **`3D Orbit Timeline`**, or **`Multi-Page — Complete Deck`** to export annotated vector SVGs, high-DPI PNGs, or a full multi-page PDF architecture deck!
+
+
+---
+
+## WYSIWYG Drag & Drop in 3D Explode & 3D Orbit
+
+- **Inspect Any Module in 3D**: Drag any module from **Solution Explorer** onto **`❖ Explode`** or **`🧊 3D Orbit`** to switch immediately and inspect its 3D layers or historical state slabs.
+- **Build Directly into 3D Explode**: Drag any **Node Palette** item onto **`❖ Explode`** to insert it into the active module and refresh the 4-plane 3D assembly live.
+- **Record Live 3D Orbit Slabs**: Drag any **Action chip** (from Multi-View or Inspector) onto **`🧊 3D Orbit`** to dispatch that action and append a brand-new 3D timeline slab.
+
+See the complete **[Universal WYSIWYG Drag & Drop Guide](./guide-drag-and-drop-wysiwyg.md)** for all cross-panel gestures.

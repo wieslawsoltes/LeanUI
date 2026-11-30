@@ -2361,10 +2361,169 @@ class AppFlowStageController {
       showToast(`Connected modules (${LINK_META[kind].label})`);
     });
   }
+
+  public dropModuleAt(
+    state: StudioState,
+    callbacks: StudioCallbacks,
+    moduleId: string,
+    clientX: number,
+    clientY: number,
+    targetModuleId?: string | null
+  ): void {
+    const idx = getSolutionGraphIndex(state.solution);
+    const srcEntry = idx.moduleById.get(moduleId);
+    if (!srcEntry) return;
+
+    // 1. Dropped onto an existing Flow Node -> immediately wire a typed WorkflowLink!
+    if (targetModuleId && targetModuleId !== moduleId) {
+      const dstEntry = idx.moduleById.get(targetModuleId);
+      if (dstEntry) {
+        const fromPort = 'output';
+        const toPort = 'input';
+        const kind: WorkflowLinkKind =
+          srcEntry.module.kind === 'viewmodel' || dstEntry.module.kind === 'viewmodel'
+            ? 'state_sync'
+            : srcEntry.module.kind === 'component' || dstEntry.module.kind === 'proof'
+              ? 'dependency'
+              : 'navigate';
+        const created = addWorkflowLink(state.solution, {
+          fromModuleId: moduleId,
+          fromPort,
+          toModuleId: targetModuleId,
+          toPort,
+          kind,
+          label: `${srcEntry.module.name} → ${dstEntry.module.name}`,
+          ...(kind === 'navigate' ? { transition: 'slide' } : {})
+        });
+        this.selectedLinkId = created.id;
+        this.selectedModuleId = null;
+        this.cachedAnalysis = null;
+        saveSolutionToBrowser(state.solution);
+        callbacks.verifyEntireSolution();
+        this.render(state, callbacks);
+        showToast(`Wired ${srcEntry.module.name} → ${dstEntry.module.name} (${LINK_META[kind].label})`);
+        return;
+      }
+    }
+
+    // 2. Dropped into open Flow Canvas -> place/focus the module at exact world coordinates!
+    const vp = document.getElementById('afViewport');
+    if (vp) {
+      const r = vp.getBoundingClientRect();
+      const wx = Math.round(((clientX - r.left - this.panX) / this.zoom - ARCH_NODE_WIDTH / 2) / 20) * 20;
+      const wy = Math.round(((clientY - r.top - this.panY) / this.zoom - ARCH_NODE_HEIGHT / 2) / 20) * 20;
+      if (!state.solution.appFlowLayout) {
+        state.solution.appFlowLayout = { mode: this.layoutMode, positions: {} };
+      }
+      const posMap = (state.solution.appFlowLayout.positions ??= {});
+      posMap[moduleId] = { x: wx, y: wy };
+      this.cachedWorld = null;
+    }
+    if (this.filterProjectId !== 'all' && this.filterProjectId !== srcEntry.project.id) {
+      this.filterProjectId = 'all';
+      this.filterFolder = 'all';
+    }
+    this.selectedModuleId = moduleId;
+    this.selectedLinkId = null;
+    saveSolutionToBrowser(state.solution);
+    this.render(state, callbacks);
+    showToast(`Positioned '${srcEntry.module.name}' on Flow Canvas`);
+  }
+
+  public dropFolderOrProject(
+    state: StudioState,
+    callbacks: StudioCallbacks,
+    projectId: string,
+    folderPath?: string
+  ): void {
+    this.filterProjectId = projectId;
+    this.filterFolder = folderPath ? folderPath.split('/')[0] : 'all';
+    this.viewPreference = 'auto';
+    this.cachedWorld = null;
+    this.render(state, callbacks);
+    this.fitToView(state);
+    this.render(state, callbacks);
+    showToast(folderPath ? `Focused Flow on folder '${folderPath}'` : `Focused Flow on project`);
+  }
+
+  public dropPaletteKindAt(
+    state: StudioState,
+    callbacks: StudioCallbacks,
+    kind: string,
+    clientX: number,
+    clientY: number
+  ): void {
+    const sln = state.solution;
+    const proj =
+      (this.filterProjectId !== 'all' ? sln.projects.find((p) => p.id === this.filterProjectId) : null) ||
+      sln.projects[0];
+    if (!proj) return;
+    const tplId =
+      kind === 'state' || kind === 'collection' || kind === 'computed'
+        ? 'viewmodel_store'
+        : kind === 'invariant' || kind === 'lean_theorem'
+          ? 'lean_proof_module'
+          : kind === 'datasource'
+            ? 'data_connector'
+            : kind === 'state_machine'
+              ? 'workflow_fsm'
+              : kind === 'style' || kind === 'resource'
+                ? 'design_tokens'
+                : 'mvvm_screen';
+    const baseName = `${kind.replace(/(^|_)(\w)/g, (_, __, c: string) => c.toUpperCase())}${proj.modules.length + 1}`;
+    const created = createModuleFromTemplate(sln, proj.id, tplId, baseName);
+    if (!created) return;
+    const vp = document.getElementById('afViewport');
+    if (vp) {
+      const r = vp.getBoundingClientRect();
+      const wx = Math.round(((clientX - r.left - this.panX) / this.zoom - ARCH_NODE_WIDTH / 2) / 20) * 20;
+      const wy = Math.round(((clientY - r.top - this.panY) / this.zoom - ARCH_NODE_HEIGHT / 2) / 20) * 20;
+      if (!sln.appFlowLayout) sln.appFlowLayout = { mode: this.layoutMode, positions: {} };
+      const posMap = (sln.appFlowLayout.positions ??= {});
+      posMap[created.id] = { x: wx, y: wy };
+    }
+    this.selectedModuleId = created.id;
+    this.cachedWorld = null;
+    this.cachedAnalysis = null;
+    saveSolutionToBrowser(sln);
+    callbacks.verifyEntireSolution();
+    this.render(state, callbacks);
+    showToast(`Created '${created.name}' (${created.kind}) on Flow Canvas`);
+  }
 }
 
 const appFlowController = new AppFlowStageController();
 
 export function renderAppFlowStage(state: StudioState, callbacks: StudioCallbacks): void {
   appFlowController.render(state, callbacks);
+}
+
+export function dropModuleOntoAppFlow(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  moduleId: string,
+  clientX: number,
+  clientY: number,
+  targetModuleId?: string | null
+): void {
+  appFlowController.dropModuleAt(state, callbacks, moduleId, clientX, clientY, targetModuleId);
+}
+
+export function dropFolderOrProjectOntoAppFlow(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  projectId: string,
+  folderPath?: string
+): void {
+  appFlowController.dropFolderOrProject(state, callbacks, projectId, folderPath);
+}
+
+export function dropPaletteNodeOntoAppFlow(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  kind: string,
+  clientX: number,
+  clientY: number
+): void {
+  appFlowController.dropPaletteKindAt(state, callbacks, kind, clientX, clientY);
 }

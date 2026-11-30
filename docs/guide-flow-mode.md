@@ -82,3 +82,15 @@ Use the **`Layout:`** dropdown in the top Flow toolbar and click **`Auto-Layout`
 - Test any connected Flow cluster with live fixtures, scenarios, and automated assertions in **[Tutorial · `✎ Scratchpad` Testing Mode](./guide-scratchpad-testing.md)**.
 - Run connected Views side-by-side in **[Tutorial · `⊞ Multi` Mode](./guide-multi-view-mode.md)**.
 - Walk through clickable device frames in **[Tutorial · `▶ Proto` & `⇄ Stages` Modes](./guide-prototype-and-stages.md)**.
+
+
+---
+
+## WYSIWYG Drag & Drop in Flow Mode
+
+- **Drag any Module from Solution Explorer onto open Flow Canvas**: Positions and focuses that module at exact world coordinates `(x, y)`.
+- **Drag any Module directly onto an existing Flow Node** (purple halo `⇄ Wire A → B`): Instantly creates a typed `WorkflowLink` (`navigate`, `state_sync`, or `dependency`) and re-verifies port contracts.
+- **Drag a Folder or Project from Solution Explorer onto Flow**: Filters and zooms directly into that project or folder cluster.
+- **Drag any Node Palette item onto Flow**: Scaffolds a brand-new module of the matching kind (`mvvm_screen`, `viewmodel_store`, `lean_proof_module`, `data_connector`, `workflow_fsm`, or `design_tokens`) right at `(x, y)`.
+
+See the complete **[Universal WYSIWYG Drag & Drop Guide](./guide-drag-and-drop-wysiwyg.md)** for all cross-panel gestures.

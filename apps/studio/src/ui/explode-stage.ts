@@ -1104,3 +1104,11 @@ export function setExplodeScope(scope: ExplodeScope): void {
 export function renderExplodeStage(state: StudioState, callbacks: StudioCallbacks): void {
   explodeController.render(state, callbacks);
 }
+
+export function dropModuleOntoExplode(state: StudioState, callbacks: StudioCallbacks, moduleId: string): void {
+  callbacks.openModuleTab(moduleId);
+  explodeController.setScope('module');
+  explodeController.render(state, callbacks);
+  const mod = getSolutionGraphIndex(state.solution).moduleById.get(moduleId)?.module;
+  showToast(`Exploding '${mod?.name || moduleId}' in 3D CAD Layers`);
+}

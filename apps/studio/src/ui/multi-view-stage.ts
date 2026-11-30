@@ -1,13 +1,17 @@
 import {
+  addWorkflowLink,
   applyActionToState,
   escapeHtml,
   findModuleInSolution,
   getNodeById,
   getSolutionGraphIndex,
-  resolveModuleGraph
+  resolveModuleGraph,
+  type WorkflowLinkKind
 } from '@leanui/core';
 import { recordRuntimeStep, type MultiViewDisplayMode, type StudioCallbacks, type StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
+import { saveSolutionToBrowser } from './solution-store.js';
+import { announceDndStatus } from './studio-dnd-types.js';
 import {
   evaluateModuleSummary,
   getConnectedModules,
@@ -114,25 +118,25 @@ export function renderMultiViewStage(state: StudioState, callbacks: StudioCallba
     const stateChipsHtml = [
       ...summary.states.map(
         (s) =>
-          `<button type="button" class="mv-chip state" data-mv-focus-node="${s.id}" title="Open &amp; inspect '${escapeHtml(s.name)}'"><span class="k">${escapeHtml(s.name)}</span>:=<strong>${escapeHtml(s.value)}</strong></button>`
+          `<button type="button" class="mv-chip state dnd-draggable-chip" data-mv-focus-node="${s.id}" data-dnd-state-node="${s.id}" data-dnd-state-mod="${escapeHtml(modId)}" data-dnd-state-name="${escapeHtml(s.name)}" data-dnd-state-val="${escapeHtml(String(rtState[s.name] ?? s.value))}" data-dnd-state-kind="state" title="Click to inspect · Drag to bind in Preview, Scratchpad, Inspector, or another Tile"><span class="k">${escapeHtml(s.name)}</span>:=<strong>${escapeHtml(s.value)}</strong></button>`
       ),
       ...summary.computeds.map(
         (c) =>
-          `<button type="button" class="mv-chip computed" data-mv-focus-node="${c.id}" title="Open &amp; inspect '${escapeHtml(c.name)}'"><span class="k">${escapeHtml(c.name)}</span>⇒<strong>${escapeHtml(c.value)}</strong></button>`
+          `<button type="button" class="mv-chip computed dnd-draggable-chip" data-mv-focus-node="${c.id}" data-dnd-state-node="${c.id}" data-dnd-state-mod="${escapeHtml(modId)}" data-dnd-state-name="${escapeHtml(c.name)}" data-dnd-state-val="${escapeHtml(c.value)}" data-dnd-state-kind="computed" title="Click to inspect · Drag to bind in Preview, Scratchpad, or Inspector"><span class="k">${escapeHtml(c.name)}</span>⇒<strong>${escapeHtml(c.value)}</strong></button>`
       )
     ].join('');
 
     const invHtml = summary.invariants
       .map(
         (inv) =>
-          `<span class="mv-inv ${inv.holds ? 'ok' : 'err'}" title="${escapeHtml(inv.expr)}">${inv.holds ? '✓' : '✗'} ${escapeHtml(inv.name)}</span>`
+          `<span class="mv-inv ${inv.holds ? 'ok' : 'err'} dnd-draggable-chip" data-dnd-inv-name="${escapeHtml(inv.name)}" data-dnd-inv-expr="${escapeHtml(inv.expr)}" data-dnd-inv-mod="${escapeHtml(modId)}" title="${escapeHtml(inv.expr)} · Drag onto Scratchpad to add a live assertion">${inv.holds ? '✓' : '✗'} ${escapeHtml(inv.name)}</span>`
       )
       .join('');
 
     const actionsHtml = summary.actions
       .map(
         (act) =>
-          `<button type="button" class="mv-act-btn" data-mv-dispatch="${act.id}" title="Dispatch Action.${escapeHtml(act.name)}: ${escapeHtml(act.expr)}">⚡ ${escapeHtml(act.name)}</button>`
+          `<button type="button" class="mv-act-btn dnd-draggable-chip" data-mv-dispatch="${act.id}" data-dnd-action-node="${act.id}" data-dnd-action-mod="${escapeHtml(modId)}" data-dnd-action-name="${escapeHtml(act.name)}" title="Click to dispatch · Drag onto a Button in Live Preview or 3D Orbit">${'⚡ ' + escapeHtml(act.name)}</button>`
       )
       .join('');
 
@@ -148,8 +152,9 @@ export function renderMultiViewStage(state: StudioState, callbacks: StudioCallba
       : `<span class="mv-route-none">No connected views yet</span>`;
 
     tile.innerHTML = `
-      <header class="mv-tile-head">
+      <header class="mv-tile-head" data-mv-drag-tile="${escapeHtml(modId)}" data-mv-drag-name="${escapeHtml(module.name)}" data-mv-drag-color="${escapeHtml(project.color)}" title="Drag header to reorder tiles, drop onto Links footer to wire views, or Alt+Arrow keys">
         <div class="mv-tile-ident">
+          <button type="button" class="dnd-handle" data-mv-tile-handle="${escapeHtml(modId)}" aria-label="Reorder ${escapeHtml(module.name)} tile. Use Alt+Arrow keys to move." title="Drag to reorder · Alt+Arrow keys">⠿</button>
           <span class="doc-tab-dot" style="background:${escapeHtml(project.color)}"></span>
           <strong class="mv-tile-name">${escapeHtml(module.name)}</strong>
           <span class="mv-kind-tag">${escapeHtml(module.kind)}</span>
@@ -370,4 +375,112 @@ export function renderMultiViewStage(state: StudioState, callbacks: StudioCallba
     renderMultiViewStage(state, callbacks);
     showToast('Reset runtime states across all views');
   });
+
+  // Keyboard Alt+ArrowLeft / Alt+ArrowRight reordering on tile handles
+  host.querySelectorAll<HTMLButtonElement>('[data-mv-tile-handle]').forEach((btn) => {
+    btn.addEventListener('keydown', (e) => {
+      if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      const modId = btn.dataset.mvTileHandle!;
+      const curIdx = state.multiViewModuleIds.indexOf(modId);
+      if (curIdx < 0) return;
+      const delta = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
+      const nextIdx = Math.max(0, Math.min(state.multiViewModuleIds.length - 1, curIdx + delta));
+      if (nextIdx === curIdx) return;
+      const [moved] = state.multiViewModuleIds.splice(curIdx, 1);
+      state.multiViewModuleIds.splice(nextIdx, 0, moved);
+      renderMultiViewStage(state, callbacks);
+      const name = findModuleInSolution(state.solution, modId)?.module.name || modId;
+      announceDndStatus(`Moved ${name} tile to slot ${nextIdx + 1} of ${state.multiViewModuleIds.length}`, 100);
+      requestAnimationFrame(() => {
+        host.querySelector<HTMLButtonElement>(`[data-mv-tile-handle="${modId}"]`)?.focus({ preventScroll: true });
+      });
+    });
+  });
+}
+
+export function dropModuleOntoMultiView(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  moduleId: string,
+  insertIndex?: number
+): void {
+  const existing = state.multiViewModuleIds.indexOf(moduleId);
+  if (existing >= 0) {
+    state.multiViewModuleIds.splice(existing, 1);
+  }
+  const idx =
+    typeof insertIndex === 'number'
+      ? Math.max(0, Math.min(state.multiViewModuleIds.length, insertIndex))
+      : state.multiViewModuleIds.length;
+  state.multiViewModuleIds.splice(idx, 0, moduleId);
+  renderMultiViewStage(state, callbacks);
+  const name = findModuleInSolution(state.solution, moduleId)?.module.name || moduleId;
+  showToast(`Pinned '${name}' at Multi-View slot #${idx + 1}`);
+  announceDndStatus(`Pinned ${name} at Multi-View slot ${idx + 1}`);
+}
+
+export function dropModulesBatchOntoMultiView(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  moduleIds: string[],
+  label: string
+): void {
+  let added = 0;
+  for (const id of moduleIds.slice(0, 6)) {
+    if (!state.multiViewModuleIds.includes(id)) {
+      state.multiViewModuleIds.push(id);
+      added++;
+    }
+  }
+  renderMultiViewStage(state, callbacks);
+  showToast(`Pinned ${added} view(s) from '${label}' to Multi-View Board`);
+}
+
+export function reorderMultiViewTile(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  fromModuleId: string,
+  toModuleId: string,
+  placeAfter: boolean
+): void {
+  if (fromModuleId === toModuleId) return;
+  const fromIdx = state.multiViewModuleIds.indexOf(fromModuleId);
+  const toIdx = state.multiViewModuleIds.indexOf(toModuleId);
+  if (fromIdx < 0 || toIdx < 0) return;
+  state.multiViewModuleIds.splice(fromIdx, 1);
+  const adjustedTo = state.multiViewModuleIds.indexOf(toModuleId);
+  const insertAt = placeAfter ? adjustedTo + 1 : adjustedTo;
+  state.multiViewModuleIds.splice(insertAt, 0, fromModuleId);
+  renderMultiViewStage(state, callbacks);
+  const name = findModuleInSolution(state.solution, fromModuleId)?.module.name || fromModuleId;
+  showToast(`Moved '${name}' to slot #${insertAt + 1}`);
+  announceDndStatus(`Moved ${name} tile to position ${insertAt + 1}`);
+}
+
+export function wireMultiViewModules(
+  state: StudioState,
+  callbacks: StudioCallbacks,
+  fromModuleId: string,
+  toModuleId: string,
+  kind: WorkflowLinkKind = 'navigate',
+  fieldName?: string
+): void {
+  if (fromModuleId === toModuleId) return;
+  const fromMod = findModuleInSolution(state.solution, fromModuleId)?.module;
+  const toMod = findModuleInSolution(state.solution, toModuleId)?.module;
+  if (!fromMod || !toMod) return;
+  addWorkflowLink(state.solution, {
+    fromModuleId,
+    fromPort: fieldName || 'output',
+    toModuleId,
+    toPort: fieldName || 'input',
+    kind,
+    label: fieldName ? `Sync ${fieldName}` : `${fromMod.name} → ${toMod.name}`,
+    ...(kind === 'navigate' ? { transition: 'slide' } : {})
+  });
+  saveSolutionToBrowser(state.solution);
+  callbacks.verifyEntireSolution();
+  renderMultiViewStage(state, callbacks);
+  showToast(`Wired ${fromMod.name} → ${toMod.name} (${kind})`);
 }

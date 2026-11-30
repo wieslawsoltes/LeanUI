@@ -86,3 +86,18 @@ AI agents connected to `@leanui/mcp-server` can drive Scratchpad directly via th
 ## Next Steps
 - Orchestrate cross-module View & ViewModel wiring in **[Tutorial · `⬡ Flow` Mode](./guide-flow-mode.md)**.
 - Compare multiple live screens with shared ViewModels in **[Tutorial · `⊞ Multi` Mode](./guide-multi-view-mode.md)**.
+
+
+---
+
+## WYSIWYG Drag & Drop in Scratchpad
+
+You don't need to use the dropdown toolbar to assemble a Scratchpad test harness — drag directly from any panel:
+1. **Solution Explorer Module → Scratchpad Canvas**: Drops a live interactive Preview Card at exact cursor `(x, y)` and automatically wires any matching Test Data Node.
+2. **Solution Explorer Module → Existing Preview Card / Data Node**: Places the new card beside it and wires card-to-card state sync (`* → *`) or injects test data immediately.
+3. **Solution Explorer Folder or Project → Scratchpad Canvas**: Bulk-inserts up to 6 views neatly arranged with an auto-generated shared **Fixture** wired to every card.
+4. **Runtime State / Computed Chip → Scratchpad**: Drops a pre-wired **Boundary Generator** (numbers) or **Fixture** (strings/booleans), or appends the field directly when dropped onto an existing Data Node.
+5. **Invariant Chip → Scratchpad**: Attaches a live `ScratchpadAssertion` (`invariant_holds`) evaluated during **`▶ Run Tests`**.
+6. **Card State Pill (`field=val`) → Another Preview Card**: Wires live card-to-card state sync directly between two preview cards.
+
+See the complete **[Universal WYSIWYG Drag & Drop Guide](./guide-drag-and-drop-wysiwyg.md)** for every source × target gesture.

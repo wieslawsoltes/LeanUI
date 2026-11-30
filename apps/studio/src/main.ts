@@ -9,6 +9,7 @@ import './styles/app-flow.css';
 import './styles/scratchpad.css';
 import './styles/agent-workbench.css';
 import './styles/spatial-views.css';
+import './styles/studio-dnd.css';
 
 import {
   COMPACT_VIEW_CSS,

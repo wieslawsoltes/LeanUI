@@ -57,6 +57,7 @@ import {
 import { evaluateDebugBreakpoint } from './debugger.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { getConnectedModules, renderLiveModuleUi } from './module-live-renderer.js';
+import { annotatePreviewDom } from './preview-wysiwyg.js';
 import { renderRuntimeMonitor } from './runtime-monitor.js';
 
 const dsStatusById = new Map<string, { text: string; kind: 'live' | 'idle' | 'err' }>();
@@ -3091,6 +3092,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
     }
   }
 
+  annotatePreviewDom(state);
   updatePreviewBindings(state, callbacks);
 }
 

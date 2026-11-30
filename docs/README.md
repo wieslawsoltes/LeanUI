@@ -50,6 +50,7 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 | Guide | What You Will Build & Learn |
 | :--- | :--- |
 | **[Every Studio Panel & Interactions (12)](./guide-studio-panels.md)** | Dedicated snapshot & interaction guide for `Solution`, `Palette`, `Inspector`, `Preview`, `Timeline`, `Debug`, `Proofs`, `Lean 4`, `HTML`, `React`, `Console`, `Agent & MCP`, and `Export`. |
+| **[Universal WYSIWYG Drag & Drop Guide](./guide-drag-and-drop-wysiwyg.md)** | Complete source × target matrix and step-by-step playbooks for dragging Solution items, Palette controls, States, Actions, Invariants, Inspector properties/tokens & Live Preview widgets across all modes. |
 | **[All 8 Stage Modes — Overview](./guide-studio-modes.md)** | Visual map & quick comparison of all 8 Studio modes (`Graph`, `Flow`, `Explode`, `3D Orbit`, `Multi`, `Scratchpad`, `Proto`, `Stages` & `Split`). |
 | **[Tutorial · `⬡ Flow` Mode Step-by-Step](./guide-flow-mode.md)** | Connect 18-View SaaS & 10,000-Module Cloud apps: port wiring, 1-click scaffolding, Auto-Walk, 4-tier semantic zoom & 4 live Heatmaps. |
 | **[Tutorial · `✎ Scratchpad` Testing Mode](./guide-scratchpad-testing.md)** | Freeform multi-view live previews, Fixtures/Scenarios/Generators, 6 Testing Templates, Assertions, `▶ Run Tests` Matrix, Diff Snapshots & Test Export. |
