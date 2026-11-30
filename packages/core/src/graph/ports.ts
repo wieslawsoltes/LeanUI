@@ -105,6 +105,145 @@ export function getNodePorts(node: GraphNode): NodePorts {
         outputs: [{ id: 'tactic', label: `${node.declKind} : Tactic`, portType: 'LeanDecl', color: '#a855f7' }]
       };
 
+    /* Domain Object Models, Database/ORM Mapping, Services, DI/IoC & Mocking Layer */
+    case 'domain_entity':
+      return {
+        inputs: [
+          {
+            id: 'deps',
+            label: 'refs : Domain',
+            portType: 'DomainModel',
+            accepts: ['DomainModel', 'LeanDecl'],
+            color: '#0ea5e9'
+          },
+          RESOURCE_IN
+        ],
+        outputs: [
+          { id: 'model', label: `${node.entityKind} : Domain`, portType: 'DomainModel', color: '#0ea5e9' },
+          { id: 'schema', label: 'schema : List', portType: 'List', color: '#0284c7' }
+        ]
+      };
+    case 'db_mapping':
+      return {
+        inputs: [
+          {
+            id: 'entity',
+            label: 'entity : Domain',
+            portType: 'DomainModel',
+            accepts: ['DomainModel'],
+            color: '#0ea5e9'
+          },
+          {
+            id: 'source',
+            label: 'source : List',
+            portType: 'List',
+            accepts: ['List'],
+            color: '#f97316'
+          }
+        ],
+        outputs: [
+          { id: 'repo', label: `repo : Service`, portType: 'Service', color: '#8b5cf6' },
+          { id: 'rows', label: 'rows : List', portType: 'List', color: '#0ea5e9' },
+          { id: 'ddl', label: 'ddl : String', portType: 'String', color: '#14b8a6' }
+        ]
+      };
+    case 'service_contract':
+      return {
+        inputs: [
+          {
+            id: 'models',
+            label: 'models : Domain',
+            portType: 'DomainModel',
+            accepts: ['DomainModel', 'LeanDecl'],
+            color: '#0ea5e9'
+          }
+        ],
+        outputs: [
+          {
+            id: 'contract',
+            label: `${node.interfaceName || 'IService'} : Contract`,
+            portType: 'ServiceContract',
+            color: '#6366f1'
+          }
+        ]
+      };
+    case 'service_class':
+      return {
+        inputs: [
+          {
+            id: 'contract',
+            label: 'implements : Contract',
+            portType: 'ServiceContract',
+            accepts: ['ServiceContract'],
+            color: '#6366f1'
+          },
+          {
+            id: 'inject',
+            label: 'inject : Service',
+            portType: 'Service',
+            accepts: ['Service'],
+            color: '#8b5cf6'
+          },
+          {
+            id: 'data',
+            label: 'data : List',
+            portType: 'List',
+            accepts: ['List', 'DomainModel'],
+            color: '#0ea5e9'
+          }
+        ],
+        outputs: [
+          { id: 'service', label: `${node.lifetime} : Service`, portType: 'Service', color: '#8b5cf6' },
+          { id: 'result', label: 'result : Any', portType: 'AnyValue', color: '#a855f7' }
+        ]
+      };
+    case 'di_container':
+      return {
+        inputs: [
+          {
+            id: 'register',
+            label: 'register : Service',
+            portType: 'Service',
+            accepts: ['Service'],
+            color: '#8b5cf6'
+          },
+          {
+            id: 'contracts',
+            label: 'contracts : Contract',
+            portType: 'ServiceContract',
+            accepts: ['ServiceContract'],
+            color: '#6366f1'
+          }
+        ],
+        outputs: [
+          { id: 'resolve', label: `resolve (${node.environment})`, portType: 'Service', color: '#10b981' },
+          { id: 'healthy', label: 'healthy : Bool', portType: 'Bool', color: '#10b981' }
+        ]
+      };
+    case 'mock_service':
+      return {
+        inputs: [
+          {
+            id: 'contract',
+            label: 'mocks : Contract',
+            portType: 'ServiceContract',
+            accepts: ['ServiceContract'],
+            color: '#6366f1'
+          },
+          {
+            id: 'models',
+            label: 'models : Domain',
+            portType: 'DomainModel',
+            accepts: ['DomainModel'],
+            color: '#0ea5e9'
+          }
+        ],
+        outputs: [
+          { id: 'service', label: `mock (${node.mockMode})`, portType: 'Service', color: '#f59e0b' },
+          { id: 'calls', label: 'calls : Nat', portType: 'Nat', color: '#f59e0b' }
+        ]
+      };
+
     /* ViewModel Layer */
     case 'state':
       return {
@@ -149,7 +288,8 @@ export function getNodePorts(node: GraphNode): NodePorts {
       return {
         inputs: [
           { id: 'trigger', label: 'trigger', portType: 'Event', accepts: ['Event'], color: '#f59e0b' },
-          { id: 'guard', label: 'guard : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ec4899' }
+          { id: 'guard', label: 'guard : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ec4899' },
+          { id: 'di', label: 'service : DI', portType: 'Service', accepts: ['Service'], color: '#8b5cf6' }
         ],
         outputs: [{ id: 'effect', label: 'effect', portType: 'Effect', color: '#f59e0b' }]
       };

@@ -228,10 +228,35 @@ class ExplodeStageController {
     const nextPart = () => `#${String(partSeq++).padStart(2, '0')}`;
 
     const plane0Nodes = graph.nodes.filter((n) =>
-      ['state', 'collection', 'datasource', 'state_machine', 'invariant', 'proof_rule', 'lean_theorem', 'lean_type', 'lean_def'].includes(n.kind)
+      [
+        'state',
+        'collection',
+        'datasource',
+        'domain_entity',
+        'db_mapping',
+        'state_machine',
+        'invariant',
+        'proof_rule',
+        'lean_theorem',
+        'lean_type',
+        'lean_def'
+      ].includes(n.kind)
     );
     const plane1Nodes = graph.nodes.filter((n) =>
-      ['computed', 'predicate', 'action', 'validator', 'data_query', 'effect', 'module_ref', 'subprogram'].includes(n.kind)
+      [
+        'computed',
+        'predicate',
+        'action',
+        'validator',
+        'data_query',
+        'effect',
+        'module_ref',
+        'subprogram',
+        'service_contract',
+        'service_class',
+        'di_container',
+        'mock_service'
+      ].includes(n.kind)
     );
     const plane2Nodes = graph.nodes.filter((n) => ['style', 'resource', 'control_template'].includes(n.kind));
     const viewNodes = graph.nodes.filter((n) => n.category === 'view') as ViewNode[];
@@ -309,6 +334,12 @@ class ExplodeStageController {
           badgeOk: st ? st.holds : true
         };
       }
+      if (n.kind === 'domain_entity') {
+        return { accent: '#0ea5e9', subText: `${n.entityKind} · ${(n.fields || []).length} fields`, badgeText: 'DOMAIN' };
+      }
+      if (n.kind === 'db_mapping') {
+        return { accent: '#14b8a6', subText: `${n.dialect.toUpperCase()} ${n.tableName}`, badgeText: 'ORM' };
+      }
       if (n.kind === 'state_machine') {
         return { accent: '#f59e0b', subText: `Active: ${String(state.runtimeState[n.name] ?? n.initialState)}`, badgeText: 'FSM' };
       }
@@ -323,6 +354,18 @@ class ExplodeStageController {
           subText: `${n.expr} ⇒ ${JSON.stringify(val)}`,
           badgeText: n.kind === 'predicate' ? 'BOOL' : 'COMP'
         };
+      }
+      if (n.kind === 'service_contract') {
+        return { accent: '#6366f1', subText: n.interfaceName, badgeText: 'CONTRACT' };
+      }
+      if (n.kind === 'service_class') {
+        return { accent: '#8b5cf6', subText: `${n.lifetime} ${n.className}`, badgeText: 'SERVICE' };
+      }
+      if (n.kind === 'di_container') {
+        return { accent: '#10b981', subText: `${n.environment} · ${(n.registrations || []).length} regs`, badgeText: 'IoC' };
+      }
+      if (n.kind === 'mock_service') {
+        return { accent: '#f59e0b', subText: `${n.mockMode} → ${n.targetContract}`, badgeText: n.enabled ? 'MOCK ON' : 'MOCK' };
       }
       if (n.kind === 'action') {
         return { accent: '#f59e0b', subText: n.expr || 'reducer', badgeText: 'ACTION' };

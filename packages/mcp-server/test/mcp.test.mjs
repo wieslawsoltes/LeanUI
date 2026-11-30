@@ -251,7 +251,7 @@ test('STDIO MCP transport responds cleanly to JSON-RPC initialize & tools/list',
   await done;
 
   assert.equal(responses[0].result.serverInfo.name, '@leanui/mcp-server');
-  assert.equal(responses[1].result.structuredContent.presets.length, 15);
+  assert.equal(responses[1].result.structuredContent.presets.length, 17);
 });
 
 test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Diff & Solution Workflow/Prototype', async () => {
@@ -380,9 +380,9 @@ test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Di
     method: 'tools/call',
     params: { name: 'scaffold_solution', arguments: { action: 'list_templates' } }
   });
-  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 9);
-  assert.equal(tplList.result.structuredContent.projectTemplates.length, 6);
-  assert.equal(tplList.result.structuredContent.moduleTemplates.length, 14);
+  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 11);
+  assert.equal(tplList.result.structuredContent.projectTemplates.length, 7);
+  assert.equal(tplList.result.structuredContent.moduleTemplates.length, 18);
 
   const createdSln = await mcp.handleRequest({
     jsonrpc: '2.0',
@@ -870,7 +870,7 @@ test('MCP 10k-scale inspect_folder_clusters & manage_scratchpad tools', async ()
     method: 'tools/call',
     params: { name: 'manage_scratchpad', arguments: { action: 'list_templates' } }
   });
-  assert.equal(tplRes.result.structuredContent.count, 6);
+  assert.equal(tplRes.result.structuredContent.count, 7);
 
   const runRes = await mcp.handleRequest({
     jsonrpc: '2.0',

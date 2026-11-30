@@ -24,7 +24,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitTsDomainAndDi } from '@leanui/codegen-common';
 
 function leanTypeToTs(t: LeanType): string {
   if (t === 'Nat' || t === 'Int') return 'number';
@@ -748,5 +748,5 @@ ${jsxTree || '      <div />'}
 }
 
 export default ${appName};
-`;
+${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}`;
 }

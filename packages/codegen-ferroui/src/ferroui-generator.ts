@@ -21,7 +21,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive } from '@leanui/codegen-common';
+import { buildZipArchive, emitRustDomainAndDi } from '@leanui/codegen-common';
 import {
   generateFerroUIMvvmXamlBundle,
   generateFerroUIMvvmXamlProject,
@@ -1342,7 +1342,7 @@ mod tests {
         assert!(all_invariants_hold(&s));
     }
 }
-`;
+${emitRustDomainAndDi(graph)}`;
 }
 
 function buildFerroCargoToml(pkgSlug: string, title: string, options: FerroUIProjectOptions): string {

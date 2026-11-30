@@ -47,6 +47,7 @@ const DOC_SECTIONS = [
       { file: 'guide-multi-view-mode.md', slug: 'guide-multi-view-mode', label: 'Tutorial · Multi-View Board' },
       { file: 'guide-prototype-and-stages.md', slug: 'guide-prototype-and-stages', label: 'Tutorial · Prototype & Stages' },
       { file: 'guide-explode-and-3d-orbit.md', slug: 'guide-explode-and-3d-orbit', label: 'Tutorial · Explode & 3D Orbit' },
+      { file: 'guide-di-ioc-domain-orm-mocking.md', slug: 'guide-di-ioc-domain-orm-mocking', label: 'Tutorial · DI, Domain, ORM & Mocks' },
       {
         file: '13-large-scale-architecture-and-scratchpad.md',
         slug: '13-large-scale-architecture-and-scratchpad',
@@ -95,6 +96,7 @@ const DOC_SECTIONS = [
     title: 'Reference & Architecture',
     pages: [
       { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog (75 Kinds)' },
+      { file: '14-di-domain-orm-reference.md', slug: '14-di-domain-orm-reference', label: 'DI, Domain, ORM & Mock Ref' },
       { file: '07-codegen-cli-and-mcp.md', slug: '07-codegen-cli-and-mcp', label: 'CodeGen, CLI, MCP & ACP v2' },
       {
         file: '09-architecture-and-agent-guidelines.md',

@@ -13,6 +13,7 @@ import {
   evaluateFullEnv,
   fetchDataSourceRows,
   formatContrastRatio,
+  generateSqlDdl,
   getIncomingEdge,
   getNodeById,
   getNodesByKind,
@@ -25,6 +26,7 @@ import {
   interpolateTemplateString,
   parseLocalDataFile,
   resolveControlTemplateRootLayout,
+  resolveDiContainerGraph,
   resolveEffectiveSource,
   resolveResourceToken,
   resolveResourceValue,
@@ -3090,6 +3092,83 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       });
       mount.appendChild(navStrip);
     }
+  }
+
+  // Render Live IoC / DI Container & Swappable Mock Control Strip when Domain/DI/ORM/Mock nodes exist!
+  const diContainers = getNodesByKind(graph.nodes, 'di_container');
+  const mockSvcs = getNodesByKind(graph.nodes, 'mock_service');
+  const dbMaps = getNodesByKind(graph.nodes, 'db_mapping');
+  if (diContainers.length > 0 || mockSvcs.length > 0 || dbMaps.length > 0) {
+    const diReport = resolveDiContainerGraph(graph);
+    const healthy =
+      diReport.cycles.length === 0 && diReport.missingContracts.length === 0 && diReport.captiveDeps.length === 0;
+    const strip = document.createElement('div');
+    strip.className = 'prev-di-strip';
+    strip.style.cssText =
+      'margin-top:12px;padding:8px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-surface);display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;';
+    const mockBtns = mockSvcs
+      .map((mk) => {
+        const enabled =
+          state.runtimeState[`${mk.name}_enabled`] !== undefined
+            ? Boolean(state.runtimeState[`${mk.name}_enabled`])
+            : mk.enabled;
+        const mode = String(state.runtimeState[`${mk.name}_mode`] ?? mk.mockMode);
+        const calls = Number(state.runtimeState[`${mk.name}_calls`] ?? 0);
+        const pillBg = !enabled ? 'rgba(16,185,129,0.14)' : mode === 'fault' ? 'rgba(239,68,68,0.18)' : 'rgba(245,158,11,0.18)';
+        const pillFg = !enabled ? '#10b981' : mode === 'fault' ? '#ef4444' : '#f59e0b';
+        return `<button type="button" class="btn btn-sm" data-prev-toggle-mock="${escapeHtml(mk.id)}" style="background:${pillBg};color:${pillFg};border-color:${pillFg}55" title="Click to cycle Live DI → Mock Stub → Fault Injection">🎭 ${escapeHtml(mk.targetContract)}: ${!enabled ? 'LIVE' : mode.toUpperCase()} (${calls})</button>`;
+      })
+      .join('');
+    const ddlBtns = dbMaps
+      .map(
+        (m) =>
+          `<button type="button" class="btn btn-sm" data-prev-show-ddl="${escapeHtml(m.id)}" title="Copy/Show generated SQL DDL for ${escapeHtml(m.tableName)}">⛁ ${escapeHtml(m.tableName)} (${escapeHtml(m.dialect)})</button>`
+      )
+      .join('');
+    strip.innerHTML = `
+      <span class="mono" style="font-weight:600;color:${healthy ? '#10b981' : '#ef4444'}">${healthy ? '✓ IoC Verified' : '✗ DI Issue'} (${diReport.bindings.length} bindings)</span>
+      ${mockBtns}
+      ${ddlBtns}
+    `;
+    strip.querySelectorAll<HTMLButtonElement>('[data-prev-toggle-mock]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mk = mockSvcs.find((m) => m.id === btn.dataset.prevToggleMock);
+        if (!mk) return;
+        const curEnabled =
+          state.runtimeState[`${mk.name}_enabled`] !== undefined
+            ? Boolean(state.runtimeState[`${mk.name}_enabled`])
+            : mk.enabled;
+        const curMode = String(state.runtimeState[`${mk.name}_mode`] ?? mk.mockMode);
+        if (!curEnabled) {
+          mk.enabled = true;
+          mk.mockMode = 'stub';
+        } else if (curMode !== 'fault') {
+          mk.enabled = true;
+          mk.mockMode = 'fault';
+        } else {
+          mk.enabled = false;
+          mk.mockMode = 'stub';
+        }
+        state.runtimeState[`${mk.name}_enabled`] = mk.enabled;
+        state.runtimeState[`${mk.name}_mode`] = mk.mockMode;
+        callbacks?.refreshAll({ rebuildPreview: true });
+        showToast(
+          !mk.enabled
+            ? `${mk.targetContract} → LIVE Production Service`
+            : `${mk.targetContract} → MOCK (${mk.mockMode.toUpperCase()})`
+        );
+      });
+    });
+    strip.querySelectorAll<HTMLButtonElement>('[data-prev-show-ddl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dbm = dbMaps.find((m) => m.id === btn.dataset.prevShowDdl);
+        if (!dbm) return;
+        const ddl = generateSqlDdl(dbm);
+        callbacks?.selectNode(dbm.id);
+        showToast(`SQL DDL for '${dbm.tableName}' (${ddl.split('\n').length} lines) — inspected in Inspector`);
+      });
+    });
+    mount.appendChild(strip);
   }
 
   annotatePreviewDom(state);

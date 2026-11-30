@@ -48,6 +48,18 @@ export function resolveDataNodeValues(node: ScratchpadDataNode): Record<string, 
   if (node.kind === 'generator' && node.generator) {
     out[node.generator.field] = node.generator.current;
   }
+  if (node.kind === 'mock' && node.mockConfig) {
+    const mc = node.mockConfig;
+    const preset = mc.presets?.find((p) => p.id === mc.activePresetId) ?? mc.presets?.[0];
+    if (preset) {
+      Object.assign(out, preset.values || {});
+    }
+    const enabled = preset ? preset.mockEnabled : mc.mockEnabled;
+    const mode = preset ? preset.mockMode : mc.mockMode;
+    out[`Mock${mc.targetContract.replace(/^I/, '')}_enabled`] = enabled;
+    out[`Mock${mc.targetContract.replace(/^I/, '')}_mode`] = mode;
+    out[`${mc.targetContract}_mocked`] = enabled;
+  }
   return out;
 }
 
@@ -587,17 +599,32 @@ export function runScratchpadTestSuite(
   // 1. Current live board state
   runSnapshot('case_current', 'Current Live Board', 'current', board);
 
-  // 2. Sweep every Scenario preset on each Scenario node
+  // 2. Sweep every Scenario preset on each Scenario node (and Mock preset on Mock Override nodes!)
   for (const dn of board.dataNodes) {
-    if (dn.kind !== 'scenario' || !dn.scenarios?.length) continue;
-    for (const sc of dn.scenarios) {
-      const cloned = cloneGraph(board);
-      const targetDn = cloned.dataNodes.find((x) => x.id === dn.id);
-      if (targetDn) targetDn.activeScenarioId = sc.id;
-      runSnapshot(`case_sc_${dn.id}_${sc.id}`, `${dn.title}: ${sc.name}`, 'scenario', cloned, {
-        dataNodeId: dn.id,
-        scenarioId: sc.id
-      });
+    if (dn.kind === 'scenario' && dn.scenarios?.length) {
+      for (const sc of dn.scenarios) {
+        const cloned = cloneGraph(board);
+        const targetDn = cloned.dataNodes.find((x) => x.id === dn.id);
+        if (targetDn) targetDn.activeScenarioId = sc.id;
+        runSnapshot(`case_sc_${dn.id}_${sc.id}`, `${dn.title}: ${sc.name}`, 'scenario', cloned, {
+          dataNodeId: dn.id,
+          scenarioId: sc.id
+        });
+      }
+    } else if (dn.kind === 'mock' && dn.mockConfig?.presets?.length) {
+      for (const mp of dn.mockConfig.presets) {
+        const cloned = cloneGraph(board);
+        const targetDn = cloned.dataNodes.find((x) => x.id === dn.id);
+        if (targetDn?.mockConfig) {
+          targetDn.mockConfig.activePresetId = mp.id;
+          targetDn.mockConfig.mockEnabled = mp.mockEnabled;
+          targetDn.mockConfig.mockMode = mp.mockMode;
+        }
+        runSnapshot(`case_mk_${dn.id}_${mp.id}`, `Mock · ${dn.title}: ${mp.name}`, 'scenario', cloned, {
+          dataNodeId: dn.id,
+          scenarioId: mp.id
+        });
+      }
     }
   }
 
@@ -726,6 +753,13 @@ export const SCRATCHPAD_BOARD_TEMPLATES: ScratchpadBoardTemplateMeta[] = [
     badge: 'Valid vs Edge',
     description:
       'Creates side-by-side Form / Screen previews wired to Valid vs Invalid/Empty/Unchecked scenarios to audit validation guards visually.'
+  },
+  {
+    id: 'di_mock_harness',
+    name: 'DI Container & Mock Fault-Injection Harness',
+    badge: 'Live vs Stub vs Fault',
+    description:
+      'Compares live IoC service resolution against Deterministic Stub and 504 Fault-Injection mocks side-by-side with automated preset sweeps.'
   }
 ];
 
@@ -1007,6 +1041,71 @@ export function createScratchpadBoardFromTemplate(
       ],
       assertions: [
         { id: uid('sp_ast'), name: 'Stage 1 & Stage 2 invariants hold', cardId: '*', kind: 'invariant_holds', enabled: true }
+      ]
+    };
+  }
+
+  if (templateId === 'di_mock_harness') {
+    const diMod =
+      idx.allModules.find((e) => e.module.graph.nodes.some((n) => n.kind === 'di_container' || n.kind === 'mock_service'))
+        ?.module || focalMod;
+    const mockNode = getNodesByKind(diMod.graph.nodes, 'mock_service')[0];
+    const contract = mockNode?.targetContract || 'IPaymentGateway';
+    const mockDnId = uid('sp_mk');
+    const liveFixId = uid('sp_fix');
+    const cLive = uid('sp_card');
+    const cMock = uid('sp_card');
+    return {
+      id: uid('sp_board'),
+      name: customName || `DI & Mock Fault Harness · ${diMod.name}`,
+      description: `Compare Live IoC resolution vs. Stub & Fault-Injection mocks for ${diMod.name}.`,
+      snapGrid: true,
+      dataNodes: [
+        {
+          id: liveFixId,
+          kind: 'fixture',
+          title: 'Live Production Input Fixture',
+          x: 36,
+          y: 40,
+          width: 288,
+          color: '#10b981',
+          values: { [field]: Math.max(1, initVal) }
+        },
+        {
+          id: mockDnId,
+          kind: 'mock',
+          title: `Mock Override · ${contract}`,
+          x: 36,
+          y: 280,
+          width: 288,
+          color: '#f59e0b',
+          values: { [field]: Math.max(1, initVal) },
+          mockConfig: {
+            targetContract: contract,
+            mockEnabled: true,
+            mockMode: 'stub',
+            latencyMs: 15,
+            failRate: 0,
+            errorMessage: 'Simulated 504 Gateway Timeout',
+            activePresetId: 'mk_stub',
+            presets: [
+              { id: 'mk_live', name: 'Live Production DI', mockEnabled: false, mockMode: 'stub', failRate: 0, values: { [field]: Math.max(1, initVal) } },
+              { id: 'mk_stub', name: 'Deterministic Stub', mockEnabled: true, mockMode: 'stub', failRate: 0, values: { [field]: Math.max(5, initVal + 2) } },
+              { id: 'mk_fault', name: '504 Fault Injection', mockEnabled: true, mockMode: 'fault', failRate: 100, values: { [field]: 0 } }
+            ]
+          }
+        }
+      ],
+      cards: [
+        { id: cLive, moduleId: diMod.id, title: `${diMod.name} · Live IoC`, x: 400, y: 40, width: 410, height: 390, viewport: 'mobile' },
+        { id: cMock, moduleId: diMod.id, title: `${diMod.name} · Mock / Fault`, x: 850, y: 40, width: 410, height: 390, viewport: 'mobile' }
+      ],
+      wires: [
+        { id: uid('sp_w'), fromKind: 'data', fromNodeId: liveFixId, fromField: '*', toCardId: cLive, toField: '*', label: 'Live Fixture', enabled: true },
+        { id: uid('sp_w'), fromKind: 'data', fromNodeId: mockDnId, fromField: '*', toCardId: cMock, toField: '*', label: `Mock ${contract}`, enabled: true }
+      ],
+      assertions: [
+        { id: uid('sp_ast'), name: 'Live & Mocked views preserve all Lean 4 invariants', cardId: '*', kind: 'invariant_holds', enabled: true }
       ]
     };
   }

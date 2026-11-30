@@ -23,6 +23,7 @@ import {
   getViewChildren,
   isPortCompatible,
   isValidHexColor,
+  resolveDiContainerGraph,
   resolveEffectiveStyleNode,
   specGraphToControlTemplate,
   toPascalCase,
@@ -1527,6 +1528,204 @@ export function verifyGraph(
     }
   }
 
+  // 6k. Domain Models, Database/ORM Mappings, Services, DI/IoC Containers & Mocks Verification
+  const domainEntities = getNodesByKind(graph.nodes, 'domain_entity');
+  const dbMappings = getNodesByKind(graph.nodes, 'db_mapping');
+  const serviceContracts = getNodesByKind(graph.nodes, 'service_contract');
+  const serviceClasses = getNodesByKind(graph.nodes, 'service_class');
+  const diContainers = getNodesByKind(graph.nodes, 'di_container');
+  const mockServices = getNodesByKind(graph.nodes, 'mock_service');
+
+  const entityByName = new Map(domainEntities.map((e) => [e.name, e]));
+  const contractByName = new Map<string, typeof serviceContracts[number]>();
+  serviceContracts.forEach((sc) => {
+    contractByName.set(sc.interfaceName || sc.name, sc);
+    contractByName.set(sc.name, sc);
+  });
+
+  // DOM001 & DOM002: Domain Entity Primary Key, Duplicate Field & Invariant Expression Verification
+  domainEntities.forEach((ent) => {
+    const fieldNames = new Set<string>();
+    let hasPk = false;
+    (ent.fields || []).forEach((f) => {
+      if (f.primaryKey) hasPk = true;
+      if (fieldNames.has(f.name)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DOM001',
+          nodeId: ent.id,
+          message: `Domain model '${ent.name}' declares duplicate field '${f.name}'`
+        });
+        invalidNodeIds.add(ent.id);
+      }
+      fieldNames.add(f.name);
+    });
+    if ((ent.entityKind === 'entity' || ent.entityKind === 'aggregate') && !hasPk) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOM001',
+        nodeId: ent.id,
+        message: `Domain ${ent.entityKind} '${ent.name}' must define at least one primaryKey field`
+      });
+      invalidNodeIds.add(ent.id);
+    }
+    const entTypeEnv: Record<string, LeanType> = {};
+    (ent.fields || []).forEach((f) => {
+      entTypeEnv[f.name] = f.type;
+    });
+    (ent.invariants || []).forEach((invExpr) => {
+      if (!invExpr.trim()) return;
+      try {
+        const ast = ExprEngine.parse(invExpr);
+        const inferred = ExprEngine.inferType(ast, entTypeEnv);
+        if (inferred !== 'Bool' && inferred !== 'Unknown') {
+          diagnostics.push({
+            severity: 'error',
+            code: 'DOM002',
+            nodeId: ent.id,
+            message: `Domain invariant '${invExpr}' on '${ent.name}' must evaluate to Bool (got ${inferred})`
+          });
+          invalidNodeIds.add(ent.id);
+        }
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DOM002',
+          nodeId: ent.id,
+          message: `Domain invariant syntax error on '${ent.name}': ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(ent.id);
+      }
+    });
+  });
+
+  // ORM001 & ORM002: Database Mapping Table, Column & Relation Integrity
+  dbMappings.forEach((dbm) => {
+    if (!dbm.tableName?.trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'ORM001',
+        nodeId: dbm.id,
+        message: `Database mapping '${dbm.name}' requires a non-empty tableName`
+      });
+      invalidNodeIds.add(dbm.id);
+    }
+    const entityEdge = getIncomingEdge(graph.edges, dbm.id, 'entity');
+    const wiredEntity = entityEdge ? getNodeById(graph.nodes, entityEdge.fromNode) : null;
+    const targetEnt =
+      wiredEntity && wiredEntity.kind === 'domain_entity'
+        ? wiredEntity
+        : entityByName.get(dbm.entityName) ?? null;
+
+    if (targetEnt) {
+      const validProps = new Set((targetEnt.fields || []).map((f) => f.name));
+      (dbm.columns || []).forEach((col) => {
+        if (col.property && !validProps.has(col.property)) {
+          diagnostics.push({
+            severity: 'error',
+            code: 'ORM001',
+            nodeId: dbm.id,
+            message: `DB mapping '${dbm.name}' maps column '${col.column}' to unknown property '${col.property}' on '${targetEnt.name}'`
+          });
+          invalidNodeIds.add(dbm.id);
+        }
+      });
+    }
+    const mappedCols = new Set((dbm.columns || []).map((c) => c.column));
+    (dbm.relations || []).forEach((rel) => {
+      if (domainEntities.length > 0 && rel.targetEntity && !entityByName.has(rel.targetEntity)) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'ORM002',
+          nodeId: dbm.id,
+          message: `DB relation '${rel.name}' on '${dbm.name}' references external or unknown target entity '${rel.targetEntity}'`
+        });
+      }
+      if (mappedCols.size > 0 && rel.foreignKey && !mappedCols.has(rel.foreignKey)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'ORM002',
+          nodeId: dbm.id,
+          message: `DB relation '${rel.name}' on '${dbm.name}' references unmapped foreignKey column '${rel.foreignKey}'`
+        });
+        invalidNodeIds.add(dbm.id);
+      }
+    });
+  });
+
+  // DI001–DI004: IoC Container Circular Deps, Missing Contracts, Captive Dependencies & Duplicate Registrations
+  if (serviceClasses.length > 0 || diContainers.length > 0 || mockServices.length > 0) {
+    const diReport = resolveDiContainerGraph(graph);
+    const strictCircular = diContainers.length === 0 || diContainers.some((c) => c.strictCircularCheck !== false);
+    const strictCaptive = diContainers.some((c) => c.strictCaptiveCheck);
+
+    diReport.cycles.forEach((cyc) => {
+      diagnostics.push({
+        severity: strictCircular ? 'error' : 'warning',
+        code: 'DI001',
+        nodeId: diContainers[0]?.id || serviceClasses[0]?.id,
+        message: `Circular dependency detected in IoC container: ${cyc.join(' → ')}`
+      });
+      if (strictCircular && (diContainers[0]?.id || serviceClasses[0]?.id)) {
+        invalidNodeIds.add((diContainers[0]?.id || serviceClasses[0]?.id)!);
+      }
+    });
+
+    diReport.missingContracts.forEach((mc) => {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DI002',
+        nodeId: mc.requesterNodeId,
+        message: `Unregistered DI dependency '${mc.contractToken}' requested by '${mc.requesterName}'`
+      });
+      invalidNodeIds.add(mc.requesterNodeId);
+    });
+
+    diReport.captiveDeps.forEach((cap) => {
+      diagnostics.push({
+        severity: strictCaptive ? 'error' : 'warning',
+        code: 'DI003',
+        nodeId: cap.consumerNodeId,
+        message: `Captive dependency: ${cap.consumerLifetime} '${cap.consumerName}' injects shorter-lived ${cap.dependencyLifetime} '${cap.dependencyToken}'`
+      });
+      if (strictCaptive) invalidNodeIds.add(cap.consumerNodeId);
+    });
+
+    diReport.duplicateRegistrations.forEach((dup) => {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'DI004',
+        nodeId: dup.containerNodeId,
+        message: `Duplicate non-mock registration for '${dup.token}' in '${dup.containerName}': ${dup.implementations.join(', ')}`
+      });
+    });
+  }
+
+  // MOCK001: Verify Mock Services target known contracts and stub declared methods
+  mockServices.forEach((mk) => {
+    const targetContract = contractByName.get(mk.targetContract);
+    if (serviceContracts.length > 0 && mk.targetContract && !targetContract) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'MOCK001',
+        nodeId: mk.id,
+        message: `MockService '${mk.name}' targets undeclared contract '${mk.targetContract}'`
+      });
+    } else if (targetContract) {
+      const validMethods = new Set((targetContract.methods || []).map((m) => m.name));
+      (mk.stubs || []).forEach((st) => {
+        if (validMethods.size > 0 && st.method && !validMethods.has(st.method)) {
+          diagnostics.push({
+            severity: 'warning',
+            code: 'MOCK001',
+            nodeId: mk.id,
+            message: `MockService '${mk.name}' stubs method '${st.method}' which is not declared on '${targetContract.interfaceName}'`
+          });
+        }
+      });
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -1557,6 +1756,11 @@ export function verifyGraph(
     if (styles.length) extras.push(`${styles.length} Style`);
     if (resources.length) extras.push(`${resources.length} Resource`);
     if (subprograms.length) extras.push(`${subprograms.length} SubProgram`);
+    if (domainEntities.length) extras.push(`${domainEntities.length} Domain`);
+    if (dbMappings.length) extras.push(`${dbMappings.length} DbMap`);
+    if (serviceClasses.length) extras.push(`${serviceClasses.length} Service`);
+    if (diContainers.length) extras.push(`${diContainers.length} IoC`);
+    if (mockServices.length) extras.push(`${mockServices.length} Mock`);
     const extraStr = extras.length ? `, ${extras.join(', ')}` : '';
     diagnostics.unshift({
       severity: 'info',

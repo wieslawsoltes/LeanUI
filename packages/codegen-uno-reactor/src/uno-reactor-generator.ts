@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpDomainAndDi } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -932,7 +932,7 @@ ${renderedRoots},
         );
     }
 }
-`;
+${emitCSharpDomainAndDi(graph, nsName)}`;
 }
 
 function buildUnoCsproj(

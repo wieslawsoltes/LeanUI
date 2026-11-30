@@ -47,7 +47,8 @@ interface ScratchpadDragWire {
 const DATA_KIND_META: Record<ScratchpadDataNode['kind'], { label: string; color: string; icon: string }> = {
   fixture: { label: 'Fixture', color: '#06b6d4', icon: '▤' },
   scenario: { label: 'Scenarios', color: '#8b5cf6', icon: '◈' },
-  generator: { label: 'Generator', color: '#10b981', icon: '⟳' }
+  generator: { label: 'Generator', color: '#10b981', icon: '⟳' },
+  mock: { label: 'Mock DI', color: '#f59e0b', icon: '🎭' }
 };
 
 class ScratchpadStageController {
@@ -613,6 +614,33 @@ class ScratchpadStageController {
               </div>
             </div>
           `;
+        } else if (dn.kind === 'mock' && dn.mockConfig) {
+          const mc = dn.mockConfig;
+          const chips = (mc.presets || [])
+            .map(
+              (mp) =>
+                `<button type="button" class="sp-scen-chip${mp.id === mc.activePresetId ? ' active' : ''}" data-sp-set-mock-preset="${escapeHtml(dn.id)}" data-sp-mock-preset-id="${escapeHtml(mp.id)}">${escapeHtml(mp.name)}</button>`
+            )
+            .join('');
+          bodyHtml = `
+            <div class="sp-gen-top" style="margin-bottom:4px">
+              <span class="mono" style="font-size:10px"><strong>${escapeHtml(mc.targetContract)}</strong></span>
+              <span class="sp-gen-mode">${mc.mockEnabled ? `MOCK:${escapeHtml(mc.mockMode)}` : 'LIVE DI'}</span>
+            </div>
+            ${chips ? `<div class="sp-scen-grid">${chips}</div>` : ''}
+            <div class="sp-kv-list">
+              ${entries
+                .slice(0, 5)
+                .map(
+                  ([k, v]) => `<div class="sp-port-row out">
+                    <span class="sp-kv-k">${escapeHtml(k)}</span>
+                    <span class="sp-kv-v mono">${escapeHtml(JSON.stringify(v))}</span>
+                    <span class="sp-port-dot out" data-sp-port-out="${escapeHtml(k)}" data-sp-node-id="${escapeHtml(dn.id)}" data-sp-node-kind="data" style="background:${escapeHtml(accent)}" title="Drag wire from '${escapeHtml(k)}'"></span>
+                  </div>`
+                )
+                .join('')}
+            </div>
+          `;
         } else {
           // Fixture key-value table with live inline editing
           bodyHtml = `
@@ -804,6 +832,7 @@ class ScratchpadStageController {
           <button type="button" class="btn btn-sm" id="spAddFixtureBtn" title="Insert editable Key-Value Test Data Fixture">+ Fixture</button>
           <button type="button" class="btn btn-sm" id="spAddScenarioBtn" title="Insert Multi-Scenario Preset Switcher">+ Scenario</button>
           <button type="button" class="btn btn-sm" id="spAddGenBtn" title="Insert Boundary / Sweep Value Generator">+ Generator</button>
+          <button type="button" class="btn btn-sm" id="spAddMockBtn" title="Insert DI Service Mock / Fault-Injection Override Node">+ Mock</button>
         </div>
 
         <div class="sp-tb-group">
@@ -1362,6 +1391,55 @@ class ScratchpadStageController {
       state.scratchpadCardStates.clear();
       this.render(state, callbacks);
       showToast('Reset local states across all Scratchpad cards');
+    });
+
+    host.querySelector('#spAddMockBtn')?.addEventListener('click', () => {
+      const y = board.dataNodes.reduce((acc, d) => Math.max(acc, d.y + 240), 40);
+      const mockDn: ScratchpadDataNode = {
+        id: uid('sp_mk'),
+        kind: 'mock',
+        title: `Mock Override #${board.dataNodes.length + 1}`,
+        x: 36,
+        y,
+        width: 288,
+        color: '#f59e0b',
+        values: { balance: 250 },
+        mockConfig: {
+          targetContract: 'IPaymentGateway',
+          mockEnabled: true,
+          mockMode: 'stub',
+          latencyMs: 15,
+          failRate: 0,
+          errorMessage: 'Simulated 504 Fault',
+          activePresetId: 'mk_stub',
+          presets: [
+            { id: 'mk_live', name: 'Live DI', mockEnabled: false, mockMode: 'stub', failRate: 0, values: { balance: 100 } },
+            { id: 'mk_stub', name: 'Stub (+250)', mockEnabled: true, mockMode: 'stub', failRate: 0, values: { balance: 250 } },
+            { id: 'mk_fault', name: '504 Fault', mockEnabled: true, mockMode: 'fault', failRate: 100, values: { balance: 0 } }
+          ]
+        }
+      };
+      board.dataNodes.push(mockDn);
+      this.selectedDataNodeId = mockDn.id;
+      saveSolutionToBrowser(state.solution);
+      this.render(state, callbacks);
+      showToast('Added DI Mock / Fault-Injection override node');
+    });
+
+    host.querySelectorAll<HTMLButtonElement>('[data-sp-set-mock-preset]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const dn = board.dataNodes.find((d) => d.id === btn.dataset.spSetMockPreset);
+        const presetId = btn.dataset.spMockPresetId;
+        if (!dn?.mockConfig || !presetId) return;
+        const preset = dn.mockConfig.presets?.find((p) => p.id === presetId);
+        if (!preset) return;
+        dn.mockConfig.activePresetId = preset.id;
+        dn.mockConfig.mockEnabled = preset.mockEnabled;
+        dn.mockConfig.mockMode = preset.mockMode;
+        saveSolutionToBrowser(state.solution);
+        this.render(state, callbacks);
+      });
     });
 
     host.querySelector('#spLoadLabBtn')?.addEventListener('click', () => {
@@ -2077,6 +2155,38 @@ class ScratchpadStageController {
   ): void {
     const board = this.ensureActiveBoard(state);
     const pos = this.clientToWorld(clientX, clientY);
+    if (kind === 'mock_service' || kind === 'di_container' || kind === 'service_class' || kind === 'service_contract') {
+      const dn: ScratchpadDataNode = {
+        id: uid('sp_mk'),
+        kind: 'mock',
+        title: `Mock Override · ${kind}`,
+        x: Math.round((pos.x - 140) / 20) * 20,
+        y: Math.round((pos.y - 40) / 20) * 20,
+        width: 288,
+        color: '#f59e0b',
+        values: { balance: 250 },
+        mockConfig: {
+          targetContract: 'IAccountService',
+          mockEnabled: true,
+          mockMode: 'stub',
+          latencyMs: 15,
+          failRate: 0,
+          errorMessage: 'Simulated 504 Fault',
+          activePresetId: 'mk_stub',
+          presets: [
+            { id: 'mk_live', name: 'Live DI', mockEnabled: false, mockMode: 'stub', failRate: 0, values: { balance: 100 } },
+            { id: 'mk_stub', name: 'Stub (+250)', mockEnabled: true, mockMode: 'stub', failRate: 0, values: { balance: 250 } },
+            { id: 'mk_fault', name: '504 Fault', mockEnabled: true, mockMode: 'fault', failRate: 100, values: { balance: 0 } }
+          ]
+        }
+      };
+      board.dataNodes.push(dn);
+      this.selectedDataNodeId = dn.id;
+      saveSolutionToBrowser(state.solution);
+      this.render(state, callbacks);
+      showToast(`Dropped DI Mock Override from ${kind}`);
+      return;
+    }
     if (kind === 'invariant' || kind === 'validator' || kind === 'predicate' || kind === 'proof_rule') {
       const dn: ScratchpadDataNode = {
         id: uid('sp_dn'),

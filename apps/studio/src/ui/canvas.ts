@@ -94,6 +94,21 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `⊢ ${node.statement || 'True'}`;
     case 'lean_tactic':
       return `${node.declKind} ${node.pattern || ''}`;
+    case 'domain_entity':
+      return `${node.entityKind} ${node.name} (${(node.fields || []).length} fields · ${(node.invariants || []).length} inv)`;
+    case 'db_mapping':
+      return `${node.dialect.toUpperCase()} ${node.tableName} (${(node.columns || []).length} cols · ${(node.seedRows || []).length} rows)`;
+    case 'service_contract':
+      return `interface ${node.interfaceName} (${(node.methods || []).length} methods)`;
+    case 'service_class':
+      return `${node.lifetime} ${node.className}${node.implementsContract ? ` : ${node.implementsContract}` : ''}`;
+    case 'di_container':
+      return `IoC [${node.environment}] • ${(node.registrations || []).length} regs`;
+    case 'mock_service': {
+      const enabled = state.runtimeState[`${node.name}_enabled`] !== undefined ? Boolean(state.runtimeState[`${node.name}_enabled`]) : node.enabled;
+      const calls = Number(state.runtimeState[`${node.name}_calls`] ?? 0);
+      return `${enabled ? '● ACTIVE' : '○ standby'} ${node.mockMode} → ${node.targetContract} (${calls} calls)`;
+    }
     case 'state_machine':
       return `FSM [${(node.states || []).join(' → ')}] (${(node.transitions || []).length} edges)`;
     case 'validator':
@@ -280,6 +295,18 @@ function getNodeHeaderType(node: GraphNode): string {
       return node.declKind;
     case 'lean_tactic':
       return node.declKind;
+    case 'domain_entity':
+      return node.entityKind === 'aggregate' ? 'Aggregate' : node.entityKind === 'value_object' ? 'VO' : node.entityKind === 'dto' ? 'DTO' : 'Entity';
+    case 'db_mapping':
+      return node.dialect.toUpperCase();
+    case 'service_contract':
+      return 'Contract';
+    case 'service_class':
+      return node.lifetime;
+    case 'di_container':
+      return `IoC:${node.environment}`;
+    case 'mock_service':
+      return node.mockMode.toUpperCase();
     case 'state_machine':
       return 'FSM';
     case 'validator':

@@ -83,9 +83,16 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
     }> = [
       {
         id: 'vm',
-        title: 'Stage 1 · ViewModels, Proofs & Data',
-        subtitle: 'State stores, Lean 4 proofs & data connectors',
-        items: shownMods.filter((x) => x.module.kind === 'viewmodel' || x.module.kind === 'proof' || x.module.kind === 'data')
+        title: 'Stage 1 · Domain, Services, DI, ViewModels & Data',
+        subtitle: 'Domain models, ORM mappings, IoC containers, ViewModels & proofs',
+        items: shownMods.filter(
+          (x) =>
+            x.module.kind === 'viewmodel' ||
+            x.module.kind === 'proof' ||
+            x.module.kind === 'data' ||
+            x.module.kind === 'domain' ||
+            x.module.kind === 'service'
+        )
       },
       {
         id: 'comp',

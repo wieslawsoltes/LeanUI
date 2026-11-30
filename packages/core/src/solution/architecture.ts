@@ -145,7 +145,7 @@ export const ARCH_NODE_HEIGHT = 178;
 const GENERIC_PORTS = new Set(['input', 'output', 'route_in', 'import_in', 'nav', 'any', '']);
 
 export function classifyModuleLayer(kind: ModuleKind): ArchLayerRole {
-  if (kind === 'viewmodel' || kind === 'proof' || kind === 'data') return 'viewmodel';
+  if (kind === 'viewmodel' || kind === 'proof' || kind === 'data' || kind === 'domain' || kind === 'service') return 'viewmodel';
   if (kind === 'component' || kind === 'control_template' || kind === 'design') return 'component';
   return 'view';
 }
@@ -156,6 +156,12 @@ export function extractModuleArchSummary(module: LeanUIModule, projectId = modul
   const states = getNodesByKind(nodes, 'state');
   const collections = getNodesByKind(nodes, 'collection');
   const dataSources = getNodesByKind(nodes, 'datasource');
+  const domainEntities = getNodesByKind(nodes, 'domain_entity');
+  const dbMappings = getNodesByKind(nodes, 'db_mapping');
+  const serviceContracts = getNodesByKind(nodes, 'service_contract');
+  const serviceClasses = getNodesByKind(nodes, 'service_class');
+  const diContainers = getNodesByKind(nodes, 'di_container');
+  const mockServices = getNodesByKind(nodes, 'mock_service');
   const computeds = getNodesByKind(nodes, 'computed');
   const predicates = getNodesByKind(nodes, 'predicate');
   const actions = getNodesByKind(nodes, 'action');
@@ -190,7 +196,13 @@ export function extractModuleArchSummary(module: LeanUIModule, projectId = modul
   const stateSymbols: Array<{ name: string; type: string }> = [
     ...states.map((s) => ({ name: s.name, type: s.leanType })),
     ...collections.map((c) => ({ name: c.name, type: 'List' })),
-    ...dataSources.map((d) => ({ name: d.name, type: 'Rows' }))
+    ...dataSources.map((d) => ({ name: d.name, type: 'Rows' })),
+    ...dbMappings.map((m) => ({ name: m.name, type: 'Repo' })),
+    ...domainEntities.map((e) => ({ name: e.name, type: 'Entity' })),
+    ...serviceContracts.map((c) => ({ name: c.interfaceName || c.name, type: 'Contract' })),
+    ...serviceClasses.map((s) => ({ name: s.className || s.name, type: s.lifetime })),
+    ...diContainers.map((d) => ({ name: d.containerName || d.name, type: 'IoC' })),
+    ...mockServices.map((m) => ({ name: m.name, type: 'Mock' }))
   ];
 
   stateSymbols.slice(0, 3).forEach((s) => {

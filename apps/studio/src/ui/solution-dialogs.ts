@@ -40,7 +40,9 @@ export const MODULE_KIND_META: Record<ModuleKind, { icon: string; color: string;
   proof: { icon: '⊢', color: '#10b981', label: 'Lean 4 Proof' },
   design: { icon: '◈', color: '#e11d48', label: 'Design & i18n' },
   data: { icon: '⛁', color: '#f97316', label: 'Data & Query' },
-  workflow: { icon: '⇄', color: '#f59e0b', label: 'Workflow / FSM' }
+  workflow: { icon: '⇄', color: '#f59e0b', label: 'Workflow / FSM' },
+  domain: { icon: '⬡', color: '#0ea5e9', label: 'Domain & ORM' },
+  service: { icon: '⚙', color: '#8b5cf6', label: 'Service / DI' }
 };
 
 function expandProjectAndFolder(state: StudioState, projectId: string, folderPath?: string): void {

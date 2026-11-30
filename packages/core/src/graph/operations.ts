@@ -117,6 +117,131 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'domain_entity':
+      return {
+        id,
+        category: 'domain',
+        kind: 'domain_entity',
+        name: `Order${count > 1 ? count : ''}`,
+        entityKind: 'aggregate',
+        namespace: 'App.Domain',
+        tableName: count > 1 ? `orders_${count}` : 'orders',
+        fields: [
+          { name: 'id', type: 'Nat', primaryKey: true, required: true, unique: true, columnName: 'id' },
+          { name: 'customerName', type: 'String', required: true, columnName: 'customer_name' },
+          { name: 'totalCents', type: 'Nat', required: true, defaultValue: '0', validationExpr: 'totalCents >= 0', columnName: 'total_cents' },
+          { name: 'isPaid', type: 'Bool', required: true, defaultValue: 'false', columnName: 'is_paid' }
+        ],
+        invariants: ['totalCents >= 0'],
+        methods: [{ name: 'applyDiscount', params: 'pct : Nat', returnType: 'Nat', expr: 'totalCents - (totalCents * pct) / 100' }],
+        description: 'Domain aggregate root with formally verified invariants',
+        x,
+        y
+      };
+    case 'db_mapping':
+      return {
+        id,
+        category: 'domain',
+        kind: 'db_mapping',
+        name: `OrdersDbMap${count > 1 ? count : ''}`,
+        dialect: 'postgres',
+        tableName: count > 1 ? `orders_${count}` : 'orders',
+        schemaName: 'public',
+        entityName: 'Order',
+        primaryKey: 'id',
+        columns: [
+          { property: 'id', column: 'id', sqlType: 'INTEGER', primaryKey: true, autoIncrement: true },
+          { property: 'customerName', column: 'customer_name', sqlType: 'VARCHAR(160)', nullable: false, indexed: true },
+          { property: 'totalCents', column: 'total_cents', sqlType: 'INTEGER', nullable: false },
+          { property: 'isPaid', column: 'is_paid', sqlType: 'BOOLEAN', nullable: false }
+        ],
+        relations: [],
+        indexes: ['customer_name'],
+        seedRows: [
+          { id: 1, customerName: 'Ada Lovelace', totalCents: 12900, isPaid: true },
+          { id: 2, customerName: 'Grace Hopper', totalCents: 8400, isPaid: false }
+        ],
+        x,
+        y
+      };
+    case 'service_contract':
+      return {
+        id,
+        category: 'domain',
+        kind: 'service_contract',
+        name: `IOrderService${count > 1 ? count : ''}`,
+        interfaceName: `IOrderService${count > 1 ? count : ''}`,
+        namespace: 'App.Contracts',
+        methods: [
+          { name: 'placeOrder', params: [{ name: 'amount', type: 'Nat' }], returnType: 'Bool', isAsync: true, postcondition: 'amount > 0' },
+          { name: 'getBalance', params: [], returnType: 'Nat', isAsync: false }
+        ],
+        description: 'Abstract IoC service contract / interface',
+        x,
+        y
+      };
+    case 'service_class':
+      return {
+        id,
+        category: 'domain',
+        kind: 'service_class',
+        name: `OrderService${count > 1 ? count : ''}`,
+        className: `OrderService${count > 1 ? count : ''}`,
+        lifetime: 'scoped',
+        implementsContract: 'IOrderService',
+        constructorDeps: ['IOrderRepository'],
+        methods: [
+          { name: 'placeOrder', params: 'amount : Nat', returnType: 'Bool', bodyExpr: 'amount > 0', isAsync: true },
+          { name: 'getBalance', params: '', returnType: 'Nat', bodyExpr: '100', isAsync: false }
+        ],
+        description: 'Concrete DI service implementation with constructor injection',
+        x,
+        y
+      };
+    case 'di_container':
+      return {
+        id,
+        category: 'domain',
+        kind: 'di_container',
+        name: `AppContainer${count > 1 ? count : ''}`,
+        containerName: `AppContainer${count > 1 ? count : ''}`,
+        environment: 'production',
+        strictCircularCheck: true,
+        strictCaptiveCheck: true,
+        registrations: [
+          { token: 'IOrderRepository', implementation: 'OrdersDbMap', lifetime: 'scoped' },
+          { token: 'IOrderService', implementation: 'OrderService', lifetime: 'scoped' }
+        ],
+        description: 'IoC Dependency Injection Composition Root',
+        x,
+        y
+      };
+    case 'mock_service':
+      return {
+        id,
+        category: 'domain',
+        kind: 'mock_service',
+        name: `MockOrderService${count > 1 ? count : ''}`,
+        targetContract: 'IOrderService',
+        mockMode: 'stub',
+        enabled: false,
+        latencyMs: 25,
+        failRate: 0,
+        errorMessage: 'Simulated gateway timeout (504)',
+        stubs: [
+          { method: 'placeOrder', returnExpr: 'true', assertMinCalls: 1 },
+          { method: 'getBalance', returnExpr: '999' }
+        ],
+        activePresetId: 'happy',
+        presets: [
+          { id: 'happy', name: 'Happy Path', mockMode: 'stub', failRate: 0, latencyMs: 10, stubs: [{ method: 'placeOrder', returnExpr: 'true' }, { method: 'getBalance', returnExpr: '999' }] },
+          { id: 'declined', name: 'Declined', mockMode: 'stub', failRate: 0, latencyMs: 40, stubs: [{ method: 'placeOrder', returnExpr: 'false' }, { method: 'getBalance', returnExpr: '0' }] },
+          { id: 'timeout', name: 'Fault / Timeout', mockMode: 'fault', failRate: 100, latencyMs: 250, errorMessage: 'Gateway 504 Timeout', stubs: [{ method: 'placeOrder', returnExpr: 'false' }] }
+        ],
+        description: 'Swappable Mock / Stub / Spy / Fault Injector for DI testing',
+        x,
+        y
+      };
     case 'state':
       return { id, category: 'viewmodel', kind: 'state', name: `field${count}`, leanType: 'Nat', initValue: '0', x, y };
     case 'collection':

@@ -14,10 +14,20 @@ export type PortType =
   | 'TemplateBinding'
   | 'TemplatePart'
   | 'TemplateTrigger'
-  | 'LeanDecl';
+  | 'LeanDecl'
+  | 'DomainModel'
+  | 'ServiceContract'
+  | 'Service';
 
-export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template';
+export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
+export type DomainNodeKind =
+  | 'domain_entity'
+  | 'db_mapping'
+  | 'service_contract'
+  | 'service_class'
+  | 'di_container'
+  | 'mock_service';
 export type TemplateScopeNodeKind = 'tpl_prop' | 'tpl_resource' | 'tpl_part' | 'tpl_trigger' | 'tpl_root';
 export type ViewModelNodeKind =
   | 'state'
@@ -87,6 +97,7 @@ export type OrganizationNodeKind =
   | 'template_preview';
 export type NodeKind =
   | LeanNodeKind
+  | DomainNodeKind
   | ViewModelNodeKind
   | DataNodeKind
   | DesignNodeKind
@@ -1269,6 +1280,191 @@ export type ViewModelNode =
 export type DesignNode = StyleTokenNode | ResourceBundleNode | ControlTemplateNode;
 export type DataNode = DataSourceNode | DataQueryNode;
 
+/* =========================================================================
+ * DOMAIN OBJECT MODELS, DATABASE/ORM MAPPING, SERVICES, DI/IoC & MOCKING
+ * ========================================================================= */
+
+export type DomainEntityKind = 'entity' | 'aggregate' | 'value_object' | 'dto';
+
+export interface DomainFieldDef {
+  name: string;
+  type: LeanType;
+  primaryKey?: boolean;
+  required?: boolean;
+  unique?: boolean;
+  nullable?: boolean;
+  columnName?: string;
+  defaultValue?: string;
+  validationExpr?: string;
+  foreignKey?: DataForeignKeyRef;
+}
+
+export interface DomainMethodDef {
+  name: string;
+  params: string;
+  returnType: LeanType | 'List';
+  expr: string;
+  doc?: string;
+}
+
+export interface DomainEntityNode extends BaseNode {
+  category: 'domain';
+  kind: 'domain_entity';
+  entityKind: DomainEntityKind;
+  namespace?: string;
+  tableName?: string;
+  fields: DomainFieldDef[];
+  invariants: string[];
+  methods?: DomainMethodDef[];
+  description?: string;
+}
+
+export type DbDialect = 'sqlite' | 'postgres' | 'sqlserver' | 'ef_core' | 'prisma' | 'diesel';
+
+export interface DbColumnMapDef {
+  property: string;
+  column: string;
+  sqlType: string;
+  nullable?: boolean;
+  primaryKey?: boolean;
+  autoIncrement?: boolean;
+  unique?: boolean;
+  indexed?: boolean;
+}
+
+export type DbRelationKind = 'one_to_one' | 'one_to_many' | 'many_to_one' | 'many_to_many';
+
+export interface DbRelationDef {
+  name: string;
+  kind: DbRelationKind;
+  targetEntity: string;
+  foreignKey: string;
+  cascadeDelete?: boolean;
+}
+
+export interface DbMappingNode extends BaseNode {
+  category: 'domain';
+  kind: 'db_mapping';
+  dialect: DbDialect;
+  tableName: string;
+  schemaName?: string;
+  entityName: string;
+  primaryKey: string;
+  columns: DbColumnMapDef[];
+  relations: DbRelationDef[];
+  indexes?: string[];
+  seedRows?: RuntimeRecord[];
+}
+
+export interface ServiceMethodParamDef {
+  name: string;
+  type: LeanType | 'List';
+}
+
+export interface ServiceMethodDef {
+  name: string;
+  params: ServiceMethodParamDef[];
+  returnType: LeanType | 'List';
+  isAsync?: boolean;
+  summary?: string;
+  postcondition?: string;
+}
+
+export interface ServiceContractNode extends BaseNode {
+  category: 'domain';
+  kind: 'service_contract';
+  interfaceName: string;
+  namespace?: string;
+  methods: ServiceMethodDef[];
+  description?: string;
+}
+
+export type ServiceLifetime = 'singleton' | 'scoped' | 'transient';
+
+export interface ServiceImplMethodDef {
+  name: string;
+  params: string;
+  returnType: LeanType | 'List';
+  bodyExpr: string;
+  isAsync?: boolean;
+  latencyMs?: number;
+}
+
+export interface ServiceClassNode extends BaseNode {
+  category: 'domain';
+  kind: 'service_class';
+  className: string;
+  lifetime: ServiceLifetime;
+  implementsContract?: string;
+  constructorDeps: string[];
+  methods: ServiceImplMethodDef[];
+  description?: string;
+}
+
+export type DiEnvironment = 'production' | 'staging' | 'test';
+
+export interface DiRegistrationDef {
+  token: string;
+  implementation: string;
+  lifetime: ServiceLifetime;
+  isMock?: boolean;
+  factoryExpr?: string;
+  tags?: string[];
+}
+
+export interface DiContainerNode extends BaseNode {
+  category: 'domain';
+  kind: 'di_container';
+  containerName: string;
+  environment: DiEnvironment;
+  strictCircularCheck: boolean;
+  strictCaptiveCheck: boolean;
+  registrations: DiRegistrationDef[];
+  description?: string;
+}
+
+export type MockMode = 'stub' | 'fake' | 'spy' | 'fault';
+
+export interface MockStubDef {
+  method: string;
+  returnExpr: string;
+  returnRows?: RuntimeRecord[];
+  assertMinCalls?: number;
+}
+
+export interface MockPresetDef {
+  id: string;
+  name: string;
+  mockMode?: MockMode;
+  failRate?: number;
+  latencyMs?: number;
+  errorMessage?: string;
+  stubs: MockStubDef[];
+}
+
+export interface MockServiceNode extends BaseNode {
+  category: 'domain';
+  kind: 'mock_service';
+  targetContract: string;
+  mockMode: MockMode;
+  enabled: boolean;
+  latencyMs: number;
+  failRate: number;
+  errorMessage?: string;
+  stubs: MockStubDef[];
+  activePresetId?: string;
+  presets?: MockPresetDef[];
+  description?: string;
+}
+
+export type DomainNode =
+  | DomainEntityNode
+  | DbMappingNode
+  | ServiceContractNode
+  | ServiceClassNode
+  | DiContainerNode
+  | MockServiceNode;
+
 export type ViewNode =
   | ContainerNode
   | GridNode
@@ -1325,6 +1521,7 @@ export type TemplateScopeNode = TplPropNode | TplResourceNode | TplPartNode | Tp
 
 export type GraphNode =
   | LeanNode
+  | DomainNode
   | ViewModelNode
   | DataNode
   | DesignNode
@@ -1337,6 +1534,12 @@ export type NodeByKindMap = {
   lean_def: LeanDefNode;
   lean_theorem: LeanTheoremNode;
   lean_tactic: LeanTacticNode;
+  domain_entity: DomainEntityNode;
+  db_mapping: DbMappingNode;
+  service_contract: ServiceContractNode;
+  service_class: ServiceClassNode;
+  di_container: DiContainerNode;
+  mock_service: MockServiceNode;
   tpl_prop: TplPropNode;
   tpl_resource: TplResourceNode;
   tpl_part: TplPartNode;
@@ -1452,7 +1655,9 @@ export type PresetKey =
   | 'verified_templates'
   | 'custom_logic'
   | 'workspace_ide'
-  | 'nav_dashboard';
+  | 'nav_dashboard'
+  | 'di_simple'
+  | 'clean_arch_orm';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -1495,7 +1700,9 @@ export type ModuleKind =
   | 'proof'
   | 'design'
   | 'data'
-  | 'workflow';
+  | 'workflow'
+  | 'domain'
+  | 'service';
 
 export interface ModuleContractPort {
   name: string;
@@ -1534,7 +1741,18 @@ export type ArchitectureHeatmapMode = 'project' | 'health' | 'layer' | 'reachabi
 
 /* Multi-View Scratchpad & Test-Data Wiring Board Types */
 export type ScratchpadViewportPreset = 'mobile' | 'tablet' | 'desktop' | 'custom';
-export type ScratchpadDataNodeKind = 'fixture' | 'scenario' | 'generator';
+export type ScratchpadDataNodeKind = 'fixture' | 'scenario' | 'generator' | 'mock';
+
+export interface ScratchpadMockOverrideConfig {
+  targetContract: string;
+  mockEnabled: boolean;
+  mockMode: MockMode;
+  latencyMs: number;
+  failRate: number;
+  errorMessage?: string;
+  activePresetId?: string;
+  presets?: Array<{ id: string; name: string; mockEnabled: boolean; mockMode: MockMode; failRate?: number; values: Record<string, unknown> }>;
+}
 
 export interface ScratchpadScenarioPreset {
   id: string;
@@ -1565,6 +1783,7 @@ export interface ScratchpadDataNode {
   scenarios?: ScratchpadScenarioPreset[];
   activeScenarioId?: string;
   generator?: ScratchpadGeneratorConfig;
+  mockConfig?: ScratchpadMockOverrideConfig;
 }
 
 export interface ScratchpadPreviewCard {
@@ -1649,7 +1868,8 @@ export type ScratchpadBoardTemplateId =
   | 'ab_comparison'
   | 'connected_flow_harness'
   | 'transform_pipeline'
-  | 'form_validation_matrix';
+  | 'form_validation_matrix'
+  | 'di_mock_harness';
 
 export interface ScratchpadBoardTemplateMeta {
   id: ScratchpadBoardTemplateId;
@@ -1750,7 +1970,8 @@ export type ModuleTemplateCategory =
   | 'Proofs'
   | 'Design'
   | 'Data'
-  | 'Workflows';
+  | 'Workflows'
+  | 'Domain & DI';
 
 export interface ModuleTemplateMeta {
   id: string;

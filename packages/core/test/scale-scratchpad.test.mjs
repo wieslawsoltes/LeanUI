@@ -183,7 +183,7 @@ test('Scratchpad Evaluator: fixtures, scenarios, generators, transforms, preview
   assert.ok(exportedCode.includes('runScratchpadTestSuite') && exportedCode.includes(fuzzBoard.id));
 
   // All 6 Scratchpad Board Templates instantiate cleanly & run test suites
-  assert.equal(SCRATCHPAD_BOARD_TEMPLATES.length, 6);
+  assert.equal(SCRATCHPAD_BOARD_TEMPLATES.length, 7);
   for (const tpl of SCRATCHPAD_BOARD_TEMPLATES) {
     const b = createScratchpadBoardFromTemplate(sln, tpl.id);
     assert.ok(b.cards.length >= 2, `Template ${tpl.id} must create >= 2 preview cards`);

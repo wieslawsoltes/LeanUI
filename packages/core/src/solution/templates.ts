@@ -495,6 +495,127 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
       g.title = name;
       return g;
     }
+  },
+  {
+    id: 'domain_entity_model',
+    name: 'Domain Aggregate & Entity Model',
+    kind: 'domain',
+    category: 'Domain & DI',
+    defaultFolder: 'Domain/Models',
+    defaultName: 'OrderDomainModel',
+    description: 'Domain object model with primary keys, foreign-key references, and formally verified Lean 4 domain invariants.',
+    tags: ['domain', 'entity', 'aggregate', 'ddd'],
+    createGraph: (name) => ({
+      title: name,
+      nodes: [
+        {
+          id: uid('dom'),
+          category: 'domain',
+          kind: 'domain_entity',
+          name: `${name}Entity`,
+          entityKind: 'aggregate',
+          namespace: 'App.Domain',
+          tableName: name.toLowerCase(),
+          fields: [
+            { name: 'id', type: 'Nat', primaryKey: true, required: true, unique: true, columnName: 'id' },
+            { name: 'title', type: 'String', required: true, columnName: 'title' },
+            { name: 'amount', type: 'Nat', required: true, defaultValue: '0', validationExpr: 'amount >= 0', columnName: 'amount' }
+          ],
+          invariants: ['amount >= 0'],
+          x: 60,
+          y: 60
+        }
+      ],
+      edges: []
+    })
+  },
+  {
+    id: 'db_orm_repository',
+    name: 'Database / ORM Mapping & Repository',
+    kind: 'domain',
+    category: 'Domain & DI',
+    defaultFolder: 'Infrastructure/Database',
+    defaultName: 'OrdersDbMapping',
+    description: 'SQL/EF Core/Diesel table mapping with columns, indexes, FK relations, seed rows, and auto-generated SQL DDL.',
+    tags: ['orm', 'database', 'sql', 'repository'],
+    createGraph: (name) => {
+      const entId = uid('dom');
+      const dbId = uid('dbm');
+      return {
+        title: name,
+        nodes: [
+          {
+            id: entId,
+            category: 'domain',
+            kind: 'domain_entity',
+            name: 'OrderRecord',
+            entityKind: 'entity',
+            namespace: 'App.Domain',
+            tableName: 'orders',
+            fields: [
+              { name: 'id', type: 'Nat', primaryKey: true, required: true, unique: true, columnName: 'id' },
+              { name: 'customer', type: 'String', required: true, columnName: 'customer' },
+              { name: 'total', type: 'Nat', required: true, defaultValue: '0', columnName: 'total' }
+            ],
+            invariants: ['total >= 0'],
+            x: 40,
+            y: 60
+          },
+          {
+            id: dbId,
+            category: 'domain',
+            kind: 'db_mapping',
+            name,
+            dialect: 'postgres',
+            tableName: 'orders',
+            schemaName: 'public',
+            entityName: 'OrderRecord',
+            primaryKey: 'id',
+            columns: [
+              { property: 'id', column: 'id', sqlType: 'INTEGER', primaryKey: true, autoIncrement: true },
+              { property: 'customer', column: 'customer', sqlType: 'VARCHAR(160)', nullable: false, indexed: true },
+              { property: 'total', column: 'total', sqlType: 'INTEGER', nullable: false }
+            ],
+            relations: [],
+            indexes: ['customer'],
+            seedRows: [{ id: 1, customer: 'Ada Lovelace', total: 4200 }],
+            x: 340,
+            y: 60
+          }
+        ],
+        edges: [{ id: uid('e'), fromNode: entId, fromPort: 'model', toNode: dbId, toPort: 'entity' }]
+      };
+    }
+  },
+  {
+    id: 'di_service_container',
+    name: 'IoC / DI Services & Composition Root',
+    kind: 'service',
+    category: 'Domain & DI',
+    defaultFolder: 'Services/DI',
+    defaultName: 'AccountDiServices',
+    description: 'Service Contract, Concrete Service Class, Mock Double, and verified IoC Container with circular & captive checks.',
+    tags: ['di', 'ioc', 'service', 'mock'],
+    createGraph: (name) => {
+      const g = clonePreset('di_simple');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'mock_fault_double',
+    name: 'Clean Architecture ORM + Mock Showcase',
+    kind: 'service',
+    category: 'Domain & DI',
+    defaultFolder: 'Services/CleanArch',
+    defaultName: 'CleanArchCommerce',
+    description: 'Complete Clean Architecture module with Domain Entities, PostgreSQL Mapping, IoC Container, Services, and Fault-Injection Mocks.',
+    tags: ['clean-arch', 'orm', 'di', 'mock'],
+    createGraph: (name) => {
+      const g = clonePreset('clean_arch_orm');
+      g.title = name;
+      return g;
+    }
   }
 ];
 
@@ -677,6 +798,28 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
         description: 'Online REST API DataSource & query filter',
         tags: ['data', 'rest', 'api']
       });
+      return proj;
+    }
+  },
+  {
+    id: 'domain_di_layer',
+    name: 'Domain, ORM & DI/IoC Services Layer',
+    defaultNamespace: 'DomainServices',
+    color: '#8b5cf6',
+    description: 'Clean Architecture backend/client layer with Domain Entities, SQL/EF/Diesel ORM Mappings, Service Contracts, IoC Containers & Mocks.',
+    folders: ['Domain/Models', 'Infrastructure/Database', 'Services/DI', 'Tests/Mocks'],
+    modulesSummary: ['OrderDomainModel (Domain)', 'OrdersDbMapping (ORM)', 'AccountDiServices (IoC + Mocks)'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#8b5cf6',
+        description: 'Domain Models, Database Mappings, IoC Containers & Mock Services',
+        folders: ['Domain/Models', 'Infrastructure/Database', 'Services/DI', 'Tests/Mocks'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'domain_entity_model', `${proj.namespace}Entity`, 'Domain/Models');
+      createModuleFromTemplate(solution, proj.id, 'db_orm_repository', `${proj.namespace}DbMap`, 'Infrastructure/Database');
+      createModuleFromTemplate(solution, proj.id, 'di_service_container', `${proj.namespace}Container`, 'Services/DI');
       return proj;
     }
   }
@@ -1533,6 +1676,130 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
             { id: 'sp_ds_ast_1', name: 'All Design System & Template views pass invariants', cardId: '*', kind: 'invariant_holds', enabled: true }
           ]
         }
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'di_starter',
+    name: 'DI, IoC & Mocking Starter (Simple)',
+    category: 'Architecture',
+    badge: '2 Projects · 4 Modules · Mock Harness',
+    description:
+      'Simple, approachable Clean DI solution showcasing Domain Model → Service Contract → Concrete & Mock Service → IoC Container → Live View, plus a Scratchpad Live vs. Mock Fault Harness.',
+    projectsSummary: [
+      'DomainAndServices (AccountDomain, AccountDiServices)',
+      'PresentationApp (AccountViewModel, AccountQuickstartView)',
+      '1 Pre-Wired Scratchpad DI & Mock Fault-Injection Board'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(
+        name,
+        description || 'Simple Dependency Injection, IoC Container, and Mock Service starter solution'
+      );
+      const coreProj = addProjectShell(sln, 'DomainAndServices', {
+        namespace: 'Starter.Domain',
+        color: '#8b5cf6',
+        description: 'Domain entities, service contracts, IoC container & swappable mocks',
+        folders: ['Domain', 'Services']
+      });
+      const uiProj = addProjectShell(sln, 'PresentationApp', {
+        namespace: 'Starter.App',
+        color: '#3b82f6',
+        description: 'ViewModels and Live UI screens consuming DI services',
+        folders: ['ViewModels', 'Views'],
+        references: [coreProj.id]
+      });
+
+      const domMod = createModuleFromTemplate(sln, coreProj.id, 'domain_entity_model', 'AccountDomain', 'Domain')!;
+      const svcMod = createModuleFromTemplate(sln, coreProj.id, 'di_service_container', 'AccountDiServices', 'Services')!;
+      const vmMod = createModuleFromTemplate(sln, uiProj.id, 'viewmodel_store', 'AccountViewModel', 'ViewModels')!;
+      const viewMod = createModuleFromTemplate(sln, uiProj.id, 'di_service_container', 'AccountQuickstartView', 'Views')!;
+
+      addWorkflowLink(sln, { fromModuleId: domMod.id, fromPort: 'output', toModuleId: svcMod.id, toPort: 'input', kind: 'dependency', label: 'Domain Entity → Service' });
+      addWorkflowLink(sln, { fromModuleId: svcMod.id, fromPort: 'output', toModuleId: vmMod.id, toPort: 'input', kind: 'dependency', label: 'IoC Container → ViewModel' });
+      addWorkflowLink(sln, { fromModuleId: vmMod.id, fromPort: 'output', toModuleId: viewMod.id, toPort: 'input', kind: 'state_sync', label: 'Sync Account State' });
+      addWorkflowLink(sln, { fromModuleId: viewMod.id, fromPort: 'output', toModuleId: svcMod.id, toPort: 'input', kind: 'event', label: 'Dispatch Deposit' });
+
+      sln.activeModuleId = viewMod.id;
+      sln.entryModuleId = viewMod.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'di_mock_harness', viewMod.id, 'Account DI · Live vs. Stub vs. 504 Fault')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'enterprise_di_orm',
+    name: 'Full Clean Architecture: DI, IoC, Domain, ORM & Mocking',
+    category: 'Showcase',
+    badge: '4 Projects · 8 Modules · 10 Flow Wires · 2 Mock Boards',
+    description:
+      'Complete layered Clean Architecture enterprise solution uniting Domain Object Models, PostgreSQL/EF/Diesel Database Mappings, Service Contracts, Concrete Services, IoC Composition Root, Swappable Mocks, Flow wiring, and Scratchpad Fault-Injection testing.',
+    projectsSummary: [
+      'Domain.Models (CustomerDomain, OrderAggregate)',
+      'Infrastructure.Database (OrdersPostgresMap, CustomersDbMap)',
+      'Application.Services (EnterpriseIoCServices, PaymentMockSuite)',
+      'Presentation.Views (CommerceViewModel, CleanArchCheckoutView)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(
+        name,
+        description || 'Full Clean Architecture showcase: Domain Models, ORM Mapping, IoC/DI Containers, Services & Mocking'
+      );
+      const domProj = addProjectShell(sln, 'Domain.Models', {
+        namespace: 'Commerce.Domain',
+        color: '#0ea5e9',
+        description: 'Pure domain entities, aggregates, value objects & Lean 4 invariants',
+        folders: ['Entities', 'Aggregates']
+      });
+      const dbProj = addProjectShell(sln, 'Infrastructure.Database', {
+        namespace: 'Commerce.Infrastructure',
+        color: '#14b8a6',
+        description: 'SQL/EF Core/Diesel ORM entity mappings, FK relations & seed repositories',
+        folders: ['Mappings', 'Repositories'],
+        references: [domProj.id]
+      });
+      const svcProj = addProjectShell(sln, 'Application.Services', {
+        namespace: 'Commerce.Services',
+        color: '#8b5cf6',
+        description: 'Service contracts, concrete services, IoC containers & mock fault doubles',
+        folders: ['Contracts', 'Container', 'Mocks'],
+        references: [domProj.id, dbProj.id]
+      });
+      const uiProj = addProjectShell(sln, 'Presentation.Views', {
+        namespace: 'Commerce.App',
+        color: '#3b82f6',
+        description: 'ViewModels and interactive screens powered by verified IoC services',
+        folders: ['ViewModels', 'Views'],
+        references: [domProj.id, svcProj.id]
+      });
+
+      const custDom = createModuleFromTemplate(sln, domProj.id, 'domain_entity_model', 'CustomerDomain', 'Entities')!;
+      const ordDom = createModuleFromTemplate(sln, domProj.id, 'domain_entity_model', 'OrderAggregate', 'Aggregates')!;
+      const ordDb = createModuleFromTemplate(sln, dbProj.id, 'db_orm_repository', 'OrdersPostgresMap', 'Mappings')!;
+      const custDb = createModuleFromTemplate(sln, dbProj.id, 'db_orm_repository', 'CustomersDbMap', 'Repositories')!;
+      const iocMod = createModuleFromTemplate(sln, svcProj.id, 'mock_fault_double', 'EnterpriseIoCServices', 'Container')!;
+      const mockMod = createModuleFromTemplate(sln, svcProj.id, 'di_service_container', 'PaymentMockSuite', 'Mocks')!;
+      const vmMod = createModuleFromTemplate(sln, uiProj.id, 'viewmodel_store', 'CommerceViewModel', 'ViewModels')!;
+      const checkoutView = createModuleFromTemplate(sln, uiProj.id, 'mock_fault_double', 'CleanArchCheckoutView', 'Views')!;
+
+      addWorkflowLink(sln, { fromModuleId: custDom.id, fromPort: 'output', toModuleId: ordDom.id, toPort: 'input', kind: 'dependency', label: 'Customer FK → Order' });
+      addWorkflowLink(sln, { fromModuleId: ordDom.id, fromPort: 'output', toModuleId: ordDb.id, toPort: 'input', kind: 'dependency', label: 'Order → Postgres Table' });
+      addWorkflowLink(sln, { fromModuleId: custDom.id, fromPort: 'output', toModuleId: custDb.id, toPort: 'input', kind: 'dependency', label: 'Customer → DB Map' });
+      addWorkflowLink(sln, { fromModuleId: ordDb.id, fromPort: 'output', toModuleId: iocMod.id, toPort: 'input', kind: 'dependency', label: 'IOrderRepository → IoC' });
+      addWorkflowLink(sln, { fromModuleId: custDb.id, fromPort: 'output', toModuleId: iocMod.id, toPort: 'input', kind: 'dependency', label: 'ICustomerRepo → IoC' });
+      addWorkflowLink(sln, { fromModuleId: mockMod.id, fromPort: 'output', toModuleId: iocMod.id, toPort: 'input', kind: 'dependency', label: 'Mock Overrides → IoC' });
+      addWorkflowLink(sln, { fromModuleId: iocMod.id, fromPort: 'output', toModuleId: vmMod.id, toPort: 'input', kind: 'state_sync', label: 'Inject Services → VM' });
+      addWorkflowLink(sln, { fromModuleId: vmMod.id, fromPort: 'output', toModuleId: checkoutView.id, toPort: 'input', kind: 'state_sync', label: 'Bind Commerce VM' });
+      addWorkflowLink(sln, { fromModuleId: checkoutView.id, fromPort: 'output', toModuleId: iocMod.id, toPort: 'input', kind: 'event', label: 'ProcessOrder Command' });
+      addWorkflowLink(sln, { fromModuleId: checkoutView.id, fromPort: 'output', toModuleId: mockMod.id, toPort: 'input', kind: 'navigate', label: 'Open Payment Mock Lab', transition: 'slide' });
+
+      sln.activeModuleId = checkoutView.id;
+      sln.entryModuleId = checkoutView.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'di_mock_harness', checkoutView.id, 'Clean Arch · Live vs. Stub vs. 504 Fault'),
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', checkoutView.id, 'Connected DI & ORM Cluster Test')
       ];
       return sln;
     }

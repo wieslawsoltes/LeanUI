@@ -49,6 +49,8 @@
             <option value="custom_logic">Custom Logic, Rules &amp; FSM Engine</option>
             <option value="workspace_ide">Docking IDE &amp; Tabbed Workbench</option>
             <option value="nav_dashboard">Navigation Rail &amp; Tabbed Analytics Portal</option>
+            <option value="di_simple">DI &amp; Mocking Quickstart (Simple)</option>
+            <option value="clean_arch_orm">Clean Architecture: Domain, ORM, DI/IoC &amp; Mocks</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -64,6 +66,13 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="lean_def"><span class="dot" style="background:#4f46e5"></span>Lean Def (Pure Function / App Callable)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="lean_theorem"><span class="dot" style="background:#10b981"></span>Lean Theorem / Lemma / Tactic Proof</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="lean_tactic"><span class="dot" style="background:#a855f7"></span>Lean Tactic Macro / Notation</button>
+              <div class="dropdown-heading">Domain Models, ORM, Services, DI/IoC &amp; Mocks</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="domain_entity"><span class="dot" style="background:#0ea5e9"></span>Domain Object Model / Aggregate</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="db_mapping"><span class="dot" style="background:#14b8a6"></span>Database / ORM Entity Mapping</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="service_contract"><span class="dot" style="background:#6366f1"></span>Service Contract (Interface)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="service_class"><span class="dot" style="background:#8b5cf6"></span>Service Class (DI Implementation)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="di_container"><span class="dot" style="background:#10b981"></span>IoC / DI Container (Composition Root)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="mock_service"><span class="dot" style="background:#f59e0b"></span>Mock / Stub / Spy / Fault Service</button>
               <div class="dropdown-heading">ViewModel &amp; Complex Logic (Lean 4)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="state"><span class="dot" style="background:var(--accent-state)"></span>State Field</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="collection"><span class="dot" style="background:#0284c7"></span>Collection (List)</button>
@@ -551,6 +560,18 @@
               <button type="button" class="palette-btn" data-add-kind="lean_def"><span class="badge-dot" style="background:#4f46e5"></span>Lean Def</button>
               <button type="button" class="palette-btn" data-add-kind="lean_theorem"><span class="badge-dot" style="background:#10b981"></span>Lean Theorem</button>
               <button type="button" class="palette-btn" data-add-kind="lean_tactic"><span class="badge-dot" style="background:#a855f7"></span>Lean Tactic</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">Domain Models, ORM, Services, DI/IoC &amp; Mocks</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="domain_entity"><span class="badge-dot" style="background:#0ea5e9"></span>Domain Model</button>
+              <button type="button" class="palette-btn" data-add-kind="db_mapping"><span class="badge-dot" style="background:#14b8a6"></span>DB Mapping</button>
+              <button type="button" class="palette-btn" data-add-kind="service_contract"><span class="badge-dot" style="background:#6366f1"></span>Contract</button>
+              <button type="button" class="palette-btn" data-add-kind="service_class"><span class="badge-dot" style="background:#8b5cf6"></span>Service Class</button>
+              <button type="button" class="palette-btn" data-add-kind="di_container"><span class="badge-dot" style="background:#10b981"></span>IoC Container</button>
+              <button type="button" class="palette-btn" data-add-kind="mock_service"><span class="badge-dot" style="background:#f59e0b"></span>Mock Service</button>
             </div>
           </div>
 

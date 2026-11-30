@@ -35,6 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
+import { emitLeanDomainAndDi } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -2037,6 +2038,11 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
     isNested: false,
     contextResourceBundle: options.contextResourceBundle ?? null
   });
+
+  const domainLines = emitLeanDomainAndDi(graph);
+  if (domainLines.length) {
+    lines.push(...domainLines);
+  }
 
   if (importLeanUI) {
     lines.push(`/-! ## Verified HTML Code Generation Entry Point -/`);

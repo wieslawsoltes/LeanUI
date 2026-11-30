@@ -15,6 +15,8 @@ import { VERIFIED_PORTAL_PRESET } from './verified-portal.js';
 import { VERIFIED_TEMPLATES_PRESET } from './verified-templates.js';
 import { WORKSPACE_IDE_PRESET } from './workspace-ide.js';
 import { NAV_DASHBOARD_PRESET } from './nav-dashboard.js';
+import { DI_SIMPLE_PRESET } from './di-simple.js';
+import { CLEAN_ARCH_ORM_PRESET } from './clean-arch-orm.js';
 
 export {
   COUNTER_PRESET,
@@ -31,7 +33,9 @@ export {
   VERIFIED_TEMPLATES_PRESET,
   CUSTOM_LOGIC_PRESET,
   WORKSPACE_IDE_PRESET,
-  NAV_DASHBOARD_PRESET
+  NAV_DASHBOARD_PRESET,
+  DI_SIMPLE_PRESET,
+  CLEAN_ARCH_ORM_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -49,7 +53,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   verified_templates: VERIFIED_TEMPLATES_PRESET,
   custom_logic: CUSTOM_LOGIC_PRESET,
   workspace_ide: WORKSPACE_IDE_PRESET,
-  nav_dashboard: NAV_DASHBOARD_PRESET
+  nav_dashboard: NAV_DASHBOARD_PRESET,
+  di_simple: DI_SIMPLE_PRESET,
+  clean_arch_orm: CLEAN_ARCH_ORM_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -67,7 +73,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   VERIFIED_TEMPLATES_PRESET,
   CUSTOM_LOGIC_PRESET,
   WORKSPACE_IDE_PRESET,
-  NAV_DASHBOARD_PRESET
+  NAV_DASHBOARD_PRESET,
+  DI_SIMPLE_PRESET,
+  CLEAN_ARCH_ORM_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

@@ -15,6 +15,7 @@ import {
   extractModuleExports,
   fetchDataSourceRows,
   formatContrastRatio,
+  generateSqlDdl,
   getAllModules,
   getEffectiveNodeSize,
   getNodeById,
@@ -23,6 +24,7 @@ import {
   getNodesByKind,
   parseLocalDataFile,
   resetNodeSizes as resetNodeSizesOp,
+  resolveDiContainerGraph,
   resolveResourceToken,
   savePersistedDataSourceRows,
   serializeToCsv,
@@ -35,6 +37,9 @@ import {
   type DataFileFormat,
   type DataJoinType,
   type DataSourceProvider,
+  type DbDialect,
+  type DiEnvironment,
+  type DomainEntityKind,
   type GraphNode,
   type HackerNewsFeed,
   type HttpMethod,
@@ -43,6 +48,7 @@ import {
   type LeanTheoremDeclKind,
   type LeanType,
   type LeanTypeDeclKind,
+  type MockMode,
   type NodeSizingMode,
   type PreviewResizeFitMode,
   type PreviewViewportPreset,
@@ -50,6 +56,7 @@ import {
   type ResourceTokenKind,
   type RouteTransitionKind,
   type RuntimeRecord,
+  type ServiceLifetime,
   type TableColumnDef,
   type TemplatePropType
 } from '@leanui/core';
@@ -72,6 +79,12 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   lean_def: '#4f46e5',
   lean_theorem: '#10b981',
   lean_tactic: '#a855f7',
+  domain_entity: '#0ea5e9',
+  db_mapping: '#14b8a6',
+  service_contract: '#6366f1',
+  service_class: '#8b5cf6',
+  di_container: '#10b981',
+  mock_service: '#f59e0b',
   state: 'var(--accent-state)',
   collection: '#0ea5e9',
   computed: 'var(--accent-computed)',
@@ -1455,6 +1468,192 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label" for="insp_ltac_exp">Expansion</label>
         <textarea class="textarea-ctrl mono" id="insp_ltac_exp" rows="3">${escapeHtml(node.expansion || '')}</textarea>
+      </div>
+    `;
+  } else if (node.kind === 'domain_entity') {
+    const fieldsText = (node.fields || [])
+      .map((f) => `${f.name}:${f.type}${f.primaryKey ? ':pk' : ''}${f.required ? ':req' : ''}${f.unique ? ':uniq' : ''}`)
+      .join('\n');
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_dom_kind">Domain Kind</label>
+        <select class="select-ctrl mono" id="insp_dom_kind">
+          ${(['entity', 'aggregate', 'value_object', 'dto'] as DomainEntityKind[])
+            .map((k) => `<option value="${k}"${node.entityKind === k ? ' selected' : ''}>${k}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_dom_ns">Namespace</label>
+        <input class="input-ctrl mono" id="insp_dom_ns" value="${escapeHtml(node.namespace || 'App.Domain')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_dom_table">Default Table Name</label>
+        <input class="input-ctrl mono" id="insp_dom_table" value="${escapeHtml(node.tableName || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_dom_fields">Fields <span class="field-hint">name:Type[:pk][:req][:uniq]</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_dom_fields" rows="5">${escapeHtml(fieldsText)}</textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_dom_invs">Domain Invariants <span class="field-hint">1 per line</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_dom_invs" rows="2">${escapeHtml((node.invariants || []).join('\n'))}</textarea>
+      </div>
+    `;
+  } else if (node.kind === 'db_mapping') {
+    const colsText = (node.columns || [])
+      .map((c) => `${c.property}|${c.column}|${c.sqlType}${c.primaryKey ? '|pk' : ''}${c.indexed ? '|idx' : ''}`)
+      .join('\n');
+    const relsText = (node.relations || [])
+      .map((r) => `${r.name}|${r.kind}|${r.targetEntity}|${r.foreignKey}`)
+      .join('\n');
+    const entMatch = getNodesByKind(state.nodes, 'domain_entity').find((e) => e.name === node.entityName) ?? null;
+    const ddlPreview = generateSqlDdl(node, entMatch);
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_db_dialect">ORM / SQL Dialect</label>
+        <select class="select-ctrl mono" id="insp_db_dialect">
+          ${(['postgres', 'sqlite', 'sqlserver', 'ef_core', 'prisma', 'diesel'] as DbDialect[])
+            .map((d) => `<option value="${d}"${node.dialect === d ? ' selected' : ''}>${d}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_db_table">Table Name</label>
+        <input class="input-ctrl mono" id="insp_db_table" value="${escapeHtml(node.tableName)}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_db_entity">Mapped Domain Entity</label>
+        <input class="input-ctrl mono" id="insp_db_entity" value="${escapeHtml(node.entityName)}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_db_pk">Primary Key</label>
+        <input class="input-ctrl mono" id="insp_db_pk" value="${escapeHtml(node.primaryKey)}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_db_cols">Columns <span class="field-hint">prop|col|sqlType[|pk][|idx]</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_db_cols" rows="4">${escapeHtml(colsText)}</textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_db_rels">Relations <span class="field-hint">name|kind|targetEntity|fkCol</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_db_rels" rows="2">${escapeHtml(relsText)}</textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Generated SQL DDL</label>
+        <pre class="mono" style="font-size:10px;padding:6px;border-radius:6px;background:var(--bg-950);border:1px solid var(--border);overflow:auto;max-height:130px;white-space:pre-wrap">${escapeHtml(ddlPreview)}</pre>
+      </div>
+    `;
+  } else if (node.kind === 'service_contract') {
+    const methodsText = (node.methods || [])
+      .map((m) => `${m.name}|${(m.params || []).map((p) => `${p.name}:${p.type}`).join(',')}|${m.returnType}|${m.isAsync ? 'async' : 'sync'}`)
+      .join('\n');
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_sc_iface">Interface / Contract Name</label>
+        <input class="input-ctrl mono" id="insp_sc_iface" value="${escapeHtml(node.interfaceName)}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_sc_ns">Namespace</label>
+        <input class="input-ctrl mono" id="insp_sc_ns" value="${escapeHtml(node.namespace || 'App.Contracts')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_sc_methods">Methods <span class="field-hint">name|p:Type,...|Return|async</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_sc_methods" rows="4">${escapeHtml(methodsText)}</textarea>
+      </div>
+    `;
+  } else if (node.kind === 'service_class') {
+    const methodsText = (node.methods || [])
+      .map((m) => `${m.name}|${m.returnType}|${m.bodyExpr}`)
+      .join('\n');
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="field-label" for="insp_svc_cls">Class Name</label>
+        <input class="input-ctrl mono" id="insp_svc_cls" value="${escapeHtml(node.className)}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_svc_life">DI Lifetime</label>
+        <select class="select-ctrl mono" id="insp_svc_life">
+          ${(['singleton', 'scoped', 'transient'] as ServiceLifetime[])
+            .map((l) => `<option value="${l}"${node.lifetime === l ? ' selected' : ''}>${l}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_svc_impl">Implements Contract</label>
+        <input class="input-ctrl mono" id="insp_svc_impl" value="${escapeHtml(node.implementsContract || '')}" placeholder="e.g. IOrderService" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_svc_deps">Constructor Dependencies <span class="field-hint">comma-separated</span></label>
+        <input class="input-ctrl mono" id="insp_svc_deps" value="${escapeHtml((node.constructorDeps || []).join(', '))}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_svc_methods">Methods <span class="field-hint">name|Return|expr</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_svc_methods" rows="3">${escapeHtml(methodsText)}</textarea>
+      </div>
+    `;
+  } else if (node.kind === 'di_container') {
+    const diRep = resolveDiContainerGraph({ nodes: state.nodes, edges: state.edges });
+    const regsText = (node.registrations || [])
+      .map((r) => `${r.token}|${r.implementation}|${r.lifetime}${r.isMock ? '|mock' : ''}`)
+      .join('\n');
+    const healthy = diRep.cycles.length === 0 && diRep.missingContracts.length === 0 && diRep.captiveDeps.length === 0;
+    fieldsHtml += `
+      <div class="field-group">
+        <div class="inspector-node-banner" style="border-color:${healthy ? '#10b981' : '#ef4444'};font-size:10.5px">
+          <span>${healthy ? '✓ IoC Graph Verified' : '✗ DI Diagnostics Found'} · ${diRep.bindings.length} bindings · ${diRep.activeMockCount} active mock(s)</span>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_di_env">Active Environment</label>
+        <select class="select-ctrl mono" id="insp_di_env">
+          ${(['production', 'staging', 'test'] as DiEnvironment[])
+            .map((envOpt) => `<option value="${envOpt}"${node.environment === envOpt ? ' selected' : ''}>${envOpt}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group" style="display:flex;gap:10px;flex-wrap:wrap">
+        <label class="dbg-check-inline"><input type="checkbox" id="insp_di_cyc" ${node.strictCircularCheck ? 'checked' : ''} /> <span>Strict Circular (DI001)</span></label>
+        <label class="dbg-check-inline"><input type="checkbox" id="insp_di_cap" ${node.strictCaptiveCheck ? 'checked' : ''} /> <span>Strict Captive (DI003)</span></label>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_di_regs">Registrations <span class="field-hint">Token|Impl|lifetime[|mock]</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_di_regs" rows="5">${escapeHtml(regsText)}</textarea>
+      </div>
+    `;
+  } else if (node.kind === 'mock_service') {
+    const stubsText = (node.stubs || [])
+      .map((s) => `${s.method}|${s.returnExpr}${s.assertMinCalls ? `|${s.assertMinCalls}` : ''}`)
+      .join('\n');
+    const presetsBtns = (node.presets || [])
+      .map(
+        (p) =>
+          `<button type="button" class="btn btn-sm${p.id === node.activePresetId ? ' btn-primary' : ''}" data-insp-mock-preset="${escapeHtml(p.id)}">${escapeHtml(p.name)}</button>`
+      )
+      .join('');
+    fieldsHtml += `
+      <div class="field-group">
+        <label class="dbg-check-inline"><input type="checkbox" id="insp_mk_enabled" ${node.enabled ? 'checked' : ''} /> <span><strong>Enable Mock Override in IoC Container</strong></span></label>
+      </div>
+      ${presetsBtns ? `<div class="field-group"><label class="field-label">Quick Mock Presets</label><div style="display:flex;gap:4px;flex-wrap:wrap">${presetsBtns}</div></div>` : ''}
+      <div class="field-group">
+        <label class="field-label" for="insp_mk_contract">Target Contract</label>
+        <input class="input-ctrl mono" id="insp_mk_contract" value="${escapeHtml(node.targetContract)}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_mk_mode">Mock Mode</label>
+        <select class="select-ctrl mono" id="insp_mk_mode">
+          ${(['stub', 'fake', 'spy', 'fault'] as MockMode[])
+            .map((m) => `<option value="${m}"${node.mockMode === m ? ' selected' : ''}>${m}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_mk_err">Fault Error Message</label>
+        <input class="input-ctrl mono" id="insp_mk_err" value="${escapeHtml(node.errorMessage || '')}" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_mk_stubs">Method Stubs <span class="field-hint">method|returnExpr[|minCalls]</span></label>
+        <textarea class="textarea-ctrl mono" id="insp_mk_stubs" rows="3">${escapeHtml(stubsText)}</textarea>
       </div>
     `;
   } else if (node.kind === 'state_machine') {
@@ -3099,6 +3298,160 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_ltac_declKind', (v) => { node.declKind = v as LeanTacticDeclKind; }, 'change', false);
     wireSimple('insp_ltac_pat', (v) => { node.pattern = v; }, 'input', false);
     wireSimple('insp_ltac_exp', (v) => { node.expansion = v; }, 'input', false);
+  } else if (node.kind === 'domain_entity') {
+    wireSimple('insp_dom_kind', (v) => { node.entityKind = v as DomainEntityKind; }, 'change');
+    wireSimple('insp_dom_ns', (v) => { node.namespace = v; });
+    wireSimple('insp_dom_table', (v) => { node.tableName = v; });
+    wireSimple('insp_dom_fields', (v) => {
+      node.fields = v
+        .split('\n')
+        .map((l) => l.split(':').map((x) => x.trim()))
+        .filter((p) => p[0])
+        .map((p) => ({
+          name: p[0],
+          type: (['Nat', 'Int', 'String', 'Bool'].includes(p[1]) ? p[1] : 'String') as LeanType,
+          primaryKey: p.includes('pk'),
+          required: p.includes('req') || p.includes('pk'),
+          unique: p.includes('uniq') || p.includes('pk'),
+          columnName: p[0]
+        }));
+    }, 'change');
+    wireSimple('insp_dom_invs', (v) => {
+      node.invariants = v.split('\n').map((s) => s.trim()).filter(Boolean);
+    }, 'change');
+  } else if (node.kind === 'db_mapping') {
+    wireSimple('insp_db_dialect', (v) => { node.dialect = v as DbDialect; }, 'change', true);
+    wireSimple('insp_db_table', (v) => { node.tableName = v.trim(); }, 'change', true);
+    wireSimple('insp_db_entity', (v) => { node.entityName = v.trim(); }, 'change', true);
+    wireSimple('insp_db_pk', (v) => { node.primaryKey = v.trim(); }, 'change', true);
+    wireSimple('insp_db_cols', (v) => {
+      node.columns = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p.length >= 2 && p[0])
+        .map((p) => ({
+          property: p[0],
+          column: p[1],
+          sqlType: p[2] || 'TEXT',
+          primaryKey: p.includes('pk'),
+          indexed: p.includes('idx')
+        }));
+    }, 'change', true);
+    wireSimple('insp_db_rels', (v) => {
+      node.relations = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p.length >= 4 && p[0])
+        .map(([name, kind, targetEntity, foreignKey]) => ({
+          name,
+          kind: (['one_to_one', 'one_to_many', 'many_to_one', 'many_to_many'].includes(kind) ? kind : 'many_to_one') as 'many_to_one',
+          targetEntity,
+          foreignKey
+        }));
+    }, 'change', true);
+  } else if (node.kind === 'service_contract') {
+    wireSimple('insp_sc_iface', (v) => { node.interfaceName = v.trim(); });
+    wireSimple('insp_sc_ns', (v) => { node.namespace = v.trim(); });
+    wireSimple('insp_sc_methods', (v) => {
+      node.methods = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p[0])
+        .map(([name, rawParams, ret, asyncFlag]) => ({
+          name,
+          params: (rawParams || '')
+            .split(',')
+            .map((x) => x.split(':').map((s) => s.trim()))
+            .filter((x) => x[0])
+            .map(([pn, pt]) => ({ name: pn, type: (['Nat', 'Int', 'String', 'Bool', 'List'].includes(pt) ? pt : 'String') as LeanType | 'List' })),
+          returnType: (['Nat', 'Int', 'String', 'Bool', 'List'].includes(ret) ? ret : 'Bool') as LeanType | 'List',
+          isAsync: asyncFlag === 'async'
+        }));
+    }, 'change');
+  } else if (node.kind === 'service_class') {
+    wireSimple('insp_svc_cls', (v) => { node.className = v.trim(); });
+    wireSimple('insp_svc_life', (v) => { node.lifetime = v as ServiceLifetime; }, 'change', true);
+    wireSimple('insp_svc_impl', (v) => { node.implementsContract = v.trim() || undefined; }, 'change', true);
+    wireSimple('insp_svc_deps', (v) => {
+      node.constructorDeps = v.split(',').map((s) => s.trim()).filter(Boolean);
+    }, 'change', true);
+    wireSimple('insp_svc_methods', (v) => {
+      node.methods = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p[0])
+        .map(([name, ret, bodyExpr]) => ({
+          name,
+          params: '',
+          returnType: (['Nat', 'Int', 'String', 'Bool', 'List'].includes(ret) ? ret : 'Bool') as LeanType | 'List',
+          bodyExpr: bodyExpr || 'true'
+        }));
+    }, 'change');
+  } else if (node.kind === 'di_container') {
+    wireSimple('insp_di_env', (v) => {
+      node.environment = v as DiEnvironment;
+      state.runtimeState[`${node.name}_env`] = v;
+    }, 'change', true);
+    document.getElementById('insp_di_cyc')?.addEventListener('change', (e) => {
+      node.strictCircularCheck = (e.target as HTMLInputElement).checked;
+      callbacks.refreshAll();
+    });
+    document.getElementById('insp_di_cap')?.addEventListener('change', (e) => {
+      node.strictCaptiveCheck = (e.target as HTMLInputElement).checked;
+      callbacks.refreshAll();
+    });
+    wireSimple('insp_di_regs', (v) => {
+      node.registrations = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p.length >= 2 && p[0])
+        .map((p) => ({
+          token: p[0],
+          implementation: p[1],
+          lifetime: (['singleton', 'scoped', 'transient'].includes(p[2]) ? p[2] : 'scoped') as ServiceLifetime,
+          isMock: p.includes('mock')
+        }));
+    }, 'change', true);
+  } else if (node.kind === 'mock_service') {
+    document.getElementById('insp_mk_enabled')?.addEventListener('change', (e) => {
+      node.enabled = (e.target as HTMLInputElement).checked;
+      state.runtimeState[`${node.name}_enabled`] = node.enabled;
+      callbacks.refreshAll({ rebuildPreview: true });
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-insp-mock-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = (node.presets || []).find((p) => p.id === btn.dataset.inspMockPreset);
+        if (!preset) return;
+        node.activePresetId = preset.id;
+        node.enabled = true;
+        if (preset.mockMode) node.mockMode = preset.mockMode;
+        if (preset.failRate !== undefined) node.failRate = preset.failRate;
+        if (preset.latencyMs !== undefined) node.latencyMs = preset.latencyMs;
+        if (preset.errorMessage) node.errorMessage = preset.errorMessage;
+        if (preset.stubs?.length) node.stubs = preset.stubs.map((s) => ({ ...s }));
+        state.runtimeState[`${node.name}_enabled`] = true;
+        state.runtimeState[`${node.name}_mode`] = node.mockMode;
+        callbacks.refreshAll({ rebuildPreview: true });
+        showToast(`Applied mock preset '${preset.name}'`);
+      });
+    });
+    wireSimple('insp_mk_contract', (v) => { node.targetContract = v.trim(); }, 'change', true);
+    wireSimple('insp_mk_mode', (v) => {
+      node.mockMode = v as MockMode;
+      state.runtimeState[`${node.name}_mode`] = v;
+    }, 'change', true);
+    wireSimple('insp_mk_err', (v) => { node.errorMessage = v; });
+    wireSimple('insp_mk_stubs', (v) => {
+      node.stubs = v
+        .split('\n')
+        .map((l) => l.split('|').map((x) => x.trim()))
+        .filter((p) => p[0])
+        .map(([method, returnExpr, minCalls]) => ({
+          method,
+          returnExpr: returnExpr || 'true',
+          ...(minCalls ? { assertMinCalls: Number(minCalls) || 0 } : {})
+        }));
+    }, 'change', true);
   } else if (node.kind === 'state_machine') {
     wireSimple('insp_fsm_states', (v) => { node.states = v.split(',').map((s) => s.trim()).filter(Boolean); });
     wireSimple('insp_fsm_init', (v) => { node.initialState = v.trim(); });

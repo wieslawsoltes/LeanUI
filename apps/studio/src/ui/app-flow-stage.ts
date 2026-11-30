@@ -2459,17 +2459,25 @@ class AppFlowStageController {
       sln.projects[0];
     if (!proj) return;
     const tplId =
-      kind === 'state' || kind === 'collection' || kind === 'computed'
-        ? 'viewmodel_store'
-        : kind === 'invariant' || kind === 'lean_theorem'
-          ? 'lean_proof_module'
-          : kind === 'datasource'
-            ? 'data_connector'
-            : kind === 'state_machine'
-              ? 'workflow_fsm'
-              : kind === 'style' || kind === 'resource'
-                ? 'design_tokens'
-                : 'mvvm_screen';
+      kind === 'domain_entity'
+        ? 'domain_entity_model'
+        : kind === 'db_mapping'
+          ? 'db_orm_repository'
+          : kind === 'service_contract' || kind === 'service_class' || kind === 'di_container'
+            ? 'di_service_container'
+            : kind === 'mock_service'
+              ? 'mock_fault_double'
+              : kind === 'state' || kind === 'collection' || kind === 'computed'
+                ? 'viewmodel_store'
+                : kind === 'invariant' || kind === 'lean_theorem'
+                  ? 'lean_proof_module'
+                  : kind === 'datasource'
+                    ? 'data_connector'
+                    : kind === 'state_machine'
+                      ? 'workflow_fsm'
+                      : kind === 'style' || kind === 'resource'
+                        ? 'design_tokens'
+                        : 'mvvm_screen';
     const baseName = `${kind.replace(/(^|_)(\w)/g, (_, __, c: string) => c.toUpperCase())}${proj.modules.length + 1}`;
     const created = createModuleFromTemplate(sln, proj.id, tplId, baseName);
     if (!created) return;

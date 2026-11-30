@@ -534,6 +534,12 @@
 .node-lean_def { --node-accent: #4f46e5; }
 .node-lean_theorem { --node-accent: #10b981; }
 .node-lean_tactic { --node-accent: #a855f7; }
+.node-domain_entity { --node-accent: #0ea5e9; }
+.node-db_mapping { --node-accent: #14b8a6; }
+.node-service_contract { --node-accent: #6366f1; }
+.node-service_class { --node-accent: #8b5cf6; }
+.node-di_container { --node-accent: #10b981; }
+.node-mock_service { --node-accent: #f59e0b; }
 .node-state_machine { --node-accent: #f59e0b; }
 .node-validator { --node-accent: #ec4899; }
 .node-control_template { --node-accent: #d946ef; }

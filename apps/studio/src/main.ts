@@ -2145,7 +2145,9 @@ function loadPreset(key: PresetKey): void {
     verified_templates: 'mod_verified_templates',
     custom_logic: 'mod_custom_logic',
     workspace_ide: 'mod_workspace_ide',
-    nav_dashboard: 'mod_nav_dashboard'
+    nav_dashboard: 'mod_nav_dashboard',
+    di_simple: 'mod_di_simple',
+    clean_arch_orm: 'mod_clean_arch_orm'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {

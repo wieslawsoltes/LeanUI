@@ -525,7 +525,9 @@ const CANONICAL_FOLDER_BY_KIND: Record<ModuleKind, string> = {
   design: 'Design',
   proof: 'Proofs',
   data: 'Data',
-  workflow: 'Workflows'
+  workflow: 'Workflows',
+  domain: 'Domain',
+  service: 'Services'
 };
 
 function hasReferenceCycle(solution: LeanUISolution): { hasCycle: boolean; cyclePath: string[] } {
