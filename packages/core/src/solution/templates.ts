@@ -811,6 +811,108 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
         ]
       };
     }
+  },
+  {
+    id: 'media_audio_dsp',
+    name: 'Audio Editor & Multi-Stage DSP Chain',
+    kind: 'screen',
+    category: 'Audio & Video Media',
+    defaultFolder: 'Media/Audio',
+    defaultName: 'AudioDspWorkbench',
+    description: 'Low-level PCM Audio Synthesizer, Biquad Low-Pass Filter, Delay, Compressor, live FFT Spectrum, WAV Import/Export & Project Save.',
+    tags: ['audio', 'dsp', 'wav', 'fft', 'daw'],
+    createGraph: (name) => {
+      const g = clonePreset('audio_dsp_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'media_video_frame_editor',
+    name: 'Frame-by-Frame Video & Pixel DSP Editor',
+    kind: 'screen',
+    category: 'Audio & Video Media',
+    defaultFolder: 'Media/Video',
+    defaultName: 'VideoFrameWorkbench',
+    description: 'Frame-accurate RGBA Video Editor with Exposure/Contrast, Cinema LUT, 3x3 Sharpen/Sobel DSP, Filmstrip, RGB Histogram, Paint & PNG/WebM Export.',
+    tags: ['video', 'frame-by-frame', 'dsp', 'webm', 'histogram'],
+    createGraph: (name) => {
+      const g = clonePreset('video_frame_dsp_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'media_av_pipeline',
+    name: 'Low-Level Sobel Edge & Chroma-Key Video DSP',
+    kind: 'design',
+    category: 'Audio & Video Media',
+    defaultFolder: 'Media/Pipelines',
+    defaultName: 'SobelChromaPipeline',
+    description: 'Pure frame-level Video DSP pipeline applying Sobel gradient edge detection & SMPTE color bars inside a compact frame inspector.',
+    tags: ['video', 'sobel', 'dsp', 'kernel', 'chroma'],
+    createGraph: (name) => {
+      const rootId = uid('v');
+      const vidId = uid('v');
+      const clipId = uid('vc');
+      const dspId = uid('vd');
+      return {
+        title: name,
+        nodes: [
+          {
+            id: clipId,
+            category: 'design',
+            kind: 'video_clip',
+            name: `${name}Bars`,
+            sourceKind: 'color_bars',
+            widthPx: 320,
+            heightPx: 180,
+            fps: 24,
+            frameCount: 36,
+            inFrame: 0,
+            outFrame: 35,
+            x: 60,
+            y: 60
+          },
+          {
+            id: dspId,
+            category: 'design',
+            kind: 'video_dsp',
+            name: `${name}Sobel`,
+            dspKind: 'edge_detect',
+            amountExpr: '1.6',
+            param2Expr: '0',
+            bypass: false,
+            x: 340,
+            y: 60
+          },
+          { id: rootId, category: 'view', kind: 'container', name: `${name}Root`, tag: 'section', layout: 'col', styleVariant: 'card', x: 640, y: 40 },
+          {
+            id: vidId,
+            category: 'view',
+            kind: 'video_editor',
+            name: `${name}Editor`,
+            title: `${name} — Sobel Edge Frame Inspector`,
+            widthPx: 360,
+            heightPx: 202,
+            fps: 24,
+            showFilmstrip: true,
+            showHistogram: true,
+            allowFramePaint: true,
+            allowImport: true,
+            allowExport: true,
+            ariaLabel: `${name} Frame Editor`,
+            x: 940,
+            y: 60
+          }
+        ],
+        edges: [
+          { id: uid('e'), fromNode: clipId, fromPort: 'out', toNode: dspId, toPort: 'in' },
+          { id: uid('e'), fromNode: dspId, fromPort: 'out', toNode: vidId, toPort: 'video' },
+          { id: uid('e'), fromNode: rootId, fromPort: 'children', toNode: vidId, toPort: 'parent' }
+        ]
+      };
+    }
   }
 ];
 
@@ -1059,6 +1161,28 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       createModuleFromTemplate(solution, proj.id, 'rich_doc_page', `${proj.namespace}Editor`, 'Documents/Editor');
       createModuleFromTemplate(solution, proj.id, 'dynamic_report_doc', `${proj.namespace}Proposal`, 'Documents/Reports');
       createModuleFromTemplate(solution, proj.id, 'doc_primitives_kit', `${proj.namespace}Blocks`, 'Documents/Primitives');
+      return proj;
+    }
+  },
+  {
+    id: 'media_dsp_layer',
+    name: 'Audio & Video Media DSP Stack',
+    defaultNamespace: 'MediaDsp',
+    color: '#10b981',
+    description: 'Low-level PCM Audio DAW, FFT/Biquad/Delay/Compressor DSP chains, Frame-by-Frame RGBA Video Editor & Kernel DSP.',
+    folders: ['Media/Audio', 'Media/Video', 'Media/Pipelines'],
+    modulesSummary: ['AudioDspWorkbench (Audio)', 'VideoFrameWorkbench (Video)', 'SobelChromaPipeline (Kernel)'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#10b981',
+        description: 'Audio & Video Media Editors, Low-Level DSP & Frame Pipelines',
+        folders: ['Media/Audio', 'Media/Video', 'Media/Pipelines'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'media_audio_dsp', `${proj.namespace}Audio`, 'Media/Audio');
+      createModuleFromTemplate(solution, proj.id, 'media_video_frame_editor', `${proj.namespace}Video`, 'Media/Video');
+      createModuleFromTemplate(solution, proj.id, 'media_av_pipeline', `${proj.namespace}Sobel`, 'Media/Pipelines');
       return proj;
     }
   }
@@ -2236,6 +2360,104 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.scratchpads = [
         createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', prop.id, 'RFC + Proposal Live Comparison Board'),
         createScratchpadBoardFromTemplate(sln, 'boundary_stress', prop.id, 'Discount Invariant Boundary Stress')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'media_av_starter',
+    name: 'Audio & Video Frame-by-Frame DSP Starter',
+    category: 'Starter',
+    badge: '2 Projects · 3 Media Workbenches · WAV + WebM + DSP',
+    description: 'Starter combining the low-level PCM Audio DSP Editor (Biquad/Delay/Compressor/FFT) with the Frame-by-Frame RGBA Video Editor (LUT/Sharpen/Paint).',
+    projectsSummary: [
+      'Media.Audio (AudioDspWorkbench)',
+      'Media.Video (VideoFrameWorkbench, SobelChromaPipeline)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Audio & Video Frame-by-Frame DSP Starter');
+      const audProj = addProjectShell(sln, 'Media.Audio', {
+        namespace: 'Media.Audio',
+        color: '#10b981',
+        description: 'Low-level PCM synthesis, Biquad/Delay/Compressor DSP & WAV export',
+        folders: ['Audio']
+      });
+      const vidProj = addProjectShell(sln, 'Media.Video', {
+        namespace: 'Media.Video',
+        color: '#6366f1',
+        description: 'Frame-by-frame RGBA video editing, pixel/kernel DSP & WebM/PNG export',
+        folders: ['Video', 'Kernels'],
+        references: [audProj.id]
+      });
+      const aud = createModuleFromTemplate(sln, audProj.id, 'media_audio_dsp', 'AudioDspWorkbench', 'Audio')!;
+      const vid = createModuleFromTemplate(sln, vidProj.id, 'media_video_frame_editor', 'VideoFrameWorkbench', 'Video')!;
+      const sob = createModuleFromTemplate(sln, vidProj.id, 'media_av_pipeline', 'SobelChromaPipeline', 'Kernels')!;
+
+      addWorkflowLink(sln, { fromModuleId: aud.id, fromPort: 'output', toModuleId: vid.id, toPort: 'input', kind: 'dependency', label: 'Master Audio → Video Timeline' });
+      addWorkflowLink(sln, { fromModuleId: vid.id, fromPort: 'output', toModuleId: sob.id, toPort: 'input', kind: 'navigate', label: 'Inspect Sobel Kernel →', transition: 'slide' });
+
+      sln.activeModuleId = vid.id;
+      sln.entryModuleId = aud.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', vid.id, 'Audio & Video DSP Side-by-Side Lab')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'broadcast_media_dsp_suite',
+    name: 'Full Broadcast A/V Mastering & Frame DSP Suite',
+    category: 'Showcase',
+    badge: '3 Projects · 6 Modules · Audio DAW + Frame Video + DSP Kernels',
+    description:
+      'Complete multi-project broadcast mastering & VFX suite uniting Shared Transport ViewModels, Multi-Stage Audio DSP Chains, Frame-by-Frame Color/LUT Grading, Sobel/Chroma Key VFX Pipelines, Flow wiring, and Scratchpad A/V regression boards.',
+    projectsSummary: [
+      'Broadcast.ViewModels (TransportControlVM)',
+      'Broadcast.Audio (MasteringAudioDAW, SynthRackDSP)',
+      'Broadcast.Video (FrameColorGrader, SobelVfxInspector, MasteringDashboard)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Full Broadcast A/V Mastering & Frame DSP Suite');
+      const vmProj = addProjectShell(sln, 'Broadcast.ViewModels', {
+        namespace: 'Broadcast.VM',
+        color: '#8b5cf6',
+        description: 'Shared frame rate, exposure & DSP cutoff ViewModels',
+        folders: ['ViewModels']
+      });
+      const audProj = addProjectShell(sln, 'Broadcast.Audio', {
+        namespace: 'Broadcast.Audio',
+        color: '#10b981',
+        description: 'PCM Audio Mastering DAW, Biquad/Delay/Compressor chains & WAV export',
+        folders: ['DAW', 'Racks'],
+        references: [vmProj.id]
+      });
+      const vidProj = addProjectShell(sln, 'Broadcast.Video', {
+        namespace: 'Broadcast.Video',
+        color: '#6366f1',
+        description: 'Frame-by-frame RGBA video editors, LUT color graders & Sobel VFX kernels',
+        folders: ['Grading', 'VFX', 'Monitor'],
+        references: [vmProj.id, audProj.id]
+      });
+
+      const vm = createModuleFromTemplate(sln, vmProj.id, 'viewmodel_store', 'TransportControlVM', 'ViewModels')!;
+      const daw = createModuleFromTemplate(sln, audProj.id, 'media_audio_dsp', 'MasteringAudioDAW', 'DAW')!;
+      const rack = createModuleFromTemplate(sln, audProj.id, 'media_audio_dsp', 'SynthRackDSP', 'Racks')!;
+      const grade = createModuleFromTemplate(sln, vidProj.id, 'media_video_frame_editor', 'FrameColorGrader', 'Grading')!;
+      const vfx = createModuleFromTemplate(sln, vidProj.id, 'media_av_pipeline', 'SobelVfxInspector', 'VFX')!;
+      const mon = createModuleFromTemplate(sln, vidProj.id, 'dashboard_screen', 'MasteringDashboard', 'Monitor')!;
+
+      addWorkflowLink(sln, { fromModuleId: vm.id, fromPort: 'output', toModuleId: daw.id, toPort: 'input', kind: 'state_sync', label: 'Sync Audio Clock' });
+      addWorkflowLink(sln, { fromModuleId: vm.id, fromPort: 'output', toModuleId: grade.id, toPort: 'input', kind: 'state_sync', label: 'Sync Frame Rate' });
+      addWorkflowLink(sln, { fromModuleId: rack.id, fromPort: 'output', toModuleId: daw.id, toPort: 'input', kind: 'dependency', label: 'Synth Bus → DAW' });
+      addWorkflowLink(sln, { fromModuleId: daw.id, fromPort: 'output', toModuleId: grade.id, toPort: 'input', kind: 'dependency', label: 'Master WAV → Video' });
+      addWorkflowLink(sln, { fromModuleId: grade.id, fromPort: 'output', toModuleId: vfx.id, toPort: 'input', kind: 'navigate', label: 'Open Sobel VFX →', transition: 'slide' });
+      addWorkflowLink(sln, { fromModuleId: mon.id, fromPort: 'output', toModuleId: grade.id, toPort: 'input', kind: 'navigate', label: 'Launch Grader →', transition: 'fade' });
+
+      sln.activeModuleId = grade.id;
+      sln.entryModuleId = daw.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', grade.id, 'Broadcast Audio DAW + Frame Video Board'),
+        createScratchpadBoardFromTemplate(sln, 'boundary_stress', daw.id, 'Audio Filter Cutoff Boundary Stress')
       ];
       return sln;
     }

@@ -21,6 +21,8 @@ import { CANVAS_2D_STUDIO_PRESET } from './canvas-2d-studio.js';
 import { WEBGL_3D_STUDIO_PRESET } from './webgl-3d-studio.js';
 import { RICH_DOC_EDITOR_PRESET } from './rich-doc-editor.js';
 import { CONTRACT_REPORT_BUILDER_PRESET } from './contract-report-builder.js';
+import { AUDIO_DSP_STUDIO_PRESET } from './audio-dsp-studio.js';
+import { VIDEO_FRAME_DSP_STUDIO_PRESET } from './video-frame-dsp-studio.js';
 
 export {
   COUNTER_PRESET,
@@ -43,7 +45,9 @@ export {
   CANVAS_2D_STUDIO_PRESET,
   WEBGL_3D_STUDIO_PRESET,
   RICH_DOC_EDITOR_PRESET,
-  CONTRACT_REPORT_BUILDER_PRESET
+  CONTRACT_REPORT_BUILDER_PRESET,
+  AUDIO_DSP_STUDIO_PRESET,
+  VIDEO_FRAME_DSP_STUDIO_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -67,7 +71,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   canvas_2d_studio: CANVAS_2D_STUDIO_PRESET,
   webgl_3d_studio: WEBGL_3D_STUDIO_PRESET,
   rich_doc_editor: RICH_DOC_EDITOR_PRESET,
-  contract_report_builder: CONTRACT_REPORT_BUILDER_PRESET
+  contract_report_builder: CONTRACT_REPORT_BUILDER_PRESET,
+  audio_dsp_studio: AUDIO_DSP_STUDIO_PRESET,
+  video_frame_dsp_studio: VIDEO_FRAME_DSP_STUDIO_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -91,7 +97,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   CANVAS_2D_STUDIO_PRESET,
   WEBGL_3D_STUDIO_PRESET,
   RICH_DOC_EDITOR_PRESET,
-  CONTRACT_REPORT_BUILDER_PRESET
+  CONTRACT_REPORT_BUILDER_PRESET,
+  AUDIO_DSP_STUDIO_PRESET,
+  VIDEO_FRAME_DSP_STUDIO_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

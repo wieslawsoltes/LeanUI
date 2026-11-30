@@ -373,6 +373,18 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'DocTbl';
     case 'doc_callout':
       return node.calloutKind || 'Note';
+    case 'audio_clip':
+      return 'AudioPCM';
+    case 'audio_dsp':
+      return node.dspKind || 'AudioDSP';
+    case 'audio_editor':
+      return 'AudioEd';
+    case 'video_clip':
+      return 'VideoRGB';
+    case 'video_dsp':
+      return node.dspKind || 'VideoDSP';
+    case 'video_editor':
+      return 'VideoEd';
     default:
       return node.kind.slice(0, 8);
   }

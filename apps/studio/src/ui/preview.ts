@@ -1,6 +1,7 @@
 import { highlightHtmlLine, highlightLeanLine, highlightTsxLine } from '@leanui/codegen';
 import { mountCanvas2DControl, mountViewport3DControl } from './graphics-renderer.js';
 import { mountRichDocumentControl } from './richtext-renderer.js';
+import { mountAudioEditorControl, mountVideoEditorControl } from './media-renderer.js';
 import {
   DATA_PROVIDER_META,
   advanceStateMachine,
@@ -851,6 +852,18 @@ function renderTemplateSceneNode(
       const el = document.createElement('div');
       el.className = 'gen-rich-doc';
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#0ea5e9">Rich Document · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'audio_editor': {
+      const el = document.createElement('div');
+      el.className = 'gen-audio-ed';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#10b981">Audio DSP Editor · ${node.sampleRate}Hz</div>`;
+      return wrapSelectable(el);
+    }
+    case 'video_editor': {
+      const el = document.createElement('div');
+      el.className = 'gen-video-ed';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#6366f1">Video Frame Editor · ${node.widthPx}×${node.heightPx} @ ${node.fps}fps</div>`;
       return wrapSelectable(el);
     }
   }
@@ -2488,6 +2501,22 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
+    if (node.kind === 'audio_editor') {
+      const box = document.createElement('div');
+      box.className = 'gen-audioed-wrap';
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      return box;
+    }
+
+    if (node.kind === 'video_editor') {
+      const box = document.createElement('div');
+      box.className = 'gen-videoed-wrap';
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      return box;
+    }
+
     if (node.kind === 'tree_view') {
       const box = document.createElement('div');
       box.className = 'gen-tree-view';
@@ -3840,6 +3869,60 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     mountRichDocumentControl(box, node, graph, env, {
       onChange: () => {
         const evEdge = getOutgoingEdge(graph.edges, node.id, 'onChange');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      },
+      onExport: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onExport');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      }
+    });
+  });
+
+  getNodesByKind(graph.nodes, 'audio_editor').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountAudioEditorControl(box, node, graph, env, {
+      onPlay: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onPlay');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      },
+      onExport: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onExport');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      }
+    });
+  });
+
+  getNodesByKind(graph.nodes, 'video_editor').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountVideoEditorControl(box, node, graph, env, {
+      onFrame: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onFrame');
         if (evEdge && callbacks) {
           const act = getNodeById(graph.nodes, evEdge.toNode);
           if (act && act.kind === 'action') {

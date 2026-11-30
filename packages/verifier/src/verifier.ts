@@ -105,6 +105,12 @@ export function verifyGraph(
   const docParagraphs = getNodesByKind(graph.nodes, 'doc_paragraph');
   const docTables = getNodesByKind(graph.nodes, 'doc_table');
   const docCallouts = getNodesByKind(graph.nodes, 'doc_callout');
+  const audioClips = getNodesByKind(graph.nodes, 'audio_clip');
+  const audioDsps = getNodesByKind(graph.nodes, 'audio_dsp');
+  const audioEditors = getNodesByKind(graph.nodes, 'audio_editor');
+  const videoClips = getNodesByKind(graph.nodes, 'video_clip');
+  const videoDsps = getNodesByKind(graph.nodes, 'video_dsp');
+  const videoEditors = getNodesByKind(graph.nodes, 'video_editor');
   const customFuncs = getLeanDefFunctions(graph.nodes);
 
   const states = getNodesByKind(graph.nodes, 'state');
@@ -2060,6 +2066,202 @@ export function verifyGraph(
     checkDocExpressions(dc.id, dc.name, dc.body);
   });
 
+  // 6i. Audio & Video Media Stack Verification (MED001–MED003)
+  const checkMediaExpr = (nodeId: string, nodeName: string, label: string, raw: string | undefined) => {
+    const trimmed = String(raw ?? '').trim();
+    if (!trimmed || /^-?\d+(\.\d+)?$/.test(trimmed)) return;
+    try {
+      ExprEngine.parse(trimmed);
+    } catch (err) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED002',
+        nodeId,
+        message: `Media node '${nodeName}' has invalid expression in ${label} ('${trimmed}'): ${err instanceof Error ? err.message : String(err)}`
+      });
+      invalidNodeIds.add(nodeId);
+    }
+  };
+
+  audioClips.forEach((ac) => {
+    if ((ac.sampleRate ?? 0) < 8000 || (ac.sampleRate ?? 0) > 192000) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED001',
+        nodeId: ac.id,
+        message: `AudioClip '${ac.name}' sampleRate (${ac.sampleRate}Hz) must be within 8000..192000Hz`
+      });
+      invalidNodeIds.add(ac.id);
+    }
+    if ((ac.durationSec ?? 0) <= 0 || (ac.durationSec ?? 0) > 3600) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED001',
+        nodeId: ac.id,
+        message: `AudioClip '${ac.name}' durationSec (${ac.durationSec}s) must be within (0..3600]s`
+      });
+      invalidNodeIds.add(ac.id);
+    }
+    if (ac.trimStartSec !== undefined && ac.trimEndSec !== undefined && ac.trimEndSec <= ac.trimStartSec) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED002',
+        nodeId: ac.id,
+        message: `AudioClip '${ac.name}' trimEndSec (${ac.trimEndSec}) must be greater than trimStartSec (${ac.trimStartSec})`
+      });
+      invalidNodeIds.add(ac.id);
+    }
+    checkMediaExpr(ac.id, ac.name, 'freqHzExpr', ac.freqHzExpr);
+    if (ac.mediaUrl && !isSafeDocUrl(ac.mediaUrl)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED003',
+        nodeId: ac.id,
+        message: `AudioClip '${ac.name}' mediaUrl '${ac.mediaUrl}' uses an unsafe URL scheme`
+      });
+      invalidNodeIds.add(ac.id);
+    }
+  });
+
+  audioDsps.forEach((ad) => {
+    checkMediaExpr(ad.id, ad.name, 'param1Expr', ad.param1Expr);
+    checkMediaExpr(ad.id, ad.name, 'param2Expr', ad.param2Expr);
+    checkMediaExpr(ad.id, ad.name, 'mixExpr', ad.mixExpr);
+  });
+
+  audioEditors.forEach((ae) => {
+    if ((ae.sampleRate ?? 0) < 8000 || (ae.sampleRate ?? 0) > 192000) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED001',
+        nodeId: ae.id,
+        message: `AudioEditor '${ae.name}' sampleRate (${ae.sampleRate}Hz) must be within 8000..192000Hz`
+      });
+      invalidNodeIds.add(ae.id);
+    }
+  });
+
+  videoClips.forEach((vc) => {
+    if ((vc.widthPx ?? 0) < 64 || (vc.heightPx ?? 0) < 64 || (vc.widthPx ?? 0) > 3840 || (vc.heightPx ?? 0) > 2160) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED001',
+        nodeId: vc.id,
+        message: `VideoClip '${vc.name}' dimensions (${vc.widthPx}×${vc.heightPx}) must be within 64×64..3840×2160`
+      });
+      invalidNodeIds.add(vc.id);
+    }
+    if ((vc.fps ?? 0) < 1 || (vc.fps ?? 0) > 120) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED001',
+        nodeId: vc.id,
+        message: `VideoClip '${vc.name}' fps (${vc.fps}) must be within 1..120`
+      });
+      invalidNodeIds.add(vc.id);
+    }
+    if ((vc.frameCount ?? 0) < 1) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED001',
+        nodeId: vc.id,
+        message: `VideoClip '${vc.name}' frameCount (${vc.frameCount}) must be >= 1`
+      });
+      invalidNodeIds.add(vc.id);
+    }
+    if ((vc.outFrame ?? 0) < (vc.inFrame ?? 0)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED002',
+        nodeId: vc.id,
+        message: `VideoClip '${vc.name}' outFrame (${vc.outFrame}) must be >= inFrame (${vc.inFrame})`
+      });
+      invalidNodeIds.add(vc.id);
+    }
+    if (vc.mediaUrl && !isSafeDocUrl(vc.mediaUrl)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED003',
+        nodeId: vc.id,
+        message: `VideoClip '${vc.name}' mediaUrl '${vc.mediaUrl}' uses an unsafe URL scheme`
+      });
+      invalidNodeIds.add(vc.id);
+    }
+  });
+
+  videoDsps.forEach((vd) => {
+    checkMediaExpr(vd.id, vd.name, 'amountExpr', vd.amountExpr);
+    checkMediaExpr(vd.id, vd.name, 'param2Expr', vd.param2Expr);
+    if (vd.keyHex && !isValidHexColor(vd.keyHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED002',
+        nodeId: vd.id,
+        message: `VideoDsp '${vd.name}' has invalid chroma keyHex '${vd.keyHex}'`
+      });
+      invalidNodeIds.add(vd.id);
+    }
+  });
+
+  videoEditors.forEach((ve) => {
+    if ((ve.widthPx ?? 0) < 64 || (ve.heightPx ?? 0) < 64 || (ve.widthPx ?? 0) > 3840 || (ve.heightPx ?? 0) > 2160) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED001',
+        nodeId: ve.id,
+        message: `VideoEditor '${ve.name}' dimensions (${ve.widthPx}×${ve.heightPx}) must be within 64×64..3840×2160`
+      });
+      invalidNodeIds.add(ve.id);
+    }
+    if ((ve.fps ?? 0) < 1 || (ve.fps ?? 0) > 120) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MED001',
+        nodeId: ve.id,
+        message: `VideoEditor '${ve.name}' fps (${ve.fps}) must be within 1..120`
+      });
+      invalidNodeIds.add(ve.id);
+    }
+  });
+
+  // MED003: Detect DSP feedback cycles on AudioDsp / VideoDsp chains
+  const dspNodeIds = new Set([...audioDsps.map((d) => d.id), ...videoDsps.map((d) => d.id)]);
+  if (dspNodeIds.size > 0) {
+    const adj = new Map<string, string[]>();
+    for (const e of graph.edges) {
+      if (dspNodeIds.has(e.fromNode) && dspNodeIds.has(e.toNode)) {
+        const list = adj.get(e.fromNode) ?? [];
+        list.push(e.toNode);
+        adj.set(e.fromNode, list);
+      }
+    }
+    const visiting = new Set<string>();
+    const visitedDsp = new Set<string>();
+    const hasCycle = (id: string): boolean => {
+      if (visiting.has(id)) return true;
+      if (visitedDsp.has(id)) return false;
+      visiting.add(id);
+      for (const nxt of adj.get(id) ?? []) {
+        if (hasCycle(nxt)) return true;
+      }
+      visiting.delete(id);
+      visitedDsp.add(id);
+      return false;
+    };
+    for (const id of dspNodeIds) {
+      if (hasCycle(id)) {
+        const n = getNodeById(graph.nodes, id);
+        diagnostics.push({
+          severity: 'error',
+          code: 'MED003',
+          nodeId: id,
+          message: `DSP feedback cycle detected involving '${n?.name || id}'`
+        });
+        invalidNodeIds.add(id);
+      }
+    }
+  }
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -2104,6 +2306,10 @@ export function verifyGraph(
     if (richDocs.length) extras.push(`${richDocs.length} RichDoc`);
     const docPrims = docSections.length + docParagraphs.length + docTables.length + docCallouts.length;
     if (docPrims) extras.push(`${docPrims} DocBlock`);
+    if (audioEditors.length) extras.push(`${audioEditors.length} AudioEd`);
+    if (videoEditors.length) extras.push(`${videoEditors.length} VideoEd`);
+    const mediaDspCount = audioClips.length + audioDsps.length + videoClips.length + videoDsps.length;
+    if (mediaDspCount) extras.push(`${mediaDspCount} MediaDSP`);
     const extraStr = extras.length ? `, ${extras.join(', ')}` : '';
     diagnostics.unshift({
       severity: 'info',

@@ -607,6 +607,9 @@ export function getNodePorts(node: GraphNode): NodePorts {
               'Scene3D',
               'DocBlock',
               'DocInline',
+              'AudioSignal',
+              'VideoStream',
+              'MediaTimeline',
               'AnyValue'
             ],
             color: '#94a3b8'
@@ -1195,6 +1198,101 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: [
           { id: 'onChange', label: 'onChange', portType: 'Event', color: '#f59e0b' },
+          { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' }
+        ]
+      };
+
+    /* Full Video & Audio Media Stack (Low-Level DSP, Frame-by-Frame & Editors) */
+    case 'audio_clip':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'mod : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [{ id: 'out', label: `${node.sourceKind} : Audio`, portType: 'AudioSignal', color: '#10b981' }]
+      };
+    case 'audio_dsp':
+      return {
+        inputs: [
+          { id: 'in', label: 'in : Audio', portType: 'AudioSignal', accepts: ['AudioSignal'], color: '#10b981' },
+          {
+            id: 'data',
+            label: 'mod : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [{ id: 'out', label: `${node.dspKind} : Audio`, portType: 'AudioSignal', color: '#10b981' }]
+      };
+    case 'audio_editor':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'audio', label: 'audio : Audio', portType: 'AudioSignal', accepts: ['AudioSignal'], color: '#10b981' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' },
+          { id: 'onPlay', label: 'onPlay', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+    case 'video_clip':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'mod : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [{ id: 'out', label: `${node.sourceKind} : Video`, portType: 'VideoStream', color: '#6366f1' }]
+      };
+    case 'video_dsp':
+      return {
+        inputs: [
+          { id: 'in', label: 'in : Video', portType: 'VideoStream', accepts: ['VideoStream'], color: '#6366f1' },
+          {
+            id: 'data',
+            label: 'mod : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [{ id: 'out', label: `${node.dspKind} : Video`, portType: 'VideoStream', color: '#6366f1' }]
+      };
+    case 'video_editor':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'video', label: 'video : Video', portType: 'VideoStream', accepts: ['VideoStream'], color: '#6366f1' },
+          { id: 'audio', label: 'audio : Audio', portType: 'AudioSignal', accepts: ['AudioSignal'], color: '#10b981' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onFrame', label: 'onFrame', portType: 'Event', color: '#f59e0b' },
           { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' }
         ]
       };

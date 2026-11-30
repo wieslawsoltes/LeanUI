@@ -63,7 +63,11 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
       n.kind === 'doc_section' ||
       n.kind === 'doc_paragraph' ||
       n.kind === 'doc_table' ||
-      n.kind === 'doc_callout'
+      n.kind === 'doc_callout' ||
+      n.kind === 'audio_clip' ||
+      n.kind === 'audio_dsp' ||
+      n.kind === 'video_clip' ||
+      n.kind === 'video_dsp'
     )
       return 1;
     if (n.category === 'design' || n.kind === 'datasource') return 0;

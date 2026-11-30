@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpRichDocuments } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpRichDocuments } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -710,6 +710,12 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       case 'rich_document': {
         return `${indent}Border(VStack(6, Caption(${csStringLiteral(`RichDocument · ${node.title || node.name}`)}).Foreground("#0ea5e9"), Caption(${csStringLiteral(`${node.docTheme} · ${node.pageSize.toUpperCase()} · ${node.editable ? 'Editable WYSIWYG' : 'ReadOnly'}`)})).Padding(14)).CornerRadius(8).Background("#ffffff").WithBorder("#cbd5e1", 1)`;
       }
+      case 'audio_editor': {
+        return `${indent}Border(VStack(6, Caption(${csStringLiteral(`AudioEditor · ${node.title || node.name}`)}).Foreground("#10b981"), Caption(${csStringLiteral(`PCM DSP · Spectrum=${Boolean(node.showSpectrum)} · WAV Export=${Boolean(node.allowExport)}`)})).Padding(14)).CornerRadius(8).Background("#0b1220").WithBorder("#1e293b", 1)`;
+      }
+      case 'video_editor': {
+        return `${indent}Border(VStack(6, Caption(${csStringLiteral(`VideoEditor · ${node.title || node.name}`)}).Foreground("#6366f1"), Caption(${csStringLiteral(`RGBA Frame DSP · Filmstrip=${Boolean(node.showFilmstrip)} · Paint=${Boolean(node.allowFramePaint)}`)})).Padding(14)).CornerRadius(8).Background("#0b1220").WithBorder("#1e293b", 1)`;
+      }
       case 'accordion': {
         const inner = children.length
           ? `VStack(8,\n${children.map((ch) => renderViewNode(ch, nextIndent + '    ', depth + 1)).join(',\n')}\n${nextIndent})`
@@ -941,7 +947,7 @@ ${renderedRoots},
         );
     }
 }
-${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}`;
+${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}`;
 }
 
 function buildUnoCsproj(

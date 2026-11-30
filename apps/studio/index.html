@@ -55,6 +55,8 @@
             <option value="webgl_3d_studio">3D WebGL Model &amp; Scene Renderer Studio</option>
             <option value="rich_doc_editor">Rich Text Document Studio &amp; WYSIWYG Editor</option>
             <option value="contract_report_builder">Dynamic Proposal &amp; Invoice Document Builder</option>
+            <option value="audio_dsp_studio">Audio Editor &amp; Multi-Stage Low-Level DSP Studio</option>
+            <option value="video_frame_dsp_studio">Frame-by-Frame Video Editor &amp; Pixel/Kernel DSP Studio</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -163,6 +165,13 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_paragraph"><span class="dot" style="background:#a855f7"></span>Document Paragraph / List / Code</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_table"><span class="dot" style="background:#0284c7"></span>Document Table (Static or Collection)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_callout"><span class="dot" style="background:#14b8a6"></span>Document Callout / Quote / Signature</button>
+              <div class="dropdown-heading">Audio &amp; Video Media Stack (DSP &amp; Frame-by-Frame)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="audio_editor"><span class="dot" style="background:#10b981"></span>Audio Editor (Waveform, FFT, WAV)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="audio_clip"><span class="dot" style="background:#34d399"></span>Audio Clip / PCM Synth Source</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="audio_dsp"><span class="dot" style="background:#059669"></span>Audio DSP Processor (Biquad/Delay/Comp)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="video_editor"><span class="dot" style="background:#6366f1"></span>Video Frame-by-Frame Editor (WebM/PNG)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="video_clip"><span class="dot" style="background:#818cf8"></span>Video Clip / Frame Sequence Source</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="video_dsp"><span class="dot" style="background:#4f46e5"></span>Video Pixel &amp; Kernel DSP (LUT/Sobel/Chroma)</button>
             </div>
           </div>
 
@@ -720,6 +729,18 @@
               <button type="button" class="palette-btn" data-add-kind="doc_paragraph"><span class="badge-dot" style="background:#a855f7"></span>Paragraph</button>
               <button type="button" class="palette-btn" data-add-kind="doc_table"><span class="badge-dot" style="background:#0284c7"></span>Doc Table</button>
               <button type="button" class="palette-btn" data-add-kind="doc_callout"><span class="badge-dot" style="background:#14b8a6"></span>Callout</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">Audio &amp; Video Media DSP Stack</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="audio_editor"><span class="badge-dot" style="background:#10b981"></span>Audio Ed</button>
+              <button type="button" class="palette-btn" data-add-kind="audio_clip"><span class="badge-dot" style="background:#34d399"></span>Audio Clip</button>
+              <button type="button" class="palette-btn" data-add-kind="audio_dsp"><span class="badge-dot" style="background:#059669"></span>Audio DSP</button>
+              <button type="button" class="palette-btn" data-add-kind="video_editor"><span class="badge-dot" style="background:#6366f1"></span>Video Ed</button>
+              <button type="button" class="palette-btn" data-add-kind="video_clip"><span class="badge-dot" style="background:#818cf8"></span>Video Clip</button>
+              <button type="button" class="palette-btn" data-add-kind="video_dsp"><span class="badge-dot" style="background:#4f46e5"></span>Video DSP</button>
             </div>
           </div>
         </div>

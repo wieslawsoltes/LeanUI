@@ -304,6 +304,18 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `Table "${node.caption || node.name}" (${(node.headers || []).length} cols)`;
     case 'doc_callout':
       return `${node.calloutKind} "${node.title}"`;
+    case 'audio_editor':
+      return `<audio-daw> ${node.sampleRate}Hz • "${node.title}"`;
+    case 'audio_clip':
+      return `${node.sourceKind} • ${node.durationSec}s @ ${node.sampleRate}Hz`;
+    case 'audio_dsp':
+      return `DSP:${node.dspKind} (${node.param1Expr}, ${node.param2Expr})`;
+    case 'video_editor':
+      return `<video-frames> ${node.widthPx}×${node.heightPx} @ ${node.fps}fps`;
+    case 'video_clip':
+      return `${node.sourceKind} • ${node.frameCount}f @ ${node.fps}fps`;
+    case 'video_dsp':
+      return `VDSP:${node.dspKind} (${node.amountExpr})`;
   }
 }
 
@@ -489,6 +501,18 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'DocTbl';
     case 'doc_callout':
       return node.calloutKind || 'Note';
+    case 'audio_editor':
+      return 'AudioEd';
+    case 'audio_clip':
+      return 'Audio';
+    case 'audio_dsp':
+      return node.dspKind;
+    case 'video_editor':
+      return 'VideoEd';
+    case 'video_clip':
+      return 'Video';
+    case 'video_dsp':
+      return node.dspKind;
   }
 }
 
@@ -534,6 +558,12 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#0284c7';
     case 'doc_callout':
       return '#14b8a6';
+    case 'audio_clip':
+    case 'audio_dsp':
+      return '#10b981';
+    case 'video_clip':
+    case 'video_dsp':
+      return '#6366f1';
     case 'resource':
       return '#14b8a6';
     case 'datasource':

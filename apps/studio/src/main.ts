@@ -2151,7 +2151,9 @@ function loadPreset(key: PresetKey): void {
     canvas_2d_studio: 'mod_canvas_2d_studio',
     webgl_3d_studio: 'mod_webgl_3d_studio',
     rich_doc_editor: 'mod_rich_doc_editor',
-    contract_report_builder: 'mod_contract_report_builder'
+    contract_report_builder: 'mod_contract_report_builder',
+    audio_dsp_studio: 'mod_audio_dsp_studio',
+    video_frame_dsp_studio: 'mod_video_frame_dsp_studio'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {

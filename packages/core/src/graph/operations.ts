@@ -1280,6 +1280,106 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'audio_clip':
+      return {
+        id,
+        category: 'design',
+        kind: 'audio_clip',
+        name: `AudioClip${count}`,
+        sourceKind: 'synth_chord',
+        sampleRate: 22050,
+        durationSec: 2.0,
+        freqHzExpr: '220',
+        gainDb: 0,
+        loop: false,
+        trimStartSec: 0,
+        trimEndSec: 2.0,
+        x,
+        y
+      };
+    case 'audio_dsp':
+      return {
+        id,
+        category: 'design',
+        kind: 'audio_dsp',
+        name: `AudioDsp${count}`,
+        dspKind: 'lowpass',
+        param1Expr: '1600',
+        param2Expr: '0.8',
+        mixExpr: '1',
+        bypass: false,
+        x,
+        y
+      };
+    case 'audio_editor':
+      return {
+        id,
+        category: 'view',
+        kind: 'audio_editor',
+        name: `AudioEditor${count}`,
+        title: `Audio DSP Editor ${count}`,
+        sampleRate: 22050,
+        showWaveform: true,
+        showSpectrum: true,
+        showMeters: true,
+        allowImport: true,
+        allowExport: true,
+        lazyLoad: false,
+        ariaLabel: `Interactive Audio DSP Editor ${count}`,
+        x,
+        y
+      };
+    case 'video_clip':
+      return {
+        id,
+        category: 'design',
+        kind: 'video_clip',
+        name: `VideoClip${count}`,
+        sourceKind: 'plasma_wave',
+        widthPx: 320,
+        heightPx: 180,
+        fps: 24,
+        frameCount: 48,
+        inFrame: 0,
+        outFrame: 47,
+        x,
+        y
+      };
+    case 'video_dsp':
+      return {
+        id,
+        category: 'design',
+        kind: 'video_dsp',
+        name: `VideoDsp${count}`,
+        dspKind: 'lut_grade',
+        amountExpr: '0.75',
+        param2Expr: '0',
+        keyHex: '#10eb10',
+        lutPreset: 'cinema',
+        bypass: false,
+        x,
+        y
+      };
+    case 'video_editor':
+      return {
+        id,
+        category: 'view',
+        kind: 'video_editor',
+        name: `VideoEditor${count}`,
+        title: `Frame-by-Frame Video Editor ${count}`,
+        widthPx: 360,
+        heightPx: 202,
+        fps: 24,
+        showFilmstrip: true,
+        showHistogram: true,
+        allowFramePaint: true,
+        allowImport: true,
+        allowExport: true,
+        lazyLoad: false,
+        ariaLabel: `Frame-by-Frame Video DSP Editor ${count}`,
+        x,
+        y
+      };
   }
 }
 

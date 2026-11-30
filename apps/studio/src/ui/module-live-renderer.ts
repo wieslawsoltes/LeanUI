@@ -37,6 +37,7 @@ import {
 import type { StudioState } from '../state.js';
 import { mountCanvas2DControl, mountViewport3DControl } from './graphics-renderer.js';
 import { mountRichDocumentControl } from './richtext-renderer.js';
+import { mountAudioEditorControl, mountVideoEditorControl } from './media-renderer.js';
 
 export interface ConnectedModuleLink {
   id: string;
@@ -1229,6 +1230,20 @@ export function renderLiveModuleUi(args: {
       const box = document.createElement('div');
       box.className = 'gen-richdoc-wrap';
       mountRichDocumentControl(box, node, graph, env, { compact: true });
+      return box;
+    }
+
+    if (node.kind === 'audio_editor') {
+      const box = document.createElement('div');
+      box.className = 'gen-audioed-wrap';
+      mountAudioEditorControl(box, node, graph, env, { compact: true });
+      return box;
+    }
+
+    if (node.kind === 'video_editor') {
+      const box = document.createElement('div');
+      box.className = 'gen-videoed-wrap';
+      mountVideoEditorControl(box, node, graph, env, { compact: true });
       return box;
     }
 

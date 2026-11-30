@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanDomainAndDi, emitLeanGraphics, emitLeanRichDocuments } from '@leanui/codegen-common';
+import { emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1137,6 +1137,12 @@ function emitModuleBody(
     if (node.kind === 'rich_document') {
       return `${pad}.text "article" (fun _ => ${JSON.stringify(`RichDocument(${node.name}, ${node.pageSize}, ${node.docTheme})`)})`;
     }
+    if (node.kind === 'audio_editor') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`AudioEditor(${node.name}, ${node.title || node.name})`)})`;
+    }
+    if (node.kind === 'video_editor') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`VideoEditor(${node.name}, ${node.title || node.name})`)})`;
+    }
     if (node.kind === 'stepper') {
       const edge = getIncomingEdge(graph.edges, node.id, 'active');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -1873,6 +1879,12 @@ function emitModuleBody(
       if (node.kind === 'rich_document') {
         return `${pad}.text "article" ${JSON.stringify(`RichDocument(${node.name}, ${node.pageSize})`)} "" "" none`;
       }
+      if (node.kind === 'audio_editor') {
+        return `${pad}.text "section" ${JSON.stringify(`AudioEditor(${node.name})`)} "" "" none`;
+      }
+      if (node.kind === 'video_editor') {
+        return `${pad}.text "section" ${JSON.stringify(`VideoEditor(${node.name})`)} "" "" none`;
+      }
       if (node.kind === 'stepper') {
         const edge = getIncomingEdge(graph.edges, node.id, 'active');
         const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -2068,6 +2080,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const docLines = emitLeanRichDocuments(graph);
   if (docLines.length) {
     lines.push(...docLines);
+  }
+  const mediaLines = emitLeanMediaSpecs(graph);
+  if (mediaLines.length) {
+    lines.push(...mediaLines);
   }
 
   if (importLeanUI) {

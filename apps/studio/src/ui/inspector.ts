@@ -166,7 +166,13 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   doc_section: '#38bdf8',
   doc_paragraph: '#a855f7',
   doc_table: '#0284c7',
-  doc_callout: '#14b8a6'
+  doc_callout: '#14b8a6',
+  audio_editor: '#10b981',
+  audio_clip: '#34d399',
+  audio_dsp: '#059669',
+  video_editor: '#6366f1',
+  video_clip: '#818cf8',
+  video_dsp: '#4f46e5'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -2527,6 +2533,77 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group"><label class="field-label" for="insp_dco_body">Body</label><textarea class="textarea-ctrl mono" id="insp_dco_body" rows="4">${escapeHtml(node.body || '')}</textarea></div>
       <div class="field-group"><label class="field-label" for="insp_dco_cite">Citation / Caption</label><input class="input-ctrl" id="insp_dco_cite" value="${escapeHtml(node.citeOrCaption || '')}" /></div>
     `;
+  } else if (node.kind === 'audio_clip') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ac_src">Audio Source</label><select class="select-ctrl mono" id="insp_ac_src">${(['synth_sine', 'synth_square', 'synth_saw', 'synth_triangle', 'synth_chord', 'synth_drum', 'sweep', 'white_noise', 'file_url'] as const).map((s) => `<option value="${s}"${node.sourceKind === s ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_ac_sr">Sample Rate</label><input class="input-ctrl mono" id="insp_ac_sr" type="number" min="8000" max="192000" value="${node.sampleRate || 22050}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ac_dur">Duration (s)</label><input class="input-ctrl mono" id="insp_ac_dur" type="number" step="0.1" min="0.1" max="30" value="${node.durationSec || 2.0}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ac_freq">Freq Hz Expr</label><input class="input-ctrl mono" id="insp_ac_freq" value="${escapeHtml(node.freqHzExpr || '220')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_ac_url">Media URL (when file_url)</label><input class="input-ctrl mono" id="insp_ac_url" value="${escapeHtml(node.mediaUrl || '')}" /></div>
+    `;
+  } else if (node.kind === 'audio_dsp') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_ad_kind">Audio DSP Processor</label><select class="select-ctrl mono" id="insp_ad_kind">${(['gain', 'lowpass', 'highpass', 'bandpass', 'eq3', 'compressor', 'delay', 'reverb', 'distortion', 'normalize', 'reverse'] as const).map((k) => `<option value="${k}"${node.dspKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ad_p1">Param 1 Expr</label><input class="input-ctrl mono" id="insp_ad_p1" value="${escapeHtml(node.param1Expr || '1600')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ad_p2">Param 2 Expr</label><input class="input-ctrl mono" id="insp_ad_p2" value="${escapeHtml(node.param2Expr || '0.8')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ad_mix">Mix (0-1)</label><input class="input-ctrl mono" id="insp_ad_mix" value="${escapeHtml(node.mixExpr || '1')}" /></div>
+      </div>
+      <label class="checkbox-label"><input type="checkbox" id="insp_ad_byp"${node.bypass ? ' checked' : ''} /> Bypass DSP Stage</label>
+    `;
+  } else if (node.kind === 'audio_editor') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_ae_title">Editor Title</label><input class="input-ctrl" id="insp_ae_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_ae_sr">Sample Rate (Hz)</label><input class="input-ctrl mono" id="insp_ae_sr" type="number" min="8000" max="192000" value="${node.sampleRate || 22050}" /></div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_ae_wf"${node.showWaveform ? ' checked' : ''} /> Waveform</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_ae_sp"${node.showSpectrum ? ' checked' : ''} /> FFT Spectrum</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_ae_mt"${node.showMeters ? ' checked' : ''} /> dB Meters</label>
+      </div>
+    `;
+  } else if (node.kind === 'video_clip') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_vc_src">Video Source</label><select class="select-ctrl mono" id="insp_vc_src">${(['color_bars', 'plasma_wave', 'moving_grid', 'kinetic_bars', 'countdown_slate', 'file_url'] as const).map((s) => `<option value="${s}"${node.sourceKind === s ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_vc_fps">FPS</label><input class="input-ctrl mono" id="insp_vc_fps" type="number" min="1" max="120" value="${node.fps || 24}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_vc_w">Width</label><input class="input-ctrl mono" id="insp_vc_w" type="number" min="64" max="3840" value="${node.widthPx || 320}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_vc_h">Height</label><input class="input-ctrl mono" id="insp_vc_h" type="number" min="64" max="2160" value="${node.heightPx || 180}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_vc_fc">Frames</label><input class="input-ctrl mono" id="insp_vc_fc" type="number" min="1" max="240" value="${node.frameCount || 48}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'video_dsp') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_vd_kind">Video Pixel/Kernel DSP</label><select class="select-ctrl mono" id="insp_vd_kind">${(['brightness_contrast', 'saturation_hue', 'grayscale', 'sepia', 'invert', 'threshold', 'blur', 'sharpen', 'edge_detect', 'chroma_key', 'vignette', 'pixelate', 'flip_h', 'flip_v', 'lut_grade'] as const).map((k) => `<option value="${k}"${node.dspKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_vd_lut">LUT Preset</label><select class="select-ctrl mono" id="insp_vd_lut">${(['cinema', 'warm', 'cool', 'noir'] as const).map((l) => `<option value="${l}"${(node.lutPreset || 'cinema') === l ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_vd_amt">Amount Expr</label><input class="input-ctrl mono" id="insp_vd_amt" value="${escapeHtml(node.amountExpr || '1')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_vd_p2">Param 2 Expr</label><input class="input-ctrl mono" id="insp_vd_p2" value="${escapeHtml(node.param2Expr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_vd_key">Chroma Key</label><input class="input-ctrl mono" id="insp_vd_key" value="${escapeHtml(node.keyHex || '#10eb10')}" /></div>
+      </div>
+      <label class="checkbox-label"><input type="checkbox" id="insp_vd_byp"${node.bypass ? ' checked' : ''} /> Bypass Video DSP</label>
+    `;
+  } else if (node.kind === 'video_editor') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_ve_title">Editor Title</label><input class="input-ctrl" id="insp_ve_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ve_w">Width</label><input class="input-ctrl mono" id="insp_ve_w" type="number" min="64" max="3840" value="${node.widthPx || 360}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ve_h">Height</label><input class="input-ctrl mono" id="insp_ve_h" type="number" min="64" max="2160" value="${node.heightPx || 202}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ve_fps">FPS</label><input class="input-ctrl mono" id="insp_ve_fps" type="number" min="1" max="120" value="${node.fps || 24}" /></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_ve_fs"${node.showFilmstrip ? ' checked' : ''} /> Filmstrip</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_ve_hs"${node.showHistogram ? ' checked' : ''} /> RGB Histogram</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_ve_pt"${node.allowFramePaint ? ' checked' : ''} /> Frame Paint</label>
+      </div>
+    `;
   }
 
   const connectedEdges = state.edges.filter((e) => e.fromNode === node.id || e.toNode === node.id);
@@ -4194,6 +4271,61 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_dco_title', (v) => { node.title = v; });
     wireSimple('insp_dco_body', (v) => { node.body = v; });
     wireSimple('insp_dco_cite', (v) => { node.citeOrCaption = v; });
+  } else if (node.kind === 'audio_clip') {
+    wireSimple('insp_ac_src', (v) => { node.sourceKind = v as typeof node.sourceKind; }, 'change');
+    wireSimple('insp_ac_sr', (v) => { node.sampleRate = Number(v) || 22050; });
+    wireSimple('insp_ac_dur', (v) => { node.durationSec = Number(v) || 2; });
+    wireSimple('insp_ac_freq', (v) => { node.freqHzExpr = v; });
+    wireSimple('insp_ac_url', (v) => { node.mediaUrl = v.trim(); });
+  } else if (node.kind === 'audio_dsp') {
+    wireSimple('insp_ad_kind', (v) => { node.dspKind = v as typeof node.dspKind; }, 'change');
+    wireSimple('insp_ad_p1', (v) => { node.param1Expr = v; });
+    wireSimple('insp_ad_p2', (v) => { node.param2Expr = v; });
+    wireSimple('insp_ad_mix', (v) => { node.mixExpr = v; });
+    document.getElementById('insp_ad_byp')?.addEventListener('change', (e) => {
+      node.bypass = (e.target as HTMLInputElement).checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  } else if (node.kind === 'audio_editor') {
+    wireSimple('insp_ae_title', (v) => { node.title = v; });
+    wireSimple('insp_ae_sr', (v) => { node.sampleRate = Number(v) || 22050; });
+    for (const [id, key] of [['insp_ae_wf', 'showWaveform'], ['insp_ae_sp', 'showSpectrum'], ['insp_ae_mt', 'showMeters']] as const) {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        node[key] = (e.target as HTMLInputElement).checked;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    }
+  } else if (node.kind === 'video_clip') {
+    wireSimple('insp_vc_src', (v) => { node.sourceKind = v as typeof node.sourceKind; }, 'change');
+    wireSimple('insp_vc_fps', (v) => { node.fps = Number(v) || 24; });
+    wireSimple('insp_vc_w', (v) => { node.widthPx = Number(v) || 320; });
+    wireSimple('insp_vc_h', (v) => { node.heightPx = Number(v) || 180; });
+    wireSimple('insp_vc_fc', (v) => { node.frameCount = Math.max(1, Number(v) || 48); node.outFrame = Math.min(node.outFrame, node.frameCount - 1); });
+  } else if (node.kind === 'video_dsp') {
+    wireSimple('insp_vd_kind', (v) => { node.dspKind = v as typeof node.dspKind; }, 'change');
+    wireSimple('insp_vd_lut', (v) => { node.lutPreset = v as typeof node.lutPreset; }, 'change');
+    wireSimple('insp_vd_amt', (v) => { node.amountExpr = v; });
+    wireSimple('insp_vd_p2', (v) => { node.param2Expr = v; });
+    wireSimple('insp_vd_key', (v) => { node.keyHex = v.trim(); });
+    document.getElementById('insp_vd_byp')?.addEventListener('change', (e) => {
+      node.bypass = (e.target as HTMLInputElement).checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  } else if (node.kind === 'video_editor') {
+    wireSimple('insp_ve_title', (v) => { node.title = v; });
+    wireSimple('insp_ve_w', (v) => { node.widthPx = Number(v) || 360; });
+    wireSimple('insp_ve_h', (v) => { node.heightPx = Number(v) || 202; });
+    wireSimple('insp_ve_fps', (v) => { node.fps = Number(v) || 24; });
+    for (const [id, key] of [['insp_ve_fs', 'showFilmstrip'], ['insp_ve_hs', 'showHistogram'], ['insp_ve_pt', 'allowFramePaint']] as const) {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        node[key] = (e.target as HTMLInputElement).checked;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    }
   }
   void ('' as unknown as ResourceTokenKind);
 

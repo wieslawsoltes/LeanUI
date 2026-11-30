@@ -24,7 +24,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitTsDomainAndDi, emitTsGraphicsRuntime, emitTsRichDocRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitTsDomainAndDi, emitTsGraphicsRuntime, emitTsMediaRuntime, emitTsRichDocRuntime } from '@leanui/codegen-common';
 
 function leanTypeToTs(t: LeanType): string {
   if (t === 'Nat' || t === 'Int') return 'number';
@@ -512,6 +512,12 @@ export function generateReactTsx(graph: SpecGraph): string {
     if (node.kind === 'rich_document') {
       return `${pad}<LeanRichDocumentView title={${JSON.stringify(node.title || node.name)}} subtitle={${JSON.stringify(node.subtitle || '')}} author={${JSON.stringify(node.author || '')}} pageSize={${JSON.stringify(node.pageSize || 'fluid')}} docTheme={${JSON.stringify(node.docTheme || 'editorial')}} editable={${Boolean(node.editable)}} env={env as unknown as Record<string, unknown>} />`;
     }
+    if (node.kind === 'audio_editor') {
+      return `${pad}<LeanAudioEditorView title={${JSON.stringify(node.title || node.name)}} widthPx={480} heightPx={240} env={env as unknown as Record<string, unknown>} />`;
+    }
+    if (node.kind === 'video_editor') {
+      return `${pad}<LeanVideoEditorView title={${JSON.stringify(node.title || node.name)}} widthPx={${node.widthPx || 480}} heightPx={${node.heightPx || 280}} env={env as unknown as Record<string, unknown>} />`;
+    }
     if (node.kind === 'stepper') {
       const edge = getIncomingEdge(graph.edges, node.id, 'active');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -757,5 +763,5 @@ ${jsxTree || '      <div />'}
 }
 
 export default ${appName};
-${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}${emitTsRichDocRuntime(graph) ? `\n${emitTsRichDocRuntime(graph)}` : ''}`;
+${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}${emitTsRichDocRuntime(graph) ? `\n${emitTsRichDocRuntime(graph)}` : ''}${emitTsMediaRuntime(graph) ? `\n${emitTsMediaRuntime(graph)}` : ''}`;
 }

@@ -22,7 +22,10 @@ export type PortType =
   | 'DrawCmd'
   | 'Scene3D'
   | 'DocBlock'
-  | 'DocInline';
+  | 'DocInline'
+  | 'AudioSignal'
+  | 'VideoStream'
+  | 'MediaTimeline';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
@@ -59,7 +62,11 @@ export type DesignNodeKind =
   | 'doc_section'
   | 'doc_paragraph'
   | 'doc_table'
-  | 'doc_callout';
+  | 'doc_callout'
+  | 'audio_clip'
+  | 'audio_dsp'
+  | 'video_clip'
+  | 'video_dsp';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -106,7 +113,9 @@ export type ViewNodeKind =
   | 'templated_control'
   | 'canvas_2d'
   | 'viewport_3d'
-  | 'rich_document';
+  | 'rich_document'
+  | 'audio_editor'
+  | 'video_editor';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1307,7 +1316,11 @@ export type DesignNode =
   | DocSectionNode
   | DocParagraphNode
   | DocTableNode
-  | DocCalloutNode;
+  | DocCalloutNode
+  | AudioClipNode
+  | AudioDspNode
+  | VideoClipNode
+  | VideoDspNode;
 
 /* =========================================================================
  * 2D CANVAS, SHAPES, LOW-LEVEL DRAWING CONTEXT & 3D WEBGL GRAPHICS ENGINE
@@ -1646,6 +1659,137 @@ export interface DocCalloutNode extends BaseNode {
   imageSrc?: string;
   accentHex?: string;
 }
+
+/* =========================================================================
+ * FULL VIDEO & AUDIO MEDIA STACK (FRAME-BY-FRAME, AUDIO DAW & LOW-LEVEL DSP)
+ * ========================================================================= */
+
+export type AudioSourceKind =
+  | 'synth_sine'
+  | 'synth_square'
+  | 'synth_saw'
+  | 'synth_triangle'
+  | 'synth_chord'
+  | 'synth_drum'
+  | 'sweep'
+  | 'white_noise'
+  | 'file_url';
+
+export type AudioDspKind =
+  | 'gain'
+  | 'lowpass'
+  | 'highpass'
+  | 'bandpass'
+  | 'eq3'
+  | 'compressor'
+  | 'delay'
+  | 'reverb'
+  | 'distortion'
+  | 'normalize'
+  | 'reverse';
+
+export interface AudioClipNode extends BaseNode {
+  category: 'design';
+  kind: 'audio_clip';
+  sourceKind: AudioSourceKind;
+  sampleRate: number;
+  durationSec: number;
+  freqHzExpr: string;
+  gainDb: number;
+  loop?: boolean;
+  mediaUrl?: string;
+  trimStartSec?: number;
+  trimEndSec?: number;
+}
+
+export interface AudioDspNode extends BaseNode {
+  category: 'design';
+  kind: 'audio_dsp';
+  dspKind: AudioDspKind;
+  param1Expr: string;
+  param2Expr: string;
+  mixExpr: string;
+  bypass?: boolean;
+}
+
+export interface AudioEditorNode extends BaseNode {
+  category: 'view';
+  kind: 'audio_editor';
+  title: string;
+  sampleRate: number;
+  showWaveform: boolean;
+  showSpectrum: boolean;
+  showMeters: boolean;
+  allowImport: boolean;
+  allowExport: boolean;
+  lazyLoad?: boolean;
+  ariaLabel?: string;
+}
+
+export type VideoSourceKind =
+  | 'color_bars'
+  | 'plasma_wave'
+  | 'moving_grid'
+  | 'kinetic_bars'
+  | 'countdown_slate'
+  | 'file_url';
+
+export type VideoDspKind =
+  | 'brightness_contrast'
+  | 'saturation_hue'
+  | 'grayscale'
+  | 'sepia'
+  | 'invert'
+  | 'threshold'
+  | 'blur'
+  | 'sharpen'
+  | 'edge_detect'
+  | 'chroma_key'
+  | 'vignette'
+  | 'pixelate'
+  | 'flip_h'
+  | 'flip_v'
+  | 'lut_grade';
+
+export interface VideoClipNode extends BaseNode {
+  category: 'design';
+  kind: 'video_clip';
+  sourceKind: VideoSourceKind;
+  widthPx: number;
+  heightPx: number;
+  fps: number;
+  frameCount: number;
+  mediaUrl?: string;
+  inFrame: number;
+  outFrame: number;
+}
+
+export interface VideoDspNode extends BaseNode {
+  category: 'design';
+  kind: 'video_dsp';
+  dspKind: VideoDspKind;
+  amountExpr: string;
+  param2Expr: string;
+  keyHex?: string;
+  lutPreset?: 'warm' | 'cool' | 'noir' | 'cinema';
+  bypass?: boolean;
+}
+
+export interface VideoEditorNode extends BaseNode {
+  category: 'view';
+  kind: 'video_editor';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  fps: number;
+  showFilmstrip: boolean;
+  showHistogram: boolean;
+  allowFramePaint: boolean;
+  allowImport: boolean;
+  allowExport: boolean;
+  lazyLoad?: boolean;
+  ariaLabel?: string;
+}
 export type DataNode = DataSourceNode | DataQueryNode;
 
 /* =========================================================================
@@ -1879,7 +2023,9 @@ export type ViewNode =
   | TemplatedControlNode
   | Canvas2DNode
   | Viewport3DNode
-  | RichDocumentNode;
+  | RichDocumentNode
+  | AudioEditorNode
+  | VideoEditorNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -1941,6 +2087,10 @@ export type NodeByKindMap = {
   doc_paragraph: DocParagraphNode;
   doc_table: DocTableNode;
   doc_callout: DocCalloutNode;
+  audio_clip: AudioClipNode;
+  audio_dsp: AudioDspNode;
+  video_clip: VideoClipNode;
+  video_dsp: VideoDspNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
@@ -1993,6 +2143,8 @@ export type NodeByKindMap = {
   canvas_2d: Canvas2DNode;
   viewport_3d: Viewport3DNode;
   rich_document: RichDocumentNode;
+  audio_editor: AudioEditorNode;
+  video_editor: VideoEditorNode;
 };
 
 export interface GraphEdge {
@@ -2043,7 +2195,9 @@ export type PresetKey =
   | 'canvas_2d_studio'
   | 'webgl_3d_studio'
   | 'rich_doc_editor'
-  | 'contract_report_builder';
+  | 'contract_report_builder'
+  | 'audio_dsp_studio'
+  | 'video_frame_dsp_studio';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -2359,7 +2513,8 @@ export type ModuleTemplateCategory =
   | 'Workflows'
   | 'Domain & DI'
   | 'Graphics & 3D'
-  | 'Rich Documents';
+  | 'Rich Documents'
+  | 'Audio & Video Media';
 
 export interface ModuleTemplateMeta {
   id: string;

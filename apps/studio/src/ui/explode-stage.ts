@@ -418,6 +418,18 @@ class ExplodeStageController {
       if (n.kind === 'doc_callout') {
         return { accent: '#14b8a6', subText: `${n.calloutKind} · ${n.title}`, badgeText: 'CALLOUT' };
       }
+      if (n.kind === 'audio_clip') {
+        return { accent: '#34d399', subText: `${n.sourceKind} · ${n.sampleRate}Hz`, badgeText: 'AUDIO' };
+      }
+      if (n.kind === 'audio_dsp') {
+        return { accent: '#059669', subText: `${n.dspKind} (${n.param1Expr})`, badgeText: 'AUDIO DSP' };
+      }
+      if (n.kind === 'video_clip') {
+        return { accent: '#818cf8', subText: `${n.widthPx}×${n.heightPx} · ${n.frameCount}f`, badgeText: 'VIDEO' };
+      }
+      if (n.kind === 'video_dsp') {
+        return { accent: '#4f46e5', subText: `${n.dspKind} (${n.amountExpr})`, badgeText: 'VIDEO DSP' };
+      }
       return { accent: '#14b8a6', subText: n.kind, badgeText: 'DESIGN' };
     });
 
