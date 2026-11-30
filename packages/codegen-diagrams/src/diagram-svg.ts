@@ -385,6 +385,16 @@ function getNodeTypeBadge(node: GraphNode): string {
       return node.dspKind || 'VideoDSP';
     case 'video_editor':
       return 'VideoEd';
+    case 'ribbon':
+      return 'Ribbon';
+    case 'ribbon_tab':
+      return node.contextualGroup ? 'CtxTab' : 'RibTab';
+    case 'ribbon_group':
+      return 'RibGrp';
+    case 'ribbon_button':
+      return 'RibBtn';
+    case 'ribbon_gallery':
+      return 'RibGal';
     default:
       return node.kind.slice(0, 8);
   }

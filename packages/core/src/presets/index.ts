@@ -23,6 +23,8 @@ import { RICH_DOC_EDITOR_PRESET } from './rich-doc-editor.js';
 import { CONTRACT_REPORT_BUILDER_PRESET } from './contract-report-builder.js';
 import { AUDIO_DSP_STUDIO_PRESET } from './audio-dsp-studio.js';
 import { VIDEO_FRAME_DSP_STUDIO_PRESET } from './video-frame-dsp-studio.js';
+import { OFFICE_RIBBON_WORD_PRESET } from './office-ribbon-word.js';
+import { OFFICE_RIBBON_SPREADSHEET_PRESET } from './office-ribbon-spreadsheet.js';
 
 export {
   COUNTER_PRESET,
@@ -47,7 +49,9 @@ export {
   RICH_DOC_EDITOR_PRESET,
   CONTRACT_REPORT_BUILDER_PRESET,
   AUDIO_DSP_STUDIO_PRESET,
-  VIDEO_FRAME_DSP_STUDIO_PRESET
+  VIDEO_FRAME_DSP_STUDIO_PRESET,
+  OFFICE_RIBBON_WORD_PRESET,
+  OFFICE_RIBBON_SPREADSHEET_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -73,7 +77,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   rich_doc_editor: RICH_DOC_EDITOR_PRESET,
   contract_report_builder: CONTRACT_REPORT_BUILDER_PRESET,
   audio_dsp_studio: AUDIO_DSP_STUDIO_PRESET,
-  video_frame_dsp_studio: VIDEO_FRAME_DSP_STUDIO_PRESET
+  video_frame_dsp_studio: VIDEO_FRAME_DSP_STUDIO_PRESET,
+  office_ribbon_word: OFFICE_RIBBON_WORD_PRESET,
+  office_ribbon_spreadsheet: OFFICE_RIBBON_SPREADSHEET_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -99,7 +105,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   RICH_DOC_EDITOR_PRESET,
   CONTRACT_REPORT_BUILDER_PRESET,
   AUDIO_DSP_STUDIO_PRESET,
-  VIDEO_FRAME_DSP_STUDIO_PRESET
+  VIDEO_FRAME_DSP_STUDIO_PRESET,
+  OFFICE_RIBBON_WORD_PRESET,
+  OFFICE_RIBBON_SPREADSHEET_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpRichDocuments } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpRibbon, emitCSharpRichDocuments } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -716,6 +716,9 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       case 'video_editor': {
         return `${indent}Border(VStack(6, Caption(${csStringLiteral(`VideoEditor · ${node.title || node.name}`)}).Foreground("#6366f1"), Caption(${csStringLiteral(`RGBA Frame DSP · Filmstrip=${Boolean(node.showFilmstrip)} · Paint=${Boolean(node.allowFramePaint)}`)})).Padding(14)).CornerRadius(8).Background("#0b1220").WithBorder("#1e293b", 1)`;
       }
+      case 'ribbon': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`OfficeRibbon · ${node.appTitle || node.name}`)}).Foreground(${csStringLiteral(node.accentHex || '#185abd')}), Caption(${csStringLiteral(`Theme=${node.theme} · Layout=${node.layoutMode} · Backstage=${Boolean(node.showFileBackstage)} · QAT=${Boolean(node.showQat)}`)})).Padding(12)).CornerRadius(8).Background("#f3f6fb").WithBorder("#d0d7e2", 1)`;
+      }
       case 'accordion': {
         const inner = children.length
           ? `VStack(8,\n${children.map((ch) => renderViewNode(ch, nextIndent + '    ', depth + 1)).join(',\n')}\n${nextIndent})`
@@ -947,7 +950,7 @@ ${renderedRoots},
         );
     }
 }
-${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}`;
+${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}`;
 }
 
 function buildUnoCsproj(

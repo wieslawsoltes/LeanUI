@@ -24,7 +24,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitTsDomainAndDi, emitTsGraphicsRuntime, emitTsMediaRuntime, emitTsRichDocRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitTsDomainAndDi, emitTsGraphicsRuntime, emitTsMediaRuntime, emitTsRibbonRuntime, emitTsRichDocRuntime } from '@leanui/codegen-common';
 
 function leanTypeToTs(t: LeanType): string {
   if (t === 'Nat' || t === 'Int') return 'number';
@@ -518,6 +518,9 @@ export function generateReactTsx(graph: SpecGraph): string {
     if (node.kind === 'video_editor') {
       return `${pad}<LeanVideoEditorView title={${JSON.stringify(node.title || node.name)}} widthPx={${node.widthPx || 480}} heightPx={${node.heightPx || 280}} env={env as unknown as Record<string, unknown>} />`;
     }
+    if (node.kind === 'ribbon') {
+      return `${pad}<LeanOfficeRibbonView appTitle={${JSON.stringify(node.appTitle || node.name)}} documentTitle={${JSON.stringify(node.documentTitle || '')}} accentHex={${JSON.stringify(node.accentHex || '#185abd')}} theme={${JSON.stringify(node.theme || 'office_light')}} layoutMode={${JSON.stringify(node.layoutMode || 'classic')}} fileLabel={${JSON.stringify(node.fileLabel || 'File')}} showFileBackstage={${Boolean(node.showFileBackstage)}} showQat={${Boolean(node.showQat)}} showSearch={${Boolean(node.showSearch)}} env={env as unknown as Record<string, unknown>} />`;
+    }
     if (node.kind === 'stepper') {
       const edge = getIncomingEdge(graph.edges, node.id, 'active');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -763,5 +766,5 @@ ${jsxTree || '      <div />'}
 }
 
 export default ${appName};
-${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}${emitTsRichDocRuntime(graph) ? `\n${emitTsRichDocRuntime(graph)}` : ''}${emitTsMediaRuntime(graph) ? `\n${emitTsMediaRuntime(graph)}` : ''}`;
+${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}${emitTsRichDocRuntime(graph) ? `\n${emitTsRichDocRuntime(graph)}` : ''}${emitTsMediaRuntime(graph) ? `\n${emitTsMediaRuntime(graph)}` : ''}${emitTsRibbonRuntime(graph) ? `\n${emitTsRibbonRuntime(graph)}` : ''}`;
 }

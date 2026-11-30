@@ -57,6 +57,8 @@
             <option value="contract_report_builder">Dynamic Proposal &amp; Invoice Document Builder</option>
             <option value="audio_dsp_studio">Audio Editor &amp; Multi-Stage Low-Level DSP Studio</option>
             <option value="video_frame_dsp_studio">Frame-by-Frame Video Editor &amp; Pixel/Kernel DSP Studio</option>
+            <option value="office_ribbon_word">Office Word Ribbon &amp; ViewModel Document Suite</option>
+            <option value="office_ribbon_spreadsheet">Office Excel Ribbon &amp; Formula Analytics</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -172,6 +174,12 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="video_editor"><span class="dot" style="background:#6366f1"></span>Video Frame-by-Frame Editor (WebM/PNG)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="video_clip"><span class="dot" style="background:#818cf8"></span>Video Clip / Frame Sequence Source</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="video_dsp"><span class="dot" style="background:#4f46e5"></span>Video Pixel &amp; Kernel DSP (LUT/Sobel/Chroma)</button>
+              <div class="dropdown-heading">Office Ribbon Control (Tabs, Groups, Galleries)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ribbon"><span class="dot" style="background:#185abd"></span>Office Ribbon (File Backstage, QAT, KeyTips)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ribbon_tab"><span class="dot" style="background:#2563eb"></span>Ribbon Tab / Contextual Tab Group</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ribbon_group"><span class="dot" style="background:#7c3aed"></span>Ribbon Group (with Dialog Launcher)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ribbon_button"><span class="dot" style="background:#0284c7"></span>Ribbon Command (Push/Toggle/Split/Combo/Color)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ribbon_gallery"><span class="dot" style="background:#0ea5e9"></span>Ribbon In-Ribbon Styles Gallery</button>
             </div>
           </div>
 
@@ -556,7 +564,7 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (75 Kinds)</span>
+            <span class="section-title">Node Palette (80 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
@@ -741,6 +749,17 @@
               <button type="button" class="palette-btn" data-add-kind="video_editor"><span class="badge-dot" style="background:#6366f1"></span>Video Ed</button>
               <button type="button" class="palette-btn" data-add-kind="video_clip"><span class="badge-dot" style="background:#818cf8"></span>Video Clip</button>
               <button type="button" class="palette-btn" data-add-kind="video_dsp"><span class="badge-dot" style="background:#4f46e5"></span>Video DSP</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">Office Ribbon Control Suite</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="ribbon"><span class="badge-dot" style="background:#185abd"></span>Ribbon</button>
+              <button type="button" class="palette-btn" data-add-kind="ribbon_tab"><span class="badge-dot" style="background:#2563eb"></span>Rib Tab</button>
+              <button type="button" class="palette-btn" data-add-kind="ribbon_group"><span class="badge-dot" style="background:#7c3aed"></span>Rib Group</button>
+              <button type="button" class="palette-btn" data-add-kind="ribbon_button"><span class="badge-dot" style="background:#0284c7"></span>Rib Cmd</button>
+              <button type="button" class="palette-btn" data-add-kind="ribbon_gallery"><span class="badge-dot" style="background:#0ea5e9"></span>Rib Gallery</button>
             </div>
           </div>
         </div>

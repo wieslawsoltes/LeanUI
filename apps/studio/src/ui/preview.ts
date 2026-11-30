@@ -2,6 +2,7 @@ import { highlightHtmlLine, highlightLeanLine, highlightTsxLine } from '@leanui/
 import { mountCanvas2DControl, mountViewport3DControl } from './graphics-renderer.js';
 import { mountRichDocumentControl } from './richtext-renderer.js';
 import { mountAudioEditorControl, mountVideoEditorControl } from './media-renderer.js';
+import { evaluateRibbonActionExpr, mountOfficeRibbonControl } from './ribbon-renderer.js';
 import {
   DATA_PROVIDER_META,
   advanceStateMachine,
@@ -864,6 +865,12 @@ function renderTemplateSceneNode(
       const el = document.createElement('div');
       el.className = 'gen-video-ed';
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#6366f1">Video Frame Editor · ${node.widthPx}×${node.heightPx} @ ${node.fps}fps</div>`;
+      return wrapSelectable(el);
+    }
+    case 'ribbon': {
+      const el = document.createElement('div');
+      el.className = 'gen-ribbon-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#185abd">Office Ribbon · ${escapeHtml(ctx.interp(node.appTitle || node.name))} (${node.layoutMode})</div>`;
       return wrapSelectable(el);
     }
   }
@@ -2517,6 +2524,14 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
+    if (node.kind === 'ribbon') {
+      const box = document.createElement('div');
+      box.className = 'gen-ribbon-wrap';
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      return box;
+    }
+
     if (node.kind === 'tree_view') {
       const box = document.createElement('div');
       box.className = 'gen-tree-view';
@@ -3939,6 +3954,32 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
             state.runtimeState = applyActionToState(graph, act, state.runtimeState);
             updatePreviewBindings(state, callbacks);
           }
+        }
+      }
+    });
+  });
+
+  getNodesByKind(graph.nodes, 'ribbon').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountOfficeRibbonControl(box, node, graph, env, {
+      onExecuteActionName: (actionName) => {
+        const act = graph.nodes.find((n) => n.kind === 'action' && n.name === actionName);
+        if (act && act.kind === 'action') {
+          state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+          updatePreviewBindings(state, callbacks);
+        }
+      },
+      onExecuteActionExpr: (actionExpr, value) => {
+        state.runtimeState = evaluateRibbonActionExpr(actionExpr, state.runtimeState, value);
+        updatePreviewBindings(state, callbacks);
+      },
+      onTabChange: (tabId) => {
+        const tabEdge = getIncomingEdge(graph.edges, node.id, 'activeTab');
+        const tabSrc = tabEdge ? getNodeById(graph.nodes, tabEdge.fromNode) : null;
+        if (tabSrc && tabSrc.kind === 'state') {
+          state.runtimeState = { ...state.runtimeState, [tabSrc.name]: tabId };
+          updatePreviewBindings(state, callbacks);
         }
       }
     });

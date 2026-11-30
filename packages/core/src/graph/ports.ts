@@ -610,6 +610,9 @@ export function getNodePorts(node: GraphNode): NodePorts {
               'AudioSignal',
               'VideoStream',
               'MediaTimeline',
+              'RibbonTab',
+              'RibbonGroup',
+              'RibbonItem',
               'AnyValue'
             ],
             color: '#94a3b8'
@@ -1294,6 +1297,98 @@ export function getNodePorts(node: GraphNode): NodePorts {
         outputs: [
           { id: 'onFrame', label: 'onFrame', portType: 'Event', color: '#f59e0b' },
           { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' }
+        ]
+      };
+    case 'ribbon':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'tabs', label: 'tabs : RibbonTab', portType: 'RibbonTab', accepts: ['RibbonTab'], color: '#2563eb' },
+          { id: 'qat', label: 'qat : RibbonItem', portType: 'RibbonItem', accepts: ['RibbonItem'], color: '#0284c7' },
+          { id: 'activeTab', label: 'activeTab : String', portType: 'String', accepts: ['String'], color: '#14b8a6' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          { id: 'template', label: 'template : Template', portType: 'Template', accepts: ['Template'], color: '#ec4899' },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onTabChange', label: 'onTabChange', portType: 'Event', color: '#f59e0b' },
+          { id: 'onCommand', label: 'onCommand', portType: 'Event', color: '#10b981' },
+          { id: 'onBackstageAction', label: 'onBackstage', portType: 'Event', color: '#8b5cf6' }
+        ]
+      };
+    case 'ribbon_tab':
+      return {
+        inputs: [
+          { id: 'groups', label: 'groups : RibbonGroup', portType: 'RibbonGroup', accepts: ['RibbonGroup'], color: '#7c3aed' },
+          { id: 'visible', label: 'visible : Bool', portType: 'Bool', accepts: ['Bool'], color: '#f97316' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [{ id: 'out', label: `${node.label || 'Tab'} : RibbonTab`, portType: 'RibbonTab', color: '#2563eb' }]
+      };
+    case 'ribbon_group':
+      return {
+        inputs: [
+          { id: 'items', label: 'items : RibbonItem', portType: 'RibbonItem', accepts: ['RibbonItem'], color: '#0284c7' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.label || 'Group'} : RibbonGroup`, portType: 'RibbonGroup', color: '#7c3aed' },
+          { id: 'onDialogLaunch', label: 'onDialog', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+    case 'ribbon_button':
+      return {
+        inputs: [
+          { id: 'checked', label: 'checked : Bool', portType: 'Bool', accepts: ['Bool'], color: '#f97316' },
+          { id: 'disabled', label: 'disabled : Bool', portType: 'Bool', accepts: ['Bool'], color: '#ef4444' },
+          {
+            id: 'value',
+            label: 'value : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          { id: 'template', label: 'template : Template', portType: 'Template', accepts: ['Template'], color: '#ec4899' }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.buttonKind} : RibbonItem`, portType: 'RibbonItem', color: '#0284c7' },
+          { id: 'onClick', label: 'onClick', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+    case 'ribbon_gallery':
+      return {
+        inputs: [
+          { id: 'selected', label: 'selected : String', portType: 'String', accepts: ['String'], color: '#14b8a6' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          },
+          { id: 'template', label: 'template : Template', portType: 'Template', accepts: ['Template'], color: '#ec4899' }
+        ],
+        outputs: [
+          { id: 'out', label: `Gallery : RibbonItem`, portType: 'RibbonItem', color: '#0284c7' },
+          { id: 'onSelect', label: 'onSelect', portType: 'Event', color: '#f59e0b' }
         ]
       };
   }

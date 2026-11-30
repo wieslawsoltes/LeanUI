@@ -61,6 +61,7 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 | **[Tutorial · 2D Canvas, DrawingContext & 3D WebGL](./guide-canvas-drawing-and-3d.md)** | Build interactive 2D drawing canvases, reactive vector shapes, low-level `DrawingContext` pipelines, and hardware-accelerated WebGL 3D model scenes with `.obj` import & 5-target CodeGen. |
 | **[Tutorial · Rich Text Documents & WYSIWYG Export](./guide-rich-text-documents.md)** | Compose complex documents from common primitives (`Section`, `Paragraph`, `Table`, `Callout`), edit in an accessible WYSIWYG toolbar, and export to HTML5, Markdown, Word, JSON & PDF. |
 | **[Tutorial · Audio & Video Media DSP Stack](./guide-media-audio-video-dsp.md)** | Build low-level PCM Audio DSP pipelines (RBJ Biquad, EQ3, Compressor, Reverb, FFT, WAV) and Frame-by-Frame RGBA Video editors (Sobel, Chroma Key, LUTs, Pixel Paint, PNG/WebM export). |
+| **[Tutorial · Office-Compatible Ribbon Control](./guide-office-ribbon-control.md)** | Build Microsoft Word & Excel-compatible node-based Ribbons with File Backstage, QAT, Contextual Tabs, Split Buttons, Styles Galleries, KeyTips, ControlTemplates & 5-target CodeGen. |
 | **[10,000+ Scale & Scratchpad Architecture](./13-large-scale-architecture-and-scratchpad.md)** | Deep architectural reference for `SolutionGraphIndex`, `SpatialGridIndex`, 10k verification deduplication, and Scratchpad internals. |
 | **[Tutorial 1 · Server Load Monitor (Granular)](./guide-build-first-app.md)** | 11 progressive full-app, panel & graph snapshots from blank workspace to proved, debugged, 3D-exploded, exported app. |
 | **[Tutorial 2 · Styled Task Tracker (Granular)](./guide-build-task-app.md)** | 7 progressive snapshots covering `Collection`, `ListView`/Table, WCAG AAA `StyleToken` Inspector, full-app Live Testing, and `3D Orbit` time-travel. |
@@ -80,10 +81,11 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 ### 4. Reference & Architecture (Lookup & Scale)
 | Reference | Contents |
 | :--- | :--- |
-| **[Node Catalog Reference (All 75 Node Kinds)](./02-graph-editor-and-nodes.md)** | Complete port-by-port reference for every node kind, Visual Logic Editor (`ƒ`), smart wiring, and 5 auto-layouts. |
+| **[Node Catalog Reference (All 80 Node Kinds)](./02-graph-editor-and-nodes.md)** | Complete port-by-port reference for every node kind, Visual Logic Editor (`ƒ`), smart wiring, and 5 auto-layouts. |
 | **[Domain, ORM, DI/IoC & Mocking Reference](./14-di-domain-orm-reference.md)** | Schemas, typed ports (`DomainModel`/`ServiceContract`/`Service`), `DI001`–`DI004`/`DOM`/`ORM`/`MOCK` rules, lifetime matrix & templates. |
 | **[2D Canvas, DrawingContext & 3D WebGL Reference](./15-graphics-2d-3d-reference.md)** | All 6 graphics node kinds, `DrawShape`/`DrawCmd`/`Scene3D` ports, Wavefront `.obj` parser, `GFX001`–`GFX003` verifier rules & 5-target CodeGen. |
 | **[Rich Text Documents & Export Reference](./16-rich-text-documents-reference.md)** | Common inline/block AST primitives, 5 document nodes, `DocBlock`/`DocInline` ports, `DOC001`–`DOC003` verifier rules, 5-format exporter & 5-target CodeGen. |
 | **[Audio & Video Media DSP Reference](./17-media-audio-video-dsp-reference.md)** | 6 Media nodes, `AudioSignal`/`VideoStream`/`MediaTimeline` ports, PCM & RGBA DSP kernels, RIFF/WAV codec, `MED001`–`MED003` rules & 5-target CodeGen. |
+| **[Office Ribbon Control Reference](./18-office-ribbon-control-reference.md)** | 5 Office Ribbon nodes, `RibbonTab`/`RibbonGroup`/`RibbonItem` ports, Backstage, QAT, Contextual Tabs, Galleries, `RIB001`–`RIB003` rules & 5-target CodeGen. |
 | **[CodeGen, CLI, 54-Tool MCP & ACP v2 Reference](./07-codegen-cli-and-mcp.md)** | Multi-target emitters, `@leanui/cli` flags, all 54 MCP tools, 7 resources, 6 prompts, and external IDE configs. |
 | **[Architecture & Large-Scale Guidelines](./09-architecture-and-agent-guidelines.md)** | Canonical multi-project Solution layering, ViewModel/View hygiene, Lean 4 proof practices, and team/agent workflows. |

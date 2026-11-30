@@ -26,7 +26,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsRichDocRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime } from '@leanui/codegen-common';
 
 function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
@@ -464,6 +464,9 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       const h = Math.max(100, Math.round(node.heightPx || 180));
       return `${pad}<section data-lean-videoed="${escapeHtml(node.name)}" data-frame="0" style="border:1px solid #1e293b;border-radius:10px;padding:12px;background:#0b1220;color:#e2e8f0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><strong>${escapeHtml(node.title || node.name)}</strong><span data-frame-label style="font-size:12px;color:#94a3b8">Frame 1</span><span><button type="button" onclick="const s=this.closest('[data-lean-videoed]');s.dataset.frame=String(Math.max(0,(Number(s.dataset.frame||0)-1)));render()">-1f</button> <button type="button" onclick="const s=this.closest('[data-lean-videoed]');s.dataset.frame=String((Number(s.dataset.frame||0)+1));render()">+1f</button></span></div><canvas width="${w}" height="${h}" style="width:100%;max-width:${w}px;border-radius:6px;image-rendering:pixelated"></canvas></section>`;
     }
+    if (node.kind === 'ribbon') {
+      return `${pad}<section data-lean-ribbon="${escapeHtml(node.name)}" data-accent="${escapeHtml(node.accentHex || '#185abd')}" data-file-label="${escapeHtml(node.fileLabel || 'File')}" data-active-tab="${escapeHtml(node.activeTabId || 'home')}" style="border:1px solid #d0d7e2;border-radius:8px;overflow:hidden;container-type:inline-size"></section>`;
+    }
     if (node.kind === 'stepper') {
       const stepsHtml = (node.steps || []).map((s, i) => `<span class="badge">${i + 1}. ${escapeHtml(s)}</span>`).join(' ');
       return `${pad}<div class="layout-row">${stepsHtml}</div>`;
@@ -817,6 +820,7 @@ ${actionCases || '      default: break;'}
       if (typeof __renderAllGraphics === 'function') __renderAllGraphics(env);
       if (typeof __renderAllRichDocs === 'function') __renderAllRichDocs(env);
       if (typeof __renderAllMediaEditors === 'function') __renderAllMediaEditors(env);
+      if (typeof __renderAllRibbons === 'function') __renderAllRibbons(env);
 
       document.querySelectorAll('[data-bind-text]').forEach(el => {
         const key = el.getAttribute('data-bind-text');
@@ -1106,7 +1110,7 @@ ${actionCases || '      default: break;'}
 
     render();
     DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
-${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}  </script>
+${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}  </script>
 </body>
 </html>
 `;

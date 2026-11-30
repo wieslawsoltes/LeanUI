@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
+import { emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanRibbonSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1143,6 +1143,9 @@ function emitModuleBody(
     if (node.kind === 'video_editor') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`VideoEditor(${node.name}, ${node.title || node.name})`)})`;
     }
+    if (node.kind === 'ribbon') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`OfficeRibbon(${node.name}, ${node.appTitle}, ${node.layoutMode})`)})`;
+    }
     if (node.kind === 'stepper') {
       const edge = getIncomingEdge(graph.edges, node.id, 'active');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -1885,6 +1888,9 @@ function emitModuleBody(
       if (node.kind === 'video_editor') {
         return `${pad}.text "section" ${JSON.stringify(`VideoEditor(${node.name})`)} "" "" none`;
       }
+      if (node.kind === 'ribbon') {
+        return `${pad}.text "section" ${JSON.stringify(`OfficeRibbon(${node.name})`)} "" "" none`;
+      }
       if (node.kind === 'stepper') {
         const edge = getIncomingEdge(graph.edges, node.id, 'active');
         const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -2084,6 +2090,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const mediaLines = emitLeanMediaSpecs(graph);
   if (mediaLines.length) {
     lines.push(...mediaLines);
+  }
+  const ribbonLines = emitLeanRibbonSpecs(graph);
+  if (ribbonLines.length) {
+    lines.push(...ribbonLines);
   }
 
   if (importLeanUI) {

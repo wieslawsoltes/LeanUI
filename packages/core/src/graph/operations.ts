@@ -1380,6 +1380,102 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'ribbon':
+      return {
+        id,
+        category: 'view',
+        kind: 'ribbon',
+        name: `OfficeRibbon${count}`,
+        appTitle: 'LeanUI Office',
+        documentTitle: 'Document1.docx',
+        accentHex: '#185abd',
+        theme: 'office_light',
+        layoutMode: 'classic',
+        collapsible: true,
+        collapsed: false,
+        showQat: true,
+        qatPosition: 'above',
+        showSearch: true,
+        searchPlaceholder: 'Tell me what you want to do…',
+        showFileBackstage: true,
+        fileLabel: 'File',
+        backstageItems: [
+          { id: 'new', label: 'New', icon: '📄', description: 'Create a blank or templated document' },
+          { id: 'open', label: 'Open', icon: '📂', description: 'Open a saved workspace' },
+          { id: 'save', label: 'Save', icon: '💾', description: 'Save current document state' },
+          { id: 'export', label: 'Export', icon: '📤', description: 'Export to HTML, PDF, or Markdown' },
+          { id: 'print', label: 'Print', icon: '🖨', description: 'Preview and print document' }
+        ],
+        showKeyTips: false,
+        activeTabId: 'home',
+        ariaLabel: `Office Ribbon ${count}`,
+        x,
+        y
+      };
+    case 'ribbon_tab':
+      return {
+        id,
+        category: 'design',
+        kind: 'ribbon_tab',
+        name: `RibbonTab${count}`,
+        tabId: `tab_${count}`,
+        label: count === 1 ? 'Home' : `Tab ${count}`,
+        keyTip: count === 1 ? 'H' : `T${count}`,
+        order: count,
+        x,
+        y
+      };
+    case 'ribbon_group':
+      return {
+        id,
+        category: 'design',
+        kind: 'ribbon_group',
+        name: `RibbonGroup${count}`,
+        groupId: `grp_${count}`,
+        label: count === 1 ? 'Clipboard' : `Group ${count}`,
+        showDialogLauncher: true,
+        collapsePriority: count,
+        x,
+        y
+      };
+    case 'ribbon_button':
+      return {
+        id,
+        category: 'design',
+        kind: 'ribbon_button',
+        name: `RibbonBtn${count}`,
+        commandId: `cmd_${count}`,
+        label: count === 1 ? 'Paste' : `Command ${count}`,
+        icon: count === 1 ? '📋' : '⚡',
+        buttonKind: 'push',
+        size: 'large',
+        keyTip: count === 1 ? 'V' : `C${count}`,
+        shortcut: count === 1 ? 'Ctrl+V' : undefined,
+        screenTipTitle: count === 1 ? 'Paste' : `Command ${count}`,
+        screenTipBody: 'Execute bound ViewModel command.',
+        pinToQat: false,
+        x,
+        y
+      };
+    case 'ribbon_gallery':
+      return {
+        id,
+        category: 'design',
+        kind: 'ribbon_gallery',
+        name: `RibbonGallery${count}`,
+        galleryId: `gal_${count}`,
+        title: 'Styles',
+        columns: 3,
+        itemWidthPx: 82,
+        allowExpandPopover: true,
+        items: [
+          { id: 'Normal', label: 'Normal', category: 'Text', previewText: 'AaBbCc', previewBgHex: '#ffffff', previewFgHex: '#0f172a', previewFontWeight: 'normal', previewFontSizePx: 13 },
+          { id: 'Heading 1', label: 'Heading 1', category: 'Headings', previewText: 'AaBbCc', previewBgHex: '#eff6ff', previewFgHex: '#185abd', previewFontWeight: '700', previewFontSizePx: 15 },
+          { id: 'Quote', label: 'Quote', category: 'Editorial', previewText: 'AaBbCc', previewBgHex: '#f8fafc', previewFgHex: '#475569', previewFontWeight: '600', previewFontSizePx: 12 }
+        ],
+        x,
+        y
+      };
   }
 }
 

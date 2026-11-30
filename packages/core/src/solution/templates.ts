@@ -913,6 +913,111 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
         ]
       };
     }
+  },
+  {
+    id: 'ribbon_office_shell',
+    name: 'Office Word Ribbon Shell',
+    kind: 'screen',
+    category: 'Office Ribbon',
+    defaultFolder: 'Views/Ribbon',
+    defaultName: 'WordRibbonWorkbench',
+    description: 'Complete Microsoft Word-compatible Ribbon with File Backstage, QAT, Contextual Picture Tab, Styles Gallery, ControlTemplate chrome & ViewModel bindings.',
+    tags: ['ribbon', 'office', 'word', 'toolbar', 'backstage'],
+    createGraph: (name) => {
+      const g = clonePreset('office_ribbon_word');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'ribbon_contextual_tab',
+    name: 'Office Excel Ribbon & Formula Analytics',
+    kind: 'screen',
+    category: 'Office Ribbon',
+    defaultFolder: 'Views/Ribbon',
+    defaultName: 'ExcelRibbonWorkbench',
+    description: 'Excel-style green Office Ribbon with AutoSum split button, Number Format combobox, Conditional Styles Gallery & Contextual Chart Design tab.',
+    tags: ['ribbon', 'office', 'excel', 'contextual', 'gallery'],
+    createGraph: (name) => {
+      const g = clonePreset('office_ribbon_spreadsheet');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'ribbon_style_gallery',
+    name: 'Templated Ribbon Style Gallery',
+    kind: 'control_template',
+    category: 'Office Ribbon',
+    defaultFolder: 'Templates/Ribbon',
+    defaultName: 'RibbonStyleGalleryKit',
+    description: 'Standalone templated Ribbon shell combining a RibbonTab, Styles RibbonGallery, Toggle buttons, and ControlTemplate chrome.',
+    tags: ['ribbon', 'gallery', 'template', 'styles'],
+    createGraph: (name) => {
+      const rootId = uid('v');
+      const ribId = uid('rb');
+      const tabId = uid('rt');
+      const grpId = uid('rg');
+      const galId = uid('rgal');
+      const stId = uid('st');
+      return {
+        title: name,
+        nodes: [
+          { id: stId, category: 'viewmodel', kind: 'state', name: 'selectedStyle', leanType: 'String', initValue: 'Heading 1', x: 40, y: 80 },
+          {
+            id: galId,
+            category: 'design',
+            kind: 'ribbon_gallery',
+            name: `${name}Gallery`,
+            galleryId: 'gallery_styles',
+            title: 'Styles',
+            columns: 3,
+            itemWidthPx: 82,
+            selectedExpr: 'selectedStyle',
+            allowExpandPopover: true,
+            items: [
+              { id: 'Normal', label: 'Normal', category: 'Body', previewText: 'AaBbCc', previewBgHex: '#ffffff', previewFgHex: '#0f172a', previewFontWeight: 'normal', previewFontSizePx: 12, actionExpr: 'selectedStyle = "Normal"' },
+              { id: 'Heading 1', label: 'Heading 1', category: 'Headings', previewText: 'AaBbCc', previewBgHex: '#eff6ff', previewFgHex: '#185abd', previewFontWeight: '700', previewFontSizePx: 14, actionExpr: 'selectedStyle = "Heading 1"' },
+              { id: 'Emphasis', label: 'Emphasis', category: 'Accent', previewText: 'AaBbCc', previewBgHex: '#eef2ff', previewFgHex: '#4338ca', previewFontWeight: '600', previewFontSizePx: 13, actionExpr: 'selectedStyle = "Emphasis"' }
+            ],
+            x: 280,
+            y: 80
+          },
+          { id: grpId, category: 'design', kind: 'ribbon_group', name: `${name}Group`, groupId: 'styles', label: 'Styles', showDialogLauncher: true, collapsePriority: 1, x: 540, y: 80 },
+          { id: tabId, category: 'design', kind: 'ribbon_tab', name: `${name}HomeTab`, tabId: 'home', label: 'Home', keyTip: 'H', order: 1, x: 780, y: 80 },
+          { id: rootId, category: 'view', kind: 'container', name: `${name}Root`, tag: 'section', layout: 'col', styleVariant: 'card', x: 1020, y: 40 },
+          {
+            id: ribId,
+            category: 'view',
+            kind: 'ribbon',
+            name: `${name}Ribbon`,
+            appTitle: name,
+            documentTitle: `${name}.docx`,
+            accentHex: '#185abd',
+            theme: 'office_light',
+            layoutMode: 'classic',
+            collapsible: true,
+            collapsed: false,
+            showQat: true,
+            qatPosition: 'above',
+            showSearch: true,
+            showFileBackstage: true,
+            fileLabel: 'File',
+            backstageItems: [{ id: 'save', label: 'Save', icon: '💾', description: 'Save style template' }],
+            showKeyTips: false,
+            activeTabId: 'home',
+            x: 1020,
+            y: 180
+          }
+        ],
+        edges: [
+          { id: uid('e'), fromNode: galId, fromPort: 'out', toNode: grpId, toPort: 'items' },
+          { id: uid('e'), fromNode: grpId, fromPort: 'out', toNode: tabId, toPort: 'groups' },
+          { id: uid('e'), fromNode: tabId, fromPort: 'out', toNode: ribId, toPort: 'tabs' },
+          { id: uid('e'), fromNode: rootId, fromPort: 'children', toNode: ribId, toPort: 'parent' }
+        ]
+      };
+    }
   }
 ];
 
@@ -1183,6 +1288,28 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       createModuleFromTemplate(solution, proj.id, 'media_audio_dsp', `${proj.namespace}Audio`, 'Media/Audio');
       createModuleFromTemplate(solution, proj.id, 'media_video_frame_editor', `${proj.namespace}Video`, 'Media/Video');
       createModuleFromTemplate(solution, proj.id, 'media_av_pipeline', `${proj.namespace}Sobel`, 'Media/Pipelines');
+      return proj;
+    }
+  },
+  {
+    id: 'ribbon_office_chrome',
+    name: 'Office Ribbon & Templated Command Suite',
+    defaultNamespace: 'OfficeRibbon',
+    color: '#185abd',
+    description: 'Node-based Microsoft Office Ribbon shells (Word & Excel), Contextual Tab Groups, In-Ribbon Style Galleries & ControlTemplate Chrome.',
+    folders: ['Views/Ribbon', 'Templates/Ribbon'],
+    modulesSummary: ['WordRibbonWorkbench (Word)', 'ExcelRibbonWorkbench (Excel)', 'RibbonStyleGalleryKit (Template)'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#185abd',
+        description: 'Composable Office Ribbon UI Chrome, Contextual Tabs & Style Galleries',
+        folders: ['Views/Ribbon', 'Templates/Ribbon'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'ribbon_office_shell', `${proj.namespace}Word`, 'Views/Ribbon');
+      createModuleFromTemplate(solution, proj.id, 'ribbon_contextual_tab', `${proj.namespace}Excel`, 'Views/Ribbon');
+      createModuleFromTemplate(solution, proj.id, 'ribbon_style_gallery', `${proj.namespace}Styles`, 'Templates/Ribbon');
       return proj;
     }
   }
@@ -2458,6 +2585,104 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.scratchpads = [
         createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', grade.id, 'Broadcast Audio DAW + Frame Video Board'),
         createScratchpadBoardFromTemplate(sln, 'boundary_stress', daw.id, 'Audio Filter Cutoff Boundary Stress')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'office_ribbon_starter',
+    name: 'Office Ribbon Starter (Word + Excel)',
+    category: 'Starter',
+    badge: '2 Projects · Word & Excel Ribbons · KeyTips + Backstage',
+    description: 'Starter solution uniting Microsoft Word and Excel-compatible node-based Ribbons, File Backstage, QAT, Contextual Tabs, and ControlTemplate chrome.',
+    projectsSummary: [
+      'Office.Word (WordRibbonWorkbench)',
+      'Office.Excel (ExcelRibbonWorkbench, RibbonStyleGalleryKit)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Office Ribbon Starter (Word + Excel)');
+      const wordProj = addProjectShell(sln, 'Office.Word', {
+        namespace: 'Office.Word',
+        color: '#185abd',
+        description: 'Word-style Ribbon, Backstage View & Document ViewModel',
+        folders: ['Ribbon']
+      });
+      const excelProj = addProjectShell(sln, 'Office.Excel', {
+        namespace: 'Office.Excel',
+        color: '#107c41',
+        description: 'Excel-style Ribbon, AutoSum Split Menu & Style Galleries',
+        folders: ['Ribbon', 'Templates'],
+        references: [wordProj.id]
+      });
+      const wordMod = createModuleFromTemplate(sln, wordProj.id, 'ribbon_office_shell', 'WordRibbonWorkbench', 'Ribbon')!;
+      const excelMod = createModuleFromTemplate(sln, excelProj.id, 'ribbon_contextual_tab', 'ExcelRibbonWorkbench', 'Ribbon')!;
+      const galMod = createModuleFromTemplate(sln, excelProj.id, 'ribbon_style_gallery', 'RibbonStyleGalleryKit', 'Templates')!;
+
+      addWorkflowLink(sln, { fromModuleId: wordMod.id, fromPort: 'output', toModuleId: excelMod.id, toPort: 'input', kind: 'navigate', label: 'Switch to Excel Ribbon →', transition: 'slide' });
+      addWorkflowLink(sln, { fromModuleId: galMod.id, fromPort: 'output', toModuleId: wordMod.id, toPort: 'input', kind: 'dependency', label: 'Shared Ribbon Styles' });
+
+      sln.activeModuleId = wordMod.id;
+      sln.entryModuleId = wordMod.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', wordMod.id, 'Word + Excel Office Ribbon Side-by-Side')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'enterprise_office_ribbon_suite',
+    name: 'Enterprise Office 365 Ribbon & Document Suite',
+    category: 'Showcase',
+    badge: '3 Projects · 6 Modules · Templated Ribbons + Rich Docs + Shared VMs',
+    description:
+      'Complete Office 365-class multi-project workspace uniting Shared Command ViewModels, Verified Ribbon ControlTemplates, Word & Excel Ribbons, Rich Text Document Editing, Flow Navigation, and Scratchpad QA Boards.',
+    projectsSummary: [
+      'Office.ViewModels (CommandSessionVM)',
+      'Office.Templates (RibbonStyleGalleryKit, OfficeDesignKit)',
+      'Office.Apps (WordRibbonApp, ExcelRibbonApp, RichDocWorkspace)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Enterprise Office 365 Ribbon & Document Suite');
+      const vmProj = addProjectShell(sln, 'Office.ViewModels', {
+        namespace: 'Office.VM',
+        color: '#8b5cf6',
+        description: 'Shared ribbon session, formatting & zoom ViewModels',
+        folders: ['ViewModels']
+      });
+      const tplProj = addProjectShell(sln, 'Office.Templates', {
+        namespace: 'Office.Templates',
+        color: '#ec4899',
+        description: 'Shared ControlTemplates and Ribbon Style Galleries',
+        folders: ['Ribbon', 'Controls'],
+        references: [vmProj.id]
+      });
+      const appProj = addProjectShell(sln, 'Office.Apps', {
+        namespace: 'Office.Apps',
+        color: '#185abd',
+        description: 'Word & Excel Office Ribbon applications and Rich Document workspace',
+        folders: ['Word', 'Excel', 'Docs'],
+        references: [vmProj.id, tplProj.id]
+      });
+
+      const vm = createModuleFromTemplate(sln, vmProj.id, 'viewmodel_store', 'CommandSessionVM', 'ViewModels')!;
+      const gal = createModuleFromTemplate(sln, tplProj.id, 'ribbon_style_gallery', 'RibbonStyleGalleryKit', 'Ribbon')!;
+      const kit = createModuleFromTemplate(sln, tplProj.id, 'control_template_kit', 'OfficeDesignKit', 'Controls')!;
+      const word = createModuleFromTemplate(sln, appProj.id, 'ribbon_office_shell', 'WordRibbonApp', 'Word')!;
+      const excel = createModuleFromTemplate(sln, appProj.id, 'ribbon_contextual_tab', 'ExcelRibbonApp', 'Excel')!;
+      const doc = createModuleFromTemplate(sln, appProj.id, 'rich_doc_page', 'RichDocWorkspace', 'Docs')!;
+
+      addWorkflowLink(sln, { fromModuleId: vm.id, fromPort: 'output', toModuleId: word.id, toPort: 'input', kind: 'state_sync', label: 'Sync Word VM' });
+      addWorkflowLink(sln, { fromModuleId: vm.id, fromPort: 'output', toModuleId: excel.id, toPort: 'input', kind: 'state_sync', label: 'Sync Excel VM' });
+      addWorkflowLink(sln, { fromModuleId: gal.id, fromPort: 'output', toModuleId: word.id, toPort: 'input', kind: 'dependency', label: 'Styles Gallery → Word' });
+      addWorkflowLink(sln, { fromModuleId: kit.id, fromPort: 'output', toModuleId: word.id, toPort: 'input', kind: 'dependency', label: 'ControlTemplate Chrome' });
+      addWorkflowLink(sln, { fromModuleId: word.id, fromPort: 'output', toModuleId: doc.id, toPort: 'input', kind: 'navigate', label: 'Open Rich Document →', transition: 'slide' });
+      addWorkflowLink(sln, { fromModuleId: word.id, fromPort: 'output', toModuleId: excel.id, toPort: 'input', kind: 'navigate', label: 'Open Excel Ribbon →', transition: 'fade' });
+
+      sln.activeModuleId = word.id;
+      sln.entryModuleId = word.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', word.id, 'Office 365 Word + Excel Ribbon QA Board'),
+        createScratchpadBoardFromTemplate(sln, 'responsive_trio', word.id, 'Ribbon Container-Query Responsive Trio')
       ];
       return sln;
     }

@@ -2262,6 +2262,159 @@ export function verifyGraph(
     }
   }
 
+  // 6g. Office-Compatible Composable Ribbon Verification (RIB001-RIB003)
+  const ribbons = getNodesByKind(graph.nodes, 'ribbon');
+  const ribbonTabs = getNodesByKind(graph.nodes, 'ribbon_tab');
+  const ribbonGroups = getNodesByKind(graph.nodes, 'ribbon_group');
+  const ribbonButtons = getNodesByKind(graph.nodes, 'ribbon_button');
+  const ribbonGalleries = getNodesByKind(graph.nodes, 'ribbon_gallery');
+
+  const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+  ribbons.forEach((rb) => {
+    if (!HEX_COLOR_RE.test(rb.accentHex || '')) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'RIB001',
+        nodeId: rb.id,
+        message: `Ribbon '${rb.name}' accentHex '${rb.accentHex}' must be a valid hex color (#RRGGBB)`
+      });
+      invalidNodeIds.add(rb.id);
+    }
+    const wiredTabs = graph.edges
+      .filter((e) => e.toNode === rb.id && e.toPort === 'tabs')
+      .map((e) => getNodeById(graph.nodes, e.fromNode))
+      .filter((n): n is NonNullable<typeof n> => Boolean(n && n.kind === 'ribbon_tab'));
+    if (wiredTabs.length === 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'RIB001',
+        nodeId: rb.id,
+        message: `Ribbon '${rb.name}' must connect at least one RibbonTab to its 'tabs' input port`
+      });
+      invalidNodeIds.add(rb.id);
+    }
+    const tabIds = new Set<string>();
+    const tabKeyTips = new Set<string>();
+    for (const t of wiredTabs) {
+      if (t.kind !== 'ribbon_tab') continue;
+      const tid = (t.tabId || '').trim();
+      if (!tid || tabIds.has(tid)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'RIB001',
+          nodeId: t.id,
+          message: `RibbonTab '${t.name}' has missing or duplicate tabId '${tid}' in Ribbon '${rb.name}'`
+        });
+        invalidNodeIds.add(t.id);
+      } else {
+        tabIds.add(tid);
+      }
+      const kt = (t.keyTip || '').trim().toUpperCase();
+      if (kt) {
+        if (tabKeyTips.has(kt)) {
+          diagnostics.push({
+            severity: 'warning',
+            code: 'RIB002',
+            nodeId: t.id,
+            message: `Duplicate KeyTip '${kt}' on RibbonTab '${t.name}' in Ribbon '${rb.name}'`
+          });
+        } else {
+          tabKeyTips.add(kt);
+        }
+      }
+    }
+  });
+
+  ribbonTabs.forEach((rt) => {
+    if (!rt.label || !rt.label.trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'RIB002',
+        nodeId: rt.id,
+        message: `RibbonTab '${rt.name}' must have a non-empty label`
+      });
+      invalidNodeIds.add(rt.id);
+    }
+    if (rt.contextualGroup && rt.contextualColorHex && !HEX_COLOR_RE.test(rt.contextualColorHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'RIB002',
+        nodeId: rt.id,
+        message: `RibbonTab '${rt.name}' contextualColorHex '${rt.contextualColorHex}' must be a valid hex color`
+      });
+      invalidNodeIds.add(rt.id);
+    }
+    if (rt.visibleWhenExpr && rt.visibleWhenExpr.trim()) {
+      try {
+        ExprEngine.parse(rt.visibleWhenExpr);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'RIB003',
+          nodeId: rt.id,
+          message: `RibbonTab '${rt.name}' invalid visibleWhenExpr '${rt.visibleWhenExpr}': ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(rt.id);
+      }
+    }
+  });
+
+  ribbonButtons.forEach((btn) => {
+    if (btn.buttonKind !== 'separator' && (!btn.label || !btn.label.trim())) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'RIB002',
+        nodeId: btn.id,
+        message: `RibbonButton '${btn.name}' must have a non-empty accessible label`
+      });
+      invalidNodeIds.add(btn.id);
+    }
+    for (const [field, expr] of [
+      ['checkedExpr', btn.checkedExpr],
+      ['disabledExpr', btn.disabledExpr],
+      ['valueExpr', btn.valueExpr]
+    ] as const) {
+      if (expr && expr.trim()) {
+        try {
+          ExprEngine.parse(expr);
+        } catch (err) {
+          diagnostics.push({
+            severity: 'error',
+            code: 'RIB003',
+            nodeId: btn.id,
+            message: `RibbonButton '${btn.name}' invalid ${field} '${expr}': ${err instanceof Error ? err.message : String(err)}`
+          });
+          invalidNodeIds.add(btn.id);
+        }
+      }
+    }
+  });
+
+  ribbonGalleries.forEach((gal) => {
+    if ((gal.columns ?? 0) < 1 || !Array.isArray(gal.items) || gal.items.length === 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'RIB002',
+        nodeId: gal.id,
+        message: `RibbonGallery '${gal.name}' must have columns >= 1 and at least one gallery item`
+      });
+      invalidNodeIds.add(gal.id);
+    }
+    if (gal.selectedExpr && gal.selectedExpr.trim()) {
+      try {
+        ExprEngine.parse(gal.selectedExpr);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'RIB003',
+          nodeId: gal.id,
+          message: `RibbonGallery '${gal.name}' invalid selectedExpr '${gal.selectedExpr}': ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(gal.id);
+      }
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -2310,6 +2463,9 @@ export function verifyGraph(
     if (videoEditors.length) extras.push(`${videoEditors.length} VideoEd`);
     const mediaDspCount = audioClips.length + audioDsps.length + videoClips.length + videoDsps.length;
     if (mediaDspCount) extras.push(`${mediaDspCount} MediaDSP`);
+    if (ribbons.length) extras.push(`${ribbons.length} Ribbon`);
+    const ribbonPrims = ribbonTabs.length + ribbonGroups.length + ribbonButtons.length + ribbonGalleries.length;
+    if (ribbonPrims) extras.push(`${ribbonPrims} RibbonNode`);
     const extraStr = extras.length ? `, ${extras.join(', ')}` : '';
     diagnostics.unshift({
       severity: 'info',

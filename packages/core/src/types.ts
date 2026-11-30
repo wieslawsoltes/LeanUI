@@ -25,7 +25,10 @@ export type PortType =
   | 'DocInline'
   | 'AudioSignal'
   | 'VideoStream'
-  | 'MediaTimeline';
+  | 'MediaTimeline'
+  | 'RibbonTab'
+  | 'RibbonGroup'
+  | 'RibbonItem';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
@@ -66,7 +69,11 @@ export type DesignNodeKind =
   | 'audio_clip'
   | 'audio_dsp'
   | 'video_clip'
-  | 'video_dsp';
+  | 'video_dsp'
+  | 'ribbon_tab'
+  | 'ribbon_group'
+  | 'ribbon_button'
+  | 'ribbon_gallery';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -115,7 +122,8 @@ export type ViewNodeKind =
   | 'viewport_3d'
   | 'rich_document'
   | 'audio_editor'
-  | 'video_editor';
+  | 'video_editor'
+  | 'ribbon';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -542,7 +550,7 @@ export interface ControlTemplateNode extends BaseNode {
   category: 'design';
   kind: 'control_template';
   templateName: string;
-  targetKind: 'custom' | 'button' | 'card' | 'stat' | 'badge' | 'banner';
+  targetKind: 'custom' | 'button' | 'card' | 'stat' | 'badge' | 'banner' | 'ribbon';
   /** Root container element & layout hosting the template's visual parts (default: 'border'). */
   rootContainer?: ControlTemplateRootContainer;
   rootGapPx?: number;
@@ -613,7 +621,7 @@ export interface TplRootNode extends BaseNode {
   category: 'template';
   kind: 'tpl_root';
   templateName: string;
-  targetKind: 'custom' | 'button' | 'card' | 'stat' | 'badge' | 'banner';
+  targetKind: 'custom' | 'button' | 'card' | 'stat' | 'badge' | 'banner' | 'ribbon';
   rootContainer?: ControlTemplateRootContainer;
   rootGapPx?: number;
   rootColumns?: number;
@@ -1320,7 +1328,11 @@ export type DesignNode =
   | AudioClipNode
   | AudioDspNode
   | VideoClipNode
-  | VideoDspNode;
+  | VideoDspNode
+  | RibbonTabNode
+  | RibbonGroupNode
+  | RibbonButtonNode
+  | RibbonGalleryNode;
 
 /* =========================================================================
  * 2D CANVAS, SHAPES, LOW-LEVEL DRAWING CONTEXT & 3D WEBGL GRAPHICS ENGINE
@@ -1790,6 +1802,139 @@ export interface VideoEditorNode extends BaseNode {
   lazyLoad?: boolean;
   ariaLabel?: string;
 }
+
+/* =========================================================================
+ * OFFICE-COMPATIBLE COMPOSABLE RIBBON CONTROL (TABS, GROUPS, COMMANDS, GALLERIES, BACKSTAGE)
+ * ========================================================================= */
+
+export type RibbonTheme = 'office_light' | 'office_dark' | 'office_colorful' | 'fluent_mica';
+export type RibbonLayoutMode = 'classic' | 'simplified';
+export type RibbonButtonKind =
+  | 'push'
+  | 'toggle'
+  | 'split'
+  | 'dropdown'
+  | 'combobox'
+  | 'color_picker'
+  | 'checkbox'
+  | 'separator';
+export type RibbonButtonSize = 'large' | 'medium' | 'small';
+
+export interface RibbonBackstageItemDef {
+  id: string;
+  label: string;
+  icon?: string;
+  description?: string;
+  actionName?: string;
+  actionExpr?: string;
+  divider?: boolean;
+}
+
+export interface RibbonMenuItemDef {
+  id: string;
+  label: string;
+  icon?: string;
+  shortcut?: string;
+  description?: string;
+  actionName?: string;
+  actionExpr?: string;
+  divider?: boolean;
+}
+
+export interface RibbonGalleryItemDef {
+  id: string;
+  label: string;
+  category?: string;
+  previewText?: string;
+  previewBgHex?: string;
+  previewFgHex?: string;
+  previewFontWeight?: 'normal' | '600' | '700';
+  previewFontSizePx?: number;
+  actionExpr?: string;
+}
+
+export interface RibbonNode extends BaseNode {
+  category: 'view';
+  kind: 'ribbon';
+  appTitle: string;
+  documentTitle?: string;
+  accentHex: string;
+  theme: RibbonTheme;
+  layoutMode: RibbonLayoutMode;
+  collapsible: boolean;
+  collapsed: boolean;
+  showQat: boolean;
+  qatPosition: 'above' | 'below';
+  showSearch: boolean;
+  searchPlaceholder?: string;
+  showFileBackstage: boolean;
+  fileLabel: string;
+  backstageItems: RibbonBackstageItemDef[];
+  showKeyTips: boolean;
+  activeTabId: string;
+  templateName?: string;
+  resourceKey?: string;
+  ariaLabel?: string;
+}
+
+export interface RibbonTabNode extends BaseNode {
+  category: 'design';
+  kind: 'ribbon_tab';
+  tabId: string;
+  label: string;
+  keyTip: string;
+  contextualGroup?: string;
+  contextualColorHex?: string;
+  visibleWhenExpr?: string;
+  order: number;
+}
+
+export interface RibbonGroupNode extends BaseNode {
+  category: 'design';
+  kind: 'ribbon_group';
+  groupId: string;
+  label: string;
+  icon?: string;
+  showDialogLauncher: boolean;
+  dialogActionName?: string;
+  collapsePriority: number;
+  templateName?: string;
+}
+
+export interface RibbonButtonNode extends BaseNode {
+  category: 'design';
+  kind: 'ribbon_button';
+  commandId: string;
+  label: string;
+  icon: string;
+  buttonKind: RibbonButtonKind;
+  size: RibbonButtonSize;
+  keyTip: string;
+  shortcut?: string;
+  screenTipTitle?: string;
+  screenTipBody?: string;
+  checkedExpr?: string;
+  disabledExpr?: string;
+  valueExpr?: string;
+  actionExpr?: string;
+  menuItems?: RibbonMenuItemDef[];
+  options?: string[];
+  pinToQat?: boolean;
+  templateName?: string;
+}
+
+export interface RibbonGalleryNode extends BaseNode {
+  category: 'design';
+  kind: 'ribbon_gallery';
+  galleryId: string;
+  title: string;
+  columns: number;
+  itemWidthPx: number;
+  selectedExpr?: string;
+  allowExpandPopover: boolean;
+  items: RibbonGalleryItemDef[];
+  templateName?: string;
+}
 export type DataNode = DataSourceNode | DataQueryNode;
 
 /* =========================================================================
@@ -2025,7 +2170,8 @@ export type ViewNode =
   | Viewport3DNode
   | RichDocumentNode
   | AudioEditorNode
-  | VideoEditorNode;
+  | VideoEditorNode
+  | RibbonNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -2091,6 +2237,10 @@ export type NodeByKindMap = {
   audio_dsp: AudioDspNode;
   video_clip: VideoClipNode;
   video_dsp: VideoDspNode;
+  ribbon_tab: RibbonTabNode;
+  ribbon_group: RibbonGroupNode;
+  ribbon_button: RibbonButtonNode;
+  ribbon_gallery: RibbonGalleryNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
@@ -2145,6 +2295,7 @@ export type NodeByKindMap = {
   rich_document: RichDocumentNode;
   audio_editor: AudioEditorNode;
   video_editor: VideoEditorNode;
+  ribbon: RibbonNode;
 };
 
 export interface GraphEdge {
@@ -2197,7 +2348,9 @@ export type PresetKey =
   | 'rich_doc_editor'
   | 'contract_report_builder'
   | 'audio_dsp_studio'
-  | 'video_frame_dsp_studio';
+  | 'video_frame_dsp_studio'
+  | 'office_ribbon_word'
+  | 'office_ribbon_spreadsheet';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -2514,7 +2667,8 @@ export type ModuleTemplateCategory =
   | 'Domain & DI'
   | 'Graphics & 3D'
   | 'Rich Documents'
-  | 'Audio & Video Media';
+  | 'Audio & Video Media'
+  | 'Office Ribbon';
 
 export interface ModuleTemplateMeta {
   id: string;

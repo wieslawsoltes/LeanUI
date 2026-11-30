@@ -2153,7 +2153,9 @@ function loadPreset(key: PresetKey): void {
     rich_doc_editor: 'mod_rich_doc_editor',
     contract_report_builder: 'mod_contract_report_builder',
     audio_dsp_studio: 'mod_audio_dsp_studio',
-    video_frame_dsp_studio: 'mod_video_frame_dsp_studio'
+    video_frame_dsp_studio: 'mod_video_frame_dsp_studio',
+    office_ribbon_word: 'mod_office_ribbon_word',
+    office_ribbon_spreadsheet: 'mod_office_ribbon_spreadsheet'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {

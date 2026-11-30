@@ -38,6 +38,7 @@ import type { StudioState } from '../state.js';
 import { mountCanvas2DControl, mountViewport3DControl } from './graphics-renderer.js';
 import { mountRichDocumentControl } from './richtext-renderer.js';
 import { mountAudioEditorControl, mountVideoEditorControl } from './media-renderer.js';
+import { evaluateRibbonActionExpr, mountOfficeRibbonControl } from './ribbon-renderer.js';
 
 export interface ConnectedModuleLink {
   id: string;
@@ -1244,6 +1245,26 @@ export function renderLiveModuleUi(args: {
       const box = document.createElement('div');
       box.className = 'gen-videoed-wrap';
       mountVideoEditorControl(box, node, graph, env, { compact: true });
+      return box;
+    }
+
+    if (node.kind === 'ribbon') {
+      const box = document.createElement('div');
+      box.className = 'gen-ribbon-wrap';
+      mountOfficeRibbonControl(box, node, graph, env, {
+        compact: true,
+        onExecuteActionName: (actionName) => {
+          const act = graph.nodes.find((n) => n.kind === 'action' && n.name === actionName);
+          if (act && act.kind === 'action') {
+            const next = applyActionToState(graph, act, rtState);
+            onStateMutated(next, act.name, act.id);
+          }
+        },
+        onExecuteActionExpr: (actionExpr, value) => {
+          const next = evaluateRibbonActionExpr(actionExpr, rtState, value);
+          onStateMutated(next, node.name, node.id);
+        }
+      });
       return box;
     }
 

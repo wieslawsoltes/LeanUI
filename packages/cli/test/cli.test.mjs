@@ -7,14 +7,14 @@ import test from 'node:test';
 
 const CLI_BIN = resolve(import.meta.dirname, '../dist/index.js');
 
-test('CLI --all --check --format json verifies all 23 built-in presets with 0 errors', () => {
+test('CLI --all --check --format json verifies all 25 built-in presets with 0 errors', () => {
   const out = execFileSync(process.execPath, [CLI_BIN, '--all', '--check', '--format', 'json'], {
     encoding: 'utf8'
   });
   const parsed = JSON.parse(out);
   assert.equal(parsed.ok, true);
   assert.equal(parsed.mode, 'graphs');
-  assert.equal(parsed.totalGraphs, 23);
+  assert.equal(parsed.totalGraphs, 25);
   assert.equal(parsed.totalErrors, 0);
 });
 

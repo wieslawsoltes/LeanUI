@@ -281,6 +281,16 @@ function measureNodeTextSummary(node: GraphNode): { primaryLen: number; extraLin
       return { primaryLen: `${node.variant} [${(node.tabs || []).map((t) => t.label).join(' | ')}]`.length + 8, extraLines: 0 };
     case 'tab_page':
       return { primaryLen: `${node.title || node.name} (${node.layout})`.length + 10, extraLines: 0 };
+    case 'ribbon':
+      return { primaryLen: `${node.appTitle || node.name} · ${node.layoutMode} · ${node.theme}`.length + 10, extraLines: 0 };
+    case 'ribbon_tab':
+      return { primaryLen: `${node.label || node.name} [${node.keyTip || ''}]`.length + 10, extraLines: 0 };
+    case 'ribbon_group':
+      return { primaryLen: `${node.label || node.name} ${node.showDialogLauncher ? '↘' : ''}`.length + 10, extraLines: 0 };
+    case 'ribbon_button':
+      return { primaryLen: `${node.icon || ''} ${node.label || node.name} (${node.buttonKind})`.length + 8, extraLines: 0 };
+    case 'ribbon_gallery':
+      return { primaryLen: `${node.title || node.name} (${(node.items || []).length} items)`.length + 8, extraLines: 0 };
     default:
       return { primaryLen: Math.max(18, node.name.length + 12), extraLines: 0 };
   }

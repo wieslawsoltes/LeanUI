@@ -316,6 +316,16 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `${node.sourceKind} • ${node.frameCount}f @ ${node.fps}fps`;
     case 'video_dsp':
       return `VDSP:${node.dspKind} (${node.amountExpr})`;
+    case 'ribbon':
+      return `<ribbon> "${node.appTitle}" • ${node.theme} • ${node.layoutMode}`;
+    case 'ribbon_tab':
+      return `Tab "${node.label}" [${node.keyTip || '-'}]${node.contextualGroup ? ` • Ctx:${node.contextualGroup}` : ''}`;
+    case 'ribbon_group':
+      return `Group "${node.label}"${node.showDialogLauncher ? ' ↘' : ''}`;
+    case 'ribbon_button':
+      return `${node.icon || ''} ${node.label} (${node.buttonKind}/${node.size})`;
+    case 'ribbon_gallery':
+      return `Gallery "${node.title}" (${(node.items || []).length} styles)`;
   }
 }
 
@@ -513,6 +523,16 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'Video';
     case 'video_dsp':
       return node.dspKind;
+    case 'ribbon':
+      return 'Ribbon';
+    case 'ribbon_tab':
+      return node.contextualGroup ? 'CtxTab' : 'RibTab';
+    case 'ribbon_group':
+      return 'RibGrp';
+    case 'ribbon_button':
+      return node.buttonKind;
+    case 'ribbon_gallery':
+      return 'Gallery';
   }
 }
 

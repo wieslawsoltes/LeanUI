@@ -7,3 +7,4 @@ export * from './domain-emitters.js';
 export * from './graphics-emitters.js';
 export * from './richtext-emitters.js';
 export * from './media-emitters.js';
+export * from './ribbon-emitters.js';

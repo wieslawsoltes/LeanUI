@@ -172,7 +172,12 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   audio_dsp: '#059669',
   video_editor: '#6366f1',
   video_clip: '#818cf8',
-  video_dsp: '#4f46e5'
+  video_dsp: '#4f46e5',
+  ribbon: '#185abd',
+  ribbon_tab: '#2563eb',
+  ribbon_group: '#7c3aed',
+  ribbon_button: '#0284c7',
+  ribbon_gallery: '#0ea5e9'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -2604,6 +2609,76 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <label class="checkbox-label"><input type="checkbox" id="insp_ve_pt"${node.allowFramePaint ? ' checked' : ''} /> Frame Paint</label>
       </div>
     `;
+  } else if (node.kind === 'ribbon') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rib_app">App Title</label><input class="input-ctrl" id="insp_rib_app" value="${escapeHtml(node.appTitle || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rib_doc">Document Title</label><input class="input-ctrl" id="insp_rib_doc" value="${escapeHtml(node.documentTitle || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rib_theme">Office Theme</label><select class="select-ctrl mono" id="insp_rib_theme">${(['office_light', 'office_dark', 'office_colorful', 'fluent_mica'] as const).map((t) => `<option value="${t}"${node.theme === t ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rib_layout">Layout Mode</label><select class="select-ctrl mono" id="insp_rib_layout">${(['classic', 'simplified'] as const).map((m) => `<option value="${m}"${node.layoutMode === m ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rib_accent">Accent Hex</label><input class="input-ctrl mono" id="insp_rib_accent" value="${escapeHtml(node.accentHex || '#185abd')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rib_file">File Tab Label</label><input class="input-ctrl" id="insp_rib_file" value="${escapeHtml(node.fileLabel || 'File')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rib_tpl">ControlTemplate</label><input class="input-ctrl mono" id="insp_rib_tpl" value="${escapeHtml(node.templateName || '')}" placeholder="OfficeRibbonChrome" /></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_rib_qat"${node.showQat ? ' checked' : ''} /> QAT</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_rib_bs"${node.showFileBackstage ? ' checked' : ''} /> File Backstage</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_rib_srch"${node.showSearch ? ' checked' : ''} /> Tell Me Search</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_rib_kt"${node.showKeyTips ? ' checked' : ''} /> KeyTips</label>
+      </div>
+    `;
+  } else if (node.kind === 'ribbon_tab') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rt_id">Tab ID</label><input class="input-ctrl mono" id="insp_rt_id" value="${escapeHtml(node.tabId || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rt_lbl">Label</label><input class="input-ctrl" id="insp_rt_lbl" value="${escapeHtml(node.label || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rt_kt">KeyTip</label><input class="input-ctrl mono" id="insp_rt_kt" value="${escapeHtml(node.keyTip || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rt_ctx">Contextual Group</label><input class="input-ctrl" id="insp_rt_ctx" value="${escapeHtml(node.contextualGroup || '')}" placeholder="Picture Tools" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rt_clr">Contextual Hex</label><input class="input-ctrl mono" id="insp_rt_clr" value="${escapeHtml(node.contextualColorHex || '')}" placeholder="#0f766e" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_rt_vis">Visible When Expr (ViewModel)</label><input class="input-ctrl mono" id="insp_rt_vis" value="${escapeHtml(node.visibleWhenExpr || '')}" placeholder="hasImageSelected" /></div>
+    `;
+  } else if (node.kind === 'ribbon_group') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rg_id">Group ID</label><input class="input-ctrl mono" id="insp_rg_id" value="${escapeHtml(node.groupId || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rg_lbl">Label</label><input class="input-ctrl" id="insp_rg_lbl" value="${escapeHtml(node.label || '')}" /></div>
+      </div>
+      <label class="checkbox-label"><input type="checkbox" id="insp_rg_dlg"${node.showDialogLauncher ? ' checked' : ''} /> Show Dialog Box Launcher (↘)</label>
+    `;
+  } else if (node.kind === 'ribbon_button') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rb_lbl">Label</label><input class="input-ctrl" id="insp_rb_lbl" value="${escapeHtml(node.label || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rb_ico">Icon</label><input class="input-ctrl" id="insp_rb_ico" value="${escapeHtml(node.icon || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rb_kt">KeyTip</label><input class="input-ctrl mono" id="insp_rb_kt" value="${escapeHtml(node.keyTip || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rb_kind">Button Kind</label><select class="select-ctrl mono" id="insp_rb_kind">${(['push', 'toggle', 'split', 'dropdown', 'combobox', 'color_picker', 'checkbox', 'separator'] as const).map((k) => `<option value="${k}"${node.buttonKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rb_sz">Size</label><select class="select-ctrl mono" id="insp_rb_sz">${(['large', 'medium', 'small'] as const).map((s) => `<option value="${s}"${node.size === s ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rb_chk">Checked Expr</label><input class="input-ctrl mono" id="insp_rb_chk" value="${escapeHtml(node.checkedExpr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rb_dis">Disabled Expr</label><input class="input-ctrl mono" id="insp_rb_dis" value="${escapeHtml(node.disabledExpr || '')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_rb_act">Inline Action Expr</label><input class="input-ctrl mono" id="insp_rb_act" value="${escapeHtml(node.actionExpr || '')}" /></div>
+      <label class="checkbox-label"><input type="checkbox" id="insp_rb_qat"${node.pinToQat ? ' checked' : ''} /> Pin to Quick Access Toolbar (QAT)</label>
+    `;
+  } else if (node.kind === 'ribbon_gallery') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rgal_title">Gallery Title</label><input class="input-ctrl" id="insp_rgal_title" value="${escapeHtml(node.title || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rgal_cols">Columns</label><input class="input-ctrl mono" id="insp_rgal_cols" type="number" min="1" max="8" value="${node.columns || 3}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_rgal_sel">Selected Expr (ViewModel)</label><input class="input-ctrl mono" id="insp_rgal_sel" value="${escapeHtml(node.selectedExpr || '')}" /></div>
+      <label class="checkbox-label"><input type="checkbox" id="insp_rgal_exp"${node.allowExpandPopover ? ' checked' : ''} /> Allow Expand Popover (⏷)</label>
+    `;
   }
 
   const connectedEdges = state.edges.filter((e) => e.fromNode === node.id || e.toNode === node.id);
@@ -4326,6 +4401,59 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
       });
     }
+  } else if (node.kind === 'ribbon') {
+    wireSimple('insp_rib_app', (v) => { node.appTitle = v; });
+    wireSimple('insp_rib_doc', (v) => { node.documentTitle = v; });
+    wireSimple('insp_rib_theme', (v) => { node.theme = v as typeof node.theme; });
+    wireSimple('insp_rib_layout', (v) => { node.layoutMode = v as typeof node.layoutMode; });
+    wireSimple('insp_rib_accent', (v) => { node.accentHex = v.trim(); });
+    wireSimple('insp_rib_file', (v) => { node.fileLabel = v; });
+    wireSimple('insp_rib_tpl', (v) => { node.templateName = v.trim() || undefined; });
+    for (const [id, key] of [['insp_rib_qat', 'showQat'], ['insp_rib_bs', 'showFileBackstage'], ['insp_rib_srch', 'showSearch'], ['insp_rib_kt', 'showKeyTips']] as const) {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        node[key] = (e.target as HTMLInputElement).checked;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    }
+  } else if (node.kind === 'ribbon_tab') {
+    wireSimple('insp_rt_id', (v) => { node.tabId = v.trim(); });
+    wireSimple('insp_rt_lbl', (v) => { node.label = v; });
+    wireSimple('insp_rt_kt', (v) => { node.keyTip = v.trim().toUpperCase(); });
+    wireSimple('insp_rt_ctx', (v) => { node.contextualGroup = v.trim() || undefined; });
+    wireSimple('insp_rt_clr', (v) => { node.contextualColorHex = v.trim() || undefined; });
+    wireSimple('insp_rt_vis', (v) => { node.visibleWhenExpr = v.trim() || undefined; });
+  } else if (node.kind === 'ribbon_group') {
+    wireSimple('insp_rg_id', (v) => { node.groupId = v.trim(); });
+    wireSimple('insp_rg_lbl', (v) => { node.label = v; });
+    document.getElementById('insp_rg_dlg')?.addEventListener('change', (e) => {
+      node.showDialogLauncher = (e.target as HTMLInputElement).checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  } else if (node.kind === 'ribbon_button') {
+    wireSimple('insp_rb_lbl', (v) => { node.label = v; });
+    wireSimple('insp_rb_ico', (v) => { node.icon = v; });
+    wireSimple('insp_rb_kt', (v) => { node.keyTip = v.trim().toUpperCase(); });
+    wireSimple('insp_rb_kind', (v) => { node.buttonKind = v as typeof node.buttonKind; });
+    wireSimple('insp_rb_sz', (v) => { node.size = v as typeof node.size; });
+    wireSimple('insp_rb_chk', (v) => { node.checkedExpr = v.trim() || undefined; });
+    wireSimple('insp_rb_dis', (v) => { node.disabledExpr = v.trim() || undefined; });
+    wireSimple('insp_rb_act', (v) => { node.actionExpr = v.trim() || undefined; });
+    document.getElementById('insp_rb_qat')?.addEventListener('change', (e) => {
+      node.pinToQat = (e.target as HTMLInputElement).checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  } else if (node.kind === 'ribbon_gallery') {
+    wireSimple('insp_rgal_title', (v) => { node.title = v; });
+    wireSimple('insp_rgal_cols', (v) => { node.columns = Math.max(1, Number(v) || 3); });
+    wireSimple('insp_rgal_sel', (v) => { node.selectedExpr = v.trim() || undefined; });
+    document.getElementById('insp_rgal_exp')?.addEventListener('change', (e) => {
+      node.allowExpandPopover = (e.target as HTMLInputElement).checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
   }
   void ('' as unknown as ResourceTokenKind);
 
