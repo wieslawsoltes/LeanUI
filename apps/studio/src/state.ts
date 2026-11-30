@@ -161,7 +161,7 @@ export interface RuntimeTraceEntry {
   forked?: boolean;
 }
 
-export type CenterStageMode = 'graph' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'prototype' | 'stages';
+export type CenterStageMode = 'graph' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages';
 export type MultiViewDisplayMode = 'split' | 'ui' | 'vm';
 export type PrototypeViewportMode = 'desktop' | 'tablet' | 'mobile';
 
@@ -175,6 +175,8 @@ export interface StudioState {
   multiViewModuleIds: string[];
   multiViewColumns: 2 | 3 | 4;
   multiViewDisplay: MultiViewDisplayMode;
+  activeScratchpadBoardId: string;
+  scratchpadCardStates: Map<string, RuntimeStateMap>;
   moduleRuntimeStates: Map<string, RuntimeStateMap>;
   prototypeModuleId: string;
   prototypeHistory: string[];
@@ -344,6 +346,8 @@ export function createStudioState(): StudioState {
     multiViewModuleIds: ['mod_counter', 'mod_session', 'mod_cart', 'mod_tasks'],
     multiViewColumns: 2,
     multiViewDisplay: 'split',
+    activeScratchpadBoardId: defaultSln.scratchpads?.[0]?.id || '',
+    scratchpadCardStates: new Map(),
     moduleRuntimeStates: new Map(),
     prototypeModuleId: defaultSln.activeModuleId || 'mod_counter',
     prototypeHistory: [defaultSln.activeModuleId || 'mod_counter'],

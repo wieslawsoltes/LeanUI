@@ -221,12 +221,13 @@ export class SolutionExplorerController {
       this.callbacks.openWorkflowTab();
     });
 
-    getRequiredEl('explorerScaleBenchBtn').addEventListener('click', () => {
+    getRequiredEl('explorerScaleBenchBtn').addEventListener('click', (e) => {
+      const targetCount = (e as MouseEvent).shiftKey ? 1200 : 10000;
       const t0 = performance.now();
-      const big = generateLargeScaleSolution(1200);
+      const big = generateLargeScaleSolution(targetCount);
       const genMs = Math.round(performance.now() - t0);
       this.callbacks.loadSolution(big);
-      showToast(`Generated 1,200-Module Enterprise Solution in ${genMs}ms`);
+      showToast(`Generated ${targetCount.toLocaleString()}-Module Enterprise Solution in ${genMs}ms`);
     });
 
     // OS File Drag & Drop (.leanui-sln.json or .leanui.json) directly onto Solution Explorer!

@@ -2,8 +2,8 @@ import {
   applyActionToState,
   escapeHtml,
   findModuleInSolution,
-  getAllModules,
   getNodeById,
+  getSolutionGraphIndex,
   resolveModuleGraph
 } from '@leanui/core';
 import { recordRuntimeStep, type MultiViewDisplayMode, type StudioCallbacks, type StudioState } from '../state.js';
@@ -19,35 +19,51 @@ import {
 } from './module-live-renderer.js';
 import { updatePreviewBindings } from './preview.js';
 
+let mvSearchQuery = '';
+
 /**
  * Simultaneous Multi-View & Multi-ViewModel Stage (`#multiViewStage`):
- * Inspect, edit, and run 2–4 Views and ViewModels side-by-side at the same time
- * with isolated live runtime states, clickable Action triggers, and connected view navigation.
+ * Inspect, edit, and run multiple Views and ViewModels side-by-side at the same time
+ * with isolated live runtime states, 10k-scale instant searchable quick-pinning,
+ * CSS content-visibility containment, and connected view navigation.
  */
 export function renderMultiViewStage(state: StudioState, callbacks: StudioCallbacks): void {
   const host = getRequiredEl('multiViewStage');
-  const allMods = getAllModules(state.solution);
+  const idx = getSolutionGraphIndex(state.solution);
+  const allMods = idx.allModules;
 
   // Filter pinned list to valid existing module IDs; ensure at least 2 modules if available
-  state.multiViewModuleIds = state.multiViewModuleIds.filter((id) => Boolean(findModuleInSolution(state.solution, id)));
+  state.multiViewModuleIds = state.multiViewModuleIds.filter((id) => idx.moduleById.has(id));
   if (state.multiViewModuleIds.length === 0 && allMods.length > 0) {
     state.multiViewModuleIds = allMods.slice(0, Math.min(4, allMods.length)).map((x) => x.module.id);
   }
 
-  const unpinnedOpts = allMods
-    .filter((x) => !state.multiViewModuleIds.includes(x.module.id))
-    .slice(0, 60)
-    .map(
-      ({ project, module }) =>
-        `<option value="${escapeHtml(module.id)}">${escapeHtml(project.namespace)}.${escapeHtml(module.name)} (${module.kind})</option>`
-    )
-    .join('');
+  const searchHits = mvSearchQuery.trim()
+    ? idx.search(mvSearchQuery, { limit: 18 }).filter((h) => !state.multiViewModuleIds.includes(h.module.id))
+    : [];
+  const searchDropdownHtml = mvSearchQuery.trim()
+    ? `<div class="mv-quick-results scroller" id="mvQuickResults">
+        ${
+          searchHits.length === 0
+            ? `<div class="af-search-empty">No matching unpinned modules across ${allMods.length.toLocaleString()}</div>`
+            : searchHits
+                .map(
+                  (h) => `<button type="button" class="af-search-hit" data-mv-quick-pin="${escapeHtml(h.module.id)}">
+                    <span class="dot" style="background:${escapeHtml(h.project.color)}"></span>
+                    <span class="af-search-hit-name">${escapeHtml(h.module.name)}</span>
+                    <span class="af-search-hit-meta">${escapeHtml(h.project.namespace)}/${escapeHtml(h.topFolder)} · ${h.module.kind}</span>
+                  </button>`
+                )
+                .join('')
+        }
+      </div>`
+    : '';
 
   host.innerHTML = `
     <div class="mv-toolbar">
       <div class="mv-toolbar-left">
         <strong class="mv-title">Multi-View &amp; ViewModel Board</strong>
-        <span class="mv-count-pill">${state.multiViewModuleIds.length} active</span>
+        <span class="mv-count-pill">${state.multiViewModuleIds.length} active / ${allMods.length.toLocaleString()}</span>
         <div class="stage-mode-seg compact" role="group" aria-label="Grid Columns">
           <button type="button" class="stage-seg-btn${state.multiViewColumns === 2 ? ' active' : ''}" data-mv-cols="2">2-Up</button>
           <button type="button" class="stage-seg-btn${state.multiViewColumns === 3 ? ' active' : ''}" data-mv-cols="3">3-Up</button>
@@ -60,13 +76,12 @@ export function renderMultiViewStage(state: StudioState, callbacks: StudioCallba
         </div>
       </div>
       <div class="mv-toolbar-right">
-        ${
-          unpinnedOpts
-            ? `<select id="mvPinSelect" class="console-select" aria-label="Pin module to Multi-View">${unpinnedOpts}</select>
-               <button type="button" class="btn btn-sm" id="mvPinBtn">+ Pin</button>`
-            : ''
-        }
-        <button type="button" class="btn btn-sm" id="mvPinConnectedBtn" title="Pin all Views &amp; ViewModels connected to the active module">⇄ Pin Connected</button>
+        <div class="mv-quick-search-wrap">
+          <input id="mvSearchInput" class="input-ctrl mono" style="width:190px;height:24px;font-size:10.5px" placeholder="+ Pin from ${allMods.length.toLocaleString()} views…" value="${escapeHtml(mvSearchQuery)}" aria-label="Search any module to pin" />
+          ${searchDropdownHtml}
+        </div>
+        <button type="button" class="btn btn-sm" id="mvPinConnectedBtn" title="Pin all Views &amp; ViewModels connected to the active module">⇄ Connected</button>
+        <button type="button" class="btn btn-sm" id="mvPinFolderBtn" title="Pin first 6 Views from the active module's folder">📁 Folder</button>
         <button type="button" class="btn btn-sm" id="mvResetAllBtn" title="Reset runtime states for all pinned modules">↺ Reset</button>
       </div>
     </div>
@@ -294,9 +309,46 @@ export function renderMultiViewStage(state: StudioState, callbacks: StudioCallba
     });
   });
 
-  host.querySelector('#mvPinBtn')?.addEventListener('click', () => {
-    const sel = host.querySelector<HTMLSelectElement>('#mvPinSelect');
-    if (sel?.value) callbacks.pinModuleToMultiView(sel.value, true);
+  const mvSearchInp = host.querySelector<HTMLInputElement>('#mvSearchInput');
+  mvSearchInp?.addEventListener('input', () => {
+    mvSearchQuery = mvSearchInp.value;
+    renderMultiViewStage(state, callbacks);
+    const nextInp = document.getElementById('mvSearchInput') as HTMLInputElement | null;
+    if (nextInp) {
+      nextInp.focus();
+      nextInp.setSelectionRange(mvSearchQuery.length, mvSearchQuery.length);
+    }
+  });
+  mvSearchInp?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && mvSearchQuery.trim()) {
+      const hit = idx.search(mvSearchQuery, { limit: 1 })[0];
+      if (hit) {
+        mvSearchQuery = '';
+        callbacks.pinModuleToMultiView(hit.module.id, true);
+      }
+    } else if (e.key === 'Escape') {
+      mvSearchQuery = '';
+      renderMultiViewStage(state, callbacks);
+    }
+  });
+  host.querySelectorAll<HTMLButtonElement>('[data-mv-quick-pin]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      mvSearchQuery = '';
+      callbacks.pinModuleToMultiView(btn.dataset.mvQuickPin!, true);
+    });
+  });
+
+  host.querySelector('#mvPinFolderBtn')?.addEventListener('click', () => {
+    const baseId = state.activeModuleId || state.multiViewModuleIds[0];
+    const base = baseId ? idx.moduleById.get(baseId) : null;
+    if (!base) return;
+    const sameFolder = base.project.modules
+      .filter((m) => m.folder === base.module.folder)
+      .slice(0, 6)
+      .map((m) => m.id);
+    state.multiViewModuleIds = sameFolder;
+    renderMultiViewStage(state, callbacks);
+    showToast(`Pinned ${sameFolder.length} views from ${base.project.name}/${base.module.folder}`);
   });
 
   host.querySelector('#mvPinConnectedBtn')?.addEventListener('click', () => {

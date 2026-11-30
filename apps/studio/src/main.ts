@@ -6,6 +6,7 @@ import './styles/preview.css';
 import './styles/dialogs.css';
 import './styles/ide-dock.css';
 import './styles/app-flow.css';
+import './styles/scratchpad.css';
 import './styles/agent-workbench.css';
 import './styles/spatial-views.css';
 
@@ -145,6 +146,7 @@ import {
 } from './ui/preview.js';
 import { renderProofsPanel } from './ui/proofs-panel.js';
 import { renderPrototypeStage } from './ui/prototype-stage.js';
+import { addModuleToScratchpad, renderScratchpadStage } from './ui/scratchpad-stage.js';
 import { initRuntimeMonitor } from './ui/runtime-monitor.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { getLeanLineForTheorem, getPrimaryLineForNode, type CodeTarget } from './ui/source-map.js';
@@ -396,6 +398,7 @@ function renderDocumentTabs(): void {
   getRequiredEl('explodeStage').hidden = mode !== 'explode';
   getRequiredEl('orbit3dStage').hidden = mode !== 'orbit3d';
   getRequiredEl('multiViewStage').hidden = mode !== 'multi';
+  getRequiredEl('scratchpadStage').hidden = mode !== 'scratchpad';
   getRequiredEl('prototypeStage').hidden = mode !== 'prototype';
   getRequiredEl('workflowStage').hidden = mode !== 'stages';
 
@@ -413,6 +416,8 @@ function renderDocumentTabs(): void {
     renderOrbit3dStage(state, callbacks);
   } else if (mode === 'multi') {
     renderMultiViewStage(state, callbacks);
+  } else if (mode === 'scratchpad') {
+    renderScratchpadStage(state, callbacks);
   } else if (mode === 'prototype') {
     renderPrototypeStage(state, callbacks);
   } else {
@@ -421,7 +426,7 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'prototype' | 'stages',
+  mode: 'graph' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[] }
 ): void {
   const prevMode = state.centerStageMode;
@@ -434,7 +439,7 @@ function setCenterStageMode(
   }
   state.centerStageMode = mode;
 
-  // If leaving workflow pseudo-tab back to graph/multi/prototype, switch back to active module tab
+  // If leaving workflow pseudo-tab back to graph/multi/scratchpad/prototype, switch back to active module tab
   const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
   if (mode !== 'stages' && activeTab?.kind === 'workflow') {
     const modTab = state.openTabs.find((t) => t.kind === 'module');
@@ -443,6 +448,12 @@ function setCenterStageMode(
 
   if (opts?.pinModules?.length) {
     state.multiViewModuleIds = [...new Set(opts.pinModules)];
+  }
+  if (mode === 'scratchpad' && opts?.moduleId) {
+    renderDocumentTabs();
+    renderBreadcrumbs();
+    addModuleToScratchpad(state, callbacks, opts.moduleId);
+    return;
   }
   if (mode === 'prototype') {
     const targetMod = opts?.moduleId || state.prototypeModuleId || state.activeModuleId;
@@ -2245,6 +2256,7 @@ function bootstrap(): void {
   document.getElementById('stageExplodeBtn')?.addEventListener('click', () => setCenterStageMode('explode'));
   document.getElementById('stageOrbit3dBtn')?.addEventListener('click', () => setCenterStageMode('orbit3d'));
   document.getElementById('stageMultiBtn')?.addEventListener('click', () => setCenterStageMode('multi'));
+  document.getElementById('stageScratchpadBtn')?.addEventListener('click', () => setCenterStageMode('scratchpad'));
   document.getElementById('stageProtoBtn')?.addEventListener('click', () => setCenterStageMode('prototype'));
   document.getElementById('splitCenterBtn')?.addEventListener('click', () => {
     const opened = dockManager.toggleCenterSplit('lean');

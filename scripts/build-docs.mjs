@@ -40,7 +40,12 @@ const DOC_SECTIONS = [
     title: 'Step-by-Step Guides',
     pages: [
       { file: 'guide-studio-panels.md', slug: 'guide-studio-panels', label: 'Every Studio Panel & Interactions (12)' },
-      { file: 'guide-studio-modes.md', slug: 'guide-studio-modes', label: 'All 7 Stage Modes — Step by Step' },
+      { file: 'guide-studio-modes.md', slug: 'guide-studio-modes', label: 'All 8 Stage Modes — Step by Step' },
+      {
+        file: '13-large-scale-architecture-and-scratchpad.md',
+        slug: '13-large-scale-architecture-and-scratchpad',
+        label: '10k+ Scale & Scratchpad Lab'
+      },
       { file: 'guide-build-first-app.md', slug: 'guide-build-first-app', label: 'Tutorial 1: Build Verified App (Granular)' },
       { file: 'guide-build-task-app.md', slug: 'guide-build-task-app', label: 'Tutorial 2: Styled Task Tracker (Granular)' },
       { file: 'guide-data-and-queries.md', slug: 'guide-data-and-queries', label: 'Connect Real Data & Tables' },

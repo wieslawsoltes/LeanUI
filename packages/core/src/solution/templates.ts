@@ -13,6 +13,7 @@ import {
   addWorkflowLink,
   createDefaultSolution,
   createModuleFromGraph,
+  generateLargeScaleSolution,
   normalizeFolderPath
 } from './index.js';
 
@@ -845,6 +846,322 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.schemaVersion = 2;
       sln.createdAt = new Date().toISOString();
       sln.updatedAt = sln.createdAt;
+      return sln;
+    }
+  },
+  {
+    id: 'hyper_scale_10k',
+    name: 'Hyper-Scale Enterprise Cloud (10,000 Views/VMs)',
+    category: 'Hyper-Scale',
+    badge: '10,000 Modules · 20 Projects',
+    description:
+      'Stress-tested 10,000-module multi-domain enterprise architecture showcasing LOD 0 Project Galaxy, Folder Sub-Clusters, 60fps Canvas World Renderer, Heatmaps, and Cross-Domain Scratchpad testing.',
+    projectsSummary: [
+      '20 Domain Projects × 500 Modules (Auth, Billing, Orders, WMS, CRM, BI, Flow, Catalog, Audit, AI, Sec...)',
+      '100 Folders with Intra-Domain & Cross-Domain Workflows',
+      'Pre-wired 10k Cross-Domain Scratchpad Board'
+    ],
+    create: (name, description) => {
+      const sln = generateLargeScaleSolution(10000);
+      if (name.trim()) sln.name = name.trim();
+      if (description?.trim()) sln.description = description.trim();
+      sln.schemaVersion = 2;
+      sln.createdAt = new Date().toISOString();
+      sln.updatedAt = sln.createdAt;
+      return sln;
+    }
+  },
+  {
+    id: 'scratchpad_showcase',
+    name: 'Scratchpad Multi-View & Test-Data Lab',
+    category: 'Scratchpad',
+    badge: '3 Pre-Wired Boards',
+    description:
+      'Interactive multi-view design & testing lab with 3 pre-wired Scratchpad boards: Responsive & Boundary Matrix, Cross-View Master-Detail Pipeline, and Form Stress Validation.',
+    projectsSummary: [
+      'Board 1: Responsive & Boundary Matrix (Mobile/Tablet/Desktop + Sweep Generator)',
+      'Board 2: Cross-View Master-Detail Pipeline (Fixture → Counter → Cart → Inventory)',
+      'Board 3: Form Validation & Logic Lab (Multi-Scenario Matrix → Dual Form Previews)'
+    ],
+    create: (name, description) => {
+      const sln = createDefaultSolution();
+      sln.id = uid('sln_scratchpad');
+      sln.name = name.trim() || 'Scratchpad Multi-View & Test-Data Lab';
+      sln.description =
+        description?.trim() ||
+        'Multi-view Scratchpad studio with live Test Fixtures, Scenario Matrices, Boundary Generators, and Cross-View Data Wires.';
+      sln.schemaVersion = 2;
+      sln.createdAt = new Date().toISOString();
+      sln.updatedAt = sln.createdAt;
+      sln.scratchpads = [
+        {
+          id: 'sp_board_responsive_matrix',
+          name: 'Responsive & Boundary Matrix',
+          description:
+            'Inspect Mobile, Tablet, and Desktop instances of BoundedCounter & CartCalculator simultaneously driven by a Scenario Matrix and Boundary Sweep Generator with transform expressions.',
+          snapGrid: true,
+          cards: [
+            {
+              id: 'sp_rm_counter_mob',
+              moduleId: 'mod_counter',
+              title: 'BoundedCounter — Mobile (340px)',
+              x: 420,
+              y: 36,
+              width: 340,
+              height: 340,
+              viewport: 'mobile'
+            },
+            {
+              id: 'sp_rm_counter_desk',
+              moduleId: 'mod_counter',
+              title: 'BoundedCounter — Desktop 2× Transform',
+              x: 800,
+              y: 36,
+              width: 460,
+              height: 340,
+              viewport: 'tablet'
+            },
+            {
+              id: 'sp_rm_cart_desk',
+              moduleId: 'mod_cart',
+              title: 'CartCalculator — Desktop Checkout',
+              x: 420,
+              y: 416,
+              width: 560,
+              height: 410,
+              viewport: 'desktop'
+            }
+          ],
+          dataNodes: [
+            {
+              id: 'sp_rm_scen',
+              title: 'Checkout Scenarios',
+              kind: 'scenario',
+              x: 36,
+              y: 36,
+              color: '#8b5cf6',
+              values: { count: 3, qty: 3, unitPrice: 25 },
+              activeScenarioId: 'rm_happy',
+              scenarios: [
+                { id: 'rm_zero', name: 'Empty Cart (0)', values: { count: 0, qty: 0, unitPrice: 25 } },
+                { id: 'rm_happy', name: 'Standard Order (3)', values: { count: 3, qty: 3, unitPrice: 25 } },
+                { id: 'rm_bulk', name: 'Bulk Cap (10)', values: { count: 10, qty: 10, unitPrice: 45 } },
+                { id: 'rm_overflow', name: 'Invariant Breach (15)', values: { count: 15, qty: 25, unitPrice: 99 } }
+              ]
+            },
+            {
+              id: 'sp_rm_gen',
+              title: 'Count Boundary Sweeper',
+              kind: 'generator',
+              x: 36,
+              y: 360,
+              color: '#10b981',
+              values: { count: 2 },
+              generator: {
+                field: 'count',
+                min: 0,
+                max: 12,
+                step: 2,
+                mode: 'boundary',
+                current: 2
+              }
+            }
+          ],
+          wires: [
+            {
+              id: 'sp_rm_w1',
+              fromKind: 'data',
+              fromNodeId: 'sp_rm_gen',
+              fromField: 'count',
+              toCardId: 'sp_rm_counter_mob',
+              toField: 'count',
+              label: 'Sweep count',
+              enabled: true
+            },
+            {
+              id: 'sp_rm_w2',
+              fromKind: 'data',
+              fromNodeId: 'sp_rm_gen',
+              fromField: 'count',
+              toCardId: 'sp_rm_counter_desk',
+              toField: 'count',
+              transformExpr: 'Math.min(10, x * 2)',
+              label: '2× Clamped',
+              enabled: true
+            },
+            {
+              id: 'sp_rm_w3',
+              fromKind: 'data',
+              fromNodeId: 'sp_rm_scen',
+              fromField: '*',
+              toCardId: 'sp_rm_cart_desk',
+              toField: '*',
+              label: 'Scenario → Cart',
+              enabled: true
+            },
+            {
+              id: 'sp_rm_w4',
+              fromKind: 'preview',
+              fromNodeId: 'sp_rm_counter_mob',
+              fromField: 'count',
+              toCardId: 'sp_rm_cart_desk',
+              toField: 'qty',
+              label: 'Counter → Cart qty',
+              enabled: true
+            }
+          ]
+        },
+        {
+          id: 'sp_board_pipeline',
+          name: 'Cross-View Master-Detail Pipeline',
+          description:
+            'Live multi-hop pipeline connecting a Test Fixture → SessionStore → TaskManager & InventoryDashboard side-by-side.',
+          snapGrid: true,
+          cards: [
+            {
+              id: 'sp_pl_session',
+              moduleId: 'mod_session',
+              title: 'SessionStore (Auth Hub)',
+              x: 400,
+              y: 40,
+              width: 360,
+              height: 300,
+              viewport: 'mobile'
+            },
+            {
+              id: 'sp_pl_tasks',
+              moduleId: 'mod_tasks',
+              title: 'TaskManager (Workspace)',
+              x: 810,
+              y: 40,
+              width: 480,
+              height: 430,
+              viewport: 'tablet'
+            },
+            {
+              id: 'sp_pl_inventory',
+              moduleId: 'mod_inventory',
+              title: 'InventoryDashboard (Ops)',
+              x: 400,
+              y: 380,
+              width: 520,
+              height: 420,
+              viewport: 'tablet'
+            }
+          ],
+          dataNodes: [
+            {
+              id: 'sp_pl_fix',
+              title: 'Operator Fixture',
+              kind: 'fixture',
+              x: 36,
+              y: 40,
+              color: '#06b6d4',
+              values: { operatorName: 'PrincipalArchitect', apiQuota: 42 }
+            }
+          ],
+          wires: [
+            {
+              id: 'sp_pl_w1',
+              fromKind: 'data',
+              fromNodeId: 'sp_pl_fix',
+              fromField: '*',
+              toCardId: 'sp_pl_session',
+              toField: '*',
+              label: 'Inject Operator',
+              enabled: true
+            }
+          ]
+        },
+        {
+          id: 'sp_board_forms_lab',
+          name: 'Form Validation & Stress Lab',
+          description:
+            'Side-by-side comparison of ValidatedForm under Valid vs Invalid inputs and live CustomLogicEngine workflow states.',
+          snapGrid: true,
+          cards: [
+            {
+              id: 'sp_fl_valid',
+              moduleId: 'mod_form',
+              title: 'ValidatedForm — Valid User',
+              x: 420,
+              y: 40,
+              width: 400,
+              height: 390,
+              viewport: 'mobile'
+            },
+            {
+              id: 'sp_fl_invalid',
+              moduleId: 'mod_form',
+              title: 'ValidatedForm — Edge Case',
+              x: 860,
+              y: 40,
+              width: 400,
+              height: 390,
+              viewport: 'mobile'
+            },
+            {
+              id: 'sp_fl_logic',
+              moduleId: 'mod_custom_logic',
+              title: 'CustomLogicEngine (FSM + Pricing)',
+              x: 420,
+              y: 470,
+              width: 540,
+              height: 420,
+              viewport: 'tablet'
+            }
+          ],
+          dataNodes: [
+            {
+              id: 'sp_fl_ok',
+              title: 'Valid Registration Fixture',
+              kind: 'fixture',
+              x: 36,
+              y: 40,
+              color: '#10b981',
+              values: { username: 'GraceHopper', agreed: true }
+            },
+            {
+              id: 'sp_fl_bad',
+              title: 'Invalid / Boundary Scenarios',
+              kind: 'scenario',
+              x: 36,
+              y: 320,
+              color: '#f59e0b',
+              values: { username: 'a', agreed: false },
+              activeScenarioId: 'fl_short',
+              scenarios: [
+                { id: 'fl_empty', name: 'Empty', values: { username: '', agreed: false } },
+                { id: 'fl_short', name: 'Too Short ("a")', values: { username: 'a', agreed: true } },
+                { id: 'fl_noterms', name: 'Terms Unchecked', values: { username: 'AlanTuring', agreed: false } },
+                { id: 'fl_pass', name: 'Valid Override', values: { username: 'AlanTuring', agreed: true } }
+              ]
+            }
+          ],
+          wires: [
+            {
+              id: 'sp_fl_w1',
+              fromKind: 'data',
+              fromNodeId: 'sp_fl_ok',
+              fromField: '*',
+              toCardId: 'sp_fl_valid',
+              toField: '*',
+              label: 'Valid Payload',
+              enabled: true
+            },
+            {
+              id: 'sp_fl_w2',
+              fromKind: 'data',
+              fromNodeId: 'sp_fl_bad',
+              fromField: '*',
+              toCardId: 'sp_fl_invalid',
+              toField: '*',
+              label: 'Edge Payload',
+              enabled: true
+            }
+          ]
+        }
+      ];
       return sln;
     }
   }

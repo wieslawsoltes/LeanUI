@@ -8,14 +8,17 @@ import {
   applyLayoutMode,
   cloneGraph,
   clonePreset,
+  computeFolderClusterGraph,
   computeInitialStateMap,
   computeWcagContrastX10,
+  createAutoScratchpadBoard,
   createDefaultNode,
   createFolderInProject,
   createModuleFromTemplate,
   deleteFolderInProject,
   diffSpecGraphs,
   evaluateFullEnv,
+  evaluateScratchpadBoard,
   extractModuleExports,
   fetchDataSourceRows,
   findModuleInSolution,
@@ -26,11 +29,13 @@ import {
   getNodePorts,
   getNodesByKind,
   getProjectFolders,
+  getSolutionGraphIndex,
   isPortCompatible,
   moveModuleToFolder,
   removeWorkflowLink,
   sanitizeIdent,
   resolveModuleGraph,
+  stepScratchpadGenerator,
   uid,
   type ControlTemplateNode,
   type DataQueryNode,
@@ -51,6 +56,10 @@ import {
   type ProofRuleKind,
   type ProofRuleNode,
   type RuntimeRecord,
+  type ScratchpadBoard,
+  type ScratchpadDataNode,
+  type ScratchpadPreviewCard,
+  type ScratchpadWire,
   type SpecGraph,
   type StateMachineNode,
   type StateMachineTransition,
@@ -431,6 +440,47 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
       },
       required: ['kind']
     }
+  },
+  {
+    name: 'inspect_folder_clusters',
+    description:
+      'Compute Level-0.5 Folder Sub-Clusters and aggregated inter-folder workflow edges for any Project in large-scale (1,000–10,000+ module) Solutions.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Project ID or name (defaults to first project)' }
+      }
+    }
+  },
+  {
+    name: 'manage_scratchpad',
+    description:
+      'List, create, add view preview cards, add test-data nodes (fixture/scenario/generator), wire test data or cross-view bindings, switch scenarios, step generators, or evaluate live state & Lean 4 invariants across any Scratchpad board.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['list', 'create_board', 'add_card', 'add_data', 'add_wire', 'set_scenario', 'step_generator', 'evaluate'],
+          description: 'Scratchpad operation to perform'
+        },
+        boardId: { type: 'string', description: 'Target board ID (defaults to first board)' },
+        name: { type: 'string', description: 'Board or node title' },
+        moduleId: { type: 'string', description: 'Module ID for add_card' },
+        viewport: { type: 'string', enum: ['mobile', 'tablet', 'desktop'], description: 'Viewport preset for add_card' },
+        dataKind: { type: 'string', enum: ['fixture', 'scenario', 'generator'], description: 'Data node kind for add_data' },
+        values: { type: 'object', description: 'Initial key-value map for add_data' },
+        fromKind: { type: 'string', enum: ['data', 'preview'], description: 'Wire source kind' },
+        fromNodeId: { type: 'string', description: 'Wire source node/card ID' },
+        fromField: { type: 'string', description: 'Source field or "*"' },
+        toCardId: { type: 'string', description: 'Destination preview card ID' },
+        toField: { type: 'string', description: 'Target state field or "*"' },
+        transformExpr: { type: 'string', description: 'Optional pure transform expression in x' },
+        dataNodeId: { type: 'string', description: 'Data node ID for set_scenario / step_generator' },
+        scenarioId: { type: 'string', description: 'Scenario preset ID for set_scenario' }
+      },
+      required: ['action']
+    }
   }
 ];
 
@@ -584,14 +634,15 @@ export async function handleExtraMcpTool(
       const onlyErrors = Boolean(args.onlyErrors);
       const limit = Math.max(1, Math.min(200, typeof args.limit === 'number' ? args.limit : 40));
 
+      const slnVer = onlyErrors ? verifySolution(sln) : null;
       const hits: Array<Record<string, unknown>> = [];
       for (const proj of sln.projects) {
         if (projectFilter && proj.id !== projectFilter && proj.name.toLowerCase() !== projectFilter.toLowerCase()) {
           continue;
         }
         for (const mod of proj.modules) {
-          const ver = verifyGraph(mod.graph);
-          const modErrCount = ver.diagnostics.filter((d) => d.severity === 'error').length;
+          if (hits.length >= limit) break;
+          const modErrCount = slnVer ? (slnVer.moduleResults.get(mod.id)?.errorCount ?? 0) : 0;
           if (onlyErrors && modErrCount === 0) continue;
 
           const modMatches =
@@ -616,10 +667,11 @@ export async function handleExtraMcpTool(
             });
           }
 
+          const modVer = slnVer?.moduleResults.get(mod.id);
           for (const node of mod.graph.nodes) {
             if (hits.length >= limit) break;
             if (kindFilter && node.kind.toLowerCase() !== kindFilter && mod.kind.toLowerCase() !== kindFilter) continue;
-            const nodeDiags = ver.diagnostics.filter((d) => d.nodeId === node.id && d.severity === 'error');
+            const nodeDiags = modVer ? modVer.diagnostics.filter((d) => d.nodeId === node.id && d.severity === 'error') : [];
             if (onlyErrors && nodeDiags.length === 0) continue;
             const exprText = String((node as { expr?: string }).expr ?? '');
             const labelText = String((node as { label?: string }).label ?? '');
@@ -1897,6 +1949,129 @@ export async function handleExtraMcpTool(
       }
 
       return toolJsonResult({ rendered: true, genui: baseCard });
+    }
+
+    case 'inspect_folder_clusters': {
+      ctx.syncActiveGraphToSolution();
+      const sln = ctx.getSolution();
+      const proj = resolveProjectRef(sln, typeof args.projectId === 'string' ? args.projectId : undefined);
+      if (!proj) return toolJsonResult({ error: 'Project not found' });
+      const graph = computeFolderClusterGraph(sln, proj.id);
+      return toolJsonResult({
+        projectId: proj.id,
+        projectName: proj.name,
+        totalModules: proj.modules.length,
+        folderCount: graph.clusters.length,
+        clusters: graph.clusters,
+        edges: graph.edges
+      });
+    }
+
+    case 'manage_scratchpad': {
+      ctx.syncActiveGraphToSolution();
+      const sln = ctx.getSolution();
+      if (!sln.scratchpads) sln.scratchpads = [];
+      const action = String(args.action || 'list');
+
+      const getBoard = (): ScratchpadBoard => {
+        if (sln.scratchpads!.length === 0) {
+          sln.scratchpads!.push(createAutoScratchpadBoard(sln, 'MCP Scratchpad'));
+        }
+        const bid = typeof args.boardId === 'string' ? args.boardId : '';
+        return sln.scratchpads!.find((b) => b.id === bid) || sln.scratchpads![0];
+      };
+
+      if (action === 'list') {
+        return toolJsonResult({
+          count: sln.scratchpads.length,
+          boards: sln.scratchpads.map((b) => ({
+            id: b.id,
+            name: b.name,
+            cardCount: b.cards.length,
+            dataNodeCount: b.dataNodes.length,
+            wireCount: b.wires.length
+          }))
+        });
+      }
+      if (action === 'create_board') {
+        const b = createAutoScratchpadBoard(sln, typeof args.name === 'string' && args.name.trim() ? args.name.trim() : 'New Scratchpad');
+        sln.scratchpads.push(b);
+        return toolJsonResult({ created: true, board: b });
+      }
+
+      const board = getBoard();
+      if (action === 'add_card') {
+        const modId = String(args.moduleId || sln.activeModuleId || getSolutionGraphIndex(sln).allModules[0]?.module.id || '');
+        const entry = getSolutionGraphIndex(sln).moduleById.get(modId);
+        if (!entry) return toolJsonResult({ error: `Module '${modId}' not found` });
+        const vp = (args.viewport === 'tablet' || args.viewport === 'desktop' ? args.viewport : 'mobile') as 'mobile' | 'tablet' | 'desktop';
+        const card: ScratchpadPreviewCard = {
+          id: uid('sp_card'),
+          moduleId: entry.module.id,
+          title: typeof args.name === 'string' && args.name.trim() ? args.name.trim() : entry.module.name,
+          x: 420 + (board.cards.length % 3) * 420,
+          y: 40 + Math.floor(board.cards.length / 3) * 400,
+          width: vp === 'desktop' ? 640 : vp === 'tablet' ? 480 : 340,
+          height: 360,
+          viewport: vp
+        };
+        board.cards.push(card);
+        return toolJsonResult({ boardId: board.id, addedCard: card });
+      }
+      if (action === 'add_data') {
+        const dk = (args.dataKind === 'scenario' || args.dataKind === 'generator' ? args.dataKind : 'fixture') as ScratchpadDataNode['kind'];
+        const values = args.values && typeof args.values === 'object' ? (args.values as Record<string, unknown>) : { count: 0 };
+        const dn: ScratchpadDataNode = {
+          id: uid('sp_dn'),
+          kind: dk,
+          title: typeof args.name === 'string' && args.name.trim() ? args.name.trim() : `Test ${dk}`,
+          x: 36,
+          y: 40 + board.dataNodes.length * 240,
+          color: dk === 'scenario' ? '#8b5cf6' : dk === 'generator' ? '#10b981' : '#06b6d4',
+          values,
+          ...(dk === 'generator' ? { generator: { field: Object.keys(values)[0] || 'count', min: 0, max: 20, step: 2, mode: 'boundary', current: 0 } } : {})
+        };
+        board.dataNodes.push(dn);
+        return toolJsonResult({ boardId: board.id, addedDataNode: dn });
+      }
+      if (action === 'add_wire') {
+        const wire: ScratchpadWire = {
+          id: uid('sp_w'),
+          fromKind: args.fromKind === 'preview' ? 'preview' : 'data',
+          fromNodeId: String(args.fromNodeId || board.dataNodes[0]?.id || ''),
+          fromField: String(args.fromField || '*'),
+          toCardId: String(args.toCardId || board.cards[0]?.id || ''),
+          toField: String(args.toField || '*'),
+          ...(typeof args.transformExpr === 'string' && args.transformExpr.trim() ? { transformExpr: args.transformExpr.trim() } : {}),
+          label: `${String(args.fromField || '*')} → ${String(args.toField || '*')}`,
+          enabled: true
+        };
+        board.wires.push(wire);
+        return toolJsonResult({ boardId: board.id, addedWire: wire });
+      }
+      if (action === 'set_scenario') {
+        const dn = board.dataNodes.find((d) => d.id === String(args.dataNodeId || '')) || board.dataNodes.find((d) => d.kind === 'scenario');
+        if (!dn) return toolJsonResult({ error: 'Scenario node not found' });
+        dn.activeScenarioId = String(args.scenarioId || dn.scenarios?.[0]?.id || '');
+      }
+      if (action === 'step_generator') {
+        const dn = board.dataNodes.find((d) => d.id === String(args.dataNodeId || '')) || board.dataNodes.find((d) => d.kind === 'generator');
+        if (!dn?.generator) return toolJsonResult({ error: 'Generator node not found' });
+        stepScratchpadGenerator(dn);
+      }
+
+      const evaluated = evaluateScratchpadBoard(sln, board);
+      const cards = board.cards.map((c) => {
+        const ev = evaluated.get(c.id);
+        return {
+          cardId: c.id,
+          title: c.title,
+          moduleId: c.moduleId,
+          effectiveState: ev?.effectiveState ?? {},
+          wiredFields: ev ? [...ev.wiredFields] : []
+        };
+      });
+      return toolJsonResult({ boardId: board.id, name: board.name, cards });
     }
 
     default:

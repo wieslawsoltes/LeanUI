@@ -43,13 +43,15 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 ### 1. Start Here (New Users)
 - **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, learn the workspace with annotated full-app snapshots, and explore all 13 built-in verified presets.
 - **[Every Studio Panel & Interactions (All 12 Panels)](./guide-studio-panels.md)** — Dedicated live annotated snapshot + exact click, drag, and keyboard shortcut playbook for every dockable panel, topbar, and export dialog.
-- **[All 7 Stage Modes — Step-by-Step Guide](./guide-studio-modes.md)** — Granular visual walkthrough of `◈ Graph`, `⬡ Flow`, `❖ Explode`, `🧊 3D Orbit`, `⊞ Multi`, `▶ Proto`, `◫ Stages`, and `⊞ Split`.
+- **[All 8 Stage Modes — Step-by-Step Guide](./guide-studio-modes.md)** — Granular visual walkthrough of `◈ Graph`, `⬡ Flow` (10k+ scale), `❖ Explode`, `🧊 3D Orbit`, `⊞ Multi`, `✎ Scratchpad`, `▶ Proto`, `⇄ Stages`, and `◫ Split`.
+- **[10,000+ Views/VMs Scalability & Scratchpad Guide](./13-large-scale-architecture-and-scratchpad.md)** — Complete architecture guide for 10,000+ module apps (4-tier semantic zoom, 60fps Canvas World, Heatmaps, Folder Sub-Clusters) and freeform `✎ Scratchpad` multi-view test-data wiring.
 
 ### 2. Step-by-Step Usage Guides (How to Build)
 | Guide | What You Will Build & Learn |
 | :--- | :--- |
 | **[Every Studio Panel & Interactions (12)](./guide-studio-panels.md)** | Dedicated snapshot & interaction guide for `Solution`, `Palette`, `Inspector`, `Preview`, `Timeline`, `Debug`, `Proofs`, `Lean 4`, `HTML`, `React`, `Console`, `Agent & MCP`, and `Export`. |
-| **[All 7 Stage Modes — Step by Step](./guide-studio-modes.md)** | Granular interaction guide for every visual stage mode (`Graph`, `Flow`, `Explode`, `3D Orbit`, `Multi`, `Proto`, `Stages` & `Split`). |
+| **[All 8 Stage Modes — Step by Step](./guide-studio-modes.md)** | Granular interaction guide for every visual stage mode (`Graph`, `Flow`, `Explode`, `3D Orbit`, `Multi`, `Scratchpad`, `Proto`, `Stages` & `Split`). |
+| **[10,000+ Scale & Scratchpad Lab](./13-large-scale-architecture-and-scratchpad.md)** | Navigate 10,000+ Views/ViewModels via 4-tier semantic zoom, 60fps Canvas World & Heatmaps, and wire live test data across multi-view `✎ Scratchpad` boards. |
 | **[Tutorial 1 · Server Load Monitor (Granular)](./guide-build-first-app.md)** | 11 progressive full-app, panel & graph snapshots from blank workspace to proved, debugged, 3D-exploded, exported app. |
 | **[Tutorial 2 · Styled Task Tracker (Granular)](./guide-build-task-app.md)** | 7 progressive snapshots covering `Collection`, `ListView`/Table, WCAG AAA `StyleToken` Inspector, full-app Live Testing, and `3D Orbit` time-travel. |
 | **[Connect Real Data & Relational Tables](./guide-data-and-queries.md)** | Wire Hacker News / REST APIs, Firebase realtime sync, MS Access / SQL Foreign Keys & JOINs, and CSV files. |

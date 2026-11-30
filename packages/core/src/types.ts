@@ -1530,6 +1530,84 @@ export interface LeanUIProject {
 
 export type WorkflowLinkKind = 'navigate' | 'event' | 'state_sync' | 'dependency';
 export type ArchitectureLayoutMode = 'layered' | 'swimlanes' | 'clusters';
+export type ArchitectureHeatmapMode = 'project' | 'health' | 'layer' | 'reachability';
+
+/* Multi-View Scratchpad & Test-Data Wiring Board Types */
+export type ScratchpadViewportPreset = 'mobile' | 'tablet' | 'desktop' | 'custom';
+export type ScratchpadDataNodeKind = 'fixture' | 'scenario' | 'generator';
+
+export interface ScratchpadScenarioPreset {
+  id: string;
+  name: string;
+  description?: string;
+  values: Record<string, unknown>;
+}
+
+export interface ScratchpadGeneratorConfig {
+  field: string;
+  min: number;
+  max: number;
+  step: number;
+  current: number;
+  mode: 'linear' | 'boundary' | 'random';
+  seed?: number;
+}
+
+export interface ScratchpadDataNode {
+  id: string;
+  kind: ScratchpadDataNodeKind;
+  title: string;
+  x: number;
+  y: number;
+  width?: number;
+  color?: string;
+  values: Record<string, unknown>;
+  scenarios?: ScratchpadScenarioPreset[];
+  activeScenarioId?: string;
+  generator?: ScratchpadGeneratorConfig;
+}
+
+export interface ScratchpadPreviewCard {
+  id: string;
+  moduleId: string;
+  title?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  viewport: ScratchpadViewportPreset;
+  locale?: string;
+  overrides?: Record<string, unknown>;
+  notes?: string;
+}
+
+export interface ScratchpadWire {
+  id: string;
+  fromNodeId: string;
+  fromKind: 'data' | 'preview';
+  /** Output field name on the source data node / preview card, or `*` for all matching state keys. */
+  fromField: string;
+  toCardId: string;
+  /** Target state field name on the destination preview card, or `*` for all matching state keys. */
+  toField: string;
+  /** Optional pure expression transforming `x` (e.g. `Math.min(100, x * 2)` or `x + 10`). */
+  transformExpr?: string;
+  label?: string;
+  enabled?: boolean;
+}
+
+export interface ScratchpadBoard {
+  id: string;
+  name: string;
+  description?: string;
+  snapGrid?: boolean;
+  cards: ScratchpadPreviewCard[];
+  dataNodes: ScratchpadDataNode[];
+  wires: ScratchpadWire[];
+  panX?: number;
+  panY?: number;
+  zoom?: number;
+}
 
 export interface WorkflowLink {
   id: string;
@@ -1566,6 +1644,8 @@ export interface LeanUISolution {
   entryModuleId?: string;
   /** Persisted macro canvas positions & cluster state for the App Flow architecture editor. */
   appFlowLayout?: SolutionAppFlowLayout;
+  /** Persisted freeform Multi-View Scratchpad boards with live preview cards & wired test data. */
+  scratchpads?: ScratchpadBoard[];
   projects: LeanUIProject[];
   workflows: WorkflowLink[];
 }
@@ -1573,7 +1653,15 @@ export interface LeanUISolution {
 export interface SolutionTemplateMeta {
   id: string;
   name: string;
-  category: 'Starter' | 'Architecture' | 'Design System' | 'Formal Proofs' | 'Data & Cloud' | 'Showcase';
+  category:
+    | 'Starter'
+    | 'Architecture'
+    | 'Design System'
+    | 'Formal Proofs'
+    | 'Data & Cloud'
+    | 'Showcase'
+    | 'Hyper-Scale'
+    | 'Scratchpad';
   description: string;
   badge: string;
   projectsSummary: string[];

@@ -3,8 +3,8 @@ import {
   applyActionToState,
   escapeHtml,
   findModuleInSolution,
-  getAllModules,
   getNodeById,
+  getSolutionGraphIndex,
   resolveModuleGraph,
   sanitizeIdent,
   type RouteTransitionKind,
@@ -34,9 +34,12 @@ import { updatePreviewBindings } from './preview.js';
  * inspect bound shared ViewModels live, switch Desktop/Tablet/Mobile viewports,
  * and wire new view-to-view transitions right inside the prototype stage.
  */
+let protoRailQuery = '';
+
 export function renderPrototypeStage(state: StudioState, callbacks: StudioCallbacks): void {
   const host = getRequiredEl('prototypeStage');
-  const allMods = getAllModules(state.solution);
+  const idx = getSolutionGraphIndex(state.solution);
+  const allMods = idx.allModules;
   if (!allMods.length) {
     host.innerHTML = `<div class="trace-empty" style="margin:24px">No modules in Solution.</div>`;
     return;
@@ -75,17 +78,24 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
     })
     .join('');
 
-  // Left Flow Rail: All Screens/Components + Connected Shared ViewModels
-  const flowScreensHtml = allMods
-    .slice(0, 40)
+  // Left Flow Rail: 10k-scale instant searchable Views + Connected Views prioritized!
+  const railEntries = protoRailQuery.trim()
+    ? idx.search(protoRailQuery, { limit: 40 })
+    : [
+        ...conns.outgoing.map((o) => idx.moduleById.get(o.moduleId)).filter((x): x is NonNullable<typeof x> => Boolean(x)),
+        ...conns.incoming.map((i) => idx.moduleById.get(i.moduleId)).filter((x): x is NonNullable<typeof x> => Boolean(x)),
+        ...allMods.slice(0, 40)
+      ].filter((e, i, arr) => arr.findIndex((x) => x.module.id === e.module.id) === i).slice(0, 40);
+
+  const flowScreensHtml = railEntries
     .map(({ project: p, module: m }) => {
       const isCur = m.id === modId;
-      const c = getConnectedModules(state, m.id);
+      const outLen = (idx.outLinks.get(m.id) ?? []).length;
       const isConnected = conns.outgoing.some((o) => o.moduleId === m.id) || conns.incoming.some((i) => i.moduleId === m.id);
       return `<div class="proto-rail-item${isCur ? ' active' : ''}${isConnected ? ' connected' : ''}" data-proto-go="${m.id}">
         <span class="doc-tab-dot" style="background:${escapeHtml(p.color)}"></span>
-        <span class="proto-rail-name">${escapeHtml(m.name)}</span>
-        <span class="proto-rail-meta">${c.outgoing.length ? `${c.outgoing.length}→` : m.kind === 'viewmodel' ? 'VM' : ''}</span>
+        <span class="proto-rail-name" title="${escapeHtml(p.namespace)}/${escapeHtml(m.folder)}/${escapeHtml(m.name)}">${escapeHtml(m.name)}</span>
+        <span class="proto-rail-meta">${outLen ? `${outLen}→` : m.kind === 'viewmodel' ? 'VM' : ''}</span>
         <button type="button" class="mv-mini-btn" data-proto-pin="${m.id}" title="Pin in Multi-View">⊞</button>
       </div>`;
     })
@@ -186,8 +196,9 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
         state.prototypeShowFlowRail
           ? `<aside class="proto-rail scroller">
               <div class="proto-rail-sec">
-                <div class="proto-rail-hdr">Connected Views (${allMods.length})</div>
-                <div class="proto-rail-list">${flowScreensHtml}</div>
+                <div class="proto-rail-hdr">Views (${allMods.length.toLocaleString()})</div>
+                <input id="protoRailSearch" class="input-ctrl mono" style="width:100%;height:24px;font-size:10.5px;margin-bottom:6px" placeholder="Search ${allMods.length.toLocaleString()} views…" value="${escapeHtml(protoRailQuery)}" />
+                <div class="proto-rail-list">${flowScreensHtml || '<div class="af-search-empty">No matching views</div>'}</div>
               </div>
               ${
                 sharedVmsHtml
@@ -313,6 +324,17 @@ export function renderPrototypeStage(state: StudioState, callbacks: StudioCallba
   });
 
   // Wire prototype toolbar & navigation controls
+  const railSearch = host.querySelector<HTMLInputElement>('#protoRailSearch');
+  railSearch?.addEventListener('input', () => {
+    protoRailQuery = railSearch.value;
+    renderPrototypeStage(state, callbacks);
+    const nextInp = document.getElementById('protoRailSearch') as HTMLInputElement | null;
+    if (nextInp) {
+      nextInp.focus();
+      nextInp.setSelectionRange(protoRailQuery.length, protoRailQuery.length);
+    }
+  });
+
   host.querySelector('#protoBackBtn')?.addEventListener('click', () => {
     if (state.prototypeHistoryIndex > 0) {
       state.prototypeHistoryIndex--;

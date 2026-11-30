@@ -1,6 +1,6 @@
-# All 7 Studio Stage Modes — Granular Step-by-Step Guide
+# All 8 Studio Stage Modes — Granular Step-by-Step Guide
 
-LeanUI Studio gives you **7 specialized visual stage modes plus synchronized Split View** right in the Center Stage header bar (`◈ Graph`, `⬡ Flow`, `❖ Explode`, `🧊 3D Orbit`, `⊞ Multi`, `▶ Proto`, `◫ Stages`, and `⊞ Split`).
+LeanUI Studio gives you **8 specialized visual stage modes plus synchronized Split View** right in the Center Stage header bar (`◈ Graph`, `⬡ Flow`, `❖ Explode`, `🧊 3D Orbit`, `⊞ Multi`, `✎ Scratchpad`, `▶ Proto`, `⇄ Stages`, and `◫ Split`).
 
 Every mode operates on the **exact same live verified model** — switching modes never loses unsaved edits, runtime state, or recorded timeline history.
 
@@ -11,12 +11,13 @@ Every mode operates on the **exact same live verified model** — switching mode
 | Stage Mode | Button | Best Used For | Core Interactions |
 | :--- | :--- | :--- | :--- |
 | **1. 2D Node Graph** | `◈ Graph` | Building State, Logic, Proofs, Data & View nodes | Drag from Palette, drag onto wire to split, port-to-port wire, 8-handle resize, `Space+Drag` pan |
-| **2. Macro App Flow** | `⬡ Flow` | Wiring multi-screen navigation & shared ViewModels | Drag `navigate`/`state_sync`/`event` links between modules, double-click module to edit |
+| **2. Macro App Flow (10k+ Scale)** | `⬡ Flow` | Navigating & wiring 10–10,000+ Views & ViewModels | 4-tier zoom (`Galaxy` → `Folders` → `60fps Canvas 10k` + Heatmaps → Virtualized `Cards`), `<2ms` jump search |
 | **3. 3D CAD Explode** | `❖ Explode` | Inspecting State → Logic → Design → UI architecture layers | Front-based 3D orbit drag, Z-spacing slider, click exploded plane, ViewCube snap |
 | **4. 3D Orbit Timeline** | `🧊 3D Orbit` | Time-traveling across stacked 3D state frames | Drag `3DFORBIT` arcball 360°, click ViewCube faces, click any Z-depth slice to jump state |
-| **5. Multi-View Board** | `⊞ Multi` | Testing multiple screens & ViewModels live side-by-side | Pin modules, click controls in Screen 1 and watch synchronized updates in Screen 2 |
-| **6. Interactive Prototype** | `▶ Proto` | Click-through stakeholder demos & journey validation | Click navigation hotspots across screens, export zero-dependency Prototype HTML |
-| **7. Stages & Split View** | `◫ Stages` / `⊞ Split` | Auditing project health & editing two stages simultaneously | Filter by stage/project, click `⊞ Split` to pair Graph + Live Preview or dual modules |
+| **5. Multi-View Board** | `⊞ Multi` | Testing multiple screens & ViewModels live side-by-side | Searchable 10k quick-pin picker, `⇄ Connected` / `📁 Folder` batch pin, synchronized live clicks |
+| **6. Multi-View Scratchpad** | `✎ Scratchpad` | Freeform multi-view live previews & test-data wiring | Insert unlimited view previews (even multiple copies of the same view), drag wires from Fixtures, Scenarios & Generators, live `ƒ(x)` transforms & invariant badges |
+| **7. Interactive Prototype** | `▶ Proto` | Click-through stakeholder demos & journey validation | Searchable 10k flow rail, click navigation hotspots, export zero-dependency Prototype HTML |
+| **8. Stages & Split View** | `⇄ Stages` / `◫ Split` | Auditing project health & editing two stages simultaneously | Filter & paginate huge solutions, click `◫ Split` to pair Graph + Live Preview or dual modules |
 
 ---
 
@@ -115,7 +116,21 @@ Switch to **`⊞ Multi`** to run and verify multiple screens and ViewModels **si
 
 ---
 
-## Mode 6 · `▶ Proto` (Interactive Click-Through Prototype)
+## Mode 6 · `✎ Scratchpad` (Freeform Multi-View Preview & Test-Data Wiring Canvas)
+
+Switch to **`✎ Scratchpad`** to drop any number of live interactive view previews onto an infinite canvas and wire **Fixtures**, **Scenario Matrices**, **Boundary Sweep Generators**, and **Cross-View Preview Bindings** directly into their ViewModel state fields.
+
+### Step-by-Step Interactions
+1. **Insert Any View Preview (Even Multiple Copies of the Same View)**: Type into `+ Insert View (10,000 avail)…` to drop live Mobile (`340px`), Tablet (`480px`), or Desktop (`640px`) instances onto the board, or click `⧉` on any card to duplicate it for side-by-side comparison.
+2. **Add Live Test Data Nodes**: Click **`+ Fixture`** (editable key-value table), **`+ Scenario`** (1-click multi-preset switcher chips), or **`+ Generator`** (slider, `⏭ Step`, and `▶ Sweep` auto-play in `boundary` / `linear` / `random` modes).
+3. **Drag-to-Wire & Transform**: Drag from any colored right output dot (`*` or specific field) onto a Preview Card's left input dot. Click any wire pill to edit field mappings or attach a pure `ExprEngine` transform such as `Math.min(100, x * 2)`.
+4. **Watch Live Invariants & Try the Showcase**: Every card updates its Lean 4 invariant badge (`✓ N inv` vs `✗ Breach`) instantaneously. Click **`🧪 Lab Sample`** to load the 3-board Scratchpad Showcase!
+
+For full 10,000+ scale architecture details and Scratchpad recipes, see **[10,000+ Views/VMs Scalability & Scratchpad Guide](./13-large-scale-architecture-and-scratchpad.md)**.
+
+---
+
+## Mode 7 · `▶ Proto` (Interactive Click-Through Prototype)
 
 Switch to **`▶ Proto`** to walk through your connected multi-screen application as an interactive user journey and export a clickable HTML prototype for stakeholders.
 

@@ -2,6 +2,7 @@ import {
   applyActionToState,
   cloneGraph,
   computeCausalTrace,
+  computeNeighborhood,
   computeWcagContrastX10,
   escapeHtml,
   evaluateFullEnv,
@@ -12,6 +13,7 @@ import {
   getNodesByKind,
   getOutgoingEdge,
   getRootViews,
+  getSolutionGraphIndex,
   getViewChildren,
   resolveModuleGraph,
   type GraphNode,
@@ -386,7 +388,32 @@ class ExplodeStageController {
   }
 
   private buildSolutionCadModel(state: StudioState): { items: CadItem3D[]; planes: CadPlaneRect[]; links: CadLink3D[] } {
-    const allMods = getAllModules(state.solution);
+    const idx = getSolutionGraphIndex(state.solution);
+    const totalMods = idx.allModules.length;
+    let allMods: Array<{ project: { name: string; color: string }; module: LeanUIModule }>;
+    if (totalMods > 36) {
+      // Safe 10k-scale slice: explode active module's 2-hop neighborhood + active folder slice (capped at 36 layers)
+      const activeId = state.activeModuleId || idx.allModules[0]?.module.id;
+      const activeEntry = activeId ? idx.moduleById.get(activeId) : null;
+      const picked = new Map<string, { project: { name: string; color: string }; module: LeanUIModule }>();
+      if (activeEntry) {
+        picked.set(activeEntry.module.id, { project: activeEntry.project, module: activeEntry.module });
+        const hood = computeNeighborhood(state.solution, activeEntry.module.id, 2);
+        for (const id of hood.moduleIds) {
+          if (picked.size >= 36) break;
+          const e = idx.moduleById.get(id);
+          if (e) picked.set(id, { project: e.project, module: e.module });
+        }
+        for (const m of activeEntry.project.modules) {
+          if (picked.size >= 36) break;
+          if (!picked.has(m.id)) picked.set(m.id, { project: activeEntry.project, module: m });
+        }
+      }
+      allMods = [...picked.values()];
+    } else {
+      allMods = idx.allModules.map((e) => ({ project: e.project, module: e.module }));
+    }
+
     const rawItems: CadItem3D[] = [];
     const links: CadLink3D[] = [];
     const layerGap = 40 + this.explodeFactor * 134;

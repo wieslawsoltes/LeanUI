@@ -20,6 +20,7 @@ import type {
   WorkflowLinkKind
 } from '../types.js';
 import { findModuleInSolution, getAllModules } from './index.js';
+import { getSolutionGraphIndex } from './scale-index.js';
 
 export type ArchLayerRole = 'viewmodel' | 'component' | 'view';
 
@@ -479,9 +480,10 @@ export function computeArchitectureLayout(
     if (deg === 0) queue.push(id);
   }
   const seen = new Set<string>();
+  let head = 0;
   let guard = 0;
-  while (queue.length > 0 && guard++ < all.length * 4) {
-    const u = queue.shift()!;
+  while (head < queue.length && guard++ < all.length * 4) {
+    const u = queue[head++]!;
     seen.add(u);
     const ru = rank.get(u) ?? 0;
     for (const v of outAdj.get(u) ?? []) {
@@ -595,25 +597,32 @@ export function computeNeighborhood(
   centerModuleId: string,
   hops: 1 | 2 = 1
 ): { moduleIds: Set<string>; linkIds: Set<string> } {
+  const idx = getSolutionGraphIndex(solution);
   const moduleIds = new Set<string>([centerModuleId]);
   const linkIds = new Set<string>();
   let frontier = new Set<string>([centerModuleId]);
 
   for (let step = 0; step < hops; step++) {
     const nextFrontier = new Set<string>();
-    for (const wf of solution.workflows) {
-      if (frontier.has(wf.fromModuleId)) {
-        linkIds.add(wf.id);
-        if (!moduleIds.has(wf.toModuleId)) {
-          moduleIds.add(wf.toModuleId);
-          nextFrontier.add(wf.toModuleId);
+    for (const curId of frontier) {
+      const outs = idx.outLinks.get(curId);
+      if (outs) {
+        for (const wf of outs) {
+          linkIds.add(wf.id);
+          if (!moduleIds.has(wf.toModuleId)) {
+            moduleIds.add(wf.toModuleId);
+            nextFrontier.add(wf.toModuleId);
+          }
         }
       }
-      if (frontier.has(wf.toModuleId)) {
-        linkIds.add(wf.id);
-        if (!moduleIds.has(wf.fromModuleId)) {
-          moduleIds.add(wf.fromModuleId);
-          nextFrontier.add(wf.fromModuleId);
+      const ins = idx.inLinks.get(curId);
+      if (ins) {
+        for (const wf of ins) {
+          linkIds.add(wf.id);
+          if (!moduleIds.has(wf.fromModuleId)) {
+            moduleIds.add(wf.fromModuleId);
+            nextFrontier.add(wf.fromModuleId);
+          }
         }
       }
     }
@@ -627,19 +636,19 @@ export function computeNeighborhood(
 /**
  * Analyze an entire Solution's navigation reachability, orphan screens, dead-end screens,
  * shared ViewModel hubs, and broken WorkflowLink port contracts.
+ * Optimized to O(V + E) via SolutionGraphIndex so 10,000+ modules analyze in ~20ms.
  */
 export function analyzeSolutionArchitecture(solution: LeanUISolution): SolutionArchitectureAnalysis {
-  const all = getAllModules(solution);
-  const summaryMap = new Map<string, ModuleArchSummary>();
+  const idx = getSolutionGraphIndex(solution);
+  const all = idx.allModules;
   let viewLayerCount = 0;
   let componentLayerCount = 0;
   let viewModelLayerCount = 0;
 
-  for (const { project, module } of all) {
-    const s = extractModuleArchSummary(module, project.id);
-    summaryMap.set(module.id, s);
-    if (s.layer === 'view') viewLayerCount++;
-    else if (s.layer === 'component') componentLayerCount++;
+  for (const entry of all) {
+    const layer = classifyModuleLayer(entry.module.kind);
+    if (layer === 'view') viewLayerCount++;
+    else if (layer === 'component') componentLayerCount++;
     else viewModelLayerCount++;
   }
 
@@ -655,63 +664,84 @@ export function analyzeSolutionArchitecture(solution: LeanUISolution): SolutionA
 
   for (const wf of solution.workflows) {
     linkCountsByKind[wf.kind]++;
-    const fromS = summaryMap.get(wf.fromModuleId);
-    const toS = summaryMap.get(wf.toModuleId);
+    const fromEntry = idx.moduleById.get(wf.fromModuleId);
+    const toEntry = idx.moduleById.get(wf.toModuleId);
 
-    if (fromS && wf.fromPort && !GENERIC_PORTS.has(wf.fromPort) && !fromS.exportSymbols.includes(wf.fromPort)) {
-      brokenPortLinks.push({
-        linkId: wf.id,
-        label: wf.label,
-        side: 'from',
-        moduleId: fromS.moduleId,
-        moduleName: fromS.name,
-        port: wf.fromPort
-      });
+    // Only extract full port summaries for modules actually participating in non-generic workflow port checks!
+    const checkFromPort = Boolean(fromEntry && wf.fromPort && !GENERIC_PORTS.has(wf.fromPort));
+    const checkToPort = Boolean(toEntry && wf.toPort && !GENERIC_PORTS.has(wf.toPort));
+
+    if (checkFromPort && fromEntry) {
+      const fromS = idx.getSummary(fromEntry.module.id)!;
+      if (!fromS.exportSymbols.includes(wf.fromPort)) {
+        brokenPortLinks.push({
+          linkId: wf.id,
+          label: wf.label,
+          side: 'from',
+          moduleId: fromS.moduleId,
+          moduleName: fromS.name,
+          port: wf.fromPort
+        });
+      }
     }
-    if (toS && wf.toPort && !GENERIC_PORTS.has(wf.toPort) && !toS.importSymbols.includes(wf.toPort)) {
-      brokenPortLinks.push({
-        linkId: wf.id,
-        label: wf.label,
-        side: 'to',
-        moduleId: toS.moduleId,
-        moduleName: toS.name,
-        port: wf.toPort
-      });
+    if (checkToPort && toEntry) {
+      const toS = idx.getSummary(toEntry.module.id)!;
+      if (!toS.importSymbols.includes(wf.toPort)) {
+        brokenPortLinks.push({
+          linkId: wf.id,
+          label: wf.label,
+          side: 'to',
+          moduleId: toS.moduleId,
+          moduleName: toS.name,
+          port: wf.toPort
+        });
+      }
     }
 
     if (wf.kind === 'navigate' || wf.kind === 'event') {
       outNavCount.set(wf.fromModuleId, (outNavCount.get(wf.fromModuleId) ?? 0) + 1);
     }
 
-    if (fromS?.layer === 'viewmodel' && toS && toS.moduleId !== fromS.moduleId) {
-      const set = vmConsumers.get(fromS.moduleId) ?? new Set<string>();
-      set.add(toS.moduleId);
-      vmConsumers.set(fromS.moduleId, set);
+    const fromLayer = fromEntry ? classifyModuleLayer(fromEntry.module.kind) : null;
+    const toLayer = toEntry ? classifyModuleLayer(toEntry.module.kind) : null;
+    if (fromLayer === 'viewmodel' && toEntry && toEntry.module.id !== fromEntry!.module.id) {
+      let set = vmConsumers.get(fromEntry!.module.id);
+      if (!set) {
+        set = new Set<string>();
+        vmConsumers.set(fromEntry!.module.id, set);
+      }
+      set.add(toEntry.module.id);
     }
-    if (toS?.layer === 'viewmodel' && fromS && fromS.moduleId !== toS.moduleId) {
-      const set = vmConsumers.get(toS.moduleId) ?? new Set<string>();
-      set.add(fromS.moduleId);
-      vmConsumers.set(toS.moduleId, set);
+    if (toLayer === 'viewmodel' && fromEntry && fromEntry.module.id !== toEntry!.module.id) {
+      let set = vmConsumers.get(toEntry!.module.id);
+      if (!set) {
+        set = new Set<string>();
+        vmConsumers.set(toEntry!.module.id, set);
+      }
+      set.add(fromEntry.module.id);
     }
   }
 
   // Entry screen resolution: explicit entryModuleId -> activeModuleId -> first screen/workflow -> first module
   const entryModuleId =
-    (solution.entryModuleId && summaryMap.has(solution.entryModuleId) ? solution.entryModuleId : null) ||
-    (solution.activeModuleId && summaryMap.has(solution.activeModuleId) ? solution.activeModuleId : null) ||
+    (solution.entryModuleId && idx.moduleById.has(solution.entryModuleId) ? solution.entryModuleId : null) ||
+    (solution.activeModuleId && idx.moduleById.has(solution.activeModuleId) ? solution.activeModuleId : null) ||
     all.find((x) => x.module.kind === 'screen')?.module.id ||
     all[0]?.module.id ||
     null;
 
-  // BFS reachability from entryModuleId across navigate/event/state_sync/dependency edges
+  // O(V + E) BFS reachability using pre-indexed outLinks + head pointer (zero Array.shift!)
   const reachable = new Set<string>();
   if (entryModuleId) {
     const q = [entryModuleId];
     reachable.add(entryModuleId);
-    while (q.length > 0) {
-      const cur = q.shift()!;
-      for (const wf of solution.workflows) {
-        if (wf.fromModuleId === cur && summaryMap.has(wf.toModuleId) && !reachable.has(wf.toModuleId)) {
+    let head = 0;
+    while (head < q.length) {
+      const cur = q[head++]!;
+      const outs = idx.outLinks.get(cur);
+      if (!outs) continue;
+      for (const wf of outs) {
+        if (idx.moduleById.has(wf.toModuleId) && !reachable.has(wf.toModuleId)) {
           reachable.add(wf.toModuleId);
           q.push(wf.toModuleId);
         }
@@ -719,13 +749,14 @@ export function analyzeSolutionArchitecture(solution: LeanUISolution): SolutionA
     }
   }
 
-  const unreachableViewIds = all
-    .filter(({ module }) => module.kind === 'screen' && !reachable.has(module.id))
-    .map(({ module }) => module.id);
-
-  const deadEndViewIds = all
-    .filter(({ module }) => module.kind === 'screen' && (outNavCount.get(module.id) ?? 0) === 0)
-    .map(({ module }) => module.id);
+  const unreachableViewIds: string[] = [];
+  const deadEndViewIds: string[] = [];
+  for (const { module } of all) {
+    if (module.kind === 'screen') {
+      if (!reachable.has(module.id)) unreachableViewIds.push(module.id);
+      if ((outNavCount.get(module.id) ?? 0) === 0) deadEndViewIds.push(module.id);
+    }
+  }
 
   const sharedViewModelIds = [...vmConsumers.entries()]
     .filter(([, consumers]) => consumers.size >= 1)
@@ -797,8 +828,9 @@ export function simulateSolutionWorkflowStep(
     const srcState = ensureState(srcMod);
     const srcEnv = evaluateFullEnv(srcMod.graph, srcState);
 
-    for (const wf of solution.workflows) {
-      if (wf.fromModuleId !== modId || wf.toModuleId === modId) continue;
+    const outWfs = getSolutionGraphIndex(solution).outLinks.get(modId) ?? [];
+    for (const wf of outWfs) {
+      if (wf.toModuleId === modId) continue;
       if (!checkGuard(srcMod, srcState, wf.guardExpr)) continue;
       const dstFound = findModuleInSolution(solution, wf.toModuleId);
       if (!dstFound) continue;

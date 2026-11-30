@@ -17,7 +17,9 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 54, 'Should expose all 54 full-IDE & macro MCP tools');
+  assert.equal(toolsRes.result.tools.length, 56, 'Should expose all 56 full-IDE & macro MCP tools');
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_folder_clusters'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_scratchpad'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'scaffold_solution'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'analyze_solution_architecture'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'prove_lean'));
@@ -378,7 +380,7 @@ test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Di
     method: 'tools/call',
     params: { name: 'scaffold_solution', arguments: { action: 'list_templates' } }
   });
-  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 6);
+  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 8);
   assert.equal(tplList.result.structuredContent.projectTemplates.length, 6);
   assert.equal(tplList.result.structuredContent.moduleTemplates.length, 14);
 
@@ -455,7 +457,7 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 54);
+  assert.equal(caps.result.structuredContent.toolCount, 56);
   assert.equal(caps.result.structuredContent.nodeKindCount, 75);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module
@@ -841,4 +843,50 @@ test('MCP node sizing, preview viewport presets, auto-size all, match sizes & si
     params: { name: 'manage_subprogram_or_group', arguments: { action: 'reset_sizes' } }
   });
   assert.ok(resetRes.result.structuredContent.resetCount >= 3);
+});
+
+test('MCP 10k-scale inspect_folder_clusters & manage_scratchpad tools', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+
+  // Scaffold Scratchpad Showcase & inspect its 3 pre-wired boards
+  await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 501,
+    method: 'tools/call',
+    params: { name: 'scaffold_solution', arguments: { action: 'create_solution', templateId: 'scratchpad_showcase', name: 'McpPadLab' } }
+  });
+
+  const listRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 502,
+    method: 'tools/call',
+    params: { name: 'manage_scratchpad', arguments: { action: 'list' } }
+  });
+  assert.equal(listRes.result.structuredContent.count, 3);
+
+  const evalRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 503,
+    method: 'tools/call',
+    params: { name: 'manage_scratchpad', arguments: { action: 'evaluate', boardId: 'sp_board_responsive_matrix' } }
+  });
+  assert.equal(evalRes.result.structuredContent.cards.length, 3);
+
+  // Step generator & verify updated state
+  const stepRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 504,
+    method: 'tools/call',
+    params: { name: 'manage_scratchpad', arguments: { action: 'step_generator', boardId: 'sp_board_responsive_matrix', dataNodeId: 'sp_rm_gen' } }
+  });
+  assert.equal(stepRes.result.structuredContent.cards.length, 3);
+
+  // Inspect folder clusters on a project
+  const fcRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 505,
+    method: 'tools/call',
+    params: { name: 'inspect_folder_clusters', arguments: { projectId: 'CoreDesignSystem' } }
+  });
+  assert.ok(fcRes.result.structuredContent.folderCount >= 1);
 });

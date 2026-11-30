@@ -1,7 +1,7 @@
 import {
   addWorkflowLink,
   escapeHtml,
-  getAllModules,
+  getSolutionGraphIndex,
   removeWorkflowLink,
   type LeanUIModule,
   type LeanUIProject,
@@ -18,21 +18,26 @@ const LINK_COLORS: Record<WorkflowLinkKind, string> = {
   dependency: '#7c3aed'
 };
 
+let wfSearchQuery = '';
+let wfPageIndex = 0;
+const WF_PAGE_SIZE = 48;
+
 export function renderWorkflowView(state: StudioState, callbacks: StudioCallbacks): void {
   const host = getRequiredEl('workflowStage');
   const sln = state.solution;
-  const allMods = getAllModules(sln);
+  const idx = getSolutionGraphIndex(sln);
+  const allMods = idx.allModules;
   const ver = state.solutionVerification;
 
   const filterProjId = state.workflowFilterProjectId || 'all';
-  const filteredProj = filterProjId !== 'all' ? sln.projects.find((p) => p.id === filterProjId) : null;
-  const isMacroProjects = !filteredProj && allMods.length > 48;
+  const filteredProj = filterProjId !== 'all' ? idx.projectById.get(filterProjId) ?? null : null;
+  const isMacroProjects = !filteredProj && !wfSearchQuery.trim() && allMods.length > 48;
   const viewStyle = isMacroProjects ? 'graph' : state.workflowViewStyle || 'stages';
 
   const projectOpts = [
-    `<option value="all"${filterProjId === 'all' ? ' selected' : ''}>All Projects (${sln.projects.length} proj · ${allMods.length} mod)</option>`,
+    `<option value="all"${filterProjId === 'all' ? ' selected' : ''}>All Projects (${sln.projects.length} proj · ${allMods.length.toLocaleString()} mod)</option>`,
     ...sln.projects.map(
-      (p) => `<option value="${escapeHtml(p.id)}"${filterProjId === p.id ? ' selected' : ''}>${escapeHtml(p.name)} (${p.modules.length} mod)</option>`
+      (p) => `<option value="${escapeHtml(p.id)}"${filterProjId === p.id ? ' selected' : ''}>${escapeHtml(p.name)} (${p.modules.length.toLocaleString()} mod)</option>`
     )
   ].join('');
 
@@ -44,8 +49,8 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
   const linkListHtml = sln.workflows
     .slice(0, 28)
     .map((wf) => {
-      const from = allMods.find((x) => x.module.id === wf.fromModuleId)?.module.name || wf.fromModuleId;
-      const to = allMods.find((x) => x.module.id === wf.toModuleId)?.module.name || wf.toModuleId;
+      const from = idx.moduleById.get(wf.fromModuleId)?.module.name || wf.fromModuleId;
+      const to = idx.moduleById.get(wf.toModuleId)?.module.name || wf.toModuleId;
       return `<div class="wf-link-pill">
         <span class="dot" style="background:${LINK_COLORS[wf.kind]}"></span>
         <span>${escapeHtml(from)} → ${escapeHtml(to)} (${escapeHtml(wf.label)})</span>
@@ -54,12 +59,21 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
     })
     .join('');
 
+  const matchingPool = wfSearchQuery.trim()
+    ? idx
+        .search(wfSearchQuery, { limit: 400, projectId: filteredProj ? filteredProj.id : undefined })
+        .map((e) => ({ project: e.project, module: e.module }))
+    : filteredProj
+      ? filteredProj.modules.map((m) => ({ project: filteredProj, module: m }))
+      : allMods.map((e) => ({ project: e.project, module: e.module }));
+  const totalPages = Math.max(1, Math.ceil(matchingPool.length / WF_PAGE_SIZE));
+  if (wfPageIndex >= totalPages) wfPageIndex = totalPages - 1;
+  const pageSlice = matchingPool.slice(wfPageIndex * WF_PAGE_SIZE, (wfPageIndex + 1) * WF_PAGE_SIZE);
+
   let mainBodyHtml = '';
 
   if (viewStyle === 'stages') {
-    const shownMods = filteredProj
-      ? filteredProj.modules.slice(0, 48).map((m) => ({ project: filteredProj, module: m }))
-      : allMods.slice(0, 48);
+    const shownMods = pageSlice;
 
     const lanes: Array<{
       id: string;
@@ -278,7 +292,18 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
           <button type="button" class="stage-seg-btn${viewStyle === 'graph' ? ' active' : ''}" data-wf-style="graph">Flow Graph</button>
         </div>
         <select id="wfProjFilter" class="console-select">${projectOpts}</select>
-        ${isMacroProjects ? `<span class="wf-mode-chip">Macro (${allMods.length} mod)</span>` : ''}
+        <input id="wfSearchInput" class="input-ctrl mono" style="width:150px;height:24px;font-size:10.5px" placeholder="Filter ${allMods.length.toLocaleString()} mod…" value="${escapeHtml(wfSearchQuery)}" />
+        ${
+          !isMacroProjects && totalPages > 1
+            ? `<div class="btn-seg">
+                <button type="button" class="btn btn-sm" id="wfPrevPageBtn" ${wfPageIndex === 0 ? 'disabled' : ''}>‹</button>
+                <span class="wf-mode-chip">${wfPageIndex + 1}/${totalPages}</span>
+                <button type="button" class="btn btn-sm" id="wfNextPageBtn" ${wfPageIndex >= totalPages - 1 ? 'disabled' : ''}>›</button>
+              </div>`
+            : isMacroProjects
+              ? `<span class="wf-mode-chip">Macro (${allMods.length.toLocaleString()} mod)</span>`
+              : ''
+        }
       </div>
       <div class="wf-toolbar-right">
         <select id="wfFromMod" class="console-select" title="Source Module">${modOptions}</select>
@@ -306,7 +331,32 @@ export function renderWorkflowView(state: StudioState, callbacks: StudioCallback
 
   getRequiredEl<HTMLSelectElement>('wfProjFilter').addEventListener('change', (e) => {
     state.workflowFilterProjectId = (e.target as HTMLSelectElement).value;
+    wfPageIndex = 0;
     renderWorkflowView(state, callbacks);
+  });
+
+  const wfSearch = host.querySelector<HTMLInputElement>('#wfSearchInput');
+  wfSearch?.addEventListener('input', () => {
+    wfSearchQuery = wfSearch.value;
+    wfPageIndex = 0;
+    renderWorkflowView(state, callbacks);
+    const nextInp = document.getElementById('wfSearchInput') as HTMLInputElement | null;
+    if (nextInp) {
+      nextInp.focus();
+      nextInp.setSelectionRange(wfSearchQuery.length, wfSearchQuery.length);
+    }
+  });
+  host.querySelector('#wfPrevPageBtn')?.addEventListener('click', () => {
+    if (wfPageIndex > 0) {
+      wfPageIndex--;
+      renderWorkflowView(state, callbacks);
+    }
+  });
+  host.querySelector('#wfNextPageBtn')?.addEventListener('click', () => {
+    if (wfPageIndex < totalPages - 1) {
+      wfPageIndex++;
+      renderWorkflowView(state, callbacks);
+    }
   });
 
   getRequiredEl('wfAddLinkBtn').addEventListener('click', () => {

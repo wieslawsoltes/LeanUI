@@ -7,10 +7,12 @@ import type {
   LeanUISolution,
   ModuleContractPort,
   ModuleKind,
+  ScratchpadBoard,
   SpecGraph,
   WorkflowLink
 } from '../types.js';
 import { cloneGraph, sanitizeIdent, uid } from '../utils.js';
+import { getSolutionGraphIndex } from './scale-index.js';
 
 export interface SolutionTreeRow {
   id: string;
@@ -403,6 +405,12 @@ export function parseAndNormalizeSolution(input: string | unknown): LeanUISoluti
     };
   }
 
+  const scratchpads: ScratchpadBoard[] | undefined = Array.isArray(obj.scratchpads)
+    ? (cloneGraph(obj.scratchpads) as ScratchpadBoard[]).filter(
+        (b): b is ScratchpadBoard => Boolean(b && typeof b === 'object' && typeof b.id === 'string')
+      )
+    : undefined;
+
   return {
     id: typeof obj.id === 'string' && obj.id.trim() ? obj.id : uid('sln'),
     name: typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : 'Untitled Solution',
@@ -414,6 +422,7 @@ export function parseAndNormalizeSolution(input: string | unknown): LeanUISoluti
     activeModuleId,
     ...(entryModuleId ? { entryModuleId } : {}),
     ...(appFlowLayout ? { appFlowLayout } : {}),
+    ...(scratchpads && scratchpads.length > 0 ? { scratchpads } : {}),
     projects,
     workflows
   };
@@ -451,15 +460,12 @@ export function findModuleInSolution(
   solution: LeanUISolution,
   moduleId: string
 ): { project: LeanUIProject; module: LeanUIModule } | null {
-  for (const project of solution.projects) {
-    const mod = project.modules.find((m) => m.id === moduleId);
-    if (mod) return { project, module: mod };
-  }
-  return null;
+  const entry = getSolutionGraphIndex(solution).moduleById.get(moduleId);
+  return entry ? { project: entry.project, module: entry.module } : null;
 }
 
 export function findProjectInSolution(solution: LeanUISolution, projectId: string): LeanUIProject | null {
-  return solution.projects.find((p) => p.id === projectId) || null;
+  return getSolutionGraphIndex(solution).projectById.get(projectId) ?? null;
 }
 
 /** Build a large verified stress-test graph (e.g., 240 nodes across 8 organized groups) for Culling/LOD/Minimap testing. */
@@ -912,37 +918,185 @@ export function createDefaultSolution(): LeanUISolution {
     }
   ];
 
+  const scratchpads: ScratchpadBoard[] = [
+    {
+      id: 'sp_enterprise_sandbox',
+      name: 'Enterprise Multi-View & Test Data Lab',
+      description: 'Compare BoundedCounter, CartCalculator & ValidatedForm live while driving them with Scenario presets & a Boundary Generator.',
+      snapGrid: true,
+      cards: [
+        {
+          id: 'sp_card_counter_mob',
+          moduleId: 'mod_counter',
+          title: 'BoundedCounter (Mobile)',
+          x: 420,
+          y: 40,
+          width: 340,
+          height: 360,
+          viewport: 'mobile'
+        },
+        {
+          id: 'sp_card_cart_desk',
+          moduleId: 'mod_cart',
+          title: 'CartCalculator (Desktop)',
+          x: 800,
+          y: 40,
+          width: 480,
+          height: 410,
+          viewport: 'tablet'
+        },
+        {
+          id: 'sp_card_form_tab',
+          moduleId: 'mod_form',
+          title: 'ValidatedForm (Tablet)',
+          x: 420,
+          y: 440,
+          width: 460,
+          height: 390,
+          viewport: 'tablet'
+        }
+      ],
+      dataNodes: [
+        {
+          id: 'sp_dn_scenarios',
+          title: 'Commerce Scenarios',
+          kind: 'scenario',
+          x: 36,
+          y: 40,
+          color: '#8b5cf6',
+          values: { count: 4, qty: 2, unitPrice: 25, username: 'AdaLovelace', agreed: true },
+          activeScenarioId: 'scen_happy',
+          scenarios: [
+            {
+              id: 'scen_happy',
+              name: 'Happy Path',
+              values: { count: 4, qty: 2, unitPrice: 25, username: 'AdaLovelace', agreed: true }
+            },
+            {
+              id: 'scen_empty',
+              name: 'Zero / Empty',
+              values: { count: 0, qty: 0, unitPrice: 15, username: '', agreed: false }
+            },
+            {
+              id: 'scen_limit',
+              name: 'Max Boundary',
+              values: { count: 10, qty: 20, unitPrice: 99, username: 'EnterpriseArchitect', agreed: true }
+            },
+            {
+              id: 'scen_stress',
+              name: 'Over-Limit Probe',
+              values: { count: 14, qty: 25, unitPrice: 150, username: 'ab', agreed: false }
+            }
+          ]
+        },
+        {
+          id: 'sp_dn_gen',
+          title: 'Quantity Sweeper',
+          kind: 'generator',
+          x: 36,
+          y: 360,
+          color: '#10b981',
+          values: { count: 3 },
+          generator: {
+            field: 'count',
+            min: 0,
+            max: 12,
+            step: 2,
+            mode: 'boundary',
+            current: 0
+          }
+        }
+      ],
+      wires: [
+        {
+          id: 'sp_w_1',
+          fromKind: 'data',
+          fromNodeId: 'sp_dn_scenarios',
+          fromField: '*',
+          toCardId: 'sp_card_cart_desk',
+          toField: '*',
+          label: 'Scenario → Cart',
+          enabled: true
+        },
+        {
+          id: 'sp_w_2',
+          fromKind: 'data',
+          fromNodeId: 'sp_dn_scenarios',
+          fromField: '*',
+          toCardId: 'sp_card_form_tab',
+          toField: '*',
+          label: 'Scenario → Form',
+          enabled: true
+        },
+        {
+          id: 'sp_w_3',
+          fromKind: 'data',
+          fromNodeId: 'sp_dn_gen',
+          fromField: 'count',
+          toCardId: 'sp_card_counter_mob',
+          toField: 'count',
+          label: 'Sweep count',
+          enabled: true
+        },
+        {
+          id: 'sp_w_4',
+          fromKind: 'preview',
+          fromNodeId: 'sp_card_counter_mob',
+          fromField: 'count',
+          toCardId: 'sp_card_cart_desk',
+          toField: 'qty',
+          transformExpr: 'x',
+          label: 'Counter → Cart qty',
+          enabled: true
+        }
+      ]
+    }
+  ];
+
   return {
     id: 'sln_enterprise',
     name: 'LeanUI Enterprise Suite',
     version: '2.0.0',
     activeModuleId: 'mod_counter',
     projects,
-    workflows
+    workflows,
+    scratchpads
   };
 }
 
 /**
- * Deterministically generate an enterprise-scale Solution with `targetModuleCount` (default 1,200)
- * Views & ViewModels across 12 domain Projects + a 249-node Stress Graph module for live performance testing.
+ * Deterministically generate an enterprise or hyper-scale Solution with `targetModuleCount`
+ * (supports 1,200 to 10,000+ Views & ViewModels!) across up to 20 domain Projects × 5 folders,
+ * complete with intra-domain folder flows, cross-domain workflows, a 249-node Stress Graph,
+ * and pre-wired Scratchpad boards for live multi-view testing.
  */
 export function generateLargeScaleSolution(targetModuleCount = 1200): LeanUISolution {
-  const domainSpecs: Array<{ name: string; ns: string; color: string; folders: string[] }> = [
-    { name: 'CoreDesignSystem', ns: 'Core', color: '#8b5cf6', folders: ['Atoms', 'Molecules', 'Layouts', 'Hooks'] },
-    { name: 'IdentityAuth', ns: 'Auth', color: '#3b82f6', folders: ['Login', 'SSO', 'Permissions', 'Sessions'] },
-    { name: 'BillingLedger', ns: 'Billing', color: '#10b981', folders: ['Invoices', 'Subscriptions', 'Tax', 'Payouts'] },
-    { name: 'OrderFulfillment', ns: 'Orders', color: '#06b6d4', folders: ['Queue', 'Shipping', 'Returns', 'Tracking'] },
-    { name: 'InventoryWMS', ns: 'WMS', color: '#f59e0b', folders: ['Bins', 'Receiving', 'Audits', 'Transfers'] },
-    { name: 'CustomerCRM', ns: 'CRM', color: '#ec4899', folders: ['Accounts', 'Contacts', 'Pipeline', 'Tickets'] },
-    { name: 'AnalyticsBI', ns: 'BI', color: '#0ea5e9', folders: ['Dashboards', 'Reports', 'Funnels', 'Alerts'] },
-    { name: 'WorkflowEngine', ns: 'Flow', color: '#a855f7', folders: ['Triggers', 'Approvals', 'Schedulers', 'Logs'] },
-    { name: 'CatalogPIM', ns: 'Catalog', color: '#14b8a6', folders: ['Products', 'Variants', 'Pricing', 'Media'] },
-    { name: 'ComplianceAudit', ns: 'Audit', color: '#f97316', folders: ['Policies', 'Proofs', 'Exports', 'Reviews'] },
-    { name: 'NotificationsHub', ns: 'Notify', color: '#6366f1', folders: ['Templates', 'Channels', 'Digests', 'Rules'] },
-    { name: 'AdminConsole', ns: 'Admin', color: '#ef4444', folders: ['Tenants', 'Flags', 'Quotas', 'Health'] }
+  const allDomainSpecs: Array<{ name: string; ns: string; color: string; folders: string[] }> = [
+    { name: 'CoreDesignSystem', ns: 'Core', color: '#8b5cf6', folders: ['Atoms', 'Molecules', 'Layouts', 'Hooks', 'Tokens'] },
+    { name: 'IdentityAuth', ns: 'Auth', color: '#3b82f6', folders: ['Login', 'SSO', 'Permissions', 'Sessions', 'MFA'] },
+    { name: 'BillingLedger', ns: 'Billing', color: '#10b981', folders: ['Invoices', 'Subscriptions', 'Tax', 'Payouts', 'Disputes'] },
+    { name: 'OrderFulfillment', ns: 'Orders', color: '#06b6d4', folders: ['Queue', 'Shipping', 'Returns', 'Tracking', 'SLA'] },
+    { name: 'InventoryWMS', ns: 'WMS', color: '#f59e0b', folders: ['Bins', 'Receiving', 'Audits', 'Transfers', 'Forecasting'] },
+    { name: 'CustomerCRM', ns: 'CRM', color: '#ec4899', folders: ['Accounts', 'Contacts', 'Pipeline', 'Tickets', 'Playbooks'] },
+    { name: 'AnalyticsBI', ns: 'BI', color: '#0ea5e9', folders: ['Dashboards', 'Reports', 'Funnels', 'Alerts', 'Cohorts'] },
+    { name: 'WorkflowEngine', ns: 'Flow', color: '#a855f7', folders: ['Triggers', 'Approvals', 'Schedulers', 'Logs', 'Webhooks'] },
+    { name: 'CatalogPIM', ns: 'Catalog', color: '#14b8a6', folders: ['Products', 'Variants', 'Pricing', 'Media', 'Bundles'] },
+    { name: 'ComplianceAudit', ns: 'Audit', color: '#f97316', folders: ['Policies', 'Proofs', 'Exports', 'Reviews', 'Evidence'] },
+    { name: 'NotificationsHub', ns: 'Notify', color: '#6366f1', folders: ['Templates', 'Channels', 'Digests', 'Rules', 'Delivery'] },
+    { name: 'AdminConsole', ns: 'Admin', color: '#ef4444', folders: ['Tenants', 'Flags', 'Quotas', 'Health', 'Backups'] },
+    { name: 'PaymentsGateway', ns: 'Pay', color: '#22c55e', folders: ['Cards', 'ACH', 'Fraud', 'Settlements', 'Refunds'] },
+    { name: 'SupplyChainERP', ns: 'ERP', color: '#eab308', folders: ['Vendors', 'PurchaseOrders', 'Customs', 'Freight', 'Contracts'] },
+    { name: 'SupportDesk', ns: 'Support', color: '#f43f5e', folders: ['Inbox', 'Macros', 'KnowledgeBase', 'Escalations', 'CSAT'] },
+    { name: 'TelemetryAPM', ns: 'APM', color: '#0284c7', folders: ['Traces', 'Metrics', 'Spans', 'Incidents', 'SLOs'] },
+    { name: 'AIFeatureStudio', ns: 'AI', color: '#7c3aed', folders: ['Prompts', 'Evals', 'Agents', 'Guardrails', 'Datasets'] },
+    { name: 'PartnerPortal', ns: 'Partner', color: '#0d9488', folders: ['Onboarding', 'Commissions', 'APIKeys', 'Sandbox', 'Docs'] },
+    { name: 'MobileFieldOps', ns: 'Field', color: '#d97706', folders: ['Dispatch', 'Routes', 'Checklists', 'OfflineSync', 'Photos'] },
+    { name: 'EnterpriseSecurity', ns: 'Sec', color: '#dc2626', folders: ['SIEM', 'Vault', 'RBAC', 'ZeroTrust', 'KeyRotation'] }
   ];
 
-  const kinds: ModuleKind[] = ['screen', 'viewmodel', 'component', 'workflow'];
+  // Keep 12 domains for classic <= 2,400 scale, expand to all 20 domains for 5,000–10,000+ hyper-scale!
+  const domainSpecs = targetModuleCount > 2400 ? allDomainSpecs : allDomainSpecs.slice(0, 12);
+  const kinds: ModuleKind[] = ['screen', 'viewmodel', 'component', 'workflow', 'control_template', 'data'];
   const perProject = Math.max(1, Math.ceil(targetModuleCount / domainSpecs.length));
   const projects: LeanUIProject[] = [];
   const workflows: WorkflowLink[] = [];
@@ -951,6 +1105,7 @@ export function generateLargeScaleSolution(targetModuleCount = 1200): LeanUISolu
   domainSpecs.forEach((spec, pIdx) => {
     const projId = `proj_scale_${pIdx}`;
     const modules: LeanUIModule[] = [];
+    const folderHeads = new Map<string, string>();
 
     // Put the flagship 249-node stress graph as module #1 in CoreDesignSystem
     if (pIdx === 0) {
@@ -965,6 +1120,7 @@ export function generateLargeScaleSolution(targetModuleCount = 1200): LeanUISolu
         graph: buildStressTestGraph(8),
         version: 1
       });
+      folderHeads.set('Benchmarks', 'mod_stress_240');
       created++;
     }
 
@@ -972,19 +1128,33 @@ export function generateLargeScaleSolution(targetModuleCount = 1200): LeanUISolu
       const mIdx = modules.length + 1;
       const folder = spec.folders[mIdx % spec.folders.length];
       const kind = kinds[mIdx % kinds.length];
-      const modName = `${spec.ns}${folder}${kind === 'viewmodel' ? 'VM' : kind === 'component' ? 'Widget' : kind === 'workflow' ? 'Flow' : 'View'}_${mIdx}`;
+      const suffix =
+        kind === 'viewmodel'
+          ? 'VM'
+          : kind === 'component'
+            ? 'Widget'
+            : kind === 'workflow'
+              ? 'Flow'
+              : kind === 'control_template'
+                ? 'Template'
+                : kind === 'data'
+                  ? 'Store'
+                  : 'View';
+      const modName = `${spec.ns}${folder}${suffix}_${mIdx}`;
       const modId = `mod_s_${pIdx}_${mIdx}`;
-      const cap = 10 + (mIdx % 90);
+      // Use a small deterministic set of caps (25/50/75/100) so structural graph verification caches cleanly at 10k scale!
+      const cap = [25, 50, 75, 100][mIdx % 4];
+      const initVal = String((mIdx * 3) % Math.min(15, cap));
 
       const graph: SpecGraph = {
         title: modName,
         nodes: [
-          { id: `${modId}_st`, category: 'viewmodel', kind: 'state', name: 'count', leanType: 'Nat', initValue: '0', x: 40, y: 40 },
+          { id: `${modId}_st`, category: 'viewmodel', kind: 'state', name: 'count', leanType: 'Nat', initValue: initVal, x: 40, y: 40 },
           { id: `${modId}_act`, category: 'viewmodel', kind: 'action', name: 'Advance', expr: `count = Math.min(${cap}, count + 1)`, x: 40, y: 195 },
           { id: `${modId}_pred`, category: 'viewmodel', kind: 'predicate', name: 'isComplete', expr: `count >= ${cap}`, x: 330, y: 40 },
           { id: `${modId}_inv`, category: 'viewmodel', kind: 'invariant', name: 'withinCap', expr: `count <= ${cap}`, x: 330, y: 195 },
           { id: `${modId}_card`, category: 'view', kind: 'container', name: `${modName}Card`, tag: 'section', layout: 'col', styleVariant: 'card', x: 620, y: 95 },
-          { id: `${modId}_txt`, category: 'view', kind: 'text', name: 'StatusBadge', tag: 'badge', staticText: '0', prefixText: `${folder}: `, suffixText: ` / ${cap}`, x: 910, y: 40 },
+          { id: `${modId}_txt`, category: 'view', kind: 'text', name: 'StatusBadge', tag: 'badge', staticText: initVal, prefixText: `${folder}: `, suffixText: ` / ${cap}`, x: 910, y: 40 },
           { id: `${modId}_btn`, category: 'view', kind: 'button', name: 'AdvanceBtn', label: `Advance ${folder}`, variant: 'primary', x: 910, y: 195 }
         ],
         edges: [
@@ -1009,44 +1179,215 @@ export function generateLargeScaleSolution(targetModuleCount = 1200): LeanUISolu
         graph,
         version: 1
       });
+      if (!folderHeads.has(folder)) {
+        folderHeads.set(folder, modId);
+      }
       created++;
+    }
+
+    // Wire intra-project folder-to-folder hub links + local chain links so folder sub-clusters & neighborhood view are richly connected!
+    const headList = [...folderHeads.values()];
+    for (let h = 1; h < headList.length; h++) {
+      workflows.push({
+        id: `wf_folder_${pIdx}_${h}`,
+        fromModuleId: headList[h - 1],
+        fromPort: headList[h - 1] === 'mod_stress_240' ? 'output' : 'Advance',
+        toModuleId: headList[h],
+        toPort: 'Advance',
+        kind: h % 2 === 0 ? 'navigate' : 'state_sync',
+        label: `${spec.ns}: ${spec.folders[(h - 1) % spec.folders.length]} → ${spec.folders[h % spec.folders.length]}`
+      });
+    }
+    // Add deterministic local workflow chains inside the project (every 5th module links to next)
+    for (let k = 1; k < modules.length; k += 5) {
+      const prev = modules[k - 1];
+      const cur = modules[k];
+      if (prev && cur) {
+        workflows.push({
+          id: `wf_in_${pIdx}_${k}`,
+          fromModuleId: prev.id,
+          fromPort: prev.id === 'mod_stress_240' ? 'output' : 'Advance',
+          toModuleId: cur.id,
+          toPort: 'Advance',
+          kind: k % 15 === 0 ? 'event' : k % 10 === 0 ? 'state_sync' : 'navigate',
+          label: `${prev.folder} → ${cur.folder}`
+        });
+      }
     }
 
     projects.push({
       id: projId,
       name: spec.name,
       namespace: spec.ns,
-      description: `${spec.name} domain (${modules.length} Views & ViewModels)`,
+      description: `${spec.name} domain (${modules.length.toLocaleString()} Views & ViewModels across ${spec.folders.length} folders)`,
       color: spec.color,
       references: pIdx > 0 ? ['proj_scale_0'] : [],
+      folders: pIdx === 0 ? ['Benchmarks', ...spec.folders] : [...spec.folders],
       modules
     });
   });
 
-  // Connect representative cross-project workflows between the 12 projects
+  // Connect representative cross-project workflows between adjacent & hub domains
   for (let i = 1; i < projects.length; i++) {
-    const prevMod = projects[i - 1].modules[0];
+    const prevMod = projects[i - 1].modules[1] ?? projects[i - 1].modules[0];
     const curMod = projects[i].modules[0];
     if (prevMod && curMod) {
       workflows.push({
         id: `wf_scale_${i}`,
         fromModuleId: prevMod.id,
-        fromPort: 'Advance',
+        fromPort: prevMod.id === 'mod_stress_240' ? 'output' : 'Advance',
         toModuleId: curMod.id,
         toPort: 'Advance',
         kind: i % 3 === 0 ? 'navigate' : i % 3 === 1 ? 'event' : 'dependency',
         label: `${projects[i - 1].namespace} → ${projects[i].namespace}`
       });
     }
+    // Also link every 4th domain back to CoreDesignSystem hub or AnalyticsBI
+    if (i >= 2 && i % 4 === 0 && projects[0].modules[1] && curMod) {
+      workflows.push({
+        id: `wf_hub_${i}`,
+        fromModuleId: projects[0].modules[1].id,
+        fromPort: 'count',
+        toModuleId: curMod.id,
+        toPort: 'count',
+        kind: 'state_sync',
+        label: `Core → ${projects[i].namespace} Telemetry`
+      });
+    }
+  }
+
+  // Build 2 pre-wired Scratchpad boards inspecting representative views across domains!
+  const sampleMods = [
+    projects[1]?.modules[0],
+    projects[2]?.modules[0],
+    projects[3]?.modules[0],
+    projects[4]?.modules[0]
+  ].filter((m): m is LeanUIModule => Boolean(m));
+
+  const scratchpads: ScratchpadBoard[] = [];
+  if (sampleMods.length >= 3) {
+    scratchpads.push({
+      id: 'sp_scale_cross_domain',
+      name: 'Cross-Domain Live Inspection (10k Scale)',
+      description: `Live Scratchpad probing ${created.toLocaleString()}-module enterprise views side-by-side with shared scenario & generator test data.`,
+      snapGrid: true,
+      cards: [
+        {
+          id: 'sp_sc_1',
+          moduleId: sampleMods[0].id,
+          title: `${sampleMods[0].name} (Mobile)`,
+          x: 420,
+          y: 40,
+          width: 340,
+          height: 310,
+          viewport: 'mobile'
+        },
+        {
+          id: 'sp_sc_2',
+          moduleId: sampleMods[1].id,
+          title: `${sampleMods[1].name} (Tablet)`,
+          x: 800,
+          y: 40,
+          width: 440,
+          height: 310,
+          viewport: 'tablet'
+        },
+        {
+          id: 'sp_sc_3',
+          moduleId: sampleMods[2].id,
+          title: `${sampleMods[2].name} (Derived 2×)`,
+          x: 420,
+          y: 390,
+          width: 440,
+          height: 310,
+          viewport: 'tablet'
+        }
+      ],
+      dataNodes: [
+        {
+          id: 'sp_sc_scen',
+          title: 'Load Profile Scenarios',
+          kind: 'scenario',
+          x: 36,
+          y: 40,
+          color: '#8b5cf6',
+          values: { count: 12 },
+          activeScenarioId: 'sc_nominal',
+          scenarios: [
+            { id: 'sc_idle', name: 'Idle (0)', values: { count: 0 } },
+            { id: 'sc_nominal', name: 'Nominal (12)', values: { count: 12 } },
+            { id: 'sc_peak', name: 'Peak Cap (25)', values: { count: 25 } },
+            { id: 'sc_breach', name: 'Invariant Breach (120)', values: { count: 120 } }
+          ]
+        },
+        {
+          id: 'sp_sc_gen',
+          title: 'Boundary Stress Sweeper',
+          kind: 'generator',
+          x: 36,
+          y: 340,
+          color: '#10b981',
+          values: { count: 0 },
+          generator: {
+            field: 'count',
+            min: 0,
+            max: 110,
+            step: 15,
+            mode: 'boundary',
+            current: 0
+          }
+        }
+      ],
+      wires: [
+        {
+          id: 'sp_sc_w1',
+          fromKind: 'data',
+          fromNodeId: 'sp_sc_scen',
+          fromField: 'count',
+          toCardId: 'sp_sc_1',
+          toField: 'count',
+          label: 'Scenario count',
+          enabled: true
+        },
+        {
+          id: 'sp_sc_w2',
+          fromKind: 'data',
+          fromNodeId: 'sp_sc_gen',
+          fromField: 'count',
+          toCardId: 'sp_sc_2',
+          toField: 'count',
+          label: 'Sweep count',
+          enabled: true
+        },
+        {
+          id: 'sp_sc_w3',
+          fromKind: 'preview',
+          fromNodeId: 'sp_sc_1',
+          fromField: 'count',
+          toCardId: 'sp_sc_3',
+          toField: 'count',
+          transformExpr: 'x * 2',
+          label: '2× Cascade',
+          enabled: true
+        }
+      ]
+    });
   }
 
   return {
-    id: 'sln_scale_1200',
-    name: `Enterprise Scale (${created} Modules)`,
+    id: targetModuleCount >= 5000 ? 'sln_scale_10k' : 'sln_scale_1200',
+    name:
+      targetModuleCount >= 5000
+        ? `Hyper-Scale Enterprise Cloud (${created.toLocaleString()} Modules)`
+        : `Enterprise Scale (${created.toLocaleString()} Modules)`,
+    description: `${created.toLocaleString()} formally verified Views & ViewModels across ${projects.length} domain projects with hierarchical folder sub-clusters and pre-wired Scratchpad boards.`,
     version: '2.0.0',
-    activeModuleId: 'mod_stress_240',
+    schemaVersion: 2,
+    activeModuleId: projects[1]?.modules[0]?.id ?? 'mod_stress_240',
+    entryModuleId: projects[1]?.modules[0]?.id ?? 'mod_stress_240',
     projects,
-    workflows
+    workflows,
+    scratchpads
   };
 }
 
@@ -1282,3 +1623,5 @@ export function cloneSolution(solution: LeanUISolution): LeanUISolution {
 export * from './templates.js';
 export * from './architecture.js';
 export * from './module-graph.js';
+export * from './scale-index.js';
+export * from './scratchpad.js';

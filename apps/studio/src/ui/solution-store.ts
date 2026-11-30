@@ -1,5 +1,5 @@
 import {
-  getAllModules,
+  getSolutionGraphIndex,
   parseAndNormalizeSolution,
   sanitizeIdent,
   serializeSolution,
@@ -66,9 +66,9 @@ function writeIndex(entries: SavedSolutionEntry[]): void {
 /** Save a Solution into the browser's persistent workspace library (safely skips >2.2MB stress benchmarks). */
 export function saveSolutionToBrowser(solution: LeanUISolution, opts?: { setActive?: boolean }): boolean {
   try {
-    const mods = getAllModules(solution);
-    if (mods.length > 250) {
-      // Skip auto-persisting 1,200-module synthetic benchmarks to avoid exhausting browser localStorage quota
+    const modCount = getSolutionGraphIndex(solution).allModules.length;
+    if (modCount > 250) {
+      // Skip auto-persisting large synthetic benchmarks (1.2k–10k+) to avoid exhausting browser localStorage quota
       return false;
     }
     const json = serializeSolution(solution);
@@ -80,7 +80,7 @@ export function saveSolutionToBrowser(solution: LeanUISolution, opts?: { setActi
       name: solution.name,
       description: solution.description,
       projectCount: solution.projects.length,
-      moduleCount: mods.length,
+      moduleCount: modCount,
       updatedAt: new Date().toISOString()
     };
     const next = [entry, ...listSavedSolutions().filter((e) => e.id !== solution.id)];
