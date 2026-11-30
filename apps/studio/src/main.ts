@@ -19,7 +19,10 @@ import {
   generateSolutionLakefile,
   generateUnoReactorProjectZip,
   generateUnoReactorSolutionProjectZip,
-  type FerroUISyntax
+  type FerroUIMvvmArtifact,
+  type FerroUISyntax,
+  type UnoGeneratorMode,
+  type UnoMvvmArtifact
 } from '@leanui/codegen';
 import {
   CONTAINER_VIEW_KINDS,
@@ -2743,66 +2746,125 @@ function bootstrap(): void {
     downloadFile(`${name}-react-solution.zip`, zipBytes, 'application/zip');
   });
 
+  document.getElementById('unoModeSelect')?.addEventListener('change', (ev) => {
+    const val = (ev.target as HTMLSelectElement).value;
+    state.unoMode = (val === 'mvvm_xaml' ? 'mvvm_xaml' : 'reactor') as UnoGeneratorMode;
+    renderCodePanels(state, callbacks);
+    showToast(
+      `Uno 7 mode switched to ${state.unoMode === 'mvvm_xaml' ? 'MVVM + Views + XAML' : 'Reactor (C# MVU)'}`
+    );
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-uno-artifact]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.unoMvvmArtifact = btn.dataset.unoArtifact as UnoMvvmArtifact;
+      renderCodePanels(state, callbacks);
+    });
+  });
+
   document.getElementById('exportUnoBtn')?.addEventListener('click', () => {
     closeMenus();
     const name = sanitizeIdent(state.appTitle, 'GeneratedApp');
-    downloadFile(`${name}Component.cs`, state.generatedUno, 'text/plain;charset=utf-8');
+    const fileName =
+      state.unoMode === 'mvvm_xaml'
+        ? state.unoMvvmArtifact === 'viewmodel'
+          ? `${name}ViewModel.cs`
+          : state.unoMvvmArtifact === 'codebehind'
+            ? `${name}Page.xaml.cs`
+            : `${name}Page.xaml`
+        : `${name}Component.cs`;
+    downloadFile(fileName, state.generatedUno, 'text/plain;charset=utf-8');
   });
 
-  const downloadCurrentUnoZip = () => {
+  const downloadUnoZip = (mode: UnoGeneratorMode) => {
     closeMenus();
     syncActiveSubProgramBack(state);
     const graph = toRuntimeGraph(state);
     const name = sanitizeIdent(graph.title || state.appTitle || 'GeneratedApp', 'GeneratedApp');
-    const zipBytes = generateUnoReactorProjectZip(graph);
-    downloadFile(`${name}-uno7-reactor.zip`, zipBytes, 'application/zip');
+    const zipBytes = generateUnoReactorProjectZip(graph, { mode });
+    const suffix = mode === 'mvvm_xaml' ? 'uno7-mvvm-xaml' : 'uno7-reactor';
+    downloadFile(`${name}-${suffix}.zip`, zipBytes, 'application/zip');
   };
 
-  document.getElementById('exportUnoZipBtn')?.addEventListener('click', downloadCurrentUnoZip);
-  document.getElementById('panelDownloadUnoZipBtn')?.addEventListener('click', downloadCurrentUnoZip);
+  document.getElementById('exportUnoZipBtn')?.addEventListener('click', () => downloadUnoZip(state.unoMode));
+  document.getElementById('panelDownloadUnoZipBtn')?.addEventListener('click', () => downloadUnoZip(state.unoMode));
+  document.getElementById('exportUnoMvvmZipBtn')?.addEventListener('click', () => downloadUnoZip('mvvm_xaml'));
 
-  document.getElementById('exportUnoSolutionZipBtn')?.addEventListener('click', () => {
+  const downloadUnoSolutionZip = (mode: UnoGeneratorMode) => {
     closeMenus();
     syncActiveSubProgramBack(state);
     syncActiveModuleToSolution(state);
     const name = sanitizeIdent(state.solution.name || 'LeanUISolution', 'LeanUISolution');
-    const zipBytes = generateUnoReactorSolutionProjectZip(state.solution);
-    downloadFile(`${name}-uno7-solution.zip`, zipBytes, 'application/zip');
-  });
+    const zipBytes = generateUnoReactorSolutionProjectZip(state.solution, { mode });
+    const suffix = mode === 'mvvm_xaml' ? 'uno7-mvvm-xaml-solution' : 'uno7-reactor-solution';
+    downloadFile(`${name}-${suffix}.zip`, zipBytes, 'application/zip');
+  };
+
+  document.getElementById('exportUnoSolutionZipBtn')?.addEventListener('click', () => downloadUnoSolutionZip(state.unoMode));
+  document.getElementById('exportUnoMvvmSolutionZipBtn')?.addEventListener('click', () => downloadUnoSolutionZip('mvvm_xaml'));
 
   document.getElementById('ferroSyntaxSelect')?.addEventListener('change', (ev) => {
     const val = (ev.target as HTMLSelectElement).value;
-    state.ferroSyntax = (val === 'builder' ? 'builder' : 'rsx') as FerroUISyntax;
+    state.ferroSyntax = (val === 'builder' ? 'builder' : val === 'mvvm_xaml' ? 'mvvm_xaml' : 'rsx') as FerroUISyntax;
     renderCodePanels(state, callbacks);
-    showToast(`FerroUI syntax switched to ${state.ferroSyntax === 'builder' ? 'Fluent Builder' : 'rsx! (React-like declarative)'}`);
+    const label =
+      state.ferroSyntax === 'mvvm_xaml'
+        ? 'MVVM + Views + Compiled XAML'
+        : state.ferroSyntax === 'builder'
+          ? 'Fluent Builder'
+          : 'rsx! (React-like declarative)';
+    showToast(`FerroUI mode switched to ${label}`);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-ferro-artifact]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.ferroMvvmArtifact = btn.dataset.ferroArtifact as FerroUIMvvmArtifact;
+      renderCodePanels(state, callbacks);
+    });
   });
 
   document.getElementById('exportFerroBtn')?.addEventListener('click', () => {
     closeMenus();
     const name = sanitizeIdent(state.appTitle, 'GeneratedApp');
-    downloadFile(`${name}.rs`, state.generatedFerro, 'text/plain;charset=utf-8');
+    const snake = name
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .replace(/[^a-zA-Z0-9_]+/g, '_')
+      .toLowerCase();
+    const fileName =
+      state.ferroSyntax === 'mvvm_xaml'
+        ? state.ferroMvvmArtifact === 'viewmodel'
+          ? `${snake}_view_model.rs`
+          : state.ferroMvvmArtifact === 'view'
+            ? `${snake}_view.rs`
+            : `${name}View.xaml`
+        : `${name}.rs`;
+    downloadFile(fileName, state.generatedFerro, 'text/plain;charset=utf-8');
   });
 
-  const downloadCurrentFerroZip = () => {
+  const downloadFerroZip = (syntax: FerroUISyntax) => {
     closeMenus();
     syncActiveSubProgramBack(state);
     const graph = toRuntimeGraph(state);
     const name = sanitizeIdent(graph.title || state.appTitle || 'GeneratedApp', 'GeneratedApp');
-    const zipBytes = generateFerroUIProjectZip(graph, { syntax: state.ferroSyntax });
-    downloadFile(`${name}-ferroui-${state.ferroSyntax}.zip`, zipBytes, 'application/zip');
+    const zipBytes = generateFerroUIProjectZip(graph, { syntax });
+    downloadFile(`${name}-ferroui-${syntax}.zip`, zipBytes, 'application/zip');
   };
 
-  document.getElementById('exportFerroZipBtn')?.addEventListener('click', downloadCurrentFerroZip);
-  document.getElementById('panelDownloadFerroZipBtn')?.addEventListener('click', downloadCurrentFerroZip);
+  document.getElementById('exportFerroZipBtn')?.addEventListener('click', () => downloadFerroZip(state.ferroSyntax));
+  document.getElementById('panelDownloadFerroZipBtn')?.addEventListener('click', () => downloadFerroZip(state.ferroSyntax));
+  document.getElementById('exportFerroMvvmZipBtn')?.addEventListener('click', () => downloadFerroZip('mvvm_xaml'));
 
-  document.getElementById('exportFerroSolutionZipBtn')?.addEventListener('click', () => {
+  const downloadFerroSolutionZip = (syntax: FerroUISyntax) => {
     closeMenus();
     syncActiveSubProgramBack(state);
     syncActiveModuleToSolution(state);
     const name = sanitizeIdent(state.solution.name || 'LeanUISolution', 'LeanUISolution');
-    const zipBytes = generateFerroUISolutionProjectZip(state.solution, { syntax: state.ferroSyntax });
-    downloadFile(`${name}-ferroui-solution-${state.ferroSyntax}.zip`, zipBytes, 'application/zip');
-  });
+    const zipBytes = generateFerroUISolutionProjectZip(state.solution, { syntax });
+    downloadFile(`${name}-ferroui-solution-${syntax}.zip`, zipBytes, 'application/zip');
+  };
+
+  document.getElementById('exportFerroSolutionZipBtn')?.addEventListener('click', () => downloadFerroSolutionZip(state.ferroSyntax));
+  document.getElementById('exportFerroMvvmSolutionZipBtn')?.addEventListener('click', () => downloadFerroSolutionZip('mvvm_xaml'));
 
   getRequiredEl('proveLeanBtn').addEventListener('click', () => {
     void runRealLeanVerification();
@@ -2812,8 +2874,20 @@ function bootstrap(): void {
     if (targetId === 'leanCodeOutput') return { text: state.generatedLean, toast: 'Copied Lean 4 specification' };
     if (targetId === 'htmlCodeOutput') return { text: state.generatedHtml, toast: 'Copied generated HTML' };
     if (targetId === 'tsxCodeOutput') return { text: state.generatedTsx, toast: 'Copied generated React TSX' };
-    if (targetId === 'unoCodeOutput') return { text: state.generatedUno, toast: 'Copied Uno Platform 7 Reactor C#' };
-    if (targetId === 'ferroCodeOutput') return { text: state.generatedFerro, toast: `Copied FerroUI Rust (${state.ferroSyntax})` };
+    if (targetId === 'unoCodeOutput') {
+      const lbl =
+        state.unoMode === 'mvvm_xaml'
+          ? `Uno 7 MVVM (${state.unoMvvmArtifact})`
+          : 'Uno Platform 7 Reactor C#';
+      return { text: state.generatedUno, toast: `Copied ${lbl}` };
+    }
+    if (targetId === 'ferroCodeOutput') {
+      const lbl =
+        state.ferroSyntax === 'mvvm_xaml'
+          ? `FerroUI MVVM (${state.ferroMvvmArtifact})`
+          : `FerroUI Rust (${state.ferroSyntax})`;
+      return { text: state.generatedFerro, toast: `Copied ${lbl}` };
+    }
     return null;
   });
 

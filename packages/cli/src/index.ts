@@ -19,6 +19,7 @@ import {
   type SpecGraph
 } from '@leanui/core';
 import {
+  generateFerroUIMvvmXamlBundle,
   generateFerroUIProject,
   generateFerroUIProjectZip,
   generateFerroUIRs,
@@ -34,6 +35,7 @@ import {
   generateSolutionLakefile,
   generateSolutionLeanIndex,
   generateStandaloneHtml,
+  generateUnoMvvmXamlBundle,
   generateUnoReactorCs,
   generateUnoReactorProject,
   generateUnoReactorProjectZip,
@@ -42,7 +44,8 @@ import {
   renderDiagramSvg,
   type DiagramExportMode,
   type DiagramTheme,
-  type FerroUISyntax
+  type FerroUISyntax,
+  type UnoGeneratorMode
 } from '@leanui/codegen';
 import { verifyGraph, verifySolution } from '@leanui/verifier';
 
@@ -61,6 +64,7 @@ interface CliOptions {
   tsxDir?: string;
   unoDir?: string;
   unoProjectOut?: string;
+  unoMode: UnoGeneratorMode;
   ferroDir?: string;
   ferroProjectOut?: string;
   ferroSyntax: FerroUISyntax;
@@ -80,6 +84,7 @@ function parseArgs(argv: string[]): CliOptions {
   const opts: CliOptions = {
     all: false,
     defaultSolution: false,
+    unoMode: 'reactor',
     ferroSyntax: 'rsx',
     svgMode: 'graph',
     svgTheme: 'light',
@@ -110,11 +115,16 @@ function parseArgs(argv: string[]): CliOptions {
     else if (arg === '--tsx-dir' && argv[i + 1]) opts.tsxDir = argv[++i];
     else if (arg === '--uno-dir' && argv[i + 1]) opts.unoDir = argv[++i];
     else if (arg === '--uno-project' && argv[i + 1]) opts.unoProjectOut = argv[++i];
+    else if (arg === '--uno-mode' && argv[i + 1]) {
+      const m = argv[++i];
+      opts.unoMode = m === 'mvvm_xaml' || m === 'mvvm' || m === 'xaml' ? 'mvvm_xaml' : 'reactor';
+    }
     else if (arg === '--ferro-dir' && argv[i + 1]) opts.ferroDir = argv[++i];
     else if (arg === '--ferro-project' && argv[i + 1]) opts.ferroProjectOut = argv[++i];
     else if (arg === '--ferro-syntax' && argv[i + 1]) {
       const s = argv[++i];
-      opts.ferroSyntax = s === 'builder' ? 'builder' : 'rsx';
+      opts.ferroSyntax =
+        s === 'builder' ? 'builder' : s === 'mvvm_xaml' || s === 'mvvm' || s === 'xaml' ? 'mvvm_xaml' : 'rsx';
     }
     else if (arg === '--react-project' && argv[i + 1]) opts.reactProjectOut = argv[++i];
     else if (arg === '--svg-dir' && argv[i + 1]) opts.svgDir = argv[++i];
@@ -228,18 +238,42 @@ function processGraph(
     if (opts.unoDir) {
       const dir = resolve(opts.unoDir);
       mkdirSync(dir, { recursive: true });
-      const csPath = resolve(dir, `${name}Component.cs`);
-      writeFileSync(csPath, generateUnoReactorCs(graph), 'utf8');
-      emittedFiles.push(csPath);
-      if (opts.format === 'text') console.log(`  → Wrote ${csPath}`);
+      if (opts.unoMode === 'mvvm_xaml') {
+        const bundle = generateUnoMvvmXamlBundle(graph);
+        const vmPath = resolve(dir, `${name}ViewModel.cs`);
+        const xamlPath = resolve(dir, `${name}Page.xaml`);
+        const cbPath = resolve(dir, `${name}Page.xaml.cs`);
+        writeFileSync(vmPath, bundle.viewModelCs, 'utf8');
+        writeFileSync(xamlPath, bundle.viewXaml, 'utf8');
+        writeFileSync(cbPath, bundle.viewCodeBehindCs, 'utf8');
+        emittedFiles.push(vmPath, xamlPath, cbPath);
+        if (opts.format === 'text') console.log(`  → Wrote Uno MVVM+XAML (${name}Page.xaml, ${name}ViewModel.cs, ${name}Page.xaml.cs) in ${dir}`);
+      } else {
+        const csPath = resolve(dir, `${name}Component.cs`);
+        writeFileSync(csPath, generateUnoReactorCs(graph), 'utf8');
+        emittedFiles.push(csPath);
+        if (opts.format === 'text') console.log(`  → Wrote ${csPath}`);
+      }
     }
     if (opts.ferroDir) {
       const dir = resolve(opts.ferroDir);
       mkdirSync(dir, { recursive: true });
-      const rsPath = resolve(dir, `${name}.rs`);
-      writeFileSync(rsPath, generateFerroUIRs(graph, { syntax: opts.ferroSyntax }), 'utf8');
-      emittedFiles.push(rsPath);
-      if (opts.format === 'text') console.log(`  → Wrote ${rsPath} (${opts.ferroSyntax})`);
+      if (opts.ferroSyntax === 'mvvm_xaml') {
+        const bundle = generateFerroUIMvvmXamlBundle(graph);
+        const xamlPath = resolve(dir, `${bundle.appIdent}View.xaml`);
+        const vmPath = resolve(dir, `${bundle.modSnake}_view_model.rs`);
+        const viewPath = resolve(dir, `${bundle.modSnake}_view.rs`);
+        writeFileSync(xamlPath, bundle.viewXaml, 'utf8');
+        writeFileSync(vmPath, bundle.viewModelRs, 'utf8');
+        writeFileSync(viewPath, bundle.viewRs, 'utf8');
+        emittedFiles.push(xamlPath, vmPath, viewPath);
+        if (opts.format === 'text') console.log(`  → Wrote FerroUI MVVM+XAML (${bundle.appIdent}View.xaml, ${bundle.modSnake}_view_model.rs, ${bundle.modSnake}_view.rs) in ${dir}`);
+      } else {
+        const rsPath = resolve(dir, `${name}.rs`);
+        writeFileSync(rsPath, generateFerroUIRs(graph, { syntax: opts.ferroSyntax }), 'utf8');
+        emittedFiles.push(rsPath);
+        if (opts.format === 'text') console.log(`  → Wrote ${rsPath} (${opts.ferroSyntax})`);
+      }
     }
     if (opts.ferroProjectOut) {
       const target = resolve(opts.ferroProjectOut);
@@ -263,18 +297,18 @@ function processGraph(
       const target = resolve(opts.unoProjectOut);
       if (target.endsWith('.zip')) {
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, generateUnoReactorProjectZip(graph));
+        writeFileSync(target, generateUnoReactorProjectZip(graph, { mode: opts.unoMode }));
         emittedFiles.push(target);
-        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Reactor Project ZIP: ${target}`);
+        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Project ZIP (${opts.unoMode}): ${target}`);
       } else {
-        const files = generateUnoReactorProject(graph);
+        const files = generateUnoReactorProject(graph, { mode: opts.unoMode });
         for (const [rel, content] of Object.entries(files)) {
           const out = resolve(target, rel);
           mkdirSync(dirname(out), { recursive: true });
           writeFileSync(out, content, 'utf8');
           emittedFiles.push(out);
         }
-        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Reactor Project (${Object.keys(files).length} files) to ${target}`);
+        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Project (${opts.unoMode}, ${Object.keys(files).length} files) to ${target}`);
       }
     }
     if (opts.reactProjectOut) {
@@ -388,21 +422,47 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
       const dir = resolve(opts.unoDir);
       mkdirSync(dir, { recursive: true });
       for (const { module } of allMods) {
-        const csPath = resolve(dir, `${sanitizeIdent(module.name, 'Module')}Component.cs`);
-        writeFileSync(csPath, generateUnoReactorCs(resolveModuleGraph(solution, module.id, module.graph)), 'utf8');
-        emittedFiles.push(csPath);
+        const modGraph = resolveModuleGraph(solution, module.id, module.graph);
+        const modName = sanitizeIdent(module.name, 'Module');
+        if (opts.unoMode === 'mvvm_xaml') {
+          const bundle = generateUnoMvvmXamlBundle({ ...modGraph, title: modName });
+          const vmPath = resolve(dir, `${modName}ViewModel.cs`);
+          const xamlPath = resolve(dir, `${modName}Page.xaml`);
+          const cbPath = resolve(dir, `${modName}Page.xaml.cs`);
+          writeFileSync(vmPath, bundle.viewModelCs, 'utf8');
+          writeFileSync(xamlPath, bundle.viewXaml, 'utf8');
+          writeFileSync(cbPath, bundle.viewCodeBehindCs, 'utf8');
+          emittedFiles.push(vmPath, xamlPath, cbPath);
+        } else {
+          const csPath = resolve(dir, `${modName}Component.cs`);
+          writeFileSync(csPath, generateUnoReactorCs(modGraph), 'utf8');
+          emittedFiles.push(csPath);
+        }
       }
-      if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} Uno Platform 7 Reactor C# files under ${dir}`);
+      if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} Uno Platform 7 module(s) (${opts.unoMode}) under ${dir}`);
     }
     if (opts.ferroDir) {
       const dir = resolve(opts.ferroDir);
       mkdirSync(dir, { recursive: true });
       for (const { module } of allMods) {
-        const rsPath = resolve(dir, `${sanitizeIdent(module.name, 'Module')}.rs`);
-        writeFileSync(rsPath, generateFerroUIRs(resolveModuleGraph(solution, module.id, module.graph), { syntax: opts.ferroSyntax }), 'utf8');
-        emittedFiles.push(rsPath);
+        const modGraph = resolveModuleGraph(solution, module.id, module.graph);
+        const modName = sanitizeIdent(module.name, 'Module');
+        if (opts.ferroSyntax === 'mvvm_xaml') {
+          const bundle = generateFerroUIMvvmXamlBundle({ ...modGraph, title: modName });
+          const xamlPath = resolve(dir, `${bundle.appIdent}View.xaml`);
+          const vmPath = resolve(dir, `${bundle.modSnake}_view_model.rs`);
+          const viewPath = resolve(dir, `${bundle.modSnake}_view.rs`);
+          writeFileSync(xamlPath, bundle.viewXaml, 'utf8');
+          writeFileSync(vmPath, bundle.viewModelRs, 'utf8');
+          writeFileSync(viewPath, bundle.viewRs, 'utf8');
+          emittedFiles.push(xamlPath, vmPath, viewPath);
+        } else {
+          const rsPath = resolve(dir, `${modName}.rs`);
+          writeFileSync(rsPath, generateFerroUIRs(modGraph, { syntax: opts.ferroSyntax }), 'utf8');
+          emittedFiles.push(rsPath);
+        }
       }
-      if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} FerroUI Rust files (${opts.ferroSyntax}) under ${dir}`);
+      if (opts.format === 'text') console.log(`  → Wrote ${allMods.length} FerroUI module(s) (${opts.ferroSyntax}) under ${dir}`);
     }
     if (opts.ferroProjectOut) {
       const target = resolve(opts.ferroProjectOut);
@@ -426,18 +486,18 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
       const target = resolve(opts.unoProjectOut);
       if (target.endsWith('.zip')) {
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, generateUnoReactorSolutionProjectZip(solution));
+        writeFileSync(target, generateUnoReactorSolutionProjectZip(solution, { mode: opts.unoMode }));
         emittedFiles.push(target);
-        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Reactor Solution ZIP: ${target}`);
+        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Solution ZIP (${opts.unoMode}): ${target}`);
       } else {
-        const files = generateUnoReactorSolutionProject(solution);
+        const files = generateUnoReactorSolutionProject(solution, { mode: opts.unoMode });
         for (const [rel, content] of Object.entries(files)) {
           const out = resolve(target, rel);
           mkdirSync(dirname(out), { recursive: true });
           writeFileSync(out, content, 'utf8');
           emittedFiles.push(out);
         }
-        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Reactor Solution (${Object.keys(files).length} files) to ${target}`);
+        if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Solution (${opts.unoMode}, ${Object.keys(files).length} files) to ${target}`);
       }
     }
     if (opts.reactProjectOut) {

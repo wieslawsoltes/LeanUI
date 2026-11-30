@@ -12,7 +12,7 @@ import {
 
 export const ferroUiCodegenPlugin: CodegenPlugin = {
   id: 'ferroui',
-  label: 'FerroUI (Rust)',
+  label: 'FerroUI (Rust — rsx! / Builder / MVVM + XAML)',
   shortLabel: 'FerroUI',
   icon: '🦀',
   language: 'rust',
@@ -23,17 +23,40 @@ export const ferroUiCodegenPlugin: CodegenPlugin = {
   optionsSchema: [
     {
       key: 'syntax',
-      label: 'Syntax Mode',
-      description: 'Switch between React-like declarative rsx! macro and fluent Rust builder syntax',
+      label: 'Architecture / Syntax Mode',
+      description: 'Switch between React-like declarative rsx!, fluent Rust builder, or MVVM + Views + Compiled XAML',
       defaultValue: 'rsx',
       choices: [
         { value: 'rsx', label: 'rsx! (React-like Declarative)' },
-        { value: 'builder', label: 'Fluent Rust Builder' }
+        { value: 'builder', label: 'Fluent Rust Builder' },
+        { value: 'mvvm_xaml', label: 'MVVM + Views + XAML' }
+      ]
+    },
+    {
+      key: 'artifact',
+      label: 'MVVM Artifact',
+      description: 'Select XAML View, ViewModel Rust, View Host Rust, or combined preview when in mvvm_xaml mode',
+      defaultValue: 'xaml',
+      choices: [
+        { value: 'xaml', label: 'View (.xaml)' },
+        { value: 'viewmodel', label: 'ViewModel (.rs)' },
+        { value: 'view', label: 'View Host (.rs)' },
+        { value: 'all', label: 'All (Combined)' }
       ]
     }
   ],
-  getFileName(graph: SpecGraph): string {
-    return `${sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp')}.rs`;
+  getFileName(graph: SpecGraph, options?: Record<string, unknown>): string {
+    const app = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
+    if (options?.syntax === 'mvvm_xaml') {
+      const snake = app
+        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+        .replace(/[^a-zA-Z0-9_]+/g, '_')
+        .toLowerCase();
+      if (options.artifact === 'viewmodel') return `${snake}_view_model.rs`;
+      if (options.artifact === 'view') return `${snake}_view.rs`;
+      return `${app}View.xaml`;
+    }
+    return `${app}.rs`;
   },
   highlightLine: highlightRustLine,
   generateSingle(graph: SpecGraph, options?: Record<string, unknown>): string {

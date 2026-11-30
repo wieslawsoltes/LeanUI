@@ -103,6 +103,7 @@ import {
   type WorkflowLinkKind
 } from '@leanui/core';
 import {
+  generateFerroUIMvvmXamlBundle,
   generateFerroUIProject,
   generateFerroUIRs,
   generateLeanSpec,
@@ -113,6 +114,7 @@ import {
   generateSolutionLeanIndex,
   generateStandaloneHtml,
   generateTraceTestSuite,
+  generateUnoMvvmXamlBundle,
   generateUnoReactorCs,
   generateUnoReactorProject,
   renderDiagramSvg,
@@ -413,13 +415,29 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'generate_code',
-    description: 'Generate verified target code (`lean`, `lean_standalone`, `html`, `tsx`, `react_project`, `uno_reactor`, `uno_project`, `ferro_rsx`, `ferro_builder`, `ferro_project`) or visual SVG diagram (`svg`) from the active graph or a preset.',
+    description: 'Generate verified target code (`lean`, `lean_standalone`, `html`, `tsx`, `react_project`, `uno_reactor`, `uno_mvvm_xaml`, `uno_project`, `uno_mvvm_project`, `ferro_rsx`, `ferro_builder`, `ferro_mvvm_xaml`, `ferro_project`, `ferro_mvvm_project`) or visual SVG diagram (`svg`) from the active graph or a preset.',
     inputSchema: {
       type: 'object',
       properties: {
         target: {
           type: 'string',
-          enum: ['lean', 'lean_standalone', 'html', 'tsx', 'react_project', 'uno_reactor', 'uno_project', 'ferro_rsx', 'ferro_builder', 'ferro_project', 'svg'],
+          enum: [
+            'lean',
+            'lean_standalone',
+            'html',
+            'tsx',
+            'react_project',
+            'uno_reactor',
+            'uno_mvvm_xaml',
+            'uno_project',
+            'uno_mvvm_project',
+            'ferro_rsx',
+            'ferro_builder',
+            'ferro_mvvm_xaml',
+            'ferro_project',
+            'ferro_mvvm_project',
+            'svg'
+          ],
           description: 'Code, full project bundle, or visual diagram generation target'
         },
         preset: { type: 'string', description: 'Optional preset key to generate from instead of active workspace' },
@@ -1394,11 +1412,27 @@ export class LeanUIMcpServer {
           return toolJsonResult({ target, title: targetGraph.title, fileCount: Object.keys(files).length, files });
         }
         if (target === 'uno_reactor') {
-          return toolJsonResult({ target, title: targetGraph.title, code: generateUnoReactorCs(targetGraph) });
+          return toolJsonResult({ target, title: targetGraph.title, mode: 'reactor', code: generateUnoReactorCs(targetGraph) });
+        }
+        if (target === 'uno_mvvm_xaml') {
+          const bundle = generateUnoMvvmXamlBundle(targetGraph);
+          return toolJsonResult({
+            target,
+            title: targetGraph.title,
+            mode: 'mvvm_xaml',
+            viewXaml: bundle.viewXaml,
+            viewModelCs: bundle.viewModelCs,
+            viewCodeBehindCs: bundle.viewCodeBehindCs
+          });
         }
         if (target === 'uno_project') {
-          const files = generateUnoReactorProject(targetGraph);
-          return toolJsonResult({ target, title: targetGraph.title, fileCount: Object.keys(files).length, files });
+          const unoMode = args.unoMode === 'mvvm_xaml' ? 'mvvm_xaml' : 'reactor';
+          const files = generateUnoReactorProject(targetGraph, { mode: unoMode });
+          return toolJsonResult({ target, title: targetGraph.title, mode: unoMode, fileCount: Object.keys(files).length, files });
+        }
+        if (target === 'uno_mvvm_project') {
+          const files = generateUnoReactorProject(targetGraph, { mode: 'mvvm_xaml' });
+          return toolJsonResult({ target, title: targetGraph.title, mode: 'mvvm_xaml', fileCount: Object.keys(files).length, files });
         }
         if (target === 'ferro_rsx') {
           return toolJsonResult({ target, title: targetGraph.title, syntax: 'rsx', code: generateFerroUIRs(targetGraph, { syntax: 'rsx' }) });
@@ -1406,10 +1440,25 @@ export class LeanUIMcpServer {
         if (target === 'ferro_builder') {
           return toolJsonResult({ target, title: targetGraph.title, syntax: 'builder', code: generateFerroUIRs(targetGraph, { syntax: 'builder' }) });
         }
+        if (target === 'ferro_mvvm_xaml') {
+          const bundle = generateFerroUIMvvmXamlBundle(targetGraph);
+          return toolJsonResult({
+            target,
+            title: targetGraph.title,
+            syntax: 'mvvm_xaml',
+            viewXaml: bundle.viewXaml,
+            viewModelRs: bundle.viewModelRs,
+            viewRs: bundle.viewRs
+          });
+        }
         if (target === 'ferro_project') {
-          const syntax = args.syntax === 'builder' ? 'builder' : 'rsx';
+          const syntax = args.syntax === 'builder' ? 'builder' : args.syntax === 'mvvm_xaml' ? 'mvvm_xaml' : 'rsx';
           const files = generateFerroUIProject(targetGraph, { syntax });
           return toolJsonResult({ target, title: targetGraph.title, syntax, fileCount: Object.keys(files).length, files });
+        }
+        if (target === 'ferro_mvvm_project') {
+          const files = generateFerroUIProject(targetGraph, { syntax: 'mvvm_xaml' });
+          return toolJsonResult({ target, title: targetGraph.title, syntax: 'mvvm_xaml', fileCount: Object.keys(files).length, files });
         }
         if (target === 'svg') {
           const mode = (typeof args.mode === 'string' ? args.mode : 'graph') as DiagramExportMode;
@@ -2252,11 +2301,23 @@ export class LeanUIMcpServer {
           if (targets.includes('uno_reactor')) {
             addArtifact(`uno/${ns}/${mn}Component.cs`, 'uno_reactor', generateUnoReactorCs(graph));
           }
+          if (targets.includes('uno_mvvm_xaml')) {
+            const b = generateUnoMvvmXamlBundle(graph);
+            addArtifact(`uno-mvvm/${ns}/Views/${mn}Page.xaml`, 'uno_mvvm_xaml', b.viewXaml);
+            addArtifact(`uno-mvvm/${ns}/ViewModels/${mn}ViewModel.cs`, 'uno_mvvm_xaml', b.viewModelCs);
+            addArtifact(`uno-mvvm/${ns}/Views/${mn}Page.xaml.cs`, 'uno_mvvm_xaml', b.viewCodeBehindCs);
+          }
           if (targets.includes('ferro_rsx')) {
             addArtifact(`ferro/${ns}/${mn}.rs`, 'ferro_rsx', generateFerroUIRs(graph, { syntax: 'rsx' }));
           }
           if (targets.includes('ferro_builder')) {
             addArtifact(`ferro-builder/${ns}/${mn}.rs`, 'ferro_builder', generateFerroUIRs(graph, { syntax: 'builder' }));
+          }
+          if (targets.includes('ferro_mvvm_xaml')) {
+            const b = generateFerroUIMvvmXamlBundle(graph);
+            addArtifact(`ferro-mvvm/${ns}/views/${mn}View.xaml`, 'ferro_mvvm_xaml', b.viewXaml);
+            addArtifact(`ferro-mvvm/${ns}/view_models/${b.modSnake}_view_model.rs`, 'ferro_mvvm_xaml', b.viewModelRs);
+            addArtifact(`ferro-mvvm/${ns}/views/${b.modSnake}_view.rs`, 'ferro_mvvm_xaml', b.viewRs);
           }
         }
         if (targets.includes('prototype')) {

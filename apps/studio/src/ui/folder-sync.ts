@@ -1,9 +1,11 @@
 import {
+  generateFerroUIMvvmXamlBundle,
   generateFerroUIRs,
   generateLeanSpec,
   generateReactTsx,
   generateSolutionLakefile,
   generateStandaloneHtml,
+  generateUnoMvvmXamlBundle,
   generateUnoReactorCs
 } from '@leanui/codegen';
 import {
@@ -137,7 +139,15 @@ export async function connectAndWriteLocalFolder(solution: LeanUISolution, pickN
       await writeTextFile(modGenDir, `${modName}.html`, generateStandaloneHtml(module.graph));
       await writeTextFile(modGenDir, `${modName}.tsx`, generateReactTsx(module.graph));
       await writeTextFile(modGenDir, `${modName}Component.cs`, generateUnoReactorCs(module.graph));
+      const unoMvvm = generateUnoMvvmXamlBundle(module.graph);
+      await writeTextFile(modGenDir, `${modName}Page.xaml`, unoMvvm.viewXaml);
+      await writeTextFile(modGenDir, `${modName}ViewModel.cs`, unoMvvm.viewModelCs);
+      await writeTextFile(modGenDir, `${modName}Page.xaml.cs`, unoMvvm.viewCodeBehindCs);
       await writeTextFile(modGenDir, `${modName}.rs`, generateFerroUIRs(module.graph, { syntax: 'rsx' }));
+      const ferroMvvm = generateFerroUIMvvmXamlBundle(module.graph);
+      await writeTextFile(modGenDir, `${modName}View.xaml`, ferroMvvm.viewXaml);
+      await writeTextFile(modGenDir, `${ferroMvvm.modSnake}_view_model.rs`, ferroMvvm.viewModelRs);
+      await writeTextFile(modGenDir, `${ferroMvvm.modSnake}_view.rs`, ferroMvvm.viewRs);
       written++;
     }
 

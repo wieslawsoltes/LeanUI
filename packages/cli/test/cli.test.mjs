@@ -119,3 +119,53 @@ test('CLI --uno-project, --ferro-project, and --react-project emit valid ZIP arc
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('CLI --uno-mode mvvm_xaml and --ferro-syntax mvvm_xaml emit Views, ViewModels, XAML & full project ZIPs', () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'leanui-cli-mvvm-'));
+  try {
+    const unoDir = join(tmpDir, 'uno-mvvm-files');
+    const ferroDir = join(tmpDir, 'ferro-mvvm-files');
+    const unoZip = join(tmpDir, 'workspace-uno-mvvm.zip');
+    const ferroZip = join(tmpDir, 'workspace-ferro-mvvm.zip');
+
+    const out = execFileSync(
+      process.execPath,
+      [
+        CLI_BIN,
+        '--preset',
+        'workspace_ide',
+        '--uno-mode',
+        'mvvm_xaml',
+        '--uno-dir',
+        unoDir,
+        '--uno-project',
+        unoZip,
+        '--ferro-syntax',
+        'mvvm_xaml',
+        '--ferro-dir',
+        ferroDir,
+        '--ferro-project',
+        ferroZip,
+        '--format',
+        'json'
+      ],
+      { encoding: 'utf8' }
+    );
+    const parsed = JSON.parse(out);
+    assert.equal(parsed.ok, true);
+    assert.ok(existsSync(join(unoDir, 'WorkspaceIDEPage.xaml')));
+    assert.ok(existsSync(join(unoDir, 'WorkspaceIDEViewModel.cs')));
+    assert.ok(existsSync(join(unoDir, 'WorkspaceIDEPage.xaml.cs')));
+    assert.ok(existsSync(join(ferroDir, 'WorkspaceIDEView.xaml')));
+    assert.ok(existsSync(join(ferroDir, 'workspace_ide_view_model.rs')));
+    assert.ok(existsSync(join(ferroDir, 'workspace_ide_view.rs')));
+    for (const p of [unoZip, ferroZip]) {
+      assert.ok(existsSync(p));
+      const b = readFileSync(p);
+      assert.equal(b[0], 0x50);
+      assert.equal(b[1], 0x4b);
+    }
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

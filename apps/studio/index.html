@@ -219,14 +219,18 @@
               <button type="button" class="dropdown-item" role="menuitem" id="exportTsxBtn"><span class="dot" style="background:var(--accent-action)"></span>Export React Component (.tsx)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportReactZipBtn"><span class="dot" style="background:#0ea5e9"></span>📦 Download Full React Project (.zip)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportReactSolutionZipBtn"><span class="dot" style="background:#0284c7"></span>📦 Download Multi-Screen React Solution (.zip)</button>
-              <div class="dropdown-heading">Uno Platform 7 Reactor (.NET 10 + Lean 4 NuGet)</div>
-              <button type="button" class="dropdown-item" role="menuitem" id="exportUnoBtn"><span class="dot" style="background:#7c3aed"></span>⚡ Export Uno 7 Reactor Component (.cs)</button>
-              <button type="button" class="dropdown-item" role="menuitem" id="exportUnoZipBtn"><span class="dot" style="background:#6366f1"></span>📦 Download Full Uno 7 Reactor Project (.zip)</button>
+              <div class="dropdown-heading">Uno Platform 7 (.NET 10 — Reactor &amp; MVVM/XAML + Lean 4)</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportUnoBtn"><span class="dot" style="background:#7c3aed"></span>⚡ Export Uno 7 Active File (.cs / .xaml)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportUnoZipBtn"><span class="dot" style="background:#6366f1"></span>📦 Download Uno 7 Project (.zip — active mode)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportUnoMvvmZipBtn"><span class="dot" style="background:#8b5cf6"></span>📦 Download Uno 7 MVVM + XAML Project (.zip)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportUnoSolutionZipBtn"><span class="dot" style="background:#4f46e5"></span>📦 Download Multi-Screen Uno 7 Solution (.zip)</button>
-              <div class="dropdown-heading">FerroUI (Rust — rsx! / Builder + Lean 4)</div>
-              <button type="button" class="dropdown-item" role="menuitem" id="exportFerroBtn"><span class="dot" style="background:#ea580c"></span>🦀 Export FerroUI Component (.rs)</button>
-              <button type="button" class="dropdown-item" role="menuitem" id="exportFerroZipBtn"><span class="dot" style="background:#f97316"></span>📦 Download Full FerroUI Project (.zip)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportUnoMvvmSolutionZipBtn"><span class="dot" style="background:#6d28d9"></span>📦 Download Multi-Screen Uno 7 MVVM + XAML Solution (.zip)</button>
+              <div class="dropdown-heading">FerroUI (Rust — rsx! / Builder / MVVM + XAML + Lean 4)</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportFerroBtn"><span class="dot" style="background:#ea580c"></span>🦀 Export FerroUI Active File (.rs / .xaml)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportFerroZipBtn"><span class="dot" style="background:#f97316"></span>📦 Download FerroUI Project (.zip — active mode)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportFerroMvvmZipBtn"><span class="dot" style="background:#fb923c"></span>📦 Download FerroUI MVVM + XAML Project (.zip)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportFerroSolutionZipBtn"><span class="dot" style="background:#c2410c"></span>📦 Download Multi-Screen FerroUI Solution (.zip)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="exportFerroMvvmSolutionZipBtn"><span class="dot" style="background:#9a3412"></span>📦 Download Multi-Screen FerroUI MVVM + XAML Solution (.zip)</button>
             </div>
             <input type="file" id="loadJsonInput" accept=".json,.leanui.json,application/json" hidden />
             <input type="file" id="loadSolutionInput" accept=".json,.leanui-sln.json,application/json" hidden />
@@ -824,7 +828,7 @@
         </div>
       </section>
 
-      <!-- PANEL 7B: Generated Uno Platform 7 Reactor (C#) -->
+      <!-- PANEL 7B: Generated Uno Platform 7 (Reactor C# / MVVM + Views + XAML) -->
       <section class="dock-panel" id="panel-uno">
         <div class="code-toolbar">
           <span class="code-filename">
@@ -832,7 +836,16 @@
             <span id="unoFileName">BoundedCounterComponent.cs</span>
           </span>
           <span class="copy-wrap">
-            <button class="btn btn-sm" id="panelDownloadUnoZipBtn" type="button" title="Download complete Uno Platform 7.0 Reactor + Lean 4 NuGet project (.zip)">⬇ Project .zip</button>
+            <select id="unoModeSelect" class="console-select" aria-label="Uno Generator Mode" title="Switch between Uno Platform 7 C# Reactor (MVU) and CommunityToolkit.Mvvm + Views + XAML">
+              <option value="reactor" selected>Reactor (C#)</option>
+              <option value="mvvm_xaml">MVVM + XAML</option>
+            </select>
+            <div class="stage-mode-seg compact" id="unoMvvmArtifactSeg" role="group" aria-label="Uno MVVM Artifact" hidden>
+              <button type="button" class="stage-seg-btn active" data-uno-artifact="xaml" title="Uno XAML View (.xaml)">XAML</button>
+              <button type="button" class="stage-seg-btn" data-uno-artifact="viewmodel" title="CommunityToolkit.Mvvm ViewModel (.cs)">VM</button>
+              <button type="button" class="stage-seg-btn" data-uno-artifact="codebehind" title="Page Code-Behind (.xaml.cs)">View.cs</button>
+            </div>
+            <button class="btn btn-sm" id="panelDownloadUnoZipBtn" type="button" title="Download complete Uno Platform 7.0 project (.zip) in active mode">⬇ Project .zip</button>
             <button class="btn btn-sm btn-primary copy-btn" id="copyUnoBtn" type="button" command="--copy" commandfor="unoCodeOutput">Copy C#</button>
             <span class="copy-status" role="status"></span>
           </span>
@@ -842,7 +855,7 @@
         </div>
       </section>
 
-      <!-- PANEL 7C: Generated FerroUI (Rust — rsx! / Builder) -->
+      <!-- PANEL 7C: Generated FerroUI (Rust — rsx! / Builder / MVVM + XAML) -->
       <section class="dock-panel" id="panel-ferro">
         <div class="code-toolbar">
           <span class="code-filename">
@@ -850,11 +863,17 @@
             <span id="ferroFileName">BoundedCounter.rs</span>
           </span>
           <span class="copy-wrap">
-            <select id="ferroSyntaxSelect" class="console-select" aria-label="FerroUI Syntax Mode" title="Switch between React-like declarative rsx! macro and fluent Rust builder syntax">
+            <select id="ferroSyntaxSelect" class="console-select" aria-label="FerroUI Syntax Mode" title="Switch between React-like declarative rsx!, fluent Rust builder, and MVVM + Views + Compiled XAML">
               <option value="rsx" selected>rsx! (React)</option>
               <option value="builder">Builder</option>
+              <option value="mvvm_xaml">MVVM + XAML</option>
             </select>
-            <button class="btn btn-sm" id="panelDownloadFerroZipBtn" type="button" title="Download complete FerroUI (Rust) Cargo project + Lean 4 spec (.zip)">⬇ Project .zip</button>
+            <div class="stage-mode-seg compact" id="ferroMvvmArtifactSeg" role="group" aria-label="FerroUI MVVM Artifact" hidden>
+              <button type="button" class="stage-seg-btn active" data-ferro-artifact="xaml" title="FerroUI Compiled XAML View (.xaml)">XAML</button>
+              <button type="button" class="stage-seg-btn" data-ferro-artifact="viewmodel" title="FerroUI Rust MVVM ViewModel (.rs)">VM</button>
+              <button type="button" class="stage-seg-btn" data-ferro-artifact="view" title="FerroUI Rust View Host (.rs)">View.rs</button>
+            </div>
+            <button class="btn btn-sm" id="panelDownloadFerroZipBtn" type="button" title="Download complete FerroUI (Rust) Cargo project + Lean 4 spec (.zip) in active mode">⬇ Project .zip</button>
             <button class="btn btn-sm btn-primary copy-btn" id="copyFerroBtn" type="button" command="--copy" commandfor="ferroCodeOutput">Copy Rust</button>
             <span class="copy-status" role="status"></span>
           </span>

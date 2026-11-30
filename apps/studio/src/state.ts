@@ -236,8 +236,11 @@ export interface StudioState {
   generatedHtml: string;
   generatedTsx: string;
   generatedUno: string;
+  unoMode: 'reactor' | 'mvvm_xaml';
+  unoMvvmArtifact: 'xaml' | 'viewmodel' | 'codebehind' | 'all';
   generatedFerro: string;
-  ferroSyntax: 'rsx' | 'builder';
+  ferroSyntax: 'rsx' | 'builder' | 'mvvm_xaml';
+  ferroMvvmArtifact: 'xaml' | 'viewmodel' | 'view' | 'all';
   history: {
     past: GraphSnapshot[];
     future: GraphSnapshot[];
@@ -419,8 +422,11 @@ export function createStudioState(): StudioState {
     generatedHtml: '',
     generatedTsx: '',
     generatedUno: '',
+    unoMode: 'reactor',
+    unoMvvmArtifact: 'xaml',
     generatedFerro: '',
     ferroSyntax: 'rsx',
+    ferroMvvmArtifact: 'xaml',
     history: {
       past: [],
       future: []

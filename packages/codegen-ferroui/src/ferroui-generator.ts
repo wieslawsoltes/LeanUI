@@ -22,15 +22,24 @@ import {
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
 import { buildZipArchive } from '@leanui/codegen-common';
+import {
+  generateFerroUIMvvmXamlBundle,
+  generateFerroUIMvvmXamlProject,
+  generateFerroUIMvvmXamlProjectZip,
+  generateFerroUIMvvmXamlSolutionProject,
+  generateFerroUIMvvmXamlSolutionProjectZip,
+  type FerroUIMvvmArtifact
+} from './ferroui-mvvm-xaml-generator.js';
 
 type StyleNode = Extract<GraphNode, { kind: 'style' }>;
 
 export const FERROUI_CRATE_VERSION = '0.5.0';
 
-export type FerroUISyntax = 'rsx' | 'builder';
+export type FerroUISyntax = 'rsx' | 'builder' | 'mvvm_xaml';
 
 export interface FerroUICodeOptions {
   syntax?: FerroUISyntax;
+  artifact?: FerroUIMvvmArtifact;
 }
 
 export interface FerroUIProjectOptions {
@@ -334,7 +343,14 @@ function interpolateRsTemplate(template: string, ctx: RsTranspileContext): strin
  * in either React-like declarative `rsx!` syntax (`syntax: 'rsx'`) or fluent builder syntax (`syntax: 'builder'`).
  */
 export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions = {}): string {
-  const syntax: FerroUISyntax = options.syntax === 'builder' ? 'builder' : 'rsx';
+  if (options.syntax === 'mvvm_xaml') {
+    const bundle = generateFerroUIMvvmXamlBundle(graph);
+    if (options.artifact === 'xaml') return bundle.viewXaml;
+    if (options.artifact === 'viewmodel') return bundle.viewModelRs;
+    if (options.artifact === 'view') return bundle.viewRs;
+    return bundle.combinedPreview;
+  }
+  const syntax: 'rsx' | 'builder' = options.syntax === 'builder' ? 'builder' : 'rsx';
   const states = getNodesByKind(graph.nodes, 'state');
   const collections = getNodesByKind(graph.nodes, 'collection');
   const dataSources = getNodesByKind(graph.nodes, 'datasource');
@@ -1392,7 +1408,10 @@ export function generateFerroUIProject(
   graph: SpecGraph,
   options: FerroUIProjectOptions = {}
 ): Record<string, string> {
-  const syntax: FerroUISyntax = options.syntax === 'builder' ? 'builder' : 'rsx';
+  if (options.syntax === 'mvvm_xaml') {
+    return generateFerroUIMvvmXamlProject(graph, options);
+  }
+  const syntax: 'rsx' | 'builder' = options.syntax === 'builder' ? 'builder' : 'rsx';
   const appIdent = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
   const pkgSlug = toKebabSlug(appIdent);
   const includeLean = options.includeLeanSpec !== false;
@@ -1478,7 +1497,10 @@ export function generateFerroUISolutionProject(
   solution: LeanUISolution,
   options: FerroUIProjectOptions = {}
 ): Record<string, string> {
-  const syntax: FerroUISyntax = options.syntax === 'builder' ? 'builder' : 'rsx';
+  if (options.syntax === 'mvvm_xaml') {
+    return generateFerroUIMvvmXamlSolutionProject(solution, options);
+  }
+  const syntax: 'rsx' | 'builder' = options.syntax === 'builder' ? 'builder' : 'rsx';
   const slnIdent = sanitizeIdent(solution.name || 'LeanUISolution', 'LeanUISolution');
   const pkgSlug = toKebabSlug(slnIdent);
   const includeLean = options.includeLeanSpec !== false;
@@ -1656,6 +1678,9 @@ export function generateFerroUIProjectZip(
   graph: SpecGraph,
   options: FerroUIProjectOptions = {}
 ): Uint8Array {
+  if (options.syntax === 'mvvm_xaml') {
+    return generateFerroUIMvvmXamlProjectZip(graph, options);
+  }
   const files = generateFerroUIProject(graph, options);
   const rootFolder = `${toKebabSlug(sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp'))}-ferroui`;
   const prefixed: Record<string, string> = {};
@@ -1672,6 +1697,9 @@ export function generateFerroUISolutionProjectZip(
   solution: LeanUISolution,
   options: FerroUIProjectOptions = {}
 ): Uint8Array {
+  if (options.syntax === 'mvvm_xaml') {
+    return generateFerroUIMvvmXamlSolutionProjectZip(solution, options);
+  }
   const files = generateFerroUISolutionProject(solution, options);
   const rootFolder = `${toKebabSlug(sanitizeIdent(solution.name || 'LeanUISolution', 'LeanUISolution'))}-ferroui`;
   const prefixed: Record<string, string> = {};

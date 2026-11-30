@@ -12,7 +12,7 @@ import {
 
 export const unoReactorCodegenPlugin: CodegenPlugin = {
   id: 'uno_reactor',
-  label: 'Uno Platform 7 Reactor (C#)',
+  label: 'Uno Platform 7 (Reactor / MVVM + XAML)',
   shortLabel: 'Uno 7',
   icon: '⚡',
   language: 'csharp',
@@ -20,8 +20,38 @@ export const unoReactorCodegenPlugin: CodegenPlugin = {
   mimeType: 'text/plain;charset=utf-8',
   supportsProjectZip: true,
   supportsSolutionZip: true,
-  getFileName(graph: SpecGraph): string {
-    return `${sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp')}Component.cs`;
+  optionsSchema: [
+    {
+      key: 'mode',
+      label: 'Architecture Mode',
+      description: 'Switch between Uno Platform 7 C# Reactor (MVU) and CommunityToolkit.Mvvm + Views + XAML',
+      defaultValue: 'reactor',
+      choices: [
+        { value: 'reactor', label: 'Reactor (C# MVU)' },
+        { value: 'mvvm_xaml', label: 'MVVM + Views + XAML' }
+      ]
+    },
+    {
+      key: 'artifact',
+      label: 'MVVM Artifact',
+      description: 'Select XAML View, ViewModel C#, Code-Behind C#, or combined preview when in mvvm_xaml mode',
+      defaultValue: 'xaml',
+      choices: [
+        { value: 'xaml', label: 'View (.xaml)' },
+        { value: 'viewmodel', label: 'ViewModel (.cs)' },
+        { value: 'codebehind', label: 'Code-Behind (.xaml.cs)' },
+        { value: 'all', label: 'All (Combined)' }
+      ]
+    }
+  ],
+  getFileName(graph: SpecGraph, options?: Record<string, unknown>): string {
+    const app = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
+    if (options?.mode === 'mvvm_xaml') {
+      if (options.artifact === 'viewmodel') return `${app}ViewModel.cs`;
+      if (options.artifact === 'codebehind') return `${app}Page.xaml.cs`;
+      return `${app}Page.xaml`;
+    }
+    return `${app}Component.cs`;
   },
   highlightLine: highlightCSharpLine,
   generateSingle(graph: SpecGraph, options?: Record<string, unknown>): string {

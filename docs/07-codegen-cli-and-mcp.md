@@ -18,8 +18,8 @@ LeanUI splits every code generator into its own dedicated workspace package on t
 | **`@leanui/codegen-lean`** | Lean 4 formal specifications (`.lean`) & multi-project Solution `lakefile.lean` / index. | `@leanui/core`, `@leanui/codegen-common` |
 | **`@leanui/codegen-html`** | Zero-dependency standalone HTML5/JS apps & connected multi-screen Prototype HTML. | `@leanui/core`, `@leanui/codegen-common` |
 | **`@leanui/codegen-react`** | Typed React TSX components + full runnable Vite/TypeScript project & Solution `.zip`. | `@leanui/core`, `@leanui/codegen-common`, `@leanui/codegen-lean` |
-| **`@leanui/codegen-uno-reactor`** | Uno Platform 7.0 (`Microsoft.UI.Reactor`) C# components + full `.NET 10` project & Solution `.zip`. | `@leanui/core`, `@leanui/codegen-common`, `@leanui/codegen-lean` |
-| **`@leanui/codegen-ferroui`** | FerroUI (Rust `ferroui-view`) declarative `rsx!` & fluent builder components + full Cargo project & Solution `.zip`. | `@leanui/core`, `@leanui/codegen-common`, `@leanui/codegen-lean` |
+| **`@leanui/codegen-uno-reactor`** | Uno Platform 7.0 **Reactor (`Microsoft.UI.Reactor`)** AND **MVVM + Views + XAML (`CommunityToolkit.Mvvm` + `{x:Bind}`)** C#/XAML generators + full `.NET 10` project & Solution `.zip`. | `@leanui/core`, `@leanui/codegen-common`, `@leanui/codegen-lean` |
+| **`@leanui/codegen-ferroui`** | FerroUI (Rust `ferroui-view` + `ferroui-markup-xaml-loader` + `ferroui-reactiveui`) declarative `rsx!`, fluent builder, AND **MVVM + Views + Compiled XAML (`{CompiledBinding}`)** generators + full Cargo project & Solution `.zip`. | `@leanui/core`, `@leanui/codegen-common`, `@leanui/codegen-lean` |
 | **`@leanui/codegen-diagrams`** | SVG/PNG/PDF visual diagram renderer, Studio annotated snapshots, and trace regression tests. | `@leanui/core`, `@leanui/codegen-common`, `@leanui/codegen-lean`, `@leanui/codegen-html`, `@leanui/codegen-react` |
 | **`@leanui/codegen`** | Backwards-compatible umbrella facade & `defaultCodegenRegistry` pre-loaded with all target plugins. | All `@leanui/codegen-*` packages |
 
@@ -33,8 +33,8 @@ From Studio's **`Export ▾`** menu (or live code panels **`λ Lean 4`**, **`◇
 | **Standalone HTML/JS** | `.html` | Zero-dependency, self-contained reactive HTML/CSS/JS application with `<script>` escaping and live state reducer. |
 | **Connected Prototype HTML** | `.html` | Self-contained multi-screen interactive Prototype bundling all Solution modules, cross-screen routes, Back/Forward history, transitions, and Desktop/Tablet/Mobile viewports. |
 | **React + TypeScript** | `.tsx` / `.zip` | Typed React functional component (`ViewModel` interface, `Action` discriminated union, pure reducer, and typed JSX) **and** one-click **Full Runnable React + Vite + TypeScript Project (`.zip`)** for single modules or multi-screen Solutions. |
-| **Uno Platform 7 Reactor (C#)** | `.cs` / `.zip` | Cross-platform **Uno Platform 7.0 (`Uno.Sdk 7.0.22` + `Microsoft.UI.Reactor`)** C# MVU components (`UseReducer`, `Factories`, `NavigationView`, `TabView`, docking layouts) **and** full multi-target `.NET 10` project (`.zip` / folder) wired with LeanUI's reusable NuGet packages (`LeanUI.Runtime`, `LeanUI.Uno.Reactor`, `LeanUI.Lean.Build`) and embedded Lean 4 specs. |
-| **FerroUI (Rust)** | `.rs` / `.zip` | Native cross-platform **FerroUI (`ferroui-view 0.5.0`)** Rust UI components supporting **switchable React-like declarative `rsx!` syntax OR fluent builder syntax** (`stack_panel()`, `tab_control()`, `border()`, `use_signal`, `#[component(rerender)]`), plus full **Cargo project (`.zip` / folder)** with `Cargo.toml`, `build.rs` Lean 4 proof verification (`LEANUI_VERIFY_LEAN=1`), unit tests, and standalone `specs/*.lean`. |
+| **Uno Platform 7 (Reactor & MVVM/XAML)** | `.cs` / `.xaml` / `.zip` | Cross-platform **Uno Platform 7.0 (`Uno.Sdk 7.0.22`)** supporting switchable **Reactor (C# MVU)** (`Microsoft.UI.Reactor`) **OR** **MVVM + Views + XAML** (`CommunityToolkit.Mvvm` `ObservableObject` ViewModels, `Views/*Page.xaml` with compiled `{x:Bind}`, `Views/*Page.xaml.cs`, `App.xaml`, multi-screen `ShellPage.xaml`), plus full multi-target `.NET 10` project/Solution `.zip` wired with `LeanUI.Runtime` & `LeanUI.Lean.Build`. |
+| **FerroUI (Rust — rsx! / Builder / MVVM+XAML)** | `.rs` / `.xaml` / `.zip` | Native cross-platform **FerroUI (`ferroui-view 0.5.0`)** supporting **three switchable modes**: React-like declarative `rsx!`, fluent Rust builder, **OR** **MVVM + Views + Compiled XAML** (`views/*View.xaml` with `x:CompileBindings="True"` & `{CompiledBinding}`, `src/view_models/*_view_model.rs`, `src/views/*_view.rs`), plus full **Cargo project/Solution `.zip`** with `Cargo.toml`, `build.rs` Lean 4 proof verification (`LEANUI_VERIFY_LEAN=1`), unit tests, and `specs/*.lean`. |
 | **Trace Regression Tests** | `.test.mjs` / `.spec.ts` | Runnable Node.js or Playwright regression test suites synthesized directly from recorded Debugger traces (`generateTraceTestSuite`). |
 | **Solution Lakefile** | `lakefile.lean` | Multi-project Lean 4 Lake manifest linking all projects & modules in the active `LeanUISolution`. |
 | **Module / Solution Spec** | `.leanui.json` / `.leanui-sln.json` | Lossless JSON graph/solution serialization for version control and CI pipelines. |
@@ -60,6 +60,12 @@ npm run pack:dotnet
 
 # Export a full Uno Platform 7 Reactor project (.zip or directory) from any preset
 node packages/cli/dist/index.js --preset workspace_ide --uno-project ./out/workspace-ide-uno7.zip
+
+# Export a full Uno Platform 7 MVVM + Views + XAML project (.zip or directory)
+node packages/cli/dist/index.js --preset workspace_ide --uno-mode mvvm_xaml --uno-project ./out/workspace-ide-uno7-mvvm.zip
+
+# Export a full FerroUI MVVM + Views + Compiled XAML Cargo project (.zip or directory)
+node packages/cli/dist/index.js --preset workspace_ide --ferro-syntax mvvm_xaml --ferro-project ./out/workspace-ide-ferro-mvvm.zip
 
 # Export a full runnable React + Vite + TypeScript project (.zip or directory)
 node packages/cli/dist/index.js --preset nav_dashboard --react-project ./out/nav-dashboard-react.zip

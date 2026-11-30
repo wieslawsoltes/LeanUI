@@ -7,7 +7,7 @@ import {
 } from '@leanui/core';
 import { buildZipArchive, type ZipFileMap } from './zip-builder.js';
 
-export type CodegenLanguage = 'lean' | 'html' | 'tsx' | 'csharp' | 'rust' | 'json' | 'text' | (string & {});
+export type CodegenLanguage = 'lean' | 'html' | 'tsx' | 'csharp' | 'rust' | 'xaml' | 'json' | 'text' | (string & {});
 
 export interface CodegenOptionChoice {
   value: string;

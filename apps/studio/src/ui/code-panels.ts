@@ -8,7 +8,8 @@ import {
   highlightHtmlLine,
   highlightLeanLine,
   highlightRustLine,
-  highlightTsxLine
+  highlightTsxLine,
+  highlightXamlLine
 } from '@leanui/codegen';
 import { escapeHtml, sanitizeIdent } from '@leanui/core';
 import {
@@ -45,16 +46,20 @@ function renderCodeLines(
     .map((line, i) => {
       const ln = i + 1;
       const binding = lineMap?.get(ln);
+      const isUnoXaml = mode === 'uno' && state.unoMode === 'mvvm_xaml' && state.unoMvvmArtifact === 'xaml';
+      const isFerroXaml = mode === 'ferro' && state.ferroSyntax === 'mvvm_xaml' && state.ferroMvvmArtifact === 'xaml';
       const highlighted =
         mode === 'lean'
           ? highlightLeanLine(line)
           : mode === 'html'
             ? highlightHtmlLine(line)
-            : mode === 'uno'
-              ? highlightCSharpLine(line)
-              : mode === 'ferro'
-                ? highlightRustLine(line)
-                : highlightTsxLine(line);
+            : isUnoXaml || isFerroXaml
+              ? highlightXamlLine(line)
+              : mode === 'uno'
+                ? highlightCSharpLine(line)
+                : mode === 'ferro'
+                  ? highlightRustLine(line)
+                  : highlightTsxLine(line);
       const isJumpTarget = activeHl && activeHl.target === mode && activeHl.line === ln;
       const isLinked = Boolean(binding && selectedId && binding.nodeId === selectedId);
       const hasBp = Boolean(binding && state.debug.breakpoints.has(binding.nodeId));
@@ -164,10 +169,16 @@ export function renderCodePanels(state: StudioState, callbacks?: StudioCallbacks
   state.generatedLeanStandalone = nextLeanStandalone;
   state.generatedHtml = generateStandaloneHtml(graph);
   state.generatedTsx = generateReactTsx(graph);
-  state.generatedUno = generateUnoReactorCs(graph);
-  state.generatedFerro = generateFerroUIRs(graph, { syntax: state.ferroSyntax });
+  state.generatedUno = generateUnoReactorCs(graph, {
+    mode: state.unoMode,
+    artifact: state.unoMvvmArtifact
+  });
+  state.generatedFerro = generateFerroUIRs(graph, {
+    syntax: state.ferroSyntax,
+    artifact: state.ferroMvvmArtifact
+  });
 
-  // Build fast bidirectional source map across Lean 4, HTML, React TSX, Uno 7 Reactor C#, and FerroUI Rust
+  // Build fast bidirectional source map across Lean 4, HTML, React TSX, Uno 7 (Reactor/MVVM+XAML), and FerroUI
   state.debug.sourceMap = buildSourceMapIndex(
     state.nodes,
     state.generatedLean,
@@ -178,13 +189,63 @@ export function renderCodePanels(state: StudioState, callbacks?: StudioCallbacks
   );
 
   const appName = sanitizeIdent(state.appTitle || 'GeneratedApp', 'GeneratedApp');
+  const appSnake = appName
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[^a-zA-Z0-9_]+/g, '_')
+    .toLowerCase();
+
   getRequiredEl('leanFileName').textContent = `${appName}.lean`;
   getRequiredEl('htmlFileName').textContent = `${appName}.html`;
   getRequiredEl('tsxFileName').textContent = `${appName}.tsx`;
+
   const unoFileEl = document.getElementById('unoFileName');
-  if (unoFileEl) unoFileEl.textContent = `${appName}Component.cs`;
+  if (unoFileEl) {
+    unoFileEl.textContent =
+      state.unoMode === 'mvvm_xaml'
+        ? state.unoMvvmArtifact === 'viewmodel'
+          ? `${appName}ViewModel.cs`
+          : state.unoMvvmArtifact === 'codebehind'
+            ? `${appName}Page.xaml.cs`
+            : `${appName}Page.xaml`
+        : `${appName}Component.cs`;
+  }
+  const unoSeg = document.getElementById('unoMvvmArtifactSeg');
+  if (unoSeg) {
+    unoSeg.hidden = state.unoMode !== 'mvvm_xaml';
+    unoSeg.querySelectorAll<HTMLButtonElement>('[data-uno-artifact]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.unoArtifact === state.unoMvvmArtifact);
+    });
+  }
+  const unoCopyBtn = document.getElementById('copyUnoBtn');
+  if (unoCopyBtn) {
+    unoCopyBtn.textContent =
+      state.unoMode === 'mvvm_xaml' && state.unoMvvmArtifact === 'xaml' ? 'Copy XAML' : 'Copy C#';
+  }
+
   const ferroFileEl = document.getElementById('ferroFileName');
-  if (ferroFileEl) ferroFileEl.textContent = `${appName}.rs`;
+  if (ferroFileEl) {
+    ferroFileEl.textContent =
+      state.ferroSyntax === 'mvvm_xaml'
+        ? state.ferroMvvmArtifact === 'viewmodel'
+          ? `${appSnake}_view_model.rs`
+          : state.ferroMvvmArtifact === 'view'
+            ? `${appSnake}_view.rs`
+            : `${appName}View.xaml`
+        : `${appName}.rs`;
+  }
+  const ferroSeg = document.getElementById('ferroMvvmArtifactSeg');
+  if (ferroSeg) {
+    ferroSeg.hidden = state.ferroSyntax !== 'mvvm_xaml';
+    ferroSeg.querySelectorAll<HTMLButtonElement>('[data-ferro-artifact]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.ferroArtifact === state.ferroMvvmArtifact);
+    });
+  }
+  const ferroCopyBtn = document.getElementById('copyFerroBtn');
+  if (ferroCopyBtn) {
+    ferroCopyBtn.textContent =
+      state.ferroSyntax === 'mvvm_xaml' && state.ferroMvvmArtifact === 'xaml' ? 'Copy XAML' : 'Copy Rust';
+  }
+
   getRequiredEl('previewUrlLabel').textContent = `leanui://${appName}.html`;
 
   renderCodeLines(getRequiredEl('leanCodeOutput'), state.generatedLean, 'lean', state, callbacks);

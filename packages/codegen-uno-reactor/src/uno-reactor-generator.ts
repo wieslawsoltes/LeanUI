@@ -23,6 +23,15 @@ import {
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
 import { buildZipArchive } from '@leanui/codegen-common';
+import {
+  generateUnoMvvmXamlBundle,
+  generateUnoMvvmXamlProject,
+  generateUnoMvvmXamlProjectZip,
+  generateUnoMvvmXamlSolutionProject,
+  generateUnoMvvmXamlSolutionProjectZip,
+  type UnoGeneratorMode,
+  type UnoMvvmArtifact
+} from './uno-mvvm-xaml-generator.js';
 
 type StyleNode = Extract<GraphNode, { kind: 'style' }>;
 
@@ -31,10 +40,13 @@ export const LEANUI_NUGET_VERSION = '0.1.0';
 
 export interface UnoReactorCodeOptions {
   namespaceName?: string;
+  mode?: UnoGeneratorMode;
+  artifact?: UnoMvvmArtifact;
 }
 
 export interface UnoReactorProjectOptions {
   namespaceName?: string;
+  mode?: UnoGeneratorMode;
   unoSdkVersion?: string;
   leanUiPackageVersion?: string;
   localNugetFeedPath?: string;
@@ -259,6 +271,13 @@ function interpolateCsTemplate(template: string, ctx: CsTranspileContext): strin
  * backed by LeanUI.Runtime & LeanUI.Uno.Reactor.
  */
 export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOptions = {}): string {
+  if (options.mode === 'mvvm_xaml') {
+    const bundle = generateUnoMvvmXamlBundle(graph, { namespaceName: options.namespaceName });
+    if (options.artifact === 'xaml') return bundle.viewXaml;
+    if (options.artifact === 'viewmodel') return bundle.viewModelCs;
+    if (options.artifact === 'codebehind') return bundle.viewCodeBehindCs;
+    return bundle.combinedPreview;
+  }
   const states = getNodesByKind(graph.nodes, 'state');
   const collections = getNodesByKind(graph.nodes, 'collection');
   const dataSources = getNodesByKind(graph.nodes, 'datasource');
@@ -1072,6 +1091,9 @@ export function generateUnoReactorProject(
   graph: SpecGraph,
   options: UnoReactorProjectOptions = {}
 ): Record<string, string> {
+  if (options.mode === 'mvvm_xaml') {
+    return generateUnoMvvmXamlProject(graph, options);
+  }
   const appIdent = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
   const nsName = sanitizeIdent(options.namespaceName || `${appIdent}App`, 'LeanUIApp');
   const unoSdkVersion = options.unoSdkVersion || UNO_SDK_V7_VERSION;
@@ -1143,6 +1165,9 @@ export function generateUnoReactorSolutionProject(
   solution: LeanUISolution,
   options: UnoReactorProjectOptions = {}
 ): Record<string, string> {
+  if (options.mode === 'mvvm_xaml') {
+    return generateUnoMvvmXamlSolutionProject(solution, options);
+  }
   const appIdent = sanitizeIdent(solution.name || 'LeanUISolution', 'LeanUISolution');
   const nsName = sanitizeIdent(options.namespaceName || `${appIdent}App`, 'LeanUIApp');
   const unoSdkVersion = options.unoSdkVersion || UNO_SDK_V7_VERSION;
@@ -1271,6 +1296,9 @@ export function generateUnoReactorProjectZip(
   graph: SpecGraph,
   options: UnoReactorProjectOptions = {}
 ): Uint8Array {
+  if (options.mode === 'mvvm_xaml') {
+    return generateUnoMvvmXamlProjectZip(graph, options);
+  }
   const files = generateUnoReactorProject(graph, options);
   const rootFolder = toSlug(sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp')) + '-uno-reactor';
   const prefixed: Record<string, string> = {};
@@ -1281,12 +1309,15 @@ export function generateUnoReactorProjectZip(
 }
 
 /**
- * Build a ready-to-download .zip archive (Uint8Array) of a full multi-screen Uno Platform 7.0 Reactor Solution.
+ * Build a ready-to-download .zip archive (Uint8Array) of a full multi-screen Uno Platform 7.0 Reactor or MVVM+XAML Solution.
  */
 export function generateUnoReactorSolutionProjectZip(
   solution: LeanUISolution,
   options: UnoReactorProjectOptions = {}
 ): Uint8Array {
+  if (options.mode === 'mvvm_xaml') {
+    return generateUnoMvvmXamlSolutionProjectZip(solution, options);
+  }
   const files = generateUnoReactorSolutionProject(solution, options);
   const rootFolder = toSlug(sanitizeIdent(solution.name || 'LeanUISolution', 'LeanUISolution')) + '-uno-reactor';
   const prefixed: Record<string, string> = {};
