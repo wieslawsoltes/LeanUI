@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanAtomicAndPhysics, emitLeanCustomData, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
+import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -2142,6 +2142,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const customDataLines = emitLeanCustomData(graph);
   if (customDataLines.length) {
     lines.push(...customDataLines);
+  }
+  const atomicCowLines = emitLeanAtomicCow(graph);
+  if (atomicCowLines.length) {
+    lines.push(...atomicCowLines);
   }
 
   if (importLeanUI) {

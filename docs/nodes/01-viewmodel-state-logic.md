@@ -11,6 +11,7 @@ Core reactive state, typed collections, derived computations, reducers, finite s
 | Kind | Tier | Inputs | Outputs | Key Properties & Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | `state` | `⚛ Atomic` | `mutate : Effect` | `val : Nat/Int/String/Bool` | Typed reactive state field with Lean 4 type (`Nat`, `Int`, `String`, `Bool`) and `initValue`. |
+| `fsm_state_atom` | `⚛ Atomic (ƒ)` | `prev : FsmAtom \| Event` | `atom : FsmAtom`, `active : Bool` | Atomic Finite State Machine state & guarded transition primitive (`stateKey`, `eventName`, `targetState`, `guardExpr`, `isInitial`, `isTerminal`). Foundation for Copy-on-Write `state_machine` blocks! |
 | `collection` | `◈ Composite` | `mutate : Effect`, `source : List` | `items : List` | Typed record list with `itemName`, `schema: CollectionFieldDef[]`, and `initialRows`. Supports `.length`, `.sum(...)`, `.filter(...)`, `push(...)`. |
 
 ## Derived Expressions, Logic & Reducers

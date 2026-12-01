@@ -2416,6 +2416,112 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'fsm_state_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'fsm_state_atom',
+        name: `FsmAtom${count}`,
+        stateKey: count === 1 ? 'idle' : `state_${count}`,
+        eventName: 'NEXT',
+        targetState: count === 1 ? 'active' : 'done',
+        guardExpr: 'true',
+        isInitial: count === 1,
+        isTerminal: false,
+        x,
+        y
+      };
+    case 'query_op_atom':
+      return {
+        id,
+        category: 'data',
+        kind: 'query_op_atom',
+        name: `QueryOp${count}`,
+        opKind: 'filter',
+        fieldExpr: 'status',
+        conditionExpr: 'true',
+        direction: 'asc',
+        limitCount: 50,
+        x,
+        y
+      };
+    case 'style_prop_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'style_prop_atom',
+        name: `StyleProp${count}`,
+        propKind: 'bg',
+        propKey: 'background',
+        propValue: '#0f172a',
+        x,
+        y
+      };
+    case 'ui_event_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'ui_event_atom',
+        name: `UiEvent${count}`,
+        eventKind: 'click',
+        targetPort: 'onClick',
+        handlerExpr: 'dispatch(action)',
+        ariaRole: 'button',
+        x,
+        y
+      };
+    case 'chart_series_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'chart_series_atom',
+        name: `ChartMark${count}`,
+        markKind: 'bar_mark',
+        seriesKey: 'value',
+        valueExpr: 'row.value',
+        colorHex: '#38bdf8',
+        x,
+        y
+      };
+    case 'lean_axiom_atom':
+      return {
+        id,
+        category: 'lean',
+        kind: 'lean_axiom_atom',
+        name: `LeanAtom${count}`,
+        atomKind: 'tactic_step',
+        symbolName: `step_${count}`,
+        leanExpr: 'by omega',
+        tacticHint: 'omega',
+        x,
+        y
+      };
+    case 'audio_sample_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'audio_sample_atom',
+        name: `AudioAtom${count}`,
+        atomKind: 'pcm_frame',
+        sampleRateHz: 48000,
+        paramExpr: '1.0',
+        gainDb: 0,
+        x,
+        y
+      };
+    case 'video_frame_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'video_frame_atom',
+        name: `VideoAtom${count}`,
+        atomKind: 'keyframe',
+        frameIndex: 0,
+        opacityExpr: '1.0',
+        blendMode: 'normal',
+        x,
+        y
+      };
   }
 }
 

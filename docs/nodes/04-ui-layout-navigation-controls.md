@@ -6,11 +6,13 @@ Complete visual UI control catalog starting from the lowest-level atomic **`ui_a
 
 ---
 
-## Tier 0 · Atomic UI Primitive
+## Tier 0 · Atomic UI, Event & Chart Mark Primitives (3 Kinds)
 
 | Kind | Tier | Inputs | Outputs | Key Properties & Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | `ui_atom` | `⚛ Atomic (▣)` | `parent : VNode`, `text : Display`, `style`, `res` | `children : VNode`, `onClick : Event` | Lowest-level DOM/Layout primitive (`box`, `span`, `flex_row`, `flex_col`, `svg_icon`, `spacer`, `portal_slot`) with direct `gapPx`, `paddingPx`, `bgHex`, `fgHex`, `radiusPx`, `svgPath`. Foundation for composing custom controls & widgets! |
+| `ui_event_atom` | `⚛ Atomic (ƒ)` | `target : VNode \| AnyValue` | `evt : UiEvent`, `event : Event` | Atomic UI gesture, event listener & ARIA binding (`eventKind: click \| input \| change \| keydown \| pointer \| aria_attr \| state_bind`, `targetPort`, `handlerExpr`, `ariaRole`). Paired with `ui_atom` inside every Copy-on-Write UI control! |
+| `chart_series_atom` | `⚛ Atomic` | `data : List \| MathSignal \| Nat \| Int` | `mark : ChartMark` | Atomic data visualization mark (`markKind: bar_mark \| line_mark \| point_mark \| arc_slice \| axis_tick \| legend_item`, `seriesKey`, `valueExpr`, `colorHex`). Foundation for `chart` & `report_chart`! |
 
 ## Layout & Surface Containers (10 Kinds)
 

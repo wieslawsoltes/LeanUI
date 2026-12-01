@@ -1046,6 +1046,71 @@ export function generateTutorialStepDiagrams(diagDir) {
     }
   });
 
+  // Tutorial 5: Universal Atomic Blocks & Copy-on-Write Cloning at 10k Scale
+  specs.push({
+    id: 'tut5-step1-all-atomic-primitives',
+    graph: clonePreset('atomic_block_factory_studio'),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 1 · All 8 Remaining Tier 0 Atomic Primitives + Original Reference vs Cloned Complex Blocks',
+      subtitle: '43 Tier 0 Atomic Primitives + 117 Atomic-Backed Complex Blocks = 160 Exact Node Kinds (0 Unbacked Complex Nodes)',
+      verificationSummary: '✓ ATM004 + COW001–COW003 Passed (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'tut5-step2-cow-clone-on-the-fly',
+    graph: clonePreset('atomic_block_factory_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 2 · Copy-on-Write Complex Block Editing & Cloning — Original Immutable Reference Preserved',
+      subtitle: 'Click ⧉ Clone & Edit Atoms ↗ on ANY complex node to edit its Tier 0 atomic graph live while keeping proto:<kind> frozen',
+      verificationSummary: '✓ Copy-on-Write Reference Preserved (0 err)',
+      interactions: [
+        { badge: '1', kind: 'click', title: 'Select Any Complex Block & Click ⧉ Clone & Edit Atoms ↗', description: 'Detaches an independent editable atomic graph on node.atomicBlockRef while keeping proto:<kind> untouched.', x: 0.14, y: 0.72, relative: true, color: '#06b6d4' },
+        { badge: '2', kind: 'click', title: 'Compare Original Ref vs CoW Variant Live', description: 'Live preview runs both OriginalRefButton and ClonedCustomButton side by side with live diff & ↺ Reset Ref.', x: 0.84, y: 0.36, relative: true, color: '#10b981' }
+      ]
+    }
+  });
+
+  specs.push({
+    id: 'tut5-step3-reusable-variant-10k',
+    graph: clonePreset('atomic_block_factory_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'appflow',
+      activeLeftPanel: 'explorer',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 3 · Reusable O(1) Prototype Variants & 10,000+ Instance Large-Scale Copy-on-Write Architecture',
+      subtitle: 'Save modified atomic blocks as proto:custom:<variant> — 10,000+ instances share frozen prototypes in O(1) memory with WeakMap caching',
+      verificationSummary: '✓ 10,000 Shared Blocks + 500 CoW Clones < 250ms'
+    }
+  });
+
+  specs.push({
+    id: 'tut5-step4-cow-lean4-codegen',
+    graph: clonePreset('atomic_block_factory_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'lean',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 4 · Lean 4 Reference-Preservation Theorems (cowBlock_*_preserves_ref) & 5-Target CodeGen Parity',
+      subtitle: 'Decidable Lean 4 proofs + React TSX, Standalone HTML, Uno 7 C# & FerroUI Rust Copy-on-Write prototype registries',
+      verificationSummary: '✓ Lean 4 + React + HTML + Uno C# + FerroUI Rust'
+    }
+  });
+
   let count = 0;
   for (const spec of specs) {
     const light = renderDiagramSvg(spec.graph, { ...spec.opts, theme: 'light' });

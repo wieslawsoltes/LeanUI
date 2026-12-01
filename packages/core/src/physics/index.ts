@@ -900,7 +900,7 @@ export const CONTEXTUAL_SUB_PALETTES: Record<string, SubPaletteSpec> = {
     title: '⚛ Mock Service Sub-Palette',
     subtitle: 'Define atomic method stubs & spy call assertions',
     accentHex: '#f59e0b',
-    recommendedKinds: ['mock_stub']
+    recommendedKinds: ['mock_stub', 'service_method']
   },
   rich_document: {
     title: '⚛ Rich Document Sub-Palette',
@@ -966,10 +966,137 @@ export const CONTEXTUAL_SUB_PALETTES: Record<string, SubPaletteSpec> = {
     title: '⚛ Database Workbench Sub-Palette',
     subtitle: 'Wire Custom Data Sources, Schemas, Migrations & Queries into this Workbench',
     accentHex: '#0f766e',
-    recommendedKinds: ['custom_datasource', 'data_schema', 'data_migration', 'data_query', 'schema_field', 'data_seed']
+    recommendedKinds: ['custom_datasource', 'data_schema', 'data_migration', 'data_query', 'schema_field', 'data_seed', 'ui_atom', 'ui_event_atom']
+  },
+  state_machine: {
+    title: '⚛ Finite State Machine Atomic Sub-Palette',
+    subtitle: 'Compose FSM states, guarded transitions & state atoms (Copy-on-Write editable)',
+    accentHex: '#f59e0b',
+    recommendedKinds: ['fsm_state_atom', 'state', 'math_op', 'form_rule']
+  },
+  data_query: {
+    title: '⚛ Data Query Pipeline Atomic Sub-Palette',
+    subtitle: 'Compose filter, sort, project, join, aggregate & limit query operator atoms',
+    accentHex: '#0284c7',
+    recommendedKinds: ['query_op_atom', 'schema_field', 'math_op', 'data_seed']
+  },
+  datasource: {
+    title: '⚛ Data Source Atomic Sub-Palette',
+    subtitle: 'Define schema fields, query operators & seed rows',
+    accentHex: '#f97316',
+    recommendedKinds: ['schema_field', 'query_op_atom', 'data_seed', 'schema_index']
+  },
+  style: {
+    title: '⚛ Style Token Atomic Sub-Palette',
+    subtitle: 'Compose WCAG design styles from atomic CSS & token properties',
+    accentHex: '#14b8a6',
+    recommendedKinds: ['style_prop_atom', 'tpl_resource']
+  },
+  resource: {
+    title: '⚛ Resource Dictionary Atomic Sub-Palette',
+    subtitle: 'Define i18n strings, theme aliases & style property atoms',
+    accentHex: '#14b8a6',
+    recommendedKinds: ['style_prop_atom', 'tpl_resource']
+  },
+  chart: {
+    title: '⚛ Chart Visualization Atomic Sub-Palette',
+    subtitle: 'Compose bar, line, point, arc, axis & legend marks with UI & style atoms',
+    accentHex: '#f97316',
+    recommendedKinds: ['chart_series_atom', 'ui_atom', 'style_prop_atom', 'math_op']
+  },
+  report_chart: {
+    title: '⚛ Report Chart Atomic Sub-Palette',
+    subtitle: 'Compose vector report chart marks, axes & series atoms',
+    accentHex: '#f97316',
+    recommendedKinds: ['chart_series_atom', 'report_field', 'style_prop_atom']
+  },
+  audio_clip: {
+    title: '⚛ Audio Clip Atomic Sub-Palette',
+    subtitle: 'Build audio synthesis & PCM sample buffers from oscillators & sample atoms',
+    accentHex: '#10b981',
+    recommendedKinds: ['audio_osc', 'audio_sample_atom', 'math_const', 'math_op']
+  },
+  audio_editor: {
+    title: '⚛ Audio Editor Atomic Sub-Palette',
+    subtitle: 'Compose low-level PCM frames, oscillators, biquad taps & UI event controls',
+    accentHex: '#10b981',
+    recommendedKinds: ['audio_osc', 'audio_sample_atom', 'ui_atom', 'ui_event_atom']
+  },
+  video_clip: {
+    title: '⚛ Video Clip Atomic Sub-Palette',
+    subtitle: 'Build frame sequences from keyframes, RGBA layers & pixel kernel ops',
+    accentHex: '#818cf8',
+    recommendedKinds: ['video_frame_atom', 'video_pixel_op', 'draw_cmd_2d']
+  },
+  video_editor: {
+    title: '⚛ Video Editor Atomic Sub-Palette',
+    subtitle: 'Compose keyframes, RGBA layers, per-pixel kernels & editor UI atoms',
+    accentHex: '#818cf8',
+    recommendedKinds: ['video_frame_atom', 'video_pixel_op', 'ui_atom', 'ui_event_atom']
+  },
+  lean_type: {
+    title: '⚛ Lean 4 Type Atomic Sub-Palette',
+    subtitle: 'Compose inductive constructors, structure fields & type terms',
+    accentHex: '#6366f1',
+    recommendedKinds: ['lean_axiom_atom', 'math_const']
+  },
+  lean_def: {
+    title: '⚛ Lean 4 Def Atomic Sub-Palette',
+    subtitle: 'Compose pure Lean 4 definitions from atomic terms & math ops',
+    accentHex: '#4f46e5',
+    recommendedKinds: ['lean_axiom_atom', 'math_const', 'math_op']
+  },
+  lean_theorem: {
+    title: '⚛ Lean 4 Theorem Atomic Sub-Palette',
+    subtitle: 'Compose formal theorems from hypotheses, axioms & tactic step atoms',
+    accentHex: '#10b981',
+    recommendedKinds: ['lean_axiom_atom', 'math_op']
+  },
+  lean_tactic: {
+    title: '⚛ Lean 4 Tactic Atomic Sub-Palette',
+    subtitle: 'Compose reusable tactic macros from atomic proof steps',
+    accentHex: '#a855f7',
+    recommendedKinds: ['lean_axiom_atom', 'math_op']
+  },
+  invariant: {
+    title: '⚛ Formal Invariant Atomic Sub-Palette',
+    subtitle: 'Compose safety invariants from Lean atoms, math ops & rules',
+    accentHex: '#10b981',
+    recommendedKinds: ['lean_axiom_atom', 'math_op', 'form_rule']
+  },
+  proof_rule: {
+    title: '⚛ Hoare Proof Rule Atomic Sub-Palette',
+    subtitle: 'Compose precondition/postcondition proof obligations from Lean atoms',
+    accentHex: '#10b981',
+    recommendedKinds: ['lean_axiom_atom', 'math_op']
+  },
+  canvas_2d: {
+    title: '⚛ 2D Canvas Atomic Sub-Palette',
+    subtitle: 'Build 2D graphics from atomic draw commands, UI & event atoms',
+    accentHex: '#f43f5e',
+    recommendedKinds: ['draw_cmd_2d', 'math_const', 'math_op', 'ui_atom', 'ui_event_atom']
+  },
+  shape_2d: {
+    title: '⚛ 2D Shape Atomic Sub-Palette',
+    subtitle: 'Decompose vector shapes into atomic 2D path & paint commands',
+    accentHex: '#f43f5e',
+    recommendedKinds: ['draw_cmd_2d', 'math_const', 'math_op']
+  },
+  viewport_3d: {
+    title: '⚛ 3D Viewport Atomic Sub-Palette',
+    subtitle: 'Build 3D scenes from atomic mesh vertices, shader ops & UI events',
+    accentHex: '#0ea5e9',
+    recommendedKinds: ['mesh_vertex_3d', 'shader_op_3d', 'math_const', 'math_op', 'ui_atom', 'ui_event_atom']
   }
 };
 
 export function getSubPaletteForKind(kind: string): SubPaletteSpec | null {
-  return CONTEXTUAL_SUB_PALETTES[kind] ?? null;
+  if (CONTEXTUAL_SUB_PALETTES[kind]) return CONTEXTUAL_SUB_PALETTES[kind];
+  // Universal Atomic Sub-Palette fallback for EVERY complex UI/ViewModel/Control block!
+  return {
+    title: `⚛ Atomic Block Sub-Palette (${kind})`,
+    subtitle: 'Copy-on-Write editable atomic composition — original prototype remains immutable reference',
+    accentHex: '#06b6d4',
+    recommendedKinds: ['ui_atom', 'style_prop_atom', 'ui_event_atom', 'state', 'math_const', 'math_op', 'fsm_state_atom', 'query_op_atom', 'lean_axiom_atom']
+  };
 }

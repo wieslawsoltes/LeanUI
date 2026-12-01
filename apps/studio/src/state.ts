@@ -94,7 +94,12 @@ export interface SubProgramNavFrame {
     | 'data_schema'
     | 'custom_datasource'
     | 'data_migration'
-    | 'db_workbench';
+    | 'db_workbench'
+    | 'atomic_block';
+  /** Original complex node kind when editing an on-the-fly Copy-on-Write atomic block sub-graph. */
+  atomicTargetKind?: NodeKind;
+  /** Immutable prototype ID preserved as reference during Copy-on-Write editing. */
+  atomicReferenceId?: string;
   resourceBundle?: ResourceBundleNode | null;
   parentGraph: SpecGraph;
   parentPan: { panX: number; panY: number; zoom: number };
@@ -652,6 +657,23 @@ export function syncActiveSubProgramBack(state: StudioState): void {
       const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === frame.scopeKind);
       if (target && 'subGraph' in target) {
         (target as { subGraph?: SpecGraph }).subGraph = childGraph;
+        frame.title = target.name;
+      }
+    } else if (frame.scopeKind === 'atomic_block') {
+      const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId);
+      if (target) {
+        const refId = frame.atomicReferenceId || target.atomicBlockRef?.clonedFromId || target.atomicBlockRef?.prototypeId || `proto:${target.kind}`;
+        target.atomicBlockRef = {
+          prototypeId: target.atomicBlockRef?.prototypeId || refId,
+          prototypeVersion: target.atomicBlockRef?.prototypeVersion || 1,
+          clonedFromId: refId,
+          isCloned: true,
+          overrides: target.atomicBlockRef?.overrides,
+          customAtomicGraph: childGraph
+        };
+        if ('subGraph' in target) {
+          (target as { subGraph?: SpecGraph }).subGraph = childGraph;
+        }
         frame.title = target.name;
       }
     } else {

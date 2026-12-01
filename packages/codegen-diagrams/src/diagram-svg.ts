@@ -505,6 +505,22 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'InitDB';
     case 'db_workbench':
       return 'DB Studio';
+    case 'fsm_state_atom':
+      return 'FsmAtom';
+    case 'query_op_atom':
+      return node.opKind || 'QueryOp';
+    case 'style_prop_atom':
+      return node.propKind || 'CssAtom';
+    case 'ui_event_atom':
+      return node.eventKind || 'UiEvt';
+    case 'chart_series_atom':
+      return 'Mark';
+    case 'lean_axiom_atom':
+      return 'λ Atom';
+    case 'audio_sample_atom':
+      return 'PcmAtom';
+    case 'video_frame_atom':
+      return 'FrmAtom';
     default:
       return node.kind.slice(0, 8);
   }

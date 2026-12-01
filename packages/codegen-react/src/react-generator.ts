@@ -24,7 +24,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitTsAtomicAndPhysicsRuntime, emitTsCustomDataRuntime, emitTsDomainAndDi, emitTsGraphicsRuntime, emitTsMediaRuntime, emitTsOfficeReportsFormsRuntime, emitTsRibbonRuntime, emitTsRichDocRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitTsAtomicAndPhysicsRuntime, emitTsAtomicCowRuntime, emitTsCustomDataRuntime, emitTsDomainAndDi, emitTsGraphicsRuntime, emitTsMediaRuntime, emitTsOfficeReportsFormsRuntime, emitTsRibbonRuntime, emitTsRichDocRuntime } from '@leanui/codegen-common';
 
 function leanTypeToTs(t: LeanType): string {
   if (t === 'Nat' || t === 'Int') return 'number';
@@ -784,5 +784,5 @@ ${jsxTree || '      <div />'}
 }
 
 export default ${appName};
-${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}${emitTsRichDocRuntime(graph) ? `\n${emitTsRichDocRuntime(graph)}` : ''}${emitTsMediaRuntime(graph) ? `\n${emitTsMediaRuntime(graph)}` : ''}${emitTsRibbonRuntime(graph) ? `\n${emitTsRibbonRuntime(graph)}` : ''}${emitTsOfficeReportsFormsRuntime(graph) ? `\n${emitTsOfficeReportsFormsRuntime(graph)}` : ''}${emitTsAtomicAndPhysicsRuntime(graph) ? `\n${emitTsAtomicAndPhysicsRuntime(graph)}` : ''}${emitTsCustomDataRuntime(graph) ? `\n${emitTsCustomDataRuntime(graph)}` : ''}`;
+${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}${emitTsRichDocRuntime(graph) ? `\n${emitTsRichDocRuntime(graph)}` : ''}${emitTsMediaRuntime(graph) ? `\n${emitTsMediaRuntime(graph)}` : ''}${emitTsRibbonRuntime(graph) ? `\n${emitTsRibbonRuntime(graph)}` : ''}${emitTsOfficeReportsFormsRuntime(graph) ? `\n${emitTsOfficeReportsFormsRuntime(graph)}` : ''}${emitTsAtomicAndPhysicsRuntime(graph) ? `\n${emitTsAtomicAndPhysicsRuntime(graph)}` : ''}${emitTsCustomDataRuntime(graph) ? `\n${emitTsCustomDataRuntime(graph)}` : ''}${emitTsAtomicCowRuntime(graph) ? `\n${emitTsAtomicCowRuntime(graph)}` : ''}`;
 }

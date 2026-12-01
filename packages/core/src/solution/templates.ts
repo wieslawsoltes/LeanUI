@@ -1228,6 +1228,21 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
       g.title = name;
       return g;
     }
+  },
+  {
+    id: 'atomic_block_factory_module',
+    name: 'Universal Atomic Block Factory & Copy-on-Write Clone Lab',
+    kind: 'component',
+    category: 'Math & Physics',
+    defaultFolder: 'Atomic/Factory',
+    defaultName: 'AtomicBlockFactory',
+    description: 'All 8 newly extracted Tier 0 Atomic Primitives + side-by-side Original Reference vs Copy-on-Write Cloned & Edited complex blocks.',
+    tags: ['atomic', 'cow', 'clone', 'prototype', 'factory', '10k-scale'],
+    createGraph: (name) => {
+      const g = clonePreset('atomic_block_factory_studio');
+      g.title = name;
+      return g;
+    }
   }
 ];
 
@@ -3185,6 +3200,46 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.entryModuleId = rel.id;
       sln.scratchpads = [
         createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', rel.id, 'Polyglot SQL + NoSQL + Reporting QA Board')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'universal_atomic_factory_suite',
+    name: 'Universal Atomic Block Factory & CoW Cloning Suite',
+    category: 'Architecture',
+    badge: '2 Projects · 3 Atomic Modules',
+    description: 'Large-scale Copy-on-Write Atomic Block architecture showcasing all 43 Tier 0 Atomic Primitives, immutable reference prototypes, and live cloned variants.',
+    projectsSummary: [
+      'AtomicFactory (Universal Atomic Block Factory & Copy-on-Write Clone Lab)',
+      'PhysicsAndPrimitives (2D Physics Engine + Cross-Domain Atomic Primitives)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Universal Atomic Block Factory & Copy-on-Write Architecture');
+      const facProj = addProjectShell(sln, 'AtomicFactory', {
+        namespace: 'AtomicFactory',
+        color: '#06b6d4',
+        description: 'Universal Copy-on-Write Atomic Block Prototypes & Cloned Variants',
+        folders: ['Factory', 'Prototypes']
+      });
+      const physProj = addProjectShell(sln, 'PhysicsAndPrimitives', {
+        namespace: 'PhysicsAtoms',
+        color: '#f97316',
+        description: 'Atomic Math, 2D Physics & Cross-Domain Primitives',
+        folders: ['Physics'],
+        references: [facProj.id]
+      });
+      const fac = createModuleFromTemplate(sln, facProj.id, 'atomic_block_factory_module', 'AtomicBlockFactory', 'Factory')!;
+      const phys = createModuleFromTemplate(sln, physProj.id, 'atomic_physics_engine', 'PhysicsEngineLab', 'Physics')!;
+      const prims = createModuleFromTemplate(sln, physProj.id, 'atomic_primitives_lab', 'CrossDomainAtomsLab', 'Physics')!;
+
+      addWorkflowLink(sln, { fromModuleId: fac.id, fromPort: 'output', toModuleId: phys.id, toPort: 'input', kind: 'dependency', label: 'Atomic Prototypes → Physics' });
+      addWorkflowLink(sln, { fromModuleId: fac.id, fromPort: 'output', toModuleId: prims.id, toPort: 'input', kind: 'navigate', label: 'Inspect Atomic Lab →', transition: 'fade' });
+
+      sln.activeModuleId = fac.id;
+      sln.entryModuleId = fac.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'ab_comparison', fac.id, 'Original Reference vs CoW Cloned Block A/B Board')
       ];
       return sln;
     }

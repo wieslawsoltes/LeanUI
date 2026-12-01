@@ -114,11 +114,11 @@ test('All 8 new bidirectional toSubGraph converters & Contextual Sub-Palettes wo
   assert.ok(getSubPaletteForKind('form_section')?.recommendedKinds.includes('form_rule'));
 });
 
-test('Updated Preset (39), Solution (24), Project (14) & Item (44) Templates instantiate cleanly', () => {
-  assert.equal(Object.keys(PRESETS).length, 39);
-  assert.equal(SOLUTION_TEMPLATES.length, 24);
+test('Updated Preset (40), Solution (25), Project (14) & Item (45) Templates instantiate cleanly', () => {
+  assert.equal(Object.keys(PRESETS).length, 40);
+  assert.equal(SOLUTION_TEMPLATES.length, 25);
   assert.equal(PROJECT_TEMPLATES.length, 14);
-  assert.equal(MODULE_TEMPLATES.length, 44);
+  assert.equal(MODULE_TEMPLATES.length, 45);
 
   const sln = createSolutionFromTemplate('physics_and_atomic_studio', 'AcmePhysicsLab');
   assert.equal(sln.projects.length, 2);

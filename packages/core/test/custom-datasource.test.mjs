@@ -165,9 +165,9 @@ test('Extensible DataSourceRegistry: Register Custom Runtime Driver Plugin (Duck
   assert.match(out.script, /CREATE TABLE "Customers"/);
 });
 
-test('Exact Catalog Counts: 39 Presets, 24 Solution Templates, 14 Project Templates, 44 Item Templates', () => {
-  assert.equal(PRESET_LIST.length, 39);
-  assert.equal(SOLUTION_TEMPLATES.length, 24);
+test('Exact Catalog Counts: 40 Presets, 25 Solution Templates, 14 Project Templates, 45 Item Templates', () => {
+  assert.equal(PRESET_LIST.length, 40);
+  assert.equal(SOLUTION_TEMPLATES.length, 25);
   assert.equal(PROJECT_TEMPLATES.length, 14);
-  assert.equal(MODULE_TEMPLATES.length, 44);
+  assert.equal(MODULE_TEMPLATES.length, 45);
 });

@@ -73,6 +73,7 @@
             <option value="atomic_primitives_showcase">⚛ Bottom-Up Atomic Primitives Lab (3D, Osc, Cell &amp; Rule)</option>
             <option value="custom_relational_db_studio">🗄 Custom Relational DB Schema &amp; Init Studio (SQL + Virtual)</option>
             <option value="custom_document_nosql_studio">🗄 Custom Document NoSQL &amp; Local DB Studio (Mongo / Firestore / Local)</option>
+            <option value="atomic_block_factory_studio">⚛ Universal Atomic Block Factory &amp; Copy-on-Write Clone Studio</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -250,6 +251,16 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="custom_datasource"><span class="dot" style="background:#0284c7"></span>Custom Data Source (Virtual / Local / Extensible DB ↗)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="data_migration"><span class="dot" style="background:#6366f1"></span>Database Build &amp; Init Script Generator ↗</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="db_workbench"><span class="dot" style="background:#06b6d4"></span>Interactive DB Workbench (CRUD, ERD &amp; Init Studio ↗)</button>
+              <div class="dropdown-sep"></div>
+              <div class="dropdown-heading">⚛ Remaining Universal Tier 0 Atomic Primitives (FSM, Query, Style, Event, Chart, Lean, Media)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="fsm_state_atom"><span class="dot" style="background:#f59e0b"></span>⚛ FSM State / Guarded Transition Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="query_op_atom"><span class="dot" style="background:#0284c7"></span>⚛ Data Query Operator Atom (filter / sort / join / limit)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="style_prop_atom"><span class="dot" style="background:#14b8a6"></span>⚛ CSS / Design Style Property Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_event_atom"><span class="dot" style="background:#f59e0b"></span>⚛ UI Event / Gesture / ARIA Binding Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="chart_series_atom"><span class="dot" style="background:#f97316"></span>⚛ Chart Mark / Series / Axis Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="lean_axiom_atom"><span class="dot" style="background:#6366f1"></span>⚛ Lean 4 Term / Hypothesis / Tactic Step Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="audio_sample_atom"><span class="dot" style="background:#10b981"></span>⚛ Audio PCM Frame / Biquad Tap / Cue Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="video_frame_atom"><span class="dot" style="background:#818cf8"></span>⚛ Video Keyframe / RGBA Layer / Blend Atom</button>
             </div>
           </div>
 
@@ -634,14 +645,14 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (152 Kinds)</span>
+            <span class="section-title">Node Palette (160 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
           <div class="palette-search-bar" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px">
-            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 152 nodes (atomic, schema, db, physics, 3d…)" aria-label="Filter Node Palette" />
+            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 160 nodes (atomic, cow, schema, fsm, physics…)" aria-label="Filter Node Palette" />
             <div class="explorer-filter-chips" id="paletteTierFilter" role="group" aria-label="Filter nodes by stratification tier">
-              <button type="button" class="filter-chip active" data-tier-filter="all">All (152)</button>
+              <button type="button" class="filter-chip active" data-tier-filter="all">All (160)</button>
               <button type="button" class="filter-chip" data-tier-filter="atomic">⚛ Atomic</button>
               <button type="button" class="filter-chip" data-tier-filter="composite">◈ Composite</button>
               <button type="button" class="filter-chip" data-tier-filter="view">▣ Views</button>
@@ -906,6 +917,14 @@
               <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="video_pixel_op"><span class="badge-dot" style="background:#818cf8"></span>⚛ Pixel Op</button>
               <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ribbon_command"><span class="badge-dot" style="background:#38bdf8"></span>⚛ Ribbon Cmd</button>
               <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ui_atom"><span class="badge-dot" style="background:#38bdf8"></span>⚛ UI Atom</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="fsm_state_atom"><span class="badge-dot" style="background:#f59e0b"></span>⚛ FSM Atom</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="query_op_atom"><span class="badge-dot" style="background:#0284c7"></span>⚛ Query Op</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="style_prop_atom"><span class="badge-dot" style="background:#14b8a6"></span>⚛ Style Prop</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ui_event_atom"><span class="badge-dot" style="background:#f59e0b"></span>⚛ UI Event</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="chart_series_atom"><span class="badge-dot" style="background:#f97316"></span>⚛ Chart Mark</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="lean_axiom_atom"><span class="badge-dot" style="background:#6366f1"></span>⚛ Lean Atom</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="audio_sample_atom"><span class="badge-dot" style="background:#10b981"></span>⚛ Audio Atom</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="video_frame_atom"><span class="badge-dot" style="background:#818cf8"></span>⚛ Video Atom</button>
             </div>
           </div>
         </div>

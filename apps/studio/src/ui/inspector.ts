@@ -7,12 +7,15 @@ import {
   TEMPLATE_PREVIEW_VIEWPORT_PRESETS,
   TPL_PREVIEW_CHROME_H,
   applyPreviewViewportPreset,
+  cloneComplexBlockOnTheFly,
   coerceInitValue,
   computeIntrinsicAutoSize,
   computeWcagContrastX10,
   createDefaultNode,
   dbMappingToSubGraph,
+  defaultAtomicBlockRegistry,
   diContainerToSubGraph,
+  diffAtomicBlockAgainstReference,
   domainEntityToSubGraph,
   drawingCommandsToSubGraph,
   docCalloutToSubGraph,
@@ -22,6 +25,7 @@ import {
   escapeHtml,
   extractModuleExports,
   fetchDataSourceRows,
+  forkComplexBlockAsReusableVariant,
   formBuilderToSubGraph,
   formSectionToSubGraph,
   formatContrastRatio,
@@ -32,6 +36,7 @@ import {
   getNodePorts,
   getNodeSizeConstraints,
   getNodesByKind,
+  isComplexNodeKind,
   mockServiceToSubGraph,
   officeDocumentToSubGraph,
   officeSectionToSubGraph,
@@ -40,6 +45,7 @@ import {
   parseLocalDataFile,
   reportBandToSubGraph,
   reportDocumentToSubGraph,
+  resetComplexBlockToReference,
   resetNodeSizes as resetNodeSizesOp,
   resolveDiContainerGraph,
   resolveResourceToken,
@@ -246,7 +252,15 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   data_schema: '#0ea5e9',
   custom_datasource: '#0284c7',
   data_migration: '#6366f1',
-  db_workbench: '#06b6d4'
+  db_workbench: '#06b6d4',
+  fsm_state_atom: '#f59e0b',
+  query_op_atom: '#0284c7',
+  style_prop_atom: '#14b8a6',
+  ui_event_atom: '#f59e0b',
+  chart_series_atom: '#f97316',
+  lean_axiom_atom: '#6366f1',
+  audio_sample_atom: '#10b981',
+  video_frame_atom: '#818cf8'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -3522,6 +3536,106 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <label class="checkbox-row"><input type="checkbox" id="insp_dbw_json"${node.showDocumentJson ? ' checked' : ''} /> JSON Tree</label>
       </div>
     `;
+  } else if (node.kind === 'fsm_state_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_fsm_st">State Key</label><input class="input-ctrl mono" id="insp_fsm_st" value="${escapeHtml(node.stateKey)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_fsm_ev">Event</label><input class="input-ctrl mono" id="insp_fsm_ev" value="${escapeHtml(node.eventName)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_fsm_tgt">Target State</label><input class="input-ctrl mono" id="insp_fsm_tgt" value="${escapeHtml(node.targetState)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_fsm_grd">Guard Expr (ƒ)</label><input class="input-ctrl mono" id="insp_fsm_grd" value="${escapeHtml(node.guardExpr || '')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'query_op_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_qo_kind">Operator</label><select class="select-ctrl mono" id="insp_qo_kind">${(['filter', 'sort', 'project', 'join', 'aggregate', 'limit', 'map'] as const).map((k) => `<option value="${k}"${node.opKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_qo_fld">Field Expr</label><input class="input-ctrl mono" id="insp_qo_fld" value="${escapeHtml(node.fieldExpr)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_qo_cond">Condition (ƒ)</label><input class="input-ctrl mono" id="insp_qo_cond" value="${escapeHtml(node.conditionExpr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_qo_lim">Limit</label><input class="input-ctrl mono" id="insp_qo_lim" type="number" value="${node.limitCount ?? 50}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'style_prop_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sp_kind">Prop Kind</label><select class="select-ctrl mono" id="insp_sp_kind">${(['bg', 'fg', 'padding', 'radius', 'font_size', 'border', 'shadow', 'i18n_entry', 'token_alias'] as const).map((k) => `<option value="${k}"${node.propKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_sp_key">CSS / Token Key</label><input class="input-ctrl mono" id="insp_sp_key" value="${escapeHtml(node.propKey)}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_sp_val">Value</label><input class="input-ctrl mono" id="insp_sp_val" value="${escapeHtml(node.propValue)}" /></div>
+    `;
+  } else if (node.kind === 'ui_event_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ue_kind">Event Kind</label><select class="select-ctrl mono" id="insp_ue_kind">${(['click', 'input', 'change', 'keydown', 'pointer', 'aria_attr', 'state_bind'] as const).map((k) => `<option value="${k}"${node.eventKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_ue_port">Target Port</label><input class="input-ctrl mono" id="insp_ue_port" value="${escapeHtml(node.targetPort)}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_ue_hdl">Handler Expr (ƒ)</label><input class="input-ctrl mono" id="insp_ue_hdl" value="${escapeHtml(node.handlerExpr)}" /></div>
+    `;
+  } else if (node.kind === 'chart_series_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_cs_kind">Mark Kind</label><select class="select-ctrl mono" id="insp_cs_kind">${(['bar_mark', 'line_mark', 'point_mark', 'arc_slice', 'axis_tick', 'legend_item'] as const).map((k) => `<option value="${k}"${node.markKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_cs_col">Color Hex</label><input class="input-ctrl mono" id="insp_cs_col" value="${escapeHtml(node.colorHex)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_cs_key">Series Key</label><input class="input-ctrl mono" id="insp_cs_key" value="${escapeHtml(node.seriesKey)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_cs_val">Value Expr</label><input class="input-ctrl mono" id="insp_cs_val" value="${escapeHtml(node.valueExpr)}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'lean_axiom_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_la_kind">Atom Kind</label><select class="select-ctrl mono" id="insp_la_kind">${(['term', 'hypothesis', 'tactic_step', 'axiom', 'field_decl', 'ctor_decl'] as const).map((k) => `<option value="${k}"${node.atomKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_la_sym">Symbol</label><input class="input-ctrl mono" id="insp_la_sym" value="${escapeHtml(node.symbolName)}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_la_expr">Lean 4 Expr / Tactic</label><input class="input-ctrl mono" id="insp_la_expr" value="${escapeHtml(node.leanExpr)}" /></div>
+    `;
+  } else if (node.kind === 'audio_sample_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_as_kind">Sample Atom</label><select class="select-ctrl mono" id="insp_as_kind">${(['pcm_frame', 'biquad_tap', 'delay_line', 'cue_marker', 'fft_bin'] as const).map((k) => `<option value="${k}"${node.atomKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_as_sr">Sample Rate (Hz)</label><input class="input-ctrl mono" id="insp_as_sr" type="number" value="${node.sampleRateHz}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_as_prm">Param Expr</label><input class="input-ctrl mono" id="insp_as_prm" value="${escapeHtml(node.paramExpr)}" /></div>
+    `;
+  } else if (node.kind === 'video_frame_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_vf_kind">Frame Atom</label><select class="select-ctrl mono" id="insp_vf_kind">${(['keyframe', 'rgba_layer', 'blend_pass', 'chroma_mask', 'timecode_cue'] as const).map((k) => `<option value="${k}"${node.atomKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_vf_idx">Frame #</label><input class="input-ctrl mono" id="insp_vf_idx" type="number" value="${node.frameIndex}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_vf_op">Opacity Expr</label><input class="input-ctrl mono" id="insp_vf_op" value="${escapeHtml(node.opacityExpr)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_vf_bl">Blend Mode</label><select class="select-ctrl mono" id="insp_vf_bl">${(['normal', 'multiply', 'screen', 'overlay'] as const).map((k) => `<option value="${k}"${(node.blendMode || 'normal') === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+    `;
+  }
+
+  // Universal Copy-on-Write Atomic Block Composition Card for EVERY Complex Block!
+  if (isComplexNodeKind(node.kind) && node.kind !== 'group' && node.kind !== 'app_preview' && node.kind !== 'template_preview') {
+    const cowDiff = diffAtomicBlockAgainstReference(node);
+    const cowStatusColor = cowDiff.isCloned || cowDiff.isModified ? '#38bdf8' : '#10b981';
+    const cowBadge = cowDiff.isCloned || cowDiff.isModified
+      ? `✎ Cloned & Editable (+${cowDiff.addedAtomIds.length} / ~${cowDiff.modifiedAtomIds.length} / -${cowDiff.removedAtomIds.length} vs Ref)`
+      : `🔒 Shared Immutable Reference (O(1))`;
+    fieldsHtml += `
+      <div class="field-group" data-cow-panel="true" style="margin-top:8px;padding:9px;border-radius:8px;border:1px solid rgba(56,189,248,0.3);background:rgba(15,23,42,0.55)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+          <span class="field-label" style="margin:0;color:#7dd3fc">⚛ Atomic Block (Copy-on-Write)</span>
+          <span style="font-size:10px;color:${cowStatusColor};font-weight:600">${cowDiff.effectiveAtomCount} atoms</span>
+        </div>
+        <div data-cow-status="true" style="font-size:10px;color:${cowStatusColor};margin-bottom:6px">${escapeHtml(cowBadge)}</div>
+        <div style="font-size:10px;color:var(--text-muted);margin-bottom:8px">Original Ref: <code>${escapeHtml(cowDiff.referencePrototypeId)}</code> (immutable)</div>
+        <div class="field-row" style="gap:5px;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm btn-primary" id="inspCowCloneEditBtn" style="flex:1">⧉ Clone &amp; Edit Atoms ↗</button>
+          <button type="button" class="btn btn-sm" id="inspCowForkVariantBtn" title="Save modified atomic graph as a new reusable O(1) prototype variant">★ Save Variant</button>
+          ${cowDiff.isCloned || cowDiff.isModified ? `<button type="button" class="btn btn-sm" id="inspCowResetRefBtn" title="Revert to untouched original reference prototype">↺ Reset Ref</button>` : ''}
+        </div>
+      </div>
+    `;
   }
 
   const connectedEdges = state.edges.filter((e) => e.fromNode === node.id || e.toNode === node.id);
@@ -5674,7 +5788,63 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       node.showDocumentJson = (ev.target as HTMLInputElement).checked;
       callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
     });
+  } else if (node.kind === 'fsm_state_atom') {
+    wireSimple('insp_fsm_st', (v) => { node.stateKey = v.trim(); });
+    wireSimple('insp_fsm_ev', (v) => { node.eventName = v.trim(); });
+    wireSimple('insp_fsm_tgt', (v) => { node.targetState = v.trim(); });
+    wireSimple('insp_fsm_grd', (v) => { node.guardExpr = v.trim() || undefined; });
+  } else if (node.kind === 'query_op_atom') {
+    wireSimple('insp_qo_kind', (v) => { node.opKind = v as typeof node.opKind; }, 'change');
+    wireSimple('insp_qo_fld', (v) => { node.fieldExpr = v.trim(); });
+    wireSimple('insp_qo_cond', (v) => { node.conditionExpr = v.trim() || undefined; });
+    wireSimple('insp_qo_lim', (v) => { node.limitCount = Number(v) || 50; });
+  } else if (node.kind === 'style_prop_atom') {
+    wireSimple('insp_sp_kind', (v) => { node.propKind = v as typeof node.propKind; }, 'change');
+    wireSimple('insp_sp_key', (v) => { node.propKey = v.trim(); });
+    wireSimple('insp_sp_val', (v) => { node.propValue = v.trim(); });
+  } else if (node.kind === 'ui_event_atom') {
+    wireSimple('insp_ue_kind', (v) => { node.eventKind = v as typeof node.eventKind; }, 'change');
+    wireSimple('insp_ue_port', (v) => { node.targetPort = v.trim(); });
+    wireSimple('insp_ue_hdl', (v) => { node.handlerExpr = v; });
+  } else if (node.kind === 'chart_series_atom') {
+    wireSimple('insp_cs_kind', (v) => { node.markKind = v as typeof node.markKind; }, 'change');
+    wireSimple('insp_cs_col', (v) => { node.colorHex = v.trim(); });
+    wireSimple('insp_cs_key', (v) => { node.seriesKey = v.trim(); });
+    wireSimple('insp_cs_val', (v) => { node.valueExpr = v; });
+  } else if (node.kind === 'lean_axiom_atom') {
+    wireSimple('insp_la_kind', (v) => { node.atomKind = v as typeof node.atomKind; }, 'change');
+    wireSimple('insp_la_sym', (v) => { node.symbolName = v.trim(); });
+    wireSimple('insp_la_expr', (v) => { node.leanExpr = v; });
+  } else if (node.kind === 'audio_sample_atom') {
+    wireSimple('insp_as_kind', (v) => { node.atomKind = v as typeof node.atomKind; }, 'change');
+    wireSimple('insp_as_sr', (v) => { node.sampleRateHz = Number(v) || 48000; });
+    wireSimple('insp_as_prm', (v) => { node.paramExpr = v; });
+  } else if (node.kind === 'video_frame_atom') {
+    wireSimple('insp_vf_kind', (v) => { node.atomKind = v as typeof node.atomKind; }, 'change');
+    wireSimple('insp_vf_idx', (v) => { node.frameIndex = Number(v) || 0; });
+    wireSimple('insp_vf_op', (v) => { node.opacityExpr = v; });
+    wireSimple('insp_vf_bl', (v) => { node.blendMode = v as typeof node.blendMode; }, 'change');
   }
+
+  // Universal Copy-on-Write Inspector Button Handlers
+  document.getElementById('inspCowCloneEditBtn')?.addEventListener('click', () => {
+    callbacks.recordHistory();
+    cloneComplexBlockOnTheFly(node);
+    callbacks.enterSubProgram(node.id);
+  });
+  document.getElementById('inspCowForkVariantBtn')?.addEventListener('click', () => {
+    callbacks.recordHistory();
+    const variant = forkComplexBlockAsReusableVariant(node, `${node.name}_Variant`);
+    callbacks.refreshAll({ rebuildPreview: true });
+    showToast(`Saved reusable O(1) prototype '${variant.id}' (Original ref '${variant.derivedFromId}' untouched)`);
+  });
+  document.getElementById('inspCowResetRefBtn')?.addEventListener('click', () => {
+    callbacks.recordHistory();
+    const proto = resetComplexBlockToReference(node);
+    callbacks.refreshAll({ rebuildPreview: true });
+    showToast(`Reset '${node.name}' to original immutable reference '${proto.id}'`);
+  });
+  void defaultAtomicBlockRegistry;
   void ('' as unknown as ResourceTokenKind);
 
   document.getElementById('inspToggleBpBtn')?.addEventListener('click', () => callbacks.toggleBreakpoint(node.id));

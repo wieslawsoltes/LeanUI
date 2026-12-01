@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpCustomData, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpAtomicCow, emitCSharpCustomData, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -968,7 +968,7 @@ ${renderedRoots},
         );
     }
 }
-${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}`;
+${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}${emitCSharpAtomicCow(graph, nsName)}`;
 }
 
 function buildUnoCsproj(

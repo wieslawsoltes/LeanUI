@@ -55,10 +55,16 @@ export type PortType =
   | 'SchemaField'
   | 'SchemaConstraint'
   | 'DataSchema'
-  | 'DataAdapter';
+  | 'DataAdapter'
+  | 'FsmAtom'
+  | 'QueryOp'
+  | 'StyleProp'
+  | 'UiEvent'
+  | 'ChartMark'
+  | 'LeanAtom';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
-export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
+export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic' | 'lean_axiom_atom';
 export type DomainNodeKind =
   | 'domain_entity'
   | 'domain_field'
@@ -87,10 +93,12 @@ export type ViewModelNodeKind =
   | 'subprogram'
   | 'module_ref'
   | 'math_const'
-  | 'math_op';
+  | 'math_op'
+  | 'fsm_state_atom';
 export type DataNodeKind =
   | 'datasource'
   | 'data_query'
+  | 'query_op_atom'
   | 'schema_field'
   | 'schema_relation'
   | 'schema_index'
@@ -145,7 +153,12 @@ export type DesignNodeKind =
   | 'ribbon_command'
   | 'office_cell'
   | 'office_run'
-  | 'form_rule';
+  | 'form_rule'
+  | 'style_prop_atom'
+  | 'ui_event_atom'
+  | 'chart_series_atom'
+  | 'audio_sample_atom'
+  | 'video_frame_atom';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -391,6 +404,32 @@ export type PreviewViewportPreset = 'custom' | 'compact' | 'mobile' | 'tablet' |
 export type PreviewResizeFitMode = 'reflow' | 'scale';
 export type ResizeHandleDir = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
+/** Copy-on-Write structural override entry applied against an immutable AtomicBlockPrototype. */
+export interface AtomicBlockOverride {
+  nodeId: string;
+  patch?: Record<string, unknown>;
+  removed?: boolean;
+}
+
+/**
+ * Large-scale O(1) Copy-on-Write reference linking any complex node to its immutable
+ * canonical (or user-forked) Atomic Block Prototype while supporting on-the-fly cloning & editing.
+ */
+export interface AtomicBlockReference {
+  /** Immutable prototype blueprint ID (e.g. "proto:button" or "proto:custom:MyCard_1"). */
+  prototypeId: string;
+  /** Version counter of the prototype at bind/clone time for fast drift detection. */
+  prototypeVersion: number;
+  /** Original immutable prototype ID preserved whenever this block has been cloned/detached on the fly. */
+  clonedFromId?: string;
+  /** True once cloned/detached for local editing while keeping the original reference untouched. */
+  isCloned?: boolean;
+  /** Sparse property overrides applied lazily over the shared prototype (O(k) memory). */
+  overrides?: AtomicBlockOverride[];
+  /** Materialized editable atomic SpecGraph created lazily on-demand (Copy-on-Write). */
+  customAtomicGraph?: SpecGraph;
+}
+
 export interface BaseNode {
   id: string;
   category: NodeCategory;
@@ -412,6 +451,8 @@ export interface BaseNode {
   aspectRatioLocked?: boolean;
   /** Prevent accidental resizing on canvas until unlocked. */
   sizeLocked?: boolean;
+  /** Universal Copy-on-Write reference to the immutable atomic block blueprint (editable & clonable on the fly). */
+  atomicBlockRef?: AtomicBlockReference;
 }
 
 /* ViewModel Layer Nodes */
@@ -1375,7 +1416,7 @@ export interface TabPageNode extends BaseNode {
   layout: 'col' | 'row' | 'grid';
 }
 
-export type LeanNode = LeanTypeNode | LeanDefNode | LeanTheoremNode | LeanTacticNode;
+export type LeanNode = LeanTypeNode | LeanDefNode | LeanTheoremNode | LeanTacticNode | LeanAxiomAtomNode;
 
 export type ViewModelNode =
   | StateNode
@@ -1391,7 +1432,8 @@ export type ViewModelNode =
   | SubProgramNode
   | ModuleRefNode
   | MathConstNode
-  | MathOpNode;
+  | MathOpNode
+  | FsmStateAtomNode;
 
 export type DesignNode =
   | StyleTokenNode
@@ -1440,7 +1482,108 @@ export type DesignNode =
   | RibbonCommandNode
   | OfficeCellNode
   | OfficeRunNode
-  | FormRuleNode;
+  | FormRuleNode
+  | StylePropAtomNode
+  | UiEventAtomNode
+  | ChartSeriesAtomNode
+  | AudioSampleAtomNode
+  | VideoFrameAtomNode;
+
+/* =========================================================================
+ * REMAINING UNIVERSAL TIER 0 ATOMIC PRIMITIVES (FSM, Query, Style, Event, Chart, Lean, Audio, Video)
+ * ========================================================================= */
+
+export interface FsmStateAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'fsm_state_atom';
+  stateKey: string;
+  eventName: string;
+  targetState: string;
+  guardExpr?: string;
+  isInitial?: boolean;
+  isTerminal?: boolean;
+  logicGraph?: LogicGraph;
+}
+
+export type QueryOpAtomKind = 'filter' | 'sort' | 'project' | 'join' | 'aggregate' | 'limit' | 'map';
+
+export interface QueryOpAtomNode extends BaseNode {
+  category: 'data';
+  kind: 'query_op_atom';
+  opKind: QueryOpAtomKind;
+  fieldExpr: string;
+  conditionExpr?: string;
+  direction?: 'asc' | 'desc';
+  limitCount?: number;
+  logicGraph?: LogicGraph;
+}
+
+export type StylePropAtomKind = 'bg' | 'fg' | 'padding' | 'radius' | 'font_size' | 'border' | 'shadow' | 'i18n_entry' | 'token_alias';
+
+export interface StylePropAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'style_prop_atom';
+  propKind: StylePropAtomKind;
+  propKey: string;
+  propValue: string;
+  locale?: string;
+}
+
+export type UiEventAtomKind = 'click' | 'input' | 'change' | 'keydown' | 'pointer' | 'aria_attr' | 'state_bind';
+
+export interface UiEventAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'ui_event_atom';
+  eventKind: UiEventAtomKind;
+  targetPort: string;
+  handlerExpr: string;
+  ariaRole?: string;
+  logicGraph?: LogicGraph;
+}
+
+export type ChartMarkAtomKind = 'bar_mark' | 'line_mark' | 'point_mark' | 'arc_slice' | 'axis_tick' | 'legend_item';
+
+export interface ChartSeriesAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'chart_series_atom';
+  markKind: ChartMarkAtomKind;
+  seriesKey: string;
+  valueExpr: string;
+  colorHex: string;
+}
+
+export type LeanAtomKind = 'term' | 'hypothesis' | 'tactic_step' | 'axiom' | 'field_decl' | 'ctor_decl';
+
+export interface LeanAxiomAtomNode extends BaseNode {
+  category: 'lean';
+  kind: 'lean_axiom_atom';
+  atomKind: LeanAtomKind;
+  symbolName: string;
+  leanExpr: string;
+  tacticHint?: string;
+}
+
+export type AudioSampleAtomKind = 'pcm_frame' | 'biquad_tap' | 'delay_line' | 'cue_marker' | 'fft_bin';
+
+export interface AudioSampleAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'audio_sample_atom';
+  atomKind: AudioSampleAtomKind;
+  sampleRateHz: number;
+  paramExpr: string;
+  gainDb?: number;
+}
+
+export type VideoFrameAtomKind = 'keyframe' | 'rgba_layer' | 'blend_pass' | 'chroma_mask' | 'timecode_cue';
+
+export interface VideoFrameAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'video_frame_atom';
+  atomKind: VideoFrameAtomKind;
+  frameIndex: number;
+  opacityExpr: string;
+  blendMode?: 'normal' | 'multiply' | 'screen' | 'overlay';
+}
 
 /* =========================================================================
  * 2D CANVAS, SHAPES, LOW-LEVEL DRAWING CONTEXT & 3D WEBGL GRAPHICS ENGINE
@@ -2919,6 +3062,7 @@ export interface DbWorkbenchNode extends BaseNode {
 export type DataNode =
   | DataSourceNode
   | DataQueryNode
+  | QueryOpAtomNode
   | SchemaFieldNode
   | SchemaRelationNode
   | SchemaIndexNode
@@ -3295,6 +3439,7 @@ export type NodeByKindMap = {
   lean_def: LeanDefNode;
   lean_theorem: LeanTheoremNode;
   lean_tactic: LeanTacticNode;
+  lean_axiom_atom: LeanAxiomAtomNode;
   domain_entity: DomainEntityNode;
   domain_field: DomainFieldNode;
   db_mapping: DbMappingNode;
@@ -3326,8 +3471,10 @@ export type NodeByKindMap = {
   module_ref: ModuleRefNode;
   math_const: MathConstNode;
   math_op: MathOpNode;
+  fsm_state_atom: FsmStateAtomNode;
   datasource: DataSourceNode;
   data_query: DataQueryNode;
+  query_op_atom: QueryOpAtomNode;
   schema_field: SchemaFieldNode;
   schema_relation: SchemaRelationNode;
   schema_index: SchemaIndexNode;
@@ -3382,6 +3529,11 @@ export type NodeByKindMap = {
   office_cell: OfficeCellNode;
   office_run: OfficeRunNode;
   form_rule: FormRuleNode;
+  style_prop_atom: StylePropAtomNode;
+  ui_event_atom: UiEventAtomNode;
+  chart_series_atom: ChartSeriesAtomNode;
+  audio_sample_atom: AudioSampleAtomNode;
+  video_frame_atom: VideoFrameAtomNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
@@ -3511,7 +3663,8 @@ export type PresetKey =
   | 'physics_engine_studio'
   | 'atomic_primitives_showcase'
   | 'custom_relational_db_studio'
-  | 'custom_document_nosql_studio';
+  | 'custom_document_nosql_studio'
+  | 'atomic_block_factory_studio';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

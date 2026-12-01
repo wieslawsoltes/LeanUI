@@ -21,7 +21,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitRustAtomicAndPhysics, emitRustCustomData, emitRustDomainAndDi, emitRustGraphics, emitRustMedia, emitRustOfficeReportsForms, emitRustRibbon, emitRustRichDocuments } from '@leanui/codegen-common';
+import { buildZipArchive, emitRustAtomicAndPhysics, emitRustAtomicCow, emitRustCustomData, emitRustDomainAndDi, emitRustGraphics, emitRustMedia, emitRustOfficeReportsForms, emitRustRibbon, emitRustRichDocuments } from '@leanui/codegen-common';
 import {
   generateFerroUIMvvmXamlBundle,
   generateFerroUIMvvmXamlProject,
@@ -1418,7 +1418,7 @@ mod tests {
         assert!(all_invariants_hold(&s));
     }
 }
-${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}${emitRustMedia(graph)}${emitRustRibbon(graph)}${emitRustOfficeReportsForms(graph)}${emitRustAtomicAndPhysics(graph)}${emitRustCustomData(graph)}`;
+${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}${emitRustMedia(graph)}${emitRustRibbon(graph)}${emitRustOfficeReportsForms(graph)}${emitRustAtomicAndPhysics(graph)}${emitRustCustomData(graph)}${emitRustAtomicCow(graph)}`;
 }
 
 function buildFerroCargoToml(pkgSlug: string, title: string, options: FerroUIProjectOptions): string {

@@ -1,23 +1,23 @@
-# 02 · Graph Editor & Node Catalog Hub (All 152 Node Kinds · 11 Chapters)
+# 02 · Graph Editor & Node Catalog Hub (All 160 Node Kinds · 11 Chapters)
 
-The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a minimizable 2D minimap, multi-selection operations, **Main Node Palette (`152 Kinds`) with Atomic/Composite/View tier filters**, **Contextual Sub-Palettes** inside every drill-down Sub-Program (`↗`), inline **Live App View & Control Template Preview Nodes (`app_preview`, `template_preview`)**, visual logic & Lean 4 tactic proof editors, groups, and nested sub-programs.
+The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a minimizable 2D minimap, multi-selection operations, **Main Node Palette (`160 Kinds`) with Atomic/Composite/View tier filters**, **Universal Copy-on-Write (`CoW`) Atomic Block Cloning & Sub-Palettes** inside EVERY complex node (`↗`), inline **Live App View & Control Template Preview Nodes (`app_preview`, `template_preview`)**, visual logic & Lean 4 tactic proof editors, groups, and nested sub-programs.
 
 > [!IMPORTANT]
-> Per LeanUI's **[Mandatory Architectural Rules](./contributing-mandatory-rules.md)**, every subsystem is stratified bottom-up (**Tier 0 `⚛ Atomic` → Tier 1 `◈ Composite` → Tier 2 `▣ View`**) and every single one of the **152 node kinds** is documented in its dedicated category sub-chapter below.
+> Per LeanUI's **[Mandatory Architectural Rules (Rules 1–8)](./contributing-mandatory-rules.md)**, every single one of the **160 node kinds** is either a **Tier 0 `⚛ Atomic` Primitive (`43` kinds)** or a **Copy-on-Write Cloneable Complex Block (`117` kinds)** composed 100% from Tier 0 Atomic Primitives, and documented in its category chapter below.
 
-## Category-Split Node Catalog (11 Sub-Chapters · 152 Kinds)
+## Category-Split Node Catalog (11 Sub-Chapters · 160 Kinds)
 
 | Chapter | Category | Kinds | Direct Link |
 | :--- | :--- | :---: | :--- |
-| **Ch 1** | ViewModel, State, Logic & Organization | 18 | **[ViewModel, State & Logic](./nodes/01-viewmodel-state-logic.md)** |
-| **Ch 2** | Lean 4 Formal Proof Language | 4 | **[Lean 4 Proof Language](./nodes/02-lean4-formal-proofs.md)** |
-| **Ch 3** | Data Sources, Visual Schemas, Custom DBs, Domain, ORM, DI/IoC & Mocks | 22 | **[Data, Domain, ORM & DI](./nodes/03-data-domain-orm-di.md)** |
-| **Ch 4** | UI Atoms, Layout, Navigation & Controls | 43 | **[UI Atoms, Layout & Controls](./nodes/04-ui-layout-navigation-controls.md)** |
-| **Ch 5** | Design System, WCAG Styles & Control Templates | 9 | **[Design, Styles & Templates](./nodes/05-design-templates-resources.md)** |
+| **Ch 1** | ViewModel, State, FSM Atoms, Logic & Organization | 19 | **[ViewModel, State & Logic](./nodes/01-viewmodel-state-logic.md)** |
+| **Ch 2** | Lean 4 Formal Proof Language & Proof Atoms | 5 | **[Lean 4 Proof Language](./nodes/02-lean4-formal-proofs.md)** |
+| **Ch 3** | Data Sources, Query Atoms, Visual Schemas, Custom DBs, Domain, ORM, DI/IoC & Mocks | 23 | **[Data, Domain, ORM & DI](./nodes/03-data-domain-orm-di.md)** |
+| **Ch 4** | UI, Event & Chart Mark Atoms, Layout, Navigation & Controls | 45 | **[UI Atoms, Layout & Controls](./nodes/04-ui-layout-navigation-controls.md)** |
+| **Ch 5** | Design System, Style Prop Atoms, WCAG Styles & Control Templates | 10 | **[Design, Styles & Templates](./nodes/05-design-templates-resources.md)** |
 | **Ch 6** | Atomic Math Primitives & 2D Physics Engine | 5 | **[Atomic Math & Physics](./nodes/06-math-and-physics-engine.md)** |
 | **Ch 7** | 2D Canvas, DrawingContext & 3D WebGL Primitives | 13 | **[2D Canvas & 3D WebGL](./nodes/07-graphics-2d-3d-primitives.md)** |
 | **Ch 8** | Rich Text Documents & Sub-Programs | 10 | **[Rich Text Documents](./nodes/08-rich-text-documents.md)** |
-| **Ch 9** | Audio & Video Media DSP Stack | 8 | **[Audio & Video Media DSP](./nodes/09-media-audio-video-dsp.md)** |
+| **Ch 9** | Audio & Video Media DSP Stack (Sample & Frame Atoms) | 10 | **[Audio & Video Media DSP](./nodes/09-media-audio-video-dsp.md)** |
 | **Ch 10** | Office-Compatible Ribbon Controls | 6 | **[Office Ribbon Controls](./nodes/10-office-ribbon-controls.md)** |
 | **Ch 11** | Reporting, Provable Forms & Office OpenXML | 14 | **[Reporting, Forms & Office](./nodes/11-reporting-forms-office-openxml.md)** |
 

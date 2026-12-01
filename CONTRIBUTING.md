@@ -1,6 +1,6 @@
 # Contributing to LeanUI — Mandatory Architectural & Documentation Rules
 
-Welcome to **LeanUI**! Every feature, subsystem, node kind, and documentation page in this repository MUST follow the **7 Mandatory Rules** defined below. Pull requests and automated agent contributions are reviewed against these invariants before merging.
+Welcome to **LeanUI**! Every feature, subsystem, node kind, and documentation page in this repository MUST follow the **8 Mandatory Rules** defined below. Pull requests and automated agent contributions are reviewed against these invariants before merging.
 
 ---
 
@@ -113,3 +113,23 @@ Before committing or opening a PR, contributors MUST run and pass:
    ```
 3. Live browser E2E check on `http://localhost:5173/` and `http://localhost:5173/docs/` verifying **0 console errors**, **0 uncaught page errors**, interactive Live Preview behavior, Sub-Palette activation inside sub-programs, and visual inspection of generated documentation diagrams.
 4. Confirm GitHub Actions CI (`Deploy LeanUI Studio to GitHub Pages`) passes green on push.
+
+---
+
+## Rule 8 · Universal Atomic Composition & Large-Scale Copy-on-Write Cloneable Complex Blocks (Mandatory)
+
+**ALL nodes in LeanUI MUST be either a Tier 0 Atomic Primitive OR a Complex Block composed 100% from Tier 0 Atomic Primitives — and EVERY Complex Block MUST be editable and cloneable on the fly while preserving the original as an immutable reference at 10,000+ node scale.**
+
+1. **Zero Unbacked Complex Nodes (`100% Atomic Coverage`)**:
+   - Every `NodeKind` in `packages/core/src/types.ts` MUST belong to either `TIER0_ATOMIC_NODE_KINDS` (`43` Tier 0 Atomic Primitives covering every domain: State/FSM/Math, Lean 4 Proofs, Data/Schemas/Queries, Domain/ORM/DI/Mocks, Design/Styles/Templates, UI/Events/Charts, 2D/3D Graphics, Rich Text, Audio/Video Media, Office Ribbon, and Reporting/Forms/Office) OR decompose strictly into Tier 0 Atomic Primitives via `decomposeComplexNodeToAtomicGraph(node)` in `packages/core/src/atomic/index.ts`.
+   - Canonical prototype blueprints MUST contain **zero** non-atomic nodes (`blueprint.nodes.every(n => isAtomicNodeKind(n.kind))`).
+2. **Immutable Reference Prototypes + On-The-Fly Copy-on-Write Cloning**:
+   - Original prototypes stored in `AtomicBlockPrototypeRegistry` MUST be deeply frozen (`Object.freeze`) so editing or cloning a complex block NEVER mutates the original reference.
+   - Complex blocks carry a lightweight `atomicBlockRef?: AtomicBlockReference` (`~60 bytes`) linking to their canonical or user-forked prototype (`proto:<kind>` or `proto:custom:<slug>`).
+   - Whenever a user clicks **`⧉ Clone & Edit Atoms ↗`** (or drills into any complex block via `↗`), Studio MUST perform **Copy-on-Write** cloning (`cloneComplexBlockOnTheFly`), keeping `clonedFromId` pointing to the untouched original reference, exposing live structural diffs (`diffAtomicBlockAgainstReference`), supporting one-click **`★ Save Variant`** (`forkComplexBlockAsReusableVariant`), and supporting one-click **`↺ Reset Ref`** (`resetComplexBlockToReference`).
+3. **Large-Scale O(1) Memory & Speed Requirement (10,000+ Instances)**:
+   - Unmodified complex blocks MUST share their canonical or custom prototype by reference (`O(1)` memory per prototype — NEVER eagerly deep-cloning sub-graphs for untouched nodes!).
+   - Resolution (`resolveEffectiveAtomicGraph`) MUST use WeakMap/version-keyed memoization so 10,000 shared complex blocks + hundreds of Copy-on-Write cloned variants instantiate, resolve, and verify in well under `250ms`.
+4. **Verifier & CodeGen Enforcement**:
+   - `@leanui/verifier` MUST enforce `ATM004` (all Tier 0 atomic primitives valid) and `COW001`–`COW003` (valid prototype reference, `clonedFromId` preserved on every clone, non-empty `customAtomicGraph`).
+   - All 5 CodeGen targets (Lean 4 decidable `cowBlock_*_preserves_ref` theorems, React TSX, Standalone HTML, Uno 7 C#, and FerroUI Rust) MUST emit Copy-on-Write prototype specs cleanly.

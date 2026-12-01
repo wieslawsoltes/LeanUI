@@ -19,6 +19,7 @@ Bottom-up Clean Architecture nodes starting from atomic fields, columns, methods
 | `schema_relation` | `⚛ Atomic` | `target : DataSchema` | `constraint : SchemaConstraint` | Atomic Foreign Key / document reference / embed (`relationKind`, `sourceField`, `targetTable`, `targetField`, `onDelete: restrict \| cascade \| set_null`). |
 | `schema_index` | `⚛ Atomic (ƒ)` | — | `constraint : SchemaConstraint` | Atomic database index, UNIQUE key, fulltext/GIN index, TTL expiry, or CHECK expression (`indexKind`, `indexName`, `fieldsCsv`, `checkExpr`, `ttlSeconds`). |
 | `data_seed` | `⚛ Atomic` | — | `rows : List` | Atomic static or virtual fixture row generator (`targetTable`, `generatorPattern: static \| sequential \| realistic_virtual`, `virtualCount`, `rows`). |
+| `query_op_atom` | `⚛ Atomic (ƒ)` | `source : List \| QueryOp \| DataSchema` | `op : QueryOp`, `rows : List` | Atomic relational/stream query operator (`opKind: filter \| sort \| project \| join \| aggregate \| limit \| map`, `fieldExpr`, `conditionExpr`, `direction`, `limitCount`). Foundation for `data_query` & `datasource`! |
 
 ## Tier 1 · Composite Domain, ORM, Services, DI Modules, Visual Schemas & Custom Data Sources
 

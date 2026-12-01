@@ -108,7 +108,15 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
       n.kind === 'schema_field' ||
       n.kind === 'schema_relation' ||
       n.kind === 'schema_index' ||
-      n.kind === 'data_seed'
+      n.kind === 'data_seed' ||
+      n.kind === 'fsm_state_atom' ||
+      n.kind === 'query_op_atom' ||
+      n.kind === 'style_prop_atom' ||
+      n.kind === 'ui_event_atom' ||
+      n.kind === 'chart_series_atom' ||
+      n.kind === 'lean_axiom_atom' ||
+      n.kind === 'audio_sample_atom' ||
+      n.kind === 'video_frame_atom'
     )
       return 0;
     if (n.kind === 'data_schema') return 1;

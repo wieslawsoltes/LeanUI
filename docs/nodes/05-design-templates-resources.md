@@ -6,12 +6,13 @@ Formally verified WCAG AA/AAA design tokens, Light/Dark & ICU i18n Resource Dict
 
 ---
 
-## Tier 0 · Atomic ControlTemplate Scope Primitives (5 Kinds)
+## Tier 0 · Atomic Style & ControlTemplate Scope Primitives (6 Kinds)
 
-Available automatically in the **Control Template Sub-Palette** whenever drilling into a `control_template`:
+Available in the Main Palette (`⚛ Atomic`) and automatically inside Style, Resource & ControlTemplate Sub-Palettes:
 
 | Kind | Tier | Inputs | Outputs | Key Properties & Notes |
 | :--- | :--- | :--- | :--- | :--- |
+| `style_prop_atom` | `⚛ Atomic` | `chain : StyleProp \| Style` | `prop : StyleProp`, `style : Style` | Lowest-level CSS & design token property atom (`propKind: bg \| fg \| padding \| radius \| font_size \| border \| shadow \| i18n_entry \| token_alias`, `propKey`, `propValue`, `locale`). Foundation for Copy-on-Write `style`, `resource` & UI controls! |
 | `tpl_prop` | `⚛ Atomic` | — | `val : TemplateBinding` | Declares a strongly typed template property (`propName`, `propType`, `defaultValue`) referenced via `{tpl:propName}`. |
 | `tpl_resource` | `⚛ Atomic` | — | `val : Resource` | References a localized or themed token (`resourceKey`, `tokenKind`) checked by verifier rule `TPL003`. |
 | `tpl_part` | `⚛ Atomic` | `text`, `bg`, `fg`, `visible` | `part : TemplatePart` | Atomic visual part (`text`, `badge`, `button`, `progress`, `icon`, `content_presenter`, `divider`, `border`) with template bindings. |

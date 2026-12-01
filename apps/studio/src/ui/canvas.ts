@@ -11,6 +11,7 @@ import {
   getNodeById,
   getNodePorts,
   getNodesInsideGroup,
+  isComplexNodeKind,
   isPortCompatible,
   leanLiteral,
   routeGraphEdges,
@@ -436,6 +437,22 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `⚙ v${node.version} → ${node.targetDialect}${node.includeSeedData ? ' +seeds' : ''}`;
     case 'db_workbench':
       return `🗄 <db-studio> ${node.title || node.name}`;
+    case 'fsm_state_atom':
+      return `⚛ [${node.stateKey}] --${node.eventName}--> ${node.targetState}`;
+    case 'query_op_atom':
+      return `⚛ ${node.opKind}(${node.fieldExpr || '*'})`;
+    case 'style_prop_atom':
+      return `⚛ ${node.propKey}: ${node.propValue}`;
+    case 'ui_event_atom':
+      return `⚛ on:${node.eventKind} → ${node.targetPort}`;
+    case 'chart_series_atom':
+      return `⚛ ${node.markKind} (${node.seriesKey})`;
+    case 'lean_axiom_atom':
+      return `⚛ λ ${node.atomKind} ${node.symbolName}`;
+    case 'audio_sample_atom':
+      return `⚛ ${node.atomKind} @ ${node.sampleRateHz}Hz`;
+    case 'video_frame_atom':
+      return `⚛ ${node.atomKind} #${node.frameIndex} (${node.blendMode || 'normal'})`;
   }
 }
 
@@ -741,6 +758,22 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'InitDB';
     case 'db_workbench':
       return 'DB Studio';
+    case 'fsm_state_atom':
+      return 'FsmAtom';
+    case 'query_op_atom':
+      return node.opKind || 'QueryOp';
+    case 'style_prop_atom':
+      return node.propKind || 'StyleAtom';
+    case 'ui_event_atom':
+      return node.eventKind || 'UiEvent';
+    case 'chart_series_atom':
+      return 'ChartMark';
+    case 'lean_axiom_atom':
+      return 'λ Atom';
+    case 'audio_sample_atom':
+      return 'PcmAtom';
+    case 'video_frame_atom':
+      return 'FrameAtom';
   }
 }
 
@@ -866,6 +899,20 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#0284c7';
     case 'data_migration':
       return '#6366f1';
+    case 'fsm_state_atom':
+      return '#f59e0b';
+    case 'query_op_atom':
+      return '#0284c7';
+    case 'style_prop_atom':
+      return '#14b8a6';
+    case 'ui_event_atom':
+      return '#f59e0b';
+    case 'chart_series_atom':
+      return '#f97316';
+    case 'audio_sample_atom':
+      return '#10b981';
+    case 'video_frame_atom':
+      return '#818cf8';
     case 'subprogram':
     case 'module_ref':
       return '#a855f7';
@@ -902,53 +949,17 @@ function isLogicEditable(node: GraphNode): boolean {
     node.kind === 'office_section' ||
     node.kind === 'form_rule' ||
     node.kind === 'schema_field' ||
-    node.kind === 'schema_index'
+    node.kind === 'schema_index' ||
+    node.kind === 'fsm_state_atom' ||
+    node.kind === 'query_op_atom' ||
+    node.kind === 'ui_event_atom'
   );
 }
 
 function isSubProgramDrillable(node: GraphNode): boolean {
-  return (
-    node.kind === 'subprogram' ||
-    node.kind === 'drawing_context' ||
-    node.kind === 'draw_group_2d' ||
-    node.kind === 'transform_3d' ||
-    node.kind === 'model_3d' ||
-    node.kind === 'material_3d' ||
-    node.kind === 'audio_dsp' ||
-    node.kind === 'video_dsp' ||
-    node.kind === 'ribbon' ||
-    node.kind === 'ribbon_tab' ||
-    node.kind === 'ribbon_group' ||
-    node.kind === 'physics_world' ||
-    node.kind === 'physics_force' ||
-    node.kind === 'physics_body' ||
-    node.kind === 'domain_entity' ||
-    node.kind === 'db_mapping' ||
-    node.kind === 'service_contract' ||
-    node.kind === 'service_class' ||
-    node.kind === 'di_container' ||
-    node.kind === 'mock_service' ||
-    node.kind === 'di_module' ||
-    node.kind === 'rich_document' ||
-    node.kind === 'doc_section' ||
-    node.kind === 'doc_paragraph' ||
-    node.kind === 'doc_table' ||
-    node.kind === 'doc_callout' ||
-    node.kind === 'doc_list_item' ||
-    node.kind === 'doc_fragment' ||
-    node.kind === 'report_document' ||
-    node.kind === 'report_band' ||
-    node.kind === 'form_builder' ||
-    node.kind === 'form_section' ||
-    node.kind === 'office_document' ||
-    node.kind === 'office_sheet' ||
-    node.kind === 'office_slide' ||
-    node.kind === 'office_section' ||
-    node.kind === 'data_schema' ||
-    node.kind === 'custom_datasource' ||
-    node.kind === 'data_migration' ||
-    node.kind === 'db_workbench'
-  );
+  if (node.kind === 'group' || node.kind === 'app_preview' || node.kind === 'template_preview') return false;
+  if (node.kind === 'doc_list_item') return true;
+  return isComplexNodeKind(node.kind);
 }
 
 export function computeLodLevel(zoom: number): 0 | 1 | 2 {

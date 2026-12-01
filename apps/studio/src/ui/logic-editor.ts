@@ -47,7 +47,10 @@ type EditableLogicNode = Extract<
       | 'office_section'
       | 'form_rule'
       | 'schema_field'
-      | 'schema_index';
+      | 'schema_index'
+      | 'fsm_state_atom'
+      | 'query_op_atom'
+      | 'ui_event_atom';
   }
 >;
 
@@ -66,6 +69,9 @@ function getLogicNodeExpr(n: EditableLogicNode): string {
   if (n.kind === 'office_section') return n.conditionExpr || '';
   if (n.kind === 'schema_field') return n.validationExpr || '';
   if (n.kind === 'schema_index') return n.checkExpr || '';
+  if (n.kind === 'fsm_state_atom') return n.guardExpr || '';
+  if (n.kind === 'query_op_atom') return n.conditionExpr || '';
+  if (n.kind === 'ui_event_atom') return n.handlerExpr || '';
   return n.expr || '';
 }
 
@@ -86,6 +92,9 @@ function setLogicNodeExpr(n: EditableLogicNode, val: string): void {
   } else if (n.kind === 'office_section') n.conditionExpr = val;
   else if (n.kind === 'schema_field') n.validationExpr = val;
   else if (n.kind === 'schema_index') n.checkExpr = val;
+  else if (n.kind === 'fsm_state_atom') n.guardExpr = val;
+  else if (n.kind === 'query_op_atom') n.conditionExpr = val;
+  else if (n.kind === 'ui_event_atom') n.handlerExpr = val;
   else n.expr = val;
 }
 

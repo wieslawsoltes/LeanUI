@@ -24,10 +24,12 @@ import {
   getViewChildren,
   isPortCompatible,
   isSafeDocUrl,
+  collectEffectiveAtomicBlocks,
   collectEffectiveOfficeReportFormNodes,
   collectEffectivePhysicsAndAtoms,
   collectEffectiveRichDocNodes,
   compileEffectiveCustomDataGraph,
+  defaultAtomicBlockRegistry,
   isValidHexColor,
   resolveDiContainerGraph,
   resolveEffectiveStyleNode,
@@ -3285,6 +3287,99 @@ export function verifyGraph(
     }
   });
 
+  // 6o. Universal Atomic Primitives (ATM004) & Copy-on-Write Complex Block Verification (COW001-003)
+  const effCow = collectEffectiveAtomicBlocks(graph);
+  graph.nodes.forEach((n) => {
+    if (n.kind === 'fsm_state_atom') {
+      if (!String(n.stateKey || '').trim() || !String(n.targetState || '').trim()) {
+        diagnostics.push({ severity: 'error', code: 'ATM004', nodeId: n.id, message: `FsmStateAtom '${n.name}' requires non-empty stateKey and targetState` });
+        invalidNodeIds.add(n.id);
+      }
+      if (n.guardExpr && n.guardExpr.trim()) {
+        try {
+          ExprEngine.parse(n.guardExpr.trim());
+        } catch (err) {
+          diagnostics.push({ severity: 'error', code: 'ATM004', nodeId: n.id, message: `FsmStateAtom '${n.name}' invalid guardExpr: ${(err as Error).message}` });
+          invalidNodeIds.add(n.id);
+        }
+      }
+    } else if (n.kind === 'query_op_atom') {
+      if (n.opKind === 'limit' && (!Number.isFinite(n.limitCount ?? 1) || (n.limitCount ?? 1) <= 0)) {
+        diagnostics.push({ severity: 'error', code: 'ATM004', nodeId: n.id, message: `QueryOpAtom '${n.name}' limitCount must be > 0` });
+        invalidNodeIds.add(n.id);
+      }
+      if (n.conditionExpr && n.conditionExpr.trim()) {
+        try {
+          ExprEngine.parse(n.conditionExpr.trim());
+        } catch (err) {
+          diagnostics.push({ severity: 'error', code: 'ATM004', nodeId: n.id, message: `QueryOpAtom '${n.name}' invalid conditionExpr: ${(err as Error).message}` });
+          invalidNodeIds.add(n.id);
+        }
+      }
+    } else if (n.kind === 'style_prop_atom') {
+      if (!String(n.propKey || '').trim() || !String(n.propValue || '').trim()) {
+        diagnostics.push({ severity: 'error', code: 'ATM004', nodeId: n.id, message: `StylePropAtom '${n.name}' requires non-empty propKey and propValue` });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'ui_event_atom') {
+      if (!String(n.targetPort || '').trim()) {
+        diagnostics.push({ severity: 'error', code: 'ATM004', nodeId: n.id, message: `UiEventAtom '${n.name}' requires a non-empty targetPort` });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'chart_series_atom') {
+      if (n.colorHex && !isValidHexColor(n.colorHex)) {
+        diagnostics.push({ severity: 'error', code: 'ATM004', nodeId: n.id, message: `ChartSeriesAtom '${n.name}' has invalid colorHex '${n.colorHex}'` });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'lean_axiom_atom') {
+      if (!String(n.symbolName || '').trim() || !String(n.leanExpr || '').trim()) {
+        diagnostics.push({ severity: 'error', code: 'ATM004', nodeId: n.id, message: `LeanAxiomAtom '${n.name}' requires non-empty symbolName and leanExpr` });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'audio_sample_atom') {
+      if (!Number.isFinite(n.sampleRateHz) || n.sampleRateHz <= 0) {
+        diagnostics.push({ severity: 'error', code: 'ATM004', nodeId: n.id, message: `AudioSampleAtom '${n.name}' sampleRateHz must be > 0` });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'video_frame_atom') {
+      if (!Number.isFinite(n.frameIndex) || n.frameIndex < 0) {
+        diagnostics.push({ severity: 'error', code: 'ATM004', nodeId: n.id, message: `VideoFrameAtom '${n.name}' frameIndex must be >= 0` });
+        invalidNodeIds.add(n.id);
+      }
+    }
+
+    if (n.atomicBlockRef) {
+      const ref = n.atomicBlockRef;
+      if (!String(ref.prototypeId || '').trim() || !defaultAtomicBlockRegistry.get(ref.prototypeId)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'COW001',
+          nodeId: n.id,
+          message: `Complex block '${n.name}' references unknown AtomicBlockPrototype '${ref.prototypeId || ''}'`
+        });
+        invalidNodeIds.add(n.id);
+      }
+      if (ref.isCloned && !String(ref.clonedFromId || '').trim()) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'COW002',
+          nodeId: n.id,
+          message: `Cloned complex block '${n.name}' must preserve original immutable reference in clonedFromId`
+        });
+        invalidNodeIds.add(n.id);
+      }
+      if (ref.customAtomicGraph && ref.customAtomicGraph.nodes.length === 0) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'COW003',
+          nodeId: n.id,
+          message: `Cloned complex block '${n.name}' customAtomicGraph cannot be empty`
+        });
+        invalidNodeIds.add(n.id);
+      }
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -3340,6 +3435,7 @@ export function verifyGraph(
     if (effCustomData.schemas.length) extras.push(`${effCustomData.schemas.length} DataSchema`);
     if (effCustomData.dataSources.length) extras.push(`${effCustomData.dataSources.length} CustomDB`);
     if (effCustomData.workbenches.length) extras.push(`${effCustomData.workbenches.length} DbWorkbench`);
+    if (effCow.clonedBlocks.length) extras.push(`${effCow.clonedBlocks.length} ClonedBlock`);
     if (effAtoms.mathConsts.length + effAtoms.mathOps.length) extras.push(`${effAtoms.mathConsts.length + effAtoms.mathOps.length} MathAtom`);
     const crossAtoms =
       effAtoms.meshVertices3d.length +

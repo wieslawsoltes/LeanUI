@@ -36,6 +36,7 @@ import {
   applyLayoutMode,
   autoFitGroupFrames,
   cloneGraph,
+  cloneComplexBlockOnTheFly,
   clonePreset,
   controlTemplateToSpecGraph,
   copySelection as copySelectionOp,
@@ -58,6 +59,8 @@ import {
   formBuilderToSubGraph,
   formSectionToSubGraph,
   getSubPaletteForKind,
+  isComplexNodeKind,
+  resolveEffectiveAtomicGraph,
   material3DToSubGraph,
   mockServiceToSubGraph,
   model3DToSubGraph,
@@ -1561,13 +1564,18 @@ function renderContextualSubPalette(): void {
     host.innerHTML = '';
     return;
   }
-  const spec = getSubPaletteForKind(scopeKind);
+  const paletteLookupKind = scopeKind === 'atomic_block' ? topFrame?.atomicTargetKind || 'atomic_block' : scopeKind;
+  const spec = getSubPaletteForKind(paletteLookupKind);
   if (!spec) {
     host.hidden = true;
     host.innerHTML = '';
     return;
   }
   host.hidden = false;
+  const cowBanner =
+    scopeKind === 'atomic_block'
+      ? `<div style="font-size:10px;padding:4px 7px;margin-bottom:6px;border-radius:5px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.35);color:#7dd3fc">✎ Copy-on-Write Clone · Original Ref: <code>${escapeHtml(topFrame?.atomicReferenceId || `proto:${paletteLookupKind}`)}</code> preserved</div>`
+      : '';
   const buttonsHtml = spec.recommendedKinds
     .map((k) => {
       const existing = document.querySelector<HTMLButtonElement>(`#panel-palette .palette-btn[data-add-kind="${k}"]`);
@@ -1577,6 +1585,7 @@ function renderContextualSubPalette(): void {
     .join('');
   host.innerHTML = `
     <div class="palette-group-label" style="color:${spec.accentHex}">${spec.title}</div>
+    ${cowBanner}
     <div style="font-size:10px;color:var(--text-muted);margin:-2px 0 6px">${spec.subtitle}</div>
     <div class="palette-grid">${buttonsHtml}</div>
   `;
@@ -1596,51 +1605,81 @@ function renderContextualSubPalette(): void {
 
 function enterSubProgram(nodeId: string): void {
   const node = getNodeById(state.nodes, nodeId);
-  if (
-    !node ||
-    (node.kind !== 'subprogram' &&
-      node.kind !== 'drawing_context' &&
-      node.kind !== 'draw_group_2d' &&
-      node.kind !== 'transform_3d' &&
-      node.kind !== 'model_3d' &&
-      node.kind !== 'material_3d' &&
-      node.kind !== 'audio_dsp' &&
-      node.kind !== 'video_dsp' &&
-      node.kind !== 'ribbon' &&
-      node.kind !== 'ribbon_tab' &&
-      node.kind !== 'ribbon_group' &&
-      node.kind !== 'physics_world' &&
-      node.kind !== 'physics_force' &&
-      node.kind !== 'physics_body' &&
-      node.kind !== 'domain_entity' &&
-      node.kind !== 'db_mapping' &&
-      node.kind !== 'service_contract' &&
-      node.kind !== 'service_class' &&
-      node.kind !== 'di_container' &&
-      node.kind !== 'mock_service' &&
-      node.kind !== 'di_module' &&
-      node.kind !== 'rich_document' &&
-      node.kind !== 'doc_section' &&
-      node.kind !== 'doc_paragraph' &&
-      node.kind !== 'doc_table' &&
-      node.kind !== 'doc_callout' &&
-      node.kind !== 'doc_list_item' &&
-      node.kind !== 'doc_fragment' &&
-      node.kind !== 'report_document' &&
-      node.kind !== 'report_band' &&
-      node.kind !== 'form_builder' &&
-      node.kind !== 'form_section' &&
-      node.kind !== 'office_document' &&
-      node.kind !== 'office_sheet' &&
-      node.kind !== 'office_slide' &&
-      node.kind !== 'office_section' &&
-      node.kind !== 'data_schema' &&
-      node.kind !== 'custom_datasource' &&
-      node.kind !== 'data_migration' &&
-      node.kind !== 'db_workbench')
-  ) {
+  if (!node) return;
+  const isSpecializedContainer =
+    node.kind === 'subprogram' ||
+    node.kind === 'drawing_context' ||
+    node.kind === 'draw_group_2d' ||
+    node.kind === 'transform_3d' ||
+    node.kind === 'model_3d' ||
+    node.kind === 'material_3d' ||
+    node.kind === 'audio_dsp' ||
+    node.kind === 'video_dsp' ||
+    node.kind === 'ribbon' ||
+    node.kind === 'ribbon_tab' ||
+    node.kind === 'ribbon_group' ||
+    node.kind === 'physics_world' ||
+    node.kind === 'physics_force' ||
+    node.kind === 'physics_body' ||
+    node.kind === 'domain_entity' ||
+    node.kind === 'db_mapping' ||
+    node.kind === 'service_contract' ||
+    node.kind === 'service_class' ||
+    node.kind === 'di_container' ||
+    node.kind === 'mock_service' ||
+    node.kind === 'di_module' ||
+    node.kind === 'rich_document' ||
+    node.kind === 'doc_section' ||
+    node.kind === 'doc_paragraph' ||
+    node.kind === 'doc_table' ||
+    node.kind === 'doc_callout' ||
+    node.kind === 'doc_list_item' ||
+    node.kind === 'doc_fragment' ||
+    node.kind === 'report_document' ||
+    node.kind === 'report_band' ||
+    node.kind === 'form_builder' ||
+    node.kind === 'form_section' ||
+    node.kind === 'office_document' ||
+    node.kind === 'office_sheet' ||
+    node.kind === 'office_slide' ||
+    node.kind === 'office_section' ||
+    node.kind === 'data_schema' ||
+    node.kind === 'custom_datasource' ||
+    node.kind === 'data_migration' ||
+    node.kind === 'db_workbench';
+
+  // Universal Copy-on-Write Atomic Block drill-down for ALL other complex blocks!
+  if (!isSpecializedContainer) {
+    if (!isComplexNodeKind(node.kind)) return;
+    const origRefId = node.atomicBlockRef?.clonedFromId || node.atomicBlockRef?.prototypeId || `proto:${node.kind}`;
+    const editableAtomicGraph = node.atomicBlockRef?.customAtomicGraph
+      ? node.atomicBlockRef.customAtomicGraph
+      : cloneComplexBlockOnTheFly(node);
+    cancelWiring(state, callbacks);
+    state.navStack.push({
+      subProgramId: node.id,
+      title: node.name,
+      scopeKind: 'atomic_block',
+      atomicTargetKind: node.kind,
+      atomicReferenceId: origRefId,
+      parentGraph: cloneGraph(toSpecGraph(state)),
+      parentPan: { panX: state.panX, panY: state.panY, zoom: state.zoom }
+    });
+    clearHistory(state);
+    state.appTitle = editableAtomicGraph.title || `${node.name} · Atomic Block`;
+    state.nodes = cloneGraph(editableAtomicGraph.nodes);
+    state.edges = cloneGraph(editableAtomicGraph.edges);
+    state.selectedNodeIds = new Set(state.nodes[0] ? [state.nodes[0].id] : []);
+    state.selectedEdgeId = null;
+    state.leanProof.status = 'idle';
+    state.leanProof.diagnostics = [];
+    syncRuntimeStateSchema(state, true);
+    refreshAll({ rebuildPreview: true });
+    requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
+    showToast(`Editing Copy-on-Write Atomic Block: ${node.name} (Original ref '${origRefId}' preserved)`);
     return;
   }
+  void resolveEffectiveAtomicGraph;
 
   let subGraph = node.subGraph;
   if (!subGraph || subGraph.nodes.length === 0) {
@@ -2465,7 +2504,8 @@ function loadPreset(key: PresetKey): void {
     physics_engine_studio: 'mod_physics_engine_studio',
     atomic_primitives_showcase: 'mod_atomic_primitives_showcase',
     custom_relational_db_studio: 'mod_custom_relational_db_studio',
-    custom_document_nosql_studio: 'mod_custom_document_nosql_studio'
+    custom_document_nosql_studio: 'mod_custom_document_nosql_studio',
+    atomic_block_factory_studio: 'mod_atomic_block_factory_studio'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {
@@ -2876,6 +2916,8 @@ function bootstrap(): void {
     'draw_cmd_2d', 'mesh_vertex_3d', 'shader_op_3d', 'doc_inline', 'doc_list_item', 'doc_table_row', 'doc_style',
     'audio_osc', 'video_pixel_op', 'ribbon_command', 'report_field', 'form_field', 'form_rule', 'office_cell',
     'office_run', 'ui_atom', 'schema_field', 'schema_relation', 'schema_index', 'data_seed',
+    'fsm_state_atom', 'query_op_atom', 'style_prop_atom', 'ui_event_atom', 'chart_series_atom',
+    'lean_axiom_atom', 'audio_sample_atom', 'video_frame_atom',
     'tpl_prop', 'tpl_resource', 'tpl_part', 'tpl_trigger', 'reroute', 'portal_out', 'portal_in'
   ]);
   const VIEW_PALETTE_KINDS = new Set([

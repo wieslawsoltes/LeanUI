@@ -1,7 +1,7 @@
 # Contributing & Mandatory Architectural Rules
 
 > [!IMPORTANT]
-> This page mirrors LeanUI's root [`CONTRIBUTING.md`](https://github.com/wieslawsoltes/LeanUI/blob/main/CONTRIBUTING.md). Every human contributor and AI agent building features, nodes, CodeGen targets, samples, or documentation in LeanUI MUST satisfy all **7 Mandatory Rules** below.
+> This page mirrors LeanUI's root [`CONTRIBUTING.md`](https://github.com/wieslawsoltes/LeanUI/blob/main/CONTRIBUTING.md). Every human contributor and AI agent building features, nodes, CodeGen targets, samples, or documentation in LeanUI MUST satisfy all **8 Mandatory Rules** below.
 
 <!-- diagram: studio-app-overview | Mandatory Full-Stack Parity: Every Atomic & Composite Node Works Across Palette, Contextual Sub-Palettes, Live Preview, Verifier & All 5 CodeGen Targets -->
 
@@ -13,14 +13,16 @@ Every subsystem in LeanUI MUST start from **Tier 0 Atomic Primitives**, compose 
 
 | Domain | Tier 0 · Atomic Primitives (`⚛`) | Tier 1 · Composite & Sub-Program (`◈`) | Tier 2 · Interactive View (`▣`) |
 | :--- | :--- | :--- | :--- |
-| **Math & Physics** | `math_const`, `math_op` | `physics_force`, `physics_body` | `physics_world` |
+| **Math, FSM & ViewModel** | `state`, `fsm_state_atom`, `math_const`, `math_op`, `reroute`, `portal_out`, `portal_in` | `state_machine`, `computed`, `predicate`, `action`, `validator`, `collection`, `physics_force`, `physics_body` | `physics_world` |
+| **Lean 4 Proofs** | `lean_axiom_atom` | `lean_type`, `lean_def`, `lean_theorem`, `lean_tactic`, `invariant`, `proof_rule` | Proof Visualizer & Console |
+| **Data, Schemas & Custom DBs** | `schema_field`, `schema_relation`, `schema_index`, `data_seed`, `query_op_atom` | `data_schema`, `custom_datasource`, `data_migration`, `datasource`, `data_query` | `db_workbench` |
 | **2D / 3D Graphics** | `draw_cmd_2d`, `mesh_vertex_3d`, `shader_op_3d` | `draw_group_2d`, `shape_2d`, `drawing_context`, `model_3d`, `material_3d`, `transform_3d`, `camera_3d`, `light_3d` | `canvas_2d`, `viewport_3d` |
-| **Audio & Video DSP** | `audio_osc`, `video_pixel_op` | `audio_clip`, `audio_dsp`, `video_clip`, `video_dsp` | `audio_editor`, `video_editor` |
+| **Audio & Video DSP** | `audio_osc`, `audio_sample_atom`, `video_pixel_op`, `video_frame_atom` | `audio_clip`, `audio_dsp`, `video_clip`, `video_dsp` | `audio_editor`, `video_editor` |
 | **Rich Text Documents** | `doc_inline`, `doc_list_item`, `doc_table_row`, `doc_style` | `doc_section`, `doc_paragraph`, `doc_table`, `doc_callout`, `doc_fragment` | `rich_document` |
 | **Office Ribbon** | `ribbon_command` | `ribbon_button`, `ribbon_gallery`, `ribbon_group`, `ribbon_tab` | `ribbon` |
 | **Reporting, Forms & Office** | `report_field`, `form_field`, `form_rule`, `office_cell`, `office_run` | `report_band`, `report_chart`, `form_section`, `office_sheet`, `office_slide`, `office_section` | `report_document`, `form_builder`, `office_document` |
 | **Domain, ORM & DI/IoC** | `domain_field`, `db_column`, `service_method`, `di_binding`, `mock_stub` | `domain_entity`, `db_mapping`, `service_contract`, `service_class`, `di_container`, `di_module`, `mock_service` | Live ViewModels & Views |
-| **UI & Control Templates** | `ui_atom`, `tpl_prop`, `tpl_resource`, `tpl_part`, `tpl_trigger` | `control_template`, `tpl_root`, `style`, `resource` | `templated_control` & UI Controls |
+| **UI, Charts, Styles & Templates** | `ui_atom`, `ui_event_atom`, `chart_series_atom`, `style_prop_atom`, `tpl_prop`, `tpl_resource`, `tpl_part`, `tpl_trigger` | `control_template`, `tpl_root`, `style`, `resource` | `templated_control`, `chart` & All UI Controls |
 
 <!-- diagram: tut3-step3-physics-world-studio | Example of Bottom-Up Stratification: Atomic MathConst & MathOp Primitives Driving PhysicsForce, PhysicsBody & Live PhysicsWorld -->
 
@@ -50,7 +52,7 @@ No feature is complete until it ships across **every maintained package**:
 
 ## 4. Category-Split Per-Node Documentation (Rule 4)
 
-Every single node kind MUST be documented in its category chapter under **`docs/nodes/`** (11 chapters covering all 152 kinds):
+Every single node kind MUST be documented in its category chapter under **`docs/nodes/`** (11 chapters covering all 160 kinds):
 - See **[Node Catalog Hub](./02-graph-editor-and-nodes.md)** and the **Node Reference (11 Chapters)** section in the left sidebar.
 
 ---
@@ -67,3 +69,16 @@ Every single node kind MUST be documented in its category chapter under **`docs/
 
 - Ship verified Showcase Presets (`0 errors`) and Solution / Project / Item Templates.
 - Pass all unit tests (`@leanui/core`, `@leanui/verifier`, `test:codegen`, `@leanui/mcp-server`), verify live in the browser (`0 console/page errors`), and confirm GitHub Actions CI passes green!
+
+---
+
+## 7. Universal Atomic Composition & Copy-on-Write Cloneable Complex Blocks (Rule 8 — Mandatory)
+
+**Every single node in LeanUI MUST be atomic or built 100% from Tier 0 Atomic Primitives, and every complex block MUST be editable and cloneable on the fly while preserving the original as an immutable reference at 10,000+ node scale:**
+
+- **Zero Unbacked Complex Kinds**: All `43` Tier 0 Atomic Primitives live in `TIER0_ATOMIC_NODE_KINDS`, and all `117` complex kinds decompose strictly into Tier 0 Atoms via `AtomicBlockPrototypeRegistry.getCanonical(kind)`.
+- **Copy-on-Write Immutability**: Canonical and user-forked prototypes are deeply frozen (`Object.freeze`). Clicking **`⧉ Clone & Edit Atoms ↗`** or drilling into ANY complex block via `↗` detaches a mutable clone (`atomicBlockRef.customAtomicGraph`, `clonedFromId`, `isCloned: true`) while leaving the original reference untouched!
+- **O(1) Large-Scale Efficiency**: 10,000+ complex blocks share frozen prototypes by reference (`~60 bytes` per `atomicBlockRef`) with WeakMap version-keyed resolution caching, live structural diffs (`diffAtomicBlockAgainstReference`), reusable variant forking (`★ Save Variant`), and one-click reset (`↺ Reset Ref`).
+- See **[Tutorial 5 · Universal Atomic Blocks & Copy-on-Write Cloning](./guide-universal-atomic-blocks-and-cloning.md)** and **[Reference · Universal Atomic Blocks & CoW Engine](./21-universal-atomic-blocks-cow-reference.md)**.
+
+<!-- diagram: tut5-step2-cow-clone-on-the-fly | Rule 8 in Action: Copy-on-Write Cloned Complex Block with Live Diff, Reusable Variant Forking & Untouched Immutable Original Reference -->

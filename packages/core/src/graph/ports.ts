@@ -2072,6 +2072,83 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'onMutate', label: 'onMutate', portType: 'Event', color: '#10b981' }
         ]
       };
+    case 'fsm_state_atom':
+      return {
+        inputs: [
+          { id: 'prev', label: 'from : FsmAtom', portType: 'FsmAtom', accepts: ['FsmAtom', 'Event'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'atom', label: `${node.stateKey || 'State'} : FsmAtom`, portType: 'FsmAtom', color: '#f59e0b' },
+          { id: 'active', label: 'active : Bool', portType: 'Bool', color: '#ec4899' }
+        ]
+      };
+    case 'query_op_atom':
+      return {
+        inputs: [
+          { id: 'source', label: 'in : List | QueryOp', portType: 'QueryOp', accepts: ['List', 'QueryOp', 'DataSchema'], color: '#0284c7' }
+        ],
+        outputs: [
+          { id: 'op', label: `${node.opKind} : QueryOp`, portType: 'QueryOp', color: '#0284c7' },
+          { id: 'rows', label: 'rows : List', portType: 'List', color: '#0ea5e9' }
+        ]
+      };
+    case 'style_prop_atom':
+      return {
+        inputs: [
+          { id: 'chain', label: 'prev : StyleProp', portType: 'StyleProp', accepts: ['StyleProp', 'Style'], color: '#14b8a6' }
+        ],
+        outputs: [
+          { id: 'prop', label: `${node.propKey || node.propKind} : StyleProp`, portType: 'StyleProp', color: '#14b8a6' },
+          { id: 'style', label: 'style : Style', portType: 'Style', color: '#2dd4bf' }
+        ]
+      };
+    case 'ui_event_atom':
+      return {
+        inputs: [
+          { id: 'target', label: 'target : VNode', portType: 'VNode', accepts: ['VNode', 'AnyValue'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'evt', label: `${node.eventKind} : UiEvent`, portType: 'UiEvent', color: '#f59e0b' },
+          { id: 'event', label: 'fire : Event', portType: 'Event', color: '#fbbf24' }
+        ]
+      };
+    case 'chart_series_atom':
+      return {
+        inputs: [
+          { id: 'data', label: 'data : List | Math', portType: 'List', accepts: ['List', 'MathSignal', 'Nat', 'Int'], color: '#0ea5e9' }
+        ],
+        outputs: [
+          { id: 'mark', label: `${node.markKind} : ChartMark`, portType: 'ChartMark', color: '#f97316' }
+        ]
+      };
+    case 'lean_axiom_atom':
+      return {
+        inputs: [
+          { id: 'ctx', label: 'ctx : LeanAtom', portType: 'LeanAtom', accepts: ['LeanAtom', 'LeanDecl'], color: '#6366f1' }
+        ],
+        outputs: [
+          { id: 'atom', label: `${node.atomKind} : LeanAtom`, portType: 'LeanAtom', color: '#6366f1' },
+          { id: 'decl', label: 'decl : LeanDecl', portType: 'LeanDecl', color: '#818cf8' }
+        ]
+      };
+    case 'audio_sample_atom':
+      return {
+        inputs: [
+          { id: 'in', label: 'in : AudioSignal', portType: 'AudioSignal', accepts: ['AudioSignal', 'MathSignal'], color: '#10b981' }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.atomKind} : Audio`, portType: 'AudioSignal', color: '#10b981' }
+        ]
+      };
+    case 'video_frame_atom':
+      return {
+        inputs: [
+          { id: 'in', label: 'in : VideoStream', portType: 'VideoStream', accepts: ['VideoStream', 'DrawCmd'], color: '#818cf8' }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.atomKind} : Video`, portType: 'VideoStream', color: '#818cf8' }
+        ]
+      };
   }
 }
 
