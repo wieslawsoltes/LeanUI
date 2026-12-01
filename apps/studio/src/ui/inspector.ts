@@ -224,7 +224,21 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   office_document: '#185abd',
   office_sheet: '#16a34a',
   office_slide: '#ea580c',
-  office_section: '#2563eb'
+  office_section: '#2563eb',
+  math_const: '#06b6d4',
+  math_op: '#0ea5e9',
+  physics_force: '#ef4444',
+  physics_body: '#f97316',
+  physics_world: '#fb923c',
+  mesh_vertex_3d: '#0ea5e9',
+  shader_op_3d: '#c084fc',
+  audio_osc: '#10b981',
+  video_pixel_op: '#818cf8',
+  ribbon_command: '#38bdf8',
+  office_cell: '#22c55e',
+  office_run: '#60a5fa',
+  form_rule: '#f43f5e',
+  ui_atom: '#38bdf8'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -3255,6 +3269,143 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <div class="field-row"><input class="input-ctrl mono" id="insp_osec_cond" style="flex:1" value="${escapeHtml(node.conditionExpr || '')}" /><button type="button" class="btn btn-sm btn-primary" id="inspOpenLogicBtn">ƒ</button></div>
       </div>
     `;
+  } else if (node.kind === 'math_const') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mc_kind">Constant Kind</label><select class="select-ctrl mono" id="insp_mc_kind">${(['literal', 'pi', 'tau', 'e', 'gravity', 'dt', 'vec2', 'vec3'] as const).map((k) => `<option value="${k}"${node.constKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_mc_x">Value X</label><input class="input-ctrl mono" id="insp_mc_x" type="number" step="any" value="${node.valueX}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mc_y">Value Y</label><input class="input-ctrl mono" id="insp_mc_y" type="number" step="any" value="${node.valueY ?? 0}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mc_unit">Unit</label><input class="input-ctrl mono" id="insp_mc_unit" value="${escapeHtml(node.unit || '')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'math_op') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_mo_op">Atomic Math Operation</label><select class="select-ctrl mono" id="insp_mo_op">${(['add', 'sub', 'mul', 'div', 'pow', 'sqrt', 'abs', 'sin', 'cos', 'atan2', 'min', 'max', 'clamp', 'lerp', 'vec2', 'vec3', 'dot', 'cross', 'norm', 'length'] as const).map((op) => `<option value="${op}"${node.op === op ? ' selected' : ''}>${op}</option>`).join('')}</select></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mo_a">Fallback A</label><input class="input-ctrl mono" id="insp_mo_a" value="${escapeHtml(node.aExpr || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mo_b">Fallback B</label><input class="input-ctrl mono" id="insp_mo_b" value="${escapeHtml(node.bExpr || '')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'physics_force') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} atomic math sub-nodes</span></div>
+      <div class="field-row"><button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Force Math Sub-Program</button></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_pf_kind">Force Kind</label><select class="select-ctrl mono" id="insp_pf_kind">${(['gravity', 'spring', 'drag', 'wind', 'radial', 'custom_expr'] as const).map((k) => `<option value="${k}"${node.forceKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_pf_fy">Fy Expr</label><input class="input-ctrl mono" id="insp_pf_fy" value="${escapeHtml(node.fyExpr || '0')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_pf_fx">Fx Expr</label><input class="input-ctrl mono" id="insp_pf_fx" value="${escapeHtml(node.fxExpr || '0')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_pf_stiff">Stiffness</label><input class="input-ctrl mono" id="insp_pf_stiff" type="number" value="${node.stiffness ?? 18}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'physics_body') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} kinematics sub-nodes</span></div>
+      <div class="field-row"><button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Kinematics Sub-Program</button></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_pb_mass">Mass</label><input class="input-ctrl mono" id="insp_pb_mass" type="number" step="0.1" value="${node.mass}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_pb_rest">Restitution [0..1]</label><input class="input-ctrl mono" id="insp_pb_rest" type="number" step="0.05" value="${node.restitution}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_pb_lbl">Label</label><input class="input-ctrl" id="insp_pb_lbl" value="${escapeHtml(node.label || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_pb_fill">Color</label><input class="input-ctrl mono" id="insp_pb_fill" value="${escapeHtml(node.fillHex)}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'physics_world') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} world sub-program nodes</span></div>
+      <div class="field-row"><button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Physics World Sub-Program</button></div>
+      <div class="field-group"><label class="field-label" for="insp_pw_title">World Title</label><input class="input-ctrl" id="insp_pw_title" value="${escapeHtml(node.title)}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_pw_g">Gravity Y</label><input class="input-ctrl mono" id="insp_pw_g" type="number" value="${node.gravityY}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_pw_damp">Damping</label><input class="input-ctrl mono" id="insp_pw_damp" type="number" step="0.001" value="${node.damping}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'mesh_vertex_3d') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mv_kind">Primitive</label><select class="select-ctrl mono" id="insp_mv_kind">${(['vertex', 'triangle', 'quad', 'extrude_ring', 'uv_point'] as const).map((k) => `<option value="${k}"${node.primKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_mv_col">Color</label><input class="input-ctrl mono" id="insp_mv_col" value="${escapeHtml(node.colorHex || '#38bdf8')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mv_x">X</label><input class="input-ctrl mono" id="insp_mv_x" value="${escapeHtml(node.xExpr)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mv_y">Y</label><input class="input-ctrl mono" id="insp_mv_y" value="${escapeHtml(node.yExpr)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mv_z">Z</label><input class="input-ctrl mono" id="insp_mv_z" value="${escapeHtml(node.zExpr)}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'shader_op_3d') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sh_op">Shader Op</label><select class="select-ctrl mono" id="insp_sh_op">${(['noise', 'fresnel', 'checker', 'gradient', 'mix_color', 'uv_scroll', 'rim_light'] as const).map((k) => `<option value="${k}"${node.shaderOp === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_sh_sc">Scale</label><input class="input-ctrl mono" id="insp_sh_sc" value="${escapeHtml(node.scaleExpr)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sh_ca">Color A</label><input class="input-ctrl mono" id="insp_sh_ca" value="${escapeHtml(node.colorAHex)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sh_cb">Color B</label><input class="input-ctrl mono" id="insp_sh_cb" value="${escapeHtml(node.colorBHex)}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'audio_osc') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_osc_k">Waveform</label><select class="select-ctrl mono" id="insp_osc_k">${(['sine', 'square', 'sawtooth', 'triangle', 'noise', 'adsr_env'] as const).map((k) => `<option value="${k}"${node.oscKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_osc_f">Freq (Hz)</label><input class="input-ctrl mono" id="insp_osc_f" value="${escapeHtml(node.freqExpr)}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_osc_g">Gain Expr</label><input class="input-ctrl mono" id="insp_osc_g" value="${escapeHtml(node.gainExpr)}" /></div>
+    `;
+  } else if (node.kind === 'video_pixel_op') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_px_op">Pixel Op</label><select class="select-ctrl mono" id="insp_px_op">${(['channel_gain', 'threshold', 'invert', 'matrix_3x3', 'blend', 'vignette', 'scanline'] as const).map((k) => `<option value="${k}"${node.pixelOp === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_px_str">Strength</label><input class="input-ctrl mono" id="insp_px_str" value="${escapeHtml(node.strengthExpr)}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'ribbon_command') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rc_role">Role</label><select class="select-ctrl mono" id="insp_rc_role">${(['menu_item', 'qat_action', 'backstage_entry', 'gallery_item', 'separator'] as const).map((k) => `<option value="${k}"${node.role === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rc_lbl">Label</label><input class="input-ctrl" id="insp_rc_lbl" value="${escapeHtml(node.label)}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_rc_sc">Shortcut</label><input class="input-ctrl mono" id="insp_rc_sc" value="${escapeHtml(node.shortcut || '')}" /></div>
+    `;
+  } else if (node.kind === 'office_cell') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_oc_ref">Cell Ref (A1)</label><input class="input-ctrl mono" id="insp_oc_ref" value="${escapeHtml(node.cellRef)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_oc_val">Value</label><input class="input-ctrl mono" id="insp_oc_val" value="${escapeHtml(node.valueExpr)}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_oc_fml">Excel Formula (=SUM…)</label><input class="input-ctrl mono" id="insp_oc_fml" value="${escapeHtml(node.formulaExpr || '')}" /></div>
+    `;
+  } else if (node.kind === 'office_run') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_or_txt">Run Text</label><textarea class="textarea-ctrl" id="insp_or_txt" rows="2">${escapeHtml(node.text)}</textarea></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_or_pt">Size (pt)</label><input class="input-ctrl mono" id="insp_or_pt" type="number" value="${node.fontSizePt ?? 12}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_or_col">Color</label><input class="input-ctrl mono" id="insp_or_col" value="${escapeHtml(node.colorHex || '#185abd')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'form_rule') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_fr_kind">Rule Kind</label><select class="select-ctrl mono" id="insp_fr_kind">${(['range', 'regex', 'required_if', 'cross_field', 'lean_prop'] as const).map((k) => `<option value="${k}"${node.ruleKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_fr_key">Target Field Key</label><input class="input-ctrl mono" id="insp_fr_key" value="${escapeHtml(node.targetFieldKey)}" /></div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_fr_expr">Formal Predicate (ƒ)</label>
+        <div class="field-row"><input class="input-ctrl mono" id="insp_fr_expr" style="flex:1" value="${escapeHtml(node.expr)}" /><button type="button" class="btn btn-sm btn-primary" id="inspOpenLogicBtn">ƒ</button></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_fr_msg">Error Message</label><input class="input-ctrl" id="insp_fr_msg" value="${escapeHtml(node.errorMessage)}" /></div>
+    `;
+  } else if (node.kind === 'ui_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ua_kind">Atom Kind</label><select class="select-ctrl mono" id="insp_ua_kind">${(['box', 'span', 'flex_row', 'flex_col', 'svg_icon', 'spacer', 'portal_slot'] as const).map((k) => `<option value="${k}"${node.atomKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_ua_bg">Bg Hex</label><input class="input-ctrl mono" id="insp_ua_bg" value="${escapeHtml(node.bgHex || '#0f172a')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_ua_txt">Text Content</label><input class="input-ctrl" id="insp_ua_txt" value="${escapeHtml(node.text || '')}" /></div>
+    `;
   }
 
   const connectedEdges = state.edges.filter((e) => e.fromNode === node.id || e.toNode === node.id);
@@ -5267,6 +5418,68 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_osec_wm', (v) => { node.watermarkText = v; });
     wireSimple('insp_osec_body', (v) => { node.bodyMarkdown = v; });
     wireSimple('insp_osec_cond', (v) => { node.conditionExpr = v; });
+  } else if (node.kind === 'math_const') {
+    wireSimple('insp_mc_kind', (v) => { node.constKind = v as typeof node.constKind; }, 'change');
+    wireSimple('insp_mc_x', (v) => { node.valueX = Number(v) || 0; });
+    wireSimple('insp_mc_y', (v) => { node.valueY = Number(v) || 0; });
+    wireSimple('insp_mc_unit', (v) => { node.unit = v; });
+  } else if (node.kind === 'math_op') {
+    wireSimple('insp_mo_op', (v) => { node.op = v as typeof node.op; }, 'change');
+    wireSimple('insp_mo_a', (v) => { node.aExpr = v; });
+    wireSimple('insp_mo_b', (v) => { node.bExpr = v; });
+  } else if (node.kind === 'physics_force') {
+    wireSimple('insp_pf_kind', (v) => { node.forceKind = v as typeof node.forceKind; }, 'change');
+    wireSimple('insp_pf_fx', (v) => { node.fxExpr = v; });
+    wireSimple('insp_pf_fy', (v) => { node.fyExpr = v; });
+    wireSimple('insp_pf_stiff', (v) => { node.stiffness = Number(v) || 0; });
+  } else if (node.kind === 'physics_body') {
+    wireSimple('insp_pb_mass', (v) => { node.mass = Number(v) || 1; });
+    wireSimple('insp_pb_rest', (v) => { node.restitution = Number(v) || 0; });
+    wireSimple('insp_pb_lbl', (v) => { node.label = v; });
+    wireSimple('insp_pb_fill', (v) => { node.fillHex = v.trim(); });
+  } else if (node.kind === 'physics_world') {
+    wireSimple('insp_pw_title', (v) => { node.title = v; });
+    wireSimple('insp_pw_g', (v) => { node.gravityY = Number(v) || 0; });
+    wireSimple('insp_pw_damp', (v) => { node.damping = Number(v) || 0.995; });
+  } else if (node.kind === 'mesh_vertex_3d') {
+    wireSimple('insp_mv_kind', (v) => { node.primKind = v as typeof node.primKind; }, 'change');
+    wireSimple('insp_mv_col', (v) => { node.colorHex = v.trim(); });
+    wireSimple('insp_mv_x', (v) => { node.xExpr = v; });
+    wireSimple('insp_mv_y', (v) => { node.yExpr = v; });
+    wireSimple('insp_mv_z', (v) => { node.zExpr = v; });
+  } else if (node.kind === 'shader_op_3d') {
+    wireSimple('insp_sh_op', (v) => { node.shaderOp = v as typeof node.shaderOp; }, 'change');
+    wireSimple('insp_sh_sc', (v) => { node.scaleExpr = v; });
+    wireSimple('insp_sh_ca', (v) => { node.colorAHex = v.trim(); });
+    wireSimple('insp_sh_cb', (v) => { node.colorBHex = v.trim(); });
+  } else if (node.kind === 'audio_osc') {
+    wireSimple('insp_osc_k', (v) => { node.oscKind = v as typeof node.oscKind; }, 'change');
+    wireSimple('insp_osc_f', (v) => { node.freqExpr = v; });
+    wireSimple('insp_osc_g', (v) => { node.gainExpr = v; });
+  } else if (node.kind === 'video_pixel_op') {
+    wireSimple('insp_px_op', (v) => { node.pixelOp = v as typeof node.pixelOp; }, 'change');
+    wireSimple('insp_px_str', (v) => { node.strengthExpr = v; });
+  } else if (node.kind === 'ribbon_command') {
+    wireSimple('insp_rc_role', (v) => { node.role = v as typeof node.role; }, 'change');
+    wireSimple('insp_rc_lbl', (v) => { node.label = v; });
+    wireSimple('insp_rc_sc', (v) => { node.shortcut = v; });
+  } else if (node.kind === 'office_cell') {
+    wireSimple('insp_oc_ref', (v) => { node.cellRef = v.trim(); });
+    wireSimple('insp_oc_val', (v) => { node.valueExpr = v; });
+    wireSimple('insp_oc_fml', (v) => { node.formulaExpr = v; });
+  } else if (node.kind === 'office_run') {
+    wireSimple('insp_or_txt', (v) => { node.text = v; });
+    wireSimple('insp_or_pt', (v) => { node.fontSizePt = Number(v) || 12; });
+    wireSimple('insp_or_col', (v) => { node.colorHex = v.trim(); });
+  } else if (node.kind === 'form_rule') {
+    wireSimple('insp_fr_kind', (v) => { node.ruleKind = v as typeof node.ruleKind; }, 'change');
+    wireSimple('insp_fr_key', (v) => { node.targetFieldKey = v.trim(); });
+    wireSimple('insp_fr_expr', (v) => { node.expr = v; });
+    wireSimple('insp_fr_msg', (v) => { node.errorMessage = v; });
+  } else if (node.kind === 'ui_atom') {
+    wireSimple('insp_ua_kind', (v) => { node.atomKind = v as typeof node.atomKind; }, 'change');
+    wireSimple('insp_ua_bg', (v) => { node.bgHex = v.trim(); });
+    wireSimple('insp_ua_txt', (v) => { node.text = v; });
   }
   void ('' as unknown as ResourceTokenKind);
 

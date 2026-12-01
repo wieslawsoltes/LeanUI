@@ -2,6 +2,10 @@
 
 LeanUI brings **Clean Architecture, Dependency Injection (IoC), Domain Object Models, Database/ORM Mappings, and Live Swappable Mocking** directly into the visual node graph — both as **compact container nodes** AND as **fully visual atomic node graphs & reusable drill-down sub-programs** (`domain_field`, `db_column`, `service_method`, `di_binding`, `mock_stub`, `di_module`, plus `subGraph` on every DI/Domain node and generic `subprogram` modules).
 
+<!-- diagram: studio-di-ioc-clean-arch | Live Studio Snapshot: Clean Architecture Domain Models, SQL/ORM Mapping, IoC Container & Live Mocks -->
+
+<!-- diagram: graph-di-atomic-subprograms | Atomic DI/Domain Sub-Programs: AuthDiModule, BillingDiModule & Reusable AnalyticsSubProgram -->
+
 Every wire, expression, SQL mapping, and IoC lifetime is formally verified by the Verifier and Lean 4 kernel, testable live in **Live Preview** and **Scratchpad**, inspectable in **Flow** and **3D CAD Explode**, and compiled cleanly to **Lean 4, TypeScript/React, HTML, Uno 7 C# (EF Core + `IServiceCollection`), and FerroUI Rust**.
 
 ---

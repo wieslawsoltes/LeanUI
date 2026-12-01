@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -728,6 +728,12 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       case 'office_document': {
         return `${indent}Border(VStack(4, Caption(${csStringLiteral(`OfficeDocument · ${node.title || node.name}`)}).Foreground(${csStringLiteral(node.themeHex || '#185abd')}), Caption(${csStringLiteral(`Format=${node.officeFormat.toUpperCase()} · OpenXML .docx / .xlsx / .pptx / PDF`)})).Padding(12)).CornerRadius(8).Background("#ffffff").WithBorder("#cbd5e1", 1)`;
       }
+      case 'physics_world': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`PhysicsWorld · ${node.title || node.name}`)}).Foreground("#f97316"), Caption(${csStringLiteral(`Gravity=${node.gravityY} · Semi-Implicit Euler 2D Solver`)})).Padding(12)).CornerRadius(10).Background(${csStringLiteral(node.bgHex || '#0f172a')}).WithBorder("#334155", 1)`;
+      }
+      case 'ui_atom': {
+        return `${indent}Border(Caption(${csStringLiteral(node.text || `UiAtom · ${node.atomKind}`)}).Foreground(${csStringLiteral(node.fgHex || '#f8fafc')})).Padding(${node.paddingPx ?? 10}).CornerRadius(${node.radiusPx ?? 8}).Background(${csStringLiteral(node.bgHex || '#0f172a')})`;
+      }
       case 'accordion': {
         const inner = children.length
           ? `VStack(8,\n${children.map((ch) => renderViewNode(ch, nextIndent + '    ', depth + 1)).join(',\n')}\n${nextIndent})`
@@ -959,7 +965,7 @@ ${renderedRoots},
         );
     }
 }
-${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}`;
+${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}`;
 }
 
 function buildUnoCsproj(

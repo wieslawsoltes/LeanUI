@@ -1,6 +1,11 @@
 # Tutorial · Rich Text Documents: Node Graphs, Atomic Primitives, Reusable Sub-Programs & Export
 
 LeanUI lets you compose complex, formally verified **Rich Text Documents** in **two fully interoperable ways**:
+
+<!-- diagram: studio-rich-text-editor | Live Studio Snapshot: Rich Text Document Studio with WYSIWYG Editor, Outline TOC & 5-Format Export -->
+
+<!-- diagram: graph-rich-text-atomic-nodes | Atomic Rich Text Node Graph: DocInline, DocListItem, DocTableRow, DocStyle & Reusable DocFragment Sub-Programs -->
+
 1. **Main-Program Visual Atomic Nodes** — Wire individual inline runs (`doc_inline`), checklist/list items (`doc_list_item`), table rows (`doc_table_row`), page typography themes (`doc_style`), sections, tables, and callouts directly on the graph canvas.
 2. **Reusable Drill-Down Visual Sub-Programs (`↗`)** — Double-click any of the **7** sub-program-capable Rich Text nodes (`rich_document`, `doc_section`, `doc_paragraph`, `doc_table`, `doc_callout`, `doc_list_item`, `doc_fragment`) or a generic **`subprogram`** (exporting `doc : DocBlock` & `inline : DocInline`) to author reusable multi-column clauses and conditional document fragments visually!
 

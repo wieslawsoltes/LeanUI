@@ -8,6 +8,7 @@ import {
   mountOfficeDocumentControl,
   mountReportDocumentControl
 } from './office-report-form-renderer.js';
+import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer.js';
 import {
   DATA_PROVIDER_META,
   advanceStateMachine,
@@ -895,6 +896,18 @@ function renderTemplateSceneNode(
       const el = document.createElement('div');
       el.className = 'gen-office-stub';
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:${escapeHtml(node.themeHex || '#185abd')}">Office Suite · ${escapeHtml(ctx.interp(node.title || node.name))} (${node.officeFormat.toUpperCase()})</div>`;
+      return wrapSelectable(el);
+    }
+    case 'physics_world': {
+      const el = document.createElement('div');
+      el.className = 'gen-physics-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#f97316">⚛ PhysicsWorld · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'ui_atom': {
+      const el = document.createElement('div');
+      el.className = 'gen-ui-atom-stub';
+      el.textContent = ctx.interp(node.text || `UiAtom(${node.atomKind})`);
       return wrapSelectable(el);
     }
   }
@@ -2556,11 +2569,20 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
-    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document') {
+    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world') {
       const box = document.createElement('div');
       box.className = `gen-${node.kind}-wrap`;
       box.dataset.previewNodeId = node.id;
       applyWiredStyle(box, node.id);
+      return box;
+    }
+
+    if (node.kind === 'ui_atom') {
+      const box = document.createElement('div');
+      box.className = 'gen-ui-atom';
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      getViewChildren(graph, node.id).forEach((ch) => box.appendChild(buildDom(ch)));
       return box;
     }
 
@@ -4077,6 +4099,18 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
         }
       }
     });
+  });
+
+  getNodesByKind(graph.nodes, 'physics_world').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountPhysicsWorldControl(box, node, graph, env);
+  });
+
+  getNodesByKind(graph.nodes, 'ui_atom').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountUiAtomControl(box, node, env);
   });
 
   getNodesByKind(graph.nodes, 'templated_control').forEach((node) => {

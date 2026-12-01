@@ -26,7 +26,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitJsAtomicAndPhysicsRuntime, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime } from '@leanui/codegen-common';
 
 function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
@@ -475,6 +475,12 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     }
     if (node.kind === 'office_document') {
       return `${pad}<section data-lean-office="${escapeHtml(node.name)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:16px;background:#ffffff;color:#0f172a"><h2 style="margin:0 0 6px;color:${escapeHtml(node.themeHex || '#185abd')}">${escapeHtml(node.title)}</h2><p style="margin:0;color:#64748b">${escapeHtml(node.subject || 'Word (.docx) · Excel (.xlsx) · PowerPoint (.pptx) · Vector PDF')}</p></section>`;
+    }
+    if (node.kind === 'physics_world') {
+      return `${pad}<section data-lean-physics="${escapeHtml(node.name)}" style="border:1px solid #334155;border-radius:12px;padding:12px;background:${escapeHtml(node.bgHex || '#0f172a')};color:#f8fafc"></section>`;
+    }
+    if (node.kind === 'ui_atom') {
+      return `${pad}<div data-ui-atom="${escapeHtml(node.atomKind)}" style="background:${escapeHtml(node.bgHex || '#0f172a')};color:${escapeHtml(node.fgHex || '#f8fafc')};padding:${node.paddingPx ?? 10}px;border-radius:${node.radiusPx ?? 8}px">${escapeHtml(node.text || '')}</div>`;
     }
     if (node.kind === 'stepper') {
       const stepsHtml = (node.steps || []).map((s, i) => `<span class="badge">${i + 1}. ${escapeHtml(s)}</span>`).join(' ');
@@ -1119,7 +1125,7 @@ ${actionCases || '      default: break;'}
 
     render();
     DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
-${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}${emitJsOfficeReportsFormsRuntime(graph)}  </script>
+${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}${emitJsOfficeReportsFormsRuntime(graph)}${emitJsAtomicAndPhysicsRuntime(graph)}  </script>
 </body>
 </html>
 `;

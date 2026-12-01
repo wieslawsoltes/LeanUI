@@ -2072,6 +2072,233 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'math_const':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'math_const',
+        name: `Const${count}`,
+        constKind: 'literal',
+        valueX: 9.81,
+        unit: 'm/s²',
+        description: 'Atomic scalar or vector math constant',
+        x,
+        y
+      };
+    case 'math_op':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'math_op',
+        name: `MathOp${count}`,
+        op: 'mul',
+        aExpr: '10',
+        bExpr: '2',
+        description: 'Atomic pure math/vector operator',
+        x,
+        y
+      };
+    case 'physics_force':
+      return {
+        id,
+        category: 'design',
+        kind: 'physics_force',
+        name: `Force${count}`,
+        forceKind: 'gravity',
+        fxExpr: '0',
+        fyExpr: '980',
+        stiffness: 18,
+        damping: 0.98,
+        anchorX: 260,
+        anchorY: 60,
+        accentHex: '#ef4444',
+        x,
+        y
+      };
+    case 'physics_body':
+      return {
+        id,
+        category: 'design',
+        kind: 'physics_body',
+        name: `Body${count}`,
+        bodyShape: 'circle',
+        isStatic: false,
+        mass: 2,
+        restitution: 0.82,
+        friction: 0.08,
+        radiusPx: 22,
+        widthPx: 48,
+        heightPx: 48,
+        initXExpr: '160',
+        initYExpr: '90',
+        initVxExpr: '140',
+        initVyExpr: '-60',
+        fillHex: '#f97316',
+        label: `Orb ${count}`,
+        x,
+        y
+      };
+    case 'physics_world':
+      return {
+        id,
+        category: 'view',
+        kind: 'physics_world',
+        name: `PhysicsWorld${count}`,
+        title: `2D Physics World ${count}`,
+        widthPx: 540,
+        heightPx: 320,
+        gravityY: 640,
+        timeStepMs: 16,
+        damping: 0.995,
+        showVectors: true,
+        showGrid: true,
+        showTelemetry: true,
+        bgHex: '#0f172a',
+        autoPlay: true,
+        ariaLabel: `Interactive 2D Physics Simulation ${count}`,
+        x,
+        y
+      };
+    case 'mesh_vertex_3d':
+      return {
+        id,
+        category: 'design',
+        kind: 'mesh_vertex_3d',
+        name: `Vertex3D${count}`,
+        primKind: 'triangle',
+        xExpr: '0',
+        yExpr: '1',
+        zExpr: '0',
+        u: 0.5,
+        v: 0.5,
+        colorHex: '#38bdf8',
+        indicesCsv: '0,1,2',
+        x,
+        y
+      };
+    case 'shader_op_3d':
+      return {
+        id,
+        category: 'design',
+        kind: 'shader_op_3d',
+        name: `ShaderOp${count}`,
+        shaderOp: 'fresnel',
+        colorAHex: '#38bdf8',
+        colorBHex: '#a855f7',
+        scaleExpr: '4',
+        speedExpr: '1',
+        intensityExpr: '1',
+        x,
+        y
+      };
+    case 'audio_osc':
+      return {
+        id,
+        category: 'design',
+        kind: 'audio_osc',
+        name: `Osc${count}`,
+        oscKind: 'sine',
+        freqExpr: '440',
+        gainExpr: '0.5',
+        detuneCents: 0,
+        attackMs: 12,
+        releaseMs: 180,
+        x,
+        y
+      };
+    case 'video_pixel_op':
+      return {
+        id,
+        category: 'design',
+        kind: 'video_pixel_op',
+        name: `PixelOp${count}`,
+        pixelOp: 'channel_gain',
+        rExpr: '1.1',
+        gExpr: '1.0',
+        bExpr: '0.95',
+        strengthExpr: '0.8',
+        blendHex: '#0ea5e9',
+        x,
+        y
+      };
+    case 'ribbon_command':
+      return {
+        id,
+        category: 'design',
+        kind: 'ribbon_command',
+        name: `RibbonCmd${count}`,
+        role: 'menu_item',
+        commandId: `cmd_${count}`,
+        label: `Command ${count}`,
+        icon: '⚡',
+        shortcut: 'Ctrl+K',
+        actionExpr: '',
+        enabledExpr: 'true',
+        x,
+        y
+      };
+    case 'office_cell':
+      return {
+        id,
+        category: 'design',
+        kind: 'office_cell',
+        name: `Cell${count}`,
+        cellRef: `B${count + 1}`,
+        valueExpr: '12500',
+        formulaExpr: '',
+        numFormat: 'currency',
+        bold: false,
+        fillHex: '#f0fdf4',
+        x,
+        y
+      };
+    case 'office_run':
+      return {
+        id,
+        category: 'design',
+        kind: 'office_run',
+        name: `OfficeRun${count}`,
+        text: `Styled document run ${count}`,
+        bold: true,
+        italic: false,
+        underline: false,
+        fontSizePt: 12,
+        colorHex: '#185abd',
+        x,
+        y
+      };
+    case 'form_rule':
+      return {
+        id,
+        category: 'design',
+        kind: 'form_rule',
+        name: `FormRule${count}`,
+        ruleKind: 'range',
+        targetFieldKey: 'seats',
+        expr: 'seats >= 1 && seats <= 500',
+        errorMessage: 'Value must remain within verified range [1..500]',
+        minBound: 1,
+        maxBound: 500,
+        x,
+        y
+      };
+    case 'ui_atom':
+      return {
+        id,
+        category: 'view',
+        kind: 'ui_atom',
+        name: `UiAtom${count}`,
+        atomKind: 'box',
+        text: `Atomic UI Primitive ${count}`,
+        gapPx: 8,
+        paddingPx: 10,
+        bgHex: '#1e293b',
+        fgHex: '#f8fafc',
+        radiusPx: 8,
+        ariaLabel: `Atomic UI Box ${count}`,
+        x,
+        y
+      };
   }
 }
 

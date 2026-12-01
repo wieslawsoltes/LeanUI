@@ -44,7 +44,8 @@ type EditableLogicNode = Extract<
       | 'report_chart'
       | 'form_section'
       | 'form_field'
-      | 'office_section';
+      | 'office_section'
+      | 'form_rule';
   }
 >;
 

@@ -1,6 +1,10 @@
 # Tutorial · Low-Level Audio & Frame-by-Frame Video Media DSP Stack
 
-LeanUI ships a complete, dependency-free **Audio PCM & Frame-by-Frame RGBA Video DSP Stack** that works natively across the **Node Graph**, **Live Preview**, **3D CAD Explode**, **Inspector**, **Verifier (`MED001`–`MED003`)**, **Scratchpad**, **Solution Hub**, and **all 5 CodeGen targets** (`Lean 4`, `React TSX`, `Standalone HTML`, `Uno 7 / C#`, and `FerroUI / Rust`).
+LeanUI ships a complete, dependency-free **Audio PCM & Frame-by-Frame RGBA Video DSP Stack** — stratified from atomic `audio_osc` & `video_pixel_op` primitives up through multi-stage DSP chains and full DAW/NLE editors — working natively across the **Node Graph**, **Live Preview**, **3D CAD Explode**, **Inspector**, **Verifier (`MED001`–`MED003`)**, **Scratchpad**, **Solution Hub**, and **all 5 CodeGen targets** (`Lean 4`, `React TSX`, `Standalone HTML`, `Uno 7 / C#`, and `FerroUI / Rust`).
+
+<!-- diagram: studio-media-audio-dsp | Live Studio Snapshot: Low-Level PCM Audio DAW, Biquad/Delay/Compressor DSP Chain, Waveform & FFT Spectrum -->
+
+<!-- diagram: studio-media-video-dsp | Live Studio Snapshot: Frame-by-Frame RGBA Video Editor, Sobel Edge / Chroma Key DSP & Pixel Histogram -->
 
 ---
 

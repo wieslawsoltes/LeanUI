@@ -25,6 +25,7 @@ import {
   isPortCompatible,
   isSafeDocUrl,
   collectEffectiveOfficeReportFormNodes,
+  collectEffectivePhysicsAndAtoms,
   collectEffectiveRichDocNodes,
   isValidHexColor,
   resolveDiContainerGraph,
@@ -3022,6 +3023,123 @@ export function verifyGraph(
     checkSuiteTemplates('OFF003', os.id, os.name, os.bodyMarkdown);
   });
 
+  // 6m. Atomic Math, Physics Engine & Cross-Domain Atomic Primitives Verification (PHY001-003, ATM001-003)
+  const effAtoms = collectEffectivePhysicsAndAtoms(graph);
+
+  effAtoms.mathConsts.forEach((mc) => {
+    if (!Number.isFinite(mc.valueX)) {
+      diagnostics.push({ severity: 'error', code: 'PHY001', nodeId: mc.id, message: `MathConst '${mc.name}' valueX must be a finite number` });
+      invalidNodeIds.add(mc.id);
+    }
+  });
+
+  effAtoms.mathOps.forEach((mo) => {
+    if (mo.op === 'div' && mo.bExpr?.trim() === '0') {
+      diagnostics.push({ severity: 'error', code: 'PHY001', nodeId: mo.id, message: `MathOp '${mo.name}' divides by literal zero` });
+      invalidNodeIds.add(mo.id);
+    }
+    checkSuiteExpr('PHY003', mo.id, mo.name, 'aExpr', mo.aExpr);
+    checkSuiteExpr('PHY003', mo.id, mo.name, 'bExpr', mo.bExpr);
+    checkSuiteExpr('PHY003', mo.id, mo.name, 'cExpr', mo.cExpr);
+  });
+
+  effAtoms.physicsForces.forEach((pf) => {
+    if (pf.accentHex && !isValidHexColor(pf.accentHex)) {
+      diagnostics.push({ severity: 'error', code: 'PHY002', nodeId: pf.id, message: `PhysicsForce '${pf.name}' has invalid accentHex '${pf.accentHex}'` });
+      invalidNodeIds.add(pf.id);
+    }
+    checkSuiteExpr('PHY003', pf.id, pf.name, 'fxExpr', pf.fxExpr);
+    checkSuiteExpr('PHY003', pf.id, pf.name, 'fyExpr', pf.fyExpr);
+    checkSuiteExpr('PHY003', pf.id, pf.name, 'enabledExpr', pf.enabledExpr);
+  });
+
+  effAtoms.physicsBodies.forEach((pb) => {
+    if (!pb.isStatic && (!Number.isFinite(pb.mass) || pb.mass <= 0)) {
+      diagnostics.push({ severity: 'error', code: 'PHY001', nodeId: pb.id, message: `PhysicsBody '${pb.name}' dynamic mass (${pb.mass}) must be > 0` });
+      invalidNodeIds.add(pb.id);
+    }
+    if (pb.restitution < 0 || pb.restitution > 1) {
+      diagnostics.push({ severity: 'error', code: 'PHY002', nodeId: pb.id, message: `PhysicsBody '${pb.name}' restitution (${pb.restitution}) must be in [0, 1]` });
+      invalidNodeIds.add(pb.id);
+    }
+    if (pb.fillHex && !isValidHexColor(pb.fillHex)) {
+      diagnostics.push({ severity: 'error', code: 'PHY002', nodeId: pb.id, message: `PhysicsBody '${pb.name}' has invalid fillHex '${pb.fillHex}'` });
+      invalidNodeIds.add(pb.id);
+    }
+    checkSuiteExpr('PHY003', pb.id, pb.name, 'initXExpr', pb.initXExpr);
+    checkSuiteExpr('PHY003', pb.id, pb.name, 'initYExpr', pb.initYExpr);
+    checkSuiteExpr('PHY003', pb.id, pb.name, 'initVxExpr', pb.initVxExpr);
+    checkSuiteExpr('PHY003', pb.id, pb.name, 'initVyExpr', pb.initVyExpr);
+  });
+
+  effAtoms.physicsWorlds.forEach((pw) => {
+    if ((pw.widthPx ?? 0) < 160 || (pw.heightPx ?? 0) < 120) {
+      diagnostics.push({ severity: 'error', code: 'PHY002', nodeId: pw.id, message: `PhysicsWorld '${pw.name}' dimensions must be at least 160x120px` });
+      invalidNodeIds.add(pw.id);
+    }
+    if (pw.damping <= 0 || pw.damping > 1) {
+      diagnostics.push({ severity: 'error', code: 'PHY002', nodeId: pw.id, message: `PhysicsWorld '${pw.name}' damping (${pw.damping}) must be in (0, 1]` });
+      invalidNodeIds.add(pw.id);
+    }
+  });
+
+  effAtoms.meshVertices3d.forEach((mv) => {
+    if (mv.colorHex && !isValidHexColor(mv.colorHex)) {
+      diagnostics.push({ severity: 'error', code: 'ATM002', nodeId: mv.id, message: `MeshVertex3D '${mv.name}' has invalid colorHex '${mv.colorHex}'` });
+      invalidNodeIds.add(mv.id);
+    }
+  });
+
+  effAtoms.shaderOps3d.forEach((sh) => {
+    if (!isValidHexColor(sh.colorAHex) || !isValidHexColor(sh.colorBHex)) {
+      diagnostics.push({ severity: 'error', code: 'ATM002', nodeId: sh.id, message: `ShaderOp3D '${sh.name}' colorAHex and colorBHex must be valid hex colors` });
+      invalidNodeIds.add(sh.id);
+    }
+  });
+
+  effAtoms.audioOscs.forEach((osc) => {
+    const fNum = Number(osc.freqExpr);
+    if (Number.isFinite(fNum) && fNum <= 0) {
+      diagnostics.push({ severity: 'error', code: 'ATM001', nodeId: osc.id, message: `AudioOsc '${osc.name}' frequency (${fNum} Hz) must be > 0` });
+      invalidNodeIds.add(osc.id);
+    }
+  });
+
+  effAtoms.ribbonCommands.forEach((rc) => {
+    if (rc.role !== 'separator' && !String(rc.label || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'ATM001', nodeId: rc.id, message: `RibbonCommand '${rc.name}' must have a non-empty label` });
+      invalidNodeIds.add(rc.id);
+    }
+    checkSuiteExpr('ATM003', rc.id, rc.name, 'enabledExpr', rc.enabledExpr);
+  });
+
+  effAtoms.officeCells.forEach((oc) => {
+    if (!/^[A-Z]{1,3}[1-9]\d*$/i.test(String(oc.cellRef || '').trim())) {
+      diagnostics.push({ severity: 'error', code: 'ATM001', nodeId: oc.id, message: `OfficeCell '${oc.name}' cellRef '${oc.cellRef}' must be a valid Excel A1 reference (e.g. B5)` });
+      invalidNodeIds.add(oc.id);
+    }
+    if (oc.formulaExpr && oc.formulaExpr.trim().startsWith('=')) {
+      let depth = 0;
+      for (const ch of oc.formulaExpr) {
+        if (ch === '(') depth++;
+        else if (ch === ')') depth--;
+        if (depth < 0) break;
+      }
+      if (depth !== 0) {
+        diagnostics.push({ severity: 'error', code: 'ATM002', nodeId: oc.id, message: `OfficeCell '${oc.name}' has unbalanced formula '${oc.formulaExpr}'` });
+        invalidNodeIds.add(oc.id);
+      }
+    }
+  });
+
+  effAtoms.formRules.forEach((fr) => {
+    if (fr.minBound !== undefined && fr.maxBound !== undefined && fr.minBound > fr.maxBound) {
+      diagnostics.push({ severity: 'error', code: 'ATM002', nodeId: fr.id, message: `FormRule '${fr.name}' minBound (${fr.minBound}) exceeds maxBound (${fr.maxBound})` });
+      invalidNodeIds.add(fr.id);
+    }
+    checkSuiteExpr('ATM003', fr.id, fr.name, 'expr', fr.expr);
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -3073,6 +3191,19 @@ export function verifyGraph(
     if (effOfficeSuite.reports.length) extras.push(`${effOfficeSuite.reports.length} Report`);
     if (effOfficeSuite.forms.length) extras.push(`${effOfficeSuite.forms.length} Form`);
     if (effOfficeSuite.officeDocs.length) extras.push(`${effOfficeSuite.officeDocs.length} OfficeDoc`);
+    if (effAtoms.physicsWorlds.length) extras.push(`${effAtoms.physicsWorlds.length} PhysicsWorld`);
+    if (effAtoms.mathConsts.length + effAtoms.mathOps.length) extras.push(`${effAtoms.mathConsts.length + effAtoms.mathOps.length} MathAtom`);
+    const crossAtoms =
+      effAtoms.meshVertices3d.length +
+      effAtoms.shaderOps3d.length +
+      effAtoms.audioOscs.length +
+      effAtoms.videoPixelOps.length +
+      effAtoms.ribbonCommands.length +
+      effAtoms.officeCells.length +
+      effAtoms.officeRuns.length +
+      effAtoms.formRules.length +
+      effAtoms.uiAtoms.length;
+    if (crossAtoms) extras.push(`${crossAtoms} AtomicNode`);
     const docPrims = docSections.length + docParagraphs.length + docTables.length + docCallouts.length;
     if (docPrims) extras.push(`${docPrims} DocBlock`);
     if (audioEditors.length) extras.push(`${audioEditors.length} AudioEd`);

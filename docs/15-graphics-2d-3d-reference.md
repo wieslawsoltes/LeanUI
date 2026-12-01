@@ -1,6 +1,8 @@
 # 2D Canvas, Node-Graph DrawingContext & 3D WebGL Reference
 
-Complete technical reference for LeanUI's 11 2D/3D graphics node kinds, typed ports, 27 low-level `DrawingContext` commands, visual sub-program drill-down architecture, procedural 3D meshes & shaders, verifier rules (`GFX001`–`GFX003`), presets, and 5-target code generation.
+Complete technical reference for LeanUI's 13 2D/3D graphics node kinds (including atomic `draw_cmd_2d`, `mesh_vertex_3d`, and `shader_op_3d`), typed ports, 27 low-level `DrawingContext` commands, visual sub-program drill-down architecture, procedural 3D meshes & shaders, verifier rules (`GFX001`–`GFX003`, `ATM002`), presets, and 5-target code generation.
+
+<!-- diagram: graph-atomic-graphics-pipeline | Atomic 3D Geometry (MeshVertex3D) & Shader (ShaderOp3D) Composing into Model3D, Material3D & Viewport3D -->
 
 ---
 

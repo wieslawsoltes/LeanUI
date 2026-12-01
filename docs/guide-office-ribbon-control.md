@@ -1,6 +1,10 @@
 # Tutorial · Microsoft Office-Compatible Ribbon Control
 
-LeanUI ships a complete, node-based **Microsoft Office 365 / Fluent UI-compatible Ribbon Control** wired directly to LeanUI's **ViewModel**, **ControlTemplates**, **Static Verifier (`RIB001`–`RIB003`)**, **Scratchpad**, **Solution Hub**, and **all 5 CodeGen targets** (`Lean 4`, `React TSX`, `Standalone HTML`, `Uno 7 / C#`, and `FerroUI / Rust`).
+LeanUI ships a complete, node-based **Microsoft Office 365 / Fluent UI-compatible Ribbon Control** (including atomic `ribbon_command` items and drill-down `subGraph` support) wired directly to LeanUI's **ViewModel**, **ControlTemplates**, **Static Verifier (`RIB001`–`RIB003`)**, **Scratchpad**, **Solution Hub**, and **all 5 CodeGen targets** (`Lean 4`, `React TSX`, `Standalone HTML`, `Uno 7 / C#`, and `FerroUI / Rust`).
+
+<!-- diagram: studio-office-ribbon-word | Live Studio Snapshot: Word-Compatible Office Ribbon with File Backstage, QAT, KeyTips & Styles Gallery -->
+
+<!-- diagram: graph-office-ribbon-excel | Annotated Excel Ribbon Graph: AutoSum Split Menu, Contextual Chart Tab & Reactive Formula ViewModel -->
 
 ---
 

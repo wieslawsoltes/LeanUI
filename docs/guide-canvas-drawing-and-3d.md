@@ -1,6 +1,10 @@
 # Tutorial: 2D Canvas, Node-Graph `DrawingContext` Sub-Programs & 3D WebGL Scene Graphs
 
-This step-by-step tutorial teaches you how to build **interactive 2D vector canvases**, **fully visual node-graph 2D `DrawingContext` programs** (defined either directly as **Main Program nodes** or as reusable **Visual Sub-Programs**), and **hierarchical 3D WebGL scene graphs** with procedural instancing, reactive cameras, and custom PBR shader materials — all wired through LeanUI's typed node graph, Live Preview, Flow, Scratchpad, 3D CAD Explode, and 5-target CodeGen pipeline.
+This step-by-step tutorial teaches you how to build **interactive 2D vector canvases**, **fully visual node-graph 2D `DrawingContext` programs** (defined either directly as **Main Program nodes** or as reusable **Visual Sub-Programs**), and **hierarchical 3D WebGL scene graphs** with atomic `mesh_vertex_3d` / `shader_op_3d` primitives, procedural instancing, reactive cameras, and custom PBR shader materials — all wired through LeanUI's typed node graph, Live Preview, Flow, Scratchpad, 3D CAD Explode, and 5-target CodeGen pipeline.
+
+<!-- diagram: studio-graphics-2d-3d | Live Studio Snapshot: Hybrid 2D Node-Graph DrawingContext HUD + 3D WebGL CAD Assembly -->
+
+<!-- diagram: graph-atomic-graphics-pipeline | Bottom-Up Atomic 3D Pipeline: MeshVertex3D + ShaderOp3D Composing into Model3D, Material3D & Viewport3D -->
 
 ---
 

@@ -69,6 +69,8 @@
             <option value="enterprise_reporting_studio">Data-Driven Banded Reporting Studio (PDF/Office)</option>
             <option value="provable_forms_wizard">Provable Multi-Step Forms &amp; Sub-Forms Wizard</option>
             <option value="office_suite_publisher">Full Office Suite Publisher (.docx / .xlsx / .pptx / PDF)</option>
+            <option value="physics_engine_studio">⚛ Atomic Math &amp; 2D Physics Engine Studio (Verlet + Lean 4)</option>
+            <option value="atomic_primitives_showcase">⚛ Bottom-Up Atomic Primitives Lab (3D, Osc, Cell &amp; Rule)</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -219,6 +221,23 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="office_sheet"><span class="dot" style="background:#16a34a"></span>Excel Worksheet (.xlsx with Live Formulas)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="office_slide"><span class="dot" style="background:#ea580c"></span>PowerPoint Slide (.pptx with Layouts &amp; Notes)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="office_section"><span class="dot" style="background:#2563eb"></span>Word / PDF Section (Header / Footer / Watermark)</button>
+              <div class="dropdown-sep"></div>
+              <div class="dropdown-heading">⚛ Atomic Math Primitives &amp; 2D Physics Engine</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="math_const"><span class="dot" style="background:#06b6d4"></span>⚛ Math Constant (π, g, dt, Vec2, Vec3)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="math_op"><span class="dot" style="background:#0ea5e9"></span>⚛ Math / Vector Op (add, mul, sin, cos, dot, lerp)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="physics_force"><span class="dot" style="background:#ef4444"></span>Physics Force Field (Gravity, Spring, Drag, Radial ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="physics_body"><span class="dot" style="background:#f97316"></span>Physics Rigid Body (Circle / Box / Static ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="physics_world"><span class="dot" style="background:#fb923c"></span>2D Physics World Arena (Verlet / Euler Solver ↗)</button>
+              <div class="dropdown-heading">⚛ Cross-Domain Atomic Primitives (3D, Media, Office, Forms, UI)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="mesh_vertex_3d"><span class="dot" style="background:#0ea5e9"></span>⚛ 3D Mesh Vertex / Triangle Primitive</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_op_3d"><span class="dot" style="background:#c084fc"></span>⚛ 3D Procedural Shader Op (Fresnel / Noise / Checker)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="audio_osc"><span class="dot" style="background:#10b981"></span>⚛ Audio Sample Oscillator / ADSR Primitive</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="video_pixel_op"><span class="dot" style="background:#818cf8"></span>⚛ Video Per-Pixel RGBA Kernel Primitive</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ribbon_command"><span class="dot" style="background:#38bdf8"></span>⚛ Office Ribbon Atomic Command / QAT / Menu Item</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="office_cell"><span class="dot" style="background:#22c55e"></span>⚛ Excel Atomic Cell / Formula Primitive</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="office_run"><span class="dot" style="background:#60a5fa"></span>⚛ Word / PPTX Styled Text Run Primitive</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="form_rule"><span class="dot" style="background:#f43f5e"></span>⚛ Provable Form Validation Rule (Lean 4 Theorem)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_atom"><span class="dot" style="background:#38bdf8"></span>⚛ Atomic UI Layout / DOM Primitive (Box / Flex / SVG)</button>
             </div>
           </div>
 
@@ -599,14 +618,26 @@
         </div>
       </section>
 
-      <!-- PANEL 2: Node Palette -->
+      <!-- PANEL 2: Node Palette (Main + Contextual Sub-Palettes) -->
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (107 Kinds)</span>
+            <span class="section-title">Node Palette (144 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
+          <div class="palette-search-bar" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px">
+            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 144 nodes (atomic, physics, 3d, office…)" aria-label="Filter Node Palette" />
+            <div class="explorer-filter-chips" id="paletteTierFilter" role="group" aria-label="Filter nodes by stratification tier">
+              <button type="button" class="filter-chip active" data-tier-filter="all">All (144)</button>
+              <button type="button" class="filter-chip" data-tier-filter="atomic">⚛ Atomic</button>
+              <button type="button" class="filter-chip" data-tier-filter="composite">◈ Composite</button>
+              <button type="button" class="filter-chip" data-tier-filter="view">▣ Views</button>
+            </div>
+          </div>
+
+          <!-- Dynamic Contextual Sub-Palette (auto-populated whenever editing any Sub-Program ↗) -->
+          <div class="palette-group palette-sub-scope" id="contextualSubPalette" hidden></div>
 
           <div class="palette-group palette-group-tpl-scope">
             <div class="palette-group-label" style="color:#c026d3">❖ Control Template Nodes (Active Scope)</div>
@@ -829,6 +860,32 @@
               <button type="button" class="palette-btn" data-add-kind="office_sheet"><span class="badge-dot" style="background:#16a34a"></span>Excel Sheet ↗</button>
               <button type="button" class="palette-btn" data-add-kind="office_slide"><span class="badge-dot" style="background:#ea580c"></span>PPT Slide ↗</button>
               <button type="button" class="palette-btn" data-add-kind="office_section"><span class="badge-dot" style="background:#2563eb"></span>Word Sec ↗</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="office_cell"><span class="badge-dot" style="background:#22c55e"></span>⚛ Excel Cell</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="office_run"><span class="badge-dot" style="background:#60a5fa"></span>⚛ Office Run</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="form_rule"><span class="badge-dot" style="background:#f43f5e"></span>⚛ Form Rule ƒ</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">⚛ Atomic Math Primitives &amp; 2D Physics Engine</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="math_const"><span class="badge-dot" style="background:#06b6d4"></span>⚛ Math Const</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="math_op"><span class="badge-dot" style="background:#0ea5e9"></span>⚛ Math Op ƒ</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="physics_force"><span class="badge-dot" style="background:#ef4444"></span>Force Field ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="physics_body"><span class="badge-dot" style="background:#f97316"></span>Physics Body ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="physics_world"><span class="badge-dot" style="background:#fb923c"></span>Physics World ↗</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">⚛ Atomic Graphics, Media, Ribbon &amp; UI Primitives</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="mesh_vertex_3d"><span class="badge-dot" style="background:#0ea5e9"></span>⚛ Vertex 3D</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="shader_op_3d"><span class="badge-dot" style="background:#c084fc"></span>⚛ Shader Op</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="audio_osc"><span class="badge-dot" style="background:#10b981"></span>⚛ Audio Osc</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="video_pixel_op"><span class="badge-dot" style="background:#818cf8"></span>⚛ Pixel Op</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ribbon_command"><span class="badge-dot" style="background:#38bdf8"></span>⚛ Ribbon Cmd</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ui_atom"><span class="badge-dot" style="background:#38bdf8"></span>⚛ UI Atom</button>
             </div>
           </div>
         </div>

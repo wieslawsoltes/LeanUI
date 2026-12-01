@@ -21,7 +21,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitRustDomainAndDi, emitRustGraphics, emitRustMedia, emitRustOfficeReportsForms, emitRustRibbon, emitRustRichDocuments } from '@leanui/codegen-common';
+import { buildZipArchive, emitRustAtomicAndPhysics, emitRustDomainAndDi, emitRustGraphics, emitRustMedia, emitRustOfficeReportsForms, emitRustRibbon, emitRustRichDocuments } from '@leanui/codegen-common';
 import {
   generateFerroUIMvvmXamlBundle,
   generateFerroUIMvvmXamlProject,
@@ -935,13 +935,23 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
       }
       case 'report_document':
       case 'form_builder':
-      case 'office_document': {
+      case 'office_document':
+      case 'physics_world': {
         const lbl = rsStr(`${node.kind} · ${node.title || node.name}`);
         const tb =
           syntax === 'rsx'
             ? `${next}TextBlock { text: ${lbl}, font_size: 13.0, foreground: "#185abd" }`
             : `${next}text_block().text(${lbl}).font_size(13.0).foreground("#185abd")`;
         const bProps = [p('padding', '12.0'), p('corner_radius', '8.0'), p('background', '"#ffffff"')];
+        return syntax === 'rsx' ? wrapRsx('Border', bProps, [tb]) : wrapBuilder('border', bProps, [tb]);
+      }
+      case 'ui_atom': {
+        const lbl = rsStr(node.text || `UiAtom · ${node.atomKind}`);
+        const tb =
+          syntax === 'rsx'
+            ? `${next}TextBlock { text: ${lbl}, font_size: 12.0, foreground: ${rsStr(node.fgHex || '#f8fafc')} }`
+            : `${next}text_block().text(${lbl}).font_size(12.0).foreground(${rsStr(node.fgHex || '#f8fafc')})`;
+        const bProps = [p('padding', `${node.paddingPx ?? 10}.0`), p('corner_radius', `${node.radiusPx ?? 8}.0`), p('background', rsStr(node.bgHex || '#0f172a'))];
         return syntax === 'rsx' ? wrapRsx('Border', bProps, [tb]) : wrapBuilder('border', bProps, [tb]);
       }
       case 'alert': {
@@ -1407,7 +1417,7 @@ mod tests {
         assert!(all_invariants_hold(&s));
     }
 }
-${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}${emitRustMedia(graph)}${emitRustRibbon(graph)}${emitRustOfficeReportsForms(graph)}`;
+${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}${emitRustMedia(graph)}${emitRustRibbon(graph)}${emitRustOfficeReportsForms(graph)}${emitRustAtomicAndPhysics(graph)}`;
 }
 
 function buildFerroCargoToml(pkgSlug: string, title: string, options: FerroUIProjectOptions): string {

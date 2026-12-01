@@ -2,6 +2,8 @@
 
 This guide defines the recommended patterns for structuring **multi-project LeanUI Solutions**, **ViewModels**, **Views**, **ControlTemplates**, **Data Pipelines**, **Lean 4 Proofs**, and **Agentic / GenUI workflows** so apps remain fast to author, easy to navigate at scale, and formally verifiable with `0` errors.
 
+<!-- diagram: studio-di-ioc-clean-arch | Canonical Layered Clean Architecture in LeanUI Studio — Domain, ORM, DI/IoC, ViewModels & Live Views -->
+
 ---
 
 ## 1. Multi-Project Solution Structure

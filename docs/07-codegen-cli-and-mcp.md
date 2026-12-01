@@ -1,6 +1,9 @@
 # 07 · Code Generation, CLI, Full-IDE MCP (54 Tools), GenUI (16 Widgets) & ACP v2
 
 LeanUI compiles every verified graph & multi-project Solution specification to deterministic targets and exposes the **entire IDE** over:
+
+<!-- diagram: studio-codegen-mcp | Live Studio Snapshot: 5 CodeGen Targets (Lean 4, React TSX, HTML, Uno 7 C#, FerroUI Rust) & 54-Tool MCP Server -->
+
 1. **Command-Line Interface (`@leanui/cli`)**
 2. **Full-IDE Model Context Protocol Server (`@leanui/mcp-server`)** — **54 MCP tools** (41 core IDE tools + 13 high-velocity macro & GenUI tools), **7 resources**, **4 URI templates**, **6 guided prompts**
 3. **Full 16-Widget Reusable GenUI System** — renders rich, interactive previews, solution maps, proof matrices, WCAG palettes, FSM simulators, data explorers, trace debuggers, and live generated apps directly inline in Studio Agent chat

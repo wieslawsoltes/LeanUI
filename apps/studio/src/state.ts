@@ -80,7 +80,17 @@ export interface SubProgramNavFrame {
     | 'office_document'
     | 'office_sheet'
     | 'office_slide'
-    | 'office_section';
+    | 'office_section'
+    | 'physics_world'
+    | 'physics_force'
+    | 'physics_body'
+    | 'model_3d'
+    | 'material_3d'
+    | 'audio_dsp'
+    | 'video_dsp'
+    | 'ribbon'
+    | 'ribbon_tab'
+    | 'ribbon_group';
   resourceBundle?: ResourceBundleNode | null;
   parentGraph: SpecGraph;
   parentPan: { panX: number; panY: number; zoom: number };
@@ -619,7 +629,17 @@ export function syncActiveSubProgramBack(state: StudioState): void {
       frame.scopeKind === 'office_document' ||
       frame.scopeKind === 'office_sheet' ||
       frame.scopeKind === 'office_slide' ||
-      frame.scopeKind === 'office_section'
+      frame.scopeKind === 'office_section' ||
+      frame.scopeKind === 'physics_world' ||
+      frame.scopeKind === 'physics_force' ||
+      frame.scopeKind === 'physics_body' ||
+      frame.scopeKind === 'model_3d' ||
+      frame.scopeKind === 'material_3d' ||
+      frame.scopeKind === 'audio_dsp' ||
+      frame.scopeKind === 'video_dsp' ||
+      frame.scopeKind === 'ribbon' ||
+      frame.scopeKind === 'ribbon_tab' ||
+      frame.scopeKind === 'ribbon_group'
     ) {
       const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === frame.scopeKind);
       if (target && 'subGraph' in target) {

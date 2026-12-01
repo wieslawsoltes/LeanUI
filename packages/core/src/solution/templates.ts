@@ -1168,6 +1168,36 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
       g.title = name;
       return g;
     }
+  },
+  {
+    id: 'physics_math_engine',
+    name: 'Atomic Math & 2D Physics Engine Studio',
+    kind: 'screen',
+    category: 'Math & Physics',
+    defaultFolder: 'Simulation/Physics',
+    defaultName: 'AtomicPhysicsArena',
+    description: 'Bottom-up 2D rigid-body physics engine built from atomic MathConst & MathOp vector/trig nodes, PhysicsForce fields, PhysicsBody nodes & PhysicsWorld.',
+    tags: ['math', 'physics', 'atomic', 'simulation', 'verlet', 'euler'],
+    createGraph: (name) => {
+      const g = clonePreset('physics_engine_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'atomic_primitives_lab',
+    name: 'Bottom-Up Atomic Primitives Lab (3D, Media, Office & UI)',
+    kind: 'design',
+    category: 'Math & Physics',
+    defaultFolder: 'Simulation/Atomic',
+    defaultName: 'AtomicPrimitivesLab',
+    description: 'Reference showcase uniting atomic MeshVertex3D, ShaderOp3D, AudioOsc, VideoPixelOp, OfficeCell, OfficeRun, FormRule, RibbonCommand & UiAtom nodes.',
+    tags: ['atomic', 'primitives', '3d', 'shader', 'audio', 'office', 'forms'],
+    createGraph: (name) => {
+      const g = clonePreset('atomic_primitives_showcase');
+      g.title = name;
+      return g;
+    }
   }
 ];
 
@@ -1482,6 +1512,27 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       createModuleFromTemplate(solution, proj.id, 'banded_report_studio', `${proj.namespace}Report`, 'Reports');
       createModuleFromTemplate(solution, proj.id, 'provable_wizard_form', `${proj.namespace}Form`, 'Forms');
       createModuleFromTemplate(solution, proj.id, 'office_openxml_suite', `${proj.namespace}Suite`, 'Office');
+      return proj;
+    }
+  },
+  {
+    id: 'physics_simulation_layer',
+    name: 'Atomic Math, Physics & Primitives Simulation Layer',
+    defaultNamespace: 'PhysicsSim',
+    color: '#f97316',
+    description: 'Bottom-up Atomic Math graphs, 2D Verlet/Euler Physics Engines, and cross-domain atomic primitives (3D vertices, shaders, audio oscillators, cells & rules).',
+    folders: ['Simulation/Physics', 'Simulation/Atomic'],
+    modulesSummary: ['AtomicPhysicsArena (Physics)', 'AtomicPrimitivesLab (Atoms)'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#f97316',
+        description: 'Atomic Math Operators, 2D Physics Simulation & Cross-Domain Atomic Primitives',
+        folders: ['Simulation/Physics', 'Simulation/Atomic'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'physics_math_engine', `${proj.namespace}Arena`, 'Simulation/Physics');
+      createModuleFromTemplate(solution, proj.id, 'atomic_primitives_lab', `${proj.namespace}Atoms`, 'Simulation/Atomic');
       return proj;
     }
   }
@@ -2953,6 +3004,46 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.scratchpads = [
         createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', rpt.id, 'Enterprise Reports + Forms + Office QA Board'),
         createScratchpadBoardFromTemplate(sln, 'responsive_trio', frm.id, 'Provable Wizard Responsive Trio')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'physics_and_atomic_studio',
+    name: 'Atomic Math, 2D Physics Engine & Primitives Showcase',
+    category: 'Showcase',
+    badge: '2 Projects · 3 Modules · Atomic Math -> Physics Engine + Cross-Domain Atoms',
+    description: 'Reference architecture demonstrating LeanUI mandatory bottom-up stratification: Tier 0 Atomic Math & Primitives composing into Tier 1 Physics Forces/Bodies and Tier 2 Interactive Worlds.',
+    projectsSummary: [
+      'Simulation.Physics (AtomicPhysicsArena)',
+      'Simulation.Primitives (AtomicPrimitivesLab, VectorCanvasView)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Atomic Math, 2D Physics Engine & Primitives Showcase');
+      const phyProj = addProjectShell(sln, 'Simulation.Physics', {
+        namespace: 'Simulation.Physics',
+        color: '#f97316',
+        description: 'Atomic Math DAGs, Force Fields, Rigid Bodies & 2D Physics World',
+        folders: ['Simulation/Physics']
+      });
+      const atmProj = addProjectShell(sln, 'Simulation.Primitives', {
+        namespace: 'Simulation.Primitives',
+        color: '#06b6d4',
+        description: 'Cross-Domain Atomic Primitives & 2D Drawing Context Programs',
+        folders: ['Simulation/Atomic', 'Graphics/2D'],
+        references: [phyProj.id]
+      });
+      const arena = createModuleFromTemplate(sln, phyProj.id, 'physics_math_engine', 'AtomicPhysicsArena', 'Simulation/Physics')!;
+      const atoms = createModuleFromTemplate(sln, atmProj.id, 'atomic_primitives_lab', 'AtomicPrimitivesLab', 'Simulation/Atomic')!;
+      const canvas = createModuleFromTemplate(sln, atmProj.id, 'draw_ctx_node_program', 'DrawCtxPrimitives', 'Graphics/2D')!;
+
+      addWorkflowLink(sln, { fromModuleId: arena.id, fromPort: 'output', toModuleId: atoms.id, toPort: 'input', kind: 'navigate', label: 'Inspect Atomic Primitives →', transition: 'slide' });
+      addWorkflowLink(sln, { fromModuleId: atoms.id, fromPort: 'output', toModuleId: canvas.id, toPort: 'input', kind: 'navigate', label: 'Open 2D DrawCmd Program →', transition: 'fade' });
+
+      sln.activeModuleId = arena.id;
+      sln.entryModuleId = arena.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', arena.id, 'Physics Engine & Atomic Primitives Lab')
       ];
       return sln;
     }

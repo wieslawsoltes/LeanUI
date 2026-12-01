@@ -89,9 +89,24 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
       n.kind === 'form_field' ||
       n.kind === 'office_sheet' ||
       n.kind === 'office_slide' ||
-      n.kind === 'office_section'
+      n.kind === 'office_section' ||
+      n.kind === 'physics_force' ||
+      n.kind === 'physics_body' ||
+      n.kind === 'math_op'
     )
       return 1;
+    if (
+      n.kind === 'math_const' ||
+      n.kind === 'mesh_vertex_3d' ||
+      n.kind === 'shader_op_3d' ||
+      n.kind === 'audio_osc' ||
+      n.kind === 'video_pixel_op' ||
+      n.kind === 'ribbon_command' ||
+      n.kind === 'office_cell' ||
+      n.kind === 'office_run' ||
+      n.kind === 'form_rule'
+    )
+      return 0;
     if (n.category === 'design' || n.kind === 'datasource') return 0;
     if (n.kind === 'domain_field' || n.kind === 'db_column' || n.kind === 'service_method' || n.kind === 'mock_stub') return 0;
     if (n.kind === 'domain_entity' || n.kind === 'service_contract') return 0;

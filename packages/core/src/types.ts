@@ -44,8 +44,14 @@ export type PortType =
   | 'ReportPart'
   | 'FormSection'
   | 'FormField'
+  | 'FormRule'
   | 'OfficePart'
-  | 'OfficeDoc';
+  | 'OfficeDoc'
+  | 'MathSignal'
+  | 'PhysicsForce'
+  | 'PhysicsBody'
+  | 'Geometry3D'
+  | 'Shader3D';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
@@ -75,7 +81,9 @@ export type ViewModelNodeKind =
   | 'proof_rule'
   | 'effect'
   | 'subprogram'
-  | 'module_ref';
+  | 'module_ref'
+  | 'math_const'
+  | 'math_op';
 export type DataNodeKind = 'datasource' | 'data_query';
 export type DesignNodeKind =
   | 'style'
@@ -114,7 +122,17 @@ export type DesignNodeKind =
   | 'form_field'
   | 'office_sheet'
   | 'office_slide'
-  | 'office_section';
+  | 'office_section'
+  | 'physics_force'
+  | 'physics_body'
+  | 'mesh_vertex_3d'
+  | 'shader_op_3d'
+  | 'audio_osc'
+  | 'video_pixel_op'
+  | 'ribbon_command'
+  | 'office_cell'
+  | 'office_run'
+  | 'form_rule';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -167,7 +185,9 @@ export type ViewNodeKind =
   | 'ribbon'
   | 'report_document'
   | 'form_builder'
-  | 'office_document';
+  | 'office_document'
+  | 'physics_world'
+  | 'ui_atom';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1355,7 +1375,9 @@ export type ViewModelNode =
   | ProofRuleNode
   | EffectNode
   | SubProgramNode
-  | ModuleRefNode;
+  | ModuleRefNode
+  | MathConstNode
+  | MathOpNode;
 
 export type DesignNode =
   | StyleTokenNode
@@ -1394,7 +1416,17 @@ export type DesignNode =
   | FormFieldNode
   | OfficeSheetNode
   | OfficeSlideNode
-  | OfficeSectionNode;
+  | OfficeSectionNode
+  | PhysicsForceNode
+  | PhysicsBodyNode
+  | MeshVertex3DNode
+  | ShaderOp3DNode
+  | AudioOscNode
+  | VideoPixelOpNode
+  | RibbonCommandNode
+  | OfficeCellNode
+  | OfficeRunNode
+  | FormRuleNode;
 
 /* =========================================================================
  * 2D CANVAS, SHAPES, LOW-LEVEL DRAWING CONTEXT & 3D WEBGL GRAPHICS ENGINE
@@ -1661,6 +1693,7 @@ export interface Model3DNode extends BaseNode {
   objSource?: string;
   gltfUrl?: string;
   material: Material3DDef;
+  subGraph?: SpecGraph;
 }
 
 export type Light3DKind = 'directional' | 'point' | 'hemisphere' | 'ambient';
@@ -1730,6 +1763,7 @@ export interface Material3DNode extends BaseNode {
   doubleSided?: boolean;
   pattern: Material3DPattern;
   patternScale: number;
+  subGraph?: SpecGraph;
 }
 
 /* =========================================================================
@@ -2023,6 +2057,7 @@ export interface AudioDspNode extends BaseNode {
   param2Expr: string;
   mixExpr: string;
   bypass?: boolean;
+  subGraph?: SpecGraph;
 }
 
 export interface AudioEditorNode extends BaseNode {
@@ -2086,6 +2121,7 @@ export interface VideoDspNode extends BaseNode {
   keyHex?: string;
   lutPreset?: 'warm' | 'cool' | 'noir' | 'cinema';
   bypass?: boolean;
+  subGraph?: SpecGraph;
 }
 
 export interface VideoEditorNode extends BaseNode {
@@ -2176,6 +2212,7 @@ export interface RibbonNode extends BaseNode {
   templateName?: string;
   resourceKey?: string;
   ariaLabel?: string;
+  subGraph?: SpecGraph;
 }
 
 export interface RibbonTabNode extends BaseNode {
@@ -2188,6 +2225,7 @@ export interface RibbonTabNode extends BaseNode {
   contextualColorHex?: string;
   visibleWhenExpr?: string;
   order: number;
+  subGraph?: SpecGraph;
 }
 
 export interface RibbonGroupNode extends BaseNode {
@@ -2200,6 +2238,7 @@ export interface RibbonGroupNode extends BaseNode {
   dialogActionName?: string;
   collapsePriority: number;
   templateName?: string;
+  subGraph?: SpecGraph;
 }
 
 export interface RibbonButtonNode extends BaseNode {
@@ -2496,6 +2535,235 @@ export interface OfficeSectionNode extends BaseNode {
   logicGraph?: LogicGraph;
   subGraph?: SpecGraph;
 }
+
+/* =========================================================================
+ * ATOMIC MATH PRIMITIVES -> HIGHER-LEVEL PHYSICS ENGINE & CROSS-DOMAIN ATOMS
+ * ========================================================================= */
+
+export type MathConstKind = 'literal' | 'pi' | 'tau' | 'e' | 'gravity' | 'dt' | 'vec2' | 'vec3';
+
+/** Tier 0 Atomic Math Constant / Scalar / Vector literal node. */
+export interface MathConstNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'math_const';
+  constKind: MathConstKind;
+  valueX: number;
+  valueY?: number;
+  valueZ?: number;
+  unit?: string;
+  description?: string;
+}
+
+export type MathOpKind =
+  | 'add'
+  | 'sub'
+  | 'mul'
+  | 'div'
+  | 'pow'
+  | 'sqrt'
+  | 'abs'
+  | 'sin'
+  | 'cos'
+  | 'atan2'
+  | 'min'
+  | 'max'
+  | 'clamp'
+  | 'lerp'
+  | 'vec2'
+  | 'vec3'
+  | 'dot'
+  | 'cross'
+  | 'norm'
+  | 'length';
+
+/** Tier 0 Atomic Math / Trig / Vector operation node (composable into Physics, Shaders & DSP). */
+export interface MathOpNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'math_op';
+  op: MathOpKind;
+  aExpr?: string;
+  bExpr?: string;
+  cExpr?: string;
+  description?: string;
+  logicGraph?: LogicGraph;
+}
+
+export type PhysicsForceKind = 'gravity' | 'spring' | 'drag' | 'wind' | 'radial' | 'custom_expr';
+
+/** Tier 1 Composite Physics Force Field built on top of atomic MathOp / MathConst primitives. */
+export interface PhysicsForceNode extends BaseNode {
+  category: 'design';
+  kind: 'physics_force';
+  forceKind: PhysicsForceKind;
+  fxExpr: string;
+  fyExpr: string;
+  stiffness?: number;
+  damping?: number;
+  anchorX?: number;
+  anchorY?: number;
+  enabledExpr?: string;
+  accentHex?: string;
+  subGraph?: SpecGraph;
+}
+
+export type PhysicsBodyShape = 'circle' | 'box' | 'polygon' | 'point';
+
+/** Tier 1 Composite Rigid / Kinematic Physics Body driven by atomic math & force fields. */
+export interface PhysicsBodyNode extends BaseNode {
+  category: 'design';
+  kind: 'physics_body';
+  bodyShape: PhysicsBodyShape;
+  isStatic: boolean;
+  mass: number;
+  restitution: number;
+  friction: number;
+  radiusPx: number;
+  widthPx: number;
+  heightPx: number;
+  initXExpr: string;
+  initYExpr: string;
+  initVxExpr: string;
+  initVyExpr: string;
+  fillHex: string;
+  label?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive 2D Physics World Simulation Surface (Verlet / Semi-Implicit Euler). */
+export interface PhysicsWorldNode extends BaseNode {
+  category: 'view';
+  kind: 'physics_world';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  gravityY: number;
+  timeStepMs: number;
+  damping: number;
+  showVectors: boolean;
+  showGrid: boolean;
+  showTelemetry: boolean;
+  bgHex: string;
+  autoPlay: boolean;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 0 Atomic 3D Vertex / Triangle / Face Geometry Primitive for procedural 3D meshes. */
+export interface MeshVertex3DNode extends BaseNode {
+  category: 'design';
+  kind: 'mesh_vertex_3d';
+  primKind: 'vertex' | 'triangle' | 'quad' | 'extrude_ring' | 'uv_point';
+  xExpr: string;
+  yExpr: string;
+  zExpr: string;
+  u?: number;
+  v?: number;
+  colorHex?: string;
+  indicesCsv?: string;
+}
+
+/** Tier 0 Atomic 3D Procedural Shader Operation Node feeding Material3D. */
+export interface ShaderOp3DNode extends BaseNode {
+  category: 'design';
+  kind: 'shader_op_3d';
+  shaderOp: 'noise' | 'fresnel' | 'checker' | 'gradient' | 'mix_color' | 'uv_scroll' | 'rim_light';
+  colorAHex: string;
+  colorBHex: string;
+  scaleExpr: string;
+  speedExpr?: string;
+  intensityExpr?: string;
+}
+
+/** Tier 0 Atomic Audio Sample Oscillator / Envelope Primitive feeding AudioDSP & AudioEditor. */
+export interface AudioOscNode extends BaseNode {
+  category: 'design';
+  kind: 'audio_osc';
+  oscKind: 'sine' | 'square' | 'sawtooth' | 'triangle' | 'noise' | 'adsr_env';
+  freqExpr: string;
+  gainExpr: string;
+  detuneCents?: number;
+  attackMs?: number;
+  releaseMs?: number;
+}
+
+/** Tier 0 Atomic Video Per-Pixel RGBA Kernel Primitive feeding VideoDSP & VideoEditor. */
+export interface VideoPixelOpNode extends BaseNode {
+  category: 'design';
+  kind: 'video_pixel_op';
+  pixelOp: 'channel_gain' | 'threshold' | 'invert' | 'matrix_3x3' | 'blend' | 'vignette' | 'scanline';
+  rExpr: string;
+  gExpr: string;
+  bExpr: string;
+  strengthExpr: string;
+  blendHex?: string;
+}
+
+/** Tier 0 Atomic Office Ribbon Command / QAT / Backstage / Menu Item Primitive. */
+export interface RibbonCommandNode extends BaseNode {
+  category: 'design';
+  kind: 'ribbon_command';
+  role: 'menu_item' | 'qat_action' | 'backstage_entry' | 'gallery_item' | 'separator';
+  commandId: string;
+  label: string;
+  icon?: string;
+  shortcut?: string;
+  actionExpr?: string;
+  enabledExpr?: string;
+}
+
+/** Tier 0 Atomic Excel Spreadsheet Cell / Formula Primitive feeding OfficeSheet. */
+export interface OfficeCellNode extends BaseNode {
+  category: 'design';
+  kind: 'office_cell';
+  cellRef: string;
+  valueExpr: string;
+  formulaExpr?: string;
+  numFormat?: 'general' | 'currency' | 'percent' | 'number' | 'date';
+  bold?: boolean;
+  fillHex?: string;
+}
+
+/** Tier 0 Atomic Word / PowerPoint Styled Text Run Primitive feeding OfficeSection & OfficeSlide. */
+export interface OfficeRunNode extends BaseNode {
+  category: 'design';
+  kind: 'office_run';
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  fontSizePt?: number;
+  colorHex?: string;
+  highlightHex?: string;
+}
+
+/** Tier 0 Atomic Provable Form Validation / Visibility Rule Primitive (emits Lean 4 theorems!). */
+export interface FormRuleNode extends BaseNode {
+  category: 'design';
+  kind: 'form_rule';
+  ruleKind: 'range' | 'regex' | 'required_if' | 'cross_field' | 'lean_prop';
+  targetFieldKey: string;
+  expr: string;
+  errorMessage: string;
+  minBound?: number;
+  maxBound?: number;
+  logicGraph?: LogicGraph;
+}
+
+/** Tier 0 Atomic Low-Level UI / Layout DOM Primitive (box, span, flex_row, flex_col, svg_icon, spacer). */
+export interface UiAtomNode extends BaseNode {
+  category: 'view';
+  kind: 'ui_atom';
+  atomKind: 'box' | 'span' | 'flex_row' | 'flex_col' | 'svg_icon' | 'spacer' | 'portal_slot';
+  text?: string;
+  gapPx?: number;
+  paddingPx?: number;
+  bgHex?: string;
+  fgHex?: string;
+  radiusPx?: number;
+  svgPath?: string;
+  ariaLabel?: string;
+}
+
 export type DataNode = DataSourceNode | DataQueryNode;
 
 /* =========================================================================
@@ -2837,7 +3105,9 @@ export type ViewNode =
   | RibbonNode
   | ReportDocumentNode
   | FormBuilderNode
-  | OfficeDocumentNode;
+  | OfficeDocumentNode
+  | PhysicsWorldNode
+  | UiAtomNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -2892,6 +3162,8 @@ export type NodeByKindMap = {
   effect: EffectNode;
   subprogram: SubProgramNode;
   module_ref: ModuleRefNode;
+  math_const: MathConstNode;
+  math_op: MathOpNode;
   datasource: DataSourceNode;
   data_query: DataQueryNode;
   style: StyleTokenNode;
@@ -2931,6 +3203,16 @@ export type NodeByKindMap = {
   office_sheet: OfficeSheetNode;
   office_slide: OfficeSlideNode;
   office_section: OfficeSectionNode;
+  physics_force: PhysicsForceNode;
+  physics_body: PhysicsBodyNode;
+  mesh_vertex_3d: MeshVertex3DNode;
+  shader_op_3d: ShaderOp3DNode;
+  audio_osc: AudioOscNode;
+  video_pixel_op: VideoPixelOpNode;
+  ribbon_command: RibbonCommandNode;
+  office_cell: OfficeCellNode;
+  office_run: OfficeRunNode;
+  form_rule: FormRuleNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
@@ -2989,6 +3271,8 @@ export type NodeByKindMap = {
   report_document: ReportDocumentNode;
   form_builder: FormBuilderNode;
   office_document: OfficeDocumentNode;
+  physics_world: PhysicsWorldNode;
+  ui_atom: UiAtomNode;
 };
 
 export interface GraphEdge {
@@ -3053,7 +3337,9 @@ export type PresetKey =
   | 'office_ribbon_spreadsheet'
   | 'enterprise_reporting_studio'
   | 'provable_forms_wizard'
-  | 'office_suite_publisher';
+  | 'office_suite_publisher'
+  | 'physics_engine_studio'
+  | 'atomic_primitives_showcase';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -3372,7 +3658,8 @@ export type ModuleTemplateCategory =
   | 'Rich Documents'
   | 'Audio & Video Media'
   | 'Office Ribbon'
-  | 'Reports, Forms & Office';
+  | 'Reports, Forms & Office'
+  | 'Math & Physics';
 
 export interface ModuleTemplateMeta {
   id: string;

@@ -1,6 +1,8 @@
 # Universal WYSIWYG Drag & Drop — Step-by-Step Guide
 
-Every major item in LeanUI Studio — **Solution Explorer projects, folders & modules**, **all 69 Node Palette items**, **Runtime State/Computed/Collection/Action/Invariant chips**, **Inspector properties, Style nodes, Resource tokens & Schema fields**, **Live Preview UI widgets**, **Multi-View tiles**, **Workflow Stage cards**, and **Scratchpad state pills** — participates in one unified, pointer-driven **Universal WYSIWYG Drag & Drop System**.
+Every major item in LeanUI Studio — **Solution Explorer projects, folders & modules**, **all 144 Node Palette items & Contextual Sub-Palettes**, **Runtime State/Computed/Collection/Action/Invariant chips**, **Inspector properties, Style nodes, Resource tokens & Schema fields**, **Live Preview UI widgets**, **Multi-View tiles**, **Workflow Stage cards**, and **Scratchpad state pills** — participates in one unified, pointer-driven **Universal WYSIWYG Drag & Drop System**.
+
+<!-- diagram: studio-wysiwyg-dnd | Live Annotated Studio Snapshot: Drag Palette Nodes onto Wires to Split/Auto-Connect & Drag State onto Live Preview Controls -->
 
 Every drop updates the single source of truth (`SpecGraph` & `LeanUISolution`), records Undo/Redo history (`Cmd/Ctrl+Z`), re-verifies Lean 4 invariants, and updates Live Preview and generated code immediately.
 

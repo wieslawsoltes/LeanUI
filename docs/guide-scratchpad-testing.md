@@ -2,6 +2,8 @@
 
 **`✎ Scratchpad`** is LeanUI Studio's freeform infinite testing canvas. Insert **any number of live interactive View previews** — including multiple independent instances of the exact same View across Mobile, Tablet, and Desktop viewports — wire live **Fixtures**, **Scenario Matrices**, **Boundary Sweep Generators**, and **Cross-View Preview Bindings**, assert Lean 4 invariants & custom expressions, and run automated test suites with 1-click regression export.
 
+<!-- diagram: studio-scratchpad-testing | Live Studio Snapshot: Scratchpad Multi-View Testing Board with Fixtures, Scenario Matrix & Lean 4 Assertion Runner -->
+
 ---
 
 ## Part 1 · Explore the 5-Board Scratchpad Testing Lab

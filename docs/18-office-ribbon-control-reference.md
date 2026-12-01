@@ -1,6 +1,8 @@
 # Reference · Microsoft Office-Compatible Ribbon Control
 
-Complete technical reference for LeanUI's composable, ViewModel-connected, templated Office Ribbon architecture (`@leanui/core`, `@leanui/verifier`, `@leanui/codegen-*`, and `@leanui/studio`).
+Complete technical reference for LeanUI's composable, ViewModel-connected, templated Office Ribbon architecture (including atomic `ribbon_command` items & drill-down `subGraph` support across `@leanui/core`, `@leanui/verifier`, `@leanui/codegen-*`, and `@leanui/studio`).
+
+<!-- diagram: graph-office-ribbon-excel | Annotated Office Excel Ribbon Graph: Tabs, Groups, AutoSum Split Command, Contextual Chart Tab & ViewModel -->
 
 ---
 

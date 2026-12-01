@@ -461,6 +461,34 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'PPTX';
     case 'office_section':
       return 'DOCX';
+    case 'math_const':
+      return 'Const';
+    case 'math_op':
+      return node.op || 'Math';
+    case 'physics_force':
+      return 'Force';
+    case 'physics_body':
+      return 'Body';
+    case 'physics_world':
+      return 'Physics';
+    case 'mesh_vertex_3d':
+      return 'Vtx3D';
+    case 'shader_op_3d':
+      return 'Shader';
+    case 'audio_osc':
+      return 'Osc';
+    case 'video_pixel_op':
+      return 'PixOp';
+    case 'ribbon_command':
+      return 'RibCmd';
+    case 'office_cell':
+      return node.cellRef || 'Cell';
+    case 'office_run':
+      return 'Run';
+    case 'form_rule':
+      return 'Rule';
+    case 'ui_atom':
+      return 'Atom';
     default:
       return node.kind.slice(0, 8);
   }

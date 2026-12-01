@@ -9,3 +9,4 @@ export * from './richtext-emitters.js';
 export * from './media-emitters.js';
 export * from './ribbon-emitters.js';
 export * from './office-emitters.js';
+export * from './atomic-physics-emitters.js';

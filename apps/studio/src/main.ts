@@ -53,16 +53,25 @@ import {
   docTableToSubGraph,
   formBuilderToSubGraph,
   formSectionToSubGraph,
+  getSubPaletteForKind,
+  material3DToSubGraph,
   mockServiceToSubGraph,
+  model3DToSubGraph,
   officeDocumentToSubGraph,
   officeSectionToSubGraph,
   officeSheetToSubGraph,
   officeSlideToSubGraph,
+  physicsBodyToSubGraph,
+  physicsForceToSubGraph,
+  physicsWorldToSubGraph,
   reportBandToSubGraph,
   reportDocumentToSubGraph,
+  ribbonContainerToSubGraph,
   richDocumentToSubGraph,
   serviceClassToSubGraph,
   serviceContractToSubGraph,
+  audioDspToSubGraph,
+  videoDspToSubGraph,
   duplicateSelection as duplicateSelectionOp,
   escapeHtml,
   extractSelectionToSubProgram,
@@ -687,7 +696,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   state.invalidEdgeIds = result.invalidEdgeIds;
   state.invalidNodeIds = result.invalidNodeIds;
 
-  // Adapt Node Palette scope visibility dynamically for ControlTemplate vs Built-In Template vs App mode
+  // Adapt Node Palette scope visibility dynamically for ControlTemplate vs Built-In Template vs App mode + Contextual Sub-Palettes
   const paletteEl = document.getElementById('panel-palette');
   if (paletteEl) {
     paletteEl.dataset.editorScope = isInControlTemplateScope(state)
@@ -696,6 +705,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
         ? 'builtin_template'
         : 'app';
   }
+  renderContextualSubPalette();
 
   // Update incremental cache entry for the active module so Solution Explorer & Console status stay live
   if (state.activeModuleId) {
@@ -1537,6 +1547,49 @@ function cancelControlTemplateEdit(): void {
   showToast(`Cancelled ControlTemplate edits`);
 }
 
+function renderContextualSubPalette(): void {
+  const host = document.getElementById('contextualSubPalette');
+  if (!host) return;
+  const topFrame = state.navStack.length > 0 ? state.navStack[state.navStack.length - 1] : null;
+  const scopeKind = topFrame?.scopeKind;
+  if (!scopeKind || scopeKind === 'control_template') {
+    host.hidden = true;
+    host.innerHTML = '';
+    return;
+  }
+  const spec = getSubPaletteForKind(scopeKind);
+  if (!spec) {
+    host.hidden = true;
+    host.innerHTML = '';
+    return;
+  }
+  host.hidden = false;
+  const buttonsHtml = spec.recommendedKinds
+    .map((k) => {
+      const existing = document.querySelector<HTMLButtonElement>(`#panel-palette .palette-btn[data-add-kind="${k}"]`);
+      const inner = existing ? existing.innerHTML : `<span class="badge-dot" style="background:${spec.accentHex}"></span>${k}`;
+      return `<button type="button" class="palette-btn sub-palette-btn" data-add-kind="${k}" draggable="true">${inner}</button>`;
+    })
+    .join('');
+  host.innerHTML = `
+    <div class="palette-group-label" style="color:${spec.accentHex}">${spec.title}</div>
+    <div style="font-size:10px;color:var(--text-muted);margin:-2px 0 6px">${spec.subtitle}</div>
+    <div class="palette-grid">${buttonsHtml}</div>
+  `;
+  host.querySelectorAll<HTMLButtonElement>('.sub-palette-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.addKind as NodeKind | undefined;
+      if (kind) addNodeAt(kind);
+    });
+    btn.addEventListener('dragstart', (ev) => {
+      if (ev.dataTransfer && btn.dataset.addKind) {
+        ev.dataTransfer.setData('application/x-leanui-node-kind', btn.dataset.addKind);
+        ev.dataTransfer.effectAllowed = 'copy';
+      }
+    });
+  });
+}
+
 function enterSubProgram(nodeId: string): void {
   const node = getNodeById(state.nodes, nodeId);
   if (
@@ -1545,6 +1598,16 @@ function enterSubProgram(nodeId: string): void {
       node.kind !== 'drawing_context' &&
       node.kind !== 'draw_group_2d' &&
       node.kind !== 'transform_3d' &&
+      node.kind !== 'model_3d' &&
+      node.kind !== 'material_3d' &&
+      node.kind !== 'audio_dsp' &&
+      node.kind !== 'video_dsp' &&
+      node.kind !== 'ribbon' &&
+      node.kind !== 'ribbon_tab' &&
+      node.kind !== 'ribbon_group' &&
+      node.kind !== 'physics_world' &&
+      node.kind !== 'physics_force' &&
+      node.kind !== 'physics_body' &&
       node.kind !== 'domain_entity' &&
       node.kind !== 'db_mapping' &&
       node.kind !== 'service_contract' &&
@@ -1661,6 +1724,30 @@ function enterSubProgram(nodeId: string): void {
     } else if (node.kind === 'office_section') {
       subGraph = officeSectionToSubGraph(node);
       node.subGraph = subGraph;
+    } else if (node.kind === 'physics_world') {
+      subGraph = physicsWorldToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'physics_force') {
+      subGraph = physicsForceToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'physics_body') {
+      subGraph = physicsBodyToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'model_3d') {
+      subGraph = model3DToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'material_3d') {
+      subGraph = material3DToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'audio_dsp') {
+      subGraph = audioDspToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'video_dsp') {
+      subGraph = videoDspToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'ribbon' || node.kind === 'ribbon_tab' || node.kind === 'ribbon_group') {
+      subGraph = ribbonContainerToSubGraph(node);
+      node.subGraph = subGraph;
     } else {
       subGraph = { title: node.name, nodes: [], edges: [] };
       node.subGraph = subGraph;
@@ -1711,7 +1798,17 @@ function enterSubProgram(nodeId: string): void {
     office_document: 'Office Package Sub-Program',
     office_sheet: 'Excel Sheet Sub-Program',
     office_slide: 'PowerPoint Slide Sub-Program',
-    office_section: 'Word/PDF Section Sub-Program'
+    office_section: 'Word/PDF Section Sub-Program',
+    physics_world: '2D Physics World Sub-Program',
+    physics_force: 'Physics Force Math Sub-Program',
+    physics_body: 'Physics Body Kinematics Sub-Program',
+    model_3d: '3D Atomic Geometry Sub-Program',
+    material_3d: '3D Atomic Shader Sub-Program',
+    audio_dsp: 'Audio DSP Atomic Sub-Program',
+    video_dsp: 'Video Pixel Kernel Sub-Program',
+    ribbon: 'Office Ribbon Sub-Program',
+    ribbon_tab: 'Ribbon Tab Sub-Program',
+    ribbon_group: 'Ribbon Group Sub-Program'
   };
   showToast(`Entered ${scopeLabels[node.kind] || 'Sub-Program'}: ${node.name}`);
 }
@@ -2340,7 +2437,9 @@ function loadPreset(key: PresetKey): void {
     office_ribbon_spreadsheet: 'mod_office_ribbon_spreadsheet',
     enterprise_reporting_studio: 'mod_enterprise_reporting_studio',
     provable_forms_wizard: 'mod_provable_forms_wizard',
-    office_suite_publisher: 'mod_office_suite_publisher'
+    office_suite_publisher: 'mod_office_suite_publisher',
+    physics_engine_studio: 'mod_physics_engine_studio',
+    atomic_primitives_showcase: 'mod_atomic_primitives_showcase'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {
@@ -2741,6 +2840,56 @@ function bootstrap(): void {
   });
 
   document.addEventListener('click', closeMenus);
+
+  // Main Node Palette Live Search & Stratification Tier Filter (All / Atomic / Composite / Views)
+  const paletteSearchInput = document.getElementById('paletteSearchInput') as HTMLInputElement | null;
+  const paletteTierWrap = document.getElementById('paletteTierFilter');
+  let activePaletteTier: 'all' | 'atomic' | 'composite' | 'view' = 'all';
+  const ATOMIC_KINDS = new Set([
+    'state', 'math_const', 'math_op', 'domain_field', 'db_column', 'service_method', 'di_binding', 'mock_stub',
+    'draw_cmd_2d', 'mesh_vertex_3d', 'shader_op_3d', 'doc_inline', 'doc_list_item', 'doc_table_row', 'doc_style',
+    'audio_osc', 'video_pixel_op', 'ribbon_command', 'report_field', 'form_field', 'form_rule', 'office_cell',
+    'office_run', 'ui_atom', 'tpl_prop', 'tpl_resource', 'tpl_part', 'tpl_trigger', 'reroute', 'portal_out', 'portal_in'
+  ]);
+  const VIEW_PALETTE_KINDS = new Set([
+    'container', 'grid', 'split_view', 'scroll', 'card', 'modal', 'drawer', 'accordion', 'conditional', 'tabs',
+    'text', 'stat', 'chart', 'code_block', 'image', 'input', 'slider', 'date_picker', 'color_picker', 'rating',
+    'chip_group', 'textarea', 'select', 'toggle', 'button', 'progress', 'stepper', 'breadcrumb', 'alert', 'list',
+    'table', 'tree_view', 'navbar', 'nav_rail', 'command_bar', 'dock_layout', 'dock_pane', 'tab_view', 'tab_page',
+    'badge', 'avatar', 'divider', 'templated_control', 'canvas_2d', 'viewport_3d', 'rich_document', 'audio_editor',
+    'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom'
+  ]);
+  const applyPaletteFilter = () => {
+    const q = (paletteSearchInput?.value || '').trim().toLowerCase();
+    document.querySelectorAll<HTMLElement>('#panel-palette .palette-group:not(.palette-sub-scope):not(.palette-group-tpl-scope)').forEach((grp) => {
+      let visibleCount = 0;
+      grp.querySelectorAll<HTMLButtonElement>('.palette-btn').forEach((btn) => {
+        const k = btn.dataset.addKind || '';
+        const text = `${btn.textContent || ''} ${k}`.toLowerCase();
+        const matchesQuery = !q || text.includes(q);
+        const matchesTier =
+          activePaletteTier === 'all'
+            ? true
+            : activePaletteTier === 'atomic'
+              ? btn.dataset.tier === 'atomic' || ATOMIC_KINDS.has(k)
+              : activePaletteTier === 'view'
+                ? btn.dataset.tier === 'view' || VIEW_PALETTE_KINDS.has(k)
+                : !ATOMIC_KINDS.has(k) && !VIEW_PALETTE_KINDS.has(k);
+        const show = matchesQuery && matchesTier;
+        btn.hidden = !show;
+        if (show) visibleCount++;
+      });
+      grp.hidden = visibleCount === 0;
+    });
+  };
+  paletteSearchInput?.addEventListener('input', applyPaletteFilter);
+  paletteTierWrap?.querySelectorAll<HTMLButtonElement>('[data-tier-filter]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      activePaletteTier = (chip.dataset.tierFilter as typeof activePaletteTier) || 'all';
+      paletteTierWrap.querySelectorAll('.filter-chip').forEach((c) => c.classList.toggle('active', c === chip));
+      applyPaletteFilter();
+    });
+  });
 
   document.querySelectorAll<HTMLButtonElement>('[data-add-kind]').forEach((btn) => {
     btn.addEventListener('click', () => {

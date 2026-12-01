@@ -2,6 +2,8 @@
 
 Complete technical reference for LeanUI's composable Rich Text Document system: common inline/block AST primitives, **10** visual Rich Text node kinds (5 containers with drill-down `subGraph` + 5 atomic/modular nodes), **5** typed architectural ports, generic `subprogram` integration, the recursive **`composeRichDocumentAst`** & **`collectEffectiveRichDocNodes`** compiler, **5** bidirectional `toSubGraph` converters, verifier rules (`DOC001`–`DOC003`), presets/templates, and 5-target CodeGen.
 
+<!-- diagram: graph-rich-text-atomic-nodes | Annotated Atomic Rich Text Node Graph: DocInline, DocListItem, DocTableRow, DocStyle & DocFragment Sub-Programs -->
+
 ---
 
 ## 1. Common Document AST Primitives (`@leanui/core`)

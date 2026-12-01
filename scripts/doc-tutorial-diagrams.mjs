@@ -4,7 +4,9 @@ import {
   applyLayoutMode,
   applyPreviewViewportPreset,
   cloneGraph,
-  createDefaultNode
+  clonePreset,
+  createDefaultNode,
+  createDefaultSolution
 } from '../packages/core/dist/index.js';
 import { renderDiagramSvg, simulateSampleTimeline } from '../packages/codegen/dist/index.js';
 
@@ -617,6 +619,361 @@ export function generateTutorialStepDiagrams(diagDir) {
       title: 'Step 5 · Inspect State Evolution in 3D Orbit & Export Complete Deck',
       subtitle: 'Watch every AddTask step stack in 3D Orbit, then export HTML / React TSX / Multi-Page PDF',
       verificationSummary: '✓ Step 5/5 · Ready for Production'
+    }
+  });
+
+  // =========================================================================
+  // TUTORIAL 3: Atomic Math Primitives -> 2D Physics Engine (3 Visual Steps)
+  // =========================================================================
+  const physFull = clonePreset('physics_engine_studio');
+  const step1Ids = new Set(['st_angle', 'st_speed', 'mc_grav', 'mc_neg', 'mo_cos', 'mo_sin', 'mo_vx', 'mo_vy_raw', 'mo_vy', 'mo_vel']);
+  const physStep1 = {
+    title: 'AtomicMathKinematics',
+    nodes: physFull.nodes.filter((n) => step1Ids.has(n.id)),
+    edges: physFull.edges.filter((e) => step1Ids.has(e.fromNode) && step1Ids.has(e.toNode))
+  };
+  specs.push({
+    id: 'tut3-step1-math-atoms',
+    graph: physStep1,
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 1 · Tier 0 Atomic Math DAG (MathConst + MathOp Trig & Vec2)',
+      subtitle: 'Pure scalar constants and trig/vector ops chained visually before building any higher-level physics nodes',
+      verificationSummary: '✓ Step 1/3 · 8 Atomic Math Nodes Verified',
+      annotations: [
+        { badge: '1', nodeId: 'mc_grav', title: 'Atomic Constant (620 px/s²)', description: 'MathConst emits a pure typed MathSignal.', color: '#06b6d4' },
+        { badge: '2', nodeId: 'mo_cos', title: 'Trig Operators (cos / sin)', description: 'Convert launchAngleDeg into unit components.', color: '#0ea5e9' },
+        { badge: '3', nodeId: 'mo_vel', title: 'LaunchVec2 (vx, vy)', description: 'Combines scaled X & Y components into a 2D vector signal.', color: '#2563eb' }
+      ]
+    }
+  });
+
+  const step2Ids = new Set([...step1Ids, 'pf_gravity', 'pf_spring', 'pb_orb', 'pb_pendulum', 'pb_bumper']);
+  const physStep2 = {
+    title: 'AtomicPhysicsForcesAndBodies',
+    nodes: physFull.nodes.filter((n) => step2Ids.has(n.id)),
+    edges: physFull.edges.filter((e) => step2Ids.has(e.fromNode) && step2Ids.has(e.toNode))
+  };
+  specs.push({
+    id: 'tut3-step2-physics-forces',
+    graph: physStep2,
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 2 · Tier 1 Composite PhysicsForce & PhysicsBody Layer',
+      subtitle: 'Wire atomic MathSignals into GravityForce (with drill-down sub-program ↗), HookeSpringForce & 3 Rigid Bodies',
+      verificationSummary: '✓ Step 2/3 · PHY001–PHY003 Passed',
+      annotations: [
+        { badge: '1', nodeId: 'pf_gravity', title: 'GravityForce (↗ Sub-Program)', description: 'Double-click to open the Force Field Math Sub-Palette.', color: '#ef4444' },
+        { badge: '2', nodeId: 'pf_spring', title: 'HookeSpringForce', description: 'Spring stiffness k=22 tethered to anchor (390, 44).', color: '#10b981' },
+        { badge: '3', nodeId: 'pb_orb', title: 'ProjectileOrb (m=2, e=0.86)', description: 'Receives LaunchVec2 directly from Tier 0 atomic math!', color: '#f97316' }
+      ]
+    }
+  });
+
+  const sln = createDefaultSolution();
+  specs.push({
+    id: 'tut3-step3-physics-world-studio',
+    graph: physFull,
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 3 · Atomic Math -> 2D Physics Engine Studio (Full Workspace)',
+      subtitle: 'Tier 0 Math Atoms -> Tier 1 Forces & Rigid Bodies -> Tier 2 Interactive PhysicsWorld + Lean 4 Physical Bounds Proof',
+      verificationSummary: '✓ Lean 4 Proved · 8 MathAtoms · 1 PhysicsWorld (0 err)',
+      interactions: [
+        { badge: '1', kind: 'click', title: 'Filter Palette by ⚛ Atomic Tier', description: 'Use the ⚛ Atomic chip or drill into GravityForce ↗ for its Contextual Sub-Palette.', x: 0.09, y: 0.16, relative: true, color: '#06b6d4' },
+        { badge: '2', kind: 'click', title: 'Simulate & Apply Live Impulses', description: 'Play/Pause, Step +1, Toggle Velocity Vectors, or click the PhysicsWorld arena!', x: 0.86, y: 0.34, relative: true, color: '#f97316' },
+        { badge: '3', kind: 'click', title: 'Verify Decidable Lean 4 Physics Bounds', description: 'Automatic proofs verify mass > 0, restitution ≤ 100%, and launchSpeed ≤ 600.', x: 0.45, y: 0.9, relative: true, color: '#10b981' }
+      ]
+    }
+  });
+
+  // =========================================================================
+  // FEATURE-WIDE LIVE ANNOTATED STUDIO & GRAPH SNAPSHOTS (Rule 5 Coverage!)
+  // =========================================================================
+  const atomicLab = clonePreset('atomic_primitives_showcase');
+  specs.push({
+    id: 'graph-atomic-graphics-pipeline',
+    graph: atomicLab,
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Bottom-Up Atomic Primitives Lab (3D Mesh, Shader, Osc, Excel Cell & Lean 4 Rule)',
+      subtitle: 'Tier 0 Atomic Primitives composing directly into 3D WebGL, Media DSP, Office OpenXML, Provable Forms & UI Atoms',
+      verificationSummary: '✓ 9 Cross-Domain Atomic Primitives Verified (0 err)',
+      annotations: [
+        { badge: '1', nodeId: 'mv_1', title: 'MeshVertex3D + ShaderOp3D', description: 'Lowest-level 3D vertices & Fresnel shader feeding Model3D.', color: '#0ea5e9' },
+        { badge: '2', nodeId: 'oc_1', title: 'OfficeCell (=SUM) + OfficeRun', description: 'Atomic Excel formula cell & styled Word/PPTX text run.', color: '#22c55e' },
+        { badge: '3', nodeId: 'fr_1', title: 'FormRule (Lean 4 Theorem)', description: 'Reusable range predicate verified by decide.', color: '#f43f5e' }
+      ]
+    }
+  });
+
+  const hybridGfx = clonePreset('hybrid_2d_3d_cad_hud');
+  specs.push({
+    id: 'studio-graphics-2d-3d',
+    graph: hybridGfx,
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: '2D Canvas, Node-Graph DrawingContext & 3D WebGL CAD Studio',
+      subtitle: 'Unified ViewModel driving DrawCmd 2D sub-programs alongside hierarchical Transform3D & WebGL Viewport3D',
+      verificationSummary: '✓ GFX001–GFX003 Passed (0 err)',
+      interactions: [
+        { badge: '1', kind: 'click', title: 'Double-Click DrawingContext / Transform3D (↗)', description: 'Opens the contextual 2D/3D Sub-Palette with DrawCmd2D, MeshVertex3D & ShaderOp3D.', x: 0.42, y: 0.36, relative: true, color: '#ec4899' },
+        { badge: '2', kind: 'drag', title: 'Orbit 3D Viewport & Draw on 2D Canvas', description: 'Hardware-accelerated WebGL shading paired with reactive 2D HUD telemetry.', x: 0.84, y: 0.34, toX: 0.92, toY: 0.44, relative: true, color: '#06b6d4' }
+      ]
+    }
+  });
+
+  const cleanArch = clonePreset('clean_arch_orm');
+  specs.push({
+    id: 'studio-di-ioc-clean-arch',
+    graph: cleanArch,
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Clean Architecture Studio — Domain Entities, SQL/ORM, IoC Container & Mocks',
+      subtitle: 'Verified dependency lifetimes (DI001–DI004), live SQL DDL generation & 1-click Mock Service toggling',
+      verificationSummary: '✓ DI001–DI004 & ORM Checks Passed (0 err)',
+      interactions: [
+        { badge: '1', kind: 'click', title: 'Drill Into DomainEntity / DiContainer (↗)', description: 'Author atomic DomainField, DbColumn, ServiceMethod & DiBinding nodes.', x: 0.44, y: 0.38, relative: true, color: '#0ea5e9' },
+        { badge: '2', kind: 'click', title: 'Toggle Live Mock Overrides & Spy Counters', description: 'Switch between Production & Test IoC environments with instant preview feedback.', x: 0.86, y: 0.3, relative: true, color: '#f59e0b' }
+      ]
+    }
+  });
+
+  specs.push({
+    id: 'graph-di-atomic-subprograms',
+    graph: clonePreset('di_modular_subprograms'),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Atomic DI/Domain Nodes & Reusable DI Module Sub-Programs',
+      subtitle: 'AuthDiModule, BillingDiModule & generic AnalyticsSubProgram wired cleanly into a verified IoC Composition Root',
+      verificationSummary: '✓ 0 Circular / 0 Captive Lifetime Errors'
+    }
+  });
+
+  specs.push({
+    id: 'studio-rich-text-editor',
+    graph: clonePreset('rich_doc_editor'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Rich Text Document Studio — WYSIWYG Editor, Outline TOC & 5-Format Export',
+      subtitle: 'Composable DocSection, DocParagraph, DocTable & DocCallout primitives bound to live ViewModel state',
+      verificationSummary: '✓ DOC001–DOC003 Passed (0 err)',
+      interactions: [
+        { badge: '1', kind: 'click', title: 'Convert Inline Text ⇄ Visual Nodes', description: 'Click ⇄ To Nodes in Inspector to materialize DocInline, DocListItem & DocTableRow atoms.', x: 0.12, y: 0.72, relative: true, color: '#a855f7' },
+        { badge: '2', kind: 'click', title: 'Export HTML / Markdown / Word / PDF / JSON', description: '1-click live document publishing right from the WYSIWYG toolbar.', x: 0.86, y: 0.24, relative: true, color: '#0ea5e9' }
+      ]
+    }
+  });
+
+  specs.push({
+    id: 'graph-rich-text-atomic-nodes',
+    graph: clonePreset('rich_doc_node_graph'),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Atomic Rich Text Node Graph (DocInline, DocListItem, DocTableRow & DocStyle)',
+      subtitle: 'Every editorial span, checklist item, table row & typography token defined as typed graph nodes',
+      verificationSummary: '✓ DOC001–DOC003 Passed (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'studio-media-audio-dsp',
+    graph: clonePreset('audio_dsp_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Audio DAW & Multi-Stage PCM DSP Studio (Biquad, Delay, Compressor, FFT & WAV)',
+      subtitle: 'Sample-accurate PCM synthesis, atomic AudioOsc primitives, real-time FFT spectrum & RIFF/WAV export',
+      verificationSummary: '✓ MED001–MED003 Passed (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'studio-media-video-dsp',
+    graph: clonePreset('video_frame_dsp_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Frame-by-Frame RGBA Video Editor & Pixel Kernel DSP Studio',
+      subtitle: 'SMPTE frame scrubbing, Sobel edge detection, Chroma Key, LUT color grading, pixel paint & PNG/WebM export',
+      verificationSummary: '✓ MED001–MED003 Passed (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'studio-office-ribbon-word',
+    graph: clonePreset('office_ribbon_word'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Office Word-Compatible Ribbon Studio (File Backstage, QAT, KeyTips & Styles Gallery)',
+      subtitle: 'Composable RibbonTab, RibbonGroup, RibbonButton, RibbonGallery & atomic RibbonCommand nodes',
+      verificationSummary: '✓ RIB001–RIB003 Passed (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'graph-office-ribbon-excel',
+    graph: clonePreset('office_ribbon_spreadsheet'),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Office Excel Ribbon Graph — AutoSum Split Command, Contextual Chart Tab & ViewModel',
+      subtitle: 'Reactive contextual tab visibility driven by ViewModel state & ControlTemplate chrome',
+      verificationSummary: '✓ RIB001–RIB003 Passed (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'studio-enterprise-reporting',
+    graph: clonePreset('enterprise_reporting_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Enterprise Banded Reporting Studio — Grouping, Aggregates, SVG Charts & PDF/Office Export',
+      subtitle: 'Live Collection-driven ReportBands, SalesDetailBand Sub-Program (↗), inline vector charts & 6 export formats',
+      verificationSummary: '✓ RPT001–RPT003 Passed (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'studio-provable-forms',
+    graph: clonePreset('provable_forms_wizard'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Provable Multi-Step Forms Wizard — Conditional Visibility, Computed Pricing & Lean 4 Bounds',
+      subtitle: '3-step wizard with reusable ComplianceSignoffSubForm, atomic FormRule theorems & PDF/Word archival export',
+      verificationSummary: '✓ FRM001–FRM003 Passed (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'studio-office-suite-publisher',
+    graph: clonePreset('office_suite_publisher'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Full Office OpenXML Suite Publisher — Genuine .docx, .xlsx (Live Formulas), .pptx & Vector PDF',
+      subtitle: 'Zero-dependency ECMA-376 PKZIP binary writers with interactive OpenXML Package Tree Inspector',
+      verificationSummary: '✓ OFF001–OFF003 Passed (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'studio-scratchpad-testing',
+    graph: clonePreset('tasks'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'scratchpad',
+      activeLeftPanel: 'explorer',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Scratchpad Live Testing Mode — Multi-View Cards, Fixtures, Scenarios & Assertion Matrix',
+      subtitle: 'Wire Test Data Fixtures, Boundary Generators & Assertions directly into live View cards for automated sweeps',
+      verificationSummary: '✓ All Scratchpad Assertions Passing'
+    }
+  });
+
+  specs.push({
+    id: 'studio-wysiwyg-dnd',
+    graph: clonePreset('counter'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Universal WYSIWYG Drag & Drop — Palette, Wires, Inspector & Live Preview',
+      subtitle: 'Drag nodes onto wires to split/auto-connect, drag State onto Preview widgets to bind, or drag Inspector props',
+      verificationSummary: '✓ All DnD Targets Type-Checked',
+      interactions: [
+        { badge: '1', kind: 'drag', title: 'Drag Palette Node onto Existing Wire', description: 'Automatically splices and auto-connects compatible input & output ports.', x: 0.09, y: 0.25, toX: 0.42, toY: 0.36, relative: true, color: '#7c3aed' },
+        { badge: '2', kind: 'drag', title: 'Drag State Node onto Live Preview Control', description: 'Binds State directly to Text, Input, Progress, or Stat widgets in one gesture.', x: 0.35, y: 0.28, toX: 0.85, toY: 0.28, relative: true, color: '#0ea5e9' }
+      ]
+    }
+  });
+
+  specs.push({
+    id: 'studio-codegen-mcp',
+    graph: clonePreset('counter'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'explorer',
+      activeRightPanel: 'lean',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: '5-Target CodeGen (Lean 4, React TSX, HTML, Uno 7 C#, FerroUI Rust) & 54-Tool MCP Server',
+      subtitle: 'Single verified SpecGraph emitting clean multi-language production code, ZIP projects & MCP JSON-RPC tooling',
+      verificationSummary: '✓ 5 CodeGen Targets + 54 MCP Tools Ready'
+    }
+  });
+
+  specs.push({
+    id: 'studio-10k-scale',
+    graph: clonePreset('workspace_ide'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'appflow',
+      activeLeftPanel: 'explorer',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: '10,000+ Module Hyper-Scale Flow Architecture — SpatialGridIndex & Folder Sub-Clusters',
+      subtitle: '4-tier semantic zoom, O(1) SolutionGraphIndex lookup, virtualized Solution Explorer & live Heatmaps',
+      verificationSummary: '✓ 10,000 Modules · 60 FPS Frustum Culling'
     }
   });
 

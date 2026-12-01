@@ -3,7 +3,7 @@
 **LeanUI** is a visual IDE and formal verification framework for building reliable, accessible applications. Design your app's data, domain, state, logic, UI, 2D/3D graphics, rich documents, media DSP pipelines, Office Ribbons, banded reports, provable forms, and full Office OpenXML/PDF packages visually — **prove invariants mathematically with Lean 4**, inspect in **3D CAD Explode & 3D Orbit**, test at **10,000+ view scale**, and export clean **HTML**, **React TSX**, **Uno 7 (C#)**, **FerroUI (Rust)**, and **Lean 4** code.
 
 > [!TIP]
-> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all 36 guides, 107 node kinds, and verifier rules instantaneously.
+> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all 49 guides & chapters, 144 node kinds, and verifier rules instantaneously.
 
 ---
 
@@ -16,8 +16,8 @@ Think of LeanUI as one connected workspace where every view looks at the same si
   ┌──────────────────┐         ┌──────────────────┐         ┌────────────────────────┐
   │ Data Sources     │────────▶│ Computed & FSM   │────────▶│ Style & Resource i18n  │
   │ Domain, ORM & DI │         │ Actions & Rules  │         │ Control Templates      │
-  │ State & Lists    │◀────────│ Lean 4 Theorems  │         │ 107 Typed Node Kinds   │
-  └──────────────────┘         └──────────────────┘         │ Reports, Forms, Office │
+  │ State & Lists    │◀────────│ Lean 4 Theorems  │         │ 144 Typed Node Kinds   │
+  └──────────────────┘         └──────────────────┘         │ Atomic->Composite->UI  │
            │                            │                   └────────────────────────┘
            └────────────────────────────┼──────────────────────────────┘
                                         ▼
@@ -39,12 +39,14 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 ---
 
-## Granular Curriculum Map (7 Tracks · 36 Guides)
+## Granular Curriculum Map (8 Tracks · 49 Pages · 100% Visual Annotated Coverage)
 
-### 1. 🚀 Getting Started
-- **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, explore the workspace with annotated full-app snapshots, and try all 35 verified presets.
+### 1. 🚀 Getting Started & Mandatory Rules
+- **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, explore the workspace with annotated full-app snapshots, and try all 37 verified presets.
 - **[Tutorial 1 · Server Load Monitor (First Verified App)](./guide-build-first-app.md)** — 11 progressive snapshots from blank canvas to Lean 4 proved, debugged, 3D-exploded, and exported app.
 - **[Tutorial 2 · Styled Task Tracker](./guide-build-task-app.md)** — 7 progressive snapshots covering `Collection`, `ListView`/Table, WCAG AAA `StyleToken`, Live Testing, and `3D Orbit` time-travel.
+- **[Tutorial 3 · Atomic Math Primitives → 2D Physics Engine](./guide-math-and-physics-engine.md)** — Progressive step-by-step visual guide building a real-time verified 2D Physics Engine from Tier 0 atomic math ops (`math_const`, `math_op`) up through forces, rigid bodies & `physics_world`.
+- **[Contributing & Mandatory Architectural Rules](./contributing-mandatory-rules.md)** — The 7 mandatory rules governing atomic-first stratification, main + contextual sub-palettes, 5-target CodeGen parity, category-split node chapters, and live visual snapshots on every doc page.
 
 ### 2. 🖥️ Studio IDE & Debugging
 - **[All 12 Studio Panels & Interactions](./guide-studio-panels.md)** — Live annotated snapshot + click, drag, and shortcut playbook for every dockable panel and export dialog.
@@ -80,10 +82,16 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 - **[10,000+ Module Scalability & Scratchpad Architecture](./13-large-scale-architecture-and-scratchpad.md)** — Deep reference for `SolutionGraphIndex`, `SpatialGridIndex`, 10k verification deduplication, and Scratchpad internals.
 - **[Architecture & Large-Scale Team Guidelines](./09-architecture-and-agent-guidelines.md)** — Canonical multi-project Solution layering, ViewModel/View hygiene, Lean 4 proof practices, and team/agent workflows.
 
-### 7. 📚 Technical Reference
+### 7. ⚛ Category-Split Node Catalog (All 144 Kinds · 11 Chapters)
+- **[Ch 1 · ViewModel, State, Logic & Organization](./nodes/01-viewmodel-state-logic.md)** (18 kinds) · **[Ch 2 · Lean 4 Proof Language](./nodes/02-lean4-formal-proofs.md)** (4 kinds) · **[Ch 3 · Data, Domain, ORM & DI](./nodes/03-data-domain-orm-di.md)** (14 kinds)
+- **[Ch 4 · UI Atoms, Layout & Controls](./nodes/04-ui-layout-navigation-controls.md)** (43 kinds) · **[Ch 5 · Design, Styles & Templates](./nodes/05-design-templates-resources.md)** (9 kinds) · **[Ch 6 · Atomic Math & Physics](./nodes/06-math-and-physics-engine.md)** (5 kinds)
+- **[Ch 7 · 2D Canvas & 3D WebGL](./nodes/07-graphics-2d-3d-primitives.md)** (13 kinds) · **[Ch 8 · Rich Text Documents](./nodes/08-rich-text-documents.md)** (10 kinds) · **[Ch 9 · Audio & Video Media DSP](./nodes/09-media-audio-video-dsp.md)** (8 kinds)
+- **[Ch 10 · Office Ribbon Controls](./nodes/10-office-ribbon-controls.md)** (6 kinds) · **[Ch 11 · Reporting, Forms & Office](./nodes/11-reporting-forms-office-openxml.md)** (14 kinds)
+
+### 8. 📚 Technical Reference
 | Reference | What You Can Look Up |
 | :--- | :--- |
-| **[Node Catalog Reference (All 107 Node Kinds)](./02-graph-editor-and-nodes.md)** | Port-by-port reference for every node kind, Visual Logic Editor (`ƒ`), smart wiring, and 5 auto-layouts. |
+| **[Node Catalog Hub (All 144 Node Kinds)](./02-graph-editor-and-nodes.md)** | Complete 11-chapter directory, port-by-port summary, Visual Logic Editor (`ƒ`), Contextual Sub-Palettes & 5 auto-layouts. |
 | **[Reporting, Forms & Office OpenXML Reference](./19-reporting-forms-office-reference.md)** | 11 Reporting/Form/Office node kinds, 6 typed ports, zero-dep `.pdf`/`.docx`/`.xlsx`/`.pptx` writers, 8 `toSubGraph` converters, `RPT001`–`OFF003` & 5-target CodeGen. |
 | **[Office Ribbon Control Reference](./18-office-ribbon-control-reference.md)** | 5 Office Ribbon nodes, `RibbonTab`/`RibbonGroup`/`RibbonItem` ports, Backstage, QAT, Contextual Tabs, Galleries, `RIB001`–`RIB003` & 5-target CodeGen. |
 | **[Audio & Video Media DSP Reference](./17-media-audio-video-dsp-reference.md)** | 6 Media nodes, `AudioSignal`/`VideoStream`/`MediaTimeline` ports, PCM & RGBA DSP kernels, RIFF/WAV codec, `MED001`–`MED003` & 5-target CodeGen. |

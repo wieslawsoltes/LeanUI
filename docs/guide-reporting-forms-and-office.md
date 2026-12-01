@@ -1,6 +1,12 @@
 # Reporting, Provable Forms & Full Office OpenXML Guide
 
-LeanUI unites **data-driven banded reporting**, **provable multi-step wizard forms**, and **genuine binary Office OpenXML (`.docx`, `.xlsx`, `.pptx`) + Vector PDF 1.4 publishing** into a single node-graph architecture. Every band, field, chart, wizard step, spreadsheet sheet, slide, and document section can be modeled visually as atomic graph nodes, encapsulated inside reusable drill-down **Sub-Programs (`↗`)**, verified statically and with **Lean 4 theorems**, rendered interactively in **Live Preview**, and exported to **all 5 CodeGen targets** (Lean 4, React TSX, Standalone HTML, Uno 7 C#, and FerroUI Rust).
+LeanUI unites **data-driven banded reporting**, **provable multi-step wizard forms**, and **genuine binary Office OpenXML (`.docx`, `.xlsx`, `.pptx`) + Vector PDF 1.4 publishing** into a single bottom-up node-graph architecture (from atomic `office_cell`, `office_run`, and `form_rule` nodes up through bands, wizard steps, sheets, slides, and complete document workbenches). Every part can be modeled visually as atomic graph nodes, encapsulated inside reusable drill-down **Sub-Programs (`↗`)**, verified statically and with **Lean 4 theorems**, rendered interactively in **Live Preview**, and exported to **all 5 CodeGen targets** (Lean 4, React TSX, Standalone HTML, Uno 7 C#, and FerroUI Rust).
+
+<!-- diagram: studio-enterprise-reporting | Live Studio Snapshot 1 · Enterprise Banded Reporting Studio with Inline SVG Charts, Regional Groups & 6 Export Formats -->
+
+<!-- diagram: studio-provable-forms | Live Studio Snapshot 2 · Provable Multi-Step Forms Wizard with Conditional Visibility, Computed Totals & Lean 4 Bounds -->
+
+<!-- diagram: studio-office-suite-publisher | Live Studio Snapshot 3 · Full Office OpenXML Publisher (.docx / .xlsx / .pptx / PDF) & Live Package Tree Inspector -->
 
 > [!TIP]
 > **Try all three showcase apps immediately in Studio**: open the **Preset** dropdown in the top toolbar and pick:

@@ -207,10 +207,10 @@ test('All 8 bidirectional "⇄ To Nodes" sub-program converters produce non-empt
 });
 
 test('Reporting, Forms & Office Solution, Project & Item Templates instantiate cleanly', () => {
-  assert.equal(Object.keys(PRESETS).length, 35);
-  assert.equal(SOLUTION_TEMPLATES.length, 21);
-  assert.equal(PROJECT_TEMPLATES.length, 12);
-  assert.equal(MODULE_TEMPLATES.length, 40);
+  assert.equal(Object.keys(PRESETS).length, 37);
+  assert.equal(SOLUTION_TEMPLATES.length, 22);
+  assert.equal(PROJECT_TEMPLATES.length, 13);
+  assert.equal(MODULE_TEMPLATES.length, 42);
 
   const starter = createSolutionFromTemplate('reporting_forms_starter', 'AcmeReportingStarter');
   assert.equal(starter.projects.length, 2);

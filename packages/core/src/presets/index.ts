@@ -35,6 +35,8 @@ import { OFFICE_RIBBON_SPREADSHEET_PRESET } from './office-ribbon-spreadsheet.js
 import { ENTERPRISE_REPORTING_STUDIO_PRESET } from './enterprise-reporting-studio.js';
 import { PROVABLE_FORMS_WIZARD_PRESET } from './provable-forms-wizard.js';
 import { OFFICE_SUITE_PUBLISHER_PRESET } from './office-suite-publisher.js';
+import { PHYSICS_ENGINE_STUDIO_PRESET } from './physics-engine-studio.js';
+import { ATOMIC_PRIMITIVES_SHOWCASE_PRESET } from './atomic-primitives-showcase.js';
 
 export {
   COUNTER_PRESET,
@@ -71,7 +73,9 @@ export {
   OFFICE_RIBBON_SPREADSHEET_PRESET,
   ENTERPRISE_REPORTING_STUDIO_PRESET,
   PROVABLE_FORMS_WIZARD_PRESET,
-  OFFICE_SUITE_PUBLISHER_PRESET
+  OFFICE_SUITE_PUBLISHER_PRESET,
+  PHYSICS_ENGINE_STUDIO_PRESET,
+  ATOMIC_PRIMITIVES_SHOWCASE_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -109,7 +113,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   office_ribbon_spreadsheet: OFFICE_RIBBON_SPREADSHEET_PRESET,
   enterprise_reporting_studio: ENTERPRISE_REPORTING_STUDIO_PRESET,
   provable_forms_wizard: PROVABLE_FORMS_WIZARD_PRESET,
-  office_suite_publisher: OFFICE_SUITE_PUBLISHER_PRESET
+  office_suite_publisher: OFFICE_SUITE_PUBLISHER_PRESET,
+  physics_engine_studio: PHYSICS_ENGINE_STUDIO_PRESET,
+  atomic_primitives_showcase: ATOMIC_PRIMITIVES_SHOWCASE_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -147,7 +153,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   OFFICE_RIBBON_SPREADSHEET_PRESET,
   ENTERPRISE_REPORTING_STUDIO_PRESET,
   PROVABLE_FORMS_WIZARD_PRESET,
-  OFFICE_SUITE_PUBLISHER_PRESET
+  OFFICE_SUITE_PUBLISHER_PRESET,
+  PHYSICS_ENGINE_STUDIO_PRESET,
+  ATOMIC_PRIMITIVES_SHOWCASE_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

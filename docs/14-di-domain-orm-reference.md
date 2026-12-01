@@ -2,6 +2,8 @@
 
 Complete technical reference for LeanUI's `'domain'` node category (**12 node kinds**: 6 parent containers with drill-down `subGraph` + 6 atomic/modular nodes), **8** typed architectural ports, the recursive **`compileEffectiveDomainGraph`** compiler, **6** bidirectional `toSubGraph` converters, **9** static/formal verification rules, runtime evaluation semantics, and built-in presets & templates.
 
+<!-- diagram: graph-di-atomic-subprograms | Annotated DI/Domain Graph: Atomic Fields, Bindings, Service Methods & Reusable DI Module Sub-Programs -->
+
 ---
 
 ## 1. Typed Architectural Ports (8 Ports)

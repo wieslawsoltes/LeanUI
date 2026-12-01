@@ -2,6 +2,10 @@
 
 LeanUI is engineered from the ground up to design, formally verify, inspect, and prototype **hyper-scale enterprise applications with 10,000+ Views, ViewModels, Components, Templates, and Workflows** — while pairing that macro scale with **`✎ Scratchpad`**, a freeform multi-view live preview canvas where you can drop **any number of live view instances** and **wire live test data** (Fixtures, Scenario Matrices, Boundary Sweep Generators, and Cross-View Preview Bindings) with real-time Lean 4 invariant feedback.
 
+<!-- diagram: studio-10k-scale | Hyper-Scale 10,000+ Module Flow Architecture with SpatialGridIndex, Folder Clusters & 4-Tier Semantic Zoom -->
+
+<!-- diagram: studio-scratchpad-testing | Interactive Scratchpad Multi-View Canvas with Live Fixtures, Generators & Automated Assertions -->
+
 ---
 
 ## 1. Architectural Foundations for 10,000+ Views & ViewModels

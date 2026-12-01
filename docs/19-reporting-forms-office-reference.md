@@ -1,6 +1,8 @@
 # Reporting, Provable Forms & Office OpenXML Reference
 
-Complete technical specification for all **11 composable Reporting, Provable Forms, and Full Office OpenXML node kinds**, **6 typed ports**, **zero-dependency binary document writers** (`.pdf`, `.docx`, `.xlsx`, `.pptx`), **8 bidirectional `toSubGraph` converters**, **9 static verifier rules (`RPT001`–`RPT003`, `FRM001`–`FRM003`, `OFF001`–`OFF003`)**, and **5-target CodeGen emitters**.
+Complete technical specification for all **14 composable Reporting, Provable Forms, and Full Office OpenXML node kinds** (including atomic `office_cell`, `office_run`, and `form_rule`), **7 typed ports**, **zero-dependency binary document writers** (`.pdf`, `.docx`, `.xlsx`, `.pptx`), **8 bidirectional `toSubGraph` converters**, **12 static verifier rules (`RPT001`–`RPT003`, `FRM001`–`FRM003`, `OFF001`–`OFF003`, `ATM001`–`ATM003`)**, and **5-target CodeGen emitters**.
+
+<!-- diagram: studio-office-suite-publisher | Live Studio Snapshot: Full Office OpenXML Publisher (.docx / .xlsx / .pptx / PDF) & Live Package Tree -->
 
 ---
 

@@ -493,7 +493,10 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'inline', label: 'run : DocInline', portType: 'DocInline', color: '#a855f7' },
           { id: 'band', label: 'band : ReportBand', portType: 'ReportBand', color: '#f59e0b' },
           { id: 'form', label: 'form : FormSection', portType: 'FormSection', color: '#10b981' },
-          { id: 'office', label: 'office : OfficePart', portType: 'OfficePart', color: '#2563eb' }
+          { id: 'office', label: 'office : OfficePart', portType: 'OfficePart', color: '#2563eb' },
+          { id: 'math', label: 'math : MathSignal', portType: 'MathSignal', color: '#06b6d4' },
+          { id: 'force', label: 'force : PhysicsForce', portType: 'PhysicsForce', color: '#ef4444' },
+          { id: 'body', label: 'body : PhysicsBody', portType: 'PhysicsBody', color: '#f97316' }
         ]
       };
     case 'module_ref':
@@ -1265,10 +1268,11 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'data',
             label: 'bind : Any',
             portType: 'AnyValue',
-            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'MathSignal'],
             color: '#38bdf8'
           },
-          { id: 'material', label: 'mat : Material3D', portType: 'Material3D', accepts: ['Material3D'], color: '#a855f7' },
+          { id: 'geometry', label: 'geo : Geometry3D', portType: 'Geometry3D', accepts: ['Geometry3D'], color: '#0ea5e9' },
+          { id: 'material', label: 'mat : Material3D', portType: 'Material3D', accepts: ['Material3D', 'Shader3D'], color: '#a855f7' },
           STYLE_IN
         ],
         outputs: [{ id: 'scene', label: `${node.primitive} : Scene3D`, portType: 'Scene3D', color: '#06b6d4' }]
@@ -1280,9 +1284,10 @@ export function getNodePorts(node: GraphNode): NodePorts {
             id: 'data',
             label: 'bind : Any',
             portType: 'AnyValue',
-            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'MathSignal'],
             color: '#38bdf8'
-          }
+          },
+          { id: 'shader', label: 'shader : Shader3D', portType: 'Shader3D', accepts: ['Shader3D'], color: '#c084fc' }
         ],
         outputs: [{ id: 'material', label: `${node.pattern || 'solid'} : Material3D`, portType: 'Material3D', color: '#a855f7' }]
       };
@@ -1774,7 +1779,8 @@ export function getNodePorts(node: GraphNode): NodePorts {
     case 'form_field':
       return {
         inputs: [
-          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' }
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List', 'MathSignal'], color: '#38bdf8' },
+          { id: 'rules', label: 'rules : FormRule', portType: 'FormRule', accepts: ['FormRule'], color: '#f43f5e' }
         ],
         outputs: [
           { id: 'field', label: `${node.fieldType} : FormField`, portType: 'FormField', color: '#34d399' },
@@ -1802,6 +1808,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
       return {
         inputs: [
           { id: 'rows', label: 'rows : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' },
+          { id: 'cells', label: 'cells : OfficePart', portType: 'OfficePart', accepts: ['OfficePart'], color: '#22c55e' },
           { id: 'rowNodes', label: 'rowNodes : DocTablePart', portType: 'DocTablePart', accepts: ['DocTablePart'], color: '#38bdf8' },
           { id: 'parts', label: 'parts : ReportPart', portType: 'ReportPart', accepts: ['ReportPart'], color: '#fbbf24' }
         ],
@@ -1813,8 +1820,8 @@ export function getNodePorts(node: GraphNode): NodePorts {
     case 'office_slide':
       return {
         inputs: [
-          { id: 'blocks', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'ReportPart', 'DrawCmd', 'Scene3D'], color: '#0ea5e9' },
-          { id: 'parts', label: 'parts : ReportPart', portType: 'ReportPart', accepts: ['ReportPart', 'DocBlock'], color: '#fbbf24' },
+          { id: 'blocks', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'OfficePart', 'ReportPart', 'DrawCmd', 'Scene3D'], color: '#0ea5e9' },
+          { id: 'parts', label: 'parts : ReportPart', portType: 'ReportPart', accepts: ['ReportPart', 'DocBlock', 'OfficePart'], color: '#fbbf24' },
           { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' }
         ],
         outputs: [
@@ -1831,6 +1838,153 @@ export function getNodePorts(node: GraphNode): NodePorts {
         outputs: [
           { id: 'part', label: `H${node.headingLevel || 1} : OfficePart`, portType: 'OfficePart', color: '#2563eb' },
           { id: 'block', label: 'sec : DocBlock', portType: 'DocBlock', color: '#0ea5e9' }
+        ]
+      };
+
+    /* Atomic Math Primitives -> Higher-Level Physics Engine & Cross-Domain Atoms */
+    case 'math_const':
+      return {
+        inputs: [],
+        outputs: [
+          { id: 'val', label: `${node.constKind} : MathSignal`, portType: 'MathSignal', color: '#06b6d4' }
+        ]
+      };
+    case 'math_op':
+      return {
+        inputs: [
+          { id: 'a', label: 'a : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' },
+          { id: 'b', label: 'b : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' },
+          { id: 'c', label: 'c : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.op} : MathSignal`, portType: 'MathSignal', color: '#06b6d4' }
+        ]
+      };
+    case 'physics_force':
+      return {
+        inputs: [
+          { id: 'mag', label: 'mag : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' },
+          { id: 'dir', label: 'dir : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'force', label: `${node.forceKind} : PhysicsForce`, portType: 'PhysicsForce', color: '#ef4444' }
+        ]
+      };
+    case 'physics_body':
+      return {
+        inputs: [
+          { id: 'forces', label: 'forces : Force', portType: 'PhysicsForce', accepts: ['PhysicsForce'], color: '#ef4444' },
+          { id: 'math', label: 'kinematics : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'body', label: `${node.bodyShape} : PhysicsBody`, portType: 'PhysicsBody', color: '#f97316' },
+          { id: 'draw', label: 'shape : DrawShape', portType: 'DrawShape', color: '#f472b6' }
+        ]
+      };
+    case 'physics_world':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'bodies', label: 'bodies : PhysicsBody', portType: 'PhysicsBody', accepts: ['PhysicsBody'], color: '#f97316' },
+          { id: 'forces', label: 'forces : PhysicsForce', portType: 'PhysicsForce', accepts: ['PhysicsForce'], color: '#ef4444' },
+          { id: 'dt', label: 'dt : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [
+          { id: 'onStep', label: 'onStep', portType: 'Event', color: '#10b981' },
+          { id: 'onCollide', label: 'onCollide', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+    case 'mesh_vertex_3d':
+      return {
+        inputs: [
+          { id: 'math', label: 'pos : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'geo', label: `${node.primKind} : Geometry3D`, portType: 'Geometry3D', color: '#0ea5e9' }
+        ]
+      };
+    case 'shader_op_3d':
+      return {
+        inputs: [
+          { id: 'a', label: 'in : Shader3D', portType: 'Shader3D', accepts: ['Shader3D', 'MathSignal'], color: '#c084fc' },
+          { id: 'math', label: 'param : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'shader', label: `${node.shaderOp} : Shader3D`, portType: 'Shader3D', color: '#c084fc' }
+        ]
+      };
+    case 'audio_osc':
+      return {
+        inputs: [
+          { id: 'freq', label: 'freq : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' },
+          { id: 'gain', label: 'gain : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.oscKind} : AudioSignal`, portType: 'AudioSignal', color: '#10b981' }
+        ]
+      };
+    case 'video_pixel_op':
+      return {
+        inputs: [
+          { id: 'in', label: 'in : VideoStream', portType: 'VideoStream', accepts: ['VideoStream'], color: '#6366f1' },
+          { id: 'math', label: 'param : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'AnyValue'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.pixelOp} : VideoStream`, portType: 'VideoStream', color: '#818cf8' }
+        ]
+      };
+    case 'ribbon_command':
+      return {
+        inputs: [
+          { id: 'enabled', label: 'enabled : Bool', portType: 'Bool', accepts: ['Bool'], color: '#10b981' }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.role} : RibbonItem`, portType: 'RibbonItem', color: '#38bdf8' },
+          { id: 'onClick', label: 'onClick', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+    case 'office_cell':
+      return {
+        inputs: [
+          { id: 'val', label: 'val : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'MathSignal'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'cell', label: `${node.cellRef || 'A1'} : OfficePart`, portType: 'OfficePart', color: '#22c55e' }
+        ]
+      };
+    case 'office_run':
+      return {
+        inputs: [
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'MathSignal'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'run', label: 'run : OfficePart', portType: 'OfficePart', color: '#60a5fa' },
+          { id: 'inline', label: 'inline : DocInline', portType: 'DocInline', color: '#a855f7' }
+        ]
+      };
+    case 'form_rule':
+      return {
+        inputs: [
+          { id: 'val', label: 'check : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'MathSignal'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'rule', label: `${node.ruleKind} : FormRule`, portType: 'FormRule', color: '#f43f5e' },
+          { id: 'valid', label: 'valid : Bool', portType: 'Bool', color: '#10b981' }
+        ]
+      };
+    case 'ui_atom':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'text', label: 'text', portType: 'Display', accepts: ['Nat', 'Int', 'String', 'Bool', 'Display', 'MathSignal', 'Resource', 'TemplateBinding'], color: '#38bdf8' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [
+          { id: 'children', label: 'children : VNode', portType: 'VNode', color: '#06b6d4' },
+          { id: 'onClick', label: 'onClick', portType: 'Event', color: '#f59e0b' }
         ]
       };
   }
@@ -1854,6 +2008,9 @@ export function isPortCompatible(
 ): boolean {
   if (!outPort || !inPort || !inPort.accepts) return false;
   if (outPort.portType === 'AnyValue') return true;
+  if (outPort.portType === 'MathSignal') {
+    return inPort.accepts.some((t) => t === 'MathSignal' || t === 'Nat' || t === 'Int' || t === 'Display' || t === 'AnyValue');
+  }
   if (outPort.portType === 'TemplateBinding') {
     return inPort.accepts.some((t) =>
       t === 'TemplateBinding' ||

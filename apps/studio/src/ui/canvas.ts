@@ -392,6 +392,34 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `PPTX [${node.slideLayout}] "${node.title}"`;
     case 'office_section':
       return `DOCX H${node.headingLevel || 1} "${node.heading}"`;
+    case 'math_const':
+      return `⚛ ${node.constKind} = ${node.valueX}${node.unit ? ` ${node.unit}` : ''}`;
+    case 'math_op':
+      return `⚛ ${node.op}(${node.aExpr || 'a'}, ${node.bExpr || 'b'})`;
+    case 'physics_force':
+      return `${node.forceKind} F=(${node.fxExpr}, ${node.fyExpr})`;
+    case 'physics_body':
+      return `${node.isStatic ? 'Static' : `m=${node.mass}`} ${node.bodyShape} e=${node.restitution}`;
+    case 'physics_world':
+      return `⚛ <physics> ${node.widthPx}×${node.heightPx} g=${node.gravityY}`;
+    case 'mesh_vertex_3d':
+      return `⚛ ${node.primKind} (${node.xExpr}, ${node.yExpr}, ${node.zExpr})`;
+    case 'shader_op_3d':
+      return `⚛ ${node.shaderOp} scale=${node.scaleExpr}`;
+    case 'audio_osc':
+      return `⚛ ${node.oscKind} ${node.freqExpr} Hz`;
+    case 'video_pixel_op':
+      return `⚛ ${node.pixelOp} str=${node.strengthExpr}`;
+    case 'ribbon_command':
+      return `⚛ [${node.role}] ${node.label}`;
+    case 'office_cell':
+      return `⚛ ${node.cellRef}: ${node.formulaExpr || node.valueExpr}`;
+    case 'office_run':
+      return `⚛ "${(node.text || '').slice(0, 28)}"`;
+    case 'form_rule':
+      return `⚛ ${node.ruleKind}: ${node.expr.slice(0, 28)}`;
+    case 'ui_atom':
+      return `⚛ <${node.atomKind}> "${(node.text || '').slice(0, 24)}"`;
   }
 }
 
@@ -653,6 +681,34 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'PPTX';
     case 'office_section':
       return 'DOCX';
+    case 'math_const':
+      return 'Const';
+    case 'math_op':
+      return node.op || 'Math';
+    case 'physics_force':
+      return 'Force';
+    case 'physics_body':
+      return 'Body';
+    case 'physics_world':
+      return 'Physics';
+    case 'mesh_vertex_3d':
+      return 'Vtx3D';
+    case 'shader_op_3d':
+      return 'Shader';
+    case 'audio_osc':
+      return 'Osc';
+    case 'video_pixel_op':
+      return 'PixOp';
+    case 'ribbon_command':
+      return 'RibCmd';
+    case 'office_cell':
+      return node.cellRef || 'Cell';
+    case 'office_run':
+      return 'Run';
+    case 'form_rule':
+      return 'Rule';
+    case 'ui_atom':
+      return 'Atom';
   }
 }
 
@@ -729,6 +785,29 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#ea580c';
     case 'office_section':
       return '#2563eb';
+    case 'math_const':
+    case 'math_op':
+      return '#06b6d4';
+    case 'physics_force':
+      return '#ef4444';
+    case 'physics_body':
+      return '#f97316';
+    case 'mesh_vertex_3d':
+      return '#0ea5e9';
+    case 'shader_op_3d':
+      return '#c084fc';
+    case 'audio_osc':
+      return '#10b981';
+    case 'video_pixel_op':
+      return '#818cf8';
+    case 'ribbon_command':
+      return '#38bdf8';
+    case 'office_cell':
+      return '#22c55e';
+    case 'office_run':
+      return '#60a5fa';
+    case 'form_rule':
+      return '#f43f5e';
     case 'audio_clip':
     case 'audio_dsp':
       return '#10b981';
@@ -774,7 +853,8 @@ function isLogicEditable(node: GraphNode): boolean {
     node.kind === 'report_chart' ||
     node.kind === 'form_section' ||
     node.kind === 'form_field' ||
-    node.kind === 'office_section'
+    node.kind === 'office_section' ||
+    node.kind === 'form_rule'
   );
 }
 
@@ -784,6 +864,16 @@ function isSubProgramDrillable(node: GraphNode): boolean {
     node.kind === 'drawing_context' ||
     node.kind === 'draw_group_2d' ||
     node.kind === 'transform_3d' ||
+    node.kind === 'model_3d' ||
+    node.kind === 'material_3d' ||
+    node.kind === 'audio_dsp' ||
+    node.kind === 'video_dsp' ||
+    node.kind === 'ribbon' ||
+    node.kind === 'ribbon_tab' ||
+    node.kind === 'ribbon_group' ||
+    node.kind === 'physics_world' ||
+    node.kind === 'physics_force' ||
+    node.kind === 'physics_body' ||
     node.kind === 'domain_entity' ||
     node.kind === 'db_mapping' ||
     node.kind === 'service_contract' ||

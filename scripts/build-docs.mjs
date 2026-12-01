@@ -23,8 +23,9 @@ const repoRoot = resolve(__dirname, '..');
 const docsSrcDir = join(repoRoot, 'docs');
 
 /**
- * Granular 7-Category Documentation Taxonomy (36 pages total, 3-8 pages per group)
- * Designed for fast scanning, progressive onboarding, and direct topic lookup.
+ * Granular 8-Category Documentation Taxonomy (50 pages total)
+ * Includes 11 category-split per-node reference chapters (`docs/nodes/*.md`),
+ * Mandatory Contributing Rules, and live visual snapshots on EVERY page.
  */
 const DOC_SECTIONS = [
   {
@@ -32,12 +33,14 @@ const DOC_SECTIONS = [
     domain: 'start',
     icon: '🚀',
     title: 'Getting Started',
-    summary: 'Overview, Studio tour, and hands-on starter tutorials.',
+    summary: 'Overview, Studio tour, hands-on tutorials & mandatory architecture rules.',
     pages: [
       { file: 'README.md', slug: 'index', label: 'Overview & Docs Hub', badge: 'Hub' },
       { file: '01-getting-started.md', slug: '01-getting-started', label: 'Quick Start & Studio Tour', badge: 'Start' },
       { file: 'guide-build-first-app.md', slug: 'guide-build-first-app', label: 'Tutorial 1 · First Verified App', badge: 'Tutorial' },
-      { file: 'guide-build-task-app.md', slug: 'guide-build-task-app', label: 'Tutorial 2 · Styled Task Tracker', badge: 'Tutorial' }
+      { file: 'guide-build-task-app.md', slug: 'guide-build-task-app', label: 'Tutorial 2 · Styled Task Tracker', badge: 'Tutorial' },
+      { file: 'guide-math-and-physics-engine.md', slug: 'guide-math-and-physics-engine', label: 'Tutorial 3 · Atomic Math & Physics', badge: 'New' },
+      { file: 'contributing-mandatory-rules.md', slug: 'contributing-mandatory-rules', label: 'Contributing & Mandatory Rules', badge: 'Rules' }
     ]
   },
   {
@@ -110,13 +113,33 @@ const DOC_SECTIONS = [
     ]
   },
   {
+    id: 'nodes',
+    domain: 'reference',
+    icon: '⚛',
+    title: 'Node Catalog (144 Kinds · 11 Chapters)',
+    summary: 'Complete per-node documentation split into 11 category sub-chapters with Tier 0/1/2 stratification.',
+    pages: [
+      { file: 'nodes/01-viewmodel-state-logic.md', slug: 'nodes-01-viewmodel-state-logic', label: 'Ch 1 · ViewModel, State & Logic', badge: '18' },
+      { file: 'nodes/02-lean4-formal-proofs.md', slug: 'nodes-02-lean4-formal-proofs', label: 'Ch 2 · Lean 4 Proof Language', badge: '4' },
+      { file: 'nodes/03-data-domain-orm-di.md', slug: 'nodes-03-data-domain-orm-di', label: 'Ch 3 · Data, Domain, ORM & DI', badge: '14' },
+      { file: 'nodes/04-ui-layout-navigation-controls.md', slug: 'nodes-04-ui-layout-navigation-controls', label: 'Ch 4 · UI Atoms, Layout & Controls', badge: '43' },
+      { file: 'nodes/05-design-templates-resources.md', slug: 'nodes-05-design-templates-resources', label: 'Ch 5 · Design, Styles & Templates', badge: '9' },
+      { file: 'nodes/06-math-and-physics-engine.md', slug: 'nodes-06-math-and-physics-engine', label: 'Ch 6 · Atomic Math & Physics', badge: '5' },
+      { file: 'nodes/07-graphics-2d-3d-primitives.md', slug: 'nodes-07-graphics-2d-3d-primitives', label: 'Ch 7 · 2D Canvas & 3D WebGL', badge: '13' },
+      { file: 'nodes/08-rich-text-documents.md', slug: 'nodes-08-rich-text-documents', label: 'Ch 8 · Rich Text Documents', badge: '10' },
+      { file: 'nodes/09-media-audio-video-dsp.md', slug: 'nodes-09-media-audio-video-dsp', label: 'Ch 9 · Audio & Video Media DSP', badge: '8' },
+      { file: 'nodes/10-office-ribbon-controls.md', slug: 'nodes-10-office-ribbon-controls', label: 'Ch 10 · Office Ribbon Controls', badge: '6' },
+      { file: 'nodes/11-reporting-forms-office-openxml.md', slug: 'nodes-11-reporting-forms-office-openxml', label: 'Ch 11 · Reporting, Forms & Office', badge: '14' }
+    ]
+  },
+  {
     id: 'reference',
     domain: 'reference',
     icon: '📚',
     title: 'Technical Reference',
-    summary: 'Port-by-port node catalog, verifier codes, CodeGen targets, CLI & 54-tool MCP.',
+    summary: 'Graph architecture, verifier codes, CodeGen targets, CLI & 54-tool MCP.',
     pages: [
-      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog (All 107 Kinds)', badge: 'Ref' },
+      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (144 Kinds)', badge: 'Ref' },
       { file: '19-reporting-forms-office-reference.md', slug: '19-reporting-forms-office-reference', label: 'Reporting, Forms & Office Ref', badge: 'Ref' },
       { file: '18-office-ribbon-control-reference.md', slug: '18-office-ribbon-control-reference', label: 'Office Ribbon Reference', badge: 'Ref' },
       { file: '17-media-audio-video-dsp-reference.md', slug: '17-media-audio-video-dsp-reference', label: 'Audio & Video Media DSP Ref', badge: 'Ref' },
@@ -160,8 +183,12 @@ function rewriteHref(rawHref) {
   if (/^(https?:|mailto:|#)/i.test(href)) return href;
   const [pathPart, hashPart] = href.split('#');
   let target = pathPart;
-  if (target === './README.md' || target === 'README.md') {
+  if (target === './README.md' || target === 'README.md' || target === '../README.md') {
     target = './index.html';
+  } else if (/^(\.\/)?nodes\/(.+)\.md$/.test(target)) {
+    target = target.replace(/^(\.\/)?nodes\/(.+)\.md$/, './nodes-$2.html');
+  } else if (target.startsWith('../') && target.endsWith('.md')) {
+    target = './' + target.slice(3).replace(/\.md$/, '.html');
   } else if (target.endsWith('.md')) {
     target = target.replace(/\.md$/, '.html');
   }

@@ -40,6 +40,7 @@ import { mountRichDocumentControl } from './richtext-renderer.js';
 import { mountAudioEditorControl, mountVideoEditorControl } from './media-renderer.js';
 import { evaluateRibbonActionExpr, mountOfficeRibbonControl } from './ribbon-renderer.js';
 import { mountFormBuilderControl, mountOfficeDocumentControl, mountReportDocumentControl } from './office-report-form-renderer.js';
+import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer.js';
 
 export interface ConnectedModuleLink {
   id: string;
@@ -1294,6 +1295,25 @@ export function renderLiveModuleUi(args: {
       mountOfficeDocumentControl(box, node, graph, env, {
         onExport: () => dispatchPort(node.id, 'onExport')
       });
+      return box;
+    }
+
+    if (node.kind === 'physics_world') {
+      const box = document.createElement('div');
+      box.className = 'gen-physics-wrap';
+      mountPhysicsWorldControl(box, node, graph, env, {
+        onStep: () => dispatchPort(node.id, 'onStep'),
+        onCollide: () => dispatchPort(node.id, 'onCollide')
+      });
+      return box;
+    }
+
+    if (node.kind === 'ui_atom') {
+      const box = document.createElement('div');
+      box.className = 'gen-ui-atom';
+      applyStyle(box, node.id);
+      getViewChildren(graph, node.id).forEach((ch) => box.appendChild(buildNode(ch)));
+      mountUiAtomControl(box, node, env);
       return box;
     }
 

@@ -1,6 +1,10 @@
 # Reference · Audio & Video Media DSP Stack
 
-Complete technical reference for LeanUI's low-level **Audio PCM** and **Frame-by-Frame RGBA Video DSP** engine (`@leanui/core`, `@leanui/verifier`, `@leanui/codegen-*`, and `@leanui/studio`).
+Complete technical reference for LeanUI's low-level **Audio PCM** (including atomic `audio_osc`) and **Frame-by-Frame RGBA Video DSP** (including atomic `video_pixel_op`) engine (`@leanui/core`, `@leanui/verifier`, `@leanui/codegen-*`, and `@leanui/studio`).
+
+<!-- diagram: studio-media-audio-dsp | Live Studio Snapshot: Low-Level PCM Audio DAW, Multi-Stage DSP Chain, FFT Spectrum & WAV Export -->
+
+<!-- diagram: studio-media-video-dsp | Live Studio Snapshot: Frame-by-Frame RGBA Video Editor, Sobel/Chroma Key Kernel DSP & Pixel Paint -->
 
 ---
 
