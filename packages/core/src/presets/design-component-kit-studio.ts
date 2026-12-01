@@ -5,7 +5,75 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
   label: '🧩 Atomic Design System Kit · Variables, Variants & Figma Plugin',
   title: 'DesignComponentKitStudio',
   nodes: [
-    // Lean 4 Verified Token Rhythm State
+    // 5 Crystal-Clear Left-to-Right Visual Groups (Zero Overlap, Easy to Understand!)
+    {
+      id: 'grp_kit_tokens',
+      category: 'organization',
+      kind: 'group',
+      name: '1 · Design Variables (Light & Dark)',
+      color: '#6366f1',
+      x: 20,
+      y: 16,
+      width: 280,
+      height: 620
+    },
+    {
+      id: 'grp_kit_proofs',
+      category: 'organization',
+      kind: 'group',
+      name: '0 · Formal Lean 4 Scale Proof',
+      color: '#ec4899',
+      x: 20,
+      y: 668,
+      width: 590,
+      height: 180
+    },
+    {
+      id: 'grp_kit_atoms',
+      category: 'organization',
+      kind: 'group',
+      name: '2 · Atomic Paint, Shadow & Layout',
+      color: '#8b5cf6',
+      x: 330,
+      y: 16,
+      width: 280,
+      height: 620
+    },
+    {
+      id: 'grp_kit_masters',
+      category: 'organization',
+      kind: 'group',
+      name: '3 · Reusable Master Components',
+      color: '#0ea5e9',
+      x: 640,
+      y: 16,
+      width: 280,
+      height: 620
+    },
+    {
+      id: 'grp_kit_artboard',
+      category: 'organization',
+      kind: 'group',
+      name: '4 · Spec Sheet Artboard & Instances',
+      color: '#10b981',
+      x: 950,
+      y: 16,
+      width: 560,
+      height: 620
+    },
+    {
+      id: 'grp_kit_views',
+      category: 'organization',
+      kind: 'group',
+      name: '5 · Page & Live Design Previews',
+      color: '#f59e0b',
+      x: 1540,
+      y: 16,
+      width: 560,
+      height: 620
+    },
+
+    // Group 0: Lean 4 Verified Token Rhythm Proof
     {
       id: 'st_scale_step',
       category: 'viewmodel',
@@ -13,8 +81,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       name: 'spacingBasePx',
       leanType: 'Nat',
       initValue: '8',
-      x: 40,
-      y: 540
+      x: 48,
+      y: 720
     },
     {
       id: 'inv_token_scale',
@@ -22,10 +90,11 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       kind: 'invariant',
       name: 'tokenScaleSafe',
       expr: 'spacingBasePx >= 4 && spacingBasePx <= 16',
-      x: 320,
-      y: 540
+      x: 358,
+      y: 720
     },
-    // Multi-mode Design Variables
+
+    // Group 1: Multi-mode Design Variables
     {
       id: 'dvk_brand',
       category: 'design',
@@ -37,8 +106,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       lightValue: '#4f46e5',
       darkValue: '#818cf8',
       description: 'Primary action & focus ring color',
-      x: 40,
-      y: 40
+      x: 48,
+      y: 68
     },
     {
       id: 'dvk_emerald',
@@ -51,8 +120,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       lightValue: '#059669',
       darkValue: '#34d399',
       description: 'Positive verification & status pill',
-      x: 40,
-      y: 160
+      x: 48,
+      y: 210
     },
     {
       id: 'dvk_surface',
@@ -65,8 +134,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       lightValue: '#ffffff',
       darkValue: '#111827',
       description: 'Default surface background',
-      x: 40,
-      y: 280
+      x: 48,
+      y: 352
     },
     {
       id: 'dvk_radius',
@@ -80,10 +149,11 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       darkValue: '12',
       compactValue: '8',
       description: 'Standard interactive corner radius',
-      x: 40,
-      y: 400
+      x: 48,
+      y: 494
     },
-    // Atomic Paint, Effect & Auto-Layout
+
+    // Group 2: Atomic Paint, Effect & Auto-Layout
     {
       id: 'dpk_primary',
       category: 'design',
@@ -96,8 +166,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       gradientAngle: 135,
       opacity: 1,
       boundVariable: 'color/brand/indigo',
-      x: 300,
-      y: 40
+      x: 358,
+      y: 68
     },
     {
       id: 'defk_elev',
@@ -112,8 +182,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       radius: 20,
       spread: -2,
       visible: true,
-      x: 300,
-      y: 180
+      x: 358,
+      y: 230
     },
     {
       id: 'dlk_row',
@@ -133,10 +203,11 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       layoutWrap: 'NO_WRAP',
       constraintH: 'MIN',
       constraintV: 'MIN',
-      x: 300,
-      y: 320
+      x: 358,
+      y: 392
     },
-    // Master Components
+
+    // Group 3: Reusable Master Components
     {
       id: 'dck_btn_primary',
       category: 'design',
@@ -156,8 +227,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       itemSpacing: 8,
       padding: 12,
       exposedProps: ['label', 'icon', 'disabled'],
-      x: 560,
-      y: 40
+      x: 668,
+      y: 68
     },
     {
       id: 'dck_btn_success',
@@ -178,8 +249,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       itemSpacing: 8,
       padding: 12,
       exposedProps: ['label', 'disabled'],
-      x: 560,
-      y: 180
+      x: 668,
+      y: 230
     },
     {
       id: 'dck_input',
@@ -201,42 +272,11 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       itemSpacing: 8,
       padding: 12,
       exposedProps: ['placeholder', 'error'],
-      x: 560,
-      y: 320
+      x: 668,
+      y: 392
     },
-    // Showcase Artboard Frame with Component Instances
-    {
-      id: 'dfk_sheet',
-      category: 'design',
-      kind: 'design_frame',
-      name: 'ComponentSpecSheet',
-      frameName: 'Design System Spec Sheet',
-      presetSize: 'desktop_1440',
-      designX: 48,
-      designY: 48,
-      width: 640,
-      height: 272,
-      clipContent: true,
-      fillColor: '#ffffff',
-      strokeColor: '#e2e8f0',
-      strokeWeight: 1,
-      cornerRadius: 20,
-      opacity: 1,
-      layoutMode: 'VERTICAL',
-      primaryAxisSizingMode: 'FIXED',
-      counterAxisSizingMode: 'FIXED',
-      primaryAxisAlignItems: 'MIN',
-      counterAxisAlignItems: 'MIN',
-      itemSpacing: 20,
-      paddingTop: 24,
-      paddingRight: 24,
-      paddingBottom: 24,
-      paddingLeft: 24,
-      shadowElevation: 'md',
-      boundFillVar: 'color/surface/base',
-      x: 840,
-      y: 80
-    },
+
+    // Group 4: Spec Sheet Artboard Hierarchy (Leaf Text & Instances -> Action Row -> Spec Sheet)
     {
       id: 'dtk_title',
       category: 'design',
@@ -256,8 +296,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       designY: 0,
       width: 560,
       height: 32,
-      x: 1120,
-      y: 40
+      x: 978,
+      y: 68
     },
     {
       id: 'dtk_sub',
@@ -278,8 +318,61 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       designY: 0,
       width: 580,
       height: 40,
-      x: 1120,
-      y: 140
+      x: 978,
+      y: 184
+    },
+    {
+      id: 'dik_inst1',
+      category: 'design',
+      kind: 'design_instance',
+      name: 'LaunchCtaInst',
+      componentRef: 'dck_btn_primary',
+      instanceName: 'Publish Tokens',
+      variantSelection: 'intent=primary,size=md',
+      textOverride: 'Publish Tokens',
+      fillOverride: '#4f46e5',
+      designX: 0,
+      designY: 0,
+      width: 168,
+      height: 44,
+      x: 978,
+      y: 300
+    },
+    {
+      id: 'dik_inst2',
+      category: 'design',
+      kind: 'design_instance',
+      name: 'VerifyCtaInst',
+      componentRef: 'dck_btn_success',
+      instanceName: 'Approve Design',
+      variantSelection: 'intent=success,size=md',
+      textOverride: 'Approve Design',
+      fillOverride: '#059669',
+      designX: 0,
+      designY: 0,
+      width: 168,
+      height: 44,
+      x: 978,
+      y: 416
+    },
+    {
+      id: 'dvk_icon',
+      category: 'design',
+      kind: 'design_vector_atom',
+      name: 'BrandGlyph',
+      shapeKind: 'ellipse',
+      designX: 0,
+      designY: 0,
+      width: 44,
+      height: 44,
+      cornerRadius: 22,
+      fillColor: '#4f46e5',
+      strokeColor: '#c7d2fe',
+      strokeWeight: 2,
+      opacity: 1,
+      boundFillVar: 'color/brand/indigo',
+      x: 978,
+      y: 520
     },
     {
       id: 'dfk_btn_row',
@@ -309,63 +402,43 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       paddingBottom: 20,
       paddingLeft: 20,
       shadowElevation: 'none',
-      x: 1120,
-      y: 260
+      x: 1258,
+      y: 360
     },
     {
-      id: 'dik_inst1',
+      id: 'dfk_sheet',
       category: 'design',
-      kind: 'design_instance',
-      name: 'LaunchCtaInst',
-      componentRef: 'dck_btn_primary',
-      instanceName: 'Publish Tokens',
-      variantSelection: 'intent=primary,size=md',
-      textOverride: 'Publish Tokens',
-      fillOverride: '#4f46e5',
-      designX: 0,
-      designY: 0,
-      width: 168,
-      height: 44,
-      x: 1380,
-      y: 180
-    },
-    {
-      id: 'dik_inst2',
-      category: 'design',
-      kind: 'design_instance',
-      name: 'VerifyCtaInst',
-      componentRef: 'dck_btn_success',
-      instanceName: 'Approve Design',
-      variantSelection: 'intent=success,size=md',
-      textOverride: 'Approve Design',
-      fillOverride: '#059669',
-      designX: 0,
-      designY: 0,
-      width: 168,
-      height: 44,
-      x: 1380,
-      y: 300
-    },
-    {
-      id: 'dvk_icon',
-      category: 'design',
-      kind: 'design_vector_atom',
-      name: 'BrandGlyph',
-      shapeKind: 'ellipse',
-      designX: 0,
-      designY: 0,
-      width: 44,
-      height: 44,
-      cornerRadius: 22,
-      fillColor: '#4f46e5',
-      strokeColor: '#c7d2fe',
-      strokeWeight: 2,
+      kind: 'design_frame',
+      name: 'ComponentSpecSheet',
+      frameName: 'Design System Spec Sheet',
+      presetSize: 'desktop_1440',
+      designX: 48,
+      designY: 48,
+      width: 640,
+      height: 272,
+      clipContent: true,
+      fillColor: '#ffffff',
+      strokeColor: '#e2e8f0',
+      strokeWeight: 1,
+      cornerRadius: 20,
       opacity: 1,
-      boundFillVar: 'color/brand/indigo',
-      x: 1380,
-      y: 420
+      layoutMode: 'VERTICAL',
+      primaryAxisSizingMode: 'FIXED',
+      counterAxisSizingMode: 'FIXED',
+      primaryAxisAlignItems: 'MIN',
+      counterAxisAlignItems: 'MIN',
+      itemSpacing: 20,
+      paddingTop: 24,
+      paddingRight: 24,
+      paddingBottom: 24,
+      paddingLeft: 24,
+      shadowElevation: 'md',
+      boundFillVar: 'color/surface/base',
+      x: 1258,
+      y: 140
     },
-    // Page & Live Views
+
+    // Group 5: Design Page & Live Interactive Views
     {
       id: 'dpage_kit',
       category: 'design',
@@ -377,8 +450,19 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       gridSize: 8,
       enableHeuristics: true,
       exportFileName: 'LeanUI_Design_System_Kit',
-      x: 1380,
-      y: 40
+      x: 1568,
+      y: 180
+    },
+    {
+      id: 'v_kit_root',
+      category: 'view',
+      kind: 'container',
+      name: 'DesignKitRoot',
+      tag: 'main',
+      layout: 'col',
+      styleVariant: 'card',
+      x: 1568,
+      y: 380
     },
     {
       id: 'v_kit_board',
@@ -392,8 +476,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       showComponents: true,
       showAudit: true,
       showFigmaExport: true,
-      x: 1640,
-      y: 80
+      x: 1848,
+      y: 140
     },
     {
       id: 'v_kit_artboard',
@@ -407,19 +491,8 @@ export const DESIGN_COMPONENT_KIT_STUDIO_PRESET: PresetDefinition = {
       showGrid: true,
       showHeuristics: true,
       showExportBar: true,
-      x: 1640,
-      y: 280
-    },
-    {
-      id: 'v_kit_root',
-      category: 'view',
-      kind: 'container',
-      name: 'DesignKitRoot',
-      tag: 'main',
-      layout: 'col',
-      styleVariant: 'card',
-      x: 1920,
-      y: 180
+      x: 1848,
+      y: 360
     }
   ],
   edges: [

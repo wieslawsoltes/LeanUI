@@ -60,7 +60,7 @@ export function mountDesignArtboardWorkbench(
           </div>
         </div>
         <div style="padding:10px;background:${esc(scene.backgroundColor)};overflow:auto;max-height:360px">
-          <div style="max-width:100%;overflow:hidden">${bundle.designSvg}</div>
+          <div style="width:100%;overflow:hidden">${bundle.designSvg.replace('<svg ', '<svg style="width:100%;height:auto;display:block;border-radius:8px" ')}</div>
         </div>
       </div>
     `;
@@ -110,28 +110,28 @@ export function mountDesignSystemBoardWorkbench(
           <button type="button" data-dsb-tokens style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer">⬇ DTCG Tokens</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px">
-        <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:10px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:12px">
+        <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:10px;min-width:0">
           <div style="font-size:10.5px;font-weight:800;color:#94a3b8;margin-bottom:6px;letter-spacing:0.05em">DESIGN VARIABLES (${scene.variables.length})</div>
           ${scene.variables
             .map(
-              (v) => `<div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;padding:4px 0;border-bottom:1px solid #1e293b">
-                <span style="display:flex;align-items:center;gap:6px">
-                  ${v.varType === 'COLOR' ? `<span style="width:12px;height:12px;border-radius:3px;display:inline-block;background:${esc(v.lightValue)};border:1px solid #475569"></span>` : '<span>#</span>'}
-                  <code>${esc(v.tokenName)}</code>
+              (v) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;padding:5px 0;border-bottom:1px solid #1e293b;min-width:0">
+                <span style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden">
+                  ${v.varType === 'COLOR' ? `<span style="width:12px;height:12px;flex:0 0 12px;border-radius:3px;display:inline-block;background:${esc(v.lightValue)};border:1px solid #475569"></span>` : '<span style="flex:0 0 12px;text-align:center">#</span>'}
+                  <code style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(v.tokenName)}">${esc(v.tokenName)}</code>
                 </span>
-                <span style="color:#94a3b8;font-size:10.5px">${esc(v.lightValue)} / ${esc(v.darkValue)}</span>
+                <span style="color:#94a3b8;font-size:10px;white-space:nowrap;flex:0 0 auto">${esc(v.lightValue)} · ${esc(v.darkValue)}</span>
               </div>`
             )
             .join('') || '<div style="font-size:11px;color:#64748b">No variables yet</div>'}
         </div>
-        <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:10px">
+        <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:10px;min-width:0">
           <div style="font-size:10.5px;font-weight:800;color:#94a3b8;margin-bottom:6px;letter-spacing:0.05em">MASTER COMPONENTS (${scene.components.length})</div>
           ${scene.components
             .map(
-              (c) => `<div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;padding:5px 0;border-bottom:1px solid #1e293b">
-                <span style="color:#c084fc;font-weight:600">❖ ${esc(c.name)}</span>
-                <span style="color:#94a3b8;font-size:10.5px">${c.width}×${c.height} · ${esc(c.variantProps || 'default')}</span>
+              (c) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;padding:5px 0;border-bottom:1px solid #1e293b;min-width:0">
+                <span style="color:#c084fc;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c.name)}">❖ ${esc(c.name)}</span>
+                <span style="color:#94a3b8;font-size:10px;white-space:nowrap;flex:0 0 auto">${c.width}×${c.height}</span>
               </div>`
             )
             .join('') || '<div style="font-size:11px;color:#64748b">No master components yet</div>'}

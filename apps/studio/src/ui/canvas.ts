@@ -12,6 +12,7 @@ import {
   getNodePorts,
   getNodesInsideGroup,
   isComplexNodeKind,
+  isDesignArtboardNode,
   isPortCompatible,
   leanLiteral,
   routeGraphEdges,
@@ -526,29 +527,29 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
     case 'dynsys_scope_view':
       return `📈 ${node.title} (${node.defaultTab}) ↗`;
     case 'design_paint_atom':
-      return `⚛ ${node.paintRole} ${node.paintType} ${node.color}`;
+      return `🎨 ${node.paintRole} · ${node.color}${node.boundVariable ? ` (${node.boundVariable})` : ''}`;
     case 'design_effect_atom':
-      return `⚛ ${node.effectType} r=${node.radius}px`;
+      return `✨ ${node.effectType} · r${node.radius}px`;
     case 'design_vector_atom':
-      return `⚛ ${node.shapeKind} (${node.width}×${node.height})`;
+      return `⬡ ${node.shapeKind} · ${node.width}×${node.height} · ${node.fillColor}`;
     case 'design_layout_atom':
-      return `⚛ ${node.layoutMode} gap=${node.itemSpacing}px`;
+      return `⊞ ${node.layoutMode === 'HORIZONTAL' ? '→ Row' : node.layoutMode === 'VERTICAL' ? '↓ Col' : 'Free'} · gap ${node.itemSpacing}px`;
     case 'design_variable_atom':
-      return `⚛ ${node.tokenName} (${node.varType})`;
+      return `◈ ${node.tokenName} = ${node.lightValue}`;
     case 'design_frame':
-      return `🎨 ${node.frameName} (${node.width}×${node.height}) ↗`;
+      return `▢ ${node.width}×${node.height} · ${node.layoutMode === 'HORIZONTAL' ? '→ Row' : node.layoutMode === 'VERTICAL' ? '↓ Col' : 'Free'} · gap ${node.itemSpacing} ↗`;
     case 'design_text':
-      return `T "${node.characters.slice(0, 22)}" (${node.fontSize}px) ↗`;
+      return `T "${node.characters.slice(0, 20)}${node.characters.length > 20 ? '…' : ''}" · ${node.fontSize}px ↗`;
     case 'design_component':
-      return `❖ ${node.componentName} (${node.variantProps}) ↗`;
+      return `❖ ${node.componentName} · ${node.width}×${node.height} ↗`;
     case 'design_instance':
-      return `◇ ${node.instanceName} → ${node.componentRef} ↗`;
+      return `◇ "${node.textOverride || node.instanceName}" (${node.width}×${node.height}) ↗`;
     case 'design_page':
-      return `📄 ${node.pageName} (${node.activeMode}) ↗`;
+      return `📄 ${node.pageName} · ${node.activeMode} · ${node.gridSize}pt ↗`;
     case 'design_artboard_view':
-      return `🎨 ${node.title} (${node.activeMode}) ↗`;
+      return `🎨 Live Artboard (${node.activeMode}) ↗`;
     case 'design_system_board':
-      return `🧩 ${node.title} (Figma Ready) ↗`;
+      return `🧩 Tokens, Audit & Figma Export ↗`;
   }
 }
 
@@ -2267,8 +2268,10 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
     const isUp = Boolean(trace && trace.upstreamNodeIds.has(node.id));
     const isDown = Boolean(trace && trace.downstreamNodeIds.has(node.id));
     const isDim = Boolean(trace && !isSelected && !isUp && !isDown && !isDebugActive && !execOrder);
-    const hasCustomW = node.kind !== 'reroute' && node.width !== undefined && node.width > 0;
-    const hasCustomH = node.kind !== 'reroute' && node.height !== undefined && node.height > 0;
+    const rawCardW = isDesignArtboardNode(node) ? node.cardWidth : node.width;
+    const rawCardH = isDesignArtboardNode(node) ? node.cardHeight : node.height;
+    const hasCustomW = node.kind !== 'reroute' && rawCardW !== undefined && rawCardW > 0;
+    const hasCustomH = node.kind !== 'reroute' && rawCardH !== undefined && rawCardH > 0;
     const isCustomSized = hasCustomW || hasCustomH;
     const isTallNode = hasCustomH && effSize.height >= 150 && node.kind !== 'app_preview' && node.kind !== 'template_preview';
     card.className = `graph-node ${catClass} lod-${lod}${isSelected ? ' selected' : ''}${hasErr ? ' has-error' : ''}${hasBp ? ' has-bp' : ''}${execOrder ? ' exec-touched' : ''}${isDebugActive ? ' debug-current-step' : ''}${isUp ? ' trace-upstream' : ''}${isDown ? ' trace-downstream' : ''}${isDim ? ' trace-dimmed' : ''}${isCustomSized ? ' is-custom-sized' : ''}${isTallNode ? ' is-tall-node' : ''}${node.sizeLocked ? ' size-locked' : ''}`;

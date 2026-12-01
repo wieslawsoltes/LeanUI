@@ -15,6 +15,19 @@ export const DEFAULT_NODE_HEIGHT = 112;
 export const APP_PREVIEW_CHROME_H = 110;
 export const TPL_PREVIEW_CHROME_H = 136;
 
+/** Vector Design layer nodes whose `width`/`height` fields represent Design Artboard pixel geometry rather than Graph Canvas card size. */
+const DESIGN_ARTBOARD_KINDS = new Set<string>([
+  'design_frame',
+  'design_text',
+  'design_vector_atom',
+  'design_component',
+  'design_instance'
+]);
+
+export function isDesignArtboardNode(node: Pick<GraphNode, 'kind'>): boolean {
+  return DESIGN_ARTBOARD_KINDS.has(node.kind);
+}
+
 export interface NodeSizeConstraints {
   minWidth: number;
   maxWidth: number;
@@ -135,7 +148,10 @@ export function getNodeSizeConstraints(node: GraphNode): NodeSizeConstraints {
 /** Authoritative world-space dimensions for layout, routing, culling, minimap, groups & resizing. */
 export function getEffectiveNodeSize(node: GraphNode): EffectiveNodeSize {
   const c = getNodeSizeConstraints(node);
-  const sizingMode: NodeSizingMode = node.sizingMode ?? (node.width || node.height ? 'fixed' : 'hug');
+  const designArtboard = isDesignArtboardNode(node);
+  const rawW = designArtboard ? node.cardWidth : node.width;
+  const rawH = designArtboard ? node.cardHeight : node.height;
+  const sizingMode: NodeSizingMode = node.sizingMode ?? (rawW || rawH ? 'fixed' : 'hug');
 
   if (node.kind === 'reroute') {
     return { width: 32, height: 32, ...c, sizingMode: 'fixed' };
@@ -165,17 +181,17 @@ export function getEffectiveNodeSize(node: GraphNode): EffectiveNodeSize {
   }
 
   const width =
-    node.width !== undefined && node.width > 0
-      ? clampNum(Math.round(node.width), c.minWidth, c.maxWidth)
+    rawW !== undefined && rawW > 0
+      ? clampNum(Math.round(rawW), c.minWidth, c.maxWidth)
       : c.defaultWidth;
   const height =
-    node.height !== undefined && node.height > 0
-      ? clampNum(Math.round(node.height), c.minHeight, c.maxHeight)
+    rawH !== undefined && rawH > 0
+      ? clampNum(Math.round(rawH), c.minHeight, c.maxHeight)
       : c.defaultHeight;
   return { width, height, ...c, sizingMode };
 }
 
-/** Updates a node's dimensions cleanly, syncing `previewWidth`/`previewHeight` for live preview nodes. */
+/** Updates a node's dimensions cleanly, syncing `previewWidth`/`previewHeight` for live preview nodes and keeping Design Artboard geometry intact. */
 export function setNodeSize(
   node: GraphNode,
   next: { width?: number; height?: number; sizingMode?: NodeSizingMode }
@@ -202,6 +218,9 @@ export function setNodeSize(
     node.previewWidth = w;
     node.previewHeight = Math.max(110, h - TPL_PREVIEW_CHROME_H);
     node.viewportPreset = 'custom';
+  } else if (isDesignArtboardNode(node)) {
+    if (next.width !== undefined) node.cardWidth = w;
+    if (next.height !== undefined) node.cardHeight = h;
   } else {
     if (next.width !== undefined) node.width = w;
     if (next.height !== undefined) node.height = h;
@@ -529,6 +548,11 @@ export function resetNodeSizes(nodes: GraphNode[], targetIds?: Set<string> | nul
       const ideal = computeIntrinsicAutoSize(n, { allNodes: nodes });
       n.width = ideal.width;
       n.height = ideal.height;
+      n.sizingMode = 'hug';
+      count++;
+    } else if (isDesignArtboardNode(n)) {
+      n.cardWidth = undefined;
+      n.cardHeight = undefined;
       n.sizingMode = 'hug';
       count++;
     } else {

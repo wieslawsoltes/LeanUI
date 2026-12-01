@@ -298,7 +298,7 @@ export function projectGraphToDesignScene(
   const activeMode = modeOverride || pageNode?.activeMode || 'Light';
   const isTemplateScope = graph.nodes.some((n) => n.kind === 'tpl_root' || n.kind === 'tpl_part');
 
-  // 1. Collect Variables
+  // 1. Collect Variables (native design_variable_atom + auto-projected style / resource_bundle tokens for existing samples)
   const variables: DesignResolvedVariable[] = [];
   const varMap = new Map<string, DesignResolvedVariable>();
   for (const n of graph.nodes) {
@@ -325,6 +325,65 @@ export function projectGraphToDesignScene(
       variables.push(rv);
       varMap.set(rv.tokenName, rv);
       varMap.set(vn.id, rv);
+    } else if (n.kind === 'style') {
+      const sn = n as { id: string; name: string; bgHex?: string; fgHex?: string; borderHex?: string };
+      const bg = sn.bgHex;
+      const fg = sn.fgHex;
+      if (bg && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(bg)) {
+        const tokenName = `style/${sn.name}/bg`;
+        const rv: DesignResolvedVariable = {
+          id: `${sn.id}_bg`,
+          sourceNodeId: sn.id,
+          collectionName: 'App Style Tokens',
+          tokenName,
+          varType: 'COLOR',
+          lightValue: bg,
+          darkValue: bg,
+          activeValue: bg,
+          description: `Background color from Style node "${sn.name}"`
+        };
+        variables.push(rv);
+        varMap.set(tokenName, rv);
+      }
+      if (fg && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(fg)) {
+        const tokenName = `style/${sn.name}/fg`;
+        const rv: DesignResolvedVariable = {
+          id: `${sn.id}_fg`,
+          sourceNodeId: sn.id,
+          collectionName: 'App Style Tokens',
+          tokenName,
+          varType: 'COLOR',
+          lightValue: fg,
+          darkValue: fg,
+          activeValue: fg,
+          description: `Foreground color from Style node "${sn.name}"`
+        };
+        variables.push(rv);
+        varMap.set(tokenName, rv);
+      }
+    } else if (n.kind === 'resource') {
+      const rn = n as { id: string; name: string; tokens?: Array<{ key: string; lightValue?: string; darkValue?: string }> };
+      if (Array.isArray(rn.tokens)) {
+        for (const tk of rn.tokens.slice(0, 12)) {
+          const val = String(tk.lightValue ?? '');
+          const dval = String(tk.darkValue ?? val);
+          const isColor = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(val);
+          const isFloat = /^-?\d+(\.\d+)?(px)?$/i.test(val);
+          const rv: DesignResolvedVariable = {
+            id: `${rn.id}_${tk.key}`,
+            sourceNodeId: rn.id,
+            collectionName: rn.name || 'Resource Tokens',
+            tokenName: tk.key,
+            varType: isColor ? 'COLOR' : isFloat ? 'FLOAT' : 'STRING',
+            lightValue: val,
+            darkValue: dval,
+            activeValue: activeMode === 'Dark' ? dval : val,
+            description: `Projected from ResourceBundle "${rn.name}"`
+          };
+          variables.push(rv);
+          varMap.set(tk.key, rv);
+        }
+      }
     }
   }
 
@@ -371,24 +430,37 @@ export function projectGraphToDesignScene(
     }
   }
 
-  // 3. Build Scene Layers for design_* nodes, OR ControlTemplate nodes, OR standard UI View nodes
-  const hasExplicitDesignLayers = graph.nodes.some((n) =>
-    ['design_frame', 'design_text', 'design_vector_atom', 'design_component', 'design_instance'].includes(n.kind)
-  );
+  // 3. Build Scene Layers (Hybrid: supports native design_* nodes, ControlTemplates, AND all existing LeanUI View/Control samples seamlessly!)
+  const designLayerKinds = new Set(['design_frame', 'design_text', 'design_vector_atom', 'design_component', 'design_instance']);
+  const hasExplicitDesignLayers = graph.nodes.some((n) => designLayerKinds.has(n.kind));
 
   const layerMap = new Map<string, DesignSceneLayer>();
   const parentEdgeMap = new Map<string, string>(); // childNodeId -> parentNodeId
 
+  // Index connected Style nodes and initial State values so existing samples project faithfully
+  const styleByTarget = new Map<string, { bgHex?: string; fgHex?: string; borderHex?: string; radiusPx?: number; paddingPx?: number; fontSizePx?: number }>();
+  const stateValByTarget = new Map<string, string>();
+  for (const e of graph.edges) {
+    const src = nodeById.get(e.fromNode);
+    if (!src) continue;
+    if (src.kind === 'style') {
+      styleByTarget.set(e.toNode, src as unknown as { bgHex?: string; fgHex?: string; borderHex?: string; radiusPx?: number; paddingPx?: number; fontSizePx?: number });
+    } else if (src.kind === 'state') {
+      const st = src as { name: string; initValue?: string };
+      if (st.initValue !== undefined && !stateValByTarget.has(e.toNode)) {
+        stateValByTarget.set(e.toNode, `${st.name}: ${st.initValue}`);
+      }
+    }
+  }
+
   if (hasExplicitDesignLayers) {
     // Parent wiring conventions:
-    // - parent -> child (`parent` / `children` / `layer` / `layers` / `frames` ports)
+    // - child.layer -> parent.children, OR parent.children -> child.parent
     for (const e of graph.edges) {
       const from = nodeById.get(e.fromNode);
       const to = nodeById.get(e.toNode);
       if (!from || !to) continue;
-      const layerKinds = new Set(['design_frame', 'design_component', 'design_instance', 'design_text', 'design_vector_atom']);
-      if (layerKinds.has(from.kind) && layerKinds.has(to.kind)) {
-        // If edge goes child.layer -> parent.children, parent is `to`; if parent.children -> child.parent, parent is `from`.
+      if (designLayerKinds.has(from.kind) && designLayerKinds.has(to.kind)) {
         if (e.toPort === 'children' || e.toPort === 'layers' || e.toPort === 'content' || e.fromPort === 'layer') {
           parentEdgeMap.set(from.id, to.id);
         } else {
@@ -645,91 +717,221 @@ export function projectGraphToDesignScene(
         });
       }
     }
-  } else {
-    // Project ControlTemplate (`tpl_root`, `tpl_part`) OR standard LeanUI View nodes (`container`, `card`, `button`, `text`, etc.)
-    const uiNodes = graph.nodes.filter(
-      (n) => n.category === 'view' || n.kind === 'tpl_root' || n.kind === 'tpl_part'
-    );
+  }
+
+  // Hybrid universal projection: project ControlTemplates (`tpl_root`, `tpl_part`) AND all existing LeanUI View/Control nodes
+  // (excluding design live-view wrappers `design_artboard_view`, `design_system_board`, `app_preview`, `template_preview` and containers that only host them).
+  const excludedMetaViewKinds = new Set(['design_artboard_view', 'design_system_board', 'app_preview', 'template_preview']);
+  const designHostChildrenByContainer = new Map<string, Set<string>>();
+  for (const e of graph.edges) {
+    if (e.fromPort === 'children' || e.toPort === 'parent') {
+      const target = nodeById.get(e.toNode);
+      if (target) {
+        const set = designHostChildrenByContainer.get(e.fromNode) || new Set<string>();
+        set.add(target.kind);
+        designHostChildrenByContainer.set(e.fromNode, set);
+      }
+    }
+  }
+  const isPureDesignPreviewWrapper = (n: GraphNode): boolean => {
+    if (!hasExplicitDesignLayers) return false;
+    if (excludedMetaViewKinds.has(n.kind)) return true;
+    if (n.kind === 'container') {
+      const childKinds = designHostChildrenByContainer.get(n.id);
+      if (childKinds && childKinds.size > 0 && [...childKinds].every((k) => excludedMetaViewKinds.has(k))) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const uiNodes = graph.nodes.filter(
+    (n) =>
+      (n.category === 'view' || n.kind === 'tpl_root' || n.kind === 'tpl_part') &&
+      !excludedMetaViewKinds.has(n.kind) &&
+      !isPureDesignPreviewWrapper(n)
+  );
+
+  if (uiNodes.length > 0) {
+    const uiIdSet = new Set(uiNodes.map((n) => n.id));
     for (const e of graph.edges) {
-      const from = nodeById.get(e.fromNode);
-      const to = nodeById.get(e.toNode);
-      if (!from || !to) continue;
-      if (
-        (from.category === 'view' || from.kind === 'tpl_root' || from.kind === 'tpl_part') &&
-        (to.category === 'view' || to.kind === 'tpl_root' || to.kind === 'tpl_part')
-      ) {
-        if (e.toPort === 'parent' || e.fromPort === 'children' || e.fromPort === 'parts') {
-          parentEdgeMap.set(to.id, from.id);
-        } else {
-          parentEdgeMap.set(from.id, to.id);
-        }
+      if (!uiIdSet.has(e.fromNode) || !uiIdSet.has(e.toNode)) continue;
+      if (e.toPort === 'parent' || e.fromPort === 'children' || e.fromPort === 'parts') {
+        parentEdgeMap.set(e.toNode, e.fromNode);
+      } else if (e.fromPort === 'parent' || e.toPort === 'children' || e.toPort === 'parts') {
+        parentEdgeMap.set(e.fromNode, e.toNode);
       }
     }
 
-    let autoX = 48;
+    const containerKinds = new Set([
+      'container', 'scroll', 'card', 'grid', 'split_view', 'navbar', 'nav_rail', 'command_bar',
+      'dock_layout', 'dock_pane', 'tab_view', 'tab_page', 'modal', 'ribbon', 'ribbon_tab',
+      'ribbon_group', 'tpl_root', 'form_section'
+    ]);
+    const horizontalKinds = new Set(['navbar', 'command_bar', 'ribbon', 'ribbon_tab', 'tabs', 'split_view', 'dock_layout']);
+    const buttonKinds = new Set(['button', 'ribbon_button']);
+    const inputKinds = new Set(['input', 'select', 'slider', 'toggle', 'checkbox', 'date_picker', 'form_field']);
+    const textKinds = new Set(['text', 'stat', 'badge', 'progress', 'alert']);
+    const surfaceWidgetKinds = new Set([
+      'table', 'list', 'chart', 'canvas_2d', 'scene_3d', 'dcs_hmi_mimic', 'dcs_trend_chart',
+      'shader_viewport', 'matrix_plot_view', 'dynsys_scope_view', 'rich_doc_view',
+      'report_viewer', 'form_viewer', 'audio_deck', 'video_monitor', 'ribbon_gallery', 'code_block'
+    ]);
+
+    const existingRootMaxX = [...layerMap.values()].reduce((m, l) => (!l.parentId ? Math.max(m, l.x + l.width + 64) : m), 48);
+    let autoX = existingRootMaxX;
+    const isDark = activeMode === 'Dark';
+
     for (const n of uiNodes) {
-      const isContainer = ['container', 'card', 'grid', 'split_view', 'navbar', 'tpl_root'].includes(n.kind);
-      const isBtn = n.kind === 'button';
-      const isText = n.kind === 'text' || n.kind === 'stat' || n.kind === 'badge';
-      const isDark = activeMode === 'Dark';
-      const fillHex = isBtn
-        ? '#2563eb'
-        : n.kind === 'card' || n.kind === 'tpl_root'
-          ? isDark ? '#1e293b' : '#ffffff'
-          : isContainer
-            ? isDark ? '#0f172a' : '#f8fafc'
-            : isDark ? '#e2e8f0' : '#0f172a';
-      const w = (n as { width?: number }).width || (isContainer ? 420 : isBtn ? 152 : 240);
-      const h = (n as { height?: number }).height || (isContainer ? 320 : isBtn ? 44 : isText ? 32 : 48);
-      const label =
-        (n as { label?: string; text?: string; title?: string; partRole?: string; templateName?: string }).label ||
-        (n as { text?: string }).text ||
-        (n as { title?: string }).title ||
-        (n as { templateName?: string }).templateName ||
+      const dm = n.designMeta;
+      const connectedStyle = styleByTarget.get(n.id);
+      const isContainer = containerKinds.has(n.kind);
+      const isBtn = buttonKinds.has(n.kind);
+      const isInput = inputKinds.has(n.kind);
+      const isText = textKinds.has(n.kind);
+      const isSurfaceWidget = surfaceWidgetKinds.has(n.kind);
+      const nodeAny = n as unknown as Record<string, unknown>;
+
+      const rawLabel =
+        (typeof nodeAny.label === 'string' && nodeAny.label) ||
+        (typeof nodeAny.staticText === 'string' && `${String(nodeAny.prefixText || '')}${nodeAny.staticText}${String(nodeAny.suffixText || '')}`) ||
+        (typeof nodeAny.text === 'string' && nodeAny.text) ||
+        (typeof nodeAny.title === 'string' && nodeAny.title) ||
+        (typeof nodeAny.appTitle === 'string' && nodeAny.appTitle) ||
+        (typeof nodeAny.placeholder === 'string' && nodeAny.placeholder) ||
+        (typeof nodeAny.templateName === 'string' && nodeAny.templateName) ||
+        (typeof nodeAny.partRole === 'string' && `${n.name} (${nodeAny.partRole})`) ||
+        stateValByTarget.get(n.id) ||
         n.name;
+
+      const defaultFill =
+        connectedStyle?.bgHex ||
+        (isBtn
+          ? '#2563eb'
+          : isInput
+            ? isDark ? '#0f172a' : '#ffffff'
+            : n.kind === 'card' || n.kind === 'tpl_root' || n.kind === 'modal'
+              ? isDark ? '#1e293b' : '#ffffff'
+              : isSurfaceWidget
+                ? isDark ? '#0f172a' : '#f8fafc'
+                : isContainer
+                  ? isDark ? '#111827' : '#ffffff'
+                  : isText
+                    ? connectedStyle?.fgHex || (isDark ? '#f1f5f9' : '#0f172a')
+                    : isDark ? '#1e293b' : '#f1f5f9');
+
+      const fillHex = resolveVariableColor(dm?.fillColor || defaultFill, dm?.boundFillVar, varMap);
+      const defaultStroke =
+        connectedStyle?.borderHex ||
+        (isInput
+          ? isDark ? '#475569' : '#cbd5e1'
+          : isContainer || isSurfaceWidget
+            ? isDark ? '#334155' : '#e2e8f0'
+            : undefined);
+      const strokeHex = dm?.strokeColor ?? defaultStroke;
+      const strokeW = dm?.strokeWeight ?? (strokeHex ? 1 : 0);
+
+      const defaultW = isContainer
+        ? horizontalKinds.has(n.kind) ? 560 : 440
+        : isSurfaceWidget
+          ? 384
+          : isBtn
+            ? 160
+            : isInput
+              ? 280
+              : isText
+                ? 360
+                : 240;
+      const defaultH = isContainer
+        ? horizontalKinds.has(n.kind) ? 64 : 180
+        : isSurfaceWidget
+          ? 160
+          : isBtn
+            ? 44
+            : isInput
+              ? 44
+              : n.kind === 'stat'
+                ? 40
+                : isText
+                  ? 28
+                  : 48;
+
+      const w = dm?.width ?? defaultW;
+      const h = dm?.height ?? defaultH;
+
+      const rawNodeLayout = typeof nodeAny.layout === 'string' ? nodeAny.layout : '';
+      const defaultLayoutMode: DesignLayoutMode = isContainer
+        ? rawNodeLayout === 'row' || rawNodeLayout === 'hstack' || horizontalKinds.has(n.kind)
+          ? 'HORIZONTAL'
+          : 'VERTICAL'
+        : isBtn || isInput
+          ? 'HORIZONTAL'
+          : 'NONE';
+
+      const layoutMode = dm?.layoutMode ?? defaultLayoutMode;
+      const isRootUi = !parentEdgeMap.has(n.id);
+      const defaultRadius =
+        connectedStyle?.radiusPx ??
+        (isContainer ? 16 : isSurfaceWidget ? 12 : isBtn ? 10 : isInput ? 10 : 8);
+      const cornerRadius = dm?.cornerRadius ?? defaultRadius;
+
+      const defaultPad = connectedStyle?.paddingPx ?? (isBtn ? 12 : isInput ? 12 : isContainer ? 20 : isSurfaceWidget ? 16 : 0);
+      const padT = dm?.paddingTop ?? defaultPad;
+      const padR = dm?.paddingRight ?? (isBtn ? 20 : defaultPad);
+      const padB = dm?.paddingBottom ?? defaultPad;
+      const padL = dm?.paddingLeft ?? (isBtn ? 20 : defaultPad);
+
+      const elevation = dm?.shadowElevation ?? (n.kind === 'card' || n.kind === 'tpl_root' || n.kind === 'modal' || isRootUi ? 'md' : 'none');
+
+      const displayChars =
+        isText || isBtn || isInput || isSurfaceWidget || n.kind === 'tpl_part'
+          ? String(isSurfaceWidget ? `${n.kind.replace(/_/g, ' ').toUpperCase()} · ${rawLabel}` : rawLabel)
+          : undefined;
+
       layerMap.set(n.id, {
         id: n.id,
         sourceNodeId: n.id,
         sourceNodeKind: n.kind,
-        name: n.name || label,
+        name: n.name || String(rawLabel),
         layerKind: isText ? 'TEXT' : n.kind === 'tpl_root' ? 'COMPONENT' : 'FRAME',
         parentId: parentEdgeMap.get(n.id) || null,
-        x: parentEdgeMap.has(n.id) ? 0 : autoX,
-        y: parentEdgeMap.has(n.id) ? 0 : 48,
-        absX: autoX,
-        absY: 48,
+        x: dm?.x ?? (isRootUi ? autoX : 0),
+        y: dm?.y ?? (isRootUi ? 48 : 0),
+        absX: dm?.x ?? autoX,
+        absY: dm?.y ?? 48,
         width: Math.max(40, w),
         height: Math.max(24, h),
-        cornerRadius: isBtn ? 10 : n.kind === 'card' || n.kind === 'tpl_root' ? 16 : 8,
-        opacity: 1,
-        clipContent: isContainer,
+        cornerRadius,
+        opacity: dm?.opacity ?? 1,
+        clipContent: false,
         fillColor: fillHex,
-        strokeColor: isContainer ? (isDark ? '#334155' : '#e2e8f0') : undefined,
-        strokeWeight: isContainer ? 1 : 0,
-        fills: [{ paintRole: 'fill', paintType: 'SOLID', color: fillHex, opacity: 1 }],
-        strokes: isContainer ? [{ paintRole: 'stroke', paintType: 'SOLID', color: isDark ? '#334155' : '#e2e8f0', opacity: 1, strokeWeight: 1 }] : [],
-        effects: n.kind === 'card' || n.kind === 'tpl_root' ? elevationToEffects('md') : [],
-        layoutMode: isContainer ? 'VERTICAL' : isBtn ? 'HORIZONTAL' : 'NONE',
-        primaryAxisSizingMode: 'AUTO',
-        counterAxisSizingMode: 'FIXED',
+        strokeColor: strokeHex,
+        strokeWeight: strokeW,
+        fills: [{ paintRole: 'fill', paintType: 'SOLID', color: fillHex, opacity: dm?.opacity ?? 1, boundVariable: dm?.boundFillVar }],
+        strokes: strokeHex && strokeW > 0 ? [{ paintRole: 'stroke', paintType: 'SOLID', color: strokeHex, opacity: 1, strokeWeight: strokeW }] : [],
+        effects: elevationToEffects(elevation),
+        layoutMode,
+        primaryAxisSizingMode: dm?.height !== undefined ? 'FIXED' : isContainer ? 'AUTO' : 'FIXED',
+        counterAxisSizingMode: dm?.width !== undefined ? 'FIXED' : isContainer ? 'AUTO' : 'FIXED',
         primaryAxisAlignItems: isBtn ? 'CENTER' : 'MIN',
-        counterAxisAlignItems: isBtn ? 'CENTER' : 'MIN',
-        itemSpacing: 16,
-        paddingTop: isBtn ? 10 : isContainer ? 24 : 0,
-        paddingRight: isBtn ? 20 : isContainer ? 24 : 0,
-        paddingBottom: isBtn ? 10 : isContainer ? 24 : 0,
-        paddingLeft: isBtn ? 20 : isContainer ? 24 : 0,
-        characters: isText || isBtn ? String(label) : undefined,
+        counterAxisAlignItems: isBtn || isInput ? 'CENTER' : 'MIN',
+        itemSpacing: dm?.itemSpacing ?? 16,
+        paddingTop: padT,
+        paddingRight: padR,
+        paddingBottom: padB,
+        paddingLeft: padL,
+        characters: displayChars,
         fontFamily: 'Inter',
-        fontSize: n.kind === 'stat' ? 28 : isBtn ? 14 : 15,
-        fontWeight: isBtn || n.kind === 'stat' ? 700 : 500,
-        lineHeight: 22,
+        fontSize: dm?.fontSize ?? connectedStyle?.fontSizePx ?? (n.kind === 'stat' ? 24 : n.kind === 'text' && isRootUi ? 20 : isBtn ? 14 : 14),
+        fontWeight: dm?.fontWeight ?? (isBtn || n.kind === 'stat' ? 700 : 500),
+        lineHeight: Math.round((dm?.fontSize ?? (n.kind === 'stat' ? 24 : 14)) * 1.4),
         letterSpacing: 0,
         textAlignHorizontal: isBtn ? 'CENTER' : 'LEFT',
-        interactiveRole: isBtn ? 'button' : n.kind === 'input' ? 'input' : n.kind === 'card' ? 'card' : 'none',
+        boundFillVar: dm?.boundFillVar,
+        interactiveRole: isBtn ? 'button' : isInput ? 'input' : n.kind === 'card' ? 'card' : 'none',
         children: []
       });
-      if (!parentEdgeMap.has(n.id)) autoX += w + 48;
+      if (isRootUi) autoX += w + 64;
     }
   }
 
@@ -807,67 +1009,100 @@ export function applyDesignLayerPatch(graph: SpecGraph, nodeId: string, patch: D
     if (node.kind === 'design_component') (node as DesignComponentNode).componentName = patch.name;
     if (node.kind === 'design_instance') (node as DesignInstanceNode).instanceName = patch.name;
   }
-  if (
+
+  const isNativeDesignLayer =
     node.kind === 'design_frame' ||
     node.kind === 'design_text' ||
     node.kind === 'design_vector_atom' ||
     node.kind === 'design_component' ||
-    node.kind === 'design_instance'
-  ) {
+    node.kind === 'design_instance';
+
+  if (isNativeDesignLayer) {
     if (patch.designX !== undefined) node.designX = Math.round(patch.designX);
     if (patch.designY !== undefined) node.designY = Math.round(patch.designY);
     if (patch.width !== undefined) node.width = Math.max(8, Math.round(patch.width));
     if (patch.height !== undefined) node.height = Math.max(8, Math.round(patch.height));
-  } else {
-    if (patch.width !== undefined) node.width = Math.max(24, Math.round(patch.width));
-    if (patch.height !== undefined) node.height = Math.max(24, Math.round(patch.height));
+
+    if (patch.fillColor !== undefined) {
+      if (node.kind === 'design_instance') node.fillOverride = patch.fillColor;
+      else node.fillColor = patch.fillColor;
+    }
+    if (patch.strokeColor !== undefined && (node.kind === 'design_frame' || node.kind === 'design_vector_atom' || node.kind === 'design_component')) {
+      node.strokeColor = patch.strokeColor;
+    }
+    if (patch.strokeWeight !== undefined && (node.kind === 'design_frame' || node.kind === 'design_vector_atom')) {
+      node.strokeWeight = Math.max(0, patch.strokeWeight);
+    }
+    if (patch.cornerRadius !== undefined && (node.kind === 'design_frame' || node.kind === 'design_vector_atom' || node.kind === 'design_component')) {
+      node.cornerRadius = Math.max(0, Math.round(patch.cornerRadius));
+    }
+    if (patch.opacity !== undefined && (node.kind === 'design_frame' || node.kind === 'design_text' || node.kind === 'design_vector_atom')) {
+      node.opacity = Math.max(0, Math.min(1, patch.opacity));
+    }
+    if (patch.characters !== undefined) {
+      if (node.kind === 'design_text') node.characters = patch.characters;
+      else if (node.kind === 'design_instance') node.textOverride = patch.characters;
+    }
+    if (patch.fontSize !== undefined && node.kind === 'design_text') {
+      node.fontSize = Math.max(8, Math.min(256, Math.round(patch.fontSize)));
+      node.lineHeight = Math.round(node.fontSize * 1.35);
+    }
+    if (patch.fontWeight !== undefined && node.kind === 'design_text') {
+      node.fontWeight = patch.fontWeight;
+    }
+    if (node.kind === 'design_frame') {
+      if (patch.layoutMode !== undefined) node.layoutMode = patch.layoutMode;
+      if (patch.itemSpacing !== undefined) node.itemSpacing = Math.max(0, Math.round(patch.itemSpacing));
+      if (patch.paddingTop !== undefined) node.paddingTop = Math.max(0, Math.round(patch.paddingTop));
+      if (patch.paddingRight !== undefined) node.paddingRight = Math.max(0, Math.round(patch.paddingRight));
+      if (patch.paddingBottom !== undefined) node.paddingBottom = Math.max(0, Math.round(patch.paddingBottom));
+      if (patch.paddingLeft !== undefined) node.paddingLeft = Math.max(0, Math.round(patch.paddingLeft));
+      if (patch.shadowElevation !== undefined) node.shadowElevation = patch.shadowElevation;
+    } else if (node.kind === 'design_component') {
+      if (patch.layoutMode !== undefined) node.layoutMode = patch.layoutMode;
+      if (patch.itemSpacing !== undefined) node.itemSpacing = Math.max(0, Math.round(patch.itemSpacing));
+      if (patch.paddingTop !== undefined) node.padding = Math.max(0, Math.round(patch.paddingTop));
+    }
+    return true;
   }
 
-  if (patch.fillColor !== undefined) {
-    if (node.kind === 'design_frame' || node.kind === 'design_text' || node.kind === 'design_vector_atom' || node.kind === 'design_component') {
-      node.fillColor = patch.fillColor;
-    } else if (node.kind === 'design_instance') {
-      node.fillOverride = patch.fillColor;
+  // Non-destructive bidirectional write-back for ALL existing LeanUI View / Control / ControlTemplate nodes!
+  // Never mutates Graph Canvas `node.width` / `node.height`; stores visual & layout overrides cleanly in `node.designMeta`
+  // while syncing semantic text/label/layout fields directly back into the SpecGraph node.
+  const dm = (node.designMeta = { ...(node.designMeta || {}) });
+  if (patch.designX !== undefined) dm.x = Math.round(patch.designX);
+  if (patch.designY !== undefined) dm.y = Math.round(patch.designY);
+  if (patch.width !== undefined) dm.width = Math.max(24, Math.round(patch.width));
+  if (patch.height !== undefined) dm.height = Math.max(20, Math.round(patch.height));
+  if (patch.fillColor !== undefined) dm.fillColor = patch.fillColor;
+  if (patch.strokeColor !== undefined) dm.strokeColor = patch.strokeColor;
+  if (patch.strokeWeight !== undefined) dm.strokeWeight = Math.max(0, patch.strokeWeight);
+  if (patch.cornerRadius !== undefined) dm.cornerRadius = Math.max(0, Math.round(patch.cornerRadius));
+  if (patch.opacity !== undefined) dm.opacity = Math.max(0, Math.min(1, patch.opacity));
+  if (patch.fontSize !== undefined) dm.fontSize = Math.max(8, Math.min(256, Math.round(patch.fontSize)));
+  if (patch.fontWeight !== undefined) dm.fontWeight = patch.fontWeight;
+  if (patch.layoutMode !== undefined) {
+    dm.layoutMode = patch.layoutMode;
+    if (node.kind === 'container') {
+      (node as { layout: string }).layout = patch.layoutMode === 'HORIZONTAL' ? 'row' : 'col';
     }
   }
-  if (patch.strokeColor !== undefined && (node.kind === 'design_frame' || node.kind === 'design_vector_atom' || node.kind === 'design_component')) {
-    node.strokeColor = patch.strokeColor;
-  }
-  if (patch.strokeWeight !== undefined && (node.kind === 'design_frame' || node.kind === 'design_vector_atom')) {
-    node.strokeWeight = Math.max(0, patch.strokeWeight);
-  }
-  if (patch.cornerRadius !== undefined && (node.kind === 'design_frame' || node.kind === 'design_vector_atom' || node.kind === 'design_component')) {
-    node.cornerRadius = Math.max(0, Math.round(patch.cornerRadius));
-  }
-  if (patch.opacity !== undefined && (node.kind === 'design_frame' || node.kind === 'design_text' || node.kind === 'design_vector_atom')) {
-    node.opacity = Math.max(0, Math.min(1, patch.opacity));
-  }
+  if (patch.itemSpacing !== undefined) dm.itemSpacing = Math.max(0, Math.round(patch.itemSpacing));
+  if (patch.paddingTop !== undefined) dm.paddingTop = Math.max(0, Math.round(patch.paddingTop));
+  if (patch.paddingRight !== undefined) dm.paddingRight = Math.max(0, Math.round(patch.paddingRight));
+  if (patch.paddingBottom !== undefined) dm.paddingBottom = Math.max(0, Math.round(patch.paddingBottom));
+  if (patch.paddingLeft !== undefined) dm.paddingLeft = Math.max(0, Math.round(patch.paddingLeft));
+  if (patch.shadowElevation !== undefined) dm.shadowElevation = patch.shadowElevation;
+
   if (patch.characters !== undefined) {
-    if (node.kind === 'design_text') node.characters = patch.characters;
-    else if (node.kind === 'design_instance') node.textOverride = patch.characters;
-    else if ('label' in node && typeof (node as { label?: string }).label === 'string') (node as { label: string }).label = patch.characters;
-    else if ('text' in node && typeof (node as { text?: string }).text === 'string') (node as { text: string }).text = patch.characters;
+    const rec = node as unknown as Record<string, unknown>;
+    if (typeof rec.label === 'string') rec.label = patch.characters;
+    else if (typeof rec.staticText === 'string') rec.staticText = patch.characters;
+    else if (typeof rec.text === 'string') rec.text = patch.characters;
+    else if (typeof rec.title === 'string') rec.title = patch.characters;
+    else if (typeof rec.placeholder === 'string') rec.placeholder = patch.characters;
   }
-  if (patch.fontSize !== undefined && node.kind === 'design_text') {
-    node.fontSize = Math.max(8, Math.min(256, Math.round(patch.fontSize)));
-    node.lineHeight = Math.round(node.fontSize * 1.35);
-  }
-  if (patch.fontWeight !== undefined && node.kind === 'design_text') {
-    node.fontWeight = patch.fontWeight;
-  }
-  if (node.kind === 'design_frame') {
-    if (patch.layoutMode !== undefined) node.layoutMode = patch.layoutMode;
-    if (patch.itemSpacing !== undefined) node.itemSpacing = Math.max(0, Math.round(patch.itemSpacing));
-    if (patch.paddingTop !== undefined) node.paddingTop = Math.max(0, Math.round(patch.paddingTop));
-    if (patch.paddingRight !== undefined) node.paddingRight = Math.max(0, Math.round(patch.paddingRight));
-    if (patch.paddingBottom !== undefined) node.paddingBottom = Math.max(0, Math.round(patch.paddingBottom));
-    if (patch.paddingLeft !== undefined) node.paddingLeft = Math.max(0, Math.round(patch.paddingLeft));
-    if (patch.shadowElevation !== undefined) node.shadowElevation = patch.shadowElevation;
-  } else if (node.kind === 'design_component') {
-    if (patch.layoutMode !== undefined) node.layoutMode = patch.layoutMode;
-    if (patch.itemSpacing !== undefined) node.itemSpacing = Math.max(0, Math.round(patch.itemSpacing));
-    if (patch.paddingTop !== undefined) node.padding = Math.max(0, Math.round(patch.paddingTop));
-  }
+
   return true;
 }
 
@@ -876,45 +1111,52 @@ export function alignDesignNodes(
   nodeIds: string[],
   op: 'left' | 'centerH' | 'right' | 'top' | 'centerV' | 'bottom' | 'distributeH' | 'distributeV'
 ): number {
-  const targets = graph.nodes.filter(
-    (n): n is DesignFrameNode | DesignTextNode | DesignVectorAtomNode | DesignComponentNode | DesignInstanceNode =>
-      nodeIds.includes(n.id) &&
-      ['design_frame', 'design_text', 'design_vector_atom', 'design_component', 'design_instance'].includes(n.kind)
-  );
+  const scene = projectGraphToDesignScene(graph);
+  const layerById = new Map<string, DesignSceneLayer>(scene.flatLayers.map((l) => [l.sourceNodeId, l]));
+  const targets = nodeIds
+    .map((id) => ({ node: graph.nodes.find((n) => n.id === id), layer: layerById.get(id) }))
+    .filter((t): t is { node: GraphNode; layer: DesignSceneLayer } => Boolean(t.node && t.layer));
   if (targets.length < 2) return 0;
 
-  const minX = Math.min(...targets.map((t) => t.designX));
-  const maxR = Math.max(...targets.map((t) => t.designX + t.width));
+  const minX = Math.min(...targets.map((t) => t.layer.x));
+  const maxR = Math.max(...targets.map((t) => t.layer.x + t.layer.width));
   const midX = (minX + maxR) / 2;
-  const minY = Math.min(...targets.map((t) => t.designY));
-  const maxB = Math.max(...targets.map((t) => t.designY + t.height));
+  const minY = Math.min(...targets.map((t) => t.layer.y));
+  const maxB = Math.max(...targets.map((t) => t.layer.y + t.layer.height));
   const midY = (minY + maxB) / 2;
 
-  if (op === 'left') targets.forEach((t) => { t.designX = Math.round(minX); });
-  else if (op === 'right') targets.forEach((t) => { t.designX = Math.round(maxR - t.width); });
-  else if (op === 'centerH') targets.forEach((t) => { t.designX = Math.round(midX - t.width / 2); });
-  else if (op === 'top') targets.forEach((t) => { t.designY = Math.round(minY); });
-  else if (op === 'bottom') targets.forEach((t) => { t.designY = Math.round(maxB - t.height); });
-  else if (op === 'centerV') targets.forEach((t) => { t.designY = Math.round(midY - t.height / 2); });
+  const setPos = (t: { node: GraphNode; layer: DesignSceneLayer }, x?: number, y?: number) => {
+    applyDesignLayerPatch(graph, t.node.id, {
+      ...(x !== undefined ? { designX: Math.round(x) } : {}),
+      ...(y !== undefined ? { designY: Math.round(y) } : {})
+    });
+  };
+
+  if (op === 'left') targets.forEach((t) => setPos(t, minX));
+  else if (op === 'right') targets.forEach((t) => setPos(t, maxR - t.layer.width));
+  else if (op === 'centerH') targets.forEach((t) => setPos(t, midX - t.layer.width / 2));
+  else if (op === 'top') targets.forEach((t) => setPos(t, undefined, minY));
+  else if (op === 'bottom') targets.forEach((t) => setPos(t, undefined, maxB - t.layer.height));
+  else if (op === 'centerV') targets.forEach((t) => setPos(t, undefined, midY - t.layer.height / 2));
   else if (op === 'distributeH' && targets.length >= 3) {
-    const sorted = [...targets].sort((a, b) => a.designX - b.designX);
-    const totalW = sorted.reduce((s, t) => s + t.width, 0);
-    const span = sorted[sorted.length - 1].designX + sorted[sorted.length - 1].width - sorted[0].designX;
+    const sorted = [...targets].sort((a, b) => a.layer.x - b.layer.x);
+    const totalW = sorted.reduce((s, t) => s + t.layer.width, 0);
+    const span = sorted[sorted.length - 1].layer.x + sorted[sorted.length - 1].layer.width - sorted[0].layer.x;
     const gap = Math.max(8, (span - totalW) / (sorted.length - 1));
-    let cur = sorted[0].designX;
+    let cur = sorted[0].layer.x;
     for (const t of sorted) {
-      t.designX = Math.round(cur);
-      cur += t.width + gap;
+      setPos(t, cur);
+      cur += t.layer.width + gap;
     }
   } else if (op === 'distributeV' && targets.length >= 3) {
-    const sorted = [...targets].sort((a, b) => a.designY - b.designY);
-    const totalH = sorted.reduce((s, t) => s + t.height, 0);
-    const span = sorted[sorted.length - 1].designY + sorted[sorted.length - 1].height - sorted[0].designY;
+    const sorted = [...targets].sort((a, b) => a.layer.y - b.layer.y);
+    const totalH = sorted.reduce((s, t) => s + t.layer.height, 0);
+    const span = sorted[sorted.length - 1].layer.y + sorted[sorted.length - 1].layer.height - sorted[0].layer.y;
     const gap = Math.max(8, (span - totalH) / (sorted.length - 1));
-    let cur = sorted[0].designY;
+    let cur = sorted[0].layer.y;
     for (const t of sorted) {
-      t.designY = Math.round(cur);
-      cur += t.height + gap;
+      setPos(t, undefined, cur);
+      cur += t.layer.height + gap;
     }
   }
   return targets.length;
@@ -1105,8 +1347,8 @@ export function auditDesignHeuristics(graph: SpecGraph, mode?: 'Light' | 'Dark' 
       }
     }
 
-    // 7. Nested Corner Radius Harmony (innerRadius <= outerRadius - padding when both > 0)
-    if (layer.parentId && layer.cornerRadius > 0) {
+    // 7. Nested Corner Radius Harmony (innerRadius <= outerRadius when both > 0; circular ellipses & pills exempt)
+    if (layer.parentId && layer.cornerRadius > 0 && layer.layerKind !== 'ELLIPSE') {
       const parent = layerById.get(layer.parentId);
       if (parent && parent.cornerRadius > 0 && layer.cornerRadius > parent.cornerRadius) {
         findings.push({
@@ -1214,54 +1456,48 @@ export function autoFixDesignHeuristics(graph: SpecGraph, mode?: 'Light' | 'Dark
     const node = finding.nodeId ? graph.nodes.find((n) => n.id === finding.nodeId) : undefined;
     const layer = finding.nodeId ? layerById.get(finding.nodeId) : undefined;
 
-    if (finding.category === 'grid_rhythm' && node) {
-      if (
-        node.kind === 'design_frame' ||
-        node.kind === 'design_text' ||
-        node.kind === 'design_vector_atom' ||
-        node.kind === 'design_component' ||
-        node.kind === 'design_instance'
-      ) {
-        node.designX = snap8(node.designX);
-        node.designY = snap8(node.designY);
-        node.width = snap4(node.width);
-        node.height = snap4(node.height);
-        if (node.kind === 'design_frame') node.itemSpacing = snap4(node.itemSpacing);
-        appliedFixes.push(`Snapped "${node.name}" to 4pt/8pt grid`);
-      }
-    } else if (finding.category === 'typography_scale' && node?.kind === 'design_text') {
-      node.fontSize = Math.max(12, node.fontSize);
-      node.lineHeight = Math.round(node.fontSize * 1.4);
-      appliedFixes.push(`Raised "${node.name}" fontSize to ${node.fontSize}px`);
-    } else if (finding.category === 'wcag_contrast' && node?.kind === 'design_text' && layer) {
+    if (finding.category === 'grid_rhythm' && node && layer) {
+      applyDesignLayerPatch(graph, node.id, {
+        designX: snap8(layer.x),
+        designY: snap8(layer.y),
+        width: snap4(layer.width),
+        height: snap4(layer.height),
+        ...(layer.layoutMode !== 'NONE' ? { itemSpacing: snap4(layer.itemSpacing || 16) } : {})
+      });
+      appliedFixes.push(`Snapped "${node.name}" to 4pt/8pt grid`);
+    } else if (finding.category === 'typography_scale' && node && layer) {
+      applyDesignLayerPatch(graph, node.id, { fontSize: Math.max(12, layer.fontSize || 14) });
+      appliedFixes.push(`Raised "${node.name}" fontSize to ${Math.max(12, layer.fontSize || 14)}px`);
+    } else if (finding.category === 'wcag_contrast' && node && layer) {
       const parent = layer.parentId ? layerById.get(layer.parentId) : null;
       const bgHex = parent?.fillColor || scene.backgroundColor;
-      node.fillColor = pickAccessibleTextColor(bgHex);
-      appliedFixes.push(`Fixed WCAG contrast on "${node.name}" → ${node.fillColor}`);
-    } else if (finding.category === 'touch_target' && node) {
-      if (node.kind === 'design_component' || node.kind === 'design_instance' || node.kind === 'design_frame') {
-        node.height = Math.max(44, node.height);
-        appliedFixes.push(`Expanded "${node.name}" height to ${node.height}px touch target`);
-      }
-    } else if ((finding.category === 'auto_layout' || finding.category === 'overlap_clipping') && node?.kind === 'design_frame') {
-      node.layoutMode = 'VERTICAL';
-      node.itemSpacing = Math.max(12, snap4(node.itemSpacing || 16));
-      node.paddingTop = Math.max(16, node.paddingTop);
-      node.paddingRight = Math.max(16, node.paddingRight);
-      node.paddingBottom = Math.max(16, node.paddingBottom);
-      node.paddingLeft = Math.max(16, node.paddingLeft);
-      appliedFixes.push(`Enabled VERTICAL Auto-Layout (gap ${node.itemSpacing}px) on "${node.frameName}"`);
-    } else if (finding.category === 'whitespace_padding' && node?.kind === 'design_frame') {
-      node.paddingTop = 20;
-      node.paddingRight = 20;
-      node.paddingBottom = 20;
-      node.paddingLeft = 20;
-      appliedFixes.push(`Added 20px breathing room padding to "${node.frameName}"`);
+      const fixedColor = pickAccessibleTextColor(bgHex);
+      applyDesignLayerPatch(graph, node.id, { fillColor: fixedColor });
+      appliedFixes.push(`Fixed WCAG contrast on "${node.name}" → ${fixedColor}`);
+    } else if (finding.category === 'touch_target' && node && layer) {
+      const nextH = Math.max(44, layer.height);
+      applyDesignLayerPatch(graph, node.id, { height: nextH });
+      appliedFixes.push(`Expanded "${node.name}" height to ${nextH}px touch target`);
+    } else if ((finding.category === 'auto_layout' || finding.category === 'overlap_clipping') && node && layer) {
+      const gap = Math.max(12, snap4(layer.itemSpacing || 16));
+      applyDesignLayerPatch(graph, node.id, {
+        layoutMode: 'VERTICAL',
+        itemSpacing: gap,
+        paddingTop: Math.max(16, layer.paddingTop),
+        paddingRight: Math.max(16, layer.paddingRight),
+        paddingBottom: Math.max(16, layer.paddingBottom),
+        paddingLeft: Math.max(16, layer.paddingLeft)
+      });
+      appliedFixes.push(`Enabled VERTICAL Auto-Layout (gap ${gap}px) on "${node.name}"`);
+    } else if (finding.category === 'whitespace_padding' && node) {
+      applyDesignLayerPatch(graph, node.id, { paddingTop: 20, paddingRight: 20, paddingBottom: 20, paddingLeft: 20 });
+      appliedFixes.push(`Added 20px breathing room padding to "${node.name}"`);
     } else if (finding.category === 'corner_harmony' && node && layer?.parentId) {
       const parent = layerById.get(layer.parentId);
-      if (parent && (node.kind === 'design_frame' || node.kind === 'design_vector_atom' || node.kind === 'design_component')) {
-        node.cornerRadius = Math.max(4, parent.cornerRadius - 4);
-        appliedFixes.push(`Harmonized nested radius on "${node.name}" → ${node.cornerRadius}px`);
+      if (parent) {
+        const nextR = Math.max(4, parent.cornerRadius - 4);
+        applyDesignLayerPatch(graph, node.id, { cornerRadius: nextR });
+        appliedFixes.push(`Harmonized nested radius on "${node.name}" → ${nextR}px`);
       }
     } else if (finding.category === 'figma_readiness' && node) {
       const suffix = node.id.slice(-3);
@@ -1490,10 +1726,13 @@ function renderLayerToSvg(layer: DesignSceneLayer): string {
     parts.push(
       `<rect x="${layer.absX}" y="${layer.absY}" width="${layer.width}" height="${layer.height}" rx="${layer.cornerRadius}" fill="${escapeXml(fill)}" opacity="${layer.opacity}"${stroke && sw > 0 ? ` stroke="${escapeXml(stroke)}" stroke-width="${sw}"` : ''} />`
     );
-    if (layer.layerKind === 'INSTANCE' && layer.characters && layer.children.length === 0) {
+    if ((layer.layerKind === 'INSTANCE' || layer.layerKind === 'FRAME' || layer.layerKind === 'COMPONENT') && layer.characters && layer.children.length === 0) {
       const txtColor = pickAccessibleTextColor(fill);
+      const isCentered = layer.layerKind === 'INSTANCE' || layer.interactiveRole === 'button';
+      const tx = isCentered ? layer.absX + layer.width / 2 : layer.absX + 14;
+      const anchor = isCentered ? 'middle' : 'start';
       parts.push(
-        `<text x="${layer.absX + layer.width / 2}" y="${layer.absY + layer.height / 2 + 5}" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="${layer.fontSize || 14}" font-weight="600" fill="${txtColor}">${escapeXml(layer.characters)}</text>`
+        `<text x="${tx}" y="${layer.absY + layer.height / 2 + 5}" text-anchor="${anchor}" font-family="Inter, system-ui, sans-serif" font-size="${layer.fontSize || 14}" font-weight="${isCentered ? 600 : 500}" fill="${txtColor}">${escapeXml(layer.characters)}</text>`
       );
     }
   }
@@ -1810,9 +2049,10 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
             ? 'ecommerce_checkout'
             : 'saas_dashboard';
 
-  const isDark = /dark|midnight|obsidian|cyber|neon|glass/.test(q);
+  const isDark =
+    (/\b(dark|midnight|obsidian|cyber|neon|glass)\b/.test(q) && !/\blight\s*(and|&|\/)\s*dark\b/.test(q));
   const theme: 'Light' | 'Dark' = isDark ? 'Dark' : 'Light';
-  const brandColor = /emerald|green|mint/.test(q)
+  const lightBrandColor = /emerald|green|mint/.test(q)
     ? '#059669'
     : /violet|purple|indigo/.test(q)
       ? '#7c3aed'
@@ -1821,6 +2061,16 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
         : /rose|pink|red/.test(q)
           ? '#e11d48'
           : '#2563eb';
+  const darkBrandColor = /emerald|green|mint/.test(q)
+    ? '#34d399'
+    : /violet|purple|indigo/.test(q)
+      ? '#a78bfa'
+      : /amber|orange|gold/.test(q)
+        ? '#fbbf24'
+        : /rose|pink|red/.test(q)
+          ? '#fb7185'
+          : '#60a5fa';
+  const brandColor = isDark ? darkBrandColor : lightBrandColor;
 
   const bgCanvas = isDark ? '#0b1120' : '#f1f5f9';
   const bgSurface = isDark ? '#111827' : '#ffffff';
@@ -1848,19 +2098,76 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     edges.push({ id: `de_${eSeq++}`, fromNode, fromPort, toNode, toPort });
   };
 
-  // Design Variables (Light & Dark modes)
+  // Visual Organization Groups (Left-to-Right Story Columns — Zero Overlap!)
+  const grpTokens: GraphNode = {
+    id: 'grp_vd_tokens',
+    category: 'organization',
+    kind: 'group',
+    name: '1 · Design Tokens (Light & Dark)',
+    color: '#6366f1',
+    x: 20,
+    y: 16,
+    width: 280,
+    height: 620
+  };
+  const grpAtoms: GraphNode = {
+    id: 'grp_vd_atoms',
+    category: 'organization',
+    kind: 'group',
+    name: '2 · Atomic Styles & Auto-Layout',
+    color: '#8b5cf6',
+    x: 330,
+    y: 16,
+    width: 280,
+    height: 620
+  };
+  const grpContent: GraphNode = {
+    id: 'grp_vd_content',
+    category: 'organization',
+    kind: 'group',
+    name: '3 · Leaf Text, CTA & Sparkline',
+    color: '#0ea5e9',
+    x: 640,
+    y: 16,
+    width: 560,
+    height: 620
+  };
+  const grpHierarchy: GraphNode = {
+    id: 'grp_vd_hierarchy',
+    category: 'organization',
+    kind: 'group',
+    name: '4 · Auto-Layout Artboard Tree',
+    color: '#10b981',
+    x: 1230,
+    y: 16,
+    width: 560,
+    height: 620
+  };
+  const grpViews: GraphNode = {
+    id: 'grp_vd_views',
+    category: 'organization',
+    kind: 'group',
+    name: '5 · Page & Live Design Previews',
+    color: '#f59e0b',
+    x: 1820,
+    y: 16,
+    width: 560,
+    height: 620
+  };
+
+  // Column 1: Design Variables (Light & Dark modes)
   const vBrand: DesignVariableAtomNode = {
     id: 'dv_brand',
     category: 'design',
     kind: 'design_variable_atom',
     name: 'BrandPrimary',
-    x: 40,
-    y: 40,
+    x: 48,
+    y: 68,
     collectionName: 'Semantic Theme',
     tokenName: 'color/brand/primary',
     varType: 'COLOR',
-    lightValue: brandColor,
-    darkValue: brandColor,
+    lightValue: lightBrandColor,
+    darkValue: darkBrandColor,
     description: 'Primary interactive accent'
   };
   const vSurface: DesignVariableAtomNode = {
@@ -1868,8 +2175,8 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     category: 'design',
     kind: 'design_variable_atom',
     name: 'SurfaceCard',
-    x: 40,
-    y: 160,
+    x: 48,
+    y: 210,
     collectionName: 'Semantic Theme',
     tokenName: 'color/surface/card',
     varType: 'COLOR',
@@ -1882,8 +2189,8 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     category: 'design',
     kind: 'design_variable_atom',
     name: 'TextPrimary',
-    x: 40,
-    y: 280,
+    x: 48,
+    y: 352,
     collectionName: 'Semantic Theme',
     tokenName: 'color/text/primary',
     varType: 'COLOR',
@@ -1896,8 +2203,8 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     category: 'design',
     kind: 'design_variable_atom',
     name: 'SpaceMd',
-    x: 40,
-    y: 400,
+    x: 48,
+    y: 494,
     collectionName: 'Spacing Scale',
     tokenName: 'spacing/md',
     varType: 'FLOAT',
@@ -1907,13 +2214,14 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     description: 'Base 8pt layout rhythm'
   };
 
+  // Column 2: Atomic Paint, Elevation Effect, Auto-Layout & Master Component
   const pBrand: DesignPaintAtomNode = {
     id: 'dp_brand',
     category: 'design',
     kind: 'design_paint_atom',
     name: 'BrandGradient',
-    x: 280,
-    y: 40,
+    x: 358,
+    y: 68,
     paintRole: 'fill',
     paintType: 'GRADIENT_LINEAR',
     color: brandColor,
@@ -1927,8 +2235,8 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     category: 'design',
     kind: 'design_effect_atom',
     name: 'CardElevation',
-    x: 280,
-    y: 160,
+    x: 358,
+    y: 210,
     effectType: /glass/.test(q) ? 'BACKGROUND_BLUR' : 'DROP_SHADOW',
     color: '#0f172a',
     opacity: 0.14,
@@ -1943,8 +2251,8 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     category: 'design',
     kind: 'design_layout_atom',
     name: 'AutoLayoutCol',
-    x: 280,
-    y: 280,
+    x: 358,
+    y: 352,
     layoutMode: 'VERTICAL',
     primaryAxisSizingMode: 'FIXED',
     counterAxisSizingMode: 'FIXED',
@@ -1960,14 +2268,14 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     constraintV: 'MIN'
   };
 
-  // Master CTA Button Component
+  // Master CTA Button Component (bottom of Col 2)
   const cmpBtn: DesignComponentNode = {
     id: 'dc_btn_primary',
     category: 'design',
     kind: 'design_component',
     name: 'ButtonPrimary',
-    x: 540,
-    y: 40,
+    x: 358,
+    y: 494,
     componentName: 'Button / Primary',
     variantGroup: 'Button',
     variantProps: 'size=md,state=default',
@@ -2376,7 +2684,31 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     y: 160
   };
 
+  // Clean, non-overlapping left-to-right story coordinates inside the 5 visual groups
+  // Group 3 (640..1200): Leaf content — Hero Text, CTA Instance, Sparkline, KPI Text Leaves
+  headingTxt.x = 668; headingTxt.y = 68;
+  ctaInst.x = 668; ctaInst.y = 210;
+  sparkVec.x = 668; sparkVec.y = 352;
+  kpi1Val.x = 948; kpi1Val.y = 68;
+  kpi1Lbl.x = 948; kpi1Lbl.y = 210;
+  kpi2Val.x = 948; kpi2Val.y = 352;
+  kpi2Lbl.x = 948; kpi2Lbl.y = 494;
+
+  // Group 4 (1230..1790): Auto-Layout Artboard Tree (Cards -> Rows -> Main Artboard)
+  headerFrame.x = 1258; headerFrame.y = 68;
+  kpi1.x = 1258; kpi1.y = 210;
+  kpi2.x = 1258; kpi2.y = 352;
+  kpiRow.x = 1258; kpiRow.y = 494;
+  mainFrame.x = 1538; mainFrame.y = 250;
+
+  // Group 5 (1820..2380): Design Page & Live Interactive Views
+  pageNode.x = 1848; pageNode.y = 250;
+  rootContainer.x = 1848; rootContainer.y = 430;
+  artboardView.x = 2128; artboardView.y = 170;
+  dsBoard.x = 2128; dsBoard.y = 370;
+
   nodes.push(
+    grpTokens, grpAtoms, grpContent, grpHierarchy, grpViews,
     vBrand, vSurface, vText, vSpace,
     pBrand, effCard, layCol,
     cmpBtn, mainFrame, headerFrame, headingTxt, ctaInst,

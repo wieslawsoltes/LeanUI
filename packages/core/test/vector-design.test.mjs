@@ -23,9 +23,13 @@ import {
   designTextToSubGraph,
   exportGraphToFigmaBundle,
   generateDesignGraphFromPrompt,
+  getEffectiveNodeSize,
   getNodePorts,
   isAtomicNodeKind,
-  projectGraphToDesignScene
+  isDesignArtboardNode,
+  projectGraphToDesignScene,
+  resetNodeSizes,
+  setNodeSize
 } from '../dist/index.js';
 
 const DESIGN_ATOMIC_KINDS = [
@@ -192,4 +196,79 @@ test('Updated Catalog Counts: 48 Presets, 34 Solution, 19 Project & 55 Item Temp
   assert.equal(SOLUTION_TEMPLATES.length, 34);
   assert.equal(PROJECT_TEMPLATES.length, 19);
   assert.equal(MODULE_TEMPLATES.length, 55);
+});
+
+test('Compact Graph Canvas card sizing separates Artboard pixel size from Graph Card size & both flagship presets score A+ with grouped columns', () => {
+  for (const key of ['vector_design_saas_studio', 'design_component_kit_studio']) {
+    const g = clonePreset(key);
+    const groups = g.nodes.filter((n) => n.kind === 'group');
+    assert.ok(groups.length >= 5, `${key} should be organized into >= 5 visual story groups`);
+
+    // Verify NO design_frame/component/text/vector node explodes to artboard size on the Graph Canvas!
+    for (const n of g.nodes) {
+      if (isDesignArtboardNode(n)) {
+        const eff = getEffectiveNodeSize(n);
+        assert.equal(eff.width, 222, `${key}:${n.name} graph card width should stay compact 222px (not artboard width ${n.width})`);
+        assert.ok(eff.height <= 220, `${key}:${n.name} graph card height should stay compact (got ${eff.height})`);
+      }
+    }
+
+    // Verify setNodeSize / resetNodeSizes on Graph Canvas never clobber Artboard geometry
+    const frame = g.nodes.find((n) => n.kind === 'design_frame');
+    const origArtW = frame.width;
+    const origArtH = frame.height;
+    setNodeSize(frame, { width: 260, height: 140 });
+    assert.equal(frame.width, origArtW, 'Graph card resize must not alter artboard width');
+    assert.equal(frame.height, origArtH, 'Graph card resize must not alter artboard height');
+    assert.equal(getEffectiveNodeSize(frame).width, 260);
+    resetNodeSizes(g.nodes, new Set([frame.id]));
+    assert.equal(frame.width, origArtW, 'resetNodeSizes must preserve artboard width');
+    assert.equal(getEffectiveNodeSize(frame).width, 222);
+
+    // Verify both flagship presets score A+ out-of-the-box
+    const audit = auditDesignHeuristics(g);
+    assert.ok(audit.score >= 95, `${key} should score >= 95/100 (A+), got ${audit.score}`);
+    assert.equal(audit.grade, 'A+');
+  }
+});
+
+test('Universal Design Mode works seamlessly on ALL existing non-design samples without refactoring (projection, designMeta write-back, hybrid insert & Figma export)', () => {
+  const counter = clonePreset('counter');
+  const scene0 = projectGraphToDesignScene(counter);
+  assert.ok(scene0.flatLayers.length >= 4, 'Counter preset should project all view nodes into Design Scene');
+
+  const btn = counter.nodes.find((n) => n.kind === 'button');
+  assert.ok(btn);
+  const origCardW = btn.width;
+  applyDesignLayerPatch(counter, btn.id, {
+    fillColor: '#059669',
+    cornerRadius: 16,
+    characters: '+1 Verified',
+    width: 184,
+    height: 48
+  });
+  assert.equal(btn.label, '+1 Verified', 'Semantic button label should sync directly to SpecGraph');
+  assert.equal(btn.designMeta?.fillColor, '#059669', 'Visual overrides store non-destructively in designMeta');
+  assert.equal(btn.designMeta?.cornerRadius, 16);
+  assert.equal(btn.width, origCardW, 'Design Mode resize must NOT mutate Graph Canvas card width on standard UI nodes');
+
+  // Hybrid editing: adding a design_vector_atom alongside Counter UI keeps ALL existing Counter layers visible!
+  const rect = createDefaultNode('design_vector_atom', 1, 900, 120);
+  counter.nodes.push(rect);
+  const hybridScene = projectGraphToDesignScene(counter);
+  assert.equal(hybridScene.flatLayers.length, scene0.flatLayers.length + 1, 'Hybrid Design Scene must preserve existing app UI layers alongside new design_* nodes');
+
+  // Heuristic Auto-Fix + Real Figma Export work cleanly on existing presets too!
+  const fix = autoFixDesignHeuristics(counter);
+  assert.ok(fix.scoreAfter >= fix.scoreBefore);
+  const figma = exportGraphToFigmaBundle(counter);
+  assert.ok(figma.figmaPluginCode.includes('figma.createFrame'));
+  assert.ok(figma.designSvg.includes('+1 Verified'));
+
+  // Verify ALL 48 built-in presets project cleanly into Design Mode without refactoring!
+  for (const preset of PRESET_LIST) {
+    const g = clonePreset(preset.key);
+    const sc = projectGraphToDesignScene(g);
+    assert.ok(sc.flatLayers.length >= 1, `Preset ${preset.key} should project cleanly into Design Mode without refactoring`);
+  }
 });

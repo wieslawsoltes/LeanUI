@@ -29,6 +29,7 @@ interface DesignViewportState {
   zoom: number;
   showGrid: boolean;
   activeMode: 'Light' | 'Dark' | 'Compact';
+  lastGraphKey: string;
   showAuditPopover: boolean;
   promptText: string;
 }
@@ -37,6 +38,7 @@ const vpState: DesignViewportState = {
   zoom: 0.9,
   showGrid: true,
   activeMode: 'Light',
+  lastGraphKey: '',
   showAuditPopover: false,
   promptText: ''
 };
@@ -169,14 +171,29 @@ function renderArtboardLayerHtml(layer: DesignSceneLayer, selectedIds: Set<strin
     `;
   }
 
+  const isDarkBg = (() => {
+    const hex = (layer.fillColor || '#ffffff').replace('#', '');
+    if (hex.length !== 6) return false;
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 145;
+  })();
+  const autoTextColor = isDarkBg ? '#ffffff' : '#0f172a';
+
   const instanceInner =
     layer.layerKind === 'INSTANCE' && layer.children.length === 0 && layer.characters
-      ? `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:${layer.fontSize || 14}px;font-weight:600;color:#ffffff;pointer-events:none;padding:0 12px">${esc(layer.characters)}</div>`
+      ? `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:${layer.fontSize || 14}px;font-weight:600;color:${autoTextColor};pointer-events:none;padding:0 12px">${esc(layer.characters)}</div>`
       : '';
 
   const componentInner =
     layer.layerKind === 'COMPONENT' && layer.children.length === 0
-      ? `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:13px;font-weight:600;color:${layer.fillColor === '#ffffff' ? '#0f172a' : '#ffffff'};pointer-events:none;padding:0 12px">❖ ${esc(layer.name)}</div>`
+      ? `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:13px;font-weight:600;color:${autoTextColor};pointer-events:none;padding:0 12px">❖ ${esc(layer.name)}</div>`
+      : '';
+
+  const frameLeafInner =
+    layer.layerKind === 'FRAME' && layer.children.length === 0 && layer.characters
+      ? `<div style="display:flex;align-items:center;justify-content:${layer.interactiveRole === 'button' ? 'center' : 'flex-start'};width:100%;height:100%;font-size:${layer.fontSize || 14}px;font-weight:${layer.interactiveRole === 'button' ? 600 : 500};color:${autoTextColor};pointer-events:none;padding:0 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(layer.characters)}</div>`
       : '';
 
   return `
@@ -184,7 +201,7 @@ function renderArtboardLayerHtml(layer: DesignSceneLayer, selectedIds: Set<strin
          data-vd-layer="${esc(layer.sourceNodeId)}"
          style="left:${layer.x}px;top:${layer.y}px;width:${layer.width}px;height:${layer.height}px;background:${esc(bg)};border:${borderCss};border-radius:${radiusCss};opacity:${layer.opacity};${boxShadow ? `box-shadow:${boxShadow};` : ''}${backdropFilter ? `backdrop-filter:${backdropFilter};-webkit-backdrop-filter:${backdropFilter};` : ''}${layer.clipContent ? 'overflow:hidden;' : ''}">
       ${labelBadge}
-      ${instanceInner}${componentInner}
+      ${instanceInner}${componentInner}${frameLeafInner}
       ${layer.children.map((ch) => renderArtboardLayerHtml(ch, selectedIds)).join('')}
       ${handlesHtml}
     </div>
@@ -252,8 +269,10 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
 
   const graph: SpecGraph = { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges };
   const pageNode = state.nodes.find((n) => n.kind === 'design_page');
-  if (pageNode && pageNode.kind === 'design_page' && !vpState.activeMode) {
-    vpState.activeMode = pageNode.activeMode;
+  const graphKey = `${state.appTitle || ''}::${pageNode?.id || state.nodes[0]?.id || ''}`;
+  if (graphKey !== vpState.lastGraphKey) {
+    vpState.lastGraphKey = graphKey;
+    vpState.activeMode = pageNode && pageNode.kind === 'design_page' ? pageNode.activeMode : 'Light';
   }
 
   const scene = projectGraphToDesignScene(graph, vpState.activeMode);
@@ -407,7 +426,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
                   </div>
 
                   ${
-                    selectedNode.kind === 'design_frame' || selectedNode.kind === 'design_component'
+                    selectedLayer.layerKind === 'FRAME' || selectedLayer.layerKind === 'COMPONENT'
                       ? `<div class="vd-section-lbl">AUTO-LAYOUT</div>
                          <div class="vd-grid-2">
                            <label class="vd-field"><span>Direction</span>
@@ -425,23 +444,19 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
                   }
 
                   ${
-                    selectedLayer.layerKind === 'TEXT' || selectedNode.kind === 'design_instance'
+                    selectedLayer.layerKind === 'TEXT' || selectedNode.kind === 'design_instance' || selectedLayer.characters !== undefined
                       ? `<div class="vd-section-lbl">TYPOGRAPHY</div>
                          <label class="vd-field"><span>Text</span><input class="vd-inp" data-vd-prop="characters" value="${esc(selectedLayer.characters || '')}" /></label>
-                         ${
-                           selectedNode.kind === 'design_text'
-                             ? `<div class="vd-grid-2">
-                                  <label class="vd-field"><span>Size</span><input class="vd-inp" type="number" data-vd-prop="fontSize" value="${selectedLayer.fontSize || 15}" /></label>
-                                  <label class="vd-field"><span>Weight</span>
-                                    <select class="vd-inp" data-vd-prop="fontWeight">
-                                      ${[400, 500, 600, 700, 800]
-                                        .map((w) => `<option value="${w}"${(selectedLayer.fontWeight || 500) === w ? ' selected' : ''}>${w}</option>`)
-                                        .join('')}
-                                    </select>
-                                  </label>
-                                </div>`
-                             : ''
-                         }`
+                         <div class="vd-grid-2">
+                           <label class="vd-field"><span>Size</span><input class="vd-inp" type="number" data-vd-prop="fontSize" value="${selectedLayer.fontSize || 15}" /></label>
+                           <label class="vd-field"><span>Weight</span>
+                             <select class="vd-inp" data-vd-prop="fontWeight">
+                               ${[400, 500, 600, 700, 800]
+                                 .map((w) => `<option value="${w}"${(selectedLayer.fontWeight || 500) === w ? ' selected' : ''}>${w}</option>`)
+                                 .join('')}
+                             </select>
+                           </label>
+                         </div>`
                       : ''
                   }
 
@@ -453,11 +468,17 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
                     <label class="vd-field"><span>Stroke W</span><input class="vd-inp" type="number" min="0" max="12" data-vd-prop="strokeWeight" value="${selectedLayer.strokeWeight}" /></label>
                   </div>
                   ${
-                    selectedNode.kind === 'design_frame'
+                    selectedLayer.layerKind === 'FRAME' || selectedLayer.layerKind === 'COMPONENT'
                       ? `<label class="vd-field"><span>Elevation / Effect</span>
                            <select class="vd-inp" data-vd-prop="shadowElevation">
                              ${(['none', 'sm', 'md', 'lg', 'glass'] as const)
-                               .map((e) => `<option value="${e}"${(selectedNode as DesignFrameNode).shadowElevation === e ? ' selected' : ''}>${e}</option>`)
+                               .map((e) => {
+                                 const curElev =
+                                   selectedNode.kind === 'design_frame'
+                                     ? (selectedNode as DesignFrameNode).shadowElevation
+                                     : selectedNode.designMeta?.shadowElevation || 'none';
+                                 return `<option value="${e}"${curElev === e ? ' selected' : ''}>${e}</option>`;
+                               })
                                .join('')}
                            </select>
                          </label>`

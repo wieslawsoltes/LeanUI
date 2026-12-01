@@ -498,6 +498,29 @@ export interface AtomicBlockReference {
   customAtomicGraph?: SpecGraph;
 }
 
+/** Non-destructive Vector Design Mode overrides so ANY LeanUI node can be visually styled, laid out, audited & exported to Figma without refactoring its schema or altering Graph Canvas card size. */
+export interface NodeDesignMeta {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  fillColor?: string;
+  strokeColor?: string;
+  strokeWeight?: number;
+  cornerRadius?: number;
+  opacity?: number;
+  fontSize?: number;
+  fontWeight?: number;
+  layoutMode?: 'NONE' | 'HORIZONTAL' | 'VERTICAL';
+  itemSpacing?: number;
+  paddingTop?: number;
+  paddingRight?: number;
+  paddingBottom?: number;
+  paddingLeft?: number;
+  shadowElevation?: 'none' | 'sm' | 'md' | 'lg' | 'glass';
+  boundFillVar?: string;
+}
+
 export interface BaseNode {
   id: string;
   category: NodeCategory;
@@ -509,6 +532,12 @@ export interface BaseNode {
   width?: number;
   /** Optional explicit height in world pixels (when resized or auto-sized). */
   height?: number;
+  /** Graph Canvas card width override for nodes whose `width`/`height` store Design Artboard pixel dimensions. */
+  cardWidth?: number;
+  /** Graph Canvas card height override for nodes whose `width`/`height` store Design Artboard pixel dimensions. */
+  cardHeight?: number;
+  /** Non-destructive Vector Design Mode styling/layout overrides (enables full Design Mode on all existing LeanUI nodes without refactoring). */
+  designMeta?: NodeDesignMeta;
   /** Sizing strategy: 'hug' wraps tightly, 'auto' fits content smartly, 'fixed' honors manual W/H. */
   sizingMode?: NodeSizingMode;
   minWidth?: number;

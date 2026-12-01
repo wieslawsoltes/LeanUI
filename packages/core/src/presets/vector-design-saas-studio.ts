@@ -11,7 +11,18 @@ export const VECTOR_DESIGN_SAAS_STUDIO_PRESET: PresetDefinition = {
   label: '🎨 Vector Design Studio · SaaS Product & Figma Export',
   title: 'VectorDesignSaaSStudio',
   nodes: [
-    // Formal Lean 4 State + Invariant demonstrating verified design constraints
+    // Formal Lean 4 Ergonomics Proof Group (cleanly positioned beneath Tokens & Styles)
+    {
+      id: 'grp_vd_lean_proofs',
+      category: 'organization',
+      kind: 'group',
+      name: '0 · Formal Lean 4 Ergonomics Proof',
+      color: '#ec4899',
+      x: 20,
+      y: 668,
+      width: 590,
+      height: 290
+    },
     {
       id: 'st_grid_unit',
       category: 'viewmodel',
@@ -19,8 +30,8 @@ export const VECTOR_DESIGN_SAAS_STUDIO_PRESET: PresetDefinition = {
       name: 'gridUnitPx',
       leanType: 'Nat',
       initValue: '8',
-      x: 40,
-      y: 560
+      x: 48,
+      y: 720
     },
     {
       id: 'st_min_target',
@@ -29,8 +40,8 @@ export const VECTOR_DESIGN_SAAS_STUDIO_PRESET: PresetDefinition = {
       name: 'minTouchPx',
       leanType: 'Nat',
       initValue: '44',
-      x: 40,
-      y: 680
+      x: 48,
+      y: 842
     },
     {
       id: 'inv_design_ergo',
@@ -38,8 +49,8 @@ export const VECTOR_DESIGN_SAAS_STUDIO_PRESET: PresetDefinition = {
       kind: 'invariant',
       name: 'designErgonomicsSafe',
       expr: 'gridUnitPx >= 4 && minTouchPx >= 40',
-      x: 320,
-      y: 620
+      x: 358,
+      y: 778
     },
     ...built.graph.nodes
   ],

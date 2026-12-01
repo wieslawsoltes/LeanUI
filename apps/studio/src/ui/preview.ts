@@ -4305,6 +4305,42 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     });
   }
 
+  // Apply non-destructive Vector Design Mode (`node.designMeta`) styling live to ANY existing sample preview element
+  const designMetaById = new Map(graph.nodes.filter((n) => n.designMeta).map((n) => [n.id, n]));
+  if (designMetaById.size > 0) {
+    mount.querySelectorAll<HTMLElement>('[data-preview-node-id]').forEach((el) => {
+      const node = designMetaById.get(el.dataset.previewNodeId || '');
+      const dm = node?.designMeta;
+      if (!node || !dm) return;
+      const isTextKind = node.kind === 'text' || node.kind === 'stat' || node.kind === 'badge';
+      if (dm.fillColor) {
+        if (isTextKind) el.style.color = dm.fillColor;
+        else el.style.background = dm.fillColor;
+      }
+      if (dm.strokeColor && (dm.strokeWeight ?? 1) > 0) {
+        el.style.border = `${dm.strokeWeight ?? 1}px solid ${dm.strokeColor}`;
+      }
+      if (dm.cornerRadius !== undefined) el.style.borderRadius = `${dm.cornerRadius}px`;
+      if (dm.opacity !== undefined) el.style.opacity = String(dm.opacity);
+      if (dm.fontSize !== undefined) el.style.fontSize = `${dm.fontSize}px`;
+      if (dm.fontWeight !== undefined) el.style.fontWeight = String(dm.fontWeight);
+      if (dm.itemSpacing !== undefined) el.style.gap = `${dm.itemSpacing}px`;
+      if (dm.paddingTop !== undefined) el.style.paddingTop = `${dm.paddingTop}px`;
+      if (dm.paddingRight !== undefined) el.style.paddingRight = `${dm.paddingRight}px`;
+      if (dm.paddingBottom !== undefined) el.style.paddingBottom = `${dm.paddingBottom}px`;
+      if (dm.paddingLeft !== undefined) el.style.paddingLeft = `${dm.paddingLeft}px`;
+      if (dm.shadowElevation === 'sm') el.style.boxShadow = '0 2px 6px rgba(15,23,42,0.08)';
+      else if (dm.shadowElevation === 'md') el.style.boxShadow = '0 8px 20px -2px rgba(15,23,42,0.14)';
+      else if (dm.shadowElevation === 'lg') el.style.boxShadow = '0 16px 36px -4px rgba(15,23,42,0.22)';
+      else if (dm.shadowElevation === 'glass') {
+        el.style.backdropFilter = 'blur(16px)';
+        el.style.boxShadow = '0 10px 28px -4px rgba(15,23,42,0.16)';
+      } else if (dm.shadowElevation === 'none') {
+        el.style.boxShadow = 'none';
+      }
+    });
+  }
+
   // Update Dockable Runtime State, Invariant Monitor & Timeline Debugger
   renderRuntimeMonitor(state, callbacks);
 }
