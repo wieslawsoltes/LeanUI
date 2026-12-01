@@ -185,7 +185,7 @@
 .vd-body {
   flex: 1;
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr) 248px;
+  grid-template-columns: clamp(150px, 22%, 216px) minmax(220px, 1fr) clamp(170px, 24%, 240px);
   min-height: 0;
   overflow: hidden;
 }
@@ -292,17 +292,97 @@
 
 .vd-viewport {
   position: relative;
-  overflow: auto;
+  overflow: hidden;
   min-height: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.vd-viewport.panning {
+  cursor: grabbing !important;
+}
+.vd-viewport.pan-tool .vd-layer,
+.vd-viewport.pan-tool .vd-layer-text,
+.vd-viewport.panning .vd-layer,
+.vd-viewport.panning .vd-layer-text {
+  cursor: grab !important;
+  pointer-events: none;
+}
+.vd-viewport.panning .vd-layer,
+.vd-viewport.panning .vd-layer-text {
+  cursor: grabbing !important;
 }
 .vd-viewport.show-grid {
   background-image: radial-gradient(circle, rgba(100, 116, 139, 0.28) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 .vd-stage-world {
-  position: relative;
-  min-width: 1400px;
-  min-height: 920px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  will-change: transform;
+}
+
+.vd-cam-hud {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: calc(100% - 16px);
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  background: var(--bg-surface, rgba(255, 255, 255, 0.94));
+  border: 1px solid var(--border-subtle, #cbd5e1);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+.vd-cam-hud .vd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+.vd-cam-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border-subtle, #cbd5e1);
+  margin: 0 2px;
+}
+.vd-cam-coords {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: var(--text-muted, #64748b);
+  min-width: 68px;
+  text-align: center;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.vd-cam-hint {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 35;
+  font-size: 10.5px;
+  color: var(--text-muted, #64748b);
+  background: var(--bg-surface, rgba(255, 255, 255, 0.85));
+  border: 1px solid var(--border-subtle, rgba(203, 213, 225, 0.7));
+  border-radius: 6px;
+  padding: 3px 8px;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
 }
 
 .vd-layer {

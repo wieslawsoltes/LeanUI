@@ -25,23 +25,224 @@ export interface DesignStageCallbacks {
   showToast?: (msg: string, tone?: 'info' | 'ok' | 'warn') => void;
 }
 
+const MIN_DESIGN_ZOOM = 0.1;
+const MAX_DESIGN_ZOOM = 8.0;
+
 interface DesignViewportState {
+  panX: number;
+  panY: number;
   zoom: number;
+  tool: 'select' | 'pan';
+  spaceHeld: boolean;
   showGrid: boolean;
   activeMode: 'Light' | 'Dark' | 'Compact';
   lastGraphKey: string;
+  needsAutoFit: boolean;
   showAuditPopover: boolean;
   promptText: string;
 }
 
 const vpState: DesignViewportState = {
+  panX: 32,
+  panY: 32,
   zoom: 0.9,
+  tool: 'select',
+  spaceHeld: false,
   showGrid: true,
   activeMode: 'Light',
   lastGraphKey: '',
+  needsAutoFit: true,
   showAuditPopover: false,
   promptText: ''
 };
+
+let activeSceneLayersForFit: DesignSceneLayer[] = [];
+let globalDesignKeysBound = false;
+
+function clampDesignZoom(z: number): number {
+  return Math.max(MIN_DESIGN_ZOOM, Math.min(MAX_DESIGN_ZOOM, Number(z.toFixed(4))));
+}
+
+function applyDesignCameraDom(host?: HTMLElement | null): void {
+  const root = host || document.getElementById('designStage');
+  if (!root) return;
+  const world = root.querySelector<HTMLElement>('#vdStageWorld');
+  const viewport = root.querySelector<HTMLElement>('#vdViewport');
+  if (world) {
+    world.style.transform = `translate3d(${Math.round(vpState.panX)}px, ${Math.round(vpState.panY)}px, 0) scale(${vpState.zoom})`;
+  }
+  if (viewport) {
+    const gridStep = Math.max(8, Math.round(16 * vpState.zoom));
+    viewport.style.backgroundPosition = `${Math.round(vpState.panX)}px ${Math.round(vpState.panY)}px`;
+    viewport.style.backgroundSize = `${gridStep}px ${gridStep}px`;
+    viewport.classList.toggle('pan-tool', vpState.tool === 'pan' || vpState.spaceHeld);
+  }
+  const pct = `${Math.round(vpState.zoom * 100)}%`;
+  root.querySelectorAll<HTMLElement>('[data-vd-zoom-lbl]').forEach((el) => {
+    el.textContent = pct;
+  });
+  const coords = root.querySelector<HTMLElement>('#vdCamCoords');
+  if (coords) {
+    coords.textContent = `${Math.round(-vpState.panX / vpState.zoom)}, ${Math.round(-vpState.panY / vpState.zoom)}`;
+  }
+  root.querySelector('#vdToolSelectBtn')?.classList.toggle('active', vpState.tool === 'select' && !vpState.spaceHeld);
+  root.querySelector('#vdToolPanBtn')?.classList.toggle('active', vpState.tool === 'pan' || vpState.spaceHeld);
+}
+
+function zoomDesignAtPoint(viewport: HTMLElement, nextZoomRaw: number, clientX: number, clientY: number): void {
+  const rect = viewport.getBoundingClientRect();
+  const sx = clientX - rect.left;
+  const sy = clientY - rect.top;
+  const oldZoom = vpState.zoom;
+  const newZoom = clampDesignZoom(nextZoomRaw);
+  if (Math.abs(newZoom - oldZoom) < 0.0001) return;
+  const worldX = (sx - vpState.panX) / oldZoom;
+  const worldY = (sy - vpState.panY) / oldZoom;
+  vpState.zoom = newZoom;
+  vpState.panX = sx - worldX * newZoom;
+  vpState.panY = sy - worldY * newZoom;
+  applyDesignCameraDom();
+}
+
+function zoomDesignAtCenter(viewport: HTMLElement | null, factor: number): void {
+  if (!viewport) {
+    vpState.zoom = clampDesignZoom(vpState.zoom * factor);
+    applyDesignCameraDom();
+    return;
+  }
+  const rect = viewport.getBoundingClientRect();
+  zoomDesignAtPoint(viewport, vpState.zoom * factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
+}
+
+function fitDesignCanvasToContent(viewport: HTMLElement | null, rootLayers: DesignSceneLayer[]): void {
+  if (!viewport) return;
+  const rect = viewport.getBoundingClientRect();
+  if (rect.width < 40 || rect.height < 40) return;
+
+  if (rootLayers.length === 0) {
+    vpState.zoom = 1;
+    vpState.panX = Math.round(rect.width / 2 - 230);
+    vpState.panY = 48;
+    applyDesignCameraDom();
+    return;
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const r of rootLayers) {
+    minX = Math.min(minX, r.x);
+    minY = Math.min(minY, r.y - 24);
+    maxX = Math.max(maxX, r.x + r.width);
+    maxY = Math.max(maxY, r.y + r.height);
+  }
+  const bw = Math.max(120, maxX - minX);
+  const bh = Math.max(120, maxY - minY);
+  const padX = 56;
+  const padY = 64;
+  const fitZoom = clampDesignZoom(
+    Math.max(0.25, Math.min(1.15, (rect.width - padX * 2) / bw, (rect.height - padY * 2) / bh))
+  );
+  vpState.zoom = fitZoom;
+  vpState.panX = Math.round((rect.width - bw * fitZoom) / 2 - minX * fitZoom);
+  vpState.panY = Math.round((rect.height - bh * fitZoom) / 2 - minY * fitZoom);
+  applyDesignCameraDom();
+}
+
+function resetDesignZoom100(viewport: HTMLElement | null, rootLayers: DesignSceneLayer[]): void {
+  if (!viewport) {
+    vpState.zoom = 1;
+    vpState.panX = 32;
+    vpState.panY = 32;
+    applyDesignCameraDom();
+    return;
+  }
+  const rect = viewport.getBoundingClientRect();
+  if (rootLayers.length > 0) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const r of rootLayers) {
+      minX = Math.min(minX, r.x);
+      minY = Math.min(minY, r.y - 24);
+      maxX = Math.max(maxX, r.x + r.width);
+      maxY = Math.max(maxY, r.y + r.height);
+    }
+    vpState.zoom = 1;
+    vpState.panX = Math.round((rect.width - (maxX - minX)) / 2 - minX);
+    vpState.panY = Math.max(36, Math.round((rect.height - (maxY - minY)) / 2 - minY));
+  } else {
+    vpState.zoom = 1;
+    vpState.panX = 32;
+    vpState.panY = 32;
+  }
+  applyDesignCameraDom();
+}
+
+function ensureGlobalDesignKeybindings(): void {
+  if (globalDesignKeysBound) return;
+  globalDesignKeysBound = true;
+
+  const isStageActive = (): HTMLElement | null => {
+    const stage = document.getElementById('designStage');
+    if (!stage || stage.hidden) return null;
+    const ae = document.activeElement as HTMLElement | null;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) {
+      return null;
+    }
+    return stage;
+  };
+
+  window.addEventListener('keydown', (e) => {
+    const stage = isStageActive();
+    if (!stage) return;
+    const vp = stage.querySelector<HTMLElement>('#vdViewport');
+
+    if (e.code === 'Space' && !vpState.spaceHeld) {
+      e.preventDefault();
+      vpState.spaceHeld = true;
+      applyDesignCameraDom(stage);
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'h') {
+      vpState.tool = 'pan';
+      applyDesignCameraDom(stage);
+    } else if (k === 'v') {
+      vpState.tool = 'select';
+      applyDesignCameraDom(stage);
+    } else if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      zoomDesignAtCenter(vp, 1.18);
+    } else if (e.key === '-') {
+      e.preventDefault();
+      zoomDesignAtCenter(vp, 1 / 1.18);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      fitDesignCanvasToContent(vp, activeSceneLayersForFit);
+    } else if (e.key === '1') {
+      e.preventDefault();
+      resetDesignZoom100(vp, activeSceneLayersForFit);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' && vpState.spaceHeld) {
+      vpState.spaceHeld = false;
+      applyDesignCameraDom();
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    if (vpState.spaceHeld) {
+      vpState.spaceHeld = false;
+      applyDesignCameraDom();
+    }
+  });
+}
 
 function esc(s: unknown): string {
   return String(s ?? '')
@@ -267,15 +468,18 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   const host = document.getElementById('designStage');
   if (!host) return;
 
+  ensureGlobalDesignKeybindings();
   const graph: SpecGraph = { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges };
   const pageNode = state.nodes.find((n) => n.kind === 'design_page');
   const graphKey = `${state.appTitle || ''}::${pageNode?.id || state.nodes[0]?.id || ''}`;
   if (graphKey !== vpState.lastGraphKey) {
     vpState.lastGraphKey = graphKey;
     vpState.activeMode = pageNode && pageNode.kind === 'design_page' ? pageNode.activeMode : 'Light';
+    vpState.needsAutoFit = true;
   }
 
   const scene = projectGraphToDesignScene(graph, vpState.activeMode);
+  activeSceneLayersForFit = scene.rootLayers;
   const audit = auditDesignHeuristics(graph, vpState.activeMode);
   const selectedId = [...state.selectedNodeIds][0] || scene.rootLayers[0]?.sourceNodeId || null;
   const selectedLayer = selectedId ? scene.flatLayers.find((l) => l.sourceNodeId === selectedId) || null : null;
@@ -306,9 +510,10 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
               .join('')}
           </select>
           <button type="button" class="vd-btn${vpState.showGrid ? ' active' : ''}" id="vdGridBtn" title="Toggle 8pt Spatial Grid">8pt Grid</button>
-          <button type="button" class="vd-btn" id="vdZoomOutBtn" title="Zoom Out">−</button>
-          <span class="vd-zoom-lbl">${Math.round(vpState.zoom * 100)}%</span>
-          <button type="button" class="vd-btn" id="vdZoomInBtn" title="Zoom In">+</button>
+          <button type="button" class="vd-btn" id="vdZoomOutBtn" title="Zoom Out (−)">−</button>
+          <button type="button" class="vd-btn vd-zoom-lbl" id="vdZoomResetTopBtn" data-vd-zoom-lbl title="Reset Zoom to 100% (1)">${Math.round(vpState.zoom * 100)}%</button>
+          <button type="button" class="vd-btn" id="vdZoomInBtn" title="Zoom In (+)">+</button>
+          <button type="button" class="vd-btn" id="vdFitTopBtn" title="Fit Artboards to Viewport (0)">Fit</button>
           <button type="button" class="vd-btn" id="vdAuditBtn" style="border-color:${scoreTone};color:${scoreTone}" title="Inspect 10-Rule Heuristic Design Audit">✨ ${audit.score}/100 (${audit.grade})</button>
           <button type="button" class="vd-btn vd-btn-accent" id="vdAutoFixBtn" title="Apply 1-Click Heuristic Auto-Polish directly to SpecGraph">✨ Auto-Fix</button>
           <button type="button" class="vd-btn vd-btn-figma" id="vdExportFigmaPluginBtn" title="Download runnable Figma Plugin ZIP (code.js + manifest.json)">⬇ Figma Plugin</button>
@@ -388,10 +593,10 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
           </div>
         </aside>
 
-        <!-- Center Interactive Artboard Viewport -->
-        <div class="vd-viewport${vpState.showGrid ? ' show-grid' : ''}" id="vdViewport" style="background-color:${esc(scene.backgroundColor)}">
+        <!-- Center Infinite Interactive Artboard Viewport (Free Pan & Cursor-Anchored Zoom) -->
+        <div class="vd-viewport${vpState.showGrid ? ' show-grid' : ''}${vpState.tool === 'pan' || vpState.spaceHeld ? ' pan-tool' : ''}" id="vdViewport" style="background-color:${esc(scene.backgroundColor)};background-position:${Math.round(vpState.panX)}px ${Math.round(vpState.panY)}px;background-size:${Math.max(8, Math.round(16 * vpState.zoom))}px ${Math.max(8, Math.round(16 * vpState.zoom))}px">
           <div class="vd-guides-overlay" id="vdGuidesOverlay"></div>
-          <div class="vd-stage-world" id="vdStageWorld" style="transform:scale(${vpState.zoom});transform-origin:0 0;">
+          <div class="vd-stage-world" id="vdStageWorld" style="transform:translate3d(${Math.round(vpState.panX)}px, ${Math.round(vpState.panY)}px, 0) scale(${vpState.zoom});transform-origin:0 0;">
             ${
               scene.rootLayers.length
                 ? scene.rootLayers.map((r) => renderArtboardLayerHtml(r, state.selectedNodeIds)).join('')
@@ -404,6 +609,19 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
                     </div>
                   </div>`
             }
+          </div>
+          <div class="vd-cam-hint">Drag empty / Space+Drag / Middle-Click to Pan · Wheel / Pinch to Zoom</div>
+          <div class="vd-cam-hud" id="vdCamHud">
+            <button type="button" class="vd-btn${vpState.tool === 'select' && !vpState.spaceHeld ? ' active' : ''}" id="vdToolSelectBtn" title="Select & Edit Tool (V)">↖ Select</button>
+            <button type="button" class="vd-btn${vpState.tool === 'pan' || vpState.spaceHeld ? ' active' : ''}" id="vdToolPanBtn" title="Hand / Free Pan Tool (H or hold Space)">✋ Pan</button>
+            <span class="vd-cam-sep"></span>
+            <button type="button" class="vd-btn" id="vdHudZoomOutBtn" title="Zoom Out (−)">−</button>
+            <button type="button" class="vd-btn vd-zoom-lbl" id="vdHudZoomResetBtn" data-vd-zoom-lbl title="Reset to 100% (1)">${Math.round(vpState.zoom * 100)}%</button>
+            <button type="button" class="vd-btn" id="vdHudZoomInBtn" title="Zoom In (+)">+</button>
+            <span class="vd-cam-sep"></span>
+            <button type="button" class="vd-btn" id="vdHudFitBtn" title="Fit All Artboards (0)">⊞ Fit</button>
+            <button type="button" class="vd-btn" id="vdHud100Btn" title="Reset Zoom 100% (1)">1:1</button>
+            <span class="vd-cam-coords" id="vdCamCoords" title="Camera World Origin">${Math.round(-vpState.panX / vpState.zoom)}, ${Math.round(-vpState.panY / vpState.zoom)}</span>
           </div>
         </div>
 
@@ -522,7 +740,10 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     });
   });
 
-  // Wire Mode, Grid & Zoom
+  // Wire Mode, Grid, Free Pan & Cursor-Anchored Zoom Camera Controls
+  const viewportEl = host.querySelector<HTMLElement>('#vdViewport');
+  const stageWorldEl = host.querySelector<HTMLElement>('#vdStageWorld');
+
   host.querySelector<HTMLSelectElement>('#vdModeSelect')?.addEventListener('change', (e) => {
     vpState.activeMode = (e.currentTarget as HTMLSelectElement).value as 'Light' | 'Dark' | 'Compact';
     const pg = state.nodes.find((n) => n.kind === 'design_page');
@@ -534,14 +755,147 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     vpState.showGrid = !vpState.showGrid;
     renderDesignCanvasStage(state, callbacks);
   });
-  host.querySelector('#vdZoomOutBtn')?.addEventListener('click', () => {
-    vpState.zoom = Math.max(0.35, Number((vpState.zoom - 0.1).toFixed(2)));
-    renderDesignCanvasStage(state, callbacks);
+  host.querySelector('#vdZoomOutBtn')?.addEventListener('click', () => zoomDesignAtCenter(viewportEl, 1 / 1.18));
+  host.querySelector('#vdZoomInBtn')?.addEventListener('click', () => zoomDesignAtCenter(viewportEl, 1.18));
+  host.querySelector('#vdZoomResetTopBtn')?.addEventListener('click', () => resetDesignZoom100(viewportEl, scene.rootLayers));
+  host.querySelector('#vdFitTopBtn')?.addEventListener('click', () => fitDesignCanvasToContent(viewportEl, scene.rootLayers));
+  host.querySelector('#vdHudZoomOutBtn')?.addEventListener('click', () => zoomDesignAtCenter(viewportEl, 1 / 1.18));
+  host.querySelector('#vdHudZoomInBtn')?.addEventListener('click', () => zoomDesignAtCenter(viewportEl, 1.18));
+  host.querySelector('#vdHudZoomResetBtn')?.addEventListener('click', () => resetDesignZoom100(viewportEl, scene.rootLayers));
+  host.querySelector('#vdHud100Btn')?.addEventListener('click', () => resetDesignZoom100(viewportEl, scene.rootLayers));
+  host.querySelector('#vdHudFitBtn')?.addEventListener('click', () => fitDesignCanvasToContent(viewportEl, scene.rootLayers));
+  host.querySelector('#vdToolSelectBtn')?.addEventListener('click', () => {
+    vpState.tool = 'select';
+    applyDesignCameraDom(host);
   });
-  host.querySelector('#vdZoomInBtn')?.addEventListener('click', () => {
-    vpState.zoom = Math.min(2.0, Number((vpState.zoom + 0.1).toFixed(2)));
-    renderDesignCanvasStage(state, callbacks);
+  host.querySelector('#vdToolPanBtn')?.addEventListener('click', () => {
+    vpState.tool = 'pan';
+    applyDesignCameraDom(host);
   });
+
+  if (viewportEl) {
+    // 1. Wheel Zoom (Cursor-Anchored) + Two-Finger Trackpad Free Pan
+    viewportEl.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const isPinchOrModZoom = e.ctrlKey || e.metaKey || e.altKey;
+        const isDiscreteMouseWheel = !e.shiftKey && Math.abs(e.deltaX) === 0 && (e.deltaMode !== 0 || Math.abs(e.deltaY) >= 40);
+        if (isPinchOrModZoom || isDiscreteMouseWheel) {
+          const factor = isPinchOrModZoom
+            ? Math.exp(-e.deltaY * 0.0085)
+            : e.deltaY < 0
+              ? 1.12
+              : 1 / 1.12;
+          zoomDesignAtPoint(viewportEl, vpState.zoom * factor, e.clientX, e.clientY);
+        } else {
+          // Smooth 2D trackpad pan or Shift+Wheel horizontal/vertical pan
+          const dx = e.shiftKey && Math.abs(e.deltaX) === 0 ? e.deltaY : e.deltaX;
+          const dy = e.shiftKey && Math.abs(e.deltaX) === 0 ? 0 : e.deltaY;
+          vpState.panX -= dx;
+          vpState.panY -= dy;
+          applyDesignCameraDom(host);
+        }
+      },
+      { passive: false }
+    );
+
+    // 2. Pointer Free Pan (Empty Canvas Drag, Middle-Mouse Anywhere, Hand Tool, Space+Drag) + Two-Finger Touch Pinch-Zoom
+    const activeTouchPts = new Map<number, { x: number; y: number }>();
+    let pinchLastDist = 0;
+    let pinchLastMid: { x: number; y: number } | null = null;
+
+    viewportEl.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('#vdCamHud')) return;
+
+      if (e.pointerType === 'touch') {
+        activeTouchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouchPts.size === 2) {
+          const [a, b] = [...activeTouchPts.values()];
+          pinchLastDist = Math.hypot(b.x - a.x, b.y - a.y);
+          pinchLastMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          return;
+        }
+      }
+
+      const isMiddle = e.button === 1;
+      const isPanTool = vpState.tool === 'pan' || vpState.spaceHeld;
+      const isEmptyBg = e.button === 0 && (e.target === viewportEl || e.target === stageWorldEl || (e.target as HTMLElement).id === 'vdGuidesOverlay');
+      if (!isMiddle && !isPanTool && !isEmptyBg) return;
+
+      e.preventDefault();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origPanX = vpState.panX;
+      const origPanY = vpState.panY;
+      let dragged = false;
+      viewportEl.classList.add('panning');
+      try {
+        viewportEl.setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore synthetic pointer events */
+      }
+
+      const onMove = (me: PointerEvent) => {
+        if (me.pointerType === 'touch' && activeTouchPts.has(me.pointerId)) {
+          activeTouchPts.set(me.pointerId, { x: me.clientX, y: me.clientY });
+          if (activeTouchPts.size === 2) {
+            const [a, b] = [...activeTouchPts.values()];
+            const dist = Math.hypot(b.x - a.x, b.y - a.y);
+            const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            if (pinchLastMid) {
+              vpState.panX += mid.x - pinchLastMid.x;
+              vpState.panY += mid.y - pinchLastMid.y;
+            }
+            if (pinchLastDist > 8 && dist > 8) {
+              zoomDesignAtPoint(viewportEl, vpState.zoom * (dist / pinchLastDist), mid.x, mid.y);
+            }
+            pinchLastDist = dist;
+            pinchLastMid = mid;
+            return;
+          }
+        }
+        const dx = me.clientX - startX;
+        const dy = me.clientY - startY;
+        if (!dragged && Math.hypot(dx, dy) >= 2) dragged = true;
+        vpState.panX = origPanX + dx;
+        vpState.panY = origPanY + dy;
+        applyDesignCameraDom(host);
+      };
+
+      const onUp = (ue: PointerEvent) => {
+        activeTouchPts.delete(ue.pointerId);
+        if (activeTouchPts.size < 2) {
+          pinchLastDist = 0;
+          pinchLastMid = null;
+        }
+        viewportEl.classList.remove('panning');
+        try {
+          viewportEl.releasePointerCapture(ue.pointerId);
+        } catch {
+          /* ignore */
+        }
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+
+    // Prevent browser auto-scroll icon on middle-click inside viewport
+    viewportEl.addEventListener('auxclick', (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
+
+    // Auto-Fit artboards smoothly on first load of a new graph
+    if (vpState.needsAutoFit) {
+      vpState.needsAutoFit = false;
+      requestAnimationFrame(() => fitDesignCanvasToContent(viewportEl, scene.rootLayers));
+    }
+  }
   host.querySelector('#vdAuditBtn')?.addEventListener('click', () => {
     vpState.showAuditPopover = !vpState.showAuditPopover;
     renderDesignCanvasStage(state, callbacks);
@@ -602,6 +956,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     state.selectedNodeIds.clear();
     if (state.nodes[0]) state.selectedNodeIds.add(state.nodes[0].id);
     vpState.activeMode = res.theme;
+    vpState.needsAutoFit = true;
     callbacks.refreshAll({ rebuildPreview: true });
     renderDesignCanvasStage(state, callbacks);
     callbacks.showToast?.(`⚡ ${res.summary}`, 'ok');
@@ -633,6 +988,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   // Wire Direct Manipulation: Click Select, Drag-Move with 8pt Snap & Smart Guides, 8-Handle Resize, Double-Click Text Edit
   host.querySelectorAll<HTMLElement>('[data-vd-layer]').forEach((el) => {
     el.addEventListener('pointerdown', (e) => {
+      if (vpState.tool === 'pan' || vpState.spaceHeld || e.button === 1) return;
       if ((e.target as HTMLElement).dataset.vdResize) return;
       e.stopPropagation();
       const id = el.dataset.vdLayer!;
