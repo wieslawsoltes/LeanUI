@@ -90,7 +90,11 @@ export interface SubProgramNavFrame {
     | 'video_dsp'
     | 'ribbon'
     | 'ribbon_tab'
-    | 'ribbon_group';
+    | 'ribbon_group'
+    | 'data_schema'
+    | 'custom_datasource'
+    | 'data_migration'
+    | 'db_workbench';
   resourceBundle?: ResourceBundleNode | null;
   parentGraph: SpecGraph;
   parentPan: { panX: number; panY: number; zoom: number };
@@ -639,7 +643,11 @@ export function syncActiveSubProgramBack(state: StudioState): void {
       frame.scopeKind === 'video_dsp' ||
       frame.scopeKind === 'ribbon' ||
       frame.scopeKind === 'ribbon_tab' ||
-      frame.scopeKind === 'ribbon_group'
+      frame.scopeKind === 'ribbon_group' ||
+      frame.scopeKind === 'data_schema' ||
+      frame.scopeKind === 'custom_datasource' ||
+      frame.scopeKind === 'data_migration' ||
+      frame.scopeKind === 'db_workbench'
     ) {
       const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === frame.scopeKind);
       if (target && 'subGraph' in target) {

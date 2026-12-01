@@ -2299,6 +2299,123 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'schema_field':
+      return {
+        id,
+        category: 'data',
+        kind: 'schema_field',
+        name: `Field${count}`,
+        fieldName: count === 1 ? 'id' : `field_${count}`,
+        fieldType: count === 1 ? 'Nat' : 'String',
+        primaryKey: count === 1,
+        autoIncrement: count === 1,
+        nullable: false,
+        unique: count === 1,
+        indexed: count === 1,
+        x,
+        y
+      };
+    case 'schema_relation':
+      return {
+        id,
+        category: 'data',
+        kind: 'schema_relation',
+        name: `Relation${count}`,
+        relationKind: 'many_to_one',
+        sourceField: 'customer_id',
+        targetTable: 'Customers',
+        targetField: 'id',
+        onDelete: 'cascade',
+        description: 'Visual relational Foreign Key or document reference',
+        x,
+        y
+      };
+    case 'schema_index':
+      return {
+        id,
+        category: 'data',
+        kind: 'schema_index',
+        name: `Index${count}`,
+        indexKind: 'unique',
+        indexName: `idx_unique_${count}`,
+        fieldsCsv: 'email',
+        x,
+        y
+      };
+    case 'data_seed':
+      return {
+        id,
+        category: 'data',
+        kind: 'data_seed',
+        name: `SeedData${count}`,
+        generatorPattern: 'static',
+        virtualCount: 3,
+        rows: [
+          { id: 1, name: 'Ada Lovelace', status: 'active' },
+          { id: 2, name: 'Alan Turing', status: 'active' }
+        ],
+        x,
+        y
+      };
+    case 'data_schema':
+      return {
+        id,
+        category: 'data',
+        kind: 'data_schema',
+        name: `Schema${count}`,
+        schemaModel: 'relational',
+        tableName: `Entity${count}`,
+        namespace: 'public',
+        description: 'Visual relational table or document collection schema (double-click ↗ to edit fields)',
+        x,
+        y
+      };
+    case 'custom_datasource':
+      return {
+        id,
+        category: 'data',
+        kind: 'custom_datasource',
+        name: `CustomDataSource${count}`,
+        driverKind: 'virtual_memory',
+        executionMode: 'virtual',
+        adapterId: 'virtual_memory',
+        databaseName: `LeanAppDB${count}`,
+        connectionUri: 'virtual://LeanAppDB',
+        autoInit: true,
+        description: 'Extensible custom data source (Virtual / Local Browser / SQL / Document DB)',
+        x,
+        y
+      };
+    case 'data_migration':
+      return {
+        id,
+        category: 'data',
+        kind: 'data_migration',
+        name: `InitMigration${count}`,
+        version: `00${count}_init_schema`,
+        targetDialect: 'postgres',
+        includeSeedData: true,
+        dropIfExists: false,
+        x,
+        y
+      };
+    case 'db_workbench':
+      return {
+        id,
+        category: 'view',
+        kind: 'db_workbench',
+        name: `DbWorkbench${count}`,
+        title: `Visual Database & Data Source Workbench ${count}`,
+        subtitle: 'Live Virtual/Local CRUD, Visual ERD, Build & Init DB Scripts & Pluggable Drivers',
+        defaultTab: 'tables',
+        allowCrud: true,
+        showDocumentJson: true,
+        allowExportScript: true,
+        accentHex: '#0f766e',
+        ariaLabel: `Database Workbench ${count}`,
+        x,
+        y
+      };
   }
 }
 

@@ -39,7 +39,8 @@ const DOC_SECTIONS = [
       { file: '01-getting-started.md', slug: '01-getting-started', label: 'Quick Start & Studio Tour', badge: 'Start' },
       { file: 'guide-build-first-app.md', slug: 'guide-build-first-app', label: 'Tutorial 1 · First Verified App', badge: 'Tutorial' },
       { file: 'guide-build-task-app.md', slug: 'guide-build-task-app', label: 'Tutorial 2 · Styled Task Tracker', badge: 'Tutorial' },
-      { file: 'guide-math-and-physics-engine.md', slug: 'guide-math-and-physics-engine', label: 'Tutorial 3 · Atomic Math & Physics', badge: 'New' },
+      { file: 'guide-math-and-physics-engine.md', slug: 'guide-math-and-physics-engine', label: 'Tutorial 3 · Atomic Math & Physics', badge: 'Tutorial' },
+      { file: 'guide-custom-datasources-and-schemas.md', slug: 'guide-custom-datasources-and-schemas', label: 'Tutorial 4 · Custom DBs & Schemas', badge: 'New' },
       { file: 'contributing-mandatory-rules.md', slug: 'contributing-mandatory-rules', label: 'Contributing & Mandatory Rules', badge: 'Rules' }
     ]
   },
@@ -116,12 +117,12 @@ const DOC_SECTIONS = [
     id: 'nodes',
     domain: 'reference',
     icon: '⚛',
-    title: 'Node Catalog (144 Kinds · 11 Chapters)',
+    title: 'Node Catalog (152 Kinds · 11 Chapters)',
     summary: 'Complete per-node documentation split into 11 category sub-chapters with Tier 0/1/2 stratification.',
     pages: [
       { file: 'nodes/01-viewmodel-state-logic.md', slug: 'nodes-01-viewmodel-state-logic', label: 'Ch 1 · ViewModel, State & Logic', badge: '18' },
       { file: 'nodes/02-lean4-formal-proofs.md', slug: 'nodes-02-lean4-formal-proofs', label: 'Ch 2 · Lean 4 Proof Language', badge: '4' },
-      { file: 'nodes/03-data-domain-orm-di.md', slug: 'nodes-03-data-domain-orm-di', label: 'Ch 3 · Data, Domain, ORM & DI', badge: '14' },
+      { file: 'nodes/03-data-domain-orm-di.md', slug: 'nodes-03-data-domain-orm-di', label: 'Ch 3 · Data, Custom DBs, ORM & DI', badge: '22' },
       { file: 'nodes/04-ui-layout-navigation-controls.md', slug: 'nodes-04-ui-layout-navigation-controls', label: 'Ch 4 · UI Atoms, Layout & Controls', badge: '43' },
       { file: 'nodes/05-design-templates-resources.md', slug: 'nodes-05-design-templates-resources', label: 'Ch 5 · Design, Styles & Templates', badge: '9' },
       { file: 'nodes/06-math-and-physics-engine.md', slug: 'nodes-06-math-and-physics-engine', label: 'Ch 6 · Atomic Math & Physics', badge: '5' },
@@ -139,7 +140,8 @@ const DOC_SECTIONS = [
     title: 'Technical Reference',
     summary: 'Graph architecture, verifier codes, CodeGen targets, CLI & 54-tool MCP.',
     pages: [
-      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (144 Kinds)', badge: 'Ref' },
+      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (152 Kinds)', badge: 'Ref' },
+      { file: '20-custom-datasources-and-schemas-reference.md', slug: '20-custom-datasources-and-schemas-reference', label: 'Custom DBs & Visual Schemas Ref', badge: 'New' },
       { file: '19-reporting-forms-office-reference.md', slug: '19-reporting-forms-office-reference', label: 'Reporting, Forms & Office Ref', badge: 'Ref' },
       { file: '18-office-ribbon-control-reference.md', slug: '18-office-ribbon-control-reference', label: 'Office Ribbon Reference', badge: 'Ref' },
       { file: '17-media-audio-video-dsp-reference.md', slug: '17-media-audio-video-dsp-reference', label: 'Audio & Video Media DSP Ref', badge: 'Ref' },

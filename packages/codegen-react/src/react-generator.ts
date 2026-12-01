@@ -24,7 +24,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitTsAtomicAndPhysicsRuntime, emitTsDomainAndDi, emitTsGraphicsRuntime, emitTsMediaRuntime, emitTsOfficeReportsFormsRuntime, emitTsRibbonRuntime, emitTsRichDocRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitTsAtomicAndPhysicsRuntime, emitTsCustomDataRuntime, emitTsDomainAndDi, emitTsGraphicsRuntime, emitTsMediaRuntime, emitTsOfficeReportsFormsRuntime, emitTsRibbonRuntime, emitTsRichDocRuntime } from '@leanui/codegen-common';
 
 function leanTypeToTs(t: LeanType): string {
   if (t === 'Nat' || t === 'Int') return 'number';
@@ -533,6 +533,9 @@ export function generateReactTsx(graph: SpecGraph): string {
     if (node.kind === 'physics_world') {
       return `${pad}<LeanPhysicsWorldView name={${JSON.stringify(node.name)}} title={${JSON.stringify(node.title)}} />`;
     }
+    if (node.kind === 'db_workbench') {
+      return `${pad}<LeanDbWorkbenchView name={${JSON.stringify(node.name)}} title={${JSON.stringify(node.title)}} />`;
+    }
     if (node.kind === 'ui_atom') {
       return `${pad}<LeanUiAtomView atomKind={${JSON.stringify(node.atomKind)}} text={${JSON.stringify(node.text || '')}} bgHex={${JSON.stringify(node.bgHex || '#0f172a')}} fgHex={${JSON.stringify(node.fgHex || '#f8fafc')}} paddingPx={${node.paddingPx ?? 10}} radiusPx={${node.radiusPx ?? 8}} />`;
     }
@@ -781,5 +784,5 @@ ${jsxTree || '      <div />'}
 }
 
 export default ${appName};
-${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}${emitTsRichDocRuntime(graph) ? `\n${emitTsRichDocRuntime(graph)}` : ''}${emitTsMediaRuntime(graph) ? `\n${emitTsMediaRuntime(graph)}` : ''}${emitTsRibbonRuntime(graph) ? `\n${emitTsRibbonRuntime(graph)}` : ''}${emitTsOfficeReportsFormsRuntime(graph) ? `\n${emitTsOfficeReportsFormsRuntime(graph)}` : ''}${emitTsAtomicAndPhysicsRuntime(graph) ? `\n${emitTsAtomicAndPhysicsRuntime(graph)}` : ''}`;
+${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}${emitTsRichDocRuntime(graph) ? `\n${emitTsRichDocRuntime(graph)}` : ''}${emitTsMediaRuntime(graph) ? `\n${emitTsMediaRuntime(graph)}` : ''}${emitTsRibbonRuntime(graph) ? `\n${emitTsRibbonRuntime(graph)}` : ''}${emitTsOfficeReportsFormsRuntime(graph) ? `\n${emitTsOfficeReportsFormsRuntime(graph)}` : ''}${emitTsAtomicAndPhysicsRuntime(graph) ? `\n${emitTsAtomicAndPhysicsRuntime(graph)}` : ''}${emitTsCustomDataRuntime(graph) ? `\n${emitTsCustomDataRuntime(graph)}` : ''}`;
 }

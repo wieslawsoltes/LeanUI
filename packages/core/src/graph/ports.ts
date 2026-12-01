@@ -496,7 +496,10 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'office', label: 'office : OfficePart', portType: 'OfficePart', color: '#2563eb' },
           { id: 'math', label: 'math : MathSignal', portType: 'MathSignal', color: '#06b6d4' },
           { id: 'force', label: 'force : PhysicsForce', portType: 'PhysicsForce', color: '#ef4444' },
-          { id: 'body', label: 'body : PhysicsBody', portType: 'PhysicsBody', color: '#f97316' }
+          { id: 'body', label: 'body : PhysicsBody', portType: 'PhysicsBody', color: '#f97316' },
+          { id: 'field', label: 'field : SchemaField', portType: 'SchemaField', color: '#38bdf8' },
+          { id: 'schema', label: 'schema : DataSchema', portType: 'DataSchema', color: '#14b8a6' },
+          { id: 'adapter', label: 'db : DataAdapter', portType: 'DataAdapter', color: '#f97316' }
         ]
       };
     case 'module_ref':
@@ -1985,6 +1988,88 @@ export function getNodePorts(node: GraphNode): NodePorts {
         outputs: [
           { id: 'children', label: 'children : VNode', portType: 'VNode', color: '#06b6d4' },
           { id: 'onClick', label: 'onClick', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+
+    /* Extensible Custom Data Sources & Visual Relational / Document DB Schemas */
+    case 'schema_field':
+      return {
+        inputs: [],
+        outputs: [
+          { id: 'field', label: `${node.fieldName || 'col'} : ${node.fieldType}`, portType: 'SchemaField', color: '#38bdf8' }
+        ]
+      };
+    case 'schema_relation':
+      return {
+        inputs: [
+          { id: 'target', label: 'target : DataSchema', portType: 'DataSchema', accepts: ['DataSchema'], color: '#14b8a6' }
+        ],
+        outputs: [
+          { id: 'constraint', label: `${node.relationKind} : Constraint`, portType: 'SchemaConstraint', color: '#f43f5e' }
+        ]
+      };
+    case 'schema_index':
+      return {
+        inputs: [],
+        outputs: [
+          { id: 'constraint', label: `${node.indexKind} : Constraint`, portType: 'SchemaConstraint', color: '#fb7185' }
+        ]
+      };
+    case 'data_seed':
+      return {
+        inputs: [],
+        outputs: [
+          { id: 'rows', label: `seed (${node.rows?.length || node.virtualCount}) : List`, portType: 'List', color: '#10b981' },
+          { id: 'seed', label: 'seed : SchemaField', portType: 'SchemaField', color: '#34d399' }
+        ]
+      };
+    case 'data_schema':
+      return {
+        inputs: [
+          { id: 'fields', label: 'fields : SchemaField', portType: 'SchemaField', accepts: ['SchemaField', 'DomainMember', 'DbSchemaPart'], color: '#38bdf8' },
+          { id: 'constraints', label: 'keys : Constraint', portType: 'SchemaConstraint', accepts: ['SchemaConstraint'], color: '#f43f5e' },
+          { id: 'seeds', label: 'seeds : List', portType: 'List', accepts: ['List', 'SchemaField'], color: '#10b981' }
+        ],
+        outputs: [
+          { id: 'schema', label: `${node.tableName || 'Table'} : DataSchema`, portType: 'DataSchema', color: '#14b8a6' },
+          { id: 'rows', label: 'rows : List', portType: 'List', color: '#0ea5e9' }
+        ]
+      };
+    case 'custom_datasource':
+      return {
+        inputs: [
+          { id: 'schemas', label: 'schemas : DataSchema', portType: 'DataSchema', accepts: ['DataSchema'], color: '#14b8a6' },
+          { id: 'seeds', label: 'seeds : List', portType: 'List', accepts: ['List'], color: '#10b981' }
+        ],
+        outputs: [
+          { id: 'adapter', label: `${node.driverKind} : DataAdapter`, portType: 'DataAdapter', color: '#f97316' },
+          { id: 'rows', label: 'rows : List', portType: 'List', color: '#0ea5e9' },
+          { id: 'initScript', label: 'init : String', portType: 'String', color: '#a855f7' }
+        ]
+      };
+    case 'data_migration':
+      return {
+        inputs: [
+          { id: 'schemas', label: 'schemas : DataSchema', portType: 'DataSchema', accepts: ['DataSchema'], color: '#14b8a6' },
+          { id: 'adapter', label: 'db : DataAdapter', portType: 'DataAdapter', accepts: ['DataAdapter'], color: '#f97316' }
+        ],
+        outputs: [
+          { id: 'initScript', label: `${node.targetDialect} : String`, portType: 'String', color: '#a855f7' },
+          { id: 'adapter', label: 'migrated : DataAdapter', portType: 'DataAdapter', color: '#f97316' }
+        ]
+      };
+    case 'db_workbench':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'adapter', label: 'db : DataAdapter', portType: 'DataAdapter', accepts: ['DataAdapter'], color: '#f97316' },
+          { id: 'schemas', label: 'schemas : DataSchema', portType: 'DataSchema', accepts: ['DataSchema'], color: '#14b8a6' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [
+          { id: 'rows', label: 'activeRows : List', portType: 'List', color: '#0ea5e9' },
+          { id: 'onMutate', label: 'onMutate', portType: 'Event', color: '#10b981' }
         ]
       };
   }

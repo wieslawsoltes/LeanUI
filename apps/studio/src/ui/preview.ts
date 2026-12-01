@@ -9,6 +9,7 @@ import {
   mountReportDocumentControl
 } from './office-report-form-renderer.js';
 import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer.js';
+import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
 import {
   DATA_PROVIDER_META,
   advanceStateMachine,
@@ -902,6 +903,12 @@ function renderTemplateSceneNode(
       const el = document.createElement('div');
       el.className = 'gen-physics-stub';
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#f97316">⚛ PhysicsWorld · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'db_workbench': {
+      const el = document.createElement('div');
+      el.className = 'gen-dbw-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#38bdf8">🗄 DbWorkbench · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
       return wrapSelectable(el);
     }
     case 'ui_atom': {
@@ -2569,7 +2576,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
-    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world') {
+    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench') {
       const box = document.createElement('div');
       box.className = `gen-${node.kind}-wrap`;
       box.dataset.previewNodeId = node.id;
@@ -4105,6 +4112,12 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!box) return;
     mountPhysicsWorldControl(box, node, graph, env);
+  });
+
+  getNodesByKind(graph.nodes, 'db_workbench').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountDbWorkbenchControl(box, node, graph, env);
   });
 
   getNodesByKind(graph.nodes, 'ui_atom').forEach((node) => {

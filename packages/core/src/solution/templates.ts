@@ -1198,6 +1198,36 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
       g.title = name;
       return g;
     }
+  },
+  {
+    id: 'visual_relational_db_schema',
+    name: 'Visual Relational Database & Custom SQL Schema Studio',
+    kind: 'data',
+    category: 'Data',
+    defaultFolder: 'Data/Relational',
+    defaultName: 'RelationalDbSchema',
+    description: 'Visual relational tables (Customers & Orders), FK CASCADE, CHECK constraints, reusable Audit sub-program, Virtual/Local store & SQL init scripts.',
+    tags: ['database', 'relational', 'sql', 'postgres', 'sqlite', 'schema', 'virtual'],
+    createGraph: (name) => {
+      const g = clonePreset('custom_relational_db_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'visual_document_nosql_schema',
+    name: 'Visual Document / NoSQL Database & Custom Adapter Studio',
+    kind: 'data',
+    category: 'Data',
+    defaultFolder: 'Data/Document',
+    defaultName: 'DocumentDbSchema',
+    description: 'Visual NoSQL document collections with nested JSON docPaths, TTL/fulltext indexes, Local Browser store & MongoDB/Firestore/DynamoDB init scripts.',
+    tags: ['database', 'document', 'nosql', 'mongodb', 'firestore', 'dynamodb', 'local'],
+    createGraph: (name) => {
+      const g = clonePreset('custom_document_nosql_studio');
+      g.title = name;
+      return g;
+    }
   }
 ];
 
@@ -1533,6 +1563,27 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       });
       createModuleFromTemplate(solution, proj.id, 'physics_math_engine', `${proj.namespace}Arena`, 'Simulation/Physics');
       createModuleFromTemplate(solution, proj.id, 'atomic_primitives_lab', `${proj.namespace}Atoms`, 'Simulation/Atomic');
+      return proj;
+    }
+  },
+  {
+    id: 'custom_data_platform_layer',
+    name: 'Custom Data Sources, Relational & Document DB Layer',
+    defaultNamespace: 'DataPlatform',
+    color: '#0f766e',
+    description: 'Visual relational & document database schemas, extensible custom data source drivers, virtual/local stores & multi-engine DB init migrations.',
+    folders: ['Data/Relational', 'Data/Document'],
+    modulesSummary: ['RelationalDbSchema (SQL)', 'DocumentDbSchema (NoSQL)'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#0f766e',
+        description: 'Extensible Custom Data Sources, Relational SQL & Document NoSQL Schemas',
+        folders: ['Data/Relational', 'Data/Document'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'visual_relational_db_schema', `${proj.namespace}Relational`, 'Data/Relational');
+      createModuleFromTemplate(solution, proj.id, 'visual_document_nosql_schema', `${proj.namespace}Document`, 'Data/Document');
       return proj;
     }
   }
@@ -3044,6 +3095,96 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.entryModuleId = arena.id;
       sln.scratchpads = [
         createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', arena.id, 'Physics Engine & Atomic Primitives Lab')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'custom_db_starter',
+    name: 'Custom Data Sources & Visual Schema Starter (SQL + NoSQL)',
+    category: 'Data & Cloud',
+    badge: '2 Projects · Relational SQL + Document NoSQL · Virtual/Local/Init',
+    description: 'Starter solution combining visual Relational SQL schemas (PostgreSQL/SQLite/Access) and Document NoSQL schemas (MongoDB/Firestore/DynamoDB) with live Virtual/Local stores.',
+    projectsSummary: [
+      'Data.Relational (CommerceRelationalDb)',
+      'Data.Document (SaasDocumentDb)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Custom Data Sources & Visual Schema Starter');
+      const relProj = addProjectShell(sln, 'Data.Relational', {
+        namespace: 'Data.Relational',
+        color: '#0f766e',
+        description: 'Visual relational tables, FK cascades, CHECK constraints & SQL init builders',
+        folders: ['Data/Relational']
+      });
+      const docProj = addProjectShell(sln, 'Data.Document', {
+        namespace: 'Data.Document',
+        color: '#7c3aed',
+        description: 'Visual document collections, nested JSON paths & NoSQL init builders',
+        folders: ['Data/Document'],
+        references: [relProj.id]
+      });
+      const rel = createModuleFromTemplate(sln, relProj.id, 'visual_relational_db_schema', 'CommerceRelationalDb', 'Data/Relational')!;
+      const doc = createModuleFromTemplate(sln, docProj.id, 'visual_document_nosql_schema', 'SaasDocumentDb', 'Data/Document')!;
+
+      addWorkflowLink(sln, { fromModuleId: rel.id, fromPort: 'output', toModuleId: doc.id, toPort: 'input', kind: 'navigate', label: 'Switch to Document NoSQL →', transition: 'slide' });
+      sln.activeModuleId = rel.id;
+      sln.entryModuleId = rel.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', rel.id, 'Relational SQL + Document NoSQL Side-by-Side')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'polyglot_data_platform_suite',
+    name: 'Polyglot Data Platform (Relational SQL + NoSQL + Reports + Forms)',
+    category: 'Showcase',
+    badge: '3 Projects · 5 Modules · Custom Drivers + Virtual/Local DB + Reporting',
+    description: 'Complete polyglot data platform uniting visual Relational SQL schemas, Document NoSQL collections, Clean Architecture DI/ORM, Banded Reporting, and Provable Forms.',
+    projectsSummary: [
+      'Platform.Data (RelationalCoreDb, DocumentCoreDb)',
+      'Platform.Services (DomainOrmLayer)',
+      'Platform.Apps (ExecutiveSalesReport, OnboardingWizard)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Polyglot Data Platform Suite');
+      const dataProj = addProjectShell(sln, 'Platform.Data', {
+        namespace: 'Platform.Data',
+        color: '#0f766e',
+        description: 'Visual Relational SQL & Document NoSQL custom data sources',
+        folders: ['Data/Relational', 'Data/Document']
+      });
+      const svcProj = addProjectShell(sln, 'Platform.Services', {
+        namespace: 'Platform.Services',
+        color: '#6366f1',
+        description: 'Domain models, ORM mappings & IoC services',
+        folders: ['Services'],
+        references: [dataProj.id]
+      });
+      const appProj = addProjectShell(sln, 'Platform.Apps', {
+        namespace: 'Platform.Apps',
+        color: '#2563eb',
+        description: 'Banded Reports & Provable Forms wired to custom data sources',
+        folders: ['Reports', 'Forms'],
+        references: [dataProj.id, svcProj.id]
+      });
+
+      const rel = createModuleFromTemplate(sln, dataProj.id, 'visual_relational_db_schema', 'RelationalCoreDb', 'Data/Relational')!;
+      const doc = createModuleFromTemplate(sln, dataProj.id, 'visual_document_nosql_schema', 'DocumentCoreDb', 'Data/Document')!;
+      const svc = createModuleFromTemplate(sln, svcProj.id, 'state_store_vm', 'PlatformSessionVM', 'Services')!;
+      const rpt = createModuleFromTemplate(sln, appProj.id, 'banded_report_studio', 'ExecutiveSalesReport', 'Reports')!;
+      const frm = createModuleFromTemplate(sln, appProj.id, 'provable_wizard_form', 'OnboardingWizard', 'Forms')!;
+
+      addWorkflowLink(sln, { fromModuleId: rel.id, fromPort: 'output', toModuleId: rpt.id, toPort: 'input', kind: 'dependency', label: 'SQL Tables → Report' });
+      addWorkflowLink(sln, { fromModuleId: doc.id, fromPort: 'output', toModuleId: frm.id, toPort: 'input', kind: 'dependency', label: 'NoSQL Docs → Form' });
+      addWorkflowLink(sln, { fromModuleId: rel.id, fromPort: 'output', toModuleId: doc.id, toPort: 'input', kind: 'navigate', label: 'Open NoSQL Workbench →', transition: 'fade' });
+      addWorkflowLink(sln, { fromModuleId: svc.id, fromPort: 'output', toModuleId: rel.id, toPort: 'input', kind: 'state_sync', label: 'Sync DB Session' });
+
+      sln.activeModuleId = rel.id;
+      sln.entryModuleId = rel.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', rel.id, 'Polyglot SQL + NoSQL + Reporting QA Board')
       ];
       return sln;
     }

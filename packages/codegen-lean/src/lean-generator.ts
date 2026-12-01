@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanAtomicAndPhysics, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
+import { emitLeanAtomicAndPhysics, emitLeanCustomData, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1158,6 +1158,9 @@ function emitModuleBody(
     if (node.kind === 'physics_world') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`PhysicsWorld(${node.name}, ${node.title}, g=${node.gravityY})`)})`;
     }
+    if (node.kind === 'db_workbench') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`DbWorkbench(${node.name}, ${node.title})`)})`;
+    }
     if (node.kind === 'ui_atom') {
       return `${pad}.text "div" (fun _ => ${JSON.stringify(node.text || `UiAtom(${node.atomKind})`)})`;
     }
@@ -1918,6 +1921,9 @@ function emitModuleBody(
       if (node.kind === 'physics_world') {
         return `${pad}.text "section" ${JSON.stringify(`PhysicsWorld(${node.name})`)} "" "" none`;
       }
+      if (node.kind === 'db_workbench') {
+        return `${pad}.text "section" ${JSON.stringify(`DbWorkbench(${node.name})`)} "" "" none`;
+      }
       if (node.kind === 'ui_atom') {
         return `${pad}.text "div" ${JSON.stringify(node.text || `UiAtom(${node.name})`)} "" "" none`;
       }
@@ -2132,6 +2138,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const atomicPhysicsLines = emitLeanAtomicAndPhysics(graph);
   if (atomicPhysicsLines.length) {
     lines.push(...atomicPhysicsLines);
+  }
+  const customDataLines = emitLeanCustomData(graph);
+  if (customDataLines.length) {
+    lines.push(...customDataLines);
   }
 
   if (importLeanUI) {

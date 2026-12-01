@@ -942,7 +942,31 @@ export const CONTEXTUAL_SUB_PALETTES: Record<string, SubPaletteSpec> = {
     title: '⚛ Reusable Sub-Program Sub-Palette',
     subtitle: 'Compose atomic primitives for any domain and export via typed ports',
     accentHex: '#a855f7',
-    recommendedKinds: ['math_const', 'math_op', 'physics_force', 'physics_body', 'draw_cmd_2d', 'mesh_vertex_3d', 'doc_inline', 'form_rule', 'office_cell', 'ui_atom', 'state', 'computed']
+    recommendedKinds: ['math_const', 'math_op', 'physics_force', 'physics_body', 'schema_field', 'schema_relation', 'schema_index', 'data_seed', 'data_schema', 'draw_cmd_2d', 'mesh_vertex_3d', 'doc_inline', 'form_rule', 'office_cell', 'ui_atom', 'state', 'computed']
+  },
+  data_schema: {
+    title: '⚛ Visual Table / Document Schema Sub-Palette',
+    subtitle: 'Define atomic fields/docPaths, foreign keys, indexes, CHECK rules & seed rows',
+    accentHex: '#14b8a6',
+    recommendedKinds: ['schema_field', 'schema_relation', 'schema_index', 'data_seed', 'subprogram']
+  },
+  custom_datasource: {
+    title: '⚛ Custom Data Source Sub-Palette',
+    subtitle: 'Compose relational tables, document collections, seeds & init migrations',
+    accentHex: '#f97316',
+    recommendedKinds: ['data_schema', 'schema_field', 'schema_relation', 'schema_index', 'data_seed', 'data_migration', 'subprogram']
+  },
+  data_migration: {
+    title: '⚛ DB Init & Migration Sub-Palette',
+    subtitle: 'Author schema tables, indexes, constraints & seed fixtures for DB init',
+    accentHex: '#a855f7',
+    recommendedKinds: ['data_schema', 'schema_index', 'schema_relation', 'data_seed']
+  },
+  db_workbench: {
+    title: '⚛ Database Workbench Sub-Palette',
+    subtitle: 'Wire Custom Data Sources, Schemas, Migrations & Queries into this Workbench',
+    accentHex: '#0f766e',
+    recommendedKinds: ['custom_datasource', 'data_schema', 'data_migration', 'data_query', 'schema_field', 'data_seed']
   }
 };
 

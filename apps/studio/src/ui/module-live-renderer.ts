@@ -41,6 +41,7 @@ import { mountAudioEditorControl, mountVideoEditorControl } from './media-render
 import { evaluateRibbonActionExpr, mountOfficeRibbonControl } from './ribbon-renderer.js';
 import { mountFormBuilderControl, mountOfficeDocumentControl, mountReportDocumentControl } from './office-report-form-renderer.js';
 import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer.js';
+import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
 
 export interface ConnectedModuleLink {
   id: string;
@@ -1304,6 +1305,16 @@ export function renderLiveModuleUi(args: {
       mountPhysicsWorldControl(box, node, graph, env, {
         onStep: () => dispatchPort(node.id, 'onStep'),
         onCollide: () => dispatchPort(node.id, 'onCollide')
+      });
+      return box;
+    }
+
+    if (node.kind === 'db_workbench') {
+      const box = document.createElement('div');
+      box.className = 'gen-db_workbench-wrap';
+      mountDbWorkbenchControl(box, node, graph, env, {
+        onMutate: () => dispatchPort(node.id, 'onMutate'),
+        onInitDb: () => dispatchPort(node.id, 'onInitDb')
       });
       return box;
     }

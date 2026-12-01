@@ -104,9 +104,15 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
       n.kind === 'ribbon_command' ||
       n.kind === 'office_cell' ||
       n.kind === 'office_run' ||
-      n.kind === 'form_rule'
+      n.kind === 'form_rule' ||
+      n.kind === 'schema_field' ||
+      n.kind === 'schema_relation' ||
+      n.kind === 'schema_index' ||
+      n.kind === 'data_seed'
     )
       return 0;
+    if (n.kind === 'data_schema') return 1;
+    if (n.kind === 'custom_datasource' || n.kind === 'data_migration') return 2;
     if (n.category === 'design' || n.kind === 'datasource') return 0;
     if (n.kind === 'domain_field' || n.kind === 'db_column' || n.kind === 'service_method' || n.kind === 'mock_stub') return 0;
     if (n.kind === 'domain_entity' || n.kind === 'service_contract') return 0;

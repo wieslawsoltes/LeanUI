@@ -489,6 +489,22 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'Rule';
     case 'ui_atom':
       return 'Atom';
+    case 'schema_field':
+      return node.primaryKey ? 'PK Col' : 'Field';
+    case 'schema_relation':
+      return node.relationKind || 'FK';
+    case 'schema_index':
+      return node.indexKind || 'Index';
+    case 'data_seed':
+      return 'Seed';
+    case 'data_schema':
+      return node.schemaModel === 'document' ? 'DocSch' : 'Schema';
+    case 'custom_datasource':
+      return node.driverKind === 'custom_adapter' ? 'Adapter' : node.driverKind.slice(0, 7);
+    case 'data_migration':
+      return 'InitDB';
+    case 'db_workbench':
+      return 'DB Studio';
     default:
       return node.kind.slice(0, 8);
   }

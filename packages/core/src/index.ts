@@ -3,6 +3,7 @@ export * from './utils.js';
 export * from './expr/index.js';
 export * from './design/index.js';
 export * from './data/index.js';
+export * from './data/custom-datasource.js';
 export * from './domain/index.js';
 export * from './graphics/index.js';
 export * from './richtext/index.js';

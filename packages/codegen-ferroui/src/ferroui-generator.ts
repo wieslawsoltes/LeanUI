@@ -21,7 +21,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitRustAtomicAndPhysics, emitRustDomainAndDi, emitRustGraphics, emitRustMedia, emitRustOfficeReportsForms, emitRustRibbon, emitRustRichDocuments } from '@leanui/codegen-common';
+import { buildZipArchive, emitRustAtomicAndPhysics, emitRustCustomData, emitRustDomainAndDi, emitRustGraphics, emitRustMedia, emitRustOfficeReportsForms, emitRustRibbon, emitRustRichDocuments } from '@leanui/codegen-common';
 import {
   generateFerroUIMvvmXamlBundle,
   generateFerroUIMvvmXamlProject,
@@ -936,7 +936,8 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
       case 'report_document':
       case 'form_builder':
       case 'office_document':
-      case 'physics_world': {
+      case 'physics_world':
+      case 'db_workbench': {
         const lbl = rsStr(`${node.kind} · ${node.title || node.name}`);
         const tb =
           syntax === 'rsx'
@@ -1417,7 +1418,7 @@ mod tests {
         assert!(all_invariants_hold(&s));
     }
 }
-${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}${emitRustMedia(graph)}${emitRustRibbon(graph)}${emitRustOfficeReportsForms(graph)}${emitRustAtomicAndPhysics(graph)}`;
+${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}${emitRustMedia(graph)}${emitRustRibbon(graph)}${emitRustOfficeReportsForms(graph)}${emitRustAtomicAndPhysics(graph)}${emitRustCustomData(graph)}`;
 }
 
 function buildFerroCargoToml(pkgSlug: string, title: string, options: FerroUIProjectOptions): string {

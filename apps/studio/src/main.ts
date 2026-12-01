@@ -42,7 +42,11 @@ import {
   createDefaultNode,
   createGroupForSelection,
   createTemplateFromSelection,
+  customDataSourceToSubGraph,
+  dataMigrationToSubGraph,
+  dataSchemaToSubGraph,
   dbMappingToSubGraph,
+  dbWorkbenchToSubGraph,
   diContainerToSubGraph,
   distributeNodes,
   domainEntityToSubGraph,
@@ -1629,7 +1633,11 @@ function enterSubProgram(nodeId: string): void {
       node.kind !== 'office_document' &&
       node.kind !== 'office_sheet' &&
       node.kind !== 'office_slide' &&
-      node.kind !== 'office_section')
+      node.kind !== 'office_section' &&
+      node.kind !== 'data_schema' &&
+      node.kind !== 'custom_datasource' &&
+      node.kind !== 'data_migration' &&
+      node.kind !== 'db_workbench')
   ) {
     return;
   }
@@ -1748,6 +1756,18 @@ function enterSubProgram(nodeId: string): void {
     } else if (node.kind === 'ribbon' || node.kind === 'ribbon_tab' || node.kind === 'ribbon_group') {
       subGraph = ribbonContainerToSubGraph(node);
       node.subGraph = subGraph;
+    } else if (node.kind === 'data_schema') {
+      subGraph = dataSchemaToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'custom_datasource') {
+      subGraph = customDataSourceToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'data_migration') {
+      subGraph = dataMigrationToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'db_workbench') {
+      subGraph = dbWorkbenchToSubGraph(node);
+      node.subGraph = subGraph;
     } else {
       subGraph = { title: node.name, nodes: [], edges: [] };
       node.subGraph = subGraph;
@@ -1808,7 +1828,11 @@ function enterSubProgram(nodeId: string): void {
     video_dsp: 'Video Pixel Kernel Sub-Program',
     ribbon: 'Office Ribbon Sub-Program',
     ribbon_tab: 'Ribbon Tab Sub-Program',
-    ribbon_group: 'Ribbon Group Sub-Program'
+    ribbon_group: 'Ribbon Group Sub-Program',
+    data_schema: 'Visual Data Schema Sub-Program',
+    custom_datasource: 'Custom Data Source Sub-Program',
+    data_migration: 'DB Build & Init Sub-Program',
+    db_workbench: 'DB Workbench Sub-Program'
   };
   showToast(`Entered ${scopeLabels[node.kind] || 'Sub-Program'}: ${node.name}`);
 }
@@ -2439,7 +2463,9 @@ function loadPreset(key: PresetKey): void {
     provable_forms_wizard: 'mod_provable_forms_wizard',
     office_suite_publisher: 'mod_office_suite_publisher',
     physics_engine_studio: 'mod_physics_engine_studio',
-    atomic_primitives_showcase: 'mod_atomic_primitives_showcase'
+    atomic_primitives_showcase: 'mod_atomic_primitives_showcase',
+    custom_relational_db_studio: 'mod_custom_relational_db_studio',
+    custom_document_nosql_studio: 'mod_custom_document_nosql_studio'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {
@@ -2849,7 +2875,8 @@ function bootstrap(): void {
     'state', 'math_const', 'math_op', 'domain_field', 'db_column', 'service_method', 'di_binding', 'mock_stub',
     'draw_cmd_2d', 'mesh_vertex_3d', 'shader_op_3d', 'doc_inline', 'doc_list_item', 'doc_table_row', 'doc_style',
     'audio_osc', 'video_pixel_op', 'ribbon_command', 'report_field', 'form_field', 'form_rule', 'office_cell',
-    'office_run', 'ui_atom', 'tpl_prop', 'tpl_resource', 'tpl_part', 'tpl_trigger', 'reroute', 'portal_out', 'portal_in'
+    'office_run', 'ui_atom', 'schema_field', 'schema_relation', 'schema_index', 'data_seed',
+    'tpl_prop', 'tpl_resource', 'tpl_part', 'tpl_trigger', 'reroute', 'portal_out', 'portal_in'
   ]);
   const VIEW_PALETTE_KINDS = new Set([
     'container', 'grid', 'split_view', 'scroll', 'card', 'modal', 'drawer', 'accordion', 'conditional', 'tabs',
@@ -2857,7 +2884,7 @@ function bootstrap(): void {
     'chip_group', 'textarea', 'select', 'toggle', 'button', 'progress', 'stepper', 'breadcrumb', 'alert', 'list',
     'table', 'tree_view', 'navbar', 'nav_rail', 'command_bar', 'dock_layout', 'dock_pane', 'tab_view', 'tab_page',
     'badge', 'avatar', 'divider', 'templated_control', 'canvas_2d', 'viewport_3d', 'rich_document', 'audio_editor',
-    'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom'
+    'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom', 'db_workbench'
   ]);
   const applyPaletteFilter = () => {
     const q = (paletteSearchInput?.value || '').trim().toLowerCase();

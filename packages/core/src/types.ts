@@ -51,7 +51,11 @@ export type PortType =
   | 'PhysicsForce'
   | 'PhysicsBody'
   | 'Geometry3D'
-  | 'Shader3D';
+  | 'Shader3D'
+  | 'SchemaField'
+  | 'SchemaConstraint'
+  | 'DataSchema'
+  | 'DataAdapter';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
@@ -84,7 +88,16 @@ export type ViewModelNodeKind =
   | 'module_ref'
   | 'math_const'
   | 'math_op';
-export type DataNodeKind = 'datasource' | 'data_query';
+export type DataNodeKind =
+  | 'datasource'
+  | 'data_query'
+  | 'schema_field'
+  | 'schema_relation'
+  | 'schema_index'
+  | 'data_seed'
+  | 'data_schema'
+  | 'custom_datasource'
+  | 'data_migration';
 export type DesignNodeKind =
   | 'style'
   | 'resource'
@@ -187,7 +200,8 @@ export type ViewNodeKind =
   | 'form_builder'
   | 'office_document'
   | 'physics_world'
-  | 'ui_atom';
+  | 'ui_atom'
+  | 'db_workbench';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -2764,7 +2778,154 @@ export interface UiAtomNode extends BaseNode {
   ariaLabel?: string;
 }
 
-export type DataNode = DataSourceNode | DataQueryNode;
+export type SchemaFieldType = 'Nat' | 'Int' | 'String' | 'Bool' | 'Date' | 'Json' | 'Array' | 'Ref';
+
+/** Tier 0 Atomic Visual Database Column / Document Field Primitive. */
+export interface SchemaFieldNode extends BaseNode {
+  category: 'data';
+  kind: 'schema_field';
+  fieldName: string;
+  fieldType: SchemaFieldType;
+  primaryKey?: boolean;
+  autoIncrement?: boolean;
+  nullable?: boolean;
+  unique?: boolean;
+  indexed?: boolean;
+  defaultValue?: string;
+  /** Optional nested JSON/Document path (e.g. "profile.plan" or "billing.seats") for Document/NoSQL databases. */
+  docPath?: string;
+  validationExpr?: string;
+  logicGraph?: LogicGraph;
+  description?: string;
+}
+
+export type SchemaRelationKind =
+  | 'one_to_one'
+  | 'one_to_many'
+  | 'many_to_one'
+  | 'many_to_many'
+  | 'embed_doc'
+  | 'ref_id';
+
+/** Tier 0 Atomic Relational Foreign Key / Document Reference / Embed Edge Primitive. */
+export interface SchemaRelationNode extends BaseNode {
+  category: 'data';
+  kind: 'schema_relation';
+  relationKind: SchemaRelationKind;
+  sourceField: string;
+  targetTable: string;
+  targetField: string;
+  onDelete: 'restrict' | 'cascade' | 'set_null';
+  description?: string;
+}
+
+export type SchemaIndexKind = 'btree' | 'unique' | 'fulltext' | 'gin_json' | 'ttl' | 'check_expr';
+
+/** Tier 0 Atomic Database Index, Unique Key, TTL Expiry, or CHECK Constraint Primitive. */
+export interface SchemaIndexNode extends BaseNode {
+  category: 'data';
+  kind: 'schema_index';
+  indexKind: SchemaIndexKind;
+  indexName: string;
+  fieldsCsv: string;
+  checkExpr?: string;
+  logicGraph?: LogicGraph;
+  ttlSeconds?: number;
+}
+
+/** Tier 0 Atomic Initial Seed Rows / Virtual Fixture Generator Primitive. */
+export interface DataSeedNode extends BaseNode {
+  category: 'data';
+  kind: 'data_seed';
+  targetTable?: string;
+  generatorPattern: 'static' | 'sequential' | 'realistic_virtual';
+  virtualCount: number;
+  rows: RuntimeRecord[];
+}
+
+export type DataSchemaModel = 'relational' | 'document' | 'key_value' | 'graph';
+
+/** Tier 1 Composite Visual Table / Document Collection Schema Node (drill-down subGraph + ⇄ To Nodes). */
+export interface DataSchemaNode extends BaseNode {
+  category: 'data';
+  kind: 'data_schema';
+  schemaModel: DataSchemaModel;
+  tableName: string;
+  namespace?: string;
+  description?: string;
+  subGraph?: SpecGraph;
+}
+
+export type CustomDataDriverKind =
+  | 'virtual_memory'
+  | 'local_storage'
+  | 'indexed_db'
+  | 'sqlite'
+  | 'postgres'
+  | 'mysql'
+  | 'sqlserver'
+  | 'ms_access'
+  | 'mongodb'
+  | 'firestore'
+  | 'dynamodb'
+  | 'custom_adapter';
+
+export type CustomDataExecutionMode = 'virtual' | 'local_browser' | 'init_script' | 'live_connector';
+
+/** Tier 1 Extensible Custom Data Source Definition & Driver Adapter Node (drill-down subGraph + ⇄ To Nodes). */
+export interface CustomDataSourceNode extends BaseNode {
+  category: 'data';
+  kind: 'custom_datasource';
+  driverKind: CustomDataDriverKind;
+  executionMode: CustomDataExecutionMode;
+  adapterId: string;
+  databaseName: string;
+  connectionUri: string;
+  storageKey?: string;
+  autoInit: boolean;
+  pluginConfigJson?: string;
+  description?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Versioned Database Schema Builder & Initializer Node (emits SQL DDL / MongoDB / Firestore / DynamoDB / IndexedDB init scripts). */
+export interface DataMigrationNode extends BaseNode {
+  category: 'data';
+  kind: 'data_migration';
+  version: string;
+  targetDialect: CustomDataDriverKind;
+  includeSeedData: boolean;
+  dropIfExists: boolean;
+  customUpSql?: string;
+  customDownSql?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Visual Database & Custom Data Source Workbench View Surface. */
+export interface DbWorkbenchNode extends BaseNode {
+  category: 'view';
+  kind: 'db_workbench';
+  title: string;
+  subtitle?: string;
+  defaultTab: 'tables' | 'schema' | 'init_script' | 'adapters';
+  allowCrud: boolean;
+  showDocumentJson: boolean;
+  allowExportScript: boolean;
+  accentHex?: string;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+export type DataNode =
+  | DataSourceNode
+  | DataQueryNode
+  | SchemaFieldNode
+  | SchemaRelationNode
+  | SchemaIndexNode
+  | DataSeedNode
+  | DataSchemaNode
+  | CustomDataSourceNode
+  | DataMigrationNode;
 
 /* =========================================================================
  * DOMAIN OBJECT MODELS, DATABASE/ORM MAPPING, SERVICES, DI/IoC & MOCKING
@@ -3107,7 +3268,8 @@ export type ViewNode =
   | FormBuilderNode
   | OfficeDocumentNode
   | PhysicsWorldNode
-  | UiAtomNode;
+  | UiAtomNode
+  | DbWorkbenchNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -3166,6 +3328,13 @@ export type NodeByKindMap = {
   math_op: MathOpNode;
   datasource: DataSourceNode;
   data_query: DataQueryNode;
+  schema_field: SchemaFieldNode;
+  schema_relation: SchemaRelationNode;
+  schema_index: SchemaIndexNode;
+  data_seed: DataSeedNode;
+  data_schema: DataSchemaNode;
+  custom_datasource: CustomDataSourceNode;
+  data_migration: DataMigrationNode;
   style: StyleTokenNode;
   resource: ResourceBundleNode;
   control_template: ControlTemplateNode;
@@ -3273,6 +3442,7 @@ export type NodeByKindMap = {
   office_document: OfficeDocumentNode;
   physics_world: PhysicsWorldNode;
   ui_atom: UiAtomNode;
+  db_workbench: DbWorkbenchNode;
 };
 
 export interface GraphEdge {
@@ -3339,7 +3509,9 @@ export type PresetKey =
   | 'provable_forms_wizard'
   | 'office_suite_publisher'
   | 'physics_engine_studio'
-  | 'atomic_primitives_showcase';
+  | 'atomic_primitives_showcase'
+  | 'custom_relational_db_studio'
+  | 'custom_document_nosql_studio';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

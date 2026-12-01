@@ -45,7 +45,9 @@ type EditableLogicNode = Extract<
       | 'form_section'
       | 'form_field'
       | 'office_section'
-      | 'form_rule';
+      | 'form_rule'
+      | 'schema_field'
+      | 'schema_index';
   }
 >;
 
@@ -62,6 +64,8 @@ function getLogicNodeExpr(n: EditableLogicNode): string {
   if (n.kind === 'form_section') return n.visibleExpr || '';
   if (n.kind === 'form_field') return n.fieldType === 'computed' ? n.computedExpr || '' : n.validationExpr || n.visibleExpr || '';
   if (n.kind === 'office_section') return n.conditionExpr || '';
+  if (n.kind === 'schema_field') return n.validationExpr || '';
+  if (n.kind === 'schema_index') return n.checkExpr || '';
   return n.expr || '';
 }
 
@@ -80,6 +84,8 @@ function setLogicNodeExpr(n: EditableLogicNode, val: string): void {
     if (n.fieldType === 'computed') n.computedExpr = val;
     else n.validationExpr = val;
   } else if (n.kind === 'office_section') n.conditionExpr = val;
+  else if (n.kind === 'schema_field') n.validationExpr = val;
+  else if (n.kind === 'schema_index') n.checkExpr = val;
   else n.expr = val;
 }
 

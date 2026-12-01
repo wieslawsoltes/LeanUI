@@ -27,6 +27,7 @@ import {
   collectEffectiveOfficeReportFormNodes,
   collectEffectivePhysicsAndAtoms,
   collectEffectiveRichDocNodes,
+  compileEffectiveCustomDataGraph,
   isValidHexColor,
   resolveDiContainerGraph,
   resolveEffectiveStyleNode,
@@ -3140,6 +3141,150 @@ export function verifyGraph(
     checkSuiteExpr('ATM003', fr.id, fr.name, 'expr', fr.expr);
   });
 
+  // 6n. Custom Data Source & Visual Schema Verification (CDS001-004)
+  const effCustomData = compileEffectiveCustomDataGraph(graph);
+  const compiledTableNames = new Set(
+    effCustomData.schemas.map((s) => s.tableName.trim().toLowerCase()).filter(Boolean)
+  );
+
+  effCustomData.fields.forEach((f) => {
+    if (!String(f.fieldName || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'CDS001',
+        nodeId: f.id,
+        message: `SchemaField '${f.name}' must specify a non-empty fieldName`
+      });
+      invalidNodeIds.add(f.id);
+    }
+    if (f.validationExpr && f.validationExpr.trim()) {
+      try {
+        ExprEngine.parse(f.validationExpr.trim());
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'CDS003',
+          nodeId: f.id,
+          message: `SchemaField '${f.name}' invalid validationExpr '${f.validationExpr}': ${(err as Error).message}`
+        });
+        invalidNodeIds.add(f.id);
+      }
+    }
+  });
+
+  effCustomData.schemaNodes.forEach((sc) => {
+    if (!String(sc.tableName || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'CDS001',
+        nodeId: sc.id,
+        message: `DataSchema '${sc.name}' must specify a non-empty tableName`
+      });
+      invalidNodeIds.add(sc.id);
+    }
+    const rawFields = [
+      ...(sc.subGraph?.nodes.filter((n): n is Extract<GraphNode, { kind: 'schema_field' }> => n.kind === 'schema_field') || []),
+      ...graph.edges
+        .filter((e) => e.toNode === sc.id && e.toPort === 'fields')
+        .map((e) => getNodeById(graph.nodes, e.fromNode))
+        .filter((n): n is Extract<GraphNode, { kind: 'schema_field' }> => Boolean(n && n.kind === 'schema_field'))
+    ];
+    const seenCols = new Set<string>();
+    rawFields.forEach((f) => {
+      const key = `${f.fieldName || ''}|${f.docPath || ''}`.toLowerCase();
+      if (f.fieldName && seenCols.has(key)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'CDS001',
+          nodeId: sc.id,
+          message: `DataSchema '${sc.name}' has duplicate field '${f.fieldName}'`
+        });
+        invalidNodeIds.add(sc.id);
+      }
+      seenCols.add(key);
+    });
+  });
+
+  effCustomData.relations.forEach((rel) => {
+    const tgt = String(rel.targetTable || '').trim().toLowerCase();
+    if (!tgt || !String(rel.sourceField || '').trim() || !String(rel.targetField || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'CDS002',
+        nodeId: rel.id,
+        message: `SchemaRelation '${rel.name}' requires non-empty sourceField, targetTable, and targetField`
+      });
+      invalidNodeIds.add(rel.id);
+    } else if (compiledTableNames.size > 0 && !compiledTableNames.has(tgt)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'CDS002',
+        nodeId: rel.id,
+        message: `SchemaRelation '${rel.name}' references unknown targetTable '${rel.targetTable}'`
+      });
+      invalidNodeIds.add(rel.id);
+    }
+  });
+
+  effCustomData.indexes.forEach((idx) => {
+    if (idx.indexKind === 'ttl' && (idx.ttlSeconds === undefined || !Number.isFinite(idx.ttlSeconds) || idx.ttlSeconds <= 0)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'CDS002',
+        nodeId: idx.id,
+        message: `SchemaIndex '${idx.name}' with kind 'ttl' requires ttlSeconds > 0`
+      });
+      invalidNodeIds.add(idx.id);
+    }
+    if (idx.checkExpr && idx.checkExpr.trim()) {
+      try {
+        ExprEngine.parse(idx.checkExpr.trim());
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'CDS003',
+          nodeId: idx.id,
+          message: `SchemaIndex '${idx.name}' invalid checkExpr '${idx.checkExpr}': ${(err as Error).message}`
+        });
+        invalidNodeIds.add(idx.id);
+      }
+    }
+  });
+
+  effCustomData.dataSources.forEach((ds) => {
+    if (!String(ds.databaseName || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'CDS004',
+        nodeId: ds.id,
+        message: `CustomDataSource '${ds.name}' must specify a non-empty databaseName`
+      });
+      invalidNodeIds.add(ds.id);
+    }
+    if (ds.driverKind === 'custom_adapter' && !String(ds.adapterId || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'CDS004',
+        nodeId: ds.id,
+        message: `CustomDataSource '${ds.name}' using 'custom_adapter' must specify a non-empty adapterId`
+      });
+      invalidNodeIds.add(ds.id);
+    }
+    if (ds.pluginConfigJson && ds.pluginConfigJson.trim()) {
+      try {
+        JSON.parse(ds.pluginConfigJson);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'CDS004',
+          nodeId: ds.id,
+          message: `CustomDataSource '${ds.name}' has invalid pluginConfigJson: ${(err as Error).message}`
+        });
+        invalidNodeIds.add(ds.id);
+      }
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -3192,6 +3337,9 @@ export function verifyGraph(
     if (effOfficeSuite.forms.length) extras.push(`${effOfficeSuite.forms.length} Form`);
     if (effOfficeSuite.officeDocs.length) extras.push(`${effOfficeSuite.officeDocs.length} OfficeDoc`);
     if (effAtoms.physicsWorlds.length) extras.push(`${effAtoms.physicsWorlds.length} PhysicsWorld`);
+    if (effCustomData.schemas.length) extras.push(`${effCustomData.schemas.length} DataSchema`);
+    if (effCustomData.dataSources.length) extras.push(`${effCustomData.dataSources.length} CustomDB`);
+    if (effCustomData.workbenches.length) extras.push(`${effCustomData.workbenches.length} DbWorkbench`);
     if (effAtoms.mathConsts.length + effAtoms.mathOps.length) extras.push(`${effAtoms.mathConsts.length + effAtoms.mathOps.length} MathAtom`);
     const crossAtoms =
       effAtoms.meshVertices3d.length +

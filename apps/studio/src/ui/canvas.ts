@@ -420,6 +420,22 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `⚛ ${node.ruleKind}: ${node.expr.slice(0, 28)}`;
     case 'ui_atom':
       return `⚛ <${node.atomKind}> "${(node.text || '').slice(0, 24)}"`;
+    case 'schema_field':
+      return `⚛ ${node.primaryKey ? '🔑 ' : ''}${node.fieldName} : ${node.fieldType}${node.docPath ? ` (${node.docPath})` : ''}`;
+    case 'schema_relation':
+      return `⚛ ${node.sourceField} → ${node.targetTable}.${node.targetField} [${node.onDelete}]`;
+    case 'schema_index':
+      return `⚛ ${node.indexKind} (${node.fieldsCsv || ''})${node.checkExpr ? ` ✓ ${node.checkExpr}` : ''}`;
+    case 'data_seed':
+      return `⚛ ${node.generatorPattern} (${node.rows.length || node.virtualCount || 0} rows)`;
+    case 'data_schema':
+      return `${node.schemaModel === 'document' ? '📄' : '📐'} ${node.tableName} (${node.schemaModel})`;
+    case 'custom_datasource':
+      return `🗄 ${node.databaseName} · ${node.driverKind === 'custom_adapter' ? node.adapterId : node.driverKind} [${node.executionMode}]`;
+    case 'data_migration':
+      return `⚙ v${node.version} → ${node.targetDialect}${node.includeSeedData ? ' +seeds' : ''}`;
+    case 'db_workbench':
+      return `🗄 <db-studio> ${node.title || node.name}`;
   }
 }
 
@@ -709,6 +725,22 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'Rule';
     case 'ui_atom':
       return 'Atom';
+    case 'schema_field':
+      return node.primaryKey ? 'PK Col' : 'Field';
+    case 'schema_relation':
+      return node.relationKind || 'FK';
+    case 'schema_index':
+      return node.indexKind || 'Index';
+    case 'data_seed':
+      return 'Seed';
+    case 'data_schema':
+      return node.schemaModel === 'document' ? 'DocSch' : 'Schema';
+    case 'custom_datasource':
+      return node.driverKind === 'custom_adapter' ? 'Adapter' : 'CustomDB';
+    case 'data_migration':
+      return 'InitDB';
+    case 'db_workbench':
+      return 'DB Studio';
   }
 }
 
@@ -820,6 +852,20 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#f97316';
     case 'data_query':
       return '#0284c7';
+    case 'schema_field':
+      return '#38bdf8';
+    case 'schema_relation':
+      return '#f59e0b';
+    case 'schema_index':
+      return '#a855f7';
+    case 'data_seed':
+      return '#10b981';
+    case 'data_schema':
+      return '#0ea5e9';
+    case 'custom_datasource':
+      return '#0284c7';
+    case 'data_migration':
+      return '#6366f1';
     case 'subprogram':
     case 'module_ref':
       return '#a855f7';
@@ -854,7 +900,9 @@ function isLogicEditable(node: GraphNode): boolean {
     node.kind === 'form_section' ||
     node.kind === 'form_field' ||
     node.kind === 'office_section' ||
-    node.kind === 'form_rule'
+    node.kind === 'form_rule' ||
+    node.kind === 'schema_field' ||
+    node.kind === 'schema_index'
   );
 }
 
@@ -895,7 +943,11 @@ function isSubProgramDrillable(node: GraphNode): boolean {
     node.kind === 'office_document' ||
     node.kind === 'office_sheet' ||
     node.kind === 'office_slide' ||
-    node.kind === 'office_section'
+    node.kind === 'office_section' ||
+    node.kind === 'data_schema' ||
+    node.kind === 'custom_datasource' ||
+    node.kind === 'data_migration' ||
+    node.kind === 'db_workbench'
   );
 }
 

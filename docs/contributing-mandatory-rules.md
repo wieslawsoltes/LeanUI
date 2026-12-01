@@ -50,7 +50,7 @@ No feature is complete until it ships across **every maintained package**:
 
 ## 4. Category-Split Per-Node Documentation (Rule 4)
 
-Every single node kind MUST be documented in its category chapter under **`docs/nodes/`** (11 chapters covering all 144 kinds):
+Every single node kind MUST be documented in its category chapter under **`docs/nodes/`** (11 chapters covering all 152 kinds):
 - See **[Node Catalog Hub](./02-graph-editor-and-nodes.md)** and the **Node Reference (11 Chapters)** section in the left sidebar.
 
 ---

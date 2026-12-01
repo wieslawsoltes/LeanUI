@@ -26,7 +26,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitJsAtomicAndPhysicsRuntime, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitJsAtomicAndPhysicsRuntime, emitJsCustomDataRuntime, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime } from '@leanui/codegen-common';
 
 function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
@@ -478,6 +478,9 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     }
     if (node.kind === 'physics_world') {
       return `${pad}<section data-lean-physics="${escapeHtml(node.name)}" style="border:1px solid #334155;border-radius:12px;padding:12px;background:${escapeHtml(node.bgHex || '#0f172a')};color:#f8fafc"></section>`;
+    }
+    if (node.kind === 'db_workbench') {
+      return `${pad}<section data-lean-dbworkbench="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}"></section>`;
     }
     if (node.kind === 'ui_atom') {
       return `${pad}<div data-ui-atom="${escapeHtml(node.atomKind)}" style="background:${escapeHtml(node.bgHex || '#0f172a')};color:${escapeHtml(node.fgHex || '#f8fafc')};padding:${node.paddingPx ?? 10}px;border-radius:${node.radiusPx ?? 8}px">${escapeHtml(node.text || '')}</div>`;
@@ -1125,7 +1128,7 @@ ${actionCases || '      default: break;'}
 
     render();
     DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
-${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}${emitJsOfficeReportsFormsRuntime(graph)}${emitJsAtomicAndPhysicsRuntime(graph)}  </script>
+${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}${emitJsOfficeReportsFormsRuntime(graph)}${emitJsAtomicAndPhysicsRuntime(graph)}${emitJsCustomDataRuntime(graph)}  </script>
 </body>
 </html>
 `;

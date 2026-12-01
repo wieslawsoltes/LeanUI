@@ -977,6 +977,75 @@ export function generateTutorialStepDiagrams(diagDir) {
     }
   });
 
+  // Tutorial 4: Visual Custom Data Sources, Relational & Document Schemas
+  specs.push({
+    id: 'tut4-step1-atomic-schema',
+    graph: clonePreset('custom_relational_db_studio'),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 1 · Bottom-Up Atomic Schema Graph (SchemaField, SchemaRelation, SchemaIndex, DataSeed & SubProgram)',
+      subtitle: 'Tier 0 atomic schema primitives + reusable AuditTimestampsSubProgram feeding CustomersSchema & OrdersSchema',
+      verificationSummary: '✓ CDS001–CDS004 Passed (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'tut4-step2-relational-db-studio',
+    graph: clonePreset('custom_relational_db_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 2 · Custom Relational DB Schema & Init Studio — Live FK CASCADE CRUD & SQL Init Builder',
+      subtitle: 'Interactive DbWorkbench enforcing PK/UNIQUE/FK/CHECK live + PostgreSQL, SQLite, MySQL, SQL Server & MS Access DDL',
+      verificationSummary: '✓ CDS001–CDS004 Verified · 12 Drivers Ready',
+      interactions: [
+        { badge: '1', kind: 'click', title: 'Drill into DataSchema (↗)', description: 'Opens the Visual Table / Document Schema Sub-Palette with atomic fields, FKs, indexes & seeds.', x: 0.36, y: 0.32, relative: true, color: '#0ea5e9' },
+        { badge: '2', kind: 'click', title: 'Live DbWorkbench CRUD & Init DB', description: 'Insert/delete rows with real-time FK CASCADE or switch SQL dialect & download .sql init script.', x: 0.84, y: 0.36, relative: true, color: '#10b981' }
+      ]
+    }
+  });
+
+  specs.push({
+    id: 'tut4-step3-document-nosql-studio',
+    graph: clonePreset('custom_document_nosql_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 3 · Custom Document NoSQL & Local DB Studio — Nested JSON Paths, TTL & Local Persistence',
+      subtitle: 'Dot-path nested JSON documents (profile.displayName, billing.seats), local_browser storage & MongoDB/Firestore/DynamoDB init',
+      verificationSummary: '✓ CDS001–CDS004 Verified · Document Model',
+      interactions: [
+        { badge: '1', kind: 'click', title: 'Toggle JSON Document Tree', description: 'Projects flat rows with docPath metadata into live nested NoSQL JSON objects.', x: 0.82, y: 0.25, relative: true, color: '#8b5cf6' },
+        { badge: '2', kind: 'click', title: 'MongoDB / Firestore / DynamoDB Init', description: 'Generates $jsonSchema validators, TTL/text indexes, Firestore rules, or DynamoDB CreateTable JSON.', x: 0.85, y: 0.56, relative: true, color: '#f59e0b' }
+      ]
+    }
+  });
+
+  specs.push({
+    id: 'tut4-step4-extensible-drivers',
+    graph: clonePreset('custom_document_nosql_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'lean',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 4 · Extensible Driver Registry, Lean 4 Schema Theorems & 5-Target CodeGen Parity',
+      subtitle: 'Register any custom DB driver via DataSourceRegistry.register() + Lean 4 decidable PK/field proofs & React/HTML/Uno/FerroUI emitters',
+      verificationSummary: '✓ Lean 4 + React + HTML + Uno C# + FerroUI Rust'
+    }
+  });
+
   let count = 0;
   for (const spec of specs) {
     const light = renderDiagramSvg(spec.graph, { ...spec.opts, theme: 'light' });

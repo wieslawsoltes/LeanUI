@@ -238,7 +238,15 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   office_cell: '#22c55e',
   office_run: '#60a5fa',
   form_rule: '#f43f5e',
-  ui_atom: '#38bdf8'
+  ui_atom: '#38bdf8',
+  schema_field: '#38bdf8',
+  schema_relation: '#f59e0b',
+  schema_index: '#a855f7',
+  data_seed: '#10b981',
+  data_schema: '#0ea5e9',
+  custom_datasource: '#0284c7',
+  data_migration: '#6366f1',
+  db_workbench: '#06b6d4'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -3406,6 +3414,114 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       </div>
       <div class="field-group"><label class="field-label" for="insp_ua_txt">Text Content</label><input class="input-ctrl" id="insp_ua_txt" value="${escapeHtml(node.text || '')}" /></div>
     `;
+  } else if (node.kind === 'schema_field') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sf_name">Field / Column Name</label><input class="input-ctrl mono" id="insp_sf_name" value="${escapeHtml(node.fieldName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sf_type">Field Type</label><select class="select-ctrl mono" id="insp_sf_type">${(['String', 'Nat', 'Int', 'Bool', 'Date', 'Json', 'Array', 'Ref'] as const).map((k) => `<option value="${k}"${node.fieldType === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sf_path">Nested Document Path</label><input class="input-ctrl mono" id="insp_sf_path" placeholder="e.g. profile.displayName" value="${escapeHtml(node.docPath || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sf_def">Default Value</label><input class="input-ctrl mono" id="insp_sf_def" value="${escapeHtml(node.defaultValue || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-row"><input type="checkbox" id="insp_sf_pk"${node.primaryKey ? ' checked' : ''} /> Primary Key</label>
+        <label class="checkbox-row"><input type="checkbox" id="insp_sf_auto"${node.autoIncrement ? ' checked' : ''} /> Auto-Inc</label>
+        <label class="checkbox-row"><input type="checkbox" id="insp_sf_uniq"${node.unique ? ' checked' : ''} /> Unique</label>
+        <label class="checkbox-row"><input type="checkbox" id="insp_sf_null"${node.nullable ? ' checked' : ''} /> Nullable</label>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_sf_val">Validation Expr (ƒ)</label>
+        <div class="field-row"><input class="input-ctrl mono" id="insp_sf_val" style="flex:1" value="${escapeHtml(node.validationExpr || '')}" /><button type="button" class="btn btn-sm btn-primary" id="inspOpenLogicBtn">ƒ</button></div>
+      </div>
+    `;
+  } else if (node.kind === 'schema_relation') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sr_kind">Relation Kind</label><select class="select-ctrl mono" id="insp_sr_kind">${(['one_to_many', 'many_to_one', 'one_to_one', 'many_to_many', 'embed_doc', 'ref_id'] as const).map((k) => `<option value="${k}"${node.relationKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_sr_del">On Delete</label><select class="select-ctrl mono" id="insp_sr_del">${(['restrict', 'cascade', 'set_null'] as const).map((k) => `<option value="${k}"${node.onDelete === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sr_src">Source Field</label><input class="input-ctrl mono" id="insp_sr_src" value="${escapeHtml(node.sourceField)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sr_tbl">Target Table</label><input class="input-ctrl mono" id="insp_sr_tbl" value="${escapeHtml(node.targetTable)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sr_tgt">Target Field</label><input class="input-ctrl mono" id="insp_sr_tgt" value="${escapeHtml(node.targetField)}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'schema_index') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_si_kind">Index / Constraint</label><select class="select-ctrl mono" id="insp_si_kind">${(['btree', 'unique', 'fulltext', 'gin_json', 'ttl', 'check_expr'] as const).map((k) => `<option value="${k}"${node.indexKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_si_name">Index Name</label><input class="input-ctrl mono" id="insp_si_name" value="${escapeHtml(node.indexName)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_si_flds">Fields (comma-separated)</label><input class="input-ctrl mono" id="insp_si_flds" value="${escapeHtml(node.fieldsCsv || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_si_ttl">TTL (sec)</label><input class="input-ctrl mono" id="insp_si_ttl" type="number" value="${node.ttlSeconds ?? ''}" /></div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_si_chk">CHECK Expr (ƒ)</label>
+        <div class="field-row"><input class="input-ctrl mono" id="insp_si_chk" style="flex:1" value="${escapeHtml(node.checkExpr || '')}" /><button type="button" class="btn btn-sm btn-primary" id="inspOpenLogicBtn">ƒ</button></div>
+      </div>
+    `;
+  } else if (node.kind === 'data_seed') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sd_pat">Generator Pattern</label><select class="select-ctrl mono" id="insp_sd_pat">${(['static', 'sequential', 'realistic_virtual'] as const).map((k) => `<option value="${k}"${node.generatorPattern === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_sd_cnt">Virtual Count</label><input class="input-ctrl mono" id="insp_sd_cnt" type="number" value="${node.virtualCount ?? 5}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_sd_json">Seed Rows (JSON Array)</label><textarea class="textarea-ctrl mono" id="insp_sd_json" rows="4">${escapeHtml(JSON.stringify(node.rows || [], null, 2))}</textarea></div>
+    `;
+  } else if (node.kind === 'data_schema') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} atomic schema sub-nodes</span></div>
+      <div class="field-row"><button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Table / Collection Schema Sub-Program</button></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dsc_tbl">Table / Collection</label><input class="input-ctrl mono" id="insp_dsc_tbl" value="${escapeHtml(node.tableName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dsc_mod">Schema Model</label><select class="select-ctrl mono" id="insp_dsc_mod">${(['relational', 'document', 'key_value', 'graph'] as const).map((k) => `<option value="${k}"${node.schemaModel === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dsc_ns">Namespace / Schema</label><input class="input-ctrl mono" id="insp_dsc_ns" value="${escapeHtml(node.namespace || 'public')}" /></div>
+    `;
+  } else if (node.kind === 'custom_datasource') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} database sub-program nodes</span></div>
+      <div class="field-row"><button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Custom Data Source Sub-Program</button></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_cds_drv">Driver / Engine</label><select class="select-ctrl mono" id="insp_cds_drv">${(['virtual_memory', 'local_storage', 'indexed_db', 'sqlite', 'postgres', 'mysql', 'sqlserver', 'ms_access', 'mongodb', 'firestore', 'dynamodb', 'custom_adapter'] as const).map((k) => `<option value="${k}"${node.driverKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_cds_mode">Execution Mode</label><select class="select-ctrl mono" id="insp_cds_mode">${(['virtual', 'local_browser', 'init_script', 'live_connector'] as const).map((k) => `<option value="${k}"${node.executionMode === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_cds_db">Database Name</label><input class="input-ctrl mono" id="insp_cds_db" value="${escapeHtml(node.databaseName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_cds_adp">Custom Adapter ID</label><input class="input-ctrl mono" id="insp_cds_adp" value="${escapeHtml(node.adapterId)}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_cds_uri">Connection URI / Storage Key</label><input class="input-ctrl mono" id="insp_cds_uri" value="${escapeHtml(node.connectionUri)}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_cds_cfg">Plugin Config JSON</label><textarea class="textarea-ctrl mono" id="insp_cds_cfg" rows="2">${escapeHtml(node.pluginConfigJson || '{}')}</textarea></div>
+    `;
+  } else if (node.kind === 'data_migration') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} migration sub-nodes</span></div>
+      <div class="field-row"><button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit DB Build / Init Sub-Program</button></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dm_ver">Version</label><input class="input-ctrl mono" id="insp_dm_ver" value="${escapeHtml(node.version)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dm_dl">Target Dialect</label><select class="select-ctrl mono" id="insp_dm_dl">${(['postgres', 'sqlite', 'mysql', 'sqlserver', 'ms_access', 'mongodb', 'firestore', 'dynamodb', 'indexed_db', 'virtual_memory', 'local_storage', 'custom_adapter'] as const).map((k) => `<option value="${k}"${node.targetDialect === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-row"><input type="checkbox" id="insp_dm_seed"${node.includeSeedData ? ' checked' : ''} /> Include Seed Data</label>
+        <label class="checkbox-row"><input type="checkbox" id="insp_dm_drop"${node.dropIfExists ? ' checked' : ''} /> DROP IF EXISTS</label>
+      </div>
+    `;
+  } else if (node.kind === 'db_workbench') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} workbench sub-nodes</span></div>
+      <div class="field-row"><button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit DB Workbench Sub-Program</button></div>
+      <div class="field-group"><label class="field-label" for="insp_dbw_title">Workbench Title</label><input class="input-ctrl" id="insp_dbw_title" value="${escapeHtml(node.title)}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dbw_tab">Default Tab</label><select class="select-ctrl mono" id="insp_dbw_tab">${(['tables', 'schema', 'init_script', 'adapters'] as const).map((k) => `<option value="${k}"${node.defaultTab === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_dbw_acc">Accent Hex</label><input class="input-ctrl mono" id="insp_dbw_acc" value="${escapeHtml(node.accentHex || '#38bdf8')}" /></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-row"><input type="checkbox" id="insp_dbw_crud"${node.allowCrud ? ' checked' : ''} /> Allow CRUD</label>
+        <label class="checkbox-row"><input type="checkbox" id="insp_dbw_json"${node.showDocumentJson ? ' checked' : ''} /> JSON Tree</label>
+      </div>
+    `;
   }
 
   const connectedEdges = state.edges.filter((e) => e.fromNode === node.id || e.toNode === node.id);
@@ -5480,6 +5596,84 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_ua_kind', (v) => { node.atomKind = v as typeof node.atomKind; }, 'change');
     wireSimple('insp_ua_bg', (v) => { node.bgHex = v.trim(); });
     wireSimple('insp_ua_txt', (v) => { node.text = v; });
+  } else if (node.kind === 'schema_field') {
+    wireSimple('insp_sf_name', (v) => { node.fieldName = v.trim(); });
+    wireSimple('insp_sf_type', (v) => { node.fieldType = v as typeof node.fieldType; }, 'change');
+    wireSimple('insp_sf_path', (v) => { node.docPath = v.trim() || undefined; });
+    wireSimple('insp_sf_def', (v) => { node.defaultValue = v || undefined; });
+    wireSimple('insp_sf_val', (v) => { node.validationExpr = v.trim() || undefined; });
+    const bindChk = (id: string, fn: (b: boolean) => void) => {
+      document.getElementById(id)?.addEventListener('change', (ev) => {
+        callbacks.recordHistory();
+        fn((ev.target as HTMLInputElement).checked);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    };
+    bindChk('insp_sf_pk', (b) => { node.primaryKey = b; });
+    bindChk('insp_sf_auto', (b) => { node.autoIncrement = b; });
+    bindChk('insp_sf_uniq', (b) => { node.unique = b; });
+    bindChk('insp_sf_null', (b) => { node.nullable = b; });
+  } else if (node.kind === 'schema_relation') {
+    wireSimple('insp_sr_kind', (v) => { node.relationKind = v as typeof node.relationKind; }, 'change');
+    wireSimple('insp_sr_del', (v) => { node.onDelete = v as typeof node.onDelete; }, 'change');
+    wireSimple('insp_sr_src', (v) => { node.sourceField = v.trim(); });
+    wireSimple('insp_sr_tbl', (v) => { node.targetTable = v.trim(); });
+    wireSimple('insp_sr_tgt', (v) => { node.targetField = v.trim(); });
+  } else if (node.kind === 'schema_index') {
+    wireSimple('insp_si_kind', (v) => { node.indexKind = v as typeof node.indexKind; }, 'change');
+    wireSimple('insp_si_name', (v) => { node.indexName = v.trim(); });
+    wireSimple('insp_si_flds', (v) => { node.fieldsCsv = v.trim(); });
+    wireSimple('insp_si_ttl', (v) => { node.ttlSeconds = v.trim() ? Number(v) : undefined; });
+    wireSimple('insp_si_chk', (v) => { node.checkExpr = v.trim() || undefined; });
+  } else if (node.kind === 'data_seed') {
+    wireSimple('insp_sd_pat', (v) => { node.generatorPattern = v as typeof node.generatorPattern; }, 'change');
+    wireSimple('insp_sd_cnt', (v) => { node.virtualCount = Number(v) || 3; });
+    wireSimple('insp_sd_json', (v) => {
+      try {
+        const parsed = JSON.parse(v);
+        if (Array.isArray(parsed)) node.rows = parsed;
+      } catch {
+        // Ignore partial JSON while editing
+      }
+    });
+  } else if (node.kind === 'data_schema') {
+    wireSimple('insp_dsc_tbl', (v) => { node.tableName = v.trim(); });
+    wireSimple('insp_dsc_mod', (v) => { node.schemaModel = v as typeof node.schemaModel; }, 'change');
+    wireSimple('insp_dsc_ns', (v) => { node.namespace = v.trim() || undefined; });
+  } else if (node.kind === 'custom_datasource') {
+    wireSimple('insp_cds_drv', (v) => { node.driverKind = v as typeof node.driverKind; }, 'change');
+    wireSimple('insp_cds_mode', (v) => { node.executionMode = v as typeof node.executionMode; }, 'change');
+    wireSimple('insp_cds_db', (v) => { node.databaseName = v.trim(); });
+    wireSimple('insp_cds_adp', (v) => { node.adapterId = v.trim(); });
+    wireSimple('insp_cds_uri', (v) => { node.connectionUri = v.trim(); });
+    wireSimple('insp_cds_cfg', (v) => { node.pluginConfigJson = v; });
+  } else if (node.kind === 'data_migration') {
+    wireSimple('insp_dm_ver', (v) => { node.version = v.trim(); });
+    wireSimple('insp_dm_dl', (v) => { node.targetDialect = v as typeof node.targetDialect; }, 'change');
+    document.getElementById('insp_dm_seed')?.addEventListener('change', (ev) => {
+      callbacks.recordHistory();
+      node.includeSeedData = (ev.target as HTMLInputElement).checked;
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+    document.getElementById('insp_dm_drop')?.addEventListener('change', (ev) => {
+      callbacks.recordHistory();
+      node.dropIfExists = (ev.target as HTMLInputElement).checked;
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  } else if (node.kind === 'db_workbench') {
+    wireSimple('insp_dbw_title', (v) => { node.title = v; });
+    wireSimple('insp_dbw_tab', (v) => { node.defaultTab = v as typeof node.defaultTab; }, 'change');
+    wireSimple('insp_dbw_acc', (v) => { node.accentHex = v.trim(); });
+    document.getElementById('insp_dbw_crud')?.addEventListener('change', (ev) => {
+      callbacks.recordHistory();
+      node.allowCrud = (ev.target as HTMLInputElement).checked;
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+    document.getElementById('insp_dbw_json')?.addEventListener('change', (ev) => {
+      callbacks.recordHistory();
+      node.showDocumentJson = (ev.target as HTMLInputElement).checked;
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
   }
   void ('' as unknown as ResourceTokenKind);
 

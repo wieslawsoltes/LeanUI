@@ -1,17 +1,17 @@
-# 02 · Graph Editor & Node Catalog Hub (All 144 Node Kinds · 11 Chapters)
+# 02 · Graph Editor & Node Catalog Hub (All 152 Node Kinds · 11 Chapters)
 
-The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a minimizable 2D minimap, multi-selection operations, **Main Node Palette (`144 Kinds`) with Atomic/Composite/View tier filters**, **Contextual Sub-Palettes** inside every drill-down Sub-Program (`↗`), inline **Live App View & Control Template Preview Nodes (`app_preview`, `template_preview`)**, visual logic & Lean 4 tactic proof editors, groups, and nested sub-programs.
+The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a minimizable 2D minimap, multi-selection operations, **Main Node Palette (`152 Kinds`) with Atomic/Composite/View tier filters**, **Contextual Sub-Palettes** inside every drill-down Sub-Program (`↗`), inline **Live App View & Control Template Preview Nodes (`app_preview`, `template_preview`)**, visual logic & Lean 4 tactic proof editors, groups, and nested sub-programs.
 
 > [!IMPORTANT]
-> Per LeanUI's **[Mandatory Architectural Rules](./contributing-mandatory-rules.md)**, every subsystem is stratified bottom-up (**Tier 0 `⚛ Atomic` → Tier 1 `◈ Composite` → Tier 2 `▣ View`**) and every single one of the **144 node kinds** is documented in its dedicated category sub-chapter below.
+> Per LeanUI's **[Mandatory Architectural Rules](./contributing-mandatory-rules.md)**, every subsystem is stratified bottom-up (**Tier 0 `⚛ Atomic` → Tier 1 `◈ Composite` → Tier 2 `▣ View`**) and every single one of the **152 node kinds** is documented in its dedicated category sub-chapter below.
 
-## Category-Split Node Catalog (11 Sub-Chapters · 144 Kinds)
+## Category-Split Node Catalog (11 Sub-Chapters · 152 Kinds)
 
 | Chapter | Category | Kinds | Direct Link |
 | :--- | :--- | :---: | :--- |
 | **Ch 1** | ViewModel, State, Logic & Organization | 18 | **[ViewModel, State & Logic](./nodes/01-viewmodel-state-logic.md)** |
 | **Ch 2** | Lean 4 Formal Proof Language | 4 | **[Lean 4 Proof Language](./nodes/02-lean4-formal-proofs.md)** |
-| **Ch 3** | Data Sources, Domain Models, ORM, DI/IoC & Mocks | 14 | **[Data, Domain, ORM & DI](./nodes/03-data-domain-orm-di.md)** |
+| **Ch 3** | Data Sources, Visual Schemas, Custom DBs, Domain, ORM, DI/IoC & Mocks | 22 | **[Data, Domain, ORM & DI](./nodes/03-data-domain-orm-di.md)** |
 | **Ch 4** | UI Atoms, Layout, Navigation & Controls | 43 | **[UI Atoms, Layout & Controls](./nodes/04-ui-layout-navigation-controls.md)** |
 | **Ch 5** | Design System, WCAG Styles & Control Templates | 9 | **[Design, Styles & Templates](./nodes/05-design-templates-resources.md)** |
 | **Ch 6** | Atomic Math Primitives & 2D Physics Engine | 5 | **[Atomic Math & Physics](./nodes/06-math-and-physics-engine.md)** |
