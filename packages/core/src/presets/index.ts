@@ -42,6 +42,8 @@ import { CUSTOM_DOCUMENT_NOSQL_STUDIO_PRESET } from './custom-document-nosql-stu
 import { ATOMIC_BLOCK_FACTORY_STUDIO_PRESET } from './atomic-block-factory-studio.js';
 import { DCS_PROCESS_PLANT_STUDIO_PRESET } from './dcs-process-plant-studio.js';
 import { SCADA_POWER_WATER_TELEMETRY_PRESET } from './scada-power-water-telemetry.js';
+import { SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET } from './shader-webgpu-ui-pipeline-studio.js';
+import { SHADER_COMPUTE_PHYSICS_LAB_PRESET } from './shader-compute-physics-lab.js';
 
 export {
   COUNTER_PRESET,
@@ -85,7 +87,9 @@ export {
   CUSTOM_DOCUMENT_NOSQL_STUDIO_PRESET,
   ATOMIC_BLOCK_FACTORY_STUDIO_PRESET,
   DCS_PROCESS_PLANT_STUDIO_PRESET,
-  SCADA_POWER_WATER_TELEMETRY_PRESET
+  SCADA_POWER_WATER_TELEMETRY_PRESET,
+  SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET,
+  SHADER_COMPUTE_PHYSICS_LAB_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -130,7 +134,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   custom_document_nosql_studio: CUSTOM_DOCUMENT_NOSQL_STUDIO_PRESET,
   atomic_block_factory_studio: ATOMIC_BLOCK_FACTORY_STUDIO_PRESET,
   dcs_process_plant_studio: DCS_PROCESS_PLANT_STUDIO_PRESET,
-  scada_power_water_telemetry: SCADA_POWER_WATER_TELEMETRY_PRESET
+  scada_power_water_telemetry: SCADA_POWER_WATER_TELEMETRY_PRESET,
+  shader_webgpu_ui_pipeline_studio: SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET,
+  shader_compute_physics_lab: SHADER_COMPUTE_PHYSICS_LAB_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -175,7 +181,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   CUSTOM_DOCUMENT_NOSQL_STUDIO_PRESET,
   ATOMIC_BLOCK_FACTORY_STUDIO_PRESET,
   DCS_PROCESS_PLANT_STUDIO_PRESET,
-  SCADA_POWER_WATER_TELEMETRY_PRESET
+  SCADA_POWER_WATER_TELEMETRY_PRESET,
+  SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET,
+  SHADER_COMPUTE_PHYSICS_LAB_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

@@ -272,7 +272,19 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   dcs_historian: '#8b5cf6',
   dcs_mimic_screen: '#0d9488',
   hmi_dcs_console: '#06b6d4',
-  hmi_trend_historian: '#34d399'
+  hmi_trend_historian: '#34d399',
+  shader_uniform_atom: '#a855f7',
+  shader_expr_atom: '#c084fc',
+  shader_vertex_attr_atom: '#38bdf8',
+  shader_buffer_atom: '#0ea5e9',
+  shader_workgroup_atom: '#f59e0b',
+  shader_vertex_stage: '#0ea5e9',
+  shader_fragment_stage: '#ec4899',
+  shader_compute_stage: '#10b981',
+  shader_pipeline: '#6366f1',
+  ui_shader_effect: '#d946ef',
+  ui_shader_surface: '#38bdf8',
+  shader_compute_studio: '#10b981'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -3767,6 +3779,124 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <div class="field-group"><label class="field-label" for="insp_hth_win">Window (s)</label><input class="input-ctrl mono" id="insp_hth_win" type="number" value="${node.timeWindowSec}" /></div>
       </div>
     `;
+  } else if (node.kind === 'shader_uniform_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_su_name">Uniform Name</label><input class="input-ctrl mono" id="insp_su_name" value="${escapeHtml(node.uniformName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_su_type">WGSL Type</label><select class="select-ctrl mono" id="insp_su_type">${(['f32', 'i32', 'u32', 'vec2<f32>', 'vec3<f32>', 'vec4<f32>', 'mat4x4<f32>', 'texture_2d<f32>', 'sampler'] as const).map((k) => `<option value="${k}"${node.wgslType === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_su_grp">@group</label><input class="input-ctrl mono" id="insp_su_grp" type="number" value="${node.groupIndex}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_su_bnd">@binding</label><input class="input-ctrl mono" id="insp_su_bnd" type="number" value="${node.bindingIndex}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_su_def">Default Value</label><input class="input-ctrl mono" id="insp_su_def" value="${escapeHtml(node.defaultValue)}" /></div>
+    `;
+  } else if (node.kind === 'shader_expr_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_se_op">WGSL Op</label><select class="select-ctrl mono" id="insp_se_op">${(['add', 'sub', 'mul', 'div', 'mix', 'clamp', 'smoothstep', 'dot', 'cross', 'normalize', 'length', 'sin', 'cos', 'pow', 'sqrt', 'sdf_circle', 'sdf_box', 'fbm_noise', 'fresnel', 'vec4_pack'] as const).map((k) => `<option value="${k}"${node.opKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_se_var">Output Var</label><input class="input-ctrl mono" id="insp_se_var" value="${escapeHtml(node.outputVar)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_se_a">Arg A</label><input class="input-ctrl mono" id="insp_se_a" value="${escapeHtml(node.argA)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_se_b">Arg B</label><input class="input-ctrl mono" id="insp_se_b" value="${escapeHtml(node.argB || '')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'shader_vertex_attr_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sva_name">Attr Name</label><input class="input-ctrl mono" id="insp_sva_name" value="${escapeHtml(node.attrName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sva_loc">@location</label><input class="input-ctrl mono" id="insp_sva_loc" type="number" value="${node.location}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_sva_fmt">Format</label><select class="select-ctrl mono" id="insp_sva_fmt">${(['float32x2', 'float32x3', 'float32x4', 'uint32'] as const).map((k) => `<option value="${k}"${node.format === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+    `;
+  } else if (node.kind === 'shader_buffer_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sb_name">Buffer Name</label><input class="input-ctrl mono" id="insp_sb_name" value="${escapeHtml(node.bufferName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sb_cnt">Elements</label><input class="input-ctrl mono" id="insp_sb_cnt" type="number" value="${node.elementCount}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sb_acc">Access</label><select class="select-ctrl mono" id="insp_sb_acc">${(['read', 'read_write', 'uniform'] as const).map((k) => `<option value="${k}"${node.accessMode === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_sb_bnd">@binding</label><input class="input-ctrl mono" id="insp_sb_bnd" type="number" value="${node.bindingIndex}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'shader_workgroup_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sw_x">Size X</label><input class="input-ctrl mono" id="insp_sw_x" type="number" value="${node.sizeX}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sw_y">Size Y</label><input class="input-ctrl mono" id="insp_sw_y" type="number" value="${node.sizeY}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sw_z">Size Z</label><input class="input-ctrl mono" id="insp_sw_z" type="number" value="${node.sizeZ}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_sw_mem">Shared Mem (Bytes ≤ 16384)</label><input class="input-ctrl mono" id="insp_sw_mem" type="number" value="${node.sharedMemBytes}" /></div>
+    `;
+  } else if (node.kind === 'shader_vertex_stage') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_svs_ep">Entry Point</label><input class="input-ctrl mono" id="insp_svs_ep" value="${escapeHtml(node.entryPoint)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_svs_pr">Preset</label><select class="select-ctrl mono" id="insp_svs_pr">${(['ui_quad', 'wave_mesh', 'billboard_particles', 'orbit_3d', 'custom_wgsl'] as const).map((k) => `<option value="${k}"${node.preset === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_svs_amp">Displace Amp</label><input class="input-ctrl mono" id="insp_svs_amp" type="number" step="0.02" value="${node.displaceAmp}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_svs_frq">Freq</label><input class="input-ctrl mono" id="insp_svs_frq" type="number" step="0.2" value="${node.displaceFreq}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'shader_fragment_stage') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sfs_pr">Pixel Preset</label><select class="select-ctrl mono" id="insp_sfs_pr">${(['hologram_ui_glass', 'sdf_neon_button', 'plasma_aurora', 'pbr_metallic', 'fluid_caustics', 'custom_wgsl'] as const).map((k) => `<option value="${k}"${node.preset === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_sfs_int">Intensity</label><input class="input-ctrl mono" id="insp_sfs_int" type="number" step="0.1" value="${node.intensity}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sfs_c1">Primary Hex</label><input class="input-ctrl mono" id="insp_sfs_c1" value="${escapeHtml(node.primaryHex)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sfs_c2">Secondary Hex</label><input class="input-ctrl mono" id="insp_sfs_c2" value="${escapeHtml(node.secondaryHex)}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'shader_compute_stage') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_scs_pr">Compute Kernel</label><select class="select-ctrl mono" id="insp_scs_pr">${(['physics_verlet_particles', 'nbody_attractor', 'reaction_diffusion', 'math_parallel_reduce', 'custom_wgsl'] as const).map((k) => `<option value="${k}"${node.preset === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_scs_g">Gravity Y</label><input class="input-ctrl mono" id="insp_scs_g" type="number" step="0.5" value="${node.gravityY}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_scs_d">Damping</label><input class="input-ctrl mono" id="insp_scs_d" type="number" step="0.005" value="${node.damping}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_scs_a">Attractor</label><input class="input-ctrl mono" id="insp_scs_a" type="number" step="0.2" value="${node.attractorStrength}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'shader_pipeline') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sp_name">Pipeline Name</label><input class="input-ctrl mono" id="insp_sp_name" value="${escapeHtml(node.pipelineName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sp_kind">Kind</label><select class="select-ctrl mono" id="insp_sp_kind">${(['render', 'compute', 'render_compute_hybrid'] as const).map((k) => `<option value="${k}"${node.pipelineKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_sp_tgt">Default Format</label><select class="select-ctrl mono" id="insp_sp_tgt">${(['wgsl', 'webgl2_glsl', 'vulkan_glsl', 'hlsl', 'msl', 'spirv_asm'] as const).map((k) => `<option value="${k}"${node.defaultTarget === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+    `;
+  } else if (node.kind === 'ui_shader_effect') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ufx_k">UI Effect</label><select class="select-ctrl mono" id="insp_ufx_k">${(['frosted_glass', 'holographic_border', 'ripple_wave', 'sdf_glow', 'chromatic_bloom', 'custom_pipeline'] as const).map((k) => `<option value="${k}"${node.effectKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_ufx_int">Intensity</label><input class="input-ctrl mono" id="insp_ufx_int" type="number" step="0.1" value="${node.intensity}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ufx_blur">Blur (px)</label><input class="input-ctrl mono" id="insp_ufx_blur" type="number" value="${node.blurPx}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ufx_acc">Accent Hex</label><input class="input-ctrl mono" id="insp_ufx_acc" value="${escapeHtml(node.accentHex)}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'ui_shader_surface') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_uss_title">Surface Title</label><input class="input-ctrl" id="insp_uss_title" value="${escapeHtml(node.title)}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_uss_tgt">Default Format</label><select class="select-ctrl mono" id="insp_uss_tgt">${(['wgsl', 'webgl2_glsl', 'vulkan_glsl', 'hlsl', 'msl', 'spirv_asm'] as const).map((k) => `<option value="${k}"${node.defaultTarget === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_uss_h">Height (px)</label><input class="input-ctrl mono" id="insp_uss_h" type="number" value="${node.heightPx}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'shader_compute_studio') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_scs_title">Lab Title</label><input class="input-ctrl" id="insp_scs_title" value="${escapeHtml(node.title)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_scs_cnt">Particles</label><input class="input-ctrl mono" id="insp_scs_cnt" type="number" value="${node.particleCount}" /></div>
+      </div>
+    `;
   }
 
   // Universal Copy-on-Write Atomic Block Composition Card for EVERY Complex Block!
@@ -6048,6 +6178,62 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   } else if (node.kind === 'hmi_trend_historian') {
     wireSimple('insp_hth_title', (v) => { node.title = v; });
     wireSimple('insp_hth_win', (v) => { node.timeWindowSec = Number(v); });
+  } else if (node.kind === 'shader_uniform_atom') {
+    wireSimple('insp_su_name', (v) => { node.uniformName = v.trim(); });
+    wireSimple('insp_su_type', (v) => { node.wgslType = v as typeof node.wgslType; }, 'change');
+    wireSimple('insp_su_grp', (v) => { node.groupIndex = Number(v); });
+    wireSimple('insp_su_bnd', (v) => { node.bindingIndex = Number(v); });
+    wireSimple('insp_su_def', (v) => { node.defaultValue = v; });
+  } else if (node.kind === 'shader_expr_atom') {
+    wireSimple('insp_se_op', (v) => { node.opKind = v as typeof node.opKind; }, 'change');
+    wireSimple('insp_se_var', (v) => { node.outputVar = v.trim(); });
+    wireSimple('insp_se_a', (v) => { node.argA = v; });
+    wireSimple('insp_se_b', (v) => { node.argB = v; });
+  } else if (node.kind === 'shader_vertex_attr_atom') {
+    wireSimple('insp_sva_name', (v) => { node.attrName = v.trim(); });
+    wireSimple('insp_sva_loc', (v) => { node.location = Number(v); });
+    wireSimple('insp_sva_fmt', (v) => { node.format = v as typeof node.format; }, 'change');
+  } else if (node.kind === 'shader_buffer_atom') {
+    wireSimple('insp_sb_name', (v) => { node.bufferName = v.trim(); });
+    wireSimple('insp_sb_cnt', (v) => { node.elementCount = Number(v); });
+    wireSimple('insp_sb_acc', (v) => { node.accessMode = v as typeof node.accessMode; }, 'change');
+    wireSimple('insp_sb_bnd', (v) => { node.bindingIndex = Number(v); });
+  } else if (node.kind === 'shader_workgroup_atom') {
+    wireSimple('insp_sw_x', (v) => { node.sizeX = Number(v); });
+    wireSimple('insp_sw_y', (v) => { node.sizeY = Number(v); });
+    wireSimple('insp_sw_z', (v) => { node.sizeZ = Number(v); });
+    wireSimple('insp_sw_mem', (v) => { node.sharedMemBytes = Number(v); });
+  } else if (node.kind === 'shader_vertex_stage') {
+    wireSimple('insp_svs_ep', (v) => { node.entryPoint = v.trim(); });
+    wireSimple('insp_svs_pr', (v) => { node.preset = v as typeof node.preset; }, 'change');
+    wireSimple('insp_svs_amp', (v) => { node.displaceAmp = Number(v); });
+    wireSimple('insp_svs_frq', (v) => { node.displaceFreq = Number(v); });
+  } else if (node.kind === 'shader_fragment_stage') {
+    wireSimple('insp_sfs_pr', (v) => { node.preset = v as typeof node.preset; }, 'change');
+    wireSimple('insp_sfs_int', (v) => { node.intensity = Number(v); });
+    wireSimple('insp_sfs_c1', (v) => { node.primaryHex = v.trim(); });
+    wireSimple('insp_sfs_c2', (v) => { node.secondaryHex = v.trim(); });
+  } else if (node.kind === 'shader_compute_stage') {
+    wireSimple('insp_scs_pr', (v) => { node.preset = v as typeof node.preset; }, 'change');
+    wireSimple('insp_scs_g', (v) => { node.gravityY = Number(v); });
+    wireSimple('insp_scs_d', (v) => { node.damping = Number(v); });
+    wireSimple('insp_scs_a', (v) => { node.attractorStrength = Number(v); });
+  } else if (node.kind === 'shader_pipeline') {
+    wireSimple('insp_sp_name', (v) => { node.pipelineName = v.trim(); });
+    wireSimple('insp_sp_kind', (v) => { node.pipelineKind = v as typeof node.pipelineKind; }, 'change');
+    wireSimple('insp_sp_tgt', (v) => { node.defaultTarget = v as typeof node.defaultTarget; }, 'change');
+  } else if (node.kind === 'ui_shader_effect') {
+    wireSimple('insp_ufx_k', (v) => { node.effectKind = v as typeof node.effectKind; }, 'change');
+    wireSimple('insp_ufx_int', (v) => { node.intensity = Number(v); });
+    wireSimple('insp_ufx_blur', (v) => { node.blurPx = Number(v); });
+    wireSimple('insp_ufx_acc', (v) => { node.accentHex = v.trim(); });
+  } else if (node.kind === 'ui_shader_surface') {
+    wireSimple('insp_uss_title', (v) => { node.title = v; });
+    wireSimple('insp_uss_tgt', (v) => { node.defaultTarget = v as typeof node.defaultTarget; }, 'change');
+    wireSimple('insp_uss_h', (v) => { node.heightPx = Number(v); });
+  } else if (node.kind === 'shader_compute_studio') {
+    wireSimple('insp_scs_title', (v) => { node.title = v; });
+    wireSimple('insp_scs_cnt', (v) => { node.particleCount = Number(v); });
   }
 
   // Universal Copy-on-Write Inspector Button Handlers

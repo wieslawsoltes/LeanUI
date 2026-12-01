@@ -1129,6 +1129,48 @@ export const CONTEXTUAL_SUB_PALETTES: Record<string, SubPaletteSpec> = {
     subtitle: 'Add trend pens, tracked DCS tags, Swinging-Door historian & chart marks',
     accentHex: '#0284c7',
     recommendedKinds: ['dcs_historian', 'dcs_tag_atom', 'chart_series_atom', 'dcs_control_loop']
+  },
+  shader_vertex_stage: {
+    title: '⚛ @vertex WGSL Stage Atomic Sub-Palette',
+    subtitle: 'Compose vertex attributes, uniforms, wave/transform WGSL ops & math atoms',
+    accentHex: '#0ea5e9',
+    recommendedKinds: ['shader_vertex_attr_atom', 'shader_uniform_atom', 'shader_expr_atom', 'math_const', 'math_op']
+  },
+  shader_fragment_stage: {
+    title: '⚛ @fragment Pixel Stage Atomic Sub-Palette',
+    subtitle: 'Build SDF shapes, PBR lighting, noise & UI glass shaders from atomic WGSL ops',
+    accentHex: '#ec4899',
+    recommendedKinds: ['shader_expr_atom', 'shader_uniform_atom', 'shader_op_3d', 'math_const', 'math_op']
+  },
+  shader_compute_stage: {
+    title: '⚛ @compute GPGPU Stage Atomic Sub-Palette',
+    subtitle: 'Assemble workgroups, storage buffers, Verlet physics forces & WGSL math kernels',
+    accentHex: '#10b981',
+    recommendedKinds: ['shader_workgroup_atom', 'shader_buffer_atom', 'shader_expr_atom', 'shader_uniform_atom', 'math_const', 'math_op', 'physics_force']
+  },
+  shader_pipeline: {
+    title: '⚛ GPU Shader Pipeline Sub-Palette (WebGPU / WebGL2 / HLSL / MSL)',
+    subtitle: 'Wire @vertex, @fragment & @compute stages with bind-group uniforms & storage buffers',
+    accentHex: '#6366f1',
+    recommendedKinds: ['shader_vertex_stage', 'shader_fragment_stage', 'shader_compute_stage', 'shader_uniform_atom', 'shader_buffer_atom', 'shader_workgroup_atom']
+  },
+  ui_shader_effect: {
+    title: '⚛ UI Pipeline Shader Effect Sub-Palette',
+    subtitle: 'Attach GPU glass, holographic borders, SDF glow & style atoms to ANY UI control',
+    accentHex: '#d946ef',
+    recommendedKinds: ['shader_pipeline', 'shader_fragment_stage', 'shader_uniform_atom', 'shader_expr_atom', 'style_prop_atom']
+  },
+  ui_shader_surface: {
+    title: '⚛ Live WebGPU / WebGL2 UI Surface Sub-Palette',
+    subtitle: 'Compose live GPU shader pipelines, UI shader effects & interactive overlay controls',
+    accentHex: '#38bdf8',
+    recommendedKinds: ['shader_pipeline', 'ui_shader_effect', 'shader_uniform_atom', 'shader_vertex_stage', 'shader_fragment_stage', 'button', 'card']
+  },
+  shader_compute_studio: {
+    title: '⚛ GPU Compute Particle Lab Sub-Palette',
+    subtitle: 'Couple @compute kernels, storage buffers, workgroups & physics force fields',
+    accentHex: '#10b981',
+    recommendedKinds: ['shader_compute_stage', 'shader_buffer_atom', 'shader_workgroup_atom', 'shader_pipeline', 'physics_force', 'physics_body']
   }
 };
 

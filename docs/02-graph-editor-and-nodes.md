@@ -1,11 +1,11 @@
-# 02 · Graph Editor & Node Catalog Hub (All 172 Node Kinds · 12 Chapters)
+# 02 · Graph Editor & Node Catalog Hub (All 184 Node Kinds · 13 Chapters)
 
-The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a minimizable 2D minimap, multi-selection operations, **Main Node Palette (`172 Kinds`) with Atomic/Composite/View tier filters**, **Universal Copy-on-Write (`CoW`) Atomic Block Cloning & Sub-Palettes** inside EVERY complex node (`↗`), inline **Live App View & Control Template Preview Nodes (`app_preview`, `template_preview`)**, visual logic & Lean 4 tactic proof editors, groups, and nested sub-programs.
+The **Graph Editor (`◈ Graph`)** is a high-performance visual specification canvas featuring typed port validation, frustum culling, 3-tier Zoom Level-of-Detail (LOD), a minimizable 2D minimap, multi-selection operations, **Main Node Palette (`184 Kinds`) with Atomic/Composite/View tier filters**, **Universal Copy-on-Write (`CoW`) Atomic Block Cloning & Sub-Palettes** inside EVERY complex node (`↗`), inline **Live App View & Control Template Preview Nodes (`app_preview`, `template_preview`)**, visual logic & Lean 4 tactic proof editors, groups, and nested sub-programs.
 
 > [!IMPORTANT]
-> Per LeanUI's **[Mandatory Architectural Rules (Rules 1–8)](./contributing-mandatory-rules.md)**, every single one of the **172 node kinds** is either a **Tier 0 `⚛ Atomic` Primitive (`48` kinds)** or a **Copy-on-Write Cloneable Complex Block (`124` kinds)** composed 100% from Tier 0 Atomic Primitives, and documented in its category chapter below.
+> Per LeanUI's **[Mandatory Architectural Rules (Rules 1–8)](./contributing-mandatory-rules.md)**, every single one of the **184 node kinds** is either a **Tier 0 `⚛ Atomic` Primitive (`53` kinds)** or a **Copy-on-Write Cloneable Complex Block (`131` kinds)** composed 100% from Tier 0 Atomic Primitives, and documented in its category chapter below.
 
-## Category-Split Node Catalog (12 Sub-Chapters · 172 Kinds)
+## Category-Split Node Catalog (13 Sub-Chapters · 184 Kinds)
 
 | Chapter | Category | Kinds | Direct Link |
 | :--- | :--- | :---: | :--- |
@@ -21,6 +21,7 @@ The **Graph Editor (`◈ Graph`)** is a high-performance visual specification ca
 | **Ch 10** | Office-Compatible Ribbon Controls | 6 | **[Office Ribbon Controls](./nodes/10-office-ribbon-controls.md)** |
 | **Ch 11** | Reporting, Provable Forms & Office OpenXML | 14 | **[Reporting, Forms & Office](./nodes/11-reporting-forms-office-openxml.md)** |
 | **Ch 12** | Industrial DCS, SCADA, Open/Closed PID Loops, Historian & ISA-101 HMI | 12 | **[Industrial DCS / SCADA / HMI](./nodes/12-dcs-scada-hmi-industrial.md)** |
+| **Ch 13** | WGSL-First Shaders (Vertex, Pixel, Compute), WebGPU, WebGL 2 & UI Pipeline | 12 | **[WGSL Shaders & GPU Pipeline](./nodes/13-shaders-webgpu-webgl-gpu-pipeline.md)** |
 
 ---
 

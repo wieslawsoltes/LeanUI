@@ -66,6 +66,13 @@ import {
   getSubPaletteForKind,
   hmiDcsConsoleToSubGraph,
   hmiTrendHistorianToSubGraph,
+  shaderComputeStudioToSubGraph,
+  shaderComputeToSubGraph,
+  shaderFragmentToSubGraph,
+  shaderPipelineToSubGraph,
+  shaderVertexToSubGraph,
+  uiShaderEffectToSubGraph,
+  uiShaderSurfaceToSubGraph,
   isComplexNodeKind,
   resolveEffectiveAtomicGraph,
   material3DToSubGraph,
@@ -1660,7 +1667,14 @@ function enterSubProgram(nodeId: string): void {
     node.kind === 'dcs_historian' ||
     node.kind === 'dcs_mimic_screen' ||
     node.kind === 'hmi_dcs_console' ||
-    node.kind === 'hmi_trend_historian';
+    node.kind === 'hmi_trend_historian' ||
+    node.kind === 'shader_vertex_stage' ||
+    node.kind === 'shader_fragment_stage' ||
+    node.kind === 'shader_compute_stage' ||
+    node.kind === 'shader_pipeline' ||
+    node.kind === 'ui_shader_effect' ||
+    node.kind === 'ui_shader_surface' ||
+    node.kind === 'shader_compute_studio';
 
   // Universal Copy-on-Write Atomic Block drill-down for ALL other complex blocks!
   if (!isSpecializedContainer) {
@@ -1842,6 +1856,27 @@ function enterSubProgram(nodeId: string): void {
     } else if (node.kind === 'hmi_trend_historian') {
       subGraph = hmiTrendHistorianToSubGraph(node);
       node.subGraph = subGraph;
+    } else if (node.kind === 'shader_vertex_stage') {
+      subGraph = shaderVertexToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'shader_fragment_stage') {
+      subGraph = shaderFragmentToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'shader_compute_stage') {
+      subGraph = shaderComputeToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'shader_pipeline') {
+      subGraph = shaderPipelineToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'ui_shader_effect') {
+      subGraph = uiShaderEffectToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'ui_shader_surface') {
+      subGraph = uiShaderSurfaceToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'shader_compute_studio') {
+      subGraph = shaderComputeStudioToSubGraph(node);
+      node.subGraph = subGraph;
     } else {
       subGraph = { title: node.name, nodes: [], edges: [] };
       node.subGraph = subGraph;
@@ -1913,7 +1948,14 @@ function enterSubProgram(nodeId: string): void {
     dcs_historian: 'Swinging-Door Historian Sub-Program',
     dcs_mimic_screen: 'ISA-101 Mimic Screen Sub-Program',
     hmi_dcs_console: 'DCS Operator Console Sub-Program',
-    hmi_trend_historian: 'HMI Trend Historian Sub-Program'
+    hmi_trend_historian: 'HMI Trend Historian Sub-Program',
+    shader_vertex_stage: '@vertex WGSL Stage Sub-Program',
+    shader_fragment_stage: '@fragment Pixel Stage Sub-Program',
+    shader_compute_stage: '@compute GPGPU Kernel Sub-Program',
+    shader_pipeline: 'GPU Shader Pipeline Sub-Program',
+    ui_shader_effect: 'UI Shader Effect Sub-Program',
+    ui_shader_surface: 'WebGPU UI Shader Surface Sub-Program',
+    shader_compute_studio: 'WebGPU Compute Lab Sub-Program'
   };
   showToast(`Entered ${scopeLabels[node.kind] || 'Sub-Program'}: ${node.name}`);
 }
@@ -2549,7 +2591,9 @@ function loadPreset(key: PresetKey): void {
     custom_document_nosql_studio: 'mod_custom_document_nosql_studio',
     atomic_block_factory_studio: 'mod_atomic_block_factory_studio',
     dcs_process_plant_studio: 'mod_dcs_process_plant_studio',
-    scada_power_water_telemetry: 'mod_scada_power_water_telemetry'
+    scada_power_water_telemetry: 'mod_scada_power_water_telemetry',
+    shader_webgpu_ui_pipeline_studio: 'mod_shader_webgpu_ui_pipeline_studio',
+    shader_compute_physics_lab: 'mod_shader_compute_physics_lab'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {
@@ -2963,6 +3007,7 @@ function bootstrap(): void {
     'fsm_state_atom', 'query_op_atom', 'style_prop_atom', 'ui_event_atom', 'chart_series_atom',
     'lean_axiom_atom', 'audio_sample_atom', 'video_frame_atom',
     'dcs_tag_atom', 'dcs_signal_atom', 'dcs_interlock_atom', 'dcs_alarm_atom', 'dcs_mimic_atom',
+    'shader_uniform_atom', 'shader_expr_atom', 'shader_vertex_attr_atom', 'shader_buffer_atom', 'shader_workgroup_atom',
     'tpl_prop', 'tpl_resource', 'tpl_part', 'tpl_trigger', 'reroute', 'portal_out', 'portal_in'
   ]);
   const VIEW_PALETTE_KINDS = new Set([
@@ -2972,7 +3017,7 @@ function bootstrap(): void {
     'table', 'tree_view', 'navbar', 'nav_rail', 'command_bar', 'dock_layout', 'dock_pane', 'tab_view', 'tab_page',
     'badge', 'avatar', 'divider', 'templated_control', 'canvas_2d', 'viewport_3d', 'rich_document', 'audio_editor',
     'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom', 'db_workbench',
-    'hmi_dcs_console', 'hmi_trend_historian'
+    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio'
   ]);
   const applyPaletteFilter = () => {
     const q = (paletteSearchInput?.value || '').trim().toLowerCase();

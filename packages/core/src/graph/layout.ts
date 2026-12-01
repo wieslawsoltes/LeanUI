@@ -121,16 +121,24 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
       n.kind === 'dcs_signal_atom' ||
       n.kind === 'dcs_interlock_atom' ||
       n.kind === 'dcs_alarm_atom' ||
-      n.kind === 'dcs_mimic_atom'
+      n.kind === 'dcs_mimic_atom' ||
+      n.kind === 'shader_uniform_atom' ||
+      n.kind === 'shader_expr_atom' ||
+      n.kind === 'shader_vertex_attr_atom' ||
+      n.kind === 'shader_buffer_atom' ||
+      n.kind === 'shader_workgroup_atom'
     )
       return 0;
     if (
       n.kind === 'dcs_pid_controller' ||
       n.kind === 'dcs_process_plant' ||
-      n.kind === 'dcs_mimic_screen'
+      n.kind === 'dcs_mimic_screen' ||
+      n.kind === 'shader_vertex_stage' ||
+      n.kind === 'shader_fragment_stage' ||
+      n.kind === 'shader_compute_stage'
     )
       return 1;
-    if (n.kind === 'dcs_control_loop' || n.kind === 'dcs_historian') return 2;
+    if (n.kind === 'dcs_control_loop' || n.kind === 'dcs_historian' || n.kind === 'shader_pipeline' || n.kind === 'ui_shader_effect') return 2;
     if (n.kind === 'data_schema') return 1;
     if (n.kind === 'custom_datasource' || n.kind === 'data_migration') return 2;
     if (n.category === 'design' || n.kind === 'datasource') return 0;

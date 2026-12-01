@@ -42,7 +42,8 @@ const DOC_SECTIONS = [
       { file: 'guide-math-and-physics-engine.md', slug: 'guide-math-and-physics-engine', label: 'Tutorial 3 · Atomic Math & Physics', badge: 'Tutorial' },
       { file: 'guide-custom-datasources-and-schemas.md', slug: 'guide-custom-datasources-and-schemas', label: 'Tutorial 4 · Custom DBs & Schemas', badge: 'Tutorial' },
       { file: 'guide-universal-atomic-blocks-and-cloning.md', slug: 'guide-universal-atomic-blocks-and-cloning', label: 'Tutorial 5 · Atomic CoW Cloning', badge: 'Tutorial' },
-      { file: 'guide-dcs-scada-hmi-control-systems.md', slug: 'guide-dcs-scada-hmi-control-systems', label: 'Tutorial 6 · DCS / SCADA / HMI', badge: 'New' },
+      { file: 'guide-dcs-scada-hmi-control-systems.md', slug: 'guide-dcs-scada-hmi-control-systems', label: 'Tutorial 6 · DCS / SCADA / HMI', badge: 'Tutorial' },
+      { file: 'guide-shaders-webgpu-webgl-ui-pipeline.md', slug: 'guide-shaders-webgpu-webgl-ui-pipeline', label: 'Tutorial 7 · WebGPU Shaders & UI', badge: 'New' },
       { file: 'contributing-mandatory-rules.md', slug: 'contributing-mandatory-rules', label: 'Contributing & Mandatory Rules', badge: 'Rules' }
     ]
   },
@@ -119,8 +120,8 @@ const DOC_SECTIONS = [
     id: 'nodes',
     domain: 'reference',
     icon: '⚛',
-    title: 'Node Catalog (172 Kinds · 12 Chapters)',
-    summary: 'Complete per-node documentation split into 12 category sub-chapters with Tier 0/1/2 stratification.',
+    title: 'Node Catalog (184 Kinds · 13 Chapters)',
+    summary: 'Complete per-node documentation split into 13 category sub-chapters with Tier 0/1/2 stratification.',
     pages: [
       { file: 'nodes/01-viewmodel-state-logic.md', slug: 'nodes-01-viewmodel-state-logic', label: 'Ch 1 · ViewModel, State & Logic', badge: '19' },
       { file: 'nodes/02-lean4-formal-proofs.md', slug: 'nodes-02-lean4-formal-proofs', label: 'Ch 2 · Lean 4 Proof Language', badge: '5' },
@@ -133,7 +134,8 @@ const DOC_SECTIONS = [
       { file: 'nodes/09-media-audio-video-dsp.md', slug: 'nodes-09-media-audio-video-dsp', label: 'Ch 9 · Audio & Video Media DSP', badge: '10' },
       { file: 'nodes/10-office-ribbon-controls.md', slug: 'nodes-10-office-ribbon-controls', label: 'Ch 10 · Office Ribbon Controls', badge: '6' },
       { file: 'nodes/11-reporting-forms-office-openxml.md', slug: 'nodes-11-reporting-forms-office-openxml', label: 'Ch 11 · Reporting, Forms & Office', badge: '14' },
-      { file: 'nodes/12-dcs-scada-hmi-industrial.md', slug: 'nodes-12-dcs-scada-hmi-industrial', label: 'Ch 12 · Industrial DCS / SCADA / HMI', badge: '12' }
+      { file: 'nodes/12-dcs-scada-hmi-industrial.md', slug: 'nodes-12-dcs-scada-hmi-industrial', label: 'Ch 12 · Industrial DCS / SCADA / HMI', badge: '12' },
+      { file: 'nodes/13-shaders-webgpu-webgl-gpu-pipeline.md', slug: 'nodes-13-shaders-webgpu-webgl-gpu-pipeline', label: 'Ch 13 · WGSL Shaders & GPU Pipeline', badge: '12' }
     ]
   },
   {
@@ -143,8 +145,9 @@ const DOC_SECTIONS = [
     title: 'Technical Reference',
     summary: 'Graph architecture, verifier codes, CodeGen targets, CLI & 54-tool MCP.',
     pages: [
-      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (172 Kinds)', badge: 'Ref' },
-      { file: '22-dcs-scada-hmi-reference.md', slug: '22-dcs-scada-hmi-reference', label: 'DCS / SCADA / HMI Reference', badge: 'New' },
+      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (184 Kinds)', badge: 'Ref' },
+      { file: '23-shaders-webgpu-webgl-reference.md', slug: '23-shaders-webgpu-webgl-reference', label: 'WebGPU / WebGL2 Shaders Ref', badge: 'New' },
+      { file: '22-dcs-scada-hmi-reference.md', slug: '22-dcs-scada-hmi-reference', label: 'DCS / SCADA / HMI Reference', badge: 'Ref' },
       { file: '21-universal-atomic-blocks-cow-reference.md', slug: '21-universal-atomic-blocks-cow-reference', label: 'Universal Atomic & CoW Ref', badge: 'Ref' },
       { file: '20-custom-datasources-and-schemas-reference.md', slug: '20-custom-datasources-and-schemas-reference', label: 'Custom DBs & Visual Schemas Ref', badge: 'Ref' },
       { file: '19-reporting-forms-office-reference.md', slug: '19-reporting-forms-office-reference', label: 'Reporting, Forms & Office Ref', badge: 'Ref' },

@@ -102,6 +102,13 @@ export interface SubProgramNavFrame {
     | 'dcs_mimic_screen'
     | 'hmi_dcs_console'
     | 'hmi_trend_historian'
+    | 'shader_vertex_stage'
+    | 'shader_fragment_stage'
+    | 'shader_compute_stage'
+    | 'shader_pipeline'
+    | 'ui_shader_effect'
+    | 'ui_shader_surface'
+    | 'shader_compute_studio'
     | 'atomic_block';
   /** Original complex node kind when editing an on-the-fly Copy-on-Write atomic block sub-graph. */
   atomicTargetKind?: NodeKind;
@@ -666,7 +673,14 @@ export function syncActiveSubProgramBack(state: StudioState): void {
       frame.scopeKind === 'dcs_historian' ||
       frame.scopeKind === 'dcs_mimic_screen' ||
       frame.scopeKind === 'hmi_dcs_console' ||
-      frame.scopeKind === 'hmi_trend_historian'
+      frame.scopeKind === 'hmi_trend_historian' ||
+      frame.scopeKind === 'shader_vertex_stage' ||
+      frame.scopeKind === 'shader_fragment_stage' ||
+      frame.scopeKind === 'shader_compute_stage' ||
+      frame.scopeKind === 'shader_pipeline' ||
+      frame.scopeKind === 'ui_shader_effect' ||
+      frame.scopeKind === 'ui_shader_surface' ||
+      frame.scopeKind === 'shader_compute_studio'
     ) {
       const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === frame.scopeKind);
       if (target && 'subGraph' in target) {

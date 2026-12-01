@@ -11,6 +11,7 @@ import {
 import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer.js';
 import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
 import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-hmi-renderer.js';
+import { applyUiShaderEffectToElement, mountShaderComputeStudioControl, mountUiShaderSurfaceControl } from './shader-renderer.js';
 import {
   DATA_PROVIDER_META,
   advanceStateMachine,
@@ -924,6 +925,18 @@ function renderTemplateSceneNode(
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#34d399">📈 HmiTrendHistorian · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
       return wrapSelectable(el);
     }
+    case 'ui_shader_surface': {
+      const el = document.createElement('div');
+      el.className = 'gen-shader-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#a855f7">🎨 UiShaderSurface · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'shader_compute_studio': {
+      const el = document.createElement('div');
+      el.className = 'gen-compute-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#10b981">⚡ ShaderComputeStudio · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
     case 'ui_atom': {
       const el = document.createElement('div');
       el.className = 'gen-ui-atom-stub';
@@ -1212,6 +1225,8 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       el.setAttribute('style', `${el.getAttribute('style') ? el.getAttribute('style') + '; ' : ''}${css}`);
       el.classList.add('gen-styled-surface');
       if (styleNode.density) el.dataset.viewDensity = styleNode.density;
+    } else if (styleNode && styleNode.kind === 'ui_shader_effect') {
+      applyUiShaderEffectToElement(el, styleNode);
     }
   };
 
@@ -2589,7 +2604,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
-    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench' || node.kind === 'hmi_dcs_console' || node.kind === 'hmi_trend_historian') {
+    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench' || node.kind === 'hmi_dcs_console' || node.kind === 'hmi_trend_historian' || node.kind === 'ui_shader_surface' || node.kind === 'shader_compute_studio') {
       const box = document.createElement('div');
       box.className = `gen-${node.kind}-wrap`;
       box.dataset.previewNodeId = node.id;
@@ -4143,6 +4158,18 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!box) return;
     mountHmiTrendHistorianControl(box, node, graph, env);
+  });
+
+  getNodesByKind(graph.nodes, 'ui_shader_surface').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountUiShaderSurfaceControl(box, node, graph, env);
+  });
+
+  getNodesByKind(graph.nodes, 'shader_compute_studio').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountShaderComputeStudioControl(box, node, graph, env);
   });
 
   getNodesByKind(graph.nodes, 'ui_atom').forEach((node) => {

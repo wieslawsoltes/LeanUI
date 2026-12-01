@@ -545,6 +545,30 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'DCS HMI';
     case 'hmi_trend_historian':
       return 'Trends';
+    case 'shader_uniform_atom':
+      return 'Uniform';
+    case 'shader_expr_atom':
+      return 'WGSL Op';
+    case 'shader_vertex_attr_atom':
+      return 'VtxAttr';
+    case 'shader_buffer_atom':
+      return 'GpuBuf';
+    case 'shader_workgroup_atom':
+      return 'Workgrp';
+    case 'shader_vertex_stage':
+      return '@vertex';
+    case 'shader_fragment_stage':
+      return '@pixel';
+    case 'shader_compute_stage':
+      return '@compute';
+    case 'shader_pipeline':
+      return 'WebGPU';
+    case 'ui_shader_effect':
+      return 'UiFx';
+    case 'ui_shader_surface':
+      return 'ShaderUI';
+    case 'shader_compute_studio':
+      return 'Compute';
     default:
       return node.kind.slice(0, 8);
   }

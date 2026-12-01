@@ -76,7 +76,7 @@ Every single node kind MUST be documented in its category chapter under **`docs/
 
 **Every single node in LeanUI MUST be atomic or built 100% from Tier 0 Atomic Primitives, and every complex block MUST be editable and cloneable on the fly while preserving the original as an immutable reference at 10,000+ node scale:**
 
-- **Zero Unbacked Complex Kinds**: All `48` Tier 0 Atomic Primitives live in `TIER0_ATOMIC_NODE_KINDS`, and all `124` complex kinds decompose strictly into Tier 0 Atoms via `AtomicBlockPrototypeRegistry.getCanonical(kind)`.
+- **Zero Unbacked Complex Kinds**: All `53` Tier 0 Atomic Primitives live in `TIER0_ATOMIC_NODE_KINDS`, and all `131` complex kinds decompose strictly into Tier 0 Atoms via `AtomicBlockPrototypeRegistry.getCanonical(kind)`.
 - **Copy-on-Write Immutability**: Canonical and user-forked prototypes are deeply frozen (`Object.freeze`). Clicking **`⧉ Clone & Edit Atoms ↗`** or drilling into ANY complex block via `↗` detaches a mutable clone (`atomicBlockRef.customAtomicGraph`, `clonedFromId`, `isCloned: true`) while leaving the original reference untouched!
 - **O(1) Large-Scale Efficiency**: 10,000+ complex blocks share frozen prototypes by reference (`~60 bytes` per `atomicBlockRef`) with WeakMap version-keyed resolution caching, live structural diffs (`diffAtomicBlockAgainstReference`), reusable variant forking (`★ Save Variant`), and one-click reset (`↺ Reset Ref`).
 - See **[Tutorial 5 · Universal Atomic Blocks & Copy-on-Write Cloning](./guide-universal-atomic-blocks-and-cloning.md)** and **[Reference · Universal Atomic Blocks & CoW Engine](./21-universal-atomic-blocks-cow-reference.md)**.

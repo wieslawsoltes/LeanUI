@@ -12,6 +12,7 @@ export * from './ribbon/index.js';
 export * from './office/index.js';
 export * from './physics/index.js';
 export * from './dcs/index.js';
+export * from './shader/index.js';
 export * from './atomic/index.js';
 export * from './graph/index.js';
 export * from './logic/index.js';

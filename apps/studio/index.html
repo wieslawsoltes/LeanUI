@@ -76,6 +76,8 @@
             <option value="atomic_block_factory_studio">⚛ Universal Atomic Block Factory &amp; Copy-on-Write Clone Studio</option>
             <option value="dcs_process_plant_studio">🏭 Industrial DCS Process Plant Studio (Open/Closed PID · 4 ISA-101 Mimics · SIS)</option>
             <option value="scada_power_water_telemetry">⚡ SCADA Power &amp; Water Telemetry Studio (Multi-Pen Trends · SDT Historian)</option>
+            <option value="shader_webgpu_ui_pipeline_studio">🎨 WebGPU Shader &amp; UI Pipeline Studio (Vertex + Pixel + Math + 6 Targets)</option>
+            <option value="shader_compute_physics_lab">⚡ WebGPU Compute Shader &amp; Physics GPGPU Lab (@compute + Verlet + WebGL2)</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -277,6 +279,20 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_mimic_screen"><span class="dot" style="background:#0d9488"></span>Multi-Mimic ISA-101 Graphic Screen (L1–L4 ↗)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="hmi_dcs_console"><span class="dot" style="background:#06b6d4"></span>Interactive DCS Operator Console &amp; Multi-Mimic HMI ↗</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="hmi_trend_historian"><span class="dot" style="background:#34d399"></span>Interactive Multi-Pen Process Trend &amp; Historian View ↗</button>
+              <div class="dropdown-sep"></div>
+              <div class="dropdown-heading">🎨 WGSL-First Shaders &amp; GPU Pipeline (WebGPU · WebGL2 · HLSL · MSL · SPIR-V)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_uniform_atom"><span class="dot" style="background:#a855f7"></span>⚛ GPU Uniform / Texture / Sampler Atom (@group/@binding)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_expr_atom"><span class="dot" style="background:#c084fc"></span>⚛ WGSL Math / Vector / SDF / Noise Op Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_vertex_attr_atom"><span class="dot" style="background:#38bdf8"></span>⚛ Vertex Attribute Atom (@location(n))</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_buffer_atom"><span class="dot" style="background:#0ea5e9"></span>⚛ GPU Storage / Physics Buffer Atom (Float32Array)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_workgroup_atom"><span class="dot" style="background:#f59e0b"></span>⚛ Compute Workgroup Atom (@workgroup_size(x,y,z))</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_vertex_stage"><span class="dot" style="background:#0ea5e9"></span>@vertex Shader Stage (WGSL → WebGL2/HLSL/MSL ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_fragment_stage"><span class="dot" style="background:#ec4899"></span>@fragment Pixel Shader Stage (SDF / PBR / Glass ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_compute_stage"><span class="dot" style="background:#10b981"></span>@compute GPGPU Kernel Stage (Verlet / N-Body ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_pipeline"><span class="dot" style="background:#6366f1"></span>Unified GPU Pipeline (Render / Compute / Hybrid ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_shader_effect"><span class="dot" style="background:#d946ef"></span>UI Pipeline Shader Effect (Attach to ANY UI Control ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_shader_surface"><span class="dot" style="background:#38bdf8"></span>Live WebGPU / WebGL2 UI Shader Surface ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_compute_studio"><span class="dot" style="background:#10b981"></span>Live @compute Physics Particle Lab ↗</button>
             </div>
           </div>
 
@@ -661,14 +677,14 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (172 Kinds)</span>
+            <span class="section-title">Node Palette (184 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
           <div class="palette-search-bar" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px">
-            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 172 nodes (dcs, pid, hmi, atomic, cow, schema…)" aria-label="Filter Node Palette" />
+            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 184 nodes (shader, wgsl, compute, dcs, atomic, physics…)" aria-label="Filter Node Palette" />
             <div class="explorer-filter-chips" id="paletteTierFilter" role="group" aria-label="Filter nodes by stratification tier">
-              <button type="button" class="filter-chip active" data-tier-filter="all">All (172)</button>
+              <button type="button" class="filter-chip active" data-tier-filter="all">All (184)</button>
               <button type="button" class="filter-chip" data-tier-filter="atomic">⚛ Atomic</button>
               <button type="button" class="filter-chip" data-tier-filter="composite">◈ Composite</button>
               <button type="button" class="filter-chip" data-tier-filter="view">▣ Views</button>
@@ -959,6 +975,24 @@
               <button type="button" class="palette-btn" data-tier="composite" data-add-kind="dcs_mimic_screen"><span class="badge-dot" style="background:#0d9488"></span>Mimic Screen ↗</button>
               <button type="button" class="palette-btn" data-tier="view" data-add-kind="hmi_dcs_console"><span class="badge-dot" style="background:#06b6d4"></span>DCS Console ↗</button>
               <button type="button" class="palette-btn" data-tier="view" data-add-kind="hmi_trend_historian"><span class="badge-dot" style="background:#34d399"></span>HMI Trends ↗</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">🎨 WGSL Shaders &amp; GPU Pipeline (WebGPU · WebGL2 · Compute · UI)</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="shader_uniform_atom"><span class="badge-dot" style="background:#a855f7"></span>⚛ GPU Uniform</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="shader_expr_atom"><span class="badge-dot" style="background:#c084fc"></span>⚛ WGSL Op</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="shader_vertex_attr_atom"><span class="badge-dot" style="background:#38bdf8"></span>⚛ Vertex Attr</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="shader_buffer_atom"><span class="badge-dot" style="background:#0ea5e9"></span>⚛ Storage Buf</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="shader_workgroup_atom"><span class="badge-dot" style="background:#f59e0b"></span>⚛ Workgroup</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="shader_vertex_stage"><span class="badge-dot" style="background:#0ea5e9"></span>@vertex ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="shader_fragment_stage"><span class="badge-dot" style="background:#ec4899"></span>@pixel ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="shader_compute_stage"><span class="badge-dot" style="background:#10b981"></span>@compute ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="shader_pipeline"><span class="badge-dot" style="background:#6366f1"></span>GPU Pipe ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="ui_shader_effect"><span class="badge-dot" style="background:#d946ef"></span>UI Shader FX ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="ui_shader_surface"><span class="badge-dot" style="background:#38bdf8"></span>UI Shader ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="shader_compute_studio"><span class="badge-dot" style="background:#10b981"></span>Compute Lab ↗</button>
             </div>
           </div>
         </div>

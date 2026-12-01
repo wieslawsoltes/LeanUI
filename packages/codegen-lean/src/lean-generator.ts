@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDcsScada, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
+import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDcsScada, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments, emitLeanShaders } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1167,6 +1167,12 @@ function emitModuleBody(
     if (node.kind === 'hmi_trend_historian') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`HmiTrendHistorian(${node.name}, ${node.title})`)})`;
     }
+    if (node.kind === 'ui_shader_surface') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`UiShaderSurface(${node.name}, ${node.defaultTarget})`)})`;
+    }
+    if (node.kind === 'shader_compute_studio') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`ShaderComputeStudio(${node.name}, particles=${node.particleCount})`)})`;
+    }
     if (node.kind === 'ui_atom') {
       return `${pad}.text "div" (fun _ => ${JSON.stringify(node.text || `UiAtom(${node.atomKind})`)})`;
     }
@@ -1936,6 +1942,12 @@ function emitModuleBody(
       if (node.kind === 'hmi_trend_historian') {
         return `${pad}.text "section" ${JSON.stringify(`HmiTrendHistorian(${node.name})`)} "" "" none`;
       }
+      if (node.kind === 'ui_shader_surface') {
+        return `${pad}.text "section" ${JSON.stringify(`UiShaderSurface(${node.name})`)} "" "" none`;
+      }
+      if (node.kind === 'shader_compute_studio') {
+        return `${pad}.text "section" ${JSON.stringify(`ShaderComputeStudio(${node.name})`)} "" "" none`;
+      }
       if (node.kind === 'ui_atom') {
         return `${pad}.text "div" ${JSON.stringify(node.text || `UiAtom(${node.name})`)} "" "" none`;
       }
@@ -2162,6 +2174,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const dcsScadaLines = emitLeanDcsScada(graph);
   if (dcsScadaLines.length) {
     lines.push(...dcsScadaLines);
+  }
+  const shaderLines = emitLeanShaders(graph);
+  if (shaderLines.length) {
+    lines.push(...shaderLines);
   }
 
   if (importLeanUI) {

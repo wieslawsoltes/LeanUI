@@ -1178,6 +1178,73 @@ export function generateTutorialStepDiagrams(diagDir) {
     }
   });
 
+  // =========================================================================
+  // TUTORIAL 7: WGSL-First Shaders (Vertex, Pixel, Compute) & UI Pipeline (4 Steps)
+  // =========================================================================
+  specs.push({
+    id: 'tut7-step1-shader-atoms-math-wgsl',
+    graph: clonePreset('shader_webgpu_ui_pipeline_studio'),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 1 · Tier 0 Atomic WGSL Uniforms, Vertex Attrs, Shader Ops + Lifted Math Nodes',
+      subtitle: '5 Tier 0 Atomic Shader Primitives + 7 GPU Composites & Views = 184 Exact Node Kinds (53 Atomic / 131 Complex)',
+      verificationSummary: '✓ SHD001–SHD004 Verified (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'tut7-step2-vertex-pixel-ui-pipeline',
+    graph: clonePreset('shader_webgpu_ui_pipeline_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 2 · @vertex + @fragment GPU Pipeline Integrated Directly into UI Controls & Live Surface',
+      subtitle: 'Attach UiShaderEffect to ANY UI Control style port + render live WebGPU/WebGL 2 shaders with interactive UI overlay',
+      verificationSummary: '✓ WebGPU WGSL + WebGL 2 Live UI Pipeline',
+      interactions: [
+        { badge: '1', kind: 'click', title: 'Interact with GPU-Shaded UI Card & Live Surface', description: 'Hover canvas or click Boost Shader Glow to update live GPU uniforms and UI shader borders.', x: 0.80, y: 0.42, relative: true, color: '#a855f7' },
+        { badge: '2', kind: 'click', title: 'Inspect 6 Transpiled Shader Formats Live', description: 'Switch between WGSL (WebGPU), GLSL ES 3.00 (WebGL 2), Vulkan GLSL, HLSL SM 6.0, Metal MSL & SPIR-V.', x: 0.80, y: 0.72, relative: true, color: '#38bdf8' }
+      ]
+    }
+  });
+
+  specs.push({
+    id: 'tut7-step3-compute-physics-gpgpu',
+    graph: clonePreset('shader_compute_physics_lab'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'explorer',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 3 · @compute GPGPU Verlet Physics Particle Lab (Math + Physics + Storage Buffers)',
+      subtitle: 'Couples math_const + physics_force + shader_buffer_atom + @workgroup_size(64,1,1) into live 256-particle GPU compute passes',
+      verificationSummary: '✓ @compute + Verlet Physics + Float32Array Buffer'
+    }
+  });
+
+  specs.push({
+    id: 'tut7-step4-multi-format-codegen-lean4',
+    graph: clonePreset('shader_compute_physics_lab'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'lean',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 4 · Lean 4 Decidable GPU Workgroup Proofs & 5-Target + 6-Format Shader CodeGen',
+      subtitle: 'Decidable Lean 4 workgroup <= 256 & sharedMem <= 16384 theorems + React, HTML, Uno C# (HLSL) & FerroUI Rust (wgpu WGSL)',
+      verificationSummary: '✓ Lean 4 + WGSL + WebGL2 + Vulkan + HLSL + MSL + SPIR-V'
+    }
+  });
+
   let count = 0;
   for (const spec of specs) {
     const light = renderDiagramSvg(spec.graph, { ...spec.opts, theme: 'light' });

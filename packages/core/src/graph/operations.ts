@@ -2733,6 +2733,199 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'shader_uniform_atom':
+      return {
+        id,
+        category: 'data',
+        kind: 'shader_uniform_atom',
+        name: `Uniform${count}`,
+        uniformName: `u_param_${count}`,
+        wgslType: 'f32',
+        groupIndex: 0,
+        bindingIndex: count % 8,
+        defaultValue: '1.0',
+        bindExpr: '',
+        description: 'WGSL @group/@binding uniform',
+        x,
+        y
+      };
+    case 'shader_expr_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'shader_expr_atom',
+        name: `WgslOp${count}`,
+        opKind: 'mix',
+        outputVar: `v_op_${count}`,
+        wgslType: 'vec3<f32>',
+        argA: 'colorA',
+        argB: 'colorB',
+        argC: '0.5',
+        x,
+        y
+      };
+    case 'shader_vertex_attr_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'shader_vertex_attr_atom',
+        name: `VertexAttr${count}`,
+        attrName: count === 1 ? 'position' : `attr_${count}`,
+        location: Math.max(0, (count - 1) % 8),
+        format: 'float32x3',
+        semantic: 'position',
+        stepMode: 'vertex',
+        x,
+        y
+      };
+    case 'shader_buffer_atom':
+      return {
+        id,
+        category: 'data',
+        kind: 'shader_buffer_atom',
+        name: `GpuBuffer${count}`,
+        bufferName: `particles_${count}`,
+        structType: 'Particle',
+        elementCount: 256,
+        groupIndex: 0,
+        bindingIndex: 1,
+        accessMode: 'read_write',
+        initPattern: 'ring',
+        x,
+        y
+      };
+    case 'shader_workgroup_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'shader_workgroup_atom',
+        name: `Workgroup${count}`,
+        sizeX: 64,
+        sizeY: 1,
+        sizeZ: 1,
+        dispatchX: 4,
+        dispatchY: 1,
+        dispatchZ: 1,
+        sharedMemBytes: 1024,
+        useBarrier: true,
+        x,
+        y
+      };
+    case 'shader_vertex_stage':
+      return {
+        id,
+        category: 'design',
+        kind: 'shader_vertex_stage',
+        name: `VertexStage${count}`,
+        entryPoint: 'vs_main',
+        preset: 'ui_quad',
+        displaceAmp: 0.12,
+        displaceFreq: 3.0,
+        x,
+        y
+      };
+    case 'shader_fragment_stage':
+      return {
+        id,
+        category: 'design',
+        kind: 'shader_fragment_stage',
+        name: `FragmentStage${count}`,
+        entryPoint: 'fs_main',
+        preset: 'hologram_ui_glass',
+        primaryHex: '#38bdf8',
+        secondaryHex: '#a855f7',
+        intensity: 1.0,
+        roughness: 0.28,
+        x,
+        y
+      };
+    case 'shader_compute_stage':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'shader_compute_stage',
+        name: `ComputeStage${count}`,
+        entryPoint: 'cs_main',
+        preset: 'physics_verlet_particles',
+        gravityY: -9.81,
+        damping: 0.992,
+        attractorStrength: 2.4,
+        dtSec: 0.016,
+        x,
+        y
+      };
+    case 'shader_pipeline':
+      return {
+        id,
+        category: 'design',
+        kind: 'shader_pipeline',
+        name: `GpuPipeline${count}`,
+        pipelineName: `LeanUiPipeline${count}`,
+        pipelineKind: 'render',
+        topology: 'triangle-list',
+        blendMode: 'alpha',
+        depthTest: false,
+        msaaSamples: 4,
+        defaultTarget: 'wgsl',
+        x,
+        y
+      };
+    case 'ui_shader_effect':
+      return {
+        id,
+        category: 'design',
+        kind: 'ui_shader_effect',
+        name: `UiShaderFx${count}`,
+        effectName: `HolographicGlass${count}`,
+        effectKind: 'holographic_border',
+        intensity: 0.85,
+        speed: 1.2,
+        blurPx: 14,
+        borderRadiusPx: 14,
+        accentHex: '#38bdf8',
+        secondaryHex: '#a855f7',
+        interactiveHover: true,
+        x,
+        y
+      };
+    case 'ui_shader_surface':
+      return {
+        id,
+        category: 'view',
+        kind: 'ui_shader_surface',
+        name: `UiShaderSurface${count}`,
+        title: `WebGPU / WebGL2 Shader UI Surface ${count}`,
+        widthPx: 620,
+        heightPx: 300,
+        defaultTarget: 'wgsl',
+        showCodeInspector: true,
+        showUniformControls: true,
+        showUiOverlay: true,
+        overlayTitle: 'GPU-Accelerated UI Overlay',
+        overlayCtaLabel: 'Trigger Shader Pulse',
+        accentHex: '#38bdf8',
+        ariaLabel: `WebGPU Shader UI Surface ${count}`,
+        x,
+        y
+      };
+    case 'shader_compute_studio':
+      return {
+        id,
+        category: 'view',
+        kind: 'shader_compute_studio',
+        name: `ComputeStudio${count}`,
+        title: `WebGPU Compute & Physics Particle Lab ${count}`,
+        widthPx: 620,
+        heightPx: 300,
+        particleCount: 256,
+        showBufferInspector: true,
+        showWgslCode: true,
+        defaultTarget: 'wgsl',
+        accentHex: '#10b981',
+        ariaLabel: `WebGPU Compute Shader Studio ${count}`,
+        x,
+        y
+      };
   }
 }
 

@@ -8,9 +8,9 @@ export function getInputLeanType(inputType: InputType | string): LeanType {
 
 const STYLE_IN: PortDefinition = {
   id: 'style',
-  label: 'style : Style',
+  label: 'style / shader',
   portType: 'Style',
-  accepts: ['Style'],
+  accepts: ['Style', 'ShaderPipeline'],
   color: '#e879f9'
 };
 
@@ -502,7 +502,11 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'adapter', label: 'db : DataAdapter', portType: 'DataAdapter', color: '#f97316' },
           { id: 'dcsTag', label: 'tag : DcsTag', portType: 'DcsTag', color: '#06b6d4' },
           { id: 'dcsSignal', label: 'sig : DcsSignal', portType: 'DcsSignal', color: '#22c55e' },
-          { id: 'dcsLoop', label: 'loop : DcsLoop', portType: 'DcsLoop', color: '#f59e0b' }
+          { id: 'dcsLoop', label: 'loop : DcsLoop', portType: 'DcsLoop', color: '#f59e0b' },
+          { id: 'shaderExpr', label: 'wgsl : ShaderExpr', portType: 'ShaderExpr', color: '#c084fc' },
+          { id: 'shaderStage', label: 'stage : ShaderStage', portType: 'ShaderStage', color: '#a855f7' },
+          { id: 'shaderPipeline', label: 'gpu : ShaderPipeline', portType: 'ShaderPipeline', color: '#6366f1' },
+          { id: 'gpuBuffer', label: 'buf : GpuBuffer', portType: 'GpuBuffer', color: '#38bdf8' }
         ]
       };
     case 'module_ref':
@@ -2283,6 +2287,131 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' }
         ]
       };
+    /* Full WGSL-First Shader & GPU Pipeline (Vertex, Pixel/Fragment, Compute & UI Pipeline) */
+    case 'shader_uniform_atom':
+      return {
+        inputs: [
+          { id: 'bind', label: 'val : State | Math', portType: 'AnyValue', accepts: ['Nat', 'Int', 'Bool', 'String', 'MathSignal', 'DcsSignal', 'AnyValue'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'uniform', label: `@b(${node.bindingIndex}) ${node.uniformName} : ${node.wgslType}`, portType: 'ShaderUniform', color: '#a855f7' },
+          { id: 'expr', label: 'expr : ShaderExpr', portType: 'ShaderExpr', color: '#c084fc' }
+        ]
+      };
+    case 'shader_expr_atom':
+      return {
+        inputs: [
+          { id: 'a', label: 'a : ShaderExpr | Math', portType: 'ShaderExpr', accepts: ['ShaderExpr', 'ShaderUniform', 'MathSignal', 'Shader3D', 'Nat', 'Int'], color: '#c084fc' },
+          { id: 'b', label: 'b : ShaderExpr | Math', portType: 'ShaderExpr', accepts: ['ShaderExpr', 'ShaderUniform', 'MathSignal', 'Shader3D', 'Nat', 'Int'], color: '#a855f7' }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.outputVar} : ${node.wgslType}`, portType: 'ShaderExpr', color: '#c084fc' }
+        ]
+      };
+    case 'shader_vertex_attr_atom':
+      return {
+        inputs: [],
+        outputs: [
+          { id: 'attr', label: `@loc(${node.location}) ${node.attrName}`, portType: 'ShaderExpr', color: '#38bdf8' }
+        ]
+      };
+    case 'shader_buffer_atom':
+      return {
+        inputs: [
+          { id: 'source', label: 'physics / data', portType: 'GpuBuffer', accepts: ['GpuBuffer', 'PhysicsBody', 'PhysicsForce', 'List', 'MathSignal'], color: '#f97316' }
+        ],
+        outputs: [
+          { id: 'buffer', label: `${node.bufferName}[${node.elementCount}] : GpuBuf`, portType: 'GpuBuffer', color: '#38bdf8' },
+          { id: 'uniform', label: `@b(${node.bindingIndex}) : Uniform`, portType: 'ShaderUniform', color: '#a855f7' }
+        ]
+      };
+    case 'shader_workgroup_atom':
+      return {
+        inputs: [],
+        outputs: [
+          { id: 'wg', label: `@wg(${node.sizeX},${node.sizeY},${node.sizeZ})`, portType: 'ShaderExpr', color: '#f59e0b' }
+        ]
+      };
+    case 'shader_vertex_stage':
+      return {
+        inputs: [
+          { id: 'attrs', label: 'attrs : ShaderExpr', portType: 'ShaderExpr', accepts: ['ShaderExpr', 'Geometry3D', 'MathSignal'], color: '#38bdf8' },
+          { id: 'uniforms', label: 'uniforms : Uniform', portType: 'ShaderUniform', accepts: ['ShaderUniform', 'GpuBuffer'], color: '#a855f7' }
+        ],
+        outputs: [
+          { id: 'stage', label: `@vertex ${node.entryPoint}`, portType: 'ShaderStage', color: '#0ea5e9' }
+        ]
+      };
+    case 'shader_fragment_stage':
+      return {
+        inputs: [
+          { id: 'exprs', label: 'wgsl : ShaderExpr', portType: 'ShaderExpr', accepts: ['ShaderExpr', 'Shader3D', 'MathSignal'], color: '#c084fc' },
+          { id: 'uniforms', label: 'uniforms : Uniform', portType: 'ShaderUniform', accepts: ['ShaderUniform', 'GpuBuffer'], color: '#a855f7' }
+        ],
+        outputs: [
+          { id: 'stage', label: `@fragment ${node.entryPoint}`, portType: 'ShaderStage', color: '#ec4899' }
+        ]
+      };
+    case 'shader_compute_stage':
+      return {
+        inputs: [
+          { id: 'workgroup', label: 'wg : Workgroup', portType: 'ShaderExpr', accepts: ['ShaderExpr', 'MathSignal'], color: '#f59e0b' },
+          { id: 'buffers', label: 'buffers : GpuBuf', portType: 'GpuBuffer', accepts: ['GpuBuffer', 'ShaderUniform', 'PhysicsBody', 'PhysicsForce'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'stage', label: `@compute ${node.entryPoint}`, portType: 'ShaderStage', color: '#10b981' },
+          { id: 'buffer', label: 'out : GpuBuffer', portType: 'GpuBuffer', color: '#38bdf8' }
+        ]
+      };
+    case 'shader_pipeline':
+      return {
+        inputs: [
+          { id: 'vertex', label: 'vs : @vertex', portType: 'ShaderStage', accepts: ['ShaderStage'], color: '#0ea5e9' },
+          { id: 'fragment', label: 'fs : @fragment', portType: 'ShaderStage', accepts: ['ShaderStage'], color: '#ec4899' },
+          { id: 'compute', label: 'cs : @compute', portType: 'ShaderStage', accepts: ['ShaderStage'], color: '#10b981' },
+          { id: 'uniforms', label: 'bindGroup : Uniform', portType: 'ShaderUniform', accepts: ['ShaderUniform', 'GpuBuffer'], color: '#a855f7' }
+        ],
+        outputs: [
+          { id: 'pipeline', label: `${node.pipelineName} : GPU`, portType: 'ShaderPipeline', color: '#6366f1' },
+          { id: 'style', label: 'uiStyle : Style', portType: 'Style', color: '#e879f9' }
+        ]
+      };
+    case 'ui_shader_effect':
+      return {
+        inputs: [
+          { id: 'pipeline', label: 'gpu : Pipeline', portType: 'ShaderPipeline', accepts: ['ShaderPipeline', 'ShaderStage'], color: '#6366f1' },
+          { id: 'uniforms', label: 'uniforms : Uniform', portType: 'ShaderUniform', accepts: ['ShaderUniform', 'MathSignal', 'Nat', 'Int'], color: '#a855f7' }
+        ],
+        outputs: [
+          { id: 'effect', label: `${node.effectKind} : ShaderUI`, portType: 'ShaderPipeline', color: '#d946ef' },
+          { id: 'style', label: 'style : Style', portType: 'Style', color: '#e879f9' }
+        ]
+      };
+    case 'ui_shader_surface':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'pipeline', label: 'gpu : Pipeline', portType: 'ShaderPipeline', accepts: ['ShaderPipeline', 'ShaderStage'], color: '#6366f1' },
+          { id: 'uniforms', label: 'uniforms : Uniform', portType: 'ShaderUniform', accepts: ['ShaderUniform', 'GpuBuffer', 'MathSignal'], color: '#a855f7' },
+          STYLE_IN
+        ],
+        outputs: [
+          CHILDREN_OUT,
+          { id: 'onFrame', label: 'onFrame', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+    case 'shader_compute_studio':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'pipeline', label: 'compute : GPU', portType: 'ShaderPipeline', accepts: ['ShaderPipeline', 'ShaderStage'], color: '#10b981' },
+          { id: 'buffers', label: 'buffers : GpuBuf', portType: 'GpuBuffer', accepts: ['GpuBuffer', 'PhysicsBody', 'PhysicsForce'], color: '#38bdf8' },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onDispatch', label: 'onDispatch', portType: 'Event', color: '#10b981' }
+        ]
+      };
   }
 }
 
@@ -2305,7 +2434,7 @@ export function isPortCompatible(
   if (!outPort || !inPort || !inPort.accepts) return false;
   if (outPort.portType === 'AnyValue') return true;
   if (outPort.portType === 'MathSignal') {
-    return inPort.accepts.some((t) => t === 'MathSignal' || t === 'Nat' || t === 'Int' || t === 'Display' || t === 'AnyValue');
+    return inPort.accepts.some((t) => t === 'MathSignal' || t === 'ShaderExpr' || t === 'ShaderUniform' || t === 'Nat' || t === 'Int' || t === 'Display' || t === 'AnyValue');
   }
   if (outPort.portType === 'TemplateBinding') {
     return inPort.accepts.some((t) =>

@@ -43,6 +43,7 @@ import { mountFormBuilderControl, mountOfficeDocumentControl, mountReportDocumen
 import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer.js';
 import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
 import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-hmi-renderer.js';
+import { applyUiShaderEffectToElement, mountShaderComputeStudioControl, mountUiShaderSurfaceControl } from './shader-renderer.js';
 
 export interface ConnectedModuleLink {
   id: string;
@@ -417,6 +418,8 @@ export function renderLiveModuleUi(args: {
       el.setAttribute('style', `${el.getAttribute('style') ? el.getAttribute('style') + '; ' : ''}${css}`);
       el.classList.add('gen-styled-surface');
       if (stNode.density) el.dataset.viewDensity = stNode.density;
+    } else if (stNode && stNode.kind === 'ui_shader_effect') {
+      applyUiShaderEffectToElement(el, stNode);
     }
   };
 
@@ -1331,6 +1334,20 @@ export function renderLiveModuleUi(args: {
       const box = document.createElement('div');
       box.className = 'gen-hmi_trend_historian-wrap';
       mountHmiTrendHistorianControl(box, node, graph, env);
+      return box;
+    }
+
+    if (node.kind === 'ui_shader_surface') {
+      const box = document.createElement('div');
+      box.className = 'gen-ui_shader_surface-wrap';
+      mountUiShaderSurfaceControl(box, node, graph, env);
+      return box;
+    }
+
+    if (node.kind === 'shader_compute_studio') {
+      const box = document.createElement('div');
+      box.className = 'gen-shader_compute_studio-wrap';
+      mountShaderComputeStudioControl(box, node, graph, env);
       return box;
     }
 

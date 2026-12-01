@@ -66,7 +66,12 @@ export type PortType =
   | 'DcsSignal'
   | 'DcsAlarm'
   | 'DcsMimic'
-  | 'DcsLoop';
+  | 'DcsLoop'
+  | 'ShaderExpr'
+  | 'ShaderUniform'
+  | 'ShaderStage'
+  | 'ShaderPipeline'
+  | 'GpuBuffer';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic' | 'lean_axiom_atom';
@@ -105,7 +110,10 @@ export type ViewModelNodeKind =
   | 'dcs_alarm_atom'
   | 'dcs_pid_controller'
   | 'dcs_process_plant'
-  | 'dcs_control_loop';
+  | 'dcs_control_loop'
+  | 'shader_expr_atom'
+  | 'shader_workgroup_atom'
+  | 'shader_compute_stage';
 export type DataNodeKind =
   | 'datasource'
   | 'data_query'
@@ -118,7 +126,9 @@ export type DataNodeKind =
   | 'custom_datasource'
   | 'data_migration'
   | 'dcs_tag_atom'
-  | 'dcs_historian';
+  | 'dcs_historian'
+  | 'shader_uniform_atom'
+  | 'shader_buffer_atom';
 export type DesignNodeKind =
   | 'style'
   | 'resource'
@@ -173,7 +183,12 @@ export type DesignNodeKind =
   | 'audio_sample_atom'
   | 'video_frame_atom'
   | 'dcs_mimic_atom'
-  | 'dcs_mimic_screen';
+  | 'dcs_mimic_screen'
+  | 'shader_vertex_attr_atom'
+  | 'shader_vertex_stage'
+  | 'shader_fragment_stage'
+  | 'shader_pipeline'
+  | 'ui_shader_effect';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -231,7 +246,9 @@ export type ViewNodeKind =
   | 'ui_atom'
   | 'db_workbench'
   | 'hmi_dcs_console'
-  | 'hmi_trend_historian';
+  | 'hmi_trend_historian'
+  | 'ui_shader_surface'
+  | 'shader_compute_studio';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1456,7 +1473,10 @@ export type ViewModelNode =
   | DcsAlarmAtomNode
   | DcsPidControllerNode
   | DcsProcessPlantNode
-  | DcsControlLoopNode;
+  | DcsControlLoopNode
+  | ShaderExprAtomNode
+  | ShaderWorkgroupAtomNode
+  | ShaderComputeStageNode;
 
 export type DesignNode =
   | StyleTokenNode
@@ -1512,7 +1532,12 @@ export type DesignNode =
   | AudioSampleAtomNode
   | VideoFrameAtomNode
   | DcsMimicAtomNode
-  | DcsMimicScreenNode;
+  | DcsMimicScreenNode
+  | ShaderVertexAttrAtomNode
+  | ShaderVertexStageNode
+  | ShaderFragmentStageNode
+  | ShaderPipelineNode
+  | UiShaderEffectNode;
 
 /* =========================================================================
  * INDUSTRIAL DCS / SCADA / HMI FOUNDATION (ISA-101, ISA-18.2, IEC 61131-3)
@@ -1766,6 +1791,247 @@ export interface HmiTrendHistorianNode extends BaseNode {
   showStatsTable: boolean;
   showSdtCompression: boolean;
   allowExportCsv: boolean;
+  accentHex?: string;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/* =========================================================================
+ * FULL WGSL-FIRST SHADER & GPU PIPELINE (VERTEX, PIXEL/FRAGMENT, COMPUTE & UI)
+ * ========================================================================= */
+
+export type WgslValueType =
+  | 'f32'
+  | 'i32'
+  | 'u32'
+  | 'vec2<f32>'
+  | 'vec3<f32>'
+  | 'vec4<f32>'
+  | 'mat4x4<f32>'
+  | 'texture_2d<f32>'
+  | 'sampler';
+
+export type ShaderFormatTarget =
+  | 'wgsl'
+  | 'webgl2_glsl'
+  | 'vulkan_glsl'
+  | 'hlsl'
+  | 'msl'
+  | 'spirv_asm';
+
+/** Tier 0 Atomic GPU Uniform / Texture / Sampler Binding (@group(g) @binding(b)). */
+export interface ShaderUniformAtomNode extends BaseNode {
+  category: 'data';
+  kind: 'shader_uniform_atom';
+  uniformName: string;
+  wgslType: WgslValueType;
+  groupIndex: number;
+  bindingIndex: number;
+  defaultValue: string;
+  /** Optional ViewModel / Math / Physics source expression bound into this uniform at runtime. */
+  bindExpr?: string;
+  description?: string;
+}
+
+export type ShaderExprOpKind =
+  | 'add'
+  | 'sub'
+  | 'mul'
+  | 'div'
+  | 'mix'
+  | 'clamp'
+  | 'smoothstep'
+  | 'dot'
+  | 'cross'
+  | 'normalize'
+  | 'length'
+  | 'sin'
+  | 'cos'
+  | 'pow'
+  | 'sqrt'
+  | 'sdf_circle'
+  | 'sdf_box'
+  | 'fbm_noise'
+  | 'fresnel'
+  | 'vec4_pack';
+
+/** Tier 0 Atomic WGSL Math, Vector, SDF, Noise & Lighting Expression Operation. */
+export interface ShaderExprAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'shader_expr_atom';
+  opKind: ShaderExprOpKind;
+  outputVar: string;
+  wgslType: 'f32' | 'vec2<f32>' | 'vec3<f32>' | 'vec4<f32>';
+  argA: string;
+  argB?: string;
+  argC?: string;
+  customWgsl?: string;
+}
+
+export type VertexAttrFormat = 'float32x2' | 'float32x3' | 'float32x4' | 'uint32';
+
+/** Tier 0 Atomic Vertex Attribute & Builtin Declaration (@location(n)). */
+export interface ShaderVertexAttrAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'shader_vertex_attr_atom';
+  attrName: string;
+  location: number;
+  format: VertexAttrFormat;
+  semantic: 'position' | 'normal' | 'uv' | 'color' | 'tangent' | 'instance_pos';
+  stepMode: 'vertex' | 'instance';
+}
+
+/** Tier 0 Atomic Typed GPU Storage / Vertex / Physics Buffer (Float32Array). */
+export interface ShaderBufferAtomNode extends BaseNode {
+  category: 'data';
+  kind: 'shader_buffer_atom';
+  bufferName: string;
+  structType: 'Particle' | 'Vec4' | 'Scalar' | 'UiRect';
+  elementCount: number;
+  groupIndex: number;
+  bindingIndex: number;
+  accessMode: 'read' | 'read_write' | 'uniform';
+  initPattern: 'grid' | 'ring' | 'random_burst' | 'physics_sync';
+}
+
+/** Tier 0 Atomic Compute Workgroup Size & Dispatch Spec (@workgroup_size(x, y, z)). */
+export interface ShaderWorkgroupAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'shader_workgroup_atom';
+  sizeX: number;
+  sizeY: number;
+  sizeZ: number;
+  dispatchX: number;
+  dispatchY: number;
+  dispatchZ: number;
+  sharedMemBytes: number;
+  useBarrier: boolean;
+}
+
+export type VertexShaderPreset = 'ui_quad' | 'wave_mesh' | 'billboard_particles' | 'orbit_3d' | 'custom_wgsl';
+
+/** Tier 1 Composite @vertex Shader Stage (WGSL-first, transpiles to WebGL2/Vulkan/HLSL/MSL/SPIR-V). */
+export interface ShaderVertexStageNode extends BaseNode {
+  category: 'design';
+  kind: 'shader_vertex_stage';
+  entryPoint: string;
+  preset: VertexShaderPreset;
+  displaceAmp: number;
+  displaceFreq: number;
+  customBodyWgsl?: string;
+  subGraph?: SpecGraph;
+}
+
+export type FragmentShaderPreset =
+  | 'hologram_ui_glass'
+  | 'sdf_neon_button'
+  | 'plasma_aurora'
+  | 'pbr_metallic'
+  | 'fluid_caustics'
+  | 'custom_wgsl';
+
+/** Tier 1 Composite @fragment (Pixel) Shader Stage (WGSL-first + UI Pipeline Ready). */
+export interface ShaderFragmentStageNode extends BaseNode {
+  category: 'design';
+  kind: 'shader_fragment_stage';
+  entryPoint: string;
+  preset: FragmentShaderPreset;
+  primaryHex: string;
+  secondaryHex: string;
+  intensity: number;
+  roughness: number;
+  customBodyWgsl?: string;
+  subGraph?: SpecGraph;
+}
+
+export type ComputeShaderPreset =
+  | 'physics_verlet_particles'
+  | 'nbody_attractor'
+  | 'reaction_diffusion'
+  | 'math_parallel_reduce'
+  | 'custom_wgsl';
+
+/** Tier 1 Composite @compute GPGPU Kernel Stage (Physics + Math + Storage Buffer Integrated). */
+export interface ShaderComputeStageNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'shader_compute_stage';
+  entryPoint: string;
+  preset: ComputeShaderPreset;
+  gravityY: number;
+  damping: number;
+  attractorStrength: number;
+  dtSec: number;
+  customBodyWgsl?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Unified GPU Render / Compute Pipeline with 6-Format Transpiler. */
+export interface ShaderPipelineNode extends BaseNode {
+  category: 'design';
+  kind: 'shader_pipeline';
+  pipelineName: string;
+  pipelineKind: 'render' | 'compute' | 'render_compute_hybrid';
+  topology: 'triangle-list' | 'triangle-strip' | 'line-list' | 'point-list';
+  blendMode: 'alpha' | 'additive' | 'premultiplied' | 'replace';
+  depthTest: boolean;
+  msaaSamples: 1 | 4;
+  defaultTarget: ShaderFormatTarget;
+  subGraph?: SpecGraph;
+}
+
+export type UiShaderEffectKind =
+  | 'frosted_glass'
+  | 'holographic_border'
+  | 'ripple_wave'
+  | 'sdf_glow'
+  | 'chromatic_bloom'
+  | 'custom_pipeline';
+
+/** Tier 1 Composite UI Pipeline Shader Effect attachable to ANY UI Control / Card / Surface. */
+export interface UiShaderEffectNode extends BaseNode {
+  category: 'design';
+  kind: 'ui_shader_effect';
+  effectName: string;
+  effectKind: UiShaderEffectKind;
+  intensity: number;
+  speed: number;
+  blurPx: number;
+  borderRadiusPx: number;
+  accentHex: string;
+  secondaryHex: string;
+  interactiveHover: boolean;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Live WebGPU / WebGL2 UI Pipeline & Multi-Format Shader Surface. */
+export interface UiShaderSurfaceNode extends BaseNode {
+  category: 'view';
+  kind: 'ui_shader_surface';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  defaultTarget: ShaderFormatTarget;
+  showCodeInspector: boolean;
+  showUniformControls: boolean;
+  showUiOverlay: boolean;
+  overlayTitle?: string;
+  overlayCtaLabel?: string;
+  accentHex?: string;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Live @compute GPGPU Particle & Physics Buffer Workbench. */
+export interface ShaderComputeStudioNode extends BaseNode {
+  category: 'view';
+  kind: 'shader_compute_studio';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  particleCount: number;
+  showBufferInspector: boolean;
+  showWgslCode: boolean;
+  defaultTarget: ShaderFormatTarget;
   accentHex?: string;
   ariaLabel?: string;
   subGraph?: SpecGraph;
@@ -3353,7 +3619,9 @@ export type DataNode =
   | CustomDataSourceNode
   | DataMigrationNode
   | DcsTagAtomNode
-  | DcsHistorianNode;
+  | DcsHistorianNode
+  | ShaderUniformAtomNode
+  | ShaderBufferAtomNode;
 
 /* =========================================================================
  * DOMAIN OBJECT MODELS, DATABASE/ORM MAPPING, SERVICES, DI/IoC & MOCKING
@@ -3699,7 +3967,9 @@ export type ViewNode =
   | UiAtomNode
   | DbWorkbenchNode
   | HmiDcsConsoleNode
-  | HmiTrendHistorianNode;
+  | HmiTrendHistorianNode
+  | UiShaderSurfaceNode
+  | ShaderComputeStudioNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -3764,11 +4034,16 @@ export type NodeByKindMap = {
   dcs_pid_controller: DcsPidControllerNode;
   dcs_process_plant: DcsProcessPlantNode;
   dcs_control_loop: DcsControlLoopNode;
+  shader_expr_atom: ShaderExprAtomNode;
+  shader_workgroup_atom: ShaderWorkgroupAtomNode;
+  shader_compute_stage: ShaderComputeStageNode;
   datasource: DataSourceNode;
   data_query: DataQueryNode;
   query_op_atom: QueryOpAtomNode;
   dcs_tag_atom: DcsTagAtomNode;
   dcs_historian: DcsHistorianNode;
+  shader_uniform_atom: ShaderUniformAtomNode;
+  shader_buffer_atom: ShaderBufferAtomNode;
   schema_field: SchemaFieldNode;
   schema_relation: SchemaRelationNode;
   schema_index: SchemaIndexNode;
@@ -3830,6 +4105,11 @@ export type NodeByKindMap = {
   video_frame_atom: VideoFrameAtomNode;
   dcs_mimic_atom: DcsMimicAtomNode;
   dcs_mimic_screen: DcsMimicScreenNode;
+  shader_vertex_attr_atom: ShaderVertexAttrAtomNode;
+  shader_vertex_stage: ShaderVertexStageNode;
+  shader_fragment_stage: ShaderFragmentStageNode;
+  shader_pipeline: ShaderPipelineNode;
+  ui_shader_effect: UiShaderEffectNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
@@ -3893,6 +4173,8 @@ export type NodeByKindMap = {
   db_workbench: DbWorkbenchNode;
   hmi_dcs_console: HmiDcsConsoleNode;
   hmi_trend_historian: HmiTrendHistorianNode;
+  ui_shader_surface: UiShaderSurfaceNode;
+  shader_compute_studio: ShaderComputeStudioNode;
 };
 
 export interface GraphEdge {
@@ -3964,7 +4246,9 @@ export type PresetKey =
   | 'custom_document_nosql_studio'
   | 'atomic_block_factory_studio'
   | 'dcs_process_plant_studio'
-  | 'scada_power_water_telemetry';
+  | 'scada_power_water_telemetry'
+  | 'shader_webgpu_ui_pipeline_studio'
+  | 'shader_compute_physics_lab';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -4285,7 +4569,8 @@ export type ModuleTemplateCategory =
   | 'Office Ribbon'
   | 'Reports, Forms & Office'
   | 'Math & Physics'
-  | 'DCS / SCADA / HMI';
+  | 'DCS / SCADA / HMI'
+  | 'Shaders & WebGPU';
 
 export interface ModuleTemplateMeta {
   id: string;

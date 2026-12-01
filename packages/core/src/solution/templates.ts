@@ -1273,6 +1273,36 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
       g.title = name;
       return g;
     }
+  },
+  {
+    id: 'shader_webgpu_ui_surface',
+    name: 'WebGPU / WebGL2 Shader & UI Pipeline Surface (Vertex + Pixel + Math)',
+    kind: 'screen',
+    category: 'Shaders & WebGPU',
+    defaultFolder: 'Shaders/UI',
+    defaultName: 'ShaderUiSurface',
+    description: 'WGSL-first Vertex & Fragment shader pipeline integrated with Math nodes, live ViewModel uniforms, UI Shader Effects & 6-format transpiler.',
+    tags: ['shader', 'wgsl', 'webgpu', 'webgl', 'hlsl', 'msl', 'ui-pipeline'],
+    createGraph: (name) => {
+      const g = clonePreset('shader_webgpu_ui_pipeline_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'shader_compute_physics_module',
+    name: 'WebGPU @compute GPGPU Physics Particle Lab (Storage Buffer + Workgroup)',
+    kind: 'screen',
+    category: 'Shaders & WebGPU',
+    defaultFolder: 'Shaders/Compute',
+    defaultName: 'GpuComputeLab',
+    description: 'Real-time @compute GPGPU particle simulation coupling Math, Physics forces, Float32Array storage buffers & hybrid WebGPU/WebGL2 rendering.',
+    tags: ['compute', 'wgsl', 'webgpu', 'physics', 'gpgpu', 'particles'],
+    createGraph: (name) => {
+      const g = clonePreset('shader_compute_physics_lab');
+      g.title = name;
+      return g;
+    }
   }
 ];
 
@@ -1650,6 +1680,27 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       });
       createModuleFromTemplate(solution, proj.id, 'dcs_control_room_console', `${proj.namespace}ControlRoom`, 'DCS/ControlRoom');
       createModuleFromTemplate(solution, proj.id, 'scada_telemetry_historian_view', `${proj.namespace}Telemetry`, 'SCADA/Telemetry');
+      return proj;
+    }
+  },
+  {
+    id: 'gpu_shader_ui_pipeline_layer',
+    name: 'WebGPU / WebGL2 Shaders, Compute & UI Effects Layer',
+    defaultNamespace: 'GpuShaders',
+    color: '#a855f7',
+    description: 'WGSL-first Vertex, Pixel/Fragment & Compute shader pipelines integrated with Math, Physics, and GPU-accelerated UI controls.',
+    folders: ['Shaders/UI', 'Shaders/Compute'],
+    modulesSummary: ['ShaderUiSurface (Vertex/Pixel + UI FX)', 'GpuComputeLab (@compute + Physics)'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#a855f7',
+        description: 'WebGPU WGSL Shaders, Compute Kernels & UI Pipeline Effects',
+        folders: ['Shaders/UI', 'Shaders/Compute'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'shader_webgpu_ui_surface', `${proj.namespace}UiSurface`, 'Shaders/UI');
+      createModuleFromTemplate(solution, proj.id, 'shader_compute_physics_module', `${proj.namespace}ComputeLab`, 'Shaders/Compute');
       return proj;
     }
   }
@@ -3367,6 +3418,58 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.activeModuleId = room?.id || dbMod.id;
       sln.entryModuleId = room?.id || dbMod.id;
       sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', room?.id || dbMod.id, 'Plant-Wide DCS + DB + Reporting QA')];
+      return sln;
+    }
+  },
+  {
+    id: 'webgpu_shader_ui_starter',
+    name: 'WebGPU Shader & UI Pipeline Studio Starter',
+    category: 'Starter',
+    badge: '1 Project · 2 GPU Modules',
+    description: 'Turnkey WGSL-first GPU shader suite pairing live Vertex/Pixel UI Pipeline effects with a @compute Verlet Physics Particle workbench.',
+    projectsSummary: ['GpuShaders (ShaderUiSurface + GpuComputeLab)'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'WebGPU / WebGL2 Shader & UI Pipeline Suite');
+      const proj = createProjectFromTemplate(sln, 'gpu_shader_ui_pipeline_layer', 'GpuShaders', { namespace: 'GpuShaders', color: '#a855f7' });
+      const uiMod = proj.modules[0];
+      const compMod = proj.modules[1];
+      if (uiMod && compMod) {
+        addWorkflowLink(sln, { fromModuleId: uiMod.id, fromPort: 'output', toModuleId: compMod.id, toPort: 'input', kind: 'navigate', label: 'Open @compute Physics Lab →', transition: 'fade' });
+      }
+      sln.activeModuleId = uiMod.id;
+      sln.entryModuleId = uiMod.id;
+      sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'responsive_trio', uiMod.id, 'WebGPU UI Shader Responsive QA')];
+      return sln;
+    }
+  },
+  {
+    id: 'gpu_physics_and_3d_engine_suite',
+    name: 'Full GPU Compute, Physics Engine & 3D Graphics Suite',
+    category: 'Showcase',
+    badge: '2 Projects · 3 GPU/Physics Modules',
+    description: 'End-to-end verified graphics & simulation stack combining WebGPU Compute/Vertex/Pixel shaders, Atomic 2D Physics Engine & 3D WebGL CAD viewport.',
+    projectsSummary: [
+      'GpuShaders (WebGPU UI Surface + @compute Particle Lab)',
+      'PhysicsCore (Atomic Math & 2D Verlet Physics Engine)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Full GPU Shader, Compute & Physics Engine Platform');
+      const gpuProj = createProjectFromTemplate(sln, 'gpu_shader_ui_pipeline_layer', 'GpuShaders', { namespace: 'GpuShaders', color: '#a855f7' });
+      const physProj = addProjectShell(sln, 'PhysicsCore', {
+        namespace: 'PhysicsCore',
+        color: '#f97316',
+        description: 'Atomic Math & Verified 2D Physics Engine',
+        folders: ['Simulation'],
+        references: [gpuProj.id]
+      });
+      const physMod = createModuleFromTemplate(sln, physProj.id, 'physics_engine_world', 'VerletPhysicsWorld', 'Simulation')!;
+      const compMod = gpuProj.modules[1] || gpuProj.modules[0];
+      if (compMod) {
+        addWorkflowLink(sln, { fromModuleId: physMod.id, fromPort: 'output', toModuleId: compMod.id, toPort: 'input', kind: 'dependency', label: 'Sync Physics Forces → @compute' });
+      }
+      sln.activeModuleId = gpuProj.modules[0].id;
+      sln.entryModuleId = gpuProj.modules[0].id;
+      sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', gpuProj.modules[0].id, 'GPU Shaders + Physics QA')];
       return sln;
     }
   }

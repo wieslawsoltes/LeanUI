@@ -26,7 +26,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitJsAtomicAndPhysicsRuntime, emitJsAtomicCowRuntime, emitJsCustomDataRuntime, emitJsDcsRuntime, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitJsAtomicAndPhysicsRuntime, emitJsAtomicCowRuntime, emitJsCustomDataRuntime, emitJsDcsRuntime, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime, emitJsShaderRuntime } from '@leanui/codegen-common';
 
 function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
@@ -487,6 +487,12 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     }
     if (node.kind === 'hmi_trend_historian') {
       return `${pad}<section data-lean-dcs-trend="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}"></section>`;
+    }
+    if (node.kind === 'ui_shader_surface') {
+      return `${pad}<section data-lean-shader-surface="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}"></section>`;
+    }
+    if (node.kind === 'shader_compute_studio') {
+      return `${pad}<section data-lean-shader-compute="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}"></section>`;
     }
     if (node.kind === 'ui_atom') {
       return `${pad}<div data-ui-atom="${escapeHtml(node.atomKind)}" style="background:${escapeHtml(node.bgHex || '#0f172a')};color:${escapeHtml(node.fgHex || '#f8fafc')};padding:${node.paddingPx ?? 10}px;border-radius:${node.radiusPx ?? 8}px">${escapeHtml(node.text || '')}</div>`;
@@ -1134,7 +1140,7 @@ ${actionCases || '      default: break;'}
 
     render();
     DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
-${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}${emitJsOfficeReportsFormsRuntime(graph)}${emitJsAtomicAndPhysicsRuntime(graph)}${emitJsCustomDataRuntime(graph)}${emitJsAtomicCowRuntime(graph)}${emitJsDcsRuntime(graph)}  </script>
+${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}${emitJsOfficeReportsFormsRuntime(graph)}${emitJsAtomicAndPhysicsRuntime(graph)}${emitJsCustomDataRuntime(graph)}${emitJsAtomicCowRuntime(graph)}${emitJsDcsRuntime(graph)}${emitJsShaderRuntime(graph)}  </script>
 </body>
 </html>
 `;

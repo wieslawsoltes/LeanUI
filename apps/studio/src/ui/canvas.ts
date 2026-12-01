@@ -477,6 +477,30 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `🏭 ${node.title} · ${node.plantName} (${node.defaultOpMode}) ↗`;
     case 'hmi_trend_historian':
       return `📈 ${node.title} · ${node.timeWindowSec}s SDT Trends ↗`;
+    case 'shader_uniform_atom':
+      return `⚛ @b(${node.bindingIndex}) ${node.uniformName} : ${node.wgslType}`;
+    case 'shader_expr_atom':
+      return `⚛ WGSL ${node.opKind} → ${node.outputVar}`;
+    case 'shader_vertex_attr_atom':
+      return `⚛ @loc(${node.location}) ${node.attrName} (${node.format})`;
+    case 'shader_buffer_atom':
+      return `⚛ Buf ${node.bufferName}[${node.elementCount}] (${node.accessMode})`;
+    case 'shader_workgroup_atom':
+      return `⚛ @wg(${node.sizeX},${node.sizeY},${node.sizeZ}) · ${node.sharedMemBytes}B`;
+    case 'shader_vertex_stage':
+      return `@vertex ${node.entryPoint} (${node.preset}) ↗`;
+    case 'shader_fragment_stage':
+      return `@fragment ${node.entryPoint} (${node.preset}) ↗`;
+    case 'shader_compute_stage':
+      return `@compute ${node.entryPoint} (${node.preset}) ↗`;
+    case 'shader_pipeline':
+      return `WebGPU ${node.pipelineName} (${node.pipelineKind}) → 6 Formats ↗`;
+    case 'ui_shader_effect':
+      return `UI Shader FX ${node.effectKind} (blur=${node.blurPx}px) ↗`;
+    case 'ui_shader_surface':
+      return `🎨 ${node.title} (${node.defaultTarget}) ↗`;
+    case 'shader_compute_studio':
+      return `⚡ ${node.title} (${node.particleCount} particles) ↗`;
   }
 }
 
@@ -822,6 +846,30 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'DCS HMI';
     case 'hmi_trend_historian':
       return 'Trends';
+    case 'shader_uniform_atom':
+      return 'Uniform';
+    case 'shader_expr_atom':
+      return 'WGSL Op';
+    case 'shader_vertex_attr_atom':
+      return 'VtxAttr';
+    case 'shader_buffer_atom':
+      return 'GpuBuf';
+    case 'shader_workgroup_atom':
+      return 'Workgrp';
+    case 'shader_vertex_stage':
+      return '@vertex';
+    case 'shader_fragment_stage':
+      return '@pixel';
+    case 'shader_compute_stage':
+      return '@compute';
+    case 'shader_pipeline':
+      return 'WebGPU';
+    case 'ui_shader_effect':
+      return 'UiFx';
+    case 'ui_shader_surface':
+      return 'ShaderUI';
+    case 'shader_compute_studio':
+      return 'Compute';
   }
 }
 
@@ -981,6 +1029,26 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#8b5cf6';
     case 'dcs_mimic_screen':
       return '#0d9488';
+    case 'shader_uniform_atom':
+      return '#a855f7';
+    case 'shader_expr_atom':
+      return '#c084fc';
+    case 'shader_vertex_attr_atom':
+      return '#38bdf8';
+    case 'shader_buffer_atom':
+      return '#0ea5e9';
+    case 'shader_workgroup_atom':
+      return '#f59e0b';
+    case 'shader_vertex_stage':
+      return '#0ea5e9';
+    case 'shader_fragment_stage':
+      return '#ec4899';
+    case 'shader_compute_stage':
+      return '#10b981';
+    case 'shader_pipeline':
+      return '#6366f1';
+    case 'ui_shader_effect':
+      return '#d946ef';
     case 'subprogram':
     case 'module_ref':
       return '#a855f7';

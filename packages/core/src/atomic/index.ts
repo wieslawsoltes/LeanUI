@@ -73,7 +73,13 @@ export const TIER0_ATOMIC_NODE_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>(
   'dcs_signal_atom',
   'dcs_interlock_atom',
   'dcs_alarm_atom',
-  'dcs_mimic_atom'
+  'dcs_mimic_atom',
+  // WGSL-First Shader & GPU Pipeline Atoms (5)
+  'shader_uniform_atom',
+  'shader_expr_atom',
+  'shader_vertex_attr_atom',
+  'shader_buffer_atom',
+  'shader_workgroup_atom'
 ]);
 
 export function isAtomicNodeKind(kind: NodeKind): boolean {
@@ -559,6 +565,57 @@ export function decomposeComplexNodeToAtomicGraph(node: GraphNode): SpecGraph {
     const ev = mkAtom('ui_event_atom', `${prefix}_ev`, 'AckAlarmEventAtom', 600, 210, { eventKind: 'click', targetPort: 'onAck', handlerExpr: 'ackAllAlarms()' });
     nodes.push(sym, alm, ui, ev);
     edges.push({ id: `${prefix}_ce1`, fromNode: ui.id, fromPort: 'children', toNode: ev.id, toPort: 'target' });
+    return { title, nodes, edges };
+  }
+
+  // 14c. WGSL-First Shader Stages, GPU Pipelines, UI Shader Effects & Compute Studios (Pure Tier 0 Atoms!)
+  if (
+    node.kind === 'shader_vertex_stage' ||
+    node.kind === 'shader_fragment_stage' ||
+    node.kind === 'shader_compute_stage' ||
+    node.kind === 'shader_pipeline' ||
+    node.kind === 'ui_shader_effect' ||
+    node.kind === 'ui_shader_surface' ||
+    node.kind === 'shader_compute_studio'
+  ) {
+    if (node.kind === 'shader_vertex_stage') {
+      const aPos = mkAtom('shader_vertex_attr_atom', `${prefix}_pos`, 'PosAttrAtom', 80, 80, { attrName: 'position', location: 0, format: 'float32x3', semantic: 'position' });
+      const aUv = mkAtom('shader_vertex_attr_atom', `${prefix}_uv`, 'UvAttrAtom', 80, 220, { attrName: 'uv', location: 1, format: 'float32x2', semantic: 'uv' });
+      const op = mkAtom('shader_expr_atom', `${prefix}_op`, 'VertexTransformAtom', 340, 120, { opKind: 'sin', outputVar: 'v_wave', wgslType: 'f32', argA: 'position.x + u_time' });
+      nodes.push(aPos, aUv, op);
+      edges.push({ id: `${prefix}_ve1`, fromNode: aPos.id, fromPort: 'attr', toNode: op.id, toPort: 'a' });
+      return { title, nodes, edges };
+    }
+    if (node.kind === 'shader_fragment_stage') {
+      const u = mkAtom('shader_uniform_atom', `${prefix}_u`, 'IntensityUniformAtom', 80, 80, { uniformName: 'u_intensity', wgslType: 'f32', bindingIndex: 0 });
+      const op = mkAtom('shader_expr_atom', `${prefix}_mix`, 'PixelColorAtom', 340, 80, { opKind: 'mix', outputVar: 'frag_col', wgslType: 'vec3<f32>', argA: 'colorA', argB: 'colorB', argC: 'uv.x' });
+      nodes.push(u, op);
+      edges.push({ id: `${prefix}_fe1`, fromNode: u.id, fromPort: 'expr', toNode: op.id, toPort: 'a' });
+      return { title, nodes, edges };
+    }
+    if (node.kind === 'shader_compute_stage' || node.kind === 'shader_compute_studio') {
+      const wg = mkAtom('shader_workgroup_atom', `${prefix}_wg`, 'WorkgroupAtom', 80, 80, { sizeX: 64, sizeY: 1, sizeZ: 1, dispatchX: 4, sharedMemBytes: 1024 });
+      const buf = mkAtom('shader_buffer_atom', `${prefix}_buf`, 'ParticleBufferAtom', 80, 220, { bufferName: 'particles', structType: 'Particle', elementCount: 256, bindingIndex: 1 });
+      const op = mkAtom('shader_expr_atom', `${prefix}_step`, 'ComputeKernelAtom', 340, 140, { opKind: 'add', outputVar: 'next_pos', wgslType: 'vec2<f32>', argA: 'p.pos', argB: 'p.vel * dt' });
+      nodes.push(wg, buf, op);
+      edges.push({ id: `${prefix}_cse1`, fromNode: wg.id, fromPort: 'wg', toNode: op.id, toPort: 'a' });
+      return { title, nodes, edges };
+    }
+    if (node.kind === 'ui_shader_effect') {
+      const u = mkAtom('shader_uniform_atom', `${prefix}_u`, 'UiFxUniformAtom', 80, 80, { uniformName: 'u_fx_intensity', wgslType: 'f32', bindingIndex: 0 });
+      const sdf = mkAtom('shader_expr_atom', `${prefix}_sdf`, 'UiSdfAtom', 340, 80, { opKind: 'sdf_box', outputVar: 'ui_sdf', wgslType: 'f32', argA: 'centered', argB: 'vec2<f32>(0.42, 0.36)' });
+      const st = mkAtom('style_prop_atom', `${prefix}_st`, 'UiRadiusAtom', 340, 220, { propKind: 'radius', propKey: 'borderRadius', propValue: `${node.borderRadiusPx}px` });
+      nodes.push(u, sdf, st);
+      edges.push({ id: `${prefix}_fxe1`, fromNode: u.id, fromPort: 'expr', toNode: sdf.id, toPort: 'b' });
+      return { title, nodes, edges };
+    }
+    // shader_pipeline & ui_shader_surface
+    const u0 = mkAtom('shader_uniform_atom', `${prefix}_u0`, 'UniformBlockAtom', 80, 80, { uniformName: 'u_time', wgslType: 'f32', bindingIndex: 0 });
+    const va = mkAtom('shader_vertex_attr_atom', `${prefix}_va`, 'VertexPosAtom', 80, 220, { attrName: 'position', location: 0, format: 'float32x3', semantic: 'position' });
+    const ex = mkAtom('shader_expr_atom', `${prefix}_ex`, 'WgslStageOpAtom', 340, 80, { opKind: 'mix', outputVar: 'out_col', wgslType: 'vec3<f32>', argA: 'colorA', argB: 'colorB', argC: '0.5' });
+    const ui = mkAtom('ui_atom', `${prefix}_ui`, 'GpuCanvasShellAtom', 600, 80, { atomKind: 'box', text: node.name });
+    nodes.push(u0, va, ex, ui);
+    edges.push({ id: `${prefix}_spe1`, fromNode: u0.id, fromPort: 'expr', toNode: ex.id, toPort: 'a' });
     return { title, nodes, edges };
   }
 

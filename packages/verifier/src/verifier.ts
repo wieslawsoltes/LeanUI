@@ -30,6 +30,7 @@ import {
   collectEffectiveRichDocNodes,
   compileEffectiveCustomDataGraph,
   compileEffectiveDcsGraph,
+  compileEffectiveShaderGraph,
   defaultAtomicBlockRegistry,
   isValidHexColor,
   resolveDiContainerGraph,
@@ -3599,6 +3600,195 @@ export function verifyGraph(
     }
   });
 
+  // 6q. Full WGSL-First Shader & GPU Pipeline Verification (SHD001-SHD004)
+  const effShaders = compileEffectiveShaderGraph(graph);
+  const usedBindings = new Map<string, string>();
+  effShaders.uniforms.forEach((u) => {
+    if (!String(u.uniformName || '').trim() || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(u.uniformName.trim())) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD001',
+        nodeId: u.id,
+        message: `ShaderUniformAtom '${u.name}' requires a valid WGSL identifier in uniformName`
+      });
+      invalidNodeIds.add(u.id);
+    }
+    if (u.groupIndex < 0 || u.bindingIndex < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD001',
+        nodeId: u.id,
+        message: `ShaderUniformAtom '${u.uniformName || u.name}' groupIndex and bindingIndex must be >= 0`
+      });
+      invalidNodeIds.add(u.id);
+    }
+    const key = `g${u.groupIndex}:b${u.bindingIndex}`;
+    if (usedBindings.has(key)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD001',
+        nodeId: u.id,
+        message: `Duplicate WGSL binding @group(${u.groupIndex}) @binding(${u.bindingIndex}) on '${u.name}' (already bound by '${usedBindings.get(key)}')`
+      });
+      invalidNodeIds.add(u.id);
+    } else {
+      usedBindings.set(key, u.name);
+    }
+  });
+
+  effShaders.buffers.forEach((b) => {
+    if (!String(b.bufferName || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD001',
+        nodeId: b.id,
+        message: `ShaderBufferAtom '${b.name}' requires a non-empty bufferName`
+      });
+      invalidNodeIds.add(b.id);
+    }
+    if (!Number.isFinite(b.elementCount) || b.elementCount <= 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD001',
+        nodeId: b.id,
+        message: `ShaderBufferAtom '${b.bufferName || b.name}' elementCount (${b.elementCount}) must be > 0`
+      });
+      invalidNodeIds.add(b.id);
+    }
+    const key = `g${b.groupIndex}:b${b.bindingIndex}`;
+    if (usedBindings.has(key)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD001',
+        nodeId: b.id,
+        message: `Duplicate WGSL storage binding @group(${b.groupIndex}) @binding(${b.bindingIndex}) on '${b.name}' (already bound by '${usedBindings.get(key)}')`
+      });
+      invalidNodeIds.add(b.id);
+    } else {
+      usedBindings.set(key, b.name);
+    }
+  });
+
+  effShaders.workgroups.forEach((wg) => {
+    const invocations = wg.sizeX * wg.sizeY * wg.sizeZ;
+    if (wg.sizeX <= 0 || wg.sizeY <= 0 || wg.sizeZ <= 0 || invocations > 256) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD002',
+        nodeId: wg.id,
+        message: `ShaderWorkgroupAtom '${wg.name}' workgroup invocations (${wg.sizeX}×${wg.sizeY}×${wg.sizeZ} = ${invocations}) must be within WebGPU limit 1..256`
+      });
+      invalidNodeIds.add(wg.id);
+    }
+    if (wg.sharedMemBytes < 0 || wg.sharedMemBytes > 16384) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD002',
+        nodeId: wg.id,
+        message: `ShaderWorkgroupAtom '${wg.name}' sharedMemBytes (${wg.sharedMemBytes}) must be within WebGPU limit 0..16384 bytes`
+      });
+      invalidNodeIds.add(wg.id);
+    }
+    if (wg.dispatchX <= 0 || wg.dispatchY <= 0 || wg.dispatchZ <= 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD002',
+        nodeId: wg.id,
+        message: `ShaderWorkgroupAtom '${wg.name}' dispatch dimensions must all be > 0`
+      });
+      invalidNodeIds.add(wg.id);
+    }
+  });
+
+  const usedLocations = new Map<number, string>();
+  effShaders.vertexAttrs.forEach((va) => {
+    if (va.location < 0 || va.location > 15) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD003',
+        nodeId: va.id,
+        message: `ShaderVertexAttrAtom '${va.attrName || va.name}' @location(${va.location}) must be in 0..15`
+      });
+      invalidNodeIds.add(va.id);
+    } else if (usedLocations.has(va.location)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD003',
+        nodeId: va.id,
+        message: `Duplicate vertex @location(${va.location}) on '${va.name}' (already used by '${usedLocations.get(va.location)}')`
+      });
+      invalidNodeIds.add(va.id);
+    } else {
+      usedLocations.set(va.location, va.name);
+    }
+  });
+
+  effShaders.fragmentStages.forEach((fs) => {
+    if (fs.primaryHex && !isValidHexColor(fs.primaryHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD003',
+        nodeId: fs.id,
+        message: `ShaderFragmentStage '${fs.name}' has invalid primaryHex '${fs.primaryHex}'`
+      });
+      invalidNodeIds.add(fs.id);
+    }
+    if (fs.secondaryHex && !isValidHexColor(fs.secondaryHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD003',
+        nodeId: fs.id,
+        message: `ShaderFragmentStage '${fs.name}' has invalid secondaryHex '${fs.secondaryHex}'`
+      });
+      invalidNodeIds.add(fs.id);
+    }
+  });
+
+  effShaders.uiEffects.forEach((fx) => {
+    if (!Number.isFinite(fx.intensity) || fx.intensity < 0 || fx.intensity > 5) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD004',
+        nodeId: fx.id,
+        message: `UiShaderEffect '${fx.effectName || fx.name}' intensity (${fx.intensity}) must be in 0..5`
+      });
+      invalidNodeIds.add(fx.id);
+    }
+    if (fx.accentHex && !isValidHexColor(fx.accentHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD004',
+        nodeId: fx.id,
+        message: `UiShaderEffect '${fx.effectName || fx.name}' has invalid accentHex '${fx.accentHex}'`
+      });
+      invalidNodeIds.add(fx.id);
+    }
+  });
+
+  effShaders.surfaces.forEach((sf) => {
+    if (sf.widthPx < 64 || sf.widthPx > 4096 || sf.heightPx < 64 || sf.heightPx > 4096) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD004',
+        nodeId: sf.id,
+        message: `UiShaderSurface '${sf.title || sf.name}' dimensions (${sf.widthPx}×${sf.heightPx}) must be in 64..4096 px`
+      });
+      invalidNodeIds.add(sf.id);
+    }
+  });
+
+  effShaders.computeStudios.forEach((cs) => {
+    if (cs.widthPx < 64 || cs.widthPx > 4096 || cs.heightPx < 64 || cs.heightPx > 4096 || cs.particleCount < 16) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SHD004',
+        nodeId: cs.id,
+        message: `ShaderComputeStudio '${cs.title || cs.name}' requires 64..4096px dimensions and particleCount >= 16`
+      });
+      invalidNodeIds.add(cs.id);
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -3658,6 +3848,9 @@ export function verifyGraph(
     if (effDcs.mimicScreenNodes.length) extras.push(`${effDcs.mimicScreenNodes.length} DcsMimic`);
     if (effDcs.historians.length) extras.push(`${effDcs.historians.length} DcsHistorian`);
     if (effDcs.consoles.length + effDcs.trendViews.length) extras.push(`${effDcs.consoles.length + effDcs.trendViews.length} HmiConsole`);
+    if (effShaders.compiledPipelines.length) extras.push(`${effShaders.compiledPipelines.length} GpuPipeline`);
+    if (effShaders.uiEffects.length) extras.push(`${effShaders.uiEffects.length} UiShaderFx`);
+    if (effShaders.surfaces.length + effShaders.computeStudios.length) extras.push(`${effShaders.surfaces.length + effShaders.computeStudios.length} GpuSurface`);
     if (effCow.clonedBlocks.length) extras.push(`${effCow.clonedBlocks.length} ClonedBlock`);
     if (effAtoms.mathConsts.length + effAtoms.mathOps.length) extras.push(`${effAtoms.mathConsts.length + effAtoms.mathOps.length} MathAtom`);
     const crossAtoms =
