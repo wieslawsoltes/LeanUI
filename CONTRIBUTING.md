@@ -77,6 +77,7 @@ Every single node kind MUST be documented in its category sub-chapter under **`d
 - `docs/nodes/09-media-audio-video-dsp.md`
 - `docs/nodes/10-office-ribbon-controls.md`
 - `docs/nodes/11-reporting-forms-office-openxml.md`
+- `docs/nodes/12-dcs-scada-hmi-industrial.md`
 
 Each node entry MUST specify: **Tier (`⚛ Atomic` / `◈ Composite` / `▣ View`)**, **Input Ports**, **Output Ports**, **Key Properties**, **Sub-Program / `⇄ To Nodes` support**, **Verifier Rules**, and **5-Target CodeGen notes**.
 

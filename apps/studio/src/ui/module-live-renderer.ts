@@ -42,6 +42,7 @@ import { evaluateRibbonActionExpr, mountOfficeRibbonControl } from './ribbon-ren
 import { mountFormBuilderControl, mountOfficeDocumentControl, mountReportDocumentControl } from './office-report-form-renderer.js';
 import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer.js';
 import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
+import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-hmi-renderer.js';
 
 export interface ConnectedModuleLink {
   id: string;
@@ -1316,6 +1317,20 @@ export function renderLiveModuleUi(args: {
         onMutate: () => dispatchPort(node.id, 'onMutate'),
         onInitDb: () => dispatchPort(node.id, 'onInitDb')
       });
+      return box;
+    }
+
+    if (node.kind === 'hmi_dcs_console') {
+      const box = document.createElement('div');
+      box.className = 'gen-hmi_dcs_console-wrap';
+      mountHmiDcsConsoleControl(box, node, graph, env);
+      return box;
+    }
+
+    if (node.kind === 'hmi_trend_historian') {
+      const box = document.createElement('div');
+      box.className = 'gen-hmi_trend_historian-wrap';
+      mountHmiTrendHistorianControl(box, node, graph, env);
       return box;
     }
 

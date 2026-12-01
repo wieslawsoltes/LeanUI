@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpAtomicCow, emitCSharpCustomData, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpAtomicCow, emitCSharpCustomData, emitCSharpDcsScada, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -734,6 +734,12 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       case 'db_workbench': {
         return `${indent}Border(VStack(4, Caption(${csStringLiteral(`DbWorkbench · ${node.title || node.name}`)}).Foreground("#38bdf8"), Caption(${csStringLiteral(`Visual Schema CRUD · Virtual/Local DB · Multi-Dialect Init Builder`)})).Padding(12)).CornerRadius(10).Background("#0f172a").WithBorder("#334155", 1)`;
       }
+      case 'hmi_dcs_console': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`HmiDcsConsole · ${node.title || node.name}`)}).Foreground("#38bdf8"), Caption(${csStringLiteral(`ISA-101 Multi-Mimic · Open/Closed PID Loops · ISA-18.2 Alarms (${node.plantName})`)})).Padding(12)).CornerRadius(10).Background("#0f172a").WithBorder("#334155", 1)`;
+      }
+      case 'hmi_trend_historian': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`HmiTrendHistorian · ${node.title || node.name}`)}).Foreground("#34d399"), Caption(${csStringLiteral(`Swinging-Door Historian · Multi-Pen Real-Time Process Trends`)})).Padding(12)).CornerRadius(10).Background("#0f172a").WithBorder("#334155", 1)`;
+      }
       case 'ui_atom': {
         return `${indent}Border(Caption(${csStringLiteral(node.text || `UiAtom · ${node.atomKind}`)}).Foreground(${csStringLiteral(node.fgHex || '#f8fafc')})).Padding(${node.paddingPx ?? 10}).CornerRadius(${node.radiusPx ?? 8}).Background(${csStringLiteral(node.bgHex || '#0f172a')})`;
       }
@@ -968,7 +974,7 @@ ${renderedRoots},
         );
     }
 }
-${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}${emitCSharpAtomicCow(graph, nsName)}`;
+${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}${emitCSharpAtomicCow(graph, nsName)}${emitCSharpDcsScada(graph, nsName)}`;
 }
 
 function buildUnoCsproj(

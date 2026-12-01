@@ -499,7 +499,10 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'body', label: 'body : PhysicsBody', portType: 'PhysicsBody', color: '#f97316' },
           { id: 'field', label: 'field : SchemaField', portType: 'SchemaField', color: '#38bdf8' },
           { id: 'schema', label: 'schema : DataSchema', portType: 'DataSchema', color: '#14b8a6' },
-          { id: 'adapter', label: 'db : DataAdapter', portType: 'DataAdapter', color: '#f97316' }
+          { id: 'adapter', label: 'db : DataAdapter', portType: 'DataAdapter', color: '#f97316' },
+          { id: 'dcsTag', label: 'tag : DcsTag', portType: 'DcsTag', color: '#06b6d4' },
+          { id: 'dcsSignal', label: 'sig : DcsSignal', portType: 'DcsSignal', color: '#22c55e' },
+          { id: 'dcsLoop', label: 'loop : DcsLoop', portType: 'DcsLoop', color: '#f59e0b' }
         ]
       };
     case 'module_ref':
@@ -2147,6 +2150,137 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: [
           { id: 'out', label: `${node.atomKind} : Video`, portType: 'VideoStream', color: '#818cf8' }
+        ]
+      };
+    case 'dcs_tag_atom':
+      return {
+        inputs: [
+          { id: 'raw', label: 'in : DcsSignal', portType: 'DcsSignal', accepts: ['DcsSignal', 'MathSignal', 'Nat', 'Int'], color: '#22c55e' }
+        ],
+        outputs: [
+          { id: 'tag', label: `${node.tagId || 'TAG'} : DcsTag`, portType: 'DcsTag', color: '#06b6d4' },
+          { id: 'pv', label: `PV (${node.unit}) : DcsSignal`, portType: 'DcsSignal', color: '#22c55e' }
+        ]
+      };
+    case 'dcs_signal_atom':
+      return {
+        inputs: [
+          { id: 'in', label: 'in : DcsSignal', portType: 'DcsSignal', accepts: ['DcsSignal', 'DcsTag', 'MathSignal', 'Nat', 'Int'], color: '#22c55e' },
+          { id: 'in2', label: 'aux : DcsSignal', portType: 'DcsSignal', accepts: ['DcsSignal', 'DcsTag', 'MathSignal'], color: '#14b8a6' }
+        ],
+        outputs: [
+          { id: 'out', label: `${node.opKind} : DcsSignal`, portType: 'DcsSignal', color: '#22c55e' }
+        ]
+      };
+    case 'dcs_interlock_atom':
+      return {
+        inputs: [
+          { id: 'pv', label: 'pv : DcsSignal', portType: 'DcsSignal', accepts: ['DcsSignal', 'DcsTag', 'DcsAlarm', 'Bool'], color: '#ef4444' }
+        ],
+        outputs: [
+          { id: 'trip', label: `${node.silLevel} Trip : DcsAlarm`, portType: 'DcsAlarm', color: '#ef4444' },
+          { id: 'safeMv', label: 'safeMV : DcsSignal', portType: 'DcsSignal', color: '#f97316' }
+        ]
+      };
+    case 'dcs_alarm_atom':
+      return {
+        inputs: [
+          { id: 'pv', label: 'pv : DcsTag | Signal', portType: 'DcsSignal', accepts: ['DcsTag', 'DcsSignal', 'MathSignal'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'alarm', label: `${node.condition} [${node.priority}]`, portType: 'DcsAlarm', color: '#ef4444' }
+        ]
+      };
+    case 'dcs_mimic_atom':
+      return {
+        inputs: [
+          { id: 'tag', label: 'bind : DcsTag | Loop', portType: 'DcsTag', accepts: ['DcsTag', 'DcsSignal', 'DcsLoop', 'DcsAlarm'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'symbol', label: `${node.symbolKind} : Mimic`, portType: 'DcsMimic', color: '#38bdf8' }
+        ]
+      };
+    case 'dcs_pid_controller':
+      return {
+        inputs: [
+          { id: 'pv', label: 'PV : DcsSignal', portType: 'DcsSignal', accepts: ['DcsSignal', 'DcsTag', 'MathSignal'], color: '#22c55e' },
+          { id: 'spExt', label: 'SP_CAS : DcsSignal', portType: 'DcsSignal', accepts: ['DcsSignal', 'DcsTag', 'MathSignal'], color: '#38bdf8' },
+          { id: 'ff', label: 'FF : DcsSignal', portType: 'DcsSignal', accepts: ['DcsSignal', 'MathSignal'], color: '#a855f7' },
+          { id: 'trip', label: 'SIS : DcsAlarm', portType: 'DcsAlarm', accepts: ['DcsAlarm'], color: '#ef4444' }
+        ],
+        outputs: [
+          { id: 'mv', label: `MV [${node.mode}] : Signal`, portType: 'DcsSignal', color: '#f59e0b' },
+          { id: 'loop', label: `${node.controllerTag} : DcsLoop`, portType: 'DcsLoop', color: '#0ea5e9' }
+        ]
+      };
+    case 'dcs_process_plant':
+      return {
+        inputs: [
+          { id: 'mv', label: 'MV : DcsSignal', portType: 'DcsSignal', accepts: ['DcsSignal', 'MathSignal'], color: '#f59e0b' },
+          { id: 'dist', label: 'Load : DcsSignal', portType: 'DcsSignal', accepts: ['DcsSignal', 'MathSignal'], color: '#ec4899' }
+        ],
+        outputs: [
+          { id: 'pv', label: `PV (${node.unit}) : Signal`, portType: 'DcsSignal', color: '#22c55e' },
+          { id: 'tag', label: `${node.plantTag} : DcsTag`, portType: 'DcsTag', color: '#06b6d4' }
+        ]
+      };
+    case 'dcs_control_loop':
+      return {
+        inputs: [
+          { id: 'tags', label: 'tags : DcsTag', portType: 'DcsTag', accepts: ['DcsTag', 'DcsSignal'], color: '#06b6d4' },
+          { id: 'alarms', label: 'SIS/Alm : DcsAlarm', portType: 'DcsAlarm', accepts: ['DcsAlarm'], color: '#ef4444' },
+          { id: 'cascade', label: 'master : DcsLoop', portType: 'DcsLoop', accepts: ['DcsLoop', 'DcsSignal'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'loop', label: `${node.loopTag} : DcsLoop`, portType: 'DcsLoop', color: '#f59e0b' },
+          { id: 'pv', label: 'PV : DcsSignal', portType: 'DcsSignal', color: '#22c55e' },
+          { id: 'mv', label: 'MV : DcsSignal', portType: 'DcsSignal', color: '#fb923c' }
+        ]
+      };
+    case 'dcs_historian':
+      return {
+        inputs: [
+          { id: 'loops', label: 'loops : DcsLoop', portType: 'DcsLoop', accepts: ['DcsLoop', 'DcsTag', 'DcsSignal'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'history', label: 'trends : List', portType: 'List', color: '#0ea5e9' },
+          { id: 'tag', label: 'hist : DcsTag', portType: 'DcsTag', color: '#06b6d4' }
+        ]
+      };
+    case 'dcs_mimic_screen':
+      return {
+        inputs: [
+          { id: 'symbols', label: 'P&ID : DcsMimic', portType: 'DcsMimic', accepts: ['DcsMimic', 'DrawCmd'], color: '#38bdf8' },
+          { id: 'loops', label: 'loops : DcsLoop', portType: 'DcsLoop', accepts: ['DcsLoop', 'DcsTag', 'DcsAlarm'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'mimic', label: `${node.level} : DcsMimic`, portType: 'DcsMimic', color: '#06b6d4' }
+        ]
+      };
+    case 'hmi_dcs_console':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'mimics', label: 'mimics : DcsMimic', portType: 'DcsMimic', accepts: ['DcsMimic'], color: '#38bdf8' },
+          { id: 'loops', label: 'loops : DcsLoop', portType: 'DcsLoop', accepts: ['DcsLoop', 'DcsTag'], color: '#f59e0b' },
+          { id: 'alarms', label: 'alarms : DcsAlarm', portType: 'DcsAlarm', accepts: ['DcsAlarm'], color: '#ef4444' },
+          { id: 'historian', label: 'hist : List', portType: 'List', accepts: ['List', 'DcsTag'], color: '#0ea5e9' },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onTrip', label: 'onTrip', portType: 'Event', color: '#ef4444' },
+          { id: 'onAck', label: 'onAck', portType: 'Event', color: '#10b981' }
+        ]
+      };
+    case 'hmi_trend_historian':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'historian', label: 'hist : List | Loop', portType: 'List', accepts: ['List', 'DcsLoop', 'DcsTag', 'DcsSignal'], color: '#0ea5e9' },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' }
         ]
       };
   }

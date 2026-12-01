@@ -260,7 +260,19 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   chart_series_atom: '#f97316',
   lean_axiom_atom: '#6366f1',
   audio_sample_atom: '#10b981',
-  video_frame_atom: '#818cf8'
+  video_frame_atom: '#818cf8',
+  dcs_tag_atom: '#0ea5e9',
+  dcs_signal_atom: '#38bdf8',
+  dcs_interlock_atom: '#ef4444',
+  dcs_alarm_atom: '#f59e0b',
+  dcs_mimic_atom: '#14b8a6',
+  dcs_pid_controller: '#10b981',
+  dcs_process_plant: '#6366f1',
+  dcs_control_loop: '#0284c7',
+  dcs_historian: '#8b5cf6',
+  dcs_mimic_screen: '#0d9488',
+  hmi_dcs_console: '#06b6d4',
+  hmi_trend_historian: '#34d399'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -3612,6 +3624,149 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <div class="field-group"><label class="field-label" for="insp_vf_bl">Blend Mode</label><select class="select-ctrl mono" id="insp_vf_bl">${(['normal', 'multiply', 'screen', 'overlay'] as const).map((k) => `<option value="${k}"${(node.blendMode || 'normal') === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
       </div>
     `;
+  } else if (node.kind === 'dcs_tag_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dt_id">Tag ID</label><input class="input-ctrl mono" id="insp_dt_id" value="${escapeHtml(node.tagId)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dt_io">I/O Kind</label><select class="select-ctrl mono" id="insp_dt_io">${(['AI', 'AO', 'DI', 'DO', 'CALC', 'TOTALIZER'] as const).map((k) => `<option value="${k}"${node.ioKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dt_min">Eng Min</label><input class="input-ctrl mono" id="insp_dt_min" type="number" step="any" value="${node.engMin}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dt_max">Eng Max</label><input class="input-ctrl mono" id="insp_dt_max" type="number" step="any" value="${node.engMax}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dt_unit">Unit</label><input class="input-ctrl mono" id="insp_dt_unit" value="${escapeHtml(node.unit)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dt_init">Init Value</label><input class="input-ctrl mono" id="insp_dt_init" type="number" step="any" value="${node.initValue}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dt_tau">Filter τ (s)</label><input class="input-ctrl mono" id="insp_dt_tau" type="number" step="0.1" value="${node.filterTauSec}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'dcs_signal_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ds_op">DSP Op</label><select class="select-ctrl mono" id="insp_ds_op">${(['lead_lag', 'first_order_lag', 'integrator', 'derivative', 'dead_time', 'rate_limiter', 'clamp_limit', 'scale_linear', 'high_select', 'low_select', 'median_3', 'sqrt_flow', 'ramp_gen', 'step_gen', 'sine_disturb', 'pulse_pwm'] as const).map((k) => `<option value="${k}"${node.opKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_ds_gain">Gain</label><input class="input-ctrl mono" id="insp_ds_gain" type="number" step="0.1" value="${node.gain}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ds_tau">Tau (s)</label><input class="input-ctrl mono" id="insp_ds_tau" type="number" step="0.1" value="${node.tauSec}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ds_bias">Bias</label><input class="input-ctrl mono" id="insp_ds_bias" type="number" step="0.1" value="${node.bias ?? 0}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'dcs_interlock_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_di_id">Interlock ID</label><input class="input-ctrl mono" id="insp_di_id" value="${escapeHtml(node.interlockId)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_di_sil">SIL Level</label><select class="select-ctrl mono" id="insp_di_sil">${(['SIL1', 'SIL2', 'SIL3', 'BPCS'] as const).map((k) => `<option value="${k}"${node.silLevel === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_di_logic">Logic Kind</label><select class="select-ctrl mono" id="insp_di_logic">${(['interlock_and', 'interlock_or', 'voting_2oo3', 'trip_latch', 'ton_delay', 'tof_delay', 'first_out', 'bypass_gate'] as const).map((k) => `<option value="${k}"${node.logicKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_di_safe">Safe Output</label><input class="input-ctrl mono" id="insp_di_safe" type="number" step="any" value="${node.safeOutput}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_di_expr">Trip Expression</label><input class="input-ctrl mono" id="insp_di_expr" value="${escapeHtml(node.expr)}" /></div>
+    `;
+  } else if (node.kind === 'dcs_alarm_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_da_id">Alarm ID</label><input class="input-ctrl mono" id="insp_da_id" value="${escapeHtml(node.alarmId)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_da_tag">Tag Ref</label><input class="input-ctrl mono" id="insp_da_tag" value="${escapeHtml(node.tagRef)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_da_cond">Condition</label><select class="select-ctrl mono" id="insp_da_cond">${(['HIHI', 'HI', 'LO', 'LOLO', 'DEV_HI', 'DEV_LO', 'ROC', 'BAD_QUALITY'] as const).map((k) => `<option value="${k}"${node.condition === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_da_pri">Priority</label><select class="select-ctrl mono" id="insp_da_pri">${(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'DIAG'] as const).map((k) => `<option value="${k}"${node.priority === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_da_lim">Limit</label><input class="input-ctrl mono" id="insp_da_lim" type="number" step="any" value="${node.limitValue}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_da_db">Deadband</label><input class="input-ctrl mono" id="insp_da_db" type="number" step="0.1" value="${node.deadband}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_da_msg">Message</label><input class="input-ctrl" id="insp_da_msg" value="${escapeHtml(node.message)}" /></div>
+    `;
+  } else if (node.kind === 'dcs_mimic_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dm_sym">Symbol Kind</label><select class="select-ctrl mono" id="insp_dm_sym">${(['vessel_tank', 'reactor_cstr', 'heat_exchanger', 'centrifugal_pump', 'control_valve', 'compressor', 'boiler_drum', 'distillation_col', 'pipe_segment', 'instrument_bubble', 'motor_drive', 'level_gauge'] as const).map((k) => `<option value="${k}"${node.symbolKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_dm_tag">Tag Ref</label><input class="input-ctrl mono" id="insp_dm_tag" value="${escapeHtml(node.tagRef)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dm_lbl">Label</label><input class="input-ctrl" id="insp_dm_lbl" value="${escapeHtml(node.label)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dm_px">X</label><input class="input-ctrl mono" id="insp_dm_px" type="number" value="${node.px}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dm_py">Y</label><input class="input-ctrl mono" id="insp_dm_py" type="number" value="${node.py}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'dcs_pid_controller') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dp_tag">Controller Tag</label><input class="input-ctrl mono" id="insp_dp_tag" value="${escapeHtml(node.controllerTag)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dp_mode">Mode</label><select class="select-ctrl mono" id="insp_dp_mode">${(['MAN', 'AUTO', 'CAS', 'TRACK', 'TRIP'] as const).map((k) => `<option value="${k}"${node.mode === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dp_kp">Kp</label><input class="input-ctrl mono" id="insp_dp_kp" type="number" step="0.1" value="${node.kp}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dp_ti">Ti (s)</label><input class="input-ctrl mono" id="insp_dp_ti" type="number" step="0.5" value="${node.tiSec}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dp_td">Td (s)</label><input class="input-ctrl mono" id="insp_dp_td" type="number" step="0.1" value="${node.tdSec}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dp_sp">Setpoint (SP)</label><input class="input-ctrl mono" id="insp_dp_sp" type="number" step="0.5" value="${node.sp}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dp_mv">Manual MV (%)</label><input class="input-ctrl mono" id="insp_dp_mv" type="number" step="0.5" value="${node.mvManual}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'dcs_process_plant') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dpl_tag">Plant Tag</label><input class="input-ctrl mono" id="insp_dpl_tag" value="${escapeHtml(node.plantTag)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dpl_mod">Model</label><select class="select-ctrl mono" id="insp_dpl_mod">${(['fopdt', 'integrating_tank', 'cstr_reactor', 'heat_exchanger', 'boiler_drum', 'pipeline_flow'] as const).map((k) => `<option value="${k}"${node.modelKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dpl_k">Gain (K)</label><input class="input-ctrl mono" id="insp_dpl_k" type="number" step="0.1" value="${node.processGain}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dpl_tau">Tau (s)</label><input class="input-ctrl mono" id="insp_dpl_tau" type="number" step="0.5" value="${node.tauSec}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dpl_dt">Dead Time (s)</label><input class="input-ctrl mono" id="insp_dpl_dt" type="number" step="0.2" value="${node.deadTimeSec}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'dcs_control_loop') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dl_tag">Loop Tag</label><input class="input-ctrl mono" id="insp_dl_tag" value="${escapeHtml(node.loopTag)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dl_top">Topology</label><select class="select-ctrl mono" id="insp_dl_top">${(['closed_auto', 'closed_cascade', 'open_manual', 'open_feedforward', 'interlock_override'] as const).map((k) => `<option value="${k}"${node.topology === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dl_title">Title</label><input class="input-ctrl" id="insp_dl_title" value="${escapeHtml(node.title)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dl_scan">Scan (ms)</label><input class="input-ctrl mono" id="insp_dl_scan" type="number" value="${node.scanRateMs}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'dcs_historian') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dh_name">Historian</label><input class="input-ctrl" id="insp_dh_name" value="${escapeHtml(node.historianName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dh_dev">SDT Dev (±)</label><input class="input-ctrl mono" id="insp_dh_dev" type="number" step="0.05" value="${node.compressionDev}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dh_ret">Retention Pts</label><input class="input-ctrl mono" id="insp_dh_ret" type="number" value="${node.retentionPoints}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dh_rate">Sample (ms)</label><input class="input-ctrl mono" id="insp_dh_rate" type="number" value="${node.sampleRateMs}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'dcs_mimic_screen') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dms_id">Mimic ID</label><input class="input-ctrl mono" id="insp_dms_id" value="${escapeHtml(node.mimicId)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dms_lvl">ISA-101 Level</label><select class="select-ctrl mono" id="insp_dms_lvl">${(['L1_Overview', 'L2_Area', 'L3_Unit', 'L4_Diagnostic'] as const).map((k) => `<option value="${k}"${node.level === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dms_title">Screen Title</label><input class="input-ctrl" id="insp_dms_title" value="${escapeHtml(node.title)}" /></div>
+    `;
+  } else if (node.kind === 'hmi_dcs_console') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_hdc_title">Console Title</label><input class="input-ctrl" id="insp_hdc_title" value="${escapeHtml(node.title)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_hdc_plant">Plant Name</label><input class="input-ctrl" id="insp_hdc_plant" value="${escapeHtml(node.plantName)}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_hdc_mode">Default Op Mode</label><select class="select-ctrl mono" id="insp_hdc_mode">${(['NORMAL_AUTO', 'OPEN_LOOP_MAN', 'CASCADE_OPT', 'MAINTENANCE_SIM', 'EMERGENCY_TRIP'] as const).map((k) => `<option value="${k}"${node.defaultOpMode === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_hdc_theme">HMI Theme</label><select class="select-ctrl mono" id="insp_hdc_theme">${(['isa101_gray', 'dark_control', 'high_contrast'] as const).map((k) => `<option value="${k}"${node.hmiTheme === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+    `;
+  } else if (node.kind === 'hmi_trend_historian') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_hth_title">Trend Title</label><input class="input-ctrl" id="insp_hth_title" value="${escapeHtml(node.title)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_hth_win">Window (s)</label><input class="input-ctrl mono" id="insp_hth_win" type="number" value="${node.timeWindowSec}" /></div>
+      </div>
+    `;
   }
 
   // Universal Copy-on-Write Atomic Block Composition Card for EVERY Complex Block!
@@ -5824,6 +5979,75 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_vf_idx', (v) => { node.frameIndex = Number(v) || 0; });
     wireSimple('insp_vf_op', (v) => { node.opacityExpr = v; });
     wireSimple('insp_vf_bl', (v) => { node.blendMode = v as typeof node.blendMode; }, 'change');
+  } else if (node.kind === 'dcs_tag_atom') {
+    wireSimple('insp_dt_id', (v) => { node.tagId = v.trim(); });
+    wireSimple('insp_dt_io', (v) => { node.ioKind = v as typeof node.ioKind; }, 'change');
+    wireSimple('insp_dt_min', (v) => { node.engMin = Number(v); });
+    wireSimple('insp_dt_max', (v) => { node.engMax = Number(v); });
+    wireSimple('insp_dt_unit', (v) => { node.unit = v.trim(); });
+    wireSimple('insp_dt_init', (v) => { node.initValue = Number(v); });
+    wireSimple('insp_dt_tau', (v) => { node.filterTauSec = Number(v); });
+  } else if (node.kind === 'dcs_signal_atom') {
+    wireSimple('insp_ds_op', (v) => { node.opKind = v as typeof node.opKind; }, 'change');
+    wireSimple('insp_ds_gain', (v) => { node.gain = Number(v); });
+    wireSimple('insp_ds_tau', (v) => { node.tauSec = Number(v); });
+    wireSimple('insp_ds_bias', (v) => { node.bias = Number(v); });
+  } else if (node.kind === 'dcs_interlock_atom') {
+    wireSimple('insp_di_id', (v) => { node.interlockId = v.trim(); });
+    wireSimple('insp_di_sil', (v) => { node.silLevel = v as typeof node.silLevel; }, 'change');
+    wireSimple('insp_di_logic', (v) => { node.logicKind = v as typeof node.logicKind; }, 'change');
+    wireSimple('insp_di_safe', (v) => { node.safeOutput = Number(v); });
+    wireSimple('insp_di_expr', (v) => { node.expr = v; });
+  } else if (node.kind === 'dcs_alarm_atom') {
+    wireSimple('insp_da_id', (v) => { node.alarmId = v.trim(); });
+    wireSimple('insp_da_tag', (v) => { node.tagRef = v.trim(); });
+    wireSimple('insp_da_cond', (v) => { node.condition = v as typeof node.condition; }, 'change');
+    wireSimple('insp_da_pri', (v) => { node.priority = v as typeof node.priority; }, 'change');
+    wireSimple('insp_da_lim', (v) => { node.limitValue = Number(v); });
+    wireSimple('insp_da_db', (v) => { node.deadband = Number(v); });
+    wireSimple('insp_da_msg', (v) => { node.message = v; });
+  } else if (node.kind === 'dcs_mimic_atom') {
+    wireSimple('insp_dm_sym', (v) => { node.symbolKind = v as typeof node.symbolKind; }, 'change');
+    wireSimple('insp_dm_tag', (v) => { node.tagRef = v.trim(); });
+    wireSimple('insp_dm_lbl', (v) => { node.label = v; });
+    wireSimple('insp_dm_px', (v) => { node.px = Number(v); });
+    wireSimple('insp_dm_py', (v) => { node.py = Number(v); });
+  } else if (node.kind === 'dcs_pid_controller') {
+    wireSimple('insp_dp_tag', (v) => { node.controllerTag = v.trim(); });
+    wireSimple('insp_dp_mode', (v) => { node.mode = v as typeof node.mode; }, 'change');
+    wireSimple('insp_dp_kp', (v) => { node.kp = Number(v); });
+    wireSimple('insp_dp_ti', (v) => { node.tiSec = Number(v); });
+    wireSimple('insp_dp_td', (v) => { node.tdSec = Number(v); });
+    wireSimple('insp_dp_sp', (v) => { node.sp = Number(v); });
+    wireSimple('insp_dp_mv', (v) => { node.mvManual = Number(v); });
+  } else if (node.kind === 'dcs_process_plant') {
+    wireSimple('insp_dpl_tag', (v) => { node.plantTag = v.trim(); });
+    wireSimple('insp_dpl_mod', (v) => { node.modelKind = v as typeof node.modelKind; }, 'change');
+    wireSimple('insp_dpl_k', (v) => { node.processGain = Number(v); });
+    wireSimple('insp_dpl_tau', (v) => { node.tauSec = Number(v); });
+    wireSimple('insp_dpl_dt', (v) => { node.deadTimeSec = Number(v); });
+  } else if (node.kind === 'dcs_control_loop') {
+    wireSimple('insp_dl_tag', (v) => { node.loopTag = v.trim(); });
+    wireSimple('insp_dl_top', (v) => { node.topology = v as typeof node.topology; }, 'change');
+    wireSimple('insp_dl_title', (v) => { node.title = v; });
+    wireSimple('insp_dl_scan', (v) => { node.scanRateMs = Number(v); });
+  } else if (node.kind === 'dcs_historian') {
+    wireSimple('insp_dh_name', (v) => { node.historianName = v; });
+    wireSimple('insp_dh_dev', (v) => { node.compressionDev = Number(v); });
+    wireSimple('insp_dh_ret', (v) => { node.retentionPoints = Number(v); });
+    wireSimple('insp_dh_rate', (v) => { node.sampleRateMs = Number(v); });
+  } else if (node.kind === 'dcs_mimic_screen') {
+    wireSimple('insp_dms_id', (v) => { node.mimicId = v.trim(); });
+    wireSimple('insp_dms_lvl', (v) => { node.level = v as typeof node.level; }, 'change');
+    wireSimple('insp_dms_title', (v) => { node.title = v; });
+  } else if (node.kind === 'hmi_dcs_console') {
+    wireSimple('insp_hdc_title', (v) => { node.title = v; });
+    wireSimple('insp_hdc_plant', (v) => { node.plantName = v; });
+    wireSimple('insp_hdc_mode', (v) => { node.defaultOpMode = v as typeof node.defaultOpMode; }, 'change');
+    wireSimple('insp_hdc_theme', (v) => { node.hmiTheme = v as typeof node.hmiTheme; }, 'change');
+  } else if (node.kind === 'hmi_trend_historian') {
+    wireSimple('insp_hth_title', (v) => { node.title = v; });
+    wireSimple('insp_hth_win', (v) => { node.timeWindowSec = Number(v); });
   }
 
   // Universal Copy-on-Write Inspector Button Handlers

@@ -1087,6 +1087,48 @@ export const CONTEXTUAL_SUB_PALETTES: Record<string, SubPaletteSpec> = {
     subtitle: 'Build 3D scenes from atomic mesh vertices, shader ops & UI events',
     accentHex: '#0ea5e9',
     recommendedKinds: ['mesh_vertex_3d', 'shader_op_3d', 'math_const', 'math_op', 'ui_atom', 'ui_event_atom']
+  },
+  dcs_pid_controller: {
+    title: '⚛ DCS PID Controller Atomic Sub-Palette',
+    subtitle: 'Compose P/I/D gains, anti-windup clamps, lead-lag & feedforward signal atoms',
+    accentHex: '#f59e0b',
+    recommendedKinds: ['dcs_signal_atom', 'dcs_tag_atom', 'math_const', 'math_op', 'dcs_interlock_atom']
+  },
+  dcs_process_plant: {
+    title: '⚛ Process Plant Dynamics Atomic Sub-Palette',
+    subtitle: 'Build FOPDT, dead-time, integrator, CSTR & load disturbance plant models',
+    accentHex: '#22c55e',
+    recommendedKinds: ['dcs_signal_atom', 'dcs_tag_atom', 'math_const', 'math_op']
+  },
+  dcs_control_loop: {
+    title: '⚛ DCS Open/Closed Control Loop Sub-Palette',
+    subtitle: 'Assemble I/O tags, signal filters, PID controller, plant model, ISA-18.2 alarms & SIS interlocks',
+    accentHex: '#0ea5e9',
+    recommendedKinds: ['dcs_tag_atom', 'dcs_signal_atom', 'dcs_pid_controller', 'dcs_process_plant', 'dcs_alarm_atom', 'dcs_interlock_atom', 'subprogram']
+  },
+  dcs_historian: {
+    title: '⚛ Swinging-Door Historian Sub-Palette',
+    subtitle: 'Configure archived I/O tags, deadband filters & query operators',
+    accentHex: '#06b6d4',
+    recommendedKinds: ['dcs_tag_atom', 'query_op_atom', 'schema_field']
+  },
+  dcs_mimic_screen: {
+    title: '⚛ ISA-101 P&ID Mimic Screen Sub-Palette',
+    subtitle: 'Place vessels, reactors, pumps, control valves, heat exchangers, pipes & instrument bubbles',
+    accentHex: '#38bdf8',
+    recommendedKinds: ['dcs_mimic_atom', 'draw_cmd_2d', 'dcs_tag_atom', 'dcs_alarm_atom']
+  },
+  hmi_dcs_console: {
+    title: '⚛ DCS Operator HMI Console Sub-Palette',
+    subtitle: 'Wire multi-mimic screens, open/closed control loops, historian & ISA-18.2 alarm banners',
+    accentHex: '#0ea5e9',
+    recommendedKinds: ['dcs_mimic_screen', 'dcs_control_loop', 'dcs_historian', 'dcs_alarm_atom', 'dcs_interlock_atom', 'dcs_mimic_atom']
+  },
+  hmi_trend_historian: {
+    title: '⚛ Process Trend & Historian Sub-Palette',
+    subtitle: 'Add trend pens, tracked DCS tags, Swinging-Door historian & chart marks',
+    accentHex: '#0284c7',
+    recommendedKinds: ['dcs_historian', 'dcs_tag_atom', 'chart_series_atom', 'dcs_control_loop']
   }
 };
 

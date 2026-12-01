@@ -29,6 +29,7 @@ import {
   collectEffectivePhysicsAndAtoms,
   collectEffectiveRichDocNodes,
   compileEffectiveCustomDataGraph,
+  compileEffectiveDcsGraph,
   defaultAtomicBlockRegistry,
   isValidHexColor,
   resolveDiContainerGraph,
@@ -3380,6 +3381,224 @@ export function verifyGraph(
     }
   });
 
+  // 6p. Industrial DCS / SCADA / HMI Signal Processing, Open/Closed Loops, SIS Interlocks, ISA-18.2 Alarms & ISA-101 Mimics Verification
+  const effDcs = compileEffectiveDcsGraph(graph);
+  effDcs.tags.forEach((tag) => {
+    if (!String(tag.tagId || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS001',
+        nodeId: tag.id,
+        message: `DcsTagAtom '${tag.name}' requires a non-empty tagId`
+      });
+      invalidNodeIds.add(tag.id);
+    }
+    if (!Number.isFinite(tag.engMin) || !Number.isFinite(tag.engMax) || tag.engMin >= tag.engMax) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS001',
+        nodeId: tag.id,
+        message: `DcsTagAtom '${tag.tagId || tag.name}' requires engMin (${tag.engMin}) < engMax (${tag.engMax})`
+      });
+      invalidNodeIds.add(tag.id);
+    }
+    if (tag.filterTauSec < 0 || tag.deadband < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS001',
+        nodeId: tag.id,
+        message: `DcsTagAtom '${tag.tagId || tag.name}' filterTauSec and deadband must be >= 0`
+      });
+      invalidNodeIds.add(tag.id);
+    }
+  });
+  effDcs.pids.forEach((pid) => {
+    if (pid.tiSec < 0 || pid.tdSec < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS002',
+        nodeId: pid.id,
+        message: `DcsPidController '${pid.controllerTag || pid.name}' tiSec (${pid.tiSec}) and tdSec (${pid.tdSec}) must be >= 0`
+      });
+      invalidNodeIds.add(pid.id);
+    }
+    if (!Number.isFinite(pid.mvMin) || !Number.isFinite(pid.mvMax) || pid.mvMin >= pid.mvMax) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS002',
+        nodeId: pid.id,
+        message: `DcsPidController '${pid.controllerTag || pid.name}' requires mvMin (${pid.mvMin}) < mvMax (${pid.mvMax})`
+      });
+      invalidNodeIds.add(pid.id);
+    }
+  });
+  effDcs.plants.forEach((pl) => {
+    if (!Number.isFinite(pl.tauSec) || pl.tauSec <= 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS002',
+        nodeId: pl.id,
+        message: `DcsProcessPlant '${pl.plantTag || pl.name}' tauSec (${pl.tauSec}) must be > 0`
+      });
+      invalidNodeIds.add(pl.id);
+    }
+    if (pl.deadTimeSec < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS002',
+        nodeId: pl.id,
+        message: `DcsProcessPlant '${pl.plantTag || pl.name}' deadTimeSec (${pl.deadTimeSec}) must be >= 0`
+      });
+      invalidNodeIds.add(pl.id);
+    }
+    if (!Number.isFinite(pl.pvMin) || !Number.isFinite(pl.pvMax) || pl.pvMin >= pl.pvMax) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS002',
+        nodeId: pl.id,
+        message: `DcsProcessPlant '${pl.plantTag || pl.name}' requires pvMin (${pl.pvMin}) < pvMax (${pl.pvMax})`
+      });
+      invalidNodeIds.add(pl.id);
+    }
+  });
+  effDcs.loopNodes.forEach((lp) => {
+    if (!String(lp.loopTag || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS001',
+        nodeId: lp.id,
+        message: `DcsControlLoop '${lp.name}' requires a non-empty loopTag`
+      });
+      invalidNodeIds.add(lp.id);
+    }
+    if (!Number.isFinite(lp.scanRateMs) || lp.scanRateMs <= 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS001',
+        nodeId: lp.id,
+        message: `DcsControlLoop '${lp.loopTag || lp.name}' scanRateMs (${lp.scanRateMs}) must be > 0`
+      });
+      invalidNodeIds.add(lp.id);
+    }
+  });
+  effDcs.historians.forEach((hs) => {
+    if (!Number.isFinite(hs.sampleRateMs) || hs.sampleRateMs <= 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS001',
+        nodeId: hs.id,
+        message: `DcsHistorian '${hs.historianName || hs.name}' sampleRateMs (${hs.sampleRateMs}) must be > 0`
+      });
+      invalidNodeIds.add(hs.id);
+    }
+    if (!Number.isFinite(hs.retentionPoints) || hs.retentionPoints < 16) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS001',
+        nodeId: hs.id,
+        message: `DcsHistorian '${hs.historianName || hs.name}' retentionPoints (${hs.retentionPoints}) must be >= 16`
+      });
+      invalidNodeIds.add(hs.id);
+    }
+    if (hs.compressionDev < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS001',
+        nodeId: hs.id,
+        message: `DcsHistorian '${hs.historianName || hs.name}' compressionDev (${hs.compressionDev}) must be >= 0`
+      });
+      invalidNodeIds.add(hs.id);
+    }
+  });
+  effDcs.alarms.forEach((al) => {
+    if (!String(al.alarmId || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS003',
+        nodeId: al.id,
+        message: `DcsAlarmAtom '${al.name}' requires a non-empty alarmId`
+      });
+      invalidNodeIds.add(al.id);
+    }
+    if (al.deadband < 0 || al.onDelaySec < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS003',
+        nodeId: al.id,
+        message: `DcsAlarmAtom '${al.alarmId || al.name}' deadband and onDelaySec must be >= 0`
+      });
+      invalidNodeIds.add(al.id);
+    }
+  });
+  effDcs.interlocks.forEach((il) => {
+    if (il.delaySec < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS003',
+        nodeId: il.id,
+        message: `DcsInterlockAtom '${il.interlockId || il.name}' delaySec (${il.delaySec}) must be >= 0`
+      });
+      invalidNodeIds.add(il.id);
+    }
+    if (il.expr?.trim()) {
+      try {
+        ExprEngine.parse(il.expr);
+      } catch (err) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DCS003',
+          nodeId: il.id,
+          message: `DcsInterlockAtom '${il.interlockId || il.name}' has invalid trip expr '${il.expr}': ${err instanceof Error ? err.message : String(err)}`
+        });
+        invalidNodeIds.add(il.id);
+      }
+    }
+  });
+  effDcs.mimicScreenNodes.forEach((ms) => {
+    if (!String(ms.mimicId || '').trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS004',
+        nodeId: ms.id,
+        message: `DcsMimicScreen '${ms.name}' requires a non-empty mimicId`
+      });
+      invalidNodeIds.add(ms.id);
+    }
+  });
+  effDcs.mimicAtoms.forEach((ma) => {
+    if (ma.accentHex && !isValidHexColor(ma.accentHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS004',
+        nodeId: ma.id,
+        message: `DcsMimicAtom '${ma.label || ma.name}' has invalid accentHex '${ma.accentHex}'`
+      });
+      invalidNodeIds.add(ma.id);
+    }
+  });
+  effDcs.consoles.forEach((c) => {
+    if (c.accentHex && !isValidHexColor(c.accentHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS004',
+        nodeId: c.id,
+        message: `HmiDcsConsole '${c.title || c.name}' has invalid accentHex '${c.accentHex}'`
+      });
+      invalidNodeIds.add(c.id);
+    }
+  });
+  effDcs.trendViews.forEach((tv) => {
+    if (tv.accentHex && !isValidHexColor(tv.accentHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DCS004',
+        nodeId: tv.id,
+        message: `HmiTrendHistorian '${tv.title || tv.name}' has invalid accentHex '${tv.accentHex}'`
+      });
+      invalidNodeIds.add(tv.id);
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -3435,6 +3654,10 @@ export function verifyGraph(
     if (effCustomData.schemas.length) extras.push(`${effCustomData.schemas.length} DataSchema`);
     if (effCustomData.dataSources.length) extras.push(`${effCustomData.dataSources.length} CustomDB`);
     if (effCustomData.workbenches.length) extras.push(`${effCustomData.workbenches.length} DbWorkbench`);
+    if (effDcs.loops.length) extras.push(`${effDcs.loops.length} DcsLoop`);
+    if (effDcs.mimicScreenNodes.length) extras.push(`${effDcs.mimicScreenNodes.length} DcsMimic`);
+    if (effDcs.historians.length) extras.push(`${effDcs.historians.length} DcsHistorian`);
+    if (effDcs.consoles.length + effDcs.trendViews.length) extras.push(`${effDcs.consoles.length + effDcs.trendViews.length} HmiConsole`);
     if (effCow.clonedBlocks.length) extras.push(`${effCow.clonedBlocks.length} ClonedBlock`);
     if (effAtoms.mathConsts.length + effAtoms.mathOps.length) extras.push(`${effAtoms.mathConsts.length + effAtoms.mathOps.length} MathAtom`);
     const crossAtoms =

@@ -40,6 +40,8 @@ import { ATOMIC_PRIMITIVES_SHOWCASE_PRESET } from './atomic-primitives-showcase.
 import { CUSTOM_RELATIONAL_DB_STUDIO_PRESET } from './custom-relational-db-studio.js';
 import { CUSTOM_DOCUMENT_NOSQL_STUDIO_PRESET } from './custom-document-nosql-studio.js';
 import { ATOMIC_BLOCK_FACTORY_STUDIO_PRESET } from './atomic-block-factory-studio.js';
+import { DCS_PROCESS_PLANT_STUDIO_PRESET } from './dcs-process-plant-studio.js';
+import { SCADA_POWER_WATER_TELEMETRY_PRESET } from './scada-power-water-telemetry.js';
 
 export {
   COUNTER_PRESET,
@@ -81,7 +83,9 @@ export {
   ATOMIC_PRIMITIVES_SHOWCASE_PRESET,
   CUSTOM_RELATIONAL_DB_STUDIO_PRESET,
   CUSTOM_DOCUMENT_NOSQL_STUDIO_PRESET,
-  ATOMIC_BLOCK_FACTORY_STUDIO_PRESET
+  ATOMIC_BLOCK_FACTORY_STUDIO_PRESET,
+  DCS_PROCESS_PLANT_STUDIO_PRESET,
+  SCADA_POWER_WATER_TELEMETRY_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -124,7 +128,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   atomic_primitives_showcase: ATOMIC_PRIMITIVES_SHOWCASE_PRESET,
   custom_relational_db_studio: CUSTOM_RELATIONAL_DB_STUDIO_PRESET,
   custom_document_nosql_studio: CUSTOM_DOCUMENT_NOSQL_STUDIO_PRESET,
-  atomic_block_factory_studio: ATOMIC_BLOCK_FACTORY_STUDIO_PRESET
+  atomic_block_factory_studio: ATOMIC_BLOCK_FACTORY_STUDIO_PRESET,
+  dcs_process_plant_studio: DCS_PROCESS_PLANT_STUDIO_PRESET,
+  scada_power_water_telemetry: SCADA_POWER_WATER_TELEMETRY_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -167,7 +173,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   ATOMIC_PRIMITIVES_SHOWCASE_PRESET,
   CUSTOM_RELATIONAL_DB_STUDIO_PRESET,
   CUSTOM_DOCUMENT_NOSQL_STUDIO_PRESET,
-  ATOMIC_BLOCK_FACTORY_STUDIO_PRESET
+  ATOMIC_BLOCK_FACTORY_STUDIO_PRESET,
+  DCS_PROCESS_PLANT_STUDIO_PRESET,
+  SCADA_POWER_WATER_TELEMETRY_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

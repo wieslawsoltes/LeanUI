@@ -10,6 +10,7 @@ import {
 } from './office-report-form-renderer.js';
 import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer.js';
 import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
+import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-hmi-renderer.js';
 import {
   DATA_PROVIDER_META,
   advanceStateMachine,
@@ -909,6 +910,18 @@ function renderTemplateSceneNode(
       const el = document.createElement('div');
       el.className = 'gen-dbw-stub';
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#38bdf8">🗄 DbWorkbench · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'hmi_dcs_console': {
+      const el = document.createElement('div');
+      el.className = 'gen-dcs-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#0ea5e9">🏭 HmiDcsConsole · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'hmi_trend_historian': {
+      const el = document.createElement('div');
+      el.className = 'gen-trend-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#34d399">📈 HmiTrendHistorian · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
       return wrapSelectable(el);
     }
     case 'ui_atom': {
@@ -2576,7 +2589,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
-    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench') {
+    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench' || node.kind === 'hmi_dcs_console' || node.kind === 'hmi_trend_historian') {
       const box = document.createElement('div');
       box.className = `gen-${node.kind}-wrap`;
       box.dataset.previewNodeId = node.id;
@@ -4118,6 +4131,18 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!box) return;
     mountDbWorkbenchControl(box, node, graph, env);
+  });
+
+  getNodesByKind(graph.nodes, 'hmi_dcs_console').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountHmiDcsConsoleControl(box, node, graph, env);
+  });
+
+  getNodesByKind(graph.nodes, 'hmi_trend_historian').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountHmiTrendHistorianControl(box, node, graph, env);
   });
 
   getNodesByKind(graph.nodes, 'ui_atom').forEach((node) => {

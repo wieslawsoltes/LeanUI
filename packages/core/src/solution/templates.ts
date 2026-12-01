@@ -1243,6 +1243,36 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
       g.title = name;
       return g;
     }
+  },
+  {
+    id: 'dcs_control_room_console',
+    name: 'Industrial DCS Control Room (4 Mimics, Open/Closed Loops & Historian)',
+    kind: 'screen',
+    category: 'DCS / SCADA / HMI',
+    defaultFolder: 'DCS/ControlRoom',
+    defaultName: 'DcsControlRoom',
+    description: 'ISA-101 Multi-Mimic DCS Workstation with Closed-Loop Cascade PID, Open-Loop Manual mode, ISA-18.2 Alarms, SIL-3 2oo3 SIS Interlock & Swinging-Door Historian.',
+    tags: ['dcs', 'scada', 'hmi', 'pid', 'isa-101', 'isa-18.2', 'historian'],
+    createGraph: (name) => {
+      const g = clonePreset('dcs_process_plant_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'scada_telemetry_historian_view',
+    name: 'SCADA Multi-Pen Trend & Swinging-Door Historian Workbench',
+    kind: 'screen',
+    category: 'DCS / SCADA / HMI',
+    defaultFolder: 'SCADA/Telemetry',
+    defaultName: 'ScadaTelemetry',
+    description: 'High-speed SCADA pumping & filtration console with dedicated multi-pen process trend recorder, SDT compression telemetry & CSV export.',
+    tags: ['scada', 'trends', 'historian', 'open-loop', 'closed-loop', 'telemetry'],
+    createGraph: (name) => {
+      const g = clonePreset('scada_power_water_telemetry');
+      g.title = name;
+      return g;
+    }
   }
 ];
 
@@ -1599,6 +1629,27 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       });
       createModuleFromTemplate(solution, proj.id, 'visual_relational_db_schema', `${proj.namespace}Relational`, 'Data/Relational');
       createModuleFromTemplate(solution, proj.id, 'visual_document_nosql_schema', `${proj.namespace}Document`, 'Data/Document');
+      return proj;
+    }
+  },
+  {
+    id: 'dcs_scada_control_layer',
+    name: 'Industrial DCS / SCADA / HMI Control Systems Layer',
+    defaultNamespace: 'PlantDcs',
+    color: '#0ea5e9',
+    description: 'Open/Closed PID control loops, ISA-101 multi-mimic HMI consoles, ISA-18.2 alarms, SIS interlocks & Swinging-Door process historian.',
+    folders: ['DCS/ControlRoom', 'SCADA/Telemetry'],
+    modulesSummary: ['DcsControlRoom (4 Mimics + Cascade PID)', 'ScadaTelemetry (Trends + Historian)'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#0ea5e9',
+        description: 'Industrial DCS / SCADA Control Loops, ISA-101 Mimics & Historian',
+        folders: ['DCS/ControlRoom', 'SCADA/Telemetry'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'dcs_control_room_console', `${proj.namespace}ControlRoom`, 'DCS/ControlRoom');
+      createModuleFromTemplate(solution, proj.id, 'scada_telemetry_historian_view', `${proj.namespace}Telemetry`, 'SCADA/Telemetry');
       return proj;
     }
   }
@@ -3241,6 +3292,81 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.scratchpads = [
         createScratchpadBoardFromTemplate(sln, 'ab_comparison', fac.id, 'Original Reference vs CoW Cloned Block A/B Board')
       ];
+      return sln;
+    }
+  },
+  {
+    id: 'dcs_scada_plant_starter',
+    name: 'Industrial DCS / SCADA Plant Starter',
+    category: 'Architecture',
+    badge: '2 Projects · 2 DCS Modules',
+    description: 'Multi-mimic ISA-101 DCS Operator Workstation with open/closed PID loops, SIL-3 safety interlocks, ISA-18.2 alarms & SCADA Swinging-Door Historian.',
+    projectsSummary: [
+      'ProcessControl (DCS Control Room — 4 Mimics, Cascade & Open/Closed Loops)',
+      'TelemetryHistorian (SCADA Multi-Pen Trends & SDT Historian)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Industrial DCS / SCADA / HMI Control System');
+      const dcsProj = addProjectShell(sln, 'ProcessControl', {
+        namespace: 'ProcessControl',
+        color: '#0ea5e9',
+        description: 'ISA-101 DCS Control Room & Open/Closed PID Loops',
+        folders: ['DCS/ControlRoom']
+      });
+      const telProj = addProjectShell(sln, 'TelemetryHistorian', {
+        namespace: 'Telemetry',
+        color: '#0284c7',
+        description: 'SCADA Multi-Pen Trend Recorder & Swinging-Door Historian',
+        folders: ['SCADA/Telemetry'],
+        references: [dcsProj.id]
+      });
+      const room = createModuleFromTemplate(sln, dcsProj.id, 'dcs_control_room_console', 'Unit100ControlRoom', 'DCS/ControlRoom')!;
+      const tel = createModuleFromTemplate(sln, telProj.id, 'scada_telemetry_historian_view', 'Station04Telemetry', 'SCADA/Telemetry')!;
+      addWorkflowLink(sln, { fromModuleId: room.id, fromPort: 'output', toModuleId: tel.id, toPort: 'input', kind: 'navigate', label: 'Open SCADA Historian Trends →', transition: 'fade' });
+      sln.activeModuleId = room.id;
+      sln.entryModuleId = room.id;
+      sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'responsive_trio', room.id, 'DCS Operator Workstation Responsive QA')];
+      return sln;
+    }
+  },
+  {
+    id: 'enterprise_dcs_scada_platform',
+    name: 'Enterprise DCS / SCADA + Reporting & Data Platform',
+    category: 'Showcase',
+    badge: '3 Projects · 4 Industrial Modules',
+    description: 'Full plant-wide industrial automation suite combining ISA-101 DCS Control Room, SCADA Historian Trends, Custom Relational DB Archive & Executive Plant Reporting.',
+    projectsSummary: [
+      'PlantAutomation (DCS Control Room + SCADA Telemetry)',
+      'HistorianDatabase (Custom Relational SQL Archive)',
+      'OperationsReports (Banded Shift & Batch PDF/Office Reports)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Enterprise DCS/SCADA Automation & Historian Platform');
+      const autoProj = createProjectFromTemplate(sln, 'dcs_scada_control_layer', 'PlantAutomation', { namespace: 'PlantAuto', color: '#0ea5e9' });
+      const dbProj = addProjectShell(sln, 'HistorianDatabase', {
+        namespace: 'HistDb',
+        color: '#0f766e',
+        description: 'Relational SQL Batch & Alarm Archive',
+        folders: ['Data'],
+        references: [autoProj.id]
+      });
+      const rptProj = addProjectShell(sln, 'OperationsReports', {
+        namespace: 'OpsReports',
+        color: '#2563eb',
+        description: 'Shift Summary & Compliance Reports',
+        folders: ['Reports'],
+        references: [autoProj.id, dbProj.id]
+      });
+      const dbMod = createModuleFromTemplate(sln, dbProj.id, 'visual_relational_db_schema', 'PlantBatchArchiveDb', 'Data')!;
+      const rptMod = createModuleFromTemplate(sln, rptProj.id, 'banded_report_studio', 'ShiftProductionReport', 'Reports')!;
+      const room = autoProj.modules[0];
+      if (room) {
+        addWorkflowLink(sln, { fromModuleId: room.id, fromPort: 'output', toModuleId: dbMod.id, toPort: 'input', kind: 'dependency', label: 'Archive Batch Telemetry' });
+        addWorkflowLink(sln, { fromModuleId: dbMod.id, fromPort: 'output', toModuleId: rptMod.id, toPort: 'input', kind: 'dependency', label: 'SQL Archive → Shift Report' });
+      }
+      sln.activeModuleId = room?.id || dbMod.id;
+      sln.entryModuleId = room?.id || dbMod.id;
+      sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', room?.id || dbMod.id, 'Plant-Wide DCS + DB + Reporting QA')];
       return sln;
     }
   }

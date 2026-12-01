@@ -2522,6 +2522,217 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'dcs_tag_atom':
+      return {
+        id,
+        category: 'data',
+        kind: 'dcs_tag_atom',
+        name: `DcsTag${count}`,
+        tagId: `TI-${100 + count}`,
+        ioKind: 'AI',
+        unit: '°C',
+        engMin: 0,
+        engMax: 200,
+        initValue: 65,
+        filterTauSec: 0.4,
+        deadband: 0.1,
+        quality: 'GOOD',
+        simNoiseAmp: 0.15,
+        x,
+        y
+      };
+    case 'dcs_signal_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'dcs_signal_atom',
+        name: `DcsSignal${count}`,
+        opKind: 'first_order_lag',
+        gain: 1.0,
+        tauSec: 2.0,
+        leadSec: 0.5,
+        deadTimeSec: 0,
+        minLimit: 0,
+        maxLimit: 100,
+        rateLimitPerSec: 25,
+        bias: 0,
+        freqHz: 0.1,
+        x,
+        y
+      };
+    case 'dcs_interlock_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'dcs_interlock_atom',
+        name: `DcsInterlock${count}`,
+        logicKind: 'voting_2oo3',
+        interlockId: `SIS-${900 + count}`,
+        expr: 'pv > 155',
+        delaySec: 0.5,
+        safeOutput: 0,
+        silLevel: 'SIL2',
+        bypassed: false,
+        x,
+        y
+      };
+    case 'dcs_alarm_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'dcs_alarm_atom',
+        name: `DcsAlarm${count}`,
+        alarmId: `ALM-${100 + count}`,
+        tagRef: 'TIC-101',
+        condition: 'HIHI',
+        limitValue: 145,
+        deadband: 1.5,
+        onDelaySec: 0,
+        priority: 'CRITICAL',
+        message: 'Reactor high-high temperature limit exceeded',
+        ackRequired: true,
+        x,
+        y
+      };
+    case 'dcs_mimic_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'dcs_mimic_atom',
+        name: `MimicSym${count}`,
+        symbolKind: 'reactor_cstr',
+        tagRef: 'TIC-101',
+        label: `R-${100 + count}`,
+        px: 160 + (count - 1) * 140,
+        py: 120,
+        scale: 1,
+        accentHex: '#38bdf8',
+        flowDirection: 'right',
+        x,
+        y
+      };
+    case 'dcs_pid_controller':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'dcs_pid_controller',
+        name: `PidCtrl${count}`,
+        controllerTag: `TIC-${100 + count}`,
+        mode: 'AUTO',
+        actionDir: 'reverse',
+        kp: 1.8,
+        tiSec: 12,
+        tdSec: 1.5,
+        sp: 95,
+        mvManual: 45,
+        mvMin: 0,
+        mvMax: 100,
+        derivOnPv: true,
+        derivFilterN: 8,
+        trackingGain: 0.5,
+        ffGain: 0,
+        unit: '°C',
+        x,
+        y
+      };
+    case 'dcs_process_plant':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'dcs_process_plant',
+        name: `PlantModel${count}`,
+        plantTag: `PLANT-${100 + count}`,
+        modelKind: 'cstr_reactor',
+        processGain: 1.4,
+        tauSec: 8,
+        deadTimeSec: 1.0,
+        ambientPv: 25,
+        disturbanceLoad: 0,
+        pvMin: 0,
+        pvMax: 200,
+        unit: '°C',
+        x,
+        y
+      };
+    case 'dcs_control_loop':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'dcs_control_loop',
+        name: `ControlLoop${count}`,
+        loopTag: `TIC-${100 + count}`,
+        title: `Reactor Temperature Loop ${count}`,
+        topology: 'closed_auto',
+        scanRateMs: 100,
+        x,
+        y
+      };
+    case 'dcs_historian':
+      return {
+        id,
+        category: 'data',
+        kind: 'dcs_historian',
+        name: `Historian${count}`,
+        historianName: `PLANT_HIST_${count}`,
+        sampleRateMs: 250,
+        retentionPoints: 1200,
+        compressionDev: 0.25,
+        enableSdtCompression: true,
+        trackedTagsCsv: 'TIC-101,FIC-102,LIC-201,PIC-301',
+        x,
+        y
+      };
+    case 'dcs_mimic_screen':
+      return {
+        id,
+        category: 'design',
+        kind: 'dcs_mimic_screen',
+        name: `MimicScreen${count}`,
+        mimicId: `MIMIC-L${count}`,
+        title: `L${count} Plant Area Mimic`,
+        areaName: 'Area 100 · Process Unit',
+        level: count === 1 ? 'L1_Overview' : 'L2_Area',
+        bgStyle: 'isa101_gray',
+        x,
+        y
+      };
+    case 'hmi_dcs_console':
+      return {
+        id,
+        category: 'view',
+        kind: 'hmi_dcs_console',
+        name: `HmiDcsConsole${count}`,
+        title: `DCS Operator Workstation ${count}`,
+        plantName: 'Unit 100 · Continuous Chemical Plant',
+        defaultTab: 'mimics',
+        defaultOpMode: 'NORMAL_AUTO',
+        hmiTheme: 'isa101_gray',
+        scanRateMs: 100,
+        showAlarmBanner: true,
+        allowFaceplateControl: true,
+        allowModeSwitch: true,
+        accentHex: '#0ea5e9',
+        ariaLabel: `DCS HMI Workstation ${count}`,
+        x,
+        y
+      };
+    case 'hmi_trend_historian':
+      return {
+        id,
+        category: 'view',
+        kind: 'hmi_trend_historian',
+        name: `HmiTrend${count}`,
+        title: `Multi-Pen Process Trend & Historian ${count}`,
+        timeWindowSec: 120,
+        showGrid: true,
+        showStatsTable: true,
+        showSdtCompression: true,
+        allowExportCsv: true,
+        accentHex: '#0284c7',
+        ariaLabel: `Process Trend Historian ${count}`,
+        x,
+        y
+      };
   }
 }
 

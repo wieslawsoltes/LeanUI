@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
+import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDcsScada, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1161,6 +1161,12 @@ function emitModuleBody(
     if (node.kind === 'db_workbench') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`DbWorkbench(${node.name}, ${node.title})`)})`;
     }
+    if (node.kind === 'hmi_dcs_console') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`HmiDcsConsole(${node.name}, ${node.plantName}, mode=${node.defaultOpMode})`)})`;
+    }
+    if (node.kind === 'hmi_trend_historian') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`HmiTrendHistorian(${node.name}, ${node.title})`)})`;
+    }
     if (node.kind === 'ui_atom') {
       return `${pad}.text "div" (fun _ => ${JSON.stringify(node.text || `UiAtom(${node.atomKind})`)})`;
     }
@@ -1924,6 +1930,12 @@ function emitModuleBody(
       if (node.kind === 'db_workbench') {
         return `${pad}.text "section" ${JSON.stringify(`DbWorkbench(${node.name})`)} "" "" none`;
       }
+      if (node.kind === 'hmi_dcs_console') {
+        return `${pad}.text "section" ${JSON.stringify(`HmiDcsConsole(${node.name})`)} "" "" none`;
+      }
+      if (node.kind === 'hmi_trend_historian') {
+        return `${pad}.text "section" ${JSON.stringify(`HmiTrendHistorian(${node.name})`)} "" "" none`;
+      }
       if (node.kind === 'ui_atom') {
         return `${pad}.text "div" ${JSON.stringify(node.text || `UiAtom(${node.name})`)} "" "" none`;
       }
@@ -2146,6 +2158,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const atomicCowLines = emitLeanAtomicCow(graph);
   if (atomicCowLines.length) {
     lines.push(...atomicCowLines);
+  }
+  const dcsScadaLines = emitLeanDcsScada(graph);
+  if (dcsScadaLines.length) {
+    lines.push(...dcsScadaLines);
   }
 
   if (importLeanUI) {

@@ -61,7 +61,12 @@ export type PortType =
   | 'StyleProp'
   | 'UiEvent'
   | 'ChartMark'
-  | 'LeanAtom';
+  | 'LeanAtom'
+  | 'DcsTag'
+  | 'DcsSignal'
+  | 'DcsAlarm'
+  | 'DcsMimic'
+  | 'DcsLoop';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic' | 'lean_axiom_atom';
@@ -94,7 +99,13 @@ export type ViewModelNodeKind =
   | 'module_ref'
   | 'math_const'
   | 'math_op'
-  | 'fsm_state_atom';
+  | 'fsm_state_atom'
+  | 'dcs_signal_atom'
+  | 'dcs_interlock_atom'
+  | 'dcs_alarm_atom'
+  | 'dcs_pid_controller'
+  | 'dcs_process_plant'
+  | 'dcs_control_loop';
 export type DataNodeKind =
   | 'datasource'
   | 'data_query'
@@ -105,7 +116,9 @@ export type DataNodeKind =
   | 'data_seed'
   | 'data_schema'
   | 'custom_datasource'
-  | 'data_migration';
+  | 'data_migration'
+  | 'dcs_tag_atom'
+  | 'dcs_historian';
 export type DesignNodeKind =
   | 'style'
   | 'resource'
@@ -158,7 +171,9 @@ export type DesignNodeKind =
   | 'ui_event_atom'
   | 'chart_series_atom'
   | 'audio_sample_atom'
-  | 'video_frame_atom';
+  | 'video_frame_atom'
+  | 'dcs_mimic_atom'
+  | 'dcs_mimic_screen';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -214,7 +229,9 @@ export type ViewNodeKind =
   | 'office_document'
   | 'physics_world'
   | 'ui_atom'
-  | 'db_workbench';
+  | 'db_workbench'
+  | 'hmi_dcs_console'
+  | 'hmi_trend_historian';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1433,7 +1450,13 @@ export type ViewModelNode =
   | ModuleRefNode
   | MathConstNode
   | MathOpNode
-  | FsmStateAtomNode;
+  | FsmStateAtomNode
+  | DcsSignalAtomNode
+  | DcsInterlockAtomNode
+  | DcsAlarmAtomNode
+  | DcsPidControllerNode
+  | DcsProcessPlantNode
+  | DcsControlLoopNode;
 
 export type DesignNode =
   | StyleTokenNode
@@ -1487,7 +1510,266 @@ export type DesignNode =
   | UiEventAtomNode
   | ChartSeriesAtomNode
   | AudioSampleAtomNode
-  | VideoFrameAtomNode;
+  | VideoFrameAtomNode
+  | DcsMimicAtomNode
+  | DcsMimicScreenNode;
+
+/* =========================================================================
+ * INDUSTRIAL DCS / SCADA / HMI FOUNDATION (ISA-101, ISA-18.2, IEC 61131-3)
+ * ========================================================================= */
+
+export type DcsTagIoKind = 'AI' | 'AO' | 'DI' | 'DO' | 'CALC' | 'TOTALIZER';
+export type DcsTagQuality = 'GOOD' | 'UNCERTAIN' | 'BAD' | 'FORCED';
+
+/** Tier 0 Atomic DCS I/O Point & Signal Conditioning Tag (DeltaV / PCS 7 / Experion / Ignition). */
+export interface DcsTagAtomNode extends BaseNode {
+  category: 'data';
+  kind: 'dcs_tag_atom';
+  tagId: string;
+  ioKind: DcsTagIoKind;
+  unit: string;
+  engMin: number;
+  engMax: number;
+  initValue: number;
+  filterTauSec: number;
+  deadband: number;
+  quality: DcsTagQuality;
+  simNoiseAmp?: number;
+  description?: string;
+}
+
+export type DcsSignalOpKind =
+  | 'lead_lag'
+  | 'first_order_lag'
+  | 'integrator'
+  | 'derivative'
+  | 'dead_time'
+  | 'rate_limiter'
+  | 'clamp_limit'
+  | 'scale_linear'
+  | 'high_select'
+  | 'low_select'
+  | 'median_3'
+  | 'sqrt_flow'
+  | 'ramp_gen'
+  | 'step_gen'
+  | 'sine_disturb'
+  | 'pulse_pwm';
+
+/** Tier 0 Atomic High-Performance Control Signal Processing & Transfer Function Block. */
+export interface DcsSignalAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'dcs_signal_atom';
+  opKind: DcsSignalOpKind;
+  gain: number;
+  tauSec: number;
+  leadSec?: number;
+  deadTimeSec?: number;
+  minLimit?: number;
+  maxLimit?: number;
+  rateLimitPerSec?: number;
+  bias?: number;
+  freqHz?: number;
+}
+
+export type DcsInterlockLogicKind =
+  | 'interlock_and'
+  | 'interlock_or'
+  | 'voting_2oo3'
+  | 'trip_latch'
+  | 'ton_delay'
+  | 'tof_delay'
+  | 'first_out'
+  | 'bypass_gate';
+
+/** Tier 0 Atomic SIS Safety Interlock, Permissive & IEC 61131-3 Trip Logic Block. */
+export interface DcsInterlockAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'dcs_interlock_atom';
+  logicKind: DcsInterlockLogicKind;
+  interlockId: string;
+  expr: string;
+  delaySec: number;
+  safeOutput: number;
+  silLevel: 'SIL1' | 'SIL2' | 'SIL3' | 'BPCS';
+  bypassed?: boolean;
+  logicGraph?: LogicGraph;
+}
+
+export type DcsAlarmConditionKind = 'HIHI' | 'HI' | 'LO' | 'LOLO' | 'DEV_HI' | 'DEV_LO' | 'ROC' | 'BAD_QUALITY';
+export type DcsAlarmPriority = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'DIAG';
+
+/** Tier 0 Atomic ISA-18.2 Alarm Limit, Priority & Shelving Comparator. */
+export interface DcsAlarmAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'dcs_alarm_atom';
+  alarmId: string;
+  tagRef: string;
+  condition: DcsAlarmConditionKind;
+  limitValue: number;
+  deadband: number;
+  onDelaySec: number;
+  priority: DcsAlarmPriority;
+  message: string;
+  ackRequired: boolean;
+}
+
+export type DcsMimicSymbolKind =
+  | 'vessel_tank'
+  | 'reactor_cstr'
+  | 'heat_exchanger'
+  | 'centrifugal_pump'
+  | 'control_valve'
+  | 'compressor'
+  | 'boiler_drum'
+  | 'distillation_col'
+  | 'pipe_segment'
+  | 'instrument_bubble'
+  | 'motor_drive'
+  | 'level_gauge';
+
+/** Tier 0 Atomic ISA-101 High-Performance P&ID Vector Graphic Symbol. */
+export interface DcsMimicAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'dcs_mimic_atom';
+  symbolKind: DcsMimicSymbolKind;
+  tagRef: string;
+  label: string;
+  px: number;
+  py: number;
+  scale?: number;
+  accentHex?: string;
+  flowDirection?: 'right' | 'left' | 'up' | 'down';
+}
+
+export type DcsControllerMode = 'MAN' | 'AUTO' | 'CAS' | 'TRACK' | 'TRIP';
+
+/** Tier 1 Composite Industrial PID Controller (Open-Loop MAN / Closed-Loop AUTO & CAS, Bumpless Transfer & Anti-Windup). */
+export interface DcsPidControllerNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'dcs_pid_controller';
+  controllerTag: string;
+  mode: DcsControllerMode;
+  actionDir: 'reverse' | 'direct';
+  kp: number;
+  tiSec: number;
+  tdSec: number;
+  sp: number;
+  mvManual: number;
+  mvMin: number;
+  mvMax: number;
+  derivOnPv: boolean;
+  derivFilterN: number;
+  trackingGain: number;
+  ffGain?: number;
+  unit: string;
+  subGraph?: SpecGraph;
+}
+
+export type DcsPlantModelKind =
+  | 'fopdt'
+  | 'integrating_tank'
+  | 'cstr_reactor'
+  | 'heat_exchanger'
+  | 'boiler_drum'
+  | 'pipeline_flow';
+
+/** Tier 1 Composite Continuous Plant Process Simulator (Open-Loop & Closed-Loop RK4/FOPDT Dynamics). */
+export interface DcsProcessPlantNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'dcs_process_plant';
+  plantTag: string;
+  modelKind: DcsPlantModelKind;
+  processGain: number;
+  tauSec: number;
+  deadTimeSec: number;
+  ambientPv: number;
+  disturbanceLoad: number;
+  pvMin: number;
+  pvMax: number;
+  unit: string;
+  subGraph?: SpecGraph;
+}
+
+export type DcsLoopTopology =
+  | 'closed_auto'
+  | 'closed_cascade'
+  | 'open_manual'
+  | 'open_feedforward'
+  | 'interlock_override';
+
+/** Tier 1 Composite Complete Open/Closed Control Loop Assembly with Step-Response KPIs. */
+export interface DcsControlLoopNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'dcs_control_loop';
+  loopTag: string;
+  title: string;
+  topology: DcsLoopTopology;
+  scanRateMs: number;
+  masterLoopTag?: string;
+  description?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Swinging-Door Trending (SDT) High-Performance Ring-Buffer Historian. */
+export interface DcsHistorianNode extends BaseNode {
+  category: 'data';
+  kind: 'dcs_historian';
+  historianName: string;
+  sampleRateMs: number;
+  retentionPoints: number;
+  compressionDev: number;
+  enableSdtCompression: boolean;
+  trackedTagsCsv: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Multi-Mimic ISA-101 P&ID Graphic Overview Screen (L1 Overview -> L4 Diagnostics). */
+export interface DcsMimicScreenNode extends BaseNode {
+  category: 'design';
+  kind: 'dcs_mimic_screen';
+  mimicId: string;
+  title: string;
+  areaName: string;
+  level: 'L1_Overview' | 'L2_Area' | 'L3_Unit' | 'L4_Diagnostic';
+  bgStyle: 'isa101_gray' | 'dark_control' | 'high_contrast';
+  subGraph?: SpecGraph;
+}
+
+export type DcsOperationMode = 'NORMAL_AUTO' | 'OPEN_LOOP_MAN' | 'CASCADE_OPT' | 'MAINTENANCE_SIM' | 'EMERGENCY_TRIP';
+
+/** Tier 2 Interactive DCS Operator Workstation & Multi-Mimic ISA-101 HMI Console. */
+export interface HmiDcsConsoleNode extends BaseNode {
+  category: 'view';
+  kind: 'hmi_dcs_console';
+  title: string;
+  plantName: string;
+  defaultTab: 'mimics' | 'trends' | 'alarms' | 'tuning';
+  defaultOpMode: DcsOperationMode;
+  hmiTheme: 'isa101_gray' | 'dark_control' | 'high_contrast';
+  scanRateMs: number;
+  showAlarmBanner: boolean;
+  allowFaceplateControl: boolean;
+  allowModeSwitch: boolean;
+  accentHex?: string;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Multi-Pen Process Trend & Swinging-Door Historian Analyzer Surface. */
+export interface HmiTrendHistorianNode extends BaseNode {
+  category: 'view';
+  kind: 'hmi_trend_historian';
+  title: string;
+  timeWindowSec: number;
+  showGrid: boolean;
+  showStatsTable: boolean;
+  showSdtCompression: boolean;
+  allowExportCsv: boolean;
+  accentHex?: string;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
 
 /* =========================================================================
  * REMAINING UNIVERSAL TIER 0 ATOMIC PRIMITIVES (FSM, Query, Style, Event, Chart, Lean, Audio, Video)
@@ -3069,7 +3351,9 @@ export type DataNode =
   | DataSeedNode
   | DataSchemaNode
   | CustomDataSourceNode
-  | DataMigrationNode;
+  | DataMigrationNode
+  | DcsTagAtomNode
+  | DcsHistorianNode;
 
 /* =========================================================================
  * DOMAIN OBJECT MODELS, DATABASE/ORM MAPPING, SERVICES, DI/IoC & MOCKING
@@ -3413,7 +3697,9 @@ export type ViewNode =
   | OfficeDocumentNode
   | PhysicsWorldNode
   | UiAtomNode
-  | DbWorkbenchNode;
+  | DbWorkbenchNode
+  | HmiDcsConsoleNode
+  | HmiTrendHistorianNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -3472,9 +3758,17 @@ export type NodeByKindMap = {
   math_const: MathConstNode;
   math_op: MathOpNode;
   fsm_state_atom: FsmStateAtomNode;
+  dcs_signal_atom: DcsSignalAtomNode;
+  dcs_interlock_atom: DcsInterlockAtomNode;
+  dcs_alarm_atom: DcsAlarmAtomNode;
+  dcs_pid_controller: DcsPidControllerNode;
+  dcs_process_plant: DcsProcessPlantNode;
+  dcs_control_loop: DcsControlLoopNode;
   datasource: DataSourceNode;
   data_query: DataQueryNode;
   query_op_atom: QueryOpAtomNode;
+  dcs_tag_atom: DcsTagAtomNode;
+  dcs_historian: DcsHistorianNode;
   schema_field: SchemaFieldNode;
   schema_relation: SchemaRelationNode;
   schema_index: SchemaIndexNode;
@@ -3534,6 +3828,8 @@ export type NodeByKindMap = {
   chart_series_atom: ChartSeriesAtomNode;
   audio_sample_atom: AudioSampleAtomNode;
   video_frame_atom: VideoFrameAtomNode;
+  dcs_mimic_atom: DcsMimicAtomNode;
+  dcs_mimic_screen: DcsMimicScreenNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
@@ -3595,6 +3891,8 @@ export type NodeByKindMap = {
   physics_world: PhysicsWorldNode;
   ui_atom: UiAtomNode;
   db_workbench: DbWorkbenchNode;
+  hmi_dcs_console: HmiDcsConsoleNode;
+  hmi_trend_historian: HmiTrendHistorianNode;
 };
 
 export interface GraphEdge {
@@ -3664,7 +3962,9 @@ export type PresetKey =
   | 'atomic_primitives_showcase'
   | 'custom_relational_db_studio'
   | 'custom_document_nosql_studio'
-  | 'atomic_block_factory_studio';
+  | 'atomic_block_factory_studio'
+  | 'dcs_process_plant_studio'
+  | 'scada_power_water_telemetry';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -3984,7 +4284,8 @@ export type ModuleTemplateCategory =
   | 'Audio & Video Media'
   | 'Office Ribbon'
   | 'Reports, Forms & Office'
-  | 'Math & Physics';
+  | 'Math & Physics'
+  | 'DCS / SCADA / HMI';
 
 export interface ModuleTemplateMeta {
   id: string;

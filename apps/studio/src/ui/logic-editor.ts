@@ -50,7 +50,8 @@ type EditableLogicNode = Extract<
       | 'schema_index'
       | 'fsm_state_atom'
       | 'query_op_atom'
-      | 'ui_event_atom';
+      | 'ui_event_atom'
+      | 'dcs_interlock_atom';
   }
 >;
 
@@ -72,6 +73,7 @@ function getLogicNodeExpr(n: EditableLogicNode): string {
   if (n.kind === 'fsm_state_atom') return n.guardExpr || '';
   if (n.kind === 'query_op_atom') return n.conditionExpr || '';
   if (n.kind === 'ui_event_atom') return n.handlerExpr || '';
+  if (n.kind === 'dcs_interlock_atom') return n.expr || '';
   return n.expr || '';
 }
 
@@ -318,7 +320,7 @@ export class LogicEditorController {
     const node = state.nodes.find((n) => n.id === nodeId);
     if (
       !node ||
-      !['computed', 'predicate', 'invariant', 'action', 'proof_rule', 'lean_theorem', 'service_method', 'mock_stub', 'doc_inline', 'doc_list_item', 'doc_fragment', 'report_band', 'report_field', 'report_chart', 'form_section', 'form_field', 'office_section'].includes(
+      !['computed', 'predicate', 'invariant', 'action', 'proof_rule', 'lean_theorem', 'service_method', 'mock_stub', 'doc_inline', 'doc_list_item', 'doc_fragment', 'report_band', 'report_field', 'report_chart', 'form_section', 'form_field', 'office_section', 'form_rule', 'schema_field', 'schema_index', 'fsm_state_atom', 'query_op_atom', 'ui_event_atom', 'dcs_interlock_atom'].includes(
         node.kind
       )
     ) {

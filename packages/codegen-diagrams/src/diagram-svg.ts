@@ -521,6 +521,30 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'PcmAtom';
     case 'video_frame_atom':
       return 'FrmAtom';
+    case 'dcs_tag_atom':
+      return node.ioKind || 'TagAtom';
+    case 'dcs_signal_atom':
+      return 'DspAtom';
+    case 'dcs_interlock_atom':
+      return node.silLevel || 'SIS';
+    case 'dcs_alarm_atom':
+      return node.condition || 'Alarm';
+    case 'dcs_mimic_atom':
+      return 'P&ID';
+    case 'dcs_pid_controller':
+      return `PID ${node.mode}`;
+    case 'dcs_process_plant':
+      return 'Plant';
+    case 'dcs_control_loop':
+      return 'Loop';
+    case 'dcs_historian':
+      return 'Historian';
+    case 'dcs_mimic_screen':
+      return node.level.slice(0, 2);
+    case 'hmi_dcs_console':
+      return 'DCS HMI';
+    case 'hmi_trend_historian':
+      return 'Trends';
     default:
       return node.kind.slice(0, 8);
   }

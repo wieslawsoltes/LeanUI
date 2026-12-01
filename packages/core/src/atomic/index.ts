@@ -67,7 +67,13 @@ export const TIER0_ATOMIC_NODE_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>(
   'form_field',
   'form_rule',
   'office_cell',
-  'office_run'
+  'office_run',
+  // Industrial DCS / SCADA / HMI Atoms (5)
+  'dcs_tag_atom',
+  'dcs_signal_atom',
+  'dcs_interlock_atom',
+  'dcs_alarm_atom',
+  'dcs_mimic_atom'
 ]);
 
 export function isAtomicNodeKind(kind: NodeKind): boolean {
@@ -480,6 +486,79 @@ export function decomposeComplexNodeToAtomicGraph(node: GraphNode): SpecGraph {
     const ev = mkAtom('ui_event_atom', `${prefix}_ev`, 'MutateRowEventAtom', 600, 80, { eventKind: 'click', targetPort: 'onMutate', handlerExpr: 'insertRow()' });
     nodes.push(sf, ui, ev);
     edges.push({ id: `${prefix}_dbe1`, fromNode: ui.id, fromPort: 'children', toNode: ev.id, toPort: 'target' });
+    return { title, nodes, edges };
+  }
+
+  // 14b. Industrial DCS / SCADA / HMI Complex Blocks -> Pure Tier 0 DCS & HMI Atoms!
+  if (
+    node.kind === 'dcs_pid_controller' ||
+    node.kind === 'dcs_process_plant' ||
+    node.kind === 'dcs_control_loop' ||
+    node.kind === 'dcs_historian' ||
+    node.kind === 'dcs_mimic_screen' ||
+    node.kind === 'hmi_dcs_console' ||
+    node.kind === 'hmi_trend_historian'
+  ) {
+    if (node.kind === 'dcs_pid_controller') {
+      const sP = mkAtom('dcs_signal_atom', `${prefix}_p`, 'ProportionalAtom', 80, 80, { opKind: 'scale_linear', gain: node.kp, tauSec: 0.1 });
+      const sI = mkAtom('dcs_signal_atom', `${prefix}_i`, 'IntegralAtom', 80, 210, { opKind: 'integrator', gain: node.tiSec > 0 ? node.kp / node.tiSec : 0, minLimit: node.mvMin, maxLimit: node.mvMax });
+      const sCl = mkAtom('dcs_signal_atom', `${prefix}_cl`, 'AntiWindupClampAtom', 360, 140, { opKind: 'clamp_limit', minLimit: node.mvMin, maxLimit: node.mvMax });
+      nodes.push(sP, sI, sCl);
+      edges.push(
+        { id: `${prefix}_pe1`, fromNode: sP.id, fromPort: 'out', toNode: sCl.id, toPort: 'in' },
+        { id: `${prefix}_pe2`, fromNode: sI.id, fromPort: 'out', toNode: sCl.id, toPort: 'in2' }
+      );
+      return { title, nodes, edges };
+    }
+    if (node.kind === 'dcs_process_plant') {
+      const dt = mkAtom('dcs_signal_atom', `${prefix}_dt`, 'DeadTimeAtom', 80, 80, { opKind: 'dead_time', deadTimeSec: node.deadTimeSec });
+      const lag = mkAtom('dcs_signal_atom', `${prefix}_lag`, 'ProcessLagAtom', 340, 80, { opKind: 'first_order_lag', gain: node.processGain, tauSec: node.tauSec, bias: node.ambientPv });
+      const tag = mkAtom('dcs_tag_atom', `${prefix}_pv`, 'ProcessPvTagAtom', 600, 80, { tagId: node.plantTag, unit: node.unit, engMin: node.pvMin, engMax: node.pvMax });
+      nodes.push(dt, lag, tag);
+      edges.push(
+        { id: `${prefix}_ple1`, fromNode: dt.id, fromPort: 'out', toNode: lag.id, toPort: 'in' },
+        { id: `${prefix}_ple2`, fromNode: lag.id, fromPort: 'out', toNode: tag.id, toPort: 'raw' }
+      );
+      return { title, nodes, edges };
+    }
+    if (node.kind === 'dcs_control_loop') {
+      const t = mkAtom('dcs_tag_atom', `${prefix}_tag`, 'LoopTagAtom', 80, 80, { tagId: node.loopTag, unit: '°C' });
+      const s = mkAtom('dcs_signal_atom', `${prefix}_sig`, 'LoopPidSignalAtom', 340, 80, { opKind: 'lead_lag', gain: 1.5, tauSec: 4 });
+      const a = mkAtom('dcs_alarm_atom', `${prefix}_alm`, 'LoopHiAlarmAtom', 600, 80, { alarmId: `ALM_${node.loopTag}`, tagRef: node.loopTag, condition: 'HI', limitValue: 130 });
+      const il = mkAtom('dcs_interlock_atom', `${prefix}_sis`, 'LoopSisAtom', 340, 220, { interlockId: `SIS_${node.loopTag}`, expr: 'pv > 160', silLevel: 'SIL2' });
+      nodes.push(t, s, a, il);
+      edges.push(
+        { id: `${prefix}_le1`, fromNode: t.id, fromPort: 'pv', toNode: s.id, toPort: 'in' },
+        { id: `${prefix}_le2`, fromNode: t.id, fromPort: 'pv', toNode: a.id, toPort: 'pv' }
+      );
+      return { title, nodes, edges };
+    }
+    if (node.kind === 'dcs_historian') {
+      const t1 = mkAtom('dcs_tag_atom', `${prefix}_t1`, 'ArchiveTagAtom', 80, 80, { tagId: 'TIC-101', deadband: node.compressionDev });
+      const q1 = mkAtom('query_op_atom', `${prefix}_q1`, 'SdtCompressionOpAtom', 340, 80, { opKind: 'filter', fieldExpr: 'deviation' });
+      nodes.push(t1, q1);
+      return { title, nodes, edges };
+    }
+    if (node.kind === 'dcs_mimic_screen') {
+      const m1 = mkAtom('dcs_mimic_atom', `${prefix}_m1`, 'VesselSymbolAtom', 80, 80, { symbolKind: 'reactor_cstr', tagRef: 'TIC-101', label: 'R-101' });
+      const m2 = mkAtom('dcs_mimic_atom', `${prefix}_m2`, 'ValveSymbolAtom', 340, 80, { symbolKind: 'control_valve', tagRef: 'FIC-102', label: 'FV-102' });
+      nodes.push(m1, m2);
+      return { title, nodes, edges };
+    }
+    if (node.kind === 'hmi_trend_historian') {
+      const c1 = mkAtom('chart_series_atom', `${prefix}_c1`, 'PvPenAtom', 80, 80, { markKind: 'line_mark', seriesKey: 'PV', colorHex: '#22c55e' });
+      const c2 = mkAtom('chart_series_atom', `${prefix}_c2`, 'SpPenAtom', 340, 80, { markKind: 'line_mark', seriesKey: 'SP', colorHex: '#38bdf8' });
+      const u1 = mkAtom('ui_atom', `${prefix}_ui`, 'TrendCanvasShellAtom', 600, 80, { atomKind: 'flex_col', text: node.title || node.name });
+      nodes.push(c1, c2, u1);
+      return { title, nodes, edges };
+    }
+    // hmi_dcs_console
+    const sym = mkAtom('dcs_mimic_atom', `${prefix}_sym`, 'OverviewMimicAtom', 80, 80, { symbolKind: 'reactor_cstr', tagRef: 'TIC-101', label: 'R-101' });
+    const alm = mkAtom('dcs_alarm_atom', `${prefix}_alm`, 'AlarmBannerAtom', 340, 80, { alarmId: 'ALM_OVW', tagRef: 'TIC-101', condition: 'HIHI', limitValue: 145 });
+    const ui = mkAtom('ui_atom', `${prefix}_ui`, 'ConsoleFrameAtom', 600, 80, { atomKind: 'flex_col', text: node.title || node.name });
+    const ev = mkAtom('ui_event_atom', `${prefix}_ev`, 'AckAlarmEventAtom', 600, 210, { eventKind: 'click', targetPort: 'onAck', handlerExpr: 'ackAllAlarms()' });
+    nodes.push(sym, alm, ui, ev);
+    edges.push({ id: `${prefix}_ce1`, fromNode: ui.id, fromPort: 'children', toNode: ev.id, toPort: 'target' });
     return { title, nodes, edges };
   }
 

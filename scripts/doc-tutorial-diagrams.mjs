@@ -1111,6 +1111,73 @@ export function generateTutorialStepDiagrams(diagDir) {
     }
   });
 
+  // =========================================================================
+  // TUTORIAL 6: Industrial DCS / SCADA / HMI Control Systems (4 Visual Steps)
+  // =========================================================================
+  specs.push({
+    id: 'tut6-step1-dcs-atomic-signals',
+    graph: clonePreset('dcs_process_plant_studio'),
+    opts: {
+      mode: 'graph',
+      stateCapture: 'clean',
+      title: 'Step 1 · Tier 0 Atomic DCS Tags, 16-Op DSP Signals, ISA-18.2 Alarms & SIL-3 SIS Interlocks',
+      subtitle: '5 Tier 0 Atomic DCS Primitives + 7 Atomic-Backed Composites & HMI Views = 172 Total Node Kinds (48 Atomic / 124 Complex)',
+      verificationSummary: '✓ DCS001–DCS004 Verified (0 err)'
+    }
+  });
+
+  specs.push({
+    id: 'tut6-step2-open-closed-pid-loops',
+    graph: clonePreset('dcs_process_plant_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 2 · Open-Loop (MAN) & Closed-Loop (AUTO / CAS) PID Controllers + Continuous Plant Dynamics',
+      subtitle: 'Master TIC-101 → Cascade Slave FIC-102, Closed-Loop LIC-201 & Open-Loop Manual PIC-301 with Bumpless Transfer & Anti-Windup',
+      verificationSummary: '✓ 4 Control Loops · 10k Scans < 150ms',
+      interactions: [
+        { badge: '1', kind: 'click', title: 'Switch Plant Mode (AUTO / OPEN LOOP / CASCADE)', description: 'Toggle plant-wide or per-loop MAN/AUTO/CAS bumpless transfer from the DCS console bar.', x: 0.72, y: 0.24, relative: true, color: '#0284c7' },
+        { badge: '2', kind: 'click', title: 'Click P&ID Symbol to Open Live Faceplate', description: 'Adjust SP, Manual MV, Kp/Ti/Td tuning & inject load bumps with live IAE/ISE/Overshoot KPIs.', x: 0.84, y: 0.44, relative: true, color: '#10b981' }
+      ]
+    }
+  });
+
+  specs.push({
+    id: 'tut6-step3-multi-mimic-hmi-console',
+    graph: clonePreset('dcs_process_plant_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'explorer',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 3 · Multi-Mimic ISA-101 HMI Workstation (L1–L4), ISA-18.2 Alarm Banner & SIL-3 SIS',
+      subtitle: '12 ISA-101 P&ID Vector Symbols across 4 Mimic Screens (L1 Overview → L4 SIS Diagnostics) with Ack, Silence & First-Out Latch',
+      verificationSummary: '✓ 4 ISA-101 Mimics · ISA-18.2 · SIL-3 SIS'
+    }
+  });
+
+  specs.push({
+    id: 'tut6-step4-historian-trends-lean4',
+    graph: clonePreset('scada_power_water_telemetry'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'lean',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 4 · Swinging-Door Trending (SDT) Historian, Lean 4 Safety Proofs & 5-Target CodeGen',
+      subtitle: 'Multi-pen SVG process trends, Float64Array SDT compression stats, CSV export & decidable Lean 4 bounds proofs',
+      verificationSummary: '✓ Lean 4 + React + HTML + Uno C# + FerroUI Rust'
+    }
+  });
+
   let count = 0;
   for (const spec of specs) {
     const light = renderDiagramSvg(spec.graph, { ...spec.opts, theme: 'light' });

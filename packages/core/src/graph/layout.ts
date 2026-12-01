@@ -116,9 +116,21 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
       n.kind === 'chart_series_atom' ||
       n.kind === 'lean_axiom_atom' ||
       n.kind === 'audio_sample_atom' ||
-      n.kind === 'video_frame_atom'
+      n.kind === 'video_frame_atom' ||
+      n.kind === 'dcs_tag_atom' ||
+      n.kind === 'dcs_signal_atom' ||
+      n.kind === 'dcs_interlock_atom' ||
+      n.kind === 'dcs_alarm_atom' ||
+      n.kind === 'dcs_mimic_atom'
     )
       return 0;
+    if (
+      n.kind === 'dcs_pid_controller' ||
+      n.kind === 'dcs_process_plant' ||
+      n.kind === 'dcs_mimic_screen'
+    )
+      return 1;
+    if (n.kind === 'dcs_control_loop' || n.kind === 'dcs_historian') return 2;
     if (n.kind === 'data_schema') return 1;
     if (n.kind === 'custom_datasource' || n.kind === 'data_migration') return 2;
     if (n.category === 'design' || n.kind === 'datasource') return 0;

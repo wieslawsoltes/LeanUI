@@ -32,10 +32,10 @@ function getAllGraphNodeKinds() {
   return [...mapBlock.matchAll(/^\s*([a-z0-9_]+)\s*:/gm)].map((m) => m[1]);
 }
 
-test('Rule 8 Universal Audit: ALL 160 NodeKinds are either Tier 0 Atomic (43) or 100% Atomic-Backed Complex (117)', () => {
+test('Rule 8 Universal Audit: ALL 172 NodeKinds are either Tier 0 Atomic (48) or 100% Atomic-Backed Complex (124)', () => {
   const allKinds = getAllGraphNodeKinds();
-  assert.equal(allKinds.length, 160);
-  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 43);
+  assert.equal(allKinds.length, 172);
+  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 48);
 
   let atomicCount = 0;
   let complexCount = 0;
@@ -68,8 +68,8 @@ test('Rule 8 Universal Audit: ALL 160 NodeKinds are either Tier 0 Atomic (43) or
     }
   }
 
-  assert.equal(atomicCount, 43);
-  assert.equal(complexCount, 117);
+  assert.equal(atomicCount, 48);
+  assert.equal(complexCount, 124);
 });
 
 test('Copy-on-Write On-The-Fly Cloning, Sparse Overrides, Diff, Variant Forking & Reset Preserve Original Reference', () => {
@@ -150,7 +150,7 @@ test('Large-Scale Efficiency Benchmark: 10,000 Shared Complex Blocks + 500 CoW C
   assert.ok(elapsedMs < 2000, `10,000-node CoW benchmark should finish fast, took ${elapsedMs.toFixed(1)}ms`);
 });
 
-test('Atomic Block Factory Preset, Solution Template & Updated Catalog Counts (40 / 25 / 14 / 45)', () => {
+test('Atomic Block Factory Preset, Solution Template & Updated Catalog Counts (42 / 27 / 15 / 47)', () => {
   const g = clonePreset('atomic_block_factory_studio');
   assert.ok(g.nodes.length >= 14);
   const clonedBtn = g.nodes.find((n) => n.id === 'vw_btn_cloned');
@@ -163,8 +163,8 @@ test('Atomic Block Factory Preset, Solution Template & Updated Catalog Counts (4
   assert.equal(sln.projects.length, 2);
   assert.equal(sln.projects.reduce((s, p) => s + p.modules.length, 0), 3);
 
-  assert.equal(PRESET_LIST.length, 40);
-  assert.equal(SOLUTION_TEMPLATES.length, 25);
-  assert.equal(PROJECT_TEMPLATES.length, 14);
-  assert.equal(MODULE_TEMPLATES.length, 45);
+  assert.equal(PRESET_LIST.length, 42);
+  assert.equal(SOLUTION_TEMPLATES.length, 27);
+  assert.equal(PROJECT_TEMPLATES.length, 15);
+  assert.equal(MODULE_TEMPLATES.length, 47);
 });

@@ -48,6 +48,11 @@ import {
   dataSchemaToSubGraph,
   dbMappingToSubGraph,
   dbWorkbenchToSubGraph,
+  dcsControlLoopToSubGraph,
+  dcsHistorianToSubGraph,
+  dcsMimicScreenToSubGraph,
+  dcsPidToSubGraph,
+  dcsPlantToSubGraph,
   diContainerToSubGraph,
   distributeNodes,
   domainEntityToSubGraph,
@@ -59,6 +64,8 @@ import {
   formBuilderToSubGraph,
   formSectionToSubGraph,
   getSubPaletteForKind,
+  hmiDcsConsoleToSubGraph,
+  hmiTrendHistorianToSubGraph,
   isComplexNodeKind,
   resolveEffectiveAtomicGraph,
   material3DToSubGraph,
@@ -1646,7 +1653,14 @@ function enterSubProgram(nodeId: string): void {
     node.kind === 'data_schema' ||
     node.kind === 'custom_datasource' ||
     node.kind === 'data_migration' ||
-    node.kind === 'db_workbench';
+    node.kind === 'db_workbench' ||
+    node.kind === 'dcs_pid_controller' ||
+    node.kind === 'dcs_process_plant' ||
+    node.kind === 'dcs_control_loop' ||
+    node.kind === 'dcs_historian' ||
+    node.kind === 'dcs_mimic_screen' ||
+    node.kind === 'hmi_dcs_console' ||
+    node.kind === 'hmi_trend_historian';
 
   // Universal Copy-on-Write Atomic Block drill-down for ALL other complex blocks!
   if (!isSpecializedContainer) {
@@ -1807,6 +1821,27 @@ function enterSubProgram(nodeId: string): void {
     } else if (node.kind === 'db_workbench') {
       subGraph = dbWorkbenchToSubGraph(node);
       node.subGraph = subGraph;
+    } else if (node.kind === 'dcs_pid_controller') {
+      subGraph = dcsPidToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'dcs_process_plant') {
+      subGraph = dcsPlantToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'dcs_control_loop') {
+      subGraph = dcsControlLoopToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'dcs_historian') {
+      subGraph = dcsHistorianToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'dcs_mimic_screen') {
+      subGraph = dcsMimicScreenToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'hmi_dcs_console') {
+      subGraph = hmiDcsConsoleToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'hmi_trend_historian') {
+      subGraph = hmiTrendHistorianToSubGraph(node);
+      node.subGraph = subGraph;
     } else {
       subGraph = { title: node.name, nodes: [], edges: [] };
       node.subGraph = subGraph;
@@ -1871,7 +1906,14 @@ function enterSubProgram(nodeId: string): void {
     data_schema: 'Visual Data Schema Sub-Program',
     custom_datasource: 'Custom Data Source Sub-Program',
     data_migration: 'DB Build & Init Sub-Program',
-    db_workbench: 'DB Workbench Sub-Program'
+    db_workbench: 'DB Workbench Sub-Program',
+    dcs_pid_controller: 'PID Controller Atomic Sub-Program',
+    dcs_process_plant: 'Plant Simulator Sub-Program',
+    dcs_control_loop: 'Control Loop Sub-Program',
+    dcs_historian: 'Swinging-Door Historian Sub-Program',
+    dcs_mimic_screen: 'ISA-101 Mimic Screen Sub-Program',
+    hmi_dcs_console: 'DCS Operator Console Sub-Program',
+    hmi_trend_historian: 'HMI Trend Historian Sub-Program'
   };
   showToast(`Entered ${scopeLabels[node.kind] || 'Sub-Program'}: ${node.name}`);
 }
@@ -2505,7 +2547,9 @@ function loadPreset(key: PresetKey): void {
     atomic_primitives_showcase: 'mod_atomic_primitives_showcase',
     custom_relational_db_studio: 'mod_custom_relational_db_studio',
     custom_document_nosql_studio: 'mod_custom_document_nosql_studio',
-    atomic_block_factory_studio: 'mod_atomic_block_factory_studio'
+    atomic_block_factory_studio: 'mod_atomic_block_factory_studio',
+    dcs_process_plant_studio: 'mod_dcs_process_plant_studio',
+    scada_power_water_telemetry: 'mod_scada_power_water_telemetry'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {
@@ -2918,6 +2962,7 @@ function bootstrap(): void {
     'office_run', 'ui_atom', 'schema_field', 'schema_relation', 'schema_index', 'data_seed',
     'fsm_state_atom', 'query_op_atom', 'style_prop_atom', 'ui_event_atom', 'chart_series_atom',
     'lean_axiom_atom', 'audio_sample_atom', 'video_frame_atom',
+    'dcs_tag_atom', 'dcs_signal_atom', 'dcs_interlock_atom', 'dcs_alarm_atom', 'dcs_mimic_atom',
     'tpl_prop', 'tpl_resource', 'tpl_part', 'tpl_trigger', 'reroute', 'portal_out', 'portal_in'
   ]);
   const VIEW_PALETTE_KINDS = new Set([
@@ -2926,7 +2971,8 @@ function bootstrap(): void {
     'chip_group', 'textarea', 'select', 'toggle', 'button', 'progress', 'stepper', 'breadcrumb', 'alert', 'list',
     'table', 'tree_view', 'navbar', 'nav_rail', 'command_bar', 'dock_layout', 'dock_pane', 'tab_view', 'tab_page',
     'badge', 'avatar', 'divider', 'templated_control', 'canvas_2d', 'viewport_3d', 'rich_document', 'audio_editor',
-    'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom', 'db_workbench'
+    'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom', 'db_workbench',
+    'hmi_dcs_console', 'hmi_trend_historian'
   ]);
   const applyPaletteFilter = () => {
     const q = (paletteSearchInput?.value || '').trim().toLowerCase();

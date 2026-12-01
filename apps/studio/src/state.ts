@@ -95,6 +95,13 @@ export interface SubProgramNavFrame {
     | 'custom_datasource'
     | 'data_migration'
     | 'db_workbench'
+    | 'dcs_pid_controller'
+    | 'dcs_process_plant'
+    | 'dcs_control_loop'
+    | 'dcs_historian'
+    | 'dcs_mimic_screen'
+    | 'hmi_dcs_console'
+    | 'hmi_trend_historian'
     | 'atomic_block';
   /** Original complex node kind when editing an on-the-fly Copy-on-Write atomic block sub-graph. */
   atomicTargetKind?: NodeKind;
@@ -652,7 +659,14 @@ export function syncActiveSubProgramBack(state: StudioState): void {
       frame.scopeKind === 'data_schema' ||
       frame.scopeKind === 'custom_datasource' ||
       frame.scopeKind === 'data_migration' ||
-      frame.scopeKind === 'db_workbench'
+      frame.scopeKind === 'db_workbench' ||
+      frame.scopeKind === 'dcs_pid_controller' ||
+      frame.scopeKind === 'dcs_process_plant' ||
+      frame.scopeKind === 'dcs_control_loop' ||
+      frame.scopeKind === 'dcs_historian' ||
+      frame.scopeKind === 'dcs_mimic_screen' ||
+      frame.scopeKind === 'hmi_dcs_console' ||
+      frame.scopeKind === 'hmi_trend_historian'
     ) {
       const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === frame.scopeKind);
       if (target && 'subGraph' in target) {

@@ -453,6 +453,30 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `⚛ ${node.atomKind} @ ${node.sampleRateHz}Hz`;
     case 'video_frame_atom':
       return `⚛ ${node.atomKind} #${node.frameIndex} (${node.blendMode || 'normal'})`;
+    case 'dcs_tag_atom':
+      return `⚛ ${node.tagId} [${node.ioKind}] ${node.engMin}..${node.engMax} ${node.unit}`;
+    case 'dcs_signal_atom':
+      return `⚛ DSP ${node.opKind} · K=${node.gain} τ=${node.tauSec}s`;
+    case 'dcs_interlock_atom':
+      return `⚛ ${node.interlockId} (${node.silLevel} ${node.logicKind}) ${node.expr}`;
+    case 'dcs_alarm_atom':
+      return `⚛ ${node.alarmId} [${node.priority}] ${node.tagRef} ${node.condition} ${node.limitValue}`;
+    case 'dcs_mimic_atom':
+      return `⚛ P&ID ${node.symbolKind} · ${node.tagRef} (${node.px},${node.py})`;
+    case 'dcs_pid_controller':
+      return `PID ${node.controllerTag} [${node.mode}] SP=${node.sp} Kp=${node.kp} Ti=${node.tiSec}s ↗`;
+    case 'dcs_process_plant':
+      return `Plant ${node.plantTag} (${node.modelKind}) K=${node.processGain} τ=${node.tauSec}s ↗`;
+    case 'dcs_control_loop':
+      return `Loop ${node.loopTag} (${node.topology}) @ ${node.scanRateMs}ms ↗`;
+    case 'dcs_historian':
+      return `Historian ${node.historianName} (SDT ±${node.compressionDev} · ${node.retentionPoints} pts) ↗`;
+    case 'dcs_mimic_screen':
+      return `Mimic ${node.mimicId} (${node.level}) · ${node.title} ↗`;
+    case 'hmi_dcs_console':
+      return `🏭 ${node.title} · ${node.plantName} (${node.defaultOpMode}) ↗`;
+    case 'hmi_trend_historian':
+      return `📈 ${node.title} · ${node.timeWindowSec}s SDT Trends ↗`;
   }
 }
 
@@ -774,6 +798,30 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'PcmAtom';
     case 'video_frame_atom':
       return 'FrameAtom';
+    case 'dcs_tag_atom':
+      return node.ioKind || 'DcsTag';
+    case 'dcs_signal_atom':
+      return 'DspAtom';
+    case 'dcs_interlock_atom':
+      return node.silLevel || 'SIS';
+    case 'dcs_alarm_atom':
+      return node.condition || 'Alarm';
+    case 'dcs_mimic_atom':
+      return 'P&ID';
+    case 'dcs_pid_controller':
+      return `PID ${node.mode}`;
+    case 'dcs_process_plant':
+      return 'PlantSim';
+    case 'dcs_control_loop':
+      return 'DcsLoop';
+    case 'dcs_historian':
+      return 'Historian';
+    case 'dcs_mimic_screen':
+      return node.level.slice(0, 2);
+    case 'hmi_dcs_console':
+      return 'DCS HMI';
+    case 'hmi_trend_historian':
+      return 'Trends';
   }
 }
 
@@ -913,6 +961,26 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#10b981';
     case 'video_frame_atom':
       return '#818cf8';
+    case 'dcs_tag_atom':
+      return '#0ea5e9';
+    case 'dcs_signal_atom':
+      return '#38bdf8';
+    case 'dcs_interlock_atom':
+      return '#ef4444';
+    case 'dcs_alarm_atom':
+      return '#f59e0b';
+    case 'dcs_mimic_atom':
+      return '#14b8a6';
+    case 'dcs_pid_controller':
+      return '#10b981';
+    case 'dcs_process_plant':
+      return '#6366f1';
+    case 'dcs_control_loop':
+      return '#0284c7';
+    case 'dcs_historian':
+      return '#8b5cf6';
+    case 'dcs_mimic_screen':
+      return '#0d9488';
     case 'subprogram':
     case 'module_ref':
       return '#a855f7';
@@ -952,7 +1020,8 @@ function isLogicEditable(node: GraphNode): boolean {
     node.kind === 'schema_index' ||
     node.kind === 'fsm_state_atom' ||
     node.kind === 'query_op_atom' ||
-    node.kind === 'ui_event_atom'
+    node.kind === 'ui_event_atom' ||
+    node.kind === 'dcs_interlock_atom'
   );
 }
 

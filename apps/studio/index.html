@@ -74,6 +74,8 @@
             <option value="custom_relational_db_studio">🗄 Custom Relational DB Schema &amp; Init Studio (SQL + Virtual)</option>
             <option value="custom_document_nosql_studio">🗄 Custom Document NoSQL &amp; Local DB Studio (Mongo / Firestore / Local)</option>
             <option value="atomic_block_factory_studio">⚛ Universal Atomic Block Factory &amp; Copy-on-Write Clone Studio</option>
+            <option value="dcs_process_plant_studio">🏭 Industrial DCS Process Plant Studio (Open/Closed PID · 4 ISA-101 Mimics · SIS)</option>
+            <option value="scada_power_water_telemetry">⚡ SCADA Power &amp; Water Telemetry Studio (Multi-Pen Trends · SDT Historian)</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -261,6 +263,20 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="lean_axiom_atom"><span class="dot" style="background:#6366f1"></span>⚛ Lean 4 Term / Hypothesis / Tactic Step Atom</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="audio_sample_atom"><span class="dot" style="background:#10b981"></span>⚛ Audio PCM Frame / Biquad Tap / Cue Atom</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="video_frame_atom"><span class="dot" style="background:#818cf8"></span>⚛ Video Keyframe / RGBA Layer / Blend Atom</button>
+              <div class="dropdown-sep"></div>
+              <div class="dropdown-heading">🏭 Industrial DCS / SCADA / HMI Control Systems (ISA-101 · ISA-18.2 · PID)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_tag_atom"><span class="dot" style="background:#0ea5e9"></span>⚛ DCS I/O Tag &amp; Signal Scaling Atom (AI/AO/DI/DO)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_signal_atom"><span class="dot" style="background:#38bdf8"></span>⚛ DCS High-Speed DSP Signal Block (Lead-Lag/Dead-Time/Median-3)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_interlock_atom"><span class="dot" style="background:#ef4444"></span>⚛ SIS Safety Interlock &amp; 2oo3 Voting Atom (SIL1–SIL3)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_alarm_atom"><span class="dot" style="background:#f59e0b"></span>⚛ ISA-18.2 Alarm Limit &amp; Shelving Comparator Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_mimic_atom"><span class="dot" style="background:#14b8a6"></span>⚛ ISA-101 P&amp;ID Vector Equipment Symbol Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_pid_controller"><span class="dot" style="background:#10b981"></span>Industrial PID Controller (Open MAN / Closed AUTO / CAS ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_process_plant"><span class="dot" style="background:#6366f1"></span>Continuous Plant Process Simulator (FOPDT / CSTR / Tank ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_control_loop"><span class="dot" style="background:#0284c7"></span>Open / Closed Control Loop Assembly + KPIs ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_historian"><span class="dot" style="background:#8b5cf6"></span>Swinging-Door Trending (SDT) Historian Ring-Buffer ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dcs_mimic_screen"><span class="dot" style="background:#0d9488"></span>Multi-Mimic ISA-101 Graphic Screen (L1–L4 ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="hmi_dcs_console"><span class="dot" style="background:#06b6d4"></span>Interactive DCS Operator Console &amp; Multi-Mimic HMI ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="hmi_trend_historian"><span class="dot" style="background:#34d399"></span>Interactive Multi-Pen Process Trend &amp; Historian View ↗</button>
             </div>
           </div>
 
@@ -645,14 +661,14 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (160 Kinds)</span>
+            <span class="section-title">Node Palette (172 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
           <div class="palette-search-bar" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px">
-            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 160 nodes (atomic, cow, schema, fsm, physics…)" aria-label="Filter Node Palette" />
+            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 172 nodes (dcs, pid, hmi, atomic, cow, schema…)" aria-label="Filter Node Palette" />
             <div class="explorer-filter-chips" id="paletteTierFilter" role="group" aria-label="Filter nodes by stratification tier">
-              <button type="button" class="filter-chip active" data-tier-filter="all">All (160)</button>
+              <button type="button" class="filter-chip active" data-tier-filter="all">All (172)</button>
               <button type="button" class="filter-chip" data-tier-filter="atomic">⚛ Atomic</button>
               <button type="button" class="filter-chip" data-tier-filter="composite">◈ Composite</button>
               <button type="button" class="filter-chip" data-tier-filter="view">▣ Views</button>
@@ -925,6 +941,24 @@
               <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="lean_axiom_atom"><span class="badge-dot" style="background:#6366f1"></span>⚛ Lean Atom</button>
               <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="audio_sample_atom"><span class="badge-dot" style="background:#10b981"></span>⚛ Audio Atom</button>
               <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="video_frame_atom"><span class="badge-dot" style="background:#818cf8"></span>⚛ Video Atom</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">🏭 Industrial DCS / SCADA / HMI (ISA-101 · Open/Closed Loops)</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="dcs_tag_atom"><span class="badge-dot" style="background:#0ea5e9"></span>⚛ DCS Tag</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="dcs_signal_atom"><span class="badge-dot" style="background:#38bdf8"></span>⚛ DSP Signal</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="dcs_interlock_atom"><span class="badge-dot" style="background:#ef4444"></span>⚛ SIS Interlock</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="dcs_alarm_atom"><span class="badge-dot" style="background:#f59e0b"></span>⚛ ISA Alarm</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="dcs_mimic_atom"><span class="badge-dot" style="background:#14b8a6"></span>⚛ P&amp;ID Symbol</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="dcs_pid_controller"><span class="badge-dot" style="background:#10b981"></span>PID Loop ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="dcs_process_plant"><span class="badge-dot" style="background:#6366f1"></span>Plant Sim ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="dcs_control_loop"><span class="badge-dot" style="background:#0284c7"></span>Control Loop ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="dcs_historian"><span class="badge-dot" style="background:#8b5cf6"></span>Historian ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="dcs_mimic_screen"><span class="badge-dot" style="background:#0d9488"></span>Mimic Screen ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="hmi_dcs_console"><span class="badge-dot" style="background:#06b6d4"></span>DCS Console ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="hmi_trend_historian"><span class="badge-dot" style="background:#34d399"></span>HMI Trends ↗</button>
             </div>
           </div>
         </div>
