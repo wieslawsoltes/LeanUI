@@ -426,6 +426,166 @@
   will-change: transform;
 }
 
+/* World-Space Live Guides Overlay (transforms 1:1 with panX, panY & zoom) */
+.vd-guides-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 60;
+}
+.vd-guide-padding {
+  position: absolute;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(139, 92, 246, 0.14),
+    rgba(139, 92, 246, 0.14) 4px,
+    rgba(139, 92, 246, 0.04) 4px,
+    rgba(139, 92, 246, 0.04) 8px
+  );
+  border: 1px dashed rgba(139, 92, 246, 0.35);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vd-guide-gap {
+  position: absolute;
+  background: rgba(14, 165, 233, 0.13);
+  border-top: 1px dotted rgba(14, 165, 233, 0.55);
+  border-bottom: 1px dotted rgba(14, 165, 233, 0.55);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vd-guide-mini-lbl {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.vd-guide-panel-badge {
+  position: absolute;
+  transform: translateX(-100%);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(99, 102, 241, 0.92);
+  color: #ffffff;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+}
+.vd-guide-dock-zone {
+  position: absolute;
+  border: 1.5px dashed rgba(14, 165, 233, 0.55);
+  background: rgba(14, 165, 233, 0.08);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  color: #0284c7;
+  box-sizing: border-box;
+}
+.vd-guide-dock-zone.active {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.24);
+  color: #047857;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35);
+}
+.vd-guide-grid-line {
+  position: absolute;
+  background: rgba(99, 102, 241, 0.32);
+}
+.vd-guide-split-div {
+  position: absolute;
+  background: #6366f1;
+}
+.vd-drop-slot-box {
+  position: absolute;
+  border: 2px dashed #10b981;
+  background: rgba(16, 185, 129, 0.14);
+  border-radius: 8px;
+  box-sizing: border-box;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+.vd-drop-slot-line {
+  position: absolute;
+  background: #10b981;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3), 0 0 12px rgba(16, 185, 129, 0.7);
+}
+.vd-drop-slot-line::before,
+.vd-drop-slot-line::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  border: 1.5px solid #ffffff;
+}
+.vd-drop-slot-line.horizontal::before { left: -4px; top: -3px; }
+.vd-drop-slot-line.horizontal::after { right: -4px; top: -3px; }
+.vd-drop-slot-line.vertical::before { top: -4px; left: -3px; }
+.vd-drop-slot-line.vertical::after { bottom: -4px; left: -3px; }
+.vd-drop-slot-pill {
+  position: absolute;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #059669;
+  color: #ffffff;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
+}
+.vd-align-line {
+  position: absolute;
+  background: #ec4899;
+}
+.vd-align-line.center {
+  background: #06b6d4;
+}
+.vd-align-line.spacing {
+  background: #f59e0b;
+}
+.vd-align-line.layout_snap {
+  background: #10b981;
+}
+.vd-align-pill {
+  position: absolute;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #ec4899;
+  color: #ffffff;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+.vd-align-pill.spacing { background: #d97706; }
+.vd-align-pill.layout_snap { background: #059669; }
+.vd-layer.vd-dragging-source {
+  opacity: 0.45 !important;
+  outline: 1.5px dashed #6366f1 !important;
+}
+
 .vd-cam-hud {
   position: absolute;
   left: 50%;

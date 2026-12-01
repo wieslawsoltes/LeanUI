@@ -938,7 +938,16 @@ export function projectGraphToDesignScene(
     }
   }
 
-  // 4. Assemble hierarchy (avoid cycles)
+  // 4. Assemble hierarchy (avoid cycles) preserving exact containment edge order from graph.edges
+  const childEdgeRank = new Map<string, number>();
+  let edgeRankSeq = 0;
+  for (const e of graph.edges) {
+    const pFrom = parentEdgeMap.get(e.fromNode);
+    if (pFrom === e.toNode) childEdgeRank.set(`${e.toNode}::${e.fromNode}`, edgeRankSeq++);
+    const pTo = parentEdgeMap.get(e.toNode);
+    if (pTo === e.fromNode) childEdgeRank.set(`${e.fromNode}::${e.toNode}`, edgeRankSeq++);
+  }
+
   const rootLayers: DesignSceneLayer[] = [];
   for (const layer of layerMap.values()) {
     if (layer.parentId && layer.parentId !== layer.id && layerMap.has(layer.parentId)) {
@@ -946,6 +955,16 @@ export function projectGraphToDesignScene(
     } else {
       layer.parentId = null;
       rootLayers.push(layer);
+    }
+  }
+
+  for (const layer of layerMap.values()) {
+    if (layer.children.length > 1) {
+      layer.children.sort((a, b) => {
+        const ra = childEdgeRank.get(`${layer.id}::${a.id}`) ?? 1e9;
+        const rb = childEdgeRank.get(`${layer.id}::${b.id}`) ?? 1e9;
+        return ra - rb;
+      });
     }
   }
 
@@ -3199,6 +3218,8 @@ export interface DropNodeOntoDesignCanvasOpts {
   worldX: number;
   worldY: number;
   targetLayerNodeId?: string | null;
+  insertIndex?: number;
+  dockZone?: 'left' | 'right' | 'top' | 'bottom' | 'center';
   snapGrid?: number;
   extraProps?: Partial<GraphNode>;
   isTemplateScope?: boolean;
@@ -3214,9 +3235,38 @@ export interface DropNodeOntoDesignCanvasResult {
   reason?: string;
 }
 
+function insertContainmentEdgeAtIndex(
+  graph: SpecGraph,
+  edge: GraphEdge,
+  parentId: string,
+  direction: 'child_to_parent' | 'parent_to_child',
+  insertIndex?: number
+): void {
+  if (insertIndex === undefined || insertIndex < 0) {
+    graph.edges.push(edge);
+    return;
+  }
+  const siblingEdgeIndices: number[] = [];
+  for (let i = 0; i < graph.edges.length; i++) {
+    const e = graph.edges[i];
+    const isMatch =
+      direction === 'child_to_parent'
+        ? e.toNode === parentId && (e.toPort === 'children' || e.toPort === 'layers' || e.toPort === 'content')
+        : e.fromNode === parentId && (e.fromPort === 'children' || e.fromPort === 'parts' || e.toPort === 'parent');
+    if (isMatch) siblingEdgeIndices.push(i);
+  }
+  if (siblingEdgeIndices.length === 0 || insertIndex >= siblingEdgeIndices.length) {
+    graph.edges.push(edge);
+    return;
+  }
+  const spliceAt = siblingEdgeIndices[Math.max(0, Math.min(insertIndex, siblingEdgeIndices.length - 1))];
+  graph.edges.splice(spliceAt, 0, edge);
+}
+
 /**
  * Drops ANY UI-valid palette node onto the WYSIWYG Vector Design Canvas, placing it cleanly in BOTH
- * Design Artboard world coordinates AND Graph Canvas coordinates, and auto-wiring semantic parent/style/page edges.
+ * Design Artboard world coordinates AND Graph Canvas coordinates, and auto-wiring semantic parent/style/page edges
+ * at the exact requested container drop slot index.
  */
 export function dropNodeOntoDesignCanvas(
   graph: SpecGraph,
@@ -3263,6 +3313,10 @@ export function dropNodeOntoDesignCanvas(
     opts.extraProps || {}
   ) as GraphNode;
 
+  if (opts.dockZone && newNode.kind === 'dock_pane') {
+    (newNode as { zone?: string }).zone = opts.dockZone;
+  }
+
   // Apply exact Design Artboard world position (non-destructive designMeta for standard UI/View nodes)
   if (
     newNode.kind === 'design_frame' ||
@@ -3279,9 +3333,20 @@ export function dropNodeOntoDesignCanvas(
 
   graph.nodes.push(newNode);
   const addedEdgeIds: string[] = [];
-  const addEdge = (fromNode: string, fromPort: string, toNode: string, toPort: string) => {
+  const addEdge = (
+    fromNode: string,
+    fromPort: string,
+    toNode: string,
+    toPort: string,
+    orderedParent?: { parentId: string; dir: 'child_to_parent' | 'parent_to_child' }
+  ) => {
     const id = uid('de');
-    graph.edges.push({ id, fromNode, fromPort, toNode, toPort });
+    const edge: GraphEdge = { id, fromNode, fromPort, toNode, toPort };
+    if (orderedParent) {
+      insertContainmentEdgeAtIndex(graph, edge, orderedParent.parentId, orderedParent.dir, opts.insertIndex);
+    } else {
+      graph.edges.push(edge);
+    }
     addedEdgeIds.push(id);
   };
 
@@ -3291,7 +3356,7 @@ export function dropNodeOntoDesignCanvas(
 
   if (cap.role === 'design_layer') {
     if (targetNode && (targetNode.kind === 'design_frame' || targetNode.kind === 'design_component') && targetNode.id !== newNode.id) {
-      addEdge(newNode.id, 'layer', targetNode.id, 'children');
+      addEdge(newNode.id, 'layer', targetNode.id, 'children', { parentId: targetNode.id, dir: 'child_to_parent' });
       nestedIntoName = targetNode.name;
     } else if (pageNode && pageNode.id !== newNode.id) {
       addEdge(newNode.id, 'layer', pageNode.id, 'layers');
@@ -3322,7 +3387,7 @@ export function dropNodeOntoDesignCanvas(
       graph.nodes.find((n) => n.kind === 'tpl_root') ||
       null;
     if (newNode.kind === 'tpl_part' && tplRoot && tplRoot.id !== newNode.id) {
-      addEdge(tplRoot.id, 'parts', newNode.id, 'parent');
+      addEdge(tplRoot.id, 'parts', newNode.id, 'parent', { parentId: tplRoot.id, dir: 'parent_to_child' });
       nestedIntoName = tplRoot.name;
     }
   } else if (cap.role === 'ui_container' || cap.role === 'ui_control') {
@@ -3340,16 +3405,949 @@ export function dropNodeOntoDesignCanvas(
       }
     }
     if (parentContainer) {
-      addEdge(parentContainer.id, 'children', newNode.id, 'parent');
+      addEdge(parentContainer.id, 'children', newNode.id, 'parent', { parentId: parentContainer.id, dir: 'parent_to_child' });
       nestedIntoName = parentContainer.name;
     }
   }
 
+  const slotSuffix =
+    opts.dockZone
+      ? ` [Dock: ${opts.dockZone.toUpperCase()}]`
+      : opts.insertIndex !== undefined && nestedIntoName
+        ? ` [Slot #${opts.insertIndex + 1}]`
+        : '';
+
   const summary = nestedIntoName
-    ? `Dropped ${newNode.name} (${newNode.kind}) inside "${nestedIntoName}"`
+    ? `Dropped ${newNode.name} (${newNode.kind}) inside "${nestedIntoName}"${slotSuffix}`
     : appliedToName
       ? `Applied ${newNode.name} (${newNode.kind}) → "${appliedToName}"`
       : `Dropped ${newNode.name} (${newNode.kind}) onto Design Canvas (${wx}, ${wy})`;
 
   return { ok: true, node: newNode, addedEdgeIds, nestedIntoName, appliedToName, summary };
+}
+
+/* =========================================================================
+ * 9. CONTAINER/PANEL-AWARE DROP SLOTS, HELPER GUIDES, CONTROL GUIDES & SMART RESIZE
+ * ========================================================================= */
+
+export type DesignPanelSubtype =
+  | 'autolayout_col'
+  | 'autolayout_row'
+  | 'dock_panel'
+  | 'grid_panel'
+  | 'split_panel'
+  | 'tab_panel'
+  | 'absolute_canvas';
+
+export interface DesignPanelHelperGuide {
+  kind: 'padding' | 'gap' | 'dock_zone' | 'grid_line' | 'split_divider' | 'badge';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  label?: string;
+  active?: boolean;
+}
+
+export interface DesignAlignmentGuide {
+  orientation: 'horizontal' | 'vertical';
+  pos: number;
+  from: number;
+  to: number;
+  kind: 'edge' | 'center' | 'spacing' | 'layout_snap';
+  label?: string;
+}
+
+export interface DesignDropSlotPlan {
+  targetContainerId: string | null;
+  targetContainerName: string;
+  targetContainerKind: string;
+  targetLayoutMode: DesignLayoutMode;
+  panelSubtype: DesignPanelSubtype;
+  insertIndex: number;
+  insertLine?: { x: number; y: number; width: number; height: number; orientation: 'horizontal' | 'vertical' };
+  slotRect?: { x: number; y: number; width: number; height: number };
+  slotLabel: string;
+  dockZone?: 'left' | 'right' | 'top' | 'bottom' | 'center';
+  panelGuides: DesignPanelHelperGuide[];
+  controlGuides: DesignAlignmentGuide[];
+  snappedX: number;
+  snappedY: number;
+}
+
+function classifyPanelSubtype(layer: DesignSceneLayer): DesignPanelSubtype {
+  if (layer.sourceNodeKind === 'dock_layout' || layer.sourceNodeKind === 'dock_pane') return 'dock_panel';
+  if (layer.sourceNodeKind === 'grid') return 'grid_panel';
+  if (layer.sourceNodeKind === 'split_view') return 'split_panel';
+  if (layer.sourceNodeKind === 'tab_view' || layer.sourceNodeKind === 'tabs') return 'tab_panel';
+  if (layer.layoutMode === 'VERTICAL') return 'autolayout_col';
+  if (layer.layoutMode === 'HORIZONTAL') return 'autolayout_row';
+  return 'absolute_canvas';
+}
+
+export function isDesignLayerContainer(layer: DesignSceneLayer): boolean {
+  return (
+    layer.sourceNodeKind === 'design_frame' ||
+    layer.sourceNodeKind === 'design_component' ||
+    layer.sourceNodeKind === 'tpl_root' ||
+    DESIGN_UI_CONTAINER_KINDS.has(layer.sourceNodeKind)
+  );
+}
+
+/**
+ * Generates visual per-panel helper guides (padding strips, Auto-Layout item gaps,
+ * Dock 5-zone compass lines, Grid columns/rows, Split divider & panel mode pill).
+ */
+export function computePanelHelperGuides(
+  container: DesignSceneLayer,
+  activeDockZone?: 'left' | 'right' | 'top' | 'bottom' | 'center'
+): DesignPanelHelperGuide[] {
+  const guides: DesignPanelHelperGuide[] = [];
+  const subtype = classifyPanelSubtype(container);
+  const { absX: x, absY: y, width: w, height: h } = container;
+  const pt = Math.max(0, container.paddingTop || 0);
+  const pr = Math.max(0, container.paddingRight || 0);
+  const pb = Math.max(0, container.paddingBottom || 0);
+  const pl = Math.max(0, container.paddingLeft || 0);
+
+  // Panel mode badge in top-right corner of the container
+  const badgeText =
+    subtype === 'autolayout_col'
+      ? `↓ VERTICAL · gap ${container.itemSpacing}px`
+      : subtype === 'autolayout_row'
+        ? `→ HORIZONTAL · gap ${container.itemSpacing}px`
+        : subtype === 'dock_panel'
+          ? '⊞ DOCK 5-ZONE'
+          : subtype === 'grid_panel'
+            ? '▦ GRID PANEL'
+            : subtype === 'split_panel'
+              ? '◫ SPLIT VIEW'
+              : subtype === 'tab_panel'
+                ? '⊟ TAB PANEL'
+                : '✛ ABSOLUTE FREE';
+  guides.push({ kind: 'badge', x: x + w, y: y - 20, width: 0, height: 18, label: badgeText });
+
+  // Inner padding helper strips
+  if (pt > 0) guides.push({ kind: 'padding', x, y, width: w, height: Math.min(pt, h / 2), label: pt >= 12 ? `${pt}` : undefined });
+  if (pb > 0) guides.push({ kind: 'padding', x, y: y + h - Math.min(pb, h / 2), width: w, height: Math.min(pb, h / 2) });
+  if (pl > 0) guides.push({ kind: 'padding', x, y: y + pt, width: Math.min(pl, w / 2), height: Math.max(0, h - pt - pb), label: pl >= 12 ? `${pl}` : undefined });
+  if (pr > 0) guides.push({ kind: 'padding', x: x + w - Math.min(pr, w / 2), y: y + pt, width: Math.min(pr, w / 2), height: Math.max(0, h - pt - pb) });
+
+  // Auto-Layout gap strips between consecutive children
+  if ((subtype === 'autolayout_col' || subtype === 'autolayout_row') && container.children.length >= 2) {
+    for (let i = 0; i < container.children.length - 1; i++) {
+      const a = container.children[i];
+      const b = container.children[i + 1];
+      if (subtype === 'autolayout_col') {
+        const gy = a.absY + a.height;
+        const gh = Math.max(0, b.absY - gy);
+        if (gh > 1) {
+          guides.push({
+            kind: 'gap',
+            x: x + pl,
+            y: gy,
+            width: Math.max(8, w - pl - pr),
+            height: gh,
+            label: `${Math.round(gh)}px`
+          });
+        }
+      } else {
+        const gx = a.absX + a.width;
+        const gw = Math.max(0, b.absX - gx);
+        if (gw > 1) {
+          guides.push({
+            kind: 'gap',
+            x: gx,
+            y: y + pt,
+            width: gw,
+            height: Math.max(8, h - pt - pb),
+            label: `${Math.round(gw)}px`
+          });
+        }
+      }
+    }
+  } else if (subtype === 'dock_panel') {
+    const edgeW = Math.round(w * 0.26);
+    const edgeH = Math.round(h * 0.24);
+    const zones: Array<{ id: 'left' | 'right' | 'top' | 'bottom' | 'center'; rx: number; ry: number; rw: number; rh: number }> = [
+      { id: 'top', rx: x + 4, ry: y + 4, rw: w - 8, rh: edgeH },
+      { id: 'bottom', rx: x + 4, ry: y + h - edgeH - 4, rw: w - 8, rh: edgeH },
+      { id: 'left', rx: x + 4, ry: y + edgeH + 6, rw: edgeW, rh: Math.max(16, h - edgeH * 2 - 12) },
+      { id: 'right', rx: x + w - edgeW - 4, ry: y + edgeH + 6, rw: edgeW, rh: Math.max(16, h - edgeH * 2 - 12) },
+      { id: 'center', rx: x + edgeW + 8, ry: y + edgeH + 6, rw: Math.max(24, w - edgeW * 2 - 16), rh: Math.max(16, h - edgeH * 2 - 12) }
+    ];
+    for (const z of zones) {
+      guides.push({
+        kind: 'dock_zone',
+        x: z.rx,
+        y: z.ry,
+        width: z.rw,
+        height: z.rh,
+        label: z.id.toUpperCase(),
+        active: activeDockZone === z.id
+      });
+    }
+  } else if (subtype === 'grid_panel') {
+    const cols = Math.max(2, Math.min(4, Math.round(w / 180)));
+    const rows = Math.max(2, Math.min(4, Math.round(h / 120)));
+    const cellW = (w - pl - pr) / cols;
+    const cellH = (h - pt - pb) / rows;
+    for (let c = 1; c < cols; c++) {
+      guides.push({ kind: 'grid_line', x: Math.round(x + pl + c * cellW), y: y + pt, width: 1, height: Math.max(8, h - pt - pb) });
+    }
+    for (let r = 1; r < rows; r++) {
+      guides.push({ kind: 'grid_line', x: x + pl, y: Math.round(y + pt + r * cellH), width: Math.max(8, w - pl - pr), height: 1 });
+    }
+  } else if (subtype === 'split_panel') {
+    guides.push({
+      kind: 'split_divider',
+      x: Math.round(x + w / 2),
+      y: y + 4,
+      width: 2,
+      height: Math.max(8, h - 8),
+      label: '50 / 50'
+    });
+  }
+
+  return guides;
+}
+
+/**
+ * Computes live Control Smart Alignment & Equal-Spacing Guides against sibling controls and parent centerlines.
+ */
+export function computeControlSnapGuides(
+  movingRect: { x: number; y: number; width: number; height: number },
+  siblings: ReadonlyArray<{ id: string; absX: number; absY: number; width: number; height: number }>,
+  opts: {
+    excludeId?: string;
+    threshold?: number;
+    gridStep?: number;
+    parentBounds?: { x: number; y: number; width: number; height: number } | null;
+  } = {}
+): { snappedX: number; snappedY: number; guides: DesignAlignmentGuide[] } {
+  const threshold = opts.threshold ?? 6;
+  const grid = opts.gridStep ?? 8;
+  const guides: DesignAlignmentGuide[] = [];
+
+  const peers = siblings.filter((s) => s.id !== opts.excludeId);
+  const targetsX: Array<{ val: number; fromY: number; toY: number; kind: 'edge' | 'center' }> = [];
+  const targetsY: Array<{ val: number; fromX: number; toX: number; kind: 'edge' | 'center' }> = [];
+
+  for (const s of peers) {
+    targetsX.push({ val: s.absX, fromY: s.absY, toY: s.absY + s.height, kind: 'edge' });
+    targetsX.push({ val: s.absX + s.width / 2, fromY: s.absY, toY: s.absY + s.height, kind: 'center' });
+    targetsX.push({ val: s.absX + s.width, fromY: s.absY, toY: s.absY + s.height, kind: 'edge' });
+
+    targetsY.push({ val: s.absY, fromX: s.absX, toX: s.absX + s.width, kind: 'edge' });
+    targetsY.push({ val: s.absY + s.height / 2, fromX: s.absX, toX: s.absX + s.width, kind: 'center' });
+    targetsY.push({ val: s.absY + s.height, fromX: s.absX, toX: s.absX + s.width, kind: 'edge' });
+  }
+
+  if (opts.parentBounds) {
+    const pb = opts.parentBounds;
+    targetsX.push({ val: pb.x + pb.width / 2, fromY: pb.y, toY: pb.y + pb.height, kind: 'center' });
+    targetsY.push({ val: pb.y + pb.height / 2, fromX: pb.x, toX: pb.x + pb.width, kind: 'center' });
+  }
+
+  let bestDx = Infinity;
+  let bestGuideX: DesignAlignmentGuide | null = null;
+  const myXEdges = [
+    { offset: 0, val: movingRect.x },
+    { offset: movingRect.width / 2, val: movingRect.x + movingRect.width / 2 },
+    { offset: movingRect.width, val: movingRect.x + movingRect.width }
+  ];
+  for (const me of myXEdges) {
+    for (const t of targetsX) {
+      const d = t.val - me.val;
+      if (Math.abs(d) <= threshold && Math.abs(d) < Math.abs(bestDx)) {
+        bestDx = d;
+        bestGuideX = {
+          orientation: 'vertical',
+          pos: Math.round(t.val),
+          from: Math.round(Math.min(t.fromY, movingRect.y)),
+          to: Math.round(Math.max(t.toY, movingRect.y + movingRect.height)),
+          kind: t.kind
+        };
+      }
+    }
+  }
+
+  let bestDy = Infinity;
+  let bestGuideY: DesignAlignmentGuide | null = null;
+  const myYEdges = [
+    { offset: 0, val: movingRect.y },
+    { offset: movingRect.height / 2, val: movingRect.y + movingRect.height / 2 },
+    { offset: movingRect.height, val: movingRect.y + movingRect.height }
+  ];
+  for (const me of myYEdges) {
+    for (const t of targetsY) {
+      const d = t.val - me.val;
+      if (Math.abs(d) <= threshold && Math.abs(d) < Math.abs(bestDy)) {
+        bestDy = d;
+        bestGuideY = {
+          orientation: 'horizontal',
+          pos: Math.round(t.val),
+          from: Math.round(Math.min(t.fromX, movingRect.x)),
+          to: Math.round(Math.max(t.toX, movingRect.x + movingRect.width)),
+          kind: t.kind
+        };
+      }
+    }
+  }
+
+  const snappedX =
+    bestGuideX !== null
+      ? Math.round(movingRect.x + bestDx)
+      : grid > 1
+        ? Math.round(movingRect.x / grid) * grid
+        : Math.round(movingRect.x);
+  const snappedY =
+    bestGuideY !== null
+      ? Math.round(movingRect.y + bestDy)
+      : grid > 1
+        ? Math.round(movingRect.y / grid) * grid
+        : Math.round(movingRect.y);
+
+  if (bestGuideX) guides.push(bestGuideX);
+  if (bestGuideY) guides.push(bestGuideY);
+
+  // Add spacing measurement pill to nearest overlapping neighbor on X or Y
+  let nearestGapX: { dist: number; x1: number; x2: number; midY: number } | null = null;
+  let nearestGapY: { dist: number; y1: number; y2: number; midX: number } | null = null;
+  for (const s of peers) {
+    const overlapY = Math.min(snappedY + movingRect.height, s.absY + s.height) - Math.max(snappedY, s.absY);
+    if (overlapY > 4) {
+      if (snappedX >= s.absX + s.width) {
+        const d = snappedX - (s.absX + s.width);
+        if (d > 2 && d < 160 && (!nearestGapX || d < nearestGapX.dist)) {
+          nearestGapX = { dist: d, x1: s.absX + s.width, x2: snappedX, midY: Math.round(Math.max(snappedY, s.absY) + overlapY / 2) };
+        }
+      } else if (s.absX >= snappedX + movingRect.width) {
+        const d = s.absX - (snappedX + movingRect.width);
+        if (d > 2 && d < 160 && (!nearestGapX || d < nearestGapX.dist)) {
+          nearestGapX = { dist: d, x1: snappedX + movingRect.width, x2: s.absX, midY: Math.round(Math.max(snappedY, s.absY) + overlapY / 2) };
+        }
+      }
+    }
+    const overlapX = Math.min(snappedX + movingRect.width, s.absX + s.width) - Math.max(snappedX, s.absX);
+    if (overlapX > 4) {
+      if (snappedY >= s.absY + s.height) {
+        const d = snappedY - (s.absY + s.height);
+        if (d > 2 && d < 160 && (!nearestGapY || d < nearestGapY.dist)) {
+          nearestGapY = { dist: d, y1: s.absY + s.height, y2: snappedY, midX: Math.round(Math.max(snappedX, s.absX) + overlapX / 2) };
+        }
+      } else if (s.absY >= snappedY + movingRect.height) {
+        const d = s.absY - (snappedY + movingRect.height);
+        if (d > 2 && d < 160 && (!nearestGapY || d < nearestGapY.dist)) {
+          nearestGapY = { dist: d, y1: snappedY + movingRect.height, y2: s.absY, midX: Math.round(Math.max(snappedX, s.absX) + overlapX / 2) };
+        }
+      }
+    }
+  }
+  if (nearestGapX) {
+    guides.push({
+      orientation: 'horizontal',
+      pos: nearestGapX.midY,
+      from: Math.round(nearestGapX.x1),
+      to: Math.round(nearestGapX.x2),
+      kind: 'spacing',
+      label: `${Math.round(nearestGapX.dist)}px`
+    });
+  }
+  if (nearestGapY) {
+    guides.push({
+      orientation: 'vertical',
+      pos: nearestGapY.midX,
+      from: Math.round(nearestGapY.y1),
+      to: Math.round(nearestGapY.y2),
+      kind: 'spacing',
+      label: `${Math.round(nearestGapY.dist)}px`
+    });
+  }
+
+  return { snappedX, snappedY, guides };
+}
+
+function collectDescendantIds(layer: DesignSceneLayer, out: Set<string>): void {
+  out.add(layer.sourceNodeId);
+  for (const ch of layer.children) collectDescendantIds(ch, out);
+}
+
+/**
+ * Container/Panel-Aware Drop Slot Solver shared by BOTH Palette → Designer DnD AND In-Designer drag & drop!
+ * Computes deepest eligible container at (worldX, worldY), exact insertion slot index, visual insertion bar / slot rect,
+ * per-panel helper guides, and control alignment guides.
+ */
+export function computeDesignDropSlot(
+  scene: DesignSceneDocument,
+  worldX: number,
+  worldY: number,
+  opts: {
+    draggedNodeId?: string | null;
+    draggedKind?: NodeKind;
+    previewWidth?: number;
+    previewHeight?: number;
+    gridStep?: number;
+  } = {}
+): DesignDropSlotPlan {
+  const grid = opts.gridStep ?? scene.gridSize ?? 8;
+  const pw = opts.previewWidth ?? 160;
+  const ph = opts.previewHeight ?? 44;
+
+  // Exclude dragged node and all its descendants so a container is never dropped inside itself!
+  const excludedIds = new Set<string>();
+  if (opts.draggedNodeId) {
+    const draggedLayer = scene.flatLayers.find((l) => l.sourceNodeId === opts.draggedNodeId);
+    if (draggedLayer) collectDescendantIds(draggedLayer, excludedIds);
+    else excludedIds.add(opts.draggedNodeId);
+  }
+
+  // Find deepest container whose bounding box contains (worldX, worldY)
+  const hitContainers: Array<{ layer: DesignSceneLayer; depth: number }> = [];
+  const walk = (layer: DesignSceneLayer, depth: number) => {
+    if (excludedIds.has(layer.sourceNodeId)) return;
+    const hit =
+      worldX >= layer.absX &&
+      worldX <= layer.absX + layer.width &&
+      worldY >= layer.absY &&
+      worldY <= layer.absY + layer.height;
+    if (hit && isDesignLayerContainer(layer)) {
+      hitContainers.push({ layer, depth });
+    }
+    for (const ch of layer.children) walk(ch, depth + 1);
+  };
+  for (const root of scene.rootLayers) walk(root, 0);
+
+  // Pick deepest container (prefer smallest area on tie)
+  hitContainers.sort((a, b) => b.depth - a.depth || a.layer.width * a.layer.height - b.layer.width * b.layer.height);
+  const target = hitContainers[0]?.layer || null;
+
+  if (!target) {
+    const snapRes = computeControlSnapGuides(
+      { x: worldX - pw / 2, y: worldY - ph / 2, width: pw, height: ph },
+      scene.rootLayers,
+      { excludeId: opts.draggedNodeId || undefined, gridStep: grid }
+    );
+    return {
+      targetContainerId: null,
+      targetContainerName: scene.pageName || 'Canvas',
+      targetContainerKind: 'canvas',
+      targetLayoutMode: 'NONE',
+      panelSubtype: 'absolute_canvas',
+      insertIndex: scene.rootLayers.length,
+      slotRect: { x: snapRes.snappedX, y: snapRes.snappedY, width: pw, height: ph },
+      slotLabel: `✛ Canvas (${snapRes.snappedX}, ${snapRes.snappedY})`,
+      panelGuides: [],
+      controlGuides: snapRes.guides,
+      snappedX: snapRes.snappedX,
+      snappedY: snapRes.snappedY
+    };
+  }
+
+  const subtype = classifyPanelSubtype(target);
+  const eligibleChildren = target.children.filter((c) => !excludedIds.has(c.sourceNodeId));
+  const pt = Math.max(0, target.paddingTop || 0);
+  const pr = Math.max(0, target.paddingRight || 0);
+  const pb = Math.max(0, target.paddingBottom || 0);
+  const pl = Math.max(0, target.paddingLeft || 0);
+  const innerX = target.absX + pl;
+  const innerY = target.absY + pt;
+  const innerW = Math.max(24, target.width - pl - pr);
+  const innerH = Math.max(24, target.height - pt - pb);
+
+  // 1. VERTICAL Auto-Layout Container
+  if (subtype === 'autolayout_col') {
+    let insertIndex = eligibleChildren.length;
+    for (let i = 0; i < eligibleChildren.length; i++) {
+      const ch = eligibleChildren[i];
+      if (worldY < ch.absY + ch.height / 2) {
+        insertIndex = i;
+        break;
+      }
+    }
+    let lineY = innerY;
+    if (eligibleChildren.length > 0) {
+      if (insertIndex === 0) lineY = Math.max(target.absY + 4, eligibleChildren[0].absY - Math.round((target.itemSpacing || 12) / 2));
+      else if (insertIndex >= eligibleChildren.length) {
+        const last = eligibleChildren[eligibleChildren.length - 1];
+        lineY = Math.min(target.absY + target.height - 4, last.absY + last.height + Math.round((target.itemSpacing || 12) / 2));
+      } else {
+        const prev = eligibleChildren[insertIndex - 1];
+        const next = eligibleChildren[insertIndex];
+        lineY = Math.round((prev.absY + prev.height + next.absY) / 2);
+      }
+    }
+    return {
+      targetContainerId: target.sourceNodeId,
+      targetContainerName: target.name,
+      targetContainerKind: target.sourceNodeKind,
+      targetLayoutMode: 'VERTICAL',
+      panelSubtype: subtype,
+      insertIndex,
+      insertLine: { x: innerX, y: lineY - 2, width: innerW, height: 4, orientation: 'horizontal' },
+      slotRect: { x: innerX, y: Math.max(innerY, lineY - 12), width: innerW, height: 24 },
+      slotLabel: `↓ Slot #${insertIndex + 1} in "${target.name}" (VERTICAL)`,
+      panelGuides: computePanelHelperGuides(target),
+      controlGuides: [],
+      snappedX: 0,
+      snappedY: 0
+    };
+  }
+
+  // 2. HORIZONTAL Auto-Layout Container
+  if (subtype === 'autolayout_row') {
+    let insertIndex = eligibleChildren.length;
+    for (let i = 0; i < eligibleChildren.length; i++) {
+      const ch = eligibleChildren[i];
+      if (worldX < ch.absX + ch.width / 2) {
+        insertIndex = i;
+        break;
+      }
+    }
+    let lineX = innerX;
+    if (eligibleChildren.length > 0) {
+      if (insertIndex === 0) lineX = Math.max(target.absX + 4, eligibleChildren[0].absX - Math.round((target.itemSpacing || 12) / 2));
+      else if (insertIndex >= eligibleChildren.length) {
+        const last = eligibleChildren[eligibleChildren.length - 1];
+        lineX = Math.min(target.absX + target.width - 4, last.absX + last.width + Math.round((target.itemSpacing || 12) / 2));
+      } else {
+        const prev = eligibleChildren[insertIndex - 1];
+        const next = eligibleChildren[insertIndex];
+        lineX = Math.round((prev.absX + prev.width + next.absX) / 2);
+      }
+    }
+    return {
+      targetContainerId: target.sourceNodeId,
+      targetContainerName: target.name,
+      targetContainerKind: target.sourceNodeKind,
+      targetLayoutMode: 'HORIZONTAL',
+      panelSubtype: subtype,
+      insertIndex,
+      insertLine: { x: lineX - 2, y: innerY, width: 4, height: innerH, orientation: 'vertical' },
+      slotRect: { x: Math.max(innerX, lineX - 12), y: innerY, width: 24, height: innerH },
+      slotLabel: `→ Slot #${insertIndex + 1} in "${target.name}" (HORIZONTAL)`,
+      panelGuides: computePanelHelperGuides(target),
+      controlGuides: [],
+      snappedX: 0,
+      snappedY: 0
+    };
+  }
+
+  // 3. DOCK 5-Zone Panel
+  if (subtype === 'dock_panel') {
+    const rx = (worldX - target.absX) / Math.max(1, target.width);
+    const ry = (worldY - target.absY) / Math.max(1, target.height);
+    const dockZone: 'left' | 'right' | 'top' | 'bottom' | 'center' =
+      ry < 0.25 ? 'top' : ry > 0.75 ? 'bottom' : rx < 0.27 ? 'left' : rx > 0.73 ? 'right' : 'center';
+    const guides = computePanelHelperGuides(target, dockZone);
+    const zoneGuide = guides.find((g) => g.kind === 'dock_zone' && g.active);
+    return {
+      targetContainerId: target.sourceNodeId,
+      targetContainerName: target.name,
+      targetContainerKind: target.sourceNodeKind,
+      targetLayoutMode: target.layoutMode,
+      panelSubtype: subtype,
+      insertIndex: eligibleChildren.length,
+      dockZone,
+      slotRect: zoneGuide
+        ? { x: zoneGuide.x, y: zoneGuide.y, width: zoneGuide.width, height: zoneGuide.height }
+        : { x: innerX, y: innerY, width: innerW, height: innerH },
+      slotLabel: `⊞ Dock: ${dockZone.toUpperCase()} in "${target.name}"`,
+      panelGuides: guides,
+      controlGuides: [],
+      snappedX: 0,
+      snappedY: 0
+    };
+  }
+
+  // 4. GRID Panel
+  if (subtype === 'grid_panel') {
+    const cols = Math.max(2, Math.min(4, Math.round(target.width / 180)));
+    const rows = Math.max(2, Math.min(4, Math.round(target.height / 120)));
+    const cellW = innerW / cols;
+    const cellH = innerH / rows;
+    const col = Math.max(0, Math.min(cols - 1, Math.floor((worldX - innerX) / Math.max(1, cellW))));
+    const row = Math.max(0, Math.min(rows - 1, Math.floor((worldY - innerY) / Math.max(1, cellH))));
+    const insertIndex = Math.min(eligibleChildren.length, row * cols + col);
+    return {
+      targetContainerId: target.sourceNodeId,
+      targetContainerName: target.name,
+      targetContainerKind: target.sourceNodeKind,
+      targetLayoutMode: target.layoutMode,
+      panelSubtype: subtype,
+      insertIndex,
+      slotRect: {
+        x: Math.round(innerX + col * cellW + 4),
+        y: Math.round(innerY + row * cellH + 4),
+        width: Math.max(20, Math.round(cellW - 8)),
+        height: Math.max(20, Math.round(cellH - 8))
+      },
+      slotLabel: `▦ Grid Cell (${col + 1}, ${row + 1}) in "${target.name}"`,
+      panelGuides: computePanelHelperGuides(target),
+      controlGuides: [],
+      snappedX: Math.round(col * cellW),
+      snappedY: Math.round(row * cellH)
+    };
+  }
+
+  // 5. SPLIT Panel
+  if (subtype === 'split_panel') {
+    const isLeft = worldX < target.absX + target.width / 2;
+    const insertIndex = isLeft ? 0 : Math.min(eligibleChildren.length, 1);
+    return {
+      targetContainerId: target.sourceNodeId,
+      targetContainerName: target.name,
+      targetContainerKind: target.sourceNodeKind,
+      targetLayoutMode: target.layoutMode,
+      panelSubtype: subtype,
+      insertIndex,
+      slotRect: {
+        x: isLeft ? target.absX + 6 : Math.round(target.absX + target.width / 2 + 4),
+        y: target.absY + 6,
+        width: Math.max(24, Math.round(target.width / 2 - 10)),
+        height: Math.max(24, target.height - 12)
+      },
+      slotLabel: `◫ ${isLeft ? 'Left Pane' : 'Right Pane'} in "${target.name}"`,
+      panelGuides: computePanelHelperGuides(target),
+      controlGuides: [],
+      snappedX: isLeft ? 0 : Math.round(target.width / 2),
+      snappedY: 0
+    };
+  }
+
+  // 6. ABSOLUTE Freeform Container (`layoutMode === 'NONE'`)
+  const snapRes = computeControlSnapGuides(
+    { x: worldX - pw / 2, y: worldY - ph / 2, width: pw, height: ph },
+    eligibleChildren,
+    {
+      excludeId: opts.draggedNodeId || undefined,
+      gridStep: grid,
+      parentBounds: { x: target.absX, y: target.absY, width: target.width, height: target.height }
+    }
+  );
+  const localX = Math.max(0, Math.round(snapRes.snappedX - target.absX));
+  const localY = Math.max(0, Math.round(snapRes.snappedY - target.absY));
+  return {
+    targetContainerId: target.sourceNodeId,
+    targetContainerName: target.name,
+    targetContainerKind: target.sourceNodeKind,
+    targetLayoutMode: 'NONE',
+    panelSubtype: 'absolute_canvas',
+    insertIndex: eligibleChildren.length,
+    slotRect: { x: target.absX + localX, y: target.absY + localY, width: pw, height: ph },
+    slotLabel: `✛ Absolute (${localX}, ${localY}) inside "${target.name}"`,
+    panelGuides: computePanelHelperGuides(target),
+    controlGuides: snapRes.guides,
+    snappedX: localX,
+    snappedY: localY
+  };
+}
+
+/**
+ * Reparents or reorders an existing layer in the SpecGraph according to a computed `DesignDropSlotPlan`.
+ * Handles both native `design_*` nodes and standard LeanUI View/Control/ControlTemplate nodes cleanly!
+ */
+export function reparentOrReorderDesignLayer(
+  graph: SpecGraph,
+  nodeId: string,
+  plan: DesignDropSlotPlan
+): { ok: boolean; changed: boolean; summary: string } {
+  const node = graph.nodes.find((n) => n.id === nodeId);
+  if (!node) return { ok: false, changed: false, summary: 'Node not found' };
+  if (plan.targetContainerId === nodeId) return { ok: false, changed: false, summary: 'Cannot drop layer into itself' };
+
+  const isNativeDesign = DESIGN_LAYER_KIND_SET.has(node.kind);
+  const isTplPart = node.kind === 'tpl_part';
+  const targetNode = plan.targetContainerId ? graph.nodes.find((n) => n.id === plan.targetContainerId) || null : null;
+
+  // Cycle guard: walk up targetNode's ancestors to ensure nodeId is not an ancestor of targetNode
+  if (targetNode) {
+    const visited = new Set<string>();
+    let curId: string | null = targetNode.id;
+    while (curId && !visited.has(curId)) {
+      if (curId === nodeId) return { ok: false, changed: false, summary: 'Cycle prevented: cannot drop parent inside its child' };
+      visited.add(curId);
+      const pe = graph.edges.find(
+        (e) =>
+          (e.fromNode === curId && (e.toPort === 'children' || e.toPort === 'layers' || e.toPort === 'content')) ||
+          (e.toNode === curId && (e.toPort === 'parent' || e.fromPort === 'children' || e.fromPort === 'parts'))
+      );
+      if (!pe) break;
+      curId = pe.fromNode === curId ? pe.toNode : pe.fromNode;
+    }
+  }
+
+  // Remove old containment edge(s) for `nodeId` IN-PLACE so shared array references (e.g. StudioState.edges) stay synced!
+  const pageNode = graph.nodes.find((n) => n.kind === 'design_page');
+  for (let i = graph.edges.length - 1; i >= 0; i--) {
+    const e = graph.edges[i];
+    const shouldRemove = isNativeDesign
+      ? e.fromNode === nodeId && (e.toPort === 'children' || e.toPort === 'layers' || e.toPort === 'content')
+      : e.toNode === nodeId && (e.toPort === 'parent' || e.fromPort === 'children' || e.fromPort === 'parts');
+    if (shouldRemove) graph.edges.splice(i, 1);
+  }
+
+  // Insert new containment edge at exact `plan.insertIndex`
+  if (targetNode) {
+    if (isNativeDesign && (targetNode.kind === 'design_frame' || targetNode.kind === 'design_component')) {
+      insertContainmentEdgeAtIndex(
+        graph,
+        { id: uid('de'), fromNode: nodeId, fromPort: 'layer', toNode: targetNode.id, toPort: 'children' },
+        targetNode.id,
+        'child_to_parent',
+        plan.insertIndex
+      );
+    } else if (isTplPart && targetNode.kind === 'tpl_root') {
+      insertContainmentEdgeAtIndex(
+        graph,
+        { id: uid('de'), fromNode: targetNode.id, fromPort: 'parts', toNode: nodeId, toPort: 'parent' },
+        targetNode.id,
+        'parent_to_child',
+        plan.insertIndex
+      );
+    } else if (!isNativeDesign && DESIGN_UI_CONTAINER_KINDS.has(targetNode.kind)) {
+      insertContainmentEdgeAtIndex(
+        graph,
+        { id: uid('de'), fromNode: targetNode.id, fromPort: 'children', toNode: nodeId, toPort: 'parent' },
+        targetNode.id,
+        'parent_to_child',
+        plan.insertIndex
+      );
+    } else if (isNativeDesign && pageNode) {
+      graph.edges.push({ id: uid('de'), fromNode: nodeId, fromPort: 'layer', toNode: pageNode.id, toPort: 'layers' });
+    }
+  } else if (isNativeDesign && pageNode) {
+    graph.edges.push({ id: uid('de'), fromNode: nodeId, fromPort: 'layer', toNode: pageNode.id, toPort: 'layers' });
+  }
+
+  if (plan.dockZone && node.kind === 'dock_pane') {
+    (node as { zone?: string }).zone = plan.dockZone;
+  }
+
+  // Update absolute coordinates whenever dropped into an absolute container or root canvas
+  if (!targetNode || plan.targetLayoutMode === 'NONE') {
+    applyDesignLayerPatch(graph, nodeId, { designX: plan.snappedX, designY: plan.snappedY });
+  }
+
+  return {
+    ok: true,
+    changed: true,
+    summary: targetNode
+      ? `Moved "${node.name}" → ${plan.slotLabel}`
+      : `Detached "${node.name}" to Canvas (${plan.snappedX}, ${plan.snappedY})`
+  };
+}
+
+export interface DesignSmartResizeResult {
+  mode: 'absolute' | 'layout_child' | 'layout_container';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  snappedFillWidth?: boolean;
+  snappedFillHeight?: boolean;
+  snappedHug?: boolean;
+  badgeText: string;
+  guides: DesignAlignmentGuide[];
+  panelGuides: DesignPanelHelperGuide[];
+}
+
+/**
+ * Layout-Aware Smart Resize Solver:
+ * - Inside an Auto-Layout Parent (`HORIZONTAL` / `VERTICAL`): resizes cleanly in flow without fighting parent x/y,
+ *   and snaps cross-axis within 8px to `↔ Fill Parent`.
+ * - On an Auto-Layout Container itself: snaps within 8px to `⊡ Hug Contents` and shows live padding/gap panel guides.
+ * - In Absolute / Free positioning: supports all 8 handles, Shift aspect-ratio lock, Alt center-outward resize,
+ *   and live Control Alignment Guides against sibling edges & parent centerlines.
+ */
+export function computeSmartResize(
+  scene: DesignSceneDocument,
+  nodeId: string,
+  dir: string,
+  deltaX: number,
+  deltaY: number,
+  opts: {
+    origRect: { x: number; y: number; absX: number; absY: number; width: number; height: number };
+    gridStep?: number;
+    shiftLockAspect?: boolean;
+    altFromCenter?: boolean;
+  }
+): DesignSmartResizeResult {
+  const layer = scene.flatLayers.find((l) => l.sourceNodeId === nodeId);
+  const parent = layer?.parentId ? scene.flatLayers.find((l) => l.id === layer.parentId) || null : null;
+  const grid = opts.gridStep ?? 4;
+  const { x: ox, y: oy, absX: oAbsX, absY: oAbsY, width: ow, height: oh } = opts.origRect;
+  const aspect = oh > 0 ? ow / oh : 1;
+
+  const parentIsAutoLayout = Boolean(parent && (parent.layoutMode === 'HORIZONTAL' || parent.layoutMode === 'VERTICAL'));
+  const selfIsAutoLayout = Boolean(layer && (layer.layoutMode === 'HORIZONTAL' || layer.layoutMode === 'VERTICAL'));
+
+  let nx = ox;
+  let ny = oy;
+  let nw = ow;
+  let nh = oh;
+  const guides: DesignAlignmentGuide[] = [];
+  const panelGuides: DesignPanelHelperGuide[] = [];
+  let snappedFillWidth = false;
+  let snappedFillHeight = false;
+  let snappedHug = false;
+
+  const snapVal = (v: number) => (grid > 1 ? Math.round(v / grid) * grid : Math.round(v));
+
+  if (parentIsAutoLayout && parent) {
+    // Layout-Aware Child Resize: parent manages (x, y); dragging W/E adjusts width, N/S adjusts height
+    const rawW = dir.includes('e') ? ow + deltaX : dir.includes('w') ? ow - deltaX : ow;
+    const rawH = dir.includes('s') ? oh + deltaY : dir.includes('n') ? oh - deltaY : oh;
+    nw = Math.max(24, snapVal(rawW));
+    nh = Math.max(16, snapVal(rawH));
+
+    if (opts.shiftLockAspect && (dir.includes('e') || dir.includes('w')) && (dir.includes('n') || dir.includes('s'))) {
+      nh = Math.max(16, snapVal(nw / aspect));
+    }
+
+    const parentInnerW = Math.max(24, parent.width - (parent.paddingLeft || 0) - (parent.paddingRight || 0));
+    const parentInnerH = Math.max(16, parent.height - (parent.paddingTop || 0) - (parent.paddingBottom || 0));
+
+    if (parent.layoutMode === 'VERTICAL' && (dir.includes('e') || dir.includes('w')) && Math.abs(nw - parentInnerW) <= 10) {
+      nw = Math.round(parentInnerW);
+      snappedFillWidth = true;
+      guides.push({
+        orientation: 'horizontal',
+        pos: Math.round(oAbsY + nh / 2),
+        from: Math.round(parent.absX + (parent.paddingLeft || 0)),
+        to: Math.round(parent.absX + parent.width - (parent.paddingRight || 0)),
+        kind: 'layout_snap',
+        label: '↔ Fill Parent W'
+      });
+    }
+    if (parent.layoutMode === 'HORIZONTAL' && (dir.includes('n') || dir.includes('s')) && Math.abs(nh - parentInnerH) <= 10) {
+      nh = Math.round(parentInnerH);
+      snappedFillHeight = true;
+      guides.push({
+        orientation: 'vertical',
+        pos: Math.round(oAbsX + nw / 2),
+        from: Math.round(parent.absY + (parent.paddingTop || 0)),
+        to: Math.round(parent.absY + parent.height - (parent.paddingBottom || 0)),
+        kind: 'layout_snap',
+        label: '↕ Fill Parent H'
+      });
+    }
+
+    panelGuides.push(...computePanelHelperGuides(parent));
+    const fillTag = snappedFillWidth ? ' · Fill W' : snappedFillHeight ? ' · Fill H' : '';
+    return {
+      mode: 'layout_child',
+      x: ox,
+      y: oy,
+      width: nw,
+      height: nh,
+      snappedFillWidth,
+      snappedFillHeight,
+      badgeText: `${nw} × ${nh} · Flow (${parent.layoutMode})${fillTag}`,
+      guides,
+      panelGuides
+    };
+  }
+
+  // Absolute or Auto-Layout Container Resize (full 8-handle geometry)
+  const scaleMult = opts.altFromCenter ? 2 : 1;
+  if (dir.includes('e')) nw = Math.max(24, snapVal(ow + deltaX * scaleMult));
+  if (dir.includes('s')) nh = Math.max(16, snapVal(oh + deltaY * scaleMult));
+  if (dir.includes('w')) {
+    nw = Math.max(24, snapVal(ow - deltaX * scaleMult));
+    nx = opts.altFromCenter ? Math.round(ox + (ow - nw) / 2) : Math.round(ox + (ow - nw));
+  }
+  if (dir.includes('n')) {
+    nh = Math.max(16, snapVal(oh - deltaY * scaleMult));
+    ny = opts.altFromCenter ? Math.round(oy + (oh - nh) / 2) : Math.round(oy + (oh - nh));
+  }
+  if (opts.altFromCenter) {
+    if (dir.includes('e')) nx = Math.round(ox - (nw - ow) / 2);
+    if (dir.includes('s')) ny = Math.round(oy - (nh - oh) / 2);
+  }
+  if (opts.shiftLockAspect && (dir.includes('e') || dir.includes('w')) && (dir.includes('n') || dir.includes('s'))) {
+    nh = Math.max(16, snapVal(nw / aspect));
+    if (dir.includes('n')) ny = Math.round(oy + (oh - nh));
+  }
+
+  // If resizing an Auto-Layout Container with children, snap near Hug Contents size!
+  if (selfIsAutoLayout && layer && layer.children.length > 0) {
+    const isRow = layer.layoutMode === 'HORIZONTAL';
+    const gap = Math.max(0, layer.itemSpacing || 0);
+    const pt = Math.max(0, layer.paddingTop || 0);
+    const pr = Math.max(0, layer.paddingRight || 0);
+    const pb = Math.max(0, layer.paddingBottom || 0);
+    const pl = Math.max(0, layer.paddingLeft || 0);
+    const sumMain = layer.children.reduce((acc, ch) => acc + (isRow ? ch.width : ch.height), 0) + Math.max(0, layer.children.length - 1) * gap;
+    const maxCross = layer.children.reduce((acc, ch) => Math.max(acc, isRow ? ch.height : ch.width), 0);
+    const hugW = Math.round(pl + pr + (isRow ? sumMain : maxCross));
+    const hugH = Math.round(pt + pb + (isRow ? maxCross : sumMain));
+    if ((dir.includes('e') || dir.includes('w')) && Math.abs(nw - hugW) <= 10) {
+      nw = hugW;
+      snappedHug = true;
+    }
+    if ((dir.includes('s') || dir.includes('n')) && Math.abs(nh - hugH) <= 10) {
+      nh = hugH;
+      snappedHug = true;
+    }
+    const previewContainer: DesignSceneLayer = { ...layer, width: nw, height: nh, absX: oAbsX + (nx - ox), absY: oAbsY + (ny - oy) };
+    panelGuides.push(...computePanelHelperGuides(previewContainer));
+  }
+
+  // Control Alignment Guides for dragged edges against sibling layers
+  const peers = parent ? parent.children : scene.rootLayers;
+  const curAbsX = oAbsX + (nx - ox);
+  const curAbsY = oAbsY + (ny - oy);
+  const threshold = 6;
+  for (const s of peers) {
+    if (s.sourceNodeId === nodeId) continue;
+    if (dir.includes('e')) {
+      for (const targetX of [s.absX, s.absX + s.width]) {
+        if (Math.abs(curAbsX + nw - targetX) <= threshold) {
+          nw = Math.max(24, Math.round(targetX - curAbsX));
+          guides.push({
+            orientation: 'vertical',
+            pos: Math.round(targetX),
+            from: Math.round(Math.min(curAbsY, s.absY)),
+            to: Math.round(Math.max(curAbsY + nh, s.absY + s.height)),
+            kind: 'edge'
+          });
+          break;
+        }
+      }
+    }
+    if (dir.includes('s')) {
+      for (const targetY of [s.absY, s.absY + s.height]) {
+        if (Math.abs(curAbsY + nh - targetY) <= threshold) {
+          nh = Math.max(16, Math.round(targetY - curAbsY));
+          guides.push({
+            orientation: 'horizontal',
+            pos: Math.round(targetY),
+            from: Math.round(Math.min(curAbsX, s.absX)),
+            to: Math.round(Math.max(curAbsX + nw, s.absX + s.width)),
+            kind: 'edge'
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  const mode: DesignSmartResizeResult['mode'] = selfIsAutoLayout ? 'layout_container' : 'absolute';
+  const badgeText =
+    mode === 'layout_container'
+      ? `${nw} × ${nh} · Auto-Layout${snappedHug ? ' (⊡ Hug)' : ''}`
+      : `${nw} × ${nh} · Absolute${opts.shiftLockAspect ? ' (Ratio)' : ''}`;
+
+  return {
+    mode,
+    x: nx,
+    y: ny,
+    width: nw,
+    height: nh,
+    snappedHug,
+    badgeText,
+    guides,
+    panelGuides
+  };
 }

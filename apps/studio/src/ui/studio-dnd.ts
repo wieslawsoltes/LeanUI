@@ -30,9 +30,10 @@ import {
 } from './canvas-dnd.js';
 import { showToast } from './dom.js';
 import {
-  designClientToWorld,
+  clearDesignGuidesOverlay,
   dropPaletteNodeOntoDesignStage,
-  panDesignCanvasBy
+  panDesignCanvasBy,
+  previewDesignDropSlotAtClient
 } from './design-canvas-stage.js';
 import { dropModuleOntoExplode } from './explode-stage.js';
 import {
@@ -101,6 +102,7 @@ interface ResolvedDropTarget {
   secondaryId?: string | null;
   position?: 'before' | 'after' | 'inside';
   insertIndex?: number;
+  dockZone?: 'left' | 'right' | 'top' | 'bottom' | 'center';
 }
 
 function getPayloadMeta(payload: StudioDragPayload): { title: string; badge: string; color: string } {
@@ -1082,6 +1084,7 @@ function resolveDropTarget(
       const isTplScope = state.nodes.some((n) => n.kind === 'tpl_root' || n.kind === 'tpl_part');
       const cap = classifyNodeForDesignCanvas(payload.kind, isTplScope);
       if (!cap.valid) {
+        clearDesignGuidesOverlay();
         return {
           kind: 'design_invalid',
           label: `⊘ ${payload.label}: ${cap.reason || 'Non-UI node — drop onto ◈ Graph Canvas'}`,
@@ -1092,6 +1095,7 @@ function resolveDropTarget(
       }
 
       if ((cap.role === 'design_modifier' || cap.role === 'style_token') && hoveredNode && hoveredLayerEl) {
+        clearDesignGuidesOverlay();
         return {
           kind: 'design_layer',
           label: `🎨 Apply ${payload.label} → "${hoveredNode.name}"`,
@@ -1102,6 +1106,7 @@ function resolveDropTarget(
         };
       }
       if (cap.role === 'design_variable') {
+        clearDesignGuidesOverlay();
         return {
           kind: 'design_canvas',
           label: `+ Add Token ${payload.label} to Design Variables`,
@@ -1110,31 +1115,30 @@ function resolveDropTarget(
           highlightClass: 'studio-dnd-surface-active'
         };
       }
-      if (hoveredNode && hoveredLayerEl) {
-        const isContainerTarget =
-          hoveredNode.kind === 'design_frame' ||
-          hoveredNode.kind === 'design_component' ||
-          hoveredNode.kind === 'tpl_root' ||
-          CONTAINER_VIEW_KINDS.has(hoveredNode.kind);
-        if (isContainerTarget) {
-          return {
-            kind: 'design_layer',
-            label: `⬇ Nest ${payload.label} inside "${hoveredNode.name}"`,
-            accentMode: 'valid',
-            highlightEl: hoveredLayerEl,
-            highlightClass: 'vd-drop-target',
-            targetId: hoveredNode.id
-          };
-        }
+
+      // Container / Panel-Aware Drop Slot Solver + Live Panel Helper Guides + Control Alignment Guides!
+      const plan = previewDesignDropSlotAtClient(state, cx, cy, { draggedKind: payload.kind });
+      if (plan.targetContainerId) {
+        const containerEl = designStageEl?.querySelector<HTMLElement>(`[data-vd-layer="${plan.targetContainerId}"]`) || hoveredLayerEl;
+        return {
+          kind: 'design_layer',
+          label: `⬇ ${payload.label} → ${plan.slotLabel}`,
+          accentMode: 'valid',
+          highlightEl: containerEl || designVp,
+          highlightClass: containerEl ? 'vd-drop-target' : 'studio-dnd-surface-active',
+          targetId: plan.targetContainerId,
+          insertIndex: plan.insertIndex,
+          dockZone: plan.dockZone
+        };
       }
-      const wpt = designClientToWorld(cx, cy);
       return {
         kind: 'design_canvas',
-        label: `🎨 Drop ${payload.label} on Design Canvas (${Math.round(wpt.x / 8) * 8}, ${Math.round(wpt.y / 8) * 8})`,
+        label: `🎨 ${payload.label} → ${plan.slotLabel}`,
         accentMode: 'valid',
         highlightEl: designVp,
         highlightClass: 'studio-dnd-surface-active',
-        targetId: hoveredNode?.id || null
+        targetId: null,
+        insertIndex: plan.insertIndex
       };
     }
 
@@ -1330,6 +1334,9 @@ export function initUniversalStudioDragDrop(
       clearHighlight();
 
       latestResolved = resolveDropTarget(lastX, lastY, payload, state);
+      if (latestResolved.kind !== 'design_canvas' && latestResolved.kind !== 'design_layer') {
+        clearDesignGuidesOverlay();
+      }
 
       // Rich Graph Canvas live wire-splitting & magnetic auto-connect preview!
       const canvasSpec = getCanvasNodeKindAndProps();
@@ -1478,6 +1485,8 @@ export function initUniversalStudioDragDrop(
                 clientX: cx,
                 clientY: cy,
                 targetLayerNodeId: resolved.targetId || null,
+                insertIndex: resolved.insertIndex,
+                dockZone: resolved.dockZone,
                 extraProps: payload.extraProps
               }
             );
@@ -1726,6 +1735,7 @@ export function initUniversalStudioDragDrop(
       canvasViewport?.classList.remove('dnd-active');
       clearHighlight();
       clearDropFeedback();
+      clearDesignGuidesOverlay();
       pillGhostEl?.remove();
       canvasGhostEl?.remove();
       pillGhostEl = null;

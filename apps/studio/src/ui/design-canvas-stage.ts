@@ -4,13 +4,23 @@ import {
   auditDesignHeuristics,
   autoFixDesignHeuristics,
   classifyNodeForDesignCanvas,
+  computeControlSnapGuides,
+  computeDesignDropSlot,
+  computePanelHelperGuides,
+  computeSmartResize,
   createDefaultNode,
   dropNodeOntoDesignCanvas,
   exportGraphToFigmaBundle,
   generateDesignGraphFromPrompt,
+  isDesignLayerContainer,
   projectGraphToDesignScene,
+  reparentOrReorderDesignLayer,
   uid,
+  type DesignAlignmentGuide,
+  type DesignDropSlotPlan,
   type DesignFrameNode,
+  type DesignPanelHelperGuide,
+  type DesignSceneDocument,
   type DesignSceneLayer,
   type DesignVectorAtomNode,
   type GraphNode,
@@ -38,6 +48,7 @@ interface DesignViewportState {
   tool: 'select' | 'pan';
   spaceHeld: boolean;
   showGrid: boolean;
+  showGuides: boolean;
   showLayersRail: boolean;
   showPropsRail: boolean;
   lastSplitMode: boolean;
@@ -56,6 +67,7 @@ const vpState: DesignViewportState = {
   tool: 'select',
   spaceHeld: false,
   showGrid: true,
+  showGuides: true,
   showLayersRail: true,
   showPropsRail: true,
   lastSplitMode: false,
@@ -68,6 +80,7 @@ const vpState: DesignViewportState = {
 };
 
 let activeSceneLayersForFit: DesignSceneLayer[] = [];
+let activeSceneDoc: DesignSceneDocument | null = null;
 let globalDesignKeysBound = false;
 
 export function designClientToWorld(clientX: number, clientY: number): { x: number; y: number } {
@@ -86,6 +99,138 @@ export function panDesignCanvasBy(dx: number, dy: number): void {
   applyDesignCameraDom();
 }
 
+function buildGuidesOverlayHtml(opts: {
+  panelGuides?: DesignPanelHelperGuide[];
+  controlGuides?: DesignAlignmentGuide[];
+  dropPlan?: DesignDropSlotPlan | null;
+}): string {
+  const parts: string[] = [];
+
+  for (const pg of opts.panelGuides || []) {
+    if (pg.kind === 'padding') {
+      parts.push(
+        `<div class="vd-guide-padding" style="left:${pg.x}px;top:${pg.y}px;width:${pg.width}px;height:${pg.height}px">${pg.label ? `<span class="vd-guide-mini-lbl">${esc(pg.label)}</span>` : ''}</div>`
+      );
+    } else if (pg.kind === 'gap') {
+      parts.push(
+        `<div class="vd-guide-gap" style="left:${pg.x}px;top:${pg.y}px;width:${pg.width}px;height:${pg.height}px">${pg.label ? `<span class="vd-guide-mini-lbl">${esc(pg.label)}</span>` : ''}</div>`
+      );
+    } else if (pg.kind === 'dock_zone') {
+      parts.push(
+        `<div class="vd-guide-dock-zone${pg.active ? ' active' : ''}" style="left:${pg.x}px;top:${pg.y}px;width:${pg.width}px;height:${pg.height}px">${esc(pg.label || '')}</div>`
+      );
+    } else if (pg.kind === 'grid_line') {
+      parts.push(
+        `<div class="vd-guide-grid-line" style="left:${pg.x}px;top:${pg.y}px;width:${Math.max(1, pg.width)}px;height:${Math.max(1, pg.height)}px"></div>`
+      );
+    } else if (pg.kind === 'split_divider') {
+      parts.push(
+        `<div class="vd-guide-split-div" style="left:${pg.x}px;top:${pg.y}px;width:${pg.width}px;height:${pg.height}px"></div>`
+      );
+    } else if (pg.kind === 'badge' && pg.label) {
+      parts.push(
+        `<div class="vd-guide-panel-badge" style="left:${pg.x}px;top:${pg.y}px">${esc(pg.label)}</div>`
+      );
+    }
+  }
+
+  const dp = opts.dropPlan;
+  if (dp) {
+    if (dp.slotRect) {
+      parts.push(
+        `<div class="vd-drop-slot-box" data-vd-slot-box style="left:${dp.slotRect.x}px;top:${dp.slotRect.y}px;width:${dp.slotRect.width}px;height:${dp.slotRect.height}px"></div>`
+      );
+    }
+    if (dp.insertLine) {
+      const il = dp.insertLine;
+      parts.push(
+        `<div class="vd-drop-slot-line ${il.orientation}" data-vd-slot-line style="left:${il.x}px;top:${il.y}px;width:${il.width}px;height:${il.height}px"></div>`
+      );
+    }
+    const pillX = dp.insertLine ? dp.insertLine.x + 8 : dp.slotRect ? dp.slotRect.x : dp.snappedX;
+    const pillY = dp.insertLine ? dp.insertLine.y - 24 : dp.slotRect ? dp.slotRect.y - 24 : dp.snappedY - 24;
+    if (dp.slotLabel) {
+      parts.push(
+        `<div class="vd-drop-slot-pill" data-vd-slot-pill style="left:${Math.round(pillX)}px;top:${Math.round(pillY)}px">${esc(dp.slotLabel)}</div>`
+      );
+    }
+  }
+
+  for (const cg of opts.controlGuides || []) {
+    if (cg.orientation === 'vertical') {
+      const top = Math.min(cg.from, cg.to);
+      const len = Math.max(4, Math.abs(cg.to - cg.from));
+      parts.push(
+        `<div class="vd-align-line ${cg.kind}" data-vd-align-guide style="left:${cg.pos}px;top:${top}px;width:1.5px;height:${len}px"></div>`
+      );
+      if (cg.label) {
+        parts.push(
+          `<div class="vd-align-pill ${cg.kind}" style="left:${cg.pos}px;top:${Math.round(top + len / 2)}px">${esc(cg.label)}</div>`
+        );
+      }
+    } else {
+      const left = Math.min(cg.from, cg.to);
+      const len = Math.max(4, Math.abs(cg.to - cg.from));
+      parts.push(
+        `<div class="vd-align-line ${cg.kind}" data-vd-align-guide style="left:${left}px;top:${cg.pos}px;width:${len}px;height:1.5px"></div>`
+      );
+      if (cg.label) {
+        parts.push(
+          `<div class="vd-align-pill ${cg.kind}" style="left:${Math.round(left + len / 2)}px;top:${cg.pos}px">${esc(cg.label)}</div>`
+        );
+      }
+    }
+  }
+
+  return parts.join('');
+}
+
+function renderLiveGuidesDom(opts: {
+  panelGuides?: DesignPanelHelperGuide[];
+  controlGuides?: DesignAlignmentGuide[];
+  dropPlan?: DesignDropSlotPlan | null;
+}): void {
+  const overlay = document.querySelector<HTMLElement>('#designStage #vdGuidesOverlay');
+  if (!overlay) return;
+  overlay.innerHTML = buildGuidesOverlayHtml(opts);
+}
+
+export function clearDesignGuidesOverlay(): void {
+  const host = document.getElementById('designStage');
+  if (!host) return;
+  host.querySelectorAll('.vd-drop-target').forEach((el) => el.classList.remove('vd-drop-target'));
+  const overlay = host.querySelector<HTMLElement>('#vdGuidesOverlay');
+  if (overlay) overlay.innerHTML = '';
+}
+
+/**
+ * Evaluates & renders live Container/Panel-Aware Drop Slots, Per-Panel Helper Guides, and Control Alignment Guides
+ * at a given client coordinate — used by BOTH Palette → Designer DnD (`studio-dnd.ts`) AND HTML5 DnD!
+ */
+export function previewDesignDropSlotAtClient(
+  state: StudioState,
+  clientX: number,
+  clientY: number,
+  opts: { draggedNodeId?: string | null; draggedKind?: NodeKind; previewWidth?: number; previewHeight?: number } = {}
+): DesignDropSlotPlan {
+  const graph: SpecGraph = { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges };
+  const scene = activeSceneDoc || projectGraphToDesignScene(graph, vpState.activeMode);
+  const wpt = designClientToWorld(clientX, clientY);
+  const plan = computeDesignDropSlot(scene, wpt.x, wpt.y, {
+    draggedNodeId: opts.draggedNodeId,
+    draggedKind: opts.draggedKind,
+    previewWidth: opts.previewWidth,
+    previewHeight: opts.previewHeight,
+    gridStep: vpState.showGrid ? 8 : 1
+  });
+  renderLiveGuidesDom({
+    panelGuides: plan.panelGuides,
+    controlGuides: plan.controlGuides,
+    dropPlan: plan
+  });
+  return plan;
+}
+
 export function dropPaletteNodeOntoDesignStage(
   state: StudioState,
   callbacks: { refreshAll: (opts?: { rebuildPreview?: boolean; skipInspector?: boolean }) => void; showToast?: (msg: string, tone?: 'info' | 'ok' | 'warn') => void },
@@ -94,9 +239,12 @@ export function dropPaletteNodeOntoDesignStage(
     clientX: number;
     clientY: number;
     targetLayerNodeId?: string | null;
+    insertIndex?: number;
+    dockZone?: 'left' | 'right' | 'top' | 'bottom' | 'center';
     extraProps?: Partial<GraphNode>;
   }
 ): { ok: boolean; nodeId?: string; summary: string } {
+  clearDesignGuidesOverlay();
   const isTpl = state.nodes.some((n) => n.kind === 'tpl_root' || n.kind === 'tpl_part');
   const cap = classifyNodeForDesignCanvas(opts.kind, isTpl);
   if (!cap.valid) {
@@ -108,11 +256,34 @@ export function dropPaletteNodeOntoDesignStage(
   pushHistory(state);
   const worldPt = designClientToWorld(opts.clientX, opts.clientY);
   const graph: SpecGraph = { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges };
+  const scene = projectGraphToDesignScene(graph, vpState.activeMode);
+
+  // If no explicit slot plan was passed, compute exact container-aware drop slot on the fly!
+  let targetContainerId = opts.targetLayerNodeId || null;
+  let insertIndex = opts.insertIndex;
+  let dockZone = opts.dockZone;
+  let wx = worldPt.x;
+  let wy = worldPt.y;
+
+  if (cap.role !== 'design_modifier' && cap.role !== 'style_token' && cap.role !== 'design_variable') {
+    const plan = computeDesignDropSlot(scene, worldPt.x, worldPt.y, {
+      draggedKind: opts.kind,
+      gridStep: vpState.showGrid ? 8 : 1
+    });
+    if (targetContainerId === null && plan.targetContainerId) targetContainerId = plan.targetContainerId;
+    if (insertIndex === undefined) insertIndex = plan.insertIndex;
+    if (!dockZone && plan.dockZone) dockZone = plan.dockZone;
+    wx = plan.snappedX;
+    wy = plan.snappedY;
+  }
+
   const res = dropNodeOntoDesignCanvas(graph, {
     kind: opts.kind,
-    worldX: worldPt.x,
-    worldY: worldPt.y,
-    targetLayerNodeId: opts.targetLayerNodeId || null,
+    worldX: wx,
+    worldY: wy,
+    targetLayerNodeId: targetContainerId,
+    insertIndex,
+    dockZone,
     snapGrid: vpState.showGrid ? 8 : 1,
     extraProps: opts.extraProps,
     isTemplateScope: isTpl
@@ -559,11 +730,24 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   }
 
   const scene = projectGraphToDesignScene(graph, vpState.activeMode);
+  activeSceneDoc = scene;
   activeSceneLayersForFit = scene.rootLayers;
   const audit = auditDesignHeuristics(graph, vpState.activeMode);
   const selectedId = [...state.selectedNodeIds][0] || scene.rootLayers[0]?.sourceNodeId || null;
   const selectedLayer = selectedId ? scene.flatLayers.find((l) => l.sourceNodeId === selectedId) || null : null;
   const selectedNode = selectedId ? state.nodes.find((n) => n.id === selectedId) || null : null;
+
+  // Per-Panel Helper Guides for the selected container (or the selected control's parent container!)
+  const activePanelForGuides: DesignSceneLayer | null = !vpState.showGuides || !selectedLayer
+    ? null
+    : isDesignLayerContainer(selectedLayer)
+      ? selectedLayer
+      : selectedLayer.parentId
+        ? scene.flatLayers.find((l) => l.id === selectedLayer.parentId) || null
+        : null;
+  const restingGuidesHtml = activePanelForGuides
+    ? buildGuidesOverlayHtml({ panelGuides: computePanelHelperGuides(activePanelForGuides) })
+    : '';
 
   const scoreTone = audit.score >= 90 ? '#10b981' : audit.score >= 75 ? '#f59e0b' : '#ef4444';
   const bodyRailClass =
@@ -600,6 +784,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
               .join('')}
           </select>
           <button type="button" class="vd-btn${vpState.showGrid ? ' active' : ''}" id="vdGridBtn" title="Toggle 8pt Spatial Grid">8pt Grid</button>
+          <button type="button" class="vd-btn${vpState.showGuides ? ' active' : ''}" id="vdGuidesBtn" title="Toggle Per-Panel Helper Guides, Padding/Gap Overlays &amp; Smart Alignment Guides">⊞ Guides</button>
           <button type="button" class="vd-btn" id="vdZoomOutBtn" title="Zoom Out (−)">−</button>
           <button type="button" class="vd-btn vd-zoom-lbl" id="vdZoomResetTopBtn" data-vd-zoom-lbl title="Reset Zoom to 100% (1)">${Math.round(vpState.zoom * 100)}%</button>
           <button type="button" class="vd-btn" id="vdZoomInBtn" title="Zoom In (+)">+</button>
@@ -687,7 +872,6 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
 
         <!-- Center Infinite Interactive Artboard Viewport (Free Pan & Cursor-Anchored Zoom) -->
         <div class="vd-viewport${vpState.showGrid ? ' show-grid' : ''}${vpState.tool === 'pan' || vpState.spaceHeld ? ' pan-tool' : ''}" id="vdViewport" style="background-color:${esc(scene.backgroundColor)};background-position:${Math.round(vpState.panX)}px ${Math.round(vpState.panY)}px;background-size:${Math.max(8, Math.round(16 * vpState.zoom))}px ${Math.max(8, Math.round(16 * vpState.zoom))}px">
-          <div class="vd-guides-overlay" id="vdGuidesOverlay"></div>
           <div class="vd-stage-world" id="vdStageWorld" style="transform:translate3d(${Math.round(vpState.panX)}px, ${Math.round(vpState.panY)}px, 0) scale(${vpState.zoom});transform-origin:0 0;">
             ${
               scene.rootLayers.length
@@ -701,6 +885,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
                     </div>
                   </div>`
             }
+            <div class="vd-guides-overlay" id="vdGuidesOverlay">${restingGuidesHtml}</div>
           </div>
           <div class="vd-cam-hint">Drag empty / Space+Drag / Middle-Click to Pan · Wheel / Pinch to Zoom</div>
           <div class="vd-cam-hud" id="vdCamHud">
@@ -847,6 +1032,10 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     vpState.showGrid = !vpState.showGrid;
     renderDesignCanvasStage(state, callbacks);
   });
+  host.querySelector('#vdGuidesBtn')?.addEventListener('click', () => {
+    vpState.showGuides = !vpState.showGuides;
+    renderDesignCanvasStage(state, callbacks);
+  });
   host.querySelector('#vdZoomOutBtn')?.addEventListener('click', () => zoomDesignAtCenter(viewportEl, 1 / 1.18));
   host.querySelector('#vdZoomInBtn')?.addEventListener('click', () => zoomDesignAtCenter(viewportEl, 1.18));
   host.querySelector('#vdZoomResetTopBtn')?.addEventListener('click', () => resetDesignZoom100(viewportEl, scene.rootLayers));
@@ -984,12 +1173,15 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
 
     // 3. Native HTML5 Drag-and-Drop Fallback (Sub-Palette buttons & external HTML5 drags)
     let html5HighlightEl: HTMLElement | null = null;
+    let html5Plan: DesignDropSlotPlan | null = null;
     const clearHtml5Highlight = () => {
       viewportEl.classList.remove('vd-drop-invalid', 'studio-dnd-surface-active');
       if (html5HighlightEl) {
         html5HighlightEl.classList.remove('vd-drop-target', 'studio-dnd-target-paint');
         html5HighlightEl = null;
       }
+      html5Plan = null;
+      clearDesignGuidesOverlay();
     };
     viewportEl.addEventListener('dragover', (e) => {
       const hasKind = e.dataTransfer?.types.includes('application/x-leanui-node-kind');
@@ -997,10 +1189,13 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
       clearHtml5Highlight();
-      const hitLayer = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-vd-layer]');
-      if (hitLayer) {
-        html5HighlightEl = hitLayer;
-        hitLayer.classList.add('vd-drop-target');
+      html5Plan = previewDesignDropSlotAtClient(state, e.clientX, e.clientY);
+      if (html5Plan.targetContainerId) {
+        const containerEl = host.querySelector<HTMLElement>(`[data-vd-layer="${html5Plan.targetContainerId}"]`);
+        if (containerEl) {
+          html5HighlightEl = containerEl;
+          containerEl.classList.add('vd-drop-target');
+        }
       } else {
         viewportEl.classList.add('studio-dnd-surface-active');
       }
@@ -1009,16 +1204,18 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
       if (!viewportEl.contains(e.relatedTarget as Node | null)) clearHtml5Highlight();
     });
     viewportEl.addEventListener('drop', (e) => {
+      const planSnap = html5Plan;
       clearHtml5Highlight();
       const rawKind = e.dataTransfer?.getData('application/x-leanui-node-kind') as NodeKind | undefined;
       if (!rawKind) return;
       e.preventDefault();
-      const hitLayer = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-vd-layer]');
       dropPaletteNodeOntoDesignStage(state, callbacks, {
         kind: rawKind,
         clientX: e.clientX,
         clientY: e.clientY,
-        targetLayerNodeId: hitLayer?.dataset.vdLayer || null
+        targetLayerNodeId: planSnap?.targetContainerId || null,
+        insertIndex: planSnap?.insertIndex,
+        dockZone: planSnap?.dockZone
       });
     });
 
@@ -1135,7 +1332,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     });
   });
 
-  // Wire Direct Manipulation: Click Select, Drag-Move with 8pt Snap & Smart Guides, 8-Handle Resize, Double-Click Text Edit
+  // Wire Direct Manipulation: Container/Panel-Aware In-Designer DnD (Reorder, Reparent, Drop Slots, Panel Guides & Control Snap Guides)
   host.querySelectorAll<HTMLElement>('[data-vd-layer]').forEach((el) => {
     el.addEventListener('pointerdown', (e) => {
       if (vpState.tool === 'pan' || vpState.spaceHeld || e.button === 1) return;
@@ -1149,31 +1346,115 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
       const layer = scene.flatLayers.find((l) => l.sourceNodeId === id);
       if (!layer) return;
 
+      const origParent = layer.parentId ? scene.flatLayers.find((l) => l.id === layer.parentId) || null : null;
+      const startInAutoLayout = Boolean(
+        origParent && (origParent.layoutMode === 'HORIZONTAL' || origParent.layoutMode === 'VERTICAL' || origParent.sourceNodeKind === 'dock_layout' || origParent.sourceNodeKind === 'grid' || origParent.sourceNodeKind === 'split_view')
+      );
+
       const startClientX = e.clientX;
       const startClientY = e.clientY;
       const origX = layer.x;
       const origY = layer.y;
+      const origAbsX = layer.absX;
+      const origAbsY = layer.absY;
       let moved = false;
+      let activeDropPlan: DesignDropSlotPlan | null = null;
+      let highlightedContainerEl: HTMLElement | null = null;
+
+      const clearContainerHL = () => {
+        if (highlightedContainerEl) {
+          highlightedContainerEl.classList.remove('vd-drop-target');
+          highlightedContainerEl = null;
+        }
+      };
 
       const onMove = (me: PointerEvent) => {
         const dx = (me.clientX - startClientX) / vpState.zoom;
         const dy = (me.clientY - startClientY) / vpState.zoom;
-        if (!moved && Math.hypot(dx, dy) < 3) return;
+        if (!moved && Math.hypot(dx, dy) < 4) return;
         if (!moved) {
           pushHistory(state);
           moved = true;
+          el.classList.add('vd-dragging-source');
         }
-        const snap = vpState.showGrid ? 8 : 1;
-        const nextX = Math.round((origX + dx) / snap) * snap;
-        const nextY = Math.round((origY + dy) / snap) * snap;
-        el.style.left = `${nextX}px`;
-        el.style.top = `${nextY}px`;
-        applyDesignLayerPatch(graph, id, { designX: nextX, designY: nextY });
+
+        const worldPtr = designClientToWorld(me.clientX, me.clientY);
+        const grid = vpState.showGrid ? 8 : 1;
+
+        // Evaluate container/panel-aware drop slot live under pointer!
+        const plan = computeDesignDropSlot(scene, worldPtr.x, worldPtr.y, {
+          draggedNodeId: id,
+          previewWidth: layer.width,
+          previewHeight: layer.height,
+          gridStep: grid
+        });
+
+        clearContainerHL();
+
+        const isReparentingOrFlow =
+          startInAutoLayout ||
+          plan.targetContainerId !== (origParent?.sourceNodeId ?? null) ||
+          plan.targetLayoutMode === 'HORIZONTAL' ||
+          plan.targetLayoutMode === 'VERTICAL' ||
+          plan.panelSubtype === 'dock_panel' ||
+          plan.panelSubtype === 'grid_panel' ||
+          plan.panelSubtype === 'split_panel';
+
+        if (isReparentingOrFlow) {
+          activeDropPlan = plan;
+          if (plan.targetContainerId) {
+            const cEl = host.querySelector<HTMLElement>(`[data-vd-layer="${plan.targetContainerId}"]`);
+            if (cEl) {
+              highlightedContainerEl = cEl;
+              cEl.classList.add('vd-drop-target');
+            }
+          }
+          renderLiveGuidesDom({
+            panelGuides: plan.panelGuides,
+            controlGuides: plan.controlGuides,
+            dropPlan: plan
+          });
+        } else {
+          // Pure absolute move within same absolute container or root canvas: live Control Alignment & Spacing Guides!
+          activeDropPlan = null;
+          const peers = origParent ? origParent.children : scene.rootLayers;
+          const snapRes = computeControlSnapGuides(
+            { x: origAbsX + dx, y: origAbsY + dy, width: layer.width, height: layer.height },
+            peers,
+            {
+              excludeId: id,
+              gridStep: grid,
+              parentBounds: origParent
+                ? { x: origParent.absX, y: origParent.absY, width: origParent.width, height: origParent.height }
+                : null
+            }
+          );
+          const nextLocalX = origParent ? Math.round(snapRes.snappedX - origParent.absX) : snapRes.snappedX;
+          const nextLocalY = origParent ? Math.round(snapRes.snappedY - origParent.absY) : snapRes.snappedY;
+          el.style.left = `${nextLocalX}px`;
+          el.style.top = `${nextLocalY}px`;
+          applyDesignLayerPatch(graph, id, { designX: nextLocalX, designY: nextLocalY });
+          renderLiveGuidesDom({
+            panelGuides: origParent ? computePanelHelperGuides(origParent) : [],
+            controlGuides: snapRes.guides,
+            dropPlan: null
+          });
+        }
       };
 
       const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        el.classList.remove('vd-dragging-source');
+        clearContainerHL();
+        clearDesignGuidesOverlay();
+        if (moved && activeDropPlan) {
+          const res = reparentOrReorderDesignLayer(graph, id, activeDropPlan);
+          state.edges = graph.edges;
+          if (res.ok && res.changed) {
+            callbacks.showToast?.(`📐 ${res.summary}`, 'ok');
+          }
+        }
         callbacks.refreshAll({ rebuildPreview: moved });
         renderDesignCanvasStage(state, callbacks);
       };
@@ -1198,7 +1479,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     });
   });
 
-  // Wire 8-Handle Resize
+  // Wire Layout-Aware Smart 8-Handle Resize (Auto-Layout Flow Child Fill / Container Hug / Absolute + Shift Ratio + Alt Center + Control Guides)
   host.querySelectorAll<HTMLElement>('[data-vd-resize]').forEach((handle) => {
     handle.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
@@ -1209,42 +1490,62 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
       pushHistory(state);
       const sx = e.clientX;
       const sy = e.clientY;
-      const ox = layer.x;
-      const oy = layer.y;
-      const ow = layer.width;
-      const oh = layer.height;
+      const origRect = {
+        x: layer.x,
+        y: layer.y,
+        absX: layer.absX,
+        absY: layer.absY,
+        width: layer.width,
+        height: layer.height
+      };
       const snap = vpState.showGrid ? 4 : 1;
+      let lastRes: ReturnType<typeof computeSmartResize> | null = null;
 
       const onMove = (me: PointerEvent) => {
         const dx = (me.clientX - sx) / vpState.zoom;
         const dy = (me.clientY - sy) / vpState.zoom;
-        let nx = ox;
-        let ny = oy;
-        let nw = ow;
-        let nh = oh;
-        if (dir.includes('e')) nw = Math.max(24, Math.round((ow + dx) / snap) * snap);
-        if (dir.includes('s')) nh = Math.max(16, Math.round((oh + dy) / snap) * snap);
-        if (dir.includes('w')) {
-          nw = Math.max(24, Math.round((ow - dx) / snap) * snap);
-          nx = ox + (ow - nw);
-        }
-        if (dir.includes('n')) {
-          nh = Math.max(16, Math.round((oh - dy) / snap) * snap);
-          ny = oy + (oh - nh);
-        }
-        applyDesignLayerPatch(graph, id, { designX: nx, designY: ny, width: nw, height: nh });
+        const res = computeSmartResize(scene, id, dir, dx, dy, {
+          origRect,
+          gridStep: snap,
+          shiftLockAspect: me.shiftKey,
+          altFromCenter: me.altKey
+        });
+        lastRes = res;
+
         const box = host.querySelector<HTMLElement>(`[data-vd-layer="${id}"]`);
         if (box) {
-          box.style.left = `${nx}px`;
-          box.style.top = `${ny}px`;
-          box.style.width = `${nw}px`;
-          box.style.height = `${nh}px`;
+          if (res.mode !== 'layout_child') {
+            box.style.left = `${res.x}px`;
+            box.style.top = `${res.y}px`;
+          }
+          box.style.width = `${res.width}px`;
+          box.style.height = `${res.height}px`;
+          const pill = box.querySelector<HTMLElement>('.vd-size-pill');
+          if (pill) pill.textContent = res.badgeText;
         }
+        renderLiveGuidesDom({
+          panelGuides: res.panelGuides,
+          controlGuides: res.guides,
+          dropPlan: null
+        });
       };
 
       const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        clearDesignGuidesOverlay();
+        if (lastRes) {
+          if (lastRes.mode === 'layout_child') {
+            applyDesignLayerPatch(graph, id, { width: lastRes.width, height: lastRes.height });
+          } else {
+            applyDesignLayerPatch(graph, id, {
+              designX: lastRes.x,
+              designY: lastRes.y,
+              width: lastRes.width,
+              height: lastRes.height
+            });
+          }
+        }
         callbacks.refreshAll({ rebuildPreview: true });
         renderDesignCanvasStage(state, callbacks);
       };

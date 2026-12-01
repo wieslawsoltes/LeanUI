@@ -13,6 +13,10 @@ import {
   autoFixDesignHeuristics,
   classifyNodeForDesignCanvas,
   clonePreset,
+  computeControlSnapGuides,
+  computeDesignDropSlot,
+  computePanelHelperGuides,
+  computeSmartResize,
   createDefaultNode,
   decomposeComplexNodeToAtomicGraph,
   designArtboardViewToSubGraph,
@@ -29,8 +33,10 @@ import {
   getNodePorts,
   isAtomicNodeKind,
   isDesignArtboardNode,
+  isDesignLayerContainer,
   isNodeKindValidForDesignCanvas,
   projectGraphToDesignScene,
+  reparentOrReorderDesignLayer,
   resetNodeSizes,
   setNodeSize
 } from '../dist/index.js';
@@ -348,4 +354,183 @@ test('Palette Drag & Drop to Designer: UI validity classifier & smart auto-wirin
   const rej = dropNodeOntoDesignCanvas(counter, { kind: 'lean_theorem', worldX: 40, worldY: 40 });
   assert.equal(rej.ok, false);
   assert.equal(counter.nodes.length, beforeLen);
+});
+
+test('Container/Panel-Aware Drop Slots, Per-Panel Helper Guides, Control Snap Guides, In-Designer Reorder/Reparent & Layout-Aware Smart Resize', () => {
+  // 1. Per-Panel Helper Guides on Auto-Layout VERTICAL & HORIZONTAL containers
+  const saas = clonePreset('vector_design_saas_studio');
+  const saasScene = projectGraphToDesignScene(saas, 'Light');
+  const mainArtboard = saasScene.flatLayers.find((l) => l.sourceNodeId === 'df_main');
+  const headerRow = saasScene.flatLayers.find((l) => l.sourceNodeId === 'df_header');
+  assert.ok(mainArtboard && headerRow);
+  assert.equal(isDesignLayerContainer(mainArtboard), true);
+
+  const vGuides = computePanelHelperGuides(mainArtboard);
+  assert.ok(vGuides.some((g) => g.kind === 'padding'), 'VERTICAL container must emit padding helper guides');
+  assert.ok(vGuides.some((g) => g.kind === 'gap'), 'VERTICAL container with multiple children must emit gap helper guides');
+  assert.ok(vGuides.some((g) => g.kind === 'badge' && g.label?.includes('VERTICAL')), 'Must include panel layout mode badge');
+
+  const hGuides = computePanelHelperGuides(headerRow);
+  assert.ok(hGuides.some((g) => g.kind === 'badge' && g.label?.includes('HORIZONTAL')));
+
+  // 2. Specialized Panel Helper Guides & Drop Slots for Dock (5-zone), Grid & Split panels
+  const panelGraph = {
+    title: 'PanelsShowcase',
+    nodes: [
+      { id: 'dk1', category: 'view', kind: 'dock_layout', name: 'WorkspaceDock', x: 0, y: 0, designMeta: { x: 40, y: 40, width: 400, height: 300 } },
+      { id: 'gr1', category: 'view', kind: 'grid', name: 'MetricsGrid', x: 300, y: 0, designMeta: { x: 480, y: 40, width: 360, height: 240 } },
+      { id: 'sp1', category: 'view', kind: 'split_view', name: 'MainSplit', x: 600, y: 0, designMeta: { x: 40, y: 380, width: 400, height: 200 } }
+    ],
+    edges: []
+  };
+  const panelScene = projectGraphToDesignScene(panelGraph);
+  const dockLayer = panelScene.flatLayers.find((l) => l.sourceNodeId === 'dk1');
+  const gridLayer = panelScene.flatLayers.find((l) => l.sourceNodeId === 'gr1');
+  const splitLayer = panelScene.flatLayers.find((l) => l.sourceNodeId === 'sp1');
+  assert.ok(dockLayer && gridLayer && splitLayer);
+
+  const dockGuides = computePanelHelperGuides(dockLayer, 'left');
+  assert.equal(dockGuides.filter((g) => g.kind === 'dock_zone').length, 5, 'Dock panel must render 5 compass zones');
+  assert.equal(dockGuides.find((g) => g.kind === 'dock_zone' && g.active)?.label, 'LEFT');
+
+  const dockSlotTop = computeDesignDropSlot(panelScene, dockLayer.absX + 200, dockLayer.absY + 20);
+  assert.equal(dockSlotTop.panelSubtype, 'dock_panel');
+  assert.equal(dockSlotTop.dockZone, 'top');
+  const dockSlotCenter = computeDesignDropSlot(panelScene, dockLayer.absX + 200, dockLayer.absY + 150);
+  assert.equal(dockSlotCenter.dockZone, 'center');
+
+  const gridSlot = computeDesignDropSlot(panelScene, gridLayer.absX + 300, gridLayer.absY + 200);
+  assert.equal(gridSlot.panelSubtype, 'grid_panel');
+  assert.ok(gridSlot.panelGuides.some((g) => g.kind === 'grid_line'));
+  assert.ok(gridSlot.slotLabel.includes('Grid Cell'));
+
+  const splitLeft = computeDesignDropSlot(panelScene, splitLayer.absX + 60, splitLayer.absY + 100);
+  const splitRight = computeDesignDropSlot(panelScene, splitLayer.absX + 340, splitLayer.absY + 100);
+  assert.equal(splitLeft.panelSubtype, 'split_panel');
+  assert.equal(splitLeft.insertIndex, 0);
+  assert.ok(splitLeft.slotLabel.includes('Left Pane'));
+  assert.ok(splitRight.slotLabel.includes('Right Pane'));
+  assert.ok(splitLeft.panelGuides.some((g) => g.kind === 'split_divider'));
+
+  // 3. Auto-Layout VERTICAL & HORIZONTAL exact slot index calculation
+  const topSlot = computeDesignDropSlot(saasScene, mainArtboard.absX + 120, mainArtboard.absY + 20);
+  assert.equal(topSlot.targetContainerId, 'df_main');
+  assert.equal(topSlot.panelSubtype, 'autolayout_col');
+  assert.equal(topSlot.insertIndex, 0);
+  assert.equal(topSlot.insertLine?.orientation, 'horizontal');
+
+  const rowSlotLeft = computeDesignDropSlot(saasScene, headerRow.absX + 12, headerRow.absY + headerRow.height / 2);
+  assert.equal(rowSlotLeft.targetContainerId, 'df_header');
+  assert.equal(rowSlotLeft.panelSubtype, 'autolayout_row');
+  assert.equal(rowSlotLeft.insertIndex, 0);
+  assert.equal(rowSlotLeft.insertLine?.orientation, 'vertical');
+
+  // 4. Ordered Palette Drop at `insertIndex: 0` inserts at exact front of container children!
+  const counter = clonePreset('counter');
+  const counterScene0 = projectGraphToDesignScene(counter);
+  const cardLayer = counterScene0.flatLayers.find((l) => l.sourceNodeKind === 'container');
+  assert.ok(cardLayer && cardLayer.children.length >= 2);
+  const dropFirst = dropNodeOntoDesignCanvas(counter, {
+    kind: 'button',
+    worldX: cardLayer.absX + 40,
+    worldY: cardLayer.absY + 16,
+    targetLayerNodeId: cardLayer.sourceNodeId,
+    insertIndex: 0
+  });
+  assert.equal(dropFirst.ok, true);
+  const counterScene1 = projectGraphToDesignScene(counter);
+  const cardLayer1 = counterScene1.flatLayers.find((l) => l.sourceNodeId === cardLayer.sourceNodeId);
+  assert.equal(cardLayer1.children[0].sourceNodeId, dropFirst.node.id, 'Dropped button with insertIndex=0 must appear FIRST in container');
+
+  // 5. In-Designer Layer Reorder, Cross-Container Reparent, Cycle Prevention & Root Detach
+  const lastChildId = cardLayer1.children[cardLayer1.children.length - 1].sourceNodeId;
+  const origEdgesRef = counter.edges;
+  const reorderPlan = computeDesignDropSlot(counterScene1, cardLayer1.absX + 40, cardLayer1.absY + 12, {
+    draggedNodeId: lastChildId
+  });
+  assert.equal(reorderPlan.targetContainerId, cardLayer1.sourceNodeId);
+  assert.equal(reorderPlan.insertIndex, 0);
+  const reorderRes = reparentOrReorderDesignLayer(counter, lastChildId, reorderPlan);
+  assert.equal(reorderRes.ok, true);
+  assert.equal(counter.edges, origEdgesRef, 'reparentOrReorderDesignLayer must mutate graph.edges in-place');
+  const counterScene2 = projectGraphToDesignScene(counter);
+  const cardLayer2 = counterScene2.flatLayers.find((l) => l.sourceNodeId === cardLayer.sourceNodeId);
+  assert.equal(cardLayer2.children[0].sourceNodeId, lastChildId, 'Reordered last child must move to slot #0');
+
+  // Cycle prevention: dropping parent container into its own child must be rejected!
+  const badCycleRes = reparentOrReorderDesignLayer(saas, 'df_main', {
+    ...rowSlotLeft,
+    targetContainerId: 'df_header'
+  });
+  assert.equal(badCycleRes.ok, false, 'Cycle guard must reject dropping parent into its own descendant');
+
+  // Detach a child to root canvas absolute coordinates
+  const detachPlan = computeDesignDropSlot(saasScene, 1400, 900, { draggedNodeId: 'dv_sparkline' });
+  assert.equal(detachPlan.targetContainerId, null);
+  const detachRes = reparentOrReorderDesignLayer(saas, 'dv_sparkline', detachPlan);
+  assert.equal(detachRes.ok, true);
+  const saasAfterDetach = projectGraphToDesignScene(saas, 'Light');
+  assert.ok(saasAfterDetach.rootLayers.some((l) => l.sourceNodeId === 'dv_sparkline'), 'Detached layer must move to root canvas');
+
+  // 6. Control Smart Alignment & Equal-Spacing Guides
+  const siblings = [
+    { id: 'a', absX: 100, absY: 100, width: 120, height: 40 },
+    { id: 'b', absX: 100, absY: 200, width: 120, height: 40 }
+  ];
+  const snap = computeControlSnapGuides({ x: 103, y: 156, width: 120, height: 40 }, siblings, { threshold: 6 });
+  assert.equal(snap.snappedX, 100, 'Should snap left edge within 6px to sibling X=100');
+  assert.ok(snap.guides.some((g) => g.orientation === 'vertical' && g.pos === 100 && g.kind === 'edge'));
+  assert.ok(snap.guides.some((g) => g.kind === 'spacing'), 'Should emit spacing distance measurement pill to neighbor');
+
+  // 7. Layout-Aware Smart Resize across all 3 modes: layout_child, layout_container & absolute
+  const saasFresh = projectGraphToDesignScene(clonePreset('vector_design_saas_studio'), 'Light');
+  const freshMain = saasFresh.flatLayers.find((l) => l.sourceNodeId === 'df_main');
+  const freshSpark = saasFresh.flatLayers.find((l) => l.sourceNodeId === 'dv_sparkline');
+  assert.ok(freshMain && freshSpark);
+
+  // 7a. Flow Child inside VERTICAL Auto-Layout: snaps cross-axis to Fill Parent W without fighting parent (x, y)
+  const parentInnerW = freshMain.width - freshMain.paddingLeft - freshMain.paddingRight;
+  const childResize = computeSmartResize(saasFresh, freshSpark.sourceNodeId, 'e', parentInnerW - freshSpark.width - 4, 0, {
+    origRect: { x: freshSpark.x, y: freshSpark.y, absX: freshSpark.absX, absY: freshSpark.absY, width: freshSpark.width, height: freshSpark.height }
+  });
+  assert.equal(childResize.mode, 'layout_child');
+  assert.equal(childResize.snappedFillWidth, true, 'Cross-axis resize within 10px of inner width must snap to Fill Parent W');
+  assert.equal(childResize.width, Math.round(parentInnerW));
+  assert.equal(childResize.x, freshSpark.x, 'Flow child resize must not clobber parent-managed X');
+  assert.ok(childResize.badgeText.includes('Fill W'));
+  assert.ok(childResize.guides.some((g) => g.kind === 'layout_snap'));
+
+  // 7b. Auto-Layout Container resize snaps to Hug Contents & emits panel guides
+  const contResize = computeSmartResize(saasFresh, freshMain.sourceNodeId, 'se', 40, 20, {
+    origRect: { x: freshMain.x, y: freshMain.y, absX: freshMain.absX, absY: freshMain.absY, width: freshMain.width, height: freshMain.height }
+  });
+  assert.equal(contResize.mode, 'layout_container');
+  assert.ok(contResize.panelGuides.length > 0, 'Auto-Layout container resize must emit live panel helper guides');
+  assert.ok(contResize.badgeText.includes('Auto-Layout'));
+
+  // 7c. Absolute freeform resize with Shift ratio lock & Alt center-outward resize
+  const absGraph = {
+    title: 'AbsCanvas',
+    nodes: [
+      { id: 'v1', category: 'design', kind: 'design_vector_atom', name: 'Box1', shapeKind: 'rectangle', designX: 100, designY: 100, width: 120, height: 60, cornerRadius: 8, fillColor: '#2563eb', opacity: 1, x: 0, y: 0 },
+      { id: 'v2', category: 'design', kind: 'design_vector_atom', name: 'Box2', shapeKind: 'rectangle', designX: 300, designY: 100, width: 100, height: 60, cornerRadius: 8, fillColor: '#10b981', opacity: 1, x: 200, y: 0 }
+    ],
+    edges: []
+  };
+  const absScene = projectGraphToDesignScene(absGraph);
+  const b1 = absScene.flatLayers.find((l) => l.sourceNodeId === 'v1');
+  const ratioResize = computeSmartResize(absScene, 'v1', 'se', 80, 10, {
+    origRect: { x: b1.x, y: b1.y, absX: b1.absX, absY: b1.absY, width: b1.width, height: b1.height },
+    shiftLockAspect: true
+  });
+  assert.equal(ratioResize.mode, 'absolute');
+  assert.equal(ratioResize.width, 200);
+  assert.equal(ratioResize.height, 100, 'Shift lock must preserve 2:1 aspect ratio');
+
+  const centerResize = computeSmartResize(absScene, 'v1', 'e', 20, 0, {
+    origRect: { x: b1.x, y: b1.y, absX: b1.absX, absY: b1.absY, width: b1.width, height: b1.height },
+    altFromCenter: true
+  });
+  assert.equal(centerResize.width, 160, 'Alt center-outward resize doubles delta');
+  assert.equal(centerResize.x, 80, 'Alt center-outward resize shifts X symmetrically');
 });
