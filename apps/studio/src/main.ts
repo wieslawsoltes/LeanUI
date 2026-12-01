@@ -209,7 +209,7 @@ import { LogicEditorController } from './ui/logic-editor.js';
 import { initMcpPanel } from './ui/mcp-panel.js';
 import { renderAppFlowStage } from './ui/app-flow-stage.js';
 import { dropPaletteNodeOntoDesignStage, renderDesignCanvasStage, type DesignStageCallbacks } from './ui/design-canvas-stage.js';
-import { isStudioContextMenuOpen, showStudioContextMenu, type StudioContextMenuEntry } from './ui/context-menu.js';
+import { isStudioContextMenuOpen, positionFloatingMenu, showStudioContextMenu, type StudioContextMenuEntry } from './ui/context-menu.js';
 import { initKeyboardShortcutsHelp, openKeyboardShortcutsModal } from './ui/keybindings.js';
 import { renderExplodeStage, setExplodeScope } from './ui/explode-stage.js';
 import { renderMultiViewStage } from './ui/multi-view-stage.js';
@@ -2621,9 +2621,7 @@ function openEdgeContextMenu(
   } catch {
     menu.style.display = 'block';
   }
-  const rect = menu.getBoundingClientRect();
-  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - rect.width - 8, clientX))}px`;
-  menu.style.top = `${Math.max(8, Math.min(window.innerHeight - rect.height - 8, clientY))}px`;
+  positionFloatingMenu(menu, clientX, clientY);
 }
 
 /** Smart Wire-to-Space Picker: shows compatible nodes for the active wire and auto-connects on click. */
@@ -2723,9 +2721,7 @@ function openQuickWirePicker(clientX: number, clientY: number, worldPos: { x: nu
   } catch {
     menu.style.display = 'block';
   }
-  const rect = menu.getBoundingClientRect();
-  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - rect.width - 8, clientX))}px`;
-  menu.style.top = `${Math.max(8, Math.min(window.innerHeight - rect.height - 8, clientY))}px`;
+  positionFloatingMenu(menu, clientX, clientY);
 }
 
 function openContextMenu(clientX: number, clientY: number, targetNodeId?: string | null): void {
@@ -2978,9 +2974,7 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
   } catch {
     menu.style.display = 'block';
   }
-  const rect = menu.getBoundingClientRect();
-  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - rect.width - 8, clientX))}px`;
-  menu.style.top = `${Math.max(8, Math.min(window.innerHeight - rect.height - 8, clientY))}px`;
+  positionFloatingMenu(menu, clientX, clientY);
 }
 
 function loadSpecGraph(graph: SpecGraph, resetHistory = true): void {

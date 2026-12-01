@@ -1,5 +1,6 @@
 import { escapeHtml } from '@leanui/core';
 import type { EditorTab } from '../state.js';
+import { positionFloatingMenu } from './context-menu.js';
 import {
   animateTabFlip,
   announceTabStatus,
@@ -436,9 +437,7 @@ export class DocumentTabsController {
     `;
     this.menuEl.hidden = false;
     const rect = anchorBtn.getBoundingClientRect();
-    const left = Math.max(8, Math.min(window.innerWidth - 236, rect.right - 228));
-    this.menuEl.style.left = `${Math.round(left)}px`;
-    this.menuEl.style.top = `${Math.round(rect.bottom + 4)}px`;
+    positionFloatingMenu(this.menuEl, rect.right - 228, rect.bottom + 4);
 
     this.menuEl.querySelector<HTMLButtonElement>('[data-doc-ov-close-all]')?.addEventListener('click', () => {
       this.menuEl.hidden = true;
@@ -504,8 +503,7 @@ export class DocumentTabsController {
       }
     `;
     this.menuEl.hidden = false;
-    this.menuEl.style.left = `${Math.max(8, Math.min(window.innerWidth - 224, clientX))}px`;
-    this.menuEl.style.top = `${Math.max(8, Math.min(window.innerHeight - 260, clientY))}px`;
+    positionFloatingMenu(this.menuEl, clientX, clientY);
 
     this.menuEl.querySelectorAll<HTMLButtonElement>('[data-doc-ctx]').forEach((btn) => {
       btn.addEventListener('click', () => {

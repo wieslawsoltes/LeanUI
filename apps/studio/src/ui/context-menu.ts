@@ -43,6 +43,79 @@ export function isStudioContextMenuOpen(): boolean {
 }
 
 /**
+ * Dynamically clamps a fixed-position context/popover menu inside the live viewport,
+ * flipping above/left of the pointer when space is tighter below/right and enforcing an
+ * exact `max-height` so vertical scrolling activates cleanly whenever items don't fit.
+ */
+export function positionFloatingMenu(
+  menu: HTMLElement,
+  clientX: number,
+  clientY: number,
+  opts: { pad?: number; maxHeight?: number; maxWidth?: number } = {}
+): void {
+  const pad = opts.pad ?? 8;
+  const availW = Math.max(160, window.innerWidth - pad * 2);
+  const availH = Math.max(120, window.innerHeight - pad * 2);
+  const capH = opts.maxHeight ? Math.min(opts.maxHeight, availH) : availH;
+  const capW = opts.maxWidth ? Math.min(opts.maxWidth, availW) : availW;
+
+  // Measure natural unconstrained size first
+  menu.style.maxHeight = 'none';
+  menu.style.maxWidth = `${Math.round(capW)}px`;
+  menu.style.left = `${pad}px`;
+  menu.style.top = `${pad}px`;
+
+  const rect = menu.getBoundingClientRect();
+  const naturalW = Math.min(capW, Math.ceil(Math.max(rect.width, menu.scrollWidth)));
+  const naturalH = Math.ceil(Math.max(rect.height, menu.scrollHeight));
+
+  // Horizontal placement: prefer opening right of cursor; flip left if needed, then clamp
+  let left = clientX;
+  if (left + naturalW > window.innerWidth - pad) {
+    if (clientX - naturalW >= pad) left = clientX - naturalW;
+    else left = window.innerWidth - pad - naturalW;
+  }
+  left = Math.max(pad, Math.min(window.innerWidth - pad - naturalW, left));
+
+  // Vertical placement: prefer below cursor; flip above if fits; otherwise use max clamped viewport height
+  const spaceBelow = window.innerHeight - clientY - pad;
+  const spaceAbove = clientY - pad;
+  const finalMaxH = Math.min(capH, availH);
+  const renderH = Math.min(naturalH, finalMaxH);
+
+  let top: number;
+  if (naturalH <= spaceBelow && naturalH <= finalMaxH) {
+    top = clientY;
+  } else if (naturalH <= spaceAbove && naturalH <= finalMaxH) {
+    top = clientY - naturalH;
+  } else if (spaceBelow >= spaceAbove && spaceBelow >= Math.min(renderH, 240)) {
+    top = Math.max(pad, Math.min(clientY, window.innerHeight - pad - renderH));
+  } else {
+    top = Math.max(pad, Math.min(clientY - renderH, window.innerHeight - pad - renderH));
+  }
+
+  const maxHAtTop = Math.max(120, Math.min(finalMaxH, window.innerHeight - pad - top));
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+  menu.style.maxHeight = `${Math.round(maxHAtTop)}px`;
+  menu.scrollTop = 0;
+
+  // Bind wheel containment once so scrolling inside a menu never zooms/pans underlying canvases
+  if (!menu.dataset.wheelContained) {
+    menu.dataset.wheelContained = '1';
+    menu.addEventListener('wheel', (e) => {
+      e.stopPropagation();
+    });
+  }
+
+  const syncScrollAttr = () => {
+    const overflows = menu.scrollHeight > menu.clientHeight + 2;
+    menu.dataset.scrollable = overflows ? 'true' : 'false';
+  };
+  syncScrollAttr();
+}
+
+/**
  * Displays a unified, accessible, keyboard-navigable, viewport-clamped Studio context menu
  * across Designer, Graph, Palette, Preview, Explorer, Console, Timeline, Code Panels & Spatial Stages.
  */
@@ -120,13 +193,8 @@ export function showStudioContextMenu(
   document.body.appendChild(menu);
   activeMenuEl = menu;
 
-  // Clamp cleanly within viewport bounds
-  const rect = menu.getBoundingClientRect();
-  const pad = 8;
-  const left = Math.max(pad, Math.min(window.innerWidth - rect.width - pad, clientX));
-  const top = Math.max(pad, Math.min(window.innerHeight - rect.height - pad, clientY));
-  menu.style.left = `${Math.round(left)}px`;
-  menu.style.top = `${Math.round(top)}px`;
+  // Clamp cleanly within viewport bounds & enforce dynamic max-height for vertical scrolling
+  positionFloatingMenu(menu, clientX, clientY, { maxHeight: opts.maxHeight });
 
   const getEnabledItems = (): HTMLButtonElement[] =>
     Array.from(menu.querySelectorAll<HTMLButtonElement>('.studio-ctx-item:not(:disabled)'));
@@ -171,19 +239,26 @@ export function showStudioContextMenu(
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       e.stopPropagation();
-      enabled[(curIdx + 1 + enabled.length) % enabled.length]?.focus();
+      const target = enabled[(curIdx + 1 + enabled.length) % enabled.length];
+      target?.focus();
+      target?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       e.stopPropagation();
-      enabled[(curIdx - 1 + enabled.length) % enabled.length]?.focus();
+      const target = enabled[(curIdx - 1 + enabled.length) % enabled.length];
+      target?.focus();
+      target?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Home') {
       e.preventDefault();
       e.stopPropagation();
       enabled[0]?.focus();
+      enabled[0]?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'End') {
       e.preventDefault();
       e.stopPropagation();
-      enabled[enabled.length - 1]?.focus();
+      const last = enabled[enabled.length - 1];
+      last?.focus();
+      last?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter' || e.key === ' ') {
       const focused = document.activeElement as HTMLButtonElement | null;
       if (focused && menu.contains(focused) && focused.classList.contains('studio-ctx-item')) {

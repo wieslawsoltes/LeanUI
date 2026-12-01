@@ -3048,6 +3048,14 @@ body.dock-dragging {
   position: fixed;
   z-index: 230;
   width: 204px;
+  max-width: calc(100dvw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong, rgba(148, 163, 184, 0.45)) transparent;
   padding: 5px;
   border-radius: var(--radius-md);
   background: var(--bg-surface);
@@ -3057,7 +3065,13 @@ body.dock-dragging {
   flex-direction: column;
   gap: 1px;
 }
+.dock-tab-ctx-menu::-webkit-scrollbar { width: 7px; }
+.dock-tab-ctx-menu::-webkit-scrollbar-thumb {
+  background: var(--border-strong, rgba(148, 163, 184, 0.45));
+  border-radius: 999px;
+}
 .dock-ctx-head {
+  flex-shrink: 0;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -3067,6 +3081,7 @@ body.dock-dragging {
 }
 .dock-ctx-item {
   width: 100%;
+  flex-shrink: 0;
   border: none;
   background: transparent;
   color: var(--text-primary);
@@ -3090,8 +3105,9 @@ body.dock-dragging {
   font-size: 9.5px;
   color: var(--text-muted);
   margin-left: auto;
+  flex-shrink: 0;
 }
-.dock-ctx-sep { height: 1px; background: var(--border); margin: 3px 2px; }
+.dock-ctx-sep { height: 1px; flex-shrink: 0; background: var(--border); margin: 3px 2px; }
 
 .dock-tab-overflow-menu {
   width: 232px;

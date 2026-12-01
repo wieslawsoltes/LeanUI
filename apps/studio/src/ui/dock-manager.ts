@@ -1,4 +1,5 @@
 import { escapeHtml } from '@leanui/core';
+import { positionFloatingMenu } from './context-menu.js';
 import { getRequiredEl } from './dom.js';
 import {
   animateTabFlip,
@@ -1277,8 +1278,7 @@ export class DockManager {
       <button type="button" class="dock-ctx-item" data-dctx="reset">↺ Reset Default Dock Layout</button>
     `;
     menu.hidden = false;
-    menu.style.left = `${Math.max(8, Math.min(window.innerWidth - 224, clientX))}px`;
-    menu.style.top = `${Math.max(8, Math.min(window.innerHeight - 340, clientY))}px`;
+    positionFloatingMenu(menu, clientX, clientY);
 
     menu.querySelectorAll<HTMLButtonElement>('[data-dctx]').forEach((btn) => {
       btn.addEventListener('click', () => {
