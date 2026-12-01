@@ -488,7 +488,9 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'service', label: 'di : Service', portType: 'Service', color: '#8b5cf6' },
           { id: 'model', label: 'domain : Domain', portType: 'DomainModel', color: '#0ea5e9' },
           { id: 'draw', label: 'ctx : DrawCmd', portType: 'DrawCmd', color: '#f43f5e' },
-          { id: 'scene', label: 'scene : Scene3D', portType: 'Scene3D', color: '#06b6d4' }
+          { id: 'scene', label: 'scene : Scene3D', portType: 'Scene3D', color: '#06b6d4' },
+          { id: 'doc', label: 'doc : DocBlock', portType: 'DocBlock', color: '#0ea5e9' },
+          { id: 'inline', label: 'run : DocInline', portType: 'DocInline', color: '#a855f7' }
         ]
       };
     case 'module_ref':
@@ -736,6 +738,9 @@ export function getNodePorts(node: GraphNode): NodePorts {
               'Scene3D',
               'DocBlock',
               'DocInline',
+              'DocListItem',
+              'DocTablePart',
+              'DocStyle',
               'AudioSignal',
               'VideoStream',
               'MediaTimeline',
@@ -1344,7 +1349,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
             accepts: ['Nat', 'Int', 'String', 'Bool', 'List'],
             color: '#38bdf8'
           },
-          { id: 'children', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'DocInline'], color: '#0ea5e9' },
+          { id: 'children', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'DocInline', 'DocListItem'], color: '#0ea5e9' },
           STYLE_IN
         ],
         outputs: [{ id: 'block', label: `H${node.headingLevel || 2} : DocBlock`, portType: 'DocBlock', color: '#0ea5e9' }]
@@ -1360,6 +1365,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
             color: '#38bdf8'
           },
           { id: 'inlines', label: 'inlines : DocInline', portType: 'DocInline', accepts: ['DocInline'], color: '#a855f7' },
+          { id: 'items', label: 'items : DocListItem', portType: 'DocListItem', accepts: ['DocListItem'], color: '#22d3ee' },
           STYLE_IN
         ],
         outputs: [
@@ -1371,6 +1377,7 @@ export function getNodePorts(node: GraphNode): NodePorts {
       return {
         inputs: [
           { id: 'rows', label: 'rows : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' },
+          { id: 'rowNodes', label: 'rowNodes : DocTablePart', portType: 'DocTablePart', accepts: ['DocTablePart'], color: '#38bdf8' },
           {
             id: 'data',
             label: 'bind : Any',
@@ -1392,15 +1399,89 @@ export function getNodePorts(node: GraphNode): NodePorts {
             accepts: ['Nat', 'Int', 'String', 'Bool'],
             color: '#38bdf8'
           },
+          { id: 'inlines', label: 'inlines : DocInline', portType: 'DocInline', accepts: ['DocInline'], color: '#a855f7' },
           STYLE_IN
         ],
         outputs: [{ id: 'block', label: `${node.calloutKind || 'info'} : DocBlock`, portType: 'DocBlock', color: '#14b8a6' }]
+      };
+    case 'doc_inline':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [
+          { id: 'inline', label: `${node.inlineKind || 'text'} : DocInline`, portType: 'DocInline', color: '#a855f7' }
+        ]
+      };
+    case 'doc_list_item':
+      return {
+        inputs: [
+          { id: 'inlines', label: 'inlines : DocInline', portType: 'DocInline', accepts: ['DocInline'], color: '#a855f7' },
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [
+          { id: 'item', label: 'item : DocListItem', portType: 'DocListItem', color: '#22d3ee' },
+          { id: 'block', label: 'list : DocBlock', portType: 'DocBlock', color: '#0ea5e9' }
+        ]
+      };
+    case 'doc_table_row':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List'],
+            color: '#38bdf8'
+          }
+        ],
+        outputs: [
+          { id: 'row', label: `${node.isHeader ? 'header' : 'row'} : DocTablePart`, portType: 'DocTablePart', color: '#38bdf8' }
+        ]
+      };
+    case 'doc_fragment':
+      return {
+        inputs: [
+          {
+            id: 'data',
+            label: 'bind : Any',
+            portType: 'AnyValue',
+            accepts: ['Nat', 'Int', 'String', 'Bool', 'List'],
+            color: '#38bdf8'
+          },
+          { id: 'children', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'DocInline', 'DocListItem'], color: '#0ea5e9' },
+          { id: 'docStyle', label: 'style : DocStyle', portType: 'DocStyle', accepts: ['DocStyle'], color: '#ec4899' }
+        ],
+        outputs: [
+          { id: 'block', label: `${node.fragmentName || 'Fragment'} : DocBlock`, portType: 'DocBlock', color: '#0ea5e9' },
+          { id: 'inline', label: 'inlines : DocInline', portType: 'DocInline', color: '#a855f7' }
+        ]
+      };
+    case 'doc_style':
+      return {
+        inputs: [STYLE_IN],
+        outputs: [
+          { id: 'docStyle', label: `${node.docTheme}/${node.pageSize} : DocStyle`, portType: 'DocStyle', color: '#ec4899' }
+        ]
       };
     case 'rich_document':
       return {
         inputs: [
           PARENT_IN,
-          { id: 'blocks', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'DocInline'], color: '#0ea5e9' },
+          { id: 'blocks', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'DocInline', 'DocListItem'], color: '#0ea5e9' },
+          { id: 'docStyle', label: 'style : DocStyle', portType: 'DocStyle', accepts: ['DocStyle'], color: '#ec4899' },
           {
             id: 'data',
             label: 'bind : Any',

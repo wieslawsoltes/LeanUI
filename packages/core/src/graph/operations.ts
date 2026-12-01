@@ -1548,6 +1548,104 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'doc_inline':
+      return {
+        id,
+        category: 'design',
+        kind: 'doc_inline',
+        name: `InlineRun${count}`,
+        inlineKind: 'text',
+        text: `Highlighted inline span ${count}`,
+        bold: true,
+        colorHex: '#0ea5e9',
+        x,
+        y
+      };
+    case 'doc_list_item':
+      return {
+        id,
+        category: 'design',
+        kind: 'doc_list_item',
+        name: `ListItem${count}`,
+        text: `Deliverable item ${count}`,
+        checked: false,
+        indentLevel: 0,
+        x,
+        y
+      };
+    case 'doc_table_row':
+      return {
+        id,
+        category: 'design',
+        kind: 'doc_table_row',
+        name: `TableRow${count}`,
+        isHeader: false,
+        cells: [`Component ${count}`, 'Verified', '100%'],
+        x,
+        y
+      };
+    case 'doc_fragment':
+      return {
+        id,
+        category: 'design',
+        kind: 'doc_fragment',
+        name: `DocFragment${count}`,
+        fragmentName: `DocFragment${count}`,
+        description: 'Reusable Rich Text Document Sub-Program (double-click to edit)',
+        columns: 1,
+        pageBreakBefore: false,
+        conditionExpr: '',
+        subGraph: {
+          title: `DocFragment${count} Sub-Program`,
+          nodes: [
+            {
+              id: `${id}_sec`,
+              category: 'design',
+              kind: 'doc_section',
+              name: `FragmentSection${count}`,
+              heading: `Reusable Fragment ${count}`,
+              headingLevel: 2,
+              bodyMarkdown: 'Composed inside a reusable **DocFragment** visual sub-program.',
+              align: 'left',
+              columns: 1,
+              x: 80,
+              y: 80
+            },
+            {
+              id: `${id}_p`,
+              category: 'design',
+              kind: 'doc_paragraph',
+              name: `FragmentBody${count}`,
+              blockKind: 'paragraph',
+              text: 'Edit this sub-program once to reuse across any section or document.',
+              align: 'left',
+              x: 400,
+              y: 80
+            }
+          ],
+          edges: []
+        },
+        x,
+        y
+      };
+    case 'doc_style':
+      return {
+        id,
+        category: 'design',
+        kind: 'doc_style',
+        name: `DocStyle${count}`,
+        pageSize: 'a4',
+        docTheme: 'executive',
+        fontFamily: 'Georgia, Cambria, serif',
+        baseFontSizePx: 14,
+        lineHeight: 1.65,
+        accentHex: '#2563eb',
+        headerText: 'CONFIDENTIAL SPECIFICATION',
+        footerText: 'Generated with LeanUI Studio',
+        showPageNumbers: true,
+        x,
+        y
+      };
     case 'rich_document':
       return {
         id,

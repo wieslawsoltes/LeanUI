@@ -1,16 +1,25 @@
 import { ExprEngine } from '../expr/index.js';
 import type {
   DocCalloutNode,
+  DocFragmentNode,
+  DocInlineNode,
+  DocListItemNode,
   DocParagraphNode,
   DocSectionNode,
+  DocStyleNode,
   DocTableNode,
+  DocTableRowNode,
+  GraphEdge,
+  GraphNode,
   RichDocumentNode,
   RichTextBlock,
   RichTextDocumentAst,
   RichTextInline,
+  RichTextListItem,
   RuntimeRecord,
   RuntimeStateMap,
-  SpecGraph
+  SpecGraph,
+  SubProgramNode
 } from '../types.js';
 import { escapeHtml } from '../utils.js';
 
@@ -475,14 +484,373 @@ export function computeRichDocumentMetrics(blocks: readonly RichTextBlock[]): Ri
   };
 }
 
-function resolveDocNodeToBlocks(
-  node: DocSectionNode | DocParagraphNode | DocTableNode | DocCalloutNode,
+export type RichDocBlockProducerNode =
+  | DocSectionNode
+  | DocParagraphNode
+  | DocTableNode
+  | DocCalloutNode
+  | DocInlineNode
+  | DocListItemNode
+  | DocFragmentNode
+  | SubProgramNode;
+
+const RICH_DOC_BLOCK_KINDS = new Set([
+  'doc_section',
+  'doc_paragraph',
+  'doc_table',
+  'doc_callout',
+  'doc_inline',
+  'doc_list_item',
+  'doc_fragment',
+  'subprogram'
+]);
+
+const ALL_RICH_DOC_KINDS = new Set([
+  'rich_document',
+  'doc_section',
+  'doc_paragraph',
+  'doc_table',
+  'doc_callout',
+  'doc_inline',
+  'doc_list_item',
+  'doc_table_row',
+  'doc_fragment',
+  'doc_style'
+]);
+
+export interface EffectiveRichDocCollection {
+  documents: RichDocumentNode[];
+  sections: DocSectionNode[];
+  paragraphs: DocParagraphNode[];
+  tables: DocTableNode[];
+  callouts: DocCalloutNode[];
+  inlines: DocInlineNode[];
+  listItems: DocListItemNode[];
+  tableRows: DocTableRowNode[];
+  fragments: DocFragmentNode[];
+  styles: DocStyleNode[];
+  allRichNodes: GraphNode[];
+}
+
+/**
+ * Recursively collects all Rich Text Document nodes across the main graph and every nested
+ * `subGraph` (`rich_document`, `doc_section`, `doc_paragraph`, `doc_table`, `doc_callout`,
+ * `doc_list_item`, `doc_fragment`, and generic `subprogram`).
+ */
+export function collectEffectiveRichDocNodes(graph: Pick<SpecGraph, 'nodes' | 'edges'>): EffectiveRichDocCollection {
+  const res: EffectiveRichDocCollection = {
+    documents: [],
+    sections: [],
+    paragraphs: [],
+    tables: [],
+    callouts: [],
+    inlines: [],
+    listItems: [],
+    tableRows: [],
+    fragments: [],
+    styles: [],
+    allRichNodes: []
+  };
+  const seenIds = new Set<string>();
+
+  const walk = (nodes: readonly GraphNode[], depth: number) => {
+    if (depth > 6) return;
+    for (const n of nodes) {
+      if (ALL_RICH_DOC_KINDS.has(n.kind) && !seenIds.has(n.id)) {
+        seenIds.add(n.id);
+        res.allRichNodes.push(n);
+        if (n.kind === 'rich_document') res.documents.push(n);
+        else if (n.kind === 'doc_section') res.sections.push(n);
+        else if (n.kind === 'doc_paragraph') res.paragraphs.push(n);
+        else if (n.kind === 'doc_table') res.tables.push(n);
+        else if (n.kind === 'doc_callout') res.callouts.push(n);
+        else if (n.kind === 'doc_inline') res.inlines.push(n);
+        else if (n.kind === 'doc_list_item') res.listItems.push(n);
+        else if (n.kind === 'doc_table_row') res.tableRows.push(n);
+        else if (n.kind === 'doc_fragment') res.fragments.push(n);
+        else if (n.kind === 'doc_style') res.styles.push(n);
+      }
+      if (
+        (n.kind === 'rich_document' ||
+          n.kind === 'doc_section' ||
+          n.kind === 'doc_paragraph' ||
+          n.kind === 'doc_table' ||
+          n.kind === 'doc_callout' ||
+          n.kind === 'doc_list_item' ||
+          n.kind === 'doc_fragment' ||
+          n.kind === 'subprogram') &&
+        n.subGraph?.nodes?.length
+      ) {
+        walk(n.subGraph.nodes, depth + 1);
+      }
+    }
+  };
+
+  walk(graph.nodes, 0);
+  return res;
+}
+
+/** Resolve a first-class `DocInlineNode` into a canonical `RichTextInline` primitive. */
+export function resolveDocInlineNode(node: DocInlineNode, env: RuntimeStateMap): RichTextInline {
+  const kind = node.inlineKind || 'text';
+  if (kind === 'line_break') return { kind: 'line_break', text: '' };
+  if (kind === 'link') {
+    const href = isSafeDocUrl(node.href) ? node.href || '#' : '#';
+    return {
+      kind: 'link',
+      text: interpolateDocText(node.text || href, env),
+      href
+    };
+  }
+  if (kind === 'badge') {
+    return {
+      kind: 'badge',
+      text: interpolateDocText(node.text || node.name, env),
+      variant: node.badgeVariant || 'info'
+    };
+  }
+  if (kind === 'footnote_ref') {
+    const fnId = interpolateDocText(node.footnoteId || '1', env);
+    return {
+      kind: 'footnote_ref',
+      id: fnId,
+      text: interpolateDocText(node.text || fnId, env)
+    };
+  }
+  if (kind === 'variable') {
+    let resolved = '';
+    const exprStr = (node.expr || '').trim();
+    if (exprStr) {
+      if (exprStr in env) {
+        const v = env[exprStr];
+        resolved = Array.isArray(v) ? `${v.length} items` : String(v);
+      } else {
+        try {
+          const ast = ExprEngine.parse(exprStr);
+          const val = ExprEngine.evaluate(ast, env);
+          resolved = val !== undefined ? String(val) : '';
+        } catch {
+          resolved = interpolateDocText(node.text || `{${exprStr}}`, env);
+        }
+      }
+    } else {
+      resolved = interpolateDocText(node.text || node.name, env);
+    }
+    const prefix = node.text && exprStr && !node.text.includes('{') ? `${interpolateDocText(node.text, env)}` : '';
+    return {
+      kind: 'variable',
+      text: prefix ? `${prefix}${resolved}` : resolved,
+      expr: exprStr || undefined
+    };
+  }
+  return {
+    kind: 'text',
+    text: interpolateDocText(node.text || '', env),
+    bold: node.bold,
+    italic: node.italic,
+    underline: node.underline,
+    strikethrough: node.strikethrough,
+    code: node.code,
+    superscript: node.superscript,
+    subscript: node.subscript,
+    colorHex: node.colorHex,
+    highlightHex: node.highlightHex,
+    fontSizePx: node.fontSizePx
+  };
+}
+
+function evalBoolCondition(expr: string | undefined, env: RuntimeStateMap, fallback: boolean): boolean {
+  const trimmed = (expr || '').trim();
+  if (!trimmed) return fallback;
+  try {
+    const ast = ExprEngine.parse(trimmed);
+    const val = ExprEngine.evaluate(ast, env);
+    if (typeof val === 'boolean') return val;
+    if (typeof val === 'number') return val !== 0;
+    if (typeof val === 'string') return val.length > 0 && val !== 'false';
+    return Boolean(val);
+  } catch {
+    return fallback;
+  }
+}
+
+function collectInlinesFromScope(
+  scope: SpecGraph,
+  env: RuntimeStateMap,
+  depth: number
+): RichTextInline[] {
+  if (depth > 6 || !scope?.nodes?.length) return [];
+  const inlines: RichTextInline[] = [];
+  const ordered = [...scope.nodes].sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const n of ordered) {
+    if (n.kind === 'doc_inline') {
+      inlines.push(resolveDocInlineNode(n, env));
+    } else if (n.kind === 'doc_fragment' && n.subGraph?.nodes?.length) {
+      if (evalBoolCondition(n.conditionExpr, env, true)) {
+        inlines.push(...collectInlinesFromScope(n.subGraph, env, depth + 1));
+      }
+    } else if (n.kind === 'subprogram' && n.subGraph?.nodes?.length) {
+      inlines.push(...collectInlinesFromScope(n.subGraph, env, depth + 1));
+    }
+  }
+  return inlines;
+}
+
+function resolveWiredInlines(
+  targetNodeId: string,
   graph: SpecGraph,
   env: RuntimeStateMap,
-  visited: Set<string>
+  depth: number
+): RichTextInline[] {
+  if (depth > 6) return [];
+  const sources = graph.edges
+    .filter((e) => e.toNode === targetNodeId && e.toPort === 'inlines')
+    .map((e) => graph.nodes.find((n) => n.id === e.fromNode))
+    .filter((n): n is GraphNode => Boolean(n))
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+
+  const out: RichTextInline[] = [];
+  for (const src of sources) {
+    if (src.kind === 'doc_inline') {
+      out.push(resolveDocInlineNode(src, env));
+    } else if (src.kind === 'doc_paragraph') {
+      const parsed = parseInlineMarkdown(interpolateDocText(src.text || '', env));
+      out.push(
+        ...parsed.map((inl) =>
+          inl.kind === 'text'
+            ? {
+                ...inl,
+                bold: inl.bold || src.bold,
+                italic: inl.italic || src.italic,
+                underline: inl.underline || src.underline,
+                colorHex: src.colorHex || inl.colorHex,
+                highlightHex: src.highlightHex || inl.highlightHex
+              }
+            : inl
+        )
+      );
+    } else if (src.kind === 'doc_fragment' && src.subGraph?.nodes?.length) {
+      if (evalBoolCondition(src.conditionExpr, env, true)) {
+        out.push(...collectInlinesFromScope(src.subGraph, env, depth + 1));
+      }
+    } else if (src.kind === 'subprogram' && src.subGraph?.nodes?.length) {
+      out.push(...collectInlinesFromScope(src.subGraph, env, depth + 1));
+    }
+  }
+  return out;
+}
+
+function resolveDocListItemNode(
+  node: DocListItemNode,
+  graph: SpecGraph,
+  env: RuntimeStateMap,
+  depth: number
+): RichTextListItem {
+  const checked = node.checkedExpr?.trim()
+    ? evalBoolCondition(node.checkedExpr, env, Boolean(node.checked))
+    : Boolean(node.checked);
+  const inlines: RichTextInline[] = [];
+  if (node.text?.trim()) {
+    inlines.push(...parseInlineMarkdown(interpolateDocText(node.text, env)));
+  }
+  if (node.subGraph?.nodes?.length) {
+    inlines.push(...collectInlinesFromScope(node.subGraph, env, depth + 1));
+  }
+  const wired = resolveWiredInlines(node.id, graph, env, depth + 1);
+  if (wired.length) {
+    if (inlines.length && wired[0].kind !== 'line_break') {
+      inlines.push({ kind: 'text', text: ' ' });
+    }
+    inlines.push(...wired);
+  }
+  const plainText = serializeInlinesToPlainText(inlines) || interpolateDocText(node.text || node.name, env);
+  return { text: plainText, checked, inlines: inlines.length ? inlines : undefined };
+}
+
+function resolveSubGraphBlocks(
+  subGraph: SpecGraph | undefined,
+  env: RuntimeStateMap,
+  depth: number
 ): RichTextBlock[] {
-  if (visited.has(node.id)) return [];
+  if (!subGraph?.nodes?.length || depth > 6) return [];
+  // Any node wired as a child into another node inside the same subGraph is rendered by its parent, not duplicated at root
+  const consumedIds = new Set<string>();
+  for (const e of subGraph.edges || []) {
+    if (
+      e.toPort === 'children' ||
+      e.toPort === 'blocks' ||
+      e.toPort === 'inlines' ||
+      e.toPort === 'items' ||
+      e.toPort === 'rowNodes'
+    ) {
+      consumedIds.add(e.fromNode);
+    }
+  }
+  const visited = new Set<string>();
+  const roots = subGraph.nodes
+    .filter((n): n is RichDocBlockProducerNode => RICH_DOC_BLOCK_KINDS.has(n.kind) && !consumedIds.has(n.id))
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+
+  const out: RichTextBlock[] = [];
+  for (const r of roots) {
+    out.push(...resolveDocNodeToBlocks(r, subGraph, env, visited, depth + 1));
+  }
+  return out;
+}
+
+function wrapColumnsIfNeeded(blocks: RichTextBlock[], columns?: 1 | 2 | 3): RichTextBlock[] {
+  if ((columns || 1) > 1 && blocks.length >= 2) {
+    const colCount = (columns === 3 ? 3 : 2) as 2 | 3;
+    const cols: RichTextBlock[][] = Array.from({ length: colCount }, () => []);
+    blocks.forEach((b, idx) => cols[idx % colCount].push(b));
+    return [{ kind: 'columns', columnCount: colCount, columns: cols }];
+  }
+  return blocks;
+}
+
+function resolveDocNodeToBlocks(
+  node: RichDocBlockProducerNode,
+  graph: SpecGraph,
+  env: RuntimeStateMap,
+  visited: Set<string>,
+  depth = 0
+): RichTextBlock[] {
+  if (visited.has(node.id) || depth > 6) return [];
   visited.add(node.id);
+
+  if (node.kind === 'doc_inline') {
+    return [{ kind: 'paragraph', align: 'left', inlines: [resolveDocInlineNode(node, env)] }];
+  }
+
+  if (node.kind === 'doc_list_item') {
+    const item = resolveDocListItemNode(node, graph, env, depth);
+    const listStyle = node.checked !== undefined || Boolean(node.checkedExpr?.trim()) ? 'checklist' : 'bullet';
+    return [{ kind: 'list', listStyle, items: [item] }];
+  }
+
+  if (node.kind === 'doc_fragment') {
+    if (!evalBoolCondition(node.conditionExpr, env, true)) return [];
+    const out: RichTextBlock[] = [];
+    if (node.pageBreakBefore) out.push({ kind: 'page_break' });
+    const bodyBlocks: RichTextBlock[] = [];
+    if (node.subGraph?.nodes?.length) {
+      bodyBlocks.push(...resolveSubGraphBlocks(node.subGraph, env, depth));
+    }
+    const childNodes = graph.edges
+      .filter((e) => e.toNode === node.id && e.toPort === 'children')
+      .map((e) => graph.nodes.find((n) => n.id === e.fromNode))
+      .filter((n): n is RichDocBlockProducerNode => Boolean(n && RICH_DOC_BLOCK_KINDS.has(n.kind)))
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    for (const ch of childNodes) {
+      bodyBlocks.push(...resolveDocNodeToBlocks(ch, graph, env, visited, depth + 1));
+    }
+    out.push(...wrapColumnsIfNeeded(bodyBlocks, node.columns));
+    return out;
+  }
+
+  if (node.kind === 'subprogram') {
+    return resolveSubGraphBlocks(node.subGraph, env, depth);
+  }
 
   if (node.kind === 'doc_section') {
     const out: RichTextBlock[] = [];
@@ -496,50 +864,60 @@ function resolveDocNodeToBlocks(
       align: node.align || 'left',
       inlines: parseInlineMarkdown(headingText)
     });
+    const bodyBlocks: RichTextBlock[] = [];
     if (node.bodyMarkdown?.trim()) {
-      const bodyBlocks = parseMarkdownToBlocks(interpolateDocText(node.bodyMarkdown, env));
-      if ((node.columns || 1) > 1 && bodyBlocks.length >= 2) {
-        const colCount = (node.columns === 3 ? 3 : 2) as 2 | 3;
-        const cols: RichTextBlock[][] = Array.from({ length: colCount }, () => []);
-        bodyBlocks.forEach((b, idx) => cols[idx % colCount].push(b));
-        out.push({ kind: 'columns', columnCount: colCount, columns: cols });
-      } else {
-        out.push(...bodyBlocks);
-      }
+      bodyBlocks.push(...parseMarkdownToBlocks(interpolateDocText(node.bodyMarkdown, env)));
     }
-    // Recursively append child DocBlock nodes wired into `children`
+    if (node.subGraph?.nodes?.length) {
+      bodyBlocks.push(...resolveSubGraphBlocks(node.subGraph, env, depth));
+    }
+    out.push(...wrapColumnsIfNeeded(bodyBlocks, node.columns));
+    // Recursively append child DocBlock / DocFragment / SubProgram nodes wired into `children`
     const childNodes = graph.edges
       .filter((e) => e.toNode === node.id && e.toPort === 'children')
       .map((e) => graph.nodes.find((n) => n.id === e.fromNode))
-      .filter((n): n is DocSectionNode | DocParagraphNode | DocTableNode | DocCalloutNode =>
-        Boolean(n && (n.kind === 'doc_section' || n.kind === 'doc_paragraph' || n.kind === 'doc_table' || n.kind === 'doc_callout'))
-      )
-      .sort((a, b) => a.y - b.y);
+      .filter((n): n is RichDocBlockProducerNode => Boolean(n && RICH_DOC_BLOCK_KINDS.has(n.kind)))
+      .sort((a, b) => a.y - b.y || a.x - b.x);
     for (const ch of childNodes) {
-      out.push(...resolveDocNodeToBlocks(ch, graph, env, visited));
+      out.push(...resolveDocNodeToBlocks(ch, graph, env, visited, depth + 1));
     }
     return out;
   }
 
   if (node.kind === 'doc_paragraph') {
     const text = interpolateDocText(node.text || '', env);
+    const wiredInlines = resolveWiredInlines(node.id, graph, env, depth + 1);
+    const subInlines = node.subGraph?.nodes?.length ? collectInlinesFromScope(node.subGraph, env, depth + 1) : [];
     const mkInlines = (): RichTextInline[] => {
+      const base: RichTextInline[] = [];
       if (node.linkHref) {
-        return [{ kind: 'link', text: text || node.linkHref, href: node.linkHref }];
+        base.push({ kind: 'link', text: text || node.linkHref, href: isSafeDocUrl(node.linkHref) ? node.linkHref : '#' });
+      } else if (text) {
+        const parsed = parseInlineMarkdown(text);
+        base.push(
+          ...parsed.map((inl) =>
+            inl.kind === 'text'
+              ? {
+                  ...inl,
+                  bold: inl.bold || node.bold,
+                  italic: inl.italic || node.italic,
+                  underline: inl.underline || node.underline,
+                  colorHex: node.colorHex || inl.colorHex,
+                  highlightHex: node.highlightHex || inl.highlightHex
+                }
+              : inl
+          )
+        );
       }
-      const parsed = parseInlineMarkdown(text);
-      return parsed.map((inl) =>
-        inl.kind === 'text'
-          ? {
-              ...inl,
-              bold: inl.bold || node.bold,
-              italic: inl.italic || node.italic,
-              underline: inl.underline || node.underline,
-              colorHex: node.colorHex || inl.colorHex,
-              highlightHex: node.highlightHex || inl.highlightHex
-            }
-          : inl
-      );
+      if (subInlines.length) {
+        if (base.length && subInlines[0].kind !== 'line_break') base.push({ kind: 'text', text: ' ' });
+        base.push(...subInlines);
+      }
+      if (wiredInlines.length) {
+        if (base.length && wiredInlines[0].kind !== 'line_break') base.push({ kind: 'text', text: ' ' });
+        base.push(...wiredInlines);
+      }
+      return base;
     };
     const bk = node.blockKind || 'paragraph';
     if (bk === 'divider') return [{ kind: 'divider', style: 'solid' }];
@@ -559,7 +937,7 @@ function resolveDocNodeToBlocks(
     }
     if (bk === 'bullet_list' || bk === 'numbered_list' || bk === 'checklist') {
       const listStyle = bk === 'bullet_list' ? 'bullet' : bk === 'numbered_list' ? 'numbered' : 'checklist';
-      const items = text
+      const items: RichTextListItem[] = text
         .split('\n')
         .map((l) => l.trim())
         .filter(Boolean)
@@ -568,6 +946,24 @@ function resolveDocNodeToBlocks(
           if (chk) return { text: chk[2], checked: chk[1].toLowerCase() === 'x', inlines: parseInlineMarkdown(chk[2]) };
           return { text: l, checked: false, inlines: parseInlineMarkdown(l) };
         });
+      // Append visual DocListItem nodes from subGraph
+      if (node.subGraph?.nodes?.length) {
+        const subItems = node.subGraph.nodes
+          .filter((sn): sn is DocListItemNode => sn.kind === 'doc_list_item')
+          .sort((a, b) => a.y - b.y || a.x - b.x);
+        for (const si of subItems) {
+          items.push(resolveDocListItemNode(si, node.subGraph, env, depth + 1));
+        }
+      }
+      // Append wired DocListItem nodes from `items` port
+      const wiredItems = graph.edges
+        .filter((e) => e.toNode === node.id && e.toPort === 'items')
+        .map((e) => graph.nodes.find((n) => n.id === e.fromNode))
+        .filter((n): n is DocListItemNode => Boolean(n && n.kind === 'doc_list_item'))
+        .sort((a, b) => a.y - b.y || a.x - b.x);
+      for (const wi of wiredItems) {
+        items.push(resolveDocListItemNode(wi, graph, env, depth + 1));
+      }
       return [{ kind: 'list', listStyle, items }];
     }
     return [{ kind: 'paragraph', align: node.align || 'left', inlines: mkInlines() }];
@@ -578,9 +974,24 @@ function resolveDocNodeToBlocks(
     const rowsSrc = rowsEdge ? graph.nodes.find((n) => n.id === rowsEdge.fromNode) : null;
     const liveRecords = rowsSrc && Array.isArray(env[rowsSrc.name]) ? (env[rowsSrc.name] as RuntimeRecord[]) : null;
 
-    let headers = (node.headers || []).map((h) => interpolateDocText(h, env));
-    let rows: string[][] = [];
+    // Collect visual DocTableRow nodes from subGraph & `rowNodes` port
+    const subRowNodes: DocTableRowNode[] = (node.subGraph?.nodes || [])
+      .filter((sn): sn is DocTableRowNode => sn.kind === 'doc_table_row')
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    const wiredRowNodes: DocTableRowNode[] = graph.edges
+      .filter((e) => e.toNode === node.id && e.toPort === 'rowNodes')
+      .map((e) => graph.nodes.find((n) => n.id === e.fromNode))
+      .filter((n): n is DocTableRowNode => Boolean(n && n.kind === 'doc_table_row'))
+      .sort((a, b) => a.y - b.y || a.x - b.x);
+    const visualRows = [...subRowNodes, ...wiredRowNodes];
 
+    let headers = (node.headers || []).map((h) => interpolateDocText(h, env));
+    const visualHeader = visualRows.find((r) => r.isHeader);
+    if (visualHeader && visualHeader.cells.length > 0) {
+      headers = visualHeader.cells.map((c) => interpolateDocText(c, env));
+    }
+
+    let rows: string[][] = [];
     if (liveRecords && liveRecords.length > 0) {
       const keys = Object.keys(liveRecords[0]);
       if (!headers.length) headers = keys;
@@ -593,12 +1004,19 @@ function resolveDocNodeToBlocks(
     } else {
       rows = (node.staticRows || []).map((r) => r.map((c) => interpolateDocText(c, env)));
     }
+    for (const vr of visualRows) {
+      if (!vr.isHeader) {
+        rows.push((vr.cells || []).map((c) => interpolateDocText(c, env)));
+      }
+    }
+
     return [
       {
         kind: 'table',
         caption: interpolateDocText(node.caption || '', env),
         headers: headers.length ? headers : ['Item', 'Value'],
         rows,
+        aligns: visualHeader?.aligns,
         striped: node.striped !== false
       }
     ];
@@ -608,8 +1026,20 @@ function resolveDocNodeToBlocks(
   const body = interpolateDocText(node.body || '', env);
   const title = interpolateDocText(node.title || node.name, env);
   const citeOrCaption = interpolateDocText(node.citeOrCaption || '', env);
+  const wiredCalloutInlines = resolveWiredInlines(node.id, graph, env, depth + 1);
+  const subCalloutInlines = node.subGraph?.nodes?.length ? collectInlinesFromScope(node.subGraph, env, depth + 1) : [];
+  const calloutInlines: RichTextInline[] = [];
+  if (body) calloutInlines.push(...parseInlineMarkdown(body));
+  if (subCalloutInlines.length) {
+    if (calloutInlines.length) calloutInlines.push({ kind: 'text', text: ' ' });
+    calloutInlines.push(...subCalloutInlines);
+  }
+  if (wiredCalloutInlines.length) {
+    if (calloutInlines.length) calloutInlines.push({ kind: 'text', text: ' ' });
+    calloutInlines.push(...wiredCalloutInlines);
+  }
   if (node.calloutKind === 'quote') {
-    return [{ kind: 'blockquote', cite: citeOrCaption, inlines: parseInlineMarkdown(body) }];
+    return [{ kind: 'blockquote', cite: citeOrCaption, inlines: calloutInlines }];
   }
   if (node.calloutKind === 'figure') {
     return [
@@ -627,19 +1057,32 @@ function resolveDocNodeToBlocks(
       : node.calloutKind === 'signature'
         ? 'note'
         : 'info';
+  if (citeOrCaption) {
+    calloutInlines.push({ kind: 'text', text: ' — ' }, { kind: 'text', text: citeOrCaption, italic: true });
+  }
   return [
     {
       kind: 'callout',
       variant,
       title,
-      inlines: parseInlineMarkdown(citeOrCaption ? `${body} — *${citeOrCaption}*` : body)
+      inlines: calloutInlines
     }
   ];
 }
 
+function findWiredDocStyle(docNode: RichDocumentNode, graph: SpecGraph): DocStyleNode | null {
+  const edge = graph.edges.find((e) => e.toNode === docNode.id && e.toPort === 'docStyle');
+  if (edge) {
+    const src = graph.nodes.find((n) => n.id === edge.fromNode);
+    if (src && src.kind === 'doc_style') return src;
+  }
+  const subStyle = (docNode.subGraph?.nodes || []).find((n): n is DocStyleNode => n.kind === 'doc_style');
+  return subStyle || null;
+}
+
 /**
  * Compose a complete, reactive `RichTextDocumentAst` from a `RichDocumentNode`, its inline Markdown/blocks,
- * and all wired `doc_section`, `doc_paragraph`, `doc_table`, and `doc_callout` primitive nodes.
+ * its embedded `subGraph`, wired `doc_style`, and all wired primitive/fragment/subprogram nodes.
  */
 export function composeRichDocumentAst(
   docNode: RichDocumentNode,
@@ -647,6 +1090,7 @@ export function composeRichDocumentAst(
   env: RuntimeStateMap
 ): RichTextDocumentAst {
   const blocks: RichTextBlock[] = [];
+  const docStyle = findWiredDocStyle(docNode, graph);
 
   if (docNode.showOutline) {
     blocks.push({ kind: 'toc', title: 'Contents' });
@@ -677,33 +1121,341 @@ export function composeRichDocumentAst(
     }
   }
 
-  // 3. Wired composable primitive nodes (`doc_section`, `doc_paragraph`, `doc_table`, `doc_callout`)
+  // 3. Embedded visual sub-program on RichDocumentNode itself
+  if (docNode.subGraph?.nodes?.length) {
+    blocks.push(...resolveSubGraphBlocks(docNode.subGraph, env, 0));
+  }
+
+  // 4. Wired composable primitive, fragment & subprogram nodes
   const visited = new Set<string>();
   const wiredBlocks = graph.edges
     .filter((e) => e.toNode === docNode.id && e.toPort === 'blocks')
     .map((e) => graph.nodes.find((n) => n.id === e.fromNode))
-    .filter((n): n is DocSectionNode | DocParagraphNode | DocTableNode | DocCalloutNode =>
-      Boolean(n && (n.kind === 'doc_section' || n.kind === 'doc_paragraph' || n.kind === 'doc_table' || n.kind === 'doc_callout'))
-    )
-    .sort((a, b) => a.y - b.y);
+    .filter((n): n is RichDocBlockProducerNode => Boolean(n && RICH_DOC_BLOCK_KINDS.has(n.kind)))
+    .sort((a, b) => a.y - b.y || a.x - b.x);
 
   for (const child of wiredBlocks) {
-    blocks.push(...resolveDocNodeToBlocks(child, graph, env, visited));
+    blocks.push(...resolveDocNodeToBlocks(child, graph, env, visited, 0));
   }
+
+  const effectiveTheme = docStyle?.docTheme || docNode.docTheme || 'editorial';
+  const effectivePageSize = docStyle?.pageSize || docNode.pageSize || 'fluid';
+  const effectiveFont =
+    docStyle?.fontFamily ||
+    docNode.fontFamily ||
+    (effectiveTheme === 'editorial' ? 'Georgia, Cambria, serif' : 'Inter, system-ui, sans-serif');
+  const effectiveFontSize = docStyle?.baseFontSizePx || docNode.baseFontSizePx || 14;
+  const effectiveLineHeight = docStyle?.lineHeight || docNode.lineHeight || 1.65;
 
   return {
     title: interpolateDocText(docNode.title || docNode.name, env),
-    subtitle: interpolateDocText(docNode.subtitle || '', env),
-    author: interpolateDocText(docNode.author || '', env),
-    pageSize: docNode.pageSize || 'fluid',
-    theme: docNode.docTheme || 'editorial',
-    fontFamily: docNode.fontFamily || (docNode.docTheme === 'editorial' ? 'Georgia, Cambria, serif' : 'Inter, system-ui, sans-serif'),
-    baseFontSizePx: docNode.baseFontSizePx || 14,
-    lineHeight: docNode.lineHeight || 1.65,
+    subtitle: interpolateDocText(docNode.subtitle || docStyle?.headerText || '', env),
+    author: interpolateDocText(docNode.author || docStyle?.footerText || '', env),
+    pageSize: effectivePageSize,
+    theme: effectiveTheme,
+    fontFamily: effectiveFont,
+    baseFontSizePx: effectiveFontSize,
+    lineHeight: effectiveLineHeight,
     showToc: Boolean(docNode.showOutline),
     showWordCount: docNode.showWordCount !== false,
     blocks
   };
+}
+
+/* =========================================================================
+ * BIDIRECTIONAL "⇄ TO NODES" CONVERTERS (INLINE RICH TEXT -> VISUAL SUB-GRAPH)
+ * ========================================================================= */
+
+function inlinesToDocInlineNodes(prefix: string, inlines: readonly RichTextInline[], startX = 60, startY = 60): DocInlineNode[] {
+  return inlines.map((inl, idx) => {
+    const base: DocInlineNode = {
+      id: `${prefix}_inl_${idx + 1}`,
+      category: 'design',
+      kind: 'doc_inline',
+      name: `Inline${idx + 1}`,
+      inlineKind: inl.kind,
+      text: inl.text || '',
+      expr: inl.expr,
+      href: inl.href,
+      badgeVariant: inl.variant,
+      footnoteId: inl.id,
+      bold: inl.bold,
+      italic: inl.italic,
+      underline: inl.underline,
+      strikethrough: inl.strikethrough,
+      code: inl.code,
+      superscript: inl.superscript,
+      subscript: inl.subscript,
+      colorHex: inl.colorHex,
+      highlightHex: inl.highlightHex,
+      fontSizePx: inl.fontSizePx,
+      x: startX + (idx % 3) * 280,
+      y: startY + Math.floor(idx / 3) * 140
+    };
+    return base;
+  });
+}
+
+function blocksToSubGraphNodes(prefix: string, blocks: readonly RichTextBlock[]): { nodes: GraphNode[]; edges: GraphEdge[] } {
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  let y = 50;
+  blocks.forEach((b, idx) => {
+    const nid = `${prefix}_blk_${idx + 1}`;
+    if (b.kind === 'heading') {
+      nodes.push({
+        id: nid,
+        category: 'design',
+        kind: 'doc_section',
+        name: `Section${idx + 1}`,
+        heading: serializeInlinesToMarkdown(b.inlines),
+        headingLevel: b.level,
+        bodyMarkdown: '',
+        align: b.align || 'left',
+        columns: 1,
+        x: 80,
+        y
+      });
+    } else if (b.kind === 'table') {
+      nodes.push({
+        id: nid,
+        category: 'design',
+        kind: 'doc_table',
+        name: `Table${idx + 1}`,
+        caption: b.caption || '',
+        headers: [...(b.headers || [])],
+        staticRows: (b.rows || []).map((r) => [...r]),
+        striped: b.striped !== false,
+        bordered: true,
+        x: 80,
+        y
+      });
+    } else if (b.kind === 'callout') {
+      nodes.push({
+        id: nid,
+        category: 'design',
+        kind: 'doc_callout',
+        name: `Callout${idx + 1}`,
+        calloutKind: b.variant === 'note' ? 'info' : b.variant || 'info',
+        title: b.title || `Note ${idx + 1}`,
+        body: serializeInlinesToMarkdown(b.inlines),
+        x: 80,
+        y
+      });
+    } else if (b.kind === 'image') {
+      nodes.push({
+        id: nid,
+        category: 'design',
+        kind: 'doc_callout',
+        name: `Figure${idx + 1}`,
+        calloutKind: 'figure',
+        title: b.alt || `Figure ${idx + 1}`,
+        body: '',
+        citeOrCaption: b.caption || b.alt || '',
+        imageSrc: b.src,
+        x: 80,
+        y
+      });
+    } else if (b.kind === 'list') {
+      const bk = b.listStyle === 'numbered' ? 'numbered_list' : b.listStyle === 'checklist' ? 'checklist' : 'bullet_list';
+      nodes.push({
+        id: nid,
+        category: 'design',
+        kind: 'doc_paragraph',
+        name: `List${idx + 1}`,
+        blockKind: bk,
+        text: (b.items || [])
+          .map((it) => {
+            const txt = it.inlines ? serializeInlinesToMarkdown(it.inlines) : it.text;
+            return b.listStyle === 'checklist' ? `[${it.checked ? 'x' : ' '}] ${txt}` : txt;
+          })
+          .join('\n'),
+        align: 'left',
+        x: 80,
+        y
+      });
+    } else if (b.kind === 'code') {
+      nodes.push({
+        id: nid,
+        category: 'design',
+        kind: 'doc_paragraph',
+        name: `Code${idx + 1}`,
+        blockKind: 'code',
+        codeLang: b.language || 'lean4',
+        text: b.code || '',
+        x: 80,
+        y
+      });
+    } else if (b.kind === 'blockquote') {
+      nodes.push({
+        id: nid,
+        category: 'design',
+        kind: 'doc_callout',
+        name: `Quote${idx + 1}`,
+        calloutKind: 'quote',
+        title: `Quote ${idx + 1}`,
+        body: serializeInlinesToMarkdown(b.inlines),
+        citeOrCaption: b.cite || '',
+        x: 80,
+        y
+      });
+    } else if (b.kind === 'divider' || b.kind === 'page_break' || b.kind === 'toc') {
+      nodes.push({
+        id: nid,
+        category: 'design',
+        kind: 'doc_paragraph',
+        name: `${b.kind === 'toc' ? 'Toc' : b.kind === 'page_break' ? 'PageBreak' : 'Divider'}${idx + 1}`,
+        blockKind: b.kind,
+        text: b.kind === 'toc' ? b.title || 'Table of Contents' : '',
+        x: 80,
+        y
+      });
+    } else if (b.kind === 'paragraph') {
+      nodes.push({
+        id: nid,
+        category: 'design',
+        kind: 'doc_paragraph',
+        name: `Paragraph${idx + 1}`,
+        blockKind: 'paragraph',
+        text: serializeInlinesToMarkdown(b.inlines),
+        align: b.align || 'left',
+        x: 80,
+        y
+      });
+    }
+    y += 145;
+  });
+  return { nodes, edges };
+}
+
+/** Convert a `RichDocumentNode`'s inline Markdown/blocks into a visual drill-down `SpecGraph`. */
+export function richDocumentToSubGraph(node: RichDocumentNode): SpecGraph {
+  if (node.subGraph?.nodes?.length) return node.subGraph;
+  const parsedBlocks: RichTextBlock[] = [
+    ...parseMarkdownToBlocks(node.markdownSource),
+    ...(Array.isArray(node.blocks) ? node.blocks : [])
+  ];
+  const { nodes, edges } = blocksToSubGraphNodes(node.id, parsedBlocks);
+  if (!nodes.length) {
+    nodes.push({
+      id: `${node.id}_sec_1`,
+      category: 'design',
+      kind: 'doc_section',
+      name: 'IntroSection',
+      heading: node.title || 'Introduction',
+      headingLevel: 2,
+      bodyMarkdown: 'Add visual `doc_paragraph`, `doc_table`, `doc_callout`, or `doc_fragment` nodes here.',
+      align: 'left',
+      columns: 1,
+      x: 80,
+      y: 60
+    });
+  }
+  return { title: `${node.name} Document Sub-Program`, nodes, edges };
+}
+
+/** Convert a `DocSectionNode`'s `bodyMarkdown` into visual child block nodes inside a `SpecGraph`. */
+export function docSectionToSubGraph(node: DocSectionNode): SpecGraph {
+  if (node.subGraph?.nodes?.length) return node.subGraph;
+  const parsed = parseMarkdownToBlocks(node.bodyMarkdown);
+  const { nodes, edges } = blocksToSubGraphNodes(node.id, parsed);
+  if (!nodes.length) {
+    nodes.push({
+      id: `${node.id}_p_1`,
+      category: 'design',
+      kind: 'doc_paragraph',
+      name: 'SectionBody',
+      blockKind: 'paragraph',
+      text: 'Compose paragraphs, lists, tables, or reusable fragments visually inside this section.',
+      align: node.align || 'left',
+      x: 80,
+      y: 60
+    });
+  }
+  return { title: `${node.name} Section Sub-Program`, nodes, edges };
+}
+
+/** Convert a `DocParagraphNode` into visual `doc_list_item` nodes (for lists) or `doc_inline` nodes (for prose). */
+export function docParagraphToSubGraph(node: DocParagraphNode): SpecGraph {
+  if (node.subGraph?.nodes?.length) return node.subGraph;
+  const bk = node.blockKind || 'paragraph';
+  if (bk === 'bullet_list' || bk === 'numbered_list' || bk === 'checklist') {
+    const lines = (node.text || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const nodes: DocListItemNode[] = (lines.length ? lines : ['First list item']).map((l, idx) => {
+      const chk = l.match(/^\[([ xX])\]\s*(.*)$/);
+      return {
+        id: `${node.id}_li_${idx + 1}`,
+        category: 'design',
+        kind: 'doc_list_item',
+        name: `Item${idx + 1}`,
+        text: chk ? chk[2] : l,
+        checked: chk ? chk[1].toLowerCase() === 'x' : false,
+        indentLevel: 0,
+        x: 80,
+        y: 60 + idx * 125
+      };
+    });
+    return { title: `${node.name} List Items Sub-Program`, nodes, edges: [] };
+  }
+  const inlines = node.linkHref
+    ? [{ kind: 'link' as const, text: node.text || node.linkHref, href: node.linkHref }]
+    : parseInlineMarkdown(node.text || 'Formatted paragraph span');
+  const nodes = inlinesToDocInlineNodes(node.id, inlines.length ? inlines : [{ kind: 'text', text: node.text || '' }]);
+  return { title: `${node.name} Inline Runs Sub-Program`, nodes, edges: [] };
+}
+
+/** Convert a `DocTableNode`'s `headers` + `staticRows` into visual `doc_table_row` nodes inside a `SpecGraph`. */
+export function docTableToSubGraph(node: DocTableNode): SpecGraph {
+  if (node.subGraph?.nodes?.length) return node.subGraph;
+  const nodes: DocTableRowNode[] = [];
+  if (node.headers?.length) {
+    nodes.push({
+      id: `${node.id}_hdr`,
+      category: 'design',
+      kind: 'doc_table_row',
+      name: 'HeaderRow',
+      isHeader: true,
+      cells: [...node.headers],
+      x: 80,
+      y: 50
+    });
+  }
+  (node.staticRows || []).forEach((r, idx) => {
+    nodes.push({
+      id: `${node.id}_row_${idx + 1}`,
+      category: 'design',
+      kind: 'doc_table_row',
+      name: `Row${idx + 1}`,
+      isHeader: false,
+      cells: [...r],
+      x: 80,
+      y: 190 + idx * 125
+    });
+  });
+  if (!nodes.length) {
+    nodes.push({
+      id: `${node.id}_hdr`,
+      category: 'design',
+      kind: 'doc_table_row',
+      name: 'HeaderRow',
+      isHeader: true,
+      cells: ['Column A', 'Column B'],
+      x: 80,
+      y: 50
+    });
+  }
+  return { title: `${node.name} Table Rows Sub-Program`, nodes, edges: [] };
+}
+
+/** Convert a `DocCalloutNode`'s `body` into visual `doc_inline` nodes inside a `SpecGraph`. */
+export function docCalloutToSubGraph(node: DocCalloutNode): SpecGraph {
+  if (node.subGraph?.nodes?.length) return node.subGraph;
+  const inlines = parseInlineMarkdown(node.body || 'Callout content');
+  const nodes = inlinesToDocInlineNodes(node.id, inlines.length ? inlines : [{ kind: 'text', text: node.body || '' }]);
+  return { title: `${node.name} Callout Sub-Program`, nodes, edges: [] };
 }
 
 function renderBlockToHtml(block: RichTextBlock, toc: TocEntry[]): string {

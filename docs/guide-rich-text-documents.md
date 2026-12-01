@@ -1,70 +1,140 @@
-# Tutorial: Composable Rich Text Documents, WYSIWYG Editing & Multi-Format Export
+# Tutorial · Rich Text Documents: Node Graphs, Atomic Primitives, Reusable Sub-Programs & Export
 
-This step-by-step guide walks you through composing complex **Rich Text Documents** from common typed primitives, binding live ViewModel data and Collections into tables and callouts, editing directly in the accessible WYSIWYG toolbar, exporting to **HTML5**, **Markdown**, **Word (`.doc`)**, **JSON AST**, and **Print/PDF**, and generating code across all 5 LeanUI targets.
+LeanUI lets you compose complex, formally verified **Rich Text Documents** in **two fully interoperable ways**:
+1. **Main-Program Visual Atomic Nodes** — Wire individual inline runs (`doc_inline`), checklist/list items (`doc_list_item`), table rows (`doc_table_row`), page typography themes (`doc_style`), sections, tables, and callouts directly on the graph canvas.
+2. **Reusable Drill-Down Visual Sub-Programs (`↗`)** — Double-click any of the **7** sub-program-capable Rich Text nodes (`rich_document`, `doc_section`, `doc_paragraph`, `doc_table`, `doc_callout`, `doc_list_item`, `doc_fragment`) or a generic **`subprogram`** (exporting `doc : DocBlock` & `inline : DocInline`) to author reusable multi-column clauses and conditional document fragments visually!
+
+Every expression, link URL, heading level, column layout, and conditional fragment is statically checked by **`DOC001`–`DOC003`**, editable live in the accessible WYSIWYG toolbar, exportable to **HTML5**, **Markdown**, **Word (`.doc`)**, **JSON AST**, and **Print/PDF**, and compiled to **Lean 4, React TSX, Standalone HTML, Uno 7 C#, and FerroUI Rust**.
+
+> [!TIP]
+> **One-Click `⇄ To Nodes` Refactoring**: Select any `rich_document`, `doc_section`, `doc_paragraph`, `doc_table`, or `doc_callout` that uses inline Markdown, plain text, or pipe-separated rows and click **`⇄ To Nodes`** in the Inspector (or double-click / click **`↗`**) to automatically materialize every section, paragraph, inline run, list item, or table row into visual nodes inside its `subGraph`!
 
 ---
 
-## 1. Quick Start — Explore the 2 Built-In Document Presets
+## Part 1 · Quick Start — Built-In Document Presets & Solutions
 
-1. In the Studio toolbar **Preset selector**, open either:
-   - **`Rich Text Document Studio & WYSIWYG Editor`** (`rich_doc_editor`) — an editable Architecture RFC combining a 2-column executive summary (`doc_section`), interactive checklist (`doc_paragraph`), milestone table (`doc_table`), verification callout (`doc_callout`), Lean 4 code snippet (`doc_paragraph`), and live metadata inputs (`docTitle`, `authorName`, `revision`).
-   - **`Dynamic Proposal & Invoice Document Builder`** (`contract_report_builder`) — an A4 executive commercial proposal driven by live ViewModel state (`clientName`, `seats`, `seatPrice`, `discountPct`), computed pricing (`grossTotal`, `netTotal`), invariant `DiscountMax50`, and a `doc_table` wired directly to a `Collection` (`LineItems`).
-2. Or scaffold a full multi-project publishing solution via **Solution Hub → New from Template**:
+1. In the Studio topbar **Preset selector**, try any of the **4** Rich Text Document presets:
+   - **`Rich Text Document Studio & WYSIWYG Editor`** (`rich_doc_editor`) — editable Architecture RFC with 2-column summary, interactive checklist, milestone table, callout, and Lean 4 code block.
+   - **`Dynamic Proposal & Invoice Document Builder`** (`contract_report_builder`) — A4 commercial proposal bound to live ViewModel state (`seats`, `seatPrice`, `discountPct`) and a `Collection` (`LineItems`).
+   - **`Visual Node-Graph Rich Text Primitives`** (`rich_doc_node_graph`) — every inline run, checklist item, table row, page theme, and nested section sub-program defined visually as graph nodes!
+   - **`Reusable Rich Text Sub-Programs & Fragments`** (`rich_doc_subprograms`) — 2-column `DocFragment` + conditional `conditionExpr` addendum + generic `subprogram` exporting `doc : DocBlock`!
+2. Or scaffold a full multi-project publishing workspace via **`⊞ Solution → New from Template`**:
    - **`Rich Text Document & WYSIWYG Publishing Starter`** (`rich_doc_starter`)
-   - **`Enterprise Document Publishing & Report Suite`** (`enterprise_doc_publishing_suite`) — 3 projects, 6 modules, Flow navigation links, and 2 Scratchpad comparison boards.
+   - **`Enterprise Document Publishing & Report Suite`** (`enterprise_doc_publishing_suite`)
 
 ---
 
-## 2. Building Complex Documents from Common Primitives
+## Part 2 · Tutorial A: Defining Every Rich Text Part Visually on the Main Graph (`rich_doc_node_graph`)
 
-Every rich document in LeanUI is composed from **5 typed node primitives** under **Rich Text Documents & Primitives** in the Palette:
+Follow this step-by-step walkthrough to compose an entire reactive specification document purely from typed atomic graph nodes.
 
-### Step 1 — Create the `Rich Doc` (`rich_document`) Surface
-1. Drag **`Rich Doc`** from the Palette and wire `Container.children → RichDoc.parent`.
-2. In the **Inspector**, choose:
-   - **Document Title**, **Subtitle**, and **Author** (all support reactive `{stateVar}` interpolation!).
-   - **Theme**: `editorial` (serif typography), `technical`, `minimal`, or `executive` (blue top rule).
-   - **Page Size**: `fluid`, `a4`, or `letter`.
-   - Toggle **Editable**, **Toolbar**, **Outline TOC**, **Word Count**, and **Export Bar**.
+### Step 1 — Load the Visual Node-Graph Rich Text Showcase
+1. Open the topbar **Preset** dropdown and select **`Visual Node-Graph Rich Text Primitives`** (`rich_doc_node_graph`).
+   - *(Or add it inside any Solution via **`+ Module → Visual Node-Graph Rich Text Primitives`** (`rich_doc_node_graph_kit`).)*
+2. Open the Left Dock **`◈ Palette`** and scroll to **Rich Text Documents & Primitives** — all **10** visual node kinds are available:
+   - **Containers & Surfaces (5)**: `Rich Doc`, `Doc Section`, `Paragraph`, `Doc Table`, `Callout`
+   - **Atomic Parts & Reusable Modules (5)**: `Inline Run ƒ` (`doc_inline`), `List Item ƒ` (`doc_list_item`), `Table Row` (`doc_table_row`), `Doc Fragment ↗` (`doc_fragment`), `Doc Style` (`doc_style`)
 
-### Step 2 — Wire Composable Block Primitives (`DocBlock` Port)
-Wire any combination of these primitive nodes into `RichDocument.blocks` (or nest them inside `DocSection.children`!):
-- **`Doc Section` (`doc_section`)**: Headings `H1–H6`, rich Markdown body (`**bold**`, `*italic*`, `` `code` ``, `[link](url)`), multi-column layouts (`1`, `2`, or `3` columns), and optional **Page Break Before**.
-- **`Paragraph` (`doc_paragraph`)**: Supports 10 block kinds — `paragraph`, `blockquote`, `bullet_list`, `numbered_list`, `checklist`, `code`, `callout`, `divider`, `toc`, and `page_break` — plus bold/italic/underline marks and safe links.
-- **`Doc Table` (`doc_table`)**: Define static headers/rows OR wire a `Collection`, `DataSource`, or `DataQuery` directly into `DocTable.rows` for live data-driven tables!
-- **`Callout` (`doc_callout`)**: Styled `info`, `tip`, `warning`, `danger`, `quote`, `figure`, and `signature` blocks with citations and captions.
+### Step 2 — Style the Entire Document with a Reusable `doc_style` Node
+1. Select **`ExecDocStyle` (`doc_style`)** in the canvas.
+2. In the Inspector, adjust **Doc Theme** (`executive`, `editorial`, `technical`, `minimal`), **Page Size** (`a4`, `letter`, `fluid`), **Font Family**, **Base Font px**, **Line Height**, **Header Text**, and **Footer Text**.
+3. Notice `ExecDocStyle.docStyle` (`DocStyle`) wires directly into **`NodeGraphDocument.docStyle`** — changing one `doc_style` node immediately restyles every connected document and print export!
 
-### Step 3 — Bind Reactive ViewModel State & Collections
-1. Wire any `State`, `Computed`, or `Predicate` node to a document primitive's `data` port.
-2. Reference variables inside titles, headings, paragraphs, table cells, or callouts using `{variableName}` or `{expr}` (e.g. `Gross: ${grossTotal} · Net: ${netTotal}`).
-3. Verifier rule **`DOC003`** statically checks every `{expr}` placeholder and blocks unsafe `javascript:` / `data:text/html` links.
+### Step 3 — Compose Rich Paragraphs from Atomic `doc_inline` Nodes (`+ ƒ` Logic Editor)
+1. Inspect the 4 **`doc_inline`** nodes wired into **`IntroParagraph.inlines`** (`DocInline` port):
+   - **`LeadTextRun`** (`inlineKind: 'text'`, `bold: true`)
+   - **`MonthlyTotalVar`** (`inlineKind: 'variable'`, `expr: 'seats * unitPrice'`)
+   - **`VerifiedBadge`** (`inlineKind: 'badge'`, `badgeVariant: 'success'`, `"LEAN 4 VERIFIED"`)
+   - **`LeanLangLink`** (`inlineKind: 'link'`, `https://lean-lang.org` — validated by `DOC003`)
+2. Click the **`ƒ`** chip on **`MonthlyTotalVar`** (or click **`ƒ`** next to **Reactive Expr** in the Inspector) to open the **Visual Logic Node Editor**:
+   - Edit `seats * unitPrice` visually using math/comparison/branch logic nodes and confirm the live status badge reads **`✓ Type: Nat`**.
+3. Try adding a new inline run visually:
+   - Drag **`Inline Run ƒ`** from Palette, set `inlineKind: 'footnote_ref'` and `footnoteId: '1'`, and wire `inline → IntroParagraph.inlines`.
+
+### Step 4 — Build Reactive Checklists with `doc_list_item` Nodes (`checkedExpr` + `ƒ`)
+1. Inspect **`ItemTypedAst`** (`checked: true`) and **`ItemEnterpriseTier`** (`checkedExpr: 'seats >= 10'`) wired into **`ReadinessChecklist.items`** (`DocListItem` port).
+2. Look at **Live Preview**: `seats` starts at `8`, so `ItemEnterpriseTier` renders unchecked (`☐`) while the inline variable renders `$392`.
+3. Click **`+ 5 Enterprise Seats (Auto-Check Tier)`** in Live Preview:
+   - `seats` updates from `8` → `13`
+   - `MonthlyTotalVar` updates live to `$637`
+   - `ItemEnterpriseTier`'s `checkedExpr` (`seats >= 10`) flips to `true`, automatically checking off the checklist item (`☑`) live in the document AND in all 5 export formats!
+4. Click **`ƒ`** on **`ItemEnterpriseTier`** to edit its `checkedExpr` visually, or click **`↗`** to add rich `doc_inline` spans inside the list item's `subGraph`!
+
+### Step 5 — Construct Tables Visually with `doc_table_row` Nodes
+1. Inspect **`MilestonesHeader`** (`isHeader: true`, `cells: ['Phase', 'Deliverable', 'Status']`), **`RowCoreAst`**, and **`RowLiveSeats`** (`cells: ['Phase 2', 'Licensed Deployment ({seats} seats)', 'Active']`) wired into **`MilestonesTable.rowNodes`** (`DocTablePart` port).
+2. Notice `{seats}` inside `RowLiveSeats` interpolates reactively alongside the rest of the document — and you can even combine a wired `Collection` (`rows : List`) with custom summary `doc_table_row` nodes!
+
+### Step 6 — Drill Into a Nested Section Sub-Program (`doc_section.subGraph`)
+1. **Double-click `ArchitectureSection`** (or click its **`↗`** badge / **`↗ Edit Section Sub-Program`** in Inspector).
+2. Inside the section sub-program canvas, inspect **`LeanDocTheorem`** (`doc_paragraph`, `blockKind: 'code'`) and **`SubProgramTip`** (`doc_callout`, `calloutKind: 'tip'`).
+3. Edit either node or drag new `doc_paragraph` / `doc_table` / `doc_fragment` nodes inside, then click the top breadcrumb **`← RichDocNodeGraphStudio`** to return — Live Preview and all 5 CodeGen targets update immediately!
 
 ---
 
-## 3. Live WYSIWYG Editing, Markdown Mode & Export
+## Part 3 · Tutorial B: Drill-Down Sub-Programs (`↗`) & One-Click `⇄ To Nodes` Refactoring
+
+Every Rich Text container supports an embedded visual `subGraph` and bidirectional conversion:
+
+| Node Kind | What Lives Inside Its Sub-Program (`↗`) | One-Click `⇄ To Nodes` Behavior |
+| :--- | :--- | :--- |
+| **`rich_document`** | Full document tree (`doc_section`, `doc_paragraph`, `doc_table`, `doc_callout`, `doc_fragment`, `doc_style`) | Materializes `markdownSource` & inline `blocks[]` into visual block nodes |
+| **`doc_section`** | Child `doc_paragraph`, `doc_table`, `doc_callout`, `doc_fragment`, or nested `doc_section` nodes | Materializes `bodyMarkdown` into visual child block nodes |
+| **`doc_paragraph`** | `doc_inline` runs (for prose/blockquote/callout) OR `doc_list_item` nodes (for lists/checklists) | Splits prose into `doc_inline` nodes or list lines into `doc_list_item` nodes |
+| **`doc_table`** | Header (`isHeader: true`) & body `doc_table_row` nodes | Converts `headers` + `staticRows` into `doc_table_row` nodes |
+| **`doc_callout`** | Formatted `doc_inline` spans composing the callout body | Splits callout `body` into visual `doc_inline` nodes |
+| **`doc_list_item`** | Inline `doc_inline` runs (bold, badges, links, variables) inside a single list item | Opens inline runs sub-program directly |
+| **`doc_fragment`** | Any reusable multi-block or multi-inline sub-document template | Pre-seeded with starter section + paragraph on creation |
+
+### Step-by-Step: Convert Any Existing Document Block to Visual Nodes
+1. Load **`rich_doc_editor`** (or **`contract_report_builder`**).
+2. Click **`ExecSummarySection`** (`doc_section`) or **`DeliverablesChecklist`** (`doc_paragraph`).
+3. In the Inspector, click **`⇄ To Nodes`**:
+   - LeanUI parses the inline Markdown / checklist lines into typed visual nodes inside `subGraph` and **immediately enters the sub-program canvas**.
+4. Rearrange, add badges/variables, or edit expressions with `ƒ`, then click the top breadcrumb to return — the live document and exports reflect every change automatically!
+
+---
+
+## Part 4 · Tutorial C: Composing Reusable & Conditional Document Sub-Programs (`rich_doc_subprograms`)
+
+Real-world contracts, technical RFCs, and reports reuse standardized clauses across dozens of documents and conditionally include sections based on live ViewModel rules.
+
+### Step 1 — Load the Modular Rich Text Sub-Programs Showcase
+1. Select **`Reusable Rich Text Sub-Programs & Fragments`** (`rich_doc_subprograms`) from the **Preset** dropdown.
+   - *(Also available as Solution Item Template **`Reusable Rich Text Sub-Programs & Conditional Fragments`** (`rich_doc_modular_subprograms`).)*
+2. Inspect the 4 composable architectural blocks wired into **`MasterAgreementDoc`**:
+   - **`ExecHeaderFragment` (`doc_fragment`, `columns: 2`)** — A reusable 2-column executive overview sub-program (`ClientOverview` + `GovernanceHighlight`). Double-click (`↗`) to edit once and reuse anywhere!
+   - **`VolumeDiscountFragment` (`doc_fragment`, `conditionExpr: 'discountPct > 0'`)** — A **conditional reusable sub-program**! When `discountPct > 0`, its `DiscountClauseSection` and `DiscountProofCallout` render seamlessly into the document; when `discountPct == 0`, the entire fragment is cleanly omitted!
+   - **`LegalComplianceSubProgram` (generic `subprogram`)** — Demonstrates that **any generic `subprogram`** can export **`doc : DocBlock`** and **`inline : DocInline`**! Inside it live `ComplianceSection`, `SlaComplianceTable` (composed from `doc_table_row` nodes), and `AuthorizedSignature`.
+   - **`CorporateDocStyle` (`doc_style`)** — Supplies unified A4 executive typography via `docStyle : DocStyle`.
+
+### Step 2 — Test Conditional Sub-Program Inclusion Live
+1. In **Live Preview**, verify **`Special Volume Discount Addendum (15% Off)`** is visible in the document and outline TOC.
+2. Click **`Toggle Conditional Discount Addendum (15% ↔ 0%)`**:
+   - `discountPct` switches to `0`, and **`VolumeDiscountFragment` disappears cleanly** from Live Preview, word count, TOC, and exported HTML/Markdown/Word/JSON!
+3. Click **`Toggle Conditional Discount Addendum (15% ↔ 0%)`** again to restore the 15% addendum.
+4. Click **`ƒ`** on **`VolumeDiscountFragment`** to edit its `conditionExpr` predicate visually in the Logic Node Editor, or click **`↗`** to edit its internal document blocks!
+
+---
+
+## Part 5 · Live WYSIWYG Editing, Multi-Format Export & 5-Target CodeGen
 
 Inside **Live Preview** (with **Toolbar** and **Editable** enabled):
-- **Accessible Formatting Toolbar (`role="toolbar"`)**:
-  - Navigate controls with `Tab` into the toolbar and `ArrowLeft`/`ArrowRight`/`Home`/`End` across button groups.
-  - Toggle inline marks (**B**, **I**, **U**, **S**) and text alignment (**Left / Center / Right**).
-  - One-click insert **+ H2**, **+ List**, **+ Check**, **+ Table**, **+ Note**, **+ Code**, or **— Divider**.
-  - Switch seamlessly between **WYSIWYG** and **Markdown** source editing while tracking real-time **word count**, **character count**, and **estimated reading time**.
-  - Check off interactive checklist items directly inside the rendered document.
-- **Multi-Format Export Bar**:
-  - **Copy MD**: Copies full GitHub-Flavored Markdown to the clipboard (announced via `role="status"`).
-  - **⬇ HTML**: Self-contained print-ready HTML5 document with `@media print` page breaks and balanced headings.
-  - **⬇ MD**: YAML frontmatter + GFM Markdown (`.md`).
-  - **⬇ Word**: Microsoft Word / LibreOffice-compatible `.doc` document.
-  - **⬇ JSON**: Canonical structured `RichTextDocumentAst` JSON (`.doc.json`).
-  - **🖨 Print**: Opens a clean print-formatted window for browser **Save as PDF**.
+- **Accessible Formatting Toolbar (`role="toolbar"`)**: Toggle inline marks (**B**, **I**, **U**, **S**), alignment (**Left / Center / Right**), insert **+ H2 / + List / + Check / + Table / + Note / + Code / — Divider**, switch between **WYSIWYG** and **Markdown** mode, and track live word count & reading time.
+- **5-Format Export Bar**: **Copy MD**, **⬇ HTML** (print-ready HTML5 + `@media print`), **⬇ MD** (YAML frontmatter + GFM), **⬇ Word** (`.doc`), **⬇ JSON** (`RichTextDocumentAst`), and **🖨 Print / PDF**.
+
+### Multi-Target Code Generation Summary
+
+All 5 CodeGen targets use `collectEffectiveRichDocNodes(graph)` & `composeRichDocumentAst(...)`, so atomic main-graph nodes, nested `subGraph`s, `doc_fragment`s, `doc_style`s, and generic `subprogram`s all compile cleanly:
+
+| Feature | Lean 4 (`λ`) | React / TS (`⚛`) | HTML / JS (`◇`) | Uno / C# (`◈`) | FerroUI / Rust (`🦀`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`doc_section` / `doc_paragraph`** | `DocSectionSpec`, `DocParagraphSpec` + `heading_valid` theorem | `RICH_DOC_SECTIONS`, `RICH_DOC_PARAGRAPHS` | `__DOC_SECTIONS__`, `__DOC_PARAS__` | `DocumentBlock` | `DocBlock::Section` |
+| **`doc_inline` / `doc_list_item`** | `DocInlineSpec`, `richDocListItemCount` | `RICH_DOC_INLINES`, `RICH_DOC_LIST_ITEMS` | `__DOC_INLINES__`, `__DOC_LIST_ITEMS__` | `InlineRun` list | `InlineRun` |
+| **`doc_table` + `doc_table_row`** | `DocTableSpec` (resolved visual columns) | `RICH_DOC_TABLES` (merged visual rows) | `__DOC_TABLES__` (merged visual rows) | `DocumentTableSpec` | `DocBlock::Table` |
+| **`doc_fragment` / `subprogram`** | `DocFragmentSpec` + `columns_valid` theorem | `RICH_DOC_FRAGMENTS` | `__DOC_FRAGMENTS__` | `DocumentFragmentSpec` | `DocBlock::Fragment` |
+| **`doc_style` + `rich_document`** | `DocStyleSpec`, `RichDocumentSpec` + `title_nonempty` | `RICH_DOC_STYLES`, `<LeanRichDocumentView />` | `__renderAllRichDocs(env)` | `RichDocumentModel.ExportMarkdown()` | `RichDocument::export_markdown()` |
 
 ---
 
-## 4. Multi-Target Code Generation
-
-Every rich document graph emits typed, idiomatic artifacts across all 5 LeanUI code generators:
-- **Lean 4**: `DocSectionSpec`, `DocParagraphSpec`, `DocTableSpec`, `DocCalloutSpec`, `RichDocumentSpec`, plus `theorem ..._heading_valid` and `theorem ..._title_nonempty := by decide`.
-- **React / TypeScript**: `<LeanRichDocumentView />` with WYSIWYG/Markdown mode switching and HTML/Markdown download buttons.
-- **Standalone HTML / JS**: `<article data-lean-richdoc>` rendered reactively by `__renderAllRichDocs(env)`.
-- **Uno Platform (C#)**: `InlineRun`, `DocumentBlock`, `DocumentTableSpec`, and `RichDocumentModel.ExportMarkdown()`.
-- **FerroUI (Rust)**: `InlineRun`, `DocBlock` enum, and `RichDocument::export_markdown()`.
+## Next Steps
+- Look up every port, field, compiler API, converter, and diagnostic code (`DOC001`–`DOC003`) in **[Rich Text Documents & Sub-Programs Reference](./16-rich-text-documents-reference.md)**.

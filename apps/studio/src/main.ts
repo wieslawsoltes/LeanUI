@@ -47,7 +47,12 @@ import {
   distributeNodes,
   domainEntityToSubGraph,
   drawingCommandsToSubGraph,
+  docCalloutToSubGraph,
+  docParagraphToSubGraph,
+  docSectionToSubGraph,
+  docTableToSubGraph,
   mockServiceToSubGraph,
+  richDocumentToSubGraph,
   serviceClassToSubGraph,
   serviceContractToSubGraph,
   duplicateSelection as duplicateSelectionOp,
@@ -1538,7 +1543,14 @@ function enterSubProgram(nodeId: string): void {
       node.kind !== 'service_class' &&
       node.kind !== 'di_container' &&
       node.kind !== 'mock_service' &&
-      node.kind !== 'di_module')
+      node.kind !== 'di_module' &&
+      node.kind !== 'rich_document' &&
+      node.kind !== 'doc_section' &&
+      node.kind !== 'doc_paragraph' &&
+      node.kind !== 'doc_table' &&
+      node.kind !== 'doc_callout' &&
+      node.kind !== 'doc_list_item' &&
+      node.kind !== 'doc_fragment')
   ) {
     return;
   }
@@ -1580,6 +1592,35 @@ function enterSubProgram(nodeId: string): void {
     } else if (node.kind === 'mock_service') {
       subGraph = mockServiceToSubGraph(node);
       node.subGraph = subGraph;
+    } else if (node.kind === 'rich_document') {
+      subGraph = richDocumentToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'doc_section') {
+      subGraph = docSectionToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'doc_paragraph') {
+      subGraph = docParagraphToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'doc_table') {
+      subGraph = docTableToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'doc_callout') {
+      subGraph = docCalloutToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'doc_list_item') {
+      subGraph = {
+        title: `${node.name} Inline Runs`,
+        nodes: [createDefaultNode('doc_inline', 1, 100, 80)],
+        edges: []
+      };
+      node.subGraph = subGraph;
+    } else if (node.kind === 'doc_fragment') {
+      subGraph = {
+        title: `${node.fragmentName || node.name} Sub-Program`,
+        nodes: [createDefaultNode('doc_section', 1, 100, 80)],
+        edges: []
+      };
+      node.subGraph = subGraph;
     } else {
       subGraph = { title: node.name, nodes: [], edges: [] };
       node.subGraph = subGraph;
@@ -1615,7 +1656,14 @@ function enterSubProgram(nodeId: string): void {
     service_class: 'Service Class Sub-Program',
     di_container: 'IoC Container Sub-Program',
     mock_service: 'Mock Service Sub-Program',
-    di_module: 'DI Module Sub-Program'
+    di_module: 'DI Module Sub-Program',
+    rich_document: 'Rich Document Sub-Program',
+    doc_section: 'Doc Section Sub-Program',
+    doc_paragraph: 'Doc Paragraph Sub-Program',
+    doc_table: 'Doc Table Sub-Program',
+    doc_callout: 'Doc Callout Sub-Program',
+    doc_list_item: 'List Item Inlines Sub-Program',
+    doc_fragment: 'Reusable Doc Fragment Sub-Program'
   };
   showToast(`Entered ${scopeLabels[node.kind] || 'Sub-Program'}: ${node.name}`);
 }
@@ -2236,6 +2284,8 @@ function loadPreset(key: PresetKey): void {
     hybrid_2d_3d_cad_hud: 'mod_hybrid_2d_3d_cad_hud',
     rich_doc_editor: 'mod_rich_doc_editor',
     contract_report_builder: 'mod_contract_report_builder',
+    rich_doc_node_graph: 'mod_rich_doc_node_graph',
+    rich_doc_subprograms: 'mod_rich_doc_subprograms',
     audio_dsp_studio: 'mod_audio_dsp_studio',
     video_frame_dsp_studio: 'mod_video_frame_dsp_studio',
     office_ribbon_word: 'mod_office_ribbon_word',

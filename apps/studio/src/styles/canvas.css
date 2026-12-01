@@ -1408,6 +1408,11 @@ body.is-resizing-node {
 .graph-node.node-doc_paragraph { border-top: 2px solid #a855f7; }
 .graph-node.node-doc_table { border-top: 2px solid #0284c7; }
 .graph-node.node-doc_callout { border-top: 2px solid #14b8a6; }
+.graph-node.node-doc_inline { border-top: 2px solid #a855f7; }
+.graph-node.node-doc_list_item { border-top: 2px solid #22d3ee; }
+.graph-node.node-doc_table_row { border-top: 2px solid #38bdf8; }
+.graph-node.node-doc_fragment { border-top: 2px solid #0284c7; }
+.graph-node.node-doc_style { border-top: 2px solid #ec4899; }
 
 .rtd-host {
   display: flex;

@@ -15,6 +15,10 @@ import {
   diContainerToSubGraph,
   domainEntityToSubGraph,
   drawingCommandsToSubGraph,
+  docCalloutToSubGraph,
+  docParagraphToSubGraph,
+  docSectionToSubGraph,
+  docTableToSubGraph,
   escapeHtml,
   extractModuleExports,
   fetchDataSourceRows,
@@ -31,6 +35,7 @@ import {
   resetNodeSizes as resetNodeSizesOp,
   resolveDiContainerGraph,
   resolveResourceToken,
+  richDocumentToSubGraph,
   savePersistedDataSourceRows,
   serializeToCsv,
   serviceClassToSubGraph,
@@ -185,6 +190,11 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   doc_paragraph: '#a855f7',
   doc_table: '#0284c7',
   doc_callout: '#14b8a6',
+  doc_inline: '#a855f7',
+  doc_list_item: '#22d3ee',
+  doc_table_row: '#38bdf8',
+  doc_fragment: '#0284c7',
+  doc_style: '#ec4899',
   audio_editor: '#10b981',
   audio_clip: '#34d399',
   audio_dsp: '#059669',
@@ -2736,6 +2746,11 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     `;
   } else if (node.kind === 'rich_document') {
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} sub-program nodes</span> • <span>${(node.blocks || []).length} inline blocks</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Document Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertRichSubBtn" title="Convert Markdown & inline blocks into visual Rich Text nodes">⇄ To Nodes</button>
+      </div>
       <div class="field-group"><label class="field-label" for="insp_rd_title">Document Title</label><input class="input-ctrl" id="insp_rd_title" value="${escapeHtml(node.title || '')}" /></div>
       <div class="field-group"><label class="field-label" for="insp_rd_sub">Subtitle</label><input class="input-ctrl" id="insp_rd_sub" value="${escapeHtml(node.subtitle || '')}" /></div>
       <div class="field-group"><label class="field-label" for="insp_rd_auth">Author</label><input class="input-ctrl" id="insp_rd_auth" value="${escapeHtml(node.author || '')}" /></div>
@@ -2756,6 +2771,11 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     `;
   } else if (node.kind === 'doc_section') {
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} section sub-program nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Section Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertRichSubBtn" title="Convert body Markdown into visual block nodes">⇄ To Nodes</button>
+      </div>
       <div class="field-group"><label class="field-label" for="insp_ds_head">Section Heading</label><input class="input-ctrl" id="insp_ds_head" value="${escapeHtml(node.heading || '')}" /></div>
       <div class="field-row">
         <div class="field-group"><label class="field-label" for="insp_ds_lvl">Heading Level</label><select class="select-ctrl mono" id="insp_ds_lvl">${([1, 2, 3, 4, 5, 6] as const).map((l) => `<option value="${l}"${node.headingLevel === l ? ' selected' : ''}>H${l}</option>`).join('')}</select></div>
@@ -2768,6 +2788,11 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     `;
   } else if (node.kind === 'doc_paragraph') {
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} inline / item sub-program nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Inline / List Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertRichSubBtn" title="Convert paragraph/list text into visual DocInline or DocListItem nodes">⇄ To Nodes</button>
+      </div>
       <div class="field-row">
         <div class="field-group"><label class="field-label" for="insp_dp_bk">Block Kind</label><select class="select-ctrl mono" id="insp_dp_bk">${(['paragraph', 'blockquote', 'bullet_list', 'numbered_list', 'checklist', 'code', 'callout', 'divider', 'toc', 'page_break'] as const).map((k) => `<option value="${k}"${node.blockKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
         <div class="field-group"><label class="field-label" for="insp_dp_al">Align</label><select class="select-ctrl mono" id="insp_dp_al">${(['left', 'center', 'right', 'justify'] as const).map((a) => `<option value="${a}"${(node.align || 'left') === a ? ' selected' : ''}>${a}</option>`).join('')}</select></div>
@@ -2785,12 +2810,22 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     `;
   } else if (node.kind === 'doc_table') {
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} row sub-program nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Table Rows Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertRichSubBtn" title="Convert headers & rows into visual DocTableRow nodes">⇄ To Nodes</button>
+      </div>
       <div class="field-group"><label class="field-label" for="insp_dt_cap">Caption</label><input class="input-ctrl" id="insp_dt_cap" value="${escapeHtml(node.caption || '')}" /></div>
       <div class="field-group"><label class="field-label" for="insp_dt_hdrs">Headers (comma-separated)</label><input class="input-ctrl mono" id="insp_dt_hdrs" value="${escapeHtml((node.headers || []).join(', '))}" /></div>
       <div class="field-group"><label class="field-label" for="insp_dt_rows">Static Rows <span class="field-hint">pipe-separated per line (ignored when Collection wired to rows)</span></label><textarea class="textarea-ctrl mono" id="insp_dt_rows" rows="5">${escapeHtml((node.staticRows || []).map((r) => r.join(' | ')).join('\n'))}</textarea></div>
     `;
   } else if (node.kind === 'doc_callout') {
     fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} callout inline nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Callout Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertRichSubBtn" title="Convert callout body into visual DocInline nodes">⇄ To Nodes</button>
+      </div>
       <div class="field-row">
         <div class="field-group"><label class="field-label" for="insp_dco_kind">Callout Kind</label><select class="select-ctrl mono" id="insp_dco_kind">${(['info', 'tip', 'warning', 'danger', 'quote', 'figure', 'signature'] as const).map((k) => `<option value="${k}"${node.calloutKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
         <div class="field-group"><label class="field-label" for="insp_dco_acc">Accent Hex</label><input class="input-ctrl mono" id="insp_dco_acc" value="${escapeHtml(node.accentHex || '#10b981')}" /></div>
@@ -2798,6 +2833,87 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group"><label class="field-label" for="insp_dco_title">Title</label><input class="input-ctrl" id="insp_dco_title" value="${escapeHtml(node.title || '')}" /></div>
       <div class="field-group"><label class="field-label" for="insp_dco_body">Body</label><textarea class="textarea-ctrl mono" id="insp_dco_body" rows="4">${escapeHtml(node.body || '')}</textarea></div>
       <div class="field-group"><label class="field-label" for="insp_dco_cite">Citation / Caption</label><input class="input-ctrl" id="insp_dco_cite" value="${escapeHtml(node.citeOrCaption || '')}" /></div>
+    `;
+  } else if (node.kind === 'doc_inline') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_di_kind">Inline Kind</label><select class="select-ctrl mono" id="insp_di_kind">${(['text', 'link', 'badge', 'variable', 'footnote_ref', 'line_break'] as const).map((k) => `<option value="${k}"${node.inlineKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_di_bvar">Badge Variant</label><select class="select-ctrl mono" id="insp_di_bvar">${(['info', 'success', 'warning', 'danger', 'neutral'] as const).map((v) => `<option value="${v}"${(node.badgeVariant || 'info') === v ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_di_txt">Text / Label</label><input class="input-ctrl" id="insp_di_txt" value="${escapeHtml(node.text || '')}" /></div>
+      <div class="field-group">
+        <label class="field-label" for="insp_di_expr">Reactive Expr <span class="field-hint">used when kind=variable (editable via ƒ)</span></label>
+        <div class="field-row">
+          <input class="input-ctrl mono" id="insp_di_expr" style="flex:1" value="${escapeHtml(node.expr || '')}" />
+          <button type="button" class="btn btn-sm btn-primary" id="inspOpenLogicBtn" title="Edit Expression in Visual Logic Node Editor">ƒ</button>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_di_href">Link URL</label><input class="input-ctrl mono" id="insp_di_href" value="${escapeHtml(node.href || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_di_fn">Footnote ID</label><input class="input-ctrl mono" id="insp_di_fn" value="${escapeHtml(node.footnoteId || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_di_col">Color Hex</label><input class="input-ctrl mono" id="insp_di_col" value="${escapeHtml(node.colorHex || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_di_hl">Highlight Hex</label><input class="input-ctrl mono" id="insp_di_hl" value="${escapeHtml(node.highlightHex || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_di_b"${node.bold ? ' checked' : ''} /> Bold</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_di_i"${node.italic ? ' checked' : ''} /> Italic</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_di_u"${node.underline ? ' checked' : ''} /> Under</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_di_c"${node.code ? ' checked' : ''} /> Code</label>
+      </div>
+    `;
+  } else if (node.kind === 'doc_list_item') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} inline run nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Inline Runs</button>
+        <button type="button" class="btn btn-ghost" id="inspOpenLogicBtn" title="Edit checkedExpr in Visual Logic Node Editor">ƒ Logic</button>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dli_txt">Item Text <span class="field-hint">supports {expr} &amp; Markdown</span></label><textarea class="textarea-ctrl" id="insp_dli_txt" rows="3">${escapeHtml(node.text || '')}</textarea></div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_dli_chk"${node.checked ? ' checked' : ''} /> Checked (static)</label>
+        <div class="field-group"><label class="field-label" for="insp_dli_ind">Indent</label><select class="select-ctrl mono" id="insp_dli_ind">${([0, 1, 2] as const).map((i) => `<option value="${i}"${(node.indentLevel || 0) === i ? ' selected' : ''}>L${i}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dli_cexpr">Reactive Checked Expr <span class="field-hint">optional Bool expr (e.g. seats &gt;= 10)</span></label><input class="input-ctrl mono" id="insp_dli_cexpr" value="${escapeHtml(node.checkedExpr || '')}" /></div>
+    `;
+  } else if (node.kind === 'doc_table_row') {
+    fieldsHtml += `
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_dtr_hdr"${node.isHeader ? ' checked' : ''} /> Header Row (&lt;thead&gt;)</label>
+        <div class="field-group"><label class="field-label" for="insp_dtr_hl">Highlight Hex</label><input class="input-ctrl mono" id="insp_dtr_hl" value="${escapeHtml(node.highlightHex || '')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dtr_cells">Cells <span class="field-hint">pipe-separated (e.g. Phase 1 | Spec | Active)</span></label><textarea class="textarea-ctrl mono" id="insp_dtr_cells" rows="3">${escapeHtml((node.cells || []).join(' | '))}</textarea></div>
+    `;
+  } else if (node.kind === 'doc_fragment') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} nodes</span> • <span>${node.subGraph?.edges.length ?? 0} wires</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Document Fragment Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspOpenLogicBtn" title="Edit conditional inclusion predicate in Visual Logic Node Editor">ƒ Cond</button>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_df_name">Fragment Name</label><input class="input-ctrl mono" id="insp_df_name" value="${escapeHtml(node.fragmentName || node.name)}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_df_cols">Columns</label><select class="select-ctrl mono" id="insp_df_cols">${([1, 2, 3] as const).map((c) => `<option value="${c}"${(node.columns || 1) === c ? ' selected' : ''}>${c} col</option>`).join('')}</select></div>
+        <label class="checkbox-label"><input type="checkbox" id="insp_df_pb"${node.pageBreakBefore ? ' checked' : ''} /> Page Break Before</label>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_df_cond">Condition Expr <span class="field-hint">optional Bool expr — omits fragment when false</span></label><input class="input-ctrl mono" id="insp_df_cond" value="${escapeHtml(node.conditionExpr || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_df_desc">Description</label><input class="input-ctrl" id="insp_df_desc" value="${escapeHtml(node.description || '')}" /></div>
+    `;
+  } else if (node.kind === 'doc_style') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dsty_theme">Doc Theme</label><select class="select-ctrl mono" id="insp_dsty_theme">${(['editorial', 'technical', 'minimal', 'executive'] as const).map((t) => `<option value="${t}"${node.docTheme === t ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_dsty_page">Page Size</label><select class="select-ctrl mono" id="insp_dsty_page">${(['fluid', 'a4', 'letter'] as const).map((p) => `<option value="${p}"${node.pageSize === p ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dsty_font">Font Family</label><input class="input-ctrl mono" id="insp_dsty_font" value="${escapeHtml(node.fontFamily || 'Georgia, serif')}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_dsty_fs">Base Font px</label><input class="input-ctrl mono" id="insp_dsty_fs" type="number" min="8" max="72" value="${node.baseFontSizePx || 14}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dsty_lh">Line Height</label><input class="input-ctrl mono" id="insp_dsty_lh" type="number" step="0.05" min="0.8" max="3.5" value="${node.lineHeight || 1.65}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_dsty_acc">Accent Hex</label><input class="input-ctrl mono" id="insp_dsty_acc" value="${escapeHtml(node.accentHex || '#2563eb')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_dsty_hdr">Header Text</label><input class="input-ctrl" id="insp_dsty_hdr" value="${escapeHtml(node.headerText || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_dsty_ftr">Footer Text</label><input class="input-ctrl" id="insp_dsty_ftr" value="${escapeHtml(node.footerText || '')}" /></div>
     `;
   } else if (node.kind === 'audio_clip') {
     fieldsHtml += `
@@ -4719,6 +4835,58 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     wireSimple('insp_dco_title', (v) => { node.title = v; });
     wireSimple('insp_dco_body', (v) => { node.body = v; });
     wireSimple('insp_dco_cite', (v) => { node.citeOrCaption = v; });
+  } else if (node.kind === 'doc_inline') {
+    wireSimple('insp_di_kind', (v) => { node.inlineKind = v as typeof node.inlineKind; }, 'change');
+    wireSimple('insp_di_bvar', (v) => { node.badgeVariant = v as typeof node.badgeVariant; }, 'change');
+    wireSimple('insp_di_txt', (v) => { node.text = v; });
+    wireSimple('insp_di_expr', (v) => { node.expr = v; });
+    wireSimple('insp_di_href', (v) => { node.href = v.trim(); });
+    wireSimple('insp_di_fn', (v) => { node.footnoteId = v.trim(); });
+    wireSimple('insp_di_col', (v) => { node.colorHex = v.trim() || undefined; });
+    wireSimple('insp_di_hl', (v) => { node.highlightHex = v.trim() || undefined; });
+    for (const [id, key] of [['insp_di_b', 'bold'], ['insp_di_i', 'italic'], ['insp_di_u', 'underline'], ['insp_di_c', 'code']] as const) {
+      document.getElementById(id)?.addEventListener('change', (e) => {
+        node[key] = (e.target as HTMLInputElement).checked;
+        syncActiveSubProgramBack(state);
+        callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+      });
+    }
+  } else if (node.kind === 'doc_list_item') {
+    wireSimple('insp_dli_txt', (v) => { node.text = v; });
+    wireSimple('insp_dli_cexpr', (v) => { node.checkedExpr = v; });
+    wireSimple('insp_dli_ind', (v) => { node.indentLevel = Math.min(2, Math.max(0, Number(v) || 0)) as 0 | 1 | 2; }, 'change');
+    document.getElementById('insp_dli_chk')?.addEventListener('change', (e) => {
+      node.checked = (e.target as HTMLInputElement).checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  } else if (node.kind === 'doc_table_row') {
+    wireSimple('insp_dtr_hl', (v) => { node.highlightHex = v.trim() || undefined; });
+    wireSimple('insp_dtr_cells', (v) => { node.cells = v.split('|').map((c) => c.trim()).filter((c, i, arr) => c.length > 0 || arr.length === 1); });
+    document.getElementById('insp_dtr_hdr')?.addEventListener('change', (e) => {
+      node.isHeader = (e.target as HTMLInputElement).checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  } else if (node.kind === 'doc_fragment') {
+    wireSimple('insp_df_name', (v) => { node.fragmentName = v; });
+    wireSimple('insp_df_cols', (v) => { node.columns = Math.min(3, Math.max(1, Number(v) || 1)) as 1 | 2 | 3; }, 'change');
+    wireSimple('insp_df_cond', (v) => { node.conditionExpr = v; });
+    wireSimple('insp_df_desc', (v) => { node.description = v; });
+    document.getElementById('insp_df_pb')?.addEventListener('change', (e) => {
+      node.pageBreakBefore = (e.target as HTMLInputElement).checked;
+      syncActiveSubProgramBack(state);
+      callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
+    });
+  } else if (node.kind === 'doc_style') {
+    wireSimple('insp_dsty_theme', (v) => { node.docTheme = v as typeof node.docTheme; }, 'change');
+    wireSimple('insp_dsty_page', (v) => { node.pageSize = v as typeof node.pageSize; }, 'change');
+    wireSimple('insp_dsty_font', (v) => { node.fontFamily = v; });
+    wireSimple('insp_dsty_fs', (v) => { node.baseFontSizePx = Math.max(8, Math.min(72, Number(v) || 14)); });
+    wireSimple('insp_dsty_lh', (v) => { node.lineHeight = Math.max(0.8, Math.min(3.5, Number(v) || 1.65)); });
+    wireSimple('insp_dsty_acc', (v) => { node.accentHex = v.trim() || undefined; });
+    wireSimple('insp_dsty_hdr', (v) => { node.headerText = v; });
+    wireSimple('insp_dsty_ftr', (v) => { node.footerText = v; });
   } else if (node.kind === 'audio_clip') {
     wireSimple('insp_ac_src', (v) => { node.sourceKind = v as typeof node.sourceKind; }, 'change');
     wireSimple('insp_ac_sr', (v) => { node.sampleRate = Number(v) || 22050; });
@@ -4839,6 +5007,31 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   });
   document.getElementById('inspOpenLogicBtn')?.addEventListener('click', () => callbacks.openLogicEditor(node.id));
   document.getElementById('inspEnterSubBtn')?.addEventListener('click', () => callbacks.enterSubProgram(node.id));
+  document.getElementById('inspConvertRichSubBtn')?.addEventListener('click', () => {
+    if (node.kind === 'rich_document') {
+      node.subGraph = richDocumentToSubGraph(node);
+      node.markdownSource = '';
+      node.blocks = [];
+    } else if (node.kind === 'doc_section') {
+      node.subGraph = docSectionToSubGraph(node);
+      node.bodyMarkdown = '';
+    } else if (node.kind === 'doc_paragraph') {
+      node.subGraph = docParagraphToSubGraph(node);
+      node.text = '';
+    } else if (node.kind === 'doc_table') {
+      node.subGraph = docTableToSubGraph(node);
+      node.headers = [];
+      node.staticRows = [];
+    } else if (node.kind === 'doc_callout') {
+      node.subGraph = docCalloutToSubGraph(node);
+      node.body = '';
+    } else {
+      return;
+    }
+    syncActiveSubProgramBack(state);
+    callbacks.refreshAll({ rebuildPreview: true });
+    callbacks.enterSubProgram(node.id);
+  });
   document.getElementById('inspConvertDiSubBtn')?.addEventListener('click', () => {
     if (node.kind === 'domain_entity') {
       node.subGraph = domainEntityToSubGraph(node);

@@ -24,6 +24,7 @@ import {
   getViewChildren,
   isPortCompatible,
   isSafeDocUrl,
+  collectEffectiveRichDocNodes,
   isValidHexColor,
   resolveDiContainerGraph,
   resolveEffectiveStyleNode,
@@ -32,6 +33,7 @@ import {
   validateForeignKeys,
   validateGraphicsNumericExpr,
   type ControlTemplateNode,
+  type GraphNode,
   type Diagnostic,
   type LeanType,
   type ResourceBundleNode,
@@ -2170,7 +2172,30 @@ export function verifyGraph(
     }
   });
 
-  // 6h. Rich Text Document Primitives Verification (DOC001–DOC003)
+  // 6h. Rich Text Document Primitives, Atomic Nodes & Reusable Sub-Programs Verification (DOC001–DOC003)
+  const effRich = collectEffectiveRichDocNodes(graph);
+  const allScopeEdges = [...graph.edges];
+  const collectSubEdges = (nodes: readonly GraphNode[], depth: number) => {
+    if (depth > 6) return;
+    for (const n of nodes) {
+      if (
+        (n.kind === 'rich_document' ||
+          n.kind === 'doc_section' ||
+          n.kind === 'doc_paragraph' ||
+          n.kind === 'doc_table' ||
+          n.kind === 'doc_callout' ||
+          n.kind === 'doc_list_item' ||
+          n.kind === 'doc_fragment' ||
+          n.kind === 'subprogram') &&
+        n.subGraph
+      ) {
+        if (n.subGraph.edges?.length) allScopeEdges.push(...n.subGraph.edges);
+        if (n.subGraph.nodes?.length) collectSubEdges(n.subGraph.nodes, depth + 1);
+      }
+    }
+  };
+  collectSubEdges(graph.nodes, 0);
+
   const checkDocExpressions = (nodeId: string, nodeName: string, raw: string | undefined) => {
     if (!raw) return;
     const re = /\{([^{}]+)\}/g;
@@ -2192,7 +2217,23 @@ export function verifyGraph(
     }
   };
 
-  richDocs.forEach((doc) => {
+  const checkStandaloneDocExpr = (nodeId: string, nodeName: string, fieldLabel: string, raw: string | undefined) => {
+    const trimmed = String(raw ?? '').trim();
+    if (!trimmed) return;
+    try {
+      ExprEngine.parse(trimmed);
+    } catch (err) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC003',
+        nodeId,
+        message: `Rich document node '${nodeName}' has invalid ${fieldLabel} '${trimmed}': ${err instanceof Error ? err.message : String(err)}`
+      });
+      invalidNodeIds.add(nodeId);
+    }
+  };
+
+  effRich.documents.forEach((doc) => {
     if (!String(doc.title || '').trim()) {
       diagnostics.push({
         severity: 'error',
@@ -2206,18 +2247,19 @@ export function verifyGraph(
     checkDocExpressions(doc.id, doc.name, doc.subtitle);
     checkDocExpressions(doc.id, doc.name, doc.author);
     checkDocExpressions(doc.id, doc.name, doc.markdownSource);
-    const hasWiredBlocks = graph.edges.some((e) => e.toNode === doc.id && e.toPort === 'blocks');
-    if (!hasWiredBlocks && !doc.markdownSource?.trim() && !(doc.blocks && doc.blocks.length)) {
+    const hasWiredBlocks = allScopeEdges.some((e) => e.toNode === doc.id && e.toPort === 'blocks');
+    const hasSubNodes = Boolean(doc.subGraph?.nodes?.length);
+    if (!hasWiredBlocks && !hasSubNodes && !doc.markdownSource?.trim() && !(doc.blocks && doc.blocks.length)) {
       diagnostics.push({
         severity: 'warning',
         code: 'DOC001',
         nodeId: doc.id,
-        message: `RichDocument '${doc.name}' has no inline blocks, markdownSource, or wired DocBlock primitives`
+        message: `RichDocument '${doc.name}' has no inline blocks, markdownSource, subGraph, or wired DocBlock primitives`
       });
     }
   });
 
-  docSections.forEach((sec) => {
+  effRich.sections.forEach((sec) => {
     if ((sec.headingLevel ?? 2) < 1 || (sec.headingLevel ?? 2) > 6) {
       diagnostics.push({
         severity: 'error',
@@ -2240,7 +2282,7 @@ export function verifyGraph(
     checkDocExpressions(sec.id, sec.name, sec.bodyMarkdown);
   });
 
-  docParagraphs.forEach((dp) => {
+  effRich.paragraphs.forEach((dp) => {
     if (dp.colorHex && !isValidHexColor(dp.colorHex)) {
       diagnostics.push({
         severity: 'error',
@@ -2271,21 +2313,22 @@ export function verifyGraph(
     checkDocExpressions(dp.id, dp.name, dp.text);
   });
 
-  docTables.forEach((dt) => {
-    const hasRowsEdge = graph.edges.some((e) => e.toNode === dt.id && e.toPort === 'rows');
-    if (!hasRowsEdge && (!dt.headers || dt.headers.length === 0)) {
+  effRich.tables.forEach((dt) => {
+    const hasRowsEdge = allScopeEdges.some((e) => e.toNode === dt.id && (e.toPort === 'rows' || e.toPort === 'rowNodes'));
+    const hasSubRows = Boolean(dt.subGraph?.nodes?.some((n) => n.kind === 'doc_table_row'));
+    if (!hasRowsEdge && !hasSubRows && (!dt.headers || dt.headers.length === 0)) {
       diagnostics.push({
         severity: 'error',
         code: 'DOC002',
         nodeId: dt.id,
-        message: `DocTable '${dt.name}' must define at least one header column or bind a List to 'rows'`
+        message: `DocTable '${dt.name}' must define at least one header column, wire DocTableRow nodes, or bind a List to 'rows'`
       });
       invalidNodeIds.add(dt.id);
     }
     checkDocExpressions(dt.id, dt.name, dt.caption);
   });
 
-  docCallouts.forEach((dc) => {
+  effRich.callouts.forEach((dc) => {
     if (dc.accentHex && !isValidHexColor(dc.accentHex)) {
       diagnostics.push({
         severity: 'error',
@@ -2306,6 +2349,120 @@ export function verifyGraph(
     }
     checkDocExpressions(dc.id, dc.name, dc.title);
     checkDocExpressions(dc.id, dc.name, dc.body);
+  });
+
+  effRich.inlines.forEach((di) => {
+    if (di.colorHex && !isValidHexColor(di.colorHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: di.id,
+        message: `DocInline '${di.name}' has invalid colorHex '${di.colorHex}'`
+      });
+      invalidNodeIds.add(di.id);
+    }
+    if (di.highlightHex && !isValidHexColor(di.highlightHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: di.id,
+        message: `DocInline '${di.name}' has invalid highlightHex '${di.highlightHex}'`
+      });
+      invalidNodeIds.add(di.id);
+    }
+    if (di.href && !isSafeDocUrl(di.href)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC003',
+        nodeId: di.id,
+        message: `DocInline '${di.name}' href '${di.href}' uses an unsafe URL scheme`
+      });
+      invalidNodeIds.add(di.id);
+    }
+    checkStandaloneDocExpr(di.id, di.name, 'expr', di.expr);
+    checkDocExpressions(di.id, di.name, di.text);
+  });
+
+  effRich.listItems.forEach((li) => {
+    checkStandaloneDocExpr(li.id, li.name, 'checkedExpr', li.checkedExpr);
+    checkDocExpressions(li.id, li.name, li.text);
+  });
+
+  effRich.tableRows.forEach((tr) => {
+    if (!tr.cells || tr.cells.length === 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: tr.id,
+        message: `DocTableRow '${tr.name}' must define at least one cell`
+      });
+      invalidNodeIds.add(tr.id);
+    }
+    if (tr.highlightHex && !isValidHexColor(tr.highlightHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: tr.id,
+        message: `DocTableRow '${tr.name}' has invalid highlightHex '${tr.highlightHex}'`
+      });
+      invalidNodeIds.add(tr.id);
+    }
+    (tr.cells || []).forEach((cell) => checkDocExpressions(tr.id, tr.name, cell));
+  });
+
+  effRich.fragments.forEach((df) => {
+    if (df.columns !== undefined && (df.columns < 1 || df.columns > 3)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: df.id,
+        message: `DocFragment '${df.name}' columns (${df.columns}) must be 1, 2, or 3`
+      });
+      invalidNodeIds.add(df.id);
+    }
+    checkStandaloneDocExpr(df.id, df.name, 'conditionExpr', df.conditionExpr);
+    const hasSub = Boolean(df.subGraph?.nodes?.length);
+    const hasChildren = allScopeEdges.some((e) => e.toNode === df.id && e.toPort === 'children');
+    if (!hasSub && !hasChildren) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'DOC001',
+        nodeId: df.id,
+        message: `DocFragment '${df.name}' has no sub-program nodes or wired child blocks`
+      });
+    }
+  });
+
+  effRich.styles.forEach((ds) => {
+    if (ds.accentHex && !isValidHexColor(ds.accentHex)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: ds.id,
+        message: `DocStyle '${ds.name}' has invalid accentHex '${ds.accentHex}'`
+      });
+      invalidNodeIds.add(ds.id);
+    }
+    if (ds.baseFontSizePx < 8 || ds.baseFontSizePx > 72) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: ds.id,
+        message: `DocStyle '${ds.name}' baseFontSizePx (${ds.baseFontSizePx}) must be between 8 and 72`
+      });
+      invalidNodeIds.add(ds.id);
+    }
+    if (ds.lineHeight < 0.8 || ds.lineHeight > 3.5) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'DOC002',
+        nodeId: ds.id,
+        message: `DocStyle '${ds.name}' lineHeight (${ds.lineHeight}) must be between 0.8 and 3.5`
+      });
+      invalidNodeIds.add(ds.id);
+    }
+    checkDocExpressions(ds.id, ds.name, ds.headerText);
+    checkDocExpressions(ds.id, ds.name, ds.footerText);
   });
 
   // 6i. Audio & Video Media Stack Verification (MED001–MED003)

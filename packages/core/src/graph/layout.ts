@@ -69,6 +69,11 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
       n.kind === 'doc_paragraph' ||
       n.kind === 'doc_table' ||
       n.kind === 'doc_callout' ||
+      n.kind === 'doc_inline' ||
+      n.kind === 'doc_list_item' ||
+      n.kind === 'doc_table_row' ||
+      n.kind === 'doc_fragment' ||
+      n.kind === 'doc_style' ||
       n.kind === 'audio_clip' ||
       n.kind === 'audio_dsp' ||
       n.kind === 'video_clip' ||

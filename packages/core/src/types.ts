@@ -31,6 +31,9 @@ export type PortType =
   | 'Material3D'
   | 'DocBlock'
   | 'DocInline'
+  | 'DocListItem'
+  | 'DocTablePart'
+  | 'DocStyle'
   | 'AudioSignal'
   | 'VideoStream'
   | 'MediaTimeline'
@@ -85,6 +88,11 @@ export type DesignNodeKind =
   | 'doc_paragraph'
   | 'doc_table'
   | 'doc_callout'
+  | 'doc_inline'
+  | 'doc_list_item'
+  | 'doc_table_row'
+  | 'doc_fragment'
+  | 'doc_style'
   | 'audio_clip'
   | 'audio_dsp'
   | 'video_clip'
@@ -1349,6 +1357,11 @@ export type DesignNode =
   | DocParagraphNode
   | DocTableNode
   | DocCalloutNode
+  | DocInlineNode
+  | DocListItemNode
+  | DocTableRowNode
+  | DocFragmentNode
+  | DocStyleNode
   | AudioClipNode
   | AudioDspNode
   | VideoClipNode
@@ -1779,6 +1792,8 @@ export interface RichDocumentNode extends BaseNode {
   markdownSource?: string;
   blocks: RichTextBlock[];
   ariaLabel?: string;
+  /** Optional embedded visual sub-program SpecGraph composed of rich text block/inline/fragment nodes. */
+  subGraph?: SpecGraph;
 }
 
 export interface DocSectionNode extends BaseNode {
@@ -1790,6 +1805,8 @@ export interface DocSectionNode extends BaseNode {
   align?: RichTextAlign;
   pageBreakBefore?: boolean;
   columns?: 1 | 2 | 3;
+  /** Optional embedded visual sub-program SpecGraph of child blocks/paragraphs/tables/callouts/inlines. */
+  subGraph?: SpecGraph;
 }
 
 export type DocParagraphBlockKind =
@@ -1819,6 +1836,8 @@ export interface DocParagraphNode extends BaseNode {
   linkHref?: string;
   colorHex?: string;
   highlightHex?: string;
+  /** Optional embedded visual sub-program SpecGraph composed of `doc_inline` / `doc_list_item` nodes. */
+  subGraph?: SpecGraph;
 }
 
 export interface DocTableNode extends BaseNode {
@@ -1829,6 +1848,8 @@ export interface DocTableNode extends BaseNode {
   staticRows: string[][];
   striped?: boolean;
   bordered?: boolean;
+  /** Optional embedded visual sub-program SpecGraph composed of `doc_table_row` nodes. */
+  subGraph?: SpecGraph;
 }
 
 export type DocCalloutKind = 'info' | 'tip' | 'warning' | 'danger' | 'quote' | 'figure' | 'signature';
@@ -1842,6 +1863,89 @@ export interface DocCalloutNode extends BaseNode {
   citeOrCaption?: string;
   imageSrc?: string;
   accentHex?: string;
+  /** Optional embedded visual sub-program SpecGraph composed of `doc_inline` / `doc_paragraph` nodes. */
+  subGraph?: SpecGraph;
+}
+
+export type RichTextInlineKind = RichTextInline['kind'];
+
+export interface RichTextListItem {
+  text: string;
+  checked?: boolean;
+  inlines?: RichTextInline[];
+}
+
+/** First-class atomic Rich Text Inline Run node (text marks, links, badges, reactive expressions, footnotes, line breaks). */
+export interface DocInlineNode extends BaseNode {
+  category: 'design';
+  kind: 'doc_inline';
+  inlineKind: RichTextInlineKind;
+  text: string;
+  expr?: string;
+  logicGraph?: LogicGraph;
+  href?: string;
+  badgeVariant?: 'info' | 'success' | 'warning' | 'danger' | 'neutral';
+  footnoteId?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  code?: boolean;
+  superscript?: boolean;
+  subscript?: boolean;
+  colorHex?: string;
+  highlightHex?: string;
+  fontSizePx?: number;
+}
+
+/** First-class atomic Rich Text List / Checklist Item node (supports wired DocInline runs & reactive checkedExpr). */
+export interface DocListItemNode extends BaseNode {
+  category: 'design';
+  kind: 'doc_list_item';
+  text: string;
+  checked?: boolean;
+  checkedExpr?: string;
+  logicGraph?: LogicGraph;
+  indentLevel?: 0 | 1 | 2;
+  subGraph?: SpecGraph;
+}
+
+/** First-class atomic Rich Text Table Header / Body Row node. */
+export interface DocTableRowNode extends BaseNode {
+  category: 'design';
+  kind: 'doc_table_row';
+  isHeader?: boolean;
+  cells: string[];
+  aligns?: Array<'left' | 'center' | 'right'>;
+  highlightHex?: string;
+}
+
+/** Reusable Rich Text Document Sub-Program Fragment (encapsulates multi-block templates, conditional inclusion & multi-column layouts). */
+export interface DocFragmentNode extends BaseNode {
+  category: 'design';
+  kind: 'doc_fragment';
+  fragmentName: string;
+  description?: string;
+  columns?: 1 | 2 | 3;
+  pageBreakBefore?: boolean;
+  conditionExpr?: string;
+  logicGraph?: LogicGraph;
+  subGraph: SpecGraph;
+}
+
+/** First-class Document Page Setup, Typography & Theme node (`DocStyle` port -> `rich_document.docStyle`). */
+export interface DocStyleNode extends BaseNode {
+  category: 'design';
+  kind: 'doc_style';
+  pageSize: RichDocumentPageSize;
+  docTheme: RichDocumentTheme;
+  fontFamily: string;
+  baseFontSizePx: number;
+  lineHeight: number;
+  accentHex?: string;
+  headerText?: string;
+  footerText?: string;
+  showPageNumbers?: boolean;
 }
 
 /* =========================================================================
@@ -2518,6 +2622,11 @@ export type NodeByKindMap = {
   doc_paragraph: DocParagraphNode;
   doc_table: DocTableNode;
   doc_callout: DocCalloutNode;
+  doc_inline: DocInlineNode;
+  doc_list_item: DocListItemNode;
+  doc_table_row: DocTableRowNode;
+  doc_fragment: DocFragmentNode;
+  doc_style: DocStyleNode;
   audio_clip: AudioClipNode;
   audio_dsp: AudioDspNode;
   video_clip: VideoClipNode;
@@ -2637,6 +2746,8 @@ export type PresetKey =
   | 'hybrid_2d_3d_cad_hud'
   | 'rich_doc_editor'
   | 'contract_report_builder'
+  | 'rich_doc_node_graph'
+  | 'rich_doc_subprograms'
   | 'audio_dsp_studio'
   | 'video_frame_dsp_studio'
   | 'office_ribbon_word'

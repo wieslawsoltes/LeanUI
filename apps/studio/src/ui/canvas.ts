@@ -329,15 +329,25 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
     case 'material_3d':
       return `${node.pattern} • ${node.colorHex} M:${node.metallic} R:${node.roughness}`;
     case 'rich_document':
-      return `<richdoc:${node.docTheme}> "${node.title}" (${node.pageSize.toUpperCase()})`;
+      return `<richdoc:${node.docTheme}> "${node.title}" (${node.pageSize.toUpperCase()})${node.subGraph?.nodes?.length ? ` • ↗ ${node.subGraph.nodes.length}` : ''}`;
     case 'doc_section':
-      return `H${node.headingLevel || 2} "${node.heading}"${(node.columns || 1) > 1 ? ` • ${node.columns} cols` : ''}`;
+      return `H${node.headingLevel || 2} "${node.heading}"${(node.columns || 1) > 1 ? ` • ${node.columns} cols` : ''}${node.subGraph?.nodes?.length ? ` • ↗ ${node.subGraph.nodes.length}` : ''}`;
     case 'doc_paragraph':
-      return `${node.blockKind || 'paragraph'} • "${(node.text || '').slice(0, 32)}"`;
+      return `${node.blockKind || 'paragraph'} • "${(node.text || '').slice(0, 28)}"${node.subGraph?.nodes?.length ? ` • ↗ ${node.subGraph.nodes.length}` : ''}`;
     case 'doc_table':
-      return `Table "${node.caption || node.name}" (${(node.headers || []).length} cols)`;
+      return `Table "${node.caption || node.name}" (${(node.headers || []).length} cols${node.subGraph?.nodes?.length ? ` • ↗ ${node.subGraph.nodes.length}` : ''})`;
     case 'doc_callout':
-      return `${node.calloutKind} "${node.title}"`;
+      return `${node.calloutKind} "${node.title}"${node.subGraph?.nodes?.length ? ` • ↗ ${node.subGraph.nodes.length}` : ''}`;
+    case 'doc_inline':
+      return `${node.inlineKind}: ${node.inlineKind === 'variable' ? `{${node.expr || '?'}}` : `"${(node.text || node.href || '').slice(0, 28)}"`}`;
+    case 'doc_list_item':
+      return `${node.checkedExpr ? `[ƒ:${node.checkedExpr}]` : node.checked ? '[x]' : '[ ]'} "${(node.text || '').slice(0, 28)}"`;
+    case 'doc_table_row':
+      return `${node.isHeader ? 'HDR' : 'ROW'} | ${(node.cells || []).join(' | ').slice(0, 32)}`;
+    case 'doc_fragment':
+      return `↗ ${node.subGraph?.nodes?.length ?? 0} nodes${(node.columns || 1) > 1 ? ` • ${node.columns} cols` : ''}${node.conditionExpr?.trim() ? ` • if (${node.conditionExpr})` : ''}`;
+    case 'doc_style':
+      return `${node.docTheme} • ${node.pageSize.toUpperCase()} • ${node.baseFontSizePx}px`;
     case 'audio_editor':
       return `<audio-daw> ${node.sampleRate}Hz • "${node.title}"`;
     case 'audio_clip':
@@ -567,6 +577,16 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'DocTbl';
     case 'doc_callout':
       return node.calloutKind || 'Note';
+    case 'doc_inline':
+      return node.inlineKind || 'Inline';
+    case 'doc_list_item':
+      return node.checked || node.checkedExpr ? 'Check' : 'Item';
+    case 'doc_table_row':
+      return node.isHeader ? 'TblHdr' : 'TblRow';
+    case 'doc_fragment':
+      return 'DocFrag';
+    case 'doc_style':
+      return 'DocSty';
     case 'audio_editor':
       return 'AudioEd';
     case 'audio_clip':
@@ -641,6 +661,16 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#0284c7';
     case 'doc_callout':
       return '#14b8a6';
+    case 'doc_inline':
+      return '#a855f7';
+    case 'doc_list_item':
+      return '#22d3ee';
+    case 'doc_table_row':
+      return '#38bdf8';
+    case 'doc_fragment':
+      return '#0284c7';
+    case 'doc_style':
+      return '#ec4899';
     case 'audio_clip':
     case 'audio_dsp':
       return '#10b981';
@@ -677,7 +707,10 @@ function isLogicEditable(node: GraphNode): boolean {
     node.kind === 'proof_rule' ||
     node.kind === 'lean_theorem' ||
     node.kind === 'service_method' ||
-    node.kind === 'mock_stub'
+    node.kind === 'mock_stub' ||
+    node.kind === 'doc_inline' ||
+    node.kind === 'doc_list_item' ||
+    node.kind === 'doc_fragment'
   );
 }
 
@@ -693,7 +726,14 @@ function isSubProgramDrillable(node: GraphNode): boolean {
     node.kind === 'service_class' ||
     node.kind === 'di_container' ||
     node.kind === 'mock_service' ||
-    node.kind === 'di_module'
+    node.kind === 'di_module' ||
+    node.kind === 'rich_document' ||
+    node.kind === 'doc_section' ||
+    node.kind === 'doc_paragraph' ||
+    node.kind === 'doc_table' ||
+    node.kind === 'doc_callout' ||
+    node.kind === 'doc_list_item' ||
+    node.kind === 'doc_fragment'
   );
 }
 
@@ -1861,7 +1901,13 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
 
       const previewText = getNodeDisplayPreview(state, node);
       let actionChip = '';
-      if (isLogicEditable(node)) {
+      if (isLogicEditable(node) && isSubProgramDrillable(node)) {
+        const subHint =
+          node.kind === 'doc_fragment'
+            ? 'Edit Reusable Rich Text Fragment Sub-Program (double-click)'
+            : `Edit ${node.name} Visual Sub-Program Graph`;
+        actionChip = `<button type="button" class="node-action-chip" data-open-logic="${node.id}" title="Edit Expression in Visual Logic Node Editor">ƒ</button><button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="${subHint}">↗</button>`;
+      } else if (isLogicEditable(node)) {
         actionChip = `<button type="button" class="node-action-chip" data-open-logic="${node.id}" title="Open Visual Logic Node Editor (double-click)">ƒ</button>`;
       } else if (node.kind === 'control_template') {
         actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Open Visual Control Template Designer (double-click)">❖</button>`;
@@ -1877,9 +1923,11 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
                 ? 'Edit 3D Transform Sub-Program Graph (double-click)'
                 : node.kind === 'di_module'
                   ? 'Edit Reusable DI Module Sub-Program (double-click)'
-                  : node.category === 'domain'
-                    ? `Edit ${node.name} Visual Sub-Program Graph (double-click)`
-                    : 'Enter Sub-Program Editor (double-click)';
+                  : node.kind === 'doc_fragment'
+                    ? 'Edit Reusable Rich Text Fragment Sub-Program (double-click)'
+                    : node.category === 'domain' || node.kind.startsWith('doc_') || node.kind === 'rich_document'
+                      ? `Edit ${node.name} Visual Sub-Program Graph (double-click)`
+                      : 'Enter Sub-Program Editor (double-click)';
         actionChip = `<button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="${subHint}">↗</button>`;
       } else if (node.kind === 'module_ref' && node.targetModuleId) {
         actionChip = `<button type="button" class="node-action-chip sub" data-open-ref="${node.targetModuleId}" title="Open Referenced Module '${escapeHtml(node.targetModuleName)}'">↗</button>`;

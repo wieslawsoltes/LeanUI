@@ -35,7 +35,10 @@ type EditableLogicNode = Extract<
       | 'proof_rule'
       | 'lean_theorem'
       | 'service_method'
-      | 'mock_stub';
+      | 'mock_stub'
+      | 'doc_inline'
+      | 'doc_list_item'
+      | 'doc_fragment';
   }
 >;
 
@@ -43,6 +46,9 @@ function getLogicNodeExpr(n: EditableLogicNode): string {
   if (n.kind === 'lean_theorem') return n.tactics || '';
   if (n.kind === 'service_method') return n.bodyExpr || '';
   if (n.kind === 'mock_stub') return n.returnExpr || '';
+  if (n.kind === 'doc_inline') return n.expr || '';
+  if (n.kind === 'doc_list_item') return n.checkedExpr || '';
+  if (n.kind === 'doc_fragment') return n.conditionExpr || '';
   return n.expr || '';
 }
 
@@ -50,6 +56,9 @@ function setLogicNodeExpr(n: EditableLogicNode, val: string): void {
   if (n.kind === 'lean_theorem') n.tactics = val;
   else if (n.kind === 'service_method') n.bodyExpr = val;
   else if (n.kind === 'mock_stub') n.returnExpr = val;
+  else if (n.kind === 'doc_inline') n.expr = val;
+  else if (n.kind === 'doc_list_item') n.checkedExpr = val;
+  else if (n.kind === 'doc_fragment') n.conditionExpr = val;
   else n.expr = val;
 }
 
@@ -273,12 +282,12 @@ export class LogicEditorController {
     const node = state.nodes.find((n) => n.id === nodeId);
     if (
       !node ||
-      !['computed', 'predicate', 'invariant', 'action', 'proof_rule', 'lean_theorem', 'service_method', 'mock_stub'].includes(
+      !['computed', 'predicate', 'invariant', 'action', 'proof_rule', 'lean_theorem', 'service_method', 'mock_stub', 'doc_inline', 'doc_list_item', 'doc_fragment'].includes(
         node.kind
       )
     ) {
       showToast(
-        'Visual Logic & Proof Editor supports Computed, Predicate, Invariant, Action, Proof Rule, Lean Theorem, Service Method, and Mock Stub nodes'
+        'Visual Logic & Proof Editor supports Computed, Predicate, Invariant, Action, Proof Rule, Lean Theorem, Service Method, Mock Stub, DocInline, DocListItem & DocFragment nodes'
       );
       return;
     }

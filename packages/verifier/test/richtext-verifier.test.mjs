@@ -45,3 +45,37 @@ test('Verifier catches DOC001 (empty title), DOC002 (bad headingLevel/headers/he
   assert.ok(codes.has('DOC002'), `Expected DOC002, got ${[...codes].join(', ')}`);
   assert.ok(codes.has('DOC003'), `Expected DOC003, got ${[...codes].join(', ')}`);
 });
+
+test('Verifier passes rich_doc_node_graph & rich_doc_subprograms with 0 errors and checks atomic/fragment rules', () => {
+  for (const key of ['rich_doc_node_graph', 'rich_doc_subprograms']) {
+    const r = verifyGraph(clonePreset(key));
+    assert.equal(r.errorCount, 0, `${key} should verify with 0 errors: ${JSON.stringify(r.diagnostics)}`);
+  }
+
+  const badInl = createDefaultNode('doc_inline', 1, 0, 0);
+  badInl.inlineKind = 'variable';
+  badInl.expr = '1 + * )';
+  badInl.href = 'javascript:alert(1)';
+
+  const badLi = createDefaultNode('doc_list_item', 1, 0, 0);
+  badLi.checkedExpr = 'seats >=';
+
+  const badTr = createDefaultNode('doc_table_row', 1, 0, 0);
+  badTr.cells = [];
+
+  const badFrag = createDefaultNode('doc_fragment', 1, 0, 0);
+  badFrag.columns = 9;
+  badFrag.conditionExpr = 'discountPct >=';
+
+  const badSty = createDefaultNode('doc_style', 1, 0, 0);
+  badSty.baseFontSizePx = 3;
+  badSty.accentHex = 'not-a-hex';
+
+  const res = verifyGraph({ nodes: [badInl, badLi, badTr, badFrag, badSty], edges: [] });
+  assert.ok(res.diagnostics.some((d) => d.nodeId === badInl.id && d.code === 'DOC003'));
+  assert.ok(res.diagnostics.some((d) => d.nodeId === badLi.id && d.code === 'DOC003'));
+  assert.ok(res.diagnostics.some((d) => d.nodeId === badTr.id && d.code === 'DOC002'));
+  assert.ok(res.diagnostics.some((d) => d.nodeId === badFrag.id && d.code === 'DOC002'));
+  assert.ok(res.diagnostics.some((d) => d.nodeId === badFrag.id && d.code === 'DOC003'));
+  assert.ok(res.diagnostics.some((d) => d.nodeId === badSty.id && d.code === 'DOC002'));
+});

@@ -407,6 +407,16 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'DocTbl';
     case 'doc_callout':
       return node.calloutKind || 'Note';
+    case 'doc_inline':
+      return node.inlineKind || 'Inline';
+    case 'doc_list_item':
+      return node.checked || node.checkedExpr ? 'Check' : 'Item';
+    case 'doc_table_row':
+      return node.isHeader ? 'TblHdr' : 'TblRow';
+    case 'doc_fragment':
+      return 'DocFrag';
+    case 'doc_style':
+      return 'DocSty';
     case 'audio_clip':
       return 'AudioPCM';
     case 'audio_dsp':

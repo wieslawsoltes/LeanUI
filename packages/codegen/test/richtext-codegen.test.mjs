@@ -41,3 +41,37 @@ test('All 5 codegen targets + SVG diagram emit Rich Text Document artifacts for 
     assert.ok(diag.svg.includes('RichDoc'), `${key} SVG RichDoc badge`);
   }
 });
+
+test('All 5 codegen targets + SVG diagrams emit atomic Rich Text nodes & reusable sub-program fragments', () => {
+  const g1 = clonePreset('rich_doc_node_graph');
+  const lean1 = generateLeanSpec(g1, { importLeanUI: false });
+  assert.ok(lean1.includes('structure DocInlineSpec'));
+  assert.ok(lean1.includes('structure DocStyleSpec'));
+  assert.ok(lean1.includes('def richDocListItemCount'));
+  const react1 = generateReactTsx(g1);
+  assert.ok(react1.includes('RICH_DOC_INLINES'));
+  assert.ok(react1.includes('RICH_DOC_LIST_ITEMS'));
+  assert.ok(react1.includes('RICH_DOC_STYLES'));
+  const html1 = generateStandaloneHtml(g1);
+  assert.ok(html1.includes('__DOC_INLINES__') && html1.includes('__DOC_LIST_ITEMS__'));
+  const uno1 = generateUnoReactorCs(g1);
+  assert.ok(uno1.includes('public List<InlineRun> InlineRuns'));
+  const ferro1 = generateFerroUIRs(g1);
+  assert.ok(ferro1.includes('pub struct RichDocument'));
+  const svg1 = renderDiagramSvg(g1, { mode: 'clean' });
+  assert.ok(/TblHdr|TblRow|DocSty|Check/.test(svg1.svg));
+
+  const g2 = clonePreset('rich_doc_subprograms');
+  const lean2 = generateLeanSpec(g2, { importLeanUI: false });
+  assert.ok(lean2.includes('structure DocFragmentSpec'));
+  assert.ok(lean2.includes('_columns_valid'));
+  assert.ok(lean2.includes('ComplianceSection'));
+  const react2 = generateReactTsx(g2);
+  assert.ok(react2.includes('RICH_DOC_FRAGMENTS') && react2.includes('VolumeDiscountFragment'));
+  const uno2 = generateUnoReactorCs(g2);
+  assert.ok(uno2.includes('DocumentFragmentSpec') && uno2.includes('VolumeDiscountFragment'));
+  const ferro2 = generateFerroUIRs(g2);
+  assert.ok(ferro2.includes('DocBlock::Fragment') && ferro2.includes('VolumeDiscountFragment'));
+  const svg2 = renderDiagramSvg(g2, { mode: 'clean' });
+  assert.ok(svg2.svg.includes('DocFrag'));
+});

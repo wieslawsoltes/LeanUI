@@ -115,7 +115,7 @@ const DOC_SECTIONS = [
     title: 'Technical Reference',
     summary: 'Port-by-port node catalog, verifier codes, CodeGen targets, CLI & 54-tool MCP.',
     pages: [
-      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog (All 91 Kinds)', badge: 'Ref' },
+      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog (All 96 Kinds)', badge: 'Ref' },
       { file: '18-office-ribbon-control-reference.md', slug: '18-office-ribbon-control-reference', label: 'Office Ribbon Reference', badge: 'Ref' },
       { file: '17-media-audio-video-dsp-reference.md', slug: '17-media-audio-video-dsp-reference', label: 'Audio & Video Media DSP Ref', badge: 'Ref' },
       { file: '16-rich-text-documents-reference.md', slug: '16-rich-text-documents-reference', label: 'Rich Text Documents Ref', badge: 'Ref' },

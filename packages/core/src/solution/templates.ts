@@ -815,6 +815,36 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
     }
   },
   {
+    id: 'rich_doc_node_graph_kit',
+    name: 'Visual Node-Graph Rich Text Primitives',
+    kind: 'design',
+    category: 'Rich Documents',
+    defaultFolder: 'Documents/NodeGraph',
+    defaultName: 'NodeGraphRichDoc',
+    description: 'Every Rich Text part defined via atomic visual nodes (DocInline, DocListItem, DocTableRow, DocStyle) and nested section sub-programs.',
+    tags: ['richtext', 'node-graph', 'doc_inline', 'doc_list_item', 'doc_table_row', 'doc_style'],
+    createGraph: (name) => {
+      const g = clonePreset('rich_doc_node_graph');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'rich_doc_modular_subprograms',
+    name: 'Reusable Rich Text Sub-Programs & Conditional Fragments',
+    kind: 'design',
+    category: 'Rich Documents',
+    defaultFolder: 'Documents/Fragments',
+    defaultName: 'ModularRichDoc',
+    description: 'Composable DocFragment sub-programs (with 2-column layouts & conditional conditionExpr inclusion) + generic SubProgram exporting DocBlock.',
+    tags: ['richtext', 'subprogram', 'doc_fragment', 'conditional', 'reusable'],
+    createGraph: (name) => {
+      const g = clonePreset('rich_doc_subprograms');
+      g.title = name;
+      return g;
+    }
+  },
+  {
     id: 'doc_primitives_kit',
     name: 'Composable Document Primitives Kit',
     kind: 'design',

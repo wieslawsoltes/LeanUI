@@ -457,6 +457,21 @@ class ExplodeStageController {
       if (n.kind === 'doc_callout') {
         return { accent: '#14b8a6', subText: `${n.calloutKind} · ${n.title}`, badgeText: 'CALLOUT' };
       }
+      if (n.kind === 'doc_inline') {
+        return { accent: '#a855f7', subText: `${n.inlineKind} · ${n.text || n.expr || ''}`, badgeText: 'INLINE' };
+      }
+      if (n.kind === 'doc_list_item') {
+        return { accent: '#22d3ee', subText: `${n.checkedExpr || (n.checked ? 'checked' : 'item')} · ${n.text}`, badgeText: 'LIST ITEM' };
+      }
+      if (n.kind === 'doc_table_row') {
+        return { accent: '#38bdf8', subText: `${n.isHeader ? 'Header' : 'Row'} (${n.cells.length} cells)`, badgeText: 'TBL ROW' };
+      }
+      if (n.kind === 'doc_fragment') {
+        return { accent: '#0284c7', subText: `${n.subGraph?.nodes?.length ?? 0} nodes${n.conditionExpr ? ` · if ${n.conditionExpr}` : ''}`, badgeText: 'FRAGMENT' };
+      }
+      if (n.kind === 'doc_style') {
+        return { accent: '#ec4899', subText: `${n.docTheme} · ${n.pageSize.toUpperCase()}`, badgeText: 'DOC STYLE' };
+      }
       if (n.kind === 'audio_clip') {
         return { accent: '#34d399', subText: `${n.sourceKind} · ${n.sampleRate}Hz`, badgeText: 'AUDIO' };
       }

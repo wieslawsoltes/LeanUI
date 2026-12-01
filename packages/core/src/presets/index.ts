@@ -26,6 +26,8 @@ import { PROCEDURAL_3D_ASSEMBLY_PRESET } from './procedural-3d-assembly.js';
 import { HYBRID_2D_3D_CAD_HUD_PRESET } from './hybrid-2d-3d-cad-hud.js';
 import { RICH_DOC_EDITOR_PRESET } from './rich-doc-editor.js';
 import { CONTRACT_REPORT_BUILDER_PRESET } from './contract-report-builder.js';
+import { RICH_DOC_NODE_GRAPH_PRESET } from './rich-doc-node-graph.js';
+import { RICH_DOC_SUBPROGRAMS_PRESET } from './rich-doc-subprograms.js';
 import { AUDIO_DSP_STUDIO_PRESET } from './audio-dsp-studio.js';
 import { VIDEO_FRAME_DSP_STUDIO_PRESET } from './video-frame-dsp-studio.js';
 import { OFFICE_RIBBON_WORD_PRESET } from './office-ribbon-word.js';
@@ -57,6 +59,8 @@ export {
   PROCEDURAL_3D_ASSEMBLY_PRESET,
   HYBRID_2D_3D_CAD_HUD_PRESET,
   RICH_DOC_EDITOR_PRESET,
+  RICH_DOC_NODE_GRAPH_PRESET,
+  RICH_DOC_SUBPROGRAMS_PRESET,
   CONTRACT_REPORT_BUILDER_PRESET,
   AUDIO_DSP_STUDIO_PRESET,
   VIDEO_FRAME_DSP_STUDIO_PRESET,
@@ -91,6 +95,8 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   hybrid_2d_3d_cad_hud: HYBRID_2D_3D_CAD_HUD_PRESET,
   rich_doc_editor: RICH_DOC_EDITOR_PRESET,
   contract_report_builder: CONTRACT_REPORT_BUILDER_PRESET,
+  rich_doc_node_graph: RICH_DOC_NODE_GRAPH_PRESET,
+  rich_doc_subprograms: RICH_DOC_SUBPROGRAMS_PRESET,
   audio_dsp_studio: AUDIO_DSP_STUDIO_PRESET,
   video_frame_dsp_studio: VIDEO_FRAME_DSP_STUDIO_PRESET,
   office_ribbon_word: OFFICE_RIBBON_WORD_PRESET,
@@ -123,6 +129,8 @@ export const PRESET_LIST: PresetDefinition[] = [
   PROCEDURAL_3D_ASSEMBLY_PRESET,
   HYBRID_2D_3D_CAD_HUD_PRESET,
   RICH_DOC_EDITOR_PRESET,
+  RICH_DOC_NODE_GRAPH_PRESET,
+  RICH_DOC_SUBPROGRAMS_PRESET,
   CONTRACT_REPORT_BUILDER_PRESET,
   AUDIO_DSP_STUDIO_PRESET,
   VIDEO_FRAME_DSP_STUDIO_PRESET,

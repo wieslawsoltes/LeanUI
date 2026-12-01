@@ -60,6 +60,8 @@
             <option value="hybrid_2d_3d_cad_hud">Hybrid 2D Node-Graph HUD + 3D WebGL CAD Assembly</option>
             <option value="rich_doc_editor">Rich Text Document Studio &amp; WYSIWYG Editor</option>
             <option value="contract_report_builder">Dynamic Proposal &amp; Invoice Document Builder</option>
+            <option value="rich_doc_node_graph">Visual Node-Graph Rich Text Primitives</option>
+            <option value="rich_doc_subprograms">Reusable Rich Text Sub-Programs &amp; Fragments</option>
             <option value="audio_dsp_studio">Audio Editor &amp; Multi-Stage Low-Level DSP Studio</option>
             <option value="video_frame_dsp_studio">Frame-by-Frame Video Editor &amp; Pixel/Kernel DSP Studio</option>
             <option value="office_ribbon_word">Office Word Ribbon &amp; ViewModel Document Suite</option>
@@ -183,6 +185,11 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_paragraph"><span class="dot" style="background:#a855f7"></span>Document Paragraph / List / Code</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_table"><span class="dot" style="background:#0284c7"></span>Document Table (Static or Collection)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_callout"><span class="dot" style="background:#14b8a6"></span>Document Callout / Quote / Signature</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_inline"><span class="dot" style="background:#a855f7"></span>Rich Text Inline Run (Text / Link / Badge / Expr)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_list_item"><span class="dot" style="background:#22d3ee"></span>Rich Text List / Checklist Item</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_table_row"><span class="dot" style="background:#38bdf8"></span>Rich Text Table Header / Body Row</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_fragment"><span class="dot" style="background:#0284c7"></span>Reusable Rich Text Fragment Sub-Program</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="doc_style"><span class="dot" style="background:#ec4899"></span>Document Typography &amp; Page Style</button>
               <div class="dropdown-heading">Audio &amp; Video Media Stack (DSP &amp; Frame-by-Frame)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="audio_editor"><span class="dot" style="background:#10b981"></span>Audio Editor (Waveform, FFT, WAV)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="audio_clip"><span class="dot" style="background:#34d399"></span>Audio Clip / PCM Synth Source</button>
@@ -580,7 +587,7 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (91 Kinds)</span>
+            <span class="section-title">Node Palette (96 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
@@ -764,6 +771,11 @@
               <button type="button" class="palette-btn" data-add-kind="doc_paragraph"><span class="badge-dot" style="background:#a855f7"></span>Paragraph</button>
               <button type="button" class="palette-btn" data-add-kind="doc_table"><span class="badge-dot" style="background:#0284c7"></span>Doc Table</button>
               <button type="button" class="palette-btn" data-add-kind="doc_callout"><span class="badge-dot" style="background:#14b8a6"></span>Callout</button>
+              <button type="button" class="palette-btn" data-add-kind="doc_inline"><span class="badge-dot" style="background:#a855f7"></span>Inline Run ƒ</button>
+              <button type="button" class="palette-btn" data-add-kind="doc_list_item"><span class="badge-dot" style="background:#22d3ee"></span>List Item ƒ</button>
+              <button type="button" class="palette-btn" data-add-kind="doc_table_row"><span class="badge-dot" style="background:#38bdf8"></span>Table Row</button>
+              <button type="button" class="palette-btn" data-add-kind="doc_fragment"><span class="badge-dot" style="background:#0284c7"></span>Doc Fragment ↗</button>
+              <button type="button" class="palette-btn" data-add-kind="doc_style"><span class="badge-dot" style="background:#ec4899"></span>Doc Style</button>
             </div>
           </div>
 
