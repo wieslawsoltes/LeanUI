@@ -20,7 +20,7 @@ import { pushHistory } from '../state.js';
 
 export interface DesignStageCallbacks {
   refreshAll: (opts?: { rebuildPreview?: boolean; skipInspector?: boolean }) => void;
-  setStageMode: (mode: 'graph' | 'design') => void;
+  setStageMode: (mode: 'graph' | 'design' | 'design_split') => void;
   openSubProgram?: (nodeId: string) => void;
   showToast?: (msg: string, tone?: 'info' | 'ok' | 'warn') => void;
 }
@@ -35,6 +35,10 @@ interface DesignViewportState {
   tool: 'select' | 'pan';
   spaceHeld: boolean;
   showGrid: boolean;
+  showLayersRail: boolean;
+  showPropsRail: boolean;
+  lastSplitMode: boolean;
+  splitSwapped: boolean;
   activeMode: 'Light' | 'Dark' | 'Compact';
   lastGraphKey: string;
   needsAutoFit: boolean;
@@ -49,6 +53,10 @@ const vpState: DesignViewportState = {
   tool: 'select',
   spaceHeld: false,
   showGrid: true,
+  showLayersRail: true,
+  showPropsRail: true,
+  lastSplitMode: false,
+  splitSwapped: false,
   activeMode: 'Light',
   lastGraphKey: '',
   needsAutoFit: true,
@@ -469,6 +477,15 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   if (!host) return;
 
   ensureGlobalDesignKeybindings();
+  const isSplitMode = state.centerStageMode === 'design_split';
+  if (isSplitMode !== vpState.lastSplitMode) {
+    vpState.lastSplitMode = isSplitMode;
+    // In side-by-side Split mode, default internal Design rails collapsed so the live Artboard gets maximum space beside Graph
+    vpState.showLayersRail = !isSplitMode;
+    vpState.showPropsRail = !isSplitMode;
+    vpState.needsAutoFit = true;
+  }
+
   const graph: SpecGraph = { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges };
   const pageNode = state.nodes.find((n) => n.kind === 'design_page');
   const graphKey = `${state.appTitle || ''}::${pageNode?.id || state.nodes[0]?.id || ''}`;
@@ -486,13 +503,23 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   const selectedNode = selectedId ? state.nodes.find((n) => n.id === selectedId) || null : null;
 
   const scoreTone = audit.score >= 90 ? '#10b981' : audit.score >= 75 ? '#f59e0b' : '#ef4444';
+  const bodyRailClass =
+    !vpState.showLayersRail && !vpState.showPropsRail
+      ? ' hide-both'
+      : !vpState.showLayersRail
+        ? ' hide-left'
+        : !vpState.showPropsRail
+          ? ' hide-right'
+          : '';
 
   host.innerHTML = `
-    <div class="vd-shell">
+    <div class="vd-shell${isSplitMode ? ' is-split-mode' : ''}">
       <!-- Top Vector Design Toolstrip -->
       <div class="vd-toolbar">
         <div class="vd-tool-group">
-          <span class="vd-mode-pill">${scene.isTemplateScope ? '❖ Template Visual Design' : '🎨 Vector Design Canvas'}</span>
+          <span class="vd-mode-pill">${scene.isTemplateScope ? '❖ Template Visual Design' : isSplitMode ? '◫ Live Split Design' : '🎨 Vector Design Canvas'}</span>
+          <button type="button" class="vd-btn${vpState.showLayersRail ? ' active' : ''}" id="vdToggleLayersBtn" title="Toggle Layer Tree &amp; Design Variables Rail">◧ Layers</button>
+          <button type="button" class="vd-btn${vpState.showPropsRail ? ' active' : ''}" id="vdTogglePropsBtn" title="Toggle Design Properties Inspector Rail">◨ Props</button>
           <button type="button" class="vd-btn" data-vd-add="design_frame" title="Insert Auto-Layout Artboard Frame">+ Frame</button>
           <button type="button" class="vd-btn" data-vd-add="design_vector_atom" data-vd-shape="rectangle" title="Insert Rectangle Vector Atom">+ Rect</button>
           <button type="button" class="vd-btn" data-vd-add="design_vector_atom" data-vd-shape="ellipse" title="Insert Ellipse Vector Atom">+ Ellipse</button>
@@ -520,7 +547,9 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
           <button type="button" class="vd-btn" id="vdExportFigmaJsonBtn" title="Download Figma REST JSON (.figma.json)">Figma JSON</button>
           <button type="button" class="vd-btn" id="vdExportTokensBtn" title="Download W3C DTCG Design Tokens (.tokens.json)">Tokens</button>
           <button type="button" class="vd-btn" id="vdExportSvgBtn" title="Download Vector SVG">SVG</button>
-          <button type="button" class="vd-btn" id="vdJumpGraphBtn" title="Switch to Node Graph to inspect all synced LeanUI nodes & wires">◆ Graph</button>
+          <button type="button" class="vd-btn${isSplitMode ? ' active' : ''}" id="vdToggleSplitBtn" title="${isSplitMode ? 'Expand Design Canvas Full-Width' : 'Open Side-by-Side Graph | Design Split View'}">${isSplitMode ? '⤢ Full Design' : '◫ Split'}</button>
+          ${isSplitMode ? `<button type="button" class="vd-btn" id="vdSwapSplitBtn" title="Swap Graph &amp; Design Split Sides">⇄ Swap</button>` : ''}
+          <button type="button" class="vd-btn" id="vdJumpGraphBtn" title="Switch to Full Node Graph Editor">◆ Graph</button>
         </div>
       </div>
 
@@ -564,7 +593,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
       }
 
       <!-- 3-Pane Body: Layer Tree | Infinite Interactive Artboard Canvas | Design Properties -->
-      <div class="vd-body">
+      <div class="vd-body${bodyRailClass}">
         <!-- Left Rail: Layers & Variables -->
         <aside class="vd-left-rail">
           <div class="vd-rail-title">LAYERS (${scene.flatLayers.length}) · SYNCED 1:1</div>
@@ -938,6 +967,24 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   host.querySelector('#vdExportSvgBtn')?.addEventListener('click', () => {
     const b = getBundle();
     downloadBlob(`${b.fileName}.svg`, b.designSvg, 'image/svg+xml');
+  });
+  host.querySelector('#vdToggleLayersBtn')?.addEventListener('click', () => {
+    vpState.showLayersRail = !vpState.showLayersRail;
+    renderDesignCanvasStage(state, callbacks);
+    requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
+  });
+  host.querySelector('#vdTogglePropsBtn')?.addEventListener('click', () => {
+    vpState.showPropsRail = !vpState.showPropsRail;
+    renderDesignCanvasStage(state, callbacks);
+    requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
+  });
+  host.querySelector('#vdToggleSplitBtn')?.addEventListener('click', () => {
+    callbacks.setStageMode(isSplitMode ? 'design' : 'design_split');
+  });
+  host.querySelector('#vdSwapSplitBtn')?.addEventListener('click', () => {
+    vpState.splitSwapped = !vpState.splitSwapped;
+    document.querySelector('.center-stage-host')?.classList.toggle('is-swapped', vpState.splitSwapped);
+    requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
   });
   host.querySelector('#vdJumpGraphBtn')?.addEventListener('click', () => callbacks.setStageMode('graph'));
   host.querySelector('#vdPropGraphBtn')?.addEventListener('click', () => callbacks.setStageMode('graph'));

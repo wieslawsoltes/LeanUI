@@ -518,6 +518,7 @@
             <div class="doc-tabs-actions">
               <div class="stage-mode-seg" role="group" aria-label="Workspace Stage Mode">
                 <button type="button" class="stage-seg-btn active" data-stage-mode="graph" id="stageGraphBtn" title="Single Module Node Graph Editor">◈ Graph</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="design_split" id="stageDesignSplitBtn" title="Live Side-by-Side Split: Node Graph ⇄ WYSIWYG Vector Design Canvas (Bidirectionally Synced)">◫ Graph|Design</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="design" id="stageDesignBtn" title="Bidirectional WYSIWYG Vector Design &amp; Auto-Layout Canvas (Graph &amp; ControlTemplates + Figma Export)">🎨 Design</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="appflow" id="stageAppFlowBtn" title="Macro App Flow Architecture Editor (Views &amp; ViewModels as Nodes, Live State &amp; Navigation Wiring)">⬡ Flow</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="explode" id="stageExplodeBtn" title="CAD-Style Exploded Assembly View (UI Parts, Templates, Wiring &amp; State Graph)">❖ Explode</button>
@@ -624,6 +625,9 @@
                 <button type="button" class="hud-btn" id="canvasMenuBtn" title="Canvas Actions Menu" aria-label="Canvas Actions Menu">⋯</button>
               </div>
             </div>
+
+            <!-- DRAGGABLE SPLIT DIVIDER (Graph | Design Split Mode) -->
+            <div class="design-split-resizer" id="designSplitResizer" hidden title="Drag to resize Graph / Design split (double-click for 50/50)" role="separator" aria-orientation="vertical"></div>
 
             <!-- BIDIRECTIONAL WYSIWYG VECTOR DESIGN & AUTO-LAYOUT CANVAS (Main Graph + ControlTemplate Editing) -->
             <div class="design-stage" id="designStage" hidden></div>

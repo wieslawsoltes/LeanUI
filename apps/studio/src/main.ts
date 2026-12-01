@@ -312,7 +312,7 @@ const callbacks: StudioCallbacks = {
   renderSpatialStages: () => {
     if (state.centerStageMode === 'explode') renderExplodeStage(state, callbacks);
     else if (state.centerStageMode === 'orbit3d') renderOrbit3dStage(state, callbacks);
-    else if (state.centerStageMode === 'design') {
+    else if (state.centerStageMode === 'design' || state.centerStageMode === 'design_split') {
       renderDesignCanvasStage(state, {
         refreshAll,
         setStageMode: (m) => setCenterStageMode(m),
@@ -628,14 +628,20 @@ function renderDocumentTabs(): void {
 
   const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
   const mode = activeTab?.kind === 'workflow' ? 'stages' : state.centerStageMode;
-  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design'));
+  const isDesignSplit = mode === 'design_split';
+  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit));
 
   const emptyEl = document.getElementById('workspaceEmptyStage');
   if (emptyEl) emptyEl.hidden = !showEmptyStage;
 
-  getRequiredEl('canvasViewport').hidden = showEmptyStage || mode !== 'graph';
+  const stageHostEl = document.querySelector<HTMLElement>('.center-stage-host');
+  if (stageHostEl) stageHostEl.classList.toggle('is-design-split', !showEmptyStage && isDesignSplit);
+
+  getRequiredEl('canvasViewport').hidden = showEmptyStage || (mode !== 'graph' && !isDesignSplit);
+  const splitResizerEl = document.getElementById('designSplitResizer');
+  if (splitResizerEl) splitResizerEl.hidden = showEmptyStage || !isDesignSplit;
   const designStageEl = document.getElementById('designStage');
-  if (designStageEl) designStageEl.hidden = showEmptyStage || mode !== 'design';
+  if (designStageEl) designStageEl.hidden = showEmptyStage || (mode !== 'design' && !isDesignSplit);
   getRequiredEl('appFlowStage').hidden = state.solutionClosed || mode !== 'appflow';
   getRequiredEl('explodeStage').hidden = state.solutionClosed || mode !== 'explode';
   getRequiredEl('orbit3dStage').hidden = state.solutionClosed || mode !== 'orbit3d';
@@ -653,13 +659,16 @@ function renderDocumentTabs(): void {
     return;
   }
 
-  if (mode === 'design') {
+  if (mode === 'design' || isDesignSplit) {
     renderDesignCanvasStage(state, {
       refreshAll,
       setStageMode: (m) => setCenterStageMode(m),
       openSubProgram: (id) => enterSubProgram(id),
       showToast
     });
+    if (isDesignSplit) {
+      requestAnimationFrame(() => callbacks.renderEdges());
+    }
   } else if (mode === 'stages') {
     renderWorkflowView(state, callbacks);
   } else if (mode === 'appflow') {
@@ -680,7 +689,7 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'design' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages',
+  mode: 'graph' | 'design_split' | 'design' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[] }
 ): void {
   const prevMode = state.centerStageMode;
@@ -866,6 +875,7 @@ function renderBreadcrumbs(): void {
                </select>`
             : ''
         }
+        <button type="button" class="btn btn-sm${state.centerStageMode === 'design_split' ? ' btn-primary' : ''}" id="ctBannerSplitToggleBtn" title="Live Side-by-Side Split: Template Graph ⇄ WYSIWYG Visual Design">◫ Split</button>
         <button type="button" class="btn btn-sm${state.centerStageMode === 'design' ? ' btn-primary' : ''}" id="ctBannerDesignToggleBtn" title="Toggle Bidirectional WYSIWYG Vector Design Canvas for this ControlTemplate">${state.centerStageMode === 'design' ? '◈ Graph' : '🎨 Design'}</button>
         <button type="button" class="btn btn-sm" id="ctBannerProveBtn" title="Verify control_templates_valid in real Lean 4">λ Prove</button>
         <button type="button" class="btn btn-sm btn-emerald" id="crumbBackBtn">✓ Apply &amp; Back</button>
@@ -874,6 +884,9 @@ function renderBreadcrumbs(): void {
     `;
     bar.querySelectorAll<HTMLButtonElement>('[data-crumb-idx]').forEach((btn) => {
       btn.addEventListener('click', () => navigateBreadcrumb(Number(btn.dataset.crumbIdx)));
+    });
+    document.getElementById('ctBannerSplitToggleBtn')?.addEventListener('click', () => {
+      setCenterStageMode(state.centerStageMode === 'design_split' ? 'graph' : 'design_split');
     });
     document.getElementById('ctBannerDesignToggleBtn')?.addEventListener('click', () => {
       setCenterStageMode(state.centerStageMode === 'design' ? 'graph' : 'design');
@@ -1273,6 +1286,7 @@ function selectNode(nodeId: string, opts: { additive?: boolean; toggle?: boolean
   syncCodeHighlights(state);
   applyPreviewNodeHighlight(state, state.debug.highlightedNodeId);
   renderDebuggerPanel(state, callbacks);
+  if (state.centerStageMode === 'design_split') callbacks.renderSpatialStages?.();
 }
 
 function setSelection(nodeIds: Iterable<string>): void {
@@ -1284,6 +1298,7 @@ function setSelection(nodeIds: Iterable<string>): void {
   syncCodeHighlights(state);
   applyPreviewNodeHighlight(state, state.debug.highlightedNodeId);
   renderDebuggerPanel(state, callbacks);
+  if (state.centerStageMode === 'design_split') callbacks.renderSpatialStages?.();
 }
 
 function deleteNode(nodeId: string): void {
@@ -3124,7 +3139,37 @@ function bootstrap(): void {
   getRequiredEl('searchNodesBtn').addEventListener('click', () => searchDialog.open());
   getRequiredEl('openWorkflowTabBtn').addEventListener('click', () => setCenterStageMode('stages'));
   document.getElementById('stageGraphBtn')?.addEventListener('click', () => setCenterStageMode('graph'));
+  document.getElementById('stageDesignSplitBtn')?.addEventListener('click', () => setCenterStageMode('design_split'));
   document.getElementById('stageDesignBtn')?.addEventListener('click', () => setCenterStageMode('design'));
+
+  // Draggable Splitter for Live Side-by-Side Graph | Design Split Mode
+  const designSplitResizer = document.getElementById('designSplitResizer');
+  const stageHostForSplit = document.querySelector<HTMLElement>('.center-stage-host');
+  if (designSplitResizer && stageHostForSplit) {
+    designSplitResizer.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      designSplitResizer.classList.add('dragging');
+      const rect = stageHostForSplit.getBoundingClientRect();
+      const onMove = (me: PointerEvent) => {
+        if (rect.width <= 0) return;
+        const pct = Math.max(22, Math.min(78, ((me.clientX - rect.left) / rect.width) * 100));
+        stageHostForSplit.style.setProperty('--vd-split-left', `${pct.toFixed(1)}%`);
+        callbacks.renderEdges();
+      };
+      const onUp = () => {
+        designSplitResizer.classList.remove('dragging');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        callbacks.renderEdges();
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+    designSplitResizer.addEventListener('dblclick', () => {
+      stageHostForSplit.style.setProperty('--vd-split-left', '50%');
+      callbacks.renderEdges();
+    });
+  }
   document.getElementById('stageAppFlowBtn')?.addEventListener('click', () => setCenterStageMode('appflow'));
   document.getElementById('stageExplodeBtn')?.addEventListener('click', () => setCenterStageMode('explode'));
   document.getElementById('stageOrbit3dBtn')?.addEventListener('click', () => setCenterStageMode('orbit3d'));
@@ -3901,7 +3946,7 @@ function bootstrap(): void {
     if (anyModalOpen || inFormField) return;
 
     const canvasFocused =
-      state.centerStageMode === 'graph' &&
+      (state.centerStageMode === 'graph' || state.centerStageMode === 'design_split') &&
       lastInteractionInCanvas &&
       (!activeEl || activeEl === document.body || Boolean(activeEl.closest('#canvasViewport')));
 
