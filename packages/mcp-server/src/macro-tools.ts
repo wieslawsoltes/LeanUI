@@ -7,8 +7,12 @@ import {
   addWorkflowLink,
   applyActionToState,
   applyLayoutMode,
+  auditDesignHeuristics,
+  autoFixDesignHeuristics,
   cloneGraph,
   clonePreset,
+  exportGraphToFigmaBundle,
+  generateDesignGraphFromPrompt,
   computeFolderClusterGraph,
   computeInitialStateMap,
   computeWcagContrastX10,
@@ -425,9 +429,10 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
             'data_explorer',
             'code_inspector',
             'trace_debugger',
-            'genui_spec_app'
+            'genui_spec_app',
+            'design_studio_card'
           ],
-          description: 'Interactive GenUI card widget type (16 full-IDE widget kinds)'
+          description: 'Interactive GenUI card widget type (17 full-IDE widget kinds)'
         },
         title: { type: 'string', description: 'Card title' },
         subtitle: { type: 'string', description: 'Optional subtitle / context caption' },
@@ -502,6 +507,43 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
         scenarioId: { type: 'string', description: 'Scenario preset ID for set_scenario' }
       },
       required: ['action']
+    }
+  },
+  {
+    name: 'generate_vector_design',
+    description:
+      'Heuristic & agent-powered product design generator: synthesizes a complete, Auto-Layout, tokenized, componentized LeanUI SpecGraph (with Light/Dark Design Variables, Components, Instances, Vector graphics & Heuristic Audit >= 90/100) from a natural-language design prompt and optionally loads it into the active workspace.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prompt: { type: 'string', description: 'Natural-language product design prompt (e.g. "Dark SaaS Analytics Dashboard with KPI cards and violet accent")' },
+        title: { type: 'string', description: 'Optional module/artboard title' },
+        applyToActive: { type: 'boolean', description: 'When true (default), replaces the active module graph with the generated design graph' }
+      },
+      required: ['prompt']
+    }
+  },
+  {
+    name: 'audit_design_heuristics',
+    description:
+      'Runs the 10-rule visual design heuristic auditor (8pt grid rhythm, typography scale, WCAG AA/AAA contrast, 44px touch targets, Auto-Layout, padding, overlap, nested radius, token coverage & Figma readiness) and optionally applies deterministic 1-click Auto-Fix directly onto the active graph.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mode: { type: 'string', enum: ['Light', 'Dark', 'Compact'], description: 'Variable theme mode to audit' },
+        autoFix: { type: 'boolean', description: 'When true, applies deterministic heuristic auto-fixes directly onto the active SpecGraph' }
+      }
+    }
+  },
+  {
+    name: 'export_figma_design',
+    description:
+      'Exports the active LeanUI graph (Vector Design nodes, ControlTemplate, or UI View tree) to real Figma-compatible REST JSON (.figma.json), an executable Figma Plugin (code.js + manifest.json), W3C DTCG Design Tokens (.tokens.json), and vector SVG.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mode: { type: 'string', enum: ['Light', 'Dark', 'Compact'], description: 'Active variable mode for exported values' }
+      }
     }
   }
 ];
@@ -1948,6 +1990,15 @@ export async function handleExtraMcpTool(
             summary: `${targetGraph.nodes.length} nodes · ${targetGraph.edges.length} edges`
           };
         }
+      } else if (kind === 'design_studio_card') {
+        const audit = auditDesignHeuristics(targetGraph);
+        const figma = exportGraphToFigmaBundle(targetGraph);
+        baseCard.title = baseCard.title || `Vector Design & Figma Export · ${targetGraph.title}`;
+        baseCard.subtitle = baseCard.subtitle || `Heuristic Score ${audit.score}/100 (Grade ${audit.grade}) · ${figma.stats.frames} frames · ${figma.stats.components} components · ${figma.stats.variables} tokens`;
+        baseCard.audit = audit;
+        baseCard.figmaStats = figma.stats;
+        baseCard.designSvg = figma.designSvg;
+        baseCard.figmaFileName = figma.fileName;
       } else if (kind === 'interactive_form') {
         baseCard.title = baseCard.title || 'Configure Specification';
         baseCard.fields = Array.isArray(args.fields) ? args.fields : [];
@@ -2134,6 +2185,68 @@ export async function handleExtraMcpTool(
         };
       });
       return toolJsonResult({ boardId: board.id, name: board.name, cards });
+    }
+
+    case 'generate_vector_design': {
+      const prompt = String(args.prompt || 'SaaS Analytics Dashboard');
+      const title = typeof args.title === 'string' && args.title.trim() ? args.title.trim() : undefined;
+      const generated = generateDesignGraphFromPrompt(prompt, title);
+      if (args.applyToActive !== false) {
+        ctx.setGraph(generated.graph);
+        ctx.syncActiveGraphToSolution();
+      }
+      const figma = exportGraphToFigmaBundle(generated.graph, generated.theme);
+      return toolJsonResult({
+        applied: args.applyToActive !== false,
+        title: generated.graph.title,
+        archetype: generated.archetype,
+        theme: generated.theme,
+        brandColor: generated.brandColor,
+        nodeCount: generated.graph.nodes.length,
+        edgeCount: generated.graph.edges.length,
+        auditScore: generated.audit.score,
+        auditGrade: generated.audit.grade,
+        figmaStats: figma.stats,
+        summary: generated.summary
+      });
+    }
+
+    case 'audit_design_heuristics': {
+      const g = ctx.getGraph();
+      const mode = args.mode === 'Dark' || args.mode === 'Compact' ? args.mode : 'Light';
+      let autoFixResult = null;
+      if (args.autoFix === true) {
+        autoFixResult = autoFixDesignHeuristics(g, mode);
+        ctx.setGraph(g);
+        ctx.syncActiveGraphToSolution();
+      }
+      const audit = auditDesignHeuristics(g, mode);
+      return toolJsonResult({
+        title: g.title,
+        mode,
+        score: audit.score,
+        grade: audit.grade,
+        metrics: audit.metrics,
+        findings: audit.findings,
+        autoFixResult
+      });
+    }
+
+    case 'export_figma_design': {
+      const g = ctx.getGraph();
+      const mode = args.mode === 'Dark' || args.mode === 'Compact' ? args.mode : 'Light';
+      const bundle = exportGraphToFigmaBundle(g, mode);
+      return toolJsonResult({
+        fileName: bundle.fileName,
+        stats: bundle.stats,
+        figmaDocumentJsonBytes: bundle.figmaDocumentJson.length,
+        figmaPluginCodeBytes: bundle.figmaPluginCode.length,
+        figmaPluginManifest: JSON.parse(bundle.figmaPluginManifest),
+        dtcgTokens: JSON.parse(bundle.dtcgTokensJson),
+        figmaDocumentJson: bundle.figmaDocumentJson,
+        figmaPluginCode: bundle.figmaPluginCode,
+        designSvg: bundle.designSvg
+      });
     }
 
     default:

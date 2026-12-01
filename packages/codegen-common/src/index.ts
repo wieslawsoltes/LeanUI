@@ -15,3 +15,4 @@ export * from './atomic-cow-emitters.js';
 export * from './dcs-emitters.js';
 export * from './shader-emitters.js';
 export * from './matrix-dynsys-emitters.js';
+export * from './design-emitters.js';

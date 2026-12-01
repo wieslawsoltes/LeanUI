@@ -45,7 +45,8 @@ const DOC_SECTIONS = [
       { file: 'guide-universal-atomic-blocks-and-cloning.md', slug: 'guide-universal-atomic-blocks-and-cloning', label: 'Tutorial 5 · Atomic CoW Cloning', badge: 'Tutorial' },
       { file: 'guide-dcs-scada-hmi-control-systems.md', slug: 'guide-dcs-scada-hmi-control-systems', label: 'Tutorial 6 · DCS / SCADA / HMI', badge: 'Tutorial' },
       { file: 'guide-shaders-webgpu-webgl-ui-pipeline.md', slug: 'guide-shaders-webgpu-webgl-ui-pipeline', label: 'Tutorial 7 · WebGPU Shaders & UI', badge: 'New' },
-      { file: 'guide-matrix-dynsys-gpu.md', slug: 'guide-matrix-dynsys-gpu', label: 'Tutorial 8 · Matrix & Dynamic Systems GPU', badge: 'New' },
+      { file: 'guide-matrix-dynsys-gpu.md', slug: 'guide-matrix-dynsys-gpu', label: 'Tutorial 8 · Matrix & Dynamic Systems GPU', badge: 'Tutorial' },
+      { file: 'guide-vector-design-and-figma-export.md', slug: 'guide-vector-design-and-figma-export', label: 'Tutorial 9 · Vector Design & Figma Export', badge: 'New' },
       { file: 'contributing-mandatory-rules.md', slug: 'contributing-mandatory-rules', label: 'Contributing & Mandatory Rules', badge: 'Rules' }
     ]
   },
@@ -138,8 +139,8 @@ const DOC_SECTIONS = [
     id: 'nodes',
     domain: 'reference',
     icon: '⚛',
-    title: 'Node Catalog (196 Kinds · 14 Chapters)',
-    summary: 'Complete per-node documentation split into 14 category sub-chapters with Tier 0/1/2 stratification.',
+    title: 'Node Catalog (208 Kinds · 15 Chapters)',
+    summary: 'Complete per-node documentation split into 15 category sub-chapters with Tier 0/1/2 stratification.',
     pages: [
       { file: 'nodes/01-viewmodel-state-logic.md', slug: 'nodes-01-viewmodel-state-logic', label: 'Ch 1 · ViewModel, State & Logic', badge: '19' },
       { file: 'nodes/02-lean4-formal-proofs.md', slug: 'nodes-02-lean4-formal-proofs', label: 'Ch 2 · Lean 4 Proof Language', badge: '5' },
@@ -154,7 +155,8 @@ const DOC_SECTIONS = [
       { file: 'nodes/11-reporting-forms-office-openxml.md', slug: 'nodes-11-reporting-forms-office-openxml', label: 'Ch 11 · Reporting, Forms & Office', badge: '14' },
       { file: 'nodes/12-dcs-scada-hmi-industrial.md', slug: 'nodes-12-dcs-scada-hmi-industrial', label: 'Ch 12 · Industrial DCS / SCADA / HMI', badge: '12' },
       { file: 'nodes/13-shaders-webgpu-webgl-gpu-pipeline.md', slug: 'nodes-13-shaders-webgpu-webgl-gpu-pipeline', label: 'Ch 13 · WGSL Shaders & GPU Pipeline', badge: '12' },
-      { file: 'nodes/14-matrix-dynsys-webgpu.md', slug: 'nodes-14-matrix-dynsys-webgpu', label: 'Ch 14 · Matrix & Dynamic Systems GPU', badge: '12' }
+      { file: 'nodes/14-matrix-dynsys-webgpu.md', slug: 'nodes-14-matrix-dynsys-webgpu', label: 'Ch 14 · Matrix & Dynamic Systems GPU', badge: '12' },
+      { file: 'nodes/15-vector-design-autolayout-tokens.md', slug: 'nodes-15-vector-design-autolayout-tokens', label: 'Ch 15 · Vector Design & Auto-Layout', badge: '12' }
     ]
   },
   {
@@ -164,7 +166,8 @@ const DOC_SECTIONS = [
     title: 'Technical Reference',
     summary: 'Graph architecture, verifier codes, CodeGen targets, CLI & 54-tool MCP.',
     pages: [
-      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (196 Kinds)', badge: 'Ref' },
+      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (208 Kinds)', badge: 'Ref' },
+      { file: '24-vector-design-heuristics-and-figma-export-reference.md', slug: '24-vector-design-heuristics-and-figma-export-reference', label: 'Vector Design & Figma Export Ref', badge: 'New' },
       { file: '23-shaders-webgpu-webgl-reference.md', slug: '23-shaders-webgpu-webgl-reference', label: 'WebGPU / WebGL2 Shaders Ref', badge: 'New' },
       { file: '22-dcs-scada-hmi-reference.md', slug: '22-dcs-scada-hmi-reference', label: 'DCS / SCADA / HMI Reference', badge: 'Ref' },
       { file: '21-universal-atomic-blocks-cow-reference.md', slug: '21-universal-atomic-blocks-cow-reference', label: 'Universal Atomic & CoW Ref', badge: 'Ref' },

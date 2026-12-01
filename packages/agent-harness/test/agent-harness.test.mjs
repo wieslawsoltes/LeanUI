@@ -118,7 +118,7 @@ test('Token/API-Key Multi-Turn Tool Calling: Gemini API, OpenAI/Codex API & Anth
   const geminiMock = await startMockHttpServer((req, res, body) => {
     geminiCalls++;
     assert.ok(req.url.includes(':generateContent'));
-    assert.ok(body.tools?.[0]?.functionDeclarations?.length === 56, 'Gemini must receive all 56 MCP tools');
+    assert.ok(body.tools?.[0]?.functionDeclarations?.length === 59, 'Gemini must receive all 59 MCP tools');
     res.setHeader('Content-Type', 'application/json');
     if (geminiCalls === 1) {
       res.end(
@@ -154,7 +154,7 @@ test('Token/API-Key Multi-Turn Tool Calling: Gemini API, OpenAI/Codex API & Anth
     openaiCalls++;
     assert.equal(req.url, '/chat/completions');
     assert.equal(req.headers.authorization, 'Bearer test-openai-key');
-    assert.equal(body.tools?.length, 56, 'OpenAI/Codex must receive all 56 MCP tools');
+    assert.equal(body.tools?.length, 59, 'OpenAI/Codex must receive all 59 MCP tools');
     res.setHeader('Content-Type', 'application/json');
     if (openaiCalls === 1) {
       res.end(
@@ -190,7 +190,7 @@ test('Token/API-Key Multi-Turn Tool Calling: Gemini API, OpenAI/Codex API & Anth
     claudeCalls++;
     assert.equal(req.url, '/messages');
     assert.equal(req.headers['x-api-key'], 'test-claude-key');
-    assert.equal(body.tools?.length, 56, 'Claude must receive all 56 MCP tools');
+    assert.equal(body.tools?.length, 59, 'Claude must receive all 59 MCP tools');
     res.setHeader('Content-Type', 'application/json');
     if (claudeCalls === 1) {
       res.end(
@@ -310,12 +310,12 @@ test('ACP v1 Remote HTTP Server + Bearer Auth + AcpRemoteHttpClient + SSE /agent
     const turn = await client.prompt(sess.sessionId, 'Inspect the active solution overview and verify');
     assert.equal(turn.stopReason, 'end_turn');
 
-    // 3. GET /agent/info reports 56 tools, 9 providers, 5 detected local agents
+    // 3. GET /agent/info reports 59 tools, 9 providers, 5 detected local agents
     const infoRes = await fetch(`${agentUrl}/info`);
     assert.equal(infoRes.status, 200);
     const info = await infoRes.json();
     assert.equal(info.acpProtocolVersion, ACP_PROTOCOL_VERSION);
-    assert.equal(info.mcpToolCount, 56);
+    assert.equal(info.mcpToolCount, 59);
     assert.equal(info.providers.length, 9);
     assert.equal(info.detectedAgents.length, 5);
 

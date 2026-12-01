@@ -593,6 +593,30 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'Matrix Engine';
     case 'dynsys_scope_view':
       return 'SimScope';
+    case 'design_paint_atom':
+      return 'Paint';
+    case 'design_effect_atom':
+      return 'Effect';
+    case 'design_vector_atom':
+      return 'Vector';
+    case 'design_layout_atom':
+      return 'AutoLay';
+    case 'design_variable_atom':
+      return 'VarTok';
+    case 'design_frame':
+      return 'Frame';
+    case 'design_text':
+      return 'Text';
+    case 'design_component':
+      return 'Comp';
+    case 'design_instance':
+      return 'Inst';
+    case 'design_page':
+      return 'Page';
+    case 'design_artboard_view':
+      return 'Artboard';
+    case 'design_system_board':
+      return 'DesignSys';
     default:
       return node.kind.slice(0, 8);
   }

@@ -46,6 +46,8 @@ import { SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET } from './shader-webgpu-ui-pipe
 import { SHADER_COMPUTE_PHYSICS_LAB_PRESET } from './shader-compute-physics-lab.js';
 import { MATRIX_ENGINE_GPU_STUDIO_PRESET } from './matrix-engine-gpu-studio.js';
 import { DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET } from './dynsys-flight-control-studio.js';
+import { VECTOR_DESIGN_SAAS_STUDIO_PRESET } from './vector-design-saas-studio.js';
+import { DESIGN_COMPONENT_KIT_STUDIO_PRESET } from './design-component-kit-studio.js';
 
 export {
   COUNTER_PRESET,
@@ -93,7 +95,9 @@ export {
   SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET,
   SHADER_COMPUTE_PHYSICS_LAB_PRESET,
   MATRIX_ENGINE_GPU_STUDIO_PRESET,
-  DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET
+  DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET,
+  VECTOR_DESIGN_SAAS_STUDIO_PRESET,
+  DESIGN_COMPONENT_KIT_STUDIO_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -142,7 +146,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   shader_webgpu_ui_pipeline_studio: SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET,
   shader_compute_physics_lab: SHADER_COMPUTE_PHYSICS_LAB_PRESET,
   matrix_engine_gpu_studio: MATRIX_ENGINE_GPU_STUDIO_PRESET,
-  dynsys_flight_control_studio: DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET
+  dynsys_flight_control_studio: DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET,
+  vector_design_saas_studio: VECTOR_DESIGN_SAAS_STUDIO_PRESET,
+  design_component_kit_studio: DESIGN_COMPONENT_KIT_STUDIO_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -191,7 +197,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET,
   SHADER_COMPUTE_PHYSICS_LAB_PRESET,
   MATRIX_ENGINE_GPU_STUDIO_PRESET,
-  DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET
+  DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET,
+  VECTOR_DESIGN_SAAS_STUDIO_PRESET,
+  DESIGN_COMPONENT_KIT_STUDIO_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

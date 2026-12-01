@@ -229,7 +229,19 @@ const ALL_NODE_KINDS: NodeKind[] = [
   'badge',
   'avatar',
   'divider',
-  'templated_control'
+  'templated_control',
+  'design_paint_atom',
+  'design_effect_atom',
+  'design_vector_atom',
+  'design_layout_atom',
+  'design_variable_atom',
+  'design_frame',
+  'design_text',
+  'design_component',
+  'design_instance',
+  'design_page',
+  'design_artboard_view',
+  'design_system_board'
 ];
 
 export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [

@@ -117,7 +117,8 @@ export type GenUiCardKind =
   | 'data_explorer'
   | 'code_inspector'
   | 'trace_debugger'
-  | 'genui_spec_app';
+  | 'genui_spec_app'
+  | 'design_studio_card';
 
 export interface GenUiCard {
   id: string;

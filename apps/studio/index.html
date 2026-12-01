@@ -33,10 +33,10 @@
 
       <div class="toolbar-controls">
         <div class="control-group">
-          <button id="samplePickerBtn" class="sample-picker-btn" type="button" title="Browse &amp; Search All 46 Verified Samples" aria-haspopup="dialog">
+          <button id="samplePickerBtn" class="sample-picker-btn" type="button" title="Browse &amp; Search All 48 Verified Samples" aria-haspopup="dialog">
             <span aria-hidden="true">📚</span>
             <span class="sample-picker-label" id="samplePickerLabel">Bounded Counter</span>
-            <span class="sample-picker-count">46</span>
+            <span class="sample-picker-count">48</span>
             <span aria-hidden="true">▾</span>
           </button>
           <select id="presetSelect" class="toolbar-select" title="Switch Active Preset" aria-label="Load Specification Preset" hidden>
@@ -86,6 +86,8 @@
             <option value="shader_compute_physics_lab">⚡ WebGPU Compute Shader &amp; Physics GPGPU Lab (@compute + Verlet + WebGL2)</option>
             <option value="matrix_engine_gpu_studio">🧮 Matrix Engine &amp; WebGPU Linear Algebra / FFT DSP Studio</option>
             <option value="dynsys_flight_control_studio">📐 Dynamic Systems Closed-Loop Control, ODE45 Solver &amp; WebGPU Batch Sweep Studio</option>
+            <option value="vector_design_saas_studio">🎨 Vector Design Studio · SaaS Product, Auto-Layout &amp; Figma Export</option>
+            <option value="design_component_kit_studio">🧩 Atomic Design System Kit · Variables, Variants &amp; Figma Plugin</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -315,6 +317,20 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dynsys_model"><span class="dot" style="background:#0ea5e9"></span>Dynamic Systems Closed-Loop Block Diagram Model ↗</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matrix_workbench_view"><span class="dot" style="background:#0ea5e9"></span>Interactive Matrix Command Window &amp; FFT Workbench ↗</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dynsys_scope_view"><span class="dot" style="background:#10b981"></span>Interactive Dynamic Systems Oscilloscope, Bode &amp; GPU Sweep ↗</button>
+              <div class="dropdown-sep"></div>
+              <div class="dropdown-heading">🎨 Vector Design, Auto-Layout, Variables &amp; Figma Export</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_paint_atom"><span class="dot" style="background:#ec4899"></span>⚛ Paint / Gradient / Stroke Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_effect_atom"><span class="dot" style="background:#a855f7"></span>⚛ Shadow / Blur / Glass Effect Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_vector_atom"><span class="dot" style="background:#6366f1"></span>⚛ Vector Shape / Path / Boolean Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_layout_atom"><span class="dot" style="background:#0ea5e9"></span>⚛ Auto-Layout &amp; Constraints Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_variable_atom"><span class="dot" style="background:#f59e0b"></span>⚛ Multi-Mode Design Variable Token Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_frame"><span class="dot" style="background:#6366f1"></span>Auto-Layout Artboard / Frame ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_text"><span class="dot" style="background:#ec4899"></span>Typography Text Layer ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_component"><span class="dot" style="background:#8b5cf6"></span>Master Design Component &amp; Variants ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_instance"><span class="dot" style="background:#a855f7"></span>Live Component Instance (CoW Overrides) ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_page"><span class="dot" style="background:#2563eb"></span>Multi-Artboard Design Page ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_artboard_view"><span class="dot" style="background:#6366f1"></span>Live Embedded Vector Artboard View ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_system_board"><span class="dot" style="background:#8b5cf6"></span>Design System Spec, Audit &amp; Figma Export Board ↗</button>
             </div>
           </div>
 
@@ -502,6 +518,7 @@
             <div class="doc-tabs-actions">
               <div class="stage-mode-seg" role="group" aria-label="Workspace Stage Mode">
                 <button type="button" class="stage-seg-btn active" data-stage-mode="graph" id="stageGraphBtn" title="Single Module Node Graph Editor">◈ Graph</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="design" id="stageDesignBtn" title="Bidirectional WYSIWYG Vector Design &amp; Auto-Layout Canvas (Graph &amp; ControlTemplates + Figma Export)">🎨 Design</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="appflow" id="stageAppFlowBtn" title="Macro App Flow Architecture Editor (Views &amp; ViewModels as Nodes, Live State &amp; Navigation Wiring)">⬡ Flow</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="explode" id="stageExplodeBtn" title="CAD-Style Exploded Assembly View (UI Parts, Templates, Wiring &amp; State Graph)">❖ Explode</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="orbit3d" id="stageOrbit3dBtn" title="3D Isometric Orbit Timeline View (Stacked State Frames &amp; Connected Flow Changes)">🧊 3D Orbit</button>
@@ -608,6 +625,9 @@
               </div>
             </div>
 
+            <!-- BIDIRECTIONAL WYSIWYG VECTOR DESIGN & AUTO-LAYOUT CANVAS (Main Graph + ControlTemplate Editing) -->
+            <div class="design-stage" id="designStage" hidden></div>
+
             <!-- MACRO APP FLOW ARCHITECTURE EDITOR (Views & ViewModels as Nodes) -->
             <div class="appflow-stage" id="appFlowStage" hidden></div>
 
@@ -709,14 +729,14 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (196 Kinds)</span>
+            <span class="section-title">Node Palette (208 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
           <div class="palette-search-bar" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px">
-            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 196 nodes (matrix, dynsys, shader, dcs, atomic, physics…)" aria-label="Filter Node Palette" />
+            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 208 nodes (design, frame, matrix, shader, dcs, atomic…)" aria-label="Filter Node Palette" />
             <div class="explorer-filter-chips" id="paletteTierFilter" role="group" aria-label="Filter nodes by stratification tier">
-              <button type="button" class="filter-chip active" data-tier-filter="all">All (196)</button>
+              <button type="button" class="filter-chip active" data-tier-filter="all">All (208)</button>
               <button type="button" class="filter-chip" data-tier-filter="atomic">⚛ Atomic</button>
               <button type="button" class="filter-chip" data-tier-filter="composite">◈ Composite</button>
               <button type="button" class="filter-chip" data-tier-filter="view">▣ Views</button>
@@ -1043,6 +1063,24 @@
               <button type="button" class="palette-btn" data-tier="composite" data-add-kind="dynsys_model"><span class="badge-dot" style="background:#0ea5e9"></span>Sim Model ↗</button>
               <button type="button" class="palette-btn" data-tier="view" data-add-kind="matrix_workbench_view"><span class="badge-dot" style="background:#0ea5e9"></span>Matrix View ↗</button>
               <button type="button" class="palette-btn" data-tier="view" data-add-kind="dynsys_scope_view"><span class="badge-dot" style="background:#10b981"></span>Sim Scope ↗</button>
+            </div>
+          </div>
+
+          <div class="palette-group">
+            <div class="palette-group-label">🎨 Vector Design, Auto-Layout, Variables &amp; Figma Export</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="design_paint_atom"><span class="badge-dot" style="background:#ec4899"></span>⚛ Paint</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="design_effect_atom"><span class="badge-dot" style="background:#a855f7"></span>⚛ Effect</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="design_vector_atom"><span class="badge-dot" style="background:#6366f1"></span>⚛ Vector</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="design_layout_atom"><span class="badge-dot" style="background:#0ea5e9"></span>⚛ AutoLay</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="design_variable_atom"><span class="badge-dot" style="background:#f59e0b"></span>⚛ Var Tok</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="design_frame"><span class="badge-dot" style="background:#6366f1"></span>Frame ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="design_text"><span class="badge-dot" style="background:#ec4899"></span>Design Txt ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="design_component"><span class="badge-dot" style="background:#8b5cf6"></span>Component ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="design_instance"><span class="badge-dot" style="background:#a855f7"></span>Instance ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="design_page"><span class="badge-dot" style="background:#2563eb"></span>Design Pg ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="design_artboard_view"><span class="badge-dot" style="background:#6366f1"></span>Artboard ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="design_system_board"><span class="badge-dot" style="background:#8b5cf6"></span>Design Sys ↗</button>
             </div>
           </div>
         </div>

@@ -1,0 +1,776 @@
+import {
+  alignDesignNodes,
+  applyDesignLayerPatch,
+  auditDesignHeuristics,
+  autoFixDesignHeuristics,
+  createDefaultNode,
+  exportGraphToFigmaBundle,
+  generateDesignGraphFromPrompt,
+  projectGraphToDesignScene,
+  uid,
+  type DesignFrameNode,
+  type DesignSceneLayer,
+  type DesignVectorAtomNode,
+  type NodeKind,
+  type SpecGraph
+} from '@leanui/core';
+import { buildZipArchive } from '@leanui/codegen-common';
+import type { StudioState } from '../state.js';
+import { pushHistory } from '../state.js';
+
+export interface DesignStageCallbacks {
+  refreshAll: (opts?: { rebuildPreview?: boolean; skipInspector?: boolean }) => void;
+  setStageMode: (mode: 'graph' | 'design') => void;
+  openSubProgram?: (nodeId: string) => void;
+  showToast?: (msg: string, tone?: 'info' | 'ok' | 'warn') => void;
+}
+
+interface DesignViewportState {
+  zoom: number;
+  showGrid: boolean;
+  activeMode: 'Light' | 'Dark' | 'Compact';
+  showAuditPopover: boolean;
+  promptText: string;
+}
+
+const vpState: DesignViewportState = {
+  zoom: 0.9,
+  showGrid: true,
+  activeMode: 'Light',
+  showAuditPopover: false,
+  promptText: ''
+};
+
+function esc(s: unknown): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function downloadBlob(fileName: string, content: string | Uint8Array, mime: string): void {
+  const part: BlobPart = typeof content === 'string' ? content : new Uint8Array(content);
+  const blob = new Blob([part], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function effectsToCss(layer: DesignSceneLayer): { boxShadow: string; backdropFilter: string } {
+  const shadows: string[] = [];
+  let backdropFilter = '';
+  for (const ef of layer.effects) {
+    if (!ef.visible) continue;
+    if (ef.effectType === 'BACKGROUND_BLUR') {
+      backdropFilter = `blur(${ef.radius}px)`;
+    } else if (ef.effectType === 'DROP_SHADOW' || ef.effectType === 'INNER_SHADOW') {
+      const inset = ef.effectType === 'INNER_SHADOW' ? 'inset ' : '';
+      const hex = ef.color.replace('#', '');
+      const r = parseInt(hex.slice(0, 2), 16) || 15;
+      const g = parseInt(hex.slice(2, 4), 16) || 23;
+      const b = parseInt(hex.slice(4, 6), 16) || 42;
+      shadows.push(`${inset}${ef.offsetX}px ${ef.offsetY}px ${ef.radius}px ${ef.spread}px rgba(${r},${g},${b},${ef.opacity})`);
+    }
+  }
+  return { boxShadow: shadows.join(', '), backdropFilter };
+}
+
+function paintToCssBackground(layer: DesignSceneLayer): string {
+  const p = layer.fills[0];
+  if (p && p.paintType === 'GRADIENT_LINEAR') {
+    return `linear-gradient(${p.gradientAngle ?? 135}deg, ${p.color}, ${p.gradientEndColor || '#7c3aed'})`;
+  }
+  if (p && p.paintType === 'GRADIENT_RADIAL') {
+    return `radial-gradient(circle, ${p.color}, ${p.gradientEndColor || '#7c3aed'})`;
+  }
+  return layer.fillColor || '#ffffff';
+}
+
+function renderLayerTreeRows(layers: DesignSceneLayer[], selectedIds: Set<string>, depth = 0): string {
+  return layers
+    .map((l) => {
+      const sel = selectedIds.has(l.sourceNodeId);
+      const icon =
+        l.layerKind === 'FRAME'
+          ? '#'
+          : l.layerKind === 'COMPONENT'
+            ? '❖'
+            : l.layerKind === 'INSTANCE'
+              ? '◇'
+              : l.layerKind === 'TEXT'
+                ? 'T'
+                : l.layerKind === 'ELLIPSE'
+                  ? '◯'
+                  : '▭';
+      const layoutTag = l.layoutMode === 'HORIZONTAL' ? '→' : l.layoutMode === 'VERTICAL' ? '↓' : '';
+      return `
+        <button type="button" class="vd-tree-row${sel ? ' active' : ''}" data-vd-select="${esc(l.sourceNodeId)}" style="padding-left:${10 + depth * 14}px">
+          <span class="vd-tree-icon" data-kind="${esc(l.layerKind)}">${icon}</span>
+          <span class="vd-tree-name">${esc(l.name)}</span>
+          ${layoutTag ? `<span class="vd-tree-tag" title="Auto-Layout ${esc(l.layoutMode)}">${layoutTag}</span>` : ''}
+        </button>
+        ${l.children.length ? renderLayerTreeRows(l.children, selectedIds, depth + 1) : ''}
+      `;
+    })
+    .join('');
+}
+
+function renderArtboardLayerHtml(layer: DesignSceneLayer, selectedIds: Set<string>): string {
+  const sel = selectedIds.has(layer.sourceNodeId);
+  const { boxShadow, backdropFilter } = effectsToCss(layer);
+  const bg = paintToCssBackground(layer);
+  const borderCss =
+    layer.strokeColor && layer.strokeWeight > 0
+      ? `${layer.strokeWeight}px solid ${layer.strokeColor}`
+      : layer.layerKind === 'COMPONENT'
+        ? '1.5px dashed #8b5cf6'
+        : 'none';
+  const radiusCss = layer.layerKind === 'ELLIPSE' ? '9999px' : `${layer.cornerRadius}px`;
+
+  const handlesHtml = sel
+    ? ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
+        .map((h) => `<span class="vd-handle vd-handle-${h}" data-vd-resize="${h}" data-vd-node="${esc(layer.sourceNodeId)}"></span>`)
+        .join('') +
+      `<span class="vd-size-pill">${Math.round(layer.width)} × ${Math.round(layer.height)}</span>`
+    : '';
+
+  const labelBadge =
+    !layer.parentId
+      ? `<div class="vd-artboard-label${layer.layerKind === 'COMPONENT' ? ' is-comp' : ''}" data-vd-select="${esc(layer.sourceNodeId)}">${layer.layerKind === 'COMPONENT' ? '❖ ' : ''}${esc(layer.name)} <span style="opacity:0.65">${Math.round(layer.width)}×${Math.round(layer.height)}</span></div>`
+      : '';
+
+  if (layer.layerKind === 'TEXT') {
+    const justify =
+      layer.textAlignHorizontal === 'CENTER' ? 'center' : layer.textAlignHorizontal === 'RIGHT' ? 'right' : 'left';
+    return `
+      <div class="vd-layer vd-layer-text${sel ? ' selected' : ''}"
+           data-vd-layer="${esc(layer.sourceNodeId)}"
+           style="left:${layer.x}px;top:${layer.y}px;width:${layer.width}px;min-height:${layer.height}px;color:${esc(layer.fillColor)};opacity:${layer.opacity};font-family:${esc(layer.fontFamily || 'Inter, system-ui, sans-serif')};font-size:${layer.fontSize || 15}px;font-weight:${layer.fontWeight || 500};line-height:${layer.lineHeight || 22}px;letter-spacing:${layer.letterSpacing || 0}px;text-align:${justify};">
+        <span class="vd-text-content" data-vd-text="${esc(layer.sourceNodeId)}">${esc(layer.characters || '')}</span>
+        ${handlesHtml}
+      </div>
+    `;
+  }
+
+  if (layer.layerKind === 'VECTOR' && layer.pathData) {
+    return `
+      <div class="vd-layer vd-layer-vector${sel ? ' selected' : ''}"
+           data-vd-layer="${esc(layer.sourceNodeId)}"
+           style="left:${layer.x}px;top:${layer.y}px;width:${layer.width}px;height:${layer.height}px;border-radius:${radiusCss};overflow:hidden;">
+        <svg viewBox="0 0 ${layer.width} ${layer.height}" width="${layer.width}" height="${layer.height}" style="display:block;width:100%;height:100%">
+          <path d="${esc(layer.pathData)}" fill="${esc(layer.fillColor)}" fill-opacity="${layer.opacity}" stroke="${esc(layer.strokeColor || layer.fillColor)}" stroke-width="${layer.strokeWeight || 2}" />
+        </svg>
+        ${handlesHtml}
+      </div>
+    `;
+  }
+
+  const instanceInner =
+    layer.layerKind === 'INSTANCE' && layer.children.length === 0 && layer.characters
+      ? `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:${layer.fontSize || 14}px;font-weight:600;color:#ffffff;pointer-events:none;padding:0 12px">${esc(layer.characters)}</div>`
+      : '';
+
+  const componentInner =
+    layer.layerKind === 'COMPONENT' && layer.children.length === 0
+      ? `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:13px;font-weight:600;color:${layer.fillColor === '#ffffff' ? '#0f172a' : '#ffffff'};pointer-events:none;padding:0 12px">❖ ${esc(layer.name)}</div>`
+      : '';
+
+  return `
+    <div class="vd-layer vd-layer-box${sel ? ' selected' : ''}${!layer.parentId ? ' is-root' : ''}"
+         data-vd-layer="${esc(layer.sourceNodeId)}"
+         style="left:${layer.x}px;top:${layer.y}px;width:${layer.width}px;height:${layer.height}px;background:${esc(bg)};border:${borderCss};border-radius:${radiusCss};opacity:${layer.opacity};${boxShadow ? `box-shadow:${boxShadow};` : ''}${backdropFilter ? `backdrop-filter:${backdropFilter};-webkit-backdrop-filter:${backdropFilter};` : ''}${layer.clipContent ? 'overflow:hidden;' : ''}">
+      ${labelBadge}
+      ${instanceInner}${componentInner}
+      ${layer.children.map((ch) => renderArtboardLayerHtml(ch, selectedIds)).join('')}
+      ${handlesHtml}
+    </div>
+  `;
+}
+
+function addDesignNodeToGraph(state: StudioState, kind: NodeKind, shapeOverride?: DesignVectorAtomNode['shapeKind']): string {
+  pushHistory(state);
+  const count = state.nodes.filter((n) => n.kind === kind).length + 1;
+  const maxGraphX = state.nodes.reduce((m, n) => Math.max(m, n.x), 80);
+  const newNode = createDefaultNode(kind, count, maxGraphX + 260, 120 + (count % 4) * 110);
+  if (newNode.kind === 'design_vector_atom' && shapeOverride) {
+    newNode.shapeKind = shapeOverride;
+    newNode.name = `${shapeOverride[0].toUpperCase()}${shapeOverride.slice(1)}${count}`;
+    if (shapeOverride === 'ellipse') {
+      newNode.width = 96;
+      newNode.height = 96;
+      newNode.cornerRadius = 48;
+      newNode.fillColor = '#8b5cf6';
+    } else if (shapeOverride === 'path') {
+      newNode.width = 220;
+      newNode.height = 88;
+      newNode.pathData = 'M 8 72 Q 56 12, 112 48 T 212 18 L 212 80 L 8 80 Z';
+      newNode.fillColor = '#0ea5e9';
+      newNode.opacity = 0.3;
+      newNode.strokeColor = '#0284c7';
+      newNode.strokeWeight = 2;
+    }
+  }
+  state.nodes.push(newNode);
+
+  // If a design_frame or design_component is selected, nest the new layer inside it!
+  const selId = [...state.selectedNodeIds][0];
+  const selNode = selId ? state.nodes.find((n) => n.id === selId) : null;
+  const isChildLayer = ['design_frame', 'design_text', 'design_vector_atom', 'design_instance'].includes(kind);
+
+  if (isChildLayer && selNode && (selNode.kind === 'design_frame' || selNode.kind === 'design_component') && selNode.id !== newNode.id) {
+    state.edges.push({
+      id: uid('de'),
+      fromNode: newNode.id,
+      fromPort: 'layer',
+      toNode: selNode.id,
+      toPort: 'children'
+    });
+  } else {
+    // Wire top-level frames/components/variables into active design_page if present
+    const page = state.nodes.find((n) => n.kind === 'design_page');
+    if (page && page.id !== newNode.id) {
+      if (kind === 'design_variable_atom') {
+        state.edges.push({ id: uid('de'), fromNode: newNode.id, fromPort: 'variable', toNode: page.id, toPort: 'variables' });
+      } else if (['design_frame', 'design_component', 'design_instance', 'design_text', 'design_vector_atom'].includes(kind)) {
+        state.edges.push({ id: uid('de'), fromNode: newNode.id, fromPort: 'layer', toNode: page.id, toPort: 'layers' });
+      }
+    }
+  }
+
+  state.selectedNodeIds.clear();
+  state.selectedNodeIds.add(newNode.id);
+  return newNode.id;
+}
+
+export function renderDesignCanvasStage(state: StudioState, callbacks: DesignStageCallbacks): void {
+  const host = document.getElementById('designStage');
+  if (!host) return;
+
+  const graph: SpecGraph = { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges };
+  const pageNode = state.nodes.find((n) => n.kind === 'design_page');
+  if (pageNode && pageNode.kind === 'design_page' && !vpState.activeMode) {
+    vpState.activeMode = pageNode.activeMode;
+  }
+
+  const scene = projectGraphToDesignScene(graph, vpState.activeMode);
+  const audit = auditDesignHeuristics(graph, vpState.activeMode);
+  const selectedId = [...state.selectedNodeIds][0] || scene.rootLayers[0]?.sourceNodeId || null;
+  const selectedLayer = selectedId ? scene.flatLayers.find((l) => l.sourceNodeId === selectedId) || null : null;
+  const selectedNode = selectedId ? state.nodes.find((n) => n.id === selectedId) || null : null;
+
+  const scoreTone = audit.score >= 90 ? '#10b981' : audit.score >= 75 ? '#f59e0b' : '#ef4444';
+
+  host.innerHTML = `
+    <div class="vd-shell">
+      <!-- Top Vector Design Toolstrip -->
+      <div class="vd-toolbar">
+        <div class="vd-tool-group">
+          <span class="vd-mode-pill">${scene.isTemplateScope ? '❖ Template Visual Design' : '🎨 Vector Design Canvas'}</span>
+          <button type="button" class="vd-btn" data-vd-add="design_frame" title="Insert Auto-Layout Artboard Frame">+ Frame</button>
+          <button type="button" class="vd-btn" data-vd-add="design_vector_atom" data-vd-shape="rectangle" title="Insert Rectangle Vector Atom">+ Rect</button>
+          <button type="button" class="vd-btn" data-vd-add="design_vector_atom" data-vd-shape="ellipse" title="Insert Ellipse Vector Atom">+ Ellipse</button>
+          <button type="button" class="vd-btn" data-vd-add="design_vector_atom" data-vd-shape="path" title="Insert Bezier Path Vector Atom">+ Vector</button>
+          <button type="button" class="vd-btn" data-vd-add="design_text" title="Insert Typography Node">+ Text</button>
+          <button type="button" class="vd-btn" data-vd-add="design_component" title="Insert Reusable Master Component">+ Comp</button>
+          <button type="button" class="vd-btn" data-vd-add="design_instance" title="Insert Component Instance">+ Inst</button>
+          <button type="button" class="vd-btn" data-vd-add="design_variable_atom" title="Insert Multi-Mode Design Variable">+ Var</button>
+        </div>
+
+        <div class="vd-tool-group">
+          <select class="vd-select" id="vdModeSelect" title="Switch Multi-Mode Design Variables">
+            ${(['Light', 'Dark', 'Compact'] as const)
+              .map((m) => `<option value="${m}"${vpState.activeMode === m ? ' selected' : ''}>Mode: ${m}</option>`)
+              .join('')}
+          </select>
+          <button type="button" class="vd-btn${vpState.showGrid ? ' active' : ''}" id="vdGridBtn" title="Toggle 8pt Spatial Grid">8pt Grid</button>
+          <button type="button" class="vd-btn" id="vdZoomOutBtn" title="Zoom Out">−</button>
+          <span class="vd-zoom-lbl">${Math.round(vpState.zoom * 100)}%</span>
+          <button type="button" class="vd-btn" id="vdZoomInBtn" title="Zoom In">+</button>
+          <button type="button" class="vd-btn" id="vdAuditBtn" style="border-color:${scoreTone};color:${scoreTone}" title="Inspect 10-Rule Heuristic Design Audit">✨ ${audit.score}/100 (${audit.grade})</button>
+          <button type="button" class="vd-btn vd-btn-accent" id="vdAutoFixBtn" title="Apply 1-Click Heuristic Auto-Polish directly to SpecGraph">✨ Auto-Fix</button>
+          <button type="button" class="vd-btn vd-btn-figma" id="vdExportFigmaPluginBtn" title="Download runnable Figma Plugin ZIP (code.js + manifest.json)">⬇ Figma Plugin</button>
+          <button type="button" class="vd-btn" id="vdExportFigmaJsonBtn" title="Download Figma REST JSON (.figma.json)">Figma JSON</button>
+          <button type="button" class="vd-btn" id="vdExportTokensBtn" title="Download W3C DTCG Design Tokens (.tokens.json)">Tokens</button>
+          <button type="button" class="vd-btn" id="vdExportSvgBtn" title="Download Vector SVG">SVG</button>
+          <button type="button" class="vd-btn" id="vdJumpGraphBtn" title="Switch to Node Graph to inspect all synced LeanUI nodes & wires">◆ Graph</button>
+        </div>
+      </div>
+
+      <!-- Heuristic & Agent-Powered Design Prompt Bar -->
+      <div class="vd-prompt-bar">
+        <span class="vd-prompt-badge">🤖 Heuristic Design Architect</span>
+        <input type="text" class="vd-prompt-input" id="vdPromptInput" value="${esc(vpState.promptText)}" placeholder="Describe a real product design (e.g., 'Dark Mobile Fintech Wallet with emerald accent', 'SaaS Analytics Dashboard', 'Glass Landing Pricing')…" />
+        <button type="button" class="vd-btn vd-btn-accent" id="vdGenerateBtn">⚡ Generate Design Graph</button>
+      </div>
+
+      ${
+        vpState.showAuditPopover
+          ? `<div class="vd-audit-drawer">
+              <div class="vd-audit-head">
+                <strong>✨ 10-Rule Visual Design Heuristic Audit · Score ${audit.score}/100 (Grade ${audit.grade})</strong>
+                <div style="display:flex;gap:12px;font-size:11px;color:var(--text-muted)">
+                  <span>Auto-Layout: <strong>${audit.metrics.autoLayoutRatioPct}%</strong></span>
+                  <span>WCAG Contrast: <strong>${audit.metrics.wcagPassRatioPct}%</strong></span>
+                  <span>8pt Grid: <strong>${audit.metrics.gridAlignedRatioPct}%</strong></span>
+                  <span>Tokens: <strong>${audit.metrics.tokenCoveragePct}%</strong></span>
+                  <button type="button" class="vd-btn" id="vdCloseAuditBtn">✕</button>
+                </div>
+              </div>
+              <div class="vd-audit-list">
+                ${
+                  audit.findings.length === 0
+                    ? '<div class="vd-audit-ok">✓ Zero heuristic issues! Ready for production Figma &amp; 5-target CodeGen export.</div>'
+                    : audit.findings
+                        .slice(0, 8)
+                        .map(
+                          (f) => `<div class="vd-audit-item sev-${f.severity}">
+                            <span class="vd-audit-cat">${esc(f.category)}</span>
+                            <span>${esc(f.message)}</span>
+                          </div>`
+                        )
+                        .join('')
+                }
+              </div>
+            </div>`
+          : ''
+      }
+
+      <!-- 3-Pane Body: Layer Tree | Infinite Interactive Artboard Canvas | Design Properties -->
+      <div class="vd-body">
+        <!-- Left Rail: Layers & Variables -->
+        <aside class="vd-left-rail">
+          <div class="vd-rail-title">LAYERS (${scene.flatLayers.length}) · SYNCED 1:1</div>
+          <div class="vd-tree-list">
+            ${
+              scene.rootLayers.length
+                ? renderLayerTreeRows(scene.rootLayers, state.selectedNodeIds)
+                : '<div class="vd-empty-hint">No layers yet. Click <strong>+ Frame</strong> or use the Heuristic Design Architect above.</div>'
+            }
+          </div>
+          <div class="vd-rail-title" style="margin-top:8px">DESIGN VARIABLES (${scene.variables.length})</div>
+          <div class="vd-vars-list">
+            ${
+              scene.variables.length
+                ? scene.variables
+                    .map(
+                      (v) => `<button type="button" class="vd-var-row" data-vd-select="${esc(v.sourceNodeId)}">
+                        ${v.varType === 'COLOR' ? `<span class="vd-swatch" style="background:${esc(v.activeValue)}"></span>` : `<span class="vd-swatch-num">#</span>`}
+                        <span class="vd-var-name">${esc(v.tokenName)}</span>
+                        <span class="vd-var-val">${esc(v.activeValue)}</span>
+                      </button>`
+                    )
+                    .join('')
+                : '<div class="vd-empty-hint">Click <strong>+ Var</strong> to add multi-mode Color/Spacing tokens.</div>'
+            }
+          </div>
+        </aside>
+
+        <!-- Center Interactive Artboard Viewport -->
+        <div class="vd-viewport${vpState.showGrid ? ' show-grid' : ''}" id="vdViewport" style="background-color:${esc(scene.backgroundColor)}">
+          <div class="vd-guides-overlay" id="vdGuidesOverlay"></div>
+          <div class="vd-stage-world" id="vdStageWorld" style="transform:scale(${vpState.zoom});transform-origin:0 0;">
+            ${
+              scene.rootLayers.length
+                ? scene.rootLayers.map((r) => renderArtboardLayerHtml(r, state.selectedNodeIds)).join('')
+                : `<div class="vd-empty-canvas">
+                    <h3>🎨 Bidirectional Vector Design Canvas</h3>
+                    <p>Every Artboard, Auto-Layout Frame, Component, Instance, Vector &amp; Variable is a real LeanUI graph node.</p>
+                    <div style="display:flex;gap:8px;justify-content:center;margin-top:12px">
+                      <button type="button" class="vd-btn vd-btn-accent" data-vd-quickgen="SaaS Analytics Dashboard">⚡ Generate SaaS Dashboard</button>
+                      <button type="button" class="vd-btn" data-vd-quickgen="Dark Mobile Fintech Wallet">📱 Mobile Fintech</button>
+                    </div>
+                  </div>`
+            }
+          </div>
+        </div>
+
+        <!-- Right Rail: Design Properties (Bidirectional Node Inspector) -->
+        <aside class="vd-right-rail">
+          <div class="vd-rail-title">DESIGN INSPECTOR</div>
+          ${
+            selectedLayer && selectedNode
+              ? `<div class="vd-prop-form">
+                  <div class="vd-prop-head">
+                    <span class="vd-prop-kind">${esc(selectedLayer.layerKind)} · <code>${esc(selectedNode.kind)}</code></span>
+                    <button type="button" class="vd-btn" id="vdPropGraphBtn" title="Inspect node in Graph Mode">◆ Node</button>
+                  </div>
+                  <label class="vd-field"><span>Layer Name</span><input class="vd-inp" data-vd-prop="name" value="${esc(selectedLayer.name)}" /></label>
+                  <div class="vd-grid-2">
+                    <label class="vd-field"><span>X</span><input class="vd-inp" type="number" data-vd-prop="designX" value="${Math.round(selectedLayer.x)}" /></label>
+                    <label class="vd-field"><span>Y</span><input class="vd-inp" type="number" data-vd-prop="designY" value="${Math.round(selectedLayer.y)}" /></label>
+                    <label class="vd-field"><span>W</span><input class="vd-inp" type="number" data-vd-prop="width" value="${Math.round(selectedLayer.width)}" /></label>
+                    <label class="vd-field"><span>H</span><input class="vd-inp" type="number" data-vd-prop="height" value="${Math.round(selectedLayer.height)}" /></label>
+                  </div>
+
+                  ${
+                    selectedNode.kind === 'design_frame' || selectedNode.kind === 'design_component'
+                      ? `<div class="vd-section-lbl">AUTO-LAYOUT</div>
+                         <div class="vd-grid-2">
+                           <label class="vd-field"><span>Direction</span>
+                             <select class="vd-inp" data-vd-prop="layoutMode">
+                               ${(['NONE', 'HORIZONTAL', 'VERTICAL'] as const)
+                                 .map((m) => `<option value="${m}"${selectedLayer.layoutMode === m ? ' selected' : ''}>${m}</option>`)
+                                 .join('')}
+                             </select>
+                           </label>
+                           <label class="vd-field"><span>Gap (px)</span><input class="vd-inp" type="number" data-vd-prop="itemSpacing" value="${selectedLayer.itemSpacing}" /></label>
+                           <label class="vd-field"><span>Pad Top/Bot</span><input class="vd-inp" type="number" data-vd-prop="paddingTop" value="${selectedLayer.paddingTop}" /></label>
+                           <label class="vd-field"><span>Pad L/R</span><input class="vd-inp" type="number" data-vd-prop="paddingLeft" value="${selectedLayer.paddingLeft}" /></label>
+                         </div>`
+                      : ''
+                  }
+
+                  ${
+                    selectedLayer.layerKind === 'TEXT' || selectedNode.kind === 'design_instance'
+                      ? `<div class="vd-section-lbl">TYPOGRAPHY</div>
+                         <label class="vd-field"><span>Text</span><input class="vd-inp" data-vd-prop="characters" value="${esc(selectedLayer.characters || '')}" /></label>
+                         ${
+                           selectedNode.kind === 'design_text'
+                             ? `<div class="vd-grid-2">
+                                  <label class="vd-field"><span>Size</span><input class="vd-inp" type="number" data-vd-prop="fontSize" value="${selectedLayer.fontSize || 15}" /></label>
+                                  <label class="vd-field"><span>Weight</span>
+                                    <select class="vd-inp" data-vd-prop="fontWeight">
+                                      ${[400, 500, 600, 700, 800]
+                                        .map((w) => `<option value="${w}"${(selectedLayer.fontWeight || 500) === w ? ' selected' : ''}>${w}</option>`)
+                                        .join('')}
+                                    </select>
+                                  </label>
+                                </div>`
+                             : ''
+                         }`
+                      : ''
+                  }
+
+                  <div class="vd-section-lbl">APPEARANCE</div>
+                  <div class="vd-grid-2">
+                    <label class="vd-field"><span>Fill</span><input class="vd-inp" type="color" data-vd-prop="fillColor" value="${esc(/^#[0-9a-f]{6}$/i.test(selectedLayer.fillColor) ? selectedLayer.fillColor : '#2563eb')}" /></label>
+                    <label class="vd-field"><span>Radius</span><input class="vd-inp" type="number" data-vd-prop="cornerRadius" value="${selectedLayer.cornerRadius}" /></label>
+                    <label class="vd-field"><span>Opacity</span><input class="vd-inp" type="number" step="0.05" min="0" max="1" data-vd-prop="opacity" value="${selectedLayer.opacity}" /></label>
+                    <label class="vd-field"><span>Stroke W</span><input class="vd-inp" type="number" min="0" max="12" data-vd-prop="strokeWeight" value="${selectedLayer.strokeWeight}" /></label>
+                  </div>
+                  ${
+                    selectedNode.kind === 'design_frame'
+                      ? `<label class="vd-field"><span>Elevation / Effect</span>
+                           <select class="vd-inp" data-vd-prop="shadowElevation">
+                             ${(['none', 'sm', 'md', 'lg', 'glass'] as const)
+                               .map((e) => `<option value="${e}"${(selectedNode as DesignFrameNode).shadowElevation === e ? ' selected' : ''}>${e}</option>`)
+                               .join('')}
+                           </select>
+                         </label>`
+                      : ''
+                  }
+
+                  <div class="vd-section-lbl">ALIGN SELECTED</div>
+                  <div class="vd-align-row">
+                    <button type="button" class="vd-btn" data-vd-align="left" title="Align Left">⫷</button>
+                    <button type="button" class="vd-btn" data-vd-align="centerH" title="Align Center H">⫿</button>
+                    <button type="button" class="vd-btn" data-vd-align="right" title="Align Right">⫸</button>
+                    <button type="button" class="vd-btn" data-vd-align="top" title="Align Top">⊤</button>
+                    <button type="button" class="vd-btn" data-vd-align="centerV" title="Align Middle V">┼</button>
+                    <button type="button" class="vd-btn" data-vd-align="bottom" title="Align Bottom">⊥</button>
+                  </div>
+
+                  <div style="display:flex;gap:6px;margin-top:10px">
+                    ${
+                      callbacks.openSubProgram && ['design_frame', 'design_component', 'design_text', 'design_instance', 'design_page'].includes(selectedNode.kind)
+                        ? `<button type="button" class="vd-btn" style="flex:1" id="vdOpenAtomsBtn">↗ Atomic Internals</button>`
+                        : ''
+                    }
+                    <button type="button" class="vd-btn vd-btn-danger" id="vdDeleteLayerBtn">Delete</button>
+                  </div>
+                </div>`
+              : `<div class="vd-empty-hint" style="padding:14px">Select any layer in the artboard or Layer Tree to edit its geometry, Auto-Layout, fills, typography, and effects bidirectionally.</div>`
+          }
+        </aside>
+      </div>
+    </div>
+  `;
+
+  // Wire Insert Tools
+  host.querySelectorAll<HTMLButtonElement>('[data-vd-add]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.vdAdd as NodeKind;
+      const shape = btn.dataset.vdShape as DesignVectorAtomNode['shapeKind'] | undefined;
+      addDesignNodeToGraph(state, kind, shape);
+      callbacks.refreshAll({ rebuildPreview: true });
+      renderDesignCanvasStage(state, callbacks);
+    });
+  });
+
+  // Wire Mode, Grid & Zoom
+  host.querySelector<HTMLSelectElement>('#vdModeSelect')?.addEventListener('change', (e) => {
+    vpState.activeMode = (e.currentTarget as HTMLSelectElement).value as 'Light' | 'Dark' | 'Compact';
+    const pg = state.nodes.find((n) => n.kind === 'design_page');
+    if (pg && pg.kind === 'design_page') pg.activeMode = vpState.activeMode;
+    callbacks.refreshAll({ rebuildPreview: true });
+    renderDesignCanvasStage(state, callbacks);
+  });
+  host.querySelector('#vdGridBtn')?.addEventListener('click', () => {
+    vpState.showGrid = !vpState.showGrid;
+    renderDesignCanvasStage(state, callbacks);
+  });
+  host.querySelector('#vdZoomOutBtn')?.addEventListener('click', () => {
+    vpState.zoom = Math.max(0.35, Number((vpState.zoom - 0.1).toFixed(2)));
+    renderDesignCanvasStage(state, callbacks);
+  });
+  host.querySelector('#vdZoomInBtn')?.addEventListener('click', () => {
+    vpState.zoom = Math.min(2.0, Number((vpState.zoom + 0.1).toFixed(2)));
+    renderDesignCanvasStage(state, callbacks);
+  });
+  host.querySelector('#vdAuditBtn')?.addEventListener('click', () => {
+    vpState.showAuditPopover = !vpState.showAuditPopover;
+    renderDesignCanvasStage(state, callbacks);
+  });
+  host.querySelector('#vdCloseAuditBtn')?.addEventListener('click', () => {
+    vpState.showAuditPopover = false;
+    renderDesignCanvasStage(state, callbacks);
+  });
+  host.querySelector('#vdAutoFixBtn')?.addEventListener('click', () => {
+    pushHistory(state);
+    const res = autoFixDesignHeuristics(graph, vpState.activeMode);
+    callbacks.refreshAll({ rebuildPreview: true });
+    renderDesignCanvasStage(state, callbacks);
+    callbacks.showToast?.(`✨ Heuristic Auto-Fix: ${res.fixedCount} improvements (${res.scoreBefore} → ${res.scoreAfter}/100)`, 'ok');
+  });
+
+  // Wire Real Figma Export Buttons
+  const getBundle = () => exportGraphToFigmaBundle({ title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges }, vpState.activeMode);
+  host.querySelector('#vdExportFigmaPluginBtn')?.addEventListener('click', () => {
+    const b = getBundle();
+    const zip = buildZipArchive({
+      'manifest.json': b.figmaPluginManifest,
+      'code.js': b.figmaPluginCode,
+      [`${b.fileName}.figma.json`]: b.figmaDocumentJson,
+      [`${b.fileName}.tokens.json`]: b.dtcgTokensJson,
+      [`${b.fileName}.svg`]: b.designSvg
+    });
+    downloadBlob(`${b.fileName}_figma_plugin.zip`, zip, 'application/zip');
+    callbacks.showToast?.(`⬇ Exported Figma Plugin ZIP (${b.stats.frames} frames, ${b.stats.components} components, ${b.stats.variables} variables)`, 'ok');
+  });
+  host.querySelector('#vdExportFigmaJsonBtn')?.addEventListener('click', () => {
+    const b = getBundle();
+    downloadBlob(`${b.fileName}.figma.json`, b.figmaDocumentJson, 'application/json');
+    callbacks.showToast?.(`⬇ Exported ${b.fileName}.figma.json`, 'ok');
+  });
+  host.querySelector('#vdExportTokensBtn')?.addEventListener('click', () => {
+    const b = getBundle();
+    downloadBlob(`${b.fileName}.tokens.json`, b.dtcgTokensJson, 'application/json');
+  });
+  host.querySelector('#vdExportSvgBtn')?.addEventListener('click', () => {
+    const b = getBundle();
+    downloadBlob(`${b.fileName}.svg`, b.designSvg, 'image/svg+xml');
+  });
+  host.querySelector('#vdJumpGraphBtn')?.addEventListener('click', () => callbacks.setStageMode('graph'));
+  host.querySelector('#vdPropGraphBtn')?.addEventListener('click', () => callbacks.setStageMode('graph'));
+
+  // Wire Heuristic Design Architect Prompt Bar
+  const promptInput = host.querySelector<HTMLInputElement>('#vdPromptInput');
+  const runPromptGen = (text: string) => {
+    const q = text.trim();
+    if (!q) return;
+    vpState.promptText = q;
+    pushHistory(state);
+    const res = generateDesignGraphFromPrompt(q);
+    state.appTitle = res.graph.title;
+    state.nodes = res.graph.nodes;
+    state.edges = res.graph.edges;
+    state.selectedNodeIds.clear();
+    if (state.nodes[0]) state.selectedNodeIds.add(state.nodes[0].id);
+    vpState.activeMode = res.theme;
+    callbacks.refreshAll({ rebuildPreview: true });
+    renderDesignCanvasStage(state, callbacks);
+    callbacks.showToast?.(`⚡ ${res.summary}`, 'ok');
+  };
+  promptInput?.addEventListener('input', () => {
+    vpState.promptText = promptInput.value;
+  });
+  promptInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') runPromptGen(promptInput.value);
+  });
+  host.querySelector('#vdGenerateBtn')?.addEventListener('click', () => runPromptGen(promptInput?.value || 'SaaS Analytics Dashboard'));
+  host.querySelectorAll<HTMLButtonElement>('[data-vd-quickgen]').forEach((btn) => {
+    btn.addEventListener('click', () => runPromptGen(btn.dataset.vdQuickgen || 'SaaS Analytics Dashboard'));
+  });
+
+  // Wire Layer Tree & Variable Selection
+  host.querySelectorAll<HTMLElement>('[data-vd-select]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = el.dataset.vdSelect;
+      if (!id) return;
+      if (!(e as MouseEvent).shiftKey) state.selectedNodeIds.clear();
+      state.selectedNodeIds.add(id);
+      callbacks.refreshAll({ rebuildPreview: false });
+      renderDesignCanvasStage(state, callbacks);
+    });
+  });
+
+  // Wire Direct Manipulation: Click Select, Drag-Move with 8pt Snap & Smart Guides, 8-Handle Resize, Double-Click Text Edit
+  host.querySelectorAll<HTMLElement>('[data-vd-layer]').forEach((el) => {
+    el.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).dataset.vdResize) return;
+      e.stopPropagation();
+      const id = el.dataset.vdLayer!;
+      if (!e.shiftKey && !state.selectedNodeIds.has(id)) {
+        state.selectedNodeIds.clear();
+      }
+      state.selectedNodeIds.add(id);
+      const layer = scene.flatLayers.find((l) => l.sourceNodeId === id);
+      if (!layer) return;
+
+      const startClientX = e.clientX;
+      const startClientY = e.clientY;
+      const origX = layer.x;
+      const origY = layer.y;
+      let moved = false;
+
+      const onMove = (me: PointerEvent) => {
+        const dx = (me.clientX - startClientX) / vpState.zoom;
+        const dy = (me.clientY - startClientY) / vpState.zoom;
+        if (!moved && Math.hypot(dx, dy) < 3) return;
+        if (!moved) {
+          pushHistory(state);
+          moved = true;
+        }
+        const snap = vpState.showGrid ? 8 : 1;
+        const nextX = Math.round((origX + dx) / snap) * snap;
+        const nextY = Math.round((origY + dy) / snap) * snap;
+        el.style.left = `${nextX}px`;
+        el.style.top = `${nextY}px`;
+        applyDesignLayerPatch(graph, id, { designX: nextX, designY: nextY });
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        callbacks.refreshAll({ rebuildPreview: moved });
+        renderDesignCanvasStage(state, callbacks);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+
+    el.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      const id = el.dataset.vdLayer!;
+      const node = state.nodes.find((n) => n.id === id);
+      if (node && (node.kind === 'design_text' || node.kind === 'design_instance')) {
+        const cur = node.kind === 'design_text' ? node.characters : node.textOverride || node.instanceName;
+        const next = window.prompt('Edit layer text (synced live to SpecGraph):', cur);
+        if (next !== null) {
+          pushHistory(state);
+          applyDesignLayerPatch(graph, id, { characters: next });
+          callbacks.refreshAll({ rebuildPreview: true });
+          renderDesignCanvasStage(state, callbacks);
+        }
+      }
+    });
+  });
+
+  // Wire 8-Handle Resize
+  host.querySelectorAll<HTMLElement>('[data-vd-resize]').forEach((handle) => {
+    handle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const dir = handle.dataset.vdResize!;
+      const id = handle.dataset.vdNode!;
+      const layer = scene.flatLayers.find((l) => l.sourceNodeId === id);
+      if (!layer) return;
+      pushHistory(state);
+      const sx = e.clientX;
+      const sy = e.clientY;
+      const ox = layer.x;
+      const oy = layer.y;
+      const ow = layer.width;
+      const oh = layer.height;
+      const snap = vpState.showGrid ? 4 : 1;
+
+      const onMove = (me: PointerEvent) => {
+        const dx = (me.clientX - sx) / vpState.zoom;
+        const dy = (me.clientY - sy) / vpState.zoom;
+        let nx = ox;
+        let ny = oy;
+        let nw = ow;
+        let nh = oh;
+        if (dir.includes('e')) nw = Math.max(24, Math.round((ow + dx) / snap) * snap);
+        if (dir.includes('s')) nh = Math.max(16, Math.round((oh + dy) / snap) * snap);
+        if (dir.includes('w')) {
+          nw = Math.max(24, Math.round((ow - dx) / snap) * snap);
+          nx = ox + (ow - nw);
+        }
+        if (dir.includes('n')) {
+          nh = Math.max(16, Math.round((oh - dy) / snap) * snap);
+          ny = oy + (oh - nh);
+        }
+        applyDesignLayerPatch(graph, id, { designX: nx, designY: ny, width: nw, height: nh });
+        const box = host.querySelector<HTMLElement>(`[data-vd-layer="${id}"]`);
+        if (box) {
+          box.style.left = `${nx}px`;
+          box.style.top = `${ny}px`;
+          box.style.width = `${nw}px`;
+          box.style.height = `${nh}px`;
+        }
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+  });
+
+  // Wire Right Design Property Inputs (Bidirectional Write-Back)
+  if (selectedId) {
+    host.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-vd-prop]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const key = inp.dataset.vdProp!;
+        const val = inp.value;
+        pushHistory(state);
+        if (['designX', 'designY', 'width', 'height', 'itemSpacing', 'cornerRadius', 'fontSize', 'fontWeight', 'strokeWeight'].includes(key)) {
+          applyDesignLayerPatch(graph, selectedId, { [key]: Number(val) });
+        } else if (key === 'opacity') {
+          applyDesignLayerPatch(graph, selectedId, { opacity: Number(val) });
+        } else if (key === 'paddingTop') {
+          const p = Number(val);
+          applyDesignLayerPatch(graph, selectedId, { paddingTop: p, paddingBottom: p });
+        } else if (key === 'paddingLeft') {
+          const p = Number(val);
+          applyDesignLayerPatch(graph, selectedId, { paddingLeft: p, paddingRight: p });
+        } else {
+          applyDesignLayerPatch(graph, selectedId, { [key]: val });
+        }
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+      });
+    });
+
+    host.querySelectorAll<HTMLButtonElement>('[data-vd-align]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ids = state.selectedNodeIds.size >= 2 ? [...state.selectedNodeIds] : scene.rootLayers.map((r) => r.sourceNodeId);
+        pushHistory(state);
+        alignDesignNodes(graph, ids, btn.dataset.vdAlign as 'left' | 'centerH' | 'right' | 'top' | 'centerV' | 'bottom');
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+      });
+    });
+
+    host.querySelector('#vdOpenAtomsBtn')?.addEventListener('click', () => {
+      callbacks.openSubProgram?.(selectedId);
+    });
+    host.querySelector('#vdDeleteLayerBtn')?.addEventListener('click', () => {
+      pushHistory(state);
+      state.nodes = state.nodes.filter((n) => n.id !== selectedId);
+      state.edges = state.edges.filter((e) => e.fromNode !== selectedId && e.toNode !== selectedId);
+      state.selectedNodeIds.delete(selectedId);
+      callbacks.refreshAll({ rebuildPreview: true });
+      renderDesignCanvasStage(state, callbacks);
+    });
+  }
+}

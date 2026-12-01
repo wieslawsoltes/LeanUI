@@ -23,7 +23,8 @@ export type SampleCategory =
   | 'Audio & Video DSP'
   | 'Physics & Atomic'
   | 'DCS / SCADA / HMI'
-  | 'Matrix & Dynamic Systems';
+  | 'Matrix & Dynamic Systems'
+  | 'Vector Design & Systems';
 
 interface SampleMetaInfo {
   category: SampleCategory;
@@ -355,6 +356,20 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     color: '#10b981',
     summary: 'Dynamic Systems closed-loop flight control model with Step/Gust signals, masked PID Subsystem, 2nd-order Transfer Function, ODE45 solver, 64-run WebGPU RK4 Monte-Carlo envelope & Scope.',
     tags: ['dynsys', 'ode45', 'rk4', 'pid', 'bode', 'scope', 'webgpu']
+  },
+  vector_design_saas_studio: {
+    category: 'Vector Design & Systems',
+    icon: '🎨',
+    color: '#6366f1',
+    summary: 'Bidirectionally synced WYSIWYG Vector Design SaaS product artboard with Auto-Layout, Light/Dark Variables, Component Instances, 10-Rule Heuristic Audit & 1-Click Figma Plugin / JSON Export.',
+    tags: ['design', 'vector', 'autolayout', 'tokens', 'figma', 'wysiwyg', 'heuristics']
+  },
+  design_component_kit_studio: {
+    category: 'Vector Design & Systems',
+    icon: '🧩',
+    color: '#8b5cf6',
+    summary: 'Atomic Design System & Component Variant Kit featuring Button/Input Masters, O(1) CoW Instances, Multi-Mode Variables, Spec Board & Runnable Figma Plugin Export.',
+    tags: ['design', 'components', 'variants', 'variables', 'figma', 'tokens']
   }
 };
 

@@ -3871,6 +3871,94 @@ export function verifyGraph(
     }
   });
 
+  // 6l. Vector Design, Auto-Layout, Design Variables & Figma Export Verification (DES001–DES004)
+  const designCompRefs = new Set<string>();
+  graph.nodes.forEach((n) => {
+    if (n.kind === 'design_component') {
+      designCompRefs.add(n.id);
+      designCompRefs.add(n.componentName);
+    }
+  });
+  graph.nodes.forEach((n) => {
+    if (n.kind === 'design_frame' || n.kind === 'design_vector_atom' || n.kind === 'design_component') {
+      if (n.width <= 0 || n.height <= 0 || n.cornerRadius < 0) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DES001',
+          nodeId: n.id,
+          message: `Design layer '${n.name}' requires width > 0, height > 0, and cornerRadius >= 0`
+        });
+        invalidNodeIds.add(n.id);
+      }
+      if (n.kind === 'design_frame' && (n.itemSpacing < 0 || n.paddingTop < 0 || n.paddingLeft < 0)) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DES001',
+          nodeId: n.id,
+          message: `DesignFrame '${n.frameName || n.name}' requires non-negative itemSpacing and padding`
+        });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'design_text') {
+      if (!n.characters.trim() || n.fontSize < 8 || n.fontSize > 256) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DES002',
+          nodeId: n.id,
+          message: `DesignText '${n.name}' requires non-empty text and fontSize in 8..256 (got ${n.fontSize})`
+        });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'design_variable_atom') {
+      if (!n.tokenName.trim()) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DES003',
+          nodeId: n.id,
+          message: `DesignVariable '${n.name}' must define a non-empty tokenName`
+        });
+        invalidNodeIds.add(n.id);
+      } else if (n.varType === 'COLOR' && !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(n.lightValue.trim())) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DES003',
+          nodeId: n.id,
+          message: `DesignVariable '${n.tokenName}' COLOR lightValue '${n.lightValue}' must be valid #hex`
+        });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'design_paint_atom') {
+      if (n.opacity < 0 || n.opacity > 1) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DES004',
+          nodeId: n.id,
+          message: `DesignPaint '${n.name}' opacity (${n.opacity}) must be in 0..1`
+        });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'design_instance') {
+      if (n.componentRef && designCompRefs.size > 0 && !designCompRefs.has(n.componentRef)) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'DES004',
+          nodeId: n.id,
+          message: `DesignInstance '${n.instanceName || n.name}' references missing component '${n.componentRef}'`
+        });
+      }
+    } else if (n.kind === 'design_artboard_view' || n.kind === 'design_system_board') {
+      if (n.widthPx < 120 || n.widthPx > 4096 || n.heightPx < 120 || n.heightPx > 4096) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'DES001',
+          nodeId: n.id,
+          message: `Design view '${n.title || n.name}' dimensions (${n.widthPx}×${n.heightPx}) must be in 120..4096 px`
+        });
+        invalidNodeIds.add(n.id);
+      }
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {

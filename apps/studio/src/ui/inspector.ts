@@ -296,7 +296,19 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   ode_solver: '#f59e0b',
   dynsys_model: '#0ea5e9',
   matrix_workbench_view: '#0ea5e9',
-  dynsys_scope_view: '#10b981'
+  dynsys_scope_view: '#10b981',
+  design_paint_atom: '#ec4899',
+  design_effect_atom: '#a855f7',
+  design_vector_atom: '#6366f1',
+  design_layout_atom: '#0ea5e9',
+  design_variable_atom: '#f59e0b',
+  design_frame: '#6366f1',
+  design_text: '#ec4899',
+  design_component: '#8b5cf6',
+  design_instance: '#a855f7',
+  design_page: '#2563eb',
+  design_artboard_view: '#6366f1',
+  design_system_board: '#8b5cf6'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];

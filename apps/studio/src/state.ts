@@ -116,6 +116,13 @@ export interface SubProgramNavFrame {
     | 'dynsys_model'
     | 'matrix_workbench_view'
     | 'dynsys_scope_view'
+    | 'design_frame'
+    | 'design_text'
+    | 'design_component'
+    | 'design_instance'
+    | 'design_page'
+    | 'design_artboard_view'
+    | 'design_system_board'
     | 'atomic_block';
   /** Original complex node kind when editing an on-the-fly Copy-on-Write atomic block sub-graph. */
   atomicTargetKind?: NodeKind;
@@ -228,7 +235,7 @@ export interface RuntimeTraceEntry {
   forked?: boolean;
 }
 
-export type CenterStageMode = 'graph' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages';
+export type CenterStageMode = 'graph' | 'design' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages';
 export type MultiViewDisplayMode = 'split' | 'ui' | 'vm';
 export type PrototypeViewportMode = 'desktop' | 'tablet' | 'mobile';
 
@@ -700,7 +707,14 @@ export function syncActiveSubProgramBack(state: StudioState): void {
       frame.scopeKind === 'ode_solver' ||
       frame.scopeKind === 'dynsys_model' ||
       frame.scopeKind === 'matrix_workbench_view' ||
-      frame.scopeKind === 'dynsys_scope_view'
+      frame.scopeKind === 'dynsys_scope_view' ||
+      frame.scopeKind === 'design_frame' ||
+      frame.scopeKind === 'design_text' ||
+      frame.scopeKind === 'design_component' ||
+      frame.scopeKind === 'design_instance' ||
+      frame.scopeKind === 'design_page' ||
+      frame.scopeKind === 'design_artboard_view' ||
+      frame.scopeKind === 'design_system_board'
     ) {
       const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === frame.scopeKind);
       if (target && 'subGraph' in target) {

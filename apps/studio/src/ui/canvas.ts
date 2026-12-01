@@ -525,6 +525,30 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `🧮 ${node.title} (${node.defaultPlotKind}) ↗`;
     case 'dynsys_scope_view':
       return `📈 ${node.title} (${node.defaultTab}) ↗`;
+    case 'design_paint_atom':
+      return `⚛ ${node.paintRole} ${node.paintType} ${node.color}`;
+    case 'design_effect_atom':
+      return `⚛ ${node.effectType} r=${node.radius}px`;
+    case 'design_vector_atom':
+      return `⚛ ${node.shapeKind} (${node.width}×${node.height})`;
+    case 'design_layout_atom':
+      return `⚛ ${node.layoutMode} gap=${node.itemSpacing}px`;
+    case 'design_variable_atom':
+      return `⚛ ${node.tokenName} (${node.varType})`;
+    case 'design_frame':
+      return `🎨 ${node.frameName} (${node.width}×${node.height}) ↗`;
+    case 'design_text':
+      return `T "${node.characters.slice(0, 22)}" (${node.fontSize}px) ↗`;
+    case 'design_component':
+      return `❖ ${node.componentName} (${node.variantProps}) ↗`;
+    case 'design_instance':
+      return `◇ ${node.instanceName} → ${node.componentRef} ↗`;
+    case 'design_page':
+      return `📄 ${node.pageName} (${node.activeMode}) ↗`;
+    case 'design_artboard_view':
+      return `🎨 ${node.title} (${node.activeMode}) ↗`;
+    case 'design_system_board':
+      return `🧩 ${node.title} (Figma Ready) ↗`;
   }
 }
 
@@ -918,6 +942,30 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'Matrix Engine';
     case 'dynsys_scope_view':
       return 'SimScope';
+    case 'design_paint_atom':
+      return 'Paint';
+    case 'design_effect_atom':
+      return 'Effect';
+    case 'design_vector_atom':
+      return node.shapeKind;
+    case 'design_layout_atom':
+      return 'AutoLay';
+    case 'design_variable_atom':
+      return node.varType;
+    case 'design_frame':
+      return 'Frame';
+    case 'design_text':
+      return 'Text';
+    case 'design_component':
+      return 'Comp';
+    case 'design_instance':
+      return 'Inst';
+    case 'design_page':
+      return 'Page';
+    case 'design_artboard_view':
+      return 'Artboard';
+    case 'design_system_board':
+      return 'DesignSys';
   }
 }
 

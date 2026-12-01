@@ -44,6 +44,7 @@ import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer
 import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
 import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-hmi-renderer.js';
 import { mountMatrixEngineWorkbench, mountDynSysScopeWorkbench } from './matrix-dynsys-workbench.js';
+import { mountDesignArtboardWorkbench, mountDesignSystemBoardWorkbench } from './design-preview-workbench.js';
 import { applyUiShaderEffectToElement, mountShaderComputeStudioControl, mountUiShaderSurfaceControl } from './shader-renderer.js';
 
 export interface ConnectedModuleLink {
@@ -1363,6 +1364,22 @@ export function renderLiveModuleUi(args: {
       const box = document.createElement('div');
       box.className = 'gen-dynsys_scope_view-wrap';
       mountDynSysScopeWorkbench(box, graph, node);
+      return box;
+    }
+
+    if (node.kind === 'design_artboard_view') {
+      const box = document.createElement('div');
+      box.className = 'gen-design_artboard_view-wrap';
+      mountDesignArtboardWorkbench(box, graph, node, () => {
+        document.getElementById('stageDesignBtn')?.click();
+      });
+      return box;
+    }
+
+    if (node.kind === 'design_system_board') {
+      const box = document.createElement('div');
+      box.className = 'gen-design_system_board-wrap';
+      mountDesignSystemBoardWorkbench(box, graph, node);
       return box;
     }
 

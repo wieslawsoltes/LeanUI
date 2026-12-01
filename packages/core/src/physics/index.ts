@@ -1213,6 +1213,48 @@ export const CONTEXTUAL_SUB_PALETTES: Record<string, SubPaletteSpec> = {
     subtitle: 'Connect Dynamic Systems Models, ODE45 Solvers, Signal Channels & GPU Batch Kernels',
     accentHex: '#10b981',
     recommendedKinds: ['dynsys_model', 'ode_solver', 'dynsys_signal_atom', 'dynsys_block_atom', 'dynsys_subsystem', 'compute_gpu_kernel_atom']
+  },
+  design_frame: {
+    title: '⚛ Vector Design Frame Sub-Palette',
+    subtitle: 'Compose Auto-Layout frames from atomic Paint, Effect, Vector, Layout, Text & Component Instance nodes',
+    accentHex: '#6366f1',
+    recommendedKinds: ['design_paint_atom', 'design_effect_atom', 'design_layout_atom', 'design_vector_atom', 'design_variable_atom', 'design_text', 'design_frame', 'design_instance']
+  },
+  design_text: {
+    title: '⚛ Design Typography Sub-Palette',
+    subtitle: 'Bind Paint fills & multi-mode Design Variables to text layers',
+    accentHex: '#ec4899',
+    recommendedKinds: ['design_paint_atom', 'design_variable_atom', 'design_effect_atom']
+  },
+  design_component: {
+    title: '⚛ Master Design Component Sub-Palette',
+    subtitle: 'Author reusable variant masters from atomic Paint, Layout, Effect, Vector & Text layers',
+    accentHex: '#8b5cf6',
+    recommendedKinds: ['design_paint_atom', 'design_layout_atom', 'design_effect_atom', 'design_vector_atom', 'design_variable_atom', 'design_text', 'design_frame']
+  },
+  design_instance: {
+    title: '⚛ Component Instance Override Sub-Palette',
+    subtitle: 'Override instance paint tokens, effects & slot geometry while keeping master immutable',
+    accentHex: '#a855f7',
+    recommendedKinds: ['design_paint_atom', 'design_variable_atom', 'design_effect_atom', 'design_vector_atom']
+  },
+  design_page: {
+    title: '⚛ Vector Design Page Sub-Palette',
+    subtitle: 'Organize Artboard Frames, Master Components, Instances & Multi-Mode Variable Collections',
+    accentHex: '#2563eb',
+    recommendedKinds: ['design_frame', 'design_component', 'design_instance', 'design_text', 'design_vector_atom', 'design_variable_atom', 'design_paint_atom']
+  },
+  design_artboard_view: {
+    title: '⚛ Design Artboard View Sub-Palette',
+    subtitle: 'Mount live multi-artboard Vector Design Pages & Frames',
+    accentHex: '#6366f1',
+    recommendedKinds: ['design_page', 'design_frame', 'design_component', 'design_variable_atom']
+  },
+  design_system_board: {
+    title: '⚛ Design System Spec Board Sub-Palette',
+    subtitle: 'Connect Design Variables, Master Components & Heuristic Audits for Figma Export',
+    accentHex: '#8b5cf6',
+    recommendedKinds: ['design_variable_atom', 'design_component', 'design_paint_atom', 'design_effect_atom', 'design_page']
   }
 };
 

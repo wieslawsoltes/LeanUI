@@ -17,7 +17,10 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 56, 'Should expose all 56 full-IDE & macro MCP tools');
+  assert.equal(toolsRes.result.tools.length, 59, 'Should expose all 59 full-IDE, macro & vector-design MCP tools');
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'generate_vector_design'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'audit_design_heuristics'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'export_figma_design'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_folder_clusters'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'manage_scratchpad'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'scaffold_solution'));
@@ -71,7 +74,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
     params: { uri: 'leanui://node-kinds' }
   });
   const kinds = JSON.parse(nodeKindsRead.result.contents[0].text);
-  assert.equal(kinds.length, 75, 'All 75 LeanUI node kinds must be exposed via MCP resource');
+  assert.equal(kinds.length, 87, 'All 87 LeanUI node kinds must be exposed via MCP resource');
 
   const provRes = await mcp.handleRequest({
     jsonrpc: '2.0',
@@ -251,7 +254,7 @@ test('STDIO MCP transport responds cleanly to JSON-RPC initialize & tools/list',
   await done;
 
   assert.equal(responses[0].result.serverInfo.name, '@leanui/mcp-server');
-  assert.equal(responses[1].result.structuredContent.presets.length, 46);
+  assert.equal(responses[1].result.structuredContent.presets.length, 48);
 });
 
 test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Diff & Solution Workflow/Prototype', async () => {
@@ -380,9 +383,9 @@ test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Di
     method: 'tools/call',
     params: { name: 'scaffold_solution', arguments: { action: 'list_templates' } }
   });
-  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 32);
-  assert.equal(tplList.result.structuredContent.projectTemplates.length, 18);
-  assert.equal(tplList.result.structuredContent.moduleTemplates.length, 52);
+  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 34);
+  assert.equal(tplList.result.structuredContent.projectTemplates.length, 19);
+  assert.equal(tplList.result.structuredContent.moduleTemplates.length, 55);
 
   const createdSln = await mcp.handleRequest({
     jsonrpc: '2.0',
@@ -457,8 +460,8 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 56);
-  assert.equal(caps.result.structuredContent.nodeKindCount, 75);
+  assert.equal(caps.result.structuredContent.toolCount, 59);
+  assert.equal(caps.result.structuredContent.nodeKindCount, 87);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module
   await mcp.handleRequest({
@@ -914,4 +917,44 @@ test('MCP 10k-scale inspect_folder_clusters & manage_scratchpad tools', async ()
     params: { name: 'inspect_folder_clusters', arguments: { projectId: 'CoreDesignSystem' } }
   });
   assert.ok(fcRes.result.structuredContent.folderCount >= 1);
+});
+
+test('Vector Design & Real Figma Export MCP tools: generate_vector_design, audit_design_heuristics & export_figma_design', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR });
+
+  const genRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 601,
+    method: 'tools/call',
+    params: {
+      name: 'generate_vector_design',
+      arguments: {
+        prompt: 'Dark Mobile Fintech Wallet with emerald accent and KPI cards',
+        title: 'FintechWalletDesign'
+      }
+    }
+  });
+  assert.equal(genRes.result.isError, undefined);
+  assert.equal(genRes.result.structuredContent.archetype, 'mobile_fintech');
+  assert.equal(genRes.result.structuredContent.theme, 'Dark');
+  assert.ok(genRes.result.structuredContent.auditScore >= 85);
+
+  const auditRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 602,
+    method: 'tools/call',
+    params: { name: 'audit_design_heuristics', arguments: { autoFix: true, mode: 'Dark' } }
+  });
+  assert.ok(auditRes.result.structuredContent.score >= 85);
+
+  const exportRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 603,
+    method: 'tools/call',
+    params: { name: 'export_figma_design', arguments: { format: 'all', mode: 'Dark' } }
+  });
+  assert.ok(exportRes.result.structuredContent.figmaPluginCode.includes('figma.createFrame'));
+  assert.ok(exportRes.result.structuredContent.figmaDocumentJson.includes('"DOCUMENT"'));
+  assert.ok(exportRes.result.structuredContent.dtcgTokens.$schema);
+  assert.ok(exportRes.result.structuredContent.designSvg.includes('<svg'));
 });

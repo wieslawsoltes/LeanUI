@@ -76,7 +76,12 @@ export type PortType =
   | 'NumericWorkspace'
   | 'ComputeKernel'
   | 'DynamicSignal'
-  | 'DynSysModel';
+  | 'DynSysModel'
+  | 'DesignPaint'
+  | 'DesignEffect'
+  | 'DesignLayout'
+  | 'DesignVariable'
+  | 'DesignLayer';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic' | 'lean_axiom_atom';
@@ -203,7 +208,17 @@ export type DesignNodeKind =
   | 'shader_vertex_stage'
   | 'shader_fragment_stage'
   | 'shader_pipeline'
-  | 'ui_shader_effect';
+  | 'ui_shader_effect'
+  | 'design_paint_atom'
+  | 'design_effect_atom'
+  | 'design_vector_atom'
+  | 'design_layout_atom'
+  | 'design_variable_atom'
+  | 'design_frame'
+  | 'design_text'
+  | 'design_component'
+  | 'design_instance'
+  | 'design_page';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -265,7 +280,9 @@ export type ViewNodeKind =
   | 'ui_shader_surface'
   | 'shader_compute_studio'
   | 'matrix_workbench_view'
-  | 'dynsys_scope_view';
+  | 'dynsys_scope_view'
+  | 'design_artboard_view'
+  | 'design_system_board';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1562,7 +1579,17 @@ export type DesignNode =
   | ShaderVertexStageNode
   | ShaderFragmentStageNode
   | ShaderPipelineNode
-  | UiShaderEffectNode;
+  | UiShaderEffectNode
+  | DesignPaintAtomNode
+  | DesignEffectAtomNode
+  | DesignVectorAtomNode
+  | DesignLayoutAtomNode
+  | DesignVariableAtomNode
+  | DesignFrameNode
+  | DesignTextNode
+  | DesignComponentNode
+  | DesignInstanceNode
+  | DesignPageNode;
 
 /* =========================================================================
  * INDUSTRIAL DCS / SCADA / HMI FOUNDATION (ISA-101, ISA-18.2, IEC 61131-3)
@@ -2326,7 +2353,7 @@ export interface MatrixWorkbenchViewNode extends BaseNode {
   subGraph?: SpecGraph;
 }
 
-/** Tier 2 Interactive Live Dynamic Systems Block Diagram, Multi-Channel Oscilloscope, FFT & Step-Response Analyzer. */
+  /** Tier 2 Interactive Live Dynamic Systems Block Diagram, Multi-Channel Oscilloscope, FFT & Step-Response Analyzer. */
 export interface DynSysScopeViewNode extends BaseNode {
   category: 'view';
   kind: 'dynsys_scope_view';
@@ -2340,6 +2367,240 @@ export interface DynSysScopeViewNode extends BaseNode {
   showGpuBatchSweep: boolean;
   defaultTab: 'scope' | 'fft' | 'phase_xy' | 'bode' | 'wgsl';
   accentHex?: string;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/* =========================================================================
+ * VECTOR DESIGN, AUTO-LAYOUT, DESIGN TOKENS & BIDIRECTIONAL CANVAS SUBSYSTEM
+ * ========================================================================= */
+
+export type DesignPaintType = 'SOLID' | 'GRADIENT_LINEAR' | 'GRADIENT_RADIAL' | 'GRADIENT_ANGULAR' | 'IMAGE';
+export type DesignEffectType = 'DROP_SHADOW' | 'INNER_SHADOW' | 'LAYER_BLUR' | 'BACKGROUND_BLUR';
+export type DesignVectorShapeKind = 'rectangle' | 'ellipse' | 'polygon' | 'star' | 'line' | 'path' | 'boolean';
+export type DesignBooleanOp = 'NONE' | 'UNION' | 'SUBTRACT' | 'INTERSECT' | 'EXCLUDE';
+export type DesignLayoutMode = 'NONE' | 'HORIZONTAL' | 'VERTICAL';
+export type DesignAxisSizing = 'FIXED' | 'AUTO';
+export type DesignPrimaryAlign = 'MIN' | 'CENTER' | 'MAX' | 'SPACE_BETWEEN';
+export type DesignCounterAlign = 'MIN' | 'CENTER' | 'MAX' | 'BASELINE';
+export type DesignConstraintMode = 'MIN' | 'CENTER' | 'MAX' | 'STRETCH' | 'SCALE';
+export type DesignVariableType = 'COLOR' | 'FLOAT' | 'STRING' | 'BOOLEAN';
+
+/** Tier 0 Atomic Paint / Fill / Stroke Primitive (RGBA, gradients, stroke weight & variable alias). */
+export interface DesignPaintAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'design_paint_atom';
+  paintRole: 'fill' | 'stroke';
+  paintType: DesignPaintType;
+  color: string;
+  opacity: number;
+  gradientEndColor?: string;
+  gradientAngle?: number;
+  blendMode?: 'NORMAL' | 'MULTIPLY' | 'SCREEN' | 'OVERLAY';
+  strokeWeight?: number;
+  strokeAlign?: 'INSIDE' | 'CENTER' | 'OUTSIDE';
+  dashPattern?: string;
+  boundVariable?: string;
+}
+
+/** Tier 0 Atomic Visual Effect Primitive (Drop Shadow, Inner Shadow, Layer Blur, Background Blur). */
+export interface DesignEffectAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'design_effect_atom';
+  effectType: DesignEffectType;
+  color: string;
+  opacity: number;
+  offsetX: number;
+  offsetY: number;
+  radius: number;
+  spread: number;
+  visible: boolean;
+}
+
+/** Tier 0 Atomic Vector Geometry & Boolean Primitive (Rect, Ellipse, Polygon, Star, Line, SVG Path). */
+export interface DesignVectorAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'design_vector_atom';
+  shapeKind: DesignVectorShapeKind;
+  designX: number;
+  designY: number;
+  width: number;
+  height: number;
+  cornerRadius: number;
+  pathData?: string;
+  booleanOp?: DesignBooleanOp;
+  sides?: number;
+  fillColor: string;
+  strokeColor?: string;
+  strokeWeight?: number;
+  opacity: number;
+  rotation?: number;
+  boundFillVar?: string;
+}
+
+/** Tier 0 Atomic Auto-Layout & Constraints Primitive (Flexbox spacing, padding, sizing, wrap & pins). */
+export interface DesignLayoutAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'design_layout_atom';
+  layoutMode: DesignLayoutMode;
+  primaryAxisSizingMode: DesignAxisSizing;
+  counterAxisSizingMode: DesignAxisSizing;
+  primaryAxisAlignItems: DesignPrimaryAlign;
+  counterAxisAlignItems: DesignCounterAlign;
+  itemSpacing: number;
+  paddingTop: number;
+  paddingRight: number;
+  paddingBottom: number;
+  paddingLeft: number;
+  layoutWrap: 'NO_WRAP' | 'WRAP';
+  constraintH: DesignConstraintMode;
+  constraintV: DesignConstraintMode;
+}
+
+/** Tier 0 Atomic Design Token Variable (Multi-mode COLOR / FLOAT / STRING / BOOLEAN token). */
+export interface DesignVariableAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'design_variable_atom';
+  collectionName: string;
+  tokenName: string;
+  varType: DesignVariableType;
+  lightValue: string;
+  darkValue: string;
+  compactValue?: string;
+  description?: string;
+}
+
+/** Tier 1 Composite Artboard / Auto-Layout Frame (100% atomic-backed + CoW cloneable). */
+export interface DesignFrameNode extends BaseNode {
+  category: 'design';
+  kind: 'design_frame';
+  frameName: string;
+  presetSize: 'desktop_1440' | 'tablet_768' | 'mobile_390' | 'card' | 'custom';
+  designX: number;
+  designY: number;
+  width: number;
+  height: number;
+  clipContent: boolean;
+  fillColor: string;
+  strokeColor?: string;
+  strokeWeight: number;
+  cornerRadius: number;
+  opacity: number;
+  layoutMode: DesignLayoutMode;
+  primaryAxisSizingMode: DesignAxisSizing;
+  counterAxisSizingMode: DesignAxisSizing;
+  primaryAxisAlignItems: DesignPrimaryAlign;
+  counterAxisAlignItems: DesignCounterAlign;
+  itemSpacing: number;
+  paddingTop: number;
+  paddingRight: number;
+  paddingBottom: number;
+  paddingLeft: number;
+  shadowElevation: 'none' | 'sm' | 'md' | 'lg' | 'glass';
+  boundFillVar?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Typography Layer (100% atomic-backed + CoW cloneable). */
+export interface DesignTextNode extends BaseNode {
+  category: 'design';
+  kind: 'design_text';
+  characters: string;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: number;
+  lineHeight: number;
+  letterSpacing: number;
+  textAlignHorizontal: 'LEFT' | 'CENTER' | 'RIGHT' | 'JUSTIFIED';
+  textAutoResize: 'NONE' | 'WIDTH_AND_HEIGHT' | 'HEIGHT';
+  fillColor: string;
+  opacity: number;
+  designX: number;
+  designY: number;
+  width: number;
+  height: number;
+  boundVariable?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Master Design Component & Variant Set (reusable + sub-program). */
+export interface DesignComponentNode extends BaseNode {
+  category: 'design';
+  kind: 'design_component';
+  componentName: string;
+  variantGroup: string;
+  variantProps: string;
+  description?: string;
+  designX: number;
+  designY: number;
+  width: number;
+  height: number;
+  fillColor: string;
+  strokeColor?: string;
+  cornerRadius: number;
+  layoutMode: DesignLayoutMode;
+  itemSpacing: number;
+  padding: number;
+  exposedProps: string[];
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Live Component Instance (O(1) sparse overrides of a Master Component). */
+export interface DesignInstanceNode extends BaseNode {
+  category: 'design';
+  kind: 'design_instance';
+  componentRef: string;
+  instanceName: string;
+  variantSelection: string;
+  textOverride?: string;
+  fillOverride?: string;
+  designX: number;
+  designY: number;
+  width: number;
+  height: number;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Multi-Artboard Design Page (collects Frames, Components, Variables & Export settings). */
+export interface DesignPageNode extends BaseNode {
+  category: 'design';
+  kind: 'design_page';
+  pageName: string;
+  backgroundColor: string;
+  activeMode: 'Light' | 'Dark' | 'Compact';
+  gridSize: number;
+  enableHeuristics: boolean;
+  exportFileName: string;
+  description?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Embedded Vector Artboard Surface View. */
+export interface DesignArtboardViewNode extends BaseNode {
+  category: 'view';
+  kind: 'design_artboard_view';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  activeMode: 'Light' | 'Dark' | 'Compact';
+  showGrid: boolean;
+  showHeuristics: boolean;
+  showExportBar: boolean;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Design System Specification, Token Matrix, Heuristic Audit & Figma Export Board. */
+export interface DesignSystemBoardNode extends BaseNode {
+  category: 'view';
+  kind: 'design_system_board';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  showTokens: boolean;
+  showComponents: boolean;
+  showAudit: boolean;
+  showFigmaExport: boolean;
   ariaLabel?: string;
   subGraph?: SpecGraph;
 }
@@ -4280,7 +4541,9 @@ export type ViewNode =
   | UiShaderSurfaceNode
   | ShaderComputeStudioNode
   | MatrixWorkbenchViewNode
-  | DynSysScopeViewNode;
+  | DynSysScopeViewNode
+  | DesignArtboardViewNode
+  | DesignSystemBoardNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -4431,6 +4694,16 @@ export type NodeByKindMap = {
   shader_fragment_stage: ShaderFragmentStageNode;
   shader_pipeline: ShaderPipelineNode;
   ui_shader_effect: UiShaderEffectNode;
+  design_paint_atom: DesignPaintAtomNode;
+  design_effect_atom: DesignEffectAtomNode;
+  design_vector_atom: DesignVectorAtomNode;
+  design_layout_atom: DesignLayoutAtomNode;
+  design_variable_atom: DesignVariableAtomNode;
+  design_frame: DesignFrameNode;
+  design_text: DesignTextNode;
+  design_component: DesignComponentNode;
+  design_instance: DesignInstanceNode;
+  design_page: DesignPageNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
@@ -4498,6 +4771,8 @@ export type NodeByKindMap = {
   shader_compute_studio: ShaderComputeStudioNode;
   matrix_workbench_view: MatrixWorkbenchViewNode;
   dynsys_scope_view: DynSysScopeViewNode;
+  design_artboard_view: DesignArtboardViewNode;
+  design_system_board: DesignSystemBoardNode;
 };
 
 export interface GraphEdge {
@@ -4573,7 +4848,9 @@ export type PresetKey =
   | 'shader_webgpu_ui_pipeline_studio'
   | 'shader_compute_physics_lab'
   | 'matrix_engine_gpu_studio'
-  | 'dynsys_flight_control_studio';
+  | 'dynsys_flight_control_studio'
+  | 'vector_design_saas_studio'
+  | 'design_component_kit_studio';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -4909,7 +5186,8 @@ export type ModuleTemplateCategory =
   | 'Math & Physics'
   | 'DCS / SCADA / HMI'
   | 'Shaders & WebGPU'
-  | 'Matrix & Dynamic Systems';
+  | 'Matrix & Dynamic Systems'
+  | 'Vector Design & Systems';
 
 export interface ModuleTemplateMeta {
   id: string;

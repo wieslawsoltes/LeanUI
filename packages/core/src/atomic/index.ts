@@ -85,7 +85,13 @@ export const TIER0_ATOMIC_NODE_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>(
   'matrix_op_atom',
   'compute_gpu_kernel_atom',
   'dynsys_signal_atom',
-  'dynsys_block_atom'
+  'dynsys_block_atom',
+  // Vector Design, Auto-Layout & Design Variable Atoms (5)
+  'design_paint_atom',
+  'design_effect_atom',
+  'design_vector_atom',
+  'design_layout_atom',
+  'design_variable_atom'
 ]);
 
 export function isAtomicNodeKind(kind: NodeKind): boolean {
@@ -662,6 +668,34 @@ export function decomposeComplexNodeToAtomicGraph(node: GraphNode): SpecGraph {
     );
     if (node.kind === 'dynsys_scope_view') {
       const ui = mkAtom('ui_atom', `${prefix}_ui`, 'DynSysScopeShell', 860, 80, { atomKind: 'box', text: node.title || node.name });
+      nodes.push(ui);
+    }
+    return { title, nodes, edges };
+  }
+
+  // 14c. Vector Design, Auto-Layout, Components & Live Design System Views (100% Atomic-Backed!)
+  if (
+    node.kind === 'design_frame' ||
+    node.kind === 'design_text' ||
+    node.kind === 'design_component' ||
+    node.kind === 'design_instance' ||
+    node.kind === 'design_page' ||
+    node.kind === 'design_artboard_view' ||
+    node.kind === 'design_system_board'
+  ) {
+    const vTok = mkAtom('design_variable_atom', `${prefix}_dvar`, 'ThemeAccentVar', 80, 80, { collectionName: 'Semantic', tokenName: 'color/accent', varType: 'COLOR', lightValue: '#2563eb', darkValue: '#60a5fa' });
+    const pFill = mkAtom('design_paint_atom', `${prefix}_dpaint`, 'SurfaceFillAtom', 320, 80, { paintRole: 'fill', paintType: 'SOLID', color: '#ffffff', opacity: 1 });
+    const lay = mkAtom('design_layout_atom', `${prefix}_dlay`, 'AutoLayoutAtom', 320, 220, { layoutMode: 'VERTICAL', itemSpacing: 16, paddingTop: 20, paddingRight: 20, paddingBottom: 20, paddingLeft: 20 });
+    const fx = mkAtom('design_effect_atom', `${prefix}_dfx`, 'ElevationAtom', 580, 220, { effectType: 'DROP_SHADOW', color: '#0f172a', opacity: 0.14, offsetY: 8, radius: 20 });
+    const vec = mkAtom('design_vector_atom', `${prefix}_dvec`, 'LayerBoundsAtom', 580, 80, { shapeKind: 'rectangle', width: 240, height: 120, cornerRadius: 12, fillColor: '#ffffff' });
+    nodes.push(vTok, pFill, lay, fx, vec);
+    edges.push(
+      { id: `${prefix}_de1`, fromNode: vTok.id, fromPort: 'variable', toNode: pFill.id, toPort: 'varIn' },
+      { id: `${prefix}_de2`, fromNode: pFill.id, fromPort: 'paint', toNode: vec.id, toPort: 'paint' },
+      { id: `${prefix}_de3`, fromNode: fx.id, fromPort: 'effect', toNode: vec.id, toPort: 'effect' }
+    );
+    if (node.kind === 'design_artboard_view' || node.kind === 'design_system_board') {
+      const ui = mkAtom('ui_atom', `${prefix}_ui`, 'DesignBoardShell', 840, 80, { atomKind: 'box', text: node.title || node.name });
       nodes.push(ui);
     }
     return { title, nodes, edges };

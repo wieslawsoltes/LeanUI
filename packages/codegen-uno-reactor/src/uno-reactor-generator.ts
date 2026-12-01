@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpAtomicCow, emitCSharpCustomData, emitCSharpDcsScada, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments, emitCSharpShaders, emitUnoCSharpMatrixDynSys } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpAtomicCow, emitCSharpCustomData, emitCSharpDcsScada, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments, emitCSharpShaders, emitUnoCSharpMatrixDynSys, emitUnoCSharpVectorDesign } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -752,6 +752,10 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       case 'dynsys_scope_view': {
         return `${indent}Border(VStack(4, Caption(${csStringLiteral(`DynSysScopeView · ${node.title || node.name}`)}).Foreground("#34d399"), Caption(${csStringLiteral(`Dynamic Systems ODE45 / RK4 Closed-Loop Oscilloscope, Bode & WebGPU Batch Sweep`)})).Padding(12)).CornerRadius(10).Background("#0f172a").WithBorder("#10b981", 1)`;
       }
+      case 'design_artboard_view':
+      case 'design_system_board': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`${node.kind} · ${node.title || node.name}`)}).Foreground("#6366f1"), Caption(${csStringLiteral(`Vector Design System · Auto-Layout, Tokens, Heuristic Audit & Figma Export`)})).Padding(12)).CornerRadius(10).Background("#ffffff").WithBorder("#cbd5e1", 1)`;
+      }
       case 'ui_atom': {
         return `${indent}Border(Caption(${csStringLiteral(node.text || `UiAtom · ${node.atomKind}`)}).Foreground(${csStringLiteral(node.fgHex || '#f8fafc')})).Padding(${node.paddingPx ?? 10}).CornerRadius(${node.radiusPx ?? 8}).Background(${csStringLiteral(node.bgHex || '#0f172a')})`;
       }
@@ -986,7 +990,7 @@ ${renderedRoots},
         );
     }
 }
-${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}${emitCSharpAtomicCow(graph, nsName)}${emitCSharpDcsScada(graph, nsName)}${emitCSharpShaders(graph, nsName)}${emitUnoCSharpMatrixDynSys(graph)}`;
+${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}${emitCSharpAtomicCow(graph, nsName)}${emitCSharpDcsScada(graph, nsName)}${emitCSharpShaders(graph, nsName)}${emitUnoCSharpMatrixDynSys(graph)}${emitUnoCSharpVectorDesign(graph)}`;
 }
 
 function buildUnoCsproj(

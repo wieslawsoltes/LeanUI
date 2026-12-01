@@ -10,6 +10,7 @@ import './styles/scratchpad.css';
 import './styles/agent-workbench.css';
 import './styles/spatial-views.css';
 import './styles/studio-dnd.css';
+import './styles/design-canvas.css';
 
 import {
   COMPACT_VIEW_CSS,
@@ -42,6 +43,13 @@ import {
   copySelection as copySelectionOp,
   createBlankSolution,
   createDefaultNode,
+  designArtboardViewToSubGraph,
+  designComponentToSubGraph,
+  designFrameToSubGraph,
+  designInstanceToSubGraph,
+  designPageToSubGraph,
+  designSystemBoardToSubGraph,
+  designTextToSubGraph,
   createGroupForSelection,
   createModuleFromGraph,
   createTemplateFromSelection,
@@ -198,6 +206,7 @@ import {
 import { LogicEditorController } from './ui/logic-editor.js';
 import { initMcpPanel } from './ui/mcp-panel.js';
 import { renderAppFlowStage } from './ui/app-flow-stage.js';
+import { renderDesignCanvasStage } from './ui/design-canvas-stage.js';
 import { renderExplodeStage, setExplodeScope } from './ui/explode-stage.js';
 import { renderMultiViewStage } from './ui/multi-view-stage.js';
 import { measureAllLiveContentHints } from './ui/node-resizer.js';
@@ -303,6 +312,14 @@ const callbacks: StudioCallbacks = {
   renderSpatialStages: () => {
     if (state.centerStageMode === 'explode') renderExplodeStage(state, callbacks);
     else if (state.centerStageMode === 'orbit3d') renderOrbit3dStage(state, callbacks);
+    else if (state.centerStageMode === 'design') {
+      renderDesignCanvasStage(state, {
+        refreshAll,
+        setStageMode: (m) => setCenterStageMode(m),
+        openSubProgram: (id) => enterSubProgram(id),
+        showToast
+      });
+    }
   }
 };
 
@@ -611,12 +628,14 @@ function renderDocumentTabs(): void {
 
   const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
   const mode = activeTab?.kind === 'workflow' ? 'stages' : state.centerStageMode;
-  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && mode === 'graph');
+  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design'));
 
   const emptyEl = document.getElementById('workspaceEmptyStage');
   if (emptyEl) emptyEl.hidden = !showEmptyStage;
 
   getRequiredEl('canvasViewport').hidden = showEmptyStage || mode !== 'graph';
+  const designStageEl = document.getElementById('designStage');
+  if (designStageEl) designStageEl.hidden = showEmptyStage || mode !== 'design';
   getRequiredEl('appFlowStage').hidden = state.solutionClosed || mode !== 'appflow';
   getRequiredEl('explodeStage').hidden = state.solutionClosed || mode !== 'explode';
   getRequiredEl('orbit3dStage').hidden = state.solutionClosed || mode !== 'orbit3d';
@@ -634,7 +653,14 @@ function renderDocumentTabs(): void {
     return;
   }
 
-  if (mode === 'stages') {
+  if (mode === 'design') {
+    renderDesignCanvasStage(state, {
+      refreshAll,
+      setStageMode: (m) => setCenterStageMode(m),
+      openSubProgram: (id) => enterSubProgram(id),
+      showToast
+    });
+  } else if (mode === 'stages') {
     renderWorkflowView(state, callbacks);
   } else if (mode === 'appflow') {
     renderAppFlowStage(state, callbacks);
@@ -654,7 +680,7 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages',
+  mode: 'graph' | 'design' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[] }
 ): void {
   const prevMode = state.centerStageMode;
@@ -840,6 +866,7 @@ function renderBreadcrumbs(): void {
                </select>`
             : ''
         }
+        <button type="button" class="btn btn-sm${state.centerStageMode === 'design' ? ' btn-primary' : ''}" id="ctBannerDesignToggleBtn" title="Toggle Bidirectional WYSIWYG Vector Design Canvas for this ControlTemplate">${state.centerStageMode === 'design' ? '◈ Graph' : '🎨 Design'}</button>
         <button type="button" class="btn btn-sm" id="ctBannerProveBtn" title="Verify control_templates_valid in real Lean 4">λ Prove</button>
         <button type="button" class="btn btn-sm btn-emerald" id="crumbBackBtn">✓ Apply &amp; Back</button>
         <button type="button" class="btn btn-sm" id="ctBannerCancelBtn" title="Discard edits and return to parent graph">✕ Cancel</button>
@@ -847,6 +874,9 @@ function renderBreadcrumbs(): void {
     `;
     bar.querySelectorAll<HTMLButtonElement>('[data-crumb-idx]').forEach((btn) => {
       btn.addEventListener('click', () => navigateBreadcrumb(Number(btn.dataset.crumbIdx)));
+    });
+    document.getElementById('ctBannerDesignToggleBtn')?.addEventListener('click', () => {
+      setCenterStageMode(state.centerStageMode === 'design' ? 'graph' : 'design');
     });
     document.getElementById('ctBannerNameInp')?.addEventListener('input', (e) => {
       if (!rootNode) return;
@@ -1945,7 +1975,14 @@ function enterSubProgram(nodeId: string): void {
     node.kind === 'ode_solver' ||
     node.kind === 'dynsys_model' ||
     node.kind === 'matrix_workbench_view' ||
-    node.kind === 'dynsys_scope_view';
+    node.kind === 'dynsys_scope_view' ||
+    node.kind === 'design_frame' ||
+    node.kind === 'design_text' ||
+    node.kind === 'design_component' ||
+    node.kind === 'design_instance' ||
+    node.kind === 'design_page' ||
+    node.kind === 'design_artboard_view' ||
+    node.kind === 'design_system_board';
 
   // Universal Copy-on-Write Atomic Block drill-down for ALL other complex blocks!
   if (!isSpecializedContainer) {
@@ -2169,6 +2206,27 @@ function enterSubProgram(nodeId: string): void {
     } else if (node.kind === 'dynsys_scope_view') {
       subGraph = dynsysScopeViewToSubGraph(node);
       node.subGraph = subGraph;
+    } else if (node.kind === 'design_frame') {
+      subGraph = designFrameToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'design_text') {
+      subGraph = designTextToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'design_component') {
+      subGraph = designComponentToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'design_instance') {
+      subGraph = designInstanceToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'design_page') {
+      subGraph = designPageToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'design_artboard_view') {
+      subGraph = designArtboardViewToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'design_system_board') {
+      subGraph = designSystemBoardToSubGraph(node);
+      node.subGraph = subGraph;
     } else {
       subGraph = { title: node.name, nodes: [], edges: [] };
       node.subGraph = subGraph;
@@ -2254,7 +2312,14 @@ function enterSubProgram(nodeId: string): void {
     ode_solver: 'Dynamic Systems ODE45 GPU Solver Sub-Program',
     dynsys_model: 'Dynamic Systems Block Diagram Model',
     matrix_workbench_view: 'Matrix Engine Workbench Sub-Program',
-    dynsys_scope_view: 'Dynamic Systems Scope Sub-Program'
+    dynsys_scope_view: 'Dynamic Systems Scope Sub-Program',
+    design_frame: 'Vector Design Frame Sub-Program',
+    design_text: 'Design Typography Sub-Program',
+    design_component: 'Master Design Component Sub-Program',
+    design_instance: 'Component Instance Overrides Sub-Program',
+    design_page: 'Design Page Settings Sub-Program',
+    design_artboard_view: 'Vector Artboard View Sub-Program',
+    design_system_board: 'Design System Spec Board Sub-Program'
   };
   showToast(`Entered ${scopeLabels[node.kind] || 'Sub-Program'}: ${node.name}`);
 }
@@ -2894,7 +2959,9 @@ function loadPreset(key: PresetKey): void {
     shader_webgpu_ui_pipeline_studio: 'mod_shader_webgpu_ui_pipeline_studio',
     shader_compute_physics_lab: 'mod_shader_compute_physics_lab',
     matrix_engine_gpu_studio: 'mod_matrix_engine_gpu_studio',
-    dynsys_flight_control_studio: 'mod_dynsys_flight_control_studio'
+    dynsys_flight_control_studio: 'mod_dynsys_flight_control_studio',
+    vector_design_saas_studio: 'mod_vector_design_saas_studio',
+    design_component_kit_studio: 'mod_design_component_kit_studio'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;
@@ -3057,6 +3124,7 @@ function bootstrap(): void {
   getRequiredEl('searchNodesBtn').addEventListener('click', () => searchDialog.open());
   getRequiredEl('openWorkflowTabBtn').addEventListener('click', () => setCenterStageMode('stages'));
   document.getElementById('stageGraphBtn')?.addEventListener('click', () => setCenterStageMode('graph'));
+  document.getElementById('stageDesignBtn')?.addEventListener('click', () => setCenterStageMode('design'));
   document.getElementById('stageAppFlowBtn')?.addEventListener('click', () => setCenterStageMode('appflow'));
   document.getElementById('stageExplodeBtn')?.addEventListener('click', () => setCenterStageMode('explode'));
   document.getElementById('stageOrbit3dBtn')?.addEventListener('click', () => setCenterStageMode('orbit3d'));
@@ -3374,7 +3442,7 @@ function bootstrap(): void {
     'table', 'tree_view', 'navbar', 'nav_rail', 'command_bar', 'dock_layout', 'dock_pane', 'tab_view', 'tab_page',
     'badge', 'avatar', 'divider', 'templated_control', 'canvas_2d', 'viewport_3d', 'rich_document', 'audio_editor',
     'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom', 'db_workbench',
-    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio', 'matrix_workbench_view', 'dynsys_scope_view'
+    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio', 'matrix_workbench_view', 'dynsys_scope_view', 'design_artboard_view', 'design_system_board'
   ]);
   const applyPaletteFilter = () => {
     const q = (paletteSearchInput?.value || '').trim().toLowerCase();

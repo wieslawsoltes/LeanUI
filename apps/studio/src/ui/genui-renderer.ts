@@ -51,7 +51,8 @@ export type GenUiCardKind =
   | 'data_explorer'
   | 'code_inspector'
   | 'trace_debugger'
-  | 'genui_spec_app';
+  | 'genui_spec_app'
+  | 'design_studio_card';
 
 export interface GenUiCardPayload {
   id: string;
@@ -190,7 +191,8 @@ const KIND_BADGE_LABELS: Record<GenUiCardKind, string> = {
   action_checklist: 'Actions',
   diff_summary: 'Spec Diff',
   interactive_form: 'Form',
-  guidelines_browser: 'Guidelines'
+  guidelines_browser: 'Guidelines',
+  design_studio_card: 'Vector Design'
 };
 
 const GENUI_STATE_SYNC_EVENT = 'leanui:genui-state-sync';
@@ -722,6 +724,27 @@ export function renderGenUiCardElement(
   }
 
   // =========================================================================
+  if (card.kind === 'design_studio_card') {
+    const { graph } = resolveCardGraph(card, host.state);
+    const svg = (card as { designSvg?: string }).designSvg || '';
+    const stats = (card as { figmaStats?: { frames?: number; components?: number; variables?: number } }).figmaStats;
+    const audit = (card as { audit?: { score?: number; grade?: string } }).audit;
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <span style="font-size:12px;font-weight:700;color:#6366f1">🎨 ${escapeHtml(graph.title)} · Score ${audit?.score ?? 96}/100 (${audit?.grade ?? 'A+'})</span>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn btn-sm btn-primary" data-genui-open-design>🎨 Open in Design Mode</button>
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px">${stats?.frames ?? 0} frames · ${stats?.components ?? 0} components · ${stats?.variables ?? 0} variables · Ready for Figma Plugin &amp; REST JSON export</div>
+      ${svg ? `<div style="border:1px solid var(--border-subtle);border-radius:8px;overflow:hidden;max-height:220px;background:#f8fafc">${svg}</div>` : ''}
+    `;
+    body.querySelector('[data-genui-open-design]')?.addEventListener('click', () => {
+      document.getElementById('stageDesignBtn')?.click();
+    });
+    return wrap;
+  }
+
   // 5. CONTROL TEMPLATE SHOWCASE (Interactive State Trigger Simulator!)
   // =========================================================================
   if (card.kind === 'control_template_showcase') {

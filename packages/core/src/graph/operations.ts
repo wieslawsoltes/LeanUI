@@ -3139,6 +3139,243 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'design_paint_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'design_paint_atom',
+        name: `PaintAtom${count}`,
+        paintRole: 'fill',
+        paintType: 'SOLID',
+        color: '#2563eb',
+        opacity: 1,
+        gradientEndColor: '#7c3aed',
+        gradientAngle: 135,
+        blendMode: 'NORMAL',
+        strokeWeight: 1,
+        strokeAlign: 'INSIDE',
+        x,
+        y
+      };
+    case 'design_effect_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'design_effect_atom',
+        name: `EffectAtom${count}`,
+        effectType: 'DROP_SHADOW',
+        color: '#0f172a',
+        opacity: 0.14,
+        offsetX: 0,
+        offsetY: 8,
+        radius: 20,
+        spread: -2,
+        visible: true,
+        x,
+        y
+      };
+    case 'design_vector_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'design_vector_atom',
+        name: `VectorShape${count}`,
+        shapeKind: 'rectangle',
+        designX: 48 + (count - 1) * 24,
+        designY: 48 + (count - 1) * 24,
+        width: 160,
+        height: 96,
+        cornerRadius: 12,
+        fillColor: '#3b82f6',
+        strokeColor: '#1d4ed8',
+        strokeWeight: 1,
+        opacity: 1,
+        rotation: 0,
+        x,
+        y
+      };
+    case 'design_layout_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'design_layout_atom',
+        name: `AutoLayout${count}`,
+        layoutMode: 'VERTICAL',
+        primaryAxisSizingMode: 'FIXED',
+        counterAxisSizingMode: 'FIXED',
+        primaryAxisAlignItems: 'MIN',
+        counterAxisAlignItems: 'MIN',
+        itemSpacing: 16,
+        paddingTop: 20,
+        paddingRight: 20,
+        paddingBottom: 20,
+        paddingLeft: 20,
+        layoutWrap: 'NO_WRAP',
+        constraintH: 'MIN',
+        constraintV: 'MIN',
+        x,
+        y
+      };
+    case 'design_variable_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'design_variable_atom',
+        name: `DesignVar${count}`,
+        collectionName: 'Semantic Theme',
+        tokenName: `color/accent/${count}`,
+        varType: 'COLOR',
+        lightValue: '#2563eb',
+        darkValue: '#60a5fa',
+        description: 'Multi-mode design variable token',
+        x,
+        y
+      };
+    case 'design_frame':
+      return {
+        id,
+        category: 'design',
+        kind: 'design_frame',
+        name: `Frame${count}`,
+        frameName: `Artboard ${count}`,
+        presetSize: 'card',
+        designX: 48 + (count - 1) * 32,
+        designY: 48 + (count - 1) * 32,
+        width: 360,
+        height: 240,
+        clipContent: true,
+        fillColor: '#ffffff',
+        strokeColor: '#e2e8f0',
+        strokeWeight: 1,
+        cornerRadius: 16,
+        opacity: 1,
+        layoutMode: 'VERTICAL',
+        primaryAxisSizingMode: 'FIXED',
+        counterAxisSizingMode: 'FIXED',
+        primaryAxisAlignItems: 'MIN',
+        counterAxisAlignItems: 'MIN',
+        itemSpacing: 16,
+        paddingTop: 24,
+        paddingRight: 24,
+        paddingBottom: 24,
+        paddingLeft: 24,
+        shadowElevation: 'md',
+        x,
+        y
+      };
+    case 'design_text':
+      return {
+        id,
+        category: 'design',
+        kind: 'design_text',
+        name: `DesignText${count}`,
+        characters: `Heading ${count}`,
+        fontFamily: 'Inter',
+        fontSize: 20,
+        fontWeight: 700,
+        lineHeight: 28,
+        letterSpacing: -0.2,
+        textAlignHorizontal: 'LEFT',
+        textAutoResize: 'NONE',
+        fillColor: '#0f172a',
+        opacity: 1,
+        designX: 64,
+        designY: 64,
+        width: 240,
+        height: 32,
+        x,
+        y
+      };
+    case 'design_component':
+      return {
+        id,
+        category: 'design',
+        kind: 'design_component',
+        name: `Component${count}`,
+        componentName: `Button / Variant ${count}`,
+        variantGroup: 'Button',
+        variantProps: 'size=md,state=default',
+        description: 'Reusable atomic-backed master component',
+        designX: 440,
+        designY: 48 + (count - 1) * 64,
+        width: 160,
+        height: 44,
+        fillColor: '#2563eb',
+        cornerRadius: 10,
+        layoutMode: 'HORIZONTAL',
+        itemSpacing: 8,
+        padding: 12,
+        exposedProps: ['label', 'state'],
+        x,
+        y
+      };
+    case 'design_instance':
+      return {
+        id,
+        category: 'design',
+        kind: 'design_instance',
+        name: `Instance${count}`,
+        componentRef: 'dc_btn_primary',
+        instanceName: `Primary Action ${count}`,
+        variantSelection: 'size=md,state=default',
+        textOverride: `Continue ${count}`,
+        fillOverride: '#2563eb',
+        designX: 80,
+        designY: 160,
+        width: 160,
+        height: 44,
+        x,
+        y
+      };
+    case 'design_page':
+      return {
+        id,
+        category: 'design',
+        kind: 'design_page',
+        name: `DesignPage${count}`,
+        pageName: `Page ${count}`,
+        backgroundColor: '#f1f5f9',
+        activeMode: 'Light',
+        gridSize: 8,
+        enableHeuristics: true,
+        exportFileName: `LeanUI_Design_${count}`,
+        x,
+        y
+      };
+    case 'design_artboard_view':
+      return {
+        id,
+        category: 'view',
+        kind: 'design_artboard_view',
+        name: `ArtboardView${count}`,
+        title: `Live Vector Artboard ${count}`,
+        widthPx: 680,
+        heightPx: 420,
+        activeMode: 'Light',
+        showGrid: true,
+        showHeuristics: true,
+        showExportBar: true,
+        ariaLabel: `Vector Design Artboard ${count}`,
+        x,
+        y
+      };
+    case 'design_system_board':
+      return {
+        id,
+        category: 'view',
+        kind: 'design_system_board',
+        name: `DesignSystemBoard${count}`,
+        title: `Design System Tokens, Audit & Figma Export ${count}`,
+        widthPx: 680,
+        heightPx: 400,
+        showTokens: true,
+        showComponents: true,
+        showAudit: true,
+        showFigmaExport: true,
+        ariaLabel: `Design System Board ${count}`,
+        x,
+        y
+      };
   }
 }
 

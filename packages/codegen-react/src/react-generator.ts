@@ -24,7 +24,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitTsAtomicAndPhysicsRuntime, emitTsAtomicCowRuntime, emitTsCustomDataRuntime, emitTsDcsRuntime, emitTsDomainAndDi, emitTsGraphicsRuntime, emitTsMatrixDynSysRuntime, emitTsMediaRuntime, emitTsOfficeReportsFormsRuntime, emitTsRibbonRuntime, emitTsRichDocRuntime, emitTsShaderRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitTsAtomicAndPhysicsRuntime, emitTsAtomicCowRuntime, emitTsCustomDataRuntime, emitTsDcsRuntime, emitTsDomainAndDi, emitTsGraphicsRuntime, emitTsMatrixDynSysRuntime, emitTsMediaRuntime, emitTsOfficeReportsFormsRuntime, emitTsRibbonRuntime, emitTsRichDocRuntime, emitTsShaderRuntime, emitTsVectorDesignRuntime } from '@leanui/codegen-common';
 
 function leanTypeToTs(t: LeanType): string {
   if (t === 'Nat' || t === 'Int') return 'number';
@@ -554,6 +554,9 @@ export function generateReactTsx(graph: SpecGraph): string {
     if (node.kind === 'dynsys_scope_view') {
       return `${pad}<LeanUiDynSysScopeView title={${JSON.stringify(node.title)}} />`;
     }
+    if (node.kind === 'design_artboard_view' || node.kind === 'design_system_board') {
+      return `${pad}<LeanUiDesignArtboardView title={${JSON.stringify(node.title)}} />`;
+    }
     if (node.kind === 'ui_atom') {
       return `${pad}<LeanUiAtomView atomKind={${JSON.stringify(node.atomKind)}} text={${JSON.stringify(node.text || '')}} bgHex={${JSON.stringify(node.bgHex || '#0f172a')}} fgHex={${JSON.stringify(node.fgHex || '#f8fafc')}} paddingPx={${node.paddingPx ?? 10}} radiusPx={${node.radiusPx ?? 8}} />`;
     }
@@ -802,5 +805,5 @@ ${jsxTree || '      <div />'}
 }
 
 export default ${appName};
-${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}${emitTsRichDocRuntime(graph) ? `\n${emitTsRichDocRuntime(graph)}` : ''}${emitTsMediaRuntime(graph) ? `\n${emitTsMediaRuntime(graph)}` : ''}${emitTsRibbonRuntime(graph) ? `\n${emitTsRibbonRuntime(graph)}` : ''}${emitTsOfficeReportsFormsRuntime(graph) ? `\n${emitTsOfficeReportsFormsRuntime(graph)}` : ''}${emitTsAtomicAndPhysicsRuntime(graph) ? `\n${emitTsAtomicAndPhysicsRuntime(graph)}` : ''}${emitTsCustomDataRuntime(graph) ? `\n${emitTsCustomDataRuntime(graph)}` : ''}${emitTsAtomicCowRuntime(graph) ? `\n${emitTsAtomicCowRuntime(graph)}` : ''}${emitTsDcsRuntime(graph) ? `\n${emitTsDcsRuntime(graph)}` : ''}${emitTsShaderRuntime(graph) ? `\n${emitTsShaderRuntime(graph)}` : ''}${emitTsMatrixDynSysRuntime(graph) ? `\n${emitTsMatrixDynSysRuntime(graph)}` : ''}`;
+${emitTsDomainAndDi(graph) ? `\n${emitTsDomainAndDi(graph)}` : ''}${emitTsGraphicsRuntime(graph) ? `\n${emitTsGraphicsRuntime(graph)}` : ''}${emitTsRichDocRuntime(graph) ? `\n${emitTsRichDocRuntime(graph)}` : ''}${emitTsMediaRuntime(graph) ? `\n${emitTsMediaRuntime(graph)}` : ''}${emitTsRibbonRuntime(graph) ? `\n${emitTsRibbonRuntime(graph)}` : ''}${emitTsOfficeReportsFormsRuntime(graph) ? `\n${emitTsOfficeReportsFormsRuntime(graph)}` : ''}${emitTsAtomicAndPhysicsRuntime(graph) ? `\n${emitTsAtomicAndPhysicsRuntime(graph)}` : ''}${emitTsCustomDataRuntime(graph) ? `\n${emitTsCustomDataRuntime(graph)}` : ''}${emitTsAtomicCowRuntime(graph) ? `\n${emitTsAtomicCowRuntime(graph)}` : ''}${emitTsDcsRuntime(graph) ? `\n${emitTsDcsRuntime(graph)}` : ''}${emitTsShaderRuntime(graph) ? `\n${emitTsShaderRuntime(graph)}` : ''}${emitTsMatrixDynSysRuntime(graph) ? `\n${emitTsMatrixDynSysRuntime(graph)}` : ''}${emitTsVectorDesignRuntime(graph) ? `\n${emitTsVectorDesignRuntime(graph)}` : ''}`;
 }

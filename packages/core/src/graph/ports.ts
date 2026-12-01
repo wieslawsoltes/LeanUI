@@ -510,7 +510,12 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'denseMatrix', label: 'mat : DenseMatrix', portType: 'DenseMatrix', color: '#0ea5e9' },
           { id: 'numericWorkspace', label: 'ws : NumericWorkspace', portType: 'NumericWorkspace', color: '#2563eb' },
           { id: 'dynamicSignal', label: 'sig : DynamicSignal', portType: 'DynamicSignal', color: '#10b981' },
-          { id: 'dynsysModel', label: 'sim : DynSysModel', portType: 'DynSysModel', color: '#0ea5e9' }
+          { id: 'dynsysModel', label: 'sim : DynSysModel', portType: 'DynSysModel', color: '#0ea5e9' },
+          { id: 'designPaint', label: 'paint : DesignPaint', portType: 'DesignPaint', color: '#ec4899' },
+          { id: 'designEffect', label: 'fx : DesignEffect', portType: 'DesignEffect', color: '#a855f7' },
+          { id: 'designLayout', label: 'auto : DesignLayout', portType: 'DesignLayout', color: '#0ea5e9' },
+          { id: 'designVar', label: 'tok : DesignVariable', portType: 'DesignVariable', color: '#f59e0b' },
+          { id: 'designLayer', label: 'layer : DesignLayer', portType: 'DesignLayer', color: '#6366f1' }
         ]
       };
     case 'module_ref':
@@ -2547,6 +2552,133 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: [
           { id: 'onStep', label: 'onStep', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+
+    /* Vector Design, Auto-Layout, Variables & Bidirectional Artboard Nodes (12 Kinds) */
+    case 'design_paint_atom':
+      return {
+        inputs: [
+          { id: 'varIn', label: 'token : Var', portType: 'DesignVariable', accepts: ['DesignVariable', 'Resource', 'Style'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'paint', label: `${node.paintRole} : Paint`, portType: 'DesignPaint', color: '#ec4899' },
+          { id: 'style', label: 'style : Style', portType: 'Style', color: '#d946ef' }
+        ]
+      };
+    case 'design_effect_atom':
+      return {
+        inputs: [
+          { id: 'varIn', label: 'token : Var', portType: 'DesignVariable', accepts: ['DesignVariable', 'MathSignal'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'effect', label: `${node.effectType} : FX`, portType: 'DesignEffect', color: '#a855f7' }
+        ]
+      };
+    case 'design_vector_atom':
+      return {
+        inputs: [
+          { id: 'paint', label: 'paint : Paint', portType: 'DesignPaint', accepts: ['DesignPaint', 'DesignVariable', 'Style'], color: '#ec4899' },
+          { id: 'effect', label: 'fx : Effect', portType: 'DesignEffect', accepts: ['DesignEffect'], color: '#a855f7' }
+        ],
+        outputs: [
+          { id: 'layer', label: `${node.shapeKind} : Layer`, portType: 'DesignLayer', color: '#6366f1' },
+          { id: 'draw', label: 'vec : DrawShape', portType: 'DrawShape', color: '#ec4899' }
+        ]
+      };
+    case 'design_layout_atom':
+      return {
+        inputs: [
+          { id: 'varIn', label: 'gap : Var', portType: 'DesignVariable', accepts: ['DesignVariable', 'Nat', 'MathSignal'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'layout', label: `${node.layoutMode} : AutoLayout`, portType: 'DesignLayout', color: '#0ea5e9' }
+        ]
+      };
+    case 'design_variable_atom':
+      return {
+        inputs: [],
+        outputs: [
+          { id: 'variable', label: `${node.tokenName} : ${node.varType}`, portType: 'DesignVariable', color: '#f59e0b' },
+          { id: 'res', label: 'res : Resource', portType: 'Resource', color: '#eab308' }
+        ]
+      };
+    case 'design_frame':
+      return {
+        inputs: [
+          { id: 'children', label: 'children : Layer', portType: 'DesignLayer', accepts: ['DesignLayer', 'VNode', 'TemplatePart'], color: '#6366f1' },
+          { id: 'layout', label: 'auto : Layout', portType: 'DesignLayout', accepts: ['DesignLayout'], color: '#0ea5e9' },
+          { id: 'paint', label: 'paint : Paint', portType: 'DesignPaint', accepts: ['DesignPaint', 'DesignVariable', 'Style'], color: '#ec4899' },
+          { id: 'effect', label: 'fx : Effect', portType: 'DesignEffect', accepts: ['DesignEffect'], color: '#a855f7' }
+        ],
+        outputs: [
+          { id: 'layer', label: `${node.frameName} : Frame`, portType: 'DesignLayer', color: '#6366f1' },
+          { id: 'vnode', label: 'ui : VNode', portType: 'VNode', color: '#06b6d4' }
+        ]
+      };
+    case 'design_text':
+      return {
+        inputs: [
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['String', 'Nat', 'Int', 'Bool', 'Display', 'DesignVariable'], color: '#38bdf8' },
+          { id: 'paint', label: 'ink : Paint', portType: 'DesignPaint', accepts: ['DesignPaint', 'DesignVariable', 'Style'], color: '#ec4899' }
+        ],
+        outputs: [
+          { id: 'layer', label: `T : Layer`, portType: 'DesignLayer', color: '#6366f1' }
+        ]
+      };
+    case 'design_component':
+      return {
+        inputs: [
+          { id: 'children', label: 'parts : Layer', portType: 'DesignLayer', accepts: ['DesignLayer', 'VNode', 'TemplatePart'], color: '#6366f1' },
+          { id: 'layout', label: 'auto : Layout', portType: 'DesignLayout', accepts: ['DesignLayout'], color: '#0ea5e9' },
+          { id: 'paint', label: 'paint : Paint', portType: 'DesignPaint', accepts: ['DesignPaint', 'DesignVariable', 'Style'], color: '#ec4899' },
+          { id: 'effect', label: 'fx : Effect', portType: 'DesignEffect', accepts: ['DesignEffect'], color: '#a855f7' }
+        ],
+        outputs: [
+          { id: 'layer', label: `❖ ${node.componentName}`, portType: 'DesignLayer', color: '#8b5cf6' },
+          { id: 'tpl', label: 'tpl : Template', portType: 'Template', color: '#d946ef' }
+        ]
+      };
+    case 'design_instance':
+      return {
+        inputs: [
+          { id: 'master', label: 'master : Comp', portType: 'DesignLayer', accepts: ['DesignLayer', 'Template'], color: '#8b5cf6' },
+          { id: 'paint', label: 'ovr : Paint', portType: 'DesignPaint', accepts: ['DesignPaint', 'DesignVariable'], color: '#ec4899' }
+        ],
+        outputs: [
+          { id: 'layer', label: `◇ ${node.instanceName}`, portType: 'DesignLayer', color: '#a855f7' }
+        ]
+      };
+    case 'design_page':
+      return {
+        inputs: [
+          { id: 'layers', label: 'frames : Layer', portType: 'DesignLayer', accepts: ['DesignLayer', 'VNode', 'Template'], color: '#6366f1' },
+          { id: 'variables', label: 'tokens : Var', portType: 'DesignVariable', accepts: ['DesignVariable', 'Resource', 'Style'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'layer', label: `${node.pageName} : Page`, portType: 'DesignLayer', color: '#2563eb' }
+        ]
+      };
+    case 'design_artboard_view':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'page', label: 'page : Design', portType: 'DesignLayer', accepts: ['DesignLayer', 'Template'], color: '#6366f1' },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onSelect', label: 'onSelect', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+    case 'design_system_board':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'page', label: 'system : Design', portType: 'DesignLayer', accepts: ['DesignLayer', 'DesignVariable', 'Template'], color: '#8b5cf6' },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' }
         ]
       };
   }

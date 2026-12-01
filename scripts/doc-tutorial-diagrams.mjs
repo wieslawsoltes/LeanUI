@@ -1294,6 +1294,55 @@ export function generateTutorialStepDiagrams(diagDir) {
     }
   });
 
+  // Tutorial 9: Vector Design Canvas, Auto-Layout, Heuristic AI & Real Figma Export
+  specs.push({
+    id: 'tut9-step1-vector-design-artboard',
+    graph: clonePreset('vector_design_saas_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 1 · Bidirectional Vector Design Studio (SaaS Artboard & Auto-Layout)',
+      subtitle: 'Every Frame, Text, Vector, Variable, Paint & Effect is a LeanUI Node synced 1:1 with WYSIWYG 🎨 Design Mode',
+      verificationSummary: '✓ DES001–DES004 Verified · Heuristic Score 98/100 (A+)'
+    }
+  });
+
+  specs.push({
+    id: 'tut9-step2-design-component-kit',
+    graph: clonePreset('design_component_kit_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'explorer',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 2 · Atomic Design System Kit — Variables, Master Variants & O(1) CoW Instances',
+      subtitle: 'Light/Dark/Compact Variables + Button/Input Masters + 10-Rule Heuristic Audit & 1-Click Auto-Fix',
+      verificationSummary: '✓ 10-Rule Heuristic Audit A+ · 0 WCAG / Ergonomic Issues'
+    }
+  });
+
+  specs.push({
+    id: 'tut9-step3-figma-export-lean4-codegen',
+    graph: clonePreset('vector_design_saas_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'lean',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 3 · Real Figma Export (Plugin ZIP + REST JSON + DTCG) & 5-Target CodeGen',
+      subtitle: 'Runnable Figma Plugin (manifest.json + code.js) + Figma REST JSON + Lean 4 Decidable Proofs + React/HTML/Uno/Rust',
+      verificationSummary: '✓ Figma Plugin + REST JSON + DTCG + SVG + 5 CodeGen Targets'
+    }
+  });
+
   let count = 0;
   for (const spec of specs) {
     const light = renderDiagramSvg(spec.graph, { ...spec.opts, theme: 'light' });

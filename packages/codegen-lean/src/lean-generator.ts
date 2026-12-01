@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDcsScada, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMatrixDynSys, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments, emitLeanShaders } from '@leanui/codegen-common';
+import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDcsScada, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMatrixDynSys, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments, emitLeanShaders, emitLeanVectorDesign } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1179,6 +1179,12 @@ function emitModuleBody(
     if (node.kind === 'dynsys_scope_view') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`DynSysScopeView(${node.name}, ${node.defaultTab})`)})`;
     }
+    if (node.kind === 'design_artboard_view') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`DesignArtboardView(${node.name}, ${node.activeMode})`)})`;
+    }
+    if (node.kind === 'design_system_board') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`DesignSystemBoard(${node.name})`)})`;
+    }
     if (node.kind === 'ui_atom') {
       return `${pad}.text "div" (fun _ => ${JSON.stringify(node.text || `UiAtom(${node.atomKind})`)})`;
     }
@@ -1960,6 +1966,12 @@ function emitModuleBody(
       if (node.kind === 'dynsys_scope_view') {
         return `${pad}.text "section" ${JSON.stringify(`DynSysScopeView(${node.name})`)} "" "" none`;
       }
+      if (node.kind === 'design_artboard_view') {
+        return `${pad}.text "section" ${JSON.stringify(`DesignArtboardView(${node.name})`)} "" "" none`;
+      }
+      if (node.kind === 'design_system_board') {
+        return `${pad}.text "section" ${JSON.stringify(`DesignSystemBoard(${node.name})`)} "" "" none`;
+      }
       if (node.kind === 'ui_atom') {
         return `${pad}.text "div" ${JSON.stringify(node.text || `UiAtom(${node.name})`)} "" "" none`;
       }
@@ -2194,6 +2206,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const matrixLines = emitLeanMatrixDynSys(graph);
   if (matrixLines.length) {
     lines.push(...matrixLines);
+  }
+  const vectorDesignLines = emitLeanVectorDesign(graph);
+  if (vectorDesignLines.length) {
+    lines.push(...vectorDesignLines);
   }
 
   if (importLeanUI) {

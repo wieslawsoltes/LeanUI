@@ -1362,6 +1362,63 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
         ]
       };
     }
+  },
+  {
+    id: 'vector_design_saas_artboard',
+    name: 'Vector Design SaaS Product Artboard & Figma Export',
+    kind: 'design',
+    category: 'Vector Design & Systems',
+    defaultFolder: 'Design/Artboards',
+    defaultName: 'SaaSProductDesign',
+    description: 'Bidirectionally synced Auto-Layout Vector Design artboard with Light/Dark variables, KPI cards, reusable CTA component, heuristic audit & 1-click Figma export.',
+    tags: ['design', 'vector', 'autolayout', 'tokens', 'figma', 'wysiwyg'],
+    createGraph: (name) => {
+      const g = clonePreset('vector_design_saas_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'atomic_design_component_kit',
+    name: 'Atomic Design System & Component Variant Kit',
+    kind: 'design',
+    category: 'Vector Design & Systems',
+    defaultFolder: 'Design/Components',
+    defaultName: 'DesignComponentKit',
+    description: 'Reusable Button/Input master components, O(1) CoW component instances, semantic Light/Dark variables, Heuristic Design Audit & Figma Plugin export.',
+    tags: ['design', 'components', 'variants', 'variables', 'figma', 'tokens'],
+    createGraph: (name) => {
+      const g = clonePreset('design_component_kit_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'design_token_variable_collection',
+    name: 'Multi-Mode Design Variable Collection (Light / Dark / Compact)',
+    kind: 'design',
+    category: 'Vector Design & Systems',
+    defaultFolder: 'Design/Tokens',
+    defaultName: 'SemanticDesignVariables',
+    description: 'Standalone multi-mode COLOR & FLOAT variable atoms exporting cleanly to Figma Variables & W3C DTCG .tokens.json.',
+    tags: ['design', 'tokens', 'variables', 'dtcg', 'figma'],
+    createGraph: (name) => {
+      const v1 = uid('dvar');
+      const v2 = uid('dvar');
+      const pg = uid('dpage');
+      return {
+        title: name,
+        nodes: [
+          { id: v1, category: 'design', kind: 'design_variable_atom', name: 'BrandAccent', collectionName: 'Semantic', tokenName: 'color/brand/accent', varType: 'COLOR', lightValue: '#2563eb', darkValue: '#60a5fa', x: 60, y: 80 },
+          { id: v2, category: 'design', kind: 'design_variable_atom', name: 'BaseSpacing', collectionName: 'Spacing', tokenName: 'spacing/base', varType: 'FLOAT', lightValue: '16', darkValue: '16', compactValue: '12', x: 60, y: 220 },
+          { id: pg, category: 'design', kind: 'design_page', name: `${name}Page`, pageName: name, backgroundColor: '#f1f5f9', activeMode: 'Light', gridSize: 8, enableHeuristics: true, exportFileName: name, x: 380, y: 140 }
+        ],
+        edges: [
+          { id: uid('e'), fromNode: v1, fromPort: 'variable', toNode: pg, toPort: 'variables' },
+          { id: uid('e'), fromNode: v2, fromPort: 'variable', toNode: pg, toPort: 'variables' }
+        ]
+      };
+    }
   }
 ];
 
@@ -1821,6 +1878,30 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       createModuleFromTemplate(solution, proj.id, 'matrix_engine_workbench', `${proj.namespace}Workbench`, 'Matrix Engine/Compute');
       createModuleFromTemplate(solution, proj.id, 'dynsys_control_model', `${proj.namespace}ControlLoop`, 'Dynamic Systems/Models');
       createModuleFromTemplate(solution, proj.id, 'matrix_gpu_compute_pipeline', `${proj.namespace}Kernels`, 'Matrix Engine/Kernels');
+      return proj;
+    }
+  },
+  {
+    id: 'vector_design_system_layer',
+    name: 'Vector Design, Auto-Layout & Figma Export Layer',
+    category: 'Design & UI',
+    defaultNamespace: 'VectorDesign',
+    color: '#6366f1',
+    description: 'Bidirectional WYSIWYG Vector Design Artboards, Atomic Component Variant Kit, Multi-Mode Variables, Heuristic Audit & 1-Click Figma Export.',
+    folders: ['Design/Artboards', 'Design/Components', 'Design/Tokens'],
+    modulesSummary: ['SaaSProductDesign (Auto-Layout Artboard)', 'DesignComponentKit (Master Variants)', 'SemanticDesignVariables (Light/Dark)'],
+    tags: ['design', 'vector', 'autolayout', 'components', 'tokens', 'figma'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#6366f1',
+        description: 'Vector Design Artboards, Atomic Components, Design Variables & Figma Export',
+        folders: ['Design/Artboards', 'Design/Components', 'Design/Tokens'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'vector_design_saas_artboard', `${proj.namespace}SaaSArtboard`, 'Design/Artboards');
+      createModuleFromTemplate(solution, proj.id, 'atomic_design_component_kit', `${proj.namespace}ComponentKit`, 'Design/Components');
+      createModuleFromTemplate(solution, proj.id, 'design_token_variable_collection', `${proj.namespace}Tokens`, 'Design/Tokens');
       return proj;
     }
   }
@@ -3703,6 +3784,77 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.activeModuleId = matProj.modules[0].id;
       sln.entryModuleId = matProj.modules[0].id;
       sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', matProj.modules[0].id, 'Matrix Engine + GPU Compute QA')];
+      return sln;
+    }
+  },
+  {
+    id: 'vector_design_product_studio',
+    name: 'Vector Design System & Figma-Ready Product Studio',
+    category: 'Design System',
+    badge: '1 Project · 3 Vector Design Modules',
+    description: 'Complete WYSIWYG Vector Design workspace with Auto-Layout SaaS Artboards, Master Component Variant Kit, Multi-Mode Variables, Heuristic Audit & 1-Click Figma Export.',
+    projectsSummary: [
+      'VectorDesign (SaaS Artboard + Atomic Component Kit + Semantic Variables)'
+    ],
+    tags: ['design', 'vector', 'autolayout', 'components', 'heuristics', 'figma'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Vector Design System & Figma-Ready Product Studio');
+      const proj = createProjectFromTemplate(sln, 'vector_design_system_layer', 'VectorDesign', {
+        namespace: 'VectorDesign',
+        color: '#6366f1'
+      });
+      if (proj.modules[1] && proj.modules[0]) {
+        addWorkflowLink(sln, {
+          fromModuleId: proj.modules[1].id,
+          fromPort: 'output',
+          toModuleId: proj.modules[0].id,
+          toPort: 'input',
+          kind: 'dependency',
+          label: 'Component Kit → Product Artboards'
+        });
+      }
+      sln.activeModuleId = proj.modules[0].id;
+      sln.entryModuleId = proj.modules[0].id;
+      sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'responsive_trio', proj.modules[0].id, 'Design Artboards QA')];
+      return sln;
+    }
+  },
+  {
+    id: 'verified_design_to_code_suite',
+    name: 'End-to-End Verified Vector Design → ControlTemplates & React/Uno/Rust Suite',
+    category: 'Design System',
+    badge: '2 Projects · 5 Design & UI Modules',
+    description: 'Unites WYSIWYG Vector Design Artboards & Figma Export with Lean 4 Verified ControlTemplates and multi-target production UI screens.',
+    projectsSummary: [
+      'VectorDesign (SaaS Artboard + Component Kit + Variables)',
+      'CoreDesignSystem (Verified Design Portal + Templated Kit)'
+    ],
+    tags: ['design', 'figma', 'templates', 'wcag', 'lean4', 'codegen'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'End-to-End Verified Vector Design to Production Code Suite');
+      const vdProj = createProjectFromTemplate(sln, 'vector_design_system_layer', 'VectorDesign', {
+        namespace: 'VectorDesign',
+        color: '#6366f1'
+      });
+      const dsProj = createProjectFromTemplate(sln, 'design_system', 'CoreDesignSystem', {
+        namespace: 'CoreDesignSystem',
+        color: '#d946ef',
+        references: [vdProj.id]
+      });
+      if (vdProj.modules[0] && dsProj.modules[0]) {
+        addWorkflowLink(sln, {
+          fromModuleId: vdProj.modules[0].id,
+          fromPort: 'output',
+          toModuleId: dsProj.modules[0].id,
+          toPort: 'input',
+          kind: 'navigate',
+          label: 'Inspect Verified Production UI →',
+          transition: 'fade'
+        });
+      }
+      sln.activeModuleId = vdProj.modules[0].id;
+      sln.entryModuleId = vdProj.modules[0].id;
+      sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', vdProj.modules[0].id, 'Design to Code QA')];
       return sln;
     }
   }
