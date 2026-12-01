@@ -72,11 +72,11 @@ export type PortType =
   | 'ShaderStage'
   | 'ShaderPipeline'
   | 'GpuBuffer'
-  | 'MatlabMatrix'
-  | 'MatlabWorkspace'
-  | 'MatlabKernel'
-  | 'SimulinkSignal'
-  | 'SimulinkModel';
+  | 'DenseMatrix'
+  | 'NumericWorkspace'
+  | 'ComputeKernel'
+  | 'DynamicSignal'
+  | 'DynSysModel';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic' | 'lean_axiom_atom';
@@ -119,14 +119,14 @@ export type ViewModelNodeKind =
   | 'shader_expr_atom'
   | 'shader_workgroup_atom'
   | 'shader_compute_stage'
-  | 'matlab_op_atom'
-  | 'matlab_gpu_kernel_atom'
-  | 'simulink_signal_atom'
-  | 'simulink_block_atom'
-  | 'matlab_script'
-  | 'simulink_subsystem'
-  | 'simulink_solver'
-  | 'simulink_model';
+  | 'matrix_op_atom'
+  | 'compute_gpu_kernel_atom'
+  | 'dynsys_signal_atom'
+  | 'dynsys_block_atom'
+  | 'matrix_script'
+  | 'dynsys_subsystem'
+  | 'ode_solver'
+  | 'dynsys_model';
 export type DataNodeKind =
   | 'datasource'
   | 'data_query'
@@ -142,8 +142,8 @@ export type DataNodeKind =
   | 'dcs_historian'
   | 'shader_uniform_atom'
   | 'shader_buffer_atom'
-  | 'matlab_matrix_atom'
-  | 'matlab_workspace';
+  | 'matrix_array_atom'
+  | 'numeric_workspace';
 export type DesignNodeKind =
   | 'style'
   | 'resource'
@@ -264,8 +264,8 @@ export type ViewNodeKind =
   | 'hmi_trend_historian'
   | 'ui_shader_surface'
   | 'shader_compute_studio'
-  | 'matlab_studio_view'
-  | 'simulink_scope_view';
+  | 'matrix_workbench_view'
+  | 'dynsys_scope_view';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1494,14 +1494,14 @@ export type ViewModelNode =
   | ShaderExprAtomNode
   | ShaderWorkgroupAtomNode
   | ShaderComputeStageNode
-  | MatlabOpAtomNode
-  | MatlabGpuKernelAtomNode
-  | SimulinkSignalAtomNode
-  | SimulinkBlockAtomNode
-  | MatlabScriptNode
-  | SimulinkSubsystemNode
-  | SimulinkSolverNode
-  | SimulinkModelNode;
+  | MatrixOpAtomNode
+  | ComputeGpuKernelAtomNode
+  | DynSysSignalAtomNode
+  | DynSysBlockAtomNode
+  | MatrixScriptNode
+  | DynSysSubsystemNode
+  | OdeSolverNode
+  | DynSysModelNode;
 
 export type DesignNode =
   | StyleTokenNode
@@ -2063,10 +2063,10 @@ export interface ShaderComputeStudioNode extends BaseNode {
 }
 
 /* =========================================================================
- * MATLAB ENGINE & SIMULINK HARDWARE-ACCELERATED (WebGPU + SIMD) SUBSYSTEM
+ * MATRIX ENGINE & DYNAMIC SYSTEMS HARDWARE-ACCELERATED (WebGPU + SIMD) SUBSYSTEM
  * ========================================================================= */
 
-export type MatlabMatrixGeneratorKind =
+export type MatrixGeneratorKind =
   | 'literal'
   | 'zeros'
   | 'ones'
@@ -2077,7 +2077,7 @@ export type MatlabMatrixGeneratorKind =
   | 'magic'
   | 'hilb';
 
-export type MatlabOpKind =
+export type MatrixOpKind =
   | 'mtimes'
   | 'times'
   | 'plus'
@@ -2107,9 +2107,9 @@ export type MatlabOpKind =
   | 'sqrt'
   | 'abs';
 
-export type MatlabAccelTarget = 'auto' | 'webgpu_compute' | 'simd_f64';
+export type ComputeAccelTarget = 'auto' | 'webgpu_compute' | 'simd_f64';
 
-export type MatlabGpuKernelKind =
+export type ComputeGpuKernelKind =
   | 'gemm_tiled'
   | 'fft_radix2'
   | 'conv1d'
@@ -2118,7 +2118,7 @@ export type MatlabGpuKernelKind =
   | 'elementwise_simd'
   | 'custom_wgsl';
 
-export type SimulinkSignalSourceKind =
+export type DynSysSignalSourceKind =
   | 'step'
   | 'sine'
   | 'chirp'
@@ -2128,7 +2128,7 @@ export type SimulinkSignalSourceKind =
   | 'band_limited_white_noise'
   | 'from_workspace';
 
-export type SimulinkBlockKind =
+export type DynSysBlockKind =
   | 'gain'
   | 'sum'
   | 'product'
@@ -2149,7 +2149,7 @@ export type SimulinkBlockKind =
   | 'quantizer'
   | 'lookup_1d';
 
-export type SimulinkSolverKind =
+export type OdeSolverKind =
   | 'ode45_dormand_prince'
   | 'ode4_rk4'
   | 'ode23_bogacki'
@@ -2157,12 +2157,12 @@ export type SimulinkSolverKind =
   | 'ode15s_bdf_stiff'
   | 'discrete_fixed';
 
-/** Tier 0 Atomic MATLAB Dense Matrix / N-D Array Buffer (SIMD-aligned Float64/Float32 + WebGPU Storage). */
-export interface MatlabMatrixAtomNode extends BaseNode {
+/** Tier 0 Atomic Matrix Engine Dense Matrix / N-D Array Buffer (SIMD-aligned Float64/Float32 + WebGPU Storage). */
+export interface MatrixArrayAtomNode extends BaseNode {
   category: 'data';
-  kind: 'matlab_matrix_atom';
+  kind: 'matrix_array_atom';
   varName: string;
-  generator: MatlabMatrixGeneratorKind;
+  generator: MatrixGeneratorKind;
   rows: number;
   cols: number;
   valuesLiteral: string;
@@ -2173,25 +2173,25 @@ export interface MatlabMatrixAtomNode extends BaseNode {
   description?: string;
 }
 
-/** Tier 0 Atomic MATLAB Linear Algebra / BLAS / FFT / DSP Operator. */
-export interface MatlabOpAtomNode extends BaseNode {
+/** Tier 0 Atomic Matrix Engine Linear Algebra / BLAS / FFT / DSP Operator. */
+export interface MatrixOpAtomNode extends BaseNode {
   category: 'viewmodel';
-  kind: 'matlab_op_atom';
+  kind: 'matrix_op_atom';
   outputVar: string;
-  opKind: MatlabOpKind;
+  opKind: MatrixOpKind;
   argA: string;
   argB?: string;
-  accelTarget: MatlabAccelTarget;
+  accelTarget: ComputeAccelTarget;
   workgroupSize: number;
   description?: string;
 }
 
 /** Tier 0 Atomic Hardware-Accelerated WebGPU @compute & SIMD Kernel Descriptor. */
-export interface MatlabGpuKernelAtomNode extends BaseNode {
+export interface ComputeGpuKernelAtomNode extends BaseNode {
   category: 'viewmodel';
-  kind: 'matlab_gpu_kernel_atom';
+  kind: 'compute_gpu_kernel_atom';
   kernelName: string;
-  kernelKind: MatlabGpuKernelKind;
+  kernelKind: ComputeGpuKernelKind;
   workgroupX: number;
   workgroupY: number;
   tileSize: number;
@@ -2202,12 +2202,12 @@ export interface MatlabGpuKernelAtomNode extends BaseNode {
   description?: string;
 }
 
-/** Tier 0 Atomic Simulink Continuous / Discrete Signal Source. */
-export interface SimulinkSignalAtomNode extends BaseNode {
+/** Tier 0 Atomic Dynamic Systems Continuous / Discrete Signal Source. */
+export interface DynSysSignalAtomNode extends BaseNode {
   category: 'viewmodel';
-  kind: 'simulink_signal_atom';
+  kind: 'dynsys_signal_atom';
   signalName: string;
-  sourceKind: SimulinkSignalSourceKind;
+  sourceKind: DynSysSignalSourceKind;
   amplitude: number;
   frequencyHz: number;
   phaseRad: number;
@@ -2218,12 +2218,12 @@ export interface SimulinkSignalAtomNode extends BaseNode {
   workspaceVar?: string;
 }
 
-/** Tier 0 Atomic Simulink Continuous / Discrete Control & Signal Processing Block. */
-export interface SimulinkBlockAtomNode extends BaseNode {
+/** Tier 0 Atomic Dynamic Systems Continuous / Discrete Control & Signal Processing Block. */
+export interface DynSysBlockAtomNode extends BaseNode {
   category: 'viewmodel';
-  kind: 'simulink_block_atom';
+  kind: 'dynsys_block_atom';
   blockLabel: string;
-  blockKind: SimulinkBlockKind;
+  blockKind: DynSysBlockKind;
   gain: number;
   numCoeffs: string;
   denCoeffs: string;
@@ -2240,23 +2240,23 @@ export interface SimulinkBlockAtomNode extends BaseNode {
   lookupTableY?: string;
 }
 
-/** Tier 1 Composite MATLAB `.m` Script & Function Execution Engine (100% atomic-backed + sub-program). */
-export interface MatlabScriptNode extends BaseNode {
+/** Tier 1 Composite matrix-script `.m` Script & Function Execution Engine (100% atomic-backed + sub-program). */
+export interface MatrixScriptNode extends BaseNode {
   category: 'viewmodel';
-  kind: 'matlab_script';
+  kind: 'matrix_script';
   scriptName: string;
   code: string;
-  accelTarget: MatlabAccelTarget;
+  accelTarget: ComputeAccelTarget;
   autoRun: boolean;
   exportVars: string[];
   description?: string;
   subGraph?: SpecGraph;
 }
 
-/** Tier 1 Composite MATLAB Workspace & Variable Registry (connects matrices, ops, scripts & GPU kernels). */
-export interface MatlabWorkspaceNode extends BaseNode {
+/** Tier 1 Composite Matrix Engine Workspace & Variable Registry (connects matrices, ops, scripts & GPU kernels). */
+export interface NumericWorkspaceNode extends BaseNode {
   category: 'data';
-  kind: 'matlab_workspace';
+  kind: 'numeric_workspace';
   workspaceName: string;
   defaultPrecision: 'f64_simd' | 'f32_webgpu';
   enableWebGpu: boolean;
@@ -2266,10 +2266,10 @@ export interface MatlabWorkspaceNode extends BaseNode {
   subGraph?: SpecGraph;
 }
 
-/** Tier 1 Composite Reusable Simulink Masked Subsystem (nested Inport/Outport sub-graph). */
-export interface SimulinkSubsystemNode extends BaseNode {
+/** Tier 1 Composite Reusable Dynamic Systems Masked Subsystem (nested Inport/Outport sub-graph). */
+export interface DynSysSubsystemNode extends BaseNode {
   category: 'viewmodel';
-  kind: 'simulink_subsystem';
+  kind: 'dynsys_subsystem';
   subsystemName: string;
   maskParams: string;
   executionMode: 'virtual' | 'atomic' | 'triggered' | 'enabled';
@@ -2280,11 +2280,11 @@ export interface SimulinkSubsystemNode extends BaseNode {
   subGraph?: SpecGraph;
 }
 
-/** Tier 1 Composite Simulink Fixed/Variable-Step ODE & GPU Batch Sweep Solver. */
-export interface SimulinkSolverNode extends BaseNode {
+/** Tier 1 Composite Dynamic Systems Fixed/Variable-Step ODE & GPU Batch Sweep Solver. */
+export interface OdeSolverNode extends BaseNode {
   category: 'viewmodel';
-  kind: 'simulink_solver';
-  solverKind: SimulinkSolverKind;
+  kind: 'ode_solver';
+  solverKind: OdeSolverKind;
   startTime: number;
   stopTime: number;
   fixedStep: number;
@@ -2296,10 +2296,10 @@ export interface SimulinkSolverNode extends BaseNode {
   subGraph?: SpecGraph;
 }
 
-/** Tier 1 Composite Full Simulink Block Diagram Model. */
-export interface SimulinkModelNode extends BaseNode {
+/** Tier 1 Composite Full Dynamic Systems Block Diagram Model. */
+export interface DynSysModelNode extends BaseNode {
   category: 'viewmodel';
-  kind: 'simulink_model';
+  kind: 'dynsys_model';
   modelName: string;
   sampleTime: number;
   enableRealTimePacing: boolean;
@@ -2309,10 +2309,10 @@ export interface SimulinkModelNode extends BaseNode {
   subGraph?: SpecGraph;
 }
 
-/** Tier 2 Interactive Live MATLAB Engine Command Window, Workspace Inspector, Plotter & WebGPU Workbench. */
-export interface MatlabStudioViewNode extends BaseNode {
+/** Tier 2 Interactive Live Matrix Engine Command Window, Workspace Inspector, Plotter & WebGPU Workbench. */
+export interface MatrixWorkbenchViewNode extends BaseNode {
   category: 'view';
-  kind: 'matlab_studio_view';
+  kind: 'matrix_workbench_view';
   title: string;
   widthPx: number;
   heightPx: number;
@@ -2326,10 +2326,10 @@ export interface MatlabStudioViewNode extends BaseNode {
   subGraph?: SpecGraph;
 }
 
-/** Tier 2 Interactive Live Simulink Block Diagram, Multi-Channel Oscilloscope, FFT & Step-Response Analyzer. */
-export interface SimulinkScopeViewNode extends BaseNode {
+/** Tier 2 Interactive Live Dynamic Systems Block Diagram, Multi-Channel Oscilloscope, FFT & Step-Response Analyzer. */
+export interface DynSysScopeViewNode extends BaseNode {
   category: 'view';
-  kind: 'simulink_scope_view';
+  kind: 'dynsys_scope_view';
   title: string;
   widthPx: number;
   heightPx: number;
@@ -3929,8 +3929,8 @@ export type DataNode =
   | DcsHistorianNode
   | ShaderUniformAtomNode
   | ShaderBufferAtomNode
-  | MatlabMatrixAtomNode
-  | MatlabWorkspaceNode;
+  | MatrixArrayAtomNode
+  | NumericWorkspaceNode;
 
 /* =========================================================================
  * DOMAIN OBJECT MODELS, DATABASE/ORM MAPPING, SERVICES, DI/IoC & MOCKING
@@ -4279,8 +4279,8 @@ export type ViewNode =
   | HmiTrendHistorianNode
   | UiShaderSurfaceNode
   | ShaderComputeStudioNode
-  | MatlabStudioViewNode
-  | SimulinkScopeViewNode;
+  | MatrixWorkbenchViewNode
+  | DynSysScopeViewNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -4348,14 +4348,14 @@ export type NodeByKindMap = {
   shader_expr_atom: ShaderExprAtomNode;
   shader_workgroup_atom: ShaderWorkgroupAtomNode;
   shader_compute_stage: ShaderComputeStageNode;
-  matlab_op_atom: MatlabOpAtomNode;
-  matlab_gpu_kernel_atom: MatlabGpuKernelAtomNode;
-  simulink_signal_atom: SimulinkSignalAtomNode;
-  simulink_block_atom: SimulinkBlockAtomNode;
-  matlab_script: MatlabScriptNode;
-  simulink_subsystem: SimulinkSubsystemNode;
-  simulink_solver: SimulinkSolverNode;
-  simulink_model: SimulinkModelNode;
+  matrix_op_atom: MatrixOpAtomNode;
+  compute_gpu_kernel_atom: ComputeGpuKernelAtomNode;
+  dynsys_signal_atom: DynSysSignalAtomNode;
+  dynsys_block_atom: DynSysBlockAtomNode;
+  matrix_script: MatrixScriptNode;
+  dynsys_subsystem: DynSysSubsystemNode;
+  ode_solver: OdeSolverNode;
+  dynsys_model: DynSysModelNode;
   datasource: DataSourceNode;
   data_query: DataQueryNode;
   query_op_atom: QueryOpAtomNode;
@@ -4363,8 +4363,8 @@ export type NodeByKindMap = {
   dcs_historian: DcsHistorianNode;
   shader_uniform_atom: ShaderUniformAtomNode;
   shader_buffer_atom: ShaderBufferAtomNode;
-  matlab_matrix_atom: MatlabMatrixAtomNode;
-  matlab_workspace: MatlabWorkspaceNode;
+  matrix_array_atom: MatrixArrayAtomNode;
+  numeric_workspace: NumericWorkspaceNode;
   schema_field: SchemaFieldNode;
   schema_relation: SchemaRelationNode;
   schema_index: SchemaIndexNode;
@@ -4496,8 +4496,8 @@ export type NodeByKindMap = {
   hmi_trend_historian: HmiTrendHistorianNode;
   ui_shader_surface: UiShaderSurfaceNode;
   shader_compute_studio: ShaderComputeStudioNode;
-  matlab_studio_view: MatlabStudioViewNode;
-  simulink_scope_view: SimulinkScopeViewNode;
+  matrix_workbench_view: MatrixWorkbenchViewNode;
+  dynsys_scope_view: DynSysScopeViewNode;
 };
 
 export interface GraphEdge {
@@ -4572,8 +4572,8 @@ export type PresetKey =
   | 'scada_power_water_telemetry'
   | 'shader_webgpu_ui_pipeline_studio'
   | 'shader_compute_physics_lab'
-  | 'matlab_engine_gpu_studio'
-  | 'simulink_flight_control_studio';
+  | 'matrix_engine_gpu_studio'
+  | 'dynsys_flight_control_studio';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -4909,7 +4909,7 @@ export type ModuleTemplateCategory =
   | 'Math & Physics'
   | 'DCS / SCADA / HMI'
   | 'Shaders & WebGPU'
-  | 'MATLAB & Simulink';
+  | 'Matrix & Dynamic Systems';
 
 export interface ModuleTemplateMeta {
   id: string;

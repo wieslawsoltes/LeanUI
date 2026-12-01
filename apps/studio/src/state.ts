@@ -109,13 +109,13 @@ export interface SubProgramNavFrame {
     | 'ui_shader_effect'
     | 'ui_shader_surface'
     | 'shader_compute_studio'
-    | 'matlab_script'
-    | 'matlab_workspace'
-    | 'simulink_subsystem'
-    | 'simulink_solver'
-    | 'simulink_model'
-    | 'matlab_studio_view'
-    | 'simulink_scope_view'
+    | 'matrix_script'
+    | 'numeric_workspace'
+    | 'dynsys_subsystem'
+    | 'ode_solver'
+    | 'dynsys_model'
+    | 'matrix_workbench_view'
+    | 'dynsys_scope_view'
     | 'atomic_block';
   /** Original complex node kind when editing an on-the-fly Copy-on-Write atomic block sub-graph. */
   atomicTargetKind?: NodeKind;
@@ -694,13 +694,13 @@ export function syncActiveSubProgramBack(state: StudioState): void {
       frame.scopeKind === 'ui_shader_effect' ||
       frame.scopeKind === 'ui_shader_surface' ||
       frame.scopeKind === 'shader_compute_studio' ||
-      frame.scopeKind === 'matlab_script' ||
-      frame.scopeKind === 'matlab_workspace' ||
-      frame.scopeKind === 'simulink_subsystem' ||
-      frame.scopeKind === 'simulink_solver' ||
-      frame.scopeKind === 'simulink_model' ||
-      frame.scopeKind === 'matlab_studio_view' ||
-      frame.scopeKind === 'simulink_scope_view'
+      frame.scopeKind === 'matrix_script' ||
+      frame.scopeKind === 'numeric_workspace' ||
+      frame.scopeKind === 'dynsys_subsystem' ||
+      frame.scopeKind === 'ode_solver' ||
+      frame.scopeKind === 'dynsys_model' ||
+      frame.scopeKind === 'matrix_workbench_view' ||
+      frame.scopeKind === 'dynsys_scope_view'
     ) {
       const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === frame.scopeKind);
       if (target && 'subGraph' in target) {

@@ -75,13 +75,13 @@ import {
   shaderVertexToSubGraph,
   uiShaderEffectToSubGraph,
   uiShaderSurfaceToSubGraph,
-  matlabScriptToSubGraph,
-  matlabWorkspaceToSubGraph,
-  simulinkSubsystemToSubGraph,
-  simulinkSolverToSubGraph,
-  simulinkModelToSubGraph,
-  matlabStudioViewToSubGraph,
-  simulinkScopeViewToSubGraph,
+  matrixScriptToSubGraph,
+  numericWorkspaceToSubGraph,
+  dynsysSubsystemToSubGraph,
+  odeSolverToSubGraph,
+  dynsysModelToSubGraph,
+  matrixWorkbenchViewToSubGraph,
+  dynsysScopeViewToSubGraph,
   isComplexNodeKind,
   resolveEffectiveAtomicGraph,
   material3DToSubGraph,
@@ -1939,13 +1939,13 @@ function enterSubProgram(nodeId: string): void {
     node.kind === 'ui_shader_effect' ||
     node.kind === 'ui_shader_surface' ||
     node.kind === 'shader_compute_studio' ||
-    node.kind === 'matlab_script' ||
-    node.kind === 'matlab_workspace' ||
-    node.kind === 'simulink_subsystem' ||
-    node.kind === 'simulink_solver' ||
-    node.kind === 'simulink_model' ||
-    node.kind === 'matlab_studio_view' ||
-    node.kind === 'simulink_scope_view';
+    node.kind === 'matrix_script' ||
+    node.kind === 'numeric_workspace' ||
+    node.kind === 'dynsys_subsystem' ||
+    node.kind === 'ode_solver' ||
+    node.kind === 'dynsys_model' ||
+    node.kind === 'matrix_workbench_view' ||
+    node.kind === 'dynsys_scope_view';
 
   // Universal Copy-on-Write Atomic Block drill-down for ALL other complex blocks!
   if (!isSpecializedContainer) {
@@ -2148,26 +2148,26 @@ function enterSubProgram(nodeId: string): void {
     } else if (node.kind === 'shader_compute_studio') {
       subGraph = shaderComputeStudioToSubGraph(node);
       node.subGraph = subGraph;
-    } else if (node.kind === 'matlab_script') {
-      subGraph = matlabScriptToSubGraph(node);
+    } else if (node.kind === 'matrix_script') {
+      subGraph = matrixScriptToSubGraph(node);
       node.subGraph = subGraph;
-    } else if (node.kind === 'matlab_workspace') {
-      subGraph = matlabWorkspaceToSubGraph(node);
+    } else if (node.kind === 'numeric_workspace') {
+      subGraph = numericWorkspaceToSubGraph(node);
       node.subGraph = subGraph;
-    } else if (node.kind === 'simulink_subsystem') {
-      subGraph = simulinkSubsystemToSubGraph(node);
+    } else if (node.kind === 'dynsys_subsystem') {
+      subGraph = dynsysSubsystemToSubGraph(node);
       node.subGraph = subGraph;
-    } else if (node.kind === 'simulink_solver') {
-      subGraph = simulinkSolverToSubGraph(node);
+    } else if (node.kind === 'ode_solver') {
+      subGraph = odeSolverToSubGraph(node);
       node.subGraph = subGraph;
-    } else if (node.kind === 'simulink_model') {
-      subGraph = simulinkModelToSubGraph(node);
+    } else if (node.kind === 'dynsys_model') {
+      subGraph = dynsysModelToSubGraph(node);
       node.subGraph = subGraph;
-    } else if (node.kind === 'matlab_studio_view') {
-      subGraph = matlabStudioViewToSubGraph(node);
+    } else if (node.kind === 'matrix_workbench_view') {
+      subGraph = matrixWorkbenchViewToSubGraph(node);
       node.subGraph = subGraph;
-    } else if (node.kind === 'simulink_scope_view') {
-      subGraph = simulinkScopeViewToSubGraph(node);
+    } else if (node.kind === 'dynsys_scope_view') {
+      subGraph = dynsysScopeViewToSubGraph(node);
       node.subGraph = subGraph;
     } else {
       subGraph = { title: node.name, nodes: [], edges: [] };
@@ -2248,13 +2248,13 @@ function enterSubProgram(nodeId: string): void {
     ui_shader_effect: 'UI Shader Effect Sub-Program',
     ui_shader_surface: 'WebGPU UI Shader Surface Sub-Program',
     shader_compute_studio: 'WebGPU Compute Lab Sub-Program',
-    matlab_script: 'MATLAB .m Script Sub-Program',
-    matlab_workspace: 'MATLAB Workspace Sub-Program',
-    simulink_subsystem: 'Simulink Masked Subsystem',
-    simulink_solver: 'Simulink ODE45 GPU Solver Sub-Program',
-    simulink_model: 'Simulink Block Diagram Model',
-    matlab_studio_view: 'MATLAB Workbench Sub-Program',
-    simulink_scope_view: 'Simulink Scope Sub-Program'
+    matrix_script: 'matrix-script .m Script Sub-Program',
+    numeric_workspace: 'Matrix Engine Workspace Sub-Program',
+    dynsys_subsystem: 'Dynamic Systems Masked Subsystem',
+    ode_solver: 'Dynamic Systems ODE45 GPU Solver Sub-Program',
+    dynsys_model: 'Dynamic Systems Block Diagram Model',
+    matrix_workbench_view: 'Matrix Engine Workbench Sub-Program',
+    dynsys_scope_view: 'Dynamic Systems Scope Sub-Program'
   };
   showToast(`Entered ${scopeLabels[node.kind] || 'Sub-Program'}: ${node.name}`);
 }
@@ -2893,8 +2893,8 @@ function loadPreset(key: PresetKey): void {
     scada_power_water_telemetry: 'mod_scada_power_water_telemetry',
     shader_webgpu_ui_pipeline_studio: 'mod_shader_webgpu_ui_pipeline_studio',
     shader_compute_physics_lab: 'mod_shader_compute_physics_lab',
-    matlab_engine_gpu_studio: 'mod_matlab_engine_gpu_studio',
-    simulink_flight_control_studio: 'mod_simulink_flight_control_studio'
+    matrix_engine_gpu_studio: 'mod_matrix_engine_gpu_studio',
+    dynsys_flight_control_studio: 'mod_dynsys_flight_control_studio'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;
@@ -3364,7 +3364,7 @@ function bootstrap(): void {
     'lean_axiom_atom', 'audio_sample_atom', 'video_frame_atom',
     'dcs_tag_atom', 'dcs_signal_atom', 'dcs_interlock_atom', 'dcs_alarm_atom', 'dcs_mimic_atom',
     'shader_uniform_atom', 'shader_expr_atom', 'shader_vertex_attr_atom', 'shader_buffer_atom', 'shader_workgroup_atom',
-    'matlab_matrix_atom', 'matlab_op_atom', 'matlab_gpu_kernel_atom', 'simulink_signal_atom', 'simulink_block_atom',
+    'matrix_array_atom', 'matrix_op_atom', 'compute_gpu_kernel_atom', 'dynsys_signal_atom', 'dynsys_block_atom',
     'tpl_prop', 'tpl_resource', 'tpl_part', 'tpl_trigger', 'reroute', 'portal_out', 'portal_in'
   ]);
   const VIEW_PALETTE_KINDS = new Set([
@@ -3374,7 +3374,7 @@ function bootstrap(): void {
     'table', 'tree_view', 'navbar', 'nav_rail', 'command_bar', 'dock_layout', 'dock_pane', 'tab_view', 'tab_page',
     'badge', 'avatar', 'divider', 'templated_control', 'canvas_2d', 'viewport_3d', 'rich_document', 'audio_editor',
     'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom', 'db_workbench',
-    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio', 'matlab_studio_view', 'simulink_scope_view'
+    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio', 'matrix_workbench_view', 'dynsys_scope_view'
   ]);
   const applyPaletteFilter = () => {
     const q = (paletteSearchInput?.value || '').trim().toLowerCase();

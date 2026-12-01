@@ -1,9 +1,9 @@
 import type { PresetDefinition } from '../types.js';
 
-export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
-  key: 'matlab_engine_gpu_studio',
-  label: '🧮 MATLAB Engine & WebGPU Linear Algebra / FFT DSP Studio',
-  title: 'MatlabEngineGpuStudio',
+export const MATRIX_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
+  key: 'matrix_engine_gpu_studio',
+  label: '🧮 Matrix Engine & WebGPU Linear Algebra / FFT DSP Studio',
+  title: 'MatrixEngineGpuStudio',
   nodes: [
     // ViewModel State & Formal Bounds
     {
@@ -39,17 +39,17 @@ export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
       id: 'inv_gpu_safe',
       category: 'viewmodel',
       kind: 'invariant',
-      name: 'matlabBoundsSafe',
+      name: 'matrixBoundsSafe',
       expr: 'signalFreqHz >= 1 && signalFreqHz <= 64 && gpuBatchSize >= 1 && gpuBatchSize <= 1024',
       x: 40,
       y: 430
     },
 
-    // Tier 0 Atomic MATLAB Matrices, Linear Algebra / FFT Ops & WebGPU Kernels
+    // Tier 0 Atomic Matrix Engine Matrices, Linear Algebra / FFT Ops & WebGPU Kernels
     {
       id: 'mat_a',
       category: 'data',
-      kind: 'matlab_matrix_atom',
+      kind: 'matrix_array_atom',
       name: 'StiffnessMatrixA',
       varName: 'A',
       generator: 'literal',
@@ -65,7 +65,7 @@ export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'mat_b',
       category: 'data',
-      kind: 'matlab_matrix_atom',
+      kind: 'matrix_array_atom',
       name: 'LoadVectorB',
       varName: 'b',
       generator: 'literal',
@@ -81,7 +81,7 @@ export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'mat_t',
       category: 'data',
-      kind: 'matlab_matrix_atom',
+      kind: 'matrix_array_atom',
       name: 'TimeAxisT',
       varName: 't',
       generator: 'linspace',
@@ -99,7 +99,7 @@ export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'op_solve',
       category: 'viewmodel',
-      kind: 'matlab_op_atom',
+      kind: 'matrix_op_atom',
       name: 'LinearSolveAxB',
       outputVar: 'x_sol',
       opKind: 'ldivide',
@@ -114,7 +114,7 @@ export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'op_eig',
       category: 'viewmodel',
-      kind: 'matlab_op_atom',
+      kind: 'matrix_op_atom',
       name: 'ModalEigenvalues',
       outputVar: 'lambda',
       opKind: 'eig',
@@ -128,9 +128,9 @@ export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'gpu_gemm',
       category: 'viewmodel',
-      kind: 'matlab_gpu_kernel_atom',
+      kind: 'compute_gpu_kernel_atom',
       name: 'WebGpuTiledGemm',
-      kernelName: 'matlab_tiled_gemm_16x16',
+      kernelName: 'matrix_tiled_gemm_16x16',
       kernelKind: 'gemm_tiled',
       workgroupX: 16,
       workgroupY: 16,
@@ -143,42 +143,42 @@ export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
       y: 360
     },
 
-    // Tier 1 Composite MATLAB Workspace & `.m` Script Engine
+    // Tier 1 Composite Matrix Engine Workspace & `.m` Script Engine
     {
       id: 'ws_main',
       category: 'data',
-      kind: 'matlab_workspace',
+      kind: 'numeric_workspace',
       name: 'EngineWorkspace',
       workspaceName: 'base',
       defaultPrecision: 'f64_simd',
       enableWebGpu: true,
       enableSimd: true,
       maxMemoryMb: 512,
-      description: 'Hardware-accelerated MATLAB Engine workspace (WebGPU + Float64 SIMD)',
+      description: 'Hardware-accelerated Matrix Engine workspace (WebGPU + Float64 SIMD)',
       x: 940,
       y: 100
     },
     {
       id: 'script_dsp',
       category: 'viewmodel',
-      kind: 'matlab_script',
+      kind: 'matrix_script',
       name: 'SpectralDspScript',
       scriptName: 'spectral_linalg_demo.m',
-      code: `% LeanUI MATLAB Engine — Linear Algebra, Eigenmodes & Radix-2 FFT DSP\nG = gpuArray(A);\nM = G * G';\ndetA = det(A);\ncondApprox = max(lambda) / min(lambda);\nsig = sin(2 * pi * 6 * t) + 0.45 * cos(2 * pi * 18 * t) + 0.25 * sin(2 * pi * 31 * t);\nspec = fft(sig);\nplot(t, sig, 'Composite Multi-Tone Time Signal');\ndisp(x_sol);\ndisp(detA);`,
+      code: `% LeanUI Matrix Engine — Linear Algebra, Eigenmodes & Radix-2 FFT DSP\nG = gpuArray(A);\nM = G * G';\ndetA = det(A);\ncondApprox = max(lambda) / min(lambda);\nsig = sin(2 * pi * 6 * t) + 0.45 * cos(2 * pi * 18 * t) + 0.25 * sin(2 * pi * 31 * t);\nspec = fft(sig);\nplot(t, sig, 'Composite Multi-Tone Time Signal');\ndisp(x_sol);\ndisp(detA);`,
       accelTarget: 'auto',
       autoRun: true,
       exportVars: ['A', 'b', 'x_sol', 'lambda', 'detA', 'M', 'sig', 'spec'],
-      description: 'Runs MATLAB matrix solve, gpuArray GEMM, eigen-analysis & 128-pt Radix-2 FFT',
+      description: 'Runs Matrix Engine matrix solve, gpuArray GEMM, eigen-analysis & 128-pt Radix-2 FFT',
       x: 940,
       y: 280
     },
 
-    // Tier 2 Interactive View Shell & MATLAB Workbench
+    // Tier 2 Interactive View Shell & Matrix Engine Workbench
     {
       id: 'v_root',
       category: 'view',
       kind: 'container',
-      name: 'MatlabRoot',
+      name: 'MatrixRoot',
       tag: 'main',
       layout: 'col',
       styleVariant: 'card',
@@ -189,8 +189,8 @@ export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
       id: 'v_nav',
       category: 'view',
       kind: 'navbar',
-      name: 'MatlabHeader',
-      brand: 'MATLAB Engine · WebGPU + SIMD',
+      name: 'MatrixHeader',
+      brand: 'Matrix Engine · WebGPU + SIMD',
       links: ['Command Window', 'Workspace', 'FFT & Plots', 'WGSL Kernels'],
       sticky: false,
       x: 1540,
@@ -199,9 +199,9 @@ export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'v_studio',
       category: 'view',
-      kind: 'matlab_studio_view',
-      name: 'MatlabEngineWorkbench',
-      title: 'MATLAB Engine Command Window, Workspace & WebGPU GEMM / FFT Bench',
+      kind: 'matrix_workbench_view',
+      name: 'MatrixEngineWorkbench',
+      title: 'Matrix Engine Command Window, Workspace & WebGPU GEMM / FFT Bench',
       widthPx: 720,
       heightPx: 420,
       showCommandWindow: true,
@@ -210,7 +210,7 @@ export const MATLAB_ENGINE_GPU_STUDIO_PRESET: PresetDefinition = {
       showGpuBench: true,
       defaultPlotKind: 'fft_spectrum',
       accentHex: '#0ea5e9',
-      ariaLabel: 'Interactive MATLAB Engine & WebGPU Workbench',
+      ariaLabel: 'Interactive Matrix Engine & WebGPU Workbench',
       x: 1540,
       y: 160
     },

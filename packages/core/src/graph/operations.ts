@@ -2926,12 +2926,12 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
-    /* MATLAB Engine & Simulink Hardware-Accelerated Layer */
-    case 'matlab_matrix_atom':
+    /* Matrix Engine & Dynamic Systems Hardware-Accelerated Layer */
+    case 'matrix_array_atom':
       return {
         id,
         category: 'data',
-        kind: 'matlab_matrix_atom',
+        kind: 'matrix_array_atom',
         name: `Matrix${count}`,
         varName: count === 1 ? 'A' : `M${count}`,
         generator: 'literal',
@@ -2942,33 +2942,33 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         endVal: 1,
         precision: 'f64_simd',
         gpuArray: true,
-        description: 'SIMD-aligned dense MATLAB matrix / gpuArray buffer',
+        description: 'SIMD-aligned dense Matrix Engine matrix / gpuArray buffer',
         x,
         y
       };
-    case 'matlab_op_atom':
+    case 'matrix_op_atom':
       return {
         id,
         category: 'viewmodel',
-        kind: 'matlab_op_atom',
-        name: `MatlabOp${count}`,
+        kind: 'matrix_op_atom',
+        name: `MatrixOp${count}`,
         outputVar: `R${count}`,
         opKind: 'mtimes',
         argA: 'A',
         argB: 'B',
         accelTarget: 'auto',
         workgroupSize: 64,
-        description: 'Atomic MATLAB BLAS / Linear Algebra / FFT operator',
+        description: 'Atomic Matrix Engine BLAS / Linear Algebra / FFT operator',
         x,
         y
       };
-    case 'matlab_gpu_kernel_atom':
+    case 'compute_gpu_kernel_atom':
       return {
         id,
         category: 'viewmodel',
-        kind: 'matlab_gpu_kernel_atom',
+        kind: 'compute_gpu_kernel_atom',
         name: `GpuKernel${count}`,
-        kernelName: `matlab_gemm_tiled_${count}`,
+        kernelName: `matrix_gemm_tiled_${count}`,
         kernelKind: 'gemm_tiled',
         workgroupX: 16,
         workgroupY: 16,
@@ -2980,11 +2980,11 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
-    case 'simulink_signal_atom':
+    case 'dynsys_signal_atom':
       return {
         id,
         category: 'viewmodel',
-        kind: 'simulink_signal_atom',
+        kind: 'dynsys_signal_atom',
         name: `SignalSrc${count}`,
         signalName: `Reference${count}`,
         sourceKind: 'step',
@@ -2998,11 +2998,11 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
-    case 'simulink_block_atom':
+    case 'dynsys_block_atom':
       return {
         id,
         category: 'viewmodel',
-        kind: 'simulink_block_atom',
+        kind: 'dynsys_block_atom',
         name: `SimBlock${count}`,
         blockLabel: `TransferFcn ${count}`,
         blockKind: 'transfer_fcn',
@@ -3021,41 +3021,41 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
-    case 'matlab_script':
+    case 'matrix_script':
       return {
         id,
         category: 'viewmodel',
-        kind: 'matlab_script',
-        name: `MatlabScript${count}`,
+        kind: 'matrix_script',
+        name: `MatrixScript${count}`,
         scriptName: `analysis_${count}.m`,
-        code: `% MATLAB Engine Script (WebGPU + Float64 SIMD)\nA = [4 1 0; 1 3 1; 0 1 2];\nb = [1; 2; 3];\nx = A \\ b;\ne = eig(A);\ndisp(x);`,
+        code: `% Matrix Engine Script (WebGPU + Float64 SIMD)\nA = [4 1 0; 1 3 1; 0 1 2];\nb = [1; 2; 3];\nx = A \\ b;\ne = eig(A);\ndisp(x);`,
         accelTarget: 'auto',
         autoRun: true,
         exportVars: ['A', 'b', 'x', 'e'],
-        description: 'MATLAB-compatible .m script evaluator & sub-program',
+        description: 'Matrix-script .m script evaluator & sub-program',
         x,
         y
       };
-    case 'matlab_workspace':
+    case 'numeric_workspace':
       return {
         id,
         category: 'data',
-        kind: 'matlab_workspace',
-        name: `MatlabWorkspace${count}`,
+        kind: 'numeric_workspace',
+        name: `NumericWorkspace${count}`,
         workspaceName: count === 1 ? 'base' : `ws_${count}`,
         defaultPrecision: 'f64_simd',
         enableWebGpu: true,
         enableSimd: true,
         maxMemoryMb: 512,
-        description: 'MATLAB Engine Variable Workspace & gpuArray Registry',
+        description: 'Matrix Engine Variable Workspace & gpuArray Registry',
         x,
         y
       };
-    case 'simulink_subsystem':
+    case 'dynsys_subsystem':
       return {
         id,
         category: 'viewmodel',
-        kind: 'simulink_subsystem',
+        kind: 'dynsys_subsystem',
         name: `SimSubsystem${count}`,
         subsystemName: `ControllerSub${count}`,
         maskParams: 'Kp=2.4, Ki=1.1, Kd=0.45',
@@ -3063,15 +3063,15 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         sampleTime: 0,
         inportLabels: ['Ref', 'Feedback'],
         outportLabels: ['Control'],
-        description: 'Reusable masked Simulink Subsystem (double-click to edit)',
+        description: 'Reusable masked Dynamic Subsystem (double-click to edit)',
         x,
         y
       };
-    case 'simulink_solver':
+    case 'ode_solver':
       return {
         id,
         category: 'viewmodel',
-        kind: 'simulink_solver',
+        kind: 'ode_solver',
         name: `OdeSolver${count}`,
         solverKind: 'ode45_dormand_prince',
         startTime: 0,
@@ -3085,28 +3085,28 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
-    case 'simulink_model':
+    case 'dynsys_model':
       return {
         id,
         category: 'viewmodel',
-        kind: 'simulink_model',
-        name: `SimulinkModel${count}`,
+        kind: 'dynsys_model',
+        name: `DynSysModel${count}`,
         modelName: `ControlSystem${count}`,
         sampleTime: 0.02,
         enableRealTimePacing: false,
         detectAlgebraicLoops: true,
         trackedChannels: ['Reference', 'PlantOutput', 'ControlEffort', 'TrackingError'],
-        description: 'Continuous/Discrete Simulink Block Diagram Model',
+        description: 'Continuous/Discrete Dynamic Systems Block Diagram Model',
         x,
         y
       };
-    case 'matlab_studio_view':
+    case 'matrix_workbench_view':
       return {
         id,
         category: 'view',
-        kind: 'matlab_studio_view',
-        name: `MatlabWorkbench${count}`,
-        title: `MATLAB Engine & WebGPU Compute Workbench ${count}`,
+        kind: 'matrix_workbench_view',
+        name: `MatrixWorkbench${count}`,
+        title: `Matrix Engine & WebGPU Compute Workbench ${count}`,
         widthPx: 660,
         heightPx: 360,
         showCommandWindow: true,
@@ -3115,17 +3115,17 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         showGpuBench: true,
         defaultPlotKind: 'fft_spectrum',
         accentHex: '#0ea5e9',
-        ariaLabel: `MATLAB Engine Workbench ${count}`,
+        ariaLabel: `Matrix Engine Workbench ${count}`,
         x,
         y
       };
-    case 'simulink_scope_view':
+    case 'dynsys_scope_view':
       return {
         id,
         category: 'view',
-        kind: 'simulink_scope_view',
-        name: `SimulinkScope${count}`,
-        title: `Simulink Oscilloscope & ODE45 Analyzer ${count}`,
+        kind: 'dynsys_scope_view',
+        name: `DynSysScope${count}`,
+        title: `Dynamic Systems Oscilloscope & ODE45 Analyzer ${count}`,
         widthPx: 660,
         heightPx: 360,
         showDiagramOverview: true,
@@ -3135,7 +3135,7 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         showGpuBatchSweep: true,
         defaultTab: 'scope',
         accentHex: '#10b981',
-        ariaLabel: `Simulink Multi-Channel Scope ${count}`,
+        ariaLabel: `Dynamic Systems Multi-Channel Scope ${count}`,
         x,
         y
       };

@@ -23,7 +23,7 @@ export type SampleCategory =
   | 'Audio & Video DSP'
   | 'Physics & Atomic'
   | 'DCS / SCADA / HMI'
-  | 'MATLAB & Simulink';
+  | 'Matrix & Dynamic Systems';
 
 interface SampleMetaInfo {
   category: SampleCategory;
@@ -342,19 +342,19 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     summary: 'SCADA Power & Water Telemetry Studio featuring Multi-Pen Real-Time Trends and Swinging-Door Trending (SDT) Historian.',
     tags: ['scada', 'telemetry', 'historian', 'trends', 'sdt']
   },
-  matlab_engine_gpu_studio: {
-    category: 'MATLAB & Simulink',
+  matrix_engine_gpu_studio: {
+    category: 'Matrix & Dynamic Systems',
     icon: '🧮',
     color: '#0ea5e9',
-    summary: 'Full MATLAB Engine workbench with SIMD linear algebra (A\\b, eig, svd, det), Radix-2 FFT spectral analysis, tiled WebGPU @compute GEMM & live Command Window REPL.',
-    tags: ['matlab', 'webgpu', 'simd', 'gemm', 'fft', 'linalg', 'repl']
+    summary: 'Full Matrix Engine workbench with SIMD linear algebra (A\\b, eig, svd, det), Radix-2 FFT spectral analysis, tiled WebGPU @compute GEMM & live Command Window REPL.',
+    tags: ['matrix', 'webgpu', 'simd', 'gemm', 'fft', 'linalg', 'repl']
   },
-  simulink_flight_control_studio: {
-    category: 'MATLAB & Simulink',
+  dynsys_flight_control_studio: {
+    category: 'Matrix & Dynamic Systems',
     icon: '📐',
     color: '#10b981',
-    summary: 'Simulink closed-loop flight control model with Step/Gust signals, masked PID Subsystem, 2nd-order Transfer Function, ODE45 solver, 64-run WebGPU RK4 Monte-Carlo envelope & Scope.',
-    tags: ['simulink', 'ode45', 'rk4', 'pid', 'bode', 'scope', 'webgpu']
+    summary: 'Dynamic Systems closed-loop flight control model with Step/Gust signals, masked PID Subsystem, 2nd-order Transfer Function, ODE45 solver, 64-run WebGPU RK4 Monte-Carlo envelope & Scope.',
+    tags: ['dynsys', 'ode45', 'rk4', 'pid', 'bode', 'scope', 'webgpu']
   }
 };
 
@@ -432,7 +432,7 @@ export function openSampleSelectorDialog(
     'Audio & Video DSP',
     'Physics & Atomic',
     'DCS / SCADA / HMI',
-    'MATLAB & Simulink'
+    'Matrix & Dynamic Systems'
   ];
 
   const getFiltered = (): PresetDefinition[] => {

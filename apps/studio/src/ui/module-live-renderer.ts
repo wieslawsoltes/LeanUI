@@ -43,7 +43,7 @@ import { mountFormBuilderControl, mountOfficeDocumentControl, mountReportDocumen
 import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer.js';
 import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
 import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-hmi-renderer.js';
-import { mountMatlabStudioWorkbench, mountSimulinkScopeWorkbench } from './matlab-simulink-workbench.js';
+import { mountMatrixEngineWorkbench, mountDynSysScopeWorkbench } from './matrix-dynsys-workbench.js';
 import { applyUiShaderEffectToElement, mountShaderComputeStudioControl, mountUiShaderSurfaceControl } from './shader-renderer.js';
 
 export interface ConnectedModuleLink {
@@ -1352,17 +1352,17 @@ export function renderLiveModuleUi(args: {
       return box;
     }
 
-    if (node.kind === 'matlab_studio_view') {
+    if (node.kind === 'matrix_workbench_view') {
       const box = document.createElement('div');
-      box.className = 'gen-matlab_studio_view-wrap';
-      mountMatlabStudioWorkbench(box, graph, node);
+      box.className = 'gen-matrix_workbench_view-wrap';
+      mountMatrixEngineWorkbench(box, graph, node);
       return box;
     }
 
-    if (node.kind === 'simulink_scope_view') {
+    if (node.kind === 'dynsys_scope_view') {
       const box = document.createElement('div');
-      box.className = 'gen-simulink_scope_view-wrap';
-      mountSimulinkScopeWorkbench(box, graph, node);
+      box.className = 'gen-dynsys_scope_view-wrap';
+      mountDynSysScopeWorkbench(box, graph, node);
       return box;
     }
 

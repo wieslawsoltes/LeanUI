@@ -1,18 +1,18 @@
 import type {
   GraphEdge,
   GraphNode,
-  MatlabGpuKernelAtomNode,
-  MatlabMatrixAtomNode,
-  MatlabOpAtomNode,
-  MatlabScriptNode,
-  MatlabStudioViewNode,
-  MatlabWorkspaceNode,
-  SimulinkBlockAtomNode,
-  SimulinkModelNode,
-  SimulinkScopeViewNode,
-  SimulinkSignalAtomNode,
-  SimulinkSolverNode,
-  SimulinkSubsystemNode,
+  ComputeGpuKernelAtomNode,
+  MatrixArrayAtomNode,
+  MatrixOpAtomNode,
+  MatrixScriptNode,
+  MatrixWorkbenchViewNode,
+  NumericWorkspaceNode,
+  DynSysBlockAtomNode,
+  DynSysModelNode,
+  DynSysScopeViewNode,
+  DynSysSignalAtomNode,
+  OdeSolverNode,
+  DynSysSubsystemNode,
   SpecGraph
 } from '../types.js';
 
@@ -20,7 +20,7 @@ import type {
  * 1. SIMD-ALIGNED DENSE MATRIX & LINEAR ALGEBRA / FFT / DSP ENGINE
  * ========================================================================= */
 
-export interface MatlabMatrix {
+export interface DenseMatrix {
   rows: number;
   cols: number;
   data: Float64Array;
@@ -28,7 +28,7 @@ export interface MatlabMatrix {
   isGpu?: boolean;
 }
 
-export function createMatrix(rows: number, cols: number, init?: ArrayLike<number>, isGpu = false): MatlabMatrix {
+export function createMatrix(rows: number, cols: number, init?: ArrayLike<number>, isGpu = false): DenseMatrix {
   const r = Math.max(1, Math.floor(rows));
   const c = Math.max(1, Math.floor(cols));
   const data = new Float64Array(r * c);
@@ -39,17 +39,17 @@ export function createMatrix(rows: number, cols: number, init?: ArrayLike<number
   return { rows: r, cols: c, data, isGpu };
 }
 
-export function scalarMatrix(v: number, isGpu = false): MatlabMatrix {
+export function scalarMatrix(v: number, isGpu = false): DenseMatrix {
   const data = new Float64Array(1);
   data[0] = Number.isFinite(v) ? v : 0;
   return { rows: 1, cols: 1, data, isGpu };
 }
 
-export function isScalarMatrix(m: MatlabMatrix): boolean {
+export function isScalarMatrix(m: DenseMatrix): boolean {
   return m.rows === 1 && m.cols === 1;
 }
 
-export function parseMatlabMatrixLiteral(raw: string): MatlabMatrix {
+export function parseMatrixLiteral(raw: string): DenseMatrix {
   const clean = String(raw || '').trim().replace(/^\[/, '').replace(/\]$/, '').trim();
   if (!clean) return scalarMatrix(0);
   const rowStrs = clean.split(';').map((s) => s.trim()).filter(Boolean);
@@ -80,24 +80,24 @@ export function parseMatlabMatrixLiteral(raw: string): MatlabMatrix {
   return { rows: r, cols: c, data };
 }
 
-export function matZeros(rows: number, cols = rows, isGpu = false): MatlabMatrix {
+export function matZeros(rows: number, cols = rows, isGpu = false): DenseMatrix {
   return createMatrix(rows, cols, undefined, isGpu);
 }
 
-export function matOnes(rows: number, cols = rows, isGpu = false): MatlabMatrix {
+export function matOnes(rows: number, cols = rows, isGpu = false): DenseMatrix {
   const m = createMatrix(rows, cols, undefined, isGpu);
   m.data.fill(1);
   return m;
 }
 
-export function matEye(rows: number, cols = rows, isGpu = false): MatlabMatrix {
+export function matEye(rows: number, cols = rows, isGpu = false): DenseMatrix {
   const m = createMatrix(rows, cols, undefined, isGpu);
   const k = Math.min(m.rows, m.cols);
   for (let i = 0; i < k; i++) m.data[i * m.cols + i] = 1;
   return m;
 }
 
-export function matLinspace(a: number, b: number, n = 100): MatlabMatrix {
+export function matLinspace(a: number, b: number, n = 100): DenseMatrix {
   const count = Math.max(1, Math.min(4096, Math.floor(n)));
   const data = new Float64Array(count);
   if (count === 1) {
@@ -109,7 +109,7 @@ export function matLinspace(a: number, b: number, n = 100): MatlabMatrix {
   return { rows: 1, cols: count, data };
 }
 
-export function matMagic(nRaw: number): MatlabMatrix {
+export function matMagic(nRaw: number): DenseMatrix {
   const n = Math.max(1, Math.min(32, Math.floor(nRaw)));
   if (n === 1) return scalarMatrix(1);
   if (n === 2) return createMatrix(2, 2, [1, 3, 4, 2]);
@@ -143,7 +143,7 @@ export function matMagic(nRaw: number): MatlabMatrix {
   return m;
 }
 
-export function matHilb(nRaw: number): MatlabMatrix {
+export function matHilb(nRaw: number): DenseMatrix {
   const n = Math.max(1, Math.min(32, Math.floor(nRaw)));
   const m = createMatrix(n, n);
   for (let i = 0; i < n; i++) {
@@ -154,7 +154,7 @@ export function matHilb(nRaw: number): MatlabMatrix {
   return m;
 }
 
-export function matRandDeterministic(rows: number, cols = rows, seed = 1337): MatlabMatrix {
+export function matRandDeterministic(rows: number, cols = rows, seed = 1337): DenseMatrix {
   const m = createMatrix(rows, cols);
   let s = seed >>> 0;
   for (let i = 0; i < m.data.length; i++) {
@@ -164,7 +164,7 @@ export function matRandDeterministic(rows: number, cols = rows, seed = 1337): Ma
   return m;
 }
 
-export function matDiag(v: MatlabMatrix): MatlabMatrix {
+export function matDiag(v: DenseMatrix): DenseMatrix {
   if (v.rows === 1 || v.cols === 1) {
     const n = v.data.length;
     const out = createMatrix(n, n);
@@ -177,12 +177,12 @@ export function matDiag(v: MatlabMatrix): MatlabMatrix {
   return out;
 }
 
-/** 4-wide unrolled SIMD-friendly elementwise binary op with MATLAB scalar broadcasting. */
+/** 4-wide unrolled SIMD-friendly elementwise binary op with Matrix Engine scalar broadcasting. */
 export function matElemBinary(
-  a: MatlabMatrix,
-  b: MatlabMatrix,
+  a: DenseMatrix,
+  b: DenseMatrix,
   op: 'add' | 'sub' | 'mul' | 'div' | 'pow'
-): MatlabMatrix {
+): DenseMatrix {
   const aSc = isScalarMatrix(a);
   const bSc = isScalarMatrix(b);
   const rows = aSc ? b.rows : a.rows;
@@ -290,7 +290,7 @@ export function matElemBinary(
 }
 
 /** Cache-blocked, 4-wide unrolled SIMD-friendly GEMM (C = A * B). */
-export function matMulSimd(a: MatlabMatrix, b: MatlabMatrix): MatlabMatrix {
+export function matMulSimd(a: DenseMatrix, b: DenseMatrix): DenseMatrix {
   if (isScalarMatrix(a) || isScalarMatrix(b)) return matElemBinary(a, b, 'mul');
   const M = a.rows;
   const K = a.cols;
@@ -326,7 +326,7 @@ export function matMulSimd(a: MatlabMatrix, b: MatlabMatrix): MatlabMatrix {
   return { rows: M, cols: N, data: out, isGpu: Boolean(a.isGpu || b.isGpu) };
 }
 
-export function matTranspose(a: MatlabMatrix): MatlabMatrix {
+export function matTranspose(a: DenseMatrix): DenseMatrix {
   const out = new Float64Array(a.rows * a.cols);
   for (let i = 0; i < a.rows; i++) {
     for (let j = 0; j < a.cols; j++) {
@@ -336,7 +336,7 @@ export function matTranspose(a: MatlabMatrix): MatlabMatrix {
   return { rows: a.cols, cols: a.rows, data: out, isGpu: a.isGpu };
 }
 
-export function matElemUnary(a: MatlabMatrix, fn: (x: number) => number): MatlabMatrix {
+export function matElemUnary(a: DenseMatrix, fn: (x: number) => number): DenseMatrix {
   const out = new Float64Array(a.data.length);
   for (let i = 0; i < a.data.length; i++) {
     const v = fn(a.data[i]);
@@ -345,8 +345,8 @@ export function matElemUnary(a: MatlabMatrix, fn: (x: number) => number): Matlab
   return { rows: a.rows, cols: a.cols, data: out, isGpu: a.isGpu };
 }
 
-/** Gaussian elimination with partial pivoting: solves A * X = B (MATLAB `A \ B`). */
-export function matSolve(a: MatlabMatrix, b: MatlabMatrix): MatlabMatrix {
+/** Gaussian elimination with partial pivoting: solves A * X = B (Matrix Engine `A \ B`). */
+export function matSolve(a: DenseMatrix, b: DenseMatrix): DenseMatrix {
   const n = a.rows;
   if (a.cols !== n || b.rows !== n) {
     throw new Error(`mldivide requires square A (${a.rows}x${a.cols}) matching B rows (${b.rows}x${b.cols})`);
@@ -392,12 +392,12 @@ export function matSolve(a: MatlabMatrix, b: MatlabMatrix): MatlabMatrix {
   return { rows: n, cols: m, data: out };
 }
 
-export function matInv(a: MatlabMatrix): MatlabMatrix {
+export function matInv(a: DenseMatrix): DenseMatrix {
   if (a.rows !== a.cols) throw new Error(`inv requires square matrix, got ${a.rows}x${a.cols}`);
   return matSolve(a, matEye(a.rows));
 }
 
-export function matDet(a: MatlabMatrix): number {
+export function matDet(a: DenseMatrix): number {
   if (a.rows !== a.cols) throw new Error(`det requires square matrix, got ${a.rows}x${a.cols}`);
   const n = a.rows;
   const u = new Float64Array(a.data);
@@ -431,7 +431,7 @@ export function matDet(a: MatlabMatrix): number {
   return det;
 }
 
-export function matLU(a: MatlabMatrix): { L: MatlabMatrix; U: MatlabMatrix } {
+export function matLU(a: DenseMatrix): { L: DenseMatrix; U: DenseMatrix } {
   const n = Math.min(a.rows, a.cols);
   const L = matEye(n);
   const U = createMatrix(n, n);
@@ -451,7 +451,7 @@ export function matLU(a: MatlabMatrix): { L: MatlabMatrix; U: MatlabMatrix } {
   return { L, U };
 }
 
-export function matQR(a: MatlabMatrix): { Q: MatlabMatrix; R: MatlabMatrix } {
+export function matQR(a: DenseMatrix): { Q: DenseMatrix; R: DenseMatrix } {
   const m = a.rows;
   const n = a.cols;
   const Q = createMatrix(m, n);
@@ -476,7 +476,7 @@ export function matQR(a: MatlabMatrix): { Q: MatlabMatrix; R: MatlabMatrix } {
   return { Q, R };
 }
 
-export function matChol(a: MatlabMatrix): MatlabMatrix {
+export function matChol(a: DenseMatrix): DenseMatrix {
   const n = Math.min(a.rows, a.cols);
   const L = createMatrix(n, n);
   for (let i = 0; i < n; i++) {
@@ -494,7 +494,7 @@ export function matChol(a: MatlabMatrix): MatlabMatrix {
 }
 
 /** Jacobi symmetric eigenvalue solver (and exact 2x2 closed-form + QR iteration fallback). */
-export function matEig(a: MatlabMatrix): MatlabMatrix {
+export function matEig(a: DenseMatrix): DenseMatrix {
   if (a.rows !== a.cols) throw new Error('eig requires square matrix');
   const n = a.rows;
   if (n === 1) return scalarMatrix(a.data[0]);
@@ -553,13 +553,13 @@ export function matEig(a: MatlabMatrix): MatlabMatrix {
   return createMatrix(n, 1, vals);
 }
 
-export function matSvdSingularValues(a: MatlabMatrix): MatlabMatrix {
+export function matSvdSingularValues(a: DenseMatrix): DenseMatrix {
   const ata = matMulSimd(matTranspose(a), a);
   const eigs = matEig(ata);
   return matElemUnary(eigs, (v) => Math.sqrt(Math.max(0, v)));
 }
 
-export function matNorm(a: MatlabMatrix): number {
+export function matNorm(a: DenseMatrix): number {
   let sum = 0;
   for (let i = 0; i < a.data.length; i++) sum += a.data[i] * a.data[i];
   return Math.sqrt(sum);
@@ -631,7 +631,7 @@ export function fftRadix2(signal: ArrayLike<number>, inverse = false): {
   return { re, im, mag, phase, n };
 }
 
-export function conv1d(a: ArrayLike<number>, b: ArrayLike<number>): MatlabMatrix {
+export function conv1d(a: ArrayLike<number>, b: ArrayLike<number>): DenseMatrix {
   const na = a.length;
   const nb = b.length;
   const out = new Float64Array(Math.max(1, na + nb - 1));
@@ -644,7 +644,7 @@ export function conv1d(a: ArrayLike<number>, b: ArrayLike<number>): MatlabMatrix
   return { rows: 1, cols: out.length, data: out };
 }
 
-export function filter1d(bCoeffs: ArrayLike<number>, aCoeffs: ArrayLike<number>, x: ArrayLike<number>): MatlabMatrix {
+export function filter1d(bCoeffs: ArrayLike<number>, aCoeffs: ArrayLike<number>, x: ArrayLike<number>): DenseMatrix {
   const n = x.length;
   const out = new Float64Array(n);
   const a0 = Math.abs(Number(aCoeffs[0]) || 1) < 1e-12 ? 1 : Number(aCoeffs[0]) || 1;
@@ -708,7 +708,7 @@ export function computeBodeResponse(
   return { freqsHz, magDb, phaseDeg };
 }
 
-export function formatMatrixPreview(m: MatlabMatrix, maxElem = 12): string {
+export function formatMatrixPreview(m: DenseMatrix, maxElem = 12): string {
   if (isScalarMatrix(m)) {
     const v = m.data[0];
     return Number.isInteger(v) ? String(v) : v.toFixed(4).replace(/\.?0+$/, '');
@@ -727,21 +727,21 @@ export function formatMatrixPreview(m: MatlabMatrix, maxElem = 12): string {
  * 2. HARDWARE-ACCELERATED WEBGPU @compute + SIMD WGSL KERNEL GENERATOR
  * ========================================================================= */
 
-export function emitMatlabGpuKernelWgsl(kernel: Pick<
-  MatlabGpuKernelAtomNode,
+export function emitMatrixGpuKernelWgsl(kernel: Pick<
+  ComputeGpuKernelAtomNode,
   'kernelName' | 'kernelKind' | 'workgroupX' | 'workgroupY' | 'tileSize' | 'vectorWidth' | 'batchCount' | 'wgslBody'
 >): string {
   const wgX = Math.max(1, Math.min(256, Math.floor(kernel.workgroupX || 16)));
   const wgY = Math.max(1, Math.min(256, Math.floor(kernel.workgroupY || 16)));
   const tile = Math.max(4, Math.min(32, Math.floor(kernel.tileSize || 16)));
-  const fnName = String(kernel.kernelName || 'matlab_kernel').replace(/[^a-zA-Z0-9_]/g, '_');
+  const fnName = String(kernel.kernelName || 'compute_kernel').replace(/[^a-zA-Z0-9_]/g, '_');
 
   if (kernel.kernelKind === 'custom_wgsl' && kernel.wgslBody?.trim()) {
     return kernel.wgslBody.trim();
   }
 
   if (kernel.kernelKind === 'gemm_tiled') {
-    return `// LeanUI MATLAB WebGPU Tiled GEMM Compute Kernel (Shared Workgroup Memory + FMA)
+    return `// LeanUI Matrix Engine WebGPU Tiled GEMM Compute Kernel (Shared Workgroup Memory + FMA)
 struct GemmDims { M: u32, N: u32, K: u32, _pad: u32 };
 @group(0) @binding(0) var<uniform> dims: GemmDims;
 @group(0) @binding(1) var<storage, read> matA: array<f32>;
@@ -776,7 +776,7 @@ fn ${fnName}(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invoc
   }
 
   if (kernel.kernelKind === 'fft_radix2') {
-    return `// LeanUI MATLAB WebGPU Radix-2 Cooley-Tukey Butterfly Compute Kernel
+    return `// LeanUI Matrix Engine WebGPU Radix-2 Cooley-Tukey Butterfly Compute Kernel
 struct FftParams { n: u32, stageLen: u32, dir: f32, _pad: u32 };
 @group(0) @binding(0) var<uniform> p: FftParams;
 @group(0) @binding(1) var<storage, read_write> buf: array<vec2<f32>>;
@@ -801,7 +801,7 @@ fn ${fnName}(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   if (kernel.kernelKind === 'rk4_batch_ode') {
-    return `// LeanUI Simulink WebGPU Parallel Batch RK4 ODE Sweep Kernel (${kernel.batchCount || 256} Trajectories)
+    return `// LeanUI Dynamic Systems WebGPU Parallel Batch RK4 ODE Sweep Kernel (${kernel.batchCount || 256} Trajectories)
 struct OdeParams { dt: f32, steps: u32, batchCount: u32, setpoint: f32 };
 @group(0) @binding(0) var<uniform> sim: OdeParams;
 @group(0) @binding(1) var<storage, read> gains: array<vec4<f32>>;      // (kp, ki, kd, damping)
@@ -835,7 +835,7 @@ fn ${fnName}(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
 
   if (kernel.kernelKind === 'conv1d') {
-    return `// LeanUI MATLAB WebGPU 1D Convolution / FIR Filter Kernel
+    return `// LeanUI Matrix Engine WebGPU 1D Convolution / FIR Filter Kernel
 struct ConvParams { sigLen: u32, kerLen: u32, _p0: u32, _p1: u32 };
 @group(0) @binding(0) var<uniform> cp: ConvParams;
 @group(0) @binding(1) var<storage, read> signalIn: array<f32>;
@@ -856,7 +856,7 @@ fn ${fnName}(@builtin(global_invocation_id) gid: vec3<u32>) {
 }`;
   }
 
-  return `// LeanUI MATLAB WebGPU vec4<f32> SIMD Vectorized Elementwise Kernel
+  return `// LeanUI Matrix Engine WebGPU vec4<f32> SIMD Vectorized Elementwise Kernel
 @group(0) @binding(0) var<storage, read> vecA: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read> vecB: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read_write> vecOut: array<vec4<f32>>;
@@ -870,10 +870,10 @@ fn ${fnName}(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 
 /* =========================================================================
- * 3. MATLAB `.m` SCRIPT INTERPRETER (FULL MATRIX, FUNCTIONS, CONTROL FLOW)
+ * 3. matrix-script `.m` SCRIPT INTERPRETER (FULL MATRIX, FUNCTIONS, CONTROL FLOW)
  * ========================================================================= */
 
-export interface MatlabPlotSeries {
+export interface NumericPlotSeries {
   title: string;
   x: number[];
   y: number[];
@@ -881,10 +881,10 @@ export interface MatlabPlotSeries {
   color?: string;
 }
 
-export interface MatlabEvalResult {
-  workspace: Record<string, MatlabMatrix>;
+export interface MatrixEvalResult {
+  workspace: Record<string, DenseMatrix>;
   stdout: string[];
-  plots: MatlabPlotSeries[];
+  plots: NumericPlotSeries[];
   errors: string[];
   elapsedMs: number;
   flopCount: number;
@@ -900,7 +900,7 @@ interface MToken {
   wsAfter?: boolean;
 }
 
-function tokenizeMatlabExpr(src: string): MToken[] {
+function tokenizeMatrixExpr(src: string): MToken[] {
   const toks: MToken[] = [];
   let i = 0;
   let hadWs = false;
@@ -990,15 +990,15 @@ function tokenizeMatlabExpr(src: string): MToken[] {
   return toks;
 }
 
-class MatlabExprParser {
+class MatrixExprParser {
   private pos = 0;
   private inBracketDepth = 0;
   public flops = 0;
   constructor(
     private toks: MToken[],
-    private ws: Record<string, MatlabMatrix>,
+    private ws: Record<string, DenseMatrix>,
     private stdout: string[],
-    private plots: MatlabPlotSeries[]
+    private plots: NumericPlotSeries[]
   ) {}
 
   private peek(offset = 0): MToken | undefined {
@@ -1008,11 +1008,11 @@ class MatlabExprParser {
     return this.toks[this.pos++];
   }
 
-  public parseExpression(): MatlabMatrix {
+  public parseExpression(): DenseMatrix {
     return this.parseComparison();
   }
 
-  private parseComparison(): MatlabMatrix {
+  private parseComparison(): DenseMatrix {
     let left = this.parseColon();
     while (this.peek()?.type === 'op' && ['==', '~=', '<', '>', '<=', '>='].includes(this.peek()!.val)) {
       const op = this.consume()!.val;
@@ -1031,7 +1031,7 @@ class MatlabExprParser {
     return left;
   }
 
-  private parseColon(): MatlabMatrix {
+  private parseColon(): DenseMatrix {
     const start = this.parseAddSub();
     if (this.peek()?.type === 'op' && this.peek()!.val === ':') {
       this.consume();
@@ -1053,11 +1053,11 @@ class MatlabExprParser {
     return start;
   }
 
-  private parseAddSub(): MatlabMatrix {
+  private parseAddSub(): DenseMatrix {
     let left = this.parseMulDiv();
     while (this.peek()?.type === 'op' && (this.peek()!.val === '+' || this.peek()!.val === '-')) {
       const nextTok = this.peek()!;
-      // MATLAB matrix-literal rule: `[6 -2 0]` has whitespace before `-` and NONE after `-`, so `-2` is the NEXT element!
+      // Matrix Engine matrix-literal rule: `[6 -2 0]` has whitespace before `-` and NONE after `-`, so `-2` is the NEXT element!
       if (this.inBracketDepth > 0 && nextTok.wsBefore && !nextTok.wsAfter) {
         break;
       }
@@ -1069,7 +1069,7 @@ class MatlabExprParser {
     return left;
   }
 
-  private parseMulDiv(): MatlabMatrix {
+  private parseMulDiv(): DenseMatrix {
     let left = this.parseUnary();
     while (
       this.peek()?.type === 'op' &&
@@ -1096,7 +1096,7 @@ class MatlabExprParser {
     return left;
   }
 
-  private parseUnary(): MatlabMatrix {
+  private parseUnary(): DenseMatrix {
     if (this.peek()?.type === 'op' && (this.peek()!.val === '-' || this.peek()!.val === '+' || this.peek()!.val === '~')) {
       const op = this.consume()!.val;
       const v = this.parseUnary();
@@ -1107,7 +1107,7 @@ class MatlabExprParser {
     return this.parsePowPostfix();
   }
 
-  private parsePowPostfix(): MatlabMatrix {
+  private parsePowPostfix(): DenseMatrix {
     let left = this.parsePrimary();
     while (this.peek()?.type === 'op' && (this.peek()!.val === "'" || this.peek()!.val === '^' || this.peek()!.val === '.^')) {
       const op = this.consume()!.val;
@@ -1129,10 +1129,10 @@ class MatlabExprParser {
     return left;
   }
 
-  private parseMatrixLiteral(): MatlabMatrix {
+  private parseMatrixLiteral(): DenseMatrix {
     this.consume(); // '['
     this.inBracketDepth++;
-    const rows: MatlabMatrix[][] = [[]];
+    const rows: DenseMatrix[][] = [[]];
     while (this.peek() && !(this.peek()!.type === 'punct' && this.peek()!.val === ']')) {
       if (this.peek()!.type === 'punct' && this.peek()!.val === ';') {
         this.consume();
@@ -1152,7 +1152,7 @@ class MatlabExprParser {
     if (nonEmptyRows.length === 0) return scalarMatrix(0);
 
     // Flatten each row horizontally then stack vertically
-    const rowMats: MatlabMatrix[] = nonEmptyRows.map((items) => {
+    const rowMats: DenseMatrix[] = nonEmptyRows.map((items) => {
       const rH = Math.max(...items.map((m) => m.rows));
       const totalC = items.reduce((s, m) => s + m.cols, 0);
       const out = createMatrix(rH, totalC);
@@ -1183,7 +1183,7 @@ class MatlabExprParser {
     return res;
   }
 
-  private parsePrimary(): MatlabMatrix {
+  private parsePrimary(): DenseMatrix {
     const tok = this.peek();
     if (!tok) return scalarMatrix(0);
 
@@ -1215,7 +1215,7 @@ class MatlabExprParser {
       // Function call OR Matrix indexing `A(i, j)`
       if (this.peek()?.type === 'punct' && this.peek()!.val === '(') {
         this.consume(); // '('
-        const args: Array<MatlabMatrix | 'colon' | string> = [];
+        const args: Array<DenseMatrix | 'colon' | string> = [];
         while (this.peek() && !(this.peek()!.type === 'punct' && this.peek()!.val === ')')) {
           if (this.peek()!.type === 'op' && this.peek()!.val === ':' && (this.peek(1)?.val === ',' || this.peek(1)?.val === ')')) {
             this.consume();
@@ -1244,7 +1244,7 @@ class MatlabExprParser {
     return scalarMatrix(0);
   }
 
-  private indexMatrix(m: MatlabMatrix, args: Array<MatlabMatrix | 'colon' | string>): MatlabMatrix {
+  private indexMatrix(m: DenseMatrix, args: Array<DenseMatrix | 'colon' | string>): DenseMatrix {
     if (args.length === 1) {
       const a0 = args[0];
       if (a0 === 'colon') return createMatrix(m.data.length, 1, m.data);
@@ -1283,8 +1283,8 @@ class MatlabExprParser {
     return m;
   }
 
-  private callBuiltin(name: string, rawArgs: Array<MatlabMatrix | 'colon' | string>): MatlabMatrix {
-    const mArg = (idx: number, fallback = 0): MatlabMatrix => {
+  private callBuiltin(name: string, rawArgs: Array<DenseMatrix | 'colon' | string>): DenseMatrix {
+    const mArg = (idx: number, fallback = 0): DenseMatrix => {
       const v = rawArgs[idx];
       if (!v || v === 'colon' || typeof v === 'string') return scalarMatrix(fallback);
       return v;
@@ -1427,7 +1427,7 @@ class MatlabExprParser {
       case 'plot':
       case 'stem': {
         const a0 = mArg(0);
-        const a1 = rawArgs.length > 1 && rawArgs[1] !== 'colon' && typeof rawArgs[1] !== 'string' ? (rawArgs[1] as MatlabMatrix) : null;
+        const a1 = rawArgs.length > 1 && rawArgs[1] !== 'colon' && typeof rawArgs[1] !== 'string' ? (rawArgs[1] as DenseMatrix) : null;
         const x = a1 ? Array.from(a0.data) : Array.from({ length: a0.data.length }, (_, k) => k);
         const y = a1 ? Array.from(a1.data) : Array.from(a0.data);
         const titleStr = typeof rawArgs[2] === 'string' ? rawArgs[2] : `${name}(#${this.plots.length + 1})`;
@@ -1440,17 +1440,17 @@ class MatlabExprParser {
   }
 }
 
-export function evaluateMatlabScript(
+export function evaluateMatrixScript(
   code: string,
-  initialWorkspace: Record<string, MatlabMatrix> = {}
-): MatlabEvalResult {
+  initialWorkspace: Record<string, DenseMatrix> = {}
+): MatrixEvalResult {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const ws: Record<string, MatlabMatrix> = {};
+  const ws: Record<string, DenseMatrix> = {};
   for (const [k, v] of Object.entries(initialWorkspace)) {
     ws[k] = { rows: v.rows, cols: v.cols, data: new Float64Array(v.data), imag: v.imag ? new Float64Array(v.imag) : undefined, isGpu: v.isGpu };
   }
   const stdout: string[] = [];
-  const plots: MatlabPlotSeries[] = [];
+  const plots: NumericPlotSeries[] = [];
   const errors: string[] = [];
   let flopCount = 0;
 
@@ -1481,7 +1481,7 @@ export function evaluateMatlabScript(
       if (forMatch) {
         const endPos = findMatchingEnd(blockLines, i);
         const iterVar = forMatch[1];
-        const rangeParser = new MatlabExprParser(tokenizeMatlabExpr(forMatch[2]), ws, stdout, plots);
+        const rangeParser = new MatrixExprParser(tokenizeMatrixExpr(forMatch[2]), ws, stdout, plots);
         const rangeMat = rangeParser.parseExpression();
         flopCount += rangeParser.flops;
         for (let k = 0; k < Math.min(512, rangeMat.data.length); k++) {
@@ -1497,7 +1497,7 @@ export function evaluateMatlabScript(
       if (ifMatch) {
         const endPos = findMatchingEnd(blockLines, i);
         const elsePos = findMatchingElse(blockLines, i, endPos);
-        const condParser = new MatlabExprParser(tokenizeMatlabExpr(ifMatch[1]), ws, stdout, plots);
+        const condParser = new MatrixExprParser(tokenizeMatrixExpr(ifMatch[1]), ws, stdout, plots);
         const condVal = condParser.parseExpression().data[0] ?? 0;
         flopCount += condParser.flops;
         if (condVal !== 0) {
@@ -1515,7 +1515,7 @@ export function evaluateMatlabScript(
         const endPos = findMatchingEnd(blockLines, i);
         let iter = 0;
         while (iter++ < 256) {
-          const cp = new MatlabExprParser(tokenizeMatlabExpr(whileMatch[1]), ws, stdout, plots);
+          const cp = new MatrixExprParser(tokenizeMatrixExpr(whileMatch[1]), ws, stdout, plots);
           if ((cp.parseExpression().data[0] ?? 0) === 0) break;
           execBlock(blockLines, i + 1, endPos, guard);
         }
@@ -1541,7 +1541,7 @@ export function evaluateMatlabScript(
         if (assignMatch) {
           const lhs = assignMatch[1];
           const rhs = assignMatch[2];
-          const p = new MatlabExprParser(tokenizeMatlabExpr(rhs), ws, stdout, plots);
+          const p = new MatrixExprParser(tokenizeMatrixExpr(rhs), ws, stdout, plots);
           const val = p.parseExpression();
           flopCount += p.flops;
           ws[lhs] = val;
@@ -1549,7 +1549,7 @@ export function evaluateMatlabScript(
             stdout.push(`${lhs} = ${formatMatrixPreview(val)}`);
           }
         } else {
-          const p = new MatlabExprParser(tokenizeMatlabExpr(stmt), ws, stdout, plots);
+          const p = new MatrixExprParser(tokenizeMatrixExpr(stmt), ws, stdout, plots);
           const val = p.parseExpression();
           flopCount += p.flops;
           ws.ans = val;
@@ -1610,10 +1610,10 @@ function findMatchingElse(lines: string[], startIdx: number, endIdx: number): nu
 }
 
 /* =========================================================================
- * 4. SIMULINK CONTINUOUS/DISCRETE ODE45 / RK4 & BATCH GPU SIMULATOR
+ * 4. DYNSYS CONTINUOUS/DISCRETE ODE45 / RK4 & BATCH GPU SIMULATOR
  * ========================================================================= */
 
-export interface SimulinkStepMetrics {
+export interface StepResponseMetrics {
   channel: string;
   riseTimeSec: number;
   settlingTimeSec: number;
@@ -1623,16 +1623,16 @@ export interface SimulinkStepMetrics {
   steadyStateError: number;
 }
 
-export interface SimulinkSimulationResult {
+export interface DynSysSimulationResult {
   modelName: string;
-  solverKind: SimulinkSolverNode['solverKind'];
-  accelMode: SimulinkSolverNode['accelMode'];
+  solverKind: OdeSolverNode['solverKind'];
+  accelMode: OdeSolverNode['accelMode'];
   time: number[];
   channels: Record<string, number[]>;
   fftFreqsHz: number[];
   fftMag: number[];
   bode: { freqsHz: number[]; magDb: number[]; phaseDeg: number[] };
-  stepMetrics: SimulinkStepMetrics;
+  stepMetrics: StepResponseMetrics;
   batchSweep: {
     trajectories: number;
     minEnvelope: number[];
@@ -1653,7 +1653,7 @@ function parseCoeffList(raw: string | undefined, fallback: number[]): number[] {
   return nums.length > 0 ? nums : fallback;
 }
 
-export function evalSimulinkSignalAt(sig: SimulinkSignalAtomNode, t: number): number {
+export function evalDynSysSignalAt(sig: DynSysSignalAtomNode, t: number): number {
   const amp = Number.isFinite(sig.amplitude) ? sig.amplitude : 1;
   const freq = Number.isFinite(sig.frequencyHz) ? sig.frequencyHz : 0.5;
   const phase = Number.isFinite(sig.phaseRad) ? sig.phaseRad : 0;
@@ -1684,20 +1684,20 @@ export function evalSimulinkSignalAt(sig: SimulinkSignalAtomNode, t: number): nu
   }
 }
 
-export function simulateSimulinkModel(
+export function simulateDynSysModel(
   graph: Pick<SpecGraph, 'nodes' | 'edges'>,
   overrides?: {
     stopTime?: number;
     fixedStep?: number;
-    solverKind?: SimulinkSolverNode['solverKind'];
+    solverKind?: OdeSolverNode['solverKind'];
     kp?: number;
     ki?: number;
     kd?: number;
     batchTrajectories?: number;
   }
-): SimulinkSimulationResult {
+): DynSysSimulationResult {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const eff = collectEffectiveMatlabSimulinkGraph(graph);
+  const eff = collectEffectiveMatrixDynSysGraph(graph);
   const model = eff.models[0];
   const solver = eff.solvers[0];
   const solverKind = overrides?.solverKind || solver?.solverKind || 'ode45_dormand_prince';
@@ -1711,7 +1711,7 @@ export function simulateSimulinkModel(
   const primarySignal = eff.signals[0] ?? {
     id: 'sig_default',
     category: 'viewmodel' as const,
-    kind: 'simulink_signal_atom' as const,
+    kind: 'dynsys_signal_atom' as const,
     name: 'RefStep',
     signalName: 'Reference',
     sourceKind: 'step' as const,
@@ -1765,8 +1765,8 @@ export function simulateSimulinkModel(
 
   for (let k = 0; k <= steps; k++) {
     const t = startTime + k * dt;
-    const r = evalSimulinkSignalAt(primarySignal, t);
-    const d = disturbanceSignal ? evalSimulinkSignalAt(disturbanceSignal, t) : 0;
+    const r = evalDynSysSignalAt(primarySignal, t);
+    const d = disturbanceSignal ? evalDynSysSignalAt(disturbanceSignal, t) : 0;
     const err = r - y;
     const dErr = k === 0 ? 0 : (err - prevErr) / dt;
     prevErr = err;
@@ -1917,9 +1917,9 @@ export function simulateSimulinkModel(
   }
 
   const gpuKernel = eff.gpuKernels[0];
-  const wgslKernel = emitMatlabGpuKernelWgsl(
+  const wgslKernel = emitMatrixGpuKernelWgsl(
     gpuKernel ?? {
-      kernelName: 'simulink_rk4_batch_sweep',
+      kernelName: 'dynsys_rk4_batch_sweep',
       kernelKind: 'rk4_batch_ode',
       workgroupX: 64,
       workgroupY: 1,
@@ -1940,7 +1940,7 @@ export function simulateSimulinkModel(
   const elapsedMs = Math.max(0.1, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
 
   return {
-    modelName: model?.modelName || 'SimulinkControlModel',
+    modelName: model?.modelName || 'DynSysControlModel',
     solverKind,
     accelMode: solver?.accelMode || 'hybrid_auto',
     time,
@@ -1973,25 +1973,25 @@ export function simulateSimulinkModel(
  * 5. EFFECTIVE GRAPH COLLECTOR, EXECUTOR & .M SCRIPT EXPORTER
  * ========================================================================= */
 
-export interface EffectiveMatlabSimulinkGraph {
-  matrices: MatlabMatrixAtomNode[];
-  ops: MatlabOpAtomNode[];
-  gpuKernels: MatlabGpuKernelAtomNode[];
-  scripts: MatlabScriptNode[];
-  workspaces: MatlabWorkspaceNode[];
-  signals: SimulinkSignalAtomNode[];
-  blocks: SimulinkBlockAtomNode[];
-  subsystems: SimulinkSubsystemNode[];
-  solvers: SimulinkSolverNode[];
-  models: SimulinkModelNode[];
-  matlabViews: MatlabStudioViewNode[];
-  simulinkViews: SimulinkScopeViewNode[];
+export interface EffectiveMatrixDynSysGraph {
+  matrices: MatrixArrayAtomNode[];
+  ops: MatrixOpAtomNode[];
+  gpuKernels: ComputeGpuKernelAtomNode[];
+  scripts: MatrixScriptNode[];
+  workspaces: NumericWorkspaceNode[];
+  signals: DynSysSignalAtomNode[];
+  blocks: DynSysBlockAtomNode[];
+  subsystems: DynSysSubsystemNode[];
+  solvers: OdeSolverNode[];
+  models: DynSysModelNode[];
+  matrixViews: MatrixWorkbenchViewNode[];
+  dynsysViews: DynSysScopeViewNode[];
   allNodes: GraphNode[];
 }
 
-export function collectEffectiveMatlabSimulinkGraph(
+export function collectEffectiveMatrixDynSysGraph(
   graph: Pick<SpecGraph, 'nodes' | 'edges'>
-): EffectiveMatlabSimulinkGraph {
+): EffectiveMatrixDynSysGraph {
   const allNodes: GraphNode[] = [];
   const seen = new Set<string>();
 
@@ -2008,33 +2008,33 @@ export function collectEffectiveMatlabSimulinkGraph(
   visit(graph.nodes);
 
   return {
-    matrices: allNodes.filter((n): n is MatlabMatrixAtomNode => n.kind === 'matlab_matrix_atom'),
-    ops: allNodes.filter((n): n is MatlabOpAtomNode => n.kind === 'matlab_op_atom'),
-    gpuKernels: allNodes.filter((n): n is MatlabGpuKernelAtomNode => n.kind === 'matlab_gpu_kernel_atom'),
-    scripts: allNodes.filter((n): n is MatlabScriptNode => n.kind === 'matlab_script'),
-    workspaces: allNodes.filter((n): n is MatlabWorkspaceNode => n.kind === 'matlab_workspace'),
-    signals: allNodes.filter((n): n is SimulinkSignalAtomNode => n.kind === 'simulink_signal_atom'),
-    blocks: allNodes.filter((n): n is SimulinkBlockAtomNode => n.kind === 'simulink_block_atom'),
-    subsystems: allNodes.filter((n): n is SimulinkSubsystemNode => n.kind === 'simulink_subsystem'),
-    solvers: allNodes.filter((n): n is SimulinkSolverNode => n.kind === 'simulink_solver'),
-    models: allNodes.filter((n): n is SimulinkModelNode => n.kind === 'simulink_model'),
-    matlabViews: allNodes.filter((n): n is MatlabStudioViewNode => n.kind === 'matlab_studio_view'),
-    simulinkViews: allNodes.filter((n): n is SimulinkScopeViewNode => n.kind === 'simulink_scope_view'),
+    matrices: allNodes.filter((n): n is MatrixArrayAtomNode => n.kind === 'matrix_array_atom'),
+    ops: allNodes.filter((n): n is MatrixOpAtomNode => n.kind === 'matrix_op_atom'),
+    gpuKernels: allNodes.filter((n): n is ComputeGpuKernelAtomNode => n.kind === 'compute_gpu_kernel_atom'),
+    scripts: allNodes.filter((n): n is MatrixScriptNode => n.kind === 'matrix_script'),
+    workspaces: allNodes.filter((n): n is NumericWorkspaceNode => n.kind === 'numeric_workspace'),
+    signals: allNodes.filter((n): n is DynSysSignalAtomNode => n.kind === 'dynsys_signal_atom'),
+    blocks: allNodes.filter((n): n is DynSysBlockAtomNode => n.kind === 'dynsys_block_atom'),
+    subsystems: allNodes.filter((n): n is DynSysSubsystemNode => n.kind === 'dynsys_subsystem'),
+    solvers: allNodes.filter((n): n is OdeSolverNode => n.kind === 'ode_solver'),
+    models: allNodes.filter((n): n is DynSysModelNode => n.kind === 'dynsys_model'),
+    matrixViews: allNodes.filter((n): n is MatrixWorkbenchViewNode => n.kind === 'matrix_workbench_view'),
+    dynsysViews: allNodes.filter((n): n is DynSysScopeViewNode => n.kind === 'dynsys_scope_view'),
     allNodes
   };
 }
 
-/** Evaluates all MATLAB matrix atoms, op atoms, and `.m` scripts in a SpecGraph cleanly. */
-export function evaluateMatlabGraph(
+/** Evaluates all Matrix Engine matrix atoms, op atoms, and `.m` scripts in a SpecGraph cleanly. */
+export function evaluateMatrixGraph(
   graph: Pick<SpecGraph, 'nodes' | 'edges'>,
   extraCommand?: string
-): MatlabEvalResult {
-  const eff = collectEffectiveMatlabSimulinkGraph(graph);
-  const ws: Record<string, MatlabMatrix> = {};
+): MatrixEvalResult {
+  const eff = collectEffectiveMatrixDynSysGraph(graph);
+  const ws: Record<string, DenseMatrix> = {};
 
   // 1. Materialize Tier 0 Matrix Atoms
   for (const m of eff.matrices) {
-    let mat: MatlabMatrix;
+    let mat: DenseMatrix;
     switch (m.generator) {
       case 'zeros': mat = matZeros(m.rows, m.cols, m.gpuArray); break;
       case 'ones': mat = matOnes(m.rows, m.cols, m.gpuArray); break;
@@ -2043,17 +2043,17 @@ export function evaluateMatlabGraph(
       case 'magic': mat = matMagic(Math.max(m.rows, m.cols)); break;
       case 'hilb': mat = matHilb(Math.max(m.rows, m.cols)); break;
       case 'rand': mat = matRandDeterministic(m.rows, m.cols); break;
-      case 'diag': mat = matDiag(parseMatlabMatrixLiteral(m.valuesLiteral)); break;
+      case 'diag': mat = matDiag(parseMatrixLiteral(m.valuesLiteral)); break;
       case 'literal':
       default:
-        mat = parseMatlabMatrixLiteral(m.valuesLiteral);
+        mat = parseMatrixLiteral(m.valuesLiteral);
         break;
     }
     mat.isGpu = Boolean(m.gpuArray);
     ws[m.varName || m.name] = mat;
   }
 
-  // 2. Compile Tier 0 Op Atoms into MATLAB expressions
+  // 2. Compile Tier 0 Op Atoms into matrix script expressions
   const opLines: string[] = [];
   for (const op of eff.ops) {
     const out = op.outputVar || op.name;
@@ -2086,14 +2086,14 @@ export function evaluateMatlabGraph(
     .filter(Boolean)
     .join('\n');
 
-  return evaluateMatlabScript(fullScript, ws);
+  return evaluateMatrixScript(fullScript, ws);
 }
 
-/** Export any LeanUI MATLAB/Simulink graph to a clean MATLAB / GNU Octave `.m` file. */
-export function exportGraphToMatlabMFile(graph: Pick<SpecGraph, 'title' | 'nodes' | 'edges'>): string {
-  const eff = collectEffectiveMatlabSimulinkGraph(graph);
+/** Export any LeanUI Matrix/Dynamic-Systems graph to a clean standalone matrix-script `.m` file. */
+export function exportGraphToMatrixScript(graph: Pick<SpecGraph, 'title' | 'nodes' | 'edges'>): string {
+  const eff = collectEffectiveMatrixDynSysGraph(graph);
   const lines: string[] = [
-    `%% ${graph.title || 'LeanUIMatlabModel'} — Generated by LeanUI MATLAB & Simulink Engine`,
+    `%% ${graph.title || 'LeanUIMatrixModel'} — Generated by LeanUI Matrix & Dynamic Systems Engine`,
     `% Hardware Acceleration: WebGPU @compute + Float64 SIMD`,
     `clear; clc;`,
     ''
@@ -2132,10 +2132,10 @@ export function exportGraphToMatlabMFile(graph: Pick<SpecGraph, 'title' | 'nodes
     lines.push('', `%% Script: ${sc.scriptName || sc.name}`, sc.code || '');
   }
   if (eff.models.length > 0 || eff.blocks.length > 0) {
-    const sim = simulateSimulinkModel(graph);
+    const sim = simulateDynSysModel(graph);
     lines.push(
       '',
-      `%% Simulink Model: ${sim.modelName} (${sim.solverKind})`,
+      `%% Dynamic Systems Model: ${sim.modelName} (${sim.solverKind})`,
       `t = linspace(0, ${sim.time[sim.time.length - 1] ?? 10}, ${sim.time.length});`,
       `% Step Metrics: Rise=${sim.stepMetrics.riseTimeSec}s, Settling=${sim.stepMetrics.settlingTimeSec}s, Overshoot=${sim.stepMetrics.overshootPct}%`
     );
@@ -2147,17 +2147,17 @@ export function exportGraphToMatlabMFile(graph: Pick<SpecGraph, 'title' | 'nodes
  * 6. BIDIRECTIONAL toSubGraph CONVERTERS (DRILL-DOWN SUB-PROGRAMS ↗)
  * ========================================================================= */
 
-export function matlabScriptToSubGraph(node: MatlabScriptNode): SpecGraph {
+export function matrixScriptToSubGraph(node: MatrixScriptNode): SpecGraph {
   if (node.subGraph?.nodes?.length) return node.subGraph;
   const mId = `${node.id}_mat`;
   const opId = `${node.id}_op`;
   const gpuId = `${node.id}_gpu`;
   return {
-    title: `${node.scriptName || node.name} · MATLAB Sub-Program`,
+    title: `${node.scriptName || node.name} · Matrix Engine Sub-Program`,
     nodes: [
-      { id: mId, category: 'data', kind: 'matlab_matrix_atom', name: 'InputA', varName: 'A', generator: 'magic', rows: 4, cols: 4, valuesLiteral: '[1 0; 0 1]', precision: 'f64_simd', gpuArray: true, x: 40, y: 60 },
-      { id: opId, category: 'viewmodel', kind: 'matlab_op_atom', name: 'SpectralOp', outputVar: 'E', opKind: 'eig', argA: 'A', accelTarget: node.accelTarget, workgroupSize: 64, x: 340, y: 60 },
-      { id: gpuId, category: 'viewmodel', kind: 'matlab_gpu_kernel_atom', name: 'GemmKernel', kernelName: 'matlab_gemm_tiled', kernelKind: 'gemm_tiled', workgroupX: 16, workgroupY: 16, tileSize: 16, vectorWidth: 4, precision: 'f32_webgpu', batchCount: 64, x: 640, y: 60 }
+      { id: mId, category: 'data', kind: 'matrix_array_atom', name: 'InputA', varName: 'A', generator: 'magic', rows: 4, cols: 4, valuesLiteral: '[1 0; 0 1]', precision: 'f64_simd', gpuArray: true, x: 40, y: 60 },
+      { id: opId, category: 'viewmodel', kind: 'matrix_op_atom', name: 'SpectralOp', outputVar: 'E', opKind: 'eig', argA: 'A', accelTarget: node.accelTarget, workgroupSize: 64, x: 340, y: 60 },
+      { id: gpuId, category: 'viewmodel', kind: 'compute_gpu_kernel_atom', name: 'GemmKernel', kernelName: 'matrix_gemm_tiled', kernelKind: 'gemm_tiled', workgroupX: 16, workgroupY: 16, tileSize: 16, vectorWidth: 4, precision: 'f32_webgpu', batchCount: 64, x: 640, y: 60 }
     ],
     edges: [
       { id: `${node.id}_e1`, fromNode: mId, fromPort: 'matrix', toNode: opId, toPort: 'a' },
@@ -2166,7 +2166,7 @@ export function matlabScriptToSubGraph(node: MatlabScriptNode): SpecGraph {
   };
 }
 
-export function matlabWorkspaceToSubGraph(node: MatlabWorkspaceNode): SpecGraph {
+export function numericWorkspaceToSubGraph(node: NumericWorkspaceNode): SpecGraph {
   if (node.subGraph?.nodes?.length) return node.subGraph;
   const m1 = `${node.id}_m1`;
   const m2 = `${node.id}_m2`;
@@ -2174,9 +2174,9 @@ export function matlabWorkspaceToSubGraph(node: MatlabWorkspaceNode): SpecGraph 
   return {
     title: `${node.workspaceName || node.name} · Workspace Sub-Program`,
     nodes: [
-      { id: m1, category: 'data', kind: 'matlab_matrix_atom', name: 'MatrixA', varName: 'A', generator: 'literal', rows: 3, cols: 3, valuesLiteral: '[4 1 0; 1 3 1; 0 1 2]', precision: node.defaultPrecision, gpuArray: node.enableWebGpu, x: 40, y: 40 },
-      { id: m2, category: 'data', kind: 'matlab_matrix_atom', name: 'VectorB', varName: 'b', generator: 'literal', rows: 3, cols: 1, valuesLiteral: '[1; 2; 3]', precision: node.defaultPrecision, gpuArray: node.enableWebGpu, x: 40, y: 200 },
-      { id: op1, category: 'viewmodel', kind: 'matlab_op_atom', name: 'SolveAxB', outputVar: 'x', opKind: 'ldivide', argA: 'A', argB: 'b', accelTarget: 'auto', workgroupSize: 64, x: 360, y: 110 }
+      { id: m1, category: 'data', kind: 'matrix_array_atom', name: 'MatrixA', varName: 'A', generator: 'literal', rows: 3, cols: 3, valuesLiteral: '[4 1 0; 1 3 1; 0 1 2]', precision: node.defaultPrecision, gpuArray: node.enableWebGpu, x: 40, y: 40 },
+      { id: m2, category: 'data', kind: 'matrix_array_atom', name: 'VectorB', varName: 'b', generator: 'literal', rows: 3, cols: 1, valuesLiteral: '[1; 2; 3]', precision: node.defaultPrecision, gpuArray: node.enableWebGpu, x: 40, y: 200 },
+      { id: op1, category: 'viewmodel', kind: 'matrix_op_atom', name: 'SolveAxB', outputVar: 'x', opKind: 'ldivide', argA: 'A', argB: 'b', accelTarget: 'auto', workgroupSize: 64, x: 360, y: 110 }
     ],
     edges: [
       { id: `${node.id}_e1`, fromNode: m1, fromPort: 'matrix', toNode: op1, toPort: 'a' },
@@ -2185,43 +2185,43 @@ export function matlabWorkspaceToSubGraph(node: MatlabWorkspaceNode): SpecGraph 
   };
 }
 
-export function simulinkSubsystemToSubGraph(node: SimulinkSubsystemNode): SpecGraph {
+export function dynsysSubsystemToSubGraph(node: DynSysSubsystemNode): SpecGraph {
   if (node.subGraph?.nodes?.length) return node.subGraph;
   const pidId = `${node.id}_pid`;
   const satId = `${node.id}_sat`;
   return {
-    title: `${node.subsystemName || node.name} · Simulink Subsystem`,
+    title: `${node.subsystemName || node.name} · Dynamic Subsystem`,
     nodes: [
-      { id: pidId, category: 'viewmodel', kind: 'simulink_block_atom', name: 'SubPID', blockLabel: 'PID Controller', blockKind: 'pid', gain: 1, numCoeffs: '[1]', denCoeffs: '[1 1]', kp: 2.4, ki: 1.1, kd: 0.45, filterN: 100, initialCondition: 0, upperLimit: 10, lowerLimit: -10, sampleTime: node.sampleTime, signs: '+-', x: 60, y: 80 },
-      { id: satId, category: 'viewmodel', kind: 'simulink_block_atom', name: 'ActuatorSat', blockLabel: 'Saturation', blockKind: 'saturation', gain: 1, numCoeffs: '[1]', denCoeffs: '[1]', kp: 1, ki: 0, kd: 0, filterN: 100, initialCondition: 0, upperLimit: 10, lowerLimit: -10, sampleTime: node.sampleTime, signs: '++', x: 360, y: 80 }
+      { id: pidId, category: 'viewmodel', kind: 'dynsys_block_atom', name: 'SubPID', blockLabel: 'PID Controller', blockKind: 'pid', gain: 1, numCoeffs: '[1]', denCoeffs: '[1 1]', kp: 2.4, ki: 1.1, kd: 0.45, filterN: 100, initialCondition: 0, upperLimit: 10, lowerLimit: -10, sampleTime: node.sampleTime, signs: '+-', x: 60, y: 80 },
+      { id: satId, category: 'viewmodel', kind: 'dynsys_block_atom', name: 'ActuatorSat', blockLabel: 'Saturation', blockKind: 'saturation', gain: 1, numCoeffs: '[1]', denCoeffs: '[1]', kp: 1, ki: 0, kd: 0, filterN: 100, initialCondition: 0, upperLimit: 10, lowerLimit: -10, sampleTime: node.sampleTime, signs: '++', x: 360, y: 80 }
     ],
     edges: [{ id: `${node.id}_e1`, fromNode: pidId, fromPort: 'out', toNode: satId, toPort: 'in' }]
   };
 }
 
-export function simulinkSolverToSubGraph(node: SimulinkSolverNode): SpecGraph {
+export function odeSolverToSubGraph(node: OdeSolverNode): SpecGraph {
   if (node.subGraph?.nodes?.length) return node.subGraph;
   const kerId = `${node.id}_rk4gpu`;
   return {
     title: `${node.name} · ${node.solverKind} GPU Solver`,
     nodes: [
-      { id: kerId, category: 'viewmodel', kind: 'matlab_gpu_kernel_atom', name: 'Rk4BatchKernel', kernelName: 'simulink_rk4_batch', kernelKind: 'rk4_batch_ode', workgroupX: 64, workgroupY: 1, tileSize: 16, vectorWidth: 4, precision: 'f32_webgpu', batchCount: node.batchTrajectories || 64, x: 80, y: 80 }
+      { id: kerId, category: 'viewmodel', kind: 'compute_gpu_kernel_atom', name: 'Rk4BatchKernel', kernelName: 'dynsys_rk4_batch', kernelKind: 'rk4_batch_ode', workgroupX: 64, workgroupY: 1, tileSize: 16, vectorWidth: 4, precision: 'f32_webgpu', batchCount: node.batchTrajectories || 64, x: 80, y: 80 }
     ],
     edges: []
   };
 }
 
-export function simulinkModelToSubGraph(node: SimulinkModelNode): SpecGraph {
+export function dynsysModelToSubGraph(node: DynSysModelNode): SpecGraph {
   if (node.subGraph?.nodes?.length) return node.subGraph;
   const sigId = `${node.id}_sig`;
   const pidId = `${node.id}_pid`;
   const plantId = `${node.id}_plant`;
   return {
-    title: `${node.modelName || node.name} · Simulink Diagram`,
+    title: `${node.modelName || node.name} · Dynamic Systems Diagram`,
     nodes: [
-      { id: sigId, category: 'viewmodel', kind: 'simulink_signal_atom', name: 'StepRef', signalName: 'Reference', sourceKind: 'step', amplitude: 1, frequencyHz: 0.5, phaseRad: 0, bias: 0, stepTime: 0.5, sampleTime: 0, unit: 'rad', x: 40, y: 80 },
-      { id: pidId, category: 'viewmodel', kind: 'simulink_block_atom', name: 'FlightPID', blockLabel: 'PID(s)', blockKind: 'pid', gain: 1, numCoeffs: '[1]', denCoeffs: '[1]', kp: 2.6, ki: 1.2, kd: 0.55, filterN: 100, initialCondition: 0, upperLimit: 10, lowerLimit: -10, sampleTime: 0, signs: '+-', x: 320, y: 80 },
-      { id: plantId, category: 'viewmodel', kind: 'simulink_block_atom', name: 'AirframePlant', blockLabel: '1/(s²+0.6s+1)', blockKind: 'transfer_fcn', gain: 1, numCoeffs: '[1]', denCoeffs: '[1 0.6 1]', kp: 1, ki: 0, kd: 0, filterN: 100, initialCondition: 0, upperLimit: 100, lowerLimit: -100, sampleTime: 0, signs: '++', x: 620, y: 80 }
+      { id: sigId, category: 'viewmodel', kind: 'dynsys_signal_atom', name: 'StepRef', signalName: 'Reference', sourceKind: 'step', amplitude: 1, frequencyHz: 0.5, phaseRad: 0, bias: 0, stepTime: 0.5, sampleTime: 0, unit: 'rad', x: 40, y: 80 },
+      { id: pidId, category: 'viewmodel', kind: 'dynsys_block_atom', name: 'FlightPID', blockLabel: 'PID(s)', blockKind: 'pid', gain: 1, numCoeffs: '[1]', denCoeffs: '[1]', kp: 2.6, ki: 1.2, kd: 0.55, filterN: 100, initialCondition: 0, upperLimit: 10, lowerLimit: -10, sampleTime: 0, signs: '+-', x: 320, y: 80 },
+      { id: plantId, category: 'viewmodel', kind: 'dynsys_block_atom', name: 'AirframePlant', blockLabel: '1/(s²+0.6s+1)', blockKind: 'transfer_fcn', gain: 1, numCoeffs: '[1]', denCoeffs: '[1 0.6 1]', kp: 1, ki: 0, kd: 0, filterN: 100, initialCondition: 0, upperLimit: 100, lowerLimit: -100, sampleTime: 0, signs: '++', x: 620, y: 80 }
     ],
     edges: [
       { id: `${node.id}_e1`, fromNode: sigId, fromPort: 'sig', toNode: pidId, toPort: 'in' },
@@ -2230,29 +2230,29 @@ export function simulinkModelToSubGraph(node: SimulinkModelNode): SpecGraph {
   };
 }
 
-export function matlabStudioViewToSubGraph(node: MatlabStudioViewNode): SpecGraph {
+export function matrixWorkbenchViewToSubGraph(node: MatrixWorkbenchViewNode): SpecGraph {
   if (node.subGraph?.nodes?.length) return node.subGraph;
   const wsId = `${node.id}_ws`;
   const scId = `${node.id}_sc`;
   return {
-    title: `${node.title || node.name} · MATLAB Workbench`,
+    title: `${node.title || node.name} · Matrix Engine Workbench`,
     nodes: [
-      { id: wsId, category: 'data', kind: 'matlab_workspace', name: 'MainWorkspace', workspaceName: 'base', defaultPrecision: 'f64_simd', enableWebGpu: true, enableSimd: true, maxMemoryMb: 512, x: 40, y: 80 },
-      { id: scId, category: 'viewmodel', kind: 'matlab_script', name: 'MainScript', scriptName: 'run_analysis.m', code: 'A = magic(4);\ne = eig(A);\ndisp(e);', accelTarget: 'auto', autoRun: true, exportVars: ['A', 'e'], x: 340, y: 80 }
+      { id: wsId, category: 'data', kind: 'numeric_workspace', name: 'MainWorkspace', workspaceName: 'base', defaultPrecision: 'f64_simd', enableWebGpu: true, enableSimd: true, maxMemoryMb: 512, x: 40, y: 80 },
+      { id: scId, category: 'viewmodel', kind: 'matrix_script', name: 'MainScript', scriptName: 'run_analysis.m', code: 'A = magic(4);\ne = eig(A);\ndisp(e);', accelTarget: 'auto', autoRun: true, exportVars: ['A', 'e'], x: 340, y: 80 }
     ],
     edges: [{ id: `${node.id}_e1`, fromNode: wsId, fromPort: 'workspace', toNode: scId, toPort: 'workspace' }]
   };
 }
 
-export function simulinkScopeViewToSubGraph(node: SimulinkScopeViewNode): SpecGraph {
+export function dynsysScopeViewToSubGraph(node: DynSysScopeViewNode): SpecGraph {
   if (node.subGraph?.nodes?.length) return node.subGraph;
   const modId = `${node.id}_model`;
   const slvId = `${node.id}_solver`;
   return {
-    title: `${node.title || node.name} · Simulink Scope`,
+    title: `${node.title || node.name} · Dynamic Systems Scope`,
     nodes: [
-      { id: modId, category: 'viewmodel', kind: 'simulink_model', name: 'ControlLoopModel', modelName: 'ClosedLoopPlant', sampleTime: 0.02, enableRealTimePacing: false, detectAlgebraicLoops: true, trackedChannels: ['Reference', 'PlantOutput', 'ControlEffort'], x: 40, y: 80 },
-      { id: slvId, category: 'viewmodel', kind: 'simulink_solver', name: 'Ode45Solver', solverKind: 'ode45_dormand_prince', startTime: 0, stopTime: 10, fixedStep: 0.02, relTol: 1e-4, absTol: 1e-6, maxStep: 0.1, accelMode: 'hybrid_auto', batchTrajectories: 64, x: 340, y: 80 }
+      { id: modId, category: 'viewmodel', kind: 'dynsys_model', name: 'ControlLoopModel', modelName: 'ClosedLoopPlant', sampleTime: 0.02, enableRealTimePacing: false, detectAlgebraicLoops: true, trackedChannels: ['Reference', 'PlantOutput', 'ControlEffort'], x: 40, y: 80 },
+      { id: slvId, category: 'viewmodel', kind: 'ode_solver', name: 'Ode45Solver', solverKind: 'ode45_dormand_prince', startTime: 0, stopTime: 10, fixedStep: 0.02, relTol: 1e-4, absTol: 1e-6, maxStep: 0.1, accelMode: 'hybrid_auto', batchTrajectories: 64, x: 340, y: 80 }
     ],
     edges: [{ id: `${node.id}_e1`, fromNode: slvId, fromPort: 'solver', toNode: modId, toPort: 'solver' }]
   };

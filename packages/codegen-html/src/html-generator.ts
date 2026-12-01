@@ -26,7 +26,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitHtmlMatlabSimulinkRuntime, emitJsAtomicAndPhysicsRuntime, emitJsAtomicCowRuntime, emitJsCustomDataRuntime, emitJsDcsRuntime, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime, emitJsShaderRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitHtmlMatrixDynSysRuntime, emitJsAtomicAndPhysicsRuntime, emitJsAtomicCowRuntime, emitJsCustomDataRuntime, emitJsDcsRuntime, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime, emitJsShaderRuntime } from '@leanui/codegen-common';
 
 function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
@@ -494,11 +494,11 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     if (node.kind === 'shader_compute_studio') {
       return `${pad}<section data-lean-shader-compute="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}"></section>`;
     }
-    if (node.kind === 'matlab_studio_view') {
-      return `${pad}<section data-matlab-studio="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}" style="border:1px solid #334155;border-radius:10px;padding:12px;background:#0f172a;color:#e2e8f0"><strong>🧮 ${escapeHtml(node.title || node.name)}</strong><pre data-matlab-out style="margin-top:8px;font-size:11px;background:#020617;padding:8px;border-radius:6px">MATLAB Engine Ready</pre></section>`;
+    if (node.kind === 'matrix_workbench_view') {
+      return `${pad}<section data-matrix-workbench="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}" style="border:1px solid #334155;border-radius:10px;padding:12px;background:#0f172a;color:#e2e8f0"><strong>🧮 ${escapeHtml(node.title || node.name)}</strong><pre data-matrix-out style="margin-top:8px;font-size:11px;background:#020617;padding:8px;border-radius:6px">Matrix Engine Ready</pre></section>`;
     }
-    if (node.kind === 'simulink_scope_view') {
-      return `${pad}<section data-simulink-scope="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}" style="border:1px solid #334155;border-radius:10px;padding:12px;background:#0f172a;color:#e2e8f0"><strong>📐 ${escapeHtml(node.title || node.name)}</strong><div style="font-size:11px;color:#34d399;margin-top:4px">Simulink ODE45 · WebGPU RK4 Batch Sweep</div></section>`;
+    if (node.kind === 'dynsys_scope_view') {
+      return `${pad}<section data-dynsys-scope="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}" style="border:1px solid #334155;border-radius:10px;padding:12px;background:#0f172a;color:#e2e8f0"><strong>📐 ${escapeHtml(node.title || node.name)}</strong><div style="font-size:11px;color:#34d399;margin-top:4px">Dynamic Systems ODE45 · WebGPU RK4 Batch Sweep</div></section>`;
     }
     if (node.kind === 'ui_atom') {
       return `${pad}<div data-ui-atom="${escapeHtml(node.atomKind)}" style="background:${escapeHtml(node.bgHex || '#0f172a')};color:${escapeHtml(node.fgHex || '#f8fafc')};padding:${node.paddingPx ?? 10}px;border-radius:${node.radiusPx ?? 8}px">${escapeHtml(node.text || '')}</div>`;
@@ -1146,7 +1146,7 @@ ${actionCases || '      default: break;'}
 
     render();
     DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
-${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}${emitJsOfficeReportsFormsRuntime(graph)}${emitJsAtomicAndPhysicsRuntime(graph)}${emitJsCustomDataRuntime(graph)}${emitJsAtomicCowRuntime(graph)}${emitJsDcsRuntime(graph)}${emitJsShaderRuntime(graph)}${emitHtmlMatlabSimulinkRuntime(graph)}  </script>
+${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}${emitJsOfficeReportsFormsRuntime(graph)}${emitJsAtomicAndPhysicsRuntime(graph)}${emitJsCustomDataRuntime(graph)}${emitJsAtomicCowRuntime(graph)}${emitJsDcsRuntime(graph)}${emitJsShaderRuntime(graph)}${emitHtmlMatrixDynSysRuntime(graph)}  </script>
 </body>
 </html>
 `;

@@ -1,18 +1,18 @@
 import {
-  collectEffectiveMatlabSimulinkGraph,
-  emitMatlabGpuKernelWgsl,
+  collectEffectiveMatrixDynSysGraph,
+  emitMatrixGpuKernelWgsl,
   escapeHtml,
-  evaluateMatlabGraph,
-  evaluateMatlabScript,
-  exportGraphToMatlabMFile,
+  evaluateMatrixGraph,
+  evaluateMatrixScript,
+  exportGraphToMatrixScript,
   formatMatrixPreview,
   matMulSimd,
   matRandDeterministic,
-  simulateSimulinkModel,
-  type MatlabEvalResult,
-  type MatlabStudioViewNode,
-  type SimulinkScopeViewNode,
-  type SimulinkSolverKind,
+  simulateDynSysModel,
+  type MatrixEvalResult,
+  type MatrixWorkbenchViewNode,
+  type DynSysScopeViewNode,
+  type OdeSolverKind,
   type SpecGraph
 } from '@leanui/core';
 import { downloadFile, showToast } from './dom.js';
@@ -56,7 +56,7 @@ async function runHardwareGemmBenchmark(size = 64): Promise<WebGpuBenchResult> {
           };
           queue: { submit: (cmds: unknown[]) => void; onSubmittedWorkDone?: () => Promise<void> };
         };
-        const wgsl = emitMatlabGpuKernelWgsl({
+        const wgsl = emitMatrixGpuKernelWgsl({
           kernelName: 'bench_gemm',
           kernelKind: 'gemm_tiled',
           workgroupX: 16,
@@ -239,36 +239,36 @@ function renderSvgLinePlot(
 }
 
 /* =========================================================================
- * 1. INTERACTIVE MATLAB ENGINE WORKBENCH (REPL + WORKSPACE + FFT + WEBGPU)
+ * 1. INTERACTIVE MATRIX ENGINE WORKBENCH (REPL + WORKSPACE + FFT + WEBGPU)
  * ========================================================================= */
 
-const matlabSessionHistory = new Map<string, { res: MatlabEvalResult; replLog: string[]; activeTab: string; bench?: WebGpuBenchResult }>();
+const matrixSessionHistory = new Map<string, { res: MatrixEvalResult; replLog: string[]; activeTab: string; bench?: WebGpuBenchResult }>();
 
-export function mountMatlabStudioWorkbench(
+export function mountMatrixEngineWorkbench(
   host: HTMLElement,
   graph: SpecGraph,
-  node: MatlabStudioViewNode
+  node: MatrixWorkbenchViewNode
 ): void {
-  const eff = collectEffectiveMatlabSimulinkGraph(graph);
+  const eff = collectEffectiveMatrixDynSysGraph(graph);
   const key = `${graph.title}::${node.id}`;
-  let sess = matlabSessionHistory.get(key);
+  let sess = matrixSessionHistory.get(key);
   if (!sess) {
-    const initRes = evaluateMatlabGraph(graph);
+    const initRes = evaluateMatrixGraph(graph);
     sess = {
       res: initRes,
       replLog: [
-        `% LeanUI MATLAB Engine Ready (${Object.keys(initRes.workspace).length} vars · ${initRes.elapsedMs}ms · ${initRes.accelUsed})`,
+        `% LeanUI Matrix Engine Ready (${Object.keys(initRes.workspace).length} vars · ${initRes.elapsedMs}ms · ${initRes.accelUsed})`,
         ...initRes.stdout
       ],
       activeTab: node.defaultPlotKind || 'fft_spectrum'
     };
-    matlabSessionHistory.set(key, sess);
+    matrixSessionHistory.set(key, sess);
   }
 
   const primaryKernel = eff.gpuKernels[0];
-  const wgslSource = emitMatlabGpuKernelWgsl(
+  const wgslSource = emitMatrixGpuKernelWgsl(
     primaryKernel ?? {
-      kernelName: 'matlab_tiled_gemm',
+      kernelName: 'matrix_tiled_gemm',
       kernelKind: 'gemm_tiled',
       workgroupX: 16,
       workgroupY: 16,
@@ -326,7 +326,7 @@ export function mountMatlabStudioWorkbench(
     }
 
     host.innerHTML = `
-      <div class="matlab-wb" style="border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <div class="matrix-wb" style="border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;padding:12px;display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
           <div>
             <div style="font-weight:700;font-size:13px;color:#f8fafc">🧮 ${escapeHtml(node.title || node.name)}</div>
@@ -395,7 +395,7 @@ export function mountMatlabStudioWorkbench(
           <div style="display:flex;flex-direction:column;gap:5px">
             <div style="display:flex;gap:5px">
               <span style="font-family:ui-monospace,monospace;font-size:12px;color:#38bdf8;align-self:center;font-weight:700">&gt;&gt;</span>
-              <input type="text" data-mat-cmd="1" placeholder="Enter MATLAB command (e.g. det(A), eig(A), inv(A)*b, magic(4), norm(x_sol))" style="flex:1;background:#020617;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:5px 8px;font-family:ui-monospace,monospace;font-size:11.5px" />
+              <input type="text" data-mat-cmd="1" placeholder="Enter Matrix Engine command (e.g. det(A), eig(A), inv(A)*b, magic(4), norm(x_sol))" style="flex:1;background:#020617;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:5px 8px;font-family:ui-monospace,monospace;font-size:11.5px" />
               <button type="button" data-mat-exec="1" style="background:#0ea5e9;color:#ffffff;border:none;border-radius:6px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer">Run</button>
             </div>
             <pre data-mat-console="1" style="margin:0;padding:8px;background:#020617;border:1px solid #1e293b;border-radius:6px;color:#a7f3d0;font-family:ui-monospace,monospace;font-size:10.5px;max-height:110px;overflow:auto;white-space:pre-wrap">${escapeHtml(s.replLog.slice(-14).join('\n'))}</pre>
@@ -417,7 +417,7 @@ export function mountMatlabStudioWorkbench(
     const execCommand = () => {
       const cmd = (cmdInp?.value || '').trim();
       if (!cmd) return;
-      const next = evaluateMatlabScript(cmd, sess!.res.workspace);
+      const next = evaluateMatrixScript(cmd, sess!.res.workspace);
       sess!.res = {
         ...next,
         plots: next.plots.length > 0 ? next.plots : sess!.res.plots
@@ -437,14 +437,14 @@ export function mountMatlabStudioWorkbench(
     });
 
     host.querySelector<HTMLButtonElement>('[data-mat-reset]')?.addEventListener('click', () => {
-      const fresh = evaluateMatlabGraph(graph);
+      const fresh = evaluateMatrixGraph(graph);
       sess!.res = fresh;
-      sess!.replLog = [`% Re-evaluated MATLAB graph (${fresh.elapsedMs}ms)`, ...fresh.stdout];
+      sess!.replLog = [`% Re-evaluated Matrix Engine graph (${fresh.elapsedMs}ms)`, ...fresh.stdout];
       render();
     });
 
     host.querySelector<HTMLButtonElement>('[data-mat-export-m]')?.addEventListener('click', () => {
-      const mSrc = exportGraphToMatlabMFile(graph);
+      const mSrc = exportGraphToMatrixScript(graph);
       downloadFile(`${graph.title || 'leanui_model'}.m`, mSrc, 'text/plain;charset=utf-8');
       showToast(`⬇ Exported ${graph.title || 'leanui_model'}.m`);
     });
@@ -462,14 +462,14 @@ export function mountMatlabStudioWorkbench(
 }
 
 /* =========================================================================
- * 2. INTERACTIVE SIMULINK SCOPE, ODE45, BODE, FFT & GPU BATCH SWEEP VIEW
+ * 2. INTERACTIVE DYNSYS SCOPE, ODE45, BODE, FFT & GPU BATCH SWEEP VIEW
  * ========================================================================= */
 
-const simulinkUiState = new Map<
+const dynsysUiState = new Map<
   string,
   {
     activeTab: 'scope' | 'fft' | 'bode' | 'wgsl';
-    solverKind?: SimulinkSolverKind;
+    solverKind?: OdeSolverKind;
     stopTime?: number;
     kp?: number;
     ki?: number;
@@ -478,30 +478,30 @@ const simulinkUiState = new Map<
   }
 >();
 
-export function mountSimulinkScopeWorkbench(
+export function mountDynSysScopeWorkbench(
   host: HTMLElement,
   graph: SpecGraph,
-  node: SimulinkScopeViewNode
+  node: DynSysScopeViewNode
 ): void {
   const key = `${graph.title}::${node.id}`;
-  let cfg = simulinkUiState.get(key);
+  let cfg = dynsysUiState.get(key);
   if (!cfg) {
     cfg = {
       activeTab: node.defaultTab === 'fft' || node.defaultTab === 'bode' || node.defaultTab === 'wgsl' ? node.defaultTab : 'scope',
       showEnvelope: node.showGpuBatchSweep !== false
     };
-    simulinkUiState.set(key, cfg);
+    dynsysUiState.set(key, cfg);
   }
 
   const render = () => {
-    const sim = simulateSimulinkModel(graph, {
+    const sim = simulateDynSysModel(graph, {
       solverKind: cfg!.solverKind,
       stopTime: cfg!.stopTime,
       kp: cfg!.kp,
       ki: cfg!.ki,
       kd: cfg!.kd
     });
-    const eff = collectEffectiveMatlabSimulinkGraph(graph);
+    const eff = collectEffectiveMatrixDynSysGraph(graph);
     const pid = eff.blocks.find((b) => b.blockKind === 'pid');
     const kpVal = cfg!.kp ?? pid?.kp ?? 2.6;
     const kiVal = cfg!.ki ?? pid?.ki ?? 1.25;
@@ -537,7 +537,7 @@ export function mountSimulinkScopeWorkbench(
     }
 
     host.innerHTML = `
-      <div class="simulink-wb" style="border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;padding:12px;display:flex;flex-direction:column;gap:9px">
+      <div class="dynsys-wb" style="border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;padding:12px;display:flex;flex-direction:column;gap:9px">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
           <div>
             <div style="font-weight:700;font-size:13px;color:#f8fafc">📐 ${escapeHtml(node.title || sim.modelName)}</div>
@@ -614,7 +614,7 @@ export function mountSimulinkScopeWorkbench(
       });
     });
     host.querySelector<HTMLSelectElement>('[data-sim-solver]')?.addEventListener('change', (e) => {
-      cfg!.solverKind = (e.currentTarget as HTMLSelectElement).value as SimulinkSolverKind;
+      cfg!.solverKind = (e.currentTarget as HTMLSelectElement).value as OdeSolverKind;
       render();
     });
     host.querySelector<HTMLButtonElement>('[data-sim-env]')?.addEventListener('click', () => {

@@ -84,8 +84,8 @@
             <option value="scada_power_water_telemetry">⚡ SCADA Power &amp; Water Telemetry Studio (Multi-Pen Trends · SDT Historian)</option>
             <option value="shader_webgpu_ui_pipeline_studio">🎨 WebGPU Shader &amp; UI Pipeline Studio (Vertex + Pixel + Math + 6 Targets)</option>
             <option value="shader_compute_physics_lab">⚡ WebGPU Compute Shader &amp; Physics GPGPU Lab (@compute + Verlet + WebGL2)</option>
-            <option value="matlab_engine_gpu_studio">🧮 MATLAB Engine &amp; WebGPU Linear Algebra / FFT DSP Studio</option>
-            <option value="simulink_flight_control_studio">📐 Simulink Closed-Loop Control, ODE45 Solver &amp; WebGPU Batch Sweep Studio</option>
+            <option value="matrix_engine_gpu_studio">🧮 Matrix Engine &amp; WebGPU Linear Algebra / FFT DSP Studio</option>
+            <option value="dynsys_flight_control_studio">📐 Dynamic Systems Closed-Loop Control, ODE45 Solver &amp; WebGPU Batch Sweep Studio</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -302,19 +302,19 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_shader_surface"><span class="dot" style="background:#38bdf8"></span>Live WebGPU / WebGL2 UI Shader Surface ↗</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="shader_compute_studio"><span class="dot" style="background:#10b981"></span>Live @compute Physics Particle Lab ↗</button>
               <div class="dropdown-sep"></div>
-              <div class="dropdown-heading">🧮 MATLAB Engine &amp; Simulink (WebGPU Compute + SIMD)</div>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matlab_matrix_atom"><span class="dot" style="background:#0ea5e9"></span>⚛ MATLAB Matrix / gpuArray Buffer Atom (Float64 SIMD)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matlab_op_atom"><span class="dot" style="background:#2563eb"></span>⚛ MATLAB Linear Algebra / FFT / DSP Op Atom</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matlab_gpu_kernel_atom"><span class="dot" style="background:#a855f7"></span>⚛ WebGPU @compute GEMM / FFT / RK4 SIMD Kernel Atom</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="simulink_signal_atom"><span class="dot" style="background:#10b981"></span>⚛ Simulink Signal Source Atom (Step / Sine / Chirp)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="simulink_block_atom"><span class="dot" style="background:#06b6d4"></span>⚛ Simulink Control Block Atom (PID / TransferFcn / Sat)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matlab_script"><span class="dot" style="background:#0ea5e9"></span>MATLAB .m Script &amp; Function Engine ↗</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matlab_workspace"><span class="dot" style="background:#2563eb"></span>MATLAB Workspace &amp; gpuArray Registry ↗</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="simulink_subsystem"><span class="dot" style="background:#10b981"></span>Simulink Masked Subsystem (Reusable ↗)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="simulink_solver"><span class="dot" style="background:#f59e0b"></span>Simulink ODE45 / RK4 / WebGPU Batch Solver ↗</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="simulink_model"><span class="dot" style="background:#0ea5e9"></span>Simulink Closed-Loop Block Diagram Model ↗</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matlab_studio_view"><span class="dot" style="background:#0ea5e9"></span>Interactive MATLAB Command Window &amp; FFT Workbench ↗</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="simulink_scope_view"><span class="dot" style="background:#10b981"></span>Interactive Simulink Oscilloscope, Bode &amp; GPU Sweep ↗</button>
+              <div class="dropdown-heading">🧮 Matrix Engine &amp; Dynamic Systems (WebGPU Compute + SIMD)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matrix_array_atom"><span class="dot" style="background:#0ea5e9"></span>⚛ Dense Matrix / GPU Array Buffer Atom (Float64 SIMD)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matrix_op_atom"><span class="dot" style="background:#2563eb"></span>⚛ Matrix Linear Algebra / FFT / DSP Op Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="compute_gpu_kernel_atom"><span class="dot" style="background:#a855f7"></span>⚛ WebGPU @compute GEMM / FFT / RK4 SIMD Kernel Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dynsys_signal_atom"><span class="dot" style="background:#10b981"></span>⚛ Dynamic Signal Source Atom (Step / Sine / Chirp)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dynsys_block_atom"><span class="dot" style="background:#06b6d4"></span>⚛ Dynamic Systems Control Block Atom (PID / TransferFcn / Sat)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matrix_script"><span class="dot" style="background:#0ea5e9"></span>Matrix Script (.m) &amp; Function Engine ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="numeric_workspace"><span class="dot" style="background:#2563eb"></span>Numeric Workspace &amp; GPU Array Registry ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dynsys_subsystem"><span class="dot" style="background:#10b981"></span>Dynamic Systems Masked Subsystem (Reusable ↗)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ode_solver"><span class="dot" style="background:#f59e0b"></span>Dynamic Systems ODE45 / RK4 / WebGPU Batch Solver ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dynsys_model"><span class="dot" style="background:#0ea5e9"></span>Dynamic Systems Closed-Loop Block Diagram Model ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="matrix_workbench_view"><span class="dot" style="background:#0ea5e9"></span>Interactive Matrix Command Window &amp; FFT Workbench ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="dynsys_scope_view"><span class="dot" style="background:#10b981"></span>Interactive Dynamic Systems Oscilloscope, Bode &amp; GPU Sweep ↗</button>
             </div>
           </div>
 
@@ -714,7 +714,7 @@
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
           <div class="palette-search-bar" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px">
-            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 196 nodes (matlab, simulink, shader, dcs, atomic, physics…)" aria-label="Filter Node Palette" />
+            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 196 nodes (matrix, dynsys, shader, dcs, atomic, physics…)" aria-label="Filter Node Palette" />
             <div class="explorer-filter-chips" id="paletteTierFilter" role="group" aria-label="Filter nodes by stratification tier">
               <button type="button" class="filter-chip active" data-tier-filter="all">All (196)</button>
               <button type="button" class="filter-chip" data-tier-filter="atomic">⚛ Atomic</button>
@@ -1029,20 +1029,20 @@
           </div>
 
           <div class="palette-group">
-            <div class="palette-group-label">🧮 MATLAB Engine &amp; Simulink (WebGPU Compute · SIMD · ODE45)</div>
+            <div class="palette-group-label">🧮 Matrix Engine &amp; Dynamic Systems (WebGPU Compute · SIMD · ODE45)</div>
             <div class="palette-grid">
-              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="matlab_matrix_atom"><span class="badge-dot" style="background:#0ea5e9"></span>⚛ Matrix</button>
-              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="matlab_op_atom"><span class="badge-dot" style="background:#2563eb"></span>⚛ MATLAB Op</button>
-              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="matlab_gpu_kernel_atom"><span class="badge-dot" style="background:#a855f7"></span>⚛ GPU Kernel</button>
-              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="simulink_signal_atom"><span class="badge-dot" style="background:#10b981"></span>⚛ Sim Signal</button>
-              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="simulink_block_atom"><span class="badge-dot" style="background:#06b6d4"></span>⚛ Sim Block</button>
-              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="matlab_script"><span class="badge-dot" style="background:#0ea5e9"></span>Script .m ↗</button>
-              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="matlab_workspace"><span class="badge-dot" style="background:#2563eb"></span>Workspace ↗</button>
-              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="simulink_subsystem"><span class="badge-dot" style="background:#10b981"></span>Subsystem ↗</button>
-              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="simulink_solver"><span class="badge-dot" style="background:#f59e0b"></span>ODE45 ↗</button>
-              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="simulink_model"><span class="badge-dot" style="background:#0ea5e9"></span>Sim Model ↗</button>
-              <button type="button" class="palette-btn" data-tier="view" data-add-kind="matlab_studio_view"><span class="badge-dot" style="background:#0ea5e9"></span>MATLAB View ↗</button>
-              <button type="button" class="palette-btn" data-tier="view" data-add-kind="simulink_scope_view"><span class="badge-dot" style="background:#10b981"></span>Sim Scope ↗</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="matrix_array_atom"><span class="badge-dot" style="background:#0ea5e9"></span>⚛ Matrix</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="matrix_op_atom"><span class="badge-dot" style="background:#2563eb"></span>⚛ Matrix Op</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="compute_gpu_kernel_atom"><span class="badge-dot" style="background:#a855f7"></span>⚛ GPU Kernel</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="dynsys_signal_atom"><span class="badge-dot" style="background:#10b981"></span>⚛ Sim Signal</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="dynsys_block_atom"><span class="badge-dot" style="background:#06b6d4"></span>⚛ Sim Block</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="matrix_script"><span class="badge-dot" style="background:#0ea5e9"></span>Script .m ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="numeric_workspace"><span class="badge-dot" style="background:#2563eb"></span>Workspace ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="dynsys_subsystem"><span class="badge-dot" style="background:#10b981"></span>Subsystem ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="ode_solver"><span class="badge-dot" style="background:#f59e0b"></span>ODE45 ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="dynsys_model"><span class="badge-dot" style="background:#0ea5e9"></span>Sim Model ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="matrix_workbench_view"><span class="badge-dot" style="background:#0ea5e9"></span>Matrix View ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="dynsys_scope_view"><span class="badge-dot" style="background:#10b981"></span>Sim Scope ↗</button>
             </div>
           </div>
         </div>

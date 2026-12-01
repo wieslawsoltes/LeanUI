@@ -1,9 +1,9 @@
 import type { PresetDefinition } from '../types.js';
 
-export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
-  key: 'simulink_flight_control_studio',
-  label: '📐 Simulink Closed-Loop Control, ODE45 Solver & WebGPU Batch Sweep Studio',
-  title: 'SimulinkFlightControlStudio',
+export const DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
+  key: 'dynsys_flight_control_studio',
+  label: '📐 Dynamic Systems Closed-Loop Control, ODE45 Solver & WebGPU Batch Sweep Studio',
+  title: 'DynSysFlightControlStudio',
   nodes: [
     // ViewModel State & Formal Flight Envelope Invariant
     {
@@ -45,11 +45,11 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
       y: 430
     },
 
-    // Tier 0 Atomic Simulink Signals, Control Blocks & WebGPU RK4 Batch Kernel
+    // Tier 0 Atomic Dynamic Signals, Control Blocks & WebGPU RK4 Batch Kernel
     {
       id: 'sig_ref',
       category: 'viewmodel',
-      kind: 'simulink_signal_atom',
+      kind: 'dynsys_signal_atom',
       name: 'PitchStepCmd',
       signalName: 'PitchSetpoint',
       sourceKind: 'step',
@@ -66,7 +66,7 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'sig_gust',
       category: 'viewmodel',
-      kind: 'simulink_signal_atom',
+      kind: 'dynsys_signal_atom',
       name: 'TurbulenceGust',
       signalName: 'WindGust',
       sourceKind: 'sine',
@@ -83,7 +83,7 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'blk_pid',
       category: 'viewmodel',
-      kind: 'simulink_block_atom',
+      kind: 'dynsys_block_atom',
       name: 'AutopilotPID',
       blockLabel: 'PID(s) Controller',
       blockKind: 'pid',
@@ -105,7 +105,7 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'blk_sat',
       category: 'viewmodel',
-      kind: 'simulink_block_atom',
+      kind: 'dynsys_block_atom',
       name: 'ElevatorActuatorSat',
       blockLabel: 'Actuator ±10°',
       blockKind: 'saturation',
@@ -127,7 +127,7 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'blk_plant',
       category: 'viewmodel',
-      kind: 'simulink_block_atom',
+      kind: 'dynsys_block_atom',
       name: 'AirframeDynamicsTF',
       blockLabel: '1 / (s² + 0.6s + 1)',
       blockKind: 'transfer_fcn',
@@ -149,9 +149,9 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'gpu_rk4',
       category: 'viewmodel',
-      kind: 'matlab_gpu_kernel_atom',
+      kind: 'compute_gpu_kernel_atom',
       name: 'WebGpuRk4MonteCarlo',
-      kernelName: 'simulink_rk4_monte_carlo',
+      kernelName: 'dynsys_rk4_monte_carlo',
       kernelKind: 'rk4_batch_ode',
       workgroupX: 64,
       workgroupY: 1,
@@ -164,11 +164,11 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
       y: 340
     },
 
-    // Tier 1 Composite Simulink Subsystem, Solver & Full Model
+    // Tier 1 Composite Dynamic Subsystem, Solver & Full Model
     {
       id: 'sub_ctrl',
       category: 'viewmodel',
-      kind: 'simulink_subsystem',
+      kind: 'dynsys_subsystem',
       name: 'FlightControlLaws',
       subsystemName: 'PitchAutopilotSub',
       maskParams: 'Kp=2.6, Ki=1.25, Kd=0.52',
@@ -176,14 +176,14 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
       sampleTime: 0,
       inportLabels: ['PitchCmd', 'PitchMeas'],
       outportLabels: ['ElevatorCmd'],
-      description: 'Reusable masked Simulink flight control law subsystem (double-click to drill in)',
+      description: 'Reusable masked Dynamic Systems flight control law subsystem (double-click to drill in)',
       x: 920,
       y: 60
     },
     {
       id: 'slv_ode45',
       category: 'viewmodel',
-      kind: 'simulink_solver',
+      kind: 'ode_solver',
       name: 'DormandPrinceODE45',
       solverKind: 'ode45_dormand_prince',
       startTime: 0,
@@ -200,24 +200,24 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'sim_model',
       category: 'viewmodel',
-      kind: 'simulink_model',
+      kind: 'dynsys_model',
       name: 'PitchAutopilotModel',
       modelName: 'FlightPitchAutopilot',
       sampleTime: 0.025,
       enableRealTimePacing: false,
       detectAlgebraicLoops: true,
       trackedChannels: ['Reference', 'PlantOutput', 'ControlEffort', 'TrackingError', 'Disturbance'],
-      description: 'Full closed-loop continuous Simulink pitch autopilot model with GPU Monte-Carlo envelope',
+      description: 'Full closed-loop continuous Dynamic Systems pitch autopilot model with GPU Monte-Carlo envelope',
       x: 1200,
       y: 140
     },
 
-    // Tier 2 Interactive View Shell & Live Simulink Oscilloscope / Bode / FFT Workbench
+    // Tier 2 Interactive View Shell & Live Dynamic Systems Oscilloscope / Bode / FFT Workbench
     {
       id: 'v_root',
       category: 'view',
       kind: 'container',
-      name: 'SimulinkRoot',
+      name: 'DynSysRoot',
       tag: 'main',
       layout: 'col',
       styleVariant: 'card',
@@ -228,8 +228,8 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
       id: 'v_nav',
       category: 'view',
       kind: 'navbar',
-      name: 'SimulinkHeader',
-      brand: 'Simulink · ODE45 + WebGPU Batch',
+      name: 'DynSysHeader',
+      brand: 'Dynamic Systems · ODE45 + WebGPU Batch',
       links: ['Time Scope', 'FFT Spectrum', 'Bode Plot', 'WGSL RK4'],
       sticky: false,
       x: 1780,
@@ -238,9 +238,9 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
     {
       id: 'v_scope',
       category: 'view',
-      kind: 'simulink_scope_view',
+      kind: 'dynsys_scope_view',
       name: 'FlightControlScope',
-      title: 'Simulink Closed-Loop Oscilloscope, Bode & 64-Run GPU Envelope',
+      title: 'Dynamic Systems Closed-Loop Oscilloscope, Bode & 64-Run GPU Envelope',
       widthPx: 720,
       heightPx: 420,
       showDiagramOverview: true,
@@ -250,7 +250,7 @@ export const SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET: PresetDefinition = {
       showGpuBatchSweep: true,
       defaultTab: 'scope',
       accentHex: '#10b981',
-      ariaLabel: 'Interactive Simulink Multi-Channel Scope & Analyzer',
+      ariaLabel: 'Interactive Dynamic Systems Multi-Channel Scope & Analyzer',
       x: 1780,
       y: 160
     },

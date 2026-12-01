@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDcsScada, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMatlabSimulink, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments, emitLeanShaders } from '@leanui/codegen-common';
+import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDcsScada, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMatrixDynSys, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments, emitLeanShaders } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1173,11 +1173,11 @@ function emitModuleBody(
     if (node.kind === 'shader_compute_studio') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`ShaderComputeStudio(${node.name}, particles=${node.particleCount})`)})`;
     }
-    if (node.kind === 'matlab_studio_view') {
-      return `${pad}.text "section" (fun _ => ${JSON.stringify(`MatlabStudioView(${node.name}, ${node.defaultPlotKind})`)})`;
+    if (node.kind === 'matrix_workbench_view') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`MatrixWorkbenchView(${node.name}, ${node.defaultPlotKind})`)})`;
     }
-    if (node.kind === 'simulink_scope_view') {
-      return `${pad}.text "section" (fun _ => ${JSON.stringify(`SimulinkScopeView(${node.name}, ${node.defaultTab})`)})`;
+    if (node.kind === 'dynsys_scope_view') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`DynSysScopeView(${node.name}, ${node.defaultTab})`)})`;
     }
     if (node.kind === 'ui_atom') {
       return `${pad}.text "div" (fun _ => ${JSON.stringify(node.text || `UiAtom(${node.atomKind})`)})`;
@@ -1954,11 +1954,11 @@ function emitModuleBody(
       if (node.kind === 'shader_compute_studio') {
         return `${pad}.text "section" ${JSON.stringify(`ShaderComputeStudio(${node.name})`)} "" "" none`;
       }
-      if (node.kind === 'matlab_studio_view') {
-        return `${pad}.text "section" ${JSON.stringify(`MatlabStudioView(${node.name})`)} "" "" none`;
+      if (node.kind === 'matrix_workbench_view') {
+        return `${pad}.text "section" ${JSON.stringify(`MatrixWorkbenchView(${node.name})`)} "" "" none`;
       }
-      if (node.kind === 'simulink_scope_view') {
-        return `${pad}.text "section" ${JSON.stringify(`SimulinkScopeView(${node.name})`)} "" "" none`;
+      if (node.kind === 'dynsys_scope_view') {
+        return `${pad}.text "section" ${JSON.stringify(`DynSysScopeView(${node.name})`)} "" "" none`;
       }
       if (node.kind === 'ui_atom') {
         return `${pad}.text "div" ${JSON.stringify(node.text || `UiAtom(${node.name})`)} "" "" none`;
@@ -2191,9 +2191,9 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   if (shaderLines.length) {
     lines.push(...shaderLines);
   }
-  const matlabLines = emitLeanMatlabSimulink(graph);
-  if (matlabLines.length) {
-    lines.push(...matlabLines);
+  const matrixLines = emitLeanMatrixDynSys(graph);
+  if (matrixLines.length) {
+    lines.push(...matrixLines);
   }
 
   if (importLeanUI) {

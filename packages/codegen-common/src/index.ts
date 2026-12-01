@@ -14,4 +14,4 @@ export * from './custom-data-emitters.js';
 export * from './atomic-cow-emitters.js';
 export * from './dcs-emitters.js';
 export * from './shader-emitters.js';
-export * from './matlab-emitters.js';
+export * from './matrix-dynsys-emitters.js';

@@ -569,29 +569,29 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'ShaderUI';
     case 'shader_compute_studio':
       return 'Compute';
-    case 'matlab_matrix_atom':
+    case 'matrix_array_atom':
       return 'Matrix';
-    case 'matlab_op_atom':
+    case 'matrix_op_atom':
       return node.opKind.slice(0, 7);
-    case 'matlab_gpu_kernel_atom':
+    case 'compute_gpu_kernel_atom':
       return 'GpuKern';
-    case 'simulink_signal_atom':
+    case 'dynsys_signal_atom':
       return node.sourceKind.slice(0, 7);
-    case 'simulink_block_atom':
+    case 'dynsys_block_atom':
       return node.blockKind.slice(0, 7);
-    case 'matlab_script':
+    case 'matrix_script':
       return 'Script.m';
-    case 'matlab_workspace':
-      return 'MatlabWS';
-    case 'simulink_subsystem':
+    case 'numeric_workspace':
+      return 'NumericWS';
+    case 'dynsys_subsystem':
       return 'Subsys';
-    case 'simulink_solver':
+    case 'ode_solver':
       return 'ODE45';
-    case 'simulink_model':
-      return 'Simulink';
-    case 'matlab_studio_view':
-      return 'MATLAB';
-    case 'simulink_scope_view':
+    case 'dynsys_model':
+      return 'Dynamic Systems';
+    case 'matrix_workbench_view':
+      return 'Matrix Engine';
+    case 'dynsys_scope_view':
       return 'SimScope';
     default:
       return node.kind.slice(0, 8);

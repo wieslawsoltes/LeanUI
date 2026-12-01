@@ -507,10 +507,10 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'shaderStage', label: 'stage : ShaderStage', portType: 'ShaderStage', color: '#a855f7' },
           { id: 'shaderPipeline', label: 'gpu : ShaderPipeline', portType: 'ShaderPipeline', color: '#6366f1' },
           { id: 'gpuBuffer', label: 'buf : GpuBuffer', portType: 'GpuBuffer', color: '#38bdf8' },
-          { id: 'matlabMatrix', label: 'mat : MatlabMatrix', portType: 'MatlabMatrix', color: '#0ea5e9' },
-          { id: 'matlabWorkspace', label: 'ws : MatlabWorkspace', portType: 'MatlabWorkspace', color: '#2563eb' },
-          { id: 'simulinkSignal', label: 'sig : SimulinkSignal', portType: 'SimulinkSignal', color: '#10b981' },
-          { id: 'simulinkModel', label: 'sim : SimulinkModel', portType: 'SimulinkModel', color: '#0ea5e9' }
+          { id: 'denseMatrix', label: 'mat : DenseMatrix', portType: 'DenseMatrix', color: '#0ea5e9' },
+          { id: 'numericWorkspace', label: 'ws : NumericWorkspace', portType: 'NumericWorkspace', color: '#2563eb' },
+          { id: 'dynamicSignal', label: 'sig : DynamicSignal', portType: 'DynamicSignal', color: '#10b981' },
+          { id: 'dynsysModel', label: 'sim : DynSysModel', portType: 'DynSysModel', color: '#0ea5e9' }
         ]
       };
     case 'module_ref':
@@ -2416,133 +2416,133 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'onDispatch', label: 'onDispatch', portType: 'Event', color: '#10b981' }
         ]
       };
-    /* MATLAB Engine & Simulink Hardware-Accelerated (WebGPU + SIMD) Layer */
-    case 'matlab_matrix_atom':
+    /* Matrix Engine & Dynamic Systems Hardware-Accelerated (WebGPU + SIMD) Layer */
+    case 'matrix_array_atom':
       return {
         inputs: [
           { id: 'sizeIn', label: 'dims : Math', portType: 'MathSignal', accepts: ['MathSignal', 'Nat', 'Int', 'List'], color: '#f97316' }
         ],
         outputs: [
-          { id: 'matrix', label: `${node.varName}[${node.rows}×${node.cols}]`, portType: 'MatlabMatrix', color: '#0ea5e9' },
+          { id: 'matrix', label: `${node.varName}[${node.rows}×${node.cols}]`, portType: 'DenseMatrix', color: '#0ea5e9' },
           { id: 'buffer', label: 'gpu : GpuBuf', portType: 'GpuBuffer', color: '#38bdf8' }
         ]
       };
-    case 'matlab_op_atom':
+    case 'matrix_op_atom':
       return {
         inputs: [
-          { id: 'a', label: 'A : Matrix', portType: 'MatlabMatrix', accepts: ['MatlabMatrix', 'MathSignal', 'Nat', 'Int', 'List', 'SimulinkSignal'], color: '#0ea5e9' },
-          { id: 'b', label: 'B : Matrix', portType: 'MatlabMatrix', accepts: ['MatlabMatrix', 'MathSignal', 'Nat', 'Int', 'List', 'SimulinkSignal'], color: '#0ea5e9' },
-          { id: 'kernel', label: 'gpu : Kernel', portType: 'MatlabKernel', accepts: ['MatlabKernel', 'ShaderStage'], color: '#a855f7' }
+          { id: 'a', label: 'A : Matrix', portType: 'DenseMatrix', accepts: ['DenseMatrix', 'MathSignal', 'Nat', 'Int', 'List', 'DynamicSignal'], color: '#0ea5e9' },
+          { id: 'b', label: 'B : Matrix', portType: 'DenseMatrix', accepts: ['DenseMatrix', 'MathSignal', 'Nat', 'Int', 'List', 'DynamicSignal'], color: '#0ea5e9' },
+          { id: 'kernel', label: 'gpu : Kernel', portType: 'ComputeKernel', accepts: ['ComputeKernel', 'ShaderStage'], color: '#a855f7' }
         ],
         outputs: [
-          { id: 'result', label: `${node.outputVar} = ${node.opKind}`, portType: 'MatlabMatrix', color: '#2563eb' },
+          { id: 'result', label: `${node.outputVar} = ${node.opKind}`, portType: 'DenseMatrix', color: '#2563eb' },
           { id: 'signal', label: 'val : Math', portType: 'MathSignal', color: '#f97316' }
         ]
       };
-    case 'matlab_gpu_kernel_atom':
+    case 'compute_gpu_kernel_atom':
       return {
         inputs: [
-          { id: 'data', label: 'in : Matrix/Buf', portType: 'MatlabMatrix', accepts: ['MatlabMatrix', 'GpuBuffer', 'SimulinkSignal', 'MathSignal'], color: '#38bdf8' }
+          { id: 'data', label: 'in : Matrix/Buf', portType: 'DenseMatrix', accepts: ['DenseMatrix', 'GpuBuffer', 'DynamicSignal', 'MathSignal'], color: '#38bdf8' }
         ],
         outputs: [
-          { id: 'kernel', label: `@compute ${node.kernelKind}`, portType: 'MatlabKernel', color: '#a855f7' },
+          { id: 'kernel', label: `@compute ${node.kernelKind}`, portType: 'ComputeKernel', color: '#a855f7' },
           { id: 'stage', label: 'wgsl : Stage', portType: 'ShaderStage', color: '#10b981' }
         ]
       };
-    case 'simulink_signal_atom':
+    case 'dynsys_signal_atom':
       return {
         inputs: [
-          { id: 'workspace', label: 'fromWS : Mat', portType: 'MatlabMatrix', accepts: ['MatlabMatrix', 'MatlabWorkspace', 'MathSignal', 'Nat', 'Int'], color: '#0ea5e9' }
+          { id: 'workspace', label: 'fromWS : Mat', portType: 'DenseMatrix', accepts: ['DenseMatrix', 'NumericWorkspace', 'MathSignal', 'Nat', 'Int'], color: '#0ea5e9' }
         ],
         outputs: [
-          { id: 'sig', label: `${node.signalName} (${node.sourceKind})`, portType: 'SimulinkSignal', color: '#10b981' },
+          { id: 'sig', label: `${node.signalName} (${node.sourceKind})`, portType: 'DynamicSignal', color: '#10b981' },
           { id: 'val', label: 'out : Math', portType: 'MathSignal', color: '#f97316' }
         ]
       };
-    case 'simulink_block_atom':
+    case 'dynsys_block_atom':
       return {
         inputs: [
-          { id: 'in', label: 'u(t) : Signal', portType: 'SimulinkSignal', accepts: ['SimulinkSignal', 'MathSignal', 'MatlabMatrix', 'Nat', 'Int', 'DcsSignal'], color: '#10b981' },
-          { id: 'in2', label: 'fb(t) : Signal', portType: 'SimulinkSignal', accepts: ['SimulinkSignal', 'MathSignal', 'MatlabMatrix', 'Nat', 'Int', 'DcsSignal'], color: '#10b981' }
+          { id: 'in', label: 'u(t) : Signal', portType: 'DynamicSignal', accepts: ['DynamicSignal', 'MathSignal', 'DenseMatrix', 'Nat', 'Int', 'DcsSignal'], color: '#10b981' },
+          { id: 'in2', label: 'fb(t) : Signal', portType: 'DynamicSignal', accepts: ['DynamicSignal', 'MathSignal', 'DenseMatrix', 'Nat', 'Int', 'DcsSignal'], color: '#10b981' }
         ],
         outputs: [
-          { id: 'out', label: `y(t) : ${node.blockKind}`, portType: 'SimulinkSignal', color: '#06b6d4' },
+          { id: 'out', label: `y(t) : ${node.blockKind}`, portType: 'DynamicSignal', color: '#06b6d4' },
           { id: 'val', label: 'out : Math', portType: 'MathSignal', color: '#f97316' }
         ]
       };
-    case 'matlab_script':
+    case 'matrix_script':
       return {
         inputs: [
-          { id: 'workspace', label: 'ws : Workspace', portType: 'MatlabWorkspace', accepts: ['MatlabWorkspace', 'MatlabMatrix'], color: '#2563eb' },
-          { id: 'matrices', label: 'vars : Matrix', portType: 'MatlabMatrix', accepts: ['MatlabMatrix', 'MathSignal', 'Nat', 'Int', 'List'], color: '#0ea5e9' },
-          { id: 'kernel', label: 'gpu : Kernel', portType: 'MatlabKernel', accepts: ['MatlabKernel', 'ShaderStage'], color: '#a855f7' }
+          { id: 'workspace', label: 'ws : Workspace', portType: 'NumericWorkspace', accepts: ['NumericWorkspace', 'DenseMatrix'], color: '#2563eb' },
+          { id: 'matrices', label: 'vars : Matrix', portType: 'DenseMatrix', accepts: ['DenseMatrix', 'MathSignal', 'Nat', 'Int', 'List'], color: '#0ea5e9' },
+          { id: 'kernel', label: 'gpu : Kernel', portType: 'ComputeKernel', accepts: ['ComputeKernel', 'ShaderStage'], color: '#a855f7' }
         ],
         outputs: [
-          { id: 'workspace', label: `${node.scriptName} : WS`, portType: 'MatlabWorkspace', color: '#2563eb' },
-          { id: 'result', label: 'out : Matrix', portType: 'MatlabMatrix', color: '#0ea5e9' }
+          { id: 'workspace', label: `${node.scriptName} : WS`, portType: 'NumericWorkspace', color: '#2563eb' },
+          { id: 'result', label: 'out : Matrix', portType: 'DenseMatrix', color: '#0ea5e9' }
         ]
       };
-    case 'matlab_workspace':
+    case 'numeric_workspace':
       return {
         inputs: [
-          { id: 'matrices', label: 'vars : Matrix', portType: 'MatlabMatrix', accepts: ['MatlabMatrix', 'MatlabWorkspace', 'MathSignal', 'List'], color: '#0ea5e9' },
-          { id: 'kernels', label: 'gpu : Kernel', portType: 'MatlabKernel', accepts: ['MatlabKernel', 'ShaderPipeline'], color: '#a855f7' }
+          { id: 'matrices', label: 'vars : Matrix', portType: 'DenseMatrix', accepts: ['DenseMatrix', 'NumericWorkspace', 'MathSignal', 'List'], color: '#0ea5e9' },
+          { id: 'kernels', label: 'gpu : Kernel', portType: 'ComputeKernel', accepts: ['ComputeKernel', 'ShaderPipeline'], color: '#a855f7' }
         ],
         outputs: [
-          { id: 'workspace', label: `${node.workspaceName} : WS`, portType: 'MatlabWorkspace', color: '#2563eb' },
-          { id: 'matrix', label: 'ans : Matrix', portType: 'MatlabMatrix', color: '#0ea5e9' }
+          { id: 'workspace', label: `${node.workspaceName} : WS`, portType: 'NumericWorkspace', color: '#2563eb' },
+          { id: 'matrix', label: 'ans : Matrix', portType: 'DenseMatrix', color: '#0ea5e9' }
         ]
       };
-    case 'simulink_subsystem':
+    case 'dynsys_subsystem':
       return {
         inputs: [
-          { id: 'in', label: 'In1 : Signal', portType: 'SimulinkSignal', accepts: ['SimulinkSignal', 'MathSignal', 'MatlabMatrix'], color: '#10b981' },
-          { id: 'in2', label: 'In2 : Signal', portType: 'SimulinkSignal', accepts: ['SimulinkSignal', 'MathSignal', 'MatlabMatrix'], color: '#10b981' },
-          { id: 'workspace', label: 'mask : WS', portType: 'MatlabWorkspace', accepts: ['MatlabWorkspace', 'MatlabMatrix'], color: '#2563eb' }
+          { id: 'in', label: 'In1 : Signal', portType: 'DynamicSignal', accepts: ['DynamicSignal', 'MathSignal', 'DenseMatrix'], color: '#10b981' },
+          { id: 'in2', label: 'In2 : Signal', portType: 'DynamicSignal', accepts: ['DynamicSignal', 'MathSignal', 'DenseMatrix'], color: '#10b981' },
+          { id: 'workspace', label: 'mask : WS', portType: 'NumericWorkspace', accepts: ['NumericWorkspace', 'DenseMatrix'], color: '#2563eb' }
         ],
         outputs: [
-          { id: 'out', label: `${node.subsystemName} : Sig`, portType: 'SimulinkSignal', color: '#06b6d4' }
+          { id: 'out', label: `${node.subsystemName} : Sig`, portType: 'DynamicSignal', color: '#06b6d4' }
         ]
       };
-    case 'simulink_solver':
+    case 'ode_solver':
       return {
         inputs: [
-          { id: 'kernel', label: 'gpu : RK4', portType: 'MatlabKernel', accepts: ['MatlabKernel', 'ShaderStage'], color: '#a855f7' }
+          { id: 'kernel', label: 'gpu : RK4', portType: 'ComputeKernel', accepts: ['ComputeKernel', 'ShaderStage'], color: '#a855f7' }
         ],
         outputs: [
-          { id: 'solver', label: `${node.solverKind}`, portType: 'SimulinkModel', color: '#f59e0b' }
+          { id: 'solver', label: `${node.solverKind}`, portType: 'DynSysModel', color: '#f59e0b' }
         ]
       };
-    case 'simulink_model':
+    case 'dynsys_model':
       return {
         inputs: [
-          { id: 'signals', label: 'blocks : Sig', portType: 'SimulinkSignal', accepts: ['SimulinkSignal', 'MathSignal', 'DcsLoop'], color: '#10b981' },
-          { id: 'solver', label: 'solver : ODE', portType: 'SimulinkModel', accepts: ['SimulinkModel', 'MatlabKernel'], color: '#f59e0b' },
-          { id: 'workspace', label: 'ws : MATLAB', portType: 'MatlabWorkspace', accepts: ['MatlabWorkspace', 'MatlabMatrix'], color: '#2563eb' }
+          { id: 'signals', label: 'blocks : Sig', portType: 'DynamicSignal', accepts: ['DynamicSignal', 'MathSignal', 'DcsLoop'], color: '#10b981' },
+          { id: 'solver', label: 'solver : ODE', portType: 'DynSysModel', accepts: ['DynSysModel', 'ComputeKernel'], color: '#f59e0b' },
+          { id: 'workspace', label: 'ws : Matrix Engine', portType: 'NumericWorkspace', accepts: ['NumericWorkspace', 'DenseMatrix'], color: '#2563eb' }
         ],
         outputs: [
-          { id: 'model', label: `${node.modelName} : Sim`, portType: 'SimulinkModel', color: '#0ea5e9' },
-          { id: 'out', label: 'y(t) : Signal', portType: 'SimulinkSignal', color: '#06b6d4' }
+          { id: 'model', label: `${node.modelName} : Sim`, portType: 'DynSysModel', color: '#0ea5e9' },
+          { id: 'out', label: 'y(t) : Signal', portType: 'DynamicSignal', color: '#06b6d4' }
         ]
       };
-    case 'matlab_studio_view':
+    case 'matrix_workbench_view':
       return {
         inputs: [
           PARENT_IN,
-          { id: 'workspace', label: 'ws : MATLAB', portType: 'MatlabWorkspace', accepts: ['MatlabWorkspace', 'MatlabMatrix'], color: '#2563eb' },
-          { id: 'kernels', label: 'gpu : Kernel', portType: 'MatlabKernel', accepts: ['MatlabKernel', 'ShaderPipeline'], color: '#a855f7' },
+          { id: 'workspace', label: 'ws : Matrix Engine', portType: 'NumericWorkspace', accepts: ['NumericWorkspace', 'DenseMatrix'], color: '#2563eb' },
+          { id: 'kernels', label: 'gpu : Kernel', portType: 'ComputeKernel', accepts: ['ComputeKernel', 'ShaderPipeline'], color: '#a855f7' },
           STYLE_IN
         ],
         outputs: [
           { id: 'onRun', label: 'onRun', portType: 'Event', color: '#10b981' }
         ]
       };
-    case 'simulink_scope_view':
+    case 'dynsys_scope_view':
       return {
         inputs: [
           PARENT_IN,
-          { id: 'model', label: 'sim : Model', portType: 'SimulinkModel', accepts: ['SimulinkModel', 'SimulinkSignal'], color: '#0ea5e9' },
-          { id: 'signals', label: 'ch : Signal', portType: 'SimulinkSignal', accepts: ['SimulinkSignal', 'MathSignal'], color: '#10b981' },
+          { id: 'model', label: 'sim : Model', portType: 'DynSysModel', accepts: ['DynSysModel', 'DynamicSignal'], color: '#0ea5e9' },
+          { id: 'signals', label: 'ch : Signal', portType: 'DynamicSignal', accepts: ['DynamicSignal', 'MathSignal'], color: '#10b981' },
           STYLE_IN
         ],
         outputs: [

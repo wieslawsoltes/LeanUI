@@ -1,11 +1,11 @@
 import {
-  collectEffectiveMatlabSimulinkGraph,
-  emitMatlabGpuKernelWgsl,
-  evaluateMatlabGraph,
-  exportGraphToMatlabMFile,
+  collectEffectiveMatrixDynSysGraph,
+  emitMatrixGpuKernelWgsl,
+  evaluateMatrixGraph,
+  exportGraphToMatrixScript,
   formatMatrixPreview,
   sanitizeIdent,
-  simulateSimulinkModel,
+  simulateDynSysModel,
   type SpecGraph
 } from '@leanui/core';
 
@@ -13,30 +13,30 @@ function escStr(s: string): string {
   return String(s ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
 }
 
-export function hasMatlabSimulinkNodes(graph: SpecGraph): boolean {
-  return collectEffectiveMatlabSimulinkGraph(graph).allNodes.length > 0;
+export function hasMatrixDynSysNodes(graph: SpecGraph): boolean {
+  return collectEffectiveMatrixDynSysGraph(graph).allNodes.length > 0;
 }
 
 /* =========================================================================
- * 1. LEAN 4 FORMAL MATLAB / SIMULINK / WEBGPU SAFETY PROOFS
+ * 1. LEAN 4 FORMAL Matrix Engine / DYNSYS / WEBGPU SAFETY PROOFS
  * ========================================================================= */
 
-export function emitLeanMatlabSimulink(graph: SpecGraph): string[] {
-  const eff = collectEffectiveMatlabSimulinkGraph(graph);
+export function emitLeanMatrixDynSys(graph: SpecGraph): string[] {
+  const eff = collectEffectiveMatrixDynSysGraph(graph);
   if (eff.allNodes.length === 0) return [];
   const lines: string[] = [];
 
   lines.push('-- =========================================================================');
-  lines.push('-- MATLAB Engine, Simulink ODE45 & WebGPU Compute Safety Proofs (Lean 4)');
+  lines.push('-- Matrix Engine, Dynamic Systems ODE45 & WebGPU Compute Safety Proofs (Lean 4)');
   lines.push('-- =========================================================================');
-  lines.push('structure MatlabMatrixSpec where');
+  lines.push('structure DenseMatrixSpec where');
   lines.push('  varName : String');
   lines.push('  rows : Nat');
   lines.push('  cols : Nat');
   lines.push('  isGpuArray : Bool');
   lines.push('deriving Repr, DecidableEq');
   lines.push('');
-  lines.push('structure MatlabGpuKernelSpec where');
+  lines.push('structure ComputeGpuKernelSpec where');
   lines.push('  kernelName : String');
   lines.push('  kernelKind : String');
   lines.push('  workgroupX : Nat');
@@ -45,7 +45,7 @@ export function emitLeanMatlabSimulink(graph: SpecGraph): string[] {
   lines.push('  vectorWidth : Nat');
   lines.push('deriving Repr, DecidableEq');
   lines.push('');
-  lines.push('structure SimulinkSolverSpec where');
+  lines.push('structure OdeSolverSpec where');
   lines.push('  solverKind : String');
   lines.push('  stopTimeMs : Nat');
   lines.push('  stepMs : Nat');
@@ -61,10 +61,10 @@ export function emitLeanMatlabSimulink(graph: SpecGraph): string[] {
     const r = Math.max(1, Math.round(m.rows));
     const c = Math.max(1, Math.round(m.cols));
     lines.push(
-      `def matlabMat_${id} : MatlabMatrixSpec := { varName := "${escStr(m.varName || m.name)}", rows := ${r}, cols := ${c}, isGpuArray := ${m.gpuArray ? 'true' : 'false'} }`
+      `def matrixMat_${id} : DenseMatrixSpec := { varName := "${escStr(m.varName || m.name)}", rows := ${r}, cols := ${c}, isGpuArray := ${m.gpuArray ? 'true' : 'false'} }`
     );
     lines.push(
-      `theorem matlabMat_${id}_dims_positive : matlabMat_${id}.rows > 0 ∧ matlabMat_${id}.cols > 0 := by decide`
+      `theorem matrixMat_${id}_dims_positive : matrixMat_${id}.rows > 0 ∧ matrixMat_${id}.cols > 0 := by decide`
     );
   });
 
@@ -78,11 +78,11 @@ export function emitLeanMatlabSimulink(graph: SpecGraph): string[] {
     const tile = Math.max(1, Math.round(k.tileSize));
     const vw = Math.max(1, Math.round(k.vectorWidth));
     lines.push(
-      `def matlabKernel_${id} : MatlabGpuKernelSpec := { kernelName := "${escStr(k.kernelName || k.name)}", kernelKind := "${escStr(k.kernelKind)}", workgroupX := ${wx}, workgroupY := ${wy}, tileSize := ${tile}, vectorWidth := ${vw} }`
+      `def computeKernel_${id} : ComputeGpuKernelSpec := { kernelName := "${escStr(k.kernelName || k.name)}", kernelKind := "${escStr(k.kernelKind)}", workgroupX := ${wx}, workgroupY := ${wy}, tileSize := ${tile}, vectorWidth := ${vw} }`
     );
     if (wx * wy <= 1024 && tile <= 32) {
       lines.push(
-        `theorem matlabKernel_${id}_webgpu_safe : matlabKernel_${id}.workgroupX * matlabKernel_${id}.workgroupY <= 1024 ∧ matlabKernel_${id}.tileSize <= 32 := by decide`
+        `theorem computeKernel_${id}_webgpu_safe : computeKernel_${id}.workgroupX * computeKernel_${id}.workgroupY <= 1024 ∧ computeKernel_${id}.tileSize <= 32 := by decide`
       );
     }
   });
@@ -96,10 +96,10 @@ export function emitLeanMatlabSimulink(graph: SpecGraph): string[] {
     const stepMs = Math.max(1, Math.round(s.fixedStep * 1000));
     const batch = Math.max(1, Math.round(s.batchTrajectories));
     lines.push(
-      `def simulinkSolver_${id} : SimulinkSolverSpec := { solverKind := "${escStr(s.solverKind)}", stopTimeMs := ${stopMs}, stepMs := ${stepMs}, batchTrajectories := ${batch} }`
+      `def odeSolver_${id} : OdeSolverSpec := { solverKind := "${escStr(s.solverKind)}", stopTimeMs := ${stopMs}, stepMs := ${stepMs}, batchTrajectories := ${batch} }`
     );
     lines.push(
-      `theorem simulinkSolver_${id}_horizon_valid : simulinkSolver_${id}.stopTimeMs > 0 ∧ simulinkSolver_${id}.stepMs > 0 ∧ simulinkSolver_${id}.batchTrajectories <= 4096 := by decide`
+      `theorem odeSolver_${id}_horizon_valid : odeSolver_${id}.stopTimeMs > 0 ∧ odeSolver_${id}.stepMs > 0 ∧ odeSolver_${id}.batchTrajectories <= 4096 := by decide`
     );
   });
 
@@ -108,20 +108,20 @@ export function emitLeanMatlabSimulink(graph: SpecGraph): string[] {
 }
 
 /* =========================================================================
- * 2. REACT TSX RUNTIME (MATLAB ENGINE + SIMULINK SCOPE + WEBGPU WGSL)
+ * 2. REACT TSX RUNTIME (MATRIX ENGINE + DYNAMIC SYSTEMS SCOPE + WEBGPU WGSL)
  * ========================================================================= */
 
-export function emitTsMatlabSimulinkRuntime(graph: SpecGraph): string {
-  const eff = collectEffectiveMatlabSimulinkGraph(graph);
+export function emitTsMatrixDynSysRuntime(graph: SpecGraph): string {
+  const eff = collectEffectiveMatrixDynSysGraph(graph);
   if (eff.allNodes.length === 0) return '';
-  const mFile = exportGraphToMatlabMFile(graph);
-  const evalRes = evaluateMatlabGraph(graph);
-  const simRes = eff.models.length > 0 || eff.blocks.length > 0 || eff.simulinkViews.length > 0 ? simulateSimulinkModel(graph) : null;
+  const mFile = exportGraphToMatrixScript(graph);
+  const evalRes = evaluateMatrixGraph(graph);
+  const simRes = eff.models.length > 0 || eff.blocks.length > 0 || eff.dynsysViews.length > 0 ? simulateDynSysModel(graph) : null;
   const primaryKernel = eff.gpuKernels[0];
   const wgsl = primaryKernel
-    ? emitMatlabGpuKernelWgsl(primaryKernel)
-    : simRes?.wgslKernel || emitMatlabGpuKernelWgsl({
-        kernelName: 'matlab_gemm_tiled',
+    ? emitMatrixGpuKernelWgsl(primaryKernel)
+    : simRes?.wgslKernel || emitMatrixGpuKernelWgsl({
+        kernelName: 'matrix_gemm_tiled',
         kernelKind: 'gemm_tiled',
         workgroupX: 16,
         workgroupY: 16,
@@ -137,10 +137,10 @@ export function emitTsMatlabSimulinkRuntime(graph: SpecGraph): string {
   }));
 
   return `
-export const LEANUI_MATLAB_M_SCRIPT = ${JSON.stringify(mFile)};
-export const LEANUI_MATLAB_WGSL_KERNEL = ${JSON.stringify(wgsl)};
-export const LEANUI_MATLAB_WORKSPACE_SUMMARY = ${JSON.stringify(wsSummary)} as const;
-export const LEANUI_SIMULINK_SNAPSHOT = ${JSON.stringify(
+export const LEANUI_MATRIX_M_SCRIPT = ${JSON.stringify(mFile)};
+export const LEANUI_MATRIX_WGSL_KERNEL = ${JSON.stringify(wgsl)};
+export const LEANUI_MATRIX_WORKSPACE_SUMMARY = ${JSON.stringify(wsSummary)} as const;
+export const LEANUI_DYNSYS_SNAPSHOT = ${JSON.stringify(
     simRes
       ? {
           modelName: simRes.modelName,
@@ -152,7 +152,7 @@ export const LEANUI_SIMULINK_SNAPSHOT = ${JSON.stringify(
       : null
   )} as const;
 
-export function LeanUiMatlabStudioView({ title = 'MATLAB Engine & WebGPU Workbench' }: { title?: string }) {
+export function LeanUiMatrixWorkbenchView({ title = 'Matrix Engine & WebGPU Workbench' }: { title?: string }) {
   const [cmd, setCmd] = React.useState('det(A)');
   const [log, setLog] = React.useState<string[]>(${JSON.stringify(evalRes.stdout.slice(0, 12))});
   return (
@@ -165,13 +165,13 @@ export function LeanUiMatlabStudioView({ title = 'MATLAB Engine & WebGPU Workben
         <input value={cmd} onChange={(e) => setCmd(e.target.value)} style={{ flex: 1, background: '#020617', color: '#f8fafc', border: '1px solid #334155', borderRadius: 6, padding: '4px 8px' }} />
         <button type="button" onClick={() => setLog((prev) => [...prev, \`>> \${cmd}\`])} style={{ background: '#0ea5e9', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>Run</button>
       </div>
-      <pre style={{ margin: 0, fontSize: 11, background: '#020617', padding: 8, borderRadius: 6, maxHeight: 160, overflow: 'auto' }}>{log.join('\\n') || '>> MATLAB Engine Ready'}</pre>
+      <pre style={{ margin: 0, fontSize: 11, background: '#020617', padding: 8, borderRadius: 6, maxHeight: 160, overflow: 'auto' }}>{log.join('\\n') || '>> Matrix Engine Ready'}</pre>
     </section>
   );
 }
 
-export function LeanUiSimulinkScopeView({ title = 'Simulink ODE45 Oscilloscope' }: { title?: string }) {
-  const snap = LEANUI_SIMULINK_SNAPSHOT;
+export function LeanUiDynSysScopeView({ title = 'Dynamic Systems ODE45 Oscilloscope' }: { title?: string }) {
+  const snap = LEANUI_DYNSYS_SNAPSHOT;
   return (
     <section style={{ border: '1px solid #334155', borderRadius: 10, padding: 12, background: '#0f172a', color: '#e2e8f0' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -193,28 +193,28 @@ export function LeanUiSimulinkScopeView({ title = 'Simulink ODE45 Oscilloscope' 
 }
 
 /* =========================================================================
- * 3. STANDALONE HTML RUNTIME (ZERO-DEPENDENCY MATLAB + SIMULINK + WGSL)
+ * 3. STANDALONE HTML RUNTIME (ZERO-DEPENDENCY Matrix Engine + DYNSYS + WGSL)
  * ========================================================================= */
 
-export function emitHtmlMatlabSimulinkRuntime(graph: SpecGraph): string {
-  const eff = collectEffectiveMatlabSimulinkGraph(graph);
+export function emitHtmlMatrixDynSysRuntime(graph: SpecGraph): string {
+  const eff = collectEffectiveMatrixDynSysGraph(graph);
   if (eff.allNodes.length === 0) return '';
-  const mFile = exportGraphToMatlabMFile(graph);
-  const evalRes = evaluateMatlabGraph(graph);
-  const simRes = eff.models.length > 0 || eff.blocks.length > 0 || eff.simulinkViews.length > 0 ? simulateSimulinkModel(graph) : null;
-  const wgsl = eff.gpuKernels[0] ? emitMatlabGpuKernelWgsl(eff.gpuKernels[0]) : simRes?.wgslKernel || '';
+  const mFile = exportGraphToMatrixScript(graph);
+  const evalRes = evaluateMatrixGraph(graph);
+  const simRes = eff.models.length > 0 || eff.blocks.length > 0 || eff.dynsysViews.length > 0 ? simulateDynSysModel(graph) : null;
+  const wgsl = eff.gpuKernels[0] ? emitMatrixGpuKernelWgsl(eff.gpuKernels[0]) : simRes?.wgslKernel || '';
 
   return `
-  window.__LEANUI_MATLAB__ = {
+  window.__LEANUI_MATRIX_ENGINE__ = {
     mScript: ${JSON.stringify(mFile)},
     wgslKernel: ${JSON.stringify(wgsl)},
     stdout: ${JSON.stringify(evalRes.stdout)},
-    simulink: ${JSON.stringify(simRes ? { modelName: simRes.modelName, solver: simRes.solverKind, stepMetrics: simRes.stepMetrics } : null)}
+    dynsys: ${JSON.stringify(simRes ? { modelName: simRes.modelName, solver: simRes.solverKind, stepMetrics: simRes.stepMetrics } : null)}
   };
-  document.querySelectorAll('[data-matlab-studio]').forEach(function(el) {
-    var pre = el.querySelector('[data-matlab-out]');
-    if (pre && window.__LEANUI_MATLAB__.stdout.length) {
-      pre.textContent = window.__LEANUI_MATLAB__.stdout.join('\\n');
+  document.querySelectorAll('[data-matrix-workbench]').forEach(function(el) {
+    var pre = el.querySelector('[data-matrix-out]');
+    if (pre && window.__LEANUI_MATRIX_ENGINE__.stdout.length) {
+      pre.textContent = window.__LEANUI_MATRIX_ENGINE__.stdout.join('\\n');
     }
   });
 `;
@@ -224,28 +224,28 @@ export function emitHtmlMatlabSimulinkRuntime(graph: SpecGraph): string {
  * 4. UNO PLATFORM 7 (C# / .NET 10 SIMD + WGSL)
  * ========================================================================= */
 
-export function emitUnoCSharpMatlabSimulink(graph: SpecGraph): string {
-  const eff = collectEffectiveMatlabSimulinkGraph(graph);
+export function emitUnoCSharpMatrixDynSys(graph: SpecGraph): string {
+  const eff = collectEffectiveMatrixDynSysGraph(graph);
   if (eff.allNodes.length === 0) return '';
-  const wgsl = eff.gpuKernels[0] ? emitMatlabGpuKernelWgsl(eff.gpuKernels[0]) : '';
+  const wgsl = eff.gpuKernels[0] ? emitMatrixGpuKernelWgsl(eff.gpuKernels[0]) : '';
   const matLines = eff.matrices
     .map(
       (m) =>
-        `    public static readonly MatlabMatrixSpec ${sanitizeIdent(m.varName || m.name, 'M')} = new("${escStr(m.varName || m.name)}", ${m.rows}, ${m.cols}, ${m.gpuArray ? 'true' : 'false'});`
+        `    public static readonly DenseMatrixSpec ${sanitizeIdent(m.varName || m.name, 'M')} = new("${escStr(m.varName || m.name)}", ${m.rows}, ${m.cols}, ${m.gpuArray ? 'true' : 'false'});`
     )
     .join('\n');
   const slvLines = eff.solvers
     .map(
       (s) =>
-        `    public static readonly SimulinkSolverSpec ${sanitizeIdent(s.name, 'Solver')} = new("${escStr(s.solverKind)}", ${s.stopTime}d, ${s.fixedStep}d, ${s.batchTrajectories});`
+        `    public static readonly OdeSolverSpec ${sanitizeIdent(s.name, 'Solver')} = new("${escStr(s.solverKind)}", ${s.stopTime}d, ${s.fixedStep}d, ${s.batchTrajectories});`
     )
     .join('\n');
 
   return `
-public sealed record MatlabMatrixSpec(string VarName, int Rows, int Cols, bool IsGpuArray);
-public sealed record SimulinkSolverSpec(string SolverKind, double StopTime, double FixedStep, int BatchTrajectories);
+public sealed record DenseMatrixSpec(string VarName, int Rows, int Cols, bool IsGpuArray);
+public sealed record OdeSolverSpec(string SolverKind, double StopTime, double FixedStep, int BatchTrajectories);
 
-public static class LeanUiMatlabSimulinkEngine
+public static class LeanUiMatrixDynSysEngine
 {
 ${matLines}
 ${slvLines}
@@ -258,20 +258,20 @@ ${slvLines}
  * 5. FERROUI (RUST SIMD + WEBGPU WGSL)
  * ========================================================================= */
 
-export function emitFerroRustMatlabSimulink(graph: SpecGraph): string {
-  const eff = collectEffectiveMatlabSimulinkGraph(graph);
+export function emitFerroRustMatrixDynSys(graph: SpecGraph): string {
+  const eff = collectEffectiveMatrixDynSysGraph(graph);
   if (eff.allNodes.length === 0) return '';
-  const wgsl = eff.gpuKernels[0] ? emitMatlabGpuKernelWgsl(eff.gpuKernels[0]) : '';
+  const wgsl = eff.gpuKernels[0] ? emitMatrixGpuKernelWgsl(eff.gpuKernels[0]) : '';
   const matConsts = eff.matrices
     .map(
       (m) =>
-        `pub const MATLAB_MAT_${sanitizeIdent(m.varName || m.name, 'M').toUpperCase()}: MatlabMatrixSpec = MatlabMatrixSpec { var_name: "${escStr(m.varName || m.name)}", rows: ${m.rows}, cols: ${m.cols}, is_gpu_array: ${m.gpuArray ? 'true' : 'false'} };`
+        `pub const MATRIX_MAT_${sanitizeIdent(m.varName || m.name, 'M').toUpperCase()}: DenseMatrixSpec = DenseMatrixSpec { var_name: "${escStr(m.varName || m.name)}", rows: ${m.rows}, cols: ${m.cols}, is_gpu_array: ${m.gpuArray ? 'true' : 'false'} };`
     )
     .join('\n');
 
   return `
 #[derive(Debug, Clone, Copy)]
-pub struct MatlabMatrixSpec {
+pub struct DenseMatrixSpec {
     pub var_name: &'static str,
     pub rows: usize,
     pub cols: usize,
@@ -279,7 +279,7 @@ pub struct MatlabMatrixSpec {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct SimulinkSolverSpec {
+pub struct OdeSolverSpec {
     pub solver_kind: &'static str,
     pub stop_time: f64,
     pub fixed_step: f64,
@@ -287,6 +287,6 @@ pub struct SimulinkSolverSpec {
 }
 
 ${matConsts}
-pub const MATLAB_WEBGPU_WGSL: &str = r#"${wgsl}"#;
+pub const MATRIX_WEBGPU_WGSL: &str = r#"${wgsl}"#;
 `;
 }

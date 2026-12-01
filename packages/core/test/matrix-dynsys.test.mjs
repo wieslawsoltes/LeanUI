@@ -8,16 +8,16 @@ import {
   TIER0_ATOMIC_NODE_KINDS,
   cloneComplexBlockOnTheFly,
   clonePreset,
-  collectEffectiveMatlabSimulinkGraph,
+  collectEffectiveMatrixDynSysGraph,
   computeBodeResponse,
   conv1d,
   createDefaultNode,
   createMatrix,
   createSolutionFromTemplate,
-  emitMatlabGpuKernelWgsl,
-  evaluateMatlabGraph,
-  evaluateMatlabScript,
-  exportGraphToMatlabMFile,
+  emitMatrixGpuKernelWgsl,
+  evaluateMatrixGraph,
+  evaluateMatrixScript,
+  exportGraphToMatrixScript,
   fftRadix2,
   filter1d,
   getAllModules,
@@ -34,42 +34,42 @@ import {
   matQR,
   matSolve,
   matSvdSingularValues,
-  simulateSimulinkModel
+  simulateDynSysModel
 } from '../dist/index.js';
 
-const MATLAB_ATOMIC_KINDS = [
-  'matlab_matrix_atom',
-  'matlab_op_atom',
-  'matlab_gpu_kernel_atom',
-  'simulink_signal_atom',
-  'simulink_block_atom'
+const MATRIX_DYNSYS_ATOMIC_KINDS = [
+  'matrix_array_atom',
+  'matrix_op_atom',
+  'compute_gpu_kernel_atom',
+  'dynsys_signal_atom',
+  'dynsys_block_atom'
 ];
 
-const MATLAB_COMPLEX_KINDS = [
-  'matlab_script',
-  'matlab_workspace',
-  'simulink_subsystem',
-  'simulink_solver',
-  'simulink_model',
-  'matlab_studio_view',
-  'simulink_scope_view'
+const MATRIX_DYNSYS_COMPLEX_KINDS = [
+  'matrix_script',
+  'numeric_workspace',
+  'dynsys_subsystem',
+  'ode_solver',
+  'dynsys_model',
+  'matrix_workbench_view',
+  'dynsys_scope_view'
 ];
 
-test('All 12 MATLAB & Simulink node kinds register defaults, ports, Tier 0/CoW atoms & Sub-Palettes', () => {
+test('All 12 Matrix & Dynamic Systems node kinds register defaults, ports, Tier 0/CoW atoms & Sub-Palettes', () => {
   assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 58);
   assert.equal(PRESET_LIST.length, 46);
   assert.equal(SOLUTION_TEMPLATES.length, 32);
   assert.equal(PROJECT_TEMPLATES.length, 18);
   assert.equal(MODULE_TEMPLATES.length, 52);
 
-  for (const kind of MATLAB_ATOMIC_KINDS) {
+  for (const kind of MATRIX_DYNSYS_ATOMIC_KINDS) {
     assert.equal(isAtomicNodeKind(kind), true, `${kind} must be Tier 0 atomic`);
     const node = createDefaultNode(kind, 1, 0, 0);
     const ports = getNodePorts(node);
     assert.ok(ports.outputs.length >= 1, `${kind} must expose >= 1 output port`);
   }
 
-  for (const kind of MATLAB_COMPLEX_KINDS) {
+  for (const kind of MATRIX_DYNSYS_COMPLEX_KINDS) {
     assert.equal(isAtomicNodeKind(kind), false, `${kind} must be atomic-backed complex`);
     const node = createDefaultNode(kind, 1, 0, 0);
     const ports = getNodePorts(node);
@@ -82,7 +82,7 @@ test('All 12 MATLAB & Simulink node kinds register defaults, ports, Tier 0/CoW a
   }
 });
 
-test('MATLAB SIMD linear algebra, LU/QR/Cholesky/Eigen/SVD & Radix-2 FFT DSP compute accurate results', () => {
+test('Matrix Engine SIMD linear algebra, LU/QR/Cholesky/Eigen/SVD & Radix-2 FFT DSP compute accurate results', () => {
   // 1. 4-wide SIMD GEMM
   const A = createMatrix(2, 2, [4, 1, 1, 3]);
   const B = createMatrix(2, 2, [2, 0, 1, 5]);
@@ -139,8 +139,8 @@ test('MATLAB SIMD linear algebra, LU/QR/Cholesky/Eigen/SVD & Radix-2 FFT DSP com
   assert.ok(Number.isFinite(bode.magDb[0]) && Number.isFinite(bode.phaseDeg[0]));
 });
 
-test('MATLAB .m script interpreter evaluates control flow, matrix ops, gpuArray, FFT & plot', () => {
-  const res = evaluateMatlabScript(`
+test('matrix-script .m script interpreter evaluates control flow, matrix ops, gpuArray, FFT & plot', () => {
+  const res = evaluateMatrixScript(`
     A = [6 -2 0; -2 5 -1; 0 -1 4];
     b = [10; 2; 6];
     x = A \\ b;
@@ -163,18 +163,18 @@ test('MATLAB .m script interpreter evaluates control flow, matrix ops, gpuArray,
   assert.ok(res.stdout.includes('15'));
 });
 
-test('WebGPU @compute WGSL kernels, MATLAB & Simulink presets, ODE45 simulation & templates work end-to-end', () => {
-  const matPreset = clonePreset('matlab_engine_gpu_studio');
-  const matEval = evaluateMatlabGraph(matPreset);
+test('WebGPU @compute WGSL kernels, Matrix & Dynamic Systems presets, ODE45 simulation & templates work end-to-end', () => {
+  const matPreset = clonePreset('matrix_engine_gpu_studio');
+  const matEval = evaluateMatrixGraph(matPreset);
   assert.equal(matEval.errors.length, 0);
   assert.ok(matEval.workspace.x_sol && matEval.workspace.lambda && matEval.workspace.spec);
-  const mFile = exportGraphToMatlabMFile(matPreset);
+  const mFile = exportGraphToMatrixScript(matPreset);
   assert.ok(mFile.includes('gpuArray(') && mFile.includes('spectral_linalg_demo.m'));
 
-  const simPreset = clonePreset('simulink_flight_control_studio');
-  const effSim = collectEffectiveMatlabSimulinkGraph(simPreset);
+  const simPreset = clonePreset('dynsys_flight_control_studio');
+  const effSim = collectEffectiveMatrixDynSysGraph(simPreset);
   assert.ok(effSim.signals.length >= 2 && effSim.blocks.length >= 3 && effSim.models.length === 1);
-  const simRes = simulateSimulinkModel(simPreset);
+  const simRes = simulateDynSysModel(simPreset);
   assert.equal(simRes.algebraicLoopDetected, false);
   assert.ok(simRes.time.length >= 100);
   assert.ok(simRes.stepMetrics.steadyStateValue > 0.7 && simRes.stepMetrics.steadyStateValue < 1.3);
@@ -183,7 +183,7 @@ test('WebGPU @compute WGSL kernels, MATLAB & Simulink presets, ODE45 simulation 
 
   // All WGSL kernel kinds emit valid @compute headers
   for (const kind of ['gemm_tiled', 'fft_radix2', 'conv1d', 'rk4_batch_ode', 'elementwise_simd']) {
-    const wgsl = emitMatlabGpuKernelWgsl({
+    const wgsl = emitMatrixGpuKernelWgsl({
       kernelName: `k_${kind}`,
       kernelKind: kind,
       workgroupX: 16,
@@ -196,8 +196,8 @@ test('WebGPU @compute WGSL kernels, MATLAB & Simulink presets, ODE45 simulation 
   }
 
   // Solution templates instantiate cleanly
-  const sln1 = createSolutionFromTemplate('matlab_simulink_engineering_suite', 'MatlabSuite');
+  const sln1 = createSolutionFromTemplate('matrix_dynsys_engineering_suite', 'MatrixSuite');
   assert.ok(getAllModules(sln1).length >= 3);
-  const sln2 = createSolutionFromTemplate('matlab_gpu_dsp_and_control_lab', 'MatlabGpuLab');
+  const sln2 = createSolutionFromTemplate('matrix_gpu_dsp_and_control_lab', 'MatrixGpuLab');
   assert.ok(getAllModules(sln2).length >= 5);
 });

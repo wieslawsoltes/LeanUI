@@ -80,12 +80,12 @@ export const TIER0_ATOMIC_NODE_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>(
   'shader_vertex_attr_atom',
   'shader_buffer_atom',
   'shader_workgroup_atom',
-  // MATLAB Engine & Simulink Hardware-Accelerated Atoms (5)
-  'matlab_matrix_atom',
-  'matlab_op_atom',
-  'matlab_gpu_kernel_atom',
-  'simulink_signal_atom',
-  'simulink_block_atom'
+  // Matrix Engine & Dynamic Systems Hardware-Accelerated Atoms (5)
+  'matrix_array_atom',
+  'matrix_op_atom',
+  'compute_gpu_kernel_atom',
+  'dynsys_signal_atom',
+  'dynsys_block_atom'
 ]);
 
 export function isAtomicNodeKind(kind: NodeKind): boolean {
@@ -625,43 +625,43 @@ export function decomposeComplexNodeToAtomicGraph(node: GraphNode): SpecGraph {
     return { title, nodes, edges };
   }
 
-  // 14b. MATLAB Engine & Simulink Composite Blocks & Views (100% Atomic-Backed!)
+  // 14b. Matrix Engine & Dynamic Systems Composite Blocks & Views (100% Atomic-Backed!)
   if (
-    node.kind === 'matlab_script' ||
-    node.kind === 'matlab_workspace' ||
-    node.kind === 'matlab_studio_view' ||
-    node.kind === 'simulink_subsystem' ||
-    node.kind === 'simulink_solver' ||
-    node.kind === 'simulink_model' ||
-    node.kind === 'simulink_scope_view'
+    node.kind === 'matrix_script' ||
+    node.kind === 'numeric_workspace' ||
+    node.kind === 'matrix_workbench_view' ||
+    node.kind === 'dynsys_subsystem' ||
+    node.kind === 'ode_solver' ||
+    node.kind === 'dynsys_model' ||
+    node.kind === 'dynsys_scope_view'
   ) {
-    if (node.kind === 'matlab_script' || node.kind === 'matlab_workspace' || node.kind === 'matlab_studio_view') {
-      const mA = mkAtom('matlab_matrix_atom', `${prefix}_mA`, 'MatrixA_Atom', 80, 80, { varName: 'A', generator: 'literal', rows: 3, cols: 3, valuesLiteral: '[4 1 0; 1 3 1; 0 1 2]', gpuArray: true });
-      const op = mkAtom('matlab_op_atom', `${prefix}_op`, 'LinearSolveAtom', 340, 80, { outputVar: 'E', opKind: 'eig', argA: 'A', accelTarget: 'auto' });
-      const ker = mkAtom('matlab_gpu_kernel_atom', `${prefix}_ker`, 'GpuGemmAtom', 600, 80, { kernelName: 'matlab_gemm_tiled', kernelKind: 'gemm_tiled', workgroupX: 16, workgroupY: 16, tileSize: 16, vectorWidth: 4 });
+    if (node.kind === 'matrix_script' || node.kind === 'numeric_workspace' || node.kind === 'matrix_workbench_view') {
+      const mA = mkAtom('matrix_array_atom', `${prefix}_mA`, 'MatrixA_Atom', 80, 80, { varName: 'A', generator: 'literal', rows: 3, cols: 3, valuesLiteral: '[4 1 0; 1 3 1; 0 1 2]', gpuArray: true });
+      const op = mkAtom('matrix_op_atom', `${prefix}_op`, 'LinearSolveAtom', 340, 80, { outputVar: 'E', opKind: 'eig', argA: 'A', accelTarget: 'auto' });
+      const ker = mkAtom('compute_gpu_kernel_atom', `${prefix}_ker`, 'GpuGemmAtom', 600, 80, { kernelName: 'matrix_gemm_tiled', kernelKind: 'gemm_tiled', workgroupX: 16, workgroupY: 16, tileSize: 16, vectorWidth: 4 });
       nodes.push(mA, op, ker);
       edges.push(
         { id: `${prefix}_me1`, fromNode: mA.id, fromPort: 'matrix', toNode: op.id, toPort: 'a' },
         { id: `${prefix}_me2`, fromNode: op.id, fromPort: 'result', toNode: ker.id, toPort: 'data' }
       );
-      if (node.kind === 'matlab_studio_view') {
-        const ui = mkAtom('ui_atom', `${prefix}_ui`, 'MatlabWorkbenchShell', 860, 80, { atomKind: 'box', text: node.title || node.name });
+      if (node.kind === 'matrix_workbench_view') {
+        const ui = mkAtom('ui_atom', `${prefix}_ui`, 'MatrixWorkbenchShell', 860, 80, { atomKind: 'box', text: node.title || node.name });
         nodes.push(ui);
       }
       return { title, nodes, edges };
     }
-    // Simulink Subsystem, Solver, Model & Scope View
-    const sig = mkAtom('simulink_signal_atom', `${prefix}_sig`, 'StepRefAtom', 80, 80, { signalName: 'Reference', sourceKind: 'step', amplitude: 1, stepTime: 0.5 });
-    const pid = mkAtom('simulink_block_atom', `${prefix}_pid`, 'PidBlockAtom', 340, 80, { blockLabel: 'PID(s)', blockKind: 'pid', kp: 2.4, ki: 1.1, kd: 0.45 });
-    const plant = mkAtom('simulink_block_atom', `${prefix}_plt`, 'PlantTfAtom', 600, 80, { blockLabel: '1/(s^2+0.6s+1)', blockKind: 'transfer_fcn', numCoeffs: '[1]', denCoeffs: '[1 0.6 1]' });
-    const gpu = mkAtom('matlab_gpu_kernel_atom', `${prefix}_rk4`, 'Rk4BatchGpuAtom', 600, 220, { kernelName: 'simulink_rk4_batch', kernelKind: 'rk4_batch_ode', batchCount: 64 });
+    // Dynamic Subsystem, Solver, Model & Scope View
+    const sig = mkAtom('dynsys_signal_atom', `${prefix}_sig`, 'StepRefAtom', 80, 80, { signalName: 'Reference', sourceKind: 'step', amplitude: 1, stepTime: 0.5 });
+    const pid = mkAtom('dynsys_block_atom', `${prefix}_pid`, 'PidBlockAtom', 340, 80, { blockLabel: 'PID(s)', blockKind: 'pid', kp: 2.4, ki: 1.1, kd: 0.45 });
+    const plant = mkAtom('dynsys_block_atom', `${prefix}_plt`, 'PlantTfAtom', 600, 80, { blockLabel: '1/(s^2+0.6s+1)', blockKind: 'transfer_fcn', numCoeffs: '[1]', denCoeffs: '[1 0.6 1]' });
+    const gpu = mkAtom('compute_gpu_kernel_atom', `${prefix}_rk4`, 'Rk4BatchGpuAtom', 600, 220, { kernelName: 'dynsys_rk4_batch', kernelKind: 'rk4_batch_ode', batchCount: 64 });
     nodes.push(sig, pid, plant, gpu);
     edges.push(
       { id: `${prefix}_se1`, fromNode: sig.id, fromPort: 'sig', toNode: pid.id, toPort: 'in' },
       { id: `${prefix}_se2`, fromNode: pid.id, fromPort: 'out', toNode: plant.id, toPort: 'in' }
     );
-    if (node.kind === 'simulink_scope_view') {
-      const ui = mkAtom('ui_atom', `${prefix}_ui`, 'SimulinkScopeShell', 860, 80, { atomKind: 'box', text: node.title || node.name });
+    if (node.kind === 'dynsys_scope_view') {
+      const ui = mkAtom('ui_atom', `${prefix}_ui`, 'DynSysScopeShell', 860, 80, { atomKind: 'box', text: node.title || node.name });
       nodes.push(ui);
     }
     return { title, nodes, edges };

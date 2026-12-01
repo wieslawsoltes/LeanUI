@@ -1172,47 +1172,47 @@ export const CONTEXTUAL_SUB_PALETTES: Record<string, SubPaletteSpec> = {
     accentHex: '#10b981',
     recommendedKinds: ['shader_compute_stage', 'shader_buffer_atom', 'shader_workgroup_atom', 'shader_pipeline', 'physics_force', 'physics_body']
   },
-  matlab_script: {
-    title: '⚛ MATLAB .m Script Engine Sub-Palette',
+  matrix_script: {
+    title: '⚛ matrix-script .m Script Engine Sub-Palette',
     subtitle: 'Compose SIMD dense matrices, BLAS/FFT ops & WebGPU @compute kernels',
     accentHex: '#0ea5e9',
-    recommendedKinds: ['matlab_matrix_atom', 'matlab_op_atom', 'matlab_gpu_kernel_atom', 'math_const', 'math_op']
+    recommendedKinds: ['matrix_array_atom', 'matrix_op_atom', 'compute_gpu_kernel_atom', 'math_const', 'math_op']
   },
-  matlab_workspace: {
-    title: '⚛ MATLAB Workspace & gpuArray Sub-Palette',
+  numeric_workspace: {
+    title: '⚛ Matrix Engine Workspace & gpuArray Sub-Palette',
     subtitle: 'Assemble typed matrix buffers, vectorized operators, scripts & GPU kernels',
     accentHex: '#2563eb',
-    recommendedKinds: ['matlab_matrix_atom', 'matlab_op_atom', 'matlab_script', 'matlab_gpu_kernel_atom', 'shader_buffer_atom']
+    recommendedKinds: ['matrix_array_atom', 'matrix_op_atom', 'matrix_script', 'compute_gpu_kernel_atom', 'shader_buffer_atom']
   },
-  simulink_subsystem: {
-    title: '⚛ Simulink Masked Subsystem Sub-Palette',
+  dynsys_subsystem: {
+    title: '⚛ Dynamic Systems Masked Subsystem Sub-Palette',
     subtitle: 'Wire continuous/discrete signal blocks (PID, TransferFcn, Integrator, Saturation, Gain)',
     accentHex: '#10b981',
-    recommendedKinds: ['simulink_block_atom', 'simulink_signal_atom', 'simulink_subsystem', 'math_const', 'math_op']
+    recommendedKinds: ['dynsys_block_atom', 'dynsys_signal_atom', 'dynsys_subsystem', 'math_const', 'math_op']
   },
-  simulink_solver: {
-    title: '⚛ Simulink ODE45 / WebGPU Batch Solver Sub-Palette',
+  ode_solver: {
+    title: '⚛ Dynamic Systems ODE45 / WebGPU Batch Solver Sub-Palette',
     subtitle: 'Attach WebGPU RK4 batch sweep kernels, workgroups & SIMD math atoms',
     accentHex: '#f59e0b',
-    recommendedKinds: ['matlab_gpu_kernel_atom', 'shader_workgroup_atom', 'shader_buffer_atom', 'math_const']
+    recommendedKinds: ['compute_gpu_kernel_atom', 'shader_workgroup_atom', 'shader_buffer_atom', 'math_const']
   },
-  simulink_model: {
-    title: '⚛ Simulink Block Diagram Model Sub-Palette',
-    subtitle: 'Build full closed-loop Simulink models from Signal Sources, Control Blocks, Subsystems & Solvers',
+  dynsys_model: {
+    title: '⚛ Dynamic Systems Block Diagram Model Sub-Palette',
+    subtitle: 'Build full closed-loop Dynamic Systems models from Signal Sources, Control Blocks, Subsystems & Solvers',
     accentHex: '#0ea5e9',
-    recommendedKinds: ['simulink_signal_atom', 'simulink_block_atom', 'simulink_subsystem', 'simulink_solver', 'matlab_script', 'matlab_gpu_kernel_atom']
+    recommendedKinds: ['dynsys_signal_atom', 'dynsys_block_atom', 'dynsys_subsystem', 'ode_solver', 'matrix_script', 'compute_gpu_kernel_atom']
   },
-  matlab_studio_view: {
-    title: '⚛ MATLAB Workbench View Sub-Palette',
+  matrix_workbench_view: {
+    title: '⚛ Matrix Engine Workbench View Sub-Palette',
     subtitle: 'Connect Workspaces, .m Scripts, Matrices & WebGPU Compute Kernels to live REPL & Plots',
     accentHex: '#0ea5e9',
-    recommendedKinds: ['matlab_workspace', 'matlab_script', 'matlab_matrix_atom', 'matlab_op_atom', 'matlab_gpu_kernel_atom']
+    recommendedKinds: ['numeric_workspace', 'matrix_script', 'matrix_array_atom', 'matrix_op_atom', 'compute_gpu_kernel_atom']
   },
-  simulink_scope_view: {
-    title: '⚛ Simulink Scope & Analyzer Sub-Palette',
-    subtitle: 'Connect Simulink Models, ODE45 Solvers, Signal Channels & GPU Batch Kernels',
+  dynsys_scope_view: {
+    title: '⚛ Dynamic Systems Scope & Analyzer Sub-Palette',
+    subtitle: 'Connect Dynamic Systems Models, ODE45 Solvers, Signal Channels & GPU Batch Kernels',
     accentHex: '#10b981',
-    recommendedKinds: ['simulink_model', 'simulink_solver', 'simulink_signal_atom', 'simulink_block_atom', 'simulink_subsystem', 'matlab_gpu_kernel_atom']
+    recommendedKinds: ['dynsys_model', 'ode_solver', 'dynsys_signal_atom', 'dynsys_block_atom', 'dynsys_subsystem', 'compute_gpu_kernel_atom']
   }
 };
 

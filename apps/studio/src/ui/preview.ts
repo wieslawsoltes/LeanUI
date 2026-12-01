@@ -12,7 +12,7 @@ import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer
 import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
 import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-hmi-renderer.js';
 import { applyUiShaderEffectToElement, mountShaderComputeStudioControl, mountUiShaderSurfaceControl } from './shader-renderer.js';
-import { mountMatlabStudioWorkbench, mountSimulinkScopeWorkbench } from './matlab-simulink-workbench.js';
+import { mountMatrixEngineWorkbench, mountDynSysScopeWorkbench } from './matrix-dynsys-workbench.js';
 import {
   DATA_PROVIDER_META,
   advanceStateMachine,
@@ -938,16 +938,16 @@ function renderTemplateSceneNode(
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#10b981">⚡ ShaderComputeStudio · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
       return wrapSelectable(el);
     }
-    case 'matlab_studio_view': {
+    case 'matrix_workbench_view': {
       const el = document.createElement('div');
-      el.className = 'gen-matlab-stub';
-      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#38bdf8">🧮 MatlabStudioView · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      el.className = 'gen-matrix-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#38bdf8">🧮 MatrixWorkbenchView · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
       return wrapSelectable(el);
     }
-    case 'simulink_scope_view': {
+    case 'dynsys_scope_view': {
       const el = document.createElement('div');
-      el.className = 'gen-simulink-stub';
-      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#10b981">📐 SimulinkScopeView · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      el.className = 'gen-dynsys-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#10b981">📐 DynSysScopeView · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
       return wrapSelectable(el);
     }
     case 'ui_atom': {
@@ -2617,7 +2617,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
-    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench' || node.kind === 'hmi_dcs_console' || node.kind === 'hmi_trend_historian' || node.kind === 'ui_shader_surface' || node.kind === 'shader_compute_studio' || node.kind === 'matlab_studio_view' || node.kind === 'simulink_scope_view') {
+    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench' || node.kind === 'hmi_dcs_console' || node.kind === 'hmi_trend_historian' || node.kind === 'ui_shader_surface' || node.kind === 'shader_compute_studio' || node.kind === 'matrix_workbench_view' || node.kind === 'dynsys_scope_view') {
       const box = document.createElement('div');
       box.className = `gen-${node.kind}-wrap`;
       box.dataset.previewNodeId = node.id;
@@ -4185,16 +4185,16 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     mountShaderComputeStudioControl(box, node, graph, env);
   });
 
-  getNodesByKind(graph.nodes, 'matlab_studio_view').forEach((node) => {
+  getNodesByKind(graph.nodes, 'matrix_workbench_view').forEach((node) => {
     const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!box) return;
-    mountMatlabStudioWorkbench(box, graph, node);
+    mountMatrixEngineWorkbench(box, graph, node);
   });
 
-  getNodesByKind(graph.nodes, 'simulink_scope_view').forEach((node) => {
+  getNodesByKind(graph.nodes, 'dynsys_scope_view').forEach((node) => {
     const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!box) return;
-    mountSimulinkScopeWorkbench(box, graph, node);
+    mountDynSysScopeWorkbench(box, graph, node);
   });
 
   getNodesByKind(graph.nodes, 'ui_atom').forEach((node) => {
