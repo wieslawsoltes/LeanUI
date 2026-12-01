@@ -380,8 +380,8 @@ test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Di
     method: 'tools/call',
     params: { name: 'scaffold_solution', arguments: { action: 'list_templates' } }
   });
-  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 29);
-  assert.equal(tplList.result.structuredContent.projectTemplates.length, 16);
+  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 30);
+  assert.equal(tplList.result.structuredContent.projectTemplates.length, 17);
   assert.equal(tplList.result.structuredContent.moduleTemplates.length, 49);
 
   const createdSln = await mcp.handleRequest({

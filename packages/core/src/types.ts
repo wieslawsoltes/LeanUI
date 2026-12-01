@@ -4539,18 +4539,31 @@ export interface SolutionTemplateMeta {
   description: string;
   badge: string;
   projectsSummary: string[];
+  tags?: string[];
   create: (solutionName: string, description?: string) => LeanUISolution;
+}
+
+export interface ProjectTemplateCreateOptions {
+  namespace?: string;
+  color?: string;
+  references?: string[];
+  /** When false, creates the project folders and namespace without starter modules. Default true. */
+  includeStarterModules?: boolean;
+  /** Optional additional custom folder paths to pre-create inside the project. */
+  extraFolders?: string[];
 }
 
 export interface ProjectTemplateMeta {
   id: string;
   name: string;
+  category?: string;
   defaultNamespace: string;
   color: string;
   description: string;
   folders: string[];
   modulesSummary: string[];
-  create: (solution: LeanUISolution, projectName: string, options?: { namespace?: string; color?: string; references?: string[] }) => LeanUIProject;
+  tags?: string[];
+  create: (solution: LeanUISolution, projectName: string, options?: ProjectTemplateCreateOptions) => LeanUIProject;
 }
 
 export type ModuleTemplateCategory =

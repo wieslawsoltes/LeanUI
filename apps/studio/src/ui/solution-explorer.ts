@@ -153,13 +153,21 @@ export class SolutionExplorerController {
       showToast(`Renamed Solution to '${this.state.solution.name}'`);
     });
 
-    // Solution Hub: Create New Solution / Open & Manage Solutions
+    // Solution Hub: Create New Solution / Blank Solution / Open & Manage / Close Solution
     document.getElementById('explorerNewSlnBtn')?.addEventListener('click', () => {
       openSolutionHubDialog(this.state, this.callbacks, 'create');
     });
 
+    document.getElementById('explorerBlankSlnBtn')?.addEventListener('click', () => {
+      this.callbacks.createBlankSolutionNow();
+    });
+
     document.getElementById('explorerOpenSlnBtn')?.addEventListener('click', () => {
       openSolutionHubDialog(this.state, this.callbacks, 'open');
+    });
+
+    document.getElementById('explorerCloseSlnBtn')?.addEventListener('click', () => {
+      this.callbacks.closeSolution();
     });
 
     document.getElementById('explorerSaveSlnBtn')?.addEventListener('click', () => {
@@ -296,6 +304,33 @@ export class SolutionExplorerController {
     const totalMods = getAllModules(sln).length;
     const ver = this.state.solutionVerification;
 
+    const closeBtn = document.getElementById('explorerCloseSlnBtn') as HTMLButtonElement | null;
+    if (closeBtn) closeBtn.disabled = this.state.solutionClosed;
+
+    if (this.state.solutionClosed) {
+      getRequiredEl('explorerSlnName').textContent = 'No Solution Open';
+      const badgeEl = getRequiredEl('explorerStatsBadge');
+      badgeEl.textContent = 'Closed';
+      badgeEl.title = 'Create or open a Solution to begin';
+      this.rows = [];
+      this.spacerEl.style.height = 'auto';
+      this.viewportEl.style.transform = 'translateY(0px)';
+      this.viewportEl.innerHTML = `
+        <div class="explorer-empty-card">
+          <strong>No Solution Open</strong>
+          <span>Start fresh with a Blank Solution, run the New Solution wizard, open a saved workspace, or browse all 44 samples.</span>
+          <div class="explorer-empty-btns">
+            <button type="button" class="btn btn-sm btn-hero" data-exp-empty="new-sln">+ New Solution…</button>
+            <button type="button" class="btn btn-sm" data-exp-empty="blank-sln">◻ Blank Solution</button>
+            <button type="button" class="btn btn-sm" data-exp-empty="open-sln">📂 Open…</button>
+            <button type="button" class="btn btn-sm" data-exp-empty="samples">📚 Samples</button>
+          </div>
+        </div>
+      `;
+      this.wireEmptyStateButtons();
+      return;
+    }
+
     getRequiredEl('explorerSlnName').textContent = sln.name;
     const activeFile = getActiveSolutionFileName();
     const activeFolder = getConnectedFolderName();
@@ -313,8 +348,21 @@ export class SolutionExplorerController {
       this.state.explorerQuery,
       this.state.explorerKindFilter
     );
-    this.spacerEl.style.height = `${this.rows.length * ROW_HEIGHT}px`;
+    this.spacerEl.style.height = this.rows.length > 0 ? `${this.rows.length * ROW_HEIGHT}px` : 'auto';
     this.renderVisibleSlice();
+  }
+
+  private wireEmptyStateButtons(): void {
+    this.viewportEl.querySelectorAll<HTMLButtonElement>('[data-exp-empty]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.expEmpty;
+        if (act === 'new-sln') openSolutionHubDialog(this.state, this.callbacks, 'create');
+        else if (act === 'blank-sln') this.callbacks.createBlankSolutionNow();
+        else if (act === 'open-sln') openSolutionHubDialog(this.state, this.callbacks, 'open');
+        else if (act === 'samples') this.callbacks.openSampleSelector();
+        else if (act === 'new-proj') openNewProjectDialog(this.state, this.callbacks);
+      });
+    });
   }
 
   private renderVisibleSlice(): void {
@@ -327,7 +375,21 @@ export class SolutionExplorerController {
     this.viewportEl.style.transform = `translateY(${startIdx * ROW_HEIGHT}px)`;
 
     if (this.rows.length === 0) {
-      this.viewportEl.innerHTML = `<div class="tree-empty">No modules match filter.</div>`;
+      if (this.state.solution.projects.length === 0) {
+        this.viewportEl.innerHTML = `
+          <div class="explorer-empty-card">
+            <strong>Blank Solution (0 Projects)</strong>
+            <span>Add your first Project from the wizard or open a built-in verified sample.</span>
+            <div class="explorer-empty-btns">
+              <button type="button" class="btn btn-sm btn-hero" data-exp-empty="new-proj">+ Add First Project…</button>
+              <button type="button" class="btn btn-sm" data-exp-empty="samples">📚 Samples</button>
+            </div>
+          </div>
+        `;
+        this.wireEmptyStateButtons();
+      } else {
+        this.viewportEl.innerHTML = `<div class="tree-empty">No modules match filter.</div>`;
+      }
       return;
     }
 

@@ -33,7 +33,13 @@
 
       <div class="toolbar-controls">
         <div class="control-group">
-          <select id="presetSelect" class="toolbar-select" title="Switch Active Preset" aria-label="Load Specification Preset">
+          <button id="samplePickerBtn" class="sample-picker-btn" type="button" title="Browse &amp; Search All 44 Verified Samples" aria-haspopup="dialog">
+            <span aria-hidden="true">📚</span>
+            <span class="sample-picker-label" id="samplePickerLabel">Bounded Counter</span>
+            <span class="sample-picker-count">44</span>
+            <span aria-hidden="true">▾</span>
+          </button>
+          <select id="presetSelect" class="toolbar-select" title="Switch Active Preset" aria-label="Load Specification Preset" hidden>
             <option value="counter">Bounded Counter</option>
             <option value="cart">Cart Calculator</option>
             <option value="form">Validated Form</option>
@@ -353,10 +359,14 @@
             <button id="exportMenuBtn" class="btn" type="button" aria-haspopup="menu" aria-expanded="false">Export</button>
             <div id="exportMenu" class="dropdown-menu dropdown-menu-right" role="menu">
               <div class="dropdown-heading">Solution Workspace (.leanui-sln.json)</div>
-              <button type="button" class="dropdown-item" role="menuitem" id="newSolutionMenuBtn"><span class="dot" style="background:#3b82f6"></span>+ New Solution from Template…</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="newSolutionMenuBtn"><span class="dot" style="background:#3b82f6"></span>+ New Solution Wizard…</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="newBlankSolutionMenuBtn"><span class="dot" style="background:#64748b"></span>◻ New Blank Solution (Empty)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="browseSamplesMenuBtn"><span class="dot" style="background:#06b6d4"></span>📚 Browse Samples (44)…</button>
               <button type="button" class="dropdown-item" role="menuitem" id="openSolutionHubMenuBtn"><span class="dot" style="background:#8b5cf6"></span>Open / Manage Solutions…</button>
               <button type="button" class="dropdown-item" role="menuitem" id="saveSolutionBtn"><span class="dot" style="background:#10b981"></span>Save Solution (.leanui-sln.json)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="loadSolutionBtn"><span class="dot" style="background:var(--accent-computed)"></span>Open Solution File (.leanui-sln.json)…</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="closeAllDocsMenuBtn"><span class="dot" style="background:#f59e0b"></span>× Close All Open Documents</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="closeSolutionMenuBtn"><span class="dot" style="background:#ef4444"></span>⊘ Close Solution</button>
               <button type="button" class="dropdown-item" role="menuitem" id="exportLakefileBtn"><span class="dot" style="background:var(--accent-invariant)"></span>Export Solution Lakefile (.lean)</button>
               <div class="dropdown-heading">Local Folder Sync &amp; Visual Diff</div>
               <button type="button" class="dropdown-item" role="menuitem" id="openLocalFolderMenuBtn"><span class="dot" style="background:#06b6d4"></span>Open Solution from Local Folder…</button>
@@ -471,6 +481,7 @@
               <div class="doc-tabs-list tab-strip-scroll scroller" id="docTabsList" role="tablist" aria-label="Open documents"></div>
               <button type="button" class="dock-scroll-btn" id="docTabsNextBtn" aria-label="Scroll document tabs right" title="Scroll tabs right" hidden>›</button>
               <button type="button" class="dock-scroll-btn dock-overflow-btn" id="docTabsOverflowBtn" aria-label="All open document tabs" aria-haspopup="menu" title="All open tabs (jump or reorder)" hidden>▾</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="closeAllTabsBtn" title="Close All Open Documents" aria-label="Close all open documents" style="margin-left:2px;flex-shrink:0">× All</button>
             </div>
             <div class="doc-tabs-actions">
               <div class="stage-mode-seg" role="group" aria-label="Workspace Stage Mode">
@@ -602,6 +613,9 @@
             <!-- INTERACTIVE CONNECTED PROTOTYPE RUNNER STAGE -->
             <div class="prototype-stage" id="prototypeStage" hidden></div>
 
+            <!-- EMPTY WORKSPACE / CLOSED SOLUTION / BLANK SOLUTION START STAGE -->
+            <div class="workspace-empty-stage" id="workspaceEmptyStage" hidden></div>
+
             <!-- CENTER SPLIT DOCK ZONE (Drop any panel on Canvas right edge or click ◫ Split) -->
             <div class="resizer-v" id="centerSplitResizer" title="Drag to resize center split pane" hidden></div>
             <section class="dock-zone dock-center-split" id="dockCenterSplit" hidden>
@@ -640,10 +654,12 @@
             <span class="explorer-stats" id="explorerStatsBadge">5 proj • 14 mod</span>
           </div>
           <div class="explorer-io-row">
-            <button type="button" class="btn btn-sm btn-hero" id="explorerNewSlnBtn" title="Create New Solution from Template">+ New</button>
+            <button type="button" class="btn btn-sm btn-hero" id="explorerNewSlnBtn" title="Create New Solution Wizard">+ New</button>
+            <button type="button" class="btn btn-sm" id="explorerBlankSlnBtn" title="Create Empty Blank Solution (0 Projects)">◻ Blank</button>
             <button type="button" class="btn btn-sm" id="explorerOpenSlnBtn" title="Open Saved Solution, .leanui-sln.json File, or Local Folder">Open</button>
             <button type="button" class="btn btn-sm" id="explorerSaveSlnBtn" title="Save Solution to Disk (Cmd/Ctrl+S)">Save</button>
             <button type="button" class="btn btn-sm" id="explorerSyncFolderBtn" title="Save / Sync Solution with Local Folder">📁</button>
+            <button type="button" class="btn btn-sm" id="explorerCloseSlnBtn" title="Close Active Solution">⊘</button>
           </div>
           <div class="explorer-actions">
             <button type="button" class="btn btn-sm" id="explorerNewProjBtn" title="Add Project from Template">+ Proj</button>

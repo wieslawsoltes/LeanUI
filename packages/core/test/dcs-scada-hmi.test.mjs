@@ -46,8 +46,8 @@ const DCS_COMPLEX_KINDS = [
 test('All 12 DCS/SCADA/HMI kinds exist with ports, sub-palettes & Rule 8 pure Tier 0 decomposition', () => {
   assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 53);
   assert.equal(PRESET_LIST.length, 44);
-  assert.equal(SOLUTION_TEMPLATES.length, 29);
-  assert.equal(PROJECT_TEMPLATES.length, 16);
+  assert.equal(SOLUTION_TEMPLATES.length, 30);
+  assert.equal(PROJECT_TEMPLATES.length, 17);
   assert.equal(MODULE_TEMPLATES.length, 49);
 
   for (const k of DCS_ATOM_KINDS) {

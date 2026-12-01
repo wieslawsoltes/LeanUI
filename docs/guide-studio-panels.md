@@ -32,26 +32,29 @@ Every diagram below is generated directly from LeanUI Studio's real layout engin
 
 ### Step-by-Step Interactions
 1. **Rename Module**: Click the editable title field right after `LeanUI /` to rename the active Lean 4 namespace & app title.
-2. **Switch Presets or Insert Nodes**: Pick any of 13 built-in verified apps from the preset dropdown, or click **`+ Node`** / **`Templates`**.
-3. **Instant Search (`⌘K` / `Ctrl+K`)**: Press `⌘K` to search nodes, jump across 1,000+ solution modules, run auto-layouts, or trigger proofs from the keyboard.
-4. **Auto-Layout**: Choose `DAG Layered`, `Swimlanes`, `Auto-Grouped`, `View Tree`, or `Compact Grid` and click **`Layout`**.
-5. **Prove & Accessibility**: Click **`λ Prove`** to run the real Lean 4 compiler, **`AAA`** for WCAG AAA high-contrast Studio chrome, **`Normal ▾`** for Compact / Touch density, or **`☾ / ☀`** for Dark/Light theme.
+2. **Searchable Sample Gallery (`📚 Samples ▾`) & Insert Nodes**: Click the topbar **`📚 Samples (44) ▾`** button to open the **Split-Pane Sample Gallery** — search all 44 verified samples by domain, capability, or node kind on the left, inspect graph telemetry (nodes, edges, proofs, node kinds) on the right, and launch in the current workspace or as a dedicated isolated Solution.
+3. **Document Tab Bar & Close All (`× All`)**: Switch, drag-reorder, middle-click close, or click **`× All`** (or right-click any tab → `× Close All Open Documents`) to close all open document tabs cleanly to the interactive Workspace Start Overlay.
+4. **Instant Search (`⌘K` / `Ctrl+K`)**: Press `⌘K` to search nodes, jump across 1,000+ solution modules, run auto-layouts, or trigger proofs from the keyboard.
+5. **Auto-Layout**: Choose `DAG Layered`, `Swimlanes`, `Auto-Grouped`, `View Tree`, or `Compact Grid` and click **`Layout`**.
+6. **Prove & Accessibility**: Click **`λ Prove`** to run the real Lean 4 compiler, **`AAA`** for WCAG AAA high-contrast Studio chrome, **`Normal ▾`** for Compact / Touch density, or **`☾ / ☀`** for Dark/Light theme.
 
 ---
 
 ## Left Dock Panels
 
-### 1. Solution Explorer (`⊞ Solution`)
+### 1. Solution Explorer (`⊞ Solution`) & Granular Split-Pane Wizards
 
-Manages multi-project solutions (`.leanui-sln.json`), folder hierarchies, Screens, ViewModels, Control Templates, and Git-friendly local folder sync.
+Manages multi-project solutions (`.leanui-sln.json`), folder hierarchies, Screens, ViewModels, Control Templates, and Git-friendly local folder sync — powered by **Visual Studio / Rider-style Split-Pane Wizards** for **New Solution (30 blueprints)**, **New Project (17 blueprints)**, and **New Item (49 templates across 17 domains)**.
 
 <!-- diagram: panel-explorer | Solution Explorer Panel — Multi-Project Tree, Filtering, Module CRUD & Verification Status -->
 
 #### Interactions Usage
-- **Filter Modules**: Type in `Filter solution modules…` to filter large multi-project solutions in real time.
-- **Create Module**: Click **`+ Module`** to create a new Screen, ViewModel, Shared Logic, or Control Template inside a project folder.
-- **Open Module Tab**: **Click** or **double-click** any module row to open it in the Center Stage document tab bar without losing unsaved work in other tabs.
-- **Right-Click / Actions**: Duplicate, rename, move between folders, or delete modules cleanly while keeping cross-module references updated.
+- **New Solution Wizard (`+ New`)**: Opens the split-pane Solution Wizard with live search, category filter chips, and an architecture blueprint + granular options pane on the right (including Scratchpad toggle and auto-open entry control).
+- **Blank Solution (`◻ Blank`)**: Instantly creates a clean **0-project empty Blank Solution** (also available as the top template in the New Solution Wizard and in `Export ▾ → ◻ New Blank Solution`) ready to populate incrementally with Projects and Items.
+- **New Project Wizard (`+ Proj`)**: Search & filter all 17 project templates (including `Blank Empty Project`) on the left; inspect folder/module blueprints and configure Name, Lean 4 Namespace, Accent Color, Extra Custom Folders, Starter Module inclusion, and Project References on the right.
+- **New Item Wizard (`+ Item`)**: Search & filter all 49 item templates across all 17 categories on the left; inspect live Graph Blueprint telemetry (Node/Edge/Proof counts & node kinds) and configure Item Name, Target Project, Folder Path (with clickable existing folder pills), and Custom Tags on the right.
+- **Close Solution (`⊘`) & Close All Documents (`× All`)**: Safely auto-saves and closes the active solution or all open documents, returning to the interactive Start Stage with Recent Browser Solutions and quick creation actions.
+- **Filter & Organize**: Type in `Filter modules, folders, tags…` to filter large multi-project solutions in real time; right-click any project, folder, or module to duplicate, rename, move, or delete cleanly.
 
 ---
 

@@ -43,7 +43,7 @@ When Studio opens, you will see three clean areas:
 
 1. **Top Command Bar**:
    - **Left**: Active module name (`LeanUI / MetricsOverview` or `BoundedCounter`).
-   - **Center**: **Preset selector** (13 ready-made apps), **`+ Node`** (all 69 node kinds), **`Templates`**, **`⌘K`** Quick Search, **Undo/Redo**, **`Layout`** (5 automatic layouts), **Docking Preset**, **`Panels ▾`**, and **`Export ▾`**.
+   - **Center**: **Searchable Sample Gallery (`📚 Samples ▾`, all 44 verified samples)**, **`+ Node`** (all 184 node kinds), **`Templates`**, **`⌘K`** Quick Search, **Undo/Redo**, **`Layout`** (5 automatic layouts), **Docking Preset**, **`Panels ▾`**, and **`Export ▾`** (including `+ New Solution Wizard…`, `◻ New Blank Solution`, `× Close All Open Documents`, and `⊘ Close Solution`).
    - **Right**: **`λ Prove`** (runs real Lean 4 proofs), **`● Verified (0 err)`** live badge, **`Docs`** (opens this guide), **`AAA`** High-Contrast toggle, **Density** (`Normal` / `Compact` / `Touch`), and **Light/Dark** toggle.
 2. **Center Workspace & 7-Mode Stage Switcher**:
    Switch how you view your active module or Solution at any time:

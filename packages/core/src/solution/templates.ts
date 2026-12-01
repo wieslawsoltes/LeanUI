@@ -4,6 +4,7 @@ import type {
   LeanUIProject,
   LeanUISolution,
   ModuleTemplateMeta,
+  ProjectTemplateCreateOptions,
   ProjectTemplateMeta,
   SolutionTemplateMeta,
   SpecGraph
@@ -1358,13 +1359,35 @@ function addProjectShell(
 
 export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
+    id: 'blank_project',
+    name: 'Blank Empty Project',
+    category: 'Starter',
+    defaultNamespace: 'NewProject',
+    color: '#64748b',
+    description: 'Empty LeanUI project shell with configurable namespace, accent color, folder layout, and project references — ready to populate item-by-item.',
+    folders: ['Views', 'ViewModels'],
+    modulesSummary: ['0 starter modules (populate via + New Item)'],
+    tags: ['blank', 'empty', 'starter', 'scaffold'],
+    create: (solution, projectName, opts) => {
+      return addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#64748b',
+        description: 'Blank project container ready for verified modules',
+        folders: ['Views', 'ViewModels'],
+        references: opts?.references
+      });
+    }
+  },
+  {
     id: 'app_ui',
     name: 'Application UI Project',
+    category: 'Core UI & MVVM',
     defaultNamespace: 'AppUI',
     color: '#3b82f6',
     description: 'Standard MVVM app project with Views/, ViewModels/, and Components/ folders.',
     folders: ['Views', 'Views/Dashboards', 'ViewModels', 'Components'],
     modulesSummary: ['HomeView (Screen)', 'MainStoreVM (ViewModel)'],
+    tags: ['mvvm', 'views', 'app', 'ui', 'starter'],
     create: (solution, projectName, opts) => {
       const proj = addProjectShell(solution, projectName, {
         namespace: opts?.namespace,
@@ -1381,6 +1404,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'viewmodel_lib',
     name: 'ViewModel & Logic Library',
+    category: 'Core UI & MVVM',
     defaultNamespace: 'DomainVM',
     color: '#8b5cf6',
     description: 'Shared state stores, typed collections, validators, and state machine workflows.',
@@ -1402,6 +1426,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'control_templates_lib',
     name: 'Control Templates & UI Kit',
+    category: 'Design & UI Kit',
     defaultNamespace: 'UIKit',
     color: '#d946ef',
     description: 'Reusable multi-root ControlTemplates, interactive buttons, and component widgets.',
@@ -1424,6 +1449,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'design_system_lib',
     name: 'Design System & i18n Library',
+    category: 'Design & UI Kit',
     defaultNamespace: 'DesignSystem',
     color: '#e11d48',
     description: 'WCAG AA/AAA style tokens, Light/Dark palettes, and localized ICU Resource Dictionaries.',
@@ -1444,6 +1470,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'proofs_lib',
     name: 'Lean 4 Formal Proofs Library',
+    category: 'Formal Proofs',
     defaultNamespace: 'FormalProofs',
     color: '#10b981',
     description: 'Dedicated Lean 4 types, pure defs, tactic theorems, and Hoare transition safety proofs.',
@@ -1465,6 +1492,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'data_layer_lib',
     name: 'Data Connectors & Queries',
+    category: 'Data & Architecture',
     defaultNamespace: 'DataLayer',
     color: '#f97316',
     description: 'REST/GraphQL feeds, MS Access / SQL relational FK tables, JOIN queries, and CSV/Firebase sync.',
@@ -1491,6 +1519,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'domain_di_layer',
     name: 'Domain, ORM & DI/IoC Services Layer',
+    category: 'Data & Architecture',
     defaultNamespace: 'DomainServices',
     color: '#8b5cf6',
     description: 'Clean Architecture backend/client layer with Domain Entities, SQL/EF/Diesel ORM Mappings, Service Contracts, IoC Containers & Mocks.',
@@ -1513,6 +1542,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'graphics_engine_layer',
     name: '2D Canvas, DrawingContext & 3D WebGL Engine',
+    category: 'Graphics & Shaders',
     defaultNamespace: 'GraphicsEngine',
     color: '#ec4899',
     description: 'Interactive 2D vector drawing canvases, low-level DrawingContext visual renderers, and hardware-accelerated WebGL 3D model scenes.',
@@ -1535,6 +1565,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'document_publishing_layer',
     name: 'Rich Text Documents & Publishing Engine',
+    category: 'Docs & Office',
     defaultNamespace: 'DocumentPublishing',
     color: '#0ea5e9',
     description: 'Composable Rich Text Documents, WYSIWYG editors, dynamic data-bound reports, and multi-format HTML/Markdown/Word/PDF exporters.',
@@ -1557,6 +1588,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'media_dsp_layer',
     name: 'Audio & Video Media DSP Stack',
+    category: 'Media & DSP',
     defaultNamespace: 'MediaDsp',
     color: '#10b981',
     description: 'Low-level PCM Audio DAW, FFT/Biquad/Delay/Compressor DSP chains, Frame-by-Frame RGBA Video Editor & Kernel DSP.',
@@ -1579,6 +1611,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'ribbon_office_chrome',
     name: 'Office Ribbon & Templated Command Suite',
+    category: 'Docs & Office',
     defaultNamespace: 'OfficeRibbon',
     color: '#185abd',
     description: 'Node-based Microsoft Office Ribbon shells (Word & Excel), Contextual Tab Groups, In-Ribbon Style Galleries & ControlTemplate Chrome.',
@@ -1601,6 +1634,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'reporting_forms_office_layer',
     name: 'Reporting, Provable Forms & Office OpenXML Layer',
+    category: 'Docs & Office',
     defaultNamespace: 'OfficeReporting',
     color: '#0f766e',
     description: 'Data-driven banded Reports, provable multi-step Wizard Forms, and genuine Word (.docx), Excel (.xlsx), PowerPoint (.pptx) & Vector PDF builders.',
@@ -1623,6 +1657,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'physics_simulation_layer',
     name: 'Atomic Math, Physics & Primitives Simulation Layer',
+    category: 'Math & Simulation',
     defaultNamespace: 'PhysicsSim',
     color: '#f97316',
     description: 'Bottom-up Atomic Math graphs, 2D Verlet/Euler Physics Engines, and cross-domain atomic primitives (3D vertices, shaders, audio oscillators, cells & rules).',
@@ -1644,6 +1679,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'custom_data_platform_layer',
     name: 'Custom Data Sources, Relational & Document DB Layer',
+    category: 'Data & Architecture',
     defaultNamespace: 'DataPlatform',
     color: '#0f766e',
     description: 'Visual relational & document database schemas, extensible custom data source drivers, virtual/local stores & multi-engine DB init migrations.',
@@ -1665,6 +1701,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'dcs_scada_control_layer',
     name: 'Industrial DCS / SCADA / HMI Control Systems Layer',
+    category: 'Industrial DCS',
     defaultNamespace: 'PlantDcs',
     color: '#0ea5e9',
     description: 'Open/Closed PID control loops, ISA-101 multi-mimic HMI consoles, ISA-18.2 alarms, SIS interlocks & Swinging-Door process historian.',
@@ -1686,6 +1723,7 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
   {
     id: 'gpu_shader_ui_pipeline_layer',
     name: 'WebGPU / WebGL2 Shaders, Compute & UI Effects Layer',
+    category: 'Graphics & Shaders',
     defaultNamespace: 'GpuShaders',
     color: '#a855f7',
     description: 'WGSL-first Vertex, Pixel/Fragment & Compute shader pipelines integrated with Math, Physics, and GPU-accelerated UI controls.',
@@ -1714,14 +1752,36 @@ export function createProjectFromTemplate(
   solution: LeanUISolution,
   templateId: string,
   projectName: string,
-  options?: { namespace?: string; color?: string; references?: string[] }
+  options?: ProjectTemplateCreateOptions
 ): LeanUIProject {
   const tpl = getProjectTemplateById(templateId) ?? PROJECT_TEMPLATES[0];
-  return tpl.create(solution, projectName, options);
+  let proj: LeanUIProject;
+  if (options?.includeStarterModules === false) {
+    proj = addProjectShell(solution, projectName, {
+      namespace: options.namespace,
+      color: options.color || tpl.color,
+      description: tpl.description,
+      folders: [...tpl.folders],
+      references: options.references
+    });
+  } else {
+    proj = tpl.create(solution, projectName, options);
+  }
+  if (options?.extraFolders?.length) {
+    if (!proj.folders) proj.folders = [];
+    for (const raw of options.extraFolders) {
+      const norm = normalizeFolderPath(raw, '');
+      if (norm && !proj.folders.includes(norm)) {
+        proj.folders.push(norm);
+      }
+    }
+    proj.folders.sort((a, b) => a.localeCompare(b));
+  }
+  return proj;
 }
 
 /* =========================================================================
- * 6 TURNKEY SOLUTION TEMPLATES
+ * TURNKEY SOLUTION TEMPLATES (Including Blank Solution)
  * ========================================================================= */
 
 function createBlankSolutionShell(name: string, description?: string): LeanUISolution {
@@ -1740,14 +1800,32 @@ function createBlankSolutionShell(name: string, description?: string): LeanUISol
   };
 }
 
+/** Create a true empty Blank Solution (0 projects, 0 modules) ready for incremental assembly. */
+export function createBlankSolution(name = 'BlankSolution', description?: string): LeanUISolution {
+  return createBlankSolutionShell(name, description || 'Blank LeanUI Solution (0 projects)');
+}
+
 export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
   {
+    id: 'blank_empty',
+    name: 'Blank Solution',
+    category: 'Starter',
+    badge: '0 Projects · Empty Workspace',
+    description: 'Empty solution container with zero initial projects or open documents. Build your architecture from scratch by adding Projects, Folders, and verified Items via the wizards.',
+    projectsSummary: ['Empty Solution (0 projects — add via + New Project)'],
+    tags: ['blank', 'empty', 'scratch', 'clean', 'workspace'],
+    create: (name, description) => {
+      return createBlankSolution(name, description || 'Empty LeanUI Solution container');
+    }
+  },
+  {
     id: 'blank',
-    name: 'Blank Verified Solution',
+    name: 'Starter Verified Solution',
     category: 'Starter',
     badge: '1 Project · Scratchpad Ready',
-    description: 'Clean minimal solution with organized Views/, ViewModels/, Templates/, and Proofs/ folders, starter HomeView, and a pre-wired Responsive Scratchpad board.',
+    description: 'Clean minimal starter solution with organized Views/, ViewModels/, Templates/, and Proofs/ folders, HomeView + HomeStoreVM, and a pre-wired Responsive Scratchpad board.',
     projectsSummary: ['App (Views, ViewModels, Templates, Proofs)', 'Starter Responsive Trio Scratchpad Board'],
+    tags: ['starter', 'minimal', 'mvvm', 'scratchpad'],
     create: (name, description) => {
       const sln = createBlankSolutionShell(name, description || 'Minimal formally verified LeanUI solution');
       const app = addProjectShell(sln, 'App', {

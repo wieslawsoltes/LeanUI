@@ -228,6 +228,7 @@ export type PrototypeViewportMode = 'desktop' | 'tablet' | 'mobile';
 export interface StudioState {
   /* Multi-Project Solution Workspace */
   solution: LeanUISolution;
+  solutionClosed: boolean;
   activeModuleId: string;
   openTabs: EditorTab[];
   activeTabId: string;
@@ -358,6 +359,10 @@ export interface StudioCallbacks {
   addNodeAt: (kind: NodeKind, worldPos?: { x: number; y: number }) => void;
   openModuleTab: (moduleId: string) => void;
   closeTab: (tabId: string) => void;
+  closeAllTabs: () => void;
+  closeSolution: () => void;
+  createBlankSolutionNow: () => void;
+  openSampleSelector: () => void;
   switchTab: (tabId: string) => void;
   openWorkflowTab: () => void;
   setCenterStageMode: (mode: CenterStageMode, opts?: { moduleId?: string; pinModules?: string[] }) => void;
@@ -399,6 +404,7 @@ export function createStudioState(): StudioState {
 
   return {
     solution: defaultSln,
+    solutionClosed: false,
     activeModuleId: '',
     openTabs: [],
     activeTabId: '',

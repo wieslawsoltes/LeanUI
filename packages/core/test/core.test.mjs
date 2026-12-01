@@ -1101,18 +1101,39 @@ test('Phase 3: diffSpecGraphs detects added, modified, removed nodes, edges & pr
   assert.equal(d.statusByNodeId[inv.id], 'modified');
 });
 
-test('Solution templates (29), Project templates (16), Item templates (49), nested folders & lossless save/load round-trip', () => {
-  assert.equal(SOLUTION_TEMPLATES.length, 29);
-  assert.equal(PROJECT_TEMPLATES.length, 16);
+test('Solution templates (30), Project templates (17), Item templates (49), blank solution, nested folders & lossless save/load round-trip', () => {
+  assert.equal(SOLUTION_TEMPLATES.length, 30);
+  assert.equal(PROJECT_TEMPLATES.length, 17);
   assert.equal(MODULE_TEMPLATES.length, 49);
 
   // 1. Create a solution from every Solution Template
   for (const tpl of SOLUTION_TEMPLATES) {
     const sln = createSolutionFromTemplate(tpl.id, `Test_${tpl.id}`, 'Automated check');
-    assert.ok(sln.projects.length >= 1, `Solution template ${tpl.id} must create >= 1 project`);
-    assert.ok(getAllModules(sln).length >= 1, `Solution template ${tpl.id} must create >= 1 module`);
+    if (tpl.id === 'blank_empty') {
+      assert.equal(sln.projects.length, 0, 'blank_empty must start with 0 projects');
+      assert.equal(getAllModules(sln).length, 0, 'blank_empty must start with 0 modules');
+    } else {
+      assert.ok(sln.projects.length >= 1, `Solution template ${tpl.id} must create >= 1 project`);
+      assert.ok(getAllModules(sln).length >= 1, `Solution template ${tpl.id} must create >= 1 module`);
+    }
     assert.equal(sln.schemaVersion, 2);
   }
+
+  // 1b. Blank project & granular scaffold options (includeStarterModules: false + extraFolders)
+  const emptySln = createSolutionFromTemplate('blank_empty', 'GranularBlankSuite');
+  const blankProj = createProjectFromTemplate(emptySln, 'blank_project', 'EmptyShell', {
+    namespace: 'EmptyNs',
+    extraFolders: ['Views/Custom', 'Proofs/Specs']
+  });
+  assert.equal(blankProj.modules.length, 0);
+  assert.ok(getProjectFolders(blankProj).includes('Views/Custom'));
+  assert.ok(getProjectFolders(blankProj).includes('Proofs/Specs'));
+  const scaffoldOnly = createProjectFromTemplate(emptySln, 'app_ui', 'ScaffoldOnly', {
+    includeStarterModules: false,
+    extraFolders: ['Views/Admin']
+  });
+  assert.equal(scaffoldOnly.modules.length, 0);
+  assert.ok(getProjectFolders(scaffoldOnly).includes('Views/Admin'));
 
   // 2. Test nested folders, explicit empty folders, CRUD, and tree flattening
   const sln = createSolutionFromTemplate('blank', 'AcmeSuite');

@@ -40,8 +40,10 @@ import {
   clonePreset,
   controlTemplateToSpecGraph,
   copySelection as copySelectionOp,
+  createBlankSolution,
   createDefaultNode,
   createGroupForSelection,
+  createModuleFromGraph,
   createTemplateFromSelection,
   customDataSourceToSubGraph,
   dataMigrationToSubGraph,
@@ -167,9 +169,13 @@ import {
   pullModulesFromLocalFolder
 } from './ui/folder-sync.js';
 import { applyCanvasDiffHighlights, openGraphDiffDialog } from './ui/graph-diff.js';
-import { openSolutionHubDialog } from './ui/solution-dialogs.js';
+import { openSampleSelectorDialog } from './ui/sample-selector-dialog.js';
+import { openNewItemDialog, openNewProjectDialog, openSolutionHubDialog } from './ui/solution-dialogs.js';
 import {
+  clearActiveSolutionFileHandle,
+  listSavedSolutions,
   loadLastActiveSolutionFromBrowser,
+  loadSavedSolutionFromBrowser,
   openSolutionFromDisk,
   saveSolutionToBrowser,
   saveSolutionToDisk,
@@ -256,6 +262,10 @@ const callbacks: StudioCallbacks = {
   addNodeAt,
   openModuleTab,
   closeTab,
+  closeAllTabs,
+  closeSolution,
+  createBlankSolutionNow,
+  openSampleSelector,
   switchTab,
   openWorkflowTab,
   setCenterStageMode,
@@ -431,6 +441,9 @@ function getDocTabsController(): DocumentTabsController {
           } else {
             renderDocumentTabs();
           }
+        },
+        onCloseAllTabs: () => {
+          closeAllTabs();
         }
       }
     );
@@ -438,24 +451,181 @@ function getDocTabsController(): DocumentTabsController {
   return docTabsController;
 }
 
+function syncSamplePickerLabel(overrideLabel?: string): void {
+  const lblEl = document.getElementById('samplePickerLabel');
+  if (!lblEl) return;
+  if (overrideLabel) {
+    lblEl.textContent = overrideLabel;
+    return;
+  }
+  const preset = PRESETS[state.presetKey];
+  lblEl.textContent = preset?.label || state.appTitle || 'Browse Samples';
+}
+
+function renderWorkspaceEmptyStage(): void {
+  const host = document.getElementById('workspaceEmptyStage');
+  if (!host) return;
+
+  if (state.solutionClosed) {
+    const saved = listSavedSolutions().slice(0, 6);
+    host.innerHTML = `
+      <div class="workspace-empty-card">
+        <div class="workspace-empty-head">
+          <div class="workspace-empty-icon">◻</div>
+          <div>
+            <h2 class="workspace-empty-title">No Solution Open</h2>
+            <p class="workspace-empty-sub">Create a Blank Solution from scratch, launch the granular New Solution Wizard, open a saved workspace, or explore all 44 verified samples.</p>
+          </div>
+        </div>
+        <div class="workspace-empty-actions">
+          <button type="button" class="btn btn-hero" data-empty-act="new-sln">+ New Solution Wizard…</button>
+          <button type="button" class="btn" data-empty-act="blank-sln">◻ Blank Solution</button>
+          <button type="button" class="btn" data-empty-act="open-sln">📂 Open / Saved Solutions…</button>
+          <button type="button" class="btn" data-empty-act="samples">📚 Browse 44 Samples…</button>
+        </div>
+        ${
+          saved.length > 0
+            ? `
+          <div class="workspace-empty-recent">
+            <span class="sln-section-label">Recent Browser Solutions</span>
+            <div class="workspace-empty-chips">
+              ${saved
+                .map(
+                  (s) =>
+                    `<button type="button" class="btn btn-sm" data-empty-open-saved="${escapeHtml(s.id)}">◈ ${escapeHtml(s.name)} <span style="opacity:0.65">(${s.projectCount}p/${s.moduleCount}m)</span></button>`
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
+      </div>
+    `;
+  } else if (state.solution.projects.length === 0) {
+    host.innerHTML = `
+      <div class="workspace-empty-card">
+        <div class="workspace-empty-head">
+          <div class="workspace-empty-icon">◻</div>
+          <div>
+            <h2 class="workspace-empty-title">${escapeHtml(state.solution.name)} — Blank Solution</h2>
+            <p class="workspace-empty-sub">This empty solution has 0 projects. Use the New Project Wizard to scaffold your first formally verified project, or open a sample.</p>
+          </div>
+        </div>
+        <div class="workspace-empty-actions">
+          <button type="button" class="btn btn-hero" data-empty-act="new-proj">+ Add First Project…</button>
+          <button type="button" class="btn" data-empty-act="samples">📚 Browse 44 Samples…</button>
+          <button type="button" class="btn" data-empty-act="new-sln">+ New Solution…</button>
+          <button type="button" class="btn" data-empty-act="close-sln">⊘ Close Solution</button>
+        </div>
+      </div>
+    `;
+  } else {
+    const mods = getAllModules(state.solution).slice(0, 10);
+    host.innerHTML = `
+      <div class="workspace-empty-card">
+        <div class="workspace-empty-head">
+          <div class="workspace-empty-icon">◈</div>
+          <div>
+            <h2 class="workspace-empty-title">All Documents Closed — ${escapeHtml(state.solution.name)}</h2>
+            <p class="workspace-empty-sub">${state.solution.projects.length} project(s) • ${getAllModules(state.solution).length} module(s) ready in Solution Explorer. Pick a document below, create a new Item, or close the solution.</p>
+          </div>
+        </div>
+        <div class="workspace-empty-actions">
+          <button type="button" class="btn btn-hero" data-empty-act="new-item">+ New Item Wizard…</button>
+          <button type="button" class="btn" data-empty-act="new-proj">+ New Project…</button>
+          <button type="button" class="btn" data-empty-act="samples">📚 Browse 44 Samples…</button>
+          <button type="button" class="btn" data-empty-act="stages">⇄ Solution Stages</button>
+          <button type="button" class="btn" data-empty-act="close-sln">⊘ Close Solution</button>
+        </div>
+        ${
+          mods.length > 0
+            ? `
+          <div class="workspace-empty-recent">
+            <span class="sln-section-label">Quick-Open Module from Solution</span>
+            <div class="workspace-empty-chips">
+              ${mods
+                .map(
+                  (entry) =>
+                    `<button type="button" class="btn btn-sm" data-empty-open-mod="${escapeHtml(entry.module.id)}"><span class="dot" style="background:${escapeHtml(entry.project.color)}"></span>${escapeHtml(entry.module.name)}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  host.querySelectorAll<HTMLButtonElement>('[data-empty-act]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.emptyAct;
+      if (act === 'new-sln') openSolutionHubDialog(state, callbacks, 'create');
+      else if (act === 'blank-sln') createBlankSolutionNow();
+      else if (act === 'open-sln') openSolutionHubDialog(state, callbacks, 'open');
+      else if (act === 'samples') openSampleSelector();
+      else if (act === 'new-proj') openNewProjectDialog(state, callbacks);
+      else if (act === 'new-item') openNewItemDialog(state, callbacks);
+      else if (act === 'stages') setCenterStageMode('stages');
+      else if (act === 'close-sln') closeSolution();
+    });
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-empty-open-mod]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const modId = btn.dataset.emptyOpenMod;
+      if (modId) openModuleTab(modId);
+    });
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-empty-open-saved]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.emptyOpenSaved;
+      if (!id) return;
+      const sln = loadSavedSolutionFromBrowser(id);
+      if (sln) {
+        clearActiveSolutionFileHandle();
+        loadSolution(sln);
+        showToast(`✓ Opened '${sln.name}'`);
+      }
+    });
+  });
+}
+
 function renderDocumentTabs(): void {
   getDocTabsController().render();
 
+  const closeAllBtn = document.getElementById('closeAllTabsBtn') as HTMLButtonElement | null;
+  if (closeAllBtn) {
+    closeAllBtn.disabled = state.openTabs.length === 0;
+  }
+
   const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
   const mode = activeTab?.kind === 'workflow' ? 'stages' : state.centerStageMode;
+  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && mode === 'graph');
 
-  getRequiredEl('canvasViewport').hidden = mode !== 'graph';
-  getRequiredEl('appFlowStage').hidden = mode !== 'appflow';
-  getRequiredEl('explodeStage').hidden = mode !== 'explode';
-  getRequiredEl('orbit3dStage').hidden = mode !== 'orbit3d';
-  getRequiredEl('multiViewStage').hidden = mode !== 'multi';
-  getRequiredEl('scratchpadStage').hidden = mode !== 'scratchpad';
-  getRequiredEl('prototypeStage').hidden = mode !== 'prototype';
-  getRequiredEl('workflowStage').hidden = mode !== 'stages';
+  const emptyEl = document.getElementById('workspaceEmptyStage');
+  if (emptyEl) emptyEl.hidden = !showEmptyStage;
+
+  getRequiredEl('canvasViewport').hidden = showEmptyStage || mode !== 'graph';
+  getRequiredEl('appFlowStage').hidden = state.solutionClosed || mode !== 'appflow';
+  getRequiredEl('explodeStage').hidden = state.solutionClosed || mode !== 'explode';
+  getRequiredEl('orbit3dStage').hidden = state.solutionClosed || mode !== 'orbit3d';
+  getRequiredEl('multiViewStage').hidden = state.solutionClosed || mode !== 'multi';
+  getRequiredEl('scratchpadStage').hidden = state.solutionClosed || mode !== 'scratchpad';
+  getRequiredEl('prototypeStage').hidden = state.solutionClosed || mode !== 'prototype';
+  getRequiredEl('workflowStage').hidden = state.solutionClosed || mode !== 'stages';
 
   document.querySelectorAll<HTMLButtonElement>('[data-stage-mode]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.stageMode === mode);
+    btn.classList.toggle('active', !showEmptyStage && btn.dataset.stageMode === mode);
   });
+
+  if (showEmptyStage) {
+    renderWorkspaceEmptyStage();
+    return;
+  }
 
   if (mode === 'stages') {
     renderWorkflowView(state, callbacks);
@@ -753,7 +923,9 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   solutionExplorer?.render();
   syncAppTitleInput();
   updateHistoryButtons();
-  scheduleSolutionAutoSave(state.solution);
+  if (!state.solutionClosed) {
+    scheduleSolutionAutoSave(state.solution);
+  }
 }
 
 function verifyEntireSolution(): void {
@@ -816,6 +988,9 @@ function openModuleTab(moduleId: string): void {
   if (presetSel && presetMap[moduleId]) {
     presetSel.value = presetMap[moduleId];
     state.presetKey = presetMap[moduleId];
+    syncSamplePickerLabel();
+  } else {
+    syncSamplePickerLabel(found.module.name);
   }
 
   loadSpecGraph(found.module.graph, true);
@@ -846,14 +1021,42 @@ function switchTab(tabId: string): void {
   }
 }
 
+function resetEmptyEditorCanvas(): void {
+  state.navStack = [];
+  state.editingTemplate = null;
+  state.activeTabId = '';
+  state.activeModuleId = '';
+  state.nodes = [];
+  state.edges = [];
+  state.selectedNodeIds.clear();
+  state.selectedEdgeId = null;
+  state.appTitle = state.solutionClosed ? 'No Solution' : state.solution.name || 'BlankSolution';
+  state.centerStageMode = 'graph';
+  clearHistory(state);
+  syncRuntimeStateSchema(state, true);
+  renderDocumentTabs();
+  renderBreadcrumbs();
+  renderNodes(state, callbacks);
+  renderInspector(state, callbacks);
+  renderPreviewStructure(state, callbacks);
+  renderCodePanels(state, callbacks);
+  renderVerificationUI(state, callbacks);
+  renderProofsPanel(state, callbacks);
+  solutionExplorer?.render();
+  syncAppTitleInput();
+  updateHistoryButtons();
+}
+
 function closeTab(tabId: string): void {
   const idx = state.openTabs.findIndex((t) => t.id === tabId);
   if (idx === -1) return;
+  if (state.activeTabId === tabId) {
+    syncActiveSubProgramBack(state);
+    syncActiveModuleToSolution(state);
+  }
   state.openTabs.splice(idx, 1);
   if (state.openTabs.length === 0) {
-    const first = getAllModules(state.solution)[0];
-    if (first) openModuleTab(first.module.id);
-    else openWorkflowTab();
+    resetEmptyEditorCanvas();
     return;
   }
   if (state.activeTabId === tabId) {
@@ -864,7 +1067,57 @@ function closeTab(tabId: string): void {
   }
 }
 
+function closeAllTabs(): void {
+  if (state.openTabs.length === 0) return;
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  state.openTabs = [];
+  resetEmptyEditorCanvas();
+  showToast('Closed all open documents');
+}
+
+function closeSolution(): void {
+  if (state.solutionClosed) return;
+  const prevName = state.solution.name;
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  if (state.solution.projects.length > 0 || getAllModules(state.solution).length > 0) {
+    saveSolutionToBrowser(state.solution);
+  }
+  clearActiveSolutionFileHandle();
+  state.solutionClosed = true;
+  state.solution = createBlankSolution('No Solution Open');
+  state.openTabs = [];
+  state.solutionCache.clear();
+  state.solutionVerification = null;
+  state.moduleRuntimeStates.clear();
+  state.multiViewModuleIds = [];
+  state.prototypeModuleId = '';
+  state.prototypeHistory = [];
+  state.prototypeHistoryIndex = 0;
+  state.explorerExpandedIds = new Set();
+  syncSamplePickerLabel('Browse Samples');
+  resetEmptyEditorCanvas();
+  showToast(`Closed solution '${prevName}'`);
+}
+
+function createBlankSolutionNow(): void {
+  const blank = createBlankSolution('BlankSolution');
+  clearActiveSolutionFileHandle();
+  saveSolutionToBrowser(blank);
+  loadSolution(blank);
+  showToast(`✓ Created Blank Solution '${blank.name}' (0 projects)`);
+}
+
+function openSampleSelector(): void {
+  openSampleSelectorDialog(state, callbacks, (key) => {
+    loadPreset(key);
+    showToast(`Opened sample: ${PRESETS[key].label}`);
+  });
+}
+
 function loadSolution(sln: LeanUISolution): void {
+  state.solutionClosed = false;
   state.solution = sln;
   state.activeModuleId = '';
   state.activeTabId = '';
@@ -896,8 +1149,12 @@ function loadSolution(sln: LeanUISolution): void {
   saveSolutionToBrowser(sln);
   state.solutionVerification = verifySolution(sln, state.solutionCache);
   const startModId = sln.activeModuleId || getAllModules(sln)[0]?.module.id;
-  if (startModId) openModuleTab(startModId);
-  else openWorkflowTab();
+  if (startModId) {
+    openModuleTab(startModId);
+  } else {
+    syncSamplePickerLabel(sln.name);
+    resetEmptyEditorCanvas();
+  }
   solutionExplorer?.render();
 }
 
@@ -2595,13 +2852,66 @@ function loadPreset(key: PresetKey): void {
     shader_webgpu_ui_pipeline_studio: 'mod_shader_webgpu_ui_pipeline_studio',
     shader_compute_physics_lab: 'mod_shader_compute_physics_lab'
   };
+  const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
+  if (presetSel) presetSel.value = key;
+  state.presetKey = key;
+  syncSamplePickerLabel();
+
+  if (state.solutionClosed) {
+    const preset = clonePreset(key);
+    const slnName = sanitizeIdent(preset.title || preset.label, 'SampleWorkspace');
+    const sln = createBlankSolution(slnName, `Sample workspace for ${preset.label}`);
+    const projId = uid('proj');
+    sln.projects.push({
+      id: projId,
+      name: `${slnName}App`,
+      namespace: slnName,
+      description: `Loaded sample: ${preset.label}`,
+      color: '#3b82f6',
+      references: [],
+      folders: ['Samples'],
+      modules: []
+    });
+    const mod = createModuleFromGraph(sln, projId, slnName, 'screen', 'Samples', preset);
+    sln.activeModuleId = mod?.id ?? '';
+    sln.entryModuleId = mod?.id ?? '';
+    loadSolution(sln);
+    state.presetKey = key;
+    syncSamplePickerLabel();
+    return;
+  }
+
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {
     openModuleTab(existing.module.id);
+    state.presetKey = key;
+    syncSamplePickerLabel();
     return;
   }
   const preset = clonePreset(key);
-  state.presetKey = key;
+  if (state.openTabs.length === 0) {
+    const firstProj = state.solution.projects[0];
+    if (firstProj) {
+      const mod = createModuleFromGraph(
+        state.solution,
+        firstProj.id,
+        sanitizeIdent(preset.title || key, 'SampleView'),
+        'screen',
+        'Samples',
+        preset
+      );
+      if (mod) {
+        openModuleTab(mod.id);
+        state.presetKey = key;
+        syncSamplePickerLabel();
+        return;
+      }
+    } else {
+      state.solutionClosed = true;
+      loadPreset(key);
+      return;
+    }
+  }
   loadSpecGraph(preset, true);
 }
 
@@ -2687,13 +2997,15 @@ function bootstrap(): void {
     refreshAll({ rebuildPreview: false, skipInspector: true });
   });
 
-  // Preset selector
+  // Preset selector (synced hidden <select> + visual searchable Sample Picker button)
   const presetSelect = getRequiredEl<HTMLSelectElement>('presetSelect');
   presetSelect.addEventListener('change', () => {
     const key = presetSelect.value as PresetKey;
     loadPreset(key);
     showToast(`Opened module: ${PRESETS[key].title}`);
   });
+  document.getElementById('samplePickerBtn')?.addEventListener('click', () => openSampleSelector());
+  document.getElementById('closeAllTabsBtn')?.addEventListener('click', () => closeAllTabs());
 
   // Templates, Search, Workflow Tab, Center Split, Maximize & Light/Dark Theme Toggle
   getRequiredEl('templatesBtn').addEventListener('click', () => templatesDialog.open());
@@ -3117,10 +3429,30 @@ function bootstrap(): void {
     showToast(`Applied ${state.layoutMode} auto-layout${state.autoSizeOnLayout ? ' + auto-size' : ''}`);
   });
 
-  // Solution Hub, File Save / Open, Local Folder Open & Lakefile Export
+  // Solution Hub, Blank Solution, Sample Browser, Close All Docs, Close Solution, File Save / Open
   document.getElementById('newSolutionMenuBtn')?.addEventListener('click', () => {
     closeMenus();
     openSolutionHubDialog(state, callbacks, 'create');
+  });
+
+  document.getElementById('newBlankSolutionMenuBtn')?.addEventListener('click', () => {
+    closeMenus();
+    createBlankSolutionNow();
+  });
+
+  document.getElementById('browseSamplesMenuBtn')?.addEventListener('click', () => {
+    closeMenus();
+    openSampleSelector();
+  });
+
+  document.getElementById('closeAllDocsMenuBtn')?.addEventListener('click', () => {
+    closeMenus();
+    closeAllTabs();
+  });
+
+  document.getElementById('closeSolutionMenuBtn')?.addEventListener('click', () => {
+    closeMenus();
+    closeSolution();
   });
 
   document.getElementById('openSolutionHubMenuBtn')?.addEventListener('click', () => {

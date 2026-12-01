@@ -17,6 +17,7 @@ export interface DocumentTabsCallbacks {
   onCloseTab: (tabId: string) => void;
   onReorderTab: (fromIndex: number, toIndex: number) => void;
   onCloseOtherTabs: (keepTabId: string) => void;
+  onCloseAllTabs: () => void;
 }
 
 export class DocumentTabsController {
@@ -104,7 +105,7 @@ export class DocumentTabsController {
         return `<div class="doc-tab${isActive ? ' active' : ''}" role="tab" tabindex="${isActive ? '0' : '-1'}" aria-selected="${isActive ? 'true' : 'false'}" data-doc-tab="${escapeHtml(tab.id)}" title="${escapeHtml(tab.title)} — Drag or Alt+←/→ to reorder · Wheel/Swipe to scroll · Right-click for menu">
           ${dot}<span class="doc-tab-ico">${ico}</span>
           <span class="doc-tab-title">${escapeHtml(tab.title)}</span>
-          ${tabs.length > 1 ? `<button type="button" class="doc-tab-close" data-close-tab="${escapeHtml(tab.id)}" aria-label="Close ${escapeHtml(tab.title)}" tabindex="-1">×</button>` : ''}
+          <button type="button" class="doc-tab-close" data-close-tab="${escapeHtml(tab.id)}" aria-label="Close ${escapeHtml(tab.title)}" tabindex="-1">×</button>
         </div>`;
       })
       .join('');
@@ -140,7 +141,7 @@ export class DocumentTabsController {
         this.callbacks.onSwitchTab(tabId);
       });
       el.addEventListener('auxclick', (e) => {
-        if (e.button === 1 && this.callbacks.getTabs().length > 1) {
+        if (e.button === 1) {
           e.preventDefault();
           this.callbacks.onCloseTab(tabId);
         }
@@ -426,12 +427,23 @@ export class DocumentTabsController {
           </div>`;
         })
         .join('')}
+      ${
+        tabs.length > 0
+          ? `<div class="dock-ctx-sep"></div>
+             <button type="button" class="dock-ctx-item" role="menuitem" data-doc-ov-close-all="1">× Close All Open Documents (${tabs.length})</button>`
+          : ''
+      }
     `;
     this.menuEl.hidden = false;
     const rect = anchorBtn.getBoundingClientRect();
     const left = Math.max(8, Math.min(window.innerWidth - 236, rect.right - 228));
     this.menuEl.style.left = `${Math.round(left)}px`;
     this.menuEl.style.top = `${Math.round(rect.bottom + 4)}px`;
+
+    this.menuEl.querySelector<HTMLButtonElement>('[data-doc-ov-close-all]')?.addEventListener('click', () => {
+      this.menuEl.hidden = true;
+      this.callbacks.onCloseAllTabs();
+    });
 
     this.menuEl.querySelectorAll<HTMLButtonElement>('[data-doc-pick]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -483,8 +495,12 @@ export class DocumentTabsController {
         <div class="dock-ctx-sep"></div>
         <button type="button" class="dock-ctx-item" data-doc-ctx="close">× Close Tab</button>
         <button type="button" class="dock-ctx-item" data-doc-ctx="close-others">Close Other Tabs</button>
+        <button type="button" class="dock-ctx-item" data-doc-ctx="close-all">× Close All Open Documents</button>
       `
-          : `<div class="dock-ctx-head" style="text-transform:none;font-weight:500;">Single open document</div>`
+          : `
+        <button type="button" class="dock-ctx-item" data-doc-ctx="close">× Close Tab</button>
+        <button type="button" class="dock-ctx-item" data-doc-ctx="close-all">× Close All Open Documents</button>
+      `
       }
     `;
     this.menuEl.hidden = false;
@@ -502,6 +518,7 @@ export class DocumentTabsController {
         else if (act === 'last') this.performReorder(idx, lastIdx, tabId, false);
         else if (act === 'close') this.callbacks.onCloseTab(tabId);
         else if (act === 'close-others') this.callbacks.onCloseOtherTabs(tabId);
+        else if (act === 'close-all') this.callbacks.onCloseAllTabs();
       });
     });
   }
