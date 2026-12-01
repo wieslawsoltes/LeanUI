@@ -1,6 +1,7 @@
 {
   "name": "@leanui/codegen-ferroui",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "FerroUI (Rust ferroui-view) declarative rsx! & fluent builder component and Cargo project (.zip) code generator for LeanUI",
   "main": "./dist/index.js",

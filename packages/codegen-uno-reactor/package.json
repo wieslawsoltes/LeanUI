@@ -1,6 +1,7 @@
 {
   "name": "@leanui/codegen-uno-reactor",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "Uno Platform 7.0 (Microsoft.UI.Reactor) C# component and full .NET 10 project (.zip) code generator for LeanUI",
   "main": "./dist/index.js",

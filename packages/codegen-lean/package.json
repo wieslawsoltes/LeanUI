@@ -1,6 +1,7 @@
 {
   "name": "@leanui/codegen-lean",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "Lean 4 formal specification and multi-project Solution Lakefile code generator for LeanUI",
   "main": "./dist/index.js",

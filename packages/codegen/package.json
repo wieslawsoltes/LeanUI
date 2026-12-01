@@ -1,6 +1,7 @@
 {
   "name": "@leanui/codegen",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "Umbrella facade and default CodegenRegistry aggregating @leanui/codegen-common and all modular target codegen packages",
   "main": "./dist/index.js",

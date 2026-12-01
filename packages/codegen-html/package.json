@@ -1,6 +1,7 @@
 {
   "name": "@leanui/codegen-html",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "Standalone HTML5 and connected multi-screen Prototype HTML code generator for LeanUI",
   "main": "./dist/index.js",

@@ -1,6 +1,7 @@
 {
   "name": "@leanui/codegen-react",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "React + TypeScript TSX component and full runnable Vite project (.zip) code generator for LeanUI",
   "main": "./dist/index.js",

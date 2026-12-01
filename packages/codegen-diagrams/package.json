@@ -1,6 +1,7 @@
 {
   "name": "@leanui/codegen-diagrams",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "SVG visual diagram exporter, Studio annotated snapshot renderer, and trace regression test generator for LeanUI",
   "main": "./dist/index.js",

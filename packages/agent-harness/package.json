@@ -1,6 +1,7 @@
 {
   "name": "@leanui/agent-harness",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "State-of-the-art Agentic Coding Harness & Agent Client Protocol (ACP v1) Server/Client for LeanUI — Gemini, Codex/OpenAI, Claude (API Key & Subscription CLIs) + Local/Remote ACP",
   "main": "./dist/index.js",

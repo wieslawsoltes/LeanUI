@@ -1,6 +1,7 @@
 {
   "name": "@leanui/mcp-server",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "Model Context Protocol (MCP) server for LeanUI — stdio & Streamable HTTP tools, resources, prompts & real Lean 4 formal verification",
   "main": "./dist/index.js",
