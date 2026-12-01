@@ -24,7 +24,9 @@ import {
   type SpecGraph
 } from '@leanui/core';
 import { syncActiveModuleToSolution, syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
+import { showStudioContextMenu, type StudioContextMenuEntry } from './context-menu.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
+import { openKeyboardShortcutsModal } from './keybindings.js';
 import { connectAndWriteLocalFolder, getConnectedFolderName } from './folder-sync.js';
 import {
   MODULE_KIND_META,
@@ -80,30 +82,20 @@ export class SolutionExplorerController {
   private showTreeContextMenu(
     x: number,
     y: number,
-    items: Array<{ label: string; danger?: boolean; sep?: boolean; onClick?: () => void }>
+    items: Array<{ label?: string; danger?: boolean; sep?: boolean; shortcut?: string; onClick?: () => void }>
   ): void {
-    const menu = this.getOrCreateTreeMenu();
-    menu.innerHTML = items
-      .map((item, idx) =>
-        item.sep
-          ? `<div class="ctx-sep"></div>`
-          : `<button type="button" class="ctx-item${item.danger ? ' danger' : ''}" data-tctx="${idx}">${escapeHtml(item.label)}</button>`
-      )
-      .join('');
-    menu.hidden = false;
-    const mw = 210;
-    const mh = Math.min(340, items.length * 30 + 16);
-    menu.style.left = `${Math.max(6, Math.min(window.innerWidth - mw - 6, x))}px`;
-    menu.style.top = `${Math.max(6, Math.min(window.innerHeight - mh - 6, y))}px`;
-
-    menu.querySelectorAll<HTMLButtonElement>('[data-tctx]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        menu.hidden = true;
-        const idx = Number(btn.dataset.tctx);
-        items[idx]?.onClick?.();
-      });
-    });
+    const entries: StudioContextMenuEntry[] = items.map((item, idx) =>
+      item.sep
+        ? { kind: 'separator' }
+        : {
+            id: `exp_ctx_${idx}`,
+            label: item.label || '',
+            shortcut: item.shortcut,
+            tone: item.danger ? 'danger' : 'default',
+            onSelect: () => item.onClick?.()
+          }
+    );
+    showStudioContextMenu(x, y, entries, { scope: 'solution-explorer' });
   }
 
   private expandPath(projectId: string, folderPath?: string): void {
@@ -123,6 +115,42 @@ export class SolutionExplorerController {
 
     this.scrollEl.addEventListener('scroll', () => {
       this.renderVisibleSlice();
+    });
+
+    // Empty Solution Explorer area context menu + Keyboard navigation (ArrowUp/Down, Enter, F2, Delete)
+    this.scrollEl.tabIndex = 0;
+    this.scrollEl.addEventListener('contextmenu', (e) => {
+      if ((e.target as HTMLElement).closest('.tree-row')) return;
+      e.preventDefault();
+      this.showTreeContextMenu(e.clientX, e.clientY, [
+        { label: '+ Add New Project…', onClick: () => openNewProjectDialog(this.state, this.callbacks) },
+        { label: '+ Add New Item / Module…', onClick: () => openNewItemDialog(this.state, this.callbacks) },
+        { sep: true },
+        { label: '✓ Verify Entire Solution', onClick: () => this.callbacks.verifyEntireSolution() },
+        { label: '× Close All Open Documents', onClick: () => document.getElementById('closeAllDocsMenuBtn')?.click() },
+        { sep: true },
+        { label: '⌨ Keyboard Shortcuts & Help', shortcut: '?', onClick: () => openKeyboardShortcutsModal('explorer') }
+      ]);
+    });
+    this.scrollEl.addEventListener('keydown', (e) => {
+      if (e.key === 'F2' && this.state.activeModuleId) {
+        e.preventDefault();
+        this.promptRenameModule(this.state.activeModuleId);
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && this.state.activeModuleId) {
+        e.preventDefault();
+        this.confirmDeleteModule(this.state.activeModuleId);
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const modRows = this.rows.filter((r) => r.rowType === 'module' && r.moduleId);
+        if (modRows.length === 0) return;
+        e.preventDefault();
+        const curIdx = modRows.findIndex((r) => r.moduleId === this.state.activeModuleId);
+        const nextIdx =
+          e.key === 'ArrowDown'
+            ? (curIdx + 1 + modRows.length) % modRows.length
+            : (curIdx - 1 + modRows.length) % modRows.length;
+        const nextMod = modRows[nextIdx]?.moduleId;
+        if (nextMod) this.callbacks.openModuleTab(nextMod);
+      }
     });
 
     const searchInput = getRequiredEl<HTMLInputElement>('explorerSearchInput');

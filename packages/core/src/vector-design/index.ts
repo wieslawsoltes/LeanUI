@@ -4351,3 +4351,376 @@ export function computeSmartResize(
     panelGuides
   };
 }
+
+/* =========================================================================
+ * 10. DESIGNER EDITING COMMANDS (DELETE, REORDER, WRAP/UNWRAP, AUTO-LAYOUT)
+ * ========================================================================= */
+
+/**
+ * Deletes one or more nodes from the SpecGraph in-place (preserving shared array references
+ * like StudioState.nodes / StudioState.edges).
+ * - Default (`cascadeChildren: false`): promotes children of any deleted container to its parent or root.
+ * - Cascade (`cascadeChildren: true`): recursively deletes nested children along with containers.
+ */
+export function deleteDesignNodes(
+  graph: SpecGraph,
+  nodeIds: Iterable<string>,
+  opts: { cascadeChildren?: boolean } = {}
+): { deletedIds: string[]; promotedChildIds: string[]; summary: string } {
+  const scene = projectGraphToDesignScene(graph);
+  const toDelete = new Set<string>();
+  for (const id of nodeIds) {
+    if (graph.nodes.some((n) => n.id === id)) toDelete.add(id);
+  }
+  if (toDelete.size === 0) {
+    return { deletedIds: [], promotedChildIds: [], summary: 'Nothing selected to delete' };
+  }
+
+  if (opts.cascadeChildren) {
+    const collect = (layer: DesignSceneLayer) => {
+      toDelete.add(layer.sourceNodeId);
+      for (const ch of layer.children) collect(ch);
+    };
+    for (const id of [...toDelete]) {
+      const l = scene.flatLayers.find((x) => x.sourceNodeId === id);
+      if (l) collect(l);
+    }
+  }
+
+  const promotedChildIds: string[] = [];
+  const pageNode = graph.nodes.find((n) => n.kind === 'design_page' && !toDelete.has(n.id)) || null;
+
+  // Promote direct surviving children of deleted containers so they are not orphaned
+  if (!opts.cascadeChildren) {
+    for (const id of toDelete) {
+      const layer = scene.flatLayers.find((l) => l.sourceNodeId === id);
+      if (!layer || layer.children.length === 0) continue;
+      // Walk up ancestors until we find a non-deleted parent container
+      let ancId: string | null = layer.parentId;
+      while (ancId && toDelete.has(ancId)) {
+        const ancLayer = scene.flatLayers.find((l) => l.id === ancId);
+        ancId = ancLayer?.parentId ?? null;
+      }
+      const ancNode = ancId ? graph.nodes.find((n) => n.id === ancId) || null : null;
+      for (const ch of layer.children) {
+        if (toDelete.has(ch.sourceNodeId)) continue;
+        const chNode = graph.nodes.find((n) => n.id === ch.sourceNodeId);
+        if (!chNode) continue;
+        promotedChildIds.push(chNode.id);
+        const isNative = DESIGN_LAYER_KIND_SET.has(chNode.kind);
+        if (ancNode) {
+          if (isNative && (ancNode.kind === 'design_frame' || ancNode.kind === 'design_component')) {
+            graph.edges.push({ id: uid('de'), fromNode: chNode.id, fromPort: 'layer', toNode: ancNode.id, toPort: 'children' });
+          } else if (!isNative && DESIGN_UI_CONTAINER_KINDS.has(ancNode.kind)) {
+            graph.edges.push({ id: uid('de'), fromNode: ancNode.id, fromPort: 'children', toNode: chNode.id, toPort: 'parent' });
+          } else if (isNative && pageNode) {
+            graph.edges.push({ id: uid('de'), fromNode: chNode.id, fromPort: 'layer', toNode: pageNode.id, toPort: 'layers' });
+          }
+        } else {
+          // Preserve absolute position when promoted to root canvas
+          applyDesignLayerPatch(graph, chNode.id, { designX: Math.round(ch.absX), designY: Math.round(ch.absY) });
+          if (isNative && pageNode) {
+            graph.edges.push({ id: uid('de'), fromNode: chNode.id, fromPort: 'layer', toNode: pageNode.id, toPort: 'layers' });
+          }
+        }
+      }
+    }
+  }
+
+  // Remove edges connected to any deleted node IN-PLACE
+  for (let i = graph.edges.length - 1; i >= 0; i--) {
+    const e = graph.edges[i];
+    if (toDelete.has(e.fromNode) || toDelete.has(e.toNode)) {
+      graph.edges.splice(i, 1);
+    }
+  }
+
+  // Remove deleted nodes IN-PLACE
+  const deletedNames: string[] = [];
+  for (let i = graph.nodes.length - 1; i >= 0; i--) {
+    if (toDelete.has(graph.nodes[i].id)) {
+      deletedNames.push(graph.nodes[i].name);
+      graph.nodes.splice(i, 1);
+    }
+  }
+
+  const deletedIds = [...toDelete];
+  const summary =
+    deletedIds.length === 1
+      ? `Deleted "${deletedNames[0]}"`
+      : `Deleted ${deletedIds.length} layers${opts.cascadeChildren ? ' (cascade)' : ''}`;
+  return { deletedIds, promotedChildIds, summary };
+}
+
+/**
+ * Reorders a layer within its parent container (or among root layers) in-place.
+ * - `'up'` / `'front'` move earlier in flow/layer order (toward index 0)
+ * - `'down'` / `'back'` move later in flow/layer order (toward end)
+ */
+export function reorderDesignLayerStep(
+  graph: SpecGraph,
+  nodeId: string,
+  direction: 'up' | 'down' | 'front' | 'back'
+): { ok: boolean; changed: boolean; summary: string } {
+  const scene = projectGraphToDesignScene(graph);
+  const layer = scene.flatLayers.find((l) => l.sourceNodeId === nodeId);
+  if (!layer) return { ok: false, changed: false, summary: 'Layer not found' };
+
+  const parent = layer.parentId ? scene.flatLayers.find((l) => l.id === layer.parentId) || null : null;
+  const siblings = parent ? parent.children : scene.rootLayers;
+  const idx = siblings.findIndex((s) => s.sourceNodeId === nodeId);
+  if (idx < 0 || siblings.length <= 1) {
+    return { ok: true, changed: false, summary: 'Layer is already only sibling' };
+  }
+
+  const targetIdx =
+    direction === 'front'
+      ? 0
+      : direction === 'back'
+        ? siblings.length - 1
+        : direction === 'up'
+          ? Math.max(0, idx - 1)
+          : Math.min(siblings.length - 1, idx + 1);
+
+  if (targetIdx === idx) {
+    return { ok: true, changed: false, summary: 'Layer already at boundary' };
+  }
+
+  if (parent) {
+    const plan: DesignDropSlotPlan = {
+      targetContainerId: parent.sourceNodeId,
+      targetContainerName: parent.name,
+      targetContainerKind: parent.sourceNodeKind,
+      targetLayoutMode: parent.layoutMode,
+      panelSubtype: classifyPanelSubtype(parent),
+      insertIndex: targetIdx,
+      slotLabel: `Slot #${targetIdx + 1} in "${parent.name}"`,
+      panelGuides: [],
+      controlGuides: [],
+      snappedX: layer.x,
+      snappedY: layer.y
+    };
+    const res = reparentOrReorderDesignLayer(graph, nodeId, plan);
+    return { ok: res.ok, changed: res.changed, summary: `Reordered "${layer.name}" → Slot #${targetIdx + 1}` };
+  }
+
+  // Root layer reorder: move node in graph.nodes AND its page containment edge in graph.edges
+  const nIdx = graph.nodes.findIndex((n) => n.id === nodeId);
+  const targetSiblingId = siblings[targetIdx].sourceNodeId;
+  const tNodeIdx = graph.nodes.findIndex((n) => n.id === targetSiblingId);
+  if (nIdx >= 0 && tNodeIdx >= 0) {
+    const [moved] = graph.nodes.splice(nIdx, 1);
+    graph.nodes.splice(tNodeIdx, 0, moved);
+  }
+  const pageNode = graph.nodes.find((n) => n.kind === 'design_page');
+  if (pageNode) {
+    const eIdx = graph.edges.findIndex((e) => e.fromNode === nodeId && e.toNode === pageNode.id && e.toPort === 'layers');
+    if (eIdx >= 0) {
+      const [movedEdge] = graph.edges.splice(eIdx, 1);
+      insertContainmentEdgeAtIndex(graph, movedEdge, pageNode.id, 'child_to_parent', targetIdx);
+    }
+  }
+  return { ok: true, changed: true, summary: `Reordered "${layer.name}" → #${targetIdx + 1}` };
+}
+
+/**
+ * Wraps one or more selected design/UI layers inside a new Auto-Layout container (`design_frame` or `container`),
+ * preserving parent containment and child order cleanly in-place!
+ */
+export function wrapDesignNodesInFrame(
+  graph: SpecGraph,
+  nodeIds: Iterable<string>,
+  layoutMode: DesignLayoutMode = 'VERTICAL'
+): { ok: boolean; wrapperNode?: GraphNode; summary: string } {
+  const scene = projectGraphToDesignScene(graph);
+  const selectedLayers = [...nodeIds]
+    .map((id) => scene.flatLayers.find((l) => l.sourceNodeId === id))
+    .filter((l): l is DesignSceneLayer => Boolean(l));
+
+  if (selectedLayers.length === 0) {
+    return { ok: false, summary: 'Select at least one layer to wrap' };
+  }
+
+  const allStandardUi = selectedLayers.every((l) => !DESIGN_LAYER_KIND_SET.has(l.sourceNodeKind));
+  const sharedParentId = selectedLayers.every((l) => l.parentId === selectedLayers[0].parentId)
+    ? selectedLayers[0].parentId
+    : null;
+  const parentLayer = sharedParentId ? scene.flatLayers.find((l) => l.id === sharedParentId) || null : null;
+  const parentNode = parentLayer ? graph.nodes.find((n) => n.id === parentLayer.sourceNodeId) || null : null;
+
+  const minX = Math.min(...selectedLayers.map((l) => l.absX));
+  const minY = Math.min(...selectedLayers.map((l) => l.absY));
+  const maxX = Math.max(...selectedLayers.map((l) => l.absX + l.width));
+  const maxY = Math.max(...selectedLayers.map((l) => l.absY + l.height));
+  const pad = 16;
+  const localX = parentLayer ? Math.max(0, Math.round(minX - parentLayer.absX)) : Math.round(minX);
+  const localY = parentLayer ? Math.max(0, Math.round(minY - parentLayer.absY)) : Math.round(minY);
+  const w = Math.max(120, Math.round(maxX - minX + pad * 2));
+  const h = Math.max(64, Math.round(maxY - minY + pad * 2));
+
+  const firstSrcNode = graph.nodes.find((n) => n.id === selectedLayers[0].sourceNodeId);
+  const gx = firstSrcNode ? Math.round(firstSrcNode.x - 160) : 160;
+  const gy = firstSrcNode ? Math.round(firstSrcNode.y) : 120;
+
+  let wrapperNode: GraphNode;
+  if (allStandardUi) {
+    const cnt = graph.nodes.filter((n) => n.kind === 'container').length + 1;
+    const cNode = createDefaultNode('container', cnt, gx, gy);
+    if (cNode.kind === 'container') {
+      cNode.name = `FrameGroup${cnt}`;
+      cNode.layout = layoutMode === 'HORIZONTAL' ? 'row' : 'col';
+      cNode.styleVariant = 'card';
+    }
+    cNode.designMeta = {
+      x: localX,
+      y: localY,
+      width: w,
+      height: h,
+      layoutMode,
+      itemSpacing: 12,
+      paddingTop: pad,
+      paddingRight: pad,
+      paddingBottom: pad,
+      paddingLeft: pad,
+      cornerRadius: 12
+    };
+    wrapperNode = cNode;
+  } else {
+    const cnt = graph.nodes.filter((n) => n.kind === 'design_frame').length + 1;
+    const fNode = createDefaultNode('design_frame', cnt, gx, gy) as DesignFrameNode;
+    fNode.name = `AutoFrame${cnt}`;
+    fNode.frameName = `AutoFrame ${cnt}`;
+    fNode.designX = localX;
+    fNode.designY = localY;
+    fNode.width = w;
+    fNode.height = h;
+    fNode.layoutMode = layoutMode;
+    fNode.itemSpacing = 12;
+    fNode.paddingTop = pad;
+    fNode.paddingRight = pad;
+    fNode.paddingBottom = pad;
+    fNode.paddingLeft = pad;
+    fNode.cornerRadius = 12;
+    wrapperNode = fNode;
+  }
+
+  graph.nodes.push(wrapperNode);
+
+  // Determine slot index in shared parent before moving children
+  let parentSlot = 0;
+  if (parentLayer) {
+    const firstIdx = parentLayer.children.findIndex((c) => selectedLayers.some((s) => s.sourceNodeId === c.sourceNodeId));
+    parentSlot = Math.max(0, firstIdx);
+  }
+
+  // Wire wrapper into shared parent (or design_page)
+  const pageNode = graph.nodes.find((n) => n.kind === 'design_page');
+  if (parentNode) {
+    if (allStandardUi && DESIGN_UI_CONTAINER_KINDS.has(parentNode.kind)) {
+      insertContainmentEdgeAtIndex(
+        graph,
+        { id: uid('de'), fromNode: parentNode.id, fromPort: 'children', toNode: wrapperNode.id, toPort: 'parent' },
+        parentNode.id,
+        'parent_to_child',
+        parentSlot
+      );
+    } else if (!allStandardUi && (parentNode.kind === 'design_frame' || parentNode.kind === 'design_component')) {
+      insertContainmentEdgeAtIndex(
+        graph,
+        { id: uid('de'), fromNode: wrapperNode.id, fromPort: 'layer', toNode: parentNode.id, toPort: 'children' },
+        parentNode.id,
+        'child_to_parent',
+        parentSlot
+      );
+    } else if (!allStandardUi && pageNode) {
+      graph.edges.push({ id: uid('de'), fromNode: wrapperNode.id, fromPort: 'layer', toNode: pageNode.id, toPort: 'layers' });
+    }
+  } else if (!allStandardUi && pageNode) {
+    graph.edges.push({ id: uid('de'), fromNode: wrapperNode.id, fromPort: 'layer', toNode: pageNode.id, toPort: 'layers' });
+  }
+
+  // Reparent each selected layer inside the new wrapper in exact order
+  selectedLayers.forEach((sl, idx) => {
+    reparentOrReorderDesignLayer(graph, sl.sourceNodeId, {
+      targetContainerId: wrapperNode.id,
+      targetContainerName: wrapperNode.name,
+      targetContainerKind: wrapperNode.kind,
+      targetLayoutMode: layoutMode,
+      panelSubtype: layoutMode === 'HORIZONTAL' ? 'autolayout_row' : layoutMode === 'VERTICAL' ? 'autolayout_col' : 'absolute_canvas',
+      insertIndex: idx,
+      slotLabel: `Slot #${idx + 1}`,
+      panelGuides: [],
+      controlGuides: [],
+      snappedX: Math.max(0, Math.round(sl.absX - minX + pad)),
+      snappedY: Math.max(0, Math.round(sl.absY - minY + pad))
+    });
+  });
+
+  return {
+    ok: true,
+    wrapperNode,
+    summary: `Wrapped ${selectedLayers.length} layer${selectedLayers.length === 1 ? '' : 's'} in "${wrapperNode.name}" (${layoutMode})`
+  };
+}
+
+/**
+ * Unwraps a container layer (`design_frame`, `container`, `card`), promoting all its direct children
+ * to its parent container (or root canvas) and deleting the wrapper in-place.
+ */
+export function unwrapDesignContainer(
+  graph: SpecGraph,
+  containerNodeId: string
+): { ok: boolean; promotedIds: string[]; summary: string } {
+  const scene = projectGraphToDesignScene(graph);
+  const layer = scene.flatLayers.find((l) => l.sourceNodeId === containerNodeId);
+  if (!layer || !isDesignLayerContainer(layer)) {
+    return { ok: false, promotedIds: [], summary: 'Selected layer is not a container' };
+  }
+  const res = deleteDesignNodes(graph, [containerNodeId], { cascadeChildren: false });
+  return {
+    ok: true,
+    promotedIds: res.promotedChildIds,
+    summary: `Unwrapped "${layer.name}" (${res.promotedChildIds.length} child${res.promotedChildIds.length === 1 ? '' : 'ren'} promoted)`
+  };
+}
+
+/**
+ * Cycles Auto-Layout mode (`NONE → VERTICAL → HORIZONTAL → NONE`) on a container layer.
+ */
+export function cycleDesignAutoLayout(
+  graph: SpecGraph,
+  nodeId: string
+): { ok: boolean; nextMode: DesignLayoutMode; summary: string } {
+  const node = graph.nodes.find((n) => n.id === nodeId);
+  if (!node) return { ok: false, nextMode: 'NONE', summary: 'Node not found' };
+  const scene = projectGraphToDesignScene(graph);
+  const layer = scene.flatLayers.find((l) => l.sourceNodeId === nodeId);
+  const cur: DesignLayoutMode = layer?.layoutMode ?? 'NONE';
+  const nextMode: DesignLayoutMode = cur === 'NONE' ? 'VERTICAL' : cur === 'VERTICAL' ? 'HORIZONTAL' : 'NONE';
+  applyDesignLayerPatch(graph, nodeId, { layoutMode: nextMode });
+  if (node.kind === 'container') {
+    node.layout = nextMode === 'HORIZONTAL' ? 'row' : 'col';
+  }
+  return { ok: true, nextMode, summary: `"${node.name}" layout → ${nextMode}` };
+}
+
+/**
+ * Resets visual overrides (`designMeta` on UI nodes, or opacity/radius on native design nodes).
+ */
+export function resetDesignLayerOverrides(
+  graph: SpecGraph,
+  nodeId: string
+): { ok: boolean; summary: string } {
+  const node = graph.nodes.find((n) => n.id === nodeId);
+  if (!node) return { ok: false, summary: 'Node not found' };
+  if ('designMeta' in node && node.designMeta) {
+    delete node.designMeta;
+    return { ok: true, summary: `Reset visual overrides on "${node.name}"` };
+  }
+  if (node.kind === 'design_frame' || node.kind === 'design_vector_atom') {
+    node.opacity = 1;
+    node.cornerRadius = node.kind === 'design_frame' ? 12 : 8;
+    return { ok: true, summary: `Reset appearance defaults on "${node.name}"` };
+  }
+  return { ok: true, summary: `No custom overrides on "${node.name}"` };
+}

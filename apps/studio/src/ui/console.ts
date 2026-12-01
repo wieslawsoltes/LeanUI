@@ -1,6 +1,8 @@
 import { escapeHtml } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
-import { getRequiredEl } from './dom.js';
+import { showStudioContextMenu, type StudioContextMenuEntry } from './context-menu.js';
+import { getRequiredEl, showToast } from './dom.js';
+import { openKeyboardShortcutsModal } from './keybindings.js';
 
 export function renderVerificationUI(state: StudioState, callbacks: StudioCallbacks): void {
   const staticErrors = state.diagnostics.filter((d) => d.severity === 'error');
@@ -162,5 +164,118 @@ export function renderVerificationUI(state: StudioState, callbacks: StudioCallba
         callbacks.selectNode(d.nodeId);
       }
     });
+    row.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const d = state.diagnostics[Number(row.dataset.diagIdx)];
+      if (!d) return;
+      const entries: StudioContextMenuEntry[] = [
+        { kind: 'heading', label: `Diagnostic [${d.code}]` }
+      ];
+      if (d.nodeId) {
+        const nid = d.nodeId;
+        entries.push(
+          {
+            id: 'diag_jump_graph',
+            icon: '◆',
+            label: 'Focus Node in Graph',
+            tone: 'accent',
+            onSelect: () => {
+              callbacks.setCenterStageMode('graph');
+              callbacks.focusNodeEverywhere(nid, { pan: true, focusInspector: true });
+            }
+          },
+          {
+            id: 'diag_jump_design',
+            icon: '🎨',
+            label: 'Open Node in Design Mode',
+            onSelect: () => {
+              callbacks.selectNode(nid);
+              callbacks.setCenterStageMode('design');
+            }
+          }
+        );
+      }
+      entries.push(
+        {
+          id: 'diag_copy',
+          icon: '📋',
+          label: 'Copy Diagnostic Message',
+          onSelect: () => {
+            void navigator.clipboard?.writeText(`[${d.code}] ${d.message}`);
+            showToast('Copied diagnostic message');
+          }
+        },
+        { kind: 'separator' },
+        {
+          id: 'diag_verify_sln',
+          icon: '✓',
+          label: 'Verify Entire Solution',
+          onSelect: () => callbacks.verifyEntireSolution()
+        },
+        {
+          id: 'diag_prove',
+          icon: 'λ',
+          label: 'Run Real Lean 4 Prove',
+          shortcut: '⌘⇧L',
+          onSelect: () => document.getElementById('proveLeanBtn')?.click()
+        },
+        {
+          id: 'diag_help',
+          icon: '⌨',
+          label: 'Keyboard Shortcuts & Help',
+          shortcut: '?',
+          onSelect: () => openKeyboardShortcutsModal()
+        }
+      );
+      showStudioContextMenu(e.clientX, e.clientY, entries, { scope: 'console-diagnostic' });
+    });
   });
+
+  if (!body.dataset.ctxBound) {
+    body.dataset.ctxBound = '1';
+    body.addEventListener('contextmenu', (e) => {
+      if ((e.target as HTMLElement).closest('.diag-row[data-diag-idx]')) return;
+      e.preventDefault();
+      showStudioContextMenu(
+        e.clientX,
+        e.clientY,
+        [
+          { kind: 'heading', label: 'Verification Console' },
+          {
+            id: 'cons_prove',
+            icon: 'λ',
+            label: 'Run Real Lean 4 Verification',
+            shortcut: '⌘⇧L',
+            tone: 'accent',
+            onSelect: () => document.getElementById('proveLeanBtn')?.click()
+          },
+          {
+            id: 'cons_verify_sln',
+            icon: '✓',
+            label: 'Verify Entire Solution',
+            onSelect: () => callbacks.verifyEntireSolution()
+          },
+          {
+            id: 'cons_copy_all',
+            icon: '📋',
+            label: 'Copy All Console Output',
+            onSelect: () => {
+              void navigator.clipboard?.writeText(body.innerText || '');
+              showToast('Copied console diagnostics');
+            }
+          },
+          { kind: 'separator' },
+          {
+            id: 'cons_help',
+            icon: '⌨',
+            label: 'Keyboard Shortcuts & Help',
+            shortcut: '?',
+            onSelect: () => openKeyboardShortcutsModal()
+          }
+        ],
+        { scope: 'console' }
+      );
+    });
+  }
 }

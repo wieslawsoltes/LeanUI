@@ -39,6 +39,7 @@ import {
   cloneGraph,
   cloneComplexBlockOnTheFly,
   clonePreset,
+  classifyNodeForDesignCanvas,
   controlTemplateToSpecGraph,
   copySelection as copySelectionOp,
   createBlankSolution,
@@ -207,7 +208,9 @@ import {
 import { LogicEditorController } from './ui/logic-editor.js';
 import { initMcpPanel } from './ui/mcp-panel.js';
 import { renderAppFlowStage } from './ui/app-flow-stage.js';
-import { renderDesignCanvasStage } from './ui/design-canvas-stage.js';
+import { dropPaletteNodeOntoDesignStage, renderDesignCanvasStage, type DesignStageCallbacks } from './ui/design-canvas-stage.js';
+import { isStudioContextMenuOpen, showStudioContextMenu, type StudioContextMenuEntry } from './ui/context-menu.js';
+import { initKeyboardShortcutsHelp, openKeyboardShortcutsModal } from './ui/keybindings.js';
 import { renderExplodeStage, setExplodeScope } from './ui/explode-stage.js';
 import { renderMultiViewStage } from './ui/multi-view-stage.js';
 import { measureAllLiveContentHints } from './ui/node-resizer.js';
@@ -238,6 +241,25 @@ let logicEditor: LogicEditorController;
 let dockManager: DockManager;
 let solutionExplorer: SolutionExplorerController;
 let docTabsController: DocumentTabsController | null = null;
+type StudioInteractionZone = 'graph' | 'design' | 'preview' | 'explorer' | 'palette' | 'timeline' | 'console' | 'other';
+let lastInteractionZone: StudioInteractionZone = 'graph';
+
+function getDesignStageCallbacks(): DesignStageCallbacks {
+  return {
+    refreshAll,
+    setStageMode: (m) => setCenterStageMode(m),
+    openSubProgram: (id) => enterSubProgram(id),
+    showToast,
+    copySelection,
+    cutSelection,
+    pasteClipboard,
+    duplicateSelection,
+    focusInspector: () => dockManager?.focusPanel('inspector'),
+    isDesignInteractionFocused: () =>
+      state.centerStageMode === 'design' ||
+      (state.centerStageMode === 'design_split' && lastInteractionZone !== 'graph')
+  };
+}
 
 const callbacks: StudioCallbacks = {
   refreshAll,
@@ -314,12 +336,7 @@ const callbacks: StudioCallbacks = {
     if (state.centerStageMode === 'explode') renderExplodeStage(state, callbacks);
     else if (state.centerStageMode === 'orbit3d') renderOrbit3dStage(state, callbacks);
     else if (state.centerStageMode === 'design' || state.centerStageMode === 'design_split') {
-      renderDesignCanvasStage(state, {
-        refreshAll,
-        setStageMode: (m) => setCenterStageMode(m),
-        openSubProgram: (id) => enterSubProgram(id),
-        showToast
-      });
+      renderDesignCanvasStage(state, getDesignStageCallbacks());
     }
   }
 };
@@ -674,12 +691,7 @@ function renderDocumentTabs(): void {
   }
 
   if (mode === 'design' || isDesignSplit) {
-    renderDesignCanvasStage(state, {
-      refreshAll,
-      setStageMode: (m) => setCenterStageMode(m),
-      openSubProgram: (id) => enterSubProgram(id),
-      showToast
-    });
+    renderDesignCanvasStage(state, getDesignStageCallbacks());
     if (isDesignSplit) {
       requestAnimationFrame(() => callbacks.renderEdges());
     }
@@ -2749,6 +2761,13 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
     items.push(`<button type="button" class="ctx-item accent" data-ctx="openref">↗ Open '${escapeHtml(targetNode.targetModuleName)}'</button>`);
   }
   if (hasSel) {
+    if (targetNode && state.selectedNodeIds.size === 1) {
+      items.push(`<button type="button" class="ctx-item" data-ctx="rename">✎ Rename Node <span class="ctx-kbd">F2</span></button>`);
+      if (isNodeKindValidForDesignCanvas(targetNode.kind, isInControlTemplateScope(state))) {
+        items.push(`<button type="button" class="ctx-item accent" data-ctx="openDesign">🎨 Edit in Vector Design Mode</button>`);
+      }
+      items.push(`<button type="button" class="ctx-item" data-ctx="toggleBp">${state.debug.breakpoints.has(targetNode.id) ? '● Remove Breakpoint' : '○ Toggle Breakpoint'} <span class="ctx-kbd">F9</span></button>`);
+    }
     items.push(`<button type="button" class="ctx-item" data-ctx="inspect">⚙ Inspect Properties</button>`);
     items.push(`<button type="button" class="ctx-item" data-ctx="dup">Duplicate <span class="ctx-kbd">⌘D</span></button>`);
     items.push(`<button type="button" class="ctx-item" data-ctx="copy">Copy <span class="ctx-kbd">⌘C</span></button>`);
@@ -2779,6 +2798,9 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
   items.push(`<button type="button" class="ctx-item" data-ctx="resetSizeAll">↺ Reset All Sizes (Hug)</button>`);
   items.push(`<button type="button" class="ctx-item" data-ctx="toggleAutoSizeLayout">${state.autoSizeOnLayout ? '✓' : '○'} Auto-Size on Layout</button>`);
   items.push(`<button type="button" class="ctx-item accent" data-ctx="exportDiagram">🖼 Export Diagram (SVG / PNG / PDF)…</button>`);
+  items.push(`<button type="button" class="ctx-item" data-ctx="fitView">⊞ Fit View <span class="ctx-kbd">F</span></button>`);
+  items.push(`<button type="button" class="ctx-item" data-ctx="autoLayout">⊞ Run Auto-Layout <span class="ctx-kbd">⌥L</span></button>`);
+  items.push(`<button type="button" class="ctx-item" data-ctx="shortcuts">⌨ Keyboard Shortcuts &amp; Help <span class="ctx-kbd">?</span></button>`);
   items.push(`<div class="ctx-sep"></div>`);
   items.push(`<div class="ctx-heading">Quick Add Here</div>`);
   const quickKinds: Array<[NodeKind, string]> = isInControlTemplateScope(state)
@@ -2844,6 +2866,35 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
           if (targetNode && targetNode.kind === 'module_ref' && targetNode.targetModuleId) {
             openModuleTab(targetNode.targetModuleId);
           }
+          break;
+        case 'rename':
+          if (targetNode) {
+            const next = window.prompt(`Rename "${targetNode.name}":`, targetNode.name);
+            if (next && next.trim() && next.trim() !== targetNode.name) {
+              pushHistory(state);
+              targetNode.name = next.trim();
+              refreshAll({ rebuildPreview: true });
+              showToast(`✎ Renamed to "${targetNode.name}"`);
+            }
+          }
+          break;
+        case 'openDesign':
+          if (targetNode) {
+            setSelection([targetNode.id]);
+            setCenterStageMode('design');
+          }
+          break;
+        case 'toggleBp':
+          if (targetNode) toggleBreakpoint(targetNode.id);
+          break;
+        case 'fitView':
+          fitGraphToView(state, callbacks.renderEdges, callbacks, { selectedOnly: state.selectedNodeIds.size > 0 });
+          break;
+        case 'autoLayout':
+          document.getElementById('autoLayoutBtn')?.click();
+          break;
+        case 'shortcuts':
+          openKeyboardShortcutsModal('graph');
           break;
         case 'inspect':
           dockManager.focusPanel('inspector');
@@ -3933,22 +3984,298 @@ function bootstrap(): void {
     dockManager.focusPanel('console');
   });
 
-  // Track whether the user's most recent pointer interaction was inside the Graph Canvas
-  // so pressing Backspace/Delete while interacting with Preview, Timeline, Inspector, or Sidebars
-  // NEVER accidentally deletes a selected graph node.
+  // Initialize Keyboard Shortcuts Help button & modal (? / F1)
+  initKeyboardShortcutsHelp();
+
+  // App-Wide Right-Click Context Menus: Node Palette, Live UI Preview, Code Panels & Spatial Stages
+  document.getElementById('panel-palette')?.addEventListener('contextmenu', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-add-kind]');
+    if (!btn) return;
+    e.preventDefault();
+    const kind = btn.dataset.addKind as NodeKind;
+    const label = (btn.textContent || kind).trim();
+    const cap = classifyNodeForDesignCanvas(kind, isInControlTemplateScope(state));
+    const entries: StudioContextMenuEntry[] = [
+      { kind: 'heading', label: `${label} (${kind})` },
+      {
+        id: 'pal_add_graph',
+        icon: '◆',
+        label: 'Add to Graph Canvas',
+        tone: 'accent',
+        onSelect: () => addNodeAt(kind)
+      },
+      {
+        id: 'pal_add_design',
+        icon: '🎨',
+        label: cap.valid ? 'Insert onto Design Canvas' : 'Not Valid for Design Canvas',
+        disabled: !cap.valid,
+        title: cap.reason || undefined,
+        onSelect: () => {
+          if (state.centerStageMode !== 'design' && state.centerStageMode !== 'design_split') {
+            setCenterStageMode('design');
+          }
+          const vp = document.querySelector<HTMLElement>('#designStage #vdViewport');
+          const r = vp?.getBoundingClientRect();
+          dropPaletteNodeOntoDesignStage(state, getDesignStageCallbacks(), {
+            kind,
+            clientX: r ? r.left + r.width / 2 : window.innerWidth / 2,
+            clientY: r ? r.top + r.height / 2 : window.innerHeight / 2,
+            targetLayerNodeId: null
+          });
+        }
+      },
+      { kind: 'separator' },
+      {
+        id: 'pal_copy_kind',
+        icon: '📋',
+        label: `Copy Kind ID ("${kind}")`,
+        onSelect: () => {
+          void navigator.clipboard?.writeText(kind);
+          showToast(`Copied node kind "${kind}"`);
+        }
+      },
+      {
+        id: 'pal_docs',
+        icon: '📖',
+        label: 'Open Node Catalog Docs ↗',
+        onSelect: () => window.open('./docs/02-graph-editor-and-nodes.html', '_blank', 'noopener')
+      },
+      {
+        id: 'pal_shortcuts',
+        icon: '⌨',
+        label: 'Keyboard Shortcuts & Help',
+        shortcut: '?',
+        onSelect: () => openKeyboardShortcutsModal('palette')
+      }
+    ];
+    showStudioContextMenu(e.clientX, e.clientY, entries, { scope: 'palette' });
+  });
+
+  document.getElementById('panel-preview')?.addEventListener('contextmenu', (e) => {
+    const targetEl = e.target as HTMLElement;
+    const ctrlEl = targetEl.closest<HTMLElement>('[data-preview-node-id], [data-node-id]');
+    const nodeId = ctrlEl?.dataset.previewNodeId || ctrlEl?.dataset.nodeId || null;
+    const node = nodeId ? getNodeById(state.nodes, nodeId) : null;
+    e.preventDefault();
+    const entries: StudioContextMenuEntry[] = [];
+    if (node) {
+      entries.push(
+        { kind: 'heading', label: `Preview Control: ${node.name} (${node.kind})` },
+        {
+          id: 'prev_graph',
+          icon: '◆',
+          label: 'Select & Focus in Graph',
+          tone: 'accent',
+          onSelect: () => {
+            setCenterStageMode('graph');
+            focusNodeEverywhere(node.id, { pan: true, focusInspector: true, flashPreview: true });
+          }
+        },
+        {
+          id: 'prev_design',
+          icon: '🎨',
+          label: 'Open & Select in Vector Design Mode',
+          tone: 'accent',
+          onSelect: () => {
+            setSelection([node.id]);
+            setCenterStageMode('design');
+          }
+        },
+        {
+          id: 'prev_inspect',
+          icon: '⚙',
+          label: 'Inspect Properties',
+          onSelect: () => {
+            selectNode(node.id);
+            dockManager.focusPanel('inspector');
+          }
+        },
+        {
+          id: 'prev_dup',
+          icon: '⧉',
+          label: 'Duplicate Control',
+          shortcut: '⌘D',
+          onSelect: () => {
+            setSelection([node.id]);
+            duplicateSelection();
+          }
+        },
+        {
+          id: 'prev_del',
+          icon: '🗑',
+          label: 'Delete Control',
+          shortcut: 'Del',
+          tone: 'danger',
+          onSelect: () => {
+            setSelection([node.id]);
+            deleteSelection();
+          }
+        },
+        { kind: 'separator' }
+      );
+    } else {
+      entries.push({ kind: 'heading', label: 'Live UI Preview' });
+    }
+    entries.push(
+      {
+        id: 'prev_ui_inspect',
+        icon: '⌖',
+        label: state.debug.uiInspectMode ? 'Exit UI Inspect Mode' : 'Toggle UI Inspect Overlay',
+        onSelect: () => toggleUiInspectMode()
+      },
+      {
+        id: 'prev_reset',
+        icon: '↺',
+        label: 'Reset Runtime State (initState)',
+        onSelect: () => {
+          syncRuntimeStateSchema(state, true);
+          renderPreviewStructure(state, callbacks);
+          showToast('Reset runtime state to initState');
+        }
+      },
+      {
+        id: 'prev_open_design',
+        icon: '🎨',
+        label: 'Switch to Design Canvas',
+        shortcut: '⌥3',
+        onSelect: () => setCenterStageMode('design')
+      },
+      {
+        id: 'prev_shortcuts',
+        icon: '⌨',
+        label: 'Keyboard Shortcuts & Help',
+        shortcut: '?',
+        onSelect: () => openKeyboardShortcutsModal('preview')
+      }
+    );
+    showStudioContextMenu(e.clientX, e.clientY, entries, { scope: 'preview' });
+  });
+
+  // Code Viewer Context Menus (Lean 4, HTML, React TSX, Uno C#, FerroUI Rust)
+  const codePanelSpecs: Array<[string, string, () => string]> = [
+    ['panel-lean', 'Lean 4 Specification', () => state.generatedLean],
+    ['panel-html', 'Standalone HTML', () => state.generatedHtml],
+    ['panel-tsx', 'React TSX Component', () => state.generatedTsx],
+    ['panel-uno', 'Uno Platform 7 C# / XAML', () => state.generatedUno],
+    ['panel-ferro', 'FerroUI Rust / XAML', () => state.generatedFerro]
+  ];
+  for (const [panelId, title, getCode] of codePanelSpecs) {
+    document.getElementById(panelId)?.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      showStudioContextMenu(
+        e.clientX,
+        e.clientY,
+        [
+          { kind: 'heading', label: title },
+          {
+            id: `code_copy_${panelId}`,
+            icon: '📋',
+            label: `Copy ${title}`,
+            tone: 'accent',
+            onSelect: () => {
+              void navigator.clipboard?.writeText(getCode());
+              showToast(`Copied ${title}`);
+            }
+          },
+          {
+            id: `code_prove_${panelId}`,
+            icon: 'λ',
+            label: 'Run Real Lean 4 Verification',
+            shortcut: '⌘⇧L',
+            onSelect: () => void runRealLeanVerification()
+          },
+          { kind: 'separator' },
+          {
+            id: `code_diagram_${panelId}`,
+            icon: '🖼',
+            label: 'Export Diagram (SVG / PNG / PDF)…',
+            onSelect: () => openDiagramExportDialog(state)
+          },
+          {
+            id: `code_help_${panelId}`,
+            icon: '⌨',
+            label: 'Keyboard Shortcuts & Help',
+            shortcut: '?',
+            onSelect: () => openKeyboardShortcutsModal()
+          }
+        ],
+        { scope: `code-${panelId}` }
+      );
+    });
+  }
+
+  // Spatial & Multi-Stage Viewports Context Menus
+  const stagePanelIds = [
+    ['appFlowStage', 'App Flow Architecture'],
+    ['scratchpadStage', 'Scratchpad Testing'],
+    ['multiViewStage', 'Multi-View Comparison'],
+    ['prototypeStage', 'Interactive Prototype'],
+    ['explodeStage', '3D CAD Explode View'],
+    ['orbit3dStage', '3D Orbit Stage'],
+    ['workflowStage', '3-Stage MVVM Workflow']
+  ] as const;
+  for (const [stageId, stageTitle] of stagePanelIds) {
+    document.getElementById(stageId)?.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      showStudioContextMenu(
+        e.clientX,
+        e.clientY,
+        [
+          { kind: 'heading', label: stageTitle },
+          { id: 'st_graph', icon: '◆', label: 'Switch to Graph Editor', shortcut: '⌥1', onSelect: () => setCenterStageMode('graph') },
+          { id: 'st_split', icon: '◫', label: 'Switch to Graph | Design Split', shortcut: '⌥2', onSelect: () => setCenterStageMode('design_split') },
+          { id: 'st_design', icon: '🎨', label: 'Switch to Vector Design Canvas', shortcut: '⌥3', onSelect: () => setCenterStageMode('design') },
+          { id: 'st_flow', icon: '◈', label: 'Switch to Flow Mode', shortcut: '⌥4', onSelect: () => setCenterStageMode('appflow') },
+          { id: 'st_scratch', icon: '⚡', label: 'Switch to Scratchpad', shortcut: '⌥8', onSelect: () => setCenterStageMode('scratchpad') },
+          { kind: 'separator' },
+          { id: 'st_prove', icon: 'λ', label: 'Run Real Lean 4 Prove', shortcut: '⌘⇧L', tone: 'accent', onSelect: () => void runRealLeanVerification() },
+          { id: 'st_export', icon: '🖼', label: 'Export Diagram (SVG / PNG / PDF)…', onSelect: () => openDiagramExportDialog(state) },
+          { id: 'st_help', icon: '⌨', label: 'Keyboard Shortcuts & Help', shortcut: '?', onSelect: () => openKeyboardShortcutsModal() }
+        ],
+        { scope: stageId }
+      );
+    });
+  }
+
+  // Track the user's most recent interaction zone across Studio so Graph, Designer, Split Mode,
+  // Preview, Timeline, Explorer & Palette shortcuts always route cleanly to the active surface!
   let lastInteractionInCanvas = false;
   window.addEventListener(
     'pointerdown',
     (ev) => {
       const t = ev.target as HTMLElement | null;
-      lastInteractionInCanvas = Boolean(t?.closest('#canvasViewport'));
+      if (t?.closest('#canvasViewport')) {
+        lastInteractionZone = 'graph';
+        lastInteractionInCanvas = true;
+      } else if (t?.closest('#designStage')) {
+        lastInteractionZone = 'design';
+        lastInteractionInCanvas = false;
+      } else if (t?.closest('#panel-preview')) {
+        lastInteractionZone = 'preview';
+        lastInteractionInCanvas = false;
+      } else if (t?.closest('#panel-explorer')) {
+        lastInteractionZone = 'explorer';
+        lastInteractionInCanvas = false;
+      } else if (t?.closest('#panel-palette')) {
+        lastInteractionZone = 'palette';
+        lastInteractionInCanvas = false;
+      } else if (t?.closest('#runtimeMonitorPanel, #panel-timeline')) {
+        lastInteractionZone = 'timeline';
+        lastInteractionInCanvas = false;
+      } else if (t?.closest('#panel-console')) {
+        lastInteractionZone = 'console';
+        lastInteractionInCanvas = false;
+      } else {
+        lastInteractionZone = 'other';
+        lastInteractionInCanvas = false;
+      }
     },
     true
   );
 
-  // Keyboard shortcuts (Command Palette ⌘K / ⌘P, Undo/Redo, Multi-select, Clipboard, Group, Delete)
+  // Keyboard shortcuts (Command Palette ⌘K/⌘P, Shortcuts Help ?/F1, Stage Alt+1..9, Undo/Redo, Graph & Designer)
   document.addEventListener('keydown', (e) => {
-    const anyModalOpen = Boolean(document.querySelector('dialog[open]'));
+    const anyModalOpen = Boolean(document.querySelector('dialog[open]')) || isStudioContextMenuOpen();
     const activeEl = document.activeElement as HTMLElement | null;
     const tag = (activeEl?.tagName || '').toLowerCase();
     const inFormField =
@@ -3968,9 +4295,83 @@ function bootstrap(): void {
       void saveSolutionToDisk(state.solution, { saveAs: e.shiftKey }).then(() => solutionExplorer?.render());
       return;
     }
+    if (mod && e.shiftKey && key === 'l') {
+      e.preventDefault();
+      void runRealLeanVerification();
+      return;
+    }
+    if (mod && e.shiftKey && key === 'f') {
+      e.preventDefault();
+      dockManager.focusPanel('palette');
+      const palInp = document.getElementById('paletteSearchInput') as HTMLInputElement | null;
+      palInp?.focus();
+      palInp?.select();
+      return;
+    }
+    if ((e.key === 'F1' || (mod && e.key === '/')) && !anyModalOpen) {
+      e.preventDefault();
+      openKeyboardShortcutsModal();
+      return;
+    }
     if (anyModalOpen || inFormField) return;
 
+    if (e.key === '?' && !mod && !e.altKey) {
+      e.preventDefault();
+      openKeyboardShortcutsModal();
+      return;
+    }
+
+    // Toggle IDE sidebars (⌘B left dock, ⌘J bottom console)
+    if (mod && key === 'b') {
+      e.preventDefault();
+      const leftDock = document.getElementById('dockLeft');
+      if (leftDock) {
+        const nextHidden = !leftDock.hidden;
+        leftDock.hidden = nextHidden;
+        showToast(nextHidden ? 'Collapsed Left Sidebar (⌘B)' : 'Expanded Left Sidebar (⌘B)');
+      }
+      return;
+    }
+    if (mod && key === 'j') {
+      e.preventDefault();
+      const bottomDock = document.getElementById('dockBottom');
+      if (bottomDock) {
+        const nextHidden = !bottomDock.hidden;
+        bottomDock.hidden = nextHidden;
+        if (!nextHidden) dockManager.focusPanel('console');
+        showToast(nextHidden ? 'Collapsed Verification Console (⌘J)' : 'Expanded Verification Console (⌘J)');
+      }
+      return;
+    }
+
+    // Alt+1 .. Alt+9 instant Stage Mode switcher
+    if (e.altKey && !mod && !e.shiftKey && /^[1-9]$/.test(e.key)) {
+      const stageMap: Record<string, Parameters<typeof setCenterStageMode>[0]> = {
+        '1': 'graph',
+        '2': 'design_split',
+        '3': 'design',
+        '4': 'appflow',
+        '5': 'explode',
+        '6': 'orbit3d',
+        '7': 'multi',
+        '8': 'scratchpad',
+        '9': 'prototype'
+      };
+      const nextMode = stageMap[e.key];
+      if (nextMode) {
+        e.preventDefault();
+        setCenterStageMode(nextMode);
+        return;
+      }
+    }
+
+    // In full Design Mode (or Split Mode while focused in Designer), let design-canvas-stage.ts own canvas shortcuts
+    const inDesignerFocus =
+      state.centerStageMode === 'design' ||
+      (state.centerStageMode === 'design_split' && lastInteractionZone === 'design');
+
     const canvasFocused =
+      !inDesignerFocus &&
       (state.centerStageMode === 'graph' || state.centerStageMode === 'design_split') &&
       lastInteractionInCanvas &&
       (!activeEl || activeEl === document.body || Boolean(activeEl.closest('#canvasViewport')));
@@ -4018,7 +4419,51 @@ function bootstrap(): void {
       return;
     }
 
-    if (e.key === 'Escape') {
+    // Graph Canvas F2 rename, Alt+L auto-layout & Arrow nudge
+    if (canvasFocused && e.key === 'F2' && state.selectedNodeIds.size === 1) {
+      e.preventDefault();
+      const target = getNodeById(state.nodes, getPrimarySelectedNodeId(state));
+      if (target) {
+        const next = window.prompt(`Rename "${target.name}":`, target.name);
+        if (next && next.trim() && next.trim() !== target.name) {
+          pushHistory(state);
+          target.name = next.trim();
+          refreshAll({ rebuildPreview: true });
+          showToast(`✎ Renamed to "${target.name}"`);
+        }
+      }
+      return;
+    }
+    if (canvasFocused && e.altKey && !mod && key === 'l') {
+      e.preventDefault();
+      document.getElementById('autoLayoutBtn')?.click();
+      return;
+    }
+    if (
+      canvasFocused &&
+      !mod &&
+      !e.altKey &&
+      ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) &&
+      state.selectedNodeIds.size > 0
+    ) {
+      e.preventDefault();
+      const step = e.shiftKey ? 32 : 8;
+      const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+      const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+      pushHistory(state);
+      for (const id of state.selectedNodeIds) {
+        const n = getNodeById(state.nodes, id);
+        if (n) {
+          n.x = Math.round(n.x + dx);
+          n.y = Math.round(n.y + dy);
+        }
+      }
+      callbacks.renderNodes();
+      callbacks.renderEdges();
+      return;
+    }
+
+    if (e.key === 'Escape' && !inDesignerFocus) {
       if (state.wiring) cancelWiring(state, callbacks);
       else if (state.selectedNodeIds.size > 0) setSelection([]);
     } else if ((e.key === 'f' || e.key === 'F') && !mod && !e.altKey && canvasFocused) {

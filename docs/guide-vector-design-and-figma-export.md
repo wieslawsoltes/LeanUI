@@ -56,4 +56,12 @@ Click **`⬇ Figma Plugin`** in `🎨 Design` Mode (or inside any live `design_a
 
 Every Vector Design graph also verifies cleanly (`DES001`–`DES004`) and compiles across **all 5 maintained LeanUI CodeGen targets**: **Lean 4** (decidable bounds proofs `by decide`), **React TSX**, **Standalone HTML**, **Uno Platform 7 (C#)**, and **FerroUI (Rust)**.
 
-See **[Chapter 15 · Vector Design & Auto-Layout Nodes →](./nodes/15-vector-design-autolayout-tokens.md)** and **[Reference 24 · Heuristics & Figma Export →](./24-vector-design-heuristics-and-figma-export-reference.md)**.
+## 6. Designer Deletion, Keyboard Shortcuts & Context Menus
+
+Every layer on the Artboard, row in the Layer Tree, Variable token, and empty canvas region supports full keyboard editing and right-click context menus:
+
+- **Delete Layers Safely**: Press **`Delete`** / **`Backspace`** (or right-click → **Delete Layer**) to remove selected layers while promoting any surviving children safely; press **`Shift+Delete`** to cascade-delete a container and all nested children.
+- **Layout & Hierarchy**: **`⌘G`** wraps selected layers in an Auto-Layout Frame; **`⌘⇧G`** unwraps a container; **`Shift+A`** cycles `NONE → VERTICAL → HORIZONTAL`; **`[` / `]`** (or **`Alt+Arrow`**) reorders children in flow; **`F2`** renames; **`Enter` / `Shift+Enter`** navigates child/parent.
+- **Camera, Guides & Quick Insert**: **`Space+Drag`** / **`H`** pans freely, **`V`** selects, **`0`** fits, **`1`** resets to 100%, **`G`** toggles 8pt grid, **`Shift+G`** toggles per-panel helper guides, **`F`/`R`/`O`/`T`** quick-inserts primitives, and **`?` / `F1`** opens the searchable Shortcuts Help overlay.
+
+See the complete **[Keyboard Shortcuts & Context Menus Reference →](./guide-keyboard-shortcuts-and-context-menus.md)**, **[Chapter 15 · Vector Design & Auto-Layout Nodes →](./nodes/15-vector-design-autolayout-tokens.md)**, and **[Reference 24 · Heuristics & Figma Export →](./24-vector-design-heuristics-and-figma-export-reference.md)**.

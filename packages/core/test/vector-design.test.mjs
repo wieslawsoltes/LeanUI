@@ -18,7 +18,9 @@ import {
   computePanelHelperGuides,
   computeSmartResize,
   createDefaultNode,
+  cycleDesignAutoLayout,
   decomposeComplexNodeToAtomicGraph,
+  deleteDesignNodes,
   designArtboardViewToSubGraph,
   designComponentToSubGraph,
   designFrameToSubGraph,
@@ -36,9 +38,13 @@ import {
   isDesignLayerContainer,
   isNodeKindValidForDesignCanvas,
   projectGraphToDesignScene,
+  reorderDesignLayerStep,
   reparentOrReorderDesignLayer,
+  resetDesignLayerOverrides,
   resetNodeSizes,
-  setNodeSize
+  setNodeSize,
+  unwrapDesignContainer,
+  wrapDesignNodesInFrame
 } from '../dist/index.js';
 
 const DESIGN_ATOMIC_KINDS = [
@@ -533,4 +539,78 @@ test('Container/Panel-Aware Drop Slots, Per-Panel Helper Guides, Control Snap Gu
   });
   assert.equal(centerResize.width, 160, 'Alt center-outward resize doubles delta');
   assert.equal(centerResize.x, 80, 'Alt center-outward resize shifts X symmetrically');
+});
+
+test('Designer Editing Commands: In-place Delete (safe-promote & cascade), Reorder Step, Wrap/Unwrap Frame, Cycle Auto-Layout & Reset Overrides', () => {
+  // 1. Safe-promote delete vs Cascade delete (both mutate nodes/edges in-place!)
+  const saas = clonePreset('vector_design_saas_studio');
+  const origNodesRef = saas.nodes;
+  const origEdgesRef = saas.edges;
+
+  // Delete `df_header` WITHOUT cascade: its children (`dt_heading`, `di_cta`) must survive & be promoted into `df_main`!
+  const safeDel = deleteDesignNodes(saas, ['df_header'], { cascadeChildren: false });
+  assert.equal(saas.nodes, origNodesRef, 'deleteDesignNodes must mutate graph.nodes in-place');
+  assert.equal(saas.edges, origEdgesRef, 'deleteDesignNodes must mutate graph.edges in-place');
+  assert.deepEqual(safeDel.deletedIds, ['df_header']);
+  assert.ok(safeDel.promotedChildIds.includes('dt_heading'));
+  assert.ok(saas.nodes.some((n) => n.id === 'dt_heading'), 'Child dt_heading must survive non-cascade container delete');
+  assert.equal(saas.nodes.some((n) => n.id === 'df_header'), false);
+
+  // Cascade delete `df_kpi_row`: removes `df_kpi_row` AND all nested cards & text children!
+  const cascDel = deleteDesignNodes(saas, ['df_kpi_row'], { cascadeChildren: true });
+  assert.ok(cascDel.deletedIds.includes('df_kpi_row'));
+  assert.ok(cascDel.deletedIds.includes('df_kpi_1'));
+  assert.ok(cascDel.deletedIds.includes('dt_kpi_1_val'));
+  assert.equal(saas.nodes.some((n) => n.id === 'df_kpi_1'), false);
+
+  // 2. Reorder Step (`up`, `down`, `front`, `back`) inside Auto-Layout container
+  const counter = clonePreset('counter');
+  const sc0 = projectGraphToDesignScene(counter);
+  const card0 = sc0.flatLayers.find((l) => l.sourceNodeKind === 'container');
+  const lastId = card0.children[card0.children.length - 1].sourceNodeId;
+
+  const frontRes = reorderDesignLayerStep(counter, lastId, 'front');
+  assert.equal(frontRes.ok, true);
+  assert.equal(frontRes.changed, true);
+  const sc1 = projectGraphToDesignScene(counter);
+  const card1 = sc1.flatLayers.find((l) => l.sourceNodeKind === 'container');
+  assert.equal(card1.children[0].sourceNodeId, lastId, 'front reorder must move layer to slot #0');
+
+  const downRes = reorderDesignLayerStep(counter, lastId, 'down');
+  assert.equal(downRes.changed, true);
+  const sc2 = projectGraphToDesignScene(counter);
+  const card2 = sc2.flatLayers.find((l) => l.sourceNodeKind === 'container');
+  assert.equal(card2.children[1].sourceNodeId, lastId, 'down reorder must advance layer to slot #1');
+
+  // 3. Wrap selected layers in Auto-Layout Frame (`⌘G`) & Unwrap Container (`⌘⇧G`)
+  const wrapTargets = [card2.children[0].sourceNodeId, card2.children[1].sourceNodeId];
+  const wrapRes = wrapDesignNodesInFrame(counter, wrapTargets, 'HORIZONTAL');
+  assert.equal(wrapRes.ok, true);
+  assert.ok(wrapRes.wrapperNode);
+  const scWrapped = projectGraphToDesignScene(counter);
+  const wrapLayer = scWrapped.flatLayers.find((l) => l.sourceNodeId === wrapRes.wrapperNode.id);
+  assert.ok(wrapLayer);
+  assert.equal(wrapLayer.layoutMode, 'HORIZONTAL');
+  assert.equal(wrapLayer.children.length, 2);
+
+  const unwrapRes = unwrapDesignContainer(counter, wrapRes.wrapperNode.id);
+  assert.equal(unwrapRes.ok, true);
+  assert.equal(unwrapRes.promotedIds.length, 2);
+  assert.equal(counter.nodes.some((n) => n.id === wrapRes.wrapperNode.id), false);
+
+  // 4. Cycle Auto-Layout (`Shift+A`) & Reset Visual Overrides
+  const cNode = counter.nodes.find((n) => n.kind === 'container');
+  const cyc1 = cycleDesignAutoLayout(counter, cNode.id);
+  assert.equal(cyc1.ok, true);
+  assert.equal(cyc1.nextMode, 'HORIZONTAL');
+  const cyc2 = cycleDesignAutoLayout(counter, cNode.id);
+  assert.equal(cyc2.nextMode, 'NONE');
+  const cyc3 = cycleDesignAutoLayout(counter, cNode.id);
+  assert.equal(cyc3.nextMode, 'VERTICAL');
+
+  applyDesignLayerPatch(counter, cNode.id, { fillColor: '#ff00aa', cornerRadius: 32 });
+  assert.equal(cNode.designMeta?.fillColor, '#ff00aa');
+  const rst = resetDesignLayerOverrides(counter, cNode.id);
+  assert.equal(rst.ok, true);
+  assert.equal(cNode.designMeta, undefined);
 });

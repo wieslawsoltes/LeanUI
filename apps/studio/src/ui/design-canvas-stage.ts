@@ -9,13 +9,19 @@ import {
   computePanelHelperGuides,
   computeSmartResize,
   createDefaultNode,
+  cycleDesignAutoLayout,
+  deleteDesignNodes,
   dropNodeOntoDesignCanvas,
   exportGraphToFigmaBundle,
   generateDesignGraphFromPrompt,
   isDesignLayerContainer,
   projectGraphToDesignScene,
+  reorderDesignLayerStep,
   reparentOrReorderDesignLayer,
+  resetDesignLayerOverrides,
   uid,
+  unwrapDesignContainer,
+  wrapDesignNodesInFrame,
   type DesignAlignmentGuide,
   type DesignDropSlotPlan,
   type DesignFrameNode,
@@ -30,12 +36,20 @@ import {
 import { buildZipArchive } from '@leanui/codegen-common';
 import type { StudioState } from '../state.js';
 import { pushHistory } from '../state.js';
+import { showStudioContextMenu, isStudioContextMenuOpen, type StudioContextMenuEntry } from './context-menu.js';
+import { openKeyboardShortcutsModal } from './keybindings.js';
 
 export interface DesignStageCallbacks {
   refreshAll: (opts?: { rebuildPreview?: boolean; skipInspector?: boolean }) => void;
   setStageMode: (mode: 'graph' | 'design' | 'design_split') => void;
   openSubProgram?: (nodeId: string) => void;
   showToast?: (msg: string, tone?: 'info' | 'ok' | 'warn') => void;
+  copySelection?: () => void;
+  cutSelection?: () => void;
+  pasteClipboard?: (atWorld?: { x: number; y: number }) => void;
+  duplicateSelection?: () => void;
+  focusInspector?: () => void;
+  isDesignInteractionFocused?: () => boolean;
 }
 
 const MIN_DESIGN_ZOOM = 0.1;
@@ -81,6 +95,8 @@ const vpState: DesignViewportState = {
 
 let activeSceneLayersForFit: DesignSceneLayer[] = [];
 let activeSceneDoc: DesignSceneDocument | null = null;
+let activeDesignState: StudioState | null = null;
+let activeDesignCallbacks: DesignStageCallbacks | null = null;
 let globalDesignKeysBound = false;
 
 export function designClientToWorld(clientX: number, clientY: number): { x: number; y: number } {
@@ -423,6 +439,688 @@ function resetDesignZoom100(viewport: HTMLElement | null, rootLayers: DesignScen
   applyDesignCameraDom();
 }
 
+function buildActiveSpecGraph(state: StudioState): SpecGraph {
+  return { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges };
+}
+
+export function deleteSelectedDesignItems(
+  state: StudioState,
+  callbacks: DesignStageCallbacks,
+  opts: { nodeIds?: string[]; cascadeChildren?: boolean } = {}
+): boolean {
+  const targetIds = (opts.nodeIds && opts.nodeIds.length > 0 ? opts.nodeIds : [...state.selectedNodeIds]).filter((id) =>
+    state.nodes.some((n) => n.id === id)
+  );
+  if (targetIds.length === 0) return false;
+  pushHistory(state);
+  const graph = buildActiveSpecGraph(state);
+  const res = deleteDesignNodes(graph, targetIds, { cascadeChildren: opts.cascadeChildren });
+  state.nodes = graph.nodes;
+  state.edges = graph.edges;
+  for (const id of res.deletedIds) state.selectedNodeIds.delete(id);
+  if (state.selectedNodeIds.size === 0 && res.promotedChildIds.length > 0) {
+    state.selectedNodeIds.add(res.promotedChildIds[0]);
+  }
+  callbacks.refreshAll({ rebuildPreview: true });
+  renderDesignCanvasStage(state, callbacks);
+  callbacks.showToast?.(`🗑 ${res.summary}`, 'info');
+  return true;
+}
+
+function renameDesignItem(state: StudioState, callbacks: DesignStageCallbacks, nodeId: string): void {
+  const node = state.nodes.find((n) => n.id === nodeId);
+  if (!node) return;
+  const next = window.prompt(`Rename "${node.name}":`, node.name);
+  if (!next || !next.trim() || next.trim() === node.name) return;
+  pushHistory(state);
+  const graph = buildActiveSpecGraph(state);
+  applyDesignLayerPatch(graph, nodeId, { name: next.trim() });
+  callbacks.refreshAll({ rebuildPreview: true });
+  renderDesignCanvasStage(state, callbacks);
+  callbacks.showToast?.(`✎ Renamed to "${next.trim()}"`, 'ok');
+}
+
+function duplicateSelectedDesignLayers(
+  state: StudioState,
+  callbacks: DesignStageCallbacks,
+  scene: DesignSceneDocument,
+  targetIds?: string[]
+): void {
+  const ids = (targetIds && targetIds.length > 0 ? targetIds : [...state.selectedNodeIds]).filter((id) =>
+    state.nodes.some((n) => n.id === id)
+  );
+  if (ids.length === 0) return;
+
+  // Duplicate each layer cleanly inside its SAME parent container right after the original!
+  pushHistory(state);
+  const graph = buildActiveSpecGraph(state);
+  const newIds: string[] = [];
+  for (const srcId of ids) {
+    const srcNode = state.nodes.find((n) => n.id === srcId);
+    if (!srcNode) continue;
+    const clone = structuredClone(srcNode) as GraphNode;
+    clone.id = uid(srcNode.kind.slice(0, 3));
+    clone.name = `${srcNode.name}_Copy`;
+    clone.x = Math.round(srcNode.x + 28);
+    clone.y = Math.round(srcNode.y + 28);
+    if ('designX' in clone && typeof clone.designX === 'number') clone.designX += 16;
+    if ('designY' in clone && typeof clone.designY === 'number') clone.designY += 16;
+    if ('designMeta' in clone && clone.designMeta) {
+      clone.designMeta = {
+        ...clone.designMeta,
+        x: (clone.designMeta.x ?? 0) + 16,
+        y: (clone.designMeta.y ?? 0) + 16
+      };
+    }
+    graph.nodes.push(clone);
+    newIds.push(clone.id);
+
+    const srcLayer = scene.flatLayers.find((l) => l.sourceNodeId === srcId);
+    const parentLayer = srcLayer?.parentId ? scene.flatLayers.find((l) => l.id === srcLayer.parentId) || null : null;
+    if (parentLayer) {
+      const siblingIdx = parentLayer.children.findIndex((c) => c.sourceNodeId === srcId);
+      reparentOrReorderDesignLayer(graph, clone.id, {
+        targetContainerId: parentLayer.sourceNodeId,
+        targetContainerName: parentLayer.name,
+        targetContainerKind: parentLayer.sourceNodeKind,
+        targetLayoutMode: parentLayer.layoutMode,
+        panelSubtype: parentLayer.layoutMode === 'HORIZONTAL' ? 'autolayout_row' : parentLayer.layoutMode === 'VERTICAL' ? 'autolayout_col' : 'absolute_canvas',
+        insertIndex: siblingIdx >= 0 ? siblingIdx + 1 : parentLayer.children.length,
+        slotLabel: `Duplicate in "${parentLayer.name}"`,
+        panelGuides: [],
+        controlGuides: [],
+        snappedX: (srcLayer?.x ?? 0) + 16,
+        snappedY: (srcLayer?.y ?? 0) + 16
+      });
+    } else {
+      const page = graph.nodes.find((n) => n.kind === 'design_page');
+      if (page && ['design_frame', 'design_component', 'design_instance', 'design_text', 'design_vector_atom'].includes(clone.kind)) {
+        graph.edges.push({ id: uid('de'), fromNode: clone.id, fromPort: 'layer', toNode: page.id, toPort: 'layers' });
+      } else if (page && clone.kind === 'design_variable_atom') {
+        graph.edges.push({ id: uid('de'), fromNode: clone.id, fromPort: 'variable', toNode: page.id, toPort: 'variables' });
+      }
+    }
+  }
+  state.nodes = graph.nodes;
+  state.edges = graph.edges;
+  state.selectedNodeIds.clear();
+  for (const nid of newIds) state.selectedNodeIds.add(nid);
+  callbacks.refreshAll({ rebuildPreview: true });
+  renderDesignCanvasStage(state, callbacks);
+  callbacks.showToast?.(`⧉ Duplicated ${newIds.length} layer${newIds.length === 1 ? '' : 's'}`, 'ok');
+}
+
+function openDesignLayerContextMenu(
+  clientX: number,
+  clientY: number,
+  state: StudioState,
+  callbacks: DesignStageCallbacks,
+  scene: DesignSceneDocument,
+  nodeId: string
+): void {
+  if (!state.selectedNodeIds.has(nodeId)) {
+    state.selectedNodeIds.clear();
+    state.selectedNodeIds.add(nodeId);
+    callbacks.refreshAll({ rebuildPreview: false });
+    renderDesignCanvasStage(state, callbacks);
+  }
+  const graph = buildActiveSpecGraph(state);
+  const layer = scene.flatLayers.find((l) => l.sourceNodeId === nodeId);
+  const node = state.nodes.find((n) => n.id === nodeId);
+  if (!node) return;
+  const parent = layer?.parentId ? scene.flatLayers.find((l) => l.id === layer.parentId) || null : null;
+  const isContainer = Boolean(layer && isDesignLayerContainer(layer));
+  const hasChildren = Boolean(layer && layer.children.length > 0);
+  const selCount = state.selectedNodeIds.size;
+  const supportsSub = Boolean(
+    callbacks.openSubProgram &&
+      ['design_frame', 'design_component', 'design_text', 'design_instance', 'design_page', 'subprogram'].includes(node.kind)
+  );
+  const hasEditableText = Boolean(
+    layer && (layer.layerKind === 'TEXT' || node.kind === 'design_instance' || layer.characters !== undefined)
+  );
+
+  const entries: StudioContextMenuEntry[] = [
+    { kind: 'heading', label: `${layer?.name || node.name} (${node.kind})` },
+    {
+      id: 'vd_ctx_rename',
+      icon: '✎',
+      label: 'Rename Layer…',
+      shortcut: 'F2',
+      onSelect: () => renameDesignItem(state, callbacks, nodeId)
+    }
+  ];
+
+  if (hasEditableText) {
+    entries.push({
+      id: 'vd_ctx_edit_text',
+      icon: 'T',
+      label: 'Edit Text Content…',
+      shortcut: 'Dbl-Click',
+      onSelect: () => {
+        const cur = layer?.characters || '';
+        const next = window.prompt('Edit layer text (synced live to SpecGraph):', cur);
+        if (next !== null) {
+          pushHistory(state);
+          applyDesignLayerPatch(graph, nodeId, { characters: next });
+          callbacks.refreshAll({ rebuildPreview: true });
+          renderDesignCanvasStage(state, callbacks);
+        }
+      }
+    });
+  }
+
+  entries.push(
+    { kind: 'separator' },
+    {
+      id: 'vd_ctx_cut',
+      icon: '✂',
+      label: 'Cut',
+      shortcut: '⌘X',
+      disabled: !callbacks.cutSelection,
+      onSelect: () => {
+        callbacks.cutSelection?.();
+        renderDesignCanvasStage(state, callbacks);
+      }
+    },
+    {
+      id: 'vd_ctx_copy',
+      icon: '⧉',
+      label: 'Copy',
+      shortcut: '⌘C',
+      disabled: !callbacks.copySelection,
+      onSelect: () => callbacks.copySelection?.()
+    },
+    {
+      id: 'vd_ctx_paste',
+      icon: '📋',
+      label: 'Paste',
+      shortcut: '⌘V',
+      disabled: !callbacks.pasteClipboard || !state.clipboard || state.clipboard.nodes.length === 0,
+      onSelect: () => {
+        callbacks.pasteClipboard?.();
+        renderDesignCanvasStage(state, callbacks);
+      }
+    },
+    {
+      id: 'vd_ctx_dup',
+      icon: '⧉',
+      label: selCount > 1 ? `Duplicate (${selCount})` : 'Duplicate Layer',
+      shortcut: '⌘D',
+      onSelect: () => duplicateSelectedDesignLayers(state, callbacks, scene)
+    },
+    { kind: 'separator' },
+    { kind: 'heading', label: 'Layer Order & Hierarchy' },
+    {
+      id: 'vd_ctx_up',
+      icon: '↑',
+      label: 'Move Earlier / Up',
+      shortcut: '[',
+      onSelect: () => {
+        pushHistory(state);
+        const res = reorderDesignLayerStep(graph, nodeId, 'up');
+        state.nodes = graph.nodes;
+        state.edges = graph.edges;
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        if (res.changed) callbacks.showToast?.(`📐 ${res.summary}`, 'ok');
+      }
+    },
+    {
+      id: 'vd_ctx_down',
+      icon: '↓',
+      label: 'Move Later / Down',
+      shortcut: ']',
+      onSelect: () => {
+        pushHistory(state);
+        const res = reorderDesignLayerStep(graph, nodeId, 'down');
+        state.nodes = graph.nodes;
+        state.edges = graph.edges;
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        if (res.changed) callbacks.showToast?.(`📐 ${res.summary}`, 'ok');
+      }
+    },
+    {
+      id: 'vd_ctx_front',
+      icon: '⤒',
+      label: 'Move to First / Front',
+      shortcut: '⌘[',
+      onSelect: () => {
+        pushHistory(state);
+        const res = reorderDesignLayerStep(graph, nodeId, 'front');
+        state.nodes = graph.nodes;
+        state.edges = graph.edges;
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        if (res.changed) callbacks.showToast?.(`📐 ${res.summary}`, 'ok');
+      }
+    },
+    {
+      id: 'vd_ctx_back',
+      icon: '⤓',
+      label: 'Move to Last / Back',
+      shortcut: '⌘]',
+      onSelect: () => {
+        pushHistory(state);
+        const res = reorderDesignLayerStep(graph, nodeId, 'back');
+        state.nodes = graph.nodes;
+        state.edges = graph.edges;
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        if (res.changed) callbacks.showToast?.(`📐 ${res.summary}`, 'ok');
+      }
+    },
+    {
+      id: 'vd_ctx_wrap',
+      icon: '⊞',
+      label: 'Wrap in Auto-Layout Frame',
+      shortcut: '⌘G',
+      tone: 'accent',
+      onSelect: () => {
+        pushHistory(state);
+        const res = wrapDesignNodesInFrame(graph, state.selectedNodeIds, 'VERTICAL');
+        state.nodes = graph.nodes;
+        state.edges = graph.edges;
+        if (res.ok && res.wrapperNode) {
+          state.selectedNodeIds.clear();
+          state.selectedNodeIds.add(res.wrapperNode.id);
+        }
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        callbacks.showToast?.(`⊞ ${res.summary}`, 'ok');
+      }
+    }
+  );
+
+  if (isContainer) {
+    entries.push(
+      {
+        id: 'vd_ctx_unwrap',
+        icon: '⊟',
+        label: 'Unwrap Container',
+        shortcut: '⌘⇧G',
+        onSelect: () => {
+          pushHistory(state);
+          const res = unwrapDesignContainer(graph, nodeId);
+          state.nodes = graph.nodes;
+          state.edges = graph.edges;
+          state.selectedNodeIds.clear();
+          for (const pid of res.promotedIds) state.selectedNodeIds.add(pid);
+          callbacks.refreshAll({ rebuildPreview: true });
+          renderDesignCanvasStage(state, callbacks);
+          callbacks.showToast?.(`⊟ ${res.summary}`, 'ok');
+        }
+      },
+      {
+        id: 'vd_ctx_cycle_layout',
+        icon: '⇄',
+        label: `Cycle Auto-Layout (${layer?.layoutMode || 'NONE'})`,
+        shortcut: '⇧A',
+        onSelect: () => {
+          pushHistory(state);
+          const res = cycleDesignAutoLayout(graph, nodeId);
+          callbacks.refreshAll({ rebuildPreview: true });
+          renderDesignCanvasStage(state, callbacks);
+          callbacks.showToast?.(`📐 ${res.summary}`, 'ok');
+        }
+      }
+    );
+  }
+
+  if (parent) {
+    entries.push(
+      {
+        id: 'vd_ctx_select_parent',
+        icon: '↖',
+        label: `Select Parent "${parent.name}"`,
+        shortcut: '⇧Enter',
+        onSelect: () => {
+          state.selectedNodeIds.clear();
+          state.selectedNodeIds.add(parent.sourceNodeId);
+          callbacks.refreshAll({ rebuildPreview: false });
+          renderDesignCanvasStage(state, callbacks);
+        }
+      },
+      {
+        id: 'vd_ctx_detach',
+        icon: '↗',
+        label: 'Detach to Root Canvas',
+        onSelect: () => {
+          pushHistory(state);
+          const plan: DesignDropSlotPlan = {
+            targetContainerId: null,
+            targetContainerName: 'Canvas',
+            targetContainerKind: 'canvas',
+            targetLayoutMode: 'NONE',
+            panelSubtype: 'absolute_canvas',
+            insertIndex: scene.rootLayers.length,
+            slotLabel: 'Canvas',
+            panelGuides: [],
+            controlGuides: [],
+            snappedX: Math.round((layer?.absX ?? 48) + 24),
+            snappedY: Math.round((layer?.absY ?? 48) + 24)
+          };
+          const res = reparentOrReorderDesignLayer(graph, nodeId, plan);
+          state.edges = graph.edges;
+          callbacks.refreshAll({ rebuildPreview: true });
+          renderDesignCanvasStage(state, callbacks);
+          callbacks.showToast?.(`↗ ${res.summary}`, 'ok');
+        }
+      }
+    );
+
+    if (parent.layoutMode === 'VERTICAL') {
+      const fillW = Math.max(48, Math.round(parent.width - (parent.paddingLeft || 0) - (parent.paddingRight || 0)));
+      entries.push({
+        id: 'vd_ctx_fill_w',
+        icon: '↔',
+        label: `Fill Parent Width (${fillW}px)`,
+        onSelect: () => {
+          pushHistory(state);
+          applyDesignLayerPatch(graph, nodeId, { width: fillW });
+          callbacks.refreshAll({ rebuildPreview: true });
+          renderDesignCanvasStage(state, callbacks);
+          callbacks.showToast?.(`↔ Set "${layer?.name}" width to ${fillW}px (Fill Parent)`, 'ok');
+        }
+      });
+    }
+  }
+
+  if (selCount >= 2) {
+    entries.push(
+      { kind: 'separator' },
+      { kind: 'heading', label: `Align ${selCount} Selected Layers` },
+      ...(
+        [
+          ['left', '⫷', 'Align Left'],
+          ['centerH', '⫿', 'Align Center Horizontal'],
+          ['right', '⫸', 'Align Right'],
+          ['top', '⊤', 'Align Top'],
+          ['centerV', '┼', 'Align Middle Vertical'],
+          ['bottom', '⊥', 'Align Bottom']
+        ] as const
+      ).map(([mode, icon, label]) => ({
+        id: `vd_ctx_align_${mode}`,
+        icon,
+        label,
+        onSelect: () => {
+          pushHistory(state);
+          alignDesignNodes(graph, [...state.selectedNodeIds], mode);
+          callbacks.refreshAll({ rebuildPreview: true });
+          renderDesignCanvasStage(state, callbacks);
+        }
+      }))
+    );
+  }
+
+  entries.push(
+    { kind: 'separator' },
+    {
+      id: 'vd_ctx_reset_overrides',
+      icon: '↺',
+      label: 'Reset Visual Overrides',
+      onSelect: () => {
+        pushHistory(state);
+        const res = resetDesignLayerOverrides(graph, nodeId);
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        callbacks.showToast?.(`↺ ${res.summary}`, 'info');
+      }
+    },
+    {
+      id: 'vd_ctx_jump_graph',
+      icon: '◆',
+      label: 'Jump to Node in Graph',
+      onSelect: () => callbacks.setStageMode('graph')
+    },
+    {
+      id: 'vd_ctx_inspect',
+      icon: '⚙',
+      label: 'Focus Node Inspector',
+      onSelect: () => callbacks.focusInspector?.()
+    }
+  );
+
+  if (supportsSub) {
+    entries.push({
+      id: 'vd_ctx_atoms',
+      icon: '↗',
+      label: 'Open Atomic Internals (Sub-Program)',
+      tone: 'accent',
+      onSelect: () => callbacks.openSubProgram?.(nodeId)
+    });
+  }
+
+  entries.push(
+    { kind: 'separator' },
+    {
+      id: 'vd_ctx_delete',
+      icon: '🗑',
+      label: selCount > 1 ? `Delete ${selCount} Selected Layers` : 'Delete Layer',
+      shortcut: 'Del',
+      tone: 'danger',
+      onSelect: () => deleteSelectedDesignItems(state, callbacks, { cascadeChildren: false })
+    }
+  );
+
+  if (hasChildren) {
+    entries.push({
+      id: 'vd_ctx_delete_cascade',
+      icon: '🗑',
+      label: `Delete Container + ${layer!.children.length} Children`,
+      shortcut: '⇧Del',
+      tone: 'danger',
+      onSelect: () => deleteSelectedDesignItems(state, callbacks, { cascadeChildren: true })
+    });
+  }
+
+  showStudioContextMenu(clientX, clientY, entries, { scope: 'designer-layer' });
+}
+
+function openDesignCanvasContextMenu(
+  clientX: number,
+  clientY: number,
+  state: StudioState,
+  callbacks: DesignStageCallbacks,
+  scene: DesignSceneDocument
+): void {
+  const vpEl = document.querySelector<HTMLElement>('#designStage #vdViewport');
+  const insertAtClick = (kind: NodeKind, extraProps?: Partial<GraphNode>) => {
+    dropPaletteNodeOntoDesignStage(state, callbacks, {
+      kind,
+      clientX,
+      clientY,
+      targetLayerNodeId: null
+    });
+    if (extraProps && state.nodes.length > 0) {
+      Object.assign(state.nodes[state.nodes.length - 1], extraProps);
+      callbacks.refreshAll({ rebuildPreview: true });
+      renderDesignCanvasStage(state, callbacks);
+    }
+  };
+
+  const entries: StudioContextMenuEntry[] = [
+    { kind: 'heading', label: 'Insert Design Primitive Here' },
+    { id: 'vd_c_frame', icon: '▢', label: 'Auto-Layout Frame', shortcut: 'F', onSelect: () => insertAtClick('design_frame') },
+    { id: 'vd_c_rect', icon: '▬', label: 'Rectangle Vector', shortcut: 'R', onSelect: () => insertAtClick('design_vector_atom', { shapeKind: 'rectangle' } as Partial<GraphNode>) },
+    { id: 'vd_c_ellipse', icon: '◯', label: 'Ellipse Vector', shortcut: 'O', onSelect: () => insertAtClick('design_vector_atom', { shapeKind: 'ellipse' } as Partial<GraphNode>) },
+    { id: 'vd_c_text', icon: 'T', label: 'Typography Text', shortcut: 'T', onSelect: () => insertAtClick('design_text') },
+    { id: 'vd_c_comp', icon: '❖', label: 'Master Component', onSelect: () => insertAtClick('design_component') },
+    { id: 'vd_c_var', icon: '◈', label: 'Design Variable Token', onSelect: () => insertAtClick('design_variable_atom') },
+    { kind: 'separator' },
+    { kind: 'heading', label: 'Insert UI Control / Panel Here' },
+    { id: 'vd_c_btn', icon: '▣', label: 'Button', onSelect: () => insertAtClick('button') },
+    { id: 'vd_c_card', icon: '▭', label: 'Card Surface', onSelect: () => insertAtClick('card') },
+    { id: 'vd_c_cont', icon: '⊞', label: 'Flex Container', onSelect: () => insertAtClick('container') },
+    { id: 'vd_c_input', icon: '⌨', label: 'Text Input', onSelect: () => insertAtClick('input') },
+    { id: 'vd_c_dock', icon: '◫', label: 'Dock 5-Zone Panel', onSelect: () => insertAtClick('dock_layout') },
+    { id: 'vd_c_grid', icon: '▦', label: 'Grid Layout Panel', onSelect: () => insertAtClick('grid') },
+    { id: 'vd_c_split', icon: '◧', label: 'Split View Panel', onSelect: () => insertAtClick('split_view') },
+    { kind: 'separator' },
+    {
+      id: 'vd_c_paste',
+      icon: '📋',
+      label: 'Paste Here',
+      shortcut: '⌘V',
+      disabled: !callbacks.pasteClipboard || !state.clipboard || state.clipboard.nodes.length === 0,
+      onSelect: () => {
+        callbacks.pasteClipboard?.(designClientToWorld(clientX, clientY));
+        renderDesignCanvasStage(state, callbacks);
+      }
+    },
+    {
+      id: 'vd_c_selall',
+      icon: '☑',
+      label: `Select All Layers (${scene.flatLayers.length})`,
+      shortcut: '⌘A',
+      disabled: scene.flatLayers.length === 0,
+      onSelect: () => {
+        state.selectedNodeIds.clear();
+        for (const l of scene.flatLayers) state.selectedNodeIds.add(l.sourceNodeId);
+        callbacks.refreshAll({ rebuildPreview: false });
+        renderDesignCanvasStage(state, callbacks);
+      }
+    },
+    { kind: 'separator' },
+    { kind: 'heading', label: 'View, Guides & Export' },
+    {
+      id: 'vd_c_grid_tog',
+      label: '8pt Spatial Grid',
+      shortcut: 'G',
+      checked: vpState.showGrid,
+      onSelect: () => {
+        vpState.showGrid = !vpState.showGrid;
+        renderDesignCanvasStage(state, callbacks);
+      }
+    },
+    {
+      id: 'vd_c_guides_tog',
+      label: 'Per-Panel Helper Guides',
+      shortcut: '⇧G',
+      checked: vpState.showGuides,
+      onSelect: () => {
+        vpState.showGuides = !vpState.showGuides;
+        renderDesignCanvasStage(state, callbacks);
+      }
+    },
+    {
+      id: 'vd_c_fit',
+      icon: '⊞',
+      label: 'Fit Artboards to Viewport',
+      shortcut: '0',
+      onSelect: () => fitDesignCanvasToContent(vpEl, scene.rootLayers)
+    },
+    {
+      id: 'vd_c_100',
+      icon: '1:1',
+      label: 'Reset Zoom to 100%',
+      shortcut: '1',
+      onSelect: () => resetDesignZoom100(vpEl, scene.rootLayers)
+    },
+    {
+      id: 'vd_c_split_mode',
+      icon: '◫',
+      label: state.centerStageMode === 'design_split' ? 'Expand Full Design Canvas' : 'Open Graph | Design Split Mode',
+      shortcut: '⇧S',
+      onSelect: () => callbacks.setStageMode(state.centerStageMode === 'design_split' ? 'design' : 'design_split')
+    },
+    {
+      id: 'vd_c_autofix',
+      icon: '✨',
+      label: '1-Click Heuristic Auto-Fix',
+      shortcut: '⌥⇧A',
+      tone: 'accent',
+      onSelect: () => {
+        pushHistory(state);
+        const graph = buildActiveSpecGraph(state);
+        const res = autoFixDesignHeuristics(graph, vpState.activeMode);
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        callbacks.showToast?.(`✨ Heuristic Auto-Fix: ${res.fixedCount} fixes (${res.scoreBefore} → ${res.scoreAfter}/100)`, 'ok');
+      }
+    },
+    {
+      id: 'vd_c_shortcuts',
+      icon: '⌨',
+      label: 'Keyboard Shortcuts & Help…',
+      shortcut: '?',
+      onSelect: () => openKeyboardShortcutsModal('designer')
+    }
+  ];
+
+  showStudioContextMenu(clientX, clientY, entries, { scope: 'designer-canvas' });
+}
+
+function openDesignVariableContextMenu(
+  clientX: number,
+  clientY: number,
+  state: StudioState,
+  callbacks: DesignStageCallbacks,
+  scene: DesignSceneDocument,
+  varNodeId: string
+): void {
+  const node = state.nodes.find((n) => n.id === varNodeId);
+  if (!node || node.kind !== 'design_variable_atom') return;
+  state.selectedNodeIds.clear();
+  state.selectedNodeIds.add(varNodeId);
+  callbacks.refreshAll({ rebuildPreview: false });
+
+  showStudioContextMenu(
+    clientX,
+    clientY,
+    [
+      { kind: 'heading', label: `Token: ${node.tokenName}` },
+      {
+        id: 'vd_var_edit',
+        icon: '✎',
+        label: `Edit ${vpState.activeMode} Value…`,
+        onSelect: () => {
+          const cur = vpState.activeMode === 'Dark' ? node.darkValue : vpState.activeMode === 'Compact' ? node.compactValue || node.lightValue : node.lightValue;
+          const next = window.prompt(`Edit ${node.tokenName} (${vpState.activeMode}):`, cur);
+          if (next === null) return;
+          pushHistory(state);
+          if (vpState.activeMode === 'Dark') node.darkValue = next;
+          else if (vpState.activeMode === 'Compact') node.compactValue = next;
+          else node.lightValue = next;
+          callbacks.refreshAll({ rebuildPreview: true });
+          renderDesignCanvasStage(state, callbacks);
+        }
+      },
+      {
+        id: 'vd_var_rename',
+        icon: '✎',
+        label: 'Rename Variable Node…',
+        shortcut: 'F2',
+        onSelect: () => renameDesignItem(state, callbacks, varNodeId)
+      },
+      {
+        id: 'vd_var_dup',
+        icon: '⧉',
+        label: 'Duplicate Variable',
+        shortcut: '⌘D',
+        onSelect: () => duplicateSelectedDesignLayers(state, callbacks, scene, [varNodeId])
+      },
+      {
+        id: 'vd_var_graph',
+        icon: '◆',
+        label: 'Jump to Variable in Graph',
+        onSelect: () => callbacks.setStageMode('graph')
+      },
+      { kind: 'separator' },
+      {
+        id: 'vd_var_del',
+        icon: '🗑',
+        label: 'Delete Variable',
+        shortcut: 'Del',
+        tone: 'danger',
+        onSelect: () => deleteSelectedDesignItems(state, callbacks, { nodeIds: [varNodeId] })
+      }
+    ],
+    { scope: 'designer-variable' }
+  );
+}
+
 function ensureGlobalDesignKeybindings(): void {
   if (globalDesignKeysBound) return;
   globalDesignKeysBound = true;
@@ -430,8 +1128,16 @@ function ensureGlobalDesignKeybindings(): void {
   const isStageActive = (): HTMLElement | null => {
     const stage = document.getElementById('designStage');
     if (!stage || stage.hidden) return null;
+    if (document.querySelector('dialog[open]') || isStudioContextMenuOpen()) return null;
     const ae = document.activeElement as HTMLElement | null;
     if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) {
+      return null;
+    }
+    const st = activeDesignState;
+    const cbs = activeDesignCallbacks;
+    if (!st || !cbs) return null;
+    // In full 'design' mode, always active; in 'design_split' mode, active whenever Designer owns focus
+    if (st.centerStageMode === 'design_split' && cbs.isDesignInteractionFocused && !cbs.isDesignInteractionFocused()) {
       return null;
     }
     return stage;
@@ -439,23 +1145,271 @@ function ensureGlobalDesignKeybindings(): void {
 
   window.addEventListener('keydown', (e) => {
     const stage = isStageActive();
-    if (!stage) return;
+    if (!stage || !activeDesignState || !activeDesignCallbacks) return;
+    const state = activeDesignState;
+    const callbacks = activeDesignCallbacks;
+    const scene = activeSceneDoc || projectGraphToDesignScene(buildActiveSpecGraph(state), vpState.activeMode);
     const vp = stage.querySelector<HTMLElement>('#vdViewport');
+    const mod = e.metaKey || e.ctrlKey;
+    const k = e.key.toLowerCase();
 
-    if (e.code === 'Space' && !vpState.spaceHeld) {
+    // Hold Space for free pan
+    if (e.code === 'Space' && !vpState.spaceHeld && !mod) {
       e.preventDefault();
       vpState.spaceHeld = true;
       applyDesignCameraDom(stage);
       return;
     }
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const k = e.key.toLowerCase();
+
+    // 1. Delete / Backspace (normal or Shift+Delete cascade)
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      if (state.selectedNodeIds.size > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        deleteSelectedDesignItems(state, callbacks, { cascadeChildren: e.shiftKey });
+      }
+      return;
+    }
+
+    // 2. Rename (F2)
+    if (e.key === 'F2' && state.selectedNodeIds.size === 1) {
+      e.preventDefault();
+      renameDesignItem(state, callbacks, [...state.selectedNodeIds][0]);
+      return;
+    }
+
+    // 3. Modifier shortcuts (Cmd/Ctrl)
+    if (mod) {
+      if (k === 'a') {
+        e.preventDefault();
+        e.stopPropagation();
+        state.selectedNodeIds.clear();
+        for (const l of scene.flatLayers) state.selectedNodeIds.add(l.sourceNodeId);
+        callbacks.refreshAll({ rebuildPreview: false });
+        renderDesignCanvasStage(state, callbacks);
+        callbacks.showToast?.(`Selected all ${scene.flatLayers.length} design layers`, 'info');
+        return;
+      }
+      if (k === 'd' && state.selectedNodeIds.size > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        duplicateSelectedDesignLayers(state, callbacks, scene);
+        return;
+      }
+      if (k === 'c' && state.selectedNodeIds.size > 0 && callbacks.copySelection) {
+        e.preventDefault();
+        e.stopPropagation();
+        callbacks.copySelection();
+        return;
+      }
+      if (k === 'x' && state.selectedNodeIds.size > 0 && callbacks.cutSelection) {
+        e.preventDefault();
+        e.stopPropagation();
+        callbacks.cutSelection();
+        renderDesignCanvasStage(state, callbacks);
+        return;
+      }
+      if (k === 'v' && callbacks.pasteClipboard && state.clipboard && state.clipboard.nodes.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        callbacks.pasteClipboard();
+        renderDesignCanvasStage(state, callbacks);
+        return;
+      }
+      if (k === 'g' && state.selectedNodeIds.size > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        const graph = buildActiveSpecGraph(state);
+        pushHistory(state);
+        if (e.shiftKey) {
+          const id = [...state.selectedNodeIds][0];
+          const res = unwrapDesignContainer(graph, id);
+          state.nodes = graph.nodes;
+          state.edges = graph.edges;
+          if (res.ok) {
+            state.selectedNodeIds.clear();
+            for (const pid of res.promotedIds) state.selectedNodeIds.add(pid);
+            callbacks.showToast?.(`⊟ ${res.summary}`, 'ok');
+          }
+        } else {
+          const res = wrapDesignNodesInFrame(graph, state.selectedNodeIds, 'VERTICAL');
+          state.nodes = graph.nodes;
+          state.edges = graph.edges;
+          if (res.ok && res.wrapperNode) {
+            state.selectedNodeIds.clear();
+            state.selectedNodeIds.add(res.wrapperNode.id);
+            callbacks.showToast?.(`⊞ ${res.summary}`, 'ok');
+          }
+        }
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        return;
+      }
+      if ((e.key === '[' || e.key === ']') && state.selectedNodeIds.size === 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = [...state.selectedNodeIds][0];
+        const graph = buildActiveSpecGraph(state);
+        pushHistory(state);
+        const res = reorderDesignLayerStep(graph, id, e.key === '[' ? 'front' : 'back');
+        state.nodes = graph.nodes;
+        state.edges = graph.edges;
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        if (res.changed) callbacks.showToast?.(`📐 ${res.summary}`, 'ok');
+        return;
+      }
+      return;
+    }
+
+    // 4. Alt+Shift+A → 1-Click Heuristic Auto-Fix
+    if (e.altKey && e.shiftKey && k === 'a') {
+      e.preventDefault();
+      const graph = buildActiveSpecGraph(state);
+      pushHistory(state);
+      const res = autoFixDesignHeuristics(graph, vpState.activeMode);
+      callbacks.refreshAll({ rebuildPreview: true });
+      renderDesignCanvasStage(state, callbacks);
+      callbacks.showToast?.(`✨ Heuristic Auto-Fix: ${res.fixedCount} fixes (${res.scoreBefore} → ${res.scoreAfter}/100)`, 'ok');
+      return;
+    }
+
+    // 5. Arrow keys: Alt+Arrow reorders in Auto-Layout; plain/Shift nudges 1px / 8px
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && state.selectedNodeIds.size > 0) {
+      e.preventDefault();
+      const graph = buildActiveSpecGraph(state);
+      if (e.altKey && state.selectedNodeIds.size === 1) {
+        const id = [...state.selectedNodeIds][0];
+        const dir = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? 'up' : 'down';
+        pushHistory(state);
+        const res = reorderDesignLayerStep(graph, id, dir);
+        state.nodes = graph.nodes;
+        state.edges = graph.edges;
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        if (res.changed) callbacks.showToast?.(`📐 ${res.summary}`, 'ok');
+        return;
+      }
+      const step = e.shiftKey ? 8 : 1;
+      const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+      const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+      pushHistory(state);
+      for (const id of state.selectedNodeIds) {
+        const l = scene.flatLayers.find((x) => x.sourceNodeId === id);
+        if (l) applyDesignLayerPatch(graph, id, { designX: Math.round(l.x + dx), designY: Math.round(l.y + dy) });
+      }
+      callbacks.refreshAll({ rebuildPreview: true });
+      renderDesignCanvasStage(state, callbacks);
+      return;
+    }
+
+    if (e.altKey) return;
+
+    // 6. Hierarchy navigation: Enter (child) / Shift+Enter (parent) / Escape
+    if (e.key === 'Enter' && state.selectedNodeIds.size === 1) {
+      const id = [...state.selectedNodeIds][0];
+      const l = scene.flatLayers.find((x) => x.sourceNodeId === id);
+      if (l) {
+        if (e.shiftKey && l.parentId) {
+          e.preventDefault();
+          state.selectedNodeIds.clear();
+          state.selectedNodeIds.add(l.parentId);
+          callbacks.refreshAll({ rebuildPreview: false });
+          renderDesignCanvasStage(state, callbacks);
+        } else if (!e.shiftKey && l.children.length > 0) {
+          e.preventDefault();
+          state.selectedNodeIds.clear();
+          state.selectedNodeIds.add(l.children[0].sourceNodeId);
+          callbacks.refreshAll({ rebuildPreview: false });
+          renderDesignCanvasStage(state, callbacks);
+        }
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (vpState.showAuditPopover) {
+        vpState.showAuditPopover = false;
+        renderDesignCanvasStage(state, callbacks);
+      } else if (state.selectedNodeIds.size > 0) {
+        state.selectedNodeIds.clear();
+        callbacks.refreshAll({ rebuildPreview: false });
+        renderDesignCanvasStage(state, callbacks);
+      }
+      return;
+    }
+
+    // 7. Shift+key Designer toggles
+    if (e.shiftKey) {
+      if (k === 'a' && state.selectedNodeIds.size === 1) {
+        e.preventDefault();
+        const graph = buildActiveSpecGraph(state);
+        pushHistory(state);
+        const res = cycleDesignAutoLayout(graph, [...state.selectedNodeIds][0]);
+        callbacks.refreshAll({ rebuildPreview: true });
+        renderDesignCanvasStage(state, callbacks);
+        callbacks.showToast?.(`📐 ${res.summary}`, 'ok');
+      } else if (k === 'g') {
+        e.preventDefault();
+        vpState.showGuides = !vpState.showGuides;
+        renderDesignCanvasStage(state, callbacks);
+        callbacks.showToast?.(vpState.showGuides ? '⊞ Helper Guides ON' : '⊞ Helper Guides OFF', 'info');
+      } else if (k === 'l') {
+        e.preventDefault();
+        vpState.showLayersRail = !vpState.showLayersRail;
+        renderDesignCanvasStage(state, callbacks);
+      } else if (k === 'p') {
+        e.preventDefault();
+        vpState.showPropsRail = !vpState.showPropsRail;
+        renderDesignCanvasStage(state, callbacks);
+      } else if (k === 's') {
+        e.preventDefault();
+        callbacks.setStageMode(state.centerStageMode === 'design_split' ? 'design' : 'design_split');
+      }
+      return;
+    }
+
+    // 8. Single-key tools, reorder, quick-insert & camera
     if (k === 'h') {
       vpState.tool = 'pan';
       applyDesignCameraDom(stage);
     } else if (k === 'v') {
       vpState.tool = 'select';
       applyDesignCameraDom(stage);
+    } else if (k === 'g') {
+      e.preventDefault();
+      vpState.showGrid = !vpState.showGrid;
+      renderDesignCanvasStage(state, callbacks);
+    } else if (k === 'f') {
+      e.preventDefault();
+      addDesignNodeToGraph(state, 'design_frame');
+      callbacks.refreshAll({ rebuildPreview: true });
+      renderDesignCanvasStage(state, callbacks);
+    } else if (k === 'r') {
+      e.preventDefault();
+      addDesignNodeToGraph(state, 'design_vector_atom', 'rectangle');
+      callbacks.refreshAll({ rebuildPreview: true });
+      renderDesignCanvasStage(state, callbacks);
+    } else if (k === 'o') {
+      e.preventDefault();
+      addDesignNodeToGraph(state, 'design_vector_atom', 'ellipse');
+      callbacks.refreshAll({ rebuildPreview: true });
+      renderDesignCanvasStage(state, callbacks);
+    } else if (k === 't') {
+      e.preventDefault();
+      addDesignNodeToGraph(state, 'design_text');
+      callbacks.refreshAll({ rebuildPreview: true });
+      renderDesignCanvasStage(state, callbacks);
+    } else if ((e.key === '[' || e.key === ']') && state.selectedNodeIds.size === 1) {
+      e.preventDefault();
+      const id = [...state.selectedNodeIds][0];
+      const graph = buildActiveSpecGraph(state);
+      pushHistory(state);
+      const res = reorderDesignLayerStep(graph, id, e.key === '[' ? 'up' : 'down');
+      state.nodes = graph.nodes;
+      state.edges = graph.edges;
+      callbacks.refreshAll({ rebuildPreview: true });
+      renderDesignCanvasStage(state, callbacks);
+      if (res.changed) callbacks.showToast?.(`📐 ${res.summary}`, 'ok');
     } else if (e.key === '+' || e.key === '=') {
       e.preventDefault();
       zoomDesignAtCenter(vp, 1.18);
@@ -710,6 +1664,8 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   const host = document.getElementById('designStage');
   if (!host) return;
 
+  activeDesignState = state;
+  activeDesignCallbacks = callbacks;
   ensureGlobalDesignKeybindings();
   const isSplitMode = state.centerStageMode === 'design_split';
   if (isSplitMode !== vpState.lastSplitMode) {
@@ -887,7 +1843,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
             }
             <div class="vd-guides-overlay" id="vdGuidesOverlay">${restingGuidesHtml}</div>
           </div>
-          <div class="vd-cam-hint">Drag empty / Space+Drag / Middle-Click to Pan · Wheel / Pinch to Zoom</div>
+          <div class="vd-cam-hint">Right-click for Menu · Del Delete · Space+Drag Pan · Wheel Zoom · ? Shortcuts</div>
           <div class="vd-cam-hud" id="vdCamHud">
             <button type="button" class="vd-btn${vpState.tool === 'select' && !vpState.spaceHeld ? ' active' : ''}" id="vdToolSelectBtn" title="Select & Edit Tool (V)">↖ Select</button>
             <button type="button" class="vd-btn${vpState.tool === 'pan' || vpState.spaceHeld ? ' active' : ''}" id="vdToolPanBtn" title="Hand / Free Pan Tool (H or hold Space)">✋ Pan</button>
@@ -910,7 +1866,10 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
               ? `<div class="vd-prop-form">
                   <div class="vd-prop-head">
                     <span class="vd-prop-kind">${esc(selectedLayer.layerKind)} · <code>${esc(selectedNode.kind)}</code></span>
-                    <button type="button" class="vd-btn" id="vdPropGraphBtn" title="Inspect node in Graph Mode">◆ Node</button>
+                    <div style="display:flex;gap:4px">
+                      <button type="button" class="vd-btn" id="vdPropGraphBtn" title="Inspect node in Graph Mode">◆ Node</button>
+                      <button type="button" class="vd-btn vd-btn-danger" id="vdPropDeleteQuickBtn" title="Delete Layer (Del / ⌫)">🗑</button>
+                    </div>
                   </div>
                   <label class="vd-field"><span>Layer Name</span><input class="vd-inp" data-vd-prop="name" value="${esc(selectedLayer.name)}" /></label>
                   <div class="vd-grid-2">
@@ -1171,6 +2130,13 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
       if (e.button === 1) e.preventDefault();
     });
 
+    // Empty Canvas Right-Click Context Menu
+    viewportEl.addEventListener('contextmenu', (e) => {
+      if ((e.target as HTMLElement).closest('[data-vd-layer]')) return;
+      e.preventDefault();
+      openDesignCanvasContextMenu(e.clientX, e.clientY, state, callbacks, scene);
+    });
+
     // 3. Native HTML5 Drag-and-Drop Fallback (Sub-Palette buttons & external HTML5 drags)
     let html5HighlightEl: HTMLElement | null = null;
     let html5Plan: DesignDropSlotPlan | null = null;
@@ -1319,7 +2285,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     btn.addEventListener('click', () => runPromptGen(btn.dataset.vdQuickgen || 'SaaS Analytics Dashboard'));
   });
 
-  // Wire Layer Tree & Variable Selection
+  // Wire Layer Tree & Variable Selection + Right-Click Context Menus
   host.querySelectorAll<HTMLElement>('[data-vd-select]').forEach((el) => {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1330,11 +2296,30 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
       callbacks.refreshAll({ rebuildPreview: false });
       renderDesignCanvasStage(state, callbacks);
     });
+    el.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const id = el.dataset.vdSelect;
+      if (!id) return;
+      if (el.closest('.vd-vars-list')) {
+        openDesignVariableContextMenu(e.clientX, e.clientY, state, callbacks, scene, id);
+      } else {
+        openDesignLayerContextMenu(e.clientX, e.clientY, state, callbacks, scene, id);
+      }
+    });
   });
 
   // Wire Direct Manipulation: Container/Panel-Aware In-Designer DnD (Reorder, Reparent, Drop Slots, Panel Guides & Control Snap Guides)
   host.querySelectorAll<HTMLElement>('[data-vd-layer]').forEach((el) => {
+    el.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const id = el.dataset.vdLayer;
+      if (id) openDesignLayerContextMenu(e.clientX, e.clientY, state, callbacks, scene, id);
+    });
+
     el.addEventListener('pointerdown', (e) => {
+      if (e.button === 2) return;
       if (vpState.tool === 'pan' || vpState.spaceHeld || e.button === 1) return;
       if ((e.target as HTMLElement).dataset.vdResize) return;
       e.stopPropagation();
@@ -1592,13 +2577,12 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     host.querySelector('#vdOpenAtomsBtn')?.addEventListener('click', () => {
       callbacks.openSubProgram?.(selectedId);
     });
-    host.querySelector('#vdDeleteLayerBtn')?.addEventListener('click', () => {
-      pushHistory(state);
-      state.nodes = state.nodes.filter((n) => n.id !== selectedId);
-      state.edges = state.edges.filter((e) => e.fromNode !== selectedId && e.toNode !== selectedId);
-      state.selectedNodeIds.delete(selectedId);
-      callbacks.refreshAll({ rebuildPreview: true });
-      renderDesignCanvasStage(state, callbacks);
-    });
+    const doDeleteSelected = () => {
+      deleteSelectedDesignItems(state, callbacks, {
+        nodeIds: state.selectedNodeIds.size > 0 ? [...state.selectedNodeIds] : [selectedId]
+      });
+    };
+    host.querySelector('#vdDeleteLayerBtn')?.addEventListener('click', doDeleteSelected);
+    host.querySelector('#vdPropDeleteQuickBtn')?.addEventListener('click', doDeleteSelected);
   }
 }

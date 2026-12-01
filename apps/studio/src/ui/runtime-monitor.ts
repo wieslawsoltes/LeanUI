@@ -19,7 +19,9 @@ import {
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
+import { showStudioContextMenu, type StudioContextMenuEntry } from './context-menu.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
+import { openKeyboardShortcutsModal } from './keybindings.js';
 import { renderPreviewStructure, updatePreviewBindings } from './preview.js';
 
 function formatTraceVal(val: unknown, kind: 'state' | 'collection' = 'state'): string {
@@ -183,6 +185,15 @@ export function initRuntimeMonitor(state: StudioState, callbacks: StudioCallback
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
       jumpManual(state.runtimeTraceIndex + 1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      jumpManual(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      jumpManual(state.runtimeTrace.length - 1);
+    } else if (e.key === ' ' && tag !== 'button') {
+      e.preventDefault();
+      playBtn?.click();
     }
   });
 }
@@ -482,6 +493,87 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
         if ((e.target as HTMLElement).closest('.trace-row-jump')) return;
         stopRuntimeReplay(state);
         applyTraceJump(state, Number(row.dataset.traceRowIdx), callbacks);
+      });
+      row.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const idx = Number(row.dataset.traceRowIdx);
+        const entry = trace[idx];
+        if (!entry) return;
+        const entries: StudioContextMenuEntry[] = [
+          { kind: 'heading', label: `Step #${entry.step} · ${entry.action}` },
+          {
+            id: 'tr_jump',
+            icon: '⏱',
+            label: `Jump to Step #${entry.step}`,
+            tone: 'accent',
+            onSelect: () => {
+              stopRuntimeReplay(state);
+              applyTraceJump(state, idx, callbacks);
+            }
+          },
+          {
+            id: 'tr_dbg',
+            icon: '⤵',
+            label: 'Step Execution Path in Debugger',
+            shortcut: 'F10',
+            onSelect: () => {
+              stopRuntimeReplay(state);
+              applyTraceJump(state, idx, callbacks);
+              callbacks?.setDebugPathStep(0, { pause: true });
+            }
+          }
+        ];
+        if (entry.sourceNodeId) {
+          const srcId = entry.sourceNodeId;
+          entries.push({
+            id: 'tr_node',
+            icon: '◆',
+            label: 'Focus Triggering Node in Graph',
+            onSelect: () => callbacks?.focusNodeEverywhere(srcId, { pan: true, flashPreview: true })
+          });
+        }
+        entries.push(
+          { kind: 'separator' },
+          {
+            id: 'tr_copy',
+            icon: '📋',
+            label: 'Copy Step State JSON',
+            onSelect: () => {
+              void navigator.clipboard?.writeText(JSON.stringify(entry.stateAfter, null, 2));
+              showToast(`Copied Step #${entry.step} state JSON`);
+            }
+          },
+          {
+            id: 'tr_play',
+            icon: isPlaying ? '⏸' : '▶',
+            label: isPlaying ? 'Pause Replay' : 'Play Timeline Replay',
+            shortcut: 'Space',
+            onSelect: () => document.getElementById('tracePlayBtn')?.click()
+          },
+          {
+            id: 'tr_export',
+            icon: '⬇',
+            label: 'Export Full Trace JSON',
+            onSelect: () => document.getElementById('monitorExportTraceBtn')?.click()
+          },
+          {
+            id: 'tr_reset',
+            icon: '↺',
+            label: 'Reset Timeline to initState',
+            tone: 'danger',
+            onSelect: () => document.getElementById('monitorResetBtn')?.click()
+          },
+          { kind: 'separator' },
+          {
+            id: 'tr_help',
+            icon: '⌨',
+            label: 'Keyboard Shortcuts & Help',
+            shortcut: '?',
+            onSelect: () => openKeyboardShortcutsModal('timeline')
+          }
+        );
+        showStudioContextMenu(e.clientX, e.clientY, entries, { scope: 'timeline' });
       });
     });
 

@@ -86,3 +86,9 @@ LeanUI uses an **achromatic industrial gray palette** (Obsidian/Graphite in Dark
 | `F10` | Debugger | Step to next node in Execution Path |
 | `F5` | Debugger | Continue / resume execution when paused |
 | `←` / `→` (inside Timeline) | Timeline | Step backward / forward through recorded state history |
+| `?` / `F1` / `⌘/` | Global | Open searchable **Keyboard Shortcuts & Context Menus** help dialog |
+| `Alt + 1` .. `Alt + 9` | Global | Instantly switch Studio Stage Modes (Graph, Split, Design, Flow, Explode, 3D Orbit, Multi, Scratchpad, Prototype) |
+| `⌘B` / `⌘J` | Global | Toggle Left IDE Sidebar / Bottom Verification Console |
+| `Del` / `⇧Del` / `⌘G` / `⇧A` | Vector Designer | Delete (or cascade-delete), Wrap in Auto-Layout Frame, Cycle Auto-Layout |
+
+> For the complete keybinding table and right-click context menu catalog across **all 11 Studio surfaces**, see **[Keyboard Shortcuts & Context Menus Reference →](./guide-keyboard-shortcuts-and-context-menus.md)**.
