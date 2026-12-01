@@ -153,6 +153,14 @@ html.studio-dnd-grabbing * {
   color: #f472b6;
 }
 
+.studio-dnd-ghost.invalid {
+  --dnd-accent: #ef4444;
+  border-color: #ef4444;
+}
+.studio-dnd-ghost.invalid .studio-dnd-ghost-action {
+  color: #f87171;
+}
+
 /* Global Drop Target Surface Halos */
 .studio-dnd-surface-active {
   outline: 2px dashed rgba(59, 130, 246, 0.72) !important;

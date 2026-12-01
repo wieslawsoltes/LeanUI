@@ -1,3 +1,5 @@
+import { createDefaultNode } from '../graph/operations.js';
+import { uid } from '../utils.js';
 import type {
   DesignArtboardViewNode,
   DesignComponentNode,
@@ -14,6 +16,7 @@ import type {
   DesignVectorAtomNode,
   GraphEdge,
   GraphNode,
+  NodeKind,
   SpecGraph
 } from '../types.js';
 
@@ -3043,4 +3046,310 @@ export function designSystemBoardToSubGraph(node: DesignSystemBoardNode): SpecGr
     darkValue: '#60a5fa'
   };
   return { title: `${node.name} Spec`, nodes: [tok], edges: [] };
+}
+
+/* =========================================================================
+ * 8. PALETTE DRAG & DROP CLASSIFIER & SMART AUTO-WIRING ENGINE FOR DESIGNER
+ * ========================================================================= */
+
+export type DesignPaletteRole =
+  | 'design_layer'
+  | 'design_modifier'
+  | 'design_variable'
+  | 'style_token'
+  | 'ui_container'
+  | 'ui_control'
+  | 'template_part'
+  | 'invalid';
+
+export interface DesignPaletteDropCapability {
+  valid: boolean;
+  role: DesignPaletteRole;
+  acceptChildren: boolean;
+  category: string;
+  reason?: string;
+}
+
+const DESIGN_LAYER_KIND_SET = new Set<string>([
+  'design_frame',
+  'design_text',
+  'design_vector_atom',
+  'design_component',
+  'design_instance'
+]);
+const DESIGN_MODIFIER_KIND_SET = new Set<string>([
+  'design_paint_atom',
+  'design_effect_atom',
+  'design_layout_atom'
+]);
+const DESIGN_VARIABLE_KIND_SET = new Set<string>(['design_variable_atom', 'resource']);
+const DESIGN_META_PREVIEW_EXCLUDED = new Set<string>([
+  'app_preview',
+  'template_preview',
+  'design_artboard_view',
+  'design_system_board'
+]);
+const DESIGN_UI_CONTAINER_KINDS = new Set<string>([
+  'container',
+  'scroll',
+  'card',
+  'grid',
+  'split_view',
+  'navbar',
+  'nav_rail',
+  'command_bar',
+  'dock_layout',
+  'dock_pane',
+  'tab_view',
+  'tab_page',
+  'modal',
+  'ribbon',
+  'ribbon_tab',
+  'ribbon_group',
+  'form_section'
+]);
+
+const nodeCategoryCache = new Map<string, string>();
+function getCategoryForNodeKind(kind: NodeKind): string {
+  const cached = nodeCategoryCache.get(kind);
+  if (cached) return cached;
+  try {
+    const sample = createDefaultNode(kind, 1, 0, 0);
+    nodeCategoryCache.set(kind, sample.category);
+    return sample.category;
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
+ * Classifies whether ANY LeanUI NodeKind from the Node Palette is valid for dropping onto
+ * the WYSIWYG Vector Design Canvas (Main Graph & ControlTemplate editing).
+ * Automatically supports ALL visual Design nodes, ALL `category === 'view'` UI/Control/Domain View nodes,
+ * Style/Resource design tokens, and ControlTemplate parts while rejecting non-UI logic/backend/proof nodes.
+ */
+export function classifyNodeForDesignCanvas(
+  kind: NodeKind,
+  isTemplateScope = false
+): DesignPaletteDropCapability {
+  if (DESIGN_LAYER_KIND_SET.has(kind)) {
+    return {
+      valid: true,
+      role: 'design_layer',
+      acceptChildren: kind === 'design_frame' || kind === 'design_component',
+      category: 'design'
+    };
+  }
+  if (DESIGN_MODIFIER_KIND_SET.has(kind)) {
+    return { valid: true, role: 'design_modifier', acceptChildren: false, category: 'design' };
+  }
+  if (DESIGN_VARIABLE_KIND_SET.has(kind)) {
+    return { valid: true, role: 'design_variable', acceptChildren: false, category: 'design' };
+  }
+  if (kind === 'style') {
+    return { valid: true, role: 'style_token', acceptChildren: false, category: 'design' };
+  }
+  if (kind === 'tpl_root' || kind === 'tpl_part') {
+    return isTemplateScope
+      ? { valid: true, role: 'template_part', acceptChildren: kind === 'tpl_root', category: 'template' }
+      : {
+          valid: false,
+          role: 'invalid',
+          acceptChildren: false,
+          category: 'template',
+          reason: 'Template parts can only be dropped while editing a ControlTemplate'
+        };
+  }
+  if (DESIGN_META_PREVIEW_EXCLUDED.has(kind)) {
+    return {
+      valid: false,
+      role: 'invalid',
+      acceptChildren: false,
+      category: 'view',
+      reason: 'Live preview workbenches belong on the ◈ Graph Canvas'
+    };
+  }
+
+  const category = getCategoryForNodeKind(kind);
+  if (category === 'view') {
+    const isContainer = DESIGN_UI_CONTAINER_KINDS.has(kind);
+    return {
+      valid: true,
+      role: isContainer ? 'ui_container' : 'ui_control',
+      acceptChildren: isContainer,
+      category: 'view'
+    };
+  }
+
+  return {
+    valid: false,
+    role: 'invalid',
+    acceptChildren: false,
+    category,
+    reason: `Non-UI node (${category}) — drop onto ◈ Graph Canvas instead`
+  };
+}
+
+export function isNodeKindValidForDesignCanvas(kind: NodeKind, isTemplateScope = false): boolean {
+  return classifyNodeForDesignCanvas(kind, isTemplateScope).valid;
+}
+
+export interface DropNodeOntoDesignCanvasOpts {
+  kind: NodeKind;
+  worldX: number;
+  worldY: number;
+  targetLayerNodeId?: string | null;
+  snapGrid?: number;
+  extraProps?: Partial<GraphNode>;
+  isTemplateScope?: boolean;
+}
+
+export interface DropNodeOntoDesignCanvasResult {
+  ok: boolean;
+  node?: GraphNode;
+  addedEdgeIds: string[];
+  nestedIntoName?: string;
+  appliedToName?: string;
+  summary: string;
+  reason?: string;
+}
+
+/**
+ * Drops ANY UI-valid palette node onto the WYSIWYG Vector Design Canvas, placing it cleanly in BOTH
+ * Design Artboard world coordinates AND Graph Canvas coordinates, and auto-wiring semantic parent/style/page edges.
+ */
+export function dropNodeOntoDesignCanvas(
+  graph: SpecGraph,
+  opts: DropNodeOntoDesignCanvasOpts
+): DropNodeOntoDesignCanvasResult {
+  const isTpl =
+    opts.isTemplateScope ?? graph.nodes.some((n) => n.kind === 'tpl_root' || n.kind === 'tpl_part');
+  const cap = classifyNodeForDesignCanvas(opts.kind, isTpl);
+  if (!cap.valid) {
+    return {
+      ok: false,
+      addedEdgeIds: [],
+      summary: cap.reason || `'${opts.kind}' is not valid for the Design Canvas`,
+      reason: cap.reason
+    };
+  }
+
+  const snap = Math.max(1, opts.snapGrid ?? 8);
+  const wx = Math.round(opts.worldX / snap) * snap;
+  const wy = Math.round(opts.worldY / snap) * snap;
+
+  const targetNode = opts.targetLayerNodeId
+    ? graph.nodes.find((n) => n.id === opts.targetLayerNodeId) || null
+    : null;
+
+  // Choose tidy Graph Canvas coordinates near target parent (or clean open right slot)
+  const count = graph.nodes.filter((n) => n.kind === opts.kind).length + 1;
+  let graphX: number;
+  let graphY: number;
+  if (targetNode) {
+    const siblingsNear = graph.nodes.filter(
+      (n) => Math.abs(n.x - (targetNode.x + 270)) < 120
+    ).length;
+    graphX = Math.round(targetNode.x + 270);
+    graphY = Math.round(targetNode.y + siblingsNear * 124);
+  } else {
+    const maxX = graph.nodes.reduce((m, n) => (n.kind === 'group' ? m : Math.max(m, n.x)), 80);
+    graphX = Math.round(maxX + 270);
+    graphY = Math.round(80 + ((count - 1) % 5) * 128);
+  }
+
+  const newNode = Object.assign(
+    createDefaultNode(opts.kind, count, graphX, graphY),
+    opts.extraProps || {}
+  ) as GraphNode;
+
+  // Apply exact Design Artboard world position (non-destructive designMeta for standard UI/View nodes)
+  if (
+    newNode.kind === 'design_frame' ||
+    newNode.kind === 'design_text' ||
+    newNode.kind === 'design_vector_atom' ||
+    newNode.kind === 'design_component' ||
+    newNode.kind === 'design_instance'
+  ) {
+    newNode.designX = wx;
+    newNode.designY = wy;
+  } else if (cap.role === 'ui_container' || cap.role === 'ui_control' || cap.role === 'template_part') {
+    newNode.designMeta = { ...(newNode.designMeta || {}), x: wx, y: wy };
+  }
+
+  graph.nodes.push(newNode);
+  const addedEdgeIds: string[] = [];
+  const addEdge = (fromNode: string, fromPort: string, toNode: string, toPort: string) => {
+    const id = uid('de');
+    graph.edges.push({ id, fromNode, fromPort, toNode, toPort });
+    addedEdgeIds.push(id);
+  };
+
+  let nestedIntoName: string | undefined;
+  let appliedToName: string | undefined;
+  const pageNode = graph.nodes.find((n) => n.kind === 'design_page');
+
+  if (cap.role === 'design_layer') {
+    if (targetNode && (targetNode.kind === 'design_frame' || targetNode.kind === 'design_component') && targetNode.id !== newNode.id) {
+      addEdge(newNode.id, 'layer', targetNode.id, 'children');
+      nestedIntoName = targetNode.name;
+    } else if (pageNode && pageNode.id !== newNode.id) {
+      addEdge(newNode.id, 'layer', pageNode.id, 'layers');
+    }
+  } else if (cap.role === 'design_modifier') {
+    const portPair =
+      newNode.kind === 'design_paint_atom'
+        ? ['paint', 'paint']
+        : newNode.kind === 'design_effect_atom'
+          ? ['effect', 'effect']
+          : ['layout', 'layout'];
+    if (targetNode && DESIGN_LAYER_KIND_SET.has(targetNode.kind)) {
+      addEdge(newNode.id, portPair[0], targetNode.id, portPair[1]);
+      appliedToName = targetNode.name;
+    }
+  } else if (cap.role === 'design_variable') {
+    if (newNode.kind === 'design_variable_atom' && pageNode) {
+      addEdge(newNode.id, 'variable', pageNode.id, 'variables');
+    }
+  } else if (cap.role === 'style_token') {
+    if (targetNode && targetNode.category === 'view') {
+      addEdge(newNode.id, 'style', targetNode.id, 'style');
+      appliedToName = targetNode.name;
+    }
+  } else if (cap.role === 'template_part') {
+    const tplRoot =
+      (targetNode && targetNode.kind === 'tpl_root' ? targetNode : null) ||
+      graph.nodes.find((n) => n.kind === 'tpl_root') ||
+      null;
+    if (newNode.kind === 'tpl_part' && tplRoot && tplRoot.id !== newNode.id) {
+      addEdge(tplRoot.id, 'parts', newNode.id, 'parent');
+      nestedIntoName = tplRoot.name;
+    }
+  } else if (cap.role === 'ui_container' || cap.role === 'ui_control') {
+    // Find nearest compatible UI container parent if dropped over a UI container or inside one of its children
+    let parentContainer: GraphNode | null = null;
+    if (targetNode && DESIGN_UI_CONTAINER_KINDS.has(targetNode.kind) && targetNode.id !== newNode.id) {
+      parentContainer = targetNode;
+    } else if (targetNode && targetNode.category === 'view') {
+      const parentEdge = graph.edges.find(
+        (e) => e.toNode === targetNode.id && (e.toPort === 'parent' || e.fromPort === 'children')
+      );
+      if (parentEdge) {
+        const p = graph.nodes.find((n) => n.id === parentEdge.fromNode);
+        if (p && DESIGN_UI_CONTAINER_KINDS.has(p.kind)) parentContainer = p;
+      }
+    }
+    if (parentContainer) {
+      addEdge(parentContainer.id, 'children', newNode.id, 'parent');
+      nestedIntoName = parentContainer.name;
+    }
+  }
+
+  const summary = nestedIntoName
+    ? `Dropped ${newNode.name} (${newNode.kind}) inside "${nestedIntoName}"`
+    : appliedToName
+      ? `Applied ${newNode.name} (${newNode.kind}) → "${appliedToName}"`
+      : `Dropped ${newNode.name} (${newNode.kind}) onto Design Canvas (${wx}, ${wy})`;
+
+  return { ok: true, node: newNode, addedEdgeIds, nestedIntoName, appliedToName, summary };
 }

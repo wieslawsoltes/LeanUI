@@ -3,7 +3,9 @@ import {
   applyDesignLayerPatch,
   auditDesignHeuristics,
   autoFixDesignHeuristics,
+  classifyNodeForDesignCanvas,
   createDefaultNode,
+  dropNodeOntoDesignCanvas,
   exportGraphToFigmaBundle,
   generateDesignGraphFromPrompt,
   projectGraphToDesignScene,
@@ -11,6 +13,7 @@ import {
   type DesignFrameNode,
   type DesignSceneLayer,
   type DesignVectorAtomNode,
+  type GraphNode,
   type NodeKind,
   type SpecGraph
 } from '@leanui/core';
@@ -66,6 +69,66 @@ const vpState: DesignViewportState = {
 
 let activeSceneLayersForFit: DesignSceneLayer[] = [];
 let globalDesignKeysBound = false;
+
+export function designClientToWorld(clientX: number, clientY: number): { x: number; y: number } {
+  const viewport = document.querySelector<HTMLElement>('#designStage #vdViewport');
+  if (!viewport) return { x: 48, y: 48 };
+  const rect = viewport.getBoundingClientRect();
+  return {
+    x: Math.round((clientX - rect.left - vpState.panX) / vpState.zoom),
+    y: Math.round((clientY - rect.top - vpState.panY) / vpState.zoom)
+  };
+}
+
+export function panDesignCanvasBy(dx: number, dy: number): void {
+  vpState.panX += dx;
+  vpState.panY += dy;
+  applyDesignCameraDom();
+}
+
+export function dropPaletteNodeOntoDesignStage(
+  state: StudioState,
+  callbacks: { refreshAll: (opts?: { rebuildPreview?: boolean; skipInspector?: boolean }) => void; showToast?: (msg: string, tone?: 'info' | 'ok' | 'warn') => void },
+  opts: {
+    kind: NodeKind;
+    clientX: number;
+    clientY: number;
+    targetLayerNodeId?: string | null;
+    extraProps?: Partial<GraphNode>;
+  }
+): { ok: boolean; nodeId?: string; summary: string } {
+  const isTpl = state.nodes.some((n) => n.kind === 'tpl_root' || n.kind === 'tpl_part');
+  const cap = classifyNodeForDesignCanvas(opts.kind, isTpl);
+  if (!cap.valid) {
+    const msg = `⊘ ${opts.kind}: ${cap.reason || 'Non-UI node — drop onto ◈ Graph Canvas instead'}`;
+    callbacks.showToast?.(msg, 'warn');
+    return { ok: false, summary: msg };
+  }
+
+  pushHistory(state);
+  const worldPt = designClientToWorld(opts.clientX, opts.clientY);
+  const graph: SpecGraph = { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges };
+  const res = dropNodeOntoDesignCanvas(graph, {
+    kind: opts.kind,
+    worldX: worldPt.x,
+    worldY: worldPt.y,
+    targetLayerNodeId: opts.targetLayerNodeId || null,
+    snapGrid: vpState.showGrid ? 8 : 1,
+    extraProps: opts.extraProps,
+    isTemplateScope: isTpl
+  });
+
+  if (!res.ok || !res.node) {
+    callbacks.showToast?.(res.summary, 'warn');
+    return { ok: false, summary: res.summary };
+  }
+
+  state.selectedNodeIds.clear();
+  state.selectedNodeIds.add(res.node.id);
+  callbacks.refreshAll({ rebuildPreview: true });
+  callbacks.showToast?.(`🎨 ${res.summary}`, 'ok');
+  return { ok: true, nodeId: res.node.id, summary: res.summary };
+}
 
 function clampDesignZoom(z: number): number {
   return Math.max(MIN_DESIGN_ZOOM, Math.min(MAX_DESIGN_ZOOM, Number(z.toFixed(4))));
@@ -917,6 +980,46 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     // Prevent browser auto-scroll icon on middle-click inside viewport
     viewportEl.addEventListener('auxclick', (e) => {
       if (e.button === 1) e.preventDefault();
+    });
+
+    // 3. Native HTML5 Drag-and-Drop Fallback (Sub-Palette buttons & external HTML5 drags)
+    let html5HighlightEl: HTMLElement | null = null;
+    const clearHtml5Highlight = () => {
+      viewportEl.classList.remove('vd-drop-invalid', 'studio-dnd-surface-active');
+      if (html5HighlightEl) {
+        html5HighlightEl.classList.remove('vd-drop-target', 'studio-dnd-target-paint');
+        html5HighlightEl = null;
+      }
+    };
+    viewportEl.addEventListener('dragover', (e) => {
+      const hasKind = e.dataTransfer?.types.includes('application/x-leanui-node-kind');
+      if (!hasKind) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      clearHtml5Highlight();
+      const hitLayer = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-vd-layer]');
+      if (hitLayer) {
+        html5HighlightEl = hitLayer;
+        hitLayer.classList.add('vd-drop-target');
+      } else {
+        viewportEl.classList.add('studio-dnd-surface-active');
+      }
+    });
+    viewportEl.addEventListener('dragleave', (e) => {
+      if (!viewportEl.contains(e.relatedTarget as Node | null)) clearHtml5Highlight();
+    });
+    viewportEl.addEventListener('drop', (e) => {
+      clearHtml5Highlight();
+      const rawKind = e.dataTransfer?.getData('application/x-leanui-node-kind') as NodeKind | undefined;
+      if (!rawKind) return;
+      e.preventDefault();
+      const hitLayer = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-vd-layer]');
+      dropPaletteNodeOntoDesignStage(state, callbacks, {
+        kind: rawKind,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        targetLayerNodeId: hitLayer?.dataset.vdLayer || null
+      });
     });
 
     // Auto-Fit artboards smoothly on first load of a new graph

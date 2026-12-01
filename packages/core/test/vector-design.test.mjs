@@ -11,6 +11,7 @@ import {
   applyDesignLayerPatch,
   auditDesignHeuristics,
   autoFixDesignHeuristics,
+  classifyNodeForDesignCanvas,
   clonePreset,
   createDefaultNode,
   decomposeComplexNodeToAtomicGraph,
@@ -21,12 +22,14 @@ import {
   designPageToSubGraph,
   designSystemBoardToSubGraph,
   designTextToSubGraph,
+  dropNodeOntoDesignCanvas,
   exportGraphToFigmaBundle,
   generateDesignGraphFromPrompt,
   getEffectiveNodeSize,
   getNodePorts,
   isAtomicNodeKind,
   isDesignArtboardNode,
+  isNodeKindValidForDesignCanvas,
   projectGraphToDesignScene,
   resetNodeSizes,
   setNodeSize
@@ -271,4 +274,78 @@ test('Universal Design Mode works seamlessly on ALL existing non-design samples 
     const sc = projectGraphToDesignScene(g);
     assert.ok(sc.flatLayers.length >= 1, `Preset ${preset.key} should project cleanly into Design Mode without refactoring`);
   }
+});
+
+test('Palette Drag & Drop to Designer: UI validity classifier & smart auto-wiring engine', () => {
+  // 1. Valid UI / Design / Style / Variable kinds
+  for (const k of [
+    'design_frame', 'design_text', 'design_vector_atom', 'design_component', 'design_instance',
+    'design_paint_atom', 'design_effect_atom', 'design_layout_atom', 'design_variable_atom',
+    'style', 'resource', 'container', 'card', 'button', 'text', 'input', 'stat', 'badge',
+    'nav_rail', 'tab_view', 'ribbon', 'canvas_2d', 'viewport_3d', 'hmi_dcs_console',
+    'ui_shader_surface', 'shader_compute_studio', 'matrix_workbench_view', 'dynsys_scope_view'
+  ]) {
+    assert.equal(isNodeKindValidForDesignCanvas(k, false), true, `${k} must be valid for Designer DnD`);
+  }
+
+  // 2. Non-UI kinds strictly rejected for Designer DnD
+  for (const k of [
+    'state', 'computed', 'action', 'invariant', 'lean_theorem', 'lean_def',
+    'domain_entity', 'db_column', 'di_container', 'dcs_pid_controller',
+    'shader_math_atom', 'matrix_op', 'audio_oscillator', 'physics_body', 'group', 'reroute',
+    'app_preview', 'design_artboard_view', 'design_system_board'
+  ]) {
+    const cap = classifyNodeForDesignCanvas(k, false);
+    assert.equal(cap.valid, false, `${k} must be rejected as non-UI on Designer`);
+    assert.ok(cap.reason);
+  }
+
+  // 3. ControlTemplate parts valid ONLY in template scope
+  assert.equal(isNodeKindValidForDesignCanvas('tpl_part', false), false);
+  assert.equal(isNodeKindValidForDesignCanvas('tpl_part', true), true);
+
+  // 4. Smart drop & auto-wiring onto a Design Frame nests child cleanly
+  const saas = clonePreset('vector_design_saas_studio');
+  const mainFrame = saas.nodes.find((n) => n.id === 'df_main');
+  const dropText = dropNodeOntoDesignCanvas(saas, {
+    kind: 'design_text',
+    worldX: 125,
+    worldY: 83,
+    targetLayerNodeId: mainFrame.id
+  });
+  assert.equal(dropText.ok, true);
+  assert.equal(dropText.nestedIntoName, mainFrame.name);
+  assert.equal(dropText.node.designX, 128, 'Should snap to 8pt grid');
+  assert.equal(dropText.addedEdgeIds.length, 1);
+
+  // 5. Dropping a design_paint_atom onto a frame wires its paint port automatically
+  const dropPaint = dropNodeOntoDesignCanvas(saas, {
+    kind: 'design_paint_atom',
+    worldX: 100,
+    worldY: 100,
+    targetLayerNodeId: mainFrame.id
+  });
+  assert.equal(dropPaint.ok, true);
+  assert.equal(dropPaint.appliedToName, mainFrame.name);
+  assert.equal(dropPaint.addedEdgeIds.length, 1);
+
+  // 6. Dropping a standard UI button onto Counter's container nests inside CounterCard with 0 orphan warnings!
+  const counter = clonePreset('counter');
+  const card = counter.nodes.find((n) => n.kind === 'container');
+  const dropBtn = dropNodeOntoDesignCanvas(counter, {
+    kind: 'button',
+    worldX: 64,
+    worldY: 96,
+    targetLayerNodeId: card.id
+  });
+  assert.equal(dropBtn.ok, true);
+  assert.equal(dropBtn.nestedIntoName, card.name);
+  assert.equal(dropBtn.node.designMeta?.x, 64);
+  assert.equal(dropBtn.node.width, undefined, 'Must not bloat Graph Canvas card width');
+
+  // 7. Rejecting a non-UI node (`lean_theorem`) never mutates the graph!
+  const beforeLen = counter.nodes.length;
+  const rej = dropNodeOntoDesignCanvas(counter, { kind: 'lean_theorem', worldX: 40, worldY: 40 });
+  assert.equal(rej.ok, false);
+  assert.equal(counter.nodes.length, beforeLen);
 });

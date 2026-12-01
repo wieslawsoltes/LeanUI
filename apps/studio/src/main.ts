@@ -43,6 +43,7 @@ import {
   copySelection as copySelectionOp,
   createBlankSolution,
   createDefaultNode,
+  isNodeKindValidForDesignCanvas,
   designArtboardViewToSubGraph,
   designComponentToSubGraph,
   designFrameToSubGraph,
@@ -642,6 +643,19 @@ function renderDocumentTabs(): void {
   if (splitResizerEl) splitResizerEl.hidden = showEmptyStage || !isDesignSplit;
   const designStageEl = document.getElementById('designStage');
   if (designStageEl) designStageEl.hidden = showEmptyStage || (mode !== 'design' && !isDesignSplit);
+
+  const palForDesign = document.getElementById('panel-palette');
+  if (palForDesign) {
+    const inDesign = !showEmptyStage && (mode === 'design' || isDesignSplit);
+    palForDesign.dataset.designMode = inDesign ? 'true' : 'false';
+    if (inDesign) {
+      const tplScope = isInControlTemplateScope(state);
+      palForDesign.querySelectorAll<HTMLElement>('.palette-btn[data-add-kind]').forEach((btn) => {
+        const k = btn.dataset.addKind as NodeKind | undefined;
+        if (k) btn.dataset.designValid = isNodeKindValidForDesignCanvas(k, tplScope) ? 'true' : 'false';
+      });
+    }
+  }
   getRequiredEl('appFlowStage').hidden = state.solutionClosed || mode !== 'appflow';
   getRequiredEl('explodeStage').hidden = state.solutionClosed || mode !== 'explode';
   getRequiredEl('orbit3dStage').hidden = state.solutionClosed || mode !== 'orbit3d';
@@ -937,14 +951,25 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   state.invalidEdgeIds = result.invalidEdgeIds;
   state.invalidNodeIds = result.invalidNodeIds;
 
-  // Adapt Node Palette scope visibility dynamically for ControlTemplate vs Built-In Template vs App mode + Contextual Sub-Palettes
+  // Adapt Node Palette scope visibility dynamically for ControlTemplate vs Built-In Template vs App mode + Design Mode UI-droppable tags
   const paletteEl = document.getElementById('panel-palette');
   if (paletteEl) {
-    paletteEl.dataset.editorScope = isInControlTemplateScope(state)
+    const tplScope = isInControlTemplateScope(state);
+    paletteEl.dataset.editorScope = tplScope
       ? 'control_template'
       : state.editingTemplate
         ? 'builtin_template'
         : 'app';
+    const inDesignStage = state.centerStageMode === 'design' || state.centerStageMode === 'design_split';
+    paletteEl.dataset.designMode = inDesignStage ? 'true' : 'false';
+    if (inDesignStage) {
+      paletteEl.querySelectorAll<HTMLElement>('.palette-btn[data-add-kind]').forEach((btn) => {
+        const k = btn.dataset.addKind as NodeKind | undefined;
+        if (!k) return;
+        const ok = isNodeKindValidForDesignCanvas(k, tplScope);
+        btn.dataset.designValid = ok ? 'true' : 'false';
+      });
+    }
   }
   renderContextualSubPalette();
 

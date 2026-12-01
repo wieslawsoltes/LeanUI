@@ -2,6 +2,7 @@ import {
   CONTAINER_VIEW_KINDS,
   NODE_CARD_HEIGHT,
   NODE_CARD_WIDTH,
+  classifyNodeForDesignCanvas,
   createDefaultNode,
   escapeHtml,
   extractModuleExports,
@@ -28,6 +29,11 @@ import {
   type DragDropFeedback
 } from './canvas-dnd.js';
 import { showToast } from './dom.js';
+import {
+  designClientToWorld,
+  dropPaletteNodeOntoDesignStage,
+  panDesignCanvasBy
+} from './design-canvas-stage.js';
 import { dropModuleOntoExplode } from './explode-stage.js';
 import {
   dropModuleOntoMultiView,
@@ -63,6 +69,9 @@ interface ResolvedDropTarget {
     | 'none'
     | 'graph_canvas'
     | 'graph_node'
+    | 'design_canvas'
+    | 'design_layer'
+    | 'design_invalid'
     | 'preview_widget'
     | 'preview_root'
     | 'inspector_input'
@@ -83,7 +92,7 @@ interface ResolvedDropTarget {
     | 'explorer_folder'
     | 'doc_tabs';
   label: string;
-  accentMode: 'none' | 'valid' | 'valid-bind' | 'valid-wire' | 'valid-paint';
+  accentMode: 'none' | 'valid' | 'valid-bind' | 'valid-wire' | 'valid-paint' | 'invalid';
   highlightEl?: HTMLElement | null;
   highlightClass?: string;
   insertLine?: { x: number; y: number; w: number; h: number; orientation: 'horizontal' | 'vertical' } | null;
@@ -1061,6 +1070,97 @@ function resolveDropTarget(
     }
   }
 
+  // K2. WYSIWYG Vector Design Canvas (`#designStage #vdViewport` — works in BOTH Design & Split Graph|Design modes!)
+  const designStageEl = document.getElementById('designStage');
+  const designVp = designStageEl && !designStageEl.hidden ? designStageEl.querySelector<HTMLElement>('#vdViewport') : null;
+  if (pointInEl(designVp, cx, cy)) {
+    const hoveredLayerEl = elAtPoint?.closest<HTMLElement>('#vdViewport [data-vd-layer]') || null;
+    const hoveredLayerId = hoveredLayerEl?.dataset.vdLayer || null;
+    const hoveredNode = hoveredLayerId ? getNodeById(state.nodes, hoveredLayerId) : null;
+
+    if (payload.type === 'palette_node') {
+      const isTplScope = state.nodes.some((n) => n.kind === 'tpl_root' || n.kind === 'tpl_part');
+      const cap = classifyNodeForDesignCanvas(payload.kind, isTplScope);
+      if (!cap.valid) {
+        return {
+          kind: 'design_invalid',
+          label: `⊘ ${payload.label}: ${cap.reason || 'Non-UI node — drop onto ◈ Graph Canvas'}`,
+          accentMode: 'invalid',
+          highlightEl: designVp,
+          highlightClass: 'vd-drop-invalid'
+        };
+      }
+
+      if ((cap.role === 'design_modifier' || cap.role === 'style_token') && hoveredNode && hoveredLayerEl) {
+        return {
+          kind: 'design_layer',
+          label: `🎨 Apply ${payload.label} → "${hoveredNode.name}"`,
+          accentMode: 'valid-paint',
+          highlightEl: hoveredLayerEl,
+          highlightClass: 'studio-dnd-target-paint',
+          targetId: hoveredNode.id
+        };
+      }
+      if (cap.role === 'design_variable') {
+        return {
+          kind: 'design_canvas',
+          label: `+ Add Token ${payload.label} to Design Variables`,
+          accentMode: 'valid-bind',
+          highlightEl: designVp,
+          highlightClass: 'studio-dnd-surface-active'
+        };
+      }
+      if (hoveredNode && hoveredLayerEl) {
+        const isContainerTarget =
+          hoveredNode.kind === 'design_frame' ||
+          hoveredNode.kind === 'design_component' ||
+          hoveredNode.kind === 'tpl_root' ||
+          CONTAINER_VIEW_KINDS.has(hoveredNode.kind);
+        if (isContainerTarget) {
+          return {
+            kind: 'design_layer',
+            label: `⬇ Nest ${payload.label} inside "${hoveredNode.name}"`,
+            accentMode: 'valid',
+            highlightEl: hoveredLayerEl,
+            highlightClass: 'vd-drop-target',
+            targetId: hoveredNode.id
+          };
+        }
+      }
+      const wpt = designClientToWorld(cx, cy);
+      return {
+        kind: 'design_canvas',
+        label: `🎨 Drop ${payload.label} on Design Canvas (${Math.round(wpt.x / 8) * 8}, ${Math.round(wpt.y / 8) * 8})`,
+        accentMode: 'valid',
+        highlightEl: designVp,
+        highlightClass: 'studio-dnd-surface-active',
+        targetId: hoveredNode?.id || null
+      };
+    }
+
+    if (
+      hoveredNode &&
+      hoveredLayerEl &&
+      (payload.type === 'state_field' || payload.type === 'action_node' || payload.type === 'property_value' || payload.type === 'schema_field')
+    ) {
+      const isPaint = payload.type === 'property_value';
+      const srcLabel =
+        payload.type === 'property_value'
+          ? payload.propLabel
+          : payload.type === 'action_node'
+            ? payload.actionName
+            : payload.fieldName;
+      return {
+        kind: 'design_layer',
+        label: isPaint ? `🎨 Paint ${srcLabel} → "${hoveredNode.name}"` : `⌖ Bind ${srcLabel} → "${hoveredNode.name}"`,
+        accentMode: isPaint ? 'valid-paint' : 'valid-bind',
+        highlightEl: hoveredLayerEl,
+        highlightClass: isPaint ? 'studio-dnd-target-paint' : 'studio-dnd-target-bind',
+        targetId: hoveredNode.id
+      };
+    }
+  }
+
   // L. Graph Canvas (`#canvasViewport`)
   const canvasVp = document.getElementById('canvasViewport');
   if (pointInEl(canvasVp, cx, cy)) {
@@ -1326,6 +1426,16 @@ export function initUniversalStudioDragDrop(
           helpers.applyCanvasTransform(state, callbacks);
           updateDragVisuals();
         }
+      } else if (latestResolved.kind === 'design_canvas' || latestResolved.kind === 'design_layer') {
+        const designVpEl = document.querySelector<HTMLElement>('#designStage #vdViewport');
+        if (designVpEl) {
+          const vpRect = designVpEl.getBoundingClientRect();
+          const { vx, vy } = computeEdgeAutoPanDelta(vpRect, lastX, lastY);
+          if (vx !== 0 || vy !== 0) {
+            panDesignCanvasBy(vx, vy);
+            updateDragVisuals();
+          }
+        }
       }
       autoPanRaf = requestAnimationFrame(runAutoPanLoop);
     };
@@ -1347,6 +1457,38 @@ export function initUniversalStudioDragDrop(
           if (payload.type === 'solution_module' || payload.type === 'multiview_tile' || payload.type === 'workflow_card') {
             callbacks.openModuleTab(payload.moduleId);
             showToast(`Opened '${payload.moduleName}' in Editor Tab`);
+          }
+          return;
+        }
+        case 'design_invalid': {
+          if (payload.type === 'palette_node') {
+            showToast(resolved.label);
+            announceDndStatus(resolved.label);
+          }
+          return;
+        }
+        case 'design_canvas':
+        case 'design_layer': {
+          if (payload.type === 'palette_node') {
+            const res = dropPaletteNodeOntoDesignStage(
+              state,
+              { refreshAll: callbacks.refreshAll, showToast: (m) => showToast(m) },
+              {
+                kind: payload.kind,
+                clientX: cx,
+                clientY: cy,
+                targetLayerNodeId: resolved.targetId || null,
+                extraProps: payload.extraProps
+              }
+            );
+            announceDndStatus(res.summary);
+          } else if (
+            (payload.type === 'state_field' || payload.type === 'action_node' || payload.type === 'schema_field') &&
+            resolved.targetId
+          ) {
+            bindFieldOrActionToPreviewWidget(state, callbacks, payload, resolved.targetId);
+          } else if (payload.type === 'property_value' && resolved.targetId) {
+            applyPropertyOrTokenToNode(state, callbacks, payload, resolved.targetId);
           }
           return;
         }
