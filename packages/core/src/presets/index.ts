@@ -32,6 +32,9 @@ import { AUDIO_DSP_STUDIO_PRESET } from './audio-dsp-studio.js';
 import { VIDEO_FRAME_DSP_STUDIO_PRESET } from './video-frame-dsp-studio.js';
 import { OFFICE_RIBBON_WORD_PRESET } from './office-ribbon-word.js';
 import { OFFICE_RIBBON_SPREADSHEET_PRESET } from './office-ribbon-spreadsheet.js';
+import { ENTERPRISE_REPORTING_STUDIO_PRESET } from './enterprise-reporting-studio.js';
+import { PROVABLE_FORMS_WIZARD_PRESET } from './provable-forms-wizard.js';
+import { OFFICE_SUITE_PUBLISHER_PRESET } from './office-suite-publisher.js';
 
 export {
   COUNTER_PRESET,
@@ -65,7 +68,10 @@ export {
   AUDIO_DSP_STUDIO_PRESET,
   VIDEO_FRAME_DSP_STUDIO_PRESET,
   OFFICE_RIBBON_WORD_PRESET,
-  OFFICE_RIBBON_SPREADSHEET_PRESET
+  OFFICE_RIBBON_SPREADSHEET_PRESET,
+  ENTERPRISE_REPORTING_STUDIO_PRESET,
+  PROVABLE_FORMS_WIZARD_PRESET,
+  OFFICE_SUITE_PUBLISHER_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -100,7 +106,10 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   audio_dsp_studio: AUDIO_DSP_STUDIO_PRESET,
   video_frame_dsp_studio: VIDEO_FRAME_DSP_STUDIO_PRESET,
   office_ribbon_word: OFFICE_RIBBON_WORD_PRESET,
-  office_ribbon_spreadsheet: OFFICE_RIBBON_SPREADSHEET_PRESET
+  office_ribbon_spreadsheet: OFFICE_RIBBON_SPREADSHEET_PRESET,
+  enterprise_reporting_studio: ENTERPRISE_REPORTING_STUDIO_PRESET,
+  provable_forms_wizard: PROVABLE_FORMS_WIZARD_PRESET,
+  office_suite_publisher: OFFICE_SUITE_PUBLISHER_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -135,7 +144,10 @@ export const PRESET_LIST: PresetDefinition[] = [
   AUDIO_DSP_STUDIO_PRESET,
   VIDEO_FRAME_DSP_STUDIO_PRESET,
   OFFICE_RIBBON_WORD_PRESET,
-  OFFICE_RIBBON_SPREADSHEET_PRESET
+  OFFICE_RIBBON_SPREADSHEET_PRESET,
+  ENTERPRISE_REPORTING_STUDIO_PRESET,
+  PROVABLE_FORMS_WIZARD_PRESET,
+  OFFICE_SUITE_PUBLISHER_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

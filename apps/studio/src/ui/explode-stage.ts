@@ -472,6 +472,30 @@ class ExplodeStageController {
       if (n.kind === 'doc_style') {
         return { accent: '#ec4899', subText: `${n.docTheme} · ${n.pageSize.toUpperCase()}`, badgeText: 'DOC STYLE' };
       }
+      if (n.kind === 'report_band') {
+        return { accent: '#f59e0b', subText: `${n.bandKind} · ${n.title}`, badgeText: 'RPT BAND' };
+      }
+      if (n.kind === 'report_field') {
+        return { accent: '#fbbf24', subText: `${n.fieldKind} · ${n.label}`, badgeText: 'RPT FLD' };
+      }
+      if (n.kind === 'report_chart') {
+        return { accent: '#f97316', subText: `${n.chartKind} · ${n.title}`, badgeText: 'CHART' };
+      }
+      if (n.kind === 'form_section') {
+        return { accent: '#059669', subText: `Step ${n.stepOrder} · ${n.title}`, badgeText: 'FORM SEC' };
+      }
+      if (n.kind === 'form_field') {
+        return { accent: '#34d399', subText: `${n.fieldType} · ${n.fieldKey}`, badgeText: 'FORM FLD' };
+      }
+      if (n.kind === 'office_sheet') {
+        return { accent: '#16a34a', subText: `${n.sheetName} (${n.columns.length} cols)`, badgeText: 'XLSX' };
+      }
+      if (n.kind === 'office_slide') {
+        return { accent: '#ea580c', subText: `${n.slideLayout} · ${n.title}`, badgeText: 'PPTX' };
+      }
+      if (n.kind === 'office_section') {
+        return { accent: '#2563eb', subText: `H${n.headingLevel} · ${n.heading}`, badgeText: 'DOCX' };
+      }
       if (n.kind === 'audio_clip') {
         return { accent: '#34d399', subText: `${n.sourceKind} · ${n.sampleRate}Hz`, badgeText: 'AUDIO' };
       }

@@ -370,6 +370,28 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `${node.icon || ''} ${node.label} (${node.buttonKind}/${node.size})`;
     case 'ribbon_gallery':
       return `Gallery "${node.title}" (${(node.items || []).length} styles)`;
+    case 'report_document':
+      return `<report:${node.pageSize}> "${node.title}"${node.groupByField ? ` • grp:${node.groupByField}` : ''}`;
+    case 'report_band':
+      return `${node.bandKind} "${node.title}"${node.subGraph?.nodes?.length ? ` • ↗ ${node.subGraph.nodes.length}` : ''}`;
+    case 'report_field':
+      return `${node.fieldKind}: ${node.label} (${node.format})${node.expr ? ` = ${node.expr}` : ''}`;
+    case 'report_chart':
+      return `${node.chartKind} chart "${node.title}" (${node.labelField}→${node.valueField})`;
+    case 'form_builder':
+      return `<form:${node.layoutMode}> "${node.title}"`;
+    case 'form_section':
+      return `Step ${node.stepOrder || 1} "${node.title}" (${node.columns || 2} cols)`;
+    case 'form_field':
+      return `${node.fieldType}: ${node.fieldKey}${node.required ? ' *' : ''}${node.computedExpr ? ` = ${node.computedExpr}` : ''}`;
+    case 'office_document':
+      return `<office:${node.officeFormat}> "${node.title}"`;
+    case 'office_sheet':
+      return `XLSX "${node.sheetName}" (${node.columns.length} cols${node.formulaRows?.length ? ' • Σ' : ''})`;
+    case 'office_slide':
+      return `PPTX [${node.slideLayout}] "${node.title}"`;
+    case 'office_section':
+      return `DOCX H${node.headingLevel || 1} "${node.heading}"`;
   }
 }
 
@@ -609,6 +631,28 @@ function getNodeHeaderType(node: GraphNode): string {
       return node.buttonKind;
     case 'ribbon_gallery':
       return 'Gallery';
+    case 'report_document':
+      return 'Report';
+    case 'report_band':
+      return 'Band';
+    case 'report_field':
+      return node.fieldKind === 'aggregate' ? 'Agg' : node.fieldKind === 'kpi' ? 'KPI' : 'RptFld';
+    case 'report_chart':
+      return node.chartKind || 'Chart';
+    case 'form_builder':
+      return 'Form';
+    case 'form_section':
+      return `Step${node.stepOrder || 1}`;
+    case 'form_field':
+      return node.fieldType || 'Field';
+    case 'office_document':
+      return node.officeFormat.toUpperCase();
+    case 'office_sheet':
+      return 'XLSX';
+    case 'office_slide':
+      return 'PPTX';
+    case 'office_section':
+      return 'DOCX';
   }
 }
 
@@ -671,6 +715,20 @@ function getNodeMinimapColor(node: GraphNode): string {
       return '#0284c7';
     case 'doc_style':
       return '#ec4899';
+    case 'report_band':
+    case 'report_field':
+      return '#f59e0b';
+    case 'report_chart':
+      return '#f97316';
+    case 'form_section':
+    case 'form_field':
+      return '#10b981';
+    case 'office_sheet':
+      return '#16a34a';
+    case 'office_slide':
+      return '#ea580c';
+    case 'office_section':
+      return '#2563eb';
     case 'audio_clip':
     case 'audio_dsp':
       return '#10b981';
@@ -710,7 +768,13 @@ function isLogicEditable(node: GraphNode): boolean {
     node.kind === 'mock_stub' ||
     node.kind === 'doc_inline' ||
     node.kind === 'doc_list_item' ||
-    node.kind === 'doc_fragment'
+    node.kind === 'doc_fragment' ||
+    node.kind === 'report_band' ||
+    node.kind === 'report_field' ||
+    node.kind === 'report_chart' ||
+    node.kind === 'form_section' ||
+    node.kind === 'form_field' ||
+    node.kind === 'office_section'
   );
 }
 
@@ -733,7 +797,15 @@ function isSubProgramDrillable(node: GraphNode): boolean {
     node.kind === 'doc_table' ||
     node.kind === 'doc_callout' ||
     node.kind === 'doc_list_item' ||
-    node.kind === 'doc_fragment'
+    node.kind === 'doc_fragment' ||
+    node.kind === 'report_document' ||
+    node.kind === 'report_band' ||
+    node.kind === 'form_builder' ||
+    node.kind === 'form_section' ||
+    node.kind === 'office_document' ||
+    node.kind === 'office_sheet' ||
+    node.kind === 'office_slide' ||
+    node.kind === 'office_section'
   );
 }
 

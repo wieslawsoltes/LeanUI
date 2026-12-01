@@ -26,7 +26,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime } from '@leanui/codegen-common';
 
 function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
@@ -466,6 +466,15 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     }
     if (node.kind === 'ribbon') {
       return `${pad}<section data-lean-ribbon="${escapeHtml(node.name)}" data-accent="${escapeHtml(node.accentHex || '#185abd')}" data-file-label="${escapeHtml(node.fileLabel || 'File')}" data-active-tab="${escapeHtml(node.activeTabId || 'home')}" style="border:1px solid #d0d7e2;border-radius:8px;overflow:hidden;container-type:inline-size"></section>`;
+    }
+    if (node.kind === 'report_document') {
+      return `${pad}<section data-lean-report="${escapeHtml(node.name)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:16px;background:#ffffff;color:#0f172a"><h2 style="margin:0 0 6px;color:${escapeHtml(node.themeHex || '#2563eb')}">${escapeHtml(node.title)}</h2><p style="margin:0;color:#64748b">${escapeHtml(node.subtitle || 'Data-Driven Banded Report · PDF / Word / Excel / PowerPoint')}</p></section>`;
+    }
+    if (node.kind === 'form_builder') {
+      return `${pad}<section data-lean-form="${escapeHtml(node.name)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:16px;background:#ffffff;color:#0f172a"><h2 style="margin:0 0 6px;color:#10b981">${escapeHtml(node.title)}</h2><p style="margin:0;color:#64748b">${escapeHtml(node.subtitle || 'Provable Multi-Step Form · PDF / Word Export')}</p></section>`;
+    }
+    if (node.kind === 'office_document') {
+      return `${pad}<section data-lean-office="${escapeHtml(node.name)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:16px;background:#ffffff;color:#0f172a"><h2 style="margin:0 0 6px;color:${escapeHtml(node.themeHex || '#185abd')}">${escapeHtml(node.title)}</h2><p style="margin:0;color:#64748b">${escapeHtml(node.subject || 'Word (.docx) · Excel (.xlsx) · PowerPoint (.pptx) · Vector PDF')}</p></section>`;
     }
     if (node.kind === 'stepper') {
       const stepsHtml = (node.steps || []).map((s, i) => `<span class="badge">${i + 1}. ${escapeHtml(s)}</span>`).join(' ');
@@ -1110,7 +1119,7 @@ ${actionCases || '      default: break;'}
 
     render();
     DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
-${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}  </script>
+${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}${emitJsOfficeReportsFormsRuntime(graph)}  </script>
 </body>
 </html>
 `;

@@ -490,7 +490,10 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'draw', label: 'ctx : DrawCmd', portType: 'DrawCmd', color: '#f43f5e' },
           { id: 'scene', label: 'scene : Scene3D', portType: 'Scene3D', color: '#06b6d4' },
           { id: 'doc', label: 'doc : DocBlock', portType: 'DocBlock', color: '#0ea5e9' },
-          { id: 'inline', label: 'run : DocInline', portType: 'DocInline', color: '#a855f7' }
+          { id: 'inline', label: 'run : DocInline', portType: 'DocInline', color: '#a855f7' },
+          { id: 'band', label: 'band : ReportBand', portType: 'ReportBand', color: '#f59e0b' },
+          { id: 'form', label: 'form : FormSection', portType: 'FormSection', color: '#10b981' },
+          { id: 'office', label: 'office : OfficePart', portType: 'OfficePart', color: '#2563eb' }
         ]
       };
     case 'module_ref':
@@ -747,6 +750,12 @@ export function getNodePorts(node: GraphNode): NodePorts {
               'RibbonTab',
               'RibbonGroup',
               'RibbonItem',
+              'ReportBand',
+              'ReportPart',
+              'FormSection',
+              'FormField',
+              'OfficePart',
+              'OfficeDoc',
               'AnyValue'
             ],
             color: '#94a3b8'
@@ -1682,6 +1691,146 @@ export function getNodePorts(node: GraphNode): NodePorts {
         outputs: [
           { id: 'out', label: `Gallery : RibbonItem`, portType: 'RibbonItem', color: '#0284c7' },
           { id: 'onSelect', label: 'onSelect', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+
+    /* Data-Driven Reporting, Provable Forms & Full Office OpenXML / PDF Suite */
+    case 'report_document':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'bands', label: 'bands : ReportBand', portType: 'ReportBand', accepts: ['ReportBand', 'DocBlock', 'ReportPart'], color: '#f59e0b' },
+          { id: 'data', label: 'rows : List', portType: 'List', accepts: ['List', 'Nat', 'Int', 'String', 'Bool'], color: '#0ea5e9' },
+          { id: 'docStyle', label: 'style : DocStyle', portType: 'DocStyle', accepts: ['DocStyle'], color: '#ec4899' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [
+          { id: 'office', label: 'report : OfficePart', portType: 'OfficePart', color: '#2563eb' },
+          { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' }
+        ]
+      };
+    case 'report_band':
+      return {
+        inputs: [
+          { id: 'data', label: 'rows : List', portType: 'List', accepts: ['List', 'Nat', 'Int', 'String', 'Bool'], color: '#0ea5e9' },
+          { id: 'parts', label: 'parts : ReportPart', portType: 'ReportPart', accepts: ['ReportPart', 'DocBlock', 'DocInline', 'DrawCmd', 'Scene3D'], color: '#fbbf24' },
+          { id: 'blocks', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'ReportPart'], color: '#0ea5e9' }
+        ],
+        outputs: [
+          { id: 'band', label: `${node.bandKind} : ReportBand`, portType: 'ReportBand', color: '#f59e0b' },
+          { id: 'block', label: 'block : DocBlock', portType: 'DocBlock', color: '#0ea5e9' }
+        ]
+      };
+    case 'report_field':
+      return {
+        inputs: [
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'part', label: `${node.fieldKind} : ReportPart`, portType: 'ReportPart', color: '#fbbf24' },
+          { id: 'inline', label: 'run : DocInline', portType: 'DocInline', color: '#a855f7' },
+          { id: 'val', label: 'val : Any', portType: 'AnyValue', color: '#38bdf8' }
+        ]
+      };
+    case 'report_chart':
+      return {
+        inputs: [
+          { id: 'data', label: 'rows : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' }
+        ],
+        outputs: [
+          { id: 'part', label: `${node.chartKind} : ReportPart`, portType: 'ReportPart', color: '#f97316' },
+          { id: 'block', label: 'chart : DocBlock', portType: 'DocBlock', color: '#0ea5e9' }
+        ]
+      };
+    case 'form_builder':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'sections', label: 'sections : FormSection', portType: 'FormSection', accepts: ['FormSection', 'FormField'], color: '#10b981' },
+          { id: 'fields', label: 'fields : FormField', portType: 'FormField', accepts: ['FormField'], color: '#34d399' },
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' },
+          { id: 'di', label: 'di : Service', portType: 'Service', accepts: ['Service'], color: '#8b5cf6' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [
+          { id: 'onSubmit', label: 'onSubmit', portType: 'Event', color: '#f59e0b' },
+          { id: 'onChange', label: 'onChange', portType: 'Event', color: '#10b981' },
+          { id: 'valid', label: 'valid : Bool', portType: 'Bool', color: '#10b981' }
+        ]
+      };
+    case 'form_section':
+      return {
+        inputs: [
+          { id: 'fields', label: 'fields : FormField', portType: 'FormField', accepts: ['FormField', 'FormSection'], color: '#34d399' },
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'section', label: `Step ${node.stepOrder || 1} : FormSection`, portType: 'FormSection', color: '#10b981' },
+          { id: 'block', label: 'block : DocBlock', portType: 'DocBlock', color: '#0ea5e9' }
+        ]
+      };
+    case 'form_field':
+      return {
+        inputs: [
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'field', label: `${node.fieldType} : FormField`, portType: 'FormField', color: '#34d399' },
+          { id: 'val', label: `${node.fieldKey || 'val'} : Any`, portType: 'AnyValue', color: '#38bdf8' },
+          { id: 'valid', label: 'valid : Bool', portType: 'Bool', color: '#10b981' }
+        ]
+      };
+    case 'office_document':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'parts', label: 'parts : OfficePart', portType: 'OfficePart', accepts: ['OfficePart', 'DocBlock', 'ReportBand', 'ReportPart', 'FormSection'], color: '#2563eb' },
+          { id: 'blocks', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'OfficePart'], color: '#0ea5e9' },
+          { id: 'data', label: 'rows : List', portType: 'List', accepts: ['List', 'Nat', 'Int', 'String', 'Bool'], color: '#38bdf8' },
+          { id: 'docStyle', label: 'style : DocStyle', portType: 'DocStyle', accepts: ['DocStyle'], color: '#ec4899' },
+          STYLE_IN,
+          RESOURCE_IN
+        ],
+        outputs: [
+          { id: 'doc', label: `${node.officeFormat.toUpperCase()} : OfficeDoc`, portType: 'OfficeDoc', color: '#2563eb' },
+          { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' }
+        ]
+      };
+    case 'office_sheet':
+      return {
+        inputs: [
+          { id: 'rows', label: 'rows : List', portType: 'List', accepts: ['List'], color: '#0ea5e9' },
+          { id: 'rowNodes', label: 'rowNodes : DocTablePart', portType: 'DocTablePart', accepts: ['DocTablePart'], color: '#38bdf8' },
+          { id: 'parts', label: 'parts : ReportPart', portType: 'ReportPart', accepts: ['ReportPart'], color: '#fbbf24' }
+        ],
+        outputs: [
+          { id: 'part', label: `${node.sheetName || 'Sheet'} : OfficePart`, portType: 'OfficePart', color: '#16a34a' },
+          { id: 'block', label: 'table : DocBlock', portType: 'DocBlock', color: '#0ea5e9' }
+        ]
+      };
+    case 'office_slide':
+      return {
+        inputs: [
+          { id: 'blocks', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'ReportPart', 'DrawCmd', 'Scene3D'], color: '#0ea5e9' },
+          { id: 'parts', label: 'parts : ReportPart', portType: 'ReportPart', accepts: ['ReportPart', 'DocBlock'], color: '#fbbf24' },
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'part', label: `${node.slideLayout} : OfficePart`, portType: 'OfficePart', color: '#ea580c' },
+          { id: 'block', label: 'slide : DocBlock', portType: 'DocBlock', color: '#0ea5e9' }
+        ]
+      };
+    case 'office_section':
+      return {
+        inputs: [
+          { id: 'blocks', label: 'blocks : DocBlock', portType: 'DocBlock', accepts: ['DocBlock', 'ReportBand', 'ReportPart', 'FormSection', 'OfficePart'], color: '#0ea5e9' },
+          { id: 'data', label: 'bind : Any', portType: 'AnyValue', accepts: ['Nat', 'Int', 'String', 'Bool', 'List'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'part', label: `H${node.headingLevel || 1} : OfficePart`, portType: 'OfficePart', color: '#2563eb' },
+          { id: 'block', label: 'sec : DocBlock', portType: 'DocBlock', color: '#0ea5e9' }
         ]
       };
   }

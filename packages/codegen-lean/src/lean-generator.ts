@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanRibbonSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
+import { emitLeanDomainAndDi, emitLeanGraphics, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1146,6 +1146,15 @@ function emitModuleBody(
     if (node.kind === 'ribbon') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`OfficeRibbon(${node.name}, ${node.appTitle}, ${node.layoutMode})`)})`;
     }
+    if (node.kind === 'report_document') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`ReportDocument(${node.name}, ${node.title}, ${node.pageSize})`)})`;
+    }
+    if (node.kind === 'form_builder') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`FormBuilder(${node.name}, ${node.title}, ${node.layoutMode})`)})`;
+    }
+    if (node.kind === 'office_document') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`OfficeDocument(${node.name}, ${node.title}, ${node.officeFormat})`)})`;
+    }
     if (node.kind === 'stepper') {
       const edge = getIncomingEdge(graph.edges, node.id, 'active');
       const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -1891,6 +1900,15 @@ function emitModuleBody(
       if (node.kind === 'ribbon') {
         return `${pad}.text "section" ${JSON.stringify(`OfficeRibbon(${node.name})`)} "" "" none`;
       }
+      if (node.kind === 'report_document') {
+        return `${pad}.text "section" ${JSON.stringify(`ReportDocument(${node.name})`)} "" "" none`;
+      }
+      if (node.kind === 'form_builder') {
+        return `${pad}.text "section" ${JSON.stringify(`FormBuilder(${node.name})`)} "" "" none`;
+      }
+      if (node.kind === 'office_document') {
+        return `${pad}.text "section" ${JSON.stringify(`OfficeDocument(${node.name})`)} "" "" none`;
+      }
       if (node.kind === 'stepper') {
         const edge = getIncomingEdge(graph.edges, node.id, 'active');
         const src = edge ? getNodeById(graph.nodes, edge.fromNode) : null;
@@ -2094,6 +2112,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const ribbonLines = emitLeanRibbonSpecs(graph);
   if (ribbonLines.length) {
     lines.push(...ribbonLines);
+  }
+  const officeLines = emitLeanOfficeReportsForms(graph);
+  if (officeLines.length) {
+    lines.push(...officeLines);
   }
 
   if (importLeanUI) {

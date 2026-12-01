@@ -38,7 +38,13 @@ type EditableLogicNode = Extract<
       | 'mock_stub'
       | 'doc_inline'
       | 'doc_list_item'
-      | 'doc_fragment';
+      | 'doc_fragment'
+      | 'report_band'
+      | 'report_field'
+      | 'report_chart'
+      | 'form_section'
+      | 'form_field'
+      | 'office_section';
   }
 >;
 
@@ -49,6 +55,12 @@ function getLogicNodeExpr(n: EditableLogicNode): string {
   if (n.kind === 'doc_inline') return n.expr || '';
   if (n.kind === 'doc_list_item') return n.checkedExpr || '';
   if (n.kind === 'doc_fragment') return n.conditionExpr || '';
+  if (n.kind === 'report_band') return n.filterExpr || '';
+  if (n.kind === 'report_field') return n.expr || '';
+  if (n.kind === 'report_chart') return n.seriesExpr || '';
+  if (n.kind === 'form_section') return n.visibleExpr || '';
+  if (n.kind === 'form_field') return n.fieldType === 'computed' ? n.computedExpr || '' : n.validationExpr || n.visibleExpr || '';
+  if (n.kind === 'office_section') return n.conditionExpr || '';
   return n.expr || '';
 }
 
@@ -59,6 +71,14 @@ function setLogicNodeExpr(n: EditableLogicNode, val: string): void {
   else if (n.kind === 'doc_inline') n.expr = val;
   else if (n.kind === 'doc_list_item') n.checkedExpr = val;
   else if (n.kind === 'doc_fragment') n.conditionExpr = val;
+  else if (n.kind === 'report_band') n.filterExpr = val;
+  else if (n.kind === 'report_field') n.expr = val;
+  else if (n.kind === 'report_chart') n.seriesExpr = val;
+  else if (n.kind === 'form_section') n.visibleExpr = val;
+  else if (n.kind === 'form_field') {
+    if (n.fieldType === 'computed') n.computedExpr = val;
+    else n.validationExpr = val;
+  } else if (n.kind === 'office_section') n.conditionExpr = val;
   else n.expr = val;
 }
 
@@ -282,7 +302,7 @@ export class LogicEditorController {
     const node = state.nodes.find((n) => n.id === nodeId);
     if (
       !node ||
-      !['computed', 'predicate', 'invariant', 'action', 'proof_rule', 'lean_theorem', 'service_method', 'mock_stub', 'doc_inline', 'doc_list_item', 'doc_fragment'].includes(
+      !['computed', 'predicate', 'invariant', 'action', 'proof_rule', 'lean_theorem', 'service_method', 'mock_stub', 'doc_inline', 'doc_list_item', 'doc_fragment', 'report_band', 'report_field', 'report_chart', 'form_section', 'form_field', 'office_section'].includes(
         node.kind
       )
     ) {
@@ -788,6 +808,26 @@ export class LogicEditorController {
           symbolTypes[pName] = t;
         }
       });
+    }
+    if (this.targetNode?.kind === 'form_field' || this.targetNode?.kind === 'form_section') {
+      const registerFormFields = (nodes: typeof scopeNodes): void => {
+        for (const n of nodes) {
+          if (n.kind === 'form_field' && n.fieldKey) {
+            const ft = n.fieldType;
+            symbolTypes[n.fieldKey] =
+              ft === 'checkbox' ? 'Bool' : ft === 'number' || ft === 'currency' || ft === 'rating' || ft === 'computed' ? 'Int' : 'String';
+          }
+          if ('subGraph' in n && n.subGraph?.nodes?.length) registerFormFields(n.subGraph.nodes);
+        }
+      };
+      registerFormFields(scopeNodes);
+    }
+    if (this.targetNode?.kind === 'report_field' || this.targetNode?.kind === 'report_band' || this.targetNode?.kind === 'office_section') {
+      for (const col of getNodesByKind(scopeNodes, 'collection')) {
+        for (const f of col.schema || []) {
+          if (f.name && !symbolTypes[f.name]) symbolTypes[f.name] = f.type;
+        }
+      }
     }
     const collectionSchemas = getCollectionSchemas(scopeNodes);
     const customFuncs = getLeanDefFunctions(scopeNodes);

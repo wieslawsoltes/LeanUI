@@ -72,7 +72,15 @@ export interface SubProgramNavFrame {
     | 'doc_table'
     | 'doc_callout'
     | 'doc_list_item'
-    | 'doc_fragment';
+    | 'doc_fragment'
+    | 'report_document'
+    | 'report_band'
+    | 'form_builder'
+    | 'form_section'
+    | 'office_document'
+    | 'office_sheet'
+    | 'office_slide'
+    | 'office_section';
   resourceBundle?: ResourceBundleNode | null;
   parentGraph: SpecGraph;
   parentPan: { panX: number; panY: number; zoom: number };
@@ -603,7 +611,15 @@ export function syncActiveSubProgramBack(state: StudioState): void {
       frame.scopeKind === 'doc_table' ||
       frame.scopeKind === 'doc_callout' ||
       frame.scopeKind === 'doc_list_item' ||
-      frame.scopeKind === 'doc_fragment'
+      frame.scopeKind === 'doc_fragment' ||
+      frame.scopeKind === 'report_document' ||
+      frame.scopeKind === 'report_band' ||
+      frame.scopeKind === 'form_builder' ||
+      frame.scopeKind === 'form_section' ||
+      frame.scopeKind === 'office_document' ||
+      frame.scopeKind === 'office_sheet' ||
+      frame.scopeKind === 'office_slide' ||
+      frame.scopeKind === 'office_section'
     ) {
       const target = frame.parentGraph.nodes.find((n) => n.id === frame.subProgramId && n.kind === frame.scopeKind);
       if (target && 'subGraph' in target) {

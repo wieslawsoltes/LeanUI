@@ -1,9 +1,9 @@
 # Welcome to LeanUI Documentation
 
-**LeanUI** is a visual IDE and formal verification framework for building reliable, accessible applications. Design your app's data, domain, state, logic, UI, 2D/3D graphics, rich documents, media DSP pipelines, and Office Ribbons visually — **prove invariants mathematically with Lean 4**, inspect in **3D CAD Explode & 3D Orbit**, test at **10,000+ view scale**, and export clean **HTML**, **React TSX**, **Uno 7 (C#)**, **FerroUI (Rust)**, and **Lean 4** code.
+**LeanUI** is a visual IDE and formal verification framework for building reliable, accessible applications. Design your app's data, domain, state, logic, UI, 2D/3D graphics, rich documents, media DSP pipelines, Office Ribbons, banded reports, provable forms, and full Office OpenXML/PDF packages visually — **prove invariants mathematically with Lean 4**, inspect in **3D CAD Explode & 3D Orbit**, test at **10,000+ view scale**, and export clean **HTML**, **React TSX**, **Uno 7 (C#)**, **FerroUI (Rust)**, and **Lean 4** code.
 
 > [!TIP]
-> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all 34 guides, 96 node kinds, and verifier rules instantaneously.
+> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all 36 guides, 107 node kinds, and verifier rules instantaneously.
 
 ---
 
@@ -16,8 +16,8 @@ Think of LeanUI as one connected workspace where every view looks at the same si
   ┌──────────────────┐         ┌──────────────────┐         ┌────────────────────────┐
   │ Data Sources     │────────▶│ Computed & FSM   │────────▶│ Style & Resource i18n  │
   │ Domain, ORM & DI │         │ Actions & Rules  │         │ Control Templates      │
-  │ State & Lists    │◀────────│ Lean 4 Theorems  │         │ 96 Typed Node Kinds    │
-  └──────────────────┘         └──────────────────┘         │ Ribbon, Docs, 3D, DSP  │
+  │ State & Lists    │◀────────│ Lean 4 Theorems  │         │ 107 Typed Node Kinds   │
+  └──────────────────┘         └──────────────────┘         │ Reports, Forms, Office │
            │                            │                   └────────────────────────┘
            └────────────────────────────┼──────────────────────────────┘
                                         ▼
@@ -39,10 +39,10 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 ---
 
-## Granular Curriculum Map (7 Tracks · 34 Guides)
+## Granular Curriculum Map (7 Tracks · 36 Guides)
 
 ### 1. 🚀 Getting Started
-- **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, explore the workspace with annotated full-app snapshots, and try all 32 verified presets.
+- **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, explore the workspace with annotated full-app snapshots, and try all 35 verified presets.
 - **[Tutorial 1 · Server Load Monitor (First Verified App)](./guide-build-first-app.md)** — 11 progressive snapshots from blank canvas to Lean 4 proved, debugged, 3D-exploded, and exported app.
 - **[Tutorial 2 · Styled Task Tracker](./guide-build-task-app.md)** — 7 progressive snapshots covering `Collection`, `ListView`/Table, WCAG AAA `StyleToken`, Live Testing, and `3D Orbit` time-travel.
 
@@ -61,6 +61,7 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 - **[3D CAD Explode & 3D Orbit](./guide-explode-and-3d-orbit.md)** — 4-plane 3D CAD assembly inspection, ViewCube & `3DFORBIT` arcball, live 3D buttons, and historical 3D state stacks.
 
 ### 4. 🎨 Controls, Ribbon, Docs & Media
+- **[Reporting, Provable Forms & Full Office OpenXML](./guide-reporting-forms-and-office.md)** — Build data-driven banded reports, inline SVG charts, provable multi-step wizard forms, reusable sub-programs, and genuine Word (`.docx`), Excel (`.xlsx` with live formulas), PowerPoint (`.pptx`) & Vector PDF documents.
 - **[Office-Compatible Ribbon Control](./guide-office-ribbon-control.md)** — Build Microsoft Word & Excel-compatible node-based Ribbons with File Backstage, QAT, Contextual Tabs, Split Buttons, Styles Galleries, KeyTips & ControlTemplates.
 - **[Audio & Video Media DSP Stack](./guide-media-audio-video-dsp.md)** — Low-level PCM Audio DSP pipelines (RBJ Biquad, EQ3, Compressor, Reverb, FFT, WAV) and Frame-by-Frame RGBA Video editors (Sobel, Chroma Key, LUTs, Pixel Paint, PNG/WebM).
 - **[Rich Text Documents, Node Graphs & Sub-Programs](./guide-rich-text-documents.md)** — Compose documents from 10 visual node kinds (`DocInline`, `DocListItem`, `DocTableRow`, `DocFragment`, `DocStyle`, `Section`, `Table`, `Callout`), drill-down sub-programs, conditional clauses, WYSIWYG editing, and 5-format export.
@@ -82,7 +83,8 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 ### 7. 📚 Technical Reference
 | Reference | What You Can Look Up |
 | :--- | :--- |
-| **[Node Catalog Reference (All 96 Node Kinds)](./02-graph-editor-and-nodes.md)** | Port-by-port reference for every node kind, Visual Logic Editor (`ƒ`), smart wiring, and 5 auto-layouts. |
+| **[Node Catalog Reference (All 107 Node Kinds)](./02-graph-editor-and-nodes.md)** | Port-by-port reference for every node kind, Visual Logic Editor (`ƒ`), smart wiring, and 5 auto-layouts. |
+| **[Reporting, Forms & Office OpenXML Reference](./19-reporting-forms-office-reference.md)** | 11 Reporting/Form/Office node kinds, 6 typed ports, zero-dep `.pdf`/`.docx`/`.xlsx`/`.pptx` writers, 8 `toSubGraph` converters, `RPT001`–`OFF003` & 5-target CodeGen. |
 | **[Office Ribbon Control Reference](./18-office-ribbon-control-reference.md)** | 5 Office Ribbon nodes, `RibbonTab`/`RibbonGroup`/`RibbonItem` ports, Backstage, QAT, Contextual Tabs, Galleries, `RIB001`–`RIB003` & 5-target CodeGen. |
 | **[Audio & Video Media DSP Reference](./17-media-audio-video-dsp-reference.md)** | 6 Media nodes, `AudioSignal`/`VideoStream`/`MediaTimeline` ports, PCM & RGBA DSP kernels, RIFF/WAV codec, `MED001`–`MED003` & 5-target CodeGen. |
 | **[Rich Text Documents & Sub-Programs Reference](./16-rich-text-documents-reference.md)** | 10 visual node kinds (containers + atomic parts + `doc_fragment` + `doc_style`), 5 typed ports, 5 `toSubGraph` converters, `DOC001`–`DOC003` & 5-format exporter. |

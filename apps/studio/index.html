@@ -66,6 +66,9 @@
             <option value="video_frame_dsp_studio">Frame-by-Frame Video Editor &amp; Pixel/Kernel DSP Studio</option>
             <option value="office_ribbon_word">Office Word Ribbon &amp; ViewModel Document Suite</option>
             <option value="office_ribbon_spreadsheet">Office Excel Ribbon &amp; Formula Analytics</option>
+            <option value="enterprise_reporting_studio">Data-Driven Banded Reporting Studio (PDF/Office)</option>
+            <option value="provable_forms_wizard">Provable Multi-Step Forms &amp; Sub-Forms Wizard</option>
+            <option value="office_suite_publisher">Full Office Suite Publisher (.docx / .xlsx / .pptx / PDF)</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -203,6 +206,19 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ribbon_group"><span class="dot" style="background:#7c3aed"></span>Ribbon Group (with Dialog Launcher)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ribbon_button"><span class="dot" style="background:#0284c7"></span>Ribbon Command (Push/Toggle/Split/Combo/Color)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ribbon_gallery"><span class="dot" style="background:#0ea5e9"></span>Ribbon In-Ribbon Styles Gallery</button>
+              <div class="dropdown-sep"></div>
+              <div class="dropdown-header">Reporting, Provable Forms &amp; Office OpenXML / PDF</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="report_document"><span class="dot" style="background:#2563eb"></span>Banded Report Viewer &amp; PDF/Office Exporter</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="report_band"><span class="dot" style="background:#f59e0b"></span>Report Band (Header / Group / Detail / Summary)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="report_field"><span class="dot" style="background:#fbbf24"></span>Report Field / Formula / KPI / Aggregate</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="report_chart"><span class="dot" style="background:#f97316"></span>Vector Report Chart (Bar / Line / Area / Pie / Donut)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="form_builder"><span class="dot" style="background:#10b981"></span>Provable Multi-Step Form Builder (PDF / Word)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="form_section"><span class="dot" style="background:#059669"></span>Form Step / Reusable Sub-Form Section</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="form_field"><span class="dot" style="background:#34d399"></span>Form Field (Input / Select / Toggle / Signature / Computed)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="office_document"><span class="dot" style="background:#185abd"></span>Office Suite Document (.docx / .xlsx / .pptx / PDF)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="office_sheet"><span class="dot" style="background:#16a34a"></span>Excel Worksheet (.xlsx with Live Formulas)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="office_slide"><span class="dot" style="background:#ea580c"></span>PowerPoint Slide (.pptx with Layouts &amp; Notes)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="office_section"><span class="dot" style="background:#2563eb"></span>Word / PDF Section (Header / Footer / Watermark)</button>
             </div>
           </div>
 
@@ -587,7 +603,7 @@
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
           <div class="section-header">
-            <span class="section-title">Node Palette (96 Kinds)</span>
+            <span class="section-title">Node Palette (107 Kinds)</span>
             <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
           </div>
           <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
@@ -799,6 +815,20 @@
               <button type="button" class="palette-btn" data-add-kind="ribbon_group"><span class="badge-dot" style="background:#7c3aed"></span>Rib Group</button>
               <button type="button" class="palette-btn" data-add-kind="ribbon_button"><span class="badge-dot" style="background:#0284c7"></span>Rib Cmd</button>
               <button type="button" class="palette-btn" data-add-kind="ribbon_gallery"><span class="badge-dot" style="background:#0ea5e9"></span>Rib Gallery</button>
+            </div>
+            <div class="palette-group-title">Reporting, Provable Forms &amp; Office (.docx/.xlsx/.pptx/PDF)</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-add-kind="report_document"><span class="badge-dot" style="background:#2563eb"></span>Report ↗</button>
+              <button type="button" class="palette-btn" data-add-kind="report_band"><span class="badge-dot" style="background:#f59e0b"></span>Band ↗</button>
+              <button type="button" class="palette-btn" data-add-kind="report_field"><span class="badge-dot" style="background:#fbbf24"></span>Rpt Field ƒ</button>
+              <button type="button" class="palette-btn" data-add-kind="report_chart"><span class="badge-dot" style="background:#f97316"></span>Chart ƒ</button>
+              <button type="button" class="palette-btn" data-add-kind="form_builder"><span class="badge-dot" style="background:#10b981"></span>Form ↗</button>
+              <button type="button" class="palette-btn" data-add-kind="form_section"><span class="badge-dot" style="background:#059669"></span>Form Step ↗</button>
+              <button type="button" class="palette-btn" data-add-kind="form_field"><span class="badge-dot" style="background:#34d399"></span>Form Field ƒ</button>
+              <button type="button" class="palette-btn" data-add-kind="office_document"><span class="badge-dot" style="background:#185abd"></span>Office Doc ↗</button>
+              <button type="button" class="palette-btn" data-add-kind="office_sheet"><span class="badge-dot" style="background:#16a34a"></span>Excel Sheet ↗</button>
+              <button type="button" class="palette-btn" data-add-kind="office_slide"><span class="badge-dot" style="background:#ea580c"></span>PPT Slide ↗</button>
+              <button type="button" class="palette-btn" data-add-kind="office_section"><span class="badge-dot" style="background:#2563eb"></span>Word Sec ↗</button>
             </div>
           </div>
         </div>

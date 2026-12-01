@@ -39,6 +39,7 @@ import { mountCanvas2DControl, mountViewport3DControl } from './graphics-rendere
 import { mountRichDocumentControl } from './richtext-renderer.js';
 import { mountAudioEditorControl, mountVideoEditorControl } from './media-renderer.js';
 import { evaluateRibbonActionExpr, mountOfficeRibbonControl } from './ribbon-renderer.js';
+import { mountFormBuilderControl, mountOfficeDocumentControl, mountReportDocumentControl } from './office-report-form-renderer.js';
 
 export interface ConnectedModuleLink {
   id: string;
@@ -1264,6 +1265,34 @@ export function renderLiveModuleUi(args: {
           const next = evaluateRibbonActionExpr(actionExpr, rtState, value);
           onStateMutated(next, node.name, node.id);
         }
+      });
+      return box;
+    }
+
+    if (node.kind === 'report_document') {
+      const box = document.createElement('div');
+      box.className = 'gen-reportdoc-wrap';
+      mountReportDocumentControl(box, node, graph, env, {
+        onExport: () => dispatchPort(node.id, 'onExport')
+      });
+      return box;
+    }
+
+    if (node.kind === 'form_builder') {
+      const box = document.createElement('div');
+      box.className = 'gen-formbuilder-wrap';
+      mountFormBuilderControl(box, node, graph, env, {
+        onSubmit: () => dispatchPort(node.id, 'onSubmit'),
+        onChange: () => dispatchPort(node.id, 'onChange')
+      });
+      return box;
+    }
+
+    if (node.kind === 'office_document') {
+      const box = document.createElement('div');
+      box.className = 'gen-officedoc-wrap';
+      mountOfficeDocumentControl(box, node, graph, env, {
+        onExport: () => dispatchPort(node.id, 'onExport')
       });
       return box;
     }

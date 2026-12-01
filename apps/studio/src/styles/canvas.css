@@ -1849,6 +1849,17 @@ body.is-resizing-node {
 .graph-node.node-ribbon_group { border-top: 2px solid #7c3aed; }
 .graph-node.node-ribbon_button { border-top: 2px solid #0284c7; }
 .graph-node.node-ribbon_gallery { border-top: 2px solid #0ea5e9; }
+.graph-node.node-report_document { border-top: 2px solid #2563eb; }
+.graph-node.node-report_band { border-top: 2px solid #f59e0b; }
+.graph-node.node-report_field { border-top: 2px solid #fbbf24; }
+.graph-node.node-report_chart { border-top: 2px solid #f97316; }
+.graph-node.node-form_builder { border-top: 2px solid #10b981; }
+.graph-node.node-form_section { border-top: 2px solid #059669; }
+.graph-node.node-form_field { border-top: 2px solid #34d399; }
+.graph-node.node-office_document { border-top: 2px solid #185abd; }
+.graph-node.node-office_sheet { border-top: 2px solid #16a34a; }
+.graph-node.node-office_slide { border-top: 2px solid #ea580c; }
+.graph-node.node-office_section { border-top: 2px solid #2563eb; }
 
 .lean-ribbon {
   --rib-accent: #185abd;

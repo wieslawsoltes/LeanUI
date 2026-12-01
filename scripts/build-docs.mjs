@@ -23,7 +23,7 @@ const repoRoot = resolve(__dirname, '..');
 const docsSrcDir = join(repoRoot, 'docs');
 
 /**
- * Granular 7-Category Documentation Taxonomy (34 pages total, 3-7 pages per group)
+ * Granular 7-Category Documentation Taxonomy (36 pages total, 3-8 pages per group)
  * Designed for fast scanning, progressive onboarding, and direct topic lookup.
  */
 const DOC_SECTIONS = [
@@ -73,9 +73,10 @@ const DOC_SECTIONS = [
     domain: 'controls',
     icon: '🎨',
     title: 'Controls, Ribbon, Docs & Media',
-    summary: 'Office Ribbon, Rich Text Docs, 2D/3D Canvas, Audio/Video DSP & ControlTemplates.',
+    summary: 'Reporting, Provable Forms, Office OpenXML, Ribbon, Rich Docs, 2D/3D Canvas & Media DSP.',
     pages: [
-      { file: 'guide-office-ribbon-control.md', slug: 'guide-office-ribbon-control', label: 'Office Ribbon Control', badge: 'New' },
+      { file: 'guide-reporting-forms-and-office.md', slug: 'guide-reporting-forms-and-office', label: 'Reporting, Forms & Office Suite', badge: 'New' },
+      { file: 'guide-office-ribbon-control.md', slug: 'guide-office-ribbon-control', label: 'Office Ribbon Control', badge: 'Guide' },
       { file: 'guide-media-audio-video-dsp.md', slug: 'guide-media-audio-video-dsp', label: 'Audio & Video Media DSP', badge: 'New' },
       { file: 'guide-rich-text-documents.md', slug: 'guide-rich-text-documents', label: 'Rich Text Documents & Export', badge: 'Guide' },
       { file: 'guide-canvas-drawing-and-3d.md', slug: 'guide-canvas-drawing-and-3d', label: '2D Canvas, DrawCtx & 3D WebGL', badge: 'Guide' },
@@ -115,7 +116,8 @@ const DOC_SECTIONS = [
     title: 'Technical Reference',
     summary: 'Port-by-port node catalog, verifier codes, CodeGen targets, CLI & 54-tool MCP.',
     pages: [
-      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog (All 96 Kinds)', badge: 'Ref' },
+      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog (All 107 Kinds)', badge: 'Ref' },
+      { file: '19-reporting-forms-office-reference.md', slug: '19-reporting-forms-office-reference', label: 'Reporting, Forms & Office Ref', badge: 'Ref' },
       { file: '18-office-ribbon-control-reference.md', slug: '18-office-ribbon-control-reference', label: 'Office Ribbon Reference', badge: 'Ref' },
       { file: '17-media-audio-video-dsp-reference.md', slug: '17-media-audio-video-dsp-reference', label: 'Audio & Video Media DSP Ref', badge: 'Ref' },
       { file: '16-rich-text-documents-reference.md', slug: '16-rich-text-documents-reference', label: 'Rich Text Documents Ref', badge: 'Ref' },

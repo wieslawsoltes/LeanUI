@@ -22,6 +22,8 @@ import {
   escapeHtml,
   extractModuleExports,
   fetchDataSourceRows,
+  formBuilderToSubGraph,
+  formSectionToSubGraph,
   formatContrastRatio,
   generateSqlDdl,
   getAllModules,
@@ -31,7 +33,13 @@ import {
   getNodeSizeConstraints,
   getNodesByKind,
   mockServiceToSubGraph,
+  officeDocumentToSubGraph,
+  officeSectionToSubGraph,
+  officeSheetToSubGraph,
+  officeSlideToSubGraph,
   parseLocalDataFile,
+  reportBandToSubGraph,
+  reportDocumentToSubGraph,
   resetNodeSizes as resetNodeSizesOp,
   resolveDiContainerGraph,
   resolveResourceToken,
@@ -205,7 +213,18 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   ribbon_tab: '#2563eb',
   ribbon_group: '#7c3aed',
   ribbon_button: '#0284c7',
-  ribbon_gallery: '#0ea5e9'
+  ribbon_gallery: '#0ea5e9',
+  report_document: '#2563eb',
+  report_band: '#f59e0b',
+  report_field: '#fbbf24',
+  report_chart: '#f97316',
+  form_builder: '#10b981',
+  form_section: '#059669',
+  form_field: '#34d399',
+  office_document: '#185abd',
+  office_sheet: '#16a34a',
+  office_slide: '#ea580c',
+  office_section: '#2563eb'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -3056,6 +3075,186 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group"><label class="field-label" for="insp_rgal_sel">Selected Expr (ViewModel)</label><input class="input-ctrl mono" id="insp_rgal_sel" value="${escapeHtml(node.selectedExpr || '')}" /></div>
       <label class="checkbox-label"><input type="checkbox" id="insp_rgal_exp"${node.allowExpandPopover ? ' checked' : ''} /> Allow Expand Popover (⏷)</label>
     `;
+  } else if (node.kind === 'report_document') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} report sub-program nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Report Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertOfficeSubBtn" title="Initialize visual ReportBand & ReportField nodes">⇄ To Nodes</button>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_rpt_title">Report Title</label><input class="input-ctrl" id="insp_rpt_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_rpt_sub">Subtitle</label><input class="input-ctrl" id="insp_rpt_sub" value="${escapeHtml(node.subtitle || '')}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rpt_grp">Group By Field</label><input class="input-ctrl mono" id="insp_rpt_grp" value="${escapeHtml(node.groupByField || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rpt_sort">Sort Field</label><input class="input-ctrl mono" id="insp_rpt_sort" value="${escapeHtml(node.sortByField || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rpt_pg">Page Size</label><select class="select-ctrl mono" id="insp_rpt_pg">${(['a4', 'letter', 'fluid'] as const).map((p) => `<option value="${p}"${node.pageSize === p ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rpt_or">Orientation</label><select class="select-ctrl mono" id="insp_rpt_or">${(['portrait', 'landscape'] as const).map((o) => `<option value="${o}"${node.orientation === o ? ' selected' : ''}>${o}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rpt_hex">Theme Hex</label><input class="input-ctrl mono" id="insp_rpt_hex" value="${escapeHtml(node.themeHex || '#2563eb')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'report_band') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} band sub-program nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Band Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspOpenLogicBtn" title="Edit filterExpr in Logic Editor">ƒ Filter</button>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rbnd_kind">Band Kind</label><select class="select-ctrl mono" id="insp_rbnd_kind">${(['report_header', 'page_header', 'group_header', 'detail', 'group_footer', 'report_footer', 'page_footer'] as const).map((k) => `<option value="${k}"${node.bandKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rbnd_cols">Columns</label><select class="select-ctrl mono" id="insp_rbnd_cols">${([1, 2, 3] as const).map((c) => `<option value="${c}"${(node.columns || 1) === c ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_rbnd_title">Band Title</label><input class="input-ctrl" id="insp_rbnd_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_rbnd_flt">Filter Expr (Bool)</label><input class="input-ctrl mono" id="insp_rbnd_flt" value="${escapeHtml(node.filterExpr || '')}" /></div>
+    `;
+  } else if (node.kind === 'report_field') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rf_kind">Field Kind</label><select class="select-ctrl mono" id="insp_rf_kind">${(['column', 'formula', 'aggregate', 'kpi', 'barcode', 'page_number', 'media_snapshot'] as const).map((k) => `<option value="${k}"${node.fieldKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rf_agg">Aggregate</label><select class="select-ctrl mono" id="insp_rf_agg">${(['sum', 'avg', 'min', 'max', 'count'] as const).map((a) => `<option value="${a}"${(node.aggregateFn || 'sum') === a ? ' selected' : ''}>${a}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rf_lbl">Label</label><input class="input-ctrl" id="insp_rf_lbl" value="${escapeHtml(node.label || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rf_key">Data Field</label><input class="input-ctrl mono" id="insp_rf_key" value="${escapeHtml(node.fieldName || '')}" /></div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="insp_rf_expr">Formula Expr (ƒ)</label>
+        <div class="field-row"><input class="input-ctrl mono" id="insp_rf_expr" style="flex:1" value="${escapeHtml(node.expr || '')}" /><button type="button" class="btn btn-sm btn-primary" id="inspOpenLogicBtn">ƒ</button></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rf_fmt">Format</label><select class="select-ctrl mono" id="insp_rf_fmt">${(['text', 'currency', 'percent', 'number', 'date', 'badge'] as const).map((f) => `<option value="${f}"${node.format === f ? ' selected' : ''}>${f}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rf_cur">Currency</label><input class="input-ctrl mono" id="insp_rf_cur" value="${escapeHtml(node.currencySymbol || '$')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rf_dec">Decimals</label><input class="input-ctrl mono" id="insp_rf_dec" type="number" min="0" max="6" value="${node.decimals ?? 0}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'report_chart') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rc_kind">Chart Kind</label><select class="select-ctrl mono" id="insp_rc_kind">${(['bar', 'horizontal_bar', 'line', 'area', 'pie', 'donut', 'sparkline'] as const).map((k) => `<option value="${k}"${node.chartKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_rc_title">Chart Title</label><input class="input-ctrl" id="insp_rc_title" value="${escapeHtml(node.title || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_rc_lf">Label Field</label><input class="input-ctrl mono" id="insp_rc_lf" value="${escapeHtml(node.labelField || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_rc_vf">Value Field</label><input class="input-ctrl mono" id="insp_rc_vf" value="${escapeHtml(node.valueField || '')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_rc_pal">Palette Hex (comma-separated)</label><input class="input-ctrl mono" id="insp_rc_pal" value="${escapeHtml(node.paletteHex || '#2563eb,#10b981,#f59e0b')}" /></div>
+    `;
+  } else if (node.kind === 'form_builder') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} form sub-program nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Form Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertOfficeSubBtn" title="Initialize visual FormSection & FormField nodes">⇄ To Nodes</button>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_fb_title">Form Title</label><input class="input-ctrl" id="insp_fb_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_fb_sub">Subtitle</label><input class="input-ctrl" id="insp_fb_sub" value="${escapeHtml(node.subtitle || '')}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_fb_lay">Layout Mode</label><select class="select-ctrl mono" id="insp_fb_lay">${(['wizard_steps', 'tabs', 'grid_2col', 'vertical'] as const).map((m) => `<option value="${m}"${node.layoutMode === m ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_fb_btn">Submit Label</label><input class="input-ctrl" id="insp_fb_btn" value="${escapeHtml(node.submitLabel || 'Submit')}" /></div>
+      </div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_fb_pdf"${node.allowPdfExport ? ' checked' : ''} /> PDF Export</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_fb_docx"${node.allowDocxExport ? ' checked' : ''} /> Word Export</label>
+      </div>
+    `;
+  } else if (node.kind === 'form_section') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} field nodes in sub-program</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Section Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspOpenLogicBtn" title="Edit visibleExpr in Logic Editor">ƒ Logic</button>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_fs_title">Section Title</label><input class="input-ctrl" id="insp_fs_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_fs_step">Step Order</label><input class="input-ctrl mono" id="insp_fs_step" type="number" min="1" max="20" value="${node.stepOrder || 1}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_fs_cols">Columns</label><select class="select-ctrl mono" id="insp_fs_cols">${([1, 2, 3] as const).map((c) => `<option value="${c}"${(node.columns || 2) === c ? ' selected' : ''}>${c}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_fs_vis">Visible Expr (Bool)</label><input class="input-ctrl mono" id="insp_fs_vis" value="${escapeHtml(node.visibleExpr || '')}" /></div>
+    `;
+  } else if (node.kind === 'form_field') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ff_type">Field Type</label><select class="select-ctrl mono" id="insp_ff_type">${(['text', 'textarea', 'number', 'currency', 'email', 'date', 'select', 'multiselect', 'checkbox', 'radio', 'toggle', 'slider', 'rating', 'signature', 'file', 'computed'] as const).map((t) => `<option value="${t}"${node.fieldType === t ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_ff_key">Field Key</label><input class="input-ctrl mono" id="insp_ff_key" value="${escapeHtml(node.fieldKey || '')}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ff_lbl">Label</label><input class="input-ctrl" id="insp_ff_lbl" value="${escapeHtml(node.label || '')}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ff_def">Default Value</label><input class="input-ctrl mono" id="insp_ff_def" value="${escapeHtml(node.defaultValue || '')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_ff_opts">Options (comma-separated for select/radio)</label><input class="input-ctrl" id="insp_ff_opts" value="${escapeHtml((node.options || []).join(', '))}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ff_min">Min</label><input class="input-ctrl mono" id="insp_ff_min" type="number" value="${node.min ?? ''}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ff_max">Max</label><input class="input-ctrl mono" id="insp_ff_max" type="number" value="${node.max ?? ''}" /></div>
+        <label class="checkbox-label"><input type="checkbox" id="insp_ff_req"${node.required ? ' checked' : ''} /> Required</label>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_ff_vis">Visible Expr</label><input class="input-ctrl mono" id="insp_ff_vis" value="${escapeHtml(node.visibleExpr || '')}" /></div>
+      <div class="field-group">
+        <label class="field-label" for="insp_ff_val">Validation / Computed Expr (ƒ)</label>
+        <div class="field-row"><input class="input-ctrl mono" id="insp_ff_val" style="flex:1" value="${escapeHtml(node.fieldType === 'computed' ? node.computedExpr || '' : node.validationExpr || '')}" /><button type="button" class="btn btn-sm btn-primary" id="inspOpenLogicBtn">ƒ</button></div>
+      </div>
+    `;
+  } else if (node.kind === 'office_document') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} office sub-program nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Office Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertOfficeSubBtn" title="Initialize visual OfficeSection & OfficeSheet nodes">⇄ To Nodes</button>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_od_title">Document Title</label><input class="input-ctrl" id="insp_od_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_od_sub">Subject</label><input class="input-ctrl" id="insp_od_sub" value="${escapeHtml(node.subject || '')}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_od_fmt">Primary Format</label><select class="select-ctrl mono" id="insp_od_fmt">${(['all', 'docx', 'xlsx', 'pptx', 'pdf'] as const).map((f) => `<option value="${f}"${node.officeFormat === f ? ' selected' : ''}>${f.toUpperCase()}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_od_hex">Theme Hex</label><input class="input-ctrl mono" id="insp_od_hex" value="${escapeHtml(node.themeHex || '#185abd')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'office_sheet') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} row sub-program nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Sheet Rows Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertOfficeSubBtn" title="Convert columns & staticRows into visual DocTableRow nodes">⇄ To Nodes</button>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_osh_name">Excel Sheet Name (1–31 chars)</label><input class="input-ctrl mono" id="insp_osh_name" value="${escapeHtml(node.sheetName || 'Sheet1')}" /></div>
+      <div class="field-row">
+        <label class="checkbox-label"><input type="checkbox" id="insp_osh_frz"${node.freezeHeaderRow ? ' checked' : ''} /> Freeze Row 1</label>
+        <label class="checkbox-label"><input type="checkbox" id="insp_osh_flt"${node.autoFilter ? ' checked' : ''} /> AutoFilter</label>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_osh_fml">Formula Summary Row <span class="field-hint">pipe-separated (e.g. Total | =SUM(B2:B5))</span></label><input class="input-ctrl mono" id="insp_osh_fml" value="${escapeHtml((node.formulaRows?.[0]?.formulas || []).join(' | '))}" /></div>
+    `;
+  } else if (node.kind === 'office_slide') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} slide sub-program nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Slide Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertOfficeSubBtn" title="Convert slide bullets into visual DocParagraph nodes">⇄ To Nodes</button>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_osl_lay">Slide Layout</label><select class="select-ctrl mono" id="insp_osl_lay">${(['title', 'title_content', 'two_column', 'kpi_dashboard', 'table_chart', 'media_visual', 'section_break'] as const).map((l) => `<option value="${l}"${node.slideLayout === l ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_osl_acc">Accent Hex</label><input class="input-ctrl mono" id="insp_osl_acc" value="${escapeHtml(node.accentHex || '#ea580c')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_osl_title">Slide Title</label><input class="input-ctrl" id="insp_osl_title" value="${escapeHtml(node.title || '')}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_osl_bul">Bullets (one per line)</label><textarea class="textarea-ctrl" id="insp_osl_bul" rows="4">${escapeHtml((node.bullets || []).join('\n'))}</textarea></div>
+      <div class="field-group"><label class="field-label" for="insp_osl_notes">Speaker Notes</label><input class="input-ctrl" id="insp_osl_notes" value="${escapeHtml(node.speakerNotes || '')}" /></div>
+    `;
+  } else if (node.kind === 'office_section') {
+    fieldsHtml += `
+      <div class="subprogram-stats"><span>${node.subGraph?.nodes.length ?? 0} section sub-program nodes</span></div>
+      <div class="field-row">
+        <button type="button" class="btn btn-primary" id="inspEnterSubBtn" style="flex:1">↗ Edit Section Sub-Program</button>
+        <button type="button" class="btn btn-ghost" id="inspConvertOfficeSubBtn" title="Convert body Markdown into visual block nodes">⇄ To Nodes</button>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_osec_h">Heading</label><input class="input-ctrl" id="insp_osec_h" value="${escapeHtml(node.heading || '')}" /></div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_osec_lvl">Level</label><select class="select-ctrl mono" id="insp_osec_lvl">${([1, 2, 3, 4, 5, 6] as const).map((l) => `<option value="${l}"${node.headingLevel === l ? ' selected' : ''}>H${l}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_osec_wm">Watermark</label><input class="input-ctrl mono" id="insp_osec_wm" value="${escapeHtml(node.watermarkText || '')}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_osec_body">Body Markdown</label><textarea class="textarea-ctrl mono" id="insp_osec_body" rows="4">${escapeHtml(node.bodyMarkdown || '')}</textarea></div>
+      <div class="field-group">
+        <label class="field-label" for="insp_osec_cond">Condition Expr (ƒ)</label>
+        <div class="field-row"><input class="input-ctrl mono" id="insp_osec_cond" style="flex:1" value="${escapeHtml(node.conditionExpr || '')}" /><button type="button" class="btn btn-sm btn-primary" id="inspOpenLogicBtn">ƒ</button></div>
+      </div>
+    `;
   }
 
   const connectedEdges = state.edges.filter((e) => e.fromNode === node.id || e.toNode === node.id);
@@ -4995,6 +5194,79 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       syncActiveSubProgramBack(state);
       callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
     });
+  } else if (node.kind === 'report_document') {
+    wireSimple('insp_rpt_title', (v) => { node.title = v; });
+    wireSimple('insp_rpt_sub', (v) => { node.subtitle = v; });
+    wireSimple('insp_rpt_grp', (v) => { node.groupByField = v.trim(); });
+    wireSimple('insp_rpt_sort', (v) => { node.sortByField = v.trim(); });
+    wireSimple('insp_rpt_pg', (v) => { node.pageSize = v as typeof node.pageSize; }, 'change');
+    wireSimple('insp_rpt_or', (v) => { node.orientation = v as typeof node.orientation; }, 'change');
+    wireSimple('insp_rpt_hex', (v) => { node.themeHex = v.trim(); });
+  } else if (node.kind === 'report_band') {
+    wireSimple('insp_rbnd_kind', (v) => { node.bandKind = v as typeof node.bandKind; }, 'change');
+    wireSimple('insp_rbnd_cols', (v) => { node.columns = Math.min(3, Math.max(1, Number(v) || 1)) as 1 | 2 | 3; }, 'change');
+    wireSimple('insp_rbnd_title', (v) => { node.title = v; });
+    wireSimple('insp_rbnd_flt', (v) => { node.filterExpr = v; });
+  } else if (node.kind === 'report_field') {
+    wireSimple('insp_rf_kind', (v) => { node.fieldKind = v as typeof node.fieldKind; }, 'change');
+    wireSimple('insp_rf_agg', (v) => { node.aggregateFn = v as typeof node.aggregateFn; }, 'change');
+    wireSimple('insp_rf_lbl', (v) => { node.label = v; });
+    wireSimple('insp_rf_key', (v) => { node.fieldName = v.trim(); });
+    wireSimple('insp_rf_expr', (v) => { node.expr = v; });
+    wireSimple('insp_rf_fmt', (v) => { node.format = v as typeof node.format; }, 'change');
+    wireSimple('insp_rf_cur', (v) => { node.currencySymbol = v; });
+    wireSimple('insp_rf_dec', (v) => { node.decimals = Math.max(0, Math.min(6, Number(v) || 0)); });
+  } else if (node.kind === 'report_chart') {
+    wireSimple('insp_rc_kind', (v) => { node.chartKind = v as typeof node.chartKind; }, 'change');
+    wireSimple('insp_rc_title', (v) => { node.title = v; });
+    wireSimple('insp_rc_lf', (v) => { node.labelField = v.trim(); });
+    wireSimple('insp_rc_vf', (v) => { node.valueField = v.trim(); });
+    wireSimple('insp_rc_pal', (v) => { node.paletteHex = v.trim(); });
+  } else if (node.kind === 'form_builder') {
+    wireSimple('insp_fb_title', (v) => { node.title = v; });
+    wireSimple('insp_fb_sub', (v) => { node.subtitle = v; });
+    wireSimple('insp_fb_lay', (v) => { node.layoutMode = v as typeof node.layoutMode; }, 'change');
+    wireSimple('insp_fb_btn', (v) => { node.submitLabel = v; });
+    document.getElementById('insp_fb_pdf')?.addEventListener('change', (e) => { node.allowPdfExport = (e.target as HTMLInputElement).checked; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    document.getElementById('insp_fb_docx')?.addEventListener('change', (e) => { node.allowDocxExport = (e.target as HTMLInputElement).checked; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+  } else if (node.kind === 'form_section') {
+    wireSimple('insp_fs_title', (v) => { node.title = v; });
+    wireSimple('insp_fs_step', (v) => { node.stepOrder = Math.max(1, Number(v) || 1); });
+    wireSimple('insp_fs_cols', (v) => { node.columns = Math.min(3, Math.max(1, Number(v) || 2)) as 1 | 2 | 3; }, 'change');
+    wireSimple('insp_fs_vis', (v) => { node.visibleExpr = v; });
+  } else if (node.kind === 'form_field') {
+    wireSimple('insp_ff_type', (v) => { node.fieldType = v as typeof node.fieldType; }, 'change');
+    wireSimple('insp_ff_key', (v) => { node.fieldKey = v.trim(); });
+    wireSimple('insp_ff_lbl', (v) => { node.label = v; });
+    wireSimple('insp_ff_def', (v) => { node.defaultValue = v; });
+    wireSimple('insp_ff_opts', (v) => { node.options = v.split(',').map((s) => s.trim()).filter(Boolean); });
+    wireSimple('insp_ff_min', (v) => { node.min = v.trim() === '' ? undefined : Number(v); });
+    wireSimple('insp_ff_max', (v) => { node.max = v.trim() === '' ? undefined : Number(v); });
+    wireSimple('insp_ff_vis', (v) => { node.visibleExpr = v; });
+    wireSimple('insp_ff_val', (v) => { if (node.fieldType === 'computed') node.computedExpr = v; else node.validationExpr = v; });
+    document.getElementById('insp_ff_req')?.addEventListener('change', (e) => { node.required = (e.target as HTMLInputElement).checked; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+  } else if (node.kind === 'office_document') {
+    wireSimple('insp_od_title', (v) => { node.title = v; });
+    wireSimple('insp_od_sub', (v) => { node.subject = v; });
+    wireSimple('insp_od_fmt', (v) => { node.officeFormat = v as typeof node.officeFormat; }, 'change');
+    wireSimple('insp_od_hex', (v) => { node.themeHex = v.trim(); });
+  } else if (node.kind === 'office_sheet') {
+    wireSimple('insp_osh_name', (v) => { node.sheetName = v; });
+    wireSimple('insp_osh_fml', (v) => { const parts = v.split('|').map((s) => s.trim()); node.formulaRows = parts.some(Boolean) ? [{ label: parts[0] || 'Total', formulas: parts }] : []; });
+    document.getElementById('insp_osh_frz')?.addEventListener('change', (e) => { node.freezeHeaderRow = (e.target as HTMLInputElement).checked; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+    document.getElementById('insp_osh_flt')?.addEventListener('change', (e) => { node.autoFilter = (e.target as HTMLInputElement).checked; syncActiveSubProgramBack(state); callbacks.refreshAll({ rebuildPreview: true, skipInspector: true }); });
+  } else if (node.kind === 'office_slide') {
+    wireSimple('insp_osl_lay', (v) => { node.slideLayout = v as typeof node.slideLayout; }, 'change');
+    wireSimple('insp_osl_acc', (v) => { node.accentHex = v.trim(); });
+    wireSimple('insp_osl_title', (v) => { node.title = v; });
+    wireSimple('insp_osl_bul', (v) => { node.bullets = v.split('\n').map((s) => s.trim()).filter(Boolean); });
+    wireSimple('insp_osl_notes', (v) => { node.speakerNotes = v; });
+  } else if (node.kind === 'office_section') {
+    wireSimple('insp_osec_h', (v) => { node.heading = v; });
+    wireSimple('insp_osec_lvl', (v) => { node.headingLevel = Math.min(6, Math.max(1, Number(v) || 1)) as 1 | 2 | 3 | 4 | 5 | 6; }, 'change');
+    wireSimple('insp_osec_wm', (v) => { node.watermarkText = v; });
+    wireSimple('insp_osec_body', (v) => { node.bodyMarkdown = v; });
+    wireSimple('insp_osec_cond', (v) => { node.conditionExpr = v; });
   }
   void ('' as unknown as ResourceTokenKind);
 
@@ -5054,6 +5326,20 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       node.subGraph = mockServiceToSubGraph(node);
       node.stubs = [];
     }
+    syncActiveSubProgramBack(state);
+    callbacks.refreshAll({ rebuildPreview: true });
+    callbacks.enterSubProgram(node.id);
+  });
+  document.getElementById('inspConvertOfficeSubBtn')?.addEventListener('click', () => {
+    if (node.kind === 'report_document') node.subGraph = reportDocumentToSubGraph(node);
+    else if (node.kind === 'report_band') node.subGraph = reportBandToSubGraph(node);
+    else if (node.kind === 'form_builder') node.subGraph = formBuilderToSubGraph(node);
+    else if (node.kind === 'form_section') node.subGraph = formSectionToSubGraph(node);
+    else if (node.kind === 'office_document') node.subGraph = officeDocumentToSubGraph(node);
+    else if (node.kind === 'office_sheet') node.subGraph = officeSheetToSubGraph(node);
+    else if (node.kind === 'office_slide') node.subGraph = officeSlideToSubGraph(node);
+    else if (node.kind === 'office_section') node.subGraph = officeSectionToSubGraph(node);
+    else return;
     syncActiveSubProgramBack(state);
     callbacks.refreshAll({ rebuildPreview: true });
     callbacks.enterSubProgram(node.id);

@@ -81,7 +81,15 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
       n.kind === 'ribbon_tab' ||
       n.kind === 'ribbon_group' ||
       n.kind === 'ribbon_button' ||
-      n.kind === 'ribbon_gallery'
+      n.kind === 'ribbon_gallery' ||
+      n.kind === 'report_band' ||
+      n.kind === 'report_field' ||
+      n.kind === 'report_chart' ||
+      n.kind === 'form_section' ||
+      n.kind === 'form_field' ||
+      n.kind === 'office_sheet' ||
+      n.kind === 'office_slide' ||
+      n.kind === 'office_section'
     )
       return 1;
     if (n.category === 'design' || n.kind === 'datasource') return 0;

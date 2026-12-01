@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpRibbon, emitCSharpRichDocuments } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -719,6 +719,15 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       case 'ribbon': {
         return `${indent}Border(VStack(4, Caption(${csStringLiteral(`OfficeRibbon · ${node.appTitle || node.name}`)}).Foreground(${csStringLiteral(node.accentHex || '#185abd')}), Caption(${csStringLiteral(`Theme=${node.theme} · Layout=${node.layoutMode} · Backstage=${Boolean(node.showFileBackstage)} · QAT=${Boolean(node.showQat)}`)})).Padding(12)).CornerRadius(8).Background("#f3f6fb").WithBorder("#d0d7e2", 1)`;
       }
+      case 'report_document': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`ReportDocument · ${node.title || node.name}`)}).Foreground(${csStringLiteral(node.themeHex || '#2563eb')}), Caption(${csStringLiteral(`${node.pageSize.toUpperCase()} ${node.orientation} · PDF / DOCX / XLSX / PPTX`)})).Padding(12)).CornerRadius(8).Background("#ffffff").WithBorder("#cbd5e1", 1)`;
+      }
+      case 'form_builder': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`FormBuilder · ${node.title || node.name}`)}).Foreground("#10b981"), Caption(${csStringLiteral(`Layout=${node.layoutMode} · Provable Validation · PDF / DOCX Export`)})).Padding(12)).CornerRadius(8).Background("#ffffff").WithBorder("#cbd5e1", 1)`;
+      }
+      case 'office_document': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`OfficeDocument · ${node.title || node.name}`)}).Foreground(${csStringLiteral(node.themeHex || '#185abd')}), Caption(${csStringLiteral(`Format=${node.officeFormat.toUpperCase()} · OpenXML .docx / .xlsx / .pptx / PDF`)})).Padding(12)).CornerRadius(8).Background("#ffffff").WithBorder("#cbd5e1", 1)`;
+      }
       case 'accordion': {
         const inner = children.length
           ? `VStack(8,\n${children.map((ch) => renderViewNode(ch, nextIndent + '    ', depth + 1)).join(',\n')}\n${nextIndent})`
@@ -950,7 +959,7 @@ ${renderedRoots},
         );
     }
 }
-${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}`;
+${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}`;
 }
 
 function buildUnoCsproj(

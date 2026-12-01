@@ -24,6 +24,7 @@ import {
   getViewChildren,
   isPortCompatible,
   isSafeDocUrl,
+  collectEffectiveOfficeReportFormNodes,
   collectEffectiveRichDocNodes,
   isValidHexColor,
   resolveDiContainerGraph,
@@ -2814,6 +2815,213 @@ export function verifyGraph(
     }
   });
 
+  // 6l. Data-Driven Reporting, Provable Forms & Full Office OpenXML / PDF Suite Verification (RPT001-003, FRM001-003, OFF001-003)
+  const effOfficeSuite = collectEffectiveOfficeReportFormNodes(graph);
+  const checkSuiteExpr = (code: string, nodeId: string, nodeName: string, field: string, raw: string | undefined) => {
+    const trimmed = String(raw ?? '').trim();
+    if (!trimmed) return;
+    try {
+      ExprEngine.parse(trimmed);
+    } catch (err) {
+      diagnostics.push({
+        severity: 'error',
+        code,
+        nodeId,
+        message: `${nodeName}.${field} has invalid expression '${trimmed}': ${err instanceof Error ? err.message : String(err)}`
+      });
+      invalidNodeIds.add(nodeId);
+    }
+  };
+  const checkSuiteTemplates = (code: string, nodeId: string, nodeName: string, raw: string | undefined) => {
+    if (!raw) return;
+    const re = /\{([^{}]+)\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(raw)) !== null) {
+      checkSuiteExpr(code, nodeId, nodeName, 'template', m[1]);
+    }
+  };
+
+  effOfficeSuite.reports.forEach((r) => {
+    if (!String(r.title || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'RPT001', nodeId: r.id, message: `ReportDocument '${r.name}' must have a non-empty title` });
+      invalidNodeIds.add(r.id);
+    }
+    if (r.themeHex && !isValidHexColor(r.themeHex)) {
+      diagnostics.push({ severity: 'error', code: 'RPT002', nodeId: r.id, message: `ReportDocument '${r.name}' has invalid themeHex '${r.themeHex}'` });
+      invalidNodeIds.add(r.id);
+    }
+    checkSuiteTemplates('RPT003', r.id, r.name, r.title);
+    checkSuiteTemplates('RPT003', r.id, r.name, r.subtitle);
+  });
+
+  effOfficeSuite.reportBands.forEach((b) => {
+    if (b.columns !== undefined && (b.columns < 1 || b.columns > 3)) {
+      diagnostics.push({ severity: 'error', code: 'RPT002', nodeId: b.id, message: `ReportBand '${b.name}' columns (${b.columns}) must be 1..3` });
+      invalidNodeIds.add(b.id);
+    }
+    if (b.accentHex && !isValidHexColor(b.accentHex)) {
+      diagnostics.push({ severity: 'error', code: 'RPT002', nodeId: b.id, message: `ReportBand '${b.name}' has invalid accentHex '${b.accentHex}'` });
+      invalidNodeIds.add(b.id);
+    }
+    checkSuiteExpr('RPT003', b.id, b.name, 'filterExpr', b.filterExpr);
+  });
+
+  effOfficeSuite.reportFields.forEach((f) => {
+    if (f.accentHex && !isValidHexColor(f.accentHex)) {
+      diagnostics.push({ severity: 'error', code: 'RPT002', nodeId: f.id, message: `ReportField '${f.name}' has invalid accentHex '${f.accentHex}'` });
+      invalidNodeIds.add(f.id);
+    }
+    checkSuiteExpr('RPT003', f.id, f.name, 'expr', f.expr);
+    checkSuiteExpr('RPT003', f.id, f.name, 'conditionExpr', f.conditionExpr);
+  });
+
+  effOfficeSuite.reportCharts.forEach((c) => {
+    if (!String(c.labelField || '').trim() || !String(c.valueField || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'RPT002', nodeId: c.id, message: `ReportChart '${c.name}' must define both labelField and valueField` });
+      invalidNodeIds.add(c.id);
+    }
+    if (c.paletteHex) {
+      for (const hex of c.paletteHex.split(',').map((s) => s.trim()).filter(Boolean)) {
+        if (!isValidHexColor(hex)) {
+          diagnostics.push({ severity: 'error', code: 'RPT002', nodeId: c.id, message: `ReportChart '${c.name}' has invalid palette color '${hex}'` });
+          invalidNodeIds.add(c.id);
+        }
+      }
+    }
+    checkSuiteExpr('RPT003', c.id, c.name, 'seriesExpr', c.seriesExpr);
+  });
+
+  effOfficeSuite.forms.forEach((fm) => {
+    if (!String(fm.title || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'FRM001', nodeId: fm.id, message: `FormBuilder '${fm.name}' must have a non-empty title` });
+      invalidNodeIds.add(fm.id);
+    }
+    checkSuiteExpr('FRM003', fm.id, fm.name, 'submitActionExpr', fm.submitActionExpr);
+  });
+
+  effOfficeSuite.formSections.forEach((fs) => {
+    if (fs.columns !== undefined && (fs.columns < 1 || fs.columns > 3)) {
+      diagnostics.push({ severity: 'error', code: 'FRM002', nodeId: fs.id, message: `FormSection '${fs.name}' columns (${fs.columns}) must be 1..3` });
+      invalidNodeIds.add(fs.id);
+    }
+    checkSuiteExpr('FRM003', fs.id, fs.name, 'visibleExpr', fs.visibleExpr);
+    checkSuiteExpr('FRM003', fs.id, fs.name, 'validationExpr', fs.validationExpr);
+  });
+
+  const seenFormKeys = new Map<string, string>();
+  effOfficeSuite.formFields.forEach((ff) => {
+    const key = String(ff.fieldKey || '').trim();
+    if (!key) {
+      diagnostics.push({ severity: 'error', code: 'FRM001', nodeId: ff.id, message: `FormField '${ff.name}' must define a non-empty fieldKey` });
+      invalidNodeIds.add(ff.id);
+    } else if (seenFormKeys.has(key)) {
+      diagnostics.push({ severity: 'error', code: 'FRM001', nodeId: ff.id, message: `Duplicate FormField key '${key}' (already defined on '${seenFormKeys.get(key)}')` });
+      invalidNodeIds.add(ff.id);
+    } else {
+      seenFormKeys.set(key, ff.name);
+    }
+    if (ff.min !== undefined && ff.max !== undefined && ff.min > ff.max) {
+      diagnostics.push({ severity: 'error', code: 'FRM002', nodeId: ff.id, message: `FormField '${ff.name}' min (${ff.min}) exceeds max (${ff.max})` });
+      invalidNodeIds.add(ff.id);
+    }
+    if (ff.minLength !== undefined && ff.maxLength !== undefined && ff.minLength > ff.maxLength) {
+      diagnostics.push({ severity: 'error', code: 'FRM002', nodeId: ff.id, message: `FormField '${ff.name}' minLength (${ff.minLength}) exceeds maxLength (${ff.maxLength})` });
+      invalidNodeIds.add(ff.id);
+    }
+    if ((ff.fieldType === 'select' || ff.fieldType === 'radio' || ff.fieldType === 'multiselect') && (!ff.options || ff.options.length === 0)) {
+      diagnostics.push({ severity: 'error', code: 'FRM002', nodeId: ff.id, message: `FormField '${ff.name}' (${ff.fieldType}) must provide at least one option` });
+      invalidNodeIds.add(ff.id);
+    }
+    if (ff.pattern) {
+      try {
+        new RegExp(ff.pattern);
+      } catch {
+        diagnostics.push({ severity: 'error', code: 'FRM002', nodeId: ff.id, message: `FormField '${ff.name}' has invalid RegExp pattern '${ff.pattern}'` });
+        invalidNodeIds.add(ff.id);
+      }
+    }
+    checkSuiteExpr('FRM003', ff.id, ff.name, 'visibleExpr', ff.visibleExpr);
+    checkSuiteExpr('FRM003', ff.id, ff.name, 'enabledExpr', ff.enabledExpr);
+    checkSuiteExpr('FRM003', ff.id, ff.name, 'validationExpr', ff.validationExpr);
+    checkSuiteExpr('FRM003', ff.id, ff.name, 'computedExpr', ff.computedExpr);
+  });
+
+  effOfficeSuite.officeDocs.forEach((od) => {
+    if (!String(od.title || '').trim()) {
+      diagnostics.push({ severity: 'error', code: 'OFF001', nodeId: od.id, message: `OfficeDocument '${od.name}' must have a non-empty title` });
+      invalidNodeIds.add(od.id);
+    }
+    if (od.themeHex && !isValidHexColor(od.themeHex)) {
+      diagnostics.push({ severity: 'error', code: 'OFF002', nodeId: od.id, message: `OfficeDocument '${od.name}' has invalid themeHex '${od.themeHex}'` });
+      invalidNodeIds.add(od.id);
+    }
+    checkSuiteTemplates('OFF003', od.id, od.name, od.title);
+    checkSuiteTemplates('OFF003', od.id, od.name, od.subject);
+  });
+
+  const seenSheetNames = new Set<string>();
+  effOfficeSuite.officeSheets.forEach((sh) => {
+    const sname = String(sh.sheetName || '').trim();
+    if (!sname || sname.length > 31 || /[\\/*?:[\]]/.test(sname)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'OFF001',
+        nodeId: sh.id,
+        message: `OfficeSheet '${sh.name}' sheetName '${sname}' must be 1–31 chars without \\ / * ? : [ ] (Excel OpenXML spec)`
+      });
+      invalidNodeIds.add(sh.id);
+    } else if (seenSheetNames.has(sname.toLowerCase())) {
+      diagnostics.push({ severity: 'error', code: 'OFF001', nodeId: sh.id, message: `Duplicate Excel sheetName '${sname}'` });
+      invalidNodeIds.add(sh.id);
+    } else {
+      seenSheetNames.add(sname.toLowerCase());
+    }
+    (sh.formulaRows || []).forEach((fr) => {
+      fr.formulas.forEach((cell) => {
+        const t = cell.trim();
+        if (t.startsWith('=')) {
+          let depth = 0;
+          for (const ch of t) {
+            if (ch === '(') depth++;
+            else if (ch === ')') depth--;
+            if (depth < 0) break;
+          }
+          if (depth !== 0) {
+            diagnostics.push({ severity: 'error', code: 'OFF002', nodeId: sh.id, message: `OfficeSheet '${sh.name}' has unbalanced Excel formula '${t}'` });
+            invalidNodeIds.add(sh.id);
+          }
+        }
+      });
+    });
+  });
+
+  effOfficeSuite.officeSlides.forEach((sl) => {
+    if (sl.bgHex && !isValidHexColor(sl.bgHex)) {
+      diagnostics.push({ severity: 'error', code: 'OFF002', nodeId: sl.id, message: `OfficeSlide '${sl.name}' has invalid bgHex '${sl.bgHex}'` });
+      invalidNodeIds.add(sl.id);
+    }
+    if (sl.accentHex && !isValidHexColor(sl.accentHex)) {
+      diagnostics.push({ severity: 'error', code: 'OFF002', nodeId: sl.id, message: `OfficeSlide '${sl.name}' has invalid accentHex '${sl.accentHex}'` });
+      invalidNodeIds.add(sl.id);
+    }
+    checkSuiteTemplates('OFF003', sl.id, sl.name, sl.title);
+    checkSuiteTemplates('OFF003', sl.id, sl.name, sl.subtitle);
+  });
+
+  effOfficeSuite.officeSections.forEach((os) => {
+    if ((os.headingLevel ?? 1) < 1 || (os.headingLevel ?? 1) > 6) {
+      diagnostics.push({ severity: 'error', code: 'OFF002', nodeId: os.id, message: `OfficeSection '${os.name}' headingLevel (${os.headingLevel}) must be 1..6` });
+      invalidNodeIds.add(os.id);
+    }
+    if (os.columns !== undefined && (os.columns < 1 || os.columns > 3)) {
+      diagnostics.push({ severity: 'error', code: 'OFF002', nodeId: os.id, message: `OfficeSection '${os.name}' columns (${os.columns}) must be 1..3` });
+      invalidNodeIds.add(os.id);
+    }
+    checkSuiteExpr('OFF003', os.id, os.name, 'conditionExpr', os.conditionExpr);
+    checkSuiteTemplates('OFF003', os.id, os.name, os.heading);
+    checkSuiteTemplates('OFF003', os.id, os.name, os.bodyMarkdown);
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -2862,6 +3070,9 @@ export function verifyGraph(
     if (cameras3d.length) extras.push(`${cameras3d.length} Camera3D`);
     if (materials3d.length) extras.push(`${materials3d.length} Material3D`);
     if (richDocs.length) extras.push(`${richDocs.length} RichDoc`);
+    if (effOfficeSuite.reports.length) extras.push(`${effOfficeSuite.reports.length} Report`);
+    if (effOfficeSuite.forms.length) extras.push(`${effOfficeSuite.forms.length} Form`);
+    if (effOfficeSuite.officeDocs.length) extras.push(`${effOfficeSuite.officeDocs.length} OfficeDoc`);
     const docPrims = docSections.length + docParagraphs.length + docTables.length + docCallouts.length;
     if (docPrims) extras.push(`${docPrims} DocBlock`);
     if (audioEditors.length) extras.push(`${audioEditors.length} AudioEd`);

@@ -1123,6 +1123,51 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
         ]
       };
     }
+  },
+  {
+    id: 'banded_report_studio',
+    name: 'Data-Driven Banded Report & Sub-Report Studio',
+    kind: 'screen',
+    category: 'Reports, Forms & Office',
+    defaultFolder: 'Reports',
+    defaultName: 'EnterpriseSalesReport',
+    description: 'Full banded report with ReportHeader, GroupHeader, SalesDetail sub-program, inline SVG Charts, reusable SubReport & 1-click PDF/DOCX/XLSX/PPTX export.',
+    tags: ['reporting', 'banded', 'charts', 'pdf', 'openxml', 'subprogram'],
+    createGraph: (name) => {
+      const g = clonePreset('enterprise_reporting_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'provable_wizard_form',
+    name: 'Provable Multi-Step Wizard Form & Sub-Form',
+    kind: 'screen',
+    category: 'Reports, Forms & Office',
+    defaultFolder: 'Forms',
+    defaultName: 'ProvableOnboardingForm',
+    description: 'Verified multi-step form with conditional visibility, computed pricing fields, reusable SubProgram Compliance section, Lean 4 bounds & PDF/Word export.',
+    tags: ['forms', 'wizard', 'validation', 'provable', 'subprogram', 'pdf'],
+    createGraph: (name) => {
+      const g = clonePreset('provable_forms_wizard');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'office_openxml_suite',
+    name: 'Full Office OpenXML Suite (.docx/.xlsx/.pptx/PDF)',
+    kind: 'screen',
+    category: 'Reports, Forms & Office',
+    defaultFolder: 'Office',
+    defaultName: 'OfficePublisherSuite',
+    description: 'Multi-format Office OpenXML builder with Word sections, live Excel =SUM/=AVERAGE formulas, PowerPoint slides, Vector PDF & OpenXML Package Tree Inspector.',
+    tags: ['office', 'docx', 'xlsx', 'pptx', 'pdf', 'openxml', 'formulas'],
+    createGraph: (name) => {
+      const g = clonePreset('office_suite_publisher');
+      g.title = name;
+      return g;
+    }
   }
 ];
 
@@ -1415,6 +1460,28 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       createModuleFromTemplate(solution, proj.id, 'ribbon_office_shell', `${proj.namespace}Word`, 'Views/Ribbon');
       createModuleFromTemplate(solution, proj.id, 'ribbon_contextual_tab', `${proj.namespace}Excel`, 'Views/Ribbon');
       createModuleFromTemplate(solution, proj.id, 'ribbon_style_gallery', `${proj.namespace}Styles`, 'Templates/Ribbon');
+      return proj;
+    }
+  },
+  {
+    id: 'reporting_forms_office_layer',
+    name: 'Reporting, Provable Forms & Office OpenXML Layer',
+    defaultNamespace: 'OfficeReporting',
+    color: '#0f766e',
+    description: 'Data-driven banded Reports, provable multi-step Wizard Forms, and genuine Word (.docx), Excel (.xlsx), PowerPoint (.pptx) & Vector PDF builders.',
+    folders: ['Reports', 'Forms', 'Office'],
+    modulesSummary: ['EnterpriseSalesReport (Report)', 'ProvableOnboardingForm (Form)', 'OfficePublisherSuite (Office)'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#0f766e',
+        description: 'Composable Banded Reports, Provable Forms & Multi-Format Office OpenXML Builders',
+        folders: ['Reports', 'Forms', 'Office'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'banded_report_studio', `${proj.namespace}Report`, 'Reports');
+      createModuleFromTemplate(solution, proj.id, 'provable_wizard_form', `${proj.namespace}Form`, 'Forms');
+      createModuleFromTemplate(solution, proj.id, 'office_openxml_suite', `${proj.namespace}Suite`, 'Office');
       return proj;
     }
   }
@@ -2788,6 +2855,104 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.scratchpads = [
         createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', word.id, 'Office 365 Word + Excel Ribbon QA Board'),
         createScratchpadBoardFromTemplate(sln, 'responsive_trio', word.id, 'Ribbon Container-Query Responsive Trio')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'reporting_forms_starter',
+    name: 'Reporting & Provable Forms Starter',
+    category: 'Starter',
+    badge: '2 Projects · Banded Reports + Multi-Step Forms + PDF/Office Export',
+    description: 'Starter solution uniting data-driven Banded Reports, inline SVG charts, Provable Multi-Step Wizard Forms, reusable Sub-Programs, and live PDF/DOCX/XLSX exports.',
+    projectsSummary: [
+      'Reporting.Analytics (EnterpriseSalesReport)',
+      'Reporting.Forms (ProvableOnboardingForm, OfficePublisherSuite)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Reporting & Provable Forms Starter');
+      const rptProj = addProjectShell(sln, 'Reporting.Analytics', {
+        namespace: 'Reporting.Analytics',
+        color: '#0f766e',
+        description: 'Data-driven Banded Reports, Charts & Sub-Report Programs',
+        folders: ['Reports']
+      });
+      const frmProj = addProjectShell(sln, 'Reporting.Forms', {
+        namespace: 'Reporting.Forms',
+        color: '#6366f1',
+        description: 'Provable Multi-Step Wizard Forms & Office OpenXML Publishing',
+        folders: ['Forms', 'Office'],
+        references: [rptProj.id]
+      });
+      const rptMod = createModuleFromTemplate(sln, rptProj.id, 'banded_report_studio', 'EnterpriseSalesReport', 'Reports')!;
+      const frmMod = createModuleFromTemplate(sln, frmProj.id, 'provable_wizard_form', 'ProvableOnboardingForm', 'Forms')!;
+      const offMod = createModuleFromTemplate(sln, frmProj.id, 'office_openxml_suite', 'OfficePublisherSuite', 'Office')!;
+
+      addWorkflowLink(sln, { fromModuleId: frmMod.id, fromPort: 'output', toModuleId: rptMod.id, toPort: 'input', kind: 'navigate', label: 'View Sales Report →', transition: 'slide' });
+      addWorkflowLink(sln, { fromModuleId: rptMod.id, fromPort: 'output', toModuleId: offMod.id, toPort: 'input', kind: 'navigate', label: 'Export Office Pack →', transition: 'fade' });
+
+      sln.activeModuleId = rptMod.id;
+      sln.entryModuleId = rptMod.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', rptMod.id, 'Reports + Forms + Office Side-by-Side Lab')
+      ];
+      return sln;
+    }
+  },
+  {
+    id: 'enterprise_office_reporting_suite',
+    name: 'Enterprise Reporting, Forms & Office OpenXML Suite',
+    category: 'Showcase',
+    badge: '3 Projects · 6 Modules · Banded Reports + Provable Forms + Word/Excel/PPTX/PDF',
+    description:
+      'Complete enterprise document engineering workspace uniting Shared Data ViewModels, Data-Driven Banded Reports, Provable Multi-Step Wizard Forms, genuine Word (.docx) / Excel (.xlsx) / PowerPoint (.pptx) / Vector PDF Publishers, Office Ribbon Chrome, Flow Navigation, and Scratchpad QA Boards.',
+    projectsSummary: [
+      'Enterprise.ViewModels (ReportingSessionVM)',
+      'Enterprise.Reporting (SalesPerformanceReport, OnboardingWizardForm)',
+      'Enterprise.Office (ExecutiveOfficeSuite, WordRibbonShell, RichProposalDoc)'
+    ],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Enterprise Reporting, Forms & Office OpenXML Suite');
+      const vmProj = addProjectShell(sln, 'Enterprise.ViewModels', {
+        namespace: 'Enterprise.VM',
+        color: '#8b5cf6',
+        description: 'Shared fiscal period, collection datasets & validation state ViewModels',
+        folders: ['ViewModels']
+      });
+      const rptProj = addProjectShell(sln, 'Enterprise.Reporting', {
+        namespace: 'Enterprise.Reporting',
+        color: '#0f766e',
+        description: 'Banded Reports, Sub-Reports & Provable Multi-Step Wizard Forms',
+        folders: ['Reports', 'Forms'],
+        references: [vmProj.id]
+      });
+      const offProj = addProjectShell(sln, 'Enterprise.Office', {
+        namespace: 'Enterprise.Office',
+        color: '#185abd',
+        description: 'Full OpenXML Word/Excel/PowerPoint/PDF Suite, Ribbon Chrome & Rich Text Docs',
+        folders: ['Office', 'Ribbon', 'Docs'],
+        references: [vmProj.id, rptProj.id]
+      });
+
+      const vm = createModuleFromTemplate(sln, vmProj.id, 'state_store_vm', 'ReportingSessionVM', 'ViewModels')!;
+      const rpt = createModuleFromTemplate(sln, rptProj.id, 'banded_report_studio', 'SalesPerformanceReport', 'Reports')!;
+      const frm = createModuleFromTemplate(sln, rptProj.id, 'provable_wizard_form', 'OnboardingWizardForm', 'Forms')!;
+      const off = createModuleFromTemplate(sln, offProj.id, 'office_openxml_suite', 'ExecutiveOfficeSuite', 'Office')!;
+      const rib = createModuleFromTemplate(sln, offProj.id, 'ribbon_office_shell', 'WordRibbonShell', 'Ribbon')!;
+      const doc = createModuleFromTemplate(sln, offProj.id, 'rich_doc_page', 'RichProposalDoc', 'Docs')!;
+
+      addWorkflowLink(sln, { fromModuleId: vm.id, fromPort: 'output', toModuleId: rpt.id, toPort: 'input', kind: 'state_sync', label: 'Sync Fiscal Data' });
+      addWorkflowLink(sln, { fromModuleId: vm.id, fromPort: 'output', toModuleId: frm.id, toPort: 'input', kind: 'state_sync', label: 'Sync Form State' });
+      addWorkflowLink(sln, { fromModuleId: frm.id, fromPort: 'output', toModuleId: rpt.id, toPort: 'input', kind: 'navigate', label: 'Generate Report →', transition: 'slide' });
+      addWorkflowLink(sln, { fromModuleId: rpt.id, fromPort: 'output', toModuleId: off.id, toPort: 'input', kind: 'navigate', label: 'Publish Office Pack →', transition: 'fade' });
+      addWorkflowLink(sln, { fromModuleId: off.id, fromPort: 'output', toModuleId: doc.id, toPort: 'input', kind: 'dependency', label: 'Shared Rich Blocks' });
+      addWorkflowLink(sln, { fromModuleId: rib.id, fromPort: 'output', toModuleId: off.id, toPort: 'input', kind: 'navigate', label: 'Open Office Publisher →', transition: 'slide' });
+
+      sln.activeModuleId = rpt.id;
+      sln.entryModuleId = rpt.id;
+      sln.scratchpads = [
+        createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', rpt.id, 'Enterprise Reports + Forms + Office QA Board'),
+        createScratchpadBoardFromTemplate(sln, 'responsive_trio', frm.id, 'Provable Wizard Responsive Trio')
       ];
       return sln;
     }

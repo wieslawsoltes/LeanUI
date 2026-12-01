@@ -439,6 +439,28 @@ function getNodeTypeBadge(node: GraphNode): string {
       return 'RibBtn';
     case 'ribbon_gallery':
       return 'RibGal';
+    case 'report_document':
+      return 'Report';
+    case 'report_band':
+      return 'Band';
+    case 'report_field':
+      return node.fieldKind === 'aggregate' ? 'Agg' : node.fieldKind === 'kpi' ? 'KPI' : 'RptFld';
+    case 'report_chart':
+      return node.chartKind || 'Chart';
+    case 'form_builder':
+      return 'Form';
+    case 'form_section':
+      return `Step${node.stepOrder || 1}`;
+    case 'form_field':
+      return node.fieldType || 'Field';
+    case 'office_document':
+      return node.officeFormat.toUpperCase();
+    case 'office_sheet':
+      return 'XLSX';
+    case 'office_slide':
+      return 'PPTX';
+    case 'office_section':
+      return 'DOCX';
     default:
       return node.kind.slice(0, 8);
   }

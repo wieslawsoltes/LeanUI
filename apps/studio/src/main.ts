@@ -51,7 +51,15 @@ import {
   docParagraphToSubGraph,
   docSectionToSubGraph,
   docTableToSubGraph,
+  formBuilderToSubGraph,
+  formSectionToSubGraph,
   mockServiceToSubGraph,
+  officeDocumentToSubGraph,
+  officeSectionToSubGraph,
+  officeSheetToSubGraph,
+  officeSlideToSubGraph,
+  reportBandToSubGraph,
+  reportDocumentToSubGraph,
   richDocumentToSubGraph,
   serviceClassToSubGraph,
   serviceContractToSubGraph,
@@ -1550,7 +1558,15 @@ function enterSubProgram(nodeId: string): void {
       node.kind !== 'doc_table' &&
       node.kind !== 'doc_callout' &&
       node.kind !== 'doc_list_item' &&
-      node.kind !== 'doc_fragment')
+      node.kind !== 'doc_fragment' &&
+      node.kind !== 'report_document' &&
+      node.kind !== 'report_band' &&
+      node.kind !== 'form_builder' &&
+      node.kind !== 'form_section' &&
+      node.kind !== 'office_document' &&
+      node.kind !== 'office_sheet' &&
+      node.kind !== 'office_slide' &&
+      node.kind !== 'office_section')
   ) {
     return;
   }
@@ -1621,6 +1637,30 @@ function enterSubProgram(nodeId: string): void {
         edges: []
       };
       node.subGraph = subGraph;
+    } else if (node.kind === 'report_document') {
+      subGraph = reportDocumentToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'report_band') {
+      subGraph = reportBandToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'form_builder') {
+      subGraph = formBuilderToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'form_section') {
+      subGraph = formSectionToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'office_document') {
+      subGraph = officeDocumentToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'office_sheet') {
+      subGraph = officeSheetToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'office_slide') {
+      subGraph = officeSlideToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'office_section') {
+      subGraph = officeSectionToSubGraph(node);
+      node.subGraph = subGraph;
     } else {
       subGraph = { title: node.name, nodes: [], edges: [] };
       node.subGraph = subGraph;
@@ -1663,7 +1703,15 @@ function enterSubProgram(nodeId: string): void {
     doc_table: 'Doc Table Sub-Program',
     doc_callout: 'Doc Callout Sub-Program',
     doc_list_item: 'List Item Inlines Sub-Program',
-    doc_fragment: 'Reusable Doc Fragment Sub-Program'
+    doc_fragment: 'Reusable Doc Fragment Sub-Program',
+    report_document: 'Banded Report Sub-Program',
+    report_band: 'Report Band Sub-Program',
+    form_builder: 'Provable Form Sub-Program',
+    form_section: 'Form Section Sub-Program',
+    office_document: 'Office Package Sub-Program',
+    office_sheet: 'Excel Sheet Sub-Program',
+    office_slide: 'PowerPoint Slide Sub-Program',
+    office_section: 'Word/PDF Section Sub-Program'
   };
   showToast(`Entered ${scopeLabels[node.kind] || 'Sub-Program'}: ${node.name}`);
 }
@@ -2289,7 +2337,10 @@ function loadPreset(key: PresetKey): void {
     audio_dsp_studio: 'mod_audio_dsp_studio',
     video_frame_dsp_studio: 'mod_video_frame_dsp_studio',
     office_ribbon_word: 'mod_office_ribbon_word',
-    office_ribbon_spreadsheet: 'mod_office_ribbon_spreadsheet'
+    office_ribbon_spreadsheet: 'mod_office_ribbon_spreadsheet',
+    enterprise_reporting_studio: 'mod_enterprise_reporting_studio',
+    provable_forms_wizard: 'mod_provable_forms_wizard',
+    office_suite_publisher: 'mod_office_suite_publisher'
   };
   const existing = findModuleInSolution(state.solution, modMap[key]);
   if (existing) {

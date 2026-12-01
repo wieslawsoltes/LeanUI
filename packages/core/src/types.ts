@@ -39,7 +39,13 @@ export type PortType =
   | 'MediaTimeline'
   | 'RibbonTab'
   | 'RibbonGroup'
-  | 'RibbonItem';
+  | 'RibbonItem'
+  | 'ReportBand'
+  | 'ReportPart'
+  | 'FormSection'
+  | 'FormField'
+  | 'OfficePart'
+  | 'OfficeDoc';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic';
@@ -100,7 +106,15 @@ export type DesignNodeKind =
   | 'ribbon_tab'
   | 'ribbon_group'
   | 'ribbon_button'
-  | 'ribbon_gallery';
+  | 'ribbon_gallery'
+  | 'report_band'
+  | 'report_field'
+  | 'report_chart'
+  | 'form_section'
+  | 'form_field'
+  | 'office_sheet'
+  | 'office_slide'
+  | 'office_section';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -150,7 +164,10 @@ export type ViewNodeKind =
   | 'rich_document'
   | 'audio_editor'
   | 'video_editor'
-  | 'ribbon';
+  | 'ribbon'
+  | 'report_document'
+  | 'form_builder'
+  | 'office_document';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1369,7 +1386,15 @@ export type DesignNode =
   | RibbonTabNode
   | RibbonGroupNode
   | RibbonButtonNode
-  | RibbonGalleryNode;
+  | RibbonGalleryNode
+  | ReportBandNode
+  | ReportFieldNode
+  | ReportChartNode
+  | FormSectionNode
+  | FormFieldNode
+  | OfficeSheetNode
+  | OfficeSlideNode
+  | OfficeSectionNode;
 
 /* =========================================================================
  * 2D CANVAS, SHAPES, LOW-LEVEL DRAWING CONTEXT & 3D WEBGL GRAPHICS ENGINE
@@ -2211,6 +2236,266 @@ export interface RibbonGalleryNode extends BaseNode {
   items: RibbonGalleryItemDef[];
   templateName?: string;
 }
+
+/* =========================================================================
+ * DATA-DRIVEN REPORTING, PROVABLE FORMS & FULL OFFICE OPENXML / PDF SUITE
+ * ========================================================================= */
+
+export type ReportBandKind =
+  | 'report_header'
+  | 'page_header'
+  | 'group_header'
+  | 'detail'
+  | 'group_footer'
+  | 'report_footer'
+  | 'page_footer';
+
+export type ReportFieldKind =
+  | 'column'
+  | 'formula'
+  | 'aggregate'
+  | 'kpi'
+  | 'barcode'
+  | 'page_number'
+  | 'media_snapshot';
+
+export type ReportAggregateFn = 'sum' | 'avg' | 'min' | 'max' | 'count';
+export type ReportValueFormat = 'text' | 'currency' | 'percent' | 'number' | 'date' | 'badge';
+export type ReportChartKind = 'bar' | 'horizontal_bar' | 'line' | 'area' | 'pie' | 'donut' | 'sparkline';
+
+export interface ReportDocumentNode extends BaseNode {
+  category: 'view';
+  kind: 'report_document';
+  title: string;
+  subtitle?: string;
+  author?: string;
+  pageSize: RichDocumentPageSize;
+  orientation: 'portrait' | 'landscape';
+  themeHex: string;
+  groupByField?: string;
+  sortByField?: string;
+  sortDir?: 'asc' | 'desc';
+  pageRowLimit?: number;
+  showExportBar: boolean;
+  showGroupControls: boolean;
+  showSummaryBar: boolean;
+  headerText?: string;
+  footerText?: string;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+export interface ReportBandNode extends BaseNode {
+  category: 'design';
+  kind: 'report_band';
+  bandKind: ReportBandKind;
+  title: string;
+  groupByField?: string;
+  sortByField?: string;
+  sortDir?: 'asc' | 'desc';
+  filterExpr?: string;
+  logicGraph?: LogicGraph;
+  columns?: 1 | 2 | 3;
+  pageBreakAfter?: boolean;
+  repeatPerRow?: boolean;
+  accentHex?: string;
+  subGraph?: SpecGraph;
+}
+
+export interface ReportFieldNode extends BaseNode {
+  category: 'design';
+  kind: 'report_field';
+  fieldKind: ReportFieldKind;
+  label: string;
+  fieldName: string;
+  expr?: string;
+  logicGraph?: LogicGraph;
+  aggregateFn?: ReportAggregateFn;
+  format: ReportValueFormat;
+  currencySymbol?: string;
+  decimals?: number;
+  align?: 'left' | 'center' | 'right';
+  accentHex?: string;
+  conditionExpr?: string;
+}
+
+export interface ReportChartNode extends BaseNode {
+  category: 'design';
+  kind: 'report_chart';
+  chartKind: ReportChartKind;
+  title: string;
+  labelField: string;
+  valueField: string;
+  seriesExpr?: string;
+  logicGraph?: LogicGraph;
+  paletteHex?: string;
+  showLegend?: boolean;
+  showValues?: boolean;
+  widthPx?: number;
+  heightPx?: number;
+}
+
+export type FormLayoutMode = 'vertical' | 'grid_2col' | 'wizard_steps' | 'tabs';
+export type FormFieldType =
+  | 'text'
+  | 'textarea'
+  | 'number'
+  | 'currency'
+  | 'email'
+  | 'date'
+  | 'select'
+  | 'multiselect'
+  | 'checkbox'
+  | 'radio'
+  | 'toggle'
+  | 'slider'
+  | 'rating'
+  | 'signature'
+  | 'file'
+  | 'computed';
+
+export interface FormBuilderNode extends BaseNode {
+  category: 'view';
+  kind: 'form_builder';
+  title: string;
+  subtitle?: string;
+  layoutMode: FormLayoutMode;
+  submitLabel: string;
+  resetLabel?: string;
+  showProgressBar: boolean;
+  showValidationSummary: boolean;
+  allowPdfExport: boolean;
+  allowDocxExport: boolean;
+  submitActionExpr?: string;
+  logicGraph?: LogicGraph;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+export interface FormSectionNode extends BaseNode {
+  category: 'design';
+  kind: 'form_section';
+  title: string;
+  subtitle?: string;
+  stepOrder: number;
+  columns?: 1 | 2 | 3;
+  collapsible?: boolean;
+  visibleExpr?: string;
+  validationExpr?: string;
+  logicGraph?: LogicGraph;
+  subGraph?: SpecGraph;
+}
+
+export interface FormFieldNode extends BaseNode {
+  category: 'design';
+  kind: 'form_field';
+  fieldType: FormFieldType;
+  fieldKey: string;
+  label: string;
+  placeholder?: string;
+  defaultValue?: string;
+  options?: string[];
+  required?: boolean;
+  min?: number;
+  max?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  visibleExpr?: string;
+  enabledExpr?: string;
+  validationExpr?: string;
+  computedExpr?: string;
+  logicGraph?: LogicGraph;
+  validationMessage?: string;
+  helpText?: string;
+  colSpan?: 1 | 2 | 3;
+  bindState?: string;
+}
+
+export type OfficeFormatMode = 'docx' | 'xlsx' | 'pptx' | 'pdf' | 'all';
+export type OfficeSlideLayout =
+  | 'title'
+  | 'title_content'
+  | 'two_column'
+  | 'kpi_dashboard'
+  | 'table_chart'
+  | 'media_visual'
+  | 'section_break';
+
+export interface OfficeSheetColumnDef {
+  header: string;
+  key: string;
+  width?: number;
+  format?: 'text' | 'number' | 'currency' | 'percent' | 'formula';
+}
+
+export interface OfficeSheetFormulaRowDef {
+  label: string;
+  formulas: string[];
+}
+
+export interface OfficeDocumentNode extends BaseNode {
+  category: 'view';
+  kind: 'office_document';
+  officeFormat: OfficeFormatMode;
+  title: string;
+  subject?: string;
+  author?: string;
+  company?: string;
+  pageSize: RichDocumentPageSize;
+  orientation: 'portrait' | 'landscape';
+  themeHex: string;
+  showExportBar: boolean;
+  showOutline: boolean;
+  showPackageInspector: boolean;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+export interface OfficeSheetNode extends BaseNode {
+  category: 'design';
+  kind: 'office_sheet';
+  sheetName: string;
+  freezeHeaderRow: boolean;
+  autoFilter: boolean;
+  columns: OfficeSheetColumnDef[];
+  staticRows: string[][];
+  formulaRows?: OfficeSheetFormulaRowDef[];
+  accentHex?: string;
+  subGraph?: SpecGraph;
+}
+
+export interface OfficeSlideNode extends BaseNode {
+  category: 'design';
+  kind: 'office_slide';
+  slideLayout: OfficeSlideLayout;
+  title: string;
+  subtitle?: string;
+  bullets: string[];
+  speakerNotes?: string;
+  bgHex?: string;
+  accentHex?: string;
+  transition?: 'none' | 'fade' | 'push' | 'wipe';
+  subGraph?: SpecGraph;
+}
+
+export interface OfficeSectionNode extends BaseNode {
+  category: 'design';
+  kind: 'office_section';
+  heading: string;
+  headingLevel: 1 | 2 | 3 | 4 | 5 | 6;
+  bodyMarkdown: string;
+  headerText?: string;
+  footerText?: string;
+  watermarkText?: string;
+  pageSize?: RichDocumentPageSize;
+  orientation?: 'portrait' | 'landscape';
+  columns?: 1 | 2 | 3;
+  pageBreakBefore?: boolean;
+  conditionExpr?: string;
+  logicGraph?: LogicGraph;
+  subGraph?: SpecGraph;
+}
 export type DataNode = DataSourceNode | DataQueryNode;
 
 /* =========================================================================
@@ -2549,7 +2834,10 @@ export type ViewNode =
   | RichDocumentNode
   | AudioEditorNode
   | VideoEditorNode
-  | RibbonNode;
+  | RibbonNode
+  | ReportDocumentNode
+  | FormBuilderNode
+  | OfficeDocumentNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -2635,6 +2923,14 @@ export type NodeByKindMap = {
   ribbon_group: RibbonGroupNode;
   ribbon_button: RibbonButtonNode;
   ribbon_gallery: RibbonGalleryNode;
+  report_band: ReportBandNode;
+  report_field: ReportFieldNode;
+  report_chart: ReportChartNode;
+  form_section: FormSectionNode;
+  form_field: FormFieldNode;
+  office_sheet: OfficeSheetNode;
+  office_slide: OfficeSlideNode;
+  office_section: OfficeSectionNode;
   group: GroupNode;
   reroute: RerouteNode;
   portal_out: PortalOutNode;
@@ -2690,6 +2986,9 @@ export type NodeByKindMap = {
   audio_editor: AudioEditorNode;
   video_editor: VideoEditorNode;
   ribbon: RibbonNode;
+  report_document: ReportDocumentNode;
+  form_builder: FormBuilderNode;
+  office_document: OfficeDocumentNode;
 };
 
 export interface GraphEdge {
@@ -2751,7 +3050,10 @@ export type PresetKey =
   | 'audio_dsp_studio'
   | 'video_frame_dsp_studio'
   | 'office_ribbon_word'
-  | 'office_ribbon_spreadsheet';
+  | 'office_ribbon_spreadsheet'
+  | 'enterprise_reporting_studio'
+  | 'provable_forms_wizard'
+  | 'office_suite_publisher';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -3069,7 +3371,8 @@ export type ModuleTemplateCategory =
   | 'Graphics & 3D'
   | 'Rich Documents'
   | 'Audio & Video Media'
-  | 'Office Ribbon';
+  | 'Office Ribbon'
+  | 'Reports, Forms & Office';
 
 export interface ModuleTemplateMeta {
   id: string;

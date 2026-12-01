@@ -4,6 +4,11 @@ import { mountRichDocumentControl } from './richtext-renderer.js';
 import { mountAudioEditorControl, mountVideoEditorControl } from './media-renderer.js';
 import { evaluateRibbonActionExpr, mountOfficeRibbonControl } from './ribbon-renderer.js';
 import {
+  mountFormBuilderControl,
+  mountOfficeDocumentControl,
+  mountReportDocumentControl
+} from './office-report-form-renderer.js';
+import {
   DATA_PROVIDER_META,
   advanceStateMachine,
   applyActionToState,
@@ -872,6 +877,24 @@ function renderTemplateSceneNode(
       const el = document.createElement('div');
       el.className = 'gen-ribbon-stub';
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#185abd">Office Ribbon · ${escapeHtml(ctx.interp(node.appTitle || node.name))} (${node.layoutMode})</div>`;
+      return wrapSelectable(el);
+    }
+    case 'report_document': {
+      const el = document.createElement('div');
+      el.className = 'gen-report-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:${escapeHtml(node.themeHex || '#2563eb')}">Report · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'form_builder': {
+      const el = document.createElement('div');
+      el.className = 'gen-form-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#10b981">Provable Form · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'office_document': {
+      const el = document.createElement('div');
+      el.className = 'gen-office-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:${escapeHtml(node.themeHex || '#185abd')}">Office Suite · ${escapeHtml(ctx.interp(node.title || node.name))} (${node.officeFormat.toUpperCase()})</div>`;
       return wrapSelectable(el);
     }
   }
@@ -2533,6 +2556,14 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
+    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document') {
+      const box = document.createElement('div');
+      box.className = `gen-${node.kind}-wrap`;
+      box.dataset.previewNodeId = node.id;
+      applyWiredStyle(box, node.id);
+      return box;
+    }
+
     if (node.kind === 'tree_view') {
       const box = document.createElement('div');
       box.className = 'gen-tree-view';
@@ -3982,6 +4013,67 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
         if (tabSrc && tabSrc.kind === 'state') {
           state.runtimeState = { ...state.runtimeState, [tabSrc.name]: tabId };
           updatePreviewBindings(state, callbacks);
+        }
+      }
+    });
+  });
+
+  getNodesByKind(graph.nodes, 'report_document').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountReportDocumentControl(box, node, graph, env, {
+      onExport: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onExport');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      }
+    });
+  });
+
+  getNodesByKind(graph.nodes, 'form_builder').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountFormBuilderControl(box, node, graph, env, {
+      onSubmit: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onSubmit');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      },
+      onChange: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onChange');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+            updatePreviewBindings(state, callbacks);
+          }
+        }
+      }
+    });
+  });
+
+  getNodesByKind(graph.nodes, 'office_document').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountOfficeDocumentControl(box, node, graph, env, {
+      onExport: () => {
+        const evEdge = getOutgoingEdge(graph.edges, node.id, 'onExport');
+        if (evEdge && callbacks) {
+          const act = getNodeById(graph.nodes, evEdge.toNode);
+          if (act && act.kind === 'action') {
+            state.runtimeState = applyActionToState(graph, act, state.runtimeState);
+            updatePreviewBindings(state, callbacks);
+          }
         }
       }
     });
