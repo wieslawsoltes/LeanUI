@@ -75,6 +75,13 @@ import {
   shaderVertexToSubGraph,
   uiShaderEffectToSubGraph,
   uiShaderSurfaceToSubGraph,
+  matlabScriptToSubGraph,
+  matlabWorkspaceToSubGraph,
+  simulinkSubsystemToSubGraph,
+  simulinkSolverToSubGraph,
+  simulinkModelToSubGraph,
+  matlabStudioViewToSubGraph,
+  simulinkScopeViewToSubGraph,
   isComplexNodeKind,
   resolveEffectiveAtomicGraph,
   material3DToSubGraph,
@@ -1931,7 +1938,14 @@ function enterSubProgram(nodeId: string): void {
     node.kind === 'shader_pipeline' ||
     node.kind === 'ui_shader_effect' ||
     node.kind === 'ui_shader_surface' ||
-    node.kind === 'shader_compute_studio';
+    node.kind === 'shader_compute_studio' ||
+    node.kind === 'matlab_script' ||
+    node.kind === 'matlab_workspace' ||
+    node.kind === 'simulink_subsystem' ||
+    node.kind === 'simulink_solver' ||
+    node.kind === 'simulink_model' ||
+    node.kind === 'matlab_studio_view' ||
+    node.kind === 'simulink_scope_view';
 
   // Universal Copy-on-Write Atomic Block drill-down for ALL other complex blocks!
   if (!isSpecializedContainer) {
@@ -2134,6 +2148,27 @@ function enterSubProgram(nodeId: string): void {
     } else if (node.kind === 'shader_compute_studio') {
       subGraph = shaderComputeStudioToSubGraph(node);
       node.subGraph = subGraph;
+    } else if (node.kind === 'matlab_script') {
+      subGraph = matlabScriptToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'matlab_workspace') {
+      subGraph = matlabWorkspaceToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'simulink_subsystem') {
+      subGraph = simulinkSubsystemToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'simulink_solver') {
+      subGraph = simulinkSolverToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'simulink_model') {
+      subGraph = simulinkModelToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'matlab_studio_view') {
+      subGraph = matlabStudioViewToSubGraph(node);
+      node.subGraph = subGraph;
+    } else if (node.kind === 'simulink_scope_view') {
+      subGraph = simulinkScopeViewToSubGraph(node);
+      node.subGraph = subGraph;
     } else {
       subGraph = { title: node.name, nodes: [], edges: [] };
       node.subGraph = subGraph;
@@ -2212,7 +2247,14 @@ function enterSubProgram(nodeId: string): void {
     shader_pipeline: 'GPU Shader Pipeline Sub-Program',
     ui_shader_effect: 'UI Shader Effect Sub-Program',
     ui_shader_surface: 'WebGPU UI Shader Surface Sub-Program',
-    shader_compute_studio: 'WebGPU Compute Lab Sub-Program'
+    shader_compute_studio: 'WebGPU Compute Lab Sub-Program',
+    matlab_script: 'MATLAB .m Script Sub-Program',
+    matlab_workspace: 'MATLAB Workspace Sub-Program',
+    simulink_subsystem: 'Simulink Masked Subsystem',
+    simulink_solver: 'Simulink ODE45 GPU Solver Sub-Program',
+    simulink_model: 'Simulink Block Diagram Model',
+    matlab_studio_view: 'MATLAB Workbench Sub-Program',
+    simulink_scope_view: 'Simulink Scope Sub-Program'
   };
   showToast(`Entered ${scopeLabels[node.kind] || 'Sub-Program'}: ${node.name}`);
 }
@@ -2850,7 +2892,9 @@ function loadPreset(key: PresetKey): void {
     dcs_process_plant_studio: 'mod_dcs_process_plant_studio',
     scada_power_water_telemetry: 'mod_scada_power_water_telemetry',
     shader_webgpu_ui_pipeline_studio: 'mod_shader_webgpu_ui_pipeline_studio',
-    shader_compute_physics_lab: 'mod_shader_compute_physics_lab'
+    shader_compute_physics_lab: 'mod_shader_compute_physics_lab',
+    matlab_engine_gpu_studio: 'mod_matlab_engine_gpu_studio',
+    simulink_flight_control_studio: 'mod_simulink_flight_control_studio'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;
@@ -3320,6 +3364,7 @@ function bootstrap(): void {
     'lean_axiom_atom', 'audio_sample_atom', 'video_frame_atom',
     'dcs_tag_atom', 'dcs_signal_atom', 'dcs_interlock_atom', 'dcs_alarm_atom', 'dcs_mimic_atom',
     'shader_uniform_atom', 'shader_expr_atom', 'shader_vertex_attr_atom', 'shader_buffer_atom', 'shader_workgroup_atom',
+    'matlab_matrix_atom', 'matlab_op_atom', 'matlab_gpu_kernel_atom', 'simulink_signal_atom', 'simulink_block_atom',
     'tpl_prop', 'tpl_resource', 'tpl_part', 'tpl_trigger', 'reroute', 'portal_out', 'portal_in'
   ]);
   const VIEW_PALETTE_KINDS = new Set([
@@ -3329,7 +3374,7 @@ function bootstrap(): void {
     'table', 'tree_view', 'navbar', 'nav_rail', 'command_bar', 'dock_layout', 'dock_pane', 'tab_view', 'tab_page',
     'badge', 'avatar', 'divider', 'templated_control', 'canvas_2d', 'viewport_3d', 'rich_document', 'audio_editor',
     'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom', 'db_workbench',
-    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio'
+    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio', 'matlab_studio_view', 'simulink_scope_view'
   ]);
   const applyPaletteFilter = () => {
     const q = (paletteSearchInput?.value || '').trim().toLowerCase();

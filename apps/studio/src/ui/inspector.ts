@@ -284,7 +284,19 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   shader_pipeline: '#6366f1',
   ui_shader_effect: '#d946ef',
   ui_shader_surface: '#38bdf8',
-  shader_compute_studio: '#10b981'
+  shader_compute_studio: '#10b981',
+  matlab_matrix_atom: '#0ea5e9',
+  matlab_op_atom: '#2563eb',
+  matlab_gpu_kernel_atom: '#a855f7',
+  simulink_signal_atom: '#10b981',
+  simulink_block_atom: '#06b6d4',
+  matlab_script: '#0ea5e9',
+  matlab_workspace: '#2563eb',
+  simulink_subsystem: '#10b981',
+  simulink_solver: '#f59e0b',
+  simulink_model: '#0ea5e9',
+  matlab_studio_view: '#0ea5e9',
+  simulink_scope_view: '#10b981'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];
@@ -3897,6 +3909,121 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
         <div class="field-group"><label class="field-label" for="insp_scs_cnt">Particles</label><input class="input-ctrl mono" id="insp_scs_cnt" type="number" value="${node.particleCount}" /></div>
       </div>
     `;
+  } else if (node.kind === 'matlab_matrix_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mm_var">Var Name</label><input class="input-ctrl mono" id="insp_mm_var" value="${escapeHtml(node.varName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mm_gen">Generator</label><select class="select-ctrl mono" id="insp_mm_gen">${(['literal', 'zeros', 'ones', 'eye', 'linspace', 'rand', 'diag', 'magic', 'hilb'] as const).map((k) => `<option value="${k}"${node.generator === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mm_r">Rows</label><input class="input-ctrl mono" id="insp_mm_r" type="number" value="${node.rows}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mm_c">Cols</label><input class="input-ctrl mono" id="insp_mm_c" type="number" value="${node.cols}" /></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_mm_lit">Matrix Literal (MATLAB syntax)</label><input class="input-ctrl mono" id="insp_mm_lit" value="${escapeHtml(node.valuesLiteral)}" /></div>
+    `;
+  } else if (node.kind === 'matlab_op_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mo_out">Output Var</label><input class="input-ctrl mono" id="insp_mo_out" value="${escapeHtml(node.outputVar)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mo_op">MATLAB Op</label><select class="select-ctrl mono" id="insp_mo_op">${(['mtimes', 'times', 'plus', 'minus', 'rdivide', 'ldivide', 'transpose', 'inv', 'det', 'eig', 'svd', 'lu', 'qr', 'chol', 'fft', 'ifft', 'conv', 'filter', 'norm', 'dot', 'cross', 'sin', 'cos', 'exp', 'sqrt'] as const).map((k) => `<option value="${k}"${node.opKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mo_a">Arg A</label><input class="input-ctrl mono" id="insp_mo_a" value="${escapeHtml(node.argA)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mo_b">Arg B</label><input class="input-ctrl mono" id="insp_mo_b" value="${escapeHtml(node.argB || '')}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'matlab_gpu_kernel_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mgk_name">Kernel Name</label><input class="input-ctrl mono" id="insp_mgk_name" value="${escapeHtml(node.kernelName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mgk_kind">Kernel Kind</label><select class="select-ctrl mono" id="insp_mgk_kind">${(['gemm_tiled', 'fft_radix2', 'conv1d', 'rk4_batch_ode', 'vec_map_reduce', 'elementwise_simd', 'custom_wgsl'] as const).map((k) => `<option value="${k}"${node.kernelKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mgk_wx">WG X</label><input class="input-ctrl mono" id="insp_mgk_wx" type="number" value="${node.workgroupX}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mgk_tile">Tile</label><input class="input-ctrl mono" id="insp_mgk_tile" type="number" value="${node.tileSize}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mgk_batch">Batch</label><input class="input-ctrl mono" id="insp_mgk_batch" type="number" value="${node.batchCount}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'matlab_script') {
+    fieldsHtml += `
+      <div class="field-group"><label class="field-label" for="insp_ms_name">Script File (.m)</label><input class="input-ctrl mono" id="insp_ms_name" value="${escapeHtml(node.scriptName)}" /></div>
+      <div class="field-group"><label class="field-label" for="insp_ms_code">MATLAB Code</label><textarea class="input-ctrl mono" id="insp_ms_code" rows="6">${escapeHtml(node.code)}</textarea></div>
+    `;
+  } else if (node.kind === 'matlab_workspace') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_mws_name">Workspace</label><input class="input-ctrl mono" id="insp_mws_name" value="${escapeHtml(node.workspaceName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_mws_mem">Max MB</label><input class="input-ctrl mono" id="insp_mws_mem" type="number" value="${node.maxMemoryMb}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'simulink_signal_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ssig_name">Signal</label><input class="input-ctrl" id="insp_ssig_name" value="${escapeHtml(node.signalName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ssig_k">Source</label><select class="select-ctrl mono" id="insp_ssig_k">${(['step', 'sine', 'chirp', 'ramp', 'pulse', 'constant', 'band_limited_white_noise', 'from_workspace'] as const).map((k) => `<option value="${k}"${node.sourceKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ssig_amp">Amp</label><input class="input-ctrl mono" id="insp_ssig_amp" type="number" step="0.1" value="${node.amplitude}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ssig_f">Freq (Hz)</label><input class="input-ctrl mono" id="insp_ssig_f" type="number" step="0.1" value="${node.frequencyHz}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ssig_t">Step (s)</label><input class="input-ctrl mono" id="insp_ssig_t" type="number" step="0.1" value="${node.stepTime}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'simulink_block_atom') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sb_lbl">Block Label</label><input class="input-ctrl" id="insp_sb_lbl" value="${escapeHtml(node.blockLabel)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sb_k">Block Kind</label><select class="select-ctrl mono" id="insp_sb_k">${(['gain', 'sum', 'product', 'integrator', 'derivative', 'unit_delay', 'transfer_fcn', 'state_space', 'pid', 'saturation', 'dead_zone', 'rate_limiter', 'relay', 'switch', 'zero_order_hold', 'quantizer', 'lookup_1d'] as const).map((k) => `<option value="${k}"${node.blockKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sb_kp">Kp</label><input class="input-ctrl mono" id="insp_sb_kp" type="number" step="0.1" value="${node.kp}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sb_ki">Ki</label><input class="input-ctrl mono" id="insp_sb_ki" type="number" step="0.1" value="${node.ki}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sb_kd">Kd</label><input class="input-ctrl mono" id="insp_sb_kd" type="number" step="0.05" value="${node.kd}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sb_num">Num(s)</label><input class="input-ctrl mono" id="insp_sb_num" value="${escapeHtml(node.numCoeffs)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sb_den">Den(s)</label><input class="input-ctrl mono" id="insp_sb_den" value="${escapeHtml(node.denCoeffs)}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'simulink_subsystem') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ssub_name">Subsystem</label><input class="input-ctrl" id="insp_ssub_name" value="${escapeHtml(node.subsystemName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ssub_mode">Exec Mode</label><select class="select-ctrl mono" id="insp_ssub_mode">${(['virtual', 'atomic', 'triggered', 'enabled'] as const).map((k) => `<option value="${k}"${node.executionMode === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="insp_ssub_mask">Mask Parameters</label><input class="input-ctrl mono" id="insp_ssub_mask" value="${escapeHtml(node.maskParams)}" /></div>
+    `;
+  } else if (node.kind === 'simulink_solver') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sslv_k">ODE Solver</label><select class="select-ctrl mono" id="insp_sslv_k">${(['ode45_dormand_prince', 'ode4_rk4', 'ode23_bogacki', 'ode1_euler', 'ode15s_bdf_stiff', 'discrete_fixed'] as const).map((k) => `<option value="${k}"${node.solverKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+        <div class="field-group"><label class="field-label" for="insp_sslv_stop">Stop (s)</label><input class="input-ctrl mono" id="insp_sslv_stop" type="number" step="0.5" value="${node.stopTime}" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_sslv_dt">Step (s)</label><input class="input-ctrl mono" id="insp_sslv_dt" type="number" step="0.005" value="${node.fixedStep}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_sslv_batch">GPU Runs</label><input class="input-ctrl mono" id="insp_sslv_batch" type="number" value="${node.batchTrajectories}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'simulink_model') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_smod_name">Model Name</label><input class="input-ctrl" id="insp_smod_name" value="${escapeHtml(node.modelName)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_smod_ts">Sample Time</label><input class="input-ctrl mono" id="insp_smod_ts" type="number" step="0.005" value="${node.sampleTime}" /></div>
+      </div>
+    `;
+  } else if (node.kind === 'matlab_studio_view') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_msv_title">Workbench Title</label><input class="input-ctrl" id="insp_msv_title" value="${escapeHtml(node.title)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_msv_plot">Default Plot</label><select class="select-ctrl mono" id="insp_msv_plot">${(['line', 'fft_spectrum', 'heatmap', 'bode'] as const).map((k) => `<option value="${k}"${node.defaultPlotKind === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+    `;
+  } else if (node.kind === 'simulink_scope_view') {
+    fieldsHtml += `
+      <div class="field-row">
+        <div class="field-group"><label class="field-label" for="insp_ssv_title">Scope Title</label><input class="input-ctrl" id="insp_ssv_title" value="${escapeHtml(node.title)}" /></div>
+        <div class="field-group"><label class="field-label" for="insp_ssv_tab">Default Tab</label><select class="select-ctrl mono" id="insp_ssv_tab">${(['scope', 'fft', 'bode', 'wgsl'] as const).map((k) => `<option value="${k}"${node.defaultTab === k ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
+      </div>
+    `;
   }
 
   // Universal Copy-on-Write Atomic Block Composition Card for EVERY Complex Block!
@@ -6234,6 +6361,61 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   } else if (node.kind === 'shader_compute_studio') {
     wireSimple('insp_scs_title', (v) => { node.title = v; });
     wireSimple('insp_scs_cnt', (v) => { node.particleCount = Number(v); });
+  } else if (node.kind === 'matlab_matrix_atom') {
+    wireSimple('insp_mm_var', (v) => { node.varName = v.trim(); });
+    wireSimple('insp_mm_gen', (v) => { node.generator = v as typeof node.generator; }, 'change');
+    wireSimple('insp_mm_r', (v) => { node.rows = Math.max(1, Number(v) || 1); });
+    wireSimple('insp_mm_c', (v) => { node.cols = Math.max(1, Number(v) || 1); });
+    wireSimple('insp_mm_lit', (v) => { node.valuesLiteral = v; });
+  } else if (node.kind === 'matlab_op_atom') {
+    wireSimple('insp_mo_out', (v) => { node.outputVar = v.trim(); });
+    wireSimple('insp_mo_op', (v) => { node.opKind = v as typeof node.opKind; }, 'change');
+    wireSimple('insp_mo_a', (v) => { node.argA = v.trim(); });
+    wireSimple('insp_mo_b', (v) => { node.argB = v.trim(); });
+  } else if (node.kind === 'matlab_gpu_kernel_atom') {
+    wireSimple('insp_mgk_name', (v) => { node.kernelName = v.trim(); });
+    wireSimple('insp_mgk_kind', (v) => { node.kernelKind = v as typeof node.kernelKind; }, 'change');
+    wireSimple('insp_mgk_wx', (v) => { node.workgroupX = Math.max(1, Number(v) || 16); });
+    wireSimple('insp_mgk_tile', (v) => { node.tileSize = Math.max(1, Number(v) || 16); });
+    wireSimple('insp_mgk_batch', (v) => { node.batchCount = Math.max(1, Number(v) || 64); });
+  } else if (node.kind === 'matlab_script') {
+    wireSimple('insp_ms_name', (v) => { node.scriptName = v.trim(); });
+    wireSimple('insp_ms_code', (v) => { node.code = v; });
+  } else if (node.kind === 'matlab_workspace') {
+    wireSimple('insp_mws_name', (v) => { node.workspaceName = v.trim(); });
+    wireSimple('insp_mws_mem', (v) => { node.maxMemoryMb = Math.max(16, Number(v) || 512); });
+  } else if (node.kind === 'simulink_signal_atom') {
+    wireSimple('insp_ssig_name', (v) => { node.signalName = v.trim(); });
+    wireSimple('insp_ssig_k', (v) => { node.sourceKind = v as typeof node.sourceKind; }, 'change');
+    wireSimple('insp_ssig_amp', (v) => { node.amplitude = Number(v); });
+    wireSimple('insp_ssig_f', (v) => { node.frequencyHz = Number(v); });
+    wireSimple('insp_ssig_t', (v) => { node.stepTime = Number(v); });
+  } else if (node.kind === 'simulink_block_atom') {
+    wireSimple('insp_sb_lbl', (v) => { node.blockLabel = v; });
+    wireSimple('insp_sb_k', (v) => { node.blockKind = v as typeof node.blockKind; }, 'change');
+    wireSimple('insp_sb_kp', (v) => { node.kp = Number(v); });
+    wireSimple('insp_sb_ki', (v) => { node.ki = Number(v); });
+    wireSimple('insp_sb_kd', (v) => { node.kd = Number(v); });
+    wireSimple('insp_sb_num', (v) => { node.numCoeffs = v; });
+    wireSimple('insp_sb_den', (v) => { node.denCoeffs = v; });
+  } else if (node.kind === 'simulink_subsystem') {
+    wireSimple('insp_ssub_name', (v) => { node.subsystemName = v; });
+    wireSimple('insp_ssub_mode', (v) => { node.executionMode = v as typeof node.executionMode; }, 'change');
+    wireSimple('insp_ssub_mask', (v) => { node.maskParams = v; });
+  } else if (node.kind === 'simulink_solver') {
+    wireSimple('insp_sslv_k', (v) => { node.solverKind = v as typeof node.solverKind; }, 'change');
+    wireSimple('insp_sslv_stop', (v) => { node.stopTime = Number(v); });
+    wireSimple('insp_sslv_dt', (v) => { node.fixedStep = Number(v); });
+    wireSimple('insp_sslv_batch', (v) => { node.batchTrajectories = Math.max(1, Number(v) || 64); });
+  } else if (node.kind === 'simulink_model') {
+    wireSimple('insp_smod_name', (v) => { node.modelName = v; });
+    wireSimple('insp_smod_ts', (v) => { node.sampleTime = Number(v); });
+  } else if (node.kind === 'matlab_studio_view') {
+    wireSimple('insp_msv_title', (v) => { node.title = v; });
+    wireSimple('insp_msv_plot', (v) => { node.defaultPlotKind = v as typeof node.defaultPlotKind; }, 'change');
+  } else if (node.kind === 'simulink_scope_view') {
+    wireSimple('insp_ssv_title', (v) => { node.title = v; });
+    wireSimple('insp_ssv_tab', (v) => { node.defaultTab = v as typeof node.defaultTab; }, 'change');
   }
 
   // Universal Copy-on-Write Inspector Button Handlers

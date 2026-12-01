@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpAtomicCow, emitCSharpCustomData, emitCSharpDcsScada, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments, emitCSharpShaders } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpAtomicCow, emitCSharpCustomData, emitCSharpDcsScada, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments, emitCSharpShaders, emitUnoCSharpMatlabSimulink } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -746,6 +746,12 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       case 'shader_compute_studio': {
         return `${indent}Border(VStack(4, Caption(${csStringLiteral(`ShaderComputeStudio · ${node.title || node.name}`)}).Foreground("#10b981"), Caption(${csStringLiteral(`@compute GPGPU Particle Physics Lab (${node.particleCount} particles)`)})).Padding(12)).CornerRadius(10).Background("#0f172a").WithBorder("#10b981", 1)`;
       }
+      case 'matlab_studio_view': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`MatlabStudioView · ${node.title || node.name}`)}).Foreground("#38bdf8"), Caption(${csStringLiteral(`MATLAB Engine · WebGPU @compute GEMM + Float64 SIMD Linear Algebra & FFT`)})).Padding(12)).CornerRadius(10).Background("#0f172a").WithBorder("#0ea5e9", 1)`;
+      }
+      case 'simulink_scope_view': {
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`SimulinkScopeView · ${node.title || node.name}`)}).Foreground("#34d399"), Caption(${csStringLiteral(`Simulink ODE45 / RK4 Closed-Loop Oscilloscope, Bode & WebGPU Batch Sweep`)})).Padding(12)).CornerRadius(10).Background("#0f172a").WithBorder("#10b981", 1)`;
+      }
       case 'ui_atom': {
         return `${indent}Border(Caption(${csStringLiteral(node.text || `UiAtom · ${node.atomKind}`)}).Foreground(${csStringLiteral(node.fgHex || '#f8fafc')})).Padding(${node.paddingPx ?? 10}).CornerRadius(${node.radiusPx ?? 8}).Background(${csStringLiteral(node.bgHex || '#0f172a')})`;
       }
@@ -980,7 +986,7 @@ ${renderedRoots},
         );
     }
 }
-${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}${emitCSharpAtomicCow(graph, nsName)}${emitCSharpDcsScada(graph, nsName)}${emitCSharpShaders(graph, nsName)}`;
+${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}${emitCSharpAtomicCow(graph, nsName)}${emitCSharpDcsScada(graph, nsName)}${emitCSharpShaders(graph, nsName)}${emitUnoCSharpMatlabSimulink(graph)}`;
 }
 
 function buildUnoCsproj(

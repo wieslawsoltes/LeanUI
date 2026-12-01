@@ -22,7 +22,8 @@ export type SampleCategory =
   | 'Rich Text & Office'
   | 'Audio & Video DSP'
   | 'Physics & Atomic'
-  | 'DCS / SCADA / HMI';
+  | 'DCS / SCADA / HMI'
+  | 'MATLAB & Simulink';
 
 interface SampleMetaInfo {
   category: SampleCategory;
@@ -340,6 +341,20 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     color: '#06b6d4',
     summary: 'SCADA Power & Water Telemetry Studio featuring Multi-Pen Real-Time Trends and Swinging-Door Trending (SDT) Historian.',
     tags: ['scada', 'telemetry', 'historian', 'trends', 'sdt']
+  },
+  matlab_engine_gpu_studio: {
+    category: 'MATLAB & Simulink',
+    icon: '🧮',
+    color: '#0ea5e9',
+    summary: 'Full MATLAB Engine workbench with SIMD linear algebra (A\\b, eig, svd, det), Radix-2 FFT spectral analysis, tiled WebGPU @compute GEMM & live Command Window REPL.',
+    tags: ['matlab', 'webgpu', 'simd', 'gemm', 'fft', 'linalg', 'repl']
+  },
+  simulink_flight_control_studio: {
+    category: 'MATLAB & Simulink',
+    icon: '📐',
+    color: '#10b981',
+    summary: 'Simulink closed-loop flight control model with Step/Gust signals, masked PID Subsystem, 2nd-order Transfer Function, ODE45 solver, 64-run WebGPU RK4 Monte-Carlo envelope & Scope.',
+    tags: ['simulink', 'ode45', 'rk4', 'pid', 'bode', 'scope', 'webgpu']
   }
 };
 
@@ -416,7 +431,8 @@ export function openSampleSelectorDialog(
     'Rich Text & Office',
     'Audio & Video DSP',
     'Physics & Atomic',
-    'DCS / SCADA / HMI'
+    'DCS / SCADA / HMI',
+    'MATLAB & Simulink'
   ];
 
   const getFiltered = (): PresetDefinition[] => {

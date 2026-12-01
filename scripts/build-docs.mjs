@@ -44,6 +44,7 @@ const DOC_SECTIONS = [
       { file: 'guide-universal-atomic-blocks-and-cloning.md', slug: 'guide-universal-atomic-blocks-and-cloning', label: 'Tutorial 5 · Atomic CoW Cloning', badge: 'Tutorial' },
       { file: 'guide-dcs-scada-hmi-control-systems.md', slug: 'guide-dcs-scada-hmi-control-systems', label: 'Tutorial 6 · DCS / SCADA / HMI', badge: 'Tutorial' },
       { file: 'guide-shaders-webgpu-webgl-ui-pipeline.md', slug: 'guide-shaders-webgpu-webgl-ui-pipeline', label: 'Tutorial 7 · WebGPU Shaders & UI', badge: 'New' },
+      { file: 'guide-matlab-simulink-gpu.md', slug: 'guide-matlab-simulink-gpu', label: 'Tutorial 8 · MATLAB & Simulink GPU', badge: 'New' },
       { file: 'contributing-mandatory-rules.md', slug: 'contributing-mandatory-rules', label: 'Contributing & Mandatory Rules', badge: 'Rules' }
     ]
   },
@@ -135,7 +136,8 @@ const DOC_SECTIONS = [
       { file: 'nodes/10-office-ribbon-controls.md', slug: 'nodes-10-office-ribbon-controls', label: 'Ch 10 · Office Ribbon Controls', badge: '6' },
       { file: 'nodes/11-reporting-forms-office-openxml.md', slug: 'nodes-11-reporting-forms-office-openxml', label: 'Ch 11 · Reporting, Forms & Office', badge: '14' },
       { file: 'nodes/12-dcs-scada-hmi-industrial.md', slug: 'nodes-12-dcs-scada-hmi-industrial', label: 'Ch 12 · Industrial DCS / SCADA / HMI', badge: '12' },
-      { file: 'nodes/13-shaders-webgpu-webgl-gpu-pipeline.md', slug: 'nodes-13-shaders-webgpu-webgl-gpu-pipeline', label: 'Ch 13 · WGSL Shaders & GPU Pipeline', badge: '12' }
+      { file: 'nodes/13-shaders-webgpu-webgl-gpu-pipeline.md', slug: 'nodes-13-shaders-webgpu-webgl-gpu-pipeline', label: 'Ch 13 · WGSL Shaders & GPU Pipeline', badge: '12' },
+      { file: 'nodes/14-matlab-simulink-webgpu.md', slug: 'nodes-14-matlab-simulink-webgpu', label: 'Ch 14 · MATLAB & Simulink GPU', badge: '12' }
     ]
   },
   {

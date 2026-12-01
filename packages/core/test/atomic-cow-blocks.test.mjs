@@ -32,10 +32,10 @@ function getAllGraphNodeKinds() {
   return [...mapBlock.matchAll(/^\s*([a-z0-9_]+)\s*:/gm)].map((m) => m[1]);
 }
 
-test('Rule 8 Universal Audit: ALL 184 NodeKinds are either Tier 0 Atomic (53) or 100% Atomic-Backed Complex (131)', () => {
+test('Rule 8 Universal Audit: ALL 196 NodeKinds are either Tier 0 Atomic (58) or 100% Atomic-Backed Complex (138)', () => {
   const allKinds = getAllGraphNodeKinds();
-  assert.equal(allKinds.length, 184);
-  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 53);
+  assert.equal(allKinds.length, 196);
+  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 58);
 
   let atomicCount = 0;
   let complexCount = 0;
@@ -68,8 +68,8 @@ test('Rule 8 Universal Audit: ALL 184 NodeKinds are either Tier 0 Atomic (53) or
     }
   }
 
-  assert.equal(atomicCount, 53);
-  assert.equal(complexCount, 131);
+  assert.equal(atomicCount, 58);
+  assert.equal(complexCount, 138);
 });
 
 test('Copy-on-Write On-The-Fly Cloning, Sparse Overrides, Diff, Variant Forking & Reset Preserve Original Reference', () => {
@@ -163,8 +163,8 @@ test('Atomic Block Factory Preset, Solution Template & Updated Catalog Counts (4
   assert.equal(sln.projects.length, 2);
   assert.equal(sln.projects.reduce((s, p) => s + p.modules.length, 0), 3);
 
-  assert.equal(PRESET_LIST.length, 44);
-  assert.equal(SOLUTION_TEMPLATES.length, 30);
-  assert.equal(PROJECT_TEMPLATES.length, 17);
-  assert.equal(MODULE_TEMPLATES.length, 49);
+  assert.equal(PRESET_LIST.length, 46);
+  assert.equal(SOLUTION_TEMPLATES.length, 32);
+  assert.equal(PROJECT_TEMPLATES.length, 18);
+  assert.equal(MODULE_TEMPLATES.length, 52);
 });

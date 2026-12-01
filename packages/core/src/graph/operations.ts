@@ -2926,6 +2926,219 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    /* MATLAB Engine & Simulink Hardware-Accelerated Layer */
+    case 'matlab_matrix_atom':
+      return {
+        id,
+        category: 'data',
+        kind: 'matlab_matrix_atom',
+        name: `Matrix${count}`,
+        varName: count === 1 ? 'A' : `M${count}`,
+        generator: 'literal',
+        rows: 3,
+        cols: 3,
+        valuesLiteral: '[4 1 0; 1 3 1; 0 1 2]',
+        startVal: 0,
+        endVal: 1,
+        precision: 'f64_simd',
+        gpuArray: true,
+        description: 'SIMD-aligned dense MATLAB matrix / gpuArray buffer',
+        x,
+        y
+      };
+    case 'matlab_op_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'matlab_op_atom',
+        name: `MatlabOp${count}`,
+        outputVar: `R${count}`,
+        opKind: 'mtimes',
+        argA: 'A',
+        argB: 'B',
+        accelTarget: 'auto',
+        workgroupSize: 64,
+        description: 'Atomic MATLAB BLAS / Linear Algebra / FFT operator',
+        x,
+        y
+      };
+    case 'matlab_gpu_kernel_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'matlab_gpu_kernel_atom',
+        name: `GpuKernel${count}`,
+        kernelName: `matlab_gemm_tiled_${count}`,
+        kernelKind: 'gemm_tiled',
+        workgroupX: 16,
+        workgroupY: 16,
+        tileSize: 16,
+        vectorWidth: 4,
+        precision: 'f32_webgpu',
+        batchCount: 64,
+        description: 'WebGPU @compute tiled GEMM / FFT / RK4 SIMD kernel',
+        x,
+        y
+      };
+    case 'simulink_signal_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'simulink_signal_atom',
+        name: `SignalSrc${count}`,
+        signalName: `Reference${count}`,
+        sourceKind: 'step',
+        amplitude: 1,
+        frequencyHz: 0.5,
+        phaseRad: 0,
+        bias: 0,
+        stepTime: 0.5,
+        sampleTime: 0,
+        unit: 'rad',
+        x,
+        y
+      };
+    case 'simulink_block_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'simulink_block_atom',
+        name: `SimBlock${count}`,
+        blockLabel: `TransferFcn ${count}`,
+        blockKind: 'transfer_fcn',
+        gain: 1,
+        numCoeffs: '[1]',
+        denCoeffs: '[1 0.6 1]',
+        kp: 2.4,
+        ki: 1.1,
+        kd: 0.45,
+        filterN: 100,
+        initialCondition: 0,
+        upperLimit: 10,
+        lowerLimit: -10,
+        sampleTime: 0,
+        signs: '+-',
+        x,
+        y
+      };
+    case 'matlab_script':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'matlab_script',
+        name: `MatlabScript${count}`,
+        scriptName: `analysis_${count}.m`,
+        code: `% MATLAB Engine Script (WebGPU + Float64 SIMD)\nA = [4 1 0; 1 3 1; 0 1 2];\nb = [1; 2; 3];\nx = A \\ b;\ne = eig(A);\ndisp(x);`,
+        accelTarget: 'auto',
+        autoRun: true,
+        exportVars: ['A', 'b', 'x', 'e'],
+        description: 'MATLAB-compatible .m script evaluator & sub-program',
+        x,
+        y
+      };
+    case 'matlab_workspace':
+      return {
+        id,
+        category: 'data',
+        kind: 'matlab_workspace',
+        name: `MatlabWorkspace${count}`,
+        workspaceName: count === 1 ? 'base' : `ws_${count}`,
+        defaultPrecision: 'f64_simd',
+        enableWebGpu: true,
+        enableSimd: true,
+        maxMemoryMb: 512,
+        description: 'MATLAB Engine Variable Workspace & gpuArray Registry',
+        x,
+        y
+      };
+    case 'simulink_subsystem':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'simulink_subsystem',
+        name: `SimSubsystem${count}`,
+        subsystemName: `ControllerSub${count}`,
+        maskParams: 'Kp=2.4, Ki=1.1, Kd=0.45',
+        executionMode: 'atomic',
+        sampleTime: 0,
+        inportLabels: ['Ref', 'Feedback'],
+        outportLabels: ['Control'],
+        description: 'Reusable masked Simulink Subsystem (double-click to edit)',
+        x,
+        y
+      };
+    case 'simulink_solver':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'simulink_solver',
+        name: `OdeSolver${count}`,
+        solverKind: 'ode45_dormand_prince',
+        startTime: 0,
+        stopTime: 10,
+        fixedStep: 0.02,
+        relTol: 1e-4,
+        absTol: 1e-6,
+        maxStep: 0.1,
+        accelMode: 'hybrid_auto',
+        batchTrajectories: 64,
+        x,
+        y
+      };
+    case 'simulink_model':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'simulink_model',
+        name: `SimulinkModel${count}`,
+        modelName: `ControlSystem${count}`,
+        sampleTime: 0.02,
+        enableRealTimePacing: false,
+        detectAlgebraicLoops: true,
+        trackedChannels: ['Reference', 'PlantOutput', 'ControlEffort', 'TrackingError'],
+        description: 'Continuous/Discrete Simulink Block Diagram Model',
+        x,
+        y
+      };
+    case 'matlab_studio_view':
+      return {
+        id,
+        category: 'view',
+        kind: 'matlab_studio_view',
+        name: `MatlabWorkbench${count}`,
+        title: `MATLAB Engine & WebGPU Compute Workbench ${count}`,
+        widthPx: 660,
+        heightPx: 360,
+        showCommandWindow: true,
+        showWorkspaceTable: true,
+        showPlotCanvas: true,
+        showGpuBench: true,
+        defaultPlotKind: 'fft_spectrum',
+        accentHex: '#0ea5e9',
+        ariaLabel: `MATLAB Engine Workbench ${count}`,
+        x,
+        y
+      };
+    case 'simulink_scope_view':
+      return {
+        id,
+        category: 'view',
+        kind: 'simulink_scope_view',
+        name: `SimulinkScope${count}`,
+        title: `Simulink Oscilloscope & ODE45 Analyzer ${count}`,
+        widthPx: 660,
+        heightPx: 360,
+        showDiagramOverview: true,
+        showTimeScope: true,
+        showFftTab: true,
+        showStepMetrics: true,
+        showGpuBatchSweep: true,
+        defaultTab: 'scope',
+        accentHex: '#10b981',
+        ariaLabel: `Simulink Multi-Channel Scope ${count}`,
+        x,
+        y
+      };
   }
 }
 

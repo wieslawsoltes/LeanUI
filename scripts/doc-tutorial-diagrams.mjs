@@ -1245,6 +1245,55 @@ export function generateTutorialStepDiagrams(diagDir) {
     }
   });
 
+  // Tutorial 8: MATLAB Engine & Simulink (WebGPU Compute + SIMD)
+  specs.push({
+    id: 'tut8-step1-matlab-engine-webgpu',
+    graph: clonePreset('matlab_engine_gpu_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 1 · MATLAB Engine & WebGPU Linear Algebra / FFT DSP Studio',
+      subtitle: 'SIMD Float64 Matrices + Linear Solve A\\b + eig(A) + 16×16 Tiled WebGPU @compute GEMM + Live Command Window REPL',
+      verificationSummary: '✓ MAT001–MAT003 Verified · WebGPU @compute + Float64 SIMD'
+    }
+  });
+
+  specs.push({
+    id: 'tut8-step2-simulink-ode45-scope',
+    graph: clonePreset('simulink_flight_control_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'explorer',
+      activeRightPanel: 'preview',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 2 · Simulink Closed-Loop ODE45 Flight Control & 64-Run GPU Batch Sweep',
+      subtitle: 'Step/Gust Sources + Masked PID Subsystem + TransferFcn 1/(s²+0.6s+1) + ODE45 Solver + Multi-Channel Oscilloscope & Bode',
+      verificationSummary: '✓ SIM001–SIM003 Verified · 0 Algebraic Loops'
+    }
+  });
+
+  specs.push({
+    id: 'tut8-step3-matlab-simulink-lean4-codegen',
+    graph: clonePreset('simulink_flight_control_studio'),
+    opts: {
+      mode: 'studio_app',
+      studioStageMode: 'graph',
+      activeLeftPanel: 'palette',
+      activeRightPanel: 'lean',
+      activeBottomPanel: 'console',
+      solution: sln,
+      title: 'Step 3 · Lean 4 Decidable MATLAB/Simulink Proofs & 5-Target CodeGen',
+      subtitle: 'Decidable Lean 4 matrix/workgroup/horizon proofs + React TSX, HTML, Uno 7 C#, FerroUI Rust & MATLAB .m export',
+      verificationSummary: '✓ Lean 4 + WGSL + .m + React + HTML + Uno C# + FerroUI Rust'
+    }
+  });
+
   let count = 0;
   for (const spec of specs) {
     const light = renderDiagramSvg(spec.graph, { ...spec.opts, theme: 'light' });

@@ -71,7 +71,12 @@ export type PortType =
   | 'ShaderUniform'
   | 'ShaderStage'
   | 'ShaderPipeline'
-  | 'GpuBuffer';
+  | 'GpuBuffer'
+  | 'MatlabMatrix'
+  | 'MatlabWorkspace'
+  | 'MatlabKernel'
+  | 'SimulinkSignal'
+  | 'SimulinkModel';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic' | 'lean_axiom_atom';
@@ -113,7 +118,15 @@ export type ViewModelNodeKind =
   | 'dcs_control_loop'
   | 'shader_expr_atom'
   | 'shader_workgroup_atom'
-  | 'shader_compute_stage';
+  | 'shader_compute_stage'
+  | 'matlab_op_atom'
+  | 'matlab_gpu_kernel_atom'
+  | 'simulink_signal_atom'
+  | 'simulink_block_atom'
+  | 'matlab_script'
+  | 'simulink_subsystem'
+  | 'simulink_solver'
+  | 'simulink_model';
 export type DataNodeKind =
   | 'datasource'
   | 'data_query'
@@ -128,7 +141,9 @@ export type DataNodeKind =
   | 'dcs_tag_atom'
   | 'dcs_historian'
   | 'shader_uniform_atom'
-  | 'shader_buffer_atom';
+  | 'shader_buffer_atom'
+  | 'matlab_matrix_atom'
+  | 'matlab_workspace';
 export type DesignNodeKind =
   | 'style'
   | 'resource'
@@ -248,7 +263,9 @@ export type ViewNodeKind =
   | 'hmi_dcs_console'
   | 'hmi_trend_historian'
   | 'ui_shader_surface'
-  | 'shader_compute_studio';
+  | 'shader_compute_studio'
+  | 'matlab_studio_view'
+  | 'simulink_scope_view';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1476,7 +1493,15 @@ export type ViewModelNode =
   | DcsControlLoopNode
   | ShaderExprAtomNode
   | ShaderWorkgroupAtomNode
-  | ShaderComputeStageNode;
+  | ShaderComputeStageNode
+  | MatlabOpAtomNode
+  | MatlabGpuKernelAtomNode
+  | SimulinkSignalAtomNode
+  | SimulinkBlockAtomNode
+  | MatlabScriptNode
+  | SimulinkSubsystemNode
+  | SimulinkSolverNode
+  | SimulinkModelNode;
 
 export type DesignNode =
   | StyleTokenNode
@@ -2032,6 +2057,288 @@ export interface ShaderComputeStudioNode extends BaseNode {
   showBufferInspector: boolean;
   showWgslCode: boolean;
   defaultTarget: ShaderFormatTarget;
+  accentHex?: string;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/* =========================================================================
+ * MATLAB ENGINE & SIMULINK HARDWARE-ACCELERATED (WebGPU + SIMD) SUBSYSTEM
+ * ========================================================================= */
+
+export type MatlabMatrixGeneratorKind =
+  | 'literal'
+  | 'zeros'
+  | 'ones'
+  | 'eye'
+  | 'linspace'
+  | 'rand'
+  | 'diag'
+  | 'magic'
+  | 'hilb';
+
+export type MatlabOpKind =
+  | 'mtimes'
+  | 'times'
+  | 'plus'
+  | 'minus'
+  | 'rdivide'
+  | 'ldivide'
+  | 'transpose'
+  | 'inv'
+  | 'det'
+  | 'eig'
+  | 'svd'
+  | 'lu'
+  | 'qr'
+  | 'chol'
+  | 'fft'
+  | 'ifft'
+  | 'conv'
+  | 'filter'
+  | 'cumsum'
+  | 'norm'
+  | 'dot'
+  | 'cross'
+  | 'sin'
+  | 'cos'
+  | 'exp'
+  | 'log'
+  | 'sqrt'
+  | 'abs';
+
+export type MatlabAccelTarget = 'auto' | 'webgpu_compute' | 'simd_f64';
+
+export type MatlabGpuKernelKind =
+  | 'gemm_tiled'
+  | 'fft_radix2'
+  | 'conv1d'
+  | 'rk4_batch_ode'
+  | 'vec_map_reduce'
+  | 'elementwise_simd'
+  | 'custom_wgsl';
+
+export type SimulinkSignalSourceKind =
+  | 'step'
+  | 'sine'
+  | 'chirp'
+  | 'ramp'
+  | 'pulse'
+  | 'constant'
+  | 'band_limited_white_noise'
+  | 'from_workspace';
+
+export type SimulinkBlockKind =
+  | 'gain'
+  | 'sum'
+  | 'product'
+  | 'integrator'
+  | 'derivative'
+  | 'unit_delay'
+  | 'transfer_fcn'
+  | 'state_space'
+  | 'pid'
+  | 'saturation'
+  | 'dead_zone'
+  | 'rate_limiter'
+  | 'relay'
+  | 'switch'
+  | 'mux'
+  | 'demux'
+  | 'zero_order_hold'
+  | 'quantizer'
+  | 'lookup_1d';
+
+export type SimulinkSolverKind =
+  | 'ode45_dormand_prince'
+  | 'ode4_rk4'
+  | 'ode23_bogacki'
+  | 'ode1_euler'
+  | 'ode15s_bdf_stiff'
+  | 'discrete_fixed';
+
+/** Tier 0 Atomic MATLAB Dense Matrix / N-D Array Buffer (SIMD-aligned Float64/Float32 + WebGPU Storage). */
+export interface MatlabMatrixAtomNode extends BaseNode {
+  category: 'data';
+  kind: 'matlab_matrix_atom';
+  varName: string;
+  generator: MatlabMatrixGeneratorKind;
+  rows: number;
+  cols: number;
+  valuesLiteral: string;
+  startVal?: number;
+  endVal?: number;
+  precision: 'f64_simd' | 'f32_webgpu';
+  gpuArray: boolean;
+  description?: string;
+}
+
+/** Tier 0 Atomic MATLAB Linear Algebra / BLAS / FFT / DSP Operator. */
+export interface MatlabOpAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'matlab_op_atom';
+  outputVar: string;
+  opKind: MatlabOpKind;
+  argA: string;
+  argB?: string;
+  accelTarget: MatlabAccelTarget;
+  workgroupSize: number;
+  description?: string;
+}
+
+/** Tier 0 Atomic Hardware-Accelerated WebGPU @compute & SIMD Kernel Descriptor. */
+export interface MatlabGpuKernelAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'matlab_gpu_kernel_atom';
+  kernelName: string;
+  kernelKind: MatlabGpuKernelKind;
+  workgroupX: number;
+  workgroupY: number;
+  tileSize: number;
+  vectorWidth: 1 | 2 | 4 | 8;
+  precision: 'f32_webgpu' | 'f64_simd';
+  batchCount: number;
+  wgslBody?: string;
+  description?: string;
+}
+
+/** Tier 0 Atomic Simulink Continuous / Discrete Signal Source. */
+export interface SimulinkSignalAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'simulink_signal_atom';
+  signalName: string;
+  sourceKind: SimulinkSignalSourceKind;
+  amplitude: number;
+  frequencyHz: number;
+  phaseRad: number;
+  bias: number;
+  stepTime: number;
+  sampleTime: number;
+  unit?: string;
+  workspaceVar?: string;
+}
+
+/** Tier 0 Atomic Simulink Continuous / Discrete Control & Signal Processing Block. */
+export interface SimulinkBlockAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'simulink_block_atom';
+  blockLabel: string;
+  blockKind: SimulinkBlockKind;
+  gain: number;
+  numCoeffs: string;
+  denCoeffs: string;
+  kp: number;
+  ki: number;
+  kd: number;
+  filterN: number;
+  initialCondition: number;
+  upperLimit: number;
+  lowerLimit: number;
+  sampleTime: number;
+  signs: string;
+  lookupTableX?: string;
+  lookupTableY?: string;
+}
+
+/** Tier 1 Composite MATLAB `.m` Script & Function Execution Engine (100% atomic-backed + sub-program). */
+export interface MatlabScriptNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'matlab_script';
+  scriptName: string;
+  code: string;
+  accelTarget: MatlabAccelTarget;
+  autoRun: boolean;
+  exportVars: string[];
+  description?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite MATLAB Workspace & Variable Registry (connects matrices, ops, scripts & GPU kernels). */
+export interface MatlabWorkspaceNode extends BaseNode {
+  category: 'data';
+  kind: 'matlab_workspace';
+  workspaceName: string;
+  defaultPrecision: 'f64_simd' | 'f32_webgpu';
+  enableWebGpu: boolean;
+  enableSimd: boolean;
+  maxMemoryMb: number;
+  description?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Reusable Simulink Masked Subsystem (nested Inport/Outport sub-graph). */
+export interface SimulinkSubsystemNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'simulink_subsystem';
+  subsystemName: string;
+  maskParams: string;
+  executionMode: 'virtual' | 'atomic' | 'triggered' | 'enabled';
+  sampleTime: number;
+  inportLabels: string[];
+  outportLabels: string[];
+  description?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Simulink Fixed/Variable-Step ODE & GPU Batch Sweep Solver. */
+export interface SimulinkSolverNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'simulink_solver';
+  solverKind: SimulinkSolverKind;
+  startTime: number;
+  stopTime: number;
+  fixedStep: number;
+  relTol: number;
+  absTol: number;
+  maxStep: number;
+  accelMode: 'hybrid_auto' | 'webgpu_batch' | 'simd_f64';
+  batchTrajectories: number;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Full Simulink Block Diagram Model. */
+export interface SimulinkModelNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'simulink_model';
+  modelName: string;
+  sampleTime: number;
+  enableRealTimePacing: boolean;
+  detectAlgebraicLoops: boolean;
+  trackedChannels: string[];
+  description?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Live MATLAB Engine Command Window, Workspace Inspector, Plotter & WebGPU Workbench. */
+export interface MatlabStudioViewNode extends BaseNode {
+  category: 'view';
+  kind: 'matlab_studio_view';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  showCommandWindow: boolean;
+  showWorkspaceTable: boolean;
+  showPlotCanvas: boolean;
+  showGpuBench: boolean;
+  defaultPlotKind: 'line' | 'fft_spectrum' | 'heatmap' | 'bode';
+  accentHex?: string;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Live Simulink Block Diagram, Multi-Channel Oscilloscope, FFT & Step-Response Analyzer. */
+export interface SimulinkScopeViewNode extends BaseNode {
+  category: 'view';
+  kind: 'simulink_scope_view';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  showDiagramOverview: boolean;
+  showTimeScope: boolean;
+  showFftTab: boolean;
+  showStepMetrics: boolean;
+  showGpuBatchSweep: boolean;
+  defaultTab: 'scope' | 'fft' | 'phase_xy' | 'bode' | 'wgsl';
   accentHex?: string;
   ariaLabel?: string;
   subGraph?: SpecGraph;
@@ -3621,7 +3928,9 @@ export type DataNode =
   | DcsTagAtomNode
   | DcsHistorianNode
   | ShaderUniformAtomNode
-  | ShaderBufferAtomNode;
+  | ShaderBufferAtomNode
+  | MatlabMatrixAtomNode
+  | MatlabWorkspaceNode;
 
 /* =========================================================================
  * DOMAIN OBJECT MODELS, DATABASE/ORM MAPPING, SERVICES, DI/IoC & MOCKING
@@ -3969,7 +4278,9 @@ export type ViewNode =
   | HmiDcsConsoleNode
   | HmiTrendHistorianNode
   | UiShaderSurfaceNode
-  | ShaderComputeStudioNode;
+  | ShaderComputeStudioNode
+  | MatlabStudioViewNode
+  | SimulinkScopeViewNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -4037,6 +4348,14 @@ export type NodeByKindMap = {
   shader_expr_atom: ShaderExprAtomNode;
   shader_workgroup_atom: ShaderWorkgroupAtomNode;
   shader_compute_stage: ShaderComputeStageNode;
+  matlab_op_atom: MatlabOpAtomNode;
+  matlab_gpu_kernel_atom: MatlabGpuKernelAtomNode;
+  simulink_signal_atom: SimulinkSignalAtomNode;
+  simulink_block_atom: SimulinkBlockAtomNode;
+  matlab_script: MatlabScriptNode;
+  simulink_subsystem: SimulinkSubsystemNode;
+  simulink_solver: SimulinkSolverNode;
+  simulink_model: SimulinkModelNode;
   datasource: DataSourceNode;
   data_query: DataQueryNode;
   query_op_atom: QueryOpAtomNode;
@@ -4044,6 +4363,8 @@ export type NodeByKindMap = {
   dcs_historian: DcsHistorianNode;
   shader_uniform_atom: ShaderUniformAtomNode;
   shader_buffer_atom: ShaderBufferAtomNode;
+  matlab_matrix_atom: MatlabMatrixAtomNode;
+  matlab_workspace: MatlabWorkspaceNode;
   schema_field: SchemaFieldNode;
   schema_relation: SchemaRelationNode;
   schema_index: SchemaIndexNode;
@@ -4175,6 +4496,8 @@ export type NodeByKindMap = {
   hmi_trend_historian: HmiTrendHistorianNode;
   ui_shader_surface: UiShaderSurfaceNode;
   shader_compute_studio: ShaderComputeStudioNode;
+  matlab_studio_view: MatlabStudioViewNode;
+  simulink_scope_view: SimulinkScopeViewNode;
 };
 
 export interface GraphEdge {
@@ -4248,7 +4571,9 @@ export type PresetKey =
   | 'dcs_process_plant_studio'
   | 'scada_power_water_telemetry'
   | 'shader_webgpu_ui_pipeline_studio'
-  | 'shader_compute_physics_lab';
+  | 'shader_compute_physics_lab'
+  | 'matlab_engine_gpu_studio'
+  | 'simulink_flight_control_studio';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -4583,7 +4908,8 @@ export type ModuleTemplateCategory =
   | 'Reports, Forms & Office'
   | 'Math & Physics'
   | 'DCS / SCADA / HMI'
-  | 'Shaders & WebGPU';
+  | 'Shaders & WebGPU'
+  | 'MATLAB & Simulink';
 
 export interface ModuleTemplateMeta {
   id: string;

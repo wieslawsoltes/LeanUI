@@ -1304,6 +1304,64 @@ export const MODULE_TEMPLATES: ModuleTemplateMeta[] = [
       g.title = name;
       return g;
     }
+  },
+  {
+    id: 'matlab_engine_workbench',
+    name: 'MATLAB Engine & WebGPU Linear Algebra / FFT Studio',
+    kind: 'screen',
+    category: 'MATLAB & Simulink',
+    defaultFolder: 'MATLAB/Compute',
+    defaultName: 'MatlabWorkbench',
+    description: 'Full MATLAB .m script interpreter, SIMD-aligned matrices (A\\b, eig, svd, fft), tiled WebGPU @compute GEMM kernel & live Command Window REPL.',
+    tags: ['matlab', 'matrix', 'fft', 'webgpu', 'simd', 'linalg'],
+    createGraph: (name) => {
+      const g = clonePreset('matlab_engine_gpu_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'simulink_control_model',
+    name: 'Simulink Closed-Loop ODE45 Control & GPU Batch Sweep',
+    kind: 'screen',
+    category: 'MATLAB & Simulink',
+    defaultFolder: 'Simulink/Models',
+    defaultName: 'SimulinkControlLoop',
+    description: 'Continuous/discrete Simulink model with Step/Gust sources, masked PID Subsystem, 2nd-order Transfer Function, ODE45 solver, GPU Monte-Carlo envelope & Scope.',
+    tags: ['simulink', 'ode45', 'rk4', 'pid', 'bode', 'scope', 'webgpu'],
+    createGraph: (name) => {
+      const g = clonePreset('simulink_flight_control_studio');
+      g.title = name;
+      return g;
+    }
+  },
+  {
+    id: 'matlab_gpu_compute_pipeline',
+    name: 'MATLAB WebGPU Tiled GEMM & Radix-2 FFT Kernel Module',
+    kind: 'viewmodel',
+    category: 'MATLAB & Simulink',
+    defaultFolder: 'MATLAB/Kernels',
+    defaultName: 'MatlabGpuKernels',
+    description: 'Standalone MATLAB Workspace + WebGPU @compute WGSL kernels (16×16 tiled GEMM + Radix-2 FFT) with SIMD Float64 fallback.',
+    tags: ['matlab', 'webgpu', 'wgsl', 'gemm', 'fft', 'simd'],
+    createGraph: (name) => {
+      const mId = uid('mat');
+      const kId = uid('ker');
+      const wsId = uid('ws');
+      return {
+        title: name,
+        nodes: [
+          { id: mId, category: 'data', kind: 'matlab_matrix_atom', name: 'SignalMatrix', varName: 'A', generator: 'magic', rows: 4, cols: 4, valuesLiteral: '', precision: 'f64_simd', gpuArray: true, x: 60, y: 80 },
+          { id: kId, category: 'viewmodel', kind: 'matlab_gpu_kernel_atom', name: 'TiledGemmKernel', kernelName: 'matlab_gemm_tiled', kernelKind: 'gemm_tiled', workgroupX: 16, workgroupY: 16, tileSize: 16, vectorWidth: 4, precision: 'f32_webgpu', batchCount: 64, x: 360, y: 80 },
+          { id: wsId, category: 'data', kind: 'matlab_workspace', name: `${name}Workspace`, workspaceName: 'base', defaultPrecision: 'f64_simd', enableWebGpu: true, enableSimd: true, maxMemoryMb: 512, x: 660, y: 80 }
+        ],
+        edges: [
+          { id: uid('e'), fromNode: mId, fromPort: 'matrix', toNode: kId, toPort: 'data' },
+          { id: uid('e'), fromNode: mId, fromPort: 'matrix', toNode: wsId, toPort: 'matrices' },
+          { id: uid('e'), fromNode: kId, fromPort: 'kernel', toNode: wsId, toPort: 'kernels' }
+        ]
+      };
+    }
   }
 ];
 
@@ -1739,6 +1797,30 @@ export const PROJECT_TEMPLATES: ProjectTemplateMeta[] = [
       });
       createModuleFromTemplate(solution, proj.id, 'shader_webgpu_ui_surface', `${proj.namespace}UiSurface`, 'Shaders/UI');
       createModuleFromTemplate(solution, proj.id, 'shader_compute_physics_module', `${proj.namespace}ComputeLab`, 'Shaders/Compute');
+      return proj;
+    }
+  },
+  {
+    id: 'matlab_simulink_compute_layer',
+    name: 'MATLAB Engine, Simulink & WebGPU Compute Layer',
+    category: 'Math & Simulation',
+    defaultNamespace: 'MatlabSimulink',
+    color: '#0ea5e9',
+    description: 'Hardware-accelerated MATLAB .m engine (WebGPU GEMM + SIMD Linear Algebra & FFT) paired with Simulink ODE45 closed-loop control models & scopes.',
+    folders: ['MATLAB/Compute', 'Simulink/Models', 'MATLAB/Kernels'],
+    modulesSummary: ['MatlabWorkbench (REPL + FFT + GPU GEMM)', 'SimulinkControlLoop (ODE45 + Scope)', 'MatlabGpuKernels (WGSL)'],
+    tags: ['matlab', 'simulink', 'webgpu', 'simd', 'ode45', 'fft'],
+    create: (solution, projectName, opts) => {
+      const proj = addProjectShell(solution, projectName, {
+        namespace: opts?.namespace,
+        color: opts?.color || '#0ea5e9',
+        description: 'MATLAB Engine, Simulink Control Models & WebGPU/SIMD Compute Kernels',
+        folders: ['MATLAB/Compute', 'Simulink/Models', 'MATLAB/Kernels'],
+        references: opts?.references
+      });
+      createModuleFromTemplate(solution, proj.id, 'matlab_engine_workbench', `${proj.namespace}Workbench`, 'MATLAB/Compute');
+      createModuleFromTemplate(solution, proj.id, 'simulink_control_model', `${proj.namespace}ControlLoop`, 'Simulink/Models');
+      createModuleFromTemplate(solution, proj.id, 'matlab_gpu_compute_pipeline', `${proj.namespace}Kernels`, 'MATLAB/Kernels');
       return proj;
     }
   }
@@ -3548,6 +3630,79 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.activeModuleId = gpuProj.modules[0].id;
       sln.entryModuleId = gpuProj.modules[0].id;
       sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', gpuProj.modules[0].id, 'GPU Shaders + Physics QA')];
+      return sln;
+    }
+  },
+  {
+    id: 'matlab_simulink_engineering_suite',
+    name: 'MATLAB Engine + Simulink Model-Based Design Suite',
+    category: 'Showcase',
+    badge: '1 Project · 3 MATLAB/Simulink Modules',
+    description: 'Complete hardware-accelerated MATLAB Engine (Command Window REPL, Linear Algebra, FFT, WebGPU GEMM) + Simulink ODE45 Closed-Loop Control & Scope Suite.',
+    projectsSummary: [
+      'MatlabSimulink (MatlabWorkbench + SimulinkControlLoop + MatlabGpuKernels)'
+    ],
+    tags: ['matlab', 'simulink', 'webgpu', 'simd', 'ode45', 'control', 'fft'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'MATLAB Engine & Simulink Model-Based Design Suite');
+      const proj = createProjectFromTemplate(sln, 'matlab_simulink_compute_layer', 'MatlabSimulink', {
+        namespace: 'MatlabSimulink',
+        color: '#0ea5e9'
+      });
+      const matMod = proj.modules[0];
+      const simMod = proj.modules[1];
+      if (matMod && simMod) {
+        addWorkflowLink(sln, {
+          fromModuleId: matMod.id,
+          fromPort: 'output',
+          toModuleId: simMod.id,
+          toPort: 'input',
+          kind: 'navigate',
+          label: 'Simulate in Simulink ODE45 →',
+          transition: 'slide'
+        });
+      }
+      sln.activeModuleId = matMod.id;
+      sln.entryModuleId = matMod.id;
+      sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'responsive_trio', matMod.id, 'MATLAB & Simulink Responsive QA')];
+      return sln;
+    }
+  },
+  {
+    id: 'matlab_gpu_dsp_and_control_lab',
+    name: 'Hardware-Accelerated WebGPU MATLAB, Simulink & Physics Lab',
+    category: 'Showcase',
+    badge: '2 Projects · 5 GPU/Sim Modules',
+    description: 'Full scientific computing platform uniting MATLAB Engine + Simulink ODE45 Monte-Carlo sweeps with WebGPU Compute Shaders & Atomic 2D Physics.',
+    projectsSummary: [
+      'MatlabSimulink (MATLAB Engine + Simulink Flight Control + GPU Kernels)',
+      'GpuShaders (WebGPU UI Surface + @compute Particle Lab)'
+    ],
+    tags: ['matlab', 'simulink', 'webgpu', 'compute', 'simd', 'physics', 'dsp'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Hardware-Accelerated WebGPU MATLAB, Simulink & Physics Lab');
+      const matProj = createProjectFromTemplate(sln, 'matlab_simulink_compute_layer', 'MatlabSimulink', {
+        namespace: 'MatlabSimulink',
+        color: '#0ea5e9'
+      });
+      const gpuProj = createProjectFromTemplate(sln, 'gpu_shader_ui_pipeline_layer', 'GpuShaders', {
+        namespace: 'GpuShaders',
+        color: '#a855f7',
+        references: [matProj.id]
+      });
+      if (matProj.modules[1] && gpuProj.modules[1]) {
+        addWorkflowLink(sln, {
+          fromModuleId: matProj.modules[1].id,
+          fromPort: 'output',
+          toModuleId: gpuProj.modules[1].id,
+          toPort: 'input',
+          kind: 'dependency',
+          label: 'Offload RK4 Batch → @compute'
+        });
+      }
+      sln.activeModuleId = matProj.modules[0].id;
+      sln.entryModuleId = matProj.modules[0].id;
+      sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', matProj.modules[0].id, 'MATLAB + GPU Compute QA')];
       return sln;
     }
   }

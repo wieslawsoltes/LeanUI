@@ -43,6 +43,7 @@ import { mountFormBuilderControl, mountOfficeDocumentControl, mountReportDocumen
 import { mountPhysicsWorldControl, mountUiAtomControl } from './physics-renderer.js';
 import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
 import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-hmi-renderer.js';
+import { mountMatlabStudioWorkbench, mountSimulinkScopeWorkbench } from './matlab-simulink-workbench.js';
 import { applyUiShaderEffectToElement, mountShaderComputeStudioControl, mountUiShaderSurfaceControl } from './shader-renderer.js';
 
 export interface ConnectedModuleLink {
@@ -1348,6 +1349,20 @@ export function renderLiveModuleUi(args: {
       const box = document.createElement('div');
       box.className = 'gen-shader_compute_studio-wrap';
       mountShaderComputeStudioControl(box, node, graph, env);
+      return box;
+    }
+
+    if (node.kind === 'matlab_studio_view') {
+      const box = document.createElement('div');
+      box.className = 'gen-matlab_studio_view-wrap';
+      mountMatlabStudioWorkbench(box, graph, node);
+      return box;
+    }
+
+    if (node.kind === 'simulink_scope_view') {
+      const box = document.createElement('div');
+      box.className = 'gen-simulink_scope_view-wrap';
+      mountSimulinkScopeWorkbench(box, graph, node);
       return box;
     }
 

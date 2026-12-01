@@ -251,7 +251,7 @@ test('STDIO MCP transport responds cleanly to JSON-RPC initialize & tools/list',
   await done;
 
   assert.equal(responses[0].result.serverInfo.name, '@leanui/mcp-server');
-  assert.equal(responses[1].result.structuredContent.presets.length, 44);
+  assert.equal(responses[1].result.structuredContent.presets.length, 46);
 });
 
 test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Diff & Solution Workflow/Prototype', async () => {
@@ -380,9 +380,9 @@ test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Di
     method: 'tools/call',
     params: { name: 'scaffold_solution', arguments: { action: 'list_templates' } }
   });
-  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 30);
-  assert.equal(tplList.result.structuredContent.projectTemplates.length, 17);
-  assert.equal(tplList.result.structuredContent.moduleTemplates.length, 49);
+  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 32);
+  assert.equal(tplList.result.structuredContent.projectTemplates.length, 18);
+  assert.equal(tplList.result.structuredContent.moduleTemplates.length, 52);
 
   const createdSln = await mcp.handleRequest({
     jsonrpc: '2.0',

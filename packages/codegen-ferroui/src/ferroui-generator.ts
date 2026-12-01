@@ -21,7 +21,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitRustAtomicAndPhysics, emitRustAtomicCow, emitRustCustomData, emitRustDcsScada, emitRustDomainAndDi, emitRustGraphics, emitRustMedia, emitRustOfficeReportsForms, emitRustRibbon, emitRustRichDocuments, emitRustShaders } from '@leanui/codegen-common';
+import { buildZipArchive, emitFerroRustMatlabSimulink, emitRustAtomicAndPhysics, emitRustAtomicCow, emitRustCustomData, emitRustDcsScada, emitRustDomainAndDi, emitRustGraphics, emitRustMedia, emitRustOfficeReportsForms, emitRustRibbon, emitRustRichDocuments, emitRustShaders } from '@leanui/codegen-common';
 import {
   generateFerroUIMvvmXamlBundle,
   generateFerroUIMvvmXamlProject,
@@ -941,7 +941,9 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
       case 'hmi_dcs_console':
       case 'hmi_trend_historian':
       case 'ui_shader_surface':
-      case 'shader_compute_studio': {
+      case 'shader_compute_studio':
+      case 'matlab_studio_view':
+      case 'simulink_scope_view': {
         const lbl = rsStr(`${node.kind} · ${node.title || node.name}`);
         const tb =
           syntax === 'rsx'
@@ -1422,7 +1424,7 @@ mod tests {
         assert!(all_invariants_hold(&s));
     }
 }
-${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}${emitRustMedia(graph)}${emitRustRibbon(graph)}${emitRustOfficeReportsForms(graph)}${emitRustAtomicAndPhysics(graph)}${emitRustCustomData(graph)}${emitRustAtomicCow(graph)}${emitRustDcsScada(graph)}${emitRustShaders(graph)}`;
+${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}${emitRustMedia(graph)}${emitRustRibbon(graph)}${emitRustOfficeReportsForms(graph)}${emitRustAtomicAndPhysics(graph)}${emitRustCustomData(graph)}${emitRustAtomicCow(graph)}${emitRustDcsScada(graph)}${emitRustShaders(graph)}${emitFerroRustMatlabSimulink(graph)}`;
 }
 
 function buildFerroCargoToml(pkgSlug: string, title: string, options: FerroUIProjectOptions): string {

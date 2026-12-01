@@ -25,6 +25,7 @@ import {
   isPortCompatible,
   isSafeDocUrl,
   collectEffectiveAtomicBlocks,
+  collectEffectiveMatlabSimulinkGraph,
   collectEffectiveOfficeReportFormNodes,
   collectEffectivePhysicsAndAtoms,
   collectEffectiveRichDocNodes,
@@ -3789,6 +3790,87 @@ export function verifyGraph(
     }
   });
 
+  // 6k. MATLAB Engine & Simulink Formal Verification (MAT001–MAT003, SIM001–SIM003)
+  const effMatlab = collectEffectiveMatlabSimulinkGraph(graph);
+  effMatlab.matrices.forEach((m) => {
+    if (m.rows < 1 || m.rows > 4096 || m.cols < 1 || m.cols > 4096) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MAT001',
+        nodeId: m.id,
+        message: `MatlabMatrixAtom '${m.varName || m.name}' dimensions (${m.rows}×${m.cols}) must be in 1..4096`
+      });
+      invalidNodeIds.add(m.id);
+    }
+  });
+  effMatlab.gpuKernels.forEach((k) => {
+    const wgTotal = Math.max(1, k.workgroupX) * Math.max(1, k.workgroupY);
+    if (k.workgroupX < 1 || k.workgroupY < 1 || wgTotal > 1024 || k.tileSize < 1 || k.tileSize > 32) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MAT002',
+        nodeId: k.id,
+        message: `MatlabGpuKernel '${k.kernelName || k.name}' workgroup (${k.workgroupX}×${k.workgroupY}=${wgTotal}) exceeds WebGPU 1024-thread limit or invalid tileSize (${k.tileSize})`
+      });
+      invalidNodeIds.add(k.id);
+    }
+  });
+  effMatlab.workspaces.forEach((ws) => {
+    if (ws.maxMemoryMb < 16 || ws.maxMemoryMb > 16384) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MAT003',
+        nodeId: ws.id,
+        message: `MatlabWorkspace '${ws.workspaceName || ws.name}' maxMemoryMb (${ws.maxMemoryMb}) must be in 16..16384`
+      });
+      invalidNodeIds.add(ws.id);
+    }
+  });
+  effMatlab.solvers.forEach((slv) => {
+    if (slv.stopTime <= slv.startTime || slv.fixedStep <= 0 || slv.batchTrajectories < 1 || slv.batchTrajectories > 4096) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SIM001',
+        nodeId: slv.id,
+        message: `SimulinkSolver '${slv.name}' requires stopTime > startTime, fixedStep > 0, and batchTrajectories in 1..4096`
+      });
+      invalidNodeIds.add(slv.id);
+    }
+  });
+  effMatlab.blocks.forEach((blk) => {
+    if (blk.blockKind === 'saturation' && blk.upperLimit <= blk.lowerLimit) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SIM002',
+        nodeId: blk.id,
+        message: `SimulinkBlock '${blk.blockLabel || blk.name}' Saturation requires upperLimit (${blk.upperLimit}) > lowerLimit (${blk.lowerLimit})`
+      });
+      invalidNodeIds.add(blk.id);
+    }
+  });
+  effMatlab.matlabViews.forEach((mv) => {
+    if (mv.widthPx < 120 || mv.widthPx > 4096 || mv.heightPx < 120 || mv.heightPx > 4096) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'MAT003',
+        nodeId: mv.id,
+        message: `MatlabStudioView '${mv.title || mv.name}' dimensions (${mv.widthPx}×${mv.heightPx}) must be in 120..4096 px`
+      });
+      invalidNodeIds.add(mv.id);
+    }
+  });
+  effMatlab.simulinkViews.forEach((sv) => {
+    if (sv.widthPx < 120 || sv.widthPx > 4096 || sv.heightPx < 120 || sv.heightPx > 4096) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'SIM003',
+        nodeId: sv.id,
+        message: `SimulinkScopeView '${sv.title || sv.name}' dimensions (${sv.widthPx}×${sv.heightPx}) must be in 120..4096 px`
+      });
+      invalidNodeIds.add(sv.id);
+    }
+  });
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -3851,6 +3933,9 @@ export function verifyGraph(
     if (effShaders.compiledPipelines.length) extras.push(`${effShaders.compiledPipelines.length} GpuPipeline`);
     if (effShaders.uiEffects.length) extras.push(`${effShaders.uiEffects.length} UiShaderFx`);
     if (effShaders.surfaces.length + effShaders.computeStudios.length) extras.push(`${effShaders.surfaces.length + effShaders.computeStudios.length} GpuSurface`);
+    if (effMatlab.matrices.length + effMatlab.scripts.length + effMatlab.workspaces.length) extras.push(`${effMatlab.matrices.length + effMatlab.scripts.length + effMatlab.workspaces.length} MatlabNode`);
+    if (effMatlab.signals.length + effMatlab.blocks.length + effMatlab.models.length) extras.push(`${effMatlab.signals.length + effMatlab.blocks.length + effMatlab.models.length} SimulinkNode`);
+    if (effMatlab.gpuKernels.length) extras.push(`${effMatlab.gpuKernels.length} GpuKernel`);
     if (effCow.clonedBlocks.length) extras.push(`${effCow.clonedBlocks.length} ClonedBlock`);
     if (effAtoms.mathConsts.length + effAtoms.mathOps.length) extras.push(`${effAtoms.mathConsts.length + effAtoms.mathOps.length} MathAtom`);
     const crossAtoms =

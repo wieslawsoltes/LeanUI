@@ -115,10 +115,10 @@ test('All 8 new bidirectional toSubGraph converters & Contextual Sub-Palettes wo
 });
 
 test('Updated Preset (44), Solution (29), Project (16) & Item (49) Templates instantiate cleanly', () => {
-  assert.equal(Object.keys(PRESETS).length, 44);
-  assert.equal(SOLUTION_TEMPLATES.length, 30);
-  assert.equal(PROJECT_TEMPLATES.length, 17);
-  assert.equal(MODULE_TEMPLATES.length, 49);
+  assert.equal(Object.keys(PRESETS).length, 46);
+  assert.equal(SOLUTION_TEMPLATES.length, 32);
+  assert.equal(PROJECT_TEMPLATES.length, 18);
+  assert.equal(MODULE_TEMPLATES.length, 52);
 
   const sln = createSolutionFromTemplate('physics_and_atomic_studio', 'AcmePhysicsLab');
   assert.equal(sln.projects.length, 2);

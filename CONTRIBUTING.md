@@ -79,6 +79,7 @@ Every single node kind MUST be documented in its category sub-chapter under **`d
 - `docs/nodes/11-reporting-forms-office-openxml.md`
 - `docs/nodes/12-dcs-scada-hmi-industrial.md`
 - `docs/nodes/13-shaders-webgpu-webgl-gpu-pipeline.md`
+- `docs/nodes/14-matlab-simulink-webgpu.md`
 
 Each node entry MUST specify: **Tier (`⚛ Atomic` / `◈ Composite` / `▣ View`)**, **Input Ports**, **Output Ports**, **Key Properties**, **Sub-Program / `⇄ To Nodes` support**, **Verifier Rules**, and **5-Target CodeGen notes**.
 

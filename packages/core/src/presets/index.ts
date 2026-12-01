@@ -44,6 +44,8 @@ import { DCS_PROCESS_PLANT_STUDIO_PRESET } from './dcs-process-plant-studio.js';
 import { SCADA_POWER_WATER_TELEMETRY_PRESET } from './scada-power-water-telemetry.js';
 import { SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET } from './shader-webgpu-ui-pipeline-studio.js';
 import { SHADER_COMPUTE_PHYSICS_LAB_PRESET } from './shader-compute-physics-lab.js';
+import { MATLAB_ENGINE_GPU_STUDIO_PRESET } from './matlab-engine-gpu-studio.js';
+import { SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET } from './simulink-flight-control-studio.js';
 
 export {
   COUNTER_PRESET,
@@ -89,7 +91,9 @@ export {
   DCS_PROCESS_PLANT_STUDIO_PRESET,
   SCADA_POWER_WATER_TELEMETRY_PRESET,
   SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET,
-  SHADER_COMPUTE_PHYSICS_LAB_PRESET
+  SHADER_COMPUTE_PHYSICS_LAB_PRESET,
+  MATLAB_ENGINE_GPU_STUDIO_PRESET,
+  SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -136,7 +140,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   dcs_process_plant_studio: DCS_PROCESS_PLANT_STUDIO_PRESET,
   scada_power_water_telemetry: SCADA_POWER_WATER_TELEMETRY_PRESET,
   shader_webgpu_ui_pipeline_studio: SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET,
-  shader_compute_physics_lab: SHADER_COMPUTE_PHYSICS_LAB_PRESET
+  shader_compute_physics_lab: SHADER_COMPUTE_PHYSICS_LAB_PRESET,
+  matlab_engine_gpu_studio: MATLAB_ENGINE_GPU_STUDIO_PRESET,
+  simulink_flight_control_studio: SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -183,7 +189,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   DCS_PROCESS_PLANT_STUDIO_PRESET,
   SCADA_POWER_WATER_TELEMETRY_PRESET,
   SHADER_WEBGPU_UI_PIPELINE_STUDIO_PRESET,
-  SHADER_COMPUTE_PHYSICS_LAB_PRESET
+  SHADER_COMPUTE_PHYSICS_LAB_PRESET,
+  MATLAB_ENGINE_GPU_STUDIO_PRESET,
+  SIMULINK_FLIGHT_CONTROL_STUDIO_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {
