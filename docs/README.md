@@ -3,7 +3,7 @@
 **LeanUI** is a visual IDE and formal verification framework for building reliable, accessible applications. Design your app's data, domain, state, logic, UI, 2D/3D graphics, rich documents, media DSP pipelines, Office Ribbons, banded reports, provable forms, and full Office OpenXML/PDF packages visually — **prove invariants mathematically with Lean 4**, inspect in **3D CAD Explode & 3D Orbit**, test at **10,000+ view scale**, and export clean **HTML**, **React TSX**, **Uno 7 (C#)**, **FerroUI (Rust)**, and **Lean 4** code.
 
 > [!TIP]
-> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all 59 guides & chapters, 184 node kinds, and verifier rules instantaneously.
+> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all **68 guides & articles**, **196 node kinds**, and **128 verifier rules** instantaneously.
 
 ---
 
@@ -39,17 +39,27 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 ---
 
-## Granular Curriculum Map (8 Tracks · 59 Pages · 100% Visual Annotated Coverage)
+## Granular Curriculum Map (9 Tracks · 68 Pages · 100% Visual Annotated Coverage)
 
-### 1. 🚀 Getting Started & Mandatory Rules
-- **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, explore the workspace with annotated full-app snapshots, and try all 44 verified presets.
+### 1. 🏛️ How LeanUI Works — 7-Part Architecture & Capabilities Series
+- **[01 · How LeanUI Works: From Visual Graph to Proved Software](./how-it-works/01-how-leanui-works.md)** — Single-source-of-truth `SpecGraph` mental model, the 4-stage Author → Prove → Execute → Ship loop, and trace of a single edit.
+- **[02 · Monorepo & 16-Package System Architecture](./how-it-works/02-monorepo-and-package-architecture.md)** — Exact layered dependency DAG across all 15 packages + Studio, zero-dependency `@leanui/core`, build pipeline & zero-server GitHub Pages CI.
+- **[03 · The 196-Node Atomic Graph Engine & O(1) Copy-on-Write](./how-it-works/03-atomic-graph-engine-and-cow.md)** — Bottom-up Tier 0/1/2 stratification (`58` atomic + `138` complex), frozen canonical prototypes, O(1) CoW cloning at 10k scale, wire routing & layouts.
+- **[04 · Formal Verification: 128 Static Rules & Browser Lean 4 WASM](./how-it-works/04-formal-verification-and-lean4-pipeline.md)** — Inside the 42-family static/bounded verifier, deterministic Lean 4 theorem compiler, browser WASM Web Worker & native Lake bridge.
+- **[05 · Multi-Target Compilation, WGSL Shaders & WebGPU/SIMD Compute](./how-it-works/05-multi-target-codegen-and-gpu-compute.md)** — Single-IR compilation to 5 stacks (Lean 4, HTML, React TSX, Uno 7 C#, FerroUI Rust), 6 GPU shader formats, and WebGPU `@compute` + Float64 SIMD.
+- **[06 · Inside LeanUI Studio: Docking IDE, 8 Stage Modes & 10k Scale](./how-it-works/06-how-studio-ide-is-built.md)** — Centralized reactive IDE shell, 12 dockable panels, all 8 visual stages (`Graph` → `10k Flow` → `CAD Explode` → `3D Orbit`), and the zero-dependency live docs engine.
+- **[07 · Capabilities Panorama: What LeanUI Enables](./how-it-works/07-capabilities-and-real-world-domains.md)** — Complete tour of all 10 real-world engineering domains unlocked by LeanUI today.
+
+### 2. 🚀 Getting Started & Mandatory Rules
+- **[Quick Start & Studio Tour](./01-getting-started.md)** — Open LeanUI Studio, explore the workspace with annotated full-app snapshots, and try all 46 verified presets.
 - **[Tutorial 1 · Server Load Monitor (First Verified App)](./guide-build-first-app.md)** — 11 progressive snapshots from blank canvas to Lean 4 proved, debugged, 3D-exploded, and exported app.
 - **[Tutorial 2 · Styled Task Tracker](./guide-build-task-app.md)** — 7 progressive snapshots covering `Collection`, `ListView`/Table, WCAG AAA `StyleToken`, Live Testing, and `3D Orbit` time-travel.
 - **[Tutorial 3 · Atomic Math Primitives → 2D Physics Engine](./guide-math-and-physics-engine.md)** — Progressive step-by-step visual guide building a real-time verified 2D Physics Engine from Tier 0 atomic math ops (`math_const`, `math_op`) up through forces, rigid bodies & `physics_world`.
 - **[Tutorial 4 · Custom Data Sources, Relational & Document Schemas](./guide-custom-datasources-and-schemas.md)** — Visual node-graph schemas for SQL & NoSQL DBs, live Virtual/Local `DbWorkbench`, 12+ dialect init script builders, and extensible `DataSourceRegistry` plugins.
-- **[Tutorial 5 · Universal Atomic Blocks & Copy-on-Write Cloning (10k Scale)](./guide-universal-atomic-blocks-and-cloning.md)** — All 53 Tier 0 Atomic Primitives, editing & cloning ANY complex block on the fly while preserving its immutable reference, forking reusable O(1) variants, and Lean 4 reference-preservation proofs.
+- **[Tutorial 5 · Universal Atomic Blocks & Copy-on-Write Cloning (10k Scale)](./guide-universal-atomic-blocks-and-cloning.md)** — All 58 Tier 0 Atomic Primitives, editing & cloning ANY complex block on the fly while preserving its immutable reference, forking reusable O(1) variants, and Lean 4 reference-preservation proofs.
 - **[Tutorial 6 · Industrial DCS, SCADA & ISA-101 HMI Control Systems](./guide-dcs-scada-hmi-control-systems.md)** — Build high-performance Open/Closed PID loops, Cascade loops, 16-op DSP signal chains, Multi-Mimic ISA-101 HMIs (L1–L4), ISA-18.2 Alarms, SIL-3 SIS Interlocks, and Swinging-Door Trending Historians.
 - **[Tutorial 7 · WGSL-First Shaders (Vertex, Pixel, Compute) & UI Pipeline](./guide-shaders-webgpu-webgl-ui-pipeline.md)** — Build Vertex, Pixel/Fragment, and Compute GPU shaders coupled with Math, Physics, and UI controls, transpiling canonical WebGPU WGSL to WebGL 2, Vulkan GLSL, HLSL SM 6.0, Metal MSL & SPIR-V.
+- **[Tutorial 8 · Matrix Engine & Dynamic Systems (WebGPU Compute + SIMD)](./guide-matrix-dynsys-gpu.md)** — Build WebGPU `@compute` tiled GEMM/FFT matrix workbenches and ODE45/RK4 closed-loop dynamic systems with 64-run GPU uncertainty envelopes.
 - **[Contributing & Mandatory Architectural Rules](./contributing-mandatory-rules.md)** — The 8 mandatory rules governing universal atomic composition, Copy-on-Write cloneable complex blocks, main + contextual sub-palettes, 5-target CodeGen parity, category-split node chapters, and live visual snapshots on every doc page.
 
 ### 2. 🖥️ Studio IDE & Debugging
@@ -87,17 +97,17 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 - **[10,000+ Module Scalability & Scratchpad Architecture](./13-large-scale-architecture-and-scratchpad.md)** — Deep reference for `SolutionGraphIndex`, `SpatialGridIndex`, 10k verification deduplication, and Scratchpad internals.
 - **[Architecture & Large-Scale Team Guidelines](./09-architecture-and-agent-guidelines.md)** — Canonical multi-project Solution layering, ViewModel/View hygiene, Lean 4 proof practices, and team/agent workflows.
 
-### 7. ⚛ Category-Split Node Catalog (All 184 Kinds · 13 Chapters)
+### 8. ⚛ Category-Split Node Catalog (All 196 Kinds · 14 Chapters)
 - **[Ch 1 · ViewModel, State, FSM & Logic](./nodes/01-viewmodel-state-logic.md)** (19 kinds) · **[Ch 2 · Lean 4 Proof Language](./nodes/02-lean4-formal-proofs.md)** (5 kinds) · **[Ch 3 · Data, Custom DBs, Domain, ORM & DI](./nodes/03-data-domain-orm-di.md)** (23 kinds)
 - **[Ch 4 · UI, Event & Chart Atoms, Layout & Controls](./nodes/04-ui-layout-navigation-controls.md)** (45 kinds) · **[Ch 5 · Design, Style Atoms & Templates](./nodes/05-design-templates-resources.md)** (10 kinds) · **[Ch 6 · Atomic Math & Physics](./nodes/06-math-and-physics-engine.md)** (5 kinds)
 - **[Ch 7 · 2D Canvas & 3D WebGL](./nodes/07-graphics-2d-3d-primitives.md)** (13 kinds) · **[Ch 8 · Rich Text Documents](./nodes/08-rich-text-documents.md)** (10 kinds) · **[Ch 9 · Audio & Video Media DSP](./nodes/09-media-audio-video-dsp.md)** (10 kinds)
 - **[Ch 10 · Office Ribbon Controls](./nodes/10-office-ribbon-controls.md)** (6 kinds) · **[Ch 11 · Reporting, Forms & Office](./nodes/11-reporting-forms-office-openxml.md)** (14 kinds) · **[Ch 12 · Industrial DCS / SCADA / HMI](./nodes/12-dcs-scada-hmi-industrial.md)** (12 kinds)
-- **[Ch 13 · WGSL Shaders & GPU Pipeline](./nodes/13-shaders-webgpu-webgl-gpu-pipeline.md)** (12 kinds)
+- **[Ch 13 · WGSL Shaders & GPU Pipeline](./nodes/13-shaders-webgpu-webgl-gpu-pipeline.md)** (12 kinds) · **[Ch 14 · Matrix Engine & Dynamic Systems GPU](./nodes/14-matrix-dynsys-webgpu.md)** (12 kinds)
 
-### 8. 📚 Technical Reference
+### 9. 📚 Technical Reference
 | Reference | What You Can Look Up |
 | :--- | :--- |
-| **[Node Catalog Hub (All 184 Node Kinds)](./02-graph-editor-and-nodes.md)** | Complete 13-chapter directory, port-by-port summary, Visual Logic Editor (`ƒ`), Contextual Sub-Palettes & 5 auto-layouts. |
+| **[Node Catalog Hub (All 196 Node Kinds)](./02-graph-editor-and-nodes.md)** | Complete 14-chapter directory, port-by-port summary, Visual Logic Editor (`ƒ`), Contextual Sub-Palettes & 5 auto-layouts. |
 | **[WGSL-First Shaders, WebGPU & UI Pipeline Reference](./23-shaders-webgpu-webgl-reference.md)** | 12 GPU shader kinds, 5 typed ports, canonical WebGPU WGSL → WebGL 2 / Vulkan / HLSL / MSL / SPIR-V transpiler, UI shader effects, `@compute` physics, `SHD001`–`SHD004` & 5-target CodeGen. |
 | **[Industrial DCS, SCADA & HMI Reference](./22-dcs-scada-hmi-reference.md)** | 12 industrial node kinds, 5 typed ports, 16 zero-GC DSP ops, Open/Closed PID & Cascade loops, FOPDT/CSTR plant sims, ISA-101 multi-mimic HMI, ISA-18.2 alarms, SIL-3 SIS, Swinging-Door Historian, `DCS001`–`DCS004` & 5-target CodeGen. |
 | **[Universal Atomic Blocks & CoW Registry Reference](./21-universal-atomic-blocks-cow-reference.md)** | All 53 Tier 0 Atomic Primitives, 131 frozen canonical prototypes, O(1) Copy-on-Write cloning & diffing at 10k scale, `COW001`–`COW003` + `ATM004` & 5-target CodeGen. |

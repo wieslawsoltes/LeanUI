@@ -17,6 +17,7 @@ import {
 import { renderDiagramSvg, simulateSampleTimeline } from '../packages/codegen/dist/index.js';
 import { generateTutorialStepDiagrams } from './doc-tutorial-diagrams.mjs';
 import { generateStudioGranularSnapshots } from './doc-studio-snapshots.mjs';
+import { generateArchitectureDiagrams } from './doc-architecture-diagrams.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const repoRoot = resolve(__dirname, '..');
@@ -46,6 +47,22 @@ const DOC_SECTIONS = [
       { file: 'guide-shaders-webgpu-webgl-ui-pipeline.md', slug: 'guide-shaders-webgpu-webgl-ui-pipeline', label: 'Tutorial 7 · WebGPU Shaders & UI', badge: 'New' },
       { file: 'guide-matrix-dynsys-gpu.md', slug: 'guide-matrix-dynsys-gpu', label: 'Tutorial 8 · Matrix & Dynamic Systems GPU', badge: 'New' },
       { file: 'contributing-mandatory-rules.md', slug: 'contributing-mandatory-rules', label: 'Contributing & Mandatory Rules', badge: 'Rules' }
+    ]
+  },
+  {
+    id: 'how-it-works',
+    domain: 'how-it-works',
+    icon: '🏛️',
+    title: 'How LeanUI Works',
+    summary: '7-part deep-dive series explaining LeanUI internals, monorepo architecture, formal proofs, compilation & capabilities.',
+    pages: [
+      { file: 'how-it-works/01-how-leanui-works.md', slug: 'how-it-works-01-how-leanui-works', label: '01 · How LeanUI Works End-to-End', badge: 'New' },
+      { file: 'how-it-works/02-monorepo-and-package-architecture.md', slug: 'how-it-works-02-monorepo-and-package-architecture', label: '02 · Monorepo & 16-Package Architecture', badge: 'Arch' },
+      { file: 'how-it-works/03-atomic-graph-engine-and-cow.md', slug: 'how-it-works-03-atomic-graph-engine-and-cow', label: '03 · 196-Node Atomic Engine & O(1) CoW', badge: 'Arch' },
+      { file: 'how-it-works/04-formal-verification-and-lean4-pipeline.md', slug: 'how-it-works-04-formal-verification-and-lean4-pipeline', label: '04 · 128 Rules & Browser Lean 4 WASM', badge: 'Proof' },
+      { file: 'how-it-works/05-multi-target-codegen-and-gpu-compute.md', slug: 'how-it-works-05-multi-target-codegen-and-gpu-compute', label: '05 · 5-Target CodeGen, WGSL & GPU/SIMD', badge: 'Arch' },
+      { file: 'how-it-works/06-how-studio-ide-is-built.md', slug: 'how-it-works-06-how-studio-ide-is-built', label: '06 · Inside Studio IDE & 10k Scale', badge: 'Arch' },
+      { file: 'how-it-works/07-capabilities-and-real-world-domains.md', slug: 'how-it-works-07-capabilities-and-real-world-domains', label: '07 · Capabilities Panorama (10 Domains)', badge: 'Map' }
     ]
   },
   {
@@ -121,8 +138,8 @@ const DOC_SECTIONS = [
     id: 'nodes',
     domain: 'reference',
     icon: '⚛',
-    title: 'Node Catalog (184 Kinds · 13 Chapters)',
-    summary: 'Complete per-node documentation split into 13 category sub-chapters with Tier 0/1/2 stratification.',
+    title: 'Node Catalog (196 Kinds · 14 Chapters)',
+    summary: 'Complete per-node documentation split into 14 category sub-chapters with Tier 0/1/2 stratification.',
     pages: [
       { file: 'nodes/01-viewmodel-state-logic.md', slug: 'nodes-01-viewmodel-state-logic', label: 'Ch 1 · ViewModel, State & Logic', badge: '19' },
       { file: 'nodes/02-lean4-formal-proofs.md', slug: 'nodes-02-lean4-formal-proofs', label: 'Ch 2 · Lean 4 Proof Language', badge: '5' },
@@ -147,7 +164,7 @@ const DOC_SECTIONS = [
     title: 'Technical Reference',
     summary: 'Graph architecture, verifier codes, CodeGen targets, CLI & 54-tool MCP.',
     pages: [
-      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (184 Kinds)', badge: 'Ref' },
+      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (196 Kinds)', badge: 'Ref' },
       { file: '23-shaders-webgpu-webgl-reference.md', slug: '23-shaders-webgpu-webgl-reference', label: 'WebGPU / WebGL2 Shaders Ref', badge: 'New' },
       { file: '22-dcs-scada-hmi-reference.md', slug: '22-dcs-scada-hmi-reference', label: 'DCS / SCADA / HMI Reference', badge: 'Ref' },
       { file: '21-universal-atomic-blocks-cow-reference.md', slug: '21-universal-atomic-blocks-cow-reference', label: 'Universal Atomic & CoW Ref', badge: 'Ref' },
@@ -165,6 +182,7 @@ const DOC_SECTIONS = [
 
 const TOP_DOMAINS = [
   { id: 'start', label: 'Start', href: './index.html' },
+  { id: 'how-it-works', label: 'How It Works', href: './how-it-works-01-how-leanui-works.html' },
   { id: 'studio', label: 'Studio & Modes', href: './guide-studio-modes.html' },
   { id: 'controls', label: 'Controls & Media', href: './guide-office-ribbon-control.html' },
   { id: 'architecture', label: 'Data, DI & Proofs', href: './03-formal-verification-and-proofs.html' },
@@ -190,6 +208,8 @@ function slugify(text) {
     .replace(/-+/g, '-');
 }
 
+let currentSourceSubdir = '';
+
 function rewriteHref(rawHref) {
   const href = rawHref.trim();
   if (/^(https?:|mailto:|#)/i.test(href)) return href;
@@ -197,10 +217,14 @@ function rewriteHref(rawHref) {
   let target = pathPart;
   if (target === './README.md' || target === 'README.md' || target === '../README.md') {
     target = './index.html';
-  } else if (/^(\.\/)?nodes\/(.+)\.md$/.test(target)) {
-    target = target.replace(/^(\.\/)?nodes\/(.+)\.md$/, './nodes-$2.html');
+  } else if (/^(\.\.\/|\.\/)?nodes\/(.+)\.md$/.test(target)) {
+    target = target.replace(/^(\.\.\/|\.\/)?nodes\/(.+)\.md$/, './nodes-$2.html');
+  } else if (/^(\.\.\/|\.\/)?how-it-works\/(.+)\.md$/.test(target)) {
+    target = target.replace(/^(\.\.\/|\.\/)?how-it-works\/(.+)\.md$/, './how-it-works-$2.html');
   } else if (target.startsWith('../') && target.endsWith('.md')) {
     target = './' + target.slice(3).replace(/\.md$/, '.html');
+  } else if (currentSourceSubdir && /^\.\/[^/]+\.md$/.test(target)) {
+    target = `./${currentSourceSubdir}-${target.slice(2).replace(/\.md$/, '.html')}`;
   } else if (target.endsWith('.md')) {
     target = target.replace(/\.md$/, '.html');
   }
@@ -477,6 +501,11 @@ function renderMarkdown(md) {
 
 const HOME_QUICKSTART_CARDS = `
 <div class="hero-cards">
+  <a class="hero-card" href="./how-it-works-01-how-leanui-works.html">
+    <span class="hero-card-kicker">🏛️ Architecture Deep-Dive</span>
+    <strong>How LeanUI Works (7-Part Series)</strong>
+    <span>Explore the 16-package architecture, 196-node CoW graph engine, Lean 4 WASM proofs, WebGPU &amp; capabilities.</span>
+  </a>
   <a class="hero-card" href="./guide-build-first-app.html">
     <span class="hero-card-kicker">🚀 5-Min Tutorial</span>
     <strong>Build Your First Verified App</strong>
@@ -492,11 +521,6 @@ const HOME_QUICKSTART_CARDS = `
     <strong>Office Ribbon, Rich Docs, 2D/3D &amp; Media DSP</strong>
     <span>Build Office Ribbons, WYSIWYG Rich Text Docs, WebGL 3D scenes, and Audio/Video DSP pipelines.</span>
   </a>
-  <a class="hero-card" href="./guide-di-ioc-domain-orm-mocking.html">
-    <span class="hero-card-kicker">🗄️ Enterprise Architecture</span>
-    <strong>Domain Models, SQL/ORM, DI/IoC &amp; Mocks</strong>
-    <span>Wire Clean Architecture containers, foreign keys, service contracts, and automated mock sweeps.</span>
-  </a>
   <a class="hero-card" href="./guide-agents-and-genui.html">
     <span class="hero-card-kicker">λ Proofs &amp; AI</span>
     <strong>Lean 4 Kernel, AI Agents &amp; ACP v2</strong>
@@ -504,8 +528,8 @@ const HOME_QUICKSTART_CARDS = `
   </a>
   <a class="hero-card" href="./02-graph-editor-and-nodes.html">
     <span class="hero-card-kicker">📚 Complete Lookup</span>
-    <strong>Browse All 80 Typed Node Kinds</strong>
-    <span>Port-by-port reference for every Lean 4, ViewModel, Domain, Ribbon, Media, Graphics &amp; UI node.</span>
+    <strong>Browse All 196 Typed Node Kinds</strong>
+    <span>Port-by-port reference across 14 chapters: Lean 4, Domain, UI, Physics, Shaders, DCS &amp; Matrix/ODE.</span>
   </a>
 </div>`;
 
@@ -1177,6 +1201,7 @@ function generateDocDiagrams(outDir) {
   }
   generatedCount += generateTutorialStepDiagrams(diagDir);
   generatedCount += generateStudioGranularSnapshots(diagDir);
+  generatedCount += generateArchitectureDiagrams(diagDir);
   return generatedCount;
 }
 
@@ -1192,7 +1217,9 @@ export function buildDocsSite(outDirArg) {
       if (!existsSync(fullPath)) continue;
       const raw = readFileSync(fullPath, 'utf8');
       const h1 = raw.match(/^#\s+(.+)$/m)?.[1]?.trim() || def.label;
+      currentSourceSubdir = def.file.includes('/') ? def.file.split('/')[0] : '';
       const rendered = renderMarkdown(raw);
+      currentSourceSubdir = '';
       const plainWords = raw.replace(/```[\s\S]*?```/g, ' ').replace(/[#*`|>\[\]()]/g, ' ').trim().split(/\s+/).filter(Boolean).length;
       const readMins = Math.max(1, Math.round(plainWords / 210));
       flatPages.push({

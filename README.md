@@ -4,15 +4,16 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](./LICENSE)
 [![Live Studio](https://img.shields.io/badge/Live_Studio-GitHub_Pages-0284c7?style=flat-square)](https://wieslawsoltes.github.io/LeanUI/)
-[![Documentation](https://img.shields.io/badge/Docs-59_Pages_%C2%B7_178_Visuals-10b981?style=flat-square)](https://wieslawsoltes.github.io/LeanUI/docs/)
+[![Documentation](https://img.shields.io/badge/Docs-68_Pages_%C2%B7_198_Visuals-10b981?style=flat-square)](https://wieslawsoltes.github.io/LeanUI/docs/)
 [![Deploy to GitHub Pages](https://github.com/wieslawsoltes/LeanUI/actions/workflows/pages.yml/badge.svg)](https://github.com/wieslawsoltes/LeanUI/actions/workflows/pages.yml)
 [![Lean 4](https://img.shields.io/badge/Lean-4.14_(WASM_%2B_Native)-6366f1?style=flat-square)](https://lean-lang.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6?style=flat-square)](https://www.typescriptlang.org/)
 
-LeanUI lets teams visually compose complete applications from **184 typed node kinds** (`53` Tier 0 Atomic Primitives + `131` O(1) Copy-on-Write Cloneable Complex Blocks), **mathematically prove state invariants, GPU workgroup bounds, control loop safety, WCAG accessibility, relational integrity, and control templates in Lean 4** (100% client-side in WebAssembly or via native Lake), inspect architectures in **10,000+ Scale App Flow**, **CAD Exploded 3D**, and **3D Isometric Orbit Timelines**, collaborate with AI agents over **MCP (54 tools) & ACP v2**, and compile cleanly to **5 maintained CodeGen targets**: **Lean 4 (`.lean`)**, **Standalone HTML (`.html`)**, **React + TypeScript (`.tsx`)**, **Uno Platform 7 (C# / .NET 10)**, and **FerroUI (Rust)** — plus **6 GPU shader formats** (`WGSL`, `WebGL 2 GLSL ES 3.00`, `Vulkan GLSL 450`, `DirectX 12 HLSL SM 6.0`, `Apple Metal MSL 2.4`, `SPIR-V ASM`).
+LeanUI lets teams visually compose complete applications from **196 typed node kinds** (`58` Tier 0 Atomic Primitives + `138` O(1) Copy-on-Write Cloneable Complex Blocks), **mathematically prove state invariants, GPU workgroup bounds, matrix/ODE solver bounds, control loop safety, WCAG accessibility, relational integrity, and control templates in Lean 4** (100% client-side in WebAssembly or via native Lake), inspect architectures in **10,000+ Scale App Flow**, **CAD Exploded 3D**, and **3D Isometric Orbit Timelines**, collaborate with AI agents over **MCP (54 tools) & ACP v2**, and compile cleanly to **5 maintained CodeGen targets**: **Lean 4 (`.lean`)**, **Standalone HTML (`.html`)**, **React + TypeScript (`.tsx`)**, **Uno Platform 7 (C# / .NET 10)**, and **FerroUI (Rust)** — plus **6 GPU shader formats** (`WGSL`, `WebGL 2 GLSL ES 3.00`, `Vulkan GLSL 450`, `DirectX 12 HLSL SM 6.0`, `Apple Metal MSL 2.4`, `SPIR-V ASM`).
 
 - **Try LeanUI Studio Live (Zero-Server Lean 4 WASM):** https://wieslawsoltes.github.io/LeanUI/
-- **Read the Full 59-Page Visual Documentation Portal:** https://wieslawsoltes.github.io/LeanUI/docs/
+- **How LeanUI Works (7-Part Architecture & Capabilities Series):** [`docs/how-it-works/01-how-leanui-works.md`](./docs/how-it-works/01-how-leanui-works.md)
+- **Read the Full 68-Page Visual Documentation Portal:** https://wieslawsoltes.github.io/LeanUI/docs/
 - **Mandatory Architecture & Contribution Rules (Rules 1–8):** [`CONTRIBUTING.md`](./CONTRIBUTING.md)
 - **Detailed Implementation & Roadmap Matrix:** [`STATUS.md`](./STATUS.md)
 
@@ -80,17 +81,18 @@ npm run test:dotnet
 
 ---
 
-## Documentation (59 Pages · 178 Live Annotated SVGs)
+## Documentation (68 Pages · 198 Live Annotated SVGs)
 
 Browse the interactive [Hosted Documentation Portal](https://wieslawsoltes.github.io/LeanUI/docs/) (Cmd+K searchable, Light/Dark synced, 100% live annotated visual coverage) or explore [`docs/README.md`](./docs/README.md):
 
 | Track | Guide | What You'll Learn |
 | :--- | :--- | :--- |
-| **Start Here** | [Overview & Curriculum Map](./docs/README.md) | Complete 8-track curriculum map across all 59 pages and 44 presets |
+| **How It Works** | **[How LeanUI Works (7-Part Architecture Series)](./docs/how-it-works/01-how-leanui-works.md)** | Deep-dive series covering how LeanUI works end-to-end, 16-package monorepo architecture, 196-node CoW engine, 128 verifier rules + Lean 4 WASM, 5-target CodeGen + WebGPU/SIMD, Studio internals & 10 real-world domains |
+| **Start Here** | [Overview & Curriculum Map](./docs/README.md) | Complete 9-track curriculum map across all 68 pages and 46 presets |
 | **Start Here** | [Quick Start & Studio Tour](./docs/01-getting-started.md) | Open in browser or locally in 2 minutes + full Studio tour |
-| **Tutorials** | [Tutorials 1–7 (Hands-On Visual Guides)](./docs/README.md#1--getting-started--mandatory-rules) | First Verified App, Task Tracker, Atomic Math & Physics, Custom DBs & Schemas, Universal CoW Cloning, Industrial DCS/SCADA/HMI, and WGSL-First Shaders & UI Pipeline |
-| **Node Catalog** | [Node Catalog Hub (184 Kinds · 13 Chapters)](./docs/02-graph-editor-and-nodes.md) | Category-split per-node reference (`docs/nodes/01`–`13`) with Tier 0/1/2 stratification |
-| **Technical Refs** | [References 03–23](./docs/README.md#8--technical-reference) | Lean 4 Proofs, DI/ORM, 2D/3D, Rich Docs, Media DSP, Ribbon, Reporting/Forms/Office, Custom DBs, Universal Atomic CoW, DCS/SCADA/HMI & WebGPU Shaders |
+| **Tutorials** | [Tutorials 1–8 (Hands-On Visual Guides)](./docs/README.md#2--getting-started--mandatory-rules) | First Verified App, Task Tracker, Atomic Math & Physics, Custom DBs & Schemas, Universal CoW Cloning, Industrial DCS/SCADA/HMI, WGSL Shaders & Matrix/Dynamic Systems GPU |
+| **Node Catalog** | [Node Catalog Hub (196 Kinds · 14 Chapters)](./docs/02-graph-editor-and-nodes.md) | Category-split per-node reference (`docs/nodes/01`–`14`) with Tier 0/1/2 stratification |
+| **Technical Refs** | [References 03–23](./docs/README.md#9--technical-reference) | Lean 4 Proofs, DI/ORM, 2D/3D, Rich Docs, Media DSP, Ribbon, Reporting/Forms/Office, Custom DBs, Universal Atomic CoW, DCS/SCADA/HMI & WebGPU Shaders |
 | **Contributing** | [Mandatory Architectural Rules (Rules 1–8)](./CONTRIBUTING.md) | Atomic-first stratification, 100% palette & CoW parity, 5-target CodeGen & 100% visual docs |
 
 ---
