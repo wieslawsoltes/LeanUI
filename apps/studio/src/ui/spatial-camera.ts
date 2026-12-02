@@ -1,3 +1,5 @@
+import { classifyWheelAction, preventMiddleMouseAutoscroll } from './canvas-pan-zoom.js';
+
 export type Quat = [number, number, number, number]; // [w, x, y, z] unit quaternion
 export type Mat3 = [number, number, number, number, number, number, number, number, number]; // row-major 3x3
 
@@ -897,6 +899,7 @@ export class SpatialCameraRig {
       vp.classList.add('dragging');
     });
 
+    preventMiddleMouseAutoscroll(vp);
     vp.addEventListener('contextmenu', (e) => e.preventDefault());
 
     vp.addEventListener('dblclick', (e) => {
@@ -915,6 +918,14 @@ export class SpatialCameraRig {
       (e) => {
         e.preventDefault();
         this.cancelAnimation();
+        if (e.shiftKey || e.altKey) {
+          const action = classifyWheelAction(e, 1.15);
+          if (action.kind === 'pan') {
+            this.cam = { ...this.cam, panX: this.cam.panX + action.dx, panY: this.cam.panY + action.dy };
+            this.onUpdate(this.cam);
+            return;
+          }
+        }
         const rect = vp.getBoundingClientRect();
         const cx = rect.width / 2;
         const cy = rect.height / 2;

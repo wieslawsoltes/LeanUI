@@ -33,6 +33,7 @@ import {
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
+import { attachUniversalPanGestures, classifyWheelAction } from './canvas-pan-zoom.js';
 import {
   clearDropFeedback,
   computeEdgeAutoPanDelta,
@@ -85,6 +86,65 @@ export function clientToWorld(state: StudioState, clientX: number, clientY: numb
     x: (clientX - vp.left - state.panX) / state.zoom,
     y: (clientY - vp.top - state.panY) / state.zoom
   };
+}
+
+const COMPACT_KIND_BADGES: Record<string, string> = {
+  state: 'ST',
+  collection: 'LIST',
+  computed: 'COMP',
+  predicate: 'PRED',
+  action: 'ACT',
+  effect: 'EFF',
+  invariant: 'INV',
+  proof_rule: 'PRF',
+  validator: 'VAL',
+  state_machine: 'FSM',
+  subprogram: 'SUB',
+  datasource: 'DATA',
+  data_query: 'QRY',
+  style: 'STY',
+  resource: 'RES',
+  container: 'BOX',
+  text: 'TXT',
+  button: 'BTN',
+  input: 'INP',
+  toggle: 'TGL',
+  select: 'SEL',
+  slider: 'SLD',
+  progress: 'PRG',
+  badge: 'BDG',
+  alert: 'ALRT',
+  table: 'TBL',
+  card: 'CARD',
+  nav_rail: 'NAV',
+  command_bar: 'BAR',
+  dock_layout: 'DOCK',
+  dock_pane: 'PANE',
+  tab_view: 'TABS',
+  tab_page: 'TAB',
+  control_template: 'TPL',
+  templated_control: 'CTRL',
+  design_frame: 'FRM',
+  design_text: 'DTXT',
+  design_vector_atom: 'VEC',
+  design_component: 'CMP',
+  design_instance: 'INST',
+  design_variable: 'VAR',
+  lean_type: 'TYPE',
+  lean_def: 'DEF',
+  lean_theorem: 'THM',
+  lean_tactic: 'TAC'
+};
+
+function getCompactKindBadge(kind: string): string {
+  const mapped = COMPACT_KIND_BADGES[kind];
+  if (mapped) return mapped;
+  const parts = kind.split('_').filter(Boolean);
+  if (parts.length >= 2) {
+    const tail = parts[parts.length - 1];
+    return tail.length <= 5 ? tail.toUpperCase() : tail.slice(0, 4).toUpperCase();
+  }
+  return kind.length <= 5 ? kind.toUpperCase() : kind.slice(0, 4).toUpperCase();
 }
 
 function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
@@ -1043,7 +1103,12 @@ function getViewportWorldRect(state: StudioState): { x1: number; y1: number; x2:
   };
 }
 
-function approxPortWorldCoords(node: GraphNode, portId: string, dir: 'in' | 'out'): { x: number; y: number } {
+function approxPortWorldCoords(
+  node: GraphNode,
+  portId: string,
+  dir: 'in' | 'out',
+  lod: 0 | 1 | 2 = 2
+): { x: number; y: number } {
   if (node.kind === 'reroute') {
     return { x: node.x + (dir === 'out' ? 28 : 4), y: node.y + 16 };
   }
@@ -1051,9 +1116,18 @@ function approxPortWorldCoords(node: GraphNode, portId: string, dir: 'in' | 'out
   const ports = getNodePorts(node);
   const list = dir === 'out' ? ports.outputs : ports.inputs;
   const idx = Math.max(0, list.findIndex((p) => p.id === portId));
+  if (lod === 0) {
+    // Macro LOD-0 renders a compact 40px header-only chip — anchor wires right onto its left/right edges
+    const span = Math.max(1, list.length);
+    const frac = (idx + 1) / (span + 1);
+    return {
+      x: node.x + (dir === 'out' ? sz.width : 0),
+      y: node.y + Math.round(10 + frac * 22)
+    };
+  }
   return {
     x: node.x + (dir === 'out' ? sz.width : 0),
-    y: node.y + Math.min(sz.height - 16, 68 + idx * 20)
+    y: node.y + Math.min(sz.height - 12, 54 + idx * 17)
   };
 }
 
@@ -1078,7 +1152,7 @@ export function getPortWorldCoords(
     }
   }
   const node = getNodeById(state.nodes, nodeId);
-  return node ? approxPortWorldCoords(node, portId, dir) : null;
+  return node ? approxPortWorldCoords(node, portId, dir, state.perfStats.lodLevel) : null;
 }
 
 export function makeBezierPath(
@@ -1340,8 +1414,8 @@ export function updateCanvasHint(state: StudioState): void {
   if (state.wiring) return;
   hint.textContent =
     state.interactionMode === 'select'
-      ? 'Select Mode: drag box to multi-select · Space+Drag pan · Double-click wire to split'
-      : 'Drag nodes from Palette onto canvas or wires · Space+Drag pan · Double-click wire to split';
+      ? 'Select: drag box · Middle/Right-Drag or Space+Drag pan · Shift/Alt+Wheel pan · Wheel zoom'
+      : 'Middle/Right-Drag or Space+Drag pan · Shift/Alt+Wheel pan · Wheel zoom · Double-click wire to split';
 }
 
 export function updateSelectionActionBar(state: StudioState): void {
@@ -2134,8 +2208,8 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
         ${execBadge}
         <div class="node-header">
           <div class="node-title-wrap">
-            <span class="node-kind-badge">${escapeHtml(node.kind)}</span>
-            <span class="node-name">${escapeHtml(node.name)}</span>
+            <span class="node-kind-badge" title="${escapeHtml(node.kind)}">${escapeHtml(getCompactKindBadge(node.kind))}</span>
+            <span class="node-name" title="${escapeHtml(node.name)}">${escapeHtml(node.name)}</span>
           </div>
         </div>
       `;
@@ -2241,18 +2315,20 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       }
       const lockBadge = node.sizeLocked ? `<span class="node-size-lock-badge" title="Size locked">🔒</span>` : '';
 
+      const hasActions = actionChip.length > 0;
+      const typeLabel = getNodeHeaderType(node);
       card.innerHTML = `
         ${execBadge}
         <div class="node-header">
           <div class="node-title-wrap">
             ${bpBtn}
-            <span class="node-kind-badge">${escapeHtml(node.kind)}</span>
-            <span class="node-name">${escapeHtml(node.name)}</span>
+            <span class="node-kind-badge" title="${escapeHtml(node.kind)}">${escapeHtml(getCompactKindBadge(node.kind))}</span>
+            <span class="node-name" title="${escapeHtml(node.name)}">${escapeHtml(node.name)}</span>
           </div>
-          <div class="node-header-right">
+          <div class="node-header-right${hasActions ? ' has-actions' : ''}">
             ${lockBadge}
-            ${actionChip}
-            <span class="node-type-pill">${escapeHtml(getNodeHeaderType(node))}</span>
+            ${hasActions ? `<span class="node-header-actions">${actionChip}</span>` : ''}
+            <span class="node-type-pill" title="${escapeHtml(typeLabel)}">${escapeHtml(typeLabel)}</span>
           </div>
         </div>
         <div class="node-body">
@@ -2415,13 +2491,41 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
   // Initialize full Palette & Solution Explorer pointer drag-and-drop with live preview & wire splitting
   initPaletteAndExplorerDragDrop(state, callbacks, geometryHelpers);
 
-  // Space-to-Pan global modifier (standard Figma / Blender / Unreal infinite canvas ergonomics)
+  // Space-to-Pan global modifier + Keyboard Canvas Panning (Alt+Arrows always, or bare Arrows when nothing selected)
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Space' || e.repeat) return;
     const tag = (document.activeElement?.tagName || '').toLowerCase();
-    if (['input', 'textarea', 'select', 'button'].includes(tag) || document.querySelector('dialog[open]')) return;
-    isSpacePressed = true;
-    viewport.classList.add('space-panning');
+    const isTyping =
+      ['input', 'textarea', 'select', 'button'].includes(tag) ||
+      Boolean((document.activeElement as HTMLElement | null)?.isContentEditable) ||
+      Boolean(document.querySelector('dialog[open]'));
+    if (isTyping) return;
+
+    if (e.code === 'Space' && !e.repeat) {
+      isSpacePressed = true;
+      viewport.classList.add('space-panning');
+      return;
+    }
+
+    // Keyboard camera pan when Graph Canvas is visible
+    if (
+      (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      viewport.offsetParent !== null &&
+      !viewport.closest('[hidden]') &&
+      (e.altKey || state.selectedNodeIds.size === 0)
+    ) {
+      // Only handle when focus isn't inside Explorer/Design/Timeline panels
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl?.closest('#solutionPanel, #vdStageHost, #timelinePanel, .context-menu')) return;
+      e.preventDefault();
+      const step = e.shiftKey ? 140 : 64;
+      if (e.key === 'ArrowLeft') state.panX += step;
+      if (e.key === 'ArrowRight') state.panX -= step;
+      if (e.key === 'ArrowUp') state.panY += step;
+      if (e.key === 'ArrowDown') state.panY -= step;
+      applyCanvasTransform(state, callbacks);
+    }
   });
   window.addEventListener('keyup', (e) => {
     if (e.code !== 'Space') return;
@@ -2431,6 +2535,17 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
   window.addEventListener('blur', () => {
     isSpacePressed = false;
     viewport.classList.remove('space-panning');
+  });
+
+  // Universal Capture-Phase Pan Gestures (Middle-Mouse Drag, Space+Drag, Alt+Drag, Right-Click Drag >= 5px)
+  attachUniversalPanGestures(viewport, {
+    isSpaceHeld: () => isSpacePressed,
+    onPanBy: (dx, dy) => {
+      if (pinchState) return;
+      state.panX += dx;
+      state.panY += dy;
+      applyCanvasTransform(state, callbacks);
+    }
   });
 
   // Interactive Minimap click & drag camera panning
@@ -2661,8 +2776,14 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     'wheel',
     (e) => {
       e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.1 : 0.9;
-      const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, state.zoom * factor));
+      const action = classifyWheelAction(e, 1.1);
+      if (action.kind === 'pan') {
+        state.panX += action.dx;
+        state.panY += action.dy;
+        applyCanvasTransform(state, callbacks);
+        return;
+      }
+      const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, state.zoom * action.factor));
       const rect = viewport.getBoundingClientRect();
       const cx = e.clientX - rect.left;
       const cy = e.clientY - rect.top;

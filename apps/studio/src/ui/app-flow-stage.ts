@@ -35,6 +35,7 @@ import { evaluateModuleSummary } from './module-live-renderer.js';
 import { setExplodeScope } from './explode-stage.js';
 import { MODULE_KIND_META, openNewItemDialog } from './solution-dialogs.js';
 import { saveSolutionToBrowser } from './solution-store.js';
+import { attachUniversalPanGestures, classifyWheelAction, isGlobalSpacePanHeld } from './canvas-pan-zoom.js';
 
 const LINK_META: Record<WorkflowLinkKind, { label: string; color: string; dash?: string; ico: string }> = {
   navigate: { label: 'Navigate', color: '#0d9488', ico: '→' },
@@ -2060,9 +2061,22 @@ class AppFlowStageController {
       this.scheduleViewportFrame(state, callbacks);
     });
 
-    // Viewport Pan, Wheel Semantic Zoom & Canvas World O(1) Hit-Testing
+    // Viewport Pan (Universal Middle/Right/Space/Alt-Drag + Left Empty Drag), Wheel Semantic Zoom/Pan & Canvas World O(1) Hit-Testing
     if (vp) {
+      isGlobalSpacePanHeld();
+      attachUniversalPanGestures(vp, {
+        isSpaceHeld: isGlobalSpacePanHeld,
+        ignoreSelector:
+          'input, textarea, select, option, [contenteditable="true"], .af-hud-bottom, .af-minimap-box, .context-menu',
+        onPanBy: (dx, dy) => {
+          this.panX += dx;
+          this.panY += dy;
+          this.scheduleViewportFrame(state, callbacks);
+        }
+      });
+
       vp.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
         if ((e.target as HTMLElement).closest('.af-node, .af-cluster-card, .af-edge-label-pill, .af-hud-bottom, .af-minimap-box')) {
           return;
         }
@@ -2078,14 +2092,20 @@ class AppFlowStageController {
         'wheel',
         (e) => {
           e.preventDefault();
+          const action = classifyWheelAction(e, 1.15);
+          if (action.kind === 'pan') {
+            this.panX += action.dx;
+            this.panY += action.dy;
+            this.scheduleViewportFrame(state, callbacks);
+            return;
+          }
           const rect = vp.getBoundingClientRect();
           const mx = e.clientX - rect.left;
           const my = e.clientY - rect.top;
           const prevTier = this.getEffectiveTier(state);
           const prevZoom = this.zoom;
-          const factor = e.deltaY < 0 ? 1.15 : 0.87;
           const minZoom = prevTier === 'canvas' || this.viewPreference === 'canvas' ? 0.015 : 0.18;
-          this.zoom = Math.max(minZoom, Math.min(1.65, +(prevZoom * factor).toFixed(4)));
+          this.zoom = Math.max(minZoom, Math.min(1.65, +(prevZoom * action.factor).toFixed(4)));
           this.panX = mx - ((mx - this.panX) / prevZoom) * this.zoom;
           this.panY = my - ((my - this.panY) / prevZoom) * this.zoom;
 

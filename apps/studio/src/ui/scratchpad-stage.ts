@@ -33,6 +33,7 @@ import type { StudioCallbacks, StudioState } from '../state.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { evaluateModuleSummary, renderLiveModuleUi } from './module-live-renderer.js';
 import { saveSolutionToBrowser } from './solution-store.js';
+import { attachUniversalPanGestures, classifyWheelAction, isGlobalSpacePanHeld } from './canvas-pan-zoom.js';
 
 interface ScratchpadDragWire {
   fromKind: 'data' | 'preview';
@@ -1472,9 +1473,22 @@ class ScratchpadStageController {
       this.applyWorldTransform();
     });
 
-    // Viewport pan & zoom
+    // Viewport pan & zoom (Universal Middle/Right/Space/Alt-Drag + Trackpad 2D Pan + Shift/Alt+Wheel)
     if (vp) {
+      isGlobalSpacePanHeld();
+      attachUniversalPanGestures(vp, {
+        isSpaceHeld: isGlobalSpacePanHeld,
+        ignoreSelector:
+          'input, textarea, select, option, [contenteditable="true"], .af-hud-bottom, .sp-hud, .context-menu',
+        onPanBy: (dx, dy) => {
+          this.panX += dx;
+          this.panY += dy;
+          this.applyWorldTransform();
+        }
+      });
+
       vp.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
         if ((e.target as HTMLElement).closest('.sp-card, .sp-data-node, .sp-wire-pill, .af-hud-bottom')) return;
         this.isPanning = true;
         this.panStartX = e.clientX;
@@ -1487,14 +1501,20 @@ class ScratchpadStageController {
       vp.addEventListener(
         'wheel',
         (e) => {
-          if ((e.target as HTMLElement).closest('.sp-card-body')) return;
+          if ((e.target as HTMLElement).closest('.sp-card-body') && !e.ctrlKey && !e.metaKey) return;
           e.preventDefault();
+          const action = classifyWheelAction(e, 1.1);
+          if (action.kind === 'pan') {
+            this.panX += action.dx;
+            this.panY += action.dy;
+            this.applyWorldTransform();
+            return;
+          }
           const rect = vp.getBoundingClientRect();
           const mx = e.clientX - rect.left;
           const my = e.clientY - rect.top;
           const prev = this.zoom;
-          const factor = e.deltaY < 0 ? 1.1 : 0.91;
-          this.zoom = Math.max(0.35, Math.min(1.4, +(prev * factor).toFixed(3)));
+          this.zoom = Math.max(0.35, Math.min(1.4, +(prev * action.factor).toFixed(3)));
           this.panX = mx - ((mx - this.panX) / prev) * this.zoom;
           this.panY = my - ((my - this.panY) / prev) * this.zoom;
           this.applyWorldTransform();

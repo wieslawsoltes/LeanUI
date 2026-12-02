@@ -1,7 +1,12 @@
 import type { AutoSizeDensity, GraphEdge, GraphNode, GroupNode, LayoutMode } from '../types.js';
 import { createGroupForSelection, getNodesInsideGroup } from './operations.js';
 import { CONTAINER_VIEW_KINDS, getNodesByKind, getRootViews, getViewChildren } from './queries.js';
-import { applyAutoSizeToNodes, getEffectiveNodeSize } from './sizing.js';
+import {
+  DEFAULT_NODE_HEIGHT,
+  DEFAULT_NODE_WIDTH,
+  applyAutoSizeToNodes,
+  getEffectiveNodeSize
+} from './sizing.js';
 
 /** Resize every Group frame cleanly to wrap all nodes currently inside it using exact node sizes. */
 export function autoFitGroupFrames(nodes: GraphNode[]): void {
@@ -219,12 +224,12 @@ function layoutLayeredSugiyama(nodes: GraphNode[], edges: GraphEdge[]): void {
   }
 
   // Size-aware column & row placement so resized nodes & large app previews never overlap
-  const colGap = 96;
-  const rowGap = 44;
+  const colGap = 82;
+  const rowGap = 34;
   let cursorX = 40;
   sortedRanks.forEach((r) => {
     const col = layers.get(r)!;
-    let maxColW = 222;
+    let maxColW = DEFAULT_NODE_WIDTH;
     let cursorY = 48;
     col.forEach((n) => {
       const sz = getEffectiveNodeSize(n);
@@ -296,15 +301,15 @@ function layoutHierarchicalSwimlanes(nodes: GraphNode[]): void {
     for (let sc = 0; sc < subColsCount; sc++) {
       const slice = col.slice(sc * perCol, (sc + 1) * perCol);
       let cursorY = 50;
-      let maxW = 222;
+      let maxW = DEFAULT_NODE_WIDTH;
       slice.forEach((n) => {
         const sz = getEffectiveNodeSize(n);
         n.x = Math.round(subCursorX);
         n.y = Math.round(cursorY);
         if (sz.width > maxW) maxW = sz.width;
-        cursorY += sz.height + 42;
+        cursorY += sz.height + 34;
       });
-      subCursorX += maxW + 76;
+      subCursorX += maxW + 66;
     }
     colX = subCursorX + 24;
   });
@@ -322,10 +327,10 @@ function layoutViewTree(nodes: GraphNode[], edges: GraphEdge[]): void {
     placed.add(node.id);
     const sz = getEffectiveNodeSize(node);
     const children = getViewChildren(graph, node.id);
-    node.x = 640 + depth * 300;
+    node.x = 580 + depth * 268;
     if (!children.length) {
       node.y = nextLeafY;
-      nextLeafY += sz.height + 42;
+      nextLeafY += sz.height + 34;
       return node.y;
     }
     const childYs = children.map((ch) => placeSubtree(ch, depth + 1));
@@ -349,21 +354,21 @@ function layoutViewTree(nodes: GraphNode[], edges: GraphEdge[]): void {
   const col1 = leftNodes.filter((n) => !col0Set.has(n.id));
 
   let y0 = 50;
-  let maxW0 = 222;
+  let maxW0 = DEFAULT_NODE_WIDTH;
   col0.forEach((n) => {
     const sz = getEffectiveNodeSize(n);
     n.x = 40;
     n.y = Math.round(y0);
     if (sz.width > maxW0) maxW0 = sz.width;
-    y0 += sz.height + 38;
+    y0 += sz.height + 30;
   });
   let y1 = 50;
-  const col1X = Math.round(40 + maxW0 + 76);
+  const col1X = Math.round(40 + maxW0 + 66);
   col1.forEach((n) => {
     const sz = getEffectiveNodeSize(n);
     n.x = col1X;
     n.y = Math.round(y1);
-    y1 += sz.height + 38;
+    y1 += sz.height + 30;
   });
 }
 
@@ -373,8 +378,8 @@ function layoutCompactGrid(nodes: GraphNode[]): void {
   if (!active.length) return;
   const cols = Math.max(3, Math.ceil(Math.sqrt(active.length * 1.25)));
   const rows = Math.ceil(active.length / cols);
-  const colWidths = Array.from({ length: cols }, () => 222);
-  const rowHeights = Array.from({ length: rows }, () => 112);
+  const colWidths = Array.from({ length: cols }, () => DEFAULT_NODE_WIDTH);
+  const rowHeights = Array.from({ length: rows }, () => DEFAULT_NODE_HEIGHT);
 
   active.forEach((n, idx) => {
     const col = idx % cols;

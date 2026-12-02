@@ -10,8 +10,8 @@ import type {
 } from '../types.js';
 import { getNodePorts } from './ports.js';
 
-export const DEFAULT_NODE_WIDTH = 222;
-export const DEFAULT_NODE_HEIGHT = 112;
+export const DEFAULT_NODE_WIDTH = 196;
+export const DEFAULT_NODE_HEIGHT = 96;
 export const APP_PREVIEW_CHROME_H = 110;
 export const TPL_PREVIEW_CHROME_H = 136;
 
@@ -124,9 +124,9 @@ export function getNodeSizeConstraints(node: GraphNode): NodeSizeConstraints {
   } else {
     const ports = getNodePorts(node);
     const maxPorts = Math.max(ports.inputs.length, ports.outputs.length, 1);
-    const portMinH = Math.max(88, 68 + maxPorts * 21);
+    const portMinH = Math.max(76, 56 + maxPorts * 18);
     base = {
-      minWidth: 172,
+      minWidth: 156,
       maxWidth: 920,
       minHeight: portMinH,
       maxHeight: 680,
@@ -403,15 +403,15 @@ export function computeIntrinsicAutoSize(
   const ports = getNodePorts(node);
   const maxInLbl = ports.inputs.reduce((m, p) => Math.max(m, p.label.length), 0);
   const maxOutLbl = ports.outputs.reduce((m, p) => Math.max(m, p.label.length), 0);
-  const portRowW = (maxInLbl + maxOutLbl) * 6.8 + 72;
-  const headerW = (node.kind.length + node.name.length) * 7.2 + 96;
+  const portRowW = (maxInLbl + maxOutLbl) * 6.2 + 64;
+  const headerW = (node.kind.length + node.name.length) * 6.6 + 82;
   const summary = measureNodeTextSummary(node);
-  const codeW = Math.min(480, summary.primaryLen * 6.4 + 34);
+  const codeW = Math.min(440, summary.primaryLen * 6.0 + 28);
   const rawW = Math.max(c.minWidth, portRowW, headerW, codeW) * padScale;
 
   const maxPorts = Math.max(ports.inputs.length, ports.outputs.length, 1);
   const rawH =
-    (74 + maxPorts * 21 + (density === 'expanded' ? summary.extraLines * 18 + 14 : density === 'comfortable' ? summary.extraLines * 10 : 0)) *
+    (62 + maxPorts * 18 + (density === 'expanded' ? summary.extraLines * 16 + 12 : density === 'comfortable' ? summary.extraLines * 9 : 0)) *
     (density === 'compact' ? 0.94 : density === 'expanded' ? 1.08 : 1.0);
 
   return {

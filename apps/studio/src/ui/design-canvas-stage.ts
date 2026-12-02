@@ -37,6 +37,7 @@ import { buildZipArchive } from '@leanui/codegen-common';
 import type { StudioState } from '../state.js';
 import { pushHistory } from '../state.js';
 import { showStudioContextMenu, isStudioContextMenuOpen, type StudioContextMenuEntry } from './context-menu.js';
+import { attachUniversalPanGestures, classifyWheelAction } from './canvas-pan-zoom.js';
 import { openKeyboardShortcutsModal } from './keybindings.js';
 import { renderCommandBarHtml, wireCommandBar, type CommandBarSpec } from './studio-toolbar.js';
 
@@ -2292,31 +2293,32 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   host.querySelector('#vdHudFitBtn')?.addEventListener('click', () => fitDesignCanvasToContent(viewportEl, scene.rootLayers));
 
   if (viewportEl) {
-    // 1. Wheel Zoom (Cursor-Anchored) + Two-Finger Trackpad Free Pan
+    // 1. Smart Wheel Zoom (Cursor-Anchored) + Trackpad 2D Pan + Shift/Alt+Wheel Pan
     viewportEl.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        const isPinchOrModZoom = e.ctrlKey || e.metaKey || e.altKey;
-        const isDiscreteMouseWheel = !e.shiftKey && Math.abs(e.deltaX) === 0 && (e.deltaMode !== 0 || Math.abs(e.deltaY) >= 40);
-        if (isPinchOrModZoom || isDiscreteMouseWheel) {
-          const factor = isPinchOrModZoom
-            ? Math.exp(-e.deltaY * 0.0085)
-            : e.deltaY < 0
-              ? 1.12
-              : 1 / 1.12;
-          zoomDesignAtPoint(viewportEl, vpState.zoom * factor, e.clientX, e.clientY);
+        const action = classifyWheelAction(e, 1.12);
+        if (action.kind === 'zoom') {
+          zoomDesignAtPoint(viewportEl, vpState.zoom * action.factor, e.clientX, e.clientY);
         } else {
-          // Smooth 2D trackpad pan or Shift+Wheel horizontal/vertical pan
-          const dx = e.shiftKey && Math.abs(e.deltaX) === 0 ? e.deltaY : e.deltaX;
-          const dy = e.shiftKey && Math.abs(e.deltaX) === 0 ? 0 : e.deltaY;
-          vpState.panX -= dx;
-          vpState.panY -= dy;
+          vpState.panX += action.dx;
+          vpState.panY += action.dy;
           applyDesignCameraDom(host);
         }
       },
       { passive: false }
     );
+
+    // 1b. Universal Capture-Phase Pan (Middle-Mouse Anywhere, Space+Drag, Alt+Drag, Right-Drag >= 5px)
+    attachUniversalPanGestures(viewportEl, {
+      isSpaceHeld: () => vpState.spaceHeld,
+      onPanBy: (dx, dy) => {
+        vpState.panX += dx;
+        vpState.panY += dy;
+        applyDesignCameraDom(host);
+      }
+    });
 
     // 2. Pointer Free Pan (Empty Canvas Drag, Middle-Mouse Anywhere, Hand Tool, Space+Drag) + Two-Finger Touch Pinch-Zoom
     const activeTouchPts = new Map<number, { x: number; y: number }>();
@@ -2401,11 +2403,6 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
-    });
-
-    // Prevent browser auto-scroll icon on middle-click inside viewport
-    viewportEl.addEventListener('auxclick', (e) => {
-      if (e.button === 1) e.preventDefault();
     });
 
     // Empty Canvas Right-Click Context Menu

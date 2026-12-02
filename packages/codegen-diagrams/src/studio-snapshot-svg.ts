@@ -417,7 +417,7 @@ function renderPanelInnerSvg(
     case 'inspector': {
       const node = selNode;
       const accent = node ? getNodeAccent(node) : '#3b82f6';
-      const sz = node ? getEffectiveNodeSize(node) : { width: 222, height: 112 };
+      const sz = node ? getEffectiveNodeSize(node) : { width: 196, height: 96 };
       const connected = node
         ? graph.edges.filter((e) => e.fromNode === node.id || e.toNode === node.id).slice(0, 4)
         : [];

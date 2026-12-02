@@ -229,8 +229,27 @@
 .node-header-right {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   flex-shrink: 0;
+}
+
+/* Keep node headers uncluttered at rest; swap type pill -> quick actions smoothly on hover/select */
+.node-header-actions {
+  display: none;
+  align-items: center;
+  gap: 3px;
+}
+
+.graph-node:hover .node-header-right.has-actions .node-header-actions,
+.graph-node.selected .node-header-right.has-actions .node-header-actions,
+.graph-node:focus-within .node-header-right.has-actions .node-header-actions {
+  display: inline-flex;
+}
+
+.graph-node:hover .node-header-right.has-actions .node-type-pill,
+.graph-node.selected .node-header-right.has-actions .node-type-pill,
+.graph-node:focus-within .node-header-right.has-actions .node-type-pill {
+  display: none;
 }
 
 .node-action-chip {
@@ -238,10 +257,10 @@
   background: var(--bg-850);
   color: var(--text-secondary);
   border-radius: var(--radius-xs);
-  width: 19px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
@@ -330,19 +349,19 @@
   pointer-events: none;
 }
 
-/* Industrial Matte Graph Node Card (Left 3px Category Bar, Clean Content Hierarchy) */
+/* Industrial Matte Graph Node Card (Compact 196px Ergonomics · Left 3px Category Bar · Clean Hierarchy) */
 .graph-node {
   --node-accent: #71717a;
   position: absolute;
   z-index: 2;
   isolation: isolate;
-  width: 222px;
+  width: 196px;
   display: flex;
   flex-direction: column;
   background: var(--bg-node);
   border: 1px solid var(--border-strong);
-  border-left: 3.5px solid var(--node-accent);
-  border-radius: var(--radius-md);
+  border-left: 3px solid var(--node-accent);
+  border-radius: 6px;
   box-shadow: var(--shadow-card);
   pointer-events: auto;
   user-select: none;
@@ -387,14 +406,15 @@
 }
 
 .node-header {
-  padding: 6px 9px;
+  padding: 4px 8px;
+  min-height: 26px;
   background: color-mix(in srgb, var(--node-accent) 9%, var(--bg-node));
   border-bottom: 1px solid var(--border);
-  border-radius: 0 6px 0 0;
+  border-radius: 0 5px 0 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
   cursor: grab;
 }
 
@@ -403,17 +423,17 @@
 .node-title-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
 .node-kind-badge {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 1px 5px;
+  letter-spacing: 0.03em;
+  padding: 1px 4px;
   border-radius: 3px;
   background: color-mix(in srgb, var(--node-accent) 14%, transparent);
   color: var(--node-accent);
@@ -422,7 +442,8 @@
 
 .node-name {
   font-weight: 600;
-  font-size: 12px;
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -431,8 +452,13 @@
 
 .node-type-pill {
   font-family: var(--font-mono);
-  font-size: 10px;
-  padding: 1px 5px;
+  font-size: 9.5px;
+  line-height: 1.45;
+  padding: 0 4px;
+  max-width: 56px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border-radius: 3px;
   background: var(--bg-node-code);
   border: 1px solid var(--border);
@@ -441,22 +467,23 @@
 }
 
 .node-body {
-  padding: 6px 9px 7px;
+  padding: 5px 8px 6px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   flex: 1;
   min-height: 0;
 }
 
 .node-code-preview {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
+  line-height: 1.35;
   color: var(--text-code);
   background: var(--bg-node-code);
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
-  padding: 3px 6px;
+  padding: 2px 5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -465,15 +492,15 @@
 .node-ports {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
-  padding-top: 2px;
+  gap: 6px;
+  padding-top: 1px;
   margin-top: auto;
 }
 
 .ports-col {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -485,8 +512,9 @@
 .port-row {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 10.5px;
+  gap: 4px;
+  font-size: 10px;
+  line-height: 1.35;
   font-family: var(--font-mono);
   font-weight: 500;
   color: var(--text-primary);
@@ -494,10 +522,10 @@
 }
 
 .port-dot {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  border: 2px solid var(--bg-node);
+  border: 1.5px solid var(--bg-node);
   background: var(--text-muted);
   cursor: crosshair;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
@@ -505,8 +533,16 @@
   position: relative;
 }
 
-.port-row.in .port-dot { margin-left: -15px; }
-.port-row.out .port-dot { margin-right: -15px; }
+/* Expanded invisible hit target so compact ports stay effortless to wire */
+.port-dot::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+
+.port-row.in .port-dot { margin-left: -13px; }
+.port-row.out .port-dot { margin-right: -13px; }
 
 .port-dot:hover {
   transform: scale(1.3);

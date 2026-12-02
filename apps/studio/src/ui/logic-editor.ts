@@ -23,6 +23,7 @@ import {
 import { toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
 import { verifyWithLeanKernel } from './lean-bridge.js';
+import { attachUniversalPanGestures, isGlobalSpacePanHeld } from './canvas-pan-zoom.js';
 
 type EditableLogicNode = Extract<
   GraphNode,
@@ -307,6 +308,24 @@ export class LogicEditorController {
     });
 
     const stage = getRequiredEl('logicStage');
+    isGlobalSpacePanHeld();
+    attachUniversalPanGestures(stage, {
+      isSpaceHeld: isGlobalSpacePanHeld,
+      onPanBy: (dx, dy) => {
+        stage.scrollLeft -= dx;
+        stage.scrollTop -= dy;
+      }
+    });
+    stage.addEventListener(
+      'wheel',
+      (e) => {
+        if (e.shiftKey && Math.abs(e.deltaX) === 0 && e.deltaY !== 0) {
+          e.preventDefault();
+          stage.scrollLeft += e.deltaY;
+        }
+      },
+      { passive: false }
+    );
     stage.addEventListener('pointerdown', (e) => {
       if (e.target === stage && this.wiring) {
         this.wiring = null;

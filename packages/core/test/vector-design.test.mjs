@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CONTEXTUAL_SUB_PALETTES,
+  DEFAULT_NODE_WIDTH,
   MODULE_TEMPLATES,
   PRESET_LIST,
   PROJECT_TEMPLATES,
@@ -223,7 +224,11 @@ test('Compact Graph Canvas card sizing separates Artboard pixel size from Graph 
     for (const n of g.nodes) {
       if (isDesignArtboardNode(n)) {
         const eff = getEffectiveNodeSize(n);
-        assert.equal(eff.width, 222, `${key}:${n.name} graph card width should stay compact 222px (not artboard width ${n.width})`);
+        assert.equal(
+          eff.width,
+          DEFAULT_NODE_WIDTH,
+          `${key}:${n.name} graph card width should stay compact ${DEFAULT_NODE_WIDTH}px (not artboard width ${n.width})`
+        );
         assert.ok(eff.height <= 220, `${key}:${n.name} graph card height should stay compact (got ${eff.height})`);
       }
     }
@@ -238,7 +243,7 @@ test('Compact Graph Canvas card sizing separates Artboard pixel size from Graph 
     assert.equal(getEffectiveNodeSize(frame).width, 260);
     resetNodeSizes(g.nodes, new Set([frame.id]));
     assert.equal(frame.width, origArtW, 'resetNodeSizes must preserve artboard width');
-    assert.equal(getEffectiveNodeSize(frame).width, 222);
+    assert.equal(getEffectiveNodeSize(frame).width, DEFAULT_NODE_WIDTH);
 
     // Verify both flagship presets score A+ out-of-the-box
     const audit = auditDesignHeuristics(g);

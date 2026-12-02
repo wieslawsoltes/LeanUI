@@ -59,8 +59,9 @@ Active in **🎨 Design** mode and whenever the Designer pane owns focus in **�
 | Shortcut | Action |
 |---|---|
 | `V` / `H` | Switch between **Select Tool (`V`)** and **Hand Pan Tool (`H`)** |
-| `Space + Drag` / `Middle-Drag` | Temporary free pan anywhere on the Design Canvas |
-| `Wheel` / `Pinch` / `+` / `-` | Cursor-anchored zoom (`10%` – `800%`) |
+| `Middle-Drag` / `Right-Drag` / `Space + Drag` / `Alt + Drag` | Universal free pan from anywhere (even over layers or nodes; short Right-Click `< 5px` still opens Context Menu) |
+| `Shift + Wheel` / `Alt + Wheel` / `2-Finger Trackpad` | **Horizontal pan (`Shift+Wheel`)**, **Vertical pan (`Alt+Wheel`)**, or **Smooth 2D trackpad pan** |
+| `Wheel` / `Pinch` / `Ctrl/⌘ + Wheel` / `+` / `-` | Cursor-anchored zoom (`10%` – `800%`) |
 | `0` / `1` | **Fit Artboards to Viewport (`0`)** / **Reset Zoom to 100% (`1`)** |
 | `G` / `Shift + G` | Toggle **8pt Spatial Grid (`G`)** / Toggle **Per-Panel Helper Guides (`Shift+G`)** |
 | `F` · `R` · `O` · `T` | Quick-insert **Auto-Layout Frame (`F`)**, **Rectangle (`R`)**, **Ellipse (`O`)**, or **Text (`T`)** |
@@ -88,7 +89,10 @@ Active in **◆ Graph** mode and when the Graph pane owns focus in **◫ Graph |
 | `F` | Fit entire graph (or current selection) to viewport |
 | `0` | Reset Graph Canvas camera to origin `(0, 0)` at `100%` |
 | `Alt + L` | Run the active Auto-Layout algorithm on the Graph Canvas |
-| `Space + Drag` / `Middle-Drag` | Pan infinite Graph Canvas |
+| `Middle-Drag` / `Right-Drag` / `Space + Drag` / `Alt + Drag` | Universal pan across **Graph, Design, App Flow, Scratchpad, Logic Editor & 3D stages** from anywhere (native middle-click autoscroll suppressed; short Right-Click opens Context Menu) |
+| `Shift + Wheel` / `Alt + Wheel` / `2-Finger Trackpad` | Horizontal pan (`Shift+Wheel`), vertical pan (`Alt+Wheel`), or smooth 2D trackpad pan |
+| `Wheel` / `Pinch` / `Ctrl/⌘ + Wheel` | Cursor-anchored zoom across all infinite canvases |
+| `Alt + Arrow` (or `Arrow` with no selection) | Keyboard pan on the Graph Canvas (`Shift`: fast 140px step) |
 | `Double-Click Wire` | Splice a Reroute waypoint onto the wire |
 | `Escape` | Cancel active wire connection or clear selection |
 

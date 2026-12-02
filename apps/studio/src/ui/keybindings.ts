@@ -42,8 +42,9 @@ export const STUDIO_SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: 'F2', action: 'Rename selected layer or variable' },
       { keys: 'Enter / Shift + Enter', action: 'Select first child / Select parent container' },
       { keys: 'V  /  H', action: 'Switch to Select tool (V) or Hand Pan tool (H)' },
-      { keys: 'Space + Drag / Middle-Drag', action: 'Free pan Design Canvas in any direction' },
-      { keys: 'Wheel / Pinch / + / −', action: 'Cursor-anchored zoom (10%–800%)' },
+      { keys: 'Middle-Drag · Right-Drag · Space/Alt + Drag', action: 'Free pan Design Canvas from anywhere (short Right-Click still opens Context Menu)' },
+      { keys: 'Shift + Wheel  /  Alt + Wheel  /  2-Finger Scroll', action: 'Horizontal pan (Shift+Wheel), vertical pan (Alt+Wheel), or 2D trackpad pan' },
+      { keys: 'Wheel / Pinch / Ctrl+Wheel / + / −', action: 'Cursor-anchored zoom (10%–800%)' },
       { keys: '0  /  1', action: 'Fit Artboards to Viewport (0) / Reset Zoom 100% (1)' },
       { keys: 'G  /  Shift + G', action: 'Toggle 8pt Spatial Grid (G) / Per-Panel Helper Guides (⇧G)' },
       { keys: 'F · R · O · T', action: 'Quick-insert Frame (F), Rectangle (R), Ellipse (O), Text (T)' },
@@ -70,7 +71,10 @@ export const STUDIO_SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: 'F', action: 'Fit entire graph (or current selection) to viewport' },
       { keys: '0', action: 'Reset Graph Canvas camera to (0, 0) at 100%' },
       { keys: 'Alt + L', action: 'Run active Auto-Layout algorithm on graph' },
-      { keys: 'Space + Drag / Middle-Drag', action: 'Pan infinite Graph Canvas' },
+      { keys: 'Middle-Drag · Right-Drag · Space/Alt + Drag', action: 'Pan infinite Graph, Flow, Scratchpad & Logic canvases from anywhere (short Right-Click opens menu)' },
+      { keys: 'Shift + Wheel  /  Alt + Wheel  /  2-Finger Scroll', action: 'Horizontal pan (Shift+Wheel), vertical pan (Alt+Wheel), or 2D trackpad pan' },
+      { keys: 'Wheel / Pinch / Ctrl+Wheel', action: 'Cursor-anchored zoom across Graph, Design, Flow, Scratchpad & 3D stages' },
+      { keys: 'Alt + Arrow (or Arrow with no selection)', action: 'Smooth keyboard pan across Graph Canvas (Shift: fast pan)' },
       { keys: 'Double-click Wire', action: 'Splice a Reroute waypoint onto wire' },
       { keys: 'Escape', action: 'Cancel wire drag or clear selection' }
     ]
