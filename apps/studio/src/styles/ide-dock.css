@@ -1004,12 +1004,11 @@
 
 /* 3-Tier Zoom Level-of-Detail (LOD) + Reroute / Portal / ModuleRef Nodes */
 .graph-node.lod-0 {
-  min-height: 40px;
   box-shadow: none;
 }
 
-.graph-node.lod-1 .node-body {
-  padding: 4px 9px 6px;
+.graph-node.lod-1 .node-code-preview {
+  opacity: 0.45;
 }
 
 .graph-node.node-reroute {

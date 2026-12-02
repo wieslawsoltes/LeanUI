@@ -11,7 +11,7 @@ import type {
 import { getNodePorts } from './ports.js';
 
 export const DEFAULT_NODE_WIDTH = 196;
-export const DEFAULT_NODE_HEIGHT = 96;
+export const DEFAULT_NODE_HEIGHT = 78;
 export const APP_PREVIEW_CHROME_H = 110;
 export const TPL_PREVIEW_CHROME_H = 136;
 
@@ -124,7 +124,7 @@ export function getNodeSizeConstraints(node: GraphNode): NodeSizeConstraints {
   } else {
     const ports = getNodePorts(node);
     const maxPorts = Math.max(ports.inputs.length, ports.outputs.length, 1);
-    const portMinH = Math.max(76, 56 + maxPorts * 18);
+    const portMinH = Math.max(77, 60 + maxPorts * 17);
     base = {
       minWidth: 156,
       maxWidth: 920,

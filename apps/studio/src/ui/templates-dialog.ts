@@ -366,8 +366,8 @@ export function initSearchDialog(
 
   function focusNode(node: GraphNode): void {
     const vp = getRequiredEl('canvasViewport').getBoundingClientRect();
-    state.panX = Math.round(vp.width / 2 - (node.x + 112) * state.zoom);
-    state.panY = Math.round(vp.height / 2 - (node.y + 64) * state.zoom);
+    state.panX = Math.round(vp.width / 2 - (node.x + 98) * state.zoom);
+    state.panY = Math.round(vp.height / 2 - (node.y + 48) * state.zoom);
     applyCanvasTransform(state, callbacks);
     callbacks.selectNode(node.id);
     dialog.close();

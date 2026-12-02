@@ -1455,19 +1455,22 @@ class ScratchpadStageController {
       this.render(state, callbacks);
     });
 
-    // Zoom & Fit HUD
-    host.querySelector('#spZoomOutBtn')?.addEventListener('click', () => {
-      this.zoom = Math.max(0.35, +(this.zoom - 0.12).toFixed(2));
+    // Zoom & Fit HUD (center-anchored so clicking +/-/100% never shifts view off-center)
+    const zoomSpAtCenter = (nextZoomRaw: number) => {
+      const prev = this.zoom;
+      const next = Math.max(0.35, Math.min(1.4, +nextZoomRaw.toFixed(4)));
+      if (vp) {
+        const cx = vp.clientWidth / 2;
+        const cy = vp.clientHeight / 2;
+        this.panX = cx - ((cx - this.panX) / prev) * next;
+        this.panY = cy - ((cy - this.panY) / prev) * next;
+      }
+      this.zoom = next;
       this.applyWorldTransform();
-    });
-    host.querySelector('#spZoomInBtn')?.addEventListener('click', () => {
-      this.zoom = Math.min(1.4, +(this.zoom + 0.12).toFixed(2));
-      this.applyWorldTransform();
-    });
-    host.querySelector('#spZoomResetBtn')?.addEventListener('click', () => {
-      this.zoom = 1;
-      this.applyWorldTransform();
-    });
+    };
+    host.querySelector('#spZoomOutBtn')?.addEventListener('click', () => zoomSpAtCenter(this.zoom / 1.15));
+    host.querySelector('#spZoomInBtn')?.addEventListener('click', () => zoomSpAtCenter(this.zoom * 1.15));
+    host.querySelector('#spZoomResetBtn')?.addEventListener('click', () => zoomSpAtCenter(1));
     host.querySelector('#spFitBtn')?.addEventListener('click', () => {
       this.fitToView(board);
       this.applyWorldTransform();

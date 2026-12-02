@@ -44,12 +44,12 @@ export function isGlobalSpacePanHeld(): boolean {
   return globalSpaceHeld;
 }
 
-export function classifyWheelAction(e: WheelEvent, discreteStep = 1.1): WheelAction {
+export function classifyWheelAction(e: WheelEvent, _discreteStep = 1.1): WheelAction {
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
   const rawX = e.deltaX * unit;
   const rawY = e.deltaY * unit;
 
-  // 1. Pinch-to-zoom (browser synthesizes ctrlKey) or Ctrl/Cmd + Wheel
+  // 1. Pinch-to-zoom (browser synthesizes ctrlKey) or Ctrl/Cmd + Wheel -> fine smooth zoom
   if (e.ctrlKey || e.metaKey) {
     const clamped = Math.max(-180, Math.min(180, rawY));
     return { kind: 'zoom', factor: Math.exp(-clamped * 0.0085) };
@@ -66,18 +66,21 @@ export function classifyWheelAction(e: WheelEvent, discreteStep = 1.1): WheelAct
     return { kind: 'pan', dx: -rawX, dy: -rawY };
   }
 
-  // 4. Smooth 2-finger trackpad scroll (2D deltaX or small non-notched pixel deltaY)
-  const isTrackpadPan =
+  // 4. Genuine horizontal or 2D diagonal trackpad / tilt-wheel swipe (never triggered by vertical mouse wheel where deltaX === 0)
+  const isHorizontalOr2DPan =
     e.deltaMode === 0 &&
-    (Math.abs(e.deltaX) > 0 ||
-      (Math.abs(e.deltaY) > 0 && Math.abs(e.deltaY) < 40 && !Number.isInteger(e.deltaY / 100)));
-  if (isTrackpadPan) {
+    Math.abs(rawX) > 0 &&
+    (Math.abs(rawY) === 0 || Math.abs(rawX) >= Math.abs(rawY) * 0.35);
+  if (isHorizontalOr2DPan) {
     return { kind: 'pan', dx: -rawX, dy: -rawY };
   }
 
-  // 5. Discrete mouse wheel notch -> Cursor-anchored Zoom
+  // 5. Vertical Wheel -> Smooth, proportional, exact-inverse Cursor-Anchored Zoom
+  //    Using Math.exp(-clamped * k) ensures zoom-in(+d) followed by zoom-out(-d) is an exact mathematical inverse
+  //    and works seamlessly for both macOS fine-delta smooth wheels and Windows/Linux discrete notches!
   if (rawY === 0) return { kind: 'pan', dx: -rawX, dy: 0 };
-  return { kind: 'zoom', factor: rawY < 0 ? discreteStep : 1 / discreteStep };
+  const clamped = Math.max(-240, Math.min(240, rawY));
+  return { kind: 'zoom', factor: Math.exp(-clamped * 0.00125) };
 }
 
 /** Suppresses native browser middle-mouse autoscroll circle inside an interactive canvas viewport. */

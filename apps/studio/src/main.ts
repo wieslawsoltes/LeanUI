@@ -356,8 +356,8 @@ function focusNodeEverywhere(
     if (vpEl && !vpEl.hidden) {
       const vp = vpEl.getBoundingClientRect();
       if (vp.width > 0 && vp.height > 0) {
-        state.panX = Math.round(vp.width / 2 - (node.x + 111) * state.zoom);
-        state.panY = Math.round(vp.height / 2 - (node.y + 62) * state.zoom);
+        state.panX = Math.round(vp.width / 2 - (node.x + 98) * state.zoom);
+        state.panY = Math.round(vp.height / 2 - (node.y + 48) * state.zoom);
         applyCanvasTransform(state, callbacks);
       }
     }
@@ -1529,8 +1529,8 @@ function jumpToPortalPeer(nodeId: string): void {
     return;
   }
   const vp = getRequiredEl('canvasViewport').getBoundingClientRect();
-  state.panX = Math.round(vp.width / 2 - (peer.x + 112) * state.zoom);
-  state.panY = Math.round(vp.height / 2 - (peer.y + 64) * state.zoom);
+  state.panX = Math.round(vp.width / 2 - (peer.x + 98) * state.zoom);
+  state.panY = Math.round(vp.height / 2 - (peer.y + 48) * state.zoom);
   applyCanvasTransform(state, callbacks);
   selectNode(peer.id);
   showToast(`Jumped to ${peer.name} (#${node.channel})`);

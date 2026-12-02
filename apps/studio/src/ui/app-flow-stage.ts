@@ -2028,19 +2028,26 @@ class AppFlowStageController {
       this.render(state, callbacks);
     });
 
-    // Zoom & Fit HUD
-    host.querySelector('#afZoomOutBtn')?.addEventListener('click', () => {
-      this.zoom = Math.max(0.015, +(this.zoom * 0.78).toFixed(3));
-      this.render(state, callbacks);
-    });
-    host.querySelector('#afZoomInBtn')?.addEventListener('click', () => {
-      this.zoom = Math.min(1.65, +(this.zoom * 1.28).toFixed(3));
-      this.render(state, callbacks);
-    });
-    host.querySelector('#afZoomResetBtn')?.addEventListener('click', () => {
-      this.zoom = 1;
-      this.render(state, callbacks);
-    });
+    // Zoom & Fit HUD (center-anchored so clicking +/-/100% never shifts view off-center)
+    const zoomFlowAtCenter = (nextZoomRaw: number) => {
+      const prevTier = this.getEffectiveTier(state);
+      const prevZoom = this.zoom;
+      const minZoom = prevTier === 'canvas' || this.viewPreference === 'canvas' ? 0.015 : 0.18;
+      const nextZoom = Math.max(minZoom, Math.min(1.65, +nextZoomRaw.toFixed(4)));
+      if (vp) {
+        const cx = vp.clientWidth / 2;
+        const cy = vp.clientHeight / 2;
+        this.panX = cx - ((cx - this.panX) / prevZoom) * nextZoom;
+        this.panY = cy - ((cy - this.panY) / prevZoom) * nextZoom;
+      }
+      this.zoom = nextZoom;
+      const nextTier = this.getEffectiveTier(state);
+      if (prevTier !== nextTier) this.render(state, callbacks);
+      else this.scheduleViewportFrame(state, callbacks);
+    };
+    host.querySelector('#afZoomOutBtn')?.addEventListener('click', () => zoomFlowAtCenter(this.zoom / 1.2));
+    host.querySelector('#afZoomInBtn')?.addEventListener('click', () => zoomFlowAtCenter(this.zoom * 1.2));
+    host.querySelector('#afZoomResetBtn')?.addEventListener('click', () => zoomFlowAtCenter(1));
     host.querySelector('#afFitBtn')?.addEventListener('click', () => {
       this.fitToView(state);
       this.render(state, callbacks);

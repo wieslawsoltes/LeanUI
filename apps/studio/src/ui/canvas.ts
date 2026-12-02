@@ -1084,8 +1084,8 @@ function isSubProgramDrillable(node: GraphNode): boolean {
 }
 
 export function computeLodLevel(zoom: number): 0 | 1 | 2 {
-  if (zoom < 0.36) return 0;
-  if (zoom < 0.62) return 1;
+  if (zoom < 0.28) return 0;
+  if (zoom < 0.52) return 1;
   return 2;
 }
 
@@ -1107,7 +1107,7 @@ function approxPortWorldCoords(
   node: GraphNode,
   portId: string,
   dir: 'in' | 'out',
-  lod: 0 | 1 | 2 = 2
+  _lod: 0 | 1 | 2 = 2
 ): { x: number; y: number } {
   if (node.kind === 'reroute') {
     return { x: node.x + (dir === 'out' ? 28 : 4), y: node.y + 16 };
@@ -1116,15 +1116,7 @@ function approxPortWorldCoords(
   const ports = getNodePorts(node);
   const list = dir === 'out' ? ports.outputs : ports.inputs;
   const idx = Math.max(0, list.findIndex((p) => p.id === portId));
-  if (lod === 0) {
-    // Macro LOD-0 renders a compact 40px header-only chip — anchor wires right onto its left/right edges
-    const span = Math.max(1, list.length);
-    const frac = (idx + 1) / (span + 1);
-    return {
-      x: node.x + (dir === 'out' ? sz.width : 0),
-      y: node.y + Math.round(10 + frac * 22)
-    };
-  }
+  // Consistent port Y anchor across ALL LOD tiers (since LOD-0 preserves the exact effSize box)
   return {
     x: node.x + (dir === 'out' ? sz.width : 0),
     y: node.y + Math.min(sz.height - 12, 54 + idx * 17)
@@ -1137,22 +1129,32 @@ export function getPortWorldCoords(
   portId: string,
   dir: 'in' | 'out'
 ): { x: number; y: number } | null {
+  const node = getNodeById(state.nodes, nodeId);
+  if (!node) return null;
   if (state.perfStats.lodLevel > 0) {
     const dot = document.querySelector<HTMLElement>(
       `.port-dot[data-port-node="${nodeId}"][data-port-id="${portId}"][data-port-dir="${dir}"]`
     );
-    const vp = document.getElementById('canvasViewport');
-    if (dot && vp) {
-      const dotRect = dot.getBoundingClientRect();
-      const vpRect = vp.getBoundingClientRect();
-      return {
-        x: (dotRect.left + dotRect.width / 2 - vpRect.left - state.panX) / state.zoom,
-        y: (dotRect.top + dotRect.height / 2 - vpRect.top - state.panY) / state.zoom
-      };
+    const card = dot?.closest<HTMLElement>('.graph-node');
+    if (dot && card) {
+      // Compute zoom-invariant local CSS pixel offset inside .graph-node so wires NEVER drift during zoom
+      let ox = 0;
+      let oy = 0;
+      let el: HTMLElement | null = dot;
+      while (el && el !== card) {
+        ox += el.offsetLeft;
+        oy += el.offsetTop;
+        el = el.offsetParent as HTMLElement | null;
+      }
+      if (el === card) {
+        return {
+          x: node.x + ox + dot.offsetWidth / 2,
+          y: node.y + oy + dot.offsetHeight / 2
+        };
+      }
     }
   }
-  const node = getNodeById(state.nodes, nodeId);
-  return node ? approxPortWorldCoords(node, portId, dir, state.perfStats.lodLevel) : null;
+  return approxPortWorldCoords(node, portId, dir, state.perfStats.lodLevel);
 }
 
 export function makeBezierPath(
@@ -1326,7 +1328,7 @@ export function renderMinimap(state: StudioState): void {
 export function applyCanvasTransform(state: StudioState, callbacks?: StudioCallbacks): void {
   const world = getRequiredEl('canvasWorld');
   const viewport = getRequiredEl('canvasViewport');
-  world.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+  world.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.zoom})`;
   getRequiredEl('zoomResetBtn').textContent = `${Math.round(state.zoom * 100)}%`;
 
   // Infinite synchronized dot grid that pans & scales seamlessly in all four quadrants
@@ -2200,10 +2202,9 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
         <span class="port-dot reroute-out" data-port-node="${node.id}" data-port-id="out" data-port-dir="out" title="Reroute output"></span>
       `;
     } else if (lod === 0) {
-      // Macro LOD 0: ultra-lightweight block for 60 FPS overview across hundreds of nodes
-      if (isCustomSized || node.kind === 'app_preview' || node.kind === 'template_preview') {
-        card.style.width = `${effSize.width}px`;
-      }
+      // Macro LOD 0: ultra-lightweight block for 60 FPS overview preserving exact effSize box (zero jump across zoom thresholds!)
+      card.style.width = `${effSize.width}px`;
+      card.style.minHeight = `${effSize.height}px`;
       card.innerHTML = `
         ${execBadge}
         <div class="node-header">
@@ -2332,7 +2333,7 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
           </div>
         </div>
         <div class="node-body">
-          ${lod === 2 && !isLivePreviewCard ? `<div class="node-code-preview" title="${escapeHtml(previewText)}">${escapeHtml(previewText)}</div>` : ''}
+          ${!isLivePreviewCard ? `<div class="node-code-preview" title="${escapeHtml(previewText)}">${escapeHtml(previewText)}</div>` : ''}
           ${lod >= 1 && isLivePreviewCard ? `<div class="node-live-preview-host" data-live-preview-node="${node.id}"></div>` : ''}
           <div class="node-ports">
             <div class="ports-col inputs">${inputsHtml}</div>
@@ -2772,6 +2773,23 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
     callbacks.openContextMenu(e.clientX, e.clientY, null);
   });
 
+  const zoomAtViewportPoint = (nextZoomRaw: number, cx: number, cy: number) => {
+    const oldZoom = state.zoom;
+    const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoomRaw));
+    if (Math.abs(newZoom - oldZoom) < 1e-6) return;
+    const worldX = (cx - state.panX) / oldZoom;
+    const worldY = (cy - state.panY) / oldZoom;
+    state.zoom = newZoom;
+    state.panX = cx - worldX * newZoom;
+    state.panY = cy - worldY * newZoom;
+    applyCanvasTransform(state, callbacks);
+  };
+
+  const zoomAtViewportCenter = (nextZoomRaw: number) => {
+    const rect = viewport.getBoundingClientRect();
+    zoomAtViewportPoint(nextZoomRaw, rect.width / 2, rect.height / 2);
+  };
+
   viewport.addEventListener(
     'wheel',
     (e) => {
@@ -2783,29 +2801,20 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
         applyCanvasTransform(state, callbacks);
         return;
       }
-      const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, state.zoom * action.factor));
       const rect = viewport.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-      state.panX = cx - (cx - state.panX) * (newZoom / state.zoom);
-      state.panY = cy - (cy - state.panY) * (newZoom / state.zoom);
-      state.zoom = newZoom;
-      applyCanvasTransform(state, callbacks);
+      zoomAtViewportPoint(state.zoom * action.factor, e.clientX - rect.left, e.clientY - rect.top);
     },
     { passive: false }
   );
 
   getRequiredEl('zoomInBtn').addEventListener('click', () => {
-    state.zoom = Math.min(MAX_ZOOM, +(state.zoom + 0.12).toFixed(2));
-    applyCanvasTransform(state, callbacks);
+    zoomAtViewportCenter(state.zoom * 1.15);
   });
   getRequiredEl('zoomOutBtn').addEventListener('click', () => {
-    state.zoom = Math.max(MIN_ZOOM, +(state.zoom - 0.12).toFixed(2));
-    applyCanvasTransform(state, callbacks);
+    zoomAtViewportCenter(state.zoom / 1.15);
   });
   getRequiredEl('zoomResetBtn').addEventListener('click', () => {
-    state.zoom = 1;
-    applyCanvasTransform(state, callbacks);
+    zoomAtViewportCenter(1);
   });
   getRequiredEl('fitViewBtn').addEventListener('click', () => fitGraphToView(state, callbacks.renderEdges, callbacks));
 

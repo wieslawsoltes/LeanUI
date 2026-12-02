@@ -333,11 +333,11 @@ function applyDesignCameraDom(host?: HTMLElement | null): void {
   const world = root.querySelector<HTMLElement>('#vdStageWorld');
   const viewport = root.querySelector<HTMLElement>('#vdViewport');
   if (world) {
-    world.style.transform = `translate3d(${Math.round(vpState.panX)}px, ${Math.round(vpState.panY)}px, 0) scale(${vpState.zoom})`;
+    world.style.transform = `translate3d(${vpState.panX}px, ${vpState.panY}px, 0) scale(${vpState.zoom})`;
   }
   if (viewport) {
-    const gridStep = Math.max(8, Math.round(16 * vpState.zoom));
-    viewport.style.backgroundPosition = `${Math.round(vpState.panX)}px ${Math.round(vpState.panY)}px`;
+    const gridStep = Math.max(8, 16 * vpState.zoom);
+    viewport.style.backgroundPosition = `${vpState.panX}px ${vpState.panY}px`;
     viewport.style.backgroundSize = `${gridStep}px ${gridStep}px`;
     viewport.classList.toggle('pan-tool', vpState.tool === 'pan' || vpState.spaceHeld);
   }
