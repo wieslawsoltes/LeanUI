@@ -287,7 +287,22 @@ export interface StudioState {
   navStack: SubProgramNavFrame[];
   editingTemplate: TemplateEditSession | null;
   controlTemplatePreview: ControlTemplatePreviewSimState;
-  mobileTab: 'explorer' | 'palette' | 'inspector' | 'canvas' | 'preview' | 'proofs';
+  mobileTab:
+    | 'explorer'
+    | 'palette'
+    | 'inspector'
+    | 'canvas'
+    | 'preview'
+    | 'proofs'
+    | 'mcp'
+    | 'monitor'
+    | 'console'
+    | 'debug'
+    | 'lean'
+    | 'html'
+    | 'tsx'
+    | 'uno'
+    | 'ferro';
   panX: number;
   panY: number;
   zoom: number;

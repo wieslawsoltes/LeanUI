@@ -218,17 +218,27 @@ export function wireCommandBar(container: HTMLElement, spec: CommandBarSpec): vo
     // Reset all collapsible items to visible before measuring
     hiddenIds.clear();
     const collapsible = Array.from(bar.querySelectorAll<HTMLElement>('[data-cmd-prio]')).filter(
-      (el) => !el.classList.contains('studio-cmd-overflow-btn') && Number(el.dataset.cmdPrio || '2') >= 2
+      (el) => !el.classList.contains('studio-cmd-overflow-btn')
     );
     for (const el of collapsible) el.hidden = false;
     overflowBtn.hidden = true;
 
-    const isOverflowing = () => bar.scrollWidth > bar.clientWidth + 2;
+    const isOverflowing = () => bar.scrollWidth > bar.clientWidth + 1;
     if (!isOverflowing()) return;
 
-    // Collapse priority 3 first, then priority 2, from right-to-left within each tier
-    for (const tier of [3, 2]) {
-      const tierEls = collapsible.filter((el) => Number(el.dataset.cmdPrio) === tier).reverse();
+    // Collapse priority 3 first, then priority 2, and finally priority 1 right/center items on ultra-narrow screens
+    for (const tier of [3, 2, 1]) {
+      const tierEls = collapsible
+        .filter((el) => {
+          const p = Number(el.dataset.cmdPrio || '2');
+          if (p !== tier) return false;
+          if (tier === 1) {
+            // Keep left-slot primary tools visible; allow center/right priority-1 items to overflow cleanly on <400px phones
+            return Boolean(el.closest('.studio-cmd-center, .studio-cmd-right'));
+          }
+          return true;
+        })
+        .reverse();
       for (const el of tierEls) {
         if (!isOverflowing()) break;
         el.hidden = true;
@@ -276,7 +286,14 @@ export function wireCommandBar(container: HTMLElement, spec: CommandBarSpec): vo
 
   activeObservers.get(bar)?.disconnect();
   if (typeof ResizeObserver !== 'undefined') {
-    const ro = new ResizeObserver(() => recomputeOverflow());
+    let rafId = 0;
+    const ro = new ResizeObserver(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        recomputeOverflow();
+      });
+    });
     ro.observe(bar);
     activeObservers.set(bar, ro);
   }

@@ -702,6 +702,22 @@ function renderDocumentTabs(): void {
     moreBtn.textContent = lbl || 'Views ▾';
     moreBtn.classList.toggle('active', Boolean(lbl));
   }
+  const mobStageLbl = document.getElementById('mobileStageTabLbl');
+  if (mobStageLbl) {
+    const mobileStageNames: Record<string, string> = {
+      graph: 'Graph',
+      design: 'Design',
+      design_split: 'Split',
+      appflow: 'Flow',
+      explode: 'Explode',
+      orbit3d: '3D',
+      multi: 'Multi',
+      scratchpad: 'Scratch',
+      prototype: 'Proto',
+      stages: 'Stages'
+    };
+    mobStageLbl.textContent = mobileStageNames[mode] || 'Stage';
+  }
 
   if (showEmptyStage) {
     renderWorkspaceEmptyStage();
@@ -3230,7 +3246,7 @@ function bootstrap(): void {
   document.getElementById('stageDesignSplitBtn')?.addEventListener('click', () => setCenterStageMode('design_split'));
   document.getElementById('stageDesignBtn')?.addEventListener('click', () => setCenterStageMode('design'));
 
-  // Draggable Splitter for Live Side-by-Side Graph | Design Split Mode
+  // Draggable Splitter for Live Graph | Design Split Mode (Horizontal on desktop, Vertical on mobile <= 760px)
   const designSplitResizer = document.getElementById('designSplitResizer');
   const stageHostForSplit = document.querySelector<HTMLElement>('.center-stage-host');
   if (designSplitResizer && stageHostForSplit) {
@@ -3238,10 +3254,17 @@ function bootstrap(): void {
       e.preventDefault();
       designSplitResizer.classList.add('dragging');
       const rect = stageHostForSplit.getBoundingClientRect();
+      const isVertical = window.innerWidth <= 760;
       const onMove = (me: PointerEvent) => {
-        if (rect.width <= 0) return;
-        const pct = Math.max(22, Math.min(78, ((me.clientX - rect.left) / rect.width) * 100));
-        stageHostForSplit.style.setProperty('--vd-split-left', `${pct.toFixed(1)}%`);
+        if (isVertical) {
+          if (rect.height <= 0) return;
+          const pct = Math.max(24, Math.min(76, ((me.clientY - rect.top) / rect.height) * 100));
+          stageHostForSplit.style.setProperty('--vd-split-top', `${pct.toFixed(1)}%`);
+        } else {
+          if (rect.width <= 0) return;
+          const pct = Math.max(22, Math.min(78, ((me.clientX - rect.left) / rect.width) * 100));
+          stageHostForSplit.style.setProperty('--vd-split-left', `${pct.toFixed(1)}%`);
+        }
         callbacks.renderEdges();
       };
       const onUp = () => {
@@ -3255,6 +3278,7 @@ function bootstrap(): void {
     });
     designSplitResizer.addEventListener('dblclick', () => {
       stageHostForSplit.style.setProperty('--vd-split-left', '50%');
+      stageHostForSplit.style.setProperty('--vd-split-top', '50%');
       callbacks.renderEdges();
     });
   }
@@ -3398,28 +3422,74 @@ function bootstrap(): void {
     b.addEventListener('click', () => distributeSelection(b.dataset.barDist as 'horizontal' | 'vertical'));
   });
 
-  // Mobile Bottom Navigation Bar (6 touch-friendly panels)
+  // Mobile Bottom Navigation Bar (Full access to Canvas + Core Panels + All 14 Studio Panels via More sheet)
   const appShell = document.querySelector<HTMLElement>('.app-shell')!;
+  const MOBILE_PRIMARY_TABS = new Set(['canvas', 'palette', 'inspector', 'preview', 'explorer']);
   const setMobileTab = (tab: StudioState['mobileTab']) => {
     state.mobileTab = tab;
     appShell.dataset.mobileTab = tab;
+    const isSecondary = !MOBILE_PRIMARY_TABS.has(tab);
     document.querySelectorAll<HTMLButtonElement>('[data-mobile-panel]').forEach((b) => {
-      const isAct = b.dataset.mobilePanel === tab;
+      const key = b.dataset.mobilePanel || '';
+      const isAct = key === tab || (key === 'more' && isSecondary);
       b.classList.toggle('active', isAct);
       if (isAct) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
-    if (tab === 'explorer') dockManager.focusPanel('explorer', { promoteFromSplit: true });
-    else if (tab === 'palette') dockManager.focusPanel('palette', { promoteFromSplit: true });
-    else if (tab === 'inspector') dockManager.focusPanel('inspector', { promoteFromSplit: true });
-    else if (tab === 'preview') dockManager.focusPanel('preview', { promoteFromSplit: true });
-    else if (tab === 'proofs') dockManager.focusPanel('proofs', { promoteFromSplit: true });
-    else if (tab === 'canvas') requestAnimationFrame(() => callbacks.renderEdges());
+    if (tab === 'canvas') {
+      requestAnimationFrame(() => {
+        callbacks.renderEdges();
+        if (state.centerStageMode === 'design' || state.centerStageMode === 'design_split') {
+          renderDesignCanvasStage(state, getDesignStageCallbacks());
+        }
+      });
+    } else {
+      if ((tab === 'console' || tab === 'debug') && dockManager.layout.zones.bottom.collapsed) {
+        dockManager.toggleZoneCollapse('bottom');
+      }
+      dockManager.focusPanel(tab as DockPanelId, { promoteFromSplit: true });
+    }
   };
 
   document.querySelectorAll<HTMLButtonElement>('[data-mobile-panel]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      setMobileTab(btn.dataset.mobilePanel as StudioState['mobileTab']);
+      const target = btn.dataset.mobilePanel;
+      if (target === 'more') {
+        openAnchoredToolbarMenu(
+          btn,
+          [
+            { kind: 'heading', label: 'Verification & Debugging' },
+            { id: 'mob_console', icon: '▤', label: 'Verification Console', checked: state.mobileTab === 'console', onSelect: () => setMobileTab('console') },
+            { id: 'mob_debug', icon: '⌖', label: 'Omnidirectional Debugger', checked: state.mobileTab === 'debug', onSelect: () => setMobileTab('debug') },
+            { id: 'mob_proofs', icon: '✓', label: 'Formal Proofs & Visualizer', checked: state.mobileTab === 'proofs', onSelect: () => setMobileTab('proofs') },
+            { id: 'mob_monitor', icon: '⏱', label: 'State & Invariant Timeline', checked: state.mobileTab === 'monitor', onSelect: () => setMobileTab('monitor') },
+            { kind: 'separator' },
+            { kind: 'heading', label: 'AI & Generated Code' },
+            { id: 'mob_mcp', icon: '🤖', label: 'AI Agent & MCP', checked: state.mobileTab === 'mcp', onSelect: () => setMobileTab('mcp') },
+            { id: 'mob_lean', icon: 'λ', label: 'Lean 4 Specification', checked: state.mobileTab === 'lean', onSelect: () => setMobileTab('lean') },
+            { id: 'mob_html', icon: '◇', label: 'Standalone HTML', checked: state.mobileTab === 'html', onSelect: () => setMobileTab('html') },
+            { id: 'mob_tsx', icon: '⚛', label: 'React TSX', checked: state.mobileTab === 'tsx', onSelect: () => setMobileTab('tsx') },
+            { id: 'mob_uno', icon: '⚡', label: 'Uno Platform 7 (C#)', checked: state.mobileTab === 'uno', onSelect: () => setMobileTab('uno') },
+            { id: 'mob_ferro', icon: '🦀', label: 'FerroUI (Rust)', checked: state.mobileTab === 'ferro', onSelect: () => setMobileTab('ferro') }
+          ],
+          'Studio Panels'
+        );
+        return;
+      }
+      setMobileTab(target as StudioState['mobileTab']);
+    });
+  });
+
+  // Keep mobile Stage label synced & re-adapt Design rails on orientation/viewport resize
+  let mobileResizeRaf = 0;
+  window.addEventListener('resize', () => {
+    if (mobileResizeRaf) cancelAnimationFrame(mobileResizeRaf);
+    mobileResizeRaf = requestAnimationFrame(() => {
+      mobileResizeRaf = 0;
+      if (state.centerStageMode === 'design' || state.centerStageMode === 'design_split') {
+        renderDesignCanvasStage(state, getDesignStageCallbacks());
+      }
+      callbacks.renderEdges();
     });
   });
 
@@ -3639,6 +3709,10 @@ function bootstrap(): void {
         dropNodeFromPalette(kind, { x: wx, y: wy }, { extraProps });
       } else {
         addNodeAt(kind);
+      }
+      // On mobile/narrow viewports, return cleanly to the Canvas stage after tap-to-add
+      if (window.innerWidth <= 900 && state.mobileTab === 'palette') {
+        setMobileTab('canvas');
       }
     });
   });

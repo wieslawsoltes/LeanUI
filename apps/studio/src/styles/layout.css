@@ -554,22 +554,47 @@
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
   #verifyPillText {
     display: none;
   }
   .verify-pill {
-    padding: 0 8px;
+    padding: 0 7px;
     min-inline-size: 28px;
     justify-content: center;
   }
-  #searchNodesBtn {
+  #searchNodesBtn,
+  #quickAddBtn {
+    display: none !important;
+  }
+  .toolbar-left {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .toolbar-controls {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .toolbar-select,
+  .sample-picker-btn {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: min(172px, 44vw);
+    padding: 0 7px;
+  }
+  .topbar .btn-hero {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 440px) {
+  .sample-picker-count {
     display: none;
   }
-  .toolbar-select {
-    max-width: min(126px, 36vw);
-  }
-  .topbar #quickAddBtn {
-    padding: 0 7px;
+  .sample-picker-btn {
+    max-width: min(150px, 40vw);
   }
 }

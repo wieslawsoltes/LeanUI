@@ -1034,14 +1034,22 @@ body:not(.scrolled) .back-to-top { visibility: hidden; opacity: 0; translate: 0 
 }
 @media (max-width: 860px) {
   .menu-btn { display: inline-flex; }
-  .layout { grid-template-columns: 1fr; }
-  .sidebar { display: none; position: fixed; left: 0; top: var(--topbar-h); bottom: 0; width: 300px; z-index: 50; box-shadow: 0 12px 32px rgba(0,0,0,0.34); }
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { display: none; position: fixed; left: 0; top: var(--topbar-h); bottom: 0; width: min(300px, 86dvw); z-index: 50; box-shadow: 0 12px 32px rgba(0,0,0,0.34); }
   .sidebar.open { display: block; }
-  .content { padding: 20px 18px 96px; }
+  .content { padding: 18px 14px 96px; min-width: 0; }
+  .content table { display: block; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
   .hero-cards, .hub-grid, .related-grid { grid-template-columns: 1fr; }
   .pager { grid-template-columns: 1fr; }
-  .search-trigger { min-width: 40px; }
+  .search-trigger { min-width: 40px; padding: 6px 8px; }
   .search-trigger-lbl { display: none; }
+}
+@media (max-width: 520px) {
+  .topbar { padding: 0 10px; gap: 6px; }
+  .topbar-right { gap: 5px; }
+  .brand-badge { display: none; }
+  .topbar-right a[href*="github.com"] { display: none; }
+  .btn { padding: 5px 8px; font-size: 12px; }
 }
 `;
 

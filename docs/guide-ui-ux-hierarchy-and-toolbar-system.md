@@ -81,7 +81,24 @@ wireCommandBar(host, spec);
 
 ---
 
-## 3. Pre-Merge UI/UX Checklist (Mandatory for Humans & AI Agents)
+## 3. Mobile & Small-Screen Ergonomics (`320px–900px`)
+
+Every Studio feature, stage mode, and panel MUST remain 100% usable on phones and compact tablets without clipped fields or squished canvases:
+
+1. **Overlay Slide-Over Drawers for Side Rails (`<= 780px` container / `<= 900px` viewport)**:
+   - In **Vector Design Mode**, **Layers (`◧`)** and **Design Inspector (`◨`)** auto-collapse by default on narrow screens so the Artboard gets 100% width.
+   - Toggling either rail opens a mutually exclusive slide-over drawer (`width: min(312px, 88%)`) with a tap-to-dismiss backdrop and `✕` close button; all 2-column property grids use `minmax(0, 1fr)` so inputs and `<select>` controls never clip.
+2. **Vertical Stacked Split Mode (`<= 760px`)**:
+   - **Graph | Design Split Mode** automatically transitions from side-by-side columns to a vertical top/bottom stack with a full-width horizontal drag splitter (`row-resize`).
+3. **Full 14-Panel Mobile Access & Minimal Chrome Budget**:
+   - The touch-friendly bottom navigation bar (`min-block-size: 44px`, safe-area aware) exposes **Stage** (synced to `Graph`/`Split`/`Design`/etc.), **Add** (tap-to-add returns directly to canvas), **Edit**, **Live**, **Sln**, and **Panels (`⋯`)** — giving 1-tap full-screen access to Console, Debugger, Proofs, Timeline, AI Agent, Lean 4, HTML, React, Uno 7, and FerroUI.
+   - Collapsed desktop bottom-dock strips and redundant single-tab doc strips auto-hide on phones to maximize vertical work-area height.
+4. **Full-Bleed Dialog Sheets & Touch Gestures**:
+   - All `<dialog>` modals switch to single-column full-viewport sheets (`100dvw × 100dvh`) on `<= 680px`; both Graph Canvas and Vector Design Canvas support 2-finger pinch-zoom & pan, and coarse-pointer resize handles expand hit targets via `::after { inset: -14px; }`.
+
+---
+
+## 4. Pre-Merge UI/UX Checklist (Mandatory for Humans & AI Agents)
 
 Before merging any change that touches Studio UI:
 

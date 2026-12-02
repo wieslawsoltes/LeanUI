@@ -1341,14 +1341,14 @@
     <!-- DETACHABLE FLOATING DOCK WINDOWS HOST -->
     <div id="floatingDockHost" class="floating-dock-host"></div>
 
-    <!-- MOBILE BOTTOM NAVIGATION BAR (visible <= 900px) -->
+    <!-- MOBILE BOTTOM NAVIGATION BAR (visible <= 900px; exposes Canvas + Core Panels + All-Panels More Menu) -->
     <nav class="mobile-bottom-nav" aria-label="Workspace panels">
-      <button type="button" class="mobile-nav-btn" data-mobile-panel="explorer"><span class="mnav-ico" aria-hidden="true">⊞</span><span class="mnav-lbl">Sln</span></button>
+      <button type="button" class="mobile-nav-btn active" data-mobile-panel="canvas" aria-current="page"><span class="mnav-ico" aria-hidden="true">❖</span><span class="mnav-lbl" id="mobileStageTabLbl">Graph</span></button>
       <button type="button" class="mobile-nav-btn" data-mobile-panel="palette"><span class="mnav-ico" aria-hidden="true">◈</span><span class="mnav-lbl">Add</span></button>
-      <button type="button" class="mobile-nav-btn active" data-mobile-panel="canvas" aria-current="page"><span class="mnav-ico" aria-hidden="true">❖</span><span class="mnav-lbl">Graph</span></button>
       <button type="button" class="mobile-nav-btn" data-mobile-panel="inspector"><span class="mnav-ico" aria-hidden="true">⚙</span><span class="mnav-lbl">Edit</span></button>
       <button type="button" class="mobile-nav-btn" data-mobile-panel="preview"><span class="mnav-ico" aria-hidden="true">▶</span><span class="mnav-lbl">Live</span></button>
-      <button type="button" class="mobile-nav-btn" data-mobile-panel="proofs"><span class="mnav-ico" aria-hidden="true">✓</span><span class="mnav-lbl">Proofs</span></button>
+      <button type="button" class="mobile-nav-btn" data-mobile-panel="explorer"><span class="mnav-ico" aria-hidden="true">⊞</span><span class="mnav-lbl">Sln</span></button>
+      <button type="button" class="mobile-nav-btn" data-mobile-panel="more" id="mobileMorePanelsBtn" aria-haspopup="menu" aria-label="More Studio Panels"><span class="mnav-ico" aria-hidden="true">⋯</span><span class="mnav-lbl">Panels</span></button>
     </nav>
   </div>
 

@@ -67,6 +67,7 @@ interface DesignViewportState {
   showLayersRail: boolean;
   showPropsRail: boolean;
   lastSplitMode: boolean;
+  lastNarrowMode: boolean | null;
   splitSwapped: boolean;
   activeMode: 'Light' | 'Dark' | 'Compact';
   lastGraphKey: string;
@@ -87,6 +88,7 @@ const vpState: DesignViewportState = {
   showLayersRail: true,
   showPropsRail: true,
   lastSplitMode: false,
+  lastNarrowMode: null,
   splitSwapped: false,
   activeMode: 'Light',
   lastGraphKey: '',
@@ -1678,12 +1680,21 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   activeDesignCallbacks = callbacks;
   ensureGlobalDesignKeybindings();
   const isSplitMode = state.centerStageMode === 'design_split';
-  if (isSplitMode !== vpState.lastSplitMode) {
+  const stageWidth = host.clientWidth || window.innerWidth;
+  const isNarrowStage = window.innerWidth <= 900 || stageWidth < 780;
+
+  if (isSplitMode !== vpState.lastSplitMode || vpState.lastNarrowMode !== isNarrowStage) {
     vpState.lastSplitMode = isSplitMode;
-    // In side-by-side Split mode, default internal Design rails collapsed so the live Artboard gets maximum space beside Graph
-    vpState.showLayersRail = !isSplitMode;
-    vpState.showPropsRail = !isSplitMode;
+    vpState.lastNarrowMode = isNarrowStage;
+    // On mobile/narrow containers or side-by-side Split mode, default rails collapsed so the Artboard gets 100% width
+    const defaultOpen = !isSplitMode && !isNarrowStage;
+    vpState.showLayersRail = defaultOpen;
+    vpState.showPropsRail = defaultOpen;
     vpState.needsAutoFit = true;
+  }
+  // On narrow screens, rails are mutually exclusive slide-over drawers (never both open side-by-side!)
+  if (isNarrowStage && vpState.showLayersRail && vpState.showPropsRail) {
+    vpState.showLayersRail = false;
   }
 
   const graph: SpecGraph = { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges };
@@ -1823,11 +1834,15 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
         title: 'Toggle Layers & Variables Rail',
         shortcut: '⇧L',
         active: vpState.showLayersRail,
-        priority: 2,
+        priority: 1,
         onClick: () => {
-          vpState.showLayersRail = !vpState.showLayersRail;
+          const next = !vpState.showLayersRail;
+          vpState.showLayersRail = next;
+          if (next && isNarrowStage) vpState.showPropsRail = false;
           renderDesignCanvasStage(state, callbacks);
-          requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
+          if (!isNarrowStage) {
+            requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
+          }
         }
       },
       {
@@ -1838,11 +1853,15 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
         title: 'Toggle Design Properties Rail',
         shortcut: '⇧P',
         active: vpState.showPropsRail,
-        priority: 2,
+        priority: 1,
         onClick: () => {
-          vpState.showPropsRail = !vpState.showPropsRail;
+          const next = !vpState.showPropsRail;
+          vpState.showPropsRail = next;
+          if (next && isNarrowStage) vpState.showLayersRail = false;
           renderDesignCanvasStage(state, callbacks);
-          requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
+          if (!isNarrowStage) {
+            requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
+          }
         }
       },
       {
@@ -2067,11 +2086,15 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
           : ''
       }
 
-      <!-- 3-Pane Body: Layer Tree | Infinite Interactive Artboard Canvas | Design Properties -->
-      <div class="vd-body${bodyRailClass}">
+      <!-- 3-Pane Body (Desktop) / Overlay Drawers (Mobile & Narrow Containers) -->
+      <div class="vd-body${bodyRailClass}${isNarrowStage ? ' is-narrow' : ''}">
+        ${isNarrowStage && (vpState.showLayersRail || vpState.showPropsRail) ? '<div class="vd-drawer-backdrop" id="vdDrawerBackdrop" aria-hidden="true"></div>' : ''}
         <!-- Left Rail: Layers & Variables -->
-        <aside class="vd-left-rail">
-          <div class="vd-rail-title">LAYERS (${scene.flatLayers.length})</div>
+        <aside class="vd-left-rail" aria-label="Layers and Variables">
+          <div class="vd-rail-title">
+            <span>LAYERS (${scene.flatLayers.length})</span>
+            <button type="button" class="vd-rail-close-btn" data-vd-close-rail="layers" aria-label="Close Layers">✕</button>
+          </div>
           <div class="vd-tree-list">
             ${
               scene.rootLayers.length
@@ -2132,8 +2155,11 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
         </div>
 
         <!-- Right Rail: Design Properties (Bidirectional Node Inspector) -->
-        <aside class="vd-right-rail">
-          <div class="vd-rail-title">DESIGN INSPECTOR</div>
+        <aside class="vd-right-rail" aria-label="Design Inspector">
+          <div class="vd-rail-title">
+            <span>DESIGN INSPECTOR</span>
+            <button type="button" class="vd-rail-close-btn" data-vd-close-rail="props" aria-label="Close Inspector">✕</button>
+          </div>
           ${
             selectedLayer && selectedNode
               ? `<div class="vd-prop-form">
@@ -2240,6 +2266,20 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
 
   // Wire Single-Row Reusable Command Bar (Tools, + Insert, Grid/Guides, Zoom/Mode, Audit, AI, Export, Split & Overflow)
   wireCommandBar(host, designCommandBarSpec);
+
+  // Wire Mobile/Narrow Overlay Drawer Backdrop & Close Buttons
+  host.querySelector('#vdDrawerBackdrop')?.addEventListener('click', () => {
+    vpState.showLayersRail = false;
+    vpState.showPropsRail = false;
+    renderDesignCanvasStage(state, callbacks);
+  });
+  host.querySelectorAll<HTMLButtonElement>('[data-vd-close-rail]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.vdCloseRail === 'layers') vpState.showLayersRail = false;
+      else vpState.showPropsRail = false;
+      renderDesignCanvasStage(state, callbacks);
+    });
+  });
 
   // Wire Free Pan & Cursor-Anchored Zoom Camera Controls
   const viewportEl = host.querySelector<HTMLElement>('#vdViewport');

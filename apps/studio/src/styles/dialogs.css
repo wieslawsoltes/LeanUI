@@ -1606,28 +1606,80 @@ dialog.studio-dialog::backdrop {
   .logic-palette { width: 100%; max-height: 150px; border-right: none; border-bottom: 1px solid var(--border); }
 }
 
-/* Full-Bleed Adaptive Mobile Sheets for Dialogs (<= 640px) */
-@media (max-width: 640px) {
+/* Full-Bleed Adaptive Mobile Sheets for ALL Studio Dialogs & Menus (<= 680px) */
+@media (max-width: 680px) {
+  dialog.studio-dialog {
+    width: calc(100dvw - 12px) !important;
+    max-width: calc(100dvw - 12px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    margin: auto;
+  }
   dialog.studio-dialog.logic-dialog,
   dialog.studio-dialog.templates-dialog,
-  dialog.studio-dialog.search-dialog {
-    width: 100dvw;
-    height: 100dvh;
-    max-width: 100dvw;
-    max-height: 100dvh;
+  dialog.studio-dialog.search-dialog,
+  dialog.studio-dialog.export-dialog,
+  dialog.studio-dialog.wizard-dialog,
+  dialog.studio-dialog.shortcuts-dialog {
+    width: 100dvw !important;
+    height: 100dvh !important;
+    max-width: 100dvw !important;
+    max-height: 100dvh !important;
     border-radius: 0;
     border: none;
   }
   .dialog-header {
     padding: max(10px, env(safe-area-inset-top, 0px)) 12px 10px;
     flex-wrap: wrap;
+    gap: 8px;
   }
+  .dialog-footer,
+  .wizard-footer,
   .logic-editor-footer {
     padding: 8px 12px max(10px, env(safe-area-inset-bottom, 0px));
+    flex-wrap: wrap;
+    gap: 8px;
   }
-  .templates-grid {
-    grid-template-columns: 1fr;
+  .wizard-footer > *,
+  .dialog-footer > * {
+    max-width: 100%;
+  }
+  .templates-grid,
+  .wizard-grid,
+  .export-dialog-body,
+  .shortcuts-grid,
+  .sample-gallery-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    flex-direction: column !important;
     padding: 12px;
+  }
+  .context-menu {
+    max-width: calc(100dvw - 16px) !important;
+  }
+  .context-menu .ctx-item {
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+  /* Secondary Stage Toolbars (App Flow, Scratchpad, Spatial 3D/Explode) scroll cleanly without clipping */
+  .af-toolbar,
+  .sp-toolbar,
+  .spatial-toolbar {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+  }
+  .af-toolbar::-webkit-scrollbar,
+  .sp-toolbar::-webkit-scrollbar,
+  .spatial-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .af-inspector,
+  .sp-inspector {
+    position: absolute !important;
+    inset: 0 0 0 auto !important;
+    width: min(300px, 88vw) !important;
+    z-index: 30;
+    box-shadow: var(--shadow-float);
   }
 }
 

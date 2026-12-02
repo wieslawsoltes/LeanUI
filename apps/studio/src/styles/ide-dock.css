@@ -2148,19 +2148,66 @@
     max-height: 78dvh !important;
   }
 
-  /* 6-Tab Mobile Panel Switching */
-  .app-shell[data-mobile-tab="explorer"] .center-col,
-  .app-shell[data-mobile-tab="explorer"] .dock-right { display: none !important; }
-  .app-shell[data-mobile-tab="palette"] .center-col,
-  .app-shell[data-mobile-tab="palette"] .dock-right { display: none !important; }
-  .app-shell[data-mobile-tab="inspector"] .center-col,
-  .app-shell[data-mobile-tab="inspector"] .dock-right { display: none !important; }
+  /* All-15-Panel Mobile Switching (Hides redundant collapsed bottom dock when not active!) */
   .app-shell[data-mobile-tab="canvas"] .dock-left,
-  .app-shell[data-mobile-tab="canvas"] .dock-right { display: none !important; }
+  .app-shell[data-mobile-tab="canvas"] .dock-right,
+  .app-shell[data-mobile-tab="canvas"] .dock-bottom { display: none !important; }
+
+  .app-shell[data-mobile-tab="explorer"] .center-col,
+  .app-shell[data-mobile-tab="explorer"] .dock-right,
+  .app-shell[data-mobile-tab="explorer"] .dock-bottom,
+  .app-shell[data-mobile-tab="palette"] .center-col,
+  .app-shell[data-mobile-tab="palette"] .dock-right,
+  .app-shell[data-mobile-tab="palette"] .dock-bottom,
+  .app-shell[data-mobile-tab="inspector"] .center-col,
+  .app-shell[data-mobile-tab="inspector"] .dock-right,
+  .app-shell[data-mobile-tab="inspector"] .dock-bottom { display: none !important; }
+
   .app-shell[data-mobile-tab="preview"] .dock-left,
-  .app-shell[data-mobile-tab="preview"] .center-col { display: none !important; }
+  .app-shell[data-mobile-tab="preview"] .center-col,
+  .app-shell[data-mobile-tab="preview"] .dock-bottom,
   .app-shell[data-mobile-tab="proofs"] .dock-left,
-  .app-shell[data-mobile-tab="proofs"] .center-col { display: none !important; }
+  .app-shell[data-mobile-tab="proofs"] .center-col,
+  .app-shell[data-mobile-tab="proofs"] .dock-bottom,
+  .app-shell[data-mobile-tab="mcp"] .dock-left,
+  .app-shell[data-mobile-tab="mcp"] .center-col,
+  .app-shell[data-mobile-tab="mcp"] .dock-bottom,
+  .app-shell[data-mobile-tab="monitor"] .dock-left,
+  .app-shell[data-mobile-tab="monitor"] .center-col,
+  .app-shell[data-mobile-tab="monitor"] .dock-bottom,
+  .app-shell[data-mobile-tab="lean"] .dock-left,
+  .app-shell[data-mobile-tab="lean"] .center-col,
+  .app-shell[data-mobile-tab="lean"] .dock-bottom,
+  .app-shell[data-mobile-tab="html"] .dock-left,
+  .app-shell[data-mobile-tab="html"] .center-col,
+  .app-shell[data-mobile-tab="html"] .dock-bottom,
+  .app-shell[data-mobile-tab="tsx"] .dock-left,
+  .app-shell[data-mobile-tab="tsx"] .center-col,
+  .app-shell[data-mobile-tab="tsx"] .dock-bottom,
+  .app-shell[data-mobile-tab="uno"] .dock-left,
+  .app-shell[data-mobile-tab="uno"] .center-col,
+  .app-shell[data-mobile-tab="uno"] .dock-bottom,
+  .app-shell[data-mobile-tab="ferro"] .dock-left,
+  .app-shell[data-mobile-tab="ferro"] .center-col,
+  .app-shell[data-mobile-tab="ferro"] .dock-bottom { display: none !important; }
+
+  .app-shell[data-mobile-tab="console"] .dock-left,
+  .app-shell[data-mobile-tab="console"] .dock-right,
+  .app-shell[data-mobile-tab="console"] .doc-tabs-bar,
+  .app-shell[data-mobile-tab="console"] .center-stage-host,
+  .app-shell[data-mobile-tab="debug"] .dock-left,
+  .app-shell[data-mobile-tab="debug"] .dock-right,
+  .app-shell[data-mobile-tab="debug"] .doc-tabs-bar,
+  .app-shell[data-mobile-tab="debug"] .center-stage-host { display: none !important; }
+
+  .app-shell[data-mobile-tab="console"] .dock-bottom,
+  .app-shell[data-mobile-tab="debug"] .dock-bottom {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    border-top: none;
+  }
 
   /* Keep focused fields clear of bottom navigation (WCAG 2.4.11) */
   .scroller,
@@ -2252,12 +2299,17 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 680px) {
   .doc-tabs-bar {
     flex-wrap: wrap;
     height: auto;
     min-height: 32px;
     padding: 3px 6px;
+    gap: 3px;
+  }
+  /* Hide redundant single-document tab row on phones (active sample is already in Topbar!) */
+  .doc-tabs-strip-wrap:has(.doc-tab:only-child) {
+    display: none;
   }
   .doc-tabs-strip-wrap {
     flex: 1 1 100%;
@@ -2268,15 +2320,16 @@
   .doc-tabs-actions {
     width: 100%;
     justify-content: space-between;
+    gap: 6px;
   }
-  .stage-mode-seg {
-    flex: 1;
+  .stage-mode-primary {
+    flex: 1 1 auto;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .stage-seg-btn {
-    padding: 0 4px;
-    font-size: 10px;
+  .stage-mode-primary .stage-seg-btn {
+    padding: 0 6px;
+    font-size: 11px;
     text-align: center;
     justify-content: center;
   }
@@ -2284,10 +2337,34 @@
     padding: 6px;
   }
   .preview-mount {
-    padding: 12px;
+    padding: 10px;
   }
   .ds-live-bar {
     padding: 6px 8px;
+  }
+  /* Multi-View Board & Prototype Runner adapt cleanly to 1 column on phones */
+  .mv-grid,
+  .mv-grid.cols-2,
+  .mv-grid.cols-3,
+  .mv-grid.cols-4 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .mv-toolbar,
+  .proto-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mv-toolbar::-webkit-scrollbar,
+  .proto-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .mv-toolbar-left,
+  .mv-toolbar-right,
+  .proto-toolbar-left,
+  .proto-toolbar-right {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
 }
 

@@ -170,6 +170,7 @@ Every Studio view, toolbar, panel, stage, dialog, and feature added to LeanUI MU
 8. **Clear First-Glance Focus**:
    - Within 1 second of opening any screen, it MUST be obvious what the tool does, where the user works, and where to drag or act — free of floating tutorial banners permanently covering the canvas.
 9. **Documentation Parity**:
+   - **Mobile & Small-Screen Usability (`320px–900px`)**: Side rails (Designer Layers/Inspector) MUST auto-collapse and open as mutually exclusive slide-over drawers with `minmax(0, 1fr)` grids on narrow screens; Split Mode MUST stack vertically at `<= 760px`; ALL 14 Studio panels MUST remain reachable via the touch-friendly mobile bottom nav & Panels menu; and ALL `<dialog>` modals MUST adapt to single-column mobile sheets with `≥ 44px` touch targets on coarse pointers.
    - See `docs/guide-ui-ux-hierarchy-and-toolbar-system.md` for full architecture patterns, anti-patterns, and code examples for `studio-toolbar.ts`.
 
 10. **Industrial Grayscale Design System & Universal Non-Diverging Exports (Mandatory)**:
