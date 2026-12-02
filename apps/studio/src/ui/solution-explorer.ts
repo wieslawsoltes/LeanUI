@@ -25,6 +25,7 @@ import {
 } from '@leanui/core';
 import { syncActiveModuleToSolution, syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
 import { showStudioContextMenu, type StudioContextMenuEntry } from './context-menu.js';
+import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { openKeyboardShortcutsModal } from './keybindings.js';
 import { connectAndWriteLocalFolder, getConnectedFolderName } from './folder-sync.js';
@@ -271,6 +272,29 @@ export class SolutionExplorerController {
       this.callbacks.loadSolution(big);
       showToast(`Generated ${targetCount.toLocaleString()}-Module Enterprise Solution in ${genMs}ms`);
     });
+
+    const actionsMenuBtn = document.getElementById('explorerActionsMenuBtn') as HTMLButtonElement | null;
+    if (actionsMenuBtn) {
+      actionsMenuBtn.addEventListener('click', () => {
+        const trigger = (id: string) => (document.getElementById(id) as HTMLButtonElement | null)?.click();
+        const closeDisabled = this.state.solution.projects.length === 0;
+        openAnchoredToolbarMenu(actionsMenuBtn, [
+          { kind: 'heading', label: 'Solution File & Persistence' },
+          { kind: 'item', icon: '+', label: 'New Solution Wizard…', onSelect: () => trigger('explorerNewSlnBtn') },
+          { kind: 'item', icon: '◻', label: 'New Blank Solution', onSelect: () => trigger('explorerBlankSlnBtn') },
+          { kind: 'item', icon: '📂', label: 'Open Solution / File / Folder…', onSelect: () => trigger('explorerOpenSlnBtn') },
+          { kind: 'item', icon: '💾', label: 'Save Solution', shortcut: '⌘S', onSelect: () => trigger('explorerSaveSlnBtn') },
+          { kind: 'item', icon: '📁', label: 'Sync with Local Folder…', onSelect: () => trigger('explorerSyncFolderBtn') },
+          { kind: 'separator' },
+          { kind: 'heading', label: 'Workspace & Scale Tools' },
+          { kind: 'item', icon: '📁', label: 'New Folder / Subfolder…', onSelect: () => trigger('explorerNewFolderBtn') },
+          { kind: 'item', icon: '⇄', label: 'Open Cross-Module Workflow', onSelect: () => trigger('explorerWorkflowBtn') },
+          { kind: 'item', icon: '⚡', label: 'Generate 10,000-Module Benchmark', onSelect: () => trigger('explorerScaleBenchBtn') },
+          { kind: 'separator' },
+          { kind: 'item', icon: '⊘', label: 'Close Active Solution', disabled: closeDisabled, tone: 'danger', onSelect: () => trigger('explorerCloseSlnBtn') }
+        ], 'Solution Actions');
+      });
+    }
 
     // OS File Drag & Drop (.leanui-sln.json or .leanui.json) directly onto Solution Explorer!
     const panelEl = document.getElementById('panel-explorer');

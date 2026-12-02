@@ -22,6 +22,7 @@ import {
 import { showStudioContextMenu, type StudioContextMenuEntry } from './context-menu.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { openKeyboardShortcutsModal } from './keybindings.js';
+import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 import { renderPreviewStructure, updatePreviewBindings } from './preview.js';
 
 function formatTraceVal(val: unknown, kind: 'state' | 'collection' = 'state'): string {
@@ -166,6 +167,23 @@ export function initRuntimeMonitor(state: StudioState, callbacks: StudioCallback
     const testSrc = generateTraceTestSuite(toRuntimeGraph(state), frames, 'node');
     downloadFile(`${name}.trace.test.mjs`, testSrc, 'text/javascript;charset=utf-8');
     showToast(`Exported deterministic regression test (${frames.length} frames)`);
+  });
+
+  document.getElementById('monitorActionsMenuBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAnchoredToolbarMenu(
+      e.currentTarget as HTMLElement,
+      [
+        { kind: 'heading', label: 'Timeline Trace Actions' },
+        { id: 'mon_m_live', icon: '⏭', label: 'Return to Latest Live State', onSelect: () => returnLiveBtn?.click() },
+        { id: 'mon_m_imp', icon: '⬆', label: 'Import Session Trace (.trace.json)…', onSelect: () => document.getElementById('monitorImportTraceBtn')?.click() },
+        { id: 'mon_m_exp', icon: '⬇', label: 'Export Full Trace JSON', onSelect: () => exportBtn?.click() },
+        { id: 'mon_m_test', icon: '🧪', label: 'Export Regression Test (.test.mjs)', tone: 'accent', onSelect: () => document.getElementById('monitorExportTestBtn')?.click() },
+        { kind: 'separator' },
+        { id: 'mon_m_rst', icon: '↺', label: 'Reset Runtime & Clear Trace', tone: 'danger', onSelect: () => resetBtn?.click() }
+      ],
+      'timeline-actions-menu'
+    );
   });
 
   filterChips?.querySelectorAll<HTMLButtonElement>('[data-trace-filter]').forEach((btn) => {

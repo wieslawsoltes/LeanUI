@@ -42,6 +42,7 @@ import {
   type CanvasGeometryHelpers,
   type DragDropFeedback
 } from './canvas-dnd.js';
+import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 import { getRequiredEl, showToast } from './dom.js';
 import { attachNodeResizeHandles } from './node-resizer.js';
 import { mountAppPreviewNodeBody, mountTemplatePreviewNodeBody } from './preview-nodes.js';
@@ -2942,8 +2943,58 @@ export function initCanvasEvents(state: StudioState, callbacks: StudioCallbacks)
 
   getRequiredEl('canvasMenuBtn').addEventListener('click', (e) => {
     e.stopPropagation();
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    callbacks.openContextMenu(rect.left, rect.bottom + 6, null);
+    const btn = e.currentTarget as HTMLElement;
+    const wireLabel =
+      state.wireRoutingMode === 'bezier' ? 'Curve (Bezier)' : state.wireRoutingMode === 'orthogonal' ? 'Orthogonal' : 'Straight';
+    openAnchoredToolbarMenu(
+      btn,
+      [
+        { kind: 'heading', label: 'Graph Canvas Options' },
+        {
+          id: 'ch_trace',
+          label: 'Causal Wiring Trace',
+          checked: state.wiringTraceEnabled,
+          onSelect: () => wireTraceBtn?.click()
+        },
+        {
+          id: 'ch_map',
+          label: 'Show Minimap',
+          checked: state.showMinimap,
+          onSelect: () => minimapBtn.click()
+        },
+        {
+          id: 'ch_wire',
+          icon: '〰',
+          label: `Wire Routing: ${wireLabel}`,
+          onSelect: () => wireModeBtn?.click()
+        },
+        { kind: 'separator' },
+        {
+          id: 'ch_autosize',
+          icon: '⊡',
+          label: 'Auto-Size All Nodes',
+          onSelect: () => document.getElementById('autoSizeAllBtn')?.click()
+        },
+        {
+          id: 'ch_export',
+          icon: '🖼',
+          label: 'Export Diagram (SVG / PNG / PDF)…',
+          tone: 'accent',
+          onSelect: () => document.getElementById('exportDiagramHudBtn')?.click()
+        },
+        { kind: 'separator' },
+        {
+          id: 'ch_fullctx',
+          icon: '⋯',
+          label: 'More Canvas Actions…',
+          onSelect: () => {
+            const rect = btn.getBoundingClientRect();
+            callbacks.openContextMenu(rect.left, rect.top - 10, null);
+          }
+        }
+      ],
+      'graph-hud-options'
+    );
   });
 
   syncHudModes();

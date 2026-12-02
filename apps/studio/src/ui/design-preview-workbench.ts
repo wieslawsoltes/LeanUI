@@ -7,6 +7,7 @@ import {
   type SpecGraph
 } from '@leanui/core';
 import { buildZipArchive } from '@leanui/codegen-common';
+import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 
 function esc(s: unknown): string {
   return String(s ?? '')
@@ -42,46 +43,73 @@ export function mountDesignArtboardWorkbench(
     const tone = audit.score >= 90 ? '#10b981' : audit.score >= 75 ? '#f59e0b' : '#ef4444';
 
     host.innerHTML = `
-      <div style="border:1px solid #334155;border-radius:12px;overflow:hidden;background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:#111827;border-bottom:1px solid #1e293b;flex-wrap:wrap">
-          <div>
-            <strong style="font-size:13px">🎨 ${esc(node.title || scene.pageName)}</strong>
-            <div style="font-size:11px;color:#94a3b8">${bundle.stats.frames} frames · ${bundle.stats.components} components · ${bundle.stats.variables} variables · <span style="color:${tone};font-weight:700">Score ${audit.score}/100 (${audit.grade})</span></div>
+      <div style="border:1px solid #334155;border-radius:10px;overflow:hidden;background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 10px;background:#111827;border-bottom:1px solid #1e293b">
+          <div style="min-width:0">
+            <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎨 ${esc(node.title || scene.pageName)}</div>
+            <div style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${bundle.stats.frames}f · ${bundle.stats.components}c · ${bundle.stats.variables}v · <span style="color:${tone};font-weight:700">${audit.score}/100</span></div>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <select data-da-mode style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:3px 6px;font-size:11px">
-              ${(['Light', 'Dark', 'Compact'] as const)
-                .map((m) => `<option value="${m}"${activeMode === m ? ' selected' : ''}>${m}</option>`)
-                .join('')}
-            </select>
-            ${onOpenDesignMode ? `<button type="button" data-da-open style="background:#4f46e5;color:#fff;border:none;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer">🎨 Edit WYSIWYG</button>` : ''}
-            <button type="button" data-da-figma style="background:#0ea5e9;color:#fff;border:none;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer">⬇ Figma Plugin</button>
-            <button type="button" data-da-json style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer">Figma JSON</button>
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+            ${onOpenDesignMode ? `<button type="button" data-da-open style="background:#4f46e5;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap">Edit</button>` : ''}
+            <button type="button" data-da-menu style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;white-space:nowrap" title="Theme Mode &amp; Export Options">⋯</button>
           </div>
         </div>
-        <div style="padding:10px;background:${esc(scene.backgroundColor)};overflow:auto;max-height:360px">
-          <div style="width:100%;overflow:hidden">${bundle.designSvg.replace('<svg ', '<svg style="width:100%;height:auto;display:block;border-radius:8px" ')}</div>
+        <div style="padding:8px;background:${esc(scene.backgroundColor)};overflow:auto;max-height:360px">
+          <div style="width:100%;overflow:hidden">${bundle.designSvg.replace('<svg ', '<svg style="width:100%;height:auto;display:block;border-radius:6px" ')}</div>
         </div>
       </div>
     `;
 
-    host.querySelector<HTMLSelectElement>('[data-da-mode]')?.addEventListener('change', (e) => {
-      activeMode = (e.currentTarget as HTMLSelectElement).value as 'Light' | 'Dark' | 'Compact';
-      render();
-    });
     host.querySelector('[data-da-open]')?.addEventListener('click', () => onOpenDesignMode?.());
-    host.querySelector('[data-da-figma]')?.addEventListener('click', () => {
-      const zip = buildZipArchive({
-        'manifest.json': bundle.figmaPluginManifest,
-        'code.js': bundle.figmaPluginCode,
-        [`${bundle.fileName}.figma.json`]: bundle.figmaDocumentJson,
-        [`${bundle.fileName}.tokens.json`]: bundle.dtcgTokensJson,
-        [`${bundle.fileName}.svg`]: bundle.designSvg
-      });
-      downloadFile(`${bundle.fileName}_figma_plugin.zip`, zip, 'application/zip');
-    });
-    host.querySelector('[data-da-json]')?.addEventListener('click', () => {
-      downloadFile(`${bundle.fileName}.figma.json`, bundle.figmaDocumentJson, 'application/json');
+    host.querySelector<HTMLButtonElement>('[data-da-menu]')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const btn = ev.currentTarget as HTMLButtonElement;
+      openAnchoredToolbarMenu(
+        btn,
+        [
+          { kind: 'heading', label: 'Variable Mode' },
+          ...(['Light', 'Dark', 'Compact'] as const).map((m) => ({
+            id: `da_m_${m}`,
+            label: `${m} Mode`,
+            checked: activeMode === m,
+            onSelect: () => {
+              activeMode = m;
+              render();
+            }
+          })),
+          { kind: 'separator' },
+          { kind: 'heading', label: 'Export Design' },
+          {
+            id: 'da_figma_zip',
+            icon: '📦',
+            label: 'Figma Plugin ZIP',
+            tone: 'accent',
+            onSelect: () => {
+              const zip = buildZipArchive({
+                'manifest.json': bundle.figmaPluginManifest,
+                'code.js': bundle.figmaPluginCode,
+                [`${bundle.fileName}.figma.json`]: bundle.figmaDocumentJson,
+                [`${bundle.fileName}.tokens.json`]: bundle.dtcgTokensJson,
+                [`${bundle.fileName}.svg`]: bundle.designSvg
+              });
+              downloadFile(`${bundle.fileName}_figma_plugin.zip`, zip, 'application/zip');
+            }
+          },
+          {
+            id: 'da_figma_json',
+            icon: '{}',
+            label: 'Figma REST JSON',
+            onSelect: () => downloadFile(`${bundle.fileName}.figma.json`, bundle.figmaDocumentJson, 'application/json')
+          },
+          {
+            id: 'da_svg',
+            icon: '◇',
+            label: 'Vector SVG',
+            onSelect: () => downloadFile(`${bundle.fileName}.svg`, bundle.designSvg, 'image/svg+xml')
+          }
+        ],
+        'preview-artboard-menu'
+      );
     });
   };
 
@@ -99,19 +127,16 @@ export function mountDesignSystemBoardWorkbench(
   const tone = audit.score >= 90 ? '#10b981' : audit.score >= 75 ? '#f59e0b' : '#ef4444';
 
   host.innerHTML = `
-    <div style="border:1px solid #334155;border-radius:12px;overflow:hidden;background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif">
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#111827;border-bottom:1px solid #1e293b;flex-wrap:wrap;gap:8px">
-        <div>
-          <strong style="font-size:13px">🧩 ${esc(node.title || 'Design System Spec Board')}</strong>
-          <div style="font-size:11px;color:#94a3b8">Heuristic Audit: <strong style="color:${tone}">${audit.score}/100 (${audit.grade})</strong> · Auto-Layout ${audit.metrics.autoLayoutRatioPct}% · WCAG ${audit.metrics.wcagPassRatioPct}% · 8pt Grid ${audit.metrics.gridAlignedRatioPct}%</div>
+    <div style="border:1px solid #334155;border-radius:10px;overflow:hidden;background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#111827;border-bottom:1px solid #1e293b;gap:6px">
+        <div style="min-width:0">
+          <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🧩 ${esc(node.title || 'Design System Board')}</div>
+          <div style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Audit <strong style="color:${tone}">${audit.score}/100</strong> · Layout ${audit.metrics.autoLayoutRatioPct}% · WCAG ${audit.metrics.wcagPassRatioPct}%</div>
         </div>
-        <div style="display:flex;gap:6px">
-          <button type="button" data-dsb-plugin style="background:#6366f1;color:#fff;border:none;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer">⬇ Figma Plugin ZIP</button>
-          <button type="button" data-dsb-tokens style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer">⬇ DTCG Tokens</button>
-        </div>
+        <button type="button" data-dsb-export style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap;flex-shrink:0">Export ▾</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:12px">
-        <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:10px;min-width:0">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;padding:10px">
+        <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:10px;min-width:0;overflow:hidden">
           <div style="font-size:10.5px;font-weight:800;color:#94a3b8;margin-bottom:6px;letter-spacing:0.05em">DESIGN VARIABLES (${scene.variables.length})</div>
           ${scene.variables
             .map(
@@ -120,12 +145,12 @@ export function mountDesignSystemBoardWorkbench(
                   ${v.varType === 'COLOR' ? `<span style="width:12px;height:12px;flex:0 0 12px;border-radius:3px;display:inline-block;background:${esc(v.lightValue)};border:1px solid #475569"></span>` : '<span style="flex:0 0 12px;text-align:center">#</span>'}
                   <code style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(v.tokenName)}">${esc(v.tokenName)}</code>
                 </span>
-                <span style="color:#94a3b8;font-size:10px;white-space:nowrap;flex:0 0 auto">${esc(v.lightValue)} · ${esc(v.darkValue)}</span>
+                <span style="color:#94a3b8;font-family:ui-monospace,monospace;font-size:10px;white-space:nowrap;flex:0 0 auto" title="${esc(v.lightValue)} · ${esc(v.darkValue)}">${esc(v.lightValue)}</span>
               </div>`
             )
             .join('') || '<div style="font-size:11px;color:#64748b">No variables yet</div>'}
         </div>
-        <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:10px;min-width:0">
+        <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:10px;min-width:0;overflow:hidden">
           <div style="font-size:10.5px;font-weight:800;color:#94a3b8;margin-bottom:6px;letter-spacing:0.05em">MASTER COMPONENTS (${scene.components.length})</div>
           ${scene.components
             .map(
@@ -140,17 +165,42 @@ export function mountDesignSystemBoardWorkbench(
     </div>
   `;
 
-  host.querySelector('[data-dsb-plugin]')?.addEventListener('click', () => {
-    const zip = buildZipArchive({
-      'manifest.json': bundle.figmaPluginManifest,
-      'code.js': bundle.figmaPluginCode,
-      [`${bundle.fileName}.figma.json`]: bundle.figmaDocumentJson,
-      [`${bundle.fileName}.tokens.json`]: bundle.dtcgTokensJson,
-      [`${bundle.fileName}.svg`]: bundle.designSvg
-    });
-    downloadFile(`${bundle.fileName}_figma_plugin.zip`, zip, 'application/zip');
-  });
-  host.querySelector('[data-dsb-tokens]')?.addEventListener('click', () => {
-    downloadFile(`${bundle.fileName}.tokens.json`, bundle.dtcgTokensJson, 'application/json');
+  host.querySelector<HTMLButtonElement>('[data-dsb-export]')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    openAnchoredToolbarMenu(
+      ev.currentTarget as HTMLButtonElement,
+      [
+        { kind: 'heading', label: 'Export Design System' },
+        {
+          id: 'dsb_zip',
+          icon: '📦',
+          label: 'Figma Plugin ZIP',
+          tone: 'accent',
+          onSelect: () => {
+            const zip = buildZipArchive({
+              'manifest.json': bundle.figmaPluginManifest,
+              'code.js': bundle.figmaPluginCode,
+              [`${bundle.fileName}.figma.json`]: bundle.figmaDocumentJson,
+              [`${bundle.fileName}.tokens.json`]: bundle.dtcgTokensJson,
+              [`${bundle.fileName}.svg`]: bundle.designSvg
+            });
+            downloadFile(`${bundle.fileName}_figma_plugin.zip`, zip, 'application/zip');
+          }
+        },
+        {
+          id: 'dsb_tokens',
+          icon: '◈',
+          label: 'W3C DTCG Tokens (.tokens.json)',
+          onSelect: () => downloadFile(`${bundle.fileName}.tokens.json`, bundle.dtcgTokensJson, 'application/json')
+        },
+        {
+          id: 'dsb_json',
+          icon: '{}',
+          label: 'Figma REST JSON (.figma.json)',
+          onSelect: () => downloadFile(`${bundle.fileName}.figma.json`, bundle.figmaDocumentJson, 'application/json')
+        }
+      ],
+      'preview-dsb-export'
+    );
   });
 }

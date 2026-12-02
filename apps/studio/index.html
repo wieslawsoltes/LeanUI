@@ -511,14 +511,14 @@
               <button type="button" class="dock-scroll-btn" id="docTabsPrevBtn" aria-label="Scroll document tabs left" title="Scroll tabs left" hidden>‹</button>
               <div class="doc-tabs-list tab-strip-scroll scroller" id="docTabsList" role="tablist" aria-label="Open documents"></div>
               <button type="button" class="dock-scroll-btn" id="docTabsNextBtn" aria-label="Scroll document tabs right" title="Scroll tabs right" hidden>›</button>
-              <button type="button" class="dock-scroll-btn dock-overflow-btn" id="docTabsOverflowBtn" aria-label="All open document tabs" aria-haspopup="menu" title="All open tabs (jump or reorder)" hidden>▾</button>
-              <button type="button" class="btn btn-sm btn-ghost" id="closeAllTabsBtn" title="Close All Open Documents" aria-label="Close all open documents" style="margin-left:2px;flex-shrink:0">× All</button>
+              <button type="button" class="dock-scroll-btn dock-overflow-btn" id="docTabsOverflowBtn" aria-label="All open document tabs" aria-haspopup="menu" title="All open tabs (jump, reorder, or close all)" hidden>▾</button>
+              <button type="button" id="closeAllTabsBtn" hidden aria-hidden="true">× All</button>
             </div>
             <div class="doc-tabs-actions">
               <div class="stage-mode-primary" role="group" aria-label="Primary Workspace Mode">
-                <button type="button" class="stage-seg-btn active" data-stage-mode="graph" id="stageGraphBtn" title="Node Graph Editor (Alt+1)">◈ Graph</button>
-                <button type="button" class="stage-seg-btn" data-stage-mode="design_split" id="stageDesignSplitBtn" title="Live Side-by-Side Graph | Design Split (Alt+2)">◫ Split</button>
-                <button type="button" class="stage-seg-btn" data-stage-mode="design" id="stageDesignBtn" title="WYSIWYG Vector Design Canvas (Alt+3)">🎨 Design</button>
+                <button type="button" class="stage-seg-btn active" data-stage-mode="graph" id="stageGraphBtn" title="Node Graph Editor (Alt+1)">Graph</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="design_split" id="stageDesignSplitBtn" title="Live Side-by-Side Graph | Design Split (Alt+2)">Split</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="design" id="stageDesignBtn" title="WYSIWYG Vector Design Canvas (Alt+3)">Design</button>
               </div>
               <button type="button" class="stage-more-btn" id="moreStagesMenuBtn" aria-haspopup="menu" title="Additional Inspection &amp; Simulation Views (Flow, 3D Explode, 3D Orbit, Multi-View, Scratchpad, Prototype, Stages)">Views ▾</button>
               <!-- Hidden direct hooks preserved for keyboard / programmatic triggers -->
@@ -529,7 +529,7 @@
               <button type="button" data-stage-mode="scratchpad" id="stageScratchpadBtn" hidden>Scratchpad</button>
               <button type="button" data-stage-mode="prototype" id="stageProtoBtn" hidden>Proto</button>
               <button type="button" data-stage-mode="stages" id="openWorkflowTabBtn" hidden>Stages</button>
-              <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="splitCenterBtn" title="Split Center Stage with Any Panel" aria-label="Split Center Stage">◫</button>
+              <button type="button" id="splitCenterBtn" hidden aria-hidden="true">◫</button>
               <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="maximizeCenterBtn" title="Maximize Center Stage" aria-label="Maximize Center Stage">⤢</button>
             </div>
           </div>
@@ -610,20 +610,21 @@
               </div>
 
               <div class="canvas-hud-bottom">
-                <button type="button" class="hud-btn active" id="modePanBtn" title="Pan Mode">Pan</button>
-                <button type="button" class="hud-btn" id="modeSelectBtn" title="Box-Select Mode">Select</button>
-                <button type="button" class="hud-btn" id="snapGridBtn" title="Snap-to-Grid (20px)">Grid</button>
-                <button type="button" class="hud-btn active" id="wireTraceBtn" title="Highlight Upstream & Downstream Causal Wiring Cone">Trace</button>
-                <button type="button" class="hud-btn" id="wireModeBtn" title="Cycle Wire Routing Mode (Curve / Ortho / Straight)">Curve</button>
-                <button type="button" class="hud-btn active" id="minimapToggleBtn" title="Toggle Minimap">Map</button>
+                <button type="button" class="hud-btn active" id="modePanBtn" title="Pan Mode (Space+Drag)" aria-label="Pan Mode">✋</button>
+                <button type="button" class="hud-btn" id="modeSelectBtn" title="Box-Select Mode" aria-label="Select Mode">↖</button>
+                <button type="button" class="hud-btn" id="snapGridBtn" title="Snap-to-Grid (20px)" aria-label="Snap to Grid">⊞</button>
                 <span class="sel-bar-sep"></span>
                 <button type="button" class="hud-btn" id="zoomOutBtn" title="Zoom Out">−</button>
-                <button type="button" class="hud-btn" id="zoomResetBtn" title="Reset Zoom">100%</button>
+                <button type="button" class="hud-btn" id="zoomResetBtn" title="Reset Zoom (0)">100%</button>
                 <button type="button" class="hud-btn" id="zoomInBtn" title="Zoom In">+</button>
-                <button type="button" class="hud-btn" id="fitViewBtn" title="Fit Graph to Screen">Fit</button>
-                <button type="button" class="hud-btn" id="autoSizeAllBtn" title="Auto-Size All Nodes to Fit Content (click or right-click menu for densities)">⊡ Size</button>
-                <button type="button" class="hud-btn" id="exportDiagramHudBtn" title="Export Visual Diagram as SVG, PNG, or Multi-Page PDF">⤓ Export</button>
-                <button type="button" class="hud-btn" id="canvasMenuBtn" title="Canvas Actions Menu" aria-label="Canvas Actions Menu">⋯</button>
+                <button type="button" class="hud-btn" id="fitViewBtn" title="Fit Graph to Screen (F)">Fit</button>
+                <button type="button" class="hud-btn" id="canvasMenuBtn" aria-haspopup="menu" title="Graph View Options (Trace, Wire Routing, Minimap, Auto-Size, Export Diagram)" aria-label="Graph View Options">⋯</button>
+                <!-- Hidden backing toggles wired into ⋯ Graph View Options menu -->
+                <button type="button" id="wireTraceBtn" class="active" hidden aria-hidden="true">Trace</button>
+                <button type="button" id="wireModeBtn" hidden aria-hidden="true">Curve</button>
+                <button type="button" id="minimapToggleBtn" class="active" hidden aria-hidden="true">Map</button>
+                <button type="button" id="autoSizeAllBtn" hidden aria-hidden="true">Size</button>
+                <button type="button" id="exportDiagramHudBtn" hidden aria-hidden="true">Export</button>
               </div>
             </div>
 
@@ -694,24 +695,25 @@
             </div>
             <span class="explorer-stats" id="explorerStatsBadge">5 proj • 14 mod</span>
           </div>
-          <div class="explorer-io-row">
-            <button type="button" class="btn btn-sm btn-hero" id="explorerNewSlnBtn" title="Create New Solution Wizard">+ New</button>
-            <button type="button" class="btn btn-sm" id="explorerBlankSlnBtn" title="Create Empty Blank Solution (0 Projects)">◻ Blank</button>
-            <button type="button" class="btn btn-sm" id="explorerOpenSlnBtn" title="Open Saved Solution, .leanui-sln.json File, or Local Folder">Open</button>
-            <button type="button" class="btn btn-sm" id="explorerSaveSlnBtn" title="Save Solution to Disk (Cmd/Ctrl+S)">Save</button>
-            <button type="button" class="btn btn-sm" id="explorerSyncFolderBtn" title="Save / Sync Solution with Local Folder">📁</button>
-            <button type="button" class="btn btn-sm" id="explorerCloseSlnBtn" title="Close Active Solution">⊘</button>
-          </div>
-          <div class="explorer-actions">
+          <!-- Clean single-row primary toolbar (Rule 9: secondary Solution & I/O actions live in ⋯ menu) -->
+          <div class="explorer-actions explorer-actions-slim">
+            <button type="button" class="btn btn-sm btn-primary" id="explorerNewModBtn" title="Add View, ViewModel, ControlTemplate, Proof, Design, Data or Workflow">+ Item</button>
             <button type="button" class="btn btn-sm" id="explorerNewProjBtn" title="Add Project from Template">+ Proj</button>
-            <button type="button" class="btn btn-sm" id="explorerNewModBtn" title="Add View, ViewModel, ControlTemplate, Proof, Design, Data or Workflow">+ Item</button>
-            <button type="button" class="btn btn-sm" id="explorerNewFolderBtn" title="Create New Folder / Subfolder">+ Dir</button>
-            <button type="button" class="btn btn-sm" id="explorerToggleExpandBtn" title="Expand or Collapse All Projects &amp; Folders">⊞</button>
-            <button type="button" class="btn btn-sm" id="explorerWorkflowBtn" title="Open Cross-Module Workflow Graph">⇄</button>
-            <button type="button" class="btn btn-sm" id="explorerScaleBenchBtn" title="Generate 10,000-Module Hyper-Scale Cloud Solution (Shift+Click for 1,200)">⚡ 10k</button>
+            <button type="button" class="btn btn-sm" id="explorerToggleExpandBtn" title="Expand or Collapse All Projects &amp; Folders" aria-label="Expand or Collapse All">⊞</button>
+            <button type="button" class="btn btn-sm" id="explorerActionsMenuBtn" title="Solution File &amp; Workspace Actions" aria-label="Solution Actions" aria-haspopup="menu">⋯</button>
+            <!-- Backing controls triggered by Solution Actions menu -->
+            <button type="button" id="explorerNewSlnBtn" hidden aria-hidden="true"></button>
+            <button type="button" id="explorerBlankSlnBtn" hidden aria-hidden="true"></button>
+            <button type="button" id="explorerOpenSlnBtn" hidden aria-hidden="true"></button>
+            <button type="button" id="explorerSaveSlnBtn" hidden aria-hidden="true"></button>
+            <button type="button" id="explorerSyncFolderBtn" hidden aria-hidden="true"></button>
+            <button type="button" id="explorerCloseSlnBtn" hidden aria-hidden="true"></button>
+            <button type="button" id="explorerNewFolderBtn" hidden aria-hidden="true"></button>
+            <button type="button" id="explorerWorkflowBtn" hidden aria-hidden="true"></button>
+            <button type="button" id="explorerScaleBenchBtn" hidden aria-hidden="true"></button>
           </div>
-          <input id="explorerSearchInput" class="input-ctrl mono" placeholder="Filter modules, folders, tags…" aria-label="Filter Solution Explorer" />
-          <div class="explorer-filter-chips">
+          <input id="explorerSearchInput" class="input-ctrl mono" placeholder="Filter modules, folders…" aria-label="Filter Solution Explorer" />
+          <div class="explorer-filter-chips" role="group" aria-label="Filter module kind">
             <button type="button" class="filter-chip active" data-kind-filter="all">All</button>
             <button type="button" class="filter-chip" data-kind-filter="screen">Views</button>
             <button type="button" class="filter-chip" data-kind-filter="viewmodel">VMs</button>
@@ -733,18 +735,14 @@
       <!-- PANEL 2: Node Palette (Main + Contextual Sub-Palettes) -->
       <section class="dock-panel scroller" id="panel-palette">
         <div class="palette-pad">
-          <div class="section-header">
-            <span class="section-title">Node Palette (208 Kinds)</span>
-            <button type="button" class="btn btn-sm" id="paletteTemplatesBtn">Templates</button>
-          </div>
-          <div class="palette-dnd-hint">Drag onto canvas or wire to split / auto-connect · Click to add</div>
-          <div class="palette-search-bar" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px">
-            <input id="paletteSearchInput" class="input-ctrl mono" placeholder="Filter 208 nodes (design, frame, matrix, shader, dcs, atomic…)" aria-label="Filter Node Palette" />
-            <div class="explorer-filter-chips" id="paletteTierFilter" role="group" aria-label="Filter nodes by stratification tier">
-              <button type="button" class="filter-chip active" data-tier-filter="all">All (208)</button>
-              <button type="button" class="filter-chip" data-tier-filter="atomic">⚛ Atomic</button>
-              <button type="button" class="filter-chip" data-tier-filter="composite">◈ Composite</button>
-              <button type="button" class="filter-chip" data-tier-filter="view">▣ Views</button>
+          <button type="button" id="paletteTemplatesBtn" hidden aria-hidden="true">Templates</button>
+          <div class="palette-search-bar" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
+            <input id="paletteSearchInput" class="input-ctrl" placeholder="Search 208 nodes…" aria-label="Filter Node Palette" />
+            <div class="palette-tier-seg" id="paletteTierFilter" role="group" aria-label="Filter nodes by stratification tier">
+              <button type="button" class="filter-chip active" data-tier-filter="all" title="All 208 Node Kinds">All</button>
+              <button type="button" class="filter-chip" data-tier-filter="atomic" title="Tier 0 Atomic Primitives">Atom</button>
+              <button type="button" class="filter-chip" data-tier-filter="composite" title="Tier 1 Composite &amp; Sub-Programs">Comp</button>
+              <button type="button" class="filter-chip" data-tier-filter="view" title="Tier 2 UI Controls &amp; Views">UI</button>
             </div>
           </div>
 
@@ -1109,14 +1107,14 @@
               <div class="preview-url" id="previewUrlLabel">leanui://BoundedCounter.html</div>
               <div class="preview-bar-actions">
                 <div class="stage-mode-seg compact" role="group" aria-label="Preview Viewport">
-                  <button type="button" class="stage-seg-btn active" data-preview-vp="desktop" title="Desktop Viewport">Desk</button>
-                  <button type="button" class="stage-seg-btn" data-preview-vp="tablet" title="Tablet Viewport (768px)">Tab</button>
-                  <button type="button" class="stage-seg-btn" data-preview-vp="mobile" title="Mobile Viewport (390px)">Mob</button>
+                  <button type="button" class="stage-seg-btn active" data-preview-vp="desktop" title="Desktop Viewport" aria-label="Desktop Viewport">🖥</button>
+                  <button type="button" class="stage-seg-btn" data-preview-vp="tablet" title="Tablet Viewport (768px)" aria-label="Tablet Viewport">▭</button>
+                  <button type="button" class="stage-seg-btn" data-preview-vp="mobile" title="Mobile Viewport (390px)" aria-label="Mobile Viewport">📱</button>
                 </div>
-                <button type="button" class="btn btn-sm" id="previewDesignBtn" title="Toggle WYSIWYG Design Mode: drag UI controls directly inside Live Preview to reorder &amp; reparent, or drop Palette, State &amp; Property items">✎ Design</button>
-                <button type="button" class="btn btn-sm" id="previewInspectBtn" title="Inspect Live UI elements to trace &amp; select connected Canvas nodes, State, and Generated Code">⌖ Inspect</button>
+                <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="previewDesignBtn" title="Toggle Live Preview WYSIWYG Drag Mode" aria-label="Preview WYSIWYG Design Mode">✎</button>
+                <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="previewInspectBtn" title="Pick &amp; Inspect Live UI Elements" aria-label="Inspect UI Element">⌖</button>
                 <select id="previewLocaleSelect" class="console-select" aria-label="Preview Locale" title="Switch verified i18n resource locale" hidden></select>
-                <button type="button" class="btn btn-sm" id="resetRuntimeBtn" title="Reset live preview state to initState">Reset</button>
+                <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="resetRuntimeBtn" title="Reset live preview state to initState" aria-label="Reset Runtime State">↺</button>
               </div>
             </div>
             <div class="preview-mount scroller" id="previewMount"></div>
@@ -1130,16 +1128,17 @@
           <div class="monitor-header">
             <div class="monitor-title">
               <span class="pulse-dot" id="runtimePulseDot"></span>
-              <span>State &amp; Invariant Timeline</span>
-              <span class="time-travel-pill" id="timeTravelBadge" hidden>TIME-TRAVEL</span>
+              <span>Timeline</span>
+              <span class="time-travel-pill" id="timeTravelBadge" hidden>PAST</span>
             </div>
             <div class="monitor-head-actions">
-              <span class="monitor-step-counter" id="runtimeStepCounter">step #0 / 0</span>
-              <button type="button" class="btn btn-sm" id="monitorReturnLiveBtn" hidden title="Return to latest live state">⏭ Live</button>
-              <button type="button" class="btn btn-sm" id="monitorResetBtn" title="Reset runtime state &amp; clear trace">↺ Reset</button>
-              <button type="button" class="btn btn-sm" id="monitorImportTraceBtn" title="Import a saved .trace.json session for VCR replay">⬆ Import</button>
-              <button type="button" class="btn btn-sm" id="monitorExportTraceBtn" title="Download full state history trace as JSON">⬇ Trace</button>
-              <button type="button" class="btn btn-sm" id="monitorExportTestBtn" title="Generate a runnable automated regression test from this recorded trace">🧪 Test</button>
+              <span class="monitor-step-counter" id="runtimeStepCounter">#0 / 0</span>
+              <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="monitorReturnLiveBtn" hidden title="Return to latest live state" aria-label="Return to Live">⏭</button>
+              <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="monitorResetBtn" title="Reset runtime state &amp; clear trace" aria-label="Reset Timeline">↺</button>
+              <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="monitorActionsMenuBtn" aria-haspopup="menu" title="Timeline Actions (Import Trace, Export JSON, Generate Regression Test)" aria-label="Timeline Actions">⋯</button>
+              <button type="button" id="monitorImportTraceBtn" hidden aria-hidden="true">Import</button>
+              <button type="button" id="monitorExportTraceBtn" hidden aria-hidden="true">Trace</button>
+              <button type="button" id="monitorExportTestBtn" hidden aria-hidden="true">Test</button>
               <input type="file" id="monitorImportTraceInput" accept=".json,.trace.json,application/json" hidden />
             </div>
           </div>
@@ -1216,7 +1215,7 @@
             <span id="leanFileName">BoundedCounter.lean</span>
           </span>
           <span class="copy-wrap">
-            <button class="btn btn-sm btn-emerald copy-btn" id="copyLeanBtn" type="button" command="--copy" commandfor="leanCodeOutput">Copy Lean 4</button>
+            <button class="btn btn-sm btn-emerald copy-btn" id="copyLeanBtn" type="button" command="--copy" commandfor="leanCodeOutput" title="Copy generated Lean 4 specification">Copy</button>
             <span class="copy-status" role="status"></span>
           </span>
         </div>
@@ -1233,7 +1232,7 @@
             <span id="htmlFileName">BoundedCounter.html</span>
           </span>
           <span class="copy-wrap">
-            <button class="btn btn-sm btn-cyan copy-btn" id="copyHtmlBtn" type="button" command="--copy" commandfor="htmlCodeOutput">Copy HTML</button>
+            <button class="btn btn-sm btn-cyan copy-btn" id="copyHtmlBtn" type="button" command="--copy" commandfor="htmlCodeOutput" title="Copy generated HTML">Copy</button>
             <span class="copy-status" role="status"></span>
           </span>
         </div>
@@ -1250,8 +1249,8 @@
             <span id="tsxFileName">BoundedCounter.tsx</span>
           </span>
           <span class="copy-wrap">
-            <button class="btn btn-sm" id="panelDownloadReactZipBtn" type="button" title="Download complete runnable Vite + React + TypeScript project (.zip)">⬇ Project .zip</button>
-            <button class="btn btn-sm btn-primary copy-btn" id="copyTsxBtn" type="button" command="--copy" commandfor="tsxCodeOutput">Copy TSX</button>
+            <button class="btn btn-sm" id="panelDownloadReactZipBtn" type="button" title="Download complete runnable Vite + React + TypeScript project (.zip)">⬇ .zip</button>
+            <button class="btn btn-sm btn-primary copy-btn" id="copyTsxBtn" type="button" command="--copy" commandfor="tsxCodeOutput" title="Copy generated React TSX">Copy</button>
             <span class="copy-status" role="status"></span>
           </span>
         </div>
@@ -1269,16 +1268,16 @@
           </span>
           <span class="copy-wrap">
             <select id="unoModeSelect" class="console-select" aria-label="Uno Generator Mode" title="Switch between Uno Platform 7 C# Reactor (MVU) and CommunityToolkit.Mvvm + Views + XAML">
-              <option value="reactor" selected>Reactor (C#)</option>
-              <option value="mvvm_xaml">MVVM + XAML</option>
+              <option value="reactor" selected>Reactor</option>
+              <option value="mvvm_xaml">MVVM</option>
             </select>
             <div class="stage-mode-seg compact" id="unoMvvmArtifactSeg" role="group" aria-label="Uno MVVM Artifact" hidden>
               <button type="button" class="stage-seg-btn active" data-uno-artifact="xaml" title="Uno XAML View (.xaml)">XAML</button>
               <button type="button" class="stage-seg-btn" data-uno-artifact="viewmodel" title="CommunityToolkit.Mvvm ViewModel (.cs)">VM</button>
-              <button type="button" class="stage-seg-btn" data-uno-artifact="codebehind" title="Page Code-Behind (.xaml.cs)">View.cs</button>
+              <button type="button" class="stage-seg-btn" data-uno-artifact="codebehind" title="Page Code-Behind (.xaml.cs)">.cs</button>
             </div>
-            <button class="btn btn-sm" id="panelDownloadUnoZipBtn" type="button" title="Download complete Uno Platform 7.0 project (.zip) in active mode">⬇ Project .zip</button>
-            <button class="btn btn-sm btn-primary copy-btn" id="copyUnoBtn" type="button" command="--copy" commandfor="unoCodeOutput">Copy C#</button>
+            <button class="btn btn-sm" id="panelDownloadUnoZipBtn" type="button" title="Download complete Uno Platform 7.0 project (.zip) in active mode">⬇ .zip</button>
+            <button class="btn btn-sm btn-primary copy-btn" id="copyUnoBtn" type="button" command="--copy" commandfor="unoCodeOutput" title="Copy generated C# / XAML">Copy</button>
             <span class="copy-status" role="status"></span>
           </span>
         </div>
@@ -1296,17 +1295,17 @@
           </span>
           <span class="copy-wrap">
             <select id="ferroSyntaxSelect" class="console-select" aria-label="FerroUI Syntax Mode" title="Switch between React-like declarative rsx!, fluent Rust builder, and MVVM + Views + Compiled XAML">
-              <option value="rsx" selected>rsx! (React)</option>
+              <option value="rsx" selected>rsx!</option>
               <option value="builder">Builder</option>
-              <option value="mvvm_xaml">MVVM + XAML</option>
+              <option value="mvvm_xaml">MVVM</option>
             </select>
             <div class="stage-mode-seg compact" id="ferroMvvmArtifactSeg" role="group" aria-label="FerroUI MVVM Artifact" hidden>
               <button type="button" class="stage-seg-btn active" data-ferro-artifact="xaml" title="FerroUI Compiled XAML View (.xaml)">XAML</button>
               <button type="button" class="stage-seg-btn" data-ferro-artifact="viewmodel" title="FerroUI Rust MVVM ViewModel (.rs)">VM</button>
-              <button type="button" class="stage-seg-btn" data-ferro-artifact="view" title="FerroUI Rust View Host (.rs)">View.rs</button>
+              <button type="button" class="stage-seg-btn" data-ferro-artifact="view" title="FerroUI Rust View Host (.rs)">.rs</button>
             </div>
-            <button class="btn btn-sm" id="panelDownloadFerroZipBtn" type="button" title="Download complete FerroUI (Rust) Cargo project + Lean 4 spec (.zip) in active mode">⬇ Project .zip</button>
-            <button class="btn btn-sm btn-primary copy-btn" id="copyFerroBtn" type="button" command="--copy" commandfor="ferroCodeOutput">Copy Rust</button>
+            <button class="btn btn-sm" id="panelDownloadFerroZipBtn" type="button" title="Download complete FerroUI (Rust) Cargo project + Lean 4 spec (.zip) in active mode">⬇ .zip</button>
+            <button class="btn btn-sm btn-primary copy-btn" id="copyFerroBtn" type="button" command="--copy" commandfor="ferroCodeOutput" title="Copy generated Rust">Copy</button>
             <span class="copy-status" role="status"></span>
           </span>
         </div>
@@ -1319,13 +1318,12 @@
       <section class="dock-panel" id="panel-console">
         <div class="console-header" id="consoleHeader">
           <div class="console-title-group">
-            <span>Lean 4 &amp; Solution Verification</span>
-            <select id="leanBackendSelect" class="console-select" aria-label="Lean 4 Compiler Backend">
-              <option value="wasm">WASM (Browser)</option>
-              <option value="native">Native (Local)</option>
+            <select id="leanBackendSelect" class="console-select" aria-label="Lean 4 Compiler Backend" title="Lean 4 Verification Backend">
+              <option value="wasm">Lean 4 WASM</option>
+              <option value="native">Lean 4 Native</option>
             </select>
-            <span class="lean-kernel-badge" id="leanKernelBadge">Lean 4: checking…</span>
-            <button type="button" class="btn btn-sm" id="verifySolutionBtn" title="Incrementally verify all modules & cross-module contracts in Solution">✓ Verify Solution</button>
+            <span class="lean-kernel-badge" id="leanKernelBadge">Ready</span>
+            <button type="button" class="btn btn-sm" id="verifySolutionBtn" title="Incrementally verify all modules &amp; cross-module contracts in Solution">✓ Verify</button>
           </div>
           <div class="diag-counts" id="diagCounts">
             <span class="count-ok">✓ 0 errors</span>

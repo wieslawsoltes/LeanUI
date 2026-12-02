@@ -1,6 +1,8 @@
 # UI/UX Visual Hierarchy & Reusable Command Bar System (Rule 9)
 
-LeanUI Studio enforces a disciplined, reusable IDE UI/UX architecture (**Mandatory Rule 9**) designed so the user's creative work area always dominates the screen, visual hierarchy guides the eye effortlessly, and new features never clutter the interface with stacked rows of buttons.
+LeanUI Studio enforces a disciplined, reusable IDE UI/UX architecture (**Mandatory Rule 9**) designed so the user's creative work area always dominates the screen, visual hierarchy guides the eye effortlessly, panel tabs stay fully readable with zero clipped text, and new features never clutter the interface with stacked rows of buttons.
+
+<!-- diagram: studio-app-overview | LeanUI Studio Rule 9 Workspace — 4-Tier Surfaces, Clean Dock Tabs with Single ⋯ Menu, Primary Work Area & Compact Graph HUD -->
 
 ---
 
@@ -9,10 +11,12 @@ LeanUI Studio enforces a disciplined, reusable IDE UI/UX architecture (**Mandato
 ### 1.1 Work-Area Dominance (`≥ 70%` of the Screen)
 - The active canvas (**Node Graph**, **Vector Design Artboard**, or **Split Graph | Design**) is the unmistakable focal point of the application.
 - Default dock proportions are tuned so sidebars support the canvas rather than crowding it:
-  - **Left Dock (Toolbox / Palette / Explorer)**: `224px` wide — dedicated to draggable elements with clear labels and generous hit targets.
+  - **Left Dock (Toolbox / Palette / Explorer)**: `236px` wide — dedicated to draggable elements with clear labels and generous hit targets.
   - **Right Dock (Live Preview / Inspector)**: `292px` wide (collapsed automatically in the `Design & UI` preset because Designer includes its own toggleable rails).
   - **Bottom Dock (Console / Debugger)**: `108px` compact drawer.
 - **No permanent floating banners or always-visible AI prompt bars** eating vertical canvas space — on-demand tools (like the Designer's **✨ AI Architect** prompt bar or **10-Rule Audit Drawer**) appear cleanly only when invoked and dismiss immediately on `Escape`.
+
+<!-- diagram: panel-topbar | Rule 9 Single-Row Topbar (Universal Icons, Layout ▾, Export ▾, 1 Primary λ Prove CTA) & 3-Mode Stage Switcher (Graph · Split · Design · Views ▾) -->
 
 ### 1.2 The 4-Tier Visual Surface Hierarchy
 Defined in [`apps/studio/src/styles/ui-hierarchy.css`](../apps/studio/src/styles/ui-hierarchy.css) using `light-dark()` tokens so Light, Dark, and High-Contrast AAA modes maintain identical visual clarity:
@@ -24,13 +28,16 @@ Defined in [`apps/studio/src/styles/ui-hierarchy.css`](../apps/studio/src/styles
 | **Tier 3 · Inspector** | `--ui-surface-inspector` | Right Property Inspector & Live Preview dock | Calm, structured property sheet with crisp section dividers |
 | **Tier 4 · Work Area** | `--ui-surface-workarea` | Graph Canvas & Vector Design Artboard | Highest clarity primary surface where nodes, wires, and designs live |
 
-### 1.3 The 3-Tier Action Hierarchy (Progressive Disclosure)
-Avoid the classic "AI UI anti-pattern" where every feature request produces permanently visible buttons:
+### 1.3 The 3-Tier Action Hierarchy & Zero Text Cut-Off (Progressive Disclosure)
+Avoid the classic "AI UI anti-pattern" where every feature request produces permanently visible buttons or crushes dock tabs:
 
 | Anti-Pattern (Forbidden) | Rule 9 Standard (Mandatory) |
 |---|---|
+| 5–6 inline dock header buttons (`←`, `→`, `↓`, `⬒`, `❐`, `◀`) crushing open panel tabs (`S…`, `P…`) | **1 compact `⋯` Dock Zone Menu** per dock bar freeing ~90–120px so every open panel tab stays readable |
 | 4 permanently visible export buttons (`Figma Plugin`, `Figma JSON`, `Tokens`, `SVG`) | **1 calm `⬇ Export ▾` menu** containing all export targets |
 | 8 separate `+ Frame`, `+ Rect`, `+ Ellipse`, `+ Vector`, `+ Text`, `+ Comp`, `+ Inst`, `+ Var` toolbar buttons wrapping across 2–3 rows | **1 `+ Insert ▾` menu** on the toolbar + direct drag-and-drop from the left **Toolbox/Palette** |
+| 12 inline buttons in Solution Explorer or 13 buttons in the Graph bottom HUD clipping in Split Mode | **3–7 universal controls + 1 `⋯` Actions/Options menu** (`Solution Actions`, `Timeline Actions`, `Graph Canvas Options`) |
+| Wordy toolbar buttons (`Desk \| Tab \| Mob`, `✎ Design`, `⌖ Inspect`, `Reset`) + decorative URL bar clipping inside a `292px` dock | **Icon-only controls (`🖥 ▭ 📱 ✎ ⌖ ↺`)** + `@container (max-width: 420px)` hiding decorative URL/dots automatically |
 | Always-visible 44px AI prompt bar permanently shrinking the canvas | **1 subtle `✨ AI` toggle** that floats the prompt bar on demand and closes with `Escape` |
 | 10 inline stage buttons squeezing document tabs | **3 primary daily modes** (`◈ Graph · ◫ Split · 🎨 Design`) + **1 `Views ▾` menu** for the 7 specialized inspection/simulation views (`Alt+1..9`) |
 | 16 topbar dropdowns & badges overlapping at `1280px` | Universal icon-only tools (`↶`, `↷`, `⌘K`, `?`, `⚙`, Theme) + calm grouped menus (`Layout ▾`, `Export ▾`) + **1 Primary CTA (`λ Prove`)** |

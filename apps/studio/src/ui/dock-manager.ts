@@ -1,6 +1,7 @@
 import { escapeHtml } from '@leanui/core';
 import { positionFloatingMenu } from './context-menu.js';
 import { getRequiredEl } from './dom.js';
+import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 import {
   animateTabFlip,
   announceTabStatus,
@@ -77,7 +78,7 @@ const PANEL_META: Record<DockPanelId, { label: string; short: string; icon: stri
   uno: { label: 'Uno 7', short: 'Uno', icon: '⚡', elId: 'panel-uno' },
   ferro: { label: 'FerroUI', short: 'Ferro', icon: '🦀', elId: 'panel-ferro' },
   console: { label: 'Console', short: 'Log', icon: '▤', elId: 'panel-console' },
-  mcp: { label: 'Agent & MCP', short: 'AI/MCP', icon: '🤖', elId: 'panel-mcp' }
+  mcp: { label: 'Agent', short: 'Agent', icon: '🤖', elId: 'panel-mcp' }
 };
 
 const ZONE_LABELS: Record<DockZoneId, string> = {
@@ -1391,46 +1392,91 @@ export class DockManager {
           .join('');
 
         const showDesktopChrome = !isNarrow || zoneId === 'bottom';
-        const splitBtnHtml =
-          !collapsed && !isNarrow
-            ? `<button type="button" class="dock-icon-btn${isSplit ? ' active' : ''}" data-split-zone="${zoneId}" title="${isSplit ? 'Unsplit panes' : isHorizontalSplit ? 'Split horizontally (2 panes side-by-side)' : 'Split vertically (2 panes stacked)'}">${isHorizontalSplit ? '◫' : '⊟'}</button>`
-            : '';
-
-        const floatBtnHtml =
-          state.active && !collapsed && !isNarrow
-            ? `<button type="button" class="dock-icon-btn" data-float-panel="${state.active}" data-float-from="${zoneId}" title="Pop out '${PANEL_META[state.active].label}' as floating window">❐</button>`
-            : '';
-
-        const moveBtnsHtml =
-          state.active && !collapsed && !isNarrow
-            ? moveTargets
-                .map(
-                  (tz) =>
-                    `<button type="button" class="dock-icon-btn" data-move-active="${state.active}" data-move-to="${tz}" title="Move '${PANEL_META[state.active!].label}' → ${zoneIcons[tz].title}">${zoneIcons[tz].ico}</button>`
-                )
-                .join('')
-            : '';
-
-        const closeBtnHtml = !showDesktopChrome
-          ? ''
-          : zoneId === 'centerSplit'
+        const isMaxZone = this.maximizedZone?.zoneId === zoneId;
+        const zoneMenuBtnHtml = showDesktopChrome
+          ? `<button type="button" class="dock-icon-btn" data-dock-zone-menu="${zoneId}" aria-haspopup="menu" title="Panel Actions (Split, Float, Move, Maximize, Collapse)">⋯</button>`
+          : '';
+        const closeBtnHtml =
+          showDesktopChrome && zoneId === 'centerSplit'
             ? `<button type="button" class="dock-icon-btn" data-close-center-split="1" title="Close Center Split">×</button>`
-            : `<button type="button" class="dock-icon-btn" data-toggle-zone="${zoneId}" title="${collapsed ? 'Expand dock' : 'Collapse to icon rail'}">${collapsed ? '□' : '—'}</button>`;
+            : '';
 
         els.header.innerHTML = `
           <div class="dock-tab-strip-wrap">
             <button type="button" class="dock-scroll-btn" data-tab-scroll="prev" aria-label="Scroll ${ZONE_LABELS[zoneId]} tabs left" title="Scroll tabs left" hidden>‹</button>
             <div class="dock-tab-list tab-strip-scroll" role="tablist" aria-label="${escapeHtml(ZONE_LABELS[zoneId])} panels">${tabsHtml || `<span class="dock-empty-lbl">Drop panel here</span>`}</div>
             <button type="button" class="dock-scroll-btn" data-tab-scroll="next" aria-label="Scroll ${ZONE_LABELS[zoneId]} tabs right" title="Scroll tabs right" hidden>›</button>
-            <button type="button" class="dock-scroll-btn dock-overflow-btn" data-tab-overflow="${zoneId}" aria-label="All tabs in ${ZONE_LABELS[zoneId]}" aria-haspopup="menu" title="All ${state.panels.length} tabs in ${ZONE_LABELS[zoneId]} (jump or reorder)" hidden>▾</button>
+            <button type="button" class="dock-scroll-btn dock-overflow-btn" data-tab-overflow="${zoneId}" aria-label="All tabs in ${ZONE_LABELS[zoneId]}" aria-haspopup="menu" title="All ${state.panels.length} tabs in ${ZONE_LABELS[zoneId]}" hidden>▾</button>
           </div>
           <div class="dock-zone-actions">
-            ${moveBtnsHtml ? `<span class="dock-move-cluster">${moveBtnsHtml}</span>` : ''}
-            ${splitBtnHtml}
-            ${floatBtnHtml}
+            ${zoneMenuBtnHtml}
             ${closeBtnHtml}
           </div>
         `;
+
+        els.header.querySelector<HTMLButtonElement>('[data-dock-zone-menu]')?.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const btn = ev.currentTarget as HTMLButtonElement;
+          const activeMeta = state.active ? PANEL_META[state.active] : null;
+          openAnchoredToolbarMenu(
+            btn,
+            [
+              { kind: 'heading', label: `${ZONE_LABELS[zoneId]}${activeMeta ? ` · ${activeMeta.label}` : ''}` },
+              ...(!collapsed && !isNarrow
+                ? [
+                    {
+                      id: `dz_split_${zoneId}`,
+                      icon: isHorizontalSplit ? '◫' : '⊟',
+                      label: isSplit ? 'Unsplit Panes' : isHorizontalSplit ? 'Split Side-by-Side' : 'Split Stacked Panes',
+                      onSelect: () => this.toggleZoneSplit(zoneId)
+                    }
+                  ]
+                : []),
+              ...(state.active && !collapsed && !isNarrow
+                ? [
+                    {
+                      id: `dz_float_${zoneId}`,
+                      icon: '❐',
+                      label: `Pop Out "${activeMeta?.label}" as Window`,
+                      onSelect: () => this.floatPanel(state.active!, zoneId)
+                    },
+                    { kind: 'separator' as const },
+                    { kind: 'heading' as const, label: `Move "${activeMeta?.label}" To` },
+                    ...moveTargets.map((tz) => ({
+                      id: `dz_move_${zoneId}_${tz}`,
+                      icon: zoneIcons[tz].ico,
+                      label: ZONE_LABELS[tz],
+                      onSelect: () => this.movePanelToZone(state.active!, tz, false)
+                    }))
+                  ]
+                : []),
+              { kind: 'separator' },
+              {
+                id: `dz_max_${zoneId}`,
+                icon: isMaxZone ? '⤡' : '⤢',
+                label: isMaxZone ? 'Restore Zone Size' : 'Maximize Zone',
+                onSelect: () => this.toggleMaximizeZone(zoneId)
+              },
+              ...(zoneId !== 'centerSplit'
+                ? [
+                    {
+                      id: `dz_col_${zoneId}`,
+                      icon: collapsed ? '□' : '—',
+                      label: collapsed ? 'Expand Dock' : 'Collapse to Icon Rail',
+                      onSelect: () => this.toggleZoneCollapse(zoneId)
+                    }
+                  ]
+                : []),
+              {
+                id: `dz_reset_${zoneId}`,
+                icon: '↺',
+                label: 'Reset Default IDE Layout',
+                onSelect: () => this.applyPreset('ide')
+              }
+            ],
+            `dock-zone-menu-${zoneId}`
+          );
+        });
 
         const newTabList = els.header.querySelector<HTMLElement>('.dock-tab-list');
         if (newTabList) {

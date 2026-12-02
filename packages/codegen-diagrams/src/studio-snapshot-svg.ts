@@ -54,7 +54,7 @@ export type StudioSnapshotPanelId =
 
 export const ALL_STUDIO_SNAPSHOT_PANELS: Array<{ id: StudioSnapshotPanelId; label: string; icon: string }> = [
   { id: 'explorer', label: 'Solution Explorer', icon: '⊞' },
-  { id: 'palette', label: 'Node Palette (75 Kinds)', icon: '◈' },
+  { id: 'palette', label: 'Node Palette (208 Kinds)', icon: '◈' },
   { id: 'inspector', label: 'Property Inspector', icon: '⚙' },
   { id: 'preview', label: 'Live Preview', icon: '▶' },
   { id: 'monitor', label: 'State & Invariant Timeline', icon: '⏱' },
@@ -196,7 +196,7 @@ export function mergeInteractionAnnotations(
   return out;
 }
 
-/** Renders the Studio Top IDE Toolbar strip at `(0, 0)` with width `W` and height `40`. */
+/** Renders the Rule 9 Studio Top IDE Toolbar strip at `(0, 0)` with width `W` and height `40`. */
 function renderStudioTopbarSvg(
   graph: SpecGraph,
   W: number,
@@ -205,19 +205,22 @@ function renderStudioTopbarSvg(
   highlight = false
 ): string {
   const pal = PALETTES[theme];
+  const chromeBg = theme === 'dark' ? '#141b28' : '#f4f6fa';
   const btnBg = theme === 'dark' ? '#1e293b' : '#ffffff';
   const btnBorder = pal.borderStrong;
   const isOk = !verificationSummary.startsWith('✗');
   const proveBg = theme === 'dark' ? '#f8fafc' : '#0f172a';
   const proveFg = theme === 'dark' ? '#0f172a' : '#ffffff';
-  const pillW = Math.min(148, Math.max(104, verificationSummary.length * 5.8 + 20));
-  const showMiddle = W >= 920;
+  const pillW = Math.min(144, Math.max(104, verificationSummary.length * 5.8 + 20));
+  const showMiddle = W >= 860;
+  // Right cluster: λ Prove (62) + gap(6) + Verified Pill (pillW) + gap(6) + 4 icon buttons (4*26 = 104) + padding(10)
+  const rightW = 62 + 6 + pillW + 6 + 108 + 10;
 
   return `
   <g class="studio-topbar">
-    <rect x="0" y="0" width="${W}" height="40" fill="${pal.bgHeader}" />
+    <rect x="0" y="0" width="${W}" height="40" fill="${chromeBg}" />
     <line x1="0" y1="40" x2="${W}" y2="40" stroke="${highlight ? pal.accentFocus : pal.border}" stroke-width="${highlight ? 2 : 1}" />
-    <!-- Brand -->
+    <!-- Brand & Editable Title -->
     <rect x="10" y="9" width="22" height="22" rx="5" fill="${proveBg}" />
     <text x="21" y="24" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="800" fill="${proveFg}">λ</text>
     <text x="38" y="24" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="800" fill="${pal.textPrimary}">LeanUI</text>
@@ -225,62 +228,52 @@ function renderStudioTopbarSvg(
     <rect x="94" y="9" width="112" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
     <text x="102" y="23.5" font-family="ui-monospace,monospace" font-size="10" font-weight="700" fill="${pal.textPrimary}">${escXml(trunc(graph.title, 14))}</text>
 
-    <!-- Preset + Add Node + Templates + CmdK -->
-    <rect x="214" y="9" width="106" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-    <text x="222" y="23.5" font-family="Inter,system-ui,sans-serif" font-size="9.5" fill="${pal.textSecondary}">${escXml(trunc(graph.title, 13))} ▾</text>
+    <!-- Sample Picker + Universal Quick Actions -->
+    <rect x="214" y="9" width="118" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
+    <text x="222" y="23.5" font-family="Inter,system-ui,sans-serif" font-size="9.5" fill="${pal.textSecondary}">${escXml(trunc(graph.title, 14))} ▾</text>
 
-    <rect x="326" y="9" width="56" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-    <text x="354" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.5" font-weight="600" fill="${pal.textPrimary}">+ Node</text>
+    <rect x="338" y="9" width="56" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
+    <text x="366" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.5" font-weight="600" fill="${pal.textPrimary}">+ Node</text>
 
-    <rect x="388" y="9" width="66" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-    <text x="421" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.5" fill="${pal.textSecondary}">Templates</text>
+    <rect x="400" y="9" width="32" height="22" rx="5" fill="${pal.bgSubtle}" stroke="${btnBorder}" stroke-width="0.9" />
+    <text x="416" y="23.5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" font-weight="700" fill="${pal.textPrimary}">⌘K</text>
 
-    <rect x="460" y="9" width="32" height="22" rx="5" fill="${pal.bgSubtle}" stroke="${btnBorder}" stroke-width="0.9" />
-    <text x="476" y="23.5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" font-weight="700" fill="${pal.textPrimary}">⌘K</text>
+    <rect x="438" y="9" width="46" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
+    <text x="461" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10.5" fill="${pal.textSecondary}">↶  ↷</text>
 
     ${
       showMiddle
         ? `
-    <!-- Undo/Redo + Layout + Dock Preset + Panels + Export -->
-    <rect x="500" y="9" width="44" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-    <text x="522" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10.5" fill="${pal.textSecondary}">↶  ↷</text>
+    <!-- Progressive Disclosure Menus: Layout ▾ & Export ▾ -->
+    <line x1="492" y1="11" x2="492" y2="29" stroke="${pal.border}" stroke-width="1" />
+    <rect x="500" y="9" width="76" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
+    <text x="538" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.2" font-weight="600" fill="${pal.textPrimary}">⊞ Layout ▾</text>
 
-    <rect x="550" y="9" width="112" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-    <text x="558" y="23.5" font-family="Inter,system-ui,sans-serif" font-size="9.2" fill="${pal.textSecondary}">DAG Layered ▾</text>
-    <line x1="628" y1="9" x2="628" y2="31" stroke="${btnBorder}" stroke-width="0.8" />
-    <text x="645" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9" font-weight="600" fill="${pal.textPrimary}">Layout</text>
-
-    <rect x="668" y="9" width="84" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-    <text x="676" y="23.5" font-family="Inter,system-ui,sans-serif" font-size="9.2" fill="${pal.textSecondary}">IDE Default ▾</text>
-
-    <rect x="758" y="9" width="48" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-    <text x="782" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.2" fill="${pal.textSecondary}">Panels</text>
-
-    <rect x="812" y="9" width="48" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-    <text x="836" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.2" font-weight="600" fill="${pal.textPrimary}">Export</text>`
+    <rect x="582" y="9" width="74" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
+    <text x="619" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.2" font-weight="600" fill="${pal.textPrimary}">⬇ Export ▾</text>`
         : ''
     }
 
-    <!-- Right Controls: λ Prove + Verified Pill + Docs + AAA + Density + Theme -->
-    <g transform="translate(${W - (248 + pillW)}, 0)">
-      <rect x="0" y="9" width="60" height="22" rx="6" fill="${proveBg}" />
-      <text x="30" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.8" font-weight="800" fill="${proveFg}">λ Prove</text>
+    <!-- Right Controls: 1 Primary CTA (λ Prove) + Verified Pill + Icon Utilities (Docs, ?, ⚙, Theme) -->
+    <g transform="translate(${W - rightW}, 0)">
+      <rect x="0" y="9" width="62" height="22" rx="6" fill="${proveBg}" />
+      <text x="31" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.8" font-weight="800" fill="${proveFg}">λ Prove</text>
 
-      <rect x="66" y="9" width="${pillW}" height="22" rx="11" fill="${isOk ? pal.emeraldBg : pal.roseBg}" stroke="${isOk ? pal.emerald : pal.rose}" stroke-opacity="0.45" stroke-width="1" />
-      <circle cx="77" cy="20" r="3.2" fill="${isOk ? pal.emerald : pal.rose}" />
-      <text x="${77 + (pillW - 14) / 2}" y="23.5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.2" font-weight="700" fill="${isOk ? pal.emerald : pal.rose}">${escXml(trunc(verificationSummary.replace(/^[✓✗]\s*/, ''), 20))}</text>
+      <rect x="68" y="9" width="${pillW}" height="22" rx="11" fill="${isOk ? pal.emeraldBg : pal.roseBg}" stroke="${isOk ? pal.emerald : pal.rose}" stroke-opacity="0.45" stroke-width="1" />
+      <circle cx="79" cy="20" r="3.2" fill="${isOk ? pal.emerald : pal.rose}" />
+      <text x="${79 + (pillW - 14) / 2}" y="23.5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.2" font-weight="700" fill="${isOk ? pal.emerald : pal.rose}">${escXml(trunc(verificationSummary.replace(/^[✓✗]\s*/, ''), 20))}</text>
 
-      <rect x="${72 + pillW}" y="9" width="42" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-      <text x="${93 + pillW}" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.2" font-weight="600" fill="${pal.textPrimary}">Docs</text>
+      <rect x="${74 + pillW}" y="9" width="24" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
+      <text x="${86 + pillW}" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" fill="${pal.textPrimary}">📖</text>
 
-      <rect x="${119 + pillW}" y="9" width="32" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-      <text x="${135 + pillW}" y="23.5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" font-weight="700" fill="${pal.textSecondary}">AAA</text>
+      <rect x="${102 + pillW}" y="9" width="24" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
+      <text x="${114 + pillW}" y="23.5" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" font-weight="700" fill="${pal.textSecondary}">?</text>
 
-      <rect x="${156 + pillW}" y="9" width="54" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-      <text x="${183 + pillW}" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9" fill="${pal.textSecondary}">Normal ▾</text>
+      <rect x="${130 + pillW}" y="9" width="24" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
+      <text x="${142 + pillW}" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10.5" fill="${pal.textSecondary}">⚙</text>
 
-      <rect x="${215 + pillW}" y="9" width="24" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
-      <text x="${227 + pillW}" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10.5" fill="${pal.textPrimary}">${theme === 'dark' ? '☀' : '☾'}</text>
+      <rect x="${158 + pillW}" y="9" width="24" height="22" rx="5" fill="${btnBg}" stroke="${btnBorder}" stroke-width="0.9" />
+      <text x="${170 + pillW}" y="23.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10.5" fill="${pal.textPrimary}">${theme === 'dark' ? '☀' : '☾'}</text>
     </g>
   </g>`;
 }
@@ -384,7 +377,18 @@ function renderPanelInnerSvg(
           ]
         }
       ];
-      let cy = 44;
+      const segW = Math.floor((w - 24) / 4);
+      const tierLabels = ['All', 'Atom', 'Comp', 'UI'];
+      const tierSeg = tierLabels
+        .map((lbl, idx) => {
+          const sx = 12 + idx * segW;
+          const act = idx === 0;
+          return `
+            <rect x="${sx}" y="39" width="${segW - 2}" height="18" rx="4" fill="${act ? pal.bgSurface : 'transparent'}" />
+            <text x="${sx + (segW - 2) / 2}" y="51" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="${act ? 700 : 600}" fill="${act ? pal.textPrimary : pal.textMuted}">${lbl}</text>`;
+        })
+        .join('\n');
+      let cy = 66;
       const chunks: string[] = [];
       for (const g of groups) {
         if (cy + 20 > h - 14) break;
@@ -402,10 +406,10 @@ function renderPanelInnerSvg(
         cy += 4;
       }
       inner = `
-        <rect x="10" y="10" width="${w - 86}" height="24" rx="5" fill="${pal.bgNodeCode}" stroke="${pal.border}" stroke-width="0.9" />
-        <text x="18" y="25.5" font-family="Inter,system-ui,sans-serif" font-size="9.8" fill="${pal.textMuted}">Filter 75 node kinds…</text>
-        <rect x="${w - 70}" y="10" width="60" height="24" rx="5" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.9" />
-        <text x="${w - 40}" y="25.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.2" font-weight="600" fill="${pal.textPrimary}">Templates</text>
+        <rect x="10" y="10" width="${w - 20}" height="24" rx="5" fill="${pal.bgNodeCode}" stroke="${pal.border}" stroke-width="0.9" />
+        <text x="18" y="25.5" font-family="Inter,system-ui,sans-serif" font-size="9.5" fill="${pal.textMuted}">Search 208 nodes…</text>
+        <rect x="10" y="37" width="${w - 20}" height="22" rx="6" fill="${pal.bgHeader}" stroke="${pal.border}" stroke-width="0.8" />
+        ${tierSeg}
         ${chunks.join('\n')}`;
       break;
     }
@@ -499,31 +503,46 @@ function renderPanelInnerSvg(
     }
 
     case 'preview': {
+      const showUrl = w >= 380;
+      const barRight = w - 16;
       inner = `
-        <!-- Browser Device Chrome Bar -->
+        <!-- Rule 9 Browser Chrome Bar (icon-only controls; URL auto-hides in narrow docks) -->
         <rect x="10" y="10" width="${w - 20}" height="28" rx="6" fill="${pal.bgHeader}" stroke="${pal.border}" stroke-width="0.9" />
+        ${
+          showUrl
+            ? `
         <circle cx="22" cy="24" r="3.5" fill="#ef4444" />
         <circle cx="33" cy="24" r="3.5" fill="#f59e0b" />
         <circle cx="44" cy="24" r="3.5" fill="#10b981" />
-        <rect x="56" y="15" width="${Math.max(80, w - 252)}" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.border}" stroke-width="0.7" />
-        <text x="64" y="27" font-family="ui-monospace,monospace" font-size="8.8" fill="${pal.textMuted}">leanui://${escXml(trunc(graph.title, 18))}</text>
-        <rect x="${w - 188}" y="15" width="76" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.8" />
-        <text x="${w - 150}" y="27" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.5" font-weight="700" fill="${pal.textPrimary}">Desk · Tab · Mob</text>
-        <rect x="${w - 106}" y="15" width="52" height="18" rx="4" fill="${pal.accentFocus}" fill-opacity="0.14" stroke="${pal.accentFocus}" stroke-width="0.9" />
-        <text x="${w - 80}" y="27" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.5" font-weight="700" fill="${pal.accentFocus}">⌖ Inspect</text>
-        <rect x="${w - 49}" y="15" width="34" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.8" />
-        <text x="${w - 32}" y="27" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.5" fill="${pal.textSecondary}">Reset</text>
+        <rect x="56" y="15" width="${Math.max(96, w - 210)}" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.border}" stroke-width="0.7" />
+        <text x="64" y="27" font-family="ui-monospace,monospace" font-size="8.8" fill="${pal.textMuted}">leanui://${escXml(trunc(graph.title, 20))}</text>`
+            : ''
+        }
+        <g transform="translate(${showUrl ? barRight - 134 : Math.max(16, (w - 134) / 2)}, 15)">
+          <rect x="0" y="0" width="64" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.8" />
+          <text x="32" y="12.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9" fill="${pal.textPrimary}">🖥  ▭  📱</text>
+          <rect x="69" y="0" width="19" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.8" />
+          <text x="78.5" y="12.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.5" fill="${pal.textPrimary}">✎</text>
+          <rect x="92" y="0" width="19" height="18" rx="4" fill="${pal.accentFocus}" fill-opacity="0.14" stroke="${pal.accentFocus}" stroke-width="0.9" />
+          <text x="101.5" y="12.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.5" font-weight="700" fill="${pal.accentFocus}">⌖</text>
+          <rect x="115" y="0" width="19" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.8" />
+          <text x="124.5" y="12.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.5" fill="${pal.textSecondary}">↺</text>
+        </g>
 
         <!-- Embedded Live App Preview Frame -->
         ${renderMiniLiveUiSvg(graph, rt, 12, 46, w - 24, h - 88, pal, `${clipId}_live`)}
 
         <!-- Connected Multi-Screen Quick Jump Footer -->
         <rect x="10" y="${h - 34}" width="${w - 20}" height="24" rx="5" fill="${pal.bgHeader}" stroke="${pal.border}" stroke-width="0.8" />
-        <text x="18" y="${h - 19}" font-family="ui-monospace,monospace" font-size="8.5" font-weight="700" fill="${pal.textMuted}">CONNECTED:</text>
-        <rect x="82" y="${h - 30}" width="84" height="16" rx="4" fill="${pal.bgSurface}" stroke="${pal.border}" stroke-width="0.8" />
-        <text x="124" y="${h - 19}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.5" fill="${pal.textPrimary}">→ TaskManager</text>
-        <rect x="172" y="${h - 30}" width="84" height="16" rx="4" fill="${pal.bgSurface}" stroke="${pal.border}" stroke-width="0.8" />
-        <text x="214" y="${h - 19}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.5" fill="${pal.textPrimary}">→ ValidatedForm</text>`;
+        <text x="18" y="${h - 19}" font-family="ui-monospace,monospace" font-size="8.5" font-weight="700" fill="${pal.textMuted}">LINKS:</text>
+        <rect x="62" y="${h - 30}" width="84" height="16" rx="4" fill="${pal.bgSurface}" stroke="${pal.border}" stroke-width="0.8" />
+        <text x="104" y="${h - 19}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.5" fill="${pal.textPrimary}">→ TaskManager</text>
+        ${
+          w >= 255
+            ? `<rect x="152" y="${h - 30}" width="86" height="16" rx="4" fill="${pal.bgSurface}" stroke="${pal.border}" stroke-width="0.8" />
+               <text x="195" y="${h - 19}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.5" fill="${pal.textPrimary}">→ ValidatedForm</text>`
+            : ''
+        }`;
       break;
     }
 
@@ -548,27 +567,25 @@ function renderPanelInnerSvg(
       });
 
       inner = `
-        <!-- Timeline Controls -->
-        <text x="12" y="23" font-family="Inter,system-ui,sans-serif" font-size="9.5" font-weight="800" letter-spacing="0.05em" fill="${pal.textMuted}">STATE &amp; INVARIANT TIMELINE · STEP #${curIdx}/${curIdx}</text>
-        <rect x="10" y="32" width="108" height="24" rx="5" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.9" />
-        <text x="64" y="47.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="${pal.textPrimary}">⏮  ◀  ▶  ⏭</text>
-        <rect x="124" y="32" width="54" height="24" rx="5" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.9" />
-        <text x="151" y="47.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9" fill="${pal.textSecondary}">↺ Reset</text>
-        <rect x="184" y="32" width="60" height="24" rx="5" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.9" />
-        <text x="214" y="47.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9" fill="${pal.textSecondary}">⑂ Fork</text>
-        <rect x="250" y="32" width="${Math.max(66, w - 260)}" height="24" rx="5" fill="${pal.emeraldBg}" stroke="${pal.emerald}" stroke-opacity="0.45" stroke-width="0.9" />
-        <text x="${250 + Math.max(66, w - 260) / 2}" y="47.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9" font-weight="700" fill="${pal.emerald}">✓ Export Test</text>
+        <!-- Rule 9 Compact Timeline Header (#step + ↺ + ⋯) -->
+        <text x="12" y="23" font-family="Inter,system-ui,sans-serif" font-size="9.2" font-weight="800" letter-spacing="0.04em" fill="${pal.textMuted}">TIMELINE · #${curIdx}/${curIdx}</text>
+        <rect x="${w - 60}" y="10" width="22" height="20" rx="5" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.8" />
+        <text x="${w - 49}" y="23" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.5" fill="${pal.textSecondary}">↺</text>
+        <rect x="${w - 34}" y="10" width="24" height="20" rx="5" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.8" />
+        <text x="${w - 22}" y="23" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="700" fill="${pal.textPrimary}">⋯</text>
 
-        <!-- Scrubber Track -->
-        <rect x="14" y="68" width="${w - 28}" height="6" rx="3" fill="${pal.border}" />
-        <rect x="14" y="68" width="${(w - 28) * 0.85}" height="6" rx="3" fill="${pal.accentFocus}" />
-        <circle cx="${14 + (w - 28) * 0.85}" cy="71" r="7" fill="${pal.accentFocus}" stroke="#ffffff" stroke-width="2" />
+        <!-- Transport + Scrubber Track -->
+        <rect x="10" y="36" width="96" height="22" rx="5" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="0.9" />
+        <text x="58" y="50.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10.5" fill="${pal.textPrimary}">⏮ ◀ ▶ ⏭</text>
+        <rect x="114" y="44" width="${Math.max(40, w - 128)}" height="6" rx="3" fill="${pal.border}" />
+        <rect x="114" y="44" width="${Math.max(32, (w - 128) * 0.85)}" height="6" rx="3" fill="${pal.accentFocus}" />
+        <circle cx="${114 + Math.max(32, (w - 128) * 0.85)}" cy="47" r="6" fill="${pal.accentFocus}" stroke="#ffffff" stroke-width="2" />
 
         <!-- Invariant Status Banner -->
-        <rect x="10" y="88" width="${w - 20}" height="24" rx="5" fill="${pal.emeraldBg}" stroke="${pal.emerald}" stroke-opacity="0.4" stroke-width="0.9" />
-        <text x="20" y="103.5" font-family="ui-monospace,monospace" font-size="9.5" font-weight="700" fill="${pal.emerald}">✓ ${invs.length ? invs.map((i) => `${i.name}: Holds`).join(' · ') : 'All Invariants Hold (λ)'}</text>
+        <rect x="10" y="68" width="${w - 20}" height="24" rx="5" fill="${pal.emeraldBg}" stroke="${pal.emerald}" stroke-opacity="0.4" stroke-width="0.9" />
+        <text x="20" y="83.5" font-family="ui-monospace,monospace" font-size="9.2" font-weight="700" fill="${pal.emerald}">✓ ${escXml(trunc(invs.length ? invs.map((i) => `${i.name}: Holds`).join(' · ') : 'All Invariants Hold (λ)', Math.floor((w - 40) / 5.5)))}</text>
 
-        <text x="12" y="128" font-family="Inter,system-ui,sans-serif" font-size="9" font-weight="800" fill="${pal.textMuted}">STATE HISTORY TRACE (${frames.length})   ·   All  |  Changed  |  Violations</text>
+        <text x="12" y="110" font-family="Inter,system-ui,sans-serif" font-size="8.8" font-weight="800" fill="${pal.textMuted}">HISTORY (${frames.length})  ·  All | Changed | Violations</text>
         ${rows.join('\n')}`;
       break;
     }
@@ -813,23 +830,31 @@ function renderPanelInnerSvg(
     }
 
     case 'topbar': {
+      const stagePills = [
+        { lbl: '◈ Graph', w: 64, active: true },
+        { lbl: '◫ Split', w: 58, active: false },
+        { lbl: '🎨 Design', w: 68, active: false },
+        { lbl: 'Views ▾', w: 62, active: false }
+      ];
+      let px = w - 24 - stagePills.reduce((acc, p) => acc + p.w + 4, 0) - 6;
+      const pillsSvg = stagePills
+        .map((p) => {
+          const x0 = px;
+          px += p.w + 4;
+          return `
+            <rect x="${x0}" y="6" width="${p.w}" height="22" rx="5" fill="${p.active ? pal.accentFocus : pal.bgSurface}" stroke="${p.active ? pal.accentFocus : pal.border}" stroke-width="0.9" />
+            <text x="${x0 + p.w / 2}" y="20.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.8" font-weight="${p.active ? 700 : 600}" fill="${p.active ? '#ffffff' : pal.textSecondary}">${p.lbl}</text>`;
+        })
+        .join('\n');
       inner = `
         <g transform="translate(0, 14)">
           ${renderStudioTopbarSvg(graph, w, theme, opts.verificationSummary ?? '✓ Verified (0 err)', true)}
         </g>
-        <!-- Stage Mode Switcher Strip -->
+        <!-- Rule 9 Stage Mode Switcher Strip (3 Primary Modes + Views ▾ Menu) -->
         <g transform="translate(12, 72)">
           <rect x="0" y="0" width="${w - 24}" height="34" rx="7" fill="${pal.bgHeader}" stroke="${pal.borderStrong}" stroke-width="1" />
           <text x="14" y="21" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="700" fill="${pal.textPrimary}">● ${escXml(graph.title)}  ·  ValidatedForm  ·  TaskManager</text>
-          ${['◈ Graph', '⬡ Flow', '❖ Explode', '🧊 3D Orbit', '⊞ Multi', '▶ Proto', '◫ Stages', '⊞ Split']
-            .map((lbl, idx) => {
-              const bx = w - 24 - (8 - idx) * 70 - 8;
-              const act = idx === 0;
-              return `
-                <rect x="${bx}" y="6" width="66" height="22" rx="5" fill="${act ? pal.accentFocus : pal.bgSurface}" stroke="${act ? pal.accentFocus : pal.border}" stroke-width="0.9" />
-                <text x="${bx + 33}" y="20.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.8" font-weight="${act ? 700 : 600}" fill="${act ? '#ffffff' : pal.textSecondary}">${lbl}</text>`;
-            })
-            .join('\n')}
+          ${pillsSvg}
         </g>`;
       break;
     }
@@ -862,11 +887,12 @@ export function renderStudioPanelSvg(graph: SpecGraph, opts: DiagramRenderOption
 
   const panelFrame = `
   <g filter="url(#nodeShadow)">
-    <!-- Dock Panel Tab Header -->
+    <!-- Rule 9 Dock Panel Tab Header (clean tab + single ⋯ menu) -->
     <rect x="${pad}" y="${pad}" width="${panelW}" height="28" rx="7" fill="${pal.bgHeader}" stroke="${pal.borderStrong}" stroke-width="1" />
-    <rect x="${pad + 6}" y="${pad + 4}" width="176" height="22" rx="5" fill="${pal.bgSurface}" stroke="${pal.accentFocus}" stroke-width="1" />
+    <rect x="${pad + 6}" y="${pad + 4}" width="192" height="22" rx="5" fill="${pal.bgSurface}" stroke="${pal.accentFocus}" stroke-width="1" />
     <text x="${pad + 16}" y="${pad + 18.5}" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="700" fill="${pal.textPrimary}">${escXml(`${meta.icon} ${meta.label}`)}</text>
-    <text x="${pad + panelW - 14}" y="${pad + 18.5}" text-anchor="end" font-family="ui-monospace,monospace" font-size="9.5" fill="${pal.textMuted}">⬒ Split  ·  ❐ Float  ·  ✕</text>
+    <rect x="${pad + panelW - 30}" y="${pad + 5}" width="22" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.border}" stroke-width="0.8" />
+    <text x="${pad + panelW - 19}" y="${pad + 17.5}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="700" fill="${pal.textSecondary}">⋯</text>
     ${renderPanelInnerSvg(panelId, graph, opts, pad, pad + 26, panelW, panelH, `pnl_${panelId}`)}
   </g>`;
 
@@ -907,13 +933,16 @@ export function renderStudioAppSvg(graph: SpecGraph, opts: DiagramRenderOptions 
   const W = 1280;
   const H = 740;
   const topH = 40;
-  const leftW = 248;
-  const rightW = 312;
-  const bottomH = 148;
+  // Rule 9 Spatial Budget: compact matte docks give the Center Work Area maximum breathing room
+  const leftW = 236;
+  const rightW = 290;
+  const bottomH = 142;
   const centerX = leftW;
   const centerW = W - leftW - rightW;
   const stageTopH = 30;
   const stageCanvasH = H - topH - bottomH - stageTopH;
+  const toolboxBg = theme === 'dark' ? '#121824' : '#eef2f8';
+  const inspectorBg = theme === 'dark' ? '#141b28' : '#f3f6fa';
 
   // Render REAL stage SVG embedded inside the center stage!
   const embedded = renderDiagramSvg(graph, {
@@ -933,29 +962,41 @@ export function renderStudioAppSvg(graph: SpecGraph, opts: DiagramRenderOptions 
   const stageOffY = topH + stageTopH + (stageCanvasH - 26 - embedded.height * sc) / 2;
 
   const leftTabs: Array<{ id: 'explorer' | 'palette' | 'inspector'; lbl: string }> = [
-    { id: 'explorer', lbl: '⊞ Solution' },
     { id: 'palette', lbl: '◈ Palette' },
+    { id: 'explorer', lbl: '⊞ Solution' },
     { id: 'inspector', lbl: '⚙ Inspect' }
   ];
   const rightTabs: Array<{ id: 'preview' | 'mcp' | 'monitor' | 'proofs' | 'lean'; lbl: string }> = [
     { id: 'preview', lbl: '▶ Preview' },
     { id: 'mcp', lbl: '🤖 Agent' },
     { id: 'monitor', lbl: '⏱ Time' },
-    { id: 'proofs', lbl: '✓ Proof' },
-    { id: 'lean', lbl: 'λ Lean' }
+    { id: 'proofs', lbl: '✓ Proof' }
   ];
-  const stageModes: Array<{ id: Exclude<DiagramExportMode, 'studio_app' | 'panel'>; lbl: string }> = [
-    { id: 'graph', lbl: '◈ Graph' },
-    { id: 'appflow', lbl: '⬡ Flow' },
-    { id: 'explode', lbl: '❖ Explode' },
-    { id: 'orbit3d', lbl: '🧊 Orbit' },
-    { id: 'multi', lbl: '⊞ Multi' },
-    { id: 'prototype', lbl: '▶ Proto' },
-    { id: 'stages', lbl: '◫ Stages' }
+  const stagePrimaryModes: Array<{ id: string; lbl: string; w: number; active: boolean }> = [
+    { id: 'graph', lbl: '◈ Graph', w: 62, active: stageMode === 'graph' },
+    { id: 'split', lbl: '◫ Split', w: 54, active: false },
+    { id: 'design', lbl: '🎨 Design', w: 66, active: false },
+    {
+      id: 'views',
+      lbl: stageMode === 'graph' ? 'Views ▾' : `${stageMode.slice(0, 6)} ▾`,
+      w: 62,
+      active: stageMode !== 'graph'
+    }
   ];
 
   const zoneRing = (zx: number, zy: number, zw: number, zh: number) =>
     `<rect x="${zx + 1.5}" y="${zy + 1.5}" width="${zw - 3}" height="${zh - 3}" rx="4" fill="none" stroke="${pal.accentFocus}" stroke-width="2.5" stroke-dasharray="6 3" />`;
+
+  let stagePillX = centerX + centerW - stagePrimaryModes.reduce((acc, m) => acc + m.w + 4, 0) - 6;
+  const stagePillsHtml = stagePrimaryModes
+    .map((m) => {
+      const mx = stagePillX;
+      stagePillX += m.w + 4;
+      return `
+        <rect x="${mx}" y="${topH + 5}" width="${m.w}" height="20" rx="5" fill="${m.active ? pal.accentFocus : pal.bgSurface}" stroke="${m.active ? pal.accentFocus : pal.border}" stroke-width="0.8" />
+        <text x="${mx + m.w / 2}" y="${topH + 18}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.4" font-weight="${m.active ? 700 : 600}" fill="${m.active ? '#ffffff' : pal.textSecondary}">${m.lbl}</text>`;
+    })
+    .join('\n');
 
   const body = `
   <defs>
@@ -964,43 +1005,37 @@ export function renderStudioAppSvg(graph: SpecGraph, opts: DiagramRenderOptions 
     </clipPath>
   </defs>
 
-  <!-- 1. TOP IDE TOOLBAR -->
+  <!-- 1. TOP IDE TOOLBAR (Rule 9 Matte Chrome) -->
   ${renderStudioTopbarSvg(graph, W, theme, opts.verificationSummary ?? '✓ Verified (0 err)', hl === 'topbar')}
 
-  <!-- 2. LEFT DOCK (Split Top: Palette/Solution + Bottom: Inspector) -->
+  <!-- 2. LEFT DOCK (Rule 9 Matte Toolbox Surface + Clean Tabs + Single ⋯ Menu) -->
   <g class="studio-left-dock">
-    <rect x="0" y="${topH}" width="${leftW}" height="${H - topH}" fill="${pal.bgHeader}" />
+    <rect x="0" y="${topH}" width="${leftW}" height="${H - topH}" fill="${toolboxBg}" />
     <line x1="${leftW}" y1="${topH}" x2="${leftW}" y2="${H}" stroke="${pal.borderStrong}" stroke-width="1" />
     ${leftTabs
       .map((t, i) => {
-        const tx = 6 + i * 78;
+        const tx = 6 + i * 67;
         const active = t.id === leftPanel;
         return `
-          <rect x="${tx}" y="${topH + 4}" width="74" height="22" rx="4" fill="${active ? pal.bgSurface : 'transparent'}" stroke="${active ? pal.borderStrong : 'none'}" stroke-width="0.8" />
-          <text x="${tx + 37}" y="${topH + 18.5}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.8" font-weight="${active ? 700 : 500}" fill="${active ? pal.textPrimary : pal.textMuted}">${t.lbl}</text>`;
+          <rect x="${tx}" y="${topH + 4}" width="65" height="22" rx="4" fill="${active ? pal.bgSurface : 'transparent'}" stroke="${active ? pal.borderStrong : 'none'}" stroke-width="0.8" />
+          <text x="${tx + 32.5}" y="${topH + 18.5}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.5" font-weight="${active ? 700 : 500}" fill="${active ? pal.textPrimary : pal.textMuted}">${t.lbl}</text>`;
       })
       .join('\n')}
+    <rect x="${leftW - 24}" y="${topH + 6}" width="18" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.border}" stroke-width="0.7" />
+    <text x="${leftW - 15}" y="${topH + 18}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="700" fill="${pal.textSecondary}">⋯</text>
     ${renderPanelInnerSvg(leftPanel, graph, opts, 6, topH + 28, leftW - 12, 312, 'app_left_top')}
-    <text x="12" y="${topH + 356}" font-family="Inter,system-ui,sans-serif" font-size="8.8" font-weight="800" fill="${pal.textMuted}">⚙ INSPECTOR (SPLIT DOCK)</text>
+    <text x="12" y="${topH + 356}" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="800" fill="${pal.textMuted}">⚙ INSPECTOR</text>
     ${renderPanelInnerSvg('inspector', graph, opts, 6, topH + 362, leftW - 12, H - topH - 368, 'app_left_bot')}
     ${hl === 'left' ? zoneRing(0, topH, leftW, H - topH) : ''}
   </g>
 
-  <!-- 3. CENTER DOCUMENT STAGE (Doc Tabs + 7 Stage Mode Pills + Live Canvas + Floating Toolbar) -->
+  <!-- 3. CENTER DOCUMENT STAGE (Primary Work Area + Clean 3-Mode Stage Bar + Compact Bottom HUD) -->
   <g class="studio-center-stage">
-    <rect x="${centerX}" y="${topH}" width="${centerW}" height="${stageTopH}" fill="${pal.bgHeader}" />
+    <rect x="${centerX}" y="${topH}" width="${centerW}" height="${stageTopH}" fill="${inspectorBg}" />
     <line x1="${centerX}" y1="${topH + stageTopH}" x2="${centerX + centerW}" y2="${topH + stageTopH}" stroke="${pal.border}" stroke-width="1" />
-    <rect x="${centerX + 8}" y="${topH + 4}" width="124" height="22" rx="5" fill="${pal.bgSurface}" stroke="${pal.accentFocus}" stroke-width="1" />
-    <text x="${centerX + 18}" y="${topH + 18.5}" font-family="Inter,system-ui,sans-serif" font-size="9.5" font-weight="700" fill="${pal.textPrimary}">● ${escXml(trunc(graph.title, 15))}</text>
-    ${stageModes
-      .map((m, idx) => {
-        const mx = centerX + centerW - (stageModes.length - idx) * 66 - 6;
-        const active = m.id === stageMode;
-        return `
-          <rect x="${mx}" y="${topH + 5}" width="62" height="20" rx="5" fill="${active ? pal.accentFocus : pal.bgSurface}" stroke="${active ? pal.accentFocus : pal.border}" stroke-width="0.8" />
-          <text x="${mx + 31}" y="${topH + 18}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.3" font-weight="${active ? 700 : 600}" fill="${active ? '#ffffff' : pal.textSecondary}">${m.lbl}</text>`;
-      })
-      .join('\n')}
+    <rect x="${centerX + 8}" y="${topH + 4}" width="136" height="22" rx="5" fill="${pal.bgSurface}" stroke="${pal.accentFocus}" stroke-width="1" />
+    <text x="${centerX + 18}" y="${topH + 18.5}" font-family="Inter,system-ui,sans-serif" font-size="9.5" font-weight="700" fill="${pal.textPrimary}">● ${escXml(trunc(graph.title, 17))}</text>
+    ${stagePillsHtml}
 
     <!-- Live Stage Background & Embedded Vector Diagram -->
     <rect x="${centerX}" y="${topH + stageTopH}" width="${centerW}" height="${stageCanvasH}" fill="${pal.bgCanvas}" />
@@ -1011,39 +1046,43 @@ export function renderStudioAppSvg(graph: SpecGraph, opts: DiagramRenderOptions 
       </g>
     </g>
 
-    <!-- Floating Bottom Canvas Toolbar -->
-    <rect x="${centerX + centerW / 2 - 178}" y="${topH + stageTopH + stageCanvasH - 34}" width="356" height="26" rx="13" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="1" filter="url(#nodeShadow)" />
-    <text x="${centerX + centerW / 2}" y="${topH + stageTopH + stageCanvasH - 17.5}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.2" font-weight="600" fill="${pal.textPrimary}">Pan  ·  Select  ·  Grid  ·  Trace  ·  Curve  ·  Map   |   −  100%  +  Fit</text>
+    <!-- Rule 9 Compact Floating Bottom Canvas HUD (Universal Icon Controls + ⋯ Options Menu) -->
+    <rect x="${centerX + centerW / 2 - 124}" y="${topH + stageTopH + stageCanvasH - 34}" width="248" height="26" rx="13" fill="${pal.bgSurface}" stroke="${pal.borderStrong}" stroke-width="1" filter="url(#nodeShadow)" />
+    <text x="${centerX + centerW / 2}" y="${topH + stageTopH + stageCanvasH - 17.5}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="9.2" font-weight="600" fill="${pal.textPrimary}">✋   ↖   ⊞   |   −  100%  +  Fit   |   ⋯</text>
     ${hl === 'center' ? zoneRing(centerX, topH, centerW, stageTopH + stageCanvasH) : ''}
   </g>
 
-  <!-- 4. BOTTOM DOCK (Verification Console & Omnidirectional Debugger) -->
+  <!-- 4. BOTTOM DOCK (Recessed Console & Debugger + Single ⋯ Menu) -->
   <g class="studio-bottom-dock">
-    <rect x="${centerX}" y="${H - bottomH}" width="${centerW}" height="${bottomH}" fill="${pal.bgHeader}" />
+    <rect x="${centerX}" y="${H - bottomH}" width="${centerW}" height="${bottomH}" fill="${inspectorBg}" />
     <line x1="${centerX}" y1="${H - bottomH}" x2="${centerX + centerW}" y2="${H - bottomH}" stroke="${pal.borderStrong}" stroke-width="1" />
     <rect x="${centerX + 8}" y="${H - bottomH + 4}" width="76" height="20" rx="4" fill="${bottomPanel === 'console' ? pal.bgSurface : 'transparent'}" stroke="${bottomPanel === 'console' ? pal.borderStrong : 'none'}" stroke-width="0.8" />
     <text x="${centerX + 46}" y="${H - bottomH + 17}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.8" font-weight="${bottomPanel === 'console' ? 700 : 500}" fill="${bottomPanel === 'console' ? pal.textPrimary : pal.textMuted}">▤ Console</text>
     <rect x="${centerX + 90}" y="${H - bottomH + 4}" width="72" height="20" rx="4" fill="${bottomPanel === 'debug' ? pal.bgSurface : 'transparent'}" stroke="${bottomPanel === 'debug' ? pal.borderStrong : 'none'}" stroke-width="0.8" />
     <text x="${centerX + 126}" y="${H - bottomH + 17}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.8" font-weight="${bottomPanel === 'debug' ? 700 : 500}" fill="${bottomPanel === 'debug' ? pal.textPrimary : pal.textMuted}">⌖ Debug</text>
+    <rect x="${centerX + centerW - 26}" y="${H - bottomH + 5}" width="18" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.border}" stroke-width="0.7" />
+    <text x="${centerX + centerW - 17}" y="${H - bottomH + 17}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="700" fill="${pal.textSecondary}">⋯</text>
     ${renderPanelInnerSvg(bottomPanel, graph, opts, centerX + 6, H - bottomH + 26, centerW - 12, bottomH - 32, 'app_bottom')}
     ${hl === 'bottom' ? zoneRing(centerX, H - bottomH, centerW, bottomH) : ''}
   </g>
 
-  <!-- 5. RIGHT DOCK (Split Top: Live Preview/Agent/Proofs + Bottom: Timeline) -->
+  <!-- 5. RIGHT DOCK (Rule 9 Matte Inspector/Preview Surface + Readable Tabs + Single ⋯ Menu) -->
   <g class="studio-right-dock">
-    <rect x="${W - rightW}" y="${topH}" width="${rightW}" height="${H - topH}" fill="${pal.bgHeader}" />
+    <rect x="${W - rightW}" y="${topH}" width="${rightW}" height="${H - topH}" fill="${inspectorBg}" />
     <line x1="${W - rightW}" y1="${topH}" x2="${W - rightW}" y2="${H}" stroke="${pal.borderStrong}" stroke-width="1" />
     ${rightTabs
       .map((t, i) => {
-        const tx = W - rightW + 5 + i * 60;
+        const tx = W - rightW + 6 + i * 64;
         const active = t.id === rightPanel;
         return `
-          <rect x="${tx}" y="${topH + 4}" width="58" height="22" rx="4" fill="${active ? pal.bgSurface : 'transparent'}" stroke="${active ? pal.borderStrong : 'none'}" stroke-width="0.8" />
-          <text x="${tx + 29}" y="${topH + 18.5}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.2" font-weight="${active ? 700 : 500}" fill="${active ? pal.textPrimary : pal.textMuted}">${t.lbl}</text>`;
+          <rect x="${tx}" y="${topH + 4}" width="62" height="22" rx="4" fill="${active ? pal.bgSurface : 'transparent'}" stroke="${active ? pal.borderStrong : 'none'}" stroke-width="0.8" />
+          <text x="${tx + 31}" y="${topH + 18.5}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.4" font-weight="${active ? 700 : 500}" fill="${active ? pal.textPrimary : pal.textMuted}">${t.lbl}</text>`;
       })
       .join('\n')}
+    <rect x="${W - 24}" y="${topH + 6}" width="18" height="18" rx="4" fill="${pal.bgSurface}" stroke="${pal.border}" stroke-width="0.7" />
+    <text x="${W - 15}" y="${topH + 18}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="700" fill="${pal.textSecondary}">⋯</text>
     ${renderPanelInnerSvg(rightPanel, graph, opts, W - rightW + 6, topH + 28, rightW - 12, 344, 'app_right_top')}
-    <text x="${W - rightW + 12}" y="${topH + 388}" font-family="Inter,system-ui,sans-serif" font-size="8.8" font-weight="800" fill="${pal.textMuted}">⏱ TIMELINE (SPLIT DOCK)</text>
+    <text x="${W - rightW + 12}" y="${topH + 388}" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="800" fill="${pal.textMuted}">⏱ TIMELINE</text>
     ${renderPanelInnerSvg('monitor', graph, opts, W - rightW + 6, topH + 394, rightW - 12, H - topH - 400, 'app_right_bot')}
     ${hl === 'right' ? zoneRing(W - rightW, topH, rightW, H - topH) : ''}
   </g>

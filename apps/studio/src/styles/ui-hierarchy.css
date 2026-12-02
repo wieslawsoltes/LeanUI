@@ -341,3 +341,248 @@
   padding: 0 9px;
   font-size: 11px;
 }
+
+/* -------------------------------------------------------------------------
+ * 6. ZERO-CUTOFF PANEL CHROME & RESPONSIVE CONTAINER QUERIES (RULE 9 PASS 2)
+ * ------------------------------------------------------------------------- */
+
+/* Spacious, readable Dock Panel Tabs (single ⋯ action button frees ~90px) */
+.dock-tabs-bar .dock-tab {
+  padding: 0 7px;
+  gap: 4px;
+  font-size: 11px;
+  height: 26px;
+}
+.dock-zone-actions {
+  gap: 2px;
+  padding-right: 4px;
+  flex-shrink: 0;
+}
+
+/* Single-row 4-equal-column Palette Tier Filter (zero wrapping at 220px!) */
+.palette-tier-seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: light-dark(rgba(15, 23, 42, 0.06), rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--ui-hairline);
+}
+.palette-tier-seg .filter-chip {
+  width: 100%;
+  min-width: 0;
+  padding: 3px 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: center;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.palette-tier-seg .filter-chip.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+/* Live Preview: container query hides decorative URL bar & dots in narrow docks */
+.preview-browser-frame {
+  container-type: inline-size;
+}
+.preview-browser-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+  flex-wrap: nowrap;
+}
+.preview-url {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.preview-bar-actions .stage-seg-btn {
+  padding: 0 6px;
+  font-size: 11px;
+}
+@container (max-width: 420px) {
+  .preview-browser-bar .browser-dots,
+  .preview-browser-bar .preview-url {
+    display: none;
+  }
+  .preview-browser-bar {
+    justify-content: center;
+  }
+}
+
+/* Console & Code Toolbars: strict single-row, zero text clipping */
+.console-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  padding: 4px 8px;
+  min-height: 30px;
+}
+.console-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.console-title-group .lean-kernel-badge {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+.code-toolbar {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  padding: 4px 8px;
+}
+.code-toolbar .code-filename {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-toolbar .code-filename > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.code-toolbar .copy-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+@container (max-width: 320px) {
+  .code-toolbar .code-filename > span:last-child {
+    max-width: 72px;
+  }
+}
+
+/* Solution Explorer: single-row slim actions & single-row scrollable filter chips */
+.explorer-actions-slim {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.explorer-actions-slim > #explorerNewModBtn {
+  flex: 1 1 auto;
+}
+.explorer-actions-slim > #explorerNewProjBtn {
+  flex: 1 1 auto;
+}
+.explorer-actions-slim > #explorerToggleExpandBtn,
+.explorer-actions-slim > #explorerActionsMenuBtn {
+  flex: 0 0 auto;
+  padding: 0 7px;
+}
+.explorer-title-row {
+  gap: 6px;
+  min-width: 0;
+}
+.explorer-title-wrap {
+  min-width: 0;
+  overflow: hidden;
+}
+.explorer-sln-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.explorer-filter-chips {
+  display: flex;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  gap: 3px;
+  scrollbar-width: none;
+}
+.explorer-filter-chips::-webkit-scrollbar {
+  display: none;
+}
+.explorer-filter-chips .filter-chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Debugger & Proofs toolbars: zero clipping & ellipsis status */
+.dbg-toolbar {
+  flex-wrap: nowrap !important;
+  overflow: hidden;
+}
+.dbg-status-wrap {
+  min-width: 0;
+  overflow: hidden;
+}
+.dbg-status-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dbg-transport {
+  flex-shrink: 0;
+}
+.proofs-topbar {
+  flex-wrap: nowrap !important;
+  gap: 6px;
+}
+.proof-kernel-pill {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proofs-actions {
+  flex-shrink: 0;
+}
+
+/* Keep Graph HUD compact & prevent HUD collisions in Split Mode */
+.canvas-hud-bottom {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  max-width: calc(100% - 16px);
+  gap: 2px;
+  padding: 3px 6px;
+}
+.center-stage-host.is-design-split .canvas-hud-top {
+  display: none;
+}
+.center-stage-host.is-design-split .minimap-wrap {
+  display: none;
+}
+.center-stage-host.is-design-split .selection-action-bar {
+  max-width: calc(100% - 16px);
+  overflow-x: auto;
+}
