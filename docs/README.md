@@ -65,6 +65,7 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 ### 2. 🖥️ Studio IDE & Debugging
 - **[All 12 Studio Panels & Interactions](./guide-studio-panels.md)** — Live annotated snapshot + click, drag, and shortcut playbook for every dockable panel and export dialog.
+- **[UI/UX Visual Hierarchy & Reusable Command Bar System (Rule 9)](./guide-ui-ux-hierarchy-and-toolbar-system.md)** — Mandatory 4-tier surface separation, 70%+ work-area dominance, progressive disclosure menus, and single-row `36px` Command Bar architecture.
 - **[Keyboard Shortcuts & Context Menus Reference](./guide-keyboard-shortcuts-and-context-menus.md)** — Complete keybinding cheat-sheet and right-click context menu catalog across Vector Designer, Split Mode, Graph Canvas, Palette, Live Preview, Explorer, Tabs, Console, Timeline, and 3D Stages.
 - **[Universal WYSIWYG Drag & Drop Guide](./guide-drag-and-drop-wysiwyg.md)** — Complete source × target matrix for dragging Solution items, Palette controls, States, Actions, Inspector properties, and Live Preview widgets.
 - **[Docking Workspace, Themes & Shortcuts](./06-docking-ide-and-themes.md)** — Customize all 12 dockable/floatable panels, High-Contrast WCAG AAA mode, density presets, mobile mode, and shortcuts.

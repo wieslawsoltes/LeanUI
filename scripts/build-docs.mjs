@@ -74,6 +74,7 @@ const DOC_SECTIONS = [
     summary: 'All 12 dockable panels, drag & drop, themes, and time-travel debugging.',
     pages: [
       { file: 'guide-studio-panels.md', slug: 'guide-studio-panels', label: 'All 12 Studio Panels & Actions', badge: 'Guide' },
+      { file: 'guide-ui-ux-hierarchy-and-toolbar-system.md', slug: 'guide-ui-ux-hierarchy-and-toolbar-system', label: 'UI/UX Hierarchy & Command Bar (Rule 9)', badge: 'New' },
       { file: 'guide-keyboard-shortcuts-and-context-menus.md', slug: 'guide-keyboard-shortcuts-and-context-menus', label: 'Keyboard Shortcuts & Context Menus', badge: 'New' },
       { file: 'guide-drag-and-drop-wysiwyg.md', slug: 'guide-drag-and-drop-wysiwyg', label: 'Universal WYSIWYG Drag & Drop', badge: 'Guide' },
       { file: '06-docking-ide-and-themes.md', slug: '06-docking-ide-and-themes', label: 'Docking, Themes & Shortcuts', badge: 'Guide' },

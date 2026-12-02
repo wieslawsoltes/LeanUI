@@ -11,6 +11,7 @@ import './styles/agent-workbench.css';
 import './styles/spatial-views.css';
 import './styles/studio-dnd.css';
 import './styles/design-canvas.css';
+import './styles/ui-hierarchy.css';
 
 import {
   COMPACT_VIEW_CSS,
@@ -211,6 +212,7 @@ import { renderAppFlowStage } from './ui/app-flow-stage.js';
 import { dropPaletteNodeOntoDesignStage, renderDesignCanvasStage, type DesignStageCallbacks } from './ui/design-canvas-stage.js';
 import { isStudioContextMenuOpen, positionFloatingMenu, showStudioContextMenu, type StudioContextMenuEntry } from './ui/context-menu.js';
 import { initKeyboardShortcutsHelp, openKeyboardShortcutsModal } from './ui/keybindings.js';
+import { openAnchoredToolbarMenu } from './ui/studio-toolbar.js';
 import { renderExplodeStage, setExplodeScope } from './ui/explode-stage.js';
 import { renderMultiViewStage } from './ui/multi-view-stage.js';
 import { measureAllLiveContentHints } from './ui/node-resizer.js';
@@ -684,6 +686,22 @@ function renderDocumentTabs(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-stage-mode]').forEach((btn) => {
     btn.classList.toggle('active', !showEmptyStage && btn.dataset.stageMode === mode);
   });
+
+  const moreBtn = document.getElementById('moreStagesMenuBtn');
+  if (moreBtn) {
+    const secondaryLabels: Record<string, string> = {
+      appflow: '⬡ Flow ▾',
+      explode: '❖ Explode ▾',
+      orbit3d: '🧊 3D Orbit ▾',
+      multi: '⊞ Multi ▾',
+      scratchpad: '✎ Scratchpad ▾',
+      prototype: '▶ Proto ▾',
+      stages: '⇄ Stages ▾'
+    };
+    const lbl = !showEmptyStage ? secondaryLabels[mode] : undefined;
+    moreBtn.textContent = lbl || 'Views ▾';
+    moreBtn.classList.toggle('active', Boolean(lbl));
+  }
 
   if (showEmptyStage) {
     renderWorkspaceEmptyStage();
@@ -3980,6 +3998,179 @@ function bootstrap(): void {
 
   // Initialize Keyboard Shortcuts Help button & modal (? / F1)
   initKeyboardShortcutsHelp();
+
+  // Wire Refined Topbar Menus (Rule 9: Progressive Disclosure — Layout, View Preferences & Secondary Views)
+  document.getElementById('layoutMenuBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const btn = e.currentTarget as HTMLElement;
+    const algos: Array<[LayoutMode, string]> = [
+      ['layered', 'DAG Layered'],
+      ['hierarchical', 'Swimlanes'],
+      ['grouped', 'Auto-Grouped'],
+      ['tree', 'View Tree'],
+      ['grid', 'Compact Grid']
+    ];
+    const presets: Array<[DockPresetKey, string]> = [
+      ['ide', 'IDE Default (70%+ Canvas)'],
+      ['graph', 'Graph Focus'],
+      ['design', 'Design & UI Focus'],
+      ['architecture', 'Proofs & Code']
+    ];
+    const panels: Array<[DockPanelId, string]> = [
+      ['palette', '◈ Node Palette (Toolbox)'],
+      ['explorer', '⊞ Solution Explorer'],
+      ['inspector', '⚙ Property Inspector'],
+      ['preview', '▶ Live Preview'],
+      ['monitor', '⏱ State & Invariant Timeline'],
+      ['debug', '⌖ Omnidirectional Debugger'],
+      ['proofs', '✓ Formal Proofs & Visualizer'],
+      ['lean', 'λ Lean 4 Specification'],
+      ['html', '◇ Standalone HTML'],
+      ['tsx', '⚛ React TSX'],
+      ['uno', '⚡ Uno 7 Reactor (C#)'],
+      ['ferro', '🦀 FerroUI (Rust)'],
+      ['console', '▤ Verification Console'],
+      ['mcp', '🤖 Agent & MCP']
+    ];
+    openAnchoredToolbarMenu(
+      btn,
+      [
+        {
+          id: 'lay_run',
+          icon: '⊞',
+          label: 'Run Auto-Layout on Graph',
+          shortcut: '⌥L',
+          tone: 'accent',
+          onSelect: () => document.getElementById('autoLayoutBtn')?.click()
+        },
+        { kind: 'separator' },
+        { kind: 'heading', label: 'Graph Layout Algorithm' },
+        ...algos.map(([mode, label]) => ({
+          id: `lay_algo_${mode}`,
+          label,
+          checked: state.layoutMode === mode,
+          onSelect: () => {
+            state.layoutMode = mode;
+            const sel = document.getElementById('layoutModeSelect') as HTMLSelectElement | null;
+            if (sel) sel.value = mode;
+            document.getElementById('autoLayoutBtn')?.click();
+          }
+        })),
+        { kind: 'separator' },
+        { kind: 'heading', label: 'Workspace Dock Preset' },
+        ...presets.map(([pk, label]) => ({
+          id: `lay_preset_${pk}`,
+          label,
+          checked: dockManager.layout.preset === pk,
+          onSelect: () => dockManager.applyPreset(pk)
+        })),
+        { kind: 'separator' },
+        { kind: 'heading', label: 'Show / Focus Dock Panel' },
+        ...panels.map(([pid, label]) => ({
+          id: `lay_panel_${pid}`,
+          label,
+          onSelect: () => dockManager.focusPanel(pid)
+        })),
+        { kind: 'separator' },
+        {
+          id: 'lay_reset',
+          icon: '↺',
+          label: 'Reset Default IDE Layout',
+          onSelect: () => dockManager.applyPreset('ide')
+        }
+      ],
+      'topbar-layout-menu'
+    );
+  });
+
+  document.getElementById('viewPrefsMenuBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const btn = e.currentTarget as HTMLElement;
+    const isAAA = document.documentElement.dataset.contrast === 'high';
+    const curDensity = (document.getElementById('densitySelect') as HTMLSelectElement | null)?.value || 'comfortable';
+    const setDensity = (val: string) => {
+      const sel = document.getElementById('densitySelect') as HTMLSelectElement | null;
+      if (sel) {
+        sel.value = val;
+        sel.dispatchEvent(new Event('change'));
+      }
+    };
+    openAnchoredToolbarMenu(
+      btn,
+      [
+        { kind: 'heading', label: 'Quick Actions' },
+        {
+          id: 'vp_templates',
+          icon: '❖',
+          label: 'Insert Reusable Multi-Node Template…',
+          tone: 'accent',
+          onSelect: () => document.getElementById('templatesBtn')?.click()
+        },
+        {
+          id: 'vp_samples',
+          icon: '📚',
+          label: 'Browse All 48 Verified Samples…',
+          onSelect: () => document.getElementById('samplePickerBtn')?.click()
+        },
+        { kind: 'separator' },
+        { kind: 'heading', label: 'UI Density' },
+        { id: 'vp_d_norm', label: 'Normal', checked: curDensity === 'comfortable', onSelect: () => setDensity('comfortable') },
+        { id: 'vp_d_comp', label: 'Compact', checked: curDensity === 'compact', onSelect: () => setDensity('compact') },
+        { id: 'vp_d_touch', label: 'Touch', checked: curDensity === 'touch', onSelect: () => setDensity('touch') },
+        { kind: 'separator' },
+        { kind: 'heading', label: 'Accessibility & Help' },
+        {
+          id: 'vp_aaa',
+          label: 'High Contrast WCAG AAA',
+          checked: isAAA,
+          onSelect: () => document.getElementById('contrastToggleBtn')?.click()
+        },
+        {
+          id: 'vp_shortcuts',
+          icon: '⌨',
+          label: 'Keyboard Shortcuts & Context Menus…',
+          shortcut: '?',
+          onSelect: () => openKeyboardShortcutsModal()
+        },
+        {
+          id: 'vp_docs',
+          icon: '📖',
+          label: 'Open LeanUI Documentation Portal ↗',
+          onSelect: () => window.open('./docs/', '_blank', 'noopener')
+        }
+      ],
+      'topbar-prefs-menu'
+    );
+  });
+
+  document.getElementById('moreStagesMenuBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const btn = e.currentTarget as HTMLElement;
+    const secondaryStages: Array<{ mode: Parameters<typeof setCenterStageMode>[0]; icon: string; label: string; shortcut?: string }> = [
+      { mode: 'appflow', icon: '⬡', label: 'App Flow Architecture', shortcut: '⌥4' },
+      { mode: 'explode', icon: '❖', label: '3D CAD Explode View', shortcut: '⌥5' },
+      { mode: 'orbit3d', icon: '🧊', label: '3D Orbit Timeline', shortcut: '⌥6' },
+      { mode: 'multi', icon: '⊞', label: 'Multi-View Comparison', shortcut: '⌥7' },
+      { mode: 'scratchpad', icon: '✎', label: 'Scratchpad Live Testing', shortcut: '⌥8' },
+      { mode: 'prototype', icon: '▶', label: 'Interactive Prototype Runner', shortcut: '⌥9' },
+      { mode: 'stages', icon: '⇄', label: '3-Stage MVVM Workflow Map' }
+    ];
+    openAnchoredToolbarMenu(
+      btn,
+      [
+        { kind: 'heading', label: 'Inspection & Simulation Views' },
+        ...secondaryStages.map((s) => ({
+          id: `mst_${s.mode}`,
+          icon: s.icon,
+          label: s.label,
+          shortcut: s.shortcut,
+          checked: state.centerStageMode === s.mode,
+          onSelect: () => setCenterStageMode(s.mode)
+        }))
+      ],
+      'stage-more-views'
+    );
+  });
 
   // App-Wide Right-Click Context Menus: Node Palette, Live UI Preview, Code Panels & Spatial Stages
   document.getElementById('panel-palette')?.addEventListener('contextmenu', (e) => {

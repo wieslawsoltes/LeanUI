@@ -1,0 +1,343 @@
+/* =========================================================================
+ * LEANUI STUDIO — 4-TIER VISUAL HIERARCHY & REUSABLE SINGLE-ROW COMMAND BAR
+ * Enforces Mandatory Rule 9:
+ *   1. Clear separation between Work Area, Chrome/Toolbars, Toolbox & Inspector
+ *   2. Guaranteed single-row 36px non-wrapping toolbars (never 3–4 row button soup)
+ *   3. Common ops = crisp icons; infrequent / domain ops = clean popover menus
+ *   4. Work Area commands >= 70% of the visual focus
+ * ========================================================================= */
+
+:root {
+  /* Tier 1–4 Semantic Surface Separation (Light & Dark synced via light-dark()) */
+  --ui-surface-chrome: light-dark(#e8edf4, #0f141f);
+  --ui-surface-toolbox: light-dark(#eef2f8, #121824);
+  --ui-surface-inspector: light-dark(#f3f6fa, #141b28);
+  --ui-surface-workarea: light-dark(#f8fafd, #0a0e16);
+  --ui-hairline: light-dark(#cbd5e1, #232d42);
+  --ui-hairline-strong: light-dark(#b0becf, #33415c);
+}
+
+/* -------------------------------------------------------------------------
+ * 1. CLEAR WORKSPACE SURFACE SEPARATION (Chrome vs Toolbox vs Work Area vs Inspector)
+ * ------------------------------------------------------------------------- */
+.topbar {
+  height: 40px;
+  background: var(--ui-surface-chrome);
+  border-bottom: 1px solid var(--ui-hairline);
+}
+
+.doc-tabs-bar {
+  background: var(--ui-surface-chrome);
+  border-bottom: 1px solid var(--ui-hairline);
+}
+
+/* Left Dock = Toolbox / Palette & Explorer: distinct calm matte surface */
+.dock-left {
+  background: var(--ui-surface-toolbox);
+  border-right: 1px solid var(--ui-hairline-strong);
+}
+
+.dock-left .dock-body,
+.dock-left .panel-body {
+  background: var(--ui-surface-toolbox);
+}
+
+/* Toolbox draggable items: generous spacing, readable labels & tactile grab cue */
+#panel-palette .palette-btn {
+  padding: 6px 9px;
+  gap: 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  background: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.03));
+  border: 1px solid light-dark(rgba(15, 23, 42, 0.08), rgba(148, 163, 184, 0.1));
+  transition: background 110ms ease, border-color 110ms ease, transform 90ms ease;
+}
+#panel-palette .palette-btn:hover {
+  background: light-dark(#ffffff, rgba(99, 102, 241, 0.14));
+  border-color: light-dark(rgba(37, 99, 235, 0.35), rgba(129, 140, 248, 0.45));
+}
+
+/* Right Dock = Preview & Properties Inspector: calm secondary surface */
+.dock-right {
+  background: var(--ui-surface-inspector);
+  border-left: 1px solid var(--ui-hairline);
+}
+
+/* Bottom Dock = Console & Debugger: recessed utility drawer */
+.dock-bottom {
+  background: var(--ui-surface-chrome);
+  border-top: 1px solid var(--ui-hairline-strong);
+}
+
+/* Center Work Area: unmistakably primary focal surface */
+.center-stage-host {
+  background: var(--ui-surface-workarea);
+}
+
+.canvas-viewport {
+  background-color: var(--ui-surface-workarea);
+}
+
+/* Keep Graph Canvas top HUD calm & unobtrusive so nodes & wires stay the hero */
+.canvas-hud-top .hud-hint-chip {
+  opacity: 0.72;
+  font-size: 10.5px;
+  padding: 2px 8px;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 1380px) {
+  .canvas-hud-top .hud-hint-chip {
+    display: none;
+  }
+}
+
+/* -------------------------------------------------------------------------
+ * 2. REUSABLE SINGLE-ROW 36px COMMAND BAR (.studio-cmdbar)
+ * ------------------------------------------------------------------------- */
+.studio-cmdbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 6px;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  padding: 0 8px;
+  background: var(--ui-surface-chrome);
+  border-bottom: 1px solid var(--ui-hairline);
+  overflow: hidden;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.studio-cmd-slot {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 3px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.studio-cmd-center {
+  margin: 0 auto;
+}
+
+.studio-cmd-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--ui-hairline-strong);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+.studio-cmd-seg {
+  display: inline-flex;
+  align-items: center;
+  background: light-dark(rgba(15, 23, 42, 0.06), rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--ui-hairline);
+  border-radius: 6px;
+  padding: 1px;
+  gap: 1px;
+  flex-shrink: 0;
+}
+.studio-cmd-seg .studio-cmd-btn {
+  border-color: transparent;
+  background: transparent;
+  height: 22px;
+  border-radius: 4px;
+}
+.studio-cmd-seg .studio-cmd-btn.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+.studio-cmd-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-ui, Inter, system-ui, sans-serif);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 100ms ease, color 100ms ease, border-color 100ms ease;
+}
+
+.studio-cmd-btn.icon-only {
+  width: 26px;
+  padding: 0;
+  font-size: 13px;
+}
+
+.studio-cmd-btn:hover:not(:disabled) {
+  background: light-dark(rgba(15, 23, 42, 0.07), rgba(255, 255, 255, 0.08));
+  color: var(--text-primary);
+}
+
+.studio-cmd-btn.active {
+  background: light-dark(rgba(37, 99, 235, 0.12), rgba(99, 102, 241, 0.22));
+  border-color: light-dark(rgba(37, 99, 235, 0.32), rgba(129, 140, 248, 0.42));
+  color: var(--accent-primary-text);
+  font-weight: 600;
+}
+
+.studio-cmd-btn.tone-primary {
+  background: var(--accent-focus, #2563eb);
+  border-color: var(--accent-focus, #2563eb);
+  color: #ffffff;
+  font-weight: 600;
+  padding: 0 10px;
+}
+.studio-cmd-btn.tone-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  color: #ffffff;
+}
+
+.studio-cmd-btn.tone-ok {
+  color: var(--accent-emerald-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+.studio-cmd-btn.tone-warn {
+  color: var(--accent-warn-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+.studio-cmd-btn.tone-err {
+  color: var(--accent-danger-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.studio-cmd-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.studio-cmd-ico {
+  font-size: 12.5px;
+  line-height: 1;
+}
+.studio-cmd-caret {
+  font-size: 9px;
+  opacity: 0.65;
+  margin-left: 1px;
+}
+
+/* -------------------------------------------------------------------------
+ * 3. ON-DEMAND FLOATING DRAWER (e.g., AI Architect Prompt — hidden until invoked!)
+ * ------------------------------------------------------------------------- */
+.vd-ai-floating-bar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(560px, calc(100% - 24px));
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--bg-float);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-float);
+  backdrop-filter: blur(10px);
+}
+.vd-ai-floating-bar[hidden] {
+  display: none;
+}
+
+/* -------------------------------------------------------------------------
+ * 4. CLEAN STAGE MODE SWITCHER (3 Primary Modes + More Views Menu)
+ * ------------------------------------------------------------------------- */
+.stage-mode-primary {
+  display: inline-flex;
+  align-items: center;
+  background: light-dark(rgba(15, 23, 42, 0.06), rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--ui-hairline);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+.stage-mode-primary .stage-seg-btn {
+  height: 22px;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.stage-mode-primary .stage-seg-btn:hover {
+  color: var(--text-primary);
+}
+.stage-mode-primary .stage-seg-btn.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+}
+.stage-more-btn {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid var(--ui-hairline);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.stage-more-btn:hover {
+  background: light-dark(rgba(15, 23, 42, 0.06), rgba(255, 255, 255, 0.07));
+  color: var(--text-primary);
+}
+.stage-more-btn.active {
+  background: light-dark(rgba(37, 99, 235, 0.12), rgba(99, 102, 241, 0.22));
+  border-color: light-dark(rgba(37, 99, 235, 0.35), rgba(129, 140, 248, 0.45));
+  color: var(--accent-primary-text);
+}
+
+/* -------------------------------------------------------------------------
+ * 5. CLEAN TOPBAR VISUAL HIERARCHY (Icons + Menus + 1 Primary CTA)
+ * ------------------------------------------------------------------------- */
+.topbar .tb-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.topbar .tb-menu-btn {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  font-weight: 500;
+  gap: 4px;
+}
+.topbar .verify-pill {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+}

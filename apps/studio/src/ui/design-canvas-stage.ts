@@ -38,6 +38,7 @@ import type { StudioState } from '../state.js';
 import { pushHistory } from '../state.js';
 import { showStudioContextMenu, isStudioContextMenuOpen, type StudioContextMenuEntry } from './context-menu.js';
 import { openKeyboardShortcutsModal } from './keybindings.js';
+import { renderCommandBarHtml, wireCommandBar, type CommandBarSpec } from './studio-toolbar.js';
 
 export interface DesignStageCallbacks {
   refreshAll: (opts?: { rebuildPreview?: boolean; skipInspector?: boolean }) => void;
@@ -71,6 +72,7 @@ interface DesignViewportState {
   lastGraphKey: string;
   needsAutoFit: boolean;
   showAuditPopover: boolean;
+  showAiPrompt: boolean;
   promptText: string;
 }
 
@@ -90,6 +92,7 @@ const vpState: DesignViewportState = {
   lastGraphKey: '',
   needsAutoFit: true,
   showAuditPopover: false,
+  showAiPrompt: false,
   promptText: ''
 };
 
@@ -339,12 +342,16 @@ function applyDesignCameraDom(host?: HTMLElement | null): void {
   root.querySelectorAll<HTMLElement>('[data-vd-zoom-lbl]').forEach((el) => {
     el.textContent = pct;
   });
+  const zoomMenuLbl = root.querySelector<HTMLElement>('#vdZoomMenuBtn .studio-cmd-lbl');
+  if (zoomMenuLbl) zoomMenuLbl.textContent = pct;
   const coords = root.querySelector<HTMLElement>('#vdCamCoords');
   if (coords) {
     coords.textContent = `${Math.round(-vpState.panX / vpState.zoom)}, ${Math.round(-vpState.panY / vpState.zoom)}`;
   }
   root.querySelector('#vdToolSelectBtn')?.classList.toggle('active', vpState.tool === 'select' && !vpState.spaceHeld);
   root.querySelector('#vdToolPanBtn')?.classList.toggle('active', vpState.tool === 'pan' || vpState.spaceHeld);
+  root.querySelector('#vdToolSelectTopBtn')?.classList.toggle('active', vpState.tool === 'select' && !vpState.spaceHeld);
+  root.querySelector('#vdToolPanTopBtn')?.classList.toggle('active', vpState.tool === 'pan' || vpState.spaceHeld);
 }
 
 function zoomDesignAtPoint(viewport: HTMLElement, nextZoomRaw: number, clientX: number, clientY: number): void {
@@ -1327,7 +1334,10 @@ function ensureGlobalDesignKeybindings(): void {
       return;
     }
     if (e.key === 'Escape') {
-      if (vpState.showAuditPopover) {
+      if (vpState.showAiPrompt) {
+        vpState.showAiPrompt = false;
+        renderDesignCanvasStage(state, callbacks);
+      } else if (vpState.showAuditPopover) {
         vpState.showAuditPopover = false;
         renderDesignCanvasStage(state, callbacks);
       } else if (state.selectedNodeIds.size > 0) {
@@ -1705,7 +1715,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     ? buildGuidesOverlayHtml({ panelGuides: computePanelHelperGuides(activePanelForGuides) })
     : '';
 
-  const scoreTone = audit.score >= 90 ? '#10b981' : audit.score >= 75 ? '#f59e0b' : '#ef4444';
+  const scoreToneKind: 'ok' | 'warn' | 'err' = audit.score >= 90 ? 'ok' : audit.score >= 75 ? 'warn' : 'err';
   const bodyRailClass =
     !vpState.showLayersRail && !vpState.showPropsRail
       ? ' hide-both'
@@ -1715,66 +1725,327 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
           ? ' hide-right'
           : '';
 
+  const getBundle = () =>
+    exportGraphToFigmaBundle({ title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges }, vpState.activeMode);
+
+  const insertAndRefresh = (kind: NodeKind, shape?: DesignVectorAtomNode['shapeKind']) => {
+    addDesignNodeToGraph(state, kind, shape);
+    callbacks.refreshAll({ rebuildPreview: true });
+    renderDesignCanvasStage(state, callbacks);
+  };
+
+  const setThemeMode = (m: 'Light' | 'Dark' | 'Compact') => {
+    vpState.activeMode = m;
+    const pg = state.nodes.find((n) => n.kind === 'design_page');
+    if (pg && pg.kind === 'design_page') pg.activeMode = vpState.activeMode;
+    callbacks.refreshAll({ rebuildPreview: true });
+    renderDesignCanvasStage(state, callbacks);
+  };
+
+  const runAutoFix = () => {
+    pushHistory(state);
+    const res = autoFixDesignHeuristics(graph, vpState.activeMode);
+    callbacks.refreshAll({ rebuildPreview: true });
+    renderDesignCanvasStage(state, callbacks);
+    callbacks.showToast?.(`✨ Heuristic Auto-Fix: ${res.fixedCount} improvements (${res.scoreBefore} → ${res.scoreAfter}/100)`, 'ok');
+  };
+
+  const designCommandBarSpec: CommandBarSpec = {
+    id: 'vdCommandBar',
+    ariaLabel: scene.isTemplateScope ? 'Template Visual Design Toolbar' : 'Vector Design Toolbar',
+    items: [
+      {
+        kind: 'button',
+        id: 'vdToolSelectTopBtn',
+        slot: 'left',
+        icon: '↖',
+        title: 'Select & Edit Tool',
+        shortcut: 'V',
+        active: vpState.tool === 'select' && !vpState.spaceHeld,
+        priority: 1,
+        segmentGroup: 'tools',
+        onClick: () => {
+          vpState.tool = 'select';
+          applyDesignCameraDom(host);
+        }
+      },
+      {
+        kind: 'button',
+        id: 'vdToolPanTopBtn',
+        slot: 'left',
+        icon: '✋',
+        title: 'Hand / Pan Tool (or hold Space)',
+        shortcut: 'H',
+        active: vpState.tool === 'pan' || vpState.spaceHeld,
+        priority: 1,
+        segmentGroup: 'tools',
+        onClick: () => {
+          vpState.tool = 'pan';
+          applyDesignCameraDom(host);
+        }
+      },
+      {
+        kind: 'menu',
+        id: 'vdInsertMenuBtn',
+        slot: 'left',
+        icon: '+',
+        label: 'Insert',
+        title: 'Insert Design Primitives or UI Controls (or drag directly from Left Palette)',
+        priority: 1,
+        menuScope: 'vd-insert-menu',
+        getMenuItems: () => [
+          { kind: 'heading', label: 'Vector Design Primitives' },
+          { id: 'vdi_frame', icon: '▢', label: 'Auto-Layout Frame', shortcut: 'F', onSelect: () => insertAndRefresh('design_frame') },
+          { id: 'vdi_rect', icon: '▬', label: 'Rectangle', shortcut: 'R', onSelect: () => insertAndRefresh('design_vector_atom', 'rectangle') },
+          { id: 'vdi_ellipse', icon: '◯', label: 'Ellipse', shortcut: 'O', onSelect: () => insertAndRefresh('design_vector_atom', 'ellipse') },
+          { id: 'vdi_path', icon: '✎', label: 'Bezier Vector Path', onSelect: () => insertAndRefresh('design_vector_atom', 'path') },
+          { id: 'vdi_text', icon: 'T', label: 'Text Layer', shortcut: 'T', onSelect: () => insertAndRefresh('design_text') },
+          { id: 'vdi_comp', icon: '❖', label: 'Master Component', onSelect: () => insertAndRefresh('design_component') },
+          { id: 'vdi_inst', icon: '◇', label: 'Component Instance', onSelect: () => insertAndRefresh('design_instance') },
+          { id: 'vdi_var', icon: '◈', label: 'Design Variable Token', onSelect: () => insertAndRefresh('design_variable_atom') },
+          { kind: 'separator' },
+          { kind: 'heading', label: 'UI Controls & Layout Panels' },
+          { id: 'vdi_btn', icon: '▣', label: 'Button', onSelect: () => insertAndRefresh('button') },
+          { id: 'vdi_card', icon: '▭', label: 'Card Surface', onSelect: () => insertAndRefresh('card') },
+          { id: 'vdi_cont', icon: '⊞', label: 'Flex Container', onSelect: () => insertAndRefresh('container') },
+          { id: 'vdi_input', icon: '⌨', label: 'Text Input', onSelect: () => insertAndRefresh('input') },
+          { id: 'vdi_dock', icon: '◫', label: 'Dock 5-Zone Panel', onSelect: () => insertAndRefresh('dock_layout') },
+          { id: 'vdi_grid', icon: '▦', label: 'Grid Layout Panel', onSelect: () => insertAndRefresh('grid') },
+          { id: 'vdi_split', icon: '◧', label: 'Split View Panel', onSelect: () => insertAndRefresh('split_view') }
+        ]
+      },
+      { kind: 'separator', slot: 'left', priority: 2 },
+      {
+        kind: 'button',
+        id: 'vdToggleLayersBtn',
+        slot: 'left',
+        icon: '◧',
+        title: 'Toggle Layers & Variables Rail',
+        shortcut: '⇧L',
+        active: vpState.showLayersRail,
+        priority: 2,
+        onClick: () => {
+          vpState.showLayersRail = !vpState.showLayersRail;
+          renderDesignCanvasStage(state, callbacks);
+          requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
+        }
+      },
+      {
+        kind: 'button',
+        id: 'vdTogglePropsBtn',
+        slot: 'left',
+        icon: '◨',
+        title: 'Toggle Design Properties Rail',
+        shortcut: '⇧P',
+        active: vpState.showPropsRail,
+        priority: 2,
+        onClick: () => {
+          vpState.showPropsRail = !vpState.showPropsRail;
+          renderDesignCanvasStage(state, callbacks);
+          requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
+        }
+      },
+      {
+        kind: 'button',
+        id: 'vdGridBtn',
+        slot: 'center',
+        icon: '⊞',
+        title: 'Toggle 8pt Spatial Grid',
+        shortcut: 'G',
+        active: vpState.showGrid,
+        priority: 2,
+        onClick: () => {
+          vpState.showGrid = !vpState.showGrid;
+          renderDesignCanvasStage(state, callbacks);
+        }
+      },
+      {
+        kind: 'button',
+        id: 'vdGuidesBtn',
+        slot: 'center',
+        icon: '📐',
+        title: 'Toggle Per-Panel Helper Guides & Alignment Snap Guides',
+        shortcut: '⇧G',
+        active: vpState.showGuides,
+        priority: 1,
+        onClick: () => {
+          vpState.showGuides = !vpState.showGuides;
+          renderDesignCanvasStage(state, callbacks);
+        }
+      },
+      {
+        kind: 'menu',
+        id: 'vdZoomMenuBtn',
+        slot: 'center',
+        label: `${Math.round(vpState.zoom * 100)}%`,
+        title: 'Zoom, Fit & Multi-Mode Theme Variables',
+        priority: 1,
+        menuScope: 'vd-zoom-menu',
+        getMenuItems: () => [
+          { kind: 'heading', label: 'Viewport Camera' },
+          { id: 'vdz_in', icon: '+', label: 'Zoom In', shortcut: '+', onSelect: () => zoomDesignAtCenter(host.querySelector<HTMLElement>('#vdViewport'), 1.18) },
+          { id: 'vdz_out', icon: '−', label: 'Zoom Out', shortcut: '−', onSelect: () => zoomDesignAtCenter(host.querySelector<HTMLElement>('#vdViewport'), 1 / 1.18) },
+          { id: 'vdz_fit', icon: '⊞', label: 'Fit Artboards to View', shortcut: '0', onSelect: () => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit) },
+          { id: 'vdz_100', icon: '1:1', label: 'Reset Zoom to 100%', shortcut: '1', onSelect: () => resetDesignZoom100(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit) },
+          { kind: 'separator' },
+          { kind: 'heading', label: 'Design Variable Mode' },
+          ...(['Light', 'Dark', 'Compact'] as const).map((m) => ({
+            id: `vdz_mode_${m}`,
+            label: `${m} Mode`,
+            checked: vpState.activeMode === m,
+            onSelect: () => setThemeMode(m)
+          }))
+        ]
+      },
+      {
+        kind: 'button',
+        id: 'vdAuditBtn',
+        slot: 'right',
+        icon: audit.score >= 90 ? '✓' : '⚠',
+        label: `${audit.score}`,
+        title: `10-Rule Heuristic Design Audit (${audit.score}/100 · ${audit.grade}) — Click to inspect or Auto-Fix`,
+        active: vpState.showAuditPopover,
+        tone: scoreToneKind,
+        priority: 2,
+        onClick: () => {
+          vpState.showAuditPopover = !vpState.showAuditPopover;
+          renderDesignCanvasStage(state, callbacks);
+        }
+      },
+      {
+        kind: 'button',
+        id: 'vdToggleAiBtn',
+        slot: 'right',
+        icon: '✨',
+        label: 'AI',
+        title: 'Toggle Heuristic Design Architect Prompt Bar',
+        active: vpState.showAiPrompt,
+        priority: 3,
+        onClick: () => {
+          vpState.showAiPrompt = !vpState.showAiPrompt;
+          renderDesignCanvasStage(state, callbacks);
+          if (vpState.showAiPrompt) {
+            requestAnimationFrame(() => host.querySelector<HTMLInputElement>('#vdPromptInput')?.focus());
+          }
+        }
+      },
+      {
+        kind: 'menu',
+        id: 'vdExportMenuBtn',
+        slot: 'right',
+        icon: '⬇',
+        label: 'Export',
+        title: 'Export Design (Figma Plugin ZIP, Figma JSON, W3C Tokens, SVG)',
+        priority: 1,
+        menuScope: 'vd-export-menu',
+        getMenuItems: () => [
+          { kind: 'heading', label: 'Design Export Targets' },
+          {
+            id: 'vde_figma_plugin',
+            icon: '📦',
+            label: 'Figma Plugin ZIP (code.js + manifest.json)',
+            tone: 'accent',
+            onSelect: () => {
+              const b = getBundle();
+              const zip = buildZipArchive({
+                'manifest.json': b.figmaPluginManifest,
+                'code.js': b.figmaPluginCode,
+                [`${b.fileName}.figma.json`]: b.figmaDocumentJson,
+                [`${b.fileName}.tokens.json`]: b.dtcgTokensJson,
+                [`${b.fileName}.svg`]: b.designSvg
+              });
+              downloadBlob(`${b.fileName}_figma_plugin.zip`, zip, 'application/zip');
+              callbacks.showToast?.(`⬇ Exported Figma Plugin ZIP (${b.stats.frames} frames, ${b.stats.components} components, ${b.stats.variables} variables)`, 'ok');
+            }
+          },
+          {
+            id: 'vde_figma_json',
+            icon: '{}',
+            label: 'Figma REST JSON (.figma.json)',
+            onSelect: () => {
+              const b = getBundle();
+              downloadBlob(`${b.fileName}.figma.json`, b.figmaDocumentJson, 'application/json');
+              callbacks.showToast?.(`⬇ Exported ${b.fileName}.figma.json`, 'ok');
+            }
+          },
+          {
+            id: 'vde_tokens',
+            icon: '◈',
+            label: 'W3C DTCG Design Tokens (.tokens.json)',
+            onSelect: () => {
+              const b = getBundle();
+              downloadBlob(`${b.fileName}.tokens.json`, b.dtcgTokensJson, 'application/json');
+              callbacks.showToast?.(`⬇ Exported ${b.fileName}.tokens.json`, 'ok');
+            }
+          },
+          {
+            id: 'vde_svg',
+            icon: '◇',
+            label: 'Vector SVG (.svg)',
+            onSelect: () => {
+              const b = getBundle();
+              downloadBlob(`${b.fileName}.svg`, b.designSvg, 'image/svg+xml');
+              callbacks.showToast?.(`⬇ Exported ${b.fileName}.svg`, 'ok');
+            }
+          },
+          { kind: 'separator' },
+          {
+            id: 'vde_autofix',
+            icon: '✨',
+            label: 'Run 1-Click Heuristic Auto-Fix',
+            shortcut: '⌥⇧A',
+            onSelect: runAutoFix
+          }
+        ]
+      },
+      ...(isSplitMode
+        ? [
+            {
+              kind: 'button' as const,
+              id: 'vdSwapSplitBtn',
+              slot: 'right' as const,
+              icon: '⇄',
+              title: 'Swap Graph & Design Split Sides',
+              priority: 3 as const,
+              onClick: () => {
+                vpState.splitSwapped = !vpState.splitSwapped;
+                document.querySelector('.center-stage-host')?.classList.toggle('is-swapped', vpState.splitSwapped);
+                requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
+              }
+            }
+          ]
+        : []),
+      {
+        kind: 'button',
+        id: 'vdToggleSplitBtn',
+        slot: 'right',
+        icon: isSplitMode ? '⤢' : '◫',
+        title: isSplitMode ? 'Expand Design Canvas Full-Width' : 'Open Side-by-Side Graph | Design Split View',
+        shortcut: '⇧S',
+        active: isSplitMode,
+        priority: 3,
+        onClick: () => callbacks.setStageMode(isSplitMode ? 'design' : 'design_split')
+      }
+    ]
+  };
+
   host.innerHTML = `
     <div class="vd-shell${isSplitMode ? ' is-split-mode' : ''}">
-      <!-- Top Vector Design Toolstrip -->
-      <div class="vd-toolbar">
-        <div class="vd-tool-group">
-          <span class="vd-mode-pill">${scene.isTemplateScope ? '❖ Template Visual Design' : isSplitMode ? '◫ Live Split Design' : '🎨 Vector Design Canvas'}</span>
-          <button type="button" class="vd-btn${vpState.showLayersRail ? ' active' : ''}" id="vdToggleLayersBtn" title="Toggle Layer Tree &amp; Design Variables Rail">◧ Layers</button>
-          <button type="button" class="vd-btn${vpState.showPropsRail ? ' active' : ''}" id="vdTogglePropsBtn" title="Toggle Design Properties Inspector Rail">◨ Props</button>
-          <button type="button" class="vd-btn" data-vd-add="design_frame" title="Insert Auto-Layout Artboard Frame">+ Frame</button>
-          <button type="button" class="vd-btn" data-vd-add="design_vector_atom" data-vd-shape="rectangle" title="Insert Rectangle Vector Atom">+ Rect</button>
-          <button type="button" class="vd-btn" data-vd-add="design_vector_atom" data-vd-shape="ellipse" title="Insert Ellipse Vector Atom">+ Ellipse</button>
-          <button type="button" class="vd-btn" data-vd-add="design_vector_atom" data-vd-shape="path" title="Insert Bezier Path Vector Atom">+ Vector</button>
-          <button type="button" class="vd-btn" data-vd-add="design_text" title="Insert Typography Node">+ Text</button>
-          <button type="button" class="vd-btn" data-vd-add="design_component" title="Insert Reusable Master Component">+ Comp</button>
-          <button type="button" class="vd-btn" data-vd-add="design_instance" title="Insert Component Instance">+ Inst</button>
-          <button type="button" class="vd-btn" data-vd-add="design_variable_atom" title="Insert Multi-Mode Design Variable">+ Var</button>
-        </div>
-
-        <div class="vd-tool-group">
-          <select class="vd-select" id="vdModeSelect" title="Switch Multi-Mode Design Variables">
-            ${(['Light', 'Dark', 'Compact'] as const)
-              .map((m) => `<option value="${m}"${vpState.activeMode === m ? ' selected' : ''}>Mode: ${m}</option>`)
-              .join('')}
-          </select>
-          <button type="button" class="vd-btn${vpState.showGrid ? ' active' : ''}" id="vdGridBtn" title="Toggle 8pt Spatial Grid">8pt Grid</button>
-          <button type="button" class="vd-btn${vpState.showGuides ? ' active' : ''}" id="vdGuidesBtn" title="Toggle Per-Panel Helper Guides, Padding/Gap Overlays &amp; Smart Alignment Guides">⊞ Guides</button>
-          <button type="button" class="vd-btn" id="vdZoomOutBtn" title="Zoom Out (−)">−</button>
-          <button type="button" class="vd-btn vd-zoom-lbl" id="vdZoomResetTopBtn" data-vd-zoom-lbl title="Reset Zoom to 100% (1)">${Math.round(vpState.zoom * 100)}%</button>
-          <button type="button" class="vd-btn" id="vdZoomInBtn" title="Zoom In (+)">+</button>
-          <button type="button" class="vd-btn" id="vdFitTopBtn" title="Fit Artboards to Viewport (0)">Fit</button>
-          <button type="button" class="vd-btn" id="vdAuditBtn" style="border-color:${scoreTone};color:${scoreTone}" title="Inspect 10-Rule Heuristic Design Audit">✨ ${audit.score}/100 (${audit.grade})</button>
-          <button type="button" class="vd-btn vd-btn-accent" id="vdAutoFixBtn" title="Apply 1-Click Heuristic Auto-Polish directly to SpecGraph">✨ Auto-Fix</button>
-          <button type="button" class="vd-btn vd-btn-figma" id="vdExportFigmaPluginBtn" title="Download runnable Figma Plugin ZIP (code.js + manifest.json)">⬇ Figma Plugin</button>
-          <button type="button" class="vd-btn" id="vdExportFigmaJsonBtn" title="Download Figma REST JSON (.figma.json)">Figma JSON</button>
-          <button type="button" class="vd-btn" id="vdExportTokensBtn" title="Download W3C DTCG Design Tokens (.tokens.json)">Tokens</button>
-          <button type="button" class="vd-btn" id="vdExportSvgBtn" title="Download Vector SVG">SVG</button>
-          <button type="button" class="vd-btn${isSplitMode ? ' active' : ''}" id="vdToggleSplitBtn" title="${isSplitMode ? 'Expand Design Canvas Full-Width' : 'Open Side-by-Side Graph | Design Split View'}">${isSplitMode ? '⤢ Full Design' : '◫ Split'}</button>
-          ${isSplitMode ? `<button type="button" class="vd-btn" id="vdSwapSplitBtn" title="Swap Graph &amp; Design Split Sides">⇄ Swap</button>` : ''}
-          <button type="button" class="vd-btn" id="vdJumpGraphBtn" title="Switch to Full Node Graph Editor">◆ Graph</button>
-        </div>
-      </div>
-
-      <!-- Heuristic & Agent-Powered Design Prompt Bar -->
-      <div class="vd-prompt-bar">
-        <span class="vd-prompt-badge">🤖 Heuristic Design Architect</span>
-        <input type="text" class="vd-prompt-input" id="vdPromptInput" value="${esc(vpState.promptText)}" placeholder="Describe a real product design (e.g., 'Dark Mobile Fintech Wallet with emerald accent', 'SaaS Analytics Dashboard', 'Glass Landing Pricing')…" />
-        <button type="button" class="vd-btn vd-btn-accent" id="vdGenerateBtn">⚡ Generate Design Graph</button>
-      </div>
+      <!-- Single-Row 36px Reusable Command Bar (Rule 9 Compliant) -->
+      ${renderCommandBarHtml(designCommandBarSpec)}
 
       ${
         vpState.showAuditPopover
           ? `<div class="vd-audit-drawer">
               <div class="vd-audit-head">
                 <strong>✨ 10-Rule Visual Design Heuristic Audit · Score ${audit.score}/100 (Grade ${audit.grade})</strong>
-                <div style="display:flex;gap:12px;font-size:11px;color:var(--text-muted)">
+                <div style="display:flex;align-items:center;gap:10px;font-size:11px;color:var(--text-muted)">
                   <span>Auto-Layout: <strong>${audit.metrics.autoLayoutRatioPct}%</strong></span>
-                  <span>WCAG Contrast: <strong>${audit.metrics.wcagPassRatioPct}%</strong></span>
+                  <span>WCAG: <strong>${audit.metrics.wcagPassRatioPct}%</strong></span>
                   <span>8pt Grid: <strong>${audit.metrics.gridAlignedRatioPct}%</strong></span>
                   <span>Tokens: <strong>${audit.metrics.tokenCoveragePct}%</strong></span>
-                  <button type="button" class="vd-btn" id="vdCloseAuditBtn">✕</button>
+                  <button type="button" class="vd-btn vd-btn-accent" id="vdAutoFixBtn" title="Apply 1-Click Heuristic Auto-Fix (⌥⇧A)">✨ Auto-Fix</button>
+                  <button type="button" class="vd-btn" id="vdCloseAuditBtn" aria-label="Close audit drawer">✕</button>
                 </div>
               </div>
               <div class="vd-audit-list">
@@ -1800,15 +2071,15 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
       <div class="vd-body${bodyRailClass}">
         <!-- Left Rail: Layers & Variables -->
         <aside class="vd-left-rail">
-          <div class="vd-rail-title">LAYERS (${scene.flatLayers.length}) · SYNCED 1:1</div>
+          <div class="vd-rail-title">LAYERS (${scene.flatLayers.length})</div>
           <div class="vd-tree-list">
             ${
               scene.rootLayers.length
                 ? renderLayerTreeRows(scene.rootLayers, state.selectedNodeIds)
-                : '<div class="vd-empty-hint">No layers yet. Click <strong>+ Frame</strong> or use the Heuristic Design Architect above.</div>'
+                : '<div class="vd-empty-hint">No layers yet. Use <strong>+ Insert</strong> or drag controls from the Left Palette.</div>'
             }
           </div>
-          <div class="vd-rail-title" style="margin-top:8px">DESIGN VARIABLES (${scene.variables.length})</div>
+          <div class="vd-rail-title" style="margin-top:8px">VARIABLES (${scene.variables.length})</div>
           <div class="vd-vars-list">
             ${
               scene.variables.length
@@ -1821,40 +2092,42 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
                       </button>`
                     )
                     .join('')
-                : '<div class="vd-empty-hint">Click <strong>+ Var</strong> to add multi-mode Color/Spacing tokens.</div>'
+                : '<div class="vd-empty-hint">Use <strong>+ Insert → Design Variable</strong> to add color/spacing tokens.</div>'
             }
           </div>
         </aside>
 
         <!-- Center Infinite Interactive Artboard Viewport (Free Pan & Cursor-Anchored Zoom) -->
         <div class="vd-viewport${vpState.showGrid ? ' show-grid' : ''}${vpState.tool === 'pan' || vpState.spaceHeld ? ' pan-tool' : ''}" id="vdViewport" style="background-color:${esc(scene.backgroundColor)};background-position:${Math.round(vpState.panX)}px ${Math.round(vpState.panY)}px;background-size:${Math.max(8, Math.round(16 * vpState.zoom))}px ${Math.max(8, Math.round(16 * vpState.zoom))}px">
+          <!-- On-Demand Floating Heuristic Design Architect Bar (hidden unless invoked via ✨ AI) -->
+          <div class="vd-ai-floating-bar" id="vdAiFloatingBar"${vpState.showAiPrompt ? '' : ' hidden'}>
+            <span class="vd-prompt-badge">✨ Architect</span>
+            <input type="text" class="vd-prompt-input" id="vdPromptInput" value="${esc(vpState.promptText)}" placeholder="Describe a product screen (e.g., 'Dark Mobile Fintech Wallet', 'SaaS Dashboard')…" />
+            <button type="button" class="vd-btn vd-btn-accent" id="vdGenerateBtn">Generate</button>
+            <button type="button" class="vd-btn" id="vdCloseAiBtn" aria-label="Close AI Architect bar">✕</button>
+          </div>
           <div class="vd-stage-world" id="vdStageWorld" style="transform:translate3d(${Math.round(vpState.panX)}px, ${Math.round(vpState.panY)}px, 0) scale(${vpState.zoom});transform-origin:0 0;">
             ${
               scene.rootLayers.length
                 ? scene.rootLayers.map((r) => renderArtboardLayerHtml(r, state.selectedNodeIds)).join('')
                 : `<div class="vd-empty-canvas">
-                    <h3>🎨 Bidirectional Vector Design Canvas</h3>
-                    <p>Every Artboard, Auto-Layout Frame, Component, Instance, Vector &amp; Variable is a real LeanUI graph node.</p>
+                    <h3>🎨 Vector Design Canvas</h3>
+                    <p>Drag controls from the Left Palette, use <strong>+ Insert</strong>, or generate a starter screen.</p>
                     <div style="display:flex;gap:8px;justify-content:center;margin-top:12px">
-                      <button type="button" class="vd-btn vd-btn-accent" data-vd-quickgen="SaaS Analytics Dashboard">⚡ Generate SaaS Dashboard</button>
+                      <button type="button" class="vd-btn vd-btn-accent" data-vd-quickgen="SaaS Analytics Dashboard">⚡ SaaS Dashboard</button>
                       <button type="button" class="vd-btn" data-vd-quickgen="Dark Mobile Fintech Wallet">📱 Mobile Fintech</button>
                     </div>
                   </div>`
             }
             <div class="vd-guides-overlay" id="vdGuidesOverlay">${restingGuidesHtml}</div>
           </div>
-          <div class="vd-cam-hint">Right-click for Menu · Del Delete · Space+Drag Pan · Wheel Zoom · ? Shortcuts</div>
           <div class="vd-cam-hud" id="vdCamHud">
-            <button type="button" class="vd-btn${vpState.tool === 'select' && !vpState.spaceHeld ? ' active' : ''}" id="vdToolSelectBtn" title="Select & Edit Tool (V)">↖ Select</button>
-            <button type="button" class="vd-btn${vpState.tool === 'pan' || vpState.spaceHeld ? ' active' : ''}" id="vdToolPanBtn" title="Hand / Free Pan Tool (H or hold Space)">✋ Pan</button>
-            <span class="vd-cam-sep"></span>
             <button type="button" class="vd-btn" id="vdHudZoomOutBtn" title="Zoom Out (−)">−</button>
             <button type="button" class="vd-btn vd-zoom-lbl" id="vdHudZoomResetBtn" data-vd-zoom-lbl title="Reset to 100% (1)">${Math.round(vpState.zoom * 100)}%</button>
             <button type="button" class="vd-btn" id="vdHudZoomInBtn" title="Zoom In (+)">+</button>
             <span class="vd-cam-sep"></span>
-            <button type="button" class="vd-btn" id="vdHudFitBtn" title="Fit All Artboards (0)">⊞ Fit</button>
+            <button type="button" class="vd-btn" id="vdHudFitBtn" title="Fit All Artboards (0)">Fit</button>
             <button type="button" class="vd-btn" id="vdHud100Btn" title="Reset Zoom 100% (1)">1:1</button>
-            <span class="vd-cam-coords" id="vdCamCoords" title="Camera World Origin">${Math.round(-vpState.panX / vpState.zoom)}, ${Math.round(-vpState.panY / vpState.zoom)}</span>
           </div>
         </div>
 
@@ -1965,53 +2238,18 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     </div>
   `;
 
-  // Wire Insert Tools
-  host.querySelectorAll<HTMLButtonElement>('[data-vd-add]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const kind = btn.dataset.vdAdd as NodeKind;
-      const shape = btn.dataset.vdShape as DesignVectorAtomNode['shapeKind'] | undefined;
-      addDesignNodeToGraph(state, kind, shape);
-      callbacks.refreshAll({ rebuildPreview: true });
-      renderDesignCanvasStage(state, callbacks);
-    });
-  });
+  // Wire Single-Row Reusable Command Bar (Tools, + Insert, Grid/Guides, Zoom/Mode, Audit, AI, Export, Split & Overflow)
+  wireCommandBar(host, designCommandBarSpec);
 
-  // Wire Mode, Grid, Free Pan & Cursor-Anchored Zoom Camera Controls
+  // Wire Free Pan & Cursor-Anchored Zoom Camera Controls
   const viewportEl = host.querySelector<HTMLElement>('#vdViewport');
   const stageWorldEl = host.querySelector<HTMLElement>('#vdStageWorld');
 
-  host.querySelector<HTMLSelectElement>('#vdModeSelect')?.addEventListener('change', (e) => {
-    vpState.activeMode = (e.currentTarget as HTMLSelectElement).value as 'Light' | 'Dark' | 'Compact';
-    const pg = state.nodes.find((n) => n.kind === 'design_page');
-    if (pg && pg.kind === 'design_page') pg.activeMode = vpState.activeMode;
-    callbacks.refreshAll({ rebuildPreview: true });
-    renderDesignCanvasStage(state, callbacks);
-  });
-  host.querySelector('#vdGridBtn')?.addEventListener('click', () => {
-    vpState.showGrid = !vpState.showGrid;
-    renderDesignCanvasStage(state, callbacks);
-  });
-  host.querySelector('#vdGuidesBtn')?.addEventListener('click', () => {
-    vpState.showGuides = !vpState.showGuides;
-    renderDesignCanvasStage(state, callbacks);
-  });
-  host.querySelector('#vdZoomOutBtn')?.addEventListener('click', () => zoomDesignAtCenter(viewportEl, 1 / 1.18));
-  host.querySelector('#vdZoomInBtn')?.addEventListener('click', () => zoomDesignAtCenter(viewportEl, 1.18));
-  host.querySelector('#vdZoomResetTopBtn')?.addEventListener('click', () => resetDesignZoom100(viewportEl, scene.rootLayers));
-  host.querySelector('#vdFitTopBtn')?.addEventListener('click', () => fitDesignCanvasToContent(viewportEl, scene.rootLayers));
   host.querySelector('#vdHudZoomOutBtn')?.addEventListener('click', () => zoomDesignAtCenter(viewportEl, 1 / 1.18));
   host.querySelector('#vdHudZoomInBtn')?.addEventListener('click', () => zoomDesignAtCenter(viewportEl, 1.18));
   host.querySelector('#vdHudZoomResetBtn')?.addEventListener('click', () => resetDesignZoom100(viewportEl, scene.rootLayers));
   host.querySelector('#vdHud100Btn')?.addEventListener('click', () => resetDesignZoom100(viewportEl, scene.rootLayers));
   host.querySelector('#vdHudFitBtn')?.addEventListener('click', () => fitDesignCanvasToContent(viewportEl, scene.rootLayers));
-  host.querySelector('#vdToolSelectBtn')?.addEventListener('click', () => {
-    vpState.tool = 'select';
-    applyDesignCameraDom(host);
-  });
-  host.querySelector('#vdToolPanBtn')?.addEventListener('click', () => {
-    vpState.tool = 'pan';
-    applyDesignCameraDom(host);
-  });
 
   if (viewportEl) {
     // 1. Wheel Zoom (Cursor-Anchored) + Two-Finger Trackpad Free Pan
@@ -2046,7 +2284,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     let pinchLastMid: { x: number; y: number } | null = null;
 
     viewportEl.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('#vdCamHud')) return;
+      if ((e.target as HTMLElement).closest('#vdCamHud, #vdAiFloatingBar')) return;
 
       if (e.pointerType === 'touch') {
         activeTouchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2191,68 +2429,15 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
       requestAnimationFrame(() => fitDesignCanvasToContent(viewportEl, scene.rootLayers));
     }
   }
-  host.querySelector('#vdAuditBtn')?.addEventListener('click', () => {
-    vpState.showAuditPopover = !vpState.showAuditPopover;
-    renderDesignCanvasStage(state, callbacks);
-  });
   host.querySelector('#vdCloseAuditBtn')?.addEventListener('click', () => {
     vpState.showAuditPopover = false;
     renderDesignCanvasStage(state, callbacks);
   });
-  host.querySelector('#vdAutoFixBtn')?.addEventListener('click', () => {
-    pushHistory(state);
-    const res = autoFixDesignHeuristics(graph, vpState.activeMode);
-    callbacks.refreshAll({ rebuildPreview: true });
+  host.querySelector('#vdAutoFixBtn')?.addEventListener('click', runAutoFix);
+  host.querySelector('#vdCloseAiBtn')?.addEventListener('click', () => {
+    vpState.showAiPrompt = false;
     renderDesignCanvasStage(state, callbacks);
-    callbacks.showToast?.(`✨ Heuristic Auto-Fix: ${res.fixedCount} improvements (${res.scoreBefore} → ${res.scoreAfter}/100)`, 'ok');
   });
-
-  // Wire Real Figma Export Buttons
-  const getBundle = () => exportGraphToFigmaBundle({ title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges }, vpState.activeMode);
-  host.querySelector('#vdExportFigmaPluginBtn')?.addEventListener('click', () => {
-    const b = getBundle();
-    const zip = buildZipArchive({
-      'manifest.json': b.figmaPluginManifest,
-      'code.js': b.figmaPluginCode,
-      [`${b.fileName}.figma.json`]: b.figmaDocumentJson,
-      [`${b.fileName}.tokens.json`]: b.dtcgTokensJson,
-      [`${b.fileName}.svg`]: b.designSvg
-    });
-    downloadBlob(`${b.fileName}_figma_plugin.zip`, zip, 'application/zip');
-    callbacks.showToast?.(`⬇ Exported Figma Plugin ZIP (${b.stats.frames} frames, ${b.stats.components} components, ${b.stats.variables} variables)`, 'ok');
-  });
-  host.querySelector('#vdExportFigmaJsonBtn')?.addEventListener('click', () => {
-    const b = getBundle();
-    downloadBlob(`${b.fileName}.figma.json`, b.figmaDocumentJson, 'application/json');
-    callbacks.showToast?.(`⬇ Exported ${b.fileName}.figma.json`, 'ok');
-  });
-  host.querySelector('#vdExportTokensBtn')?.addEventListener('click', () => {
-    const b = getBundle();
-    downloadBlob(`${b.fileName}.tokens.json`, b.dtcgTokensJson, 'application/json');
-  });
-  host.querySelector('#vdExportSvgBtn')?.addEventListener('click', () => {
-    const b = getBundle();
-    downloadBlob(`${b.fileName}.svg`, b.designSvg, 'image/svg+xml');
-  });
-  host.querySelector('#vdToggleLayersBtn')?.addEventListener('click', () => {
-    vpState.showLayersRail = !vpState.showLayersRail;
-    renderDesignCanvasStage(state, callbacks);
-    requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
-  });
-  host.querySelector('#vdTogglePropsBtn')?.addEventListener('click', () => {
-    vpState.showPropsRail = !vpState.showPropsRail;
-    renderDesignCanvasStage(state, callbacks);
-    requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
-  });
-  host.querySelector('#vdToggleSplitBtn')?.addEventListener('click', () => {
-    callbacks.setStageMode(isSplitMode ? 'design' : 'design_split');
-  });
-  host.querySelector('#vdSwapSplitBtn')?.addEventListener('click', () => {
-    vpState.splitSwapped = !vpState.splitSwapped;
-    document.querySelector('.center-stage-host')?.classList.toggle('is-swapped', vpState.splitSwapped);
-    requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
-  });
-  host.querySelector('#vdJumpGraphBtn')?.addEventListener('click', () => callbacks.setStageMode('graph'));
   host.querySelector('#vdPropGraphBtn')?.addEventListener('click', () => callbacks.setStageMode('graph'));
 
   // Wire Heuristic Design Architect Prompt Bar

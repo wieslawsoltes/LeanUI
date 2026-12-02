@@ -261,15 +261,15 @@
 .vd-body {
   flex: 1;
   display: grid;
-  grid-template-columns: clamp(150px, 22%, 216px) minmax(220px, 1fr) clamp(170px, 24%, 240px);
+  grid-template-columns: clamp(148px, 18%, 192px) minmax(240px, 1fr) clamp(176px, 21%, 224px);
   min-height: 0;
   overflow: hidden;
 }
 .vd-body.hide-left {
-  grid-template-columns: minmax(200px, 1fr) clamp(170px, 28%, 236px);
+  grid-template-columns: minmax(220px, 1fr) clamp(176px, 24%, 224px);
 }
 .vd-body.hide-right {
-  grid-template-columns: clamp(150px, 26%, 212px) minmax(200px, 1fr);
+  grid-template-columns: clamp(148px, 22%, 192px) minmax(220px, 1fr);
 }
 .vd-body.hide-both {
   grid-template-columns: minmax(0, 1fr);
@@ -282,24 +282,18 @@
 .vd-body.hide-both .vd-right-rail {
   display: none;
 }
-.vd-shell.is-split-mode .vd-prompt-bar {
-  padding: 4px 8px;
-}
-.vd-shell.is-split-mode .vd-toolbar {
-  padding: 5px 8px;
-  gap: 5px;
-}
 
-.vd-left-rail,
-.vd-right-rail {
-  background: var(--bg-surface, #ffffff);
-  border-right: 1px solid var(--border-subtle, #e2e8f0);
+.vd-left-rail {
+  background: var(--ui-surface-toolbox, var(--bg-surface, #ffffff));
+  border-right: 1px solid var(--ui-hairline-strong, #cbd5e1);
   overflow-y: auto;
   padding: 8px;
 }
 .vd-right-rail {
-  border-right: none;
-  border-left: 1px solid var(--border-subtle, #e2e8f0);
+  background: var(--ui-surface-inspector, var(--bg-surface, #ffffff));
+  border-left: 1px solid var(--ui-hairline, #cbd5e1);
+  overflow-y: auto;
+  padding: 8px;
 }
 
 .vd-rail-title {
@@ -589,17 +583,18 @@
 .vd-cam-hud {
   position: absolute;
   left: 50%;
-  bottom: 12px;
+  bottom: 10px;
   transform: translateX(-50%);
   z-index: 40;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   max-width: calc(100% - 16px);
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 14px;
+  gap: 3px;
+  padding: 3px 6px;
+  border-radius: 10px;
   background: var(--bg-surface, rgba(255, 255, 255, 0.94));
   border: 1px solid var(--border-subtle, #cbd5e1);
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);

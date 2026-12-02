@@ -1,7 +1,7 @@
 # Contributing & Mandatory Architectural Rules
 
 > [!IMPORTANT]
-> This page mirrors LeanUI's root [`CONTRIBUTING.md`](https://github.com/wieslawsoltes/LeanUI/blob/main/CONTRIBUTING.md). Every human contributor and AI agent building features, nodes, CodeGen targets, samples, or documentation in LeanUI MUST satisfy all **8 Mandatory Rules** below.
+> This page mirrors LeanUI's root [`CONTRIBUTING.md`](https://github.com/wieslawsoltes/LeanUI/blob/main/CONTRIBUTING.md). Every human contributor and AI agent building features, nodes, CodeGen targets, samples, UI chrome, or documentation in LeanUI MUST satisfy all **9 Mandatory Rules** below.
 
 <!-- diagram: studio-app-overview | Mandatory Full-Stack Parity: Every Atomic & Composite Node Works Across Palette, Contextual Sub-Palettes, Live Preview, Verifier & All 5 CodeGen Targets -->
 
@@ -82,3 +82,20 @@ Every single node kind MUST be documented in its category chapter under **`docs/
 - See **[Tutorial 5 · Universal Atomic Blocks & Copy-on-Write Cloning](./guide-universal-atomic-blocks-and-cloning.md)** and **[Reference · Universal Atomic Blocks & CoW Engine](./21-universal-atomic-blocks-cow-reference.md)**.
 
 <!-- diagram: tut5-step2-cow-clone-on-the-fly | Rule 8 in Action: Copy-on-Write Cloned Complex Block with Live Diff, Reusable Variant Forking & Untouched Immutable Original Reference -->
+
+
+---
+
+## 8. Visual Hierarchy, Work-Area Dominance & Progressive Disclosure UI/UX Standard (Rule 9 — Mandatory)
+
+Every Studio workspace, toolbar, stage mode, panel, and dialog MUST preserve strict visual hierarchy and NEVER devolve into multi-row "AI button soup":
+
+| Principle | Mandatory Requirement | Reusable Implementation |
+| :--- | :--- | :--- |
+| **Work-Area Dominance** | Primary Canvas / Artboard MUST command `≥ 70%` of the workspace focus on load; default sidebars stay compact (`left ≤ 232px`, `right ≤ 300px`, `bottom ≤ 116px`). | `apps/studio/src/ui/dock-manager.ts` (`getPresetLayout`) |
+| **4-Tier Surface Separation** | Visually separate Chrome (`--ui-surface-chrome`), Draggable Toolbox (`--ui-surface-toolbox`), Inspector (`--ui-surface-inspector`), and Work Area (`--ui-surface-workarea`). | `apps/studio/src/styles/ui-hierarchy.css` |
+| **Single-Row `36px` Toolbars** | Toolbars MUST NEVER wrap into 2–4 rows of buttons. Use `renderCommandBarHtml` + `wireCommandBar` with `priority: 1 \| 2 \| 3` automatic `⋯` overflow collapsing. | `apps/studio/src/ui/studio-toolbar.ts` |
+| **3-Tier Action Hierarchy** | **Tier 1**: Icon-only common operations (`Select`, `Pan`, `Undo`, `Redo`, `Grid`, `Guides`, `Zoom`). **Tier 2**: At most **1** primary CTA per bar (`primaryCtaCount ≤ 1`). **Tier 3**: Infrequent / domain ops hidden in menus (`+ Insert ▾`, `Export ▾`, `Layout ▾`, `Views ▾`, `⚙`) or on-demand floating drawers (`✨ AI`). | `auditCommandBarErgonomics(spec)` |
+| **Scrollable, Clamped Menus** | Every context menu, toolbar popover & dropdown MUST clamp inside the live viewport with `flex-shrink: 0` items, smooth scrolling, wheel containment & keyboard navigation. | `apps/studio/src/ui/context-menu.ts` (`positionFloatingMenu`) |
+
+See the complete guide: **[UI/UX Visual Hierarchy & Reusable Command Bar System →](./guide-ui-ux-hierarchy-and-toolbar-system.md)**.

@@ -137,3 +137,37 @@ Before committing or opening a PR, contributors MUST run and pass:
 4. **Verifier & CodeGen Enforcement**:
    - `@leanui/verifier` MUST enforce `ATM004` (all Tier 0 atomic primitives valid) and `COW001`–`COW003` (valid prototype reference, `clonedFromId` preserved on every clone, non-empty `customAtomicGraph`).
    - All 5 CodeGen targets (Lean 4 decidable `cowBlock_*_preserves_ref` theorems, React TSX, Standalone HTML, Uno 7 C#, and FerroUI Rust) MUST emit Copy-on-Write prototype specs cleanly.
+
+
+---
+
+## 9. Mandatory UI/UX Visual Hierarchy, Work-Area Dominance & Progressive Disclosure Standard (Rule 9)
+
+Every Studio view, toolbar, panel, stage, dialog, and feature added to LeanUI MUST obey the **9-Point UI/UX Visual Hierarchy Standard** below. Never dump newly requested features onto permanently visible toolbar buttons ("AI button soup").
+
+1. **Work-Area Dominance (`≥ 70%` Focal Area)**:
+   - The primary creative work area (Graph Canvas, Vector Design Artboard, or Split Canvas) MUST dominate the viewport immediately on load (`~70%+` of workspace space).
+   - Default dock widths MUST remain disciplined (`left <= 232px`, `right <= 300px` without splitting vertically by default, `bottom <= 116px`), and Designer/Graph chrome MUST NOT exceed a single `36px` stage toolbar row.
+2. **4-Tier Visual Surface Separation**:
+   - Every surface MUST use the semantic tokens in `apps/studio/src/styles/ui-hierarchy.css` so the eye immediately separates tools from content in both Light and Dark themes:
+     - `--ui-surface-chrome`: Topbar, Document Tab bar, Single-Row Command Bars, Bottom Console.
+     - `--ui-surface-toolbox`: Left draggable Palette / Toolbox & Layer Tree (distinct matte surface with comfortable padding and readable labels).
+     - `--ui-surface-inspector`: Right Properties Inspector & Preview dock.
+     - `--ui-surface-workarea`: Primary Canvas / Artboard work area.
+3. **Zero Multi-Row Wrapping Toolbars (`height: 36px; flex-wrap: nowrap;`)**:
+   - Every stage toolbar MUST use the reusable Command Bar system (`apps/studio/src/ui/studio-toolbar.ts` — `renderCommandBarHtml` + `wireCommandBar` + `auditCommandBarErgonomics`).
+   - Toolbars MUST remain a single `36px` row at all viewport widths and in Split Mode; lower-priority items (`priority: 3`, then `priority: 2`) automatically collapse into the built-in `⋯` overflow menu via `ResizeObserver`.
+4. **3-Tier Action Hierarchy & Progressive Disclosure**:
+   - **Tier 1 (Universal Icon-Only Tools)**: Operations every user already recognizes (`Select`, `Pan`, `Undo`, `Redo`, `Grid`, `Guides`, `Zoom`, `Docs`, `?`, `Theme`) use crisp icons + tooltips + keyboard shortcuts — never verbose text pills.
+   - **Tier 2 (At Most ONE Primary CTA per Bar)**: Only one button per toolbar may carry primary accent weight (e.g., `λ Prove` in the topbar). Never put 2–4 competing glowing accent buttons side-by-side.
+   - **Tier 3 (Menus & On-Demand Drawers for Infrequent / Domain Ops)**: Export formats (`Export ▾`), Primitive insertion (`+ Insert ▾`), Layout/Dock presets (`Layout ▾`), Secondary inspection stages (`Views ▾`), Preferences (`⚙`), and AI prompt bars (`✨ AI` toggleable floating drawer) MUST live behind clean menus or collapsible drawers — NEVER permanently exposed as 4 separate export buttons or an always-visible prompt strip.
+5. **Toolbox / Left Palette Ergonomics**:
+   - Elements dragged onto the work area belong in the left Toolbox/Palette with generous hit targets, clear labels, category grouping, and distinct background contrast from the canvas.
+6. **Viewport-Clamped, Scrollable Context & Toolbar Menus**:
+   - Every context menu, dropdown, and anchored toolbar menu MUST use `showStudioContextMenu` / `positionFloatingMenu` (`apps/studio/src/ui/context-menu.ts`), with `flex-shrink: 0` on items, dynamic `max-height`, visible scrollbars, wheel containment (never zooming/panning underlying canvases), and full `↑`/`↓`/`Home`/`End`/`Enter`/`Escape` keyboard navigation.
+7. **Command Bar Ergonomics Audit**:
+   - All new `CommandBarSpec` definitions MUST pass `auditCommandBarErgonomics(spec)` (`primaryCtaCount <= 1`, `visibleActionCount <= 14`).
+8. **Clear First-Glance Focus**:
+   - Within 1 second of opening any screen, it MUST be obvious what the tool does, where the user works, and where to drag or act — free of floating tutorial banners permanently covering the canvas.
+9. **Documentation Parity**:
+   - See `docs/guide-ui-ux-hierarchy-and-toolbar-system.md` for full architecture patterns, anti-patterns, and code examples for `studio-toolbar.ts`.
