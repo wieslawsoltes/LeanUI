@@ -317,7 +317,8 @@
 }
 .gen-checkbox { width: 16px; height: 16px; accent-color: #18181b; cursor: pointer; }
 .gen-btn {
-  padding: 8px 14px;
+  min-height: 40px;
+  padding: 9px 14px;
   border-radius: 6px;
   font-size: 13px;
   font-weight: 600;

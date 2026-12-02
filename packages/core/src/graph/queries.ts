@@ -25,14 +25,19 @@ export function getViewChildren(
   graph: Pick<SpecGraph, 'nodes' | 'edges'>,
   containerId: string
 ): Array<ViewNode | SubProgramNode> {
-  const childIds = graph.edges
-    .filter((e) => e.fromNode === containerId && e.fromPort === 'children' && e.toPort === 'parent')
-    .map((e) => e.toNode);
-
-  return childIds
-    .map((id) => getNodeById(graph.nodes, id))
-    .filter((n): n is ViewNode | SubProgramNode => Boolean(n && (n.category === 'view' || n.kind === 'subprogram')))
-    .sort((a, b) => a.y - b.y || a.x - b.x);
+  // Preserve exact containment edge order (single source of truth shared across Design Canvas, Live Preview & CodeGen)
+  const seen = new Set<string>();
+  const ordered: Array<ViewNode | SubProgramNode> = [];
+  for (const e of graph.edges) {
+    if (e.fromNode !== containerId || e.fromPort !== 'children' || e.toPort !== 'parent') continue;
+    if (seen.has(e.toNode)) continue;
+    const node = getNodeById(graph.nodes, e.toNode);
+    if (node && (node.category === 'view' || node.kind === 'subprogram')) {
+      seen.add(e.toNode);
+      ordered.push(node as ViewNode | SubProgramNode);
+    }
+  }
+  return ordered;
 }
 
 /**

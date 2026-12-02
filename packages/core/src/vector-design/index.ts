@@ -1,4 +1,6 @@
+import { computeInitialStateMap, evaluateFullEnv } from '../graph/evaluation.js';
 import { createDefaultNode } from '../graph/operations.js';
+import { resolveEffectiveSource } from '../graph/queries.js';
 import { uid } from '../utils.js';
 import type {
   DesignArtboardViewNode,
@@ -17,6 +19,7 @@ import type {
   GraphEdge,
   GraphNode,
   NodeKind,
+  RuntimeStateMap,
   SpecGraph
 } from '../types.js';
 
@@ -161,6 +164,18 @@ export interface DesignSceneLayer {
   variantProps?: string;
   boundFillVar?: string;
   interactiveRole?: 'button' | 'input' | 'card' | 'nav' | 'none';
+  /** Cross-axis stretch inside VERTICAL Auto-Layout containers (matches CSS flexbox align-items: stretch in Live Preview). */
+  layoutAlign?: 'INHERIT' | 'STRETCH';
+  /** True when user explicitly set a fixed width override (disables automatic STRETCH). */
+  hasExplicitWidth?: boolean;
+  /** Explicit foreground text color (ensures 1:1 parity with Live Preview button/badge/input styles). */
+  textColor?: string;
+  /** Semantic preview variant/tag (e.g. 'badge', 'code', 'field', 'toggle', 'progress', 'primary', 'secondary', 'danger', 'ghost', 'plain', 'bordered', 'card'). */
+  semanticVariant?: string;
+  /** Labeled input field metadata (renders identical label + input box anatomy to Live Preview `.gen-field`). */
+  fieldLabel?: string;
+  fieldValue?: string;
+  fieldPlaceholder?: string;
   children: DesignSceneLayer[];
 }
 
@@ -241,21 +256,36 @@ function solveAutoLayoutRecursive(layer: DesignSceneLayer, parentAbsX: number, p
       solveAutoLayoutRecursive(child, 0, 0);
     }
 
-    const totalMainChildren = layer.children.reduce((acc, ch) => acc + (isRow ? ch.width : ch.height), 0);
-    const totalGaps = Math.max(0, layer.children.length - 1) * gap;
     const maxCrossChild = layer.children.reduce((acc, ch) => Math.max(acc, isRow ? ch.height : ch.width), 0);
-
-    if (layer.primaryAxisSizingMode === 'AUTO') {
-      if (isRow) layer.width = Math.max(layer.width, pl + pr + totalMainChildren + totalGaps);
-      else layer.height = Math.max(layer.height, pt + pb + totalMainChildren + totalGaps);
-    }
     if (layer.counterAxisSizingMode === 'AUTO') {
       if (isRow) layer.height = Math.max(layer.height, pt + pb + maxCrossChild);
       else layer.width = Math.max(layer.width, pl + pr + maxCrossChild);
     }
 
-    const innerMain = (isRow ? layer.width - pl - pr : layer.height - pt - pb);
-    const innerCross = (isRow ? layer.height - pt - pb : layer.width - pl - pr);
+    const innerCross = isRow ? layer.height - pt - pb : layer.width - pl - pr;
+
+    // Stretch full-width UI controls inside VERTICAL containers just like CSS flexbox (align-items: stretch)
+    if (!isRow && innerCross > 40) {
+      for (const child of layer.children) {
+        if (child.layoutAlign === 'STRETCH' && !child.hasExplicitWidth) {
+          const stretchedW = Math.max(40, Math.round(innerCross));
+          if (child.width !== stretchedW) {
+            child.width = stretchedW;
+            if (child.children.length > 0) solveAutoLayoutRecursive(child, 0, 0);
+          }
+        }
+      }
+    }
+
+    const totalMainChildren = layer.children.reduce((acc, ch) => acc + (isRow ? ch.width : ch.height), 0);
+    const totalGaps = Math.max(0, layer.children.length - 1) * gap;
+
+    if (layer.primaryAxisSizingMode === 'AUTO') {
+      if (isRow) layer.width = Math.max(layer.width, pl + pr + totalMainChildren + totalGaps);
+      else layer.height = Math.max(layer.height, pt + pb + totalMainChildren + totalGaps);
+    }
+
+    const innerMain = isRow ? layer.width - pl - pr : layer.height - pt - pb;
 
     let cursorMain = isRow ? pl : pt;
     let effectiveGap = gap;
@@ -293,9 +323,15 @@ function solveAutoLayoutRecursive(layer: DesignSceneLayer, parentAbsX: number, p
   }
 }
 
+export interface ProjectDesignSceneOptions {
+  /** Live Studio runtimeState so Design Canvas renders the exact same evaluated state & computed values as Live Preview. */
+  runtimeState?: RuntimeStateMap;
+}
+
 export function projectGraphToDesignScene(
   graph: SpecGraph,
-  modeOverride?: 'Light' | 'Dark' | 'Compact'
+  modeOverride?: 'Light' | 'Dark' | 'Compact',
+  opts?: ProjectDesignSceneOptions
 ): DesignSceneDocument {
   const pageNode = graph.nodes.find((n): n is DesignPageNode => n.kind === 'design_page');
   const activeMode = modeOverride || pageNode?.activeMode || 'Light';
@@ -440,21 +476,34 @@ export function projectGraphToDesignScene(
   const layerMap = new Map<string, DesignSceneLayer>();
   const parentEdgeMap = new Map<string, string>(); // childNodeId -> parentNodeId
 
-  // Index connected Style nodes and initial State values so existing samples project faithfully
+  // Index connected Style nodes & evaluate live runtime environment so Design Canvas displays identical live values to Live Preview!
   const styleByTarget = new Map<string, { bgHex?: string; fgHex?: string; borderHex?: string; radiusPx?: number; paddingPx?: number; fontSizePx?: number }>();
-  const stateValByTarget = new Map<string, string>();
   for (const e of graph.edges) {
     const src = nodeById.get(e.fromNode);
-    if (!src) continue;
-    if (src.kind === 'style') {
+    if (src && src.kind === 'style') {
       styleByTarget.set(e.toNode, src as unknown as { bgHex?: string; fgHex?: string; borderHex?: string; radiusPx?: number; paddingPx?: number; fontSizePx?: number });
-    } else if (src.kind === 'state') {
-      const st = src as { name: string; initValue?: string };
-      if (st.initValue !== undefined && !stateValByTarget.has(e.toNode)) {
-        stateValByTarget.set(e.toNode, `${st.name}: ${st.initValue}`);
-      }
     }
   }
+  let liveEnv: RuntimeStateMap = {};
+  try {
+    const baseState =
+      opts?.runtimeState && Object.keys(opts.runtimeState).length > 0
+        ? opts.runtimeState
+        : computeInitialStateMap(graph);
+    liveEnv = evaluateFullEnv(graph, baseState);
+  } catch {
+    liveEnv = {};
+  }
+  const resolveBoundPortValue = (targetNodeId: string, portId: string): string | undefined => {
+    const src = resolveEffectiveSource(graph, targetNodeId, portId);
+    if (!src) return undefined;
+    const v = liveEnv[src.name];
+    if (v !== undefined && v !== null) {
+      return typeof v === 'object' ? JSON.stringify(v) : String(v);
+    }
+    if (src.kind === 'state' && src.initValue !== undefined) return String(src.initValue);
+    return undefined;
+  };
 
   if (hasExplicitDesignLayers) {
     // Parent wiring conventions:
@@ -785,6 +834,33 @@ export function projectGraphToDesignScene(
     let autoX = existingRootMaxX;
     const isDark = activeMode === 'Dark';
 
+    // Industrial Grayscale Tokens synced 1:1 with Studio Live Preview (`tokens.css` & `preview.css`)
+    const pal = isDark
+      ? {
+          surface: '#161618',
+          subtleBg: '#27272a',
+          borderedBg: '#18181b',
+          border: '#27272a',
+          borderStrong: '#3f3f46',
+          textPrimary: '#f4f4f5',
+          textSecondary: '#a1a1aa',
+          textMuted: '#71717a',
+          textInverse: '#09090b',
+          danger: '#ef4444'
+        }
+      : {
+          surface: '#ffffff',
+          subtleBg: '#f4f4f5',
+          borderedBg: '#fafafa',
+          border: '#e4e4e7',
+          borderStrong: '#d4d4d8',
+          textPrimary: '#18181b',
+          textSecondary: '#52525b',
+          textMuted: '#71717a',
+          textInverse: '#ffffff',
+          danger: '#b91c1c'
+        };
+
     for (const n of uiNodes) {
       const dm = n.designMeta;
       const connectedStyle = styleByTarget.get(n.id);
@@ -794,70 +870,216 @@ export function projectGraphToDesignScene(
       const isText = textKinds.has(n.kind);
       const isSurfaceWidget = surfaceWidgetKinds.has(n.kind);
       const nodeAny = n as unknown as Record<string, unknown>;
+      const isRootUi = !parentEdgeMap.has(n.id);
 
-      const rawLabel =
-        (typeof nodeAny.label === 'string' && nodeAny.label) ||
-        (typeof nodeAny.staticText === 'string' && `${String(nodeAny.prefixText || '')}${nodeAny.staticText}${String(nodeAny.suffixText || '')}`) ||
-        (typeof nodeAny.text === 'string' && nodeAny.text) ||
-        (typeof nodeAny.title === 'string' && nodeAny.title) ||
-        (typeof nodeAny.appTitle === 'string' && nodeAny.appTitle) ||
-        (typeof nodeAny.placeholder === 'string' && nodeAny.placeholder) ||
-        (typeof nodeAny.templateName === 'string' && nodeAny.templateName) ||
-        (typeof nodeAny.partRole === 'string' && `${n.name} (${nodeAny.partRole})`) ||
-        stateValByTarget.get(n.id) ||
-        n.name;
+      // Evaluate live wired state/computed value identically to Live Preview!
+      const liveTextPortVal = resolveBoundPortValue(n.id, 'text');
+      const liveValuePortVal = resolveBoundPortValue(n.id, 'value') ?? resolveBoundPortValue(n.id, 'checked');
 
-      const defaultFill =
-        connectedStyle?.bgHex ||
-        (isBtn
-          ? '#2563eb'
-          : isInput
-            ? isDark ? '#0f172a' : '#ffffff'
-            : n.kind === 'card' || n.kind === 'tpl_root' || n.kind === 'modal'
-              ? isDark ? '#1e293b' : '#ffffff'
-              : isSurfaceWidget
-                ? isDark ? '#0f172a' : '#f8fafc'
-                : isContainer
-                  ? isDark ? '#111827' : '#ffffff'
-                  : isText
-                    ? connectedStyle?.fgHex || (isDark ? '#f1f5f9' : '#0f172a')
-                    : isDark ? '#1e293b' : '#f1f5f9');
+      const textTag = n.kind === 'text' && typeof nodeAny.tag === 'string' ? nodeAny.tag : 'p';
+      const isBadgePill = n.kind === 'badge' || (n.kind === 'text' && textTag === 'badge');
+      const isCodePill = n.kind === 'text' && textTag === 'code';
+      const isToggleField = n.kind === 'toggle' || (n.kind === 'input' && nodeAny.inputType === 'checkbox');
+      const isLabeledField =
+        !isToggleField &&
+        (n.kind === 'input' || n.kind === 'textarea' || n.kind === 'select' || n.kind === 'date_picker' || n.kind === 'color_picker' || n.kind === 'form_field');
+
+      let rawLabel = '';
+      if (n.kind === 'text') {
+        const prefix = typeof nodeAny.prefixText === 'string' ? nodeAny.prefixText : '';
+        const suffix = typeof nodeAny.suffixText === 'string' ? nodeAny.suffixText : '';
+        const body = liveTextPortVal ?? (typeof nodeAny.staticText === 'string' ? nodeAny.staticText : n.name);
+        rawLabel = `${prefix}${body}${suffix}`;
+      } else if (n.kind === 'badge') {
+        rawLabel = liveTextPortVal ?? (typeof nodeAny.label === 'string' && nodeAny.label ? nodeAny.label : n.name);
+      } else if (n.kind === 'stat') {
+        const val = liveValuePortVal ?? (typeof nodeAny.staticValue === 'string' ? nodeAny.staticValue : '0');
+        const unit = typeof nodeAny.unit === 'string' ? nodeAny.unit : '';
+        rawLabel = `${typeof nodeAny.label === 'string' && nodeAny.label ? nodeAny.label : n.name}: ${val}${unit}`;
+      } else {
+        rawLabel =
+          (typeof nodeAny.label === 'string' && nodeAny.label) ||
+          (typeof nodeAny.text === 'string' && nodeAny.text) ||
+          (typeof nodeAny.title === 'string' && nodeAny.title) ||
+          (typeof nodeAny.appTitle === 'string' && nodeAny.appTitle) ||
+          (typeof nodeAny.placeholder === 'string' && nodeAny.placeholder) ||
+          (typeof nodeAny.templateName === 'string' && nodeAny.templateName) ||
+          (typeof nodeAny.partRole === 'string' && `${n.name} (${nodeAny.partRole})`) ||
+          liveTextPortVal ||
+          liveValuePortVal ||
+          n.name;
+      }
+
+      const btnVariant = isBtn && typeof nodeAny.variant === 'string' ? nodeAny.variant : 'primary';
+      const containerVariant = n.kind === 'container' && typeof nodeAny.styleVariant === 'string' ? nodeAny.styleVariant : 'card';
+      const alertVariant = n.kind === 'alert' && typeof nodeAny.variant === 'string' ? nodeAny.variant : 'info';
+
+      // Match Live Preview exact fill, stroke, text color, radius & padding
+      let defaultFill = pal.surface;
+      let defaultStroke: string | undefined = connectedStyle?.borderHex;
+      let defaultTextColor: string = connectedStyle?.fgHex || pal.textPrimary;
+      let semanticVariant: string | undefined;
+
+      if (isBtn) {
+        semanticVariant = btnVariant;
+        if (btnVariant === 'secondary') {
+          defaultFill = connectedStyle?.bgHex || pal.subtleBg;
+          defaultStroke = defaultStroke ?? pal.borderStrong;
+          defaultTextColor = connectedStyle?.fgHex || pal.textPrimary;
+        } else if (btnVariant === 'danger') {
+          defaultFill = connectedStyle?.bgHex || pal.danger;
+          defaultTextColor = connectedStyle?.fgHex || '#ffffff';
+        } else if (btnVariant === 'ghost') {
+          defaultFill = connectedStyle?.bgHex || 'transparent';
+          defaultStroke = defaultStroke ?? pal.border;
+          defaultTextColor = connectedStyle?.fgHex || pal.textSecondary;
+        } else {
+          // primary: Industrial obsidian/graphite solid
+          defaultFill = connectedStyle?.bgHex || pal.textPrimary;
+          defaultStroke = defaultStroke ?? pal.textPrimary;
+          defaultTextColor = connectedStyle?.fgHex || pal.textInverse;
+        }
+      } else if (isBadgePill) {
+        semanticVariant = 'badge';
+        defaultFill = connectedStyle?.bgHex || pal.subtleBg;
+        defaultStroke = defaultStroke ?? pal.border;
+        defaultTextColor = connectedStyle?.fgHex || pal.textPrimary;
+      } else if (isCodePill) {
+        semanticVariant = 'code';
+        defaultFill = connectedStyle?.bgHex || pal.subtleBg;
+        defaultTextColor = connectedStyle?.fgHex || pal.textPrimary;
+      } else if (isLabeledField) {
+        semanticVariant = 'field';
+        defaultFill = connectedStyle?.bgHex || pal.surface;
+        defaultStroke = defaultStroke ?? pal.borderStrong;
+        defaultTextColor = connectedStyle?.fgHex || pal.textPrimary;
+      } else if (isToggleField) {
+        semanticVariant = 'toggle';
+        defaultFill = 'transparent';
+        defaultTextColor = connectedStyle?.fgHex || pal.textSecondary;
+      } else if (n.kind === 'alert') {
+        semanticVariant = `alert-${alertVariant}`;
+        const alertMap: Record<string, { bg: string; bd: string; fg: string }> = {
+          info: { bg: pal.subtleBg, bd: pal.borderStrong, fg: pal.textPrimary },
+          success: { bg: isDark ? '#052e16' : '#f0fdf4', bd: isDark ? '#166534' : '#bbf7d0', fg: isDark ? '#86efac' : '#166534' },
+          warning: { bg: isDark ? '#451a03' : '#fffbeb', bd: isDark ? '#92400e' : '#fde68a', fg: isDark ? '#fde68a' : '#92400e' },
+          error: { bg: isDark ? '#450a0a' : '#fef2f2', bd: isDark ? '#991b1b' : '#fecaca', fg: isDark ? '#fca5a5' : '#991b1b' }
+        };
+        const a = alertMap[alertVariant] || alertMap.info;
+        defaultFill = connectedStyle?.bgHex || a.bg;
+        defaultStroke = defaultStroke ?? a.bd;
+        defaultTextColor = connectedStyle?.fgHex || a.fg;
+      } else if (n.kind === 'container') {
+        semanticVariant = containerVariant;
+        if (containerVariant === 'plain') {
+          defaultFill = connectedStyle?.bgHex || 'transparent';
+        } else if (containerVariant === 'bordered') {
+          defaultFill = connectedStyle?.bgHex || pal.borderedBg;
+          defaultStroke = defaultStroke ?? pal.borderStrong;
+        } else {
+          defaultFill = connectedStyle?.bgHex || pal.surface;
+          defaultStroke = defaultStroke ?? pal.border;
+        }
+      } else if (n.kind === 'card' || n.kind === 'tpl_root' || n.kind === 'modal' || isContainer) {
+        defaultFill = connectedStyle?.bgHex || pal.surface;
+        defaultStroke = defaultStroke ?? pal.border;
+      } else if (isSurfaceWidget) {
+        defaultFill = connectedStyle?.bgHex || pal.borderedBg;
+        defaultStroke = defaultStroke ?? pal.border;
+      } else if (isText) {
+        const tagColor =
+          textTag === 'h1' || textTag === 'h2'
+            ? pal.textPrimary
+            : textTag === 'span'
+              ? pal.textMuted
+              : pal.textSecondary;
+        defaultFill = connectedStyle?.fgHex || tagColor;
+        defaultTextColor = defaultFill;
+      } else {
+        defaultFill = connectedStyle?.bgHex || pal.subtleBg;
+      }
 
       const fillHex = resolveVariableColor(dm?.fillColor || defaultFill, dm?.boundFillVar, varMap);
-      const defaultStroke =
-        connectedStyle?.borderHex ||
-        (isInput
-          ? isDark ? '#475569' : '#cbd5e1'
-          : isContainer || isSurfaceWidget
-            ? isDark ? '#334155' : '#e2e8f0'
-            : undefined);
       const strokeHex = dm?.strokeColor ?? defaultStroke;
       const strokeW = dm?.strokeWeight ?? (strokeHex ? 1 : 0);
 
+      // Typography matched 1:1 with `preview.css` (`.gen-h1`, `.gen-h2`, `.gen-h3`, `.gen-p`, `.gen-span`, `.gen-badge`, `.gen-btn`, `.gen-input`)
+      const defaultFontSize =
+        connectedStyle?.fontSizePx ??
+        (isBadgePill
+          ? 13
+          : isCodePill
+            ? 12
+            : n.kind === 'stat'
+              ? 22
+              : isBtn
+                ? 13
+                : isLabeledField
+                  ? 13.5
+                  : n.kind === 'text'
+                    ? textTag === 'h1'
+                      ? 20
+                      : textTag === 'h2'
+                        ? 17
+                        : textTag === 'h3'
+                          ? 14
+                          : textTag === 'span'
+                            ? 13
+                            : 14
+                    : 13.5);
+      const defaultFontWeight =
+        isBtn
+          ? 600
+          : isBadgePill
+            ? 600
+            : n.kind === 'stat'
+              ? 800
+              : n.kind === 'text'
+                ? textTag === 'h1' || textTag === 'h2'
+                  ? 700
+                  : textTag === 'h3'
+                    ? 600
+                    : 400
+                : 500;
+      const fontSize = dm?.fontSize ?? defaultFontSize;
+      const fontWeight = dm?.fontWeight ?? defaultFontWeight;
+      const fontFamily = isBadgePill || isCodePill ? 'JetBrains Mono, ui-monospace, monospace' : 'Inter';
+      const letterSpacing = n.kind === 'text' && textTag === 'h1' ? -0.3 : 0;
+
       const defaultW = isContainer
-        ? horizontalKinds.has(n.kind) ? 560 : 440
-        : isSurfaceWidget
-          ? 384
-          : isBtn
-            ? 160
-            : isInput
-              ? 280
-              : isText
-                ? 360
-                : 240;
-      const defaultH = isContainer
-        ? horizontalKinds.has(n.kind) ? 64 : 180
-        : isSurfaceWidget
-          ? 160
-          : isBtn
-            ? 44
-            : isInput
-              ? 44
-              : n.kind === 'stat'
-                ? 40
+        ? horizontalKinds.has(n.kind) ? 560 : 384
+        : isBadgePill || isCodePill
+          ? Math.max(88, Math.ceil((rawLabel.length * 8.2 + 24) / 4) * 4)
+          : isSurfaceWidget
+            ? 352
+            : isBtn
+              ? 352
+              : isInput
+                ? 352
                 : isText
-                  ? 28
-                  : 48;
+                  ? 352
+                  : 240;
+      const defaultH = isContainer
+        ? horizontalKinds.has(n.kind) ? 56 : 120
+        : isBadgePill
+          ? 28
+          : isCodePill
+            ? 28
+            : isSurfaceWidget
+              ? 160
+              : isBtn
+                ? 40
+                : isLabeledField
+                  ? n.kind === 'textarea' ? 84 : 60
+                  : isToggleField
+                    ? 28
+                    : n.kind === 'stat'
+                      ? 48
+                      : n.kind === 'alert'
+                        ? 44
+                        : isText
+                          ? Math.max(20, Math.ceil((fontSize * 1.4) / 4) * 4)
+                          : 40;
 
       const w = dm?.width ?? defaultW;
       const h = dm?.height ?? defaultH;
@@ -867,47 +1089,90 @@ export function projectGraphToDesignScene(
         ? rawNodeLayout === 'row' || rawNodeLayout === 'hstack' || horizontalKinds.has(n.kind)
           ? 'HORIZONTAL'
           : 'VERTICAL'
-        : isBtn || isInput
+        : isBtn || isBadgePill || isCodePill
           ? 'HORIZONTAL'
           : 'NONE';
 
       const layoutMode = dm?.layoutMode ?? defaultLayoutMode;
-      const isRootUi = !parentEdgeMap.has(n.id);
       const defaultRadius =
         connectedStyle?.radiusPx ??
-        (isContainer ? 16 : isSurfaceWidget ? 12 : isBtn ? 10 : isInput ? 10 : 8);
+        (isBadgePill
+          ? 999
+          : isCodePill
+            ? 5
+            : n.kind === 'container'
+              ? containerVariant === 'plain' ? 0 : containerVariant === 'bordered' ? 8 : 10
+              : n.kind === 'card'
+                ? 12
+                : isSurfaceWidget
+                  ? 8
+                  : isBtn || isInput || n.kind === 'alert'
+                    ? 6
+                    : 8);
       const cornerRadius = dm?.cornerRadius ?? defaultRadius;
 
-      const defaultPad = connectedStyle?.paddingPx ?? (isBtn ? 12 : isInput ? 12 : isContainer ? 20 : isSurfaceWidget ? 16 : 0);
+      const defaultPad =
+        connectedStyle?.paddingPx ??
+        (isBadgePill
+          ? 4
+          : isCodePill
+            ? 4
+            : isBtn
+              ? 8
+              : isLabeledField
+                ? 0
+                : n.kind === 'container'
+                  ? containerVariant === 'plain' ? 0 : containerVariant === 'bordered' ? 12 : 16
+                  : isContainer || isSurfaceWidget
+                    ? 16
+                    : 0);
       const padT = dm?.paddingTop ?? defaultPad;
-      const padR = dm?.paddingRight ?? (isBtn ? 20 : defaultPad);
+      const padR = dm?.paddingRight ?? (isBadgePill ? 10 : isBtn ? 14 : defaultPad);
       const padB = dm?.paddingBottom ?? defaultPad;
-      const padL = dm?.paddingLeft ?? (isBtn ? 20 : defaultPad);
+      const padL = dm?.paddingLeft ?? (isBadgePill ? 10 : isBtn ? 14 : defaultPad);
 
-      const elevation = dm?.shadowElevation ?? (n.kind === 'card' || n.kind === 'tpl_root' || n.kind === 'modal' || isRootUi ? 'md' : 'none');
+      const elevation =
+        dm?.shadowElevation ??
+        (n.kind === 'card' || (n.kind === 'container' && containerVariant === 'card') || n.kind === 'tpl_root' || n.kind === 'modal'
+          ? 'sm'
+          : 'none');
 
       const displayChars =
         isText || isBtn || isInput || isSurfaceWidget || n.kind === 'tpl_part'
           ? String(isSurfaceWidget ? `${n.kind.replace(/_/g, ' ').toUpperCase()} · ${rawLabel}` : rawLabel)
           : undefined;
 
+      const layerKind: DesignSceneLayerKind =
+        isBadgePill || isCodePill
+          ? 'FRAME'
+          : isText && n.kind !== 'alert' && n.kind !== 'stat' && n.kind !== 'progress'
+            ? 'TEXT'
+            : n.kind === 'tpl_root'
+              ? 'COMPONENT'
+              : 'FRAME';
+
+      // Standard UI controls stretch to container inner width inside VERTICAL containers (just like CSS flex-direction: column)
+      // Badges, code pills & toggles hug content width (`fit-content`)!
+      const shouldStretch = !isRootUi && !isBadgePill && !isCodePill && !isToggleField;
+
       layerMap.set(n.id, {
         id: n.id,
         sourceNodeId: n.id,
         sourceNodeKind: n.kind,
         name: n.name || String(rawLabel),
-        layerKind: isText ? 'TEXT' : n.kind === 'tpl_root' ? 'COMPONENT' : 'FRAME',
+        layerKind,
         parentId: parentEdgeMap.get(n.id) || null,
         x: dm?.x ?? (isRootUi ? autoX : 0),
         y: dm?.y ?? (isRootUi ? 48 : 0),
         absX: dm?.x ?? autoX,
         absY: dm?.y ?? 48,
         width: Math.max(40, w),
-        height: Math.max(24, h),
+        height: Math.max(18, h),
         cornerRadius,
         opacity: dm?.opacity ?? 1,
         clipContent: false,
         fillColor: fillHex,
+        textColor: defaultTextColor,
         strokeColor: strokeHex,
         strokeWeight: strokeW,
         fills: [{ paintRole: 'fill', paintType: 'SOLID', color: fillHex, opacity: dm?.opacity ?? 1, boundVariable: dm?.boundFillVar }],
@@ -916,22 +1181,28 @@ export function projectGraphToDesignScene(
         layoutMode,
         primaryAxisSizingMode: dm?.height !== undefined ? 'FIXED' : isContainer ? 'AUTO' : 'FIXED',
         counterAxisSizingMode: dm?.width !== undefined ? 'FIXED' : isContainer ? 'AUTO' : 'FIXED',
-        primaryAxisAlignItems: isBtn ? 'CENTER' : 'MIN',
-        counterAxisAlignItems: isBtn || isInput ? 'CENTER' : 'MIN',
-        itemSpacing: dm?.itemSpacing ?? 16,
+        primaryAxisAlignItems: isBtn || isBadgePill ? 'CENTER' : 'MIN',
+        counterAxisAlignItems: isBtn || isBadgePill || isCodePill ? 'CENTER' : 'MIN',
+        itemSpacing: dm?.itemSpacing ?? 12,
         paddingTop: padT,
         paddingRight: padR,
         paddingBottom: padB,
         paddingLeft: padL,
         characters: displayChars,
-        fontFamily: 'Inter',
-        fontSize: dm?.fontSize ?? connectedStyle?.fontSizePx ?? (n.kind === 'stat' ? 24 : n.kind === 'text' && isRootUi ? 20 : isBtn ? 14 : 14),
-        fontWeight: dm?.fontWeight ?? (isBtn || n.kind === 'stat' ? 700 : 500),
-        lineHeight: Math.round((dm?.fontSize ?? (n.kind === 'stat' ? 24 : 14)) * 1.4),
-        letterSpacing: 0,
-        textAlignHorizontal: isBtn ? 'CENTER' : 'LEFT',
+        fontFamily,
+        fontSize,
+        fontWeight,
+        lineHeight: Math.round(fontSize * 1.4),
+        letterSpacing,
+        textAlignHorizontal: isBtn || isBadgePill ? 'CENTER' : 'LEFT',
         boundFillVar: dm?.boundFillVar,
         interactiveRole: isBtn ? 'button' : isInput ? 'input' : n.kind === 'card' ? 'card' : 'none',
+        layoutAlign: shouldStretch ? 'STRETCH' : 'INHERIT',
+        hasExplicitWidth: dm?.width !== undefined,
+        semanticVariant,
+        fieldLabel: isLabeledField ? (typeof nodeAny.label === 'string' && nodeAny.label ? nodeAny.label : n.name) : undefined,
+        fieldValue: isLabeledField ? (liveValuePortVal ?? '') : undefined,
+        fieldPlaceholder: isLabeledField && typeof nodeAny.placeholder === 'string' ? nodeAny.placeholder : undefined,
         children: []
       });
       if (isRootUi) autoX += w + 64;
@@ -1370,7 +1641,13 @@ export function auditDesignHeuristics(graph: SpecGraph, mode?: 'Light' | 'Dark' 
     }
 
     // 7. Nested Corner Radius Harmony (innerRadius <= outerRadius when both > 0; circular ellipses & pills exempt)
-    if (layer.parentId && layer.cornerRadius > 0 && layer.layerKind !== 'ELLIPSE') {
+    if (
+      layer.parentId &&
+      layer.cornerRadius > 0 &&
+      layer.cornerRadius < 900 &&
+      layer.layerKind !== 'ELLIPSE' &&
+      layer.semanticVariant !== 'badge'
+    ) {
       const parent = layerById.get(layer.parentId);
       if (parent && parent.cornerRadius > 0 && layer.cornerRadius > parent.cornerRadius) {
         findings.push({

@@ -13,6 +13,7 @@ import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
 import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-hmi-renderer.js';
 import { applyUiShaderEffectToElement, mountShaderComputeStudioControl, mountUiShaderSurfaceControl } from './shader-renderer.js';
 import { mountMatrixEngineWorkbench, mountDynSysScopeWorkbench } from './matrix-dynsys-workbench.js';
+import { syncDesignCanvasIfVisible } from './design-canvas-stage.js';
 import {
   DATA_PROVIDER_META,
   advanceStateMachine,
@@ -4305,16 +4306,17 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     });
   }
 
-  // Apply non-destructive Vector Design Mode (`node.designMeta`) styling live to ANY existing sample preview element
+  // Apply non-destructive Vector Design Mode (`node.designMeta`) layout & styling live to ANY preview element (1:1 parity!)
   const designMetaById = new Map(graph.nodes.filter((n) => n.designMeta).map((n) => [n.id, n]));
   if (designMetaById.size > 0) {
     mount.querySelectorAll<HTMLElement>('[data-preview-node-id]').forEach((el) => {
       const node = designMetaById.get(el.dataset.previewNodeId || '');
       const dm = node?.designMeta;
       if (!node || !dm) return;
-      const isTextKind = node.kind === 'text' || node.kind === 'stat' || node.kind === 'badge';
+      const isPlainTextKind =
+        (node.kind === 'text' && node.tag !== 'badge' && node.tag !== 'code') || node.kind === 'stat';
       if (dm.fillColor) {
-        if (isTextKind) el.style.color = dm.fillColor;
+        if (isPlainTextKind) el.style.color = dm.fillColor;
         else el.style.background = dm.fillColor;
       }
       if (dm.strokeColor && (dm.strokeWeight ?? 1) > 0) {
@@ -4324,7 +4326,21 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
       if (dm.opacity !== undefined) el.style.opacity = String(dm.opacity);
       if (dm.fontSize !== undefined) el.style.fontSize = `${dm.fontSize}px`;
       if (dm.fontWeight !== undefined) el.style.fontWeight = String(dm.fontWeight);
+      if (dm.layoutMode === 'HORIZONTAL') {
+        el.style.display = 'flex';
+        el.style.flexDirection = 'row';
+        el.style.flexWrap = 'wrap';
+      } else if (dm.layoutMode === 'VERTICAL') {
+        el.style.display = 'flex';
+        el.style.flexDirection = 'column';
+      }
       if (dm.itemSpacing !== undefined) el.style.gap = `${dm.itemSpacing}px`;
+      if (dm.width !== undefined) {
+        el.style.width = `min(100%, ${Math.round(dm.width)}px)`;
+      }
+      if (dm.height !== undefined) {
+        el.style.minHeight = `${Math.round(dm.height)}px`;
+      }
       if (dm.paddingTop !== undefined) el.style.paddingTop = `${dm.paddingTop}px`;
       if (dm.paddingRight !== undefined) el.style.paddingRight = `${dm.paddingRight}px`;
       if (dm.paddingBottom !== undefined) el.style.paddingBottom = `${dm.paddingBottom}px`;
@@ -4341,6 +4357,7 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     });
   }
 
-  // Update Dockable Runtime State, Invariant Monitor & Timeline Debugger
+  // Update Dockable Runtime State, Invariant Monitor, Timeline Debugger & live Design Canvas sync
   renderRuntimeMonitor(state, callbacks);
+  syncDesignCanvasIfVisible();
 }

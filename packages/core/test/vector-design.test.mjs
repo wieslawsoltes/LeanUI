@@ -33,6 +33,7 @@ import {
   exportGraphToFigmaBundle,
   generateDesignGraphFromPrompt,
   getEffectiveNodeSize,
+  getViewChildren,
   getNodePorts,
   isAtomicNodeKind,
   isDesignArtboardNode,
@@ -618,4 +619,75 @@ test('Designer Editing Commands: In-place Delete (safe-promote & cascade), Reord
   const rst = resetDesignLayerOverrides(counter, cNode.id);
   assert.equal(rst.ok, true);
   assert.equal(cNode.designMeta, undefined);
+});
+
+test('Design & Live Preview Layout/Style Parity: unified child ordering, live runtime values, Industrial Grayscale variants & full-width stretch', () => {
+  const cart = clonePreset('cart');
+  const scene = projectGraphToDesignScene(cart, 'Light');
+  const root = scene.flatLayers.find((l) => l.sourceNodeId === 'vw_cart');
+  assert.ok(root, 'CartContainer root layer must exist');
+
+  // 1. Exact child ordering parity between getViewChildren (Preview/CodeGen) and projectGraphToDesignScene (Designer)
+  const previewChildIds = getViewChildren(cart, 'vw_cart').map((n) => n.id);
+  const designChildIds = root.children.map((c) => c.sourceNodeId);
+  assert.deepEqual(designChildIds, previewChildIds, 'Design and Preview must display children in identical order');
+  assert.deepEqual(previewChildIds, [
+    'vw_title',
+    'vw_in_price',
+    'vw_in_qty',
+    'vw_subtotal',
+    'vw_add_btn',
+    'vw_rem_btn'
+  ]);
+
+  // 2. Reordering in Designer immediately updates getViewChildren (Live Preview) order identically!
+  const moveRes = reorderDesignLayerStep(cart, 'vw_rem_btn', 'front');
+  assert.equal(moveRes.changed, true);
+  const previewAfter = getViewChildren(cart, 'vw_cart').map((n) => n.id);
+  const designAfter = projectGraphToDesignScene(cart, 'Light').flatLayers.find((l) => l.sourceNodeId === 'vw_cart').children.map((c) => c.sourceNodeId);
+  assert.deepEqual(designAfter, previewAfter);
+  assert.equal(previewAfter[0], 'vw_rem_btn');
+
+  // 3. Container spacing & card styling match Preview `.gen-container.variant-card`
+  assert.equal(root.itemSpacing, 12);
+  assert.equal(root.paddingTop, 16);
+  assert.equal(root.cornerRadius, 10);
+
+  // 4. Live evaluated values match Live Preview (`Subtotal: $50`, inputs show `25` and `2`, and live state updates flow through!)
+  const subtotalLayer = root.children.find((c) => c.sourceNodeId === 'vw_subtotal');
+  assert.equal(subtotalLayer.characters, 'Subtotal: $50');
+  assert.equal(subtotalLayer.semanticVariant, 'badge');
+  assert.equal(subtotalLayer.cornerRadius, 999);
+  assert.ok(subtotalLayer.width < root.width - 32, 'Badge pill hugs content width like fit-content in Preview');
+
+  const priceInput = root.children.find((c) => c.sourceNodeId === 'vw_in_price');
+  assert.equal(priceInput.semanticVariant, 'field');
+  assert.equal(priceInput.fieldLabel, 'Unit Price ($)');
+  assert.equal(priceInput.fieldValue, '25');
+  assert.equal(priceInput.width, root.width - root.paddingLeft - root.paddingRight, 'Input stretches to fill parent width');
+
+  // Live runtimeState override updates Design Canvas values identically to Live Preview
+  const liveScene = projectGraphToDesignScene(cart, 'Light', { runtimeState: { unitPrice: 25, qty: 3 } });
+  const liveSub = liveScene.flatLayers.find((l) => l.sourceNodeId === 'vw_subtotal');
+  const liveQty = liveScene.flatLayers.find((l) => l.sourceNodeId === 'vw_in_qty');
+  assert.equal(liveSub.characters, 'Subtotal: $75');
+  assert.equal(liveQty.fieldValue, '3');
+
+  // 5. Primary vs Secondary Industrial Grayscale button styling matches Preview (NOT both royal blue!)
+  const addBtn = root.children.find((c) => c.sourceNodeId === 'vw_add_btn');
+  const remBtn = root.children.find((c) => c.sourceNodeId === 'vw_rem_btn');
+  assert.equal(addBtn.fillColor, '#18181b', 'Primary button uses Industrial obsidian fill in Light mode');
+  assert.equal(addBtn.textColor, '#ffffff');
+  assert.equal(remBtn.fillColor, '#f4f4f5', 'Secondary button uses Industrial neutral surface fill in Light mode');
+  assert.equal(remBtn.textColor, '#18181b');
+  assert.equal(addBtn.width, root.width - root.paddingLeft - root.paddingRight, 'Button stretches full container inner width');
+  assert.equal(addBtn.height, 40);
+  assert.equal(addBtn.cornerRadius, 6);
+
+  // 6. Heading tag typography matches Preview `.gen-h2` & whole preset scores A+ on Design Heuristics!
+  const titleLayer = root.children.find((c) => c.sourceNodeId === 'vw_title');
+  assert.equal(titleLayer.fontSize, 17);
+  assert.equal(titleLayer.fontWeight, 700);
+  const cartAudit = auditDesignHeuristics(clonePreset('cart'), 'Light');
+  assert.ok(cartAudit.score >= 95, `CartCalculator should score >= 95/100 (A+) in Design Mode, got ${cartAudit.score}`);
 });

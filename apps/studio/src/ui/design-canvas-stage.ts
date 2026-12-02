@@ -1589,11 +1589,48 @@ function renderArtboardLayerHtml(layer: DesignSceneLayer, selectedIds: Set<strin
     const b = parseInt(hex.slice(4, 6), 16);
     return (0.299 * r + 0.587 * g + 0.114 * b) < 145;
   })();
-  const autoTextColor = isDarkBg ? '#ffffff' : '#0f172a';
+  const autoTextColor = layer.textColor || (isDarkBg ? '#ffffff' : '#18181b');
+
+  // Labeled Input / Textarea / Select Field — renders identical `.gen-field` anatomy (label above + bordered input box with live value)
+  if (layer.semanticVariant === 'field' && layer.children.length === 0) {
+    const hasVal = layer.fieldValue !== undefined && layer.fieldValue !== '';
+    const displayVal = hasVal ? layer.fieldValue! : layer.fieldPlaceholder || '';
+    const isTextarea = layer.sourceNodeKind === 'textarea';
+    const isSelect = layer.sourceNodeKind === 'select';
+    const labelColor = isDarkBg ? '#a1a1aa' : '#71717a';
+    const valColor = hasVal ? autoTextColor : '#71717a';
+    return `
+      <div class="vd-layer vd-layer-box vd-layer-field${sel ? ' selected' : ''}"
+           data-vd-layer="${esc(layer.sourceNodeId)}"
+           style="left:${layer.x}px;top:${layer.y}px;width:${layer.width}px;height:${layer.height}px;opacity:${layer.opacity};background:transparent;border:none;display:flex;flex-direction:column;gap:5px;">
+        <span style="font-size:12px;font-weight:600;line-height:1.25;color:${labelColor};pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" data-vd-text="${esc(layer.sourceNodeId)}">${esc(layer.fieldLabel || layer.name)}</span>
+        <div style="flex:1;min-height:0;box-sizing:border-box;width:100%;background:${esc(bg)};border:${borderCss};border-radius:${radiusCss};padding:7px 11px;font-size:${layer.fontSize || 13.5}px;font-weight:400;color:${valColor};display:flex;align-items:${isTextarea ? 'flex-start' : 'center'};justify-content:space-between;pointer-events:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">
+          <span style="overflow:hidden;text-overflow:ellipsis;">${esc(displayVal)}</span>
+          ${isSelect ? '<span style="opacity:0.6;font-size:10px;margin-left:6px">▾</span>' : ''}
+        </div>
+        ${handlesHtml}
+      </div>
+    `;
+  }
+
+  // Toggle / Checkbox Field — renders identical `.gen-toggle-row` anatomy
+  if (layer.semanticVariant === 'toggle' && layer.children.length === 0) {
+    return `
+      <div class="vd-layer vd-layer-box vd-layer-toggle${sel ? ' selected' : ''}"
+           data-vd-layer="${esc(layer.sourceNodeId)}"
+           style="left:${layer.x}px;top:${layer.y}px;width:${layer.width}px;height:${layer.height}px;opacity:${layer.opacity};background:transparent;border:none;display:flex;align-items:center;gap:9px;">
+        <span style="width:36px;height:20px;border-radius:99px;background:#d4d4d8;position:relative;flex-shrink:0;pointer-events:none;display:inline-block;">
+          <span style="position:absolute;width:16px;height:16px;border-radius:50%;background:#ffffff;top:2px;left:2px;box-shadow:0 1px 2px rgba(9,9,11,0.24);"></span>
+        </span>
+        <span style="font-size:13px;font-weight:500;color:${autoTextColor};pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" data-vd-text="${esc(layer.sourceNodeId)}">${esc(layer.characters || layer.name)}</span>
+        ${handlesHtml}
+      </div>
+    `;
+  }
 
   const instanceInner =
     layer.layerKind === 'INSTANCE' && layer.children.length === 0 && layer.characters
-      ? `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:${layer.fontSize || 14}px;font-weight:600;color:${autoTextColor};pointer-events:none;padding:0 12px">${esc(layer.characters)}</div>`
+      ? `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:${layer.fontSize || 13}px;font-weight:600;color:${autoTextColor};pointer-events:none;padding:0 12px">${esc(layer.characters)}</div>`
       : '';
 
   const componentInner =
@@ -1601,9 +1638,11 @@ function renderArtboardLayerHtml(layer: DesignSceneLayer, selectedIds: Set<strin
       ? `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:13px;font-weight:600;color:${autoTextColor};pointer-events:none;padding:0 12px">❖ ${esc(layer.name)}</div>`
       : '';
 
+  const isCenteredLeaf = layer.interactiveRole === 'button' || layer.semanticVariant === 'badge';
+  const leafPadX = layer.semanticVariant === 'badge' ? 10 : layer.interactiveRole === 'button' ? 14 : 12;
   const frameLeafInner =
     layer.layerKind === 'FRAME' && layer.children.length === 0 && layer.characters
-      ? `<div style="display:flex;align-items:center;justify-content:${layer.interactiveRole === 'button' ? 'center' : 'flex-start'};width:100%;height:100%;font-size:${layer.fontSize || 14}px;font-weight:${layer.interactiveRole === 'button' ? 600 : 500};color:${autoTextColor};pointer-events:none;padding:0 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(layer.characters)}</div>`
+      ? `<div style="display:flex;align-items:center;justify-content:${isCenteredLeaf ? 'center' : 'flex-start'};width:100%;height:100%;font-family:${esc(layer.fontFamily || 'Inter, system-ui, sans-serif')};font-size:${layer.fontSize || 13}px;font-weight:${layer.fontWeight || (layer.interactiveRole === 'button' ? 600 : 500)};color:${autoTextColor};pointer-events:none;padding:0 ${leafPadX}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-vd-text="${esc(layer.sourceNodeId)}">${esc(layer.characters)}</div>`
       : '';
 
   return `
@@ -1673,6 +1712,44 @@ function addDesignNodeToGraph(state: StudioState, kind: NodeKind, shapeOverride?
   return newNode.id;
 }
 
+function detectStudioThemeMode(): 'Light' | 'Dark' {
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')?.content?.trim();
+  if (meta === 'dark') return 'Dark';
+  if (meta === 'light') return 'Light';
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'Dark' : 'Light';
+}
+
+let pendingLiveSyncRaf: number | null = null;
+let lastSyncedDesignSig = '';
+function computeLiveDesignSig(state: StudioState): string {
+  let rt = '';
+  try {
+    rt = JSON.stringify(state.runtimeState);
+  } catch {
+    rt = '';
+  }
+  return `${detectStudioThemeMode()}::${rt}`;
+}
+
+/** Lightweight live re-sync so runtime state changes (e.g. clicking buttons in Live Preview) or Light/Dark theme toggles update Design Canvas immediately. */
+export function syncDesignCanvasIfVisible(): void {
+  if (!activeDesignState || !activeDesignCallbacks) return;
+  const host = document.getElementById('designStage');
+  if (!host || host.hidden || host.offsetParent === null) return;
+  const sig = computeLiveDesignSig(activeDesignState);
+  if (sig === lastSyncedDesignSig) return;
+  if (pendingLiveSyncRaf !== null) return;
+  pendingLiveSyncRaf = requestAnimationFrame(() => {
+    pendingLiveSyncRaf = null;
+    if (!activeDesignState || !activeDesignCallbacks) return;
+    const h = document.getElementById('designStage');
+    if (!h || h.hidden || h.offsetParent === null) return;
+    const pg = activeDesignState.nodes.find((n) => n.kind === 'design_page');
+    if (!pg) vpState.activeMode = detectStudioThemeMode();
+    renderDesignCanvasStage(activeDesignState, activeDesignCallbacks);
+  });
+}
+
 export function renderDesignCanvasStage(state: StudioState, callbacks: DesignStageCallbacks): void {
   const host = document.getElementById('designStage');
   if (!host) return;
@@ -1703,11 +1780,12 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   const graphKey = `${state.appTitle || ''}::${pageNode?.id || state.nodes[0]?.id || ''}`;
   if (graphKey !== vpState.lastGraphKey) {
     vpState.lastGraphKey = graphKey;
-    vpState.activeMode = pageNode && pageNode.kind === 'design_page' ? pageNode.activeMode : 'Light';
+    vpState.activeMode = pageNode && pageNode.kind === 'design_page' ? pageNode.activeMode : detectStudioThemeMode();
     vpState.needsAutoFit = true;
   }
 
-  const scene = projectGraphToDesignScene(graph, vpState.activeMode);
+  const scene = projectGraphToDesignScene(graph, vpState.activeMode, { runtimeState: state.runtimeState });
+  lastSyncedDesignSig = computeLiveDesignSig(state);
   activeSceneDoc = scene;
   activeSceneLayersForFit = scene.rootLayers;
   const audit = auditDesignHeuristics(graph, vpState.activeMode);

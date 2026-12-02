@@ -209,7 +209,12 @@ import {
 import { LogicEditorController } from './ui/logic-editor.js';
 import { initMcpPanel } from './ui/mcp-panel.js';
 import { renderAppFlowStage } from './ui/app-flow-stage.js';
-import { dropPaletteNodeOntoDesignStage, renderDesignCanvasStage, type DesignStageCallbacks } from './ui/design-canvas-stage.js';
+import {
+  dropPaletteNodeOntoDesignStage,
+  renderDesignCanvasStage,
+  syncDesignCanvasIfVisible,
+  type DesignStageCallbacks
+} from './ui/design-canvas-stage.js';
 import { isStudioContextMenuOpen, positionFloatingMenu, showStudioContextMenu, type StudioContextMenuEntry } from './ui/context-menu.js';
 import { initKeyboardShortcutsHelp, openKeyboardShortcutsModal } from './ui/keybindings.js';
 import { openAnchoredToolbarMenu } from './ui/studio-toolbar.js';
@@ -3314,6 +3319,7 @@ function bootstrap(): void {
     requestAnimationFrame(() => {
       callbacks.renderNodes();
       renderPreviewStructure(state, callbacks);
+      syncDesignCanvasIfVisible();
     });
   };
 
