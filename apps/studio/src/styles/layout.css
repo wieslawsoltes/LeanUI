@@ -248,16 +248,18 @@
   color: var(--text-inverse);
 }
 
-/* Restrained Semantic Utility Variants (Used in Dialogs / Proof Actions / Delete) */
+/* Restrained Industrial Monochrome & Semantic Utility Variants (Rule 10) */
 .btn-primary {
-  background: color-mix(in srgb, var(--accent-focus) 12%, var(--bg-surface));
-  border-color: color-mix(in srgb, var(--accent-focus) 52%, var(--border-strong));
-  color: var(--accent-primary-text);
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--text-inverse);
   font-weight: 600;
 }
 .btn-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-focus) 20%, var(--bg-surface));
-  border-color: var(--accent-focus);
+  opacity: 0.88;
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--text-inverse);
 }
 
 .btn-emerald {
@@ -267,19 +269,19 @@
   font-weight: 600;
 }
 .btn-emerald:hover:not(:disabled) {
-  background: rgba(5, 150, 105, 0.1);
-  border-color: var(--accent-invariant);
+  background: var(--accent-invariant-bg);
+  border-color: var(--signal-success);
 }
 
 .btn-cyan {
   background: var(--bg-surface);
   border-color: var(--border-strong);
-  color: var(--accent-cyan-text);
+  color: var(--text-primary);
   font-weight: 600;
 }
 .btn-cyan:hover:not(:disabled) {
-  background: rgba(13, 148, 136, 0.1);
-  border-color: var(--accent-view);
+  background: var(--bg-850);
+  border-color: var(--border-strong);
 }
 
 .btn-danger {

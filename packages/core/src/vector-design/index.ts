@@ -2074,15 +2074,18 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
   const isDark =
     (/\b(dark|midnight|obsidian|cyber|neon|glass)\b/.test(q) && !/\blight\s*(and|&|\/)\s*dark\b/.test(q));
   const theme: 'Light' | 'Dark' = isDark ? 'Dark' : 'Light';
+  // Rule 10 Industrial Grayscale Default: monochrome graphite primary unless prompt requests a hue
   const lightBrandColor = /emerald|green|mint/.test(q)
-    ? '#059669'
+    ? '#15803d'
     : /violet|purple|indigo/.test(q)
-      ? '#7c3aed'
+      ? '#6d28d9'
       : /amber|orange|gold/.test(q)
-        ? '#d97706'
+        ? '#b45309'
         : /rose|pink|red/.test(q)
-          ? '#e11d48'
-          : '#2563eb';
+          ? '#b91c1c'
+          : /blue|cobalt|azure/.test(q)
+            ? '#1d4ed8'
+            : '#18181b';
   const darkBrandColor = /emerald|green|mint/.test(q)
     ? '#34d399'
     : /violet|purple|indigo/.test(q)
@@ -2090,16 +2093,20 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
       : /amber|orange|gold/.test(q)
         ? '#fbbf24'
         : /rose|pink|red/.test(q)
-          ? '#fb7185'
-          : '#60a5fa';
+          ? '#f87171'
+          : /blue|cobalt|azure/.test(q)
+            ? '#60a5fa'
+            : '#f4f4f5';
   const brandColor = isDark ? darkBrandColor : lightBrandColor;
+  const verifiedSignal = isDark ? '#34d399' : '#15803d';
 
-  const bgCanvas = isDark ? '#0b1120' : '#f1f5f9';
-  const bgSurface = isDark ? '#111827' : '#ffffff';
-  const bgElevated = isDark ? '#1e293b' : '#f8fafc';
-  const textPrimary = isDark ? '#f8fafc' : '#0f172a';
-  const textMuted = isDark ? '#94a3b8' : '#475569';
-  const borderCol = isDark ? '#334155' : '#e2e8f0';
+  // Pure achromatic industrial zinc-graphite surfaces (zero blue cast)
+  const bgCanvas = isDark ? '#0d0d0f' : '#fafafa';
+  const bgSurface = isDark ? '#18181b' : '#ffffff';
+  const bgElevated = isDark ? '#202024' : '#f4f4f5';
+  const textPrimary = isDark ? '#f4f4f5' : '#09090b';
+  const textMuted = isDark ? '#a1a1aa' : '#52525b';
+  const borderCol = isDark ? '#27272a' : '#e4e4e7';
 
   const title =
     titleOverride ||
@@ -2120,13 +2127,13 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     edges.push({ id: `de_${eSeq++}`, fromNode, fromPort, toNode, toPort });
   };
 
-  // Visual Organization Groups (Left-to-Right Story Columns — Zero Overlap!)
+  // Visual Organization Groups (Rule 10 Calm Neutral Graphite Frames — Zero Rainbow Wash)
   const grpTokens: GraphNode = {
     id: 'grp_vd_tokens',
     category: 'organization',
     kind: 'group',
     name: '1 · Design Tokens (Light & Dark)',
-    color: '#6366f1',
+    color: '#71717a',
     x: 20,
     y: 16,
     width: 280,
@@ -2137,7 +2144,7 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     category: 'organization',
     kind: 'group',
     name: '2 · Atomic Styles & Auto-Layout',
-    color: '#8b5cf6',
+    color: '#71717a',
     x: 330,
     y: 16,
     width: 280,
@@ -2148,7 +2155,7 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     category: 'organization',
     kind: 'group',
     name: '3 · Leaf Text, CTA & Sparkline',
-    color: '#0ea5e9',
+    color: '#71717a',
     x: 640,
     y: 16,
     width: 560,
@@ -2159,7 +2166,7 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     category: 'organization',
     kind: 'group',
     name: '4 · Auto-Layout Artboard Tree',
-    color: '#10b981',
+    color: '#71717a',
     x: 1230,
     y: 16,
     width: 560,
@@ -2170,7 +2177,7 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     category: 'organization',
     kind: 'group',
     name: '5 · Page & Live Design Previews',
-    color: '#f59e0b',
+    color: '#71717a',
     x: 1820,
     y: 16,
     width: 560,
@@ -2185,12 +2192,12 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     name: 'BrandPrimary',
     x: 48,
     y: 68,
-    collectionName: 'Semantic Theme',
+    collectionName: 'Industrial Theme',
     tokenName: 'color/brand/primary',
     varType: 'COLOR',
     lightValue: lightBrandColor,
     darkValue: darkBrandColor,
-    description: 'Primary interactive accent'
+    description: 'High-contrast industrial primary action fill'
   };
   const vSurface: DesignVariableAtomNode = {
     id: 'dv_surface',
@@ -2199,11 +2206,11 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     name: 'SurfaceCard',
     x: 48,
     y: 210,
-    collectionName: 'Semantic Theme',
+    collectionName: 'Industrial Theme',
     tokenName: 'color/surface/card',
     varType: 'COLOR',
     lightValue: '#ffffff',
-    darkValue: '#111827',
+    darkValue: '#18181b',
     description: 'Primary artboard & card surface'
   };
   const vText: DesignVariableAtomNode = {
@@ -2213,11 +2220,11 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     name: 'TextPrimary',
     x: 48,
     y: 352,
-    collectionName: 'Semantic Theme',
+    collectionName: 'Industrial Theme',
     tokenName: 'color/text/primary',
     varType: 'COLOR',
-    lightValue: '#0f172a',
-    darkValue: '#f8fafc',
+    lightValue: '#09090b',
+    darkValue: '#f4f4f5',
     description: 'High-contrast body & heading ink'
   };
   const vSpace: DesignVariableAtomNode = {
@@ -2241,14 +2248,12 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     id: 'dp_brand',
     category: 'design',
     kind: 'design_paint_atom',
-    name: 'BrandGradient',
+    name: 'PrimarySurfacePaint',
     x: 358,
     y: 68,
     paintRole: 'fill',
-    paintType: 'GRADIENT_LINEAR',
+    paintType: 'SOLID',
     color: brandColor,
-    gradientEndColor: '#7c3aed',
-    gradientAngle: 135,
     opacity: 1,
     boundVariable: 'color/brand/primary'
   };
@@ -2260,11 +2265,11 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     x: 358,
     y: 210,
     effectType: /glass/.test(q) ? 'BACKGROUND_BLUR' : 'DROP_SHADOW',
-    color: '#0f172a',
-    opacity: 0.14,
+    color: '#09090b',
+    opacity: 0.08,
     offsetX: 0,
-    offsetY: 8,
-    radius: 20,
+    offsetY: 4,
+    radius: 14,
     spread: -2,
     visible: true
   };
@@ -2592,13 +2597,12 @@ export function generateDesignGraphFromPrompt(prompt: string, titleOverride?: st
     letterSpacing: -0.5,
     textAlignHorizontal: 'LEFT',
     textAutoResize: 'NONE',
-    fillColor: brandColor,
+    fillColor: verifiedSignal,
     opacity: 1,
     designX: 0,
     designY: 0,
     width: cardW - 32,
-    height: 36,
-    boundVariable: 'color/brand/primary'
+    height: 36
   };
 
   const kpi2Lbl: DesignTextNode = {

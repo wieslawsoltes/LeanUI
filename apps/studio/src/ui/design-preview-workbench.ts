@@ -40,18 +40,18 @@ export function mountDesignArtboardWorkbench(
     const scene = projectGraphToDesignScene(graph, activeMode);
     const audit = auditDesignHeuristics(graph, activeMode);
     const bundle = exportGraphToFigmaBundle(graph, activeMode);
-    const tone = audit.score >= 90 ? '#10b981' : audit.score >= 75 ? '#f59e0b' : '#ef4444';
+    const tone = audit.score >= 90 ? '#34d399' : audit.score >= 75 ? '#fbbf24' : '#f87171';
 
     host.innerHTML = `
-      <div style="border:1px solid #334155;border-radius:10px;overflow:hidden;background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 10px;background:#111827;border-bottom:1px solid #1e293b">
+      <div style="border:1px solid #27272a;border-radius:8px;overflow:hidden;background:#111113;color:#e4e4e7;font-family:system-ui,-apple-system,sans-serif">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 10px;background:#18181b;border-bottom:1px solid #27272a">
           <div style="min-width:0">
-            <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎨 ${esc(node.title || scene.pageName)}</div>
-            <div style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${bundle.stats.frames}f · ${bundle.stats.components}c · ${bundle.stats.variables}v · <span style="color:${tone};font-weight:700">${audit.score}/100</span></div>
+            <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(node.title || scene.pageName)}</div>
+            <div style="font-size:10.5px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${bundle.stats.frames}f · ${bundle.stats.components}c · ${bundle.stats.variables}v · <span style="color:${tone};font-weight:700">${audit.score}/100</span></div>
           </div>
           <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
-            ${onOpenDesignMode ? `<button type="button" data-da-open style="background:#4f46e5;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap">Edit</button>` : ''}
-            <button type="button" data-da-menu style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;white-space:nowrap" title="Theme Mode &amp; Export Options">⋯</button>
+            ${onOpenDesignMode ? `<button type="button" data-da-open style="background:#f4f4f5;color:#09090b;border:none;border-radius:5px;padding:4px 8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap">Edit</button>` : ''}
+            <button type="button" data-da-menu style="background:#202024;color:#e4e4e7;border:1px solid #3f3f46;border-radius:5px;padding:4px 7px;font-size:11px;cursor:pointer;white-space:nowrap" title="Theme Mode &amp; Export Options">⋯</button>
           </div>
         </div>
         <div style="padding:8px;background:${esc(scene.backgroundColor)};overflow:auto;max-height:360px">
@@ -124,42 +124,42 @@ export function mountDesignSystemBoardWorkbench(
   const scene = projectGraphToDesignScene(graph);
   const audit = auditDesignHeuristics(graph);
   const bundle = exportGraphToFigmaBundle(graph);
-  const tone = audit.score >= 90 ? '#10b981' : audit.score >= 75 ? '#f59e0b' : '#ef4444';
+  const tone = audit.score >= 90 ? '#34d399' : audit.score >= 75 ? '#fbbf24' : '#f87171';
 
   host.innerHTML = `
-    <div style="border:1px solid #334155;border-radius:10px;overflow:hidden;background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif">
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#111827;border-bottom:1px solid #1e293b;gap:6px">
+    <div style="border:1px solid #27272a;border-radius:8px;overflow:hidden;background:#111113;color:#e4e4e7;font-family:system-ui,-apple-system,sans-serif">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:#18181b;border-bottom:1px solid #27272a;gap:6px">
         <div style="min-width:0">
-          <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🧩 ${esc(node.title || 'Design System Board')}</div>
-          <div style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Audit <strong style="color:${tone}">${audit.score}/100</strong> · Layout ${audit.metrics.autoLayoutRatioPct}% · WCAG ${audit.metrics.wcagPassRatioPct}%</div>
+          <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(node.title || 'Design System Board')}</div>
+          <div style="font-size:10.5px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Audit <strong style="color:${tone}">${audit.score}/100</strong> · Layout ${audit.metrics.autoLayoutRatioPct}% · WCAG ${audit.metrics.wcagPassRatioPct}%</div>
         </div>
-        <button type="button" data-dsb-export style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap;flex-shrink:0">Export ▾</button>
+        <button type="button" data-dsb-export style="background:#202024;color:#e4e4e7;border:1px solid #3f3f46;border-radius:5px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap;flex-shrink:0">Export ▾</button>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;padding:10px">
-        <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:10px;min-width:0;overflow:hidden">
-          <div style="font-size:10.5px;font-weight:800;color:#94a3b8;margin-bottom:6px;letter-spacing:0.05em">DESIGN VARIABLES (${scene.variables.length})</div>
+        <div style="background:#18181b;border:1px solid #27272a;border-radius:6px;padding:8px 10px;min-width:0;overflow:hidden">
+          <div style="font-size:10px;font-weight:700;color:#a1a1aa;margin-bottom:6px;letter-spacing:0.05em">DESIGN VARIABLES (${scene.variables.length})</div>
           ${scene.variables
             .map(
-              (v) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;padding:5px 0;border-bottom:1px solid #1e293b;min-width:0">
+              (v) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;padding:5px 0;border-bottom:1px solid #27272a;min-width:0">
                 <span style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden">
-                  ${v.varType === 'COLOR' ? `<span style="width:12px;height:12px;flex:0 0 12px;border-radius:3px;display:inline-block;background:${esc(v.lightValue)};border:1px solid #475569"></span>` : '<span style="flex:0 0 12px;text-align:center">#</span>'}
+                  ${v.varType === 'COLOR' ? `<span style="width:12px;height:12px;flex:0 0 12px;border-radius:3px;display:inline-block;background:${esc(v.lightValue)};border:1px solid #52525b"></span>` : '<span style="flex:0 0 12px;text-align:center;color:#a1a1aa">#</span>'}
                   <code style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(v.tokenName)}">${esc(v.tokenName)}</code>
                 </span>
-                <span style="color:#94a3b8;font-family:ui-monospace,monospace;font-size:10px;white-space:nowrap;flex:0 0 auto" title="${esc(v.lightValue)} · ${esc(v.darkValue)}">${esc(v.lightValue)}</span>
+                <span style="color:#a1a1aa;font-family:ui-monospace,monospace;font-size:10px;white-space:nowrap;flex:0 0 auto" title="${esc(v.lightValue)} · ${esc(v.darkValue)}">${esc(v.lightValue)}</span>
               </div>`
             )
-            .join('') || '<div style="font-size:11px;color:#64748b">No variables yet</div>'}
+            .join('') || '<div style="font-size:11px;color:#71717a">No variables yet</div>'}
         </div>
-        <div style="background:#111827;border:1px solid #1e293b;border-radius:8px;padding:10px;min-width:0;overflow:hidden">
-          <div style="font-size:10.5px;font-weight:800;color:#94a3b8;margin-bottom:6px;letter-spacing:0.05em">MASTER COMPONENTS (${scene.components.length})</div>
+        <div style="background:#18181b;border:1px solid #27272a;border-radius:6px;padding:8px 10px;min-width:0;overflow:hidden">
+          <div style="font-size:10px;font-weight:700;color:#a1a1aa;margin-bottom:6px;letter-spacing:0.05em">MASTER COMPONENTS (${scene.components.length})</div>
           ${scene.components
             .map(
-              (c) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;padding:5px 0;border-bottom:1px solid #1e293b;min-width:0">
-                <span style="color:#c084fc;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c.name)}">❖ ${esc(c.name)}</span>
-                <span style="color:#94a3b8;font-size:10px;white-space:nowrap;flex:0 0 auto">${c.width}×${c.height}</span>
+              (c) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;padding:5px 0;border-bottom:1px solid #27272a;min-width:0">
+                <span style="color:#e4e4e7;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c.name)}">❖ ${esc(c.name)}</span>
+                <span style="color:#a1a1aa;font-family:ui-monospace,monospace;font-size:10px;white-space:nowrap;flex:0 0 auto">${c.width}×${c.height}</span>
               </div>`
             )
-            .join('') || '<div style="font-size:11px;color:#64748b">No master components yet</div>'}
+            .join('') || '<div style="font-size:11px;color:#71717a">No master components yet</div>'}
         </div>
       </div>
     </div>

@@ -99,3 +99,15 @@ Every Studio workspace, toolbar, stage mode, panel, and dialog MUST preserve str
 | **Scrollable, Clamped Menus** | Every context menu, toolbar popover & dropdown MUST clamp inside the live viewport with `flex-shrink: 0` items, smooth scrolling, wheel containment & keyboard navigation. | `apps/studio/src/ui/context-menu.ts` (`positionFloatingMenu`) |
 
 See the complete guide: **[UI/UX Visual Hierarchy & Reusable Command Bar System →](./guide-ui-ux-hierarchy-and-toolbar-system.md)**.
+
+---
+
+## Rule 10 · Industrial Grayscale Design System & Universal Non-Diverging Exports
+
+LeanUI enforces an **ISA-101 High-Performance HMI + Linear/Geist Industrial Grayscale Design System** across Light and Dark modes, flagship samples, Docs Portal, and all generated code targets:
+
+1. **92–95% Achromatic Neutral Grayscale**: Use pure zinc-graphite surfaces (`apps/studio/src/styles/tokens.css` & `ui-hierarchy.css`) with zero cool-blue/purple wash, zero rainbow node/palette clutter, and zero decorative gradients.
+2. **One Color, One Meaning**: Reserve chromatic signals strictly for **Focus/Selection** (`--signal-focus`), **Verified/Proofs** (`--signal-success`), **Caution/Guarded Actions** (`--signal-warning`), and **Critical Errors/Destructive Actions** (`--signal-danger`). Always pair color with iconography/text (WCAG 1.4.1) and preserve `@media (forced-colors: active)` + AAA contrast.
+3. **Universal Stock-Default CodeGen**: Generated exports (`HTML`, `React`, `Uno Platform`, `FerroUI`) MUST NOT generate unnecessary theme boilerplate — rely on stock platform controls + explicit graph-modeled styles, and share identical industrial neutral fallbacks so generated targets never diverge.
+
+See the complete specification: **[Industrial Grayscale Design System & Mandatory Rules (Rule 10) →](./guide-industrial-grayscale-design-system.md)**.

@@ -623,7 +623,7 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
         const dis = getBoundExpr(node.id, 'disabled');
         let btn = `Button(${interpolateCsTemplate(node.label, renderCtx)}, ${onClick})`;
         if (dis) btn += `.IsEnabled(!(${dis.expr}))`;
-        if (node.variant === 'primary' && !style?.bgHex) btn += `.Background("#2563eb").Foreground("#ffffff")`;
+        if (node.variant === 'primary' && !style?.bgHex) btn += `.Background("#18181b").Foreground("#ffffff")`;
         else if (node.variant === 'danger' && !style?.bgHex) btn += `.Background("#dc2626").Foreground("#ffffff")`;
         return `${indent}${applyStyleMods(btn, style)}`;
       }
@@ -754,7 +754,7 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       }
       case 'design_artboard_view':
       case 'design_system_board': {
-        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`${node.kind} · ${node.title || node.name}`)}).Foreground("#6366f1"), Caption(${csStringLiteral(`Vector Design System · Auto-Layout, Tokens, Heuristic Audit & Figma Export`)})).Padding(12)).CornerRadius(10).Background("#ffffff").WithBorder("#cbd5e1", 1)`;
+        return `${indent}Border(VStack(4, Caption(${csStringLiteral(`${node.kind} · ${node.title || node.name}`)}).Foreground("#18181b"), Caption(${csStringLiteral(`Vector Design System · Auto-Layout, Tokens, Heuristic Audit & Figma Export`)})).Padding(12)).CornerRadius(8).Background("#ffffff").WithBorder("#d4d4d8", 1)`;
       }
       case 'ui_atom': {
         return `${indent}Border(Caption(${csStringLiteral(node.text || `UiAtom · ${node.atomKind}`)}).Foreground(${csStringLiteral(node.fgHex || '#f8fafc')})).Padding(${node.paddingPx ?? 10}).CornerRadius(${node.radiusPx ?? 8}).Background(${csStringLiteral(node.bgHex || '#0f172a')})`;
@@ -784,8 +784,8 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
           const handler = actMatch ? `() => dispatch(new ${toPascalCase(actMatch.name)}Action())` : '() => { }';
           const lbl = cmd.shortcut ? `${cmd.label} (${cmd.shortcut})` : cmd.label;
           let b = `Button(${csStringLiteral(lbl)}, ${handler})`;
-          if (cmd.variant === 'primary') b += '.Background("#2563eb").Foreground("#ffffff")';
-          else if (cmd.variant === 'danger') b += '.Background("#dc2626").Foreground("#ffffff")';
+          if (cmd.variant === 'primary') b += '.Background("#18181b").Foreground("#ffffff")';
+          else if (cmd.variant === 'danger') b += '.Background("#b91c1c").Foreground("#ffffff")';
           parts.push(b);
         }
         return `${indent}Border(HStack(10,\n${parts.map((p) => nextIndent + p).join(',\n')}\n${indent}).Padding(10)).CornerRadius(10).Background("#ffffff").WithBorder("#cbd5e1", 1)`;

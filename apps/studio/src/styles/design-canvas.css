@@ -81,11 +81,11 @@
 }
 .design-split-resizer:hover,
 .design-split-resizer.dragging {
-  background: rgba(99, 102, 241, 0.28);
+  background: color-mix(in oklab, var(--signal-focus) 20%, transparent);
 }
 .design-split-resizer:hover::after,
 .design-split-resizer.dragging::after {
-  background: #6366f1;
+  background: var(--signal-focus);
   height: 52px;
 }
 .design-split-resizer[hidden] {
@@ -106,8 +106,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 10px;
-  background: var(--bg-surface, #ffffff);
-  border-bottom: 1px solid var(--border-subtle, #e2e8f0);
+  background: var(--ui-surface-chrome, var(--bg-header));
+  border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
 
@@ -120,55 +120,56 @@
 
 .vd-mode-pill {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(99, 102, 241, 0.14);
-  color: #6366f1;
-  border: 1px solid rgba(99, 102, 241, 0.35);
+  background: var(--bg-850);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
 }
 
 .vd-btn {
   padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border-subtle, #cbd5e1);
-  background: var(--bg-surface, #ffffff);
-  color: var(--text-primary, #0f172a);
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   transition: border-color 0.12s, background-color 0.12s;
 }
 .vd-btn:hover {
-  border-color: #6366f1;
-  background: rgba(99, 102, 241, 0.08);
+  border-color: var(--border-strong);
+  background: var(--bg-850);
 }
 .vd-btn.active {
-  background: rgba(99, 102, 241, 0.14);
-  border-color: #6366f1;
-  color: #4f46e5;
+  background: var(--bg-800);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 .vd-btn-accent {
-  background: #4f46e5;
-  border-color: #4f46e5;
-  color: #ffffff;
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--text-inverse);
 }
 .vd-btn-accent:hover {
-  background: #4338ca;
-  color: #ffffff;
+  opacity: 0.88;
+  background: var(--text-primary);
+  color: var(--text-inverse);
 }
 .vd-btn-figma {
-  background: #0ea5e9;
-  border-color: #0ea5e9;
-  color: #ffffff;
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 .vd-btn-figma:hover {
-  background: #0284c7;
-  color: #ffffff;
+  background: var(--bg-850);
+  color: var(--text-primary);
 }
 .vd-btn-danger {
-  border-color: #ef4444;
-  color: #ef4444;
+  border-color: var(--signal-danger);
+  color: var(--accent-danger-text);
 }
 .vd-select {
   padding: 4px 7px;
@@ -388,6 +389,7 @@
   position: relative;
   overflow: hidden;
   min-height: 0;
+  background-color: var(--ui-surface-workarea, var(--bg-canvas));
   touch-action: none;
   user-select: none;
   cursor: grab;
@@ -407,7 +409,7 @@
   cursor: grabbing !important;
 }
 .vd-viewport.show-grid {
-  background-image: radial-gradient(circle, rgba(100, 116, 139, 0.28) 1px, transparent 1px);
+  background-image: radial-gradient(circle, var(--canvas-dot) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 .vd-stage-world {

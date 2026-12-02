@@ -87,16 +87,17 @@
 
 .graph-group {
   position: absolute;
-  border: 1px dashed color-mix(in srgb, var(--grp-color, #71717a) 55%, transparent);
-  background: color-mix(in srgb, var(--grp-color, #71717a) 5%, var(--bg-900));
+  /* Industrial Grayscale Discipline (Rule 10): calm graphite frames; zero rainbow wash */
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in oklab, var(--text-muted) 4%, var(--bg-900));
   border-radius: var(--radius-lg);
   pointer-events: none;
 }
 
 .graph-group.selected {
   border-style: solid;
-  border-color: var(--grp-color, var(--accent-focus));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--grp-color, #3b82f6) 22%, transparent);
+  border-color: var(--signal-focus);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--signal-focus) 20%, transparent);
 }
 
 /* Visual Graph Diff Highlights on Canvas Nodes */
@@ -522,57 +523,67 @@
   transform: scale(1.2);
 }
 
-/* Industrial Category Left-Stripe Accent Mapping (Disciplined, No Washed-Out Gradients) */
-.node-state { --node-accent: #3b82f6; }
-.node-collection { --node-accent: #0284c7; }
-.node-computed { --node-accent: #7c3aed; }
-.node-predicate { --node-accent: #be185d; }
-.node-action { --node-accent: #d97706; }
-.node-invariant { --node-accent: #059669; }
-.node-proof_rule { --node-accent: #059669; }
-.node-lean_type { --node-accent: #6366f1; }
-.node-lean_def { --node-accent: #4f46e5; }
-.node-lean_theorem { --node-accent: #10b981; }
-.node-lean_tactic { --node-accent: #a855f7; }
-.node-domain_entity { --node-accent: #0ea5e9; }
-.node-domain_field { --node-accent: #38bdf8; }
-.node-db_mapping { --node-accent: #14b8a6; }
-.node-db_column { --node-accent: #2dd4bf; }
-.node-service_contract { --node-accent: #6366f1; }
-.node-service_class { --node-accent: #8b5cf6; }
-.node-service_method { --node-accent: #818cf8; }
-.node-di_container { --node-accent: #10b981; }
-.node-di_binding { --node-accent: #c084fc; }
-.node-di_module { --node-accent: #a855f7; }
-.node-mock_service { --node-accent: #f59e0b; }
-.node-mock_stub { --node-accent: #fbbf24; }
-.node-state_machine { --node-accent: #f59e0b; }
-.node-validator { --node-accent: #ec4899; }
-.node-control_template { --node-accent: #d946ef; }
-.node-view-templated_control { --node-accent: #c026d3; }
-.node-tpl_prop { --node-accent: #3b82f6; }
-.node-tpl_resource { --node-accent: #14b8a6; }
-.node-tpl_part { --node-accent: #d946ef; }
-.node-tpl_trigger { --node-accent: #f59e0b; }
-.node-tpl_root { --node-accent: #10b981; }
-.node-effect { --node-accent: #c2410c; }
-.node-view { --node-accent: #0d9488; }
-.node-subprogram { --node-accent: #6d28d9; }
-.node-module_ref { --node-accent: #6d28d9; }
-.node-style { --node-accent: #e11d48; }
-.node-resource { --node-accent: #0f766e; }
-.node-datasource { --node-accent: #f97316; }
-.node-data_query { --node-accent: #0284c7; }
+/* Industrial Grayscale Node Signal Accents (Rule 10: Calm by Default · One Color, One Meaning)
+   - Structural, Data, View, Design, Component & Template nodes: calibrated neutral graphite
+   - Formal Proofs / Invariants / Theorems: restrained Verified Emerald
+   - Guarded Mutations / Actions / Effects / State Machines: restrained Industrial Amber
+   - Selection & Active Focus: Precision Steel Blue (via .graph-node.selected) */
+.node-state,
+.node-collection,
+.node-computed,
+.node-predicate,
+.node-lean_type,
+.node-lean_def,
+.node-lean_tactic,
+.node-domain_entity,
+.node-domain_field,
+.node-db_mapping,
+.node-db_column,
+.node-service_contract,
+.node-service_class,
+.node-service_method,
+.node-di_container,
+.node-di_binding,
+.node-di_module,
+.node-control_template,
+.node-view-templated_control,
+.node-tpl_prop,
+.node-tpl_resource,
+.node-tpl_part,
+.node-view,
+.node-subprogram,
+.node-module_ref,
+.node-style,
+.node-resource,
+.node-datasource,
+.node-data_query,
 .node-portal_out,
-.node-portal_in { --node-accent: #0f766e; }
-.node-app_preview { --node-accent: #0ea5e9; min-width: 220px; max-width: 1400px; }
-.node-template_preview { --node-accent: #d946ef; min-width: 200px; max-width: 960px; }
-.node-nav_rail { --node-accent: #0ea5e9; }
-.node-command_bar { --node-accent: #2563eb; }
-.node-dock_layout { --node-accent: #6366f1; }
-.node-dock_pane { --node-accent: #8b5cf6; }
-.node-tab_view { --node-accent: #14b8a6; }
-.node-tab_page { --node-accent: #10b981; }
+.node-portal_in,
+.node-nav_rail,
+.node-command_bar,
+.node-dock_layout,
+.node-dock_pane,
+.node-tab_view,
+.node-tab_page { --node-accent: light-dark(#52525b, #8e8e98); }
+
+/* Formal Verification & Safety Proof Nodes (Verified Emerald) */
+.node-invariant,
+.node-proof_rule,
+.node-lean_theorem,
+.node-validator,
+.node-tpl_root { --node-accent: var(--signal-success); }
+
+/* Guarded State Mutation & Side-Effect Nodes (Industrial Amber) */
+.node-action,
+.node-state_machine,
+.node-effect,
+.node-tpl_trigger,
+.node-mock_service,
+.node-mock_stub { --node-accent: var(--signal-warning); }
+
+/* Live Embedded Preview Nodes */
+.node-app_preview { --node-accent: light-dark(#3f3f46, #a1a1aa); min-width: 220px; max-width: 1400px; }
+.node-template_preview { --node-accent: light-dark(#3f3f46, #a1a1aa); min-width: 200px; max-width: 960px; }
 
 /* Embedded Live App Preview & Control Template Preview Nodes on Normal Graph Canvas */
 .node-live-preview-host {

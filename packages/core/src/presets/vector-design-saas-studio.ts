@@ -17,7 +17,7 @@ export const VECTOR_DESIGN_SAAS_STUDIO_PRESET: PresetDefinition = {
       category: 'organization',
       kind: 'group',
       name: '0 · Formal Lean 4 Ergonomics Proof',
-      color: '#ec4899',
+      color: '#15803d',
       x: 20,
       y: 668,
       width: 590,

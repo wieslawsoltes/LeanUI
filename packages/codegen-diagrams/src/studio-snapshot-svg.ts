@@ -205,12 +205,12 @@ function renderStudioTopbarSvg(
   highlight = false
 ): string {
   const pal = PALETTES[theme];
-  const chromeBg = theme === 'dark' ? '#141b28' : '#f4f6fa';
-  const btnBg = theme === 'dark' ? '#1e293b' : '#ffffff';
+  const chromeBg = theme === 'dark' ? '#111113' : '#f0f0f2';
+  const btnBg = theme === 'dark' ? '#18181b' : '#ffffff';
   const btnBorder = pal.borderStrong;
   const isOk = !verificationSummary.startsWith('✗');
-  const proveBg = theme === 'dark' ? '#f8fafc' : '#0f172a';
-  const proveFg = theme === 'dark' ? '#0f172a' : '#ffffff';
+  const proveBg = theme === 'dark' ? '#f4f4f5' : '#09090b';
+  const proveFg = theme === 'dark' ? '#09090b' : '#ffffff';
   const pillW = Math.min(144, Math.max(104, verificationSummary.length * 5.8 + 20));
   const showMiddle = W >= 860;
   // Right cluster: λ Prove (62) + gap(6) + Verified Pill (pillW) + gap(6) + 4 icon buttons (4*26 = 104) + padding(10)
@@ -941,8 +941,8 @@ export function renderStudioAppSvg(graph: SpecGraph, opts: DiagramRenderOptions 
   const centerW = W - leftW - rightW;
   const stageTopH = 30;
   const stageCanvasH = H - topH - bottomH - stageTopH;
-  const toolboxBg = theme === 'dark' ? '#121824' : '#eef2f8';
-  const inspectorBg = theme === 'dark' ? '#141b28' : '#f3f6fa';
+  const toolboxBg = theme === 'dark' ? '#141416' : '#ededef';
+  const inspectorBg = theme === 'dark' ? '#121214' : '#f4f4f5';
 
   // Render REAL stage SVG embedded inside the center stage!
   const embedded = renderDiagramSvg(graph, {

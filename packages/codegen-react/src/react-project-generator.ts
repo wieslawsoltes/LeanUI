@@ -82,8 +82,8 @@ html, body, #root {
 }
 
 .leanui-shell-tab.active {
-  background: #2563eb;
-  border-color: #1d4ed8;
+  background: #18181b;
+  border-color: #18181b;
   color: #ffffff;
 }
 
@@ -95,10 +95,10 @@ html, body, #root {
 
 .card, .gen-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
+  border: 1px solid #d4d4d8;
+  border-radius: 10px;
   padding: 18px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 2px 10px rgba(9, 9, 11, 0.05);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -113,7 +113,7 @@ html, body, #root {
 .card-sub {
   margin: 0;
   font-size: 13px;
-  color: #64748b;
+  color: #52525b;
 }
 
 .container-row {
@@ -136,22 +136,22 @@ html, body, #root {
   justify-content: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
-  color: #0f172a;
+  border-radius: 6px;
+  border: 1px solid #d4d4d8;
+  background: #f4f4f5;
+  color: #09090b;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.14s ease, transform 0.08s ease;
 }
-.btn:hover:not(:disabled) { background: #e2e8f0; }
+.btn:hover:not(:disabled) { background: #e4e4e7; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn.primary { background: #2563eb; border-color: #1d4ed8; color: #ffffff; }
-.btn.primary:hover:not(:disabled) { background: #1d4ed8; }
-.btn.danger { background: #e11d48; border-color: #be123c; color: #ffffff; }
-.btn.danger:hover:not(:disabled) { background: #be123c; }
-.btn.secondary { background: #f1f5f9; border-color: #cbd5e1; color: #1e293b; }
+.btn.primary { background: #18181b; border-color: #18181b; color: #ffffff; }
+.btn.primary:hover:not(:disabled) { background: #27272a; }
+.btn.danger { background: #b91c1c; border-color: #991b1b; color: #ffffff; }
+.btn.danger:hover:not(:disabled) { background: #991b1b; }
+.btn.secondary { background: #f4f4f5; border-color: #d4d4d8; color: #18181b; }
 
 .badge {
   display: inline-flex;
@@ -160,9 +160,9 @@ html, body, #root {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background: #f4f4f5;
+  color: #18181b;
+  border: 1px solid #d4d4d8;
   width: fit-content;
 }
 
@@ -202,14 +202,14 @@ html, body, #root {
   color: #475569;
 }
 .progress-track {
-  height: 10px;
+  height: 9px;
   border-radius: 999px;
-  background: #e2e8f0;
+  background: #e4e4e7;
   overflow: hidden;
 }
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #2563eb, #06b6d4);
+  background: #18181b;
   transition: width 0.2s ease;
 }
 
@@ -319,8 +319,8 @@ html, body, #root {
   font-weight: 600;
   cursor: pointer;
 }
-.cmd-btn.primary { background: #2563eb; border-color: #1d4ed8; color: #ffffff; }
-.cmd-btn.danger { background: #e11d48; border-color: #be123c; color: #ffffff; }
+.cmd-btn.primary { background: #18181b; border-color: #18181b; color: #ffffff; }
+.cmd-btn.danger { background: #b91c1c; border-color: #991b1b; color: #ffffff; }
 .cmd-btn kbd {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -387,11 +387,11 @@ html, body, #root {
   font-weight: 600;
   cursor: pointer;
 }
-.tv-tab:hover { background: #f1f5f9; color: #0f172a; }
-.tv-tab.active { background: #eff6ff; color: #1d4ed8; border-color: #93c5fd; }
-.tab-view.variant-pills .tv-tab.active { background: #2563eb; color: #ffffff; border-color: #1d4ed8; }
-.tab-view.variant-cards .tv-tab { border-color: #e2e8f0; background: #f8fafc; }
-.tab-view.variant-cards .tv-tab.active { background: #ffffff; border-color: #2563eb; color: #1d4ed8; }
+.tv-tab:hover { background: #f4f4f5; color: #09090b; }
+.tv-tab.active { background: #f4f4f5; color: #09090b; border-color: #a1a1aa; }
+.tab-view.variant-pills .tv-tab.active { background: #18181b; color: #ffffff; border-color: #18181b; }
+.tab-view.variant-cards .tv-tab { border-color: #e4e4e7; background: #f4f4f5; }
+.tab-view.variant-cards .tv-tab.active { background: #ffffff; border-color: #18181b; color: #09090b; }
 .tab-page { display: flex; flex-direction: column; gap: 10px; }
 .tab-page.layout-row { flex-direction: row; flex-wrap: wrap; align-items: center; }
 .tab-page.layout-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }

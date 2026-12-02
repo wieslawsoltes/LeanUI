@@ -2098,7 +2098,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
         </aside>
 
         <!-- Center Infinite Interactive Artboard Viewport (Free Pan & Cursor-Anchored Zoom) -->
-        <div class="vd-viewport${vpState.showGrid ? ' show-grid' : ''}${vpState.tool === 'pan' || vpState.spaceHeld ? ' pan-tool' : ''}" id="vdViewport" style="background-color:${esc(scene.backgroundColor)};background-position:${Math.round(vpState.panX)}px ${Math.round(vpState.panY)}px;background-size:${Math.max(8, Math.round(16 * vpState.zoom))}px ${Math.max(8, Math.round(16 * vpState.zoom))}px">
+        <div class="vd-viewport${vpState.showGrid ? ' show-grid' : ''}${vpState.tool === 'pan' || vpState.spaceHeld ? ' pan-tool' : ''}" id="vdViewport" style="background-position:${Math.round(vpState.panX)}px ${Math.round(vpState.panY)}px;background-size:${Math.max(8, Math.round(16 * vpState.zoom))}px ${Math.max(8, Math.round(16 * vpState.zoom))}px">
           <!-- On-Demand Floating Heuristic Design Architect Bar (hidden unless invoked via ✨ AI) -->
           <div class="vd-ai-floating-bar" id="vdAiFloatingBar"${vpState.showAiPrompt ? '' : ' hidden'}>
             <span class="vd-prompt-badge">✨ Architect</span>

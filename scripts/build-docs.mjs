@@ -74,8 +74,9 @@ const DOC_SECTIONS = [
     summary: 'All 12 dockable panels, drag & drop, themes, and time-travel debugging.',
     pages: [
       { file: 'guide-studio-panels.md', slug: 'guide-studio-panels', label: 'All 12 Studio Panels & Actions', badge: 'Guide' },
-      { file: 'guide-ui-ux-hierarchy-and-toolbar-system.md', slug: 'guide-ui-ux-hierarchy-and-toolbar-system', label: 'UI/UX Hierarchy & Command Bar (Rule 9)', badge: 'New' },
-      { file: 'guide-keyboard-shortcuts-and-context-menus.md', slug: 'guide-keyboard-shortcuts-and-context-menus', label: 'Keyboard Shortcuts & Context Menus', badge: 'New' },
+      { file: 'guide-ui-ux-hierarchy-and-toolbar-system.md', slug: 'guide-ui-ux-hierarchy-and-toolbar-system', label: 'UI/UX Hierarchy & Command Bar (Rule 9)', badge: 'Rules' },
+      { file: 'guide-industrial-grayscale-design-system.md', slug: 'guide-industrial-grayscale-design-system', label: 'Industrial Grayscale Design System (Rule 10)', badge: 'New' },
+      { file: 'guide-keyboard-shortcuts-and-context-menus.md', slug: 'guide-keyboard-shortcuts-and-context-menus', label: 'Keyboard Shortcuts & Context Menus', badge: 'Guide' },
       { file: 'guide-drag-and-drop-wysiwyg.md', slug: 'guide-drag-and-drop-wysiwyg', label: 'Universal WYSIWYG Drag & Drop', badge: 'Guide' },
       { file: '06-docking-ide-and-themes.md', slug: '06-docking-ide-and-themes', label: 'Docking, Themes & Shortcuts', badge: 'Guide' },
       { file: '05-debugger-timeline-and-ui-inspector.md', slug: '05-debugger-timeline-and-ui-inspector', label: 'Time-Travel Debug & Inspector', badge: 'Guide' }
@@ -585,40 +586,44 @@ function buildHomeTopicDirectory(flatPages) {
 const DOCS_CSS = `:root {
   color-scheme: light dark;
   --bg: #ffffff;
-  --bg-subtle: #f8fafc;
+  --bg-subtle: #f4f4f5;
   --surface: #ffffff;
-  --surface-alt: #f1f5f9;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text: #0f172a;
-  --text-2: #334155;
-  --muted: #64748b;
-  --accent: #0284c7;
-  --accent-soft: rgba(2, 132, 199, 0.1);
-  --accent-border: rgba(2, 132, 199, 0.35);
-  --code-bg: #0f172a;
-  --code-fg: #e2e8f0;
-  --inline-code-bg: #f1f5f9;
-  --inline-code-fg: #0f172a;
+  --surface-alt: #ededef;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text: #09090b;
+  --text-2: #3f3f46;
+  --muted: #595962;
+  --accent: #18181b;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(9, 9, 11, 0.07);
+  --accent-border: rgba(9, 9, 11, 0.22);
+  --signal-focus: #1d4ed8;
+  --code-bg: #111113;
+  --code-fg: #e4e4e7;
+  --inline-code-bg: #f4f4f5;
+  --inline-code-fg: #09090b;
   --topbar-h: 58px;
 }
 :root[data-theme="dark"] {
-  --bg: #0b0f17;
-  --bg-subtle: #0f1520;
-  --surface: #131a26;
-  --surface-alt: #1b2434;
-  --border: #222d40;
-  --border-strong: #334155;
-  --text: #f8fafc;
-  --text-2: #cbd5e1;
-  --muted: #94a3b8;
-  --accent: #38bdf8;
-  --accent-soft: rgba(56, 189, 248, 0.13);
-  --accent-border: rgba(56, 189, 248, 0.38);
-  --code-bg: #080b10;
-  --code-fg: #e2e8f0;
-  --inline-code-bg: #1c2434;
-  --inline-code-fg: #7dd3fc;
+  --bg: #0d0d0f;
+  --bg-subtle: #111113;
+  --surface: #18181b;
+  --surface-alt: #202024;
+  --border: #27272a;
+  --border-strong: #3f3f46;
+  --text: #f4f4f5;
+  --text-2: #c4c4cc;
+  --muted: #8e8e98;
+  --accent: #f4f4f5;
+  --accent-fg: #09090b;
+  --accent-soft: rgba(244, 244, 245, 0.09);
+  --accent-border: rgba(244, 244, 245, 0.24);
+  --signal-focus: #60a5fa;
+  --code-bg: #09090b;
+  --code-fg: #e4e4e7;
+  --inline-code-bg: #202024;
+  --inline-code-fg: #f4f4f5;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -632,9 +637,9 @@ html, body {
 body {
   container-type: scroll-state;
 }
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--signal-focus); text-decoration: none; }
 a:hover { text-decoration: underline; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--signal-focus); outline-offset: 2px; }
 
 /* Reading Progress Hairline */
 .read-progress {
@@ -684,8 +689,8 @@ a:hover { text-decoration: underline; }
   white-space: nowrap; transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 .btn:hover { background: var(--surface-alt); text-decoration: none; }
-.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-.btn-primary:hover { filter: brightness(1.08); background: var(--accent); color: #fff; }
+.btn-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn-primary:hover { opacity: 0.88; background: var(--accent); color: var(--accent-fg); }
 .menu-btn { display: none; }
 
 /* 3-Column Documentation Grid */
@@ -843,7 +848,7 @@ h2:focus .h-anchor, h3:focus .h-anchor { opacity: 1; }
   background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer;
 }
 .hub-pill:hover { border-color: var(--accent); color: var(--accent); }
-.hub-pill.active, .hub-pill[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.hub-pill.active, .hub-pill[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .hub-section { margin-bottom: 22px; }
 .hub-section[hidden] { display: none; }
 .hub-sec-head { margin-bottom: 10px; }

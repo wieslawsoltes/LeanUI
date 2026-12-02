@@ -740,7 +740,7 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
         const props: string[] = [p('on_click', onClick)];
         if (dis) props.push(p('is_enabled', `!(${dis.expr})`));
         if (node.variant === 'primary') {
-          props.push(p('background', '"#2563eb"'), p('foreground', '"#ffffff"'));
+          props.push(p('background', '"#18181b"'), p('foreground', '"#ffffff"'));
         } else if (node.variant === 'danger') {
           props.push(p('background', '"#dc2626"'), p('foreground', '"#ffffff"'));
         }
@@ -919,8 +919,8 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
         const lbl = rsStr(`VideoEditor · ${node.title || node.name} (RGBA Frame DSP)`);
         const tb =
           syntax === 'rsx'
-            ? `${next}TextBlock { text: ${lbl}, font_size: 13.0, foreground: "#6366f1" }`
-            : `${next}text_block().text(${lbl}).font_size(13.0).foreground("#6366f1")`;
+            ? `${next}TextBlock { text: ${lbl}, font_size: 13.0, foreground: "#18181b" }`
+            : `${next}text_block().text(${lbl}).font_size(13.0).foreground("#18181b")`;
         const bProps = [p('padding', '12.0'), p('corner_radius', '8.0'), p('background', '"#0b1220"')];
         return syntax === 'rsx' ? wrapRsx('Border', bProps, [tb]) : wrapBuilder('border', bProps, [tb]);
       }
@@ -1014,7 +1014,7 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
             : 'move |_| {}';
           const lbl = cmd.shortcut ? `${cmd.label} (${cmd.shortcut})` : cmd.label;
           const bProps = [p('content', rsStr(lbl)), p('on_click', handler)];
-          if (cmd.variant === 'primary') bProps.push(p('background', '"#2563eb"'), p('foreground', '"#ffffff"'));
+          if (cmd.variant === 'primary') bProps.push(p('background', '"#18181b"'), p('foreground', '"#ffffff"'));
           else if (cmd.variant === 'danger') bProps.push(p('background', '"#dc2626"'), p('foreground', '"#ffffff"'));
           parts.push(syntax === 'rsx' ? wrapRsx('Button', bProps, []) : wrapBuilder('button', bProps, []));
         }

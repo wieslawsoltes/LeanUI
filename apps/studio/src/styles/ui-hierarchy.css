@@ -8,13 +8,13 @@
  * ========================================================================= */
 
 :root {
-  /* Tier 1–4 Semantic Surface Separation (Light & Dark synced via light-dark()) */
-  --ui-surface-chrome: light-dark(#e8edf4, #0f141f);
-  --ui-surface-toolbox: light-dark(#eef2f8, #121824);
-  --ui-surface-inspector: light-dark(#f3f6fa, #141b28);
-  --ui-surface-workarea: light-dark(#f8fafd, #0a0e16);
-  --ui-hairline: light-dark(#cbd5e1, #232d42);
-  --ui-hairline-strong: light-dark(#b0becf, #33415c);
+  /* Tier 1–4 Industrial Grayscale Surface Separation (Pure Zinc-Graphite, Zero Blue Cast) */
+  --ui-surface-chrome: light-dark(#f0f0f2, #111113);
+  --ui-surface-toolbox: light-dark(#ededef, #141416);
+  --ui-surface-inspector: light-dark(#f4f4f5, #121214);
+  --ui-surface-workarea: light-dark(#fafafa, #0d0d0f);
+  --ui-hairline: light-dark(#d4d4d8, #27272a);
+  --ui-hairline-strong: light-dark(#a1a1aa, #3f3f46);
 }
 
 /* -------------------------------------------------------------------------
@@ -42,19 +42,40 @@
   background: var(--ui-surface-toolbox);
 }
 
-/* Toolbox draggable items: generous spacing, readable labels & tactile grab cue */
+/* Toolbox draggable items: generous spacing, readable labels & calm achromatic dots */
 #panel-palette .palette-btn {
   padding: 6px 9px;
   gap: 8px;
   font-size: 12px;
-  border-radius: 6px;
-  background: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.03));
-  border: 1px solid light-dark(rgba(15, 23, 42, 0.08), rgba(148, 163, 184, 0.1));
+  border-radius: 5px;
+  background: light-dark(#ffffff, #18181b);
+  border: 1px solid light-dark(#e4e4e7, #27272a);
   transition: background 110ms ease, border-color 110ms ease, transform 90ms ease;
 }
 #panel-palette .palette-btn:hover {
-  background: light-dark(#ffffff, rgba(99, 102, 241, 0.14));
-  border-color: light-dark(rgba(37, 99, 235, 0.35), rgba(129, 140, 248, 0.45));
+  background: light-dark(#ffffff, #202024);
+  border-color: light-dark(#a1a1aa, #52525b);
+}
+/* Industrial Grayscale Discipline (Rule 10): calm neutral dots at rest; zero rainbow clutter */
+#panel-palette .palette-btn .badge-dot {
+  background: var(--text-muted) !important;
+  opacity: 0.62;
+  transition: opacity 110ms ease, background-color 110ms ease;
+}
+#panel-palette .palette-btn:hover .badge-dot {
+  background: var(--text-primary) !important;
+  opacity: 1;
+}
+#panel-palette .palette-btn[data-add-kind="invariant"] .badge-dot,
+#panel-palette .palette-btn[data-add-kind="proof_rule"] .badge-dot,
+#panel-palette .palette-btn[data-add-kind="lean_theorem"] .badge-dot {
+  background: var(--signal-success) !important;
+  opacity: 0.85;
+}
+#panel-palette .palette-btn[data-add-kind="action"] .badge-dot,
+#panel-palette .palette-btn[data-add-kind="effect"] .badge-dot {
+  background: var(--signal-warning) !important;
+  opacity: 0.82;
 }
 
 /* Right Dock = Preview & Properties Inspector: calm secondary surface */
@@ -190,22 +211,22 @@
 }
 
 .studio-cmd-btn.active {
-  background: light-dark(rgba(37, 99, 235, 0.12), rgba(99, 102, 241, 0.22));
-  border-color: light-dark(rgba(37, 99, 235, 0.32), rgba(129, 140, 248, 0.42));
-  color: var(--accent-primary-text);
+  background: light-dark(#e4e4e7, #27272a);
+  border-color: var(--ui-hairline-strong);
+  color: var(--text-primary);
   font-weight: 600;
 }
 
 .studio-cmd-btn.tone-primary {
-  background: var(--accent-focus, #2563eb);
-  border-color: var(--accent-focus, #2563eb);
-  color: #ffffff;
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--text-inverse);
   font-weight: 600;
   padding: 0 10px;
 }
 .studio-cmd-btn.tone-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-  color: #ffffff;
+  opacity: 0.88;
+  color: var(--text-inverse);
 }
 
 .studio-cmd-btn.tone-ok {
@@ -313,9 +334,9 @@
   color: var(--text-primary);
 }
 .stage-more-btn.active {
-  background: light-dark(rgba(37, 99, 235, 0.12), rgba(99, 102, 241, 0.22));
-  border-color: light-dark(rgba(37, 99, 235, 0.35), rgba(129, 140, 248, 0.45));
-  color: var(--accent-primary-text);
+  background: light-dark(#e4e4e7, #27272a);
+  border-color: var(--ui-hairline-strong);
+  color: var(--text-primary);
 }
 
 /* -------------------------------------------------------------------------

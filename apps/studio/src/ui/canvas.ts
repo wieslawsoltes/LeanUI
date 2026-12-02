@@ -972,194 +972,20 @@ function getNodeHeaderType(node: GraphNode): string {
 }
 
 function getNodeMinimapColor(node: GraphNode): string {
-  if (node.kind === 'group') return node.color || '#3b82f6';
-  if (node.category === 'lean') return '#6366f1';
-  if (node.kind === 'control_template' || node.kind === 'templated_control') return '#d946ef';
-  if (node.kind === 'tpl_prop') return '#3b82f6';
-  if (node.kind === 'tpl_resource') return '#14b8a6';
-  if (node.kind === 'tpl_part') return '#d946ef';
-  if (node.kind === 'tpl_trigger') return '#f59e0b';
-  if (node.kind === 'tpl_root') return '#10b981';
-  if (node.category === 'view') return '#06b6d4';
-  switch (node.kind) {
-    case 'state':
-      return '#3b82f6';
-    case 'collection':
-      return '#0ea5e9';
-    case 'computed':
-      return '#8b5cf6';
-    case 'predicate':
-      return '#ec4899';
-    case 'action':
-      return '#f59e0b';
-    case 'invariant':
-    case 'proof_rule':
-      return '#10b981';
-    case 'style':
-      return '#f43f5e';
-    case 'shape_2d':
-      return '#ec4899';
-    case 'drawing_context':
-    case 'draw_cmd_2d':
-    case 'draw_group_2d':
-      return '#f43f5e';
-    case 'model_3d':
-    case 'transform_3d':
-      return '#0ea5e9';
-    case 'camera_3d':
-      return '#22d3ee';
-    case 'material_3d':
-      return '#a855f7';
-    case 'light_3d':
-      return '#f59e0b';
-    case 'doc_section':
-      return '#38bdf8';
-    case 'doc_paragraph':
-      return '#a855f7';
-    case 'doc_table':
-      return '#0284c7';
-    case 'doc_callout':
-      return '#14b8a6';
-    case 'doc_inline':
-      return '#a855f7';
-    case 'doc_list_item':
-      return '#22d3ee';
-    case 'doc_table_row':
-      return '#38bdf8';
-    case 'doc_fragment':
-      return '#0284c7';
-    case 'doc_style':
-      return '#ec4899';
-    case 'report_band':
-    case 'report_field':
-      return '#f59e0b';
-    case 'report_chart':
-      return '#f97316';
-    case 'form_section':
-    case 'form_field':
-      return '#10b981';
-    case 'office_sheet':
-      return '#16a34a';
-    case 'office_slide':
-      return '#ea580c';
-    case 'office_section':
-      return '#2563eb';
-    case 'math_const':
-    case 'math_op':
-      return '#06b6d4';
-    case 'physics_force':
-      return '#ef4444';
-    case 'physics_body':
-      return '#f97316';
-    case 'mesh_vertex_3d':
-      return '#0ea5e9';
-    case 'shader_op_3d':
-      return '#c084fc';
-    case 'audio_osc':
-      return '#10b981';
-    case 'video_pixel_op':
-      return '#818cf8';
-    case 'ribbon_command':
-      return '#38bdf8';
-    case 'office_cell':
-      return '#22c55e';
-    case 'office_run':
-      return '#60a5fa';
-    case 'form_rule':
-      return '#f43f5e';
-    case 'audio_clip':
-    case 'audio_dsp':
-      return '#10b981';
-    case 'video_clip':
-    case 'video_dsp':
-      return '#6366f1';
-    case 'resource':
-      return '#14b8a6';
-    case 'datasource':
-      return '#f97316';
-    case 'data_query':
-      return '#0284c7';
-    case 'schema_field':
-      return '#38bdf8';
-    case 'schema_relation':
-      return '#f59e0b';
-    case 'schema_index':
-      return '#a855f7';
-    case 'data_seed':
-      return '#10b981';
-    case 'data_schema':
-      return '#0ea5e9';
-    case 'custom_datasource':
-      return '#0284c7';
-    case 'data_migration':
-      return '#6366f1';
-    case 'fsm_state_atom':
-      return '#f59e0b';
-    case 'query_op_atom':
-      return '#0284c7';
-    case 'style_prop_atom':
-      return '#14b8a6';
-    case 'ui_event_atom':
-      return '#f59e0b';
-    case 'chart_series_atom':
-      return '#f97316';
-    case 'audio_sample_atom':
-      return '#10b981';
-    case 'video_frame_atom':
-      return '#818cf8';
-    case 'dcs_tag_atom':
-      return '#0ea5e9';
-    case 'dcs_signal_atom':
-      return '#38bdf8';
-    case 'dcs_interlock_atom':
-      return '#ef4444';
-    case 'dcs_alarm_atom':
-      return '#f59e0b';
-    case 'dcs_mimic_atom':
-      return '#14b8a6';
-    case 'dcs_pid_controller':
-      return '#10b981';
-    case 'dcs_process_plant':
-      return '#6366f1';
-    case 'dcs_control_loop':
-      return '#0284c7';
-    case 'dcs_historian':
-      return '#8b5cf6';
-    case 'dcs_mimic_screen':
-      return '#0d9488';
-    case 'shader_uniform_atom':
-      return '#a855f7';
-    case 'shader_expr_atom':
-      return '#c084fc';
-    case 'shader_vertex_attr_atom':
-      return '#38bdf8';
-    case 'shader_buffer_atom':
-      return '#0ea5e9';
-    case 'shader_workgroup_atom':
-      return '#f59e0b';
-    case 'shader_vertex_stage':
-      return '#0ea5e9';
-    case 'shader_fragment_stage':
-      return '#ec4899';
-    case 'shader_compute_stage':
-      return '#10b981';
-    case 'shader_pipeline':
-      return '#6366f1';
-    case 'ui_shader_effect':
-      return '#d946ef';
-    case 'subprogram':
-    case 'module_ref':
-      return '#a855f7';
-    case 'portal_in':
-    case 'portal_out':
-      return '#14b8a6';
-    case 'app_preview':
-      return '#0ea5e9';
-    case 'template_preview':
-      return '#d946ef';
-    default:
-      return '#94a3b8';
+  // Industrial Grayscale Discipline (Rule 10): neutral graphite for structure; signal color for proofs & actions
+  if (
+    node.kind === 'invariant' ||
+    node.kind === 'proof_rule' ||
+    node.kind === 'lean_theorem' ||
+    node.kind === 'validator' ||
+    node.kind === 'tpl_root'
+  ) {
+    return '#15803d';
   }
+  if (node.kind === 'action' || node.kind === 'state_machine' || node.kind === 'effect' || node.kind === 'tpl_trigger') {
+    return '#b45309';
+  }
+  return '#71717a';
 }
 
 function isLogicEditable(node: GraphNode): boolean {
@@ -1281,10 +1107,17 @@ export function makeBezierPath(
 }
 
 function getEdgeColor(state: StudioState, edge: GraphEdge): string {
-  if (state.invalidEdgeIds.has(edge.id)) return '#f43f5e';
+  // Industrial Grayscale Discipline (Rule 10): neutral wires at rest; color strictly on errors, proofs & actions
+  if (state.invalidEdgeIds.has(edge.id)) return 'var(--signal-danger, #b91c1c)';
+  const toNode = getNodeById(state.nodes, edge.toNode);
+  if (toNode && (toNode.kind === 'invariant' || toNode.kind === 'proof_rule' || toNode.kind === 'lean_theorem')) {
+    return 'var(--signal-success, #15803d)';
+  }
   const fromNode = getNodeById(state.nodes, edge.fromNode);
-  const outPort = findPortDef(fromNode, edge.fromPort, 'out');
-  return outPort ? outPort.color : '#64748b';
+  if (fromNode && (fromNode.kind === 'action' || fromNode.kind === 'effect')) {
+    return 'var(--signal-warning, #b45309)';
+  }
+  return 'var(--border-strong, #8e8e98)';
 }
 
 export function updatePerfBadge(state: StudioState): void {

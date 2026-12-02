@@ -167,54 +167,54 @@ interface ThemePalette {
 
 export const PALETTES: Record<DiagramTheme, ThemePalette> = {
   light: {
-    bgCanvas: '#e5eaf3',
-    bgHeader: '#eef2f8',
+    bgCanvas: '#fafafa',
+    bgHeader: '#f0f0f2',
     bgSurface: '#ffffff',
     bgNode: '#ffffff',
-    bgNodeCode: '#f1f5f9',
-    bgSubtle: '#f8fafc',
-    dotColor: 'rgba(15, 23, 42, 0.18)',
-    border: '#c2cbd9',
-    borderStrong: '#96a4ba',
-    textPrimary: '#0f172a',
-    textSecondary: '#334155',
-    textMuted: '#526176',
-    textCode: '#1e293b',
-    accentFocus: '#2563eb',
-    emerald: '#059669',
-    emeraldBg: 'rgba(5, 150, 105, 0.12)',
-    amber: '#d97706',
-    amberBg: 'rgba(217, 119, 6, 0.12)',
-    rose: '#dc2626',
-    roseBg: 'rgba(220, 38, 38, 0.12)',
-    cyan: '#0284c7',
-    purple: '#7c3aed',
-    shadowOpacity: 0.13
+    bgNodeCode: '#f4f4f5',
+    bgSubtle: '#f4f4f5',
+    dotColor: 'rgba(9, 9, 11, 0.14)',
+    border: '#d4d4d8',
+    borderStrong: '#a1a1aa',
+    textPrimary: '#09090b',
+    textSecondary: '#3f3f46',
+    textMuted: '#595962',
+    textCode: '#18181b',
+    accentFocus: '#1d4ed8',
+    emerald: '#15803d',
+    emeraldBg: 'rgba(21, 128, 61, 0.10)',
+    amber: '#b45309',
+    amberBg: 'rgba(180, 83, 9, 0.10)',
+    rose: '#b91c1c',
+    roseBg: 'rgba(185, 28, 28, 0.10)',
+    cyan: '#52525b',
+    purple: '#52525b',
+    shadowOpacity: 0.08
   },
   dark: {
-    bgCanvas: '#0b0f17',
-    bgHeader: '#101622',
-    bgSurface: '#1c2435',
-    bgNode: '#1a2232',
-    bgNodeCode: '#101623',
-    bgSubtle: '#131924',
-    dotColor: 'rgba(148, 163, 184, 0.16)',
-    border: '#273247',
-    borderStrong: '#3b4b69',
-    textPrimary: '#f1f5f9',
-    textSecondary: '#c0cadb',
-    textMuted: '#8898b2',
-    textCode: '#e2e8f0',
+    bgCanvas: '#0d0d0f',
+    bgHeader: '#111113',
+    bgSurface: '#18181b',
+    bgNode: '#18181b',
+    bgNodeCode: '#111113',
+    bgSubtle: '#141416',
+    dotColor: 'rgba(255, 255, 255, 0.10)',
+    border: '#27272a',
+    borderStrong: '#3f3f46',
+    textPrimary: '#f4f4f5',
+    textSecondary: '#c4c4cc',
+    textMuted: '#8e8e98',
+    textCode: '#e4e4e7',
     accentFocus: '#60a5fa',
     emerald: '#34d399',
-    emeraldBg: 'rgba(52, 211, 153, 0.14)',
+    emeraldBg: 'rgba(52, 211, 153, 0.12)',
     amber: '#fbbf24',
-    amberBg: 'rgba(251, 191, 36, 0.14)',
+    amberBg: 'rgba(251, 191, 36, 0.12)',
     rose: '#f87171',
-    roseBg: 'rgba(248, 113, 113, 0.14)',
-    cyan: '#38bdf8',
-    purple: '#a78bfa',
-    shadowOpacity: 0.48
+    roseBg: 'rgba(248, 113, 113, 0.12)',
+    cyan: '#a1a1aa',
+    purple: '#a1a1aa',
+    shadowOpacity: 0.44
   }
 };
 
@@ -243,50 +243,15 @@ export function formatVal(val: unknown): string {
 }
 
 export function getNodeAccent(node: GraphNode): string {
-  if (node.kind === 'group') return node.color || '#3b82f6';
-  if (node.category === 'lean') return '#6366f1';
-  if (node.kind === 'control_template' || node.kind === 'templated_control' || node.kind === 'template_preview') return '#d946ef';
-  if (node.kind === 'app_preview') return '#0ea5e9';
-  if (node.kind === 'tpl_prop') return '#3b82f6';
-  if (node.kind === 'tpl_resource') return '#14b8a6';
-  if (node.kind === 'tpl_part') return '#d946ef';
-  if (node.kind === 'tpl_trigger') return '#f59e0b';
-  if (node.kind === 'tpl_root') return '#10b981';
-  if (node.category === 'view') return '#0d9488';
-  switch (node.kind) {
-    case 'state':
-      return '#3b82f6';
-    case 'collection':
-      return '#0284c7';
-    case 'computed':
-      return '#7c3aed';
-    case 'predicate':
-      return '#be185d';
-    case 'action':
-      return '#d97706';
-    case 'state_machine':
-      return '#f59e0b';
-    case 'validator':
-      return '#ec4899';
-    case 'invariant':
-    case 'proof_rule':
-      return '#059669';
-    case 'style':
-      return '#e11d48';
-    case 'resource':
-    case 'portal_in':
-    case 'portal_out':
-      return '#0f766e';
-    case 'datasource':
-      return '#f97316';
-    case 'data_query':
-      return '#0284c7';
-    case 'subprogram':
-    case 'module_ref':
-      return '#6d28d9';
-    default:
-      return '#64748b';
+  // Industrial Grayscale Discipline (Rule 10): neutral graphite by default; signal colors for proofs & actions
+  if (node.kind === 'invariant' || node.kind === 'proof_rule' || node.kind === 'lean_theorem' || node.kind === 'validator' || node.kind === 'tpl_root') {
+    return '#15803d';
   }
+  if (node.kind === 'action' || node.kind === 'state_machine' || node.kind === 'effect' || node.kind === 'tpl_trigger') {
+    return '#b45309';
+  }
+  if (node.kind === 'group') return '#71717a';
+  return '#52525b';
 }
 
 function getNodeTypeBadge(node: GraphNode): string {
