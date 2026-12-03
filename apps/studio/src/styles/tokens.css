@@ -38,145 +38,145 @@
   --gray-925: #0d0d0f;
   --gray-950: #09090b;
 
-  /* === LIGHT THEME: Architectural Drafting Paper & Precision Graphite === */
-  --bg-950-light: #e4e4e7;
-  --bg-900-light: #f4f4f5;
-  --bg-850-light: #ededef;
-  --bg-800-light: #e4e4e7;
-  --bg-750-light: #d4d4d8;
+  /* === LIGHT THEME: Dense Matte Engineering Workstation (Zero Neon / Zero SaaS Glow) === */
+  --bg-950-light: #dfe3e8;
+  --bg-900-light: #e7eaee;
+  --bg-850-light: #eceef1;
+  --bg-800-light: #e2e5ea;
+  --bg-750-light: #d5dae2;
   --bg-surface-light: #ffffff;
-  --bg-topbar-start-light: #f4f4f5;
-  --bg-topbar-end-light: #f0f0f2;
-  --bg-header-light: #f0f0f2;
-  --bg-docbar-light: #ededef;
-  --bg-canvas-light: #fafafa;
-  --canvas-dot-light: rgba(9, 9, 11, 0.16);
+  --bg-topbar-start-light: #eceef1;
+  --bg-topbar-end-light: #eceef1;
+  --bg-header-light: #eceef1;
+  --bg-docbar-light: #e5e8ec;
+  --bg-canvas-light: #f8f9fb;
+  --canvas-dot-light: rgba(26, 30, 36, 0.14);
   --bg-node-light: #ffffff;
-  --bg-node-code-light: #f4f4f5;
-  --bg-code-light: #fafafa;
-  --bg-float-light: rgba(255, 255, 255, 0.98);
-  --bg-hud-light: rgba(255, 255, 255, 0.96);
-  --bg-preview-stage-light: #ececee;
-  --bg-monitor-light: #f4f4f5;
-  --bg-toast-light: #18181b;
-  --bg-hover-subtle-light: rgba(9, 9, 11, 0.055);
+  --bg-node-code-light: #f2f4f7;
+  --bg-code-light: #f9fafb;
+  --bg-float-light: #ffffff;
+  --bg-hud-light: #f6f7f9;
+  --bg-preview-stage-light: #e7eaee;
+  --bg-monitor-light: #eef0f3;
+  --bg-toast-light: #1e2229;
+  --bg-hover-subtle-light: rgba(26, 30, 36, 0.06);
 
-  --border-light: #d4d4d8;
-  --border-strong-light: #a1a1aa;
+  --border-light: #cfd4dc;
+  --border-strong-light: #adb5c2;
 
-  --text-primary-light: #09090b;
-  --text-secondary-light: #3f3f46;
-  --text-muted-light: #595962;
-  --text-code-light: #18181b;
-  --text-title-input-light: #09090b;
+  --text-primary-light: #1a1e24;
+  --text-secondary-light: #444c57;
+  --text-muted-light: #646e7c;
+  --text-code-light: #1e242b;
+  --text-title-input-light: #1a1e24;
   --text-inverse-light: #ffffff;
 
-  --scrollbar-thumb-light: #a1a1aa;
-  --scrollbar-track-light: #ededef;
+  --scrollbar-thumb-light: #aeb6c2;
+  --scrollbar-track-light: #e7eaee;
 
-  /* Strictly Rationed Light Semantic Signals (WCAG AA/AAA Verified) */
-  --signal-focus-light: #1d4ed8;
-  --signal-success-light: #15803d;
-  --signal-warning-light: #b45309;
-  --signal-danger-light: #b91c1c;
+  /* Restrained Engineering Signals (Classic Steel-Blue Focus · Matte Emerald/Ochre/Crimson) */
+  --signal-focus-light: #25589c;
+  --signal-success-light: #1f7a4c;
+  --signal-warning-light: #a16207;
+  --signal-danger-light: #b4232c;
 
-  --accent-primary-text-light: #1d4ed8;
-  --accent-emerald-text-light: #15803d;
-  --accent-cyan-text-light: #3f3f46;
-  --accent-danger-text-light: #b91c1c;
-  --accent-warn-text-light: #b45309;
-  --accent-view-text-light: #3f3f46;
-  --accent-focus-light: #1d4ed8;
+  --accent-primary-text-light: #25589c;
+  --accent-emerald-text-light: #1f7a4c;
+  --accent-cyan-text-light: #444c57;
+  --accent-danger-text-light: #b4232c;
+  --accent-warn-text-light: #a16207;
+  --accent-view-text-light: #444c57;
+  --accent-focus-light: #25589c;
 
   --diag-err-fg-light: #991b1b;
-  --diag-warn-fg-light: #92400e;
+  --diag-warn-fg-light: #854d0e;
   --diag-info-fg-light: #166534;
 
-  /* Light Syntax Highlighting (Restrained Graphite-Anchored Editorial Palette) */
-  --tok-kw-light: #18181b;
-  --tok-type-light: #1d4ed8;
-  --tok-str-light: #15803d;
-  --tok-num-light: #b45309;
-  --tok-cm-light: #71717a;
-  --tok-fn-light: #27272a;
-  --tok-op-light: #52525b;
-  --tok-tag-light: #3f3f46;
-  --tok-attr-light: #52525b;
+  /* Light Syntax Highlighting (Editorial Engineering Ink) */
+  --tok-kw-light: #1a1e24;
+  --tok-type-light: #25589c;
+  --tok-str-light: #1f7a4c;
+  --tok-num-light: #a16207;
+  --tok-cm-light: #717b88;
+  --tok-fn-light: #2e3640;
+  --tok-op-light: #525b68;
+  --tok-tag-light: #444c57;
+  --tok-attr-light: #525b68;
 
-  --shadow-card-light: 0 1px 2px rgba(9, 9, 11, 0.06), 0 4px 12px -2px rgba(9, 9, 11, 0.08);
-  --shadow-float-light: 0 12px 32px rgba(9, 9, 11, 0.14), 0 1px 4px rgba(9, 9, 11, 0.08);
-  --minimap-bg-light: #f4f4f5;
-  --minimap-sel-light: #09090b;
+  --shadow-card-light: 0 1px 2px rgba(26, 30, 36, 0.08);
+  --shadow-float-light: 0 4px 14px rgba(26, 30, 36, 0.14), 0 1px 2px rgba(26, 30, 36, 0.08);
+  --minimap-bg-light: #eef0f3;
+  --minimap-sel-light: #1a1e24;
 
-  /* === DARK THEME: 24/7 Control Room Precision Graphite (Zero Blue Cast) === */
-  --bg-950-dark: #09090b;
-  --bg-900-dark: #141416;
-  --bg-850-dark: #18181b;
-  --bg-800-dark: #202024;
-  --bg-750-dark: #2a2a2f;
-  --bg-surface-dark: #18181b;
-  --bg-topbar-start-dark: #111113;
-  --bg-topbar-end-dark: #111113;
-  --bg-header-dark: #121214;
-  --bg-docbar-dark: #101012;
-  --bg-canvas-dark: #0d0d0f;
-  --canvas-dot-dark: rgba(255, 255, 255, 0.11);
-  --bg-node-dark: #18181b;
-  --bg-node-code-dark: #111113;
-  --bg-code-dark: #101012;
-  --bg-float-dark: rgba(20, 20, 23, 0.98);
-  --bg-hud-dark: rgba(20, 20, 23, 0.96);
-  --bg-preview-stage-dark: #101012;
-  --bg-monitor-dark: #141416;
-  --bg-toast-dark: #27272a;
-  --bg-hover-subtle-dark: rgba(255, 255, 255, 0.065);
+  /* === DARK THEME: Calibrated Matte Graphite Workstation (Zero Neon / Zero Pitch Void) === */
+  --bg-950-dark: #16181c;
+  --bg-900-dark: #1d2025;
+  --bg-850-dark: #22262c;
+  --bg-800-dark: #292d35;
+  --bg-750-dark: #323741;
+  --bg-surface-dark: #262a31;
+  --bg-topbar-start-dark: #202328;
+  --bg-topbar-end-dark: #202328;
+  --bg-header-dark: #202328;
+  --bg-docbar-dark: #1b1e23;
+  --bg-canvas-dark: #16181c;
+  --canvas-dot-dark: rgba(226, 229, 234, 0.1);
+  --bg-node-dark: #24282f;
+  --bg-node-code-dark: #1c1f25;
+  --bg-code-dark: #181b20;
+  --bg-float-dark: #24282f;
+  --bg-hud-dark: #22262c;
+  --bg-preview-stage-dark: #1a1d22;
+  --bg-monitor-dark: #1d2025;
+  --bg-toast-dark: #2f343d;
+  --bg-hover-subtle-dark: rgba(226, 229, 234, 0.07);
 
-  --border-dark: #27272a;
-  --border-strong-dark: #3f3f46;
+  --border-dark: #343942;
+  --border-strong-dark: #474f5c;
 
-  --text-primary-dark: #f4f4f5;
-  --text-secondary-dark: #c4c4cc;
-  --text-muted-dark: #8e8e98;
-  --text-code-dark: #e4e4e7;
-  --text-title-input-dark: #f4f4f5;
-  --text-inverse-dark: #09090b;
+  --text-primary-dark: #e2e5ea;
+  --text-secondary-dark: #aeb5c0;
+  --text-muted-dark: #7d8593;
+  --text-code-dark: #d8dce3;
+  --text-title-input-dark: #e2e5ea;
+  --text-inverse-dark: #16181c;
 
-  --scrollbar-thumb-dark: #52525b;
-  --scrollbar-track-dark: #141416;
+  --scrollbar-thumb-dark: #4d5563;
+  --scrollbar-track-dark: #1d2025;
 
-  /* Strictly Rationed Dark Semantic Signals (WCAG AA/AAA Verified) */
-  --signal-focus-dark: #60a5fa;
-  --signal-success-dark: #34d399;
-  --signal-warning-dark: #fbbf24;
-  --signal-danger-dark: #f87171;
+  /* Restrained Dark Engineering Signals (Matte Steel-Blue / Sage / Ochre / Brick) */
+  --signal-focus-dark: #5b90d8;
+  --signal-success-dark: #46a874;
+  --signal-warning-dark: #d49a3a;
+  --signal-danger-dark: #df6268;
 
-  --accent-primary-text-dark: #60a5fa;
-  --accent-emerald-text-dark: #34d399;
-  --accent-cyan-text-dark: #d4d4d8;
-  --accent-danger-text-dark: #f87171;
-  --accent-warn-text-dark: #fbbf24;
-  --accent-view-text-dark: #d4d4d8;
-  --accent-focus-dark: #60a5fa;
+  --accent-primary-text-dark: #74a6e8;
+  --accent-emerald-text-dark: #55b884;
+  --accent-cyan-text-dark: #c4cad4;
+  --accent-danger-text-dark: #e4747a;
+  --accent-warn-text-dark: #dba64b;
+  --accent-view-text-dark: #c4cad4;
+  --accent-focus-dark: #5b90d8;
 
-  --diag-err-fg-dark: #fecaca;
-  --diag-warn-fg-dark: #fde68a;
-  --diag-info-fg-dark: #a7f3d0;
+  --diag-err-fg-dark: #f2b4b8;
+  --diag-warn-fg-dark: #eed097;
+  --diag-info-fg-dark: #a6dfc0;
 
-  /* Dark Syntax Highlighting (Restrained Graphite-Anchored Editorial Palette) */
-  --tok-kw-dark: #f4f4f5;
-  --tok-type-dark: #93c5fd;
-  --tok-str-dark: #6ee7b7;
-  --tok-num-dark: #fcd34d;
-  --tok-cm-dark: #71717a;
-  --tok-fn-dark: #d4d4d8;
-  --tok-op-dark: #a1a1aa;
-  --tok-tag-dark: #d4d4d8;
-  --tok-attr-dark: #a1a1aa;
+  /* Dark Syntax Highlighting (Calm Matte Engineering Ink) */
+  --tok-kw-dark: #e2e5ea;
+  --tok-type-dark: #7faee8;
+  --tok-str-dark: #72c496;
+  --tok-num-dark: #ddb062;
+  --tok-cm-dark: #727a87;
+  --tok-fn-dark: #cdd3dc;
+  --tok-op-dark: #9aa2af;
+  --tok-tag-dark: #cdd3dc;
+  --tok-attr-dark: #9aa2af;
 
-  --shadow-card-dark: 0 2px 6px rgba(0, 0, 0, 0.45), 0 8px 20px -4px rgba(0, 0, 0, 0.55);
-  --shadow-float-dark: 0 18px 44px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --minimap-bg-dark: #111113;
-  --minimap-sel-dark: #f4f4f5;
+  --shadow-card-dark: 0 1px 3px rgba(0, 0, 0, 0.38);
+  --shadow-float-dark: 0 6px 18px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --minimap-bg-dark: #1b1e23;
+  --minimap-sel-dark: #e2e5ea;
 
   /* Default (Light fallback for browsers without light-dark()) */
   --bg-950: var(--bg-950-light);
@@ -255,10 +255,10 @@
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --radius-xs: 3px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
 }
 
 /* Fallback for browsers without light-dark() */

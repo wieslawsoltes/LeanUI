@@ -1973,7 +1973,7 @@ function renderContextualSubPalette(): void {
   host.hidden = false;
   const cowBanner =
     scopeKind === 'atomic_block'
-      ? `<div style="font-size:10px;padding:4px 7px;margin-bottom:6px;border-radius:5px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.35);color:#7dd3fc">✎ Copy-on-Write Clone · Original Ref: <code>${escapeHtml(topFrame?.atomicReferenceId || `proto:${paletteLookupKind}`)}</code> preserved</div>`
+      ? `<div style="font-size:10px;padding:4px 6px;margin-bottom:5px;border-radius:var(--radius-xs);background:var(--bg-850);border:1px solid var(--border-strong);color:var(--text-primary)">✎ Copy-on-Write Clone · Original Ref: <code>${escapeHtml(topFrame?.atomicReferenceId || `proto:${paletteLookupKind}`)}</code> preserved</div>`
       : '';
   const buttonsHtml = spec.recommendedKinds
     .map((k) => {

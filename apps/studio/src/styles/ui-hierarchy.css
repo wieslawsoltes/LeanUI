@@ -8,20 +8,21 @@
  * ========================================================================= */
 
 :root {
-  /* Tier 1–4 Industrial Grayscale Surface Separation (Pure Zinc-Graphite, Zero Blue Cast) */
-  --ui-surface-chrome: light-dark(#f0f0f2, #111113);
-  --ui-surface-toolbox: light-dark(#ededef, #141416);
-  --ui-surface-inspector: light-dark(#f4f4f5, #121214);
-  --ui-surface-workarea: light-dark(#fafafa, #0d0d0f);
-  --ui-hairline: light-dark(#d4d4d8, #27272a);
-  --ui-hairline-strong: light-dark(#a1a1aa, #3f3f46);
+  /* Tier 1–4 Classic Dense Workstation Surface Separation (Matte Neutral Slate-Gray, Zero Neon) */
+  --ui-surface-chrome: light-dark(#eceef1, #202328);
+  --ui-surface-toolbox: light-dark(#e6e9ed, #1c1f24);
+  --ui-surface-inspector: light-dark(#eef0f3, #22252b);
+  --ui-surface-workarea: light-dark(#f8f9fb, #16181c);
+  --ui-hairline: light-dark(#cfd4dc, #343942);
+  --ui-hairline-strong: light-dark(#adb5c2, #474f5c);
 }
 
 /* -------------------------------------------------------------------------
  * 1. CLEAR WORKSPACE SURFACE SEPARATION (Chrome vs Toolbox vs Work Area vs Inspector)
  * ------------------------------------------------------------------------- */
 .topbar {
-  height: 40px;
+  height: 34px;
+  min-block-size: calc(34px + env(safe-area-inset-top, 0px));
   background: var(--ui-surface-chrome);
   border-bottom: 1px solid var(--ui-hairline);
 }
@@ -31,7 +32,7 @@
   border-bottom: 1px solid var(--ui-hairline);
 }
 
-/* Left Dock = Toolbox / Palette & Explorer: distinct calm matte surface */
+/* Left Dock = Toolbox / Palette & Explorer: distinct recessed matte tool surface */
 .dock-left {
   background: var(--ui-surface-toolbox);
   border-right: 1px solid var(--ui-hairline-strong);
@@ -42,19 +43,20 @@
   background: var(--ui-surface-toolbox);
 }
 
-/* Toolbox draggable items: generous spacing, readable labels & calm achromatic dots */
+/* Dense Classic Desktop Toolbox Rows (compact 22–24px rows, crisp hover bevel) */
 #panel-palette .palette-btn {
-  padding: 6px 9px;
-  gap: 8px;
-  font-size: 12px;
-  border-radius: 5px;
-  background: light-dark(#ffffff, #18181b);
-  border: 1px solid light-dark(#e4e4e7, #27272a);
-  transition: background 110ms ease, border-color 110ms ease, transform 90ms ease;
+  padding: 3px 6px;
+  min-height: 23px;
+  gap: 6px;
+  font-size: 11px;
+  border-radius: 3px;
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background 90ms ease, border-color 90ms ease;
 }
 #panel-palette .palette-btn:hover {
-  background: light-dark(#ffffff, #202024);
-  border-color: light-dark(#a1a1aa, #52525b);
+  background: light-dark(#ffffff, #282c34);
+  border-color: var(--ui-hairline-strong);
 }
 /* Industrial Grayscale Discipline (Rule 10): calm neutral dots at rest; zero rainbow clutter */
 #panel-palette .palette-btn .badge-dot {
@@ -116,18 +118,18 @@
 }
 
 /* -------------------------------------------------------------------------
- * 2. REUSABLE SINGLE-ROW 36px COMMAND BAR (.studio-cmdbar)
+ * 2. REUSABLE SINGLE-ROW 30px DENSE COMMAND BAR (.studio-cmdbar)
  * ------------------------------------------------------------------------- */
 .studio-cmdbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: nowrap;
-  gap: 6px;
-  height: 36px;
-  min-height: 36px;
-  max-height: 36px;
-  padding: 0 8px;
+  gap: 4px;
+  height: 30px;
+  min-height: 30px;
+  max-height: 30px;
+  padding: 0 6px;
   background: var(--ui-surface-chrome);
   border-bottom: 1px solid var(--ui-hairline);
   overflow: hidden;
@@ -139,7 +141,7 @@
   display: inline-flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
   flex-shrink: 0;
 }
@@ -150,18 +152,18 @@
 
 .studio-cmd-sep {
   width: 1px;
-  height: 16px;
+  height: 14px;
   background: var(--ui-hairline-strong);
-  margin: 0 3px;
+  margin: 0 2px;
   flex-shrink: 0;
 }
 
 .studio-cmd-seg {
   display: inline-flex;
   align-items: center;
-  background: light-dark(rgba(15, 23, 42, 0.06), rgba(255, 255, 255, 0.05));
+  background: light-dark(rgba(26, 30, 36, 0.06), rgba(255, 255, 255, 0.05));
   border: 1px solid var(--ui-hairline);
-  border-radius: 6px;
+  border-radius: 3px;
   padding: 1px;
   gap: 1px;
   flex-shrink: 0;
@@ -169,13 +171,13 @@
 .studio-cmd-seg .studio-cmd-btn {
   border-color: transparent;
   background: transparent;
-  height: 22px;
-  border-radius: 4px;
+  height: 20px;
+  border-radius: 2px;
 }
 .studio-cmd-seg .studio-cmd-btn.active {
   background: var(--bg-surface);
   color: var(--text-primary);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 1px 1px rgba(26, 30, 36, 0.1);
 }
 
 .studio-cmd-btn {
@@ -184,49 +186,50 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 6px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 3px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-ui, Inter, system-ui, sans-serif);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 100ms ease, color 100ms ease, border-color 100ms ease;
+  transition: background 90ms ease, color 90ms ease, border-color 90ms ease;
 }
 
 .studio-cmd-btn.icon-only {
-  width: 26px;
+  width: 22px;
   padding: 0;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .studio-cmd-btn:hover:not(:disabled) {
-  background: light-dark(rgba(15, 23, 42, 0.07), rgba(255, 255, 255, 0.08));
+  background: light-dark(rgba(26, 30, 36, 0.08), rgba(255, 255, 255, 0.09));
+  border-color: var(--ui-hairline);
   color: var(--text-primary);
 }
 
 .studio-cmd-btn.active {
-  background: light-dark(#e4e4e7, #27272a);
+  background: light-dark(#dbe2ec, #2e3440);
   border-color: var(--ui-hairline-strong);
   color: var(--text-primary);
   font-weight: 600;
 }
 
 .studio-cmd-btn.tone-primary {
-  background: var(--text-primary);
-  border-color: var(--text-primary);
-  color: var(--text-inverse);
+  background: var(--signal-focus);
+  border-color: var(--signal-focus);
+  color: #ffffff;
   font-weight: 600;
-  padding: 0 10px;
+  padding: 0 8px;
 }
 .studio-cmd-btn.tone-primary:hover:not(:disabled) {
-  opacity: 0.88;
-  color: var(--text-inverse);
+  filter: brightness(1.08);
+  color: #ffffff;
 }
 
 .studio-cmd-btn.tone-ok {

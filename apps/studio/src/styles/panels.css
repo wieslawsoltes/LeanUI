@@ -15,51 +15,53 @@
   color: var(--text-muted);
 }
 
-.palette-group { margin-bottom: 10px; }
+.palette-group { margin-bottom: 6px; }
 .palette-group:last-child { margin-bottom: 0; }
 .palette-group-tpl-scope { display: none; }
 #panel-palette[data-editor-scope="control_template"] .palette-group-tpl-scope {
   display: block;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(217, 70, 239, 0.45);
-  background: rgba(217, 70, 239, 0.06);
-  margin-bottom: 12px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--signal-focus) 45%, transparent);
+  background: color-mix(in srgb, var(--signal-focus) 6%, transparent);
+  margin-bottom: 8px;
 }
 
 .palette-group-label {
   font-size: 9.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--text-muted);
-  margin-bottom: 5px;
+  margin-bottom: 3px;
+  padding: 2px 2px 3px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .palette-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  gap: 2px;
 }
 
 .palette-dnd-hint {
   font-size: 10px;
   color: var(--text-muted);
-  margin: -3px 0 8px;
-  line-height: 1.35;
+  margin: -2px 0 6px;
+  line-height: 1.3;
 }
 
 .palette-btn {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  border: 1px solid transparent;
   color: var(--text-primary);
   font-size: 11px;
   font-weight: 500;
@@ -67,7 +69,7 @@
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
-  transition: background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+  transition: background-color 0.08s ease, border-color 0.08s ease, opacity 0.08s ease;
   text-align: left;
 }
 
@@ -105,23 +107,36 @@
   line-height: 1.5;
 }
 
+/* Dense Classic 2-Column Desktop Property Grid (Inspector) */
 .field-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+}
+
+#panel-inspector .field-group:not(:has(textarea, .edge-list, button, .btn, .inspector-inline-list, .field-hint, .inspector-grid-2, .prop-subgrid)) {
+  display: grid;
+  grid-template-columns: minmax(76px, 38%) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 6px;
+  padding: 2.5px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
 
 .field-label {
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-secondary);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .field-hint {
-  font-size: 10px;
+  font-size: 9.5px;
   color: var(--text-muted);
   font-weight: 400;
 }
@@ -130,36 +145,40 @@
   width: 100%;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   color: var(--text-primary);
-  padding: 5px 8px;
-  font-size: 11.5px;
+  padding: 3px 6px;
+  font-size: 11px;
   font-family: var(--font-sans);
   outline: none;
-  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  transition: border-color 0.1s ease, box-shadow 0.1s ease;
+}
+
+.input-ctrl:not(textarea), .select-ctrl {
+  height: 23px;
 }
 
 .input-ctrl.mono, .textarea-ctrl.mono {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
 }
 
 .input-ctrl:focus, .select-ctrl:focus, .textarea-ctrl:focus {
   border-color: var(--accent-focus);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-focus) 16%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-focus) 32%, transparent);
 }
 
 .textarea-ctrl {
   resize: vertical;
-  min-height: 52px;
+  min-height: 46px;
 }
 
 .inspector-node-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
+  padding: 4px 7px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--border);
   background: var(--bg-850);
 }

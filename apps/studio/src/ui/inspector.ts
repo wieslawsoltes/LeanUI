@@ -4041,19 +4041,19 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   // Universal Copy-on-Write Atomic Block Composition Card for EVERY Complex Block!
   if (isComplexNodeKind(node.kind) && node.kind !== 'group' && node.kind !== 'app_preview' && node.kind !== 'template_preview') {
     const cowDiff = diffAtomicBlockAgainstReference(node);
-    const cowStatusColor = cowDiff.isCloned || cowDiff.isModified ? '#38bdf8' : '#10b981';
+    const cowStatusColor = cowDiff.isCloned || cowDiff.isModified ? 'var(--signal-focus)' : 'var(--signal-success)';
     const cowBadge = cowDiff.isCloned || cowDiff.isModified
       ? `✎ Cloned & Editable (+${cowDiff.addedAtomIds.length} / ~${cowDiff.modifiedAtomIds.length} / -${cowDiff.removedAtomIds.length} vs Ref)`
       : `🔒 Shared Immutable Reference (O(1))`;
     fieldsHtml += `
-      <div class="field-group" data-cow-panel="true" style="margin-top:8px;padding:9px;border-radius:8px;border:1px solid rgba(56,189,248,0.3);background:rgba(15,23,42,0.55)">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
-          <span class="field-label" style="margin:0;color:#7dd3fc">⚛ Atomic Block (Copy-on-Write)</span>
-          <span style="font-size:10px;color:${cowStatusColor};font-weight:600">${cowDiff.effectiveAtomCount} atoms</span>
+      <div class="field-group" data-cow-panel="true" style="margin-top:6px;padding:7px 8px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:var(--bg-850)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px">
+          <span class="field-label" style="margin:0;color:var(--text-primary);font-weight:600">Atomic Block (Copy-on-Write)</span>
+          <span style="font-size:10px;color:${cowStatusColor};font-weight:600;white-space:nowrap">${cowDiff.effectiveAtomCount} atoms</span>
         </div>
-        <div data-cow-status="true" style="font-size:10px;color:${cowStatusColor};margin-bottom:6px">${escapeHtml(cowBadge)}</div>
-        <div style="font-size:10px;color:var(--text-muted);margin-bottom:8px">Original Ref: <code>${escapeHtml(cowDiff.referencePrototypeId)}</code> (immutable)</div>
-        <div class="field-row" style="gap:5px;flex-wrap:wrap">
+        <div data-cow-status="true" style="font-size:10px;color:${cowStatusColor};margin-bottom:4px">${escapeHtml(cowBadge)}</div>
+        <div style="font-size:10px;color:var(--text-secondary);margin-bottom:6px">Original Ref: <code>${escapeHtml(cowDiff.referencePrototypeId)}</code> (immutable)</div>
+        <div class="field-row" style="gap:4px;flex-wrap:wrap">
           <button type="button" class="btn btn-sm btn-primary" id="inspCowCloneEditBtn" style="flex:1">⧉ Clone &amp; Edit Atoms ↗</button>
           <button type="button" class="btn btn-sm" id="inspCowForkVariantBtn" title="Save modified atomic graph as a new reusable O(1) prototype variant">★ Save Variant</button>
           ${cowDiff.isCloned || cowDiff.isModified ? `<button type="button" class="btn btn-sm" id="inspCowResetRefBtn" title="Revert to untouched original reference prototype">↺ Reset Ref</button>` : ''}

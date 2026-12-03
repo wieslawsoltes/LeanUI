@@ -38,7 +38,7 @@ import {
 } from './solution-dialogs.js';
 import { getActiveSolutionFileName, saveSolutionToBrowser, saveSolutionToDisk } from './solution-store.js';
 
-const ROW_HEIGHT = 28;
+const ROW_HEIGHT = 22;
 const OVERSCAN = 8;
 
 let activeExplorerInstance: SolutionExplorerController | null = null;

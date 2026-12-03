@@ -833,23 +833,23 @@ dialog.studio-dialog::backdrop {
 
 .tpl-gnode {
   position: absolute;
-  width: 204px;
+  width: 196px;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
-  border-left: 3px solid #d946ef;
-  border-radius: 8px;
+  border-left: 3px solid var(--signal-focus);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   user-select: none;
-  transition: box-shadow 0.12s ease, border-color 0.12s ease;
+  transition: box-shadow 0.1s ease, border-color 0.1s ease;
 }
-.tpl-gnode.kind-tpl_prop { border-left-color: #3b82f6; width: 196px; }
-.tpl-gnode.kind-tpl_resource { border-left-color: #14b8a6; width: 196px; }
-.tpl-gnode.kind-tpl_part { border-left-color: #d946ef; width: 214px; }
-.tpl-gnode.kind-tpl_trigger { border-left-color: #f59e0b; width: 204px; }
-.tpl-gnode.kind-tpl_root { border-left-color: #10b981; width: 204px; }
+.tpl-gnode.kind-tpl_prop { border-left-color: var(--signal-focus); width: 192px; }
+.tpl-gnode.kind-tpl_resource { border-left-color: var(--text-muted); width: 192px; }
+.tpl-gnode.kind-tpl_part { border-left-color: var(--text-secondary); width: 196px; }
+.tpl-gnode.kind-tpl_trigger { border-left-color: var(--signal-warning); width: 196px; }
+.tpl-gnode.kind-tpl_root { border-left-color: var(--signal-success); width: 196px; }
 .tpl-gnode.selected {
-  border-color: #d946ef;
-  box-shadow: 0 0 0 2px rgba(217, 70, 239, 0.28), var(--shadow-card);
+  border-color: var(--signal-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--signal-focus) 24%, transparent), var(--shadow-card);
 }
 
 .tpl-gnode-head {
@@ -2387,16 +2387,15 @@ dialog.studio-dialog::backdrop {
   width: min(940px, 94vw);
   max-height: 86vh;
   padding: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text-primary);
-  box-shadow: 0 24px 64px rgba(2, 6, 23, 0.55);
+  box-shadow: var(--shadow-float);
   overflow: hidden;
 }
 .shortcuts-help-dialog::backdrop {
-  background: rgba(2, 6, 23, 0.58);
-  backdrop-filter: blur(4px);
+  background: rgba(16, 19, 24, 0.52);
 }
 .shortcuts-dlg-shell {
   display: flex;
@@ -2449,19 +2448,19 @@ dialog.studio-dialog::backdrop {
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .shortcuts-chip:hover {
   color: var(--text-primary);
 }
 .shortcuts-chip.active {
-  background: var(--accent-primary, #4f46e5);
-  border-color: var(--accent-primary, #4f46e5);
-  color: #fff;
+  background: var(--signal-focus);
+  border-color: var(--signal-focus);
+  color: #ffffff;
 }
 .shortcuts-dlg-body {
   padding: 14px 18px 18px;

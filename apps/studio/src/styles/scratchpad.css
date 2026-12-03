@@ -133,8 +133,8 @@
 
 .sp-wire-preview {
   fill: none;
-  stroke: #8b5cf6;
-  stroke-width: 2.6;
+  stroke: var(--signal-focus);
+  stroke-width: 2.2;
   stroke-dasharray: 6 4;
   pointer-events: none;
 }
@@ -176,7 +176,7 @@
 .sp-wire-fx {
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: #a855f7;
+  color: var(--accent-primary-text);
 }
 
 .sp-nodes-layer {
@@ -263,12 +263,12 @@
   cursor: pointer;
 }
 .sp-scen-chip:hover {
-  border-color: #8b5cf6;
+  border-color: var(--signal-focus);
   color: var(--text-primary);
 }
 .sp-scen-chip.active {
-  background: rgba(139, 92, 246, 0.18);
-  border-color: #8b5cf6;
+  background: color-mix(in srgb, var(--signal-focus) 14%, transparent);
+  border-color: var(--signal-focus);
   color: var(--text-primary);
 }
 

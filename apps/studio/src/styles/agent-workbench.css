@@ -1404,7 +1404,7 @@
 .aiw-usage-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent-focus), var(--accent-invariant));
+  background: var(--signal-focus);
   transition: width 0.25s ease;
 }
 

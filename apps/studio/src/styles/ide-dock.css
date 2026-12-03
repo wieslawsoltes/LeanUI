@@ -102,25 +102,25 @@
 }
 
 .dock-left {
-  width: 264px;
-  min-width: 196px;
-  max-width: 440px;
+  width: 218px;
+  min-width: 176px;
+  max-width: 420px;
   border-right: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .dock-right {
-  width: 432px;
-  min-width: 260px;
-  max-width: 760px;
+  width: 356px;
+  min-width: 240px;
+  max-width: 720px;
   border-left: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .dock-bottom {
-  height: 152px;
-  min-height: 30px;
-  max-height: 460px;
+  height: 140px;
+  min-height: 24px;
+  max-height: 440px;
   border-top: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -128,8 +128,8 @@
 /* Collapsed Left/Right Vertical Activity Rail */
 .dock-zone.collapsed.dock-left,
 .dock-zone.collapsed.dock-right {
-  width: 40px !important;
-  min-width: 40px !important;
+  width: 34px !important;
+  min-width: 34px !important;
   background: var(--bg-header);
   overflow: hidden;
 }
@@ -222,8 +222,8 @@
 .dock-empty-rail { color: var(--text-muted); font-size: 11px; }
 
 .dock-zone.collapsed.dock-bottom {
-  height: 30px !important;
-  min-height: 30px !important;
+  height: 24px !important;
+  min-height: 24px !important;
   overflow: hidden;
 }
 
@@ -253,10 +253,10 @@
   z-index: 40;
 }
 
-/* Clean Underline Industrial Dock Tab Bar (30px) */
+/* Dense Underline Desktop Dock Tab Bar (26px) */
 .dock-tabs-bar {
-  height: 30px;
-  min-height: 30px;
+  height: 26px;
+  min-height: 26px;
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -266,8 +266,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 4px;
-  gap: 3px;
+  padding: 0 3px;
+  gap: 2px;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -532,15 +532,15 @@
 }
 
 .doc-tabs-bar {
-  height: 30px;
-  min-height: 30px;
+  height: 26px;
+  min-height: 26px;
   background: var(--bg-docbar);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px;
-  gap: 6px;
+  padding: 0 5px;
+  gap: 5px;
 }
 
 @container center-col (max-width: 740px) {
@@ -654,14 +654,14 @@
   display: none !important;
 }
 
-/* Virtualized Solution Explorer (Calm Industrial Gray Hierarchy) */
+/* Virtualized Solution Explorer (Dense Matte Desktop Hierarchy) */
 .explorer-head {
-  padding: 8px 9px;
+  padding: 5px 6px;
   border-bottom: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  background: var(--bg-900);
+  gap: 4px;
+  background: var(--ui-surface-toolbox);
 }
 
 .explorer-title-row {
@@ -835,13 +835,13 @@
 }
 
 .tree-row {
-  height: 26px;
+  height: 22px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding-right: 8px;
+  gap: 5px;
+  padding-right: 6px;
   cursor: pointer;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-secondary);
   user-select: none;
   border-left: 2px solid transparent;
@@ -3856,7 +3856,7 @@ body.dock-dragging {
 .proto-route-btn.kind-event { border-left: 3px solid #d97706; }
 .proto-route-btn.kind-state_sync { border-left: 3px solid #059669; }
 .proto-route-btn.kind-dependency,
-.proto-route-btn.kind-module_ref { border-left: 3px solid #7c3aed; }
+.proto-route-btn.kind-module_ref { border-left: 3px solid var(--signal-focus); }
 
 .proto-route-tag {
   font-family: var(--font-mono);
