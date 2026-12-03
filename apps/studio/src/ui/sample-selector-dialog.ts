@@ -11,7 +11,22 @@ import {
 } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
 import { showToast } from './dom.js';
+import { renderIcon, type UiIconName } from './icons.js';
 import { clearActiveSolutionFileHandle, saveSolutionToBrowser } from './solution-store.js';
+
+const SAMPLE_CAT_ICONS: Record<SampleCategory, UiIconName> = {
+  'Core Apps & UI': 'layout',
+  'Data & Databases': 'database',
+  'DI & Architecture': 'cube3d',
+  '2D/3D & CAD': 'cube3d',
+  'Shaders & WebGPU': 'gpuChip',
+  'Rich Text & Office': 'document',
+  'Audio & Video DSP': 'waveform',
+  'Physics & Atomic': 'atom',
+  'DCS / SCADA / HMI': 'factory',
+  'Matrix & Dynamic Systems': 'matrix',
+  'Vector Design & Systems': 'penTool'
+};
 
 export type SampleCategory =
   | 'Core Apps & UI'
@@ -589,7 +604,7 @@ export function openSampleSelectorDialog(
             const isCur = preset.key === state.presetKey && !state.solutionClosed;
             return `
               <button type="button" class="wizard-option-row${isSel ? ' selected' : ''}" role="option" aria-selected="${isSel}" data-sample-key="${escapeHtml(preset.key)}">
-                <span class="wizard-opt-icon" style="color:${meta.color}">${meta.icon}</span>
+                <span class="wizard-opt-icon" style="color:var(--text-secondary)">${renderIcon(SAMPLE_CAT_ICONS[meta.category] || 'book', { size: 16 })}</span>
                 <span class="wizard-opt-main">
                   <span class="wizard-opt-top">
                     <span class="wizard-opt-title">${escapeHtml(preset.label)}</span>
@@ -629,7 +644,7 @@ export function openSampleSelectorDialog(
 
       detailsEl.innerHTML = `
         <div class="wizard-detail-hero">
-          <div class="wizard-detail-icon" style="color:${meta.color}">${meta.icon}</div>
+          <div class="wizard-detail-icon" style="color:var(--signal-focus)">${renderIcon(SAMPLE_CAT_ICONS[meta.category] || 'book', { size: 22 })}</div>
           <div style="min-width:0;flex:1">
             <div class="wizard-detail-title">${escapeHtml(preset.label)}</div>
             <div class="wizard-detail-badges">

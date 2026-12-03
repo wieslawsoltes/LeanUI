@@ -106,8 +106,9 @@ See the complete guide: **[UI/UX Visual Hierarchy & Reusable Command Bar System 
 
 LeanUI enforces an **ISA-101 High-Performance HMI + Linear/Geist Industrial Grayscale Design System** across Light and Dark modes, flagship samples, Docs Portal, and all generated code targets:
 
-1. **92–95% Achromatic Neutral Grayscale**: Use pure zinc-graphite surfaces (`apps/studio/src/styles/tokens.css` & `ui-hierarchy.css`) with zero cool-blue/purple wash, zero rainbow node/palette clutter, and zero decorative gradients.
+1. **92–95% Achromatic Neutral Grayscale**: Use pure matte neutral surfaces (`apps/studio/src/styles/tokens.css` & `ui-hierarchy.css`) with zero neon/violet wash, zero rainbow node/palette clutter, and zero decorative gradients.
 2. **One Color, One Meaning**: Reserve chromatic signals strictly for **Focus/Selection** (`--signal-focus`), **Verified/Proofs** (`--signal-success`), **Caution/Guarded Actions** (`--signal-warning`), and **Critical Errors/Destructive Actions** (`--signal-danger`). Always pair color with iconography/text (WCAG 1.4.1) and preserve `@media (forced-colors: active)` + AAA contrast.
-3. **Universal Stock-Default CodeGen**: Generated exports (`HTML`, `React`, `Uno Platform`, `FerroUI`) MUST NOT generate unnecessary theme boilerplate — rely on stock platform controls + explicit graph-modeled styles, and share identical industrial neutral fallbacks so generated targets never diverge.
+3. **Unified `16×16` Industrial SVG Icon System (`apps/studio/src/ui/icons.ts`)**: Every new `NodeKind`, dock panel, module kind, layer kind, toolbar action, and context menu item MUST register a matching `16×16` stroke SVG icon (`stroke="currentColor"`, `stroke-width="1.35"`) rather than raw emojis or rainbow dots.
+4. **Universal Stock-Default CodeGen**: Generated exports (`HTML`, `React`, `Uno Platform`, `FerroUI`) MUST NOT generate unnecessary theme boilerplate — rely on stock platform controls + explicit graph-modeled styles, and share identical industrial neutral fallbacks so generated targets never diverge.
 
 See the complete specification: **[Industrial Grayscale Design System & Mandatory Rules (Rule 10) →](./guide-industrial-grayscale-design-system.md)**.

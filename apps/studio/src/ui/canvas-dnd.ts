@@ -23,6 +23,7 @@ import {
 } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
 import { getRequiredEl } from './dom.js';
+import { renderNodeKindIcon } from './icons.js';
 import { initUniversalStudioDragDrop } from './studio-dnd.js';
 
 export interface CanvasGeometryHelpers {
@@ -510,7 +511,7 @@ export function buildGhostCardEl(node: GraphNode): HTMLElement {
     <div class="graph-node ${catClass}">
       <div class="node-header">
         <div class="node-title-wrap">
-          <span class="node-kind-badge">${escapeHtml(node.kind)}</span>
+          <span class="node-kind-icon-wrap">${renderNodeKindIcon(node.kind, { size: 13 })}</span>
           <span class="node-name">${escapeHtml(node.name)}</span>
         </div>
       </div>

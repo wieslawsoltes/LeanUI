@@ -69,12 +69,13 @@ Outside of explicit user-authored design tokens (`DesignVariableAtom` / `StyleNo
 | **Caution / Guarded Mutation** | `--signal-warning` | `#b45309` | `#fbbf24` | Action / Effect / StateMachine mutation nodes, Debugger paused breakpoint, warning diagnostics |
 | **Critical Error / Destructive** | `--signal-danger` | `#b91c1c` | `#f87171` | Lean 4 type/proof errors, invariant violations, invalid edges, destructive Delete actions |
 
-### Graph Canvas, Palette & Minimap Color Discipline
-- **Structural, Data, View, Layout, Component, Template & Domain Nodes**: Neutral graphite accent (`#52525b` Light / `#8e8e98` Dark) — distinguished by crisp monospace kind badges (`STATE`, `VIEW`, `FRAME`, `COMP`, `VAR`) rather than 25 competing rainbow hues.
-- **Resting Wires & Group Frames**: Quiet neutral graphite (`var(--border-strong)`); chromatic signaling activates only on Proof check wires (Emerald), Action mutation wires (Amber), Error wires (Red), and active Selection / Causal Trace (Focus Steel).
-- **Left Node Palette**: Achromatic neutral dots at rest (`var(--text-muted)`), illuminating on hover, with restrained Emerald/Amber signals only on Formal Proofs and Actions.
+### Graph Canvas, Palette, Iconography & Minimap Discipline
+- **Unified `16×16` Industrial SVG Icon System (`apps/studio/src/ui/icons.ts`)**: Every single one of the `208` NodeKinds, all `8` template part sub-kinds, all `14` dock panels, all `10` module kinds, Design Canvas layer rows, Solution Explorer folders/files, Topbar/HUD/CommandBar buttons, Context Menus, Code Panel headers, and Mobile Bottom Navigation MUST use uniform `16×16` `stroke="currentColor"` (`stroke-width="1.35"`, subtle `fill-opacity="0.10–0.16"`) SVG icons — **never** raw color emojis (`🎨`, `🦀`, `🤖`, `📁`, `📚`) or rainbow `.badge-dot` circles.
+- **Structural, Data, View, Layout, Component, Template & Domain Nodes**: Neutral graphite accent (`#52525b` Light / `#8e8e98` Dark) — distinguished by crisp matching 1:1 `renderNodeKindIcon` vector glyphs across Palette, Quick-Add, Graph Nodes, Drag Ghosts, `⌘K` Search, and Inspector headers rather than 25 competing rainbow hues.
+- **Resting Wires & Group Frames**: Quiet neutral graphite (`var(--border-strong)`); chromatic signaling activates only on Proof check wires (Emerald), Action mutation wires (Amber), Error wires (Red), and active Selection / Causal Trace (Engineering Steel-Blue).
+- **Left Node Palette**: Crisp monochrome `14×14` node-kind SVG icons at rest (`var(--text-secondary)`), illuminating in `--signal-focus` on hover, with restrained Emerald/Amber/Red signals only on Proofs, Actions, and Safety/Alarm nodes.
 - **Zero Decorative Gradients**: Solid matte surfaces + 1px borders (`--border`) replace consumer-style purple/blue gradients and heavy blurred shadows.
-- **Safe CSS Color Mixing**: Always use `color-mix(in oklab, ...)` — **NEVER** `in oklch` with low-chroma neutrals (avoids Chromium powerless-hue magenta shift bug).
+- **Safe CSS Color Mixing**: Always use `color-mix(in oklab, ...)` or `color-mix(in srgb, ...)` — **NEVER** `in oklch` with low-chroma neutrals (avoids Chromium powerless-hue magenta shift bug).
 
 <!-- diagram: panel-topbar | Rule 9 & Rule 10 Topbar — Monochrome High-Contrast Primary CTA, Neutral Chrome & Verified Emerald Status -->
 

@@ -19,6 +19,7 @@ import {
 import { applyCanvasTransform, fitGraphToView } from './canvas.js';
 import type { DockManager, DockPresetKey } from './dock-manager.js';
 import { getRequiredEl, showToast } from './dom.js';
+import { renderModuleKindIcon, renderNodeKindIcon } from './icons.js';
 import {
   deleteCustomTemplate,
   getEffectiveBuiltinTemplates,
@@ -432,7 +433,7 @@ export function initSearchDialog(
       htmlParts.push(`<div class="search-group-hdr">Solution Modules (${modMatches.length.toLocaleString()} matches)</div>`);
       modMatches.slice(0, 15).forEach(({ project, module }) => {
         htmlParts.push(`<button type="button" class="search-row" data-open-mod="${escapeHtml(module.id)}">
-          <span class="search-kind mod">${escapeHtml(module.kind)}</span>
+          <span class="search-kind mod" style="display:inline-flex;align-items:center;gap:4px">${renderModuleKindIcon(module.kind, 12)}${escapeHtml(module.kind)}</span>
           <span class="search-name">${escapeHtml(module.name)}</span>
           <span class="search-extra">${escapeHtml(project.namespace)}/${escapeHtml(module.folder)} (${module.graph.nodes.length})</span>
         </button>`);
@@ -450,7 +451,7 @@ export function initSearchDialog(
       nodeMatches.slice(0, 15).forEach((n) => {
         const extra = 'expr' in n && n.expr ? n.expr : n.category;
         htmlParts.push(`<button type="button" class="search-row" data-jump-node="${escapeHtml(n.id)}">
-          <span class="search-kind">${escapeHtml(n.kind)}</span>
+          <span class="search-kind" style="display:inline-flex;align-items:center;gap:4px">${renderNodeKindIcon(n.kind, { size: 12 })}${escapeHtml(n.kind)}</span>
           <span class="search-name">${escapeHtml(n.name)}</span>
           <span class="search-extra">${escapeHtml(extra)}</span>
         </button>`);

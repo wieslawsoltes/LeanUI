@@ -96,6 +96,7 @@ import {
   type StudioState
 } from '../state.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
+import { renderIcon, renderNodeKindIcon } from './icons.js';
 import { computePreviewCardScale, measureNodeLiveContentHint } from './node-resizer.js';
 import { findAllControlTemplatesInWorkspace } from './preview-nodes.js';
 import { wireAccessibleVerticalListReorder } from './studio-dnd-types.js';
@@ -4086,10 +4087,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     node.kind !== 'group' && node.kind !== 'reroute'
       ? `<div class="insp-debug-strip">
           <button type="button" class="dbg-link-pill${hasBp ? ' bp-on' : ''}" id="inspToggleBpBtn" title="Toggle debugger breakpoint (F9)">${hasBp ? '● BP On' : '○ BP'}</button>
-          ${srcRec?.lean.length ? `<button type="button" class="dbg-link-pill" data-insp-code="lean" title="Jump to Lean 4 line ${srcRec.lean[0]}">λ :${srcRec.lean[0]}</button>` : ''}
-          ${srcRec?.html.length ? `<button type="button" class="dbg-link-pill" data-insp-code="html" title="Jump to HTML line ${srcRec.html[0]}">◇ :${srcRec.html[0]}</button>` : ''}
-          ${srcRec?.tsx.length ? `<button type="button" class="dbg-link-pill" data-insp-code="tsx" title="Jump to React TSX line ${srcRec.tsx[0]}">⚛ :${srcRec.tsx[0]}</button>` : ''}
-          <button type="button" class="dbg-link-pill" id="inspFlashUiBtn" title="Highlight connected element(s) in Live Preview">▶ UI</button>
+          ${srcRec?.lean.length ? `<button type="button" class="dbg-link-pill" data-insp-code="lean" title="Jump to Lean 4 line ${srcRec.lean[0]}">${renderIcon('leanLambda', { size: 11 })} :${srcRec.lean[0]}</button>` : ''}
+          ${srcRec?.html.length ? `<button type="button" class="dbg-link-pill" data-insp-code="html" title="Jump to HTML line ${srcRec.html[0]}">${renderIcon('htmlCode', { size: 11 })} :${srcRec.html[0]}</button>` : ''}
+          ${srcRec?.tsx.length ? `<button type="button" class="dbg-link-pill" data-insp-code="tsx" title="Jump to React TSX line ${srcRec.tsx[0]}">${renderIcon('reactAtom', { size: 11 })} :${srcRec.tsx[0]}</button>` : ''}
+          <button type="button" class="dbg-link-pill" id="inspFlashUiBtn" title="Highlight connected element(s) in Live Preview">${renderIcon('play', { size: 10 })} UI</button>
         </div>`
       : '';
 
@@ -4143,7 +4144,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
             <label class="field-label" for="insp_sizeW">Width</label>
             <input class="input-ctrl mono" id="insp_sizeW" type="number" min="${sizeConstraints.minWidth}" max="${sizeConstraints.maxWidth}" value="${displayW}"${node.sizeLocked ? ' disabled' : ''} />
           </div>
-          <button type="button" class="btn btn-sm size-ratio-btn${node.aspectRatioLocked ? ' active' : ''}" id="inspToggleRatioBtn" title="${node.aspectRatioLocked ? 'Aspect ratio locked (click to unlock)' : 'Lock aspect ratio (or hold Shift while dragging)'}">${node.aspectRatioLocked ? '🔒' : '🔓'}</button>
+          <button type="button" class="btn btn-sm size-ratio-btn${node.aspectRatioLocked ? ' active' : ''}" id="inspToggleRatioBtn" title="${node.aspectRatioLocked ? 'Aspect ratio locked (click to unlock)' : 'Lock aspect ratio (or hold Shift while dragging)'}">${renderIcon(node.aspectRatioLocked ? 'lock' : 'unlock', { size: 12 })}</button>
           <div class="field-group" style="margin:0">
             <label class="field-label" for="insp_sizeH">${heightLabel}</label>
             <input class="input-ctrl mono" id="insp_sizeH" type="number" min="${minHInput}" max="${maxHInput}" value="${displayH}"${node.sizeLocked ? ' disabled' : ''} />
@@ -4161,8 +4162,8 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
             : ''
         }
         <div class="size-action-row">
-          <button type="button" class="btn btn-sm" id="inspFitContentBtn" title="Auto-fit this node to its live content"${node.sizeLocked ? ' disabled' : ''}>⊡ Fit Content</button>
-          <button type="button" class="btn btn-sm" id="inspResetSizeBtn" title="Reset back to default Hug size"${node.sizeLocked ? ' disabled' : ''}>↺ Reset</button>
+          <button type="button" class="btn btn-sm" id="inspFitContentBtn" title="Auto-fit this node to its live content"${node.sizeLocked ? ' disabled' : ''}>${renderIcon('fit', { size: 11 })} Fit Content</button>
+          <button type="button" class="btn btn-sm" id="inspResetSizeBtn" title="Reset back to default Hug size"${node.sizeLocked ? ' disabled' : ''}>${renderIcon('refresh', { size: 11 })} Reset</button>
           <button type="button" class="btn btn-sm${node.sizeLocked ? ' btn-primary' : ''}" id="inspLockSizeBtn" title="Prevent accidental drag or bulk auto-resize">${node.sizeLocked ? '🔐 Locked' : '🔓 Lock'}</button>
         </div>
         <details style="margin-top:6px">
@@ -4196,7 +4197,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <button class="btn btn-sm btn-danger" id="inspDeleteNodeBtn" type="button">Delete</button>
     </div>
     <div class="inspector-node-banner">
-      <span class="inspector-badge" style="background:var(--bg-800);color:${ACCENT_COLORS[node.kind]}">${escapeHtml(node.kind)}</span>
+      <span class="inspector-badge" style="display:inline-flex;align-items:center;gap:5px;background:var(--bg-800);color:var(--text-primary)">${renderNodeKindIcon(node.kind, { size: 13, className: 'insp-kind-ico', partKind: node.kind === 'tpl_part' ? node.partKind : undefined })}${escapeHtml(node.kind)}</span>
       <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted)">${escapeHtml(node.id)}</span>
     </div>
     ${navBarHtml}

@@ -218,6 +218,7 @@ import {
 import { isStudioContextMenuOpen, positionFloatingMenu, showStudioContextMenu, type StudioContextMenuEntry } from './ui/context-menu.js';
 import { initKeyboardShortcutsHelp, openKeyboardShortcutsModal } from './ui/keybindings.js';
 import { openAnchoredToolbarMenu } from './ui/studio-toolbar.js';
+import { getPaletteGroupIconName, hydrateStaticStudioIcons, renderIcon, renderNodeKindIcon } from './ui/icons.js';
 import { renderExplodeStage, setExplodeScope } from './ui/explode-stage.js';
 import { renderMultiViewStage } from './ui/multi-view-stage.js';
 import { measureAllLiveContentHints } from './ui/node-resizer.js';
@@ -1978,14 +1979,16 @@ function renderContextualSubPalette(): void {
   const buttonsHtml = spec.recommendedKinds
     .map((k) => {
       const existing = document.querySelector<HTMLButtonElement>(`#panel-palette .palette-btn[data-add-kind="${k}"]`);
-      const inner = existing ? existing.innerHTML : `<span class="badge-dot" style="background:${spec.accentHex}"></span>${k}`;
+      const inner = existing
+        ? existing.innerHTML
+        : `${renderNodeKindIcon(k, { size: 14, className: 'palette-node-ico' })}<span class="palette-btn-lbl">${escapeHtml(k)}</span>`;
       return `<button type="button" class="palette-btn sub-palette-btn" data-add-kind="${k}" draggable="true">${inner}</button>`;
     })
     .join('');
   host.innerHTML = `
-    <div class="palette-group-label" style="color:${spec.accentHex}">${spec.title}</div>
+    <div class="palette-group-label">${renderIcon(getPaletteGroupIconName(spec.title), { size: 12, className: 'palette-grp-ico' })}<span>${escapeHtml(spec.title)}</span></div>
     ${cowBanner}
-    <div style="font-size:10px;color:var(--text-muted);margin:-2px 0 6px">${spec.subtitle}</div>
+    <div style="font-size:10px;color:var(--text-muted);margin:-2px 0 6px">${escapeHtml(spec.subtitle)}</div>
     <div class="palette-grid">${buttonsHtml}</div>
   `;
   host.querySelectorAll<HTMLButtonElement>('.sub-palette-btn').forEach((btn) => {
@@ -3152,6 +3155,7 @@ function loadPreset(key: PresetKey): void {
 
 function bootstrap(): void {
   ensureCrossOriginIsolation();
+  hydrateStaticStudioIcons(document);
   const previewStyle = document.createElement('style');
   previewStyle.textContent = COMPACT_VIEW_CSS;
   document.head.appendChild(previewStyle);

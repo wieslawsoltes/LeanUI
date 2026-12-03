@@ -58,26 +58,164 @@
   background: light-dark(#ffffff, #282c34);
   border-color: var(--ui-hairline-strong);
 }
-/* Industrial Grayscale Discipline (Rule 10): calm neutral dots at rest; zero rainbow clutter */
-#panel-palette .palette-btn .badge-dot {
-  background: var(--text-muted) !important;
-  opacity: 0.62;
-  transition: opacity 110ms ease, background-color 110ms ease;
+/* Industrial Grayscale Discipline (Rule 10): crisp uniform 16x16 SVG icons; zero rainbow clutter */
+.ui-ico {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  color: currentColor;
+  shape-rendering: geometricPrecision;
 }
-#panel-palette .palette-btn:hover .badge-dot {
-  background: var(--text-primary) !important;
+
+#panel-palette .palette-btn {
+  min-width: 0;
+}
+#panel-palette .palette-btn .palette-node-ico {
+  color: var(--text-secondary);
+  opacity: 0.86;
+  transition: color 100ms ease, opacity 100ms ease;
+}
+#panel-palette .palette-btn:hover .palette-node-ico {
+  color: var(--signal-focus);
   opacity: 1;
 }
-#panel-palette .palette-btn[data-add-kind="invariant"] .badge-dot,
-#panel-palette .palette-btn[data-add-kind="proof_rule"] .badge-dot,
-#panel-palette .palette-btn[data-add-kind="lean_theorem"] .badge-dot {
-  background: var(--signal-success) !important;
+#panel-palette .palette-btn[data-add-kind="invariant"] .palette-node-ico,
+#panel-palette .palette-btn[data-add-kind="proof_rule"] .palette-node-ico,
+#panel-palette .palette-btn[data-add-kind="lean_theorem"] .palette-node-ico,
+#panel-palette .palette-btn[data-add-kind="validator"] .palette-node-ico {
+  color: var(--signal-success);
+  opacity: 0.92;
+}
+#panel-palette .palette-btn[data-add-kind="action"] .palette-node-ico,
+#panel-palette .palette-btn[data-add-kind="effect"] .palette-node-ico,
+#panel-palette .palette-btn[data-add-kind="dcs_alarm_atom"] .palette-node-ico {
+  color: var(--signal-warning);
+  opacity: 0.9;
+}
+#panel-palette .palette-btn[data-add-kind="dcs_interlock_atom"] .palette-node-ico,
+#panel-palette .palette-btn[data-add-kind="alert"] .palette-node-ico {
+  color: var(--signal-danger);
+  opacity: 0.9;
+}
+
+.palette-btn-lbl {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-tier-tag {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 1.5px 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-muted) 14%, transparent);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.palette-grp-ico,
+.dropdown-hd-ico {
+  color: var(--text-muted);
   opacity: 0.85;
 }
-#panel-palette .palette-btn[data-add-kind="action"] .badge-dot,
-#panel-palette .palette-btn[data-add-kind="effect"] .badge-dot {
-  background: var(--signal-warning) !important;
-  opacity: 0.82;
+
+/* Unified SVG icon alignment inside menus, tabs, tree rows, node cards & toolbars */
+.dropdown-item .ui-ico,
+.studio-ctx-ico .ui-ico,
+.studio-cmd-ico .ui-ico,
+.dock-tab-ico .ui-ico,
+.doc-tab-ico .ui-ico,
+.tree-mod-ico .ui-ico,
+.tree-folder-ico .ui-ico,
+.vd-tree-icon .ui-ico,
+.code-lang-ico .ui-ico {
+  display: block;
+}
+
+.dropdown-item .menu-node-ico {
+  color: var(--text-secondary);
+}
+.dropdown-item:hover .menu-node-ico,
+.dropdown-item:focus-visible .menu-node-ico {
+  color: var(--signal-focus);
+}
+.dropdown-item-lbl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dropdown-heading,
+.dropdown-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dock-tab-ico,
+.doc-tab-ico,
+.tree-mod-ico,
+.tree-folder-ico,
+.code-lang-ico,
+.studio-ctx-ico,
+.studio-cmd-ico,
+.vd-tree-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dock-tab.active .dock-tab-ico,
+.doc-tab.active .doc-tab-ico {
+  color: var(--signal-focus);
+}
+
+.tree-folder-ico {
+  color: var(--text-secondary);
+  width: 14px;
+}
+.tree-mod-ico {
+  color: var(--text-secondary);
+  width: 14px;
+}
+.tree-row.active .tree-mod-ico {
+  color: var(--signal-focus);
+}
+
+.code-lang-ico {
+  color: var(--text-secondary);
+  margin-right: 1px;
+}
+
+/* Graph Node Header Icon */
+.node-kind-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.graph-node.selected .node-kind-icon-wrap {
+  color: var(--signal-focus);
+}
+
+/* Inspector Header Kind Icon */
+.insp-kind-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--signal-focus);
+  flex-shrink: 0;
+}
+
+.btn-caret {
+  font-size: 9px;
+  opacity: 0.72;
+  margin-left: 1px;
 }
 
 /* Right Dock = Preview & Properties Inspector: calm secondary surface */

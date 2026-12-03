@@ -1,6 +1,7 @@
 import { escapeHtml } from '@leanui/core';
 import { positionFloatingMenu } from './context-menu.js';
 import { getRequiredEl } from './dom.js';
+import { renderDockPanelIcon, renderIcon } from './icons.js';
 import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 import {
   animateTabFlip,
@@ -970,7 +971,7 @@ export class DockManager {
       this.dragGhostEl.hidden = false;
       this.dragGhostEl.style.transform = `translate3d(${Math.round(clientX + 14)}px, ${Math.round(clientY + 12)}px, 0)`;
       this.dragGhostEl.innerHTML = `
-        <span class="dock-ghost-head">${meta.icon} <strong>${escapeHtml(meta.label)}</strong></span>
+        <span class="dock-ghost-head">${renderDockPanelIcon(panelId, 13)} <strong>${escapeHtml(meta.label)}</strong></span>
         <span class="dock-ghost-sub">${escapeHtml(hit.action.label)}</span>
       `;
 
@@ -1197,7 +1198,7 @@ export class DockManager {
           const isSec = state.secondaryActive === pid;
           return `<div class="dock-overflow-row">
             <button type="button" class="dock-ctx-item dock-overflow-pick${isActive ? ' active' : ''}" role="menuitem" data-pick-panel="${pid}">
-              <span>${m.icon} ${escapeHtml(m.label)}</span>
+              <span style="display:inline-flex;align-items:center;gap:6px">${renderDockPanelIcon(pid, 13)} ${escapeHtml(m.label)}</span>
               <span class="dock-overflow-badges">${isActive ? '●' : ''}${isSec ? ' 2' : ''}</span>
             </button>
             <div class="dock-overflow-reorder">
@@ -1250,7 +1251,7 @@ export class DockManager {
     const menu = this.tabContextMenuEl;
     const isMax = this.maximizedZone?.zoneId === zoneId;
     menu.innerHTML = `
-      <div class="dock-ctx-head">${meta.icon} ${escapeHtml(meta.label)} (${idx + 1}/${zone.panels.length})</div>
+      <div class="dock-ctx-head" style="display:flex;align-items:center;gap:6px">${renderDockPanelIcon(panelId, 13)} ${escapeHtml(meta.label)} (${idx + 1}/${zone.panels.length})</div>
       ${
         zone.panels.length > 1
           ? `
@@ -1368,7 +1369,7 @@ export class DockManager {
             const m = PANEL_META[pid];
             const isLast = state.active === pid;
             return `<button type="button" class="dock-rail-btn${isLast ? ' last-active' : ''}" data-rail-open="${pid}" title="Open ${escapeHtml(m.label)}">
-              <span class="dock-rail-ico">${m.icon}</span>
+              <span class="dock-rail-ico">${renderDockPanelIcon(pid, 13)}</span>
               <span class="dock-rail-lbl">${escapeHtml(m.short)}</span>
             </button>`;
           })
@@ -1384,7 +1385,7 @@ export class DockManager {
             const isActive = !collapsed && state.active === pid;
             const isSec = isSplit && state.secondaryActive === pid;
             return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" class="dock-tab${isActive ? ' active' : ''}${isSec ? ' split-active' : ''}" data-dock-panel="${pid}" title="${escapeHtml(m.label)} — Drag or Alt+←/→ to reorder · Wheel/Swipe to scroll · Shift+Click to split · Right-click for menu">
-              <span class="dock-tab-ico">${m.icon}</span>
+              <span class="dock-tab-ico">${renderDockPanelIcon(pid, 12)}</span>
               <span class="dock-tab-lbl">${escapeHtml(m.label)}</span>
               ${isSec ? `<span class="dock-tab-split-tag">2</span>` : ''}
             </button>`;
@@ -1394,7 +1395,7 @@ export class DockManager {
         const showDesktopChrome = !isNarrow || zoneId === 'bottom';
         const isMaxZone = this.maximizedZone?.zoneId === zoneId;
         const zoneMenuBtnHtml = showDesktopChrome
-          ? `<button type="button" class="dock-icon-btn" data-dock-zone-menu="${zoneId}" aria-haspopup="menu" title="Panel Actions (Split, Float, Move, Maximize, Collapse)">⋯</button>`
+          ? `<button type="button" class="dock-icon-btn" data-dock-zone-menu="${zoneId}" aria-haspopup="menu" title="Panel Actions (Split, Float, Move, Maximize, Collapse)">${renderIcon('more', { size: 12 })}</button>`
           : '';
         const closeBtnHtml =
           showDesktopChrome && zoneId === 'centerSplit'
@@ -1646,12 +1647,12 @@ export class DockManager {
         const secBar = document.createElement('div');
         secBar.className = 'dock-sec-bar';
         secBar.innerHTML = `
-          <span class="dock-sec-title" data-drag-sec="${state.secondaryActive}" title="Drag '${escapeHtml(secMeta.label)}' to any dock zone or float">${secMeta.icon} ${escapeHtml(secMeta.label)}</span>
+          <span class="dock-sec-title" data-drag-sec="${state.secondaryActive}" title="Drag '${escapeHtml(secMeta.label)}' to any dock zone or float" style="display:inline-flex;align-items:center;gap:5px">${renderDockPanelIcon(state.secondaryActive, 12)} ${escapeHtml(secMeta.label)}</span>
           <div class="dock-zone-actions">
             <select class="dock-sec-select" aria-label="Switch secondary split panel">
               ${(Object.keys(PANEL_META) as DockPanelId[])
                 .filter((p) => p !== state.active)
-                .map((p) => `<option value="${p}"${p === state.secondaryActive ? ' selected' : ''}>${PANEL_META[p].icon} ${escapeHtml(PANEL_META[p].label)}</option>`)
+                .map((p) => `<option value="${p}"${p === state.secondaryActive ? ' selected' : ''}>${escapeHtml(PANEL_META[p].label)}</option>`)
                 .join('')}
             </select>
             <button type="button" class="dock-icon-btn" data-float-sec="${state.secondaryActive}" title="Float ${escapeHtml(secMeta.label)}">❐</button>
@@ -1757,13 +1758,13 @@ export class DockManager {
       hdr.className = 'dock-float-header';
       hdr.title = 'Drag header to move or drop onto any dock zone to re-dock';
       hdr.innerHTML = `
-        <span class="dock-float-title">${meta.icon} ${escapeHtml(meta.label)}</span>
+        <span class="dock-float-title" style="display:inline-flex;align-items:center;gap:5px">${renderDockPanelIcon(f.panelId, 13)} ${escapeHtml(meta.label)}</span>
         <div class="dock-zone-actions">
-          <button type="button" class="dock-icon-btn" data-dock-back="left" title="Dock to Left">◧</button>
-          <button type="button" class="dock-icon-btn" data-dock-back="centerSplit" title="Dock Beside Canvas">◫</button>
-          <button type="button" class="dock-icon-btn" data-dock-back="right" title="Dock to Right">◨</button>
-          <button type="button" class="dock-icon-btn" data-dock-back="bottom" title="Dock to Bottom">⬓</button>
-          <button type="button" class="dock-icon-btn" data-dock-close="1" title="Return to dock">×</button>
+          <button type="button" class="dock-icon-btn" data-dock-back="left" title="Dock to Left">${renderIcon('sidebarLeft', { size: 12 })}</button>
+          <button type="button" class="dock-icon-btn" data-dock-back="centerSplit" title="Dock Beside Canvas">${renderIcon('splitView', { size: 12 })}</button>
+          <button type="button" class="dock-icon-btn" data-dock-back="right" title="Dock to Right">${renderIcon('sidebarRight', { size: 12 })}</button>
+          <button type="button" class="dock-icon-btn" data-dock-back="bottom" title="Dock to Bottom">${renderIcon('layout', { size: 12 })}</button>
+          <button type="button" class="dock-icon-btn" data-dock-close="1" title="Return to dock">${renderIcon('close', { size: 12 })}</button>
         </div>
       `;
 

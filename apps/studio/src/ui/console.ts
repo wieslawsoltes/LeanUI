@@ -2,6 +2,7 @@ import { escapeHtml } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
 import { showStudioContextMenu, type StudioContextMenuEntry } from './context-menu.js';
 import { getRequiredEl, showToast } from './dom.js';
+import { renderIcon } from './icons.js';
 import { openKeyboardShortcutsModal } from './keybindings.js';
 
 export function renderVerificationUI(state: StudioState, callbacks: StudioCallbacks): void {
@@ -101,20 +102,20 @@ export function renderVerificationUI(state: StudioState, callbacks: StudioCallba
   }
   state.leanProof.diagnostics.forEach((d) => {
     const sevClass = d.severity === 'error' ? 'error' : d.severity === 'warning' ? 'warning' : 'info';
-    const icon = d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : 'ℹ';
+    const icon = renderIcon(d.severity === 'error' ? 'errorCircle' : d.severity === 'warning' ? 'alertTriangle' : 'infoCircle', { size: 12 });
     leanRows.push(`
       <div class="diag-row ${sevClass}">
-        <span class="diag-tag">${icon} [LEAN4 L${d.line}:${d.column}]</span>
+        <span class="diag-tag" style="display:inline-flex;align-items:center;gap:4px">${icon} [LEAN4 L${d.line}:${d.column}]</span>
         <span>${escapeHtml(d.message)}</span>
       </div>
     `);
   });
 
   const staticRows = state.diagnostics.map((d, idx) => {
-    const icon = d.severity === 'error' ? '✗' : d.severity === 'warning' ? '⚠' : '✓';
+    const icon = renderIcon(d.severity === 'error' ? 'errorCircle' : d.severity === 'warning' ? 'alertTriangle' : 'checkCircle', { size: 12 });
     return `
       <div class="diag-row ${d.severity}" data-diag-idx="${idx}">
-        <span class="diag-tag">${icon} [${escapeHtml(d.code)}]</span>
+        <span class="diag-tag" style="display:inline-flex;align-items:center;gap:4px">${icon} [${escapeHtml(d.code)}]</span>
         <span>${escapeHtml(d.message)}</span>
       </div>
     `;

@@ -1,5 +1,6 @@
 import { escapeHtml } from '@leanui/core';
 import { closeStudioContextMenu, showStudioContextMenu, type StudioContextMenuEntry } from './context-menu.js';
+import { renderIcon, renderUiGlyphOrIcon } from './icons.js';
 
 /**
  * Reusable Single-Row Command Bar System (Mandatory Rule 9 UI/UX Architecture)
@@ -114,7 +115,7 @@ function renderSingleItemHtml(item: CommandBarItem): string {
   const activeCls = item.active ? ' active' : '';
   const iconCls = iconOnly ? ' icon-only' : '';
   const caret = item.kind === 'menu' ? '<span class="studio-cmd-caret" aria-hidden="true">▾</span>' : '';
-  const iconHtml = item.icon ? `<span class="studio-cmd-ico" aria-hidden="true">${escapeHtml(item.icon)}</span>` : '';
+  const iconHtml = item.icon ? `<span class="studio-cmd-ico" aria-hidden="true">${renderUiGlyphOrIcon(item.icon, 13)}</span>` : '';
   const lblHtml = item.label ? `<span class="studio-cmd-lbl">${escapeHtml(item.label)}</span>` : '';
   const tip = item.kind === 'button' && item.shortcut ? `${item.title} (${item.shortcut})` : item.title;
   const pressedAttr = item.active !== undefined ? ` aria-pressed="${item.active ? 'true' : 'false'}"` : '';
@@ -156,7 +157,7 @@ export function renderCommandBarHtml(spec: CommandBarSpec): string {
       ${center.length ? `<div class="studio-cmd-slot studio-cmd-center">${renderSlotItems(center)}</div>` : ''}
       <div class="studio-cmd-slot studio-cmd-right">
         ${renderSlotItems(right)}
-        <button type="button" class="studio-cmd-btn icon-only studio-cmd-overflow-btn" data-cmd-overflow="${escapeHtml(spec.id)}" title="More tools" aria-label="More toolbar actions" aria-haspopup="menu" hidden>⋯</button>
+        <button type="button" class="studio-cmd-btn icon-only studio-cmd-overflow-btn" data-cmd-overflow="${escapeHtml(spec.id)}" title="More tools" aria-label="More toolbar actions" aria-haspopup="menu" hidden>${renderIcon('more', { size: 13 })}</button>
       </div>
     </div>
   `;

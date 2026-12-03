@@ -1,4 +1,5 @@
 import { escapeHtml } from '@leanui/core';
+import { renderUiGlyphOrIcon } from './icons.js';
 
 export type StudioContextMenuEntry =
   | { kind: 'separator' }
@@ -178,7 +179,7 @@ export function showStudioContextMenu(
     const checkPrefix =
       entry.checked === true ? '✓ ' : entry.checked === false ? '○ ' : '';
     const iconHtml = entry.icon
-      ? `<span class="studio-ctx-ico" aria-hidden="true">${escapeHtml(entry.icon)}</span>`
+      ? `<span class="studio-ctx-ico" aria-hidden="true">${renderUiGlyphOrIcon(entry.icon, 13)}</span>`
       : '';
     const kbdHtml = entry.shortcut
       ? `<span class="studio-ctx-kbd">${escapeHtml(entry.shortcut)}</span>`

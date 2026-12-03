@@ -24,6 +24,7 @@ import {
 } from '@leanui/core';
 import { syncActiveModuleToSolution, syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
 import { downloadFile, showToast } from './dom.js';
+import { renderIcon, renderModuleKindIcon } from './icons.js';
 import { connectAndWriteLocalFolder, getConnectedFolderName, isFolderSyncSupported, openSolutionFromLocalFolder } from './folder-sync.js';
 import {
   clearActiveSolutionFileHandle,
@@ -1199,7 +1200,7 @@ export function openNewItemDialog(
             const isSel = tpl.id === selectedTplId;
             return `
               <button type="button" class="wizard-option-row${isSel ? ' selected' : ''}" role="option" aria-selected="${isSel}" data-item-tpl="${escapeHtml(tpl.id)}">
-                <span class="wizard-opt-icon" style="color:${meta.color}">${meta.icon}</span>
+                <span class="wizard-opt-icon" style="color:var(--text-secondary)">${renderModuleKindIcon(tpl.kind, 16)}</span>
                 <span class="wizard-opt-main">
                   <span class="wizard-opt-top">
                     <span class="wizard-opt-title">${escapeHtml(tpl.name)}</span>
@@ -1208,7 +1209,7 @@ export function openNewItemDialog(
                   <span class="wizard-opt-sub">${escapeHtml(tpl.description)}</span>
                   <span class="wizard-opt-meta">
                     <span class="sln-tpl-cat">${escapeHtml(tpl.category)}</span>
-                    <span class="sln-mini-tag">📁 ${escapeHtml(tpl.defaultFolder)}</span>
+                    <span class="sln-mini-tag" style="display:inline-flex;align-items:center;gap:3px">${renderIcon('folder', { size: 11 })} ${escapeHtml(tpl.defaultFolder)}</span>
                   </span>
                 </span>
               </button>
@@ -1241,13 +1242,13 @@ export function openNewItemDialog(
 
       detailsEl.innerHTML = `
         <div class="wizard-detail-hero">
-          <div class="wizard-detail-icon" style="color:${meta.color}">${meta.icon}</div>
+          <div class="wizard-detail-icon" style="color:var(--signal-focus)">${renderModuleKindIcon(tpl.kind, 22)}</div>
           <div style="min-width:0;flex:1">
             <div class="wizard-detail-title">${escapeHtml(tpl.name)}</div>
             <div class="wizard-detail-badges">
               <span class="sln-tpl-badge">${escapeHtml(meta.label)}</span>
               <span class="sln-tpl-badge">${escapeHtml(tpl.category)}</span>
-              <span class="sln-mini-tag">📁 ${escapeHtml(tpl.defaultFolder)}</span>
+              <span class="sln-mini-tag" style="display:inline-flex;align-items:center;gap:3px">${renderIcon('folder', { size: 11 })} ${escapeHtml(tpl.defaultFolder)}</span>
             </div>
             <p class="wizard-detail-desc">${escapeHtml(tpl.description)}</p>
           </div>

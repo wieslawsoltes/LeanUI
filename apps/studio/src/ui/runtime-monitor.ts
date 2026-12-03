@@ -1,4 +1,5 @@
 import { generateTraceTestSuite } from '@leanui/codegen';
+import { renderIcon } from './icons.js';
 import {
   cloneGraph,
   coerceInitValue,
@@ -391,7 +392,7 @@ export function renderRuntimeMonitor(state: StudioState, callbacks?: StudioCallb
   if (nextBtn) nextBtn.disabled = curIdx >= maxIdx;
   if (lastBtn) lastBtn.disabled = curIdx >= maxIdx;
   if (playBtn) {
-    playBtn.textContent = isPlaying ? '⏸' : '▶';
+    playBtn.innerHTML = renderIcon(isPlaying ? 'pause' : 'play', { size: 13 });
     playBtn.title = isPlaying ? 'Pause timeline playback' : 'Replay recorded timeline';
     playBtn.disabled = trace.length <= 1;
   }

@@ -31,6 +31,7 @@ import {
 } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
 import { getRequiredEl, showToast } from './dom.js';
+import { renderIcon, renderModuleKindIcon } from './icons.js';
 import { evaluateModuleSummary } from './module-live-renderer.js';
 import { setExplodeScope } from './explode-stage.js';
 import { MODULE_KIND_META, openNewItemDialog } from './solution-dialogs.js';
@@ -771,16 +772,16 @@ class AppFlowStageController {
           <div class="af-node-head" data-af-drag="${escapeHtml(module.id)}">
             <div class="af-node-title-wrap">
               <div class="af-node-title">
-                <span style="color:${meta.color}">${meta.icon}</span>
+                <span style="display:inline-flex;align-items:center;color:var(--text-secondary)">${renderModuleKindIcon(module.kind, 13)}</span>
                 <span>${escapeHtml(module.name)}</span>
                 ${isEntry ? `<span class="af-entry-badge">★ Entry</span>` : ''}
               </div>
               <div class="af-node-sub">${escapeHtml(project.namespace)} / ${escapeHtml(module.folder)} · ${escapeHtml(meta.label)}</div>
             </div>
             <div class="af-node-quick">
-              <button type="button" class="af-qbtn" data-af-open-graph="${escapeHtml(module.id)}" title="Open Micro Node Graph">◈</button>
-              <button type="button" class="af-qbtn" data-af-open-proto="${escapeHtml(module.id)}" title="Run in Prototype">▶</button>
-              <button type="button" class="af-qbtn" data-af-pin-multi="${escapeHtml(module.id)}" title="Pin to Multi-View">⊞</button>
+              <button type="button" class="af-qbtn" data-af-open-graph="${escapeHtml(module.id)}" title="Open Micro Node Graph">${renderIcon('graph', { size: 12 })}</button>
+              <button type="button" class="af-qbtn" data-af-open-proto="${escapeHtml(module.id)}" title="Run in Prototype">${renderIcon('play', { size: 12 })}</button>
+              <button type="button" class="af-qbtn" data-af-pin-multi="${escapeHtml(module.id)}" title="Pin to Multi-View">${renderIcon('grid', { size: 12 })}</button>
             </div>
           </div>
           <div class="af-live-strip">
@@ -1592,7 +1593,7 @@ class AppFlowStageController {
 
         return `
           <div class="af-insp-head">
-            <span class="af-insp-title"><span style="color:${meta.color}">${meta.icon}</span> ${escapeHtml(module.name)}</span>
+            <span class="af-insp-title" style="display:inline-flex;align-items:center;gap:5px"><span style="color:var(--signal-focus);display:inline-flex">${renderModuleKindIcon(module.kind, 14)}</span> ${escapeHtml(module.name)}</span>
             <button type="button" class="btn btn-sm" id="afClearSelBtn">Overview</button>
           </div>
           <div class="af-insp-body scroller">

@@ -39,6 +39,7 @@ import { pushHistory } from '../state.js';
 import { showStudioContextMenu, isStudioContextMenuOpen, type StudioContextMenuEntry } from './context-menu.js';
 import { attachUniversalPanGestures, classifyWheelAction } from './canvas-pan-zoom.js';
 import { openKeyboardShortcutsModal } from './keybindings.js';
+import { renderDesignLayerIcon } from './icons.js';
 import { renderCommandBarHtml, wireCommandBar, type CommandBarSpec } from './studio-toolbar.js';
 
 export interface DesignStageCallbacks {
@@ -952,21 +953,21 @@ function openDesignCanvasContextMenu(
 
   const entries: StudioContextMenuEntry[] = [
     { kind: 'heading', label: 'Insert Design Primitive Here' },
-    { id: 'vd_c_frame', icon: '▢', label: 'Auto-Layout Frame', shortcut: 'F', onSelect: () => insertAtClick('design_frame') },
-    { id: 'vd_c_rect', icon: '▬', label: 'Rectangle Vector', shortcut: 'R', onSelect: () => insertAtClick('design_vector_atom', { shapeKind: 'rectangle' } as Partial<GraphNode>) },
-    { id: 'vd_c_ellipse', icon: '◯', label: 'Ellipse Vector', shortcut: 'O', onSelect: () => insertAtClick('design_vector_atom', { shapeKind: 'ellipse' } as Partial<GraphNode>) },
-    { id: 'vd_c_text', icon: 'T', label: 'Typography Text', shortcut: 'T', onSelect: () => insertAtClick('design_text') },
-    { id: 'vd_c_comp', icon: '❖', label: 'Master Component', onSelect: () => insertAtClick('design_component') },
-    { id: 'vd_c_var', icon: '◈', label: 'Design Variable Token', onSelect: () => insertAtClick('design_variable_atom') },
+    { id: 'vd_c_frame', icon: 'node:design_frame', label: 'Auto-Layout Frame', shortcut: 'F', onSelect: () => insertAtClick('design_frame') },
+    { id: 'vd_c_rect', icon: 'ico:rectShape', label: 'Rectangle Vector', shortcut: 'R', onSelect: () => insertAtClick('design_vector_atom', { shapeKind: 'rectangle' } as Partial<GraphNode>) },
+    { id: 'vd_c_ellipse', icon: 'ico:ellipseShape', label: 'Ellipse Vector', shortcut: 'O', onSelect: () => insertAtClick('design_vector_atom', { shapeKind: 'ellipse' } as Partial<GraphNode>) },
+    { id: 'vd_c_text', icon: 'node:design_text', label: 'Typography Text', shortcut: 'T', onSelect: () => insertAtClick('design_text') },
+    { id: 'vd_c_comp', icon: 'node:design_component', label: 'Master Component', onSelect: () => insertAtClick('design_component') },
+    { id: 'vd_c_var', icon: 'node:design_variable_atom', label: 'Design Variable Token', onSelect: () => insertAtClick('design_variable_atom') },
     { kind: 'separator' },
     { kind: 'heading', label: 'Insert UI Control / Panel Here' },
-    { id: 'vd_c_btn', icon: '▣', label: 'Button', onSelect: () => insertAtClick('button') },
-    { id: 'vd_c_card', icon: '▭', label: 'Card Surface', onSelect: () => insertAtClick('card') },
-    { id: 'vd_c_cont', icon: '⊞', label: 'Flex Container', onSelect: () => insertAtClick('container') },
-    { id: 'vd_c_input', icon: '⌨', label: 'Text Input', onSelect: () => insertAtClick('input') },
-    { id: 'vd_c_dock', icon: '◫', label: 'Dock 5-Zone Panel', onSelect: () => insertAtClick('dock_layout') },
-    { id: 'vd_c_grid', icon: '▦', label: 'Grid Layout Panel', onSelect: () => insertAtClick('grid') },
-    { id: 'vd_c_split', icon: '◧', label: 'Split View Panel', onSelect: () => insertAtClick('split_view') },
+    { id: 'vd_c_btn', icon: 'node:button', label: 'Button', onSelect: () => insertAtClick('button') },
+    { id: 'vd_c_card', icon: 'node:card', label: 'Card Surface', onSelect: () => insertAtClick('card') },
+    { id: 'vd_c_cont', icon: 'node:container', label: 'Flex Container', onSelect: () => insertAtClick('container') },
+    { id: 'vd_c_input', icon: 'node:input', label: 'Text Input', onSelect: () => insertAtClick('input') },
+    { id: 'vd_c_dock', icon: 'node:dock_layout', label: 'Dock 5-Zone Panel', onSelect: () => insertAtClick('dock_layout') },
+    { id: 'vd_c_grid', icon: 'node:grid', label: 'Grid Layout Panel', onSelect: () => insertAtClick('grid') },
+    { id: 'vd_c_split', icon: 'node:split_view', label: 'Split View Panel', onSelect: () => insertAtClick('split_view') },
     { kind: 'separator' },
     {
       id: 'vd_c_paste',
@@ -1502,22 +1503,17 @@ function paintToCssBackground(layer: DesignSceneLayer): string {
   return layer.fillColor || '#ffffff';
 }
 
-function renderLayerTreeRows(layers: DesignSceneLayer[], selectedIds: Set<string>, depth = 0): string {
+function renderLayerTreeRows(
+  layers: DesignSceneLayer[],
+  selectedIds: Set<string>,
+  nodeKindById: Map<string, string>,
+  depth = 0
+): string {
   return layers
     .map((l) => {
       const sel = selectedIds.has(l.sourceNodeId);
-      const icon =
-        l.layerKind === 'FRAME'
-          ? '#'
-          : l.layerKind === 'COMPONENT'
-            ? '❖'
-            : l.layerKind === 'INSTANCE'
-              ? '◇'
-              : l.layerKind === 'TEXT'
-                ? 'T'
-                : l.layerKind === 'ELLIPSE'
-                  ? '◯'
-                  : '▭';
+      const sourceKind = nodeKindById.get(l.sourceNodeId);
+      const icon = renderDesignLayerIcon(l.layerKind, sourceKind, 13);
       const layoutTag = l.layoutMode === 'HORIZONTAL' ? '→' : l.layoutMode === 'VERTICAL' ? '↓' : '';
       return `
         <button type="button" class="vd-tree-row${sel ? ' active' : ''}" data-vd-select="${esc(l.sourceNodeId)}" style="padding-left:${10 + depth * 14}px">
@@ -1525,7 +1521,7 @@ function renderLayerTreeRows(layers: DesignSceneLayer[], selectedIds: Set<string
           <span class="vd-tree-name">${esc(l.name)}</span>
           ${layoutTag ? `<span class="vd-tree-tag" title="Auto-Layout ${esc(l.layoutMode)}">${layoutTag}</span>` : ''}
         </button>
-        ${l.children.length ? renderLayerTreeRows(l.children, selectedIds, depth + 1) : ''}
+        ${l.children.length ? renderLayerTreeRows(l.children, selectedIds, nodeKindById, depth + 1) : ''}
       `;
     })
     .join('');
@@ -1885,23 +1881,23 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
         menuScope: 'vd-insert-menu',
         getMenuItems: () => [
           { kind: 'heading', label: 'Vector Design Primitives' },
-          { id: 'vdi_frame', icon: '▢', label: 'Auto-Layout Frame', shortcut: 'F', onSelect: () => insertAndRefresh('design_frame') },
-          { id: 'vdi_rect', icon: '▬', label: 'Rectangle', shortcut: 'R', onSelect: () => insertAndRefresh('design_vector_atom', 'rectangle') },
-          { id: 'vdi_ellipse', icon: '◯', label: 'Ellipse', shortcut: 'O', onSelect: () => insertAndRefresh('design_vector_atom', 'ellipse') },
-          { id: 'vdi_path', icon: '✎', label: 'Bezier Vector Path', onSelect: () => insertAndRefresh('design_vector_atom', 'path') },
-          { id: 'vdi_text', icon: 'T', label: 'Text Layer', shortcut: 'T', onSelect: () => insertAndRefresh('design_text') },
-          { id: 'vdi_comp', icon: '❖', label: 'Master Component', onSelect: () => insertAndRefresh('design_component') },
-          { id: 'vdi_inst', icon: '◇', label: 'Component Instance', onSelect: () => insertAndRefresh('design_instance') },
-          { id: 'vdi_var', icon: '◈', label: 'Design Variable Token', onSelect: () => insertAndRefresh('design_variable_atom') },
+          { id: 'vdi_frame', icon: 'node:design_frame', label: 'Auto-Layout Frame', shortcut: 'F', onSelect: () => insertAndRefresh('design_frame') },
+          { id: 'vdi_rect', icon: 'ico:rectShape', label: 'Rectangle', shortcut: 'R', onSelect: () => insertAndRefresh('design_vector_atom', 'rectangle') },
+          { id: 'vdi_ellipse', icon: 'ico:ellipseShape', label: 'Ellipse', shortcut: 'O', onSelect: () => insertAndRefresh('design_vector_atom', 'ellipse') },
+          { id: 'vdi_path', icon: 'node:design_vector_atom', label: 'Bezier Vector Path', onSelect: () => insertAndRefresh('design_vector_atom', 'path') },
+          { id: 'vdi_text', icon: 'node:design_text', label: 'Text Layer', shortcut: 'T', onSelect: () => insertAndRefresh('design_text') },
+          { id: 'vdi_comp', icon: 'node:design_component', label: 'Master Component', onSelect: () => insertAndRefresh('design_component') },
+          { id: 'vdi_inst', icon: 'node:design_instance', label: 'Component Instance', onSelect: () => insertAndRefresh('design_instance') },
+          { id: 'vdi_var', icon: 'node:design_variable_atom', label: 'Design Variable Token', onSelect: () => insertAndRefresh('design_variable_atom') },
           { kind: 'separator' },
           { kind: 'heading', label: 'UI Controls & Layout Panels' },
-          { id: 'vdi_btn', icon: '▣', label: 'Button', onSelect: () => insertAndRefresh('button') },
-          { id: 'vdi_card', icon: '▭', label: 'Card Surface', onSelect: () => insertAndRefresh('card') },
-          { id: 'vdi_cont', icon: '⊞', label: 'Flex Container', onSelect: () => insertAndRefresh('container') },
-          { id: 'vdi_input', icon: '⌨', label: 'Text Input', onSelect: () => insertAndRefresh('input') },
-          { id: 'vdi_dock', icon: '◫', label: 'Dock 5-Zone Panel', onSelect: () => insertAndRefresh('dock_layout') },
-          { id: 'vdi_grid', icon: '▦', label: 'Grid Layout Panel', onSelect: () => insertAndRefresh('grid') },
-          { id: 'vdi_split', icon: '◧', label: 'Split View Panel', onSelect: () => insertAndRefresh('split_view') }
+          { id: 'vdi_btn', icon: 'node:button', label: 'Button', onSelect: () => insertAndRefresh('button') },
+          { id: 'vdi_card', icon: 'node:card', label: 'Card Surface', onSelect: () => insertAndRefresh('card') },
+          { id: 'vdi_cont', icon: 'node:container', label: 'Flex Container', onSelect: () => insertAndRefresh('container') },
+          { id: 'vdi_input', icon: 'node:input', label: 'Text Input', onSelect: () => insertAndRefresh('input') },
+          { id: 'vdi_dock', icon: 'node:dock_layout', label: 'Dock 5-Zone Panel', onSelect: () => insertAndRefresh('dock_layout') },
+          { id: 'vdi_grid', icon: 'node:grid', label: 'Grid Layout Panel', onSelect: () => insertAndRefresh('grid') },
+          { id: 'vdi_split', icon: 'node:split_view', label: 'Split View Panel', onSelect: () => insertAndRefresh('split_view') }
         ]
       },
       { kind: 'separator', slot: 'left', priority: 2 },
@@ -2177,7 +2173,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
           <div class="vd-tree-list">
             ${
               scene.rootLayers.length
-                ? renderLayerTreeRows(scene.rootLayers, state.selectedNodeIds)
+                ? renderLayerTreeRows(scene.rootLayers, state.selectedNodeIds, new Map(state.nodes.map((n) => [n.id, n.kind])))
                 : '<div class="vd-empty-hint">No layers yet. Use <strong>+ Insert</strong> or drag controls from the Left Palette.</div>'
             }
           </div>

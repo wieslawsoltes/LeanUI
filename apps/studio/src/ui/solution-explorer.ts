@@ -25,6 +25,7 @@ import {
 } from '@leanui/core';
 import { syncActiveModuleToSolution, syncActiveSubProgramBack, type StudioCallbacks, type StudioState } from '../state.js';
 import { showStudioContextMenu, type StudioContextMenuEntry } from './context-menu.js';
+import { renderIcon, renderModuleKindIcon } from './icons.js';
 import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { openKeyboardShortcutsModal } from './keybindings.js';
@@ -457,9 +458,9 @@ export class SolutionExplorerController {
             <span class="tree-label">${escapeHtml(row.label)}</span>
             <span class="tree-count">${row.count}</span>
             <span class="tree-row-actions">
-              <button type="button" class="tree-act-btn" data-proj-add-mod="${escapeHtml(row.projectId)}" title="Add Item to Project">+</button>
-              <button type="button" class="tree-act-btn" data-proj-add-dir="${escapeHtml(row.projectId)}" title="New Folder in Project">📁</button>
-              <button type="button" class="tree-del-btn" data-del-proj="${escapeHtml(row.projectId)}" title="Delete Project">×</button>
+              <button type="button" class="tree-act-btn" data-proj-add-mod="${escapeHtml(row.projectId)}" title="Add Item to Project">${renderIcon('plus', { size: 11 })}</button>
+              <button type="button" class="tree-act-btn" data-proj-add-dir="${escapeHtml(row.projectId)}" title="New Folder in Project">${renderIcon('folderPlus', { size: 11 })}</button>
+              <button type="button" class="tree-del-btn" data-del-proj="${escapeHtml(row.projectId)}" title="Delete Project">${renderIcon('close', { size: 11 })}</button>
             </span>
           </div>`;
         }
@@ -467,12 +468,12 @@ export class SolutionExplorerController {
           const fp = row.folderPath || row.label;
           return `<div class="tree-row tree-folder" style="padding-left:${pad}px" data-tree-toggle="${escapeHtml(row.id)}" data-drop-proj="${escapeHtml(row.projectId)}" data-drop-folder="${escapeHtml(fp)}" data-dnd-folder-proj="${escapeHtml(row.projectId)}" data-dnd-folder-path="${escapeHtml(fp)}" data-ctx-folder="${escapeHtml(row.projectId)}::${escapeHtml(fp)}" title="Click to toggle · Drag folder onto Scratchpad, Multi-View, or Flow">
             <span class="tree-chev">${row.expanded ? '▾' : '▸'}</span>
-            <span class="tree-folder-ico">${row.expanded ? '📂' : '📁'}</span>
+            <span class="tree-folder-ico">${renderIcon(row.expanded ? 'folderOpen' : 'folder', { size: 13 })}</span>
             <span class="tree-label">${escapeHtml(row.label)}</span>
             <span class="tree-count">${row.count}</span>
             <span class="tree-row-actions">
-              <button type="button" class="tree-act-btn" data-folder-add-mod="${escapeHtml(row.projectId)}::${escapeHtml(fp)}" title="Add Item in '${escapeHtml(fp)}'">+</button>
-              <button type="button" class="tree-act-btn" data-folder-add-sub="${escapeHtml(row.projectId)}::${escapeHtml(fp)}" title="New Subfolder in '${escapeHtml(fp)}'">📁</button>
+              <button type="button" class="tree-act-btn" data-folder-add-mod="${escapeHtml(row.projectId)}::${escapeHtml(fp)}" title="Add Item in '${escapeHtml(fp)}'">${renderIcon('plus', { size: 11 })}</button>
+              <button type="button" class="tree-act-btn" data-folder-add-sub="${escapeHtml(row.projectId)}::${escapeHtml(fp)}" title="New Subfolder in '${escapeHtml(fp)}'">${renderIcon('folderPlus', { size: 11 })}</button>
             </span>
           </div>`;
         }
@@ -486,13 +487,13 @@ export class SolutionExplorerController {
               ? `<span class="tree-status warn" title="${mRes.warningCount} warnings">●</span>`
               : `<span class="tree-status ok" title="Verified">●</span>`;
         return `<div class="tree-row tree-module${isActive ? ' active' : ''}" style="padding-left:${pad}px" data-open-mod="${escapeHtml(row.moduleId || '')}" data-drag-mod="${escapeHtml(row.moduleId || '')}" title="${escapeHtml(row.label)} (${meta.label} • ${row.nodeCount ?? 0} nodes) · Drag onto Scratchpad, Flow, Multi-View, Prototype, Graph, 3D, or another Folder">
-          <span class="tree-mod-ico" style="color:${meta.color}">${meta.icon}</span>
+          <span class="tree-mod-ico">${renderModuleKindIcon(row.kind || 'screen', 13)}</span>
           <span class="tree-label">${escapeHtml(row.label)}</span>
           ${statusDot}
           <span class="tree-node-cnt">${row.nodeCount ?? 0}</span>
           <span class="tree-row-actions">
-            <button type="button" class="tree-act-btn" data-ren-mod="${escapeHtml(row.moduleId || '')}" title="Rename module">✎</button>
-            <button type="button" class="tree-del-btn" data-del-mod="${escapeHtml(row.moduleId || '')}" title="Delete module">×</button>
+            <button type="button" class="tree-act-btn" data-ren-mod="${escapeHtml(row.moduleId || '')}" title="Rename module">${renderIcon('pencil', { size: 11 })}</button>
+            <button type="button" class="tree-del-btn" data-del-mod="${escapeHtml(row.moduleId || '')}" title="Delete module">${renderIcon('close', { size: 11 })}</button>
           </span>
         </div>`;
       })

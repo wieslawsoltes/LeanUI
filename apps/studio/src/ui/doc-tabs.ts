@@ -1,6 +1,7 @@
 import { escapeHtml } from '@leanui/core';
 import type { EditorTab } from '../state.js';
 import { positionFloatingMenu } from './context-menu.js';
+import { renderIcon } from './icons.js';
 import {
   animateTabFlip,
   announceTabStatus,
@@ -99,7 +100,7 @@ export class DocumentTabsController {
     this.listEl.innerHTML = tabs
       .map((tab) => {
         const isActive = tab.id === activeTabId;
-        const ico = tab.kind === 'workflow' ? '⇄' : '◈';
+        const ico = renderIcon(tab.kind === 'workflow' ? 'workflow' : 'graph', { size: 12 });
         const dot = tab.projectColor
           ? `<span class="doc-tab-dot" style="background:${escapeHtml(tab.projectColor)}"></span>`
           : '';

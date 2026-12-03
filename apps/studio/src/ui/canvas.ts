@@ -33,6 +33,7 @@ import {
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
+import { renderIcon, renderNodeKindIcon } from './icons.js';
 import { attachUniversalPanGestures, classifyWheelAction } from './canvas-pan-zoom.js';
 import {
   clearDropFeedback,
@@ -2205,11 +2206,15 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
       // Macro LOD 0: ultra-lightweight block for 60 FPS overview preserving exact effSize box (zero jump across zoom thresholds!)
       card.style.width = `${effSize.width}px`;
       card.style.minHeight = `${effSize.height}px`;
+      const kindIco0 = renderNodeKindIcon(node.kind, {
+        size: 13,
+        partKind: node.kind === 'tpl_part' ? node.partKind : undefined
+      });
       card.innerHTML = `
         ${execBadge}
         <div class="node-header">
           <div class="node-title-wrap">
-            <span class="node-kind-badge" title="${escapeHtml(node.kind)}">${escapeHtml(getCompactKindBadge(node.kind))}</span>
+            <span class="node-kind-icon-wrap" title="${escapeHtml(node.kind)}">${kindIco0}</span>
             <span class="node-name" title="${escapeHtml(node.name)}">${escapeHtml(node.name)}</span>
           </div>
         </div>
@@ -2276,13 +2281,13 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
           node.kind === 'doc_fragment'
             ? 'Edit Reusable Rich Text Fragment Sub-Program (double-click)'
             : `Edit ${node.name} Visual Sub-Program Graph`;
-        actionChip = `<button type="button" class="node-action-chip" data-open-logic="${node.id}" title="Edit Expression in Visual Logic Node Editor">ƒ</button><button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="${subHint}">↗</button>`;
+        actionChip = `<button type="button" class="node-action-chip" data-open-logic="${node.id}" title="Edit Expression in Visual Logic Node Editor">${renderIcon('functionFx', { size: 11 })}</button><button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="${subHint}">${renderIcon('arrowUpRight', { size: 11 })}</button>`;
       } else if (isLogicEditable(node)) {
-        actionChip = `<button type="button" class="node-action-chip" data-open-logic="${node.id}" title="Open Visual Logic Node Editor (double-click)">ƒ</button>`;
+        actionChip = `<button type="button" class="node-action-chip" data-open-logic="${node.id}" title="Open Visual Logic Node Editor (double-click)">${renderIcon('functionFx', { size: 11 })}</button>`;
       } else if (node.kind === 'control_template') {
-        actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Open Visual Control Template Designer (double-click)">❖</button>`;
+        actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Open Visual Control Template Designer (double-click)">${renderIcon('template', { size: 11 })}</button>`;
       } else if (node.kind === 'templated_control') {
-        actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Edit Wired Control Template Visually">❖</button>`;
+        actionChip = `<button type="button" class="node-action-chip" data-open-tpl="${node.id}" title="Edit Wired Control Template Visually">${renderIcon('template', { size: 11 })}</button>`;
       } else if (isSubProgramDrillable(node)) {
         const subHint =
           node.kind === 'drawing_context'
@@ -2298,11 +2303,11 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
                     : node.category === 'domain' || node.kind.startsWith('doc_') || node.kind === 'rich_document'
                       ? `Edit ${node.name} Visual Sub-Program Graph (double-click)`
                       : 'Enter Sub-Program Editor (double-click)';
-        actionChip = `<button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="${subHint}">↗</button>`;
+        actionChip = `<button type="button" class="node-action-chip sub" data-open-sub="${node.id}" title="${subHint}">${renderIcon('arrowUpRight', { size: 11 })}</button>`;
       } else if (node.kind === 'module_ref' && node.targetModuleId) {
-        actionChip = `<button type="button" class="node-action-chip sub" data-open-ref="${node.targetModuleId}" title="Open Referenced Module '${escapeHtml(node.targetModuleName)}'">↗</button>`;
+        actionChip = `<button type="button" class="node-action-chip sub" data-open-ref="${node.targetModuleId}" title="Open Referenced Module '${escapeHtml(node.targetModuleName)}'">${renderIcon('arrowUpRight', { size: 11 })}</button>`;
       } else if (node.kind === 'portal_in' || node.kind === 'portal_out') {
-        actionChip = `<button type="button" class="node-action-chip portal" data-jump-portal="${node.id}" title="Jump to matching portal channel">⇄</button>`;
+        actionChip = `<button type="button" class="node-action-chip portal" data-jump-portal="${node.id}" title="Jump to matching portal channel">${renderIcon('swap', { size: 11 })}</button>`;
       }
 
       const bpBtn = `<button type="button" class="node-bp-btn${hasBp ? ' set' : ''}" data-toggle-bp="${node.id}" title="${hasBp ? 'Remove breakpoint (F9)' : 'Set debugger breakpoint (F9)'}" aria-label="Toggle breakpoint"></button>`;
@@ -2314,16 +2319,20 @@ export function renderNodes(state: StudioState, callbacks: StudioCallbacks): voi
         if (hasCustomW) card.style.width = `${effSize.width}px`;
         if (hasCustomH) card.style.minHeight = `${effSize.height}px`;
       }
-      const lockBadge = node.sizeLocked ? `<span class="node-size-lock-badge" title="Size locked">🔒</span>` : '';
+      const lockBadge = node.sizeLocked ? `<span class="node-size-lock-badge" title="Size locked">${renderIcon('lock', { size: 10 })}</span>` : '';
 
       const hasActions = actionChip.length > 0;
       const typeLabel = getNodeHeaderType(node);
+      const kindIco = renderNodeKindIcon(node.kind, {
+        size: 13,
+        partKind: node.kind === 'tpl_part' ? node.partKind : undefined
+      });
       card.innerHTML = `
         ${execBadge}
         <div class="node-header">
           <div class="node-title-wrap">
             ${bpBtn}
-            <span class="node-kind-badge" title="${escapeHtml(node.kind)}">${escapeHtml(getCompactKindBadge(node.kind))}</span>
+            <span class="node-kind-icon-wrap" title="${escapeHtml(node.kind)}">${kindIco}</span>
             <span class="node-name" title="${escapeHtml(node.name)}">${escapeHtml(node.name)}</span>
           </div>
           <div class="node-header-right${hasActions ? ' has-actions' : ''}">
