@@ -175,7 +175,17 @@ import {
   renderEdges,
   renderNodes
 } from './ui/canvas.js';
-import { highlightAndScrollCodeLine, renderCodePanels, syncCodeHighlights } from './ui/code-panels.js';
+import {
+  ALL_CODE_TARGETS,
+  CODE_TARGET_META,
+  getCodeTargetFileName,
+  getGeneratedCodeForTarget,
+  highlightAndScrollCodeLine,
+  renderCodeDocumentStage,
+  renderCodePanels,
+  syncCodeDockTargetUI,
+  syncCodeHighlights
+} from './ui/code-panels.js';
 import { renderVerificationUI } from './ui/console.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { openDiagramExportDialog } from './ui/diagram-export.js';
@@ -316,6 +326,10 @@ const callbacks: StudioCallbacks = {
   jumpToPortalPeer,
   addNodeAt,
   openModuleTab,
+  openCodeDocumentTab,
+  selectCodeTarget,
+  downloadCodeTargetFile,
+  downloadCodeTargetZip,
   closeTab,
   closeAllTabs,
   closeSolution,
@@ -398,17 +412,89 @@ function focusNodeEverywhere(
   renderDebuggerPanel(state, callbacks);
 }
 
+function selectCodeTarget(target: CodeTarget): void {
+  state.activeCodeTarget = target;
+  const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
+  if (activeTab?.kind === 'code') {
+    const existing = state.openTabs.find((t) => t.kind === 'code' && t.codeTarget === target);
+    if (existing) state.activeTabId = existing.id;
+  }
+  syncCodeDockTargetUI(state, callbacks);
+  if (state.centerStageMode === 'code') {
+    renderCodeDocumentStage(state, callbacks);
+  }
+  syncAgenticIdeSignals(state);
+  renderDocumentTabs();
+}
+
+function openCodeDocumentTab(target: CodeTarget, opts?: { focusOnly?: boolean }): void {
+  state.activeCodeTarget = target;
+  const tabId = `code:${target}`;
+  const title = getCodeTargetFileName(target, state);
+  const existing = state.openTabs.find((t) => t.id === tabId);
+  if (existing) {
+    existing.title = title;
+  } else {
+    state.openTabs.push({
+      id: tabId,
+      kind: 'code',
+      codeTarget: target,
+      title
+    });
+  }
+  if (state.centerStageMode !== 'code' && state.centerStageMode !== 'stages') {
+    state.lastVisualStageMode = state.centerStageMode;
+  }
+  state.activeTabId = tabId;
+  state.centerStageMode = 'code';
+  syncCodeDockTargetUI(state, callbacks);
+  renderDocumentTabs();
+  renderBreadcrumbs();
+  syncAgenticIdeSignals(state);
+  if (!opts?.focusOnly) {
+    showToast(`Opened ${title} in full-space Code Document View`);
+  }
+}
+
+function downloadCodeTargetFile(target: CodeTarget): void {
+  const fileName = getCodeTargetFileName(target, state);
+  const content = getGeneratedCodeForTarget(target, state);
+  downloadFile(fileName, content, 'text/plain;charset=utf-8');
+}
+
+function downloadCodeTargetZip(target: 'tsx' | 'uno' | 'ferro'): void {
+  if (target === 'tsx') {
+    document.getElementById('panelDownloadReactZipBtn')?.click();
+  } else if (target === 'uno') {
+    document.getElementById('panelDownloadUnoZipBtn')?.click();
+  } else {
+    document.getElementById('panelDownloadFerroZipBtn')?.click();
+  }
+}
+
 function jumpToCode(target: CodeTarget, nodeIdOrTheorem: string, opts?: { line?: number }): void {
   const srcMap = state.debug.sourceMap;
   let line = opts?.line ?? getPrimaryLineForNode(srcMap, target, nodeIdOrTheorem);
   if (!line && target === 'lean') {
     line = getLeanLineForTheorem(srcMap, nodeIdOrTheorem);
   }
-  dockManager?.focusPanel(target);
+  state.activeCodeTarget = target;
+  syncCodeDockTargetUI(state, callbacks);
+  const hasOpenCodeDoc =
+    state.centerStageMode === 'code' || state.openTabs.some((t) => t.kind === 'code' && t.codeTarget === target);
+  if (hasOpenCodeDoc) {
+    if (state.centerStageMode !== 'code') {
+      openCodeDocumentTab(target, { focusOnly: true });
+    } else {
+      renderCodeDocumentStage(state, callbacks);
+    }
+  } else {
+    dockManager?.focusPanel('code');
+  }
   if (line) {
     requestAnimationFrame(() => highlightAndScrollCodeLine(state, target, line!));
   } else {
-    showToast(`Opened ${target.toUpperCase()} panel`);
+    showToast(`Opened ${CODE_TARGET_META[target].label} code view`);
   }
 }
 
@@ -670,9 +756,14 @@ function renderDocumentTabs(): void {
   }
 
   const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
-  const mode = activeTab?.kind === 'workflow' ? 'stages' : state.centerStageMode;
+  const mode =
+    activeTab?.kind === 'workflow'
+      ? 'stages'
+      : activeTab?.kind === 'code'
+        ? 'code'
+        : state.centerStageMode;
   const isDesignSplit = mode === 'design_split';
-  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit));
+  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit || mode === 'code'));
 
   const emptyEl = document.getElementById('workspaceEmptyStage');
   if (emptyEl) emptyEl.hidden = !showEmptyStage;
@@ -685,6 +776,8 @@ function renderDocumentTabs(): void {
   if (splitResizerEl) splitResizerEl.hidden = showEmptyStage || !isDesignSplit;
   const designStageEl = document.getElementById('designStage');
   if (designStageEl) designStageEl.hidden = showEmptyStage || (mode !== 'design' && !isDesignSplit);
+  const codeDocStageEl = document.getElementById('codeDocumentStage');
+  if (codeDocStageEl) codeDocStageEl.hidden = showEmptyStage || mode !== 'code';
 
   const palForDesign = document.getElementById('panel-palette');
   if (palForDesign) {
@@ -731,6 +824,7 @@ function renderDocumentTabs(): void {
       graph: 'Graph',
       design: 'Design',
       design_split: 'Split',
+      code: 'Code',
       appflow: 'Flow',
       explode: 'Explode',
       orbit3d: '3D',
@@ -747,7 +841,9 @@ function renderDocumentTabs(): void {
     return;
   }
 
-  if (mode === 'design' || isDesignSplit) {
+  if (mode === 'code') {
+    renderCodeDocumentStage(state, callbacks);
+  } else if (mode === 'design' || isDesignSplit) {
     renderDesignCanvasStage(state, getDesignStageCallbacks());
     if (isDesignSplit) {
       requestAnimationFrame(() => callbacks.renderEdges());
@@ -772,12 +868,19 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'design_split' | 'design' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages',
-  opts?: { moduleId?: string; pinModules?: string[] }
+  mode: 'graph' | 'design_split' | 'design' | 'code' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages',
+  opts?: { moduleId?: string; pinModules?: string[]; codeTarget?: CodeTarget }
 ): void {
   const prevMode = state.centerStageMode;
   syncActiveSubProgramBack(state);
   syncActiveModuleToSolution(state);
+  if (prevMode !== 'code' && prevMode !== 'stages') {
+    state.lastVisualStageMode = prevMode;
+  }
+  if (opts?.codeTarget) {
+    state.activeCodeTarget = opts.codeTarget;
+    syncCodeDockTargetUI(state, callbacks);
+  }
   if (mode === 'explode' && prevMode === 'appflow') {
     setExplodeScope('solution');
   } else if (mode === 'explode' && prevMode === 'graph') {
@@ -785,10 +888,13 @@ function setCenterStageMode(
   }
   state.centerStageMode = mode;
 
-  // If leaving workflow pseudo-tab back to graph/multi/scratchpad/prototype, switch back to active module tab
+  // If leaving workflow or code pseudo-tab back to a visual stage, switch back to active module tab
   const activeTab = state.openTabs.find((t) => t.id === state.activeTabId);
   if (mode !== 'stages' && activeTab?.kind === 'workflow') {
     const modTab = state.openTabs.find((t) => t.kind === 'module');
+    if (modTab) state.activeTabId = modTab.id;
+  } else if (mode !== 'code' && activeTab?.kind === 'code') {
+    const modTab = state.openTabs.find((t) => t.kind === 'module' && t.moduleId === state.activeModuleId) ?? state.openTabs.find((t) => t.kind === 'module');
     if (modTab) state.activeTabId = modTab.id;
   }
 
@@ -1156,7 +1262,23 @@ function switchTab(tabId: string): void {
     renderBreadcrumbs();
     return;
   }
+  if (tab.kind === 'code' && tab.codeTarget) {
+    if (state.centerStageMode !== 'code' && state.centerStageMode !== 'stages') {
+      state.lastVisualStageMode = state.centerStageMode;
+    }
+    state.activeCodeTarget = tab.codeTarget;
+    state.activeTabId = tab.id;
+    state.centerStageMode = 'code';
+    syncCodeDockTargetUI(state, callbacks);
+    renderDocumentTabs();
+    renderBreadcrumbs();
+    syncAgenticIdeSignals(state);
+    return;
+  }
   if (tab.moduleId) {
+    if (state.centerStageMode === 'code') {
+      state.centerStageMode = state.lastVisualStageMode || 'graph';
+    }
     if (tab.moduleId === state.activeModuleId) {
       state.activeTabId = tab.id;
       renderDocumentTabs();
@@ -3317,6 +3439,10 @@ function bootstrap(): void {
   document.getElementById('stageGraphBtn')?.addEventListener('click', () => setCenterStageMode('graph'));
   document.getElementById('stageDesignSplitBtn')?.addEventListener('click', () => setCenterStageMode('design_split'));
   document.getElementById('stageDesignBtn')?.addEventListener('click', () => setCenterStageMode('design'));
+  document.getElementById('stageCodeBtn')?.addEventListener('click', () => setCenterStageMode('code'));
+  window.addEventListener('leanui:refresh-doc-tabs', () => {
+    renderDocumentTabs();
+  });
 
   // Draggable Splitter for Live Graph | Design Split Mode (Horizontal on desktop, Vertical on mobile <= 760px)
   const designSplitResizer = document.getElementById('designSplitResizer');
@@ -3361,7 +3487,7 @@ function bootstrap(): void {
   document.getElementById('stageScratchpadBtn')?.addEventListener('click', () => setCenterStageMode('scratchpad'));
   document.getElementById('stageProtoBtn')?.addEventListener('click', () => setCenterStageMode('prototype'));
   document.getElementById('splitCenterBtn')?.addEventListener('click', () => {
-    const opened = dockManager.toggleCenterSplit('lean');
+    const opened = dockManager.toggleCenterSplit('code');
     showToast(opened ? 'Opened side-by-side Center Split pane' : 'Closed Center Split pane');
   });
   document.getElementById('maximizeCenterBtn')?.addEventListener('click', () => {
@@ -3609,6 +3735,13 @@ function bootstrap(): void {
       closeMenus();
       const pid = btn.dataset.focusPanel as DockPanelId;
       dockManager.focusPanel(pid);
+    });
+  });
+  panelsMenu?.querySelectorAll<HTMLButtonElement>('[data-open-code-doc]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      closeMenus();
+      const target = btn.dataset.openCodeDoc as CodeTarget;
+      openCodeDocumentTab(target);
     });
   });
 
@@ -4179,17 +4312,14 @@ function bootstrap(): void {
       ['palette', '◈ Node Palette (Toolbox)'],
       ['explorer', '⊞ Solution Explorer'],
       ['inspector', '⚙ Property Inspector'],
+      ['scm', '⎇ Source Control & Visual Diff'],
       ['preview', '▶ Live Preview'],
+      ['code', '</> Generated Code (5 Targets)'],
       ['monitor', '⏱ State & Invariant Timeline'],
       ['debug', '⌖ Omnidirectional Debugger'],
       ['proofs', '✓ Formal Proofs & Visualizer'],
-      ['lean', 'λ Lean 4 Specification'],
-      ['html', '◇ Standalone HTML'],
-      ['tsx', '⚛ React TSX'],
-      ['uno', '⚡ Uno 7 Reactor (C#)'],
-      ['ferro', '🦀 FerroUI (Rust)'],
       ['console', '▤ Verification Console'],
-      ['mcp', '🤖 Agent & MCP']
+      ['mcp', '✦ Agent & MCP']
     ];
     openAnchoredToolbarMenu(
       btn,
@@ -4306,17 +4436,26 @@ function bootstrap(): void {
     e.stopPropagation();
     const btn = e.currentTarget as HTMLElement;
     const secondaryStages: Array<{ mode: Parameters<typeof setCenterStageMode>[0]; icon: string; label: string; shortcut?: string }> = [
-      { mode: 'appflow', icon: '⬡', label: 'App Flow Architecture', shortcut: '⌥4' },
-      { mode: 'explode', icon: '❖', label: '3D CAD Explode View', shortcut: '⌥5' },
-      { mode: 'orbit3d', icon: '🧊', label: '3D Orbit Timeline', shortcut: '⌥6' },
-      { mode: 'multi', icon: '⊞', label: 'Multi-View Comparison', shortcut: '⌥7' },
-      { mode: 'scratchpad', icon: '✎', label: 'Scratchpad Live Testing', shortcut: '⌥8' },
-      { mode: 'prototype', icon: '▶', label: 'Interactive Prototype Runner', shortcut: '⌥9' },
+      { mode: 'appflow', icon: '⬡', label: 'App Flow Architecture', shortcut: '⌥5' },
+      { mode: 'explode', icon: '❖', label: '3D CAD Explode View', shortcut: '⌥6' },
+      { mode: 'orbit3d', icon: '🧊', label: '3D Orbit Timeline', shortcut: '⌥7' },
+      { mode: 'multi', icon: '⊞', label: 'Multi-View Comparison', shortcut: '⌥8' },
+      { mode: 'scratchpad', icon: '✎', label: 'Scratchpad Live Testing', shortcut: '⌥9' },
+      { mode: 'prototype', icon: '▶', label: 'Interactive Prototype Runner' },
       { mode: 'stages', icon: '⇄', label: '3-Stage MVVM Workflow Map' }
     ];
     openAnchoredToolbarMenu(
       btn,
       [
+        { kind: 'heading', label: 'Open Code as Document Tab' },
+        ...ALL_CODE_TARGETS.map((t) => ({
+          id: `mst_code_${t}`,
+          icon: `ico:${CODE_TARGET_META[t].icon}`,
+          label: `${CODE_TARGET_META[t].label} (${getCodeTargetFileName(t, state)})`,
+          checked: state.centerStageMode === 'code' && state.activeCodeTarget === t,
+          onSelect: () => openCodeDocumentTab(t)
+        })),
+        { kind: 'separator' },
         { kind: 'heading', label: 'Inspection & Simulation Views' },
         ...secondaryStages.map((s) => ({
           id: `mst_${s.mode}`,
@@ -4496,14 +4635,14 @@ function bootstrap(): void {
   });
 
   // Code Viewer Context Menus (Lean 4, HTML, React TSX, Uno C#, FerroUI Rust)
-  const codePanelSpecs: Array<[string, string, () => string]> = [
-    ['panel-lean', 'Lean 4 Specification', () => state.generatedLean],
-    ['panel-html', 'Standalone HTML', () => state.generatedHtml],
-    ['panel-tsx', 'React TSX Component', () => state.generatedTsx],
-    ['panel-uno', 'Uno Platform 7 C# / XAML', () => state.generatedUno],
-    ['panel-ferro', 'FerroUI Rust / XAML', () => state.generatedFerro]
+  const codePanelSpecs: Array<[string, CodeTarget, string, () => string]> = [
+    ['panel-lean', 'lean', 'Lean 4 Specification', () => state.generatedLean],
+    ['panel-html', 'html', 'Standalone HTML', () => state.generatedHtml],
+    ['panel-tsx', 'tsx', 'React TSX Component', () => state.generatedTsx],
+    ['panel-uno', 'uno', 'Uno Platform 7 C# / XAML', () => state.generatedUno],
+    ['panel-ferro', 'ferro', 'FerroUI Rust / XAML', () => state.generatedFerro]
   ];
-  for (const [panelId, title, getCode] of codePanelSpecs) {
+  for (const [panelId, targetKey, title, getCode] of codePanelSpecs) {
     document.getElementById(panelId)?.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       showStudioContextMenu(
@@ -4511,6 +4650,13 @@ function bootstrap(): void {
         e.clientY,
         [
           { kind: 'heading', label: title },
+          {
+            id: `code_open_doc_${panelId}`,
+            icon: 'ico:maximize',
+            label: 'Open as Full-Space Document Tab',
+            tone: 'accent',
+            onSelect: () => openCodeDocumentTab(targetKey)
+          },
           {
             id: `code_copy_${panelId}`,
             icon: '📋',
@@ -4705,12 +4851,12 @@ function bootstrap(): void {
         '1': 'graph',
         '2': 'design_split',
         '3': 'design',
-        '4': 'appflow',
-        '5': 'explode',
-        '6': 'orbit3d',
-        '7': 'multi',
-        '8': 'scratchpad',
-        '9': 'prototype'
+        '4': 'code',
+        '5': 'appflow',
+        '6': 'explode',
+        '7': 'orbit3d',
+        '8': 'multi',
+        '9': 'scratchpad'
       };
       const nextMode = stageMap[e.key];
       if (nextMode) {

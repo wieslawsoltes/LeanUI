@@ -156,8 +156,9 @@ export interface TemplateEditSession {
 
 export interface EditorTab {
   id: string;
-  kind: 'module' | 'workflow';
+  kind: 'module' | 'workflow' | 'code';
   moduleId?: string;
+  codeTarget?: CodeTarget;
   title: string;
   projectColor?: string;
 }
@@ -239,7 +240,7 @@ export interface RuntimeTraceEntry {
   forked?: boolean;
 }
 
-export type CenterStageMode = 'graph' | 'design_split' | 'design' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages';
+export type CenterStageMode = 'graph' | 'design_split' | 'design' | 'code' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages';
 export type MultiViewDisplayMode = 'split' | 'ui' | 'vm';
 export type PrototypeViewportMode = 'desktop' | 'tablet' | 'mobile';
 
@@ -338,6 +339,8 @@ export interface StudioState {
   generatedFerro: string;
   ferroSyntax: 'rsx' | 'builder' | 'mvvm_xaml';
   ferroMvvmArtifact: 'xaml' | 'viewmodel' | 'view' | 'all';
+  activeCodeTarget: CodeTarget;
+  lastVisualStageMode: Exclude<CenterStageMode, 'code' | 'stages'>;
   history: {
     past: GraphSnapshot[];
     future: GraphSnapshot[];
@@ -403,6 +406,10 @@ export interface StudioCallbacks {
   jumpToPortalPeer: (nodeId: string) => void;
   addNodeAt: (kind: NodeKind, worldPos?: { x: number; y: number }) => void;
   openModuleTab: (moduleId: string) => void;
+  openCodeDocumentTab?: (target: CodeTarget, opts?: { focusOnly?: boolean }) => void;
+  selectCodeTarget?: (target: CodeTarget) => void;
+  downloadCodeTargetZip?: (target: 'tsx' | 'uno' | 'ferro') => void;
+  downloadCodeTargetFile?: (target: CodeTarget) => void;
   closeTab: (tabId: string) => void;
   closeAllTabs: () => void;
   closeSolution: () => void;
@@ -558,6 +565,8 @@ export function createStudioState(): StudioState {
     generatedFerro: '',
     ferroSyntax: 'rsx',
     ferroMvvmArtifact: 'xaml',
+    activeCodeTarget: 'lean',
+    lastVisualStageMode: 'graph',
     history: {
       past: [],
       future: []

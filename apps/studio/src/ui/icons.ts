@@ -468,6 +468,7 @@ const DOCK_PANEL_ICONS: Record<string, UiIconName> = {
   monitor: 'timeline',
   debug: 'debug',
   proofs: 'proof',
+  code: 'htmlCode',
   lean: 'leanLambda',
   html: 'htmlCode',
   tsx: 'reactAtom',

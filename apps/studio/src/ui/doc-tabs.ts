@@ -100,11 +100,25 @@ export class DocumentTabsController {
     this.listEl.innerHTML = tabs
       .map((tab) => {
         const isActive = tab.id === activeTabId;
-        const ico = renderIcon(tab.kind === 'workflow' ? 'workflow' : 'graph', { size: 12 });
-        const dot = tab.projectColor
-          ? `<span class="doc-tab-dot" style="background:${escapeHtml(tab.projectColor)}"></span>`
-          : '';
-        return `<div class="doc-tab${isActive ? ' active' : ''}" role="tab" tabindex="${isActive ? '0' : '-1'}" aria-selected="${isActive ? 'true' : 'false'}" data-doc-tab="${escapeHtml(tab.id)}" title="${escapeHtml(tab.title)} — Drag or Alt+←/→ to reorder · Wheel/Swipe to scroll · Right-click for menu">
+        const codeIconMap: Record<string, Parameters<typeof renderIcon>[0]> = {
+          lean: 'leanLambda',
+          html: 'htmlCode',
+          tsx: 'reactAtom',
+          uno: 'unoBolt',
+          ferro: 'rustGear'
+        };
+        const icoName =
+          tab.kind === 'code'
+            ? codeIconMap[tab.codeTarget || 'lean'] || 'htmlCode'
+            : tab.kind === 'workflow'
+              ? 'workflow'
+              : 'graph';
+        const ico = renderIcon(icoName, { size: 12 });
+        const dot =
+          tab.kind !== 'code' && tab.projectColor
+            ? `<span class="doc-tab-dot" style="background:${escapeHtml(tab.projectColor)}"></span>`
+            : '';
+        return `<div class="doc-tab${isActive ? ' active' : ''}${tab.kind === 'code' ? ' is-code-tab' : ''}" role="tab" tabindex="${isActive ? '0' : '-1'}" aria-selected="${isActive ? 'true' : 'false'}" data-doc-tab="${escapeHtml(tab.id)}" title="${escapeHtml(tab.title)} — Drag or Alt+←/→ to reorder · Wheel/Swipe to scroll · Right-click for menu">
           ${dot}<span class="doc-tab-ico">${ico}</span>
           <span class="doc-tab-title">${escapeHtml(tab.title)}</span>
           <button type="button" class="doc-tab-close" data-close-tab="${escapeHtml(tab.id)}" aria-label="Close ${escapeHtml(tab.title)}" tabindex="-1">×</button>

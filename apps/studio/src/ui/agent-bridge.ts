@@ -52,6 +52,7 @@ export function captureLiveAgentContext(state: StudioState): AgentContextEnvelop
     moduleId: state.activeModuleId || 'active',
     moduleName: state.appTitle || working.title,
     stageMode: state.centerStageMode,
+    activeCodeTarget: state.activeCodeTarget,
     graph: working,
     selectedNodeIds: includeSelection ? Array.from(state.selectedNodeIds) : [],
     selectedEdgeId: includeSelection ? state.selectedEdgeId : null,

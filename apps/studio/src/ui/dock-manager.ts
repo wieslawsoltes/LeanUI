@@ -19,14 +19,10 @@ export type DockPanelId =
   | 'palette'
   | 'inspector'
   | 'preview'
+  | 'code'
   | 'monitor'
   | 'debug'
   | 'proofs'
-  | 'lean'
-  | 'html'
-  | 'tsx'
-  | 'uno'
-  | 'ferro'
   | 'console'
   | 'mcp'
   | 'scm';
@@ -71,14 +67,10 @@ const PANEL_META: Record<DockPanelId, { label: string; short: string; icon: stri
   palette: { label: 'Palette', short: 'Add', icon: '◈', elId: 'panel-palette' },
   inspector: { label: 'Inspector', short: 'Props', icon: '⚙', elId: 'panel-inspector' },
   preview: { label: 'Preview', short: 'UI', icon: '▶', elId: 'panel-preview' },
+  code: { label: 'Code', short: 'Code', icon: '</>', elId: 'panel-code' },
   monitor: { label: 'Timeline', short: 'Trace', icon: '⏱', elId: 'panel-monitor' },
   debug: { label: 'Debug', short: 'Dbg', icon: '⌖', elId: 'panel-debug' },
   proofs: { label: 'Proofs', short: 'Proof', icon: '✓', elId: 'panel-proofs' },
-  lean: { label: 'Lean 4', short: 'Lean', icon: 'λ', elId: 'panel-lean' },
-  html: { label: 'HTML', short: 'HTML', icon: '◇', elId: 'panel-html' },
-  tsx: { label: 'React', short: 'TSX', icon: '⚛', elId: 'panel-tsx' },
-  uno: { label: 'Uno 7', short: 'Uno', icon: '⚡', elId: 'panel-uno' },
-  ferro: { label: 'FerroUI', short: 'Ferro', icon: '🦀', elId: 'panel-ferro' },
   console: { label: 'Console', short: 'Log', icon: '▤', elId: 'panel-console' },
   mcp: { label: 'Agent', short: 'Agent', icon: '🤖', elId: 'panel-mcp' },
   scm: { label: 'Changes', short: 'Git', icon: '⎇', elId: 'panel-scm' }
@@ -91,7 +83,7 @@ const ZONE_LABELS: Record<DockZoneId, string> = {
   centerSplit: 'Center Split'
 };
 
-const STORAGE_KEY = 'leanui_dock_layout_v11';
+const STORAGE_KEY = 'leanui_dock_layout_v12';
 
 export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
   switch (preset) {
@@ -100,7 +92,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
         preset: 'graph',
         zones: {
           left: { panels: ['palette', 'explorer', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.52, collapsed: false, size: 224 },
-          right: { panels: ['preview', 'mcp', 'monitor', 'proofs', 'lean', 'html', 'tsx', 'uno', 'ferro'], active: 'preview', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 300 },
+          right: { panels: ['preview', 'code', 'mcp', 'monitor', 'proofs'], active: 'preview', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 300 },
           bottom: { panels: ['console', 'debug'], active: 'console', secondaryActive: null, splitRatio: 0.55, collapsed: true, size: 112 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
         },
@@ -111,7 +103,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
         preset: 'design',
         zones: {
           left: { panels: ['palette', 'explorer', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 220 },
-          right: { panels: ['preview', 'mcp', 'monitor', 'proofs', 'lean', 'html', 'tsx', 'uno', 'ferro'], active: 'preview', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 300 },
+          right: { panels: ['preview', 'code', 'mcp', 'monitor', 'proofs'], active: 'preview', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 300 },
           bottom: { panels: ['console', 'debug'], active: 'console', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 108 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
         },
@@ -122,7 +114,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
         preset: 'architecture',
         zones: {
           left: { panels: ['explorer', 'palette', 'inspector', 'scm'], active: 'explorer', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 232 },
-          right: { panels: ['proofs', 'mcp', 'lean', 'html', 'tsx', 'uno', 'ferro'], active: 'proofs', secondaryActive: 'lean', splitRatio: 0.48, collapsed: false, size: 360 },
+          right: { panels: ['proofs', 'code', 'mcp'], active: 'proofs', secondaryActive: 'code', splitRatio: 0.48, collapsed: false, size: 360 },
           bottom: { panels: ['debug', 'monitor', 'console'], active: 'debug', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 132 },
           centerSplit: { panels: ['preview'], active: 'preview', secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
         },
@@ -134,7 +126,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
         preset: 'ide',
         zones: {
           left: { panels: ['palette', 'explorer', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 224 },
-          right: { panels: ['preview', 'mcp', 'monitor', 'proofs', 'lean', 'html', 'tsx', 'uno', 'ferro'], active: 'preview', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 292 },
+          right: { panels: ['preview', 'code', 'mcp', 'monitor', 'proofs'], active: 'preview', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 292 },
           bottom: { panels: ['console', 'debug'], active: 'console', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 108 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
         },
@@ -319,11 +311,7 @@ export class DockManager {
       monitor: 'right',
       debug: 'bottom',
       proofs: 'right',
-      lean: 'right',
-      html: 'right',
-      tsx: 'right',
-      uno: 'right',
-      ferro: 'right',
+      code: 'right',
       console: 'bottom',
       mcp: 'bottom',
       scm: 'left'
@@ -423,9 +411,9 @@ export class DockManager {
       return false;
     }
     const pickOrder: DockPanelId[] = preferredPanel
-      ? [preferredPanel, 'lean', 'preview', 'debug', 'monitor', 'proofs', 'html', 'tsx']
-      : ['lean', 'preview', 'debug', 'monitor', 'proofs', 'html', 'tsx'];
-    const target = pickOrder.find((p) => p in PANEL_META) ?? 'lean';
+      ? [preferredPanel, 'code', 'preview', 'debug', 'monitor', 'proofs']
+      : ['code', 'preview', 'debug', 'monitor', 'proofs'];
+    const target = pickOrder.find((p) => p in PANEL_META) ?? 'code';
     this.movePanelToZone(target, 'centerSplit', false);
     return true;
   }
@@ -437,7 +425,7 @@ export class DockManager {
     } else {
       let candidate = zone.panels.find((p) => p !== zone.active) ?? null;
       if (!candidate) {
-        const donorOrder: DockPanelId[] = ['monitor', 'debug', 'inspector', 'proofs', 'lean', 'mcp', 'palette', 'preview', 'console'];
+        const donorOrder: DockPanelId[] = ['monitor', 'debug', 'inspector', 'proofs', 'code', 'mcp', 'palette', 'preview', 'console'];
         for (const pid of donorOrder) {
           if (pid !== zone.active) {
             this.removePanelEverywhere(pid);

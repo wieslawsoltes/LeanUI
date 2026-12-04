@@ -375,22 +375,24 @@
           <div class="dropdown-wrap tb-secondary" hidden>
             <button id="panelsMenuBtn" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false">Panels</button>
             <div id="panelsMenu" class="dropdown-menu dropdown-menu-right" role="menu">
-              <div class="dropdown-heading">Dockable IDE Panels (15)</div>
+              <div class="dropdown-heading">Dockable IDE Panels</div>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="explorer">⊞ Solution Explorer</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="palette">◈ Node Palette</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="inspector">⚙ Property Inspector</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="scm">Source Control &amp; Diff</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="preview">▶ Live Preview</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="code">&lt;/&gt; Generated Code (5 Targets)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="monitor">⏱ State &amp; Invariant Timeline</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="debug">⌖ Omnidirectional Debugger</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="proofs">✓ Formal Proofs &amp; Visualizer</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="lean">λ Lean 4 Specification</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="html">◇ Standalone HTML</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="tsx">⚛ React TSX</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="uno">⚡ Uno 7 Reactor (C#)</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="ferro">🦀 FerroUI (Rust)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="console">▤ Verification Console</button>
-              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="mcp">🔌 MCP Server</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="mcp">Agent &amp; MCP</button>
+              <div class="dropdown-heading">Open Code as Document View</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-open-code-doc="lean">λ Lean 4 Specification (.lean)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-open-code-doc="html">◇ Standalone HTML (.html)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-open-code-doc="tsx">⚛ React TSX (.tsx)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-open-code-doc="uno">⚡ Uno Platform C# / XAML</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-open-code-doc="ferro">⚙ FerroUI Rust / XAML</button>
               <div class="dropdown-heading">Workspace Layout</div>
               <button type="button" class="dropdown-item" role="menuitem" id="resetDockPanelsBtn">↺ Reset Default IDE Layout</button>
             </div>
@@ -530,6 +532,7 @@
                 <button type="button" class="stage-seg-btn active" data-stage-mode="graph" id="stageGraphBtn" title="Node Graph Editor (Alt+1)">Graph</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="design_split" id="stageDesignSplitBtn" title="Live Side-by-Side Graph | Design Split (Alt+2)">Split</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="design" id="stageDesignBtn" title="WYSIWYG Vector Design Canvas (Alt+3)">Design</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="code" id="stageCodeBtn" title="Full-Space Generated Code Document View (Alt+4)">Code</button>
               </div>
               <button type="button" class="stage-more-btn" id="moreStagesMenuBtn" aria-haspopup="menu" title="Additional Inspection &amp; Simulation Views (Flow, 3D Explode, 3D Orbit, Multi-View, Scratchpad, Prototype, Stages)">Views ▾</button>
               <!-- Hidden direct hooks preserved for keyboard / programmatic triggers -->
@@ -647,6 +650,9 @@
 
             <!-- BIDIRECTIONAL WYSIWYG VECTOR DESIGN & AUTO-LAYOUT CANVAS (Main Graph + ControlTemplate Editing) -->
             <div class="design-stage" id="designStage" hidden></div>
+
+            <!-- FULL-SPACE GENERATED CODE DOCUMENT STAGE (Lean 4 · HTML · React TSX · Uno C# · FerroUI Rust) -->
+            <div class="code-document-stage" id="codeDocumentStage" hidden></div>
 
             <!-- MACRO APP FLOW ARCHITECTURE EDITOR (Views & ViewModels as Nodes) -->
             <div class="appflow-stage" id="appFlowStage" hidden></div>
@@ -1222,110 +1228,139 @@
         <div class="proofs-panel-body scroller" id="proofsPanelBody"></div>
       </section>
 
-      <!-- PANEL 5: Lean 4 Spec -->
-      <section class="dock-panel" id="panel-lean">
-        <div class="code-toolbar">
-          <span class="code-filename">
-            <span class="dot" style="background:var(--accent-invariant)"></span>
-            <span id="leanFileName">BoundedCounter.lean</span>
-          </span>
-          <span class="copy-wrap">
-            <button class="btn btn-sm btn-emerald copy-btn" id="copyLeanBtn" type="button" command="--copy" commandfor="leanCodeOutput" title="Copy generated Lean 4 specification">Copy</button>
-            <span class="copy-status" role="status"></span>
-          </span>
+      <!-- PANEL 5: Unified Generated Code Panel (Lean 4 · HTML · React TSX · Uno C# · FerroUI Rust) -->
+      <section class="dock-panel" id="panel-code">
+        <div class="code-target-strip" id="codePanelTargetStrip" role="tablist" aria-label="Generated Code Targets">
+          <div class="code-target-tabs">
+            <button type="button" class="code-target-btn active" role="tab" aria-selected="true" data-code-target="lean" title="Lean 4 Formal Specification (double-click to open as Document Tab)">
+              <span class="ct-ico" data-ct-ico="lean"></span>
+              <span class="ct-lbl">Lean 4</span>
+              <span class="ct-delta" data-ct-delta="lean" hidden></span>
+            </button>
+            <button type="button" class="code-target-btn" role="tab" aria-selected="false" data-code-target="html" title="Standalone HTML5 App (double-click to open as Document Tab)">
+              <span class="ct-ico" data-ct-ico="html"></span>
+              <span class="ct-lbl">HTML</span>
+              <span class="ct-delta" data-ct-delta="html" hidden></span>
+            </button>
+            <button type="button" class="code-target-btn" role="tab" aria-selected="false" data-code-target="tsx" title="React + TypeScript TSX (double-click to open as Document Tab)">
+              <span class="ct-ico" data-ct-ico="tsx"></span>
+              <span class="ct-lbl">React</span>
+              <span class="ct-delta" data-ct-delta="tsx" hidden></span>
+            </button>
+            <button type="button" class="code-target-btn" role="tab" aria-selected="false" data-code-target="uno" title="Uno Platform 7 C# / XAML (double-click to open as Document Tab)">
+              <span class="ct-ico" data-ct-ico="uno"></span>
+              <span class="ct-lbl">Uno C#</span>
+              <span class="ct-delta" data-ct-delta="uno" hidden></span>
+            </button>
+            <button type="button" class="code-target-btn" role="tab" aria-selected="false" data-code-target="ferro" title="FerroUI Rust / XAML (double-click to open as Document Tab)">
+              <span class="ct-ico" data-ct-ico="ferro"></span>
+              <span class="ct-lbl">FerroUI</span>
+              <span class="ct-delta" data-ct-delta="ferro" hidden></span>
+            </button>
+          </div>
+          <button type="button" class="btn btn-icon btn-ghost tb-icon-btn code-popout-doc-btn" id="codeDockOpenDocBtn" title="Open active generated code as full-space Document Tab in Center Stage" aria-label="Open Code as Document Tab">⤢</button>
         </div>
-        <div class="code-scroll scroller">
-          <pre class="code-pre" id="leanCodeOutput" tabindex="0"></pre>
-        </div>
-      </section>
 
-      <!-- PANEL 6: Generated HTML -->
-      <section class="dock-panel" id="panel-html">
-        <div class="code-toolbar">
-          <span class="code-filename">
-            <span class="dot" style="background:var(--accent-view)"></span>
-            <span id="htmlFileName">BoundedCounter.html</span>
-          </span>
-          <span class="copy-wrap">
-            <button class="btn btn-sm btn-cyan copy-btn" id="copyHtmlBtn" type="button" command="--copy" commandfor="htmlCodeOutput" title="Copy generated HTML">Copy</button>
-            <span class="copy-status" role="status"></span>
-          </span>
+        <div class="code-target-pane" id="panel-lean" data-code-pane="lean">
+          <div class="code-toolbar">
+            <span class="code-filename">
+              <span class="dot" style="background:var(--accent-invariant)"></span>
+              <span id="leanFileName">BoundedCounter.lean</span>
+            </span>
+            <span class="copy-wrap">
+              <button class="btn btn-sm btn-emerald copy-btn" id="copyLeanBtn" type="button" command="--copy" commandfor="leanCodeOutput" title="Copy generated Lean 4 specification">Copy</button>
+              <span class="copy-status" role="status"></span>
+            </span>
+          </div>
+          <div class="code-scroll scroller">
+            <pre class="code-pre" id="leanCodeOutput" tabindex="0"></pre>
+          </div>
         </div>
-        <div class="code-scroll scroller">
-          <pre class="code-pre" id="htmlCodeOutput" tabindex="0"></pre>
-        </div>
-      </section>
 
-      <!-- PANEL 7: Generated React TSX -->
-      <section class="dock-panel" id="panel-tsx">
-        <div class="code-toolbar">
-          <span class="code-filename">
-            <span class="dot" style="background:var(--accent-action)"></span>
-            <span id="tsxFileName">BoundedCounter.tsx</span>
-          </span>
-          <span class="copy-wrap">
-            <button class="btn btn-sm" id="panelDownloadReactZipBtn" type="button" title="Download complete runnable Vite + React + TypeScript project (.zip)">⬇ .zip</button>
-            <button class="btn btn-sm btn-primary copy-btn" id="copyTsxBtn" type="button" command="--copy" commandfor="tsxCodeOutput" title="Copy generated React TSX">Copy</button>
-            <span class="copy-status" role="status"></span>
-          </span>
+        <div class="code-target-pane" id="panel-html" data-code-pane="html" hidden>
+          <div class="code-toolbar">
+            <span class="code-filename">
+              <span class="dot" style="background:var(--accent-view)"></span>
+              <span id="htmlFileName">BoundedCounter.html</span>
+            </span>
+            <span class="copy-wrap">
+              <button class="btn btn-sm btn-cyan copy-btn" id="copyHtmlBtn" type="button" command="--copy" commandfor="htmlCodeOutput" title="Copy generated HTML">Copy</button>
+              <span class="copy-status" role="status"></span>
+            </span>
+          </div>
+          <div class="code-scroll scroller">
+            <pre class="code-pre" id="htmlCodeOutput" tabindex="0"></pre>
+          </div>
         </div>
-        <div class="code-scroll scroller">
-          <pre class="code-pre" id="tsxCodeOutput" tabindex="0"></pre>
-        </div>
-      </section>
 
-      <!-- PANEL 7B: Generated Uno Platform 7 (Reactor C# / MVVM + Views + XAML) -->
-      <section class="dock-panel" id="panel-uno">
-        <div class="code-toolbar">
-          <span class="code-filename">
-            <span class="dot" style="background:#7c3aed"></span>
-            <span id="unoFileName">BoundedCounterComponent.cs</span>
-          </span>
-          <span class="copy-wrap">
-            <select id="unoModeSelect" class="console-select" aria-label="Uno Generator Mode" title="Switch between Uno Platform 7 C# Reactor (MVU) and CommunityToolkit.Mvvm + Views + XAML">
-              <option value="reactor" selected>Reactor</option>
-              <option value="mvvm_xaml">MVVM</option>
-            </select>
-            <div class="stage-mode-seg compact" id="unoMvvmArtifactSeg" role="group" aria-label="Uno MVVM Artifact" hidden>
-              <button type="button" class="stage-seg-btn active" data-uno-artifact="xaml" title="Uno XAML View (.xaml)">XAML</button>
-              <button type="button" class="stage-seg-btn" data-uno-artifact="viewmodel" title="CommunityToolkit.Mvvm ViewModel (.cs)">VM</button>
-              <button type="button" class="stage-seg-btn" data-uno-artifact="codebehind" title="Page Code-Behind (.xaml.cs)">.cs</button>
-            </div>
-            <button class="btn btn-sm" id="panelDownloadUnoZipBtn" type="button" title="Download complete Uno Platform 7.0 project (.zip) in active mode">⬇ .zip</button>
-            <button class="btn btn-sm btn-primary copy-btn" id="copyUnoBtn" type="button" command="--copy" commandfor="unoCodeOutput" title="Copy generated C# / XAML">Copy</button>
-            <span class="copy-status" role="status"></span>
-          </span>
+        <div class="code-target-pane" id="panel-tsx" data-code-pane="tsx" hidden>
+          <div class="code-toolbar">
+            <span class="code-filename">
+              <span class="dot" style="background:var(--accent-action)"></span>
+              <span id="tsxFileName">BoundedCounter.tsx</span>
+            </span>
+            <span class="copy-wrap">
+              <button class="btn btn-sm" id="panelDownloadReactZipBtn" type="button" title="Download complete runnable Vite + React + TypeScript project (.zip)">⬇ .zip</button>
+              <button class="btn btn-sm btn-primary copy-btn" id="copyTsxBtn" type="button" command="--copy" commandfor="tsxCodeOutput" title="Copy generated React TSX">Copy</button>
+              <span class="copy-status" role="status"></span>
+            </span>
+          </div>
+          <div class="code-scroll scroller">
+            <pre class="code-pre" id="tsxCodeOutput" tabindex="0"></pre>
+          </div>
         </div>
-        <div class="code-scroll scroller">
-          <pre class="code-pre" id="unoCodeOutput" tabindex="0"></pre>
-        </div>
-      </section>
 
-      <!-- PANEL 7C: Generated FerroUI (Rust — rsx! / Builder / MVVM + XAML) -->
-      <section class="dock-panel" id="panel-ferro">
-        <div class="code-toolbar">
-          <span class="code-filename">
-            <span class="dot" style="background:#ea580c"></span>
-            <span id="ferroFileName">BoundedCounter.rs</span>
-          </span>
-          <span class="copy-wrap">
-            <select id="ferroSyntaxSelect" class="console-select" aria-label="FerroUI Syntax Mode" title="Switch between React-like declarative rsx!, fluent Rust builder, and MVVM + Views + Compiled XAML">
-              <option value="rsx" selected>rsx!</option>
-              <option value="builder">Builder</option>
-              <option value="mvvm_xaml">MVVM</option>
-            </select>
-            <div class="stage-mode-seg compact" id="ferroMvvmArtifactSeg" role="group" aria-label="FerroUI MVVM Artifact" hidden>
-              <button type="button" class="stage-seg-btn active" data-ferro-artifact="xaml" title="FerroUI Compiled XAML View (.xaml)">XAML</button>
-              <button type="button" class="stage-seg-btn" data-ferro-artifact="viewmodel" title="FerroUI Rust MVVM ViewModel (.rs)">VM</button>
-              <button type="button" class="stage-seg-btn" data-ferro-artifact="view" title="FerroUI Rust View Host (.rs)">.rs</button>
-            </div>
-            <button class="btn btn-sm" id="panelDownloadFerroZipBtn" type="button" title="Download complete FerroUI (Rust) Cargo project + Lean 4 spec (.zip) in active mode">⬇ .zip</button>
-            <button class="btn btn-sm btn-primary copy-btn" id="copyFerroBtn" type="button" command="--copy" commandfor="ferroCodeOutput" title="Copy generated Rust">Copy</button>
-            <span class="copy-status" role="status"></span>
-          </span>
+        <div class="code-target-pane" id="panel-uno" data-code-pane="uno" hidden>
+          <div class="code-toolbar">
+            <span class="code-filename">
+              <span class="dot" style="background:#7c3aed"></span>
+              <span id="unoFileName">BoundedCounterComponent.cs</span>
+            </span>
+            <span class="copy-wrap">
+              <select id="unoModeSelect" class="console-select" aria-label="Uno Generator Mode" title="Switch between Uno Platform 7 C# Reactor (MVU) and CommunityToolkit.Mvvm + Views + XAML">
+                <option value="reactor" selected>Reactor</option>
+                <option value="mvvm_xaml">MVVM</option>
+              </select>
+              <div class="stage-mode-seg compact" id="unoMvvmArtifactSeg" role="group" aria-label="Uno MVVM Artifact" hidden>
+                <button type="button" class="stage-seg-btn active" data-uno-artifact="xaml" title="Uno XAML View (.xaml)">XAML</button>
+                <button type="button" class="stage-seg-btn" data-uno-artifact="viewmodel" title="CommunityToolkit.Mvvm ViewModel (.cs)">VM</button>
+                <button type="button" class="stage-seg-btn" data-uno-artifact="codebehind" title="Page Code-Behind (.xaml.cs)">.cs</button>
+              </div>
+              <button class="btn btn-sm" id="panelDownloadUnoZipBtn" type="button" title="Download complete Uno Platform 7.0 project (.zip) in active mode">⬇ .zip</button>
+              <button class="btn btn-sm btn-primary copy-btn" id="copyUnoBtn" type="button" command="--copy" commandfor="unoCodeOutput" title="Copy generated C# / XAML">Copy</button>
+              <span class="copy-status" role="status"></span>
+            </span>
+          </div>
+          <div class="code-scroll scroller">
+            <pre class="code-pre" id="unoCodeOutput" tabindex="0"></pre>
+          </div>
         </div>
-        <div class="code-scroll scroller">
-          <pre class="code-pre" id="ferroCodeOutput" tabindex="0"></pre>
+
+        <div class="code-target-pane" id="panel-ferro" data-code-pane="ferro" hidden>
+          <div class="code-toolbar">
+            <span class="code-filename">
+              <span class="dot" style="background:#ea580c"></span>
+              <span id="ferroFileName">BoundedCounter.rs</span>
+            </span>
+            <span class="copy-wrap">
+              <select id="ferroSyntaxSelect" class="console-select" aria-label="FerroUI Syntax Mode" title="Switch between React-like declarative rsx!, fluent Rust builder, and MVVM + Views + Compiled XAML">
+                <option value="rsx" selected>rsx!</option>
+                <option value="builder">Builder</option>
+                <option value="mvvm_xaml">MVVM</option>
+              </select>
+              <div class="stage-mode-seg compact" id="ferroMvvmArtifactSeg" role="group" aria-label="FerroUI MVVM Artifact" hidden>
+                <button type="button" class="stage-seg-btn active" data-ferro-artifact="xaml" title="FerroUI Compiled XAML View (.xaml)">XAML</button>
+                <button type="button" class="stage-seg-btn" data-ferro-artifact="viewmodel" title="FerroUI Rust MVVM ViewModel (.rs)">VM</button>
+                <button type="button" class="stage-seg-btn" data-ferro-artifact="view" title="FerroUI Rust View Host (.rs)">.rs</button>
+              </div>
+              <button class="btn btn-sm" id="panelDownloadFerroZipBtn" type="button" title="Download complete FerroUI (Rust) Cargo project + Lean 4 spec (.zip) in active mode">⬇ .zip</button>
+              <button class="btn btn-sm btn-primary copy-btn" id="copyFerroBtn" type="button" command="--copy" commandfor="ferroCodeOutput" title="Copy generated Rust">Copy</button>
+              <span class="copy-status" role="status"></span>
+            </span>
+          </div>
+          <div class="code-scroll scroller">
+            <pre class="code-pre" id="ferroCodeOutput" tabindex="0"></pre>
+          </div>
         </div>
       </section>
 
