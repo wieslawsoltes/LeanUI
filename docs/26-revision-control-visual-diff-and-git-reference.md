@@ -2,7 +2,7 @@
 
 LeanUI Studio ships a full **Revision & Source Control System (VCS)** engineered from `@leanui/core` up to the top-level IDE — combining a content-addressed semantic graph DAG, per-hunk staging, branching, 3-way semantic graph merge, a 4-tab Visual Diff Workbench (Graph, Nodes/Props, 5-Target Generated Code Diff, Proofs), live Canvas Diff Overlays, and live **Local Git Bridge** connectivity.
 
-<!-- diagram: studio-app-overview | LeanUI Studio Source Control Panel (#panel-scm), Live Canvas Diff Overlay & 4-Tab Visual Diff Workbench -->
+<!-- diagram: studio-visual-diff-workbench | LeanUI Studio 4-Tab Visual Diff Workbench — Spatial Graph Diff, Property Hunks & 5-Target Generated Code .patch -->
 
 ---
 
@@ -21,6 +21,8 @@ LeanUI Studio ships a full **Revision & Source Control System (VCS)** engineered
 ---
 
 ## 2. Source Control Dock Panel (`#panel-scm` · `Ctrl+Shift+G`)
+
+<!-- diagram: panel-scm | Source Control Panel #15 — Branching, Local Git Bridge, Agent Commit Drafting, Per-Hunk Staging & Commit History DAG -->
 
 Dockable IDE Panel #15 (`Changes` / `Git`, icon `gitBranch`) lives cleanly in the Left Dock alongside Palette, Solution Explorer, and Inspector, and is reachable on mobile via the `Panels` menu:
 

@@ -1,7 +1,8 @@
 /**
- * Granular Studio IDE Snapshots Generator (Entire App, All 14 Individual Panels,
- * and All 7 Stage Modes — every snapshot annotated with explicit Click / Drag / Shortcut
- * interaction overlays, generated in both Light and Dark themes on every docs build).
+ * Granular Studio IDE Snapshots Generator (Entire App, All 15 Individual Panels,
+ * Agentic Inline ⌘I Bar, 4-Tab Visual Diff Workbench, and All 7 Stage Modes —
+ * every snapshot annotated with explicit Click / Drag / Shortcut interaction overlays,
+ * generated in both Light and Dark themes automatically on every build & deploy).
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -57,13 +58,13 @@ export function generateStudioGranularSnapshots(diagramsDir) {
         badge: '1',
         kind: 'drag',
         title: 'Drag Node from Palette onto Canvas',
-        description: 'Drag any of 69 node kinds onto open canvas (or onto an existing wire to split & auto-connect).',
+        description: 'Drag any of 208 node kinds (with unified 16×16 stroke icons) onto open canvas or onto a wire to split.',
         x: 0.09,
         y: 0.25,
         toX: 0.36,
         toY: 0.36,
         relative: true,
-        color: '#7c3aed'
+        color: '#475569'
       },
       {
         badge: '2',
@@ -227,7 +228,7 @@ export function generateStudioGranularSnapshots(diagramsDir) {
     solution: sln,
     title: 'Entire Studio App — Docking IDE Zones, Split Panes & AI Agent Panel',
     subtitle: 'Drag any panel tab to re-dock, split vertically/horizontally, or pop out as a floating window',
-    verificationSummary: '✓ 12 Dockable Panels',
+    verificationSummary: '✓ 15 Dockable Panels',
     interactions: [
       {
         badge: '1',
@@ -237,7 +238,7 @@ export function generateStudioGranularSnapshots(diagramsDir) {
         x: 0.56,
         y: 0.028,
         relative: true,
-        color: '#2563eb'
+        color: '#25589c'
       },
       {
         badge: '2',
@@ -249,17 +250,164 @@ export function generateStudioGranularSnapshots(diagramsDir) {
         toX: 0.68,
         toY: 0.22,
         relative: true,
-        color: '#7c3aed'
+        color: '#475569'
       },
       {
         badge: '3',
         kind: 'click',
-        title: 'Focus Any of 12 Panels via Panels Menu',
-        description: 'Click Panels in the Topbar to reveal, focus, or reset all 12 dockable IDE panels instantly.',
+        title: 'Focus Any of 15 Panels via Layout / Panels Menu',
+        description: 'Open Palette, Solution, Inspector, Changes (SCM), Preview, Agent (67 MCP), Timeline, Proofs, or Debugger.',
         x: 0.61,
         y: 0.028,
         relative: true,
-        color: '#059669'
+        color: '#1f7a4c'
+      }
+    ]
+  });
+
+  // =========================================================================
+  // A2. BIDIRECTIONAL AGENTIC IDE (⌘I), SOURCE CONTROL (#panel-scm) & VISUAL DIFF WORKBENCH
+  // =========================================================================
+  writePair('studio-agentic-inline-bar', counter, {
+    mode: 'studio_app',
+    studioStageMode: 'graph',
+    activeLeftPanel: 'palette',
+    activeRightPanel: 'mcp',
+    activeBottomPanel: 'console',
+    showInlineAgentBar: true,
+    solution: sln,
+    ...counterLiveExec,
+    title: 'Bidirectional Agentic IDE (Rule 11) — Floating ⌘I Bar, Live Context Envelope & Reviewable ChangeSets',
+    subtitle: 'Bottom-to-Top Context Chips + Local Slash Commands (/fix /prove /design /review) + Reversible Proposal Preview',
+    verificationSummary: '✓ 67 MCP · ACP v2',
+    interactions: [
+      {
+        badge: '1',
+        kind: 'shortcut',
+        title: 'Summon Floating Inline Agent Bar Anywhere',
+        description: 'Press Cmd/Ctrl+I (or click ⌘I in the Topbar) without permanently consuming canvas or dock space.',
+        x: 0.34,
+        y: 0.028,
+        relative: true,
+        shortcut: '⌘I',
+        color: '#25589c'
+      },
+      {
+        badge: '2',
+        kind: 'click',
+        title: 'Toggleable Live Context Chips',
+        description: 'Control exact selection, error diagnostics, and Git branch telemetry sent in AgentContextEnvelope.',
+        x: 0.44,
+        y: 0.135,
+        relative: true,
+        color: '#0f766e'
+      },
+      {
+        badge: '3',
+        kind: 'click',
+        title: 'Non-Destructive Accept / Visual Diff / Reject',
+        description: 'Every agent edit previews as a reversible AgentChangeSet — accept all, cherry-pick hunks, or reject.',
+        x: 0.61,
+        y: 0.255,
+        relative: true,
+        color: '#1f7a4c'
+      },
+      {
+        badge: '4',
+        kind: 'callout',
+        title: 'Permanent Slim Context Strip in Agent Workbench',
+        description: 'Right Dock Agent panel stays synced live with module, selection, diagnostics, branch & 67 MCP tools.',
+        x: 0.88,
+        y: 0.14,
+        relative: true,
+        color: '#a16207'
+      }
+    ]
+  });
+
+  writePair('panel-scm', counter, {
+    mode: 'panel',
+    panelId: 'scm',
+    solution: sln,
+    title: 'Panel #15 · Source Control, Revision DAG & Local Git Bridge (Ctrl+Shift+G)',
+    subtitle: 'Branching · 3-Way Semantic Merge · Agent Commit Drafting · Per-Hunk Node/Wire Staging · Local Git Bridge',
+    verificationSummary: '✓ Git Connected',
+    interactions: [
+      {
+        badge: '1',
+        kind: 'click',
+        title: 'Branch Switcher, Canvas Overlay & Visual Diff',
+        description: 'Switch/create branches, paint Added/Modified/Ghost diffs live on canvas, or open the 4-Tab Diff Workbench.',
+        x: 0.87,
+        y: 0.14,
+        relative: true,
+        color: '#25589c'
+      },
+      {
+        badge: '2',
+        kind: 'click',
+        title: 'Agent Conventional Commit Drafting & Verify Guard',
+        description: 'Synthesize proof:/feat:/fix: messages from semantic hunks and block commits if static verification fails.',
+        x: 0.12,
+        y: 0.36,
+        relative: true,
+        color: '#1f7a4c'
+      },
+      {
+        badge: '3',
+        kind: 'click',
+        title: 'Per-Node & Per-Wire Hunk Staging (+ / Diff)',
+        description: 'Stage, unstage, discard, or inspect individual node and wire hunks between HEAD, Staged, and Working Tree.',
+        x: 0.86,
+        y: 0.56,
+        relative: true,
+        color: '#a16207'
+      }
+    ]
+  });
+
+  writePair('studio-visual-diff-workbench', counter, {
+    mode: 'studio_app',
+    studioStageMode: 'graph',
+    activeLeftPanel: 'scm',
+    activeRightPanel: 'preview',
+    activeBottomPanel: 'console',
+    showVisualDiffWorkbench: true,
+    solution: sln,
+    ...counterLiveExec,
+    title: '4-Tab Visual Diff Workbench — Spatial Graph Diff, Property Hunks & 5-Target Generated Code .patch',
+    subtitle: 'Compare HEAD, Staged, Branches, Commits, Agent Proposals or Presets across Graph, Nodes, Code (5 Targets) & Proofs',
+    verificationSummary: '✓ +1 ~2 −1 Hunks',
+    interactions: [
+      {
+        badge: '1',
+        kind: 'click',
+        title: 'Compare Any Two Revisions or Agent Proposals',
+        description: 'Pick Base and Target from HEAD, Staged, Working Tree, Branches, Commits, Agent Proposals, or 48 Presets.',
+        x: 0.37,
+        y: 0.105,
+        relative: true,
+        color: '#25589c'
+      },
+      {
+        badge: '2',
+        kind: 'callout',
+        title: 'Spatial Graph Diff (Emerald / Amber / Red Ghost)',
+        description: 'Inspect Added nodes, Modified expressions, and Removed Ghost nodes at exact coordinates; click to focus.',
+        x: 0.31,
+        y: 0.36,
+        relative: true,
+        color: '#1f7a4c'
+      },
+      {
+        badge: '3',
+        kind: 'click',
+        title: '5-Target Generated Code LCS Diff & Unified .patch',
+        description: 'Diff Lean 4, HTML, React TSX, Uno C#, and FerroUI Rust side-by-side or unified, and Copy/Download .patch.',
+        x: 0.72,
+        y: 0.32,
+        relative: true,
+        color: '#a16207'
       }
     ]
   });

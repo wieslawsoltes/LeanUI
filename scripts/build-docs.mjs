@@ -59,7 +59,7 @@ const DOC_SECTIONS = [
     pages: [
       { file: 'how-it-works/01-how-leanui-works.md', slug: 'how-it-works-01-how-leanui-works', label: '01 · How LeanUI Works End-to-End', badge: 'New' },
       { file: 'how-it-works/02-monorepo-and-package-architecture.md', slug: 'how-it-works-02-monorepo-and-package-architecture', label: '02 · Monorepo & 16-Package Architecture', badge: 'Arch' },
-      { file: 'how-it-works/03-atomic-graph-engine-and-cow.md', slug: 'how-it-works-03-atomic-graph-engine-and-cow', label: '03 · 196-Node Atomic Engine & O(1) CoW', badge: 'Arch' },
+      { file: 'how-it-works/03-atomic-graph-engine-and-cow.md', slug: 'how-it-works-03-atomic-graph-engine-and-cow', label: '03 · 208-Node Atomic Engine & O(1) CoW', badge: 'Arch' },
       { file: 'how-it-works/04-formal-verification-and-lean4-pipeline.md', slug: 'how-it-works-04-formal-verification-and-lean4-pipeline', label: '04 · 128 Rules & Browser Lean 4 WASM', badge: 'Proof' },
       { file: 'how-it-works/05-multi-target-codegen-and-gpu-compute.md', slug: 'how-it-works-05-multi-target-codegen-and-gpu-compute', label: '05 · 5-Target CodeGen, WGSL & GPU/SIMD', badge: 'Arch' },
       { file: 'how-it-works/06-how-studio-ide-is-built.md', slug: 'how-it-works-06-how-studio-ide-is-built', label: '06 · Inside Studio IDE & 10k Scale', badge: 'Arch' },
@@ -71,9 +71,9 @@ const DOC_SECTIONS = [
     domain: 'studio',
     icon: '🖥️',
     title: 'Studio IDE & Debugging',
-    summary: 'All 12 dockable panels, drag & drop, themes, and time-travel debugging.',
+    summary: 'All 15 dockable panels, Source Control & Visual Diff, drag & drop, matte themes, and time-travel debugging.',
     pages: [
-      { file: 'guide-studio-panels.md', slug: 'guide-studio-panels', label: 'All 12 Studio Panels & Actions', badge: 'Guide' },
+      { file: 'guide-studio-panels.md', slug: 'guide-studio-panels', label: 'All 15 Studio Panels & Actions', badge: 'Guide' },
       { file: 'guide-ui-ux-hierarchy-and-toolbar-system.md', slug: 'guide-ui-ux-hierarchy-and-toolbar-system', label: 'UI/UX Hierarchy & Command Bar (Rule 9)', badge: 'Rules' },
       { file: 'guide-industrial-grayscale-design-system.md', slug: 'guide-industrial-grayscale-design-system', label: 'Industrial Grayscale Design System (Rule 10)', badge: 'New' },
       { file: 'guide-keyboard-shortcuts-and-context-menus.md', slug: 'guide-keyboard-shortcuts-and-context-menus', label: 'Keyboard Shortcuts & Context Menus', badge: 'Guide' },
@@ -167,7 +167,7 @@ const DOC_SECTIONS = [
     domain: 'reference',
     icon: '📚',
     title: 'Technical Reference',
-    summary: 'Graph architecture, verifier codes, CodeGen targets, CLI & 54-tool MCP.',
+    summary: 'Graph architecture, verifier codes, CodeGen targets, CLI, Agentic IDE (Rule 11), VCS/Git & 67-tool MCP.',
     pages: [
       { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (208 Kinds)', badge: 'Ref' },
       { file: '24-vector-design-heuristics-and-figma-export-reference.md', slug: '24-vector-design-heuristics-and-figma-export-reference', label: 'Vector Design & Figma Export Ref', badge: 'New' },
@@ -587,45 +587,45 @@ function buildHomeTopicDirectory(flatPages) {
 
 const DOCS_CSS = `:root {
   color-scheme: light dark;
-  --bg: #ffffff;
-  --bg-subtle: #f4f4f5;
+  --bg: #f8f9fb;
+  --bg-subtle: #eceef1;
   --surface: #ffffff;
-  --surface-alt: #ededef;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --text: #09090b;
-  --text-2: #3f3f46;
-  --muted: #595962;
-  --accent: #18181b;
+  --surface-alt: #e2e5ea;
+  --border: #cfd4dc;
+  --border-strong: #adb5c2;
+  --text: #1a1e24;
+  --text-2: #444c57;
+  --muted: #646e7c;
+  --accent: #25589c;
   --accent-fg: #ffffff;
-  --accent-soft: rgba(9, 9, 11, 0.07);
-  --accent-border: rgba(9, 9, 11, 0.22);
-  --signal-focus: #1d4ed8;
-  --code-bg: #111113;
-  --code-fg: #e4e4e7;
-  --inline-code-bg: #f4f4f5;
-  --inline-code-fg: #09090b;
-  --topbar-h: 58px;
+  --accent-soft: rgba(37, 88, 156, 0.10);
+  --accent-border: rgba(37, 88, 156, 0.28);
+  --signal-focus: #25589c;
+  --code-bg: #1c1f25;
+  --code-fg: #e2e5ea;
+  --inline-code-bg: #eef0f3;
+  --inline-code-fg: #1a1e24;
+  --topbar-h: 54px;
 }
 :root[data-theme="dark"] {
-  --bg: #0d0d0f;
-  --bg-subtle: #111113;
-  --surface: #18181b;
-  --surface-alt: #202024;
-  --border: #27272a;
-  --border-strong: #3f3f46;
-  --text: #f4f4f5;
-  --text-2: #c4c4cc;
-  --muted: #8e8e98;
-  --accent: #f4f4f5;
-  --accent-fg: #09090b;
-  --accent-soft: rgba(244, 244, 245, 0.09);
-  --accent-border: rgba(244, 244, 245, 0.24);
-  --signal-focus: #60a5fa;
-  --code-bg: #09090b;
-  --code-fg: #e4e4e7;
-  --inline-code-bg: #202024;
-  --inline-code-fg: #f4f4f5;
+  --bg: #16181c;
+  --bg-subtle: #1d2025;
+  --surface: #22262c;
+  --surface-alt: #292d35;
+  --border: #343942;
+  --border-strong: #474f5c;
+  --text: #e2e5ea;
+  --text-2: #aeb5c0;
+  --muted: #7d8593;
+  --accent: #5b90d8;
+  --accent-fg: #16181c;
+  --accent-soft: rgba(91, 144, 216, 0.14);
+  --accent-border: rgba(91, 144, 216, 0.32);
+  --signal-focus: #5b90d8;
+  --code-bg: #111317;
+  --code-fg: #d8dce3;
+  --inline-code-bg: #262a31;
+  --inline-code-fg: #e2e5ea;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -766,10 +766,10 @@ a:hover { text-decoration: underline; }
   letter-spacing: 0.04em; padding: 1px 5px; border-radius: 4px;
   background: var(--surface-alt); color: var(--muted);
 }
-.nav-badge.badge-new { background: rgba(16, 185, 129, 0.16); color: #059669; }
-:root[data-theme="dark"] .nav-badge.badge-new { color: #34d399; }
-.nav-badge.badge-tutorial { background: rgba(139, 92, 246, 0.14); color: #7c3aed; }
-:root[data-theme="dark"] .nav-badge.badge-tutorial { color: #c4b5fd; }
+.nav-badge.badge-new { background: rgba(31, 122, 76, 0.14); color: #1f7a4c; }
+:root[data-theme="dark"] .nav-badge.badge-new { color: #55b884; }
+.nav-badge.badge-tutorial { background: var(--accent-soft); color: var(--accent); }
+:root[data-theme="dark"] .nav-badge.badge-tutorial { color: #74a6e8; }
 .nav-badge.badge-ref { background: var(--accent-soft); color: var(--accent); }
 
 .sidebar-live { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }

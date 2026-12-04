@@ -266,7 +266,7 @@ test('buildPdfFromJpegPages creates valid single-page and multi-page PDF 1.4 bin
   assert.ok(text3.includes('/Im3 Do'));
 });
 
-test('renderDiagramSvg renders Entire Studio App, all 14 Selected Panels, and Interaction Overlays', () => {
+test('renderDiagramSvg renders Entire Studio App, all 15 Selected Panels, and Interaction Overlays', () => {
   const ctr = clonePreset('counter');
   const sln = createDefaultSolution();
 
@@ -290,8 +290,8 @@ test('renderDiagramSvg renders Entire Studio App, all 14 Selected Panels, and In
   assert.ok(fullApp.svg.includes('⌘⇧P'));
   assert.ok(fullApp.svg.includes('ANNOTATED GUIDE'));
 
-  // All 14 selected panel snapshots render cleanly in both light & dark themes
-  assert.equal(ALL_STUDIO_SNAPSHOT_PANELS.length, 14);
+  // All 15 selected panel snapshots (including SCM Source Control) render cleanly in both light & dark themes
+  assert.equal(ALL_STUDIO_SNAPSHOT_PANELS.length, 15);
   for (const panel of ALL_STUDIO_SNAPSHOT_PANELS) {
     for (const theme of ['light', 'dark']) {
       const p = renderDiagramSvg(ctr, {

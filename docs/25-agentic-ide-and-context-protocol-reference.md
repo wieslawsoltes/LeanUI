@@ -4,7 +4,7 @@ Most modern IDEs bolt an AI chat sidebar onto the edge of the screen with **zero
 
 LeanUI Studio solves this from **bottom (`@leanui/core`) to top (Studio UI)** and **top (MCP / ACP / Agent Workbench) back to bottom (Canvas / Designer / VCS / Proofs)** — while strictly honoring **Rule 9 (Zero Visual Bloat)** and **Rule 10 (Industrial Matte Workstation Theme)**.
 
-<!-- diagram: studio-app-overview | LeanUI Studio Bidirectional Agentic IDE — Zero-Clutter Inline ⌘I Command Bar, Live Context Envelope & Reviewable ChangeSets -->
+<!-- diagram: studio-agentic-inline-bar | LeanUI Studio Bidirectional Agentic IDE — Zero-Clutter Floating ⌘I Command Bar, Live Context Chips & Reviewable AgentChangeSets -->
 
 ---
 

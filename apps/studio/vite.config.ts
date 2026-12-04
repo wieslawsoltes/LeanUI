@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { defineConfig } from 'vite';
@@ -10,6 +10,7 @@ const repoRoot = resolve(import.meta.dirname, '../..');
 const leanProjectDir = resolve(repoRoot, 'lean');
 const publicDir = resolve(import.meta.dirname, 'public');
 const devDocsDir = resolve(import.meta.dirname, '.vite/docs-site');
+const distDocsDir = resolve(import.meta.dirname, 'dist/docs');
 const sharedMcpServer = new LeanUIMcpServer({ leanProjectDir });
 
 const coiHeaders = {
@@ -52,16 +53,71 @@ function leanWasmMissingFileGuard() {
 }
 
 function leanDocsDevPlugin() {
-  let built = false;
-  const ensureBuilt = () => {
-    if (built && existsSync(join(devDocsDir, 'index.html'))) return;
+  const docsBuildScript = join(repoRoot, 'scripts/build-docs.mjs');
+  const watchTargets = [
+    join(repoRoot, 'docs'),
+    join(repoRoot, 'scripts/build-docs.mjs'),
+    join(repoRoot, 'scripts/doc-studio-snapshots.mjs'),
+    join(repoRoot, 'scripts/doc-tutorial-diagrams.mjs'),
+    join(repoRoot, 'scripts/doc-architecture-diagrams.mjs'),
+    join(repoRoot, 'packages/codegen-diagrams/dist'),
+    join(repoRoot, 'packages/codegen/dist'),
+    join(repoRoot, 'packages/core/dist')
+  ];
+
+  const getMaxMtime = (targetPath: string): number => {
+    if (!existsSync(targetPath)) return 0;
     try {
-      execFileSync(process.execPath, [join(repoRoot, 'scripts/build-docs.mjs'), devDocsDir], {
-        stdio: 'ignore'
-      });
-      built = true;
+      const st = statSync(targetPath);
+      if (!st.isDirectory()) return st.mtimeMs;
+      let latest = st.mtimeMs;
+      for (const entry of readdirSync(targetPath, { withFileTypes: true })) {
+        const child = join(targetPath, entry.name);
+        const childMtime = entry.isDirectory() ? getMaxMtime(child) : statSync(child).mtimeMs;
+        if (childMtime > latest) latest = childMtime;
+      }
+      return latest;
     } catch {
-      // ignore if script unavailable
+      return 0;
+    }
+  };
+
+  const getSourcesMtime = (): number => {
+    let latest = 0;
+    for (const p of watchTargets) {
+      const m = getMaxMtime(p);
+      if (m > latest) latest = m;
+    }
+    return latest;
+  };
+
+  let lastCheckAt = 0;
+  let lastBuiltMtime = 0;
+
+  const ensureDevDocsFresh = (force = false) => {
+    const now = Date.now();
+    const indexPath = join(devDocsDir, 'index.html');
+    if (!force && now - lastCheckAt < 1500 && lastBuiltMtime > 0 && existsSync(indexPath)) return;
+    lastCheckAt = now;
+
+    const indexMtime = existsSync(indexPath) ? statSync(indexPath).mtimeMs : 0;
+    const srcMtime = getSourcesMtime();
+    if (!force && indexMtime > 0 && indexMtime >= srcMtime && lastBuiltMtime >= srcMtime) {
+      return;
+    }
+    if (!force && indexMtime > 0 && indexMtime >= srcMtime) {
+      lastBuiltMtime = indexMtime;
+      return;
+    }
+
+    try {
+      execFileSync(process.execPath, [docsBuildScript, devDocsDir], {
+        cwd: repoRoot,
+        stdio: 'inherit'
+      });
+      lastBuiltMtime = Date.now();
+    } catch (err) {
+      console.warn('[leanui-docs] Failed to regenerate dev docs:', err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -81,7 +137,7 @@ function leanDocsDevPlugin() {
       next();
       return;
     }
-    ensureBuilt();
+    ensureDevDocsFresh();
     const rel = pathname === '/docs/' ? 'index.html' : pathname.slice('/docs/'.length);
     const safeRel = rel.replace(/\.\./g, '');
     const target = join(devDocsDir, safeRel);
@@ -105,11 +161,37 @@ function leanDocsDevPlugin() {
     res.end(readFileSync(target));
   };
 
+  const previewRedirect = (
+    req: { url?: string },
+    res: { statusCode: number; setHeader: (k: string, v: string) => void; end: (body?: string) => void },
+    next: () => void
+  ) => {
+    const pathname = (req.url || '').split('?')[0];
+    if (pathname === '/docs') {
+      res.statusCode = 302;
+      res.setHeader('Location', '/docs/');
+      res.end();
+      return;
+    }
+    next();
+  };
+
   return {
-    name: 'leanui-docs-dev',
+    name: 'leanui-docs-auto',
     configureServer(server: { middlewares: { use: (fn: typeof middleware) => void } }) {
-      ensureBuilt();
+      ensureDevDocsFresh();
       server.middlewares.use(middleware);
+    },
+    configurePreviewServer(server: { middlewares: { use: (fn: typeof previewRedirect) => void } }) {
+      server.middlewares.use(previewRedirect);
+    },
+    closeBundle() {
+      if (process.env.LEANUI_SKIP_DOCS_BUILD === '1') return;
+      if (!existsSync(docsBuildScript)) return;
+      execFileSync(process.execPath, [docsBuildScript, distDocsDir], {
+        cwd: repoRoot,
+        stdio: 'inherit'
+      });
     }
   };
 }

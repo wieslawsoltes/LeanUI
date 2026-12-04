@@ -123,10 +123,14 @@ export interface DiagramRenderOptions {
   panelId?: StudioSnapshotPanelId;
   /** Active center stage mode shown inside mode === 'studio_app'. */
   studioStageMode?: Exclude<DiagramExportMode, 'studio_app' | 'panel'>;
-  activeLeftPanel?: 'explorer' | 'palette' | 'inspector';
+  activeLeftPanel?: 'explorer' | 'palette' | 'inspector' | 'scm';
   activeRightPanel?: 'preview' | 'mcp' | 'monitor' | 'proofs' | 'lean' | 'html' | 'tsx';
   activeBottomPanel?: 'console' | 'debug';
   highlightZone?: 'topbar' | 'left' | 'center' | 'right' | 'bottom';
+  /** Overlay the floating ⌘I Inline Contextual Agent Bar & live proposal banner on studio_app snapshots. */
+  showInlineAgentBar?: boolean;
+  /** Overlay the 4-Tab Visual Diff Workbench modal on studio_app snapshots. */
+  showVisualDiffWorkbench?: boolean;
 }
 
 export interface DiagramSvgResult {
@@ -167,54 +171,54 @@ interface ThemePalette {
 
 export const PALETTES: Record<DiagramTheme, ThemePalette> = {
   light: {
-    bgCanvas: '#fafafa',
-    bgHeader: '#f0f0f2',
+    bgCanvas: '#f8f9fb',
+    bgHeader: '#eceef1',
     bgSurface: '#ffffff',
     bgNode: '#ffffff',
-    bgNodeCode: '#f4f4f5',
-    bgSubtle: '#f4f4f5',
-    dotColor: 'rgba(9, 9, 11, 0.14)',
-    border: '#d4d4d8',
-    borderStrong: '#a1a1aa',
-    textPrimary: '#09090b',
-    textSecondary: '#3f3f46',
-    textMuted: '#595962',
-    textCode: '#18181b',
-    accentFocus: '#1d4ed8',
-    emerald: '#15803d',
-    emeraldBg: 'rgba(21, 128, 61, 0.10)',
-    amber: '#b45309',
-    amberBg: 'rgba(180, 83, 9, 0.10)',
-    rose: '#b91c1c',
-    roseBg: 'rgba(185, 28, 28, 0.10)',
-    cyan: '#52525b',
-    purple: '#52525b',
+    bgNodeCode: '#f2f4f7',
+    bgSubtle: '#eef0f3',
+    dotColor: 'rgba(26, 30, 36, 0.14)',
+    border: '#cfd4dc',
+    borderStrong: '#adb5c2',
+    textPrimary: '#1a1e24',
+    textSecondary: '#444c57',
+    textMuted: '#646e7c',
+    textCode: '#1e242b',
+    accentFocus: '#25589c',
+    emerald: '#1f7a4c',
+    emeraldBg: 'rgba(31, 122, 76, 0.10)',
+    amber: '#a16207',
+    amberBg: 'rgba(161, 98, 7, 0.10)',
+    rose: '#b4232c',
+    roseBg: 'rgba(180, 35, 44, 0.10)',
+    cyan: '#444c57',
+    purple: '#444c57',
     shadowOpacity: 0.08
   },
   dark: {
-    bgCanvas: '#0d0d0f',
-    bgHeader: '#111113',
-    bgSurface: '#18181b',
-    bgNode: '#18181b',
-    bgNodeCode: '#111113',
-    bgSubtle: '#141416',
-    dotColor: 'rgba(255, 255, 255, 0.10)',
-    border: '#27272a',
-    borderStrong: '#3f3f46',
-    textPrimary: '#f4f4f5',
-    textSecondary: '#c4c4cc',
-    textMuted: '#8e8e98',
-    textCode: '#e4e4e7',
-    accentFocus: '#60a5fa',
-    emerald: '#34d399',
-    emeraldBg: 'rgba(52, 211, 153, 0.12)',
-    amber: '#fbbf24',
-    amberBg: 'rgba(251, 191, 36, 0.12)',
-    rose: '#f87171',
-    roseBg: 'rgba(248, 113, 113, 0.12)',
-    cyan: '#a1a1aa',
-    purple: '#a1a1aa',
-    shadowOpacity: 0.44
+    bgCanvas: '#16181c',
+    bgHeader: '#202328',
+    bgSurface: '#262a31',
+    bgNode: '#24282f',
+    bgNodeCode: '#1c1f25',
+    bgSubtle: '#1d2025',
+    dotColor: 'rgba(226, 229, 234, 0.10)',
+    border: '#343942',
+    borderStrong: '#474f5c',
+    textPrimary: '#e2e5ea',
+    textSecondary: '#aeb5c0',
+    textMuted: '#7d8593',
+    textCode: '#d8dce3',
+    accentFocus: '#5b90d8',
+    emerald: '#46a874',
+    emeraldBg: 'rgba(70, 168, 116, 0.13)',
+    amber: '#d49a3a',
+    amberBg: 'rgba(212, 154, 58, 0.13)',
+    rose: '#df6268',
+    roseBg: 'rgba(223, 98, 104, 0.13)',
+    cyan: '#aeb5c0',
+    purple: '#aeb5c0',
+    shadowOpacity: 0.42
   }
 };
 
@@ -243,15 +247,15 @@ export function formatVal(val: unknown): string {
 }
 
 export function getNodeAccent(node: GraphNode): string {
-  // Industrial Grayscale Discipline (Rule 10): neutral graphite by default; signal colors for proofs & actions
+  // Industrial Matte Workstation Discipline (Rule 10): neutral graphite by default; restrained signals for proofs & actions
   if (node.kind === 'invariant' || node.kind === 'proof_rule' || node.kind === 'lean_theorem' || node.kind === 'validator' || node.kind === 'tpl_root') {
-    return '#15803d';
+    return '#1f7a4c';
   }
   if (node.kind === 'action' || node.kind === 'state_machine' || node.kind === 'effect' || node.kind === 'tpl_trigger') {
-    return '#b45309';
+    return '#a16207';
   }
-  if (node.kind === 'group') return '#71717a';
-  return '#52525b';
+  if (node.kind === 'group') return '#646e7c';
+  return '#444c57';
 }
 
 function getNodeTypeBadge(node: GraphNode): string {

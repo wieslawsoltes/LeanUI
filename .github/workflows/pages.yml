@@ -46,6 +46,7 @@ jobs:
           npm run test --workspace=@leanui/core
           npm run test --workspace=@leanui/verifier
           npm run test:codegen
+          npm run test --workspace=@leanui/cli
 
       - name: Cache Lean 4 WASM Init assets
         id: cache-lean-wasm
@@ -73,11 +74,14 @@ jobs:
             echo "::warning::Could not fetch Lean 4 WASM Init assets; deploying Studio with static/TS verification only."
           fi
 
-      - name: Build LeanUI Studio static bundle
-        run: npm run build --workspace=@leanui/studio
-
-      - name: Build LeanUI Documentation Portal into Pages artifact
-        run: npm run build:docs
+      - name: Build LeanUI Studio static bundle & auto-generated Documentation Portal
+        run: |
+          npm run build --workspace=@leanui/studio
+          test -f apps/studio/dist/docs/index.html
+          test -f apps/studio/dist/docs/assets/diagrams/studio-app-overview.svg
+          test -f apps/studio/dist/docs/assets/diagrams/studio-agentic-inline-bar.svg
+          test -f apps/studio/dist/docs/assets/diagrams/panel-scm.svg
+          test -f apps/studio/dist/docs/assets/diagrams/studio-visual-diff-workbench.svg
 
       - name: Copy generated standalone examples & .nojekyll into Pages artifact
         run: |

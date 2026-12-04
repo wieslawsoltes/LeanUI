@@ -18,7 +18,18 @@ test('@leanui/codegen-diagrams renders SVG diagrams, Studio snapshots & trace te
 
   const appSvg = renderDiagramSvg(ctr, { mode: 'studio_app', solution: sln, theme: 'dark' });
   assert.ok(appSvg.svg.includes('studio-topbar'));
-  assert.equal(ALL_STUDIO_SNAPSHOT_PANELS.length, 14);
+  assert.ok(appSvg.svg.includes('⌘I'));
+  assert.equal(ALL_STUDIO_SNAPSHOT_PANELS.length, 15);
+
+  const scmSvg = renderDiagramSvg(ctr, { mode: 'panel', panelId: 'scm', theme: 'light' });
+  assert.ok(scmSvg.svg.includes('COMMIT HISTORY DAG'));
+  assert.ok(scmSvg.svg.includes('Visual Diff'));
+
+  const agentBarSvg = renderDiagramSvg(ctr, { mode: 'studio_app', solution: sln, showInlineAgentBar: true, theme: 'light' });
+  assert.ok(agentBarSvg.svg.includes('Inline Agent'));
+
+  const diffWbSvg = renderDiagramSvg(ctr, { mode: 'studio_app', solution: sln, showVisualDiffWorkbench: true, theme: 'dark' });
+  assert.ok(diffWbSvg.svg.includes('Visual Diff Workbench'));
 
   const frames = simulateSampleTimeline(ctr, 4);
   assert.equal(frames.length, 4);
