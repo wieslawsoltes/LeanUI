@@ -164,7 +164,13 @@ export const UI_ICONS = {
   chartLine: `<path d="M2.2 13.2h11.6M2.2 2.8v10.4"/><path d="M3.8 10.6l2.8-3.4 2.4 1.8 3.6-4.8"/>`,
   tableGrid: `<rect x="2" y="2.8" width="12" height="10.4" rx="1.2" fill="currentColor" fill-opacity="0.08"/><path d="M2 6h12M2 9.6h12M6.2 6v7.2M10.2 6v7.2"/>`,
   formCheck: `<rect x="2.5" y="2.5" width="11" height="11" rx="1.3" fill="currentColor" fill-opacity="0.09"/><path d="M5.2 8.2l1.8 1.8 3.8-4"/>`,
-  sigma: `<path d="M11.8 3.2H4.4L9 8l-4.6 4.8h7.4"/>`
+  sigma: `<path d="M11.8 3.2H4.4L9 8l-4.6 4.8h7.4"/>`,
+  gitBranch: `<circle cx="4.5" cy="3.5" r="1.6" fill="currentColor" fill-opacity="0.16"/><circle cx="4.5" cy="12.5" r="1.6" fill="currentColor" fill-opacity="0.16"/><circle cx="11.5" cy="5.5" r="1.6" fill="currentColor" fill-opacity="0.16"/><path d="M4.5 5.1v5.8M11.5 7.1c0 2.5-2.2 3.4-7 3.4"/>`,
+  gitCommit: `<circle cx="8" cy="8" r="2.6" fill="currentColor" fill-opacity="0.16"/><path d="M1.8 8h3.6M10.6 8h3.6"/>`,
+  gitMerge: `<circle cx="4.5" cy="3.5" r="1.6" fill="currentColor" fill-opacity="0.16"/><circle cx="4.5" cy="12.5" r="1.6" fill="currentColor" fill-opacity="0.16"/><circle cx="11.5" cy="10.5" r="1.6" fill="currentColor" fill-opacity="0.16"/><path d="M4.5 5.1v5.8M4.5 5.5c0 2.6 2.5 5 5.4 5"/>`,
+  gitCompare: `<circle cx="4" cy="4" r="1.5" fill="currentColor" fill-opacity="0.14"/><circle cx="12" cy="12" r="1.5" fill="currentColor" fill-opacity="0.14"/><path d="M4 5.5v6.5M12 10.5V4M9.8 5.8L12 3.6l2.2 2.2M6.2 10.2L4 12.4l-2.2-2.2"/>`,
+  gitStash: `<rect x="2.2" y="3" width="11.6" height="3.2" rx="0.8" fill="currentColor" fill-opacity="0.14"/><path d="M3.2 6.2v6.2a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1V6.2"/><path d="M8 8v3.6M6.4 10L8 11.6 9.6 10"/>`,
+  wandFix: `<path d="M2.5 13.5l7.2-7.2M8.4 5l2.6 2.6M11 2.2v1.6M13.8 5h-1.6M6.4 2.4l.8 1.2M13.2 9.4l-1.2-.8"/>`
 } as const;
 
 export type UiIconName = keyof typeof UI_ICONS;
@@ -468,7 +474,8 @@ const DOCK_PANEL_ICONS: Record<string, UiIconName> = {
   uno: 'unoBolt',
   ferro: 'rustGear',
   console: 'console',
-  mcp: 'agent'
+  mcp: 'agent',
+  scm: 'gitBranch'
 };
 
 export function renderDockPanelIcon(panelId: string, size = 13): string {
@@ -752,6 +759,10 @@ export function hydrateStaticStudioIcons(root: ParentNode = document): void {
   setBtnIcon('shortcutsHelpBtn', 'help', 14);
   setBtnIcon('viewPrefsMenuBtn', 'settings', 14);
   setBtnIcon('maximizeCenterBtn', 'maximize', 13);
+  const tbAgentIco = root.querySelector<HTMLElement>('#topbarAgentBtn .tb-agent-ico');
+  if (tbAgentIco) tbAgentIco.innerHTML = renderIcon('sparkle', { size: 13 });
+  const tbBranchIco = root.querySelector<HTMLElement>('#topbarBranchPill .tb-branch-ico');
+  if (tbBranchIco) tbBranchIco.innerHTML = renderIcon('gitBranch', { size: 13 });
 
   // 5. Hydrate Panels Menu (#panelsMenu)
   root.querySelectorAll<HTMLButtonElement>('#panelsMenu .dropdown-item[data-focus-panel]').forEach((btn) => {

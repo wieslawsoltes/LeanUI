@@ -87,6 +87,8 @@ export const STUDIO_SHORTCUT_GROUPS: ShortcutGroup[] = [
     items: [
       { keys: '?  /  F1  /  ⌘/Ctrl + /', action: 'Open Keyboard Shortcuts & Context Menus Help' },
       { keys: '⌘/Ctrl + K  or  ⌘/Ctrl + P', action: 'Open Command Palette & Universal Search' },
+      { keys: '⌘/Ctrl + I', action: 'Open Inline Contextual AI Agent Command Bar (with live selection, diagnostics & VCS context)' },
+      { keys: '⌘/Ctrl + Shift + G', action: 'Focus Source Control, Revision History & Visual Diff Panel' },
       { keys: '⌘/Ctrl + S  (⇧S: Save As)', action: 'Save Solution workspace (.leanui-sln.json)' },
       { keys: '⌘/Ctrl + Z  /  ⌘⇧Z · ⌘Y', action: 'Undo / Redo across Graph & Designer' },
       { keys: '⌘/Ctrl + Shift + L', action: 'Run Real Lean 4 Kernel Verification (λ Prove)' },

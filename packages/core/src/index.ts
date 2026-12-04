@@ -21,3 +21,5 @@ export * from './logic/index.js';
 export * from './presets/index.js';
 export * from './templates/index.js';
 export * from './solution/index.js';
+export * from './vcs/index.js';
+export * from './agent/index.js';

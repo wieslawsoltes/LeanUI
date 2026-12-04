@@ -28,7 +28,8 @@ export type DockPanelId =
   | 'uno'
   | 'ferro'
   | 'console'
-  | 'mcp';
+  | 'mcp'
+  | 'scm';
 export type DockPresetKey = 'ide' | 'graph' | 'design' | 'architecture';
 
 interface DockZoneState {
@@ -79,7 +80,8 @@ const PANEL_META: Record<DockPanelId, { label: string; short: string; icon: stri
   uno: { label: 'Uno 7', short: 'Uno', icon: '⚡', elId: 'panel-uno' },
   ferro: { label: 'FerroUI', short: 'Ferro', icon: '🦀', elId: 'panel-ferro' },
   console: { label: 'Console', short: 'Log', icon: '▤', elId: 'panel-console' },
-  mcp: { label: 'Agent', short: 'Agent', icon: '🤖', elId: 'panel-mcp' }
+  mcp: { label: 'Agent', short: 'Agent', icon: '🤖', elId: 'panel-mcp' },
+  scm: { label: 'Changes', short: 'Git', icon: '⎇', elId: 'panel-scm' }
 };
 
 const ZONE_LABELS: Record<DockZoneId, string> = {
@@ -89,7 +91,7 @@ const ZONE_LABELS: Record<DockZoneId, string> = {
   centerSplit: 'Center Split'
 };
 
-const STORAGE_KEY = 'leanui_dock_layout_v10';
+const STORAGE_KEY = 'leanui_dock_layout_v11';
 
 export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
   switch (preset) {
@@ -97,7 +99,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'graph',
         zones: {
-          left: { panels: ['palette', 'explorer', 'inspector'], active: 'palette', secondaryActive: null, splitRatio: 0.52, collapsed: false, size: 224 },
+          left: { panels: ['palette', 'explorer', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.52, collapsed: false, size: 224 },
           right: { panels: ['preview', 'mcp', 'monitor', 'proofs', 'lean', 'html', 'tsx', 'uno', 'ferro'], active: 'preview', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 300 },
           bottom: { panels: ['console', 'debug'], active: 'console', secondaryActive: null, splitRatio: 0.55, collapsed: true, size: 112 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
@@ -108,7 +110,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'design',
         zones: {
-          left: { panels: ['palette', 'explorer', 'inspector'], active: 'palette', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 220 },
+          left: { panels: ['palette', 'explorer', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 220 },
           right: { panels: ['preview', 'mcp', 'monitor', 'proofs', 'lean', 'html', 'tsx', 'uno', 'ferro'], active: 'preview', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 300 },
           bottom: { panels: ['console', 'debug'], active: 'console', secondaryActive: null, splitRatio: 0.52, collapsed: true, size: 108 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
@@ -119,7 +121,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'architecture',
         zones: {
-          left: { panels: ['explorer', 'palette', 'inspector'], active: 'explorer', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 232 },
+          left: { panels: ['explorer', 'palette', 'inspector', 'scm'], active: 'explorer', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 232 },
           right: { panels: ['proofs', 'mcp', 'lean', 'html', 'tsx', 'uno', 'ferro'], active: 'proofs', secondaryActive: 'lean', splitRatio: 0.48, collapsed: false, size: 360 },
           bottom: { panels: ['debug', 'monitor', 'console'], active: 'debug', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 132 },
           centerSplit: { panels: ['preview'], active: 'preview', secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
@@ -131,7 +133,7 @@ export function getPresetLayout(preset: DockPresetKey): DockLayoutState {
       return {
         preset: 'ide',
         zones: {
-          left: { panels: ['palette', 'explorer', 'inspector'], active: 'palette', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 224 },
+          left: { panels: ['palette', 'explorer', 'inspector', 'scm'], active: 'palette', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 224 },
           right: { panels: ['preview', 'mcp', 'monitor', 'proofs', 'lean', 'html', 'tsx', 'uno', 'ferro'], active: 'preview', secondaryActive: null, splitRatio: 0.5, collapsed: false, size: 292 },
           bottom: { panels: ['console', 'debug'], active: 'console', secondaryActive: null, splitRatio: 0.54, collapsed: false, size: 108 },
           centerSplit: { panels: [], active: null, secondaryActive: null, splitRatio: 0.5, collapsed: true, size: 340 }
@@ -323,7 +325,8 @@ export class DockManager {
       uno: 'right',
       ferro: 'right',
       console: 'bottom',
-      mcp: 'bottom'
+      mcp: 'bottom',
+      scm: 'left'
     };
 
     for (const pid of validIds) {

@@ -8,7 +8,8 @@ export type GuidelineTopic =
   | 'proofs'
   | 'design_system'
   | 'templates'
-  | 'genui';
+  | 'genui'
+  | 'agentic_vcs';
 
 export interface GuidelineSection {
   id: Exclude<GuidelineTopic, 'all'>;
@@ -177,6 +178,31 @@ export const LEANUI_ARCHITECTURE_GUIDELINES: GuidelineSection[] = [
       'Making 15 sequential single-node tool calls when one `build_view_ui` or `edit_graph_batch` call suffices.'
     ],
     recommendedTools: ['render_genui_card', 'describe_node_kinds', 'search_solution', 'auto_fix_diagnostics']
+  },
+  {
+    id: 'agentic_vcs',
+    title: 'Rule 11: Bidirectional Agentic Integration & Revision Control (VCS)',
+    summary:
+      'Every feature, panel, and mutation in LeanUI MUST participate in the bottom-to-top Context Envelope, reversible AgentChangeSet proposals, and semantic Revision Control (VCS) + Visual Diff pipeline.',
+    rules: [
+      'Always capture live workspace context via `leanui_agent_context_snapshot` before proposing non-trivial edits.',
+      'Prefer `leanui_agent_propose_changeset` + `leanui_agent_apply_changeset(createCheckpoint=true)` so human engineers can visually inspect node, wire, proof, and 5-target code diffs before committing.',
+      'Use `leanui_vcs_status`, `leanui_vcs_diff`, `leanui_vcs_branch`, and `leanui_vcs_commit` for clean branch isolation, per-hunk staging, and proof-annotated commit checkpoints.'
+    ],
+    antiPatterns: [
+      'Mutating graphs silently without exposing a reviewable ChangeSet or VCS checkpoint.',
+      'Building isolated UI panels that do not emit context into AgentContextEnvelope or accept top-down focus highlights.'
+    ],
+    recommendedTools: [
+      'leanui_agent_context_snapshot',
+      'leanui_agent_propose_changeset',
+      'leanui_agent_apply_changeset',
+      'leanui_vcs_status',
+      'leanui_vcs_diff',
+      'leanui_vcs_commit',
+      'leanui_vcs_branch',
+      'leanui_vcs_log'
+    ]
   }
 ];
 
@@ -209,6 +235,7 @@ export function buildCompactAgentGuidelinesPrompt(): string {
     '   - `describe_node_kinds` / `search_solution`: inspect exact port IDs & search entire Solution without guessing.',
     '   - `auto_fix_diagnostics`: automatically repair WCAG contrast, missing labels, and broken workflow links.',
     '4. Graph Hygiene: Keep modules <35 nodes, group logical sections, run `apply_layout(mode="grouped")`, and verify errorCount = 0 with `verify_graph` / `verify_solution`.',
-    '5. GenUI Cards (16 interactive widgets): Use `render_genui_card` (`live_preview`, `genui_spec_app`, `viewmodel_workbench`, `fsm_simulator`, `control_template_showcase`, `data_explorer`, `code_inspector`, `trace_debugger`, `solution_map`, `kpi_dashboard`, `proof_matrix`, `wcag_palette`, `action_checklist`, `diff_summary`, `interactive_form`, `guidelines_browser`) to render rich live interactive UI directly in Studio chat.'
+    '5. GenUI Cards (16 interactive widgets): Use `render_genui_card` (`live_preview`, `genui_spec_app`, `viewmodel_workbench`, `fsm_simulator`, `control_template_showcase`, `data_explorer`, `code_inspector`, `trace_debugger`, `solution_map`, `kpi_dashboard`, `proof_matrix`, `wcag_palette`, `action_checklist`, `diff_summary`, `interactive_form`, `guidelines_browser`) to render rich live interactive UI directly in Studio chat.',
+    '6. Rule 11 Agentic & VCS Discipline: Inspect context (`leanui_agent_context_snapshot`), propose reviewable ChangeSets (`leanui_agent_propose_changeset`), inspect semantic/code diffs (`leanui_vcs_diff`), and record clean verified commits (`leanui_vcs_commit`).'
   ].join('\n');
 }

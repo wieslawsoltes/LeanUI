@@ -171,6 +171,8 @@ const DOC_SECTIONS = [
     pages: [
       { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (208 Kinds)', badge: 'Ref' },
       { file: '24-vector-design-heuristics-and-figma-export-reference.md', slug: '24-vector-design-heuristics-and-figma-export-reference', label: 'Vector Design & Figma Export Ref', badge: 'New' },
+      { file: '25-agentic-ide-and-context-protocol-reference.md', slug: '25-agentic-ide-and-context-protocol-reference', label: 'Agentic IDE & Rule 11 Protocol', badge: 'New' },
+      { file: '26-revision-control-visual-diff-and-git-reference.md', slug: '26-revision-control-visual-diff-and-git-reference', label: 'Revision Control, Visual Diff & Git', badge: 'New' },
       { file: '23-shaders-webgpu-webgl-reference.md', slug: '23-shaders-webgpu-webgl-reference', label: 'WebGPU / WebGL2 Shaders Ref', badge: 'New' },
       { file: '22-dcs-scada-hmi-reference.md', slug: '22-dcs-scada-hmi-reference', label: 'DCS / SCADA / HMI Reference', badge: 'Ref' },
       { file: '21-universal-atomic-blocks-cow-reference.md', slug: '21-universal-atomic-blocks-cow-reference', label: 'Universal Atomic & CoW Ref', badge: 'Ref' },

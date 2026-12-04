@@ -17,7 +17,9 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 59, 'Should expose all 59 full-IDE, macro & vector-design MCP tools');
+  assert.equal(toolsRes.result.tools.length, 67, 'Should expose all 67 full-IDE, macro, vector-design, VCS & agentic MCP tools');
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'leanui_vcs_status'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'leanui_agent_propose_changeset'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'generate_vector_design'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'audit_design_heuristics'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'export_figma_design'));
@@ -460,7 +462,7 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 59);
+  assert.equal(caps.result.structuredContent.toolCount, 67);
   assert.equal(caps.result.structuredContent.nodeKindCount, 87);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module
@@ -629,7 +631,7 @@ test('High-velocity macro MCP tools: guidelines, node catalog, search, DAG refs,
 
   // 1. Guidelines & node catalog
   const gRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 301, method: 'tools/call', params: { name: 'get_architecture_guidelines', arguments: { topic: 'all' } } });
-  assert.equal(gRes.result.structuredContent.sectionCount, 9);
+  assert.equal(gRes.result.structuredContent.sectionCount, 10);
   assert.ok(gRes.result.structuredContent.markdown.includes('Multi-Project Solution Structure'));
 
   const descRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 302, method: 'tools/call', params: { name: 'describe_node_kinds', arguments: { kinds: ['state', 'button', 'stat'] } } });
@@ -957,4 +959,55 @@ test('Vector Design & Real Figma Export MCP tools: generate_vector_design, audit
   assert.ok(exportRes.result.structuredContent.figmaDocumentJson.includes('"DOCUMENT"'));
   assert.ok(exportRes.result.structuredContent.dtcgTokens.$schema);
   assert.ok(exportRes.result.structuredContent.designSvg.includes('<svg'));
+});
+
+test('Rule 11 MCP tools: VCS status/branch/diff/commit/log & Agentic Context + ChangeSet proposals', async () => {
+  const mcp = new LeanUIMcpServer({ leanProjectDir: LEAN_PROJECT_DIR, initialPreset: 'cart' });
+
+  // 1. Capture live context snapshot
+  const ctxRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 701,
+    method: 'tools/call',
+    params: { name: 'leanui_agent_context_snapshot', arguments: { stageMode: 'graph' } }
+  });
+  assert.equal(ctxRes.result.structuredContent.vcsSummary.branch, 'main');
+
+  // 2. Propose a reversible ChangeSet via /prove
+  const propRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 702,
+    method: 'tools/call',
+    params: { name: 'leanui_agent_propose_changeset', arguments: { command: '/prove' } }
+  });
+  assert.equal(propRes.result.structuredContent.ok, true);
+  const csId = propRes.result.structuredContent.changeSet.id;
+  assert.ok(csId);
+
+  // 3. Apply ChangeSet + create verified VCS checkpoint
+  const applyRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 703,
+    method: 'tools/call',
+    params: { name: 'leanui_agent_apply_changeset', arguments: { changeSetId: csId, action: 'apply', createCheckpoint: true } }
+  });
+  assert.equal(applyRes.result.structuredContent.ok, true);
+  assert.ok(applyRes.result.structuredContent.commitShortId);
+
+  // 4. Create branch, check status, diff & log
+  const brRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 704,
+    method: 'tools/call',
+    params: { name: 'leanui_vcs_branch', arguments: { action: 'create', name: 'agent/exp', checkout: true } }
+  });
+  assert.equal(brRes.result.structuredContent.activeBranch, 'agent/exp');
+
+  const logRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 705,
+    method: 'tools/call',
+    params: { name: 'leanui_vcs_log', arguments: {} }
+  });
+  assert.ok(logRes.result.structuredContent.commits.length >= 2);
 });

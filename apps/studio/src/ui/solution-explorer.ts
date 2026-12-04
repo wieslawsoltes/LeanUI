@@ -530,6 +530,21 @@ export class SolutionExplorerController {
         this.showTreeContextMenu(e.clientX, e.clientY, [
           { label: `Open '${found.module.name}'`, onClick: () => this.callbacks.openModuleTab(modId) },
           { label: 'Pin to Multi-View Board', onClick: () => this.callbacks.pinModuleToMultiView(modId, true) },
+          {
+            label: `Ask Agent about '${found.module.name}'…`,
+            shortcut: '⌘I',
+            onClick: () => {
+              this.callbacks.openModuleTab(modId);
+              this.callbacks.openInlineAgent?.({ initialPrompt: '/explain', source: 'solution-explorer' });
+            }
+          },
+          {
+            label: 'Visual Diff vs HEAD',
+            onClick: () => {
+              this.callbacks.openModuleTab(modId);
+              this.callbacks.openVisualDiff?.();
+            }
+          },
           { sep: true, label: '' },
           { label: 'Rename Module…', onClick: () => this.promptRenameModule(modId) },
           {

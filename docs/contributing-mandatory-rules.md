@@ -112,3 +112,18 @@ LeanUI enforces an **ISA-101 High-Performance HMI + Linear/Geist Industrial Gray
 4. **Universal Stock-Default CodeGen**: Generated exports (`HTML`, `React`, `Uno Platform`, `FerroUI`) MUST NOT generate unnecessary theme boilerplate — rely on stock platform controls + explicit graph-modeled styles, and share identical industrial neutral fallbacks so generated targets never diverge.
 
 See the complete specification: **[Industrial Grayscale Design System & Mandatory Rules (Rule 10) →](./guide-industrial-grayscale-design-system.md)**.
+
+---
+
+## Rule 11 · Mandatory Full-Stack Bidirectional Agentic Integration & Revision Control (Hard Rule)
+
+Every new feature, updated panel, stage mode, node kind, diagnostic, or code generator in LeanUI MUST follow the **Bottom-to-Top & Top-to-Bottom Agentic IDE + Revision Control Contract**:
+
+1. **Bottom-to-Top Context (`AgentContextEnvelope`)**: Every interactive surface MUST report its active selection, stage, diagnostics, and revision status into `packages/core/src/agent/index.ts` and offer quiet, non-obstructive contextual Agent triggers (`⌘I` inline command bar, context menu `Ask Agent…`, diagnostic `Fix`, Inspector `Agent` button) with zero permanent toolbar clutter.
+2. **Top-to-Bottom Reversible Proposals (`AgentChangeSet`)**: Every AI mutation MUST emit a reviewable, per-hunk `AgentChangeSet` that highlights affected nodes/wires on the live canvas, opens cleanly in the 4-Tab Visual Diff Workbench, supports Accept / Partial Accept / Accept & Checkpoint / Reject, and never mutates graphs silently.
+3. **Revision Control, Visual Diff & Git Coverage (`packages/core/src/vcs/index.ts`)**: All graph, property, proof, and 5-target generated code changes MUST diff cleanly across `HEAD`, `Staged`, `Working Tree`, branches (3-way semantic merge), `.patch` exports, and the Local Git Bridge (`#panel-scm`).
+4. **MCP / ACP Tool Parity (`packages/mcp-server`)**: Every new capability MUST ship matching MCP tools so external agents and built-in Studio agents share the exact same foundation.
+
+See the complete references:
+- **[Bidirectional Agentic IDE & Context Protocol Reference (Rule 11) →](./25-agentic-ide-and-context-protocol-reference.md)**
+- **[Revision Control (VCS), Visual Diff Workbench & Local Git Reference →](./26-revision-control-visual-diff-and-git-reference.md)**

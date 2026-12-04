@@ -12,6 +12,7 @@ import './styles/spatial-views.css';
 import './styles/studio-dnd.css';
 import './styles/design-canvas.css';
 import './styles/ui-hierarchy.css';
+import './styles/scm-agent.css';
 
 import {
   COMPACT_VIEW_CSS,
@@ -186,7 +187,14 @@ import {
   openSolutionFromLocalFolder,
   pullModulesFromLocalFolder
 } from './ui/folder-sync.js';
-import { applyCanvasDiffHighlights, openGraphDiffDialog } from './ui/graph-diff.js';
+import { applyCanvasDiffHighlights, openGraphDiffDialog, syncLiveCanvasDiffOverlay } from './ui/graph-diff.js';
+import { renderScmPanel, resetScmForLoadedGraph } from './ui/scm-panel.js';
+import {
+  applyAgentProposalById,
+  openInlineAgentBar,
+  rejectAgentProposalById,
+  syncAgenticIdeSignals
+} from './ui/agent-bridge.js';
 import { openSampleSelectorDialog } from './ui/sample-selector-dialog.js';
 import { openNewItemDialog, openNewProjectDialog, openSolutionHubDialog } from './ui/solution-dialogs.js';
 import {
@@ -346,6 +354,15 @@ const callbacks: StudioCallbacks = {
     else if (state.centerStageMode === 'design' || state.centerStageMode === 'design_split') {
       renderDesignCanvasStage(state, getDesignStageCallbacks());
     }
+  },
+  renderScm: () => renderScmPanel(state, callbacks),
+  openVisualDiff: (opts) => openGraphDiffDialog(state, callbacks, opts),
+  openInlineAgent: (opts) => openInlineAgentBar(state, callbacks, opts),
+  applyProposalChangeSet: (changeSetId, opts) => {
+    applyAgentProposalById(state, callbacks, changeSetId, opts);
+  },
+  rejectProposalChangeSet: (changeSetId, hunkId) => {
+    rejectAgentProposalById(state, callbacks, changeSetId, hunkId);
   }
 };
 
@@ -1042,11 +1059,14 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   renderVerificationUI(state, callbacks);
   renderProofsPanel(state, callbacks);
   renderNodes(state, callbacks);
+  syncLiveCanvasDiffOverlay(state, callbacks);
   applyCanvasDiffHighlights();
   if (!skipInspector) renderInspector(state, callbacks);
   if (rebuildPreview) renderPreviewStructure(state, callbacks);
   else updatePreviewBindings(state, callbacks);
   renderDebuggerPanel(state, callbacks);
+  renderScmPanel(state, callbacks);
+  syncAgenticIdeSignals(state);
   solutionExplorer?.render();
   syncAppTitleInput();
   updateHistoryButtons();
@@ -2806,6 +2826,8 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
       }
       items.push(`<button type="button" class="ctx-item" data-ctx="toggleBp">${state.debug.breakpoints.has(targetNode.id) ? '● Remove Breakpoint' : '○ Toggle Breakpoint'} <span class="ctx-kbd">F9</span></button>`);
     }
+    items.push(`<button type="button" class="ctx-item accent" data-ctx="agentAsk">✦ Ask Agent about Selection… <span class="ctx-kbd">⌘I</span></button>`);
+    items.push(`<button type="button" class="ctx-item" data-ctx="nodeDiff">⇄ Visual Diff vs HEAD</button>`);
     items.push(`<button type="button" class="ctx-item" data-ctx="inspect">⚙ Inspect Properties</button>`);
     items.push(`<button type="button" class="ctx-item" data-ctx="dup">Duplicate <span class="ctx-kbd">⌘D</span></button>`);
     items.push(`<button type="button" class="ctx-item" data-ctx="copy">Copy <span class="ctx-kbd">⌘C</span></button>`);
@@ -2925,6 +2947,18 @@ function openContextMenu(clientX: number, clientY: number, targetNodeId?: string
         case 'toggleBp':
           if (targetNode) toggleBreakpoint(targetNode.id);
           break;
+        case 'agentAsk':
+          openInlineAgentBar(state, callbacks, {
+            focusNodeIds: targetNode ? [targetNode.id] : Array.from(state.selectedNodeIds),
+            source: 'graph-context-menu'
+          });
+          break;
+        case 'nodeDiff':
+          openGraphDiffDialog(state, callbacks, {
+            initialTab: 'nodes',
+            focusNodeId: targetNode?.id
+          });
+          break;
         case 'fitView':
           fitGraphToView(state, callbacks.renderEdges, callbacks, { selectedOnly: state.selectedNodeIds.size > 0 });
           break;
@@ -3035,6 +3069,9 @@ function loadSpecGraph(graph: SpecGraph, resetHistory = true): void {
   state.leanProof.lastProvedCode = null;
   cancelWiring(state, callbacks);
   syncRuntimeStateSchema(state, true);
+  if (resetHistory) {
+    resetScmForLoadedGraph(state, 'loaded snapshot');
+  }
   refreshAll({ rebuildPreview: true });
   requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
 }
@@ -3250,6 +3287,32 @@ function bootstrap(): void {
   getRequiredEl('templatesBtn').addEventListener('click', () => templatesDialog.open());
   getRequiredEl('paletteTemplatesBtn').addEventListener('click', () => templatesDialog.open());
   getRequiredEl('searchNodesBtn').addEventListener('click', () => searchDialog.open());
+  document.getElementById('topbarAgentBtn')?.addEventListener('click', () => {
+    openInlineAgentBar(state, callbacks, { source: 'topbar' });
+  });
+  document.getElementById('topbarBranchPill')?.addEventListener('click', () => {
+    dockManager.focusPanel('scm');
+    renderScmPanel(state, callbacks);
+  });
+  window.addEventListener('leanui:open-visual-diff', (ev) => {
+    const detail = (ev as CustomEvent<{ proposalId?: string }>).detail;
+    openGraphDiffDialog(state, callbacks, { proposalId: detail?.proposalId });
+  });
+  window.addEventListener('leanui:open-inline-agent', (ev) => {
+    const detail = (ev as CustomEvent<{ initialPrompt?: string; autoRun?: boolean; focusNodeIds?: string[]; source?: string }>).detail;
+    openInlineAgentBar(state, callbacks, detail || {});
+  });
+  window.addEventListener('leanui:handoff-agent-workbench', (ev) => {
+    const detail = (ev as CustomEvent<{ prompt?: string }>).detail;
+    dockManager.focusPanel('mcp');
+    requestAnimationFrame(() => {
+      const ta = document.getElementById('agentPromptInput') as HTMLTextAreaElement | null;
+      if (ta && detail?.prompt) {
+        ta.value = detail.prompt;
+        ta.focus();
+      }
+    });
+  });
   getRequiredEl('openWorkflowTabBtn').addEventListener('click', () => setCenterStageMode('stages'));
   document.getElementById('stageGraphBtn')?.addEventListener('click', () => setCenterStageMode('graph'));
   document.getElementById('stageDesignSplitBtn')?.addEventListener('click', () => setCenterStageMode('design_split'));
@@ -3474,8 +3537,11 @@ function bootstrap(): void {
             { id: 'mob_proofs', icon: '✓', label: 'Formal Proofs & Visualizer', checked: state.mobileTab === 'proofs', onSelect: () => setMobileTab('proofs') },
             { id: 'mob_monitor', icon: '⏱', label: 'State & Invariant Timeline', checked: state.mobileTab === 'monitor', onSelect: () => setMobileTab('monitor') },
             { kind: 'separator' },
-            { kind: 'heading', label: 'AI & Generated Code' },
-            { id: 'mob_mcp', icon: '🤖', label: 'AI Agent & MCP', checked: state.mobileTab === 'mcp', onSelect: () => setMobileTab('mcp') },
+            { kind: 'heading', label: 'AI, Source Control & Generated Code' },
+            { id: 'mob_inline_agent', icon: '✨', label: 'Inline Agent Bar (⌘I)', onSelect: () => openInlineAgentBar(state, callbacks, { source: 'mobile-menu' }) },
+            { id: 'mob_scm', icon: 'ico:gitBranch', label: 'Source Control & Changes', checked: state.mobileTab === 'scm', onSelect: () => setMobileTab('scm') },
+            { id: 'mob_vdiff', icon: 'ico:gitCompare', label: 'Visual Graph & Code Diff…', onSelect: () => openGraphDiffDialog(state, callbacks) },
+            { id: 'mob_mcp', icon: '🤖', label: 'AI Agent & MCP Workbench', checked: state.mobileTab === 'mcp', onSelect: () => setMobileTab('mcp') },
             { id: 'mob_lean', icon: 'λ', label: 'Lean 4 Specification', checked: state.mobileTab === 'lean', onSelect: () => setMobileTab('lean') },
             { id: 'mob_html', icon: '◇', label: 'Standalone HTML', checked: state.mobileTab === 'html', onSelect: () => setMobileTab('html') },
             { id: 'mob_tsx', icon: '⚛', label: 'React TSX', checked: state.mobileTab === 'tsx', onSelect: () => setMobileTab('tsx') },
@@ -4555,6 +4621,17 @@ function bootstrap(): void {
     if (mod && (key === 'k' || key === 'p')) {
       e.preventDefault();
       searchDialog.open();
+      return;
+    }
+    if (mod && !e.shiftKey && key === 'i') {
+      e.preventDefault();
+      openInlineAgentBar(state, callbacks, { source: 'shortcut-cmd-i' });
+      return;
+    }
+    if (mod && e.shiftKey && key === 'g') {
+      e.preventDefault();
+      dockManager.focusPanel('scm');
+      renderScmPanel(state, callbacks);
       return;
     }
     if (mod && key === 's') {

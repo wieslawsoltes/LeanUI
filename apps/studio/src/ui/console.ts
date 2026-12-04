@@ -113,10 +113,15 @@ export function renderVerificationUI(state: StudioState, callbacks: StudioCallba
 
   const staticRows = state.diagnostics.map((d, idx) => {
     const icon = renderIcon(d.severity === 'error' ? 'errorCircle' : d.severity === 'warning' ? 'alertTriangle' : 'checkCircle', { size: 12 });
+    const fixBtn =
+      d.severity === 'error' || d.severity === 'warning'
+        ? `<button type="button" class="diag-fix-btn" data-diag-fix="${idx}" title="Fix diagnostic [${escapeHtml(d.code)}] with Agent">${renderIcon('sparkle', { size: 10 })} Fix</button>`
+        : '';
     return `
       <div class="diag-row ${d.severity}" data-diag-idx="${idx}">
         <span class="diag-tag" style="display:inline-flex;align-items:center;gap:4px">${icon} [${escapeHtml(d.code)}]</span>
         <span>${escapeHtml(d.message)}</span>
+        ${fixBtn}
       </div>
     `;
   });
@@ -149,6 +154,20 @@ export function renderVerificationUI(state: StudioState, callbacks: StudioCallba
   body.querySelectorAll<HTMLElement>('[data-sln-mod]').forEach((row) => {
     row.addEventListener('click', () => {
       if (row.dataset.slnMod) callbacks.openModuleTab(row.dataset.slnMod);
+    });
+  });
+
+  body.querySelectorAll<HTMLButtonElement>('[data-diag-fix]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const d = state.diagnostics[Number(btn.dataset.diagFix)];
+      if (!d) return;
+      callbacks.openInlineAgent?.({
+        initialPrompt: `/fix [${d.code}] ${d.message}`,
+        autoRun: true,
+        focusNodeIds: d.nodeId ? [d.nodeId] : undefined,
+        source: 'console-diagnostic'
+      });
     });
   });
 

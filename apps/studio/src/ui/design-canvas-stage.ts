@@ -890,6 +890,24 @@ function openDesignLayerContextMenu(
       icon: '⚙',
       label: 'Focus Node Inspector',
       onSelect: () => callbacks.focusInspector?.()
+    },
+    {
+      id: 'vd_ctx_agent_ask',
+      icon: '✨',
+      label: 'Ask Agent about Layer…',
+      shortcut: '⌘I',
+      tone: 'accent',
+      onSelect: () => {
+        window.dispatchEvent(new CustomEvent('leanui:open-inline-agent', { detail: { focusNodeIds: [nodeId], source: 'design-layer' } }));
+      }
+    },
+    {
+      id: 'vd_ctx_agent_design_fix',
+      icon: 'ico:wandFix',
+      label: 'Auto-Fix Design Heuristics with Agent',
+      onSelect: () => {
+        window.dispatchEvent(new CustomEvent('leanui:open-inline-agent', { detail: { initialPrompt: '/design', autoRun: true, focusNodeIds: [nodeId], source: 'design-layer' } }));
+      }
     }
   );
 

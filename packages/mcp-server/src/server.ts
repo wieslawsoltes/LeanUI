@@ -141,6 +141,11 @@ import {
 } from './protocol.js';
 import { formatGuidelinesMarkdown } from './guidelines.js';
 import { EXTRA_MCP_TOOLS, handleExtraMcpTool } from './macro-tools.js';
+import {
+  VCS_AGENT_MCP_TOOLS,
+  createInitialMcpVcsRepo,
+  handleVcsAgentMcpTool
+} from './vcs-agent-tools.js';
 
 export interface LeanUIMcpServerOptions {
   leanProjectDir?: string;
@@ -919,7 +924,8 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
     description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 54 MCP tools, 67 node kinds, 13 presets, 26 Solution/Project/Item templates, 9 data providers, 5 layout modes, and GenUI cards.',
     inputSchema: { type: 'object', properties: {} }
   },
-  ...EXTRA_MCP_TOOLS
+  ...EXTRA_MCP_TOOLS,
+  ...VCS_AGENT_MCP_TOOLS
 ];
 
 export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
@@ -1047,6 +1053,8 @@ export class LeanUIMcpServer {
   private graph: SpecGraph;
   private solution: LeanUISolution;
   private activeModuleId: string | null = null;
+  private vcsRepo: ReturnType<typeof createInitialMcpVcsRepo>;
+  private changeSets: import('@leanui/core').AgentChangeSet[] = [];
 
   constructor(options: LeanUIMcpServerOptions = {}) {
     this.leanProjectDir = options.leanProjectDir ?? resolve(import.meta.dirname, '../../../lean');
@@ -1057,6 +1065,7 @@ export class LeanUIMcpServer {
       this.graph = clonePreset('design_system');
       this.activeModuleId = 'mod_design_portal';
     }
+    this.vcsRepo = createInitialMcpVcsRepo(this.graph);
   }
 
   public getLeanProjectDir(): string {
@@ -2872,6 +2881,18 @@ export class LeanUIMcpServer {
           syncActiveGraphToSolution: () => this.syncActiveGraphToSolution()
         });
         if (extra) return extra;
+        const vcsAgent = await handleVcsAgentMcpTool(name, args, {
+          getGraph: () => this.graph,
+          setGraph: (g) => {
+            this.graph = g;
+          },
+          getSolution: () => this.solution,
+          getActiveModuleId: () => this.activeModuleId,
+          syncActiveGraphToSolution: () => this.syncActiveGraphToSolution(),
+          getVcsRepo: () => this.vcsRepo,
+          getChangeSets: () => this.changeSets
+        });
+        if (vcsAgent) return vcsAgent;
         return toolJsonResult({ error: `Unknown tool '${name}'` }, true);
       }
     }

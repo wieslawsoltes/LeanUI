@@ -3,12 +3,15 @@ import {
   cloneGraph,
   computeInitialStateMap,
   createDefaultSolution,
+  createVcsRepository,
   evaluateFullEnv,
   findModuleInSolution,
   getCollectionSchemas,
   getNodesByKind,
   resolveModuleGraph,
   specGraphToControlTemplate,
+  type AgentChangeSet,
+  type AgentToolTraceEntry,
   type AlignmentKind,
   type AutoConnectSuggestion,
   type AutoSizeDensity,
@@ -27,6 +30,7 @@ import {
   type SolutionVerificationResult,
   type SpecGraph,
   type TemplateDefinition,
+  type VcsRepositoryState,
   type WireInsertPlan,
   type WireRoutingMode
 } from '@leanui/core';
@@ -295,6 +299,7 @@ export interface StudioState {
     | 'preview'
     | 'proofs'
     | 'mcp'
+    | 'scm'
     | 'monitor'
     | 'console'
     | 'debug'
@@ -338,6 +343,12 @@ export interface StudioState {
     future: GraphSnapshot[];
   };
   leanProof: LeanProofState;
+  /* Built-in Revision Control (VCS) & Bidirectional Agentic IDE State */
+  vcs: VcsRepositoryState;
+  vcsDiffOverlayActive: boolean;
+  agentChangeSets: AgentChangeSet[];
+  agentTrace: AgentToolTraceEntry[];
+  agentActiveProposalId: string | null;
 }
 
 export interface StudioCallbacks {
@@ -419,6 +430,22 @@ export interface StudioCallbacks {
   highlightPreviewNode: (nodeId: string | null) => void;
   renderDebugger: () => void;
   renderSpatialStages?: () => void;
+  renderScm?: () => void;
+  openVisualDiff?: (opts?: {
+    proposalId?: string;
+    baseCommitId?: string;
+    headCommitId?: string;
+    initialTab?: 'graph' | 'nodes' | 'code' | 'proofs';
+    focusNodeId?: string;
+  }) => void;
+  openInlineAgent?: (opts?: {
+    initialPrompt?: string;
+    autoRun?: boolean;
+    focusNodeIds?: string[];
+    source?: string;
+  }) => void;
+  applyProposalChangeSet?: (changeSetId: string, opts?: { selectedHunkIds?: string[]; commitAfter?: boolean }) => void;
+  rejectProposalChangeSet?: (changeSetId: string, hunkId?: string) => void;
 }
 
 const MAX_HISTORY = 50;
@@ -543,7 +570,12 @@ export function createStudioState(): StudioState {
       durationMs: null,
       diagnostics: [],
       lastProvedCode: null
-    }
+    },
+    vcs: createVcsRepository({ title: 'BoundedCounter', nodes: [], edges: [] }, { branch: 'main' }),
+    vcsDiffOverlayActive: false,
+    agentChangeSets: [],
+    agentTrace: [],
+    agentActiveProposalId: null
   };
 }
 

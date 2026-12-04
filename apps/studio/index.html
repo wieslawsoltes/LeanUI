@@ -336,6 +336,16 @@
 
           <button id="templatesBtn" class="btn btn-ghost tb-secondary" type="button" title="Insert Reusable Multi-Node Templates" hidden>Templates</button>
           <button id="searchNodesBtn" class="btn btn-ghost mono-kbd tb-icon-btn" type="button" title="Command, Module &amp; Node Search (Cmd/Ctrl+K)" aria-label="Command Palette">⌘K</button>
+          <button id="topbarAgentBtn" class="btn btn-ghost tb-agent-btn" type="button" title="Inline Contextual AI Agent Bar (Cmd/Ctrl+I)" aria-label="Open Inline Agent Bar">
+            <span class="tb-agent-ico" aria-hidden="true"></span>
+            <span class="tb-agent-kbd">⌘I</span>
+            <span id="topbarAgentBadge" class="tb-agent-badge" hidden>0</span>
+          </button>
+          <button id="topbarBranchPill" class="btn btn-ghost tb-branch-pill tb-secondary" type="button" title="Source Control &amp; Visual Diff (Ctrl+Shift+G)" aria-label="Source Control Branch">
+            <span class="tb-branch-ico" aria-hidden="true"></span>
+            <span id="topbarBranchName">main</span>
+            <span id="topbarDirtyCount" class="tb-dirty-count" hidden>0</span>
+          </button>
 
           <span class="tb-sep tb-secondary" aria-hidden="true"></span>
 
@@ -365,10 +375,11 @@
           <div class="dropdown-wrap tb-secondary" hidden>
             <button id="panelsMenuBtn" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false">Panels</button>
             <div id="panelsMenu" class="dropdown-menu dropdown-menu-right" role="menu">
-              <div class="dropdown-heading">Dockable IDE Panels (14)</div>
+              <div class="dropdown-heading">Dockable IDE Panels (15)</div>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="explorer">⊞ Solution Explorer</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="palette">◈ Node Palette</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="inspector">⚙ Property Inspector</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="scm">Source Control &amp; Diff</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="preview">▶ Live Preview</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="monitor">⏱ State &amp; Invariant Timeline</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="debug">⌖ Omnidirectional Debugger</button>
@@ -550,6 +561,9 @@
                 <div class="hud-chip perf-chip" id="canvasPerfChip" title="Frustum culling & Zoom Level-of-Detail telemetry">0/0 nodes · LOD 2</div>
                 <div class="hud-chip trace-chip" id="canvasTraceChip" hidden>Trace: 0↑ · 0↓</div>
               </div>
+
+              <!-- Non-Obstructive Live Visual Diff Overlay Pill (shown only when Diff Overlay or Agent Proposal preview is active) -->
+              <div class="canvas-diff-banner" id="canvasDiffBanner" hidden></div>
 
               <!-- Floating Execution-Path Step-Through Debugger Bar (shown when paused / stepping) -->
               <div class="canvas-debug-bar" id="canvasDebugBar" hidden>
@@ -1335,6 +1349,11 @@
       <!-- PANEL 9: Model Context Protocol (MCP) Live Server & Tool Inspector -->
       <section class="dock-panel" id="panel-mcp">
         <div class="mcp-panel-body scroller" id="mcpPanelBody"></div>
+      </section>
+
+      <!-- PANEL 10: Built-In Revision Control (VCS), Git Bridge & Visual Diff -->
+      <section class="dock-panel" id="panel-scm">
+        <div class="scm-panel-body scroller" id="scmPanelBody"></div>
       </section>
     </div>
 

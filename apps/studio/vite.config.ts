@@ -114,11 +114,131 @@ function leanDocsDevPlugin() {
   };
 }
 
+function leanGitBridgeVitePlugin() {
+  const runGit = (args: string[]): string =>
+    execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', timeout: 4000 }).trim();
+
+  const sendJson = (
+    res: { statusCode: number; setHeader: (k: string, v: string) => void; end: (b?: string) => void },
+    code: number,
+    data: unknown
+  ) => {
+    res.statusCode = code;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify(data));
+  };
+
+  const middleware = (
+    req: { url?: string; method?: string; on?: (ev: string, cb: (c: Buffer) => void) => void },
+    res: { statusCode: number; setHeader: (k: string, v: string) => void; end: (b?: string) => void },
+    next: () => void
+  ) => {
+    const pathname = (req.url || '').split('?')[0];
+    if (!pathname.startsWith('/api/git/')) {
+      next();
+      return;
+    }
+
+    const readBody = (): Promise<Record<string, unknown>> =>
+      new Promise((resolveBody) => {
+        if (!req.on || req.method === 'GET') {
+          resolveBody({});
+          return;
+        }
+        const chunks: Buffer[] = [];
+        req.on('data', (c) => chunks.push(c));
+        req.on('end', () => {
+          try {
+            const txt = Buffer.concat(chunks).toString('utf8');
+            resolveBody(txt ? (JSON.parse(txt) as Record<string, unknown>) : {});
+          } catch {
+            resolveBody({});
+          }
+        });
+      });
+
+    void readBody().then((body) => {
+      try {
+        if (pathname === '/api/git/status') {
+          const branch = runGit(['rev-parse', '--abbrev-ref', 'HEAD']);
+          const headSha = runGit(['rev-parse', '--short', 'HEAD']);
+          const repoName = repoRoot.split('/').pop() || 'LeanUI';
+          const porcelain = runGit(['status', '--porcelain=v1']);
+          const files = porcelain
+            ? porcelain.split('\n').filter(Boolean).map((line) => ({
+                status: line.slice(0, 2).trim() || 'M',
+                path: line.slice(3).trim()
+              }))
+            : [];
+          const branches = runGit(['branch', '--format=%(refname:short)']).split('\n').filter(Boolean);
+          const logRaw = runGit(['log', '-n', '15', '--pretty=format:%h|%an|%at|%s']);
+          const commits = logRaw
+            ? logRaw.split('\n').filter(Boolean).map((l) => {
+                const [shortId, author, ts, ...msgParts] = l.split('|');
+                return { shortId, author, timestamp: Number(ts) * 1000, message: msgParts.join('|') };
+              })
+            : [];
+          sendJson(res, 200, {
+            available: true,
+            repoName,
+            branch,
+            headSha,
+            dirtyCount: files.length,
+            files,
+            branches,
+            commits
+          });
+          return;
+        }
+
+        if (pathname === '/api/git/diff') {
+          const targetPath = typeof body.path === 'string' && body.path.trim() ? body.path.trim() : null;
+          const args = targetPath ? ['diff', '--', targetPath] : ['diff'];
+          const diffText = runGit(args);
+          sendJson(res, 200, { ok: true, diff: diffText });
+          return;
+        }
+
+        if (pathname === '/api/git/commit' && req.method === 'POST') {
+          const msg = String(body.message || '').trim();
+          if (!msg) {
+            sendJson(res, 400, { ok: false, error: 'Commit message is required.' });
+            return;
+          }
+          if (body.stageAll) {
+            runGit(['add', '-A']);
+          }
+          const out = runGit(['commit', '-m', msg]);
+          const headSha = runGit(['rev-parse', '--short', 'HEAD']);
+          sendJson(res, 200, { ok: true, headSha, output: out });
+          return;
+        }
+
+        sendJson(res, 404, { ok: false, error: 'Unknown Git bridge endpoint' });
+      } catch (err) {
+        sendJson(res, 200, {
+          available: false,
+          ok: false,
+          error: err instanceof Error ? err.message : String(err)
+        });
+      }
+    });
+  };
+
+  return {
+    name: 'leanui-git-bridge',
+    configureServer(server: { middlewares: { use: (fn: typeof middleware) => void } }) {
+      server.middlewares.use(middleware);
+    }
+  };
+}
+
 export default defineConfig({
   base: './',
   plugins: [
     leanDocsDevPlugin(),
     leanWasmMissingFileGuard(),
+    leanGitBridgeVitePlugin(),
     leanVerifierVitePlugin({ leanProjectDir }),
     leanMcpVitePlugin({ leanProjectDir, serverInstance: sharedMcpServer }),
     leanAgentAcpVitePlugin({

@@ -4194,7 +4194,10 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
   panel.innerHTML = `
     <div class="section-header">
       <span class="section-title">Node Inspector</span>
-      <button class="btn btn-sm btn-danger" id="inspDeleteNodeBtn" type="button">Delete</button>
+      <span class="insp-header-actions">
+        <button class="btn btn-sm insp-agent-btn" id="inspAskAgentBtn" type="button" title="Ask AI Agent about this node (Cmd/Ctrl+I)">${renderIcon('sparkle', { size: 11 })} Agent</button>
+        <button class="btn btn-sm btn-danger" id="inspDeleteNodeBtn" type="button">Delete</button>
+      </span>
     </div>
     <div class="inspector-node-banner">
       <span class="inspector-badge" style="display:inline-flex;align-items:center;gap:5px;background:var(--bg-800);color:var(--text-primary)">${renderNodeKindIcon(node.kind, { size: 13, className: 'insp-kind-ico', partKind: node.kind === 'tpl_part' ? node.partKind : undefined })}${escapeHtml(node.kind)}</span>
@@ -6527,6 +6530,12 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
     callbacks.enterSubProgram(node.id);
   });
   getRequiredEl('inspDeleteNodeBtn').addEventListener('click', () => callbacks.deleteNode(node.id));
+  document.getElementById('inspAskAgentBtn')?.addEventListener('click', () => {
+    callbacks.openInlineAgent?.({
+      focusNodeIds: [node.id],
+      source: 'inspector'
+    });
+  });
   panel.querySelectorAll<HTMLButtonElement>('[data-unlink-edge]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (btn.dataset.unlinkEdge) callbacks.deleteEdge(btn.dataset.unlinkEdge);

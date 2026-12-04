@@ -2164,7 +2164,10 @@
   .app-shell[data-mobile-tab="palette"] .dock-bottom,
   .app-shell[data-mobile-tab="inspector"] .center-col,
   .app-shell[data-mobile-tab="inspector"] .dock-right,
-  .app-shell[data-mobile-tab="inspector"] .dock-bottom { display: none !important; }
+  .app-shell[data-mobile-tab="inspector"] .dock-bottom,
+  .app-shell[data-mobile-tab="scm"] .center-col,
+  .app-shell[data-mobile-tab="scm"] .dock-right,
+  .app-shell[data-mobile-tab="scm"] .dock-bottom { display: none !important; }
 
   .app-shell[data-mobile-tab="preview"] .dock-left,
   .app-shell[data-mobile-tab="preview"] .center-col,
