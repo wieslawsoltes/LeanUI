@@ -72,10 +72,13 @@ export interface AgentContextEnvelope {
     codeDiffMode?: 'off' | 'inline' | 'split';
   };
   documentSplit?: {
-    orientation: 'none' | 'horizontal' | 'vertical';
+    orientation: 'none' | 'horizontal' | 'vertical' | 'grid' | 'tree';
     activeGroup: 'primary' | 'secondary';
+    paneCount?: number;
     primaryTitle: string;
     secondaryTitle?: string;
+    secondaryTitles?: string[];
+    visibleCodeOutputs?: string[];
   };
   pinnedContext?: string[];
 }
@@ -155,10 +158,13 @@ export function buildAgentContextEnvelope(input: {
     codeDiffMode?: 'off' | 'inline' | 'split';
   };
   documentSplit?: {
-    orientation: 'none' | 'horizontal' | 'vertical';
+    orientation: 'none' | 'horizontal' | 'vertical' | 'grid' | 'tree';
     activeGroup: 'primary' | 'secondary';
+    paneCount?: number;
     primaryTitle: string;
     secondaryTitle?: string;
+    secondaryTitles?: string[];
+    visibleCodeOutputs?: string[];
   };
   pinnedContext?: string[];
 }): AgentContextEnvelope {
@@ -228,9 +234,15 @@ export function formatAgentContextForPrompt(ctx: AgentContextEnvelope): string {
   const lines: string[] = [
     `[LeanUI IDE Context] Solution="${ctx.solutionName}" Module="${ctx.moduleName}" Stage=${ctx.stageMode} Branch=${ctx.vcsSummary.branch}@${ctx.vcsSummary.headShortId || 'init'} Dirty=${ctx.vcsSummary.unstagedCount + ctx.vcsSummary.stagedCount}`
   ];
-  if (ctx.documentSplit && ctx.documentSplit.orientation !== 'none') {
+  if (ctx.documentSplit && (ctx.documentSplit.orientation !== 'none' || (ctx.documentSplit.visibleCodeOutputs?.length ?? 0) > 1)) {
+    const secList = ctx.documentSplit.secondaryTitles?.length
+      ? ctx.documentSplit.secondaryTitles.join(' | ')
+      : ctx.documentSplit.secondaryTitle || 'none';
+    const outputsStr = ctx.documentSplit.visibleCodeOutputs?.length
+      ? ` Outputs=[${ctx.documentSplit.visibleCodeOutputs.join(', ')}]`
+      : '';
     lines.push(
-      `Document Split (${ctx.documentSplit.orientation}, focus=${ctx.documentSplit.activeGroup}): Primary="${ctx.documentSplit.primaryTitle}" | Secondary="${ctx.documentSplit.secondaryTitle || 'none'}"`
+      `Document Split (${ctx.documentSplit.orientation}, panes=${ctx.documentSplit.paneCount ?? 1}, focus=${ctx.documentSplit.activeGroup}): Primary="${ctx.documentSplit.primaryTitle}" | Secondary="${secList}"${outputsStr}`
     );
   }
   if (ctx.diffOverlay?.active) {

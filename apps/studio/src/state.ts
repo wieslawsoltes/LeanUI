@@ -243,12 +243,35 @@ export interface RuntimeTraceEntry {
 export type CenterStageMode = 'graph' | 'design_split' | 'design' | 'code' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages';
 export type MultiViewDisplayMode = 'split' | 'ui' | 'vm';
 export type PrototypeViewportMode = 'desktop' | 'tablet' | 'mobile';
-export type DocSplitOrientation = 'none' | 'horizontal' | 'vertical';
+export type DocSplitOrientation = 'none' | 'horizontal' | 'vertical' | 'grid' | 'tree';
+export type DocSplitDirection = 'horizontal' | 'vertical';
 export type DocSplitModuleViewMode = 'design' | 'preview' | 'graph' | 'code';
+
+export interface DocLayoutLeaf {
+  kind: 'leaf';
+  id: string; // 'primary' for the main .center-stage-host leaf, or 'pane_1', 'pane_2', ...
+  tabs: EditorTab[];
+  activeTabId: string | null;
+  moduleView: DocSplitModuleViewMode;
+  codeDiffMode: 'off' | 'inline' | 'split';
+}
+
+export interface DocLayoutBranch {
+  kind: 'branch';
+  id: string;
+  direction: DocSplitDirection;
+  children: DocLayoutNode[];
+  weights: number[];
+}
+
+export type DocLayoutNode = DocLayoutLeaf | DocLayoutBranch;
 
 export interface DocSplitState {
   orientation: DocSplitOrientation;
   ratio: number;
+  root: DocLayoutNode;
+  activePaneId: string;
+  nextPaneSeq: number;
   secondaryTabs: EditorTab[];
   secondaryActiveTabId: string | null;
   secondaryModuleView: DocSplitModuleViewMode;
@@ -353,6 +376,10 @@ export interface StudioState {
   ferroSyntax: 'rsx' | 'builder' | 'mvvm_xaml';
   ferroMvvmArtifact: 'xaml' | 'viewmodel' | 'view' | 'all';
   activeCodeTarget: CodeTarget;
+  codeStageTargets: CodeTarget[];
+  codeStageLayout: 'columns' | 'rows' | 'grid';
+  codeDockTargets: CodeTarget[];
+  codeDockSplitDir: 'vertical' | 'horizontal';
   lastVisualStageMode: Exclude<CenterStageMode, 'code' | 'stages'>;
   history: {
     past: GraphSnapshot[];
@@ -495,6 +522,16 @@ export function createStudioState(): StudioState {
     docSplit: {
       orientation: 'none',
       ratio: 0.5,
+      root: {
+        kind: 'leaf',
+        id: 'primary',
+        tabs: [],
+        activeTabId: null,
+        moduleView: 'design',
+        codeDiffMode: 'off'
+      },
+      activePaneId: 'primary',
+      nextPaneSeq: 1,
       secondaryTabs: [],
       secondaryActiveTabId: null,
       secondaryModuleView: 'design',
@@ -591,6 +628,10 @@ export function createStudioState(): StudioState {
     ferroSyntax: 'rsx',
     ferroMvvmArtifact: 'xaml',
     activeCodeTarget: 'lean',
+    codeStageTargets: ['lean'],
+    codeStageLayout: 'columns',
+    codeDockTargets: ['lean'],
+    codeDockSplitDir: 'vertical',
     lastVisualStageMode: 'graph',
     history: {
       past: [],

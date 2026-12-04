@@ -48,7 +48,26 @@ export function captureLiveAgentContext(state: StudioState): AgentContextEnvelop
   if (state.previewDiffOverlayActive) diffSurfaces.push('preview');
   if (state.codeDiffMode !== 'off') diffSurfaces.push('code');
   const primaryTab = state.openTabs.find((t) => t.id === state.activeTabId);
-  const secondaryTab = state.docSplit.secondaryTabs.find((t) => t.id === state.docSplit.secondaryActiveTabId);
+  const secondaryTitles: string[] = [];
+  const visibleOutputs = new Set<string>();
+  const collectLeaves = (node: typeof state.docSplit.root): void => {
+    if (node.kind === 'leaf') {
+      if (node.id !== 'primary') {
+        const active = node.tabs.find((t) => t.id === node.activeTabId) || node.tabs[0];
+        if (active) {
+          secondaryTitles.push(active.title);
+          if (active.kind === 'code' && active.codeTarget) visibleOutputs.add(active.codeTarget);
+        }
+      }
+      return;
+    }
+    for (const ch of node.children) collectLeaves(ch);
+  };
+  collectLeaves(state.docSplit.root);
+  if (state.centerStageMode === 'code') {
+    for (const t of state.codeStageTargets) visibleOutputs.add(t);
+  }
+  for (const t of state.codeDockTargets) visibleOutputs.add(t);
   return buildAgentContextEnvelope({
     solutionName: state.solution.name,
     moduleId: state.activeModuleId || 'active',
@@ -68,8 +87,11 @@ export function captureLiveAgentContext(state: StudioState): AgentContextEnvelop
     documentSplit: {
       orientation: state.docSplit.orientation,
       activeGroup: state.docSplit.activeGroup,
+      paneCount: 1 + secondaryTitles.length,
       primaryTitle: primaryTab?.title || state.appTitle || working.title,
-      secondaryTitle: secondaryTab?.title
+      secondaryTitle: secondaryTitles[0],
+      secondaryTitles,
+      visibleCodeOutputs: Array.from(visibleOutputs)
     }
   });
 }

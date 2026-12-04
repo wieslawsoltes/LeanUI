@@ -1,6 +1,11 @@
 import { escapeHtml } from '@leanui/core';
 import type { EditorTab } from '../state.js';
 import { positionFloatingMenu } from './context-menu.js';
+import {
+  hitTestDocSplitDropZone,
+  renderDropPreviewOverlay,
+  type DocSplitDropHit
+} from './doc-split.js';
 import { renderIcon } from './icons.js';
 import {
   animateTabFlip,
@@ -21,6 +26,7 @@ export interface DocumentTabsCallbacks {
   onCloseOtherTabs: (keepTabId: string) => void;
   onCloseAllTabs: () => void;
   onSplitTab?: (tabId: string, orientation: 'horizontal' | 'vertical') => void;
+  onDropTabOnPane?: (tabId: string, paneId: string, zone: 'left' | 'right' | 'top' | 'bottom' | 'center') => void;
 }
 
 export class DocumentTabsController {
@@ -266,43 +272,33 @@ export class DocumentTabsController {
     let aborted = false;
     let touchTimer: number | null = null;
     let latestSlot: ReturnType<typeof computeHorizontalInsertSlot> | null = null;
-    let latestSplitDrop: 'horizontal' | 'vertical' | null = null;
+    let latestSplitHit: DocSplitDropHit | null = null;
     const dropPreviewEl = document.getElementById('docSplitDropPreview');
 
-    const detectSplitDrop = (clientX: number, clientY: number): 'horizontal' | 'vertical' | null => {
-      if (!this.callbacks.onSplitTab) return null;
+    const detectSplitHit = (clientX: number, clientY: number): DocSplitDropHit | null => {
+      if (!this.callbacks.onSplitTab && !this.callbacks.onDropTabOnPane) return null;
       const shell = document.getElementById('docSplitShell');
       if (!shell) return null;
-      const r = shell.getBoundingClientRect();
-      if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
-      const sec = document.getElementById('docSplitSecondary');
-      if (sec && !sec.hidden) {
-        const sr = sec.getBoundingClientRect();
-        if (clientX >= sr.left && clientX <= sr.right && clientY >= sr.top && clientY <= sr.bottom) {
-          return shell.dataset.split === 'vertical' ? 'vertical' : 'horizontal';
-        }
-      }
-      const rx = (clientX - r.left) / Math.max(1, r.width);
-      const ry = (clientY - r.top) / Math.max(1, r.height);
-      if (rx >= 0.62) return 'horizontal';
-      if (ry >= 0.62) return 'vertical';
-      return null;
+      const hit = hitTestDocSplitDropZone(clientX, clientY, shell);
+      if (!hit) return null;
+      // Dropping onto center of Primary while dragging from Primary is a no-op (keep reordering in tab strip!)
+      if (hit.paneId === 'primary' && hit.zone === 'center') return null;
+      return hit;
     };
 
     const updateVisuals = (clientX: number, clientY: number) => {
-      const splitDrop = detectSplitDrop(clientX, clientY);
-      latestSplitDrop = splitDrop;
+      const splitHit = detectSplitHit(clientX, clientY);
+      latestSplitHit = splitHit;
+      const shell = document.getElementById('docSplitShell');
 
-      if (splitDrop && dropPreviewEl) {
+      if (splitHit && dropPreviewEl && shell) {
         this.caretEl.hidden = true;
-        dropPreviewEl.hidden = false;
-        dropPreviewEl.dataset.zone = splitDrop;
-        dropPreviewEl.innerHTML = `<span class="doc-split-drop-lbl">${splitDrop === 'horizontal' ? '◫ Split Right (Left | Right)' : '⬓ Split Down (Top / Bottom)'}</span>`;
+        renderDropPreviewOverlay(dropPreviewEl, shell, splitHit, tabTitle);
         this.ghostEl.hidden = false;
         this.ghostEl.style.transform = `translate3d(${Math.round(clientX + 12)}px, ${Math.round(clientY + 12)}px, 0)`;
         this.ghostEl.innerHTML = `
           <span class="dock-ghost-head">◫ <strong>${escapeHtml(tabTitle)}</strong></span>
-          <span class="dock-ghost-sub">${splitDrop === 'horizontal' ? 'Drop to split side-by-side' : 'Drop to split top / bottom'}</span>
+          <span class="dock-ghost-sub">${splitHit.zone === 'center' ? 'Drop to dock into pane' : `Drop to split ${splitHit.zone}`}</span>
         `;
         return;
       }
@@ -442,13 +438,19 @@ export class DocumentTabsController {
       if (ev.pointerId !== pointerId) return;
       const wasActive = active;
       const slot = latestSlot;
-      const splitDrop = latestSplitDrop;
+      const splitHit = latestSplitHit;
       cleanup();
       if (!wasActive) return;
       this.suppressClickUntil = performance.now() + 260;
-      if (splitDrop && this.callbacks.onSplitTab) {
-        this.callbacks.onSplitTab(tabId, splitDrop);
-        return;
+      if (splitHit) {
+        if (this.callbacks.onDropTabOnPane) {
+          this.callbacks.onDropTabOnPane(tabId, splitHit.paneId, splitHit.zone);
+          return;
+        }
+        if (this.callbacks.onSplitTab && splitHit.zone !== 'center') {
+          this.callbacks.onSplitTab(tabId, splitHit.zone === 'left' || splitHit.zone === 'right' ? 'horizontal' : 'vertical');
+          return;
+        }
       }
       if (!slot || slot.isNoOp) return;
 

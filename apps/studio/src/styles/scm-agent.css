@@ -1670,7 +1670,7 @@
 }
 
 /* =========================================================================
- * UNIVERSAL DOCUMENT SPLIT DOCKING (#docSplitShell · ANY DOCUMENT / LAYOUT)
+ * RECURSIVE MULTI-PANE DOCUMENT SPLIT DOCKING & MULTI-OUTPUT CODE GRIDS
  * ========================================================================= */
 .doc-split-shell {
   position: relative;
@@ -1678,10 +1678,27 @@
   min-width: 0;
   min-height: 0;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   overflow: hidden;
 }
-.doc-split-shell[data-split="vertical"] {
+.doc-split-tree-host {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.doc-split-branch {
+  flex: 1 1 0px;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.doc-split-branch.is-horizontal {
+  flex-direction: row;
+}
+.doc-split-branch.is-vertical {
   flex-direction: column;
 }
 .doc-split-primary {
@@ -1693,15 +1710,15 @@
   position: relative;
   overflow: hidden;
 }
-.doc-split-shell[data-split="horizontal"] > .doc-split-primary,
-.doc-split-shell[data-split="vertical"] > .doc-split-primary {
-  flex: 0 0 auto;
+.doc-split-branch.is-horizontal > .doc-split-primary,
+.doc-split-branch.is-horizontal > .doc-split-secondary,
+.doc-split-branch.is-horizontal > .doc-split-branch {
+  min-width: 150px;
 }
-.doc-split-shell[data-split="horizontal"] > .doc-split-primary {
-  min-width: 220px;
-}
-.doc-split-shell[data-split="vertical"] > .doc-split-primary {
-  min-height: 140px;
+.doc-split-branch.is-vertical > .doc-split-primary,
+.doc-split-branch.is-vertical > .doc-split-secondary,
+.doc-split-branch.is-vertical > .doc-split-branch {
+  min-height: 110px;
 }
 
 .doc-split-resizer {
@@ -1712,6 +1729,9 @@
   z-index: 20;
   transition: background-color 0.12s ease;
 }
+.doc-split-resizer.is-vertical {
+  cursor: row-resize;
+}
 .doc-split-resizer[hidden] {
   display: none !important;
 }
@@ -1719,28 +1739,25 @@
 .doc-split-resizer.dragging {
   background: var(--signal-focus);
 }
-.doc-split-shell[data-split="vertical"] > .doc-split-resizer {
-  cursor: row-resize;
-}
 
 .doc-split-secondary {
-  flex: 1 1 auto;
-  min-width: 220px;
-  min-height: 140px;
+  flex: 1 1 0px;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--bg-surface);
   overflow: hidden;
   border-left: 1px solid var(--border);
 }
-.doc-split-shell[data-split="vertical"] > .doc-split-secondary {
+.doc-split-branch.is-vertical > .doc-split-secondary {
   border-left: none;
   border-top: 1px solid var(--border);
 }
 .doc-split-secondary[hidden] {
   display: none !important;
 }
-.doc-split-shell[data-active-group="secondary"] > .doc-split-secondary {
+.doc-split-secondary.is-active-pane {
   box-shadow: inset 0 2px 0 var(--signal-focus);
 }
 
@@ -1748,6 +1765,192 @@
   background: var(--signal-focus);
   border-color: var(--signal-focus);
   color: #ffffff;
+}
+
+/* Multi-Output Code Stage Grid (.cdoc-multi-grid) */
+.cdoc-target-pill.split-visible {
+  background: color-mix(in srgb, var(--signal-focus) 14%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--signal-focus) 55%, var(--border));
+  color: var(--text-primary);
+}
+.cdoc-multi-btn.active {
+  background: var(--signal-focus);
+  border-color: var(--signal-focus);
+  color: #ffffff;
+}
+.cdoc-multi-grid {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  gap: 1px;
+  background: var(--border);
+  overflow: hidden;
+}
+.cdoc-multi-grid[data-layout="columns"] {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.cdoc-multi-grid[data-layout="rows"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
+}
+.cdoc-multi-grid[data-layout="grid"][data-count="2"],
+.cdoc-multi-grid[data-layout="grid"][data-count="3"],
+.cdoc-multi-grid[data-layout="grid"][data-count="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+}
+.cdoc-multi-grid[data-layout="grid"][data-count="5"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.cdoc-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-code);
+  overflow: hidden;
+}
+.cdoc-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 26px;
+  padding: 0 6px;
+  background: var(--ui-surface-chrome);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.cdoc-tile-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--text-primary);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.cdoc-tile-ico {
+  display: inline-flex;
+  color: var(--signal-focus);
+  flex-shrink: 0;
+}
+.cdoc-tile-file {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cdoc-tile-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.cdoc-tile-acts .tb-icon-btn {
+  width: 20px !important;
+  height: 20px !important;
+}
+.cdoc-tile-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.cdoc-tile-pre {
+  font-size: 11.5px;
+  line-height: 1.48;
+}
+
+/* Multi-Output Split inside Right Dock #panel-code */
+.code-strip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.code-split-multi-btn.active {
+  background: var(--signal-focus);
+  border-color: var(--signal-focus);
+  color: #ffffff;
+}
+.code-target-btn.split-visible {
+  background: color-mix(in srgb, var(--signal-focus) 14%, transparent);
+  color: var(--text-primary);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--signal-focus) 65%, transparent);
+}
+.code-dock-panes {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.code-dock-panes[data-split-dir="horizontal"]:not([data-multi-count="1"]) {
+  flex-direction: row;
+}
+.code-dock-panes > .code-target-pane.is-multi-dock-pane {
+  flex: 1 1 0px;
+  min-height: 110px;
+  min-width: 140px;
+  border-top: 1px solid var(--border);
+}
+.code-dock-panes > .code-target-pane.is-multi-dock-pane:first-of-type {
+  border-top: none;
+}
+.code-dock-panes[data-split-dir="horizontal"] > .code-target-pane.is-multi-dock-pane {
+  border-top: none;
+  border-left: 1px solid var(--border);
+}
+.code-dock-panes[data-split-dir="horizontal"] > .code-target-pane.is-multi-dock-pane:first-of-type {
+  border-left: none;
+}
+
+/* Flexible Multi-Pane Tool Panel Grid & Floating Window Resizer */
+.dock-body.dock-split-horizontal > .dock-panel.dock-panel-active,
+.dock-body.dock-split-vertical > .dock-panel.dock-panel-active {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.dock-body.dock-split-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 1px;
+  background: var(--border);
+  overflow: hidden;
+}
+.dock-body.dock-split-grid > .dock-panel.dock-panel-active {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-surface);
+  overflow: hidden;
+  order: unset !important;
+}
+.dock-body.dock-split-grid > .dock-inner-splitter.grid-hdr {
+  display: none;
+}
+.dock-float-resizer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  z-index: 12;
+  background: linear-gradient(135deg, transparent 50%, color-mix(in srgb, var(--text-muted) 45%, transparent) 50%);
+  border-bottom-right-radius: var(--radius-sm);
+}
+.dock-float-resizer:hover {
+  background: linear-gradient(135deg, transparent 50%, var(--signal-focus) 50%);
 }
 
 .ds-tab-bar {
@@ -1882,7 +2085,7 @@
   box-shadow: var(--shadow-card);
 }
 
-/* Live Drag-to-Split Drop Preview Overlay */
+/* Live Drag-to-Split Drop Preview Overlay (5-Zone Per-Pane Highlight) */
 .doc-split-drop-preview {
   position: absolute;
   z-index: 45;
@@ -1893,22 +2096,10 @@
   background: color-mix(in srgb, var(--signal-focus) 14%, transparent);
   border: 2px dashed var(--signal-focus);
   border-radius: var(--radius-sm);
-  transition: inset 0.1s ease;
+  transition: left 0.08s ease, top 0.08s ease, width 0.08s ease, height 0.08s ease;
 }
 .doc-split-drop-preview[hidden] {
   display: none !important;
-}
-.doc-split-drop-preview[data-zone="horizontal"] {
-  top: 6px;
-  bottom: 6px;
-  right: 6px;
-  left: 50%;
-}
-.doc-split-drop-preview[data-zone="vertical"] {
-  left: 6px;
-  right: 6px;
-  bottom: 6px;
-  top: 50%;
 }
 .doc-split-drop-lbl {
   padding: 5px 10px;
@@ -1920,17 +2111,57 @@
   box-shadow: var(--shadow-float);
 }
 
+/* Compact Container Query for Narrow #codeDocumentStage inside Multi-Pane Splits */
+.cdoc-shell {
+  container-type: inline-size;
+  container-name: cdoc;
+}
+@container cdoc (max-width: 560px) {
+  .cdoc-bar {
+    padding: 3px 6px;
+    gap: 4px;
+  }
+  .cdoc-bar-left {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cdoc-bar-left::-webkit-scrollbar { display: none; }
+  .cdoc-target-group {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  .cdoc-target-pill {
+    padding: 0 5px;
+    height: 21px;
+    font-size: 10px;
+  }
+  .cdoc-bar-right {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cdoc-bar-right::-webkit-scrollbar { display: none; }
+  .cdoc-st-hint { display: none; }
+}
+
 /* Automatic stacked fallback on narrow / mobile screens */
 @media (max-width: 860px) {
-  .doc-split-shell[data-split="horizontal"] {
+  .doc-split-branch.is-horizontal {
     flex-direction: column;
   }
-  .doc-split-shell[data-split="horizontal"] > .doc-split-resizer {
+  .doc-split-branch.is-horizontal > .doc-split-resizer {
     cursor: row-resize;
   }
-  .doc-split-shell[data-split="horizontal"] > .doc-split-secondary {
+  .doc-split-branch.is-horizontal > .doc-split-secondary {
     border-left: none;
     border-top: 1px solid var(--border);
     min-width: 0;
+  }
+  .cdoc-multi-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
   }
 }

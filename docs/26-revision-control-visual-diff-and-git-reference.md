@@ -49,10 +49,17 @@ All 5 CodeGen targets (**Lean 4**, **HTML**, **React TSX**, **Uno C#**, **FerroU
 - **Always-On Subtle Gutter Markers**: Normal syntax-highlighted code view displays quiet left-gutter bars (Emerald for added lines, Amber for modified lines, Crimson top-tick for removed lines) with zero toolbar clutter.
 - **Inline Unified & Wide Side-by-Side Split Diff**: Switch between **`Code | Unified | Split`** right inside the full-space Code Document Bar (or click **`Diff`** in `#panel-code`), jump between hunks (`↑` / `↓`), copy a Git-compatible `.patch`, download the source file or runnable `.zip`, click **`✦ Explain`** to review with the Agent (Rule 11), or click any mapped line to focus the corresponding node in Inspector & Live Preview.
 
-### Universal Document Split Docking (`doc-split.ts`)
-Split **ANY** two documents side-by-side (**Horizontal: Left | Right**) or stacked (**Vertical: Top / Bottom**) in **any dock layout preset** — while keeping the existing `Graph | Design` Split mode 100% intact inside the primary group:
-- **Multiple Ways to Split**: Click **`◫`** (`#docSplitMenuBtn`) in the top document tab bar, right-click any document tab (`Split Right` / `Split Down`), or **drag any document tab** onto the right or bottom edge of the Center Document Stage (live steel-blue drop preview).
-- **Any Combination Supported**: Pair `Graph | React TSX`, `Design | Lean 4`, `Lean 4 | FerroUI Rust`, `Graph|Design Split | HTML`, or two different Solution modules side-by-side — with a draggable splitter (`double-click` to reset 50/50), **`⇄ Swap Panes`**, **`◫ / ⬓` Orientation Toggle**, per-pane Code/Unified/Split Diff, and **Merge & Close Split**.
+### Recursive Multi-Pane Document Split Docking, Multi-Output Panels & Flexible Tool Docks (`doc-split.ts`, `code-panels.ts`, `dock-manager.ts`)
+Build **arbitrary nested document layouts** (2, 3, 4, 5, or up to 6 simultaneous panes) and compare **all 5 generated code outputs** simultaneously across any dock layout setup — while keeping existing `Graph | Design` Split mode 100% intact:
+- **Recursive Split Tree (`#docSplitShell`)**: Subdivide **any individual pane** horizontally (`◫ Split Right`) or vertically (`⬓ Split Down`) with draggable resizers between every adjacent branch (`double-click` to equalize), or **drag any document tab** onto any pane's **Left / Right / Top / Bottom / Center** drop zone (5-zone directional preview).
+- **1-Click Multi-Output & Complex Layout Presets (`#docSplitMenuBtn`)**:
+  - **All 5 Generated Outputs (3+2 Grid)**: Displays live **Lean 4**, **React TSX**, **HTML**, **Uno C#**, and **FerroUI Rust** simultaneously with per-pane diff, copy, `.patch`, `.zip`, and `✦ Explain`.
+  - **L-Split (`Design | React TSX / Lean 4`)**, **2×2 Quad (`Graph | Design / Lean 4 | React TSX`)**, **3-Column Web / Native**, and **T-Split (`Primary / Lean 4 | React TSX`)**.
+- **Multi-Output Comparison in `Code` Stage & `#panel-code`**:
+  - In full-space **`Code`** stage (`#codeDocumentStage`), click **`Multi`** (`#cdocMultiBtn`) or **Shift+Click** target pills to compare 2–5 generated outputs in **Columns**, **Rows**, or **Auto Tile Grid (`2×2` / `3×2`)**.
+  - In the Right Dock **`Code`** panel (`#panel-code`), click **`◫`** (`#codeDockSplitBtn`) or **Shift+Click** target tabs to stack or tile 2–5 outputs live inside the dock panel.
+- **Flexible Multi-Pane Tool Panel Docking (`dock-manager.ts`)**:
+  - Every dock zone (**Left**, **Right**, **Bottom**, **Center Split**) supports **2, 3, or 4 simultaneous split tool panels** (`Shift+Click` tabs or zone `⋯` → `Add Panel to Split`) in **Stacked Rows**, **Side-by-Side Columns**, or **2×2 Tool Grid** layouts with independent draggable splitters, **Swap (`⇄`)**, **Equalize**, **Save / Restore Custom Tool Layout**, and **resizable floating windows**.
 
 ### Multi-Surface Live Visual Diff Overlays (Graph, Live Preview & Vector Designer)
 Toggle **Overlay** in Source Control (syncs all three visual surfaces together), use the surface pills (`Graph · Design · Preview · Code`) in `#canvasDiffBanner`, or use the dedicated per-surface **Diff Overlay Toggle** directly inside **Live Preview** (`#previewDiffOverlayBtn`) or **Vector Designer** (`#vdDiffOverlayBtn`):

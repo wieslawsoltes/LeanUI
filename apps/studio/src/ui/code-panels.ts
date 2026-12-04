@@ -31,9 +31,11 @@ import {
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
+import { type StudioContextMenuEntry } from './context-menu.js';
 import { getRequiredEl, showToast } from './dom.js';
 import { renderIcon, type UiIconName } from './icons.js';
 import { buildSourceMapIndex, type CodeTarget } from './source-map.js';
+import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 
 export const ALL_CODE_TARGETS: CodeTarget[] = ['lean', 'html', 'tsx', 'uno', 'ferro'];
 
@@ -601,13 +603,32 @@ export function syncCodeDockTargetUI(
 ): void {
   const strip = document.getElementById('codePanelTargetStrip');
   const active = state.activeCodeTarget;
+  if (!state.codeDockTargets.length) state.codeDockTargets = [active];
+  const visibleSet = new Set(state.codeDockTargets);
+  const isMultiDock = state.codeDockTargets.length > 1;
+
+  const toggleDockTarget = (t: CodeTarget) => {
+    if (visibleSet.has(t)) {
+      if (state.codeDockTargets.length > 1) {
+        state.codeDockTargets = state.codeDockTargets.filter((x) => x !== t);
+        if (state.activeCodeTarget === t) state.activeCodeTarget = state.codeDockTargets[0];
+      }
+    } else {
+      state.codeDockTargets = [...state.codeDockTargets, t];
+      state.activeCodeTarget = t;
+    }
+    syncCodeDockTargetUI(state, callbacks);
+    if (state.centerStageMode === 'code') renderCodeDocumentStage(state, callbacks);
+  };
 
   if (strip) {
     strip.querySelectorAll<HTMLButtonElement>('[data-code-target]').forEach((btn) => {
       const t = btn.dataset.codeTarget as CodeTarget;
       const isAct = t === active;
+      const isVis = visibleSet.has(t);
       btn.classList.toggle('active', isAct);
-      btn.setAttribute('aria-selected', String(isAct));
+      btn.classList.toggle('split-visible', isMultiDock && isVis && !isAct);
+      btn.setAttribute('aria-selected', String(isVis));
 
       const icoEl = btn.querySelector<HTMLElement>('[data-ct-ico]');
       if (icoEl && !icoEl.dataset.hydrated) {
@@ -625,7 +646,12 @@ export function syncCodeDockTargetUI(
 
       if (!btn.dataset.targetWired) {
         btn.dataset.targetWired = '1';
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+          if (e.shiftKey || e.metaKey || e.ctrlKey) {
+            toggleDockTarget(t);
+            return;
+          }
+          state.codeDockTargets = [t];
           if (callbacks?.selectCodeTarget) {
             callbacks.selectCodeTarget(t);
           } else {
@@ -640,6 +666,101 @@ export function syncCodeDockTargetUI(
       }
     });
 
+    const splitBtn = strip.querySelector<HTMLButtonElement>('#codeDockSplitBtn');
+    if (splitBtn) {
+      splitBtn.classList.toggle('active', isMultiDock);
+      if (!splitBtn.dataset.wired) {
+        splitBtn.dataset.wired = '1';
+        splitBtn.innerHTML = renderIcon('splitView', { size: 12 });
+        splitBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const curSet = new Set(state.codeDockTargets);
+          const menuItems: StudioContextMenuEntry[] = [
+            { kind: 'heading', label: `Show Multiple Outputs (${state.codeDockTargets.length}/5)` },
+            ...ALL_CODE_TARGETS.map((t) => ({
+              id: `cdock_tog_${t}`,
+              icon: curSet.has(t) ? '✓' : '+',
+              label: `${CODE_TARGET_META[t].label} (${getCodeTargetFileName(t, state)})`,
+              checked: curSet.has(t),
+              onSelect: () => toggleDockTarget(t)
+            })),
+            { kind: 'separator' },
+            { kind: 'heading', label: 'Quick Output Sets' },
+            {
+              id: 'cdock_set_all5',
+              icon: '⊞',
+              label: 'Show All 5 Outputs in Dock',
+              onSelect: () => {
+                state.codeDockTargets = [...ALL_CODE_TARGETS];
+                syncCodeDockTargetUI(state, callbacks);
+                showToast('Showing all 5 generated outputs in Code Dock');
+              }
+            },
+            {
+              id: 'cdock_set_web',
+              icon: '◫',
+              label: 'Web Stack (Lean 4 + React + HTML)',
+              onSelect: () => {
+                state.codeDockTargets = ['lean', 'tsx', 'html'];
+                state.activeCodeTarget = 'lean';
+                syncCodeDockTargetUI(state, callbacks);
+              }
+            },
+            {
+              id: 'cdock_set_native',
+              icon: '◫',
+              label: 'Native Stack (Lean 4 + Uno C# + FerroUI)',
+              onSelect: () => {
+                state.codeDockTargets = ['lean', 'uno', 'ferro'];
+                state.activeCodeTarget = 'lean';
+                syncCodeDockTargetUI(state, callbacks);
+              }
+            },
+            {
+              id: 'cdock_set_single',
+              icon: '□',
+              label: 'Single Output Only',
+              onSelect: () => {
+                state.codeDockTargets = [state.activeCodeTarget];
+                syncCodeDockTargetUI(state, callbacks);
+              }
+            },
+            { kind: 'separator' },
+            {
+              id: 'cdock_dir_v',
+              icon: '⬓',
+              label: 'Stack Outputs Vertically',
+              checked: state.codeDockSplitDir === 'vertical',
+              onSelect: () => {
+                state.codeDockSplitDir = 'vertical';
+                syncCodeDockTargetUI(state, callbacks);
+              }
+            },
+            {
+              id: 'cdock_dir_h',
+              icon: '◫',
+              label: 'Side-by-Side Columns',
+              checked: state.codeDockSplitDir === 'horizontal',
+              onSelect: () => {
+                state.codeDockSplitDir = 'horizontal';
+                syncCodeDockTargetUI(state, callbacks);
+              }
+            },
+            { kind: 'separator' },
+            {
+              id: 'cdock_open_center_all5',
+              icon: '⤢',
+              label: 'Open All 5 Outputs in Center Grid',
+              onSelect: () => {
+                window.dispatchEvent(new CustomEvent('leanui:open-all-outputs-split'));
+              }
+            }
+          ];
+          openAnchoredToolbarMenu(splitBtn, menuItems, 'code-dock-multi-menu');
+        });
+      }
+    }
+
     const popoutBtn = strip.querySelector<HTMLButtonElement>('#codeDockOpenDocBtn');
     if (popoutBtn && !popoutBtn.dataset.wired) {
       popoutBtn.dataset.wired = '1';
@@ -650,10 +771,17 @@ export function syncCodeDockTargetUI(
     }
   }
 
-  // Show only the active target pane inside `#panel-code`
+  // Show all selected target panes inside `#panel-code`
+  const panesHost = document.getElementById('codeDockPanes');
+  if (panesHost) {
+    panesHost.dataset.splitDir = state.codeDockSplitDir;
+    panesHost.dataset.multiCount = String(state.codeDockTargets.length);
+  }
   const panelCode = document.getElementById('panel-code');
   panelCode?.querySelectorAll<HTMLElement>('[data-code-pane]').forEach((pane) => {
-    pane.hidden = pane.dataset.codePane !== active;
+    const t = pane.dataset.codePane as CodeTarget;
+    pane.hidden = !visibleSet.has(t);
+    pane.classList.toggle('is-multi-dock-pane', isMultiDock && visibleSet.has(t));
   });
 }
 
@@ -691,13 +819,20 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
   const lineCount = effectiveCode ? effectiveCode.split('\n').length : 0;
   const isPinnedTab = state.openTabs.some((t) => t.kind === 'code' && t.codeTarget === target);
 
+  if (!state.codeStageTargets.length) state.codeStageTargets = [state.activeCodeTarget];
+  const stageTargets = state.codeStageTargets;
+  const isMultiStage = stageTargets.length > 1;
+  const stageTargetSet = new Set(stageTargets);
+
   const targetPillsHtml = ALL_CODE_TARGETS.map((t) => {
     const m = CODE_TARGET_META[t];
     const d = diffByTarget.get(t);
     const deltaHtml = d?.hasChanges
       ? `<span class="cdoc-pill-delta"><span class="add">+${d.addedCount}</span><span class="del">−${d.removedCount}</span></span>`
       : '';
-    return `<button type="button" class="cdoc-target-pill${t === target ? ' active' : ''}" data-cdoc-target="${t}" title="${escapeHtml(m.runtimeLabel)}">
+    const isAct = t === target;
+    const isVis = stageTargetSet.has(t);
+    return `<button type="button" class="cdoc-target-pill${isAct ? ' active' : ''}${isMultiStage && isVis && !isAct ? ' split-visible' : ''}" data-cdoc-target="${t}" title="${escapeHtml(m.runtimeLabel)} (Shift+Click to show simultaneously)">
       ${renderIcon(m.icon, { size: 12 })}
       <span>${escapeHtml(m.label)}</span>
       ${deltaHtml}
@@ -749,7 +884,10 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       <div class="cdoc-bar">
         <div class="cdoc-bar-left">
           <div class="cdoc-target-group" role="tablist" aria-label="Code Document Targets">${targetPillsHtml}</div>
-          ${variantControlsHtml}
+          <button type="button" class="btn btn-sm cdoc-multi-btn${isMultiStage ? ' active' : ''}" id="cdocMultiBtn" aria-haspopup="menu" title="Show multiple generated outputs simultaneously (Columns · Rows · Grid · All 5)">
+            ${renderIcon('splitView', { size: 11 })} ${isMultiStage ? `Multi (${stageTargets.length})` : 'Multi'}
+          </button>
+          ${!isMultiStage ? variantControlsHtml : ''}
         </div>
         <div class="cdoc-bar-right">
           <div class="stage-mode-seg compact" role="group" aria-label="Code Diff Mode">
@@ -784,7 +922,7 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       </div>
 
       ${
-        state.codeDiffMode === 'split' && hasChanges
+        !isMultiStage && state.codeDiffMode === 'split' && hasChanges
           ? `<div class="cdoc-split-header">
               <span>Before · ${escapeHtml(baseline.label.split('→')[0].trim())}</span>
               <span>After · ${escapeHtml(fileName)} (${diff ? `+${diff.addedCount} −${diff.removedCount}` : ''})</span>
@@ -792,42 +930,134 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
           : ''
       }
 
-      <div class="cdoc-scroll scroller">
-        <pre class="code-pre cdoc-pre" id="codeDocOutput" tabindex="0"></pre>
-      </div>
+      ${
+        isMultiStage
+          ? `<div class="cdoc-multi-grid" id="cdocMultiGrid" data-layout="${state.codeStageLayout}" data-count="${stageTargets.length}"></div>`
+          : `<div class="cdoc-scroll scroller">
+              <pre class="code-pre cdoc-pre" id="codeDocOutput" tabindex="0"></pre>
+            </div>`
+      }
 
       <div class="cdoc-status-bar">
-        <span class="cdoc-st-item mono"><strong>${escapeHtml(fileName)}</strong></span>
+        <span class="cdoc-st-item mono"><strong>${isMultiStage ? `${stageTargets.length} Outputs (${stageTargets.map((t) => CODE_TARGET_META[t].shortLabel).join(' · ')})` : escapeHtml(fileName)}</strong></span>
         <span class="cdoc-st-sep">·</span>
-        <span class="cdoc-st-item">${escapeHtml(meta.runtimeLabel)}</span>
-        <span class="cdoc-st-sep">·</span>
-        <span class="cdoc-st-item mono">${lineCount} lines</span>
+        <span class="cdoc-st-item">${isMultiStage ? `Layout: ${state.codeStageLayout}` : escapeHtml(meta.runtimeLabel)}</span>
+        ${
+          !isMultiStage
+            ? `<span class="cdoc-st-sep">·</span>
+               <span class="cdoc-st-item mono">${lineCount} lines</span>`
+            : ''
+        }
         <span class="cdoc-st-sep">·</span>
         <span class="cdoc-st-item mono">${escapeHtml(baseline.label)}</span>
         ${
-          hasChanges
-            ? `<span class="cdoc-st-delta"><span class="add">+${diff!.addedCount}</span> <span class="del">−${diff!.removedCount}</span> (${hunkCount} hunk${hunkCount === 1 ? '' : 's'})</span>`
-            : `<span class="cdoc-st-clean">${renderIcon('checkCircle', { size: 11 })} Clean vs HEAD</span>`
+          !isMultiStage
+            ? hasChanges
+              ? `<span class="cdoc-st-delta"><span class="add">+${diff!.addedCount}</span> <span class="del">−${diff!.removedCount}</span> (${hunkCount} hunk${hunkCount === 1 ? '' : 's'})</span>`
+              : `<span class="cdoc-st-clean">${renderIcon('checkCircle', { size: 11 })} Clean vs HEAD</span>`
+            : ''
         }
-        <span class="cdoc-st-hint">Click any mapped line to focus its node in Inspector &amp; Live Preview · Click line number for breakpoint</span>
+        <span class="cdoc-st-hint">Shift+Click target pills to compare multiple outputs · Click any mapped line to focus node</span>
       </div>
     </div>
   `;
 
-  const docOut = host.querySelector<HTMLElement>('#codeDocOutput')!;
-  if (state.codeDiffMode === 'inline' && diff) {
-    renderInlineDiffLines(docOut, diff, target, state, fileName);
-  } else if (state.codeDiffMode === 'split' && diff) {
-    renderSplitDiffLines(docOut, diff, target, state, fileName);
+  let docOut: HTMLElement | null = null;
+  if (isMultiStage) {
+    const grid = host.querySelector<HTMLElement>('#cdocMultiGrid')!;
+    for (const t of stageTargets) {
+      const m = CODE_TARGET_META[t];
+      const tFile = getCodeTargetFileName(t, state);
+      const tDiff = diffByTarget.get(t) ?? null;
+      const tile = document.createElement('section');
+      tile.className = 'cdoc-tile';
+      tile.dataset.cdocTile = t;
+      tile.innerHTML = `
+        <div class="cdoc-tile-head">
+          <div class="cdoc-tile-title">
+            <span class="cdoc-tile-ico">${renderIcon(m.icon, { size: 11 })}</span>
+            <strong>${escapeHtml(m.label)}</strong>
+            <span class="cdoc-tile-file">${escapeHtml(tFile)}</span>
+            ${
+              tDiff?.hasChanges
+                ? `<span class="cdoc-pill-delta"><span class="add">+${tDiff.addedCount}</span><span class="del">−${tDiff.removedCount}</span></span>`
+                : ''
+            }
+          </div>
+          <div class="cdoc-tile-acts">
+            <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" data-tile-copy="${t}" title="Copy ${escapeHtml(tFile)}">${renderIcon('copy', { size: 11 })}</button>
+            ${m.hasZip ? `<button type="button" class="btn btn-sm" data-tile-zip="${t}" title="Download ${escapeHtml(m.label)} project ZIP">${renderIcon('download', { size: 10 })} .zip</button>` : ''}
+            <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" data-tile-agent="${t}" title="Ask Agent about ${escapeHtml(tFile)}">${renderIcon('sparkle', { size: 11 })}</button>
+            <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" data-tile-close="${t}" title="Hide ${escapeHtml(m.label)} from multi-output view">×</button>
+          </div>
+        </div>
+        <div class="cdoc-tile-scroll scroller">
+          <pre class="code-pre cdoc-pre cdoc-tile-pre" data-cdoc-tile-pre="${t}" tabindex="0"></pre>
+        </div>
+      `;
+      grid.appendChild(tile);
+      const tilePre = tile.querySelector<HTMLElement>('[data-cdoc-tile-pre]')!;
+      const res = renderCodeArtifactIntoEl(tilePre, t, state, state.codeDiffMode, callbacks);
+      tile.querySelector<HTMLButtonElement>('[data-tile-copy]')?.addEventListener('click', () => {
+        void navigator.clipboard?.writeText(res.code);
+        showToast(`Copied ${res.fileName}`);
+      });
+      tile.querySelector<HTMLButtonElement>('[data-tile-zip]')?.addEventListener('click', () => {
+        if (t === 'tsx' || t === 'uno' || t === 'ferro') callbacks?.downloadCodeTargetZip?.(t);
+      });
+      tile.querySelector<HTMLButtonElement>('[data-tile-agent]')?.addEventListener('click', () => {
+        callbacks?.openInlineAgent?.({
+          initialPrompt: res.diff?.hasChanges
+            ? `/review Explain the generated ${res.fileName} diff`
+            : `/explain Explain ${res.fileName}`,
+          autoRun: true,
+          source: `code-multi:${t}`
+        });
+      });
+      tile.querySelector<HTMLButtonElement>('[data-tile-close]')?.addEventListener('click', () => {
+        state.codeStageTargets = state.codeStageTargets.filter((x) => x !== t);
+        if (!state.codeStageTargets.length) state.codeStageTargets = [state.activeCodeTarget];
+        else if (state.activeCodeTarget === t) state.activeCodeTarget = state.codeStageTargets[0];
+        renderCodeDocumentStage(state, callbacks);
+      });
+    }
   } else {
-    renderNormalCodeLines(docOut, effectiveCode, target, state, diff);
+    docOut = host.querySelector<HTMLElement>('#codeDocOutput')!;
+    if (state.codeDiffMode === 'inline' && diff) {
+      renderInlineDiffLines(docOut, diff, target, state, fileName);
+    } else if (state.codeDiffMode === 'split' && diff) {
+      renderSplitDiffLines(docOut, diff, target, state, fileName);
+    } else {
+      renderNormalCodeLines(docOut, effectiveCode, target, state, diff);
+    }
+    wireContainerDelegates(docOut, target, state, callbacks);
   }
-  wireContainerDelegates(docOut, target, state, callbacks);
+
+  const toggleStageTarget = (t: CodeTarget) => {
+    if (state.codeStageTargets.includes(t)) {
+      if (state.codeStageTargets.length > 1) {
+        state.codeStageTargets = state.codeStageTargets.filter((x) => x !== t);
+        if (state.activeCodeTarget === t) state.activeCodeTarget = state.codeStageTargets[0];
+      }
+    } else {
+      state.codeStageTargets = [...state.codeStageTargets, t];
+      state.activeCodeTarget = t;
+    }
+    if (state.codeStageTargets.length >= 4 && state.codeStageLayout === 'columns') {
+      state.codeStageLayout = 'grid';
+    }
+    renderCodeDocumentStage(state, callbacks);
+  };
 
   // Wire Document Bar interactions
   host.querySelectorAll<HTMLButtonElement>('[data-cdoc-target]').forEach((b) => {
-    b.onclick = () => {
+    b.onclick = (e) => {
       const next = b.dataset.cdocTarget as CodeTarget;
+      if (e.shiftKey || e.metaKey || e.ctrlKey) {
+        toggleStageTarget(next);
+        return;
+      }
+      state.codeStageTargets = [next];
       if (callbacks?.selectCodeTarget) callbacks.selectCodeTarget(next);
       else {
         state.activeCodeTarget = next;
@@ -835,6 +1065,105 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
         renderCodeDocumentStage(state, callbacks);
       }
     };
+  });
+
+  host.querySelector<HTMLButtonElement>('#cdocMultiBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const anchor = e.currentTarget as HTMLElement;
+    const curSet = new Set(state.codeStageTargets);
+    const items: StudioContextMenuEntry[] = [
+      { kind: 'heading', label: `Compare Generated Outputs (${state.codeStageTargets.length}/5)` },
+      ...ALL_CODE_TARGETS.map((t) => ({
+        id: `cdoc_m_tog_${t}`,
+        icon: curSet.has(t) ? '✓' : '+',
+        label: `${CODE_TARGET_META[t].label} (${getCodeTargetFileName(t, state)})`,
+        checked: curSet.has(t),
+        onSelect: () => toggleStageTarget(t)
+      })),
+      { kind: 'separator' },
+      { kind: 'heading', label: 'Presets' },
+      {
+        id: 'cdoc_m_all5',
+        icon: '⊞',
+        label: 'Show All 5 Outputs (Grid)',
+        onSelect: () => {
+          state.codeStageTargets = [...ALL_CODE_TARGETS];
+          state.codeStageLayout = 'grid';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_m_web',
+        icon: '◫',
+        label: 'Web Stack (Lean 4 · React · HTML)',
+        onSelect: () => {
+          state.codeStageTargets = ['lean', 'tsx', 'html'];
+          state.codeStageLayout = 'columns';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_m_native',
+        icon: '◫',
+        label: 'Native Stack (Lean 4 · Uno C# · FerroUI)',
+        onSelect: () => {
+          state.codeStageTargets = ['lean', 'uno', 'ferro'];
+          state.codeStageLayout = 'columns';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_m_single',
+        icon: '□',
+        label: 'Single Output View',
+        onSelect: () => {
+          state.codeStageTargets = [state.activeCodeTarget];
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      { kind: 'separator' },
+      { kind: 'heading', label: 'Multi-Output Layout' },
+      {
+        id: 'cdoc_l_cols',
+        icon: '◫',
+        label: 'Side-by-Side Columns',
+        checked: state.codeStageLayout === 'columns',
+        onSelect: () => {
+          state.codeStageLayout = 'columns';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_l_rows',
+        icon: '⬓',
+        label: 'Stacked Rows',
+        checked: state.codeStageLayout === 'rows',
+        onSelect: () => {
+          state.codeStageLayout = 'rows';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_l_grid',
+        icon: '⊞',
+        label: 'Auto Tile Grid (2×2 / 3×2)',
+        checked: state.codeStageLayout === 'grid',
+        onSelect: () => {
+          state.codeStageLayout = 'grid';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      { kind: 'separator' },
+      {
+        id: 'cdoc_m_tree',
+        icon: '⤢',
+        label: 'Open All 5 as Resizable Split Panes',
+        onSelect: () => {
+          window.dispatchEvent(new CustomEvent('leanui:open-all-outputs-split'));
+        }
+      }
+    ];
+    openAnchoredToolbarMenu(anchor, items, 'cdoc-multi-menu');
   });
 
   host.querySelector<HTMLSelectElement>('#cdocUnoModeSel')?.addEventListener('change', (e) => {
@@ -876,6 +1205,7 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
 
   host.querySelectorAll<HTMLButtonElement>('[data-cdoc-nav]').forEach((b) => {
     b.onclick = () => {
+      if (!docOut) return;
       const hunks = Array.from(docOut.querySelectorAll<HTMLElement>('[data-diff-hunk-idx]'));
       if (!hunks.length) return;
       const cur = hunkCursorByTarget.get(target) ?? -1;
@@ -956,7 +1286,8 @@ export function syncCodeHighlights(state: StudioState): void {
   const selectedId = getPrimarySelectedNodeId(state);
   const containers: Array<HTMLElement | null> = [
     ...ALL_CODE_TARGETS.map((mode) => document.getElementById(OUTPUT_IDS[mode])),
-    document.getElementById('codeDocOutput')
+    document.getElementById('codeDocOutput'),
+    ...Array.from(document.querySelectorAll<HTMLElement>('[data-cdoc-tile-pre], [data-doc-split-code]'))
   ];
   for (const container of containers) {
     if (!container) continue;

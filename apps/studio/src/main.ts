@@ -193,8 +193,10 @@ import { DockManager, type DockPanelId, type DockPresetKey } from './ui/dock-man
 import { DocumentTabsController } from './ui/doc-tabs.js';
 import {
   closeDocSplit,
+  dropDocumentOnPane,
   initDocSplitResizer,
   loadDocSplitPrefs,
+  openAllGeneratedOutputsSplit,
   openDocSplitMenu,
   openDocumentInSplit,
   renderDocSplitPane,
@@ -612,6 +614,10 @@ function getDocTabsController(): DocumentTabsController {
         },
         onSplitTab: (tabId, orientation) => {
           splitDocumentTab(state, callbacks, tabId, orientation);
+        },
+        onDropTabOnPane: (tabId, paneId, zone) => {
+          const tab = state.openTabs.find((t) => t.id === tabId);
+          if (tab) dropDocumentOnPane(state, callbacks, tab, paneId, zone, 'primary');
         }
       }
     );
@@ -3470,6 +3476,9 @@ function bootstrap(): void {
     if (state.centerStageMode === 'design' || state.centerStageMode === 'design_split') {
       renderDesignCanvasStage(state, getDesignStageCallbacks());
     }
+  });
+  window.addEventListener('leanui:open-all-outputs-split', () => {
+    openAllGeneratedOutputsSplit(state, callbacks);
   });
 
   // Draggable Splitter for Live Graph | Design Split Mode (Horizontal on desktop, Vertical on mobile <= 760px)
