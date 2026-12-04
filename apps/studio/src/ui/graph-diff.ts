@@ -3,10 +3,16 @@ import {
   generateLeanSpec,
   generateReactTsx,
   generateStandaloneHtml,
-  generateUnoReactorCs
+  generateUnoReactorCs,
+  highlightCSharpLine,
+  highlightHtmlLine,
+  highlightLeanLine,
+  highlightRustLine,
+  highlightTsxLine
 } from '@leanui/codegen';
 import {
   PRESETS,
+  computeInitialStateMap,
   computeLineDiff,
   computeWorkingTreeStatus,
   diffSpecGraphs,
@@ -15,6 +21,7 @@ import {
   escapeHtml,
   formatUnifiedPatch,
   getCommitHistory,
+  projectGraphToDesignScene,
   stageHunk,
   unstageHunk,
   type AgentChangeSet,
@@ -28,6 +35,7 @@ import { verifyGraph } from '@leanui/verifier';
 import { toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { downloadFile, showToast } from './dom.js';
 import { renderIcon, renderNodeKindIcon } from './icons.js';
+import { renderLiveModuleUi } from './module-live-renderer.js';
 
 export type VisualDiffTab = 'graph' | 'nodes' | 'code' | 'proofs';
 export type DiffCodeTarget = 'lean' | 'html' | 'tsx' | 'uno' | 'ferro';
@@ -57,24 +65,23 @@ export function setActiveSpecDiff(
 }
 
 /**
- * Synchronizes the live Canvas Visual Diff Overlay whenever working tree changes
- * and `state.vcsDiffOverlayActive` is enabled (or an Agent proposal preview is active).
+ * Synchronizes the live Visual Diff Overlays across Graph Canvas, Live Preview, and Vector Designer
+ * whenever working tree changes and any overlay (or an Agent proposal preview) is active.
  */
 export function syncLiveCanvasDiffOverlay(state: StudioState, callbacks?: StudioCallbacks): void {
   const proposal = state.agentActiveProposalId
     ? state.agentChangeSets.find((c) => c.id === state.agentActiveProposalId && (c.status === 'pending' || c.status === 'partial'))
     : null;
 
+  const anyVisualOverlay =
+    Boolean(proposal) || state.vcsDiffOverlayActive || state.previewDiffOverlayActive || state.designDiffOverlayActive;
+
   if (proposal) {
     setActiveSpecDiff(proposal.baseGraph, proposal.proposedGraph, {
       label: `Agent Proposal: ${proposal.title}`,
       proposalId: proposal.id
     });
-    renderCanvasDiffBanner(state, callbacks);
-    return;
-  }
-
-  if (state.vcsDiffOverlayActive) {
+  } else if (anyVisualOverlay) {
     const working = toSpecGraph(state);
     const st = computeWorkingTreeStatus(state.vcs, working);
     const headSnap = st.headCommit?.snapshot ?? { title: working.title, nodes: [], edges: [] };
@@ -82,12 +89,419 @@ export function syncLiveCanvasDiffOverlay(state: StudioState, callbacks?: Studio
       label: `${st.branch}@${st.headCommit?.shortId || 'root'} → Working Tree`,
       proposalId: null
     });
-    renderCanvasDiffBanner(state, callbacks);
+  } else if (activeDiff) {
+    activeDiff = null;
+    activeDiffBaseGraph = null;
+    activeDiffHeadGraph = null;
+    activeProposalRefId = null;
+    applyCanvasDiffHighlights();
+  }
+
+  renderCanvasDiffBanner(state, callbacks);
+  applyPreviewDiffHighlights(state, callbacks);
+  applyDesignDiffHighlights(state, callbacks);
+}
+
+/**
+ * Toggles ALL visual diff overlays (Graph + Live Preview + Vector Designer) together in lockstep.
+ */
+export function toggleAllVisualDiffOverlays(state: StudioState, callbacks?: StudioCallbacks, force?: boolean): boolean {
+  const next = force !== undefined ? force : !(state.vcsDiffOverlayActive || state.previewDiffOverlayActive || state.designDiffOverlayActive);
+  state.vcsDiffOverlayActive = next;
+  state.previewDiffOverlayActive = next;
+  state.designDiffOverlayActive = next;
+  if (!next) {
+    state.previewDiffViewSide = 'after';
+  }
+  syncLiveCanvasDiffOverlay(state, callbacks);
+  callbacks?.renderScm?.();
+  return next;
+}
+
+/**
+ * Paints live Visual Diff overlays onto `#previewMount` (Added emerald, Modified amber,
+ * Upstream reactive impact badges, Removed Ghost Controls tray, and After/Before live A/B flip).
+ */
+export function applyPreviewDiffHighlights(state: StudioState, callbacks?: StudioCallbacks): void {
+  const mount = document.getElementById('previewMount');
+  const frame = document.querySelector<HTMLElement>('#panel-preview .preview-browser-frame');
+  const toggleBtn = document.getElementById('previewDiffOverlayBtn');
+
+  const working = toSpecGraph(state);
+  const st = computeWorkingTreeStatus(state.vcs, working);
+  const hasAnyDirty = st.isDirty || Boolean(activeProposalRefId);
+  const active = Boolean(activeProposalRefId) || state.previewDiffOverlayActive;
+
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('active', active);
+    toggleBtn.classList.toggle('has-changes', hasAnyDirty && !active);
+    toggleBtn.setAttribute('aria-pressed', String(active));
+    toggleBtn.title = active
+      ? 'Hide Live Preview Diff Overlay'
+      : hasAnyDirty
+        ? `Toggle Live Preview Diff Overlay (${st.stagedCount + st.unstagedCount} changes vs HEAD)`
+        : 'Toggle Live Preview Diff Overlay';
+  }
+
+  if (!mount || !frame) return;
+
+  // Clean previous preview diff chrome & markers
+  frame.querySelector('.preview-diff-bar')?.remove();
+  mount.querySelectorAll('.preview-diff-pill, .preview-diff-ghosts, .preview-diff-before-wrap').forEach((el) => el.remove());
+  mount.querySelectorAll<HTMLElement>('[data-preview-node-id]').forEach((el) => {
+    el.classList.remove('preview-diff-added', 'preview-diff-modified', 'preview-diff-impacted', 'preview-diff-agent');
+  });
+  mount.classList.remove('is-preview-diff-before');
+
+  if (!active) return;
+
+  // Ensure diff exists if preview overlay was toggled independently
+  const diff =
+    activeDiff ??
+    diffSpecGraphs(st.headCommit?.snapshot ?? { title: working.title, nodes: [], edges: [] }, working);
+  const baseGraph = activeDiffBaseGraph ?? st.headCommit?.snapshot ?? { title: working.title, nodes: [], edges: [] };
+  const headGraph = activeDiffHeadGraph ?? working;
+  const isProposal = Boolean(activeProposalRefId);
+  const label = activeDiffLabel || `${st.branch}@${st.headCommit?.shortId || 'root'} → Working`;
+
+  // Inject slim Preview Diff Bar right above #previewMount
+  const bar = document.createElement('div');
+  bar.className = 'preview-diff-bar';
+  bar.innerHTML = `
+    <span class="pdb-ico">${renderIcon(isProposal ? 'sparkle' : 'gitCompare', { size: 12 })}</span>
+    <span class="pdb-lbl" title="${escapeHtml(label)}">${escapeHtml(state.previewDiffViewSide === 'before' ? 'Viewing Base (Before)' : 'Preview Diff')}</span>
+    <span class="pdb-stats">
+      <span class="diff-stat-add">+${diff.addedNodes.length}</span>
+      <span class="diff-stat-mod">~${diff.modifiedNodes.length}</span>
+      <span class="diff-stat-del">−${diff.removedNodes.length}</span>
+    </span>
+    <div class="pdb-acts">
+      <div class="stage-mode-seg compact" role="group" aria-label="Preview Diff Side">
+        <button type="button" class="stage-seg-btn${state.previewDiffViewSide === 'after' ? ' active' : ''}" data-pdb-side="after" title="Show current Working / Proposed UI with Diff Overlays">After</button>
+        <button type="button" class="stage-seg-btn${state.previewDiffViewSide === 'before' ? ' active' : ''}" data-pdb-side="before" title="Show live HEAD / Base UI before changes">Before</button>
+      </div>
+      <button type="button" class="btn btn-sm" data-pdb-act="agent" title="Review Preview Diff with Agent">${renderIcon('sparkle', { size: 10 })}</button>
+      <button type="button" class="btn btn-sm" data-pdb-act="workbench" title="Open Full Visual Diff Workbench">${renderIcon('gitCompare', { size: 10 })}</button>
+      <button type="button" class="btn btn-sm" data-pdb-act="close" title="Close Preview Diff Overlay">${renderIcon('close', { size: 10 })}</button>
+    </div>
+  `;
+  frame.insertBefore(bar, mount);
+
+  bar.querySelectorAll<HTMLButtonElement>('[data-pdb-side]').forEach((b) => {
+    b.onclick = () => {
+      state.previewDiffViewSide = (b.dataset.pdbSide as 'after' | 'before') || 'after';
+      applyPreviewDiffHighlights(state, callbacks);
+    };
+  });
+  bar.querySelector<HTMLButtonElement>('[data-pdb-act="agent"]')?.addEventListener('click', () => {
+    callbacks?.openInlineAgent?.({ initialPrompt: '/review', autoRun: true, source: 'preview-diff-overlay' });
+  });
+  bar.querySelector<HTMLButtonElement>('[data-pdb-act="workbench"]')?.addEventListener('click', () => {
+    callbacks?.openVisualDiff?.({ proposalId: activeProposalRefId || undefined });
+  });
+  bar.querySelector<HTMLButtonElement>('[data-pdb-act="close"]')?.addEventListener('click', () => {
+    state.previewDiffOverlayActive = false;
+    state.previewDiffViewSide = 'after';
+    syncLiveCanvasDiffOverlay(state, callbacks);
+    callbacks?.renderScm?.();
+  });
+
+  // If viewing "Before" (HEAD / Base snapshot), overlay a live rendered Base UI right inside #previewMount!
+  if (state.previewDiffViewSide === 'before') {
+    mount.classList.add('is-preview-diff-before');
+    const beforeWrap = document.createElement('div');
+    beforeWrap.className = 'preview-diff-before-wrap';
+    const beforeBanner = document.createElement('div');
+    beforeBanner.className = 'preview-diff-before-note';
+    beforeBanner.textContent = `Baseline Snapshot (${label.split('→')[0].trim()}) — click "After" to return to Working UI`;
+    const beforeBody = document.createElement('div');
+    beforeBody.className = 'preview-diff-before-body';
+    const baseState = computeInitialStateMap(baseGraph);
+    renderLiveModuleUi({
+      mountEl: beforeBody,
+      graph: baseGraph,
+      rtState: baseState,
+      onStateMutated: () => {}
+    });
+    beforeWrap.appendChild(beforeBanner);
+    beforeWrap.appendChild(beforeBody);
+    mount.appendChild(beforeWrap);
     return;
   }
 
-  if (!activeDiff) {
-    renderCanvasDiffBanner(state, callbacks);
+  // Compute upstream changed nodes that wire into View nodes (reactive impact highlight!)
+  const changedUpstreamByTarget = new Map<string, string[]>();
+  const changedSet = new Set<string>([
+    ...diff.addedNodes.map((n) => n.id),
+    ...diff.modifiedNodes.map((m) => m.id)
+  ]);
+  const nodeById = new Map(headGraph.nodes.map((n) => [n.id, n]));
+  for (const e of headGraph.edges) {
+    if (changedSet.has(e.fromNode)) {
+      const src = nodeById.get(e.fromNode);
+      if (src) {
+        const list = changedUpstreamByTarget.get(e.toNode) ?? [];
+        if (!list.includes(src.name)) list.push(src.name);
+        changedUpstreamByTarget.set(e.toNode, list);
+      }
+    }
+  }
+
+  // Highlight added, modified, and upstream-impacted live preview controls!
+  mount.querySelectorAll<HTMLElement>('[data-preview-node-id]').forEach((el) => {
+    const nid = el.dataset.previewNodeId;
+    if (!nid) return;
+    const status = diff.statusByNodeId[nid];
+    if (status === 'added') {
+      el.classList.add('preview-diff-added');
+      if (isProposal) el.classList.add('preview-diff-agent');
+      const pill = document.createElement('span');
+      pill.className = 'preview-diff-pill added';
+      pill.textContent = isProposal ? '+ AGENT' : '+ ADDED';
+      pill.title = 'Added control — click to focus in Graph & Inspector';
+      pill.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        callbacks?.focusNodeEverywhere(nid, { pan: true, focusInspector: true });
+      });
+      el.appendChild(pill);
+    } else if (status === 'modified') {
+      const mod = diff.modifiedNodes.find((m) => m.id === nid);
+      el.classList.add('preview-diff-modified');
+      if (isProposal) el.classList.add('preview-diff-agent');
+      const pill = document.createElement('span');
+      pill.className = 'preview-diff-pill modified';
+      pill.textContent = mod ? `~ ${mod.changedFields.slice(0, 2).join(', ')}` : '~ MOD';
+      pill.title = mod ? `Modified fields: ${mod.changedFields.join(', ')} — click to open Visual Diff` : 'Modified control';
+      pill.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        callbacks?.openVisualDiff?.({ initialTab: 'nodes', focusNodeId: nid, proposalId: activeProposalRefId || undefined });
+      });
+      el.appendChild(pill);
+    } else if (changedUpstreamByTarget.has(nid)) {
+      const srcs = changedUpstreamByTarget.get(nid)!;
+      el.classList.add('preview-diff-impacted');
+      const pill = document.createElement('span');
+      pill.className = 'preview-diff-pill impacted';
+      pill.textContent = `~ via ${srcs[0]}`;
+      pill.title = `Bound to modified upstream node(s): ${srcs.join(', ')}`;
+      pill.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        callbacks?.openVisualDiff?.({ initialTab: 'nodes', proposalId: activeProposalRefId || undefined });
+      });
+      el.appendChild(pill);
+    }
+  });
+
+  // Render Removed UI Controls Ghost Tray right inside #previewMount
+  const removedViews = diff.removedNodes.filter(
+    (n) => n.category === 'view' || n.kind.startsWith('design_')
+  );
+  if (removedViews.length > 0) {
+    const tray = document.createElement('div');
+    tray.className = 'preview-diff-ghosts';
+    tray.innerHTML = `
+      <div class="preview-diff-ghosts-head">${renderIcon('gitCompare', { size: 11 })} Removed UI Controls (${removedViews.length})</div>
+      <div class="preview-diff-ghosts-list">
+        ${removedViews
+          .map(
+            (rn) => `<button type="button" class="preview-diff-ghost-card" data-pghost-id="${escapeHtml(rn.id)}" title="Removed ${escapeHtml(rn.kind)} '${escapeHtml(rn.name)}' — click to inspect or discard in Visual Diff">
+              <span class="pghost-badge">− REMOVED</span>
+              <span class="pghost-ico">${renderNodeKindIcon(rn.kind, { size: 12 })}</span>
+              <span class="pghost-name">${escapeHtml(rn.name)}</span>
+              <span class="pghost-kind">${escapeHtml(rn.kind)}</span>
+            </button>`
+          )
+          .join('')}
+      </div>
+    `;
+    tray.querySelectorAll<HTMLButtonElement>('[data-pghost-id]').forEach((btn) => {
+      btn.onclick = () => {
+        callbacks?.openVisualDiff?.({ initialTab: 'nodes', focusNodeId: btn.dataset.pghostId, proposalId: activeProposalRefId || undefined });
+      };
+    });
+    mount.appendChild(tray);
+  }
+}
+
+/**
+ * Paints live Visual Diff overlays onto the Vector Design Canvas (`#designStage`):
+ * - Added layers (emerald outline + badge)
+ * - Modified layers (amber outline + badge + dashed original-position ghost box if moved/resized)
+ * - Removed layers (semi-transparent red dashed ghost frames at exact original coordinates)
+ * - Left Rail Layers tree status badges (`A` / `M` / `D` ghost rows)
+ */
+export function applyDesignDiffHighlights(state: StudioState, callbacks?: StudioCallbacks): void {
+  const host = document.getElementById('designStage');
+  if (!host) return;
+
+  const working = toSpecGraph(state);
+  const st = computeWorkingTreeStatus(state.vcs, working);
+  const hasAnyDirty = st.isDirty || Boolean(activeProposalRefId);
+  const active = Boolean(activeProposalRefId) || state.designDiffOverlayActive;
+
+  const vdBtn = host.querySelector<HTMLButtonElement>('#vdDiffOverlayBtn');
+  if (vdBtn) {
+    vdBtn.classList.toggle('active', active);
+    vdBtn.classList.toggle('tone-warn', hasAnyDirty && !active);
+    vdBtn.setAttribute('aria-pressed', String(active));
+  }
+
+  const world = host.querySelector<HTMLElement>('#vdStageWorld');
+  const viewport = host.querySelector<HTMLElement>('#vdViewport');
+  const treeList = host.querySelector<HTMLElement>('.vd-tree-list');
+
+  // Clean previous designer diff markers
+  viewport?.querySelector('.vd-diff-bar')?.remove();
+  world?.querySelectorAll('.vd-diff-pill, .vd-layer-diff-ghost, .vd-diff-prev-rect').forEach((el) => el.remove());
+  world?.querySelectorAll<HTMLElement>('.vd-layer').forEach((el) => {
+    el.classList.remove('vd-diff-added', 'vd-diff-modified', 'vd-diff-agent');
+  });
+  treeList?.querySelectorAll('.vd-tree-diff-badge, .vd-tree-row-ghost').forEach((el) => el.remove());
+
+  if (!active || !world || !viewport) return;
+
+  const diff =
+    activeDiff ??
+    diffSpecGraphs(st.headCommit?.snapshot ?? { title: working.title, nodes: [], edges: [] }, working);
+  const baseGraph = activeDiffBaseGraph ?? st.headCommit?.snapshot ?? { title: working.title, nodes: [], edges: [] };
+  const isProposal = Boolean(activeProposalRefId);
+  const label = activeDiffLabel || `${st.branch}@${st.headCommit?.shortId || 'root'} → Working`;
+
+  // Inject slim Designer Diff Bar at top of #vdViewport
+  const bar = document.createElement('div');
+  bar.className = 'vd-diff-bar';
+  bar.innerHTML = `
+    <span class="vdb-ico">${renderIcon(isProposal ? 'sparkle' : 'gitCompare', { size: 12 })}</span>
+    <span class="vdb-lbl">${escapeHtml(isProposal ? label : 'Design Diff Overlay')}</span>
+    <span class="vdb-stats">
+      <span class="diff-stat-add">+${diff.addedNodes.length}</span>
+      <span class="diff-stat-mod">~${diff.modifiedNodes.length}</span>
+      <span class="diff-stat-del">−${diff.removedNodes.length}</span>
+    </span>
+    <div class="vdb-acts">
+      <button type="button" class="vd-btn" data-vdb-act="agent" title="Review Design Diff with Agent">${renderIcon('sparkle', { size: 11 })} Review</button>
+      <button type="button" class="vd-btn" data-vdb-act="workbench" title="Open Full Visual Diff Workbench">${renderIcon('gitCompare', { size: 11 })} Diff</button>
+      <button type="button" class="vd-btn" data-vdb-act="close" title="Close Design Diff Overlay">${renderIcon('close', { size: 11 })}</button>
+    </div>
+  `;
+  viewport.appendChild(bar);
+
+  bar.querySelector<HTMLButtonElement>('[data-vdb-act="agent"]')?.addEventListener('click', () => {
+    if (callbacks?.openInlineAgent) {
+      callbacks.openInlineAgent({ initialPrompt: '/review', autoRun: true, source: 'design-diff-overlay' });
+    } else {
+      window.dispatchEvent(new CustomEvent('leanui:open-inline-agent', { detail: { initialPrompt: '/review', autoRun: true, source: 'design-diff-overlay' } }));
+    }
+  });
+  bar.querySelector<HTMLButtonElement>('[data-vdb-act="workbench"]')?.addEventListener('click', () => {
+    if (callbacks?.openVisualDiff) {
+      callbacks.openVisualDiff({ proposalId: activeProposalRefId || undefined });
+    } else {
+      window.dispatchEvent(new CustomEvent('leanui:open-visual-diff', { detail: { proposalId: activeProposalRefId || undefined } }));
+    }
+  });
+  bar.querySelector<HTMLButtonElement>('[data-vdb-act="close"]')?.addEventListener('click', () => {
+    state.designDiffOverlayActive = false;
+    syncLiveCanvasDiffOverlay(state, callbacks);
+    callbacks?.renderScm?.();
+  });
+
+  // Project baseline design scene so we can compare exact layer geometry & draw removed ghost frames!
+  const baseScene = projectGraphToDesignScene(baseGraph, 'Light');
+  const baseLayerByNodeId = new Map(baseScene.flatLayers.map((l) => [l.sourceNodeId, l]));
+
+  // Annotate active artboard layers
+  world.querySelectorAll<HTMLElement>('.vd-layer[data-vd-layer]').forEach((layerEl) => {
+    const nid = layerEl.dataset.vdLayer;
+    if (!nid) return;
+    const status = diff.statusByNodeId[nid];
+    if (status === 'added') {
+      layerEl.classList.add('vd-diff-added');
+      if (isProposal) layerEl.classList.add('vd-diff-agent');
+      const pill = document.createElement('span');
+      pill.className = 'vd-diff-pill added';
+      pill.textContent = isProposal ? '+ AGENT' : '+ ADDED';
+      layerEl.appendChild(pill);
+    } else if (status === 'modified') {
+      const mod = diff.modifiedNodes.find((m) => m.id === nid);
+      layerEl.classList.add('vd-diff-modified');
+      if (isProposal) layerEl.classList.add('vd-diff-agent');
+      const pill = document.createElement('span');
+      pill.className = 'vd-diff-pill modified';
+      pill.textContent = mod ? `~ ${mod.changedFields.slice(0, 2).join(', ')}` : '~ MOD';
+      layerEl.appendChild(pill);
+
+      // Draw dashed original-position outline if layer moved or resized vs HEAD!
+      const prevL = baseLayerByNodeId.get(nid);
+      if (prevL && !prevL.parentId) {
+        const curLeft = parseFloat(layerEl.style.left || '0');
+        const curTop = parseFloat(layerEl.style.top || '0');
+        const curW = parseFloat(layerEl.style.width || '0');
+        const curH = parseFloat(layerEl.style.height || layerEl.style.minHeight || '0');
+        if (
+          Math.abs(curLeft - prevL.x) > 2 ||
+          Math.abs(curTop - prevL.y) > 2 ||
+          Math.abs(curW - prevL.width) > 2 ||
+          Math.abs(curH - prevL.height) > 2
+        ) {
+          const prevBox = document.createElement('div');
+          prevBox.className = 'vd-diff-prev-rect';
+          prevBox.style.left = `${prevL.x}px`;
+          prevBox.style.top = `${prevL.y}px`;
+          prevBox.style.width = `${Math.max(24, prevL.width)}px`;
+          prevBox.style.height = `${Math.max(20, prevL.height)}px`;
+          prevBox.innerHTML = `<span class="vd-diff-prev-lbl">HEAD: ${Math.round(prevL.width)}×${Math.round(prevL.height)}</span>`;
+          world.appendChild(prevBox);
+        }
+      }
+    }
+  });
+
+  // Render Removed Ghost Layers at their exact original artboard coordinates
+  const removedIdSet = new Set(diff.removedNodes.map((n) => n.id));
+  const removedLayers = baseScene.flatLayers.filter((l) => removedIdSet.has(l.sourceNodeId));
+  for (const rl of removedLayers) {
+    const ghost = document.createElement('div');
+    ghost.className = 'vd-layer-diff-ghost';
+    ghost.style.left = `${rl.x}px`;
+    ghost.style.top = `${rl.y}px`;
+    ghost.style.width = `${Math.max(88, rl.width)}px`;
+    ghost.style.height = `${Math.max(32, rl.height)}px`;
+    ghost.innerHTML = `<span class="vd-diff-pill removed">− REMOVED · ${escapeHtml(rl.name)}</span>`;
+    ghost.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      callbacks?.openVisualDiff?.({ initialTab: 'nodes', focusNodeId: rl.sourceNodeId, proposalId: activeProposalRefId || undefined });
+    });
+    world.appendChild(ghost);
+  }
+
+  // Annotate Left Rail Layers Tree with A / M / D badges!
+  if (treeList) {
+    treeList.querySelectorAll<HTMLElement>('.vd-tree-row[data-vd-select]').forEach((row) => {
+      const nid = row.dataset.vdSelect;
+      if (!nid) return;
+      const status = diff.statusByNodeId[nid];
+      if (status === 'added' || status === 'modified') {
+        const badge = document.createElement('span');
+        badge.className = `vd-tree-diff-badge ${status === 'added' ? 'add' : 'mod'}`;
+        badge.textContent = status === 'added' ? 'A' : 'M';
+        row.appendChild(badge);
+      }
+    });
+    for (const rl of removedLayers) {
+      const ghostRow = document.createElement('button');
+      ghostRow.type = 'button';
+      ghostRow.className = 'vd-tree-row vd-tree-row-ghost';
+      ghostRow.innerHTML = `
+        <span class="vd-tree-icon">${renderNodeKindIcon(rl.sourceNodeKind, { size: 12 })}</span>
+        <span class="vd-tree-name">${escapeHtml(rl.name)}</span>
+        <span class="vd-tree-diff-badge del">D</span>
+      `;
+      ghostRow.onclick = () => {
+        callbacks?.openVisualDiff?.({ initialTab: 'nodes', focusNodeId: rl.sourceNodeId, proposalId: activeProposalRefId || undefined });
+      };
+      treeList.appendChild(ghostRow);
+    }
   }
 }
 
@@ -170,6 +584,12 @@ export function renderCanvasDiffBanner(state: StudioState, callbacks?: StudioCal
       <span class="diff-stat-del">−${d.removedNodes.length}</span>
       <span class="diff-stat-wire">${d.addedEdges.length + d.removedEdges.length}w</span>
     </span>
+    <div class="cdb-surfaces" role="group" aria-label="Diff Overlay Surfaces">
+      <button type="button" class="cdb-surf-pill${state.vcsDiffOverlayActive ? ' active' : ''}" data-cdb-surf="graph" title="Toggle Graph Canvas Diff Overlay">Graph</button>
+      <button type="button" class="cdb-surf-pill${state.designDiffOverlayActive ? ' active' : ''}" data-cdb-surf="design" title="Toggle Vector Designer Diff Overlay">Design</button>
+      <button type="button" class="cdb-surf-pill${state.previewDiffOverlayActive ? ' active' : ''}" data-cdb-surf="preview" title="Toggle Live Preview Diff Overlay">Preview</button>
+      <button type="button" class="cdb-surf-pill${state.codeDiffMode !== 'off' ? ' active' : ''}" data-cdb-surf="code" title="Toggle Inline Diff in Generated Code Panels">Code</button>
+    </div>
     <div class="cdb-actions">
       ${
         isProposal
@@ -178,10 +598,24 @@ export function renderCanvasDiffBanner(state: StudioState, callbacks?: StudioCal
           : ''
       }
       <button type="button" class="btn btn-sm" data-cdb-act="open-workbench">${renderIcon('gitCompare', { size: 11 })} Visual Diff</button>
-      <button type="button" class="btn btn-sm" data-cdb-act="clear" title="Close Diff Overlay">${renderIcon('close', { size: 11 })}</button>
+      <button type="button" class="btn btn-sm" data-cdb-act="clear" title="Close All Diff Overlays">${renderIcon('close', { size: 11 })}</button>
     </div>
   `;
 
+  banner.querySelectorAll<HTMLButtonElement>('[data-cdb-surf]').forEach((btn) => {
+    btn.onclick = () => {
+      const s = btn.dataset.cdbSurf;
+      if (s === 'graph') state.vcsDiffOverlayActive = !state.vcsDiffOverlayActive;
+      else if (s === 'design') state.designDiffOverlayActive = !state.designDiffOverlayActive;
+      else if (s === 'preview') state.previewDiffOverlayActive = !state.previewDiffOverlayActive;
+      else if (s === 'code') {
+        state.codeDiffMode = state.codeDiffMode === 'off' ? 'inline' : 'off';
+        callbacks?.refreshAll({ skipInspector: true });
+      }
+      syncLiveCanvasDiffOverlay(state, callbacks);
+      callbacks?.renderScm?.();
+    };
+  });
   banner.querySelector<HTMLButtonElement>('[data-cdb-act="open-workbench"]')?.addEventListener('click', () => {
     callbacks?.openVisualDiff?.({ proposalId: activeProposalRefId || undefined });
   });
@@ -193,8 +627,13 @@ export function renderCanvasDiffBanner(state: StudioState, callbacks?: StudioCal
   });
   banner.querySelector<HTMLButtonElement>('[data-cdb-act="clear"]')?.addEventListener('click', () => {
     state.vcsDiffOverlayActive = false;
+    state.previewDiffOverlayActive = false;
+    state.previewDiffViewSide = 'after';
+    state.designDiffOverlayActive = false;
     state.agentActiveProposalId = null;
     clearActiveSpecDiff(callbacks);
+    applyPreviewDiffHighlights(state, callbacks);
+    applyDesignDiffHighlights(state, callbacks);
   });
 }
 
@@ -568,26 +1007,42 @@ export function openGraphDiffDialog(
         tabBodyHtml = `<div class="vdiff-hunk-list scroller">${rowsHtml}</div>`;
       }
     } else if (activeTab === 'code') {
-      const beforeArt = generateCodeForTarget(baseResolved.graph, codeTarget);
-      const afterArt = generateCodeForTarget(headResolved.graph, codeTarget);
-      const lineDiff = computeLineDiff(beforeArt.code, afterArt.code);
-      const patchText = formatUnifiedPatch(afterArt.fileName, beforeArt.code, afterArt.code);
+      const allTargets: DiffCodeTarget[] = ['lean', 'html', 'tsx', 'uno', 'ferro'];
+      const highlightTargetLine = (line: string, t: DiffCodeTarget): string => {
+        if (t === 'lean') return highlightLeanLine(line);
+        if (t === 'html') return highlightHtmlLine(line);
+        if (t === 'uno') return highlightCSharpLine(line);
+        if (t === 'ferro') return highlightRustLine(line);
+        return highlightTsxLine(line);
+      };
+      const targetSummaries = new Map<DiffCodeTarget, { fileName: string; beforeCode: string; afterCode: string; lineDiff: ReturnType<typeof computeLineDiff>; patch: string }>();
+      for (const t of allTargets) {
+        const b = generateCodeForTarget(baseResolved.graph, t);
+        const a = generateCodeForTarget(headResolved.graph, t);
+        const ld = computeLineDiff(b.code, a.code);
+        const p = formatUnifiedPatch(a.fileName, b.code, a.code);
+        targetSummaries.set(t, { fileName: a.fileName, beforeCode: b.code, afterCode: a.code, lineDiff: ld, patch: p });
+      }
+      const curArt = targetSummaries.get(codeTarget)!;
+      const lineDiff = curArt.lineDiff;
+      const patchText = curArt.patch;
+      const anyTargetHasChanges = Array.from(targetSummaries.values()).some((x) => x.lineDiff.hasChanges);
 
       let codeBody = '';
       if (!lineDiff.hasChanges) {
-        codeBody = `<div class="vdiff-empty">${renderIcon('checkCircle', { size: 15 })} Generated <code>${escapeHtml(afterArt.fileName)}</code> is identical (0 line changes).</div>`;
+        codeBody = `<div class="vdiff-empty">${renderIcon('checkCircle', { size: 15 })} Generated <code>${escapeHtml(curArt.fileName)}</code> is identical (0 line changes).</div>`;
       } else if (codeViewMode === 'unified') {
         codeBody = `<div class="vdiff-code-table scroller">${lineDiff.hunks
           .map(
-            (h) => `
-              <div class="vdiff-hunk-sep mono">@@ -${h.oldStart},${h.oldCount} +${h.newStart},${h.newCount} @@</div>
+            (h, idx) => `
+              <div class="vdiff-hunk-sep mono" data-vdiff-hunk="${idx}">@@ -${h.oldStart},${h.oldCount} +${h.newStart},${h.newCount} @@</div>
               ${h.rows
                 .map(
                   (r) => `<div class="vdiff-code-row ${r.kind}">
                     <span class="vdiff-ln">${r.oldLine ?? ''}</span>
                     <span class="vdiff-ln">${r.newLine ?? ''}</span>
                     <span class="vdiff-sig">${r.kind === 'add' ? '+' : r.kind === 'del' ? '−' : ' '}</span>
-                    <span class="vdiff-txt">${escapeHtml(r.text)}</span>
+                    <span class="vdiff-txt">${highlightTargetLine(r.text, codeTarget) || ' '}</span>
                   </div>`
                 )
                 .join('')}
@@ -595,41 +1050,55 @@ export function openGraphDiffDialog(
           )
           .join('')}</div>`;
       } else {
-        // Side-by-side split view
+        // Side-by-side split view with paired del/add alignment & syntax highlighting
         const splitRows: string[] = [];
-        for (const h of lineDiff.hunks) {
-          splitRows.push(`<div class="vdiff-hunk-sep mono">@@ -${h.oldStart},${h.oldCount} +${h.newStart},${h.newCount} @@</div>`);
-          for (const r of h.rows) {
+        lineDiff.hunks.forEach((h, idx) => {
+          splitRows.push(`<div class="vdiff-hunk-sep mono" data-vdiff-hunk="${idx}">@@ -${h.oldStart},${h.oldCount} +${h.newStart},${h.newCount} @@</div>`);
+          let i = 0;
+          while (i < h.rows.length) {
+            const r = h.rows[i];
             if (r.kind === 'context') {
+              const hl = highlightTargetLine(r.text, codeTarget) || ' ';
               splitRows.push(`<div class="vdiff-split-row">
-                <div class="vdiff-split-cell context"><span class="vdiff-ln">${r.oldLine ?? ''}</span><span class="vdiff-txt">${escapeHtml(r.text)}</span></div>
-                <div class="vdiff-split-cell context"><span class="vdiff-ln">${r.newLine ?? ''}</span><span class="vdiff-txt">${escapeHtml(r.text)}</span></div>
+                <div class="vdiff-split-cell context"><span class="vdiff-ln">${r.oldLine ?? ''}</span><span class="vdiff-txt">${hl}</span></div>
+                <div class="vdiff-split-cell context"><span class="vdiff-ln">${r.newLine ?? ''}</span><span class="vdiff-txt">${hl}</span></div>
               </div>`);
-            } else if (r.kind === 'del') {
-              splitRows.push(`<div class="vdiff-split-row">
-                <div class="vdiff-split-cell del"><span class="vdiff-ln">${r.oldLine ?? ''}</span><span class="vdiff-txt">${escapeHtml(r.text)}</span></div>
-                <div class="vdiff-split-cell empty"><span class="vdiff-ln"></span><span class="vdiff-txt"></span></div>
-              </div>`);
+              i++;
             } else {
-              splitRows.push(`<div class="vdiff-split-row">
-                <div class="vdiff-split-cell empty"><span class="vdiff-ln"></span><span class="vdiff-txt"></span></div>
-                <div class="vdiff-split-cell add"><span class="vdiff-ln">${r.newLine ?? ''}</span><span class="vdiff-txt">${escapeHtml(r.text)}</span></div>
-              </div>`);
+              const dels: typeof h.rows = [];
+              const adds: typeof h.rows = [];
+              while (i < h.rows.length && h.rows[i].kind === 'del') dels.push(h.rows[i++]);
+              while (i < h.rows.length && h.rows[i].kind === 'add') adds.push(h.rows[i++]);
+              const pairs = Math.max(dels.length, adds.length);
+              for (let k = 0; k < pairs; k++) {
+                const d = dels[k];
+                const a = adds[k];
+                const lCell = d
+                  ? `<div class="vdiff-split-cell del"><span class="vdiff-ln">${d.oldLine ?? ''}</span><span class="vdiff-txt">${highlightTargetLine(d.text, codeTarget) || ' '}</span></div>`
+                  : `<div class="vdiff-split-cell empty"><span class="vdiff-ln"></span><span class="vdiff-txt"></span></div>`;
+                const rCell = a
+                  ? `<div class="vdiff-split-cell add"><span class="vdiff-ln">${a.newLine ?? ''}</span><span class="vdiff-txt">${highlightTargetLine(a.text, codeTarget) || ' '}</span></div>`
+                  : `<div class="vdiff-split-cell empty"><span class="vdiff-ln"></span><span class="vdiff-txt"></span></div>`;
+                splitRows.push(`<div class="vdiff-split-row">${lCell}${rCell}</div>`);
+              }
             }
           }
-        }
+        });
         codeBody = `<div class="vdiff-code-table scroller">${splitRows.join('')}</div>`;
       }
 
       tabBodyHtml = `
         <div class="vdiff-code-toolbar">
           <div class="vdiff-target-seg" role="group" aria-label="Generated Code Target">
-            ${(['lean', 'html', 'tsx', 'uno', 'ferro'] as DiffCodeTarget[])
-              .map(
-                (t) => `<button type="button" class="btn btn-sm${codeTarget === t ? ' btn-primary' : ''}" data-vdiff-target="${t}">${
-                  t === 'lean' ? 'Lean 4' : t === 'html' ? 'HTML' : t === 'tsx' ? 'React TSX' : t === 'uno' ? 'Uno C#' : 'FerroUI Rust'
-                }</button>`
-              )
+            ${allTargets
+              .map((t) => {
+                const sum = targetSummaries.get(t)!;
+                const lbl = t === 'lean' ? 'Lean 4' : t === 'html' ? 'HTML' : t === 'tsx' ? 'React TSX' : t === 'uno' ? 'Uno C#' : 'FerroUI Rust';
+                const delta = sum.lineDiff.hasChanges
+                  ? ` <span class="vdiff-t-delta">+${sum.lineDiff.addedCount}/−${sum.lineDiff.removedCount}</span>`
+                  : '';
+                return `<button type="button" class="btn btn-sm${codeTarget === t ? ' btn-primary' : ''}" data-vdiff-target="${t}">${lbl}${delta}</button>`;
+              })
               .join('')}
           </div>
           <div class="vdiff-code-meta">
@@ -638,6 +1107,7 @@ export function openGraphDiffDialog(
             <button type="button" class="btn btn-sm" id="vdiffToggleSplitBtn">${codeViewMode === 'unified' ? 'Split View' : 'Unified View'}</button>
             <button type="button" class="btn btn-sm" id="vdiffCopyPatchBtn"${!patchText ? ' disabled' : ''}>${renderIcon('copy', { size: 11 })} Copy .patch</button>
             <button type="button" class="btn btn-sm" id="vdiffDlPatchBtn"${!patchText ? ' disabled' : ''}>${renderIcon('download', { size: 11 })} .patch</button>
+            <button type="button" class="btn btn-sm" id="vdiffDlAllPatchBtn"${!anyTargetHasChanges ? ' disabled' : ''} title="Download combined multi-file Git .patch for all 5 CodeGen targets">${renderIcon('download', { size: 11 })} All 5 .patch</button>
           </div>
         </div>
         ${codeBody}
@@ -793,10 +1263,26 @@ export function openGraphDiffDialog(
       };
     }
 
+    const dlAllPatchBtn = dlg!.querySelector<HTMLButtonElement>('#vdiffDlAllPatchBtn');
+    if (dlAllPatchBtn) {
+      dlAllPatchBtn.onclick = () => {
+        const allTargets: DiffCodeTarget[] = ['lean', 'html', 'tsx', 'uno', 'ferro'];
+        const patches = allTargets
+          .map((t) => {
+            const b = generateCodeForTarget(baseResolved.graph, t);
+            const a = generateCodeForTarget(headResolved.graph, t);
+            return formatUnifiedPatch(a.fileName, b.code, a.code);
+          })
+          .filter(Boolean);
+        if (!patches.length) return;
+        const baseName = (headResolved.graph.title || 'Spec').replace(/[^a-zA-Z0-9_]/g, '') || 'Spec';
+        downloadFile(`${baseName}-all-targets.patch`, patches.join('\n'), 'text/x-diff;charset=utf-8');
+        showToast(`Downloaded combined 5-target patch (${patches.length} changed files)`);
+      };
+    }
+
     dlg!.querySelector<HTMLButtonElement>('#vdiffToggleOverlayBtn')!.onclick = () => {
-      state.vcsDiffOverlayActive = !state.vcsDiffOverlayActive;
-      syncLiveCanvasDiffOverlay(state, callbacks);
-      callbacks.renderScm?.();
+      toggleAllVisualDiffOverlays(state, callbacks);
       renderWorkbench();
     };
 

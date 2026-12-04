@@ -24,7 +24,8 @@ import { toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js
 import { downloadFile, showToast } from './dom.js';
 import { connectAndWriteLocalFolder, getConnectedFolderName } from './folder-sync.js';
 import { commitToLocalGit, getCachedLocalGitStatus, probeLocalGitBridge } from './git-bridge.js';
-import { syncLiveCanvasDiffOverlay } from './graph-diff.js';
+import { clearCodeBaselineCache, renderCodePanels } from './code-panels.js';
+import { syncLiveCanvasDiffOverlay, toggleAllVisualDiffOverlays } from './graph-diff.js';
 import { renderIcon, renderNodeKindIcon } from './icons.js';
 import { syncAgenticIdeSignals } from './agent-bridge.js';
 
@@ -46,6 +47,7 @@ export function resetScmForLoadedGraph(state: StudioState, reason = 'initial sna
   });
   draftCommitMessage = '';
   amendMode = false;
+  clearCodeBaselineCache();
 }
 
 export function setDraftCommitMessage(msg: string): void {
@@ -154,8 +156,8 @@ export function renderScmPanel(state: StudioState, callbacks: StudioCallbacks): 
       <div class="scm-meta-row">
         ${gitStatusPill}
         <div class="scm-meta-btns">
-          <button type="button" class="btn btn-sm${state.vcsDiffOverlayActive ? ' btn-primary' : ''}" id="scmDiffOverlayBtn" title="Toggle Live Visual Diff Overlay on Canvas">${renderIcon('eye', { size: 11 })} Overlay</button>
-          <button type="button" class="btn btn-sm" id="scmOpenDiffBtn" title="Open Full 4-Tab Visual Graph & Code Diff Workbench">${renderIcon('gitCompare', { size: 11 })} Diff</button>
+          <button type="button" class="btn btn-sm${state.vcsDiffOverlayActive || state.previewDiffOverlayActive || state.designDiffOverlayActive ? ' btn-primary' : ''}" id="scmDiffOverlayBtn" title="Toggle Live Visual Diff Overlay on Graph, Designer &amp; Live Preview">${renderIcon('eye', { size: 11 })} Overlay</button>
+          <button type="button" class="btn btn-sm" id="scmOpenDiffBtn" title="Open Full 4-Tab Visual Graph &amp; Code Diff Workbench">${renderIcon('gitCompare', { size: 11 })} Diff</button>
         </div>
       </div>
     </div>
@@ -332,6 +334,8 @@ export function renderScmPanel(state: StudioState, callbacks: StudioCallbacks): 
     }
     draftCommitMessage = '';
     amendMode = false;
+    clearCodeBaselineCache();
+    renderCodePanels(state, callbacks);
     syncLiveCanvasDiffOverlay(state, callbacks);
     renderScmPanel(state, callbacks);
     showToast(`Committed ${res.commit!.shortId}: ${res.commit!.message}`);
@@ -348,6 +352,7 @@ export function renderScmPanel(state: StudioState, callbacks: StudioCallbacks): 
     state.appTitle = res.snapshot.title;
     state.nodes = res.snapshot.nodes;
     state.edges = res.snapshot.edges;
+    clearCodeBaselineCache();
     callbacks.refreshAll({ rebuildPreview: true });
     syncLiveCanvasDiffOverlay(state, callbacks);
     renderScmPanel(state, callbacks);
@@ -414,9 +419,8 @@ export function renderScmPanel(state: StudioState, callbacks: StudioCallbacks): 
   });
 
   host.querySelector<HTMLButtonElement>('#scmDiffOverlayBtn')?.addEventListener('click', () => {
-    state.vcsDiffOverlayActive = !state.vcsDiffOverlayActive;
-    syncLiveCanvasDiffOverlay(state, callbacks);
-    renderScmPanel(state, callbacks);
+    toggleAllVisualDiffOverlays(state, callbacks);
+    renderCodePanels(state, callbacks);
   });
 
   host.querySelector<HTMLButtonElement>('#scmOpenDiffBtn')?.addEventListener('click', () => {

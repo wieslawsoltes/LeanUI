@@ -38,6 +38,7 @@ import type { StudioState } from '../state.js';
 import { pushHistory } from '../state.js';
 import { showStudioContextMenu, isStudioContextMenuOpen, type StudioContextMenuEntry } from './context-menu.js';
 import { attachUniversalPanGestures, classifyWheelAction } from './canvas-pan-zoom.js';
+import { applyDesignDiffHighlights, syncLiveCanvasDiffOverlay } from './graph-diff.js';
 import { openKeyboardShortcutsModal } from './keybindings.js';
 import { renderDesignLayerIcon } from './icons.js';
 import { renderCommandBarHtml, wireCommandBar, type CommandBarSpec } from './studio-toolbar.js';
@@ -1986,6 +1987,21 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
         }
       },
       {
+        kind: 'button',
+        id: 'vdDiffOverlayBtn',
+        slot: 'center',
+        icon: 'ico:gitCompare',
+        label: 'Diff',
+        title: 'Toggle Live Visual Diff Overlay on Design Canvas (Added / Modified / Removed Ghosts)',
+        active: state.designDiffOverlayActive || Boolean(state.agentActiveProposalId),
+        priority: 1,
+        onClick: () => {
+          state.designDiffOverlayActive = !state.designDiffOverlayActive;
+          syncLiveCanvasDiffOverlay(state);
+          renderDesignCanvasStage(state, callbacks);
+        }
+      },
+      {
         kind: 'menu',
         id: 'vdZoomMenuBtn',
         slot: 'center',
@@ -2899,4 +2915,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
     host.querySelector('#vdDeleteLayerBtn')?.addEventListener('click', doDeleteSelected);
     host.querySelector('#vdPropDeleteQuickBtn')?.addEventListener('click', doDeleteSelected);
   }
+
+  // Paint live Visual Diff Overlays on Design Artboard & Layers Tree when active
+  applyDesignDiffHighlights(state);
 }

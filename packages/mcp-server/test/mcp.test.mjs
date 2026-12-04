@@ -1010,4 +1010,22 @@ test('Rule 11 MCP tools: VCS status/branch/diff/commit/log & Agentic Context + C
     params: { name: 'leanui_vcs_log', arguments: {} }
   });
   assert.ok(logRes.result.structuredContent.commits.length >= 2);
+
+  // 5. Modify graph on branch and verify all-5-targets generated code diff + combined .patch
+  await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 706,
+    method: 'tools/call',
+    params: { name: 'add_node', arguments: { kind: 'button', name: 'CheckoutBtn', props: { label: 'Checkout Now' } } }
+  });
+  const allDiffRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 707,
+    method: 'tools/call',
+    params: { name: 'leanui_vcs_diff', arguments: { target: 'all' } }
+  });
+  assert.equal(allDiffRes.result.structuredContent.codeTarget, 'all');
+  assert.equal(allDiffRes.result.structuredContent.allTargets.length, 5);
+  assert.ok(allDiffRes.result.structuredContent.allTargets.some((t) => t.hasChanges));
+  assert.ok(allDiffRes.result.structuredContent.combinedPatch.includes('diff --git'));
 });

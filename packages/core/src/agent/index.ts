@@ -66,6 +66,11 @@ export interface AgentContextEnvelope {
     edgeCount: number;
     proofNodeCount: number;
   };
+  diffOverlay?: {
+    active: boolean;
+    surfaces: Array<'graph' | 'design' | 'preview' | 'code'>;
+    codeDiffMode?: 'off' | 'inline' | 'split';
+  };
   pinnedContext?: string[];
 }
 
@@ -138,6 +143,11 @@ export function buildAgentContextEnvelope(input: {
   diagnostics: Diagnostic[];
   vcsRepo?: VcsRepositoryState | null;
   activeCodeTarget?: string;
+  diffOverlay?: {
+    active: boolean;
+    surfaces: Array<'graph' | 'design' | 'preview' | 'code'>;
+    codeDiffMode?: 'off' | 'inline' | 'split';
+  };
   pinnedContext?: string[];
 }): AgentContextEnvelope {
   const selSet = new Set(input.selectedNodeIds);
@@ -193,6 +203,7 @@ export function buildAgentContextEnvelope(input: {
       edgeCount: input.graph.edges.length,
       proofNodeCount
     },
+    diffOverlay: input.diffOverlay,
     pinnedContext: input.pinnedContext
   };
 }
@@ -204,6 +215,11 @@ export function formatAgentContextForPrompt(ctx: AgentContextEnvelope): string {
   const lines: string[] = [
     `[LeanUI IDE Context] Solution="${ctx.solutionName}" Module="${ctx.moduleName}" Stage=${ctx.stageMode} Branch=${ctx.vcsSummary.branch}@${ctx.vcsSummary.headShortId || 'init'} Dirty=${ctx.vcsSummary.unstagedCount + ctx.vcsSummary.stagedCount}`
   ];
+  if (ctx.diffOverlay?.active) {
+    lines.push(
+      `Active Diff Overlays: [${ctx.diffOverlay.surfaces.join(', ')}]${ctx.diffOverlay.codeDiffMode ? ` (CodeDiff=${ctx.diffOverlay.codeDiffMode})` : ''}`
+    );
+  }
   if (ctx.selectedNodes.length) {
     lines.push(
       `Selected Nodes (${ctx.selectedNodes.length}): ` +

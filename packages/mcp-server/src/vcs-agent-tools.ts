@@ -49,8 +49,8 @@ export const VCS_AGENT_MCP_TOOLS: McpToolDefinition[] = [
         baseCommitId: { type: 'string', description: 'Optional commit ID or branch name to diff against (defaults to HEAD).' },
         target: {
           type: 'string',
-          enum: ['lean', 'html', 'tsx', 'uno', 'ferro'],
-          description: 'Generated code target to include unified line diff & .patch for (default: lean).'
+          enum: ['lean', 'html', 'tsx', 'uno', 'ferro', 'all'],
+          description: 'Generated code target to include unified line diff & .patch for (default: lean; pass "all" for all 5 targets).'
         }
       }
     }
@@ -214,6 +214,44 @@ export async function handleVcsAgentMcpTool(
         else if (byBranch) baseGraph = byBranch.snapshot;
       }
       if (!baseGraph) baseGraph = { title: working.title, nodes: [], edges: [] };
+
+      if (target === 'all') {
+        const targets = ['lean', 'html', 'tsx', 'uno', 'ferro'] as const;
+        const perTarget = targets.map((t) => {
+          const b = generateTargetCode(baseGraph!, t);
+          const a = generateTargetCode(working, t);
+          const ld = computeLineDiff(b.code, a.code);
+          const p = formatUnifiedPatch(a.fileName, b.code, a.code);
+          return {
+            target: t,
+            fileName: a.fileName,
+            addedLines: ld.addedCount,
+            removedLines: ld.removedCount,
+            hasChanges: ld.hasChanges,
+            hunkCount: ld.hunks.length,
+            patch: p
+          };
+        });
+        const combinedPatch = perTarget
+          .filter((x) => x.patch)
+          .map((x) => x.patch)
+          .join('\n');
+        return toolJsonResult({
+          branch: st.branch,
+          hasGraphChanges: st.totalDiff.hasChanges,
+          graphSummary: {
+            addedNodes: st.totalDiff.addedNodes.map((n) => ({ id: n.id, name: n.name, kind: n.kind })),
+            modifiedNodes: st.totalDiff.modifiedNodes.map((m) => ({ id: m.id, name: m.name, kind: m.kind, changedFields: m.changedFields })),
+            removedNodes: st.totalDiff.removedNodes.map((n) => ({ id: n.id, name: n.name, kind: n.kind })),
+            addedEdges: st.totalDiff.addedEdges.length,
+            removedEdges: st.totalDiff.removedEdges.length,
+            proofChanges: st.totalDiff.proofChanges
+          },
+          codeTarget: 'all',
+          allTargets: perTarget.map(({ patch: _p, ...summary }) => summary),
+          combinedPatch
+        });
+      }
 
       const beforeCode = generateTargetCode(baseGraph, target);
       const afterCode = generateTargetCode(working, target);

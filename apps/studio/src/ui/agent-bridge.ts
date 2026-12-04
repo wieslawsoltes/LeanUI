@@ -42,6 +42,11 @@ let includeVcs = true;
 
 export function captureLiveAgentContext(state: StudioState): AgentContextEnvelope {
   const working = toSpecGraph(state);
+  const diffSurfaces: Array<'graph' | 'design' | 'preview' | 'code'> = [];
+  if (state.vcsDiffOverlayActive) diffSurfaces.push('graph');
+  if (state.designDiffOverlayActive) diffSurfaces.push('design');
+  if (state.previewDiffOverlayActive) diffSurfaces.push('preview');
+  if (state.codeDiffMode !== 'off') diffSurfaces.push('code');
   return buildAgentContextEnvelope({
     solutionName: state.solution.name,
     moduleId: state.activeModuleId || 'active',
@@ -51,7 +56,12 @@ export function captureLiveAgentContext(state: StudioState): AgentContextEnvelop
     selectedNodeIds: includeSelection ? Array.from(state.selectedNodeIds) : [],
     selectedEdgeId: includeSelection ? state.selectedEdgeId : null,
     diagnostics: includeDiagnostics ? state.diagnostics : [],
-    vcsRepo: includeVcs ? state.vcs : null
+    vcsRepo: includeVcs ? state.vcs : null,
+    diffOverlay: {
+      active: diffSurfaces.length > 0,
+      surfaces: diffSurfaces,
+      codeDiffMode: state.codeDiffMode
+    }
   });
 }
 

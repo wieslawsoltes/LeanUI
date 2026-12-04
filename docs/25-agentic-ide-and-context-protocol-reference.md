@@ -21,6 +21,7 @@ Every agent invocation — whether via `⌘I`, a context menu, a Console diagnos
 - **Selection Telemetry**: `selectedNodeIds`, `selectedNodes` (kind, category, expression/label summary), `selectedEdgeId`.
 - **Verification Telemetry**: `diagnosticSummary` (`errorCount`, `warningCount`, top diagnostics with exact `[code]` and `nodeId`).
 - **Revision Control Telemetry**: `vcsSummary` (`branch`, `headShortId`, `stagedCount`, `unstagedCount`, `isDirty`).
+- **Active Diff Overlay Telemetry**: `diffOverlay` (`active`, active `surfaces`: `'graph' | 'design' | 'preview' | 'code'`, and `codeDiffMode`: `'off' | 'inline' | 'split'`).
 - **Graph & Proof Telemetry**: `graphStats` (`nodeCount`, `edgeCount`, `proofNodeCount`).
 
 ---

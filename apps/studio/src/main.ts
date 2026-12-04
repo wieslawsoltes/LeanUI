@@ -4115,6 +4115,15 @@ function bootstrap(): void {
     void runRealLeanVerification();
   });
 
+  document.getElementById('previewDiffOverlayBtn')?.addEventListener('click', () => {
+    state.previewDiffOverlayActive = !state.previewDiffOverlayActive;
+    if (!state.previewDiffOverlayActive) {
+      state.previewDiffViewSide = 'after';
+    }
+    syncLiveCanvasDiffOverlay(state, callbacks);
+    renderScmPanel(state, callbacks);
+  });
+
   bindCopyCommands((targetId) => {
     if (targetId === 'leanCodeOutput') return { text: state.generatedLean, toast: 'Copied Lean 4 specification' };
     if (targetId === 'htmlCodeOutput') return { text: state.generatedHtml, toast: 'Copied generated HTML' };

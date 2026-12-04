@@ -77,6 +77,7 @@ import { mountDesignArtboardWorkbench, mountDesignSystemBoardWorkbench } from '.
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { getConnectedModules, renderLiveModuleUi } from './module-live-renderer.js';
 import { annotatePreviewDom } from './preview-wysiwyg.js';
+import { applyPreviewDiffHighlights } from './graph-diff.js';
 import { renderRuntimeMonitor } from './runtime-monitor.js';
 
 const dsStatusById = new Map<string, { text: string; kind: 'live' | 'idle' | 'err' }>();
@@ -4357,7 +4358,8 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     });
   }
 
-  // Update Dockable Runtime State, Invariant Monitor, Timeline Debugger & live Design Canvas sync
+  // Update Dockable Runtime State, Invariant Monitor, Timeline Debugger, Preview Diff Overlay & live Design Canvas sync
   renderRuntimeMonitor(state, callbacks);
+  applyPreviewDiffHighlights(state, callbacks);
   syncDesignCanvasIfVisible();
 }

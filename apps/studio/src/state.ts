@@ -346,6 +346,11 @@ export interface StudioState {
   /* Built-in Revision Control (VCS) & Bidirectional Agentic IDE State */
   vcs: VcsRepositoryState;
   vcsDiffOverlayActive: boolean;
+  previewDiffOverlayActive: boolean;
+  previewDiffViewSide: 'after' | 'before';
+  designDiffOverlayActive: boolean;
+  codeDiffMode: 'off' | 'inline' | 'split';
+  codeDiffGutterEnabled: boolean;
   agentChangeSets: AgentChangeSet[];
   agentTrace: AgentToolTraceEntry[];
   agentActiveProposalId: string | null;
@@ -573,6 +578,11 @@ export function createStudioState(): StudioState {
     },
     vcs: createVcsRepository({ title: 'BoundedCounter', nodes: [], edges: [] }, { branch: 'main' }),
     vcsDiffOverlayActive: false,
+    previewDiffOverlayActive: false,
+    previewDiffViewSide: 'after',
+    designDiffOverlayActive: false,
+    codeDiffMode: 'off',
+    codeDiffGutterEnabled: true,
     agentChangeSets: [],
     agentTrace: [],
     agentActiveProposalId: null

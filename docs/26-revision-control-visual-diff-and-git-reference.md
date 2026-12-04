@@ -41,15 +41,19 @@ Compare **ANY** two revisions (`HEAD`, `Staged`, `Working Tree`, `Branch A vs Br
 
 1. **Visual Graph Tab**: Interactive SVG spatial graph diff painting Added nodes/wires (Emerald), Modified nodes (Amber with changed-field subtitle), Removed Ghost nodes/wires (Red dashed), and Unchanged context nodes — click any node to focus it on the main canvas.
 2. **Nodes & Props Tab**: Dense 2-column property-level `Before → After` comparison table per node/wire hunk with inline `Stage`, `Unstage`, `Discard`, `Accept Hunk` (for proposals), and `Focus` buttons.
-3. **Generated Code Diff Tab**: Instant target switcher (**Lean 4**, **HTML**, **React TSX**, **Uno C#**, **FerroUI Rust**) with **Unified** and **Side-by-Side Split** views, line-number gutters, `+added / −removed` counters, **`Copy .patch`**, and **`Download .patch`**.
+3. **Generated Code Diff Tab**: Instant target switcher (**Lean 4**, **HTML**, **React TSX**, **Uno C#**, **FerroUI Rust**) with live `+added / −removed` delta badges on every target tab, syntax-highlighted **Unified** and paired **Side-by-Side Split** views, line-number gutters, **`Copy .patch`**, **`Download .patch`**, and **`All 5 .patch`** combined multi-file Git patch export.
 4. **Proofs & Audit Tab**: Shows static verifier error/warning deltas (`Before → After`) and every added, modified, or removed Lean 4 invariant, proof rule, and theorem expression.
 
-### Live Canvas Visual Diff Overlay
-Toggle **Overlay** in Source Control (or preview any Agent Proposal) to inspect diffs directly on the working Graph Canvas:
-- Added nodes show an emerald outline + `+ ADDED` / `+ AGENT` badge.
-- Modified nodes show an amber outline + `~ <fields>` badge.
-- Removed nodes render as semi-transparent red dashed **Ghost Nodes** at their exact original coordinates.
-- A slim non-obstructive `#canvasDiffBanner` offers 1-click `Accept`, `Reject`, `Visual Diff`, or `Close`.
+### Live Inline & Split Diff in All 5 Generated Code Panels (`code-panels.ts`)
+Every generated code panel (**Lean 4**, **HTML**, **React TSX**, **Uno C#**, **FerroUI Rust**) provides first-class live diff support synchronized with `HEAD` or the active `AgentChangeSet` proposal:
+- **Always-On Subtle Gutter Markers**: Normal syntax-highlighted code view displays quiet left-gutter bars (Emerald for added lines, Amber for modified lines, Crimson top-tick for removed lines) with zero toolbar clutter.
+- **Toolbar `+A −D` Counter & `Diff` Toggle**: Click **`Diff`** right in any code panel header to switch into syntax-highlighted **Unified** or **Split** diff view, jump between hunks (`↑` / `↓`), copy a Git-compatible `.patch`, click **`✦ Explain`** to review the code diff with the Agent (Rule 11), or expand into the full Visual Diff Workbench.
+
+### Multi-Surface Live Visual Diff Overlays (Graph, Live Preview & Vector Designer)
+Toggle **Overlay** in Source Control (syncs all three visual surfaces together), use the surface pills (`Graph · Design · Preview · Code`) in `#canvasDiffBanner`, or use the dedicated per-surface **Diff Overlay Toggle** directly inside **Live Preview** (`#previewDiffOverlayBtn`) or **Vector Designer** (`#vdDiffOverlayBtn`):
+- **Graph Canvas**: Added nodes show an emerald outline + `+ ADDED` / `+ AGENT` badge; modified nodes show an amber outline + `~ <fields>`; removed nodes render as semi-transparent red dashed **Ghost Nodes** at their exact original coordinates.
+- **Live Preview (`#panel-preview`)**: Added controls highlight in emerald (`+ ADDED`), modified controls highlight in amber (`~ <fields>`), controls bound to modified upstream state/style/action nodes show a subtle dashed `~ via <node>` reactive impact badge, deleted UI controls render in a red dashed **Removed Controls Ghost Tray**, and the slim Preview Diff Bar includes an instant **`After | Before`** toggle to flip live between the working UI and the baseline `HEAD` UI.
+- **Vector Designer (`#designStage`)**: Added and modified artboard layers display emerald/amber outlines and badges, moved or resized layers show a dashed **Original `HEAD` Bounds Outline**, deleted layers appear as red dashed **Ghost Frames** at their exact previous `(x, y, w, h)` coordinates, and the Left Rail **Layers Tree** annotates every row with `A`, `M`, or strikethrough `D` ghost indicators.
 
 ---
 

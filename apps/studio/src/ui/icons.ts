@@ -878,6 +878,7 @@ export function hydrateStaticStudioIcons(root: ParentNode = document): void {
   });
   setBtnIcon('previewDesignBtn', 'pencil', 13);
   setBtnIcon('previewInspectBtn', 'crosshair', 13);
+  setBtnIcon('previewDiffOverlayBtn', 'gitCompare', 13);
   setBtnIcon('resetRuntimeBtn', 'refresh', 13);
   setBtnIcon('monitorReturnLiveBtn', 'stepLast', 13);
   setBtnIcon('monitorResetBtn', 'refresh', 13);
