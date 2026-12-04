@@ -191,6 +191,15 @@ import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { openDiagramExportDialog } from './ui/diagram-export.js';
 import { DockManager, type DockPanelId, type DockPresetKey } from './ui/dock-manager.js';
 import { DocumentTabsController } from './ui/doc-tabs.js';
+import {
+  closeDocSplit,
+  initDocSplitResizer,
+  loadDocSplitPrefs,
+  openDocSplitMenu,
+  openDocumentInSplit,
+  renderDocSplitPane,
+  splitDocumentTab
+} from './ui/doc-split.js';
 import { bindCopyCommands, downloadFile, getRequiredEl, showToast } from './ui/dom.js';
 import {
   connectAndWriteLocalFolder,
@@ -327,6 +336,9 @@ const callbacks: StudioCallbacks = {
   addNodeAt,
   openModuleTab,
   openCodeDocumentTab,
+  splitDocumentTab: (tabId, orientation) => splitDocumentTab(state, callbacks, tabId, orientation),
+  openDocumentInSplit: (tab, orientation) => openDocumentInSplit(state, callbacks, tab, orientation),
+  closeDocSplit: (mergeToPrimary = true) => closeDocSplit(state, callbacks, mergeToPrimary),
   selectCodeTarget,
   downloadCodeTargetFile,
   downloadCodeTargetZip,
@@ -597,6 +609,9 @@ function getDocTabsController(): DocumentTabsController {
         },
         onCloseAllTabs: () => {
           closeAllTabs();
+        },
+        onSplitTab: (tabId, orientation) => {
+          splitDocumentTab(state, callbacks, tabId, orientation);
         }
       }
     );
@@ -1162,6 +1177,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   renderDocumentTabs();
   renderBreadcrumbs();
   renderCodePanels(state, callbacks);
+  renderDocSplitPane(state, callbacks);
   renderVerificationUI(state, callbacks);
   renderProofsPanel(state, callbacks);
   renderNodes(state, callbacks);
@@ -3440,8 +3456,20 @@ function bootstrap(): void {
   document.getElementById('stageDesignSplitBtn')?.addEventListener('click', () => setCenterStageMode('design_split'));
   document.getElementById('stageDesignBtn')?.addEventListener('click', () => setCenterStageMode('design'));
   document.getElementById('stageCodeBtn')?.addEventListener('click', () => setCenterStageMode('code'));
+  loadDocSplitPrefs(state);
+  initDocSplitResizer(state, callbacks);
+  document.getElementById('docSplitMenuBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openDocSplitMenu(state, callbacks, e.currentTarget as HTMLElement);
+  });
   window.addEventListener('leanui:refresh-doc-tabs', () => {
     renderDocumentTabs();
+    renderDocSplitPane(state, callbacks);
+  });
+  window.addEventListener('leanui:doc-split-resized', () => {
+    if (state.centerStageMode === 'design' || state.centerStageMode === 'design_split') {
+      renderDesignCanvasStage(state, getDesignStageCallbacks());
+    }
   });
 
   // Draggable Splitter for Live Graph | Design Split Mode (Horizontal on desktop, Vertical on mobile <= 760px)
@@ -3513,6 +3541,7 @@ function bootstrap(): void {
       callbacks.renderNodes();
       renderPreviewStructure(state, callbacks);
       syncDesignCanvasIfVisible();
+      if (state.docSplit.orientation !== 'none') renderDocSplitPane(state, callbacks);
     });
   };
 

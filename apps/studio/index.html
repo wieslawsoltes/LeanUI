@@ -544,6 +544,7 @@
               <button type="button" data-stage-mode="prototype" id="stageProtoBtn" hidden>Proto</button>
               <button type="button" data-stage-mode="stages" id="openWorkflowTabBtn" hidden>Stages</button>
               <button type="button" id="splitCenterBtn" hidden aria-hidden="true">◫</button>
+              <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="docSplitMenuBtn" aria-haspopup="menu" title="Split Document Area (Side-by-Side or Top/Bottom between any Code, Design, Graph or Module Documents)" aria-label="Split Document Area">◫</button>
               <button type="button" class="btn btn-icon btn-ghost tb-icon-btn" id="maximizeCenterBtn" title="Maximize Center Stage" aria-label="Maximize Center Stage">⤢</button>
             </div>
           </div>
@@ -551,8 +552,11 @@
           <!-- Sub-Program Breadcrumb Bar (hidden at Root) -->
           <nav class="breadcrumb-bar" id="breadcrumbBar" aria-label="Sub-program navigation" hidden></nav>
 
-          <!-- Center Stage Host (switches between Module Canvas and Solution Workflow View) -->
-          <div class="center-stage-host">
+          <!-- Universal Document Split Container (Primary Document Group + Resizer + Secondary Document Group) -->
+          <div class="doc-split-shell" id="docSplitShell" data-split="none">
+            <div class="doc-split-primary" id="docSplitPrimary">
+              <!-- Center Stage Host (switches between Module Canvas, Design, Code, and Spatial Views) -->
+              <div class="center-stage-host">
             <!-- MODULE NODE CANVAS -->
             <div class="canvas-viewport" id="canvasViewport">
               <div class="canvas-hud-top">
@@ -684,6 +688,12 @@
               <div class="dock-tabs-bar" id="dockCenterSplitTabs"></div>
               <div class="dock-body" id="dockCenterSplitBody"></div>
             </section>
+          </div>
+            </div>
+            <!-- Universal Document Split Resizer & Secondary Document Group -->
+            <div class="doc-split-resizer" id="docSplitResizer" hidden title="Drag to resize split documents (double-click to reset 50/50)"></div>
+            <section class="doc-split-secondary" id="docSplitSecondary" hidden aria-label="Split Document Group"></section>
+            <div class="doc-split-drop-preview" id="docSplitDropPreview" hidden></div>
           </div>
 
           <!-- Horizontal Resizer + Bottom Dock Zone -->

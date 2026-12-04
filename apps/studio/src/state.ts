@@ -243,6 +243,18 @@ export interface RuntimeTraceEntry {
 export type CenterStageMode = 'graph' | 'design_split' | 'design' | 'code' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages';
 export type MultiViewDisplayMode = 'split' | 'ui' | 'vm';
 export type PrototypeViewportMode = 'desktop' | 'tablet' | 'mobile';
+export type DocSplitOrientation = 'none' | 'horizontal' | 'vertical';
+export type DocSplitModuleViewMode = 'design' | 'preview' | 'graph' | 'code';
+
+export interface DocSplitState {
+  orientation: DocSplitOrientation;
+  ratio: number;
+  secondaryTabs: EditorTab[];
+  secondaryActiveTabId: string | null;
+  secondaryModuleView: DocSplitModuleViewMode;
+  secondaryCodeDiffMode: 'off' | 'inline' | 'split';
+  activeGroup: 'primary' | 'secondary';
+}
 
 export interface StudioState {
   /* Multi-Project Solution Workspace */
@@ -251,6 +263,7 @@ export interface StudioState {
   activeModuleId: string;
   openTabs: EditorTab[];
   activeTabId: string;
+  docSplit: DocSplitState;
   centerStageMode: CenterStageMode;
   multiViewModuleIds: string[];
   multiViewColumns: 2 | 3 | 4;
@@ -407,6 +420,9 @@ export interface StudioCallbacks {
   addNodeAt: (kind: NodeKind, worldPos?: { x: number; y: number }) => void;
   openModuleTab: (moduleId: string) => void;
   openCodeDocumentTab?: (target: CodeTarget, opts?: { focusOnly?: boolean }) => void;
+  splitDocumentTab?: (tabId: string, orientation: 'horizontal' | 'vertical') => void;
+  openDocumentInSplit?: (tab: EditorTab, orientation?: 'horizontal' | 'vertical') => void;
+  closeDocSplit?: (mergeToPrimary?: boolean) => void;
   selectCodeTarget?: (target: CodeTarget) => void;
   downloadCodeTargetZip?: (target: 'tsx' | 'uno' | 'ferro') => void;
   downloadCodeTargetFile?: (target: CodeTarget) => void;
@@ -476,6 +492,15 @@ export function createStudioState(): StudioState {
     activeModuleId: '',
     openTabs: [],
     activeTabId: '',
+    docSplit: {
+      orientation: 'none',
+      ratio: 0.5,
+      secondaryTabs: [],
+      secondaryActiveTabId: null,
+      secondaryModuleView: 'design',
+      secondaryCodeDiffMode: 'off',
+      activeGroup: 'primary'
+    },
     centerStageMode: 'graph',
     multiViewModuleIds: ['mod_counter', 'mod_session', 'mod_cart', 'mod_tasks'],
     multiViewColumns: 2,

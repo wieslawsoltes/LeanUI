@@ -49,6 +49,11 @@ All 5 CodeGen targets (**Lean 4**, **HTML**, **React TSX**, **Uno C#**, **FerroU
 - **Always-On Subtle Gutter Markers**: Normal syntax-highlighted code view displays quiet left-gutter bars (Emerald for added lines, Amber for modified lines, Crimson top-tick for removed lines) with zero toolbar clutter.
 - **Inline Unified & Wide Side-by-Side Split Diff**: Switch between **`Code | Unified | Split`** right inside the full-space Code Document Bar (or click **`Diff`** in `#panel-code`), jump between hunks (`↑` / `↓`), copy a Git-compatible `.patch`, download the source file or runnable `.zip`, click **`✦ Explain`** to review with the Agent (Rule 11), or click any mapped line to focus the corresponding node in Inspector & Live Preview.
 
+### Universal Document Split Docking (`doc-split.ts`)
+Split **ANY** two documents side-by-side (**Horizontal: Left | Right**) or stacked (**Vertical: Top / Bottom**) in **any dock layout preset** — while keeping the existing `Graph | Design` Split mode 100% intact inside the primary group:
+- **Multiple Ways to Split**: Click **`◫`** (`#docSplitMenuBtn`) in the top document tab bar, right-click any document tab (`Split Right` / `Split Down`), or **drag any document tab** onto the right or bottom edge of the Center Document Stage (live steel-blue drop preview).
+- **Any Combination Supported**: Pair `Graph | React TSX`, `Design | Lean 4`, `Lean 4 | FerroUI Rust`, `Graph|Design Split | HTML`, or two different Solution modules side-by-side — with a draggable splitter (`double-click` to reset 50/50), **`⇄ Swap Panes`**, **`◫ / ⬓` Orientation Toggle**, per-pane Code/Unified/Split Diff, and **Merge & Close Split**.
+
 ### Multi-Surface Live Visual Diff Overlays (Graph, Live Preview & Vector Designer)
 Toggle **Overlay** in Source Control (syncs all three visual surfaces together), use the surface pills (`Graph · Design · Preview · Code`) in `#canvasDiffBanner`, or use the dedicated per-surface **Diff Overlay Toggle** directly inside **Live Preview** (`#previewDiffOverlayBtn`) or **Vector Designer** (`#vdDiffOverlayBtn`):
 - **Graph Canvas**: Added nodes show an emerald outline + `+ ADDED` / `+ AGENT` badge; modified nodes show an amber outline + `~ <fields>`; removed nodes render as semi-transparent red dashed **Ghost Nodes** at their exact original coordinates.

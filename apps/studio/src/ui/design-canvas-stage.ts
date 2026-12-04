@@ -1772,7 +1772,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   activeDesignState = state;
   activeDesignCallbacks = callbacks;
   ensureGlobalDesignKeybindings();
-  const isSplitMode = state.centerStageMode === 'design_split';
+  const isSplitMode = state.centerStageMode === 'design_split' || state.docSplit.orientation === 'horizontal';
   const stageWidth = host.clientWidth || window.innerWidth;
   const isNarrowStage = window.innerWidth <= 900 || stageWidth < 780;
 

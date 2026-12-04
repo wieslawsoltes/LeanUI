@@ -20,6 +20,7 @@ export interface DocumentTabsCallbacks {
   onReorderTab: (fromIndex: number, toIndex: number) => void;
   onCloseOtherTabs: (keepTabId: string) => void;
   onCloseAllTabs: () => void;
+  onSplitTab?: (tabId: string, orientation: 'horizontal' | 'vertical') => void;
 }
 
 export class DocumentTabsController {
@@ -249,7 +250,7 @@ export class DocumentTabsController {
   private beginDrag(e: PointerEvent, tabId: string, tabEl: HTMLElement): void {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const tabs = this.callbacks.getTabs();
-    if (tabs.length < 2 || this.dragging) return;
+    if ((tabs.length < 2 && !this.callbacks.onSplitTab) || this.dragging) return;
 
     const fromIndex = tabs.findIndex((t) => t.id === tabId);
     if (fromIndex === -1) return;
@@ -265,8 +266,48 @@ export class DocumentTabsController {
     let aborted = false;
     let touchTimer: number | null = null;
     let latestSlot: ReturnType<typeof computeHorizontalInsertSlot> | null = null;
+    let latestSplitDrop: 'horizontal' | 'vertical' | null = null;
+    const dropPreviewEl = document.getElementById('docSplitDropPreview');
+
+    const detectSplitDrop = (clientX: number, clientY: number): 'horizontal' | 'vertical' | null => {
+      if (!this.callbacks.onSplitTab) return null;
+      const shell = document.getElementById('docSplitShell');
+      if (!shell) return null;
+      const r = shell.getBoundingClientRect();
+      if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
+      const sec = document.getElementById('docSplitSecondary');
+      if (sec && !sec.hidden) {
+        const sr = sec.getBoundingClientRect();
+        if (clientX >= sr.left && clientX <= sr.right && clientY >= sr.top && clientY <= sr.bottom) {
+          return shell.dataset.split === 'vertical' ? 'vertical' : 'horizontal';
+        }
+      }
+      const rx = (clientX - r.left) / Math.max(1, r.width);
+      const ry = (clientY - r.top) / Math.max(1, r.height);
+      if (rx >= 0.62) return 'horizontal';
+      if (ry >= 0.62) return 'vertical';
+      return null;
+    };
 
     const updateVisuals = (clientX: number, clientY: number) => {
+      const splitDrop = detectSplitDrop(clientX, clientY);
+      latestSplitDrop = splitDrop;
+
+      if (splitDrop && dropPreviewEl) {
+        this.caretEl.hidden = true;
+        dropPreviewEl.hidden = false;
+        dropPreviewEl.dataset.zone = splitDrop;
+        dropPreviewEl.innerHTML = `<span class="doc-split-drop-lbl">${splitDrop === 'horizontal' ? '◫ Split Right (Left | Right)' : '⬓ Split Down (Top / Bottom)'}</span>`;
+        this.ghostEl.hidden = false;
+        this.ghostEl.style.transform = `translate3d(${Math.round(clientX + 12)}px, ${Math.round(clientY + 12)}px, 0)`;
+        this.ghostEl.innerHTML = `
+          <span class="dock-ghost-head">◫ <strong>${escapeHtml(tabTitle)}</strong></span>
+          <span class="dock-ghost-sub">${splitDrop === 'horizontal' ? 'Drop to split side-by-side' : 'Drop to split top / bottom'}</span>
+        `;
+        return;
+      }
+
+      if (dropPreviewEl) dropPreviewEl.hidden = true;
       const listRect = this.listEl.getBoundingClientRect();
       const clampedX = Math.max(listRect.left, Math.min(listRect.right, clientX));
       const slot = computeHorizontalInsertSlot(this.listEl, '.doc-tab', clampedX, tabEl);
@@ -275,7 +316,7 @@ export class DocumentTabsController {
       this.ghostEl.hidden = false;
       this.ghostEl.style.transform = `translate3d(${Math.round(clientX + 12)}px, ${Math.round(clientY + 12)}px, 0)`;
       const sub = slot.isNoOp
-        ? 'Current position'
+        ? 'Drag to right or bottom edge to split'
         : slot.beforeLabel
           ? `Insert before '${slot.beforeLabel}'`
           : 'Move to end';
@@ -356,6 +397,7 @@ export class DocumentTabsController {
       }
       this.caretEl.hidden = true;
       this.ghostEl.hidden = true;
+      if (dropPreviewEl) dropPreviewEl.hidden = true;
     };
 
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -400,9 +442,14 @@ export class DocumentTabsController {
       if (ev.pointerId !== pointerId) return;
       const wasActive = active;
       const slot = latestSlot;
+      const splitDrop = latestSplitDrop;
       cleanup();
       if (!wasActive) return;
       this.suppressClickUntil = performance.now() + 260;
+      if (splitDrop && this.callbacks.onSplitTab) {
+        this.callbacks.onSplitTab(tabId, splitDrop);
+        return;
+      }
       if (!slot || slot.isNoOp) return;
 
       let toIndex = slot.insertIndex;
@@ -494,6 +541,15 @@ export class DocumentTabsController {
     this.menuEl.innerHTML = `
       <div class="dock-ctx-head">◈ ${escapeHtml(tab.title)} (${idx + 1}/${tabs.length})</div>
       ${
+        this.callbacks.onSplitTab
+          ? `
+        <button type="button" class="dock-ctx-item" data-doc-ctx="split-right">◫ Split Right (Left | Right)</button>
+        <button type="button" class="dock-ctx-item" data-doc-ctx="split-down">⬓ Split Down (Top / Bottom)</button>
+        <div class="dock-ctx-sep"></div>
+      `
+          : ''
+      }
+      ${
         tabs.length > 1
           ? `
         <button type="button" class="dock-ctx-item" data-doc-ctx="left"${idx <= 0 ? ' disabled' : ''}>← Move Tab Left <span class="dock-ctx-kbd">Alt+←</span></button>
@@ -525,7 +581,9 @@ export class DocumentTabsController {
         if (btn.disabled) return;
         const act = btn.dataset.docCtx!;
         this.menuEl.hidden = true;
-        if (act === 'left') this.performReorder(idx, idx - 1, tabId, false);
+        if (act === 'split-right') this.callbacks.onSplitTab?.(tabId, 'horizontal');
+        else if (act === 'split-down') this.callbacks.onSplitTab?.(tabId, 'vertical');
+        else if (act === 'left') this.performReorder(idx, idx - 1, tabId, false);
         else if (act === 'right') this.performReorder(idx, idx + 1, tabId, false);
         else if (act === 'first') this.performReorder(idx, 0, tabId, false);
         else if (act === 'last') this.performReorder(idx, lastIdx, tabId, false);

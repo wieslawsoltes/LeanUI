@@ -971,6 +971,32 @@ export function syncCodeHighlights(state: StudioState): void {
   }
 }
 
+export function renderCodeArtifactIntoEl(
+  containerEl: HTMLElement,
+  target: CodeTarget,
+  state: StudioState,
+  diffMode: 'off' | 'inline' | 'split',
+  callbacks?: StudioCallbacks
+): { fileName: string; code: string; baseCode: string | null; diff: LineDiffResult | null; baselineLabel: string } {
+  const baseline = resolveCodeBaseline(state);
+  const fileName = getCodeTargetFileName(target, state);
+  const effectiveCode = baseline.targetOverrideGraph
+    ? generateTargetArtifact(baseline.targetOverrideGraph, target, state)
+    : getGeneratedCodeForTarget(target, state);
+  const baseCode = getBaselineCodeForTarget(target, baseline, state);
+  const diff = baseCode !== null ? computeLineDiff(baseCode, effectiveCode) : null;
+
+  if (diffMode === 'inline' && diff) {
+    renderInlineDiffLines(containerEl, diff, target, state, fileName);
+  } else if (diffMode === 'split' && diff) {
+    renderSplitDiffLines(containerEl, diff, target, state, fileName);
+  } else {
+    renderNormalCodeLines(containerEl, effectiveCode, target, state, diff);
+  }
+  wireContainerDelegates(containerEl, target, state, callbacks);
+  return { fileName, code: effectiveCode, baseCode, diff, baselineLabel: baseline.label };
+}
+
 export function clearCodeBaselineCache(): void {
   baselineCodeCache.clear();
 }

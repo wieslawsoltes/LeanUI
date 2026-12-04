@@ -47,6 +47,8 @@ export function captureLiveAgentContext(state: StudioState): AgentContextEnvelop
   if (state.designDiffOverlayActive) diffSurfaces.push('design');
   if (state.previewDiffOverlayActive) diffSurfaces.push('preview');
   if (state.codeDiffMode !== 'off') diffSurfaces.push('code');
+  const primaryTab = state.openTabs.find((t) => t.id === state.activeTabId);
+  const secondaryTab = state.docSplit.secondaryTabs.find((t) => t.id === state.docSplit.secondaryActiveTabId);
   return buildAgentContextEnvelope({
     solutionName: state.solution.name,
     moduleId: state.activeModuleId || 'active',
@@ -62,6 +64,12 @@ export function captureLiveAgentContext(state: StudioState): AgentContextEnvelop
       active: diffSurfaces.length > 0,
       surfaces: diffSurfaces,
       codeDiffMode: state.codeDiffMode
+    },
+    documentSplit: {
+      orientation: state.docSplit.orientation,
+      activeGroup: state.docSplit.activeGroup,
+      primaryTitle: primaryTab?.title || state.appTitle || working.title,
+      secondaryTitle: secondaryTab?.title
     }
   });
 }
