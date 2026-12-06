@@ -32,10 +32,10 @@ function getAllGraphNodeKinds() {
   return [...mapBlock.matchAll(/^\s*([a-z0-9_]+)\s*:/gm)].map((m) => m[1]);
 }
 
-test('Rule 8 Universal Audit: ALL 234 NodeKinds are either Tier 0 Atomic (76) or 100% Atomic-Backed Complex (158)', () => {
+test('Rule 8 Universal Audit: ALL 246 NodeKinds are either Tier 0 Atomic (82) or 100% Atomic-Backed Complex (164)', () => {
   const allKinds = getAllGraphNodeKinds();
-  assert.equal(allKinds.length, 234);
-  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 76);
+  assert.equal(allKinds.length, 246);
+  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 82);
 
   let atomicCount = 0;
   let complexCount = 0;
@@ -68,8 +68,8 @@ test('Rule 8 Universal Audit: ALL 234 NodeKinds are either Tier 0 Atomic (76) or
     }
   }
 
-  assert.equal(atomicCount, 76);
-  assert.equal(complexCount, 158);
+  assert.equal(atomicCount, 82);
+  assert.equal(complexCount, 164);
 });
 
 test('Copy-on-Write On-The-Fly Cloning, Sparse Overrides, Diff, Variant Forking & Reset Preserve Original Reference', () => {

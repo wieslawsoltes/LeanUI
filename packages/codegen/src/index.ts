@@ -19,3 +19,4 @@ export * from './targets/vanilla-js-target.js';
 export * from './targets/web-frameworks-targets.js';
 export * from './targets/tui-targets.js';
 export * from './registry.js';
+export * from './testing/index.js';

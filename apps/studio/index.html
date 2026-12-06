@@ -585,6 +585,7 @@
               <button type="button" data-stage-mode="orbit3d" id="stageOrbit3dBtn" hidden>3D Orbit</button>
               <button type="button" data-stage-mode="multi" id="stageMultiBtn" hidden>Multi</button>
               <button type="button" data-stage-mode="scratchpad" id="stageScratchpadBtn" hidden>Scratchpad</button>
+              <button type="button" data-stage-mode="testing" id="stageTestingBtn" hidden>Testing</button>
               <button type="button" data-stage-mode="prototype" id="stageProtoBtn" hidden>Proto</button>
               <button type="button" data-stage-mode="stages" id="openWorkflowTabBtn" hidden>Stages</button>
               <button type="button" id="splitCenterBtn" hidden aria-hidden="true">◫</button>
@@ -723,6 +724,9 @@
 
             <!-- FREEFORM MULTI-VIEW SCRATCHPAD & TEST DATA WIRING STAGE -->
             <div class="scratchpad-stage" id="scratchpadStage" hidden></div>
+
+            <!-- AUTOMATED TESTING STUDIO (UNIT, HEADLESS UI, VISUAL DIFF, TREE DIFF, FUZZ & 44-TARGET E2E) -->
+            <div class="testing-studio-stage" id="testingStudioStage" hidden></div>
 
             <!-- INTERACTIVE CONNECTED PROTOTYPE RUNNER STAGE -->
             <div class="prototype-stage" id="prototypeStage" hidden></div>
@@ -1196,6 +1200,23 @@
               <button type="button" class="palette-btn" data-tier="composite" data-add-kind="ui_responsive_shell"><span class="badge-dot" style="background:#d97706"></span>Resp Shell ↗</button>
               <button type="button" class="palette-btn" data-tier="view" data-add-kind="ui_virtual_list"><span class="badge-dot" style="background:#0ea5e9"></span>VirtualList ↗</button>
               <button type="button" class="palette-btn" data-tier="view" data-add-kind="ui_framework_workbench"><span class="badge-dot" style="background:#7c3aed"></span>UX Bench ↗</button>
+            </div>
+          </div>
+          <div class="palette-group">
+            <div class="palette-group-title">Automated Testing, Visual Diff, Tree Diff &amp; E2E (12)</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="test_locator_atom"><span class="badge-dot" style="background:#06b6d4"></span>⚛ Locator</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="test_action_atom"><span class="badge-dot" style="background:#3b82f6"></span>⚛ Step</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="test_assert_atom"><span class="badge-dot" style="background:#10b981"></span>⚛ Assert</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="test_snapshot_atom"><span class="badge-dot" style="background:#a855f7"></span>⚛ Snapshot</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="test_fixture_atom"><span class="badge-dot" style="background:#f59e0b"></span>⚛ Fixture</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="test_driver_atom"><span class="badge-dot" style="background:#6366f1"></span>⚛ Driver</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="test_scenario"><span class="badge-dot" style="background:#10b981"></span>Scenario ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="test_suite"><span class="badge-dot" style="background:#22c55e"></span>Test Suite ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="test_e2e_flow"><span class="badge-dot" style="background:#0ea5e9"></span>E2E Flow ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="test_visual_oracle"><span class="badge-dot" style="background:#a855f7"></span>Visual Diff ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="test_fuzz_explorer"><span class="badge-dot" style="background:#f97316"></span>Fuzz / Prop ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="test_workbench_view"><span class="badge-dot" style="background:#16a34a"></span>Test Bench ↗</button>
             </div>
           </div>
         </div>

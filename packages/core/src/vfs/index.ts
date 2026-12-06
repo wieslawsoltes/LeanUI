@@ -385,6 +385,32 @@ export function mountSolutionIntoVfs(vfs: VirtualFileSystem, solution: LeanUISol
       meta: { kind: 'canvas', canvasId: canvas.id, projectId: canvas.projectId }
     });
   }
+
+  for (const suite of solution.testSuites ?? []) {
+    const sname = sanitizeIdent(suite.name, 'TestSuite');
+    vfs.writeFile(`/workspace/tests/${sname}.leanui-test.json`, JSON.stringify(suite, null, 2), {
+      cwd: '/',
+      meta: { kind: 'config' }
+    });
+  }
+  if (solution.testBaselines && Object.keys(solution.testBaselines).length > 0) {
+    vfs.writeFile(
+      '/workspace/tests/baselines-manifest.json',
+      JSON.stringify(
+        Object.values(solution.testBaselines).map((b) => ({
+          key: b.key,
+          moduleName: b.moduleName,
+          viewport: `${b.viewportWidth}x${b.viewportHeight}`,
+          theme: b.theme,
+          rasterHash: b.rasterHash,
+          capturedAt: b.capturedAt
+        })),
+        null,
+        2
+      ),
+      { cwd: '/', meta: { kind: 'config' } }
+    );
+  }
 }
 
 /**

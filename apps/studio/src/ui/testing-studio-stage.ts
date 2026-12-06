@@ -1,0 +1,897 @@
+import {
+  generateTestProjectForTarget,
+  generateTestProjectZipForTarget,
+  listTargetTestingProfiles,
+  type GeneratedTestProject
+} from '@leanui/codegen';
+import {
+  autoGenerateTestsForModule,
+  autoGenerateTestsForSolution,
+  cloneGraph,
+  escapeHtml,
+  exportTestReportToHtml,
+  exportTestReportToJUnitXml,
+  exportTestReportToMarkdown,
+  exportTestReportToSarif,
+  runTestSuite,
+  testSuiteToSpecGraph,
+  uid,
+  type LeanUITestScenario,
+  type LeanUITestSuite,
+  type TestExecutionMode,
+  type TestRunReport,
+  type TestScenarioResult,
+  type UiTreeSnapshotNode
+} from '@leanui/core';
+import { toRuntimeGraph, type StudioCallbacks, type StudioState } from '../state.js';
+import { downloadFile, showToast } from './dom.js';
+
+type TestingTab = 'trace' | 'visual_diff' | 'tree_diff' | 'generator' | 'reports';
+type VisualDiffMode = 'side_by_side' | 'heatmap' | 'swipe' | 'overlay';
+
+interface TestingStudioUiState {
+  activeTab: TestingTab;
+  filterMode: 'all' | TestExecutionMode;
+  searchQuery: string;
+  selectedScenarioId: string | null;
+  selectedStepIndex: number;
+  visualDiffMode: VisualDiffMode;
+  swipePercent: number;
+  lastReport: TestRunReport | null;
+  genTargetId: string;
+  genUnitFw: string;
+  genE2eFw: string;
+  genSelectedFile: string;
+  genIncludeVisual: boolean;
+  genIncludeE2E: boolean;
+  genIncludeCi: boolean;
+  cachedProject: GeneratedTestProject | null;
+  cachedProjectKey: string;
+}
+
+const ui: TestingStudioUiState = {
+  activeTab: 'trace',
+  filterMode: 'all',
+  searchQuery: '',
+  selectedScenarioId: null,
+  selectedStepIndex: 0,
+  visualDiffMode: 'side_by_side',
+  swipePercent: 50,
+  lastReport: null,
+  genTargetId: 'react',
+  genUnitFw: '',
+  genE2eFw: '',
+  genSelectedFile: '',
+  genIncludeVisual: true,
+  genIncludeE2E: true,
+  genIncludeCi: true,
+  cachedProject: null,
+  cachedProjectKey: ''
+};
+
+let openTestGraphCallback: ((graphTitle: string, suite: LeanUITestSuite) => void) | null = null;
+let writeFilesToVfsCallback: ((prefix: string, files: Record<string, string>) => void) | null = null;
+
+export function configureTestingStudioBridge(opts: {
+  onOpenAsTestGraph?: (title: string, suite: LeanUITestSuite) => void;
+  onWriteFilesToVfs?: (prefix: string, files: Record<string, string>) => void;
+}): void {
+  if (opts.onOpenAsTestGraph) openTestGraphCallback = opts.onOpenAsTestGraph;
+  if (opts.onWriteFilesToVfs) writeFilesToVfsCallback = opts.onWriteFilesToVfs;
+}
+
+export function ensureSolutionTestSuite(state: StudioState): LeanUITestSuite {
+  if (!state.solution.testSuites || state.solution.testSuites.length === 0) {
+    const activeGraph = toRuntimeGraph(state);
+    const modName = activeGraph.title || 'ActiveModule';
+    const scenarios = autoGenerateTestsForModule(activeGraph, {
+      moduleId: state.activeModuleId || undefined,
+      moduleName: modName
+    });
+    const now = new Date().toISOString();
+    state.solution.testSuites = [
+      {
+        id: `suite_${uid('ts')}`,
+        name: `${state.solution.name || 'LeanUI'} Test Suite`,
+        description: `Automated Unit, Headless UI, Visual Diff, Tree Diff, TUI, A11y & Fuzz suite`,
+        createdAt: now,
+        updatedAt: now,
+        scenarios
+      }
+    ];
+  }
+  return state.solution.testSuites[0];
+}
+
+function executeTests(
+  state: StudioState,
+  opts: { scenarioIds?: string[]; updateBaselines?: boolean } = {}
+): TestRunReport {
+  const suite = ensureSolutionTestSuite(state);
+  const report = runTestSuite(suite, {
+    solution: state.solution,
+    activeGraph: toRuntimeGraph(state),
+    scenarioIds: opts.scenarioIds,
+    updateBaselines: opts.updateBaselines,
+    theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
+  });
+
+  if (Object.keys(report.updatedBaselines).length > 0) {
+    state.solution.testBaselines = {
+      ...(state.solution.testBaselines || {}),
+      ...report.updatedBaselines
+    };
+  }
+
+  ui.lastReport = report;
+  if (!ui.selectedScenarioId && report.results.length > 0) {
+    ui.selectedScenarioId = report.results[0].scenarioId;
+  }
+  return report;
+}
+
+function renderUiTreeHtml(nodes: UiTreeSnapshotNode[], depth = 0): string {
+  if (!nodes.length) return '<div class="tst-muted">No view nodes in UI visual tree.</div>';
+  return nodes
+    .map(
+      (n) => `<div class="tst-tree-row" style="padding-left:${8 + depth * 16}px">
+        <span class="tst-tree-kind">&lt;${escapeHtml(n.kind)}&gt;</span>
+        <strong class="tst-tree-name">${escapeHtml(n.name)}</strong>
+        <span class="tst-tree-role">[${escapeHtml(n.role)}]</span>
+        <span class="tst-tree-txt">"${escapeHtml(n.text.slice(0, 48))}"</span>
+        <span class="tst-tree-meta">${n.bounds.width}×${n.bounds.height}${n.disabled ? ' · disabled' : ''}${!n.visible ? ' · hidden' : ''}</span>
+      </div>${n.children.length ? renderUiTreeHtml(n.children, depth + 1) : ''}`
+    )
+    .join('');
+}
+
+function getOrGenerateTargetProject(state: StudioState, suite: LeanUITestSuite): GeneratedTestProject {
+  const key = `${ui.genTargetId}|${ui.genUnitFw}|${ui.genE2eFw}|${ui.genIncludeVisual}|${ui.genIncludeE2E}|${ui.genIncludeCi}|${state.activeModuleId}|${suite.scenarios.length}`;
+  if (ui.cachedProject && ui.cachedProjectKey === key) return ui.cachedProject;
+
+  const project = generateTestProjectForTarget(
+    { kind: 'graph', graph: toRuntimeGraph(state) },
+    ui.genTargetId,
+    {
+      unitFramework: ui.genUnitFw || undefined,
+      e2eFramework: ui.genE2eFw || undefined,
+      suite,
+      includeVisualDiff: ui.genIncludeVisual,
+      includeE2E: ui.genIncludeE2E,
+      includeCiWorkflow: ui.genIncludeCi
+    }
+  );
+  ui.cachedProject = project;
+  ui.cachedProjectKey = key;
+  const fileNames = Object.keys(project.files);
+  if (!fileNames.includes(ui.genSelectedFile)) {
+    ui.genSelectedFile = fileNames[0] || '';
+  }
+  return project;
+}
+
+export function renderTestingStudioStage(state: StudioState, callbacks?: StudioCallbacks): void {
+  const host = document.getElementById('testingStudioStage');
+  if (!host) return;
+
+  const suite = ensureSolutionTestSuite(state);
+  if (!ui.lastReport) {
+    executeTests(state);
+  }
+
+  const report = ui.lastReport;
+  const filteredScenarios = suite.scenarios.filter((sc) => {
+    if (ui.filterMode !== 'all' && sc.mode !== ui.filterMode) return false;
+    if (ui.searchQuery.trim()) {
+      const q = ui.searchQuery.toLowerCase();
+      return (
+        sc.title.toLowerCase().includes(q) ||
+        sc.mode.toLowerCase().includes(q) ||
+        sc.tags.some((t) => t.toLowerCase().includes(q))
+      );
+    }
+    return true;
+  });
+
+  if (!ui.selectedScenarioId || !suite.scenarios.some((s) => s.id === ui.selectedScenarioId)) {
+    ui.selectedScenarioId = filteredScenarios[0]?.id || suite.scenarios[0]?.id || null;
+    ui.selectedStepIndex = 0;
+  }
+
+  const selectedScenario = suite.scenarios.find((s) => s.id === ui.selectedScenarioId) || null;
+  const selectedResult: TestScenarioResult | null =
+    report?.results.find((r) => r.scenarioId === ui.selectedScenarioId) || null;
+
+  const passBadgeCls = report && report.failedScenarios > 0 ? 'err' : 'ok';
+  const passBadgeTxt = report
+    ? `${report.passedScenarios}/${report.totalScenarios} Passed (${report.passRatePct}%)`
+    : 'Not run';
+
+  // Main tab body HTML
+  let mainTabHtml = '';
+
+  if (ui.activeTab === 'trace') {
+    const steps = selectedResult?.steps || [];
+    const safeIdx = Math.min(ui.selectedStepIndex, Math.max(0, steps.length - 1));
+    const activeStep = steps[safeIdx] || null;
+
+    mainTabHtml = `
+      <div class="tst-trace-grid">
+        <div class="tst-steps-col scroller">
+          <div class="tst-section-head">
+            <span>Execution Trace (${steps.length} step${steps.length === 1 ? '' : 's'})</span>
+            <div class="tst-inline-actions">
+              <button type="button" class="tst-mini-btn" id="tstAddStepBtn">+ Add Step</button>
+              <button type="button" class="tst-mini-btn accent" id="tstRunOneBtn">▶ Run Scenario</button>
+            </div>
+          </div>
+          ${
+            selectedScenario
+              ? `<div class="tst-scn-meta-bar">
+                  <span class="tst-tag mode">${escapeHtml(selectedScenario.mode)}</span>
+                  <select id="tstScnViewportSel" class="tst-sel" aria-label="Scenario Viewport">
+                    <option value="desktop"${selectedScenario.viewportPreset === 'desktop' ? ' selected' : ''}>🖥 Desktop (1440×900)</option>
+                    <option value="tablet"${selectedScenario.viewportPreset === 'tablet' ? ' selected' : ''}>▭ Tablet (768×1024)</option>
+                    <option value="mobile"${selectedScenario.viewportPreset === 'mobile' ? ' selected' : ''}>📱 Mobile (390×844)</option>
+                  </select>
+                  ${selectedScenario.tags.map((t) => `<span class="tst-tag">${escapeHtml(t)}</span>`).join('')}
+                </div>`
+              : ''
+          }
+          ${
+            selectedResult?.fuzzSummary
+              ? `<div class="tst-fuzz-banner">
+                  <strong>⚡ Property Fuzzer:</strong> ${selectedResult.fuzzSummary.iterations} runs · ${selectedResult.fuzzSummary.totalTransitions} transitions · ${selectedResult.fuzzSummary.uniqueStatesVisited} unique reachable states explored
+                </div>`
+              : ''
+          }
+          <div class="tst-step-list">
+            ${
+              steps.length > 0
+                ? steps
+                    .map(
+                      (s, idx) => `<button type="button" class="tst-step-row ${s.status}${idx === safeIdx ? ' active' : ''}" data-tst-step="${idx}">
+                        <span class="tst-step-dot ${s.status}">${s.status === 'passed' ? '✓' : '✗'}</span>
+                        <span class="tst-step-kind">${escapeHtml(s.kind)}</span>
+                        <span class="tst-step-label">${escapeHtml(s.label)}</span>
+                        <span class="tst-step-ms">${s.durationMs}ms</span>
+                      </button>`
+                    )
+                    .join('')
+                : '<div class="tst-empty">Click <strong>▶ Run All</strong> to execute this scenario and record step-by-step traces.</div>'
+            }
+          </div>
+        </div>
+
+        <div class="tst-inspector-col scroller">
+          <div class="tst-section-head">
+            <span>Live Visual Feedback &amp; Step Diagnostics</span>
+            ${activeStep ? `<span class="tst-pill ${activeStep.status}">${activeStep.status.toUpperCase()} · ${activeStep.durationMs}ms</span>` : ''}
+          </div>
+          ${
+            activeStep
+              ? `
+                ${
+                  activeStep.errorMessage
+                    ? `<div class="tst-err-card">
+                        <div class="tst-err-title">✗ ${escapeHtml(activeStep.errorMessage)}</div>
+                        ${activeStep.rootCauseHint ? `<div class="tst-err-hint">💡 <strong>Root-Cause Hint:</strong> ${escapeHtml(activeStep.rootCauseHint)}</div>` : ''}
+                      </div>`
+                    : `<div class="tst-ok-card">${escapeHtml(activeStep.detail || 'Step passed cleanly')}</div>`
+                }
+                <div class="tst-kv-box">
+                  <div class="tst-kv-title">State Delta (Before → After)</div>
+                  <code class="tst-code-inline">${escapeHtml(activeStep.stateDiffSummary)}</code>
+                </div>
+                <div class="tst-visual-frame">
+                  ${activeStep.snapshotSvg || selectedResult?.finalSnapshotSvg || ''}
+                </div>
+              `
+              : '<div class="tst-empty">Select a step on the left to inspect its captured visual frame, state delta, and diagnostics.</div>'
+          }
+        </div>
+      </div>
+    `;
+  } else if (ui.activeTab === 'visual_diff') {
+    const vdiff = selectedResult?.visualDiff || report?.results.find((r) => r.visualDiff)?.visualDiff || null;
+    mainTabHtml = `
+      <div class="tst-vdiff-panel scroller">
+        <div class="tst-vdiff-bar">
+          <div class="tst-seg-group" role="group" aria-label="Visual diff inspection mode">
+            ${(
+              [
+                ['side_by_side', '◫ Side-by-Side'],
+                ['heatmap', '🔥 Diff Heatmap'],
+                ['swipe', '⇔ Swipe Slider'],
+                ['overlay', '◈ Overlay Blend']
+              ] as Array<[VisualDiffMode, string]>
+            )
+              .map(
+                ([m, lbl]) =>
+                  `<button type="button" class="tst-seg-btn${ui.visualDiffMode === m ? ' active' : ''}" data-tst-vdmode="${m}">${lbl}</button>`
+              )
+              .join('')}
+          </div>
+          ${
+            vdiff
+              ? `<div class="tst-vdiff-stats">
+                  <span class="tst-pill ${vdiff.passed ? 'ok' : 'err'}">${vdiff.diffPercent}% diff (${vdiff.diffPixels}/${vdiff.totalPixels} px · max ${vdiff.maxAllowedDiffPct}%)</span>
+                  <span class="tst-muted">Hash: <code>${escapeHtml(vdiff.baselineHash)}</code> → <code>${escapeHtml(vdiff.actualHash)}</code></span>
+                  <button type="button" class="tst-mini-btn accent" id="tstApproveBaselineBtn">✓ Approve Baseline</button>
+                </div>`
+              : ''
+          }
+        </div>
+        ${
+          vdiff
+            ? ui.visualDiffMode === 'side_by_side'
+              ? `<div class="tst-vdiff-3col">
+                  <div class="tst-vdiff-card"><header>Baseline (${escapeHtml(vdiff.baselineHash)})</header><div class="tst-vdiff-svg">${vdiff.baselineSvg}</div></div>
+                  <div class="tst-vdiff-card"><header>Actual Render (${escapeHtml(vdiff.actualHash)})</header><div class="tst-vdiff-svg">${vdiff.actualSvg}</div></div>
+                  <div class="tst-vdiff-card"><header>Pixel Diff Heatmap (${vdiff.diffPercent}%)</header><div class="tst-vdiff-svg">${vdiff.diffHeatmapSvg}</div></div>
+                </div>`
+              : ui.visualDiffMode === 'heatmap'
+                ? `<div class="tst-vdiff-single">
+                    <div class="tst-vdiff-card"><header>Pixel-Level Diff Heatmap — ${vdiff.diffPixels} changed pixels (${vdiff.diffPercent}%)</header><div class="tst-vdiff-svg">${vdiff.diffHeatmapSvg}</div></div>
+                  </div>`
+                : ui.visualDiffMode === 'swipe'
+                  ? `<div class="tst-swipe-wrap">
+                      <div class="tst-swipe-controls">
+                        <span>Baseline</span>
+                        <input type="range" id="tstSwipeRange" min="0" max="100" value="${ui.swipePercent}" aria-label="Baseline vs Actual swipe position" />
+                        <span>Actual (${ui.swipePercent}%)</span>
+                      </div>
+                      <div class="tst-swipe-stage">
+                        <div class="tst-swipe-layer">${vdiff.actualSvg}</div>
+                        <div class="tst-swipe-layer tst-swipe-clip" style="clip-path:inset(0 ${100 - ui.swipePercent}% 0 0)">${vdiff.baselineSvg}</div>
+                        <div class="tst-swipe-divider" style="left:${ui.swipePercent}%"></div>
+                      </div>
+                    </div>`
+                  : `<div class="tst-overlay-stage">
+                      <div class="tst-overlay-base">${vdiff.baselineSvg}</div>
+                      <div class="tst-overlay-top">${vdiff.actualSvg}</div>
+                    </div>`
+            : `<div class="tst-empty">No visual snapshot captured for this scenario yet. Select a Visual Diff scenario or click <strong>▶ Run All</strong>.</div>`
+        }
+      </div>
+    `;
+  } else if (ui.activeTab === 'tree_diff') {
+    const uiDiffs = selectedResult?.uiTreeDiffs || [];
+    const logicDiffs = selectedResult?.logicTreeDiffs || [];
+    mainTabHtml = `
+      <div class="tst-tree-grid">
+        <div class="tst-tree-col scroller">
+          <div class="tst-section-head">
+            <span>UI Visual Tree Diff (${uiDiffs.length} delta${uiDiffs.length === 1 ? '' : 's'})</span>
+          </div>
+          ${
+            uiDiffs.length > 0
+              ? uiDiffs
+                  .map(
+                    (d) => `<div class="tst-diff-row ${d.severity}">
+                      <span class="tst-diff-kind">${escapeHtml(d.changeKind)}</span>
+                      <strong>${escapeHtml(d.nodeName)}</strong> <code>${escapeHtml(d.field)}</code>
+                      <div class="tst-diff-vals">${d.before !== undefined ? `<del>${escapeHtml(d.before)}</del>` : ''} ${d.after !== undefined ? `<ins>${escapeHtml(d.after)}</ins>` : ''}</div>
+                    </div>`
+                  )
+                  .join('')
+              : '<div class="tst-ok-card">✓ 0 UI Visual Tree differences vs baseline (structure, text, visibility, bounds & ARIA match).</div>'
+          }
+          <div class="tst-section-head" style="margin-top:12px"><span>Live Captured UI Visual Tree</span></div>
+          <div class="tst-tree-box">${renderUiTreeHtml(selectedResult?.finalUiTree || [])}</div>
+        </div>
+
+        <div class="tst-tree-col scroller">
+          <div class="tst-section-head">
+            <span>Logic &amp; ViewModel Tree Diff (${logicDiffs.length} delta${logicDiffs.length === 1 ? '' : 's'})</span>
+          </div>
+          ${
+            logicDiffs.length > 0
+              ? logicDiffs
+                  .map(
+                    (d) => `<div class="tst-diff-row ${d.severity}">
+                      <span class="tst-diff-kind">${escapeHtml(d.changeKind)}</span>
+                      <strong>${escapeHtml(d.name)}</strong>
+                      <div class="tst-diff-vals">${d.before !== undefined ? `<del>${escapeHtml(d.before)}</del>` : ''} ${d.after !== undefined ? `<ins>${escapeHtml(d.after)}</ins>` : ''}</div>
+                    </div>`
+                  )
+                  .join('')
+              : '<div class="tst-ok-card">✓ 0 Logic / ViewModel Tree regressions vs baseline.</div>'
+          }
+          <div class="tst-section-head" style="margin-top:12px"><span>Live ViewModel &amp; Formal Invariant Tree</span></div>
+          <div class="tst-tree-box">
+            ${
+              selectedResult
+                ? `<div class="tst-logic-section">
+                    <div class="tst-logic-h">States</div>
+                    ${Object.entries(selectedResult.finalLogicTree.states)
+                      .map(([k, v]) => `<div class="tst-logic-row"><code>${escapeHtml(k)}</code> = <strong>${escapeHtml(JSON.stringify(v))}</strong></div>`)
+                      .join('') || '<div class="tst-muted">(none)</div>'}
+                    <div class="tst-logic-h">Computed &amp; Predicates</div>
+                    ${Object.entries(selectedResult.finalLogicTree.computed)
+                      .map(([k, v]) => `<div class="tst-logic-row"><code>Σ ${escapeHtml(k)}</code> = <strong>${escapeHtml(JSON.stringify(v))}</strong></div>`)
+                      .join('') || '<div class="tst-muted">(none)</div>'}
+                    <div class="tst-logic-h">Formal Invariants</div>
+                    ${selectedResult.finalLogicTree.invariants
+                      .map(
+                        (inv) =>
+                          `<div class="tst-logic-row ${inv.holds ? 'ok' : 'err'}"><span>${inv.holds ? '✓' : '✗'} ${escapeHtml(inv.name)}</span> <code>${escapeHtml(inv.expr)}</code></div>`
+                      )
+                      .join('') || '<div class="tst-muted">(none)</div>'}
+                  </div>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (ui.activeTab === 'generator') {
+    const profiles = listTargetTestingProfiles();
+    const project = getOrGenerateTargetProject(state, suite);
+    const activeProfile = project.profile;
+    const files = Object.keys(project.files).sort();
+    const activeFileContent = project.files[ui.genSelectedFile] || '';
+
+    mainTabHtml = `
+      <div class="tst-gen-wrap">
+        <div class="tst-gen-controls">
+          <label class="tst-field">
+            <span>Target Platform (44 Targets)</span>
+            <select id="tstGenTargetSel" class="tst-sel">
+              ${profiles
+                .map(
+                  (p) =>
+                    `<option value="${escapeHtml(p.targetId)}"${p.targetId === ui.genTargetId ? ' selected' : ''}>[${escapeHtml(p.category.toUpperCase())}] ${escapeHtml(p.label)}</option>`
+                )
+                .join('')}
+            </select>
+          </label>
+          <label class="tst-field">
+            <span>Unit &amp; Headless UI Framework</span>
+            <select id="tstGenUnitFwSel" class="tst-sel">
+              ${activeProfile.unitFrameworks
+                .map((f) => `<option value="${escapeHtml(f.id)}"${f.id === project.unitFramework.id ? ' selected' : ''}>${escapeHtml(f.label)}</option>`)
+                .join('')}
+            </select>
+          </label>
+          <label class="tst-field">
+            <span>E2E Automation Framework</span>
+            <select id="tstGenE2eFwSel" class="tst-sel">
+              ${activeProfile.e2eFrameworks
+                .map((f) => `<option value="${escapeHtml(f.id)}"${f.id === project.e2eFramework.id ? ' selected' : ''}>${escapeHtml(f.label)}</option>`)
+                .join('')}
+            </select>
+          </label>
+          <div class="tst-gen-toggles">
+            <label><input type="checkbox" id="tstGenVisualChk"${ui.genIncludeVisual ? ' checked' : ''} /> Visual &amp; Tree Baselines</label>
+            <label><input type="checkbox" id="tstGenE2eChk"${ui.genIncludeE2E ? ' checked' : ''} /> E2E Suite</label>
+            <label><input type="checkbox" id="tstGenCiChk"${ui.genIncludeCi ? ' checked' : ''} /> CI Workflow</label>
+          </div>
+          <div class="tst-gen-actions">
+            <button type="button" class="tst-mini-btn" id="tstWriteVfsBtn">📁 Write to VFS</button>
+            <button type="button" class="tst-mini-btn accent" id="tstDownloadZipBtn">⬇ Download Test Project (.zip)</button>
+          </div>
+        </div>
+
+        <div class="tst-gen-meta">
+          <span><strong>Driver:</strong> ${escapeHtml(activeProfile.headlessDriver)}</span>
+          <span><strong>Run Unit:</strong> <code>${escapeHtml(project.unitFramework.runnerCmd)}</code></span>
+          <span><strong>Run E2E:</strong> <code>${escapeHtml(project.e2eFramework.runnerCmd)}</code></span>
+          <span><strong>Visual Diff:</strong> ${escapeHtml(activeProfile.visualDiffTools.join(' · '))}</span>
+        </div>
+
+        <div class="tst-gen-split">
+          <aside class="tst-gen-files scroller">
+            <div class="tst-gen-files-head">Generated Test Files (${files.length})</div>
+            ${files
+              .map(
+                (f) => `<button type="button" class="tst-file-btn${f === ui.genSelectedFile ? ' active' : ''}" data-tst-file="${escapeHtml(f)}">${escapeHtml(f)}</button>`
+              )
+              .join('')}
+          </aside>
+          <div class="tst-gen-code scroller">
+            <div class="tst-gen-code-head">
+              <span>${escapeHtml(ui.genSelectedFile)}</span>
+              <span class="tst-muted">${activeFileContent.split('\n').length} lines · ${(activeFileContent.length / 1024).toFixed(1)} KB</span>
+            </div>
+            <pre class="tst-code-pre">${escapeHtml(activeFileContent)}</pre>
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    // Reports & Coverage tab
+    const cov = report?.coverage;
+    const failed = report?.results.filter((r) => r.status === 'failed') || [];
+    mainTabHtml = `
+      <div class="tst-reports-wrap scroller">
+        <div class="tst-kpi-grid">
+          <div class="tst-kpi"><small>Pass Rate</small><strong>${report?.passRatePct ?? 100}%</strong><span>${report?.passedScenarios ?? 0}/${report?.totalScenarios ?? 0} scenarios</span></div>
+          <div class="tst-kpi"><small>Overall Coverage</small><strong>${cov?.overallPct ?? 100}%</strong><span>States · Actions · Invariants · UI</span></div>
+          <div class="tst-kpi"><small>Action Coverage</small><strong>${cov?.actionsPct ?? 100}%</strong><span>${cov?.actionsCovered ?? 0}/${cov?.actionsTotal ?? 0} actions exercised</span></div>
+          <div class="tst-kpi"><small>Invariant Proofs</small><strong>${cov?.invariantsPct ?? 100}%</strong><span>${cov?.invariantsCovered ?? 0}/${cov?.invariantsTotal ?? 0} verified</span></div>
+          <div class="tst-kpi"><small>Execution Time</small><strong>${report?.durationMs ?? 0}ms</strong><span>Headless deterministic runner</span></div>
+        </div>
+
+        <div class="tst-cov-bars">
+          ${(
+            [
+              ['States Coverage', cov?.statesPct ?? 100],
+              ['Action Transitions Coverage', cov?.actionsPct ?? 100],
+              ['Formal Invariants Coverage', cov?.invariantsPct ?? 100],
+              ['UI Visual Widgets Coverage', cov?.widgetsPct ?? 100]
+            ] as Array<[string, number]>
+          )
+            .map(
+              ([lbl, p]) => `<div class="tst-cov-row">
+                <div class="tst-cov-lbl"><span>${lbl}</span><strong>${p}%</strong></div>
+                <div class="tst-cov-track"><div class="tst-cov-fill" style="width:${p}%"></div></div>
+              </div>`
+            )
+            .join('')}
+        </div>
+
+        <div class="tst-export-bar">
+          <button type="button" class="tst-mini-btn accent" id="tstExpHtmlBtn">⬇ Export Interactive HTML Report</button>
+          <button type="button" class="tst-mini-btn" id="tstExpJunitBtn">⬇ Export JUnit XML</button>
+          <button type="button" class="tst-mini-btn" id="tstExpSarifBtn">⬇ Export SARIF 2.1.0</button>
+          <button type="button" class="tst-mini-btn" id="tstExpMdBtn">⬇ Export Markdown Summary</button>
+          <button type="button" class="tst-mini-btn" id="tstExpJsonBtn">⬇ Export JSON Report</button>
+        </div>
+
+        <div class="tst-section-head" style="margin-top:14px"><span>Diagnostics &amp; Failure Report (${failed.length} failed)</span></div>
+        ${
+          failed.length > 0
+            ? failed
+                .map(
+                  (f) => `<div class="tst-err-card">
+                    <div class="tst-err-title">✗ ${escapeHtml(f.title)} (${escapeHtml(f.mode)})</div>
+                    <div>${escapeHtml(f.errorSummary || 'Scenario failed')}</div>
+                  </div>`
+                )
+                .join('')
+            : '<div class="tst-ok-card">✓ Zero test failures! All Unit, Headless UI, Visual Diff, Tree Diff, TUI, A11y & Fuzz checks passed.</div>'
+        }
+      </div>
+    `;
+  }
+
+  host.innerHTML = `
+    <div class="tst-studio-shell">
+      <header class="tst-topbar">
+        <div class="tst-topbar-left">
+          <strong class="tst-title">🧪 Automated Testing Studio</strong>
+          <span class="tst-pill ${passBadgeCls}">${passBadgeTxt}</span>
+          ${report ? `<span class="tst-pill cov">Coverage ${report.coverage.overallPct}%</span>` : ''}
+        </div>
+        <div class="tst-topbar-actions">
+          <button type="button" class="tst-btn primary" id="tstRunAllBtn" title="Run all scenarios in the current test suite">▶ Run All</button>
+          <button type="button" class="tst-btn" id="tstAutoModBtn" title="Auto-generate Unit, UI, Visual, TUI, A11y & Fuzz scenarios for active module">⚡ Auto-Gen Module</button>
+          <button type="button" class="tst-btn" id="tstAutoSlnBtn" title="Auto-generate full cross-screen Solution + E2E test suite">⚡ Full Solution + E2E</button>
+          <button type="button" class="tst-btn" id="tstUpdateBaselinesBtn" title="Re-run and approve all Visual & Tree baselines">📸 Update Baselines</button>
+          <button type="button" class="tst-btn" id="tstOpenGraphBtn" title="Open this test suite as an editable Atomic Testing Node Graph">◈ Open Test Graph</button>
+        </div>
+      </header>
+
+      <div class="tst-body">
+        <aside class="tst-rail">
+          <div class="tst-rail-head">
+            <input type="text" class="tst-search" id="tstSearchInput" placeholder="Filter scenarios…" value="${escapeHtml(ui.searchQuery)}" aria-label="Filter test scenarios" />
+            <button type="button" class="tst-mini-btn" id="tstNewScnBtn" title="Add custom UI test scenario">+ New</button>
+          </div>
+          <div class="tst-filter-chips">
+            ${(
+              [
+                ['all', 'All'],
+                ['unit', 'Unit'],
+                ['headless_ui', 'UI'],
+                ['visual_diff', 'Visual'],
+                ['tui_headless', 'TUI'],
+                ['a11y_audit', 'A11y'],
+                ['property_fuzz', 'Fuzz'],
+                ['e2e', 'E2E']
+              ] as Array<['all' | TestExecutionMode, string]>
+            )
+              .map(
+                ([m, lbl]) =>
+                  `<button type="button" class="tst-chip${ui.filterMode === m ? ' active' : ''}" data-tst-filter="${m}">${lbl}</button>`
+              )
+              .join('')}
+          </div>
+          <div class="tst-scn-list scroller">
+            ${filteredScenarios
+              .map((sc) => {
+                const res = report?.results.find((r) => r.scenarioId === sc.id);
+                const st = res?.status || 'idle';
+                return `<button type="button" class="tst-scn-item${sc.id === ui.selectedScenarioId ? ' active' : ''}" data-tst-scn="${escapeHtml(sc.id)}">
+                  <span class="tst-step-dot ${st}">${st === 'passed' ? '✓' : st === 'failed' ? '✗' : '○'}</span>
+                  <div class="tst-scn-info">
+                    <div class="tst-scn-title">${escapeHtml(sc.title)}</div>
+                    <div class="tst-scn-sub">${escapeHtml(sc.mode)} · ${sc.viewportPreset} · ${sc.steps.length} steps${res ? ` · ${res.durationMs}ms` : ''}</div>
+                  </div>
+                </button>`;
+              })
+              .join('')}
+          </div>
+        </aside>
+
+        <section class="tst-main">
+          <nav class="tst-tabs" role="tablist">
+            ${(
+              [
+                ['trace', '▶ Trace & Scenarios'],
+                ['visual_diff', '🔍 Visual Diff'],
+                ['tree_diff', '🌳 UI & Logic Tree Diff'],
+                ['generator', '⚙ 44-Target Generator'],
+                ['reports', '📊 Reports & Coverage']
+              ] as Array<[TestingTab, string]>
+            )
+              .map(
+                ([tab, lbl]) =>
+                  `<button type="button" role="tab" aria-selected="${ui.activeTab === tab}" class="tst-tab${ui.activeTab === tab ? ' active' : ''}" data-tst-tab="${tab}">${lbl}</button>`
+              )
+              .join('')}
+          </nav>
+          <div class="tst-tab-body">${mainTabHtml}</div>
+        </section>
+      </div>
+    </div>
+  `;
+
+  wireTestingStudioEvents(host, state, suite, callbacks);
+}
+
+function wireTestingStudioEvents(
+  host: HTMLElement,
+  state: StudioState,
+  suite: LeanUITestSuite,
+  callbacks?: StudioCallbacks
+): void {
+  const rerender = () => renderTestingStudioStage(state, callbacks);
+
+  host.querySelector<HTMLButtonElement>('#tstRunAllBtn')?.addEventListener('click', () => {
+    const r = executeTests(state);
+    showToast(`Ran ${r.totalScenarios} scenario(s): ${r.passedScenarios} passed, ${r.failedScenarios} failed (${r.durationMs}ms)`);
+    rerender();
+  });
+
+  host.querySelector<HTMLButtonElement>('#tstRunOneBtn')?.addEventListener('click', () => {
+    if (!ui.selectedScenarioId) return;
+    const r = executeTests(state, { scenarioIds: [ui.selectedScenarioId] });
+    showToast(`Scenario result: ${r.passedScenarios}/${r.totalScenarios} passed (${r.durationMs}ms)`);
+    rerender();
+  });
+
+  host.querySelector<HTMLButtonElement>('#tstAutoModBtn')?.addEventListener('click', () => {
+    const g = toRuntimeGraph(state);
+    const scns = autoGenerateTestsForModule(g, { moduleId: state.activeModuleId || undefined, moduleName: g.title || 'App' });
+    suite.scenarios = scns;
+    suite.updatedAt = new Date().toISOString();
+    ui.selectedScenarioId = scns[0]?.id || null;
+    executeTests(state);
+    showToast(`Auto-generated ${scns.length} automated test scenarios for '${g.title || 'App'}'`);
+    rerender();
+  });
+
+  host.querySelector<HTMLButtonElement>('#tstAutoSlnBtn')?.addEventListener('click', () => {
+    const full = autoGenerateTestsForSolution(state.solution);
+    state.solution.testSuites = [full];
+    ui.selectedScenarioId = full.scenarios[0]?.id || null;
+    executeTests(state);
+    showToast(`Auto-generated ${full.scenarios.length} full-solution + E2E scenarios across all modules!`);
+    rerender();
+  });
+
+  host.querySelector<HTMLButtonElement>('#tstUpdateBaselinesBtn')?.addEventListener('click', () => {
+    const r = executeTests(state, { updateBaselines: true });
+    showToast(`Updated ${Object.keys(r.updatedBaselines).length} Visual Raster, UI Tree & Logic Tree baseline(s)`);
+    rerender();
+  });
+
+  host.querySelector<HTMLButtonElement>('#tstApproveBaselineBtn')?.addEventListener('click', () => {
+    const r = executeTests(state, {
+      scenarioIds: ui.selectedScenarioId ? [ui.selectedScenarioId] : undefined,
+      updateBaselines: true
+    });
+    showToast(`Approved baseline snapshot (${Object.keys(r.updatedBaselines).length} updated)`);
+    rerender();
+  });
+
+  host.querySelector<HTMLButtonElement>('#tstOpenGraphBtn')?.addEventListener('click', () => {
+    if (openTestGraphCallback) {
+      openTestGraphCallback(`${suite.name} (Atomic Graph)`, suite);
+    } else {
+      const g = testSuiteToSpecGraph(suite);
+      showToast(`Built Atomic Test Graph (${g.nodes.length} nodes, ${g.edges.length} edges)`);
+    }
+  });
+
+  host.querySelector<HTMLButtonElement>('#tstNewScnBtn')?.addEventListener('click', () => {
+    const g = toRuntimeGraph(state);
+    const scn: LeanUITestScenario = {
+      id: `scn_custom_${uid('c')}`,
+      title: `Custom Scenario #${suite.scenarios.length + 1}`,
+      mode: 'headless_ui',
+      moduleId: state.activeModuleId || undefined,
+      moduleName: g.title || 'App',
+      tags: ['@custom', '@ui'],
+      priority: 'high',
+      viewportPreset: 'desktop',
+      steps: [
+        {
+          id: uid('st'),
+          kind: 'assert',
+          label: 'Verify initial invariants hold',
+          assertOp: 'invariantHolds',
+          expected: 'true'
+        },
+        {
+          id: uid('st'),
+          kind: 'snapshot',
+          label: 'Capture Visual & Tree Snapshot',
+          snapshotKind: 'visual_raster',
+          baselineKey: `custom_${suite.scenarios.length + 1}`,
+          maxPixelDiffPct: 0.5
+        }
+      ]
+    };
+    suite.scenarios.unshift(scn);
+    ui.selectedScenarioId = scn.id;
+    executeTests(state);
+    rerender();
+  });
+
+  host.querySelector<HTMLButtonElement>('#tstAddStepBtn')?.addEventListener('click', () => {
+    const scn = suite.scenarios.find((s) => s.id === ui.selectedScenarioId);
+    if (!scn) return;
+    scn.steps.push({
+      id: uid('st'),
+      kind: 'assert',
+      label: `Verify invariants hold (step ${scn.steps.length + 1})`,
+      assertOp: 'invariantHolds',
+      expected: 'true'
+    });
+    executeTests(state, { scenarioIds: [scn.id] });
+    rerender();
+  });
+
+  host.querySelector<HTMLSelectElement>('#tstScnViewportSel')?.addEventListener('change', (e) => {
+    const scn = suite.scenarios.find((s) => s.id === ui.selectedScenarioId);
+    if (!scn) return;
+    scn.viewportPreset = (e.target as HTMLSelectElement).value as 'desktop' | 'tablet' | 'mobile';
+    executeTests(state, { scenarioIds: [scn.id] });
+    rerender();
+  });
+
+  host.querySelector<HTMLInputElement>('#tstSearchInput')?.addEventListener('input', (e) => {
+    ui.searchQuery = (e.target as HTMLInputElement).value;
+    rerender();
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-tst-filter]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.filterMode = b.dataset.tstFilter as TestingStudioUiState['filterMode'];
+      rerender();
+    });
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-tst-scn]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.selectedScenarioId = b.dataset.tstScn!;
+      ui.selectedStepIndex = 0;
+      rerender();
+    });
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-tst-tab]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.activeTab = b.dataset.tstTab as TestingTab;
+      rerender();
+    });
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-tst-step]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.selectedStepIndex = Number(b.dataset.tstStep || '0');
+      rerender();
+    });
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-tst-vdmode]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.visualDiffMode = b.dataset.tstVdmode as VisualDiffMode;
+      rerender();
+    });
+  });
+
+  host.querySelector<HTMLInputElement>('#tstSwipeRange')?.addEventListener('input', (e) => {
+    ui.swipePercent = Number((e.target as HTMLInputElement).value);
+    const clip = host.querySelector<HTMLElement>('.tst-swipe-clip');
+    const div = host.querySelector<HTMLElement>('.tst-swipe-divider');
+    if (clip) clip.style.clipPath = `inset(0 ${100 - ui.swipePercent}% 0 0)`;
+    if (div) div.style.left = `${ui.swipePercent}%`;
+  });
+
+  // 44-Target Test Generator events
+  host.querySelector<HTMLSelectElement>('#tstGenTargetSel')?.addEventListener('change', (e) => {
+    ui.genTargetId = (e.target as HTMLSelectElement).value;
+    ui.genUnitFw = '';
+    ui.genE2eFw = '';
+    ui.genSelectedFile = '';
+    rerender();
+  });
+  host.querySelector<HTMLSelectElement>('#tstGenUnitFwSel')?.addEventListener('change', (e) => {
+    ui.genUnitFw = (e.target as HTMLSelectElement).value;
+    rerender();
+  });
+  host.querySelector<HTMLSelectElement>('#tstGenE2eFwSel')?.addEventListener('change', (e) => {
+    ui.genE2eFw = (e.target as HTMLSelectElement).value;
+    rerender();
+  });
+  host.querySelector<HTMLInputElement>('#tstGenVisualChk')?.addEventListener('change', (e) => {
+    ui.genIncludeVisual = (e.target as HTMLInputElement).checked;
+    rerender();
+  });
+  host.querySelector<HTMLInputElement>('#tstGenE2eChk')?.addEventListener('change', (e) => {
+    ui.genIncludeE2E = (e.target as HTMLInputElement).checked;
+    rerender();
+  });
+  host.querySelector<HTMLInputElement>('#tstGenCiChk')?.addEventListener('change', (e) => {
+    ui.genIncludeCi = (e.target as HTMLInputElement).checked;
+    rerender();
+  });
+  host.querySelectorAll<HTMLButtonElement>('[data-tst-file]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.genSelectedFile = b.dataset.tstFile!;
+      rerender();
+    });
+  });
+  host.querySelector<HTMLButtonElement>('#tstDownloadZipBtn')?.addEventListener('click', () => {
+    const { zipBytes, filename, project } = generateTestProjectZipForTarget(
+      { kind: 'graph', graph: toRuntimeGraph(state) },
+      ui.genTargetId,
+      {
+        unitFramework: ui.genUnitFw || undefined,
+        e2eFramework: ui.genE2eFw || undefined,
+        suite,
+        includeVisualDiff: ui.genIncludeVisual,
+        includeE2E: ui.genIncludeE2E,
+        includeCiWorkflow: ui.genIncludeCi
+      }
+    );
+    downloadFile(filename, zipBytes, 'application/zip');
+    showToast(`Downloaded aligned test project: ${filename} (${Object.keys(project.files).length} files)`);
+  });
+  host.querySelector<HTMLButtonElement>('#tstWriteVfsBtn')?.addEventListener('click', () => {
+    const proj = getOrGenerateTargetProject(state, suite);
+    const prefix = `/workspace/tests/${proj.targetId}`;
+    writeFilesToVfsCallback?.(prefix, proj.files);
+    showToast(`Wrote ${Object.keys(proj.files).length} aligned test files to ${prefix}/`);
+  });
+
+  // Report export buttons
+  const r = ui.lastReport;
+  if (r) {
+    host.querySelector<HTMLButtonElement>('#tstExpHtmlBtn')?.addEventListener('click', () => {
+      downloadFile(`leanui-test-report-${r.runId}.html`, exportTestReportToHtml(r), 'text/html');
+    });
+    host.querySelector<HTMLButtonElement>('#tstExpJunitBtn')?.addEventListener('click', () => {
+      downloadFile(`leanui-junit-${r.runId}.xml`, exportTestReportToJUnitXml(r), 'application/xml');
+    });
+    host.querySelector<HTMLButtonElement>('#tstExpSarifBtn')?.addEventListener('click', () => {
+      downloadFile(`leanui-results-${r.runId}.sarif.json`, exportTestReportToSarif(r), 'application/json');
+    });
+    host.querySelector<HTMLButtonElement>('#tstExpMdBtn')?.addEventListener('click', () => {
+      downloadFile(`leanui-test-summary-${r.runId}.md`, exportTestReportToMarkdown(r), 'text/markdown');
+    });
+    host.querySelector<HTMLButtonElement>('#tstExpJsonBtn')?.addEventListener('click', () => {
+      downloadFile(`leanui-test-report-${r.runId}.json`, JSON.stringify(r, null, 2), 'application/json');
+    });
+  }
+}
+
+export function runTestsFromExternalTrigger(state: StudioState, callbacks?: StudioCallbacks): TestRunReport {
+  const report = executeTests(state);
+  renderTestingStudioStage(state, callbacks);
+  return report;
+}

@@ -664,6 +664,30 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `⚡ ${node.itemCount.toLocaleString()} rows · ${node.itemHeightPx}px ↗`;
     case 'ui_framework_workbench':
       return `✨ Live Motion, Router, A11y & Breakpoints ↗`;
+    case 'test_locator_atom':
+      return `⌖ ${node.strategy}="${node.selector}"`;
+    case 'test_action_atom':
+      return `▶ ${node.actionOp} ${node.targetSelector || node.actionName || ''}`;
+    case 'test_assert_atom':
+      return `✓ ${node.assertOp} (${node.expr || node.expected || ''})`;
+    case 'test_snapshot_atom':
+      return `📸 ${node.snapshotKind} · ≤${node.maxPixelDiffPct}% (${node.baselineKey})`;
+    case 'test_fixture_atom':
+      return `🧪 ${node.viewportPreset} · ${node.locale} · seed=${node.deterministicSeed}`;
+    case 'test_driver_atom':
+      return `⚙ ${node.mode} · timeout=${node.timeoutMs}ms`;
+    case 'test_scenario':
+      return `🧪 ${node.mode} · ${node.steps.length} steps (${node.viewportPreset}) ↗`;
+    case 'test_suite':
+      return `✓ Suite · cov≥${node.minCoveragePct}% · JUnit/SARIF/HTML ↗`;
+    case 'test_e2e_flow':
+      return `🧭 E2E · ${node.screenTransitions.length} transitions · ${node.viewportMatrix.join('/')} ↗`;
+    case 'test_visual_oracle':
+      return `🔍 Visual + UI/Logic Tree Diff ≤${node.maxPixelDiffPct}% ↗`;
+    case 'test_fuzz_explorer':
+      return `⚡ Fuzz ${node.iterations}×${node.maxStepsPerRun} (seed=${node.seed}) ↗`;
+    case 'test_workbench_view':
+      return `🧪 Live Automated Testing & Diff Workbench ↗`;
   }
 }
 
@@ -1133,6 +1157,30 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'VirtList';
     case 'ui_framework_workbench':
       return 'UXBench';
+    case 'test_locator_atom':
+      return 'Locator';
+    case 'test_action_atom':
+      return 'TestStep';
+    case 'test_assert_atom':
+      return 'Assert';
+    case 'test_snapshot_atom':
+      return 'Snapshot';
+    case 'test_fixture_atom':
+      return 'Fixture';
+    case 'test_driver_atom':
+      return 'Driver';
+    case 'test_scenario':
+      return 'Scenario';
+    case 'test_suite':
+      return 'TestSuite';
+    case 'test_e2e_flow':
+      return 'E2EFlow';
+    case 'test_visual_oracle':
+      return 'VisDiff';
+    case 'test_fuzz_explorer':
+      return 'Fuzz';
+    case 'test_workbench_view':
+      return 'TestBench';
   }
 }
 

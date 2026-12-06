@@ -15,6 +15,7 @@ import './styles/design-canvas.css';
 import './styles/ui-hierarchy.css';
 import './styles/scm-agent.css';
 import './styles/terminal-preview.css';
+import './styles/testing-studio.css';
 
 import {
   COMPACT_VIEW_CSS,
@@ -57,6 +58,7 @@ import {
   designTextToSubGraph,
   createGroupForSelection,
   createModuleFromGraph,
+  testSuiteToSpecGraph,
   createTemplateFromSelection,
   customDataSourceToSubGraph,
   dataMigrationToSubGraph,
@@ -281,7 +283,8 @@ import { invalidateSpatialCanvasCaches, renderSpatialCanvasStage } from './ui/sp
 import { openSpatialCanvasWizardModal } from './ui/spatial-canvas-wizard.js';
 import { initRuntimeMonitor, renderRuntimeMonitor } from './ui/runtime-monitor.js';
 import { initMultiPreviewBar, syncMultiPreviewHost } from './ui/preview-renderers.js';
-import { initTerminalPanel, syncTerminalVfs } from './ui/terminal-panel.js';
+import { initTerminalPanel, syncTerminalVfs, writeFilesToTerminalVfs } from './ui/terminal-panel.js';
+import { configureTestingStudioBridge, renderTestingStudioStage } from './ui/testing-studio-stage.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { getLeanLineForTheorem, getPrimaryLineForNode, type CodeTarget } from './ui/source-map.js';
 import {
@@ -852,6 +855,8 @@ function renderDocumentTabs(): void {
   getRequiredEl('orbit3dStage').hidden = state.solutionClosed || mode !== 'orbit3d';
   getRequiredEl('multiViewStage').hidden = state.solutionClosed || mode !== 'multi';
   getRequiredEl('scratchpadStage').hidden = state.solutionClosed || mode !== 'scratchpad';
+  const testingStageEl = document.getElementById('testingStudioStage');
+  if (testingStageEl) testingStageEl.hidden = state.solutionClosed || mode !== 'testing';
   getRequiredEl('prototypeStage').hidden = state.solutionClosed || mode !== 'prototype';
   getRequiredEl('workflowStage').hidden = state.solutionClosed || mode !== 'stages';
 
@@ -868,6 +873,7 @@ function renderDocumentTabs(): void {
       orbit3d: '🧊 3D Orbit ▾',
       multi: '⊞ Multi ▾',
       scratchpad: '✎ Scratchpad ▾',
+      testing: '🧪 Testing Studio ▾',
       prototype: '▶ Proto ▾',
       stages: '⇄ Stages ▾'
     };
@@ -888,6 +894,7 @@ function renderDocumentTabs(): void {
       orbit3d: '3D',
       multi: 'Multi',
       scratchpad: 'Scratch',
+      testing: 'Tests',
       prototype: 'Proto',
       stages: 'Stages'
     };
@@ -920,6 +927,8 @@ function renderDocumentTabs(): void {
     renderMultiViewStage(state, callbacks);
   } else if (mode === 'scratchpad') {
     renderScratchpadStage(state, callbacks);
+  } else if (mode === 'testing') {
+    renderTestingStudioStage(state, callbacks);
   } else if (mode === 'prototype') {
     renderPrototypeStage(state, callbacks);
   } else {
@@ -928,7 +937,7 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'design_split' | 'design' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages',
+  mode: 'graph' | 'design_split' | 'design' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'testing' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[]; codeTarget?: CodeTarget }
 ): void {
   const prevMode = state.centerStageMode;
@@ -3434,6 +3443,22 @@ function bootstrap(): void {
   initDebuggerPanel(state, callbacks);
   initTerminalPanel(state, callbacks);
   initMultiPreviewBar(state, callbacks);
+  configureTestingStudioBridge({
+    onOpenAsTestGraph: (title, suite) => {
+      const testGraph = testSuiteToSpecGraph(suite);
+      const targetProj = state.solution.projects[0];
+      if (targetProj) {
+        const newMod = createModuleFromGraph(state.solution, targetProj.id, title, 'screen', 'Tests', testGraph);
+        if (newMod) {
+          openModuleTab(newMod.id);
+          setCenterStageMode('graph');
+          solutionExplorer?.render();
+          showToast(`Opened Atomic Test Node Graph '${newMod.name}' (${testGraph.nodes.length} nodes)`);
+        }
+      }
+    },
+    onWriteFilesToVfs: (prefix, files) => writeFilesToTerminalVfs(prefix, files)
+  });
   initPreviewUiInspector(state, callbacks);
 
   // Probe both Browser WASM and Local Native Lean 4 backends
@@ -3896,6 +3921,7 @@ function bootstrap(): void {
             { kind: 'heading', label: 'Verification & Debugging' },
             { id: 'mob_console', icon: '▤', label: 'Verification Console', checked: state.mobileTab === 'console', onSelect: () => setMobileTab('console') },
             { id: 'mob_terminal', icon: '>_', label: 'Integrated Terminal (CLI & VFS)', checked: state.mobileTab === 'terminal', onSelect: () => setMobileTab('terminal') },
+            { id: 'mob_testing_studio', icon: '🧪', label: 'Automated Testing Studio (Visual · E2E)', checked: state.centerStageMode === 'testing' && state.mobileTab === 'canvas', onSelect: () => { setCenterStageMode('testing'); setMobileTab('canvas'); } },
             { id: 'mob_debug', icon: '⌖', label: 'Omnidirectional Debugger', checked: state.mobileTab === 'debug', onSelect: () => setMobileTab('debug') },
             { id: 'mob_proofs', icon: '✓', label: 'Formal Proofs & Visualizer', checked: state.mobileTab === 'proofs', onSelect: () => setMobileTab('proofs') },
             { id: 'mob_monitor', icon: '⏱', label: 'State & Invariant Timeline', checked: state.mobileTab === 'monitor', onSelect: () => setMobileTab('monitor') },
@@ -4735,6 +4761,7 @@ function bootstrap(): void {
     const btn = e.currentTarget as HTMLElement;
     const secondaryStages: Array<{ mode: Parameters<typeof setCenterStageMode>[0]; icon: string; label: string; shortcut?: string; keywords: string }> = [
       { mode: 'spatial_canvas', icon: '∞', label: 'Infinite Spatial Canvas', shortcut: '⌥0', keywords: 'infinite spatial canvas board graphs codegen previews panels semantic workspace' },
+      { mode: 'testing', icon: '🧪', label: 'Automated Testing Studio (Unit · UI · Visual · E2E)', keywords: 'testing unit ui headless visual diff tree diff e2e fuzz coverage playwright vitest 44 targets' },
       { mode: 'appflow', icon: '⬡', label: 'App Flow Architecture', shortcut: '⌥5', keywords: 'flow navigation routes screens map' },
       { mode: 'explode', icon: '❖', label: '3D CAD Explode View', shortcut: '⌥6', keywords: '3d layers explode cad stack inspection' },
       { mode: 'orbit3d', icon: '🧊', label: '3D Orbit Timeline', shortcut: '⌥7', keywords: '3d orbit time travel animation timeline' },

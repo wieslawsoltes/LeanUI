@@ -106,7 +106,14 @@ export const TIER0_ATOMIC_NODE_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>(
   'ui_a11y_atom',
   'ui_locale_atom',
   'ui_breakpoint_atom',
-  'ui_overlay_atom'
+  'ui_overlay_atom',
+  // Automated Testing, Visual Diff, Tree Diff & E2E Atoms (6)
+  'test_locator_atom',
+  'test_action_atom',
+  'test_assert_atom',
+  'test_snapshot_atom',
+  'test_fixture_atom',
+  'test_driver_atom'
 ]);
 
 export function isAtomicNodeKind(kind: NodeKind): boolean {
@@ -771,6 +778,34 @@ export function decomposeComplexNodeToAtomicGraph(node: GraphNode): SpecGraph {
     nodes.push(anim, route, a11y, loc, bp, ov);
     if (node.kind === 'ui_virtual_list' || node.kind === 'ui_framework_workbench') {
       nodes.push(mkAtom('ui_atom', `${prefix}_ui`, `${node.name}_ShellAtom`, 800, 140, { atomKind: 'box', text: node.title || node.name }));
+    }
+    return { title, nodes, edges };
+  }
+
+  // 14c. Automated Testing, Visual Diff, Tree Diff, Fuzzing & E2E Composites -> Strictly Tier 0 Testing Atoms
+  if (
+    node.kind === 'test_scenario' ||
+    node.kind === 'test_suite' ||
+    node.kind === 'test_e2e_flow' ||
+    node.kind === 'test_visual_oracle' ||
+    node.kind === 'test_fuzz_explorer' ||
+    node.kind === 'test_workbench_view'
+  ) {
+    const fix = mkAtom('test_fixture_atom', `${prefix}_fix`, `${node.name}_FixtureAtom`, 60, 80);
+    const drv = mkAtom('test_driver_atom', `${prefix}_drv`, `${node.name}_DriverAtom`, 60, 220);
+    const loc = mkAtom('test_locator_atom', `${prefix}_loc`, `${node.name}_LocatorAtom`, 300, 80);
+    const act = mkAtom('test_action_atom', `${prefix}_act`, `${node.name}_ActionAtom`, 540, 80);
+    const asrt = mkAtom('test_assert_atom', `${prefix}_asrt`, `${node.name}_AssertAtom`, 780, 80);
+    const snap = mkAtom('test_snapshot_atom', `${prefix}_snap`, `${node.name}_SnapshotAtom`, 780, 220);
+    nodes.push(fix, drv, loc, act, asrt, snap);
+    edges.push(
+      { id: `${prefix}_te1`, fromNode: fix.id, fromPort: 'fixture', toNode: act.id, toPort: 'prev' },
+      { id: `${prefix}_te2`, fromNode: loc.id, fromPort: 'locator', toNode: act.id, toPort: 'locator' },
+      { id: `${prefix}_te3`, fromNode: act.id, fromPort: 'step', toNode: asrt.id, toPort: 'step' },
+      { id: `${prefix}_te4`, fromNode: act.id, fromPort: 'step', toNode: snap.id, toPort: 'step' }
+    );
+    if (node.kind === 'test_workbench_view') {
+      nodes.push(mkAtom('ui_atom', `${prefix}_ui`, `${node.name}_WorkbenchShell`, 1020, 140, { atomKind: 'box', text: node.title || node.name }));
     }
     return { title, nodes, edges };
   }

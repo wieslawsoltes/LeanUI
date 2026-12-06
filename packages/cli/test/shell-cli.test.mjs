@@ -129,6 +129,21 @@ test('Isomorphic LeanUIShellEngine executes full IDE/CLI commands (doctor, build
   const prev = await engine.execute('preview split web_live,tui_live', session);
   assert.equal(prev.exitCode, 0);
   assert.deepEqual(previewCalls[0], ['web_live', 'tui_live']);
+
+  // Automated Testing CLI commands (targets, run, generate, graph)
+  const tTargets = await engine.execute('test targets --filter tui', session);
+  assert.equal(tTargets.exitCode, 0);
+  assert.match(stripAnsi(tTargets.stdout), /ratatui/);
+
+  const tGen = await engine.execute('test generate --target react,flutter,ratatui', session);
+  assert.equal(tGen.exitCode, 0);
+  assert.ok(vfs.listAllFiles('/workspace/tests/react').length >= 5);
+  assert.ok(vfs.listAllFiles('/workspace/tests/flutter').length >= 5);
+  assert.ok(vfs.listAllFiles('/workspace/tests/ratatui').length >= 5);
+
+  const tGraph = await engine.execute('test graph', session);
+  assert.equal(tGraph.exitCode, 0);
+  assert.match(stripAnsi(tGraph.stdout), /Atomic Test Node Graph/);
 });
 
 test('Real Desktop CLI runs doctor, build, vfs tree, and tui run in Node.js terminal', () => {

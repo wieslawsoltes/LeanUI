@@ -33,7 +33,8 @@ export type NodeFeatureDomain =
   | 'matrix_dynsys'
   | 'vector_design'
   | 'os_hardware_mobile'
-  | 'framework_ux';
+  | 'framework_ux'
+  | 'testing_automation';
 
 export interface NodeFeatureMeta {
   kind: NodeKind;
@@ -326,7 +327,21 @@ export const NODE_FEATURE_CATALOG: Record<NodeKind, NodeFeatureMeta> = {
   ui_async_boundary: mkMeta('ui_async_boundary', 'framework_ux', 'framework_ux'),
   ui_responsive_shell: mkMeta('ui_responsive_shell', 'framework_ux', 'framework_ux'),
   ui_virtual_list: mkMeta('ui_virtual_list', 'framework_ux', 'framework_ux', 2, true),
-  ui_framework_workbench: mkMeta('ui_framework_workbench', 'framework_ux', 'framework_ux', 2, true)
+  ui_framework_workbench: mkMeta('ui_framework_workbench', 'framework_ux', 'framework_ux', 2, true),
+
+  // 17. Automated Testing, Visual Diff, Tree Diff, Fuzzing & E2E Automation (12)
+  test_locator_atom: mkMeta('test_locator_atom', 'testing_automation', 'testing', 0),
+  test_action_atom: mkMeta('test_action_atom', 'testing_automation', 'testing', 0),
+  test_assert_atom: mkMeta('test_assert_atom', 'testing_automation', 'testing', 0),
+  test_snapshot_atom: mkMeta('test_snapshot_atom', 'testing_automation', 'testing', 0),
+  test_fixture_atom: mkMeta('test_fixture_atom', 'testing_automation', 'testing', 0),
+  test_driver_atom: mkMeta('test_driver_atom', 'testing_automation', 'testing', 0),
+  test_scenario: mkMeta('test_scenario', 'testing_automation', 'testing'),
+  test_suite: mkMeta('test_suite', 'testing_automation', 'testing'),
+  test_e2e_flow: mkMeta('test_e2e_flow', 'testing_automation', 'testing'),
+  test_visual_oracle: mkMeta('test_visual_oracle', 'testing_automation', 'testing'),
+  test_fuzz_explorer: mkMeta('test_fuzz_explorer', 'testing_automation', 'testing'),
+  test_workbench_view: mkMeta('test_workbench_view', 'testing_automation', 'testing', 2, true)
 };
 
 export const ALL_NODE_KINDS: readonly NodeKind[] = Object.keys(NODE_FEATURE_CATALOG) as NodeKind[];

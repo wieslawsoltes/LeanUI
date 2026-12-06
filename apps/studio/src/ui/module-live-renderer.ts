@@ -1646,6 +1646,14 @@ export function renderLiveModuleUi(args: {
       return wrap;
     }
 
+    if (node.kind === 'test_workbench_view') {
+      const box = document.createElement('section');
+      box.className = 'gen-card';
+      box.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px"><strong>🧪 ${escapeHtml(node.title || node.name)}</strong><span style="font-size:11px;color:#34d399;font-weight:700">Unit · UI · Visual · E2E</span></div><div style="font-size:12px;color:#94a3b8">Live Automated Testing &amp; Visual/Tree Diff Workbench · 44-Target Generator</div>`;
+      applyStyle(box, node.id);
+      return box;
+    }
+
     // Button node (with Action, StateMachine, and direct Route Navigation support)
     const btn = document.createElement('button');
     btn.type = 'button';

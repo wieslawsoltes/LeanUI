@@ -213,11 +213,76 @@ const DOC_SECTIONS = [
     ]
   },
   {
+    id: 'testing',
+    domain: 'testing',
+    icon: '🧪',
+    title: 'Automated Testing & Verification Hub',
+    summary: 'Unit, Headless UI, Visual Raster Diff, UI/Logic Tree Diff, Property Fuzzing, Automated Testing Studio & CI Reporting.',
+    pages: [
+      { file: 'testing/00-testing-overview.md', slug: 'testing-00-testing-overview', label: 'Testing & E2E Matrix · All 44 Targets', badge: 'Hub' },
+      { file: 'guide-automated-testing-studio.md', slug: 'guide-automated-testing-studio', label: 'Automated Testing Studio IDE Guide', badge: 'New' },
+      { file: '27-automated-testing-visual-diff-and-e2e-reference.md', slug: '27-automated-testing-visual-diff-and-e2e-reference', label: 'Visual Diff, Tree Diff & E2E Reference', badge: 'Ref' }
+    ]
+  },
+  {
+    id: 'testing-targets',
+    domain: 'testing',
+    icon: '✅',
+    title: '44 Target Testing & E2E Guides',
+    summary: 'Dedicated Unit, Headless UI, Visual/Tree Diff & E2E testing guide for every single compilation target with multiple framework choices.',
+    pages: [
+      { file: 'testing/testing-lean.md', slug: 'testing-testing-lean', label: 'Lean 4 Testing (Theorems · Plausible)', badge: 'Formal' },
+      { file: 'testing/testing-html.md', slug: 'testing-testing-html', label: 'HTML5 Testing (Vitest · Playwright)', badge: 'Web' },
+      { file: 'testing/testing-vanilla-js.md', slug: 'testing-testing-vanilla-js', label: 'Plain JS Testing (Vitest · node:test · Playwright)', badge: 'Web' },
+      { file: 'testing/testing-react.md', slug: 'testing-testing-react', label: 'React Testing (Vitest · RTL · Playwright · Cypress)', badge: 'Web' },
+      { file: 'testing/testing-vue.md', slug: 'testing-testing-vue', label: 'Vue 3 Testing (Vitest · VTU · Playwright)', badge: 'Web' },
+      { file: 'testing/testing-angular.md', slug: 'testing-testing-angular', label: 'Angular 19 Testing (Vitest · Jest · Playwright)', badge: 'Web' },
+      { file: 'testing/testing-svelte.md', slug: 'testing-testing-svelte', label: 'Svelte 5 Testing (Vitest · Svelte TL · Playwright)', badge: 'Web' },
+      { file: 'testing/testing-solid.md', slug: 'testing-testing-solid', label: 'SolidJS Testing (Vitest · Solid TL · Playwright)', badge: 'Web' },
+      { file: 'testing/testing-nextjs.md', slug: 'testing-testing-nextjs', label: 'Next.js 15 Testing (Vitest · Jest · Playwright)', badge: 'Web' },
+      { file: 'testing/testing-flash.md', slug: 'testing-testing-flash', label: 'Adobe Flash Testing (FlexUnit 4 · Ruffle E2E)', badge: 'Web' },
+      { file: 'testing/testing-flutter.md', slug: 'testing-testing-flutter', label: 'Flutter Testing (flutter_test · Goldens · Patrol · Maestro)', badge: 'Mobile' },
+      { file: 'testing/testing-react-native.md', slug: 'testing-testing-react-native', label: 'React Native Testing (RNTL · Detox · Maestro)', badge: 'Mobile' },
+      { file: 'testing/testing-android-java.md', slug: 'testing-testing-android-java', label: 'Android Java Testing (Robolectric · Espresso)', badge: 'Mobile' },
+      { file: 'testing/testing-android-kotlin.md', slug: 'testing-testing-android-kotlin', label: 'Android Kotlin Testing (Compose Test · Paparazzi · Maestro)', badge: 'Mobile' },
+      { file: 'testing/testing-ios-uikit.md', slug: 'testing-testing-ios-uikit', label: 'iOS UIKit Testing (XCTest · XCUITest)', badge: 'Mobile' },
+      { file: 'testing/testing-swiftui.md', slug: 'testing-testing-swiftui', label: 'SwiftUI Testing (Swift Testing · ViewInspector · XCUITest)', badge: 'Mobile' },
+      { file: 'testing/testing-windows-phone.md', slug: 'testing-testing-windows-phone', label: 'Windows Phone Testing (MSTest · xUnit · WinAppDriver)', badge: 'Mobile' },
+      { file: 'testing/testing-uno-reactor.md', slug: 'testing-testing-uno-reactor', label: 'Uno Platform 7 Testing (xUnit · NUnit · Uno.UITest)', badge: 'DotNet' },
+      { file: 'testing/testing-winui.md', slug: 'testing-testing-winui', label: 'WinUI 3 Testing (MSTest · xUnit · FlaUI)', badge: 'DotNet' },
+      { file: 'testing/testing-wpf.md', slug: 'testing-testing-wpf', label: 'WPF Testing (xUnit · Verify.Wpf · FlaUI)', badge: 'DotNet' },
+      { file: 'testing/testing-winforms.md', slug: 'testing-testing-winforms', label: 'WinForms Testing (xUnit · Verify.WinForms · FlaUI)', badge: 'DotNet' },
+      { file: 'testing/testing-maui.md', slug: 'testing-testing-maui', label: '.NET MAUI Testing (xUnit · Appium · Maestro)', badge: 'DotNet' },
+      { file: 'testing/testing-ferroui.md', slug: 'testing-testing-ferroui', label: 'FerroUI Testing (cargo test · insta · AccessKit)', badge: 'Native' },
+      { file: 'testing/testing-osprey.md', slug: 'testing-testing-osprey', label: 'Osprey Testing (Osprey Test · WASM Playwright)', badge: 'Native' },
+      { file: 'testing/testing-win32.md', slug: 'testing-testing-win32', label: 'Win32 API Testing (GoogleTest · Catch2 · FlaUI)', badge: 'Native' },
+      { file: 'testing/testing-mfc.md', slug: 'testing-testing-mfc', label: 'MFC Testing (GoogleTest · CppUnit · FlaUI)', badge: 'Native' },
+      { file: 'testing/testing-vb6.md', slug: 'testing-testing-vb6', label: 'VB6 Testing (VBUnit · Rubberduck · UIA E2E)', badge: 'Native' },
+      { file: 'testing/testing-delphi.md', slug: 'testing-testing-delphi', label: 'Delphi / Pascal Testing (DUnitX · FPCUnit · VCL E2E)', badge: 'Native' },
+      { file: 'testing/testing-appkit.md', slug: 'testing-testing-appkit', label: 'macOS AppKit Testing (Swift Testing · XCUITest)', badge: 'Native' },
+      { file: 'testing/testing-qt.md', slug: 'testing-testing-qt', label: 'Qt 6 Testing (QtTest Offscreen · Catch2 · Squish)', badge: 'Native' },
+      { file: 'testing/testing-gtk.md', slug: 'testing-testing-gtk', label: 'GTK 4 Testing (GTest · Catch2 · Xvfb · Dogtail)', badge: 'Native' },
+      { file: 'testing/testing-x11-motif.md', slug: 'testing-testing-x11-motif', label: 'X11/Motif Testing (CMocka · Xvfb · xdotool)', badge: 'Native' },
+      { file: 'testing/testing-fltk.md', slug: 'testing-testing-fltk', label: 'FLTK 1.4 Testing (Catch2 · GoogleTest · Xvfb)', badge: 'Native' },
+      { file: 'testing/testing-tcltk.md', slug: 'testing-testing-tcltk', label: 'Tcl/Tk Testing (tcltest · Headless Tk Event E2E)', badge: 'Native' },
+      { file: 'testing/testing-ncurses.md', slug: 'testing-testing-ncurses', label: 'ncurses Testing (CMocka PAD · PTY pyte E2E)', badge: 'TUI' },
+      { file: 'testing/testing-ratatui.md', slug: 'testing-testing-ratatui', label: 'Ratatui Testing (TestBackend · insta · rexpect)', badge: 'TUI' },
+      { file: 'testing/testing-bubbletea.md', slug: 'testing-testing-bubbletea', label: 'Bubble Tea Testing (teatest · Golden · Charm VHS)', badge: 'TUI' },
+      { file: 'testing/testing-ftxui.md', slug: 'testing-testing-ftxui', label: 'FTXUI Testing (GoogleTest · Screen::Fixed Buffer)', badge: 'TUI' },
+      { file: 'testing/testing-textual.md', slug: 'testing-testing-textual', label: 'Textual Testing (pytest Pilot · SVG Snapshots)', badge: 'TUI' },
+      { file: 'testing/testing-terminal-gui.md', slug: 'testing-testing-terminal-gui', label: 'Terminal.Gui Testing (xUnit · FakeDriver · Verify)', badge: 'TUI' },
+      { file: 'testing/testing-ink.md', slug: 'testing-testing-ink', label: 'Ink Testing (Vitest · ink-testing-library · PTY)', badge: 'TUI' },
+      { file: 'testing/testing-win32-asm.md', slug: 'testing-testing-win32-asm', label: 'Win32 ASM Testing (CMocka FFI · NASM Self-Test)', badge: 'Systems' },
+      { file: 'testing/testing-cobol.md', slug: 'testing-testing-cobol', label: 'COBOL Testing (COBOL Check · GCUnit · PTY E2E)', badge: 'Systems' },
+      { file: 'testing/testing-fortran.md', slug: 'testing-testing-fortran', label: 'Fortran Testing (test-drive · pFUnit · Fortuno)', badge: 'Systems' }
+    ]
+  },
+  {
     id: 'nodes',
     domain: 'reference',
     icon: '⚛',
-    title: 'Node Catalog (234 Kinds · 15 Chapters)',
-    summary: 'Complete per-node documentation split into 15 category sub-chapters with Tier 0/1/2 stratification.',
+    title: 'Node Catalog (246 Kinds · 16 Chapters)',
+    summary: 'Complete per-node documentation split into 16 category sub-chapters with Tier 0/1/2 stratification.',
     pages: [
       { file: 'nodes/01-viewmodel-state-logic.md', slug: 'nodes-01-viewmodel-state-logic', label: 'Ch 1 · ViewModel, State & Logic', badge: '19' },
       { file: 'nodes/02-lean4-formal-proofs.md', slug: 'nodes-02-lean4-formal-proofs', label: 'Ch 2 · Lean 4 Proof Language', badge: '5' },
@@ -233,7 +298,8 @@ const DOC_SECTIONS = [
       { file: 'nodes/12-dcs-scada-hmi-industrial.md', slug: 'nodes-12-dcs-scada-hmi-industrial', label: 'Ch 12 · Industrial DCS / SCADA / HMI', badge: '12' },
       { file: 'nodes/13-shaders-webgpu-webgl-gpu-pipeline.md', slug: 'nodes-13-shaders-webgpu-webgl-gpu-pipeline', label: 'Ch 13 · WGSL Shaders & GPU Pipeline', badge: '12' },
       { file: 'nodes/14-matrix-dynsys-webgpu.md', slug: 'nodes-14-matrix-dynsys-webgpu', label: 'Ch 14 · Matrix & Dynamic Systems GPU', badge: '12' },
-      { file: 'nodes/15-vector-design-autolayout-tokens.md', slug: 'nodes-15-vector-design-autolayout-tokens', label: 'Ch 15 · Vector Design & Auto-Layout', badge: '12' }
+      { file: 'nodes/15-vector-design-autolayout-tokens.md', slug: 'nodes-15-vector-design-autolayout-tokens', label: 'Ch 15 · Vector Design & Auto-Layout', badge: '12' },
+      { file: 'nodes/16-automated-testing-and-verification.md', slug: 'nodes-16-automated-testing-and-verification', label: 'Ch 16 · Automated Testing & E2E', badge: '12' }
     ]
   },
   {
@@ -266,6 +332,7 @@ const TOP_DOMAINS = [
   { id: 'start', label: 'Start', href: './index.html' },
   { id: 'how-it-works', label: 'How It Works', href: './how-it-works-01-how-leanui-works.html' },
   { id: 'export', label: 'Export (44)', href: './export-00-export-overview.html' },
+  { id: 'testing', label: 'Testing (44)', href: './testing-00-testing-overview.html' },
   { id: 'studio', label: 'Studio', href: './guide-studio-modes.html' },
   { id: 'controls', label: 'Controls', href: './guide-office-ribbon-control.html' },
   { id: 'architecture', label: 'Data & Proofs', href: './03-formal-verification-and-proofs.html' },
@@ -308,6 +375,8 @@ function rewriteHref(rawHref) {
     target = target.replace(/^(\.\.\/|\.\/)?how-it-works\/(.+)\.md$/, './how-it-works-$2.html');
   } else if (/^(\.\.\/|\.\/)?export\/(.+)\.md$/.test(target)) {
     target = target.replace(/^(\.\.\/|\.\/)?export\/(.+)\.md$/, './export-$2.html');
+  } else if (/^(\.\.\/|\.\/)?testing\/(.+)\.md$/.test(target)) {
+    target = target.replace(/^(\.\.\/|\.\/)?testing\/(.+)\.md$/, './testing-$2.html');
   } else if (target.startsWith('../') && target.endsWith('.md')) {
     target = './' + target.slice(3).replace(/\.md$/, '.html');
   } else if (currentSourceSubdir && /^\.\/[^/]+\.md$/.test(target)) {

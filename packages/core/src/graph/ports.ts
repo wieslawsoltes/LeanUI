@@ -2914,6 +2914,97 @@ export function getNodePorts(node: GraphNode): NodePorts {
         ],
         outputs: [{ id: 'onUxEvent', label: 'onUxEvent', portType: 'Event', color: '#0891b2' }]
       };
+    // Automated Testing, Visual Diff, Tree Diff & E2E Graph Model (12 Kinds)
+    case 'test_locator_atom':
+      return {
+        inputs: [{ id: 'target', label: 'target : VNode', portType: 'VNode', accepts: ['VNode', 'AnyValue'], color: '#06b6d4' }],
+        outputs: [{ id: 'locator', label: 'locator : TestLocator', portType: 'TestLocator', color: '#06b6d4' }]
+      };
+    case 'test_action_atom':
+      return {
+        inputs: [
+          { id: 'locator', label: 'locator : TestLocator', portType: 'TestLocator', accepts: ['TestLocator'], color: '#06b6d4' },
+          { id: 'prev', label: 'prev : TestStep', portType: 'TestStep', accepts: ['TestStep', 'TestFixture'], color: '#3b82f6' }
+        ],
+        outputs: [{ id: 'step', label: 'step : TestStep', portType: 'TestStep', color: '#3b82f6' }]
+      };
+    case 'test_assert_atom':
+      return {
+        inputs: [
+          { id: 'step', label: 'after : TestStep', portType: 'TestStep', accepts: ['TestStep', 'TestFixture', 'TestLocator'], color: '#10b981' },
+          { id: 'locator', label: 'locator : TestLocator', portType: 'TestLocator', accepts: ['TestLocator', 'AnyValue'], color: '#06b6d4' }
+        ],
+        outputs: [{ id: 'assertion', label: 'assert : TestAssert', portType: 'TestAssert', color: '#10b981' }]
+      };
+    case 'test_snapshot_atom':
+      return {
+        inputs: [{ id: 'step', label: 'after : TestStep', portType: 'TestStep', accepts: ['TestStep', 'TestFixture', 'TestAssert'], color: '#a855f7' }],
+        outputs: [{ id: 'snapshot', label: 'snap : TestSnapshot', portType: 'TestSnapshot', color: '#a855f7' }]
+      };
+    case 'test_fixture_atom':
+      return {
+        inputs: [],
+        outputs: [{ id: 'fixture', label: 'fixture : TestFixture', portType: 'TestFixture', color: '#f59e0b' }]
+      };
+    case 'test_driver_atom':
+      return {
+        inputs: [],
+        outputs: [{ id: 'driver', label: 'driver : TestDriver', portType: 'TestDriver', color: '#6366f1' }]
+      };
+    case 'test_scenario':
+      return {
+        inputs: [
+          { id: 'fixture', label: 'fixture', portType: 'TestFixture', accepts: ['TestFixture'], color: '#f59e0b' },
+          { id: 'steps', label: 'steps', portType: 'TestStep', accepts: ['TestStep'], color: '#3b82f6' },
+          { id: 'asserts', label: 'asserts', portType: 'TestAssert', accepts: ['TestAssert'], color: '#10b981' },
+          { id: 'snapshots', label: 'snaps', portType: 'TestSnapshot', accepts: ['TestSnapshot'], color: '#a855f7' }
+        ],
+        outputs: [{ id: 'scenario', label: 'scenario : TestScenario', portType: 'TestScenario', color: '#10b981' }]
+      };
+    case 'test_suite':
+      return {
+        inputs: [
+          { id: 'driver', label: 'driver', portType: 'TestDriver', accepts: ['TestDriver'], color: '#6366f1' },
+          { id: 'scenarios', label: 'scenarios', portType: 'TestScenario', accepts: ['TestScenario'], color: '#10b981' }
+        ],
+        outputs: [{ id: 'report', label: 'report : TestReport', portType: 'TestReport', color: '#22c55e' }]
+      };
+    case 'test_e2e_flow':
+      return {
+        inputs: [
+          { id: 'fixture', label: 'fixture', portType: 'TestFixture', accepts: ['TestFixture'], color: '#f59e0b' },
+          { id: 'driver', label: 'driver', portType: 'TestDriver', accepts: ['TestDriver'], color: '#6366f1' }
+        ],
+        outputs: [{ id: 'scenario', label: 'e2e : TestScenario', portType: 'TestScenario', color: '#0ea5e9' }]
+      };
+    case 'test_visual_oracle':
+      return {
+        inputs: [{ id: 'snapshots', label: 'snaps', portType: 'TestSnapshot', accepts: ['TestSnapshot', 'TestStep'], color: '#a855f7' }],
+        outputs: [
+          { id: 'assertion', label: 'diffOk : TestAssert', portType: 'TestAssert', color: '#a855f7' },
+          { id: 'report', label: 'diffReport : TestReport', portType: 'TestReport', color: '#ec4899' }
+        ]
+      };
+    case 'test_fuzz_explorer':
+      return {
+        inputs: [
+          { id: 'fixture', label: 'fixture', portType: 'TestFixture', accepts: ['TestFixture'], color: '#f59e0b' },
+          { id: 'driver', label: 'driver', portType: 'TestDriver', accepts: ['TestDriver'], color: '#6366f1' }
+        ],
+        outputs: [
+          { id: 'scenario', label: 'fuzz : TestScenario', portType: 'TestScenario', color: '#f97316' },
+          { id: 'report', label: 'report : TestReport', portType: 'TestReport', color: '#22c55e' }
+        ]
+      };
+    case 'test_workbench_view':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'report', label: 'report : TestReport', portType: 'TestReport', accepts: ['TestReport', 'TestScenario'], color: '#22c55e' },
+          STYLE_IN
+        ],
+        outputs: [{ id: 'onRunTests', label: 'onRunTests', portType: 'Event', color: '#10b981' }]
+      };
   }
 }
 

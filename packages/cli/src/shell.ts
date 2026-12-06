@@ -5,6 +5,8 @@ import {
   generateLeanSpec,
   generateSolutionLakefile,
   generateStandaloneHtml,
+  generateTestProjectForTarget,
+  listTargetTestingProfiles,
   type CodegenCategory
 } from '@leanui/codegen';
 import {
@@ -17,6 +19,8 @@ import {
   addSpatialCanvasToSolution,
   applyActionToState,
   applyVfsModuleEditToSolution,
+  autoGenerateTestsForModule,
+  autoGenerateTestsForSolution,
   checkoutBranch,
   cloneGraph,
   commitChanges,
@@ -32,6 +36,10 @@ import {
   deleteProjectFromSolution,
   escapeHtml,
   evaluateFullEnv,
+  exportTestReportToHtml,
+  exportTestReportToJUnitXml,
+  exportTestReportToMarkdown,
+  exportTestReportToSarif,
   findModuleInSolution,
   findSpatialCanvasInSolution,
   generateSpatialCanvasForSolution,
@@ -43,8 +51,10 @@ import {
   renderGraphToTuiBuffer,
   renderTuiBufferToAnsi,
   resolveModuleGraph,
+  runTestSuite,
   sanitizeIdent,
   stageAllChanges,
+  testSuiteToSpecGraph,
   type LeanUIModule,
   type LeanUISolution,
   type ModuleKind,
@@ -1431,45 +1441,138 @@ export class LeanUIShellEngine {
   }
 
   private cmdTest(args: string[]): ShellCommandResult {
+    const sub = args[0] && !args[0].startsWith('-') ? args[0] : 'run';
+    const sln = this.host.getSolution();
+
+    if (sub === 'targets') {
+      const fIdx = args.indexOf('--filter');
+      const filter = fIdx >= 0 ? (args[fIdx + 1] || '').toLowerCase() : '';
+      const profiles = listTargetTestingProfiles().filter(
+        (p) => !filter || p.targetId.includes(filter) || p.label.toLowerCase().includes(filter) || p.category.includes(filter)
+      );
+      const rows = profiles.map(
+        (p) =>
+          `  ${ansi.cyan(p.targetId.padEnd(15, ' '))} ${ansi.dim(`[${p.category.padEnd(7, ' ')}]`)} Unit: ${ansi.green(p.unitFrameworks.map((u) => u.id).join(', '))} | E2E: ${ansi.yellow(p.e2eFrameworks.map((e) => e.id).join(', '))}`
+      );
+      return {
+        exitCode: 0,
+        stdout: `${ansi.bold(ansi.cyan(`Aligned Testing Matrix (${profiles.length}/44 targets)`))}\n${rows.join('\n')}`,
+        stderr: ''
+      };
+    }
+
+    if (sub === 'generate' || sub === 'gen') {
+      const tIdx = args.indexOf('--target');
+      const rawTarget = tIdx >= 0 ? args[tIdx + 1] || 'react' : args[1] && !args[1].startsWith('-') ? args[1] : 'react';
+      const fwIdx = args.indexOf('--framework');
+      const e2eIdx = args.indexOf('--e2e');
+      const outIdx = args.indexOf('--out');
+      const modIdx = args.indexOf('--module');
+      const mod = this.resolveModule(modIdx >= 0 ? args[modIdx + 1] : undefined);
+      if (!mod) return { exitCode: 1, stdout: '', stderr: ansi.red('No active module found for test generation.') };
+
+      const targetIds = rawTarget === 'all' ? defaultCodegenRegistry.listIds() : rawTarget.split(',').map((t) => t.trim()).filter(Boolean);
+      const lines: string[] = [];
+      let totalFiles = 0;
+
+      for (const tid of targetIds) {
+        const proj = generateTestProjectForTarget({ kind: 'graph', graph: mod.resolved }, tid, {
+          unitFramework: fwIdx >= 0 ? args[fwIdx + 1] : undefined,
+          e2eFramework: e2eIdx >= 0 ? args[e2eIdx + 1] : undefined,
+          suite: sln.testSuites?.[0]
+        });
+        const baseDir = outIdx >= 0 ? args[outIdx + 1] : `/workspace/tests/${proj.targetId}`;
+        for (const [rel, content] of Object.entries(proj.files)) {
+          this.vfs.writeFile(`${baseDir}/${rel}`, content, { cwd: '/', meta: { kind: 'generated', targetId: proj.targetId } });
+          totalFiles++;
+        }
+        lines.push(`  ${ansi.green('✓')} ${ansi.cyan(proj.targetId.padEnd(14, ' '))} ${proj.unitFramework.label} + ${proj.e2eFramework.label} -> ${baseDir}/ (${Object.keys(proj.files).length} files)`);
+      }
+
+      return {
+        exitCode: 0,
+        stdout: `${ansi.bold(ansi.green(`✓ Generated aligned test projects (${totalFiles} files)`))}\n${lines.join('\n')}`,
+        stderr: ''
+      };
+    }
+
+    if (sub === 'graph') {
+      const mod = this.resolveModule();
+      if (!mod) return { exitCode: 1, stdout: '', stderr: ansi.red('No active module.') };
+      const suite = sln.testSuites?.[0] || {
+        id: `suite_${sanitizeIdent(mod.module.name)}`,
+        name: `${mod.module.name} Test Suite`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        scenarios: autoGenerateTestsForModule(mod.resolved, { moduleId: mod.module.id, moduleName: mod.module.name })
+      };
+      const testGraph = testSuiteToSpecGraph(suite);
+      const targetProj = sln.projects[0];
+      if (targetProj) {
+        const newMod = createModuleFromGraph(sln, targetProj.id, `${mod.module.name}Tests`, 'screen', 'Tests', testGraph);
+        if (newMod) {
+          this.syncVfsFromSolution();
+          this.host.onSolutionMutated?.(`Created Atomic Test Graph module '${newMod.name}'`);
+        }
+      }
+      return {
+        exitCode: 0,
+        stdout: ansi.green(`✓ Materialized Atomic Test Node Graph (${testGraph.nodes.length} nodes, ${testGraph.edges.length} edges)`),
+        stderr: ''
+      };
+    }
+
+    // `test` / `test run` / `test diff`
+    const runSolution = args.includes('--solution');
+    const updateBaselines = args.includes('--update-baselines');
     const modIdx = args.indexOf('--module');
     const mod = this.resolveModule(modIdx >= 0 ? args[modIdx + 1] : undefined);
     if (!mod) return { exitCode: 1, stdout: '', stderr: ansi.red('No module to test.') };
 
-    const g = mod.resolved;
-    const init = computeInitialStateMap(g);
-    const actions = getNodesByKind(g.nodes, 'action');
-    const invs = [...getNodesByKind(g.nodes, 'invariant'), ...getNodesByKind(g.nodes, 'proof_rule')];
-    const schemas = getCollectionSchemas(g.nodes);
+    const suite = runSolution
+      ? autoGenerateTestsForSolution(sln)
+      : sln.testSuites?.[0] || {
+          id: `suite_${sanitizeIdent(mod.module.name)}`,
+          name: `${mod.module.name} Automated Suite`,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          scenarios: autoGenerateTestsForModule(mod.resolved, { moduleId: mod.module.id, moduleName: mod.module.name })
+        };
 
-    const checkInvs = (st: RuntimeStateMap) => {
-      const env = evaluateFullEnv(g, st);
-      return invs.every((inv) => {
-        try {
-          return Boolean(ExprEngine.evaluate(ExprEngine.parse(inv.expr), env, schemas));
-        } catch {
-          return false;
-        }
-      });
-    };
-
-    const lines: string[] = [ansi.bold(`Running Transition & Invariant Suite: ${mod.module.name}`)];
-    let failed = 0;
-
-    const initOk = checkInvs(init);
-    lines.push(`  ${initOk ? ansi.green('PASS') : ansi.red('FAIL')} initState satisfies ${invs.length} invariant(s)`);
-    if (!initOk) failed++;
-
-    let cur = cloneGraph(init);
-    for (const act of actions) {
-      const next = applyActionToState(g, act, cloneGraph(cur));
-      const ok = checkInvs(next);
-      lines.push(`  ${ok ? ansi.green('PASS') : ansi.red('FAIL')} action '${act.name}' preserves invariants`);
-      if (!ok) failed++;
-      cur = next;
+    const report = runTestSuite(suite, {
+      solution: sln,
+      activeGraph: mod.resolved,
+      updateBaselines
+    });
+    if (Object.keys(report.updatedBaselines).length > 0) {
+      sln.testBaselines = { ...(sln.testBaselines || {}), ...report.updatedBaselines };
     }
 
-    lines.push(failed === 0 ? ansi.green(`\n✓ All ${actions.length + 1} test case(s) passed!`) : ansi.red(`\n✗ ${failed} test case(s) failed.`));
-    return { exitCode: failed > 0 ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
+    // Write enterprise reports into VFS `/workspace/test-results/`
+    this.vfs.writeFile('/workspace/test-results/junit.xml', exportTestReportToJUnitXml(report), { cwd: '/', meta: { kind: 'dist' } });
+    this.vfs.writeFile('/workspace/test-results/results.sarif.json', exportTestReportToSarif(report), { cwd: '/', meta: { kind: 'dist' } });
+    this.vfs.writeFile('/workspace/test-results/report.html', exportTestReportToHtml(report), { cwd: '/', meta: { kind: 'dist' } });
+    this.vfs.writeFile('/workspace/test-results/summary.md', exportTestReportToMarkdown(report), { cwd: '/', meta: { kind: 'dist' } });
+
+    const lines: string[] = [
+      ansi.bold(ansi.cyan(`LeanUI Automated Test Runner — ${report.suiteName}`)),
+      ...report.results.map((r) => {
+        const badge = r.status === 'passed' ? ansi.green('PASS') : ansi.red('FAIL');
+        const extra = r.visualDiff
+          ? ansi.dim(` [visual diff ${r.visualDiff.diffPercent}%, UI Δ=${r.uiTreeDiffs.length}, Logic Δ=${r.logicTreeDiffs.length}]`)
+          : r.fuzzSummary
+            ? ansi.dim(` [${r.fuzzSummary.totalTransitions} transitions · ${r.fuzzSummary.uniqueStatesVisited} states]`)
+            : '';
+        return `  ${badge} ${r.title} ${ansi.dim(`(${r.mode} · ${r.durationMs}ms)`)}${extra}`;
+      }),
+      '',
+      `  Coverage : Overall ${ansi.cyan(`${report.coverage.overallPct}%`)} (States ${report.coverage.statesPct}%, Actions ${report.coverage.actionsPct}%, Invariants ${report.coverage.invariantsPct}%, UI ${report.coverage.widgetsPct}%)`,
+      `  Reports  : /workspace/test-results/{junit.xml, results.sarif.json, report.html, summary.md}`,
+      report.failedScenarios === 0
+        ? ansi.green(`\n✓ All ${report.totalScenarios} scenario(s) passed in ${report.durationMs}ms!`)
+        : ansi.red(`\n✗ ${report.failedScenarios}/${report.totalScenarios} scenario(s) failed.`)
+    ];
+    return { exitCode: report.failedScenarios > 0 ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
   }
 
   private cmdDebug(args: string[]): ShellCommandResult {

@@ -4139,6 +4139,83 @@ export function verifyGraph(
     }
   });
 
+  // 7b. Automated Testing, Visual Diff, Tree Diff, Fuzzing & E2E Verification (TST001–TST006)
+  graph.nodes.forEach((n) => {
+    if (n.kind === 'test_locator_atom') {
+      if (!n.selector.trim()) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TST001',
+          nodeId: n.id,
+          message: `TestLocator '${n.name}' requires a non-empty selector`
+        });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'test_snapshot_atom' || n.kind === 'test_visual_oracle') {
+      if (n.maxPixelDiffPct < 0 || n.maxPixelDiffPct > 100) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TST002',
+          nodeId: n.id,
+          message: `Visual snapshot/oracle '${n.name}' maxPixelDiffPct (${n.maxPixelDiffPct}) must be in 0..100`
+        });
+        invalidNodeIds.add(n.id);
+      }
+      if (!n.baselineKey.trim()) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TST002',
+          nodeId: n.id,
+          message: `Visual snapshot/oracle '${n.name}' requires a non-empty baselineKey`
+        });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'test_fixture_atom') {
+      if (n.initialStateJson.trim()) {
+        try {
+          JSON.parse(n.initialStateJson);
+        } catch {
+          diagnostics.push({
+            severity: 'error',
+            code: 'TST003',
+            nodeId: n.id,
+            message: `TestFixture '${n.name}' contains invalid JSON in initialStateJson`
+          });
+          invalidNodeIds.add(n.id);
+        }
+      }
+    } else if (n.kind === 'test_scenario') {
+      if (!n.steps || n.steps.length === 0) {
+        diagnostics.push({
+          severity: 'warning',
+          code: 'TST004',
+          nodeId: n.id,
+          message: `TestScenario '${n.title || n.name}' has 0 steps; add action/assert/snapshot steps`
+        });
+      }
+    } else if (n.kind === 'test_fuzz_explorer') {
+      if (n.iterations < 1 || n.maxStepsPerRun < 1) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TST005',
+          nodeId: n.id,
+          message: `TestFuzzExplorer '${n.title || n.name}' requires iterations >= 1 and maxStepsPerRun >= 1`
+        });
+        invalidNodeIds.add(n.id);
+      }
+    } else if (n.kind === 'test_suite') {
+      if (n.minCoveragePct < 0 || n.minCoveragePct > 100) {
+        diagnostics.push({
+          severity: 'error',
+          code: 'TST006',
+          nodeId: n.id,
+          message: `TestSuite '${n.title || n.name}' minCoveragePct (${n.minCoveragePct}) must be in 0..100`
+        });
+        invalidNodeIds.add(n.id);
+      }
+    }
+  });
+
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
   const warningCount = diagnostics.filter((d) => d.severity === 'warning').length;
 

@@ -68,7 +68,7 @@ const DESIGN_COMPLEX_KINDS = [
 ];
 
 test('All 12 Vector Design kinds have defaults, typed ports, sub-palettes & pure Tier 0 Rule 8 decomposition', () => {
-  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 76);
+  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 82);
   for (const kind of DESIGN_ATOMIC_KINDS) {
     assert.equal(isAtomicNodeKind(kind), true, `${kind} must be Tier 0 atomic`);
     const node = createDefaultNode(kind, 1, 0, 0);

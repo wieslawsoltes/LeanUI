@@ -92,7 +92,15 @@ export type PortType =
   | 'UiShortcut'
   | 'UiA11y'
   | 'UiLocale'
-  | 'UiOverlay';
+  | 'UiOverlay'
+  | 'TestLocator'
+  | 'TestStep'
+  | 'TestAssert'
+  | 'TestSnapshot'
+  | 'TestFixture'
+  | 'TestDriver'
+  | 'TestScenario'
+  | 'TestReport';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic' | 'lean_axiom_atom';
@@ -154,7 +162,18 @@ export type ViewModelNodeKind =
   | 'ui_router_controller'
   | 'ui_a11y_i18n_controller'
   | 'ui_async_boundary'
-  | 'ui_responsive_shell';
+  | 'ui_responsive_shell'
+  | 'test_locator_atom'
+  | 'test_action_atom'
+  | 'test_assert_atom'
+  | 'test_snapshot_atom'
+  | 'test_fixture_atom'
+  | 'test_driver_atom'
+  | 'test_scenario'
+  | 'test_suite'
+  | 'test_e2e_flow'
+  | 'test_visual_oracle'
+  | 'test_fuzz_explorer';
 export type DataNodeKind =
   | 'datasource'
   | 'data_query'
@@ -319,7 +338,8 @@ export type ViewNodeKind =
   | 'os_integration_workbench'
   | 'hw_mobile_workbench'
   | 'ui_virtual_list'
-  | 'ui_framework_workbench';
+  | 'ui_framework_workbench'
+  | 'test_workbench_view';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1552,6 +1572,283 @@ export interface TabPageNode extends BaseNode {
 
 export type LeanNode = LeanTypeNode | LeanDefNode | LeanTheoremNode | LeanTacticNode | LeanAxiomAtomNode;
 
+/* =========================================================================
+ * AUTOMATED TESTING, VISUAL DIFF, TREE DIFF & E2E GRAPH MODEL (12 KINDS)
+ * 6 Tier 0 Atomic Primitives + 5 Tier 1 Composites + 1 Tier 2 View
+ * ========================================================================= */
+
+export type TestLocatorStrategy = 'testId' | 'role' | 'label' | 'nodeId' | 'text' | 'css' | 'a11yName';
+export type TestActionOp =
+  | 'click'
+  | 'doubleClick'
+  | 'type'
+  | 'clear'
+  | 'toggle'
+  | 'select'
+  | 'pressKey'
+  | 'hover'
+  | 'scroll'
+  | 'dispatch'
+  | 'setState'
+  | 'wait'
+  | 'resizeViewport'
+  | 'navigate';
+export type TestAssertOp =
+  | 'stateEquals'
+  | 'exprHolds'
+  | 'textContains'
+  | 'textEquals'
+  | 'visible'
+  | 'hidden'
+  | 'enabled'
+  | 'disabled'
+  | 'countEquals'
+  | 'invariantHolds'
+  | 'a11yContrast'
+  | 'zeroErrors'
+  | 'noOverflow';
+export type TestSnapshotKind = 'visual_raster' | 'ui_tree' | 'logic_tree' | 'tui_buffer' | 'a11y_tree';
+export type TestExecutionMode =
+  | 'unit'
+  | 'headless_ui'
+  | 'visual_diff'
+  | 'e2e'
+  | 'tui_headless'
+  | 'a11y_audit'
+  | 'property_fuzz';
+
+export interface TestLocatorAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_locator_atom';
+  strategy: TestLocatorStrategy;
+  selector: string;
+  role?: string;
+  nth?: number;
+  targetNodeId?: string;
+  description?: string;
+}
+
+export interface TestActionAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_action_atom';
+  actionOp: TestActionOp;
+  targetSelector: string;
+  value?: string;
+  stateField?: string;
+  actionName?: string;
+  delayMs?: number;
+  description?: string;
+}
+
+export interface TestAssertAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_assert_atom';
+  assertOp: TestAssertOp;
+  targetSelector?: string;
+  expr?: string;
+  expected?: string;
+  message?: string;
+}
+
+export interface TestSnapshotAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_snapshot_atom';
+  snapshotKind: TestSnapshotKind;
+  baselineKey: string;
+  maxPixelDiffPct: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  theme: 'dark' | 'light';
+  ignoreRegions?: string[];
+}
+
+export interface TestFixtureAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_fixture_atom';
+  initialStateJson: string;
+  locale: string;
+  viewportPreset: 'desktop' | 'tablet' | 'mobile';
+  deterministicSeed: number;
+  mockOverridesJson?: string;
+}
+
+export interface TestDriverAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_driver_atom';
+  mode: TestExecutionMode;
+  timeoutMs: number;
+  retries: number;
+  captureTrace: boolean;
+  captureVisualFrames: boolean;
+  targetFrameworkHint?: string;
+}
+
+export interface TestScenarioStepDef {
+  id: string;
+  kind: 'action' | 'assert' | 'snapshot' | 'wait';
+  label: string;
+  locatorStrategy?: TestLocatorStrategy;
+  selector?: string;
+  actionOp?: TestActionOp;
+  actionName?: string;
+  stateField?: string;
+  value?: string;
+  assertOp?: TestAssertOp;
+  expr?: string;
+  expected?: string;
+  snapshotKind?: TestSnapshotKind;
+  baselineKey?: string;
+  maxPixelDiffPct?: number;
+}
+
+export interface TestScenarioNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_scenario';
+  title: string;
+  mode: TestExecutionMode;
+  targetModuleId?: string;
+  tags: string[];
+  priority: 'critical' | 'high' | 'normal' | 'low';
+  viewportPreset: 'desktop' | 'tablet' | 'mobile';
+  steps: TestScenarioStepDef[];
+  subGraph?: SpecGraph;
+}
+
+export interface TestSuiteNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_suite';
+  title: string;
+  description?: string;
+  targetModuleIds: string[];
+  preferredFrameworks: Record<string, { unit?: string; ui?: string; e2e?: string }>;
+  minCoveragePct: number;
+  enableJUnitXml: boolean;
+  enableSarif: boolean;
+  enableHtmlReport: boolean;
+  subGraph?: SpecGraph;
+}
+
+export interface TestE2EFlowNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_e2e_flow';
+  title: string;
+  startModuleId?: string;
+  screenTransitions: Array<{ fromModule: string; action: string; toModule: string; assertText?: string }>;
+  viewportMatrix: Array<'desktop' | 'tablet' | 'mobile'>;
+  captureVideoTrace: boolean;
+  subGraph?: SpecGraph;
+}
+
+export interface TestVisualOracleNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_visual_oracle';
+  title: string;
+  baselineKey: string;
+  compareVisualRaster: boolean;
+  compareUiTree: boolean;
+  compareLogicTree: boolean;
+  compareTuiGrid: boolean;
+  maxPixelDiffPct: number;
+  strictLayoutBounds: boolean;
+  subGraph?: SpecGraph;
+}
+
+export interface TestFuzzExplorerNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'test_fuzz_explorer';
+  title: string;
+  iterations: number;
+  maxStepsPerRun: number;
+  seed: number;
+  shrinkCounterexample: boolean;
+  checkInvariantsEveryStep: boolean;
+  subGraph?: SpecGraph;
+}
+
+export interface TestWorkbenchViewNode extends BaseNode {
+  category: 'view';
+  kind: 'test_workbench_view';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  showVisualDiff: boolean;
+  showTreeDiff: boolean;
+  showCoverage: boolean;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+export interface LeanUITestScenario {
+  id: string;
+  title: string;
+  description?: string;
+  mode: TestExecutionMode;
+  moduleId?: string;
+  moduleName?: string;
+  tags: string[];
+  priority: 'critical' | 'high' | 'normal' | 'low';
+  viewportPreset: 'desktop' | 'tablet' | 'mobile';
+  initialState?: Record<string, unknown>;
+  steps: TestScenarioStepDef[];
+  fuzzIterations?: number;
+  fuzzSeed?: number;
+  autoGenerated?: boolean;
+}
+
+export interface LeanUITestSuite {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+  scenarios: LeanUITestScenario[];
+  targetFrameworks?: Record<string, { unit?: string; e2e?: string }>;
+}
+
+export interface UiTreeSnapshotNode {
+  id: string;
+  kind: string;
+  name: string;
+  role: string;
+  label: string;
+  text: string;
+  visible: boolean;
+  disabled: boolean;
+  bounds: { x: number; y: number; width: number; height: number };
+  styleSummary: Record<string, string>;
+  a11yName: string;
+  children: UiTreeSnapshotNode[];
+}
+
+export interface LogicTreeSnapshot {
+  moduleName: string;
+  states: Record<string, unknown>;
+  computed: Record<string, unknown>;
+  invariants: Array<{ id: string; name: string; expr: string; holds: boolean }>;
+  actions: Array<{ id: string; name: string; expr: string; guarded: boolean; enabled: boolean }>;
+  edgeCount: number;
+}
+
+export interface TestBaselineSnapshot {
+  key: string;
+  moduleId?: string;
+  moduleName: string;
+  viewportWidth: number;
+  viewportHeight: number;
+  theme: 'dark' | 'light';
+  capturedAt: string;
+  uiTree: UiTreeSnapshotNode[];
+  logicTree: LogicTreeSnapshot;
+  rasterWidth: number;
+  rasterHeight: number;
+  /** Compact base64-encoded RGBA or run-length compressed raster checksum + preview SVG */
+  rasterSvg: string;
+  rasterHash: string;
+  /** Downsampled deterministic RGBA pixel array (Uint8 values) for exact pixel-by-pixel diffing */
+  rasterPixels: number[];
+  tuiPlainText?: string;
+}
+
 export type ViewModelNode =
   | StateNode
   | CollectionNode
@@ -1596,7 +1893,18 @@ export type ViewModelNode =
   | UiRouterControllerNode
   | UiA11yI18nControllerNode
   | UiAsyncBoundaryNode
-  | UiResponsiveShellNode;
+  | UiResponsiveShellNode
+  | TestLocatorAtomNode
+  | TestActionAtomNode
+  | TestAssertAtomNode
+  | TestSnapshotAtomNode
+  | TestFixtureAtomNode
+  | TestDriverAtomNode
+  | TestScenarioNode
+  | TestSuiteNode
+  | TestE2EFlowNode
+  | TestVisualOracleNode
+  | TestFuzzExplorerNode;
 
 export type DesignNode =
   | StyleTokenNode
@@ -5069,7 +5377,8 @@ export type ViewNode =
   | OsIntegrationWorkbenchNode
   | HwMobileWorkbenchNode
   | UiVirtualListNode
-  | UiFrameworkWorkbenchNode;
+  | UiFrameworkWorkbenchNode
+  | TestWorkbenchViewNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -5325,6 +5634,18 @@ export type NodeByKindMap = {
   ui_responsive_shell: UiResponsiveShellNode;
   ui_virtual_list: UiVirtualListNode;
   ui_framework_workbench: UiFrameworkWorkbenchNode;
+  test_locator_atom: TestLocatorAtomNode;
+  test_action_atom: TestActionAtomNode;
+  test_assert_atom: TestAssertAtomNode;
+  test_snapshot_atom: TestSnapshotAtomNode;
+  test_fixture_atom: TestFixtureAtomNode;
+  test_driver_atom: TestDriverAtomNode;
+  test_scenario: TestScenarioNode;
+  test_suite: TestSuiteNode;
+  test_e2e_flow: TestE2EFlowNode;
+  test_visual_oracle: TestVisualOracleNode;
+  test_fuzz_explorer: TestFuzzExplorerNode;
+  test_workbench_view: TestWorkbenchViewNode;
 };
 
 export interface GraphEdge {
@@ -5792,6 +6113,10 @@ export interface LeanUISolution {
   scratchpads?: ScratchpadBoard[];
   /** Persisted Infinite Spatial Architecture Canvases saved in the Solution & Solution Explorer tree. */
   canvases?: SpatialCanvasDocument[];
+  /** Persisted Automated Testing Suites (Unit, Headless UI, Visual Diff, Tree Diff, Fuzz & E2E scenarios). */
+  testSuites?: LeanUITestSuite[];
+  /** Persisted Visual Raster, UI Visual Tree, Logic Tree & TUI baseline snapshots keyed by baselineKey. */
+  testBaselines?: Record<string, TestBaselineSnapshot>;
   projects: LeanUIProject[];
   workflows: WorkflowLink[];
 }

@@ -992,6 +992,12 @@ function renderTemplateSceneNode(
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#7c3aed">✨ FrameworkUxWorkbench · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
       return wrapSelectable(el);
     }
+    case 'test_workbench_view': {
+      const el = document.createElement('div');
+      el.className = 'gen-ux-workbench-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#16a34a">🧪 TestWorkbench · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
     case 'ui_atom': {
       const el = document.createElement('div');
       el.className = 'gen-ui-atom-stub';
@@ -2725,6 +2731,25 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
 
     if (node.kind === 'templated_control') {
       return buildTemplatedControlDom(node);
+    }
+
+    if (node.kind === 'test_workbench_view') {
+      const box = document.createElement('section');
+      box.className = 'gen-card';
+      box.dataset.previewNodeId = node.id;
+      box.style.color = '#0f172a';
+      box.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+          <strong style="color:#0f172a">🧪 ${escapeHtml(node.title || node.name)}</strong>
+          <button type="button" class="btn btn-sm" data-open-testing-studio="1">Open Testing Studio</button>
+        </div>
+        <div style="font-size:12px;color:#334155">Visual Diff: ${node.showVisualDiff ? 'ON' : 'OFF'} · Tree Diff: ${node.showTreeDiff ? 'ON' : 'OFF'} · Coverage: ${node.showCoverage ? 'ON' : 'OFF'}</div>
+      `;
+      box.querySelector<HTMLButtonElement>('[data-open-testing-studio]')?.addEventListener('click', () => {
+        callbacks?.setCenterStageMode('testing');
+      });
+      applyWiredStyle(box, node.id);
+      return box;
     }
 
     const btn = document.createElement('button');

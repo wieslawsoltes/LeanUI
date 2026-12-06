@@ -618,3 +618,12 @@ export function runTerminalCommand(cmd: string): void {
   const active = document.querySelector<HTMLElement>('.term-pane.is-focused')?.dataset.termPane;
   if (active) void terminalManager.runCommandInTab(active, cmd);
 }
+
+export function writeFilesToTerminalVfs(prefix: string, files: Record<string, string>): void {
+  const engine = (terminalManager as unknown as { engine?: LeanUIShellEngine }).engine;
+  if (!engine) return;
+  for (const [rel, content] of Object.entries(files)) {
+    engine.vfs.writeFile(`${prefix}/${rel}`, content, { cwd: '/', meta: { kind: 'generated' } });
+  }
+  terminalManager.render();
+}

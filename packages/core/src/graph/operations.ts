@@ -3805,6 +3805,205 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    // Automated Testing, Visual Diff, Tree Diff & E2E Nodes (12 Kinds)
+    case 'test_locator_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_locator_atom',
+        name: `Locator${count}`,
+        strategy: 'label',
+        selector: '+ Increment',
+        role: 'button',
+        description: 'Semantic UI target locator',
+        x,
+        y
+      };
+    case 'test_action_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_action_atom',
+        name: `TestStep${count}`,
+        actionOp: 'click',
+        targetSelector: '+ Increment',
+        value: '',
+        delayMs: 0,
+        description: 'Atomic headless/UI test interaction step',
+        x,
+        y
+      };
+    case 'test_assert_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_assert_atom',
+        name: `Assert${count}`,
+        assertOp: 'invariantHolds',
+        targetSelector: '',
+        expr: 'count >= 0',
+        expected: 'true',
+        message: 'All formal invariants hold',
+        x,
+        y
+      };
+    case 'test_snapshot_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_snapshot_atom',
+        name: `Snapshot${count}`,
+        snapshotKind: 'visual_raster',
+        baselineKey: `baseline_${count}`,
+        maxPixelDiffPct: 0.5,
+        viewportWidth: 1440,
+        viewportHeight: 900,
+        theme: 'dark',
+        x,
+        y
+      };
+    case 'test_fixture_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_fixture_atom',
+        name: `Fixture${count}`,
+        initialStateJson: '{}',
+        locale: 'en-US',
+        viewportPreset: 'desktop',
+        deterministicSeed: 42,
+        x,
+        y
+      };
+    case 'test_driver_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_driver_atom',
+        name: `TestDriver${count}`,
+        mode: 'headless_ui',
+        timeoutMs: 10000,
+        retries: 1,
+        captureTrace: true,
+        captureVisualFrames: true,
+        targetFrameworkHint: 'playwright',
+        x,
+        y
+      };
+    case 'test_scenario':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_scenario',
+        name: `TestScenario${count}`,
+        title: `UI Scenario ${count}`,
+        mode: 'headless_ui',
+        tags: ['@smoke', '@ui'],
+        priority: 'high',
+        viewportPreset: 'desktop',
+        steps: [
+          {
+            id: `st_${count}_1`,
+            kind: 'action',
+            label: 'Click primary button',
+            locatorStrategy: 'role',
+            selector: 'button',
+            actionOp: 'click'
+          },
+          {
+            id: `st_${count}_2`,
+            kind: 'assert',
+            label: 'Verify invariants hold',
+            assertOp: 'invariantHolds',
+            expected: 'true'
+          }
+        ],
+        x,
+        y
+      };
+    case 'test_suite':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_suite',
+        name: `TestSuite${count}`,
+        title: `Automated Test Suite ${count}`,
+        description: 'Multi-target Unit, Headless UI, Visual Diff & E2E Suite',
+        targetModuleIds: [],
+        preferredFrameworks: {
+          react: { unit: 'vitest-rtl', e2e: 'playwright' },
+          flutter: { unit: 'flutter_test', e2e: 'integration_test' },
+          uno_reactor: { unit: 'xunit', e2e: 'uno-uitest-appium' },
+          ratatui: { unit: 'cargo-test-testbackend', e2e: 'pty-expect-e2e' }
+        },
+        minCoveragePct: 80,
+        enableJUnitXml: true,
+        enableSarif: true,
+        enableHtmlReport: true,
+        x,
+        y
+      };
+    case 'test_e2e_flow':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_e2e_flow',
+        name: `E2EFlow${count}`,
+        title: `End-to-End Journey ${count}`,
+        screenTransitions: [],
+        viewportMatrix: ['desktop', 'mobile'],
+        captureVideoTrace: true,
+        x,
+        y
+      };
+    case 'test_visual_oracle':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_visual_oracle',
+        name: `VisualOracle${count}`,
+        title: `Visual & Tree Diff Oracle ${count}`,
+        baselineKey: `visual_oracle_${count}`,
+        compareVisualRaster: true,
+        compareUiTree: true,
+        compareLogicTree: true,
+        compareTuiGrid: true,
+        maxPixelDiffPct: 0.5,
+        strictLayoutBounds: false,
+        x,
+        y
+      };
+    case 'test_fuzz_explorer':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'test_fuzz_explorer',
+        name: `FuzzExplorer${count}`,
+        title: `Property Fuzzer ${count}`,
+        iterations: 50,
+        maxStepsPerRun: 12,
+        seed: 1337,
+        shrinkCounterexample: true,
+        checkInvariantsEveryStep: true,
+        x,
+        y
+      };
+    case 'test_workbench_view':
+      return {
+        id,
+        category: 'view',
+        kind: 'test_workbench_view',
+        name: `TestWorkbench${count}`,
+        title: `Automated Testing Workbench ${count}`,
+        widthPx: 760,
+        heightPx: 480,
+        showVisualDiff: true,
+        showTreeDiff: true,
+        showCoverage: true,
+        ariaLabel: `Automated Testing Workbench ${count}`,
+        x,
+        y
+      };
   }
 }
 
