@@ -342,11 +342,34 @@ export function highlightDartLine(rawLine: string): string {
   });
 }
 
+export function highlightJavaScriptLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*\/\//.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\/\/.*$)|(&quot;(?:\\.|[^&])*?&quot;|'(?:\\.|[^'])*?'|`(?:\\.|[^`])*?`)|(\b(?:import|export|default|from|const|let|var|function|return|if|else|switch|case|break|continue|for|of|in|while|do|try|catch|finally|throw|new|class|extends|super|this|static|get|set|async|await|typeof|instanceof|void|true|false|null|undefined)\b)|(\b(?:document|window|navigator|customElements|HTMLElement|CSSStyleSheet|EventTarget|CustomEvent|MutationObserver|Intl|Math|Object|Array|Map|Set|Promise|JSON|Date|URL|Number|String|Boolean|console)\b)|(\b\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
 export function highlightCodeLine(language: string, rawLine: string): string {
   switch (language) {
     case 'lean':
       return highlightLeanLine(rawLine);
     case 'html':
+      return highlightHtmlLine(rawLine);
+    case 'js':
+    case 'javascript':
+      return highlightJavaScriptLine(rawLine);
+    case 'css':
       return highlightHtmlLine(rawLine);
     case 'tsx':
       return highlightTsxLine(rawLine);

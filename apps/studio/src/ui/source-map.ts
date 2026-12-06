@@ -3,6 +3,7 @@ import { sanitizeIdent, toPascalCase, type GraphNode } from '@leanui/core';
 export type CodeTarget =
   | 'lean'
   | 'html'
+  | 'vanilla_js'
   | 'tsx'
   | 'uno'
   | 'ferro'

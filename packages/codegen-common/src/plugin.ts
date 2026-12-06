@@ -16,6 +16,7 @@ import { emitFullFeaturesForTarget } from './full-feature-emitters.js';
 export type CodegenLanguage =
   | 'lean'
   | 'html'
+  | 'javascript'
   | 'tsx'
   | 'csharp'
   | 'vbnet'
@@ -395,6 +396,24 @@ export class CodegenRegistry {
         }
         return `${merged}\n${bodyLines.join('\n')}`;
       }
+      if (plugin.id === 'vanilla_js') {
+        const trimmedBase = base.trimStart();
+        if (/^<!DOCTYPE\s+html/i.test(trimmedBase) || /^<html\b/i.test(trimmedBase)) {
+          const isIife = options?.moduleFormat === 'iife';
+          const bodyJs = isIife ? snippet.replace(/^\s*export\s+/gm, '') : snippet;
+          const scriptBlock = `<script${isIife ? '' : ' type="module"'}>\n${bodyJs}\n</script>`;
+          const bodyIdx = base.lastIndexOf('</body>');
+          return bodyIdx >= 0 ? `${base.slice(0, bodyIdx)}\n${scriptBlock}\n${base.slice(bodyIdx)}` : `${base}\n${scriptBlock}`;
+        }
+        if (options?.artifact === 'css') {
+          const firstLine = snippet.split('\n').find((l) => l.includes('LeanUI') || l.includes('OS Integration')) || 'LeanUI companion runtime';
+          return `${base}\n/* ${firstLine.replace(/^\/\/\s*/, '')} */\n`;
+        }
+        if (options?.moduleFormat === 'iife') {
+          return `${base}\n${snippet.replace(/^\s*export\s+/gm, '')}`;
+        }
+        return `${base}\n${snippet}`;
+      }
       if (plugin.id === 'flutter' || plugin.language === 'dart') {
         const importLines: string[] = [];
         const bodyLines: string[] = [];
@@ -623,6 +642,7 @@ export class CodegenRegistry {
         featSnippet,
         {
           lean: 'LeanUIFeatures.lean',
+          vanilla_js: 'js/leanui-features.js',
           react: 'src/leanuiFeatures.ts',
           flash: 'src/LeanUIFeatures.as',
           react_native: 'src/leanuiFeatures.ts',
@@ -669,6 +689,7 @@ export class CodegenRegistry {
         osSnippet,
         {
           lean: 'OsHardwareBridge.lean',
+          vanilla_js: 'js/os-hardware-bridge.js',
           react: 'src/osHardwareBridge.ts',
           flash: 'src/OsHardwareBridge.as',
           react_native: 'src/osHardwareBridge.ts',
@@ -715,6 +736,7 @@ export class CodegenRegistry {
         uxSnippet,
         {
           lean: 'FrameworkUx.lean',
+          vanilla_js: 'js/framework-ux.js',
           react: 'src/frameworkUx.ts',
           flash: 'src/FrameworkUx.as',
           react_native: 'src/frameworkUx.ts',
@@ -766,6 +788,32 @@ export class CodegenRegistry {
         for (const entry of ['src/main.rs', 'src/lib.rs']) {
           if (files[entry] && !files[entry].includes(modDecls)) {
             files[entry] = `${modDecls}\n${files[entry]}`;
+          }
+        }
+      } else if (plugin.id === 'vanilla_js') {
+        const isIife = options?.moduleFormat === 'iife';
+        if (isIife) {
+          for (const c of addedCompanions) {
+            files[c.path] = c.content.replace(/^\s*export\s+/gm, '');
+          }
+          if (files['index.html']) {
+            const tags = addedCompanions
+              .map((c) => `  <script defer src="./${c.path}"></script>`)
+              .join('\n');
+            files['index.html'] = files['index.html'].replace(
+              /(^[ \t]*<script[^>]*src="\.\/js\/app\.js"[^>]*><\/script>)/m,
+              `${tags}\n$1`
+            );
+          }
+        } else {
+          const entry = allKeys.find((k) => k === 'js/app.js') || allKeys.find((k) => k.endsWith('.js'));
+          if (entry) {
+            const reExports = addedCompanions
+              .map((c) => `export * from './${c.path.replace(/^js\//, '')}';`)
+              .join('\n');
+            if (!files[entry].includes(reExports)) {
+              files[entry] = `${files[entry]}\n// Wired LeanUI companion modules\n${reExports}\n`;
+            }
           }
         }
       } else if (plugin.id === 'flutter') {

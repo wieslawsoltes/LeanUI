@@ -144,9 +144,9 @@ const DOC_SECTIONS = [
     domain: 'export',
     icon: '📦',
     title: 'Export & Multi-Target Hub',
-    summary: '36-target compilation (including Flutter Dart 3 & 7 TUI frameworks), Split Multi-Output Panels, Export Wizard, Export All ZIP, CLI/CI, Figma .fig / Sketch .sketch & Companion Runtimes.',
+    summary: '37-target compilation (including Plain JS / HTML, Flutter Dart 3 & 7 TUI frameworks), Split Multi-Output Panels, Export Wizard, Export All ZIP, CLI/CI, Figma .fig / Sketch .sketch & Companion Runtimes.',
     pages: [
-      { file: 'export/00-export-overview.md', slug: 'export-00-export-overview', label: 'Export Overview · All 36 Targets', badge: 'Hub' },
+      { file: 'export/00-export-overview.md', slug: 'export-00-export-overview', label: 'Export Overview · All 37 Targets', badge: 'Hub' },
       { file: 'export/01-export-wizard-and-multi-output.md', slug: 'export-01-export-wizard-and-multi-output', label: 'Split Panels, Export Wizard & Export All', badge: 'Guide' },
       { file: 'export/02-cli-and-automation-export.md', slug: 'export-02-cli-and-automation-export', label: 'CLI Export, CI/CD & MCP Tools', badge: 'CLI' },
       { file: 'export/03-design-and-diagram-export.md', slug: 'export-03-design-and-diagram-export', label: 'Figma (.fig), Sketch & Office Export', badge: 'Design' },
@@ -162,11 +162,12 @@ const DOC_SECTIONS = [
     id: 'export-targets',
     domain: 'export',
     icon: '🎯',
-    title: '36 Export Target Guides',
-    summary: 'Dedicated per-target reference article for every single CodeGen target — Flutter (Dart 3), 7 TUI frameworks, Osprey, C#, VB.NET, VB6, optionsSchema, live code & native build steps.',
+    title: '37 Export Target Guides',
+    summary: 'Dedicated per-target reference article for every single CodeGen target — Plain JS / HTML, Flutter (Dart 3), 7 TUI frameworks, Osprey, C#, VB.NET, VB6, optionsSchema, live code & native build steps.',
     pages: [
       { file: 'export/target-lean.md', slug: 'export-target-lean', label: 'Lean 4 Formal Spec (.lean)', badge: 'Formal' },
       { file: 'export/target-html.md', slug: 'export-target-html', label: 'Standalone HTML5 (.html)', badge: 'Web' },
+      { file: 'export/target-vanilla-js.md', slug: 'export-target-vanilla-js', label: 'Plain JavaScript / HTML (ES2022 + CSS)', badge: 'New' },
       { file: 'export/target-react.md', slug: 'export-target-react', label: 'React + TypeScript (Vite)', badge: 'Web' },
       { file: 'export/target-flash.md', slug: 'export-target-flash', label: 'Adobe Flash (AS3 / Flex MXML)', badge: 'Web' },
       { file: 'export/target-flutter.md', slug: 'export-target-flutter', label: 'Flutter (Dart 3 · Material 3 & Cupertino)', badge: 'New' },
@@ -256,7 +257,7 @@ const DOC_SECTIONS = [
 const TOP_DOMAINS = [
   { id: 'start', label: 'Start', href: './index.html' },
   { id: 'how-it-works', label: 'How It Works', href: './how-it-works-01-how-leanui-works.html' },
-  { id: 'export', label: 'Export (36)', href: './export-00-export-overview.html' },
+  { id: 'export', label: 'Export (37)', href: './export-00-export-overview.html' },
   { id: 'studio', label: 'Studio', href: './guide-studio-modes.html' },
   { id: 'controls', label: 'Controls', href: './guide-office-ribbon-control.html' },
   { id: 'architecture', label: 'Data & Proofs', href: './03-formal-verification-and-proofs.html' },
@@ -580,9 +581,9 @@ function renderMarkdown(md) {
 const HOME_QUICKSTART_CARDS = `
 <div class="hero-cards">
   <a class="hero-card" href="./export-00-export-overview.html">
-    <span class="hero-card-kicker">📦 36 CodeGen Targets</span>
-    <strong>Export Hub &amp; All 36 Target Guides</strong>
-    <span>Compile one verified graph to Flutter (Dart 3), 7 TUI frameworks (ncurses, Ratatui, Bubble Tea, FTXUI, Textual, Terminal.Gui, Ink), Osprey, SwiftUI, Compose, .NET C#/VB.NET, VB6, Qt 6, GTK 4, Rust &amp; Systems.</span>
+    <span class="hero-card-kicker">📦 37 CodeGen Targets</span>
+    <strong>Export Hub &amp; All 37 Target Guides</strong>
+    <span>Compile one verified graph to Plain JS / HTML (ES2022 &amp; Web Components), Flutter (Dart 3), 7 TUI frameworks, Osprey, SwiftUI, Compose, .NET C#/VB.NET, VB6, Qt 6, GTK 4, Rust &amp; Systems.</span>
   </a>
   <a class="hero-card" href="./export-05-terminal-ui-tui-export.html">
     <span class="hero-card-kicker">🖥️ 7 Native TUI Targets</span>

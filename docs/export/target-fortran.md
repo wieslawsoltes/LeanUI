@@ -151,7 +151,7 @@ Generates real Fortran modules (`src/leanui_features.f90`, `src/os_hardware_brid
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Systems, Mainframe & Assembly**, and select **Fortran**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (36 Targets)…`**, check **Fortran (Modern Fortran / gtk-fortran)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **Fortran (Modern Fortran / gtk-fortran)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -185,7 +185,7 @@ gfortran -std=f2018 app/cart_calculator.f90 -o cart_calculator && ./cart_calcula
 - **[COBOL (GnuCOBOL / Enterprise)](./target-cobol.md)** — Mainframe & POSIX · ISO COBOL 2014 · SCREEN SECTION TUI
 - **[Win32 Assembly (x86-64 MASM / NASM)](./target-win32-asm.md)** — Windows x86-64 Bare-Metal · Win32 API Assembly (MASM / NASM / FASM)
 - **[GTK 4 (Linux GNOME · gtkmm4 / C)](./target-gtk.md)** — Linux GNOME · GTK 4 · gtkmm4 C++20 / C + Libadwaita
-- **[Export & 36-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

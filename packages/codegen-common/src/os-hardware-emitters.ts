@@ -1241,8 +1241,51 @@ export function emitOsHardwareDart(graph: SpecGraph): string {
   ].join('\n');
 }
 
+export function emitOsHardwarePlainJs(graph: SpecGraph): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { appIdent, winTitle, winW, winH, clipDefault, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  return [
+    ``,
+    `// =========================================================================`,
+    `// Plain JavaScript / Web Platform OS Integration, Hardware & Touch Bridge`,
+    `// Web APIs: navigator.clipboard, showOpenFilePicker, Notification, WebSerial,`,
+    `//           WebBluetooth, WebHID, Gamepad, Vibration, PointerEvents`,
+    `// Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}`,
+    `// =========================================================================`,
+    `export const ${appIdent}WebOsHardwareBridge = Object.freeze({`,
+    `  appTitle: ${JSON.stringify(winTitle)},`,
+    `  windowWidth: ${winW},`,
+    `  windowHeight: ${winH},`,
+    `  serialBaud: ${baud},`,
+    `  capabilities: ${JSON.stringify(capsCsv)},`,
+    `  defaultClipboard: ${JSON.stringify(clipDefault)},`,
+    `  async copyClipboard(text = ${JSON.stringify(clipDefault)}) {`,
+    `    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {`,
+    `      await navigator.clipboard.writeText(String(text));`,
+    `    }`,
+    `    return String(text);`,
+    `  },`,
+    `  async readClipboard() {`,
+    `    if (typeof navigator !== 'undefined' && navigator.clipboard?.readText) {`,
+    `      return navigator.clipboard.readText();`,
+    `    }`,
+    `    return ${JSON.stringify(clipDefault)};`,
+    `  },`,
+    `  vibrate(pattern = 20) {`,
+    `    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {`,
+    `      return navigator.vibrate(pattern);`,
+    `    }`,
+    `    return false;`,
+    `  },`,
+    `});`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * 9. UNIVERSAL DISPATCHER COVERING ALL 36 REGISTERED CODEGEN TARGETS
+ * 9. UNIVERSAL DISPATCHER COVERING ALL 37 REGISTERED CODEGEN TARGETS
  * ========================================================================= */
 
 export function emitOsHardwareForTarget(
@@ -1257,6 +1300,10 @@ export function emitOsHardwareForTarget(
       return emitOsHardwareLean(graph);
     case 'html':
       return emitOsHardwareHtml(graph);
+    case 'vanilla_js':
+    case 'js':
+    case 'javascript':
+      return emitOsHardwarePlainJs(graph);
     case 'react':
     case 'tsx':
       return emitOsHardwareReact(graph);

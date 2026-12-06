@@ -138,7 +138,7 @@ struct CartCalculatorView: View {
 | :--- | :--- |
 | `Package.swift` | Native build manifest / project configuration |
 | `Sources/CartCalculatorApp.swift` | Application bootstrap entry point / standard module |
-| `Sources/CartCalculatorViewModel.swift` | Verified reactive ViewModel / state controller |
+| `Sources/CartCalculatorViewModel.swift` | Verified reactive ViewModel / state store controller |
 | `Sources/CartCalculatorView.swift` | Generated source / configuration artifact |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
@@ -159,7 +159,7 @@ Generates `Sources/LeanUIFeatures.swift`, `Sources/OsHardwareBridge.swift` (cros
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Mobile Platforms**, and select **SwiftUI**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (36 Targets)…`**, check **iOS & macOS with SwiftUI (Swift 6)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **iOS & macOS with SwiftUI (Swift 6)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -191,7 +191,7 @@ swift build
 - **[iOS (UIKit · Swift / Objective-C)](./target-ios-uikit.md)** — iOS / iPadOS · Native UIKit (Swift / Objective-C)
 - **[macOS AppKit (Native Cocoa)](./target-appkit.md)** — macOS Native · AppKit Cocoa (Swift / Objective-C)
 - **[Android with Kotlin (Jetpack Compose)](./target-android-kotlin.md)** — Android · Kotlin 2.1 · Jetpack Compose Material 3 + StateFlow
-- **[Export & 36-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

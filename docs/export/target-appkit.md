@@ -152,7 +152,7 @@ Generates `Sources/LeanUIFeatures.swift`, `Sources/OsHardwareBridge.swift` (`NSP
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Native OS & Desktop**, and select **AppKit**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (36 Targets)…`**, check **macOS AppKit (Native Cocoa)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **macOS AppKit (Native Cocoa)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -184,7 +184,7 @@ swift build
 - **[iOS & macOS with SwiftUI (Swift 6)](./target-swiftui.md)** — iOS · iPadOS · macOS · visionOS · SwiftUI (Swift 6)
 - **[iOS (UIKit · Swift / Objective-C)](./target-ios-uikit.md)** — iOS / iPadOS · Native UIKit (Swift / Objective-C)
 - **[Qt 6 (C++20 / QML & Widgets)](./target-qt.md)** — Linux · Windows · macOS · Qt 6.8 QML / Widgets
-- **[Export & 36-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

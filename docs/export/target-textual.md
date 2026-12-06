@@ -139,7 +139,7 @@ class CartCalculatorApp(App[None]):
 | :--- | :--- |
 | `pyproject.toml` | Native build manifest / project configuration |
 | `app.py` | Application bootstrap entry point / standard module |
-| `app.tcss` | Declarative UI layout / screen widget / stylesheet template |
+| `app.tcss` | Declarative UI layout / screen / stylesheet template |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
 
@@ -159,7 +159,7 @@ Dedicated Python companion modules (`leanui_features.py`, `os_hardware_bridge.py
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Terminal UI (TUI)**, and select **Textual**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (36 Targets)…`**, check **Textual (Python · Rich Reactive TUI)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **Textual (Python · Rich Reactive TUI)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -196,7 +196,7 @@ python3 app.py
 - **[Ink (React + TypeScript Node.js TUI)](./target-ink.md)** — Node.js · Bun · React 18 + TypeScript Flexbox Terminal UI
 - **[Ratatui (Rust · Crossterm TUI)](./target-ratatui.md)** — Linux · macOS · Windows · Rust Ratatui 0.29 + Crossterm / Termion
 - **[Terminal UI (TUI) Export — All 7 Frameworks](./05-terminal-ui-tui-export.md)**
-- **[Export & 36-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

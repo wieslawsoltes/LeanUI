@@ -157,7 +157,7 @@ Generates `src/leanui_features.asm`, `src/os_hardware_bridge.asm` (Win64 externs
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Systems, Mainframe & Assembly**, and select **Win32 ASM**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (36 Targets)…`**, check **Win32 Assembly (x86-64 MASM / NASM)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **Win32 Assembly (x86-64 MASM / NASM)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -192,7 +192,7 @@ cd ./out-asm && build.bat
 - **[Win32 API (Pure C / C++)](./target-win32.md)** — Windows Native · Pure Win32 API · Zero Dependencies
 - **[COBOL (GnuCOBOL / Enterprise)](./target-cobol.md)** — Mainframe & POSIX · ISO COBOL 2014 · SCREEN SECTION TUI
 - **[Fortran (Modern Fortran / gtk-fortran)](./target-fortran.md)** — Scientific & HPC · Fortran 2018/2023 + fpm / CMake / gtk-fortran
-- **[Export & 36-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

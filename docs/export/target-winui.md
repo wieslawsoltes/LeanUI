@@ -168,13 +168,13 @@ leanui --preset cart --targets winui --target-opt winui.language=vbnet --export-
 | File Path | Role |
 | :--- | :--- |
 | `CartCalculatorWinUI.csproj` | Native build manifest / project configuration |
-| `App.xaml` | Declarative UI layout / screen widget / stylesheet template |
+| `App.xaml` | Declarative UI layout / screen / stylesheet template |
 | `App.xaml.cs` | Application bootstrap entry point / standard module |
-| `MainWindow.xaml` | Declarative UI layout / screen widget / stylesheet template |
+| `MainWindow.xaml` | Declarative UI layout / screen / stylesheet template |
 | `MainWindow.xaml.cs` | Generated source / configuration artifact |
-| `Views/CartCalculatorPage.xaml` | Declarative UI layout / screen widget / stylesheet template |
+| `Views/CartCalculatorPage.xaml` | Declarative UI layout / screen / stylesheet template |
 | `Views/CartCalculatorPage.xaml.cs` | Generated source / configuration artifact |
-| `ViewModels/CartCalculatorViewModel.cs` | Verified reactive ViewModel / state controller |
+| `ViewModels/CartCalculatorViewModel.cs` | Verified reactive ViewModel / state store controller |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
 
@@ -194,7 +194,7 @@ Generates `LeanUIFeatures.cs`, `OsHardwareBridge.cs` (`Windows.ApplicationModel.
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **.NET Ecosystem**, and select **WinUI 3**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (36 Targets)…`**, check **WinUI 3 (Windows App SDK · C# / VB.NET)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **WinUI 3 (Windows App SDK · C# / VB.NET)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -226,7 +226,7 @@ dotnet build && dotnet run
 - **[WPF (.NET Desktop XAML · C# / VB.NET)](./target-wpf.md)** — Windows Desktop · .NET 8/9 · XAML + C# / VB.NET MVVM
 - **[Uno Platform 7 (Reactor / MVVM + XAML · C# / VB.NET)](./target-uno-reactor.md)** — Uno Platform 7 · C# & VB.NET Reactor (MVU) / MVVM + XAML (Cross-Platform)
 - **[.NET MAUI (Cross-Platform · C# / VB.NET)](./target-maui.md)** — iOS · Android · macOS · Windows · .NET MAUI XAML (C# / VB.NET)
-- **[Export & 36-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

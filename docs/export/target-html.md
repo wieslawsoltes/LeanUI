@@ -148,7 +148,7 @@ For single-file target `html`, companion runtimes (`LeanUIFeatures`, `OsHardware
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Web & Rich Media**, and select **HTML**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (36 Targets)…`**, check **Standalone HTML5**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **Standalone HTML5**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -173,10 +173,10 @@ open ./out-html/html/CartCalculator.html
 
 ## Related Export Guides
 
+- **[Plain JavaScript / HTML (Vanilla ES2022 + CSS)](./target-vanilla-js.md)** — Zero-dependency Plain JavaScript (ES2022 / IIFE), semantic HTML5, modern CSS & Web Components (Shadow DOM) — no frameworks, no bundler
 - **[React + TypeScript (Vite)](./target-react.md)** — React 18 + TypeScript + Vite SPA
 - **[Adobe Flash (ActionScript 3.0 / Flex MXML)](./target-flash.md)** — Adobe Flash Player / AIR / Ruffle · ActionScript 3.0 & Flex MXML
-- **[Lean 4 Formal Spec](./target-lean.md)** — Lean 4 Theorem Prover · Machine-Checked Invariants & Proofs
-- **[Export & 36-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

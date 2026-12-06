@@ -7,6 +7,7 @@ import { defaultCodegenRegistry } from '../dist/index.js';
 const EXPECTED_MARKER_BY_TARGET = {
   lean: 'PermissionStatus',
   html: 'leanui-os-hw-bridge',
+  vanilla_js: 'WebOsHardwareBridge',
   react: 'OsBridgeApi',
   flash: 'FlashOsBridge',
   react_native: 'OsBridgeConfig',
@@ -43,13 +44,13 @@ const EXPECTED_MARKER_BY_TARGET = {
   ink: 'OsBridgeApi'
 };
 
-test('ALL 36 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
+test('ALL 37 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
   const graph = PRESETS.os_hardware_mobile_studio;
   const ver = verifyGraph(graph);
   assert.equal(ver.errorCount, 0, `os_hardware_mobile_studio must verify with 0 errors: ${JSON.stringify(ver.diagnostics)}`);
 
   const allIds = defaultCodegenRegistry.listIds();
-  assert.equal(allIds.length, 36);
+  assert.equal(allIds.length, 37);
 
   for (const id of allIds) {
     const marker = EXPECTED_MARKER_BY_TARGET[id];

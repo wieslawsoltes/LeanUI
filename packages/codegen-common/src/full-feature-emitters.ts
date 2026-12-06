@@ -1103,8 +1103,51 @@ function emitDartFeatures(appIdent: string, sem: FullGraphSemantics): string {
   ].join('\n');
 }
 
+function emitPlainJsFeatures(appIdent: string, sem: FullGraphSemantics): string {
+  const activeCsv = sem.activeDomains.join(', ');
+  const mathLines: string[] = [];
+  if (sem.mathNodes.length) {
+    mathLines.push(`export function evaluateAtomicMath() {`);
+    mathLines.push(`  let acc = 0;`);
+    for (const m of sem.mathNodes) {
+      const id = toCamelCase(m.ident);
+      if (m.kind === 'math_const') {
+        mathLines.push(`  const v_${id} = ${Number(m.value ?? 0)};`, `  acc = v_${id};`);
+      } else {
+        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? `v_${toCamelCase(m.lhsRef)}` : `${Number(m.lhsConst ?? 0)}`;
+        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? `v_${toCamelCase(m.rhsRef)}` : `${Number(m.rhsConst ?? 1)}`;
+        const op = m.op === 'sub' ? `${a} - ${b}` : m.op === 'mul' ? `${a} * ${b}` : m.op === 'div' ? `((${b}) === 0 ? 0 : (${a}) / (${b}))` : `${a} + ${b}`;
+        mathLines.push(`  const v_${id} = ${op};`, `  acc = v_${id};`);
+      }
+    }
+    mathLines.push(`  return acc;`, `}`);
+  } else {
+    mathLines.push(`export function evaluateAtomicMath() { return ${sem.totalNodes}; }`);
+  }
+
+  return [
+    ``,
+    `// =========================================================================`,
+    `// LeanUI Full Atomic & Multi-Domain Feature Runtime (Plain JavaScript · ES2022)`,
+    `// Active Domains: ${activeCsv}`,
+    `// Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
+    `// =========================================================================`,
+    `export const ${appIdent}LeanUIFeatures = Object.freeze({`,
+    `  activeDomains: ${JSON.stringify(activeCsv)},`,
+    `  domainList: Object.freeze([${sem.activeDomains.map((d) => JSON.stringify(d)).join(', ')}]),`,
+    `  totalNodes: ${sem.totalNodes},`,
+    `  atomicNodes: ${sem.atomicNodeCount},`,
+    `  evaluateAtomicMath,`,
+    `  summary() { return ${JSON.stringify(`${appIdent}: ${activeCsv}`)}; },`,
+    `});`,
+    ``,
+    ...mathLines,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * PUBLIC DISPATCHER FOR ALL 36 TARGETS (INCLUDING FLUTTER & 7 TUI TARGETS)
+ * PUBLIC DISPATCHER FOR ALL 37 TARGETS (INCLUDING PLAIN JS, FLUTTER & 7 TUI)
  * ========================================================================= */
 
 export function emitFullFeaturesForTarget(
@@ -1122,6 +1165,8 @@ export function emitFullFeaturesForTarget(
       return emitLeanFeatures(appIdent, sem);
     case 'html':
       return emitHtmlFeatures(appIdent, sem);
+    case 'vanilla_js':
+      return emitPlainJsFeatures(appIdent, sem);
     case 'react':
       return emitTypeScriptFeatures(appIdent, sem, 'React TSX');
     case 'react_native':

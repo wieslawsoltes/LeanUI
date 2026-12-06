@@ -36,6 +36,7 @@ import {
 import { vb6CodegenPlugin } from './targets/vb6-target.js';
 import { ospreyCodegenPlugin } from './targets/osprey-target.js';
 import { flutterCodegenPlugin } from './targets/flutter-target.js';
+import { vanillaJsCodegenPlugin } from './targets/vanilla-js-target.js';
 import {
   bubbleteaCodegenPlugin,
   ftxuiCodegenPlugin,
@@ -85,6 +86,7 @@ export const BUILTIN_CODEGEN_PLUGINS: readonly CodegenPlugin[] = [
   enrichedCorePlugins[0],
   // Web & Rich Media
   enrichedCorePlugins[1],
+  vanillaJsCodegenPlugin,
   enrichedCorePlugins[2],
   flashCodegenPlugin,
   // Mobile Platforms

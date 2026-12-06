@@ -42,10 +42,10 @@ function buildRichUiComponentsGraph() {
   };
 }
 
-test('All 36 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
+test('All 37 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
   const mega = buildAll220NodesGraph();
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(targets.length, 36);
+  assert.equal(targets.length, 37);
 
   for (const tid of targets) {
     const single = defaultCodegenRegistry.generateSingle(tid, mega);
@@ -95,6 +95,7 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
     uno_reactor: ['TabView(', 'Card(', 'Badge(', 'HStack('],
     ferroui: ['TabControl', 'Border', 'TextBox', 'StackPanel'],
     html: ['<!DOCTYPE html>', '<button', '<table'],
+    vanilla_js: ['create', 'Store', 'checkInvariants', 'document.createElement'],
     react: ['export ', 'return ('],
     lean: ['structure ', 'inductive Action', 'def update'],
     windows_phone: ['<Slider', '<ProgressBar', '<ListBox'],
@@ -112,11 +113,11 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
   }
 });
 
-test('Exhaustive 50 Presets x 36 Targets matrix (1,800 compilations) succeeds with zero errors', () => {
+test('Exhaustive 50 Presets x 37 Targets matrix (1,850 compilations) succeeds with zero errors', () => {
   const presetKeys = Object.keys(PRESETS);
   const targets = defaultCodegenRegistry.listIds();
   assert.equal(presetKeys.length, 50);
-  assert.equal(targets.length, 36);
+  assert.equal(targets.length, 37);
 
   let totalCompiled = 0;
   for (const pk of presetKeys) {
@@ -128,5 +129,5 @@ test('Exhaustive 50 Presets x 36 Targets matrix (1,800 compilations) succeeds wi
       totalCompiled++;
     }
   }
-  assert.equal(totalCompiled, 50 * 36);
+  assert.equal(totalCompiled, 50 * 37);
 });
