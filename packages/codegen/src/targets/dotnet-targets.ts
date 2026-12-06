@@ -6,6 +6,7 @@ import {
   escapeXmlAttr,
   formatCSharpLiteral,
   highlightCSharpLine,
+  highlightVbLine,
   highlightXamlLine,
   leanTypeToCSharp,
   quotedCString,
@@ -16,6 +17,13 @@ import {
   type IrViewNode
 } from '@leanui/codegen-common';
 import { generateLeanSpec } from '@leanui/codegen-lean';
+import {
+  generateDotNetVbSolutionFiles,
+  generateMauiVbFiles,
+  generateWinFormsVbBundle,
+  generateWinUiVbFiles,
+  generateWpfVbFiles
+} from './dotnet-vbnet.js';
 
 /* =========================================================================
  * SHARED C# MVVM VIEWMODEL EMITTER (WinUI 3 · WPF · WinForms · .NET MAUI)
@@ -606,11 +614,11 @@ export function generateWinUiSolutionProject(solution: LeanUISolution, options?:
 
 export const winuiCodegenPlugin: CodegenPlugin = {
   id: 'winui',
-  label: 'WinUI 3 (Windows App SDK)',
+  label: 'WinUI 3 (Windows App SDK · C# / VB.NET)',
   shortLabel: 'WinUI 3',
   icon: '⊞',
   category: 'dotnet',
-  platformSummary: 'Windows 10/11 · Windows App SDK 1.6 · XAML + MVVM',
+  platformSummary: 'Windows 10/11 · Windows App SDK 1.6 · XAML + C# / VB.NET MVVM',
   aliases: ['winui3'],
   language: 'xaml',
   fileExtension: '.xaml',
@@ -619,13 +627,22 @@ export const winuiCodegenPlugin: CodegenPlugin = {
   supportsSolutionZip: true,
   optionsSchema: [
     {
+      key: 'language',
+      label: 'Language',
+      defaultValue: 'csharp',
+      choices: [
+        { value: 'csharp', label: 'C# (.cs / .csproj)' },
+        { value: 'vbnet', label: 'VB.NET (.vb / .vbproj)' }
+      ]
+    },
+    {
       key: 'artifact',
       label: 'Artifact',
       defaultValue: 'xaml',
       choices: [
         { value: 'xaml', label: 'Page XAML (.xaml)' },
-        { value: 'viewmodel', label: 'ViewModel (.cs)' },
-        { value: 'codebehind', label: 'Code-Behind (.xaml.cs)' },
+        { value: 'viewmodel', label: 'ViewModel (.cs / .vb)' },
+        { value: 'codebehind', label: 'Code-Behind (.xaml.cs / .vb)' },
         { value: 'all', label: 'All Combined' }
       ]
     },
@@ -659,30 +676,51 @@ export const winuiCodegenPlugin: CodegenPlugin = {
   ],
   getFileName(graph, options) {
     const app = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
-    if (options?.artifact === 'viewmodel') return `${app}ViewModel.cs`;
-    if (options?.artifact === 'codebehind') return `${app}Page.xaml.cs`;
-    if (options?.artifact === 'all') return `${app}.WinUI.cs`;
+    const ext = options?.language === 'vbnet' ? '.vb' : '.cs';
+    if (options?.artifact === 'viewmodel') return `${app}ViewModel${ext}`;
+    if (options?.artifact === 'codebehind') return `${app}Page.xaml${ext}`;
+    if (options?.artifact === 'all') return `${app}.WinUI${ext}`;
     return `${app}Page.xaml`;
   },
   highlightLine(rawLine, options) {
-    return options?.artifact === 'xaml' || !options?.artifact ? highlightXamlLine(rawLine) : highlightCSharpLine(rawLine);
+    if (options?.artifact === 'xaml' || !options?.artifact) return highlightXamlLine(rawLine);
+    return options?.language === 'vbnet' ? highlightVbLine(rawLine) : highlightCSharpLine(rawLine);
   },
   generateSingle(graph, options) {
     const b = generateWinUiBundle(graph, options);
+    if (options?.language === 'vbnet') {
+      const vb = generateWinUiVbFiles(graph, b.xaml, options);
+      if (options?.artifact === 'viewmodel') return vb.viewModel;
+      if (options?.artifact === 'codebehind') return vb.codeBehind;
+      if (options?.artifact === 'all') return `' === ${b.ir.appIdent}ViewModel.vb ===\n${vb.viewModel}\n' === ${b.ir.appIdent}Page.xaml.vb ===\n${vb.codeBehind}`;
+      return vb.xaml;
+    }
     if (options?.artifact === 'viewmodel') return b.viewModelCs;
     if (options?.artifact === 'codebehind') return b.codeBehindCs;
     if (options?.artifact === 'all') return b.combined;
     return b.xaml;
   },
-  generateProject: generateWinUiProject,
+  generateProject(graph, options) {
+    if (options?.language === 'vbnet') {
+      const b = generateWinUiBundle(graph, options);
+      return generateWinUiVbFiles(graph, b.xaml, options).projectFiles;
+    }
+    return generateWinUiProject(graph, options);
+  },
   generateProjectZip(graph, options) {
     const slug = toKebabSlug(sanitizeIdent(graph.title || 'App', 'App'));
-    return buildPrefixedZipArchive(`${slug}-winui3`, generateWinUiProject(graph, options));
+    const files = winuiCodegenPlugin.generateProject!(graph, options);
+    return buildPrefixedZipArchive(`${slug}-winui3${options?.language === 'vbnet' ? '-vb' : ''}`, files);
   },
-  generateSolutionProject: generateWinUiSolutionProject,
+  generateSolutionProject(solution, options) {
+    if (options?.language === 'vbnet') {
+      return generateDotNetVbSolutionFiles(solution, 'winui', (g) => winuiCodegenPlugin.generateProject!(g, options));
+    }
+    return generateWinUiSolutionProject(solution, options);
+  },
   generateSolutionProjectZip(solution, options) {
     const slug = toKebabSlug(sanitizeIdent(solution.name || 'Solution', 'Solution'));
-    return buildPrefixedZipArchive(`${slug}-winui3-solution`, generateWinUiSolutionProject(solution, options));
+    return buildPrefixedZipArchive(`${slug}-winui3-solution`, winuiCodegenPlugin.generateSolutionProject!(solution, options));
   }
 };
 
@@ -940,11 +978,11 @@ export function generateWpfSolutionProject(solution: LeanUISolution, options?: R
 
 export const wpfCodegenPlugin: CodegenPlugin = {
   id: 'wpf',
-  label: 'WPF (.NET Desktop XAML)',
+  label: 'WPF (.NET Desktop XAML · C# / VB.NET)',
   shortLabel: 'WPF',
   icon: '❖',
   category: 'dotnet',
-  platformSummary: 'Windows Desktop · .NET 8/9 · XAML + MVVM',
+  platformSummary: 'Windows Desktop · .NET 8/9 · XAML + C# / VB.NET MVVM',
   language: 'xaml',
   fileExtension: '.xaml',
   mimeType: 'application/xml;charset=utf-8',
@@ -952,13 +990,22 @@ export const wpfCodegenPlugin: CodegenPlugin = {
   supportsSolutionZip: true,
   optionsSchema: [
     {
+      key: 'language',
+      label: 'Language',
+      defaultValue: 'csharp',
+      choices: [
+        { value: 'csharp', label: 'C# (.cs / .csproj)' },
+        { value: 'vbnet', label: 'VB.NET (.vb / .vbproj)' }
+      ]
+    },
+    {
       key: 'artifact',
       label: 'Artifact',
       defaultValue: 'xaml',
       choices: [
         { value: 'xaml', label: 'View XAML (.xaml)' },
-        { value: 'viewmodel', label: 'ViewModel (.cs)' },
-        { value: 'codebehind', label: 'Code-Behind (.xaml.cs)' },
+        { value: 'viewmodel', label: 'ViewModel (.cs / .vb)' },
+        { value: 'codebehind', label: 'Code-Behind (.xaml.cs / .vb)' },
         { value: 'all', label: 'All Combined' }
       ]
     },
@@ -992,30 +1039,50 @@ export const wpfCodegenPlugin: CodegenPlugin = {
   ],
   getFileName(graph, options) {
     const app = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
-    if (options?.artifact === 'viewmodel') return `${app}ViewModel.cs`;
-    if (options?.artifact === 'codebehind') return `${app}View.xaml.cs`;
-    if (options?.artifact === 'all') return `${app}.WPF.cs`;
+    const ext = options?.language === 'vbnet' ? '.vb' : '.cs';
+    if (options?.artifact === 'viewmodel') return `${app}ViewModel${ext}`;
+    if (options?.artifact === 'codebehind') return `${app}View.xaml${ext}`;
+    if (options?.artifact === 'all') return `${app}.WPF${ext}`;
     return `${app}View.xaml`;
   },
   highlightLine(rawLine, options) {
-    return options?.artifact === 'xaml' || !options?.artifact ? highlightXamlLine(rawLine) : highlightCSharpLine(rawLine);
+    if (options?.artifact === 'xaml' || !options?.artifact) return highlightXamlLine(rawLine);
+    return options?.language === 'vbnet' ? highlightVbLine(rawLine) : highlightCSharpLine(rawLine);
   },
   generateSingle(graph, options) {
     const b = generateWpfBundle(graph, options);
+    if (options?.language === 'vbnet') {
+      const vb = generateWpfVbFiles(graph, b.xaml, options);
+      if (options?.artifact === 'viewmodel') return vb.viewModel;
+      if (options?.artifact === 'codebehind') return vb.codeBehind;
+      if (options?.artifact === 'all') return `' === ${b.ir.appIdent}ViewModel.vb ===\n${vb.viewModel}\n' === ${b.ir.appIdent}View.xaml.vb ===\n${vb.codeBehind}`;
+      return vb.xaml;
+    }
     if (options?.artifact === 'viewmodel') return b.viewModelCs;
     if (options?.artifact === 'codebehind') return b.codeBehindCs;
     if (options?.artifact === 'all') return b.combined;
     return b.xaml;
   },
-  generateProject: generateWpfProject,
+  generateProject(graph, options) {
+    if (options?.language === 'vbnet') {
+      const b = generateWpfBundle(graph, options);
+      return generateWpfVbFiles(graph, b.xaml, options).projectFiles;
+    }
+    return generateWpfProject(graph, options);
+  },
   generateProjectZip(graph, options) {
     const slug = toKebabSlug(sanitizeIdent(graph.title || 'App', 'App'));
-    return buildPrefixedZipArchive(`${slug}-wpf`, generateWpfProject(graph, options));
+    return buildPrefixedZipArchive(`${slug}-wpf${options?.language === 'vbnet' ? '-vb' : ''}`, wpfCodegenPlugin.generateProject!(graph, options));
   },
-  generateSolutionProject: generateWpfSolutionProject,
+  generateSolutionProject(solution, options) {
+    if (options?.language === 'vbnet') {
+      return generateDotNetVbSolutionFiles(solution, 'wpf', (g) => wpfCodegenPlugin.generateProject!(g, options));
+    }
+    return generateWpfSolutionProject(solution, options);
+  },
   generateSolutionProjectZip(solution, options) {
     const slug = toKebabSlug(sanitizeIdent(solution.name || 'Solution', 'Solution'));
-    return buildPrefixedZipArchive(`${slug}-wpf-solution`, generateWpfSolutionProject(solution, options));
+    return buildPrefixedZipArchive(`${slug}-wpf-solution`, wpfCodegenPlugin.generateSolutionProject!(solution, options));
   }
 };
 
@@ -1320,11 +1387,12 @@ export function generateWinFormsSolutionProject(solution: LeanUISolution, option
 
 export const winformsCodegenPlugin: CodegenPlugin = {
   id: 'winforms',
-  label: 'Windows Forms (.NET)',
+  label: 'Windows Forms (.NET · C# / VB.NET)',
   shortLabel: 'WinForms',
   icon: '▣',
   category: 'dotnet',
-  platformSummary: 'Windows Desktop · .NET 8/9 · System.Windows.Forms',
+  platformSummary: 'Windows Desktop · .NET 8/9 · System.Windows.Forms (C# / VB.NET)',
+  aliases: ['vbnet', 'vb_net'],
   language: 'csharp',
   fileExtension: '.cs',
   mimeType: 'text/plain;charset=utf-8',
@@ -1332,13 +1400,22 @@ export const winformsCodegenPlugin: CodegenPlugin = {
   supportsSolutionZip: true,
   optionsSchema: [
     {
+      key: 'language',
+      label: 'Language',
+      defaultValue: 'csharp',
+      choices: [
+        { value: 'csharp', label: 'C# (.cs / .csproj)' },
+        { value: 'vbnet', label: 'VB.NET (.vb / .vbproj)' }
+      ]
+    },
+    {
       key: 'artifact',
       label: 'Artifact',
       defaultValue: 'form',
       choices: [
-        { value: 'form', label: 'Form (.cs)' },
-        { value: 'designer', label: 'Designer (.Designer.cs)' },
-        { value: 'viewmodel', label: 'ViewModel (.cs)' },
+        { value: 'form', label: 'Form (.cs / .vb)' },
+        { value: 'designer', label: 'Designer (.Designer.cs / .vb)' },
+        { value: 'viewmodel', label: 'ViewModel (.cs / .vb)' },
         { value: 'all', label: 'All Combined' }
       ]
     },
@@ -1372,28 +1449,48 @@ export const winformsCodegenPlugin: CodegenPlugin = {
   ],
   getFileName(graph, options) {
     const app = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
-    if (options?.artifact === 'designer') return `${app}Form.Designer.cs`;
-    if (options?.artifact === 'viewmodel') return `${app}ViewModel.cs`;
-    if (options?.artifact === 'all') return `${app}.WinForms.cs`;
-    return `${app}Form.cs`;
+    const ext = options?.language === 'vbnet' ? '.vb' : '.cs';
+    if (options?.artifact === 'designer') return `${app}Form.Designer${ext}`;
+    if (options?.artifact === 'viewmodel') return `${app}ViewModel${ext}`;
+    if (options?.artifact === 'all') return `${app}.WinForms${ext}`;
+    return `${app}Form${ext}`;
   },
-  highlightLine: highlightCSharpLine,
+  highlightLine(rawLine, options) {
+    return options?.language === 'vbnet' ? highlightVbLine(rawLine) : highlightCSharpLine(rawLine);
+  },
   generateSingle(graph, options) {
+    if (options?.language === 'vbnet') {
+      const vb = generateWinFormsVbBundle(graph, options);
+      if (options?.artifact === 'designer') return vb.designer;
+      if (options?.artifact === 'viewmodel') return vb.viewModel;
+      if (options?.artifact === 'all') return `${vb.form}\n${vb.designer}\n${vb.viewModel}`;
+      return vb.form;
+    }
     const b = generateWinFormsBundle(graph, options);
     if (options?.artifact === 'designer') return b.designerCs;
     if (options?.artifact === 'viewmodel') return b.viewModelCs;
     if (options?.artifact === 'all') return b.combined;
     return b.formCs;
   },
-  generateProject: generateWinFormsProject,
+  generateProject(graph, options) {
+    if (options?.language === 'vbnet') {
+      return generateWinFormsVbBundle(graph, options).projectFiles;
+    }
+    return generateWinFormsProject(graph, options);
+  },
   generateProjectZip(graph, options) {
     const slug = toKebabSlug(sanitizeIdent(graph.title || 'App', 'App'));
-    return buildPrefixedZipArchive(`${slug}-winforms`, generateWinFormsProject(graph, options));
+    return buildPrefixedZipArchive(`${slug}-winforms${options?.language === 'vbnet' ? '-vb' : ''}`, winformsCodegenPlugin.generateProject!(graph, options));
   },
-  generateSolutionProject: generateWinFormsSolutionProject,
+  generateSolutionProject(solution, options) {
+    if (options?.language === 'vbnet') {
+      return generateDotNetVbSolutionFiles(solution, 'winforms', (g) => winformsCodegenPlugin.generateProject!(g, options));
+    }
+    return generateWinFormsSolutionProject(solution, options);
+  },
   generateSolutionProjectZip(solution, options) {
     const slug = toKebabSlug(sanitizeIdent(solution.name || 'Solution', 'Solution'));
-    return buildPrefixedZipArchive(`${slug}-winforms-solution`, generateWinFormsSolutionProject(solution, options));
+    return buildPrefixedZipArchive(`${slug}-winforms-solution`, winformsCodegenPlugin.generateSolutionProject!(solution, options));
   }
 };
 
@@ -1668,11 +1765,11 @@ export function generateMauiSolutionProject(solution: LeanUISolution, options?: 
 
 export const mauiCodegenPlugin: CodegenPlugin = {
   id: 'maui',
-  label: '.NET MAUI (Cross-Platform)',
+  label: '.NET MAUI (Cross-Platform · C# / VB.NET)',
   shortLabel: 'MAUI',
   icon: '◈',
   category: 'dotnet',
-  platformSummary: 'iOS · Android · macOS · Windows · .NET MAUI XAML',
+  platformSummary: 'iOS · Android · macOS · Windows · .NET MAUI XAML (C# / VB.NET)',
   language: 'xaml',
   fileExtension: '.xaml',
   mimeType: 'application/xml;charset=utf-8',
@@ -1680,13 +1777,22 @@ export const mauiCodegenPlugin: CodegenPlugin = {
   supportsSolutionZip: true,
   optionsSchema: [
     {
+      key: 'language',
+      label: 'Language',
+      defaultValue: 'csharp',
+      choices: [
+        { value: 'csharp', label: 'C# (.cs / .csproj)' },
+        { value: 'vbnet', label: 'VB.NET (.vb / .vbproj)' }
+      ]
+    },
+    {
       key: 'artifact',
       label: 'Artifact',
       defaultValue: 'xaml',
       choices: [
         { value: 'xaml', label: 'Page XAML (.xaml)' },
-        { value: 'viewmodel', label: 'ViewModel (.cs)' },
-        { value: 'codebehind', label: 'Code-Behind (.xaml.cs)' },
+        { value: 'viewmodel', label: 'ViewModel (.cs / .vb)' },
+        { value: 'codebehind', label: 'Code-Behind (.xaml.cs / .vb)' },
         { value: 'all', label: 'All Combined' }
       ]
     },
@@ -1720,29 +1826,49 @@ export const mauiCodegenPlugin: CodegenPlugin = {
   ],
   getFileName(graph, options) {
     const app = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
-    if (options?.artifact === 'viewmodel') return `${app}ViewModel.cs`;
-    if (options?.artifact === 'codebehind') return `${app}Page.xaml.cs`;
-    if (options?.artifact === 'all') return `${app}.Maui.cs`;
+    const ext = options?.language === 'vbnet' ? '.vb' : '.cs';
+    if (options?.artifact === 'viewmodel') return `${app}ViewModel${ext}`;
+    if (options?.artifact === 'codebehind') return `${app}Page.xaml${ext}`;
+    if (options?.artifact === 'all') return `${app}.Maui${ext}`;
     return `${app}Page.xaml`;
   },
   highlightLine(rawLine, options) {
-    return options?.artifact === 'xaml' || !options?.artifact ? highlightXamlLine(rawLine) : highlightCSharpLine(rawLine);
+    if (options?.artifact === 'xaml' || !options?.artifact) return highlightXamlLine(rawLine);
+    return options?.language === 'vbnet' ? highlightVbLine(rawLine) : highlightCSharpLine(rawLine);
   },
   generateSingle(graph, options) {
     const b = generateMauiBundle(graph, options);
+    if (options?.language === 'vbnet') {
+      const vb = generateMauiVbFiles(graph, b.xaml, options);
+      if (options?.artifact === 'viewmodel') return vb.viewModel;
+      if (options?.artifact === 'codebehind') return vb.codeBehind;
+      if (options?.artifact === 'all') return `' === ${b.ir.appIdent}ViewModel.vb ===\n${vb.viewModel}\n' === ${b.ir.appIdent}Page.xaml.vb ===\n${vb.codeBehind}`;
+      return vb.xaml;
+    }
     if (options?.artifact === 'viewmodel') return b.viewModelCs;
     if (options?.artifact === 'codebehind') return b.codeBehindCs;
     if (options?.artifact === 'all') return b.combined;
     return b.xaml;
   },
-  generateProject: generateMauiProject,
+  generateProject(graph, options) {
+    if (options?.language === 'vbnet') {
+      const b = generateMauiBundle(graph, options);
+      return generateMauiVbFiles(graph, b.xaml, options).projectFiles;
+    }
+    return generateMauiProject(graph, options);
+  },
   generateProjectZip(graph, options) {
     const slug = toKebabSlug(sanitizeIdent(graph.title || 'App', 'App'));
-    return buildPrefixedZipArchive(`${slug}-maui`, generateMauiProject(graph, options));
+    return buildPrefixedZipArchive(`${slug}-maui${options?.language === 'vbnet' ? '-vb' : ''}`, mauiCodegenPlugin.generateProject!(graph, options));
   },
-  generateSolutionProject: generateMauiSolutionProject,
+  generateSolutionProject(solution, options) {
+    if (options?.language === 'vbnet') {
+      return generateDotNetVbSolutionFiles(solution, 'maui', (g) => mauiCodegenPlugin.generateProject!(g, options));
+    }
+    return generateMauiSolutionProject(solution, options);
+  },
   generateSolutionProjectZip(solution, options) {
     const slug = toKebabSlug(sanitizeIdent(solution.name || 'Solution', 'Solution'));
-    return buildPrefixedZipArchive(`${slug}-maui-solution`, generateMauiSolutionProject(solution, options));
+    return buildPrefixedZipArchive(`${slug}-maui-solution`, mauiCodegenPlugin.generateSolutionProject!(solution, options));
   }
 };

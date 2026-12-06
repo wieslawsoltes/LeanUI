@@ -136,7 +136,7 @@ int main(int argc, char* argv[]) {
 
 | File Path | Role |
 | :--- | :--- |
-| `main.c` | Application bootstrap entry point |
+| `main.c` | Application bootstrap entry point / standard module |
 | `Makefile` | Native build manifest / project configuration |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |

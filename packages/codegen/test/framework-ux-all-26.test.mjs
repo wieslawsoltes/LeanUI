@@ -4,12 +4,12 @@ import { FRAMEWORK_UX_STUDIO_PRESET, createDefaultNode } from '@leanui/core';
 import { verifyGraph } from '@leanui/verifier';
 import { defaultCodegenRegistry } from '../dist/index.js';
 
-test('ALL 26 CodeGen targets emit native Cross-Framework UX layers (Motion, Router, A11y, i18n/RTL, Breakpoints, VirtualList)', () => {
+test('ALL 27 CodeGen targets emit native Cross-Framework UX layers (Motion, Router, A11y, i18n/RTL, Breakpoints, VirtualList)', () => {
   const v = verifyGraph(FRAMEWORK_UX_STUDIO_PRESET);
   assert.equal(v.errorCount, 0, `Preset failed verify: ${v.diagnostics.map((d) => `${d.code}:${d.message}`).join('; ')}`);
 
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(targets.length, 26);
+  assert.equal(targets.length, 27);
 
   for (const tid of targets) {
     const single = defaultCodegenRegistry.generateSingle(tid, FRAMEWORK_UX_STUDIO_PRESET);

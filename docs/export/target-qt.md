@@ -98,10 +98,10 @@ ApplicationWindow {
 | File Path | Role |
 | :--- | :--- |
 | `CartCalculatorViewModel.h` | Verified reactive ViewModel / state controller |
-| `main.cpp` | Application bootstrap entry point |
+| `main.cpp` | Application bootstrap entry point / standard module |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
-| `Main.qml` | Declarative UI layout / resource template |
+| `Main.qml` | Declarative UI layout / form resource template |
 | `CMakeLists.txt` | Native build manifest / project configuration |
 
 ### Automatic Companion Runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`)

@@ -30,16 +30,17 @@ const EXPECTED_MARKER_BY_TARGET = {
   fltk: 'Fl::copy',
   win32_asm: 'RegisterTouchWindow',
   cobol: 'CBL_OS_CLIPBOARD',
-  fortran: 'os_hardware_bridge'
+  fortran: 'os_hardware_bridge',
+  vb6: 'modOsHardware'
 };
 
-test('ALL 26 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
+test('ALL 27 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
   const graph = PRESETS.os_hardware_mobile_studio;
   const ver = verifyGraph(graph);
   assert.equal(ver.errorCount, 0, `os_hardware_mobile_studio must verify with 0 errors: ${JSON.stringify(ver.diagnostics)}`);
 
   const allIds = defaultCodegenRegistry.listIds();
-  assert.equal(allIds.length, 26);
+  assert.equal(allIds.length, 27);
 
   for (const id of allIds) {
     const marker = EXPECTED_MARKER_BY_TARGET[id];

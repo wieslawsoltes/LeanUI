@@ -12,6 +12,7 @@ import {
   highlightJavaKotlinLine,
   highlightSwiftLine,
   highlightTsxLine,
+  highlightVbLine,
   highlightXamlLine,
   leanTypeToCSharp,
   leanTypeToSwift,
@@ -24,6 +25,7 @@ import {
   type IrViewNode
 } from '@leanui/codegen-common';
 import { generateLeanSpec } from '@leanui/codegen-lean';
+import { generateWindowsPhoneVbFiles } from './dotnet-vbnet.js';
 
 function transpileExprForTarget(
   expr: string,
@@ -1702,11 +1704,11 @@ export function generateWindowsPhoneBundle(graph: SpecGraph, options?: Record<st
 
 export const windowsPhoneCodegenPlugin: CodegenPlugin = {
   id: 'windows_phone',
-  label: 'Windows Phone (Silverlight / UWP XAML)',
+  label: 'Windows Phone (Silverlight / UWP XAML · C# / VB.NET)',
   shortLabel: 'WinPhone',
   icon: '⊞',
   category: 'mobile',
-  platformSummary: 'Windows Phone 8.1 Silverlight / Windows 10 Mobile · Metro Pivot XAML',
+  platformSummary: 'Windows Phone 8.1 Silverlight / Windows 10 Mobile · Metro Pivot XAML (C# / VB.NET)',
   aliases: ['wp8', 'winphone', 'windowsphone'],
   language: 'xaml',
   fileExtension: '.xaml',
@@ -1715,12 +1717,21 @@ export const windowsPhoneCodegenPlugin: CodegenPlugin = {
   supportsSolutionZip: true,
   optionsSchema: [
     {
+      key: 'language',
+      label: 'Language',
+      defaultValue: 'csharp',
+      choices: [
+        { value: 'csharp', label: 'C# (.cs)' },
+        { value: 'vbnet', label: 'VB.NET (.vb / .vbproj)' }
+      ]
+    },
+    {
       key: 'artifact',
       label: 'Artifact',
       defaultValue: 'xaml',
       choices: [
         { value: 'xaml', label: 'PhonePage XAML (.xaml)' },
-        { value: 'viewmodel', label: 'ViewModel (.cs)' },
+        { value: 'viewmodel', label: 'ViewModel (.cs / .vb)' },
         { value: 'all', label: 'All Combined' }
       ]
     },
@@ -1734,28 +1745,47 @@ export const windowsPhoneCodegenPlugin: CodegenPlugin = {
       ]
     }
   ],
-  getFileName: (g, o) =>
-    o?.artifact === 'viewmodel'
-      ? `${sanitizeIdent(g.title || 'App', 'App')}PhoneViewModel.cs`
-      : `${sanitizeIdent(g.title || 'App', 'App')}PhonePage.xaml`,
-  highlightLine: (line, o) => (o?.artifact === 'viewmodel' ? highlightCSharpLine(line) : highlightXamlLine(line)),
+  getFileName: (g, o) => {
+    const app = sanitizeIdent(g.title || 'App', 'App');
+    const ext = o?.language === 'vbnet' ? '.vb' : '.cs';
+    if (o?.artifact === 'viewmodel') return `${app}PhoneViewModel${ext}`;
+    if (o?.artifact === 'all') return `${app}Phone${ext}`;
+    return `${app}PhonePage.xaml`;
+  },
+  highlightLine: (line, o) => {
+    if (o?.artifact === 'viewmodel' || o?.artifact === 'all') {
+      return o?.language === 'vbnet' ? highlightVbLine(line) : highlightCSharpLine(line);
+    }
+    return highlightXamlLine(line);
+  },
   generateSingle(graph, options) {
     const b = generateWindowsPhoneBundle(graph, options);
+    if (options?.language === 'vbnet') {
+      const manifestXml = `<?xml version="1.0" encoding="utf-8"?>\n<Deployment xmlns="http://schemas.microsoft.com/windowsphone/2014/deployment" AppPlatformVersion="8.1"><App Title="${escapeXmlAttr(b.ir.title)}" RuntimeType="Silverlight" Version="1.0.0.0" /></Deployment>\n`;
+      const vb = generateWindowsPhoneVbFiles(graph, b.xaml, manifestXml, options);
+      if (options?.artifact === 'viewmodel') return vb.viewModel;
+      if (options?.artifact === 'all') return `' === ${b.ir.appIdent}PhoneViewModel.vb ===\n${vb.viewModel}\n' === ${b.ir.appIdent}PhonePage.xaml.vb ===\n${vb.codeBehind}`;
+      return vb.xaml;
+    }
     if (options?.artifact === 'viewmodel') return b.vmCs;
     if (options?.artifact === 'all') return b.combined;
     return b.xaml;
   },
   generateProject(graph, options) {
     const b = generateWindowsPhoneBundle(graph, options);
+    const manifestXml = `<?xml version="1.0" encoding="utf-8"?>\n<Deployment xmlns="http://schemas.microsoft.com/windowsphone/2014/deployment" AppPlatformVersion="8.1"><App Title="${escapeXmlAttr(b.ir.title)}" RuntimeType="Silverlight" Version="1.0.0.0" /></Deployment>\n`;
+    if (options?.language === 'vbnet') {
+      return generateWindowsPhoneVbFiles(graph, b.xaml, manifestXml, options).projectFiles;
+    }
     return {
       [`${b.ir.appIdent}PhonePage.xaml`]: b.xaml,
       [`${b.ir.appIdent}PhoneViewModel.cs`]: b.vmCs,
-      'Properties/WMAppManifest.xml': `<?xml version="1.0" encoding="utf-8"?>\n<Deployment xmlns="http://schemas.microsoft.com/windowsphone/2014/deployment" AppPlatformVersion="8.1"><App Title="${escapeXmlAttr(b.ir.title)}" RuntimeType="Silverlight" Version="1.0.0.0" /></Deployment>\n`,
+      'Properties/WMAppManifest.xml': manifestXml,
       [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
       'README.md': `# ${b.ir.title} (Windows Phone · Metro Pivot XAML)\n`
     };
   },
-  generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-windows-phone`, windowsPhoneCodegenPlugin.generateProject!(g, o)),
+  generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-windows-phone${o?.language === 'vbnet' ? '-vb' : ''}`, windowsPhoneCodegenPlugin.generateProject!(g, o)),
   generateSolutionProject(solution, options) {
     const screens = collectSolutionScreens(solution);
     return windowsPhoneCodegenPlugin.generateProject!(screens[0].graph, options);

@@ -20,3 +20,4 @@ export * from './design-emitters.js';
 export * from './os-hardware-emitters.js';
 export * from './framework-ux-emitters.js';
 export * from './full-feature-emitters.js';
+export * from './dotnet-vbnet-vm.js';

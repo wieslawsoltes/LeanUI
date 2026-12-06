@@ -1,6 +1,6 @@
 # Multi-Output Split Panels, Export Wizard & Export All
 
-Managing **26 code generation targets** requires an IDE workflow built for scale. LeanUI Studio combines **flexible split document & tool panels**, a **categorized 26-target Unified Code Inspector**, a guided **Export Wizard** with per-target option configuration, and one-click **Export All ZIP** bundling.
+Managing **27 code generation targets** (including full **C# + VB.NET** dual-language .NET targets and **Visual Basic 6.0**) requires an IDE workflow built for scale. LeanUI Studio combines **flexible split document & tool panels**, a **categorized 27-target Unified Code Inspector**, a guided **Export Wizard** with per-target option configuration, and one-click **Export All ZIP** bundling.
 
 <!-- diagram: export-wizard-and-split-panels | LeanUI Studio Multi-Output Split Panels, Export Wizard & Export All Bundle Architecture -->
 

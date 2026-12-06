@@ -137,7 +137,7 @@ export default function CartCalculatorScreen() {
 | File Path | Role |
 | :--- | :--- |
 | `package.json` | Native build manifest / project configuration |
-| `App.tsx` | Application bootstrap entry point |
+| `App.tsx` | Application bootstrap entry point / standard module |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
 

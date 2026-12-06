@@ -136,8 +136,8 @@ package {
 
 | File Path | Role |
 | :--- | :--- |
-| `src/CartCalculatorApp.as` | Application bootstrap entry point |
-| `src/CartCalculatorApp.mxml` | Application bootstrap entry point |
+| `src/CartCalculatorApp.as` | Application bootstrap entry point / standard module |
+| `src/CartCalculatorApp.mxml` | Application bootstrap entry point / standard module |
 | `build.sh` | Native build manifest / project configuration |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
@@ -184,7 +184,7 @@ cd ./out-flash && chmod +x build.sh && ./build.sh
 
 - **[Standalone HTML5](./target-html.md)** — Zero-Dependency Standalone HTML5 + CSS + Vanilla JS
 - **[React + TypeScript (Vite)](./target-react.md)** — React 18 + TypeScript + Vite SPA
-- **[Windows Phone (Silverlight / UWP XAML)](./target-windows-phone.md)** — Windows Phone 8.1 Silverlight / Windows 10 Mobile · Metro Pivot XAML
+- **[Windows Phone (Silverlight / UWP XAML · C# / VB.NET)](./target-windows-phone.md)** — Windows Phone 8.1 Silverlight / Windows 10 Mobile · Metro Pivot XAML (C# / VB.NET)
 - **[Export & 26-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**

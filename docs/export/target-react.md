@@ -137,11 +137,11 @@ export function reducer(state: CartCalculatorState, action: CartCalculatorAction
 | `package.json` | Native build manifest / project configuration |
 | `tsconfig.json` | Native build manifest / project configuration |
 | `vite.config.ts` | Native build manifest / project configuration |
-| `index.html` | Application bootstrap entry point |
-| `src/main.tsx` | Application bootstrap entry point |
+| `index.html` | Application bootstrap entry point / standard module |
+| `src/main.tsx` | Application bootstrap entry point / standard module |
 | `src/index.css` | Generated source / configuration artifact |
 | `src/components/CartCalculator.tsx` | Generated source / configuration artifact |
-| `src/App.tsx` | Application bootstrap entry point |
+| `src/App.tsx` | Application bootstrap entry point / standard module |
 | `README.md` | Generated target quickstart & build instructions |
 | `specs/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 
@@ -191,7 +191,7 @@ npm run dev
 
 - **[Standalone HTML5](./target-html.md)** — Zero-Dependency Standalone HTML5 + CSS + Vanilla JS
 - **[React Native (TypeScript / Expo)](./target-react-native.md)** — iOS & Android · React Native 0.76 + TypeScript / Expo
-- **[Uno Platform 7 (Reactor / MVVM + XAML)](./target-uno-reactor.md)** — Uno Platform 7 · C# Reactor (MVU) / MVVM + XAML (Cross-Platform)
+- **[Uno Platform 7 (Reactor / MVVM + XAML · C# / VB.NET)](./target-uno-reactor.md)** — Uno Platform 7 · C# & VB.NET Reactor (MVU) / MVVM + XAML (Cross-Platform)
 - **[Export & 26-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**

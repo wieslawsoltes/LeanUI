@@ -137,7 +137,7 @@ struct CartCalculatorView: View {
 | File Path | Role |
 | :--- | :--- |
 | `Package.swift` | Native build manifest / project configuration |
-| `Sources/CartCalculatorApp.swift` | Application bootstrap entry point |
+| `Sources/CartCalculatorApp.swift` | Application bootstrap entry point / standard module |
 | `Sources/CartCalculatorViewModel.swift` | Verified reactive ViewModel / state controller |
 | `Sources/CartCalculatorView.swift` | Generated source / configuration artifact |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |

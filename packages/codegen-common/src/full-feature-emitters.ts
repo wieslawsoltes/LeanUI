@@ -871,14 +871,114 @@ function emitFortranFeatures(appIdent: string, sem: FullGraphSemantics): string 
   return L.join('\n');
 }
 
+function emitVbNetFeatures(appIdent: string, sem: FullGraphSemantics, frameworkLabel: string): string {
+  const activeCsv = sem.activeDomains.join(', ');
+  const L: string[] = [
+    ``,
+    `' =========================================================================`,
+    `' LeanUI Full Atomic & Multi-Domain Feature Runtime (${frameworkLabel} · VB.NET)`,
+    `' Active Domains: ${activeCsv}`,
+    `' Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
+    `' =========================================================================`,
+    `Imports System`,
+    `Imports System.Collections.Generic`,
+    ``,
+    `Namespace ${appIdent}App.Features`,
+    `    Public NotInheritable Class ${appIdent}FeatureRuntime`,
+    `        Public Const ActiveDomains As String = ${JSON.stringify(activeCsv)}`,
+    `        Public Const TotalNodes As Integer = ${sem.totalNodes}`,
+    `        Public Const AtomicNodeCount As Integer = ${sem.atomicNodeCount}`,
+    ``
+  ];
+
+  if (sem.mathNodes.length) {
+    L.push(`        Public Shared Function EvaluateAtomicMath() As Double`, `            Dim acc As Double = 0.0R`);
+    for (const m of sem.mathNodes) {
+      const id = toPascalCase(m.ident);
+      if (m.kind === 'math_const') {
+        L.push(`            Dim v${id} As Double = ${m.value ?? 0}.0R`, `            acc = v${id}`);
+      } else {
+        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? `v${toPascalCase(m.lhsRef)}` : `${m.lhsConst ?? 0}.0R`;
+        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? `v${toPascalCase(m.rhsRef)}` : `${m.rhsConst ?? 1}.0R`;
+        const op = m.op === 'sub' ? `${a} - ${b}` : m.op === 'mul' ? `${a} * ${b}` : m.op === 'div' ? `If(${b} = 0.0R, 0.0R, ${a} / ${b})` : `${a} + ${b}`;
+        L.push(`            Dim v${id} As Double = ${op}`, `            acc = v${id}`);
+      }
+    }
+    L.push(`            Return acc`, `        End Function`, ``);
+  } else {
+    L.push(`        Public Shared Function EvaluateAtomicMath() As Double`, `            Return ${sem.totalNodes}.0R`, `        End Function`, ``);
+  }
+
+  if (sem.dcs.pids.length || sem.dcs.tags.length) {
+    const p = sem.dcs.pids[0];
+    L.push(
+      `        Public Shared Function StepPid(ByVal pv As Double, Optional ByVal dt As Double = 0.1R) As Double`,
+      `            Dim err As Double = ${p?.setpoint ?? 50.0}R - pv`,
+      `            Dim u As Double = ${p?.kp ?? 1.2}R * err + ${p?.ki ?? 0.25}R * err * dt`,
+      `            Return Math.Max(0.0R, Math.Min(100.0R, u))`,
+      `        End Function`,
+      ``
+    );
+  }
+
+  L.push(
+    `        Public Shared Function GetSummary() As String`,
+    `            Return "${appIdent}: " & ActiveDomains`,
+    `        End Function`,
+    `    End Class`,
+    `End Namespace`,
+    ``
+  );
+  return L.join('\n');
+}
+
+function emitVb6Features(appIdent: string, sem: FullGraphSemantics): string {
+  const activeCsv = sem.activeDomains.join(', ').replace(/"/g, '""');
+  const L: string[] = [
+    `Attribute VB_Name = "modLeanUIFeatures"`,
+    `Option Explicit`,
+    `' =========================================================================`,
+    `' LeanUI Full Atomic & Multi-Domain Feature Runtime (Visual Basic 6.0)`,
+    `' Active Domains: ${activeCsv}`,
+    `' Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
+    `' =========================================================================`,
+    `Public Const LEANUI_ACTIVE_DOMAINS As String = "${activeCsv}"`,
+    `Public Const LEANUI_TOTAL_NODES As Long = ${sem.totalNodes}`,
+    `Public Const LEANUI_ATOMIC_NODES As Long = ${sem.atomicNodeCount}`,
+    ``,
+    `Public Function LeanUI_GetFeatureSummary() As String`,
+    `    LeanUI_GetFeatureSummary = "${appIdent}: " & LEANUI_ACTIVE_DOMAINS`,
+    `End Function`,
+    ``,
+    `Public Function LeanUI_EvaluateAtomicMath() As Double`,
+    `    Dim acc As Double`,
+    `    acc = ${sem.mathNodes.length ? (sem.mathNodes[0].value ?? 0) : sem.totalNodes}`
+  ];
+  for (const m of sem.mathNodes.slice(0, 8)) {
+    if (m.kind === 'math_const') {
+      L.push(`    acc = ${m.value ?? 0}`);
+    } else {
+      const op = m.op === 'sub' ? '-' : m.op === 'mul' ? '*' : '+';
+      L.push(`    acc = acc ${op} ${m.rhsConst ?? 1}`);
+    }
+  }
+  L.push(`    LeanUI_EvaluateAtomicMath = acc`, `End Function`, ``);
+  return L.join('\n');
+}
+
 /* =========================================================================
- * PUBLIC DISPATCHER FOR ALL 26 TARGETS
+ * PUBLIC DISPATCHER FOR ALL 27 TARGETS (INCLUDING VB.NET & VB6)
  * ========================================================================= */
 
-export function emitFullFeaturesForTarget(targetId: string, graph: SpecGraph): string {
+export function emitFullFeaturesForTarget(
+  targetId: string,
+  graph: SpecGraph,
+  options?: Record<string, unknown>
+): string {
   const sem = extractFullGraphSemantics(graph);
   if (!hasExtendedFeatureSubsystems(sem)) return '';
   const appIdent = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
+  const isVbNet = options?.language === 'vbnet';
 
   switch (targetId) {
     case 'lean':
@@ -902,17 +1002,19 @@ export function emitFullFeaturesForTarget(targetId: string, graph: SpecGraph): s
     case 'appkit':
       return emitSwiftFeatures(appIdent, sem, 'macOS AppKit');
     case 'uno_reactor':
-      return emitCSharpFeatures(appIdent, sem, 'Uno Platform 7 Reactor');
+      return isVbNet ? emitVbNetFeatures(appIdent, sem, 'Uno Platform 7') : emitCSharpFeatures(appIdent, sem, 'Uno Platform 7 Reactor');
     case 'winui':
-      return emitCSharpFeatures(appIdent, sem, 'WinUI 3');
+      return isVbNet ? emitVbNetFeatures(appIdent, sem, 'WinUI 3') : emitCSharpFeatures(appIdent, sem, 'WinUI 3');
     case 'wpf':
-      return emitCSharpFeatures(appIdent, sem, 'WPF');
+      return isVbNet ? emitVbNetFeatures(appIdent, sem, 'WPF') : emitCSharpFeatures(appIdent, sem, 'WPF');
     case 'winforms':
-      return emitCSharpFeatures(appIdent, sem, 'Windows Forms');
+      return isVbNet ? emitVbNetFeatures(appIdent, sem, 'Windows Forms') : emitCSharpFeatures(appIdent, sem, 'Windows Forms');
     case 'maui':
-      return emitCSharpFeatures(appIdent, sem, '.NET MAUI');
+      return isVbNet ? emitVbNetFeatures(appIdent, sem, '.NET MAUI') : emitCSharpFeatures(appIdent, sem, '.NET MAUI');
     case 'windows_phone':
-      return emitCSharpFeatures(appIdent, sem, 'Windows Phone');
+      return isVbNet ? emitVbNetFeatures(appIdent, sem, 'Windows Phone') : emitCSharpFeatures(appIdent, sem, 'Windows Phone');
+    case 'vb6':
+      return emitVb6Features(appIdent, sem);
     case 'ferroui':
       return emitRustFeatures(appIdent, sem);
     case 'win32':

@@ -12,6 +12,7 @@ export type CodeTarget =
   | 'maui'
   | 'win32'
   | 'mfc'
+  | 'vb6'
   | 'swiftui'
   | 'ios_uikit'
   | 'appkit'

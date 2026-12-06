@@ -199,13 +199,13 @@ function buildMatrixOverviewSvg(theme) {
       '• swiftui, ios_uikit, android_kotlin',
       '• android_java, react_native, winphone'
     ]),
-    card(c, 28, 418, 302, 118, c.indigo, c.indigoBg, '.NET ECOSYSTEM (5)', 'Uno 7 · WinUI 3 · WPF · WinForms · MAUI', [
-      '• C# Reactor, XAML + MVVM, xUnit',
-      '• .NET 8/9 SDK-style projects'
+    card(c, 28, 418, 302, 118, c.indigo, c.indigoBg, '.NET ECOSYSTEM (5 · C# & VB.NET)', 'Uno 7 · WinUI 3 · WPF · WinForms · MAUI', [
+      '• Dual-language C# (.csproj) & VB.NET (.vbproj)',
+      '• Option Strict On · MVVM · xUnit Tests'
     ]),
-    card(c, 349, 418, 302, 118, c.cyan, c.cyanBg, 'NATIVE OS (8)', 'Rust · Win32 · MFC · AppKit · Qt · GTK', [
-      '• ferroui, win32, mfc, appkit',
-      '• qt (QML/Widgets), gtk, x11_motif, fltk'
+    card(c, 349, 418, 302, 118, c.cyan, c.cyanBg, 'NATIVE OS (9)', 'Rust · Win32 · MFC · VB6 · AppKit · Qt · GTK', [
+      '• ferroui, win32, mfc, vb6 (.vbp/.frm/.cls)',
+      '• appkit, qt, gtk, x11_motif, fltk'
     ]),
     card(c, 670, 418, 302, 118, c.amber, c.amberBg, 'SYSTEMS & ASM (3)', 'Win32 x64 ASM · COBOL · Fortran', [
       '• win32_asm (MASM / NASM / FASM)',
@@ -217,9 +217,9 @@ function buildMatrixOverviewSvg(theme) {
     theme,
     1000,
     562,
-    'LeanUI 26-Target Export Architecture',
-    'One formally verified SpecGraph compiles deterministically into 6 platform categories & 26 native targets',
-    '26 TARGETS · 6 CATEGORIES',
+    'LeanUI 27-Target Export Architecture',
+    'One formally verified SpecGraph compiles deterministically into 6 platform categories, C#/VB.NET, VB6 & 27 native targets',
+    '27 TARGETS · C# / VB.NET · VB6',
     body
   );
 }

@@ -1,11 +1,11 @@
-# Export & 26-Target CodeGen Overview
+# Export & 27-Target CodeGen Overview
 
-**LeanUI** compiles a single, formally verified visual **`SpecGraph`** (or multi-screen **`LeanUISolution`**) into **26 native target stacks across 6 platform categories** — from **Lean 4 formal proofs**, **HTML5/React**, **iOS SwiftUI**, **Android Jetpack Compose**, and **.NET WinUI 3 / WPF / WinForms / MAUI / Uno 7** all the way to **FerroUI Rust**, **Qt 6**, **GTK 4**, **macOS AppKit**, **Pure Win32 C/C++**, **X11/Wayland**, **x86-64 Win32 Assembly**, **COBOL**, and **Modern Fortran** — plus native binary **Figma (`.fig`)**, **Sketch (`.sketch`)**, **SVG/PNG/PDF diagrams**, and **Office OpenXML (`.docx`/`.xlsx`/`.pptx`)**.
+**LeanUI** compiles a single, formally verified visual **`SpecGraph`** (or multi-screen **`LeanUISolution`**) into **27 native target stacks across 6 platform categories** — from **Lean 4 formal proofs**, **HTML5/React**, **iOS SwiftUI**, **Android Jetpack Compose**, and **.NET WinUI 3 / WPF / WinForms / MAUI / Uno 7 (in both C# and VB.NET)** all the way to **Visual Basic 6.0 (VB6 Classic)**, **FerroUI Rust**, **Qt 6**, **GTK 4**, **macOS AppKit**, **Pure Win32 C/C++**, **X11/Wayland**, **x86-64 Win32 Assembly**, **COBOL**, and **Modern Fortran** — plus native binary **Figma (`.fig`)**, **Sketch (`.sketch`)**, **SVG/PNG/PDF diagrams**, and **Office OpenXML (`.docx`/`.xlsx`/`.pptx`)**.
 
 > [!TIP]
-> **One graph, 26 verified outputs:** Edit any state field, action expression, guard, collection, OS/hardware integration, or UI control once — every target updates deterministically through the shared **`CodegenGraphIR`** pipeline and bundles its Lean 4 formal proof (`Spec/<App>.lean`) alongside the generated native source code.
+> **One graph, 27 verified outputs (plus full C# & VB.NET dual-language .NET support):** Edit any state field, action expression, guard, collection, OS/hardware integration, or UI control once — every target updates deterministically through the shared **`CodegenGraphIR`** pipeline and bundles its Lean 4 formal proof (`Spec/<App>.lean`) alongside the generated native source code.
 
-<!-- diagram: export-26-targets-matrix | LeanUI 26-Target Compilation Pipeline — Single SpecGraph → CodegenGraphIR → 6 Platform Categories + Companion Runtimes + Formal Proofs -->
+<!-- diagram: export-26-targets-matrix | LeanUI 27-Target Compilation Pipeline — Single SpecGraph → CodegenGraphIR → 6 Platform Categories (C#, VB.NET, VB6 & Native) + Companion Runtimes + Formal Proofs -->
 
 ---
 
@@ -20,9 +20,9 @@ Every built-in exporter is implemented as a first-class **`CodegenPlugin`** regi
 
 ---
 
-## Complete Directory of All 26 Export Targets
+## Complete Directory of All 27 Export Targets
 
-Every target below has its own dedicated, in-depth article with its complete options schema, UI & ViewModel mapping, verified generated code preview, project layout, companion wiring, CLI commands, and native toolchain build steps.
+Every target below has its own dedicated, in-depth article with its complete options schema, UI & ViewModel mapping, verified generated code preview (including live VB.NET alongside C# on all 6 .NET targets), project layout, companion wiring, CLI commands, and native toolchain build steps.
 
 ### 1. Formal Verification (`formal` · 1 Target)
 
@@ -47,25 +47,26 @@ Every target below has its own dedicated, in-depth article with its complete opt
 | **Android with Kotlin (Jetpack Compose)** | `android_kotlin` (`kotlin`, `compose`, `jetpack_compose`) | Kotlin 2.1 (`.kt`) | Single file · Project ZIP · Solution ZIP | [Android with Kotlin Export →](./target-android-kotlin.md) |
 | **iOS (UIKit · Swift / Objective-C)** | `ios_uikit` (`ios`, `uikit`) | Swift / Obj-C (`.swift`) | Single file · Project ZIP · Solution ZIP | [iOS (UIKit) Export →](./target-ios-uikit.md) |
 | **iOS & macOS with SwiftUI (Swift 6)** | `swiftui` (`ios_swiftui`, `swift`) | Swift 6 (`.swift`) | Single file · Project ZIP · Solution ZIP | [iOS & macOS with SwiftUI Export →](./target-swiftui.md) |
-| **Windows Phone (Silverlight / UWP)** | `windows_phone` (`wp8`, `winphone`, `windowsphone`) | XAML + C# (`.xaml`) | Single file · Project ZIP · Solution ZIP | [Windows Phone Export →](./target-windows-phone.md) |
+| **Windows Phone (Silverlight / UWP · C# / VB.NET)** | `windows_phone` (`wp8`, `winphone`, `windowsphone`) | XAML + C# / VB.NET (`.xaml`) | Single file · Project ZIP · Solution ZIP | [Windows Phone Export →](./target-windows-phone.md) |
 
-### 4. .NET Ecosystem (`dotnet` · 5 Targets)
+### 4. .NET Ecosystem (`dotnet` · 5 Targets · Full C# & VB.NET)
 
 | Target | ID & Aliases | Language | Output Modes | Dedicated Guide |
 | :--- | :--- | :--- | :--- | :--- |
-| **Uno Platform 7 (Reactor / MVVM + XAML)** | `uno_reactor` (`uno`) | C# / XAML (`.cs`) | Single file · Project ZIP · Solution ZIP | [Uno Platform 7 Export →](./target-uno-reactor.md) |
-| **WinUI 3 (Windows App SDK)** | `winui` (`winui3`) | XAML + C# (`.xaml`) | Single file · Project ZIP · Solution ZIP | [WinUI 3 Export →](./target-winui.md) |
-| **WPF (.NET Desktop XAML)** | `wpf` | XAML + C# (`.xaml`) | Single file · Project ZIP · Solution ZIP | [WPF (.NET Desktop) Export →](./target-wpf.md) |
-| **Windows Forms (.NET)** | `winforms` | C# (`.cs`) | Single file · Project ZIP · Solution ZIP | [Windows Forms (.NET) Export →](./target-winforms.md) |
-| **.NET MAUI (Cross-Platform)** | `maui` | XAML + C# (`.xaml`) | Single file · Project ZIP · Solution ZIP | [.NET MAUI Export →](./target-maui.md) |
+| **Uno Platform 7 (Reactor / MVVM + XAML · C# / VB.NET)** | `uno_reactor` (`uno`) | C# / VB.NET / XAML (`.cs`/`.vb`) | Single file · Project ZIP · Solution ZIP | [Uno Platform 7 Export →](./target-uno-reactor.md) |
+| **WinUI 3 (Windows App SDK · C# / VB.NET)** | `winui` (`winui3`) | XAML + C# / VB.NET (`.xaml`) | Single file · Project ZIP · Solution ZIP | [WinUI 3 Export →](./target-winui.md) |
+| **WPF (.NET Desktop XAML · C# / VB.NET)** | `wpf` | XAML + C# / VB.NET (`.xaml`) | Single file · Project ZIP · Solution ZIP | [WPF (.NET Desktop) Export →](./target-wpf.md) |
+| **Windows Forms (.NET · C# / VB.NET)** | `winforms` (`vbnet`, `vb_net`) | C# / VB.NET (`.cs`/`.vb`) | Single file · Project ZIP · Solution ZIP | [Windows Forms (.NET) Export →](./target-winforms.md) |
+| **.NET MAUI (Cross-Platform · C# / VB.NET)** | `maui` | XAML + C# / VB.NET (`.xaml`) | Single file · Project ZIP · Solution ZIP | [.NET MAUI Export →](./target-maui.md) |
 
-### 5. Native OS & Desktop (`native` · 8 Targets)
+### 5. Native OS & Desktop (`native` · 9 Targets)
 
 | Target | ID & Aliases | Language | Output Modes | Dedicated Guide |
 | :--- | :--- | :--- | :--- | :--- |
 | **FerroUI (Rust — rsx! / Builder / XAML)** | `ferroui` (`ferro`, `rust`) | Rust (`.rs`) | Single file · Project ZIP · Solution ZIP | [FerroUI (Rust) Export →](./target-ferroui.md) |
 | **Win32 API (Pure C / C++)** | `win32` (`win32_api`) | C++17 / C11 (`.cpp`) | Single file · Project ZIP · Solution ZIP | [Win32 API (Pure C/C++) Export →](./target-win32.md) |
 | **MFC (Microsoft Foundation Classes)** | `mfc` | C++17/20 + `.rc` (`.cpp`) | Single file · Project ZIP · Solution ZIP | [MFC (C++) Export →](./target-mfc.md) |
+| **Visual Basic 6.0 (VB6 Classic)** | `vb6` (`visual_basic_6`, `vbclassic`, `classic_vb`) | VB6 (`.frm`/`.cls`/`.bas`/`.vbp`) | Single file · Project ZIP · Solution ZIP | [Visual Basic 6.0 (VB6) Export →](./target-vb6.md) |
 | **macOS AppKit (Native Cocoa)** | `appkit` (`macos`, `cocoa`, `macos_appkit`) | Swift / Obj-C (`.swift`) | Single file · Project ZIP · Solution ZIP | [macOS AppKit Export →](./target-appkit.md) |
 | **Qt 6 (C++20 / QML & Widgets)** | `qt` (`qt6`, `qml`) | QML + C++20 (`.qml`) | Single file · Project ZIP · Solution ZIP | [Qt 6 Export →](./target-qt.md) |
 | **GTK 4 (Linux GNOME · gtkmm4 / C)** | `gtk` (`gtk4`, `gtkmm`) | C++20 / C + `.ui`/`.blp` (`.cpp`) | Single file · Project ZIP · Solution ZIP | [GTK 4 Export →](./target-gtk.md) |

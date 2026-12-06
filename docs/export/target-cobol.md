@@ -149,6 +149,7 @@ Generates real COBOL copybooks (`src/LEANFEAT.cpy`, `src/OSBRIDGE.cpy`, `src/FRM
 | Companion Module | Emitted File(s) | Trigger Condition |
 | :--- | :--- | :--- |
 | **234-Node Feature Runtime** | `src/LEANFEAT.cpy` | Auto-emitted when graph uses specialized atomic/domain nodes |
+| **OS / Hardware / Mobile Bridge** | `src/OSHWBRDG.cpy` | Auto-emitted when graph uses OS/hardware/mobile integration nodes |
 | **Cross-Framework UX Runtime** | `src/FRMWKUX.cpy` | Auto-emitted when graph uses responsive UX / command / undo / a11y nodes |
 
 ---

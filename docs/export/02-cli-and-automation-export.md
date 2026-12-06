@@ -84,18 +84,15 @@ Pass any option defined in a plugin's `optionsSchema` using repeatable `--target
 
 ```bash
 leanui --preset cart \
-  --targets swiftui,winui,qt,gtk,win32_asm,cobol,fortran \
+  --targets swiftui,winui,winforms,vb6,qt,gtk,win32_asm,cobol,fortran \
   --target-opt swiftui.stateMacro=observable \
-  --target-opt swiftui.minPlatform=ios18_macos15 \
-  --target-opt winui.useXBind=true \
-  --target-opt winui.targetFramework=net9.0-windows10.0.22621.0 \
+  --target-opt winui.language=vbnet \
+  --target-opt winforms.language=vbnet \
+  --target-opt vb6.compileTarget=native_code \
   --target-opt qt.mode=widgets \
-  --target-opt qt.buildSystem=cmake \
   --target-opt gtk.binding=gtk4_c \
-  --target-opt gtk.adwaita=false \
   --target-opt win32_asm.assembler=nasm \
   --target-opt cobol.sourceFormat=fixed \
-  --target-opt cobol.dialect=ibm \
   --target-opt fortran.uiDriver=gtk_fortran \
   --export-dir ./out-configured
 ```

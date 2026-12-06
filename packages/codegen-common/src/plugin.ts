@@ -18,6 +18,8 @@ export type CodegenLanguage =
   | 'html'
   | 'tsx'
   | 'csharp'
+  | 'vbnet'
+  | 'vb6'
   | 'rust'
   | 'xaml'
   | 'cpp'
@@ -414,6 +416,38 @@ export class CodegenRegistry {
         }
         return `${merged}\n${bodyLines.join('\n')}`;
       }
+      if (options?.language === 'vbnet' || plugin.language === 'vbnet') {
+        const importLines: string[] = [];
+        const bodyLines: string[] = [];
+        for (const line of snippet.split('\n')) {
+          const t = line.trim();
+          if (/^Imports\s+[\w.]+/i.test(t)) {
+            if (!base.includes(t)) importLines.push(t);
+          } else {
+            bodyLines.push(line);
+          }
+        }
+        let merged = base;
+        if (importLines.length > 0) {
+          const uniqueImports = Array.from(new Set(importLines));
+          const allMatches = [...merged.matchAll(/^[ \t]*(?:Imports|Option)\s+[^\n]*/gim)];
+          if (allMatches.length > 0) {
+            const last = allMatches[allMatches.length - 1];
+            const pos = (last.index ?? 0) + last[0].length;
+            merged = `${merged.slice(0, pos)}\n${uniqueImports.join('\n')}${merged.slice(pos)}`;
+          } else {
+            merged = `${uniqueImports.join('\n')}\n${merged}`;
+          }
+        }
+        return `${merged}\n${bodyLines.join('\n')}`;
+      }
+      if (plugin.id === 'vb6') {
+        const cleaned = snippet
+          .split('\n')
+          .filter((ln) => !/^\s*(?:Attribute\s+VB_Name|Option\s+Explicit)\b/i.test(ln))
+          .join('\n');
+        return `${base}\n${cleaned}`;
+      }
       if (plugin.language === 'csharp') {
         // Convert any file-scoped `namespace Foo;` in base into block-scoped `namespace Foo { ... }`
         // so appending block-scoped companion namespaces never triggers CS8954 / CS8955.
@@ -447,7 +481,7 @@ export class CodegenRegistry {
       out = mergeLanguageSnippet(out, snippet);
     };
 
-    const featSnippet = emitFullFeaturesForTarget(plugin.id, graph);
+    const featSnippet = emitFullFeaturesForTarget(plugin.id, graph, options);
     if (featSnippet) {
       const sem = extractFullGraphSemantics(graph);
       appendSnippet(
@@ -458,7 +492,7 @@ export class CodegenRegistry {
       );
     }
 
-    const osSnippet = emitOsHardwareForTarget(plugin.id, graph);
+    const osSnippet = emitOsHardwareForTarget(plugin.id, graph, options);
     if (osSnippet) {
       const sum = extractOsHardwareGraphSummary(graph);
       appendSnippet(
@@ -469,7 +503,7 @@ export class CodegenRegistry {
       );
     }
 
-    const uxSnippet = emitFrameworkUxForTarget(plugin.id, graph);
+    const uxSnippet = emitFrameworkUxForTarget(plugin.id, graph, options);
     if (uxSnippet) {
       const ux = extractFrameworkUxSummary(graph);
       appendSnippet(
@@ -542,7 +576,10 @@ export class CodegenRegistry {
       addedCompanions.push({ kind, path: relPath, content });
     };
 
-    const featSnippet = emitFullFeaturesForTarget(plugin.id, graph);
+    const isVbNet = options?.language === 'vbnet';
+    const dotNetExt = isVbNet ? '.vb' : '.cs';
+
+    const featSnippet = emitFullFeaturesForTarget(plugin.id, graph, options);
     if (featSnippet) {
       addCompanion(
         'feat',
@@ -557,12 +594,13 @@ export class CodegenRegistry {
           ios_uikit: 'Sources/LeanUIFeatures.swift',
           swiftui: 'Sources/LeanUIFeatures.swift',
           appkit: 'Sources/LeanUIFeatures.swift',
-          windows_phone: 'LeanUIFeatures.cs',
-          uno_reactor: 'LeanUIFeatures.cs',
-          winui: 'LeanUIFeatures.cs',
-          wpf: 'LeanUIFeatures.cs',
-          winforms: 'LeanUIFeatures.cs',
-          maui: 'LeanUIFeatures.cs',
+          windows_phone: `LeanUIFeatures${dotNetExt}`,
+          uno_reactor: `LeanUIFeatures${dotNetExt}`,
+          winui: `LeanUIFeatures${dotNetExt}`,
+          wpf: `LeanUIFeatures${dotNetExt}`,
+          winforms: `LeanUIFeatures${dotNetExt}`,
+          maui: `LeanUIFeatures${dotNetExt}`,
+          vb6: 'modLeanUIFeatures.bas',
           ferroui: 'src/leanui_features.rs',
           win32: 'src/leanui_features.hpp',
           mfc: 'src/leanui_features.hpp',
@@ -578,7 +616,7 @@ export class CodegenRegistry {
       );
     }
 
-    const osSnippet = emitOsHardwareForTarget(plugin.id, graph);
+    const osSnippet = emitOsHardwareForTarget(plugin.id, graph, options);
     if (osSnippet) {
       addCompanion(
         'os',
@@ -593,12 +631,13 @@ export class CodegenRegistry {
           ios_uikit: 'Sources/OsHardwareBridge.swift',
           swiftui: 'Sources/OsHardwareBridge.swift',
           appkit: 'Sources/OsHardwareBridge.swift',
-          windows_phone: 'OsHardwareBridge.cs',
-          uno_reactor: 'OsHardwareBridge.cs',
-          winui: 'OsHardwareBridge.cs',
-          wpf: 'OsHardwareBridge.cs',
-          winforms: 'OsHardwareBridge.cs',
-          maui: 'OsHardwareBridge.cs',
+          windows_phone: `OsHardwareBridge${dotNetExt}`,
+          uno_reactor: `OsHardwareBridge${dotNetExt}`,
+          winui: `OsHardwareBridge${dotNetExt}`,
+          wpf: `OsHardwareBridge${dotNetExt}`,
+          winforms: `OsHardwareBridge${dotNetExt}`,
+          maui: `OsHardwareBridge${dotNetExt}`,
+          vb6: 'modOsHardware.bas',
           ferroui: 'src/os_hardware_bridge.rs',
           win32: 'src/os_hardware_bridge.hpp',
           mfc: 'src/os_hardware_bridge.hpp',
@@ -614,7 +653,7 @@ export class CodegenRegistry {
       );
     }
 
-    const uxSnippet = emitFrameworkUxForTarget(plugin.id, graph);
+    const uxSnippet = emitFrameworkUxForTarget(plugin.id, graph, options);
     if (uxSnippet) {
       addCompanion(
         'ux',
@@ -629,12 +668,13 @@ export class CodegenRegistry {
           ios_uikit: 'Sources/FrameworkUx.swift',
           swiftui: 'Sources/FrameworkUx.swift',
           appkit: 'Sources/FrameworkUx.swift',
-          windows_phone: 'FrameworkUx.cs',
-          uno_reactor: 'FrameworkUx.cs',
-          winui: 'FrameworkUx.cs',
-          wpf: 'FrameworkUx.cs',
-          winforms: 'FrameworkUx.cs',
-          maui: 'FrameworkUx.cs',
+          windows_phone: `FrameworkUx${dotNetExt}`,
+          uno_reactor: `FrameworkUx${dotNetExt}`,
+          winui: `FrameworkUx${dotNetExt}`,
+          wpf: `FrameworkUx${dotNetExt}`,
+          winforms: `FrameworkUx${dotNetExt}`,
+          maui: `FrameworkUx${dotNetExt}`,
+          vb6: 'modFrameworkUx.bas',
           ferroui: 'src/framework_ux.rs',
           win32: 'src/framework_ux.hpp',
           mfc: 'src/framework_ux.hpp',
@@ -756,25 +796,66 @@ export class CodegenRegistry {
           const refs = addedCompanions.map((c) => `// Wired companion: ${c.path}`).join('\n');
           files[mainAs] = `${refs}\n${files[mainAs]}`;
         }
-      } else if (plugin.language === 'csharp' || plugin.id === 'winui' || plugin.id === 'wpf' || plugin.id === 'maui' || plugin.id === 'windows_phone' || plugin.id === 'uno_reactor' || plugin.id === 'winforms') {
-        const csKey = allKeys.find((k) => /ViewModel\.cs$|Component\.cs$|Form\.cs$/i.test(k)) || allKeys.find((k) => k.endsWith('.cs'));
-        if (csKey) {
-          const usings = addedCompanions
-            .map((c) =>
-              c.kind === 'feat'
-                ? `using ${appIdent}App.Features; // ${c.path}`
-                : c.kind === 'os'
-                  ? `using ${appIdent}App.OsHardware; // ${c.path}`
-                  : `using ${appIdent}App.FrameworkUx; // ${c.path}`
-            )
+      } else if (plugin.id === 'vb6') {
+        const vbpKey = allKeys.find((k) => /\.vbp$/i.test(k));
+        if (vbpKey) {
+          const mods = addedCompanions
+            .map((c) => {
+              const modName = c.path.replace(/^.*\//, '').replace(/\.bas$/i, '');
+              return `Module=${modName}; ${c.path}`;
+            })
             .join('\n');
-          files[csKey] = `${usings}\n${files[csKey]}`;
+          if (!files[vbpKey].includes(mods)) {
+            files[vbpKey] = files[vbpKey].replace(/(^Startup=)/m, `${mods}\n$1`);
+          }
         }
-        // For non-SDK legacy csproj (e.g. Windows Phone) ensure Compile Include entries exist
-        const csprojKey = allKeys.find((k) => k.endsWith('.csproj') && !files[k].includes('Sdk="Microsoft.NET.Sdk'));
-        if (csprojKey) {
-          const compiles = addedCompanions.map((c) => `    <Compile Include="${c.path}" />`).join('\n');
-          files[csprojKey] = files[csprojKey].replace(/<\/ItemGroup>/, `${compiles}\n  </ItemGroup>`);
+      } else if (plugin.language === 'csharp' || plugin.id === 'winui' || plugin.id === 'wpf' || plugin.id === 'maui' || plugin.id === 'windows_phone' || plugin.id === 'uno_reactor' || plugin.id === 'winforms') {
+        if (isVbNet) {
+          const vbKey = allKeys.find((k) => /ViewModel\.vb$|Component\.vb$|Form\.vb$/i.test(k)) || allKeys.find((k) => k.endsWith('.vb'));
+          if (vbKey) {
+            const imports = addedCompanions
+              .map((c) =>
+                c.kind === 'feat'
+                  ? `Imports ${appIdent}App.Features ' ${c.path}`
+                  : c.kind === 'os'
+                    ? `Imports ${appIdent}App.OsHardware ' ${c.path}`
+                    : `Imports ${appIdent}App.FrameworkUx ' ${c.path}`
+              )
+              .join('\n');
+            const optMatches = [...files[vbKey].matchAll(/^[ \t]*Option\s+[^\n]*/gim)];
+            if (optMatches.length > 0) {
+              const lastOpt = optMatches[optMatches.length - 1];
+              const pos = (lastOpt.index ?? 0) + lastOpt[0].length;
+              files[vbKey] = `${files[vbKey].slice(0, pos)}\n${imports}${files[vbKey].slice(pos)}`;
+            } else {
+              files[vbKey] = `${imports}\n${files[vbKey]}`;
+            }
+          }
+          const vbprojKey = allKeys.find((k) => k.endsWith('.vbproj') && !files[k].includes('Sdk="Microsoft.NET.Sdk'));
+          if (vbprojKey) {
+            const compiles = addedCompanions.map((c) => `    <Compile Include="${c.path}" />`).join('\n');
+            files[vbprojKey] = files[vbprojKey].replace(/<\/ItemGroup>/, `${compiles}\n  </ItemGroup>`);
+          }
+        } else {
+          const csKey = allKeys.find((k) => /ViewModel\.cs$|Component\.cs$|Form\.cs$/i.test(k)) || allKeys.find((k) => k.endsWith('.cs'));
+          if (csKey) {
+            const usings = addedCompanions
+              .map((c) =>
+                c.kind === 'feat'
+                  ? `using ${appIdent}App.Features; // ${c.path}`
+                  : c.kind === 'os'
+                    ? `using ${appIdent}App.OsHardware; // ${c.path}`
+                    : `using ${appIdent}App.FrameworkUx; // ${c.path}`
+              )
+              .join('\n');
+            files[csKey] = `${usings}\n${files[csKey]}`;
+          }
+          // For non-SDK legacy csproj (e.g. Windows Phone) ensure Compile Include entries exist
+          const csprojKey = allKeys.find((k) => k.endsWith('.csproj') && !files[k].includes('Sdk="Microsoft.NET.Sdk'));
+          if (csprojKey) {
+            const compiles = addedCompanions.map((c) => `    <Compile Include="${c.path}" />`).join('\n');
+            files[csprojKey] = files[csprojKey].replace(/<\/ItemGroup>/, `${compiles}\n  </ItemGroup>`);
+          }
         }
       }
     }

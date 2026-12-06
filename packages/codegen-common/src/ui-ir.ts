@@ -1358,3 +1358,169 @@ export const transpileExprToFortran = (expr: string, ir: CodegenGraphIR, hint?: 
   transpileExprForLang(expr, ir, 'fortran', selfPrefix, hint);
 export const transpileExprToCobol = (expr: string, ir: CodegenGraphIR, hint?: LeanType) =>
   transpileExprForLang(expr, ir, 'cobol', '', hint);
+
+/* =========================================================================
+ * VISUAL BASIC (.NET & VB6 CLASSIC) TYPE, LITERAL & EXPRESSION TRANSPILERS
+ * ========================================================================= */
+
+export function quotedVbString(value: string): string {
+  return `"${String(value ?? '').replace(/"/g, '""').replace(/\r?\n/g, '" & vbCrLf & "')}"`;
+}
+
+export function leanTypeToVbNet(t: LeanType): string {
+  switch (t) {
+    case 'Bool':
+      return 'Boolean';
+    case 'String':
+      return 'String';
+    case 'Nat':
+    case 'Int':
+    default:
+      return 'Integer';
+  }
+}
+
+export function leanTypeToVb6(t: LeanType): string {
+  switch (t) {
+    case 'Bool':
+      return 'Boolean';
+    case 'String':
+      return 'String';
+    case 'Nat':
+    case 'Int':
+    default:
+      return 'Long';
+  }
+}
+
+export function formatVbLiteral(val: unknown, t: LeanType): string {
+  if (t === 'Bool') return val ? 'True' : 'False';
+  if (t === 'String') return quotedVbString(String(val ?? ''));
+  const n = Math.trunc(Number(val) || 0);
+  return String(t === 'Nat' ? Math.max(0, n) : n);
+}
+
+function astToVb(
+  node: ExprAst,
+  ir: CodegenGraphIR,
+  dialect: 'vbnet' | 'vb6',
+  selfPrefix: string,
+  hint?: LeanType
+): string {
+  const isVbNet = dialect === 'vbnet';
+  switch (node.kind) {
+    case 'literal':
+      if (node.valueType === 'boolean') return node.value ? 'True' : 'False';
+      if (node.valueType === 'number') return String(Math.trunc(Number(node.value)));
+      return quotedVbString(String(node.value));
+    case 'ident': {
+      const st = ir.stateByName.get(node.name);
+      if (st) return `${selfPrefix}${st.pascal}`;
+      const cmp = ir.computedByName.get(node.name);
+      if (cmp) return `${selfPrefix}${cmp.pascal}`;
+      if (node.name === 'true') return 'True';
+      if (node.name === 'false') return 'False';
+      return toPascalCase(node.name);
+    }
+    case 'member': {
+      const obj = astToVb(node.object, ir, dialect, selfPrefix);
+      if (node.property === 'length') return isVbNet ? `${obj}.Length` : `Len(${obj})`;
+      return `${obj}.${toPascalCase(node.property)}`;
+    }
+    case 'unary': {
+      const a = astToVb(node.arg, ir, dialect, selfPrefix);
+      return node.op === '!' ? `(Not (${a}))` : `(-(${a}))`;
+    }
+    case 'binary': {
+      const l = astToVb(node.left, ir, dialect, selfPrefix);
+      const r = astToVb(node.right, ir, dialect, selfPrefix);
+      if (node.op === '/') {
+        return isVbNet
+          ? `If((${r}) = 0, 0, (${l}) \\ (${r}))`
+          : `IIf((${r}) = 0, 0, (${l}) \\ IIf((${r}) = 0, 1, (${r})))`;
+      }
+      if (node.op === '%') {
+        return isVbNet
+          ? `If((${r}) = 0, 0, (${l}) Mod (${r}))`
+          : `IIf((${r}) = 0, 0, (${l}) Mod IIf((${r}) = 0, 1, (${r})))`;
+      }
+      if (node.op === '-' && hint === 'Nat') {
+        return isVbNet
+          ? `Math.Max(0, (${l}) - (${r}))`
+          : `IIf((${l}) - (${r}) < 0, 0, (${l}) - (${r}))`;
+      }
+      const vbOp =
+        node.op === '===' || node.op === '==' ? '=' :
+        node.op === '!==' || node.op === '!=' ? '<>' :
+        node.op === '&&' ? (isVbNet ? 'AndAlso' : 'And') :
+        node.op === '||' ? (isVbNet ? 'OrElse' : 'Or') :
+        node.op;
+      return `(${l} ${vbOp} ${r})`;
+    }
+    case 'ternary': {
+      const t = astToVb(node.test, ir, dialect, selfPrefix);
+      const c = astToVb(node.consequent, ir, dialect, selfPrefix, hint);
+      const a = astToVb(node.alternate, ir, dialect, selfPrefix, hint);
+      return isVbNet ? `If(${t}, ${c}, ${a})` : `IIf(${t}, ${c}, ${a})`;
+    }
+    case 'call': {
+      const args = node.args.map((a) => astToVb(a, ir, dialect, selfPrefix));
+      if (node.callee.kind === 'member') {
+        const m = node.callee.property;
+        if (node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+          if (isVbNet) {
+            if (m === 'min') return `Math.Min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+            if (m === 'max') return `Math.Max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+            if (m === 'abs') return `Math.Abs(${args[0] ?? '0'})`;
+          } else {
+            if (m === 'min') return `IIf((${args[0] ?? '0'}) < (${args[1] ?? '0'}), (${args[0] ?? '0'}), (${args[1] ?? '0'}))`;
+            if (m === 'max') return `IIf((${args[0] ?? '0'}) > (${args[1] ?? '0'}), (${args[0] ?? '0'}), (${args[1] ?? '0'}))`;
+            if (m === 'abs') return `Abs(${args[0] ?? '0'})`;
+          }
+        }
+        const target = astToVb(node.callee.object, ir, dialect, selfPrefix);
+        if (m === 'trim') return isVbNet ? `${target}.Trim()` : `Trim$(${target})`;
+        if (m === 'toLowerCase') return isVbNet ? `${target}.ToLowerInvariant()` : `LCase$(${target})`;
+        if (m === 'toUpperCase') return isVbNet ? `${target}.ToUpperInvariant()` : `UCase$(${target})`;
+        if (m === 'includes' || m === 'contains') {
+          return isVbNet ? `${target}.Contains(${args[0] ?? '""'})` : `(InStr(1, ${target}, ${args[0] ?? '""'}) > 0)`;
+        }
+      }
+      return args[0] ?? '0';
+    }
+    default:
+      return '0';
+  }
+}
+
+export function transpileExprToVbNet(
+  expr: string,
+  ir: CodegenGraphIR,
+  hint?: LeanType,
+  selfPrefix = ''
+): string {
+  try {
+    const ast = ExprEngine.parse(expr);
+    const out = astToVb(ast, ir, 'vbnet', selfPrefix, hint);
+    if (hint === 'Nat') return `Math.Max(0, ${out})`;
+    return out;
+  } catch {
+    return hint === 'Bool' ? 'True' : hint === 'String' ? '""' : '0';
+  }
+}
+
+export function transpileExprToVb6(
+  expr: string,
+  ir: CodegenGraphIR,
+  hint?: LeanType,
+  selfPrefix = ''
+): string {
+  try {
+    const ast = ExprEngine.parse(expr);
+    const out = astToVb(ast, ir, 'vb6', selfPrefix, hint);
+    if (hint === 'Nat') return `IIf((${out}) < 0, 0, (${out}))`;
+    return out;
+  } catch {
+    return hint === 'Bool' ? 'True' : hint === 'String' ? '""' : '0';
+  }
+}

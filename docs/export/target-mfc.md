@@ -128,7 +128,7 @@ CCartCalculatorApp theApp;
 | File Path | Role |
 | :--- | :--- |
 | `resource.h` | Generated source / configuration artifact |
-| `CartCalculator.rc` | Declarative UI layout / resource template |
+| `CartCalculator.rc` | Declarative UI layout / form resource template |
 | `CartCalculatorDlg.h` | Generated source / configuration artifact |
 | `CartCalculatorDlg.cpp` | Generated source / configuration artifact |
 | `CMakeLists.txt` | Native build manifest / project configuration |
@@ -183,7 +183,7 @@ cmake --build build --config Release
 
 - **[Win32 API (Pure C / C++)](./target-win32.md)** — Windows Native · Pure Win32 API · Zero Dependencies
 - **[Qt 6 (C++20 / QML & Widgets)](./target-qt.md)** — Linux · Windows · macOS · Qt 6.8 QML / Widgets
-- **[Windows Forms (.NET)](./target-winforms.md)** — Windows Desktop · .NET 8/9 · System.Windows.Forms
+- **[Windows Forms (.NET · C# / VB.NET)](./target-winforms.md)** — Windows Desktop · .NET 8/9 · System.Windows.Forms (C# / VB.NET)
 - **[Export & 26-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**

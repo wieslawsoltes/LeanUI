@@ -3,7 +3,7 @@
 **LeanUI** is a visual IDE and formal verification framework for building reliable, accessible applications. Design your app's data, domain, state, logic, UI, OS/hardware/mobile integrations, cross-framework UX patterns, 2D/3D graphics, rich documents, media DSP pipelines, Office Ribbons, banded reports, provable forms, and full Office OpenXML/PDF packages visually — **prove invariants mathematically with Lean 4**, inspect in **3D CAD Explode & 3D Orbit**, test at **10,000+ view scale**, and export idiomatic code to **all 26 native targets** (Web, Mobile, .NET, Native OS Desktop, Rust, Systems/Mainframe & x86-64 Win32 Assembly) plus native binary **Figma (`.fig`)** and **Sketch (`.sketch`)** files.
 
 > [!TIP]
-> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all **111 guides & articles**, **26 export targets**, **234 node kinds**, and **76 MCP tools** instantaneously.
+> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all **112 guides & articles**, **27 export targets (including C# / VB.NET & VB6)**, **234 node kinds**, and **76 MCP tools** instantaneously.
 
 ---
 
@@ -43,20 +43,20 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 ---
 
-## Granular Curriculum Map (11 Tracks · 111 Pages · 100% Visual Annotated Coverage)
+## Granular Curriculum Map (11 Tracks · 112 Pages · 100% Visual Annotated Coverage)
 
-### 📦 Export & 26-Target CodeGen Chapter (5 Core Guides + 26 Dedicated Per-Target Articles)
-- **[Export & 26-Target Overview Hub](./export/00-export-overview.md)** — Complete 6-category architecture overview, `CodegenGraphIR`, Export Modes matrix, and real compiler verification guarantees.
+### 📦 Export & 27-Target CodeGen Chapter (5 Core Guides + 27 Dedicated Per-Target Articles)
+- **[Export & 27-Target Overview Hub](./export/00-export-overview.md)** — Complete 6-category architecture overview, `CodegenGraphIR`, Export Modes matrix, C# / VB.NET dual-language .NET support, VB6, and real compiler verification guarantees.
 - **[Multi-Output Split Panels, Export Wizard & Export All](./export/01-export-wizard-and-multi-output.md)** — Flexible document & tool panel splits, side-by-side live code views, per-target option configuration, and Export All ZIP bundle layout.
 - **[CLI Export, CI/CD Pipelines & MCP Export Tools](./export/02-cli-and-automation-export.md)** — Complete `@leanui/cli` flag reference (`--targets all`, `--target-opt`, `--export-all-zip`), GitHub Actions CI recipes, and MCP export tools.
 - **[Figma (.fig), Sketch (.sketch), Diagrams & Office OpenXML Export](./export/03-design-and-diagram-export.md)** — Native binary `.fig` & `.sketch` read/write codecs, Figma Plugins, SVG/PNG/PDF decks, and `.docx`/`.xlsx`/`.pptx`.
-- **[Companion Runtimes, OS/Hardware & Cross-Framework UX Parity](./export/04-companion-runtimes-and-feature-parity.md)** — Automatic `LeanUIFeatures.*`, `OsHardwareBridge.*`, and `FrameworkUx.*` wiring across all 26 targets with language-aware single-file merging.
-- **All 26 Dedicated Per-Target Articles**:
+- **[Companion Runtimes, OS/Hardware & Cross-Framework UX Parity](./export/04-companion-runtimes-and-feature-parity.md)** — Automatic `LeanUIFeatures.*`, `OsHardwareBridge.*`, and `FrameworkUx.*` wiring across all 27 targets with language-aware single-file merging.
+- **All 27 Dedicated Per-Target Articles**:
   - **Formal (1)**: [Lean 4](./export/target-lean.md)
   - **Web & Rich Media (3)**: [Standalone HTML5](./export/target-html.md) · [React + TypeScript](./export/target-react.md) · [Adobe Flash (AS3 / Flex)](./export/target-flash.md)
-  - **Mobile (6)**: [React Native](./export/target-react-native.md) · [Android (Java)](./export/target-android-java.md) · [Android with Kotlin (Compose)](./export/target-android-kotlin.md) · [iOS (UIKit)](./export/target-ios-uikit.md) · [iOS & macOS with SwiftUI](./export/target-swiftui.md) · [Windows Phone](./export/target-windows-phone.md)
-  - **.NET (5)**: [Uno Platform 7](./export/target-uno-reactor.md) · [WinUI 3](./export/target-winui.md) · [WPF](./export/target-wpf.md) · [Windows Forms](./export/target-winforms.md) · [.NET MAUI](./export/target-maui.md)
-  - **Native OS & Desktop (8)**: [FerroUI (Rust)](./export/target-ferroui.md) · [Win32 API (C/C++)](./export/target-win32.md) · [MFC (C++)](./export/target-mfc.md) · [macOS AppKit](./export/target-appkit.md) · [Qt 6](./export/target-qt.md) · [GTK 4](./export/target-gtk.md) · [Linux Native (X11/Wayland)](./export/target-x11-motif.md) · [FLTK 1.4](./export/target-fltk.md)
+  - **Mobile (6)**: [React Native](./export/target-react-native.md) · [Android (Java)](./export/target-android-java.md) · [Android with Kotlin (Compose)](./export/target-android-kotlin.md) · [iOS (UIKit)](./export/target-ios-uikit.md) · [iOS & macOS with SwiftUI](./export/target-swiftui.md) · [Windows Phone (C# / VB.NET)](./export/target-windows-phone.md)
+  - **.NET (5 · C# & VB.NET)**: [Uno Platform 7](./export/target-uno-reactor.md) · [WinUI 3](./export/target-winui.md) · [WPF](./export/target-wpf.md) · [Windows Forms](./export/target-winforms.md) · [.NET MAUI](./export/target-maui.md)
+  - **Native OS & Desktop (9)**: [FerroUI (Rust)](./export/target-ferroui.md) · [Win32 API (C/C++)](./export/target-win32.md) · [MFC (C++)](./export/target-mfc.md) · [Visual Basic 6.0 (VB6)](./export/target-vb6.md) · [macOS AppKit](./export/target-appkit.md) · [Qt 6](./export/target-qt.md) · [GTK 4](./export/target-gtk.md) · [Linux Native (X11/Wayland)](./export/target-x11-motif.md) · [FLTK 1.4](./export/target-fltk.md)
   - **Systems, Mainframe & ASM (3)**: [Win32 Assembly (x86-64)](./export/target-win32-asm.md) · [COBOL](./export/target-cobol.md) · [Fortran](./export/target-fortran.md)
 
 ### 1. 🏛️ How LeanUI Works — 7-Part Architecture & Capabilities Series

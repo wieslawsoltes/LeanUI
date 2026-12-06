@@ -33,6 +33,7 @@ import {
   fortranCodegenPlugin,
   win32AsmCodegenPlugin
 } from './targets/systems-targets.js';
+import { vb6CodegenPlugin } from './targets/vb6-target.js';
 
 // Enrich legacy core plugins with category, platformSummary, and Studio/CLI aliases
 const enrichedCorePlugins: CodegenPlugin[] = [
@@ -57,7 +58,7 @@ const enrichedCorePlugins: CodegenPlugin[] = [
   {
     ...unoReactorCodegenPlugin,
     category: 'dotnet',
-    platformSummary: 'Uno Platform 7 · C# Reactor (MVU) / MVVM + XAML (Cross-Platform)',
+    platformSummary: 'Uno Platform 7 · C# & VB.NET Reactor (MVU) / MVVM + XAML (Cross-Platform)',
     aliases: ['uno']
   },
   {
@@ -92,6 +93,7 @@ export const BUILTIN_CODEGEN_PLUGINS: readonly CodegenPlugin[] = [
   enrichedCorePlugins[4],
   win32CodegenPlugin,
   mfcCodegenPlugin,
+  vb6CodegenPlugin,
   appkitCodegenPlugin,
   qtCodegenPlugin,
   gtkCodegenPlugin,
@@ -104,7 +106,7 @@ export const BUILTIN_CODEGEN_PLUGINS: readonly CodegenPlugin[] = [
 ];
 
 /**
- * Default pre-populated LeanUI codegen plugin registry containing all 21+ built-in targets (26 total!).
+ * Default pre-populated LeanUI codegen plugin registry containing all 27 built-in targets.
  * Register additional custom target plugins at runtime via `defaultCodegenRegistry.register(myPlugin)`.
  */
 export const defaultCodegenRegistry: CodegenRegistry = createCodegenRegistry(BUILTIN_CODEGEN_PLUGINS);

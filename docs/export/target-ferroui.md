@@ -139,8 +139,8 @@ pub fn reduce(state: &CartCalculatorState, action: CartCalculatorAction) -> Cart
 | :--- | :--- |
 | `Cargo.toml` | Native build manifest / project configuration |
 | `build.rs` | Generated source / configuration artifact |
-| `src/main.rs` | Application bootstrap entry point |
-| `src/app.rs` | Application bootstrap entry point |
+| `src/main.rs` | Application bootstrap entry point / standard module |
+| `src/app.rs` | Application bootstrap entry point / standard module |
 | `README.md` | Generated target quickstart & build instructions |
 | `specs/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `specs/lean-toolchain` | Generated source / configuration artifact |

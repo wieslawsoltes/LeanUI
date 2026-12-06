@@ -27,7 +27,8 @@ Every target emits companion files following its ecosystem's exact naming, direc
 | **TypeScript / Web** | `react`, `react_native` | `src/leanuiFeatures.ts` | `src/osHardwareBridge.ts` | `src/frameworkUx.ts` | Imported directly by TS/Vite/Expo bundler |
 | **HTML5 / Lean 4** | `html`, `lean` | Inline `<script>` / Lean `namespace` | Inline `<script>` / Lean `structure` | Inline `<script>` / Lean `structure` | Self-contained single file |
 | **ActionScript 3** | `flash` | `src/LeanUIFeatures.as` | `src/OsHardwareBridge.as` | `src/FrameworkUx.as` | `src/` classpath in `build.sh` (`mxmlc`) |
-| **.NET (C#)** | `uno_reactor`, `winui`, `wpf`, `winforms`, `maui`, `windows_phone` | `LeanUIFeatures.cs` (or `<App>/LeanUIFeatures.cs`) | `OsHardwareBridge.cs` | `FrameworkUx.cs` | Auto-included by SDK-style `.csproj` |
+| **.NET (C# & VB.NET)** | `uno_reactor`, `winui`, `wpf`, `winforms`, `maui`, `windows_phone` | `LeanUIFeatures.cs` / `.vb` | `OsHardwareBridge.cs` / `.vb` | `FrameworkUx.cs` / `.vb` | Auto-included by SDK-style `.csproj` / `.vbproj` + `using`/`Imports` wired |
+| **Visual Basic 6.0** | `vb6` | `modLeanUIFeatures.bas` | `modOsHardware.bas` | `modFrameworkUx.bas` | Auto-registered as `Module=mod...; mod....bas` in `<App>.vbp` |
 | **Swift / Apple** | `swiftui`, `ios_uikit`, `appkit` | `Sources/LeanUIFeatures.swift` | `Sources/OsHardwareBridge.swift` | `Sources/FrameworkUx.swift` | Auto-compiled by `Package.swift` target |
 | **Android Java / Kotlin** | `android_java`, `android_kotlin` | `.../LeanUIFeatures.{java,kt}` | `.../OsHardwareBridge.{java,kt}` | `.../FrameworkUx.{java,kt}` | Auto-compiled by Gradle `app/src/main` |
 | **Rust** | `ferroui` | `src/leanui_features.rs` | `src/os_hardware_bridge.rs` | `src/framework_ux.rs` | Declared `mod ...;` in `src/main.rs` & `Cargo.toml` |

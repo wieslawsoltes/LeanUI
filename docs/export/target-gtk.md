@@ -139,9 +139,9 @@ private:
 
 | File Path | Role |
 | :--- | :--- |
-| `main.cpp` | Application bootstrap entry point |
-| `window.ui` | Declarative UI layout / resource template |
-| `window.blp` | Declarative UI layout / resource template |
+| `main.cpp` | Application bootstrap entry point / standard module |
+| `window.ui` | Declarative UI layout / form resource template |
+| `window.blp` | Declarative UI layout / form resource template |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
 | `meson.build` | Native build manifest / project configuration |

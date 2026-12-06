@@ -455,10 +455,111 @@ function emitSystemsFrameworkUx(targetId: string, appIdent: string, sum: Framewo
   ].join('\n');
 }
 
-export function emitFrameworkUxForTarget(targetId: string, graph: SpecGraph): string {
+function emitVbNetFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary, frameworkLabel: string): string {
+  const routes = sum.routes.length ? sum.routes : [{ name: 'Home', path: '/', title: 'Home', deepLinkUri: 'leanui://home', requiresAuth: false }];
+  const spring0 = sum.animations[0];
+  const vl = sum.virtualLists[0];
+  const locale = sum.a11yControllers[0]?.defaultLocale || sum.locales[0]?.localeCode || 'en-US';
+  return [
+    ``,
+    `' =========================================================================`,
+    `' LeanUI Cross-Framework Modern UI Layer (${frameworkLabel} · VB.NET)`,
+    `' Pillars: ${sum.activePillars.join(', ')}`,
+    `' =========================================================================`,
+    `Imports System`,
+    `Imports System.Collections.Generic`,
+    ``,
+    `Namespace ${appIdent}App.FrameworkUx`,
+    `    Public NotInheritable Class ${appIdent}UxCoordinator`,
+    `        Public ReadOnly BackStack As New Stack(Of String)()`,
+    `        Public Property Authenticated As Boolean = True`,
+    `        Public Property LocaleCode As String = ${JSON.stringify(locale)}`,
+    `        Public Property IsRtl As Boolean = ${sum.a11yControllers[0]?.rtlEnabled ? 'True' : 'False'}`,
+    `        Public Property ReducedMotion As Boolean = ${sum.a11yControllers[0]?.reducedMotion ? 'True' : 'False'}`,
+    `        Public Const SpringStiffness As Double = ${spring0?.stiffness ?? 280}R`,
+    `        Public Const SpringDamping As Double = ${spring0?.damping ?? 24}R`,
+    `        Public Const VirtualItemCount As Integer = ${vl?.itemCount ?? 10000}`,
+    `        Public Const VirtualItemHeight As Double = ${vl?.itemHeightPx ?? 44}R`,
+    ``,
+    `        Public Sub New()`,
+    `            BackStack.Push(${JSON.stringify(routes[0].path)})`,
+    `        End Sub`,
+    ``,
+    `        Public Function Navigate(ByVal path As String, Optional ByVal requiresAuth As Boolean = False) As Boolean`,
+    `            If requiresAuth AndAlso Not Authenticated Then Return False`,
+    `            BackStack.Push(path)`,
+    `            Return True`,
+    `        End Function`,
+    ``,
+    `        Public Function ClassifyBreakpoint(ByVal widthPx As Integer) As String`,
+    `            If widthPx < 600 Then Return "Compact"`,
+    `            If widthPx < 960 Then Return "Medium"`,
+    `            If widthPx < 1280 Then Return "Expanded"`,
+    `            Return "Large"`,
+    `        End Function`,
+    `    End Class`,
+    `End Namespace`,
+    ``
+  ].join('\n');
+}
+
+function emitVb6FrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): string {
+  const routes = sum.routes.length ? sum.routes : [{ name: 'Home', path: '/', title: 'Home', deepLinkUri: 'leanui://home', requiresAuth: false }];
+  const spring0 = sum.animations[0];
+  const vl = sum.virtualLists[0];
+  const locale = (sum.a11yControllers[0]?.defaultLocale || sum.locales[0]?.localeCode || 'en-US').replace(/"/g, '""');
+  return [
+    `Attribute VB_Name = "modFrameworkUx"`,
+    `Option Explicit`,
+    `' =========================================================================`,
+    `' LeanUI Cross-Framework Modern UI Layer (Visual Basic 6.0)`,
+    `' Pillars: ${sum.activePillars.join(', ')}`,
+    `' =========================================================================`,
+    `Public Const UX_SPRING_STIFFNESS As Double = ${spring0?.stiffness ?? 280}`,
+    `Public Const UX_SPRING_DAMPING As Double = ${spring0?.damping ?? 24}`,
+    `Public Const UX_VIRTUAL_ITEM_COUNT As Long = ${vl?.itemCount ?? 10000}`,
+    `Public Const UX_DEFAULT_LOCALE As String = "${locale}"`,
+    `Public g_CurrentRoute As String`,
+    `Public g_UxAuthenticated As Boolean`,
+    ``,
+    `Public Sub UxInitRouter()`,
+    `    g_UxAuthenticated = True`,
+    `    g_CurrentRoute = "${routes[0].path.replace(/"/g, '""')}"`,
+    `End Sub`,
+    ``,
+    `Public Function UxNavigate(ByVal targetPath As String, ByVal requiresAuth As Boolean) As Boolean`,
+    `    If requiresAuth And (Not g_UxAuthenticated) Then`,
+    `        UxNavigate = False`,
+    `        Exit Function`,
+    `    End If`,
+    `    g_CurrentRoute = targetPath`,
+    `    UxNavigate = True`,
+    `End Function`,
+    ``,
+    `Public Function UxClassifyBreakpoint(ByVal widthPx As Long) As String`,
+    `    If widthPx < 600 Then`,
+    `        UxClassifyBreakpoint = "Compact"`,
+    `    ElseIf widthPx < 960 Then`,
+    `        UxClassifyBreakpoint = "Medium"`,
+    `    ElseIf widthPx < 1280 Then`,
+    `        UxClassifyBreakpoint = "Expanded"`,
+    `    Else`,
+    `        UxClassifyBreakpoint = "Large"`,
+    `    End If`,
+    `End Function`,
+    ``
+  ].join('\n');
+}
+
+export function emitFrameworkUxForTarget(
+  targetId: string,
+  graph: SpecGraph,
+  options?: Record<string, unknown>
+): string {
   const sum = extractFrameworkUxSummary(graph);
   if (!sum.hasFrameworkUx) return '';
   const appIdent = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
+  const isVbNet = options?.language === 'vbnet';
 
   switch (targetId) {
     case 'lean': return emitLeanFrameworkUx(appIdent, sum);
@@ -470,12 +571,13 @@ export function emitFrameworkUxForTarget(targetId: string, graph: SpecGraph): st
     case 'appkit': return emitSwiftFrameworkUx(appIdent, sum, 'AppKit');
     case 'android_kotlin': return emitKotlinComposeFrameworkUx(appIdent, sum);
     case 'android_java': return emitJavaFrameworkUx(appIdent, sum);
-    case 'uno_reactor': return emitCSharpFrameworkUx(appIdent, sum, 'Uno Platform 7 Reactor');
-    case 'winui': return emitCSharpFrameworkUx(appIdent, sum, 'WinUI 3');
-    case 'wpf': return emitCSharpFrameworkUx(appIdent, sum, 'WPF');
-    case 'winforms': return emitCSharpFrameworkUx(appIdent, sum, 'Windows Forms');
-    case 'maui': return emitCSharpFrameworkUx(appIdent, sum, '.NET MAUI');
-    case 'windows_phone': return emitCSharpFrameworkUx(appIdent, sum, 'Windows Phone');
+    case 'uno_reactor': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'Uno Platform 7') : emitCSharpFrameworkUx(appIdent, sum, 'Uno Platform 7 Reactor');
+    case 'winui': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'WinUI 3') : emitCSharpFrameworkUx(appIdent, sum, 'WinUI 3');
+    case 'wpf': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'WPF') : emitCSharpFrameworkUx(appIdent, sum, 'WPF');
+    case 'winforms': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'Windows Forms') : emitCSharpFrameworkUx(appIdent, sum, 'Windows Forms');
+    case 'maui': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, '.NET MAUI') : emitCSharpFrameworkUx(appIdent, sum, '.NET MAUI');
+    case 'windows_phone': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'Windows Phone') : emitCSharpFrameworkUx(appIdent, sum, 'Windows Phone');
+    case 'vb6': return emitVb6FrameworkUx(appIdent, sum);
     case 'ferroui': return emitRustFrameworkUx(appIdent, sum);
     case 'win32': return emitCppOrCFrameworkUx(appIdent, sum, 'Win32 API', false);
     case 'mfc': return emitCppOrCFrameworkUx(appIdent, sum, 'MFC', false);

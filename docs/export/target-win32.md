@@ -137,7 +137,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
 | File Path | Role |
 | :--- | :--- |
-| `main.cpp` | Application bootstrap entry point |
+| `main.cpp` | Application bootstrap entry point / standard module |
 | `CMakeLists.txt` | Native build manifest / project configuration |
 | `build.bat` | Native build manifest / project configuration |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
@@ -192,7 +192,7 @@ cmake -B build && cmake --build build --config Release
 
 - **[MFC (Microsoft Foundation Classes C++)](./target-mfc.md)** — Windows Native · MFC C++17/20 · CDialogEx + .rc
 - **[Win32 Assembly (x86-64 MASM / NASM)](./target-win32-asm.md)** — Windows x86-64 Bare-Metal · Win32 API Assembly (MASM / NASM / FASM)
-- **[Windows Forms (.NET)](./target-winforms.md)** — Windows Desktop · .NET 8/9 · System.Windows.Forms
+- **[Windows Forms (.NET · C# / VB.NET)](./target-winforms.md)** — Windows Desktop · .NET 8/9 · System.Windows.Forms (C# / VB.NET)
 - **[Export & 26-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**

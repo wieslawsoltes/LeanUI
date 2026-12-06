@@ -250,6 +250,24 @@ export function highlightActionScriptLine(rawLine: string): string {
   });
 }
 
+export function highlightVbLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*(?:'|REM\b)/i.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /('.*$)|(&quot;(?:&quot;&quot;|[^&])*?&quot;)|(\b(?:Option|Explicit|Strict|Infer|Imports|Namespace|Module|Class|Structure|Interface|Enum|Public|Private|Friend|Protected|Partial|Shared|NotInheritable|MustInherit|Overrides|Overridable|ReadOnly|WriteOnly|Inherits|Implements|Sub|Function|Property|Get|Set|Let|End|Dim|Const|As|New|ByVal|ByRef|Optional|ParamArray|If|Then|Else|ElseIf|Select|Case|For|Each|To|Step|Next|Do|While|Until|Loop|With|Exit|Return|AndAlso|OrElse|And|Or|Not|Xor|Mod|Is|IsNot|TypeOf|DirectCast|TryCast|CType|CInt|CLng|CDbl|CStr|CBool|IIf|True|False|Nothing|Me|MyBase|Event|RaiseEvent|AddHandler|RemoveHandler|WithEvents|Handles|Declare|Lib|Alias|Begin|Attribute|VERSION|Try|Catch|Finally|Throw|Using|Async|Await|Of)\b)|(\b(?:Integer|Long|Double|Single|Decimal|Boolean|String|Object|Date|DateTime|DateTimeOffset|Byte|Short|Char|Variant|Collection|List|IReadOnlyList|Dictionary|ObservableCollection|ICommand|INotifyPropertyChanged|PropertyChangedEventHandler|PropertyChangedEventArgs|EventHandler|Action|Func|Form|Control|Button|Label|TextBox|CheckBox|TrackBar|ProgressBar|FlowLayoutPanel|ListBox|Window|Page|ContentPage|Application|Math|VB\.Form|VB\.Label|VB\.CommandButton|VB\.TextBox|VB\.CheckBox|VB\.ListBox|VB\.HScrollBar|VB\.Frame)\b)|(\b\d+(?:\.\d+)?\b)/gi;
+
+  return escaped.replace(tokenRe, (m, cm, str, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
 export function highlightCodeLine(language: string, rawLine: string): string {
   switch (language) {
     case 'lean':
@@ -260,6 +278,10 @@ export function highlightCodeLine(language: string, rawLine: string): string {
       return highlightTsxLine(rawLine);
     case 'csharp':
       return highlightCSharpLine(rawLine);
+    case 'vbnet':
+    case 'vb':
+    case 'vb6':
+      return highlightVbLine(rawLine);
     case 'rust':
       return highlightRustLine(rawLine);
     case 'xaml':

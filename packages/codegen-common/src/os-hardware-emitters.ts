@@ -1002,12 +1002,111 @@ end module ${appIdent.toLowerCase()}_os_hardware_bridge
 `;
 }
 
+export function emitOsHardwareVbNet(
+  targetId: 'winui' | 'wpf' | 'winforms' | 'maui' | 'uno_reactor' | 'windows_phone',
+  graph: SpecGraph
+): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { appIdent, winTitle, winW, winH, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  return [
+    ``,
+    `' ============================================================================`,
+    `' VB.NET OS Integration, Hardware, Mobile & Touch Bridge (${targetId})`,
+    `' Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}`,
+    `' ============================================================================`,
+    `Imports System`,
+    `Imports System.Collections.Generic`,
+    ``,
+    `Namespace ${appIdent}App.OsHardware`,
+    `    Public NotInheritable Class ${appIdent}OsHardwareBridge`,
+    `        Public Const WindowTitle As String = "${escStr(winTitle)}"`,
+    `        Public Const WindowWidth As Integer = ${winW}`,
+    `        Public Const WindowHeight As Integer = ${winH}`,
+    `        Public Const SerialBaudRate As Integer = ${baud}`,
+    `        Public Const Capabilities As String = "${escStr(capsCsv)}"`,
+    `        Private _clipboardBuffer As String = ""`,
+    ``,
+    `        Public Sub WriteClipboardText(ByVal text As String)`,
+    `            _clipboardBuffer = If(text, "")`,
+    `        End Sub`,
+    ``,
+    `        Public Function ReadClipboardText() As String`,
+    `            Return _clipboardBuffer`,
+    `        End Function`,
+    ``,
+    `        Public Function OpenFilePicker(ByVal title As String, ByVal filter As String) As String`,
+    `            Return title & "|" & filter`,
+    `        End Function`,
+    ``,
+    `        Public Function RequestPermission(ByVal capability As String) As Boolean`,
+    `            Return Not String.IsNullOrWhiteSpace(capability)`,
+    `        End Function`,
+    ``,
+    `        Public Sub TriggerHaptic(ByVal intensity As String)`,
+    `            ' Native haptic/feedback dispatch (${targetId})`,
+    `        End Sub`,
+    `    End Class`,
+    `End Namespace`,
+    ``
+  ].join('\n');
+}
+
+export function emitOsHardwareVb6(graph: SpecGraph): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { winTitle, winW, winH, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  const safeTitle = winTitle.replace(/"/g, '""');
+  const safeCaps = capsCsv.replace(/"/g, '""');
+  return [
+    `Attribute VB_Name = "modOsHardware"`,
+    `Option Explicit`,
+    `' ============================================================================`,
+    `' Visual Basic 6.0 OS Integration, Pickers, Windowing & Hardware Win32 Bridge`,
+    `' Window: "${safeTitle}" (${winW}x${winH}) | Capabilities: ${safeCaps}`,
+    `' ============================================================================`,
+    `Private Declare Function BeepApi Lib "kernel32" Alias "Beep" (ByVal dwFreq As Long, ByVal dwDuration As Long) As Long`,
+    `Private Declare Function ShellExecuteA Lib "shell32.dll" (ByVal hwnd As Long, ByVal lpOperation As String, ByVal lpFile As String, ByVal lpParameters As String, ByVal lpDirectory As String, ByVal nShowCmd As Long) As Long`,
+    ``,
+    `Public Const OS_WINDOW_TITLE As String = "${safeTitle}"`,
+    `Public Const OS_WINDOW_WIDTH_PX As Long = ${winW}`,
+    `Public Const OS_WINDOW_HEIGHT_PX As Long = ${winH}`,
+    `Public Const OS_SERIAL_BAUD As Long = ${baud}`,
+    `Public Const OS_CAPABILITIES As String = "${safeCaps}"`,
+    ``,
+    `Public Sub OsWriteClipboard(ByVal textVal As String)`,
+    `    Clipboard.Clear`,
+    `    Clipboard.SetText textVal`,
+    `End Sub`,
+    ``,
+    `Public Function OsReadClipboard() As String`,
+    `    OsReadClipboard = Clipboard.GetText()`,
+    `End Function`,
+    ``,
+    `Public Sub OsOpenDeepLink(ByVal hwnd As Long, ByVal uri As String)`,
+    `    Call ShellExecuteA(hwnd, "open", uri, vbNullString, vbNullString, 1)`,
+    `End Sub`,
+    ``,
+    `Public Sub OsNotifyFeedback(ByVal freqHz As Long, ByVal durationMs As Long)`,
+    `    Call BeepApi(freqHz, durationMs)`,
+    `End Sub`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * 9. UNIVERSAL DISPATCHER COVERING ALL 26 REGISTERED CODEGEN TARGETS
+ * 9. UNIVERSAL DISPATCHER COVERING ALL 27 REGISTERED CODEGEN TARGETS
  * ========================================================================= */
 
-export function emitOsHardwareForTarget(targetId: string, graph: SpecGraph): string {
+export function emitOsHardwareForTarget(
+  targetId: string,
+  graph: SpecGraph,
+  options?: Record<string, unknown>
+): string {
   const id = String(targetId || '').toLowerCase();
+  const isVbNet = options?.language === 'vbnet';
   switch (id) {
     case 'lean':
       return emitOsHardwareLean(graph);
@@ -1038,18 +1137,20 @@ export function emitOsHardwareForTarget(targetId: string, graph: SpecGraph): str
       return emitOsHardwareApple('appkit', graph);
     case 'windows_phone':
     case 'wp8':
-      return emitOsHardwareDotNet('windows_phone', graph);
+      return isVbNet ? emitOsHardwareVbNet('windows_phone', graph) : emitOsHardwareDotNet('windows_phone', graph);
     case 'uno_reactor':
     case 'uno':
-      return emitOsHardwareDotNet('uno_reactor', graph);
+      return isVbNet ? emitOsHardwareVbNet('uno_reactor', graph) : emitOsHardwareDotNet('uno_reactor', graph);
     case 'winui':
-      return emitOsHardwareDotNet('winui', graph);
+      return isVbNet ? emitOsHardwareVbNet('winui', graph) : emitOsHardwareDotNet('winui', graph);
     case 'wpf':
-      return emitOsHardwareDotNet('wpf', graph);
+      return isVbNet ? emitOsHardwareVbNet('wpf', graph) : emitOsHardwareDotNet('wpf', graph);
     case 'winforms':
-      return emitOsHardwareDotNet('winforms', graph);
+      return isVbNet ? emitOsHardwareVbNet('winforms', graph) : emitOsHardwareDotNet('winforms', graph);
     case 'maui':
-      return emitOsHardwareDotNet('maui', graph);
+      return isVbNet ? emitOsHardwareVbNet('maui', graph) : emitOsHardwareDotNet('maui', graph);
+    case 'vb6':
+      return emitOsHardwareVb6(graph);
     case 'ferroui':
     case 'ferro':
       return emitOsHardwareRust(graph);
