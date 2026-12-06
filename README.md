@@ -1,145 +1,171 @@
 # LeanUI
 
-**Formally verified visual application framework, Lean 4 compiler, 5-target CodeGen engine, 54-tool MCP & ACP v2 agentic platform, and 2D/3D visual docking IDE for large-scale Views, ViewModels, Graphics, Shaders, Data, and Industrial Control Systems.**
+**A formally verified visual application framework, multi-platform compiler, and browser-native docking IDE powered by Lean 4.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](./LICENSE)
-[![Live Studio](https://img.shields.io/badge/Live_Studio-GitHub_Pages-0284c7?style=flat-square)](https://wieslawsoltes.github.io/LeanUI/)
-[![Documentation](https://img.shields.io/badge/Docs-71_Pages_%C2%B7_204_Visuals-10b981?style=flat-square)](https://wieslawsoltes.github.io/LeanUI/docs/)
+[![Live Studio](https://img.shields.io/badge/Live_Studio-Try_in_Browser-0284c7?style=flat-square)](https://wieslawsoltes.github.io/LeanUI/)
+[![Documentation](https://img.shields.io/badge/Documentation-Read_the_Docs-10b981?style=flat-square)](https://wieslawsoltes.github.io/LeanUI/docs/)
 [![Deploy to GitHub Pages](https://github.com/wieslawsoltes/LeanUI/actions/workflows/pages.yml/badge.svg)](https://github.com/wieslawsoltes/LeanUI/actions/workflows/pages.yml)
-[![Lean 4](https://img.shields.io/badge/Lean-4.14_(WASM_%2B_Native)-6366f1?style=flat-square)](https://lean-lang.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6?style=flat-square)](https://www.typescriptlang.org/)
-
-LeanUI lets teams visually compose complete applications from **208 typed node kinds** (`63` Tier 0 Atomic Primitives + `145` O(1) Copy-on-Write Cloneable Complex Blocks), design products visually in bidirectional **🎨 Design Mode** with **Real Figma Export** (runnable Figma Plugin + REST JSON + DTCG Tokens), **mathematically prove state invariants, GPU workgroup bounds, matrix/ODE solver bounds, control loop safety, WCAG accessibility, relational integrity, and control templates in Lean 4** (100% client-side in WebAssembly or via native Lake), inspect architectures in **10,000+ Scale App Flow**, **CAD Exploded 3D**, and **3D Isometric Orbit Timelines**, collaborate with AI agents over **MCP (57 tools) & ACP v2**, and compile cleanly to **5 maintained CodeGen targets**: **Lean 4 (`.lean`)**, **Standalone HTML (`.html`)**, **React + TypeScript (`.tsx`)**, **Uno Platform 7 (C# / .NET 10)**, and **FerroUI (Rust)** — plus **6 GPU shader formats** (`WGSL`, `WebGL 2 GLSL ES 3.00`, `Vulkan GLSL 450`, `DirectX 12 HLSL SM 6.0`, `Apple Metal MSL 2.4`, `SPIR-V ASM`).
-
-- **Try LeanUI Studio Live (Zero-Server Lean 4 WASM):** https://wieslawsoltes.github.io/LeanUI/
-- **How LeanUI Works (7-Part Architecture & Capabilities Series):** [`docs/how-it-works/01-how-leanui-works.md`](./docs/how-it-works/01-how-leanui-works.md)
-- **Read the Full 68-Page Visual Documentation Portal:** https://wieslawsoltes.github.io/LeanUI/docs/
-- **Mandatory Architecture & Contribution Rules (Rules 1–8):** [`CONTRIBUTING.md`](./CONTRIBUTING.md)
-- **Detailed Implementation & Roadmap Matrix:** [`STATUS.md`](./STATUS.md)
 
 ---
 
-## Features Overview
+## Overview
 
-| Capability | Highlights | Guide |
+Most software teams maintain separate artifacts that inevitably drift apart over time: design mockups, architecture diagrams, application state and logic, automated test suites, and platform-specific UI implementations. **LeanUI collapses them into one formally typed, executable intermediate representation: the `SpecGraph` and `Solution` model.**
+
+When you wire a state field, refine a layout, adjust a design token, or edit a Lean 4 invariant in LeanUI, there is no translation layer that can go stale. The live interactive preview, vector design canvas, Infinite Spatial Canvas, time-travel debugger, static verifier, real Lean 4 theorem prover, automated testing studio, and multi-platform compilers all read from the exact same source of truth.
+
+LeanUI Studio runs directly in the browser—including real client-side Lean 4 formal verification compiled to WebAssembly—or locally with native Lean, CLI tooling, and AI agent protocols (MCP and ACP).
+
+- **[Launch LeanUI Studio](https://wieslawsoltes.github.io/LeanUI/)** — Zero-install browser IDE with client-side Lean 4 WebAssembly verification
+- **[Read the Documentation Portal](https://wieslawsoltes.github.io/LeanUI/docs/)** — Interactive guides, tutorials, visual architecture diagrams, and platform references
+- **[How LeanUI Works](./docs/how-it-works/01-how-leanui-works.md)** — Deep-dive series from visual graph model to proved, compiled software
+- **[Contributing & Architecture Rules](./CONTRIBUTING.md)** — Design invariants and contribution standards
+- **[Implementation Status](./STATUS.md)** — Detailed capability and roadmap overview
+
+---
+
+## How LeanUI Works
+
+Every interaction in LeanUI—whether performed visually in Studio, via the CLI, or by an AI agent over MCP or ACP—operates inside a single closed-loop lifecycle:
+
+| Stage | What Happens | Core Packages |
 | :--- | :--- | :--- |
-| **Formal Lean 4 Verification** | Real Lean 4 kernel in browser WebAssembly (zero backend) + native `lake` bridge, 14+ built-in theorems, decidable proofs (`by decide`) across Physics, Schemas, CoW Blocks, DCS Loops & WebGPU Workgroups, custom `lean_type`/`lean_def`/`lean_theorem`/`lean_tactic`/`lean_axiom_atom` nodes, and 5-mode Proof Visualizer. | [Ch. 03](./docs/03-formal-verification-and-proofs.md) |
-| **Universal Atomic Graph Editor (184 Kinds)** | Infinite `-∞..+∞` typed node-wire canvas with **53 Tier 0 Atomic Primitives** and **131 Atomic-Backed Complex Blocks**, universal **O(1) Copy-on-Write cloning & on-the-fly editing** (10,000+ scale), Main + Contextual Sub-Palettes, Visual Logic & Tactic Editor (`ƒ`), 5 auto-layouts, and obstacle-avoiding wire routing. | [Ch. 02](./docs/02-graph-editor-and-nodes.md), [Tutorial 5](./docs/guide-universal-atomic-blocks-and-cloning.md) |
-| **WGSL-First Shaders & UI Pipeline** | Full `@vertex`, `@fragment` (pixel), and `@compute` GPU shader graph coupled with Math, Physics, and ViewModel state; attach `ui_shader_effect` (`frosted_glass`, `holographic_border`, `sdf_glow`, etc.) to **any UI control**; live WebGPU/WebGL 2 surfaces & 256-particle Verlet/N-Body Compute Lab; transpiles canonical **WGSL → WebGL 2, Vulkan GLSL, HLSL SM 6.0, Metal MSL & SPIR-V**. | [Tutorial 7](./docs/guide-shaders-webgpu-webgl-ui-pipeline.md), [Ref 23](./docs/23-shaders-webgpu-webgl-reference.md) |
-| **Industrial DCS / SCADA / ISA-101 HMI** | High-performance 16-op zero-GC signal processing, Open-Loop (`MAN`) & Closed-Loop (`AUTO` / `CAS` Cascade) PID controllers with bumpless transfer & anti-windup, 6 continuous plant simulators, 4-level ISA-101 multi-mimic vector P&IDs (`L1`–`L4`), ISA-18.2 alarm lifecycle, SIL1–SIL3 SIS interlocks, and Swinging-Door Trending (SDT) Historian + CSV export (`10k scans < 150ms`). | [Tutorial 6](./docs/guide-dcs-scada-hmi-control-systems.md), [Ref 22](./docs/22-dcs-scada-hmi-reference.md) |
-| **Custom Data Sources & Visual Schemas** | Design relational SQL & document NoSQL schemas visually from atomic fields, FKs, indexes & seeds; run live CRUD locally/virtually in `DbWorkbench`; generate 12+ dialect DB init scripts (PostgreSQL, SQLite, MySQL, SQL Server, MongoDB, Firestore, DynamoDB, etc.) and register custom driver plugins via `DataSourceRegistry`. | [Tutorial 4](./docs/guide-custom-datasources-and-schemas.md), [Ref 20](./docs/20-custom-datasources-and-schemas-reference.md) |
-| **Reporting, Provable Forms & Office OpenXML** | Node-based banded reports with inline SVG charts, multi-step provable wizard forms, reusable sub-programs, and genuine zero-dependency Word (`.docx`), Excel (`.xlsx` with live formulas), PowerPoint (`.pptx`) & Vector PDF document builders. | [Guide](./docs/guide-reporting-forms-and-office.md), [Ref 19](./docs/19-reporting-forms-office-reference.md) |
-| **Office Ribbon, Rich Text, Media DSP & 2D/3D** | Microsoft Word/Excel-compatible Ribbon controls (Backstage, QAT, Contextual Tabs, Galleries), node-graph Rich Text documents & fragments, low-level PCM Audio & RGBA Frame Video DSP pipelines, 2D `DrawingContext` & 3D WebGL assemblies, plus Atomic Math & verified 2D Physics Engine. | [Tutorial 3](./docs/guide-math-and-physics-engine.md), [Controls & Media](./docs/README.md) |
-| **Clean Architecture: Domain, ORM, DI/IoC & Mocks** | Visual Domain Entities, ORM/SQL mappings, Service Contracts & Classes, IoC Containers with circular & captive-dependency verification (`DI001`–`DI004`), reusable `di_module` sub-programs, and live Stub/Fake/Spy/Fault Mock services. | [Guide](./docs/guide-di-ioc-domain-orm-mocking.md), [Ref 14](./docs/14-di-domain-orm-reference.md) |
-| **Control Templates, Live Previews & 3D Inspection** | WCAG AA/AAA contrast-verified `style` tokens, Light/Dark & i18n Resource Dictionaries, node-based `control_template`s, inline canvas previews (`app_preview`, `template_preview`), 4-layer **CAD Exploded Assemblies (`❖ Explode`)**, and **3D Isometric Orbit Timelines (`🧊 3D Orbit`)** with ViewCube & `3DFORBIT`. | [Ch. 08](./docs/08-control-templates-and-visual-verification.md), [Ch. 10](./docs/10-live-preview-nodes-cad-explode-and-3d-orbit.md) |
-| **10,000+ Scale Flow, Scratchpad & Debugger** | Macro **App Flow (`⬡ Flow`)** with 10k-module clustering & heatmaps, **Scratchpad Live Testing (`✎ Scratchpad`)**, **Multi-View Board (`⊞ Multi`)**, **Clickable Prototype Runner (`▶ Proto`)**, Time-Travel Debugger (`⏱ Timeline`), and **44 Presets + 29 Solution / 16 Project / 49 Item Templates**. | [Flow](./docs/guide-flow-mode.md), [Scratchpad](./docs/guide-scratchpad-testing.md), [Ch. 05](./docs/05-debugger-timeline-and-ui-inspector.md) |
-| **5-Target CodeGen, CLI, 54-Tool MCP & ACP v2** | Unified emitters for **Lean 4**, **Standalone HTML**, **React TSX**, **Uno Platform 7 (C#)** & **FerroUI (Rust)**, SVG/PNG/PDF diagram exporter, `@leanui/cli`, **54-tool MCP (`2025-03-26`) server**, **16 GenUI chat widgets**, and **ACP Latest (v2)** agent harness. | [Ch. 07](./docs/07-codegen-cli-and-mcp.md), [Agents Guide](./docs/guide-agents-and-genui.md) |
+| **1. Author** | Compose typed nodes and ports into a `SpecGraph` or multi-project `Solution`, design visually in bidirectional Vector Design mode, organize complex systems on the Infinite Spatial Canvas, or edit atomic sub-graphs on the fly via copy-on-write cloning. | `@leanui/core`, `@leanui/studio` |
+| **2. Prove** | Run instant static and bounded verification across types, accessibility contrast, data schemas, dependency lifetimes, GPU limits, and control safety—then compile state machines and invariants to **Lean 4** and verify theorems inside the real Lean kernel (WebAssembly or native Lake). | `@leanui/verifier`, `@leanui/codegen-lean`, `@leanui/lean-wasm` |
+| **3. Execute** | Run live interactive previews (Web, Terminal UI, Mobile, LLVM CFG), simulate physics, shaders, DSP pipelines, or industrial control loops, scrub through recorded state history with the time-travel debugger, and execute visual/tree diffing test suites. | `@leanui/core`, `@leanui/studio` |
+| **4. Ship** | Compile the verified specification cleanly into idiomatic source code, project scaffolds, aligned unit and end-to-end test suites, GPU shaders, native design files (`.fig` and `.sketch`), Office/PDF documents, and annotated architecture diagrams. | `@leanui/codegen`, `@leanui/cli` |
+
+### Why a Unified Graph Matters
+
+| Traditional Workflow | LeanUI Unified Architecture |
+| :--- | :--- |
+| Specs, designs, and architecture diagrams quickly fall out of sync with code | Diagrams, designs, live previews, and formal proofs derive directly from the live `SpecGraph` |
+| Logic bugs and regressions surface late in QA or production | Continuous static verification paired with mathematical Lean 4 invariant proofs |
+| Separate UI and ViewModel re-implementations per platform | One verified specification compiles across Web, Mobile, Desktop, .NET, TUI, and Raw LLVM IR |
+| Visual builders hit a ceiling on complex logic or custom controls | Every high-level block decomposes into inspectable atomic primitives editable via copy-on-write |
+| AI coding agents generate inconsistent files across a repository | Agents mutate the typed graph through MCP and ACP tools gated by verification and Lean proofs |
+
+---
+
+## Core Capabilities
+
+- **Formal Verification & Lean 4 Proving** — Real Lean 4 theorem proving directly in the browser via WebAssembly (no backend required) or through a native `lake` bridge, alongside visual tactic authoring, custom Lean types/definitions/theorems, and interactive proof visualization.
+- **Visual Graph Editor, Vector Design & Infinite Spatial Canvas** — An infinite typed node-and-wire canvas with obstacle-avoiding routing, copy-on-write block cloning, bidirectional Vector Design mode with native Figma (`.fig`) and Sketch (`.sketch`) import/export, and an Infinite Spatial Canvas with smooth semantic zoom, solution synchronization, and semantic linking.
+- **Multi-Platform Compilation & Raw LLVM IR** — Compile a single verified specification into idiomatic projects across **Web** (HTML5, Plain JavaScript, React, Vue, Angular, Svelte, Solid, Next.js), **Mobile** (Flutter, React Native, Android Java/Kotlin, iOS UIKit/SwiftUI), **.NET** (Uno Platform, WinUI, WPF, WinForms, MAUI in C# and VB.NET), **Native Desktop** (Rust FerroUI, Qt, GTK, macOS AppKit, Win32, MFC, Delphi, Tcl/Tk, X11/Wayland, FLTK), **Terminal UI** (`ncurses`, Ratatui, Bubble Tea, FTXUI, Textual, Terminal.Gui, Ink), **Raw LLVM IR** (`.ll` with SSA verification, optimization passes, and CFG visualization), and **GPU Shaders** (`WGSL`, WebGL, Vulkan GLSL, HLSL, Metal MSL, SPIR-V).
+- **Automated Testing Studio, Visual Diff & Universal E2E** — Build test scenarios from atomic test nodes or auto-generate suites with visual raster diffing, UI/logic tree diffing, Lean 4 proof verification of test obligations, aligned per-target test projects, and single-graph Universal E2E generation for Appium, Selenium, Playwright, Cypress, WebdriverIO, Puppeteer, TestCafe, and Nightwatch.
+- **Full Browser IDE, Integrated Terminals & Versioned State Management** — Flexible docking panels, simultaneous multi-preview windows (Web, TUI, LLVM CFG, Mobile), integrated multi-tab terminals backed by a POSIX virtual file system, built-in semantic version control with visual diffs, and a **versioned IDE State & Snapshot Manager** with Work Projects, selective restore, live diffing, and portable `.leanui-state.json` / `.leanui-projects.json` files.
+- **Rich Engineering Domains** — Built-in visual modeling and live runtimes for Domain/ORM/DI architectures, visual relational & NoSQL schemas, 2D/3D graphics and WebGPU compute shaders, matrix linear algebra and ODE dynamic systems, rich text documents, audio/video DSP pipelines, Office Ribbons, banded reports/forms/OpenXML export, and industrial DCS/SCADA/HMI control loops.
+- **Agentic IDE Integration (MCP & ACP)** — Native Model Context Protocol (MCP) server and Agent Client Protocol (ACP) harness allowing AI assistants to inspect, verify, prove, refactor, and export LeanUI solutions through reversible proposals and rich interactive UI cards.
 
 ---
 
 ## Quick Start
 
+### Try Immediately in the Browser
+
+Open **[https://wieslawsoltes.github.io/LeanUI/](https://wieslawsoltes.github.io/LeanUI/)** in any modern browser. Client-side Lean 4 proving, sample solutions, previews, multi-target code generation, and IDE state snapshots work out of the box with no server setup.
+
+### Run Locally
+
+Requires **Node.js 20+** and **npm 10+** (native Lean 4 and .NET SDKs are optional).
+
 ```bash
-# 1. Install monorepo dependencies (Node.js 20+ & npm 10+)
+# Install monorepo dependencies
 npm install
 
-# 2. Fetch client-side Lean 4 WASM Init assets (~47 MiB compressed, gitignored)
+# Download client-side Lean 4 WebAssembly runtime assets (gitignored)
 npm run fetch:lean-wasm
 
-# 3. Build all workspace packages, Studio & 59-page static Docs portal
+# Build all packages, Studio IDE, and the static documentation portal
 npm run build
 
-# 4. Run full unit, verifier, 5-target CodeGen, CLI, MCP (54-tool) & ACP v2 tests
+# Run the test suite across core, verifier, codegen, CLI, MCP, and ACP
 npm test
 
-# 5. Start LeanUI Studio (http://localhost:5173 + live /docs, /mcp, /acp & /agent endpoints)
+# Start LeanUI Studio locally (http://localhost:5173)
 npm run dev
 ```
 
-### Optional Server, Native Lean & .NET Commands
+### Optional Tooling Commands
 
 ```bash
-# Standalone MCP server (STDIO or Streamable HTTP on :4178)
+# Run standalone MCP server (STDIO or Streamable HTTP on port 4178)
 npm run mcp:stdio
 npm run mcp:http
 
-# Standalone ACP v2 Agent Server (STDIO or Remote HTTP+SSE on :4179)
+# Run standalone ACP agent server (STDIO or HTTP+SSE on port 4179)
 npm run acp:stdio
 npm run acp:http
 
-# Build static Docs portal only (output: apps/studio/dist/docs — 59 pages, 178 SVGs)
+# Build the static documentation portal only (apps/studio/dist/docs)
 npm run build:docs
 
-# Regenerate examples & verify with native Lean 4 (requires elan / Lean v4.14.0)
+# Verify and compile examples with native Lean 4 (requires elan / Lean)
 npm run generate:examples
 npm run verify:lean
 npm run codegen:lean
 
-# Build & test .NET LeanUI integration packages
+# Run .NET integration tests
 npm run test:dotnet
 ```
 
 ---
 
-## Documentation (68 Pages · 198 Live Annotated SVGs)
+## Documentation
 
-Browse the interactive [Hosted Documentation Portal](https://wieslawsoltes.github.io/LeanUI/docs/) (Cmd+K searchable, Light/Dark synced, 100% live annotated visual coverage) or explore [`docs/README.md`](./docs/README.md):
+Browse the searchable **[Hosted Documentation Portal](https://wieslawsoltes.github.io/LeanUI/docs/)** or start directly from the repository guides:
 
-| Track | Guide | What You'll Learn |
+| Track | Entry Point | Focus |
 | :--- | :--- | :--- |
-| **How It Works** | **[How LeanUI Works (7-Part Architecture Series)](./docs/how-it-works/01-how-leanui-works.md)** | Deep-dive series covering how LeanUI works end-to-end, 16-package monorepo architecture, 196-node CoW engine, 128 verifier rules + Lean 4 WASM, 5-target CodeGen + WebGPU/SIMD, Studio internals & 10 real-world domains |
-| **Start Here** | [Overview & Curriculum Map](./docs/README.md) | Complete curriculum map across all 130 documentation pages, 44 export targets, and 50 verified presets |
-| **Start Here** | [Quick Start & Studio Tour](./docs/01-getting-started.md) | Open in browser or locally in 2 minutes + full Studio tour |
-| **Tutorials** | [Tutorials 1–8 (Hands-On Visual Guides)](./docs/README.md#2--getting-started--mandatory-rules) | First Verified App, Task Tracker, Atomic Math & Physics, Custom DBs & Schemas, Universal CoW Cloning, Industrial DCS/SCADA/HMI, WGSL Shaders & Matrix/Dynamic Systems GPU |
-| **Node Catalog** | [Node Catalog Hub (196 Kinds · 14 Chapters)](./docs/02-graph-editor-and-nodes.md) | Category-split per-node reference (`docs/nodes/01`–`14`) with Tier 0/1/2 stratification |
-| **Technical Refs** | [References 03–23](./docs/README.md#9--technical-reference) | Lean 4 Proofs, DI/ORM, 2D/3D, Rich Docs, Media DSP, Ribbon, Reporting/Forms/Office, Custom DBs, Universal Atomic CoW, DCS/SCADA/HMI & WebGPU Shaders |
-| **Contributing** | [Mandatory Architectural Rules (Rules 1–8)](./CONTRIBUTING.md) | Atomic-first stratification, 100% palette & CoW parity, 5-target CodeGen & 100% visual docs |
+| **How It Works** | [How LeanUI Works](./docs/how-it-works/01-how-leanui-works.md) | Architectural deep-dive from `SpecGraph` mental model to verification, compilation, and Studio internals |
+| **Getting Started** | [Quick Start & Studio Tour](./docs/01-getting-started.md) | Hands-on tour of Studio, presets, live previews, and step-by-step tutorials |
+| **Studio IDE & State** | [Studio Panels](./docs/guide-studio-panels.md) · [IDE State Manager](./docs/guide-ide-state-manager.md) | Docking workspace, shortcuts, time-travel debugging, terminals, and versioned project snapshots |
+| **Multi-Target Export** | [Export Overview Hub](./docs/export/00-export-overview.md) · [LLVM IR Guide](./docs/guide-llvm-ir-workbench.md) | Per-target guides across Web, Mobile, Desktop, .NET, TUI, Raw LLVM IR, Figma/Sketch, and CLI export |
+| **Testing & Proofs** | [Testing Overview](./docs/testing/00-testing-overview.md) · [Lean Proofs in E2E](./docs/testing-proofs/01-why-formal-proofs-plus-e2e-testing.md) | Automated Testing Studio, visual/tree diffs, Universal E2E (Appium/Selenium/Browsers), and Lean 4 proof verification |
+| **Complete Index** | [Documentation Curriculum Map](./docs/README.md) | Full directory of tutorials, node catalog chapters, and domain technical references |
 
 ---
 
-## Monorepo Architecture
+## Monorepo Structure
 
 ```text
 LeanUI/
-├── LICENSE                       # MIT License
-├── CONTRIBUTING.md               # Mandatory Architectural & Documentation Rules (Rules 1–8)
-├── .github/workflows/pages.yml   # Zero-server GitHub Pages CI (Studio + Docs + Lean 4 WASM)
-├── scripts/build-docs.mjs        # Zero-dependency 59-page static Docs portal & SVG generator
-├── docs/                         # 59 documentation pages (Tutorials 1–7, Refs, Nodes Ch. 1–13)
 ├── apps/
-│   └── studio/                   # @leanui/studio — Vite + TypeScript 2D/3D visual docking IDE
+│   └── studio/                 # Browser-native visual docking IDE (Vite + TypeScript)
 ├── packages/
-│   ├── core/                     # @leanui/core — 234-node graph model, CoW registry, Physics, DCS, WGSL Shaders, 50 presets
-│   ├── verifier/                 # @leanui/verifier — Static & bounded verifier (TYPE/INV/DATA/DI/GFX/DOC/MED/RIB/RPT/PHY/CDS/COW/DCS/SHD)
-│   ├── codegen-common/           # @leanui/codegen-common — Shared emitters, ZIP/PDF builders & plugin registry
-│   ├── codegen-lean/             # @leanui/codegen-lean — Lean 4 spec, decidable theorem & Lakefile emitter
-│   ├── codegen-html/             # @leanui/codegen-html — Standalone HTML & connected prototype emitter
-│   ├── codegen-react/            # @leanui/codegen-react — React + TypeScript TSX & Vite project emitter
-│   ├── codegen-uno-reactor/      # @leanui/codegen-uno-reactor — Uno Platform 7 (C# / .NET 10 / XAML) emitter
-│   ├── codegen-ferroui/          # @leanui/codegen-ferroui — FerroUI (Rust / rsx! / wgpu) emitter
-│   ├── codegen-diagrams/         # @leanui/codegen-diagrams — Annotated Light/Dark SVG & PDF diagram renderer
-│   ├── codegen/                  # @leanui/codegen — Umbrella multi-target CodeGen package
-│   ├── lean-wasm/                # @leanui/lean-wasm — Client-side Lean 4 WebAssembly kernel (Web Worker)
-│   ├── lean-server/              # @leanui/lean-server — Optional native Lean 4 bridge (`lake env lean --json`)
-│   ├── mcp-server/               # @leanui/mcp-server — Full-IDE MCP 2025-03-26 server (54 tools, 7 resources, 6 prompts)
-│   ├── agent-harness/            # @leanui/agent-harness — Multi-provider Coding Agent Harness & ACP v2 Server/Client
-│   └── cli/                      # @leanui/cli — CLI compiler, verifier & solution scaffolder
-├── dotnet/                       # .NET / C# LeanUI integration & source generator packages
-├── lean/                         # Native Lean 4.14.0 Lake project & Lean-native HTML/JS compiler
-├── examples/                     # Generated standalone HTML, React TSX & Lean-compiled sample apps
-└── STATUS.md                     # Detailed capability status & roadmap matrix
+│   ├── core/                   # SpecGraph & Solution IR, runtimes, VCS, VFS, TUI, testing & IDE state engine
+│   ├── verifier/               # Static & bounded verification engine across all domains
+│   ├── codegen-common/         # Shared IR lowering, packaging (ZIP/PDF) & extensible target registry
+│   ├── codegen-lean/           # Lean 4 specification, theorem & Lakefile compiler
+│   ├── codegen-html/           # Standalone HTML & connected prototype compiler
+│   ├── codegen-react/          # React + TypeScript & Vite project compiler
+│   ├── codegen-uno-reactor/    # Uno Platform (.NET / C# / XAML) compiler
+│   ├── codegen-ferroui/        # FerroUI (Rust / XAML / wgpu) compiler
+│   ├── codegen-diagrams/       # Light/Dark annotated SVG & PDF diagram renderer
+│   ├── codegen/                # Multi-target umbrella compiler (Web, Mobile, Desktop, .NET, TUI, LLVM IR & E2E)
+│   ├── lean-wasm/              # Client-side Lean 4 WebAssembly kernel (Web Worker)
+│   ├── lean-server/            # Optional native Lean 4 bridge via Lake
+│   ├── mcp-server/             # Model Context Protocol (MCP) server
+│   ├── agent-harness/          # Multi-provider Coding Agent Harness & ACP server/client
+│   └── cli/                    # Command-line compiler, verifier, interactive shell & scaffolder
+├── docs/                       # Markdown guides, architecture series, tutorials & references
+├── scripts/                    # Static documentation portal & SVG diagram generators
+├── dotnet/                     # .NET / C# integration and source generator packages
+├── lean/                       # Native Lean 4 Lake project & formal libraries
+├── examples/                   # Generated standalone application examples
+├── CONTRIBUTING.md             # Architectural invariants and contribution guidelines
+└── LICENSE                     # MIT License
 ```
 
 ---
 
-## Zero-Server GitHub Pages Deployment
+## Static Deployment
 
-LeanUI Studio and its full 59-page Documentation Portal deploy automatically to GitHub Pages on push to `main`:
-- **Client-Side Lean 4 Proving**: `coi-serviceworker.js` enables `SharedArrayBuffer` on static hosts, while `.github/workflows/pages.yml` bundles the cached Lean 4 WASM Init runtime (`lean-wasm-v1`).
-- **Portable Relative Routing**: Vite builds with `base: './'` so Studio, `/docs/`, and `/examples/` work on both custom root domains and `/<repo>/` project paths.
+LeanUI Studio and the documentation portal deploy automatically to GitHub Pages via [`.github/workflows/pages.yml`](./.github/workflows/pages.yml). Cross-origin isolation (`coi-serviceworker.js`) enables client-side Lean 4 WebAssembly proving on static hosts without requiring a backend server, and relative asset paths allow hosting on both custom domains and repository subpaths.
 
 ---
 
 ## License
 
-LeanUI is licensed under the **MIT License**. See [`LICENSE`](./LICENSE) for the full license text.
+LeanUI is released under the **MIT License**. See [`LICENSE`](./LICENSE) for details.
