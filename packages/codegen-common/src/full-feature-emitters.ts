@@ -74,25 +74,29 @@ export function hasExtendedFeatureSubsystems(sem: FullGraphSemantics): boolean {
   );
 }
 
-function mathOpExpr(op: string | undefined, a: string, b: string, lang: 'c_like' | 'rust' | 'swift' | 'lean' | 'fortran'): string {
+function mathOpExpr(op: string | undefined, a: string, b: string, lang: 'c_like' | 'rust' | 'swift' | 'lean' | 'fortran' | 'kotlin'): string {
   switch (op) {
     case 'sub': case '-': return `(${a} - ${b})`;
     case 'mul': case '*': return `(${a} * ${b})`;
     case 'div': case '/':
       if (lang === 'rust') return `(if (${b}) == 0.0 { 0.0 } else { (${a}) / (${b}) })`;
+      if (lang === 'kotlin') return `(if ((${b}) == 0.0) 0.0 else (${a}) / (${b}))`;
       if (lang === 'lean') return `(if ${b} == 0 then 0 else ${a} / ${b})`;
       if (lang === 'fortran') return `merge(0.0d0, (${a}) / max(1.0d-9, abs(${b})), abs(${b}) < 1.0d-9)`;
       return `((${b}) == 0 ? 0 : (${a}) / (${b}))`;
     case 'min':
       if (lang === 'rust') return `(${a}).min(${b})`;
+      if (lang === 'kotlin') return `minOf(${a}, ${b})`;
       if (lang === 'swift' || lang === 'lean' || lang === 'fortran') return `min(${a}, ${b})`;
       return `((${a}) < (${b}) ? (${a}) : (${b}))`;
     case 'max':
       if (lang === 'rust') return `(${a}).max(${b})`;
+      if (lang === 'kotlin') return `maxOf(${a}, ${b})`;
       if (lang === 'swift' || lang === 'lean' || lang === 'fortran') return `max(${a}, ${b})`;
       return `((${a}) > (${b}) ? (${a}) : (${b}))`;
     case 'abs':
       if (lang === 'rust') return `(${a}).abs()`;
+      if (lang === 'kotlin') return `kotlin.math.abs(${a})`;
       if (lang === 'swift' || lang === 'fortran') return `abs(${a})`;
       if (lang === 'lean') return `Int.natAbs ${a}`;
       return `((${a}) < 0 ? -(${a}) : (${a}))`;
@@ -112,7 +116,8 @@ function emitCSharpFeatures(appIdent: string, sem: FullGraphSemantics, targetLab
     `// LeanUI Full Atomic & Multi-Domain Feature Runtime (${targetLabel})`,
     `// Active Domains: ${sem.activeDomains.join(', ')} (${sem.totalNodes} nodes · ${sem.atomicNodeCount} Tier-0 atoms)`,
     `// =========================================================================`,
-    `namespace ${appIdent}App.Features;`,
+    `namespace ${appIdent}App.Features`,
+    `{`,
     ``
   ];
 
@@ -268,6 +273,7 @@ function emitCSharpFeatures(appIdent: string, sem: FullGraphSemantics, targetLab
     L.push(`}`, ``);
   }
 
+  L.push(`}`, ``);
   return L.join('\n');
 }
 
@@ -282,6 +288,7 @@ function emitSwiftFeatures(appIdent: string, sem: FullGraphSemantics, targetLabe
     `// LeanUI Full Atomic & Multi-Domain Feature Runtime (${targetLabel})`,
     `// Active Domains: ${sem.activeDomains.join(', ')} (${sem.totalNodes} nodes · ${sem.atomicNodeCount} Tier-0 atoms)`,
     `// =========================================================================`,
+    `import Foundation`,
     ``
   ];
 
@@ -498,6 +505,11 @@ function emitCppOrCFeatures(appIdent: string, sem: FullGraphSemantics, targetLab
     `// LeanUI Full Atomic & Multi-Domain Feature Runtime (${targetLabel} · C++17)`,
     `// Active Domains: ${sem.activeDomains.join(', ')} (${sem.totalNodes} nodes · ${sem.atomicNodeCount} Tier-0 atoms)`,
     `// =========================================================================`,
+    `#pragma once`,
+    `#include <algorithm>`,
+    `#include <cstddef>`,
+    `#include <string>`,
+    `#include <vector>`,
     `namespace ${prefix}_features {`,
     ``
   ];
@@ -584,7 +596,7 @@ function emitKotlinFeatures(appIdent: string, sem: FullGraphSemantics): string {
       else {
         const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? m.lhsRef : `${m.lhsConst ?? 0}.0`;
         const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? m.rhsRef : `${m.rhsConst ?? 1}.0`;
-        L.push(`        val ${m.ident} = ${mathOpExpr(m.op, a, b, 'c_like').replace(/\?|\:/g, (c) => (c === '?' ? '/*?*/' : '/*:*/'))}; out[${quotedCString(m.ident)}] = ${m.ident}`);
+        L.push(`        val ${m.ident} = ${mathOpExpr(m.op, a, b, 'kotlin')}; out[${quotedCString(m.ident)}] = ${m.ident}`);
       }
     }
     L.push(`        return out`, `    }`);
@@ -614,7 +626,7 @@ function emitKotlinFeatures(appIdent: string, sem: FullGraphSemantics): string {
     L.push(`    val wgslStages: List<String> = listOf(${sem.shaders.stages.map((s) => quotedCString(s.wgsl)).join(', ')})`);
   }
   L.push(`}`, ``);
-  return L.join('\n').replace(/\/\*[?:]\*\//g, '');
+  return L.join('\n');
 }
 
 function emitJavaFeatures(appIdent: string, sem: FullGraphSemantics): string {
@@ -624,7 +636,7 @@ function emitJavaFeatures(appIdent: string, sem: FullGraphSemantics): string {
     `// LeanUI Full Atomic & Multi-Domain Feature Runtime (Android Java)`,
     `// Active Domains: ${sem.activeDomains.join(', ')} (${sem.totalNodes} nodes · ${sem.atomicNodeCount} Tier-0 atoms)`,
     `// =========================================================================`,
-    `final class ${appIdent}Features {`,
+    `public final class ${appIdent}Features {`,
     `    public static final String[] ACTIVE_DOMAINS = new String[] { ${sem.activeDomains.map(quotedCString).join(', ')} };`
   ];
   if (sem.mathNodes.length) {

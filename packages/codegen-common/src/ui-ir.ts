@@ -503,6 +503,53 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
     stateById.set(s.id, s);
   }
 
+  // Synthesize backing Nat count states for Collection nodes so `<col>.length`, `<col>.count(...)`,
+  // `push(<col>, ...)`, `clear(<col>)`, and `remove(<col>, ...)` compile & run cleanly across all 26 targets.
+  const collectionNodes = getNodesByKind(graph.nodes, 'collection');
+  const collectionCountMap = new Map<string, { countField: IrStateField; doneField: IrStateField }>();
+  for (const cn of collectionNodes) {
+    const rec = cn as unknown as Record<string, unknown>;
+    const rawCol = String(cn.name || cn.id);
+    const colIdent = sanitizeIdent(rawCol, 'items');
+    const rows = Array.isArray(rec.initialRows) ? (rec.initialRows as Array<Record<string, unknown>>) : [];
+    const doneInit = rows.filter((r) => Object.values(r || {}).some((v) => v === true)).length;
+
+    const mkSynthetic = (suffix: string, initVal: number): IrStateField => {
+      const sName = `${colIdent}${suffix}`;
+      const existing = stateByName.get(sName);
+      if (existing) return existing;
+      const field: IrStateField = {
+        id: `${cn.id}_${suffix.toLowerCase()}`,
+        name: sName,
+        ident: sName,
+        pascal: toPascalCase(sName),
+        camel: toCamelCase(sName),
+        snake: toSnakeCase(sName),
+        leanType: 'Nat',
+        initValue: initVal,
+        rawNode: cn
+      };
+      states.push(field);
+      stateByName.set(field.name, field);
+      stateByName.set(field.ident, field);
+      return field;
+    };
+    const countField = mkSynthetic('Count', rows.length);
+    const doneField = mkSynthetic('DoneCount', doneInit);
+    collectionCountMap.set(rawCol, { countField, doneField });
+    collectionCountMap.set(colIdent, { countField, doneField });
+  }
+
+  const rewriteCollectionExpr = (rawExpr: string): string => {
+    let out = rawExpr;
+    for (const [colName, pair] of collectionCountMap.entries()) {
+      const esc = colName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      out = out.replace(new RegExp(`\\b${esc}\\.length\\b`, 'g'), pair.countField.ident);
+      out = out.replace(new RegExp(`\\b${esc}\\.count\\([^)]*\\)`, 'g'), pair.doneField.ident);
+    }
+    return out;
+  };
+
   const orderedDerived = getDerivedEvaluationOrder(graph).ordered;
   const computeds: IrComputedField[] = orderedDerived
     .filter((n) => n.kind === 'computed' || n.kind === 'predicate')
@@ -525,7 +572,7 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
         camel: toCamelCase(ident),
         snake: toSnakeCase(ident),
         leanType,
-        expr: String(rec.expr || (leanType === 'Bool' ? 'true' : leanType === 'String' ? '""' : '0')),
+        expr: rewriteCollectionExpr(String(rec.expr || (leanType === 'Bool' ? 'true' : leanType === 'String' ? '""' : '0'))),
         rawNode: n
       };
     });
@@ -543,13 +590,39 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
     const rec = n as unknown as Record<string, unknown>;
     const rawName = String(n.name || n.id);
     const ident = sanitizeIdent(rawName, 'action');
-    const rawAssign = String(rec.assignments || rec.effect || '');
+    const rawAssign = String(rec.expr || rec.assignments || rec.effect || '');
     const parsed = parseActionAssignments(rawAssign);
-    const assignments: IrActionAssignment[] = parsed.map((a) => ({
-      targetName: a.field,
-      targetField: stateByName.get(a.field) || stateByName.get(sanitizeIdent(a.field, a.field)),
-      expr: a.rhs
-    }));
+    const assignments: IrActionAssignment[] = [];
+    for (const a of parsed) {
+      const colPair = collectionCountMap.get(a.field) || collectionCountMap.get(sanitizeIdent(a.field, a.field));
+      if (colPair) {
+        const rhsTrim = a.rhs.trim();
+        if (/^push\s*\(/i.test(rhsTrim)) {
+          assignments.push({
+            targetName: colPair.countField.name,
+            targetField: colPair.countField,
+            expr: `${colPair.countField.ident} + 1`
+          });
+        } else if (/^clear\s*\(/i.test(rhsTrim)) {
+          assignments.push(
+            { targetName: colPair.countField.name, targetField: colPair.countField, expr: '0' },
+            { targetName: colPair.doneField.name, targetField: colPair.doneField, expr: '0' }
+          );
+        } else if (/^(?:remove|pop|delete)\s*\(/i.test(rhsTrim)) {
+          assignments.push({
+            targetName: colPair.countField.name,
+            targetField: colPair.countField,
+            expr: `Math.max(0, ${colPair.countField.ident} - 1)`
+          });
+        }
+        continue;
+      }
+      assignments.push({
+        targetName: a.field,
+        targetField: stateByName.get(a.field) || stateByName.get(sanitizeIdent(a.field, a.field)),
+        expr: rewriteCollectionExpr(a.rhs)
+      });
+    }
     return {
       id: n.id,
       name: rawName,
@@ -557,7 +630,7 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
       pascal: toPascalCase(ident),
       camel: toCamelCase(ident),
       snake: toSnakeCase(ident),
-      guardExpr: String(rec.guard || rec.guardExpr || '').trim(),
+      guardExpr: rewriteCollectionExpr(String(rec.guard || rec.guardExpr || '').trim()),
       assignments,
       rawNode: n
     };
@@ -574,7 +647,7 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
       id: n.id,
       name: rawName,
       ident: sanitizeIdent(rawName, 'invariant'),
-      expr: String(rec.expr || 'true'),
+      expr: rewriteCollectionExpr(String(rec.expr || 'true')),
       rawNode: n
     };
   });

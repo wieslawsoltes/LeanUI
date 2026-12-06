@@ -92,7 +92,15 @@ function emitDotNetViewModel(ir: CodegenGraphIR, opts: DotNetVmOptions): string 
   for (const s of ir.states) {
     const csType = leanTypeToCSharp(s.leanType);
     const lit = formatCSharpLiteral(s.initValue, s.leanType);
-    const notifyList = [...ir.computeds.map((c) => c.pascal), 'AllInvariantsHold', 'InvariantSummary'];
+    const notifyList = [
+      ...(s.leanType === 'Nat' || s.leanType === 'Int' ? [`${s.pascal}Double`, `${s.pascal}Ratio`] : []),
+      ...ir.computeds.map((c) => c.pascal),
+      ...ir.computeds.filter((c) => c.leanType === 'Nat' || c.leanType === 'Int').map((c) => `${c.pascal}Ratio`),
+      'ProgressValue',
+      'ProgressRatio',
+      'AllInvariantsHold',
+      'InvariantSummary'
+    ];
     if (useToolkit) {
       lines.push(`    [ObservableProperty]`);
       for (const dep of notifyList) {
@@ -101,9 +109,9 @@ function emitDotNetViewModel(ir: CodegenGraphIR, opts: DotNetVmOptions): string 
       lines.push(`    private ${csType} _${s.camel} = ${lit};`, ``);
       if (s.leanType === 'Nat') {
         lines.push(
-          `    partial void On${s.pascal}Changing(int value)`,
+          `    partial void On${s.pascal}Changed(int value)`,
           `    {`,
-          `        if (value < 0) _${s.camel} = 0;`,
+          `        if (value < 0) ${s.pascal} = 0;`,
           `    }`,
           ``
         );
@@ -123,15 +131,46 @@ function emitDotNetViewModel(ir: CodegenGraphIR, opts: DotNetVmOptions): string 
         ``
       );
     }
+    if (s.leanType === 'Nat' || s.leanType === 'Int') {
+      lines.push(
+        `    public double ${s.pascal}Double`,
+        `    {`,
+        `        get => ${s.pascal};`,
+        `        set => ${s.pascal} = ${s.leanType === 'Nat' ? 'Math.Max(0, (int)Math.Round(value))' : '(int)Math.Round(value)'};`,
+        `    }`,
+        `    public double ${s.pascal}Ratio => Math.Clamp(${s.pascal} / 100.0, 0.0, 1.0);`,
+        ``
+      );
+    }
   }
+
+  // Interactive UI helper properties (date picker, unbound progress/rating/tabs)
+  lines.push(
+    `    private DateTime _selectedDate = DateTime.Today;`,
+    `    public DateTime SelectedDate { get => _selectedDate; set { if (_selectedDate != value) { _selectedDate = value; ${useToolkit ? 'OnPropertyChanged(); OnPropertyChanged(nameof(SelectedDateOffset));' : 'OnPropertyChanged(); OnPropertyChanged(nameof(SelectedDateOffset));'} } } }`,
+    `    public DateTimeOffset SelectedDateOffset { get => new DateTimeOffset(_selectedDate); set => SelectedDate = value.DateTime; }`,
+    `    private int _selectedTabIndex;`,
+    `    public int SelectedTabIndex { get => _selectedTabIndex; set { if (_selectedTabIndex != value) { _selectedTabIndex = value; OnPropertyChanged(); } } }`,
+    `    private double _ratingValue = 4.0;`,
+    `    public double RatingValue { get => _ratingValue; set { if (Math.Abs(_ratingValue - value) > 0.001) { _ratingValue = value; OnPropertyChanged(); } } }`,
+    ``
+  );
 
   // Computed / Derived properties
   for (const c of ir.computeds) {
     const csType = leanTypeToCSharp(c.leanType);
     const expr = transpileExprToCSharp(c.expr, ir, c.leanType);
     lines.push(`    public ${csType} ${c.pascal} => ${expr};`);
+    if (c.leanType === 'Nat' || c.leanType === 'Int') {
+      lines.push(`    public double ${c.pascal}Ratio => Math.Clamp(${c.pascal} / 100.0, 0.0, 1.0);`);
+    }
   }
-  if (ir.computeds.length) lines.push(``);
+  const firstNum = ir.computeds.find((c) => c.leanType === 'Nat' || c.leanType === 'Int') ?? ir.states.find((s) => s.leanType === 'Nat' || s.leanType === 'Int');
+  lines.push(
+    `    public double ProgressValue => ${firstNum ? `Math.Clamp((double)${firstNum.pascal}, 0.0, 100.0)` : 'AllInvariantsHold ? 100.0 : 0.0'};`,
+    `    public double ProgressRatio => Math.Clamp(ProgressValue / 100.0, 0.0, 1.0);`,
+    ``
+  );
 
   // Invariants verification
   lines.push(`    public IReadOnlyList<InvariantCheckResult> CheckInvariants() => new InvariantCheckResult[]`);
@@ -167,7 +206,20 @@ function emitDotNetViewModel(ir: CodegenGraphIR, opts: DotNetVmOptions): string 
     }
     lines.push(`    }`, ``);
     lines.push(`    private void NotifyDerived()`, `    {`);
-    for (const c of ir.computeds) lines.push(`        OnPropertyChanged(nameof(${c.pascal}));`);
+    for (const s of ir.states) {
+      if (s.leanType === 'Nat' || s.leanType === 'Int') {
+        lines.push(`        OnPropertyChanged(nameof(${s.pascal}Double));`);
+        lines.push(`        OnPropertyChanged(nameof(${s.pascal}Ratio));`);
+      }
+    }
+    for (const c of ir.computeds) {
+      lines.push(`        OnPropertyChanged(nameof(${c.pascal}));`);
+      if (c.leanType === 'Nat' || c.leanType === 'Int') {
+        lines.push(`        OnPropertyChanged(nameof(${c.pascal}Ratio));`);
+      }
+    }
+    lines.push(`        OnPropertyChanged(nameof(ProgressValue));`);
+    lines.push(`        OnPropertyChanged(nameof(ProgressRatio));`);
     lines.push(`        OnPropertyChanged(nameof(AllInvariantsHold));`);
     lines.push(`        OnPropertyChanged(nameof(InvariantSummary));`);
     lines.push(`    }`, ``);
@@ -314,8 +366,10 @@ function renderWinUiControl(v: IrViewNode, indent: string, useXBind: boolean): s
         `${indent}</Border>`
       ];
     }
-    case 'badge':
-      return [`${indent}<InfoBadge Value="1" AutomationProperties.Name="${escapeXmlAttr(v.label)}" />`];
+    case 'badge': {
+      const prop = v.boundComputed?.pascal || v.boundState?.pascal;
+      return [`${indent}<InfoBadge${prop ? ` Value="${b(prop)}"` : ''} AutomationProperties.Name="${escapeXmlAttr(v.label)}" />`];
+    }
     case 'avatar':
       return [`${indent}<PersonPicture DisplayName="${escapeXmlAttr(v.label)}" Width="36" Height="36" />`];
     case 'code_block':
@@ -341,7 +395,7 @@ function renderWinUiControl(v: IrViewNode, indent: string, useXBind: boolean): s
     case 'input': {
       const st = v.boundState;
       if (st && (st.leanType === 'Nat' || st.leanType === 'Int')) {
-        return [`${indent}<NumberBox Header="${escapeXmlAttr(v.label)}" Value="${b(st.pascal, true)}" SpinButtonPlacementMode="Inline" />`];
+        return [`${indent}<NumberBox Header="${escapeXmlAttr(v.label)}" Value="${b(`${st.pascal}Double`, true)}" SpinButtonPlacementMode="Inline" />`];
       }
       const valAttr = st ? ` Text="${b(st.pascal, true)}"` : '';
       return [`${indent}<TextBox Header="${escapeXmlAttr(v.label)}" PlaceholderText="${escapeXmlAttr(v.placeholder)}"${valAttr} />`];
@@ -351,7 +405,7 @@ function renderWinUiControl(v: IrViewNode, indent: string, useXBind: boolean): s
       return [`${indent}<TextBox Header="${escapeXmlAttr(v.label)}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="84"${valAttr} />`];
     }
     case 'slider': {
-      const valAttr = v.boundState ? ` Value="${b(v.boundState.pascal, true)}"` : '';
+      const valAttr = v.boundState ? ` Value="${b(`${v.boundState.pascal}Double`, true)}"` : '';
       return [`${indent}<Slider Header="${escapeXmlAttr(v.label)}" Minimum="${v.min}" Maximum="${v.max}" StepFrequency="${v.step}"${valAttr} />`];
     }
     case 'toggle': {
@@ -368,14 +422,14 @@ function renderWinUiControl(v: IrViewNode, indent: string, useXBind: boolean): s
       ];
     }
     case 'date_picker':
-      return [`${indent}<CalendarDatePicker Header="${escapeXmlAttr(v.label)}" />`];
+      return [`${indent}<CalendarDatePicker Header="${escapeXmlAttr(v.label)}" Date="${b('SelectedDateOffset', true)}" />`];
     case 'color_picker':
       return [`${indent}<ColorPicker ColorSpectrumShape="Ring" IsAlphaEnabled="True" />`];
     case 'rating':
-      return [`${indent}<RatingControl Caption="${escapeXmlAttr(v.label)}" MaxRating="${v.maxRating}" />`];
+      return [`${indent}<RatingControl Caption="${escapeXmlAttr(v.label)}" MaxRating="${v.maxRating}" Value="${b(v.boundState ? `${v.boundState.pascal}Double` : 'RatingValue', true)}" />`];
     case 'progress': {
-      const prop = v.boundComputed?.pascal || v.boundState?.pascal;
-      return [`${indent}<ProgressBar Minimum="${v.min}" Maximum="${v.max}"${prop ? ` Value="${b(prop)}"` : ' Value="50"'} />`];
+      const prop = v.boundComputed?.pascal || v.boundState?.pascal || 'ProgressValue';
+      return [`${indent}<ProgressBar Minimum="${v.min}" Maximum="${v.max}" Value="${b(prop)}" />`];
     }
     case 'stepper':
     case 'breadcrumb':
@@ -721,13 +775,13 @@ function renderWpfControl(v: IrViewNode, indent: string): string[] {
       ];
     }
     case 'date_picker':
-      return [`${indent}<DatePicker Margin="0,0,0,8" />`];
+      return [`${indent}<DatePicker SelectedDate="{Binding SelectedDate, Mode=TwoWay}" Margin="0,0,0,8" />`];
     case 'slider':
     case 'rating':
       return [
         `${indent}<StackPanel Margin="0,0,0,8">`,
         `${indent}    <Label Content="${escapeXmlAttr(v.label)}" Padding="0,0,0,2" />`,
-        `${indent}    <Slider Minimum="${v.min}" Maximum="${v.viewKind === 'rating' ? v.maxRating : v.max}" TickFrequency="${v.step}" IsSnapToTickEnabled="True"${v.boundState ? ` Value="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`,
+        `${indent}    <Slider Minimum="${v.min}" Maximum="${v.viewKind === 'rating' ? v.maxRating : v.max}" TickFrequency="${v.step}" IsSnapToTickEnabled="True" Value="{Binding ${v.boundState ? v.boundState.pascal : v.viewKind === 'rating' ? 'RatingValue' : 'ProgressValue'}, Mode=TwoWay}" />`,
         `${indent}</StackPanel>`
       ];
     case 'toggle':
@@ -738,17 +792,23 @@ function renderWpfControl(v: IrViewNode, indent: string): string[] {
       return [
         `${indent}<StackPanel Margin="0,0,0,8">`,
         `${indent}    <Label Content="${escapeXmlAttr(v.label)}" Padding="0,0,0,2" />`,
-        `${indent}    <ComboBox${v.boundState ? ` SelectedItem="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''}>`,
+        `${indent}    <ComboBox SelectedValuePath="Content"${v.boundState ? ` SelectedValue="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''}>`,
         ...v.options.map((o) => `${indent}        <ComboBoxItem Content="${escapeXmlAttr(o)}" />`),
         `${indent}    </ComboBox>`,
         `${indent}</StackPanel>`
       ];
     case 'progress': {
-      const prop = v.boundComputed?.pascal || v.boundState?.pascal;
-      return [`${indent}<ProgressBar Height="14" Minimum="${v.min}" Maximum="${v.max}"${prop ? ` Value="{Binding ${prop}}"` : ' Value="50"'} Margin="0,0,0,8" />`];
+      const prop = v.boundComputed?.pascal || v.boundState?.pascal || 'ProgressValue';
+      return [`${indent}<ProgressBar Height="14" Minimum="${v.min}" Maximum="${v.max}" Value="{Binding ${prop}}" Margin="0,0,0,8" />`];
     }
     case 'table':
-      return [`${indent}<DataGrid AutoGenerateColumns="True" MinHeight="120" Margin="0,0,0,8" />`];
+      return [
+        `${indent}<DataGrid AutoGenerateColumns="False" MinHeight="120" Margin="0,0,0,8">`,
+        `${indent}    <DataGrid.Columns>`,
+        ...v.columns.map((c) => `${indent}        <DataGridTextColumn Header="${escapeXmlAttr(c)}" Width="*" />`),
+        `${indent}    </DataGrid.Columns>`,
+        `${indent}</DataGrid>`
+      ];
     case 'list':
       return [`${indent}<ListBox Margin="0,0,0,8">`, ...v.items.map((it) => `${indent}    <ListBoxItem Content="${escapeXmlAttr(it)}" />`), `${indent}</ListBox>`];
     case 'tree_view':
@@ -981,10 +1041,10 @@ export function generateWinFormsBundle(graph: SpecGraph, options?: Record<string
   let yPos = 16;
   flatControls.forEach((v, idx) => {
     const fName = `_ctl${v.pascal}${idx}`;
-    if (v.viewKind === 'heading' || v.viewKind === 'text' || v.viewKind === 'badge') {
+    if (v.viewKind === 'heading' || v.viewKind === 'text' || v.viewKind === 'badge' || v.viewKind === 'stat' || v.viewKind === 'alert') {
       fieldDecls.push(`    private Label ${fName} = null!;`);
       initBlocks.push(
-        `        ${fName} = new Label { AutoSize = true, Text = ${quotedCString(v.label)}, Margin = new Padding(0, 4, 0, 4)${v.viewKind === 'heading' ? ', Font = new Font("Segoe UI", 14F, FontStyle.Bold)' : ''} };`,
+        `        ${fName} = new Label { AutoSize = true, Text = ${quotedCString(v.label)}, Margin = new Padding(0, 4, 0, 4)${v.viewKind === 'heading' ? ', Font = new Font("Segoe UI", 14F, FontStyle.Bold)' : v.viewKind === 'stat' ? ', Font = new Font("Segoe UI", 11F, FontStyle.Bold)' : ''} };`,
         ...(layoutStyle === 'anchored' ? [`        ${fName}.Location = new Point(20, ${yPos});`] : []),
         `        _rootPanel.Controls.Add(${fName});`
       );
@@ -1063,6 +1123,8 @@ export function generateWinFormsBundle(graph: SpecGraph, options?: Record<string
       const prop = v.boundComputed?.pascal || v.boundState?.pascal;
       if (prop) {
         syncLines.push(`        ${fName}.Value = Math.Clamp(ViewModel.${prop}, ${fName}.Minimum, ${fName}.Maximum);`);
+      } else {
+        syncLines.push(`        ${fName}.Value = Math.Clamp((int)Math.Round(ViewModel.ProgressValue), ${fName}.Minimum, ${fName}.Maximum);`);
       }
       yPos += 28;
     } else if (v.viewKind === 'select' || v.viewKind === 'chip_group') {
@@ -1073,14 +1135,31 @@ export function generateWinFormsBundle(graph: SpecGraph, options?: Record<string
         `        if (${fName}.Items.Count > 0) ${fName}.SelectedIndex = 0;`,
         `        _rootPanel.Controls.Add(${fName});`
       );
+      if (v.boundState) {
+        const st = v.boundState;
+        if (st.leanType === 'String') {
+          wireLines.push(`        ${fName}.SelectedIndexChanged += (_, _) => { if (${fName}.SelectedItem is string sel) { ViewModel.${st.pascal} = sel; SyncUi(${fName}); } };`);
+          syncLines.push(`        if (!ReferenceEquals(skip, ${fName})) { var idx = ${fName}.Items.IndexOf(ViewModel.${st.pascal}); if (idx >= 0) ${fName}.SelectedIndex = idx; }`);
+        } else if (st.leanType === 'Nat' || st.leanType === 'Int') {
+          wireLines.push(`        ${fName}.SelectedIndexChanged += (_, _) => { if (${fName}.SelectedIndex >= 0) { ViewModel.${st.pascal} = ${fName}.SelectedIndex; SyncUi(${fName}); } };`);
+          syncLines.push(`        if (!ReferenceEquals(skip, ${fName}) && ViewModel.${st.pascal} >= 0 && ViewModel.${st.pascal} < ${fName}.Items.Count) ${fName}.SelectedIndex = ViewModel.${st.pascal};`);
+        }
+      }
       yPos += 34;
     } else if (v.viewKind === 'date_picker') {
       fieldDecls.push(`    private DateTimePicker ${fName} = null!;`);
       initBlocks.push(`        ${fName} = new DateTimePicker { Width = 280 };`, `        _rootPanel.Controls.Add(${fName});`);
+      wireLines.push(`        ${fName}.ValueChanged += (_, _) => { ViewModel.SelectedDate = ${fName}.Value; SyncUi(${fName}); };`);
+      syncLines.push(`        if (!ReferenceEquals(skip, ${fName})) ${fName}.Value = ViewModel.SelectedDate;`);
       yPos += 34;
     } else if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') {
       fieldDecls.push(`    private RichTextBox ${fName} = null!;`);
       initBlocks.push(`        ${fName} = new RichTextBox { Width = 320, Height = 84, Text = ${quotedCString(v.code || v.label)} };`, `        _rootPanel.Controls.Add(${fName});`);
+      if (v.boundState && v.boundState.leanType === 'String') {
+        const st = v.boundState;
+        wireLines.push(`        ${fName}.TextChanged += (_, _) => { ViewModel.${st.pascal} = ${fName}.Text; SyncUi(${fName}); };`);
+        syncLines.push(`        if (!ReferenceEquals(skip, ${fName})) ${fName}.Text = ViewModel.${st.pascal};`);
+      }
       yPos += 92;
     } else if (v.viewKind === 'table') {
       fieldDecls.push(`    private DataGridView ${fName} = null!;`);
@@ -1400,15 +1479,15 @@ function renderMauiControl(v: IrViewNode, indent: string): string[] {
     case 'textarea':
     case 'code_block':
     case 'rich_document':
-      return [`${indent}<Editor Placeholder="${escapeXmlAttr(v.label)}" Text="${escapeXmlAttr(v.code)}" AutoSize="TextChanges" MinimumHeightRequest="84" />`];
+      return [`${indent}<Editor Placeholder="${escapeXmlAttr(v.label)}"${v.boundState ? ` Text="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ` Text="${escapeXmlAttr(v.code)}"`} AutoSize="TextChanges" MinimumHeightRequest="84" />`];
     case 'date_picker':
-      return [`${indent}<DatePicker />`];
+      return [`${indent}<DatePicker Date="{Binding SelectedDate, Mode=TwoWay}" />`];
     case 'slider':
     case 'rating':
       return [
         `${indent}<VerticalStackLayout Spacing="2">`,
         `${indent}    <Label Text="${escapeXmlAttr(v.label)}" FontSize="12" />`,
-        `${indent}    <Slider Minimum="${v.min}" Maximum="${v.viewKind === 'rating' ? v.maxRating : v.max}"${v.boundState ? ` Value="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`,
+        `${indent}    <Slider Minimum="${v.min}" Maximum="${v.viewKind === 'rating' ? v.maxRating : v.max}" Value="{Binding ${v.boundState ? `${v.boundState.pascal}Double` : v.viewKind === 'rating' ? 'RatingValue' : 'ProgressValue'}, Mode=TwoWay}" />`,
         `${indent}</VerticalStackLayout>`
       ];
     case 'toggle':
@@ -1444,8 +1523,10 @@ function renderMauiControl(v: IrViewNode, indent: string): string[] {
       ];
     case 'image':
       return [`${indent}<Image Source="${escapeXmlAttr(v.src || 'dotnet_bot.png')}" HeightRequest="120" />`];
-    case 'progress':
-      return [`${indent}<ProgressBar Progress="0.5" />`];
+    case 'progress': {
+      const prop = v.boundComputed?.pascal || v.boundState?.pascal;
+      return [`${indent}<ProgressBar Progress="{Binding ${prop ? `${prop}Ratio` : 'ProgressRatio'}}" />`];
+    }
     case 'chart':
     case 'canvas_2d':
     case 'viewport_3d':

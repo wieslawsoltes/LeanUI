@@ -293,6 +293,142 @@ export class CodegenRegistry {
     const plugin = this.require(id);
     let out = plugin.generateSingle(graph, options);
 
+    const mergeLanguageSnippet = (base: string, snippet: string): string => {
+      if (plugin.id === 'cobol') {
+        const procMatch = /\n([ \t]*PROCEDURE DIVISION\.)/i.exec(base);
+        if (procMatch && procMatch.index !== undefined) {
+          return `${base.slice(0, procMatch.index)}\n${snippet.trimEnd()}\n${base.slice(procMatch.index)}`;
+        }
+        return `${base}\n${snippet}`;
+      }
+      if (plugin.id === 'win32_asm') {
+        const endMatch = /\n([ \t]*END\b[^\n]*\s*)$/i.exec(base);
+        if (endMatch && endMatch.index !== undefined) {
+          return `${base.slice(0, endMatch.index)}\n${snippet.trimEnd()}\n${base.slice(endMatch.index)}`;
+        }
+        return `${base}\n${snippet}`;
+      }
+      if (plugin.id === 'fortran') {
+        const progMatch = /(^|\n)([ \t]*program\s+\w+)/i.exec(base);
+        if (progMatch && progMatch.index !== undefined) {
+          const insertAt = progMatch.index + (progMatch[1] ? 1 : 0);
+          return `${base.slice(0, insertAt)}${snippet.trim()}\n\n${base.slice(insertAt)}`;
+        }
+        return `${base}\n${snippet}`;
+      }
+      if (plugin.id === 'swiftui' || plugin.id === 'ios_uikit' || plugin.id === 'appkit') {
+        const importLines: string[] = [];
+        const bodyLines: string[] = [];
+        const lines = snippet.split('\n');
+        let inCanImportBlock = false;
+        const canImportBuf: string[] = [];
+        for (const line of lines) {
+          const t = line.trim();
+          if (t.startsWith('#if canImport(')) {
+            inCanImportBlock = true;
+            canImportBuf.length = 0;
+            canImportBuf.push(line);
+            continue;
+          }
+          if (inCanImportBlock) {
+            canImportBuf.push(line);
+            if (t === '#endif') {
+              inCanImportBlock = false;
+              const blk = canImportBuf.join('\n');
+              if (/^\s*import\s+/m.test(blk) && !/\b(?:func|class|struct|enum|var|let)\b/.test(blk)) {
+                importLines.push(blk);
+              } else {
+                bodyLines.push(blk);
+              }
+            }
+            continue;
+          }
+          if (/^import\s+\w+/.test(t)) {
+            if (!base.includes(t)) importLines.push(t);
+          } else {
+            bodyLines.push(line);
+          }
+        }
+        let merged = base;
+        if (importLines.length > 0) {
+          const uniqueImports = Array.from(new Set(importLines));
+          const allMatches = [...merged.matchAll(/^[ \t]*import\s+\w+[^\n]*/gm)];
+          if (allMatches.length > 0) {
+            const last = allMatches[allMatches.length - 1];
+            const pos = (last.index ?? 0) + last[0].length;
+            merged = `${merged.slice(0, pos)}\n${uniqueImports.join('\n')}${merged.slice(pos)}`;
+          } else {
+            merged = `${uniqueImports.join('\n')}\n${merged}`;
+          }
+        }
+        return `${merged}\n${bodyLines.join('\n')}`;
+      }
+      if (plugin.id === 'android_kotlin') {
+        const importLines: string[] = [];
+        const bodyLines: string[] = [];
+        for (const line of snippet.split('\n')) {
+          const t = line.trim();
+          if (/^import\s+[\w.*]+/.test(t)) {
+            if (!base.includes(t)) importLines.push(t);
+          } else {
+            bodyLines.push(line);
+          }
+        }
+        let merged = base;
+        if (importLines.length > 0) {
+          const uniqueImports = Array.from(new Set(importLines));
+          const allMatches = [...merged.matchAll(/^[ \t]*(?:import|package)\s+[^\n]*/gm)];
+          if (allMatches.length > 0) {
+            const last = allMatches[allMatches.length - 1];
+            const pos = (last.index ?? 0) + last[0].length;
+            merged = `${merged.slice(0, pos)}\n${uniqueImports.join('\n')}${merged.slice(pos)}`;
+          } else {
+            merged = `${uniqueImports.join('\n')}\n${merged}`;
+          }
+        }
+        return `${merged}\n${bodyLines.join('\n')}`;
+      }
+      if (plugin.id === 'win32' || plugin.id === 'mfc' || plugin.id === 'qt' || plugin.id === 'gtk' || plugin.id === 'x11_motif' || plugin.id === 'fltk') {
+        const includeLines: string[] = [];
+        const bodyLines: string[] = [];
+        for (const line of snippet.split('\n')) {
+          const t = line.trim();
+          if (t === '#pragma once') continue;
+          if (/^#include\s+[<"]/.test(t)) {
+            if (!base.includes(t)) includeLines.push(t);
+          } else {
+            bodyLines.push(line);
+          }
+        }
+        let merged = base;
+        if (includeLines.length > 0) {
+          const uniqueInc = Array.from(new Set(includeLines));
+          const allMatches = [...merged.matchAll(/^[ \t]*#include\s+[^\n]*/gm)];
+          if (allMatches.length > 0) {
+            const last = allMatches[allMatches.length - 1];
+            const pos = (last.index ?? 0) + last[0].length;
+            merged = `${merged.slice(0, pos)}\n${uniqueInc.join('\n')}${merged.slice(pos)}`;
+          } else {
+            merged = `${uniqueInc.join('\n')}\n${merged}`;
+          }
+        }
+        return `${merged}\n${bodyLines.join('\n')}`;
+      }
+      if (plugin.language === 'csharp') {
+        // Convert any file-scoped `namespace Foo;` in base into block-scoped `namespace Foo { ... }`
+        // so appending block-scoped companion namespaces never triggers CS8954 / CS8955.
+        let merged = base;
+        const fsNs = /^([ \t]*)namespace\s+([\w.]+);\s*$/m.exec(merged);
+        if (fsNs && fsNs.index !== undefined) {
+          const before = merged.slice(0, fsNs.index);
+          const after = merged.slice(fsNs.index + fsNs[0].length).replace(/^\n+/, '');
+          merged = `${before}namespace ${fsNs[2]}\n{\n${after}\n}\n`;
+        }
+        return `${merged}\n${snippet}`;
+      }
+      return `${base}\n${snippet}`;
+    };
+
     const appendSnippet = (snippet: string, marker: string, htmlId: string, xmlLabel: string) => {
       if (!snippet) return;
       if (plugin.id === 'html') {
@@ -308,7 +444,7 @@ export class CodegenRegistry {
         return;
       }
       if (out.includes(marker)) return;
-      out = `${out}\n${snippet}`;
+      out = mergeLanguageSnippet(out, snippet);
     };
 
     const featSnippet = emitFullFeaturesForTarget(plugin.id, graph);
@@ -353,113 +489,296 @@ export class CodegenRegistry {
       ? { ...plugin.generateProject(graph, options) }
       : { [plugin.getFileName(graph, options)]: this.generateSingle(id, graph, options) };
 
+    const appIdent = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
+    const appSnake = appIdent
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .replace(/[^a-zA-Z0-9_]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .toLowerCase() || 'generated_app';
+
+    const addedCompanions: Array<{ kind: 'feat' | 'os' | 'ux'; path: string; content: string }> = [];
+
+    const addCompanion = (kind: 'feat' | 'os' | 'ux', snippet: string, fileMap: Record<string, string>, htmlId: string) => {
+      if (!snippet) return;
+      if (plugin.id === 'html') {
+        // Embed directly into index.html so the exported HTML stays 100% self-contained,
+        // AND emit a matching companion .js module referenced in README.md.
+        const htmlKey = Object.keys(files).find((k) => k.endsWith('.html'));
+        if (htmlKey && !files[htmlKey].includes(htmlId)) {
+          const bodyIdx = files[htmlKey].lastIndexOf('</body>');
+          files[htmlKey] = bodyIdx >= 0
+            ? `${files[htmlKey].slice(0, bodyIdx)}\n${snippet}\n${files[htmlKey].slice(bodyIdx)}`
+            : `${files[htmlKey]}\n${snippet}`;
+        }
+        const compName = kind === 'feat' ? 'leanui-features.html' : kind === 'os' ? 'os-hardware-bridge.html' : 'framework-ux.html';
+        if (!files[compName]) files[compName] = snippet.trimStart();
+        if (!files['README.md']) {
+          files['README.md'] = `# ${graph.title || appIdent} (Standalone HTML5)\n\nOpen \`${htmlKey || 'index.html'}\` directly in any modern browser — all LeanUI runtime, OS/Hardware bridge, and Framework UX layers are bundled inside (standalone module copies: \`leanui-features.html\`, \`os-hardware-bridge.html\`, \`framework-ux.html\`).\n`;
+        }
+        return;
+      }
+
+      let relPath = fileMap[plugin.id] || `LeanUI_${kind}.txt`;
+      let content = snippet.trimStart();
+
+      // Match Android package structure so Java/Kotlin companions compile in the same package
+      if (plugin.id === 'android_java') {
+        const clsName = kind === 'feat' ? `${appIdent}Features` : kind === 'os' ? `${appIdent}OsHardwareBridge` : `${appIdent}FrameworkUx`;
+        relPath = `app/src/main/java/com/leanui/${appSnake}/${clsName}.java`;
+        content = `package com.leanui.${appSnake};\n\n${content}`;
+      } else if (plugin.id === 'android_kotlin') {
+        const clsName = kind === 'feat' ? `${appIdent}Features` : kind === 'os' ? `${appIdent}OsHardwareBridge` : `${appIdent}FrameworkUx`;
+        relPath = `app/src/main/java/com/leanui/${appSnake}/${clsName}.kt`;
+        content = `package com.leanui.${appSnake}\n\n${content}`;
+      } else if (plugin.id === 'flash') {
+        const clsName = kind === 'feat' ? `${appIdent}Features` : kind === 'os' ? `${appIdent}OsHardwareBridge` : `${appIdent}FrameworkUx`;
+        relPath = `src/${clsName}.as`;
+        content = `package {\n${content.replace(/\binternal final class\b/g, 'public final class').replace(/^/gm, '    ')}\n}\n`;
+      }
+
+      if (!files[relPath]) {
+        files[relPath] = content;
+      }
+      addedCompanions.push({ kind, path: relPath, content });
+    };
+
     const featSnippet = emitFullFeaturesForTarget(plugin.id, graph);
     if (featSnippet) {
-      const featFileByTarget: Record<string, string> = {
-        lean: 'LeanUIFeatures.lean',
-        html: 'leanui-features.html',
-        react: 'src/leanuiFeatures.ts',
-        flash: 'src/LeanUIFeatures.as',
-        react_native: 'src/leanuiFeatures.ts',
-        android_java: 'app/src/main/java/LeanUIFeatures.java',
-        android_kotlin: 'app/src/main/java/LeanUIFeatures.kt',
-        ios_uikit: 'Sources/LeanUIFeatures.swift',
-        swiftui: 'Sources/LeanUIFeatures.swift',
-        appkit: 'Sources/LeanUIFeatures.swift',
-        windows_phone: 'LeanUIFeatures.cs',
-        uno_reactor: 'LeanUIFeatures.cs',
-        winui: 'LeanUIFeatures.cs',
-        wpf: 'LeanUIFeatures.cs',
-        winforms: 'LeanUIFeatures.cs',
-        maui: 'LeanUIFeatures.cs',
-        ferroui: 'src/leanui_features.rs',
-        win32: 'src/leanui_features.hpp',
-        mfc: 'src/leanui_features.hpp',
-        qt: 'src/leanui_features.hpp',
-        gtk: 'src/leanui_features.hpp',
-        x11_motif: 'src/leanui_features.h',
-        fltk: 'src/leanui_features.hpp',
-        win32_asm: 'src/leanui_features.asm',
-        cobol: 'src/LEANFEAT.cpy',
-        fortran: 'src/leanui_features.f90'
-      };
-      const featFile = featFileByTarget[plugin.id] || 'LeanUIFeatures.txt';
-      if (!files[featFile]) {
-        files[featFile] = featSnippet.trimStart();
-      }
+      addCompanion(
+        'feat',
+        featSnippet,
+        {
+          lean: 'LeanUIFeatures.lean',
+          react: 'src/leanuiFeatures.ts',
+          flash: 'src/LeanUIFeatures.as',
+          react_native: 'src/leanuiFeatures.ts',
+          android_java: 'app/src/main/java/LeanUIFeatures.java',
+          android_kotlin: 'app/src/main/java/LeanUIFeatures.kt',
+          ios_uikit: 'Sources/LeanUIFeatures.swift',
+          swiftui: 'Sources/LeanUIFeatures.swift',
+          appkit: 'Sources/LeanUIFeatures.swift',
+          windows_phone: 'LeanUIFeatures.cs',
+          uno_reactor: 'LeanUIFeatures.cs',
+          winui: 'LeanUIFeatures.cs',
+          wpf: 'LeanUIFeatures.cs',
+          winforms: 'LeanUIFeatures.cs',
+          maui: 'LeanUIFeatures.cs',
+          ferroui: 'src/leanui_features.rs',
+          win32: 'src/leanui_features.hpp',
+          mfc: 'src/leanui_features.hpp',
+          qt: 'src/leanui_features.hpp',
+          gtk: 'src/leanui_features.hpp',
+          x11_motif: 'src/leanui_features.h',
+          fltk: 'src/leanui_features.hpp',
+          win32_asm: 'src/leanui_features.asm',
+          cobol: 'src/LEANFEAT.cpy',
+          fortran: 'src/leanui_features.f90'
+        },
+        'leanui-full-feature-runtime'
+      );
     }
 
     const osSnippet = emitOsHardwareForTarget(plugin.id, graph);
     if (osSnippet) {
-      const extByTarget: Record<string, string> = {
-        lean: 'OsHardwareBridge.lean',
-        html: 'os-hardware-bridge.html',
-        react: 'src/osHardwareBridge.ts',
-        flash: 'src/OsHardwareBridge.as',
-        react_native: 'src/osHardwareBridge.ts',
-        android_java: 'app/src/main/java/OsHardwareBridge.java',
-        android_kotlin: 'app/src/main/java/OsHardwareBridge.kt',
-        ios_uikit: 'Sources/OsHardwareBridge.swift',
-        swiftui: 'Sources/OsHardwareBridge.swift',
-        appkit: 'Sources/OsHardwareBridge.swift',
-        windows_phone: 'OsHardwareBridge.cs',
-        uno_reactor: 'OsHardwareBridge.cs',
-        winui: 'OsHardwareBridge.cs',
-        wpf: 'OsHardwareBridge.cs',
-        winforms: 'OsHardwareBridge.cs',
-        maui: 'OsHardwareBridge.cs',
-        ferroui: 'src/os_hardware_bridge.rs',
-        win32: 'src/os_hardware_bridge.cpp',
-        mfc: 'src/os_hardware_bridge.cpp',
-        qt: 'src/os_hardware_bridge.hpp',
-        gtk: 'src/os_hardware_bridge.cpp',
-        x11_motif: 'src/os_hardware_bridge.c',
-        fltk: 'src/os_hardware_bridge.hpp',
-        win32_asm: 'src/os_hardware_bridge.asm',
-        cobol: 'src/OSHWBRDG.cpy',
-        fortran: 'src/os_hardware_bridge.f90'
-      };
-      const bridgeFile = extByTarget[plugin.id] || 'OsHardwareBridge.txt';
-      if (!files[bridgeFile]) {
-        files[bridgeFile] = osSnippet.trimStart();
-      }
+      addCompanion(
+        'os',
+        osSnippet,
+        {
+          lean: 'OsHardwareBridge.lean',
+          react: 'src/osHardwareBridge.ts',
+          flash: 'src/OsHardwareBridge.as',
+          react_native: 'src/osHardwareBridge.ts',
+          android_java: 'app/src/main/java/OsHardwareBridge.java',
+          android_kotlin: 'app/src/main/java/OsHardwareBridge.kt',
+          ios_uikit: 'Sources/OsHardwareBridge.swift',
+          swiftui: 'Sources/OsHardwareBridge.swift',
+          appkit: 'Sources/OsHardwareBridge.swift',
+          windows_phone: 'OsHardwareBridge.cs',
+          uno_reactor: 'OsHardwareBridge.cs',
+          winui: 'OsHardwareBridge.cs',
+          wpf: 'OsHardwareBridge.cs',
+          winforms: 'OsHardwareBridge.cs',
+          maui: 'OsHardwareBridge.cs',
+          ferroui: 'src/os_hardware_bridge.rs',
+          win32: 'src/os_hardware_bridge.hpp',
+          mfc: 'src/os_hardware_bridge.hpp',
+          qt: 'src/os_hardware_bridge.hpp',
+          gtk: 'src/os_hardware_bridge.hpp',
+          x11_motif: 'src/os_hardware_bridge.h',
+          fltk: 'src/os_hardware_bridge.hpp',
+          win32_asm: 'src/os_hardware_bridge.asm',
+          cobol: 'src/OSHWBRDG.cpy',
+          fortran: 'src/os_hardware_bridge.f90'
+        },
+        'leanui-os-hw-bridge'
+      );
     }
 
     const uxSnippet = emitFrameworkUxForTarget(plugin.id, graph);
     if (uxSnippet) {
-      const uxFileByTarget: Record<string, string> = {
-        lean: 'FrameworkUx.lean',
-        html: 'framework-ux.html',
-        react: 'src/frameworkUx.ts',
-        flash: 'src/FrameworkUx.as',
-        react_native: 'src/frameworkUx.ts',
-        android_java: 'app/src/main/java/FrameworkUx.java',
-        android_kotlin: 'app/src/main/java/FrameworkUx.kt',
-        ios_uikit: 'Sources/FrameworkUx.swift',
-        swiftui: 'Sources/FrameworkUx.swift',
-        appkit: 'Sources/FrameworkUx.swift',
-        windows_phone: 'FrameworkUx.cs',
-        uno_reactor: 'FrameworkUx.cs',
-        winui: 'FrameworkUx.cs',
-        wpf: 'FrameworkUx.cs',
-        winforms: 'FrameworkUx.cs',
-        maui: 'FrameworkUx.cs',
-        ferroui: 'src/framework_ux.rs',
-        win32: 'src/framework_ux.hpp',
-        mfc: 'src/framework_ux.hpp',
-        qt: 'src/framework_ux.hpp',
-        gtk: 'src/framework_ux.hpp',
-        x11_motif: 'src/framework_ux.h',
-        fltk: 'src/framework_ux.hpp',
-        win32_asm: 'src/framework_ux.asm',
-        cobol: 'src/FRMWKUX.cpy',
-        fortran: 'src/framework_ux.f90'
-      };
-      const uxFile = uxFileByTarget[plugin.id] || 'FrameworkUx.txt';
-      if (!files[uxFile]) {
-        files[uxFile] = uxSnippet.trimStart();
+      addCompanion(
+        'ux',
+        uxSnippet,
+        {
+          lean: 'FrameworkUx.lean',
+          react: 'src/frameworkUx.ts',
+          flash: 'src/FrameworkUx.as',
+          react_native: 'src/frameworkUx.ts',
+          android_java: 'app/src/main/java/FrameworkUx.java',
+          android_kotlin: 'app/src/main/java/FrameworkUx.kt',
+          ios_uikit: 'Sources/FrameworkUx.swift',
+          swiftui: 'Sources/FrameworkUx.swift',
+          appkit: 'Sources/FrameworkUx.swift',
+          windows_phone: 'FrameworkUx.cs',
+          uno_reactor: 'FrameworkUx.cs',
+          winui: 'FrameworkUx.cs',
+          wpf: 'FrameworkUx.cs',
+          winforms: 'FrameworkUx.cs',
+          maui: 'FrameworkUx.cs',
+          ferroui: 'src/framework_ux.rs',
+          win32: 'src/framework_ux.hpp',
+          mfc: 'src/framework_ux.hpp',
+          qt: 'src/framework_ux.hpp',
+          gtk: 'src/framework_ux.hpp',
+          x11_motif: 'src/framework_ux.h',
+          fltk: 'src/framework_ux.hpp',
+          win32_asm: 'src/framework_ux.asm',
+          cobol: 'src/FRMWKUX.cpy',
+          fortran: 'src/framework_ux.f90'
+        },
+        'leanui-framework-ux-runtime'
+      );
+    }
+
+    // Wire all companion modules into the project's primary source file / build manifest
+    if (addedCompanions.length > 0) {
+      const companionPaths = new Set(addedCompanions.map((c) => c.path));
+      const allKeys = Object.keys(files).filter((k) => !companionPaths.has(k));
+
+      if (plugin.id === 'ferroui') {
+        const modDecls = addedCompanions
+          .map((c) => `pub mod ${c.path.replace(/^src\//, '').replace(/\.rs$/, '')};`)
+          .join('\n');
+        for (const entry of ['src/main.rs', 'src/lib.rs']) {
+          if (files[entry] && !files[entry].includes(modDecls)) {
+            files[entry] = `${modDecls}\n${files[entry]}`;
+          }
+        }
+      } else if (plugin.id === 'react' || plugin.id === 'react_native') {
+        const entry = allKeys.find((k) => /(^|\/)App\.tsx$/.test(k)) || allKeys.find((k) => k.endsWith('.tsx'));
+        if (entry) {
+          const inSrc = entry.startsWith('src/');
+          const reExports = addedCompanions
+            .map((c) => {
+              const rel = inSrc ? `./${c.path.replace(/^src\//, '').replace(/\.ts$/, '')}` : `./${c.path.replace(/\.ts$/, '')}`;
+              return `export * from '${rel}';`;
+            })
+            .join('\n');
+          if (!files[entry].includes(reExports)) {
+            files[entry] = `${files[entry]}\n// Wired LeanUI companion modules\n${reExports}\n`;
+          }
+        }
+      } else if (plugin.id === 'win32' || plugin.id === 'mfc' || plugin.id === 'qt' || plugin.id === 'gtk' || plugin.id === 'x11_motif' || plugin.id === 'fltk') {
+        const entry = allKeys.find((k) => /\.(cpp|cc|c)$/.test(k) && !/os_hardware|leanui_features|framework_ux/i.test(k));
+        if (entry) {
+          const inSrc = entry.startsWith('src/');
+          const includes = addedCompanions
+            .map((c) => `#include "${inSrc ? c.path.replace(/^src\//, '') : c.path}"`)
+            .join('\n');
+          const lastInc = [...files[entry].matchAll(/^[ \t]*#include\s+[^\n]*/gm)].pop();
+          if (lastInc && lastInc.index !== undefined) {
+            const pos = lastInc.index + lastInc[0].length;
+            files[entry] = `${files[entry].slice(0, pos)}\n${includes}${files[entry].slice(pos)}`;
+          } else {
+            files[entry] = `${includes}\n${files[entry]}`;
+          }
+        }
+      } else if (plugin.id === 'cobol') {
+        const cobKey = allKeys.find((k) => /\.cob$/i.test(k));
+        if (cobKey) {
+          const copies = addedCompanions.map((c) => `       COPY "${c.path}".`).join('\n');
+          const procMatch = /\n([ \t]*PROCEDURE DIVISION\.)/i.exec(files[cobKey]);
+          if (procMatch && procMatch.index !== undefined) {
+            files[cobKey] = `${files[cobKey].slice(0, procMatch.index)}\n${copies}\n${files[cobKey].slice(procMatch.index)}`;
+          }
+        }
+      } else if (plugin.id === 'fortran') {
+        const mainF90 = allKeys.find((k) => /main\.f90$/i.test(k)) || allKeys.find((k) => /\.f90$/i.test(k));
+        const modNames = addedCompanions
+          .map((c) => /^\s*module\s+(\w+)/im.exec(c.content)?.[1])
+          .filter((m): m is string => Boolean(m));
+        if (mainF90 && modNames.length > 0) {
+          const uses = modNames.map((m) => `  use ${m}`).join('\n');
+          files[mainF90] = files[mainF90].replace(/^([ \t]*program\s+\w+[^\n]*)/im, `$1\n${uses}`);
+        }
+        const extraSources = addedCompanions.map((c) => c.path).join(' ');
+        if (files['CMakeLists.txt']) {
+          files['CMakeLists.txt'] = files['CMakeLists.txt'].replace(/(src\/main\.f90|app\/[^\s)]+\.f90)/, `${extraSources} $1`);
+        }
+        if (files['Makefile']) {
+          files['Makefile'] = files['Makefile'].replace(/(src\/main\.f90|app\/[^\s]+\.f90)/, `${extraSources} $1`);
+        }
+      } else if (plugin.id === 'win32_asm') {
+        const asmKey = allKeys.find((k) => /\.asm$/i.test(k));
+        if (asmKey) {
+          const isNasm = /\bglobal\b|\bextern\b/i.test(files[asmKey]);
+          const incs = addedCompanions
+            .map((c) => (isNasm ? `%include "${c.path}"` : `INCLUDE ${c.path.replace(/\//g, '\\')}`))
+            .join('\n');
+          const endMatch = /\n([ \t]*END\b[^\n]*\s*)$/i.exec(files[asmKey]);
+          if (endMatch && endMatch.index !== undefined) {
+            files[asmKey] = `${files[asmKey].slice(0, endMatch.index)}\n${incs}\n${files[asmKey].slice(endMatch.index)}`;
+          } else {
+            files[asmKey] = `${files[asmKey]}\n${incs}\n`;
+          }
+        }
+      } else if (plugin.id === 'lean') {
+        const leanKey = allKeys.find((k) => /\.lean$/i.test(k));
+        if (leanKey) {
+          const imps = addedCompanions.map((c) => `import ${c.path.replace(/\.lean$/, '')}`).join('\n');
+          files[leanKey] = `${imps}\n${files[leanKey]}`;
+        }
+      } else if (plugin.id === 'swiftui' || plugin.id === 'ios_uikit' || plugin.id === 'appkit') {
+        const swiftKey = allKeys.find((k) => /ViewModel\.swift$|ViewController\.swift$/.test(k)) || allKeys.find((k) => k.endsWith('.swift') && k !== 'Package.swift');
+        if (swiftKey) {
+          const refs = addedCompanions.map((c) => `// Wired module: ${c.path}`).join('\n');
+          files[swiftKey] = `${refs}\n${files[swiftKey]}`;
+        }
+      } else if (plugin.id === 'android_java' || plugin.id === 'android_kotlin') {
+        const mainKey = allKeys.find((k) => /\.(java|kt)$/.test(k));
+        if (mainKey) {
+          const refs = addedCompanions.map((c) => `// Wired companion: ${c.path}`).join('\n');
+          files[mainKey] = `${files[mainKey]}\n${refs}\n`;
+        }
+      } else if (plugin.id === 'flash') {
+        const mainAs = allKeys.find((k) => /\.as$/i.test(k));
+        if (mainAs) {
+          const refs = addedCompanions.map((c) => `// Wired companion: ${c.path}`).join('\n');
+          files[mainAs] = `${refs}\n${files[mainAs]}`;
+        }
+      } else if (plugin.language === 'csharp' || plugin.id === 'winui' || plugin.id === 'wpf' || plugin.id === 'maui' || plugin.id === 'windows_phone' || plugin.id === 'uno_reactor' || plugin.id === 'winforms') {
+        const csKey = allKeys.find((k) => /ViewModel\.cs$|Component\.cs$|Form\.cs$/i.test(k)) || allKeys.find((k) => k.endsWith('.cs'));
+        if (csKey) {
+          const usings = addedCompanions
+            .map((c) =>
+              c.kind === 'feat'
+                ? `using ${appIdent}App.Features; // ${c.path}`
+                : c.kind === 'os'
+                  ? `using ${appIdent}App.OsHardware; // ${c.path}`
+                  : `using ${appIdent}App.FrameworkUx; // ${c.path}`
+            )
+            .join('\n');
+          files[csKey] = `${usings}\n${files[csKey]}`;
+        }
+        // For non-SDK legacy csproj (e.g. Windows Phone) ensure Compile Include entries exist
+        const csprojKey = allKeys.find((k) => k.endsWith('.csproj') && !files[k].includes('Sdk="Microsoft.NET.Sdk'));
+        if (csprojKey) {
+          const compiles = addedCompanions.map((c) => `    <Compile Include="${c.path}" />`).join('\n');
+          files[csprojKey] = files[csprojKey].replace(/<\/ItemGroup>/, `${compiles}\n  </ItemGroup>`);
+        }
       }
     }
+
     return files;
   }
 

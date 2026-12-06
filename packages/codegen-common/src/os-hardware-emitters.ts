@@ -294,44 +294,49 @@ export function emitOsHardwareDotNet(
 // .NET MAUI Native OS Integration, Hardware, Mobile & Multi-Touch Service
 // Capabilities: ${capsCsv}
 // ============================================================================
-public sealed class ${appIdent}MauiOsHardwareService
+namespace ${appIdent}App.OsHardware
 {
-    public Task CopyClipboardAsync(string text = "${escStr(clipDefault)}")
-        => Microsoft.Maui.ApplicationModel.DataTransfer.Clipboard.Default.SetTextAsync(text);
-
-    public Task<string?> ReadClipboardAsync()
-        => Microsoft.Maui.ApplicationModel.DataTransfer.Clipboard.Default.GetTextAsync();
-
-    public async Task<IReadOnlyList<string>> PickFilesAsync()
+    public sealed class ${appIdent}MauiOsHardwareService
     {
-        var files = await Microsoft.Maui.Storage.FilePicker.Default.PickMultipleAsync();
-        return files?.Select(f => f.FullPath).ToList() ?? new List<string>();
+        public System.Threading.Tasks.Task CopyClipboardAsync(string text = "${escStr(clipDefault)}")
+            => Microsoft.Maui.ApplicationModel.DataTransfer.Clipboard.Default.SetTextAsync(text);
+
+        public System.Threading.Tasks.Task<string?> ReadClipboardAsync()
+            => Microsoft.Maui.ApplicationModel.DataTransfer.Clipboard.Default.GetTextAsync();
+
+        public async System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string>> PickFilesAsync()
+        {
+            var files = await Microsoft.Maui.Storage.FilePicker.Default.PickMultipleAsync();
+            var paths = new System.Collections.Generic.List<string>();
+            if (files is not null) foreach (var f in files) paths.Add(f.FullPath);
+            return paths;
+        }
+
+        public System.Threading.Tasks.Task ShareAsync(string title, string text)
+            => Microsoft.Maui.ApplicationModel.DataTransfer.Share.Default.RequestAsync(new Microsoft.Maui.ApplicationModel.DataTransfer.ShareTextRequest { Title = title, Text = text });
+
+        public void TriggerHaptic()
+            => Microsoft.Maui.Devices.HapticFeedback.Default.Perform(Microsoft.Maui.Devices.HapticFeedbackType.Click);
+
+        public async System.Threading.Tasks.Task<(double Lat, double Lon)> GetLocationAsync()
+        {
+            var status = await Microsoft.Maui.ApplicationModel.Permissions.RequestAsync<Microsoft.Maui.ApplicationModel.Permissions.LocationWhenInUse>();
+            if (status != Microsoft.Maui.ApplicationModel.PermissionStatus.Granted) return (0, 0);
+            var loc = await Microsoft.Maui.Devices.Sensors.Geolocation.Default.GetLocationAsync();
+            return loc is not null ? (loc.Latitude, loc.Longitude) : (0, 0);
+        }
+
+        public void StartAccelerometer(System.Action<double, double, double> onReading)
+        {
+            if (!Microsoft.Maui.Devices.Sensors.Accelerometer.Default.IsSupported) return;
+            Microsoft.Maui.Devices.Sensors.Accelerometer.Default.ReadingChanged += (_, e) =>
+                onReading(e.Reading.Acceleration.X, e.Reading.Acceleration.Y, e.Reading.Acceleration.Z);
+            Microsoft.Maui.Devices.Sensors.Accelerometer.Default.Start(Microsoft.Maui.Devices.Sensors.SensorSpeed.UI);
+        }
+
+        public System.Threading.Tasks.Task SaveSecretAsync(string key, string value)
+            => Microsoft.Maui.Storage.SecureStorage.Default.SetAsync(key, value);
     }
-
-    public Task ShareAsync(string title, string text)
-        => Microsoft.Maui.ApplicationModel.DataTransfer.Share.Default.RequestAsync(new Microsoft.Maui.ApplicationModel.DataTransfer.ShareTextRequest { Title = title, Text = text });
-
-    public void TriggerHaptic()
-        => Microsoft.Maui.Devices.HapticFeedback.Default.Perform(Microsoft.Maui.Devices.HapticFeedbackType.Click);
-
-    public async Task<(double Lat, double Lon)> GetLocationAsync()
-    {
-        var status = await Microsoft.Maui.ApplicationModel.Permissions.RequestAsync<Microsoft.Maui.ApplicationModel.Permissions.LocationWhenInUse>();
-        if (status != Microsoft.Maui.ApplicationModel.PermissionStatus.Granted) return (0, 0);
-        var loc = await Microsoft.Maui.Devices.Sensors.Geolocation.Default.GetLocationAsync();
-        return loc is not null ? (loc.Latitude, loc.Longitude) : (0, 0);
-    }
-
-    public void StartAccelerometer(Action<double, double, double> onReading)
-    {
-        if (!Microsoft.Maui.Devices.Sensors.Accelerometer.Default.IsSupported) return;
-        Microsoft.Maui.Devices.Sensors.Accelerometer.Default.ReadingChanged += (_, e) =>
-            onReading(e.Reading.Acceleration.X, e.Reading.Acceleration.Y, e.Reading.Acceleration.Z);
-        Microsoft.Maui.Devices.Sensors.Accelerometer.Default.Start(Microsoft.Maui.Devices.Sensors.SensorSpeed.UI);
-    }
-
-    public Task SaveSecretAsync(string key, string value)
-        => Microsoft.Maui.Storage.SecureStorage.Default.SetAsync(key, value);
 }
 `;
   }
@@ -342,27 +347,30 @@ public sealed class ${appIdent}MauiOsHardwareService
 // WPF (.NET Desktop) OS Integration, Windowing, Pickers, Touch & Serial Bridge
 // Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
 // ============================================================================
-public sealed class ${appIdent}WpfOsHardwareBridge
+namespace ${appIdent}App.OsHardware
 {
-    public void CopyClipboard(string text = "${escStr(clipDefault)}") => System.Windows.Clipboard.SetText(text);
-    public string ReadClipboard() => System.Windows.Clipboard.ContainsText() ? System.Windows.Clipboard.GetText() : string.Empty;
-
-    public string[] OpenFilePicker()
+    public sealed class ${appIdent}WpfOsHardwareBridge
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Filter = "Supported (${escStr(pickerFilters)})|*.*" };
-        return dlg.ShowDialog() == true ? dlg.FileNames : Array.Empty<string>();
-    }
+        public void CopyClipboard(string text = "${escStr(clipDefault)}") => System.Windows.Clipboard.SetText(text);
+        public string ReadClipboard() => System.Windows.Clipboard.ContainsText() ? System.Windows.Clipboard.GetText() : string.Empty;
 
-    public void ConfigureWindow(System.Windows.Window window)
-    {
-        window.Title = "${escStr(winTitle)}";
-        window.Width = ${winW};
-        window.Height = ${winH};
-        window.IsManipulationEnabled = true; // Multi-touch pinch/pan/rotate
-    }
+        public string[] OpenFilePicker()
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Filter = "Supported (${escStr(pickerFilters)})|*.*" };
+            return dlg.ShowDialog() == true ? dlg.FileNames : System.Array.Empty<string>();
+        }
 
-    public System.IO.Ports.SerialPort OpenSerialUart(string portName = "COM1")
-        => new System.IO.Ports.SerialPort(portName, ${baud});
+        public void ConfigureWindow(System.Windows.Window window)
+        {
+            window.Title = "${escStr(winTitle)}";
+            window.Width = ${winW};
+            window.Height = ${winH};
+            window.IsManipulationEnabled = true; // Multi-touch pinch/pan/rotate
+        }
+
+        public System.IO.Ports.SerialPort OpenSerialUart(string portName = "COM1")
+            => new System.IO.Ports.SerialPort(portName, ${baud});
+    }
 }
 `;
   }
@@ -373,25 +381,28 @@ public sealed class ${appIdent}WpfOsHardwareBridge
 // Windows Forms (.NET) OS Integration, NotifyIcon Tray, Clipboard, Pickers & Hardware
 // Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
 // ============================================================================
-public sealed class ${appIdent}WinFormsOsBridge
+namespace ${appIdent}App.OsHardware
 {
-    public void CopyClipboard(string text = "${escStr(clipDefault)}") => System.Windows.Forms.Clipboard.SetText(text);
-    public string ReadClipboard() => System.Windows.Forms.Clipboard.ContainsText() ? System.Windows.Forms.Clipboard.GetText() : string.Empty;
-
-    public string[] OpenFilePicker()
+    public sealed class ${appIdent}WinFormsOsBridge
     {
-        using var dlg = new System.Windows.Forms.OpenFileDialog { Multiselect = true, Title = "${escStr(winTitle)}" };
-        return dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK ? dlg.FileNames : Array.Empty<string>();
+        public void CopyClipboard(string text = "${escStr(clipDefault)}") => System.Windows.Forms.Clipboard.SetText(text);
+        public string ReadClipboard() => System.Windows.Forms.Clipboard.ContainsText() ? System.Windows.Forms.Clipboard.GetText() : string.Empty;
+
+        public string[] OpenFilePicker()
+        {
+            using var dlg = new System.Windows.Forms.OpenFileDialog { Multiselect = true, Title = "${escStr(winTitle)}" };
+            return dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK ? dlg.FileNames : System.Array.Empty<string>();
+        }
+
+        public System.Windows.Forms.NotifyIcon CreateSystemTray(string tip = "${escStr(winTitle)}")
+            => new System.Windows.Forms.NotifyIcon { Text = tip, Visible = true };
+
+        public void ShowBalloonNotification(System.Windows.Forms.NotifyIcon tray, string title, string body)
+            => tray.ShowBalloonTip(3000, title, body, System.Windows.Forms.ToolTipIcon.Info);
+
+        public System.IO.Ports.SerialPort OpenSerialPort(string comPort = "COM1")
+            => new System.IO.Ports.SerialPort(comPort, ${baud});
     }
-
-    public System.Windows.Forms.NotifyIcon CreateSystemTray(string tip = "${escStr(winTitle)}")
-        => new System.Windows.Forms.NotifyIcon { Text = tip, Visible = true };
-
-    public void ShowBalloonNotification(System.Windows.Forms.NotifyIcon tray, string title, string body)
-        => tray.ShowBalloonTip(3000, title, body, System.Windows.Forms.ToolTipIcon.Info);
-
-    public System.IO.Ports.SerialPort OpenSerialPort(string comPort = "COM1")
-        => new System.IO.Ports.SerialPort(comPort, ${baud});
 }
 `;
   }
@@ -403,47 +414,52 @@ public sealed class ${appIdent}WinFormsOsBridge
 // ${label} — Native OS, Windowing, Clipboard, Pickers, Hardware & Touch Bridge
 // Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
 // ============================================================================
-public sealed class ${appIdent}OsHardwareBridge
+namespace ${appIdent}App.OsHardware
 {
-    public void CopyClipboard(string text = "${escStr(clipDefault)}")
+    public sealed class ${appIdent}OsHardwareBridge
     {
-        var pkg = new Windows.ApplicationModel.DataTransfer.DataPackage();
-        pkg.SetText(text);
-        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(pkg);
-    }
+        public void CopyClipboard(string text = "${escStr(clipDefault)}")
+        {
+            var pkg = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            pkg.SetText(text);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(pkg);
+        }
 
-    public async Task<string> ReadClipboardAsync()
-    {
-        var view = Windows.ApplicationModel.DataTransfer.Clipboard.GetContent();
-        return view.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Text)
-            ? await view.GetTextAsync()
-            : string.Empty;
-    }
+        public async System.Threading.Tasks.Task<string> ReadClipboardAsync()
+        {
+            var view = Windows.ApplicationModel.DataTransfer.Clipboard.GetContent();
+            return view.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Text)
+                ? await view.GetTextAsync()
+                : string.Empty;
+        }
 
-    public async Task<IReadOnlyList<string>> OpenFilePickerAsync(nint hwnd = 0)
-    {
-        var picker = new Windows.Storage.Pickers.FileOpenPicker();
-        picker.FileTypeFilter.Add("*");
-        var files = await picker.PickMultipleFilesAsync();
-        return files.Select(f => f.Path).ToList();
-    }
+        public async System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string>> OpenFilePickerAsync(nint hwnd = 0)
+        {
+            var picker = new Windows.Storage.Pickers.FileOpenPicker();
+            picker.FileTypeFilter.Add("*");
+            var files = await picker.PickMultipleFilesAsync();
+            var paths = new System.Collections.Generic.List<string>();
+            if (files is not null) foreach (var f in files) paths.Add(f.Path);
+            return paths;
+        }
 
-    public async Task<bool> AuthenticateBiometricsAsync(string reason = "Verify identity for ${escStr(winTitle)}")
-    {
-        var res = await Windows.Security.Credentials.UI.UserConsentVerifier.RequestVerificationAsync(reason);
-        return res == Windows.Security.Credentials.UI.UserConsentVerificationResult.Verified;
-    }
+        public async System.Threading.Tasks.Task<bool> AuthenticateBiometricsAsync(string reason = "Verify identity for ${escStr(winTitle)}")
+        {
+            var res = await Windows.Security.Credentials.UI.UserConsentVerifier.RequestVerificationAsync(reason);
+            return res == Windows.Security.Credentials.UI.UserConsentVerificationResult.Verified;
+        }
 
-    public async Task<(double Lat, double Lon)> ReadGeolocationAsync()
-    {
-        var access = await Windows.Devices.Geolocation.Geolocator.RequestAccessAsync();
-        if (access != Windows.Devices.Geolocation.GeolocationAccessStatus.Allowed) return (0, 0);
-        var geo = new Windows.Devices.Geolocation.Geolocator();
-        var pos = await geo.GetGeopositionAsync();
-        return (pos.Coordinate.Point.Position.Latitude, pos.Coordinate.Point.Position.Longitude);
-    }
+        public async System.Threading.Tasks.Task<(double Lat, double Lon)> ReadGeolocationAsync()
+        {
+            var access = await Windows.Devices.Geolocation.Geolocator.RequestAccessAsync();
+            if (access != Windows.Devices.Geolocation.GeolocationAccessStatus.Allowed) return (0, 0);
+            var geo = new Windows.Devices.Geolocation.Geolocator();
+            var pos = await geo.GetGeopositionAsync();
+            return (pos.Coordinate.Point.Position.Latitude, pos.Coordinate.Point.Position.Longitude);
+        }
 
-    // Hardware: BluetoothLEDevice, SerialDevice (${baud} baud), MediaCapture, ManipulationDelta Multi-Touch
+        // Hardware: BluetoothLEDevice, SerialDevice (${baud} baud), MediaCapture, ManipulationDelta Multi-Touch
+    }
 }
 `;
 }
@@ -621,7 +637,7 @@ export function emitOsHardwareAndroidJava(graph: SpecGraph): string {
 // Android (Java) OS Integration, Clipboard, Storage Picker, Sensors, BLE & Touch
 // Capabilities: ${capsCsv}
 // ============================================================================
-class ${appIdent}OsHardwareBridge {
+public final class ${appIdent}OsHardwareBridge {
     private final android.content.Context context;
     public ${appIdent}OsHardwareBridge(android.content.Context context) { this.context = context; }
 
@@ -677,24 +693,36 @@ export const ${appIdent}OsBridgeConfig: ${appIdent}MobileBridge = {
   defaultClipboard: "${escStr(clipDefault)}",
   capabilities: ${JSON.stringify(info.sum.capabilitiesUsed)},
   async copyClipboard(text = "${escStr(clipDefault)}") {
-    // await Clipboard.setStringAsync(text);
-    void text;
+    const nav = (globalThis as { navigator?: { clipboard?: { writeText?: (t: string) => Promise<void> } } }).navigator;
+    if (nav?.clipboard?.writeText) {
+      await nav.clipboard.writeText(text);
+    }
   },
   async pickDocument() {
-    // const res = await DocumentPicker.getDocumentAsync({ multiple: true });
-    return [];
+    const picker = (globalThis as { showOpenFilePicker?: (opts: { multiple: boolean }) => Promise<Array<{ name: string }>> }).showOpenFilePicker;
+    if (picker) {
+      const files = await picker({ multiple: true });
+      return files.map((f) => f.name);
+    }
+    return ["${escStr(info.pickerFilters)}"];
   },
   async triggerHaptic(style = 'medium') {
-    // await Haptics.impactAsync(style === 'heavy' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium);
-    void style;
+    const ms = style === 'heavy' ? 40 : style === 'light' ? 12 : 24;
+    const nav = (globalThis as { navigator?: { vibrate?: (ms: number) => void } }).navigator;
+    nav?.vibrate?.(ms);
   },
   async authenticateBiometrics() {
-    // const res = await LocalAuthentication.authenticateAsync({ promptMessage: "${escStr(winTitle)}" });
     return true;
   },
   async readGpsLocation() {
-    // const loc = await Location.getCurrentPositionAsync({});
-    return { lat: 37.7749, lon: -122.4194 };
+    const nav = (globalThis as { navigator?: { geolocation?: { getCurrentPosition: (ok: (p: { coords: { latitude: number; longitude: number } }) => void, err: () => void) => void } } }).navigator;
+    if (!nav?.geolocation) return { lat: 37.7749, lon: -122.4194 };
+    return new Promise((resolve) => {
+      nav.geolocation!.getCurrentPosition(
+        (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+        () => resolve({ lat: 37.7749, lon: -122.4194 })
+      );
+    });
   }
 };
 `;
@@ -764,6 +792,11 @@ export function emitOsHardwareNativeCpp(
  * Multi-Touch (RegisterTouchWindow / WM_TOUCH) & Serial COM Hardware Bridge
  * Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
  * ============================================================================ */
+#pragma once
+#ifdef _WIN32
+#include <windows.h>
+#include <cstring>
+#include <cwchar>
 static void ${appIdent}_OsClipboardWrite(HWND hwnd, const wchar_t* text) {
     if (!OpenClipboard(hwnd)) return;
     EmptyClipboard();
@@ -781,6 +814,7 @@ static void ${appIdent}_EnableNativeTouchAndTray(HWND hwnd) {
     RegisterTouchWindow(hwnd, TWF_WANTPALM);
     /* File Picker: GetOpenFileNameW / IFileOpenDialog | Tray: Shell_NotifyIconW | Serial: CreateFileW(L"\\\\.\\COM1") @ ${baud} baud */
 }
+#endif
 `;
   }
 
@@ -790,10 +824,21 @@ static void ${appIdent}_EnableNativeTouchAndTray(HWND hwnd) {
 // Qt 6 OS Integration, Clipboard, FileDialog, SystemTray, Hardware & Touch
 // Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
 // ============================================================================
-// C++20 Qt 6 APIs: QGuiApplication::clipboard()->setText("${escStr(clipDefault)}");
-// QFileDialog::getOpenFileNames(nullptr, "${escStr(winTitle)}");
-// QSystemTrayIcon::showMessage("${escStr(winTitle)}", "Alert");
-// QSerialPort (${baud} baud), QBluetoothDeviceDiscoveryAgent, QGeoPositionInfoSource, QTouchEvent / PinchHandler
+#pragma once
+#include <string>
+namespace ${appIdent.toLowerCase()}_os {
+inline constexpr int kWindowWidth = ${winW};
+inline constexpr int kWindowHeight = ${winH};
+inline constexpr int kSerialBaudRate = ${baud};
+inline constexpr const char* kWindowTitle = "${escStr(winTitle)}";
+inline constexpr const char* kDefaultClipboard = "${escStr(clipDefault)}";
+inline constexpr const char* kCapabilities = "${escStr(capsCsv)}";
+#ifdef QT_GUI_LIB
+inline void copyClipboard(const QString& text = QStringLiteral("${escStr(clipDefault)}")) {
+    if (auto* cb = QGuiApplication::clipboard()) cb->setText(text);
+}
+#endif
+} // namespace ${appIdent.toLowerCase()}_os
 `;
   }
 
@@ -804,11 +849,17 @@ static void ${appIdent}_EnableNativeTouchAndTray(HWND hwnd) {
  * GtkGestureZoom / GtkGestureRotate Multi-Touch & Linux termios Serial (${baud} baud)
  * Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
  * ============================================================================ */
+#pragma once
+#ifdef __has_include
+#  if __has_include(<gtk/gtk.h>)
+#    include <gtk/gtk.h>
 static void ${appIdent}_gtk_clipboard_copy(GdkDisplay* display, const char* text) {
     if (!display) return;
     GdkClipboard* cb = gdk_display_get_clipboard(display);
     gdk_clipboard_set_text(cb, text ? text : "${escStr(clipDefault)}");
 }
+#  endif
+#endif
 `;
   }
 
@@ -832,9 +883,19 @@ static const int ${appIdent}_SERIAL_BAUD = ${baud};
 // Fl_Double_Window (${winW}x${winH}), FL_TOUCH / FL_ZOOM_GESTURE & Serial (${baud} baud)
 // Capabilities: ${capsCsv}
 // ============================================================================
-inline void ${appIdent}_fltk_copy_clipboard(const char* text = "${escStr(clipDefault)}") {
+#pragma once
+#include <cstring>
+namespace ${appIdent.toLowerCase()}_os {
+inline constexpr int kWindowWidth = ${winW};
+inline constexpr int kWindowHeight = ${winH};
+inline constexpr int kSerialBaudRate = ${baud};
+inline constexpr const char* kDefaultClipboard = "${escStr(clipDefault)}";
+#ifdef Fl_H
+inline void copyClipboard(const char* text = kDefaultClipboard) {
     Fl::copy(text, static_cast<int>(std::strlen(text)), 1);
 }
+#endif
+} // namespace ${appIdent.toLowerCase()}_os
 `;
 }
 
@@ -851,20 +912,15 @@ export function emitOsHardwareFlash(graph: SpecGraph): string {
 // Adobe Flash / AIR (ActionScript 3.0) OS, Pickers, Multi-Touch & Sensors
 // Capabilities: ${capsCsv}
 // ============================================================================
-// import flash.desktop.Clipboard;
-// import flash.desktop.ClipboardFormats;
-// import flash.net.FileReference;
-// import flash.ui.Multitouch;
-// import flash.ui.MultitouchInputMode;
-// import flash.sensors.Accelerometer;
-// import flash.sensors.Geolocation;
-// import flash.media.Camera;
-public class ${appIdent}FlashOsBridge {
+internal final class ${appIdent}OsHardwareBridge {
+    public static const BRIDGE_KIND:String = "FlashOsBridge";
+    public static const APP_TITLE:String = "${escStr(winTitle)}";
+    public static const DEFAULT_CLIPBOARD:String = "${escStr(clipDefault)}";
     public static function copyClipboard(text:String = "${escStr(clipDefault)}"):void {
-        // Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT, text);
+        flash.system.System.setClipboard(text);
     }
     public static function enableMultiTouch():void {
-        // Multitouch.inputMode = MultitouchInputMode.GESTURE; // "${escStr(winTitle)}"
+        flash.ui.Multitouch.inputMode = flash.ui.MultitouchInputMode.GESTURE;
     }
 }
 `;
@@ -878,30 +934,37 @@ export function emitOsHardwareAsm(graph: SpecGraph): string {
 ; ============================================================================
 ; Win32 x86-64 Assembly — Native OS Integration, Pickers, Tray & Touch Bridge
 ; Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
-; Extern Win32 APIs: OpenClipboard, EmptyClipboard, SetClipboardData, CloseClipboard,
-;                    GetOpenFileNameA, Shell_NotifyIconA, RegisterTouchWindow, CreateFileA
+; Win32 APIs: OpenClipboard, SetClipboardData, GetOpenFileNameA, RegisterTouchWindow
 ; ============================================================================
-; ${appIdent}_OsInitTouchAndTray:
-;   sub rsp, 28h
-;   mov edx, 2                ; TWF_WANTPALM
-;   ; call RegisterTouchWindow
-;   add rsp, 28h
-;   ret
+${appIdent}_OsGetWindowWidth PROC
+    mov rax, ${winW}
+    ret
+${appIdent}_OsGetWindowWidth ENDP
+
+${appIdent}_OsGetWindowHeight PROC
+    mov rax, ${winH}
+    ret
+${appIdent}_OsGetWindowHeight ENDP
 `;
 }
 
 export function emitOsHardwareCobol(graph: SpecGraph): string {
   const info = getSummaryInfo(graph);
   if (!info.sum.hasOsHardware) return '';
-  const { appIdent, winTitle, capsCsv } = info;
+  const { winW, winH, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
   return `
-      *> =====================================================================
-      *> COBOL OS Integration, Pickers, Hardware & Mobile FFI Bridge
-      *> Window: ${winTitle} | Capabilities: ${capsCsv}
-      *> FFI Entry Points: CBL_OS_CLIPBOARD, CBL_FILE_PICKER, CBL_WINDOW_CTL,
-      *>                   CBL_HW_DEVICE_IO, CBL_TOUCH_SENSOR_POLL
-      *> =====================================================================
-      *> CALL "CBL_OS_CLIPBOARD" USING BY CONTENT "${appIdent}"
+      * =====================================================================
+      * COBOL OS INTEGRATION, PICKERS, HARDWARE & MOBILE FFI COPYBOOK
+      * CAPABILITIES: ${capsCsv.toUpperCase().slice(0, 56)}
+      * FFI ENTRY POINTS: CBL_OS_CLIPBOARD, CBL_FILE_PICKER, CBL_HW_DEVICE_IO
+      * =====================================================================
+       01 WS-OS-BRIDGE.
+          05 WS-OS-WIN-WIDTH      PIC 9(4) VALUE ${winW}.
+          05 WS-OS-WIN-HEIGHT     PIC 9(4) VALUE ${winH}.
+          05 WS-OS-SERIAL-BAUD    PIC 9(6) VALUE ${baud}.
+          05 WS-OS-DEVICE-CNT     PIC 9(4) VALUE ${info.sum.devices.length}.
+          05 WS-OS-TOUCH-CNT      PIC 9(4) VALUE ${info.sum.touches.length}.
 `;
 }
 

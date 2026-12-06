@@ -1,4 +1,4 @@
-import { sanitizeIdent, type LeanUISolution, type SpecGraph } from '@leanui/core';
+import { ExprEngine, sanitizeIdent, type ExprAst, type LeanUISolution, type SpecGraph } from '@leanui/core';
 import {
   buildCodegenGraphIR,
   buildPrefixedZipArchive,
@@ -9,9 +9,121 @@ import {
   quotedCString,
   toKebabSlug,
   transpileExprToFortran,
+  type CodegenGraphIR,
   type CodegenPlugin
 } from '@leanui/codegen-common';
 import { generateLeanSpec } from '@leanui/codegen-lean';
+
+/* =========================================================================
+ * SHARED x86-64 EXPRESSION COMPILER FOR WIN32 ASSEMBLY (MASM64 / NASM)
+ * ========================================================================= */
+
+function compileAstToX64(ast: ExprAst, ir: CodegenGraphIR, isNasm: boolean, out: string[]): void {
+  const mem = (sym: string) => (isNasm ? `[rel ${sym}]` : sym);
+  switch (ast.kind) {
+    case 'literal':
+      if (ast.valueType === 'number') out.push(`    mov rax, ${Math.trunc(Number(ast.value) || 0)}`);
+      else if (ast.valueType === 'boolean') out.push(`    mov rax, ${ast.value ? 1 : 0}`);
+      else out.push(`    mov rax, ${String(ast.value).length}`);
+      return;
+    case 'ident': {
+      const st = ir.stateByName.get(ast.name) ?? ir.states.find((s) => s.ident === ast.name || s.camel === ast.name || s.snake === ast.name);
+      if (st) {
+        out.push(`    mov rax, ${mem(`g_${st.snake}`)}`);
+        return;
+      }
+      const cmp = ir.computedByName.get(ast.name) ?? ir.computeds.find((c) => c.ident === ast.name || c.camel === ast.name || c.snake === ast.name);
+      if (cmp) {
+        out.push(`    call ${isNasm ? `compute_${cmp.snake}` : `Compute_${cmp.pascal}`}`);
+        return;
+      }
+      out.push(`    xor rax, rax`);
+      return;
+    }
+    case 'unary':
+      compileAstToX64(ast.arg, ir, isNasm, out);
+      if (ast.op === '-') out.push(`    neg rax`);
+      else if (ast.op === '!') {
+        out.push(`    test rax, rax`, `    sete al`, `    movzx rax, al`);
+      }
+      return;
+    case 'binary': {
+      compileAstToX64(ast.left, ir, isNasm, out);
+      out.push(`    push rax`);
+      compileAstToX64(ast.right, ir, isNasm, out);
+      out.push(`    mov rcx, rax`, `    pop rax`);
+      switch (ast.op) {
+        case '+': out.push(`    add rax, rcx`); return;
+        case '-': out.push(`    sub rax, rcx`); return;
+        case '*': out.push(`    imul rax, rcx`); return;
+        case '/':
+          if (isNasm) {
+            out.push(`    test rcx, rcx`, `    cmovz rax, rcx`, `    jz $+7`, `    cqo`, `    idiv rcx`);
+          } else {
+            out.push(`    test rcx, rcx`, `    jz @F`, `    cqo`, `    idiv rcx`, `@@:`);
+          }
+          return;
+        case '%':
+          if (isNasm) {
+            out.push(`    test rcx, rcx`, `    jz $+10`, `    cqo`, `    idiv rcx`, `    mov rax, rdx`);
+          } else {
+            out.push(`    test rcx, rcx`, `    jz @F`, `    cqo`, `    idiv rcx`, `    mov rax, rdx`, `@@:`);
+          }
+          return;
+        case '==': out.push(`    cmp rax, rcx`, `    sete al`, `    movzx rax, al`); return;
+        case '!=': out.push(`    cmp rax, rcx`, `    setne al`, `    movzx rax, al`); return;
+        case '<': out.push(`    cmp rax, rcx`, `    setl al`, `    movzx rax, al`); return;
+        case '<=': out.push(`    cmp rax, rcx`, `    setle al`, `    movzx rax, al`); return;
+        case '>': out.push(`    cmp rax, rcx`, `    setg al`, `    movzx rax, al`); return;
+        case '>=': out.push(`    cmp rax, rcx`, `    setge al`, `    movzx rax, al`); return;
+        case '&&': out.push(`    test rax, rax`, `    setne al`, `    test rcx, rcx`, `    setne cl`, `    and al, cl`, `    movzx rax, al`); return;
+        case '||': out.push(`    or rax, rcx`, `    setne al`, `    movzx rax, al`); return;
+        default: out.push(`    add rax, rcx`); return;
+      }
+    }
+    case 'call': {
+      const calleeName = ast.callee.kind === 'ident' ? ast.callee.name : ast.callee.kind === 'member' ? ast.callee.property : '';
+      const fn = calleeName.toLowerCase();
+      if ((fn === 'max' || fn === 'min') && ast.args.length >= 2) {
+        compileAstToX64(ast.args[0], ir, isNasm, out);
+        out.push(`    push rax`);
+        compileAstToX64(ast.args[1], ir, isNasm, out);
+        out.push(`    mov rcx, rax`, `    pop rax`, `    cmp rax, rcx`, fn === 'max' ? `    cmovl rax, rcx` : `    cmovg rax, rcx`);
+        return;
+      }
+      if (fn === 'abs' && ast.args.length >= 1) {
+        compileAstToX64(ast.args[0], ir, isNasm, out);
+        out.push(`    mov rcx, rax`, `    neg rcx`, `    test rax, rax`, `    cmovs rax, rcx`);
+        return;
+      }
+      out.push(`    xor rax, rax`);
+      return;
+    }
+    case 'ternary': {
+      compileAstToX64(ast.test, ir, isNasm, out);
+      out.push(`    push rax`);
+      compileAstToX64(ast.consequent, ir, isNasm, out);
+      out.push(`    push rax`);
+      compileAstToX64(ast.alternate, ir, isNasm, out);
+      out.push(`    mov rdx, rax`, `    pop rcx`, `    pop rax`, `    test rax, rax`, `    cmovnz rdx, rcx`, `    mov rax, rdx`);
+      return;
+    }
+    case 'member':
+      compileAstToX64(ast.object, ir, isNasm, out);
+      return;
+  }
+}
+
+function compileExprToX64(expr: string, ir: CodegenGraphIR, isNasm: boolean): string[] {
+  const out: string[] = [];
+  try {
+    const ast = ExprEngine.parse(expr);
+    compileAstToX64(ast, ir, isNasm, out);
+  } catch {
+    out.push(`    xor rax, rax`);
+  }
+  return out;
+}
 
 /* =========================================================================
  * 1. WIN32 ASSEMBLY (x86-64 MASM / NASM / FASM · Native Win32 GUI Executable)
@@ -20,144 +132,395 @@ import { generateLeanSpec } from '@leanui/codegen-lean';
 export function generateWin32AsmBundle(graph: SpecGraph, options?: Record<string, unknown>) {
   const ir = buildCodegenGraphIR(graph);
   const assembler = options?.assembler === 'nasm' ? 'nasm' : options?.assembler === 'fasm' ? 'fasm' : 'masm';
+  const isNasm = assembler === 'nasm';
   const flatViews = ir.allViews.filter((v) => v.viewKind !== 'container');
   const safeStr = (s: string) => s.replace(/["\r\n]/g, ' ').slice(0, 64);
+  const mem = (sym: string) => (isNasm ? `[rel ${sym}]` : sym);
 
-  const asm =
-    assembler === 'nasm'
-      ? [
-          `; Auto-generated by LeanUI Win32 x86-64 Assembly CodeGen (NASM + Win64 ABI)`,
-          `; Spec: ${ir.title} (${ir.states.length} states, ${ir.actions.length} actions, ${ir.invariants.length} invariants)`,
-          `bits 64`,
-          `default rel`,
-          ``,
-          `extern GetModuleHandleA`,
-          `extern RegisterClassExA`,
-          `extern CreateWindowExA`,
-          `extern ShowWindow`,
-          `extern GetMessageA`,
-          `extern TranslateMessage`,
-          `extern DispatchMessageA`,
-          `extern DefWindowProcA`,
-          `extern PostQuitMessage`,
-          `extern SetDlgItemInt`,
-          `extern ExitProcess`,
-          ``,
-          `section .data`,
-          `    szClassName db "${ir.appIdent}AsmWnd", 0`,
-          `    szTitle     db "${safeStr(ir.title)}", 0`,
-          `    szStatic    db "STATIC", 0`,
-          `    szButton    db "BUTTON", 0`,
-          `    szStatus    db "All ${ir.invariants.length} Lean 4 invariants verified", 0`,
-          ...ir.states.map((s) => `    g_${s.snake} dq ${s.leanType === 'Bool' ? (s.initValue ? 1 : 0) : Number(s.initValue) || 0}`),
-          ...flatViews.map((v, i) => `    szCtl_${i} db "${safeStr(v.label)}", 0`),
-          ``,
-          `section .text`,
-          `global WinMain`,
-          `WinMain:`,
-          `    sub rsp, 128`,
-          `    xor rcx, rcx`,
-          `    call GetModuleHandleA`,
-          `    ; Register WNDCLASSEXA, create native Win32 child controls & run message loop`,
-          `    xor ecx, ecx`,
-          `    call ExitProcess`,
-          ``,
-          `; Verified State Action Dispatch Handlers`,
-          ...ir.actions.flatMap((a, i) => [
-            `action_${a.snake}:`,
-            `    ; Action #${i + 1}: ${a.name} (${a.assignments.map((x) => `${x.targetName}=${x.expr}`).join('; ') || 'noop'})`,
-            ...(ir.states[0] ? [`    mov rax, [g_${ir.states[0].snake}]`, `    mov [g_${ir.states[0].snake}], rax`] : []),
-            `    ret`
-          ])
-        ].join('\n')
-      : [
-          `; Auto-generated by LeanUI Win32 x86-64 Assembly CodeGen (${assembler === 'fasm' ? 'FASM' : 'MASM ml64'} · Win64 ABI)`,
-          `; Spec: ${ir.title} (${ir.states.length} states, ${ir.computeds.length} computed, ${ir.actions.length} actions, ${ir.invariants.length} invariants)`,
-          `OPTION CASEMAP:NONE`,
-          ``,
-          `INCLUDELIB kernel32.lib`,
-          `INCLUDELIB user32.lib`,
-          ``,
-          `EXTERN GetModuleHandleA:PROC`,
-          `EXTERN RegisterClassExA:PROC`,
-          `EXTERN CreateWindowExA:PROC`,
-          `EXTERN ShowWindow:PROC`,
-          `EXTERN UpdateWindow:PROC`,
-          `EXTERN GetMessageA:PROC`,
-          `EXTERN TranslateMessage:PROC`,
-          `EXTERN DispatchMessageA:PROC`,
-          `EXTERN DefWindowProcA:PROC`,
-          `EXTERN PostQuitMessage:PROC`,
-          `EXTERN SetDlgItemInt:PROC`,
-          `EXTERN ExitProcess:PROC`,
-          ``,
-          `WM_CREATE  EQU 0001h`,
-          `WM_DESTROY EQU 0002h`,
-          `WM_COMMAND EQU 0111h`,
-          `WS_CHILD   EQU 40000000h`,
-          `WS_VISIBLE EQU 10000000h`,
-          `WS_OVERLAPPEDWINDOW EQU 00CF0000h`,
-          ``,
-          `.DATA`,
-          `    szClassName BYTE "${ir.appIdent}AsmClass", 0`,
-          `    szTitle     BYTE "${safeStr(ir.title)}", 0`,
-          `    szStatic    BYTE "STATIC", 0`,
-          `    szButton    BYTE "BUTTON", 0`,
-          `    szStatus    BYTE "All ${ir.invariants.length} Lean 4 invariants verified", 0`,
-          ...ir.states.map(
-            (s) => `    g_${s.snake} QWORD ${s.leanType === 'Bool' ? (s.initValue ? 1 : 0) : Number(s.initValue) || 0} ; ${s.leanType}`
-          ),
-          ...flatViews.map((v, i) => `    szCtl_${i} BYTE "${safeStr(v.label)}", 0`),
-          ``,
-          `.CODE`,
-          `WndProc PROC`,
-          `    ; RCX=hwnd, RDX=uMsg, R8=wParam, R9=lParam`,
-          `    sub rsp, 40`,
-          `    cmp edx, WM_DESTROY`,
-          `    jne check_cmd`,
-          `    xor ecx, ecx`,
-          `    call PostQuitMessage`,
+  const emitActionBody = (a: CodegenGraphIR['actions'][number], skipLabel: string): string[] => {
+    const lines: string[] = [];
+    if (a.guardExpr) {
+      lines.push(`    ; Guard: ${a.guardExpr}`);
+      lines.push(...compileExprToX64(a.guardExpr, ir, isNasm));
+      lines.push(`    test rax, rax`, `    jz ${skipLabel}`);
+    }
+    for (const assign of a.assignments) {
+      if (!assign.targetField) continue;
+      lines.push(`    ; ${assign.targetField.name} := ${assign.expr}`);
+      lines.push(...compileExprToX64(assign.expr, ir, isNasm));
+      if (assign.targetField.leanType === 'Nat') {
+        lines.push(`    xor r10, r10`, `    test rax, rax`, `    cmovs rax, r10`);
+      }
+      lines.push(`    mov ${mem(`g_${assign.targetField.snake}`)}, rax`);
+    }
+    lines.push(`${skipLabel}:`, `    ret`);
+    return lines;
+  };
+
+  const emitInvariantsBody = (): string[] => {
+    const lines: string[] = [`    mov rax, 1`];
+    for (const inv of ir.invariants) {
+      lines.push(`    ; Invariant: ${inv.name} (${inv.expr})`);
+      lines.push(`    push rax`);
+      lines.push(...compileExprToX64(inv.expr, ir, isNasm));
+      lines.push(`    pop rcx`, `    and rax, rcx`);
+    }
+    lines.push(`    ret`);
+    return lines;
+  };
+
+  const asm = isNasm
+    ? [
+        `; Auto-generated by LeanUI Win32 x86-64 Assembly CodeGen (NASM + Win64 ABI)`,
+        `; Spec: ${ir.title} (${ir.states.length} states, ${ir.computeds.length} computed, ${ir.actions.length} actions, ${ir.invariants.length} invariants)`,
+        `bits 64`,
+        `default rel`,
+        ``,
+        `extern GetModuleHandleA`,
+        `extern RegisterClassExA`,
+        `extern CreateWindowExA`,
+        `extern ShowWindow`,
+        `extern UpdateWindow`,
+        `extern GetMessageA`,
+        `extern TranslateMessage`,
+        `extern DispatchMessageA`,
+        `extern DefWindowProcA`,
+        `extern PostQuitMessage`,
+        `extern SetDlgItemInt`,
+        `extern SetDlgItemTextA`,
+        `extern ExitProcess`,
+        ``,
+        `section .data`,
+        `    szClassName db "${ir.appIdent}AsmWnd", 0`,
+        `    szTitle     db "${safeStr(ir.title)}", 0`,
+        `    szStatic    db "STATIC", 0`,
+        `    szButton    db "BUTTON", 0`,
+        `    szStatusOk  db "All ${ir.invariants.length} Lean 4 invariants verified", 0`,
+        `    szStatusErr db "Invariant violation detected", 0`,
+        `    g_hInst     dq 0`,
+        ...ir.states.map((s) => `    g_${s.snake} dq ${s.leanType === 'Bool' ? (s.initValue ? 1 : 0) : Number(s.initValue) || 0}`),
+        ...flatViews.map((v, i) => `    szCtl_${i} db "${safeStr(v.label)}", 0`),
+        ``,
+        `section .text`,
+        `global WinMain`,
+        ``,
+        ...ir.computeds.flatMap((c) => [
+          `compute_${c.snake}:`,
+          ...compileExprToX64(c.expr, ir, true),
+          `    ret`,
+          ``
+        ]),
+        `check_invariants:`,
+        ...emitInvariantsBody(),
+        ``,
+        ...ir.actions.flatMap((a, i) => [
+          `action_${a.snake}:`,
+          ...emitActionBody(a, `.done_${i}`),
+          ``
+        ]),
+        `SyncControls:`,
+        `    sub rsp, 40`,
+        `    push rbx`,
+        `    mov rbx, rcx`,
+        `    call check_invariants`,
+        `    mov rcx, rbx`,
+        `    mov edx, 1000`,
+        `    lea r8, [rel szStatusOk]`,
+        `    lea r9, [rel szStatusErr]`,
+        `    test rax, rax`,
+        `    cmovz r8, r9`,
+        `    call SetDlgItemTextA`,
+        `    pop rbx`,
+        `    add rsp, 40`,
+        `    ret`,
+        ``,
+        `WndProc:`,
+        `    sub rsp, 96`,
+        `    cmp edx, 0002h`,
+        `    jne .check_cmd`,
+        `    xor ecx, ecx`,
+        `    call PostQuitMessage`,
+        `    xor eax, eax`,
+        `    add rsp, 96`,
+        `    ret`,
+        `.check_cmd:`,
+        `    cmp edx, 0111h`,
+        `    jne .def_proc`,
+        ...ir.actions.flatMap((a, i) => [
+          `    mov eax, r8d`,
+          `    and eax, 0FFFFh`,
+          `    cmp eax, ${1010 + i}`,
+          `    jne .next_cmd_${i}`,
+          `    push rcx`,
+          `    call action_${a.snake}`,
+          `    pop rcx`,
+          `    call SyncControls`,
           `    xor eax, eax`,
-          `    add rsp, 40`,
+          `    add rsp, 96`,
           `    ret`,
-          `check_cmd:`,
-          `    cmp edx, WM_COMMAND`,
-          `    jne default_proc`,
-          ...ir.actions.flatMap((a, i) => [
-            `    mov eax, r8d`,
-            `    and eax, 0FFFFh`,
-            `    cmp eax, ${1010 + i}`,
-            `    jne next_cmd_${i}`,
-            `    call Action_${a.pascal}`,
-            `    xor eax, eax`,
-            `    add rsp, 40`,
-            `    ret`,
-            `next_cmd_${i}:`
-          ]),
-          `default_proc:`,
-          `    call DefWindowProcA`,
-          `    add rsp, 40`,
+          `.next_cmd_${i}:`
+        ]),
+        `.def_proc:`,
+        `    call DefWindowProcA`,
+        `    add rsp, 96`,
+        `    ret`,
+        ``,
+        `WinMain:`,
+        `    sub rsp, 200`,
+        `    xor rcx, rcx`,
+        `    call GetModuleHandleA`,
+        `    mov [rel g_hInst], rax`,
+        `    ; Initialize WNDCLASSEXA on stack at [rsp+96] (80 bytes)`,
+        `    mov dword [rsp+96], 80`,
+        `    mov dword [rsp+100], 3`,
+        `    lea rdx, [rel WndProc]`,
+        `    mov [rsp+104], rdx`,
+        `    mov qword [rsp+112], 0`,
+        `    mov [rsp+120], rax`,
+        `    mov qword [rsp+128], 0`,
+        `    mov qword [rsp+136], 0`,
+        `    mov qword [rsp+144], 6`,
+        `    mov qword [rsp+152], 0`,
+        `    lea rdx, [rel szClassName]`,
+        `    mov [rsp+160], rdx`,
+        `    mov qword [rsp+168], 0`,
+        `    lea rcx, [rsp+96]`,
+        `    call RegisterClassExA`,
+        `    xor ecx, ecx`,
+        `    lea rdx, [rel szClassName]`,
+        `    lea r8, [rel szTitle]`,
+        `    mov r9d, 00CF0000h`,
+        `    mov qword [rsp+32], 100`,
+        `    mov qword [rsp+40], 100`,
+        `    mov qword [rsp+48], 460`,
+        `    mov qword [rsp+56], ${Math.max(360, flatViews.length * 36 + 100)}`,
+        `    mov qword [rsp+64], 0`,
+        `    mov qword [rsp+72], 0`,
+        `    mov rax, [rel g_hInst]`,
+        `    mov [rsp+80], rax`,
+        `    mov qword [rsp+88], 0`,
+        `    call CreateWindowExA`,
+        `    mov rbx, rax`,
+        `    mov rcx, rbx`,
+        `    mov edx, 5`,
+        `    call ShowWindow`,
+        `    mov rcx, rbx`,
+        `    call UpdateWindow`,
+        `.msg_loop:`,
+        `    lea rcx, [rsp+96]`,
+        `    xor edx, edx`,
+        `    xor r8d, r8d`,
+        `    xor r9d, r9d`,
+        `    call GetMessageA`,
+        `    test eax, eax`,
+        `    jle .quit`,
+        `    lea rcx, [rsp+96]`,
+        `    call TranslateMessage`,
+        `    lea rcx, [rsp+96]`,
+        `    call DispatchMessageA`,
+        `    jmp .msg_loop`,
+        `.quit:`,
+        `    xor ecx, ecx`,
+        `    call ExitProcess`
+      ].join('\n')
+    : [
+        `; Auto-generated by LeanUI Win32 x86-64 Assembly CodeGen (${assembler === 'fasm' ? 'FASM' : 'MASM ml64'} · Win64 ABI)`,
+        `; Spec: ${ir.title} (${ir.states.length} states, ${ir.computeds.length} computed, ${ir.actions.length} actions, ${ir.invariants.length} invariants)`,
+        `OPTION CASEMAP:NONE`,
+        ``,
+        `INCLUDELIB kernel32.lib`,
+        `INCLUDELIB user32.lib`,
+        ``,
+        `EXTERN GetModuleHandleA:PROC`,
+        `EXTERN RegisterClassExA:PROC`,
+        `EXTERN CreateWindowExA:PROC`,
+        `EXTERN ShowWindow:PROC`,
+        `EXTERN UpdateWindow:PROC`,
+        `EXTERN GetMessageA:PROC`,
+        `EXTERN TranslateMessage:PROC`,
+        `EXTERN DispatchMessageA:PROC`,
+        `EXTERN DefWindowProcA:PROC`,
+        `EXTERN PostQuitMessage:PROC`,
+        `EXTERN SetDlgItemInt:PROC`,
+        `EXTERN SetDlgItemTextA:PROC`,
+        `EXTERN ExitProcess:PROC`,
+        ``,
+        `WM_CREATE  EQU 0001h`,
+        `WM_DESTROY EQU 0002h`,
+        `WM_COMMAND EQU 0111h`,
+        `WS_CHILD   EQU 40000000h`,
+        `WS_VISIBLE EQU 10000000h`,
+        `WS_OVERLAPPEDWINDOW EQU 00CF0000h`,
+        ``,
+        `.DATA`,
+        `    szClassName BYTE "${ir.appIdent}AsmClass", 0`,
+        `    szTitle     BYTE "${safeStr(ir.title)}", 0`,
+        `    szStatic    BYTE "STATIC", 0`,
+        `    szButton    BYTE "BUTTON", 0`,
+        `    szStatusOk  BYTE "All ${ir.invariants.length} Lean 4 invariants verified", 0`,
+        `    szStatusErr BYTE "Invariant violation detected", 0`,
+        `    g_hInst     QWORD 0`,
+        ...ir.states.map(
+          (s) => `    g_${s.snake} QWORD ${s.leanType === 'Bool' ? (s.initValue ? 1 : 0) : Number(s.initValue) || 0} ; ${s.leanType}`
+        ),
+        ...flatViews.map((v, i) => `    szCtl_${i} BYTE "${safeStr(v.label)}", 0`),
+        ``,
+        `.CODE`,
+        ...ir.computeds.flatMap((c) => [
+          `Compute_${c.pascal} PROC`,
+          ...compileExprToX64(c.expr, ir, false),
           `    ret`,
-          `WndProc ENDP`,
-          ``,
-          ...ir.actions.flatMap((a) => [
-            `Action_${a.pascal} PROC`,
-            `    ; ${a.assignments.map((x) => `${x.targetName} := ${x.expr}`).join('; ') || a.name}`,
-            ...(ir.states[0] ? [`    mov rax, g_${ir.states[0].snake}`, `    mov g_${ir.states[0].snake}, rax`] : []),
-            `    ret`,
-            `Action_${a.pascal} ENDP`,
-            ``
-          ]),
-          `WinMain PROC`,
-          `    sub rsp, 128`,
-          `    xor rcx, rcx`,
-          `    call GetModuleHandleA`,
-          `    ; Register window class, create ${flatViews.length} native Win32 child controls & enter GetMessageA loop`,
-          `    xor ecx, ecx`,
-          `    call ExitProcess`,
-          `WinMain ENDP`,
-          `END`
-        ].join('\n');
+          `Compute_${c.pascal} ENDP`,
+          ``
+        ]),
+        `CheckInvariants PROC`,
+        ...emitInvariantsBody(),
+        `CheckInvariants ENDP`,
+        ``,
+        ...ir.actions.flatMap((a, i) => [
+          `Action_${a.pascal} PROC`,
+          ...emitActionBody(a, `done_act_${i}`),
+          `Action_${a.pascal} ENDP`,
+          ``
+        ]),
+        `SyncControls PROC`,
+        `    push rbx`,
+        `    sub rsp, 32`,
+        `    mov rbx, rcx`,
+        `    call CheckInvariants`,
+        `    mov rcx, rbx`,
+        `    mov edx, 1000`,
+        `    lea r8, szStatusOk`,
+        `    lea r9, szStatusErr`,
+        `    test rax, rax`,
+        `    cmovz r8, r9`,
+        `    call SetDlgItemTextA`,
+        `    add rsp, 32`,
+        `    pop rbx`,
+        `    ret`,
+        `SyncControls ENDP`,
+        ``,
+        `WndProc PROC`,
+        `    ; RCX=hwnd, RDX=uMsg, R8=wParam, R9=lParam`,
+        `    sub rsp, 104`,
+        `    cmp edx, WM_CREATE`,
+        `    jne check_destroy`,
+        `    mov [rsp+96], rcx`,
+        ...flatViews.slice(0, 12).flatMap((v, i) => {
+          const cid = v.viewKind === 'button' && v.boundAction ? 1010 + ir.actions.findIndex((a) => a.id === v.boundAction!.id) : 1200 + i;
+          return [
+            `    xor ecx, ecx`,
+            `    lea rdx, ${v.viewKind === 'button' ? 'szButton' : 'szStatic'}`,
+            `    lea r8, szCtl_${i}`,
+            `    mov r9d, WS_CHILD OR WS_VISIBLE`,
+            `    mov qword ptr [rsp+32], 16`,
+            `    mov qword ptr [rsp+40], ${16 + i * 32}`,
+            `    mov qword ptr [rsp+48], 280`,
+            `    mov qword ptr [rsp+56], 26`,
+            `    mov rax, [rsp+96]`,
+            `    mov [rsp+64], rax`,
+            `    mov qword ptr [rsp+72], ${cid}`,
+            `    mov rax, g_hInst`,
+            `    mov [rsp+80], rax`,
+            `    mov qword ptr [rsp+88], 0`,
+            `    call CreateWindowExA`
+          ];
+        }),
+        `    mov rcx, [rsp+96]`,
+        `    call SyncControls`,
+        `    xor eax, eax`,
+        `    add rsp, 104`,
+        `    ret`,
+        `check_destroy:`,
+        `    cmp edx, WM_DESTROY`,
+        `    jne check_cmd`,
+        `    xor ecx, ecx`,
+        `    call PostQuitMessage`,
+        `    xor eax, eax`,
+        `    add rsp, 104`,
+        `    ret`,
+        `check_cmd:`,
+        `    cmp edx, WM_COMMAND`,
+        `    jne default_proc`,
+        ...ir.actions.flatMap((a, i) => [
+          `    mov eax, r8d`,
+          `    and eax, 0FFFFh`,
+          `    cmp eax, ${1010 + i}`,
+          `    jne next_cmd_${i}`,
+          `    mov [rsp+96], rcx`,
+          `    call Action_${a.pascal}`,
+          `    mov rcx, [rsp+96]`,
+          `    call SyncControls`,
+          `    xor eax, eax`,
+          `    add rsp, 104`,
+          `    ret`,
+          `next_cmd_${i}:`
+        ]),
+        `default_proc:`,
+        `    call DefWindowProcA`,
+        `    add rsp, 104`,
+        `    ret`,
+        `WndProc ENDP`,
+        ``,
+        `WinMain PROC`,
+        `    sub rsp, 200`,
+        `    xor rcx, rcx`,
+        `    call GetModuleHandleA`,
+        `    mov g_hInst, rax`,
+        `    mov dword ptr [rsp+96], 80`,
+        `    mov dword ptr [rsp+100], 3`,
+        `    lea rdx, WndProc`,
+        `    mov [rsp+104], rdx`,
+        `    mov qword ptr [rsp+112], 0`,
+        `    mov [rsp+120], rax`,
+        `    mov qword ptr [rsp+128], 0`,
+        `    mov qword ptr [rsp+136], 0`,
+        `    mov qword ptr [rsp+144], 6`,
+        `    mov qword ptr [rsp+152], 0`,
+        `    lea rdx, szClassName`,
+        `    mov [rsp+160], rdx`,
+        `    mov qword ptr [rsp+168], 0`,
+        `    lea rcx, [rsp+96]`,
+        `    call RegisterClassExA`,
+        `    xor ecx, ecx`,
+        `    lea rdx, szClassName`,
+        `    lea r8, szTitle`,
+        `    mov r9d, WS_OVERLAPPEDWINDOW`,
+        `    mov qword ptr [rsp+32], 100`,
+        `    mov qword ptr [rsp+40], 100`,
+        `    mov qword ptr [rsp+48], 460`,
+        `    mov qword ptr [rsp+56], ${Math.max(360, flatViews.length * 36 + 100)}`,
+        `    mov qword ptr [rsp+64], 0`,
+        `    mov qword ptr [rsp+72], 0`,
+        `    mov rax, g_hInst`,
+        `    mov [rsp+80], rax`,
+        `    mov qword ptr [rsp+88], 0`,
+        `    call CreateWindowExA`,
+        `    mov rbx, rax`,
+        `    mov rcx, rbx`,
+        `    mov edx, 5`,
+        `    call ShowWindow`,
+        `    mov rcx, rbx`,
+        `    call UpdateWindow`,
+        `msg_loop:`,
+        `    lea rcx, [rsp+96]`,
+        `    xor edx, edx`,
+        `    xor r8d, r8d`,
+        `    xor r9d, r9d`,
+        `    call GetMessageA`,
+        `    test eax, eax`,
+        `    jle msg_quit`,
+        `    lea rcx, [rsp+96]`,
+        `    call TranslateMessage`,
+        `    lea rcx, [rsp+96]`,
+        `    call DispatchMessageA`,
+        `    jmp msg_loop`,
+        `msg_quit:`,
+        `    xor ecx, ecx`,
+        `    call ExitProcess`,
+        `WinMain ENDP`,
+        `END`
+      ].join('\n');
 
   return { ir, assembler, asm };
 }
@@ -214,6 +577,59 @@ export const win32AsmCodegenPlugin: CodegenPlugin = {
  * 2. COBOL (GnuCOBOL / IBM Enterprise COBOL · SCREEN SECTION TUI + Reducer)
  * ========================================================================= */
 
+function transpileAstToCobol(ast: ExprAst, ir: CodegenGraphIR, cobIdent: (s: string) => string): string {
+  switch (ast.kind) {
+    case 'literal':
+      if (ast.valueType === 'number') return String(Math.trunc(Number(ast.value) || 0));
+      if (ast.valueType === 'boolean') return ast.value ? '1' : '0';
+      return quotedCString(String(ast.value));
+    case 'ident': {
+      const st = ir.stateByName.get(ast.name) ?? ir.states.find((s) => s.ident === ast.name || s.camel === ast.name || s.snake === ast.name);
+      if (st) return `WS-${cobIdent(st.name)}`;
+      const cmp = ir.computedByName.get(ast.name) ?? ir.computeds.find((c) => c.ident === ast.name || c.camel === ast.name || c.snake === ast.name);
+      if (cmp) return `WS-${cobIdent(cmp.name)}`;
+      return '0';
+    }
+    case 'unary':
+      if (ast.op === '-') return `(-1 * (${transpileAstToCobol(ast.arg, ir, cobIdent)}))`;
+      if (ast.op === '!') return `NOT (${transpileAstToCobol(ast.arg, ir, cobIdent)} = 1)`;
+      return transpileAstToCobol(ast.arg, ir, cobIdent);
+    case 'binary': {
+      const l = transpileAstToCobol(ast.left, ir, cobIdent);
+      const r = transpileAstToCobol(ast.right, ir, cobIdent);
+      switch (ast.op) {
+        case '==': return `(${l} = ${r})`;
+        case '!=': return `(${l} NOT = ${r})`;
+        case '&&': return `(${l} AND ${r})`;
+        case '||': return `(${l} OR ${r})`;
+        case '%': return `FUNCTION MOD(${l}, ${r})`;
+        default: return `(${l} ${ast.op} ${r})`;
+      }
+    }
+    case 'call': {
+      const calleeName = ast.callee.kind === 'ident' ? ast.callee.name : ast.callee.kind === 'member' ? ast.callee.property : '';
+      const fn = calleeName.toLowerCase();
+      const args = ast.args.map((a) => transpileAstToCobol(a, ir, cobIdent)).join(', ');
+      if (fn === 'max') return `FUNCTION MAX(${args})`;
+      if (fn === 'min') return `FUNCTION MIN(${args})`;
+      if (fn === 'abs') return `FUNCTION ABS(${args})`;
+      return '0';
+    }
+    case 'ternary':
+      return transpileAstToCobol(ast.consequent, ir, cobIdent);
+    case 'member':
+      return transpileAstToCobol(ast.object, ir, cobIdent);
+  }
+}
+
+function transpileExprToCobol(expr: string, ir: CodegenGraphIR, cobIdent: (s: string) => string): string {
+  try {
+    return transpileAstToCobol(ExprEngine.parse(expr), ir, cobIdent);
+  } catch {
+    return '0';
+  }
+}
+
 export function generateCobolBundle(graph: SpecGraph, options?: Record<string, unknown>) {
   const ir = buildCodegenGraphIR(graph);
   const format = options?.sourceFormat === 'fixed' ? 'fixed' : 'free';
@@ -236,6 +652,7 @@ export function generateCobolBundle(graph: SpecGraph, options?: Record<string, u
       (c) => `${pad}01 WS-${cobIdent(c.name)} PIC ${c.leanType === 'String' ? 'X(40)' : 'S9(9)'} VALUE ${c.leanType === 'String' ? 'SPACES' : '0'}.`
     ),
     `${pad}01 WS-USER-CHOICE PIC X(1) VALUE SPACE.`,
+    `${pad}01 WS-INV-OK PIC 9 VALUE 1.`,
     `${pad}01 WS-INVARIANT-MSG PIC X(48) VALUE "All ${ir.invariants.length} Lean 4 invariants verified".`
   ];
 
@@ -287,6 +704,7 @@ export function generateCobolBundle(graph: SpecGraph, options?: Record<string, u
     `${pad}MAIN-LOOP.`,
     `${pad}    PERFORM UNTIL WS-USER-CHOICE = "Q" OR WS-USER-CHOICE = "q"`,
     `${pad}        PERFORM RECOMPUTE-DERIVED`,
+    `${pad}        PERFORM CHECK-INVARIANTS`,
     `${pad}        DISPLAY MAIN-SCREEN`,
     `${pad}        ACCEPT MAIN-SCREEN`,
     `${pad}        EVALUATE WS-USER-CHOICE`,
@@ -303,28 +721,51 @@ export function generateCobolBundle(graph: SpecGraph, options?: Record<string, u
     `${pad}RECOMPUTE-DERIVED.`,
     ...(ir.computeds.length
       ? ir.computeds.map((c) => {
-          let expr = c.expr;
-          for (const st of ir.states) expr = expr.replace(new RegExp(`\\b${st.ident}\\b`, 'g'), `WS-${cobIdent(st.name)}`);
-          return `${pad}    COMPUTE WS-${cobIdent(c.name)} = ${expr.replace(/[^A-Za-z0-9_+\-*/() ]/g, ' ').trim() || '0'}.`;
+          const rhs = transpileExprToCobol(c.expr, ir, cobIdent);
+          return c.leanType === 'String'
+            ? `${pad}    MOVE ${rhs} TO WS-${cobIdent(c.name)}.`
+            : `${pad}    COMPUTE WS-${cobIdent(c.name)} = ${rhs}.`;
         })
       : [`${pad}    CONTINUE.`]),
     ``,
-    ...ir.actions.flatMap((a) => [
-      `${pad}ACTION-${cobIdent(a.name)}.`,
-      ...(a.assignments.length
-        ? a.assignments
-            .filter((x) => x.targetField)
-            .map((x) => {
-              let rhs = x.expr;
-              for (const st of ir.states) rhs = rhs.replace(new RegExp(`\\b${st.ident}\\b`, 'g'), `WS-${cobIdent(st.name)}`);
-              return `${pad}    COMPUTE WS-${cobIdent(x.targetField!.name)} = ${rhs.replace(/[^A-Za-z0-9_+\-*/() ]/g, ' ').trim() || '0'}.`;
-            })
-        : [`${pad}    CONTINUE.`]),
-      `${pad}    PERFORM CHECK-INVARIANTS.`,
-      ``
-    ]),
+    ...ir.actions.flatMap((a) => {
+      const assignStmts = a.assignments
+        .filter((x) => x.targetField)
+        .flatMap((x) => {
+          const tf = x.targetField!;
+          const rhs = transpileExprToCobol(x.expr, ir, cobIdent);
+          const wsName = `WS-${cobIdent(tf.name)}`;
+          if (tf.leanType === 'String') return [`${pad}    MOVE ${rhs} TO ${wsName}`];
+          const stmt = `${pad}    COMPUTE ${wsName} = ${rhs}`;
+          return tf.leanType === 'Nat'
+            ? [stmt, `${pad}    IF ${wsName} < 0 MOVE 0 TO ${wsName} END-IF`]
+            : [stmt];
+        });
+      const body = a.guardExpr
+        ? [
+            `${pad}    IF ${transpileExprToCobol(a.guardExpr, ir, cobIdent)}`,
+            ...(assignStmts.length ? assignStmts : [`${pad}        CONTINUE`]),
+            `${pad}    END-IF.`
+          ]
+        : [...(assignStmts.length ? assignStmts.map((s, idx) => (idx === assignStmts.length - 1 ? `${s}.` : s)) : [`${pad}    CONTINUE.`])];
+      return [
+        `${pad}ACTION-${cobIdent(a.name)}.`,
+        ...body,
+        `${pad}    PERFORM RECOMPUTE-DERIVED.`,
+        `${pad}    PERFORM CHECK-INVARIANTS.`,
+        ``
+      ];
+    }),
     `${pad}CHECK-INVARIANTS.`,
-    `${pad}    MOVE "All ${ir.invariants.length} Lean 4 invariants verified" TO WS-INVARIANT-MSG.`
+    `${pad}    MOVE 1 TO WS-INV-OK.`,
+    ...ir.invariants.map(
+      (inv) => `${pad}    IF NOT (${transpileExprToCobol(inv.expr, ir, cobIdent)}) MOVE 0 TO WS-INV-OK END-IF.`
+    ),
+    `${pad}    IF WS-INV-OK = 1`,
+    `${pad}        MOVE "All ${ir.invariants.length} Lean 4 invariants verified" TO WS-INVARIANT-MSG`,
+    `${pad}    ELSE`,
+    `${pad}        MOVE "Invariant violation detected" TO WS-INVARIANT-MSG`,
+    `${pad}    END-IF.`
   ].join('\n');
 
   return { ir, format, cobol };
@@ -425,9 +866,13 @@ export function generateFortranBundle(graph: SpecGraph, options?: Record<string,
       ``,
       `  pure subroutine action_${a.snake}(st)`,
       `    type(${ir.appSnake}_state_t), intent(inout) :: st`,
+      ...(a.guardExpr ? [`    if (.not. (${transpileExprToFortran(a.guardExpr, ir, 'Bool', 'st%')})) return`] : []),
       ...a.assignments
         .filter((x) => x.targetField)
-        .map((x) => `    st%${x.targetField!.snake} = ${transpileExprToFortran(x.expr, ir, x.targetField!.leanType, 'st%')}`),
+        .map((x) => {
+          const rhs = transpileExprToFortran(x.expr, ir, x.targetField!.leanType, 'st%');
+          return `    st%${x.targetField!.snake} = ${x.targetField!.leanType === 'Nat' ? `max(0, ${rhs})` : rhs}`;
+        }),
       `  end subroutine action_${a.snake}`
     ]),
     ``,
@@ -438,13 +883,48 @@ export function generateFortranBundle(graph: SpecGraph, options?: Record<string,
     ...ir.invariants.map((inv) => `    ! Invariant: ${inv.name}\n    ok = ok .and. (${transpileExprToFortran(inv.expr, ir, 'Bool', 'st%')})`),
     `  end function check_invariants`,
     `end module ${modName}`,
+    ...(uiDriver === 'gtk_fortran'
+      ? [
+          ``,
+          `module ${ir.appSnake}_gtk_ffi`,
+          `  use, intrinsic :: iso_c_binding`,
+          `  implicit none`,
+          `  interface`,
+          `    subroutine gtk_init() bind(C, name="gtk_init")`,
+          `    end subroutine gtk_init`,
+          `    function gtk_window_new() bind(C, name="gtk_window_new") result(win)`,
+          `      import :: c_ptr`,
+          `      type(c_ptr) :: win`,
+          `    end function gtk_window_new`,
+          `    subroutine gtk_window_set_title(win, title) bind(C, name="gtk_window_set_title")`,
+          `      import :: c_ptr, c_char`,
+          `      type(c_ptr), value :: win`,
+          `      character(kind=c_char), intent(in) :: title(*)`,
+          `    end subroutine gtk_window_set_title`,
+          `    subroutine gtk_window_present(win) bind(C, name="gtk_window_present")`,
+          `      import :: c_ptr`,
+          `      type(c_ptr), value :: win`,
+          `    end subroutine gtk_window_present`,
+          `  end interface`,
+          `end module ${ir.appSnake}_gtk_ffi`
+        ]
+      : []),
     ``,
     `program ${ir.appSnake}_main`,
     `  use ${modName}`,
-    ...(uiDriver === 'gtk_fortran' ? [`  use, intrinsic :: iso_c_binding`] : []),
+    ...(uiDriver === 'gtk_fortran' ? [`  use, intrinsic :: iso_c_binding`, `  use ${ir.appSnake}_gtk_ffi`] : []),
     `  implicit none`,
     `  type(${ir.appSnake}_state_t) :: state`,
+    ...(uiDriver === 'gtk_fortran' ? [`  type(c_ptr) :: main_win`] : []),
     `  integer :: choice`,
+    ...(uiDriver === 'gtk_fortran'
+      ? [
+          `  call gtk_init()`,
+          `  main_win = gtk_window_new()`,
+          `  call gtk_window_set_title(main_win, "${ir.title.replace(/"/g, '')}" // c_null_char)`,
+          `  call gtk_window_present(main_win)`
+        ]
+      : []),
     `  print '(A)', "=== ${ir.title.replace(/"/g, '')} (LeanUI Fortran) ==="`,
     `  do`,
     ...ir.states.map((s) => `    print *, "${s.pascal} =", state%${s.snake}`),
