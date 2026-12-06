@@ -1,5 +1,10 @@
 import { escapeHtml } from '@leanui/core';
-import { closeStudioContextMenu, showStudioContextMenu, type StudioContextMenuEntry } from './context-menu.js';
+import {
+  closeStudioContextMenu,
+  showStudioContextMenu,
+  type StudioContextMenuEntry,
+  type StudioContextMenuOptions
+} from './context-menu.js';
 import { renderIcon, renderUiGlyphOrIcon } from './icons.js';
 
 /**
@@ -169,7 +174,8 @@ export function renderCommandBarHtml(spec: CommandBarSpec): string {
 export function openAnchoredToolbarMenu(
   anchorBtn: HTMLElement,
   entries: StudioContextMenuEntry[],
-  scope: string
+  scope: string,
+  opts: Omit<StudioContextMenuOptions, 'scope'> = {}
 ): void {
   const existing = document.getElementById('studioCtxMenu');
   if (existing && existing.dataset.ctxScope === scope && existing.dataset.anchorId === anchorBtn.id) {
@@ -177,7 +183,9 @@ export function openAnchoredToolbarMenu(
     return;
   }
   const rect = anchorBtn.getBoundingClientRect();
-  showStudioContextMenu(rect.left, rect.bottom + 4, entries, { scope });
+  const align = opts.align ?? (rect.left > window.innerWidth * 0.52 ? 'right' : 'left');
+  const anchorX = align === 'right' ? rect.right : rect.left;
+  showStudioContextMenu(anchorX, rect.bottom + 4, entries, { ...opts, scope, align });
   const menu = document.getElementById('studioCtxMenu');
   if (menu) menu.dataset.anchorId = anchorBtn.id;
 }

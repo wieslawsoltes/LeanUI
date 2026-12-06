@@ -23,6 +23,8 @@ import { syncAgenticIdeSignals } from './agent-bridge.js';
 import {
   ALL_CODE_TARGETS,
   CORE_CODE_TARGETS,
+  buildCategorizedCodeTargetMenuEntries,
+  buildCodeTargetFilterTabs,
   buildGroupedTargetSelectOptionsHtml,
   getCodeTargetFileName,
   getCodeTargetMeta,
@@ -915,127 +917,69 @@ export function openDocSplitMenu(state: StudioState, callbacks: StudioCallbacks,
   const otherModules = allMods.filter((m) => m.module.id !== activeMod?.module.id).slice(0, 5);
 
   const items: StudioContextMenuEntry[] = [
-    { kind: 'heading', label: `Multi-Output & Complex Layouts (${1 + secLeaves.length} pane${secLeaves.length ? 's' : ''})` },
+    { kind: 'heading', label: `Split Presets (${1 + secLeaves.length} pane${secLeaves.length ? 's' : ''})`, filterGroup: 'presets' },
     {
       id: 'dsm_preset_all5',
       icon: '⊞',
-      label: 'All 5 Generated Outputs (3+2 Grid)',
+      label: 'All 5 Generated Outputs',
+      meta: '3+2 Grid',
+      filterGroup: 'presets',
       onSelect: () => applyDocSplitPreset(state, callbacks, 'all_5_outputs')
     },
     {
       id: 'dsm_preset_l',
       icon: '◫',
-      label: 'Design + Stacked Outputs (Design | TSX / Lean)',
+      label: 'Design + Stacked Outputs',
+      meta: 'Design | TSX / Lean',
+      filterGroup: 'presets',
       onSelect: () => applyDocSplitPreset(state, callbacks, 'design_two_outputs')
     },
     {
       id: 'dsm_preset_quad',
       icon: '⊞',
-      label: '2×2 Quad (Graph | Design / Lean | TSX)',
+      label: '2×2 Quad',
+      meta: 'Graph | Design / Lean | TSX',
+      filterGroup: 'presets',
       onSelect: () => applyDocSplitPreset(state, callbacks, 'quad_2x2')
     },
     {
       id: 'dsm_preset_web3',
       icon: '◫',
-      label: '3-Column Web (Primary | React TSX | HTML)',
+      label: '3-Column Web',
+      meta: 'Primary | TSX | HTML',
+      filterGroup: 'presets',
       onSelect: () => applyDocSplitPreset(state, callbacks, 'web_3col')
     },
     {
       id: 'dsm_preset_native3',
       icon: '◫',
-      label: '3-Column Native (Primary | Uno C# | FerroUI)',
+      label: '3-Column Native',
+      meta: 'Primary | Uno | FerroUI',
+      filterGroup: 'presets',
       onSelect: () => applyDocSplitPreset(state, callbacks, 'native_3col')
     },
     {
       id: 'dsm_preset_tb',
       icon: '⬓',
-      label: 'T-Split (Primary / Lean 4 | React TSX)',
+      label: 'T-Split',
+      meta: 'Primary / Lean | TSX',
+      filterGroup: 'presets',
       onSelect: () => applyDocSplitPreset(state, callbacks, 'top_bottom_outputs')
     },
-    { kind: 'separator' },
-    { kind: 'heading', label: `Add Output Pane (${ALL_CODE_TARGETS.length} Targets)` },
-    ...CORE_CODE_TARGETS.map((t) => ({
-      id: `dsm_code_${t}`,
-      icon: '+',
-      label: `${getCodeTargetMeta(t).shortLabel} (${getCodeTargetFileName(t, state)})`,
-      checked: openTargets.has(t),
-      onSelect: () => addCodePane(t, 'horizontal')
-    })),
-    {
-      id: 'dsm_code_winui',
-      icon: '+',
-      label: `WinUI 3 (${getCodeTargetFileName('winui', state)})`,
-      checked: openTargets.has('winui'),
-      onSelect: () => addCodePane('winui', 'horizontal')
-    },
-    {
-      id: 'dsm_code_wpf',
-      icon: '+',
-      label: `WPF (${getCodeTargetFileName('wpf', state)})`,
-      checked: openTargets.has('wpf'),
-      onSelect: () => addCodePane('wpf', 'horizontal')
-    },
-    {
-      id: 'dsm_code_swiftui',
-      icon: '+',
-      label: `SwiftUI (${getCodeTargetFileName('swiftui', state)})`,
-      checked: openTargets.has('swiftui'),
-      onSelect: () => addCodePane('swiftui', 'horizontal')
-    },
-    {
-      id: 'dsm_code_qt',
-      icon: '+',
-      label: `Qt 6 (${getCodeTargetFileName('qt', state)})`,
-      checked: openTargets.has('qt'),
-      onSelect: () => addCodePane('qt', 'horizontal')
-    },
-    {
-      id: 'dsm_code_gtk',
-      icon: '+',
-      label: `GTK 4 (${getCodeTargetFileName('gtk', state)})`,
-      checked: openTargets.has('gtk'),
-      onSelect: () => addCodePane('gtk', 'horizontal')
-    },
-    {
-      id: 'dsm_open_wizard',
-      icon: '⚙',
-      label: `Export Wizard & All ${ALL_CODE_TARGETS.length} Targets…`,
-      onSelect: () => callbacks.openExportWizard?.(state.activeCodeTarget)
-    },
-    { kind: 'separator' },
-    { kind: 'heading', label: 'Add Live Module Pane' },
-    { id: 'dsm_mod_design', icon: '◫', label: 'Live Vector Design View', onSelect: () => addModViewPane('design', 'horizontal') },
-    { id: 'dsm_mod_preview', icon: '▶', label: 'Live Interactive Preview', onSelect: () => addModViewPane('preview', 'horizontal') },
-    { id: 'dsm_mod_graph', icon: '◈', label: 'Live Graph Diagram', onSelect: () => addModViewPane('graph', 'horizontal') },
-    ...(otherModules.length
-      ? [
-          { kind: 'separator' as const },
-          { kind: 'heading' as const, label: 'Add Solution Module Pane' },
-          ...otherModules.map(({ module: mod }) => ({
-            id: `dsm_mod_${mod.id}`,
-            icon: '◫',
-            label: mod.name,
-            onSelect: () =>
-              openDocumentInSplit(state, callbacks, makeActiveModuleTab(state, mod.id), 'horizontal', {
-                targetPaneId: ds.activePaneId || 'primary',
-                newPane: true,
-                moduleView: 'design'
-              })
-          }))
-        ]
-      : []),
-    { kind: 'separator' },
-    { kind: 'heading', label: 'Split Direction & Controls' },
+    { kind: 'separator', filterGroup: 'presets' },
+    { kind: 'heading', label: 'Split Direction & Controls', filterGroup: 'presets' },
     {
       id: 'dsm_orient_h',
       icon: '◫',
       label: 'Split Right (Add Column)',
+      filterGroup: 'presets',
       onSelect: () => splitDocumentTab(state, callbacks, state.activeTabId, 'horizontal', ds.activePaneId || 'primary', 'after')
     },
     {
       id: 'dsm_orient_v',
       icon: '⬓',
       label: 'Split Down (Add Row)',
+      filterGroup: 'presets',
       onSelect: () => splitDocumentTab(state, callbacks, state.activeTabId, 'vertical', ds.activePaneId || 'primary', 'after')
     },
     ...(isSplit
@@ -1044,18 +988,21 @@ export function openDocSplitMenu(state: StudioState, callbacks: StudioCallbacks,
             id: 'dsm_flip_root',
             icon: '↻',
             label: 'Flip Root Split (Columns ⇄ Rows)',
+            filterGroup: 'presets',
             onSelect: () => toggleDocSplitOrientation(state, callbacks)
           },
           {
             id: 'dsm_equalize',
             icon: '⚖',
             label: 'Equalize All Pane Sizes',
+            filterGroup: 'presets',
             onSelect: () => equalizeDocSplitPanes(state, callbacks)
           },
           {
             id: 'dsm_swap',
             icon: '⇄',
             label: 'Swap Primary ⇄ Active Pane',
+            filterGroup: 'presets',
             onSelect: () => swapDocSplitPanes(state, callbacks)
           },
           {
@@ -1063,13 +1010,59 @@ export function openDocSplitMenu(state: StudioState, callbacks: StudioCallbacks,
             icon: '×',
             label: 'Merge Tabs & Close All Splits',
             tone: 'danger' as const,
+            filterGroup: 'presets',
             onSelect: () => closeDocSplit(state, callbacks, true)
           }
+        ]
+      : []),
+    ...buildCategorizedCodeTargetMenuEntries(state, {
+      idPrefix: 'dsm_code',
+      isChecked: (t) => openTargets.has(t),
+      onSelect: (t) => addCodePane(t, 'horizontal')
+    }),
+    { kind: 'separator', filterGroup: 'all' },
+    {
+      id: 'dsm_open_wizard',
+      icon: '⚙',
+      label: `Export Wizard & All ${ALL_CODE_TARGETS.length} Targets…`,
+      tone: 'accent',
+      filterGroup: ['presets', 'all'],
+      onSelect: () => callbacks.openExportWizard?.(state.activeCodeTarget)
+    },
+    { kind: 'heading', label: 'Add Live Module Pane', filterGroup: 'views' },
+    { id: 'dsm_mod_design', icon: '◫', label: 'Live Vector Design View', filterGroup: 'views', onSelect: () => addModViewPane('design', 'horizontal') },
+    { id: 'dsm_mod_preview', icon: '▶', label: 'Live Interactive Preview', filterGroup: 'views', onSelect: () => addModViewPane('preview', 'horizontal') },
+    { id: 'dsm_mod_graph', icon: '◈', label: 'Live Graph Diagram', filterGroup: 'views', onSelect: () => addModViewPane('graph', 'horizontal') },
+    ...(otherModules.length
+      ? [
+          { kind: 'separator' as const, filterGroup: 'views' },
+          { kind: 'heading' as const, label: 'Add Solution Module Pane', filterGroup: 'views' },
+          ...otherModules.map(({ module: mod }) => ({
+            id: `dsm_mod_${mod.id}`,
+            icon: '◫',
+            label: mod.name,
+            filterGroup: 'views',
+            onSelect: () =>
+              openDocumentInSplit(state, callbacks, makeActiveModuleTab(state, mod.id), 'horizontal', {
+                targetPaneId: ds.activePaneId || 'primary',
+                newPane: true,
+                moduleView: 'design'
+              })
+          }))
         ]
       : [])
   ];
 
-  openAnchoredToolbarMenu(anchorBtn, items, 'doc-split-menu');
+  openAnchoredToolbarMenu(anchorBtn, items, 'doc-split-menu', {
+    searchable: true,
+    searchPlaceholder: `Filter split presets, views, or ${ALL_CODE_TARGETS.length} targets…`,
+    defaultFilterTab: 'presets',
+    filterTabs: [
+      { id: 'presets', label: 'Presets & Split' },
+      { id: 'all', label: 'Code Panes', count: ALL_CODE_TARGETS.length },
+      { id: 'views', label: 'Live Views', count: 3 + otherModules.length }
+    ]
+  });
 }
 
 /* =========================================================================
@@ -1463,34 +1456,19 @@ function renderSingleSecondaryLeaf(
   sec.querySelector<HTMLButtonElement>('[data-ds-add-tab]')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const anchor = e.currentTarget as HTMLElement;
+    const filterTabs = buildCodeTargetFilterTabs({
+      leadingTabs: [{ id: 'core', label: 'Core & Views' }],
+      includeFormalTab: false,
+      includeAllTab: true
+    });
     const menuItems: StudioContextMenuEntry[] = [
-      { kind: 'heading', label: 'Add Output Tab to This Pane' },
-      ...CORE_CODE_TARGETS.map((t) => ({
-        id: `ds_add_tab_${leaf.id}_${t}`,
-        icon: '+',
-        label: `${getCodeTargetMeta(t).shortLabel} (${getCodeTargetFileName(t, state)})`,
-        onSelect: () =>
-          openDocumentInSplit(state, callbacks, makeCodeTab(t, state), 'horizontal', {
-            targetPaneId: leaf.id,
-            newPane: false
-          })
-      })),
-      ...(['winui', 'wpf', 'maui', 'swiftui', 'android_kotlin', 'qt', 'gtk', 'win32', 'cobol', 'win32_asm'] as CodeTarget[]).map((t) => ({
-        id: `ds_add_tab_${leaf.id}_${t}`,
-        icon: '+',
-        label: `${getCodeTargetMeta(t).shortLabel} (${getCodeTargetFileName(t, state)})`,
-        onSelect: () =>
-          openDocumentInSplit(state, callbacks, makeCodeTab(t, state), 'horizontal', {
-            targetPaneId: leaf.id,
-            newPane: false
-          })
-      })),
-      { kind: 'separator' },
-      { kind: 'heading', label: 'Add Module View Tab' },
+      { kind: 'heading', label: 'Add Module View Tab', filterGroup: 'core' },
       {
         id: `ds_add_mod_design_${leaf.id}`,
         icon: '◫',
         label: 'Live Vector Design View',
+        filterGroup: 'core',
+        keywords: 'design vector view module live',
         onSelect: () =>
           openDocumentInSplit(state, callbacks, makeActiveModuleTab(state), 'horizontal', {
             targetPaneId: leaf.id,
@@ -1502,6 +1480,8 @@ function renderSingleSecondaryLeaf(
         id: `ds_add_mod_preview_${leaf.id}`,
         icon: '▶',
         label: 'Live Interactive Preview',
+        filterGroup: 'core',
+        keywords: 'preview interactive live module',
         onSelect: () =>
           openDocumentInSplit(state, callbacks, makeActiveModuleTab(state), 'horizontal', {
             targetPaneId: leaf.id,
@@ -1513,15 +1493,33 @@ function renderSingleSecondaryLeaf(
         id: `ds_add_mod_graph_${leaf.id}`,
         icon: '◈',
         label: 'Live Graph Diagram',
+        filterGroup: 'core',
+        keywords: 'graph diagram nodes edges live',
         onSelect: () =>
           openDocumentInSplit(state, callbacks, makeActiveModuleTab(state), 'horizontal', {
             targetPaneId: leaf.id,
             newPane: false,
             moduleView: 'graph'
           })
-      }
+      },
+      { kind: 'separator', filterGroup: 'core' },
+      { kind: 'heading', label: `Core Code Outputs (5 of ${ALL_CODE_TARGETS.length})`, filterGroup: 'core' },
+      ...buildCategorizedCodeTargetMenuEntries(state, {
+        idPrefix: `ds_add_tab_${leaf.id}`,
+        coreGroupId: 'core',
+        onSelect: (t) =>
+          openDocumentInSplit(state, callbacks, makeCodeTab(t, state), 'horizontal', {
+            targetPaneId: leaf.id,
+            newPane: false
+          })
+      })
     ];
-    openAnchoredToolbarMenu(anchor, menuItems, `ds-add-tab-${leaf.id}`);
+    openAnchoredToolbarMenu(anchor, menuItems, `ds-add-tab-${leaf.id}`, {
+      searchable: true,
+      searchPlaceholder: `Add view or any of ${ALL_CODE_TARGETS.length} targets…`,
+      defaultFilterTab: 'core',
+      filterTabs
+    });
   });
 
   sec.querySelector<HTMLButtonElement>('[data-ds-split-right]')?.addEventListener('click', () => {

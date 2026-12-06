@@ -35,7 +35,7 @@ import {
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
-import { type StudioContextMenuEntry } from './context-menu.js';
+import { type StudioContextMenuEntry, type StudioContextMenuFilterTab } from './context-menu.js';
 import { getRequiredEl, showToast } from './dom.js';
 import { renderIcon, type UiIconName } from './icons.js';
 import { buildSourceMapIndex, indexExtraTargetLines, type CodeTarget } from './source-map.js';
@@ -172,6 +172,84 @@ export function buildGroupedTargetSelectOptionsHtml(selectedTarget: CodeTarget):
           .join('')}</optgroup>`
     )
     .join('');
+}
+
+/**
+ * Returns compact category filter tabs (`Web`, `Mobile`, `.NET`, `Native`, `TUI`, `Systems`, `All 44`)
+ * derived live from the codegen registry for categorized searchable Studio menus.
+ */
+export function buildCodeTargetFilterTabs(opts: {
+  leadingTabs?: StudioContextMenuFilterTab[];
+  includeFormalTab?: boolean;
+  includeAllTab?: boolean;
+} = {}): StudioContextMenuFilterTab[] {
+  const groups = defaultCodegenRegistry.listByCategory();
+  const tabs: StudioContextMenuFilterTab[] = [...(opts.leadingTabs ?? [])];
+  for (const g of groups) {
+    if (g.category === 'formal' && !opts.includeFormalTab) continue;
+    const catMeta = CODEGEN_CATEGORY_META[g.category];
+    const compactLabel =
+      g.category === 'web'
+        ? 'Web'
+        : g.category === 'native'
+          ? 'Native'
+          : catMeta.shortLabel;
+    tabs.push({ id: g.category, label: compactLabel, count: g.plugins.length });
+  }
+  if (opts.includeAllTab !== false) {
+    tabs.push({ id: 'all', label: 'All', count: ALL_CODE_TARGETS.length });
+  }
+  return tabs;
+}
+
+/**
+ * Builds clean, concise, categorized menu entries for all 44 codegen targets with muted
+ * right-aligned filenames (`meta`) and rich search keywords (full label, platform, aliases, filename).
+ */
+export function buildCategorizedCodeTargetMenuEntries(
+  state: StudioState,
+  opts: {
+    idPrefix: string;
+    onSelect: (target: CodeTarget) => void;
+    isChecked?: (target: CodeTarget) => boolean;
+    coreGroupId?: string;
+    includeCategoryHeadings?: boolean;
+  }
+): StudioContextMenuEntry[] {
+  const coreSet = new Set<CodeTarget>(CORE_CODE_TARGETS);
+  const groups = defaultCodegenRegistry.listByCategory();
+  const entries: StudioContextMenuEntry[] = [];
+
+  for (const g of groups) {
+    if (opts.includeCategoryHeadings !== false) {
+      entries.push({
+        kind: 'heading',
+        label: `${g.label} (${g.plugins.length})`,
+        filterGroup: [g.category, 'all']
+      });
+    }
+    for (const p of g.plugins) {
+      const targetId = fromRegistryTargetId(p.id);
+      const meta = getCodeTargetMeta(targetId);
+      const fileName = getCodeTargetFileName(targetId, state);
+      const fg: string[] = [g.category, 'all'];
+      if (opts.coreGroupId && coreSet.has(targetId)) {
+        fg.push(opts.coreGroupId);
+      }
+      entries.push({
+        id: `${opts.idPrefix}_${targetId}`,
+        icon: `ico:${meta.icon}`,
+        label: meta.shortLabel,
+        meta: fileName,
+        title: `${meta.label} (${fileName})`,
+        checked: opts.isChecked ? opts.isChecked(targetId) : undefined,
+        filterGroup: fg,
+        keywords: `${meta.label} ${meta.shortLabel} ${meta.runtimeLabel} ${p.id} ${g.label} ${g.category} ${fileName}`,
+        onSelect: () => opts.onSelect(targetId)
+      });
+    }
+  }
+  return entries;
 }
 
 export function renderTargetOptionsControlsHtml(
@@ -890,20 +968,13 @@ export function syncCodeDockTargetUI(
           e.stopPropagation();
           const curSet = new Set(state.codeDockTargets);
           const menuItems: StudioContextMenuEntry[] = [
-            { kind: 'heading', label: `Compare Multiple Outputs (${state.codeDockTargets.length} visible · ${ALL_CODE_TARGETS.length} total)` },
-            ...CORE_CODE_TARGETS.map((t) => ({
-              id: `cdock_tog_${t}`,
-              icon: curSet.has(t) ? '✓' : '+',
-              label: `${getCodeTargetMeta(t).shortLabel} (${getCodeTargetFileName(t, state)})`,
-              checked: curSet.has(t),
-              onSelect: () => toggleDockTarget(t)
-            })),
-            { kind: 'separator' },
-            { kind: 'heading', label: 'Quick Multi-Platform Stacks' },
+            { kind: 'heading', label: `Quick Multi-Platform Stacks (${state.codeDockTargets.length} visible)`, filterGroup: 'stacks' },
             {
               id: 'cdock_set_web',
               icon: '◫',
-              label: 'Web Stack (Lean 4 · React · HTML)',
+              label: 'Web Stack',
+              meta: 'Lean · React · HTML',
+              filterGroup: 'stacks',
               onSelect: () => {
                 state.codeDockTargets = ['lean', 'tsx', 'html'];
                 state.activeCodeTarget = 'lean';
@@ -913,7 +984,9 @@ export function syncCodeDockTargetUI(
             {
               id: 'cdock_set_dotnet',
               icon: '◫',
-              label: 'Microsoft .NET (WinUI · WPF · WinForms · MAUI)',
+              label: 'Microsoft .NET',
+              meta: 'WinUI · WPF · WinForms · MAUI',
+              filterGroup: 'stacks',
               onSelect: () => {
                 state.codeDockTargets = ['winui', 'wpf', 'winforms', 'maui'];
                 state.activeCodeTarget = 'winui';
@@ -923,7 +996,9 @@ export function syncCodeDockTargetUI(
             {
               id: 'cdock_set_mobile',
               icon: '◫',
-              label: 'Mobile Suite (Flutter · SwiftUI · Android Kotlin · RN)',
+              label: 'Mobile Suite',
+              meta: 'Flutter · SwiftUI · Kotlin · RN',
+              filterGroup: 'stacks',
               onSelect: () => {
                 state.codeDockTargets = ['flutter', 'swiftui', 'android_kotlin', 'react_native'];
                 state.activeCodeTarget = 'flutter';
@@ -933,7 +1008,9 @@ export function syncCodeDockTargetUI(
             {
               id: 'cdock_set_web_frameworks',
               icon: '◫',
-              label: 'Modern Web (Vue 3 · Angular · Svelte · Solid · Next.js)',
+              label: 'Modern Web',
+              meta: 'Vue · Angular · Svelte · Solid · Next',
+              filterGroup: 'stacks',
               onSelect: () => {
                 state.codeDockTargets = ['vue', 'angular', 'svelte', 'solid', 'nextjs'];
                 state.activeCodeTarget = 'vue';
@@ -943,7 +1020,9 @@ export function syncCodeDockTargetUI(
             {
               id: 'cdock_set_tui',
               icon: '◫',
-              label: 'Terminal UI (Ratatui · Bubble Tea · Textual · Ink)',
+              label: 'Terminal UI (TUI)',
+              meta: 'Ratatui · Bubble Tea · Textual · Ink',
+              filterGroup: 'stacks',
               onSelect: () => {
                 state.codeDockTargets = ['ratatui', 'bubbletea', 'textual', 'ink'];
                 state.activeCodeTarget = 'ratatui';
@@ -953,7 +1032,9 @@ export function syncCodeDockTargetUI(
             {
               id: 'cdock_set_native',
               icon: '◫',
-              label: 'Native OS (Win32 · Qt 6 · GTK 4 · AppKit)',
+              label: 'Native OS',
+              meta: 'Win32 · Qt 6 · GTK 4 · AppKit',
+              filterGroup: 'stacks',
               onSelect: () => {
                 state.codeDockTargets = ['win32', 'qt', 'gtk', 'appkit'];
                 state.activeCodeTarget = 'win32';
@@ -963,7 +1044,9 @@ export function syncCodeDockTargetUI(
             {
               id: 'cdock_set_systems',
               icon: '◫',
-              label: 'Systems & Mainframe (Win32 ASM · COBOL · Fortran)',
+              label: 'Systems & Mainframe',
+              meta: 'Win32 ASM · COBOL · Fortran',
+              filterGroup: 'stacks',
               onSelect: () => {
                 state.codeDockTargets = ['win32_asm', 'cobol', 'fortran'];
                 state.activeCodeTarget = 'win32_asm';
@@ -974,17 +1057,20 @@ export function syncCodeDockTargetUI(
               id: 'cdock_set_single',
               icon: '□',
               label: 'Single Output Only',
+              filterGroup: 'stacks',
               onSelect: () => {
                 state.codeDockTargets = [state.activeCodeTarget];
                 syncCodeDockTargetUI(state, callbacks);
               }
             },
-            { kind: 'separator' },
+            { kind: 'separator', filterGroup: 'stacks' },
+            { kind: 'heading', label: 'Split Direction & Tools', filterGroup: 'stacks' },
             {
               id: 'cdock_dir_v',
               icon: '⬓',
               label: 'Stack Outputs Vertically',
               checked: state.codeDockSplitDir === 'vertical',
+              filterGroup: 'stacks',
               onSelect: () => {
                 state.codeDockSplitDir = 'vertical';
                 syncCodeDockTargetUI(state, callbacks);
@@ -995,28 +1081,43 @@ export function syncCodeDockTargetUI(
               icon: '◫',
               label: 'Side-by-Side Columns',
               checked: state.codeDockSplitDir === 'horizontal',
+              filterGroup: 'stacks',
               onSelect: () => {
                 state.codeDockSplitDir = 'horizontal';
                 syncCodeDockTargetUI(state, callbacks);
               }
             },
-            { kind: 'separator' },
             {
               id: 'cdock_open_wizard',
               icon: '⚙',
-              label: `Export Wizard & Export All (${ALL_CODE_TARGETS.length} Targets)…`,
+              label: `Export Wizard (${ALL_CODE_TARGETS.length} Targets)…`,
+              filterGroup: 'stacks',
               onSelect: () => callbacks?.openExportWizard?.(state.activeCodeTarget)
             },
             {
               id: 'cdock_open_center_all5',
               icon: '⤢',
               label: 'Open 5 Core Outputs in Center Grid',
+              filterGroup: 'stacks',
               onSelect: () => {
                 window.dispatchEvent(new CustomEvent('leanui:open-all-outputs-split'));
               }
-            }
+            },
+            ...buildCategorizedCodeTargetMenuEntries(state, {
+              idPrefix: 'cdock_tog',
+              isChecked: (t) => curSet.has(t),
+              onSelect: (t) => toggleDockTarget(t)
+            })
           ];
-          openAnchoredToolbarMenu(splitBtn, menuItems, 'code-dock-multi-menu');
+          openAnchoredToolbarMenu(splitBtn, menuItems, 'code-dock-multi-menu', {
+            searchable: true,
+            searchPlaceholder: `Filter stacks or ${ALL_CODE_TARGETS.length} targets…`,
+            defaultFilterTab: 'stacks',
+            filterTabs: [
+              { id: 'stacks', label: 'Stacks & Layout' },
+              { id: 'all', label: 'Pick Targets', count: ALL_CODE_TARGETS.length }
+            ]
+          });
         });
       }
     }
@@ -1401,20 +1502,13 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
     const anchor = e.currentTarget as HTMLElement;
     const curSet = new Set(state.codeStageTargets);
     const items: StudioContextMenuEntry[] = [
-      { kind: 'heading', label: `Compare Generated Outputs (${state.codeStageTargets.length} visible · ${ALL_CODE_TARGETS.length} total)` },
-      ...pillTargets.map((t) => ({
-        id: `cdoc_m_tog_${t}`,
-        icon: curSet.has(t) ? '✓' : '+',
-        label: `${getCodeTargetMeta(t).shortLabel} (${getCodeTargetFileName(t, state)})`,
-        checked: curSet.has(t),
-        onSelect: () => toggleStageTarget(t)
-      })),
-      { kind: 'separator' },
-      { kind: 'heading', label: 'Platform Stack Presets' },
+      { kind: 'heading', label: `Platform Stack Presets (${state.codeStageTargets.length} visible)`, filterGroup: 'stacks' },
       {
         id: 'cdoc_m_all5',
         icon: '⊞',
-        label: '5 Core Outputs (Lean · HTML · React · Uno · FerroUI)',
+        label: '5 Core Outputs',
+        meta: 'Lean · HTML · React · Uno · Ferro',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageTargets = [...CORE_CODE_TARGETS];
           state.codeStageLayout = 'grid';
@@ -1424,7 +1518,9 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       {
         id: 'cdoc_m_dotnet',
         icon: '⊞',
-        label: 'Microsoft .NET Suite (WinUI · WPF · WinForms · MAUI)',
+        label: 'Microsoft .NET Suite',
+        meta: 'WinUI · WPF · WinForms · MAUI',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageTargets = ['winui', 'wpf', 'winforms', 'maui'];
           state.codeStageLayout = 'grid';
@@ -1434,7 +1530,9 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       {
         id: 'cdoc_m_mobile',
         icon: '⊞',
-        label: 'Mobile Suite (Flutter · SwiftUI · Android Kotlin · RN)',
+        label: 'Mobile Suite',
+        meta: 'Flutter · SwiftUI · Kotlin · RN',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageTargets = ['flutter', 'swiftui', 'android_kotlin', 'react_native'];
           state.codeStageLayout = 'grid';
@@ -1444,7 +1542,9 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       {
         id: 'cdoc_m_web_frameworks',
         icon: '⊞',
-        label: 'Modern Web (Vue 3 · Angular · Svelte · Solid · Next.js)',
+        label: 'Modern Web',
+        meta: 'Vue · Angular · Svelte · Solid · Next',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageTargets = ['vue', 'angular', 'svelte', 'solid', 'nextjs'];
           state.codeStageLayout = 'grid';
@@ -1454,7 +1554,9 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       {
         id: 'cdoc_m_tui',
         icon: '⊞',
-        label: 'Terminal UI (Ratatui · Bubble Tea · Textual · Ink)',
+        label: 'Terminal UI (TUI)',
+        meta: 'Ratatui · Bubble Tea · Textual · Ink',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageTargets = ['ratatui', 'bubbletea', 'textual', 'ink'];
           state.codeStageLayout = 'grid';
@@ -1464,7 +1566,9 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       {
         id: 'cdoc_m_native',
         icon: '⊞',
-        label: 'Native OS (Win32 · MFC · AppKit · Qt 6 · GTK 4)',
+        label: 'Native OS',
+        meta: 'Win32 · MFC · AppKit · Qt 6 · GTK 4',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageTargets = ['win32', 'mfc', 'appkit', 'qt', 'gtk'];
           state.codeStageLayout = 'grid';
@@ -1474,7 +1578,9 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       {
         id: 'cdoc_m_systems',
         icon: '◫',
-        label: 'Systems & Mainframe (Win32 ASM · COBOL · Fortran)',
+        label: 'Systems & Mainframe',
+        meta: 'Win32 ASM · COBOL · Fortran',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageTargets = ['win32_asm', 'cobol', 'fortran'];
           state.codeStageLayout = 'columns';
@@ -1484,7 +1590,9 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       {
         id: 'cdoc_m_web',
         icon: '◫',
-        label: 'Web & Flash (Lean 4 · React · HTML · Flash AS3)',
+        label: 'Web & Flash',
+        meta: 'Lean · React · HTML · Flash AS3',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageTargets = ['lean', 'tsx', 'html', 'flash'];
           state.codeStageLayout = 'grid';
@@ -1495,18 +1603,20 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
         id: 'cdoc_m_single',
         icon: '□',
         label: 'Single Output View',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageTargets = [state.activeCodeTarget];
           renderCodeDocumentStage(state, callbacks);
         }
       },
-      { kind: 'separator' },
-      { kind: 'heading', label: 'Multi-Output Layout' },
+      { kind: 'separator', filterGroup: 'stacks' },
+      { kind: 'heading', label: 'Multi-Output Layout', filterGroup: 'stacks' },
       {
         id: 'cdoc_l_cols',
         icon: '◫',
         label: 'Side-by-Side Columns',
         checked: state.codeStageLayout === 'columns',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageLayout = 'columns';
           renderCodeDocumentStage(state, callbacks);
@@ -1517,6 +1627,7 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
         icon: '⬓',
         label: 'Stacked Rows',
         checked: state.codeStageLayout === 'rows',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageLayout = 'rows';
           renderCodeDocumentStage(state, callbacks);
@@ -1527,22 +1638,36 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
         icon: '⊞',
         label: 'Auto Tile Grid (2×2 / 3×2)',
         checked: state.codeStageLayout === 'grid',
+        filterGroup: 'stacks',
         onSelect: () => {
           state.codeStageLayout = 'grid';
           renderCodeDocumentStage(state, callbacks);
         }
       },
-      { kind: 'separator' },
       {
         id: 'cdoc_m_tree',
         icon: '⤢',
-        label: 'Open 5 Core Outputs as Resizable Split Panes',
+        label: 'Open 5 Core Outputs as Split Panes',
+        filterGroup: 'stacks',
         onSelect: () => {
           window.dispatchEvent(new CustomEvent('leanui:open-all-outputs-split'));
         }
-      }
+      },
+      ...buildCategorizedCodeTargetMenuEntries(state, {
+        idPrefix: 'cdoc_m_tog',
+        isChecked: (t) => curSet.has(t),
+        onSelect: (t) => toggleStageTarget(t)
+      })
     ];
-    openAnchoredToolbarMenu(anchor, items, 'cdoc-multi-menu');
+    openAnchoredToolbarMenu(anchor, items, 'cdoc-multi-menu', {
+      searchable: true,
+      searchPlaceholder: `Filter stacks or ${ALL_CODE_TARGETS.length} targets…`,
+      defaultFilterTab: 'stacks',
+      filterTabs: [
+        { id: 'stacks', label: 'Stacks & Layout' },
+        { id: 'all', label: 'Pick Targets', count: ALL_CODE_TARGETS.length }
+      ]
+    });
   });
 
   host.querySelector<HTMLSelectElement>('#cdocUnoModeSel')?.addEventListener('change', (e) => {

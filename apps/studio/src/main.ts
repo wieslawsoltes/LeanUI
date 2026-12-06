@@ -184,6 +184,8 @@ import {
   loadCodegenConfig,
   renderCodeDocumentStage,
   renderCodePanels,
+  buildCategorizedCodeTargetMenuEntries,
+  buildCodeTargetFilterTabs,
   syncCodeDockTargetUI,
   syncCodeHighlights
 } from './ui/code-panels.js';
@@ -3946,6 +3948,54 @@ function bootstrap(): void {
     quickAddBtn.setAttribute('aria-expanded', String(open));
   });
 
+  const exportMenuFilter = document.getElementById('exportMenuFilter') as HTMLInputElement | null;
+  const applyExportMenuFilter = (rawQuery: string) => {
+    const q = rawQuery.trim().toLowerCase();
+    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const children = Array.from(exportMenu.children) as HTMLElement[];
+    let curHeading: HTMLElement | null = null;
+    let curHeadingVisibleCount = 0;
+
+    const flushHeading = () => {
+      if (curHeading) curHeading.hidden = q.length > 0 && curHeadingVisibleCount === 0;
+    };
+
+    for (const child of children) {
+      if (child.classList.contains('dropdown-search-wrap')) continue;
+      if (child.classList.contains('dropdown-heading')) {
+        flushHeading();
+        curHeading = child;
+        curHeadingVisibleCount = 0;
+        continue;
+      }
+      if (child.classList.contains('dropdown-item')) {
+        const text = `${child.textContent || ''} ${curHeading?.textContent || ''}`.toLowerCase();
+        const show = tokens.length === 0 || tokens.every((tok) => text.includes(tok));
+        child.hidden = !show;
+        if (show) curHeadingVisibleCount++;
+      }
+    }
+    flushHeading();
+  };
+
+  exportMenuFilter?.addEventListener('click', (e) => e.stopPropagation());
+  exportMenuFilter?.addEventListener('input', () => applyExportMenuFilter(exportMenuFilter.value));
+  exportMenuFilter?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      exportMenuFilter.value = '';
+      applyExportMenuFilter('');
+      closeMenus();
+    } else if (e.key === 'Enter') {
+      const firstVisible = exportMenu.querySelector<HTMLButtonElement>('.dropdown-item:not([hidden])');
+      if (firstVisible) {
+        e.preventDefault();
+        firstVisible.click();
+      }
+    }
+  });
+
   exportMenuBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     quickAddMenu.classList.remove('open');
@@ -3954,6 +4004,13 @@ function bootstrap(): void {
     mobileToolsBtn?.setAttribute('aria-expanded', 'false');
     const open = exportMenu.classList.toggle('open');
     exportMenuBtn.setAttribute('aria-expanded', String(open));
+    if (exportMenuFilter) {
+      exportMenuFilter.value = '';
+      applyExportMenuFilter('');
+      if (open && window.innerWidth > 768) {
+        window.requestAnimationFrame(() => exportMenuFilter.focus({ preventScroll: true }));
+      }
+    }
   });
 
   mobileToolsBtn?.addEventListener('click', (e) => {
@@ -4473,7 +4530,7 @@ function bootstrap(): void {
       ['inspector', '⚙ Property Inspector'],
       ['scm', '⎇ Source Control & Visual Diff'],
       ['preview', '▶ Live Preview'],
-      ['code', '</> Generated Code (5 Targets)'],
+      ['code', `</> Generated Code (${ALL_CODE_TARGETS.length} Targets)`],
       ['monitor', '⏱ State & Invariant Timeline'],
       ['debug', '⌖ Omnidirectional Debugger'],
       ['proofs', '✓ Formal Proofs & Visualizer'],
@@ -4489,14 +4546,16 @@ function bootstrap(): void {
           label: 'Run Auto-Layout on Graph',
           shortcut: '⌥L',
           tone: 'accent',
+          filterGroup: 'layout',
           onSelect: () => document.getElementById('autoLayoutBtn')?.click()
         },
-        { kind: 'separator' },
-        { kind: 'heading', label: 'Graph Layout Algorithm' },
+        { kind: 'separator', filterGroup: 'layout' },
+        { kind: 'heading', label: 'Graph Layout Algorithm', filterGroup: 'layout' },
         ...algos.map(([mode, label]) => ({
           id: `lay_algo_${mode}`,
           label,
           checked: state.layoutMode === mode,
+          filterGroup: 'layout',
           onSelect: () => {
             state.layoutMode = mode;
             const sel = document.getElementById('layoutModeSelect') as HTMLSelectElement | null;
@@ -4504,30 +4563,41 @@ function bootstrap(): void {
             document.getElementById('autoLayoutBtn')?.click();
           }
         })),
-        { kind: 'separator' },
-        { kind: 'heading', label: 'Workspace Dock Preset' },
+        { kind: 'separator', filterGroup: 'layout' },
+        { kind: 'heading', label: 'Workspace Dock Preset', filterGroup: 'layout' },
         ...presets.map(([pk, label]) => ({
           id: `lay_preset_${pk}`,
           label,
           checked: dockManager.layout.preset === pk,
+          filterGroup: 'layout',
           onSelect: () => dockManager.applyPreset(pk)
         })),
-        { kind: 'separator' },
-        { kind: 'heading', label: 'Show / Focus Dock Panel' },
-        ...panels.map(([pid, label]) => ({
-          id: `lay_panel_${pid}`,
-          label,
-          onSelect: () => dockManager.focusPanel(pid)
-        })),
-        { kind: 'separator' },
+        { kind: 'separator', filterGroup: 'layout' },
         {
           id: 'lay_reset',
           icon: '↺',
           label: 'Reset Default IDE Layout',
+          filterGroup: 'layout',
           onSelect: () => dockManager.applyPreset('ide')
-        }
+        },
+        { kind: 'heading', label: 'Show / Focus Dock Panel', filterGroup: 'panels' },
+        ...panels.map(([pid, label]) => ({
+          id: `lay_panel_${pid}`,
+          label,
+          filterGroup: 'panels',
+          onSelect: () => dockManager.focusPanel(pid)
+        }))
       ],
-      'topbar-layout-menu'
+      'topbar-layout-menu',
+      {
+        searchable: true,
+        searchPlaceholder: 'Filter layouts, presets, or dock panels…',
+        defaultFilterTab: 'layout',
+        filterTabs: [
+          { id: 'layout', label: 'Layout & Presets' },
+          { id: 'panels', label: 'Dock Panels', count: panels.length }
+        ]
+      }
     );
   });
 
@@ -4557,7 +4627,7 @@ function bootstrap(): void {
         {
           id: 'vp_samples',
           icon: '📚',
-          label: 'Browse All 48 Verified Samples…',
+          label: 'Browse All 50 Verified Samples…',
           onSelect: () => document.getElementById('samplePickerBtn')?.click()
         },
         { kind: 'separator' },
@@ -4594,38 +4664,61 @@ function bootstrap(): void {
   document.getElementById('moreStagesMenuBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const btn = e.currentTarget as HTMLElement;
-    const secondaryStages: Array<{ mode: Parameters<typeof setCenterStageMode>[0]; icon: string; label: string; shortcut?: string }> = [
-      { mode: 'appflow', icon: '⬡', label: 'App Flow Architecture', shortcut: '⌥5' },
-      { mode: 'explode', icon: '❖', label: '3D CAD Explode View', shortcut: '⌥6' },
-      { mode: 'orbit3d', icon: '🧊', label: '3D Orbit Timeline', shortcut: '⌥7' },
-      { mode: 'multi', icon: '⊞', label: 'Multi-View Comparison', shortcut: '⌥8' },
-      { mode: 'scratchpad', icon: '✎', label: 'Scratchpad Live Testing', shortcut: '⌥9' },
-      { mode: 'prototype', icon: '▶', label: 'Interactive Prototype Runner' },
-      { mode: 'stages', icon: '⇄', label: '3-Stage MVVM Workflow Map' }
+    const secondaryStages: Array<{ mode: Parameters<typeof setCenterStageMode>[0]; icon: string; label: string; shortcut?: string; keywords: string }> = [
+      { mode: 'appflow', icon: '⬡', label: 'App Flow Architecture', shortcut: '⌥5', keywords: 'flow navigation routes screens map' },
+      { mode: 'explode', icon: '❖', label: '3D CAD Explode View', shortcut: '⌥6', keywords: '3d layers explode cad stack inspection' },
+      { mode: 'orbit3d', icon: '🧊', label: '3D Orbit Timeline', shortcut: '⌥7', keywords: '3d orbit time travel animation timeline' },
+      { mode: 'multi', icon: '⊞', label: 'Multi-View Comparison', shortcut: '⌥8', keywords: 'compare split side by side multi view' },
+      { mode: 'scratchpad', icon: '✎', label: 'Scratchpad Live Testing', shortcut: '⌥9', keywords: 'sandbox playground live test scratchpad' },
+      { mode: 'prototype', icon: '▶', label: 'Interactive Prototype Runner', keywords: 'prototype clickable demo preview runner' },
+      { mode: 'stages', icon: '⇄', label: '3-Stage MVVM Workflow Map', keywords: 'mvvm workflow stages pipeline map' }
     ];
+    const codeEntries = buildCategorizedCodeTargetMenuEntries(state, {
+      idPrefix: 'mst_code',
+      coreGroupId: 'views',
+      isChecked: (t) => state.centerStageMode === 'code' && state.activeCodeTarget === t,
+      onSelect: (t) => openCodeDocumentTab(t)
+    });
+    const filterTabs = buildCodeTargetFilterTabs({
+      leadingTabs: [{ id: 'views', label: 'Views & Core' }],
+      includeFormalTab: false,
+      includeAllTab: true
+    });
     openAnchoredToolbarMenu(
       btn,
       [
-        { kind: 'heading', label: 'Open Code as Document Tab' },
-        ...ALL_CODE_TARGETS.map((t) => ({
-          id: `mst_code_${t}`,
-          icon: `ico:${CODE_TARGET_META[t].icon}`,
-          label: `${CODE_TARGET_META[t].label} (${getCodeTargetFileName(t, state)})`,
-          checked: state.centerStageMode === 'code' && state.activeCodeTarget === t,
-          onSelect: () => openCodeDocumentTab(t)
-        })),
-        { kind: 'separator' },
-        { kind: 'heading', label: 'Inspection & Simulation Views' },
+        { kind: 'heading', label: 'Inspection & Simulation Views', filterGroup: 'views' },
         ...secondaryStages.map((s) => ({
           id: `mst_${s.mode}`,
           icon: s.icon,
           label: s.label,
           shortcut: s.shortcut,
           checked: state.centerStageMode === s.mode,
+          filterGroup: 'views',
+          keywords: `view stage ${s.mode} ${s.keywords}`,
           onSelect: () => setCenterStageMode(s.mode)
-        }))
+        })),
+        { kind: 'separator', filterGroup: 'views' },
+        { kind: 'heading', label: `Core Code Tabs (5 of ${ALL_CODE_TARGETS.length})`, filterGroup: 'views' },
+        ...codeEntries,
+        { kind: 'separator', filterGroup: ['views', 'all'] },
+        {
+          id: 'mst_export_wizard',
+          icon: '⚙',
+          label: `Export Wizard & All ${ALL_CODE_TARGETS.length} Targets…`,
+          tone: 'accent',
+          filterGroup: ['views', 'all'],
+          keywords: 'export wizard bundle zip all targets configure',
+          onSelect: () => openExportWizardModal(state, callbacks)
+        }
       ],
-      'stage-more-views'
+      'stage-more-views',
+      {
+        searchable: true,
+        searchPlaceholder: `Filter views or ${ALL_CODE_TARGETS.length} code targets…`,
+        defaultFilterTab: 'views',
+        filterTabs
+      }
     );
   });
 

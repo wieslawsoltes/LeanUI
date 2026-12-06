@@ -432,10 +432,13 @@
           <div class="dropdown-wrap tb-secondary">
             <button id="exportMenuBtn" class="btn btn-ghost tb-menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="Save, Open, Sync, Diagrams &amp; Code Export">⬇ Export ▾</button>
             <div id="exportMenu" class="dropdown-menu dropdown-menu-right" role="menu">
+              <div class="dropdown-search-wrap">
+                <input id="exportMenuFilter" class="dropdown-search-input" type="text" placeholder="Filter export &amp; file actions…" aria-label="Filter export actions" autocomplete="off" spellcheck="false" />
+              </div>
               <div class="dropdown-heading">Solution Workspace (.leanui-sln.json)</div>
               <button type="button" class="dropdown-item" role="menuitem" id="newSolutionMenuBtn"><span class="dot" style="background:#3b82f6"></span>+ New Solution Wizard…</button>
               <button type="button" class="dropdown-item" role="menuitem" id="newBlankSolutionMenuBtn"><span class="dot" style="background:#64748b"></span>◻ New Blank Solution (Empty)</button>
-              <button type="button" class="dropdown-item" role="menuitem" id="browseSamplesMenuBtn"><span class="dot" style="background:#06b6d4"></span>📚 Browse Samples (44)…</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="browseSamplesMenuBtn"><span class="dot" style="background:#06b6d4"></span>📚 Browse Samples (50)…</button>
               <button type="button" class="dropdown-item" role="menuitem" id="openSolutionHubMenuBtn"><span class="dot" style="background:#8b5cf6"></span>Open / Manage Solutions…</button>
               <button type="button" class="dropdown-item" role="menuitem" id="saveSolutionBtn"><span class="dot" style="background:#10b981"></span>Save Solution (.leanui-sln.json)</button>
               <button type="button" class="dropdown-item" role="menuitem" id="loadSolutionBtn"><span class="dot" style="background:var(--accent-computed)"></span>Open Solution File (.leanui-sln.json)…</button>
