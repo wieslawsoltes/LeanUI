@@ -170,13 +170,13 @@ test('CLI --uno-mode mvvm_xaml and --ferro-syntax mvvm_xaml emit Views, ViewMode
   }
 });
 
-test('CLI --list-targets, --targets all --export-all-zip, and --target-opt work across all 39 targets', () => {
+test('CLI --list-targets, --targets all --export-all-zip, and --target-opt work across all 44 targets', () => {
   const listOut = execFileSync(process.execPath, [CLI_BIN, '--list-targets', '--format', 'json'], {
     encoding: 'utf8'
   });
   const listParsed = JSON.parse(listOut);
   assert.equal(listParsed.ok, true);
-  assert.equal(listParsed.totalTargets, 39);
+  assert.equal(listParsed.totalTargets, 44);
 
   const tmpDir = mkdtempSync(join(tmpdir(), 'leanui-cli-all26-'));
   try {

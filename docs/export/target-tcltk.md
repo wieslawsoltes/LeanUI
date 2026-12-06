@@ -141,8 +141,8 @@ namespace eval ::LeanUI::CartCalculator {
 | File Path | Role |
 | :--- | :--- |
 | `main.tcl` | Application bootstrap entry point / standard module |
-| `lib/store.tcl` | Verified reactive ViewModel / state store controller |
-| `lib/ui.tcl` | Declarative UI layout / form resource / stylesheet template |
+| `lib/store.tcl` | Verified reactive ViewModel / state store / Server Action controller |
+| `lib/ui.tcl` | Generated source / configuration artifact |
 | `tests/store_test.tcl` | Generated automated invariant verification test suite |
 | `specs/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
@@ -163,7 +163,7 @@ Automatically emits Tcl 8.5+ namespaced companion modules — `lib/leanui_featur
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Native OS & Desktop**, and select **Tcl/Tk**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (39 Targets)…`**, check **Tcl/Tk (Tk 8.6/9.0 · Ttk & Classic)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (44 Targets)…`**, check **Tcl/Tk (Tk 8.6/9.0 · Ttk & Classic)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -205,7 +205,7 @@ wish main.tcl
 - **[FLTK 1.4 (Cross-Platform Native C++)](./target-fltk.md)** — Linux · macOS · Windows · FLTK 1.4 Lightweight C++
 - **[Qt 6 (C++20 / QML & Widgets)](./target-qt.md)** — Linux · Windows · macOS · Qt 6.8 QML / Widgets
 - **[GTK 4 (Linux GNOME · gtkmm4 / C)](./target-gtk.md)** — Linux GNOME · GTK 4 · gtkmm4 C++20 / C + Libadwaita
-- **[Export & 39-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 44-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

@@ -805,6 +805,11 @@ export function emitFrameworkUxForTarget(
     case 'delphi': return emitPascalFrameworkUx(appIdent, sum);
     case 'tcltk': return emitTclFrameworkUx(appIdent, sum);
     case 'react': return emitTypeScriptFrameworkUx(appIdent, sum, 'React 19 TSX');
+    case 'vue': return emitTypeScriptFrameworkUx(appIdent, sum, 'Vue 3 TypeScript');
+    case 'angular': return emitTypeScriptFrameworkUx(appIdent, sum, 'Angular 19 Signals');
+    case 'svelte': return emitTypeScriptFrameworkUx(appIdent, sum, 'Svelte 5 Runes');
+    case 'solid': return emitTypeScriptFrameworkUx(appIdent, sum, 'SolidJS Signals');
+    case 'nextjs': return emitTypeScriptFrameworkUx(appIdent, sum, 'Next.js 15 App Router');
     case 'react_native': return emitTypeScriptFrameworkUx(appIdent, sum, 'React Native');
     case 'flutter': return emitDartFrameworkUx(appIdent, sum);
     case 'swiftui': return emitSwiftFrameworkUx(appIdent, sum, 'SwiftUI');

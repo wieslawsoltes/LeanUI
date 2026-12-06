@@ -144,9 +144,9 @@ const DOC_SECTIONS = [
     domain: 'export',
     icon: '📦',
     title: 'Export & Multi-Target Hub',
-    summary: '39-target compilation (including Tcl/Tk, Delphi VCL/FMX/LCL, Plain JS / HTML, Flutter Dart 3 & 7 TUI frameworks), Split Multi-Output Panels, Export Wizard, Export All ZIP, CLI/CI, Figma .fig / Sketch .sketch & Companion Runtimes.',
+    summary: '44-target compilation (including Vue 3, Angular 19, Svelte 5, Solid, Next.js 15, Tcl/Tk, Delphi VCL/FMX/LCL, Plain JS / HTML, Flutter Dart 3 & 7 TUI frameworks), Split Multi-Output Panels, Export Wizard, Export All ZIP, CLI/CI, Figma .fig / Sketch .sketch & Companion Runtimes.',
     pages: [
-      { file: 'export/00-export-overview.md', slug: 'export-00-export-overview', label: 'Export Overview · All 39 Targets', badge: 'Hub' },
+      { file: 'export/00-export-overview.md', slug: 'export-00-export-overview', label: 'Export Overview · All 44 Targets', badge: 'Hub' },
       { file: 'export/01-export-wizard-and-multi-output.md', slug: 'export-01-export-wizard-and-multi-output', label: 'Split Panels, Export Wizard & Export All', badge: 'Guide' },
       { file: 'export/02-cli-and-automation-export.md', slug: 'export-02-cli-and-automation-export', label: 'CLI Export, CI/CD & MCP Tools', badge: 'CLI' },
       { file: 'export/03-design-and-diagram-export.md', slug: 'export-03-design-and-diagram-export', label: 'Figma (.fig), Sketch & Office Export', badge: 'Design' },
@@ -162,13 +162,18 @@ const DOC_SECTIONS = [
     id: 'export-targets',
     domain: 'export',
     icon: '🎯',
-    title: '39 Export Target Guides',
-    summary: 'Dedicated per-target reference article for every single CodeGen target — Tcl/Tk (Ttk & Classic), Delphi (VCL/FMX/LCL), Plain JS / HTML, Flutter (Dart 3), 7 TUI frameworks, Osprey, C#, VB.NET, VB6, optionsSchema, live code & native build steps.',
+    title: '44 Export Target Guides',
+    summary: 'Dedicated per-target reference article for every single CodeGen target — Vue 3, Angular 19, Svelte 5, Solid, Next.js 15, Tcl/Tk, Delphi, Plain JS, Flutter, 7 TUI frameworks, Osprey, C#, VB.NET, VB6, optionsSchema, live code & native build steps.',
     pages: [
       { file: 'export/target-lean.md', slug: 'export-target-lean', label: 'Lean 4 Formal Spec (.lean)', badge: 'Formal' },
       { file: 'export/target-html.md', slug: 'export-target-html', label: 'Standalone HTML5 (.html)', badge: 'Web' },
-      { file: 'export/target-vanilla-js.md', slug: 'export-target-vanilla-js', label: 'Plain JavaScript / HTML (ES2022 + CSS)', badge: 'New' },
+      { file: 'export/target-vanilla-js.md', slug: 'export-target-vanilla-js', label: 'Plain JavaScript / HTML (ES2022 + CSS)', badge: 'Web' },
       { file: 'export/target-react.md', slug: 'export-target-react', label: 'React + TypeScript (Vite)', badge: 'Web' },
+      { file: 'export/target-vue.md', slug: 'export-target-vue', label: 'Vue.js 3 (Composition / Options · Pinia)', badge: 'New' },
+      { file: 'export/target-angular.md', slug: 'export-target-angular', label: 'Angular 19 (Standalone · Signals / RxJS)', badge: 'New' },
+      { file: 'export/target-svelte.md', slug: 'export-target-svelte', label: 'Svelte 5 (Runes · SvelteKit)', badge: 'New' },
+      { file: 'export/target-solid.md', slug: 'export-target-solid', label: 'Solid (SolidJS 1.9 Signals)', badge: 'New' },
+      { file: 'export/target-nextjs.md', slug: 'export-target-nextjs', label: 'Next.js 15 (App Router · Server Actions)', badge: 'New' },
       { file: 'export/target-flash.md', slug: 'export-target-flash', label: 'Adobe Flash (AS3 / Flex MXML)', badge: 'Web' },
       { file: 'export/target-flutter.md', slug: 'export-target-flutter', label: 'Flutter (Dart 3 · Material 3 & Cupertino)', badge: 'New' },
       { file: 'export/target-react-native.md', slug: 'export-target-react-native', label: 'React Native (TypeScript / Expo)', badge: 'Mobile' },
@@ -259,7 +264,7 @@ const DOC_SECTIONS = [
 const TOP_DOMAINS = [
   { id: 'start', label: 'Start', href: './index.html' },
   { id: 'how-it-works', label: 'How It Works', href: './how-it-works-01-how-leanui-works.html' },
-  { id: 'export', label: 'Export (39)', href: './export-00-export-overview.html' },
+  { id: 'export', label: 'Export (44)', href: './export-00-export-overview.html' },
   { id: 'studio', label: 'Studio', href: './guide-studio-modes.html' },
   { id: 'controls', label: 'Controls', href: './guide-office-ribbon-control.html' },
   { id: 'architecture', label: 'Data & Proofs', href: './03-formal-verification-and-proofs.html' },
@@ -583,9 +588,9 @@ function renderMarkdown(md) {
 const HOME_QUICKSTART_CARDS = `
 <div class="hero-cards">
   <a class="hero-card" href="./export-00-export-overview.html">
-    <span class="hero-card-kicker">📦 39 CodeGen Targets</span>
-    <strong>Export Hub &amp; All 39 Target Guides</strong>
-    <span>Compile one verified graph to Tcl/Tk (Ttk &amp; Classic), Delphi (VCL/FMX/LCL), Plain JS / HTML, Flutter (Dart 3), 7 TUI frameworks, Osprey, SwiftUI, Compose, .NET C#/VB.NET, VB6, Qt 6, GTK 4, Rust &amp; Systems.</span>
+    <span class="hero-card-kicker">📦 44 CodeGen Targets</span>
+    <strong>Export Hub &amp; All 44 Target Guides</strong>
+    <span>Compile one verified graph to Vue 3, Angular 19, Svelte 5, Solid, Next.js 15, React, Plain JS, Tcl/Tk, Delphi, Flutter, 7 TUI frameworks, Osprey, SwiftUI, Compose, .NET C#/VB.NET, VB6, Qt 6, GTK 4, Rust &amp; Systems.</span>
   </a>
   <a class="hero-card" href="./export-05-terminal-ui-tui-export.html">
     <span class="hero-card-kicker">🖥️ 7 Native TUI Targets</span>

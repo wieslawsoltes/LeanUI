@@ -19,7 +19,7 @@ function hasTool(cmd) {
   return !res.error && res.status === 0;
 }
 
-describe('All 39 CodeGen Targets — Full Functionality, Zero Stubs & Real Compiler Verification', () => {
+describe('All 44 CodeGen Targets — Full Functionality, Zero Stubs & Real Compiler Verification', () => {
   const testPresets = [
     ['cart', PRESETS.cart],
     ['tasks', PRESETS.tasks],
@@ -39,8 +39,8 @@ describe('All 39 CodeGen Targets — Full Functionality, Zero Stubs & Real Compi
     { name: 'Fortran module after end program', re: /end program[\s\S]*?\nmodule\s+\w+/i }
   ];
 
-  it('has zero stubs, zero syntax ordering hazards, and 100% wired companion files across all 39 targets', () => {
-    assert.equal(BUILTIN_CODEGEN_PLUGINS.length, 39);
+  it('has zero stubs, zero syntax ordering hazards, and 100% wired companion files across all 44 targets', () => {
+    assert.equal(BUILTIN_CODEGEN_PLUGINS.length, 44);
     for (const plugin of BUILTIN_CODEGEN_PLUGINS) {
       for (const [presetName, graph] of testPresets) {
         const single = registry.generateSingle(plugin.id, graph);

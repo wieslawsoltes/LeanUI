@@ -33,15 +33,36 @@ export function highlightHtmlLine(rawLine: string): string {
   });
 }
 
-export function highlightTsxLine(rawLine: string): string {
+export function highlightVueOrSvelteLine(rawLine: string): string {
   const escaped = escapeHtml(rawLine);
+  if (/^\s*\/\//.test(rawLine) || /^\s*&lt;!--/.test(escaped)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
   const tokenRe =
-    /(\/\/.*$)|(&quot;[^&]*?&quot;|'[^']*?')|(&lt;\/?[a-zA-Z0-9-]+\b|\/?&gt;)|(\b(?:import|export|from|default|interface|type|const|let|function|return|switch|case|break|if|else|as|void|readonly|true|false)\b)|(\b(?:number|string|boolean|React|JSX|Element|InvariantStatus|useReducer|useMemo)\b)|(\b\d+\b)/g;
+    /(\/\/.*$|&lt;!--[\s\S]*?--&gt;)|(&quot;[^&]*?&quot;|'[^']*?')|(&lt;\/?(?:script|template|style|[a-zA-Z][a-zA-Z0-9-]*)\b|\/?&gt;)|(\{#(?:if|each|else)\b|\{\/(?:if|each)\}|\{:else\}|\$(?:state|derived|effect|props|bindable)\b|\b(?:v-model(?:\.number)?|v-for|v-if|v-else|v-show|@click|@input|@change|bind:value|bind:checked|on:click|on:input)\b)|(\b(?:import|export|from|default|interface|type|const|let|var|function|return|switch|case|break|if|else|as|void|readonly|true|false|defineComponent|defineStore|reactive|computed|ref|watch)\b)|(\b(?:number|string|boolean|Record|Array|Promise|Ref|ComputedRef)\b)|(\b\d+(?:\.\d+)?\b)/g;
 
-  return escaped.replace(tokenRe, (m, cm, str, tag, kw, ty, num) => {
+  return escaped.replace(tokenRe, (m, cm, str, tag, dir, kw, ty, num) => {
     if (cm) return `<span class="tok-cm">${cm}</span>`;
     if (str) return `<span class="tok-str">${str}</span>`;
     if (tag) return `<span class="tok-tag">${tag}</span>`;
+    if (dir) return `<span class="tok-op">${dir}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export function highlightTsxLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  const tokenRe =
+    /(\/\/.*$)|(&quot;[^&]*?&quot;|'[^']*?')|(&lt;\/?[a-zA-Z0-9-]+\b|\/?&gt;)|(@(?:Component|Injectable|Input|Output|if|for|else)\b)|(\b(?:import|export|from|default|interface|type|class|public|private|readonly|implements|constructor|const|let|function|async|await|return|switch|case|break|if|else|as|void|true|false)\b)|(\b(?:number|string|boolean|React|JSX|Element|InvariantStatus|useReducer|useMemo|signal|computed|createStore|createSignal|createMemo|For|Show|Switch|Match|BehaviorSubject|Observable|Metadata|Link)\b)|(\b\d+\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, tag, dec, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (tag) return `<span class="tok-tag">${tag}</span>`;
+    if (dec) return `<span class="tok-op">${dec}</span>`;
     if (kw) return `<span class="tok-kw">${kw}</span>`;
     if (ty) return `<span class="tok-type">${ty}</span>`;
     if (num) return `<span class="tok-num">${num}</span>`;
@@ -415,7 +436,12 @@ export function highlightCodeLine(language: string, rawLine: string): string {
     case 'tk':
     case 'tcltk':
       return highlightTclLine(rawLine);
+    case 'vue':
+    case 'svelte':
+      return highlightVueOrSvelteLine(rawLine);
     case 'tsx':
+    case 'typescript':
+    case 'ts':
       return highlightTsxLine(rawLine);
     case 'csharp':
       return highlightCSharpLine(rawLine);

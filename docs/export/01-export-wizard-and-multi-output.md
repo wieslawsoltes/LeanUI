@@ -1,6 +1,6 @@
 # Multi-Output Split Panels, Export Wizard & Export All
 
-Managing **39 code generation targets** (including **Tcl/Tk**, **Delphi VCL/FMX/LCL**, **Plain JavaScript / HTML**, **Flutter Dart 3**, **7 Native Terminal UI (TUI) frameworks**, **Osprey LLVM/WASM**, **C# + VB.NET** dual-language .NET targets, and **Visual Basic 6.0**) requires an IDE workflow built for scale. LeanUI Studio combines **flexible split document & tool panels**, a **categorized 39-target Unified Code Inspector**, a guided **Export Wizard** with per-target option configuration, and one-click **Export All ZIP** bundling.
+Managing **44 code generation targets** (including **Vue 3**, **Angular 19**, **Svelte 5**, **Solid**, **Next.js 15**, **Tcl/Tk**, **Delphi VCL/FMX/LCL**, **Plain JavaScript / HTML**, **Flutter Dart 3**, **7 Native Terminal UI (TUI) frameworks**, **Osprey LLVM/WASM**, **C# + VB.NET** dual-language .NET targets, and **Visual Basic 6.0**) requires an IDE workflow built for scale. LeanUI Studio combines **flexible split document & tool panels**, a **categorized 44-target Unified Code Inspector**, a guided **Export Wizard** with per-target option configuration, and one-click **Export All ZIP** bundling.
 
 <!-- diagram: export-wizard-and-split-panels | LeanUI Studio Multi-Output Split Panels, Export Wizard & Export All Bundle Architecture -->
 
@@ -20,26 +20,26 @@ LeanUI Studio's docking shell treats **every code target, graph stage, designer 
 
 ---
 
-## 2. Unified 39-Target Code Panel
+## 2. Unified 44-Target Code Panel
 
-The **Code** panel (and full-size **Code Document** tabs) organizes all 39 targets cleanly without overwhelming dropdowns:
+The **Code** panel (and full-size **Code Document** tabs) organizes all 44 targets cleanly without overwhelming dropdowns:
 
-1. **7 Category Filter Pills**: Instantly narrow the target list to `All (39)`, `Formal (1)`, `Web (4)`, `Mobile (7)`, `.NET (5)`, `Native OS (12)`, `Terminal UI (TUI) (7)`, or `Systems (3)`.
-2. **Instant Search Box**: Type any target name, language, or alias (for example `tcltk`, `tcl`, `tk`, `wish`, `ttk`, `delphi`, `pascal`, `vcl`, `fmx`, `lazarus`, `js`, `vanilla`, `flutter`, `ncurses`, `ratatui`, `bubbletea`, `textual`, `ink`, `compose`, `masm`, `cobol`, `vbnet`, `osprey`, `gtk`, `wpf`) to jump straight to that target.
-3. **Inline Target Options Bar**: Automatically renders typed controls from the active plugin's `optionsSchema` — for example switching **Tcl/Tk** between `Themed Tk (ttk::*)` and `Classic Tk` plus `auto`/`clam`/`alt` themes, switching **Delphi** between `VCL (.dfm)`, `FMX FireMonkey (.fmx)`, and `Lazarus LCL (.lfm)`, switching **Plain JS / HTML** between `ES Modules` / `Classic IIFE` and `Vanilla DOM` / `Web Component`, switching **Flutter** between `Material 3` / `Cupertino`, or switching **Terminal.Gui** between `C#` and `VB.NET`.
+1. **7 Category Filter Pills**: Instantly narrow the target list to `All (44)`, `Formal (1)`, `Web (9)`, `Mobile (7)`, `.NET (5)`, `Native OS (12)`, `Terminal UI (TUI) (7)`, or `Systems (3)`.
+2. **Instant Search Box**: Type any target name, language, or alias (for example `vue`, `pinia`, `angular`, `ng`, `svelte`, `sveltekit`, `solid`, `nextjs`, `next`, `tcltk`, `tcl`, `delphi`, `js`, `flutter`, `ncurses`, `ratatui`, `compose`, `vbnet`, `osprey`, `wpf`) to jump straight to that target.
+3. **Inline Target Options Bar**: Automatically renders typed controls from the active plugin's `optionsSchema` — for example switching **Vue 3** between Composition (`<script setup>`) & Options API / Pinia, **Angular 19** between Signals & RxJS / `@if/@for` & `*ngIf/*ngFor`, **Svelte 5** between Runes & Svelte 4 / SvelteKit, **Solid** between `createStore` & `createSignal`, **Next.js 15** between App Router (`'use server'` Server Actions) & Pages Router / Tailwind v4, or **Tcl/Tk** between `ttk` & Classic Tk.
 4. **Live Companion Preview**: When a graph includes OS/hardware integrations, cross-framework UX patterns, or specialized domain nodes, the single-file view displays the merged, syntactically valid output (including companion helpers) with syntax highlighting, copy-to-clipboard, and direct file download.
 
 ---
 
 ## 3. Guided Export Wizard
 
-Click **`Export ▾ → Export Wizard (39 Targets)…`** in the Studio top command bar (or open it from the Command Palette `⌘⇧P`) to launch the full multi-target **Export Wizard**:
+Click **`Export ▾ → Export Wizard (44 Targets)…`** in the Studio top command bar (or open it from the Command Palette `⌘⇧P`) to launch the full multi-target **Export Wizard**:
 
 ### Step A — Select Targets
 - Filter by category (`Formal`, `Web`, `Mobile`, `.NET`, `Native`, `TUI`, `Systems`) or search by keyword.
 - Use quick selection presets:
-  - **All 39 Targets** — selects every registered exporter.
-  - **Web + Mobile** — `html`, `vanilla_js`, `react`, `flutter`, `react_native`, `android_kotlin`, `swiftui`.
+  - **All 44 Targets** — selects every registered exporter.
+  - **Web + Mobile** — `html`, `vanilla_js`, `react`, `vue`, `angular`, `svelte`, `solid`, `nextjs`, `flutter`, `react_native`, `android_kotlin`, `swiftui`.
   - **Cross-Platform Desktop** — `winui`, `wpf`, `maui`, `uno_reactor`, `appkit`, `qt`, `gtk`, `fltk`.
   - **Terminal UI (TUI)** — `ncurses`, `ratatui`, `bubbletea`, `ftxui`, `textual`, `terminal_gui`, `ink`.
   - **Systems & Formal** — `lean`, `ferroui`, `osprey`, `win32`, `win32_asm`, `cobol`, `fortran`.

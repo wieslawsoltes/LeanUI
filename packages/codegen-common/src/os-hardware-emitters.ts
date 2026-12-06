@@ -1432,6 +1432,15 @@ export function emitOsHardwareForTarget(
       return emitOsHardwareTcl(graph);
     case 'react':
     case 'tsx':
+    case 'vue':
+    case 'vuejs':
+    case 'angular':
+    case 'ng':
+    case 'svelte':
+    case 'solid':
+    case 'solidjs':
+    case 'nextjs':
+    case 'next':
       return emitOsHardwareReact(graph);
     case 'flash':
     case 'as3':

@@ -157,7 +157,7 @@ Generates `src/leanui_features.h`, `src/os_hardware_bridge.h` (wrapping X11 `XA_
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Native OS & Desktop**, and select **X11/Wayland**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (39 Targets)…`**, check **Linux Native (X11/Motif & Wayland)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (44 Targets)…`**, check **Linux Native (X11/Motif & Wayland)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -189,7 +189,7 @@ make && ./cart_calculator
 - **[GTK 4 (Linux GNOME · gtkmm4 / C)](./target-gtk.md)** — Linux GNOME · GTK 4 · gtkmm4 C++20 / C + Libadwaita
 - **[FLTK 1.4 (Cross-Platform Native C++)](./target-fltk.md)** — Linux · macOS · Windows · FLTK 1.4 Lightweight C++
 - **[Win32 API (Pure C / C++)](./target-win32.md)** — Windows Native · Pure Win32 API · Zero Dependencies
-- **[Export & 39-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 44-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

@@ -1,8 +1,8 @@
 # Companion Runtimes, OS/Hardware & Cross-Framework UX Parity
 
-A real application is more than counters and buttons — it talks to the **operating system**, **hardware peripherals**, **mobile touch & haptics**, **responsive UX patterns**, and **domain engines** (math/physics, 2D/3D graphics, DSP, schemas, shaders, reporting). LeanUI delivers full parity across **all 39 codegen targets** (including **Tcl/Tk**, **Delphi VCL/FMX/LCL**, **Plain JavaScript / HTML**, **Flutter Dart 3**, and all **7 Terminal UI frameworks**) through three automatically synthesized, language-idiomatic companion runtimes.
+A real application is more than counters and buttons — it talks to the **operating system**, **hardware peripherals**, **mobile touch & haptics**, **responsive UX patterns**, and **domain engines** (math/physics, 2D/3D graphics, DSP, schemas, shaders, reporting). LeanUI delivers full parity across **all 44 codegen targets** (including **Vue 3**, **Angular 19**, **Svelte 5**, **Solid**, **Next.js 15**, **Tcl/Tk**, **Delphi VCL/FMX/LCL**, **Plain JavaScript / HTML**, **Flutter Dart 3**, and all **7 Terminal UI frameworks**) through three automatically synthesized, language-idiomatic companion runtimes.
 
-<!-- diagram: export-companion-parity | LeanUI Companion Runtime Injection — LeanUIFeatures, OsHardwareBridge & FrameworkUx Across All 39 Targets -->
+<!-- diagram: export-companion-parity | LeanUI Companion Runtime Injection — LeanUIFeatures, OsHardwareBridge & FrameworkUx Across All 44 Targets -->
 
 ---
 
@@ -18,12 +18,13 @@ Whenever your `SpecGraph` contains nodes from any of these capability families, 
 
 ---
 
-## 2. Exact Companion Filenames Across All 39 Targets
+## 2. Exact Companion Filenames Across All 44 Targets
 
 Every target emits companion files following its ecosystem's exact naming, directory, and build-manifest conventions:
 
 | Target Family | Targets | `LeanUIFeatures` File | `OsHardwareBridge` File | `FrameworkUx` File | Build Manifest Auto-Wiring |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Modern Web Frameworks (TS)** | `vue`, `angular`, `svelte`, `solid`, `nextjs` | `src/leanuiFeatures.ts` / `src/app/leanui-features.ts` / `src/lib/leanuiFeatures.ts` / `lib/leanuiFeatures.ts` | `src/osHardwareBridge.ts` / `src/app/os-hardware-bridge.ts` / `src/lib/osHardwareBridge.ts` / `lib/osHardwareBridge.ts` | `src/frameworkUx.ts` / `src/app/framework-ux.ts` / `src/lib/frameworkUx.ts` / `lib/frameworkUx.ts` | Auto re-exported in `src/main.ts` / `src/App.tsx` / `lib/store.ts`; SFC-aware injection before `</script>` for `.vue` & `.svelte`; verified in Node TypeScript runtime |
 | **Tcl/Tk (Tcl 8.5+ / Tk)** | `tcltk` | `lib/leanui_features.tcl` | `lib/os_hardware_bridge.tcl` | `lib/framework_ux.tcl` | Auto-`source`d in `main.tcl` (`::LeanUI::*` namespaces, `clipboard`/`tk_getOpenFile`), verified in real `tclsh` |
 | **Delphi / Object Pascal** | `delphi` | `src/uLeanUIFeatures.pas` | `src/uOsHardwareBridge.pas` | `src/uFrameworkUx.pas` | Auto-wired into `.dpr`/`.lpr` `uses` clause and `.dproj` `<DCCReference>` items (`Vcl.Clipbrd` / `FMX.Platform`) |
 | **Plain JavaScript (ES2022 / IIFE)** | `vanilla_js` | `js/leanui-features.js` | `js/os-hardware-bridge.js` | `js/framework-ux.js` | Re-exported in `js/app.js` (ESM) or `<script defer>` in `index.html` (IIFE); verified with `node --check` |

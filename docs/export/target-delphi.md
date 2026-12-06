@@ -140,9 +140,9 @@ begin
 | :--- | :--- |
 | `CartCalculator.dpr` | Application bootstrap entry point / standard module |
 | `CartCalculator.dproj` | Native build manifest / project configuration |
-| `src/uCartCalculatorViewModel.pas` | Verified reactive ViewModel / state store controller |
+| `src/uCartCalculatorViewModel.pas` | Verified reactive ViewModel / state store / Server Action controller |
 | `src/uMainForm.pas` | Generated source / configuration artifact |
-| `src/uMainForm.dfm` | Declarative UI layout / form resource / stylesheet template |
+| `src/uMainForm.dfm` | Declarative UI component / layout / stylesheet template |
 | `tests/uCartCalculatorTests.pas` | Generated automated invariant verification test suite |
 | `specs/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
@@ -163,7 +163,7 @@ Automatically emits native Object Pascal companion units (`src/uLeanUIFeatures.p
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Native OS & Desktop**, and select **Delphi**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (39 Targets)…`**, check **Delphi / Object Pascal (VCL · FMX · Lazarus)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (44 Targets)…`**, check **Delphi / Object Pascal (VCL · FMX · Lazarus)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -206,7 +206,7 @@ lazbuild CartCalculator.lpi
 - **[Visual Basic 6.0 (VB6 Classic)](./target-vb6.md)** — Windows Classic Native · Visual Basic 6.0 (.vbp / .frm / .cls / .bas)
 - **[Win32 API (Pure C / C++)](./target-win32.md)** — Windows Native · Pure Win32 API · Zero Dependencies
 - **[Windows Forms (.NET · C# / VB.NET)](./target-winforms.md)** — Windows Desktop · .NET 8/9 · System.Windows.Forms (C# / VB.NET)
-- **[Export & 39-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 44-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

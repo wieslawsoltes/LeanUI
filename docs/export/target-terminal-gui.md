@@ -186,7 +186,7 @@ leanui --preset cart --targets terminal_gui --target-opt terminal_gui.language=v
 | :--- | :--- |
 | `CartCalculatorTui.csproj` | Native build manifest / project configuration |
 | `Program.cs` | Application bootstrap entry point / standard module |
-| `CartCalculatorViewModel.cs` | Verified reactive ViewModel / state store controller |
+| `CartCalculatorViewModel.cs` | Verified reactive ViewModel / state store / Server Action controller |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
 
@@ -206,7 +206,7 @@ Automatically emits C# (`LeanUIFeatures.cs`, `OsHardwareBridge.cs`, `FrameworkUx
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Terminal UI (TUI)**, and select **Terminal.Gui**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (39 Targets)…`**, check **Terminal.Gui (.NET · C# / VB.NET TUI)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (44 Targets)…`**, check **Terminal.Gui (.NET · C# / VB.NET TUI)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -241,7 +241,7 @@ dotnet run
 - **[WPF (.NET Desktop XAML · C# / VB.NET)](./target-wpf.md)** — Windows Desktop · .NET 8/9 · XAML + C# / VB.NET MVVM
 - **[ncurses (C / C++ POSIX Terminal UI)](./target-ncurses.md)** — Linux · macOS · BSD · Windows PDCurses · Pure C11 / C++17 ncurses TUI
 - **[Terminal UI (TUI) Export — All 7 Frameworks](./05-terminal-ui-tui-export.md)**
-- **[Export & 39-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 44-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

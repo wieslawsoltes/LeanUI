@@ -42,10 +42,10 @@ function buildRichUiComponentsGraph() {
   };
 }
 
-test('All 39 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
+test('All 44 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
   const mega = buildAll220NodesGraph();
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(targets.length, 39);
+  assert.equal(targets.length, 44);
 
   for (const tid of targets) {
     const single = defaultCodegenRegistry.generateSingle(tid, mega);
@@ -99,6 +99,11 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
     html: ['<!DOCTYPE html>', '<button', '<table'],
     vanilla_js: ['create', 'Store', 'checkInvariants', 'document.createElement'],
     react: ['export ', 'return ('],
+    vue: ['<script setup lang="ts">', '<template>', 'reactive<', '<textarea', 'type="range"', '<select', '<progress', '<canvas'],
+    angular: ['@Component({', 'standalone: true', 'signal<', 'computed(', '<textarea', 'type="range"', '<select', '<progress', '<canvas'],
+    svelte: ['<script lang="ts">', '$state<', '$derived(', '{#if invariantsOk}', '<textarea', 'type="range"', '<select', '<progress', '<canvas'],
+    solid: ['createStore<', 'createMemo(', '<Show when={invariantsOk()}', '<textarea', 'type="range"', '<select', '<progress', '<canvas'],
+    nextjs: ["'use client';", 'useReducer(', 'useMemo(', '<textarea', 'type="range"', '<select', '<progress', '<canvas'],
     lean: ['structure ', 'inductive Action', 'def update'],
     windows_phone: ['<Slider', '<ProgressBar', '<ListBox'],
     flash: ['ActionScript', 'Sprite'],
@@ -115,11 +120,11 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
   }
 });
 
-test('Exhaustive 50 Presets x 39 Targets matrix (1,950 compilations) succeeds with zero errors', () => {
+test('Exhaustive 50 Presets x 44 Targets matrix (2,200 compilations) succeeds with zero errors', () => {
   const presetKeys = Object.keys(PRESETS);
   const targets = defaultCodegenRegistry.listIds();
   assert.equal(presetKeys.length, 50);
-  assert.equal(targets.length, 39);
+  assert.equal(targets.length, 44);
 
   let totalCompiled = 0;
   for (const pk of presetKeys) {
@@ -131,5 +136,5 @@ test('Exhaustive 50 Presets x 39 Targets matrix (1,950 compilations) succeeds wi
       totalCompiled++;
     }
   }
-  assert.equal(totalCompiled, 50 * 39);
+  assert.equal(totalCompiled, 50 * 44);
 });

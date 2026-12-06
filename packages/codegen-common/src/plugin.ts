@@ -17,7 +17,10 @@ export type CodegenLanguage =
   | 'lean'
   | 'html'
   | 'javascript'
+  | 'typescript'
   | 'tsx'
+  | 'vue'
+  | 'svelte'
   | 'csharp'
   | 'vbnet'
   | 'vb6'
@@ -414,6 +417,17 @@ export class CodegenRegistry {
         }
         return `${base}\n\n${commented}\n`;
       }
+      if (plugin.id === 'vue' || plugin.id === 'svelte') {
+        const scriptClose = base.lastIndexOf('</script>');
+        if (scriptClose >= 0) {
+          const isScriptSetup = /<script\b[^>]*\bsetup\b/i.test(base);
+          const cleaned = isScriptSetup
+            ? snippet.replace(/^\s*export\s+/gm, '')
+            : snippet.replace(/^\s*export\s+/gm, '');
+          return `${base.slice(0, scriptClose)}\n${cleaned.trimEnd()}\n${base.slice(scriptClose)}`;
+        }
+        return `${base}\n${snippet}`;
+      }
       if (plugin.id === 'vanilla_js') {
         const trimmedBase = base.trimStart();
         if (/^<!DOCTYPE\s+html/i.test(trimmedBase) || /^<html\b/i.test(trimmedBase)) {
@@ -545,6 +559,11 @@ export class CodegenRegistry {
         out = bodyIdx >= 0 ? `${out.slice(0, bodyIdx)}\n${snippet}\n${out.slice(bodyIdx)}` : `${out}\n${snippet}`;
         return;
       }
+      if (plugin.id === 'vue' || plugin.id === 'svelte') {
+        if (out.includes(marker)) return;
+        out = mergeLanguageSnippet(out, snippet);
+        return;
+      }
       const trimmed = out.trimStart();
       if (trimmed.startsWith('<?xml') || trimmed.startsWith('<!--') || /^<[A-Za-z_:][\w:.-]*/.test(trimmed)) {
         if (out.includes(xmlLabel)) return;
@@ -662,6 +681,11 @@ export class CodegenRegistry {
           lean: 'LeanUIFeatures.lean',
           vanilla_js: 'js/leanui-features.js',
           react: 'src/leanuiFeatures.ts',
+          vue: 'src/leanuiFeatures.ts',
+          angular: 'src/app/leanui-features.ts',
+          svelte: 'src/lib/leanuiFeatures.ts',
+          solid: 'src/leanuiFeatures.ts',
+          nextjs: 'lib/leanuiFeatures.ts',
           flash: 'src/LeanUIFeatures.as',
           react_native: 'src/leanuiFeatures.ts',
           flutter: 'lib/leanui_features.dart',
@@ -711,6 +735,11 @@ export class CodegenRegistry {
           lean: 'OsHardwareBridge.lean',
           vanilla_js: 'js/os-hardware-bridge.js',
           react: 'src/osHardwareBridge.ts',
+          vue: 'src/osHardwareBridge.ts',
+          angular: 'src/app/os-hardware-bridge.ts',
+          svelte: 'src/lib/osHardwareBridge.ts',
+          solid: 'src/osHardwareBridge.ts',
+          nextjs: 'lib/osHardwareBridge.ts',
           flash: 'src/OsHardwareBridge.as',
           react_native: 'src/osHardwareBridge.ts',
           flutter: 'lib/os_hardware_bridge.dart',
@@ -760,6 +789,11 @@ export class CodegenRegistry {
           lean: 'FrameworkUx.lean',
           vanilla_js: 'js/framework-ux.js',
           react: 'src/frameworkUx.ts',
+          vue: 'src/frameworkUx.ts',
+          angular: 'src/app/framework-ux.ts',
+          svelte: 'src/lib/frameworkUx.ts',
+          solid: 'src/frameworkUx.ts',
+          nextjs: 'lib/frameworkUx.ts',
           flash: 'src/FrameworkUx.as',
           react_native: 'src/frameworkUx.ts',
           flutter: 'lib/framework_ux.dart',
@@ -890,7 +924,27 @@ export class CodegenRegistry {
             files[entry] = `${exports}\n${files[entry]}`;
           }
         }
-      } else if (plugin.id === 'react' || plugin.id === 'react_native' || plugin.id === 'ink') {
+      } else if (plugin.id === 'vue' || plugin.id === 'svelte' || plugin.id === 'angular' || plugin.id === 'nextjs') {
+        const entry =
+          (plugin.id === 'nextjs' ? allKeys.find((k) => k === 'lib/store.ts') : undefined) ||
+          allKeys.find((k) => k === 'src/main.ts') ||
+          allKeys.find((k) => k.endsWith('.ts') || k.endsWith('.tsx'));
+        if (entry) {
+          const entryDir = entry.includes('/') ? entry.slice(0, entry.lastIndexOf('/') + 1) : '';
+          const reExports = addedCompanions
+            .map((c) => {
+              const noExt = c.path.replace(/\.ts$/, '');
+              const rel = entryDir && noExt.startsWith(entryDir)
+                ? `./${noExt.slice(entryDir.length)}`
+                : `./${noExt}`;
+              return `export * from '${rel}';`;
+            })
+            .join('\n');
+          if (!files[entry].includes(reExports)) {
+            files[entry] = `${files[entry]}\n// Wired LeanUI companion modules\n${reExports}\n`;
+          }
+        }
+      } else if (plugin.id === 'react' || plugin.id === 'react_native' || plugin.id === 'ink' || plugin.id === 'solid') {
         const entry = allKeys.find((k) => /(^|\/)(App|cli)\.tsx$/.test(k)) || allKeys.find((k) => k.endsWith('.tsx'));
         if (entry) {
           const inSrc = entry.startsWith('src/');

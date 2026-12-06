@@ -1281,6 +1281,16 @@ export function emitFullFeaturesForTarget(
       return emitTclFeatures(appIdent, sem);
     case 'react':
       return emitTypeScriptFeatures(appIdent, sem, 'React TSX');
+    case 'vue':
+      return emitTypeScriptFeatures(appIdent, sem, 'Vue 3 TypeScript');
+    case 'angular':
+      return emitTypeScriptFeatures(appIdent, sem, 'Angular 19 TypeScript');
+    case 'svelte':
+      return emitTypeScriptFeatures(appIdent, sem, 'Svelte 5 TypeScript');
+    case 'solid':
+      return emitTypeScriptFeatures(appIdent, sem, 'SolidJS TSX');
+    case 'nextjs':
+      return emitTypeScriptFeatures(appIdent, sem, 'Next.js 15 TypeScript');
     case 'react_native':
       return emitTypeScriptFeatures(appIdent, sem, 'React Native');
     case 'flutter':

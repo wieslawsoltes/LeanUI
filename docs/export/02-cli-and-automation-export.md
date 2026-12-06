@@ -8,10 +8,10 @@ Every export workflow available in LeanUI Studio is also exposed headlessly thro
 
 ## 1. Discovering Targets & Auditing Coverage
 
-List all **39 registered targets** (including **Tcl/Tk**, **Delphi VCL/FMX/LCL**, **Plain JavaScript / HTML**, **Flutter Dart 3**, and all **7 native TUI frameworks**), their aliases, categories, and configurable options in human-readable text or machine-readable JSON:
+List all **44 registered targets** (including **Vue 3**, **Angular 19**, **Svelte 5**, **Solid**, **Next.js 15**, **Tcl/Tk**, **Delphi VCL/FMX/LCL**, **Plain JavaScript / HTML**, **Flutter Dart 3**, and all **7 native TUI frameworks**), their aliases, categories, and configurable options in human-readable text or machine-readable JSON:
 
 ```bash
-# List all 39 targets with aliases & optionsSchema
+# List all 44 targets with aliases & optionsSchema
 leanui --list-targets
 
 # Emit structured JSON for CI scripts or dashboards
@@ -24,21 +24,21 @@ leanui --input ./my-app.leanui.json --coverage --format json
 
 ---
 
-## 2. Exporting Single Targets, Custom Subsets, or All 39 Targets
+## 2. Exporting Single Targets, Custom Subsets, or All 44 Targets
 
 ### Export Specific Targets to a Directory
 
 ```bash
-# Export Desktop + Web + Mobile + TUI targets (IDs or aliases both work!) into ./dist-export/<targetId>/
+# Export Modern Web + Desktop + Mobile + TUI targets (IDs or aliases both work!) into ./dist-export/<targetId>/
 leanui --preset cart \
-  --targets tcltk,delphi,vanilla_js,flutter,swiftui,android_kotlin,winui,ncurses,ratatui \
-  --target-opt tcltk.widgetSet=ttk \
-  --target-opt delphi.framework=fmx \
-  --target-opt vanilla_js.rendering=web_component \
-  --target-opt flutter.designSystem=material3 \
+  --targets vue,angular,svelte,solid,nextjs,tcltk,delphi,flutter,swiftui,ncurses \
+  --target-opt vue.stateManagement=pinia \
+  --target-opt angular.stateStyle=signals \
+  --target-opt svelte.kit=sveltekit \
+  --target-opt nextjs.styling=tailwind \
   --export-dir ./dist-export
 
-# Export ALL 39 built-in targets into ./dist-all/<targetId>/
+# Export ALL 44 built-in targets into ./dist-all/<targetId>/
 leanui --input ./my-app.leanui.json \
   --targets all \
   --export-dir ./dist-all
@@ -47,10 +47,10 @@ leanui --input ./my-app.leanui.json \
 ### Export All (or Selected) Targets as a Single ZIP Bundle
 
 ```bash
-# Export all 39 targets into one archive with manifest.json + README.md
+# Export all 44 targets into one archive with manifest.json + README.md
 leanui --preset cart \
   --targets all \
-  --export-all-zip ./artifacts/CartCalculator-all-39.zip
+  --export-all-zip ./artifacts/CartCalculator-all-44.zip
 
 # Export all 7 native TUI frameworks into one ZIP archive
 leanui --preset cart \

@@ -3,14 +3,19 @@ import test from 'node:test';
 import { clonePreset, createDefaultSolution } from '@leanui/core';
 import { defaultCodegenRegistry } from '../dist/index.js';
 
-test('All 39 targets generate single files, option variants, syntax highlighting, projects, and Export-All ZIP', () => {
+test('All 44 targets generate single files, option variants, syntax highlighting, projects, and Export-All ZIP', () => {
   const graph = clonePreset('cart');
   const groups = defaultCodegenRegistry.listByCategory();
   assert.equal(groups.length, 7, 'Should expose 7 platform categories (including TUI)');
-  assert.equal(defaultCodegenRegistry.listIds().length, 39);
+  assert.equal(defaultCodegenRegistry.listIds().length, 44);
 
   // Verify alias resolution
   assert.equal(defaultCodegenRegistry.resolveId('tsx'), 'react');
+  assert.equal(defaultCodegenRegistry.resolveId('vuejs'), 'vue');
+  assert.equal(defaultCodegenRegistry.resolveId('ng'), 'angular');
+  assert.equal(defaultCodegenRegistry.resolveId('svelte5'), 'svelte');
+  assert.equal(defaultCodegenRegistry.resolveId('solidjs'), 'solid');
+  assert.equal(defaultCodegenRegistry.resolveId('next'), 'nextjs');
   assert.equal(defaultCodegenRegistry.resolveId('js'), 'vanilla_js');
   assert.equal(defaultCodegenRegistry.resolveId('javascript'), 'vanilla_js');
   assert.equal(defaultCodegenRegistry.resolveId('uno'), 'uno_reactor');
@@ -60,10 +65,10 @@ test('All 39 targets generate single files, option variants, syntax highlighting
 
   // Export-All bundle (Module scope)
   const { files, manifest } = defaultCodegenRegistry.generateExportAllFiles({ kind: 'graph', graph });
-  assert.equal(manifest.length, 39);
+  assert.equal(manifest.length, 44);
   assert.ok(files['manifest.json']);
   assert.ok(files['README.md']);
-  assert.ok(Object.keys(files).length > 100, 'Export-All across 39 targets should emit > 100 files');
+  assert.ok(Object.keys(files).length > 100, 'Export-All across 44 targets should emit > 100 files');
 
   const allZip = defaultCodegenRegistry.generateExportAllZip({ kind: 'graph', graph });
   assert.equal(allZip[0], 0x50);

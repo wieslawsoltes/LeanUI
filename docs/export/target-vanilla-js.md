@@ -141,8 +141,8 @@ export function createCartCalculatorStore(overrides = {}) {
 | File Path | Role |
 | :--- | :--- |
 | `index.html` | Application bootstrap entry point / standard module |
-| `styles.css` | Declarative UI layout / form resource / stylesheet template |
-| `js/store.js` | Verified reactive ViewModel / state store controller |
+| `styles.css` | Declarative UI component / layout / stylesheet template |
+| `js/store.js` | Verified reactive ViewModel / state store / Server Action controller |
 | `js/app.js` | Application bootstrap entry point / standard module |
 | `test/store.test.mjs` | Generated automated invariant verification test suite |
 | `specs/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
@@ -164,7 +164,7 @@ Automatically emits 100% pure ES2022 JavaScript companion modules (zero TypeScri
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Web & Rich Media**, and select **Plain JS / HTML**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (39 Targets)…`**, check **Plain JavaScript / HTML (Vanilla ES2022 + CSS)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (44 Targets)…`**, check **Plain JavaScript / HTML (Vanilla ES2022 + CSS)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -206,7 +206,7 @@ python3 -m http.server 8080
 - **[Standalone HTML5](./target-html.md)** — Zero-Dependency Standalone HTML5 + CSS + Vanilla JS
 - **[React + TypeScript (Vite)](./target-react.md)** — React 18 + TypeScript + Vite SPA
 - **[Lean 4 Formal Spec](./target-lean.md)** — Lean 4 Theorem Prover · Machine-Checked Invariants & Proofs
-- **[Export & 39-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 44-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**
