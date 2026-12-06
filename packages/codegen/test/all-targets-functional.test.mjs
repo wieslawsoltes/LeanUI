@@ -122,33 +122,36 @@ describe('All 26 CodeGen Targets — Full Functionality, Zero Stubs & Real Compi
         assert.equal(res.status, 0, `swiftc -parse-as-library failed for ${id}: ${res.stderr}`);
       }
 
-      const formIdent = sanitizeIdent(PRESETS.form.title, 'App');
-      const swiftRuns = [
-        [
-          'cart',
-          PRESETS.cart,
-          `let vm = CartCalculatorViewModel()\nassert(vm.subtotal == 50 && vm.allInvariantsHold)\nvm.addOne()\nassert(vm.qty == 3 && vm.subtotal == 75 && vm.allInvariantsHold)\nvm.removeOne(); vm.removeOne(); vm.removeOne(); vm.removeOne()\nassert(vm.qty == 0 && vm.allInvariantsHold)`
-        ],
-        [
-          'tasks',
-          PRESETS.tasks,
-          `let vm = TaskManagerViewModel()\nassert(vm.totalCount == 2 && vm.doneCount == 1 && vm.allInvariantsHold)\nvm.newTitle = "Verify"\nassert(vm.canAdd)\nvm.addTask()\nassert(vm.totalCount == 3 && vm.newTitle == "" && vm.allInvariantsHold)\nvm.clearTasks()\nassert(vm.totalCount == 0 && vm.doneCount == 0 && vm.allInvariantsHold)`
-        ],
-        [
-          'form',
-          PRESETS.form,
-          `let vm = ${formIdent}ViewModel()\nassert(!vm.canSubmit && vm.allInvariantsHold)\nvm.username = "alice"; vm.accepted = true\nassert(vm.canSubmit && !vm.isDisabled)\nvm.submit()\nassert(vm.username == "" && vm.allInvariantsHold)`
-        ]
-      ];
-      for (const [name, graph, harness] of swiftRuns) {
-        const vmSrc = registry.generateSingle('swiftui', graph, { artifact: 'viewmodel', stateMacro: 'observable_object' });
-        const sf = path.join(tmpRoot, `exec_${name}.swift`);
-        const bin = path.join(tmpRoot, `exec_${name}_swift`);
-        fs.writeFileSync(sf, `${vmSrc}\n\n${harness}\n`, 'utf8');
-        const c = spawnSync('swiftc', [sf, '-o', bin], { encoding: 'utf8' });
-        assert.equal(c.status, 0, `swiftc build failed for ${name}: ${c.stderr}`);
-        const r = spawnSync(bin, [], { encoding: 'utf8' });
-        assert.equal(r.status, 0, `Swift binary assertion failed for ${name}: ${r.stderr}`);
+      // Full link + execute of Combine/ObservableObject ViewModels requires Apple Darwin SDK
+      if (process.platform === 'darwin') {
+        const formIdent = sanitizeIdent(PRESETS.form.title, 'App');
+        const swiftRuns = [
+          [
+            'cart',
+            PRESETS.cart,
+            `let vm = CartCalculatorViewModel()\nassert(vm.subtotal == 50 && vm.allInvariantsHold)\nvm.addOne()\nassert(vm.qty == 3 && vm.subtotal == 75 && vm.allInvariantsHold)\nvm.removeOne(); vm.removeOne(); vm.removeOne(); vm.removeOne()\nassert(vm.qty == 0 && vm.allInvariantsHold)`
+          ],
+          [
+            'tasks',
+            PRESETS.tasks,
+            `let vm = TaskManagerViewModel()\nassert(vm.totalCount == 2 && vm.doneCount == 1 && vm.allInvariantsHold)\nvm.newTitle = "Verify"\nassert(vm.canAdd)\nvm.addTask()\nassert(vm.totalCount == 3 && vm.newTitle == "" && vm.allInvariantsHold)\nvm.clearTasks()\nassert(vm.totalCount == 0 && vm.doneCount == 0 && vm.allInvariantsHold)`
+          ],
+          [
+            'form',
+            PRESETS.form,
+            `let vm = ${formIdent}ViewModel()\nassert(!vm.canSubmit && vm.allInvariantsHold)\nvm.username = "alice"; vm.accepted = true\nassert(vm.canSubmit && !vm.isDisabled)\nvm.submit()\nassert(vm.username == "" && vm.allInvariantsHold)`
+          ]
+        ];
+        for (const [name, graph, harness] of swiftRuns) {
+          const vmSrc = registry.generateSingle('swiftui', graph, { artifact: 'viewmodel', stateMacro: 'observable_object' });
+          const sf = path.join(tmpRoot, `exec_${name}.swift`);
+          const bin = path.join(tmpRoot, `exec_${name}_swift`);
+          fs.writeFileSync(sf, `${vmSrc}\n\n${harness}\n`, 'utf8');
+          const c = spawnSync('swiftc', [sf, '-o', bin], { encoding: 'utf8' });
+          assert.equal(c.status, 0, `swiftc build failed for ${name}: ${c.stderr}`);
+          const r = spawnSync(bin, [], { encoding: 'utf8' });
+          assert.equal(r.status, 0, `Swift binary assertion failed for ${name}: ${r.stderr}`);
+        }
       }
     }
 
@@ -213,11 +216,20 @@ describe('All 26 CodeGen Targets — Full Functionality, Zero Stubs & Real Compi
     }
 
     if (hasTool('dotnet')) {
+      const sdks = spawnSync('dotnet', ['--list-sdks'], { encoding: 'utf8' });
+      const sdkVersions = (sdks.stdout || '')
+        .split('\n')
+        .map((l) => /^(\d+)\./.exec(l.trim())?.[1])
+        .filter(Boolean)
+        .map(Number)
+        .filter((v) => v >= 8)
+        .sort((a, b) => b - a);
+      const tfm = `net${sdkVersions[0] || 8}.0`;
       const csDir = path.join(tmpRoot, 'dotnet_verify');
       fs.mkdirSync(csDir, { recursive: true });
       fs.writeFileSync(
         path.join(csDir, 'Verify.csproj'),
-        `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup></Project>\n`
+        `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${tfm}</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup></Project>\n`
       );
       const winuiCart = registry.generateProject('winui', PRESETS.cart, { mvvmToolkit: 'plain_inpc' });
       const winuiTasks = registry.generateProject('winui', PRESETS.tasks, { mvvmToolkit: 'plain_inpc' });
