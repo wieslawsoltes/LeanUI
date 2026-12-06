@@ -323,6 +323,25 @@ export function highlightPythonLine(rawLine: string): string {
   });
 }
 
+export function highlightDartLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*\/\//.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\/\/.*$)|(&quot;(?:\\.|[^&])*?&quot;|'(?:\\.|[^'])*?')|(@[A-Za-z_][A-Za-z0-9_]*)|(\b(?:import|export|part|library|as|show|hide|class|extends|with|implements|mixin|enum|typedef|final|const|var|late|required|static|get|set|void|return|if|else|switch|case|default|for|in|while|do|try|catch|finally|throw|async|await|super|this|new|true|false|null)\b)|(\b(?:int|double|num|bool|String|List|Map|Set|Future|Widget|BuildContext|StatelessWidget|StatefulWidget|State|ChangeNotifier|ListenableBuilder|MaterialApp|CupertinoApp|Scaffold|CupertinoPageScaffold|AppBar|CupertinoNavigationBar|Column|Row|Card|FilledButton|CupertinoButton|Text|TextField|Slider|Switch|DropdownButton|LinearProgressIndicator|ListView|SafeArea|ThemeData|ColorScheme|NavigationBar|NavigationDestination|ConsumerWidget|WidgetRef|Notifier|NotifierProvider|ProviderScope|Key|EdgeInsets|SizedBox|CustomPaint|Semantics)\b)|(\b\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, ann, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (ann) return `<span class="tok-tag">${ann}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
 export function highlightCodeLine(language: string, rawLine: string): string {
   switch (language) {
     case 'lean':
@@ -339,6 +358,8 @@ export function highlightCodeLine(language: string, rawLine: string): string {
       return highlightVbLine(rawLine);
     case 'osprey':
       return highlightOspreyLine(rawLine);
+    case 'dart':
+      return highlightDartLine(rawLine);
     case 'go':
       return highlightGoLine(rawLine);
     case 'python':

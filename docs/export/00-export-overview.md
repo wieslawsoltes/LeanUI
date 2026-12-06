@@ -1,26 +1,26 @@
-# Export & 35-Target CodeGen Overview
+# Export & 36-Target CodeGen Overview
 
-**LeanUI** compiles a single, formally verified visual **`SpecGraph`** (or multi-screen **`LeanUISolution`**) into **35 native target stacks across 7 platform categories** — from **Lean 4 formal proofs**, **HTML5/React**, **iOS SwiftUI**, **Android Jetpack Compose**, and **.NET WinUI 3 / WPF / WinForms / MAUI / Uno 7 (in both C# and VB.NET)** to **7 Native Terminal UI (TUI) frameworks (`ncurses`, `Ratatui`, `Bubble Tea`, `FTXUI`, `Textual`, `Terminal.Gui` C#/VB.NET, `Ink`)**, **Osprey (LLVM Functional · Effects & WASM)**, **Visual Basic 6.0 (VB6 Classic)**, **FerroUI Rust**, **Qt 6**, **GTK 4**, **macOS AppKit**, **Pure Win32 C/C++**, **X11/Wayland**, **x86-64 Win32 Assembly**, **COBOL**, and **Modern Fortran** — plus native binary **Figma (`.fig`)**, **Sketch (`.sketch`)**, **SVG/PNG/PDF diagrams**, and **Office OpenXML (`.docx`/`.xlsx`/`.pptx`)**.
+**LeanUI** compiles a single, formally verified visual **`SpecGraph`** (or multi-screen **`LeanUISolution`**) into **36 native target stacks across 7 platform categories** — from **Lean 4 formal proofs**, **HTML5/React**, **Flutter (Dart 3 · Material 3 & Cupertino)**, **iOS SwiftUI**, **Android Jetpack Compose**, and **.NET WinUI 3 / WPF / WinForms / MAUI / Uno 7 (in both C# and VB.NET)** to **7 Native Terminal UI (TUI) frameworks (`ncurses`, `Ratatui`, `Bubble Tea`, `FTXUI`, `Textual`, `Terminal.Gui` C#/VB.NET, `Ink`)**, **Osprey (LLVM Functional · Effects & WASM)**, **Visual Basic 6.0 (VB6 Classic)**, **FerroUI Rust**, **Qt 6**, **GTK 4**, **macOS AppKit**, **Pure Win32 C/C++**, **X11/Wayland**, **x86-64 Win32 Assembly**, **COBOL**, and **Modern Fortran** — plus native binary **Figma (`.fig`)**, **Sketch (`.sketch`)**, **SVG/PNG/PDF diagrams**, and **Office OpenXML (`.docx`/`.xlsx`/`.pptx`)**.
 
 > [!TIP]
-> **One graph, 35 verified outputs (including 7 native TUI frameworks, C# & VB.NET, VB6, and Osprey LLVM/WASM):** Edit any state field, action expression, guard, collection, OS/hardware integration, or UI control once — every target updates deterministically through the shared **`CodegenGraphIR`** pipeline and bundles its Lean 4 formal proof (`Spec/<App>.lean`) alongside the generated native source code.
+> **One graph, 36 verified outputs (including Flutter Dart 3, 7 native TUI frameworks, C# & VB.NET, VB6, and Osprey LLVM/WASM):** Edit any state field, action expression, guard, collection, OS/hardware integration, or UI control once — every target updates deterministically through the shared **`CodegenGraphIR`** pipeline and bundles its Lean 4 formal proof (`Spec/<App>.lean`) alongside the generated native source code.
 
-<!-- diagram: export-26-targets-matrix | LeanUI 35-Target Compilation Pipeline — Single SpecGraph → CodegenGraphIR → 7 Platform Categories (including 7 Native TUI Frameworks, C#/VB.NET, VB6 & Osprey) + Companion Runtimes + Formal Proofs -->
+<!-- diagram: export-26-targets-matrix | LeanUI 36-Target Compilation Pipeline — Single SpecGraph → CodegenGraphIR → 7 Platform Categories (including Flutter Dart 3, 7 Native TUI Frameworks, C#/VB.NET, VB6 & Osprey) + Companion Runtimes + Formal Proofs -->
 
 ---
 
-## How the 35-Target Compilation Pipeline Works
+## How the 36-Target Compilation Pipeline Works
 
 Every built-in exporter is implemented as a first-class **`CodegenPlugin`** registered in `defaultCodegenRegistry` (`@leanui/codegen`):
 
 1. **Canonical IR Extraction (`extractCodegenGraphIR`)**: Normalizes all **234 typed node kinds** into a clean target-agnostic intermediate representation containing typed `StateField`s (`Nat`, `Int`, `Bool`, `String`), `ComputedField`s, `Collection`s, guarded `Action`s with full expression trees (`ActionNode.expr`), formal `Invariant`s, reactive `ViewControl` trees, plus feature descriptors for OS/Hardware, Cross-Framework UX, and specialized domains.
-2. **Idiom-Preserving Expression Lowering**: Translates `ActionNode.expr`, `ComputedNode.expr`, `guard`, and `InvariantNode.expr` into each target's native expression syntax (JavaScript/TypeScript, C#, VB.NET, VB6, Rust, Go, Python, Osprey, Swift, Kotlin, Java, C/C++, ActionScript 3, Objective-C, Fortran, COBOL `COMPUTE`, and x86-64 Win32 Assembly) — preserving **`Nat` non-negative clamping (`>= 0`)** and **action guard enforcement** everywhere.
+2. **Idiom-Preserving Expression Lowering**: Translates `ActionNode.expr`, `ComputedNode.expr`, `guard`, and `InvariantNode.expr` into each target's native expression syntax (Dart 3, JavaScript/TypeScript, C#, VB.NET, VB6, Rust, Go, Python, Osprey, Swift, Kotlin, Java, C/C++, ActionScript 3, Objective-C, Fortran, COBOL `COMPUTE`, and x86-64 Win32 Assembly) — preserving **`Nat` non-negative clamping (`>= 0`)** and **action guard enforcement** everywhere.
 3. **Companion Runtime Injection**: When a graph uses advanced atomic/domain subsystems, OS/hardware/mobile integrations, or cross-framework UX patterns, the registry automatically synthesizes and wires idiomatic companion modules (`LeanUIFeatures.*`, `OsHardwareBridge.*`, `FrameworkUx.*`) into both single-file previews and full project build manifests.
 4. **Bundle Packaging & Formal Proof Co-Delivery**: Generates single-file previews, runnable per-target **Project ZIP** archives, multi-screen **Solution ZIP** workspaces, or an **Export All ZIP** containing all selected targets with a machine-readable `manifest.json` and `README.md`.
 
 ---
 
-## Complete Directory of All 35 Export Targets
+## Complete Directory of All 36 Export Targets
 
 Every target below has its own dedicated, in-depth article with its complete options schema, UI & ViewModel mapping, verified generated code preview (including live VB.NET alongside C# on all 6 .NET targets), project layout, companion wiring, CLI commands, and native toolchain build steps.
 
@@ -38,10 +38,11 @@ Every target below has its own dedicated, in-depth article with its complete opt
 | **React + TypeScript (Vite)** | `react` (`tsx`, `react_tsx`) | TypeScript TSX (`.tsx`) | Single file · Project ZIP · Solution ZIP | [React + TypeScript Export →](./target-react.md) |
 | **Adobe Flash (AS3 / Flex)** | `flash` (`as3`, `actionscript`, `flex`) | ActionScript 3 / MXML (`.as`) | Single file · Project ZIP · Solution ZIP | [Adobe Flash AS3 / Flex Export →](./target-flash.md) |
 
-### 3. Mobile Platforms (`mobile` · 6 Targets)
+### 3. Mobile & Cross-Platform (`mobile` · 7 Targets)
 
 | Target | ID & Aliases | Language | Output Modes | Dedicated Guide |
 | :--- | :--- | :--- | :--- | :--- |
+| **Flutter (Dart 3 · Material 3 & Cupertino)** | `flutter` (`dart`, `flutter_dart`, `material3`, `cupertino`) | Dart 3.5+ (`.dart`) | Single file · Project ZIP · Solution ZIP | [Flutter (Dart 3) Export →](./target-flutter.md) |
 | **React Native (TypeScript / Expo)** | `react_native` (`rn`, `expo`) | TypeScript TSX (`.tsx`) | Single file · Project ZIP · Solution ZIP | [React Native Export →](./target-react-native.md) |
 | **Android (Java · Views & XML)** | `android_java` (`android`, `java_android`) | Java 17 + XML (`.java`) | Single file · Project ZIP · Solution ZIP | [Android (Java) Export →](./target-android-java.md) |
 | **Android with Kotlin (Jetpack Compose)** | `android_kotlin` (`kotlin`, `compose`, `jetpack_compose`) | Kotlin 2.1 (`.kt`) | Single file · Project ZIP · Solution ZIP | [Android with Kotlin Export →](./target-android-kotlin.md) |
@@ -117,10 +118,10 @@ Every target below has its own dedicated, in-depth article with its complete opt
 
 | Mode | Best For | Produced Artifacts | Supported Targets |
 | :--- | :--- | :--- | :--- |
-| **Single-File Preview / Download** | Inspecting live code, copying snippets, single-file embeds | 1 self-contained source file (`CartCalculator.swift`, `main.c`, `app.py`, etc.) | All **35 / 35** targets |
-| **Target Project ZIP** | Opening directly in Xcode, Android Studio, Visual Studio, CLion, Cargo, Go, Vite, or fpm | Complete buildable project tree + build manifest + companion runtimes + `Spec/<App>.lean` | **33 / 35** targets (all except single-file `lean` & `html`) |
-| **Multi-Screen Solution ZIP** | Shipping multi-module / multi-page enterprise apps with shared ViewModels & workflows | Multi-screen project scaffold with navigation router + per-screen views + shared contracts | **33 / 35** targets |
-| **Export All ZIP** | Multi-platform releases, cross-stack benchmarking, design-to-code handoff | `manifest.json` + `README.md` + `specs/` + dedicated folder per chosen target (up to all 35 at once) | All **35 / 35** targets simultaneously |
+| **Single-File Preview / Download** | Inspecting live code, copying snippets, single-file embeds | 1 self-contained source file (`cart_calculator.dart`, `CartCalculator.swift`, `main.c`, `app.py`, etc.) | All **36 / 36** targets |
+| **Target Project ZIP** | Opening directly in Flutter, Xcode, Android Studio, Visual Studio, CLion, Cargo, Go, Vite, or fpm | Complete buildable project tree + build manifest + companion runtimes + `Spec/<App>.lean` | **34 / 36** targets (all except single-file `lean` & `html`) |
+| **Multi-Screen Solution ZIP** | Shipping multi-module / multi-page enterprise apps with shared ViewModels & workflows | Multi-screen project scaffold with navigation router + per-screen views + shared contracts | **34 / 36** targets |
+| **Export All ZIP** | Multi-platform releases, cross-stack benchmarking, design-to-code handoff | `manifest.json` + `README.md` + `specs/` + dedicated folder per chosen target (up to all 36 at once) | All **36 / 36** targets simultaneously |
 | **Design / Diagram / Office Export** | Design tool handoff, architectural reviews, executive reports | `.fig`, `.sketch`, `.figma.json`, W3C DTCG JSON, `.svg`, `.png`, `.pdf`, `.docx`, `.xlsx`, `.pptx` | Universal (all graphs & Solutions) |
 
 ---

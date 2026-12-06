@@ -28,6 +28,7 @@ export type CodeTarget =
   | 'textual'
   | 'terminal_gui'
   | 'ink'
+  | 'flutter'
   | 'react_native'
   | 'android_java'
   | 'android_kotlin'

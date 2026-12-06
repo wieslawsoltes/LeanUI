@@ -42,10 +42,10 @@ function buildRichUiComponentsGraph() {
   };
 }
 
-test('All 35 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
+test('All 36 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
   const mega = buildAll220NodesGraph();
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(targets.length, 35);
+  assert.equal(targets.length, 36);
 
   for (const tid of targets) {
     const single = defaultCodegenRegistry.generateSingle(tid, mega);
@@ -76,6 +76,7 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
     android_kotlin: ['ElevatedCard', 'FilterChip', 'LinearProgressIndicator', 'HorizontalDivider', 'OutlinedTextField'],
     android_java: ['<DatePicker', '<RatingBar', '<SeekBar', '<Spinner', '<ListView', '<SurfaceView'],
     react_native: ['TextInput', 'multiline', 'Pressable', 'SafeAreaView'],
+    flutter: ['MaterialApp', 'ChangeNotifier', 'ListenableBuilder', 'FilledButton', 'SafeArea'],
     win32: ['WC_LISTVIEWW', 'WC_TREEVIEWW', 'WC_TABCONTROLW', 'DATETIMEPICK_CLASSW', 'PROGRESS_CLASSW', 'WC_COMBOBOXW'],
     mfc: ['SysListView32', 'SysTreeView32', 'SysDateTimePick32', 'msctls_progress32', 'SysTabControl32'],
     vb6: ['VERSION 5.00', 'Begin VB.Form', 'VB.CommandButton', 'VB.Label'],
@@ -111,11 +112,11 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
   }
 });
 
-test('Exhaustive 50 Presets x 35 Targets matrix (1,750 compilations) succeeds with zero errors', () => {
+test('Exhaustive 50 Presets x 36 Targets matrix (1,800 compilations) succeeds with zero errors', () => {
   const presetKeys = Object.keys(PRESETS);
   const targets = defaultCodegenRegistry.listIds();
   assert.equal(presetKeys.length, 50);
-  assert.equal(targets.length, 35);
+  assert.equal(targets.length, 36);
 
   let totalCompiled = 0;
   for (const pk of presetKeys) {
@@ -127,5 +128,5 @@ test('Exhaustive 50 Presets x 35 Targets matrix (1,750 compilations) succeeds wi
       totalCompiled++;
     }
   }
-  assert.equal(totalCompiled, 50 * 35);
+  assert.equal(totalCompiled, 50 * 36);
 });

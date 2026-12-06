@@ -1808,3 +1808,106 @@ export function transpileExprToPython(
     return hint === 'Bool' ? 'True' : hint === 'String' ? '""' : '0';
   }
 }
+
+/* =========================================================================
+ * DART 3 / FLUTTER TYPE, LITERAL & EXPRESSION TRANSPILERS
+ * ========================================================================= */
+
+export function quotedDartString(value: string): string {
+  return `'${String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\$/g, '\\$')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t')}'`;
+}
+
+export function leanTypeToDart(t: LeanType): string {
+  switch (t) {
+    case 'Bool':
+      return 'bool';
+    case 'String':
+      return 'String';
+    case 'Nat':
+    case 'Int':
+    default:
+      return 'int';
+  }
+}
+
+export function formatDartLiteral(val: unknown, t: LeanType): string {
+  if (t === 'Bool') return val ? 'true' : 'false';
+  if (t === 'String') return quotedDartString(String(val ?? ''));
+  const n = Math.trunc(Number(val) || 0);
+  return String(t === 'Nat' ? Math.max(0, n) : n);
+}
+
+function astToDart(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint?: LeanType): string {
+  switch (node.kind) {
+    case 'literal':
+      if (node.valueType === 'boolean') return node.value ? 'true' : 'false';
+      if (node.valueType === 'number') return String(Math.trunc(Number(node.value)));
+      return quotedDartString(String(node.value));
+    case 'ident': {
+      const st = ir.stateByName.get(node.name);
+      if (st) return `${selfPrefix}${st.camel}`;
+      const cmp = ir.computedByName.get(node.name);
+      if (cmp) return `${selfPrefix}${cmp.camel}`;
+      if (node.name === 'true' || node.name === 'false') return node.name;
+      return toCamelCase(node.name);
+    }
+    case 'member': {
+      const obj = astToDart(node.object, ir, selfPrefix);
+      if (node.property === 'length') return `${obj}.length`;
+      return `${obj}.${toCamelCase(node.property)}`;
+    }
+    case 'unary': {
+      const a = astToDart(node.arg, ir, selfPrefix);
+      return node.op === '!' ? `!(${a})` : `-(${a})`;
+    }
+    case 'binary': {
+      const l = astToDart(node.left, ir, selfPrefix);
+      const r = astToDart(node.right, ir, selfPrefix);
+      if (node.op === '/') return `((${r}) == 0 ? 0 : ((${l}) ~/ (${r})))`;
+      if (node.op === '%') return `((${r}) == 0 ? 0 : ((${l}) % (${r})))`;
+      if (node.op === '-' && hint === 'Nat') return `math.max(0, (${l}) - (${r}))`;
+      const op = node.op === '===' ? '==' : node.op === '!==' ? '!=' : node.op;
+      return `(${l} ${op} ${r})`;
+    }
+    case 'ternary': {
+      const t = astToDart(node.test, ir, selfPrefix);
+      const c = astToDart(node.consequent, ir, selfPrefix, hint);
+      const a = astToDart(node.alternate, ir, selfPrefix, hint);
+      return `((${t}) ? (${c}) : (${a}))`;
+    }
+    case 'call': {
+      const args = node.args.map((a) => astToDart(a, ir, selfPrefix));
+      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+        const m = node.callee.property;
+        if (m === 'min') return `math.min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (m === 'max') return `math.max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (m === 'abs') return `(${args[0] ?? '0'}).abs()`;
+      }
+      return args[0] ?? '0';
+    }
+    default:
+      return '0';
+  }
+}
+
+export function transpileExprToDart(
+  expr: string,
+  ir: CodegenGraphIR,
+  hint?: LeanType,
+  selfPrefix = ''
+): string {
+  try {
+    const ast = ExprEngine.parse(expr);
+    const out = astToDart(ast, ir, selfPrefix, hint);
+    if (hint === 'Nat') return `math.max(0, ${out})`;
+    return out;
+  } catch {
+    return hint === 'Bool' ? 'true' : hint === 'String' ? "''" : '0';
+  }
+}

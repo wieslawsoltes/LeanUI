@@ -408,8 +408,8 @@ test('FerroUI Rust codegen supports both rsx! declarative and builder modes acro
   }
 });
 
-test('defaultCodegenRegistry exposes all 35 built-in target plugins via unified CodegenPlugin contract', () => {
-  assert.equal(BUILTIN_CODEGEN_PLUGINS.length, 35);
+test('defaultCodegenRegistry exposes all 36 built-in target plugins via unified CodegenPlugin contract', () => {
+  assert.equal(BUILTIN_CODEGEN_PLUGINS.length, 36);
   const ids = defaultCodegenRegistry.listIds();
   for (const required of [
     'lean',

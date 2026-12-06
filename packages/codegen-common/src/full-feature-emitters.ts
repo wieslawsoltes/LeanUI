@@ -1060,8 +1060,51 @@ function emitPythonFeatures(appIdent: string, sem: FullGraphSemantics): string {
   ].join('\n');
 }
 
+function emitDartFeatures(appIdent: string, sem: FullGraphSemantics): string {
+  const activeCsv = sem.activeDomains.join(', ');
+  const mathLines: string[] = [];
+  if (sem.mathNodes.length) {
+    mathLines.push(`  static double evaluateAtomicMath() {`);
+    mathLines.push(`    double acc = 0.0;`);
+    for (const m of sem.mathNodes) {
+      const id = toCamelCase(m.ident);
+      if (m.kind === 'math_const') {
+        mathLines.push(`    final double v_${id} = ${Number(m.value ?? 0)};`, `    acc = v_${id};`);
+      } else {
+        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? `v_${toCamelCase(m.lhsRef)}` : `${Number(m.lhsConst ?? 0)}.0`;
+        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? `v_${toCamelCase(m.rhsRef)}` : `${Number(m.rhsConst ?? 1)}.0`;
+        const op = m.op === 'sub' ? `${a} - ${b}` : m.op === 'mul' ? `${a} * ${b}` : m.op === 'div' ? `((${b}) == 0.0 ? 0.0 : (${a}) / (${b}))` : `${a} + ${b}`;
+        mathLines.push(`    final double v_${id} = ${op};`, `    acc = v_${id};`);
+      }
+    }
+    mathLines.push(`    return acc;`, `  }`);
+  } else {
+    mathLines.push(`  static double evaluateAtomicMath() => ${sem.totalNodes}.0;`);
+  }
+
+  return [
+    ``,
+    `// =========================================================================`,
+    `// LeanUI Full Atomic & Multi-Domain Feature Runtime (Flutter · Dart 3)`,
+    `// Active Domains: ${activeCsv}`,
+    `// Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
+    `// =========================================================================`,
+    `class ${appIdent}LeanUIFeatures {`,
+    `  static const String activeDomains = '${activeCsv.replace(/'/g, "\\'")}';`,
+    `  static const int totalNodes = ${sem.totalNodes};`,
+    `  static const int atomicNodes = ${sem.atomicNodeCount};`,
+    `  static const List<String> domainList = <String>[${sem.activeDomains.map((d) => `'${d.replace(/'/g, "\\'")}'`).join(', ')}];`,
+    ``,
+    ...mathLines,
+    ``,
+    `  static String summary() => '${appIdent}: $activeDomains';`,
+    `}`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * PUBLIC DISPATCHER FOR ALL 35 TARGETS (INCLUDING 7 NATIVE TUI FRAMEWORKS)
+ * PUBLIC DISPATCHER FOR ALL 36 TARGETS (INCLUDING FLUTTER & 7 TUI TARGETS)
  * ========================================================================= */
 
 export function emitFullFeaturesForTarget(
@@ -1083,6 +1126,8 @@ export function emitFullFeaturesForTarget(
       return emitTypeScriptFeatures(appIdent, sem, 'React TSX');
     case 'react_native':
       return emitTypeScriptFeatures(appIdent, sem, 'React Native');
+    case 'flutter':
+      return emitDartFeatures(appIdent, sem);
     case 'flash':
       return emitActionScriptFeatures(appIdent, sem);
     case 'android_kotlin':

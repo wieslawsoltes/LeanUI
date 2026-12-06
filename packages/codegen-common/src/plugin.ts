@@ -23,6 +23,7 @@ export type CodegenLanguage =
   | 'osprey'
   | 'go'
   | 'python'
+  | 'dart'
   | 'rust'
   | 'xaml'
   | 'cpp'
@@ -394,6 +395,31 @@ export class CodegenRegistry {
         }
         return `${merged}\n${bodyLines.join('\n')}`;
       }
+      if (plugin.id === 'flutter' || plugin.language === 'dart') {
+        const importLines: string[] = [];
+        const bodyLines: string[] = [];
+        for (const line of snippet.split('\n')) {
+          const t = line.trim();
+          if (/^import\s+['"][^'"]+['"]/.test(t)) {
+            if (!base.includes(t)) importLines.push(t);
+          } else {
+            bodyLines.push(line);
+          }
+        }
+        let merged = base;
+        if (importLines.length > 0) {
+          const uniqueImports = Array.from(new Set(importLines));
+          const allMatches = [...merged.matchAll(/^[ \t]*import\s+['"][^'"]+['"][^\n]*/gm)];
+          if (allMatches.length > 0) {
+            const last = allMatches[allMatches.length - 1];
+            const pos = (last.index ?? 0) + last[0].length;
+            merged = `${merged.slice(0, pos)}\n${uniqueImports.join('\n')}${merged.slice(pos)}`;
+          } else {
+            merged = `${uniqueImports.join('\n')}\n${merged}`;
+          }
+        }
+        return `${merged}\n${bodyLines.join('\n')}`;
+      }
       if (plugin.id === 'bubbletea') {
         const cleaned = snippet
           .split('\n')
@@ -600,6 +626,7 @@ export class CodegenRegistry {
           react: 'src/leanuiFeatures.ts',
           flash: 'src/LeanUIFeatures.as',
           react_native: 'src/leanuiFeatures.ts',
+          flutter: 'lib/leanui_features.dart',
           android_java: 'app/src/main/java/LeanUIFeatures.java',
           android_kotlin: 'app/src/main/java/LeanUIFeatures.kt',
           ios_uikit: 'Sources/LeanUIFeatures.swift',
@@ -645,6 +672,7 @@ export class CodegenRegistry {
           react: 'src/osHardwareBridge.ts',
           flash: 'src/OsHardwareBridge.as',
           react_native: 'src/osHardwareBridge.ts',
+          flutter: 'lib/os_hardware_bridge.dart',
           android_java: 'app/src/main/java/OsHardwareBridge.java',
           android_kotlin: 'app/src/main/java/OsHardwareBridge.kt',
           ios_uikit: 'Sources/OsHardwareBridge.swift',
@@ -690,6 +718,7 @@ export class CodegenRegistry {
           react: 'src/frameworkUx.ts',
           flash: 'src/FrameworkUx.as',
           react_native: 'src/frameworkUx.ts',
+          flutter: 'lib/framework_ux.dart',
           android_java: 'app/src/main/java/FrameworkUx.java',
           android_kotlin: 'app/src/main/java/FrameworkUx.kt',
           ios_uikit: 'Sources/FrameworkUx.swift',
@@ -737,6 +766,20 @@ export class CodegenRegistry {
         for (const entry of ['src/main.rs', 'src/lib.rs']) {
           if (files[entry] && !files[entry].includes(modDecls)) {
             files[entry] = `${modDecls}\n${files[entry]}`;
+          }
+        }
+      } else if (plugin.id === 'flutter') {
+        const entry = allKeys.find((k) => k === 'lib/main.dart') || allKeys.find((k) => k.endsWith('.dart'));
+        if (entry) {
+          const exports = addedCompanions
+            .map((c) => `export '${c.path.replace(/^lib\//, '')}';`)
+            .join('\n');
+          const lastImp = [...files[entry].matchAll(/^[ \t]*import\s+['"][^'"]+['"][^\n]*/gm)].pop();
+          if (lastImp && lastImp.index !== undefined) {
+            const pos = lastImp.index + lastImp[0].length;
+            files[entry] = `${files[entry].slice(0, pos)}\n${exports}${files[entry].slice(pos)}`;
+          } else {
+            files[entry] = `${exports}\n${files[entry]}`;
           }
         }
       } else if (plugin.id === 'react' || plugin.id === 'react_native' || plugin.id === 'ink') {

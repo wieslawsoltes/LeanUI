@@ -1,8 +1,8 @@
 # Companion Runtimes, OS/Hardware & Cross-Framework UX Parity
 
-A real application is more than counters and buttons — it talks to the **operating system**, **hardware peripherals**, **mobile touch & haptics**, **responsive UX patterns**, and **domain engines** (math/physics, 2D/3D graphics, DSP, schemas, shaders, reporting). LeanUI delivers full parity across **all 35 codegen targets** (including all **7 Terminal UI frameworks**) through three automatically synthesized, language-idiomatic companion runtimes.
+A real application is more than counters and buttons — it talks to the **operating system**, **hardware peripherals**, **mobile touch & haptics**, **responsive UX patterns**, and **domain engines** (math/physics, 2D/3D graphics, DSP, schemas, shaders, reporting). LeanUI delivers full parity across **all 36 codegen targets** (including **Flutter Dart 3** and all **7 Terminal UI frameworks**) through three automatically synthesized, language-idiomatic companion runtimes.
 
-<!-- diagram: export-companion-parity | LeanUI Companion Runtime Injection — LeanUIFeatures, OsHardwareBridge & FrameworkUx Across All 35 Targets -->
+<!-- diagram: export-companion-parity | LeanUI Companion Runtime Injection — LeanUIFeatures, OsHardwareBridge & FrameworkUx Across All 36 Targets -->
 
 ---
 
@@ -18,12 +18,13 @@ Whenever your `SpecGraph` contains nodes from any of these capability families, 
 
 ---
 
-## 2. Exact Companion Filenames Across All 35 Targets
+## 2. Exact Companion Filenames Across All 36 Targets
 
 Every target emits companion files following its ecosystem's exact naming, directory, and build-manifest conventions:
 
 | Target Family | Targets | `LeanUIFeatures` File | `OsHardwareBridge` File | `FrameworkUx` File | Build Manifest Auto-Wiring |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Flutter (Dart 3)** | `flutter` | `lib/leanui_features.dart` | `lib/os_hardware_bridge.dart` | `lib/framework_ux.dart` | Auto-exported in `lib/main.dart` (`Clipboard`, `HapticFeedback`, `MethodChannel`, `SpringDescription`) |
 | **TypeScript / Web & TUI** | `react`, `react_native`, `ink` | `src/leanuiFeatures.ts` / `src/LeanUIFeatures.ts` | `src/osHardwareBridge.ts` / `src/OsHardwareBridge.ts` | `src/frameworkUx.ts` / `src/FrameworkUx.ts` | Imported directly by TS/Vite/Expo/tsx/Bun |
 | **HTML5 / Lean 4** | `html`, `lean` | Inline `<script>` / Lean `namespace` | Inline `<script>` / Lean `structure` | Inline `<script>` / Lean `structure` | Self-contained single file |
 | **ActionScript 3** | `flash` | `src/LeanUIFeatures.as` | `src/OsHardwareBridge.as` | `src/FrameworkUx.as` | `src/` classpath in `build.sh` (`mxmlc`) |

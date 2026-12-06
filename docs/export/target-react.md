@@ -161,7 +161,7 @@ Generates typed TypeScript modules (`src/leanuiFeatures.ts`, `src/osHardwareBrid
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Web & Rich Media**, and select **React**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (35 Targets)…`**, check **React + TypeScript (Vite)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (36 Targets)…`**, check **React + TypeScript (Vite)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -192,7 +192,7 @@ npm run dev
 - **[Standalone HTML5](./target-html.md)** — Zero-Dependency Standalone HTML5 + CSS + Vanilla JS
 - **[React Native (TypeScript / Expo)](./target-react-native.md)** — iOS & Android · React Native 0.76 + TypeScript / Expo
 - **[Uno Platform 7 (Reactor / MVVM + XAML · C# / VB.NET)](./target-uno-reactor.md)** — Uno Platform 7 · C# & VB.NET Reactor (MVU) / MVVM + XAML (Cross-Platform)
-- **[Export & 35-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 36-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

@@ -643,6 +643,43 @@ function emitPythonFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): 
   ].join('\n');
 }
 
+function emitDartFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): string {
+  const routes = sum.routes.length ? sum.routes : [{ name: 'Home', path: '/', title: 'Home', deepLinkUri: 'leanui://home', requiresAuth: false }];
+  const spring0 = sum.animations[0];
+  const vl = sum.virtualLists[0];
+  const i18n0 = sum.locales[0];
+  const locale = sum.a11yControllers[0]?.defaultLocale || i18n0?.localeCode || 'en-US';
+  const isRtl = i18n0?.direction === 'rtl';
+  return [
+    `import 'package:flutter/physics.dart';`,
+    ``,
+    `// =========================================================================`,
+    `// LeanUI Cross-Framework Modern UI Layer (Flutter · Dart 3)`,
+    `// Pillars: ${sum.activePillars.join(', ')}`,
+    `// =========================================================================`,
+    `class ${appIdent}FrameworkUx {`,
+    `  static const SpringDescription defaultSpring = SpringDescription(`,
+    `    mass: 1.0,`,
+    `    stiffness: ${spring0?.stiffness ?? 280}.0,`,
+    `    damping: ${spring0?.damping ?? 24}.0,`,
+    `  );`,
+    `  static const int virtualItemCount = ${vl?.itemCount ?? 10000};`,
+    `  static const String defaultRoute = '${routes[0].path.replace(/'/g, "\\'")}';`,
+    `  static const String defaultLocale = '${locale.replace(/'/g, "\\'")}';`,
+    `  static const bool isRtl = ${isRtl ? 'true' : 'false'};`,
+    `  static const List<String> routes = <String>[${routes.map((r) => `'${r.path.replace(/'/g, "\\'")}'`).join(', ')}];`,
+    ``,
+    `  static String classifyBreakpoint(double width) {`,
+    `    if (width < 600) return 'Compact';`,
+    `    if (width < 840) return 'Medium';`,
+    `    if (width < 1200) return 'Expanded';`,
+    `    return 'Large';`,
+    `  }`,
+    `}`,
+    ``
+  ].join('\n');
+}
+
 export function emitFrameworkUxForTarget(
   targetId: string,
   graph: SpecGraph,
@@ -658,6 +695,7 @@ export function emitFrameworkUxForTarget(
     case 'html': return emitHtmlFrameworkUx(appIdent, sum);
     case 'react': return emitTypeScriptFrameworkUx(appIdent, sum, 'React 19 TSX');
     case 'react_native': return emitTypeScriptFrameworkUx(appIdent, sum, 'React Native');
+    case 'flutter': return emitDartFrameworkUx(appIdent, sum);
     case 'swiftui': return emitSwiftFrameworkUx(appIdent, sum, 'SwiftUI');
     case 'ios_uikit': return emitSwiftFrameworkUx(appIdent, sum, 'UIKit');
     case 'appkit': return emitSwiftFrameworkUx(appIdent, sum, 'AppKit');

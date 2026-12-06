@@ -8,10 +8,10 @@ Every export workflow available in LeanUI Studio is also exposed headlessly thro
 
 ## 1. Discovering Targets & Auditing Coverage
 
-List all **35 registered targets** (including all **7 native TUI frameworks**), their aliases, categories, and configurable options in human-readable text or machine-readable JSON:
+List all **36 registered targets** (including **Flutter Dart 3** and all **7 native TUI frameworks**), their aliases, categories, and configurable options in human-readable text or machine-readable JSON:
 
 ```bash
-# List all 35 targets with aliases & optionsSchema
+# List all 36 targets with aliases & optionsSchema
 leanui --list-targets
 
 # Emit structured JSON for CI scripts or dashboards
@@ -24,17 +24,19 @@ leanui --input ./my-app.leanui.json --coverage --format json
 
 ---
 
-## 2. Exporting Single Targets, Custom Subsets, or All 35 Targets
+## 2. Exporting Single Targets, Custom Subsets, or All 36 Targets
 
 ### Export Specific Targets to a Directory
 
 ```bash
-# Export GUI + TUI targets (IDs or aliases both work!) into ./dist-export/<targetId>/
+# Export Mobile + GUI + TUI targets (IDs or aliases both work!) into ./dist-export/<targetId>/
 leanui --preset cart \
-  --targets swiftui,android_kotlin,winui,ncurses,ratatui,bubbletea,textual \
+  --targets flutter,swiftui,android_kotlin,winui,ncurses,ratatui,bubbletea,textual \
+  --target-opt flutter.designSystem=material3 \
+  --target-opt flutter.stateManagement=riverpod \
   --export-dir ./dist-export
 
-# Export ALL 35 built-in targets into ./dist-all/<targetId>/
+# Export ALL 36 built-in targets into ./dist-all/<targetId>/
 leanui --input ./my-app.leanui.json \
   --targets all \
   --export-dir ./dist-all
@@ -43,10 +45,10 @@ leanui --input ./my-app.leanui.json \
 ### Export All (or Selected) Targets as a Single ZIP Bundle
 
 ```bash
-# Export all 35 targets into one archive with manifest.json + README.md
+# Export all 36 targets into one archive with manifest.json + README.md
 leanui --preset cart \
   --targets all \
-  --export-all-zip ./artifacts/CartCalculator-all-35.zip
+  --export-all-zip ./artifacts/CartCalculator-all-36.zip
 
 # Export all 7 native TUI frameworks into one ZIP archive
 leanui --preset cart \

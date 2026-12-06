@@ -1202,8 +1202,47 @@ export function emitOsHardwarePython(graph: SpecGraph): string {
   ].join('\n');
 }
 
+export function emitOsHardwareDart(graph: SpecGraph): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { appIdent, winTitle, winW, winH, clipDefault, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  return [
+    `import 'package:flutter/services.dart';`,
+    ``,
+    `// =========================================================================`,
+    `// Flutter (Dart 3) OS Integration, Hardware, Mobile & Multi-Touch Bridge`,
+    `// APIs: Clipboard, HapticFeedback, MethodChannel, SafeArea, MediaQuery`,
+    `// Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}`,
+    `// =========================================================================`,
+    `class ${appIdent}FlutterOsHardwareBridge {`,
+    `  static const MethodChannel platformChannel = MethodChannel('dev.leanui/${appIdent.toLowerCase()}/os_hardware');`,
+    `  static const String appTitle = '${escStr(winTitle).replace(/'/g, "\\'")}';`,
+    `  static const int windowWidth = ${winW};`,
+    `  static const int windowHeight = ${winH};`,
+    `  static const int serialBaud = ${baud};`,
+    `  static const String capabilities = '${escStr(capsCsv).replace(/'/g, "\\'")}';`,
+    `  static const String defaultClipboard = '${escStr(clipDefault).replace(/'/g, "\\'")}';`,
+    ``,
+    `  static Future<void> copyClipboard([String text = defaultClipboard]) async {`,
+    `    await Clipboard.setData(ClipboardData(text: text));`,
+    `  }`,
+    ``,
+    `  static Future<String> readClipboard() async {`,
+    `    final data = await Clipboard.getData(Clipboard.kTextPlain);`,
+    `    return data?.text ?? defaultClipboard;`,
+    `  }`,
+    ``,
+    `  static Future<void> triggerHapticImpact() async {`,
+    `    await HapticFeedback.mediumImpact();`,
+    `  }`,
+    `}`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * 9. UNIVERSAL DISPATCHER COVERING ALL 35 REGISTERED CODEGEN TARGETS
+ * 9. UNIVERSAL DISPATCHER COVERING ALL 36 REGISTERED CODEGEN TARGETS
  * ========================================================================= */
 
 export function emitOsHardwareForTarget(
@@ -1227,6 +1266,9 @@ export function emitOsHardwareForTarget(
     case 'react_native':
     case 'rn':
       return emitOsHardwareReactNative(graph);
+    case 'flutter':
+    case 'dart':
+      return emitOsHardwareDart(graph);
     case 'android_java':
     case 'android':
       return emitOsHardwareAndroidJava(graph);

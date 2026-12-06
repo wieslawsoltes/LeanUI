@@ -920,8 +920,8 @@ export function syncCodeDockTargetUI(
               icon: '◫',
               label: 'Mobile Suite (SwiftUI · Android Kotlin · React Native)',
               onSelect: () => {
-                state.codeDockTargets = ['swiftui', 'android_kotlin', 'react_native'];
-                state.activeCodeTarget = 'swiftui';
+                state.codeDockTargets = ['flutter', 'swiftui', 'android_kotlin', 'react_native'];
+                state.activeCodeTarget = 'flutter';
                 syncCodeDockTargetUI(state, callbacks);
               }
             },
@@ -1166,7 +1166,7 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
         <div class="cdoc-bar-left">
           ${categorySelectHtml}
           <div class="cdoc-target-group" role="tablist" aria-label="Code Document Targets">${targetPillsHtml}</div>
-          <button type="button" class="btn btn-sm cdoc-multi-btn${isMultiStage ? ' active' : ''}" id="cdocMultiBtn" aria-haspopup="menu" title="Show multiple generated outputs simultaneously (Columns · Rows · Grid · 35 Targets)">
+          <button type="button" class="btn btn-sm cdoc-multi-btn${isMultiStage ? ' active' : ''}" id="cdocMultiBtn" aria-haspopup="menu" title="Show multiple generated outputs simultaneously (Columns · Rows · Grid · 36 Targets)">
             ${renderIcon('splitView', { size: 11 })} ${isMultiStage ? `Multi (${stageTargets.length})` : 'Multi'}
           </button>
           ${!isMultiStage ? variantControlsHtml : ''}
@@ -1411,7 +1411,7 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
         icon: '⊞',
         label: 'Mobile Suite (SwiftUI · iOS · Android Kotlin · RN)',
         onSelect: () => {
-          state.codeStageTargets = ['swiftui', 'ios_uikit', 'android_kotlin', 'react_native'];
+          state.codeStageTargets = ['flutter', 'swiftui', 'android_kotlin', 'react_native'];
           state.codeStageLayout = 'grid';
           renderCodeDocumentStage(state, callbacks);
         }

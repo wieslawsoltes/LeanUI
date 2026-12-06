@@ -10,6 +10,7 @@ const EXPECTED_MARKER_BY_TARGET = {
   react: 'OsBridgeApi',
   flash: 'FlashOsBridge',
   react_native: 'OsBridgeConfig',
+  flutter: 'FlutterOsHardwareBridge',
   android_java: 'ClipboardManager',
   android_kotlin: 'AndroidOsHardwareBridge',
   ios_uikit: 'UIPasteboard',
@@ -42,13 +43,13 @@ const EXPECTED_MARKER_BY_TARGET = {
   ink: 'OsBridgeApi'
 };
 
-test('ALL 35 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
+test('ALL 36 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
   const graph = PRESETS.os_hardware_mobile_studio;
   const ver = verifyGraph(graph);
   assert.equal(ver.errorCount, 0, `os_hardware_mobile_studio must verify with 0 errors: ${JSON.stringify(ver.diagnostics)}`);
 
   const allIds = defaultCodegenRegistry.listIds();
-  assert.equal(allIds.length, 35);
+  assert.equal(allIds.length, 36);
 
   for (const id of allIds) {
     const marker = EXPECTED_MARKER_BY_TARGET[id];
