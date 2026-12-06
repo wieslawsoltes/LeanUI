@@ -120,7 +120,10 @@ export class DocumentTabsController {
             : tab.kind === 'workflow'
               ? 'workflow'
               : 'graph';
-        const ico = renderIcon(icoName, { size: 12 });
+        const ico =
+          tab.kind === 'canvas'
+            ? '<span style="font-size:12px;line-height:1;color:#818cf8" aria-hidden="true">∞</span>'
+            : renderIcon(icoName, { size: 12 });
         const dot =
           tab.kind !== 'code' && tab.projectColor
             ? `<span class="doc-tab-dot" style="background:${escapeHtml(tab.projectColor)}"></span>`
@@ -479,7 +482,7 @@ export class DocumentTabsController {
       ${tabs
         .map((tab, idx) => {
           const isActive = tab.id === activeId;
-          const ico = tab.kind === 'workflow' ? '⇄' : '◈';
+          const ico = tab.kind === 'workflow' ? '⇄' : tab.kind === 'canvas' ? '∞' : '◈';
           return `<div class="dock-overflow-row">
             <button type="button" class="dock-ctx-item dock-overflow-pick${isActive ? ' active' : ''}" role="menuitem" data-doc-pick="${escapeHtml(tab.id)}">
               <span>${ico} ${escapeHtml(tab.title)}</span>

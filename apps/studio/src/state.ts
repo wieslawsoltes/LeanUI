@@ -156,8 +156,9 @@ export interface TemplateEditSession {
 
 export interface EditorTab {
   id: string;
-  kind: 'module' | 'workflow' | 'code';
+  kind: 'module' | 'workflow' | 'code' | 'canvas';
   moduleId?: string;
+  canvasId?: string;
   codeTarget?: CodeTarget;
   title: string;
   projectColor?: string;
@@ -240,7 +241,7 @@ export interface RuntimeTraceEntry {
   forked?: boolean;
 }
 
-export type CenterStageMode = 'graph' | 'design_split' | 'design' | 'code' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages';
+export type CenterStageMode = 'graph' | 'design_split' | 'design' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages';
 export type MultiViewDisplayMode = 'split' | 'ui' | 'vm';
 export type PrototypeViewportMode = 'desktop' | 'tablet' | 'mobile';
 export type DocSplitOrientation = 'none' | 'horizontal' | 'vertical' | 'grid' | 'tree';
@@ -292,6 +293,7 @@ export interface StudioState {
   multiViewColumns: 2 | 3 | 4;
   multiViewDisplay: MultiViewDisplayMode;
   activeScratchpadBoardId: string;
+  activeSpatialCanvasId: string;
   scratchpadCardStates: Map<string, RuntimeStateMap>;
   moduleRuntimeStates: Map<string, RuntimeStateMap>;
   prototypeModuleId: string;
@@ -449,6 +451,11 @@ export interface StudioCallbacks {
   jumpToPortalPeer: (nodeId: string) => void;
   addNodeAt: (kind: NodeKind, worldPos?: { x: number; y: number }) => void;
   openModuleTab: (moduleId: string) => void;
+  openSpatialCanvasTab?: (canvasId: string) => void;
+  openSpatialCanvasWizard?: (opts?: { defaultProjectId?: string; defaultFolder?: string }) => void;
+  refreshSolutionExplorer?: () => void;
+  renderDocumentTabs?: () => void;
+  renderRuntimeMonitor?: () => void;
   openCodeDocumentTab?: (target: CodeTarget, opts?: { focusOnly?: boolean }) => void;
   splitDocumentTab?: (tabId: string, orientation: 'horizontal' | 'vertical') => void;
   openDocumentInSplit?: (tab: EditorTab, orientation?: 'horizontal' | 'vertical') => void;
@@ -547,6 +554,7 @@ export function createStudioState(): StudioState {
     multiViewColumns: 2,
     multiViewDisplay: 'split',
     activeScratchpadBoardId: defaultSln.scratchpads?.[0]?.id || '',
+    activeSpatialCanvasId: defaultSln.canvases?.[0]?.id || '',
     scratchpadCardStates: new Map(),
     moduleRuntimeStates: new Map(),
     prototypeModuleId: defaultSln.activeModuleId || 'mod_counter',

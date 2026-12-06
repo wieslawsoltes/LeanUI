@@ -9,6 +9,7 @@ import './styles/app-flow.css';
 import './styles/scratchpad.css';
 import './styles/agent-workbench.css';
 import './styles/spatial-views.css';
+import './styles/spatial-canvas.css';
 import './styles/studio-dnd.css';
 import './styles/design-canvas.css';
 import './styles/ui-hierarchy.css';
@@ -117,6 +118,7 @@ import {
   escapeHtml,
   extractSelectionToSubProgram,
   findModuleInSolution,
+  findSpatialCanvasInSolution,
   findWireInsertPlan,
   getAllModules,
   getIncomingEdge,
@@ -274,7 +276,9 @@ import {
 import { renderProofsPanel } from './ui/proofs-panel.js';
 import { renderPrototypeStage } from './ui/prototype-stage.js';
 import { addModuleToScratchpad, renderScratchpadStage } from './ui/scratchpad-stage.js';
-import { initRuntimeMonitor } from './ui/runtime-monitor.js';
+import { invalidateSpatialCanvasCaches, renderSpatialCanvasStage } from './ui/spatial-canvas-stage.js';
+import { openSpatialCanvasWizardModal } from './ui/spatial-canvas-wizard.js';
+import { initRuntimeMonitor, renderRuntimeMonitor } from './ui/runtime-monitor.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { getLeanLineForTheorem, getPrimaryLineForNode, type CodeTarget } from './ui/source-map.js';
 import {
@@ -350,6 +354,11 @@ const callbacks: StudioCallbacks = {
   jumpToPortalPeer,
   addNodeAt,
   openModuleTab,
+  openSpatialCanvasTab,
+  openSpatialCanvasWizard: (opts) => openSpatialCanvasWizardModal(state, callbacks, opts),
+  refreshSolutionExplorer: () => solutionExplorer?.render(),
+  renderDocumentTabs: () => renderDocumentTabs(),
+  renderRuntimeMonitor: () => renderRuntimeMonitor(state, callbacks),
   openCodeDocumentTab,
   splitDocumentTab: (tabId, orientation) => splitDocumentTab(state, callbacks, tabId, orientation),
   openDocumentInSplit: (tab, orientation) => openDocumentInSplit(state, callbacks, tab, orientation),
@@ -391,7 +400,10 @@ const callbacks: StudioCallbacks = {
   highlightPreviewNode: (nodeId) => applyPreviewNodeHighlight(state, nodeId),
   renderDebugger: () => renderDebuggerPanel(state, callbacks),
   renderSpatialStages: () => {
-    if (state.centerStageMode === 'explode') renderExplodeStage(state, callbacks);
+    if (state.centerStageMode === 'spatial_canvas') {
+      invalidateSpatialCanvasCaches(state.activeModuleId);
+      renderSpatialCanvasStage(state, callbacks);
+    } else if (state.centerStageMode === 'explode') renderExplodeStage(state, callbacks);
     else if (state.centerStageMode === 'orbit3d') renderOrbit3dStage(state, callbacks);
     else if (state.centerStageMode === 'design' || state.centerStageMode === 'design_split') {
       renderDesignCanvasStage(state, getDesignStageCallbacks());
@@ -798,7 +810,9 @@ function renderDocumentTabs(): void {
       ? 'stages'
       : activeTab?.kind === 'code'
         ? 'code'
-        : state.centerStageMode;
+        : activeTab?.kind === 'canvas'
+          ? 'spatial_canvas'
+          : state.centerStageMode;
   const isDesignSplit = mode === 'design_split';
   const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit || mode === 'code'));
 
@@ -828,6 +842,8 @@ function renderDocumentTabs(): void {
       });
     }
   }
+  const spatialCanvasStageEl = document.getElementById('spatialCanvasStage');
+  if (spatialCanvasStageEl) spatialCanvasStageEl.hidden = state.solutionClosed || mode !== 'spatial_canvas';
   getRequiredEl('appFlowStage').hidden = state.solutionClosed || mode !== 'appflow';
   getRequiredEl('explodeStage').hidden = state.solutionClosed || mode !== 'explode';
   getRequiredEl('orbit3dStage').hidden = state.solutionClosed || mode !== 'orbit3d';
@@ -843,6 +859,7 @@ function renderDocumentTabs(): void {
   const moreBtn = document.getElementById('moreStagesMenuBtn');
   if (moreBtn) {
     const secondaryLabels: Record<string, string> = {
+      spatial_canvas: '∞ Canvas ▾',
       appflow: '⬡ Flow ▾',
       explode: '❖ Explode ▾',
       orbit3d: '🧊 3D Orbit ▾',
@@ -862,6 +879,7 @@ function renderDocumentTabs(): void {
       design: 'Design',
       design_split: 'Split',
       code: 'Code',
+      spatial_canvas: 'Canvas',
       appflow: 'Flow',
       explode: 'Explode',
       orbit3d: '3D',
@@ -880,6 +898,8 @@ function renderDocumentTabs(): void {
 
   if (mode === 'code') {
     renderCodeDocumentStage(state, callbacks);
+  } else if (mode === 'spatial_canvas') {
+    renderSpatialCanvasStage(state, callbacks);
   } else if (mode === 'design' || isDesignSplit) {
     renderDesignCanvasStage(state, getDesignStageCallbacks());
     if (isDesignSplit) {
@@ -905,7 +925,7 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'design_split' | 'design' | 'code' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages',
+  mode: 'graph' | 'design_split' | 'design' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[]; codeTarget?: CodeTarget }
 ): void {
   const prevMode = state.centerStageMode;
@@ -931,6 +951,9 @@ function setCenterStageMode(
     const modTab = state.openTabs.find((t) => t.kind === 'module');
     if (modTab) state.activeTabId = modTab.id;
   } else if (mode !== 'code' && activeTab?.kind === 'code') {
+    const modTab = state.openTabs.find((t) => t.kind === 'module' && t.moduleId === state.activeModuleId) ?? state.openTabs.find((t) => t.kind === 'module');
+    if (modTab) state.activeTabId = modTab.id;
+  } else if (mode !== 'spatial_canvas' && activeTab?.kind === 'canvas') {
     const modTab = state.openTabs.find((t) => t.kind === 'module' && t.moduleId === state.activeModuleId) ?? state.openTabs.find((t) => t.kind === 'module');
     if (modTab) state.activeTabId = modTab.id;
   }
@@ -1287,6 +1310,32 @@ function openModuleTab(moduleId: string): void {
   loadSpecGraph(found.module.graph, true);
 }
 
+function openSpatialCanvasTab(canvasId: string): void {
+  const cdoc = findSpatialCanvasInSolution(state.solution, canvasId);
+  if (!cdoc) return;
+  syncActiveSubProgramBack(state);
+  syncActiveModuleToSolution(state);
+  const tabId = `canvas:${cdoc.id}`;
+  const existing = state.openTabs.find((t) => t.id === tabId);
+  if (existing) {
+    existing.title = `${cdoc.name}.canvas`;
+  } else {
+    state.openTabs.push({
+      id: tabId,
+      kind: 'canvas',
+      canvasId: cdoc.id,
+      title: `${cdoc.name}.canvas`,
+      projectColor: '#6366f1'
+    });
+  }
+  state.activeSpatialCanvasId = cdoc.id;
+  state.activeTabId = tabId;
+  state.centerStageMode = 'spatial_canvas';
+  renderDocumentTabs();
+  renderBreadcrumbs();
+  solutionExplorer?.render();
+}
+
 function openWorkflowTab(): void {
   setCenterStageMode('stages');
 }
@@ -1298,6 +1347,15 @@ function switchTab(tabId: string): void {
     state.activeTabId = tab.id;
     renderDocumentTabs();
     renderBreadcrumbs();
+    return;
+  }
+  if (tab.kind === 'canvas' && tab.canvasId) {
+    state.activeSpatialCanvasId = tab.canvasId;
+    state.activeTabId = tab.id;
+    state.centerStageMode = 'spatial_canvas';
+    renderDocumentTabs();
+    renderBreadcrumbs();
+    solutionExplorer?.render();
     return;
   }
   if (tab.kind === 'code' && tab.codeTarget) {
@@ -1314,8 +1372,8 @@ function switchTab(tabId: string): void {
     return;
   }
   if (tab.moduleId) {
-    if (state.centerStageMode === 'code') {
-      state.centerStageMode = state.lastVisualStageMode || 'graph';
+    if (state.centerStageMode === 'code' || state.centerStageMode === 'spatial_canvas') {
+      state.centerStageMode = state.lastVisualStageMode === 'spatial_canvas' ? 'graph' : (state.lastVisualStageMode || 'graph');
     }
     if (tab.moduleId === state.activeModuleId) {
       state.activeTabId = tab.id;
@@ -4665,6 +4723,7 @@ function bootstrap(): void {
     e.stopPropagation();
     const btn = e.currentTarget as HTMLElement;
     const secondaryStages: Array<{ mode: Parameters<typeof setCenterStageMode>[0]; icon: string; label: string; shortcut?: string; keywords: string }> = [
+      { mode: 'spatial_canvas', icon: '∞', label: 'Infinite Spatial Canvas', shortcut: '⌥0', keywords: 'infinite spatial canvas board graphs codegen previews panels semantic workspace' },
       { mode: 'appflow', icon: '⬡', label: 'App Flow Architecture', shortcut: '⌥5', keywords: 'flow navigation routes screens map' },
       { mode: 'explode', icon: '❖', label: '3D CAD Explode View', shortcut: '⌥6', keywords: '3d layers explode cad stack inspection' },
       { mode: 'orbit3d', icon: '🧊', label: '3D Orbit Timeline', shortcut: '⌥7', keywords: '3d orbit time travel animation timeline' },
@@ -4702,6 +4761,15 @@ function bootstrap(): void {
         { kind: 'heading', label: `Core Code Tabs (5 of ${ALL_CODE_TARGETS.length})`, filterGroup: 'views' },
         ...codeEntries,
         { kind: 'separator', filterGroup: ['views', 'all'] },
+        {
+          id: 'mst_spatial_wizard',
+          icon: '✦',
+          label: 'New Infinite Canvas Wizard…',
+          tone: 'accent',
+          filterGroup: 'views',
+          keywords: 'wizard new infinite spatial canvas board project codegen',
+          onSelect: () => openSpatialCanvasWizardModal(state, callbacks)
+        },
         {
           id: 'mst_export_wizard',
           icon: '⚙',

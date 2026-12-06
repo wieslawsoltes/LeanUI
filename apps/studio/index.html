@@ -578,6 +578,7 @@
               </div>
               <button type="button" class="stage-more-btn" id="moreStagesMenuBtn" aria-haspopup="menu" title="Additional Inspection &amp; Simulation Views (Flow, 3D Explode, 3D Orbit, Multi-View, Scratchpad, Prototype, Stages)">Views ▾</button>
               <!-- Hidden direct hooks preserved for keyboard / programmatic triggers -->
+              <button type="button" data-stage-mode="spatial_canvas" id="stageSpatialCanvasBtn" hidden>Canvas</button>
               <button type="button" data-stage-mode="appflow" id="stageAppFlowBtn" hidden>Flow</button>
               <button type="button" data-stage-mode="explode" id="stageExplodeBtn" hidden>Explode</button>
               <button type="button" data-stage-mode="orbit3d" id="stageOrbit3dBtn" hidden>3D Orbit</button>
@@ -700,6 +701,9 @@
 
             <!-- FULL-SPACE GENERATED CODE DOCUMENT STAGE (Lean 4 · HTML · React TSX · Uno C# · FerroUI Rust) -->
             <div class="code-document-stage" id="codeDocumentStage" hidden></div>
+
+            <!-- INFINITE SPATIAL ARCHITECTURE CANVAS (Graphs, Views, Previews, 44 Codegen Targets & Live Panels) -->
+            <div class="spatial-canvas-stage" id="spatialCanvasStage" hidden></div>
 
             <!-- MACRO APP FLOW ARCHITECTURE EDITOR (Views & ViewModels as Nodes) -->
             <div class="appflow-stage" id="appFlowStage" hidden></div>

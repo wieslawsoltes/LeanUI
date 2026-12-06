@@ -8,19 +8,22 @@ import type {
   ModuleContractPort,
   ModuleKind,
   ScratchpadBoard,
+  SpatialCanvasDocument,
   SpecGraph,
   WorkflowLink
 } from '../types.js';
 import { cloneGraph, sanitizeIdent, uid } from '../utils.js';
 import { getSolutionGraphIndex } from './scale-index.js';
+import { normalizeSpatialCanvasDocument } from './spatial-canvas.js';
 
 export interface SolutionTreeRow {
   id: string;
-  rowType: 'project' | 'folder' | 'module';
+  rowType: 'project' | 'folder' | 'module' | 'canvas';
   depth: number;
   label: string;
   projectId: string;
   moduleId?: string;
+  canvasId?: string;
   folderPath?: string;
   kind?: ModuleKind;
   color?: string;
@@ -28,6 +31,7 @@ export interface SolutionTreeRow {
   expanded?: boolean;
   tags?: string[];
   nodeCount?: number;
+  cardCount?: number;
 }
 
 export function normalizeFolderPath(raw?: string, fallback = 'Views'): string {
@@ -170,6 +174,11 @@ export function deleteProjectFromSolution(solution: LeanUISolution, projectId: s
   if (removedModIds.has(solution.activeModuleId)) {
     solution.activeModuleId = getAllModules(solution)[0]?.module.id ?? '';
   }
+  if (solution.canvases) {
+    for (const c of solution.canvases) {
+      if (c.projectId === projectId) c.projectId = undefined;
+    }
+  }
   solution.updatedAt = new Date().toISOString();
   return true;
 }
@@ -289,7 +298,9 @@ const VALID_MODULE_KINDS = new Set<ModuleKind>([
   'proof',
   'design',
   'data',
-  'workflow'
+  'workflow',
+  'domain',
+  'service'
 ]);
 
 /** Validate, migrate (v1 -> v2), and normalize any `.leanui-sln.json` string or object. */
@@ -411,6 +422,12 @@ export function parseAndNormalizeSolution(input: string | unknown): LeanUISoluti
       )
     : undefined;
 
+  const canvases: SpatialCanvasDocument[] | undefined = Array.isArray(obj.canvases)
+    ? obj.canvases
+        .map((c, idx) => normalizeSpatialCanvasDocument(c, idx + 1))
+        .filter((c): c is SpatialCanvasDocument => Boolean(c))
+    : undefined;
+
   return {
     id: typeof obj.id === 'string' && obj.id.trim() ? obj.id : uid('sln'),
     name: typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : 'Untitled Solution',
@@ -423,6 +440,7 @@ export function parseAndNormalizeSolution(input: string | unknown): LeanUISoluti
     ...(entryModuleId ? { entryModuleId } : {}),
     ...(appFlowLayout ? { appFlowLayout } : {}),
     ...(scratchpads && scratchpads.length > 0 ? { scratchpads } : {}),
+    ...(canvases && canvases.length > 0 ? { canvases } : {}),
     projects,
     workflows
   };
@@ -1746,6 +1764,50 @@ export function flattenSolutionTree(
   const isFiltering = q.length > 0 || kindFilter !== 'all';
   const rows: SolutionTreeRow[] = [];
 
+  const allCanvases = solution.canvases ?? [];
+  const validProjIds = new Set(solution.projects.map((p) => p.id));
+
+  // Emit Solution-level Spatial Canvases folder when present (hidden only if filtered to a specific module kind)
+  const solutionCanvases = allCanvases.filter((c) => {
+    if (c.projectId && validProjIds.has(c.projectId)) return false;
+    if (kindFilter !== 'all') return false;
+    if (!q) return true;
+    return (
+      c.name.toLowerCase().includes(q) ||
+      (c.description || '').toLowerCase().includes(q) ||
+      'canvas'.includes(q)
+    );
+  });
+
+  if (solutionCanvases.length > 0) {
+    const slnCanvasFolderId = '__solution__::canvases';
+    const slnCanvasExpanded = isFiltering || expandedIds.has(slnCanvasFolderId) || !expandedIds.has('__collapsed_sln_canvases__');
+    rows.push({
+      id: slnCanvasFolderId,
+      rowType: 'folder',
+      depth: 0,
+      label: 'Solution Canvases',
+      projectId: '__solution__',
+      folderPath: 'Canvases',
+      count: solutionCanvases.length,
+      expanded: slnCanvasExpanded
+    });
+    if (slnCanvasExpanded) {
+      for (const c of solutionCanvases) {
+        rows.push({
+          id: `canvas_row:${c.id}`,
+          rowType: 'canvas',
+          depth: 1,
+          label: `${c.name}.canvas`,
+          projectId: '__solution__',
+          folderPath: c.folder || 'Canvases',
+          canvasId: c.id,
+          cardCount: c.cards.filter((x) => x.kind !== 'group').length
+        });
+      }
+    }
+  }
+
   for (const proj of solution.projects) {
     const matchingModules = proj.modules.filter((m) => {
       if (kindFilter !== 'all' && m.kind !== kindFilter) return false;
@@ -1758,7 +1820,19 @@ export function flattenSolutionTree(
       );
     });
 
-    if (isFiltering && matchingModules.length === 0) continue;
+    const matchingProjCanvases = allCanvases.filter((c) => {
+      if (c.projectId !== proj.id) return false;
+      if (kindFilter !== 'all') return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        (c.folder || 'Canvases').toLowerCase().includes(q) ||
+        proj.name.toLowerCase().includes(q) ||
+        'canvas'.includes(q)
+      );
+    });
+
+    if (isFiltering && matchingModules.length === 0 && matchingProjCanvases.length === 0) continue;
 
     const projExpanded = isFiltering || expandedIds.has(proj.id);
     rows.push({
@@ -1768,19 +1842,20 @@ export function flattenSolutionTree(
       label: proj.name,
       projectId: proj.id,
       color: proj.color,
-      count: matchingModules.length,
+      count: matchingModules.length + matchingProjCanvases.length,
       expanded: projExpanded
     });
 
     if (!projExpanded) continue;
 
-    // Build nested folder tree (supports slash-separated paths like "Proofs/Logic" + explicit empty folders)
+    // Build nested folder tree (supports slash-separated paths like "Proofs/Logic" + explicit empty folders + Canvases)
     interface FolderTreeNode {
       name: string;
       path: string;
       children: Map<string, FolderTreeNode>;
       modules: LeanUIModule[];
-      totalModules: number;
+      canvases: SpatialCanvasDocument[];
+      totalItems: number;
     }
 
     const rootFolderNode: FolderTreeNode = {
@@ -1788,7 +1863,8 @@ export function flattenSolutionTree(
       path: '',
       children: new Map(),
       modules: [],
-      totalModules: 0
+      canvases: [],
+      totalItems: 0
     };
 
     const ensureFolderNode = (rawPath: string): FolderTreeNode => {
@@ -1800,7 +1876,7 @@ export function flattenSolutionTree(
         acc = acc ? `${acc}/${seg}` : seg;
         let child = cur.children.get(seg);
         if (!child) {
-          child = { name: seg, path: acc, children: new Map(), modules: [], totalModules: 0 };
+          child = { name: seg, path: acc, children: new Map(), modules: [], canvases: [], totalItems: 0 };
           cur.children.set(seg, child);
         }
         cur = child;
@@ -1820,12 +1896,17 @@ export function flattenSolutionTree(
       node.modules.push(m);
     }
 
+    for (const c of matchingProjCanvases) {
+      const node = ensureFolderNode(c.folder || 'Canvases');
+      node.canvases.push(c);
+    }
+
     const computeCounts = (node: FolderTreeNode): number => {
-      let total = node.modules.length;
+      let total = node.modules.length + node.canvases.length;
       for (const child of node.children.values()) {
         total += computeCounts(child);
       }
-      node.totalModules = total;
+      node.totalItems = total;
       return total;
     };
     computeCounts(rootFolderNode);
@@ -1833,7 +1914,7 @@ export function flattenSolutionTree(
     const emitFolderChildren = (parent: FolderTreeNode, depth: number) => {
       const sortedFolders = [...parent.children.values()].sort((a, b) => a.name.localeCompare(b.name));
       for (const folder of sortedFolders) {
-        if (isFiltering && folder.totalModules === 0) continue;
+        if (isFiltering && folder.totalItems === 0) continue;
         const folderId = `${proj.id}::folder::${folder.path}`;
         const folderExpanded = isFiltering || expandedIds.has(folderId);
         rows.push({
@@ -1843,11 +1924,23 @@ export function flattenSolutionTree(
           label: folder.name,
           projectId: proj.id,
           folderPath: folder.path,
-          count: folder.totalModules,
+          count: folder.totalItems,
           expanded: folderExpanded
         });
         if (!folderExpanded) continue;
         emitFolderChildren(folder, depth + 1);
+        for (const c of folder.canvases) {
+          rows.push({
+            id: `canvas_row:${c.id}`,
+            rowType: 'canvas',
+            depth: depth + 1,
+            label: `${c.name}.canvas`,
+            projectId: proj.id,
+            folderPath: folder.path,
+            canvasId: c.id,
+            cardCount: c.cards.filter((x) => x.kind !== 'group').length
+          });
+        }
         for (const mod of folder.modules) {
           rows.push({
             id: mod.id,
@@ -1880,3 +1973,4 @@ export * from './architecture.js';
 export * from './module-graph.js';
 export * from './scale-index.js';
 export * from './scratchpad.js';
+export * from './spatial-canvas.js';

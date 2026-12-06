@@ -151,6 +151,15 @@ export async function connectAndWriteLocalFolder(solution: LeanUISolution, pickN
       written++;
     }
 
+    // Also persist each Infinite Spatial Canvas as a first-class `.leanui-canvas.json` file under canvases/
+    if (solution.canvases && solution.canvases.length > 0) {
+      const canvasesDir = await root.getDirectoryHandle('canvases', { create: true });
+      for (const cdoc of solution.canvases) {
+        const cname = sanitizeIdent(cdoc.name, 'Canvas');
+        await writeTextFile(canvasesDir, `${cname}.leanui-canvas.json`, JSON.stringify(cdoc, null, 2));
+      }
+    }
+
     showToast(`✓ Synced ${written} module(s) & folders to '${root.name}'`);
     return { ok: true, folderName: root.name, writtenCount: written };
   } catch (err) {

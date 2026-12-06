@@ -1,23 +1,29 @@
 import {
+  addSpatialCanvasToSolution,
   createFolderInProject,
   createModuleFromGraph,
   deleteFolderInProject,
   deleteModuleFromSolution,
   deleteProjectFromSolution,
+  deleteSpatialCanvasFromSolution,
   duplicateModuleInSolution,
+  duplicateSpatialCanvasInSolution,
   escapeHtml,
   findModuleInSolution,
+  findSpatialCanvasInSolution,
   flattenSolutionTree,
   generateLargeScaleSolution,
   getAllModules,
   getProjectFolders,
   moveModuleToFolder,
   normalizeFolderPath,
+  normalizeSpatialCanvasDocument,
   parseAndNormalizeSolution,
   renameFolderInProject,
   renameModuleInSolution,
   renameProject,
   renameSolution,
+  renameSpatialCanvasInSolution,
   sanitizeIdent,
   type ModuleKind,
   type SolutionTreeRow,
@@ -127,6 +133,7 @@ export class SolutionExplorerController {
       this.showTreeContextMenu(e.clientX, e.clientY, [
         { label: '+ Add New Project…', onClick: () => openNewProjectDialog(this.state, this.callbacks) },
         { label: '+ Add New Item / Module…', onClick: () => openNewItemDialog(this.state, this.callbacks) },
+        { label: '✦ New Infinite Spatial Canvas (Wizard)…', onClick: () => this.callbacks.openSpatialCanvasWizard?.() },
         { sep: true },
         { label: '✓ Verify Entire Solution', onClick: () => this.callbacks.verifyEntireSolution() },
         { label: '× Close All Open Documents', onClick: () => document.getElementById('closeAllDocsMenuBtn')?.click() },
@@ -288,6 +295,7 @@ export class SolutionExplorerController {
           { kind: 'item', icon: '📁', label: 'Sync with Local Folder…', onSelect: () => trigger('explorerSyncFolderBtn') },
           { kind: 'separator' },
           { kind: 'heading', label: 'Workspace & Scale Tools' },
+          { kind: 'item', icon: '✦', label: 'New Infinite Spatial Canvas (Wizard)…', tone: 'accent', onSelect: () => this.callbacks.openSpatialCanvasWizard?.() },
           { kind: 'item', icon: '📁', label: 'New Folder / Subfolder…', onSelect: () => trigger('explorerNewFolderBtn') },
           { kind: 'item', icon: '⇄', label: 'Open Cross-Module Workflow', onSelect: () => trigger('explorerWorkflowBtn') },
           { kind: 'item', icon: '⚡', label: 'Generate 10,000-Module Benchmark', onSelect: () => trigger('explorerScaleBenchBtn') },
@@ -322,6 +330,15 @@ export class SolutionExplorerController {
               saveSolutionToBrowser(sln);
               this.callbacks.loadSolution(sln);
               showToast(`✓ Opened Solution '${sln.name}' from ${file.name}`);
+            } else if (Array.isArray(parsed.cards) && typeof parsed.layoutMode === 'string') {
+              const canvas = normalizeSpatialCanvasDocument(parsed);
+              if (canvas) {
+                addSpatialCanvasToSolution(this.state.solution, canvas);
+                saveSolutionToBrowser(this.state.solution);
+                this.render();
+                this.callbacks.openSpatialCanvasTab?.(canvas.id);
+                showToast(`✓ Imported Spatial Canvas '${canvas.name}'`);
+              }
             } else if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
               const graph = parsed as unknown as SpecGraph;
               const targetProj = this.state.solution.projects[0];
@@ -477,6 +494,19 @@ export class SolutionExplorerController {
             </span>
           </div>`;
         }
+        if (row.rowType === 'canvas' && row.canvasId) {
+          const isActiveCanvas =
+            this.state.centerStageMode === 'spatial_canvas' && this.state.activeSpatialCanvasId === row.canvasId;
+          return `<div class="tree-row tree-module tree-canvas${isActiveCanvas ? ' active' : ''}" style="padding-left:${pad}px" data-open-canvas="${escapeHtml(row.canvasId)}" title="${escapeHtml(row.label)} (Infinite Spatial Canvas • ${row.cardCount ?? 0} cards)">
+            <span class="tree-mod-ico" aria-hidden="true">∞</span>
+            <span class="tree-label">${escapeHtml(row.label)}</span>
+            <span class="tree-node-cnt">${row.cardCount ?? 0}</span>
+            <span class="tree-row-actions">
+              <button type="button" class="tree-act-btn" data-ren-canvas="${escapeHtml(row.canvasId)}" title="Rename canvas">${renderIcon('pencil', { size: 11 })}</button>
+              <button type="button" class="tree-del-btn" data-del-canvas="${escapeHtml(row.canvasId)}" title="Delete canvas">${renderIcon('close', { size: 11 })}</button>
+            </span>
+          </div>`;
+        }
         const meta = MODULE_KIND_META[row.kind || 'screen'] || MODULE_KIND_META.screen;
         const isActive = row.moduleId === this.state.activeModuleId;
         const mRes = row.moduleId ? modResults?.get(row.moduleId) : null;
@@ -508,9 +538,109 @@ export class SolutionExplorerController {
       el.addEventListener('click', (e) => {
         if ((e.target as HTMLElement).closest('.tree-row-actions')) return;
         const id = el.dataset.treeToggle!;
+        if (id === '__solution__::canvases') {
+          if (this.state.explorerExpandedIds.has('__collapsed_sln_canvases__')) {
+            this.state.explorerExpandedIds.delete('__collapsed_sln_canvases__');
+            this.state.explorerExpandedIds.add(id);
+          } else {
+            this.state.explorerExpandedIds.delete(id);
+            this.state.explorerExpandedIds.add('__collapsed_sln_canvases__');
+          }
+          this.render();
+          return;
+        }
         if (this.state.explorerExpandedIds.has(id)) this.state.explorerExpandedIds.delete(id);
         else this.state.explorerExpandedIds.add(id);
         this.render();
+      });
+    });
+
+    // Open / Manage Spatial Canvas files
+    this.viewportEl.querySelectorAll<HTMLElement>('[data-open-canvas]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('.tree-row-actions')) return;
+        const cid = el.dataset.openCanvas;
+        if (cid) this.callbacks.openSpatialCanvasTab?.(cid);
+      });
+      el.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const cid = el.dataset.openCanvas;
+        if (!cid) return;
+        const cdoc = findSpatialCanvasInSolution(this.state.solution, cid);
+        if (!cdoc) return;
+        this.showTreeContextMenu(e.clientX, e.clientY, [
+          { label: `Open '${cdoc.name}.canvas'`, onClick: () => this.callbacks.openSpatialCanvasTab?.(cid) },
+          {
+            label: 'Rename Canvas…',
+            onClick: () => {
+              const next = window.prompt('Rename Spatial Canvas:', cdoc.name);
+              if (!next || !next.trim()) return;
+              renameSpatialCanvasInSolution(this.state.solution, cid, next);
+              saveSolutionToBrowser(this.state.solution);
+              this.render();
+              this.callbacks.renderDocumentTabs?.();
+              showToast(`Renamed canvas to '${cdoc.name}'`);
+            }
+          },
+          {
+            label: 'Duplicate Canvas',
+            onClick: () => {
+              const dup = duplicateSpatialCanvasInSolution(this.state.solution, cid);
+              if (dup) {
+                saveSolutionToBrowser(this.state.solution);
+                this.render();
+                this.callbacks.openSpatialCanvasTab?.(dup.id);
+                showToast(`Duplicated canvas '${dup.name}'`);
+              }
+            }
+          },
+          {
+            label: 'Export Canvas (.leanui-canvas.json)',
+            onClick: () => {
+              downloadFile(`${sanitizeIdent(cdoc.name, 'Canvas')}.leanui-canvas.json`, JSON.stringify(cdoc, null, 2), 'application/json;charset=utf-8');
+            }
+          },
+          { sep: true },
+          {
+            label: 'Delete Canvas',
+            danger: true,
+            onClick: () => {
+              if (!window.confirm(`Delete Spatial Canvas '${cdoc.name}'?`)) return;
+              deleteSpatialCanvasFromSolution(this.state.solution, cid);
+              saveSolutionToBrowser(this.state.solution);
+              this.render();
+              showToast(`Deleted canvas '${cdoc.name}'`);
+            }
+          }
+        ]);
+      });
+    });
+
+    this.viewportEl.querySelectorAll<HTMLButtonElement>('[data-ren-canvas]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const cid = btn.dataset.renCanvas!;
+        const cdoc = findSpatialCanvasInSolution(this.state.solution, cid);
+        if (!cdoc) return;
+        const next = window.prompt('Rename Spatial Canvas:', cdoc.name);
+        if (!next || !next.trim()) return;
+        renameSpatialCanvasInSolution(this.state.solution, cid, next);
+        saveSolutionToBrowser(this.state.solution);
+        this.render();
+        this.callbacks.renderDocumentTabs?.();
+      });
+    });
+
+    this.viewportEl.querySelectorAll<HTMLButtonElement>('[data-del-canvas]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const cid = btn.dataset.delCanvas!;
+        const cdoc = findSpatialCanvasInSolution(this.state.solution, cid);
+        if (!cdoc || !window.confirm(`Delete Spatial Canvas '${cdoc.name}'?`)) return;
+        deleteSpatialCanvasFromSolution(this.state.solution, cid);
+        saveSolutionToBrowser(this.state.solution);
+        this.render();
+        showToast(`Deleted canvas '${cdoc.name}'`);
       });
     });
 
@@ -583,6 +713,7 @@ export class SolutionExplorerController {
         if (!proj) return;
         this.showTreeContextMenu(e.clientX, e.clientY, [
           { label: '+ Add Item from Template…', onClick: () => openNewItemDialog(this.state, this.callbacks, { projectId: projId }) },
+          { label: '✦ New Infinite Canvas for Project…', onClick: () => this.callbacks.openSpatialCanvasWizard?.({ defaultProjectId: projId }) },
           { label: '+ New Folder…', onClick: () => this.promptNewFolder(projId) },
           { sep: true, label: '' },
           {

@@ -61,6 +61,10 @@ import {
   dropStateFieldOntoScratchpad,
   wireScratchpadCardFieldToCard
 } from './scratchpad-stage.js';
+import {
+  dropModuleOntoSpatialCanvas,
+  dropModulesBatchOntoSpatialCanvas
+} from './spatial-canvas-stage.js';
 import { moveModuleInExplorer } from './solution-explorer.js';
 import { announceDndStatus, type StudioDragPayload } from './studio-dnd-types.js';
 import { dropModuleOntoWorkflowLane, wireModulesInWorkflow } from './workflow-view.js';
@@ -79,6 +83,7 @@ interface ResolvedDropTarget {
     | 'scratchpad_card'
     | 'scratchpad_data'
     | 'scratchpad_canvas'
+    | 'spatial_canvas'
     | 'multiview_tile'
     | 'multiview_tile_foot'
     | 'multiview_grid'
@@ -703,6 +708,34 @@ function resolveDropTarget(
         label: `+ Embed ${payload.moduleName} ref into active view`,
         accentMode: 'valid',
         highlightEl: previewMount,
+        highlightClass: 'studio-dnd-surface-active'
+      };
+    }
+  }
+
+  // E0. Infinite Spatial Canvas Stage (`#scViewport`)
+  const scVp = document.getElementById('scViewport');
+  if (pointInEl(scVp, cx, cy)) {
+    if (
+      payload.type === 'solution_module' ||
+      payload.type === 'multiview_tile' ||
+      payload.type === 'workflow_card'
+    ) {
+      return {
+        kind: 'spatial_canvas',
+        label: `+ Place '${payload.moduleName}' on Infinite Canvas`,
+        accentMode: 'valid',
+        highlightEl: scVp,
+        highlightClass: 'studio-dnd-surface-active'
+      };
+    }
+    if (payload.type === 'solution_folder' || payload.type === 'solution_project') {
+      const label = payload.type === 'solution_folder' ? payload.folderPath : payload.projectName;
+      return {
+        kind: 'spatial_canvas',
+        label: `+ Place ${Math.min(32, payload.moduleIds.length)} module(s) from '${label}' on Canvas`,
+        accentMode: 'valid',
+        highlightEl: scVp,
         highlightClass: 'studio-dnd-surface-active'
       };
     }
@@ -1532,6 +1565,20 @@ export function initUniversalStudioDragDrop(
             if (spec) {
               callbacks.dropNodeFromPalette(spec.kind, { x: 420, y: 120 }, { extraProps: spec.extraProps });
             }
+          }
+          return;
+        }
+        case 'spatial_canvas': {
+          if (
+            payload.type === 'solution_module' ||
+            payload.type === 'multiview_tile' ||
+            payload.type === 'workflow_card'
+          ) {
+            dropModuleOntoSpatialCanvas(state, callbacks, payload.moduleId, cx, cy);
+          } else if (payload.type === 'solution_folder') {
+            dropModulesBatchOntoSpatialCanvas(state, callbacks, payload.moduleIds, cx, cy, payload.folderPath);
+          } else if (payload.type === 'solution_project') {
+            dropModulesBatchOntoSpatialCanvas(state, callbacks, payload.moduleIds, cx, cy, payload.projectName);
           }
           return;
         }

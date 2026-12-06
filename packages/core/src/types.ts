@@ -5661,6 +5661,120 @@ export interface SolutionAppFlowLayout {
   collapsedProjects?: string[];
 }
 
+/* Infinite Spatial Architecture Canvas Types (Persisted First-Class Solution Files) */
+export type SpatialCanvasCardKind =
+  | 'graph'
+  | 'preview'
+  | 'design'
+  | 'code'
+  | 'spec'
+  | 'panel'
+  | 'group'
+  | 'note';
+
+export type SpatialCanvasPanelKind =
+  | 'debug'
+  | 'monitor'
+  | 'proofs'
+  | 'console'
+  | 'inspector'
+  | 'scm'
+  | 'mcp'
+  | 'simulator';
+
+export type SpatialCanvasLayoutMode =
+  | 'mvvm_pipeline'
+  | 'project_swimlanes'
+  | 'semantic_flow'
+  | 'compact_grid'
+  | 'radial';
+
+export type SpatialCanvasLinkKind =
+  | 'viewmodel_binding'
+  | 'model_data'
+  | 'module_dependency'
+  | 'code_projection'
+  | 'live_preview'
+  | 'verification'
+  | 'custom';
+
+export interface SpatialCanvasCard {
+  id: string;
+  kind: SpatialCanvasCardKind;
+  title: string;
+  subtitle?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  zIndex?: number;
+  collapsed?: boolean;
+  locked?: boolean;
+  pinned?: boolean;
+  color?: string;
+  /** Semantic owner project ID in the Solution. */
+  projectId?: string;
+  /** Semantic source module ID in the Solution (for graph, preview, design, code, spec). */
+  moduleId?: string;
+  /** Cached module semantic role for instant O(1) filtering/LOD styling. */
+  moduleKind?: ModuleKind;
+  /** Codegen target ID (any of the 44 targets, e.g. 'lean', 'tsx', 'vue', 'flutter', 'uno', 'ferro'). */
+  codeTarget?: string;
+  /** Embedded interactive Studio panel kind when `kind === 'panel'`. */
+  panelKind?: SpatialCanvasPanelKind;
+  /** Spec format when `kind === 'spec'`. */
+  specFormat?: 'leanui_json' | 'lakefile' | 'lean_spec';
+  /** Freeform markdown/plain text when `kind === 'note'`. */
+  noteText?: string;
+  /** Optional custom tags for search & grouping. */
+  tags?: string[];
+  /** Optional parent group frame card ID. */
+  groupFrameId?: string;
+}
+
+export interface SpatialCanvasLink {
+  id: string;
+  fromCardId: string;
+  toCardId: string;
+  kind: SpatialCanvasLinkKind;
+  label?: string;
+  /** True when dynamically inferred from Solution semantic graph; false/undefined when user-authored. */
+  auto?: boolean;
+  color?: string;
+  dashed?: boolean;
+}
+
+export interface SpatialCanvasFilterState {
+  scope: 'solution' | 'project';
+  projectIds: string[];
+  cardKinds: SpatialCanvasCardKind[];
+  moduleKinds: ModuleKind[];
+  codeCategories: string[];
+  verificationStatus: 'all' | 'verified' | 'issues';
+  searchQuery: string;
+  filterMode: 'hide' | 'dim';
+  showAutoLinks: boolean;
+  showCustomLinks: boolean;
+  focusSemanticNeighborhood: boolean;
+}
+
+export interface SpatialCanvasDocument {
+  id: string;
+  name: string;
+  description?: string;
+  /** Owning project ID in the Solution tree, or empty/undefined for Solution-level canvases. */
+  projectId?: string;
+  /** Folder path inside the owning project (default 'Canvases'). */
+  folder?: string;
+  layoutMode: SpatialCanvasLayoutMode;
+  cards: SpatialCanvasCard[];
+  links: SpatialCanvasLink[];
+  filters?: Partial<SpatialCanvasFilterState>;
+  viewport?: { panX: number; panY: number; zoom: number };
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface LeanUISolution {
   id: string;
   name: string;
@@ -5676,6 +5790,8 @@ export interface LeanUISolution {
   appFlowLayout?: SolutionAppFlowLayout;
   /** Persisted freeform Multi-View Scratchpad boards with live preview cards & wired test data. */
   scratchpads?: ScratchpadBoard[];
+  /** Persisted Infinite Spatial Architecture Canvases saved in the Solution & Solution Explorer tree. */
+  canvases?: SpatialCanvasDocument[];
   projects: LeanUIProject[];
   workflows: WorkflowLink[];
 }
