@@ -6,6 +6,7 @@ import { cloneGraph, uid } from '../utils.js';
 import { auditDesignHeuristics, autoFixDesignHeuristics } from '../vector-design/index.js';
 import { exportDesignFile, exportGraphToSketchJsonBundle } from '../design-interop/index.js';
 import { createInitialOsHardwareRuntime, extractOsHardwareGraphSummary } from '../os-hardware/index.js';
+import { createInitialFrameworkUxRuntime, extractFrameworkUxSummary } from '../framework-ux/index.js';
 import {
   applySingleHunkToGraph,
   commitChanges,
@@ -534,6 +535,26 @@ export function executeBuiltInAgentCommand(
       markdownReport: report,
       focusNodeIds: sum.allNodes.map((n) => n.id),
       traceEntry: makeTrace('leanui_inspect_os_hardware', `Inspected ${sum.allNodes.length} OS/HW nodes`, sum.allNodes.map((n) => n.id))
+    };
+  }
+
+  // 5d. /router, /animate, /a11y, /ux — Inspect Cross-Framework UX capabilities
+  if (lower.startsWith('/router') || lower.startsWith('/animate') || lower.startsWith('/a11y') || lower.startsWith('/ux')) {
+    const ux = extractFrameworkUxSummary(workingGraph);
+    const rt = createInitialFrameworkUxRuntime(workingGraph);
+    const report =
+      `### Cross-Framework Modern UI Capabilities Audit\n` +
+      `- **Active Pillars (${ux.activePillars.length}):** ${ux.activePillars.join(', ') || 'none configured yet'}\n` +
+      `- **Motion & Springs:** ${ux.animations.length} animation atom(s), ${ux.motionControllers.length} controller(s) · reducedMotion=${rt.reducedMotion}\n` +
+      `- **Router & Deep Links:** ${ux.routes.length} route(s), ${ux.routers.length} router(s) · current=\`${rt.currentRoute}\`\n` +
+      `- **A11y, i18n/RTL & Shortcuts:** ${ux.a11yNodes.length} a11y node(s), ${ux.locales.length} locale(s) (\`${rt.locale}\` / \`${rt.direction.toUpperCase()}\`), ${ux.shortcuts.length} shortcut(s)\n` +
+      `- **Responsive, Overlays, Async & VirtualList:** ${ux.breakpoints.length} breakpoint(s) (\`${rt.activeBreakpoint}\`), ${ux.overlays.length} overlay(s), ${ux.asyncBoundaries.length} async boundary(ies), ${ux.virtualLists.length} virtual list(s)\n\n` +
+      `All **26 CodeGen targets** emit native Router, Spring Motion, A11y/i18n/RTL, Breakpoints, Overlays, Async Suspense & Virtualized List implementations automatically.`;
+    return {
+      ok: true,
+      message: `Cross-Framework UX audit ready (${ux.activePillars.length} active pillars across 26 targets).`,
+      markdownReport: report,
+      traceEntry: makeTrace('leanui_inspect_framework_ux', `Inspected ${ux.activePillars.length} UX pillars`, [])
     };
   }
 

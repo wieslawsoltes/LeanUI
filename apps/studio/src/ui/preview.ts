@@ -75,6 +75,7 @@ import {
 import { evaluateDebugBreakpoint } from './debugger.js';
 import { mountDesignArtboardWorkbench, mountDesignSystemBoardWorkbench } from './design-preview-workbench.js';
 import { mountHwMobileWorkbench, mountOsIntegrationWorkbench } from './os-hardware-workbench.js';
+import { mountFrameworkUxWorkbench, mountVirtualListView } from './framework-ux-workbench.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { getConnectedModules, renderLiveModuleUi } from './module-live-renderer.js';
 import { annotatePreviewDom } from './preview-wysiwyg.js';
@@ -976,6 +977,18 @@ function renderTemplateSceneNode(
       const el = document.createElement('div');
       el.className = 'gen-hw-workbench-stub';
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#10b981">📱 HwMobileWorkbench · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'ui_virtual_list': {
+      const el = document.createElement('div');
+      el.className = 'gen-virtual-list-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#0ea5e9">⚡ VirtualList · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'ui_framework_workbench': {
+      const el = document.createElement('div');
+      el.className = 'gen-ux-workbench-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#7c3aed">✨ FrameworkUxWorkbench · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
       return wrapSelectable(el);
     }
     case 'ui_atom': {
@@ -2645,7 +2658,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
-    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench' || node.kind === 'hmi_dcs_console' || node.kind === 'hmi_trend_historian' || node.kind === 'ui_shader_surface' || node.kind === 'shader_compute_studio' || node.kind === 'matrix_workbench_view' || node.kind === 'dynsys_scope_view' || node.kind === 'design_artboard_view' || node.kind === 'design_system_board' || node.kind === 'os_integration_workbench' || node.kind === 'hw_mobile_workbench') {
+    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench' || node.kind === 'hmi_dcs_console' || node.kind === 'hmi_trend_historian' || node.kind === 'ui_shader_surface' || node.kind === 'shader_compute_studio' || node.kind === 'matrix_workbench_view' || node.kind === 'dynsys_scope_view' || node.kind === 'design_artboard_view' || node.kind === 'design_system_board' || node.kind === 'os_integration_workbench' || node.kind === 'hw_mobile_workbench' || node.kind === 'ui_virtual_list' || node.kind === 'ui_framework_workbench') {
       const box = document.createElement('div');
       box.className = `gen-${node.kind}-wrap`;
       box.dataset.previewNodeId = node.id;
@@ -4249,6 +4262,18 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!box) return;
     mountHwMobileWorkbench(box, graph, node);
+  });
+
+  getNodesByKind(graph.nodes, 'ui_virtual_list').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountVirtualListView(box, graph, node);
+  });
+
+  getNodesByKind(graph.nodes, 'ui_framework_workbench').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountFrameworkUxWorkbench(box, graph, node);
   });
 
   getNodesByKind(graph.nodes, 'ui_atom').forEach((node) => {

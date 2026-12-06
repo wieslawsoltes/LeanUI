@@ -46,6 +46,7 @@ import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-
 import { mountMatrixEngineWorkbench, mountDynSysScopeWorkbench } from './matrix-dynsys-workbench.js';
 import { mountDesignArtboardWorkbench, mountDesignSystemBoardWorkbench } from './design-preview-workbench.js';
 import { mountHwMobileWorkbench, mountOsIntegrationWorkbench } from './os-hardware-workbench.js';
+import { mountFrameworkUxWorkbench, mountVirtualListView } from './framework-ux-workbench.js';
 import { applyUiShaderEffectToElement, mountShaderComputeStudioControl, mountUiShaderSurfaceControl } from './shader-renderer.js';
 
 export interface ConnectedModuleLink {
@@ -1395,6 +1396,20 @@ export function renderLiveModuleUi(args: {
       const box = document.createElement('div');
       box.className = 'gen-hw_mobile_workbench-wrap';
       mountHwMobileWorkbench(box, graph, node);
+      return box;
+    }
+
+    if (node.kind === 'ui_virtual_list') {
+      const box = document.createElement('div');
+      box.className = 'gen-ui_virtual_list-wrap';
+      mountVirtualListView(box, graph, node);
+      return box;
+    }
+
+    if (node.kind === 'ui_framework_workbench') {
+      const box = document.createElement('div');
+      box.className = 'gen-ui_framework_workbench-wrap';
+      mountFrameworkUxWorkbench(box, graph, node);
       return box;
     }
 

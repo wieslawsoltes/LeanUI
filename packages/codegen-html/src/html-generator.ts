@@ -509,6 +509,12 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     if (node.kind === 'hw_mobile_workbench') {
       return `${pad}<section data-hw-workbench="${escapeHtml(node.name)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc"><strong>${escapeHtml(node.title || node.name)}</strong><div style="font-size:12px;color:#475569;margin-top:4px">Camera · BLE · Serial UART · USB/HID · NFC · Biometrics · Multi-Touch &amp; Haptics</div></section>`;
     }
+    if (node.kind === 'ui_virtual_list') {
+      return `${pad}<section data-virtual-list="${escapeHtml(node.name)}" role="list" aria-label="${escapeHtml(node.ariaLabel || node.title)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc"><strong>${escapeHtml(node.title || node.name)}</strong><div style="font-size:12px;color:#475569;margin-top:4px">${node.itemCount} virtualized rows · ${node.itemHeightPx}px row height · Swipe (${escapeHtml(node.swipeLeftAction)} / ${escapeHtml(node.swipeRightAction)})</div></section>`;
+    }
+    if (node.kind === 'ui_framework_workbench') {
+      return `${pad}<section data-framework-ux-workbench="${escapeHtml(node.name)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc"><strong>${escapeHtml(node.title || node.name)}</strong><div style="font-size:12px;color:#475569;margin-top:4px">Declarative Springs · Router &amp; Deep Links · A11y/i18n/RTL · Breakpoints &amp; Overlays · Async Suspense</div></section>`;
+    }
     if (node.kind === 'design_system_board') {
       return `${pad}<section data-design-system="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}"></section>`;
     }

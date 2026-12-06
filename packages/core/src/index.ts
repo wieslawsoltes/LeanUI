@@ -17,6 +17,7 @@ export * from './matrix-dynsys/index.js';
 export * from './vector-design/index.js';
 export * from './design-interop/index.js';
 export * from './os-hardware/index.js';
+export * from './framework-ux/index.js';
 export * from './codegen-semantics/index.js';
 export * from './atomic/index.js';
 export * from './graph/index.js';

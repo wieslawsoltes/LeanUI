@@ -8,6 +8,7 @@ import {
   detectResourceTokenCycles,
   evaluateFullEnv,
   extractOsHardwareGraphSummary,
+  extractFrameworkUxSummary,
   extractTemplatePropRefs,
   extractTemplateResourceKeys,
   findPortDef,
@@ -4026,6 +4027,102 @@ export function verifyGraph(
         nodeId: hub.id,
         message: `Hardware Hub '${hub.name}' has enforcePermissions=false — sensitive peripherals should enforce OS permission guards`
       });
+    }
+  }
+
+  // 6o. Cross-Framework Modern UI Verification (UXF001-UXF004)
+  const effUx = extractFrameworkUxSummary(graph);
+  for (const a of effUx.animations) {
+    if (a.stiffness <= 0 || a.damping <= 0 || a.mass <= 0 || a.durationMs < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'UXF001',
+        nodeId: a.id,
+        message: `Animation '${a.name}' has unstable spring/timing parameters (stiffness=${a.stiffness}, damping=${a.damping}, mass=${a.mass}, durationMs=${a.durationMs})`
+      });
+      invalidNodeIds.add(a.id);
+    }
+  }
+  const seenRoutePaths = new Set<string>();
+  for (const r of effUx.routes) {
+    if (!r.path || !r.path.startsWith('/')) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'UXF002',
+        nodeId: r.id,
+        message: `Route '${r.name}' path '${r.path}' must start with '/'`
+      });
+      invalidNodeIds.add(r.id);
+    } else if (seenRoutePaths.has(r.path)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'UXF002',
+        nodeId: r.id,
+        message: `Duplicate route path '${r.path}' on '${r.name}'`
+      });
+      invalidNodeIds.add(r.id);
+    } else {
+      seenRoutePaths.add(r.path);
+    }
+  }
+  for (const a11y of effUx.a11yNodes) {
+    if (!a11y.ariaLabel || !a11y.ariaLabel.trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'UXF003',
+        nodeId: a11y.id,
+        message: `A11y node '${a11y.name}' requires a non-empty ariaLabel for screen readers`
+      });
+      invalidNodeIds.add(a11y.id);
+    }
+    if (a11y.minTargetPx < 24) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'UXF003',
+        nodeId: a11y.id,
+        message: `A11y node '${a11y.name}' minTargetPx (${a11y.minTargetPx}px) violates WCAG 2.2 minimum target size (>= 24px)`
+      });
+      invalidNodeIds.add(a11y.id);
+    } else if (a11y.minTargetPx < 44) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'UXF003',
+        nodeId: a11y.id,
+        message: `A11y node '${a11y.name}' minTargetPx (${a11y.minTargetPx}px) is below recommended 44px mobile touch target`
+      });
+    }
+  }
+  for (const bp of effUx.breakpoints) {
+    if (bp.minWidthPx < 0 || bp.maxWidthPx <= bp.minWidthPx || bp.columns < 1) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'UXF004',
+        nodeId: bp.id,
+        message: `Breakpoint '${bp.name}' has invalid width range (${bp.minWidthPx}..${bp.maxWidthPx}px) or columns (${bp.columns})`
+      });
+      invalidNodeIds.add(bp.id);
+    }
+  }
+  for (const vl of effUx.virtualLists) {
+    if (vl.itemHeightPx <= 0 || vl.overscan < 1 || vl.itemCount < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'UXF004',
+        nodeId: vl.id,
+        message: `VirtualList '${vl.name}' requires itemHeightPx > 0, overscan >= 1, and itemCount >= 0`
+      });
+      invalidNodeIds.add(vl.id);
+    }
+  }
+  for (const ab of effUx.asyncBoundaries) {
+    if (ab.timeoutMs <= 0 || ab.retryCount < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'UXF004',
+        nodeId: ab.id,
+        message: `AsyncBoundary '${ab.name}' requires timeoutMs > 0 and retryCount >= 0`
+      });
+      invalidNodeIds.add(ab.id);
     }
   }
 

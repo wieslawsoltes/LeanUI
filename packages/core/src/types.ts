@@ -86,7 +86,13 @@ export type PortType =
   | 'OsWindow'
   | 'OsPermission'
   | 'HwDevice'
-  | 'MobileTouch';
+  | 'MobileTouch'
+  | 'UiMotion'
+  | 'UiRoute'
+  | 'UiShortcut'
+  | 'UiA11y'
+  | 'UiLocale'
+  | 'UiOverlay';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic' | 'lean_axiom_atom';
@@ -141,7 +147,14 @@ export type ViewModelNodeKind =
   | 'mobile_touch_atom'
   | 'os_shell_controller'
   | 'mobile_sensor_hub'
-  | 'os_notification_channel';
+  | 'os_notification_channel'
+  | 'ui_route_atom'
+  | 'ui_shortcut_atom'
+  | 'ui_motion_controller'
+  | 'ui_router_controller'
+  | 'ui_a11y_i18n_controller'
+  | 'ui_async_boundary'
+  | 'ui_responsive_shell';
 export type DataNodeKind =
   | 'datasource'
   | 'data_query'
@@ -233,7 +246,12 @@ export type DesignNodeKind =
   | 'design_component'
   | 'design_instance'
   | 'design_page'
-  | 'os_window_atom';
+  | 'os_window_atom'
+  | 'ui_animation_atom'
+  | 'ui_a11y_atom'
+  | 'ui_locale_atom'
+  | 'ui_breakpoint_atom'
+  | 'ui_overlay_atom';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -299,7 +317,9 @@ export type ViewNodeKind =
   | 'design_artboard_view'
   | 'design_system_board'
   | 'os_integration_workbench'
-  | 'hw_mobile_workbench';
+  | 'hw_mobile_workbench'
+  | 'ui_virtual_list'
+  | 'ui_framework_workbench';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1569,7 +1589,14 @@ export type ViewModelNode =
   | MobileTouchAtomNode
   | OsShellControllerNode
   | MobileSensorHubNode
-  | OsNotificationChannelNode;
+  | OsNotificationChannelNode
+  | UiRouteAtomNode
+  | UiShortcutAtomNode
+  | UiMotionControllerNode
+  | UiRouterControllerNode
+  | UiA11yI18nControllerNode
+  | UiAsyncBoundaryNode
+  | UiResponsiveShellNode;
 
 export type DesignNode =
   | StyleTokenNode
@@ -1641,7 +1668,12 @@ export type DesignNode =
   | DesignComponentNode
   | DesignInstanceNode
   | DesignPageNode
-  | OsWindowAtomNode;
+  | OsWindowAtomNode
+  | UiAnimationAtomNode
+  | UiA11yAtomNode
+  | UiLocaleAtomNode
+  | UiBreakpointAtomNode
+  | UiOverlayAtomNode;
 
 /* =========================================================================
  * INDUSTRIAL DCS / SCADA / HMI FOUNDATION (ISA-101, ISA-18.2, IEC 61131-3)
@@ -2884,6 +2916,209 @@ export interface HwMobileWorkbenchNode extends BaseNode {
   showSensors: boolean;
   showPeripherals: boolean;
   showBiometrics: boolean;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/* =========================================================================
+ * CROSS-FRAMEWORK MODERN UI CAPABILITIES LAYER
+ * (Declarative Motion/Springs, Router/DeepLinks, Shortcuts/Focus/DnD,
+ *  A11y/ARIA/UIA/VoiceOver, i18n/RTL, Breakpoints/Overlays, Async/Suspense, Virtualization)
+ * ========================================================================= */
+
+export type UiAnimationKind = 'spring' | 'timing' | 'keyframe' | 'shared_element';
+export type UiShortcutKind = 'keyboard' | 'focus_scope' | 'drag_source' | 'drop_target';
+export type UiOverlayKind = 'context_menu' | 'popover' | 'tooltip' | 'toast' | 'snackbar' | 'command_palette';
+export type UiBreakpointName = 'compact' | 'medium' | 'expanded' | 'large';
+export type UiAsyncStatus = 'idle' | 'loading' | 'success' | 'error';
+
+/** Tier 0 Atomic Declarative Motion / Spring / Keyframe / Shared-Element Transition Primitive. */
+export interface UiAnimationAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'ui_animation_atom';
+  animKind: UiAnimationKind;
+  property: string;
+  fromValue: number;
+  toValue: number;
+  durationMs: number;
+  stiffness: number;
+  damping: number;
+  mass: number;
+  easing: 'linear' | 'ease_in_out' | 'cubic_bezier' | 'spring';
+  sharedTag?: string;
+  respectReducedMotion: boolean;
+}
+
+/** Tier 0 Atomic Declarative Navigation Route & Deep-Link Primitive. */
+export interface UiRouteAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'ui_route_atom';
+  path: string;
+  title: string;
+  deepLinkUri: string;
+  params: string[];
+  transitionKind: 'slide' | 'fade' | 'scale' | 'shared_axis' | 'none';
+  requiresAuth: boolean;
+  guardExpr: string;
+  isDefault: boolean;
+}
+
+/** Tier 0 Atomic Keyboard Accelerator, Focus Scope & Drag-and-Drop Payload Primitive. */
+export interface UiShortcutAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'ui_shortcut_atom';
+  shortcutKind: UiShortcutKind;
+  keys: string;
+  commandName: string;
+  focusOrder: number;
+  trapFocus: boolean;
+  dragMimeTypes: string;
+  actionTarget: string;
+}
+
+/** Tier 0 Atomic Accessibility (ARIA / UIA / VoiceOver / TalkBack / AT-SPI) Primitive. */
+export interface UiA11yAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'ui_a11y_atom';
+  role: 'button' | 'region' | 'dialog' | 'navigation' | 'alert' | 'status' | 'listbox' | 'grid';
+  ariaLabel: string;
+  liveRegion: 'off' | 'polite' | 'assertive';
+  hint: string;
+  keyboardFocusable: boolean;
+  highContrastBorder: boolean;
+  minTargetPx: number;
+}
+
+/** Tier 0 Atomic Internationalization (i18n), Pluralization & BiDi/RTL Locale Entry Primitive. */
+export interface UiLocaleAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'ui_locale_atom';
+  localeCode: string;
+  direction: 'ltr' | 'rtl' | 'auto';
+  messageKey: string;
+  singular: string;
+  plural: string;
+  currency: string;
+  dateFormat: string;
+}
+
+/** Tier 0 Atomic Responsive Viewport / Container-Query Breakpoint Primitive. */
+export interface UiBreakpointAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'ui_breakpoint_atom';
+  breakpointName: UiBreakpointName;
+  minWidthPx: number;
+  maxWidthPx: number;
+  columns: number;
+  layoutMode: 'bottom_bar' | 'nav_rail' | 'drawer' | 'split_view';
+  queryScope: 'viewport' | 'container';
+}
+
+/** Tier 0 Atomic Overlay (Context Menu, Popover, Tooltip, Toast, Snackbar, Command Palette) Primitive. */
+export interface UiOverlayAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'ui_overlay_atom';
+  overlayKind: UiOverlayKind;
+  placement: 'top' | 'bottom' | 'left' | 'right' | 'center' | 'bottom_end';
+  dismissible: boolean;
+  autoDismissMs: number;
+  items: string[];
+  message: string;
+  severity: 'info' | 'success' | 'warning' | 'error';
+}
+
+/** Tier 1 Composite Motion, Spring & Shared-Element Transition Controller (Rule-8 atomic-backed). */
+export interface UiMotionControllerNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'ui_motion_controller';
+  defaultStiffness: number;
+  defaultDamping: number;
+  reducedMotionPolicy: 'respect_os' | 'force_reduced' | 'always_animate';
+  activeTransition: string;
+  timelineDurationMs: number;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Declarative Router, Deep-Link Resolver & Back-Stack Controller. */
+export interface UiRouterControllerNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'ui_router_controller';
+  initialRoute: string;
+  urlScheme: string;
+  historyMode: 'stack' | 'hash' | 'path';
+  fallbackRoute: string;
+  preserveScroll: boolean;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Accessibility, i18n/RTL, Focus & Keyboard Shortcut Controller. */
+export interface UiA11yI18nControllerNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'ui_a11y_i18n_controller';
+  defaultLocale: string;
+  supportedLocales: string[];
+  rtlEnabled: boolean;
+  reducedMotion: boolean;
+  highContrast: boolean;
+  focusRingVisible: boolean;
+  screenReaderAnnouncements: boolean;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Async Suspense, Skeleton, Pull-to-Refresh & ErrorBoundary Controller. */
+export interface UiAsyncBoundaryNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'ui_async_boundary';
+  status: UiAsyncStatus;
+  skeletonKind: 'list' | 'card' | 'table' | 'profile';
+  retryCount: number;
+  timeoutMs: number;
+  fallbackMessage: string;
+  pullToRefreshEnabled: boolean;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Responsive Adaptive Shell & Overlay Queue Controller. */
+export interface UiResponsiveShellNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'ui_responsive_shell';
+  activeBreakpoint: UiBreakpointName;
+  viewportWidthPx: number;
+  adaptiveNavMode: 'bottom_bar' | 'nav_rail' | 'drawer' | 'top_bar';
+  maxToasts: number;
+  commandPaletteShortcut: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 High-Performance Virtualized List / Grid with Infinite Scroll, Pull-to-Refresh & Swipe Actions. */
+export interface UiVirtualListNode extends BaseNode {
+  category: 'view';
+  kind: 'ui_virtual_list';
+  title: string;
+  itemCount: number;
+  itemHeightPx: number;
+  overscan: number;
+  layoutMode: 'list' | 'grid' | 'masonry';
+  pullToRefresh: boolean;
+  infiniteScroll: boolean;
+  swipeLeftAction: string;
+  swipeRightAction: string;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Live Cross-Framework UX Workbench (Motion, Router, A11y/i18n/RTL, Responsive Overlays & Async). */
+export interface UiFrameworkWorkbenchNode extends BaseNode {
+  category: 'view';
+  kind: 'ui_framework_workbench';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  showMotionLab: boolean;
+  showRouterLab: boolean;
+  showA11yI18n: boolean;
+  showResponsiveOverlays: boolean;
+  showAsyncBoundary: boolean;
   ariaLabel?: string;
   subGraph?: SpecGraph;
 }
@@ -4832,7 +5067,9 @@ export type ViewNode =
   | DesignArtboardViewNode
   | DesignSystemBoardNode
   | OsIntegrationWorkbenchNode
-  | HwMobileWorkbenchNode;
+  | HwMobileWorkbenchNode
+  | UiVirtualListNode
+  | UiFrameworkWorkbenchNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -5074,6 +5311,20 @@ export type NodeByKindMap = {
   os_notification_channel: OsNotificationChannelNode;
   os_integration_workbench: OsIntegrationWorkbenchNode;
   hw_mobile_workbench: HwMobileWorkbenchNode;
+  ui_animation_atom: UiAnimationAtomNode;
+  ui_route_atom: UiRouteAtomNode;
+  ui_shortcut_atom: UiShortcutAtomNode;
+  ui_a11y_atom: UiA11yAtomNode;
+  ui_locale_atom: UiLocaleAtomNode;
+  ui_breakpoint_atom: UiBreakpointAtomNode;
+  ui_overlay_atom: UiOverlayAtomNode;
+  ui_motion_controller: UiMotionControllerNode;
+  ui_router_controller: UiRouterControllerNode;
+  ui_a11y_i18n_controller: UiA11yI18nControllerNode;
+  ui_async_boundary: UiAsyncBoundaryNode;
+  ui_responsive_shell: UiResponsiveShellNode;
+  ui_virtual_list: UiVirtualListNode;
+  ui_framework_workbench: UiFrameworkWorkbenchNode;
 };
 
 export interface GraphEdge {
@@ -5152,7 +5403,8 @@ export type PresetKey =
   | 'dynsys_flight_control_studio'
   | 'vector_design_saas_studio'
   | 'design_component_kit_studio'
-  | 'os_hardware_mobile_studio';
+  | 'os_hardware_mobile_studio'
+  | 'framework_ux_studio';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

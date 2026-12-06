@@ -636,6 +636,34 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `🖥 Live OS Shell, Clipboard & Pickers ↗`;
     case 'hw_mobile_workbench':
       return `📱 Live Hardware, Multi-Touch & Sensors ↗`;
+    case 'ui_animation_atom':
+      return `✨ ${node.animKind} · k=${node.stiffness} c=${node.damping}`;
+    case 'ui_route_atom':
+      return `🧭 ${node.path}${node.requiresAuth ? ' 🔒' : ''} · ${node.transitionKind}`;
+    case 'ui_shortcut_atom':
+      return `⌨ ${node.keys} → ${node.commandName}`;
+    case 'ui_a11y_atom':
+      return `♿ ${node.role} · ${node.minTargetPx}px · ${node.liveRegion}`;
+    case 'ui_locale_atom':
+      return `🌐 ${node.localeCode} (${node.direction.toUpperCase()}) · ${node.messageKey}`;
+    case 'ui_breakpoint_atom':
+      return `📐 ${node.breakpointName} (${node.minWidthPx}..${node.maxWidthPx}px)`;
+    case 'ui_overlay_atom':
+      return `💬 ${node.overlayKind} · ${node.placement}`;
+    case 'ui_motion_controller':
+      return `✨ Springs k=${node.defaultStiffness} c=${node.defaultDamping} ↗`;
+    case 'ui_router_controller':
+      return `🧭 ${node.urlScheme}:// · ${node.initialRoute} (${node.historyMode}) ↗`;
+    case 'ui_a11y_i18n_controller':
+      return `♿ ${node.defaultLocale} · ${node.supportedLocales.length} locales ↗`;
+    case 'ui_async_boundary':
+      return `⏳ ${node.status} · retry=${node.retryCount} (${node.timeoutMs}ms) ↗`;
+    case 'ui_responsive_shell':
+      return `📐 ${node.activeBreakpoint} (${node.viewportWidthPx}px · ${node.adaptiveNavMode}) ↗`;
+    case 'ui_virtual_list':
+      return `⚡ ${node.itemCount.toLocaleString()} rows · ${node.itemHeightPx}px ↗`;
+    case 'ui_framework_workbench':
+      return `✨ Live Motion, Router, A11y & Breakpoints ↗`;
   }
 }
 
@@ -1077,6 +1105,34 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'OSBench';
     case 'hw_mobile_workbench':
       return 'HWBench';
+    case 'ui_animation_atom':
+      return 'Spring';
+    case 'ui_route_atom':
+      return 'Route';
+    case 'ui_shortcut_atom':
+      return 'Shortcut';
+    case 'ui_a11y_atom':
+      return 'A11y';
+    case 'ui_locale_atom':
+      return 'i18n/RTL';
+    case 'ui_breakpoint_atom':
+      return 'Breakpt';
+    case 'ui_overlay_atom':
+      return 'Overlay';
+    case 'ui_motion_controller':
+      return 'Motion';
+    case 'ui_router_controller':
+      return 'Router';
+    case 'ui_a11y_i18n_controller':
+      return 'A11y/i18n';
+    case 'ui_async_boundary':
+      return 'Suspense';
+    case 'ui_responsive_shell':
+      return 'RespShell';
+    case 'ui_virtual_list':
+      return 'VirtList';
+    case 'ui_framework_workbench':
+      return 'UXBench';
   }
 }
 

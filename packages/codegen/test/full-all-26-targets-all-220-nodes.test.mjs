@@ -102,10 +102,10 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
   }
 });
 
-test('Exhaustive 49 Presets x 26 Targets matrix (1,274 compilations) succeeds with zero errors', () => {
+test('Exhaustive 50 Presets x 26 Targets matrix (1,300 compilations) succeeds with zero errors', () => {
   const presetKeys = Object.keys(PRESETS);
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(presetKeys.length, 49);
+  assert.equal(presetKeys.length, 50);
   assert.equal(targets.length, 26);
 
   let totalCompiled = 0;
@@ -118,5 +118,5 @@ test('Exhaustive 49 Presets x 26 Targets matrix (1,274 compilations) succeeds wi
       totalCompiled++;
     }
   }
-  assert.equal(totalCompiled, 49 * 26);
+  assert.equal(totalCompiled, 50 * 26);
 });

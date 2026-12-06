@@ -3284,7 +3284,8 @@ function loadPreset(key: PresetKey): void {
     dynsys_flight_control_studio: 'mod_dynsys_flight_control_studio',
     vector_design_saas_studio: 'mod_vector_design_saas_studio',
     design_component_kit_studio: 'mod_design_component_kit_studio',
-    os_hardware_mobile_studio: 'mod_os_hardware_mobile_studio'
+    os_hardware_mobile_studio: 'mod_os_hardware_mobile_studio',
+    framework_ux_studio: 'mod_framework_ux_studio'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;
@@ -4007,7 +4008,7 @@ function bootstrap(): void {
     'table', 'tree_view', 'navbar', 'nav_rail', 'command_bar', 'dock_layout', 'dock_pane', 'tab_view', 'tab_page',
     'badge', 'avatar', 'divider', 'templated_control', 'canvas_2d', 'viewport_3d', 'rich_document', 'audio_editor',
     'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom', 'db_workbench',
-    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio', 'matrix_workbench_view', 'dynsys_scope_view', 'design_artboard_view', 'design_system_board', 'os_integration_workbench', 'hw_mobile_workbench'
+    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio', 'matrix_workbench_view', 'dynsys_scope_view', 'design_artboard_view', 'design_system_board', 'os_integration_workbench', 'hw_mobile_workbench', 'ui_virtual_list', 'ui_framework_workbench'
   ]);
   const applyPaletteFilter = () => {
     const q = (paletteSearchInput?.value || '').trim().toLowerCase();

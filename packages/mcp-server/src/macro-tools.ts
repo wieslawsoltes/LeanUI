@@ -7,6 +7,7 @@ import {
   addWorkflowLink,
   applyActionToState,
   applyLayoutMode,
+  applyFrameworkUxEvent,
   applyOsHardwareSimEvent,
   auditDesignHeuristics,
   auditGraphFeatureCoverage,
@@ -15,12 +16,14 @@ import {
   bytesToBase64,
   cloneGraph,
   clonePreset,
+  createInitialFrameworkUxRuntime,
   createInitialOsHardwareRuntime,
   evaluateAtomicRuntime,
   exportDesignFile,
   exportGraphToFigmaBundle,
   exportGraphToFigmaClipboardHtml,
   exportGraphToSketchJsonBundle,
+  extractFrameworkUxSummary,
   extractOsHardwareGraphSummary,
   generateDesignGraphFromPrompt,
   importDesignFile,
@@ -656,8 +659,27 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'inspect_codegen_coverage',
     description:
-      'Audits 220-node feature coverage, Tier-0 atomic primitives, active domain subsystems, and deterministic atomic runtime outputs for the active graph across all 26 LeanUI code generation targets.',
+      'Audits 234-node feature coverage, Tier-0 atomic primitives, active domain subsystems, and deterministic atomic runtime outputs for the active graph across all 26 LeanUI code generation targets.',
     inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'inspect_framework_ux',
+    description:
+      'Inspects all Cross-Framework Modern UI nodes (Declarative Springs/Motion, Router & Deep Links, Keyboard Shortcuts/Focus/DnD, A11y/ARIA/UIA/VoiceOver, i18n/RTL, Breakpoints, Overlays, Async Suspense & Virtualized Lists) in the active graph and returns a live simulated UX runtime snapshot.',
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'simulate_framework_ux_event',
+    description:
+      'Simulates a Cross-Framework UX event (navigate, navigate_back, open_deep_link, set_auth, spring_trigger, set_locale, toggle_rtl, toggle_reduced_motion, announce_a11y, trigger_shortcut, set_viewport_width, push_toast, set_async_status, retry_async, virtual_scroll) against the active graph runtime.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        eventType: { type: 'string' },
+        payload: { type: 'object' }
+      },
+      required: ['eventType']
+    }
   }
 ];
 
@@ -2517,6 +2539,40 @@ export async function handleExtraMcpTool(
         coverage,
         atomicRuntime,
         totalCatalogKinds: ctx.allNodeKinds.length
+      });
+    }
+
+    case 'inspect_framework_ux': {
+      const g = ctx.getGraph();
+      const summary = extractFrameworkUxSummary(g);
+      const runtime = createInitialFrameworkUxRuntime(g);
+      return toolJsonResult({
+        hasFrameworkUx: summary.hasFrameworkUx,
+        activePillars: summary.activePillars,
+        counts: {
+          animations: summary.animations.length,
+          routes: summary.routes.length,
+          shortcuts: summary.shortcuts.length,
+          a11yNodes: summary.a11yNodes.length,
+          locales: summary.locales.length,
+          breakpoints: summary.breakpoints.length,
+          overlays: summary.overlays.length,
+          virtualLists: summary.virtualLists.length,
+          asyncBoundaries: summary.asyncBoundaries.length
+        },
+        runtime
+      });
+    }
+
+    case 'simulate_framework_ux_event': {
+      const g = ctx.getGraph();
+      const rt = createInitialFrameworkUxRuntime(g);
+      const evType = String(args.eventType || '');
+      const payload = (args.payload && typeof args.payload === 'object' ? args.payload : {}) as Record<string, unknown>;
+      const updated = applyFrameworkUxEvent(rt, { type: evType, ...payload } as Parameters<typeof applyFrameworkUxEvent>[1], g);
+      return toolJsonResult({
+        eventType: evType,
+        runtime: updated
       });
     }
 

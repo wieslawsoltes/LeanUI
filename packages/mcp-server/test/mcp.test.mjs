@@ -17,7 +17,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 74, 'Should expose all 74 full-IDE, macro, vector-design, Figma/Sketch interop, OS/Hardware, coverage, VCS & agentic MCP tools');
+  assert.equal(toolsRes.result.tools.length, 76, 'Should expose all 76 full-IDE, macro, vector-design, Figma/Sketch interop, OS/Hardware, Framework UX, coverage, VCS & agentic MCP tools');
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_os_hardware'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'simulate_os_hardware_event'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'import_figma_design'));
@@ -82,7 +82,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
     params: { uri: 'leanui://node-kinds' }
   });
   const kinds = JSON.parse(nodeKindsRead.result.contents[0].text);
-  assert.equal(kinds.length, 220, 'All 220 LeanUI node kinds must be exposed via MCP resource');
+  assert.equal(kinds.length, 234, 'All 234 LeanUI node kinds must be exposed via MCP resource');
 
   const provRes = await mcp.handleRequest({
     jsonrpc: '2.0',
@@ -262,7 +262,7 @@ test('STDIO MCP transport responds cleanly to JSON-RPC initialize & tools/list',
   await done;
 
   assert.equal(responses[0].result.serverInfo.name, '@leanui/mcp-server');
-  assert.equal(responses[1].result.structuredContent.presets.length, 49);
+  assert.equal(responses[1].result.structuredContent.presets.length, 50);
 });
 
 test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Diff & Solution Workflow/Prototype', async () => {
@@ -468,8 +468,8 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 74);
-  assert.equal(caps.result.structuredContent.nodeKindCount, 220);
+  assert.equal(caps.result.structuredContent.toolCount, 76);
+  assert.equal(caps.result.structuredContent.nodeKindCount, 234);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module
   await mcp.handleRequest({
@@ -1146,5 +1146,29 @@ test('MCP OS Integration, Hardware, Mobile & Multi-Touch tools inspect and simul
     params: { name: 'inspect_codegen_coverage', arguments: {} }
   });
   assert.equal(cov.result.structuredContent.coverage.coveragePct, 100);
-  assert.equal(cov.result.structuredContent.totalCatalogKinds, 220);
+  assert.equal(cov.result.structuredContent.totalCatalogKinds, 234);
+
+  // Also test inspect_framework_ux & simulate_framework_ux_event on framework_ux_studio preset
+  await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 905,
+    method: 'tools/call',
+    params: { name: 'load_preset', arguments: { preset: 'framework_ux_studio' } }
+  });
+  const uxInsp = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 906,
+    method: 'tools/call',
+    params: { name: 'inspect_framework_ux', arguments: {} }
+  });
+  assert.equal(uxInsp.result.structuredContent.hasFrameworkUx, true);
+  assert.equal(uxInsp.result.structuredContent.activePillars.length, 8);
+
+  const uxSim = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 907,
+    method: 'tools/call',
+    params: { name: 'simulate_framework_ux_event', arguments: { eventType: 'set_viewport_width', payload: { widthPx: 390 } } }
+  });
+  assert.equal(uxSim.result.structuredContent.runtime.activeBreakpoint, 'compact');
 });

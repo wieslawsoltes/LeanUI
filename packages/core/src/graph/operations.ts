@@ -3579,6 +3579,232 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'ui_animation_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'ui_animation_atom',
+        name: `SpringAnim${count}`,
+        animKind: 'spring',
+        property: 'scale',
+        fromValue: 0.94,
+        toValue: 1,
+        durationMs: 280,
+        stiffness: 280,
+        damping: 24,
+        mass: 1,
+        easing: 'spring',
+        sharedTag: `hero_${count}`,
+        respectReducedMotion: true,
+        x,
+        y
+      };
+    case 'ui_route_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'ui_route_atom',
+        name: `Route${count}`,
+        path: count === 1 ? '/' : `/screen-${count}`,
+        title: `Screen ${count}`,
+        deepLinkUri: `leanui://screen-${count}`,
+        params: count === 1 ? [] : ['id'],
+        transitionKind: 'slide',
+        requiresAuth: false,
+        guardExpr: 'true',
+        isDefault: count === 1,
+        x,
+        y
+      };
+    case 'ui_shortcut_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'ui_shortcut_atom',
+        name: `Shortcut${count}`,
+        shortcutKind: 'keyboard',
+        keys: 'Mod+K',
+        commandName: `Command ${count}`,
+        focusOrder: count,
+        trapFocus: false,
+        dragMimeTypes: 'application/x-leanui-item',
+        actionTarget: 'command_palette',
+        x,
+        y
+      };
+    case 'ui_a11y_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'ui_a11y_atom',
+        name: `A11ySemantic${count}`,
+        role: 'region',
+        ariaLabel: `Accessible Section ${count}`,
+        liveRegion: 'polite',
+        hint: 'Keyboard navigable control',
+        keyboardFocusable: true,
+        highContrastBorder: true,
+        minTargetPx: 44,
+        x,
+        y
+      };
+    case 'ui_locale_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'ui_locale_atom',
+        name: `LocaleEntry${count}`,
+        localeCode: 'en-US',
+        direction: 'ltr',
+        messageKey: `msg.item_${count}`,
+        singular: '{count} item',
+        plural: '{count} items',
+        currency: 'USD',
+        dateFormat: 'YYYY-MM-DD',
+        x,
+        y
+      };
+    case 'ui_breakpoint_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'ui_breakpoint_atom',
+        name: `Breakpoint${count}`,
+        breakpointName: 'expanded',
+        minWidthPx: 960,
+        maxWidthPx: 2560,
+        columns: 12,
+        layoutMode: 'drawer',
+        queryScope: 'viewport',
+        x,
+        y
+      };
+    case 'ui_overlay_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'ui_overlay_atom',
+        name: `Overlay${count}`,
+        overlayKind: 'toast',
+        placement: 'bottom_end',
+        dismissible: true,
+        autoDismissMs: 3500,
+        items: ['Undo', 'Dismiss'],
+        message: 'Action completed',
+        severity: 'info',
+        x,
+        y
+      };
+    case 'ui_motion_controller':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'ui_motion_controller',
+        name: `MotionController${count}`,
+        defaultStiffness: 280,
+        defaultDamping: 24,
+        reducedMotionPolicy: 'respect_os',
+        activeTransition: 'hero_card',
+        timelineDurationMs: 300,
+        x,
+        y
+      };
+    case 'ui_router_controller':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'ui_router_controller',
+        name: `AppRouter${count}`,
+        initialRoute: '/',
+        urlScheme: 'leanui',
+        historyMode: 'stack',
+        fallbackRoute: '/',
+        preserveScroll: true,
+        x,
+        y
+      };
+    case 'ui_a11y_i18n_controller':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'ui_a11y_i18n_controller',
+        name: `A11yI18nController${count}`,
+        defaultLocale: 'en-US',
+        supportedLocales: ['en-US', 'ar-SA', 'ja-JP'],
+        rtlEnabled: false,
+        reducedMotion: false,
+        highContrast: false,
+        focusRingVisible: true,
+        screenReaderAnnouncements: true,
+        x,
+        y
+      };
+    case 'ui_async_boundary':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'ui_async_boundary',
+        name: `AsyncBoundary${count}`,
+        status: 'success',
+        skeletonKind: 'list',
+        retryCount: 3,
+        timeoutMs: 8000,
+        fallbackMessage: 'Failed to load — tap Retry',
+        pullToRefreshEnabled: true,
+        x,
+        y
+      };
+    case 'ui_responsive_shell':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'ui_responsive_shell',
+        name: `ResponsiveShell${count}`,
+        activeBreakpoint: 'expanded',
+        viewportWidthPx: 1280,
+        adaptiveNavMode: 'drawer',
+        maxToasts: 4,
+        commandPaletteShortcut: 'Mod+K',
+        x,
+        y
+      };
+    case 'ui_virtual_list':
+      return {
+        id,
+        category: 'view',
+        kind: 'ui_virtual_list',
+        name: `VirtualList${count}`,
+        title: `Virtualized Feed ${count}`,
+        itemCount: 10000,
+        itemHeightPx: 44,
+        overscan: 3,
+        layoutMode: 'list',
+        pullToRefresh: true,
+        infiniteScroll: true,
+        swipeLeftAction: 'Archive',
+        swipeRightAction: 'Pin',
+        ariaLabel: `Virtualized List ${count}`,
+        x,
+        y
+      };
+    case 'ui_framework_workbench':
+      return {
+        id,
+        category: 'view',
+        kind: 'ui_framework_workbench',
+        name: `FrameworkUxWorkbench${count}`,
+        title: `Cross-Framework UX Workbench ${count}`,
+        widthPx: 720,
+        heightPx: 460,
+        showMotionLab: true,
+        showRouterLab: true,
+        showA11yI18n: true,
+        showResponsiveOverlays: true,
+        showAsyncBoundary: true,
+        ariaLabel: `Cross-Framework UX Workbench ${count}`,
+        x,
+        y
+      };
   }
 }
 

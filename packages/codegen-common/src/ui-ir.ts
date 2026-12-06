@@ -137,6 +137,8 @@ export type IrViewKind =
   | 'design_system_board'
   | 'os_integration_workbench'
   | 'hw_mobile_workbench'
+  | 'ui_virtual_list'
+  | 'ui_framework_workbench'
   | 'generic';
 
 export interface IrViewNode {
@@ -410,6 +412,10 @@ function classifyViewKind(node: GraphNode): IrViewKind {
       return 'os_integration_workbench';
     case 'hw_mobile_workbench':
       return 'hw_mobile_workbench';
+    case 'ui_virtual_list':
+      return 'ui_virtual_list';
+    case 'ui_framework_workbench':
+      return 'ui_framework_workbench';
     case 'view': {
       const vt = String(rec.viewType || rec.controlKind || 'text').toLowerCase();
       if (vt === 'container' || vt === 'stack' || vt === 'card' || vt === 'row' || vt === 'column') return 'container';

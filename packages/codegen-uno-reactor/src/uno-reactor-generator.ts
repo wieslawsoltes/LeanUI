@@ -755,7 +755,9 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       case 'design_artboard_view':
       case 'design_system_board':
       case 'os_integration_workbench':
-      case 'hw_mobile_workbench': {
+      case 'hw_mobile_workbench':
+      case 'ui_virtual_list':
+      case 'ui_framework_workbench': {
         return `${indent}Border(VStack(4, Caption(${csStringLiteral(`${node.kind} · ${node.title || node.name}`)}).Foreground("#18181b"), Caption(${csStringLiteral(`Vector Design System · Auto-Layout, Tokens, Heuristic Audit & Figma Export`)})).Padding(12)).CornerRadius(8).Background("#ffffff").WithBorder("#d4d4d8", 1)`;
       }
       case 'ui_atom': {

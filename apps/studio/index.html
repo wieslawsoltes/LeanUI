@@ -37,7 +37,7 @@
           <button id="samplePickerBtn" class="sample-picker-btn" type="button" title="Browse &amp; Search All 48 Verified Samples" aria-haspopup="dialog">
             <span aria-hidden="true">📚</span>
             <span class="sample-picker-label" id="samplePickerLabel">Bounded Counter</span>
-            <span class="sample-picker-count">49</span>
+            <span class="sample-picker-count">50</span>
             <span aria-hidden="true">▾</span>
           </button>
           <select id="presetSelect" class="toolbar-select" title="Switch Active Preset" aria-label="Load Specification Preset" hidden>
@@ -90,6 +90,7 @@
             <option value="vector_design_saas_studio">🎨 Vector Design Studio · SaaS Product, Auto-Layout &amp; Figma Export</option>
             <option value="design_component_kit_studio">🧩 Atomic Design System Kit · Variables, Variants &amp; Figma Plugin</option>
             <option value="os_hardware_mobile_studio">📱 OS Integration, Hardware, Mobile &amp; Multi-Touch Studio</option>
+            <option value="framework_ux_studio">✨ Cross-Framework UX Studio (Motion, Router, A11y/i18n/RTL, VirtualList)</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -346,6 +347,21 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="os_notification_channel"><span class="dot" style="background:#f97316"></span>OS Notification &amp; Share Channel ↗</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="os_integration_workbench"><span class="dot" style="background:#0891b2"></span>Live OS Shell, Clipboard &amp; Pickers Workbench ↗</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="hw_mobile_workbench"><span class="dot" style="background:#ec4899"></span>Live Hardware, Multi-Touch &amp; Sensors Workbench ↗</button>
+              <div class="dropdown-heading">Cross-Framework UX (Motion · Router · A11y · i18n/RTL · VirtualList)</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_animation_atom"><span class="dot" style="background:#8b5cf6"></span>⚛ Spring / Keyframe / Shared-Element Animation Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_route_atom"><span class="dot" style="background:#3b82f6"></span>⚛ Navigation Route &amp; Deep-Link Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_shortcut_atom"><span class="dot" style="background:#06b6d4"></span>⚛ Keyboard Accelerator, Focus &amp; Drag-and-Drop Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_a11y_atom"><span class="dot" style="background:#10b981"></span>⚛ Accessibility (ARIA/UIA/VoiceOver) Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_locale_atom"><span class="dot" style="background:#14b8a6"></span>⚛ i18n Locale &amp; BiDi/RTL Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_breakpoint_atom"><span class="dot" style="background:#f59e0b"></span>⚛ Responsive Breakpoint / Container Query Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_overlay_atom"><span class="dot" style="background:#ec4899"></span>⚛ Context Menu / Popover / Tooltip / Toast Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_motion_controller"><span class="dot" style="background:#7c3aed"></span>Motion &amp; Spring Orchestrator ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_router_controller"><span class="dot" style="background:#2563eb"></span>Multi-Screen Router &amp; Back Stack ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_a11y_i18n_controller"><span class="dot" style="background:#059669"></span>A11y, i18n/RTL &amp; Shortcuts Controller ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_async_boundary"><span class="dot" style="background:#f97316"></span>Async Suspense, Skeleton &amp; ErrorBoundary ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_responsive_shell"><span class="dot" style="background:#d97706"></span>Responsive Adaptive Shell &amp; Overlay Queue ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_virtual_list"><span class="dot" style="background:#0ea5e9"></span>Virtualized List / Grid (Swipe + Pull-to-Refresh) ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="ui_framework_workbench"><span class="dot" style="background:#7c3aed"></span>Live Cross-Framework UX Workbench ↗</button>
             </div>
           </div>
 
@@ -789,9 +805,9 @@
         <div class="palette-pad">
           <button type="button" id="paletteTemplatesBtn" hidden aria-hidden="true">Templates</button>
           <div class="palette-search-bar" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
-            <input id="paletteSearchInput" class="input-ctrl" placeholder="Search 220 nodes…" aria-label="Filter Node Palette" />
+            <input id="paletteSearchInput" class="input-ctrl" placeholder="Search 234 nodes…" aria-label="Filter Node Palette" />
             <div class="palette-tier-seg" id="paletteTierFilter" role="group" aria-label="Filter nodes by stratification tier">
-              <button type="button" class="filter-chip active" data-tier-filter="all" title="All 220 Node Kinds">All</button>
+              <button type="button" class="filter-chip active" data-tier-filter="all" title="All 234 Node Kinds">All</button>
               <button type="button" class="filter-chip" data-tier-filter="atomic" title="Tier 0 Atomic Primitives">Atom</button>
               <button type="button" class="filter-chip" data-tier-filter="composite" title="Tier 1 Composite &amp; Sub-Programs">Comp</button>
               <button type="button" class="filter-chip" data-tier-filter="view" title="Tier 2 UI Controls &amp; Views">UI</button>
@@ -1153,6 +1169,25 @@
               <button type="button" class="palette-btn" data-tier="composite" data-add-kind="os_notification_channel"><span class="badge-dot" style="background:#f97316"></span>Notify Ch ↗</button>
               <button type="button" class="palette-btn" data-tier="view" data-add-kind="os_integration_workbench"><span class="badge-dot" style="background:#0891b2"></span>OS Bench ↗</button>
               <button type="button" class="palette-btn" data-tier="view" data-add-kind="hw_mobile_workbench"><span class="badge-dot" style="background:#ec4899"></span>HW Bench ↗</button>
+            </div>
+          </div>
+          <div class="palette-group">
+            <div class="palette-group-title">Cross-Framework UX · Motion, Router, A11y &amp; VirtualList</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ui_animation_atom"><span class="badge-dot" style="background:#8b5cf6"></span>⚛ Spring</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ui_route_atom"><span class="badge-dot" style="background:#3b82f6"></span>⚛ Route</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ui_shortcut_atom"><span class="badge-dot" style="background:#06b6d4"></span>⚛ Shortcut</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ui_a11y_atom"><span class="badge-dot" style="background:#10b981"></span>⚛ A11y</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ui_locale_atom"><span class="badge-dot" style="background:#14b8a6"></span>⚛ i18n/RTL</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ui_breakpoint_atom"><span class="badge-dot" style="background:#f59e0b"></span>⚛ Breakpoint</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="ui_overlay_atom"><span class="badge-dot" style="background:#ec4899"></span>⚛ Overlay</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="ui_motion_controller"><span class="badge-dot" style="background:#7c3aed"></span>Motion ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="ui_router_controller"><span class="badge-dot" style="background:#2563eb"></span>Router ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="ui_a11y_i18n_controller"><span class="badge-dot" style="background:#059669"></span>A11y/i18n ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="ui_async_boundary"><span class="badge-dot" style="background:#f97316"></span>Suspense ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="ui_responsive_shell"><span class="badge-dot" style="background:#d97706"></span>Resp Shell ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="ui_virtual_list"><span class="badge-dot" style="background:#0ea5e9"></span>VirtualList ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="ui_framework_workbench"><span class="badge-dot" style="background:#7c3aed"></span>UX Bench ↗</button>
             </div>
           </div>
         </div>

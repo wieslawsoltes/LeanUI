@@ -13,6 +13,7 @@ import { ExprEngine } from '../expr/index.js';
 import { TIER0_ATOMIC_NODE_KINDS } from '../atomic/index.js';
 import { resolveEffectiveSource } from '../graph/queries.js';
 import { extractOsHardwareGraphSummary, type OsHardwareGraphSummary } from '../os-hardware/index.js';
+import { extractFrameworkUxSummary, type FrameworkUxGraphSummary } from '../framework-ux/index.js';
 import { sanitizeIdent } from '../utils.js';
 import type { GraphNode, NodeKind, SpecGraph } from '../types.js';
 
@@ -31,7 +32,8 @@ export type NodeFeatureDomain =
   | 'shaders_gpu'
   | 'matrix_dynsys'
   | 'vector_design'
-  | 'os_hardware_mobile';
+  | 'os_hardware_mobile'
+  | 'framework_ux';
 
 export interface NodeFeatureMeta {
   kind: NodeKind;
@@ -308,7 +310,23 @@ export const NODE_FEATURE_CATALOG: Record<NodeKind, NodeFeatureMeta> = {
   mobile_sensor_hub: mkMeta('mobile_sensor_hub', 'os_hardware_mobile', 'os_hardware'),
   os_notification_channel: mkMeta('os_notification_channel', 'os_hardware_mobile', 'os_hardware'),
   os_integration_workbench: mkMeta('os_integration_workbench', 'os_hardware_mobile', 'os_hardware', 2, true),
-  hw_mobile_workbench: mkMeta('hw_mobile_workbench', 'os_hardware_mobile', 'os_hardware', 2, true)
+  hw_mobile_workbench: mkMeta('hw_mobile_workbench', 'os_hardware_mobile', 'os_hardware', 2, true),
+
+  // 16. Cross-Framework Modern UI Capabilities (Motion, Router, A11y, i18n/RTL, Breakpoints, Overlays, Async, VirtualList) (14)
+  ui_animation_atom: mkMeta('ui_animation_atom', 'framework_ux', 'framework_ux', 0),
+  ui_route_atom: mkMeta('ui_route_atom', 'framework_ux', 'framework_ux', 0),
+  ui_shortcut_atom: mkMeta('ui_shortcut_atom', 'framework_ux', 'framework_ux', 0),
+  ui_a11y_atom: mkMeta('ui_a11y_atom', 'framework_ux', 'framework_ux', 0),
+  ui_locale_atom: mkMeta('ui_locale_atom', 'framework_ux', 'framework_ux', 0),
+  ui_breakpoint_atom: mkMeta('ui_breakpoint_atom', 'framework_ux', 'framework_ux', 0),
+  ui_overlay_atom: mkMeta('ui_overlay_atom', 'framework_ux', 'framework_ux', 0),
+  ui_motion_controller: mkMeta('ui_motion_controller', 'framework_ux', 'framework_ux'),
+  ui_router_controller: mkMeta('ui_router_controller', 'framework_ux', 'framework_ux'),
+  ui_a11y_i18n_controller: mkMeta('ui_a11y_i18n_controller', 'framework_ux', 'framework_ux'),
+  ui_async_boundary: mkMeta('ui_async_boundary', 'framework_ux', 'framework_ux'),
+  ui_responsive_shell: mkMeta('ui_responsive_shell', 'framework_ux', 'framework_ux'),
+  ui_virtual_list: mkMeta('ui_virtual_list', 'framework_ux', 'framework_ux', 2, true),
+  ui_framework_workbench: mkMeta('ui_framework_workbench', 'framework_ux', 'framework_ux', 2, true)
 };
 
 export const ALL_NODE_KINDS: readonly NodeKind[] = Object.keys(NODE_FEATURE_CATALOG) as NodeKind[];
@@ -480,6 +498,7 @@ export interface FullGraphSemantics {
   shaders: SemanticShaderSpec;
   matrixDynSys: SemanticMatrixDynSysSpec;
   osHardware: OsHardwareGraphSummary;
+  frameworkUx: FrameworkUxGraphSummary;
   uiAtoms: Array<{ id: string; name: string; tag: string; text: string; eventKind?: string }>;
   chartSeries: Array<{ name: string; seriesType: string; values: number[]; color: string }>;
 }
@@ -1228,6 +1247,7 @@ export function extractFullGraphSemantics(graph: SpecGraph): FullGraphSemantics 
     shaders,
     matrixDynSys,
     osHardware: extractOsHardwareGraphSummary(graph),
+    frameworkUx: extractFrameworkUxSummary(graph),
     uiAtoms,
     chartSeries
   };

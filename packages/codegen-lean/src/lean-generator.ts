@@ -1188,6 +1188,12 @@ function emitModuleBody(
     if (node.kind === 'hw_mobile_workbench') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`HwMobileWorkbench(${node.name})`)})`;
     }
+    if (node.kind === 'ui_virtual_list') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`UiVirtualList(${node.name}, ${node.itemCount} rows)`)})`;
+    }
+    if (node.kind === 'ui_framework_workbench') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`UiFrameworkWorkbench(${node.name})`)})`;
+    }
     if (node.kind === 'design_system_board') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`DesignSystemBoard(${node.name})`)})`;
     }
@@ -1980,6 +1986,12 @@ function emitModuleBody(
       }
       if (node.kind === 'hw_mobile_workbench') {
         return `${pad}.text "section" ${JSON.stringify(`HwMobileWorkbench(${node.name})`)} "" "" none`;
+      }
+      if (node.kind === 'ui_virtual_list') {
+        return `${pad}.text "section" ${JSON.stringify(`UiVirtualList(${node.name})`)} "" "" none`;
+      }
+      if (node.kind === 'ui_framework_workbench') {
+        return `${pad}.text "section" ${JSON.stringify(`UiFrameworkWorkbench(${node.name})`)} "" "" none`;
       }
       if (node.kind === 'design_system_board') {
         return `${pad}.text "section" ${JSON.stringify(`DesignSystemBoard(${node.name})`)} "" "" none`;

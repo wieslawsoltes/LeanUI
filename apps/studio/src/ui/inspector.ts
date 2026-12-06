@@ -321,7 +321,21 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   mobile_sensor_hub: '#9333ea',
   os_notification_channel: '#f97316',
   os_integration_workbench: '#0891b2',
-  hw_mobile_workbench: '#ec4899'
+  hw_mobile_workbench: '#ec4899',
+  ui_animation_atom: '#8b5cf6',
+  ui_route_atom: '#3b82f6',
+  ui_shortcut_atom: '#06b6d4',
+  ui_a11y_atom: '#10b981',
+  ui_locale_atom: '#14b8a6',
+  ui_breakpoint_atom: '#f59e0b',
+  ui_overlay_atom: '#ec4899',
+  ui_motion_controller: '#7c3aed',
+  ui_router_controller: '#2563eb',
+  ui_a11y_i18n_controller: '#059669',
+  ui_async_boundary: '#f97316',
+  ui_responsive_shell: '#d97706',
+  ui_virtual_list: '#0ea5e9',
+  ui_framework_workbench: '#7c3aed'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];

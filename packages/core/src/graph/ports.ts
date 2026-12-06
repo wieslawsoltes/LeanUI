@@ -2813,6 +2813,107 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'onHwEvent', label: 'onHwEvent', portType: 'Event', color: '#ec4899' }
         ]
       };
+    case 'ui_animation_atom':
+      return {
+        inputs: [{ id: 'chain', label: 'chain : Motion', portType: 'UiMotion', accepts: ['UiMotion'], color: '#8b5cf6' }],
+        outputs: [{ id: 'motion', label: 'motion : Motion', portType: 'UiMotion', color: '#8b5cf6' }]
+      };
+    case 'ui_route_atom':
+      return {
+        inputs: [{ id: 'guard', label: 'guard : Bool', portType: 'Bool', accepts: ['Bool'], color: '#f59e0b' }],
+        outputs: [{ id: 'route', label: 'route : Route', portType: 'UiRoute', color: '#3b82f6' }]
+      };
+    case 'ui_shortcut_atom':
+      return {
+        inputs: [],
+        outputs: [
+          { id: 'shortcut', label: 'shortcut : Key', portType: 'UiShortcut', color: '#06b6d4' },
+          { id: 'onTrigger', label: 'onTrigger', portType: 'Event', color: '#06b6d4' }
+        ]
+      };
+    case 'ui_a11y_atom':
+      return {
+        inputs: [],
+        outputs: [{ id: 'a11y', label: 'a11y : A11y', portType: 'UiA11y', color: '#10b981' }]
+      };
+    case 'ui_locale_atom':
+      return {
+        inputs: [],
+        outputs: [{ id: 'locale', label: 'locale : i18n', portType: 'UiLocale', color: '#14b8a6' }]
+      };
+    case 'ui_breakpoint_atom':
+      return {
+        inputs: [],
+        outputs: [{ id: 'overlay', label: 'bp : Layout', portType: 'UiOverlay', color: '#f59e0b' }]
+      };
+    case 'ui_overlay_atom':
+      return {
+        inputs: [{ id: 'trigger', label: 'open : Event', portType: 'Event', accepts: ['Event', 'Bool'], color: '#ec4899' }],
+        outputs: [{ id: 'overlay', label: 'overlay : UI', portType: 'UiOverlay', color: '#ec4899' }]
+      };
+    case 'ui_motion_controller':
+      return {
+        inputs: [{ id: 'motion', label: 'anims : Motion', portType: 'UiMotion', accepts: ['UiMotion'], color: '#8b5cf6' }],
+        outputs: [{ id: 'motion', label: 'motion : Motion', portType: 'UiMotion', color: '#8b5cf6' }]
+      };
+    case 'ui_router_controller':
+      return {
+        inputs: [{ id: 'routes', label: 'routes : Route', portType: 'UiRoute', accepts: ['UiRoute'], color: '#3b82f6' }],
+        outputs: [
+          { id: 'currentPath', label: 'path : String', portType: 'String', color: '#3b82f6' },
+          { id: 'onNavigate', label: 'onNavigate', portType: 'Event', color: '#3b82f6' }
+        ]
+      };
+    case 'ui_a11y_i18n_controller':
+      return {
+        inputs: [
+          { id: 'a11y', label: 'a11y : A11y', portType: 'UiA11y', accepts: ['UiA11y'], color: '#10b981' },
+          { id: 'locales', label: 'locales : i18n', portType: 'UiLocale', accepts: ['UiLocale'], color: '#14b8a6' },
+          { id: 'shortcuts', label: 'keys : Key', portType: 'UiShortcut', accepts: ['UiShortcut'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'locale', label: 'locale : String', portType: 'String', color: '#14b8a6' },
+          { id: 'isRtl', label: 'rtl : Bool', portType: 'Bool', color: '#10b981' }
+        ]
+      };
+    case 'ui_async_boundary':
+      return {
+        inputs: [{ id: 'source', label: 'async : Any', portType: 'AnyValue', accepts: ['AnyValue', 'List', 'Effect'], color: '#f97316' }],
+        outputs: [
+          { id: 'isLoading', label: 'loading : Bool', portType: 'Bool', color: '#f97316' },
+          { id: 'onRetry', label: 'onRetry', portType: 'Event', color: '#f97316' }
+        ]
+      };
+    case 'ui_responsive_shell':
+      return {
+        inputs: [
+          { id: 'breakpoints', label: 'bp : Layout', portType: 'UiOverlay', accepts: ['UiOverlay'], color: '#f59e0b' },
+          { id: 'overlays', label: 'overlays : UI', portType: 'UiOverlay', accepts: ['UiOverlay'], color: '#ec4899' }
+        ],
+        outputs: [{ id: 'breakpoint', label: 'bp : String', portType: 'String', color: '#f59e0b' }]
+      };
+    case 'ui_virtual_list':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'items', label: 'items : List', portType: 'List', accepts: ['List', 'AnyValue'], color: '#0ea5e9' },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onRefresh', label: 'onRefresh', portType: 'Event', color: '#0ea5e9' },
+          { id: 'onSwipe', label: 'onSwipe', portType: 'Event', color: '#a855f7' }
+        ]
+      };
+    case 'ui_framework_workbench':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'motion', label: 'motion', portType: 'UiMotion', accepts: ['UiMotion'], color: '#8b5cf6' },
+          { id: 'route', label: 'router', portType: 'UiRoute', accepts: ['UiRoute'], color: '#3b82f6' },
+          STYLE_IN
+        ],
+        outputs: [{ id: 'onUxEvent', label: 'onUxEvent', portType: 'Event', color: '#0891b2' }]
+      };
   }
 }
 

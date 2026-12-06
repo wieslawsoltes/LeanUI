@@ -1,4 +1,5 @@
 import {
+  extractFrameworkUxSummary,
   extractFullGraphSemantics,
   extractOsHardwareGraphSummary,
   getAllModules,
@@ -9,6 +10,7 @@ import {
 } from '@leanui/core';
 import { buildZipArchive, type ZipFileMap } from './zip-builder.js';
 import { emitOsHardwareForTarget } from './os-hardware-emitters.js';
+import { emitFrameworkUxForTarget } from './framework-ux-emitters.js';
 import { emitFullFeaturesForTarget } from './full-feature-emitters.js';
 
 export type CodegenLanguage =
@@ -331,6 +333,17 @@ export class CodegenRegistry {
       );
     }
 
+    const uxSnippet = emitFrameworkUxForTarget(plugin.id, graph);
+    if (uxSnippet) {
+      const ux = extractFrameworkUxSummary(graph);
+      appendSnippet(
+        uxSnippet,
+        'LeanUI Cross-Framework Modern UI Layer',
+        'leanui-framework-ux-runtime',
+        `LeanUI Cross-Framework Modern UI Layer (${plugin.label}): Pillars=[${ux.activePillars.join(', ')}] · Routes=${ux.routes.length} · Springs=${ux.animations.length} · VirtualLists=${ux.virtualLists.length} (see companion FrameworkUx code file in project)`
+      );
+    }
+
     return out;
   }
 
@@ -409,6 +422,42 @@ export class CodegenRegistry {
       const bridgeFile = extByTarget[plugin.id] || 'OsHardwareBridge.txt';
       if (!files[bridgeFile]) {
         files[bridgeFile] = osSnippet.trimStart();
+      }
+    }
+
+    const uxSnippet = emitFrameworkUxForTarget(plugin.id, graph);
+    if (uxSnippet) {
+      const uxFileByTarget: Record<string, string> = {
+        lean: 'FrameworkUx.lean',
+        html: 'framework-ux.html',
+        react: 'src/frameworkUx.ts',
+        flash: 'src/FrameworkUx.as',
+        react_native: 'src/frameworkUx.ts',
+        android_java: 'app/src/main/java/FrameworkUx.java',
+        android_kotlin: 'app/src/main/java/FrameworkUx.kt',
+        ios_uikit: 'Sources/FrameworkUx.swift',
+        swiftui: 'Sources/FrameworkUx.swift',
+        appkit: 'Sources/FrameworkUx.swift',
+        windows_phone: 'FrameworkUx.cs',
+        uno_reactor: 'FrameworkUx.cs',
+        winui: 'FrameworkUx.cs',
+        wpf: 'FrameworkUx.cs',
+        winforms: 'FrameworkUx.cs',
+        maui: 'FrameworkUx.cs',
+        ferroui: 'src/framework_ux.rs',
+        win32: 'src/framework_ux.hpp',
+        mfc: 'src/framework_ux.hpp',
+        qt: 'src/framework_ux.hpp',
+        gtk: 'src/framework_ux.hpp',
+        x11_motif: 'src/framework_ux.h',
+        fltk: 'src/framework_ux.hpp',
+        win32_asm: 'src/framework_ux.asm',
+        cobol: 'src/FRMWKUX.cpy',
+        fortran: 'src/framework_ux.f90'
+      };
+      const uxFile = uxFileByTarget[plugin.id] || 'FrameworkUx.txt';
+      if (!files[uxFile]) {
+        files[uxFile] = uxSnippet.trimStart();
       }
     }
     return files;

@@ -98,7 +98,15 @@ export const TIER0_ATOMIC_NODE_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>(
   'os_window_atom',
   'os_permission_atom',
   'hw_device_atom',
-  'mobile_touch_atom'
+  'mobile_touch_atom',
+  // Cross-Framework Modern UI Capabilities Atoms (7)
+  'ui_animation_atom',
+  'ui_route_atom',
+  'ui_shortcut_atom',
+  'ui_a11y_atom',
+  'ui_locale_atom',
+  'ui_breakpoint_atom',
+  'ui_overlay_atom'
 ]);
 
 export function isAtomicNodeKind(kind: NodeKind): boolean {
@@ -740,6 +748,29 @@ export function decomposeComplexNodeToAtomicGraph(node: GraphNode): SpecGraph {
     if (node.kind === 'os_integration_workbench' || node.kind === 'hw_mobile_workbench') {
       const ui = mkAtom('ui_atom', `${prefix}_ui`, 'OsHwWorkbenchShell', 820, 80, { atomKind: 'box', text: node.title || node.name });
       nodes.push(ui);
+    }
+    return { title, nodes, edges };
+  }
+
+  // 14b. Cross-Framework Modern UI Controllers & Workbenches -> Strictly Tier 0 UX Atoms
+  if (
+    node.kind === 'ui_motion_controller' ||
+    node.kind === 'ui_router_controller' ||
+    node.kind === 'ui_a11y_i18n_controller' ||
+    node.kind === 'ui_async_boundary' ||
+    node.kind === 'ui_responsive_shell' ||
+    node.kind === 'ui_virtual_list' ||
+    node.kind === 'ui_framework_workbench'
+  ) {
+    const anim = mkAtom('ui_animation_atom', `${prefix}_anim`, 'SpringMotionAtom', 80, 80);
+    const route = mkAtom('ui_route_atom', `${prefix}_route`, 'RouteEndpointAtom', 320, 80);
+    const a11y = mkAtom('ui_a11y_atom', `${prefix}_a11y`, 'A11ySemanticAtom', 80, 220);
+    const loc = mkAtom('ui_locale_atom', `${prefix}_loc`, 'LocaleRtlAtom', 320, 220);
+    const bp = mkAtom('ui_breakpoint_atom', `${prefix}_bp`, 'BreakpointAtom', 560, 80);
+    const ov = mkAtom('ui_overlay_atom', `${prefix}_ov`, 'OverlayToastAtom', 560, 220);
+    nodes.push(anim, route, a11y, loc, bp, ov);
+    if (node.kind === 'ui_virtual_list' || node.kind === 'ui_framework_workbench') {
+      nodes.push(mkAtom('ui_atom', `${prefix}_ui`, `${node.name}_ShellAtom`, 800, 140, { atomKind: 'box', text: node.title || node.name }));
     }
     return { title, nodes, edges };
   }

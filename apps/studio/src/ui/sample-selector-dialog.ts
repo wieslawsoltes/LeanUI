@@ -392,6 +392,13 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     color: '#2563eb',
     summary: 'Full OS Integration (Windowing, Tray, Rich Clipboard, File/Media Pickers, Notifications, Permission Guards), Hardware Peripherals (Camera, BLE, Serial UART, USB/HID, NFC, Biometrics) & Mobile Multi-Touch/Haptics/Sensors across all 26 targets.',
     tags: ['os', 'clipboard', 'pickers', 'windowing', 'hardware', 'bluetooth', 'serial', 'mobile', 'touch', 'haptics']
+  },
+  framework_ux_studio: {
+    category: 'Core Apps & UI',
+    icon: '✨',
+    color: '#7c3aed',
+    summary: 'Cross-Framework Modern UI Capabilities Studio: Declarative Springs & Shared-Element Motion, Multi-Screen Router & Deep Links, A11y (ARIA/UIA/VoiceOver) & i18n/RTL, Keyboard Shortcuts, Responsive Breakpoints, Toast Overlays, Async Suspense & 10k-Row Virtualized Lists across all 26 targets.',
+    tags: ['animation', 'spring', 'router', 'deeplink', 'a11y', 'i18n', 'rtl', 'shortcuts', 'responsive', 'virtual-list', 'suspense']
   }
 };
 

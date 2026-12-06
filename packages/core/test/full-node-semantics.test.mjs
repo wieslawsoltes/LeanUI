@@ -11,21 +11,21 @@ import {
   extractFullGraphSemantics
 } from '../dist/index.js';
 
-test('NODE_FEATURE_CATALOG exhaustively covers all 220 NodeKinds across 15 domains', () => {
-  assert.equal(ALL_NODE_KINDS.length, 220);
-  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 69);
+test('NODE_FEATURE_CATALOG exhaustively covers all 234 NodeKinds across 16 domains', () => {
+  assert.equal(ALL_NODE_KINDS.length, 234);
+  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 76);
 
   const nodes = ALL_NODE_KINDS.map((kind, i) => createDefaultNode(kind, i + 1, (i % 10) * 260, Math.floor(i / 10) * 160));
-  const megaGraph = { title: 'All220NodesMegaSpec', nodes, edges: [] };
+  const megaGraph = { title: 'All234NodesMegaSpec', nodes, edges: [] };
 
   const audit = auditGraphFeatureCoverage(megaGraph);
-  assert.equal(audit.totalNodes, 220);
-  assert.equal(audit.coveredNodes, 220);
+  assert.equal(audit.totalNodes, 234);
+  assert.equal(audit.coveredNodes, 234);
   assert.equal(audit.uncoveredKinds.length, 0);
   assert.equal(audit.coveragePct, 100);
-  assert.equal(audit.atomicCount, 69);
-  assert.equal(audit.complexCount, 151);
-  assert.equal(audit.activeDomains.length, 15);
+  assert.equal(audit.atomicCount, 76);
+  assert.equal(audit.complexCount, 158);
+  assert.equal(audit.activeDomains.length, 16);
 
   const sem = extractFullGraphSemantics(megaGraph);
   assert.ok(sem.mathNodes.length >= 2);
@@ -76,9 +76,9 @@ test('evaluateAtomicRuntime executes atomic math DAGs, FSMs, validators, DCS PID
   assert.equal(Object.values(rt.resolvedTokens).includes('#2563eb'), true);
 });
 
-test('All 49 built-in presets achieve 100% node feature coverage', () => {
+test('All 50 built-in presets achieve 100% node feature coverage', () => {
   const keys = Object.keys(PRESETS);
-  assert.equal(keys.length, 49);
+  assert.equal(keys.length, 50);
   for (const key of keys) {
     const audit = auditGraphFeatureCoverage(PRESETS[key]);
     assert.equal(audit.coveragePct, 100, `Preset ${key} has uncovered kinds: ${audit.uncoveredKinds.join(', ')}`);

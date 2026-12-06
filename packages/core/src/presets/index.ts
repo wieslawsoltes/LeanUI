@@ -49,6 +49,7 @@ import { DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET } from './dynsys-flight-control-stu
 import { VECTOR_DESIGN_SAAS_STUDIO_PRESET } from './vector-design-saas-studio.js';
 import { DESIGN_COMPONENT_KIT_STUDIO_PRESET } from './design-component-kit-studio.js';
 import { OS_HARDWARE_MOBILE_STUDIO_PRESET } from './os-hardware-mobile-studio.js';
+import { FRAMEWORK_UX_STUDIO_PRESET } from './framework-ux-studio.js';
 
 export {
   COUNTER_PRESET,
@@ -99,7 +100,8 @@ export {
   DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET,
   VECTOR_DESIGN_SAAS_STUDIO_PRESET,
   DESIGN_COMPONENT_KIT_STUDIO_PRESET,
-  OS_HARDWARE_MOBILE_STUDIO_PRESET
+  OS_HARDWARE_MOBILE_STUDIO_PRESET,
+  FRAMEWORK_UX_STUDIO_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -151,7 +153,8 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   dynsys_flight_control_studio: DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET,
   vector_design_saas_studio: VECTOR_DESIGN_SAAS_STUDIO_PRESET,
   design_component_kit_studio: DESIGN_COMPONENT_KIT_STUDIO_PRESET,
-  os_hardware_mobile_studio: OS_HARDWARE_MOBILE_STUDIO_PRESET
+  os_hardware_mobile_studio: OS_HARDWARE_MOBILE_STUDIO_PRESET,
+  framework_ux_studio: FRAMEWORK_UX_STUDIO_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -203,7 +206,8 @@ export const PRESET_LIST: PresetDefinition[] = [
   DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET,
   VECTOR_DESIGN_SAAS_STUDIO_PRESET,
   DESIGN_COMPONENT_KIT_STUDIO_PRESET,
-  OS_HARDWARE_MOBILE_STUDIO_PRESET
+  OS_HARDWARE_MOBILE_STUDIO_PRESET,
+  FRAMEWORK_UX_STUDIO_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {
