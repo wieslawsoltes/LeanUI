@@ -12,6 +12,7 @@ export * from './targets/apple-mobile-targets.js';
 export * from './targets/systems-targets.js';
 export * from './targets/vb6-target.js';
 export * from './targets/delphi-target.js';
+export * from './targets/tcltk-target.js';
 export * from './targets/osprey-target.js';
 export * from './targets/flutter-target.js';
 export * from './targets/vanilla-js-target.js';

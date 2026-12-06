@@ -30,6 +30,7 @@ const EXPECTED_MARKER_BY_TARGET = {
   gtk: 'GdkClipboard',
   x11_motif: 'XSetSelectionOwner',
   fltk: 'Fl::copy',
+  tcltk: 'TclOsBridge',
   win32_asm: 'RegisterTouchWindow',
   cobol: 'CBL_OS_CLIPBOARD',
   fortran: 'os_hardware_bridge',
@@ -45,13 +46,13 @@ const EXPECTED_MARKER_BY_TARGET = {
   ink: 'OsBridgeApi'
 };
 
-test('ALL 38 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
+test('ALL 39 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
   const graph = PRESETS.os_hardware_mobile_studio;
   const ver = verifyGraph(graph);
   assert.equal(ver.errorCount, 0, `os_hardware_mobile_studio must verify with 0 errors: ${JSON.stringify(ver.diagnostics)}`);
 
   const allIds = defaultCodegenRegistry.listIds();
-  assert.equal(allIds.length, 38);
+  assert.equal(allIds.length, 39);
 
   for (const id of allIds) {
     const marker = EXPECTED_MARKER_BY_TARGET[id];

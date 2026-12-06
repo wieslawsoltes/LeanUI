@@ -35,6 +35,7 @@ import {
 } from './targets/systems-targets.js';
 import { vb6CodegenPlugin } from './targets/vb6-target.js';
 import { delphiCodegenPlugin } from './targets/delphi-target.js';
+import { tcltkCodegenPlugin } from './targets/tcltk-target.js';
 import { ospreyCodegenPlugin } from './targets/osprey-target.js';
 import { flutterCodegenPlugin } from './targets/flutter-target.js';
 import { vanillaJsCodegenPlugin } from './targets/vanilla-js-target.js';
@@ -116,6 +117,7 @@ export const BUILTIN_CODEGEN_PLUGINS: readonly CodegenPlugin[] = [
   gtkCodegenPlugin,
   x11MotifCodegenPlugin,
   fltkCodegenPlugin,
+  tcltkCodegenPlugin,
   // Terminal UI (TUI)
   ncursesCodegenPlugin,
   ratatuiCodegenPlugin,

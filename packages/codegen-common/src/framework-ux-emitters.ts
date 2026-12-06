@@ -757,6 +757,37 @@ function emitPascalFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): 
   ].join('\n');
 }
 
+function emitTclFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): string {
+  const routes = sum.routes.length ? sum.routes : [{ name: 'Home', path: '/', title: 'Home', deepLinkUri: 'leanui://home', requiresAuth: false }];
+  const spring0 = sum.animations[0];
+  const vl = sum.virtualLists[0];
+  const i18n0 = sum.locales[0];
+  const locale = sum.a11yControllers[0]?.defaultLocale || i18n0?.localeCode || 'en-US';
+  const isRtl = i18n0?.direction === 'rtl';
+  return [
+    `# =========================================================================`,
+    `# LeanUI Cross-Framework Modern UI Layer (Tcl / Tk)`,
+    `# Pillars: ${sum.activePillars.join(', ')}`,
+    `# =========================================================================`,
+    `namespace eval ::LeanUI::${appIdent}FrameworkUx {`,
+    `  variable spring_stiffness ${spring0?.stiffness ?? 280}.0`,
+    `  variable spring_damping ${spring0?.damping ?? 24}.0`,
+    `  variable virtual_item_count ${vl?.itemCount ?? 10000}`,
+    `  variable default_route ${JSON.stringify(routes[0].path)}`,
+    `  variable default_locale ${JSON.stringify(locale)}`,
+    `  variable is_rtl ${isRtl ? '1' : '0'}`,
+    ``,
+    `  proc classify_breakpoint {width} {`,
+    `    if {$width < 600} { return "Compact" }`,
+    `    if {$width < 840} { return "Medium" }`,
+    `    if {$width < 1200} { return "Expanded" }`,
+    `    return "Large"`,
+    `  }`,
+    `}`,
+    ``
+  ].join('\n');
+}
+
 export function emitFrameworkUxForTarget(
   targetId: string,
   graph: SpecGraph,
@@ -772,6 +803,7 @@ export function emitFrameworkUxForTarget(
     case 'html': return emitHtmlFrameworkUx(appIdent, sum);
     case 'vanilla_js': return emitPlainJsFrameworkUx(appIdent, sum);
     case 'delphi': return emitPascalFrameworkUx(appIdent, sum);
+    case 'tcltk': return emitTclFrameworkUx(appIdent, sum);
     case 'react': return emitTypeScriptFrameworkUx(appIdent, sum, 'React 19 TSX');
     case 'react_native': return emitTypeScriptFrameworkUx(appIdent, sum, 'React Native');
     case 'flutter': return emitDartFrameworkUx(appIdent, sum);

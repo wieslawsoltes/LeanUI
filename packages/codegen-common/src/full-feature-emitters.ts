@@ -1207,8 +1207,55 @@ function emitPascalFeatures(appIdent: string, sem: FullGraphSemantics): string {
   ].join('\n');
 }
 
+function emitTclFeatures(appIdent: string, sem: FullGraphSemantics): string {
+  const activeCsv = sem.activeDomains.join(', ');
+  const mathLines: string[] = [];
+  if (sem.mathNodes.length) {
+    mathLines.push(`    set acc ${Number(sem.mathNodes[0].value ?? 0)}`);
+    for (const m of sem.mathNodes.slice(0, 12)) {
+      if (m.kind === 'math_const') {
+        mathLines.push(`    set acc ${Number(m.value ?? 0)}`);
+      } else {
+        const rhs = Number(m.rhsConst ?? 1);
+        const op = m.op === 'sub' ? '-' : m.op === 'mul' ? '*' : m.op === 'div' ? '/' : '+';
+        mathLines.push(
+          m.op === 'div'
+            ? `    if {${rhs} != 0} { set acc [expr {double($acc) / ${rhs}}] }`
+            : `    set acc [expr {double($acc) ${op} ${rhs}}]`
+        );
+      }
+    }
+    mathLines.push(`    return $acc`);
+  } else {
+    mathLines.push(`    return ${sem.totalNodes}.0`);
+  }
+
+  return [
+    `# =========================================================================`,
+    `# LeanUI Full Atomic & Multi-Domain Feature Runtime (Tcl / Tk)`,
+    `# Active Domains: ${activeCsv}`,
+    `# Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
+    `# =========================================================================`,
+    `namespace eval ::LeanUI::${appIdent}Features {`,
+    `  variable active_domains ${JSON.stringify(activeCsv)}`,
+    `  variable total_nodes ${sem.totalNodes}`,
+    `  variable atomic_nodes ${sem.atomicNodeCount}`,
+    ``,
+    `  proc evaluate_atomic_math {} {`,
+    ...mathLines,
+    `  }`,
+    ``,
+    `  proc summary {} {`,
+    `    variable active_domains`,
+    `    return "${appIdent}: $active_domains"`,
+    `  }`,
+    `}`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * PUBLIC DISPATCHER FOR ALL 38 TARGETS (INCLUDING DELPHI, PLAIN JS & FLUTTER)
+ * PUBLIC DISPATCHER FOR ALL 39 TARGETS (INCLUDING TCL/TK, DELPHI & FLUTTER)
  * ========================================================================= */
 
 export function emitFullFeaturesForTarget(
@@ -1230,6 +1277,8 @@ export function emitFullFeaturesForTarget(
       return emitPlainJsFeatures(appIdent, sem);
     case 'delphi':
       return emitPascalFeatures(appIdent, sem);
+    case 'tcltk':
+      return emitTclFeatures(appIdent, sem);
     case 'react':
       return emitTypeScriptFeatures(appIdent, sem, 'React TSX');
     case 'react_native':

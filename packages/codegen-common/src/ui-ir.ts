@@ -2020,3 +2020,103 @@ export function transpileExprToPascal(
     return hint === 'Bool' ? 'True' : hint === 'String' ? "''" : '0';
   }
 }
+
+/* =========================================================================
+ * TCL / TK (8.6 & 9.0) LITERAL & EXPR TRANSPILERS
+ * ========================================================================= */
+
+export function quotedTclString(value: string): string {
+  return `"${String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\$/g, '\\$')
+    .replace(/\[/g, '\\[')
+    .replace(/\]/g, '\\]')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t')}"`;
+}
+
+export function formatTclLiteral(val: unknown, t: LeanType): string {
+  if (t === 'Bool') return val ? '1' : '0';
+  if (t === 'String') return quotedTclString(String(val ?? ''));
+  const n = Math.trunc(Number(val) || 0);
+  return String(t === 'Nat' ? Math.max(0, n) : n);
+}
+
+function astToTcl(node: ExprAst, ir: CodegenGraphIR, hint?: LeanType): string {
+  switch (node.kind) {
+    case 'literal':
+      if (node.valueType === 'boolean') return node.value ? '1' : '0';
+      if (node.valueType === 'number') return String(Math.trunc(Number(node.value)));
+      return quotedTclString(String(node.value));
+    case 'ident': {
+      const st = ir.stateByName.get(node.name);
+      if (st) return `$state(${st.camel})`;
+      const cmp = ir.computedByName.get(node.name);
+      if (cmp) return `[compute_${cmp.snake}]`;
+      if (node.name === 'true') return '1';
+      if (node.name === 'false') return '0';
+      return `$state(${toCamelCase(node.name)})`;
+    }
+    case 'member': {
+      const obj = astToTcl(node.object, ir);
+      if (node.property === 'length') return `[string length ${obj}]`;
+      return obj;
+    }
+    case 'unary': {
+      const a = astToTcl(node.arg, ir);
+      return node.op === '!' ? `(!(${a}))` : `(-(${a}))`;
+    }
+    case 'binary': {
+      const l = astToTcl(node.left, ir);
+      const r = astToTcl(node.right, ir);
+      if (node.op === '/') return `((${r}) == 0 ? 0 : int((${l}) / (${r})))`;
+      if (node.op === '%') return `((${r}) == 0 ? 0 : ((${l}) % (${r})))`;
+      if (node.op === '-' && hint === 'Nat') return `max(0, (${l}) - (${r}))`;
+      const isStr =
+        (node.left.kind === 'literal' && node.left.valueType === 'string') ||
+        (node.right.kind === 'literal' && node.right.valueType === 'string');
+      const op =
+        node.op === '===' || node.op === '=='
+          ? isStr
+            ? 'eq'
+            : '=='
+          : node.op === '!==' || node.op === '!='
+            ? isStr
+              ? 'ne'
+              : '!='
+            : node.op;
+      return `((${l}) ${op} (${r}))`;
+    }
+    case 'ternary': {
+      const t = astToTcl(node.test, ir);
+      const c = astToTcl(node.consequent, ir, hint);
+      const a = astToTcl(node.alternate, ir, hint);
+      return `((${t}) ? (${c}) : (${a}))`;
+    }
+    case 'call': {
+      const args = node.args.map((a) => astToTcl(a, ir));
+      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+        const m = node.callee.property;
+        if (m === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (m === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (m === 'abs') return `abs(${args[0] ?? '0'})`;
+      }
+      return args[0] ?? '0';
+    }
+    default:
+      return '0';
+  }
+}
+
+export function transpileExprToTcl(expr: string, ir: CodegenGraphIR, hint?: LeanType): string {
+  try {
+    const ast = ExprEngine.parse(expr);
+    const out = astToTcl(ast, ir, hint);
+    if (hint === 'Nat') return `max(0, int(${out}))`;
+    return out;
+  } catch {
+    return hint === 'Bool' ? '1' : hint === 'String' ? '""' : '0';
+  }
+}

@@ -162,7 +162,7 @@ Generates authentic VB6 Standard Modules (`modLeanUIFeatures.bas`, `modOsHardwar
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Native OS & Desktop**, and select **VB6**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (38 Targets)…`**, check **Visual Basic 6.0 (VB6 Classic)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (39 Targets)…`**, check **Visual Basic 6.0 (VB6 Classic)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -197,7 +197,7 @@ build.bat
 - **[Windows Forms (.NET · C# / VB.NET)](./target-winforms.md)** — Windows Desktop · .NET 8/9 · System.Windows.Forms (C# / VB.NET)
 - **[Win32 API (Pure C / C++)](./target-win32.md)** — Windows Native · Pure Win32 API · Zero Dependencies
 - **[Delphi / Object Pascal (VCL · FMX · Lazarus)](./target-delphi.md)** — Embarcadero Delphi (VCL Windows & FMX FireMonkey cross-platform) and Lazarus / Free Pascal (LCL) with .pas, .dfm/.fmx/.lfm, .dpr & .dproj
-- **[Export & 38-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 39-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

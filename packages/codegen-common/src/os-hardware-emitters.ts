@@ -1361,8 +1361,48 @@ export function emitOsHardwarePascal(graph: SpecGraph, framework = 'vcl'): strin
   ].join('\n');
 }
 
+export function emitOsHardwareTcl(graph: SpecGraph): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { appIdent, winTitle, winW, winH, clipDefault, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  return [
+    `# =========================================================================`,
+    `# Tcl / Tk OS Integration, Hardware, Windowing & Native Dialog Bridge`,
+    `# Tk APIs: clipboard clear/append, tk_getOpenFile, wm geometry, fconfigure -mode`,
+    `# Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}`,
+    `# =========================================================================`,
+    `namespace eval ::LeanUI::${appIdent}TclOsBridge {`,
+    `  variable app_title ${JSON.stringify(winTitle)}`,
+    `  variable window_width ${winW}`,
+    `  variable window_height ${winH}`,
+    `  variable serial_baud ${baud}`,
+    `  variable capabilities ${JSON.stringify(capsCsv)}`,
+    `  variable default_clipboard ${JSON.stringify(clipDefault)}`,
+    ``,
+    `  proc copy_clipboard {{text ""}} {`,
+    `    variable default_clipboard`,
+    `    if {$text eq ""} { set text $default_clipboard }`,
+    `    if {[info commands clipboard] ne ""} {`,
+    `      clipboard clear`,
+    `      clipboard append -- $text`,
+    `    }`,
+    `    return $text`,
+    `  }`,
+    ``,
+    `  proc open_file_picker {} {`,
+    `    if {[info commands tk_getOpenFile] ne ""} {`,
+    `      return [tk_getOpenFile -title "Select File"]`,
+    `    }`,
+    `    return ""`,
+    `  }`,
+    `}`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * 9. UNIVERSAL DISPATCHER COVERING ALL 38 REGISTERED CODEGEN TARGETS
+ * 9. UNIVERSAL DISPATCHER COVERING ALL 39 REGISTERED CODEGEN TARGETS
  * ========================================================================= */
 
 export function emitOsHardwareForTarget(
@@ -1386,6 +1426,10 @@ export function emitOsHardwareForTarget(
     case 'vcl':
     case 'fmx':
       return emitOsHardwarePascal(graph, String(options?.framework || 'vcl'));
+    case 'tcltk':
+    case 'tcl':
+    case 'tk':
+      return emitOsHardwareTcl(graph);
     case 'react':
     case 'tsx':
       return emitOsHardwareReact(graph);

@@ -22,6 +22,7 @@ export type CodegenLanguage =
   | 'vbnet'
   | 'vb6'
   | 'pascal'
+  | 'tcl'
   | 'osprey'
   | 'go'
   | 'python'
@@ -677,6 +678,7 @@ export class CodegenRegistry {
           maui: `LeanUIFeatures${dotNetExt}`,
           vb6: 'modLeanUIFeatures.bas',
           delphi: 'src/uLeanUIFeatures.pas',
+          tcltk: 'lib/leanui_features.tcl',
           osprey: 'src/leanui_features.osp',
           ncurses: options?.language === 'cpp' ? 'src/leanui_features.hpp' : 'src/leanui_features.h',
           ftxui: 'src/leanui_features.hpp',
@@ -725,6 +727,7 @@ export class CodegenRegistry {
           maui: `OsHardwareBridge${dotNetExt}`,
           vb6: 'modOsHardware.bas',
           delphi: 'src/uOsHardwareBridge.pas',
+          tcltk: 'lib/os_hardware_bridge.tcl',
           osprey: 'src/os_hardware_bridge.osp',
           ncurses: options?.language === 'cpp' ? 'src/os_hardware_bridge.hpp' : 'src/os_hardware_bridge.h',
           ftxui: 'src/os_hardware_bridge.hpp',
@@ -773,6 +776,7 @@ export class CodegenRegistry {
           maui: `FrameworkUx${dotNetExt}`,
           vb6: 'modFrameworkUx.bas',
           delphi: 'src/uFrameworkUx.pas',
+          tcltk: 'lib/framework_ux.tcl',
           osprey: 'src/framework_ux.osp',
           ncurses: options?.language === 'cpp' ? 'src/framework_ux.hpp' : 'src/framework_ux.h',
           ftxui: 'src/framework_ux.hpp',
@@ -808,6 +812,21 @@ export class CodegenRegistry {
         for (const entry of ['src/main.rs', 'src/lib.rs']) {
           if (files[entry] && !files[entry].includes(modDecls)) {
             files[entry] = `${modDecls}\n${files[entry]}`;
+          }
+        }
+      } else if (plugin.id === 'tcltk') {
+        const entry = allKeys.find((k) => k === 'main.tcl') || allKeys.find((k) => k.endsWith('.tcl'));
+        if (entry) {
+          const sources = addedCompanions
+            .map((c) => `source [file join $SCRIPT_DIR ${c.path.split('/').join(' ')}]`)
+            .join('\n');
+          if (files[entry].includes('set SCRIPT_DIR')) {
+            files[entry] = files[entry].replace(
+              /(^[ \t]*set SCRIPT_DIR[^\n]*)/m,
+              `$1\n${sources}`
+            );
+          } else {
+            files[entry] = `${sources}\n${files[entry]}`;
           }
         }
       } else if (plugin.id === 'delphi') {

@@ -159,7 +159,7 @@ Companion headers (`leanui_features.h`, `os_hardware_bridge.h`, `framework_ux.h`
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Terminal UI (TUI)**, and select **ncurses**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (38 Targets)…`**, check **ncurses (C / C++ POSIX Terminal UI)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (39 Targets)…`**, check **ncurses (C / C++ POSIX Terminal UI)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -195,7 +195,7 @@ make && ./CartCalculator
 - **[Ratatui (Rust · Crossterm TUI)](./target-ratatui.md)** — Linux · macOS · Windows · Rust Ratatui 0.29 + Crossterm / Termion
 - **[Linux Native (X11/Motif & Wayland)](./target-x11-motif.md)** — Linux / BSD Native · X11 Motif (Xm) or Wayland + Cairo
 - **[Terminal UI (TUI) Export — All 7 Frameworks](./05-terminal-ui-tui-export.md)**
-- **[Export & 38-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 39-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

@@ -144,9 +144,9 @@ const DOC_SECTIONS = [
     domain: 'export',
     icon: '📦',
     title: 'Export & Multi-Target Hub',
-    summary: '38-target compilation (including Delphi VCL/FMX/LCL, Plain JS / HTML, Flutter Dart 3 & 7 TUI frameworks), Split Multi-Output Panels, Export Wizard, Export All ZIP, CLI/CI, Figma .fig / Sketch .sketch & Companion Runtimes.',
+    summary: '39-target compilation (including Tcl/Tk, Delphi VCL/FMX/LCL, Plain JS / HTML, Flutter Dart 3 & 7 TUI frameworks), Split Multi-Output Panels, Export Wizard, Export All ZIP, CLI/CI, Figma .fig / Sketch .sketch & Companion Runtimes.',
     pages: [
-      { file: 'export/00-export-overview.md', slug: 'export-00-export-overview', label: 'Export Overview · All 38 Targets', badge: 'Hub' },
+      { file: 'export/00-export-overview.md', slug: 'export-00-export-overview', label: 'Export Overview · All 39 Targets', badge: 'Hub' },
       { file: 'export/01-export-wizard-and-multi-output.md', slug: 'export-01-export-wizard-and-multi-output', label: 'Split Panels, Export Wizard & Export All', badge: 'Guide' },
       { file: 'export/02-cli-and-automation-export.md', slug: 'export-02-cli-and-automation-export', label: 'CLI Export, CI/CD & MCP Tools', badge: 'CLI' },
       { file: 'export/03-design-and-diagram-export.md', slug: 'export-03-design-and-diagram-export', label: 'Figma (.fig), Sketch & Office Export', badge: 'Design' },
@@ -162,8 +162,8 @@ const DOC_SECTIONS = [
     id: 'export-targets',
     domain: 'export',
     icon: '🎯',
-    title: '38 Export Target Guides',
-    summary: 'Dedicated per-target reference article for every single CodeGen target — Delphi (VCL/FMX/LCL), Plain JS / HTML, Flutter (Dart 3), 7 TUI frameworks, Osprey, C#, VB.NET, VB6, optionsSchema, live code & native build steps.',
+    title: '39 Export Target Guides',
+    summary: 'Dedicated per-target reference article for every single CodeGen target — Tcl/Tk (Ttk & Classic), Delphi (VCL/FMX/LCL), Plain JS / HTML, Flutter (Dart 3), 7 TUI frameworks, Osprey, C#, VB.NET, VB6, optionsSchema, live code & native build steps.',
     pages: [
       { file: 'export/target-lean.md', slug: 'export-target-lean', label: 'Lean 4 Formal Spec (.lean)', badge: 'Formal' },
       { file: 'export/target-html.md', slug: 'export-target-html', label: 'Standalone HTML5 (.html)', badge: 'Web' },
@@ -193,6 +193,7 @@ const DOC_SECTIONS = [
       { file: 'export/target-gtk.md', slug: 'export-target-gtk', label: 'GTK 4 (Linux GNOME · gtkmm4 / C)', badge: 'Native' },
       { file: 'export/target-x11-motif.md', slug: 'export-target-x11-motif', label: 'Linux Native (X11/Motif & Wayland)', badge: 'Native' },
       { file: 'export/target-fltk.md', slug: 'export-target-fltk', label: 'FLTK 1.4 (Cross-Platform C++)', badge: 'Native' },
+      { file: 'export/target-tcltk.md', slug: 'export-target-tcltk', label: 'Tcl/Tk (Tk 8.6/9.0 · Ttk & Classic)', badge: 'New' },
       { file: 'export/target-ncurses.md', slug: 'export-target-ncurses', label: 'ncurses (C / C++ POSIX TUI)', badge: 'TUI' },
       { file: 'export/target-ratatui.md', slug: 'export-target-ratatui', label: 'Ratatui (Rust · Crossterm / Termion)', badge: 'TUI' },
       { file: 'export/target-bubbletea.md', slug: 'export-target-bubbletea', label: 'Bubble Tea (Go · Elm TUI + Lip Gloss)', badge: 'TUI' },
@@ -258,7 +259,7 @@ const DOC_SECTIONS = [
 const TOP_DOMAINS = [
   { id: 'start', label: 'Start', href: './index.html' },
   { id: 'how-it-works', label: 'How It Works', href: './how-it-works-01-how-leanui-works.html' },
-  { id: 'export', label: 'Export (38)', href: './export-00-export-overview.html' },
+  { id: 'export', label: 'Export (39)', href: './export-00-export-overview.html' },
   { id: 'studio', label: 'Studio', href: './guide-studio-modes.html' },
   { id: 'controls', label: 'Controls', href: './guide-office-ribbon-control.html' },
   { id: 'architecture', label: 'Data & Proofs', href: './03-formal-verification-and-proofs.html' },
@@ -582,9 +583,9 @@ function renderMarkdown(md) {
 const HOME_QUICKSTART_CARDS = `
 <div class="hero-cards">
   <a class="hero-card" href="./export-00-export-overview.html">
-    <span class="hero-card-kicker">📦 38 CodeGen Targets</span>
-    <strong>Export Hub &amp; All 38 Target Guides</strong>
-    <span>Compile one verified graph to Delphi (VCL/FMX/LCL), Plain JS / HTML, Flutter (Dart 3), 7 TUI frameworks, Osprey, SwiftUI, Compose, .NET C#/VB.NET, VB6, Qt 6, GTK 4, Rust &amp; Systems.</span>
+    <span class="hero-card-kicker">📦 39 CodeGen Targets</span>
+    <strong>Export Hub &amp; All 39 Target Guides</strong>
+    <span>Compile one verified graph to Tcl/Tk (Ttk &amp; Classic), Delphi (VCL/FMX/LCL), Plain JS / HTML, Flutter (Dart 3), 7 TUI frameworks, Osprey, SwiftUI, Compose, .NET C#/VB.NET, VB6, Qt 6, GTK 4, Rust &amp; Systems.</span>
   </a>
   <a class="hero-card" href="./export-05-terminal-ui-tui-export.html">
     <span class="hero-card-kicker">🖥️ 7 Native TUI Targets</span>

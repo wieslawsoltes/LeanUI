@@ -3,11 +3,11 @@ import test from 'node:test';
 import { clonePreset, createDefaultSolution } from '@leanui/core';
 import { defaultCodegenRegistry } from '../dist/index.js';
 
-test('All 38 targets generate single files, option variants, syntax highlighting, projects, and Export-All ZIP', () => {
+test('All 39 targets generate single files, option variants, syntax highlighting, projects, and Export-All ZIP', () => {
   const graph = clonePreset('cart');
   const groups = defaultCodegenRegistry.listByCategory();
   assert.equal(groups.length, 7, 'Should expose 7 platform categories (including TUI)');
-  assert.equal(defaultCodegenRegistry.listIds().length, 38);
+  assert.equal(defaultCodegenRegistry.listIds().length, 39);
 
   // Verify alias resolution
   assert.equal(defaultCodegenRegistry.resolveId('tsx'), 'react');
@@ -28,6 +28,8 @@ test('All 38 targets generate single files, option variants, syntax highlighting
   assert.equal(defaultCodegenRegistry.resolveId('visual_basic_6'), 'vb6');
   assert.equal(defaultCodegenRegistry.resolveId('pascal'), 'delphi');
   assert.equal(defaultCodegenRegistry.resolveId('fmx'), 'delphi');
+  assert.equal(defaultCodegenRegistry.resolveId('tcl'), 'tcltk');
+  assert.equal(defaultCodegenRegistry.resolveId('wish'), 'tcltk');
   assert.equal(defaultCodegenRegistry.resolveId('osp'), 'osprey');
   assert.equal(defaultCodegenRegistry.resolveId('ospreylang'), 'osprey');
   assert.equal(defaultCodegenRegistry.resolveId('curses'), 'ncurses');
@@ -58,10 +60,10 @@ test('All 38 targets generate single files, option variants, syntax highlighting
 
   // Export-All bundle (Module scope)
   const { files, manifest } = defaultCodegenRegistry.generateExportAllFiles({ kind: 'graph', graph });
-  assert.equal(manifest.length, 38);
+  assert.equal(manifest.length, 39);
   assert.ok(files['manifest.json']);
   assert.ok(files['README.md']);
-  assert.ok(Object.keys(files).length > 100, 'Export-All across 38 targets should emit > 100 files');
+  assert.ok(Object.keys(files).length > 100, 'Export-All across 39 targets should emit > 100 files');
 
   const allZip = defaultCodegenRegistry.generateExportAllZip({ kind: 'graph', graph });
   assert.equal(allZip[0], 0x50);

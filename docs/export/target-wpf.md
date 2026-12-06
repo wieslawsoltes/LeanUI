@@ -201,7 +201,7 @@ Generates `LeanUIFeatures.cs`, `OsHardwareBridge.cs` (`System.Windows.Clipboard`
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **.NET Ecosystem**, and select **WPF**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (38 Targets)…`**, check **WPF (.NET Desktop XAML · C# / VB.NET)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (39 Targets)…`**, check **WPF (.NET Desktop XAML · C# / VB.NET)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -233,7 +233,7 @@ dotnet run
 - **[WinUI 3 (Windows App SDK · C# / VB.NET)](./target-winui.md)** — Windows 10/11 · Windows App SDK 1.6 · XAML + C# / VB.NET MVVM
 - **[Windows Forms (.NET · C# / VB.NET)](./target-winforms.md)** — Windows Desktop · .NET 8/9 · System.Windows.Forms (C# / VB.NET)
 - **[Uno Platform 7 (Reactor / MVVM + XAML · C# / VB.NET)](./target-uno-reactor.md)** — Uno Platform 7 · C# & VB.NET Reactor (MVU) / MVVM + XAML (Cross-Platform)
-- **[Export & 38-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 39-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

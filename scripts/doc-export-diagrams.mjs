@@ -205,8 +205,8 @@ function buildMatrixOverviewSvg(theme) {
       '• Dual-language C# (.csproj) & VB.NET (.vbproj)',
       '• Option Strict On · MVVM · xUnit Tests'
     ]),
-    card(c, 349, 410, 302, 110, c.cyan, c.cyanBg, 'NATIVE OS (11)', 'Delphi · Rust · Osprey · Win32 · VB6 · Qt · GTK', [
-      '• delphi (VCL/FMX/LCL), ferroui, osprey, vb6',
+    card(c, 349, 410, 302, 110, c.cyan, c.cyanBg, 'NATIVE OS (12)', 'Tcl/Tk · Delphi · Rust · Osprey · Qt · GTK', [
+      '• tcltk (Ttk/Classic), delphi, ferroui, osprey, vb6',
       '• win32, mfc, appkit, qt, gtk, x11, fltk'
     ]),
     card(c, 670, 410, 302, 110, c.amber, c.amberBg, 'SYSTEMS & ASM (3)', 'Win32 x64 ASM · COBOL · Fortran', [
@@ -222,9 +222,9 @@ function buildMatrixOverviewSvg(theme) {
     theme,
     1000,
     662,
-    'LeanUI 38-Target Export Architecture',
-    'One formally verified SpecGraph compiles deterministically into 7 platform categories, Delphi, Plain JS, Flutter, 7 TUI stacks & 38 targets',
-    '38 TARGETS · DELPHI · FLUTTER',
+    'LeanUI 39-Target Export Architecture',
+    'One formally verified SpecGraph compiles deterministically into 7 platform categories, Tcl/Tk, Delphi, Plain JS, Flutter, 7 TUI stacks & 39 targets',
+    '39 TARGETS · TCL/TK · DELPHI',
     body
   );
 }
@@ -287,7 +287,7 @@ function buildWizardSplitSvg(theme) {
     ], '1'),
     arrow(328, 232, 362, 232, c.blue, 'arrowBlue'),
     card(c, 366, 112, 290, 240, c.violet, c.violetBg, 'EXPORT WIZARD', 'Per-Target Configuration', [
-      '• Quick Presets: All 38, Web+Mobile,',
+      '• Quick Presets: All 39, Web+Mobile,',
       '  Desktop, TUI, Systems & Formal',
       '• Auto-generated UI from each plugin',
       '  optionsSchema (dialects, SDKs, UI)',
@@ -335,9 +335,9 @@ function buildCliCiSvg(theme) {
     arrow(318, 227, 354, 227, c.blue, 'arrowBlue'),
     card(c, 358, 112, 290, 230, c.emerald, c.emeraldBg, 'GITHUB ACTIONS CI', 'Automated Proof & Release', [
       '• Gate PRs with --check & --verify-lean',
-      '• Generate all 38 targets + .fig/.sketch',
+      '• Generate all 39 targets + .fig/.sketch',
       '• Compile-test outputs with real host',
-      '  toolchains (clang -lncurses, swiftc,',
+      '  toolchains (tclsh, clang -lncurses, swiftc,',
       '  python3, cobc, gfortran, dotnet, cargo)',
       '• Upload deterministic release ZIP',
       '  artifacts per commit'
@@ -359,7 +359,7 @@ function buildCliCiSvg(theme) {
     1000,
     372,
     'CLI Export, CI/CD Pipelines & MCP Automation',
-    'Run identical 38-target exports from terminal scripts, GitHub Actions CI, or AI coding agents',
+    'Run identical 39-target exports from terminal scripts, GitHub Actions CI, or AI coding agents',
     'CLI · CI/CD · 76 MCP TOOLS',
     body
   );
@@ -438,9 +438,9 @@ function buildCompanionParitySvg(theme) {
     theme,
     1000,
     370,
-    'Companion Runtimes & 38-Target Feature Parity',
-    'Language-aware single-file merging + automatic build-manifest wiring across all 38 targets',
-    '3 COMPANIONS · 38 TARGETS',
+    'Companion Runtimes & 39-Target Feature Parity',
+    'Language-aware single-file merging + automatic build-manifest wiring across all 39 targets',
+    '3 COMPANIONS · 39 TARGETS',
     body
   );
 }

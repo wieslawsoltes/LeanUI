@@ -42,10 +42,10 @@ function buildRichUiComponentsGraph() {
   };
 }
 
-test('All 38 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
+test('All 39 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
   const mega = buildAll220NodesGraph();
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(targets.length, 38);
+  assert.equal(targets.length, 39);
 
   for (const tid of targets) {
     const single = defaultCodegenRegistry.generateSingle(tid, mega);
@@ -93,6 +93,7 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
     gtk: ['GtkTextView', 'GtkScale', 'GtkProgressBar', 'GtkCalendar', 'GtkNotebook', 'GtkListBox', 'GtkDrawingArea'],
     x11_motif: ['xmTextWidgetClass', 'xmScaleWidgetClass', 'xmListWidgetClass', 'xmSeparatorWidgetClass', 'xmDrawingAreaWidgetClass'],
     fltk: ['Fl_Multiline_Input', 'Fl_Choice', 'Fl_Progress', 'Fl_Browser', 'Fl_Tabs'],
+    tcltk: ['package require Tk', 'ttk::frame', 'ttk::scale', 'ttk::combobox', 'ttk::progressbar', 'canvas '],
     uno_reactor: ['TabView(', 'Card(', 'Badge(', 'HStack('],
     ferroui: ['TabControl', 'Border', 'TextBox', 'StackPanel'],
     html: ['<!DOCTYPE html>', '<button', '<table'],
@@ -114,11 +115,11 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
   }
 });
 
-test('Exhaustive 50 Presets x 38 Targets matrix (1,900 compilations) succeeds with zero errors', () => {
+test('Exhaustive 50 Presets x 39 Targets matrix (1,950 compilations) succeeds with zero errors', () => {
   const presetKeys = Object.keys(PRESETS);
   const targets = defaultCodegenRegistry.listIds();
   assert.equal(presetKeys.length, 50);
-  assert.equal(targets.length, 38);
+  assert.equal(targets.length, 39);
 
   let totalCompiled = 0;
   for (const pk of presetKeys) {
@@ -130,5 +131,5 @@ test('Exhaustive 50 Presets x 38 Targets matrix (1,900 compilations) succeeds wi
       totalCompiled++;
     }
   }
-  assert.equal(totalCompiled, 50 * 38);
+  assert.equal(totalCompiled, 50 * 39);
 });

@@ -164,7 +164,7 @@ Automatically emits native Dart 3 companion modules (`lib/leanui_features.dart`,
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Mobile Platforms**, and select **Flutter**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (38 Targets)…`**, check **Flutter (Dart 3 · Material 3 & Cupertino)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (39 Targets)…`**, check **Flutter (Dart 3 · Material 3 & Cupertino)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -205,7 +205,7 @@ flutter run
 - **[React Native (TypeScript / Expo)](./target-react-native.md)** — iOS & Android · React Native 0.76 + TypeScript / Expo
 - **[iOS & macOS with SwiftUI (Swift 6)](./target-swiftui.md)** — iOS · iPadOS · macOS · visionOS · SwiftUI (Swift 6)
 - **[Android with Kotlin (Jetpack Compose)](./target-android-kotlin.md)** — Android · Kotlin 2.1 · Jetpack Compose Material 3 + StateFlow
-- **[Export & 38-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 39-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

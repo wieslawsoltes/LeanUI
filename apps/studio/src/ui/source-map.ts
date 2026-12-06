@@ -23,6 +23,7 @@ export type CodeTarget =
   | 'gtk'
   | 'x11_motif'
   | 'fltk'
+  | 'tcltk'
   | 'ncurses'
   | 'ratatui'
   | 'bubbletea'

@@ -378,6 +378,25 @@ export function highlightPascalLine(rawLine: string): string {
   });
 }
 
+export function highlightTclLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*#/.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(#.*$)|(&quot;(?:\\.|[^&])*?&quot;)|(\$[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?)|(\b(?:package|require|provide|namespace|eval|export|proc|set|variable|global|upvar|array|expr|if|elseif|else|switch|for|foreach|while|return|source|list|lappend|lreplace|llength|lindex|string|file|join|dirname|puts|bind|pack|grid|place|wm|destroy|winfo|after|clipboard|bell|tk_getOpenFile|tk_messageBox)\b)|(\b(?:ttk::frame|ttk::labelframe|ttk::label|ttk::button|ttk::entry|ttk::scale|ttk::checkbutton|ttk::combobox|ttk::progressbar|ttk::notebook|ttk::style|frame|label|button|entry|scale|checkbutton|listbox|text|canvas|scrollbar)\b)|(\b\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, v, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (v) return `<span class="tok-attr">${v}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
 export function highlightCodeLine(language: string, rawLine: string): string {
   switch (language) {
     case 'lean':
@@ -392,6 +411,10 @@ export function highlightCodeLine(language: string, rawLine: string): string {
     case 'pascal':
     case 'delphi':
       return highlightPascalLine(rawLine);
+    case 'tcl':
+    case 'tk':
+    case 'tcltk':
+      return highlightTclLine(rawLine);
     case 'tsx':
       return highlightTsxLine(rawLine);
     case 'csharp':
