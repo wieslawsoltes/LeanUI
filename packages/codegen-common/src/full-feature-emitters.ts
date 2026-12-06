@@ -966,8 +966,56 @@ function emitVb6Features(appIdent: string, sem: FullGraphSemantics): string {
   return L.join('\n');
 }
 
+function emitOspreyFeatures(appIdent: string, sem: FullGraphSemantics): string {
+  const activeCsv = sem.activeDomains.join(', ');
+  const L: string[] = [
+    ``,
+    `// =========================================================================`,
+    `// LeanUI Full Atomic & Multi-Domain Feature Runtime (Osprey · LLVM)`,
+    `// Active Domains: ${activeCsv}`,
+    `// Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
+    `// =========================================================================`,
+    `let leanuiActiveDomains = ${JSON.stringify(activeCsv)}`,
+    `let leanuiTotalNodes = ${sem.totalNodes}`,
+    `let leanuiAtomicNodes = ${sem.atomicNodeCount}`,
+    ``
+  ];
+  if (sem.mathNodes.length) {
+    L.push(`fn evalAtomicMath() = {`);
+    let lastVar = '0';
+    for (const m of sem.mathNodes) {
+      const id = toCamelCase(m.ident);
+      if (m.kind === 'math_const') {
+        L.push(`    let ${id} = ${Math.trunc(Number(m.value ?? 0))}`);
+      } else {
+        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? toCamelCase(m.lhsRef) : `${Math.trunc(Number(m.lhsConst ?? 0))}`;
+        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? toCamelCase(m.rhsRef) : `${Math.trunc(Number(m.rhsConst ?? 1))}`;
+        const expr = m.op === 'sub' ? `${a} - ${b}` : m.op === 'mul' ? `${a} * ${b}` : m.op === 'div' ? `(if ${b} == 0 then 0 else ${a} / ${b})` : `${a} + ${b}`;
+        L.push(`    let ${id} = ${expr}`);
+      }
+      lastVar = id;
+    }
+    L.push(`    ${lastVar}`, `}`, ``);
+  } else {
+    L.push(`fn evalAtomicMath() = ${sem.totalNodes}`, ``);
+  }
+  if (sem.fsms.length) {
+    const fsm = sem.fsms[0];
+    const states = fsm.states.map((s) => toPascalCase(sanitizeIdent(s, 'S')));
+    L.push(`type ${toPascalCase(fsm.ident)}State = ${states.join(' | ')}`);
+    L.push(`fn step${toPascalCase(fsm.ident)}(cur, evt) = match cur {`);
+    for (const st of states) {
+      const tr = fsm.transitions.find((t) => toPascalCase(sanitizeIdent(t.from, 'S')) === st);
+      L.push(`    ${st} => ${tr ? toPascalCase(sanitizeIdent(tr.to, 'S')) : st}`);
+    }
+    L.push(`}`, ``);
+  }
+  L.push(`fn featureRuntimeSummary() = "${appIdent}: ${activeCsv}"`, ``);
+  return L.join('\n');
+}
+
 /* =========================================================================
- * PUBLIC DISPATCHER FOR ALL 27 TARGETS (INCLUDING VB.NET & VB6)
+ * PUBLIC DISPATCHER FOR ALL 28 TARGETS (INCLUDING VB.NET, VB6 & OSPREY)
  * ========================================================================= */
 
 export function emitFullFeaturesForTarget(
@@ -1015,6 +1063,8 @@ export function emitFullFeaturesForTarget(
       return isVbNet ? emitVbNetFeatures(appIdent, sem, 'Windows Phone') : emitCSharpFeatures(appIdent, sem, 'Windows Phone');
     case 'vb6':
       return emitVb6Features(appIdent, sem);
+    case 'osprey':
+      return emitOspreyFeatures(appIdent, sem);
     case 'ferroui':
       return emitRustFeatures(appIdent, sem);
     case 'win32':

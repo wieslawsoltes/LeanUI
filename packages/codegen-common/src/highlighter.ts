@@ -268,6 +268,24 @@ export function highlightVbLine(rawLine: string): string {
   });
 }
 
+export function highlightOspreyLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*(?:\/\/|#)/.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\/\/.*$)|(&quot;(?:\\.|[^&])*?&quot;)|(\b(?:fn|type|effect|perform|handle|handler|match|let|if|then|else|test|expect|import|module|pub|return|not|and|or|true|false|def|class|pass|elif)\b)|(\b(?:Result|Success|Error|Option|Some|None|Unit|int|bool|string|float|list|State|Action|InvariantCheck)\b)|(\b\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
 export function highlightCodeLine(language: string, rawLine: string): string {
   switch (language) {
     case 'lean':
@@ -282,6 +300,8 @@ export function highlightCodeLine(language: string, rawLine: string): string {
     case 'vb':
     case 'vb6':
       return highlightVbLine(rawLine);
+    case 'osprey':
+      return highlightOspreyLine(rawLine);
     case 'rust':
       return highlightRustLine(rawLine);
     case 'xaml':

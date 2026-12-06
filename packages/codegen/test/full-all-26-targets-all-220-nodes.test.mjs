@@ -42,10 +42,10 @@ function buildRichUiComponentsGraph() {
   };
 }
 
-test('All 27 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
+test('All 28 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
   const mega = buildAll220NodesGraph();
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(targets.length, 27);
+  assert.equal(targets.length, 28);
 
   for (const tid of targets) {
     const single = defaultCodegenRegistry.generateSingle(tid, mega);
@@ -79,6 +79,7 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
     win32: ['WC_LISTVIEWW', 'WC_TREEVIEWW', 'WC_TABCONTROLW', 'DATETIMEPICK_CLASSW', 'PROGRESS_CLASSW', 'WC_COMBOBOXW'],
     mfc: ['SysListView32', 'SysTreeView32', 'SysDateTimePick32', 'msctls_progress32', 'SysTabControl32'],
     vb6: ['VERSION 5.00', 'Begin VB.Form', 'VB.CommandButton', 'VB.Label'],
+    osprey: ['effect UiRender', 'fn update(', 'match action', 'perform UiRender.emitNode'],
     qt: ['TextArea', 'ComboBox', 'TabBar', 'ListView', 'ProgressBar', 'GroupBox'],
     gtk: ['GtkTextView', 'GtkScale', 'GtkProgressBar', 'GtkCalendar', 'GtkNotebook', 'GtkListBox', 'GtkDrawingArea'],
     x11_motif: ['xmTextWidgetClass', 'xmScaleWidgetClass', 'xmListWidgetClass', 'xmSeparatorWidgetClass', 'xmDrawingAreaWidgetClass'],
@@ -103,11 +104,11 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
   }
 });
 
-test('Exhaustive 50 Presets x 27 Targets matrix (1,350 compilations) succeeds with zero errors', () => {
+test('Exhaustive 50 Presets x 28 Targets matrix (1,400 compilations) succeeds with zero errors', () => {
   const presetKeys = Object.keys(PRESETS);
   const targets = defaultCodegenRegistry.listIds();
   assert.equal(presetKeys.length, 50);
-  assert.equal(targets.length, 27);
+  assert.equal(targets.length, 28);
 
   let totalCompiled = 0;
   for (const pk of presetKeys) {
@@ -119,5 +120,5 @@ test('Exhaustive 50 Presets x 27 Targets matrix (1,350 compilations) succeeds wi
       totalCompiled++;
     }
   }
-  assert.equal(totalCompiled, 50 * 27);
+  assert.equal(totalCompiled, 50 * 28);
 });

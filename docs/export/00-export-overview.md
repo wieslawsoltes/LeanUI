@@ -1,11 +1,11 @@
-# Export & 27-Target CodeGen Overview
+# Export & 28-Target CodeGen Overview
 
-**LeanUI** compiles a single, formally verified visual **`SpecGraph`** (or multi-screen **`LeanUISolution`**) into **27 native target stacks across 6 platform categories** — from **Lean 4 formal proofs**, **HTML5/React**, **iOS SwiftUI**, **Android Jetpack Compose**, and **.NET WinUI 3 / WPF / WinForms / MAUI / Uno 7 (in both C# and VB.NET)** all the way to **Visual Basic 6.0 (VB6 Classic)**, **FerroUI Rust**, **Qt 6**, **GTK 4**, **macOS AppKit**, **Pure Win32 C/C++**, **X11/Wayland**, **x86-64 Win32 Assembly**, **COBOL**, and **Modern Fortran** — plus native binary **Figma (`.fig`)**, **Sketch (`.sketch`)**, **SVG/PNG/PDF diagrams**, and **Office OpenXML (`.docx`/`.xlsx`/`.pptx`)**.
+**LeanUI** compiles a single, formally verified visual **`SpecGraph`** (or multi-screen **`LeanUISolution`**) into **28 native target stacks across 6 platform categories** — from **Lean 4 formal proofs**, **HTML5/React**, **iOS SwiftUI**, **Android Jetpack Compose**, and **.NET WinUI 3 / WPF / WinForms / MAUI / Uno 7 (in both C# and VB.NET)** all the way to **Osprey (LLVM Functional · Effects & WASM)**, **Visual Basic 6.0 (VB6 Classic)**, **FerroUI Rust**, **Qt 6**, **GTK 4**, **macOS AppKit**, **Pure Win32 C/C++**, **X11/Wayland**, **x86-64 Win32 Assembly**, **COBOL**, and **Modern Fortran** — plus native binary **Figma (`.fig`)**, **Sketch (`.sketch`)**, **SVG/PNG/PDF diagrams**, and **Office OpenXML (`.docx`/`.xlsx`/`.pptx`)**.
 
 > [!TIP]
-> **One graph, 27 verified outputs (plus full C# & VB.NET dual-language .NET support):** Edit any state field, action expression, guard, collection, OS/hardware integration, or UI control once — every target updates deterministically through the shared **`CodegenGraphIR`** pipeline and bundles its Lean 4 formal proof (`Spec/<App>.lean`) alongside the generated native source code.
+> **One graph, 28 verified outputs (including C# & VB.NET, VB6, and Osprey LLVM/WASM):** Edit any state field, action expression, guard, collection, OS/hardware integration, or UI control once — every target updates deterministically through the shared **`CodegenGraphIR`** pipeline and bundles its Lean 4 formal proof (`Spec/<App>.lean`) alongside the generated native source code.
 
-<!-- diagram: export-26-targets-matrix | LeanUI 27-Target Compilation Pipeline — Single SpecGraph → CodegenGraphIR → 6 Platform Categories (C#, VB.NET, VB6 & Native) + Companion Runtimes + Formal Proofs -->
+<!-- diagram: export-26-targets-matrix | LeanUI 28-Target Compilation Pipeline — Single SpecGraph → CodegenGraphIR → 6 Platform Categories (C#, VB.NET, VB6, Osprey & Native) + Companion Runtimes + Formal Proofs -->
 
 ---
 
@@ -20,7 +20,7 @@ Every built-in exporter is implemented as a first-class **`CodegenPlugin`** regi
 
 ---
 
-## Complete Directory of All 27 Export Targets
+## Complete Directory of All 28 Export Targets
 
 Every target below has its own dedicated, in-depth article with its complete options schema, UI & ViewModel mapping, verified generated code preview (including live VB.NET alongside C# on all 6 .NET targets), project layout, companion wiring, CLI commands, and native toolchain build steps.
 
@@ -59,11 +59,12 @@ Every target below has its own dedicated, in-depth article with its complete opt
 | **Windows Forms (.NET · C# / VB.NET)** | `winforms` (`vbnet`, `vb_net`) | C# / VB.NET (`.cs`/`.vb`) | Single file · Project ZIP · Solution ZIP | [Windows Forms (.NET) Export →](./target-winforms.md) |
 | **.NET MAUI (Cross-Platform · C# / VB.NET)** | `maui` | XAML + C# / VB.NET (`.xaml`) | Single file · Project ZIP · Solution ZIP | [.NET MAUI Export →](./target-maui.md) |
 
-### 5. Native OS & Desktop (`native` · 9 Targets)
+### 5. Native OS & Desktop (`native` · 10 Targets)
 
 | Target | ID & Aliases | Language | Output Modes | Dedicated Guide |
 | :--- | :--- | :--- | :--- | :--- |
 | **FerroUI (Rust — rsx! / Builder / XAML)** | `ferroui` (`ferro`, `rust`) | Rust (`.rs`) | Single file · Project ZIP · Solution ZIP | [FerroUI (Rust) Export →](./target-ferroui.md) |
+| **Osprey (LLVM Functional · Effects & WASM)** | `osprey` (`osp`, `ospreylang`, `ospml`) | Osprey (`.osp`/`.ospml`/`.py`) | Single file · Project ZIP · Solution ZIP | [Osprey (LLVM) Export →](./target-osprey.md) |
 | **Win32 API (Pure C / C++)** | `win32` (`win32_api`) | C++17 / C11 (`.cpp`) | Single file · Project ZIP · Solution ZIP | [Win32 API (Pure C/C++) Export →](./target-win32.md) |
 | **MFC (Microsoft Foundation Classes)** | `mfc` | C++17/20 + `.rc` (`.cpp`) | Single file · Project ZIP · Solution ZIP | [MFC (C++) Export →](./target-mfc.md) |
 | **Visual Basic 6.0 (VB6 Classic)** | `vb6` (`visual_basic_6`, `vbclassic`, `classic_vb`) | VB6 (`.frm`/`.cls`/`.bas`/`.vbp`) | Single file · Project ZIP · Solution ZIP | [Visual Basic 6.0 (VB6) Export →](./target-vb6.md) |

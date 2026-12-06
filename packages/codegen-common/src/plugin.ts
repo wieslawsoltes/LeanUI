@@ -20,6 +20,7 @@ export type CodegenLanguage =
   | 'csharp'
   | 'vbnet'
   | 'vb6'
+  | 'osprey'
   | 'rust'
   | 'xaml'
   | 'cpp'
@@ -601,6 +602,7 @@ export class CodegenRegistry {
           winforms: `LeanUIFeatures${dotNetExt}`,
           maui: `LeanUIFeatures${dotNetExt}`,
           vb6: 'modLeanUIFeatures.bas',
+          osprey: 'src/leanui_features.osp',
           ferroui: 'src/leanui_features.rs',
           win32: 'src/leanui_features.hpp',
           mfc: 'src/leanui_features.hpp',
@@ -638,6 +640,7 @@ export class CodegenRegistry {
           winforms: `OsHardwareBridge${dotNetExt}`,
           maui: `OsHardwareBridge${dotNetExt}`,
           vb6: 'modOsHardware.bas',
+          osprey: 'src/os_hardware_bridge.osp',
           ferroui: 'src/os_hardware_bridge.rs',
           win32: 'src/os_hardware_bridge.hpp',
           mfc: 'src/os_hardware_bridge.hpp',
@@ -675,6 +678,7 @@ export class CodegenRegistry {
           winforms: `FrameworkUx${dotNetExt}`,
           maui: `FrameworkUx${dotNetExt}`,
           vb6: 'modFrameworkUx.bas',
+          osprey: 'src/framework_ux.osp',
           ferroui: 'src/framework_ux.rs',
           win32: 'src/framework_ux.hpp',
           mfc: 'src/framework_ux.hpp',
@@ -795,6 +799,14 @@ export class CodegenRegistry {
         if (mainAs) {
           const refs = addedCompanions.map((c) => `// Wired companion: ${c.path}`).join('\n');
           files[mainAs] = `${refs}\n${files[mainAs]}`;
+        }
+      } else if (plugin.id === 'osprey') {
+        const entry = allKeys.find((k) => /^src\/.*\.(osp|ospml|py)$/i.test(k));
+        if (entry) {
+          const imports = addedCompanions
+            .map((c) => `// Wired Osprey companion module: ${c.path}`)
+            .join('\n');
+          files[entry] = `${imports}\n${files[entry]}`;
         }
       } else if (plugin.id === 'vb6') {
         const vbpKey = allKeys.find((k) => /\.vbp$/i.test(k));

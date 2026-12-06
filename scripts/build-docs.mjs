@@ -161,8 +161,8 @@ const DOC_SECTIONS = [
     id: 'export-targets',
     domain: 'export',
     icon: '🎯',
-    title: '27 Export Target Guides',
-    summary: 'Dedicated per-target reference article for every single CodeGen target — C#, VB.NET, VB6, optionsSchema, live code & native build steps.',
+    title: '28 Export Target Guides',
+    summary: 'Dedicated per-target reference article for every single CodeGen target — Osprey, C#, VB.NET, VB6, optionsSchema, live code & native build steps.',
     pages: [
       { file: 'export/target-lean.md', slug: 'export-target-lean', label: 'Lean 4 Formal Spec (.lean)', badge: 'Formal' },
       { file: 'export/target-html.md', slug: 'export-target-html', label: 'Standalone HTML5 (.html)', badge: 'Web' },
@@ -180,6 +180,7 @@ const DOC_SECTIONS = [
       { file: 'export/target-winforms.md', slug: 'export-target-winforms', label: 'Windows Forms (C# / VB.NET)', badge: 'DotNet' },
       { file: 'export/target-maui.md', slug: 'export-target-maui', label: '.NET MAUI (C# / VB.NET)', badge: 'DotNet' },
       { file: 'export/target-ferroui.md', slug: 'export-target-ferroui', label: 'FerroUI (Rust · rsx! / XAML)', badge: 'Native' },
+      { file: 'export/target-osprey.md', slug: 'export-target-osprey', label: 'Osprey (LLVM Effects & WASM)', badge: 'New' },
       { file: 'export/target-win32.md', slug: 'export-target-win32', label: 'Win32 API (Pure C / C++)', badge: 'Native' },
       { file: 'export/target-mfc.md', slug: 'export-target-mfc', label: 'MFC (Microsoft Foundation C++)', badge: 'Native' },
       { file: 'export/target-vb6.md', slug: 'export-target-vb6', label: 'Visual Basic 6.0 (VB6 Classic)', badge: 'Native' },
@@ -246,7 +247,7 @@ const DOC_SECTIONS = [
 const TOP_DOMAINS = [
   { id: 'start', label: 'Start', href: './index.html' },
   { id: 'how-it-works', label: 'How It Works', href: './how-it-works-01-how-leanui-works.html' },
-  { id: 'export', label: 'Export (27)', href: './export-00-export-overview.html' },
+  { id: 'export', label: 'Export (28)', href: './export-00-export-overview.html' },
   { id: 'studio', label: 'Studio', href: './guide-studio-modes.html' },
   { id: 'controls', label: 'Controls', href: './guide-office-ribbon-control.html' },
   { id: 'architecture', label: 'Data & Proofs', href: './03-formal-verification-and-proofs.html' },
@@ -570,9 +571,9 @@ function renderMarkdown(md) {
 const HOME_QUICKSTART_CARDS = `
 <div class="hero-cards">
   <a class="hero-card" href="./export-00-export-overview.html">
-    <span class="hero-card-kicker">📦 27 CodeGen Targets</span>
-    <strong>Export Hub &amp; All 27 Target Guides</strong>
-    <span>Compile one verified graph to SwiftUI, Compose, WinUI 3 / WPF / WinForms / MAUI / Uno 7 (C# &amp; VB.NET), VB6, Qt 6, GTK 4, FerroUI, Win32 ASM, COBOL &amp; Fortran.</span>
+    <span class="hero-card-kicker">📦 28 CodeGen Targets</span>
+    <strong>Export Hub &amp; All 28 Target Guides</strong>
+    <span>Compile one verified graph to Osprey (LLVM/WASM), SwiftUI, Compose, WinUI 3 / WPF / WinForms / MAUI / Uno 7 (C# &amp; VB.NET), VB6, Qt 6, GTK 4, FerroUI, Win32 ASM, COBOL &amp; Fortran.</span>
   </a>
   <a class="hero-card" href="./export-01-export-wizard-and-multi-output.html">
     <span class="hero-card-kicker">⚡ Export Wizard &amp; Splits</span>

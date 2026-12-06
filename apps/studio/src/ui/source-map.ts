@@ -6,6 +6,7 @@ export type CodeTarget =
   | 'tsx'
   | 'uno'
   | 'ferro'
+  | 'osprey'
   | 'winui'
   | 'wpf'
   | 'winforms'

@@ -3,11 +3,11 @@ import test from 'node:test';
 import { clonePreset, createDefaultSolution } from '@leanui/core';
 import { defaultCodegenRegistry } from '../dist/index.js';
 
-test('All 27 targets generate single files, option variants, syntax highlighting, projects, and Export-All ZIP', () => {
+test('All 28 targets generate single files, option variants, syntax highlighting, projects, and Export-All ZIP', () => {
   const graph = clonePreset('cart');
   const groups = defaultCodegenRegistry.listByCategory();
   assert.equal(groups.length, 6, 'Should expose 6 platform categories');
-  assert.equal(defaultCodegenRegistry.listIds().length, 27);
+  assert.equal(defaultCodegenRegistry.listIds().length, 28);
 
   // Verify alias resolution
   assert.equal(defaultCodegenRegistry.resolveId('tsx'), 'react');
@@ -23,6 +23,8 @@ test('All 27 targets generate single files, option variants, syntax highlighting
   assert.equal(defaultCodegenRegistry.resolveId('asm'), 'win32_asm');
   assert.equal(defaultCodegenRegistry.resolveId('vbnet'), 'winforms');
   assert.equal(defaultCodegenRegistry.resolveId('visual_basic_6'), 'vb6');
+  assert.equal(defaultCodegenRegistry.resolveId('osp'), 'osprey');
+  assert.equal(defaultCodegenRegistry.resolveId('ospreylang'), 'osprey');
 
   // Exercise every target and every declared option choice
   for (const plugin of defaultCodegenRegistry.list()) {
@@ -44,10 +46,10 @@ test('All 27 targets generate single files, option variants, syntax highlighting
 
   // Export-All bundle (Module scope)
   const { files, manifest } = defaultCodegenRegistry.generateExportAllFiles({ kind: 'graph', graph });
-  assert.equal(manifest.length, 27);
+  assert.equal(manifest.length, 28);
   assert.ok(files['manifest.json']);
   assert.ok(files['README.md']);
-  assert.ok(Object.keys(files).length > 80, 'Export-All across 27 targets should emit > 80 files');
+  assert.ok(Object.keys(files).length > 80, 'Export-All across 28 targets should emit > 80 files');
 
   const allZip = defaultCodegenRegistry.generateExportAllZip({ kind: 'graph', graph });
   assert.equal(allZip[0], 0x50);

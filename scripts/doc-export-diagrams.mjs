@@ -203,9 +203,9 @@ function buildMatrixOverviewSvg(theme) {
       '• Dual-language C# (.csproj) & VB.NET (.vbproj)',
       '• Option Strict On · MVVM · xUnit Tests'
     ]),
-    card(c, 349, 418, 302, 118, c.cyan, c.cyanBg, 'NATIVE OS (9)', 'Rust · Win32 · MFC · VB6 · AppKit · Qt · GTK', [
-      '• ferroui, win32, mfc, vb6 (.vbp/.frm/.cls)',
-      '• appkit, qt, gtk, x11_motif, fltk'
+    card(c, 349, 418, 302, 118, c.cyan, c.cyanBg, 'NATIVE OS (10)', 'Rust · Osprey · Win32 · MFC · VB6 · Qt · GTK', [
+      '• ferroui, osprey (.osp/WASM), vb6 (.vbp)',
+      '• win32, mfc, appkit, qt, gtk, x11, fltk'
     ]),
     card(c, 670, 418, 302, 118, c.amber, c.amberBg, 'SYSTEMS & ASM (3)', 'Win32 x64 ASM · COBOL · Fortran', [
       '• win32_asm (MASM / NASM / FASM)',
@@ -217,9 +217,9 @@ function buildMatrixOverviewSvg(theme) {
     theme,
     1000,
     562,
-    'LeanUI 27-Target Export Architecture',
-    'One formally verified SpecGraph compiles deterministically into 6 platform categories, C#/VB.NET, VB6 & 27 native targets',
-    '27 TARGETS · C# / VB.NET · VB6',
+    'LeanUI 28-Target Export Architecture',
+    'One formally verified SpecGraph compiles deterministically into 6 platform categories, Osprey, C#/VB.NET, VB6 & 28 native targets',
+    '28 TARGETS · OSPREY · VB.NET · VB6',
     body
   );
 }

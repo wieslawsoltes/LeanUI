@@ -551,6 +551,46 @@ function emitVb6FrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): str
   ].join('\n');
 }
 
+function emitOspreyFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): string {
+  const routes = sum.routes.length ? sum.routes : [{ name: 'Home', path: '/', title: 'Home', deepLinkUri: 'leanui://home', requiresAuth: false }];
+  const spring0 = sum.animations[0];
+  const vl = sum.virtualLists[0];
+  const locale = sum.a11yControllers[0]?.defaultLocale || sum.locales[0]?.localeCode || 'en-US';
+  return [
+    ``,
+    `// =========================================================================`,
+    `// LeanUI Cross-Framework Modern UI Layer (Osprey · Checked Effects)`,
+    `// Pillars: ${sum.activePillars.join(', ')}`,
+    `// =========================================================================`,
+    `type ${appIdent}Route = ${routes.map((r) => toPascalCase(sanitizeIdent(r.name, 'Route'))).join(' | ')}`,
+    `type Breakpoint = Compact | Medium | Expanded | Large`,
+    ``,
+    `effect FrameworkUx {`,
+    `    navigate: fn(${appIdent}Route) -> Result<Unit, string>`,
+    `    pushToast: fn(string) -> Unit`,
+    `    announceA11y: fn(string) -> Unit`,
+    `}`,
+    ``,
+    `let uxSpringStiffness = ${Math.round(spring0?.stiffness ?? 280)}`,
+    `let uxSpringDamping = ${Math.round(spring0?.damping ?? 24)}`,
+    `let uxVirtualItemCount = ${vl?.itemCount ?? 10000}`,
+    `let uxDefaultLocale = ${JSON.stringify(locale)}`,
+    ``,
+    `fn classifyBreakpoint(widthPx) =`,
+    `    if widthPx < 600 then Compact`,
+    `    else if widthPx < 960 then Medium`,
+    `    else if widthPx < 1280 then Expanded`,
+    `    else Large`,
+    ``,
+    `let defaultFrameworkUxHandler = handler FrameworkUx {`,
+    `    navigate _ => Success { value: () }`,
+    `    pushToast msg => print("toast: \${msg}")`,
+    `    announceA11y msg => print("a11y: \${msg}")`,
+    `}`,
+    ``
+  ].join('\n');
+}
+
 export function emitFrameworkUxForTarget(
   targetId: string,
   graph: SpecGraph,
@@ -578,6 +618,7 @@ export function emitFrameworkUxForTarget(
     case 'maui': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, '.NET MAUI') : emitCSharpFrameworkUx(appIdent, sum, '.NET MAUI');
     case 'windows_phone': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'Windows Phone') : emitCSharpFrameworkUx(appIdent, sum, 'Windows Phone');
     case 'vb6': return emitVb6FrameworkUx(appIdent, sum);
+    case 'osprey': return emitOspreyFrameworkUx(appIdent, sum);
     case 'ferroui': return emitRustFrameworkUx(appIdent, sum);
     case 'win32': return emitCppOrCFrameworkUx(appIdent, sum, 'Win32 API', false);
     case 'mfc': return emitCppOrCFrameworkUx(appIdent, sum, 'MFC', false);

@@ -31,16 +31,17 @@ const EXPECTED_MARKER_BY_TARGET = {
   win32_asm: 'RegisterTouchWindow',
   cobol: 'CBL_OS_CLIPBOARD',
   fortran: 'os_hardware_bridge',
-  vb6: 'modOsHardware'
+  vb6: 'modOsHardware',
+  osprey: 'effect OsHardware'
 };
 
-test('ALL 27 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
+test('ALL 28 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
   const graph = PRESETS.os_hardware_mobile_studio;
   const ver = verifyGraph(graph);
   assert.equal(ver.errorCount, 0, `os_hardware_mobile_studio must verify with 0 errors: ${JSON.stringify(ver.diagnostics)}`);
 
   const allIds = defaultCodegenRegistry.listIds();
-  assert.equal(allIds.length, 27);
+  assert.equal(allIds.length, 28);
 
   for (const id of allIds) {
     const marker = EXPECTED_MARKER_BY_TARGET[id];

@@ -1096,8 +1096,48 @@ export function emitOsHardwareVb6(graph: SpecGraph): string {
   ].join('\n');
 }
 
+export function emitOsHardwareOsprey(graph: SpecGraph): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { appIdent, winTitle, winW, winH, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  return [
+    ``,
+    `// ============================================================================`,
+    `// Osprey Algebraic Effect Contract — OS Integration, Hardware & Mobile Bridge`,
+    `// Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}`,
+    `// ============================================================================`,
+    `effect OsHardware {`,
+    `    writeClipboard: fn(string) -> Result<Unit, string>`,
+    `    readClipboard: fn() -> Result<string, string>`,
+    `    openFilePicker: fn(string) -> Result<string, string>`,
+    `    requestPermission: fn(string) -> bool`,
+    `    openSerial: fn(int) -> Result<int, string>`,
+    `    triggerHaptic: fn(string) -> Unit`,
+    `}`,
+    ``,
+    `let osWindowTitle = "${escStr(winTitle)}"`,
+    `let osWindowWidth = ${winW}`,
+    `let osWindowHeight = ${winH}`,
+    `let osSerialBaud = ${baud}`,
+    `let osCapabilities = "${escStr(capsCsv)}"`,
+    ``,
+    `let defaultOsHardwareHandler = handler OsHardware {`,
+    `    writeClipboard text => { print("clipboard: \${text}"); Success { value: () } }`,
+    `    readClipboard => Success { value: "" }`,
+    `    openFilePicker filter => Success { value: "selected:\${filter}" }`,
+    `    requestPermission cap => true`,
+    `    openSerial rate => Success { value: rate }`,
+    `    triggerHaptic intensity => print("haptic: \${intensity}")`,
+    `}`,
+    ``,
+    `fn ${appIdent.toLowerCase()}OsSummary() = "\${osWindowTitle} (\${osWindowWidth}x\${osWindowHeight}) · \${osCapabilities}"`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * 9. UNIVERSAL DISPATCHER COVERING ALL 27 REGISTERED CODEGEN TARGETS
+ * 9. UNIVERSAL DISPATCHER COVERING ALL 28 REGISTERED CODEGEN TARGETS
  * ========================================================================= */
 
 export function emitOsHardwareForTarget(
@@ -1151,6 +1191,9 @@ export function emitOsHardwareForTarget(
       return isVbNet ? emitOsHardwareVbNet('maui', graph) : emitOsHardwareDotNet('maui', graph);
     case 'vb6':
       return emitOsHardwareVb6(graph);
+    case 'osprey':
+    case 'osp':
+      return emitOsHardwareOsprey(graph);
     case 'ferroui':
     case 'ferro':
       return emitOsHardwareRust(graph);

@@ -1524,3 +1524,96 @@ export function transpileExprToVb6(
     return hint === 'Bool' ? 'True' : hint === 'String' ? '""' : '0';
   }
 }
+
+/* =========================================================================
+ * OSPREY (LLVM FUNCTIONAL · ALGEBRAIC EFFECTS) TYPE & EXPRESSION TRANSPILER
+ * ========================================================================= */
+
+export function leanTypeToOsprey(t: LeanType): string {
+  switch (t) {
+    case 'Bool':
+      return 'bool';
+    case 'String':
+      return 'string';
+    case 'Nat':
+    case 'Int':
+    default:
+      return 'int';
+  }
+}
+
+export function formatOspreyLiteral(val: unknown, t: LeanType): string {
+  if (t === 'Bool') return val ? 'true' : 'false';
+  if (t === 'String') return quotedCString(String(val ?? ''));
+  const n = Math.trunc(Number(val) || 0);
+  return String(t === 'Nat' ? Math.max(0, n) : n);
+}
+
+function astToOsprey(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint?: LeanType): string {
+  switch (node.kind) {
+    case 'literal':
+      if (node.valueType === 'boolean') return node.value ? 'true' : 'false';
+      if (node.valueType === 'number') return String(Math.trunc(Number(node.value)));
+      return quotedCString(String(node.value));
+    case 'ident': {
+      const st = ir.stateByName.get(node.name);
+      if (st) return `${selfPrefix}${st.camel}`;
+      const cmp = ir.computedByName.get(node.name);
+      if (cmp) return `${cmp.camel}(state)`;
+      if (node.name === 'true' || node.name === 'false') return node.name;
+      return toCamelCase(node.name);
+    }
+    case 'member': {
+      const obj = astToOsprey(node.object, ir, selfPrefix);
+      if (node.property === 'length') return `length(${obj})`;
+      return `${obj}.${toCamelCase(node.property)}`;
+    }
+    case 'unary': {
+      const a = astToOsprey(node.arg, ir, selfPrefix);
+      return node.op === '!' ? `(not (${a}))` : `(-(${a}))`;
+    }
+    case 'binary': {
+      const l = astToOsprey(node.left, ir, selfPrefix);
+      const r = astToOsprey(node.right, ir, selfPrefix);
+      if (node.op === '/') return `(if (${r}) == 0 then 0 else (${l}) / (${r}))`;
+      if (node.op === '%') return `(if (${r}) == 0 then 0 else (${l}) % (${r}))`;
+      if (node.op === '-' && hint === 'Nat') return `clampNat((${l}) - (${r}))`;
+      const op = node.op === '===' ? '==' : node.op === '!==' ? '!=' : node.op;
+      return `(${l} ${op} ${r})`;
+    }
+    case 'ternary': {
+      const t = astToOsprey(node.test, ir, selfPrefix);
+      const c = astToOsprey(node.consequent, ir, selfPrefix, hint);
+      const a = astToOsprey(node.alternate, ir, selfPrefix, hint);
+      return `(if ${t} then ${c} else ${a})`;
+    }
+    case 'call': {
+      const args = node.args.map((a) => astToOsprey(a, ir, selfPrefix));
+      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+        const m = node.callee.property;
+        if (m === 'min') return `minInt(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (m === 'max') return `maxInt(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (m === 'abs') return `absInt(${args[0] ?? '0'})`;
+      }
+      return args[0] ?? '0';
+    }
+    default:
+      return '0';
+  }
+}
+
+export function transpileExprToOsprey(
+  expr: string,
+  ir: CodegenGraphIR,
+  hint?: LeanType,
+  selfPrefix = 'state.'
+): string {
+  try {
+    const ast = ExprEngine.parse(expr);
+    const out = astToOsprey(ast, ir, selfPrefix, hint);
+    if (hint === 'Nat') return `clampNat(${out})`;
+    return out;
+  } catch {
+    return hint === 'Bool' ? 'true' : hint === 'String' ? '""' : '0';
+  }
+}

@@ -29,6 +29,7 @@ Every target emits companion files following its ecosystem's exact naming, direc
 | **ActionScript 3** | `flash` | `src/LeanUIFeatures.as` | `src/OsHardwareBridge.as` | `src/FrameworkUx.as` | `src/` classpath in `build.sh` (`mxmlc`) |
 | **.NET (C# & VB.NET)** | `uno_reactor`, `winui`, `wpf`, `winforms`, `maui`, `windows_phone` | `LeanUIFeatures.cs` / `.vb` | `OsHardwareBridge.cs` / `.vb` | `FrameworkUx.cs` / `.vb` | Auto-included by SDK-style `.csproj` / `.vbproj` + `using`/`Imports` wired |
 | **Visual Basic 6.0** | `vb6` | `modLeanUIFeatures.bas` | `modOsHardware.bas` | `modFrameworkUx.bas` | Auto-registered as `Module=mod...; mod....bas` in `<App>.vbp` |
+| **Osprey (LLVM)** | `osprey` | `src/leanui_features.osp` | `src/os_hardware_bridge.osp` | `src/framework_ux.osp` | Checked `effect OsHardware` / `effect FrameworkUx` wired in `src/` & `osprey.toml` |
 | **Swift / Apple** | `swiftui`, `ios_uikit`, `appkit` | `Sources/LeanUIFeatures.swift` | `Sources/OsHardwareBridge.swift` | `Sources/FrameworkUx.swift` | Auto-compiled by `Package.swift` target |
 | **Android Java / Kotlin** | `android_java`, `android_kotlin` | `.../LeanUIFeatures.{java,kt}` | `.../OsHardwareBridge.{java,kt}` | `.../FrameworkUx.{java,kt}` | Auto-compiled by Gradle `app/src/main` |
 | **Rust** | `ferroui` | `src/leanui_features.rs` | `src/os_hardware_bridge.rs` | `src/framework_ux.rs` | Declared `mod ...;` in `src/main.rs` & `Cargo.toml` |

@@ -84,11 +84,13 @@ Pass any option defined in a plugin's `optionsSchema` using repeatable `--target
 
 ```bash
 leanui --preset cart \
-  --targets swiftui,winui,winforms,vb6,qt,gtk,win32_asm,cobol,fortran \
+  --targets swiftui,winui,winforms,vb6,osprey,qt,gtk,win32_asm,cobol,fortran \
   --target-opt swiftui.stateMacro=observable \
   --target-opt winui.language=vbnet \
   --target-opt winforms.language=vbnet \
   --target-opt vb6.compileTarget=native_code \
+  --target-opt osprey.flavor=default \
+  --target-opt osprey.compileTarget=wasm32 \
   --target-opt qt.mode=widgets \
   --target-opt gtk.binding=gtk4_c \
   --target-opt win32_asm.assembler=nasm \
