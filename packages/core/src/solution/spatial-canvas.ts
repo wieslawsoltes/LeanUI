@@ -288,6 +288,10 @@ export interface SpatialCanvasWizardConfig {
   folder?: string;
   /** Which projects to populate from (empty or includeAllProjects=true => entire solution). */
   projectIds?: string[];
+  /** Explicit module IDs to populate from (overrides project/role filter when non-empty). */
+  moduleIds?: string[];
+  /** Active module ID in Studio (prioritized first in layout & used for active-module scope). */
+  activeModuleId?: string;
   includeAllProjects?: boolean;
   layoutMode: SpatialCanvasLayoutMode;
   includeGraphs?: boolean;
@@ -296,16 +300,210 @@ export interface SpatialCanvasWizardConfig {
   includeSpecs?: boolean;
   /** Module roles to include (empty => all roles). */
   moduleKinds?: ModuleKind[];
-  /** Selected codegen target IDs from all 44 targets. */
+  /** Selected codegen target IDs from all 45 targets. */
   codeTargets?: string[];
   /** Optional target short-label resolver so generated code cards get crisp titles. */
   resolveCodeTargetLabel?: (targetId: string) => string;
   /** Embedded Studio panels to place on the canvas. */
   panels?: SpatialCanvasPanelKind[];
-  /** Maximum modules to populate (safety guard for 10k-module synthetic benchmarks; default 60). */
+  /** Maximum modules to populate (safety guard for 10k-module synthetic benchmarks; default 64). */
   maxModules?: number;
   /** Whether to auto-discover and display semantic links. */
   autoLink?: boolean;
+}
+
+export interface SpatialCanvasSolutionSummary {
+  totalProjects: number;
+  totalModules: number;
+  activeModuleId: string | null;
+  activeModuleName: string | null;
+  activeProjectId: string | null;
+  activeProjectName: string | null;
+  activeModuleNeighborhoodIds: string[];
+  unplacedModuleIds: string[];
+  existingCanvasCount: number;
+  recommendedLayout: SpatialCanvasLayoutMode;
+}
+
+/**
+ * Inspects the current solution + optional active canvas to compute smart, context-aware
+ * wizard defaults (active module neighborhood, unplaced modules, best layout mode).
+ */
+export function analyzeSolutionForSpatialWizard(
+  solution: LeanUISolution,
+  activeModuleId?: string | null,
+  activeCanvas?: SpatialCanvasDocument | null
+): SpatialCanvasSolutionSummary {
+  const idx = getSolutionGraphIndex(solution);
+  const resolvedActiveId =
+    (activeModuleId && idx.moduleById.has(activeModuleId) ? activeModuleId : null) ??
+    (solution.activeModuleId && idx.moduleById.has(solution.activeModuleId) ? solution.activeModuleId : null) ??
+    idx.allModules[0]?.module.id ??
+    null;
+
+  const activeEntry = resolvedActiveId ? idx.moduleById.get(resolvedActiveId) ?? null : null;
+
+  // Compute direct semantic neighborhood of the active module (workflow links + module_ref dependencies)
+  const neighSet = new Set<string>();
+  if (resolvedActiveId) {
+    neighSet.add(resolvedActiveId);
+    for (const wl of solution.workflows ?? []) {
+      if (wl.fromModuleId === resolvedActiveId && idx.moduleById.has(wl.toModuleId)) neighSet.add(wl.toModuleId);
+      if (wl.toModuleId === resolvedActiveId && idx.moduleById.has(wl.fromModuleId)) neighSet.add(wl.fromModuleId);
+    }
+    for (const { module } of idx.allModules) {
+      for (const n of module.graph.nodes) {
+        if (n.kind === 'module_ref') {
+          const refId = (n as ModuleRefNode).targetModuleId;
+          if (module.id === resolvedActiveId && refId && idx.moduleById.has(refId)) neighSet.add(refId);
+          if (refId === resolvedActiveId) neighSet.add(module.id);
+        }
+      }
+    }
+  }
+
+  const placedModuleIds = new Set<string>(
+    (activeCanvas?.cards ?? []).map((c) => c.moduleId).filter((id): id is string => Boolean(id))
+  );
+  const unplacedModuleIds = idx.allModules
+    .map((e) => e.module.id)
+    .filter((id) => !placedModuleIds.has(id));
+
+  let recommendedLayout: SpatialCanvasLayoutMode = 'mvvm_pipeline';
+  if (idx.allModules.length >= 24) {
+    recommendedLayout = 'compact_grid';
+  } else if (solution.projects.length >= 2 && idx.allModules.length >= 4) {
+    recommendedLayout = 'project_swimlanes';
+  } else if ((solution.workflows?.length ?? 0) >= 2) {
+    recommendedLayout = 'semantic_flow';
+  }
+
+  return {
+    totalProjects: solution.projects.length,
+    totalModules: idx.allModules.length,
+    activeModuleId: resolvedActiveId,
+    activeModuleName: activeEntry?.module.name ?? null,
+    activeProjectId: activeEntry?.project.id ?? null,
+    activeProjectName: activeEntry?.project.name ?? null,
+    activeModuleNeighborhoodIds: [...neighSet],
+    unplacedModuleIds,
+    existingCanvasCount: (solution.canvases ?? []).length,
+    recommendedLayout
+  };
+}
+
+export interface SpatialCanvasSyncResult {
+  addedCards: number;
+  removedCards: number;
+  keptCards: number;
+  totalCards: number;
+}
+
+/**
+ * Non-destructively synchronizes an existing SpatialCanvasDocument with the current Solution:
+ * - Prunes stale cards whose source modules were deleted from the solution (optional, default true)
+ * - Refreshes titles/subtitles/colors for existing module cards
+ * - Appends only missing module graphs, previews, designs, specs, code targets & panels
+ * - Optionally re-organizes layout (or places new cards cleanly to the right of existing cards without moving manual layouts!)
+ */
+export function syncSpatialCanvasWithSolution(
+  canvas: SpatialCanvasDocument,
+  solution: LeanUISolution,
+  config: Omit<SpatialCanvasWizardConfig, 'name'> & { pruneStale?: boolean; reorganize?: boolean }
+): SpatialCanvasSyncResult {
+  const idx = getSolutionGraphIndex(solution);
+  const pruneStale = config.pruneStale !== false;
+  let removedCards = 0;
+
+  if (pruneStale) {
+    const before = canvas.cards.length;
+    const removedIds = new Set<string>();
+    canvas.cards = canvas.cards.filter((c) => {
+      if (c.moduleId && !idx.moduleById.has(c.moduleId)) {
+        removedIds.add(c.id);
+        return false;
+      }
+      return true;
+    });
+    if (removedIds.size > 0) {
+      canvas.links = canvas.links.filter((l) => !removedIds.has(l.fromCardId) && !removedIds.has(l.toCardId));
+    }
+    removedCards = before - canvas.cards.length;
+  }
+
+  // Refresh metadata on kept module cards so renamed modules/projects stay synced
+  for (const c of canvas.cards) {
+    if (!c.moduleId) continue;
+    const found = idx.moduleById.get(c.moduleId);
+    if (!found) continue;
+    c.projectId = found.project.id;
+    c.moduleKind = found.module.kind;
+    if (c.kind === 'graph') {
+      c.title = found.module.name;
+      c.subtitle = `${found.project.name} · ${found.module.folder}`;
+      c.color = found.project.color;
+    } else if (c.kind === 'preview') {
+      c.title = `${found.module.name} Preview`;
+      c.subtitle = `${found.project.name} · Live UI`;
+    } else if (c.kind === 'design') {
+      c.title = `${found.module.name} Design`;
+      c.subtitle = `${found.project.name} · Vector Layout`;
+    }
+  }
+
+  const keptCards = canvas.cards.filter((c) => c.kind !== 'group').length;
+
+  // Build desired cards using the same generator rules, then append only those not yet present
+  const desired = generateSpatialCanvasForSolution(solution, {
+    ...config,
+    name: canvas.name
+  });
+
+  const existingKeys = new Set<string>();
+  for (const c of canvas.cards) {
+    if (c.kind === 'group') continue;
+    if (c.kind === 'panel' && c.panelKind) existingKeys.add(`panel:${c.panelKind}`);
+    else if (c.kind === 'code' && c.moduleId && c.codeTarget) existingKeys.add(`code:${c.moduleId}:${c.codeTarget}`);
+    else if (c.moduleId) existingKeys.add(`${c.kind}:${c.moduleId}`);
+  }
+
+  const toAdd = desired.cards.filter((c) => {
+    if (c.kind === 'group') return false;
+    if (c.kind === 'panel' && c.panelKind) return !existingKeys.has(`panel:${c.panelKind}`);
+    if (c.kind === 'code' && c.moduleId && c.codeTarget) return !existingKeys.has(`code:${c.moduleId}:${c.codeTarget}`);
+    if (c.moduleId) return !existingKeys.has(`${c.kind}:${c.moduleId}`);
+    return true;
+  });
+
+  if (toAdd.length > 0) {
+    let maxRight = 40;
+    let minTop = 60;
+    let maxZ = 1;
+    for (const c of canvas.cards) {
+      maxRight = Math.max(maxRight, c.x + c.width + 64);
+      minTop = Math.min(minTop, c.y);
+      maxZ = Math.max(maxZ, c.zIndex ?? 1);
+    }
+    const cols = Math.max(1, Math.min(3, Math.ceil(Math.sqrt(toAdd.length))));
+    toAdd.forEach((c, i) => {
+      c.x = Math.round(maxRight + (i % cols) * (c.width + 36));
+      c.y = Math.round(minTop + Math.floor(i / cols) * (c.height + 32));
+      c.zIndex = ++maxZ;
+      canvas.cards.push(c);
+    });
+  }
+
+  if (config.reorganize) {
+    autoOrganizeSpatialCanvas(canvas, solution, config.layoutMode || canvas.layoutMode);
+  }
+
+  canvas.updatedAt = new Date().toISOString();
+  return {
+    addedCards: toAdd.length,
+    removedCards,
+    keptCards,
+    totalCards: canvas.cards.filter((c) => c.kind !== 'group').length
+  };
 }
 
 function classifyMvvmLane(card: SpatialCanvasCard): number {
@@ -343,21 +541,33 @@ export function generateSpatialCanvasForSolution(
   });
 
   const idx = getSolutionGraphIndex(solution);
+  const explicitModSet =
+    config.moduleIds && config.moduleIds.length > 0 ? new Set<string>(config.moduleIds) : null;
   const projFilter =
-    !config.includeAllProjects && config.projectIds && config.projectIds.length > 0
+    !explicitModSet && !config.includeAllProjects && config.projectIds && config.projectIds.length > 0
       ? new Set(config.projectIds)
       : null;
   const kindFilter =
-    config.moduleKinds && config.moduleKinds.length > 0 ? new Set<ModuleKind>(config.moduleKinds) : null;
+    !explicitModSet && config.moduleKinds && config.moduleKinds.length > 0 ? new Set<ModuleKind>(config.moduleKinds) : null;
   const maxModules = Math.max(1, config.maxModules ?? 64);
 
-  const selectedEntries = idx.allModules
-    .filter(({ project, module }) => {
-      if (projFilter && !projFilter.has(project.id)) return false;
-      if (kindFilter && !kindFilter.has(module.kind)) return false;
-      return true;
-    })
-    .slice(0, maxModules);
+  const filteredEntries = idx.allModules.filter(({ project, module }) => {
+    if (explicitModSet) return explicitModSet.has(module.id);
+    if (projFilter && !projFilter.has(project.id)) return false;
+    if (kindFilter && !kindFilter.has(module.kind)) return false;
+    return true;
+  });
+
+  // Prioritize active module first so the user's current module is prominently placed at the top-left of its lane
+  if (config.activeModuleId) {
+    filteredEntries.sort((a, b) => {
+      if (a.module.id === config.activeModuleId) return -1;
+      if (b.module.id === config.activeModuleId) return 1;
+      return 0;
+    });
+  }
+
+  const selectedEntries = filteredEntries.slice(0, maxModules);
 
   const includeGraphs = config.includeGraphs !== false;
   const includePreviews = Boolean(config.includePreviews);

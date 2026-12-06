@@ -166,6 +166,43 @@ function colorForNodeKind(kind: string): string {
 const MAX_ACTIVE_DOM_CARDS = 12;
 const VIRTUAL_CODE_LINE_HEIGHT = 17;
 
+const SEMANTIC_LOD_NAMES = ['Macro', 'Overview', 'Detail', 'Interactive'] as const;
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-5, edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Hysteresis-stabilized semantic zoom LOD selector:
+ * prevents flickering/thrashing when zooming smoothly across boundaries.
+ */
+function computeSemanticLodWithHysteresis(zoom: number, prevLod: 0 | 1 | 2 | 3): 0 | 1 | 2 | 3 {
+  if (prevLod === 0) {
+    if (zoom >= 0.86) return 3;
+    if (zoom >= 0.5) return 2;
+    if (zoom >= 0.24) return 1;
+    return 0;
+  }
+  if (prevLod === 1) {
+    if (zoom < 0.19) return 0;
+    if (zoom >= 0.86) return 3;
+    if (zoom >= 0.5) return 2;
+    return 1;
+  }
+  if (prevLod === 2) {
+    if (zoom < 0.19) return 0;
+    if (zoom < 0.44) return 1;
+    if (zoom >= 0.86) return 3;
+    return 2;
+  }
+  // prevLod === 3
+  if (zoom < 0.19) return 0;
+  if (zoom < 0.44) return 1;
+  if (zoom < 0.76) return 2;
+  return 3;
+}
+
 interface SpatialUndoSnapshot {
   cards: SpatialCanvasCard[];
   links: SpatialCanvasLink[];
@@ -240,9 +277,36 @@ class SpatialCanvasController {
   private isGestureActive = false;
   private gestureIdleTimer: number | null = null;
   private rafId = 0;
+  private lastRafTimestamp = 0;
   private lastFrameMs = 16;
   private visibleCountLastFrame = 0;
   private currentLod: 0 | 1 | 2 | 3 = 2;
+
+  /** Smooth cursor-anchored spring target for wheel/trackpad zoom (zero pixel drift under pointer). */
+  private wheelZoomTarget: {
+    zoom: number;
+    anchorVx: number;
+    anchorVy: number;
+    anchorWorldX: number;
+    anchorWorldY: number;
+  } | null = null;
+  /** While actively wheel-zooming, prevent newly mounted DOM cards from hijacking wheel events mid-gesture. */
+  private wheelZoomLockUntil = 0;
+  /** Smooth cubic ease-out camera transition in world-center + log-zoom space (zero sideways drift, cancelled immediately on user input). */
+  private cameraAnim: {
+    startCx: number;
+    startCy: number;
+    startZoom: number;
+    endCx: number;
+    endCy: number;
+    endPanX: number;
+    endPanY: number;
+    endZoom: number;
+    vw: number;
+    vh: number;
+    startMs: number;
+    durationMs: number;
+  } | null = null;
 
   private undoPast: SpatialUndoSnapshot[] = [];
   private undoFuture: SpatialUndoSnapshot[] = [];
@@ -303,6 +367,7 @@ class SpatialCanvasController {
     }
 
     if (this.lastCanvasId !== canvas.id) {
+      this.cancelCameraMotion();
       this.lastCanvasId = canvas.id;
       this.selectedCardIds.clear();
       this.focusedCardId = null;
@@ -322,6 +387,7 @@ class SpatialCanvasController {
         this.panY = 48;
         this.zoom = 0.68;
       }
+      this.currentLod = computeSemanticLodWithHysteresis(this.zoom, 2);
     }
 
     return canvas;
@@ -625,7 +691,28 @@ class SpatialCanvasController {
 
     host.querySelector<HTMLButtonElement>('#scWizardBtn')?.addEventListener('click', () => {
       if (!this.state || !this.callbacks) return;
-      openSpatialCanvasWizardModal(this.state, this.callbacks);
+      openSpatialCanvasWizardModal(this.state, this.callbacks, {
+        onCanvasReady: (canvasId, focusActiveModule) => {
+          if (!this.state || !this.callbacks) return;
+          this.state.activeSpatialCanvasId = canvasId;
+          this.indexVersion = '';
+          this.cachedLinksKey = '';
+          this.minimapCacheKey = '';
+          this.render(this.state, this.callbacks);
+          requestAnimationFrame(() => {
+            if (!this.state) return;
+            const c = this.ensureActiveCanvas(this.state);
+            if (focusActiveModule && this.state.activeModuleId) {
+              const actCard = c.cards.find((card) => card.moduleId === this.state!.activeModuleId && card.kind === 'graph');
+              if (actCard) {
+                this.zoomToCard(actCard, 0.92);
+                return;
+              }
+            }
+            this.fitVisibleCards(false);
+          });
+        }
+      });
     });
 
     host.querySelector<HTMLButtonElement>('#scAddBtn')?.addEventListener('click', (e) => {
@@ -735,6 +822,7 @@ class SpatialCanvasController {
       ignoreSelector: 'input, textarea, select, option, button, .sc-semantic-hud, .sc-minimap-wrap, .sc-link-banner, .sc-card-body-interactive',
       isSpaceHeld: isGlobalSpacePanHeld,
       onPanBy: (dx, dy) => {
+        this.cancelCameraMotion();
         this.panX += dx;
         this.panY += dy;
         this.markGestureActive();
@@ -747,22 +835,39 @@ class SpatialCanvasController {
       }
     });
 
-    // Wheel zoom / 2D trackpad pan (ignore wheel inside scrollable DOM code/panel card bodies!)
+    // Wheel zoom / 2D trackpad pan (never hijacked by newly mounted DOM cards mid-zoom!)
     vp.addEventListener(
       'wheel',
       (e) => {
-        const target = e.target as HTMLElement | null;
-        if (target?.closest('.sc-card-scroll, .sc-code-vscroll, textarea')) {
-          if (!e.ctrlKey && !e.metaKey) return;
-        }
-        e.preventDefault();
+        const now = performance.now();
         const act = classifyWheelAction(e);
+        const target = e.target as HTMLElement | null;
+        const isInsideScrollableCard = Boolean(target?.closest('.sc-card-scroll, .sc-code-vscroll, textarea'));
+        const zoomGestureLocked = now < this.wheelZoomLockUntil;
+
+        // Only allow internal card scrolling when NOT actively wheel-zooming and NOT holding Ctrl/Cmd pinch
+        if (isInsideScrollableCard && !e.ctrlKey && !e.metaKey && !zoomGestureLocked && act.kind === 'pan') {
+          return;
+        }
+        // For discrete mouse wheel over a scrollable card at Interactive LOD (zoom >= 0.86), let user scroll text
+        // ONLY if the element actually has vertical scroll room and wasn't mid-zoom!
+        if (isInsideScrollableCard && !e.ctrlKey && !e.metaKey && !zoomGestureLocked && this.currentLod === 3) {
+          const scrollEl = target?.closest('.sc-card-scroll, .sc-code-vscroll, textarea') as HTMLElement | null;
+          if (scrollEl && scrollEl.scrollHeight > scrollEl.clientHeight + 4) {
+            return;
+          }
+        }
+
+        e.preventDefault();
         const rect = vp.getBoundingClientRect();
         if (act.kind === 'pan') {
+          this.cancelCameraMotion();
           this.panX += act.dx;
           this.panY += act.dy;
         } else {
-          this.zoomAtViewportPoint(e.clientX - rect.left, e.clientY - rect.top, act.factor);
+          this.cameraAnim = null;
+          this.wheelZoomLockUntil = now + 320;
+          this.smoothWheelZoomAt(e.clientX - rect.left, e.clientY - rect.top, act.factor);
         }
         this.markGestureActive();
         this.requestFrame(false);
@@ -800,6 +905,7 @@ class SpatialCanvasController {
 
       // Track multi-touch pointers for smooth mobile 2-finger pinch-to-zoom & pan!
       if (e.pointerType === 'touch') {
+        this.cancelCameraMotion();
         this.activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (this.activeTouchPointers.size === 2) {
           this.singleTouchPan = null;
@@ -919,15 +1025,19 @@ class SpatialCanvasController {
       this.requestFrame(false);
     });
 
-    // Double-click Canvas2D card: promote/focus or open source module
+    // Double-click Canvas2D card: smoothly frame group/card or open source module (never jumps violently into large nodes!)
     vp.addEventListener('dblclick', (e) => {
       if (!this.state || !this.callbacks) return;
       if ((e.target as HTMLElement).closest('button, input, textarea, select, .sc-card-body-interactive')) return;
       const worldPt = this.clientToWorld(e.clientX, e.clientY);
       const hit = this.hitTestCard(worldPt.x, worldPt.y);
       if (!hit) return;
-      if (this.zoom < 0.88) {
-        this.zoomToCard(hit, 1.0);
+      if (hit.kind === 'group') {
+        this.zoomToCard(hit, 0.92);
+        return;
+      }
+      if (this.zoom < 0.82) {
+        this.zoomToCard(hit, 0.98);
       } else if (hit.moduleId && (hit.kind === 'graph' || hit.kind === 'preview' || hit.kind === 'design')) {
         this.callbacks.openModuleTab(hit.moduleId);
       } else if (hit.kind === 'code' && hit.codeTarget) {
@@ -941,6 +1051,7 @@ class SpatialCanvasController {
       let mmDragging = false;
       const jumpFromMinimap = (ev: PointerEvent) => {
         if (!this.minimapBounds || !this.viewportEl) return;
+        this.cancelCameraMotion();
         const r = mm.getBoundingClientRect();
         const mx = ev.clientX - r.left;
         const my = ev.clientY - r.top;
@@ -1362,6 +1473,7 @@ class SpatialCanvasController {
   private renderFrame(): void {
     if (!this.state || !this.viewportEl || !this.canvasEl || !this.domLayerEl) return;
     const t0 = performance.now();
+    const stillAnimating = this.stepCameraMotion(t0);
     const canvasDoc = this.ensureActiveCanvas(this.state);
     this.invalidateCachesAndRebuildIndex(canvasDoc, this.state);
 
@@ -1382,8 +1494,10 @@ class SpatialCanvasController {
 
     const isDark = document.documentElement.dataset.theme !== 'light';
     const zoom = this.zoom;
-    const lod: 0 | 1 | 2 | 3 = zoom < 0.22 ? 0 : zoom < 0.5 ? 1 : zoom < 0.85 ? 2 : 3;
+    const prevLod = this.currentLod;
+    const lod = computeSemanticLodWithHysteresis(zoom, prevLod);
     this.currentLod = lod;
+    if (lod !== prevLod) this.pendingDomSync = true;
 
     // GPU-composited transform on DOM portal layer (zero layout reflow during pan/zoom!)
     this.domLayerEl.style.transform = `translate3d(${this.panX}px, ${this.panY}px, 0) scale(${zoom})`;
@@ -1495,7 +1609,12 @@ class SpatialCanvasController {
     if (perfEl) {
       const totalNonGroup = canvasDoc.cards.filter((c) => c.kind !== 'group').length;
       const domCount = this.mountedDomCards.size;
-      perfEl.textContent = `LOD ${lod} · ${this.visibleCountLastFrame}/${totalNonGroup}${domCount ? ` · ${domCount} live` : ''} · ${this.lastFrameMs.toFixed(1)}ms`;
+      const lodName = SEMANTIC_LOD_NAMES[lod];
+      perfEl.textContent = `${lodName} (LOD ${lod}) · ${this.visibleCountLastFrame}/${totalNonGroup}${domCount ? ` · ${domCount} live` : ''} · ${this.lastFrameMs.toFixed(1)}ms`;
+    }
+
+    if (stillAnimating) {
+      this.requestFrame(false);
     }
   }
 
@@ -1607,10 +1726,13 @@ class SpatialCanvasController {
       ctx.closePath();
       ctx.fill();
 
-      // Edge semantic label at LOD >= 2 when highlighted or custom
-      if (lod >= 2 && lnk.label && (isHighlighted || !lnk.auto)) {
+      // Edge semantic label smoothly fades in across zoom 0.54 -> 0.78 when highlighted or custom
+      const labelAlpha = smoothstep(0.54, 0.78, this.zoom);
+      if (labelAlpha > 0.04 && lnk.label && (isHighlighted || !lnk.auto)) {
         const mx = (x1 + cx1 + cx2 + x2) / 4;
         const my = (y1 + y1 + y2 + y2) / 4;
+        ctx.save();
+        ctx.globalAlpha *= labelAlpha;
         ctx.font = '600 10px Inter, system-ui, sans-serif';
         const tw = ctx.measureText(lnk.label).width + 10;
         ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)';
@@ -1623,6 +1745,7 @@ class SpatialCanvasController {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(lnk.label, mx, my);
+        ctx.restore();
       }
 
       ctx.restore();
@@ -1665,24 +1788,37 @@ class SpatialCanvasController {
           : (isDark ? 'rgba(148, 163, 184, 0.26)' : 'rgba(148, 163, 184, 0.42)');
     ctx.stroke();
 
-    // Top accent bar
+    // Smooth continuous semantic zoom cross-fade between Macro (LOD 0), Overview Header (LOD 1), and Detail Body (LOD 2)
+    const headerBlend = smoothstep(0.16, 0.28, this.zoom);
+    const bodyBlend = smoothstep(0.26, 0.46, this.zoom);
+
+    // Top accent bar smoothly transitions height from 12px (macro) to 4px (detail)
     ctx.fillStyle = accent;
-    this.roundRectPath(ctx, card.x, card.y, w, lod === 0 ? 12 : 4, 10);
+    const accentH = 4 + (1 - headerBlend) * 8;
+    this.roundRectPath(ctx, card.x, card.y, w, accentH, 10);
     ctx.fill();
 
-    // LOD 0: Macro satellite block (super fast for 5,000+ cards)
-    if (lod === 0) {
+    // Macro satellite title (smoothly fades out as detailed header fades in)
+    if (headerBlend < 0.98) {
+      ctx.save();
+      ctx.globalAlpha *= 1 - headerBlend;
       ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
       const fontSize = Math.min(34, Math.max(16, 13 / Math.max(0.08, this.zoom)));
       ctx.font = `700 ${fontSize}px Inter, system-ui, sans-serif`;
       ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
       ctx.fillText(card.title, card.x + 14, card.y + h / 2, w - 28);
+      ctx.restore();
+    }
+    if (headerBlend <= 0.02) {
       ctx.restore();
       return;
     }
 
-    // Header row
+    // Header row (smoothly fades in)
     const headH = 38;
+    ctx.save();
+    ctx.globalAlpha *= headerBlend;
     ctx.fillStyle = isDark ? 'rgba(30, 41, 59, 0.72)' : 'rgba(248, 250, 252, 0.92)';
     ctx.fillRect(card.x + 1, card.y + 4, w - 2, headH - 4);
 
@@ -1722,13 +1858,14 @@ class SpatialCanvasController {
     ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
     ctx.font = '700 12.5px Inter, system-ui, sans-serif';
     ctx.fillText(card.title, titleStartX, card.y + 20, w - (titleStartX - card.x) - badgeW - 18);
+    ctx.restore(); // end headerBlend fade
 
-    if (card.collapsed) {
+    if (card.collapsed || bodyBlend <= 0.02) {
       ctx.restore();
       return;
     }
 
-    // Body area
+    // Body area (smoothly fades in via bodyBlend across Overview → Detail transition)
     const bx = card.x + 10;
     const by = card.y + headH + 6;
     const bw = w - 20;
@@ -1739,6 +1876,7 @@ class SpatialCanvasController {
     }
 
     ctx.save();
+    ctx.globalAlpha *= bodyBlend;
     ctx.beginPath();
     ctx.rect(bx, by, bw, bh);
     ctx.clip();
@@ -2063,25 +2201,34 @@ class SpatialCanvasController {
     const filter = this.getFilterState(canvas);
 
     // Decide which visible non-group cards qualify for interactive DOM mounting:
-    // - At LOD 3 (zoom >= 0.85): up to MAX_ACTIVE_DOM_CARDS closest to viewport center (plus focused/pinned)
-    // - At LOD 1/2 (zoom >= 0.45): ONLY the explicitly focused/pinned card (if visible) so users can interact immediately!
+    // - Uses hysteresis-stabilized LOD (`this.currentLod`) so zooming across 0.76-0.86 never flickers/pops!
+    // - At LOD 3 (Interactive): up to MAX_ACTIVE_DOM_CARDS closest to viewport center (sticky for already-mounted cards)
+    // - At LOD 2 (Detail): ONLY the explicitly focused/pinned card (if visible) so users can interact cleanly
     const candidates: SpatialCanvasCard[] = [];
     const list = visibleCards ?? canvas.cards.filter((c) => this.cachedFilterEval.visibleIds.has(c.id));
     const centerWorldX = (vw / 2 - this.panX) / this.zoom;
     const centerWorldY = (vh / 2 - this.panY) / this.zoom;
 
-    if (this.zoom >= 0.85) {
+    if (this.currentLod === 3) {
       const nonGroup = list.filter((c) => c.kind !== 'group' && !c.collapsed);
       nonGroup.sort((a, b) => {
-        const aPri = (a.id === this.focusedCardId ? -1e9 : 0) + (a.pinned ? -5e8 : 0) + (this.selectedCardIds.has(a.id) ? -1e7 : 0);
-        const bPri = (b.id === this.focusedCardId ? -1e9 : 0) + (b.pinned ? -5e8 : 0) + (this.selectedCardIds.has(b.id) ? -1e7 : 0);
+        const aPri =
+          (a.id === this.focusedCardId ? -1e9 : 0) +
+          (a.pinned ? -5e8 : 0) +
+          (this.selectedCardIds.has(a.id) ? -1e7 : 0) +
+          (this.mountedDomCards.has(a.id) ? -2e6 : 0);
+        const bPri =
+          (b.id === this.focusedCardId ? -1e9 : 0) +
+          (b.pinned ? -5e8 : 0) +
+          (this.selectedCardIds.has(b.id) ? -1e7 : 0) +
+          (this.mountedDomCards.has(b.id) ? -2e6 : 0);
         if (aPri !== bPri) return aPri - bPri;
         const da = Math.hypot(a.x + a.width / 2 - centerWorldX, a.y + a.height / 2 - centerWorldY);
         const db = Math.hypot(b.x + b.width / 2 - centerWorldX, b.y + b.height / 2 - centerWorldY);
         return da - db;
       });
       candidates.push(...nonGroup.slice(0, MAX_ACTIVE_DOM_CARDS));
-    } else if (this.zoom >= 0.45) {
+    } else if (this.currentLod === 2) {
       for (const c of list) {
         if (c.kind === 'group' || c.collapsed) continue;
         if (c.id === this.focusedCardId || c.pinned) {
@@ -2133,7 +2280,11 @@ class SpatialCanvasController {
       this.syncDomCardGeometry(card);
 
       if (!existing) {
+        el.classList.add('sc-card-entering');
         this.domLayerEl.appendChild(el);
+        requestAnimationFrame(() => {
+          el.classList.remove('sc-card-entering');
+        });
       }
       this.mountedDomCards.set(card.id, { el, sig });
     }
@@ -3508,6 +3659,115 @@ class SpatialCanvasController {
     };
   }
 
+  private cancelCameraMotion(): void {
+    this.cameraAnim = null;
+    this.wheelZoomTarget = null;
+  }
+
+  private smoothWheelZoomAt(vx: number, vy: number, factor: number): void {
+    const baseZoom = this.wheelZoomTarget ? this.wheelZoomTarget.zoom : this.zoom;
+    const nextTargetZoom = Math.max(0.08, Math.min(2.4, baseZoom * factor));
+    // Re-anchor strictly to the world point currently under the user's cursor (zero drift / zero jump)
+    const worldX = (vx - this.panX) / this.zoom;
+    const worldY = (vy - this.panY) / this.zoom;
+    this.wheelZoomTarget = {
+      zoom: nextTargetZoom,
+      anchorVx: vx,
+      anchorVy: vy,
+      anchorWorldX: worldX,
+      anchorWorldY: worldY
+    };
+  }
+
+  private animateCameraTo(endPanX: number, endPanY: number, endZoom: number, durationMs = 240): void {
+    const clampedZoom = Math.max(0.08, Math.min(2.4, endZoom));
+    this.wheelZoomTarget = null;
+    const delta =
+      Math.abs(endPanX - this.panX) +
+      Math.abs(endPanY - this.panY) +
+      Math.abs(clampedZoom - this.zoom) * 400;
+    const rect = this.viewportEl?.getBoundingClientRect();
+    const vw = rect?.width || 1000;
+    const vh = rect?.height || 600;
+    if (durationMs <= 16 || delta < 1.5) {
+      this.cameraAnim = null;
+      this.panX = endPanX;
+      this.panY = endPanY;
+      this.zoom = clampedZoom;
+      if (this.state) this.persistViewport(this.ensureActiveCanvas(this.state));
+      this.requestFrame(true);
+      return;
+    }
+    this.cameraAnim = {
+      startCx: (vw / 2 - this.panX) / this.zoom,
+      startCy: (vh / 2 - this.panY) / this.zoom,
+      startZoom: this.zoom,
+      endCx: (vw / 2 - endPanX) / clampedZoom,
+      endCy: (vh / 2 - endPanY) / clampedZoom,
+      endPanX,
+      endPanY,
+      endZoom: clampedZoom,
+      vw,
+      vh,
+      startMs: performance.now(),
+      durationMs
+    };
+    this.requestFrame(false);
+  }
+
+  private stepCameraMotion(now: number): boolean {
+    const dt = this.lastRafTimestamp > 0 ? Math.min(0.05, Math.max(0.004, (now - this.lastRafTimestamp) / 1000)) : 1 / 60;
+    this.lastRafTimestamp = now;
+
+    // 1. Smooth cubic ease-out camera transition in world-center + log-zoom space (zero drift/bowing!)
+    if (this.cameraAnim) {
+      const a = this.cameraAnim;
+      const rawT = Math.min(1, Math.max(0, (now - a.startMs) / a.durationMs));
+      const ease = 1 - Math.pow(1 - rawT, 3);
+      const logStart = Math.log(Math.max(0.05, a.startZoom));
+      const logEnd = Math.log(Math.max(0.05, a.endZoom));
+      const z = Math.exp(logStart + (logEnd - logStart) * ease);
+      const cx = a.startCx + (a.endCx - a.startCx) * ease;
+      const cy = a.startCy + (a.endCy - a.startCy) * ease;
+      this.zoom = z;
+      this.panX = a.vw / 2 - cx * z;
+      this.panY = a.vh / 2 - cy * z;
+      if (rawT >= 1) {
+        this.zoom = a.endZoom;
+        this.panX = a.endPanX;
+        this.panY = a.endPanY;
+        this.cameraAnim = null;
+        if (this.state) this.persistViewport(this.ensureActiveCanvas(this.state));
+        this.pendingDomSync = true;
+        return false;
+      }
+      return true;
+    }
+
+    // 2. Smooth cursor-anchored exponential damped wheel zoom
+    if (this.wheelZoomTarget) {
+      const target = this.wheelZoomTarget;
+      const diff = Math.abs(target.zoom - this.zoom);
+      if (diff < 0.0018) {
+        this.zoom = target.zoom;
+        this.panX = target.anchorVx - target.anchorWorldX * this.zoom;
+        this.panY = target.anchorVy - target.anchorWorldY * this.zoom;
+        this.wheelZoomTarget = null;
+        if (this.state) this.persistViewport(this.ensureActiveCanvas(this.state));
+        this.pendingDomSync = true;
+        return false;
+      }
+      const alpha = 1 - Math.exp(-dt * 18);
+      const nextZoom = this.zoom + (target.zoom - this.zoom) * alpha;
+      this.zoom = nextZoom;
+      this.panX = target.anchorVx - target.anchorWorldX * nextZoom;
+      this.panY = target.anchorVy - target.anchorWorldY * nextZoom;
+      return true;
+    }
+
+    return false;
+  }
+
   private zoomAtViewportPoint(vx: number, vy: number, factor: number): void {
     const prevZoom = this.zoom;
     const nextZoom = Math.max(0.08, Math.min(2.4, prevZoom * factor));
@@ -3521,18 +3781,27 @@ class SpatialCanvasController {
   private zoomAroundCenter(factor: number): void {
     const r = this.viewportEl?.getBoundingClientRect();
     if (!r) return;
-    this.zoomAtViewportPoint(r.width / 2, r.height / 2, factor);
-    this.requestFrame(true);
+    const baseZoom = this.cameraAnim ? this.cameraAnim.endZoom : this.zoom;
+    const targetZoom = Math.max(0.08, Math.min(2.4, baseZoom * factor));
+    const vx = r.width / 2;
+    const vy = r.height / 2;
+    const worldX = (vx - this.panX) / this.zoom;
+    const worldY = (vy - this.panY) / this.zoom;
+    this.animateCameraTo(vx - worldX * targetZoom, vy - worldY * targetZoom, targetZoom, 180);
   }
 
   private setZoomAroundCenter(targetZoom: number): void {
     const r = this.viewportEl?.getBoundingClientRect();
     if (!r) return;
-    this.zoomAtViewportPoint(r.width / 2, r.height / 2, targetZoom / this.zoom);
-    this.requestFrame(true);
+    const clamped = Math.max(0.08, Math.min(2.4, targetZoom));
+    const vx = r.width / 2;
+    const vy = r.height / 2;
+    const worldX = (vx - this.panX) / this.zoom;
+    const worldY = (vy - this.panY) / this.zoom;
+    this.animateCameraTo(vx - worldX * clamped, vy - worldY * clamped, clamped, 210);
   }
 
-  public fitVisibleCards(matchedOnly = false): void {
+  public fitVisibleCards(matchedOnly = false, instant = false): void {
     if (!this.state || !this.viewportEl) return;
     const canvas = this.ensureActiveCanvas(this.state);
     const idSet = matchedOnly ? this.cachedFilterEval.matchedIds : this.cachedFilterEval.visibleIds;
@@ -3550,26 +3819,39 @@ class SpatialCanvasController {
       maxY = Math.max(maxY, c.y + (c.collapsed ? 46 : c.height));
     }
     const r = this.viewportEl.getBoundingClientRect();
-    const pad = 48;
+    if (r.width < 20 || r.height < 20) return;
+    const pad = Math.min(56, Math.max(24, Math.min(r.width, r.height) * 0.08));
     const scaleX = (r.width - pad * 2) / Math.max(120, maxX - minX);
     const scaleY = (r.height - pad * 2) / Math.max(120, maxY - minY);
-    this.zoom = Math.max(0.08, Math.min(1.15, Math.min(scaleX, scaleY)));
-    this.panX = r.width / 2 - ((minX + maxX) / 2) * this.zoom;
-    this.panY = r.height / 2 - ((minY + maxY) / 2) * this.zoom;
-    this.persistViewport(canvas);
-    this.requestFrame(true);
+    const nextZoom = Math.max(0.08, Math.min(1.08, Math.min(scaleX, scaleY)));
+    const nextPanX = r.width / 2 - ((minX + maxX) / 2) * nextZoom;
+    const nextPanY = r.height / 2 - ((minY + maxY) / 2) * nextZoom;
+    this.animateCameraTo(nextPanX, nextPanY, nextZoom, instant ? 0 : 250);
   }
 
-  private zoomToCard(card: SpatialCanvasCard, targetZoom = 1.0): void {
+  private zoomToCard(card: SpatialCanvasCard, requestedZoom = 0.96): void {
     if (!this.viewportEl) return;
     const r = this.viewportEl.getBoundingClientRect();
-    this.zoom = Math.max(0.2, Math.min(2, targetZoom));
-    this.panX = r.width / 2 - (card.x + card.width / 2) * this.zoom;
-    this.panY = r.height / 2 - (card.y + (card.collapsed ? 46 : card.height) / 2) * this.zoom;
+    const cardH = card.collapsed ? 46 : card.height;
+    const pad = Math.min(56, Math.max(24, Math.min(r.width, r.height) * 0.09));
+    const fitScale = Math.min(
+      (r.width - pad * 2) / Math.max(180, card.width),
+      (r.height - pad * 2) / Math.max(120, cardH)
+    );
+
+    // Non-intrusive framing around large nodes & group frames:
+    // never violently zoom to 1.0 into the corner of a huge card or group frame!
+    const comfortableZoom =
+      card.kind === 'group'
+        ? Math.max(0.22, Math.min(requestedZoom, fitScale))
+        : Math.max(0.42, Math.min(requestedZoom, Math.max(0.48, fitScale)));
+
+    const nextPanX = r.width / 2 - (card.x + card.width / 2) * comfortableZoom;
+    const nextPanY = r.height / 2 - (card.y + cardH / 2) * comfortableZoom;
     this.selectedCardIds = new Set([card.id]);
     this.focusedCardId = card.id;
     this.syncSemanticHud();
-    this.requestFrame(true);
+    this.animateCameraTo(nextPanX, nextPanY, comfortableZoom, 240);
   }
 
   private renderMinimap(canvas: SpatialCanvasDocument, vw: number, vh: number, isDark: boolean): void {

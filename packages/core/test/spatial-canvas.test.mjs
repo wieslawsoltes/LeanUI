@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   SpatialGridIndex,
   addSpatialCanvasToSolution,
+  analyzeSolutionForSpatialWizard,
   appendSyntheticStressCards,
   autoOrganizeSpatialCanvas,
   computeSemanticNeighborhood,
@@ -16,9 +17,11 @@ import {
   findSpatialCanvasInSolution,
   flattenSolutionTree,
   generateSpatialCanvasForSolution,
+  getAllModules,
   parseAndNormalizeSolution,
   renameSpatialCanvasInSolution,
-  serializeSolution
+  serializeSolution,
+  syncSpatialCanvasWithSolution
 } from '../dist/index.js';
 
 test('Spatial Canvas CRUD, Solution Tree integration, and JSON persistence round-trip', () => {
@@ -178,4 +181,82 @@ test('Spatial Canvas Hyper-Scale Performance: 2,000 cards indexed, culled & filt
   assert.ok(visible.length > 0 && visible.length < 40, `frustum culls 2,000 cards down to ${visible.length} visible`);
   assert.ok(filtered.matchedCount > 0);
   assert.ok(elapsedMs < 200, `indexing + culling + filtering 2,000 cards took ${elapsedMs.toFixed(1)}ms`);
+});
+
+test('Solution-Aware Spatial Canvas Wizard: analysis, explicit moduleIds & non-destructive sync', () => {
+  const sln = createDefaultSolution();
+  const allMods = getAllModules(sln);
+  assert.ok(allMods.length >= 2, 'default solution has multiple modules');
+
+  const firstMod = allMods[0].module;
+  const secondMod = allMods[1].module;
+
+  // 1. Create canvas scoped to ONLY firstMod via explicit moduleIds
+  const canvas = generateSpatialCanvasForSolution(sln, {
+    name: 'FocusedBoard',
+    includeAllProjects: true,
+    moduleIds: [firstMod.id],
+    activeModuleId: firstMod.id,
+    layoutMode: 'mvvm_pipeline',
+    includeGraphs: true,
+    includePreviews: false,
+    codeTargets: ['lean', 'llvm_ir'],
+    panels: ['debug'],
+    autoLink: true
+  });
+
+  const placedIds = new Set(canvas.cards.map((c) => c.moduleId).filter(Boolean));
+  assert.deepEqual([...placedIds], [firstMod.id], 'explicit moduleIds scopes canvas strictly to chosen module');
+  assert.ok(canvas.cards.some((c) => c.kind === 'code' && c.codeTarget === 'llvm_ir'), 'includes llvm_ir code card');
+
+  // 2. Analyze current solution against active canvas
+  const analysis = analyzeSolutionForSpatialWizard(sln, firstMod.id, canvas);
+  assert.equal(analysis.totalProjects, sln.projects.length);
+  assert.equal(analysis.totalModules, allMods.length);
+  assert.equal(analysis.activeModuleId, firstMod.id);
+  assert.ok(analysis.activeModuleNeighborhoodIds.includes(firstMod.id));
+  assert.equal(analysis.activeModuleName, firstMod.name);
+  assert.ok(analysis.unplacedModuleIds.includes(secondMod.id), 'detects unplaced modules in solution');
+  assert.ok(!analysis.unplacedModuleIds.includes(firstMod.id), 'already placed module is not listed as unplaced');
+  assert.ok(['mvvm_pipeline', 'project_swimlanes', 'semantic_flow', 'compact_grid', 'radial'].includes(analysis.recommendedLayout));
+
+  // 3. Move an existing card manually + inject a stale card referencing a deleted module
+  const manualCard = canvas.cards.find((c) => c.kind === 'graph' && c.moduleId === firstMod.id);
+  assert.ok(manualCard);
+  manualCard.x = 777;
+  manualCard.y = 555;
+  canvas.cards.push({
+    id: 'stale_deleted_card',
+    kind: 'graph',
+    title: 'DeletedModule',
+    moduleId: 'non_existent_mod_xyz',
+    x: 10,
+    y: 10,
+    width: 300,
+    height: 200
+  });
+
+  // 4. Non-destructive Sync: add secondMod + tsx target + monitor panel, prune deleted module, keep manual position!
+  const syncRes = syncSpatialCanvasWithSolution(canvas, sln, {
+    includeAllProjects: true,
+    moduleIds: [firstMod.id, secondMod.id],
+    activeModuleId: firstMod.id,
+    layoutMode: 'mvvm_pipeline',
+    includeGraphs: true,
+    includePreviews: false,
+    codeTargets: ['lean', 'llvm_ir', 'tsx'],
+    panels: ['debug', 'monitor'],
+    pruneStale: true,
+    reorganize: false
+  });
+
+  assert.equal(syncRes.removedCards, 1, 'pruned stale card for deleted module');
+  assert.ok(syncRes.addedCards >= 4, `added missing cards cleanly (got ${syncRes.addedCards})`);
+  assert.ok(syncRes.keptCards >= 3, 'preserved existing cards');
+  assert.equal(manualCard.x, 777, 'non-destructive sync preserves manual X coordinate');
+  assert.equal(manualCard.y, 555, 'non-destructive sync preserves manual Y coordinate');
+  assert.ok(canvas.cards.some((c) => c.kind === 'graph' && c.moduleId === secondMod.id), 'added secondMod graph card');
+  assert.ok(canvas.cards.some((c) => c.kind === 'code' && c.moduleId === firstMod.id && c.codeTarget === 'tsx'), 'added missing tsx target card for firstMod');
+  assert.ok(canvas.cards.some((c) => c.kind === 'panel' && c.panelKind === 'monitor'), 'added missing monitor panel');
+  assert.ok(!canvas.cards.some((c) => c.id === 'stale_deleted_card'), 'removed stale card');
 });
