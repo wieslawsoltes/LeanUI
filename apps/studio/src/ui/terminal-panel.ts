@@ -597,9 +597,133 @@ class StudioMultiTerminalManager {
       });
     });
   }
+
+  public captureState(): TerminalManagerSnapshot {
+    return {
+      tabs: this.tabs.slice(0, 12).map((t) => ({
+        id: t.id,
+        title: t.title,
+        profile: t.profile,
+        cwd: t.session.cwd,
+        env: { ...t.session.env },
+        history: t.session.history.slice(-80),
+        draftInput: t.draftInput,
+        blocks: t.blocks.slice(-24).map((b) => ({
+          id: b.id,
+          promptHtml: b.promptHtml,
+          commandText: b.commandText,
+          html: b.html,
+          exitCode: b.exitCode
+        }))
+      })),
+      activeTabIds: [...this.activeTabIds],
+      focusedTabId: this.focusedTabId,
+      showVfsDrawer: this.showVfsDrawer
+    };
+  }
+
+  public restoreState(
+    snapshot: Partial<TerminalManagerSnapshot> | null | undefined,
+    state: StudioState,
+    callbacks: StudioCallbacks
+  ): void {
+    this.state = state;
+    this.callbacks = callbacks;
+    this.hostEl = document.getElementById('terminalPanelRoot');
+    this.engine = new LeanUIShellEngine(this.buildHostAdapter(state, callbacks));
+
+    const validProfiles = new Set<TerminalProfileId>(['shell', 'tui', 'build', 'vcs', 'debug']);
+    const incomingTabs = Array.isArray(snapshot?.tabs) ? snapshot!.tabs : [];
+
+    if (incomingTabs.length === 0) {
+      this.tabs = [];
+      this.activeTabIds = [];
+      this.focusedTabId = '';
+      this.showVfsDrawer = false;
+      this.createTerminal('shell', { activate: true });
+      return;
+    }
+
+    this.tabs = incomingTabs.slice(0, 12).map((raw) => {
+      const profile: TerminalProfileId = validProfiles.has(raw.profile as TerminalProfileId)
+        ? (raw.profile as TerminalProfileId)
+        : 'shell';
+      const session = this.engine!.createSession();
+      if (typeof raw.cwd === 'string' && raw.cwd.startsWith('/')) {
+        session.cwd = raw.cwd;
+      }
+      if (raw.env && typeof raw.env === 'object') {
+        session.env = { ...session.env, ...raw.env };
+      }
+      if (Array.isArray(raw.history)) {
+        session.history = raw.history.filter((x): x is string => typeof x === 'string').slice(-80);
+      }
+      const meta = PROFILE_META[profile];
+      const blocks: TerminalOutputBlock[] =
+        Array.isArray(raw.blocks) && raw.blocks.length > 0
+          ? raw.blocks.slice(-24).map((b) => ({
+              id: b.id || uid('blk'),
+              promptHtml: b.promptHtml,
+              commandText: b.commandText,
+              html: typeof b.html === 'string' ? b.html : '',
+              exitCode: typeof b.exitCode === 'number' ? b.exitCode : undefined
+            }))
+          : [{ id: uid('blk'), html: renderAnsiToHtml(meta.welcome) }];
+      return {
+        id: raw.id || uid('term'),
+        title: raw.title || meta.label,
+        profile,
+        session,
+        blocks,
+        historyCursor: -1,
+        draftInput: typeof raw.draftInput === 'string' ? raw.draftInput : ''
+      };
+    });
+
+    const idSet = new Set(this.tabs.map((t) => t.id));
+    const validActive = Array.isArray(snapshot?.activeTabIds)
+      ? snapshot!.activeTabIds.filter((id) => idSet.has(id)).slice(0, 3)
+      : [];
+    this.activeTabIds = validActive.length > 0 ? validActive : [this.tabs[0].id];
+    this.focusedTabId =
+      typeof snapshot?.focusedTabId === 'string' && idSet.has(snapshot.focusedTabId)
+        ? snapshot.focusedTabId
+        : this.activeTabIds[0];
+    this.showVfsDrawer = Boolean(snapshot?.showVfsDrawer);
+    this.engine.syncVfsFromSolution();
+    this.render();
+  }
+}
+
+export interface TerminalManagerSnapshot {
+  tabs: Array<{
+    id: string;
+    title: string;
+    profile: TerminalProfileId;
+    cwd: string;
+    env: Record<string, string>;
+    history: string[];
+    draftInput: string;
+    blocks: TerminalOutputBlock[];
+  }>;
+  activeTabIds: string[];
+  focusedTabId: string;
+  showVfsDrawer: boolean;
 }
 
 const terminalManager = new StudioMultiTerminalManager();
+
+export function captureTerminalManagerState(): TerminalManagerSnapshot {
+  return terminalManager.captureState();
+}
+
+export function restoreTerminalManagerState(
+  snapshot: Partial<TerminalManagerSnapshot> | null | undefined,
+  state: StudioState,
+  callbacks: StudioCallbacks
+): void {
+  terminalManager.restoreState(snapshot, state, callbacks);
+}
 
 export function initTerminalPanel(state: StudioState, callbacks: StudioCallbacks): void {
   terminalManager.init(state, callbacks);

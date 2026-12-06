@@ -124,6 +124,111 @@ const ui: TestingStudioUiState = {
 let openTestGraphCallback: ((graphTitle: string, suite: LeanUITestSuite) => void) | null = null;
 let writeFilesToVfsCallback: ((prefix: string, files: Record<string, string>) => void) | null = null;
 
+export interface TestingStudioSnapshot {
+  activeTab: TestingTab;
+  filterMode: 'all' | TestExecutionMode;
+  searchQuery: string;
+  selectedScenarioId: string | null;
+  selectedStepIndex: number;
+  visualDiffMode: VisualDiffMode;
+  swipePercent: number;
+  genTargetId: string;
+  genUnitFw: string;
+  genE2eFw: string;
+  genSelectedFile: string;
+  genIncludeVisual: boolean;
+  genIncludeE2E: boolean;
+  genIncludeCi: boolean;
+  e2eDriver: UniversalE2EDriverId;
+  e2eLang: UniversalE2ELanguage;
+  e2eBaseUrl: string;
+  e2eIncludeProofs: boolean;
+  e2eIncludeBaselines: boolean;
+  e2eIncludeCi: boolean;
+  e2eSelectedFile: string;
+  sampleFilter: string;
+  sampleKindFilter: 'all' | 'preset' | 'solution_template';
+}
+
+export function captureTestingStudioState(): TestingStudioSnapshot {
+  return {
+    activeTab: ui.activeTab,
+    filterMode: ui.filterMode,
+    searchQuery: ui.searchQuery,
+    selectedScenarioId: ui.selectedScenarioId,
+    selectedStepIndex: ui.selectedStepIndex,
+    visualDiffMode: ui.visualDiffMode,
+    swipePercent: ui.swipePercent,
+    genTargetId: ui.genTargetId,
+    genUnitFw: ui.genUnitFw,
+    genE2eFw: ui.genE2eFw,
+    genSelectedFile: ui.genSelectedFile,
+    genIncludeVisual: ui.genIncludeVisual,
+    genIncludeE2E: ui.genIncludeE2E,
+    genIncludeCi: ui.genIncludeCi,
+    e2eDriver: ui.e2eDriver,
+    e2eLang: ui.e2eLang,
+    e2eBaseUrl: ui.e2eBaseUrl,
+    e2eIncludeProofs: ui.e2eIncludeProofs,
+    e2eIncludeBaselines: ui.e2eIncludeBaselines,
+    e2eIncludeCi: ui.e2eIncludeCi,
+    e2eSelectedFile: ui.e2eSelectedFile,
+    sampleFilter: ui.sampleFilter,
+    sampleKindFilter: ui.sampleKindFilter
+  };
+}
+
+export function restoreTestingStudioState(snapshot: Partial<TestingStudioSnapshot> | null | undefined): void {
+  if (!snapshot) return;
+  const validTabs: TestingTab[] = [
+    'trace',
+    'visual_diff',
+    'tree_diff',
+    'universal_e2e',
+    'lean_proofs',
+    'sample_examples',
+    'generator',
+    'reports'
+  ];
+  if (snapshot.activeTab && validTabs.includes(snapshot.activeTab)) ui.activeTab = snapshot.activeTab;
+  if (snapshot.filterMode) ui.filterMode = snapshot.filterMode;
+  if (typeof snapshot.searchQuery === 'string') ui.searchQuery = snapshot.searchQuery;
+  if (snapshot.selectedScenarioId === null || typeof snapshot.selectedScenarioId === 'string') {
+    ui.selectedScenarioId = snapshot.selectedScenarioId;
+  }
+  if (typeof snapshot.selectedStepIndex === 'number' && Number.isFinite(snapshot.selectedStepIndex)) {
+    ui.selectedStepIndex = Math.max(0, Math.floor(snapshot.selectedStepIndex));
+  }
+  if (snapshot.visualDiffMode && ['side_by_side', 'heatmap', 'swipe', 'overlay'].includes(snapshot.visualDiffMode)) {
+    ui.visualDiffMode = snapshot.visualDiffMode;
+  }
+  if (typeof snapshot.swipePercent === 'number' && Number.isFinite(snapshot.swipePercent)) {
+    ui.swipePercent = Math.max(0, Math.min(100, snapshot.swipePercent));
+  }
+  if (typeof snapshot.genTargetId === 'string' && snapshot.genTargetId) ui.genTargetId = snapshot.genTargetId;
+  if (typeof snapshot.genUnitFw === 'string') ui.genUnitFw = snapshot.genUnitFw;
+  if (typeof snapshot.genE2eFw === 'string') ui.genE2eFw = snapshot.genE2eFw;
+  if (typeof snapshot.genSelectedFile === 'string') ui.genSelectedFile = snapshot.genSelectedFile;
+  if (typeof snapshot.genIncludeVisual === 'boolean') ui.genIncludeVisual = snapshot.genIncludeVisual;
+  if (typeof snapshot.genIncludeE2E === 'boolean') ui.genIncludeE2E = snapshot.genIncludeE2E;
+  if (typeof snapshot.genIncludeCi === 'boolean') ui.genIncludeCi = snapshot.genIncludeCi;
+  if (snapshot.e2eDriver) ui.e2eDriver = snapshot.e2eDriver;
+  if (snapshot.e2eLang) ui.e2eLang = snapshot.e2eLang;
+  if (typeof snapshot.e2eBaseUrl === 'string') ui.e2eBaseUrl = snapshot.e2eBaseUrl;
+  if (typeof snapshot.e2eIncludeProofs === 'boolean') ui.e2eIncludeProofs = snapshot.e2eIncludeProofs;
+  if (typeof snapshot.e2eIncludeBaselines === 'boolean') ui.e2eIncludeBaselines = snapshot.e2eIncludeBaselines;
+  if (typeof snapshot.e2eIncludeCi === 'boolean') ui.e2eIncludeCi = snapshot.e2eIncludeCi;
+  if (typeof snapshot.e2eSelectedFile === 'string') ui.e2eSelectedFile = snapshot.e2eSelectedFile;
+  if (typeof snapshot.sampleFilter === 'string') ui.sampleFilter = snapshot.sampleFilter;
+  if (snapshot.sampleKindFilter && ['all', 'preset', 'solution_template'].includes(snapshot.sampleKindFilter)) {
+    ui.sampleKindFilter = snapshot.sampleKindFilter;
+  }
+  ui.cachedProject = null;
+  ui.cachedProjectKey = '';
+  ui.cachedE2E = null;
+  ui.cachedE2EKey = '';
+}
+
 export function configureTestingStudioBridge(opts: {
   onOpenAsTestGraph?: (title: string, suite: LeanUITestSuite) => void;
   onWriteFilesToVfs?: (prefix: string, files: Record<string, string>) => void;

@@ -76,6 +76,7 @@ const DOC_SECTIONS = [
     summary: 'All 15 dockable panels, Source Control & Visual Diff, drag & drop, matte themes, and time-travel debugging.',
     pages: [
       { file: 'guide-studio-panels.md', slug: 'guide-studio-panels', label: 'All 15 Studio Panels & Actions', badge: 'Guide' },
+      { file: 'guide-ide-state-manager.md', slug: 'guide-ide-state-manager', label: 'IDE State & Snapshot Manager', badge: 'New' },
       { file: 'guide-ui-ux-hierarchy-and-toolbar-system.md', slug: 'guide-ui-ux-hierarchy-and-toolbar-system', label: 'UI/UX Hierarchy & Command Bar (Rule 9)', badge: 'Rules' },
       { file: 'guide-industrial-grayscale-design-system.md', slug: 'guide-industrial-grayscale-design-system', label: 'Industrial Grayscale Design System (Rule 10)', badge: 'New' },
       { file: 'guide-keyboard-shortcuts-and-context-menus.md', slug: 'guide-keyboard-shortcuts-and-context-menus', label: 'Keyboard Shortcuts & Context Menus', badge: 'Guide' },

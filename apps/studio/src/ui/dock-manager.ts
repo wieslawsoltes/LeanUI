@@ -378,6 +378,87 @@ export class DockManager {
     return clamped;
   }
 
+  public exportLayoutSnapshot(): DockLayoutState {
+    return JSON.parse(JSON.stringify(this.layout)) as DockLayoutState;
+  }
+
+  public applyLayoutSnapshot(snapshot: Partial<DockLayoutState> | null | undefined): void {
+    if (!snapshot || !snapshot.zones) return;
+    const validPreset: DockPresetKey =
+      snapshot.preset && ['ide', 'graph', 'design', 'architecture'].includes(snapshot.preset)
+        ? snapshot.preset
+        : 'ide';
+    const def = getPresetLayout(validPreset);
+    const validPanelSet = new Set<DockPanelId>(Object.keys(PANEL_META) as DockPanelId[]);
+
+    const sanitizeZone = (zoneId: DockZoneId): DockZoneState => {
+      const incoming = snapshot.zones?.[zoneId];
+      const base = def.zones[zoneId];
+      if (!incoming) return { ...base };
+      const panels = Array.isArray(incoming.panels)
+        ? incoming.panels.filter((p): p is DockPanelId => validPanelSet.has(p as DockPanelId))
+        : [...base.panels];
+      const visiblePanels = Array.isArray(incoming.visiblePanels)
+        ? incoming.visiblePanels.filter((p): p is DockPanelId => panels.includes(p as DockPanelId))
+        : undefined;
+      const active =
+        incoming.active && panels.includes(incoming.active as DockPanelId)
+          ? (incoming.active as DockPanelId)
+          : panels[0] ?? null;
+      const secondaryActive =
+        incoming.secondaryActive && panels.includes(incoming.secondaryActive as DockPanelId) && incoming.secondaryActive !== active
+          ? (incoming.secondaryActive as DockPanelId)
+          : null;
+      return {
+        ...base,
+        ...incoming,
+        panels,
+        active,
+        secondaryActive,
+        visiblePanels: visiblePanels && visiblePanels.length > 0 ? visiblePanels : undefined,
+        splitRatio:
+          typeof incoming.splitRatio === 'number' && Number.isFinite(incoming.splitRatio)
+            ? Math.max(0.2, Math.min(0.8, incoming.splitRatio))
+            : base.splitRatio,
+        collapsed: typeof incoming.collapsed === 'boolean' ? incoming.collapsed : base.collapsed,
+        size:
+          typeof incoming.size === 'number' && Number.isFinite(incoming.size)
+            ? Math.max(88, Math.min(720, incoming.size))
+            : base.size
+      };
+    };
+
+    const floating = Array.isArray(snapshot.floating)
+      ? snapshot.floating
+          .filter((f) => f && validPanelSet.has(f.panelId as DockPanelId))
+          .map((f) => ({
+            panelId: f.panelId,
+            x: typeof f.x === 'number' && Number.isFinite(f.x) ? f.x : 120,
+            y: typeof f.y === 'number' && Number.isFinite(f.y) ? f.y : 80,
+            width: typeof f.width === 'number' && Number.isFinite(f.width) ? Math.max(240, f.width) : 380,
+            height: typeof f.height === 'number' && Number.isFinite(f.height) ? Math.max(180, f.height) : 340,
+            returnZone: ALL_ZONES.includes(f.returnZone) ? f.returnZone : 'right',
+            zIndex: typeof f.zIndex === 'number' ? f.zIndex : undefined
+          }))
+      : [];
+
+    this.preMaximizeSnapshot = null;
+    this.maximizedZone = null;
+    this.layout = {
+      preset: validPreset,
+      zones: {
+        left: sanitizeZone('left'),
+        right: sanitizeZone('right'),
+        bottom: sanitizeZone('bottom'),
+        centerSplit: sanitizeZone('centerSplit')
+      },
+      floating
+    };
+    this.ensureAllPanelsPresent();
+    this.saveLayout();
+    this.apply();
+  }
+
   public hasCustomSavedLayout(): boolean {
     try {
       return Boolean(localStorage.getItem(CUSTOM_LAYOUT_STORAGE_KEY));

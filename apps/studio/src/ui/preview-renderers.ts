@@ -787,6 +787,93 @@ export function getActivePreviewPanes(): PreviewPaneConfig[] {
   return multiPreviewState.panes;
 }
 
+export interface MultiPreviewSnapshot {
+  panes: PreviewPaneConfig[];
+  layout: 'auto' | 'columns' | 'rows' | 'grid';
+  floating: Array<{
+    pane: PreviewPaneConfig;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  }>;
+}
+
+export function captureMultiPreviewState(): MultiPreviewSnapshot {
+  return {
+    panes: multiPreviewState.panes.map((p) => ({ ...p })),
+    layout: multiPreviewState.layout,
+    floating: floatingPreviewWindows.map((w) => ({
+      pane: { ...w.pane },
+      x: w.x,
+      y: w.y,
+      w: w.w,
+      h: w.h
+    }))
+  };
+}
+
+export function restoreMultiPreviewState(
+  snapshot: Partial<MultiPreviewSnapshot> | null | undefined,
+  state: StudioState,
+  callbacks?: StudioCallbacks
+): void {
+  // Close existing floating preview windows cleanly
+  while (floatingPreviewWindows.length > 0) {
+    const win = floatingPreviewWindows.pop();
+    win?.el.remove();
+  }
+
+  const validPanes = Array.isArray(snapshot?.panes)
+    ? snapshot!.panes.filter((p) => p && typeof p.rendererId === 'string' && previewRendererRegistry.get(p.rendererId))
+    : [];
+
+  multiPreviewState.panes =
+    validPanes.length > 0
+      ? validPanes.map((p, i) => ({
+          paneId: p.paneId || `prev_${i}_${p.rendererId}`,
+          rendererId: p.rendererId,
+          variant: p.variant,
+          theme: p.theme,
+          moduleId: p.moduleId
+        }))
+      : [{ paneId: 'prev_main', rendererId: 'web_live' }];
+
+  if (snapshot?.layout && ['auto', 'columns', 'rows', 'grid'].includes(snapshot.layout)) {
+    multiPreviewState.layout = snapshot.layout;
+  } else {
+    multiPreviewState.layout = 'auto';
+  }
+
+  // Reopen saved floating preview windows at their exact saved coordinates
+  if (Array.isArray(snapshot?.floating)) {
+    for (const f of snapshot.floating.slice(0, 6)) {
+      if (!f?.pane?.rendererId || !previewRendererRegistry.get(f.pane.rendererId)) continue;
+      openFloatingPreviewPanel(state, callbacks, f.pane.rendererId, {
+        variant: f.pane.variant,
+        theme: f.pane.theme
+      });
+      const created = floatingPreviewWindows[floatingPreviewWindows.length - 1];
+      if (created && typeof window !== 'undefined') {
+        const clampedW = Math.max(260, Math.min(window.innerWidth - 20, f.w || created.w));
+        const clampedH = Math.max(200, Math.min(window.innerHeight - 60, f.h || created.h));
+        const clampedX = Math.max(8, Math.min(window.innerWidth - 120, f.x ?? created.x));
+        const clampedY = Math.max(44, Math.min(window.innerHeight - 60, f.y ?? created.y));
+        created.w = clampedW;
+        created.h = clampedH;
+        created.x = clampedX;
+        created.y = clampedY;
+        created.el.style.left = `${clampedX}px`;
+        created.el.style.top = `${clampedY}px`;
+        created.el.style.width = `${clampedW}px`;
+        created.el.style.height = `${clampedH}px`;
+      }
+    }
+  }
+
+  syncMultiPreviewHost(state, callbacks);
+}
+
 export function openMultiPreviewRenderers(
   state: StudioState,
   callbacks: StudioCallbacks | undefined,

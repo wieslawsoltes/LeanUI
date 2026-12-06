@@ -16,6 +16,7 @@ import './styles/ui-hierarchy.css';
 import './styles/scm-agent.css';
 import './styles/terminal-preview.css';
 import './styles/testing-studio.css';
+import './styles/ide-state-manager.css';
 
 import {
   COMPACT_VIEW_CSS,
@@ -246,6 +247,8 @@ import {
   saveSolutionToDisk,
   scheduleSolutionAutoSave
 } from './ui/solution-store.js';
+import { ideStateManager } from './ui/ide-state-manager.js';
+import { openIdeStateManagerDialog } from './ui/ide-state-manager-dialog.js';
 import { renderInspector } from './ui/inspector.js';
 import {
   ensureCrossOriginIsolation,
@@ -1252,6 +1255,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   updateHistoryButtons();
   if (!state.solutionClosed) {
     scheduleSolutionAutoSave(state.solution);
+    ideStateManager.scheduleLiveAutoSave();
   }
 }
 
@@ -4128,7 +4132,9 @@ function bootstrap(): void {
     btn.addEventListener('click', () => {
       closeMenus();
       const act = btn.dataset.mtool;
-      if (act === 'undo') document.getElementById('undoBtn')?.click();
+      if (act === 'ide-states') openIdeStateManagerDialog();
+      else if (act === 'ide-snapshot') void ideStateManager.takeQuickSnapshot();
+      else if (act === 'undo') document.getElementById('undoBtn')?.click();
       else if (act === 'redo') document.getElementById('redoBtn')?.click();
       else if (act === 'layout') document.getElementById('autoLayoutBtn')?.click();
       else if (act === 'templates') document.getElementById('templatesBtn')?.click();
@@ -4316,6 +4322,45 @@ function bootstrap(): void {
       if (loaded) {
         saveSolutionToBrowser(loaded);
         loadSolution(loaded);
+      }
+    });
+  });
+
+  // IDE State & Snapshot Manager toolbar, Export menu & disk file handlers
+  document.getElementById('ideStateBtn')?.addEventListener('click', () => {
+    closeMenus();
+    openIdeStateManagerDialog();
+  });
+  document.getElementById('openIdeStateManagerBtn')?.addEventListener('click', () => {
+    closeMenus();
+    openIdeStateManagerDialog();
+  });
+  document.getElementById('quickIdeSnapshotBtn')?.addEventListener('click', () => {
+    closeMenus();
+    void ideStateManager.takeQuickSnapshot();
+  });
+  document.getElementById('saveIdeStateFileBtn')?.addEventListener('click', () => {
+    closeMenus();
+    void ideStateManager.saveCurrentStateToDisk({ saveAs: true });
+  });
+  const loadIdeStateInput = document.getElementById('loadIdeStateInput') as HTMLInputElement | null;
+  document.getElementById('loadIdeStateFileBtn')?.addEventListener('click', () => {
+    closeMenus();
+    void ideStateManager.openStateFileFromDisk(loadIdeStateInput, { restoreImmediately: true });
+  });
+  loadIdeStateInput?.addEventListener('change', () => {
+    const file = loadIdeStateInput.files?.[0];
+    if (!file) return;
+    void file.text().then(async (raw) => {
+      try {
+        const res = await ideStateManager.importRawJsonText(raw, { restoreImmediately: true });
+        if (res.kind === 'archive') {
+          showToast(`✓ Imported ${res.importedProjectCount} project(s) & ${res.importedRecordCount} state(s)`);
+        } else {
+          showToast(`✓ Restored IDE State: ${res.restoreReport?.envelopeName || file.name}`);
+        }
+      } catch (err) {
+        showToast(`Failed to open IDE state file: ${err instanceof Error ? err.message : String(err)}`);
       }
     });
   });
@@ -4681,6 +4726,21 @@ function bootstrap(): void {
           label: 'Reset Default IDE Layout',
           filterGroup: 'layout',
           onSelect: () => dockManager.applyPreset('ide')
+        },
+        { kind: 'separator', filterGroup: 'layout' },
+        {
+          id: 'lay_ide_states',
+          icon: '💾',
+          label: 'IDE State & Snapshot Manager…',
+          filterGroup: 'layout',
+          onSelect: () => openIdeStateManagerDialog()
+        },
+        {
+          id: 'lay_ide_snapshot',
+          icon: '📸',
+          label: 'Quick Snapshot Current IDE State',
+          filterGroup: 'layout',
+          onSelect: () => void ideStateManager.takeQuickSnapshot()
         },
         { kind: 'heading', label: 'Show / Focus Dock Panel', filterGroup: 'panels' },
         ...panels.map(([pid, label]) => ({
@@ -5220,6 +5280,18 @@ function bootstrap(): void {
       return;
     }
 
+    // Alt+Shift+S = Open IDE State & Snapshot Manager, Alt+Shift+K = Instant Quick Snapshot
+    if (e.altKey && e.shiftKey && !mod && key === 's') {
+      e.preventDefault();
+      openIdeStateManagerDialog();
+      return;
+    }
+    if (e.altKey && e.shiftKey && !mod && key === 'k') {
+      e.preventDefault();
+      void ideStateManager.takeQuickSnapshot();
+      return;
+    }
+
     // Alt+1 .. Alt+9 instant Stage Mode switcher
     if (e.altKey && !mod && !e.shiftKey && /^[1-9]$/.test(e.key)) {
       const stageMap: Record<string, Parameters<typeof setCenterStageMode>[0]> = {
@@ -5371,6 +5443,68 @@ function bootstrap(): void {
 
   window.addEventListener('resize', () => {
     requestAnimationFrame(() => callbacks.renderEdges());
+  });
+
+  // Initialize Full Versioned IDE State & Project Snapshot Manager
+  const syncTopbarIdeStateBadge = () => {
+    const badge = document.getElementById('ideStateBadge');
+    const btn = document.getElementById('ideStateBtn');
+    const activeProj = ideStateManager.getActiveProject();
+    const count = activeProj ? ideStateManager.countRecordsInProject(activeProj.id) : 0;
+    if (badge) {
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+    }
+    if (btn && activeProj) {
+      btn.title = `IDE State & Snapshot Manager — Project: ${activeProj.name} (${count} saved) · Alt+Shift+S`;
+    }
+  };
+  ideStateManager.subscribe(syncTopbarIdeStateBadge);
+  void ideStateManager
+    .init({
+      state,
+      callbacks,
+      dockManager,
+      readThemePreferences: () => ({
+        colorScheme: getStoredScheme() ?? 'system',
+        contrast: document.documentElement.getAttribute('data-contrast') === 'aaa' ? 'aaa' : 'standard',
+        density:
+          (document.documentElement.getAttribute('data-density') as 'compact' | 'comfortable' | 'spacious') ||
+          'comfortable'
+      }),
+      applyThemePreferences: (prefs) => {
+        if (prefs.colorScheme) {
+          const nextStored = prefs.colorScheme === 'system' ? null : prefs.colorScheme;
+          try {
+            if (nextStored) localStorage.setItem('color-scheme', nextStored);
+            else localStorage.removeItem('color-scheme');
+          } catch {
+            // ignore
+          }
+          applySchemeMeta(nextStored);
+        }
+        if (prefs.contrast) {
+          applyContrast(prefs.contrast === 'aaa');
+        }
+        if (prefs.density) {
+          applyDensity(prefs.density === 'spacious' ? 'touch' : prefs.density);
+        }
+      },
+      onAfterRestore: () => {
+        syncSamplePickerLabel(state.solution.name);
+        setCenterStageMode(state.centerStageMode);
+        applyCanvasTransform(state, callbacks);
+        refreshAll({ rebuildPreview: true });
+        callbacks.renderRuntimeMonitor?.();
+        renderDocumentTabs();
+        solutionExplorer?.render();
+        syncTopbarIdeStateBadge();
+      }
+    })
+    .then(syncTopbarIdeStateBadge);
+
+  window.addEventListener('beforeunload', () => {
+    void ideStateManager.flushLiveAutoSave();
   });
 
   // Restore last active saved Solution from browser workspace, or boot default Enterprise Suite

@@ -386,6 +386,7 @@
           </div>
 
           <button id="layoutMenuBtn" class="btn btn-ghost tb-menu-btn tb-secondary" type="button" aria-haspopup="menu" title="Auto-Layout Algorithm, Docking Workspace &amp; Panels (Alt+L)">⊞ Layout ▾</button>
+          <button id="ideStateBtn" class="btn btn-ghost tb-menu-btn tb-states-btn tb-secondary" type="button" aria-haspopup="dialog" title="IDE State &amp; Snapshot Manager — Save, Load, Snapshot &amp; Organize Workspace Projects (Alt+Shift+S)">💾 States <span id="ideStateBadge" class="tb-states-count" hidden>0</span></button>
 
           <!-- Hidden backing controls synced with Layout & View Preferences menus -->
           <select id="layoutModeSelect" hidden aria-hidden="true">
@@ -436,6 +437,11 @@
               <div class="dropdown-search-wrap">
                 <input id="exportMenuFilter" class="dropdown-search-input" type="text" placeholder="Filter export &amp; file actions…" aria-label="Filter export actions" autocomplete="off" spellcheck="false" />
               </div>
+              <div class="dropdown-heading">IDE State &amp; Snapshots (.leanui-state.json)</div>
+              <button type="button" class="dropdown-item" role="menuitem" id="openIdeStateManagerBtn"><span class="dot" style="background:#6366f1"></span>💾 IDE State &amp; Snapshot Manager… (Alt+Shift+S)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="quickIdeSnapshotBtn"><span class="dot" style="background:#10b981"></span>📸 Quick Snapshot Current IDE State (Alt+Shift+K)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="saveIdeStateFileBtn"><span class="dot" style="background:#0ea5e9"></span>⬇ Save Full IDE State File (.leanui-state.json)</button>
+              <button type="button" class="dropdown-item" role="menuitem" id="loadIdeStateFileBtn"><span class="dot" style="background:#8b5cf6"></span>⬆ Open Full IDE State / Projects File…</button>
               <div class="dropdown-heading">Solution Workspace (.leanui-sln.json)</div>
               <button type="button" class="dropdown-item" role="menuitem" id="newSolutionMenuBtn"><span class="dot" style="background:#3b82f6"></span>+ New Solution Wizard…</button>
               <button type="button" class="dropdown-item" role="menuitem" id="newBlankSolutionMenuBtn"><span class="dot" style="background:#64748b"></span>◻ New Blank Solution (Empty)</button>
@@ -486,6 +492,7 @@
             </div>
             <input type="file" id="loadJsonInput" accept=".json,.leanui.json,application/json" hidden />
             <input type="file" id="loadSolutionInput" accept=".json,.leanui-sln.json,application/json" hidden />
+            <input type="file" id="loadIdeStateInput" accept=".json,.leanui-state.json,.leanui-projects.json,.leanui-sln.json,application/json" hidden />
           </div>
         </div>
 
@@ -502,6 +509,9 @@
           <div class="dropdown-wrap tb-overflow-wrap">
             <button id="mobileToolsBtn" class="btn btn-icon btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More workspace tools" title="More tools (Undo, Layout, Templates, Export, Console)">⋯</button>
             <div id="mobileToolsMenu" class="dropdown-menu dropdown-menu-right scroller" role="menu">
+              <div class="dropdown-heading">IDE States &amp; Snapshots</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-mtool="ide-states">💾 IDE State &amp; Snapshot Manager…</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-mtool="ide-snapshot">📸 Quick Snapshot IDE State</button>
               <div class="dropdown-heading">Canvas &amp; Editing</div>
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="undo">↶ Undo</button>
               <button type="button" class="dropdown-item" role="menuitem" data-mtool="redo">↷ Redo</button>

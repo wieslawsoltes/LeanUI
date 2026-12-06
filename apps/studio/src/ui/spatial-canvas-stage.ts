@@ -3923,9 +3923,73 @@ class SpatialCanvasController {
     ctx.arcTo(x, y, x + w, y, rad);
     ctx.closePath();
   }
+  public captureUiState(): SpatialCanvasUiSnapshot {
+    return {
+      panX: this.panX,
+      panY: this.panY,
+      zoom: this.zoom,
+      toolMode: this.toolMode,
+      showFilters: this.showFilters,
+      showMinimap: this.showMinimap,
+      snapGrid: this.snapGrid,
+      selectedCardIds: [...this.selectedCardIds],
+      focusedCardId: this.focusedCardId
+    };
+  }
+
+  public restoreUiState(snapshot: Partial<SpatialCanvasUiSnapshot> | null | undefined): void {
+    if (!snapshot) return;
+    this.cancelCameraMotion();
+    if (typeof snapshot.panX === 'number' && Number.isFinite(snapshot.panX)) this.panX = snapshot.panX;
+    if (typeof snapshot.panY === 'number' && Number.isFinite(snapshot.panY)) this.panY = snapshot.panY;
+    if (typeof snapshot.zoom === 'number' && Number.isFinite(snapshot.zoom)) {
+      this.zoom = Math.max(0.08, Math.min(2.4, snapshot.zoom));
+      this.currentLod = computeSemanticLodWithHysteresis(this.zoom, 2);
+    }
+    if (snapshot.toolMode && ['select', 'pan', 'link'].includes(snapshot.toolMode)) {
+      this.toolMode = snapshot.toolMode;
+    }
+    if (typeof snapshot.showFilters === 'boolean') this.showFilters = snapshot.showFilters;
+    if (typeof snapshot.showMinimap === 'boolean') this.showMinimap = snapshot.showMinimap;
+    if (typeof snapshot.snapGrid === 'boolean') this.snapGrid = snapshot.snapGrid;
+    if (Array.isArray(snapshot.selectedCardIds)) {
+      this.selectedCardIds = new Set(snapshot.selectedCardIds.filter((id): id is string => typeof id === 'string'));
+    }
+    if (snapshot.focusedCardId === null || typeof snapshot.focusedCardId === 'string') {
+      this.focusedCardId = snapshot.focusedCardId;
+    }
+    this.lastCanvasId = '';
+    this.indexVersion = '';
+    this.cachedLinksKey = '';
+    this.minimapCacheKey = '';
+    this.clearMountedDomCards();
+    this.syncToolbarAndFilterUI();
+    this.syncSemanticHud();
+    this.requestFrame(true);
+  }
+}
+
+export interface SpatialCanvasUiSnapshot {
+  panX: number;
+  panY: number;
+  zoom: number;
+  toolMode: 'select' | 'pan' | 'link';
+  showFilters: boolean;
+  showMinimap: boolean;
+  snapGrid: boolean;
+  selectedCardIds: string[];
+  focusedCardId: string | null;
 }
 
 const spatialCanvasController = new SpatialCanvasController();
+
+export function captureSpatialCanvasUiState(): SpatialCanvasUiSnapshot {
+  return spatialCanvasController.captureUiState();
+}
+
+export function restoreSpatialCanvasUiState(snapshot: Partial<SpatialCanvasUiSnapshot> | null | undefined): void {
+  spatialCanvasController.restoreUiState(snapshot);
+}
 
 export function renderSpatialCanvasStage(state: StudioState, callbacks: StudioCallbacks): void {
   spatialCanvasController.render(state, callbacks);

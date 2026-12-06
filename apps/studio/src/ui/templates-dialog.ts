@@ -398,7 +398,11 @@ export function initSearchDialog(
     { id: 'cmd_lay_ide', label: 'Dock Layout: IDE Default', extra: 'Layout Preset', run: () => dockManager.applyPreset('ide' as DockPresetKey) },
     { id: 'cmd_lay_graph', label: 'Dock Layout: Graph Focus (Max Canvas)', extra: 'Layout Preset', run: () => dockManager.applyPreset('graph' as DockPresetKey) },
     { id: 'cmd_lay_design', label: 'Dock Layout: Design & Preview', extra: 'Layout Preset', run: () => dockManager.applyPreset('design' as DockPresetKey) },
-    { id: 'cmd_lay_arch', label: 'Dock Layout: Architecture & Code', extra: 'Layout Preset', run: () => dockManager.applyPreset('architecture' as DockPresetKey) }
+    { id: 'cmd_lay_arch', label: 'Dock Layout: Architecture & Code', extra: 'Layout Preset', run: () => dockManager.applyPreset('architecture' as DockPresetKey) },
+    { id: 'cmd_ide_states', label: 'IDE State & Snapshot Manager… (Work Projects & Snapshots)', extra: 'Alt+Shift+S', run: () => document.getElementById('openIdeStateManagerBtn')?.click() },
+    { id: 'cmd_ide_snap', label: 'Quick Snapshot Current Running IDE State', extra: 'Alt+Shift+K', run: () => document.getElementById('quickIdeSnapshotBtn')?.click() },
+    { id: 'cmd_ide_save_file', label: 'Save Full IDE State to Disk (.leanui-state.json)', extra: 'File Save', run: () => document.getElementById('saveIdeStateFileBtn')?.click() },
+    { id: 'cmd_ide_load_file', label: 'Load Full IDE State or Projects Archive from Disk…', extra: 'File Open', run: () => document.getElementById('loadIdeStateFileBtn')?.click() }
   ];
 
   function renderResults(): void {
