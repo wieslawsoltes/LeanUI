@@ -1284,8 +1284,85 @@ export function emitOsHardwarePlainJs(graph: SpecGraph): string {
   ].join('\n');
 }
 
+export function emitOsHardwarePascal(graph: SpecGraph, framework = 'vcl'): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { appIdent, winTitle, winW, winH, clipDefault, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  const isFmx = framework === 'fmx';
+  const escPas = (s: string) => s.replace(/'/g, "''");
+  return [
+    `unit uOsHardwareBridge;`,
+    ``,
+    `{ =========================================================================`,
+    `  Delphi (${isFmx ? 'FMX FireMonkey' : 'VCL / LCL'}) OS Integration, Hardware, Mobile & Touch Bridge`,
+    `  APIs: ${isFmx ? 'FMX.Platform (IFMXClipboardService), FMX.Dialogs' : 'Vcl.Clipbrd (Clipboard), Vcl.Dialogs (TOpenDialog), Winapi.Windows'}`,
+    `  Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}`,
+    `  ========================================================================= }`,
+    `interface`,
+    ``,
+    `uses`,
+    isFmx
+      ? `  System.SysUtils, FMX.Platform;`
+      : `  System.SysUtils, Vcl.Clipbrd, Vcl.Dialogs;`,
+    ``,
+    `const`,
+    `  OS_APP_TITLE = '${escPas(winTitle)}';`,
+    `  OS_WINDOW_WIDTH = ${winW};`,
+    `  OS_WINDOW_HEIGHT = ${winH};`,
+    `  OS_SERIAL_BAUD = ${baud};`,
+    `  OS_CAPABILITIES = '${escPas(capsCsv)}';`,
+    `  OS_DEFAULT_CLIPBOARD = '${escPas(clipDefault)}';`,
+    ``,
+    `type`,
+    `  T${appIdent}DelphiOsBridge = class`,
+    `  public`,
+    `    class procedure CopyClipboard(const AText: string = OS_DEFAULT_CLIPBOARD); static;`,
+    `    class function ReadClipboard: string; static;`,
+    `  end;`,
+    ``,
+    `implementation`,
+    ``,
+    `class procedure T${appIdent}DelphiOsBridge.CopyClipboard(const AText: string);`,
+    ...(isFmx
+      ? [
+          `var`,
+          `  Svc: IFMXClipboardService;`,
+          `begin`,
+          `  if TPlatformServices.Current.SupportsPlatformService(IFMXClipboardService, Svc) then`,
+          `    Svc.SetClipboard(AText);`,
+          `end;`
+        ]
+      : [
+          `begin`,
+          `  Clipboard.AsText := AText;`,
+          `end;`
+        ]),
+    ``,
+    `class function T${appIdent}DelphiOsBridge.ReadClipboard: string;`,
+    ...(isFmx
+      ? [
+          `var`,
+          `  Svc: IFMXClipboardService;`,
+          `begin`,
+          `  Result := OS_DEFAULT_CLIPBOARD;`,
+          `  if TPlatformServices.Current.SupportsPlatformService(IFMXClipboardService, Svc) then`,
+          `    Result := Svc.GetClipboard.ToString;`,
+          `end;`
+        ]
+      : [
+          `begin`,
+          `  if Clipboard.HasFormat(1) then Result := Clipboard.AsText else Result := OS_DEFAULT_CLIPBOARD;`,
+          `end;`
+        ]),
+    ``,
+    `end.`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * 9. UNIVERSAL DISPATCHER COVERING ALL 37 REGISTERED CODEGEN TARGETS
+ * 9. UNIVERSAL DISPATCHER COVERING ALL 38 REGISTERED CODEGEN TARGETS
  * ========================================================================= */
 
 export function emitOsHardwareForTarget(
@@ -1304,6 +1381,11 @@ export function emitOsHardwareForTarget(
     case 'js':
     case 'javascript':
       return emitOsHardwarePlainJs(graph);
+    case 'delphi':
+    case 'pascal':
+    case 'vcl':
+    case 'fmx':
+      return emitOsHardwarePascal(graph, String(options?.framework || 'vcl'));
     case 'react':
     case 'tsx':
       return emitOsHardwareReact(graph);

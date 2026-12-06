@@ -140,7 +140,11 @@ Below is actual live output emitted by `defaultCodegenRegistry.generateSingle('h
 
 Inline `<script>` companion bridges wire Web Clipboard API (`navigator.clipboard`), File System Access / `<input type="file">`, Web Notifications, Web Bluetooth / WebHID / Gamepad APIs, Vibration API, and responsive CSS media queries cleanly before `</body>`.
 
-For single-file target `html`, companion runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`) are merged cleanly inline inside the generated `.html` output without breaking syntax or top-level directives.
+| Companion Module | Emitted File(s) | Trigger Condition |
+| :--- | :--- | :--- |
+| **234-Node Feature Runtime** | `leanui-features.html` | Auto-emitted when graph uses specialized atomic/domain nodes |
+| **OS / Hardware / Mobile Bridge** | `os-hardware-bridge.html` | Auto-emitted when graph uses OS/hardware/mobile integration nodes |
+| **Cross-Framework UX Runtime** | `framework-ux.html` | Auto-emitted when graph uses responsive UX / command / undo / a11y nodes |
 
 ---
 
@@ -148,7 +152,7 @@ For single-file target `html`, companion runtimes (`LeanUIFeatures`, `OsHardware
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Web & Rich Media**, and select **HTML**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **Standalone HTML5**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (38 Targets)…`**, check **Standalone HTML5**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -176,7 +180,7 @@ open ./out-html/html/CartCalculator.html
 - **[Plain JavaScript / HTML (Vanilla ES2022 + CSS)](./target-vanilla-js.md)** — Zero-dependency Plain JavaScript (ES2022 / IIFE), semantic HTML5, modern CSS & Web Components (Shadow DOM) — no frameworks, no bundler
 - **[React + TypeScript (Vite)](./target-react.md)** — React 18 + TypeScript + Vite SPA
 - **[Adobe Flash (ActionScript 3.0 / Flex MXML)](./target-flash.md)** — Adobe Flash Player / AIR / Ruffle · ActionScript 3.0 & Flex MXML
-- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 38-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

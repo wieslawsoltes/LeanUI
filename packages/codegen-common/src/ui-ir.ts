@@ -1911,3 +1911,112 @@ export function transpileExprToDart(
     return hint === 'Bool' ? 'true' : hint === 'String' ? "''" : '0';
   }
 }
+
+/* =========================================================================
+ * OBJECT PASCAL / DELPHI (VCL · FMX · LCL) TYPE, LITERAL & EXPR TRANSPILERS
+ * ========================================================================= */
+
+export function quotedPascalString(value: string): string {
+  return `'${String(value ?? '')
+    .replace(/'/g, "''")
+    .replace(/\r?\n/g, "' + sLineBreak + '")}'`;
+}
+
+export function leanTypeToPascal(t: LeanType): string {
+  switch (t) {
+    case 'Bool':
+      return 'Boolean';
+    case 'String':
+      return 'string';
+    case 'Nat':
+    case 'Int':
+    default:
+      return 'Integer';
+  }
+}
+
+export function formatPascalLiteral(val: unknown, t: LeanType): string {
+  if (t === 'Bool') return val ? 'True' : 'False';
+  if (t === 'String') return quotedPascalString(String(val ?? ''));
+  const n = Math.trunc(Number(val) || 0);
+  return String(t === 'Nat' ? Math.max(0, n) : n);
+}
+
+function astToPascal(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint?: LeanType): string {
+  switch (node.kind) {
+    case 'literal':
+      if (node.valueType === 'boolean') return node.value ? 'True' : 'False';
+      if (node.valueType === 'number') return String(Math.trunc(Number(node.value)));
+      return quotedPascalString(String(node.value));
+    case 'ident': {
+      const st = ir.stateByName.get(node.name);
+      if (st) return `${selfPrefix}${st.pascal}`;
+      const cmp = ir.computedByName.get(node.name);
+      if (cmp) return `${selfPrefix}${cmp.pascal}`;
+      if (node.name === 'true') return 'True';
+      if (node.name === 'false') return 'False';
+      return toPascalCase(node.name);
+    }
+    case 'member': {
+      const obj = astToPascal(node.object, ir, selfPrefix);
+      if (node.property === 'length') return `Length(${obj})`;
+      return `${obj}.${toPascalCase(node.property)}`;
+    }
+    case 'unary': {
+      const a = astToPascal(node.arg, ir, selfPrefix);
+      return node.op === '!' ? `(not (${a}))` : `(-(${a}))`;
+    }
+    case 'binary': {
+      const l = astToPascal(node.left, ir, selfPrefix);
+      const r = astToPascal(node.right, ir, selfPrefix);
+      if (node.op === '/') return `SafeDiv(${l}, ${r})`;
+      if (node.op === '%') return `SafeMod(${l}, ${r})`;
+      if (node.op === '-' && hint === 'Nat') return `Max(0, (${l}) - (${r}))`;
+      const op =
+        node.op === '===' || node.op === '=='
+          ? '='
+          : node.op === '!==' || node.op === '!='
+            ? '<>'
+            : node.op === '&&'
+              ? 'and'
+              : node.op === '||'
+                ? 'or'
+                : node.op;
+      return `((${l}) ${op} (${r}))`;
+    }
+    case 'ternary': {
+      const t = astToPascal(node.test, ir, selfPrefix);
+      const c = astToPascal(node.consequent, ir, selfPrefix, hint);
+      const a = astToPascal(node.alternate, ir, selfPrefix, hint);
+      return `IfThen(${t}, ${c}, ${a})`;
+    }
+    case 'call': {
+      const args = node.args.map((a) => astToPascal(a, ir, selfPrefix));
+      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+        const m = node.callee.property;
+        if (m === 'min') return `Min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (m === 'max') return `Max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (m === 'abs') return `Abs(${args[0] ?? '0'})`;
+      }
+      return args[0] ?? '0';
+    }
+    default:
+      return '0';
+  }
+}
+
+export function transpileExprToPascal(
+  expr: string,
+  ir: CodegenGraphIR,
+  hint?: LeanType,
+  selfPrefix = ''
+): string {
+  try {
+    const ast = ExprEngine.parse(expr);
+    const out = astToPascal(ast, ir, selfPrefix, hint);
+    if (hint === 'Nat') return `Max(0, ${out})`;
+    return out;
+  } catch {
+    return hint === 'Bool' ? 'True' : hint === 'String' ? "''" : '0';
+  }
+}

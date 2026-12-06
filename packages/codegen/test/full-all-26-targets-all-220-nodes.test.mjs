@@ -42,10 +42,10 @@ function buildRichUiComponentsGraph() {
   };
 }
 
-test('All 37 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
+test('All 38 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
   const mega = buildAll220NodesGraph();
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(targets.length, 37);
+  assert.equal(targets.length, 38);
 
   for (const tid of targets) {
     const single = defaultCodegenRegistry.generateSingle(tid, mega);
@@ -80,6 +80,7 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
     win32: ['WC_LISTVIEWW', 'WC_TREEVIEWW', 'WC_TABCONTROLW', 'DATETIMEPICK_CLASSW', 'PROGRESS_CLASSW', 'WC_COMBOBOXW'],
     mfc: ['SysListView32', 'SysTreeView32', 'SysDateTimePick32', 'msctls_progress32', 'SysTabControl32'],
     vb6: ['VERSION 5.00', 'Begin VB.Form', 'VB.CommandButton', 'VB.Label'],
+    delphi: ['unit uMainForm;', 'TMainForm = class(TForm)', '{$R *.dfm}', 'TMemo', 'TTrackBar', 'TComboBox', 'TProgressBar', 'TPaintBox'],
     osprey: ['effect UiRender', 'fn update(', 'match action', 'perform UiRender.emitNode'],
     ncurses: ['#include <ncurses.h>', 'initscr()', 'box(stdscr', 'endwin()'],
     ratatui: ['ratatui::', 'CrosstermBackend', 'Block::default()', 'check_invariants'],
@@ -113,11 +114,11 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
   }
 });
 
-test('Exhaustive 50 Presets x 37 Targets matrix (1,850 compilations) succeeds with zero errors', () => {
+test('Exhaustive 50 Presets x 38 Targets matrix (1,900 compilations) succeeds with zero errors', () => {
   const presetKeys = Object.keys(PRESETS);
   const targets = defaultCodegenRegistry.listIds();
   assert.equal(presetKeys.length, 50);
-  assert.equal(targets.length, 37);
+  assert.equal(targets.length, 38);
 
   let totalCompiled = 0;
   for (const pk of presetKeys) {
@@ -129,5 +130,5 @@ test('Exhaustive 50 Presets x 37 Targets matrix (1,850 compilations) succeeds wi
       totalCompiled++;
     }
   }
-  assert.equal(totalCompiled, 50 * 37);
+  assert.equal(totalCompiled, 50 * 38);
 });

@@ -21,6 +21,7 @@ export type CodegenLanguage =
   | 'csharp'
   | 'vbnet'
   | 'vb6'
+  | 'pascal'
   | 'osprey'
   | 'go'
   | 'python'
@@ -396,6 +397,22 @@ export class CodegenRegistry {
         }
         return `${merged}\n${bodyLines.join('\n')}`;
       }
+      if (plugin.id === 'delphi') {
+        if (options?.artifact === 'dfm') {
+          const titleLine = snippet.split('\n').find((l) => /LeanUI|OS Integration|Framework/i.test(l)) || 'LeanUI Delphi Companion';
+          return `${base}\n// ${titleLine.trim()}\n`;
+        }
+        // Keep single-file Pascal unit valid by embedding companion unit reference as comment block before final `end.`
+        const endIdx = base.lastIndexOf('\nend.');
+        const commented = snippet
+          .split('\n')
+          .map((l) => `// ${l}`)
+          .join('\n');
+        if (endIdx >= 0) {
+          return `${base.slice(0, endIdx)}\n\n${commented}${base.slice(endIdx)}`;
+        }
+        return `${base}\n\n${commented}\n`;
+      }
       if (plugin.id === 'vanilla_js') {
         const trimmedBase = base.trimStart();
         if (/^<!DOCTYPE\s+html/i.test(trimmedBase) || /^<html\b/i.test(trimmedBase)) {
@@ -659,6 +676,7 @@ export class CodegenRegistry {
           winforms: `LeanUIFeatures${dotNetExt}`,
           maui: `LeanUIFeatures${dotNetExt}`,
           vb6: 'modLeanUIFeatures.bas',
+          delphi: 'src/uLeanUIFeatures.pas',
           osprey: 'src/leanui_features.osp',
           ncurses: options?.language === 'cpp' ? 'src/leanui_features.hpp' : 'src/leanui_features.h',
           ftxui: 'src/leanui_features.hpp',
@@ -706,6 +724,7 @@ export class CodegenRegistry {
           winforms: `OsHardwareBridge${dotNetExt}`,
           maui: `OsHardwareBridge${dotNetExt}`,
           vb6: 'modOsHardware.bas',
+          delphi: 'src/uOsHardwareBridge.pas',
           osprey: 'src/os_hardware_bridge.osp',
           ncurses: options?.language === 'cpp' ? 'src/os_hardware_bridge.hpp' : 'src/os_hardware_bridge.h',
           ftxui: 'src/os_hardware_bridge.hpp',
@@ -753,6 +772,7 @@ export class CodegenRegistry {
           winforms: `FrameworkUx${dotNetExt}`,
           maui: `FrameworkUx${dotNetExt}`,
           vb6: 'modFrameworkUx.bas',
+          delphi: 'src/uFrameworkUx.pas',
           osprey: 'src/framework_ux.osp',
           ncurses: options?.language === 'cpp' ? 'src/framework_ux.hpp' : 'src/framework_ux.h',
           ftxui: 'src/framework_ux.hpp',
@@ -789,6 +809,27 @@ export class CodegenRegistry {
           if (files[entry] && !files[entry].includes(modDecls)) {
             files[entry] = `${modDecls}\n${files[entry]}`;
           }
+        }
+      } else if (plugin.id === 'delphi') {
+        const dprKey = allKeys.find((k) => /\.(dpr|lpr)$/i.test(k));
+        if (dprKey) {
+          const usesLines = addedCompanions
+            .map((c) => {
+              const unitName = c.path.replace(/^src\//, '').replace(/\.pas$/i, '');
+              return `  ${unitName} in '${c.path.replace(/\//g, '\\')}',`;
+            })
+            .join('\n');
+          files[dprKey] = files[dprKey].replace(/\buses\s*\n/, `uses\n${usesLines}\n`);
+        }
+        const dprojKey = allKeys.find((k) => /\.dproj$/i.test(k));
+        if (dprojKey) {
+          const dccRefs = addedCompanions
+            .map((c) => `    <DCCReference Include="${c.path.replace(/\//g, '\\')}"/>`)
+            .join('\n');
+          files[dprojKey] = files[dprojKey].replace(
+            /(^[ \t]*<\/ItemGroup>)/m,
+            `${dccRefs}\n$1`
+          );
         }
       } else if (plugin.id === 'vanilla_js') {
         const isIife = options?.moduleFormat === 'iife';

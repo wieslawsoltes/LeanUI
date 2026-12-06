@@ -712,6 +712,51 @@ function emitPlainJsFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary):
   ].join('\n');
 }
 
+function emitPascalFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): string {
+  const routes = sum.routes.length ? sum.routes : [{ name: 'Home', path: '/', title: 'Home', deepLinkUri: 'leanui://home', requiresAuth: false }];
+  const spring0 = sum.animations[0];
+  const vl = sum.virtualLists[0];
+  const i18n0 = sum.locales[0];
+  const locale = (sum.a11yControllers[0]?.defaultLocale || i18n0?.localeCode || 'en-US').replace(/'/g, "''");
+  const isRtl = i18n0?.direction === 'rtl';
+  return [
+    `unit uFrameworkUx;`,
+    ``,
+    `{ =========================================================================`,
+    `  LeanUI Cross-Framework Modern UI Layer (Delphi / Object Pascal)`,
+    `  Pillars: ${sum.activePillars.join(', ')}`,
+    `  ========================================================================= }`,
+    `interface`,
+    ``,
+    `const`,
+    `  UX_SPRING_STIFFNESS = ${spring0?.stiffness ?? 280}.0;`,
+    `  UX_SPRING_DAMPING = ${spring0?.damping ?? 24}.0;`,
+    `  UX_VIRTUAL_ITEM_COUNT = ${vl?.itemCount ?? 10000};`,
+    `  UX_DEFAULT_ROUTE = '${routes[0].path.replace(/'/g, "''")}';`,
+    `  UX_DEFAULT_LOCALE = '${locale}';`,
+    `  UX_IS_RTL = ${isRtl ? 'True' : 'False'};`,
+    ``,
+    `type`,
+    `  T${appIdent}FrameworkUx = class`,
+    `  public`,
+    `    class function ClassifyBreakpoint(AWidth: Integer): string; static;`,
+    `  end;`,
+    ``,
+    `implementation`,
+    ``,
+    `class function T${appIdent}FrameworkUx.ClassifyBreakpoint(AWidth: Integer): string;`,
+    `begin`,
+    `  if AWidth < 600 then Exit('Compact');`,
+    `  if AWidth < 840 then Exit('Medium');`,
+    `  if AWidth < 1200 then Exit('Expanded');`,
+    `  Result := 'Large';`,
+    `end;`,
+    ``,
+    `end.`,
+    ``
+  ].join('\n');
+}
+
 export function emitFrameworkUxForTarget(
   targetId: string,
   graph: SpecGraph,
@@ -726,6 +771,7 @@ export function emitFrameworkUxForTarget(
     case 'lean': return emitLeanFrameworkUx(appIdent, sum);
     case 'html': return emitHtmlFrameworkUx(appIdent, sum);
     case 'vanilla_js': return emitPlainJsFrameworkUx(appIdent, sum);
+    case 'delphi': return emitPascalFrameworkUx(appIdent, sum);
     case 'react': return emitTypeScriptFrameworkUx(appIdent, sum, 'React 19 TSX');
     case 'react_native': return emitTypeScriptFrameworkUx(appIdent, sum, 'React Native');
     case 'flutter': return emitDartFrameworkUx(appIdent, sum);

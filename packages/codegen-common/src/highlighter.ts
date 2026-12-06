@@ -360,6 +360,24 @@ export function highlightJavaScriptLine(rawLine: string): string {
   });
 }
 
+export function highlightPascalLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*(\/\/|\{|\(\*)/.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\/\/.*$|\{[^}]*\})|('(?:''|[^'])*')|(\b(?:unit|program|library|interface|implementation|uses|type|class|record|object|var|const|resourcestring|private|protected|public|published|strict|property|read|write|procedure|function|constructor|destructor|override|virtual|overload|begin|end|if|then|else|case|of|for|to|downto|do|while|repeat|until|try|except|finally|raise|with|in|is|as|and|or|not|xor|div|mod|shl|shr|inherited|Result|Self|True|False|nil)\b)|(\b(?:Integer|Int64|Double|Single|Boolean|string|Char|TObject|TComponent|TForm|TButton|TLabel|TEdit|TMemo|TTrackBar|TCheckBox|TSwitch|TComboBox|TProgressBar|TListBox|TPanel|TStatusBar|TPaintBox|TPageControl|TTabSheet|TTabControl|TTabItem|TStringList|TNotifyEvent|TColor|TAlphaColor|Application|Clipboard|TOpenDialog|TRegistry)\b)|(\b\d+(?:\.\d+)?\b)/gi;
+
+  return escaped.replace(tokenRe, (m, cm, str, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
 export function highlightCodeLine(language: string, rawLine: string): string {
   switch (language) {
     case 'lean':
@@ -371,6 +389,9 @@ export function highlightCodeLine(language: string, rawLine: string): string {
       return highlightJavaScriptLine(rawLine);
     case 'css':
       return highlightHtmlLine(rawLine);
+    case 'pascal':
+    case 'delphi':
+      return highlightPascalLine(rawLine);
     case 'tsx':
       return highlightTsxLine(rawLine);
     case 'csharp':

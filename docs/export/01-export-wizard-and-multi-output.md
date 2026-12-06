@@ -1,6 +1,6 @@
 # Multi-Output Split Panels, Export Wizard & Export All
 
-Managing **37 code generation targets** (including **Plain JavaScript / HTML**, **Flutter Dart 3**, **7 Native Terminal UI (TUI) frameworks**, **Osprey LLVM/WASM**, **C# + VB.NET** dual-language .NET targets, and **Visual Basic 6.0**) requires an IDE workflow built for scale. LeanUI Studio combines **flexible split document & tool panels**, a **categorized 37-target Unified Code Inspector**, a guided **Export Wizard** with per-target option configuration, and one-click **Export All ZIP** bundling.
+Managing **38 code generation targets** (including **Delphi VCL/FMX/LCL**, **Plain JavaScript / HTML**, **Flutter Dart 3**, **7 Native Terminal UI (TUI) frameworks**, **Osprey LLVM/WASM**, **C# + VB.NET** dual-language .NET targets, and **Visual Basic 6.0**) requires an IDE workflow built for scale. LeanUI Studio combines **flexible split document & tool panels**, a **categorized 38-target Unified Code Inspector**, a guided **Export Wizard** with per-target option configuration, and one-click **Export All ZIP** bundling.
 
 <!-- diagram: export-wizard-and-split-panels | LeanUI Studio Multi-Output Split Panels, Export Wizard & Export All Bundle Architecture -->
 
@@ -20,25 +20,25 @@ LeanUI Studio's docking shell treats **every code target, graph stage, designer 
 
 ---
 
-## 2. Unified 37-Target Code Panel
+## 2. Unified 38-Target Code Panel
 
-The **Code** panel (and full-size **Code Document** tabs) organizes all 37 targets cleanly without overwhelming dropdowns:
+The **Code** panel (and full-size **Code Document** tabs) organizes all 38 targets cleanly without overwhelming dropdowns:
 
-1. **7 Category Filter Pills**: Instantly narrow the target list to `All (37)`, `Formal (1)`, `Web (4)`, `Mobile (7)`, `.NET (5)`, `Native OS (10)`, `Terminal UI (TUI) (7)`, or `Systems (3)`.
-2. **Instant Search Box**: Type any target name, language, or alias (for example `js`, `vanilla`, `web_components`, `flutter`, `dart`, `ncurses`, `ratatui`, `bubbletea`, `textual`, `ink`, `compose`, `masm`, `cobol`, `vbnet`, `osprey`, `gtk`, `wpf`) to jump straight to that target.
-3. **Inline Target Options Bar**: Automatically renders typed controls from the active plugin's `optionsSchema` — for example switching **Plain JS / HTML** between `ES Modules` / `Classic IIFE` and `Vanilla DOM` / `Web Component (Shadow DOM)`, switching **Flutter** between `Material 3` / `Cupertino`, switching **ncurses** between `Pure C11` and `C++17`, or switching **Terminal.Gui** between `C#` and `VB.NET`.
+1. **7 Category Filter Pills**: Instantly narrow the target list to `All (38)`, `Formal (1)`, `Web (4)`, `Mobile (7)`, `.NET (5)`, `Native OS (11)`, `Terminal UI (TUI) (7)`, or `Systems (3)`.
+2. **Instant Search Box**: Type any target name, language, or alias (for example `delphi`, `pascal`, `vcl`, `fmx`, `lazarus`, `js`, `vanilla`, `flutter`, `ncurses`, `ratatui`, `bubbletea`, `textual`, `ink`, `compose`, `masm`, `cobol`, `vbnet`, `osprey`, `gtk`, `wpf`) to jump straight to that target.
+3. **Inline Target Options Bar**: Automatically renders typed controls from the active plugin's `optionsSchema` — for example switching **Delphi** between `VCL (.dfm)`, `FMX FireMonkey (.fmx)`, and `Lazarus LCL (.lfm)`, switching **Plain JS / HTML** between `ES Modules` / `Classic IIFE` and `Vanilla DOM` / `Web Component`, switching **Flutter** between `Material 3` / `Cupertino`, or switching **Terminal.Gui** between `C#` and `VB.NET`.
 4. **Live Companion Preview**: When a graph includes OS/hardware integrations, cross-framework UX patterns, or specialized domain nodes, the single-file view displays the merged, syntactically valid output (including companion helpers) with syntax highlighting, copy-to-clipboard, and direct file download.
 
 ---
 
 ## 3. Guided Export Wizard
 
-Click **`Export ▾ → Export Wizard (37 Targets)…`** in the Studio top command bar (or open it from the Command Palette `⌘⇧P`) to launch the full multi-target **Export Wizard**:
+Click **`Export ▾ → Export Wizard (38 Targets)…`** in the Studio top command bar (or open it from the Command Palette `⌘⇧P`) to launch the full multi-target **Export Wizard**:
 
 ### Step A — Select Targets
 - Filter by category (`Formal`, `Web`, `Mobile`, `.NET`, `Native`, `TUI`, `Systems`) or search by keyword.
 - Use quick selection presets:
-  - **All 37 Targets** — selects every registered exporter.
+  - **All 38 Targets** — selects every registered exporter.
   - **Web + Mobile** — `html`, `vanilla_js`, `react`, `flutter`, `react_native`, `android_kotlin`, `swiftui`.
   - **Cross-Platform Desktop** — `winui`, `wpf`, `maui`, `uno_reactor`, `appkit`, `qt`, `gtk`, `fltk`.
   - **Terminal UI (TUI)** — `ncurses`, `ratatui`, `bubbletea`, `ftxui`, `textual`, `terminal_gui`, `ink`.

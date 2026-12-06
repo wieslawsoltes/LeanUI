@@ -167,7 +167,7 @@ leanui --preset cart --targets windows_phone --target-opt windows_phone.language
 
 | File Path | Role |
 | :--- | :--- |
-| `CartCalculatorPhonePage.xaml` | Declarative UI layout / screen / stylesheet template |
+| `CartCalculatorPhonePage.xaml` | Declarative UI layout / form resource / stylesheet template |
 | `CartCalculatorPhoneViewModel.cs` | Verified reactive ViewModel / state store controller |
 | `Properties/WMAppManifest.xml` | Native build manifest / project configuration |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
@@ -189,7 +189,7 @@ Generates `LeanUIFeatures.cs`, `OsHardwareBridge.cs` (`Clipboard`, `FileOpenPick
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Mobile Platforms**, and select **WinPhone**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **Windows Phone (Silverlight / UWP XAML · C# / VB.NET)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (38 Targets)…`**, check **Windows Phone (Silverlight / UWP XAML · C# / VB.NET)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -217,7 +217,7 @@ leanui --preset cart --targets windows_phone   --target-opt windows_phone.sdk=uw
 - **[WinUI 3 (Windows App SDK · C# / VB.NET)](./target-winui.md)** — Windows 10/11 · Windows App SDK 1.6 · XAML + C# / VB.NET MVVM
 - **[.NET MAUI (Cross-Platform · C# / VB.NET)](./target-maui.md)** — iOS · Android · macOS · Windows · .NET MAUI XAML (C# / VB.NET)
 - **[Uno Platform 7 (Reactor / MVVM + XAML · C# / VB.NET)](./target-uno-reactor.md)** — Uno Platform 7 · C# & VB.NET Reactor (MVU) / MVVM + XAML (Cross-Platform)
-- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 38-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

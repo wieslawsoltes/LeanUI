@@ -154,7 +154,7 @@ For single-file target `flash`, companion runtimes (`LeanUIFeatures`, `OsHardwar
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Web & Rich Media**, and select **Flash AS3**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **Adobe Flash (ActionScript 3.0 / Flex MXML)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (38 Targets)…`**, check **Adobe Flash (ActionScript 3.0 / Flex MXML)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -185,7 +185,7 @@ cd ./out-flash && chmod +x build.sh && ./build.sh
 - **[Standalone HTML5](./target-html.md)** — Zero-Dependency Standalone HTML5 + CSS + Vanilla JS
 - **[React + TypeScript (Vite)](./target-react.md)** — React 18 + TypeScript + Vite SPA
 - **[Windows Phone (Silverlight / UWP XAML · C# / VB.NET)](./target-windows-phone.md)** — Windows Phone 8.1 Silverlight / Windows 10 Mobile · Metro Pivot XAML (C# / VB.NET)
-- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 38-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

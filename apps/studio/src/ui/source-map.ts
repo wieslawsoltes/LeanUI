@@ -15,6 +15,7 @@ export type CodeTarget =
   | 'win32'
   | 'mfc'
   | 'vb6'
+  | 'delphi'
   | 'swiftui'
   | 'ios_uikit'
   | 'appkit'

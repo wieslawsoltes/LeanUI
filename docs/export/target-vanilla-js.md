@@ -141,7 +141,7 @@ export function createCartCalculatorStore(overrides = {}) {
 | File Path | Role |
 | :--- | :--- |
 | `index.html` | Application bootstrap entry point / standard module |
-| `styles.css` | Declarative UI layout / screen / stylesheet template |
+| `styles.css` | Declarative UI layout / form resource / stylesheet template |
 | `js/store.js` | Verified reactive ViewModel / state store controller |
 | `js/app.js` | Application bootstrap entry point / standard module |
 | `test/store.test.mjs` | Generated automated invariant verification test suite |
@@ -152,7 +152,11 @@ export function createCartCalculatorStore(overrides = {}) {
 
 Automatically emits 100% pure ES2022 JavaScript companion modules (zero TypeScript syntax!) in `js/leanui-features.js`, `js/os-hardware-bridge.js` (`navigator.clipboard`, `navigator.vibrate`, WebSerial/WebBluetooth/WebHID bridges), and `js/framework-ux.js` — re-exported from `js/app.js` in ESM mode or loaded as `<script defer>` tags in IIFE mode, and syntax-verified with real `node --check`.
 
-For single-file target `vanilla_js`, companion runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`) are merged cleanly inline inside the generated `.js` output without breaking syntax or top-level directives.
+| Companion Module | Emitted File(s) | Trigger Condition |
+| :--- | :--- | :--- |
+| **234-Node Feature Runtime** | `js/leanui-features.js` | Auto-emitted when graph uses specialized atomic/domain nodes |
+| **OS / Hardware / Mobile Bridge** | `js/os-hardware-bridge.js` | Auto-emitted when graph uses OS/hardware/mobile integration nodes |
+| **Cross-Framework UX Runtime** | `js/framework-ux.js` | Auto-emitted when graph uses responsive UX / command / undo / a11y nodes |
 
 ---
 
@@ -160,7 +164,7 @@ For single-file target `vanilla_js`, companion runtimes (`LeanUIFeatures`, `OsHa
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Web & Rich Media**, and select **Plain JS / HTML**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (37 Targets)…`**, check **Plain JavaScript / HTML (Vanilla ES2022 + CSS)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (38 Targets)…`**, check **Plain JavaScript / HTML (Vanilla ES2022 + CSS)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -202,7 +206,7 @@ python3 -m http.server 8080
 - **[Standalone HTML5](./target-html.md)** — Zero-Dependency Standalone HTML5 + CSS + Vanilla JS
 - **[React + TypeScript (Vite)](./target-react.md)** — React 18 + TypeScript + Vite SPA
 - **[Lean 4 Formal Spec](./target-lean.md)** — Lean 4 Theorem Prover · Machine-Checked Invariants & Proofs
-- **[Export & 37-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 38-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

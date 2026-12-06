@@ -1146,8 +1146,69 @@ function emitPlainJsFeatures(appIdent: string, sem: FullGraphSemantics): string 
   ].join('\n');
 }
 
+function emitPascalFeatures(appIdent: string, sem: FullGraphSemantics): string {
+  const activeCsv = sem.activeDomains.join(', ').replace(/'/g, "''");
+  const mathBody: string[] = [];
+  if (sem.mathNodes.length) {
+    mathBody.push(`  Result := ${Number(sem.mathNodes[0].value ?? 0)};`);
+    for (const m of sem.mathNodes.slice(0, 12)) {
+      if (m.kind === 'math_const') {
+        mathBody.push(`  Result := ${Number(m.value ?? 0)};`);
+      } else {
+        const rhs = Number(m.rhsConst ?? 1);
+        const op = m.op === 'sub' ? '-' : m.op === 'mul' ? '*' : m.op === 'div' ? '/' : '+';
+        mathBody.push(
+          m.op === 'div'
+            ? `  if ${rhs} <> 0 then Result := Result / ${rhs};`
+            : `  Result := Result ${op} ${rhs};`
+        );
+      }
+    }
+  } else {
+    mathBody.push(`  Result := ${sem.totalNodes}.0;`);
+  }
+
+  return [
+    `unit uLeanUIFeatures;`,
+    ``,
+    `{ =========================================================================`,
+    `  LeanUI Full Atomic & Multi-Domain Feature Runtime (Delphi / Object Pascal)`,
+    `  Active Domains: ${activeCsv}`,
+    `  Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
+    `  ========================================================================= }`,
+    `interface`,
+    ``,
+    `const`,
+    `  LEANUI_ACTIVE_DOMAINS = '${activeCsv}';`,
+    `  LEANUI_TOTAL_NODES = ${sem.totalNodes};`,
+    `  LEANUI_ATOMIC_NODES = ${sem.atomicNodeCount};`,
+    ``,
+    `type`,
+    `  T${appIdent}LeanUIFeatures = class`,
+    `  public`,
+    `    class function EvaluateAtomicMath: Double; static;`,
+    `    class function Summary: string; static;`,
+    `  end;`,
+    ``,
+    `implementation`,
+    ``,
+    `class function T${appIdent}LeanUIFeatures.EvaluateAtomicMath: Double;`,
+    `begin`,
+    ...mathBody,
+    `end;`,
+    ``,
+    `class function T${appIdent}LeanUIFeatures.Summary: string;`,
+    `begin`,
+    `  Result := '${appIdent}: ' + LEANUI_ACTIVE_DOMAINS;`,
+    `end;`,
+    ``,
+    `end.`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * PUBLIC DISPATCHER FOR ALL 37 TARGETS (INCLUDING PLAIN JS, FLUTTER & 7 TUI)
+ * PUBLIC DISPATCHER FOR ALL 38 TARGETS (INCLUDING DELPHI, PLAIN JS & FLUTTER)
  * ========================================================================= */
 
 export function emitFullFeaturesForTarget(
@@ -1167,6 +1228,8 @@ export function emitFullFeaturesForTarget(
       return emitHtmlFeatures(appIdent, sem);
     case 'vanilla_js':
       return emitPlainJsFeatures(appIdent, sem);
+    case 'delphi':
+      return emitPascalFeatures(appIdent, sem);
     case 'react':
       return emitTypeScriptFeatures(appIdent, sem, 'React TSX');
     case 'react_native':
