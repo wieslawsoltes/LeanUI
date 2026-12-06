@@ -144,14 +144,15 @@ const DOC_SECTIONS = [
     domain: 'export',
     icon: '📦',
     title: 'Export & Multi-Target Hub',
-    summary: '26-target compilation, Split Multi-Output Panels, Export Wizard, Export All ZIP, CLI/CI, Figma .fig / Sketch .sketch & Companion Runtimes.',
+    summary: '35-target compilation (including 7 TUI frameworks), Split Multi-Output Panels, Export Wizard, Export All ZIP, CLI/CI, Figma .fig / Sketch .sketch & Companion Runtimes.',
     pages: [
-      { file: 'export/00-export-overview.md', slug: 'export-00-export-overview', label: 'Export Overview · All 26 Targets', badge: 'Hub' },
-      { file: 'export/01-export-wizard-and-multi-output.md', slug: 'export-01-export-wizard-and-multi-output', label: 'Split Panels, Export Wizard & Export All', badge: 'New' },
+      { file: 'export/00-export-overview.md', slug: 'export-00-export-overview', label: 'Export Overview · All 35 Targets', badge: 'Hub' },
+      { file: 'export/01-export-wizard-and-multi-output.md', slug: 'export-01-export-wizard-and-multi-output', label: 'Split Panels, Export Wizard & Export All', badge: 'Guide' },
       { file: 'export/02-cli-and-automation-export.md', slug: 'export-02-cli-and-automation-export', label: 'CLI Export, CI/CD & MCP Tools', badge: 'CLI' },
       { file: 'export/03-design-and-diagram-export.md', slug: 'export-03-design-and-diagram-export', label: 'Figma (.fig), Sketch & Office Export', badge: 'Design' },
       { file: 'export/04-companion-runtimes-and-feature-parity.md', slug: 'export-04-companion-runtimes-and-feature-parity', label: 'Companion Runtimes & Feature Parity', badge: 'Arch' },
-      { file: 'guide-full-node-and-26-target-codegen.md', slug: 'guide-full-node-and-26-target-codegen', label: '234-Node & 26-Target CodeGen Guide', badge: 'Guide' },
+      { file: 'export/05-terminal-ui-tui-export.md', slug: 'export-05-terminal-ui-tui-export', label: 'Terminal UI (TUI) Export · 7 Frameworks', badge: 'New' },
+      { file: 'guide-full-node-and-26-target-codegen.md', slug: 'guide-full-node-and-26-target-codegen', label: '234-Node & Multi-Target CodeGen Guide', badge: 'Guide' },
       { file: 'guide-figma-and-sketch-file-formats.md', slug: 'guide-figma-and-sketch-file-formats', label: 'Figma (.fig) & Sketch (.sketch) Codec', badge: 'Guide' },
       { file: 'guide-os-integration-hardware-and-mobile.md', slug: 'guide-os-integration-hardware-and-mobile', label: 'OS Integration, Hardware & Mobile', badge: 'Guide' },
       { file: 'guide-cross-framework-ui-capabilities.md', slug: 'guide-cross-framework-ui-capabilities', label: 'Cross-Framework UI Capabilities', badge: 'Guide' }
@@ -161,8 +162,8 @@ const DOC_SECTIONS = [
     id: 'export-targets',
     domain: 'export',
     icon: '🎯',
-    title: '28 Export Target Guides',
-    summary: 'Dedicated per-target reference article for every single CodeGen target — Osprey, C#, VB.NET, VB6, optionsSchema, live code & native build steps.',
+    title: '35 Export Target Guides',
+    summary: 'Dedicated per-target reference article for every single CodeGen target — 7 TUI frameworks, Osprey, C#, VB.NET, VB6, optionsSchema, live code & native build steps.',
     pages: [
       { file: 'export/target-lean.md', slug: 'export-target-lean', label: 'Lean 4 Formal Spec (.lean)', badge: 'Formal' },
       { file: 'export/target-html.md', slug: 'export-target-html', label: 'Standalone HTML5 (.html)', badge: 'Web' },
@@ -189,6 +190,13 @@ const DOC_SECTIONS = [
       { file: 'export/target-gtk.md', slug: 'export-target-gtk', label: 'GTK 4 (Linux GNOME · gtkmm4 / C)', badge: 'Native' },
       { file: 'export/target-x11-motif.md', slug: 'export-target-x11-motif', label: 'Linux Native (X11/Motif & Wayland)', badge: 'Native' },
       { file: 'export/target-fltk.md', slug: 'export-target-fltk', label: 'FLTK 1.4 (Cross-Platform C++)', badge: 'Native' },
+      { file: 'export/target-ncurses.md', slug: 'export-target-ncurses', label: 'ncurses (C / C++ POSIX TUI)', badge: 'TUI' },
+      { file: 'export/target-ratatui.md', slug: 'export-target-ratatui', label: 'Ratatui (Rust · Crossterm / Termion)', badge: 'TUI' },
+      { file: 'export/target-bubbletea.md', slug: 'export-target-bubbletea', label: 'Bubble Tea (Go · Elm TUI + Lip Gloss)', badge: 'TUI' },
+      { file: 'export/target-ftxui.md', slug: 'export-target-ftxui', label: 'FTXUI (Modern C++20 Functional TUI)', badge: 'TUI' },
+      { file: 'export/target-textual.md', slug: 'export-target-textual', label: 'Textual (Python · Rich Reactive TUI)', badge: 'TUI' },
+      { file: 'export/target-terminal-gui.md', slug: 'export-target-terminal-gui', label: 'Terminal.Gui (.NET · C# / VB.NET TUI)', badge: 'TUI' },
+      { file: 'export/target-ink.md', slug: 'export-target-ink', label: 'Ink (React + TS · Node / Bun TUI)', badge: 'TUI' },
       { file: 'export/target-win32-asm.md', slug: 'export-target-win32-asm', label: 'Win32 Assembly (x86-64 ASM)', badge: 'Systems' },
       { file: 'export/target-cobol.md', slug: 'export-target-cobol', label: 'COBOL (GnuCOBOL / Enterprise)', badge: 'Systems' },
       { file: 'export/target-fortran.md', slug: 'export-target-fortran', label: 'Fortran (Fortran 2018 / gtk-fortran)', badge: 'Systems' }
@@ -247,7 +255,7 @@ const DOC_SECTIONS = [
 const TOP_DOMAINS = [
   { id: 'start', label: 'Start', href: './index.html' },
   { id: 'how-it-works', label: 'How It Works', href: './how-it-works-01-how-leanui-works.html' },
-  { id: 'export', label: 'Export (28)', href: './export-00-export-overview.html' },
+  { id: 'export', label: 'Export (35)', href: './export-00-export-overview.html' },
   { id: 'studio', label: 'Studio', href: './guide-studio-modes.html' },
   { id: 'controls', label: 'Controls', href: './guide-office-ribbon-control.html' },
   { id: 'architecture', label: 'Data & Proofs', href: './03-formal-verification-and-proofs.html' },
@@ -571,14 +579,14 @@ function renderMarkdown(md) {
 const HOME_QUICKSTART_CARDS = `
 <div class="hero-cards">
   <a class="hero-card" href="./export-00-export-overview.html">
-    <span class="hero-card-kicker">📦 28 CodeGen Targets</span>
-    <strong>Export Hub &amp; All 28 Target Guides</strong>
-    <span>Compile one verified graph to Osprey (LLVM/WASM), SwiftUI, Compose, WinUI 3 / WPF / WinForms / MAUI / Uno 7 (C# &amp; VB.NET), VB6, Qt 6, GTK 4, FerroUI, Win32 ASM, COBOL &amp; Fortran.</span>
+    <span class="hero-card-kicker">📦 35 CodeGen Targets</span>
+    <strong>Export Hub &amp; All 35 Target Guides</strong>
+    <span>Compile one verified graph to 7 TUI frameworks (ncurses, Ratatui, Bubble Tea, FTXUI, Textual, Terminal.Gui, Ink), Osprey, SwiftUI, Compose, .NET C#/VB.NET, VB6, Qt 6, GTK 4, Rust &amp; Systems.</span>
   </a>
-  <a class="hero-card" href="./export-01-export-wizard-and-multi-output.html">
-    <span class="hero-card-kicker">⚡ Export Wizard &amp; Splits</span>
-    <strong>Multi-Output Split Panels &amp; Export All</strong>
-    <span>Compare targets side-by-side live, configure per-target options, and bundle all 26 targets + .fig / .sketch in one click.</span>
+  <a class="hero-card" href="./export-05-terminal-ui-tui-export.html">
+    <span class="hero-card-kicker">🖥️ 7 Native TUI Targets</span>
+    <strong>Terminal UI (TUI) Export Chapter</strong>
+    <span>Generate verified keyboard-first terminal apps for ncurses (C/C++), Ratatui (Rust), Bubble Tea (Go), FTXUI (C++20), Textual (Python), Terminal.Gui (.NET C#/VB.NET) &amp; Ink (React+TS).</span>
   </a>
   <a class="hero-card" href="./how-it-works-01-how-leanui-works.html">
     <span class="hero-card-kicker">🏛️ Architecture Deep-Dive</span>

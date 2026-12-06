@@ -12,4 +12,5 @@ export * from './targets/apple-mobile-targets.js';
 export * from './targets/systems-targets.js';
 export * from './targets/vb6-target.js';
 export * from './targets/osprey-target.js';
+export * from './targets/tui-targets.js';
 export * from './registry.js';

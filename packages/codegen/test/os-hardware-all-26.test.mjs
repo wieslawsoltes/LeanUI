@@ -32,16 +32,23 @@ const EXPECTED_MARKER_BY_TARGET = {
   cobol: 'CBL_OS_CLIPBOARD',
   fortran: 'os_hardware_bridge',
   vb6: 'modOsHardware',
-  osprey: 'effect OsHardware'
+  osprey: 'effect OsHardware',
+  ncurses: 'XSetSelectionOwner',
+  ratatui: 'OsHardwareConfig',
+  bubbletea: 'OsHardwareBridge',
+  ftxui: 'Fl::copy',
+  textual: 'OsHardwareBridge',
+  terminal_gui: 'WinFormsOsBridge',
+  ink: 'OsBridgeApi'
 };
 
-test('ALL 28 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
+test('ALL 35 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
   const graph = PRESETS.os_hardware_mobile_studio;
   const ver = verifyGraph(graph);
   assert.equal(ver.errorCount, 0, `os_hardware_mobile_studio must verify with 0 errors: ${JSON.stringify(ver.diagnostics)}`);
 
   const allIds = defaultCodegenRegistry.listIds();
-  assert.equal(allIds.length, 28);
+  assert.equal(allIds.length, 35);
 
   for (const id of allIds) {
     const marker = EXPECTED_MARKER_BY_TARGET[id];

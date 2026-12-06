@@ -2170,11 +2170,14 @@
  * 26-TARGET CODEGEN PICKERS & MULTI-TARGET EXPORT WIZARD (.ew-*)
  * ========================================================================= */
 .code-dock-target-sel {
-  max-width: 124px;
-  min-width: 86px;
+  width: 148px;
+  max-width: 100%;
+  min-width: 0;
   height: 22px;
   font-size: 10.5px;
-  flex-shrink: 0;
+  flex: 1 1 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .code-dock-dynamic-host {
   display: contents;

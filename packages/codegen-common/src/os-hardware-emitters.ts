@@ -1136,8 +1136,74 @@ export function emitOsHardwareOsprey(graph: SpecGraph): string {
   ].join('\n');
 }
 
+export function emitOsHardwareGo(graph: SpecGraph): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { winTitle, winW, winH, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  return [
+    `package main`,
+    ``,
+    `// ============================================================================`,
+    `// Go (Bubble Tea TUI) OS Integration, Terminal Clipboard & Hardware Bridge`,
+    `// Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}`,
+    `// ============================================================================`,
+    `type OsHardwareBridge struct {`,
+    `	WindowTitle  string`,
+    `	WindowWidth  int`,
+    `	WindowHeight int`,
+    `	SerialBaud   int`,
+    `	Capabilities string`,
+    `	clipboardBuf string`,
+    `}`,
+    ``,
+    `func NewOsHardwareBridge() *OsHardwareBridge {`,
+    `	return &OsHardwareBridge{`,
+    `		WindowTitle:  "${escStr(winTitle)}",`,
+    `		WindowWidth:  ${winW},`,
+    `		WindowHeight: ${winH},`,
+    `		SerialBaud:   ${baud},`,
+    `		Capabilities: "${escStr(capsCsv)}",`,
+    `	}`,
+    `}`,
+    ``,
+    `func (b *OsHardwareBridge) WriteClipboard(text string) { b.clipboardBuf = text }`,
+    `func (b *OsHardwareBridge) ReadClipboard() string      { return b.clipboardBuf }`,
+    ``
+  ].join('\n');
+}
+
+export function emitOsHardwarePython(graph: SpecGraph): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { winTitle, winW, winH, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  return [
+    `# ============================================================================`,
+    `# Python (Textual TUI) OS Integration, OSC-52 Clipboard & Hardware Bridge`,
+    `# Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}`,
+    `# ============================================================================`,
+    `class OsHardwareBridge:`,
+    `    WINDOW_TITLE: str = ${JSON.stringify(winTitle)}`,
+    `    WINDOW_WIDTH: int = ${winW}`,
+    `    WINDOW_HEIGHT: int = ${winH}`,
+    `    SERIAL_BAUD: int = ${baud}`,
+    `    CAPABILITIES: str = ${JSON.stringify(capsCsv)}`,
+    ``,
+    `    def __init__(self) -> None:`,
+    `        self._clipboard: str = ""`,
+    ``,
+    `    def write_clipboard(self, text: str) -> None:`,
+    `        self._clipboard = text`,
+    ``,
+    `    def read_clipboard(self) -> str:`,
+    `        return self._clipboard`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * 9. UNIVERSAL DISPATCHER COVERING ALL 28 REGISTERED CODEGEN TARGETS
+ * 9. UNIVERSAL DISPATCHER COVERING ALL 35 REGISTERED CODEGEN TARGETS
  * ========================================================================= */
 
 export function emitOsHardwareForTarget(
@@ -1194,6 +1260,21 @@ export function emitOsHardwareForTarget(
     case 'osprey':
     case 'osp':
       return emitOsHardwareOsprey(graph);
+    case 'ncurses':
+    case 'curses':
+      return emitOsHardwareNativeCpp('x11_motif', graph);
+    case 'ftxui':
+      return emitOsHardwareNativeCpp('fltk', graph);
+    case 'ratatui':
+      return emitOsHardwareRust(graph);
+    case 'bubbletea':
+      return emitOsHardwareGo(graph);
+    case 'textual':
+      return emitOsHardwarePython(graph);
+    case 'terminal_gui':
+      return isVbNet ? emitOsHardwareVbNet('winforms', graph) : emitOsHardwareDotNet('winforms', graph);
+    case 'ink':
+      return emitOsHardwareReact(graph);
     case 'ferroui':
     case 'ferro':
       return emitOsHardwareRust(graph);

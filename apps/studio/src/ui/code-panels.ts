@@ -1166,7 +1166,7 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
         <div class="cdoc-bar-left">
           ${categorySelectHtml}
           <div class="cdoc-target-group" role="tablist" aria-label="Code Document Targets">${targetPillsHtml}</div>
-          <button type="button" class="btn btn-sm cdoc-multi-btn${isMultiStage ? ' active' : ''}" id="cdocMultiBtn" aria-haspopup="menu" title="Show multiple generated outputs simultaneously (Columns · Rows · Grid · 28 Targets)">
+          <button type="button" class="btn btn-sm cdoc-multi-btn${isMultiStage ? ' active' : ''}" id="cdocMultiBtn" aria-haspopup="menu" title="Show multiple generated outputs simultaneously (Columns · Rows · Grid · 35 Targets)">
             ${renderIcon('splitView', { size: 11 })} ${isMultiStage ? `Multi (${stageTargets.length})` : 'Multi'}
           </button>
           ${!isMultiStage ? variantControlsHtml : ''}

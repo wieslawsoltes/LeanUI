@@ -1014,8 +1014,54 @@ function emitOspreyFeatures(appIdent: string, sem: FullGraphSemantics): string {
   return L.join('\n');
 }
 
+function emitGoFeatures(appIdent: string, sem: FullGraphSemantics): string {
+  const activeCsv = sem.activeDomains.join(', ');
+  return [
+    `package main`,
+    ``,
+    `// =========================================================================`,
+    `// LeanUI Full Atomic & Multi-Domain Feature Runtime (Bubble Tea · Go)`,
+    `// Active Domains: ${activeCsv}`,
+    `// Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
+    `// =========================================================================`,
+    `const LeanUIActiveDomains = ${JSON.stringify(activeCsv)}`,
+    `const LeanUITotalNodes = ${sem.totalNodes}`,
+    `const LeanUIAtomicNodes = ${sem.atomicNodeCount}`,
+    ``,
+    `func EvalAtomicMath() float64 {`,
+    `	return ${sem.mathNodes.length ? (sem.mathNodes[0].value ?? 0) : sem.totalNodes}.0`,
+    `}`,
+    ``,
+    `func FeatureRuntimeSummary() string {`,
+    `	return ${JSON.stringify(`${appIdent}: ${activeCsv}`)}`,
+    `}`,
+    ``
+  ].join('\n');
+}
+
+function emitPythonFeatures(appIdent: string, sem: FullGraphSemantics): string {
+  const activeCsv = sem.activeDomains.join(', ');
+  return [
+    `# =========================================================================`,
+    `# LeanUI Full Atomic & Multi-Domain Feature Runtime (Textual · Python)`,
+    `# Active Domains: ${activeCsv}`,
+    `# Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
+    `# =========================================================================`,
+    `LEANUI_ACTIVE_DOMAINS: str = ${JSON.stringify(activeCsv)}`,
+    `LEANUI_TOTAL_NODES: int = ${sem.totalNodes}`,
+    `LEANUI_ATOMIC_NODES: int = ${sem.atomicNodeCount}`,
+    ``,
+    `def eval_atomic_math() -> float:`,
+    `    return float(${sem.mathNodes.length ? (sem.mathNodes[0].value ?? 0) : sem.totalNodes})`,
+    ``,
+    `def feature_runtime_summary() -> str:`,
+    `    return ${JSON.stringify(`${appIdent}: ${activeCsv}`)}`,
+    ``
+  ].join('\n');
+}
+
 /* =========================================================================
- * PUBLIC DISPATCHER FOR ALL 28 TARGETS (INCLUDING VB.NET, VB6 & OSPREY)
+ * PUBLIC DISPATCHER FOR ALL 35 TARGETS (INCLUDING 7 NATIVE TUI FRAMEWORKS)
  * ========================================================================= */
 
 export function emitFullFeaturesForTarget(
@@ -1065,6 +1111,20 @@ export function emitFullFeaturesForTarget(
       return emitVb6Features(appIdent, sem);
     case 'osprey':
       return emitOspreyFeatures(appIdent, sem);
+    case 'ncurses':
+      return emitCppOrCFeatures(appIdent, sem, 'ncurses TUI', options?.language !== 'cpp');
+    case 'ftxui':
+      return emitCppOrCFeatures(appIdent, sem, 'FTXUI C++20 TUI', false);
+    case 'ratatui':
+      return emitRustFeatures(appIdent, sem);
+    case 'bubbletea':
+      return emitGoFeatures(appIdent, sem);
+    case 'textual':
+      return emitPythonFeatures(appIdent, sem);
+    case 'terminal_gui':
+      return isVbNet ? emitVbNetFeatures(appIdent, sem, 'Terminal.Gui TUI') : emitCSharpFeatures(appIdent, sem, 'Terminal.Gui TUI');
+    case 'ink':
+      return emitTypeScriptFeatures(appIdent, sem, 'Ink React TUI');
     case 'ferroui':
       return emitRustFeatures(appIdent, sem);
     case 'win32':

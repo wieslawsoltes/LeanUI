@@ -1,8 +1,8 @@
 # Companion Runtimes, OS/Hardware & Cross-Framework UX Parity
 
-A real application is more than counters and buttons — it talks to the **operating system**, **hardware peripherals**, **mobile touch & haptics**, **responsive UX patterns**, and **domain engines** (math/physics, 2D/3D graphics, DSP, schemas, shaders, reporting). LeanUI delivers full parity across **all 26 codegen targets** through three automatically synthesized, language-idiomatic companion runtimes.
+A real application is more than counters and buttons — it talks to the **operating system**, **hardware peripherals**, **mobile touch & haptics**, **responsive UX patterns**, and **domain engines** (math/physics, 2D/3D graphics, DSP, schemas, shaders, reporting). LeanUI delivers full parity across **all 35 codegen targets** (including all **7 Terminal UI frameworks**) through three automatically synthesized, language-idiomatic companion runtimes.
 
-<!-- diagram: export-companion-parity | LeanUI Companion Runtime Injection — LeanUIFeatures, OsHardwareBridge & FrameworkUx Across All 26 Targets -->
+<!-- diagram: export-companion-parity | LeanUI Companion Runtime Injection — LeanUIFeatures, OsHardwareBridge & FrameworkUx Across All 35 Targets -->
 
 ---
 
@@ -18,23 +18,25 @@ Whenever your `SpecGraph` contains nodes from any of these capability families, 
 
 ---
 
-## 2. Exact Companion Filenames Across All 26 Targets
+## 2. Exact Companion Filenames Across All 35 Targets
 
 Every target emits companion files following its ecosystem's exact naming, directory, and build-manifest conventions:
 
 | Target Family | Targets | `LeanUIFeatures` File | `OsHardwareBridge` File | `FrameworkUx` File | Build Manifest Auto-Wiring |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **TypeScript / Web** | `react`, `react_native` | `src/leanuiFeatures.ts` | `src/osHardwareBridge.ts` | `src/frameworkUx.ts` | Imported directly by TS/Vite/Expo bundler |
+| **TypeScript / Web & TUI** | `react`, `react_native`, `ink` | `src/leanuiFeatures.ts` / `src/LeanUIFeatures.ts` | `src/osHardwareBridge.ts` / `src/OsHardwareBridge.ts` | `src/frameworkUx.ts` / `src/FrameworkUx.ts` | Imported directly by TS/Vite/Expo/tsx/Bun |
 | **HTML5 / Lean 4** | `html`, `lean` | Inline `<script>` / Lean `namespace` | Inline `<script>` / Lean `structure` | Inline `<script>` / Lean `structure` | Self-contained single file |
 | **ActionScript 3** | `flash` | `src/LeanUIFeatures.as` | `src/OsHardwareBridge.as` | `src/FrameworkUx.as` | `src/` classpath in `build.sh` (`mxmlc`) |
-| **.NET (C# & VB.NET)** | `uno_reactor`, `winui`, `wpf`, `winforms`, `maui`, `windows_phone` | `LeanUIFeatures.cs` / `.vb` | `OsHardwareBridge.cs` / `.vb` | `FrameworkUx.cs` / `.vb` | Auto-included by SDK-style `.csproj` / `.vbproj` + `using`/`Imports` wired |
+| **.NET (C# & VB.NET)** | `uno_reactor`, `winui`, `wpf`, `winforms`, `maui`, `windows_phone`, `terminal_gui` | `LeanUIFeatures.cs` / `.vb` | `OsHardwareBridge.cs` / `.vb` | `FrameworkUx.cs` / `.vb` | Auto-included by SDK-style `.csproj` / `.vbproj` + `using`/`Imports` wired |
 | **Visual Basic 6.0** | `vb6` | `modLeanUIFeatures.bas` | `modOsHardware.bas` | `modFrameworkUx.bas` | Auto-registered as `Module=mod...; mod....bas` in `<App>.vbp` |
 | **Osprey (LLVM)** | `osprey` | `src/leanui_features.osp` | `src/os_hardware_bridge.osp` | `src/framework_ux.osp` | Checked `effect OsHardware` / `effect FrameworkUx` wired in `src/` & `osprey.toml` |
 | **Swift / Apple** | `swiftui`, `ios_uikit`, `appkit` | `Sources/LeanUIFeatures.swift` | `Sources/OsHardwareBridge.swift` | `Sources/FrameworkUx.swift` | Auto-compiled by `Package.swift` target |
 | **Android Java / Kotlin** | `android_java`, `android_kotlin` | `.../LeanUIFeatures.{java,kt}` | `.../OsHardwareBridge.{java,kt}` | `.../FrameworkUx.{java,kt}` | Auto-compiled by Gradle `app/src/main` |
-| **Rust** | `ferroui` | `src/leanui_features.rs` | `src/os_hardware_bridge.rs` | `src/framework_ux.rs` | Declared `mod ...;` in `src/main.rs` & `Cargo.toml` |
-| **C++ Native** | `win32`, `mfc`, `qt`, `gtk`, `fltk` | `src/leanui_features.hpp` | `src/os_hardware_bridge.hpp` | `src/framework_ux.hpp` | Include dir wired in `CMakeLists.txt` / `meson.build` / `build.bat` |
-| **Pure C** | `x11_motif`, `win32 (c)`, `gtk (gtk4_c)` | `src/leanui_features.h` | `src/os_hardware_bridge.h` | `src/framework_ux.h` | Include path wired in `Makefile` / `CMakeLists.txt` / `meson.build` |
+| **Rust (GUI & TUI)** | `ferroui`, `ratatui` | `src/leanui_features.rs` | `src/os_hardware_bridge.rs` | `src/framework_ux.rs` | Declared `mod ...;` in `src/main.rs` & `Cargo.toml` |
+| **Go (Bubble Tea TUI)** | `bubbletea` | `leanui_features.go` | `os_hardware_bridge.go` | `framework_ux.go` | Compiled automatically in `package main` (`go.mod`) |
+| **Python (Textual TUI)** | `textual` | `leanui_features.py` | `os_hardware_bridge.py` | `framework_ux.py` | Verified with `python3 -m py_compile` alongside `app.py` |
+| **C++ Native & FTXUI** | `win32`, `mfc`, `qt`, `gtk`, `fltk`, `ftxui` | `src/leanui_features.hpp` | `src/os_hardware_bridge.hpp` | `src/framework_ux.hpp` | Include dir wired in `CMakeLists.txt` / `meson.build` / `build.bat` |
+| **Pure C & ncurses** | `x11_motif`, `ncurses`, `win32 (c)`, `gtk (gtk4_c)` | `src/leanui_features.h` | `src/os_hardware_bridge.h` | `src/framework_ux.h` | Include path wired in `Makefile` / `CMakeLists.txt` / `meson.build` |
 | **Win32 Assembly** | `win32_asm` | `src/leanui_features.asm` | `src/os_hardware_bridge.asm` | `src/framework_ux.asm` | Assembled & linked in `build.bat` / included safely before `END` |
 | **COBOL** | `cobol` | `src/LEANFEAT.cpy` | `src/OSBRIDGE.cpy` | `src/FRMWKUX.cpy` | Copybook search path `-I src` wired in `Makefile` |
 | **Fortran** | `fortran` | `src/leanui_features.f90` | `src/os_hardware_bridge.f90` | `src/framework_ux.f90` | Auto-discovered by `fpm.toml` & listed in `CMakeLists.txt` |

@@ -139,7 +139,7 @@ Begin VB.Form frmCartCalculator
 | File Path | Role |
 | :--- | :--- |
 | `CartCalculator.vbp` | Native build manifest / project configuration |
-| `CartCalculatorForm.frm` | Declarative UI layout / form resource template |
+| `CartCalculatorForm.frm` | Declarative UI layout / form / stylesheet template |
 | `CartCalculatorViewModel.cls` | Verified reactive ViewModel / state controller |
 | `modCartCalculator.bas` | Application bootstrap entry point / standard module |
 | `build.bat` | Native build manifest / project configuration |
@@ -162,7 +162,7 @@ Generates authentic VB6 Standard Modules (`modLeanUIFeatures.bas`, `modOsHardwar
 
 ### Export in LeanUI Studio
 1. **Live Preview**: Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**), filter by **Native OS & Desktop**, and select **VB6**.
-2. **Export Wizard**: Click **`Export ▾ → Export Wizard (26 Targets)…`**, check **Visual Basic 6.0 (VB6 Classic)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
+2. **Export Wizard**: Click **`Export ▾ → Export Wizard (35 Targets)…`**, check **Visual Basic 6.0 (VB6 Classic)**, adjust options if needed, and click **Download Project ZIP** (or include it in **Export All ZIP**).
 
 ### Export & Build from Command Line
 
@@ -197,7 +197,7 @@ build.bat
 - **[Windows Forms (.NET · C# / VB.NET)](./target-winforms.md)** — Windows Desktop · .NET 8/9 · System.Windows.Forms (C# / VB.NET)
 - **[Win32 API (Pure C / C++)](./target-win32.md)** — Windows Native · Pure Win32 API · Zero Dependencies
 - **[MFC (Microsoft Foundation Classes C++)](./target-mfc.md)** — Windows Native · MFC C++17/20 · CDialogEx + .rc
-- **[Export & 26-Target Overview Hub](./00-export-overview.md)**
+- **[Export & 35-Target Overview Hub](./00-export-overview.md)**
 - **[Multi-Output Split Panels & Export Wizard](./01-export-wizard-and-multi-output.md)**
 - **[CLI Export, CI/CD & MCP Tools](./02-cli-and-automation-export.md)**
 - **[Companion Runtimes & Feature Parity](./04-companion-runtimes-and-feature-parity.md)**

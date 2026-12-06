@@ -21,6 +21,8 @@ export type CodegenLanguage =
   | 'vbnet'
   | 'vb6'
   | 'osprey'
+  | 'go'
+  | 'python'
   | 'rust'
   | 'xaml'
   | 'cpp'
@@ -39,7 +41,7 @@ export type CodegenLanguage =
   | 'text'
   | (string & {});
 
-export type CodegenCategory = 'formal' | 'web' | 'mobile' | 'dotnet' | 'native' | 'systems';
+export type CodegenCategory = 'formal' | 'web' | 'mobile' | 'dotnet' | 'native' | 'tui' | 'systems';
 
 export const CODEGEN_CATEGORY_META: Record<CodegenCategory, { label: string; shortLabel: string; order: number }> = {
   formal: { label: 'Formal Verification', shortLabel: 'Formal', order: 0 },
@@ -47,7 +49,8 @@ export const CODEGEN_CATEGORY_META: Record<CodegenCategory, { label: string; sho
   mobile: { label: 'Mobile Platforms', shortLabel: 'Mobile', order: 2 },
   dotnet: { label: 'Microsoft / .NET', shortLabel: '.NET', order: 3 },
   native: { label: 'Native OS & Desktop', shortLabel: 'Native OS', order: 4 },
-  systems: { label: 'Systems, Mainframe & ASM', shortLabel: 'Systems', order: 5 }
+  tui: { label: 'Terminal UI (TUI)', shortLabel: 'TUI', order: 5 },
+  systems: { label: 'Systems, Mainframe & ASM', shortLabel: 'Systems', order: 6 }
 };
 
 export type CodegenTargetConfigMap = Record<string, Record<string, unknown>>;
@@ -185,7 +188,7 @@ export class CodegenRegistry {
       arr.push(p);
       groups.set(cat, arr);
     }
-    return (['formal', 'web', 'mobile', 'dotnet', 'native', 'systems'] as CodegenCategory[])
+    return (['formal', 'web', 'mobile', 'dotnet', 'native', 'tui', 'systems'] as CodegenCategory[])
       .filter((c) => (groups.get(c)?.length ?? 0) > 0)
       .map((c) => ({
         category: c,
@@ -391,7 +394,14 @@ export class CodegenRegistry {
         }
         return `${merged}\n${bodyLines.join('\n')}`;
       }
-      if (plugin.id === 'win32' || plugin.id === 'mfc' || plugin.id === 'qt' || plugin.id === 'gtk' || plugin.id === 'x11_motif' || plugin.id === 'fltk') {
+      if (plugin.id === 'bubbletea') {
+        const cleaned = snippet
+          .split('\n')
+          .filter((ln) => !/^\s*package\s+\w+/.test(ln))
+          .join('\n');
+        return `${base}\n${cleaned}`;
+      }
+      if (plugin.id === 'win32' || plugin.id === 'mfc' || plugin.id === 'qt' || plugin.id === 'gtk' || plugin.id === 'x11_motif' || plugin.id === 'fltk' || plugin.id === 'ncurses' || plugin.id === 'ftxui') {
         const includeLines: string[] = [];
         const bodyLines: string[] = [];
         for (const line of snippet.split('\n')) {
@@ -603,6 +613,13 @@ export class CodegenRegistry {
           maui: `LeanUIFeatures${dotNetExt}`,
           vb6: 'modLeanUIFeatures.bas',
           osprey: 'src/leanui_features.osp',
+          ncurses: options?.language === 'cpp' ? 'src/leanui_features.hpp' : 'src/leanui_features.h',
+          ftxui: 'src/leanui_features.hpp',
+          ratatui: 'src/leanui_features.rs',
+          bubbletea: 'leanui_features.go',
+          textual: 'leanui_features.py',
+          terminal_gui: `LeanUIFeatures${dotNetExt}`,
+          ink: 'src/leanuiFeatures.ts',
           ferroui: 'src/leanui_features.rs',
           win32: 'src/leanui_features.hpp',
           mfc: 'src/leanui_features.hpp',
@@ -641,6 +658,13 @@ export class CodegenRegistry {
           maui: `OsHardwareBridge${dotNetExt}`,
           vb6: 'modOsHardware.bas',
           osprey: 'src/os_hardware_bridge.osp',
+          ncurses: options?.language === 'cpp' ? 'src/os_hardware_bridge.hpp' : 'src/os_hardware_bridge.h',
+          ftxui: 'src/os_hardware_bridge.hpp',
+          ratatui: 'src/os_hardware_bridge.rs',
+          bubbletea: 'os_hardware_bridge.go',
+          textual: 'os_hardware_bridge.py',
+          terminal_gui: `OsHardwareBridge${dotNetExt}`,
+          ink: 'src/osHardwareBridge.ts',
           ferroui: 'src/os_hardware_bridge.rs',
           win32: 'src/os_hardware_bridge.hpp',
           mfc: 'src/os_hardware_bridge.hpp',
@@ -679,6 +703,13 @@ export class CodegenRegistry {
           maui: `FrameworkUx${dotNetExt}`,
           vb6: 'modFrameworkUx.bas',
           osprey: 'src/framework_ux.osp',
+          ncurses: options?.language === 'cpp' ? 'src/framework_ux.hpp' : 'src/framework_ux.h',
+          ftxui: 'src/framework_ux.hpp',
+          ratatui: 'src/framework_ux.rs',
+          bubbletea: 'framework_ux.go',
+          textual: 'framework_ux.py',
+          terminal_gui: `FrameworkUx${dotNetExt}`,
+          ink: 'src/frameworkUx.ts',
           ferroui: 'src/framework_ux.rs',
           win32: 'src/framework_ux.hpp',
           mfc: 'src/framework_ux.hpp',
@@ -699,7 +730,7 @@ export class CodegenRegistry {
       const companionPaths = new Set(addedCompanions.map((c) => c.path));
       const allKeys = Object.keys(files).filter((k) => !companionPaths.has(k));
 
-      if (plugin.id === 'ferroui') {
+      if (plugin.id === 'ferroui' || plugin.id === 'ratatui') {
         const modDecls = addedCompanions
           .map((c) => `pub mod ${c.path.replace(/^src\//, '').replace(/\.rs$/, '')};`)
           .join('\n');
@@ -708,8 +739,8 @@ export class CodegenRegistry {
             files[entry] = `${modDecls}\n${files[entry]}`;
           }
         }
-      } else if (plugin.id === 'react' || plugin.id === 'react_native') {
-        const entry = allKeys.find((k) => /(^|\/)App\.tsx$/.test(k)) || allKeys.find((k) => k.endsWith('.tsx'));
+      } else if (plugin.id === 'react' || plugin.id === 'react_native' || plugin.id === 'ink') {
+        const entry = allKeys.find((k) => /(^|\/)(App|cli)\.tsx$/.test(k)) || allKeys.find((k) => k.endsWith('.tsx'));
         if (entry) {
           const inSrc = entry.startsWith('src/');
           const reExports = addedCompanions
@@ -722,7 +753,7 @@ export class CodegenRegistry {
             files[entry] = `${files[entry]}\n// Wired LeanUI companion modules\n${reExports}\n`;
           }
         }
-      } else if (plugin.id === 'win32' || plugin.id === 'mfc' || plugin.id === 'qt' || plugin.id === 'gtk' || plugin.id === 'x11_motif' || plugin.id === 'fltk') {
+      } else if (plugin.id === 'win32' || plugin.id === 'mfc' || plugin.id === 'qt' || plugin.id === 'gtk' || plugin.id === 'x11_motif' || plugin.id === 'fltk' || plugin.id === 'ncurses' || plugin.id === 'ftxui') {
         const entry = allKeys.find((k) => /\.(cpp|cc|c)$/.test(k) && !/os_hardware|leanui_features|framework_ux/i.test(k));
         if (entry) {
           const inSrc = entry.startsWith('src/');
@@ -821,7 +852,19 @@ export class CodegenRegistry {
             files[vbpKey] = files[vbpKey].replace(/(^Startup=)/m, `${mods}\n$1`);
           }
         }
-      } else if (plugin.language === 'csharp' || plugin.id === 'winui' || plugin.id === 'wpf' || plugin.id === 'maui' || plugin.id === 'windows_phone' || plugin.id === 'uno_reactor' || plugin.id === 'winforms') {
+      } else if (plugin.id === 'textual') {
+        const pyKey = allKeys.find((k) => k.endsWith('.py'));
+        if (pyKey) {
+          const imps = addedCompanions.map((c) => `import ${c.path.replace(/\.py$/, '')}  # noqa: F401`).join('\n');
+          files[pyKey] = `${imps}\n${files[pyKey]}`;
+        }
+      } else if (plugin.id === 'bubbletea') {
+        const goKey = allKeys.find((k) => k.endsWith('.go'));
+        if (goKey) {
+          const refs = addedCompanions.map((c) => `// Wired Go package main companion: ${c.path}`).join('\n');
+          files[goKey] = `${refs}\n${files[goKey]}`;
+        }
+      } else if (plugin.language === 'csharp' || plugin.id === 'winui' || plugin.id === 'wpf' || plugin.id === 'maui' || plugin.id === 'windows_phone' || plugin.id === 'uno_reactor' || plugin.id === 'winforms' || plugin.id === 'terminal_gui') {
         if (isVbNet) {
           const vbKey = allKeys.find((k) => /ViewModel\.vb$|Component\.vb$|Form\.vb$/i.test(k)) || allKeys.find((k) => k.endsWith('.vb'));
           if (vbKey) {

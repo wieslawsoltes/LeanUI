@@ -35,6 +35,15 @@ import {
 } from './targets/systems-targets.js';
 import { vb6CodegenPlugin } from './targets/vb6-target.js';
 import { ospreyCodegenPlugin } from './targets/osprey-target.js';
+import {
+  bubbleteaCodegenPlugin,
+  ftxuiCodegenPlugin,
+  inkCodegenPlugin,
+  ncursesCodegenPlugin,
+  ratatuiCodegenPlugin,
+  terminalGuiCodegenPlugin,
+  textualCodegenPlugin
+} from './targets/tui-targets.js';
 
 // Enrich legacy core plugins with category, platformSummary, and Studio/CLI aliases
 const enrichedCorePlugins: CodegenPlugin[] = [
@@ -101,6 +110,14 @@ export const BUILTIN_CODEGEN_PLUGINS: readonly CodegenPlugin[] = [
   gtkCodegenPlugin,
   x11MotifCodegenPlugin,
   fltkCodegenPlugin,
+  // Terminal UI (TUI)
+  ncursesCodegenPlugin,
+  ratatuiCodegenPlugin,
+  bubbleteaCodegenPlugin,
+  ftxuiCodegenPlugin,
+  textualCodegenPlugin,
+  terminalGuiCodegenPlugin,
+  inkCodegenPlugin,
   // Systems, Mainframe & Assembly
   win32AsmCodegenPlugin,
   cobolCodegenPlugin,
@@ -108,7 +125,7 @@ export const BUILTIN_CODEGEN_PLUGINS: readonly CodegenPlugin[] = [
 ];
 
 /**
- * Default pre-populated LeanUI codegen plugin registry containing all 28 built-in targets.
+ * Default pre-populated LeanUI codegen plugin registry containing all 35 built-in targets across 7 categories.
  * Register additional custom target plugins at runtime via `defaultCodegenRegistry.register(myPlugin)`.
  */
 export const defaultCodegenRegistry: CodegenRegistry = createCodegenRegistry(BUILTIN_CODEGEN_PLUGINS);

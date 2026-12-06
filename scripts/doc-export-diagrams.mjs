@@ -93,6 +93,8 @@ function catColor(c, cat) {
       return { accent: c.indigo, bg: c.indigoBg, label: '.NET' };
     case 'native':
       return { accent: c.cyan, bg: c.cyanBg, label: 'NATIVE OS' };
+    case 'tui':
+      return { accent: c.rose, bg: c.roseBg, label: 'TUI' };
     case 'systems':
       return { accent: c.amber, bg: c.amberBg, label: 'SYSTEMS' };
     default:
@@ -186,40 +188,86 @@ function buildMatrixOverviewSvg(theme) {
       '• Verified via Real Host Compilers'
     ], '3'),
 
-    // 6 category cards across bottom grid (3x2)
-    card(c, 28, 284, 302, 118, c.violet, c.violetBg, 'FORMAL (1)', 'Lean 4 Theorem Prover', [
+    // 7 category cards across bottom grid (3 + 3 + full-width TUI banner)
+    card(c, 28, 284, 302, 110, c.violet, c.violetBg, 'FORMAL (1)', 'Lean 4 Theorem Prover', [
       '• lean (Lake Library & Standalone)',
       '• Machine-checked init/step proofs'
     ]),
-    card(c, 349, 284, 302, 118, c.blue, c.blueBg, 'WEB & MEDIA (3)', 'HTML5 · React · Flash AS3', [
+    card(c, 349, 284, 302, 110, c.blue, c.blueBg, 'WEB & MEDIA (3)', 'HTML5 · React · Flash AS3', [
       '• html (Zero-dep), react (Vite TSX)',
       '• flash (AS3 Sprite & Flex MXML)'
     ]),
-    card(c, 670, 284, 302, 118, c.emerald, c.emeraldBg, 'MOBILE (6)', 'iOS · Android · RN · WinPhone', [
+    card(c, 670, 284, 302, 110, c.emerald, c.emeraldBg, 'MOBILE (6)', 'iOS · Android · RN · WinPhone', [
       '• swiftui, ios_uikit, android_kotlin',
       '• android_java, react_native, winphone'
     ]),
-    card(c, 28, 418, 302, 118, c.indigo, c.indigoBg, '.NET ECOSYSTEM (5 · C# & VB.NET)', 'Uno 7 · WinUI 3 · WPF · WinForms · MAUI', [
+    card(c, 28, 410, 302, 110, c.indigo, c.indigoBg, '.NET ECOSYSTEM (5 · C# & VB.NET)', 'Uno 7 · WinUI 3 · WPF · WinForms · MAUI', [
       '• Dual-language C# (.csproj) & VB.NET (.vbproj)',
       '• Option Strict On · MVVM · xUnit Tests'
     ]),
-    card(c, 349, 418, 302, 118, c.cyan, c.cyanBg, 'NATIVE OS (10)', 'Rust · Osprey · Win32 · MFC · VB6 · Qt · GTK', [
+    card(c, 349, 410, 302, 110, c.cyan, c.cyanBg, 'NATIVE OS (10)', 'Rust · Osprey · Win32 · MFC · VB6 · Qt · GTK', [
       '• ferroui, osprey (.osp/WASM), vb6 (.vbp)',
       '• win32, mfc, appkit, qt, gtk, x11, fltk'
     ]),
-    card(c, 670, 418, 302, 118, c.amber, c.amberBg, 'SYSTEMS & ASM (3)', 'Win32 x64 ASM · COBOL · Fortran', [
+    card(c, 670, 410, 302, 110, c.amber, c.amberBg, 'SYSTEMS & ASM (3)', 'Win32 x64 ASM · COBOL · Fortran', [
       '• win32_asm (MASM / NASM / FASM)',
       '• cobol (ISO 2014) · fortran (F2018)'
+    ]),
+    card(c, 28, 536, 944, 102, c.rose, c.roseBg, 'TERMINAL UI / TUI (7 NATIVE FRAMEWORKS)', 'ncurses (C/C++) · Ratatui (Rust) · Bubble Tea (Go) · FTXUI (C++20) · Textual (Python) · Terminal.Gui (.NET C#/VB.NET) · Ink (React+TS)', [
+      '• Keyboard-first navigation (↑/↓/Enter, 1–9 hotkeys, q quit) · ANSI 16/256-color · SSH & headless servers · Full Go/Python/C/Rust/.NET/TS companions'
     ])
   ].join('\n');
 
   return wrapSvg(
     theme,
     1000,
-    562,
-    'LeanUI 28-Target Export Architecture',
-    'One formally verified SpecGraph compiles deterministically into 6 platform categories, Osprey, C#/VB.NET, VB6 & 28 native targets',
-    '28 TARGETS · OSPREY · VB.NET · VB6',
+    662,
+    'LeanUI 35-Target Export Architecture',
+    'One formally verified SpecGraph compiles deterministically into 7 platform categories, 7 TUI stacks, Osprey, C#/VB.NET, VB6 & 35 targets',
+    '35 TARGETS · 7 CATEGORIES · TUI',
+    body
+  );
+}
+
+function buildTuiOverviewSvg(theme) {
+  const c = palette(theme);
+  const body = [
+    card(c, 28, 112, 294, 240, c.rose, c.roseBg, 'SYSTEMS & NATIVE TUI (3)', 'ncurses · Ratatui · FTXUI', [
+      '• ncurses: Pure C11 & C++17 (-lncurses)',
+      '  Makefile + CMakeLists · 16/256-color',
+      '• ratatui: Rust 2021 + Crossterm/Termion',
+      '  Immediate-mode Layout/Block/List UI',
+      '• ftxui: Modern C++20 functional DOM',
+      '  vbox/hbox/border + CMake FetchContent',
+      '• Zero-bloat static binaries & SSH ready'
+    ], '1'),
+    card(c, 353, 112, 294, 240, c.cyan, c.cyanBg, 'CLOUD & SCRIPTING TUI (2)', 'Bubble Tea (Go) · Textual (Py)', [
+      '• bubbletea: Go 1.22+ Elm Architecture',
+      '  Init / Update(tea.Msg) / View() + Lip Gloss',
+      '• textual: Python 3.10+ Rich Reactive TUI',
+      '  compose(), reactive attrs & .tcss themes',
+      '• Dedicated Go & Python expression',
+      '  transpilers + syntax highlighters',
+      '• Real python3 py_compile verified'
+    ], '2'),
+    card(c, 678, 112, 294, 240, c.indigo, c.indigoBg, '.NET & REACT TUI (2)', 'Terminal.Gui · Ink (React+TS)', [
+      '• terminal_gui: .NET 9 C# & VB.NET',
+      '  Window, FrameView, StatusBar, v2 & v1',
+      '  Full Option Strict On VB.NET support',
+      '• ink: React 18 + TypeScript 5 Flexbox',
+      '  <Box>, <Text>, useInput · Node & Bun',
+      '• Auto-wired LeanUIFeatures, OsBridge',
+      '  & FrameworkUx companion runtimes'
+    ], '3')
+  ].join('\n');
+
+  return wrapSvg(
+    theme,
+    1000,
+    382,
+    'LeanUI Terminal UI (TUI) — 7 Native Frameworks',
+    'Verified keyboard-first terminal apps across C/C++, Rust, Go, Python, .NET (C#/VB.NET) & React/TypeScript',
+    '7 TUI TARGETS · SSH & CLI READY',
     body
   );
 }
@@ -239,8 +287,8 @@ function buildWizardSplitSvg(theme) {
     ], '1'),
     arrow(328, 232, 362, 232, c.blue, 'arrowBlue'),
     card(c, 366, 112, 290, 240, c.violet, c.violetBg, 'EXPORT WIZARD', 'Per-Target Configuration', [
-      '• Quick Presets: All 26, Web+Mobile,',
-      '  Desktop, Systems & Formal',
+      '• Quick Presets: All 35, Web+Mobile,',
+      '  Desktop, TUI, Systems & Formal',
       '• Auto-generated UI from each plugin',
       '  optionsSchema (dialects, SDKs, UI)',
       '• Real-time verification gate check',
@@ -287,10 +335,10 @@ function buildCliCiSvg(theme) {
     arrow(318, 227, 354, 227, c.blue, 'arrowBlue'),
     card(c, 358, 112, 290, 230, c.emerald, c.emeraldBg, 'GITHUB ACTIONS CI', 'Automated Proof & Release', [
       '• Gate PRs with --check & --verify-lean',
-      '• Generate all 26 targets + .fig/.sketch',
+      '• Generate all 35 targets + .fig/.sketch',
       '• Compile-test outputs with real host',
-      '  toolchains (clang, swiftc, cobc,',
-      '  gfortran, nasm, tsc, dotnet, cargo)',
+      '  toolchains (clang -lncurses, swiftc,',
+      '  python3, cobc, gfortran, dotnet, cargo)',
       '• Upload deterministic release ZIP',
       '  artifacts per commit'
     ], '2'),
@@ -311,7 +359,7 @@ function buildCliCiSvg(theme) {
     1000,
     372,
     'CLI Export, CI/CD Pipelines & MCP Automation',
-    'Run identical 26-target exports from terminal scripts, GitHub Actions CI, or AI coding agents',
+    'Run identical 35-target exports from terminal scripts, GitHub Actions CI, or AI coding agents',
     'CLI · CI/CD · 76 MCP TOOLS',
     body
   );
@@ -390,9 +438,9 @@ function buildCompanionParitySvg(theme) {
     theme,
     1000,
     370,
-    'Companion Runtimes & 26-Target Feature Parity',
-    'Language-aware single-file merging + automatic build-manifest wiring across all 26 targets',
-    '3 COMPANIONS · 26 TARGETS',
+    'Companion Runtimes & 35-Target Feature Parity',
+    'Language-aware single-file merging + automatic build-manifest wiring across all 35 targets',
+    '3 COMPANIONS · 35 TARGETS',
     body
   );
 }
@@ -458,6 +506,7 @@ export function generateExportDiagrams(diagDir) {
   writePair('export-cli-and-ci-pipeline', buildCliCiSvg);
   writePair('export-figma-sketch-office', buildDesignOfficeSvg);
   writePair('export-companion-parity', buildCompanionParitySvg);
+  writePair('export-tui-frameworks', buildTuiOverviewSvg);
 
   const cartGraph = clonePreset('cart');
   for (const plugin of BUILTIN_CODEGEN_PLUGINS) {

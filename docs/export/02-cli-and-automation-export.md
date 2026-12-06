@@ -8,10 +8,10 @@ Every export workflow available in LeanUI Studio is also exposed headlessly thro
 
 ## 1. Discovering Targets & Auditing Coverage
 
-List all **26 registered targets**, their aliases, categories, and configurable options in human-readable text or machine-readable JSON:
+List all **35 registered targets** (including all **7 native TUI frameworks**), their aliases, categories, and configurable options in human-readable text or machine-readable JSON:
 
 ```bash
-# List all 26 targets with aliases & optionsSchema
+# List all 35 targets with aliases & optionsSchema
 leanui --list-targets
 
 # Emit structured JSON for CI scripts or dashboards
@@ -24,17 +24,17 @@ leanui --input ./my-app.leanui.json --coverage --format json
 
 ---
 
-## 2. Exporting Single Targets, Custom Subsets, or All 26 Targets
+## 2. Exporting Single Targets, Custom Subsets, or All 35 Targets
 
 ### Export Specific Targets to a Directory
 
 ```bash
-# Export 4 targets (IDs or aliases both work!) into ./dist-export/<targetId>/
+# Export GUI + TUI targets (IDs or aliases both work!) into ./dist-export/<targetId>/
 leanui --preset cart \
-  --targets swiftui,android_kotlin,winui,qt \
+  --targets swiftui,android_kotlin,winui,ncurses,ratatui,bubbletea,textual \
   --export-dir ./dist-export
 
-# Export ALL 26 built-in targets into ./dist-all/<targetId>/
+# Export ALL 35 built-in targets into ./dist-all/<targetId>/
 leanui --input ./my-app.leanui.json \
   --targets all \
   --export-dir ./dist-all
@@ -43,15 +43,15 @@ leanui --input ./my-app.leanui.json \
 ### Export All (or Selected) Targets as a Single ZIP Bundle
 
 ```bash
-# Export all 26 targets into one archive with manifest.json + README.md
+# Export all 35 targets into one archive with manifest.json + README.md
 leanui --preset cart \
   --targets all \
-  --export-all-zip ./artifacts/CartCalculator-all-26.zip
+  --export-all-zip ./artifacts/CartCalculator-all-35.zip
 
-# Export a focused mobile + desktop bundle into a ZIP
-leanui --solution ./app.leanui-sln.json \
-  --targets swiftui,ios_uikit,android_kotlin,react_native,maui,winui \
-  --export-all-zip ./artifacts/MobileDesktopBundle.zip
+# Export all 7 native TUI frameworks into one ZIP archive
+leanui --preset cart \
+  --targets ncurses,ratatui,bubbletea,ftxui,textual,terminal_gui,ink \
+  --export-all-zip ./artifacts/CartCalculator-tui-suite.zip
 ```
 
 ### Export a Single Target Project (Directory or `.zip`)

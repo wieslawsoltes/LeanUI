@@ -286,6 +286,43 @@ export function highlightOspreyLine(rawLine: string): string {
   });
 }
 
+export function highlightGoLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*\/\//.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\/\/.*$)|(&quot;(?:\\.|[^&])*?&quot;)|(\b(?:package|import|func|type|struct|interface|var|const|if|else|switch|case|default|for|range|return|defer|go|select|chan|map|true|false|nil)\b)|(\b(?:int|int64|float64|bool|string|error|tea\.Model|tea\.Msg|tea\.Cmd|tea\.KeyMsg|lipgloss\.Style|strings\.Builder)\b)|(\b\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export function highlightPythonLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*#/.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(#.*$)|(&quot;(?:\\.|[^&])*?&quot;|'(?:\\.|[^'])*?')|(@[A-Za-z_][A-Za-z0-9_.]*)|(\b(?:from|import|class|def|async|await|return|yield|if|elif|else|for|in|while|try|except|finally|with|as|pass|and|or|not|is|lambda|True|False|None|self|property)\b)|(\b(?:int|float|str|bool|list|dict|tuple|App|ComposeResult|Header|Footer|Static|Button|Input|Switch|ProgressBar|ListView|ListItem|VerticalScroll|Horizontal|Container|reactive)\b)|(\b\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, dec, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (dec) return `<span class="tok-tag">${dec}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
 export function highlightCodeLine(language: string, rawLine: string): string {
   switch (language) {
     case 'lean':
@@ -302,6 +339,10 @@ export function highlightCodeLine(language: string, rawLine: string): string {
       return highlightVbLine(rawLine);
     case 'osprey':
       return highlightOspreyLine(rawLine);
+    case 'go':
+      return highlightGoLine(rawLine);
+    case 'python':
+      return highlightPythonLine(rawLine);
     case 'rust':
       return highlightRustLine(rawLine);
     case 'xaml':

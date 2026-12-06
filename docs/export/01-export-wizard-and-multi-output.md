@@ -1,6 +1,6 @@
 # Multi-Output Split Panels, Export Wizard & Export All
 
-Managing **28 code generation targets** (including **Osprey LLVM/WASM**, **C# + VB.NET** dual-language .NET targets, and **Visual Basic 6.0**) requires an IDE workflow built for scale. LeanUI Studio combines **flexible split document & tool panels**, a **categorized 28-target Unified Code Inspector**, a guided **Export Wizard** with per-target option configuration, and one-click **Export All ZIP** bundling.
+Managing **35 code generation targets** (including **7 Native Terminal UI (TUI) frameworks**, **Osprey LLVM/WASM**, **C# + VB.NET** dual-language .NET targets, and **Visual Basic 6.0**) requires an IDE workflow built for scale. LeanUI Studio combines **flexible split document & tool panels**, a **categorized 35-target Unified Code Inspector**, a guided **Export Wizard** with per-target option configuration, and one-click **Export All ZIP** bundling.
 
 <!-- diagram: export-wizard-and-split-panels | LeanUI Studio Multi-Output Split Panels, Export Wizard & Export All Bundle Architecture -->
 
@@ -20,28 +20,29 @@ LeanUI Studio's docking shell treats **every code target, graph stage, designer 
 
 ---
 
-## 2. Unified 26-Target Code Panel
+## 2. Unified 35-Target Code Panel
 
-The **Code** panel (and full-size **Code Document** tabs) organizes all 26 targets cleanly without overwhelming dropdowns:
+The **Code** panel (and full-size **Code Document** tabs) organizes all 35 targets cleanly without overwhelming dropdowns:
 
-1. **6 Category Filter Pills**: Instantly narrow the target list to `All (26)`, `Formal (1)`, `Web (3)`, `Mobile (6)`, `.NET (5)`, `Native OS (8)`, or `Systems (3)`.
-2. **Instant Search Box**: Type any target name, language, or alias (for example `compose`, `masm`, `cobol`, `uikit`, `gtk`, `wpf`, `ferro`) to jump straight to that target.
-3. **Inline Target Options Bar**: Automatically renders typed controls from the active plugin's `optionsSchema` — for example switching **Qt 6** between `Qt Quick (QML + C++)` and `Qt Widgets (Pure C++)`, switching **Win32 ASM** between `MASM64`, `NASM`, and `FASM`, or toggling **WinUI 3** between `x:Bind` and `{Binding}`.
+1. **7 Category Filter Pills**: Instantly narrow the target list to `All (35)`, `Formal (1)`, `Web (3)`, `Mobile (6)`, `.NET (5)`, `Native OS (10)`, `Terminal UI (TUI) (7)`, or `Systems (3)`.
+2. **Instant Search Box**: Type any target name, language, or alias (for example `ncurses`, `ratatui`, `bubbletea`, `textual`, `ink`, `compose`, `masm`, `cobol`, `vbnet`, `osprey`, `gtk`, `wpf`) to jump straight to that target.
+3. **Inline Target Options Bar**: Automatically renders typed controls from the active plugin's `optionsSchema` — for example switching **ncurses** between `Pure C11` and `C++17`, switching **Terminal.Gui** between `C#` and `VB.NET`, switching **Textual** between `app.py`, `.tcss`, and `All`, or switching **Qt 6** between `QML` and `Widgets`.
 4. **Live Companion Preview**: When a graph includes OS/hardware integrations, cross-framework UX patterns, or specialized domain nodes, the single-file view displays the merged, syntactically valid output (including companion helpers) with syntax highlighting, copy-to-clipboard, and direct file download.
 
 ---
 
 ## 3. Guided Export Wizard
 
-Click **`Export ▾ → Export Wizard (26 Targets)…`** in the Studio top command bar (or open it from the Command Palette `⌘⇧P`) to launch the full multi-target **Export Wizard**:
+Click **`Export ▾ → Export Wizard (35 Targets)…`** in the Studio top command bar (or open it from the Command Palette `⌘⇧P`) to launch the full multi-target **Export Wizard**:
 
 ### Step A — Select Targets
-- Filter by category (`Formal`, `Web`, `Mobile`, `.NET`, `Native`, `Systems`) or search by keyword.
+- Filter by category (`Formal`, `Web`, `Mobile`, `.NET`, `Native`, `TUI`, `Systems`) or search by keyword.
 - Use quick selection presets:
-  - **All 26 Targets** — selects every registered exporter.
+  - **All 35 Targets** — selects every registered exporter.
   - **Web + Mobile** — `html`, `react`, `react_native`, `android_kotlin`, `swiftui`.
   - **Cross-Platform Desktop** — `winui`, `wpf`, `maui`, `uno_reactor`, `appkit`, `qt`, `gtk`, `fltk`.
-  - **Systems & Formal** — `lean`, `ferroui`, `win32`, `win32_asm`, `cobol`, `fortran`.
+  - **Terminal UI (TUI)** — `ncurses`, `ratatui`, `bubbletea`, `ftxui`, `textual`, `terminal_gui`, `ink`.
+  - **Systems & Formal** — `lean`, `ferroui`, `osprey`, `win32`, `win32_asm`, `cobol`, `fortran`.
 - Toggle individual targets on/off with checkboxes; each card displays its platform summary, language badge, and whether Project/Solution ZIP bundling is supported.
 
 ### Step B — Configure Per-Target Options

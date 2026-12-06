@@ -42,10 +42,10 @@ function buildRichUiComponentsGraph() {
   };
 }
 
-test('All 28 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
+test('All 35 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
   const mega = buildAll220NodesGraph();
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(targets.length, 28);
+  assert.equal(targets.length, 35);
 
   for (const tid of targets) {
     const single = defaultCodegenRegistry.generateSingle(tid, mega);
@@ -80,6 +80,13 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
     mfc: ['SysListView32', 'SysTreeView32', 'SysDateTimePick32', 'msctls_progress32', 'SysTabControl32'],
     vb6: ['VERSION 5.00', 'Begin VB.Form', 'VB.CommandButton', 'VB.Label'],
     osprey: ['effect UiRender', 'fn update(', 'match action', 'perform UiRender.emitNode'],
+    ncurses: ['#include <ncurses.h>', 'initscr()', 'box(stdscr', 'endwin()'],
+    ratatui: ['ratatui::', 'CrosstermBackend', 'Block::default()', 'check_invariants'],
+    bubbletea: ['tea.Model', 'tea.KeyMsg', 'lipgloss.NewStyle()', 'CheckInvariants'],
+    ftxui: ['ftxui/component', 'ScreenInteractive', 'Renderer(', 'vbox('],
+    textual: ['from textual', 'ComposeResult', 'reactive(', 'check_invariants'],
+    terminal_gui: ['using Terminal.Gui;', 'Application.Init()', 'Application.Run(win)'],
+    ink: ["from 'ink'", 'useInput(', '<Box ', 'render(<'],
     qt: ['TextArea', 'ComboBox', 'TabBar', 'ListView', 'ProgressBar', 'GroupBox'],
     gtk: ['GtkTextView', 'GtkScale', 'GtkProgressBar', 'GtkCalendar', 'GtkNotebook', 'GtkListBox', 'GtkDrawingArea'],
     x11_motif: ['xmTextWidgetClass', 'xmScaleWidgetClass', 'xmListWidgetClass', 'xmSeparatorWidgetClass', 'xmDrawingAreaWidgetClass'],
@@ -104,11 +111,11 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
   }
 });
 
-test('Exhaustive 50 Presets x 28 Targets matrix (1,400 compilations) succeeds with zero errors', () => {
+test('Exhaustive 50 Presets x 35 Targets matrix (1,750 compilations) succeeds with zero errors', () => {
   const presetKeys = Object.keys(PRESETS);
   const targets = defaultCodegenRegistry.listIds();
   assert.equal(presetKeys.length, 50);
-  assert.equal(targets.length, 28);
+  assert.equal(targets.length, 35);
 
   let totalCompiled = 0;
   for (const pk of presetKeys) {
@@ -120,5 +127,5 @@ test('Exhaustive 50 Presets x 28 Targets matrix (1,400 compilations) succeeds wi
       totalCompiled++;
     }
   }
-  assert.equal(totalCompiled, 50 * 28);
+  assert.equal(totalCompiled, 50 * 35);
 });

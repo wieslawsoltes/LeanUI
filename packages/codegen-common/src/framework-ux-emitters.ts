@@ -591,6 +591,58 @@ function emitOspreyFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): 
   ].join('\n');
 }
 
+function emitGoFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): string {
+  const routes = sum.routes.length ? sum.routes : [{ name: 'Home', path: '/', title: 'Home', deepLinkUri: 'leanui://home', requiresAuth: false }];
+  const spring0 = sum.animations[0];
+  const vl = sum.virtualLists[0];
+  return [
+    `package main`,
+    ``,
+    `// =========================================================================`,
+    `// LeanUI Cross-Framework Modern UI Layer (Bubble Tea · Go)`,
+    `// Pillars: ${sum.activePillars.join(', ')}`,
+    `// =========================================================================`,
+    `const UxSpringStiffness = ${Math.round(spring0?.stiffness ?? 280)}`,
+    `const UxSpringDamping = ${Math.round(spring0?.damping ?? 24)}`,
+    `const UxVirtualItemCount = ${vl?.itemCount ?? 10000}`,
+    `const UxDefaultRoute = ${JSON.stringify(routes[0].path)}`,
+    ``,
+    `func ClassifyTerminalBreakpoint(cols int) string {`,
+    `	if cols < 60 { return "Compact" }`,
+    `	if cols < 100 { return "Medium" }`,
+    `	if cols < 140 { return "Expanded" }`,
+    `	return "Large"`,
+    `}`,
+    ``
+  ].join('\n');
+}
+
+function emitPythonFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): string {
+  const routes = sum.routes.length ? sum.routes : [{ name: 'Home', path: '/', title: 'Home', deepLinkUri: 'leanui://home', requiresAuth: false }];
+  const spring0 = sum.animations[0];
+  const vl = sum.virtualLists[0];
+  return [
+    `# =========================================================================`,
+    `# LeanUI Cross-Framework Modern UI Layer (Textual · Python)`,
+    `# Pillars: ${sum.activePillars.join(', ')}`,
+    `# =========================================================================`,
+    `UX_SPRING_STIFFNESS: float = ${spring0?.stiffness ?? 280}.0`,
+    `UX_SPRING_DAMPING: float = ${spring0?.damping ?? 24}.0`,
+    `UX_VIRTUAL_ITEM_COUNT: int = ${vl?.itemCount ?? 10000}`,
+    `UX_DEFAULT_ROUTE: str = ${JSON.stringify(routes[0].path)}`,
+    ``,
+    `def classify_terminal_breakpoint(cols: int) -> str:`,
+    `    if cols < 60:`,
+    `        return "Compact"`,
+    `    if cols < 100:`,
+    `        return "Medium"`,
+    `    if cols < 140:`,
+    `        return "Expanded"`,
+    `    return "Large"`,
+    ``
+  ].join('\n');
+}
+
 export function emitFrameworkUxForTarget(
   targetId: string,
   graph: SpecGraph,
@@ -619,6 +671,13 @@ export function emitFrameworkUxForTarget(
     case 'windows_phone': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'Windows Phone') : emitCSharpFrameworkUx(appIdent, sum, 'Windows Phone');
     case 'vb6': return emitVb6FrameworkUx(appIdent, sum);
     case 'osprey': return emitOspreyFrameworkUx(appIdent, sum);
+    case 'ncurses': return emitCppOrCFrameworkUx(appIdent, sum, 'ncurses TUI', options?.language !== 'cpp');
+    case 'ftxui': return emitCppOrCFrameworkUx(appIdent, sum, 'FTXUI C++20 TUI', false);
+    case 'ratatui': return emitRustFrameworkUx(appIdent, sum);
+    case 'bubbletea': return emitGoFrameworkUx(appIdent, sum);
+    case 'textual': return emitPythonFrameworkUx(appIdent, sum);
+    case 'terminal_gui': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'Terminal.Gui TUI') : emitCSharpFrameworkUx(appIdent, sum, 'Terminal.Gui TUI');
+    case 'ink': return emitTypeScriptFrameworkUx(appIdent, sum, 'Ink React TUI');
     case 'ferroui': return emitRustFrameworkUx(appIdent, sum);
     case 'win32': return emitCppOrCFrameworkUx(appIdent, sum, 'Win32 API', false);
     case 'mfc': return emitCppOrCFrameworkUx(appIdent, sum, 'MFC', false);
