@@ -5,7 +5,7 @@ import {
   type CodegenCategory,
   type CodegenTargetConfigMap
 } from '@leanui/codegen';
-import { escapeHtml, sanitizeIdent } from '@leanui/core';
+import { auditGraphFeatureCoverage, escapeHtml, sanitizeIdent } from '@leanui/core';
 import { toRuntimeGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import {
   ALL_CODE_TARGETS,
@@ -233,6 +233,7 @@ export function openExportWizardModal(
           .join('')
       : `<div class="ew-no-opts">This target uses zero-config defaults. Ready to export directly.</div>`;
 
+    const cov = auditGraphFeatureCoverage(toRuntimeGraph(state));
     overlay.innerHTML = `
       <div class="ew-dialog">
         <header class="ew-header">
@@ -240,7 +241,7 @@ export function openExportWizardModal(
             <span class="ew-header-ico">${renderIcon('download', { size: 15 })}</span>
             <div>
               <h2 class="ew-title">Multi-Target Export Wizard</h2>
-              <p class="ew-subtitle">Configure &amp; export across all ${ALL_CODE_TARGETS.length} LeanUI code generators — single target, category stack, or Export All bundle</p>
+              <p class="ew-subtitle">All ${ALL_CODE_TARGETS.length} codegen targets · ${cov.coveragePct}% node coverage (${cov.coveredNodes}/${cov.totalNodes} nodes · ${cov.atomicCount} Tier-0 atoms · ${cov.activeDomains.length} domains)</p>
             </div>
           </div>
           <div class="ew-header-right">

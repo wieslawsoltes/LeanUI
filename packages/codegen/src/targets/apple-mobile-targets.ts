@@ -31,25 +31,75 @@ import { generateLeanSpec } from '@leanui/codegen-lean';
 
 function renderSwiftUiView(v: IrViewNode, indent: string): string[] {
   switch (v.viewKind) {
-    case 'container': {
+    case 'container':
+    case 'conditional':
+    case 'dock_layout':
+    case 'dock_pane':
+    case 'tab_page':
+    case 'templated_control': {
       const stack = v.layoutDirection === 'horizontal' ? 'HStack' : 'VStack';
       const inner = v.children.flatMap((ch) => renderSwiftUiView(ch, `${indent}    `));
       return [`${indent}${stack}(alignment: .leading, spacing: ${v.gap}) {`, ...inner, `${indent}}`];
     }
+    case 'grid': {
+      const inner = v.children.flatMap((ch) => renderSwiftUiView(ch, `${indent}    `));
+      return [`${indent}LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: ${v.gridColumns}), spacing: ${v.gap}) {`, ...inner, `${indent}}`];
+    }
+    case 'scroll': {
+      const inner = v.children.flatMap((ch) => renderSwiftUiView(ch, `${indent}        `));
+      return [`${indent}ScrollView {`, `${indent}    VStack(alignment: .leading, spacing: ${v.gap}) {`, ...inner, `${indent}    }`, `${indent}}`];
+    }
+    case 'card':
+    case 'modal':
+    case 'drawer':
+    case 'split_view': {
+      const inner = v.children.flatMap((ch) => renderSwiftUiView(ch, `${indent}    `));
+      return [`${indent}GroupBox(${quotedCString(v.label)}) {`, ...inner, `${indent}}`];
+    }
+    case 'accordion': {
+      const inner = v.children.flatMap((ch) => renderSwiftUiView(ch, `${indent}    `));
+      return [`${indent}DisclosureGroup(${quotedCString(v.label)}) {`, ...inner, `${indent}}`];
+    }
+    case 'tabs': {
+      const items = v.children.length
+        ? v.children.flatMap((ch) => [...renderSwiftUiView(ch, `${indent}    `), `${indent}        .tabItem { Text(${quotedCString(ch.label)}) }`])
+        : v.tabs.map((t) => `${indent}    Text(${quotedCString(t)}).tabItem { Text(${quotedCString(t)}) }`);
+      return [`${indent}TabView {`, ...items, `${indent}}`];
+    }
+    case 'navbar':
+    case 'nav_rail':
+    case 'command_bar':
+    case 'ribbon':
+      return [
+        `${indent}HStack(spacing: 8) {`,
+        ...v.items.map((it) => `${indent}    Button(${quotedCString(it)}) { }.buttonStyle(.bordered)`),
+        `${indent}}`
+      ];
     case 'heading':
       return [`${indent}Text(${quotedCString(v.label)}).font(.title2).bold()`];
+    case 'stat': {
+      const prop = v.boundComputed?.camel || v.boundState?.camel;
+      return [
+        `${indent}GroupBox(${quotedCString(v.label)}) {`,
+        `${indent}    Text(${prop ? `"\\(vm.${prop}) ${v.unit.replace(/"/g, '')}"` : quotedCString(v.unit || '0')}).font(.title3).monospacedDigit().bold()`,
+        `${indent}}`
+      ];
+    }
     case 'badge':
+      return [`${indent}Label(${quotedCString(v.label)}, systemImage: "tag.fill").font(.caption).padding(.horizontal, 8).padding(.vertical, 3).background(.thinMaterial, in: Capsule())`];
+    case 'avatar':
+      return [`${indent}Label(${quotedCString(v.label)}, systemImage: "person.crop.circle.fill")`];
+    case 'alert':
+      return [`${indent}Label(${quotedCString(v.label)}, systemImage: "exclamationmark.triangle.fill").padding(10).background(.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))`];
+    case 'code_block':
+      return [`${indent}Text(${quotedCString(v.code)}).font(.system(.caption, design: .monospaced)).padding(8).background(.quaternary, in: RoundedRectangle(cornerRadius: 6))`];
     case 'text': {
       const prop = v.boundComputed?.camel || v.boundState?.camel;
-      if (prop) {
-        return [`${indent}Text("${v.label.replace(/"/g, '\\"')} \\(vm.${prop})").fontWeight(.semibold)`];
-      }
+      if (prop) return [`${indent}Text("${v.label.replace(/"/g, '\\"')} \\(vm.${prop})").fontWeight(.semibold)`];
       return [`${indent}Text(${quotedCString(v.label)})`];
     }
     case 'button':
-      return [
-        `${indent}Button(${quotedCString(v.label)}) { ${v.boundAction ? `vm.${v.boundAction.camel}()` : ''} }.buttonStyle(.borderedProminent)`
-      ];
+      return [`${indent}Button(${quotedCString(v.label)}) { ${v.boundAction ? `vm.${v.boundAction.camel}()` : ''} }.buttonStyle(.borderedProminent)`];
     case 'input': {
       const st = v.boundState;
       if (st && (st.leanType === 'Nat' || st.leanType === 'Int')) {
@@ -60,29 +110,61 @@ function renderSwiftUiView(v: IrViewNode, indent: string): string[] {
           `${indent}}`
         ];
       }
-      if (st) {
-        return [
-          `${indent}TextField(${quotedCString(v.label)}, text: $vm.${st.camel}).textFieldStyle(.roundedBorder)`
-        ];
-      }
+      if (st) return [`${indent}TextField(${quotedCString(v.label)}, text: $vm.${st.camel}).textFieldStyle(.roundedBorder)`];
       return [`${indent}Text(${quotedCString(v.label)})`];
     }
+    case 'textarea':
+    case 'rich_document':
+      return [`${indent}TextEditor(text: .constant(${quotedCString(v.code || v.label)})).frame(minHeight: 80)`];
+    case 'date_picker':
+      return [`${indent}DatePicker(${quotedCString(v.label)}, selection: .constant(Date()), displayedComponents: .date)`];
+    case 'color_picker':
+      return [`${indent}ColorPicker(${quotedCString(v.label)}, selection: .constant(.accentColor))`];
+    case 'select':
+    case 'chip_group':
+      return [
+        `${indent}Picker(${quotedCString(v.label)}, selection: .constant(${quotedCString(v.options[0] || 'Option A')})) {`,
+        ...v.options.map((o) => `${indent}    Text(${quotedCString(o)}).tag(${quotedCString(o)})`),
+        `${indent}}`
+      ];
     case 'slider':
+    case 'rating':
       return v.boundState
-        ? [
-            `${indent}Slider(value: Binding(get: { Double(vm.${v.boundState.camel}) }, set: { vm.${v.boundState.camel} = Int($0) }), in: ${v.min}...${v.max})`
-          ]
-        : [`${indent}Text(${quotedCString(v.label)})`];
+        ? [`${indent}Slider(value: Binding(get: { Double(vm.${v.boundState.camel}) }, set: { vm.${v.boundState.camel} = Int($0) }), in: ${v.min}...${v.viewKind === 'rating' ? v.maxRating : v.max})`]
+        : [`${indent}Slider(value: .constant(${v.min}), in: ${v.min}...${v.viewKind === 'rating' ? v.maxRating : v.max})`];
     case 'toggle':
       return v.boundState
         ? [`${indent}Toggle(${quotedCString(v.label)}, isOn: $vm.${v.boundState.camel})`]
-        : [`${indent}Text(${quotedCString(v.label)})`];
+        : [`${indent}Toggle(${quotedCString(v.label)}, isOn: .constant(true))`];
     case 'progress':
-      return [`${indent}ProgressView(value: 0.5)`];
+      return [`${indent}ProgressView(${quotedCString(v.label)}, value: 0.5)`];
+    case 'list':
+    case 'table':
+    case 'tree_view':
+    case 'stepper':
+    case 'breadcrumb':
+      return [
+        `${indent}VStack(alignment: .leading, spacing: 4) {`,
+        `${indent}    Text(${quotedCString(v.label)}).font(.caption).foregroundStyle(.secondary)`,
+        ...(v.viewKind === 'table' ? v.columns : v.items).map((it) => `${indent}    Text("• ${it.replace(/"/g, '\\"')}")`),
+        `${indent}}`
+      ];
+    case 'image':
+      return [`${indent}Image(systemName: "photo").resizable().scaledToFit().frame(height: 96)`];
+    case 'chart':
+    case 'canvas_2d':
+    case 'viewport_3d':
+    case 'physics_world':
+    case 'ui_shader_surface':
+    case 'dynsys_scope_view':
+    case 'design_artboard_view':
+      return [`${indent}Canvas { ctx, size in ctx.stroke(Path(CGRect(origin: .zero, size: size)), with: .color(.accentColor)) }.frame(height: 120)`];
     case 'divider':
       return [`${indent}Divider()`];
+    case 'spacer':
+      return [`${indent}Spacer(minLength: ${v.gap})`];
     default:
-      return [`${indent}Text(${quotedCString(v.label)})`];
+      return [`${indent}GroupBox(${quotedCString(`${v.label} (${v.rawKind})`)}) { Text(${quotedCString(v.label)}) }`];
   }
 }
 
@@ -305,16 +387,16 @@ export function generateIosUikitBundle(graph: SpecGraph, options?: Record<string
           `            stackView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20)`,
           `        ])`,
           ...flatViews.map((v) => {
-            if (v.viewKind === 'button') {
-              return `        stackView.addArrangedSubview(makeButton(${quotedCString(v.label)}) { [weak self] in ${v.boundAction ? `self?.${v.boundAction.camel}()` : ''} })`;
-            }
-            if (v.viewKind === 'input') {
-              return `        stackView.addArrangedSubview(makeTextField(${quotedCString(v.label)}))`;
-            }
-            if (v.viewKind === 'toggle') {
-              return `        stackView.addArrangedSubview(UISwitch())`;
-            }
-            return `        stackView.addArrangedSubview(makeLabel(${quotedCString(v.label)}, bold: ${v.viewKind === 'heading' ? 'true' : 'false'}))`;
+            if (v.viewKind === 'button') return `        stackView.addArrangedSubview(makeButton(${quotedCString(v.label)}) { [weak self] in ${v.boundAction ? `self?.${v.boundAction.camel}()` : ''} })`;
+            if (v.viewKind === 'input') return `        stackView.addArrangedSubview(makeTextField(${quotedCString(v.label)}))`;
+            if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') return `        { let tv = UITextView(); tv.text = ${quotedCString(v.code || v.label)}; tv.heightAnchor.constraint(equalToConstant: 72).isActive = true; stackView.addArrangedSubview(tv) }()`;
+            if (v.viewKind === 'toggle') return `        stackView.addArrangedSubview(UISwitch())`;
+            if (v.viewKind === 'slider' || v.viewKind === 'rating') return `        { let sl = UISlider(); sl.minimumValue = ${v.min}; sl.maximumValue = ${v.max}; stackView.addArrangedSubview(sl) }()`;
+            if (v.viewKind === 'date_picker') return `        stackView.addArrangedSubview(UIDatePicker())`;
+            if (v.viewKind === 'select' || v.viewKind === 'tabs' || v.viewKind === 'chip_group') return `        stackView.addArrangedSubview(UISegmentedControl(items: [${(v.viewKind === 'tabs' ? v.tabs : v.options).map(quotedCString).join(', ')}]))`;
+            if (v.viewKind === 'progress') return `        { let pv = UIProgressView(progressViewStyle: .default); pv.progress = 0.5; stackView.addArrangedSubview(pv) }()`;
+            if (v.viewKind === 'table' || v.viewKind === 'list' || v.viewKind === 'tree_view') return `        { let tbl = UITableView(); tbl.heightAnchor.constraint(equalToConstant: 120).isActive = true; stackView.addArrangedSubview(tbl) }()`;
+            return `        stackView.addArrangedSubview(makeLabel(${quotedCString(`${v.label}`)}, bold: ${v.viewKind === 'heading' || v.viewKind === 'stat' ? 'true' : 'false'}))`;
           }),
           `        statusLabel.font = .preferredFont(forTextStyle: .footnote)`,
           `        stackView.addArrangedSubview(statusLabel)`,
@@ -443,15 +525,15 @@ export function generateAppKitBundle(graph: SpecGraph, options?: Record<string, 
           `        stack.spacing = 10`,
           `        stack.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)`,
           ...flatViews.map((v) => {
-            if (v.viewKind === 'button') {
-              return `        stack.addArrangedSubview(NSButton(title: ${quotedCString(v.label)}, target: self, action: ${v.boundAction ? `#selector(${v.boundAction.camel})` : 'nil'}))`;
-            }
-            if (v.viewKind === 'input') {
-              return `        stack.addArrangedSubview(NSTextField(string: ${quotedCString(v.label)}))`;
-            }
-            if (v.viewKind === 'toggle') {
-              return `        stack.addArrangedSubview(NSButton(checkboxWithTitle: ${quotedCString(v.label)}, target: nil, action: nil))`;
-            }
+            if (v.viewKind === 'button') return `        stack.addArrangedSubview(NSButton(title: ${quotedCString(v.label)}, target: self, action: ${v.boundAction ? `#selector(${v.boundAction.camel})` : 'nil'}))`;
+            if (v.viewKind === 'input' || v.viewKind === 'textarea') return `        stack.addArrangedSubview(NSTextField(string: ${quotedCString(v.label)}))`;
+            if (v.viewKind === 'toggle') return `        stack.addArrangedSubview(NSButton(checkboxWithTitle: ${quotedCString(v.label)}, target: nil, action: nil))`;
+            if (v.viewKind === 'slider' || v.viewKind === 'rating') return `        stack.addArrangedSubview(NSSlider(value: ${v.min}, minValue: ${v.min}, maxValue: ${v.max}, target: nil, action: nil))`;
+            if (v.viewKind === 'date_picker') return `        stack.addArrangedSubview(NSDatePicker())`;
+            if (v.viewKind === 'color_picker') return `        stack.addArrangedSubview(NSColorWell())`;
+            if (v.viewKind === 'select' || v.viewKind === 'tabs' || v.viewKind === 'chip_group') return `        stack.addArrangedSubview(NSSegmentedControl(labels: [${(v.viewKind === 'tabs' ? v.tabs : v.options).map(quotedCString).join(', ')}], trackingMode: .selectOne, target: nil, action: nil))`;
+            if (v.viewKind === 'progress') return `        stack.addArrangedSubview(NSProgressIndicator())`;
+            if (v.viewKind === 'table' || v.viewKind === 'tree_view') return `        stack.addArrangedSubview(NSTableView())`;
             return `        stack.addArrangedSubview(NSTextField(labelWithString: ${quotedCString(v.label)}))`;
           }),
           `        stack.addArrangedSubview(statusLabel)`,
@@ -543,15 +625,16 @@ export function generateAndroidJavaBundle(graph: SpecGraph, options?: Record<str
     `        android:padding="20dp">`,
     ...flatViews.flatMap((v, idx) => {
       const id = `@+id/ctl_${v.snake}_${idx}`;
-      if (v.viewKind === 'button') {
-        return [`        <Button android:id="${id}" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="${escapeXmlAttr(v.label)}" />`];
-      }
-      if (v.viewKind === 'input') {
-        return [`        <EditText android:id="${id}" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="${escapeXmlAttr(v.label)}" />`];
-      }
-      if (v.viewKind === 'toggle') {
-        return [`        <CheckBox android:id="${id}" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="${escapeXmlAttr(v.label)}" />`];
-      }
+      if (v.viewKind === 'button') return [`        <Button android:id="${id}" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="${escapeXmlAttr(v.label)}" />`];
+      if (v.viewKind === 'input' || v.viewKind === 'textarea') return [`        <EditText android:id="${id}" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="${escapeXmlAttr(v.label)}" />`];
+      if (v.viewKind === 'toggle') return [`        <CheckBox android:id="${id}" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="${escapeXmlAttr(v.label)}" />`];
+      if (v.viewKind === 'slider') return [`        <SeekBar android:id="${id}" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="${v.max}" />`];
+      if (v.viewKind === 'rating') return [`        <RatingBar android:id="${id}" android:layout_width="wrap_content" android:layout_height="wrap_content" android:numStars="${v.maxRating}" />`];
+      if (v.viewKind === 'date_picker') return [`        <DatePicker android:id="${id}" android:layout_width="match_parent" android:layout_height="wrap_content" android:calendarViewShown="false" />`];
+      if (v.viewKind === 'select' || v.viewKind === 'chip_group') return [`        <Spinner android:id="${id}" android:layout_width="match_parent" android:layout_height="wrap_content" />`];
+      if (v.viewKind === 'progress') return [`        <ProgressBar android:id="${id}" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:progress="50" />`];
+      if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') return [`        <ListView android:id="${id}" android:layout_width="match_parent" android:layout_height="120dp" />`];
+      if (v.viewKind === 'chart' || v.viewKind === 'canvas_2d' || v.viewKind === 'viewport_3d' || v.viewKind === 'physics_world' || v.viewKind === 'ui_shader_surface') return [`        <SurfaceView android:id="${id}" android:layout_width="match_parent" android:layout_height="140dp" />`];
       return [`        <TextView android:id="${id}" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="${escapeXmlAttr(v.label)}" android:textSize="${v.viewKind === 'heading' ? '20sp' : '15sp'}" />`];
     }),
     `        <TextView android:id="@+id/invariant_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp" android:text="All ${ir.invariants.length} Lean 4 invariants verified" />`,
@@ -670,22 +753,29 @@ export function generateAndroidKotlinBundle(graph: SpecGraph, options?: Record<s
 
   const ktType = (t: string) => (t === 'Bool' ? 'Boolean' : t === 'String' ? 'String' : 'Int');
   const composeItems = flatViews.map((v) => {
-    if (v.viewKind === 'heading') {
-      return `            Text(text = ${quotedCString(v.label)}, style = MaterialTheme.typography.headlineSmall)`;
-    }
-    if (v.viewKind === 'button') {
-      return `            Button(onClick = { ${v.boundAction ? `viewModel.${v.boundAction.camel}()` : ''} }, modifier = Modifier.fillMaxWidth()) { Text(${quotedCString(v.label)}) }`;
-    }
+    if (v.viewKind === 'heading') return `            Text(text = ${quotedCString(v.label)}, style = MaterialTheme.typography.headlineSmall)`;
+    if (v.viewKind === 'button') return `            Button(onClick = { ${v.boundAction ? `viewModel.${v.boundAction.camel}()` : ''} }, modifier = Modifier.fillMaxWidth()) { Text(${quotedCString(v.label)}) }`;
     if (v.viewKind === 'input' && v.boundState) {
       const st = v.boundState;
       const onVal = st.leanType === 'String' ? `viewModel.set${st.pascal}(it)` : `it.toIntOrNull()?.let { n -> viewModel.set${st.pascal}(n) }`;
       return `            OutlinedTextField(value = uiState.${st.camel}.toString(), onValueChange = { ${onVal} }, label = { Text(${quotedCString(v.label)}) }, modifier = Modifier.fillMaxWidth())`;
     }
+    if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') {
+      return `            OutlinedTextField(value = ${quotedCString(v.code || v.label)}, onValueChange = {}, minLines = 3, label = { Text(${quotedCString(v.label)}) }, modifier = Modifier.fillMaxWidth())`;
+    }
     if (v.viewKind === 'toggle' && v.boundState) {
       return `            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) { Text(${quotedCString(v.label)}); Switch(checked = uiState.${v.boundState.camel}, onCheckedChange = { viewModel.set${v.boundState.pascal}(it) }) }`;
     }
-    if (v.viewKind === 'slider' && v.boundState) {
-      return `            Slider(value = uiState.${v.boundState.camel}.toFloat(), onValueChange = { viewModel.set${v.boundState.pascal}(it.toInt()) }, valueRange = ${v.min}f..${v.max}f)`;
+    if ((v.viewKind === 'slider' || v.viewKind === 'rating') && v.boundState) {
+      return `            Slider(value = uiState.${v.boundState.camel}.toFloat(), onValueChange = { viewModel.set${v.boundState.pascal}(it.toInt()) }, valueRange = ${v.min}f..${v.viewKind === 'rating' ? v.maxRating : v.max}f)`;
+    }
+    if (v.viewKind === 'progress') return `            LinearProgressIndicator(progress = { 0.5f }, modifier = Modifier.fillMaxWidth())`;
+    if (v.viewKind === 'divider') return `            HorizontalDivider()`;
+    if (v.viewKind === 'tabs' || v.viewKind === 'chip_group' || v.viewKind === 'select') {
+      return `            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ${(v.viewKind === 'tabs' ? v.tabs : v.options).map((o) => `FilterChip(selected = false, onClick = {}, label = { Text(${quotedCString(o)}) })`).join('; ')} }`;
+    }
+    if (v.viewKind === 'card' || v.viewKind === 'stat' || v.viewKind === 'alert' || v.viewKind === 'table' || v.viewKind === 'list' || v.viewKind === 'tree_view') {
+      return `            ElevatedCard(modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text(${quotedCString(v.label)}, style = MaterialTheme.typography.titleMedium) } }`;
     }
     const prop = v.boundComputed?.camel || v.boundState?.camel;
     return `            Text(text = ${prop ? `"${v.label.replace(/"/g, '\\"')} \${uiState.${prop}}"` : quotedCString(v.label)})`;
@@ -820,16 +910,20 @@ export function generateReactNativeBundle(graph: SpecGraph, options?: Record<str
   const tsType = (t: string) => (t === 'Bool' ? 'boolean' : t === 'String' ? 'string' : 'number');
   const jsxItems = flatViews.map((v) => {
     if (v.viewKind === 'heading') return `        <Text style={styles.heading}>${escapeXmlAttr(v.label)}</Text>`;
-    if (v.viewKind === 'button') {
-      return `        <Pressable style={styles.button} onPress={() => ${v.boundAction ? `dispatch({ type: ${quotedCString(v.boundAction.pascal)} })` : 'undefined'}}><Text style={styles.buttonText}>${escapeXmlAttr(v.label)}</Text></Pressable>`;
-    }
+    if (v.viewKind === 'button') return `        <Pressable style={styles.button} onPress={() => ${v.boundAction ? `dispatch({ type: ${quotedCString(v.boundAction.pascal)} })` : 'undefined'}}><Text style={styles.buttonText}>${escapeXmlAttr(v.label)}</Text></Pressable>`;
     if (v.viewKind === 'input' && v.boundState) {
       const st = v.boundState;
       return `        <View style={styles.field}><Text style={styles.label}>${escapeXmlAttr(v.label)}</Text><TextInput style={styles.input} value={String(state.${st.camel})} onChangeText={(txt) => dispatch({ type: 'SET_${st.snake.toUpperCase()}', value: ${st.leanType === 'String' ? 'txt' : 'Number(txt) || 0'} })} /></View>`;
     }
+    if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') {
+      return `        <View style={styles.field}><Text style={styles.label}>${escapeXmlAttr(v.label)}</Text><TextInput style={styles.input} multiline numberOfLines={3} defaultValue={${quotedCString(v.code || v.label)}} /></View>`;
+    }
     if (v.viewKind === 'toggle' && v.boundState) {
       const st = v.boundState;
       return `        <View style={styles.row}><Text style={styles.label}>${escapeXmlAttr(v.label)}</Text><Switch value={state.${st.camel}} onValueChange={(val) => dispatch({ type: 'SET_${st.snake.toUpperCase()}', value: val })} /></View>`;
+    }
+    if (v.viewKind === 'card' || v.viewKind === 'stat' || v.viewKind === 'alert' || v.viewKind === 'table' || v.viewKind === 'list' || v.viewKind === 'tree_view' || v.viewKind === 'tabs' || v.viewKind === 'chip_group') {
+      return `        <View style={styles.badge}><Text style={styles.label}>${escapeXmlAttr(v.label)} (${escapeXmlAttr(v.rawKind)})</Text></View>`;
     }
     const prop = v.boundComputed ? `computed.${v.boundComputed.camel}` : v.boundState ? `state.${v.boundState.camel}` : null;
     return `        <Text style={styles.text}>${escapeXmlAttr(v.label)}${prop ? ` {${prop}}` : ''}</Text>`;
@@ -1004,15 +1098,12 @@ export function generateWindowsPhoneBundle(graph: SpecGraph, options?: Record<st
     `                <ScrollViewer>`,
     `                    <StackPanel Margin="12,0">`,
     ...flatViews.map((v) => {
-      if (v.viewKind === 'button') {
-        return `                        <Button Content="${escapeXmlAttr(v.label)}"${v.boundAction ? ` Command="{Binding ${v.boundAction.pascal}Command}"` : ''} />`;
-      }
-      if (v.viewKind === 'input') {
-        return `                        <TextBox${v.boundState ? ` Text="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} InputScope="Number" />`;
-      }
-      if (v.viewKind === 'toggle') {
-        return `                        <CheckBox Content="${escapeXmlAttr(v.label)}"${v.boundState ? ` IsChecked="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`;
-      }
+      if (v.viewKind === 'button') return `                        <Button Content="${escapeXmlAttr(v.label)}"${v.boundAction ? ` Command="{Binding ${v.boundAction.pascal}Command}"` : ''} />`;
+      if (v.viewKind === 'input' || v.viewKind === 'textarea') return `                        <TextBox${v.boundState ? ` Text="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''}${v.viewKind === 'textarea' ? ' AcceptsReturn="True" TextWrapping="Wrap"' : ' InputScope="Number"'} />`;
+      if (v.viewKind === 'toggle') return `                        <CheckBox Content="${escapeXmlAttr(v.label)}"${v.boundState ? ` IsChecked="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`;
+      if (v.viewKind === 'slider' || v.viewKind === 'rating') return `                        <Slider Minimum="${v.min}" Maximum="${v.max}"${v.boundState ? ` Value="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`;
+      if (v.viewKind === 'progress') return `                        <ProgressBar Minimum="${v.min}" Maximum="${v.max}" Value="50" />`;
+      if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') return `                        <ListBox Height="100" />`;
       const prop = v.boundComputed?.pascal || v.boundState?.pascal;
       return `                        <TextBlock Text="${prop ? `{Binding ${prop}}` : escapeXmlAttr(v.label)}" Style="{StaticResource PhoneTextLargeStyle}" />`;
     }),

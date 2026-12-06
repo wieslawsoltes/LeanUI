@@ -209,7 +209,12 @@ function renderWinUiControl(v: IrViewNode, indent: string, useXBind: boolean): s
       : `{Binding ${prop}${twoWay ? ', Mode=TwoWay, UpdateSourceTrigger=PropertyChanged' : ''}}`;
 
   switch (v.viewKind) {
-    case 'container': {
+    case 'container':
+    case 'conditional':
+    case 'dock_layout':
+    case 'dock_pane':
+    case 'tab_page':
+    case 'templated_control': {
       const orient = v.layoutDirection === 'horizontal' ? 'Horizontal' : 'Vertical';
       const inner = v.children.flatMap((ch) => renderWinUiControl(ch, `${indent}    `, useXBind));
       return [
@@ -218,9 +223,105 @@ function renderWinUiControl(v: IrViewNode, indent: string, useXBind: boolean): s
         `${indent}</StackPanel>`
       ];
     }
+    case 'grid': {
+      const inner = v.children.flatMap((ch) => renderWinUiControl(ch, `${indent}    `, useXBind));
+      return [
+        `${indent}<Grid ColumnSpacing="${v.gap}" RowSpacing="${v.gap}" Padding="${v.padding}">`,
+        ...inner,
+        `${indent}</Grid>`
+      ];
+    }
+    case 'split_view':
+    case 'drawer': {
+      const inner = v.children.flatMap((ch) => renderWinUiControl(ch, `${indent}        `, useXBind));
+      return [
+        `${indent}<SplitView IsPaneOpen="True" DisplayMode="Inline" OpenPaneLength="240">`,
+        `${indent}    <SplitView.Pane><TextBlock Text="${escapeXmlAttr(v.label)}" Margin="12" FontWeight="SemiBold" /></SplitView.Pane>`,
+        `${indent}    <SplitView.Content><StackPanel Spacing="${v.gap}" Padding="${v.padding}">`,
+        ...inner,
+        `${indent}    </StackPanel></SplitView.Content>`,
+        `${indent}</SplitView>`
+      ];
+    }
+    case 'scroll': {
+      const inner = v.children.flatMap((ch) => renderWinUiControl(ch, `${indent}        `, useXBind));
+      return [
+        `${indent}<ScrollViewer>`,
+        `${indent}    <StackPanel Spacing="${v.gap}" Padding="${v.padding}">`,
+        ...inner,
+        `${indent}    </StackPanel>`,
+        `${indent}</ScrollViewer>`
+      ];
+    }
+    case 'card':
+    case 'modal': {
+      const inner = v.children.flatMap((ch) => renderWinUiControl(ch, `${indent}        `, useXBind));
+      return [
+        `${indent}<Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="${v.padding}">`,
+        `${indent}    <StackPanel Spacing="${v.gap}">`,
+        `${indent}        <TextBlock Text="${escapeXmlAttr(v.label)}" FontWeight="SemiBold" />`,
+        ...inner,
+        `${indent}    </StackPanel>`,
+        `${indent}</Border>`
+      ];
+    }
+    case 'accordion': {
+      const inner = v.children.flatMap((ch) => renderWinUiControl(ch, `${indent}        `, useXBind));
+      return [
+        `${indent}<Expander Header="${escapeXmlAttr(v.label)}" IsExpanded="True" HorizontalAlignment="Stretch">`,
+        `${indent}    <StackPanel Spacing="${v.gap}">`,
+        ...inner,
+        `${indent}    </StackPanel>`,
+        `${indent}</Expander>`
+      ];
+    }
+    case 'tabs': {
+      const tabItems = v.children.length
+        ? v.children.flatMap((ch) => [
+            `${indent}    <TabViewItem Header="${escapeXmlAttr(ch.label)}">`,
+            ...renderWinUiControl(ch, `${indent}        `, useXBind),
+            `${indent}    </TabViewItem>`
+          ])
+        : v.tabs.map((t) => `${indent}    <TabViewItem Header="${escapeXmlAttr(t)}" />`);
+      return [`${indent}<TabView>`, ...tabItems, `${indent}</TabView>`];
+    }
+    case 'navbar':
+    case 'nav_rail':
+      return [
+        `${indent}<NavigationView PaneDisplayMode="${v.viewKind === 'navbar' ? 'Top' : 'LeftCompact'}" IsSettingsVisible="False">`,
+        `${indent}    <NavigationView.MenuItems>`,
+        ...v.items.map((it) => `${indent}        <NavigationViewItem Content="${escapeXmlAttr(it)}" />`),
+        `${indent}    </NavigationView.MenuItems>`,
+        `${indent}</NavigationView>`
+      ];
+    case 'command_bar':
+    case 'ribbon':
+      return [
+        `${indent}<CommandBar DefaultLabelPosition="Right">`,
+        ...v.items.map((it) => `${indent}    <AppBarButton Label="${escapeXmlAttr(it)}" />`),
+        `${indent}</CommandBar>`
+      ];
     case 'heading':
       return [`${indent}<TextBlock Text="${escapeXmlAttr(v.label)}" Style="{ThemeResource TitleTextBlockStyle}" />`];
+    case 'stat': {
+      const prop = v.boundComputed?.pascal || v.boundState?.pascal;
+      return [
+        `${indent}<Border Padding="12" CornerRadius="6" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">`,
+        `${indent}    <StackPanel Spacing="2">`,
+        `${indent}        <TextBlock Text="${escapeXmlAttr(v.label)}" Style="{ThemeResource CaptionTextBlockStyle}" Opacity="0.72" />`,
+        `${indent}        <TextBlock Text="${prop ? b(prop) : escapeXmlAttr(v.unit || '0')}" Style="{ThemeResource TitleTextBlockStyle}" />`,
+        `${indent}    </StackPanel>`,
+        `${indent}</Border>`
+      ];
+    }
     case 'badge':
+      return [`${indent}<InfoBadge Value="1" AutomationProperties.Name="${escapeXmlAttr(v.label)}" />`];
+    case 'avatar':
+      return [`${indent}<PersonPicture DisplayName="${escapeXmlAttr(v.label)}" Width="36" Height="36" />`];
+    case 'code_block':
+      return [`${indent}<TextBox Text="${escapeXmlAttr(v.code)}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Cascadia Code" />`];
+    case 'alert':
+      return [`${indent}<InfoBar IsOpen="True" Title="${escapeXmlAttr(v.label)}" Severity="${v.severity === 'error' ? 'Error' : v.severity === 'warning' ? 'Warning' : 'Informational'}" />`];
     case 'text': {
       const boundProp = v.boundComputed?.pascal || v.boundState?.pascal;
       if (boundProp) {
@@ -240,26 +341,25 @@ function renderWinUiControl(v: IrViewNode, indent: string, useXBind: boolean): s
     case 'input': {
       const st = v.boundState;
       if (st && (st.leanType === 'Nat' || st.leanType === 'Int')) {
-        return [
-          `${indent}<NumberBox Header="${escapeXmlAttr(v.label)}" Value="${b(st.pascal, true)}" SpinButtonPlacementMode="Inline" />`
-        ];
+        return [`${indent}<NumberBox Header="${escapeXmlAttr(v.label)}" Value="${b(st.pascal, true)}" SpinButtonPlacementMode="Inline" />`];
       }
       const valAttr = st ? ` Text="${b(st.pascal, true)}"` : '';
-      return [
-        `${indent}<TextBox Header="${escapeXmlAttr(v.label)}" PlaceholderText="${escapeXmlAttr(v.placeholder)}"${valAttr} />`
-      ];
+      return [`${indent}<TextBox Header="${escapeXmlAttr(v.label)}" PlaceholderText="${escapeXmlAttr(v.placeholder)}"${valAttr} />`];
+    }
+    case 'textarea': {
+      const valAttr = v.boundState ? ` Text="${b(v.boundState.pascal, true)}"` : '';
+      return [`${indent}<TextBox Header="${escapeXmlAttr(v.label)}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="84"${valAttr} />`];
     }
     case 'slider': {
       const valAttr = v.boundState ? ` Value="${b(v.boundState.pascal, true)}"` : '';
-      return [
-        `${indent}<Slider Header="${escapeXmlAttr(v.label)}" Minimum="${v.min}" Maximum="${v.max}" StepFrequency="${v.step}"${valAttr} />`
-      ];
+      return [`${indent}<Slider Header="${escapeXmlAttr(v.label)}" Minimum="${v.min}" Maximum="${v.max}" StepFrequency="${v.step}"${valAttr} />`];
     }
     case 'toggle': {
       const valAttr = v.boundState ? ` IsOn="${b(v.boundState.pascal, true)}"` : '';
       return [`${indent}<ToggleSwitch Header="${escapeXmlAttr(v.label)}"${valAttr} />`];
     }
-    case 'select': {
+    case 'select':
+    case 'chip_group': {
       const valAttr = v.boundState ? ` SelectedItem="${b(v.boundState.pascal, true)}"` : '';
       return [
         `${indent}<ComboBox Header="${escapeXmlAttr(v.label)}"${valAttr} HorizontalAlignment="Stretch">`,
@@ -267,16 +367,57 @@ function renderWinUiControl(v: IrViewNode, indent: string, useXBind: boolean): s
         `${indent}</ComboBox>`
       ];
     }
+    case 'date_picker':
+      return [`${indent}<CalendarDatePicker Header="${escapeXmlAttr(v.label)}" />`];
+    case 'color_picker':
+      return [`${indent}<ColorPicker ColorSpectrumShape="Ring" IsAlphaEnabled="True" />`];
+    case 'rating':
+      return [`${indent}<RatingControl Caption="${escapeXmlAttr(v.label)}" MaxRating="${v.maxRating}" />`];
     case 'progress': {
       const prop = v.boundComputed?.pascal || v.boundState?.pascal;
-      return [
-        `${indent}<ProgressBar Minimum="${v.min}" Maximum="${v.max}"${prop ? ` Value="${b(prop)}"` : ' Value="50"'} />`
-      ];
+      return [`${indent}<ProgressBar Minimum="${v.min}" Maximum="${v.max}"${prop ? ` Value="${b(prop)}"` : ' Value="50"'} />`];
     }
+    case 'stepper':
+    case 'breadcrumb':
+      return [`${indent}<BreadcrumbBar AutomationProperties.Name="${escapeXmlAttr(v.label)}" />`];
+    case 'list':
+    case 'table':
+      return [
+        `${indent}<ListView Header="${escapeXmlAttr(v.label)}">`,
+        ...(v.viewKind === 'table' ? v.columns : v.items).map((it) => `${indent}    <x:String>${escapeXmlAttr(it)}</x:String>`),
+        `${indent}</ListView>`
+      ];
+    case 'tree_view':
+      return [
+        `${indent}<TreeView>`,
+        ...v.items.map((it) => `${indent}    <TreeViewNode Content="${escapeXmlAttr(it)}" />`),
+        `${indent}</TreeView>`
+      ];
+    case 'image':
+      return [`${indent}<Image Source="${escapeXmlAttr(v.src || 'ms-appx:///Assets/Logo.png')}" Height="120" Stretch="Uniform" />`];
     case 'divider':
       return [`${indent}<MenuFlyoutSeparator />`];
+    case 'spacer':
+      return [`${indent}<Border Height="${v.gap}" />`];
+    case 'rich_document':
+    case 'report_document':
+    case 'office_document':
+      return [`${indent}<RichEditBox Header="${escapeXmlAttr(v.label)}" MinHeight="120" />`];
+    case 'chart':
+    case 'canvas_2d':
+    case 'viewport_3d':
+    case 'physics_world':
+    case 'ui_shader_surface':
+    case 'shader_compute_studio':
+    case 'dynsys_scope_view':
+    case 'design_artboard_view':
+      return [`${indent}<Canvas x:Name="${v.pascal}Surface" MinHeight="160" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" AutomationProperties.Name="${escapeXmlAttr(v.label)}" />`];
     default:
-      return [`${indent}<TextBlock Text="${escapeXmlAttr(v.label)}" />`];
+      return [
+        `${indent}<Border Padding="10" CornerRadius="6" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">`,
+        `${indent}    <TextBlock Text="${escapeXmlAttr(`${v.label} (${v.rawKind})`)}" FontWeight="SemiBold" />`,
+        `${indent}</Border>`
+      ];
   }
 }
 
@@ -497,18 +638,61 @@ export const winuiCodegenPlugin: CodegenPlugin = {
 
 function renderWpfControl(v: IrViewNode, indent: string): string[] {
   switch (v.viewKind) {
-    case 'container': {
+    case 'container':
+    case 'conditional':
+    case 'dock_layout':
+    case 'dock_pane':
+    case 'tab_page':
+    case 'templated_control': {
       const orient = v.layoutDirection === 'horizontal' ? 'Horizontal' : 'Vertical';
       const inner = v.children.flatMap((ch) => renderWpfControl(ch, `${indent}    `));
+      return [`${indent}<StackPanel Orientation="${orient}" Margin="0,0,0,${v.gap}">`, ...inner, `${indent}</StackPanel>`];
+    }
+    case 'grid': {
+      const inner = v.children.flatMap((ch) => renderWpfControl(ch, `${indent}    `));
+      return [`${indent}<UniformGrid Columns="${v.gridColumns}" Margin="0,0,0,${v.gap}">`, ...inner, `${indent}</UniformGrid>`];
+    }
+    case 'split_view':
+    case 'drawer': {
+      const inner = v.children.flatMap((ch) => renderWpfControl(ch, `${indent}    `));
+      return [`${indent}<DockPanel LastChildFill="True" Margin="0,0,0,${v.gap}">`, ...inner, `${indent}</DockPanel>`];
+    }
+    case 'scroll': {
+      const inner = v.children.flatMap((ch) => renderWpfControl(ch, `${indent}        `));
+      return [`${indent}<ScrollViewer VerticalScrollBarVisibility="Auto">`, `${indent}    <StackPanel>`, ...inner, `${indent}    </StackPanel>`, `${indent}</ScrollViewer>`];
+    }
+    case 'card':
+    case 'modal': {
+      const inner = v.children.flatMap((ch) => renderWpfControl(ch, `${indent}        `));
       return [
-        `${indent}<StackPanel Orientation="${orient}" Margin="0,0,0,${v.gap}">`,
+        `${indent}<GroupBox Header="${escapeXmlAttr(v.label)}" Padding="${v.padding}" Margin="0,0,0,${v.gap}">`,
+        `${indent}    <StackPanel>`,
         ...inner,
-        `${indent}</StackPanel>`
+        `${indent}    </StackPanel>`,
+        `${indent}</GroupBox>`
       ];
     }
+    case 'accordion': {
+      const inner = v.children.flatMap((ch) => renderWpfControl(ch, `${indent}        `));
+      return [`${indent}<Expander Header="${escapeXmlAttr(v.label)}" IsExpanded="True">`, `${indent}    <StackPanel>`, ...inner, `${indent}    </StackPanel>`, `${indent}</Expander>`];
+    }
+    case 'tabs': {
+      const items = v.children.length
+        ? v.children.flatMap((ch) => [`${indent}    <TabItem Header="${escapeXmlAttr(ch.label)}">`, ...renderWpfControl(ch, `${indent}        `), `${indent}    </TabItem>`])
+        : v.tabs.map((t) => `${indent}    <TabItem Header="${escapeXmlAttr(t)}" />`);
+      return [`${indent}<TabControl Margin="0,0,0,8">`, ...items, `${indent}</TabControl>`];
+    }
+    case 'command_bar':
+    case 'navbar':
+    case 'nav_rail':
+    case 'ribbon':
+      return [`${indent}<ToolBar>`, ...v.items.map((it) => `${indent}    <Button Content="${escapeXmlAttr(it)}" />`), `${indent}</ToolBar>`];
     case 'heading':
       return [`${indent}<TextBlock Text="${escapeXmlAttr(v.label)}" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8" />`];
+    case 'stat':
     case 'badge':
+    case 'avatar':
+    case 'alert':
     case 'text': {
       const prop = v.boundComputed?.pascal || v.boundState?.pascal;
       if (prop) {
@@ -521,31 +705,36 @@ function renderWpfControl(v: IrViewNode, indent: string): string[] {
       }
       return [`${indent}<TextBlock Text="${escapeXmlAttr(v.label)}" Margin="0,0,0,6" />`];
     }
+    case 'code_block':
+      return [`${indent}<TextBox Text="${escapeXmlAttr(v.code)}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" Margin="0,0,0,8" />`];
     case 'button':
-      return [
-        `${indent}<Button Content="${escapeXmlAttr(v.label)}"${v.boundAction ? ` Command="{Binding ${v.boundAction.pascal}Command}"` : ''} Padding="12,6" Margin="0,0,0,8" />`
-      ];
-    case 'input': {
+      return [`${indent}<Button Content="${escapeXmlAttr(v.label)}"${v.boundAction ? ` Command="{Binding ${v.boundAction.pascal}Command}"` : ''} Padding="12,6" Margin="0,0,0,8" />`];
+    case 'input':
+    case 'textarea': {
       const prop = v.boundState?.pascal;
+      const multi = v.viewKind === 'textarea' ? ' AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"' : '';
       return [
         `${indent}<StackPanel Margin="0,0,0,8">`,
         `${indent}    <Label Content="${escapeXmlAttr(v.label)}" Padding="0,0,0,3" />`,
-        `${indent}    <TextBox${prop ? ` Text="{Binding ${prop}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"` : ''} Padding="6,4" />`,
+        `${indent}    <TextBox${prop ? ` Text="{Binding ${prop}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"` : ''}${multi} Padding="6,4" />`,
         `${indent}</StackPanel>`
       ];
     }
+    case 'date_picker':
+      return [`${indent}<DatePicker Margin="0,0,0,8" />`];
     case 'slider':
+    case 'rating':
       return [
         `${indent}<StackPanel Margin="0,0,0,8">`,
         `${indent}    <Label Content="${escapeXmlAttr(v.label)}" Padding="0,0,0,2" />`,
-        `${indent}    <Slider Minimum="${v.min}" Maximum="${v.max}" TickFrequency="${v.step}" IsSnapToTickEnabled="True"${v.boundState ? ` Value="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`,
+        `${indent}    <Slider Minimum="${v.min}" Maximum="${v.viewKind === 'rating' ? v.maxRating : v.max}" TickFrequency="${v.step}" IsSnapToTickEnabled="True"${v.boundState ? ` Value="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`,
         `${indent}</StackPanel>`
       ];
     case 'toggle':
-      return [
-        `${indent}<CheckBox Content="${escapeXmlAttr(v.label)}"${v.boundState ? ` IsChecked="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} Margin="0,0,0,8" />`
-      ];
+      return [`${indent}<CheckBox Content="${escapeXmlAttr(v.label)}"${v.boundState ? ` IsChecked="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} Margin="0,0,0,8" />`];
     case 'select':
+    case 'chip_group':
+    case 'color_picker':
       return [
         `${indent}<StackPanel Margin="0,0,0,8">`,
         `${indent}    <Label Content="${escapeXmlAttr(v.label)}" Padding="0,0,0,2" />`,
@@ -556,14 +745,30 @@ function renderWpfControl(v: IrViewNode, indent: string): string[] {
       ];
     case 'progress': {
       const prop = v.boundComputed?.pascal || v.boundState?.pascal;
-      return [
-        `${indent}<ProgressBar Height="14" Minimum="${v.min}" Maximum="${v.max}"${prop ? ` Value="{Binding ${prop}}"` : ' Value="50"'} Margin="0,0,0,8" />`
-      ];
+      return [`${indent}<ProgressBar Height="14" Minimum="${v.min}" Maximum="${v.max}"${prop ? ` Value="{Binding ${prop}}"` : ' Value="50"'} Margin="0,0,0,8" />`];
     }
+    case 'table':
+      return [`${indent}<DataGrid AutoGenerateColumns="True" MinHeight="120" Margin="0,0,0,8" />`];
+    case 'list':
+      return [`${indent}<ListBox Margin="0,0,0,8">`, ...v.items.map((it) => `${indent}    <ListBoxItem Content="${escapeXmlAttr(it)}" />`), `${indent}</ListBox>`];
+    case 'tree_view':
+      return [`${indent}<TreeView Margin="0,0,0,8">`, ...v.items.map((it) => `${indent}    <TreeViewItem Header="${escapeXmlAttr(it)}" />`), `${indent}</TreeView>`];
+    case 'rich_document':
+    case 'report_document':
+    case 'office_document':
+      return [`${indent}<RichTextBox MinHeight="120" Margin="0,0,0,8" />`];
+    case 'chart':
+    case 'canvas_2d':
+    case 'viewport_3d':
+    case 'physics_world':
+    case 'ui_shader_surface':
+    case 'dynsys_scope_view':
+    case 'design_artboard_view':
+      return [`${indent}<Canvas x:Name="${v.pascal}Canvas" MinHeight="150" Background="#111827" Margin="0,0,0,8" />`];
     case 'divider':
       return [`${indent}<Separator Margin="0,6" />`];
     default:
-      return [`${indent}<TextBlock Text="${escapeXmlAttr(v.label)}" Margin="0,0,0,6" />`];
+      return [`${indent}<Border BorderThickness="1" BorderBrush="#CBD5E1" Padding="8" Margin="0,0,0,6"><TextBlock Text="${escapeXmlAttr(`${v.label} (${v.rawKind})`)}" /></Border>`];
   }
 }
 
@@ -860,6 +1065,63 @@ export function generateWinFormsBundle(graph: SpecGraph, options?: Record<string
         syncLines.push(`        ${fName}.Value = Math.Clamp(ViewModel.${prop}, ${fName}.Minimum, ${fName}.Maximum);`);
       }
       yPos += 28;
+    } else if (v.viewKind === 'select' || v.viewKind === 'chip_group') {
+      fieldDecls.push(`    private ComboBox ${fName} = null!;`);
+      initBlocks.push(
+        `        ${fName} = new ComboBox { Width = 280, DropDownStyle = ComboBoxStyle.DropDownList };`,
+        `        ${fName}.Items.AddRange(new object[] { ${v.options.map(quotedCString).join(', ')} });`,
+        `        if (${fName}.Items.Count > 0) ${fName}.SelectedIndex = 0;`,
+        `        _rootPanel.Controls.Add(${fName});`
+      );
+      yPos += 34;
+    } else if (v.viewKind === 'date_picker') {
+      fieldDecls.push(`    private DateTimePicker ${fName} = null!;`);
+      initBlocks.push(`        ${fName} = new DateTimePicker { Width = 280 };`, `        _rootPanel.Controls.Add(${fName});`);
+      yPos += 34;
+    } else if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') {
+      fieldDecls.push(`    private RichTextBox ${fName} = null!;`);
+      initBlocks.push(`        ${fName} = new RichTextBox { Width = 320, Height = 84, Text = ${quotedCString(v.code || v.label)} };`, `        _rootPanel.Controls.Add(${fName});`);
+      yPos += 92;
+    } else if (v.viewKind === 'table') {
+      fieldDecls.push(`    private DataGridView ${fName} = null!;`);
+      initBlocks.push(
+        `        ${fName} = new DataGridView { Width = 360, Height = 120, ReadOnly = true };`,
+        ...v.columns.map((col, ci) => `        ${fName}.Columns.Add("col${ci}", ${quotedCString(col)});`),
+        `        _rootPanel.Controls.Add(${fName});`
+      );
+      yPos += 128;
+    } else if (v.viewKind === 'tree_view') {
+      fieldDecls.push(`    private TreeView ${fName} = null!;`);
+      initBlocks.push(
+        `        ${fName} = new TreeView { Width = 280, Height = 100 };`,
+        ...v.items.map((it) => `        ${fName}.Nodes.Add(${quotedCString(it)});`),
+        `        _rootPanel.Controls.Add(${fName});`
+      );
+      yPos += 108;
+    } else if (v.viewKind === 'list') {
+      fieldDecls.push(`    private ListBox ${fName} = null!;`);
+      initBlocks.push(
+        `        ${fName} = new ListBox { Width = 280, Height = 90 };`,
+        `        ${fName}.Items.AddRange(new object[] { ${v.items.map(quotedCString).join(', ')} });`,
+        `        _rootPanel.Controls.Add(${fName});`
+      );
+      yPos += 98;
+    } else if (v.viewKind === 'tabs') {
+      fieldDecls.push(`    private TabControl ${fName} = null!;`);
+      initBlocks.push(
+        `        ${fName} = new TabControl { Width = 340, Height = 90 };`,
+        ...v.tabs.map((t) => `        ${fName}.TabPages.Add(new TabPage(${quotedCString(t)}));`),
+        `        _rootPanel.Controls.Add(${fName});`
+      );
+      yPos += 98;
+    } else if (v.viewKind === 'chart' || v.viewKind === 'canvas_2d' || v.viewKind === 'viewport_3d' || v.viewKind === 'physics_world' || v.viewKind === 'ui_shader_surface' || v.viewKind === 'dynsys_scope_view' || v.viewKind === 'design_artboard_view') {
+      fieldDecls.push(`    private Panel ${fName} = null!;`);
+      initBlocks.push(`        ${fName} = new Panel { Width = 340, Height = 120, BorderStyle = BorderStyle.FixedSingle, BackColor = Color.FromArgb(18, 20, 26) };`, `        _rootPanel.Controls.Add(${fName});`);
+      yPos += 128;
+    } else {
+      fieldDecls.push(`    private GroupBox ${fName} = null!;`);
+      initBlocks.push(`        ${fName} = new GroupBox { Text = ${quotedCString(`${v.label} (${v.rawKind})`)}, Width = 320, Height = 46 };`, `        _rootPanel.Controls.Add(${fName});`);
+      yPos += 52;
     }
   });
 
@@ -1062,14 +1324,55 @@ export const winformsCodegenPlugin: CodegenPlugin = {
 
 function renderMauiControl(v: IrViewNode, indent: string): string[] {
   switch (v.viewKind) {
-    case 'container': {
+    case 'container':
+    case 'conditional':
+    case 'dock_layout':
+    case 'dock_pane':
+    case 'tab_page':
+    case 'templated_control': {
       const tag = v.layoutDirection === 'horizontal' ? 'HorizontalStackLayout' : 'VerticalStackLayout';
       const inner = v.children.flatMap((ch) => renderMauiControl(ch, `${indent}    `));
       return [`${indent}<${tag} Spacing="${v.gap}" Padding="${v.padding}">`, ...inner, `${indent}</${tag}>`];
     }
+    case 'grid': {
+      const inner = v.children.flatMap((ch) => renderMauiControl(ch, `${indent}    `));
+      return [`${indent}<Grid ColumnSpacing="${v.gap}" RowSpacing="${v.gap}" Padding="${v.padding}">`, ...inner, `${indent}</Grid>`];
+    }
+    case 'scroll': {
+      const inner = v.children.flatMap((ch) => renderMauiControl(ch, `${indent}        `));
+      return [`${indent}<ScrollView>`, `${indent}    <VerticalStackLayout Spacing="${v.gap}">`, ...inner, `${indent}    </VerticalStackLayout>`, `${indent}</ScrollView>`];
+    }
+    case 'card':
+    case 'modal':
+    case 'drawer':
+    case 'accordion':
+    case 'split_view': {
+      const inner = v.children.flatMap((ch) => renderMauiControl(ch, `${indent}        `));
+      return [
+        `${indent}<Border StrokeShape="RoundRectangle 8" Padding="${v.padding}" Stroke="#334155">`,
+        `${indent}    <VerticalStackLayout Spacing="${v.gap}">`,
+        `${indent}        <Label Text="${escapeXmlAttr(v.label)}" FontAttributes="Bold" />`,
+        ...inner,
+        `${indent}    </VerticalStackLayout>`,
+        `${indent}</Border>`
+      ];
+    }
+    case 'tabs':
+    case 'navbar':
+    case 'nav_rail':
+    case 'command_bar':
+    case 'ribbon':
+      return [
+        `${indent}<HorizontalStackLayout Spacing="6">`,
+        ...(v.tabs.length ? v.tabs : v.items).map((it) => `${indent}    <Button Text="${escapeXmlAttr(it)}" />`),
+        `${indent}</HorizontalStackLayout>`
+      ];
     case 'heading':
       return [`${indent}<Label Text="${escapeXmlAttr(v.label)}" FontSize="22" FontAttributes="Bold" />`];
+    case 'stat':
     case 'badge':
+    case 'avatar':
+    case 'alert':
     case 'text': {
       const prop = v.boundComputed?.pascal || v.boundState?.pascal;
       if (prop) {
@@ -1094,11 +1397,18 @@ function renderMauiControl(v: IrViewNode, indent: string): string[] {
         `${indent}</VerticalStackLayout>`
       ];
     }
+    case 'textarea':
+    case 'code_block':
+    case 'rich_document':
+      return [`${indent}<Editor Placeholder="${escapeXmlAttr(v.label)}" Text="${escapeXmlAttr(v.code)}" AutoSize="TextChanges" MinimumHeightRequest="84" />`];
+    case 'date_picker':
+      return [`${indent}<DatePicker />`];
     case 'slider':
+    case 'rating':
       return [
         `${indent}<VerticalStackLayout Spacing="2">`,
         `${indent}    <Label Text="${escapeXmlAttr(v.label)}" FontSize="12" />`,
-        `${indent}    <Slider Minimum="${v.min}" Maximum="${v.max}"${v.boundState ? ` Value="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`,
+        `${indent}    <Slider Minimum="${v.min}" Maximum="${v.viewKind === 'rating' ? v.maxRating : v.max}"${v.boundState ? ` Value="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`,
         `${indent}</VerticalStackLayout>`
       ];
     case 'toggle':
@@ -1109,6 +1419,8 @@ function renderMauiControl(v: IrViewNode, indent: string): string[] {
         `${indent}</HorizontalStackLayout>`
       ];
     case 'select':
+    case 'chip_group':
+    case 'color_picker':
       return [
         `${indent}<Picker Title="${escapeXmlAttr(v.label)}"${v.boundState ? ` SelectedItem="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''}>`,
         `${indent}    <Picker.ItemsSource>`,
@@ -1118,12 +1430,34 @@ function renderMauiControl(v: IrViewNode, indent: string): string[] {
         `${indent}    </Picker.ItemsSource>`,
         `${indent}</Picker>`
       ];
+    case 'list':
+    case 'table':
+    case 'tree_view':
+      return [
+        `${indent}<CollectionView>`,
+        `${indent}    <CollectionView.ItemsSource>`,
+        `${indent}        <x:Array Type="{x:Type x:String}">`,
+        ...(v.viewKind === 'table' ? v.columns : v.items).map((it) => `${indent}            <x:String>${escapeXmlAttr(it)}</x:String>`),
+        `${indent}        </x:Array>`,
+        `${indent}    </CollectionView.ItemsSource>`,
+        `${indent}</CollectionView>`
+      ];
+    case 'image':
+      return [`${indent}<Image Source="${escapeXmlAttr(v.src || 'dotnet_bot.png')}" HeightRequest="120" />`];
     case 'progress':
       return [`${indent}<ProgressBar Progress="0.5" />`];
+    case 'chart':
+    case 'canvas_2d':
+    case 'viewport_3d':
+    case 'physics_world':
+    case 'ui_shader_surface':
+    case 'dynsys_scope_view':
+    case 'design_artboard_view':
+      return [`${indent}<GraphicsView HeightRequest="140" />`];
     case 'divider':
       return [`${indent}<BoxView HeightRequest="1" Color="{AppThemeBinding Light=#E2E8F0, Dark=#334155}" />`];
     default:
-      return [`${indent}<Label Text="${escapeXmlAttr(v.label)}" />`];
+      return [`${indent}<Border StrokeShape="RoundRectangle 6" Padding="8"><Label Text="${escapeXmlAttr(`${v.label} (${v.rawKind})`)}" /></Border>`];
   }
 }
 

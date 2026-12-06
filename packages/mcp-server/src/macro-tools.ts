@@ -9,12 +9,14 @@ import {
   applyLayoutMode,
   applyOsHardwareSimEvent,
   auditDesignHeuristics,
+  auditGraphFeatureCoverage,
   autoFixDesignHeuristics,
   base64ToBytes,
   bytesToBase64,
   cloneGraph,
   clonePreset,
   createInitialOsHardwareRuntime,
+  evaluateAtomicRuntime,
   exportDesignFile,
   exportGraphToFigmaBundle,
   exportGraphToFigmaClipboardHtml,
@@ -650,6 +652,12 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
       },
       required: ['eventType']
     }
+  },
+  {
+    name: 'inspect_codegen_coverage',
+    description:
+      'Audits 220-node feature coverage, Tier-0 atomic primitives, active domain subsystems, and deterministic atomic runtime outputs for the active graph across all 26 LeanUI code generation targets.',
+    inputSchema: { type: 'object', properties: {} }
   }
 ];
 
@@ -2498,6 +2506,17 @@ export async function handleExtraMcpTool(
       return toolJsonResult({
         eventType: evType,
         runtime: updated
+      });
+    }
+
+    case 'inspect_codegen_coverage': {
+      const g = ctx.getGraph();
+      const coverage = auditGraphFeatureCoverage(g);
+      const atomicRuntime = evaluateAtomicRuntime(g);
+      return toolJsonResult({
+        coverage,
+        atomicRuntime,
+        totalCatalogKinds: ctx.allNodeKinds.length
       });
     }
 

@@ -1,5 +1,6 @@
 import {
   ExprEngine,
+  extractFullGraphSemantics,
   getDerivedEvaluationOrder,
   getIncomingEdge,
   getNodeById,
@@ -12,6 +13,7 @@ import {
   sanitizeIdent,
   toPascalCase,
   type ExprAst,
+  type FullGraphSemantics,
   type GraphNode,
   type LeanType,
   type SpecGraph
@@ -70,18 +72,71 @@ export interface IrInvariant {
 
 export type IrViewKind =
   | 'container'
+  | 'grid'
+  | 'split_view'
+  | 'scroll'
+  | 'card'
+  | 'modal'
+  | 'drawer'
+  | 'accordion'
+  | 'conditional'
+  | 'tabs'
+  | 'tab_page'
+  | 'dock_layout'
+  | 'dock_pane'
+  | 'navbar'
+  | 'nav_rail'
+  | 'command_bar'
   | 'heading'
   | 'text'
+  | 'stat'
   | 'badge'
+  | 'avatar'
+  | 'code_block'
+  | 'alert'
   | 'button'
   | 'input'
+  | 'textarea'
   | 'slider'
   | 'toggle'
   | 'select'
+  | 'date_picker'
+  | 'color_picker'
+  | 'rating'
+  | 'chip_group'
   | 'progress'
+  | 'stepper'
+  | 'breadcrumb'
+  | 'list'
+  | 'table'
+  | 'tree_view'
+  | 'chart'
   | 'image'
   | 'divider'
   | 'spacer'
+  | 'templated_control'
+  | 'ui_atom'
+  | 'canvas_2d'
+  | 'viewport_3d'
+  | 'physics_world'
+  | 'rich_document'
+  | 'audio_editor'
+  | 'video_editor'
+  | 'ribbon'
+  | 'report_document'
+  | 'form_builder'
+  | 'office_document'
+  | 'db_workbench'
+  | 'hmi_dcs_console'
+  | 'hmi_trend_historian'
+  | 'ui_shader_surface'
+  | 'shader_compute_studio'
+  | 'matrix_workbench_view'
+  | 'dynsys_scope_view'
+  | 'design_artboard_view'
+  | 'design_system_board'
+  | 'os_integration_workbench'
+  | 'hw_mobile_workbench'
   | 'generic';
 
 export interface IrViewNode {
@@ -102,6 +157,19 @@ export interface IrViewNode {
   max: number;
   step: number;
   options: string[];
+  columns: string[];
+  items: string[];
+  tabs: string[];
+  severity: string;
+  code: string;
+  language: string;
+  unit: string;
+  trend: string;
+  maxRating: number;
+  src: string;
+  atomTag: string;
+  chartValues: number[];
+  gridColumns: number;
   boundState?: IrStateField;
   boundComputed?: IrComputedField;
   boundAction?: IrAction;
@@ -118,6 +186,8 @@ export interface IrDomainSummary {
   actionCount: number;
   invariantCount: number;
   viewCount: number;
+  atomicCount: number;
+  activeDomains: string[];
   advancedKinds: string[];
 }
 
@@ -135,6 +205,7 @@ export interface CodegenGraphIR {
   stateByName: Map<string, IrStateField>;
   computedByName: Map<string, IrComputedField>;
   actionById: Map<string, IrAction>;
+  fullSemantics: FullGraphSemantics;
   summary: IrDomainSummary;
 }
 
@@ -179,37 +250,207 @@ export function quotedCString(value: string): string {
 function classifyViewKind(node: GraphNode): IrViewKind {
   const rec = node as unknown as Record<string, unknown>;
   const k = String(node.kind);
-  if (k === 'container' || k === 'card' || k === 'row' || k === 'column' || k === 'grid' || k === 'scroll_view' || k === 'tabs' || k === 'design_page' || k === 'design_frame' || k === 'expander') {
-    return 'container';
+  switch (k) {
+    case 'container':
+    case 'row':
+    case 'column':
+    case 'design_page':
+    case 'design_frame':
+    case 'app_preview':
+    case 'template_preview':
+      return 'container';
+    case 'grid':
+      return 'grid';
+    case 'split_view':
+      return 'split_view';
+    case 'scroll':
+    case 'scroll_view':
+      return 'scroll';
+    case 'card':
+      return 'card';
+    case 'modal':
+      return 'modal';
+    case 'drawer':
+      return 'drawer';
+    case 'accordion':
+    case 'expander':
+      return 'accordion';
+    case 'conditional':
+      return 'conditional';
+    case 'tabs':
+    case 'tab_view':
+      return 'tabs';
+    case 'tab_page':
+      return 'tab_page';
+    case 'dock_layout':
+      return 'dock_layout';
+    case 'dock_pane':
+      return 'dock_pane';
+    case 'navbar':
+      return 'navbar';
+    case 'nav_rail':
+      return 'nav_rail';
+    case 'command_bar':
+      return 'command_bar';
+    case 'heading':
+      return 'heading';
+    case 'text':
+      return rec.variant === 'heading' || rec.variant === 'h1' || rec.variant === 'h2' ? 'heading' : 'text';
+    case 'label':
+      return 'text';
+    case 'stat':
+      return 'stat';
+    case 'badge':
+    case 'status_pill':
+    case 'chip':
+      return 'badge';
+    case 'avatar':
+      return 'avatar';
+    case 'code_block':
+      return 'code_block';
+    case 'alert':
+      return 'alert';
+    case 'button':
+    case 'icon_button':
+    case 'ribbon_button':
+      return 'button';
+    case 'input':
+    case 'text_input':
+    case 'number_input':
+    case 'search_box':
+      return 'input';
+    case 'textarea':
+      return 'textarea';
+    case 'slider':
+    case 'range':
+      return 'slider';
+    case 'toggle':
+    case 'checkbox':
+    case 'switch':
+      return 'toggle';
+    case 'select':
+    case 'dropdown':
+    case 'combo_box':
+    case 'radio_group':
+      return 'select';
+    case 'date_picker':
+      return 'date_picker';
+    case 'color_picker':
+      return 'color_picker';
+    case 'rating':
+      return 'rating';
+    case 'chip_group':
+      return 'chip_group';
+    case 'progress':
+    case 'progress_bar':
+    case 'gauge':
+      return 'progress';
+    case 'stepper':
+      return 'stepper';
+    case 'breadcrumb':
+      return 'breadcrumb';
+    case 'list':
+      return 'list';
+    case 'table':
+      return 'table';
+    case 'tree_view':
+      return 'tree_view';
+    case 'chart':
+      return 'chart';
+    case 'image':
+      return 'image';
+    case 'divider':
+    case 'separator':
+      return 'divider';
+    case 'spacer':
+      return 'spacer';
+    case 'templated_control':
+      return 'templated_control';
+    case 'ui_atom':
+      return 'ui_atom';
+    case 'canvas_2d':
+      return 'canvas_2d';
+    case 'viewport_3d':
+      return 'viewport_3d';
+    case 'physics_world':
+      return 'physics_world';
+    case 'rich_document':
+      return 'rich_document';
+    case 'audio_editor':
+      return 'audio_editor';
+    case 'video_editor':
+      return 'video_editor';
+    case 'ribbon':
+      return 'ribbon';
+    case 'report_document':
+      return 'report_document';
+    case 'form_builder':
+      return 'form_builder';
+    case 'office_document':
+      return 'office_document';
+    case 'db_workbench':
+      return 'db_workbench';
+    case 'hmi_dcs_console':
+      return 'hmi_dcs_console';
+    case 'hmi_trend_historian':
+      return 'hmi_trend_historian';
+    case 'ui_shader_surface':
+      return 'ui_shader_surface';
+    case 'shader_compute_studio':
+      return 'shader_compute_studio';
+    case 'matrix_workbench_view':
+      return 'matrix_workbench_view';
+    case 'dynsys_scope_view':
+      return 'dynsys_scope_view';
+    case 'design_artboard_view':
+      return 'design_artboard_view';
+    case 'design_system_board':
+      return 'design_system_board';
+    case 'os_integration_workbench':
+      return 'os_integration_workbench';
+    case 'hw_mobile_workbench':
+      return 'hw_mobile_workbench';
+    case 'view': {
+      const vt = String(rec.viewType || rec.controlKind || 'text').toLowerCase();
+      if (vt === 'container' || vt === 'stack' || vt === 'card' || vt === 'row' || vt === 'column') return 'container';
+      if (vt === 'grid') return 'grid';
+      if (vt === 'heading' || vt === 'title') return 'heading';
+      if (vt === 'badge' || vt === 'pill') return 'badge';
+      if (vt === 'button') return 'button';
+      if (vt === 'input' || vt === 'textbox' || vt === 'number') return 'input';
+      if (vt === 'textarea') return 'textarea';
+      if (vt === 'slider') return 'slider';
+      if (vt === 'toggle' || vt === 'checkbox' || vt === 'switch') return 'toggle';
+      if (vt === 'select' || vt === 'combobox' || vt === 'dropdown') return 'select';
+      if (vt === 'progress' || vt === 'progressbar') return 'progress';
+      if (vt === 'image') return 'image';
+      if (vt === 'divider' || vt === 'separator') return 'divider';
+      return 'text';
+    }
+    default:
+      return 'generic';
   }
-  if (k === 'heading' || (k === 'text' && rec.variant === 'heading')) return 'heading';
-  if (k === 'badge' || k === 'status_pill' || k === 'chip') return 'badge';
-  if (k === 'text' || k === 'label' || k === 'code_block') return 'text';
-  if (k === 'button' || k === 'icon_button' || k === 'ribbon_button') return 'button';
-  if (k === 'input' || k === 'text_input' || k === 'number_input' || k === 'search_box') return 'input';
-  if (k === 'slider' || k === 'range') return 'slider';
-  if (k === 'toggle' || k === 'checkbox' || k === 'switch') return 'toggle';
-  if (k === 'select' || k === 'dropdown' || k === 'combo_box' || k === 'radio_group') return 'select';
-  if (k === 'progress' || k === 'progress_bar' || k === 'gauge') return 'progress';
-  if (k === 'image' || k === 'avatar') return 'image';
-  if (k === 'divider' || k === 'separator') return 'divider';
-  if (k === 'spacer') return 'spacer';
-  if (k === 'view') {
-    const vt = String(rec.viewType || rec.controlKind || 'text').toLowerCase();
-    if (vt === 'container' || vt === 'stack' || vt === 'card' || vt === 'row' || vt === 'column' || vt === 'grid') return 'container';
-    if (vt === 'heading' || vt === 'title') return 'heading';
-    if (vt === 'badge' || vt === 'pill') return 'badge';
-    if (vt === 'button') return 'button';
-    if (vt === 'input' || vt === 'textbox' || vt === 'number') return 'input';
-    if (vt === 'slider') return 'slider';
-    if (vt === 'toggle' || vt === 'checkbox' || vt === 'switch') return 'toggle';
-    if (vt === 'select' || vt === 'combobox' || vt === 'dropdown') return 'select';
-    if (vt === 'progress' || vt === 'progressbar') return 'progress';
-    if (vt === 'image') return 'image';
-    if (vt === 'divider' || vt === 'separator') return 'divider';
-    return 'text';
-  }
-  return 'generic';
+}
+
+export function isIrContainerLike(vk: IrViewKind): boolean {
+  return (
+    vk === 'container' ||
+    vk === 'grid' ||
+    vk === 'split_view' ||
+    vk === 'scroll' ||
+    vk === 'card' ||
+    vk === 'modal' ||
+    vk === 'drawer' ||
+    vk === 'accordion' ||
+    vk === 'conditional' ||
+    vk === 'tabs' ||
+    vk === 'tab_page' ||
+    vk === 'dock_layout' ||
+    vk === 'dock_pane' ||
+    vk === 'nav_rail' ||
+    vk === 'command_bar' ||
+    vk === 'templated_control'
+  );
 }
 
 /**
@@ -392,17 +633,36 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
     const label = String(rec.label ?? rec.text ?? rec.title ?? rawName);
     const placeholder = String(rec.placeholder ?? '');
     const layoutDirection =
-      rec.layout === 'horizontal' || rec.direction === 'horizontal' || String(vn.kind) === 'row' ? 'horizontal' : 'vertical';
+      rec.layout === 'horizontal' || rec.direction === 'horizontal' || String(vn.kind) === 'row' || String(vn.kind) === 'navbar' || String(vn.kind) === 'command_bar' || String(vn.kind) === 'split_view'
+        ? 'horizontal'
+        : 'vertical';
     const gap = typeof rec.gap === 'number' ? rec.gap : 10;
     const padding = typeof rec.padding === 'number' ? rec.padding : 16;
     const min = typeof rec.min === 'number' ? rec.min : 0;
     const max = typeof rec.max === 'number' ? rec.max : 100;
     const step = typeof rec.step === 'number' ? rec.step : 1;
-    const options = Array.isArray(rec.options)
-      ? rec.options.map((o) => String(o))
-      : typeof rec.options === 'string' && rec.options.trim()
-        ? rec.options.split(',').map((s) => s.trim()).filter(Boolean)
-        : ['Option A', 'Option B'];
+    const parseStrList = (raw: unknown, fallback: string[]): string[] =>
+      Array.isArray(raw)
+        ? raw.map((o) => (typeof o === 'object' && o !== null ? String((o as Record<string, unknown>).label ?? (o as Record<string, unknown>).title ?? (o as Record<string, unknown>).name ?? JSON.stringify(o)) : String(o)))
+        : typeof raw === 'string' && raw.trim()
+          ? raw.split(',').map((s) => s.trim()).filter(Boolean)
+          : fallback;
+    const options = parseStrList(rec.options ?? rec.chips, ['Option A', 'Option B']);
+    const columns = parseStrList(rec.columns, ['Name', 'Value', 'Status']);
+    const items = parseStrList(rec.items ?? rec.links ?? rec.steps ?? rec.crumbs ?? rec.nodes, ['Item 1', 'Item 2', 'Item 3']);
+    const tabs = parseStrList(rec.tabs, ['Overview', 'Details']);
+    const severity = String(rec.severity ?? rec.variant ?? 'info');
+    const code = String(rec.staticCode ?? rec.code ?? rec.snippet ?? '-- verified specification');
+    const language = String(rec.language ?? 'lean');
+    const unit = String(rec.unit ?? '');
+    const trend = String(rec.trend ?? rec.delta ?? '');
+    const maxRating = typeof rec.maxRating === 'number' ? rec.maxRating : 5;
+    const src = String(rec.src ?? rec.url ?? '');
+    const atomTag = String(rec.elementTag ?? rec.tag ?? 'div');
+    const chartValues = Array.isArray(rec.values)
+      ? (rec.values as unknown[]).map((n) => Number(n) || 0)
+      : [24, 48, 36, 62, 54, 78];
+    const gridColumns = typeof rec.columns === 'number' ? Math.max(1, rec.columns) : 2;
 
     const irView: IrViewNode = {
       id: vn.id,
@@ -422,6 +682,19 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
       max,
       step,
       options,
+      columns,
+      items,
+      tabs,
+      severity,
+      code,
+      language,
+      unit,
+      trend,
+      maxRating,
+      src,
+      atomTag,
+      chartValues,
+      gridColumns,
       boundState,
       boundComputed,
       boundAction,
@@ -433,15 +706,45 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
     return irView;
   };
 
+  const fullSemantics = extractFullGraphSemantics(graph);
   const rootViewNodes = getRootViews(graph);
   const rootViews = rootViewNodes.map((vn) => buildView(vn));
 
+  const mkSynthView = (
+    patch: Pick<IrViewNode, 'id' | 'name' | 'ident' | 'pascal' | 'camel' | 'snake' | 'rawKind' | 'viewKind' | 'label' | 'rawNode'> &
+      Partial<IrViewNode>
+  ): IrViewNode => ({
+    placeholder: '',
+    layoutDirection: 'vertical',
+    gap: 8,
+    padding: 8,
+    min: 0,
+    max: 100,
+    step: 1,
+    options: [],
+    columns: ['Name', 'Value'],
+    items: [],
+    tabs: [],
+    severity: 'info',
+    code: '',
+    language: 'lean',
+    unit: '',
+    trend: '',
+    maxRating: 5,
+    src: '',
+    atomTag: 'div',
+    chartValues: [24, 48, 36, 62],
+    gridColumns: 2,
+    children: [],
+    ...patch
+  });
+
   // Synthesize clean fallback UI controls if a pure logic/state/domain graph has zero ViewNodes
-  if (rootViews.length === 0 && (states.length > 0 || computeds.length > 0 || actions.length > 0)) {
+  if (rootViews.length === 0 && (states.length > 0 || computeds.length > 0 || actions.length > 0 || graph.nodes.length > 0)) {
     const synthChildren: IrViewNode[] = [];
     for (const s of states) {
       const vk: IrViewKind = s.leanType === 'Bool' ? 'toggle' : 'input';
-      const v: IrViewNode = {
+      const v = mkSynthView({
         id: `synth_${s.id}`,
         name: s.name,
         ident: s.ident,
@@ -452,22 +755,14 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
         viewKind: vk,
         label: s.pascal,
         placeholder: s.pascal,
-        layoutDirection: 'vertical',
-        gap: 8,
-        padding: 8,
-        min: 0,
-        max: 100,
-        step: 1,
-        options: [],
         boundState: s,
-        children: [],
         rawNode: s.rawNode
-      };
+      });
       synthChildren.push(v);
       allViews.push(v);
     }
     for (const c of computeds) {
-      const v: IrViewNode = {
+      const v = mkSynthView({
         id: `synth_${c.id}`,
         name: c.name,
         ident: c.ident,
@@ -477,23 +772,14 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
         rawKind: 'text',
         viewKind: 'text',
         label: `${c.pascal}:`,
-        placeholder: '',
-        layoutDirection: 'vertical',
-        gap: 8,
-        padding: 8,
-        min: 0,
-        max: 100,
-        step: 1,
-        options: [],
         boundComputed: c,
-        children: [],
         rawNode: c.rawNode
-      };
+      });
       synthChildren.push(v);
       allViews.push(v);
     }
     for (const a of actions) {
-      const v: IrViewNode = {
+      const v = mkSynthView({
         id: `synth_${a.id}`,
         name: a.name,
         ident: a.ident,
@@ -503,22 +789,13 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
         rawKind: 'button',
         viewKind: 'button',
         label: a.pascal,
-        placeholder: '',
-        layoutDirection: 'vertical',
-        gap: 8,
-        padding: 8,
-        min: 0,
-        max: 100,
-        step: 1,
-        options: [],
         boundAction: a,
-        children: [],
         rawNode: a.rawNode
-      };
+      });
       synthChildren.push(v);
       allViews.push(v);
     }
-    const rootSynth: IrViewNode = {
+    const rootSynth = mkSynthView({
       id: 'synth_root',
       name: `${appIdent}Container`,
       ident: `${appIdent}Container`,
@@ -528,17 +805,11 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
       rawKind: 'container',
       viewKind: 'container',
       label: title,
-      placeholder: '',
-      layoutDirection: 'vertical',
       gap: 12,
       padding: 16,
-      min: 0,
-      max: 100,
-      step: 1,
-      options: [],
       children: synthChildren,
       rawNode: graph.nodes[0] || ({ id: 'synth_root', kind: 'container', name: title, x: 0, y: 0 } as unknown as GraphNode)
-    };
+    });
     rootViews.push(rootSynth);
     allViews.unshift(rootSynth);
   }
@@ -560,6 +831,7 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
     stateByName,
     computedByName,
     actionById,
+    fullSemantics,
     summary: {
       totalNodes: graph.nodes.length,
       totalEdges: graph.edges.length,
@@ -568,6 +840,8 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
       actionCount: actions.length,
       invariantCount: invariants.length,
       viewCount: allViews.length,
+      atomicCount: fullSemantics.atomicNodeCount,
+      activeDomains: fullSemantics.activeDomains,
       advancedKinds
     }
   };
@@ -819,3 +1093,189 @@ export function transpileExprToSwift(expr: string, ir: CodegenGraphIR, hint?: Le
     return hint === 'Bool' ? 'true' : hint === 'String' ? '""' : '0';
   }
 }
+
+/* =========================================================================
+ * EXTENDED MULTI-LANGUAGE EXPRESSION TRANSPILERS
+ * (Kotlin · Java · TypeScript/AS3 · Rust · C · Fortran · COBOL)
+ * ========================================================================= */
+
+type TargetExprLang = 'kotlin' | 'java' | 'ts' | 'rust' | 'c' | 'fortran' | 'cobol';
+
+function astToLang(node: ExprAst, ir: CodegenGraphIR, lang: TargetExprLang, selfPrefix: string, hint?: LeanType): string {
+  switch (node.kind) {
+    case 'literal':
+      if (node.valueType === 'boolean') {
+        if (lang === 'fortran') return node.value ? '.true.' : '.false.';
+        if (lang === 'c' || lang === 'cobol') return node.value ? '1' : '0';
+        return node.value ? 'true' : 'false';
+      }
+      if (node.valueType === 'number') return String(Math.trunc(Number(node.value)));
+      if (lang === 'rust') return `String::from(${quotedCString(String(node.value))})`;
+      return quotedCString(String(node.value));
+    case 'ident': {
+      const st = ir.stateByName.get(node.name);
+      if (st) {
+        if (lang === 'rust' || lang === 'c' || lang === 'fortran') return `${selfPrefix}${st.snake}`;
+        if (lang === 'cobol') return `WS-${st.snake.toUpperCase().replace(/_/g, '-')}`;
+        return `${selfPrefix}${st.camel}`;
+      }
+      const cmp = ir.computedByName.get(node.name);
+      if (cmp) {
+        if (lang === 'rust' || lang === 'c' || lang === 'fortran') return `${selfPrefix}${cmp.snake}()`;
+        if (lang === 'cobol') return `WS-${cmp.snake.toUpperCase().replace(/_/g, '-')}`;
+        if (lang === 'java') return `${selfPrefix}get${cmp.pascal}()`;
+        return `${selfPrefix}${cmp.camel}`;
+      }
+      if (node.name === 'true' || node.name === 'false') {
+        if (lang === 'fortran') return node.name === 'true' ? '.true.' : '.false.';
+        if (lang === 'c' || lang === 'cobol') return node.name === 'true' ? '1' : '0';
+        return node.name;
+      }
+      if (lang === 'rust' || lang === 'c' || lang === 'fortran') return toSnakeCase(node.name);
+      if (lang === 'cobol') return `WS-${toSnakeCase(node.name).toUpperCase().replace(/_/g, '-')}`;
+      return toCamelCase(node.name);
+    }
+    case 'member': {
+      const obj = astToLang(node.object, ir, lang, selfPrefix);
+      if (node.property === 'length') {
+        if (lang === 'rust') return `(${obj}.len() as i64)`;
+        if (lang === 'java') return `${obj}.length()`;
+        if (lang === 'fortran') return `len_trim(${obj})`;
+        if (lang === 'c') return `(int)strlen(${obj})`;
+        return `${obj}.length`;
+      }
+      return `${obj}.${toCamelCase(node.property)}`;
+    }
+    case 'unary': {
+      const a = astToLang(node.arg, ir, lang, selfPrefix);
+      if (node.op === '!') {
+        if (lang === 'fortran') return `(.not. (${a}))`;
+        if (lang === 'cobol') return `(NOT (${a}))`;
+        return `!(${a})`;
+      }
+      return `-(${a})`;
+    }
+    case 'binary': {
+      const l = astToLang(node.left, ir, lang, selfPrefix);
+      const r = astToLang(node.right, ir, lang, selfPrefix);
+      if (node.op === '/' && lang !== 'fortran' && lang !== 'cobol') {
+        return lang === 'rust'
+          ? `(if (${r}) == 0 { 0 } else { (${l}) / (${r}) })`
+          : lang === 'kotlin'
+            ? `(if ((${r}) == 0) 0 else (${l}) / (${r}))`
+            : `((${r}) == 0 ? 0 : (${l}) / (${r}))`;
+      }
+      if (node.op === '%' && lang !== 'fortran' && lang !== 'cobol') {
+        return lang === 'rust'
+          ? `(if (${r}) == 0 { 0 } else { (${l}) % (${r}) })`
+          : lang === 'kotlin'
+            ? `(if ((${r}) == 0) 0 else (${l}) % (${r}))`
+            : `((${r}) == 0 ? 0 : (${l}) % (${r}))`;
+      }
+      if (lang === 'fortran') {
+        const fOp =
+          node.op === '===' || node.op === '==' ? '==' :
+          node.op === '!==' || node.op === '!=' ? '/=' :
+          node.op === '&&' ? '.and.' :
+          node.op === '||' ? '.or.' :
+          node.op === '%' ? 'mod' : node.op;
+        if (fOp === 'mod') return `mod(${l}, max(1, ${r}))`;
+        return `(${l} ${fOp} ${r})`;
+      }
+      if (lang === 'cobol') {
+        const cOp =
+          node.op === '===' || node.op === '==' ? '=' :
+          node.op === '!==' || node.op === '!=' ? 'NOT =' :
+          node.op === '&&' ? 'AND' :
+          node.op === '||' ? 'OR' : node.op;
+        return `(${l} ${cOp} ${r})`;
+      }
+      const op = node.op === '===' ? '==' : node.op === '!==' ? '!=' : node.op;
+      if (op === '-' && hint === 'Nat') {
+        if (lang === 'kotlin') return `maxOf(0, (${l}) - (${r}))`;
+        if (lang === 'java') return `Math.max(0, (${l}) - (${r}))`;
+        if (lang === 'rust') return `((${l}) - (${r})).max(0)`;
+        if (lang === 'ts') return `Math.max(0, (${l}) - (${r}))`;
+        if (lang === 'c') return `(((${l}) - (${r})) < 0 ? 0 : ((${l}) - (${r})))`;
+      }
+      return `(${l} ${op} ${r})`;
+    }
+    case 'ternary': {
+      const t = astToLang(node.test, ir, lang, selfPrefix);
+      const c = astToLang(node.consequent, ir, lang, selfPrefix, hint);
+      const a = astToLang(node.alternate, ir, lang, selfPrefix, hint);
+      if (lang === 'kotlin') return `(if (${t}) (${c}) else (${a}))`;
+      if (lang === 'rust') return `(if ${t} { ${c} } else { ${a} })`;
+      if (lang === 'fortran') return `merge(${c}, ${a}, ${t})`;
+      if (lang === 'cobol') return c;
+      return `((${t}) ? (${c}) : (${a}))`;
+    }
+    case 'call': {
+      const args = node.args.map((a) => astToLang(a, ir, lang, selfPrefix));
+      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+        const m = node.callee.property;
+        if (lang === 'kotlin') {
+          if (m === 'min') return `minOf(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'max') return `maxOf(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'abs') return `kotlin.math.abs(${args[0] ?? '0'})`;
+        } else if (lang === 'rust') {
+          if (m === 'min') return `(${args[0] ?? '0'}).min(${args[1] ?? '0'})`;
+          if (m === 'max') return `(${args[0] ?? '0'}).max(${args[1] ?? '0'})`;
+          if (m === 'abs') return `(${args[0] ?? '0'}).abs()`;
+        } else if (lang === 'fortran') {
+          if (m === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'abs') return `abs(${args[0] ?? '0'})`;
+        } else if (lang === 'c') {
+          if (m === 'abs') return `abs(${args[0] ?? '0'})`;
+        } else {
+          if (m === 'min') return `Math.min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'max') return `Math.max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'abs') return `Math.abs(${args[0] ?? '0'})`;
+        }
+      }
+      return args[0] ?? '0';
+    }
+    default:
+      return '0';
+  }
+}
+
+function transpileExprForLang(
+  expr: string,
+  ir: CodegenGraphIR,
+  lang: TargetExprLang,
+  selfPrefix = '',
+  hint?: LeanType
+): string {
+  try {
+    const ast = ExprEngine.parse(expr);
+    const out = astToLang(ast, ir, lang, selfPrefix, hint);
+    if (hint === 'Nat') {
+      if (lang === 'kotlin') return `maxOf(0, ${out})`;
+      if (lang === 'java' || lang === 'ts') return `Math.max(0, ${out})`;
+      if (lang === 'rust') return `(${out}).max(0)`;
+      if (lang === 'fortran') return `max(0, ${out})`;
+    }
+    return out;
+  } catch {
+    if (hint === 'Bool') return lang === 'fortran' ? '.true.' : lang === 'c' || lang === 'cobol' ? '1' : 'true';
+    if (hint === 'String') return lang === 'rust' ? 'String::new()' : '""';
+    return '0';
+  }
+}
+
+export const transpileExprToKotlin = (expr: string, ir: CodegenGraphIR, hint?: LeanType, selfPrefix = '') =>
+  transpileExprForLang(expr, ir, 'kotlin', selfPrefix, hint);
+export const transpileExprToJava = (expr: string, ir: CodegenGraphIR, hint?: LeanType, selfPrefix = '') =>
+  transpileExprForLang(expr, ir, 'java', selfPrefix, hint);
+export const transpileExprToTs = (expr: string, ir: CodegenGraphIR, hint?: LeanType, selfPrefix = '') =>
+  transpileExprForLang(expr, ir, 'ts', selfPrefix, hint);
+export const transpileExprToRust = (expr: string, ir: CodegenGraphIR, hint?: LeanType, selfPrefix = 'self.') =>
+  transpileExprForLang(expr, ir, 'rust', selfPrefix, hint);
+export const transpileExprToC = (expr: string, ir: CodegenGraphIR, hint?: LeanType, selfPrefix = 'vm->') =>
+  transpileExprForLang(expr, ir, 'c', selfPrefix, hint);
+export const transpileExprToFortran = (expr: string, ir: CodegenGraphIR, hint?: LeanType, selfPrefix = 'vm%') =>
+  transpileExprForLang(expr, ir, 'fortran', selfPrefix, hint);
+export const transpileExprToCobol = (expr: string, ir: CodegenGraphIR, hint?: LeanType) =>
+  transpileExprForLang(expr, ir, 'cobol', '', hint);

@@ -1235,6 +1235,96 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
           ? `${indent}TextBlock { text: ${rsStr(node.kind === 'table' ? 'Data Table' : 'List View')} }`
           : `${indent}text_block().text(${rsStr(node.kind === 'table' ? 'Data Table' : 'List View')})`;
       }
+      case 'modal':
+      case 'drawer': {
+        const inner = children.length
+          ? children.map((ch) => emitNode(ch, next, depth + 1))
+          : [syntax === 'rsx' ? `${next}TextBlock { text: ${rsStr(node.title || node.name)} }` : `${next}text_block().text(${rsStr(node.title || node.name)})`];
+        return syntax === 'rsx'
+          ? wrapRsx('Border', ['corner_radius: 8.0', 'padding: 12.0'], inner)
+          : wrapBuilder('border', ['corner_radius(8.0)', 'padding(12.0)'], inner);
+      }
+      case 'conditional': {
+        const inner = children.length
+          ? children.map((ch) => emitNode(ch, next, depth + 1))
+          : [syntax === 'rsx' ? `${next}TextBlock { text: ${rsStr(node.name)} }` : `${next}text_block().text(${rsStr(node.name)})`];
+        return syntax === 'rsx'
+          ? wrapRsx('StackPanel', ['orientation: Orientation::Vertical', 'spacing: 6.0'], inner)
+          : wrapBuilder('stack_panel', ['orientation(Orientation::Vertical)', 'spacing(6.0)'], inner);
+      }
+      case 'tabs': {
+        const items = (node.tabs || ['Overview', 'Details']).map((lbl, idx) => {
+          const body = children[idx]
+            ? emitNode(children[idx], `${next}    `, depth + 1)
+            : syntax === 'rsx'
+              ? `${next}    TextBlock { text: ${rsStr(lbl)} }`
+              : `${next}    text_block().text(${rsStr(lbl)})`;
+          return syntax === 'rsx'
+            ? wrapRsx('TabItem', [`header: ${rsStr(lbl)}`], [body])
+            : wrapBuilder('tab_item', [`header(${rsStr(lbl)})`], [body]);
+        });
+        return syntax === 'rsx' ? wrapRsx('TabControl', ['selected_index: 0i32'], items) : wrapBuilder('tab_control', ['selected_index(0i32)'], items);
+      }
+      case 'stat': {
+        const valBound = getBoundExpr(node.id, 'value');
+        const txt = valBound ? `format!("{}: {}", ${rsStr(node.label || node.name)}, ${valBound.expr})` : rsStr(`${node.label || node.name}: ${node.unit || '0'}`);
+        return syntax === 'rsx' ? `${indent}TextBlock { text: ${txt}, font_size: 18.0 }` : `${indent}text_block().text(${txt}).font_size(18.0)`;
+      }
+      case 'chart': {
+        return syntax === 'rsx'
+          ? `${indent}Border { corner_radius: 6.0, padding: 8.0, TextBlock { text: ${rsStr(`${node.title || node.name} (${node.chartType || 'line'} chart)`)} } }`
+          : `${indent}border().corner_radius(6.0).padding(8.0).child(text_block().text(${rsStr(`${node.title || node.name} (${node.chartType || 'line'} chart)`)}))`;
+      }
+      case 'code_block': {
+        return syntax === 'rsx'
+          ? `${indent}TextBox { text: ${rsStr(node.staticCode || '')}, is_read_only: true }`
+          : `${indent}text_box().text(${rsStr(node.staticCode || '')}).is_read_only(true)`;
+      }
+      case 'image': {
+        return syntax === 'rsx'
+          ? `${indent}Image { source: ${rsStr(node.src || '')} }`
+          : `${indent}image().source(${rsStr(node.src || '')})`;
+      }
+      case 'stepper':
+      case 'breadcrumb': {
+        const rawItems = node.kind === 'stepper' ? node.steps || ['Step 1', 'Step 2'] : node.items || ['Home', 'Details'];
+        const chips = rawItems.map((it) =>
+          syntax === 'rsx' ? `${next}TextBlock { text: ${rsStr(String(it))} }` : `${next}text_block().text(${rsStr(String(it))})`
+        );
+        return syntax === 'rsx'
+          ? wrapRsx('StackPanel', ['orientation: Orientation::Horizontal', 'spacing: 8.0'], chips)
+          : wrapBuilder('stack_panel', ['orientation(Orientation::Horizontal)', 'spacing(8.0)'], chips);
+      }
+      case 'tree_view': {
+        const rows = (node.items || []).map((it) => {
+          const lbl = `▸ ${it.label}`;
+          return syntax === 'rsx' ? `${next}TextBlock { text: ${rsStr(lbl)} }` : `${next}text_block().text(${rsStr(lbl)})`;
+        });
+        return syntax === 'rsx'
+          ? wrapRsx('StackPanel', ['orientation: Orientation::Vertical', 'spacing: 4.0'], rows)
+          : wrapBuilder('stack_panel', ['orientation(Orientation::Vertical)', 'spacing(4.0)'], rows);
+      }
+      case 'navbar': {
+        const navs = (node.links || ['Home']).map((lbl) =>
+          syntax === 'rsx' ? `${next}Button { content: ${rsStr(lbl)} }` : `${next}button().content(${rsStr(lbl)})`
+        );
+        return syntax === 'rsx'
+          ? wrapRsx('StackPanel', ['orientation: Orientation::Horizontal', 'spacing: 8.0'], navs)
+          : wrapBuilder('stack_panel', ['orientation(Orientation::Horizontal)', 'spacing(8.0)'], navs);
+      }
+      case 'avatar': {
+        return syntax === 'rsx'
+          ? `${indent}Border { corner_radius: 999.0, padding: 6.0, TextBlock { text: ${rsStr(node.initials || node.name.slice(0, 2).toUpperCase())} } }`
+          : `${indent}border().corner_radius(999.0).padding(6.0).child(text_block().text(${rsStr(node.initials || node.name.slice(0, 2).toUpperCase())}))`;
+      }
+      case 'templated_control': {
+        const inner = children.length
+          ? children.map((ch) => emitNode(ch, next, depth + 1))
+          : [syntax === 'rsx' ? `${next}TextBlock { text: ${rsStr(node.name)} }` : `${next}text_block().text(${rsStr(node.name)})`];
+        return syntax === 'rsx'
+          ? wrapRsx('Border', ['corner_radius: 6.0', 'padding: 8.0'], inner)
+          : wrapBuilder('border', ['corner_radius(6.0)', 'padding(8.0)'], inner);
+      }
       default: {
         if (children.length) {
           const inner = children.map((ch) => emitNode(ch, next, depth + 1));

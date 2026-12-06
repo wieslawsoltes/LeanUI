@@ -17,7 +17,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 73, 'Should expose all 73 full-IDE, macro, vector-design, Figma/Sketch interop, OS/Hardware, VCS & agentic MCP tools');
+  assert.equal(toolsRes.result.tools.length, 74, 'Should expose all 74 full-IDE, macro, vector-design, Figma/Sketch interop, OS/Hardware, coverage, VCS & agentic MCP tools');
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_os_hardware'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'simulate_os_hardware_event'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'import_figma_design'));
@@ -82,7 +82,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
     params: { uri: 'leanui://node-kinds' }
   });
   const kinds = JSON.parse(nodeKindsRead.result.contents[0].text);
-  assert.equal(kinds.length, 87, 'All 87 LeanUI node kinds must be exposed via MCP resource');
+  assert.equal(kinds.length, 220, 'All 220 LeanUI node kinds must be exposed via MCP resource');
 
   const provRes = await mcp.handleRequest({
     jsonrpc: '2.0',
@@ -468,8 +468,8 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 73);
-  assert.equal(caps.result.structuredContent.nodeKindCount, 87);
+  assert.equal(caps.result.structuredContent.toolCount, 74);
+  assert.equal(caps.result.structuredContent.nodeKindCount, 220);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module
   await mcp.handleRequest({
@@ -1138,4 +1138,13 @@ test('MCP OS Integration, Hardware, Mobile & Multi-Touch tools inspect and simul
   });
   assert.equal(sim.result.structuredContent.runtime.lastGesture.kind, 'pinch_zoom');
   assert.equal(sim.result.structuredContent.runtime.lastGesture.scale, 1.5);
+
+  const cov = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 904,
+    method: 'tools/call',
+    params: { name: 'inspect_codegen_coverage', arguments: {} }
+  });
+  assert.equal(cov.result.structuredContent.coverage.coveragePct, 100);
+  assert.equal(cov.result.structuredContent.totalCatalogKinds, 220);
 });

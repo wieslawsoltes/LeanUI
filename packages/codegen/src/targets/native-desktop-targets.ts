@@ -133,12 +133,52 @@ export function generateWin32Bundle(graph: SpecGraph, options?: Record<string, u
         );
       }
       y += 30;
-    } else if (v.viewKind === 'slider') {
+    } else if (v.viewKind === 'slider' || v.viewKind === 'rating') {
       createLines.push(
         `        ${cw}(0, TRACKBAR_CLASSW, ${L}${quotedCString(v.label)}, WS_CHILD | WS_VISIBLE | TBS_AUTOTICKS, 16, ${y}, 260, 30, hwnd, (HMENU)${macro}, hInst, NULL);`,
-        `        SendDlgItemMessageW(hwnd, ${macro}, TBM_SETRANGE, TRUE, MAKELPARAM(${v.min}, ${v.max}));`
+        `        SendDlgItemMessageW(hwnd, ${macro}, TBM_SETRANGE, TRUE, MAKELPARAM(${v.min}, ${v.viewKind === 'rating' ? v.maxRating : v.max}));`
       );
       y += 38;
+    } else if (v.viewKind === 'select' || v.viewKind === 'chip_group') {
+      createLines.push(
+        `        ${cw}(0, WC_COMBOBOXW, ${L}"", WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST, 16, ${y}, 260, 120, hwnd, (HMENU)${macro}, hInst, NULL);`
+      );
+      y += 34;
+    } else if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') {
+      createLines.push(
+        `        ${cw}(WS_EX_CLIENTEDGE, ${L}"EDIT", ${L}${quotedCString(v.code || v.label)}, WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL, 16, ${y}, 360, 76, hwnd, (HMENU)${macro}, hInst, NULL);`
+      );
+      y += 84;
+    } else if (v.viewKind === 'date_picker') {
+      createLines.push(
+        `        ${cw}(0, DATETIMEPICK_CLASSW, ${L}"", WS_CHILD | WS_VISIBLE | DTS_SHORTDATEFORMAT, 16, ${y}, 220, 26, hwnd, (HMENU)${macro}, hInst, NULL);`
+      );
+      y += 34;
+    } else if (v.viewKind === 'progress') {
+      createLines.push(
+        `        ${cw}(0, PROGRESS_CLASSW, ${L}"", WS_CHILD | WS_VISIBLE, 16, ${y}, 260, 20, hwnd, (HMENU)${macro}, hInst, NULL);`
+      );
+      y += 28;
+    } else if (v.viewKind === 'table' || v.viewKind === 'list') {
+      createLines.push(
+        `        ${cw}(WS_EX_CLIENTEDGE, WC_LISTVIEWW, ${L}${quotedCString(v.label)}, WS_CHILD | WS_VISIBLE | LVS_REPORT, 16, ${y}, 360, 108, hwnd, (HMENU)${macro}, hInst, NULL);`
+      );
+      y += 116;
+    } else if (v.viewKind === 'tree_view') {
+      createLines.push(
+        `        ${cw}(WS_EX_CLIENTEDGE, WC_TREEVIEWW, ${L}${quotedCString(v.label)}, WS_CHILD | WS_VISIBLE | TVS_HASLINES | TVS_HASBUTTONS, 16, ${y}, 360, 108, hwnd, (HMENU)${macro}, hInst, NULL);`
+      );
+      y += 116;
+    } else if (v.viewKind === 'tabs') {
+      createLines.push(
+        `        ${cw}(0, WC_TABCONTROLW, ${L}${quotedCString(v.label)}, WS_CHILD | WS_VISIBLE, 16, ${y}, 360, 32, hwnd, (HMENU)${macro}, hInst, NULL);`
+      );
+      y += 40;
+    } else {
+      createLines.push(
+        `        ${cw}(0, ${L}"BUTTON", ${L}${quotedCString(`${v.label} (${v.rawKind})`)}, WS_CHILD | WS_VISIBLE | BS_GROUPBOX, 16, ${y}, 360, 44, hwnd, (HMENU)${macro}, hInst, NULL);`
+      );
+      y += 50;
     }
   });
 
@@ -345,6 +385,27 @@ export function generateMfcBundle(graph: SpecGraph, options?: Record<string, unk
     } else if (v.viewKind === 'toggle') {
       rcControls.push(`    CONTROL         ${quotedCString(v.label)},${macro},"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,${dluY},160,12`);
       dluY += 18;
+    } else if (v.viewKind === 'select' || v.viewKind === 'chip_group') {
+      rcControls.push(`    COMBOBOX        ${macro},12,${dluY},160,60,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP`);
+      dluY += 20;
+    } else if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') {
+      rcControls.push(`    EDITTEXT        ${macro},12,${dluY},180,44,ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL`);
+      dluY += 50;
+    } else if (v.viewKind === 'table' || v.viewKind === 'list') {
+      rcControls.push(`    CONTROL         ${quotedCString(v.label)},${macro},"SysListView32",LVS_REPORT | WS_BORDER | WS_TABSTOP,12,${dluY},180,54`);
+      dluY += 60;
+    } else if (v.viewKind === 'tree_view') {
+      rcControls.push(`    CONTROL         ${quotedCString(v.label)},${macro},"SysTreeView32",TVS_HASLINES | TVS_HASBUTTONS | WS_BORDER,12,${dluY},180,54`);
+      dluY += 60;
+    } else if (v.viewKind === 'date_picker') {
+      rcControls.push(`    CONTROL         "",${macro},"SysDateTimePick32",DTS_RIGHTALIGN | WS_TABSTOP,12,${dluY},120,14`);
+      dluY += 20;
+    } else if (v.viewKind === 'progress') {
+      rcControls.push(`    CONTROL         "",${macro},"msctls_progress32",WS_BORDER,12,${dluY},160,12`);
+      dluY += 18;
+    } else if (v.viewKind === 'tabs') {
+      rcControls.push(`    CONTROL         "",${macro},"SysTabControl32",0x0,12,${dluY},180,22`);
+      dluY += 28;
     } else {
       rcControls.push(`    LTEXT           ${quotedCString(v.label)},${macro},12,${dluY},180,12`);
       const bound = v.boundComputed ? `m_vm.${v.boundComputed.camel}()` : v.boundState ? `m_vm.${v.boundState.snake}` : null;
@@ -621,22 +682,35 @@ export function generateQtBundle(graph: SpecGraph, options?: Record<string, unkn
   ].join('\n');
 
   const qmlItems = flatViews.map((v) => {
-    if (v.viewKind === 'heading') {
-      return `            Label { text: ${quotedCString(v.label)}; font.pixelSize: 20; font.bold: true }`;
-    }
-    if (v.viewKind === 'button') {
-      return `            Button { text: ${quotedCString(v.label)}; Layout.fillWidth: true${v.boundAction ? `; onClicked: vm.${v.boundAction.camel}()` : ''} }`;
-    }
+    if (v.viewKind === 'heading') return `            Label { text: ${quotedCString(v.label)}; font.pixelSize: 20; font.bold: true }`;
+    if (v.viewKind === 'button') return `            Button { text: ${quotedCString(v.label)}; Layout.fillWidth: true${v.boundAction ? `; onClicked: vm.${v.boundAction.camel}()` : ''} }`;
     if (v.viewKind === 'input' && v.boundState) {
       const st = v.boundState;
       const parse = st.leanType === 'String' ? 'text' : 'parseInt(text) || 0';
       return `            ColumnLayout { Layout.fillWidth: true; Label { text: ${quotedCString(v.label)}; opacity: 0.75 } TextField { Layout.fillWidth: true; text: String(vm.${st.camel}); onTextEdited: vm.${st.camel} = ${parse} } }`;
     }
-    if (v.viewKind === 'slider' && v.boundState) {
-      return `            Slider { Layout.fillWidth: true; from: ${v.min}; to: ${v.max}; value: vm.${v.boundState.camel}; onMoved: vm.${v.boundState.camel} = Math.round(value) }`;
+    if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') {
+      return `            TextArea { Layout.fillWidth: true; text: ${quotedCString(v.code || v.label)}; wrapMode: TextEdit.Wrap }`;
+    }
+    if ((v.viewKind === 'slider' || v.viewKind === 'rating') && v.boundState) {
+      return `            Slider { Layout.fillWidth: true; from: ${v.min}; to: ${v.viewKind === 'rating' ? v.maxRating : v.max}; value: vm.${v.boundState.camel}; onMoved: vm.${v.boundState.camel} = Math.round(value) }`;
     }
     if (v.viewKind === 'toggle' && v.boundState) {
       return `            CheckBox { text: ${quotedCString(v.label)}; checked: vm.${v.boundState.camel}; onToggled: vm.${v.boundState.camel} = checked }`;
+    }
+    if (v.viewKind === 'select' || v.viewKind === 'chip_group') {
+      return `            ComboBox { Layout.fillWidth: true; model: [${v.options.map(quotedCString).join(', ')}] }`;
+    }
+    if (v.viewKind === 'progress') return `            ProgressBar { Layout.fillWidth: true; value: 0.5 }`;
+    if (v.viewKind === 'tabs') return `            TabBar { Layout.fillWidth: true; ${v.tabs.map((t) => `TabButton { text: ${quotedCString(t)} }`).join(' ')} }`;
+    if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') {
+      return `            ListView { Layout.fillWidth: true; implicitHeight: 110; model: [${(v.viewKind === 'table' ? v.columns : v.items).map(quotedCString).join(', ')}]; delegate: ItemDelegate { text: modelData } }`;
+    }
+    if (v.viewKind === 'chart' || v.viewKind === 'canvas_2d' || v.viewKind === 'viewport_3d' || v.viewKind === 'physics_world' || v.viewKind === 'ui_shader_surface' || v.viewKind === 'dynsys_scope_view') {
+      return `            Canvas { Layout.fillWidth: true; implicitHeight: 120; onPaint: { var ctx = getContext("2d"); ctx.fillStyle = "#18181b"; ctx.fillRect(0, 0, width, height); } }`;
+    }
+    if (v.viewKind === 'card' || v.viewKind === 'stat' || v.viewKind === 'alert') {
+      return `            GroupBox { title: ${quotedCString(v.label)}; Layout.fillWidth: true; Label { text: ${quotedCString(`${v.rawKind}`)} } }`;
     }
     const prop = v.boundComputed?.camel || v.boundState?.camel;
     return `            Label { text: ${prop ? `${quotedCString(v.label + ' ')} + vm.${prop}` : quotedCString(v.label)}; font.bold: ${prop ? 'true' : 'false'} }`;
@@ -865,15 +939,16 @@ export function generateGtkBundle(graph: SpecGraph, options?: Record<string, unk
     `        <property name="margin-end">18</property>`,
     ...flatViews.flatMap((v, idx) => {
       const id = `ctl_${v.snake}_${idx}`;
-      if (v.viewKind === 'button') {
-        return [`        <child><object class="GtkButton" id="${id}"><property name="label">${escapeXmlAttr(v.label)}</property></object></child>`];
-      }
-      if (v.viewKind === 'input') {
-        return [`        <child><object class="GtkEntry" id="${id}"><property name="placeholder-text">${escapeXmlAttr(v.label)}</property></object></child>`];
-      }
-      if (v.viewKind === 'toggle') {
-        return [`        <child><object class="GtkCheckButton" id="${id}"><property name="label">${escapeXmlAttr(v.label)}</property></object></child>`];
-      }
+      if (v.viewKind === 'button') return [`        <child><object class="GtkButton" id="${id}"><property name="label">${escapeXmlAttr(v.label)}</property></object></child>`];
+      if (v.viewKind === 'input') return [`        <child><object class="GtkEntry" id="${id}"><property name="placeholder-text">${escapeXmlAttr(v.label)}</property></object></child>`];
+      if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') return [`        <child><object class="GtkTextView" id="${id}"></object></child>`];
+      if (v.viewKind === 'toggle') return [`        <child><object class="GtkCheckButton" id="${id}"><property name="label">${escapeXmlAttr(v.label)}</property></object></child>`];
+      if (v.viewKind === 'slider' || v.viewKind === 'rating') return [`        <child><object class="GtkScale" id="${id}"></object></child>`];
+      if (v.viewKind === 'progress') return [`        <child><object class="GtkProgressBar" id="${id}"><property name="fraction">0.5</property></object></child>`];
+      if (v.viewKind === 'date_picker') return [`        <child><object class="GtkCalendar" id="${id}"></object></child>`];
+      if (v.viewKind === 'tabs') return [`        <child><object class="GtkNotebook" id="${id}"></object></child>`];
+      if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') return [`        <child><object class="GtkListBox" id="${id}"></object></child>`];
+      if (v.viewKind === 'chart' || v.viewKind === 'canvas_2d' || v.viewKind === 'viewport_3d' || v.viewKind === 'physics_world' || v.viewKind === 'ui_shader_surface') return [`        <child><object class="GtkDrawingArea" id="${id}"><property name="content-height">120</property></object></child>`];
       return [`        <child><object class="GtkLabel" id="${id}"><property name="label">${escapeXmlAttr(v.label)}</property><property name="xalign">0</property></object></child>`];
     }),
     `        <child><object class="GtkLabel" id="invariant_status"><property name="label">All ${ir.invariants.length} Lean 4 invariants verified</property></object></child>`,
@@ -899,7 +974,14 @@ export function generateGtkBundle(graph: SpecGraph, options?: Record<string, unk
       const id = `ctl_${v.snake}_${i}`;
       if (v.viewKind === 'button') return `    Button ${id} { label: ${quotedCString(v.label)}; }`;
       if (v.viewKind === 'input') return `    Entry ${id} { placeholder-text: ${quotedCString(v.label)}; }`;
+      if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') return `    TextView ${id} {}`;
       if (v.viewKind === 'toggle') return `    CheckButton ${id} { label: ${quotedCString(v.label)}; }`;
+      if (v.viewKind === 'slider' || v.viewKind === 'rating') return `    Scale ${id} {}`;
+      if (v.viewKind === 'progress') return `    ProgressBar ${id} { fraction: 0.5; }`;
+      if (v.viewKind === 'date_picker') return `    Calendar ${id} {}`;
+      if (v.viewKind === 'tabs') return `    Notebook ${id} {}`;
+      if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') return `    ListBox ${id} {}`;
+      if (v.viewKind === 'chart' || v.viewKind === 'canvas_2d' || v.viewKind === 'viewport_3d' || v.viewKind === 'physics_world' || v.viewKind === 'ui_shader_surface') return `    DrawingArea ${id} { content-height: 120; }`;
       return `    Label ${id} { label: ${quotedCString(v.label)}; xalign: 0; }`;
     }),
     `    Label invariant_status { label: "All ${ir.invariants.length} Lean 4 invariants verified"; }`,
@@ -991,7 +1073,7 @@ export function generateGtkBundle(graph: SpecGraph, options?: Record<string, unk
           `}`
         ].join('\n');
 
-  const combined = `// === main.${binding === 'gtk4_c' ? 'c' : 'cpp'} ===\n${source}\n\n// === window.blp ===\n${blueprint}`;
+  const combined = `// === main.${binding === 'gtk4_c' ? 'c' : 'cpp'} ===\n${source}\n\n// === window.blp ===\n${blueprint}\n\n<!-- === window.ui === -->\n${uiXml}`;
   return { ir, binding, adwaita, buildSystem, source, uiXml, blueprint, combined };
 }
 
@@ -1177,15 +1259,14 @@ export function generateLinuxNativeBundle(graph: SpecGraph, options?: Record<str
           `    Widget toplevel = XtVaAppInitialize(&app, ${quotedCString(ir.appIdent)}, NULL, 0, &argc, argv, NULL, XmNtitle, ${quotedCString(ir.title)}, NULL);`,
           `    Widget rc = XtVaCreateManagedWidget("root", xmRowColumnWidgetClass, toplevel, XmNorientation, XmVERTICAL, XmNspacing, 8, XmNmarginWidth, 16, XmNmarginHeight, 16, NULL);`,
           ...flatViews.map((v, i) => {
-            if (v.viewKind === 'button') {
-              return `    { Widget b = XtVaCreateManagedWidget("btn_${i}", xmPushButtonWidgetClass, rc, XmNlabelString, XmStringCreateLocalized(${quotedCString(v.label)}), NULL);${v.boundAction ? ` XtAddCallback(b, XmNactivateCallback, on_${v.boundAction.snake}, NULL);` : ''} }`;
-            }
-            if (v.viewKind === 'input') {
-              return `    XtVaCreateManagedWidget("inp_${i}", xmTextFieldWidgetClass, rc, NULL);`;
-            }
-            if (v.viewKind === 'toggle') {
-              return `    XtVaCreateManagedWidget("tog_${i}", xmToggleButtonWidgetClass, rc, XmNlabelString, XmStringCreateLocalized(${quotedCString(v.label)}), NULL);`;
-            }
+            if (v.viewKind === 'button') return `    { Widget b = XtVaCreateManagedWidget("btn_${i}", xmPushButtonWidgetClass, rc, XmNlabelString, XmStringCreateLocalized(${quotedCString(v.label)}), NULL);${v.boundAction ? ` XtAddCallback(b, XmNactivateCallback, on_${v.boundAction.snake}, NULL);` : ''} }`;
+            if (v.viewKind === 'input') return `    XtVaCreateManagedWidget("inp_${i}", xmTextFieldWidgetClass, rc, NULL);`;
+            if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') return `    XtVaCreateManagedWidget("txt_${i}", xmTextWidgetClass, rc, XmNeditMode, XmMULTI_LINE_EDIT, XmNrows, 4, NULL);`;
+            if (v.viewKind === 'toggle') return `    XtVaCreateManagedWidget("tog_${i}", xmToggleButtonWidgetClass, rc, XmNlabelString, XmStringCreateLocalized(${quotedCString(v.label)}), NULL);`;
+            if (v.viewKind === 'slider' || v.viewKind === 'rating') return `    XtVaCreateManagedWidget("scl_${i}", xmScaleWidgetClass, rc, XmNorientation, XmHORIZONTAL, XmNminimum, ${v.min}, XmNmaximum, ${v.max}, NULL);`;
+            if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') return `    XtVaCreateManagedWidget("lst_${i}", xmListWidgetClass, rc, XmNvisibleItemCount, 5, NULL);`;
+            if (v.viewKind === 'divider') return `    XtVaCreateManagedWidget("sep_${i}", xmSeparatorWidgetClass, rc, NULL);`;
+            if (v.viewKind === 'chart' || v.viewKind === 'canvas_2d' || v.viewKind === 'viewport_3d' || v.viewKind === 'physics_world') return `    XtVaCreateManagedWidget("drw_${i}", xmDrawingAreaWidgetClass, rc, XmNheight, 120, NULL);`;
             return `    XtVaCreateManagedWidget("lbl_${i}", xmLabelWidgetClass, rc, XmNlabelString, XmStringCreateLocalized(${quotedCString(v.label)}), NULL);`;
           }),
           `    g_status_lbl = XtVaCreateManagedWidget("status", xmLabelWidgetClass, rc, NULL);`,
@@ -1269,12 +1350,27 @@ export function generateFltkBundle(graph: SpecGraph, options?: Record<string, un
     } else if (v.viewKind === 'input') {
       widgets.push(`    auto* inp_${i} = new Fl_Input(120, ${y}, 236, 26, ${quotedCString(v.label)}); (void)inp_${i};`);
       y += 34;
+    } else if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') {
+      widgets.push(`    auto* mul_${i} = new Fl_Multiline_Input(16, ${y}, 340, 64, ${quotedCString(v.label)}); mul_${i}->value(${quotedCString(v.code || v.label)});`);
+      y += 72;
     } else if (v.viewKind === 'toggle') {
       widgets.push(`    new Fl_Check_Button(16, ${y}, 340, 24, ${quotedCString(v.label)});`);
       y += 30;
-    } else if (v.viewKind === 'slider') {
-      widgets.push(`    auto* sl_${i} = new Fl_Hor_Value_Slider(16, ${y}, 340, 26, ${quotedCString(v.label)}); sl_${i}->bounds(${v.min}, ${v.max});`);
+    } else if (v.viewKind === 'slider' || v.viewKind === 'rating') {
+      widgets.push(`    auto* sl_${i} = new Fl_Hor_Value_Slider(16, ${y}, 340, 26, ${quotedCString(v.label)}); sl_${i}->bounds(${v.min}, ${v.viewKind === 'rating' ? v.maxRating : v.max});`);
       y += 42;
+    } else if (v.viewKind === 'select' || v.viewKind === 'chip_group') {
+      widgets.push(`    auto* ch_${i} = new Fl_Choice(120, ${y}, 236, 26, ${quotedCString(v.label)}); ${v.options.map((o) => `ch_${i}->add(${quotedCString(o)});`).join(' ')}`);
+      y += 34;
+    } else if (v.viewKind === 'progress') {
+      widgets.push(`    auto* pr_${i} = new Fl_Progress(16, ${y}, 340, 22, ${quotedCString(v.label)}); pr_${i}->minimum(${v.min}); pr_${i}->maximum(${v.max}); pr_${i}->value(50);`);
+      y += 30;
+    } else if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') {
+      widgets.push(`    auto* br_${i} = new Fl_Browser(16, ${y}, 340, 84, ${quotedCString(v.label)}); ${(v.viewKind === 'table' ? v.columns : v.items).map((it) => `br_${i}->add(${quotedCString(it)});`).join(' ')}`);
+      y += 92;
+    } else if (v.viewKind === 'tabs') {
+      widgets.push(`    auto* tb_${i} = new Fl_Tabs(16, ${y}, 340, 64); tb_${i}->end();`);
+      y += 72;
     } else {
       widgets.push(`    auto* box_${i} = new Fl_Box(16, ${y}, 340, 26, ${quotedCString(v.label)}); box_${i}->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);`);
       y += 30;
@@ -1288,6 +1384,11 @@ export function generateFltkBundle(graph: SpecGraph, options?: Record<string, un
     `#include <FL/Fl_Box.H>`,
     `#include <FL/Fl_Button.H>`,
     `#include <FL/Fl_Input.H>`,
+    `#include <FL/Fl_Multiline_Input.H>`,
+    `#include <FL/Fl_Choice.H>`,
+    `#include <FL/Fl_Progress.H>`,
+    `#include <FL/Fl_Browser.H>`,
+    `#include <FL/Fl_Tabs.H>`,
     `#include <FL/Fl_Check_Button.H>`,
     `#include <FL/Fl_Hor_Value_Slider.H>`,
     `#include <algorithm>`,

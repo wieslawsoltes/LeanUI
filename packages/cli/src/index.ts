@@ -7,8 +7,10 @@ import {
   PRESETS,
   PRESET_LIST,
   SOLUTION_TEMPLATES,
+  auditGraphFeatureCoverage,
   createDefaultSolution,
   createSolutionFromTemplate,
+  evaluateAtomicRuntime,
   exportDesignFile,
   getAllModules,
   importDesignFile,
@@ -78,6 +80,7 @@ interface CliOptions {
   svgTheme: DiagramTheme;
   svgAnnotate: boolean;
   listTargets: boolean;
+  coverageReport: boolean;
   targets: string[];
   exportDir?: string;
   exportAllZip?: string;
@@ -107,6 +110,7 @@ function parseArgs(argv: string[]): CliOptions {
     svgTheme: 'light',
     svgAnnotate: false,
     listTargets: false,
+    coverageReport: false,
     targets: [],
     targetOptions: {},
     targetProjects: [],
@@ -123,6 +127,7 @@ function parseArgs(argv: string[]): CliOptions {
     const arg = argv[i];
     if (arg === '--all') opts.all = true;
     else if (arg === '--list-targets') opts.listTargets = true;
+    else if (arg === '--coverage') opts.coverageReport = true;
     else if (arg === '--targets' && argv[i + 1]) {
       const raw = argv[++i];
       if (raw.trim().toLowerCase() === 'all') {
@@ -463,6 +468,17 @@ function processGraph(
         console.log(`  → Exported ${manifest.length} target(s) (${Object.keys(files).length} files) to ${rootDir}`);
       }
     }
+    if (opts.coverageReport) {
+      const cov = auditGraphFeatureCoverage(graph);
+      const rt = evaluateAtomicRuntime(graph);
+      if (opts.format === 'json') {
+        console.log(JSON.stringify({ name, coverage: cov, atomicRuntime: rt, targetCount: defaultCodegenRegistry.listIds().length }, null, 2));
+      } else {
+        console.log(
+          `  ✓ Coverage: ${cov.coveragePct}% (${cov.coveredNodes}/${cov.totalNodes} nodes · ${cov.atomicCount} Tier-0 atoms · ${cov.activeDomains.length} domains: ${cov.activeDomains.join(', ')}) across ${defaultCodegenRegistry.listIds().length} targets`
+        );
+      }
+    }
     if (opts.exportAllZip) {
       const ids = opts.targets.length > 0 ? opts.targets : defaultCodegenRegistry.listIds();
       const outZip = resolve(opts.exportAllZip);
@@ -718,6 +734,22 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
       }
       if (opts.format === 'text') {
         console.log(`  → Exported Solution across ${manifest.length} target(s) (${Object.keys(files).length} files) to ${rootDir}`);
+      }
+    }
+    if (opts.coverageReport) {
+      const mods = getAllModules(solution);
+      const merged: SpecGraph = {
+        title: solution.name,
+        nodes: mods.flatMap((m) => m.module.graph.nodes),
+        edges: mods.flatMap((m) => m.module.graph.edges)
+      };
+      const cov = auditGraphFeatureCoverage(merged);
+      if (opts.format === 'json') {
+        console.log(JSON.stringify({ solution: solution.name, modules: mods.length, coverage: cov, targetCount: defaultCodegenRegistry.listIds().length }, null, 2));
+      } else {
+        console.log(
+          `  ✓ Solution Coverage: ${cov.coveragePct}% (${cov.coveredNodes}/${cov.totalNodes} nodes · ${cov.atomicCount} Tier-0 atoms · ${cov.activeDomains.length} domains) across ${defaultCodegenRegistry.listIds().length} targets`
+        );
       }
     }
     if (opts.exportAllZip) {

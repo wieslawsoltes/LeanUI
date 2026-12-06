@@ -889,6 +889,61 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
         }
         return `${indent}Caption(${csStringLiteral(node.kind === 'table' ? 'Data Table' : 'List View')})`;
       }
+      case 'modal':
+      case 'drawer': {
+        const inner = children.length
+          ? children.map((ch) => renderViewNode(ch, nextIndent, depth + 1)).join(',\n')
+          : `${nextIndent}Caption(${csStringLiteral(node.title || node.name)})`;
+        return `${indent}Card(${csStringLiteral(node.title || node.name)}, VStack(8,\n${inner}\n${indent}))`;
+      }
+      case 'conditional': {
+        const condBound = getBoundExpr(node.id, 'when');
+        const inner = children.length
+          ? `VStack(8,\n${children.map((ch) => renderViewNode(ch, nextIndent, depth + 1)).join(',\n')}\n${indent})`
+          : `Caption(${csStringLiteral(node.name)})`;
+        return condBound
+          ? `${indent}((${condBound.expr}) ? (Element)${inner.trim()} : Caption(""))`
+          : `${indent}${inner.trim()}`;
+      }
+      case 'tabs': {
+        const tabItems = (node.tabs || ['Tab 1', 'Tab 2']).map(
+          (t, idx) => `${nextIndent}new TabViewItemData(${csStringLiteral(t)}, ${children[idx] ? renderViewNode(children[idx], nextIndent + '    ', depth + 1).trim() : `Caption(${csStringLiteral(t)})`})`
+        );
+        return `${indent}TabView(0, _ => { }, new TabViewItemData[] {\n${tabItems.join(',\n')}\n${indent}})`;
+      }
+      case 'stat': {
+        const valBound = getBoundExpr(node.id, 'value');
+        const valExpr = valBound ? `LeanMath.Str(${valBound.expr})` : csStringLiteral(node.unit || '0');
+        return `${indent}Card(${csStringLiteral(node.label || node.name)}, Heading(${valExpr}))`;
+      }
+      case 'chart': {
+        return `${indent}Card(${csStringLiteral(node.title || node.name)}, Caption(${csStringLiteral(`${node.chartType || 'line'} chart`)}))`;
+      }
+      case 'code_block': {
+        return `${indent}Card(${csStringLiteral(node.language || 'code')}, Body(${csStringLiteral(node.staticCode || '')}))`;
+      }
+      case 'stepper':
+      case 'breadcrumb': {
+        const rawItems = node.kind === 'stepper' ? node.steps || ['Step 1', 'Step 2'] : node.items || ['Home', 'Details'];
+        return `${indent}HStack(6, ${rawItems.map((it) => `Badge(${csStringLiteral(String(it))})`).join(', ')})`;
+      }
+      case 'tree_view': {
+        const items = (node.items || []).map((it) => `Caption(${csStringLiteral(`▸ ${it.label}`)})`);
+        return `${indent}Card(${csStringLiteral(node.title || node.name)}, VStack(4${items.length ? `, ${items.join(', ')}` : ''}))`;
+      }
+      case 'navbar': {
+        const items = (node.links || ['Home', 'Dashboard']).map((it) => `Button(${csStringLiteral(it)}, () => { })`);
+        return `${indent}HStack(8, Heading(${csStringLiteral(node.brand || node.name)})${items.length ? `, ${items.join(', ')}` : ''})`;
+      }
+      case 'avatar': {
+        return `${indent}Badge(${csStringLiteral(node.initials || node.name.slice(0, 2).toUpperCase())})`;
+      }
+      case 'templated_control': {
+        const inner = children.length
+          ? children.map((ch) => renderViewNode(ch, nextIndent, depth + 1)).join(',\n')
+          : `${nextIndent}Caption(${csStringLiteral(node.name)})`;
+        return `${indent}Card(${csStringLiteral(node.name)}, VStack(6,\n${inner}\n${indent}))`;
+      }
       default: {
         if (children.length) {
           return `${indent}VStack(8,\n${children.map((ch) => renderViewNode(ch, nextIndent, depth + 1)).join(',\n')}\n${indent})`;

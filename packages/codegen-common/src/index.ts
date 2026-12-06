@@ -18,3 +18,4 @@ export * from './shader-emitters.js';
 export * from './matrix-dynsys-emitters.js';
 export * from './design-emitters.js';
 export * from './os-hardware-emitters.js';
+export * from './full-feature-emitters.js';

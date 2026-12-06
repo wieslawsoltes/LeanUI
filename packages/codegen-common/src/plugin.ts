@@ -1,4 +1,5 @@
 import {
+  extractFullGraphSemantics,
   extractOsHardwareGraphSummary,
   getAllModules,
   resolveModuleGraph,
@@ -8,6 +9,7 @@ import {
 } from '@leanui/core';
 import { buildZipArchive, type ZipFileMap } from './zip-builder.js';
 import { emitOsHardwareForTarget } from './os-hardware-emitters.js';
+import { emitFullFeaturesForTarget } from './full-feature-emitters.js';
 
 export type CodegenLanguage =
   | 'lean'
@@ -287,31 +289,93 @@ export class CodegenRegistry {
 
   generateSingle(id: string, graph: SpecGraph, options?: Record<string, unknown>): string {
     const plugin = this.require(id);
-    const raw = plugin.generateSingle(graph, options);
+    let out = plugin.generateSingle(graph, options);
+
+    const appendSnippet = (snippet: string, marker: string, htmlId: string, xmlLabel: string) => {
+      if (!snippet) return;
+      if (plugin.id === 'html') {
+        if (out.includes(htmlId)) return;
+        const bodyIdx = out.lastIndexOf('</body>');
+        out = bodyIdx >= 0 ? `${out.slice(0, bodyIdx)}\n${snippet}\n${out.slice(bodyIdx)}` : `${out}\n${snippet}`;
+        return;
+      }
+      const trimmed = out.trimStart();
+      if (trimmed.startsWith('<?xml') || trimmed.startsWith('<!--') || /^<[A-Za-z_:][\w:.-]*/.test(trimmed)) {
+        if (out.includes(xmlLabel)) return;
+        out = `${out}\n<!-- ${xmlLabel} -->\n`;
+        return;
+      }
+      if (out.includes(marker)) return;
+      out = `${out}\n${snippet}`;
+    };
+
+    const featSnippet = emitFullFeaturesForTarget(plugin.id, graph);
+    if (featSnippet) {
+      const sem = extractFullGraphSemantics(graph);
+      appendSnippet(
+        featSnippet,
+        'LeanUI Full Atomic & Multi-Domain Feature Runtime',
+        'leanui-full-feature-runtime',
+        `LeanUI Full Atomic & Multi-Domain Feature Runtime (${plugin.label}): Domains=[${sem.activeDomains.join(', ')}] · ${sem.totalNodes} nodes · ${sem.atomicNodeCount} Tier-0 atoms (see companion LeanUIFeatures file in project)`
+      );
+    }
+
     const osSnippet = emitOsHardwareForTarget(plugin.id, graph);
-    if (!osSnippet) return raw;
-    if (plugin.id === 'html') {
-      if (raw.includes('leanui-os-hw-bridge')) return raw;
-      const bodyIdx = raw.lastIndexOf('</body>');
-      return bodyIdx >= 0 ? `${raw.slice(0, bodyIdx)}\n${osSnippet}\n${raw.slice(bodyIdx)}` : `${raw}\n${osSnippet}`;
-    }
-    const trimmed = raw.trimStart();
-    // Keep pure XML/XAML artifacts 100% valid XML when XAML view mode is active
-    if (trimmed.startsWith('<?xml') || trimmed.startsWith('<!--') || /^<[A-Za-z_:][\w:.-]*/.test(trimmed)) {
-      if (raw.includes('LeanUI OS/Hardware/Touch Bridge')) return raw;
+    if (osSnippet) {
       const sum = extractOsHardwareGraphSummary(graph);
-      return `${raw}\n<!-- LeanUI OS/Hardware/Touch Bridge (${plugin.label}): Capabilities=[${sum.capabilitiesUsed.join(', ')}] · Windows=${sum.windows.length} · Devices=${sum.devices.length} · Touch=${sum.touches.length} (see companion OsHardwareBridge code file in project) -->\n`;
+      appendSnippet(
+        osSnippet,
+        'OS Integration, Hardware',
+        'leanui-os-hw-bridge',
+        `LeanUI OS/Hardware/Touch Bridge (${plugin.label}): Capabilities=[${sum.capabilitiesUsed.join(', ')}] · Windows=${sum.windows.length} · Devices=${sum.devices.length} · Touch=${sum.touches.length} (see companion OsHardwareBridge code file in project)`
+      );
     }
-    if (raw.includes('OS Integration, Hardware')) return raw;
-    return `${raw}\n${osSnippet}`;
+
+    return out;
   }
 
   generateProject(id: string, graph: SpecGraph, options?: Record<string, unknown>): Record<string, string> {
     const plugin = this.require(id);
-    if (!plugin.generateProject) {
-      return { [plugin.getFileName(graph, options)]: this.generateSingle(id, graph, options) };
+    const files: Record<string, string> = plugin.generateProject
+      ? { ...plugin.generateProject(graph, options) }
+      : { [plugin.getFileName(graph, options)]: this.generateSingle(id, graph, options) };
+
+    const featSnippet = emitFullFeaturesForTarget(plugin.id, graph);
+    if (featSnippet) {
+      const featFileByTarget: Record<string, string> = {
+        lean: 'LeanUIFeatures.lean',
+        html: 'leanui-features.html',
+        react: 'src/leanuiFeatures.ts',
+        flash: 'src/LeanUIFeatures.as',
+        react_native: 'src/leanuiFeatures.ts',
+        android_java: 'app/src/main/java/LeanUIFeatures.java',
+        android_kotlin: 'app/src/main/java/LeanUIFeatures.kt',
+        ios_uikit: 'Sources/LeanUIFeatures.swift',
+        swiftui: 'Sources/LeanUIFeatures.swift',
+        appkit: 'Sources/LeanUIFeatures.swift',
+        windows_phone: 'LeanUIFeatures.cs',
+        uno_reactor: 'LeanUIFeatures.cs',
+        winui: 'LeanUIFeatures.cs',
+        wpf: 'LeanUIFeatures.cs',
+        winforms: 'LeanUIFeatures.cs',
+        maui: 'LeanUIFeatures.cs',
+        ferroui: 'src/leanui_features.rs',
+        win32: 'src/leanui_features.hpp',
+        mfc: 'src/leanui_features.hpp',
+        qt: 'src/leanui_features.hpp',
+        gtk: 'src/leanui_features.hpp',
+        x11_motif: 'src/leanui_features.h',
+        fltk: 'src/leanui_features.hpp',
+        win32_asm: 'src/leanui_features.asm',
+        cobol: 'src/LEANFEAT.cpy',
+        fortran: 'src/leanui_features.f90'
+      };
+      const featFile = featFileByTarget[plugin.id] || 'LeanUIFeatures.txt';
+      if (!files[featFile]) {
+        files[featFile] = featSnippet.trimStart();
+      }
     }
-    const files = { ...plugin.generateProject(graph, options) };
+
     const osSnippet = emitOsHardwareForTarget(plugin.id, graph);
     if (osSnippet) {
       const extByTarget: Record<string, string> = {

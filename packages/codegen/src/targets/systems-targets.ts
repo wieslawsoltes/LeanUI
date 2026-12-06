@@ -8,6 +8,7 @@ import {
   highlightFortranLine,
   quotedCString,
   toKebabSlug,
+  transpileExprToFortran,
   type CodegenPlugin
 } from '@leanui/codegen-common';
 import { generateLeanSpec } from '@leanui/codegen-lean';
@@ -410,15 +411,13 @@ export function generateFortranBundle(graph: SpecGraph, options?: Record<string,
     ``,
     `contains`,
     ...ir.computeds.flatMap((c) => {
-      let expr = c.expr;
-      for (const st of ir.states) expr = expr.replace(new RegExp(`\\b${st.ident}\\b`, 'g'), `st%${st.snake}`);
-      expr = expr.replace(/==/g, '==').replace(/&&/g, '.and.').replace(/\|\|/g, '.or.').replace(/!/g, '.not.');
+      const expr = transpileExprToFortran(c.expr, ir, c.leanType, 'st%');
       return [
         ``,
         `  pure function compute_${c.snake}(st) result(res)`,
         `    type(${ir.appSnake}_state_t), intent(in) :: st`,
         `    ${fType(c.leanType)} :: res`,
-        `    res = ${expr.trim() || '0'}`,
+        `    res = ${expr}`,
         `  end function compute_${c.snake}`
       ];
     }),
@@ -428,11 +427,7 @@ export function generateFortranBundle(graph: SpecGraph, options?: Record<string,
       `    type(${ir.appSnake}_state_t), intent(inout) :: st`,
       ...a.assignments
         .filter((x) => x.targetField)
-        .map((x) => {
-          let rhs = x.expr;
-          for (const st of ir.states) rhs = rhs.replace(new RegExp(`\\b${st.ident}\\b`, 'g'), `st%${st.snake}`);
-          return `    st%${x.targetField!.snake} = ${x.targetField!.leanType === 'Nat' ? `max(0, ${rhs})` : rhs}`;
-        }),
+        .map((x) => `    st%${x.targetField!.snake} = ${transpileExprToFortran(x.expr, ir, x.targetField!.leanType, 'st%')}`),
       `  end subroutine action_${a.snake}`
     ]),
     ``,
@@ -440,12 +435,7 @@ export function generateFortranBundle(graph: SpecGraph, options?: Record<string,
     `    type(${ir.appSnake}_state_t), intent(in) :: st`,
     `    logical :: ok`,
     `    ok = .true.`,
-    ...ir.invariants.map((inv) => {
-      let expr = inv.expr;
-      for (const st of ir.states) expr = expr.replace(new RegExp(`\\b${st.ident}\\b`, 'g'), `st%${st.snake}`);
-      expr = expr.replace(/&&/g, '.and.').replace(/\|\|/g, '.or.');
-      return `    ! Invariant: ${inv.name}\n    ok = ok .and. (${expr.trim() || '.true.'})`;
-    }),
+    ...ir.invariants.map((inv) => `    ! Invariant: ${inv.name}\n    ok = ok .and. (${transpileExprToFortran(inv.expr, ir, 'Bool', 'st%')})`),
     `  end function check_invariants`,
     `end module ${modName}`,
     ``,
