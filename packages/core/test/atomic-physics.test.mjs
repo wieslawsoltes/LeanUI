@@ -115,7 +115,7 @@ test('All 8 new bidirectional toSubGraph converters & Contextual Sub-Palettes wo
 });
 
 test('Updated Preset (44), Solution (29), Project (16) & Item (49) Templates instantiate cleanly', () => {
-  assert.equal(Object.keys(PRESETS).length, 48);
+  assert.equal(Object.keys(PRESETS).length, 49);
   assert.equal(SOLUTION_TEMPLATES.length, 34);
   assert.equal(PROJECT_TEMPLATES.length, 19);
   assert.equal(MODULE_TEMPLATES.length, 55);

@@ -612,6 +612,30 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
       return `🎨 Live Artboard (${node.activeMode}) ↗`;
     case 'design_system_board':
       return `🧩 Tokens, Audit & Figma Export ↗`;
+    case 'os_clipboard_atom':
+      return `📋 ${node.mimeFormat} (${node.accessMode})`;
+    case 'os_picker_atom':
+      return `📂 ${node.pickerKind} · ${node.acceptFilters || '*'}`;
+    case 'os_window_atom':
+      return `🖥 ${node.widthPx}×${node.heightPx} · ${node.windowMode}${node.trayEnabled ? ' · Tray' : ''}`;
+    case 'os_permission_atom':
+      return `🛡 ${node.capability} (${node.initialStatus})`;
+    case 'hw_device_atom':
+      return `🔌 ${node.deviceKind} · ${node.deviceLabel}`;
+    case 'mobile_touch_atom':
+      return `👆 ${node.inputKind} (${node.minPointers}..${node.maxPointers}pt · ${node.sampleRateHz}Hz)`;
+    case 'os_shell_controller':
+      return `⚙ ${node.appId} · Window/Tray/Keychain ↗`;
+    case 'hw_peripheral_hub':
+      return `📡 ${node.hubName} · Camera/BLE/Serial/Bio ↗`;
+    case 'mobile_sensor_hub':
+      return `📱 ${node.profileName} · Touch/Haptics/GPS ↗`;
+    case 'os_notification_channel':
+      return `🔔 ${node.channelTitle} (${node.priority}) ↗`;
+    case 'os_integration_workbench':
+      return `🖥 Live OS Shell, Clipboard & Pickers ↗`;
+    case 'hw_mobile_workbench':
+      return `📱 Live Hardware, Multi-Touch & Sensors ↗`;
   }
 }
 
@@ -1029,6 +1053,30 @@ function getNodeHeaderType(node: GraphNode): string {
       return 'Artboard';
     case 'design_system_board':
       return 'DesignSys';
+    case 'os_clipboard_atom':
+      return 'Clipboard';
+    case 'os_picker_atom':
+      return 'Picker';
+    case 'os_window_atom':
+      return 'OSWindow';
+    case 'os_permission_atom':
+      return 'PermGuard';
+    case 'hw_device_atom':
+      return 'HWDevice';
+    case 'mobile_touch_atom':
+      return 'TouchAtom';
+    case 'os_shell_controller':
+      return 'OSShell';
+    case 'hw_peripheral_hub':
+      return 'HWHub';
+    case 'mobile_sensor_hub':
+      return 'MobileHub';
+    case 'os_notification_channel':
+      return 'NotifyCh';
+    case 'os_integration_workbench':
+      return 'OSBench';
+    case 'hw_mobile_workbench':
+      return 'HWBench';
   }
 }
 

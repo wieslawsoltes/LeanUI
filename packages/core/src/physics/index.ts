@@ -1255,6 +1255,42 @@ export const CONTEXTUAL_SUB_PALETTES: Record<string, SubPaletteSpec> = {
     subtitle: 'Connect Design Variables, Master Components & Heuristic Audits for Figma Export',
     accentHex: '#8b5cf6',
     recommendedKinds: ['design_variable_atom', 'design_component', 'design_paint_atom', 'design_effect_atom', 'design_page']
+  },
+  os_shell_controller: {
+    title: '⚛ OS Shell & Windowing Sub-Palette',
+    subtitle: 'Compose Native Windows, System Tray, Rich Clipboard, File/Media Pickers & Permission Guards',
+    accentHex: '#2563eb',
+    recommendedKinds: ['os_window_atom', 'os_clipboard_atom', 'os_picker_atom', 'os_permission_atom', 'os_notification_channel']
+  },
+  hw_peripheral_hub: {
+    title: '⚛ Hardware Peripherals Sub-Palette',
+    subtitle: 'Connect Camera, BLE GATT, USB/HID, Serial UART, NFC, Biometrics, Printer & Gamepad Atoms',
+    accentHex: '#10b981',
+    recommendedKinds: ['hw_device_atom', 'os_permission_atom', 'state', 'action', 'invariant']
+  },
+  mobile_sensor_hub: {
+    title: '⚛ Mobile, Touch & Sensor Fusion Sub-Palette',
+    subtitle: 'Compose Multi-Touch Gestures, Haptics, GPS, IMU Sensors & Safe-Area Atoms',
+    accentHex: '#a855f7',
+    recommendedKinds: ['mobile_touch_atom', 'os_permission_atom', 'state', 'computed', 'invariant']
+  },
+  os_notification_channel: {
+    title: '⚛ OS Notifications & Share Sub-Palette',
+    subtitle: 'Wire Permission Guards, Window Focus & Action Callbacks',
+    accentHex: '#f97316',
+    recommendedKinds: ['os_permission_atom', 'os_window_atom', 'action']
+  },
+  os_integration_workbench: {
+    title: '⚛ OS Integration Workbench Sub-Palette',
+    subtitle: 'Bind Shell Controller, Clipboard, Pickers, Windowing & Notification Channels',
+    accentHex: '#06b6d4',
+    recommendedKinds: ['os_shell_controller', 'os_window_atom', 'os_clipboard_atom', 'os_picker_atom', 'os_notification_channel', 'os_permission_atom']
+  },
+  hw_mobile_workbench: {
+    title: '⚛ Hardware & Mobile Workbench Sub-Palette',
+    subtitle: 'Bind Hardware Peripheral Hub, Mobile Sensor Hub, Touch Gestures & Permission Guards',
+    accentHex: '#ec4899',
+    recommendedKinds: ['hw_peripheral_hub', 'mobile_sensor_hub', 'hw_device_atom', 'mobile_touch_atom', 'os_permission_atom']
   }
 };
 

@@ -26,7 +26,7 @@ import {
   type TplPartNode,
   type ViewNode
 } from '@leanui/core';
-import { COMPACT_VIEW_CSS, emitHtmlMatrixDynSysRuntime, emitHtmlVectorDesignRuntime, emitJsAtomicAndPhysicsRuntime, emitJsAtomicCowRuntime, emitJsCustomDataRuntime, emitJsDcsRuntime, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime, emitJsShaderRuntime } from '@leanui/codegen-common';
+import { COMPACT_VIEW_CSS, emitHtmlMatrixDynSysRuntime, emitHtmlVectorDesignRuntime, emitJsAtomicAndPhysicsRuntime, emitJsAtomicCowRuntime, emitJsCustomDataRuntime, emitJsDcsRuntime, emitJsDomainAndDi, emitJsGraphicsRuntime, emitJsMediaRuntime, emitJsOfficeReportsFormsRuntime, emitJsRibbonRuntime, emitJsRichDocRuntime, emitJsShaderRuntime, emitOsHardwareHtml } from '@leanui/codegen-common';
 
 function safeInlineJson(value: unknown, space?: number): string {
   return JSON.stringify(value, null, space).replace(/</g, '\\u003c');
@@ -502,6 +502,12 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     }
     if (node.kind === 'design_artboard_view') {
       return `${pad}<section data-design-artboard="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}"></section>`;
+    }
+    if (node.kind === 'os_integration_workbench') {
+      return `${pad}<section data-os-workbench="${escapeHtml(node.name)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc"><strong>${escapeHtml(node.title || node.name)}</strong><div style="font-size:12px;color:#475569;margin-top:4px">OS Windowing · Rich Clipboard · File/Media Pickers · Notifications · Permissions</div></section>`;
+    }
+    if (node.kind === 'hw_mobile_workbench') {
+      return `${pad}<section data-hw-workbench="${escapeHtml(node.name)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc"><strong>${escapeHtml(node.title || node.name)}</strong><div style="font-size:12px;color:#475569;margin-top:4px">Camera · BLE · Serial UART · USB/HID · NFC · Biometrics · Multi-Touch &amp; Haptics</div></section>`;
     }
     if (node.kind === 'design_system_board') {
       return `${pad}<section data-design-system="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}"></section>`;
@@ -1153,6 +1159,7 @@ ${actionCases || '      default: break;'}
     render();
     DATA_SOURCES.filter(d => d.autoLoad && (d.provider === 'hacker_news' || d.provider === 'rest')).forEach(d => refreshDataSource(d.key));
 ${emitJsDomainAndDi(graph)}${emitJsGraphicsRuntime(graph)}${emitJsRichDocRuntime(graph)}${emitJsMediaRuntime(graph)}${emitJsRibbonRuntime(graph)}${emitJsOfficeReportsFormsRuntime(graph)}${emitJsAtomicAndPhysicsRuntime(graph)}${emitJsCustomDataRuntime(graph)}${emitJsAtomicCowRuntime(graph)}${emitJsDcsRuntime(graph)}${emitJsShaderRuntime(graph)}${emitHtmlMatrixDynSysRuntime(graph)}${emitHtmlVectorDesignRuntime(graph)}  </script>
+${emitOsHardwareHtml(graph)}
 </body>
 </html>
 `;

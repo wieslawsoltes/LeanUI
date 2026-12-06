@@ -35,7 +35,7 @@ import {
   type SubProgramNode,
   type ViewNode
 } from '@leanui/core';
-import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDcsScada, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMatrixDynSys, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments, emitLeanShaders, emitLeanVectorDesign } from '@leanui/codegen-common';
+import { emitLeanAtomicAndPhysics, emitLeanAtomicCow, emitLeanCustomData, emitLeanDcsScada, emitLeanDomainAndDi, emitLeanGraphics, emitLeanMatrixDynSys, emitLeanMediaSpecs, emitLeanOfficeReportsForms, emitLeanRibbonSpecs, emitLeanRichDocuments, emitLeanShaders, emitLeanVectorDesign, emitOsHardwareLean } from '@leanui/codegen-common';
 
 export interface GenerateLeanOptions {
   /**
@@ -1182,6 +1182,12 @@ function emitModuleBody(
     if (node.kind === 'design_artboard_view') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`DesignArtboardView(${node.name}, ${node.activeMode})`)})`;
     }
+    if (node.kind === 'os_integration_workbench') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`OsIntegrationWorkbench(${node.name})`)})`;
+    }
+    if (node.kind === 'hw_mobile_workbench') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`HwMobileWorkbench(${node.name})`)})`;
+    }
     if (node.kind === 'design_system_board') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`DesignSystemBoard(${node.name})`)})`;
     }
@@ -1969,6 +1975,12 @@ function emitModuleBody(
       if (node.kind === 'design_artboard_view') {
         return `${pad}.text "section" ${JSON.stringify(`DesignArtboardView(${node.name})`)} "" "" none`;
       }
+      if (node.kind === 'os_integration_workbench') {
+        return `${pad}.text "section" ${JSON.stringify(`OsIntegrationWorkbench(${node.name})`)} "" "" none`;
+      }
+      if (node.kind === 'hw_mobile_workbench') {
+        return `${pad}.text "section" ${JSON.stringify(`HwMobileWorkbench(${node.name})`)} "" "" none`;
+      }
       if (node.kind === 'design_system_board') {
         return `${pad}.text "section" ${JSON.stringify(`DesignSystemBoard(${node.name})`)} "" "" none`;
       }
@@ -2210,6 +2222,10 @@ export function generateLeanSpec(graph: SpecGraph, options: GenerateLeanOptions 
   const vectorDesignLines = emitLeanVectorDesign(graph);
   if (vectorDesignLines.length) {
     lines.push(...vectorDesignLines);
+  }
+  const osHardwareLean = emitOsHardwareLean(graph);
+  if (osHardwareLean) {
+    lines.push(osHardwareLean);
   }
 
   if (importLeanUI) {

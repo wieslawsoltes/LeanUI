@@ -48,6 +48,7 @@ import { MATRIX_ENGINE_GPU_STUDIO_PRESET } from './matrix-engine-gpu-studio.js';
 import { DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET } from './dynsys-flight-control-studio.js';
 import { VECTOR_DESIGN_SAAS_STUDIO_PRESET } from './vector-design-saas-studio.js';
 import { DESIGN_COMPONENT_KIT_STUDIO_PRESET } from './design-component-kit-studio.js';
+import { OS_HARDWARE_MOBILE_STUDIO_PRESET } from './os-hardware-mobile-studio.js';
 
 export {
   COUNTER_PRESET,
@@ -97,7 +98,8 @@ export {
   MATRIX_ENGINE_GPU_STUDIO_PRESET,
   DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET,
   VECTOR_DESIGN_SAAS_STUDIO_PRESET,
-  DESIGN_COMPONENT_KIT_STUDIO_PRESET
+  DESIGN_COMPONENT_KIT_STUDIO_PRESET,
+  OS_HARDWARE_MOBILE_STUDIO_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -148,7 +150,8 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   matrix_engine_gpu_studio: MATRIX_ENGINE_GPU_STUDIO_PRESET,
   dynsys_flight_control_studio: DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET,
   vector_design_saas_studio: VECTOR_DESIGN_SAAS_STUDIO_PRESET,
-  design_component_kit_studio: DESIGN_COMPONENT_KIT_STUDIO_PRESET
+  design_component_kit_studio: DESIGN_COMPONENT_KIT_STUDIO_PRESET,
+  os_hardware_mobile_studio: OS_HARDWARE_MOBILE_STUDIO_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -199,7 +202,8 @@ export const PRESET_LIST: PresetDefinition[] = [
   MATRIX_ENGINE_GPU_STUDIO_PRESET,
   DYNSYS_FLIGHT_CONTROL_STUDIO_PRESET,
   VECTOR_DESIGN_SAAS_STUDIO_PRESET,
-  DESIGN_COMPONENT_KIT_STUDIO_PRESET
+  DESIGN_COMPONENT_KIT_STUDIO_PRESET,
+  OS_HARDWARE_MOBILE_STUDIO_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

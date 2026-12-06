@@ -16,6 +16,7 @@ export * from './shader/index.js';
 export * from './matrix-dynsys/index.js';
 export * from './vector-design/index.js';
 export * from './design-interop/index.js';
+export * from './os-hardware/index.js';
 export * from './atomic/index.js';
 export * from './graph/index.js';
 export * from './logic/index.js';

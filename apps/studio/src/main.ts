@@ -3283,7 +3283,8 @@ function loadPreset(key: PresetKey): void {
     matrix_engine_gpu_studio: 'mod_matrix_engine_gpu_studio',
     dynsys_flight_control_studio: 'mod_dynsys_flight_control_studio',
     vector_design_saas_studio: 'mod_vector_design_saas_studio',
-    design_component_kit_studio: 'mod_design_component_kit_studio'
+    design_component_kit_studio: 'mod_design_component_kit_studio',
+    os_hardware_mobile_studio: 'mod_os_hardware_mobile_studio'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;
@@ -3996,7 +3997,8 @@ function bootstrap(): void {
     'dcs_tag_atom', 'dcs_signal_atom', 'dcs_interlock_atom', 'dcs_alarm_atom', 'dcs_mimic_atom',
     'shader_uniform_atom', 'shader_expr_atom', 'shader_vertex_attr_atom', 'shader_buffer_atom', 'shader_workgroup_atom',
     'matrix_array_atom', 'matrix_op_atom', 'compute_gpu_kernel_atom', 'dynsys_signal_atom', 'dynsys_block_atom',
-    'tpl_prop', 'tpl_resource', 'tpl_part', 'tpl_trigger', 'reroute', 'portal_out', 'portal_in'
+    'tpl_prop', 'tpl_resource', 'tpl_part', 'tpl_trigger', 'reroute', 'portal_out', 'portal_in',
+    'os_clipboard_atom', 'os_picker_atom', 'os_window_atom', 'os_permission_atom', 'hw_device_atom', 'mobile_touch_atom'
   ]);
   const VIEW_PALETTE_KINDS = new Set([
     'container', 'grid', 'split_view', 'scroll', 'card', 'modal', 'drawer', 'accordion', 'conditional', 'tabs',
@@ -4005,7 +4007,7 @@ function bootstrap(): void {
     'table', 'tree_view', 'navbar', 'nav_rail', 'command_bar', 'dock_layout', 'dock_pane', 'tab_view', 'tab_page',
     'badge', 'avatar', 'divider', 'templated_control', 'canvas_2d', 'viewport_3d', 'rich_document', 'audio_editor',
     'video_editor', 'ribbon', 'report_document', 'form_builder', 'office_document', 'physics_world', 'ui_atom', 'db_workbench',
-    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio', 'matrix_workbench_view', 'dynsys_scope_view', 'design_artboard_view', 'design_system_board'
+    'hmi_dcs_console', 'hmi_trend_historian', 'ui_shader_surface', 'shader_compute_studio', 'matrix_workbench_view', 'dynsys_scope_view', 'design_artboard_view', 'design_system_board', 'os_integration_workbench', 'hw_mobile_workbench'
   ]);
   const applyPaletteFilter = () => {
     const q = (paletteSearchInput?.value || '').trim().toLowerCase();

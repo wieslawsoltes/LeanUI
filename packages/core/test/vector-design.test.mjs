@@ -68,7 +68,7 @@ const DESIGN_COMPLEX_KINDS = [
 ];
 
 test('All 12 Vector Design kinds have defaults, typed ports, sub-palettes & pure Tier 0 Rule 8 decomposition', () => {
-  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 63);
+  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 69);
   for (const kind of DESIGN_ATOMIC_KINDS) {
     assert.equal(isAtomicNodeKind(kind), true, `${kind} must be Tier 0 atomic`);
     const node = createDefaultNode(kind, 1, 0, 0);
@@ -208,8 +208,8 @@ test('Heuristic Design Generator & Real Figma Export Suite produce valid Figma R
   assert.ok(bundle.designSvg.includes('<svg'));
 });
 
-test('Updated Catalog Counts: 48 Presets, 34 Solution, 19 Project & 55 Item Templates', () => {
-  assert.equal(PRESET_LIST.length, 48);
+test('Updated Catalog Counts: 49 Presets, 34 Solution, 19 Project & 55 Item Templates', () => {
+  assert.equal(PRESET_LIST.length, 49);
   assert.equal(SOLUTION_TEMPLATES.length, 34);
   assert.equal(PROJECT_TEMPLATES.length, 19);
   assert.equal(MODULE_TEMPLATES.length, 55);

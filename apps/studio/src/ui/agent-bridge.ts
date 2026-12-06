@@ -29,6 +29,7 @@ const SLASH_CHIPS: Array<{ cmd: string; label: string; tip: string }> = [
   { cmd: '/design', label: '/design', tip: 'Auto-fix 8pt grid & WCAG heuristics' },
   { cmd: '/figma', label: '/figma', tip: 'Inspect native .fig (fig-kiwi) export & parity' },
   { cmd: '/sketch', label: '/sketch', tip: 'Inspect native .sketch (v146) export & parity' },
+  { cmd: '/os', label: '/os', tip: 'Audit OS integration, hardware, mobile & touch across 26 targets' },
   { cmd: '/layout', label: '/layout', tip: 'Optimize layered graph layout' },
   { cmd: '/explain', label: '/explain', tip: 'Explain selected node & wiring' },
   { cmd: '/review', label: '/review', tip: 'Review current VCS diff vs HEAD' },

@@ -37,7 +37,7 @@
           <button id="samplePickerBtn" class="sample-picker-btn" type="button" title="Browse &amp; Search All 48 Verified Samples" aria-haspopup="dialog">
             <span aria-hidden="true">📚</span>
             <span class="sample-picker-label" id="samplePickerLabel">Bounded Counter</span>
-            <span class="sample-picker-count">48</span>
+            <span class="sample-picker-count">49</span>
             <span aria-hidden="true">▾</span>
           </button>
           <select id="presetSelect" class="toolbar-select" title="Switch Active Preset" aria-label="Load Specification Preset" hidden>
@@ -89,6 +89,7 @@
             <option value="dynsys_flight_control_studio">📐 Dynamic Systems Closed-Loop Control, ODE45 Solver &amp; WebGPU Batch Sweep Studio</option>
             <option value="vector_design_saas_studio">🎨 Vector Design Studio · SaaS Product, Auto-Layout &amp; Figma Export</option>
             <option value="design_component_kit_studio">🧩 Atomic Design System Kit · Variables, Variants &amp; Figma Plugin</option>
+            <option value="os_hardware_mobile_studio">📱 OS Integration, Hardware, Mobile &amp; Multi-Touch Studio</option>
           </select>
 
           <span class="tb-sep" aria-hidden="true"></span>
@@ -332,6 +333,19 @@
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_page"><span class="dot" style="background:#2563eb"></span>Multi-Artboard Design Page ↗</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_artboard_view"><span class="dot" style="background:#6366f1"></span>Live Embedded Vector Artboard View ↗</button>
               <button type="button" class="dropdown-item" role="menuitem" data-add-kind="design_system_board"><span class="dot" style="background:#8b5cf6"></span>Design System Spec, Audit &amp; Figma Export Board ↗</button>
+              <div class="dropdown-heading">📱 OS Integration, Hardware, Mobile &amp; Multi-Touch</div>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="os_window_atom"><span class="dot" style="background:#3b82f6"></span>⚛ OS Windowing, Tray &amp; Deep Link Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="os_clipboard_atom"><span class="dot" style="background:#06b6d4"></span>⚛ Rich OS Clipboard Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="os_picker_atom"><span class="dot" style="background:#0ea5e9"></span>⚛ Native File / Media / Folder Picker Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="os_permission_atom"><span class="dot" style="background:#f59e0b"></span>⚛ OS Permission &amp; Capability Guard Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="hw_device_atom"><span class="dot" style="background:#10b981"></span>⚛ Hardware Peripheral Atom (Camera/BLE/Serial/USB/NFC/Bio)</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="mobile_touch_atom"><span class="dot" style="background:#a855f7"></span>⚛ Mobile Multi-Touch, Haptics &amp; Sensor Atom</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="os_shell_controller"><span class="dot" style="background:#2563eb"></span>OS Shell &amp; Windowing Controller ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="hw_peripheral_hub"><span class="dot" style="background:#059669"></span>Hardware Peripheral &amp; Biometrics Hub ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="mobile_sensor_hub"><span class="dot" style="background:#9333ea"></span>Mobile, Multi-Touch &amp; Sensor Fusion Hub ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="os_notification_channel"><span class="dot" style="background:#f97316"></span>OS Notification &amp; Share Channel ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="os_integration_workbench"><span class="dot" style="background:#0891b2"></span>Live OS Shell, Clipboard &amp; Pickers Workbench ↗</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-add-kind="hw_mobile_workbench"><span class="dot" style="background:#ec4899"></span>Live Hardware, Multi-Touch &amp; Sensors Workbench ↗</button>
             </div>
           </div>
 
@@ -775,9 +789,9 @@
         <div class="palette-pad">
           <button type="button" id="paletteTemplatesBtn" hidden aria-hidden="true">Templates</button>
           <div class="palette-search-bar" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
-            <input id="paletteSearchInput" class="input-ctrl" placeholder="Search 208 nodes…" aria-label="Filter Node Palette" />
+            <input id="paletteSearchInput" class="input-ctrl" placeholder="Search 220 nodes…" aria-label="Filter Node Palette" />
             <div class="palette-tier-seg" id="paletteTierFilter" role="group" aria-label="Filter nodes by stratification tier">
-              <button type="button" class="filter-chip active" data-tier-filter="all" title="All 208 Node Kinds">All</button>
+              <button type="button" class="filter-chip active" data-tier-filter="all" title="All 220 Node Kinds">All</button>
               <button type="button" class="filter-chip" data-tier-filter="atomic" title="Tier 0 Atomic Primitives">Atom</button>
               <button type="button" class="filter-chip" data-tier-filter="composite" title="Tier 1 Composite &amp; Sub-Programs">Comp</button>
               <button type="button" class="filter-chip" data-tier-filter="view" title="Tier 2 UI Controls &amp; Views">UI</button>
@@ -1122,6 +1136,23 @@
               <button type="button" class="palette-btn" data-tier="composite" data-add-kind="design_page"><span class="badge-dot" style="background:#2563eb"></span>Design Pg ↗</button>
               <button type="button" class="palette-btn" data-tier="view" data-add-kind="design_artboard_view"><span class="badge-dot" style="background:#6366f1"></span>Artboard ↗</button>
               <button type="button" class="palette-btn" data-tier="view" data-add-kind="design_system_board"><span class="badge-dot" style="background:#8b5cf6"></span>Design Sys ↗</button>
+            </div>
+          </div>
+          <div class="palette-group">
+            <div class="palette-group-label">📱 OS Integration, Hardware, Mobile &amp; Multi-Touch</div>
+            <div class="palette-grid">
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="os_window_atom"><span class="badge-dot" style="background:#3b82f6"></span>⚛ OS Window</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="os_clipboard_atom"><span class="badge-dot" style="background:#06b6d4"></span>⚛ Clipboard</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="os_picker_atom"><span class="badge-dot" style="background:#0ea5e9"></span>⚛ File Picker</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="os_permission_atom"><span class="badge-dot" style="background:#f59e0b"></span>⚛ Permission</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="hw_device_atom"><span class="badge-dot" style="background:#10b981"></span>⚛ HW Device</button>
+              <button type="button" class="palette-btn" data-tier="atomic" data-add-kind="mobile_touch_atom"><span class="badge-dot" style="background:#a855f7"></span>⚛ Touch/IMU</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="os_shell_controller"><span class="badge-dot" style="background:#2563eb"></span>OS Shell ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="hw_peripheral_hub"><span class="badge-dot" style="background:#059669"></span>HW Hub ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="mobile_sensor_hub"><span class="badge-dot" style="background:#9333ea"></span>Mobile Hub ↗</button>
+              <button type="button" class="palette-btn" data-tier="composite" data-add-kind="os_notification_channel"><span class="badge-dot" style="background:#f97316"></span>Notify Ch ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="os_integration_workbench"><span class="badge-dot" style="background:#0891b2"></span>OS Bench ↗</button>
+              <button type="button" class="palette-btn" data-tier="view" data-add-kind="hw_mobile_workbench"><span class="badge-dot" style="background:#ec4899"></span>HW Bench ↗</button>
             </div>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import {
+  extractOsHardwareGraphSummary,
   getAllModules,
   resolveModuleGraph,
   sanitizeIdent,
@@ -6,6 +7,7 @@ import {
   type SpecGraph
 } from '@leanui/core';
 import { buildZipArchive, type ZipFileMap } from './zip-builder.js';
+import { emitOsHardwareForTarget } from './os-hardware-emitters.js';
 
 export type CodegenLanguage =
   | 'lean'
@@ -284,15 +286,68 @@ export class CodegenRegistry {
   }
 
   generateSingle(id: string, graph: SpecGraph, options?: Record<string, unknown>): string {
-    return this.require(id).generateSingle(graph, options);
+    const plugin = this.require(id);
+    const raw = plugin.generateSingle(graph, options);
+    const osSnippet = emitOsHardwareForTarget(plugin.id, graph);
+    if (!osSnippet) return raw;
+    if (plugin.id === 'html') {
+      if (raw.includes('leanui-os-hw-bridge')) return raw;
+      const bodyIdx = raw.lastIndexOf('</body>');
+      return bodyIdx >= 0 ? `${raw.slice(0, bodyIdx)}\n${osSnippet}\n${raw.slice(bodyIdx)}` : `${raw}\n${osSnippet}`;
+    }
+    const trimmed = raw.trimStart();
+    // Keep pure XML/XAML artifacts 100% valid XML when XAML view mode is active
+    if (trimmed.startsWith('<?xml') || trimmed.startsWith('<!--') || /^<[A-Za-z_:][\w:.-]*/.test(trimmed)) {
+      if (raw.includes('LeanUI OS/Hardware/Touch Bridge')) return raw;
+      const sum = extractOsHardwareGraphSummary(graph);
+      return `${raw}\n<!-- LeanUI OS/Hardware/Touch Bridge (${plugin.label}): Capabilities=[${sum.capabilitiesUsed.join(', ')}] · Windows=${sum.windows.length} · Devices=${sum.devices.length} · Touch=${sum.touches.length} (see companion OsHardwareBridge code file in project) -->\n`;
+    }
+    if (raw.includes('OS Integration, Hardware')) return raw;
+    return `${raw}\n${osSnippet}`;
   }
 
   generateProject(id: string, graph: SpecGraph, options?: Record<string, unknown>): Record<string, string> {
     const plugin = this.require(id);
     if (!plugin.generateProject) {
-      return { [plugin.getFileName(graph, options)]: plugin.generateSingle(graph, options) };
+      return { [plugin.getFileName(graph, options)]: this.generateSingle(id, graph, options) };
     }
-    return plugin.generateProject(graph, options);
+    const files = { ...plugin.generateProject(graph, options) };
+    const osSnippet = emitOsHardwareForTarget(plugin.id, graph);
+    if (osSnippet) {
+      const extByTarget: Record<string, string> = {
+        lean: 'OsHardwareBridge.lean',
+        html: 'os-hardware-bridge.html',
+        react: 'src/osHardwareBridge.ts',
+        flash: 'src/OsHardwareBridge.as',
+        react_native: 'src/osHardwareBridge.ts',
+        android_java: 'app/src/main/java/OsHardwareBridge.java',
+        android_kotlin: 'app/src/main/java/OsHardwareBridge.kt',
+        ios_uikit: 'Sources/OsHardwareBridge.swift',
+        swiftui: 'Sources/OsHardwareBridge.swift',
+        appkit: 'Sources/OsHardwareBridge.swift',
+        windows_phone: 'OsHardwareBridge.cs',
+        uno_reactor: 'OsHardwareBridge.cs',
+        winui: 'OsHardwareBridge.cs',
+        wpf: 'OsHardwareBridge.cs',
+        winforms: 'OsHardwareBridge.cs',
+        maui: 'OsHardwareBridge.cs',
+        ferroui: 'src/os_hardware_bridge.rs',
+        win32: 'src/os_hardware_bridge.cpp',
+        mfc: 'src/os_hardware_bridge.cpp',
+        qt: 'src/os_hardware_bridge.hpp',
+        gtk: 'src/os_hardware_bridge.cpp',
+        x11_motif: 'src/os_hardware_bridge.c',
+        fltk: 'src/os_hardware_bridge.hpp',
+        win32_asm: 'src/os_hardware_bridge.asm',
+        cobol: 'src/OSHWBRDG.cpy',
+        fortran: 'src/os_hardware_bridge.f90'
+      };
+      const bridgeFile = extByTarget[plugin.id] || 'OsHardwareBridge.txt';
+      if (!files[bridgeFile]) {
+        files[bridgeFile] = osSnippet.trimStart();
+      }
+    }
+    return files;
   }
 
   generateProjectZip(id: string, graph: SpecGraph, options?: Record<string, unknown>): Uint8Array {

@@ -74,6 +74,7 @@ import {
 } from '../state.js';
 import { evaluateDebugBreakpoint } from './debugger.js';
 import { mountDesignArtboardWorkbench, mountDesignSystemBoardWorkbench } from './design-preview-workbench.js';
+import { mountHwMobileWorkbench, mountOsIntegrationWorkbench } from './os-hardware-workbench.js';
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { getConnectedModules, renderLiveModuleUi } from './module-live-renderer.js';
 import { annotatePreviewDom } from './preview-wysiwyg.js';
@@ -963,6 +964,18 @@ function renderTemplateSceneNode(
       const el = document.createElement('div');
       el.className = 'gen-design-system-stub';
       el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#8b5cf6">🧩 DesignSystemBoard · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'os_integration_workbench': {
+      const el = document.createElement('div');
+      el.className = 'gen-os-workbench-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#2563eb">🖥 OsIntegrationWorkbench · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
+      return wrapSelectable(el);
+    }
+    case 'hw_mobile_workbench': {
+      const el = document.createElement('div');
+      el.className = 'gen-hw-workbench-stub';
+      el.innerHTML = `<div style="font-size:11px;font-weight:700;color:#10b981">📱 HwMobileWorkbench · ${escapeHtml(ctx.interp(node.title || node.name))}</div>`;
       return wrapSelectable(el);
     }
     case 'ui_atom': {
@@ -2632,7 +2645,7 @@ export function renderPreviewStructure(state: StudioState, callbacks?: StudioCal
       return box;
     }
 
-    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench' || node.kind === 'hmi_dcs_console' || node.kind === 'hmi_trend_historian' || node.kind === 'ui_shader_surface' || node.kind === 'shader_compute_studio' || node.kind === 'matrix_workbench_view' || node.kind === 'dynsys_scope_view' || node.kind === 'design_artboard_view' || node.kind === 'design_system_board') {
+    if (node.kind === 'report_document' || node.kind === 'form_builder' || node.kind === 'office_document' || node.kind === 'physics_world' || node.kind === 'db_workbench' || node.kind === 'hmi_dcs_console' || node.kind === 'hmi_trend_historian' || node.kind === 'ui_shader_surface' || node.kind === 'shader_compute_studio' || node.kind === 'matrix_workbench_view' || node.kind === 'dynsys_scope_view' || node.kind === 'design_artboard_view' || node.kind === 'design_system_board' || node.kind === 'os_integration_workbench' || node.kind === 'hw_mobile_workbench') {
       const box = document.createElement('div');
       box.className = `gen-${node.kind}-wrap`;
       box.dataset.previewNodeId = node.id;
@@ -4224,6 +4237,18 @@ export function updatePreviewBindings(state: StudioState, callbacks?: StudioCall
     const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
     if (!box) return;
     mountDesignSystemBoardWorkbench(box, graph, node);
+  });
+
+  getNodesByKind(graph.nodes, 'os_integration_workbench').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountOsIntegrationWorkbench(box, graph, node);
+  });
+
+  getNodesByKind(graph.nodes, 'hw_mobile_workbench').forEach((node) => {
+    const box = mount.querySelector<HTMLElement>(`[data-preview-node-id="${node.id}"]`);
+    if (!box) return;
+    mountHwMobileWorkbench(box, graph, node);
   });
 
   getNodesByKind(graph.nodes, 'ui_atom').forEach((node) => {

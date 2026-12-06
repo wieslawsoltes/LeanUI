@@ -81,7 +81,12 @@ export type PortType =
   | 'DesignEffect'
   | 'DesignLayout'
   | 'DesignVariable'
-  | 'DesignLayer';
+  | 'DesignLayer'
+  | 'OsCapability'
+  | 'OsWindow'
+  | 'OsPermission'
+  | 'HwDevice'
+  | 'MobileTouch';
 
 export type NodeCategory = 'lean' | 'viewmodel' | 'view' | 'organization' | 'design' | 'data' | 'template' | 'domain';
 export type LeanNodeKind = 'lean_type' | 'lean_def' | 'lean_theorem' | 'lean_tactic' | 'lean_axiom_atom';
@@ -131,7 +136,12 @@ export type ViewModelNodeKind =
   | 'matrix_script'
   | 'dynsys_subsystem'
   | 'ode_solver'
-  | 'dynsys_model';
+  | 'dynsys_model'
+  | 'os_permission_atom'
+  | 'mobile_touch_atom'
+  | 'os_shell_controller'
+  | 'mobile_sensor_hub'
+  | 'os_notification_channel';
 export type DataNodeKind =
   | 'datasource'
   | 'data_query'
@@ -148,7 +158,11 @@ export type DataNodeKind =
   | 'shader_uniform_atom'
   | 'shader_buffer_atom'
   | 'matrix_array_atom'
-  | 'numeric_workspace';
+  | 'numeric_workspace'
+  | 'os_clipboard_atom'
+  | 'os_picker_atom'
+  | 'hw_device_atom'
+  | 'hw_peripheral_hub';
 export type DesignNodeKind =
   | 'style'
   | 'resource'
@@ -218,7 +232,8 @@ export type DesignNodeKind =
   | 'design_text'
   | 'design_component'
   | 'design_instance'
-  | 'design_page';
+  | 'design_page'
+  | 'os_window_atom';
 export type ViewNodeKind =
   | 'container'
   | 'grid'
@@ -282,7 +297,9 @@ export type ViewNodeKind =
   | 'matrix_workbench_view'
   | 'dynsys_scope_view'
   | 'design_artboard_view'
-  | 'design_system_board';
+  | 'design_system_board'
+  | 'os_integration_workbench'
+  | 'hw_mobile_workbench';
 export type OrganizationNodeKind =
   | 'group'
   | 'reroute'
@@ -1547,7 +1564,12 @@ export type ViewModelNode =
   | MatrixScriptNode
   | DynSysSubsystemNode
   | OdeSolverNode
-  | DynSysModelNode;
+  | DynSysModelNode
+  | OsPermissionAtomNode
+  | MobileTouchAtomNode
+  | OsShellControllerNode
+  | MobileSensorHubNode
+  | OsNotificationChannelNode;
 
 export type DesignNode =
   | StyleTokenNode
@@ -1618,7 +1640,8 @@ export type DesignNode =
   | DesignTextNode
   | DesignComponentNode
   | DesignInstanceNode
-  | DesignPageNode;
+  | DesignPageNode
+  | OsWindowAtomNode;
 
 /* =========================================================================
  * INDUSTRIAL DCS / SCADA / HMI FOUNDATION (ISA-101, ISA-18.2, IEC 61131-3)
@@ -2630,6 +2653,237 @@ export interface DesignSystemBoardNode extends BaseNode {
   showComponents: boolean;
   showAudit: boolean;
   showFigmaExport: boolean;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/* =========================================================================
+ * OS INTEGRATION, HARDWARE PERIPHERALS, MOBILE & MULTI-TOUCH FOUNDATION
+ * (Tier 0 Atoms -> Tier 1 Controllers -> Tier 2 Live Workbenches)
+ * ========================================================================= */
+
+export type OsClipboardMimeFormat = 'text/plain' | 'text/html' | 'image/png' | 'application/json' | 'files';
+export type OsClipboardMode = 'read_write' | 'read_only' | 'write_only' | 'watch';
+export type OsPickerKind = 'file_open' | 'file_save' | 'folder' | 'media_photo' | 'contact' | 'color' | 'font';
+export type OsWindowMode = 'normal' | 'maximized' | 'fullscreen' | 'pip' | 'popover' | 'sheet';
+export type OsWindowFrameStyle = 'standard' | 'frameless' | 'transparent' | 'hud';
+export type OsPermissionCapability =
+  | 'clipboard'
+  | 'filesystem'
+  | 'camera'
+  | 'microphone'
+  | 'location'
+  | 'bluetooth'
+  | 'usb_hid'
+  | 'serial'
+  | 'nfc'
+  | 'biometrics'
+  | 'notifications'
+  | 'sensors'
+  | 'background_sync';
+export type OsPermissionState = 'granted' | 'prompt' | 'denied';
+export type HwDeviceKind =
+  | 'camera'
+  | 'microphone'
+  | 'bluetooth_le'
+  | 'usb_hid'
+  | 'serial_uart'
+  | 'nfc_reader'
+  | 'printer'
+  | 'biometrics'
+  | 'gamepad'
+  | 'audio_output'
+  | 'battery_power';
+export type MobileTouchInputKind =
+  | 'tap'
+  | 'double_tap'
+  | 'long_press'
+  | 'pan'
+  | 'pinch_zoom'
+  | 'rotate'
+  | 'swipe'
+  | 'stylus_pressure'
+  | 'haptic_feedback'
+  | 'gps_location'
+  | 'accelerometer'
+  | 'gyroscope'
+  | 'magnetometer'
+  | 'ambient_light'
+  | 'proximity'
+  | 'barometer'
+  | 'safe_area'
+  | 'orientation_lock';
+export type HapticStyle = 'light' | 'medium' | 'heavy' | 'selection' | 'success' | 'warning' | 'error';
+
+/** Tier 0 Atomic OS Clipboard Primitive (Rich MIME read/write, watcher & history). */
+export interface OsClipboardAtomNode extends BaseNode {
+  category: 'data';
+  kind: 'os_clipboard_atom';
+  mimeFormat: OsClipboardMimeFormat;
+  accessMode: OsClipboardMode;
+  defaultText: string;
+  historyDepth: number;
+  maxPayloadKb: number;
+  sanitizeHtml: boolean;
+}
+
+/** Tier 0 Atomic Native OS System Picker Primitive (File Open/Save, Folder, Media, Contact, Color, Font). */
+export interface OsPickerAtomNode extends BaseNode {
+  category: 'data';
+  kind: 'os_picker_atom';
+  pickerKind: OsPickerKind;
+  acceptFilters: string;
+  allowMultiple: boolean;
+  suggestedName: string;
+  startDirectory: string;
+}
+
+/** Tier 0 Atomic Native OS Windowing & Shell Primitive (Bounds, Multi-Monitor, Tray, Deep Links & Shortcuts). */
+export interface OsWindowAtomNode extends BaseNode {
+  category: 'design';
+  kind: 'os_window_atom';
+  windowTitle: string;
+  widthPx: number;
+  heightPx: number;
+  minWidthPx: number;
+  minHeightPx: number;
+  windowMode: OsWindowMode;
+  frameStyle: OsWindowFrameStyle;
+  alwaysOnTop: boolean;
+  resizable: boolean;
+  displayId: string;
+  trayEnabled: boolean;
+  trayTooltip: string;
+  deepLinkScheme: string;
+  globalShortcut: string;
+}
+
+/** Tier 0 Atomic Runtime OS Permission & Capability Guard Primitive. */
+export interface OsPermissionAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'os_permission_atom';
+  capability: OsPermissionCapability;
+  requiredLevel: 'required' | 'optional' | 'degrade_gracefully';
+  initialStatus: OsPermissionState;
+  rationale: string;
+  requireUserGesture: boolean;
+}
+
+/** Tier 0 Atomic Hardware Peripheral & Biometric Device Primitive. */
+export interface HwDeviceAtomNode extends BaseNode {
+  category: 'data';
+  kind: 'hw_device_atom';
+  deviceKind: HwDeviceKind;
+  deviceLabel: string;
+  endpointOrUuid: string;
+  baudRate: number;
+  resolutionOrRate: string;
+  autoReconnect: boolean;
+  requirePermission: boolean;
+}
+
+/** Tier 0 Atomic Mobile Touch, Gesture, Haptics & Sensor Primitive. */
+export interface MobileTouchAtomNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'mobile_touch_atom';
+  inputKind: MobileTouchInputKind;
+  minPointers: number;
+  maxPointers: number;
+  thresholdPx: number;
+  sampleRateHz: number;
+  hapticStyle: HapticStyle;
+  orientation: 'auto' | 'portrait' | 'landscape';
+  respectSafeArea: boolean;
+}
+
+/** Tier 1 Composite OS Shell Controller (Windowing, Tray, Menus, Clipboard, Pickers, Keychain, Theme & Share). */
+export interface OsShellControllerNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'os_shell_controller';
+  appId: string;
+  enableMultiWindow: boolean;
+  enableSystemTray: boolean;
+  enableNativeMenus: boolean;
+  enableKeychainVault: boolean;
+  enableShareSheet: boolean;
+  syncOsTheme: boolean;
+  deepLinkPrefix: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Hardware Peripheral & Biometrics Hub (Camera, BLE, USB/HID, Serial, NFC, Printer, Gamepad). */
+export interface HwPeripheralHubNode extends BaseNode {
+  category: 'data';
+  kind: 'hw_peripheral_hub';
+  hubName: string;
+  enableCamera: boolean;
+  enableBluetoothLe: boolean;
+  enableUsbHid: boolean;
+  enableSerialUart: boolean;
+  enableNfc: boolean;
+  enableBiometrics: boolean;
+  enablePrinter: boolean;
+  enableGamepad: boolean;
+  enforcePermissions: boolean;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite Mobile, Touch, Gesture & Sensor Fusion Hub. */
+export interface MobileSensorHubNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'mobile_sensor_hub';
+  profileName: string;
+  enableMultiTouch: boolean;
+  enableHaptics: boolean;
+  enableGps: boolean;
+  enableImuSensors: boolean;
+  enableSafeAreaInsets: boolean;
+  enableFoldablePosture: boolean;
+  sensorRateHz: number;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 1 Composite OS Notification, Share & Power/Lifecycle Channel. */
+export interface OsNotificationChannelNode extends BaseNode {
+  category: 'viewmodel';
+  kind: 'os_notification_channel';
+  channelId: string;
+  channelTitle: string;
+  priority: 'low' | 'default' | 'high' | 'urgent';
+  enableSound: boolean;
+  enableBadge: boolean;
+  actionLabels: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Live OS Integration Workbench View (Windowing, Clipboard, Pickers, Notifications & Permissions). */
+export interface OsIntegrationWorkbenchNode extends BaseNode {
+  category: 'view';
+  kind: 'os_integration_workbench';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  showWindowManager: boolean;
+  showClipboard: boolean;
+  showPickers: boolean;
+  showNotifications: boolean;
+  showPermissions: boolean;
+  ariaLabel?: string;
+  subGraph?: SpecGraph;
+}
+
+/** Tier 2 Interactive Live Hardware, Mobile, Multi-Touch & Sensors Workbench View. */
+export interface HwMobileWorkbenchNode extends BaseNode {
+  category: 'view';
+  kind: 'hw_mobile_workbench';
+  title: string;
+  widthPx: number;
+  heightPx: number;
+  showTouchPad: boolean;
+  showHaptics: boolean;
+  showSensors: boolean;
+  showPeripherals: boolean;
+  showBiometrics: boolean;
   ariaLabel?: string;
   subGraph?: SpecGraph;
 }
@@ -4220,7 +4474,11 @@ export type DataNode =
   | ShaderUniformAtomNode
   | ShaderBufferAtomNode
   | MatrixArrayAtomNode
-  | NumericWorkspaceNode;
+  | NumericWorkspaceNode
+  | OsClipboardAtomNode
+  | OsPickerAtomNode
+  | HwDeviceAtomNode
+  | HwPeripheralHubNode;
 
 /* =========================================================================
  * DOMAIN OBJECT MODELS, DATABASE/ORM MAPPING, SERVICES, DI/IoC & MOCKING
@@ -4572,7 +4830,9 @@ export type ViewNode =
   | MatrixWorkbenchViewNode
   | DynSysScopeViewNode
   | DesignArtboardViewNode
-  | DesignSystemBoardNode;
+  | DesignSystemBoardNode
+  | OsIntegrationWorkbenchNode
+  | HwMobileWorkbenchNode;
 
 export type OrganizationNode =
   | GroupNode
@@ -4802,6 +5062,18 @@ export type NodeByKindMap = {
   dynsys_scope_view: DynSysScopeViewNode;
   design_artboard_view: DesignArtboardViewNode;
   design_system_board: DesignSystemBoardNode;
+  os_clipboard_atom: OsClipboardAtomNode;
+  os_picker_atom: OsPickerAtomNode;
+  os_window_atom: OsWindowAtomNode;
+  os_permission_atom: OsPermissionAtomNode;
+  hw_device_atom: HwDeviceAtomNode;
+  mobile_touch_atom: MobileTouchAtomNode;
+  os_shell_controller: OsShellControllerNode;
+  hw_peripheral_hub: HwPeripheralHubNode;
+  mobile_sensor_hub: MobileSensorHubNode;
+  os_notification_channel: OsNotificationChannelNode;
+  os_integration_workbench: OsIntegrationWorkbenchNode;
+  hw_mobile_workbench: HwMobileWorkbenchNode;
 };
 
 export interface GraphEdge {
@@ -4879,7 +5151,8 @@ export type PresetKey =
   | 'matrix_engine_gpu_studio'
   | 'dynsys_flight_control_studio'
   | 'vector_design_saas_studio'
-  | 'design_component_kit_studio';
+  | 'design_component_kit_studio'
+  | 'os_hardware_mobile_studio';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

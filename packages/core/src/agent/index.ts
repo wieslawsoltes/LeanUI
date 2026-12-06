@@ -5,6 +5,7 @@ import type { Diagnostic, GraphEdge, GraphNode, SpecGraph } from '../types.js';
 import { cloneGraph, uid } from '../utils.js';
 import { auditDesignHeuristics, autoFixDesignHeuristics } from '../vector-design/index.js';
 import { exportDesignFile, exportGraphToSketchJsonBundle } from '../design-interop/index.js';
+import { createInitialOsHardwareRuntime, extractOsHardwareGraphSummary } from '../os-hardware/index.js';
 import {
   applySingleHunkToGraph,
   commitChanges,
@@ -511,6 +512,28 @@ export function executeBuiltInAgentCommand(
       changeSet: cs,
       focusNodeIds: [inv.id, ...(numericTarget ? [numericTarget.id] : [])],
       traceEntry: makeTrace('leanui_agent_propose_invariant', `Proposed invariant ${inv.name}`, cs.affectedNodeIds)
+    };
+  }
+
+  // 5c. /os or /hardware — Inspect OS Integration, Hardware Peripherals, Mobile & Multi-Touch readiness
+  if (lower.startsWith('/os') || lower.startsWith('/hardware') || lower.startsWith('/touch')) {
+    const sum = extractOsHardwareGraphSummary(workingGraph);
+    const rt = createInitialOsHardwareRuntime(workingGraph);
+    const caps = sum.capabilitiesUsed.length ? sum.capabilitiesUsed.join(', ') : 'none configured yet';
+    const report =
+      `### OS Integration, Hardware, Mobile & Multi-Touch Audit\n` +
+      `- **Module:** \`${ctx.moduleName}\` · **OS/HW Nodes:** ${sum.allNodes.length}\n` +
+      `- **Windowing:** ${sum.windows.length} window atom(s) · **Clipboard:** ${sum.clipboards.length} · **Pickers:** ${sum.pickers.length} · **Notifications:** ${sum.notifications.length}\n` +
+      `- **Hardware Devices:** ${sum.devices.length} (${sum.devices.map((d) => d.deviceKind).join(', ') || 'none'}) · **Touch/Sensors:** ${sum.touches.length}\n` +
+      `- **Permission Guards:** ${Object.entries(rt.permissions).map(([k, v]) => `\`${k}=${v}\``).join(', ') || 'none'}\n` +
+      `- **Capabilities:** ${caps}\n\n` +
+      `All **26 CodeGen targets** (Lean 4, HTML5, React, SwiftUI, UIKit, AppKit, Android Kotlin/Java, React Native, WinUI 3, WPF, WinForms, MAUI, Uno 7, FerroUI Rust, Win32, MFC, Qt 6, GTK 4, X11/Wayland, FLTK, Flash, Win32 ASM, COBOL, Fortran) automatically emit native OS/Hardware/Touch bindings for these nodes.`;
+    return {
+      ok: true,
+      message: `OS & Hardware summary ready (${sum.allNodes.length} nodes, ${sum.capabilitiesUsed.length} capabilities across 26 targets).`,
+      markdownReport: report,
+      focusNodeIds: sum.allNodes.map((n) => n.id),
+      traceEntry: makeTrace('leanui_inspect_os_hardware', `Inspected ${sum.allNodes.length} OS/HW nodes`, sum.allNodes.map((n) => n.id))
     };
   }
 

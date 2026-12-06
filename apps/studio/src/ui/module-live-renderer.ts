@@ -45,6 +45,7 @@ import { mountDbWorkbenchControl } from './db-workbench-renderer.js';
 import { mountHmiDcsConsoleControl, mountHmiTrendHistorianControl } from './dcs-hmi-renderer.js';
 import { mountMatrixEngineWorkbench, mountDynSysScopeWorkbench } from './matrix-dynsys-workbench.js';
 import { mountDesignArtboardWorkbench, mountDesignSystemBoardWorkbench } from './design-preview-workbench.js';
+import { mountHwMobileWorkbench, mountOsIntegrationWorkbench } from './os-hardware-workbench.js';
 import { applyUiShaderEffectToElement, mountShaderComputeStudioControl, mountUiShaderSurfaceControl } from './shader-renderer.js';
 
 export interface ConnectedModuleLink {
@@ -1380,6 +1381,20 @@ export function renderLiveModuleUi(args: {
       const box = document.createElement('div');
       box.className = 'gen-design_system_board-wrap';
       mountDesignSystemBoardWorkbench(box, graph, node);
+      return box;
+    }
+
+    if (node.kind === 'os_integration_workbench') {
+      const box = document.createElement('div');
+      box.className = 'gen-os_integration_workbench-wrap';
+      mountOsIntegrationWorkbench(box, graph, node);
+      return box;
+    }
+
+    if (node.kind === 'hw_mobile_workbench') {
+      const box = document.createElement('div');
+      box.className = 'gen-hw_mobile_workbench-wrap';
+      mountHwMobileWorkbench(box, graph, node);
       return box;
     }
 

@@ -17,7 +17,9 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 71, 'Should expose all 71 full-IDE, macro, vector-design, Figma/Sketch interop, VCS & agentic MCP tools');
+  assert.equal(toolsRes.result.tools.length, 73, 'Should expose all 73 full-IDE, macro, vector-design, Figma/Sketch interop, OS/Hardware, VCS & agentic MCP tools');
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_os_hardware'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'simulate_os_hardware_event'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'import_figma_design'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'export_sketch_design'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'import_sketch_design'));
@@ -260,7 +262,7 @@ test('STDIO MCP transport responds cleanly to JSON-RPC initialize & tools/list',
   await done;
 
   assert.equal(responses[0].result.serverInfo.name, '@leanui/mcp-server');
-  assert.equal(responses[1].result.structuredContent.presets.length, 48);
+  assert.equal(responses[1].result.structuredContent.presets.length, 49);
 });
 
 test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Diff & Solution Workflow/Prototype', async () => {
@@ -466,7 +468,7 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 71);
+  assert.equal(caps.result.structuredContent.toolCount, 73);
   assert.equal(caps.result.structuredContent.nodeKindCount, 87);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module
@@ -1101,4 +1103,39 @@ test('MCP Figma (.fig) & Sketch (.sketch) native binary export, inspect, and imp
   assert.equal(figImp.result.structuredContent.appliedToActive, true);
   assert.equal(figImp.result.structuredContent.format, 'figma_fig');
   assert.ok(figImp.result.structuredContent.stats.components >= 1);
+});
+
+
+test('MCP OS Integration, Hardware, Mobile & Multi-Touch tools inspect and simulate events cleanly', async () => {
+  const mcp = new LeanUIMcpServer();
+  await mcp.handleRequest({ jsonrpc: '2.0', id: 900, method: 'initialize', params: {} });
+
+  await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 901,
+    method: 'tools/call',
+    params: { name: 'load_preset', arguments: { preset: 'os_hardware_mobile_studio' } }
+  });
+
+  const insp = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 902,
+    method: 'tools/call',
+    params: { name: 'inspect_os_hardware', arguments: {} }
+  });
+  assert.equal(insp.result.structuredContent.hasOsHardware, true);
+  assert.ok(insp.result.structuredContent.counts.devices >= 4);
+  assert.ok(insp.result.structuredContent.capabilitiesUsed.includes('camera'));
+
+  const sim = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 903,
+    method: 'tools/call',
+    params: {
+      name: 'simulate_os_hardware_event',
+      arguments: { eventType: 'touch_gesture', payload: { kind: 'pinch_zoom', pointers: 2, scale: 1.5, rotationDeg: 20 } }
+    }
+  });
+  assert.equal(sim.result.structuredContent.runtime.lastGesture.kind, 'pinch_zoom');
+  assert.equal(sim.result.structuredContent.runtime.lastGesture.scale, 1.5);
 });

@@ -91,7 +91,14 @@ export const TIER0_ATOMIC_NODE_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>(
   'design_effect_atom',
   'design_vector_atom',
   'design_layout_atom',
-  'design_variable_atom'
+  'design_variable_atom',
+  // OS Integration, Hardware Peripherals, Mobile & Touch Atoms (6)
+  'os_clipboard_atom',
+  'os_picker_atom',
+  'os_window_atom',
+  'os_permission_atom',
+  'hw_device_atom',
+  'mobile_touch_atom'
 ]);
 
 export function isAtomicNodeKind(kind: NodeKind): boolean {
@@ -696,6 +703,42 @@ export function decomposeComplexNodeToAtomicGraph(node: GraphNode): SpecGraph {
     );
     if (node.kind === 'design_artboard_view' || node.kind === 'design_system_board') {
       const ui = mkAtom('ui_atom', `${prefix}_ui`, 'DesignBoardShell', 840, 80, { atomKind: 'box', text: node.title || node.name });
+      nodes.push(ui);
+    }
+    return { title, nodes, edges };
+  }
+
+  // 14b. OS Integration, Hardware Peripherals, Mobile & Multi-Touch Controllers & Workbenches
+  if (
+    node.kind === 'os_shell_controller' ||
+    node.kind === 'hw_peripheral_hub' ||
+    node.kind === 'mobile_sensor_hub' ||
+    node.kind === 'os_notification_channel' ||
+    node.kind === 'os_integration_workbench' ||
+    node.kind === 'hw_mobile_workbench'
+  ) {
+    const perm = mkAtom('os_permission_atom', `${prefix}_perm`, 'CapabilityGuardAtom', 80, 80, {
+      capability: node.kind === 'hw_peripheral_hub' || node.kind === 'hw_mobile_workbench' ? 'camera' : 'filesystem',
+      requiredLevel: 'required',
+      initialStatus: 'granted'
+    });
+    const win = mkAtom('os_window_atom', `${prefix}_win`, 'HostWindowAtom', 320, 80, {
+      windowTitle: node.name,
+      widthPx: 1280,
+      heightPx: 800
+    });
+    const clip = mkAtom('os_clipboard_atom', `${prefix}_clip`, 'ClipboardAtom', 320, 220, { mimeFormat: 'text/plain', accessMode: 'read_write' });
+    const pick = mkAtom('os_picker_atom', `${prefix}_pick`, 'FilePickerAtom', 580, 80, { pickerKind: 'file_open', acceptFilters: '.json,.png,.pdf' });
+    const hw = mkAtom('hw_device_atom', `${prefix}_hw`, 'PeripheralAtom', 580, 220, { deviceKind: 'bluetooth_le', deviceLabel: 'Peripheral Bus' });
+    const touch = mkAtom('mobile_touch_atom', `${prefix}_touch`, 'TouchGestureAtom', 820, 220, { inputKind: 'pinch_zoom', minPointers: 2, maxPointers: 5 });
+    nodes.push(perm, win, clip, pick, hw, touch);
+    edges.push(
+      { id: `${prefix}_os1`, fromNode: perm.id, fromPort: 'permission', toNode: pick.id, toPort: 'permission' },
+      { id: `${prefix}_os2`, fromNode: perm.id, fromPort: 'permission', toNode: hw.id, toPort: 'permission' },
+      { id: `${prefix}_os3`, fromNode: perm.id, fromPort: 'permission', toNode: touch.id, toPort: 'permission' }
+    );
+    if (node.kind === 'os_integration_workbench' || node.kind === 'hw_mobile_workbench') {
+      const ui = mkAtom('ui_atom', `${prefix}_ui`, 'OsHwWorkbenchShell', 820, 80, { atomKind: 'box', text: node.title || node.name });
       nodes.push(ui);
     }
     return { title, nodes, edges };

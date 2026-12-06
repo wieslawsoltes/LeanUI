@@ -7,6 +7,7 @@ import {
   computeWcagContrastX10,
   detectResourceTokenCycles,
   evaluateFullEnv,
+  extractOsHardwareGraphSummary,
   extractTemplatePropRefs,
   extractTemplateResourceKeys,
   findPortDef,
@@ -3959,6 +3960,75 @@ export function verifyGraph(
     }
   });
 
+  // 6n. OS Integration, Hardware Peripherals, Mobile & Multi-Touch Verification (OSH001-OSH004)
+  const effOsHw = extractOsHardwareGraphSummary({ title: 'Spec', nodes: graph.nodes, edges: graph.edges });
+  for (const w of effOsHw.windows) {
+    if (w.widthPx <= 0 || w.heightPx <= 0 || w.minWidthPx > w.widthPx || w.minHeightPx > w.heightPx) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'OSH001',
+        nodeId: w.id,
+        message: `OS Window '${w.name}' has invalid dimensions (${w.widthPx}×${w.heightPx}, min ${w.minWidthPx}×${w.minHeightPx})`
+      });
+    }
+  }
+  for (const c of effOsHw.clipboards) {
+    if (c.maxPayloadKb <= 0 || c.historyDepth < 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'OSH001',
+        nodeId: c.id,
+        message: `OS Clipboard '${c.name}' must have maxPayloadKb > 0 and historyDepth >= 0`
+      });
+    }
+  }
+  for (const d of effOsHw.devices) {
+    if (d.deviceKind === 'serial_uart' && (d.baudRate < 300 || d.baudRate > 4000000)) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'OSH002',
+        nodeId: d.id,
+        message: `Serial UART device '${d.name}' has out-of-range baudRate (${d.baudRate}; expected 300..4000000)`
+      });
+    }
+    if (!d.deviceLabel || !d.deviceLabel.trim()) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'OSH002',
+        nodeId: d.id,
+        message: `Hardware device '${d.name}' requires a non-empty deviceLabel`
+      });
+    }
+    if (!d.requirePermission && (d.deviceKind === 'camera' || d.deviceKind === 'microphone' || d.deviceKind === 'biometrics' || d.deviceKind === 'bluetooth_le' || d.deviceKind === 'usb_hid' || d.deviceKind === 'serial_uart' || d.deviceKind === 'nfc_reader')) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'OSH004',
+        nodeId: d.id,
+        message: `Sensitive hardware '${d.name}' (${d.deviceKind}) has requirePermission=false — enable permission gating for App Store / OS compliance`
+      });
+    }
+  }
+  for (const t of effOsHw.touches) {
+    if (t.minPointers < 0 || t.maxPointers < t.minPointers || t.thresholdPx < 0 || t.sampleRateHz <= 0) {
+      diagnostics.push({
+        severity: 'error',
+        code: 'OSH003',
+        nodeId: t.id,
+        message: `Mobile/Touch node '${t.name}' has invalid gesture/sensor bounds (pointers ${t.minPointers}..${t.maxPointers}, threshold ${t.thresholdPx}px, rate ${t.sampleRateHz}Hz)`
+      });
+    }
+  }
+  for (const hub of effOsHw.hwHubs) {
+    if (!hub.enforcePermissions) {
+      diagnostics.push({
+        severity: 'warning',
+        code: 'OSH004',
+        nodeId: hub.id,
+        message: `Hardware Hub '${hub.name}' has enforcePermissions=false — sensitive peripherals should enforce OS permission guards`
+      });
+    }
+  }
+
   // 7. Orphan View Node Warnings
   const hasParentEdge = new Set(graph.edges.filter((e) => e.toPort === 'parent').map((e) => e.toNode));
   views.forEach((v) => {
@@ -4025,6 +4095,7 @@ export function verifyGraph(
     if (effMatrixDynSys.signals.length + effMatrixDynSys.blocks.length + effMatrixDynSys.models.length) extras.push(`${effMatrixDynSys.signals.length + effMatrixDynSys.blocks.length + effMatrixDynSys.models.length} DynSysNode`);
     if (effMatrixDynSys.gpuKernels.length) extras.push(`${effMatrixDynSys.gpuKernels.length} GpuKernel`);
     if (effCow.clonedBlocks.length) extras.push(`${effCow.clonedBlocks.length} ClonedBlock`);
+    if (effOsHw.allNodes.length) extras.push(`${effOsHw.allNodes.length} OsHwNode`);
     if (effAtoms.mathConsts.length + effAtoms.mathOps.length) extras.push(`${effAtoms.mathConsts.length + effAtoms.mathOps.length} MathAtom`);
     const crossAtoms =
       effAtoms.meshVertices3d.length +

@@ -2681,6 +2681,138 @@ export function getNodePorts(node: GraphNode): NodePorts {
           { id: 'onExport', label: 'onExport', portType: 'Event', color: '#10b981' }
         ]
       };
+    case 'os_clipboard_atom':
+      return {
+        inputs: [
+          { id: 'permission', label: 'perm : Perm', portType: 'OsPermission', accepts: ['OsPermission'], color: '#f59e0b' },
+          { id: 'writeVal', label: 'write : String', portType: 'String', accepts: ['String', 'AnyValue'], color: '#0ea5e9' }
+        ],
+        outputs: [
+          { id: 'capability', label: `${node.mimeFormat} : Clip`, portType: 'OsCapability', color: '#06b6d4' },
+          { id: 'text', label: 'text : String', portType: 'String', color: '#38bdf8' }
+        ]
+      };
+    case 'os_picker_atom':
+      return {
+        inputs: [
+          { id: 'permission', label: 'perm : Perm', portType: 'OsPermission', accepts: ['OsPermission'], color: '#f59e0b' },
+          { id: 'trigger', label: 'open : Event', portType: 'Event', accepts: ['Event'], color: '#fb7185' }
+        ],
+        outputs: [
+          { id: 'capability', label: `${node.pickerKind} : Picker`, portType: 'OsCapability', color: '#0ea5e9' },
+          { id: 'selection', label: 'files : List', portType: 'List', color: '#34d399' }
+        ]
+      };
+    case 'os_window_atom':
+      return {
+        inputs: [
+          { id: 'content', label: 'view : VNode', portType: 'VNode', accepts: ['VNode', 'DesignLayer'], color: '#6366f1' },
+          { id: 'titleIn', label: 'title : String', portType: 'String', accepts: ['String', 'AnyValue'], color: '#38bdf8' }
+        ],
+        outputs: [
+          { id: 'window', label: `${node.windowTitle} : Win`, portType: 'OsWindow', color: '#3b82f6' },
+          { id: 'onFocus', label: 'onFocus', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+    case 'os_permission_atom':
+      return {
+        inputs: [
+          { id: 'request', label: 'req : Event', portType: 'Event', accepts: ['Event'], color: '#fb7185' }
+        ],
+        outputs: [
+          { id: 'permission', label: `${node.capability} : Perm`, portType: 'OsPermission', color: '#f59e0b' },
+          { id: 'granted', label: 'granted : Bool', portType: 'Bool', color: '#10b981' }
+        ]
+      };
+    case 'hw_device_atom':
+      return {
+        inputs: [
+          { id: 'permission', label: 'perm : Perm', portType: 'OsPermission', accepts: ['OsPermission'], color: '#f59e0b' },
+          { id: 'cmd', label: 'tx : String', portType: 'String', accepts: ['String', 'AnyValue', 'Event'], color: '#0ea5e9' }
+        ],
+        outputs: [
+          { id: 'device', label: `${node.deviceKind} : HW`, portType: 'HwDevice', color: '#10b981' },
+          { id: 'stream', label: 'rx : String', portType: 'String', color: '#34d399' }
+        ]
+      };
+    case 'mobile_touch_atom':
+      return {
+        inputs: [
+          { id: 'permission', label: 'perm : Perm', portType: 'OsPermission', accepts: ['OsPermission'], color: '#f59e0b' },
+          { id: 'trigger', label: 'pulse : Event', portType: 'Event', accepts: ['Event'], color: '#fb7185' }
+        ],
+        outputs: [
+          { id: 'touch', label: `${node.inputKind} : Touch`, portType: 'MobileTouch', color: '#a855f7' },
+          { id: 'onGesture', label: 'onGesture', portType: 'Event', color: '#ec4899' }
+        ]
+      };
+    case 'os_shell_controller':
+      return {
+        inputs: [
+          { id: 'windows', label: 'wins : Win', portType: 'OsWindow', accepts: ['OsWindow'], color: '#3b82f6' },
+          { id: 'capabilities', label: 'os : Cap', portType: 'OsCapability', accepts: ['OsCapability', 'OsPermission'], color: '#06b6d4' }
+        ],
+        outputs: [
+          { id: 'shell', label: `${node.appId} : Shell`, portType: 'OsCapability', color: '#2563eb' },
+          { id: 'onDeepLink', label: 'onDeepLink', portType: 'Event', color: '#f59e0b' }
+        ]
+      };
+    case 'hw_peripheral_hub':
+      return {
+        inputs: [
+          { id: 'devices', label: 'hw : Device', portType: 'HwDevice', accepts: ['HwDevice'], color: '#10b981' },
+          { id: 'permissions', label: 'perms : Perm', portType: 'OsPermission', accepts: ['OsPermission'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'hub', label: `${node.hubName} : Hub`, portType: 'HwDevice', color: '#059669' },
+          { id: 'onPacket', label: 'onPacket', portType: 'Event', color: '#34d399' }
+        ]
+      };
+    case 'mobile_sensor_hub':
+      return {
+        inputs: [
+          { id: 'touches', label: 'in : Touch', portType: 'MobileTouch', accepts: ['MobileTouch'], color: '#a855f7' },
+          { id: 'permissions', label: 'perms : Perm', portType: 'OsPermission', accepts: ['OsPermission'], color: '#f59e0b' }
+        ],
+        outputs: [
+          { id: 'mobile', label: `${node.profileName} : Mob`, portType: 'MobileTouch', color: '#9333ea' },
+          { id: 'onMotion', label: 'onMotion', portType: 'Event', color: '#ec4899' }
+        ]
+      };
+    case 'os_notification_channel':
+      return {
+        inputs: [
+          { id: 'permission', label: 'perm : Perm', portType: 'OsPermission', accepts: ['OsPermission'], color: '#f59e0b' },
+          { id: 'trigger', label: 'notify : Event', portType: 'Event', accepts: ['Event'], color: '#fb7185' }
+        ],
+        outputs: [
+          { id: 'channel', label: `${node.channelId} : Notif`, portType: 'OsCapability', color: '#f97316' },
+          { id: 'onAction', label: 'onAction', portType: 'Event', color: '#fb923c' }
+        ]
+      };
+    case 'os_integration_workbench':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'shell', label: 'shell : OS', portType: 'OsCapability', accepts: ['OsCapability', 'OsWindow', 'OsPermission'], color: '#2563eb' },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onOsEvent', label: 'onOsEvent', portType: 'Event', color: '#06b6d4' }
+        ]
+      };
+    case 'hw_mobile_workbench':
+      return {
+        inputs: [
+          PARENT_IN,
+          { id: 'hub', label: 'hw : Device', portType: 'HwDevice', accepts: ['HwDevice', 'MobileTouch', 'OsPermission'], color: '#10b981' },
+          { id: 'mobile', label: 'touch : Mob', portType: 'MobileTouch', accepts: ['MobileTouch', 'OsPermission'], color: '#a855f7' },
+          STYLE_IN
+        ],
+        outputs: [
+          { id: 'onHwEvent', label: 'onHwEvent', portType: 'Event', color: '#ec4899' }
+        ]
+      };
   }
 }
 

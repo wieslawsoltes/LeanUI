@@ -56,8 +56,8 @@ const MATRIX_DYNSYS_COMPLEX_KINDS = [
 ];
 
 test('All 12 Matrix & Dynamic Systems node kinds register defaults, ports, Tier 0/CoW atoms & Sub-Palettes', () => {
-  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 63);
-  assert.equal(PRESET_LIST.length, 48);
+  assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 69);
+  assert.equal(PRESET_LIST.length, 49);
   assert.equal(SOLUTION_TEMPLATES.length, 34);
   assert.equal(PROJECT_TEMPLATES.length, 19);
   assert.equal(MODULE_TEMPLATES.length, 55);

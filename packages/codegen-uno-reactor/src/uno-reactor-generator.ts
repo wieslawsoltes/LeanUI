@@ -22,7 +22,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpAtomicCow, emitCSharpCustomData, emitCSharpDcsScada, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments, emitCSharpShaders, emitUnoCSharpMatrixDynSys, emitUnoCSharpVectorDesign } from '@leanui/codegen-common';
+import { buildZipArchive, emitCSharpAtomicAndPhysics, emitCSharpAtomicCow, emitCSharpCustomData, emitCSharpDcsScada, emitCSharpDomainAndDi, emitCSharpGraphics, emitCSharpMedia, emitCSharpOfficeReportsForms, emitCSharpRibbon, emitCSharpRichDocuments, emitCSharpShaders, emitOsHardwareDotNet, emitUnoCSharpMatrixDynSys, emitUnoCSharpVectorDesign } from '@leanui/codegen-common';
 import {
   generateUnoMvvmXamlBundle,
   generateUnoMvvmXamlProject,
@@ -753,7 +753,9 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
         return `${indent}Border(VStack(4, Caption(${csStringLiteral(`DynSysScopeView · ${node.title || node.name}`)}).Foreground("#34d399"), Caption(${csStringLiteral(`Dynamic Systems ODE45 / RK4 Closed-Loop Oscilloscope, Bode & WebGPU Batch Sweep`)})).Padding(12)).CornerRadius(10).Background("#0f172a").WithBorder("#10b981", 1)`;
       }
       case 'design_artboard_view':
-      case 'design_system_board': {
+      case 'design_system_board':
+      case 'os_integration_workbench':
+      case 'hw_mobile_workbench': {
         return `${indent}Border(VStack(4, Caption(${csStringLiteral(`${node.kind} · ${node.title || node.name}`)}).Foreground("#18181b"), Caption(${csStringLiteral(`Vector Design System · Auto-Layout, Tokens, Heuristic Audit & Figma Export`)})).Padding(12)).CornerRadius(8).Background("#ffffff").WithBorder("#d4d4d8", 1)`;
       }
       case 'ui_atom': {
@@ -990,7 +992,7 @@ ${renderedRoots},
         );
     }
 }
-${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}${emitCSharpAtomicCow(graph, nsName)}${emitCSharpDcsScada(graph, nsName)}${emitCSharpShaders(graph, nsName)}${emitUnoCSharpMatrixDynSys(graph)}${emitUnoCSharpVectorDesign(graph)}`;
+${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}${emitCSharpAtomicCow(graph, nsName)}${emitCSharpDcsScada(graph, nsName)}${emitCSharpShaders(graph, nsName)}${emitUnoCSharpMatrixDynSys(graph)}${emitUnoCSharpVectorDesign(graph)}${emitOsHardwareDotNet('uno_reactor', graph)}`;
 }
 
 function buildUnoCsproj(

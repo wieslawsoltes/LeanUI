@@ -3376,6 +3376,209 @@ export function createDefaultNode(kind: NodeKind, count: number, x: number, y: n
         x,
         y
       };
+    case 'os_clipboard_atom':
+      return {
+        id,
+        category: 'data',
+        kind: 'os_clipboard_atom',
+        name: `OsClipboard${count}`,
+        mimeFormat: 'text/plain',
+        accessMode: 'read_write',
+        defaultText: 'LeanUI OS Clipboard Payload',
+        historyDepth: 10,
+        maxPayloadKb: 1024,
+        sanitizeHtml: true,
+        x,
+        y
+      };
+    case 'os_picker_atom':
+      return {
+        id,
+        category: 'data',
+        kind: 'os_picker_atom',
+        name: `OsPicker${count}`,
+        pickerKind: 'file_open',
+        acceptFilters: '.json,.png,.pdf,.fig,.sketch',
+        allowMultiple: true,
+        suggestedName: 'export.json',
+        startDirectory: 'documents',
+        x,
+        y
+      };
+    case 'os_window_atom':
+      return {
+        id,
+        category: 'design',
+        kind: 'os_window_atom',
+        name: `OsWindow${count}`,
+        windowTitle: `LeanUI Window ${count}`,
+        widthPx: 1280,
+        heightPx: 800,
+        minWidthPx: 480,
+        minHeightPx: 320,
+        windowMode: 'normal',
+        frameStyle: 'standard',
+        alwaysOnTop: false,
+        resizable: true,
+        displayId: 'primary',
+        trayEnabled: true,
+        trayTooltip: 'LeanUI System Tray',
+        deepLinkScheme: 'leanui://',
+        globalShortcut: 'CmdOrCtrl+Shift+L',
+        x,
+        y
+      };
+    case 'os_permission_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'os_permission_atom',
+        name: `OsPermission${count}`,
+        capability: 'camera',
+        requiredLevel: 'required',
+        initialStatus: 'prompt',
+        rationale: 'Required to access protected OS or hardware capabilities safely',
+        requireUserGesture: true,
+        x,
+        y
+      };
+    case 'hw_device_atom':
+      return {
+        id,
+        category: 'data',
+        kind: 'hw_device_atom',
+        name: `HwDevice${count}`,
+        deviceKind: 'bluetooth_le',
+        deviceLabel: `BLE Sensor ${count}`,
+        endpointOrUuid: '0000180d-0000-1000-8000-00805f9b34fb',
+        baudRate: 115200,
+        resolutionOrRate: '1920x1080@30fps',
+        autoReconnect: true,
+        requirePermission: true,
+        x,
+        y
+      };
+    case 'mobile_touch_atom':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'mobile_touch_atom',
+        name: `MobileTouch${count}`,
+        inputKind: 'pinch_zoom',
+        minPointers: 2,
+        maxPointers: 5,
+        thresholdPx: 8,
+        sampleRateHz: 60,
+        hapticStyle: 'light',
+        orientation: 'auto',
+        respectSafeArea: true,
+        x,
+        y
+      };
+    case 'os_shell_controller':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'os_shell_controller',
+        name: `OsShell${count}`,
+        appId: `com.leanui.app${count}`,
+        enableMultiWindow: true,
+        enableSystemTray: true,
+        enableNativeMenus: true,
+        enableKeychainVault: true,
+        enableShareSheet: true,
+        syncOsTheme: true,
+        deepLinkPrefix: 'leanui://',
+        x,
+        y
+      };
+    case 'hw_peripheral_hub':
+      return {
+        id,
+        category: 'data',
+        kind: 'hw_peripheral_hub',
+        name: `HwPeripheralHub${count}`,
+        hubName: `Hardware Hub ${count}`,
+        enableCamera: true,
+        enableBluetoothLe: true,
+        enableUsbHid: true,
+        enableSerialUart: true,
+        enableNfc: true,
+        enableBiometrics: true,
+        enablePrinter: true,
+        enableGamepad: true,
+        enforcePermissions: true,
+        x,
+        y
+      };
+    case 'mobile_sensor_hub':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'mobile_sensor_hub',
+        name: `MobileSensorHub${count}`,
+        profileName: `Mobile Touch & Sensors ${count}`,
+        enableMultiTouch: true,
+        enableHaptics: true,
+        enableGps: true,
+        enableImuSensors: true,
+        enableSafeAreaInsets: true,
+        enableFoldablePosture: true,
+        sensorRateHz: 60,
+        x,
+        y
+      };
+    case 'os_notification_channel':
+      return {
+        id,
+        category: 'viewmodel',
+        kind: 'os_notification_channel',
+        name: `OsNotifications${count}`,
+        channelId: `alerts_${count}`,
+        channelTitle: `System Alerts ${count}`,
+        priority: 'high',
+        enableSound: true,
+        enableBadge: true,
+        actionLabels: 'Open,Dismiss',
+        x,
+        y
+      };
+    case 'os_integration_workbench':
+      return {
+        id,
+        category: 'view',
+        kind: 'os_integration_workbench',
+        name: `OsWorkbench${count}`,
+        title: `OS Shell, Windowing, Clipboard & Pickers ${count}`,
+        widthPx: 720,
+        heightPx: 440,
+        showWindowManager: true,
+        showClipboard: true,
+        showPickers: true,
+        showNotifications: true,
+        showPermissions: true,
+        ariaLabel: `OS Integration Workbench ${count}`,
+        x,
+        y
+      };
+    case 'hw_mobile_workbench':
+      return {
+        id,
+        category: 'view',
+        kind: 'hw_mobile_workbench',
+        name: `HwMobileWorkbench${count}`,
+        title: `Hardware, Mobile, Multi-Touch & Sensors ${count}`,
+        widthPx: 720,
+        heightPx: 460,
+        showTouchPad: true,
+        showHaptics: true,
+        showSensors: true,
+        showPeripherals: true,
+        showBiometrics: true,
+        ariaLabel: `Hardware and Mobile Touch Workbench ${count}`,
+        x,
+        y
+      };
   }
 }
 

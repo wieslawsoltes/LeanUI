@@ -309,7 +309,19 @@ const ACCENT_COLORS: Record<GraphNode['kind'], string> = {
   design_instance: '#a855f7',
   design_page: '#2563eb',
   design_artboard_view: '#6366f1',
-  design_system_board: '#8b5cf6'
+  design_system_board: '#8b5cf6',
+  os_clipboard_atom: '#06b6d4',
+  os_picker_atom: '#0ea5e9',
+  os_window_atom: '#3b82f6',
+  os_permission_atom: '#f59e0b',
+  hw_device_atom: '#10b981',
+  mobile_touch_atom: '#a855f7',
+  os_shell_controller: '#2563eb',
+  hw_peripheral_hub: '#059669',
+  mobile_sensor_hub: '#9333ea',
+  os_notification_channel: '#f97316',
+  os_integration_workbench: '#0891b2',
+  hw_mobile_workbench: '#ec4899'
 };
 
 const GROUP_COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#f43f5e'];

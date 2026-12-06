@@ -385,6 +385,13 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     color: '#8b5cf6',
     summary: 'Atomic Design System & Component Variant Kit featuring Button/Input Masters, O(1) CoW Instances, Multi-Mode Variables, Spec Board & Runnable Figma Plugin Export.',
     tags: ['design', 'components', 'variants', 'variables', 'figma', 'tokens']
+  },
+  os_hardware_mobile_studio: {
+    category: 'Core Apps & UI',
+    icon: '📱',
+    color: '#2563eb',
+    summary: 'Full OS Integration (Windowing, Tray, Rich Clipboard, File/Media Pickers, Notifications, Permission Guards), Hardware Peripherals (Camera, BLE, Serial UART, USB/HID, NFC, Biometrics) & Mobile Multi-Touch/Haptics/Sensors across all 26 targets.',
+    tags: ['os', 'clipboard', 'pickers', 'windowing', 'hardware', 'bluetooth', 'serial', 'mobile', 'touch', 'haptics']
   }
 };
 

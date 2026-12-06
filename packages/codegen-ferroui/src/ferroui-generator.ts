@@ -21,7 +21,7 @@ import {
   type ViewNode
 } from '@leanui/core';
 import { generateLeanSpec } from '@leanui/codegen-lean';
-import { buildZipArchive, emitFerroRustMatrixDynSys, emitFerroRustVectorDesign, emitRustAtomicAndPhysics, emitRustAtomicCow, emitRustCustomData, emitRustDcsScada, emitRustDomainAndDi, emitRustGraphics, emitRustMedia, emitRustOfficeReportsForms, emitRustRibbon, emitRustRichDocuments, emitRustShaders } from '@leanui/codegen-common';
+import { buildZipArchive, emitFerroRustMatrixDynSys, emitFerroRustVectorDesign, emitOsHardwareRust, emitRustAtomicAndPhysics, emitRustAtomicCow, emitRustCustomData, emitRustDcsScada, emitRustDomainAndDi, emitRustGraphics, emitRustMedia, emitRustOfficeReportsForms, emitRustRibbon, emitRustRichDocuments, emitRustShaders } from '@leanui/codegen-common';
 import {
   generateFerroUIMvvmXamlBundle,
   generateFerroUIMvvmXamlProject,
@@ -945,7 +945,9 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
       case 'matrix_workbench_view':
       case 'dynsys_scope_view':
       case 'design_artboard_view':
-      case 'design_system_board': {
+      case 'design_system_board':
+      case 'os_integration_workbench':
+      case 'hw_mobile_workbench': {
         const lbl = rsStr(`${node.kind} · ${node.title || node.name}`);
         const tb =
           syntax === 'rsx'
@@ -1426,7 +1428,7 @@ mod tests {
         assert!(all_invariants_hold(&s));
     }
 }
-${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}${emitRustMedia(graph)}${emitRustRibbon(graph)}${emitRustOfficeReportsForms(graph)}${emitRustAtomicAndPhysics(graph)}${emitRustCustomData(graph)}${emitRustAtomicCow(graph)}${emitRustDcsScada(graph)}${emitRustShaders(graph)}${emitFerroRustMatrixDynSys(graph)}${emitFerroRustVectorDesign(graph)}`;
+${emitRustDomainAndDi(graph)}${emitRustGraphics(graph)}${emitRustRichDocuments(graph)}${emitRustMedia(graph)}${emitRustRibbon(graph)}${emitRustOfficeReportsForms(graph)}${emitRustAtomicAndPhysics(graph)}${emitRustCustomData(graph)}${emitRustAtomicCow(graph)}${emitRustDcsScada(graph)}${emitRustShaders(graph)}${emitFerroRustMatrixDynSys(graph)}${emitFerroRustVectorDesign(graph)}${emitOsHardwareRust(graph)}`;
 }
 
 function buildFerroCargoToml(pkgSlug: string, title: string, options: FerroUIProjectOptions): string {

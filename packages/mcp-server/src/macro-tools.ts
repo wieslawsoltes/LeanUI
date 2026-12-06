@@ -7,16 +7,19 @@ import {
   addWorkflowLink,
   applyActionToState,
   applyLayoutMode,
+  applyOsHardwareSimEvent,
   auditDesignHeuristics,
   autoFixDesignHeuristics,
   base64ToBytes,
   bytesToBase64,
   cloneGraph,
   clonePreset,
+  createInitialOsHardwareRuntime,
   exportDesignFile,
   exportGraphToFigmaBundle,
   exportGraphToFigmaClipboardHtml,
   exportGraphToSketchJsonBundle,
+  extractOsHardwareGraphSummary,
   generateDesignGraphFromPrompt,
   importDesignFile,
   importFigmaToGraph,
@@ -614,6 +617,38 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
         text: { type: 'string', description: 'UTF-8 JSON or Figma clipboard HTML string' },
         fileName: { type: 'string', description: 'Optional filename hint' }
       }
+    }
+  },
+  {
+    name: 'inspect_os_hardware',
+    description:
+      'Inspects all OS Integration (Windowing, Clipboard, Pickers, Notifications, Permissions), Hardware Peripherals (Camera, BLE, USB/HID, Serial UART, NFC, Biometrics, Printer, Gamepad), and Mobile/Touch/Sensor nodes in the active LeanUI graph and returns a live simulated runtime snapshot.',
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'simulate_os_hardware_event',
+    description:
+      'Simulates an OS, Hardware, Mobile, or Multi-Touch event (clipboard_write, picker_select, window_action, permission_set, notification_send, device_toggle, touch_gesture, haptic_trigger, sensor_update) against the active graph runtime and returns updated state & permission enforcement log.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        eventType: {
+          type: 'string',
+          enum: [
+            'clipboard_write',
+            'picker_select',
+            'window_action',
+            'permission_set',
+            'notification_send',
+            'device_toggle',
+            'touch_gesture',
+            'haptic_trigger',
+            'sensor_update'
+          ]
+        },
+        payload: { type: 'object', description: 'Event-specific fields (e.g. text, files, capability, status, deviceId, kind, style)' }
+      },
+      required: ['eventType']
     }
   }
 ];
@@ -2428,6 +2463,41 @@ export async function handleExtraMcpTool(
         pageSummaries: info.pageSummaries,
         archiveEntries: info.archiveEntries,
         warnings: info.document.warnings
+      });
+    }
+
+    case 'inspect_os_hardware': {
+      const g = ctx.getGraph();
+      const summary = extractOsHardwareGraphSummary(g);
+      const runtime = createInitialOsHardwareRuntime(g);
+      return toolJsonResult({
+        hasOsHardware: summary.hasOsHardware,
+        counts: {
+          windows: summary.windows.length,
+          clipboards: summary.clipboards.length,
+          pickers: summary.pickers.length,
+          permissions: summary.permissions.length,
+          devices: summary.devices.length,
+          touches: summary.touches.length,
+          shells: summary.shells.length,
+          hwHubs: summary.hwHubs.length,
+          mobileHubs: summary.mobileHubs.length,
+          notifications: summary.notifications.length
+        },
+        capabilitiesUsed: summary.capabilitiesUsed,
+        runtime
+      });
+    }
+
+    case 'simulate_os_hardware_event': {
+      const g = ctx.getGraph();
+      const rt = createInitialOsHardwareRuntime(g);
+      const evType = String(args.eventType || '');
+      const payload = (args.payload && typeof args.payload === 'object' ? args.payload : {}) as Record<string, unknown>;
+      const updated = applyOsHardwareSimEvent(rt, { type: evType, ...payload } as Parameters<typeof applyOsHardwareSimEvent>[1]);
+      return toolJsonResult({
+        eventType: evType,
+        runtime: updated
       });
     }
 
