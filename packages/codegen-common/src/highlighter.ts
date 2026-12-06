@@ -102,3 +102,190 @@ export function highlightXamlLine(rawLine: string): string {
     return m;
   });
 }
+
+export function highlightCppLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*\/\//.test(rawLine) || /^\s*\/\*/.test(rawLine) || /^\s*\*/.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\/\/.*$)|(&quot;(?:\\.|[^&])*?&quot;)|(^#\s*(?:include|define|pragma|ifdef|ifndef|endif|if|else)\b[^\n]*)|(\b(?:class|struct|namespace|public|private|protected|virtual|override|const|constexpr|static|auto|void|int|double|bool|return|if|else|for|while|switch|case|break|new|delete|this|nullptr|true|false|signals|slots|emit|Q_OBJECT|Q_PROPERTY|Q_INVOKABLE|DECLARE_MESSAGE_MAP|BEGIN_MESSAGE_MAP|END_MESSAGE_MAP|ON_BN_CLICKED|ON_EN_CHANGE|ON_WM_HSCROLL|AFX_DATA)\b)|(\b(?:std|string|vector|unique_ptr|shared_ptr|QObject|QWidget|QMainWindow|QVBoxLayout|QHBoxLayout|QLabel|QPushButton|QLineEdit|QSlider|QCheckBox|QProgressBar|QString|QQmlApplicationEngine|QGuiApplication|Gtk|Adw|CDialogEx|CWinApp|CButton|CEdit|CStatic|CSliderCtrl|CProgressCtrl|CString|CWnd|CPropertySheet|CPropertyPage)\b)|(\b\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, pre, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (pre) return `<span class="tok-tag">${pre}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export function highlightSwiftLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*\/\//.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\/\/.*$)|(&quot;(?:\\.|[^&])*?&quot;)|(@(?:Observable|State|Bindable|Published|ObservedObject|StateObject|MainActor|main|ViewBuilder|Binding)\b)|(\b(?:import|struct|class|final|enum|protocol|extension|func|var|let|return|if|else|guard|switch|case|default|for|in|self|init|some|true|false|public|private|internal|static)\b)|(\b(?:SwiftUI|Observation|Combine|App|Scene|WindowGroup|View|VStack|HStack|ZStack|ScrollView|NavigationStack|NavigationSplitView|Text|Button|TextField|Slider|Toggle|Picker|ProgressView|Divider|Spacer|Color|Font|Int|Double|Bool|String|ObservableObject)\b)|(\b\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, attr, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (attr) return `<span class="tok-tag">${attr}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export function highlightQmlLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*\/\//.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\/\/.*$)|(&quot;(?:\\.|[^&])*?&quot;)|(\b(?:import|property|signal|function|readonly|required|using|template|true|false|onClicked|onTextEdited|onMoved|onToggled)\b)|(\b(?:ApplicationWindow|Window|ColumnLayout|RowLayout|ScrollView|Label|Button|TextField|Slider|CheckBox|Switch|ComboBox|ProgressBar|Frame|Rectangle|TabBar|StackLayout|Adw|Gtk|Box|Entry|Scale|ToggleButton)\b)|(\b\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export function highlightAsmLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*;/.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(;.*$)|(&quot;(?:\\.|[^&])*?&quot;|'[^']*?')|(\b(?:section|global|extern|EXTERN|PUBLIC|PROC|ENDP|END|OPTION|INCLUDELIB|INCLUDE|STRUCT|ENDS|EQU|DB|DW|DD|DQ|db|dw|dd|dq|resb|resd|resq|BYTE|DWORD|QWORD|PTR|OFFSET|ADDR|INVOKE|mov|lea|add|sub|imul|idiv|xor|and|or|cmp|test|jmp|je|jne|jg|jge|jl|jle|call|ret|push|pop|sub|cmovl|cdq|movzx|movsxd)\b)|(\b(?:rax|rbx|rcx|rdx|rsi|rdi|rbp|rsp|r8|r9|r10|r11|r12|r13|r14|r15|eax|ebx|ecx|edx|esi|edi|ebp|esp|al|ax|r8d|r9d|rcx|rdx)\b)|(\b(?:0x[0-9a-fA-F]+|[0-9]+[hH]?)\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, kw, reg, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (reg) return `<span class="tok-type">${reg}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export function highlightCobolLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*\*>/.test(rawLine) || /^.{6}\*/.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\*&gt;.*$)|(&quot;[^&]*?&quot;|'[^']*?')|(\b(?:IDENTIFICATION|ENVIRONMENT|DATA|PROCEDURE|DIVISION|PROGRAM-ID|WORKING-STORAGE|SCREEN|SECTION|PIC|VALUE|COMPUTE|MOVE|ADD|SUBTRACT|MULTIPLY|DIVIDE|TO|FROM|GIVING|IF|THEN|ELSE|END-IF|EVALUATE|WHEN|OTHER|END-EVALUATE|PERFORM|UNTIL|END-PERFORM|DISPLAY|ACCEPT|STOP|RUN|GOBACK|LINE|COL|COLUMN|USING|HIGHLIGHT|REVERSE-VIDEO|BLANK|TRUE|FALSE|ZERO|SPACES|NOT|AND|OR)\b)|(\b(?:S?9+(?:\(\d+\))?|X(?:\(\d+\))?|BINARY-LONG|COMP-5)\b)|(\b\d+\b)/gi;
+
+  return escaped.replace(tokenRe, (m, cm, str, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export function highlightFortranLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*!/.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(!.*$)|(&quot;[^&]*?&quot;|'[^']*?')|(\b(?:program|module|end|use|implicit|none|contains|type|pure|subroutine|function|result|intent|in|out|inout|if|then|else|elseif|endif|select|case|default|do|while|exit|call|return|print|read|write|public|private|parameter|allocatable|character|len|max|min|abs|trim)\b)|(\b(?:integer|real|logical|c_ptr|c_int|c_funptr|c_null_ptr|c_char|iso_c_binding|iso_fortran_env|int32|int64)\b)|(\b\d+\b)/gi;
+
+  return escaped.replace(tokenRe, (m, cm, str, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export function highlightJavaKotlinLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*\/\//.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\/\/.*$)|(&quot;(?:\\.|[^&])*?&quot;)|(@[A-Za-z_][A-Za-z0-9_]*)|(\b(?:package|import|public|private|protected|internal|final|class|data|sealed|interface|object|fun|val|var|override|return|if|else|when|switch|case|new|void|static|extends|implements|true|false|null)\b)|(\b(?:Int|Long|Double|Boolean|String|Unit|List|StateFlow|MutableStateFlow|ViewModel|AppCompatActivity|ComponentActivity|LinearLayout|TextView|EditText|Button|SeekBar|CheckBox|ProgressBar|Column|Row|Text|OutlinedTextField|Slider|Switch|Scaffold|MaterialTheme|Surface|Modifier|Bundle)\b)|(\b\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, ann, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (ann) return `<span class="tok-tag">${ann}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export function highlightActionScriptLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*\/\//.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(\/\/.*$)|(&quot;(?:\\.|[^&])*?&quot;)|(\b(?:package|import|public|private|protected|internal|override|class|extends|implements|function|var|const|get|set|return|if|else|for|while|new|this|void|true|false|null)\b)|(\b(?:Sprite|TextField|TextFormat|TextFieldType|MouseEvent|Event|SimpleButton|Shape|DisplayObjectContainer|int|uint|Number|Boolean|String|Array|Object)\b)|(\b(?:0x[0-9a-fA-F]+|\d+)\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
+export function highlightCodeLine(language: string, rawLine: string): string {
+  switch (language) {
+    case 'lean':
+      return highlightLeanLine(rawLine);
+    case 'html':
+      return highlightHtmlLine(rawLine);
+    case 'tsx':
+      return highlightTsxLine(rawLine);
+    case 'csharp':
+      return highlightCSharpLine(rawLine);
+    case 'rust':
+      return highlightRustLine(rawLine);
+    case 'xaml':
+    case 'xml':
+      return highlightXamlLine(rawLine);
+    case 'cpp':
+    case 'c':
+    case 'objc':
+      return highlightCppLine(rawLine);
+    case 'swift':
+      return highlightSwiftLine(rawLine);
+    case 'java':
+    case 'kotlin':
+      return highlightJavaKotlinLine(rawLine);
+    case 'actionscript':
+      return highlightActionScriptLine(rawLine);
+    case 'qml':
+    case 'blueprint':
+      return highlightQmlLine(rawLine);
+    case 'asm':
+      return highlightAsmLine(rawLine);
+    case 'cobol':
+      return highlightCobolLine(rawLine);
+    case 'fortran':
+      return highlightFortranLine(rawLine);
+    default:
+      return escapeHtml(rawLine);
+  }
+}

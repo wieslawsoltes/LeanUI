@@ -19,6 +19,7 @@ import {
   type SpecGraph
 } from '@leanui/core';
 import {
+  defaultCodegenRegistry,
   generateFerroUIMvvmXamlBundle,
   generateFerroUIProject,
   generateFerroUIProjectZip,
@@ -42,6 +43,7 @@ import {
   generateUnoReactorSolutionProject,
   generateUnoReactorSolutionProjectZip,
   renderDiagramSvg,
+  type CodegenTargetConfigMap,
   type DiagramExportMode,
   type DiagramTheme,
   type FerroUISyntax,
@@ -73,6 +75,12 @@ interface CliOptions {
   svgMode: DiagramExportMode;
   svgTheme: DiagramTheme;
   svgAnnotate: boolean;
+  listTargets: boolean;
+  targets: string[];
+  exportDir?: string;
+  exportAllZip?: string;
+  targetOptions: CodegenTargetConfigMap;
+  targetProjects: Array<{ targetId: string; outPath: string }>;
   leanProjectDir: string;
   checkOnly: boolean;
   verifyLean: boolean;
@@ -89,6 +97,10 @@ function parseArgs(argv: string[]): CliOptions {
     svgMode: 'graph',
     svgTheme: 'light',
     svgAnnotate: false,
+    listTargets: false,
+    targets: [],
+    targetOptions: {},
+    targetProjects: [],
     leanProjectDir: 'lean',
     checkOnly: false,
     verifyLean: false,
@@ -99,6 +111,50 @@ function parseArgs(argv: string[]): CliOptions {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--all') opts.all = true;
+    else if (arg === '--list-targets') opts.listTargets = true;
+    else if (arg === '--targets' && argv[i + 1]) {
+      const raw = argv[++i];
+      if (raw.trim().toLowerCase() === 'all') {
+        opts.targets = defaultCodegenRegistry.listIds();
+      } else {
+        opts.targets.push(
+          ...raw
+            .split(',')
+            .map((s) => defaultCodegenRegistry.resolveId(s.trim()))
+            .filter(Boolean)
+        );
+      }
+    } else if (arg === '--export-dir' && argv[i + 1]) opts.exportDir = argv[++i];
+    else if (arg === '--export-all-zip' && argv[i + 1]) opts.exportAllZip = argv[++i];
+    else if (arg === '--target-opt' && argv[i + 1]) {
+      const spec = argv[++i];
+      const eq = spec.indexOf('=');
+      const dot = spec.indexOf('.');
+      if (dot > 0 && eq > dot) {
+        const tid = defaultCodegenRegistry.resolveId(spec.slice(0, dot).trim());
+        const key = spec.slice(dot + 1, eq).trim();
+        const val = spec.slice(eq + 1).trim();
+        opts.targetOptions[tid] = { ...(opts.targetOptions[tid] || {}), [key]: val };
+      }
+    } else if (arg === '--target-project' && argv[i + 1]) {
+      const spec = argv[++i];
+      const colon = spec.indexOf(':');
+      if (colon > 0) {
+        opts.targetProjects.push({
+          targetId: defaultCodegenRegistry.resolveId(spec.slice(0, colon).trim()),
+          outPath: spec.slice(colon + 1).trim()
+        });
+      }
+    } else if (arg.startsWith('--') && arg.endsWith('-project') && argv[i + 1]) {
+      const prefix = arg.slice(2, -'-project'.length).replace(/-/g, '_');
+      if (prefix === 'uno') opts.unoProjectOut = argv[++i];
+      else if (prefix === 'ferro') opts.ferroProjectOut = argv[++i];
+      else if (prefix === 'react') opts.reactProjectOut = argv[++i];
+      else if (prefix === 'lean') opts.leanProjectDir = argv[++i];
+      else if (defaultCodegenRegistry.has(prefix)) {
+        opts.targetProjects.push({ targetId: defaultCodegenRegistry.resolveId(prefix), outPath: argv[++i] });
+      }
+    }
     else if (arg === '--check') opts.checkOnly = true;
     else if (arg === '--verify-lean') opts.verifyLean = true;
     else if (arg === '--default-solution') opts.defaultSolution = true;
@@ -138,15 +194,18 @@ function parseArgs(argv: string[]): CliOptions {
     } else if (arg === '--help' || arg === '-h') {
       const presetKeys = Object.keys(PRESETS).join('|');
       const slnTpls = SOLUTION_TEMPLATES.map((t) => t.id).join('|');
-      console.log(`LeanUI CLI — Verify specs/solutions and generate Lean 4 (.lean), HTML (.html), React (.tsx / .zip), Uno Platform 7 Reactor (.cs / .zip) & Prototypes
+      const allTargetIds = defaultCodegenRegistry.listIds().join(', ');
+      console.log(`LeanUI CLI — Verify specs/solutions and generate code for all ${defaultCodegenRegistry.listIds().length} built-in targets (${allTargetIds})
 
 Usage:
+  leanui --list-targets [--format text|json]
+  leanui --preset <${presetKeys}> --targets <all|id1,id2,...> [--target-opt <target.key=value>] [--export-dir <dir>] [--export-all-zip <out.zip>]
+  leanui --preset <${presetKeys}> [--winui-project <dir|zip>] [--wpf-project <dir|zip>] [--maui-project <dir|zip>] [--swiftui-project <dir|zip>] [--qt-project <dir|zip>] [--gtk-project <dir|zip>] [--check] [--format text|json]
   leanui --all [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--uno-dir <dir>] [--verify-lean] [--format text|json]
-  leanui --preset <${presetKeys}> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--uno-dir <dir>] [--uno-project <dir|out.zip>] [--react-project <dir|out.zip>] [--check] [--format text|json]
-  leanui --input <spec.leanui.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--uno-dir <dir>] [--uno-project <dir|out.zip>] [--react-project <dir|out.zip>] [--watch] [--format text|json]
+  leanui --input <spec.leanui.json> [--targets <all|ids>] [--export-dir <dir>] [--export-all-zip <out.zip>] [--watch] [--format text|json]
   leanui --new-solution <${slnTpls}> [--name <SolutionName>] --out <app.leanui-sln.json> [--format text|json]
-  leanui --solution <app.leanui-sln.json> [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--uno-dir <dir>] [--uno-project <dir|out.zip>] [--react-project <dir|out.zip>] [--prototype <out.html>] [--check] [--watch] [--format text|json]
-  leanui --default-solution [--prototype <out.html>] [--uno-project <dir|out.zip>] [--react-project <dir|out.zip>] [--check] [--format text|json]
+  leanui --solution <app.leanui-sln.json> [--targets <all|ids>] [--export-dir <dir>] [--export-all-zip <out.zip>] [--prototype <out.html>] [--check] [--watch] [--format text|json]
+  leanui --default-solution [--targets <all|ids>] [--export-dir <dir>] [--export-all-zip <out.zip>] [--prototype <out.html>] [--check] [--format text|json]
   leanui --verify-lean [--lean-project <dir>]
 `);
       process.exit(0);
@@ -342,6 +401,50 @@ function processGraph(
       emittedFiles.push(svgPath);
       if (opts.format === 'text') console.log(`  → Wrote ${svgPath} (${rendered.width}×${rendered.height})`);
     }
+    // Registry-driven single-target project exports (--<target>-project or --target-project <id>:<path>)
+    for (const tp of opts.targetProjects) {
+      const plugin = defaultCodegenRegistry.require(tp.targetId);
+      const tOpts = { ...defaultCodegenRegistry.getDefaultOptions(plugin.id), ...(opts.targetOptions[plugin.id] || {}) };
+      const outTarget = resolve(tp.outPath);
+      if (outTarget.endsWith('.zip')) {
+        mkdirSync(dirname(outTarget), { recursive: true });
+        writeFileSync(outTarget, defaultCodegenRegistry.generateProjectZip(plugin.id, graph, tOpts));
+        emittedFiles.push(outTarget);
+        if (opts.format === 'text') console.log(`  → Wrote ${plugin.label} Project ZIP: ${outTarget}`);
+      } else {
+        const files = defaultCodegenRegistry.generateProject(plugin.id, graph, tOpts);
+        for (const [rel, content] of Object.entries(files)) {
+          const out = resolve(outTarget, rel);
+          mkdirSync(dirname(out), { recursive: true });
+          writeFileSync(out, content, 'utf8');
+          emittedFiles.push(out);
+        }
+        if (opts.format === 'text') console.log(`  → Wrote ${plugin.label} Project (${Object.keys(files).length} files) to ${outTarget}`);
+      }
+    }
+    // Registry-driven multi-target export directory (--export-dir) & Export-All ZIP (--export-all-zip)
+    if (opts.exportDir) {
+      const ids = opts.targets.length > 0 ? opts.targets : defaultCodegenRegistry.listIds();
+      const { files, manifest } = defaultCodegenRegistry.generateExportAllFiles({ kind: 'graph', graph }, ids, opts.targetOptions);
+      const rootDir = resolve(opts.exportDir);
+      for (const [rel, content] of Object.entries(files)) {
+        const out = resolve(rootDir, rel);
+        mkdirSync(dirname(out), { recursive: true });
+        writeFileSync(out, content, 'utf8');
+        emittedFiles.push(out);
+      }
+      if (opts.format === 'text') {
+        console.log(`  → Exported ${manifest.length} target(s) (${Object.keys(files).length} files) to ${rootDir}`);
+      }
+    }
+    if (opts.exportAllZip) {
+      const ids = opts.targets.length > 0 ? opts.targets : defaultCodegenRegistry.listIds();
+      const outZip = resolve(opts.exportAllZip);
+      mkdirSync(dirname(outZip), { recursive: true });
+      writeFileSync(outZip, defaultCodegenRegistry.generateExportAllZip({ kind: 'graph', graph }, ids, opts.targetOptions));
+      emittedFiles.push(outZip);
+      if (opts.format === 'text') console.log(`  → Wrote Multi-Target Export-All ZIP (${ids.length} targets): ${outZip}`);
+    }
   }
 
   return {
@@ -525,6 +628,48 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
       emittedFiles.push(outPath);
       if (opts.format === 'text') console.log(`  → Wrote Connected Prototype HTML: ${outPath}`);
     }
+    for (const tp of opts.targetProjects) {
+      const plugin = defaultCodegenRegistry.require(tp.targetId);
+      const tOpts = { ...defaultCodegenRegistry.getDefaultOptions(plugin.id), ...(opts.targetOptions[plugin.id] || {}) };
+      const outTarget = resolve(tp.outPath);
+      if (outTarget.endsWith('.zip')) {
+        mkdirSync(dirname(outTarget), { recursive: true });
+        writeFileSync(outTarget, defaultCodegenRegistry.generateSolutionProjectZip(plugin.id, solution, tOpts));
+        emittedFiles.push(outTarget);
+        if (opts.format === 'text') console.log(`  → Wrote ${plugin.label} Solution ZIP: ${outTarget}`);
+      } else {
+        const files = defaultCodegenRegistry.generateSolutionProject(plugin.id, solution, tOpts);
+        for (const [rel, content] of Object.entries(files)) {
+          const out = resolve(outTarget, rel);
+          mkdirSync(dirname(out), { recursive: true });
+          writeFileSync(out, content, 'utf8');
+          emittedFiles.push(out);
+        }
+        if (opts.format === 'text') console.log(`  → Wrote ${plugin.label} Solution (${Object.keys(files).length} files) to ${outTarget}`);
+      }
+    }
+    if (opts.exportDir) {
+      const ids = opts.targets.length > 0 ? opts.targets : defaultCodegenRegistry.listIds();
+      const { files, manifest } = defaultCodegenRegistry.generateExportAllFiles({ kind: 'solution', solution }, ids, opts.targetOptions);
+      const rootDir = resolve(opts.exportDir);
+      for (const [rel, content] of Object.entries(files)) {
+        const out = resolve(rootDir, rel);
+        mkdirSync(dirname(out), { recursive: true });
+        writeFileSync(out, content, 'utf8');
+        emittedFiles.push(out);
+      }
+      if (opts.format === 'text') {
+        console.log(`  → Exported Solution across ${manifest.length} target(s) (${Object.keys(files).length} files) to ${rootDir}`);
+      }
+    }
+    if (opts.exportAllZip) {
+      const ids = opts.targets.length > 0 ? opts.targets : defaultCodegenRegistry.listIds();
+      const outZip = resolve(opts.exportAllZip);
+      mkdirSync(dirname(outZip), { recursive: true });
+      writeFileSync(outZip, defaultCodegenRegistry.generateExportAllZip({ kind: 'solution', solution }, ids, opts.targetOptions));
+      emittedFiles.push(outZip);
+      if (opts.format === 'text') console.log(`  → Wrote Solution Multi-Target Export-All ZIP (${ids.length} targets): ${outZip}`);
+    }
   }
 
   return {
@@ -547,6 +692,45 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
 }
 
 function runOnce(opts: CliOptions): boolean {
+  if (opts.listTargets) {
+    const groups = defaultCodegenRegistry.listByCategory();
+    if (opts.format === 'json') {
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            totalTargets: defaultCodegenRegistry.listIds().length,
+            categories: groups.map((g) => ({
+              category: g.category,
+              label: g.label,
+              targets: g.plugins.map((p) => ({
+                id: p.id,
+                label: p.label,
+                shortLabel: p.shortLabel,
+                platformSummary: p.platformSummary,
+                aliases: p.aliases || [],
+                options: p.optionsSchema || []
+              }))
+            }))
+          },
+          null,
+          2
+        )
+      );
+    } else {
+      console.log(`LeanUI Registered CodeGen Targets (${defaultCodegenRegistry.listIds().length} total):\n`);
+      for (const g of groups) {
+        console.log(`  [${g.label}]`);
+        for (const p of g.plugins) {
+          const optsStr = (p.optionsSchema || []).map((o) => `${o.key}=${o.defaultValue}`).join(', ');
+          console.log(`    - ${p.id.padEnd(15)} ${p.label} ${optsStr ? `(${optsStr})` : ''}`);
+        }
+        console.log('');
+      }
+    }
+    return true;
+  }
+
   if (opts.newSolutionTemplate) {
     const sln = createSolutionFromTemplate(opts.newSolutionTemplate, opts.solutionName || 'NewLeanUISolution');
     const outFile = resolve(opts.outPath || `${sanitizeIdent(sln.name, 'LeanUISolution')}.leanui-sln.json`);

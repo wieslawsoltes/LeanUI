@@ -7,7 +7,41 @@ import {
 } from '@leanui/core';
 import { buildZipArchive, type ZipFileMap } from './zip-builder.js';
 
-export type CodegenLanguage = 'lean' | 'html' | 'tsx' | 'csharp' | 'rust' | 'xaml' | 'json' | 'text' | (string & {});
+export type CodegenLanguage =
+  | 'lean'
+  | 'html'
+  | 'tsx'
+  | 'csharp'
+  | 'rust'
+  | 'xaml'
+  | 'cpp'
+  | 'c'
+  | 'swift'
+  | 'objc'
+  | 'java'
+  | 'kotlin'
+  | 'actionscript'
+  | 'qml'
+  | 'blueprint'
+  | 'asm'
+  | 'cobol'
+  | 'fortran'
+  | 'json'
+  | 'text'
+  | (string & {});
+
+export type CodegenCategory = 'formal' | 'web' | 'mobile' | 'dotnet' | 'native' | 'systems';
+
+export const CODEGEN_CATEGORY_META: Record<CodegenCategory, { label: string; shortLabel: string; order: number }> = {
+  formal: { label: 'Formal Verification', shortLabel: 'Formal', order: 0 },
+  web: { label: 'Web & Rich Media', shortLabel: 'Web / Flash', order: 1 },
+  mobile: { label: 'Mobile Platforms', shortLabel: 'Mobile', order: 2 },
+  dotnet: { label: 'Microsoft / .NET', shortLabel: '.NET', order: 3 },
+  native: { label: 'Native OS & Desktop', shortLabel: 'Native OS', order: 4 },
+  systems: { label: 'Systems, Mainframe & ASM', shortLabel: 'Systems', order: 5 }
+};
+
+export type CodegenTargetConfigMap = Record<string, Record<string, unknown>>;
 
 export interface CodegenOptionChoice {
   value: string;
@@ -41,13 +75,19 @@ export interface CodegenPlugin {
   readonly supportsProjectZip: boolean;
   /** Whether this generator can emit a complete multi-screen Solution project archive. */
   readonly supportsSolutionZip: boolean;
+  /** Optional category for grouped Studio & Export Wizard UX ('formal' | 'web' | 'dotnet' | 'native'). */
+  readonly category?: CodegenCategory;
+  /** Optional platform / runtime summary shown in Studio target picker & Export Wizard. */
+  readonly platformSummary?: string;
+  /** Optional short CLI / Studio alias (e.g. 'tsx' for 'react', 'uno' for 'uno_reactor', 'ferro' for 'ferroui'). */
+  readonly aliases?: readonly string[];
   /** Optional declarative target options (e.g. FerroUI syntax: 'rsx' | 'builder'). */
   readonly optionsSchema?: readonly CodegenOptionDef[];
 
   /** Compute the suggested single-file export filename for a graph. */
   getFileName(graph: SpecGraph, options?: Record<string, unknown>): string;
   /** Syntax-highlight a single line of generated code as safe HTML spans. */
-  highlightLine(rawLine: string): string;
+  highlightLine(rawLine: string, options?: Record<string, unknown>): string;
   /** Generate a single self-contained source file for a graph. */
   generateSingle(graph: SpecGraph, options?: Record<string, unknown>): string;
   /** Optionally generate a complete project file map (relative path -> content). */
@@ -67,26 +107,45 @@ export interface CodegenPlugin {
  */
 export class CodegenRegistry {
   private readonly plugins = new Map<string, CodegenPlugin>();
+  private readonly aliasToId = new Map<string, string>();
 
   register(plugin: CodegenPlugin): this {
     this.plugins.set(plugin.id, plugin);
+    if (plugin.aliases) {
+      for (const a of plugin.aliases) {
+        this.aliasToId.set(a.toLowerCase(), plugin.id);
+      }
+    }
     return this;
   }
 
+  registerAlias(alias: string, canonicalId: string): this {
+    this.aliasToId.set(alias.toLowerCase(), canonicalId);
+    return this;
+  }
+
+  resolveId(idOrAlias: string): string {
+    if (this.plugins.has(idOrAlias)) return idOrAlias;
+    const mapped = this.aliasToId.get(idOrAlias.toLowerCase());
+    if (mapped && this.plugins.has(mapped)) return mapped;
+    return idOrAlias;
+  }
+
   unregister(id: string): boolean {
-    return this.plugins.delete(id);
+    const resolved = this.resolveId(id);
+    return this.plugins.delete(resolved);
   }
 
   has(id: string): boolean {
-    return this.plugins.has(id);
+    return this.plugins.has(this.resolveId(id));
   }
 
   get(id: string): CodegenPlugin | undefined {
-    return this.plugins.get(id);
+    return this.plugins.get(this.resolveId(id));
   }
 
   require(id: string): CodegenPlugin {
-    const p = this.plugins.get(id);
+    const p = this.get(id);
     if (!p) {
       throw new Error(`Unknown LeanUI codegen plugin '${id}'. Registered: ${this.listIds().join(', ')}`);
     }
@@ -99,6 +158,129 @@ export class CodegenRegistry {
 
   listIds(): string[] {
     return [...this.plugins.keys()];
+  }
+
+  listByCategory(): Array<{ category: CodegenCategory; label: string; plugins: CodegenPlugin[] }> {
+    const groups = new Map<CodegenCategory, CodegenPlugin[]>();
+    for (const p of this.plugins.values()) {
+      const cat: CodegenCategory =
+        p.category ??
+        (p.id === 'lean'
+          ? 'formal'
+          : p.id === 'html' || p.id === 'react'
+            ? 'web'
+            : p.id === 'uno_reactor'
+              ? 'dotnet'
+              : 'native');
+      const arr = groups.get(cat) ?? [];
+      arr.push(p);
+      groups.set(cat, arr);
+    }
+    return (['formal', 'web', 'mobile', 'dotnet', 'native', 'systems'] as CodegenCategory[])
+      .filter((c) => (groups.get(c)?.length ?? 0) > 0)
+      .map((c) => ({
+        category: c,
+        label: CODEGEN_CATEGORY_META[c].label,
+        plugins: groups.get(c)!
+      }));
+  }
+
+  getDefaultOptions(id: string): Record<string, string> {
+    const plugin = this.require(id);
+    const defaults: Record<string, string> = {};
+    for (const opt of plugin.optionsSchema ?? []) {
+      defaults[opt.key] = opt.defaultValue;
+    }
+    return defaults;
+  }
+
+  /**
+   * Generates a structured multi-target Export-All file map (`<targetId>/<relPath>`) + `manifest.json` + `README.md`.
+   */
+  generateExportAllFiles(
+    source: { kind: 'graph'; graph: SpecGraph } | { kind: 'solution'; solution: LeanUISolution },
+    targetIds?: readonly string[],
+    configMap: CodegenTargetConfigMap = {}
+  ): { files: Record<string, string>; manifest: Array<{ id: string; label: string; fileCount: number; options: Record<string, unknown> }> } {
+    const ids = (targetIds && targetIds.length > 0 ? targetIds : this.listIds()).map((id) => this.resolveId(id));
+    const uniqueIds = Array.from(new Set(ids)).filter((id) => this.has(id));
+    const files: Record<string, string> = {};
+    const manifest: Array<{ id: string; label: string; fileCount: number; options: Record<string, unknown> }> = [];
+
+    for (const id of uniqueIds) {
+      const plugin = this.require(id);
+      const opts = { ...this.getDefaultOptions(id), ...(configMap[id] || {}) };
+      let targetFiles: Record<string, string>;
+      if (source.kind === 'solution' && plugin.generateSolutionProject) {
+        targetFiles = plugin.generateSolutionProject(source.solution, opts);
+      } else if (source.kind === 'solution') {
+        const screens = collectSolutionScreens(source.solution);
+        targetFiles = {};
+        for (const scr of screens) {
+          const single = this.generateProject(id, scr.graph, opts);
+          const prefix = screens.length > 1 ? `${scr.uniqueIdent}/` : '';
+          for (const [k, v] of Object.entries(single)) {
+            targetFiles[`${prefix}${k}`] = v;
+          }
+        }
+      } else {
+        targetFiles = this.generateProject(id, source.graph, opts);
+      }
+      const entries = Object.entries(targetFiles);
+      for (const [relPath, content] of entries) {
+        const clean = relPath.replace(/^\/+/, '');
+        files[`${id}/${clean}`] = content;
+      }
+      manifest.push({ id, label: plugin.label, fileCount: entries.length, options: opts });
+    }
+
+    const title = source.kind === 'solution' ? source.solution.name : source.graph.title;
+    files['manifest.json'] = JSON.stringify(
+      {
+        generator: 'LeanUI Multi-Target Export Bundle',
+        scope: source.kind,
+        title,
+        generatedAt: new Date().toISOString(),
+        targets: manifest
+      },
+      null,
+      2
+    );
+    files['README.md'] = [
+      `# ${title} — LeanUI Multi-Target Export Bundle`,
+      '',
+      `Exported **${manifest.length}** code generation target${manifest.length === 1 ? '' : 's'} from a single verified LeanUI specification.`,
+      '',
+      '| Target | Folder | Files | Configuration |',
+      '|--------|--------|------:|---------------|',
+      ...manifest.map(
+        (m) =>
+          `| **${m.label}** | \`${m.id}/\` | ${m.fileCount} | ${
+            Object.keys(m.options).length
+              ? Object.entries(m.options)
+                  .map(([k, v]) => `\`${k}=${String(v)}\``)
+                  .join(', ')
+              : '_default_'
+          } |`
+      ),
+      ''
+    ].join('\n');
+
+    return { files, manifest };
+  }
+
+  /**
+   * Exports all selected targets (or every registered target when omitted) into a single PKZIP archive.
+   */
+  generateExportAllZip(
+    source: { kind: 'graph'; graph: SpecGraph } | { kind: 'solution'; solution: LeanUISolution },
+    targetIds?: readonly string[],
+    configMap: CodegenTargetConfigMap = {}
+  ): Uint8Array {
+    const title = source.kind === 'solution' ? source.solution.name : source.graph.title;
+    const root = `${toKebabSlug(sanitizeIdent(title || 'LeanUIApp', 'LeanUIApp'))}-export-all`;
+    const { files } = this.generateExportAllFiles(source, targetIds, configMap);
+    return buildPrefixedZipArchive(root, files);
   }
 
   generateSingle(id: string, graph: SpecGraph, options?: Record<string, unknown>): string {

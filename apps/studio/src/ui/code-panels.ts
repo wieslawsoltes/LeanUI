@@ -1,4 +1,6 @@
 import {
+  CODEGEN_CATEGORY_META,
+  defaultCodegenRegistry,
   generateFerroUIRs,
   generateLeanSpec,
   generateReactTsx,
@@ -10,6 +12,8 @@ import {
   highlightRustLine,
   highlightTsxLine,
   highlightXamlLine,
+  type CodegenCategory,
+  type CodegenOptionDef,
   type FerroUIMvvmArtifact,
   type FerroUISyntax,
   type UnoMvvmArtifact
@@ -34,21 +38,180 @@ import {
 import { type StudioContextMenuEntry } from './context-menu.js';
 import { getRequiredEl, showToast } from './dom.js';
 import { renderIcon, type UiIconName } from './icons.js';
-import { buildSourceMapIndex, type CodeTarget } from './source-map.js';
+import { buildSourceMapIndex, indexExtraTargetLines, type CodeTarget } from './source-map.js';
 import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 
-export const ALL_CODE_TARGETS: CodeTarget[] = ['lean', 'html', 'tsx', 'uno', 'ferro'];
+const CODEGEN_CONFIG_STORAGE_KEY = 'leanui_codegen_config_v1';
 
-export const CODE_TARGET_META: Record<
-  CodeTarget,
-  { label: string; shortLabel: string; icon: UiIconName; runtimeLabel: string; hasZip: boolean }
-> = {
-  lean: { label: 'Lean 4', shortLabel: 'Lean 4', icon: 'leanLambda', runtimeLabel: 'Lean 4 Formal Specification', hasZip: false },
-  html: { label: 'HTML', shortLabel: 'HTML', icon: 'htmlCode', runtimeLabel: 'Standalone HTML5 + JS', hasZip: false },
-  tsx: { label: 'React TSX', shortLabel: 'React', icon: 'reactAtom', runtimeLabel: 'React + TypeScript', hasZip: true },
-  uno: { label: 'Uno C#', shortLabel: 'Uno C#', icon: 'unoBolt', runtimeLabel: 'Uno Platform 7 (.NET)', hasZip: true },
-  ferro: { label: 'FerroUI Rust', shortLabel: 'FerroUI', icon: 'rustGear', runtimeLabel: 'FerroUI (Rust)', hasZip: true }
-};
+export const CORE_CODE_TARGETS: CodeTarget[] = ['lean', 'html', 'tsx', 'uno', 'ferro'];
+
+export function toRegistryTargetId(target: CodeTarget): string {
+  if (target === 'tsx') return 'react';
+  if (target === 'uno') return 'uno_reactor';
+  if (target === 'ferro') return 'ferroui';
+  return defaultCodegenRegistry.resolveId(target);
+}
+
+export function fromRegistryTargetId(regId: string): CodeTarget {
+  if (regId === 'react') return 'tsx';
+  if (regId === 'uno_reactor') return 'uno';
+  if (regId === 'ferroui') return 'ferro';
+  return regId;
+}
+
+export interface StudioCodeTargetMeta {
+  id: CodeTarget;
+  registryId: string;
+  label: string;
+  shortLabel: string;
+  icon: UiIconName;
+  runtimeLabel: string;
+  category: CodegenCategory;
+  hasZip: boolean;
+  optionsSchema: readonly CodegenOptionDef[];
+}
+
+function iconForTargetId(id: string, category: CodegenCategory): UiIconName {
+  if (id === 'lean') return 'leanLambda';
+  if (id === 'html') return 'htmlCode';
+  if (id === 'tsx' || id === 'react' || id === 'react_native') return 'reactAtom';
+  if (id === 'uno' || id === 'uno_reactor' || id === 'flash') return 'unoBolt';
+  if (id === 'ferro' || id === 'ferroui') return 'rustGear';
+  if (category === 'mobile') return 'mobile';
+  if (category === 'dotnet') return 'layout';
+  if (category === 'systems') return 'console';
+  return 'htmlCode';
+}
+
+export const ALL_CODE_TARGETS: CodeTarget[] = defaultCodegenRegistry.listIds().map(fromRegistryTargetId);
+
+export const CODE_TARGET_META: Record<string, StudioCodeTargetMeta> = Object.fromEntries(
+  defaultCodegenRegistry.list().map((p) => {
+    const id = fromRegistryTargetId(p.id);
+    const cat: CodegenCategory = p.category ?? 'native';
+    return [
+      id,
+      {
+        id,
+        registryId: p.id,
+        label: p.label,
+        shortLabel: p.shortLabel,
+        icon: iconForTargetId(id, cat),
+        runtimeLabel: p.platformSummary || p.label,
+        category: cat,
+        hasZip: p.supportsProjectZip,
+        optionsSchema: p.optionsSchema ?? []
+      } satisfies StudioCodeTargetMeta
+    ];
+  })
+);
+
+export function getCodeTargetMeta(target: CodeTarget): StudioCodeTargetMeta {
+  return CODE_TARGET_META[target] || CODE_TARGET_META.lean;
+}
+
+export function loadCodegenConfig(state: StudioState): void {
+  try {
+    const raw = localStorage.getItem(CODEGEN_CONFIG_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, Record<string, string>>;
+    if (parsed && typeof parsed === 'object') {
+      state.codegenConfig = parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function saveCodegenConfig(state: StudioState): void {
+  try {
+    localStorage.setItem(CODEGEN_CONFIG_STORAGE_KEY, JSON.stringify(state.codegenConfig));
+  } catch {
+    // ignore
+  }
+}
+
+export function getCodeTargetOptions(target: CodeTarget, state: StudioState): Record<string, string> {
+  const regId = toRegistryTargetId(target);
+  const defaults = defaultCodegenRegistry.has(regId) ? defaultCodegenRegistry.getDefaultOptions(regId) : {};
+  const saved = state.codegenConfig[target] || state.codegenConfig[regId] || {};
+  const merged = { ...defaults, ...saved };
+  if (target === 'uno') {
+    merged.mode = state.unoMode;
+    merged.artifact = state.unoMvvmArtifact;
+  } else if (target === 'ferro') {
+    merged.syntax = state.ferroSyntax;
+    merged.artifact = state.ferroMvvmArtifact;
+  }
+  return merged;
+}
+
+export function setCodeTargetOption(target: CodeTarget, key: string, value: string, state: StudioState): void {
+  state.codegenConfig[target] = { ...(state.codegenConfig[target] || {}), [key]: value };
+  if (target === 'uno') {
+    if (key === 'mode') state.unoMode = value as 'reactor' | 'mvvm_xaml';
+    if (key === 'artifact') state.unoMvvmArtifact = value as UnoMvvmArtifact;
+  } else if (target === 'ferro') {
+    if (key === 'syntax') state.ferroSyntax = value as FerroUISyntax;
+    if (key === 'artifact') state.ferroMvvmArtifact = value as FerroUIMvvmArtifact;
+  }
+  saveCodegenConfig(state);
+  clearCodeBaselineCache();
+}
+
+export function buildGroupedTargetSelectOptionsHtml(selectedTarget: CodeTarget): string {
+  const groups = defaultCodegenRegistry.listByCategory();
+  return groups
+    .map(
+      (g) =>
+        `<optgroup label="${escapeHtml(g.label)} (${g.plugins.length})">${g.plugins
+          .map((p) => {
+            const id = fromRegistryTargetId(p.id);
+            return `<option value="${escapeHtml(id)}"${id === selectedTarget ? ' selected' : ''}>${escapeHtml(p.label)}</option>`;
+          })
+          .join('')}</optgroup>`
+    )
+    .join('');
+}
+
+export function renderTargetOptionsControlsHtml(
+  target: CodeTarget,
+  state: StudioState,
+  attrPrefix: string
+): string {
+  const meta = getCodeTargetMeta(target);
+  if (!meta.optionsSchema.length) return '';
+  const opts = getCodeTargetOptions(target, state);
+  return meta.optionsSchema
+    .map((def) => {
+      // Hide artifact picker when Uno/Ferro is not in MVVM mode
+      if (target === 'uno' && def.key === 'artifact' && state.unoMode !== 'mvvm_xaml') return '';
+      if (target === 'ferro' && def.key === 'artifact' && state.ferroSyntax !== 'mvvm_xaml') return '';
+      const val = opts[def.key] ?? def.defaultValue;
+      return `<select class="console-select cdoc-variant-sel" data-${attrPrefix}-opt="${escapeHtml(def.key)}" title="${escapeHtml(def.label)}" aria-label="${escapeHtml(def.label)}">
+        ${def.choices.map((ch) => `<option value="${escapeHtml(ch.value)}"${ch.value === val ? ' selected' : ''}>${escapeHtml(ch.label)}</option>`).join('')}
+      </select>`;
+    })
+    .join('');
+}
+
+export function wireTargetOptionsControls(
+  root: HTMLElement,
+  target: CodeTarget,
+  state: StudioState,
+  attrPrefix: string,
+  onChanged: () => void
+): void {
+  const attr = `data-${attrPrefix}-opt`;
+  root.querySelectorAll<HTMLSelectElement>(`[${attr}]`).forEach((sel) => {
+    sel.addEventListener('change', () => {
+      const key = sel.getAttribute(attr);
+      if (!key) return;
+      setCodeTargetOption(target, key, sel.value, state);
+      onChanged();
+    });
+  });
+}
 
 export function getCodeTargetFileName(target: CodeTarget, state: StudioState): string {
   const appName = sanitizeIdent(state.appTitle || 'GeneratedApp', 'GeneratedApp');
@@ -79,6 +242,14 @@ export function getCodeTargetFileName(target: CodeTarget, state: StudioState): s
             ? `${appSnake}_view.rs`
             : `${appName}View.xaml`
         : `${appName}.rs`;
+    default: {
+      const regId = toRegistryTargetId(target);
+      if (defaultCodegenRegistry.has(regId)) {
+        const plugin = defaultCodegenRegistry.require(regId);
+        return plugin.getFileName(toRuntimeGraph(state), getCodeTargetOptions(target, state));
+      }
+      return `${appName}.txt`;
+    }
   }
 }
 
@@ -94,10 +265,17 @@ export function getGeneratedCodeForTarget(target: CodeTarget, state: StudioState
       return state.generatedUno;
     case 'ferro':
       return state.generatedFerro;
+    default: {
+      const regId = toRegistryTargetId(target);
+      if (defaultCodegenRegistry.has(regId)) {
+        return defaultCodegenRegistry.generateSingle(regId, toRuntimeGraph(state), getCodeTargetOptions(target, state));
+      }
+      return '';
+    }
   }
 }
 
-const OUTPUT_IDS: Record<CodeTarget, string> = {
+const OUTPUT_IDS: Record<string, string> = {
   lean: 'leanCodeOutput',
   html: 'htmlCodeOutput',
   tsx: 'tsxCodeOutput',
@@ -105,7 +283,7 @@ const OUTPUT_IDS: Record<CodeTarget, string> = {
   ferro: 'ferroCodeOutput'
 };
 
-const PANEL_IDS: Record<CodeTarget, string> = {
+const PANEL_IDS: Record<string, string> = {
   lean: 'panel-lean',
   html: 'panel-html',
   tsx: 'panel-tsx',
@@ -113,7 +291,7 @@ const PANEL_IDS: Record<CodeTarget, string> = {
   ferro: 'panel-ferro'
 };
 
-const FILE_NAME_IDS: Record<CodeTarget, string> = {
+const FILE_NAME_IDS: Record<string, string> = {
   lean: 'leanFileName',
   html: 'htmlFileName',
   tsx: 'tsxFileName',
@@ -137,7 +315,12 @@ function highlightLineForMode(line: string, mode: CodeTarget, state: StudioState
   if (isUnoXaml || isFerroXaml) return highlightXamlLine(line);
   if (mode === 'uno') return highlightCSharpLine(line);
   if (mode === 'ferro') return highlightRustLine(line);
-  return highlightTsxLine(line);
+  if (mode === 'tsx') return highlightTsxLine(line);
+  const regId = toRegistryTargetId(mode);
+  if (defaultCodegenRegistry.has(regId)) {
+    return defaultCodegenRegistry.require(regId).highlightLine(line, getCodeTargetOptions(mode, state));
+  }
+  return escapeHtml(line);
 }
 
 function generateTargetArtifact(graph: SpecGraph, mode: CodeTarget, state: StudioState): string {
@@ -159,6 +342,13 @@ function generateTargetArtifact(graph: SpecGraph, mode: CodeTarget, state: Studi
         syntax: state.ferroSyntax,
         artifact: state.ferroMvvmArtifact
       });
+    default: {
+      const regId = toRegistryTargetId(mode);
+      if (defaultCodegenRegistry.has(regId)) {
+        return defaultCodegenRegistry.generateSingle(regId, graph, getCodeTargetOptions(mode, state));
+      }
+      return '';
+    }
   }
 }
 
@@ -622,6 +812,25 @@ export function syncCodeDockTargetUI(
   };
 
   if (strip) {
+    const targetSel = strip.querySelector<HTMLSelectElement>('#codeDockTargetSelect');
+    if (targetSel) {
+      if (!targetSel.dataset.populated) {
+        targetSel.dataset.populated = '1';
+        targetSel.innerHTML = buildGroupedTargetSelectOptionsHtml(active);
+        targetSel.addEventListener('change', () => {
+          const next = targetSel.value as CodeTarget;
+          state.codeDockTargets = [next];
+          if (callbacks?.selectCodeTarget) callbacks.selectCodeTarget(next);
+          else {
+            state.activeCodeTarget = next;
+            syncCodeDockTargetUI(state, callbacks);
+            if (state.centerStageMode === 'code') renderCodeDocumentStage(state, callbacks);
+          }
+        });
+      }
+      targetSel.value = active;
+    }
+
     strip.querySelectorAll<HTMLButtonElement>('[data-code-target]').forEach((btn) => {
       const t = btn.dataset.codeTarget as CodeTarget;
       const isAct = t === active;
@@ -633,7 +842,7 @@ export function syncCodeDockTargetUI(
       const icoEl = btn.querySelector<HTMLElement>('[data-ct-ico]');
       if (icoEl && !icoEl.dataset.hydrated) {
         icoEl.dataset.hydrated = '1';
-        icoEl.innerHTML = renderIcon(CODE_TARGET_META[t].icon, { size: 11 });
+        icoEl.innerHTML = renderIcon(getCodeTargetMeta(t).icon, { size: 11 });
       }
 
       const deltaEl = btn.querySelector<HTMLElement>('[data-ct-delta]');
@@ -676,30 +885,20 @@ export function syncCodeDockTargetUI(
           e.stopPropagation();
           const curSet = new Set(state.codeDockTargets);
           const menuItems: StudioContextMenuEntry[] = [
-            { kind: 'heading', label: `Show Multiple Outputs (${state.codeDockTargets.length}/5)` },
-            ...ALL_CODE_TARGETS.map((t) => ({
+            { kind: 'heading', label: `Compare Multiple Outputs (${state.codeDockTargets.length} visible · ${ALL_CODE_TARGETS.length} total)` },
+            ...CORE_CODE_TARGETS.map((t) => ({
               id: `cdock_tog_${t}`,
               icon: curSet.has(t) ? '✓' : '+',
-              label: `${CODE_TARGET_META[t].label} (${getCodeTargetFileName(t, state)})`,
+              label: `${getCodeTargetMeta(t).shortLabel} (${getCodeTargetFileName(t, state)})`,
               checked: curSet.has(t),
               onSelect: () => toggleDockTarget(t)
             })),
             { kind: 'separator' },
-            { kind: 'heading', label: 'Quick Output Sets' },
-            {
-              id: 'cdock_set_all5',
-              icon: '⊞',
-              label: 'Show All 5 Outputs in Dock',
-              onSelect: () => {
-                state.codeDockTargets = [...ALL_CODE_TARGETS];
-                syncCodeDockTargetUI(state, callbacks);
-                showToast('Showing all 5 generated outputs in Code Dock');
-              }
-            },
+            { kind: 'heading', label: 'Quick Multi-Platform Stacks' },
             {
               id: 'cdock_set_web',
               icon: '◫',
-              label: 'Web Stack (Lean 4 + React + HTML)',
+              label: 'Web Stack (Lean 4 · React · HTML)',
               onSelect: () => {
                 state.codeDockTargets = ['lean', 'tsx', 'html'];
                 state.activeCodeTarget = 'lean';
@@ -707,12 +906,42 @@ export function syncCodeDockTargetUI(
               }
             },
             {
+              id: 'cdock_set_dotnet',
+              icon: '◫',
+              label: 'Microsoft .NET (WinUI · WPF · WinForms · MAUI)',
+              onSelect: () => {
+                state.codeDockTargets = ['winui', 'wpf', 'winforms', 'maui'];
+                state.activeCodeTarget = 'winui';
+                syncCodeDockTargetUI(state, callbacks);
+              }
+            },
+            {
+              id: 'cdock_set_mobile',
+              icon: '◫',
+              label: 'Mobile Suite (SwiftUI · Android Kotlin · React Native)',
+              onSelect: () => {
+                state.codeDockTargets = ['swiftui', 'android_kotlin', 'react_native'];
+                state.activeCodeTarget = 'swiftui';
+                syncCodeDockTargetUI(state, callbacks);
+              }
+            },
+            {
               id: 'cdock_set_native',
               icon: '◫',
-              label: 'Native Stack (Lean 4 + Uno C# + FerroUI)',
+              label: 'Native OS (Win32 · Qt 6 · GTK 4 · AppKit)',
               onSelect: () => {
-                state.codeDockTargets = ['lean', 'uno', 'ferro'];
-                state.activeCodeTarget = 'lean';
+                state.codeDockTargets = ['win32', 'qt', 'gtk', 'appkit'];
+                state.activeCodeTarget = 'win32';
+                syncCodeDockTargetUI(state, callbacks);
+              }
+            },
+            {
+              id: 'cdock_set_systems',
+              icon: '◫',
+              label: 'Systems & Mainframe (Win32 ASM · COBOL · Fortran)',
+              onSelect: () => {
+                state.codeDockTargets = ['win32_asm', 'cobol', 'fortran'];
+                state.activeCodeTarget = 'win32_asm';
                 syncCodeDockTargetUI(state, callbacks);
               }
             },
@@ -748,9 +977,15 @@ export function syncCodeDockTargetUI(
             },
             { kind: 'separator' },
             {
+              id: 'cdock_open_wizard',
+              icon: '⚙',
+              label: `Export Wizard & Export All (${ALL_CODE_TARGETS.length} Targets)…`,
+              onSelect: () => callbacks?.openExportWizard?.(state.activeCodeTarget)
+            },
+            {
               id: 'cdock_open_center_all5',
               icon: '⤢',
-              label: 'Open All 5 Outputs in Center Grid',
+              label: 'Open 5 Core Outputs in Center Grid',
               onSelect: () => {
                 window.dispatchEvent(new CustomEvent('leanui:open-all-outputs-split'));
               }
@@ -759,6 +994,15 @@ export function syncCodeDockTargetUI(
           openAnchoredToolbarMenu(splitBtn, menuItems, 'code-dock-multi-menu');
         });
       }
+    }
+
+    const wizardBtn = strip.querySelector<HTMLButtonElement>('#codeDockWizardBtn');
+    if (wizardBtn && !wizardBtn.dataset.wired) {
+      wizardBtn.dataset.wired = '1';
+      wizardBtn.innerHTML = renderIcon('settings', { size: 12 });
+      wizardBtn.addEventListener('click', () => {
+        callbacks?.openExportWizard?.(state.activeCodeTarget);
+      });
     }
 
     const popoutBtn = strip.querySelector<HTMLButtonElement>('#codeDockOpenDocBtn');
@@ -771,7 +1015,7 @@ export function syncCodeDockTargetUI(
     }
   }
 
-  // Show all selected target panes inside `#panel-code`
+  // Show all selected core target panes inside `#panel-code`
   const panesHost = document.getElementById('codeDockPanes');
   if (panesHost) {
     panesHost.dataset.splitDir = state.codeDockSplitDir;
@@ -783,6 +1027,51 @@ export function syncCodeDockTargetUI(
     pane.hidden = !visibleSet.has(t);
     pane.classList.toggle('is-multi-dock-pane', isMultiDock && visibleSet.has(t));
   });
+
+  // Dynamically render any non-core targets selected (WinUI, WPF, WinForms, MAUI, Win32, MFC, SwiftUI, AppKit, Qt, GTK, Android, iOS, React Native, COBOL, Fortran, ASM, Flash...)
+  const dynHost = document.getElementById('codeDockDynamicHost');
+  if (dynHost) {
+    const extraTargets = state.codeDockTargets.filter((t) => !CORE_CODE_TARGETS.includes(t));
+    dynHost.hidden = extraTargets.length === 0;
+    dynHost.innerHTML = '';
+    for (const t of extraTargets) {
+      const m = getCodeTargetMeta(t);
+      const fname = getCodeTargetFileName(t, state);
+      const pane = document.createElement('div');
+      pane.className = `code-target-pane is-dynamic-target-pane${isMultiDock ? ' is-multi-dock-pane' : ''}`;
+      pane.dataset.dynamicCodePane = t;
+      pane.innerHTML = `
+        <div class="code-toolbar">
+          <span class="code-filename" title="${escapeHtml(m.runtimeLabel)}">
+            <span class="ct-ico">${renderIcon(m.icon, { size: 11 })}</span>
+            <span>${escapeHtml(fname)}</span>
+          </span>
+          <span class="copy-wrap">
+            ${renderTargetOptionsControlsHtml(t, state, 'cdock')}
+            ${m.hasZip ? `<button class="btn btn-sm" type="button" data-dyn-zip="${t}" title="Download ${escapeHtml(m.label)} project (.zip)">⬇ .zip</button>` : ''}
+            <button class="btn btn-sm btn-primary" type="button" data-dyn-copy="${t}" title="Copy ${escapeHtml(fname)}">Copy</button>
+          </span>
+        </div>
+        <div class="code-scroll scroller">
+          <pre class="code-pre" data-dyn-code-out="${t}" tabindex="0"></pre>
+        </div>
+      `;
+      dynHost.appendChild(pane);
+      const pre = pane.querySelector<HTMLElement>('[data-dyn-code-out]')!;
+      const res = renderCodeArtifactIntoEl(pre, t, state, state.codeDiffMode, callbacks);
+      wireTargetOptionsControls(pane, t, state, 'cdock', () => {
+        syncCodeDockTargetUI(state, callbacks);
+        if (state.centerStageMode === 'code') renderCodeDocumentStage(state, callbacks);
+      });
+      pane.querySelector<HTMLButtonElement>('[data-dyn-copy]')?.addEventListener('click', () => {
+        void navigator.clipboard?.writeText(res.code);
+        showToast(`Copied ${res.fileName}`);
+      });
+      pane.querySelector<HTMLButtonElement>('[data-dyn-zip]')?.addEventListener('click', () => {
+        callbacks?.downloadCodeTargetZip?.(t);
+      });
+    }
+  }
 }
 
 /**
@@ -796,12 +1085,27 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
   if (!host || host.hidden) return;
 
   const target = state.activeCodeTarget;
-  const meta = CODE_TARGET_META[target];
+  const meta = getCodeTargetMeta(target);
   const fileName = getCodeTargetFileName(target, state);
   const baseline = resolveCodeBaseline(state);
 
+  if (!state.codeStageTargets.length) state.codeStageTargets = [state.activeCodeTarget];
+  const stageTargets = state.codeStageTargets;
+  const isMultiStage = stageTargets.length > 1;
+  const stageTargetSet = new Set(stageTargets);
+
+  // Determine which targets show quick pills in the bar (either active category's targets or core 5 + active)
+  const activeCat = state.codeStageCategory || 'all';
+  const catTargets =
+    activeCat === 'all'
+      ? Array.from(new Set([...CORE_CODE_TARGETS, ...stageTargets, target]))
+      : ALL_CODE_TARGETS.filter((t) => getCodeTargetMeta(t).category === activeCat);
+  const pillTargets = catTargets.length ? catTargets : CORE_CODE_TARGETS;
+
+  // Compute diffs only for visible/pill targets (keeps 26-target Studio instantaneous at 60fps!)
+  const diffTargetList = Array.from(new Set([...CORE_CODE_TARGETS, ...stageTargets, target]));
   const diffByTarget = new Map<CodeTarget, LineDiffResult | null>();
-  for (const t of ALL_CODE_TARGETS) {
+  for (const t of diffTargetList) {
     const cur = baseline.targetOverrideGraph
       ? generateTargetArtifact(baseline.targetOverrideGraph, t, state)
       : getGeneratedCodeForTarget(t, state);
@@ -812,6 +1116,9 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
   const effectiveCode = baseline.targetOverrideGraph
     ? generateTargetArtifact(baseline.targetOverrideGraph, target, state)
     : getGeneratedCodeForTarget(target, state);
+  if (!CORE_CODE_TARGETS.includes(target)) {
+    indexExtraTargetLines(state.debug.sourceMap, target, state.nodes, effectiveCode);
+  }
   const baseCode = getBaselineCodeForTarget(target, baseline, state);
   const diff = diffByTarget.get(target) ?? null;
   const hasChanges = Boolean(diff?.hasChanges);
@@ -819,72 +1126,47 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
   const lineCount = effectiveCode ? effectiveCode.split('\n').length : 0;
   const isPinnedTab = state.openTabs.some((t) => t.kind === 'code' && t.codeTarget === target);
 
-  if (!state.codeStageTargets.length) state.codeStageTargets = [state.activeCodeTarget];
-  const stageTargets = state.codeStageTargets;
-  const isMultiStage = stageTargets.length > 1;
-  const stageTargetSet = new Set(stageTargets);
-
-  const targetPillsHtml = ALL_CODE_TARGETS.map((t) => {
-    const m = CODE_TARGET_META[t];
-    const d = diffByTarget.get(t);
-    const deltaHtml = d?.hasChanges
-      ? `<span class="cdoc-pill-delta"><span class="add">+${d.addedCount}</span><span class="del">−${d.removedCount}</span></span>`
-      : '';
-    const isAct = t === target;
-    const isVis = stageTargetSet.has(t);
-    return `<button type="button" class="cdoc-target-pill${isAct ? ' active' : ''}${isMultiStage && isVis && !isAct ? ' split-visible' : ''}" data-cdoc-target="${t}" title="${escapeHtml(m.runtimeLabel)} (Shift+Click to show simultaneously)">
+  const targetPillsHtml = pillTargets
+    .map((t) => {
+      const m = getCodeTargetMeta(t);
+      const d = diffByTarget.get(t);
+      const deltaHtml = d?.hasChanges
+        ? `<span class="cdoc-pill-delta"><span class="add">+${d.addedCount}</span><span class="del">−${d.removedCount}</span></span>`
+        : '';
+      const isAct = t === target;
+      const isVis = stageTargetSet.has(t);
+      return `<button type="button" class="cdoc-target-pill${isAct ? ' active' : ''}${isMultiStage && isVis && !isAct ? ' split-visible' : ''}" data-cdoc-target="${t}" title="${escapeHtml(m.runtimeLabel)} (Shift+Click to show simultaneously)">
       ${renderIcon(m.icon, { size: 12 })}
-      <span>${escapeHtml(m.label)}</span>
+      <span>${escapeHtml(m.shortLabel)}</span>
       ${deltaHtml}
     </button>`;
-  }).join('');
+    })
+    .join('');
 
-  let variantControlsHtml = '';
-  if (target === 'uno') {
-    variantControlsHtml = `
-      <select class="console-select cdoc-variant-sel" id="cdocUnoModeSel" aria-label="Uno Generator Mode">
-        <option value="reactor"${state.unoMode === 'reactor' ? ' selected' : ''}>Reactor</option>
-        <option value="mvvm_xaml"${state.unoMode === 'mvvm_xaml' ? ' selected' : ''}>MVVM</option>
-      </select>
-      ${
-        state.unoMode === 'mvvm_xaml'
-          ? `<div class="stage-mode-seg compact" role="group" aria-label="Uno Artifact">
-              ${(['xaml', 'viewmodel', 'codebehind'] as UnoMvvmArtifact[])
-                .map(
-                  (a) => `<button type="button" class="stage-seg-btn${state.unoMvvmArtifact === a ? ' active' : ''}" data-cdoc-uno-art="${a}">${a === 'xaml' ? 'XAML' : a === 'viewmodel' ? 'VM' : '.cs'}</button>`
-                )
-                .join('')}
-            </div>`
-          : ''
-      }
-    `;
-  } else if (target === 'ferro') {
-    variantControlsHtml = `
-      <select class="console-select cdoc-variant-sel" id="cdocFerroSyntaxSel" aria-label="FerroUI Syntax Mode">
-        <option value="rsx"${state.ferroSyntax === 'rsx' ? ' selected' : ''}>rsx!</option>
-        <option value="builder"${state.ferroSyntax === 'builder' ? ' selected' : ''}>Builder</option>
-        <option value="mvvm_xaml"${state.ferroSyntax === 'mvvm_xaml' ? ' selected' : ''}>MVVM</option>
-      </select>
-      ${
-        state.ferroSyntax === 'mvvm_xaml'
-          ? `<div class="stage-mode-seg compact" role="group" aria-label="FerroUI Artifact">
-              ${(['xaml', 'viewmodel', 'view'] as FerroUIMvvmArtifact[])
-                .map(
-                  (a) => `<button type="button" class="stage-seg-btn${state.ferroMvvmArtifact === a ? ' active' : ''}" data-cdoc-ferro-art="${a}">${a === 'xaml' ? 'XAML' : a === 'viewmodel' ? 'VM' : '.rs'}</button>`
-                )
-                .join('')}
-            </div>`
-          : ''
-      }
-    `;
-  }
+  const variantControlsHtml = renderTargetOptionsControlsHtml(target, state, 'cdoc');
+
+  const categorySelectHtml = `
+    <select class="console-select cdoc-target-sel" id="cdocTargetSelect" aria-label="All ${ALL_CODE_TARGETS.length} CodeGen Targets" title="Pick any of the ${ALL_CODE_TARGETS.length} generated targets">
+      ${buildGroupedTargetSelectOptionsHtml(target)}
+    </select>
+    <select class="console-select cdoc-cat-sel" id="cdocCategorySelect" aria-label="Filter target category" title="Filter target pills by platform family">
+      <option value="all"${activeCat === 'all' ? ' selected' : ''}>Core + Active (${ALL_CODE_TARGETS.length})</option>
+      ${(Object.keys(CODEGEN_CATEGORY_META) as CodegenCategory[])
+        .map(
+          (cat) =>
+            `<option value="${cat}"${activeCat === cat ? ' selected' : ''}>${escapeHtml(CODEGEN_CATEGORY_META[cat].shortLabel)} (${ALL_CODE_TARGETS.filter((t) => getCodeTargetMeta(t).category === cat).length})</option>`
+        )
+        .join('')}
+    </select>
+  `;
 
   host.innerHTML = `
     <div class="cdoc-shell">
       <div class="cdoc-bar">
         <div class="cdoc-bar-left">
+          ${categorySelectHtml}
           <div class="cdoc-target-group" role="tablist" aria-label="Code Document Targets">${targetPillsHtml}</div>
-          <button type="button" class="btn btn-sm cdoc-multi-btn${isMultiStage ? ' active' : ''}" id="cdocMultiBtn" aria-haspopup="menu" title="Show multiple generated outputs simultaneously (Columns · Rows · Grid · All 5)">
+          <button type="button" class="btn btn-sm cdoc-multi-btn${isMultiStage ? ' active' : ''}" id="cdocMultiBtn" aria-haspopup="menu" title="Show multiple generated outputs simultaneously (Columns · Rows · Grid · 26 Targets)">
             ${renderIcon('splitView', { size: 11 })} ${isMultiStage ? `Multi (${stageTargets.length})` : 'Multi'}
           </button>
           ${!isMultiStage ? variantControlsHtml : ''}
@@ -901,6 +1183,7 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
                  <button type="button" class="btn btn-sm" data-cdoc-nav="next" title="Next Changed Hunk"${hunkCount === 0 ? ' disabled' : ''}>↓</button>`
               : ''
           }
+          <button type="button" class="btn btn-sm" id="cdocExportWizardBtn" title="Open Multi-Target Export Wizard &amp; Export All ${ALL_CODE_TARGETS.length} Targets">${renderIcon('settings', { size: 11 })} Export All</button>
           <button type="button" class="btn btn-sm" id="cdocPinTabBtn" title="${isPinnedTab ? 'Opened as Document Tab in Tab Bar' : `Pin ${fileName} as a closable Document Tab in the top Tab Bar`}">
             ${renderIcon(isPinnedTab ? 'check' : 'plus', { size: 11 })} ${isPinnedTab ? 'Tab' : 'Pin Tab'}
           </button>
@@ -1003,7 +1286,7 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
         showToast(`Copied ${res.fileName}`);
       });
       tile.querySelector<HTMLButtonElement>('[data-tile-zip]')?.addEventListener('click', () => {
-        if (t === 'tsx' || t === 'uno' || t === 'ferro') callbacks?.downloadCodeTargetZip?.(t);
+        callbacks?.downloadCodeTargetZip?.(t);
       });
       tile.querySelector<HTMLButtonElement>('[data-tile-agent]')?.addEventListener('click', () => {
         callbacks?.openInlineAgent?.({
@@ -1050,6 +1333,27 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
   };
 
   // Wire Document Bar interactions
+  host.querySelector<HTMLSelectElement>('#cdocTargetSelect')?.addEventListener('change', (e) => {
+    const next = (e.target as HTMLSelectElement).value as CodeTarget;
+    state.codeStageTargets = [next];
+    if (callbacks?.selectCodeTarget) callbacks.selectCodeTarget(next);
+    else {
+      state.activeCodeTarget = next;
+      syncCodeDockTargetUI(state, callbacks);
+      renderCodeDocumentStage(state, callbacks);
+    }
+  });
+  host.querySelector<HTMLSelectElement>('#cdocCategorySelect')?.addEventListener('change', (e) => {
+    state.codeStageCategory = (e.target as HTMLSelectElement).value || 'all';
+    renderCodeDocumentStage(state, callbacks);
+  });
+  host.querySelector<HTMLButtonElement>('#cdocExportWizardBtn')?.addEventListener('click', () => {
+    callbacks?.openExportWizard?.(target);
+  });
+  wireTargetOptionsControls(host, target, state, 'cdoc', () => {
+    renderCodePanels(state, callbacks);
+  });
+
   host.querySelectorAll<HTMLButtonElement>('[data-cdoc-target]').forEach((b) => {
     b.onclick = (e) => {
       const next = b.dataset.cdocTarget as CodeTarget;
@@ -1072,43 +1376,73 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
     const anchor = e.currentTarget as HTMLElement;
     const curSet = new Set(state.codeStageTargets);
     const items: StudioContextMenuEntry[] = [
-      { kind: 'heading', label: `Compare Generated Outputs (${state.codeStageTargets.length}/5)` },
-      ...ALL_CODE_TARGETS.map((t) => ({
+      { kind: 'heading', label: `Compare Generated Outputs (${state.codeStageTargets.length} visible · ${ALL_CODE_TARGETS.length} total)` },
+      ...pillTargets.map((t) => ({
         id: `cdoc_m_tog_${t}`,
         icon: curSet.has(t) ? '✓' : '+',
-        label: `${CODE_TARGET_META[t].label} (${getCodeTargetFileName(t, state)})`,
+        label: `${getCodeTargetMeta(t).shortLabel} (${getCodeTargetFileName(t, state)})`,
         checked: curSet.has(t),
         onSelect: () => toggleStageTarget(t)
       })),
       { kind: 'separator' },
-      { kind: 'heading', label: 'Presets' },
+      { kind: 'heading', label: 'Platform Stack Presets' },
       {
         id: 'cdoc_m_all5',
         icon: '⊞',
-        label: 'Show All 5 Outputs (Grid)',
+        label: '5 Core Outputs (Lean · HTML · React · Uno · FerroUI)',
         onSelect: () => {
-          state.codeStageTargets = [...ALL_CODE_TARGETS];
+          state.codeStageTargets = [...CORE_CODE_TARGETS];
           state.codeStageLayout = 'grid';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_m_dotnet',
+        icon: '⊞',
+        label: 'Microsoft .NET Suite (WinUI · WPF · WinForms · MAUI)',
+        onSelect: () => {
+          state.codeStageTargets = ['winui', 'wpf', 'winforms', 'maui'];
+          state.codeStageLayout = 'grid';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_m_mobile',
+        icon: '⊞',
+        label: 'Mobile Suite (SwiftUI · iOS · Android Kotlin · RN)',
+        onSelect: () => {
+          state.codeStageTargets = ['swiftui', 'ios_uikit', 'android_kotlin', 'react_native'];
+          state.codeStageLayout = 'grid';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_m_native',
+        icon: '⊞',
+        label: 'Native OS (Win32 · MFC · AppKit · Qt 6 · GTK 4)',
+        onSelect: () => {
+          state.codeStageTargets = ['win32', 'mfc', 'appkit', 'qt', 'gtk'];
+          state.codeStageLayout = 'grid';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_m_systems',
+        icon: '◫',
+        label: 'Systems & Mainframe (Win32 ASM · COBOL · Fortran)',
+        onSelect: () => {
+          state.codeStageTargets = ['win32_asm', 'cobol', 'fortran'];
+          state.codeStageLayout = 'columns';
           renderCodeDocumentStage(state, callbacks);
         }
       },
       {
         id: 'cdoc_m_web',
         icon: '◫',
-        label: 'Web Stack (Lean 4 · React · HTML)',
+        label: 'Web & Flash (Lean 4 · React · HTML · Flash AS3)',
         onSelect: () => {
-          state.codeStageTargets = ['lean', 'tsx', 'html'];
-          state.codeStageLayout = 'columns';
-          renderCodeDocumentStage(state, callbacks);
-        }
-      },
-      {
-        id: 'cdoc_m_native',
-        icon: '◫',
-        label: 'Native Stack (Lean 4 · Uno C# · FerroUI)',
-        onSelect: () => {
-          state.codeStageTargets = ['lean', 'uno', 'ferro'];
-          state.codeStageLayout = 'columns';
+          state.codeStageTargets = ['lean', 'tsx', 'html', 'flash'];
+          state.codeStageLayout = 'grid';
           renderCodeDocumentStage(state, callbacks);
         }
       },
@@ -1157,7 +1491,7 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       {
         id: 'cdoc_m_tree',
         icon: '⤢',
-        label: 'Open All 5 as Resizable Split Panes',
+        label: 'Open 5 Core Outputs as Resizable Split Panes',
         onSelect: () => {
           window.dispatchEvent(new CustomEvent('leanui:open-all-outputs-split'));
         }
@@ -1239,9 +1573,7 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
   });
 
   host.querySelector<HTMLButtonElement>('#cdocDlZipBtn')?.addEventListener('click', () => {
-    if (target === 'tsx' || target === 'uno' || target === 'ferro') {
-      callbacks?.downloadCodeTargetZip?.(target);
-    }
+    callbacks?.downloadCodeTargetZip?.(target);
   });
 
   host.querySelector<HTMLButtonElement>('#cdocAgentBtn')?.addEventListener('click', () => {
@@ -1314,6 +1646,9 @@ export function renderCodeArtifactIntoEl(
   const effectiveCode = baseline.targetOverrideGraph
     ? generateTargetArtifact(baseline.targetOverrideGraph, target, state)
     : getGeneratedCodeForTarget(target, state);
+  if (!CORE_CODE_TARGETS.includes(target)) {
+    indexExtraTargetLines(state.debug.sourceMap, target, state.nodes, effectiveCode);
+  }
   const baseCode = getBaselineCodeForTarget(target, baseline, state);
   const diff = baseCode !== null ? computeLineDiff(baseCode, effectiveCode) : null;
 

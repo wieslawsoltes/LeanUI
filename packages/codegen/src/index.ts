@@ -5,4 +5,8 @@ export * from '@leanui/codegen-react';
 export * from '@leanui/codegen-uno-reactor';
 export * from '@leanui/codegen-ferroui';
 export * from '@leanui/codegen-diagrams';
+export * from './targets/dotnet-targets.js';
+export * from './targets/native-desktop-targets.js';
+export * from './targets/apple-mobile-targets.js';
+export * from './targets/systems-targets.js';
 export * from './registry.js';

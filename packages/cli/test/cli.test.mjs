@@ -169,3 +169,50 @@ test('CLI --uno-mode mvvm_xaml and --ferro-syntax mvvm_xaml emit Views, ViewMode
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('CLI --list-targets, --targets all --export-all-zip, and --target-opt work across all 26 targets', () => {
+  const listOut = execFileSync(process.execPath, [CLI_BIN, '--list-targets', '--format', 'json'], {
+    encoding: 'utf8'
+  });
+  const listParsed = JSON.parse(listOut);
+  assert.equal(listParsed.ok, true);
+  assert.equal(listParsed.totalTargets, 26);
+
+  const tmpDir = mkdtempSync(join(tmpdir(), 'leanui-cli-all26-'));
+  try {
+    const allZip = join(tmpDir, 'cart-all-26.zip');
+    const winuiZip = join(tmpDir, 'cart-winui.zip');
+    const out = execFileSync(
+      process.execPath,
+      [
+        CLI_BIN,
+        '--preset',
+        'cart',
+        '--targets',
+        'all',
+        '--target-opt',
+        'qt.mode=widgets',
+        '--target-opt',
+        'win32_asm.assembler=nasm',
+        '--winui-project',
+        winuiZip,
+        '--export-all-zip',
+        allZip,
+        '--format',
+        'json'
+      ],
+      { encoding: 'utf8' }
+    );
+    const parsed = JSON.parse(out);
+    assert.equal(parsed.ok, true);
+    assert.ok(existsSync(allZip), 'Export-All ZIP should be created');
+    assert.ok(existsSync(winuiZip), 'WinUI project ZIP should be created');
+    for (const p of [allZip, winuiZip]) {
+      const b = readFileSync(p);
+      assert.equal(b[0], 0x50);
+      assert.equal(b[1], 0x4b);
+    }
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

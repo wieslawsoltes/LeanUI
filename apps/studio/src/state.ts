@@ -376,10 +376,12 @@ export interface StudioState {
   ferroSyntax: 'rsx' | 'builder' | 'mvvm_xaml';
   ferroMvvmArtifact: 'xaml' | 'viewmodel' | 'view' | 'all';
   activeCodeTarget: CodeTarget;
+  codeStageCategory: string;
   codeStageTargets: CodeTarget[];
   codeStageLayout: 'columns' | 'rows' | 'grid';
   codeDockTargets: CodeTarget[];
   codeDockSplitDir: 'vertical' | 'horizontal';
+  codegenConfig: Record<string, Record<string, string>>;
   lastVisualStageMode: Exclude<CenterStageMode, 'code' | 'stages'>;
   history: {
     past: GraphSnapshot[];
@@ -451,8 +453,9 @@ export interface StudioCallbacks {
   openDocumentInSplit?: (tab: EditorTab, orientation?: 'horizontal' | 'vertical') => void;
   closeDocSplit?: (mergeToPrimary?: boolean) => void;
   selectCodeTarget?: (target: CodeTarget) => void;
-  downloadCodeTargetZip?: (target: 'tsx' | 'uno' | 'ferro') => void;
+  downloadCodeTargetZip?: (target: CodeTarget) => void;
   downloadCodeTargetFile?: (target: CodeTarget) => void;
+  openExportWizard?: (initialTarget?: CodeTarget) => void;
   closeTab: (tabId: string) => void;
   closeAllTabs: () => void;
   closeSolution: () => void;
@@ -628,10 +631,12 @@ export function createStudioState(): StudioState {
     ferroSyntax: 'rsx',
     ferroMvvmArtifact: 'xaml',
     activeCodeTarget: 'lean',
+    codeStageCategory: 'all',
     codeStageTargets: ['lean'],
     codeStageLayout: 'columns',
     codeDockTargets: ['lean'],
     codeDockSplitDir: 'vertical',
+    codegenConfig: {},
     lastVisualStageMode: 'graph',
     history: {
       past: [],

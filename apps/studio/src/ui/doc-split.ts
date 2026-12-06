@@ -1,4 +1,4 @@
-import { renderDiagramSvg, type FerroUIMvvmArtifact, type FerroUISyntax, type UnoMvvmArtifact } from '@leanui/codegen';
+import { renderDiagramSvg } from '@leanui/codegen';
 import {
   computeInitialStateMap,
   escapeHtml,
@@ -22,11 +22,14 @@ import {
 import { syncAgenticIdeSignals } from './agent-bridge.js';
 import {
   ALL_CODE_TARGETS,
-  CODE_TARGET_META,
-  clearCodeBaselineCache,
+  CORE_CODE_TARGETS,
+  buildGroupedTargetSelectOptionsHtml,
   getCodeTargetFileName,
+  getCodeTargetMeta,
   renderCodeArtifactIntoEl,
-  renderCodePanels
+  renderCodePanels,
+  renderTargetOptionsControlsHtml,
+  wireTargetOptionsControls
 } from './code-panels.js';
 import { type StudioContextMenuEntry } from './context-menu.js';
 import { showToast } from './dom.js';
@@ -119,7 +122,7 @@ function notifySplitLayoutChanged(callbacks: StudioCallbacks): void {
 
 function iconForTab(tab: EditorTab): UiIconName {
   if (tab.kind === 'code') {
-    return CODE_TARGET_META[tab.codeTarget || 'lean'].icon;
+    return getCodeTargetMeta(tab.codeTarget || 'lean').icon;
   }
   if (tab.kind === 'workflow') return 'workflow';
   return 'graph';
@@ -950,14 +953,55 @@ export function openDocSplitMenu(state: StudioState, callbacks: StudioCallbacks,
       onSelect: () => applyDocSplitPreset(state, callbacks, 'top_bottom_outputs')
     },
     { kind: 'separator' },
-    { kind: 'heading', label: 'Add Generated Output Pane' },
-    ...ALL_CODE_TARGETS.map((t) => ({
+    { kind: 'heading', label: `Add Output Pane (${ALL_CODE_TARGETS.length} Targets)` },
+    ...CORE_CODE_TARGETS.map((t) => ({
       id: `dsm_code_${t}`,
       icon: '+',
-      label: `${CODE_TARGET_META[t].label} (${getCodeTargetFileName(t, state)})`,
+      label: `${getCodeTargetMeta(t).shortLabel} (${getCodeTargetFileName(t, state)})`,
       checked: openTargets.has(t),
       onSelect: () => addCodePane(t, 'horizontal')
     })),
+    {
+      id: 'dsm_code_winui',
+      icon: '+',
+      label: `WinUI 3 (${getCodeTargetFileName('winui', state)})`,
+      checked: openTargets.has('winui'),
+      onSelect: () => addCodePane('winui', 'horizontal')
+    },
+    {
+      id: 'dsm_code_wpf',
+      icon: '+',
+      label: `WPF (${getCodeTargetFileName('wpf', state)})`,
+      checked: openTargets.has('wpf'),
+      onSelect: () => addCodePane('wpf', 'horizontal')
+    },
+    {
+      id: 'dsm_code_swiftui',
+      icon: '+',
+      label: `SwiftUI (${getCodeTargetFileName('swiftui', state)})`,
+      checked: openTargets.has('swiftui'),
+      onSelect: () => addCodePane('swiftui', 'horizontal')
+    },
+    {
+      id: 'dsm_code_qt',
+      icon: '+',
+      label: `Qt 6 (${getCodeTargetFileName('qt', state)})`,
+      checked: openTargets.has('qt'),
+      onSelect: () => addCodePane('qt', 'horizontal')
+    },
+    {
+      id: 'dsm_code_gtk',
+      icon: '+',
+      label: `GTK 4 (${getCodeTargetFileName('gtk', state)})`,
+      checked: openTargets.has('gtk'),
+      onSelect: () => addCodePane('gtk', 'horizontal')
+    },
+    {
+      id: 'dsm_open_wizard',
+      icon: '⚙',
+      label: `Export Wizard & All ${ALL_CODE_TARGETS.length} Targets…`,
+      onSelect: () => callbacks.openExportWizard?.(state.activeCodeTarget)
+    },
     { kind: 'separator' },
     { kind: 'heading', label: 'Add Live Module Pane' },
     { id: 'dsm_mod_design', icon: '◫', label: 'Live Vector Design View', onSelect: () => addModViewPane('design', 'horizontal') },
@@ -1313,52 +1357,14 @@ function renderSingleSecondaryLeaf(
   let subBarHtml = '';
   if (activeTab.kind === 'code') {
     const target: CodeTarget = activeTab.codeTarget || 'tsx';
-    const meta = CODE_TARGET_META[target];
-    let variantHtml = '';
-    if (target === 'uno') {
-      variantHtml = `
-        <select class="console-select ds-sel" data-ds-uno-mode aria-label="Uno Mode">
-          <option value="reactor"${state.unoMode === 'reactor' ? ' selected' : ''}>Reactor</option>
-          <option value="mvvm_xaml"${state.unoMode === 'mvvm_xaml' ? ' selected' : ''}>MVVM</option>
-        </select>
-        ${
-          state.unoMode === 'mvvm_xaml'
-            ? `<div class="stage-mode-seg compact">
-                ${(['xaml', 'viewmodel', 'codebehind'] as UnoMvvmArtifact[])
-                  .map(
-                    (a) => `<button type="button" class="stage-seg-btn${state.unoMvvmArtifact === a ? ' active' : ''}" data-ds-uno-art="${a}">${a === 'xaml' ? 'XAML' : a === 'viewmodel' ? 'VM' : '.cs'}</button>`
-                  )
-                  .join('')}
-              </div>`
-            : ''
-        }
-      `;
-    } else if (target === 'ferro') {
-      variantHtml = `
-        <select class="console-select ds-sel" data-ds-ferro-syntax aria-label="FerroUI Syntax">
-          <option value="rsx"${state.ferroSyntax === 'rsx' ? ' selected' : ''}>rsx!</option>
-          <option value="builder"${state.ferroSyntax === 'builder' ? ' selected' : ''}>Builder</option>
-          <option value="mvvm_xaml"${state.ferroSyntax === 'mvvm_xaml' ? ' selected' : ''}>MVVM</option>
-        </select>
-        ${
-          state.ferroSyntax === 'mvvm_xaml'
-            ? `<div class="stage-mode-seg compact">
-                ${(['xaml', 'viewmodel', 'view'] as FerroUIMvvmArtifact[])
-                  .map(
-                    (a) => `<button type="button" class="stage-seg-btn${state.ferroMvvmArtifact === a ? ' active' : ''}" data-ds-ferro-art="${a}">${a === 'xaml' ? 'XAML' : a === 'viewmodel' ? 'VM' : '.rs'}</button>`
-                  )
-                  .join('')}
-              </div>`
-            : ''
-        }
-      `;
-    }
+    const meta = getCodeTargetMeta(target);
+    const variantHtml = renderTargetOptionsControlsHtml(target, state, 'ds');
 
     subBarHtml = `
       <div class="ds-subbar">
         <div class="ds-subbar-left">
-          <select class="console-select ds-sel" data-ds-target-sel aria-label="Switch Generated Code Target">
-            ${ALL_CODE_TARGETS.map((t) => `<option value="${t}"${t === target ? ' selected' : ''}>${escapeHtml(CODE_TARGET_META[t].label)}</option>`).join('')}
+          <select class="console-select ds-sel" data-ds-target-sel aria-label="Switch Generated Code Target (${ALL_CODE_TARGETS.length} platforms)">
+            ${buildGroupedTargetSelectOptionsHtml(target)}
           </select>
           ${variantHtml}
         </div>
@@ -1459,10 +1465,20 @@ function renderSingleSecondaryLeaf(
     const anchor = e.currentTarget as HTMLElement;
     const menuItems: StudioContextMenuEntry[] = [
       { kind: 'heading', label: 'Add Output Tab to This Pane' },
-      ...ALL_CODE_TARGETS.map((t) => ({
+      ...CORE_CODE_TARGETS.map((t) => ({
         id: `ds_add_tab_${leaf.id}_${t}`,
         icon: '+',
-        label: `${CODE_TARGET_META[t].label} (${getCodeTargetFileName(t, state)})`,
+        label: `${getCodeTargetMeta(t).shortLabel} (${getCodeTargetFileName(t, state)})`,
+        onSelect: () =>
+          openDocumentInSplit(state, callbacks, makeCodeTab(t, state), 'horizontal', {
+            targetPaneId: leaf.id,
+            newPane: false
+          })
+      })),
+      ...(['winui', 'wpf', 'maui', 'swiftui', 'android_kotlin', 'qt', 'gtk', 'win32', 'cobol', 'win32_asm'] as CodeTarget[]).map((t) => ({
+        id: `ds_add_tab_${leaf.id}_${t}`,
+        icon: '+',
+        label: `${getCodeTargetMeta(t).shortLabel} (${getCodeTargetFileName(t, state)})`,
         onSelect: () =>
           openDocumentInSplit(state, callbacks, makeCodeTab(t, state), 'horizontal', {
             targetPaneId: leaf.id,
@@ -1562,33 +1578,9 @@ function renderSingleSecondaryLeaf(
       renderDocSplitPane(state, callbacks);
       syncAgenticIdeSignals(state);
     });
-    sec.querySelector<HTMLSelectElement>('[data-ds-uno-mode]')?.addEventListener('change', (e) => {
-      state.unoMode = (e.target as HTMLSelectElement).value as 'reactor' | 'mvvm_xaml';
-      clearCodeBaselineCache();
+    wireTargetOptionsControls(sec, target, state, 'ds', () => {
       renderCodePanels(state, callbacks);
       renderDocSplitPane(state, callbacks);
-    });
-    sec.querySelectorAll<HTMLButtonElement>('[data-ds-uno-art]').forEach((b) => {
-      b.onclick = () => {
-        state.unoMvvmArtifact = b.dataset.dsUnoArt as UnoMvvmArtifact;
-        clearCodeBaselineCache();
-        renderCodePanels(state, callbacks);
-        renderDocSplitPane(state, callbacks);
-      };
-    });
-    sec.querySelector<HTMLSelectElement>('[data-ds-ferro-syntax]')?.addEventListener('change', (e) => {
-      state.ferroSyntax = (e.target as HTMLSelectElement).value as FerroUISyntax;
-      clearCodeBaselineCache();
-      renderCodePanels(state, callbacks);
-      renderDocSplitPane(state, callbacks);
-    });
-    sec.querySelectorAll<HTMLButtonElement>('[data-ds-ferro-art]').forEach((b) => {
-      b.onclick = () => {
-        state.ferroMvvmArtifact = b.dataset.dsFerroArt as FerroUIMvvmArtifact;
-        clearCodeBaselineCache();
-        renderCodePanels(state, callbacks);
-        renderDocSplitPane(state, callbacks);
-      };
     });
     sec.querySelectorAll<HTMLButtonElement>('[data-ds-diff]').forEach((b) => {
       b.onclick = () => {
@@ -1613,9 +1605,7 @@ function renderSingleSecondaryLeaf(
       showToast(`Copied unified .patch for ${rendered.fileName}`);
     });
     sec.querySelector<HTMLButtonElement>('[data-ds-zip]')?.addEventListener('click', () => {
-      if (target === 'tsx' || target === 'uno' || target === 'ferro') {
-        callbacks.downloadCodeTargetZip?.(target);
-      }
+      callbacks.downloadCodeTargetZip?.(target);
     });
     sec.querySelector<HTMLButtonElement>('[data-ds-agent]')?.addEventListener('click', () => {
       callbacks.openInlineAgent?.({

@@ -181,11 +181,17 @@ import {
   getCodeTargetFileName,
   getGeneratedCodeForTarget,
   highlightAndScrollCodeLine,
+  loadCodegenConfig,
   renderCodeDocumentStage,
   renderCodePanels,
   syncCodeDockTargetUI,
   syncCodeHighlights
 } from './ui/code-panels.js';
+import {
+  downloadAnyCodeTargetZip,
+  downloadExportAllZip,
+  openExportWizardModal
+} from './ui/export-wizard.js';
 import { renderVerificationUI } from './ui/console.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { openDiagramExportDialog } from './ui/diagram-export.js';
@@ -344,6 +350,7 @@ const callbacks: StudioCallbacks = {
   selectCodeTarget,
   downloadCodeTargetFile,
   downloadCodeTargetZip,
+  openExportWizard: (initialTarget) => openExportWizardModal(state, callbacks, initialTarget),
   closeTab,
   closeAllTabs,
   closeSolution,
@@ -476,13 +483,15 @@ function downloadCodeTargetFile(target: CodeTarget): void {
   downloadFile(fileName, content, 'text/plain;charset=utf-8');
 }
 
-function downloadCodeTargetZip(target: 'tsx' | 'uno' | 'ferro'): void {
+function downloadCodeTargetZip(target: CodeTarget): void {
   if (target === 'tsx') {
     document.getElementById('panelDownloadReactZipBtn')?.click();
   } else if (target === 'uno') {
     document.getElementById('panelDownloadUnoZipBtn')?.click();
-  } else {
+  } else if (target === 'ferro') {
     document.getElementById('panelDownloadFerroZipBtn')?.click();
+  } else {
+    downloadAnyCodeTargetZip(state, target, 'module');
   }
 }
 
@@ -3463,7 +3472,16 @@ function bootstrap(): void {
   document.getElementById('stageDesignBtn')?.addEventListener('click', () => setCenterStageMode('design'));
   document.getElementById('stageCodeBtn')?.addEventListener('click', () => setCenterStageMode('code'));
   loadDocSplitPrefs(state);
+  loadCodegenConfig(state);
   initDocSplitResizer(state, callbacks);
+  document.getElementById('openExportWizardBtn')?.addEventListener('click', () => {
+    document.getElementById('exportMenu')?.classList.remove('open');
+    openExportWizardModal(state, callbacks, state.activeCodeTarget);
+  });
+  document.getElementById('exportAllTargetsZipBtn')?.addEventListener('click', () => {
+    document.getElementById('exportMenu')?.classList.remove('open');
+    downloadExportAllZip(state, [...ALL_CODE_TARGETS], 'module');
+  });
   document.getElementById('docSplitMenuBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     openDocSplitMenu(state, callbacks, e.currentTarget as HTMLElement);

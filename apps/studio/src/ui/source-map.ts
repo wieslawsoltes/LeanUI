@@ -1,6 +1,33 @@
 import { sanitizeIdent, toPascalCase, type GraphNode } from '@leanui/core';
 
-export type CodeTarget = 'lean' | 'html' | 'tsx' | 'uno' | 'ferro';
+export type CodeTarget =
+  | 'lean'
+  | 'html'
+  | 'tsx'
+  | 'uno'
+  | 'ferro'
+  | 'winui'
+  | 'wpf'
+  | 'winforms'
+  | 'maui'
+  | 'win32'
+  | 'mfc'
+  | 'swiftui'
+  | 'ios_uikit'
+  | 'appkit'
+  | 'qt'
+  | 'gtk'
+  | 'x11_motif'
+  | 'fltk'
+  | 'react_native'
+  | 'android_java'
+  | 'android_kotlin'
+  | 'windows_phone'
+  | 'flash'
+  | 'win32_asm'
+  | 'cobol'
+  | 'fortran'
+  | (string & {});
 
 export interface CodeLineBinding {
   nodeId: string;
@@ -9,8 +36,8 @@ export interface CodeLineBinding {
 }
 
 export interface SourceMapIndex {
-  nodeToLines: Map<string, Record<CodeTarget, number[]>>;
-  lineToNode: Record<CodeTarget, Map<number, CodeLineBinding>>;
+  nodeToLines: Map<string, Record<string, number[]>>;
+  lineToNode: Record<string, Map<number, CodeLineBinding>>;
   theoremToLeanLine: Map<string, number>;
 }
 
@@ -22,6 +49,9 @@ function addMapping(
   symbol: string,
   role: string
 ): void {
+  if (!index.lineToNode[target]) {
+    index.lineToNode[target] = new Map();
+  }
   if (!index.lineToNode[target].has(line)) {
     index.lineToNode[target].set(line, { nodeId, symbol, role });
   }
@@ -30,6 +60,7 @@ function addMapping(
     rec = { lean: [], html: [], tsx: [], uno: [], ferro: [] };
     index.nodeToLines.set(nodeId, rec);
   }
+  if (!rec[target]) rec[target] = [];
   if (!rec[target].includes(line)) {
     rec[target].push(line);
   }
@@ -239,6 +270,45 @@ export function buildSourceMapIndex(
   return index;
 }
 
+export function indexExtraTargetLines(
+  index: SourceMapIndex | null,
+  target: CodeTarget,
+  nodes: GraphNode[],
+  code: string
+): void {
+  if (!index || !code) return;
+  index.lineToNode[target] = new Map();
+  const matchers: Array<{ node: GraphNode; re: RegExp; role: string }> = [];
+  for (const node of nodes) {
+    if (node.kind === 'group' || node.kind === 'reroute') continue;
+    const rawName = node.name || node.id;
+    const ident = sanitizeIdent(rawName, rawName);
+    const pascal = toPascalCase(rawName);
+    const snake = ident
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .replace(/[^a-zA-Z0-9_]+/g, '_')
+      .toLowerCase();
+    const parts = [escapeRegExp(ident), escapeRegExp(pascal), escapeRegExp(snake)];
+    if ('label' in node && typeof node.label === 'string' && node.label.length >= 3) {
+      parts.push(escapeRegExp(node.label));
+    }
+    const uniqueParts = Array.from(new Set(parts.filter((p) => p.length >= 2)));
+    if (uniqueParts.length) {
+      matchers.push({ node, re: new RegExp(`\\b(?:${uniqueParts.join('|')})\\b`, 'i'), role: node.kind });
+    }
+  }
+  const lines = code.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const text = lines[i];
+    for (const m of matchers) {
+      if (m.re.test(text)) {
+        addMapping(index, target, i + 1, m.node.id, m.node.name, m.role);
+        break;
+      }
+    }
+  }
+}
+
 export function getPrimaryLineForNode(
   index: SourceMapIndex | null,
   target: CodeTarget,
@@ -246,7 +316,7 @@ export function getPrimaryLineForNode(
 ): number | null {
   if (!index) return null;
   const rec = index.nodeToLines.get(nodeId);
-  return rec && rec[target].length > 0 ? rec[target][0] : null;
+  return rec && rec[target] && rec[target].length > 0 ? rec[target][0] : null;
 }
 
 export function getLeanLineForTheorem(index: SourceMapIndex | null, theoremName: string): number | null {
