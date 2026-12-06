@@ -2172,6 +2172,9 @@
   .app-shell[data-mobile-tab="preview"] .dock-left,
   .app-shell[data-mobile-tab="preview"] .center-col,
   .app-shell[data-mobile-tab="preview"] .dock-bottom,
+  .app-shell[data-mobile-tab="code"] .dock-left,
+  .app-shell[data-mobile-tab="code"] .center-col,
+  .app-shell[data-mobile-tab="code"] .dock-bottom,
   .app-shell[data-mobile-tab="proofs"] .dock-left,
   .app-shell[data-mobile-tab="proofs"] .center-col,
   .app-shell[data-mobile-tab="proofs"] .dock-bottom,
@@ -2331,13 +2334,41 @@
   .stage-mode-primary {
     flex: 1 1 auto;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .stage-mode-primary .stage-seg-btn {
-    padding: 0 6px;
+    padding: 0 4px;
     font-size: 11px;
     text-align: center;
     justify-content: center;
+    min-width: 0;
+  }
+  .code-target-strip {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .code-dock-target-sel {
+    flex: 1 1 180px;
+    max-width: none !important;
+    min-height: 34px;
+    font-size: 12.5px;
+  }
+  .code-target-tabs {
+    flex: 1 1 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .code-target-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .code-toolbar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 6px 8px;
+    gap: 6px;
   }
   .preview-stage {
     padding: 6px;

@@ -334,6 +334,7 @@ export interface StudioState {
     | 'inspector'
     | 'canvas'
     | 'preview'
+    | 'code'
     | 'proofs'
     | 'mcp'
     | 'scm'

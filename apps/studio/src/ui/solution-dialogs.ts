@@ -122,14 +122,46 @@ function getOrCreateDialog(id: string, extraClass = ''): HTMLDialogElement {
     dlg = document.createElement('dialog');
     dlg.id = id;
     dlg.className = `studio-dialog ${extraClass}`.trim();
+    dlg.setAttribute('closedby', 'any');
     document.body.appendChild(dlg);
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg) dlg!.close();
     });
   } else {
     dlg.className = `studio-dialog ${extraClass}`.trim();
+    dlg.setAttribute('closedby', 'any');
   }
   return dlg;
+}
+
+function attachWizardMobileTabs(dlg: HTMLDialogElement, listLabel: string, detailLabel: string): void {
+  const splitBody = dlg.querySelector<HTMLElement>('.wizard-split-body');
+  if (!splitBody) return;
+  let bar = dlg.querySelector<HTMLElement>('.wizard-mobile-tabs');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'wizard-mobile-tabs';
+    bar.setAttribute('role', 'tablist');
+    bar.setAttribute('aria-label', 'Wizard pane switcher');
+    bar.innerHTML = `
+      <button type="button" class="wizard-mobile-tab active" role="tab" aria-selected="true" data-wiz-pane="list">${escapeHtml(listLabel)}</button>
+      <button type="button" class="wizard-mobile-tab" role="tab" aria-selected="false" data-wiz-pane="detail">${escapeHtml(detailLabel)}</button>
+    `;
+    splitBody.before(bar);
+  }
+  splitBody.dataset.mobilePane = 'list';
+  const tabs = bar.querySelectorAll<HTMLButtonElement>('[data-wiz-pane]');
+  const setPane = (pane: 'list' | 'detail') => {
+    splitBody.dataset.mobilePane = pane;
+    tabs.forEach((b) => {
+      const act = b.dataset.wizPane === pane;
+      b.classList.toggle('active', act);
+      b.setAttribute('aria-selected', String(act));
+    });
+  };
+  tabs.forEach((b) => {
+    b.addEventListener('click', () => setPane((b.dataset.wizPane as 'list' | 'detail') || 'list'));
+  });
 }
 
 function formatRelativeTime(iso?: string): string {
@@ -327,8 +359,11 @@ export function openSolutionHubDialog(
         searchInp.focus();
       });
 
+      attachWizardMobileTabs(dlg, `Templates (${SOLUTION_TEMPLATES.length})`, 'Configure & Create');
       updateCreatePanes();
-      requestAnimationFrame(() => searchInp.focus());
+      if (window.innerWidth > 860 && !window.matchMedia('(pointer: coarse)').matches) {
+        requestAnimationFrame(() => searchInp.focus());
+      }
     } else {
       renderOpenSavedTab();
     }
@@ -775,6 +810,7 @@ export function openNewProjectDialog(state: StudioState, callbacks: StudioCallba
   dlg.querySelector('#newProjCancelBtn')?.addEventListener('click', () => dlg.close());
   dlg.querySelector('#newProjCreateBtn')?.addEventListener('click', doCreateProject);
 
+  attachWizardMobileTabs(dlg, `Templates (${PROJECT_TEMPLATES.length})`, 'Configure Project');
   const searchInp = dlg.querySelector<HTMLInputElement>('#projWizSearchInp')!;
   const clearBtn = dlg.querySelector<HTMLButtonElement>('#projWizSearchClear')!;
 
@@ -1159,6 +1195,7 @@ export function openNewItemDialog(
   dlg.querySelector('#newItemCancelBtn')?.addEventListener('click', () => dlg.close());
   dlg.querySelector('#newItemCreateBtn')?.addEventListener('click', doCreateItem);
 
+  attachWizardMobileTabs(dlg, `Templates (${MODULE_TEMPLATES.length})`, 'Configure Item');
   const searchInp = dlg.querySelector<HTMLInputElement>('#itemWizSearchInp')!;
   const clearBtn = dlg.querySelector<HTMLButtonElement>('#itemWizSearchClear')!;
 

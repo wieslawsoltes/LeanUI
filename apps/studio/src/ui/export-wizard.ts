@@ -38,8 +38,17 @@ function guessLangForFile(filePath: string): string {
   const lower = filePath.toLowerCase();
   if (lower.endsWith('.lean')) return 'lean';
   if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'html';
-  if (lower.endsWith('.tsx') || lower.endsWith('.ts') || lower.endsWith('.js')) return 'tsx';
+  if (lower.endsWith('.vue')) return 'vue';
+  if (lower.endsWith('.svelte')) return 'svelte';
+  if (lower.endsWith('.tsx') || lower.endsWith('.ts') || lower.endsWith('.js') || lower.endsWith('.mjs')) return 'tsx';
   if (lower.endsWith('.cs')) return 'csharp';
+  if (lower.endsWith('.vb') || lower.endsWith('.frm') || lower.endsWith('.bas') || lower.endsWith('.cls')) return 'vbnet';
+  if (lower.endsWith('.pas') || lower.endsWith('.dpr') || lower.endsWith('.lpr')) return 'pascal';
+  if (lower.endsWith('.tcl')) return 'tcl';
+  if (lower.endsWith('.dart')) return 'dart';
+  if (lower.endsWith('.go')) return 'go';
+  if (lower.endsWith('.py')) return 'python';
+  if (lower.endsWith('.osp')) return 'osprey';
   if (lower.endsWith('.rs')) return 'rust';
   if (lower.endsWith('.xaml') || lower.endsWith('.xml') || lower.endsWith('.csproj') || lower.endsWith('.mxml') || lower.endsWith('.ui')) return 'xaml';
   if (lower.endsWith('.cpp') || lower.endsWith('.h') || lower.endsWith('.c') || lower.endsWith('.m') || lower.endsWith('.rc')) return 'cpp';
@@ -100,6 +109,7 @@ export function openExportWizardModal(
   let focusedTarget: CodeTarget = initialTarget && ALL_CODE_TARGETS.includes(initialTarget) ? initialTarget : state.activeCodeTarget;
   const selectedTargets = new Set<CodeTarget>(ALL_CODE_TARGETS);
   let activePreviewFile = '';
+  let mobilePane: 'list' | 'config' = 'list';
 
   const overlay = document.createElement('div');
   overlay.id = 'leanuiExportWizardOverlay';
@@ -253,7 +263,12 @@ export function openExportWizardModal(
           </div>
         </header>
 
-        <div class="ew-body">
+        <div class="ew-mobile-tabs" role="tablist" aria-label="Export Wizard panes">
+          <button type="button" class="ew-mobile-tab${mobilePane === 'list' ? ' active' : ''}" role="tab" aria-selected="${mobilePane === 'list'}" data-ew-pane="list">Targets (${selectedTargets.size}/${ALL_CODE_TARGETS.length})</button>
+          <button type="button" class="ew-mobile-tab${mobilePane === 'config' ? ' active' : ''}" role="tab" aria-selected="${mobilePane === 'config'}" data-ew-pane="config">Configure · ${escapeHtml(focPlugin.shortLabel)}</button>
+        </div>
+
+        <div class="ew-body" data-mobile-pane="${mobilePane}">
           <aside class="ew-left">
             <div class="ew-left-controls">
               <input type="search" class="ew-search" id="ewSearchInput" placeholder="Filter ${ALL_CODE_TARGETS.length} targets (WinUI, Qt, SwiftUI, COBOL…)" value="${escapeHtml(searchQuery)}" />
@@ -325,6 +340,12 @@ export function openExportWizardModal(
 
     // Wire events
     overlay.querySelector('#ewCloseBtn')?.addEventListener('click', close);
+    overlay.querySelectorAll<HTMLButtonElement>('[data-ew-pane]').forEach((b) => {
+      b.onclick = () => {
+        mobilePane = (b.dataset.ewPane as 'list' | 'config') || 'list';
+        render();
+      };
+    });
     overlay.querySelectorAll<HTMLButtonElement>('[data-ew-scope]').forEach((b) => {
       b.onclick = () => {
         scope = (b.dataset.ewScope as 'module' | 'solution') || 'module';
@@ -368,7 +389,11 @@ export function openExportWizardModal(
     overlay.querySelectorAll<HTMLElement>('[data-ew-focus]').forEach((row) => {
       row.addEventListener('click', (e) => {
         if ((e.target as HTMLElement).closest('input[type="checkbox"]')) return;
-        focusedTarget = row.dataset.ewFocus as CodeTarget;
+        const nextTarget = row.dataset.ewFocus as CodeTarget;
+        if (nextTarget === focusedTarget && window.innerWidth <= 860) {
+          mobilePane = 'config';
+        }
+        focusedTarget = nextTarget;
         activePreviewFile = '';
         render();
       });

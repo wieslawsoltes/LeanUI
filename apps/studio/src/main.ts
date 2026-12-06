@@ -3778,17 +3778,26 @@ function bootstrap(): void {
   const appShell = document.querySelector<HTMLElement>('.app-shell')!;
   const MOBILE_PRIMARY_TABS = new Set(['canvas', 'palette', 'inspector', 'preview', 'explorer']);
   const setMobileTab = (tab: StudioState['mobileTab']) => {
-    state.mobileTab = tab;
-    appShell.dataset.mobileTab = tab;
-    const isSecondary = !MOBILE_PRIMARY_TABS.has(tab);
+    const legacyCodeTarget =
+      tab === 'lean' || tab === 'html' || tab === 'tsx' || tab === 'uno' || tab === 'ferro'
+        ? tab
+        : null;
+    const effectiveTab: StudioState['mobileTab'] = legacyCodeTarget ? 'code' : tab;
+    if (legacyCodeTarget) {
+      state.activeCodeTarget = legacyCodeTarget;
+      renderCodePanels(state, callbacks);
+    }
+    state.mobileTab = effectiveTab;
+    appShell.dataset.mobileTab = effectiveTab;
+    const isSecondary = !MOBILE_PRIMARY_TABS.has(effectiveTab);
     document.querySelectorAll<HTMLButtonElement>('[data-mobile-panel]').forEach((b) => {
       const key = b.dataset.mobilePanel || '';
-      const isAct = key === tab || (key === 'more' && isSecondary);
+      const isAct = key === effectiveTab || (key === 'more' && isSecondary);
       b.classList.toggle('active', isAct);
       if (isAct) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
-    if (tab === 'canvas') {
+    if (effectiveTab === 'canvas') {
       requestAnimationFrame(() => {
         callbacks.renderEdges();
         if (state.centerStageMode === 'design' || state.centerStageMode === 'design_split') {
@@ -3796,10 +3805,10 @@ function bootstrap(): void {
         }
       });
     } else {
-      if ((tab === 'console' || tab === 'debug') && dockManager.layout.zones.bottom.collapsed) {
+      if ((effectiveTab === 'console' || effectiveTab === 'debug') && dockManager.layout.zones.bottom.collapsed) {
         dockManager.toggleZoneCollapse('bottom');
       }
-      dockManager.focusPanel(tab as DockPanelId, { promoteFromSplit: true });
+      dockManager.focusPanel(effectiveTab as DockPanelId, { promoteFromSplit: true });
     }
   };
 
@@ -3810,22 +3819,22 @@ function bootstrap(): void {
         openAnchoredToolbarMenu(
           btn,
           [
+            { kind: 'heading', label: 'Generated Code & Export (44 Targets)' },
+            { id: 'mob_code', icon: 'λ', label: 'Generated Code Output (44 Targets)', checked: state.mobileTab === 'code', onSelect: () => setMobileTab('code') },
+            { id: 'mob_export_wizard', icon: '⚙', label: 'Multi-Target Export Wizard (44)…', onSelect: () => openExportWizardModal(state, callbacks) },
+            { id: 'mob_samples', icon: '◈', label: 'Sample Gallery (50 Samples)…', onSelect: () => openSampleSelector() },
+            { kind: 'separator' },
             { kind: 'heading', label: 'Verification & Debugging' },
             { id: 'mob_console', icon: '▤', label: 'Verification Console', checked: state.mobileTab === 'console', onSelect: () => setMobileTab('console') },
             { id: 'mob_debug', icon: '⌖', label: 'Omnidirectional Debugger', checked: state.mobileTab === 'debug', onSelect: () => setMobileTab('debug') },
             { id: 'mob_proofs', icon: '✓', label: 'Formal Proofs & Visualizer', checked: state.mobileTab === 'proofs', onSelect: () => setMobileTab('proofs') },
             { id: 'mob_monitor', icon: '⏱', label: 'State & Invariant Timeline', checked: state.mobileTab === 'monitor', onSelect: () => setMobileTab('monitor') },
             { kind: 'separator' },
-            { kind: 'heading', label: 'AI, Source Control & Generated Code' },
+            { kind: 'heading', label: 'AI, Source Control & Diff' },
             { id: 'mob_inline_agent', icon: '✨', label: 'Inline Agent Bar (⌘I)', onSelect: () => openInlineAgentBar(state, callbacks, { source: 'mobile-menu' }) },
             { id: 'mob_scm', icon: 'ico:gitBranch', label: 'Source Control & Changes', checked: state.mobileTab === 'scm', onSelect: () => setMobileTab('scm') },
             { id: 'mob_vdiff', icon: 'ico:gitCompare', label: 'Visual Graph & Code Diff…', onSelect: () => openGraphDiffDialog(state, callbacks) },
-            { id: 'mob_mcp', icon: '🤖', label: 'AI Agent & MCP Workbench', checked: state.mobileTab === 'mcp', onSelect: () => setMobileTab('mcp') },
-            { id: 'mob_lean', icon: 'λ', label: 'Lean 4 Specification', checked: state.mobileTab === 'lean', onSelect: () => setMobileTab('lean') },
-            { id: 'mob_html', icon: '◇', label: 'Standalone HTML', checked: state.mobileTab === 'html', onSelect: () => setMobileTab('html') },
-            { id: 'mob_tsx', icon: '⚛', label: 'React TSX', checked: state.mobileTab === 'tsx', onSelect: () => setMobileTab('tsx') },
-            { id: 'mob_uno', icon: '⚡', label: 'Uno Platform 7 (C#)', checked: state.mobileTab === 'uno', onSelect: () => setMobileTab('uno') },
-            { id: 'mob_ferro', icon: '🦀', label: 'FerroUI (Rust)', checked: state.mobileTab === 'ferro', onSelect: () => setMobileTab('ferro') }
+            { id: 'mob_mcp', icon: '🤖', label: 'AI Agent & MCP Workbench', checked: state.mobileTab === 'mcp', onSelect: () => setMobileTab('mcp') }
           ],
           'Studio Panels'
         );

@@ -165,6 +165,7 @@ export function openDesignInteropDialog(
   document.getElementById('leanuiDesignInteropOverlay')?.remove();
 
   let activeTab: 'export' | 'import' = options.initialTab || 'export';
+  let mobilePane: 'list' | 'preview' = 'list';
   let exportFormat: DesignExportFormat = options.initialFormat || 'figma_fig';
   let exportScope: 'module' | 'solution' = 'module';
   let exportMode: 'Light' | 'Dark' | 'Compact' = 'Light';
@@ -307,10 +308,15 @@ export function openDesignInteropDialog(
           </div>
         </div>
 
+        <div class="ew-mobile-tabs" role="tablist" aria-label="Design Interop view">
+          <button type="button" class="ew-mobile-tab${mobilePane === 'list' ? ' active' : ''}" role="tab" aria-selected="${mobilePane === 'list'}" data-di-pane="list">${activeTab === 'export' ? `Formats (${EXPORT_FORMATS.length})` : 'Select / Paste File'}</button>
+          <button type="button" class="ew-mobile-tab${mobilePane === 'preview' ? ' active' : ''}" role="tab" aria-selected="${mobilePane === 'preview'}" data-di-pane="preview">${activeTab === 'export' ? `Preview · ${escapeHtml(activeFormatMeta.ext)}` : 'Inspection Preview'}</button>
+        </div>
+
         ${
           activeTab === 'export'
             ? `
-        <div class="ew-body">
+        <div class="ew-body" data-mobile-pane="${mobilePane}">
           <div class="ew-left">
             <div class="ew-left-controls">
               <div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
@@ -399,7 +405,7 @@ export function openDesignInteropDialog(
         </div>
         `
             : `
-        <div class="ew-body">
+        <div class="ew-body" data-mobile-pane="${mobilePane}">
           <div class="ew-left">
             <div class="ew-left-controls" style="gap:10px;padding:10px;overflow-y:auto;flex:1">
               <div id="diDropzone" style="border:1.5px dashed var(--border-strong);border-radius:8px;padding:16px 10px;text-align:center;cursor:pointer;background:var(--bg-surface)">
@@ -507,7 +513,7 @@ export function openDesignInteropDialog(
           <div class="ew-footer-info">
             ${
               importInspection
-                ? `<strong>${escapeHtml(importInspection.document.documentName)}</strong> · ${importInspection.totalLayers} layer(s) ready for Lean 4 &amp; 26-target CodeGen`
+                ? `<strong>${escapeHtml(importInspection.document.documentName)}</strong> · ${importInspection.totalLayers} layer(s) ready for Lean 4 &amp; 44-target CodeGen`
                 : 'Supports Figma .fig (Kiwi), Figma REST JSON, Figma Clipboard &amp; Sketch .sketch (v146)'
             }
           </div>
@@ -523,6 +529,12 @@ export function openDesignInteropDialog(
 
     // Wire common handlers
     overlay.querySelector('#diCloseBtn')?.addEventListener('click', close);
+    overlay.querySelectorAll<HTMLButtonElement>('[data-di-pane]').forEach((b) => {
+      b.onclick = () => {
+        mobilePane = b.dataset.diPane === 'preview' ? 'preview' : 'list';
+        render();
+      };
+    });
     overlay.querySelectorAll<HTMLButtonElement>('[data-di-tab]').forEach((b) => {
       b.onclick = () => {
         activeTab = b.dataset.diTab === 'import' ? 'import' : 'export';

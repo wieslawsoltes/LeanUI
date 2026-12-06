@@ -455,6 +455,7 @@ export function openSampleSelectorDialog(
     dlg = document.createElement('dialog');
     dlg.id = 'sampleSelectorDialog';
     dlg.className = 'studio-dialog sln-wizard-dialog';
+    dlg.setAttribute('closedby', 'any');
     document.body.appendChild(dlg);
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg) dlg!.close();
@@ -464,6 +465,7 @@ export function openSampleSelectorDialog(
   let searchQuery = '';
   let activeCategory: SampleCategory | 'All' = 'All';
   let selectedKey: PresetKey = state.presetKey || PRESET_LIST[0].key;
+  let mobilePane: 'list' | 'detail' = 'list';
 
   const categories: Array<SampleCategory | 'All'> = [
     'All',
@@ -476,7 +478,8 @@ export function openSampleSelectorDialog(
     'Audio & Video DSP',
     'Physics & Atomic',
     'DCS / SCADA / HMI',
-    'Matrix & Dynamic Systems'
+    'Matrix & Dynamic Systems',
+    'Vector Design & Systems'
   ];
 
   const getFiltered = (): PresetDefinition[] => {
@@ -544,7 +547,12 @@ export function openSampleSelectorDialog(
       <span class="wizard-step-pill"><span class="wizard-step-num">3</span> Open in Workspace or New Solution</span>
     </div>
 
-    <div class="wizard-split-body">
+    <div class="wizard-mobile-tabs" role="tablist" aria-label="Sample Gallery view">
+      <button type="button" class="wizard-mobile-tab active" role="tab" aria-selected="true" data-wiz-pane="list" id="sampleMobTabList">Browse (${PRESET_LIST.length})</button>
+      <button type="button" class="wizard-mobile-tab" role="tab" aria-selected="false" data-wiz-pane="detail" id="sampleMobTabDetail">Details</button>
+    </div>
+
+    <div class="wizard-split-body" id="sampleSplitBody" data-mobile-pane="list">
       <div class="wizard-left">
         <div class="wizard-search-box">
           <div class="wizard-search-row">
@@ -577,6 +585,26 @@ export function openSampleSelectorDialog(
 
   const searchInp = dlg.querySelector<HTMLInputElement>('#sampleSearchInp')!;
   const clearBtn = dlg.querySelector<HTMLButtonElement>('#sampleSearchClear')!;
+  const splitBody = dlg.querySelector<HTMLElement>('#sampleSplitBody')!;
+  const mobTabList = dlg.querySelector<HTMLButtonElement>('#sampleMobTabList')!;
+  const mobTabDetail = dlg.querySelector<HTMLButtonElement>('#sampleMobTabDetail')!;
+
+  const syncMobilePane = () => {
+    splitBody.dataset.mobilePane = mobilePane;
+    mobTabList.classList.toggle('active', mobilePane === 'list');
+    mobTabList.setAttribute('aria-selected', String(mobilePane === 'list'));
+    mobTabDetail.classList.toggle('active', mobilePane === 'detail');
+    mobTabDetail.setAttribute('aria-selected', String(mobilePane === 'detail'));
+  };
+
+  mobTabList.addEventListener('click', () => {
+    mobilePane = 'list';
+    syncMobilePane();
+  });
+  mobTabDetail.addEventListener('click', () => {
+    mobilePane = 'detail';
+    syncMobilePane();
+  });
 
   const updatePanes = (opts?: { scrollSelected?: boolean }) => {
     const filtered = getFiltered();
@@ -586,6 +614,10 @@ export function openSampleSelectorDialog(
 
     const matchEl = dlg!.querySelector('#sampleMatchCount');
     if (matchEl) matchEl.textContent = `${filtered.length}/${PRESET_LIST.length}`;
+    mobTabList.textContent = `Browse (${filtered.length})`;
+    const activePreset = PRESET_LIST.find((p) => p.key === selectedKey) ?? filtered[0] ?? PRESET_LIST[0];
+    mobTabDetail.textContent = `Details · ${activePreset.label}`;
+    syncMobilePane();
 
     const catStrip = dlg!.querySelector('#sampleCatStrip');
     if (catStrip) {
@@ -628,6 +660,7 @@ export function openSampleSelectorDialog(
                   <span class="wizard-opt-meta">
                     <span class="sln-tpl-cat">${escapeHtml(meta.category)}</span>
                     ${isCur ? `<span class="sln-cur-pill">Current</span>` : ''}
+                    ${isSel ? `<span class="wizard-mob-inspect-pill" data-inspect-sample="${escapeHtml(preset.key)}">Details ›</span>` : ''}
                   </span>
                 </span>
               </button>
@@ -635,8 +668,16 @@ export function openSampleSelectorDialog(
           })
           .join('');
         listEl.querySelectorAll<HTMLButtonElement>('[data-sample-key]').forEach((row) => {
-          row.addEventListener('click', () => {
-            selectedKey = (row.dataset.sampleKey as PresetKey) || PRESET_LIST[0].key;
+          row.addEventListener('click', (e) => {
+            const key = (row.dataset.sampleKey as PresetKey) || PRESET_LIST[0].key;
+            const clickedInspect = Boolean((e.target as HTMLElement).closest('[data-inspect-sample]'));
+            if (clickedInspect || (key === selectedKey && window.innerWidth <= 860)) {
+              selectedKey = key;
+              mobilePane = 'detail';
+              updatePanes();
+              return;
+            }
+            selectedKey = key;
             updatePanes();
           });
           row.addEventListener('dblclick', () => {
@@ -741,5 +782,7 @@ export function openSampleSelectorDialog(
 
   updatePanes({ scrollSelected: true });
   if (!dlg.open) dlg.showModal();
-  requestAnimationFrame(() => searchInp.focus());
+  if (window.innerWidth > 860 && !window.matchMedia('(pointer: coarse)').matches) {
+    requestAnimationFrame(() => searchInp.focus());
+  }
 }
