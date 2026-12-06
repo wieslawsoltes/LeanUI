@@ -56,9 +56,12 @@ import {
   listAllSampleTestingExamples,
   mountSolutionIntoVfs,
   normalizeVfsPath,
+  parseAndAnalyzeLlvmIr,
   renderGraphToTuiBuffer,
+  renderLlvmCfgAscii,
   renderTuiBufferToAnsi,
   resolveModuleGraph,
+  runLlvmIrPasses,
   runTestSuite,
   sanitizeIdent,
   stageAllChanges,
@@ -66,6 +69,7 @@ import {
   verifyTestSuiteWithLeanProofs,
   type LeanUIModule,
   type LeanUISolution,
+  type LlvmOptPassId,
   type ModuleKind,
   type PresetKey,
   type RuntimeStateMap,
@@ -845,6 +849,8 @@ export class LeanUIShellEngine {
           return this.cmdVcs(args);
         case 'tui':
           return this.cmdTui(args);
+        case 'llvm':
+          return this.cmdLlvm(args);
         case 'preview':
           return this.cmdPreview(args);
         default:
@@ -900,7 +906,8 @@ export class LeanUIShellEngine {
       '  leanui sim state | actions | dispatch <action> | set <field> <value> | reset',
       '  leanui trace list | jump <step> | clear',
       '',
-      ansi.bold('Version Control (VCS / Git), TUI Engine & Multi-Preview:'),
+      ansi.bold('Version Control (VCS / Git), TUI Engine, Raw LLVM IR & Multi-Preview:'),
+      '  leanui llvm emit|verify|opt|cfg|build [--triple <t>] [--opt O0..Oz] [--passes mem2reg,constprop,dce,simplifycfg]',
       '  leanui git status | log | diff | branch [name] | checkout <branch> | commit -m "<msg>"',
       '  leanui tui run [module] [--target ratatui|bubbletea|ncurses|textual|ink|blessed|terminal_gui] [--theme dracula|nord|amber_crt|green_phosphor|dark_ansi|solarized_light]',
       '  leanui preview list | open <renderer> | split <r1,r2,...>   (e.g. preview split web_live,tui_live,mobile_frame)',
@@ -1942,6 +1949,136 @@ export class LeanUIShellEngine {
       exitCode: 0,
       stdout: `${ansiFrame}\n${ansi.dim(`Tip: Run 'sim dispatch <action>' then 'tui run' or 'preview open tui_live' for full interactive mouse/keyboard TUI.`)}`,
       stderr: ''
+    };
+  }
+
+  private cmdLlvm(args: string[]): ShellCommandResult {
+    const sub = args[0] && !args[0].startsWith('-') ? args[0].toLowerCase() : 'emit';
+    const modIdx = args.indexOf('--module');
+    const mod = this.resolveModule(modIdx >= 0 ? args[modIdx + 1] : undefined);
+    const tripleIdx = args.indexOf('--triple');
+    const triple = tripleIdx >= 0 ? args[tripleIdx + 1] : 'native_auto';
+    const optIdx = args.indexOf('--opt');
+    const optLevel = optIdx >= 0 ? args[optIdx + 1] : 'O2';
+    const simdIdx = args.indexOf('--simd');
+    const vectorizeSimd = simdIdx >= 0 ? args[simdIdx + 1] : 'off';
+    const debugInfo = args.includes('--debug') ? 'dwarf_minimal' : 'none';
+    const outIdx = args.indexOf('--out');
+
+    const loadIrFromArgOrModule = (fileArg?: string): { ir: string; sourceLabel: string } | null => {
+      if (fileArg && !fileArg.startsWith('-')) {
+        const read = this.vfs.readFile(fileArg, '/workspace');
+        if (read !== null) return { ir: read, sourceLabel: fileArg };
+      }
+      if (!mod) return null;
+      const ir = defaultCodegenRegistry.generateSingle('llvm_ir', mod.resolved, {
+        targetTriple: triple,
+        optLevel,
+        vectorizeSimd,
+        debugInfo
+      });
+      return { ir, sourceLabel: `${mod.module.name}.ll` };
+    };
+
+    if (sub === 'emit') {
+      if (!mod) return { exitCode: 1, stdout: '', stderr: ansi.red('No active module for LLVM IR emission.') };
+      const ir = defaultCodegenRegistry.generateSingle('llvm_ir', mod.resolved, {
+        targetTriple: triple,
+        optLevel,
+        vectorizeSimd,
+        debugInfo
+      });
+      const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/build/llvm/${sanitizeIdent(mod.module.name).toLowerCase()}.ll`;
+      this.vfs.writeFile(outPath, ir, { cwd: '/', meta: { kind: 'generated', targetId: 'llvm_ir' } });
+      const analysis = parseAndAnalyzeLlvmIr(ir);
+      return {
+        exitCode: analysis.metrics.isValid ? 0 : 1,
+        stdout: `${ansi.bold(ansi.green(`✓ Emitted raw LLVM IR -> ${outPath}`))} (${analysis.metrics.functionCount} functions · ${analysis.metrics.basicBlockCount} blocks · ${analysis.metrics.instructionCount} ops · SSA ${analysis.metrics.isValid ? 'VALID' : 'INVALID'})\n${ir.split('\n').slice(0, 28).join('\n')}`,
+        stderr: ''
+      };
+    }
+
+    if (sub === 'verify') {
+      const src = loadIrFromArgOrModule(args[1]);
+      if (!src) return { exitCode: 1, stdout: '', stderr: ansi.red('No LLVM IR file or active module to verify.') };
+      const a = parseAndAnalyzeLlvmIr(src.ir);
+      const diagLines = a.diagnostics.map(
+        (d) => `  ${d.severity === 'error' ? ansi.red('✗') : d.severity === 'warning' ? ansi.yellow('⚠') : ansi.cyan('ℹ')} [${d.code}] L${d.line}: ${d.message}`
+      );
+      return {
+        exitCode: a.metrics.isValid ? 0 : 1,
+        stdout: [
+          ansi.bold(a.metrics.isValid ? ansi.green(`✓ LLVM IR Verified (${src.sourceLabel})`) : ansi.red(`✗ LLVM IR Verification Failed (${src.sourceLabel})`)),
+          `  Functions: ${a.metrics.functionCount} | Basic Blocks: ${a.metrics.basicBlockCount} | Instructions: ${a.metrics.instructionCount} | SSA Regs: ${a.metrics.ssaRegisterCount}`,
+          `  Cyclomatic Complexity: ${a.metrics.cyclomaticComplexity} | Est. Native Size: ~${a.metrics.estimatedCodeBytes} bytes | Errors: ${a.metrics.errorCount} | Warnings: ${a.metrics.warningCount}`,
+          ...(diagLines.length > 0 ? diagLines : ['  Zero SSA/CFG diagnostics.'])
+        ].join('\n'),
+        stderr: ''
+      };
+    }
+
+    if (sub === 'opt') {
+      const pIdx = args.indexOf('--passes');
+      const passes = (
+        pIdx >= 0
+          ? args[pIdx + 1].split(',').map((s) => s.trim()).filter(Boolean)
+          : ['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg']
+      ) as LlvmOptPassId[];
+      const src = loadIrFromArgOrModule(args[1]);
+      if (!src) return { exitCode: 1, stdout: '', stderr: ansi.red('No LLVM IR file or active module to optimize.') };
+      const res = runLlvmIrPasses(src.ir, passes);
+      const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/build/llvm/optimized.opt.ll`;
+      this.vfs.writeFile(outPath, res.outputIr, { cwd: '/', meta: { kind: 'generated', targetId: 'llvm_ir' } });
+      const logs = res.passLogs.map(
+        (l) => `  ${l.changed ? ansi.green('⚡') : ansi.dim('·')} ${ansi.cyan(l.pass.padEnd(12, ' '))} ${l.instructionsBefore} -> ${l.instructionsAfter} ops | ${l.detail}`
+      );
+      return {
+        exitCode: res.analysis.metrics.isValid ? 0 : 1,
+        stdout: [
+          ansi.bold(ansi.cyan(`⚙ LLVM IR Pass Pipeline (${passes.join(' -> ')}) -> ${outPath}`)),
+          ...logs,
+          ansi.green(`  Total delta: -${res.instructionDelta} ops (-${res.reductionPct}%) | Post-pass SSA: ${res.analysis.metrics.isValid ? 'VALID' : 'ERRORS'}`)
+        ].join('\n'),
+        stderr: ''
+      };
+    }
+
+    if (sub === 'cfg') {
+      const fnIdx = args.indexOf('--fn');
+      const fnName = fnIdx >= 0 ? args[fnIdx + 1] : undefined;
+      const src = loadIrFromArgOrModule(args[1]);
+      if (!src) return { exitCode: 1, stdout: '', stderr: ansi.red('No LLVM IR file or active module for CFG.') };
+      const a = parseAndAnalyzeLlvmIr(src.ir);
+      return {
+        exitCode: 0,
+        stdout: `${ansi.bold(ansi.cyan(`🔀 LLVM IR Control-Flow Graph (${src.sourceLabel})`))}\n${renderLlvmCfgAscii(a, fnName)}`,
+        stderr: ''
+      };
+    }
+
+    if (sub === 'build') {
+      if (!mod) return { exitCode: 1, stdout: '', stderr: ansi.red('No active module to build LLVM IR project.') };
+      const files = defaultCodegenRegistry.generateProject('llvm_ir', mod.resolved, {
+        targetTriple: triple,
+        optLevel,
+        vectorizeSimd,
+        debugInfo
+      });
+      const baseDir = outIdx >= 0 ? args[outIdx + 1] : `/workspace/build/llvm_ir`;
+      for (const [rel, content] of Object.entries(files)) {
+        this.vfs.writeFile(`${baseDir}/${rel}`, content, { cwd: '/', meta: { kind: 'generated', targetId: 'llvm_ir' } });
+      }
+      return {
+        exitCode: 0,
+        stdout: `${ansi.bold(ansi.green(`✓ Built complete LLVM IR multi-file project (${Object.keys(files).length} files) -> ${baseDir}/`))}\n${Object.keys(files).map((f) => `  - ${f}`).join('\n')}`,
+        stderr: ''
+      };
+    }
+
+    return {
+      exitCode: 1,
+      stdout: '',
+      stderr: ansi.red(`Unknown llvm subcommand '${sub}'. Use: leanui llvm emit | verify | opt | cfg | build`)
     };
   }
 

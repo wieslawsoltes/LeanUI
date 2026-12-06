@@ -43,8 +43,8 @@ const SHADER_COMPLEX_KINDS = [
 
 test('All 12 Shader/GPU kinds exist with ports, sub-palettes & Rule 8 pure Tier 0 decomposition', () => {
   assert.equal(TIER0_ATOMIC_NODE_KINDS.size, 82);
-  assert.equal(PRESET_LIST.length, 55);
-  assert.equal(SOLUTION_TEMPLATES.length, 39);
+  assert.equal(PRESET_LIST.length, 57);
+  assert.equal(SOLUTION_TEMPLATES.length, 41);
   assert.equal(PROJECT_TEMPLATES.length, 19);
   assert.equal(MODULE_TEMPLATES.length, 55);
 

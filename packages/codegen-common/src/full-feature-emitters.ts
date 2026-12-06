@@ -1378,6 +1378,20 @@ export function emitFullFeaturesForTarget(
       return emitCppOrCFeatures(appIdent, sem, 'FLTK', false);
     case 'x11_motif':
       return emitCppOrCFeatures(appIdent, sem, 'X11 / Motif', true);
+    case 'llvm_ir': {
+      const subCount = sem.activeSubsystems.length + sem.mathNodes.length + sem.fsms.length + sem.validators.length + sem.collections.length;
+      return [
+        `; === LeanUI Full Feature Subsystem LLVM IR Runtime (${appIdent}) ===`,
+        `; ActiveSubsystems=[${sem.activeSubsystems.join(',')}] totalNodes=${sem.totalNodes} math=${sem.mathNodes.length} fsms=${sem.fsms.length} validators=${sem.validators.length}`,
+        `@${appIdent}_feature_subsystem_count = dso_local constant i32 ${subCount}, align 4`,
+        `define dso_local i32 @${appIdent}_get_feature_count() nounwind {`,
+        `entry:`,
+        `  %c = load i32, ptr @${appIdent}_feature_subsystem_count, align 4`,
+        `  ret i32 %c`,
+        `}`,
+        ''
+      ].join('\n');
+    }
     case 'win32_asm':
       return emitAsmFeatures(appIdent, sem);
     case 'cobol':

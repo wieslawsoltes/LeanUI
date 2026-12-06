@@ -45,7 +45,7 @@ function buildRichUiComponentsGraph() {
 test('All 44 codegen targets compile a 220-Node Kitchen-Sink graph (single + project) with full feature & OS modules', () => {
   const mega = buildAll220NodesGraph();
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(targets.length, 44);
+  assert.equal(targets.length, 45);
 
   for (const tid of targets) {
     const single = defaultCodegenRegistry.generateSingle(tid, mega);
@@ -123,8 +123,8 @@ test('All 26 targets emit authentic native UI controls for Rich UI Components gr
 test('Exhaustive 50 Presets x 44 Targets matrix (2,200 compilations) succeeds with zero errors', () => {
   const presetKeys = Object.keys(PRESETS);
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(presetKeys.length, 55);
-  assert.equal(targets.length, 44);
+  assert.equal(presetKeys.length, 57);
+  assert.equal(targets.length, 45);
 
   let totalCompiled = 0;
   for (const pk of presetKeys) {
@@ -136,5 +136,5 @@ test('Exhaustive 50 Presets x 44 Targets matrix (2,200 compilations) succeeds wi
       totalCompiled++;
     }
   }
-  assert.equal(totalCompiled, 55 * 44);
+  assert.equal(totalCompiled, 57 * 45);
 });

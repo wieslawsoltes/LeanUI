@@ -54,7 +54,7 @@ const PROFILE_META: Record<TerminalProfileId, { label: string; icon: string; wel
   shell: {
     label: 'LeanUI Shell',
     icon: '>_',
-    welcome: `${ansi.bold(ansi.cyan('LeanUI Integrated Terminal'))} ${ansi.dim('· Full VFS (/workspace), 44 targets, Build, Pkg, Verify, Debug, VCS & TUI')}\n${ansi.dim("Type 'help' for commands, Tab for autocomplete, or click a quick command above.")}`
+    welcome: `${ansi.bold(ansi.cyan('LeanUI Integrated Terminal'))} ${ansi.dim('· Full VFS (/workspace), 45 targets (incl. Raw LLVM IR), Build, Pkg, Verify, Debug, VCS & TUI')}\n${ansi.dim("Type 'help' for commands, Tab for autocomplete, or click a quick command above.")}`
   },
   tui: {
     label: 'TUI Runner',

@@ -1,4 +1,8 @@
-import { generateStandaloneHtml } from '@leanui/codegen';
+import {
+  defaultCodegenRegistry,
+  generateStandaloneHtml,
+  highlightLlvmIrLine
+} from '@leanui/codegen';
 import {
   ExprEngine,
   TUI_FRAMEWORK_CHROME,
@@ -10,17 +14,22 @@ import {
   findModuleInSolution,
   getCollectionSchemas,
   getNodesByKind,
+  parseAndAnalyzeLlvmIr,
   renderGraphToTuiBuffer,
+  renderLlvmCfgSvg,
   renderTuiBufferToHtml,
   resolveModuleGraph,
+  runLlvmIrPasses,
+  sanitizeIdent,
   triggerTuiWidgetInteraction,
+  type LlvmOptPassId,
   type RuntimeStateMap,
   type SpecGraph,
   type TuiColorThemeId,
   type TuiFrameworkStyle
 } from '@leanui/core';
 import { recordRuntimeStep, syncRuntimeStateSchema, toRuntimeGraph, type StudioCallbacks, type StudioState } from '../state.js';
-import { showToast } from './dom.js';
+import { downloadFile, showToast } from './dom.js';
 import { evaluateModuleSummary, renderLiveModuleUi } from './module-live-renderer.js';
 import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 
@@ -574,6 +583,181 @@ previewRendererRegistry.register({
         const next = applyActionToState(ctx.graph, act, cloneGraph(ctx.rtState));
         ctx.mutateState(next, act.name, act.id);
       });
+    });
+  }
+});
+
+// 7. Interactive Raw LLVM IR, Optimization Pass Pipeline & Control-Flow Graph (CFG) Workbench
+interface LlvmWorkbenchPaneState {
+  subTab: 'ir' | 'cfg' | 'sandbox';
+  selectedFn: string;
+  passes: LlvmOptPassId[];
+  customIr: string | null;
+  simd: 'off' | 'simd_4xi32' | 'simd_4xf64';
+}
+const llvmPaneState = new Map<string, LlvmWorkbenchPaneState>();
+
+previewRendererRegistry.register({
+  id: 'llvm_ir_workbench',
+  label: 'Raw LLVM IR & CFG Workbench',
+  shortLabel: 'LLVM IR / CFG',
+  category: 'formal',
+  icon: '⚙',
+  description: 'Live raw LLVM 18+/21 IR (.ll) compiler, SSA/CFG verifier, interactive pass pipeline (mem2reg/constprop/dce/simplifycfg) & SVG CFG viewer',
+  variants: [
+    { id: 'native_auto', label: 'Native Auto' },
+    { id: 'x86_64-unknown-linux-gnu', label: 'x86_64 Linux' },
+    { id: 'aarch64-apple-darwin', label: 'ARM64 macOS' },
+    { id: 'x86_64-pc-windows-msvc', label: 'x86_64 Win64' },
+    { id: 'wasm32-unknown-unknown', label: 'WASM32' },
+    { id: 'riscv64-unknown-elf', label: 'RISC-V 64' }
+  ],
+  themes: [
+    { id: 'O2', label: '-O2 (Prod)' },
+    { id: 'O0', label: '-O0 (Raw)' },
+    { id: 'O1', label: '-O1' },
+    { id: 'O3', label: '-O3 (Max)' },
+    { id: 'Os', label: '-Os (Size)' },
+    { id: 'Oz', label: '-Oz (Min)' }
+  ],
+  render: (ctx) => {
+    const key = ctx.pane.paneId;
+    let st = llvmPaneState.get(key);
+    if (!st) {
+      st = { subTab: 'ir', selectedFn: '', passes: ['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg'], customIr: null, simd: 'off' };
+      llvmPaneState.set(key, st);
+    }
+    const triple = ctx.pane.variant || 'native_auto';
+    const optLevel = ctx.pane.theme || 'O2';
+    const baseIr =
+      st.customIr !== null
+        ? st.customIr
+        : defaultCodegenRegistry.generateSingle('llvm_ir', ctx.graph, {
+            targetTriple: triple,
+            optLevel,
+            vectorizeSimd: st.simd
+          });
+
+    const pipe = runLlvmIrPasses(baseIr, st.passes);
+    const analysis = pipe.analysis;
+    const m = analysis.metrics;
+    const fnNames = analysis.functions.map((f) => f.name);
+    if (!st.selectedFn || !fnNames.includes(st.selectedFn)) {
+      st.selectedFn = fnNames.find((n) => n.endsWith('_dispatch')) || fnNames[0] || '';
+    }
+    const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    const cfgSvg = renderLlvmCfgSvg(analysis, st.selectedFn, theme);
+    const highlightedIr = pipe.outputIr
+      .split('\n')
+      .map((line, idx) => `<div style="display:flex;gap:10px;line-height:1.45"><span style="opacity:.45;user-select:none;min-width:28px;text-align:right">${idx + 1}</span><span>${highlightLlvmIrLine(line)}</span></div>`)
+      .join('');
+
+    const diagHtml =
+      analysis.diagnostics.length > 0
+        ? analysis.diagnostics
+            .slice(0, 6)
+            .map(
+              (d) =>
+                `<div style="font-size:11px;padding:3px 6px;border-radius:4px;background:${d.severity === 'error' ? 'rgba(239,68,68,.16)' : d.severity === 'warning' ? 'rgba(245,158,11,.15)' : 'rgba(59,130,246,.14)'};margin-bottom:3px"><strong>[${d.code}]</strong> L${d.line}: ${escapeHtml(d.message)}</div>`
+            )
+            .join('')
+        : '<div style="font-size:11px;color:#10b981;padding:2px 0">✓ SSA & CFG Verified — 0 errors, 0 warnings</div>';
+
+    ctx.hostEl.innerHTML = `
+      <div style="display:flex;flex-direction:column;height:100%;min-height:0;gap:6px;padding:8px;box-sizing:border-box;font-family:var(--font-sans,system-ui)">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between">
+          <div style="display:flex;flex-wrap:wrap;gap:4px;font-size:11px">
+            <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${m.isValid ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'}">${m.isValid ? '✓ SSA Valid' : `✗ ${m.errorCount} Err`}</span>
+            <span style="padding:2px 7px;border-radius:999px;background:rgba(148,163,184,.15)">${m.functionCount} fn · ${m.basicBlockCount} bb · ${m.instructionCount} ops</span>
+            <span style="padding:2px 7px;border-radius:999px;background:rgba(59,130,246,.15)">CC=${m.cyclomaticComplexity} · ~${m.estimatedCodeBytes}B</span>
+            ${pipe.instructionDelta > 0 ? `<span style="padding:2px 7px;border-radius:999px;background:rgba(16,185,129,.16);color:#10b981">-${pipe.instructionDelta} ops (-${pipe.reductionPct}%)</span>` : ''}
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            <button type="button" class="mprev-mini-btn${st.subTab === 'ir' ? ' accent' : ''}" data-llvm-tab="ir">⚙ Raw IR (.ll)</button>
+            <button type="button" class="mprev-mini-btn${st.subTab === 'cfg' ? ' accent' : ''}" data-llvm-tab="cfg">🔀 CFG Graph</button>
+            <button type="button" class="mprev-mini-btn${st.subTab === 'sandbox' ? ' accent' : ''}" data-llvm-tab="sandbox">✎ Edit Raw IR</button>
+            <button type="button" class="mprev-mini-btn" data-llvm-dl>⬇ .ll</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11px;border-top:1px solid rgba(148,163,184,.18);padding-top:5px">
+          <span style="opacity:.75;font-weight:600">Passes:</span>
+          ${(['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg'] as LlvmOptPassId[])
+            .map(
+              (p) =>
+                `<label style="display:inline-flex;align-items:center;gap:3px;cursor:pointer"><input type="checkbox" data-llvm-pass="${p}"${st!.passes.includes(p) ? ' checked' : ''}/> ${p}</label>`
+            )
+            .join('')}
+          <select data-llvm-simd class="mprev-sel" aria-label="SIMD mode" style="margin-left:auto">
+            <option value="off"${st.simd === 'off' ? ' selected' : ''}>Scalar IR</option>
+            <option value="simd_4xi32"${st.simd === 'simd_4xi32' ? ' selected' : ''}>SIMD &lt;4 x i32&gt;</option>
+            <option value="simd_4xf64"${st.simd === 'simd_4xf64' ? ' selected' : ''}>SIMD &lt;4 x f64&gt;</option>
+          </select>
+          ${st.customIr !== null ? '<button type="button" class="mprev-mini-btn" data-llvm-reset>↺ Sync Graph</button>' : ''}
+        </div>
+
+        <div style="flex:1;min-height:0;overflow:auto;border:1px solid rgba(148,163,184,.2);border-radius:6px;padding:8px;background:rgba(2,6,23,.55)">
+          ${
+            st.subTab === 'ir'
+              ? `<pre style="margin:0;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;white-space:pre">${highlightedIr}</pre>`
+              : st.subTab === 'cfg'
+                ? `<div style="display:flex;flex-direction:column;gap:6px">
+                    <div style="display:flex;align-items:center;gap:6px;font-size:11px">
+                      <span>Function CFG:</span>
+                      <select data-llvm-fn class="mprev-sel">${fnNames.map((fn) => `<option value="${escapeHtml(fn)}"${fn === st!.selectedFn ? ' selected' : ''}>${escapeHtml(fn)}</option>`).join('')}</select>
+                    </div>
+                    ${cfgSvg}
+                  </div>`
+                : `<div style="display:flex;flex-direction:column;gap:6px;height:100%">
+                    <div style="font-size:11px;opacity:.8">Edit raw LLVM IR below — SSA verifier, optimization passes &amp; CFG update live:</div>
+                    <textarea data-llvm-editor spellcheck="false" style="flex:1;min-height:220px;width:100%;box-sizing:border-box;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;background:#0b1020;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:8px">${escapeHtml(baseIr)}</textarea>
+                    <div><button type="button" class="mprev-mini-btn accent" data-llvm-apply-raw>▶ Verify &amp; Run Passes</button></div>
+                  </div>`
+          }
+        </div>
+
+        <div style="max-height:76px;overflow:auto">${diagHtml}</div>
+      </div>
+    `;
+
+    ctx.hostEl.querySelectorAll<HTMLButtonElement>('[data-llvm-tab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        st!.subTab = b.dataset.llvmTab as LlvmWorkbenchPaneState['subTab'];
+        ctx.requestRerender();
+      });
+    });
+    ctx.hostEl.querySelectorAll<HTMLInputElement>('[data-llvm-pass]').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const p = chk.dataset.llvmPass as LlvmOptPassId;
+        st!.passes = chk.checked ? [...new Set([...st!.passes, p])] : st!.passes.filter((x) => x !== p);
+        ctx.requestRerender();
+      });
+    });
+    ctx.hostEl.querySelector<HTMLSelectElement>('[data-llvm-simd]')?.addEventListener('change', (e) => {
+      st!.simd = (e.target as HTMLSelectElement).value as LlvmWorkbenchPaneState['simd'];
+      st!.customIr = null;
+      ctx.requestRerender();
+    });
+    ctx.hostEl.querySelector<HTMLSelectElement>('[data-llvm-fn]')?.addEventListener('change', (e) => {
+      st!.selectedFn = (e.target as HTMLSelectElement).value;
+      ctx.requestRerender();
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-reset]')?.addEventListener('click', () => {
+      st!.customIr = null;
+      ctx.requestRerender();
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-apply-raw]')?.addEventListener('click', () => {
+      const ta = ctx.hostEl.querySelector<HTMLTextAreaElement>('[data-llvm-editor]');
+      if (ta) {
+        st!.customIr = ta.value;
+        st!.subTab = 'ir';
+        ctx.requestRerender();
+      }
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-dl]')?.addEventListener('click', () => {
+      const fname = `${sanitizeIdent(ctx.graph.title || 'App', 'App').toLowerCase()}.ll`;
+      downloadFile(fname, pipe.outputIr, 'text/plain');
+      showToast(`Downloaded raw LLVM IR: ${fname}`);
     });
   }
 });

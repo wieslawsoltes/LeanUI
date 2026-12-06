@@ -207,6 +207,8 @@ const DOC_SECTIONS = [
       { file: 'export/target-textual.md', slug: 'export-target-textual', label: 'Textual (Python · Rich Reactive TUI)', badge: 'TUI' },
       { file: 'export/target-terminal-gui.md', slug: 'export-target-terminal-gui', label: 'Terminal.Gui (.NET · C# / VB.NET TUI)', badge: 'TUI' },
       { file: 'export/target-ink.md', slug: 'export-target-ink', label: 'Ink (React + TS · Node / Bun TUI)', badge: 'TUI' },
+      { file: 'export/target-llvm-ir.md', slug: 'export-target-llvm-ir', label: 'Raw LLVM IR (.ll · SSA · Multi-Arch)', badge: 'New' },
+      { file: 'guide-llvm-ir-workbench.md', slug: 'guide-llvm-ir-workbench', label: 'LLVM IR SSA, Passes & CFG Workbench', badge: 'Guide' },
       { file: 'export/target-win32-asm.md', slug: 'export-target-win32-asm', label: 'Win32 Assembly (x86-64 ASM)', badge: 'Systems' },
       { file: 'export/target-cobol.md', slug: 'export-target-cobol', label: 'COBOL (GnuCOBOL / Enterprise)', badge: 'Systems' },
       { file: 'export/target-fortran.md', slug: 'export-target-fortran', label: 'Fortran (Fortran 2018 / gtk-fortran)', badge: 'Systems' }
@@ -292,6 +294,7 @@ const DOC_SECTIONS = [
       { file: 'testing/testing-textual.md', slug: 'testing-testing-textual', label: 'Textual Testing (pytest Pilot · SVG Snapshots)', badge: 'TUI' },
       { file: 'testing/testing-terminal-gui.md', slug: 'testing-testing-terminal-gui', label: 'Terminal.Gui Testing (xUnit · FakeDriver · Verify)', badge: 'TUI' },
       { file: 'testing/testing-ink.md', slug: 'testing-testing-ink', label: 'Ink Testing (Vitest · ink-testing-library · PTY)', badge: 'TUI' },
+      { file: 'testing/testing-llvm-ir.md', slug: 'testing-testing-llvm-ir', label: 'LLVM IR Testing (lit · FileCheck · Clang FFI · lli)', badge: 'Systems' },
       { file: 'testing/testing-win32-asm.md', slug: 'testing-testing-win32-asm', label: 'Win32 ASM Testing (CMocka FFI · NASM Self-Test)', badge: 'Systems' },
       { file: 'testing/testing-cobol.md', slug: 'testing-testing-cobol', label: 'COBOL Testing (COBOL Check · GCUnit · PTY E2E)', badge: 'Systems' },
       { file: 'testing/testing-fortran.md', slug: 'testing-testing-fortran', label: 'Fortran Testing (test-drive · pFUnit · Fortuno)', badge: 'Systems' }

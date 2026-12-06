@@ -3363,7 +3363,9 @@ function loadPreset(key: PresetKey): void {
     e2e_auth_rbac_security_testing: 'mod_e2e_auth_rbac_security_testing',
     appium_mobile_banking_testing: 'mod_appium_mobile_banking_testing',
     visual_diff_design_system_testing: 'mod_visual_diff_design_system_testing',
-    lean_proof_driven_testing_lab: 'mod_lean_proof_driven_testing_lab'
+    lean_proof_driven_testing_lab: 'mod_lean_proof_driven_testing_lab',
+    llvm_ir_compiler_workbench: 'mod_llvm_ir_compiler_workbench',
+    llvm_ir_wasm_native_kernel: 'mod_llvm_ir_wasm_native_kernel'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;

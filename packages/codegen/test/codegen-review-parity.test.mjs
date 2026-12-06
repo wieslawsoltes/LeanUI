@@ -52,7 +52,7 @@ function listZipFilenames(zipBytes) {
 test('All 44 targets survive torture-graph special characters without crashing (single + project)', () => {
   const torture = buildTortureGraph();
   const ids = defaultCodegenRegistry.listIds();
-  assert.equal(ids.length, 44);
+  assert.equal(ids.length, 45);
 
   for (const id of ids) {
     const opts = defaultCodegenRegistry.getDefaultOptions(id);

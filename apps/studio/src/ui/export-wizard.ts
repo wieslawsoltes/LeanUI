@@ -71,6 +71,7 @@ function guessLangForFile(filePath: string): string {
   if (lower.endsWith('.as')) return 'actionscript';
   if (lower.endsWith('.qml') || lower.endsWith('.blp')) return 'qml';
   if (lower.endsWith('.asm')) return 'asm';
+  if (lower.endsWith('.ll') || lower.endsWith('.ir')) return 'llvm';
   if (lower.endsWith('.cob') || lower.endsWith('.cbl') || lower.endsWith('.cpy')) return 'cobol';
   if (lower.endsWith('.f90') || lower.endsWith('.f95')) return 'fortran';
   return 'text';

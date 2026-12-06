@@ -33,6 +33,7 @@ import {
   fortranCodegenPlugin,
   win32AsmCodegenPlugin
 } from './targets/systems-targets.js';
+import { llvmIrCodegenPlugin } from './targets/llvm-ir-target.js';
 import { vb6CodegenPlugin } from './targets/vb6-target.js';
 import { delphiCodegenPlugin } from './targets/delphi-target.js';
 import { tcltkCodegenPlugin } from './targets/tcltk-target.js';
@@ -139,13 +140,14 @@ export const BUILTIN_CODEGEN_PLUGINS: readonly CodegenPlugin[] = [
   terminalGuiCodegenPlugin,
   inkCodegenPlugin,
   // Systems, Mainframe & Assembly
+  llvmIrCodegenPlugin,
   win32AsmCodegenPlugin,
   cobolCodegenPlugin,
   fortranCodegenPlugin
 ];
 
 /**
- * Default pre-populated LeanUI codegen plugin registry containing all 44 built-in targets across 7 categories.
+ * Default pre-populated LeanUI codegen plugin registry containing all 45 built-in targets across 7 categories.
  * Register additional custom target plugins at runtime via `defaultCodegenRegistry.register(myPlugin)`.
  */
 export const defaultCodegenRegistry: CodegenRegistry = createCodegenRegistry(BUILTIN_CODEGEN_PLUGINS);

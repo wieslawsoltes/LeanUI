@@ -167,6 +167,27 @@ test('Isomorphic LeanUIShellEngine executes full IDE/CLI commands (doctor, build
   const tSampleRun = await engine.execute('test sample e2e_ecommerce_checkout_testing', session);
   assert.equal(tSampleRun.exitCode, 0);
   assert.match(stripAnsi(tSampleRun.stdout), /ALL PROVED/);
+
+  // Raw LLVM IR CLI suite (emit, verify, opt, cfg, build)
+  const lEmit = await engine.execute('llvm emit --triple native_auto --opt O2 --simd simd_4xi32', session);
+  assert.equal(lEmit.exitCode, 0);
+  assert.match(stripAnsi(lEmit.stdout), /Emitted raw LLVM IR/);
+
+  const lVerify = await engine.execute('llvm verify', session);
+  assert.equal(lVerify.exitCode, 0);
+  assert.match(stripAnsi(lVerify.stdout), /LLVM IR Verified/);
+
+  const lOpt = await engine.execute('llvm opt --passes verify,mem2reg,constprop,dce,simplifycfg', session);
+  assert.equal(lOpt.exitCode, 0);
+  assert.match(stripAnsi(lOpt.stdout), /LLVM IR Pass Pipeline/);
+
+  const lCfg = await engine.execute('llvm cfg', session);
+  assert.equal(lCfg.exitCode, 0);
+  assert.match(stripAnsi(lCfg.stdout), /Control-Flow Graph/);
+
+  const lBuild = await engine.execute('llvm build --triple wasm32-unknown-unknown --opt Oz', session);
+  assert.equal(lBuild.exitCode, 0);
+  assert.ok(vfs.listAllFiles('/workspace/build/llvm_ir').length >= 8);
 });
 
 test('Real Desktop CLI runs doctor, build, vfs tree, and tui run in Node.js terminal', () => {

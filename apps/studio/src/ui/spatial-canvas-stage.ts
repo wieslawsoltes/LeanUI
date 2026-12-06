@@ -538,7 +538,7 @@ class SpatialCanvasController {
           <div class="sc-tb-group sc-tb-primary">
             <select id="scCanvasSelect" class="sc-select" title="Switch saved Spatial Canvas" aria-label="Active Spatial Canvas"></select>
             <button type="button" class="sc-btn sc-btn-accent" id="scWizardBtn" title="Create a new Infinite Canvas for a project or solution with selected codegen targets">✦ Wizard</button>
-            <button type="button" class="sc-btn" id="scAddBtn" aria-haspopup="menu" title="Add module graph, live preview, generated code (44 targets), studio panel, group or note">+ Add ▾</button>
+            <button type="button" class="sc-btn" id="scAddBtn" aria-haspopup="menu" title="Add module graph, live preview, generated code (45 targets), studio panel, group or note">+ Add ▾</button>
             <button type="button" class="sc-btn" id="scLayoutBtn" aria-haspopup="menu" title="Auto-organize cards on canvas">⊞ Organize ▾</button>
           </div>
           <div class="sc-tb-group sc-tb-tools">

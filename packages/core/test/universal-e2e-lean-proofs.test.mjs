@@ -22,8 +22,8 @@ const NEW_TESTING_PRESETS = [
 ];
 
 test('5 new flagship Testing, Universal E2E & Lean 4 Proof presets pass verifier with 0 errors', () => {
-  assert.equal(PRESET_LIST.length, 55);
-  assert.equal(SOLUTION_TEMPLATES.length, 39);
+  assert.equal(PRESET_LIST.length, 57);
+  assert.equal(SOLUTION_TEMPLATES.length, 41);
 
   for (const key of NEW_TESTING_PRESETS) {
     const graph = clonePreset(key);
@@ -58,9 +58,9 @@ test('Lean 4 Proof Verification proves all obligations for flagship testing pres
 
 test('Universal Sample Testing Examples Registry covers 100% of all 55 presets AND all 39 solution templates (94 total)', () => {
   const all = listAllSampleTestingExamples();
-  assert.equal(all.presets.length, 55);
-  assert.equal(all.solutions.length, 39);
-  assert.equal(all.totalCount, 94);
+  assert.equal(all.presets.length, 57);
+  assert.equal(all.solutions.length, 41);
+  assert.equal(all.totalCount, 98);
 
   for (const p of all.presets) {
     assert.ok(p.suite.scenarios.length >= 2, `Preset example ${p.key} should have scenarios`);

@@ -436,6 +436,20 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     color: '#0d9488',
     summary: 'Flagship Lean 4 Proof-Driven Testing & 250-Run Counterexample-Shrinking Property Fuzzing Lab for safety interlocks (`pressureBar <= maxSafeBar`, `!alarmTripped || valveOpen`).',
     tags: ['testing', 'lean4', 'proofs', 'fuzzing', 'safety', 'e2e', 'appium', 'selenium']
+  },
+  llvm_ir_compiler_workbench: {
+    category: 'Testing & E2E Proofs',
+    icon: '⚙',
+    color: '#0ea5e9',
+    summary: 'Raw LLVM 18+/21 IR (.ll) SSA & Optimization Pass Pipeline Workbench — compiles cleanly with real Clang into native ARM64/x86_64/WASM32 binaries, featuring live CFG visualization and mem2reg/constprop/dce/simplifycfg passes.',
+    tags: ['llvm', 'llvm-ir', 'ssa', 'cfg', 'clang', 'passes', 'systems', 'compiler']
+  },
+  llvm_ir_wasm_native_kernel: {
+    category: 'Testing & E2E Proofs',
+    icon: '⚡',
+    color: '#0284c7',
+    summary: 'Zero-allocation Multi-Arch LLVM IR Kernel (x86_64 Linux, ARM64 macOS, Windows MSVC, RISC-V 64 & WASM32) with formally proved ring-buffer bounds and SIMD 4x/8x vector lanes.',
+    tags: ['llvm', 'llvm-ir', 'wasm32', 'simd', 'arm64', 'riscv64', 'embedded', 'kernel']
   }
 };
 

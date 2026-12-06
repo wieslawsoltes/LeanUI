@@ -30,6 +30,10 @@ import {
   importFigmaToGraph,
   importSketchToGraph,
   inspectDesignFile,
+  parseAndAnalyzeLlvmIr,
+  renderLlvmCfgAscii,
+  runLlvmIrPasses,
+  type LlvmOptPassId,
   computeFolderClusterGraph,
   computeInitialStateMap,
   computeWcagContrastX10,
@@ -92,7 +96,7 @@ import {
   type StyleTokenNode,
   type WorkflowLinkKind
 } from '@leanui/core';
-import { generateLeanSpec, generateReactTsx, generateStandaloneHtml } from '@leanui/codegen';
+import { defaultCodegenRegistry, generateLeanSpec, generateReactTsx, generateStandaloneHtml } from '@leanui/codegen';
 import { verifyLeanCode } from '@leanui/lean-server';
 import { verifyGraph, verifySolution } from '@leanui/verifier';
 import {
@@ -679,6 +683,22 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
         payload: { type: 'object' }
       },
       required: ['eventType']
+    }
+  },
+  {
+    name: 'inspect_llvm_ir',
+    description:
+      'Compiles the active graph (or analyzes user-supplied raw LLVM IR) into raw LLVM 18+/21 IR (.ll), runs SSA/CFG structural verification (LLVM001-LLVM007), applies optimization passes (verify, mem2reg, constprop, dce, simplifycfg), and returns metrics, diagnostics, ASCII CFG, and optimized .ll code.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        targetTriple: { type: 'string' },
+        optLevel: { type: 'string' },
+        vectorizeSimd: { type: 'string' },
+        debugInfo: { type: 'string' },
+        passes: { type: 'array', items: { type: 'string' } },
+        rawIr: { type: 'string' }
+      }
     }
   }
 ];
@@ -2573,6 +2593,42 @@ export async function handleExtraMcpTool(
       return toolJsonResult({
         eventType: evType,
         runtime: updated
+      });
+    }
+
+    case 'inspect_llvm_ir': {
+      const g = ctx.getGraph();
+      const rawIr =
+        typeof args.rawIr === 'string' && args.rawIr.trim().length > 0
+          ? args.rawIr
+          : defaultCodegenRegistry.generateSingle('llvm_ir', g, {
+              targetTriple: typeof args.targetTriple === 'string' ? args.targetTriple : 'native_auto',
+              optLevel: typeof args.optLevel === 'string' ? args.optLevel : 'O2',
+              vectorizeSimd: typeof args.vectorizeSimd === 'string' ? args.vectorizeSimd : 'off',
+              debugInfo: typeof args.debugInfo === 'string' ? args.debugInfo : 'none'
+            });
+      const passes = (
+        Array.isArray(args.passes) && args.passes.length > 0
+          ? args.passes.map(String)
+          : ['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg']
+      ) as LlvmOptPassId[];
+      const pipe = runLlvmIrPasses(rawIr, passes);
+      return toolJsonResult({
+        metrics: pipe.analysis.metrics,
+        beforeMetrics: pipe.beforeMetrics,
+        instructionDelta: pipe.instructionDelta,
+        reductionPct: pipe.reductionPct,
+        passLogs: pipe.passLogs,
+        diagnostics: pipe.analysis.diagnostics,
+        functions: pipe.analysis.functions.map((f) => ({
+          name: f.name,
+          returnType: f.returnType,
+          blockCount: f.blocks.length,
+          instructionCount: f.instructionCount,
+          cyclomaticComplexity: f.cyclomaticComplexity
+        })),
+        cfgAscii: renderLlvmCfgAscii(pipe.analysis),
+        llvmIr: pipe.outputIr
       });
     }
 

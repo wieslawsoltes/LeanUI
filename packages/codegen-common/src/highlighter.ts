@@ -440,8 +440,33 @@ export function highlightTclLine(rawLine: string): string {
   });
 }
 
+export function highlightLlvmIrLine(rawLine: string): string {
+  const escaped = escapeHtml(rawLine);
+  if (/^\s*;/.test(rawLine)) {
+    return `<span class="tok-cm">${escaped}</span>`;
+  }
+  const tokenRe =
+    /(;.*$)|(c?&quot;(?:\\.|(?!&quot;).)*?&quot;)|(@[A-Za-z0-9_.-]+)|(%[A-Za-z0-9_.-]+)|(![A-Za-z0-9_.-]+)|(\b(?:source_filename|target|datalayout|triple|define|declare|dso_local|internal|private|external|linkonce_odr|weak_odr|constant|global|unnamed_addr|align|type|attributes|ccc|fastcc|coldcc|swiftcc|win64cc|nounwind|readonly|readnone|optnone|noinline|mustprogress|minsize|optsize|inbounds|nsw|nuw|exact|to|label|null|true|false|undef|poison|zeroinitializer|alloca|load|store|getelementptr|add|sub|mul|sdiv|udiv|srem|urem|fadd|fsub|fmul|fdiv|and|or|xor|shl|lshr|ashr|icmp|fcmp|eq|ne|slt|sle|sgt|sge|ult|ule|ugt|uge|select|phi|br|switch|ret|call|tail|invoke|unreachable|zext|sext|trunc|bitcast|sitofp|uitofp|fptosi|fptoui|extractelement|insertelement|shufflevector|extractvalue|insertvalue)\b)|(\b(?:void|ptr|i1|i8|i16|i32|i64|i128|half|float|double|x86_fp80|metadata|token)\b)|(\b-?\d+(?:\.\d+)?\b)/g;
+
+  return escaped.replace(tokenRe, (m, cm, str, glob, ssa, meta, kw, ty, num) => {
+    if (cm) return `<span class="tok-cm">${cm}</span>`;
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (glob) return `<span class="tok-fn">${glob}</span>`;
+    if (ssa) return `<span class="tok-attr">${ssa}</span>`;
+    if (meta) return `<span class="tok-cm">${meta}</span>`;
+    if (kw) return `<span class="tok-kw">${kw}</span>`;
+    if (ty) return `<span class="tok-type">${ty}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    return m;
+  });
+}
+
 export function highlightCodeLine(language: string, rawLine: string): string {
   switch (language) {
+    case 'llvm':
+    case 'llvm_ir':
+    case 'll':
+      return highlightLlvmIrLine(rawLine);
     case 'lean':
       return highlightLeanLine(rawLine);
     case 'html':

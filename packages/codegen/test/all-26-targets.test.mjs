@@ -7,7 +7,7 @@ test('All 44 targets generate single files, option variants, syntax highlighting
   const graph = clonePreset('cart');
   const groups = defaultCodegenRegistry.listByCategory();
   assert.equal(groups.length, 7, 'Should expose 7 platform categories (including TUI)');
-  assert.equal(defaultCodegenRegistry.listIds().length, 44);
+  assert.equal(defaultCodegenRegistry.listIds().length, 45);
 
   // Verify alias resolution
   assert.equal(defaultCodegenRegistry.resolveId('tsx'), 'react');
@@ -65,7 +65,7 @@ test('All 44 targets generate single files, option variants, syntax highlighting
 
   // Export-All bundle (Module scope)
   const { files, manifest } = defaultCodegenRegistry.generateExportAllFiles({ kind: 'graph', graph });
-  assert.equal(manifest.length, 44);
+  assert.equal(manifest.length, 45);
   assert.ok(files['manifest.json']);
   assert.ok(files['README.md']);
   assert.ok(Object.keys(files).length > 100, 'Export-All across 44 targets should emit > 100 files');

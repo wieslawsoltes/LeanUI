@@ -48,7 +48,8 @@ const EXPECTED_MARKER_BY_TARGET = {
   ftxui: 'emitOsc52Clipboard',
   textual: 'OsHardwareBridge',
   terminal_gui: 'CopyOsc52',
-  ink: 'copyOsc52'
+  ink: 'copyOsc52',
+  llvm_ir: '_os_hardware_total_caps'
 };
 
 test('ALL 44 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {
@@ -57,7 +58,7 @@ test('ALL 44 CodeGen targets emit platform-native OS Integration, Hardware, Mobi
   assert.equal(ver.errorCount, 0, `os_hardware_mobile_studio must verify with 0 errors: ${JSON.stringify(ver.diagnostics)}`);
 
   const allIds = defaultCodegenRegistry.listIds();
-  assert.equal(allIds.length, 44);
+  assert.equal(allIds.length, 45);
 
   for (const id of allIds) {
     const marker = EXPECTED_MARKER_BY_TARGET[id];

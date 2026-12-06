@@ -848,6 +848,25 @@ export function emitFrameworkUxForTarget(
     case 'gtk': return emitCppOrCFrameworkUx(appIdent, sum, 'GTK 4 / Adwaita', options?.binding === 'gtk4_c');
     case 'fltk': return emitCppOrCFrameworkUx(appIdent, sum, 'FLTK', false);
     case 'x11_motif': return emitCppOrCFrameworkUx(appIdent, sum, 'X11 / Motif', true);
+    case 'llvm_ir': {
+      const mCnt = sum.animations.length + sum.motionControllers.length;
+      const rCnt = sum.routes.length + sum.routers.length;
+      const aCnt = sum.a11yNodes.length + sum.a11yControllers.length;
+      const iCnt = sum.locales.length;
+      const bpCnt = sum.breakpoints.length + sum.responsiveShells.length;
+      const vlCnt = sum.virtualLists.length;
+      return [
+        `; === LeanUI Cross-Framework UX LLVM IR Module (${appIdent}) ===`,
+        `; Motion=${mCnt} Routes=${rCnt} A11y=${aCnt} i18n=${iCnt} Responsive=${bpCnt} VirtualLists=${vlCnt} Pillars=[${sum.activePillars.join(',')}]`,
+        `@${appIdent}_ux_route_count = dso_local constant i32 ${rCnt}, align 4`,
+        `@${appIdent}_ux_a11y_count = dso_local constant i32 ${aCnt}, align 4`,
+        `define dso_local i32 @${appIdent}_ux_surface_count() nounwind {`,
+        `entry:`,
+        `  ret i32 ${mCnt + rCnt + aCnt + iCnt + bpCnt + vlCnt}`,
+        `}`,
+        ''
+      ].join('\n');
+    }
     case 'flash':
     case 'win32_asm':
     case 'cobol':

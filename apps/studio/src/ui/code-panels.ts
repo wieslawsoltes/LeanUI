@@ -1044,12 +1044,12 @@ export function syncCodeDockTargetUI(
             {
               id: 'cdock_set_systems',
               icon: '◫',
-              label: 'Systems & Mainframe',
-              meta: 'Win32 ASM · COBOL · Fortran',
+              label: 'Systems, LLVM IR & Mainframe',
+              meta: 'LLVM IR · Win32 ASM · COBOL · Fortran',
               filterGroup: 'stacks',
               onSelect: () => {
-                state.codeDockTargets = ['win32_asm', 'cobol', 'fortran'];
-                state.activeCodeTarget = 'win32_asm';
+                state.codeDockTargets = ['llvm_ir', 'win32_asm', 'cobol', 'fortran'];
+                state.activeCodeTarget = 'llvm_ir';
                 syncCodeDockTargetUI(state, callbacks);
               }
             },
@@ -1578,11 +1578,11 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       {
         id: 'cdoc_m_systems',
         icon: '◫',
-        label: 'Systems & Mainframe',
-        meta: 'Win32 ASM · COBOL · Fortran',
+        label: 'Systems, LLVM IR & Mainframe',
+        meta: 'LLVM IR · Win32 ASM · COBOL · Fortran',
         filterGroup: 'stacks',
         onSelect: () => {
-          state.codeStageTargets = ['win32_asm', 'cobol', 'fortran'];
+          state.codeStageTargets = ['llvm_ir', 'win32_asm', 'cobol', 'fortran'];
           state.codeStageLayout = 'columns';
           renderCodeDocumentStage(state, callbacks);
         }

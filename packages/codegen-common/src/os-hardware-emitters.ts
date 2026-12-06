@@ -1550,6 +1550,32 @@ namespace ${appIdent}App.OsHardware
 `;
 }
 
+export function emitOsHardwareLlvm(graph: SpecGraph): string {
+  const sum = extractOsHardwareGraphSummary(graph);
+  if (!sum.hasOsHardware) return '';
+  const app = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
+  const osCount = sum.windows.length + sum.clipboards.length + sum.pickers.length + sum.shells.length + sum.notifications.length;
+  const hwCount = sum.devices.length + sum.hwHubs.length;
+  const mobCount = sum.touches.length + sum.mobileHubs.length;
+  return [
+    `; === LeanUI OS, Hardware & Mobile LLVM IR Bridge (${app}) ===`,
+    `; Capabilities: os=${osCount} hardware=${hwCount} mobile=${mobCount} permissions=${sum.permissions.length} caps=[${sum.capabilitiesUsed.join(',')}]`,
+    `@${app}_os_cap_count = dso_local constant i32 ${osCount}, align 4`,
+    `@${app}_hw_cap_count = dso_local constant i32 ${hwCount}, align 4`,
+    `@${app}_mob_cap_count = dso_local constant i32 ${mobCount}, align 4`,
+    `define dso_local i32 @${app}_os_hardware_total_caps() nounwind {`,
+    `entry:`,
+    `  %o = load i32, ptr @${app}_os_cap_count, align 4`,
+    `  %h = load i32, ptr @${app}_hw_cap_count, align 4`,
+    `  %m = load i32, ptr @${app}_mob_cap_count, align 4`,
+    `  %s0 = add nsw i32 %o, %h`,
+    `  %tot = add nsw i32 %s0, %m`,
+    `  ret i32 %tot`,
+    `}`,
+    ''
+  ].join('\n');
+}
+
 export function emitOsHardwareForTarget(
   targetId: string,
   graph: SpecGraph,
@@ -1661,6 +1687,9 @@ export function emitOsHardwareForTarget(
       return emitOsHardwareNativeCpp('x11_motif', graph);
     case 'fltk':
       return emitOsHardwareNativeCpp('fltk', graph);
+    case 'llvm_ir':
+    case 'llvm':
+      return emitOsHardwareLlvm(graph);
     case 'win32_asm':
     case 'asm':
       return emitOsHardwareAsm(graph, String(options?.assembler || 'masm'));

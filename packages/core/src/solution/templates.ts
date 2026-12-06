@@ -4011,6 +4011,68 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.testSuites = [{ id: uid('ts'), name: 'Lean 4 Proof-Driven Safety Testing Suite', description: 'Formal invariant proofs + 250-run fuzz + 8-driver E2E suite', createdAt: now, updatedAt: now, scenarios: autoGenerateTestsForModule(labMod.graph, { moduleId: labMod.id, moduleName: labMod.name }) }];
       return sln;
     }
+  },
+  {
+    id: 'llvm_ir_compiler_pipeline_suite',
+    name: 'Raw LLVM IR SSA, Optimization Pass Pipeline & Formal Proof Suite',
+    category: 'Formal Proofs',
+    badge: '2 Projects · 3 LLVM IR & Proof Modules',
+    description:
+      'Compiles declarative state machines into raw LLVM 18+/21 IR (.ll) with opaque pointers, SSA verification, CFG visualization, pass pipelines (mem2reg/constprop/dce/simplifycfg), C11 FFI bridge, and Lean 4 equivalence proofs.',
+    projectsSummary: [
+      'LlvmCompilerCore (Raw LLVM IR SSA & Pass Workbench + Multi-Arch Kernel)',
+      'FormalSpecBridge (Lean 4 Theorem Prover Equivalence Specs)'
+    ],
+    tags: ['llvm', 'llvm-ir', 'ssa', 'cfg', 'passes', 'clang', 'lean4'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Raw LLVM IR SSA & Optimization Pass Pipeline Suite');
+      const llvmProjId = uid('proj');
+      const specProjId = uid('proj');
+      sln.projects.push(
+        { id: llvmProjId, name: 'LlvmCompilerCore', namespace: 'LlvmCompilerCore', description: 'Raw LLVM IR SSA & Optimization Modules', color: '#0ea5e9', references: [specProjId], folders: ['IR/Pipelines', 'IR/Kernels'], modules: [] },
+        { id: specProjId, name: 'FormalSpecBridge', namespace: 'FormalSpecBridge', description: 'Lean 4 Invariant Proofs for LLVM IR Modules', color: '#4f46e5', references: [], folders: ['Proofs'], modules: [] }
+      );
+      const wbMod = createModuleFromGraph(sln, llvmProjId, 'LlvmIrCompilerWorkbench', 'screen', 'IR/Pipelines', clonePreset('llvm_ir_compiler_workbench'), { tags: ['llvm-ir', 'ssa', 'passes'] })!;
+      const kernMod = createModuleFromGraph(sln, llvmProjId, 'LlvmIrMultiArchKernel', 'service', 'IR/Kernels', clonePreset('llvm_ir_wasm_native_kernel'), { tags: ['llvm-ir', 'wasm32', 'simd'] })!;
+      const leanMod = createModuleFromGraph(sln, specProjId, 'LeanWorkbench', 'workflow', 'Proofs', clonePreset('lean_workbench'), { tags: ['lean4', 'proofs'] })!;
+      addWorkflowLink(sln, { fromModuleId: wbMod.id, fromPort: 'output', toModuleId: kernMod.id, toPort: 'input', kind: 'dependency', label: 'Lower Optimized SSA → Kernel' });
+      addWorkflowLink(sln, { fromModuleId: wbMod.id, fromPort: 'output', toModuleId: leanMod.id, toPort: 'input', kind: 'dependency', label: 'Verify Lean 4 Invariant Soundness' });
+      sln.activeModuleId = wbMod.id;
+      sln.entryModuleId = wbMod.id;
+      const now = new Date().toISOString();
+      sln.testSuites = [{ id: uid('ts'), name: 'LLVM IR SSA & Proof Verification Suite', description: 'LLVM lit/FileCheck + Clang FFI + Lean 4 proofs', createdAt: now, updatedAt: now, scenarios: autoGenerateTestsForModule(wbMod.graph, { moduleId: wbMod.id, moduleName: wbMod.name }) }];
+      return sln;
+    }
+  },
+  {
+    id: 'llvm_ir_embedded_wasm_kernel_suite',
+    name: 'LLVM IR Zero-Alloc Native (x86_64/ARM64/RISC-V) & WASM32 Kernel Suite',
+    category: 'Architecture',
+    badge: '2 Projects · 2 Multi-Arch Kernel Modules',
+    description:
+      'Zero-allocation ring buffer and SIMD vector kernel compiled directly to raw LLVM IR (.ll), targeting x86_64 Linux, ARM64 macOS, Windows MSVC, RISC-V 64, and standalone WebAssembly (wasm32) from one verified graph.',
+    projectsSummary: [
+      'NativeKernel (Zero-Alloc Ring Buffer & SIMD LLVM IR)',
+      'VerificationHarness (Safety Interlock & Fuzz Testing Lab)'
+    ],
+    tags: ['llvm', 'llvm-ir', 'wasm32', 'arm64', 'riscv64', 'simd', 'embedded'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'LLVM IR Multi-Arch Native & WASM32 Kernel Suite');
+      const kernProjId = uid('proj');
+      const qaProjId = uid('proj');
+      sln.projects.push(
+        { id: kernProjId, name: 'NativeKernel', namespace: 'NativeKernel', description: 'Multi-Arch Native & WASM32 LLVM IR Kernel', color: '#0284c7', references: [], folders: ['Kernel'], modules: [] },
+        { id: qaProjId, name: 'VerificationHarness', namespace: 'VerificationHarness', description: 'Formal Proof & Fuzz Verification Harness', color: '#0d9488', references: [kernProjId], folders: ['QA'], modules: [] }
+      );
+      const kernMod = createModuleFromGraph(sln, kernProjId, 'LlvmIrMultiArchKernel', 'screen', 'Kernel', clonePreset('llvm_ir_wasm_native_kernel'), { tags: ['llvm-ir', 'wasm32', 'simd', 'kernel'] })!;
+      const qaMod = createModuleFromGraph(sln, qaProjId, 'SafetyFuzzLab', 'workflow', 'QA', clonePreset('lean_proof_driven_testing_lab'), { tags: ['lean4', 'fuzz', 'testing'] })!;
+      addWorkflowLink(sln, { fromModuleId: kernMod.id, fromPort: 'output', toModuleId: qaMod.id, toPort: 'input', kind: 'dependency', label: 'Fuzz & Prove Ring Buffer Bounds' });
+      sln.activeModuleId = kernMod.id;
+      sln.entryModuleId = kernMod.id;
+      const now = new Date().toISOString();
+      sln.testSuites = [{ id: uid('ts'), name: 'LLVM IR Multi-Arch Kernel Test Suite', description: 'Native & WASM32 bounds + SIMD + Lean 4 verification', createdAt: now, updatedAt: now, scenarios: autoGenerateTestsForModule(kernMod.graph, { moduleId: kernMod.id, moduleName: kernMod.name }) }];
+      return sln;
+    }
   }
 ];
 

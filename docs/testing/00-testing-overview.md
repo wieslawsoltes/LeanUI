@@ -65,6 +65,7 @@ leanui test generate --target flutter,uno_reactor,ratatui,bubbletea,textual --wr
 | **Textual (Python · Rich Reactive TUI)** (`textual`) | `tui` | Python 3.11+ | `pytest-pilot`, `pytest-hypothesis` | `pytest-textual-snapshot` | [Testing Guide](./testing-textual.md) |
 | **Terminal.Gui (.NET · C# / VB.NET TUI)** (`terminal_gui`) | `tui` | C# / VB.NET | `xunit-fakedriver`, `nunit-fakedriver`, `mstest-fakedriver` | `dotnet-fakedriver-e2e` | [Testing Guide](./testing-terminal-gui.md) |
 | **Ink (React + TypeScript Node.js TUI)** (`ink`) | `tui` | TypeScript / TSX | `vitest-ink`, `jest-ink` | `node-pty-e2e` | [Testing Guide](./testing-ink.md) |
+| **LLVM IR (Raw .ll · SSA · Multi-Arch)** (`llvm_ir`) | `systems` | LLVM IR (.ll) | `llvm-lit-filecheck`, `clang-c-ffi-unit`, `lli-jit-unit` | `clang-native-e2e`, `wasmtime-llvm-e2e` | [Testing Guide](./testing-llvm-ir.md) |
 | **Win32 Assembly (x86-64 MASM / NASM)** (`win32_asm`) | `systems` | x86-64 Assembly + C Harness | `cmocka-asm-ffi`, `nasm-selftest` | `wine-flaui-e2e` | [Testing Guide](./testing-win32-asm.md) |
 | **COBOL (GnuCOBOL / Enterprise)** (`cobol`) | `systems` | COBOL | `cobolcheck`, `gcunit` | `gnucobol-batch-e2e` | [Testing Guide](./testing-cobol.md) |
 | **Fortran (Modern Fortran / gtk-fortran)** (`fortran`) | `systems` | Fortran 2018 | `test-drive`, `pfunit`, `fortuno` | `ctest-fortran-e2e` | [Testing Guide](./testing-fortran.md) |

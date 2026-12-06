@@ -10,6 +10,7 @@ export * from './targets/dotnet-vbnet.js';
 export * from './targets/native-desktop-targets.js';
 export * from './targets/apple-mobile-targets.js';
 export * from './targets/systems-targets.js';
+export * from './targets/llvm-ir-target.js';
 export * from './targets/vb6-target.js';
 export * from './targets/delphi-target.js';
 export * from './targets/tcltk-target.js';

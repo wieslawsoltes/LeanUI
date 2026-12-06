@@ -17,7 +17,8 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 76, 'Should expose all 76 full-IDE, macro, vector-design, Figma/Sketch interop, OS/Hardware, Framework UX, coverage, VCS & agentic MCP tools');
+  assert.equal(toolsRes.result.tools.length, 77, 'Should expose all 77 full-IDE, macro, LLVM IR, vector-design, Figma/Sketch interop, OS/Hardware, Framework UX, coverage, VCS & agentic MCP tools');
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_llvm_ir'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_os_hardware'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'simulate_os_hardware_event'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'import_figma_design'));
@@ -262,7 +263,7 @@ test('STDIO MCP transport responds cleanly to JSON-RPC initialize & tools/list',
   await done;
 
   assert.equal(responses[0].result.serverInfo.name, '@leanui/mcp-server');
-  assert.equal(responses[1].result.structuredContent.presets.length, 55);
+  assert.equal(responses[1].result.structuredContent.presets.length, 57);
 });
 
 test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Diff & Solution Workflow/Prototype', async () => {
@@ -391,7 +392,7 @@ test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Di
     method: 'tools/call',
     params: { name: 'scaffold_solution', arguments: { action: 'list_templates' } }
   });
-  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 39);
+  assert.equal(tplList.result.structuredContent.solutionTemplates.length, 41);
   assert.equal(tplList.result.structuredContent.projectTemplates.length, 19);
   assert.equal(tplList.result.structuredContent.moduleTemplates.length, 55);
 
@@ -468,7 +469,7 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 76);
+  assert.equal(caps.result.structuredContent.toolCount, 77);
   assert.equal(caps.result.structuredContent.nodeKindCount, 246);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module

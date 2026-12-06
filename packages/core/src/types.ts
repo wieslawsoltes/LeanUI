@@ -5730,7 +5730,9 @@ export type PresetKey =
   | 'e2e_auth_rbac_security_testing'
   | 'appium_mobile_banking_testing'
   | 'visual_diff_design_system_testing'
-  | 'lean_proof_driven_testing_lab';
+  | 'lean_proof_driven_testing_lab'
+  | 'llvm_ir_compiler_workbench'
+  | 'llvm_ir_wasm_native_kernel';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

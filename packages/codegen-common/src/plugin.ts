@@ -42,6 +42,7 @@ export type CodegenLanguage =
   | 'qml'
   | 'blueprint'
   | 'asm'
+  | 'llvm'
   | 'cobol'
   | 'fortran'
   | 'json'
@@ -57,7 +58,7 @@ export const CODEGEN_CATEGORY_META: Record<CodegenCategory, { label: string; sho
   dotnet: { label: 'Microsoft / .NET', shortLabel: '.NET', order: 3 },
   native: { label: 'Native OS & Desktop', shortLabel: 'Native OS', order: 4 },
   tui: { label: 'Terminal UI (TUI)', shortLabel: 'TUI', order: 5 },
-  systems: { label: 'Systems, Mainframe & ASM', shortLabel: 'Systems', order: 6 }
+  systems: { label: 'Systems, LLVM IR & ASM', shortLabel: 'Systems / IR', order: 6 }
 };
 
 export type CodegenTargetConfigMap = Record<string, Record<string, unknown>>;
@@ -315,6 +316,13 @@ export class CodegenRegistry {
         const procMatch = /\n([ \t]*PROCEDURE DIVISION\.)/i.exec(base);
         if (procMatch && procMatch.index !== undefined) {
           return `${base.slice(0, procMatch.index)}\n${snippet.trimEnd()}\n${base.slice(procMatch.index)}`;
+        }
+        return `${base}\n${snippet}`;
+      }
+      if (plugin.id === 'llvm_ir') {
+        const attrMatch = /\n(attributes\s+#0\s*=)/i.exec(base);
+        if (attrMatch && attrMatch.index !== undefined) {
+          return `${base.slice(0, attrMatch.index)}\n${snippet.trimEnd()}\n${base.slice(attrMatch.index)}`;
         }
         return `${base}\n${snippet}`;
       }
@@ -805,6 +813,7 @@ export class CodegenRegistry {
           gtk: `src/leanui_features${gtkExt}`,
           x11_motif: 'src/leanui_features.h',
           fltk: 'src/leanui_features.hpp',
+          llvm_ir: 'src/leanui_features.ll',
           win32_asm: 'src/leanui_features.asm',
           cobol: 'src/LEANFEAT.cpy',
           fortran: 'src/leanui_features.f90'
@@ -859,6 +868,7 @@ export class CodegenRegistry {
           gtk: `src/os_hardware_bridge${gtkExt}`,
           x11_motif: 'src/os_hardware_bridge.h',
           fltk: 'src/os_hardware_bridge.hpp',
+          llvm_ir: 'src/os_hardware_bridge.ll',
           win32_asm: 'src/os_hardware_bridge.asm',
           cobol: 'src/OSHWBRDG.cpy',
           fortran: 'src/os_hardware_bridge.f90'
@@ -913,6 +923,7 @@ export class CodegenRegistry {
           gtk: `src/framework_ux${gtkExt}`,
           x11_motif: 'src/framework_ux.h',
           fltk: 'src/framework_ux.hpp',
+          llvm_ir: 'src/framework_ux.ll',
           win32_asm: 'src/framework_ux.asm',
           cobol: 'src/FRMWKUX.cpy',
           fortran: 'src/framework_ux.f90'
@@ -1099,6 +1110,16 @@ export class CodegenRegistry {
         }
         if (files['Makefile']) {
           files['Makefile'] = files['Makefile'].replace(/(src\/main\.f90|app\/[^\s]+\.f90)/, `${extraSources} $1`);
+        }
+      } else if (plugin.id === 'llvm_ir') {
+        const llKey = allKeys.find((k) => /^src\/[^/]+\.ll$/i.test(k) && !k.includes('_invariants') && !k.includes('_lib'));
+        const extraLls = addedCompanions.map((c) => c.path).join(' ');
+        if (llKey) {
+          const refs = addedCompanions.map((c) => `; Linked LLVM IR companion: ${c.path}`).join('\n');
+          files[llKey] = `${refs}\n${files[llKey]}`;
+        }
+        if (files['Makefile'] && extraLls) {
+          files['Makefile'] = `${files['Makefile']}\nlink_companions:\n\tllvm-link src/$(APP).ll ${extraLls} -o $(APP)_full.bc\n`;
         }
       } else if (plugin.id === 'win32_asm') {
         const asmKey = allKeys.find((k) => /\.asm$/i.test(k));

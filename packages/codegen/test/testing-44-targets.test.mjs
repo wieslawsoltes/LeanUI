@@ -11,8 +11,8 @@ import {
 test('Every one of all 44 CodeGen targets has an aligned testing profile and generates runnable test projects', () => {
   const targetIds = defaultCodegenRegistry.listIds();
   const profiles = listTargetTestingProfiles();
-  assert.equal(targetIds.length, 44);
-  assert.equal(profiles.length, 44);
+  assert.equal(targetIds.length, 45);
+  assert.equal(profiles.length, 45);
 
   const graph = clonePreset('counter');
   for (const id of targetIds) {

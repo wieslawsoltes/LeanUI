@@ -69,6 +69,7 @@ const EXPORT_SLUG_BY_TARGET = {
   textual: 'target-textual',
   terminal_gui: 'target-terminal-gui',
   ink: 'target-ink',
+  llvm_ir: 'target-llvm-ir',
   win32_asm: 'target-win32-asm',
   cobol: 'target-cobol',
   fortran: 'target-fortran'
@@ -90,6 +91,7 @@ function langFenceForFile(filename) {
   if (filename.endsWith('.pas') || filename.endsWith('.dpr')) return 'pascal';
   if (filename.endsWith('.tcl') || filename.endsWith('.test')) return 'tcl';
   if (filename.endsWith('.lean')) return 'lean';
+  if (filename.endsWith('.ll')) return 'llvm';
   if (filename.endsWith('.cob')) return 'cobol';
   if (filename.endsWith('.f90')) return 'fortran';
   if (filename.endsWith('.yml') || filename.endsWith('.yaml')) return 'yaml';

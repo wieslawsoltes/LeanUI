@@ -887,8 +887,8 @@ export function renderTestingStudioStage(state: StudioState, callbacks?: StudioC
                 ['tree_diff', '🌳 UI & Logic Tree Diff'],
                 ['universal_e2e', '🌐 Universal E2E (8 Drivers)'],
                 ['lean_proofs', 'λ Lean 4 Proofs'],
-                ['sample_examples', '📚 Sample Examples (94)'],
-                ['generator', '⚙ 44-Target Generator'],
+                ['sample_examples', '📚 Sample Examples (98)'],
+                ['generator', '⚙ 45-Target Generator'],
                 ['reports', '📊 Reports & Coverage']
               ] as Array<[TestingTab, string]>
             )

@@ -21,7 +21,7 @@ test('MCP generate_code, build_solution_targets, and leanui_vcs_diff support all
   // 1. target="list" returns all 44 targets
   const listed = await callTool(server, 'generate_code', { target: 'list' });
   assert.equal(listed.isError, false);
-  assert.equal(listed.data.targetCount, 44);
+  assert.equal(listed.data.targetCount, 45);
 
   // 2. Newly wired targets (single + project + options)
   const samples = [
@@ -66,8 +66,20 @@ test('MCP generate_code, build_solution_targets, and leanui_vcs_diff support all
   assert.ok(slnBuild.data.files.some((f) => f.target === 'flutter'));
   assert.ok(slnBuild.data.files.some((f) => f.target === 'delphi'));
 
-  // 5. leanui_vcs_diff supports any of the 44 targets
+  // 5. leanui_vcs_diff supports any of the 45 targets
   const diffRes = await callTool(server, 'leanui_vcs_diff', { target: 'vue' });
   assert.equal(diffRes.isError, false);
   assert.ok(String(diffRes.data.codeDiff?.fileName || '').endsWith('.vue'));
+
+  // 6. inspect_llvm_ir compiles, verifies SSA/CFG & runs optimization passes
+  const llvmRes = await callTool(server, 'inspect_llvm_ir', {
+    targetTriple: 'wasm32-unknown-unknown',
+    optLevel: 'O2',
+    vectorizeSimd: 'simd_4xi32',
+    passes: ['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg']
+  });
+  assert.equal(llvmRes.isError, false);
+  assert.equal(llvmRes.data.metrics.isValid, true);
+  assert.ok(String(llvmRes.data.llvmIr).includes('wasm32-unknown-unknown'));
+  assert.ok(String(llvmRes.data.cfgAscii).includes('Function @'));
 });

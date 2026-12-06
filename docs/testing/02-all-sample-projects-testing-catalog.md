@@ -1,6 +1,6 @@
-# All 94 Sample Project Testing & Lean 4 Proof Examples
+# All 98 Sample Project Testing & Lean 4 Proof Examples
 
-Every single sample project in LeanUI — **all 55 Verified Presets** AND **all 39 Multi-Module Solution Templates** — ships with a complete, executable Testing & Formal Proof Example covering:
+Every single sample project in LeanUI — **all 57 Verified Presets** AND **all 41 Multi-Module Solution Templates** — ships with a complete, executable Testing & Formal Proof Example covering:
 - **Unit & Headless UI Scenarios** (`unit`, `headless_ui`)
 - **Visual Raster + UI Tree + Logic Tree Regression Baselines** (`visual_diff`)
 - **Universal Generic E2E Scenarios** (`e2e` — compilable to Appium 2, Selenium WebDriver 4, Playwright, Cypress, WebdriverIO, Puppeteer, TestCafe & Nightwatch)
@@ -32,7 +32,7 @@ leanui test sample lean_proof_driven_testing_lab
 
 ---
 
-## 2. All 55 Verified Preset Testing Examples
+## 2. All 57 Verified Preset Testing Examples
 
 | # | Preset Key | Sample Title | Domain | Scenarios | Lean 4 Proofs | Recommended Drivers | CLI Command |
 |---|---|---|---|---|---|---|---|
@@ -91,10 +91,12 @@ leanui test sample lean_proof_driven_testing_lab
 | 53 | `appium_mobile_banking_testing` | **Appium 2 Mobile Banking E2E Testing** | Mobile & Hardware E2E | 7 | 12/12 proved | `appium`, `webdriverio`, `playwright`, `selenium` | `leanui test sample appium_mobile_banking_testing` |
 | 54 | `visual_diff_design_system_testing` | **Visual Diff & WCAG Design System Testing** | Automated Testing, E2E & Formal Proofs | 7 | 13/13 proved | `playwright`, `selenium`, `cypress`, `appium` | `leanui test sample visual_diff_design_system_testing` |
 | 55 | `lean_proof_driven_testing_lab` | **Lean 4 Proof-Driven Testing & Fuzz Lab** | Automated Testing, E2E & Formal Proofs | 7 | 13/13 proved | `playwright`, `selenium`, `cypress`, `appium` | `leanui test sample lean_proof_driven_testing_lab` |
+| 56 | `llvm_ir_compiler_workbench` | **Raw LLVM IR SSA & Pass Workbench** | Systems, Compilers & Raw LLVM IR | 7 | 13/13 proved | `playwright`, `selenium`, `puppeteer`, `webdriverio` | `leanui test sample llvm_ir_compiler_workbench` |
+| 57 | `llvm_ir_wasm_native_kernel` | **LLVM IR Multi-Arch Native & WASM32 Kernel** | Systems, Compilers & Raw LLVM IR | 7 | 13/13 proved | `playwright`, `selenium`, `puppeteer`, `webdriverio` | `leanui test sample llvm_ir_wasm_native_kernel` |
 
 ---
 
-## 3. All 39 Multi-Module Solution Template Testing Examples
+## 3. All 41 Multi-Module Solution Template Testing Examples
 
 | # | Template ID | Solution Name | Category | Scenarios | Lean 4 Proofs | Recommended Drivers | CLI Command |
 |---|---|---|---|---|---|---|---|
@@ -137,6 +139,8 @@ leanui test sample lean_proof_driven_testing_lab
 | 37 | `appium_mobile_banking_e2e_suite` | **Appium 2 Mobile Banking E2E & Conservation-of-Funds Proof Suite** | Solution · Testing & E2E | 7 | 12/12 proved | `playwright`, `selenium`, `appium`, `cypress` | `leanui test sample appium_mobile_banking_e2e_suite` |
 | 38 | `visual_diff_design_system_qa_suite` | **Visual Raster Diff, UI/Logic Tree Diff & WCAG Design System QA Suite** | Solution · Testing & E2E | 7 | 13/13 proved | `playwright`, `selenium`, `appium`, `cypress` | `leanui test sample visual_diff_design_system_qa_suite` |
 | 39 | `lean_proof_driven_testing_workbench_suite` | **Lean 4 Proof-Driven Testing, Property Fuzzing & Universal E2E Workbench** | Solution · Testing & E2E | 7 | 13/13 proved | `playwright`, `selenium`, `appium`, `cypress` | `leanui test sample lean_proof_driven_testing_workbench_suite` |
+| 40 | `llvm_ir_compiler_pipeline_suite` | **Raw LLVM IR SSA, Optimization Pass Pipeline & Formal Proof Suite** | Solution · Formal Proofs | 7 | 13/13 proved | `playwright`, `selenium`, `webdriverio` | `leanui test sample llvm_ir_compiler_pipeline_suite` |
+| 41 | `llvm_ir_embedded_wasm_kernel_suite` | **LLVM IR Zero-Alloc Native (x86_64/ARM64/RISC-V) & WASM32 Kernel Suite** | Solution · Architecture | 7 | 13/13 proved | `playwright`, `selenium`, `cypress`, `appium` | `leanui test sample llvm_ir_embedded_wasm_kernel_suite` |
 
 ---
 

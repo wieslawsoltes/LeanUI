@@ -45,7 +45,12 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 ---
 
-## Granular Curriculum Map (14 Tracks · 189 Pages · 100% Visual Annotated Coverage)
+## Granular Curriculum Map (14 Tracks · 192 Pages · 100% Visual Annotated Coverage)
+
+### ⚙ Raw LLVM IR (.ll · SSA · Multi-Arch · Passes & CFG Workbench — Target #45)
+- **[Target #45 · Raw LLVM IR Export Reference](./export/target-llvm-ir.md)** — Spec-compliant LLVM 18+/21 IR with opaque pointers (`ptr`), multi-arch target triples (`x86_64`, `aarch64`, `win64`, `wasm32`, `riscv64`), SIMD `<4 x i32>` / `<4 x double>` vector kernels, DWARF v4 metadata, C11 FFI bridge & real Clang compilation.
+- **[Guide · Working with Raw LLVM IR, SSA Verifier, Pass Pipeline & CFG Workbench](./guide-llvm-ir-workbench.md)** — Live Studio Multi-Preview **`⚙ LLVM IR / CFG`** workbench, `LLVM001`–`LLVM007` SSA/CFG diagnostics, `mem2reg`/`constprop`/`dce`/`simplifycfg` passes, CLI (`leanui llvm ...`), and MCP (`inspect_llvm_ir`).
+- **[LLVM IR Testing Guide (`llvm-lit` · `FileCheck` · Clang FFI · `lli`)](./testing/testing-llvm-ir.md)** — Automated verification and native/WASM32 E2E testing for raw LLVM IR modules.
 
 ### 🧪 Automated Testing, Universal E2E (Appium · Selenium · Browsers) & Lean 4 Proof Verification Hub
 - **[Universal Generic E2E Testing · 8 Drivers from ONE Node Graph](./testing/01-universal-e2e-one-graph-all-drivers.md)** — Generate runnable **Appium 2** (iOS/Android/Windows/macOS), **Selenium WebDriver 4 & Grid 4** (TS/Python/Java/C#), **Playwright**, **Cypress**, **WebdriverIO**, **Puppeteer**, **TestCafe**, and **Nightwatch** suites from a single graph!

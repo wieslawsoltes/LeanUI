@@ -46,6 +46,13 @@ function classifyPresetDomain(key: PresetKey): {
       leanProofFocus: 'Conservation of funds, permission guards, and touch/sensor state-machine safety'
     };
   }
+  if (key.includes('llvm_ir')) {
+    return {
+      domain: 'Systems, Compilers & Raw LLVM IR',
+      recommendedDrivers: ['playwright', 'selenium', 'puppeteer', 'webdriverio'],
+      leanProofFocus: 'SSA register cap invariants, ring-buffer bounds safety, and Lean 4 ↔ LLVM IR transition equivalence'
+    };
+  }
   if (key.includes('e2e_') || key.includes('visual_diff') || key.includes('lean_proof')) {
     return {
       domain: 'Automated Testing, E2E & Formal Proofs',

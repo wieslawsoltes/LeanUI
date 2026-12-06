@@ -785,6 +785,26 @@ export const TARGET_TESTING_CATALOG: Record<string, TargetTestingProfile> = {
   },
 
   // 7. Systems, Mainframe & Assembly (3)
+  // 7. Systems, Mainframe & Assembly (4)
+  llvm_ir: {
+    targetId: 'llvm_ir',
+    label: 'LLVM IR (Raw .ll · SSA · Multi-Arch)',
+    category: 'systems',
+    language: 'LLVM IR (.ll)',
+    docsSlug: 'testing-llvm-ir',
+    unitFrameworks: [
+      fw('llvm-lit-filecheck', 'LLVM lit + FileCheck + opt -passes=verify', 'lit -v tests/ && opt -passes=verify -disable-output src/*.ll', 'brew install llvm / apt-get install llvm clang', 'Official LLVM IR structural verifier, SSA check, and FileCheck pattern assertions'),
+      fw('clang-c-ffi-unit', 'Clang C11 FFI + CTest Harness', 'clang -O2 src/*_lib.ll tests/test_llvm_ffi.c -Iinclude -o test_ffi && ./test_ffi', 'clang --version', 'Links compiled LLVM IR object with native C11 ABI unit test assertions'),
+      fw('lli-jit-unit', 'LLVM lli JIT Direct IR Execution', 'lli tests/*_test.ll', 'llvm-config --version', 'Direct MCJIT/ORC JIT execution of standalone LLVM IR test harnesses')
+    ],
+    e2eFrameworks: [
+      fw('clang-native-e2e', 'Clang Multi-Arch Native + WASM32 E2E', 'clang -x ir -O2 src/*.ll -o app_e2e && ./app_e2e', 'clang --version', 'Compiles raw .ll to native binary (x86_64/ARM64) and wasm32 module, asserting exit code 0 and invariant telemetry'),
+      fw('wasmtime-llvm-e2e', 'Wasmtime WASM32 LLVM IR Execution E2E', 'wasmtime --invoke selftest app.wasm', 'curl https://wasmtime.dev/install.sh -sSf | bash', 'Runs wasm32-compiled LLVM IR module inside sandboxed Wasmtime runtime')
+    ],
+    visualDiffTools: ['LLVM CFG DOT/SVG Graph Diff', 'Optimized vs. Unoptimized IR Instruction Diff', 'Logic Tree JSON Baseline Diff'],
+    headlessDriver: 'opt -passes=verify + clang -x ir + lli JIT',
+    ciRunnerOs: 'ubuntu-latest'
+  },
   win32_asm: {
     targetId: 'win32_asm',
     label: 'Win32 Assembly (x86-64 MASM / NASM)',

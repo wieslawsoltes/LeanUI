@@ -9,7 +9,7 @@ test('ALL 44 CodeGen targets emit native Cross-Framework UX layers (Motion, Rout
   assert.equal(v.errorCount, 0, `Preset failed verify: ${v.diagnostics.map((d) => `${d.code}:${d.message}`).join('; ')}`);
 
   const targets = defaultCodegenRegistry.listIds();
-  assert.equal(targets.length, 44);
+  assert.equal(targets.length, 45);
 
   for (const tid of targets) {
     const single = defaultCodegenRegistry.generateSingle(tid, FRAMEWORK_UX_STUDIO_PRESET);
