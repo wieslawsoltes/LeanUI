@@ -18,6 +18,7 @@ import {
   normalizeFolderPath
 } from './index.js';
 import { createScratchpadBoardFromTemplate } from './scratchpad.js';
+import { autoGenerateTestsForModule } from '../testing/index.js';
 
 /* =========================================================================
  * 14 VERIFIED ITEM / MODULE TEMPLATES (Covering ALL Supported LeanUI Types)
@@ -3855,6 +3856,159 @@ export const SOLUTION_TEMPLATES: SolutionTemplateMeta[] = [
       sln.activeModuleId = vdProj.modules[0].id;
       sln.entryModuleId = vdProj.modules[0].id;
       sln.scratchpads = [createScratchpadBoardFromTemplate(sln, 'connected_flow_harness', vdProj.modules[0].id, 'Design to Code QA')];
+      return sln;
+    }
+  },
+  {
+    id: 'universal_e2e_ecommerce_testing_suite',
+    name: 'Universal E2E E-Commerce Checkout Testing Suite (Selenium · Playwright · Cypress · Lean 4)',
+    category: 'Testing & E2E',
+    badge: '2 Projects · 3 Verified E2E & Proof Modules',
+    description:
+      'Complete e-commerce checkout solution compiled from one node graph into Selenium WebDriver 4, Playwright, Cypress, WebdriverIO, Puppeteer, TestCafe, Nightwatch & Appium 2 with Lean 4 stock & wallet conservation proofs.',
+    projectsSummary: [
+      'CheckoutApp (E-Commerce Checkout E2E Sandbox + Shopping Cart)',
+      'CheckoutQA (Lean 4 Proof-Driven Verification & Cross-Browser E2E Specs)'
+    ],
+    tags: ['testing', 'e2e', 'selenium', 'playwright', 'cypress', 'lean4', 'checkout'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Universal E2E E-Commerce Checkout Testing Suite');
+      const appProjId = uid('proj');
+      const qaProjId = uid('proj');
+      sln.projects.push(
+        { id: appProjId, name: 'CheckoutApp', namespace: 'CheckoutApp', description: 'E-Commerce Checkout UI & Cart State Machine', color: '#2563eb', references: [], folders: ['Views/Checkout', 'Domain'], modules: [] },
+        { id: qaProjId, name: 'CheckoutQA', namespace: 'CheckoutQA', description: 'Automated E2E, Visual Diff & Lean 4 Proof Suite', color: '#10b981', references: [appProjId], folders: ['Tests/Proofs'], modules: [] }
+      );
+      const checkoutMod = createModuleFromGraph(sln, appProjId, 'EcommerceCheckoutTesting', 'screen', 'Views/Checkout', clonePreset('e2e_ecommerce_checkout_testing'), { tags: ['e2e', 'checkout', 'selenium', 'playwright'] })!;
+      const cartMod = createModuleFromGraph(sln, appProjId, 'CartDomain', 'domain', 'Domain', clonePreset('cart'), { tags: ['cart', 'invariant'] })!;
+      const proofMod = createModuleFromGraph(sln, qaProjId, 'ProofLabQA', 'workflow', 'Tests/Proofs', clonePreset('lean_proof_driven_testing_lab'), { tags: ['lean4', 'fuzz', 'testing'] })!;
+      addWorkflowLink(sln, { fromModuleId: checkoutMod.id, fromPort: 'output', toModuleId: cartMod.id, toPort: 'input', kind: 'state_sync', label: 'Sync Cart & Stock Invariants' });
+      addWorkflowLink(sln, { fromModuleId: checkoutMod.id, fromPort: 'output', toModuleId: proofMod.id, toPort: 'input', kind: 'dependency', label: 'Verify Lean 4 Proof Obligations' });
+      sln.activeModuleId = checkoutMod.id;
+      sln.entryModuleId = checkoutMod.id;
+      const now = new Date().toISOString();
+      sln.testSuites = [{ id: uid('ts'), name: 'Checkout Universal E2E & Lean 4 Suite', description: 'Selenium, Playwright, Cypress & Lean 4 checkout tests', createdAt: now, updatedAt: now, scenarios: autoGenerateTestsForModule(checkoutMod.graph, { moduleId: checkoutMod.id, moduleName: checkoutMod.name }) }];
+      return sln;
+    }
+  },
+  {
+    id: 'universal_e2e_auth_rbac_security_suite',
+    name: 'Auth, MFA & RBAC Security E2E + Lean 4 Lockout Proof Suite',
+    category: 'Testing & E2E',
+    badge: '2 Projects · 2 Security & Access Modules',
+    description:
+      'Formally proved brute-force lockout, MFA verification, and RBAC privilege elevation solution with generated Selenium Grid 4, Playwright, and Cypress security E2E tests.',
+    projectsSummary: [
+      'IdentitySecurity (Auth/MFA/RBAC Security Gate)',
+      'EnterprisePortal (Verified Access CRM + Role Matrix)'
+    ],
+    tags: ['testing', 'security', 'auth', 'rbac', 'selenium', 'playwright', 'lean4'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Auth, MFA & RBAC Security E2E + Lean 4 Proof Suite');
+      const secProjId = uid('proj');
+      const crmProjId = uid('proj');
+      sln.projects.push(
+        { id: secProjId, name: 'IdentitySecurity', namespace: 'IdentitySecurity', description: 'Auth Lockout & MFA RBAC Guard Machine', color: '#dc2626', references: [], folders: ['Security'], modules: [] },
+        { id: crmProjId, name: 'EnterprisePortal', namespace: 'EnterprisePortal', description: 'Protected Enterprise CRM Workspace', color: '#7c3aed', references: [secProjId], folders: ['Views'], modules: [] }
+      );
+      const authMod = createModuleFromGraph(sln, secProjId, 'AuthRbacSecurityTesting', 'screen', 'Security', clonePreset('e2e_auth_rbac_security_testing'), { tags: ['security', 'auth', 'rbac', 'e2e'] })!;
+      const crmMod = createModuleFromGraph(sln, crmProjId, 'AccessCrmScreen', 'screen', 'Views', clonePreset('access_crm'), { tags: ['crm', 'rbac'] })!;
+      addWorkflowLink(sln, { fromModuleId: authMod.id, fromPort: 'output', toModuleId: crmMod.id, toPort: 'input', kind: 'navigate', label: 'Grant Verified Admin Session →', transition: 'fade' });
+      sln.activeModuleId = authMod.id;
+      sln.entryModuleId = authMod.id;
+      const now = new Date().toISOString();
+      sln.testSuites = [{ id: uid('ts'), name: 'Auth & RBAC Security E2E Suite', description: 'Lockout & MFA RBAC security verification suite', createdAt: now, updatedAt: now, scenarios: autoGenerateTestsForModule(authMod.graph, { moduleId: authMod.id, moduleName: authMod.name }) }];
+      return sln;
+    }
+  },
+  {
+    id: 'appium_mobile_banking_e2e_suite',
+    name: 'Appium 2 Mobile Banking E2E & Conservation-of-Funds Proof Suite',
+    category: 'Testing & E2E',
+    badge: '2 Projects · 2 Mobile & Hardware Modules',
+    description:
+      'Cross-platform iOS XCUITest & Android UiAutomator2 Appium 2 mobile banking solution with Lean 4 conservation-of-funds proofs (`checking + savings = reserve`) and hardware biometrics.',
+    projectsSummary: [
+      'MobileBanking (Appium 2 Transfer & Conservation Ledger)',
+      'DevicePlatform (OS Hardware Biometrics & Mobile Sensors)'
+    ],
+    tags: ['appium', 'mobile', 'ios', 'android', 'banking', 'e2e', 'lean4'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Appium 2 Mobile Banking E2E & Lean 4 Conservation Proof Suite');
+      const bankProjId = uid('proj');
+      const hwProjId = uid('proj');
+      sln.projects.push(
+        { id: bankProjId, name: 'MobileBanking', namespace: 'MobileBanking', description: 'Mobile Banking Transfers with Conservation-of-Funds Proofs', color: '#059669', references: [hwProjId], folders: ['Mobile/Banking'], modules: [] },
+        { id: hwProjId, name: 'DevicePlatform', namespace: 'DevicePlatform', description: 'Biometric & Mobile Sensor Abstraction Layer', color: '#0284c7', references: [], folders: ['Mobile/Hardware'], modules: [] }
+      );
+      const bankMod = createModuleFromGraph(sln, bankProjId, 'MobileBankingAppiumTesting', 'screen', 'Mobile/Banking', clonePreset('appium_mobile_banking_testing'), { tags: ['appium', 'ios', 'android', 'banking'] })!;
+      const hwMod = createModuleFromGraph(sln, hwProjId, 'OsHardwareBiometrics', 'service', 'Mobile/Hardware', clonePreset('os_hardware_mobile_studio'), { tags: ['mobile', 'biometrics', 'hardware'] })!;
+      addWorkflowLink(sln, { fromModuleId: hwMod.id, fromPort: 'output', toModuleId: bankMod.id, toPort: 'input', kind: 'event', label: 'Biometric Attestation Ready' });
+      sln.activeModuleId = bankMod.id;
+      sln.entryModuleId = bankMod.id;
+      const now = new Date().toISOString();
+      sln.testSuites = [{ id: uid('ts'), name: 'Appium 2 Mobile Banking E2E Suite', description: 'iOS XCUITest & Android UiAutomator2 conservation proof suite', createdAt: now, updatedAt: now, scenarios: autoGenerateTestsForModule(bankMod.graph, { moduleId: bankMod.id, moduleName: bankMod.name }) }];
+      return sln;
+    }
+  },
+  {
+    id: 'visual_diff_design_system_qa_suite',
+    name: 'Visual Raster Diff, UI/Logic Tree Diff & WCAG Design System QA Suite',
+    category: 'Testing & E2E',
+    badge: '2 Projects · 2 Visual Regression & Design Modules',
+    description:
+      'Automated pixel-diff, DOM/UI tree diff, Logic tree diff, and WCAG contrast verification suite across Desktop, Tablet, and Mobile viewports.',
+    projectsSummary: [
+      'DesignSystemQA (Visual Diff & WCAG Matrix)',
+      'ComponentKit (Verified Atomic Design System)'
+    ],
+    tags: ['visual-diff', 'tree-diff', 'wcag', 'design-system', 'playwright', 'cypress'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Visual Diff & WCAG Design System QA Suite');
+      const qaProjId = uid('proj');
+      const kitProjId = uid('proj');
+      sln.projects.push(
+        { id: qaProjId, name: 'DesignSystemQA', namespace: 'DesignSystemQA', description: 'Visual Raster & Tree Regression Harness', color: '#9333ea', references: [kitProjId], folders: ['QA/Visual'], modules: [] },
+        { id: kitProjId, name: 'ComponentKit', namespace: 'ComponentKit', description: 'Atomic Design System Component Library', color: '#6366f1', references: [], folders: ['Components'], modules: [] }
+      );
+      const visMod = createModuleFromGraph(sln, qaProjId, 'VisualDiffDesignSystemTesting', 'screen', 'QA/Visual', clonePreset('visual_diff_design_system_testing'), { tags: ['visual-diff', 'wcag', 'tree-diff'] })!;
+      const kitMod = createModuleFromGraph(sln, kitProjId, 'DesignComponentKit', 'component', 'Components', clonePreset('design_component_kit_studio'), { tags: ['design-system', 'tokens'] })!;
+      addWorkflowLink(sln, { fromModuleId: kitMod.id, fromPort: 'output', toModuleId: visMod.id, toPort: 'input', kind: 'dependency', label: 'Audit Visual & Tree Contracts' });
+      sln.activeModuleId = visMod.id;
+      sln.entryModuleId = visMod.id;
+      const now = new Date().toISOString();
+      sln.testSuites = [{ id: uid('ts'), name: 'Visual Diff & WCAG QA Suite', description: 'Desktop + Mobile pixel & UI/Logic tree diff suite', createdAt: now, updatedAt: now, scenarios: autoGenerateTestsForModule(visMod.graph, { moduleId: visMod.id, moduleName: visMod.name }) }];
+      return sln;
+    }
+  },
+  {
+    id: 'lean_proof_driven_testing_workbench_suite',
+    name: 'Lean 4 Proof-Driven Testing, Property Fuzzing & Universal E2E Workbench',
+    category: 'Testing & E2E',
+    badge: '2 Projects · 3 Formal Proof & Safety Modules',
+    description:
+      'Flagship formal verification + testing solution combining Lean 4 inductive invariant proofs, 250-run counterexample-shrinking property fuzzing, and 8-driver Universal E2E codegen.',
+    projectsSummary: [
+      'SafetyController (Lean 4 Proof-Driven Testing & Fuzz Lab)',
+      'FormalSpecLibrary (Lean 4 Workbench + Bounded Counter Reference)'
+    ],
+    tags: ['lean4', 'formal-proofs', 'fuzzing', 'e2e', 'appium', 'selenium', 'playwright'],
+    create: (name, description) => {
+      const sln = createBlankSolutionShell(name, description || 'Lean 4 Proof-Driven Testing & Universal E2E Workbench');
+      const labProjId = uid('proj');
+      const specProjId = uid('proj');
+      sln.projects.push(
+        { id: labProjId, name: 'SafetyController', namespace: 'SafetyController', description: 'Pressure Interlock & SCRAM Formal Testing Lab', color: '#0d9488', references: [specProjId], folders: ['Safety/Lab'], modules: [] },
+        { id: specProjId, name: 'FormalSpecLibrary', namespace: 'FormalSpecLibrary', description: 'Reusable Lean 4 Theorem & Counter Specifications', color: '#4f46e5', references: [], folders: ['Proofs', 'Examples'], modules: [] }
+      );
+      const labMod = createModuleFromGraph(sln, labProjId, 'LeanProofDrivenTestingLab', 'screen', 'Safety/Lab', clonePreset('lean_proof_driven_testing_lab'), { tags: ['lean4', 'proofs', 'fuzzing', 'safety'] })!;
+      const wbMod = createModuleFromGraph(sln, specProjId, 'LeanWorkbench', 'workflow', 'Proofs', clonePreset('lean_workbench'), { tags: ['lean4', 'theorems'] })!;
+      const cntMod = createModuleFromGraph(sln, specProjId, 'BoundedCounterRef', 'screen', 'Examples', clonePreset('counter'), { tags: ['counter', 'reference'] })!;
+      addWorkflowLink(sln, { fromModuleId: labMod.id, fromPort: 'output', toModuleId: wbMod.id, toPort: 'input', kind: 'dependency', label: 'Export Lean 4 Scenario Theorems' });
+      sln.activeModuleId = labMod.id;
+      sln.entryModuleId = labMod.id;
+      const now = new Date().toISOString();
+      sln.testSuites = [{ id: uid('ts'), name: 'Lean 4 Proof-Driven Safety Testing Suite', description: 'Formal invariant proofs + 250-run fuzz + 8-driver E2E suite', createdAt: now, updatedAt: now, scenarios: autoGenerateTestsForModule(labMod.graph, { moduleId: labMod.id, moduleName: labMod.name }) }];
       return sln;
     }
   }

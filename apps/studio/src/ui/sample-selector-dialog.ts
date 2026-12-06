@@ -25,7 +25,8 @@ const SAMPLE_CAT_ICONS: Record<SampleCategory, UiIconName> = {
   'Physics & Atomic': 'atom',
   'DCS / SCADA / HMI': 'factory',
   'Matrix & Dynamic Systems': 'matrix',
-  'Vector Design & Systems': 'penTool'
+  'Vector Design & Systems': 'penTool',
+  'Testing & E2E Proofs': 'checkCircle'
 };
 
 export type SampleCategory =
@@ -39,7 +40,8 @@ export type SampleCategory =
   | 'Physics & Atomic'
   | 'DCS / SCADA / HMI'
   | 'Matrix & Dynamic Systems'
-  | 'Vector Design & Systems';
+  | 'Vector Design & Systems'
+  | 'Testing & E2E Proofs';
 
 interface SampleMetaInfo {
   category: SampleCategory;
@@ -399,6 +401,41 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     color: '#7c3aed',
     summary: 'Cross-Framework Modern UI Capabilities Studio: Declarative Springs & Shared-Element Motion, Multi-Screen Router & Deep Links, A11y (ARIA/UIA/VoiceOver) & i18n/RTL, Keyboard Shortcuts, Responsive Breakpoints, Toast Overlays, Async Suspense & 10k-Row Virtualized Lists across all 26 targets.',
     tags: ['animation', 'spring', 'router', 'deeplink', 'a11y', 'i18n', 'rtl', 'shortcuts', 'responsive', 'virtual-list', 'suspense']
+  },
+  e2e_ecommerce_checkout_testing: {
+    category: 'Testing & E2E Proofs',
+    icon: '🧪',
+    color: '#10b981',
+    summary: 'Universal E2E E-Commerce Checkout Testing Sandbox with stock conservation & wallet Lean 4 proofs, 120-run invariant fuzzer, Visual/Tree Diff baselines, and Selenium/Playwright/Cypress/Appium E2E generation.',
+    tags: ['testing', 'e2e', 'selenium', 'playwright', 'cypress', 'checkout', 'lean4', 'fuzzing']
+  },
+  e2e_auth_rbac_security_testing: {
+    category: 'Testing & E2E Proofs',
+    icon: '🔐',
+    color: '#ef4444',
+    summary: 'Auth, MFA & RBAC Security Testing Gate proving brute-force lockout (`!isLocked || !isAuthenticated`) and admin MFA invariants with generated Selenium, Playwright & Cypress E2E specs.',
+    tags: ['testing', 'security', 'auth', 'mfa', 'rbac', 'selenium', 'playwright', 'lean4']
+  },
+  appium_mobile_banking_testing: {
+    category: 'Testing & E2E Proofs',
+    icon: '📲',
+    color: '#059669',
+    summary: 'Appium 2 Mobile Banking E2E Testing (iOS XCUITest & Android UiAutomator2) with formal Lean 4 conservation-of-funds (`checking + savings == totalReserve`) and daily transfer limit proofs.',
+    tags: ['testing', 'appium', 'mobile', 'ios', 'android', 'banking', 'e2e', 'lean4']
+  },
+  visual_diff_design_system_testing: {
+    category: 'Testing & E2E Proofs',
+    icon: '🖼',
+    color: '#8b5cf6',
+    summary: 'Visual Raster Diff, UI/Logic Tree Diff, TUI Grid Diff & WCAG AAA Contrast Testing Matrix across Desktop (1440px) and Mobile (390px) viewports.',
+    tags: ['testing', 'visual-diff', 'tree-diff', 'wcag', 'responsive', 'design-system', 'lean4']
+  },
+  lean_proof_driven_testing_lab: {
+    category: 'Testing & E2E Proofs',
+    icon: 'λ',
+    color: '#0d9488',
+    summary: 'Flagship Lean 4 Proof-Driven Testing & 250-Run Counterexample-Shrinking Property Fuzzing Lab for safety interlocks (`pressureBar <= maxSafeBar`, `!alarmTripped || valveOpen`).',
+    tags: ['testing', 'lean4', 'proofs', 'fuzzing', 'safety', 'e2e', 'appium', 'selenium']
   }
 };
 
@@ -479,7 +516,8 @@ export function openSampleSelectorDialog(
     'Physics & Atomic',
     'DCS / SCADA / HMI',
     'Matrix & Dynamic Systems',
-    'Vector Design & Systems'
+    'Vector Design & Systems',
+    'Testing & E2E Proofs'
   ];
 
   const getFiltered = (): PresetDefinition[] => {

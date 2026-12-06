@@ -144,6 +144,29 @@ test('Isomorphic LeanUIShellEngine executes full IDE/CLI commands (doctor, build
   const tGraph = await engine.execute('test graph', session);
   assert.equal(tGraph.exitCode, 0);
   assert.match(stripAnsi(tGraph.stdout), /Atomic Test Node Graph/);
+
+  const tProve = await engine.execute('test prove', session);
+  assert.equal(tProve.exitCode, 0);
+  assert.match(stripAnsi(tProve.stdout), /Lean 4 Test Proof Verification/);
+  assert.ok(vfs.listAllFiles('/workspace/tests/proofs').length >= 1);
+
+  const tE2eSel = await engine.execute('test e2e --driver selenium --lang python', session);
+  assert.equal(tE2eSel.exitCode, 0);
+  assert.ok(vfs.listAllFiles('/workspace/tests/e2e-selenium-python').length >= 5);
+
+  const tE2eAll = await engine.execute('test e2e --driver all', session);
+  assert.equal(tE2eAll.exitCode, 0);
+  assert.ok(vfs.listAllFiles('/workspace/tests/e2e-appium-ts').length >= 5);
+  assert.ok(vfs.listAllFiles('/workspace/tests/e2e-playwright-ts').length >= 5);
+  assert.ok(vfs.listAllFiles('/workspace/tests/e2e-cypress-ts').length >= 5);
+
+  const tSamples = await engine.execute('test samples --filter appium', session);
+  assert.equal(tSamples.exitCode, 0);
+  assert.match(stripAnsi(tSamples.stdout), /appium_mobile_banking_testing/);
+
+  const tSampleRun = await engine.execute('test sample e2e_ecommerce_checkout_testing', session);
+  assert.equal(tSampleRun.exitCode, 0);
+  assert.match(stripAnsi(tSampleRun.stdout), /ALL PROVED/);
 });
 
 test('Real Desktop CLI runs doctor, build, vfs tree, and tui run in Node.js terminal', () => {

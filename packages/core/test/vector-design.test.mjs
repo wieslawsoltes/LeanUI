@@ -209,8 +209,8 @@ test('Heuristic Design Generator & Real Figma Export Suite produce valid Figma R
 });
 
 test('Updated Catalog Counts: 49 Presets, 34 Solution, 19 Project & 55 Item Templates', () => {
-  assert.equal(PRESET_LIST.length, 50);
-  assert.equal(SOLUTION_TEMPLATES.length, 34);
+  assert.equal(PRESET_LIST.length, 55);
+  assert.equal(SOLUTION_TEMPLATES.length, 39);
   assert.equal(PROJECT_TEMPLATES.length, 19);
   assert.equal(MODULE_TEMPLATES.length, 55);
 });

@@ -1,23 +1,38 @@
 import {
+  generateAllUniversalE2EBundleZip,
   generateTestProjectForTarget,
   generateTestProjectZipForTarget,
+  generateUniversalE2EProject,
+  generateUniversalE2EZip,
   listTargetTestingProfiles,
-  type GeneratedTestProject
+  listUniversalE2EDrivers,
+  type GeneratedTestProject,
+  type GeneratedUniversalE2EProject,
+  type UniversalE2EDriverId,
+  type UniversalE2ELanguage
 } from '@leanui/codegen';
 import {
   autoGenerateTestsForModule,
   autoGenerateTestsForSolution,
+  buildTestingExampleForPreset,
+  buildTestingExampleForSolutionTemplate,
   cloneGraph,
   escapeHtml,
+  executeAndProveSampleTestingExample,
   exportTestReportToHtml,
   exportTestReportToJUnitXml,
   exportTestReportToMarkdown,
   exportTestReportToSarif,
+  listAllSampleTestingExamples,
   runTestSuite,
   testSuiteToSpecGraph,
   uid,
+  verifyTestSuiteWithLeanProofs,
+  type LeanTestProofReport,
   type LeanUITestScenario,
   type LeanUITestSuite,
+  type PresetKey,
+  type SampleTestingExampleExecution,
   type TestExecutionMode,
   type TestRunReport,
   type TestScenarioResult,
@@ -26,7 +41,15 @@ import {
 import { toRuntimeGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { downloadFile, showToast } from './dom.js';
 
-type TestingTab = 'trace' | 'visual_diff' | 'tree_diff' | 'generator' | 'reports';
+type TestingTab =
+  | 'trace'
+  | 'visual_diff'
+  | 'tree_diff'
+  | 'universal_e2e'
+  | 'lean_proofs'
+  | 'sample_examples'
+  | 'generator'
+  | 'reports';
 type VisualDiffMode = 'side_by_side' | 'heatmap' | 'swipe' | 'overlay';
 
 interface TestingStudioUiState {
@@ -47,6 +70,22 @@ interface TestingStudioUiState {
   genIncludeCi: boolean;
   cachedProject: GeneratedTestProject | null;
   cachedProjectKey: string;
+  // Universal E2E tab state
+  e2eDriver: UniversalE2EDriverId;
+  e2eLang: UniversalE2ELanguage;
+  e2eBaseUrl: string;
+  e2eIncludeProofs: boolean;
+  e2eIncludeBaselines: boolean;
+  e2eIncludeCi: boolean;
+  e2eSelectedFile: string;
+  cachedE2E: GeneratedUniversalE2EProject | null;
+  cachedE2EKey: string;
+  // Lean 4 Proofs tab state
+  lastProofReport: LeanTestProofReport | null;
+  // Sample Examples tab state
+  sampleFilter: string;
+  sampleKindFilter: 'all' | 'preset' | 'solution_template';
+  lastSampleExec: SampleTestingExampleExecution | null;
 }
 
 const ui: TestingStudioUiState = {
@@ -66,7 +105,20 @@ const ui: TestingStudioUiState = {
   genIncludeE2E: true,
   genIncludeCi: true,
   cachedProject: null,
-  cachedProjectKey: ''
+  cachedProjectKey: '',
+  e2eDriver: 'selenium',
+  e2eLang: 'ts',
+  e2eBaseUrl: 'http://localhost:4173',
+  e2eIncludeProofs: true,
+  e2eIncludeBaselines: true,
+  e2eIncludeCi: true,
+  e2eSelectedFile: '',
+  cachedE2E: null,
+  cachedE2EKey: '',
+  lastProofReport: null,
+  sampleFilter: '',
+  sampleKindFilter: 'all',
+  lastSampleExec: null
 };
 
 let openTestGraphCallback: ((graphTitle: string, suite: LeanUITestSuite) => void) | null = null;
@@ -168,6 +220,38 @@ function getOrGenerateTargetProject(state: StudioState, suite: LeanUITestSuite):
     ui.genSelectedFile = fileNames[0] || '';
   }
   return project;
+}
+
+function getOrGenerateUniversalE2E(state: StudioState, suite: LeanUITestSuite): GeneratedUniversalE2EProject {
+  const g = toRuntimeGraph(state);
+  const key = [
+    ui.e2eDriver,
+    ui.e2eLang,
+    ui.e2eBaseUrl,
+    ui.e2eIncludeProofs ? '1' : '0',
+    ui.e2eIncludeBaselines ? '1' : '0',
+    ui.e2eIncludeCi ? '1' : '0',
+    g.title,
+    g.nodes.length,
+    suite.scenarios.length
+  ].join('|');
+  if (ui.cachedE2E && ui.cachedE2EKey === key) return ui.cachedE2E;
+
+  const proj = generateUniversalE2EProject({ kind: 'graph', graph: g }, ui.e2eDriver, {
+    language: ui.e2eLang,
+    baseUrl: ui.e2eBaseUrl,
+    suite,
+    includeLeanProofs: ui.e2eIncludeProofs,
+    includeBaselines: ui.e2eIncludeBaselines,
+    includeCiWorkflow: ui.e2eIncludeCi
+  });
+  ui.cachedE2E = proj;
+  ui.cachedE2EKey = key;
+  const files = Object.keys(proj.files);
+  if (!ui.e2eSelectedFile || !proj.files[ui.e2eSelectedFile]) {
+    ui.e2eSelectedFile = files.find((f) => f.includes('tests/')) || files[0] || '';
+  }
+  return proj;
 }
 
 export function renderTestingStudioStage(state: StudioState, callbacks?: StudioCallbacks): void {
@@ -499,6 +583,185 @@ export function renderTestingStudioStage(state: StudioState, callbacks?: StudioC
         </div>
       </div>
     `;
+  } else if (ui.activeTab === 'universal_e2e') {
+    const drivers = listUniversalE2EDrivers();
+    const activeDriver = drivers.find((d) => d.id === ui.e2eDriver) || drivers[0];
+    if (!activeDriver.supportedLanguages.includes(ui.e2eLang)) {
+      ui.e2eLang = activeDriver.supportedLanguages[0] || 'ts';
+    }
+    const e2eProj = getOrGenerateUniversalE2E(state, suite);
+    const e2eFiles = Object.keys(e2eProj.files);
+    const e2eContent = e2eProj.files[ui.e2eSelectedFile] || e2eProj.files[e2eFiles[0]] || '';
+
+    mainTabHtml = `
+      <div class="tst-gen-wrap">
+        <div class="tst-gen-controls">
+          <label class="tst-ctrl">
+            <span>Universal E2E Driver (8 Frameworks · 1 Node Graph)</span>
+            <select id="tstE2EDriverSel" class="tst-sel">
+              ${drivers
+                .map(
+                  (d) =>
+                    `<option value="${escapeHtml(d.id)}"${d.id === ui.e2eDriver ? ' selected' : ''}>${escapeHtml(d.label)} [${escapeHtml(d.scope)}]</option>`
+                )
+                .join('')}
+            </select>
+          </label>
+          <label class="tst-ctrl">
+            <span>Language Binding</span>
+            <select id="tstE2ELangSel" class="tst-sel">
+              ${activeDriver.supportedLanguages
+                .map(
+                  (l) =>
+                    `<option value="${l}"${l === ui.e2eLang ? ' selected' : ''}>${l === 'ts' ? 'TypeScript' : l === 'python' ? 'Python' : l === 'java' ? 'Java (JUnit 5)' : 'C# (NUnit)'}</option>`
+                )
+                .join('')}
+            </select>
+          </label>
+          <label class="tst-ctrl">
+            <span>Target Base URL</span>
+            <input type="text" id="tstE2EBaseUrlInput" class="tst-search" value="${escapeHtml(ui.e2eBaseUrl)}" />
+          </label>
+          <div class="tst-ctrl-checks">
+            <label><input type="checkbox" id="tstE2EProofsChk"${ui.e2eIncludeProofs ? ' checked' : ''} /> Lean 4 Proofs</label>
+            <label><input type="checkbox" id="tstE2EBaseChk"${ui.e2eIncludeBaselines ? ' checked' : ''} /> Tree/Visual Baselines</label>
+            <label><input type="checkbox" id="tstE2ECiChk"${ui.e2eIncludeCi ? ' checked' : ''} /> CI Workflow</label>
+          </div>
+          <div class="tst-ctrl-btns">
+            <button type="button" class="tst-mini-btn" id="tstE2EWriteVfsBtn">📁 Write to VFS</button>
+            <button type="button" class="tst-mini-btn accent" id="tstE2EDownloadZipBtn">⬇ Download ${escapeHtml(activeDriver.id)} (.zip)</button>
+            <button type="button" class="tst-mini-btn accent" id="tstE2EDownloadAllBtn">⬇ ALL 8 Drivers Bundle (.zip)</button>
+          </div>
+        </div>
+
+        <div class="tst-gen-meta">
+          <span><strong>Platforms:</strong> ${escapeHtml(activeDriver.platforms.join(', '))}</span>
+          <span><strong>Install:</strong> <code>${escapeHtml(activeDriver.installCmd)}</code></span>
+          <span><strong>Run:</strong> <code>${escapeHtml(activeDriver.runCmd)}</code></span>
+          <span><strong>Summary:</strong> ${escapeHtml(e2eProj.summary)}</span>
+        </div>
+
+        <div class="tst-gen-split">
+          <aside class="tst-gen-files scroller">
+            <div class="tst-gen-files-head">${escapeHtml(activeDriver.label)} (${e2eFiles.length} files)</div>
+            ${e2eFiles
+              .map(
+                (f) =>
+                  `<button type="button" class="tst-file-btn${f === ui.e2eSelectedFile ? ' active' : ''}" data-tst-e2e-file="${escapeHtml(f)}">${escapeHtml(f)}</button>`
+              )
+              .join('')}
+          </aside>
+          <div class="tst-gen-code scroller">
+            <div class="tst-gen-code-head">
+              <span>${escapeHtml(ui.e2eSelectedFile)}</span>
+              <span class="tst-muted">${e2eContent.split('\n').length} lines · ${(e2eContent.length / 1024).toFixed(1)} KB</span>
+            </div>
+            <pre class="tst-code-pre">${escapeHtml(e2eContent)}</pre>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (ui.activeTab === 'lean_proofs') {
+    const g = toRuntimeGraph(state);
+    const proofReport = verifyTestSuiteWithLeanProofs(g, suite);
+    ui.lastProofReport = proofReport;
+    mainTabHtml = `
+      <div class="tst-reports-wrap scroller">
+        <div class="tst-kpi-grid">
+          <div class="tst-kpi"><small>Lean 4 Proof Status</small><strong>${proofReport.allProved ? '✓ ALL PROVED' : '⚠ REFUTED'}</strong><span>${proofReport.provedCount}/${proofReport.totalCount} obligations verified</span></div>
+          <div class="tst-kpi"><small>Initial State</small><strong>${proofReport.obligations.filter((o) => o.category === 'init' && o.status === 'proved').length}</strong><span>init_satisfies_invariants</span></div>
+          <div class="tst-kpi"><small>Inductive Actions</small><strong>${proofReport.obligations.filter((o) => o.category === 'inductive_step' && o.status === 'proved').length}</strong><span>step_preserves_invariants</span></div>
+          <div class="tst-kpi"><small>Scenario Traces</small><strong>${proofReport.obligations.filter((o) => o.category === 'trace_soundness' && o.status === 'proved').length}</strong><span>E2E trace soundness</span></div>
+          <div class="tst-kpi"><small>Guard Safety</small><strong>${proofReport.obligations.filter((o) => o.category === 'guard_safety' && o.status === 'proved').length}</strong><span>No invalid transitions</span></div>
+        </div>
+
+        <div class="tst-export-bar" style="margin-bottom:12px">
+          <button type="button" class="tst-mini-btn accent" id="tstProofDownloadBtn">⬇ Download ${escapeHtml(proofReport.moduleName)}TestProofs.lean</button>
+          <button type="button" class="tst-mini-btn" id="tstProofWriteVfsBtn">📁 Write Proofs to VFS</button>
+        </div>
+
+        <div class="tst-section-head"><span>Formal Lean 4 Proof Obligations (${proofReport.obligations.length})</span></div>
+        <div class="tst-step-list" style="margin-bottom:14px">
+          ${proofReport.obligations
+            .map(
+              (ob) => `<div class="tst-step-row ${ob.status === 'proved' ? 'passed' : 'failed'}">
+                <span class="tst-step-dot ${ob.status === 'proved' ? 'passed' : 'failed'}">${ob.status === 'proved' ? '✓' : '✗'}</span>
+                <span class="tst-step-kind">${escapeHtml(ob.category)}</span>
+                <span class="tst-step-label"><strong>${escapeHtml(ob.theoremName)}</strong> — ${escapeHtml(ob.detail)}</span>
+              </div>`
+            )
+            .join('')}
+        </div>
+
+        <div class="tst-section-head"><span>Generated Lean 4 Proof Module (${proofReport.leanCode.split('\n').length} lines)</span></div>
+        <div class="tst-gen-code scroller" style="max-height:340px">
+          <pre class="tst-code-pre">${escapeHtml(proofReport.leanCode)}</pre>
+        </div>
+      </div>
+    `;
+  } else if (ui.activeTab === 'sample_examples') {
+    const allSamples = listAllSampleTestingExamples();
+    const combined = [...allSamples.presets, ...allSamples.solutions].filter((ex) => {
+      if (ui.sampleKindFilter !== 'all' && ex.kind !== ui.sampleKindFilter) return false;
+      if (ui.sampleFilter.trim()) {
+        const q = ui.sampleFilter.toLowerCase();
+        return (
+          ex.key.toLowerCase().includes(q) ||
+          ex.title.toLowerCase().includes(q) ||
+          ex.domain.toLowerCase().includes(q) ||
+          ex.recommendedDrivers.some((d) => d.includes(q))
+        );
+      }
+      return true;
+    });
+    const lastEx = ui.lastSampleExec;
+
+    mainTabHtml = `
+      <div class="tst-reports-wrap scroller">
+        <div class="tst-gen-controls" style="margin-bottom:10px">
+          <label class="tst-ctrl" style="flex:1">
+            <span>Search ALL ${allSamples.totalCount} Sample Testing Examples (${allSamples.presets.length} Presets + ${allSamples.solutions.length} Solutions)</span>
+            <input type="text" id="tstSampleSearchInput" class="tst-search" placeholder="Filter by sample name, domain, appium, selenium, lean4…" value="${escapeHtml(ui.sampleFilter)}" />
+          </label>
+          <label class="tst-ctrl">
+            <span>Sample Kind</span>
+            <select id="tstSampleKindSel" class="tst-sel">
+              <option value="all"${ui.sampleKindFilter === 'all' ? ' selected' : ''}>All (${allSamples.totalCount})</option>
+              <option value="preset"${ui.sampleKindFilter === 'preset' ? ' selected' : ''}>Presets (${allSamples.presets.length})</option>
+              <option value="solution_template"${ui.sampleKindFilter === 'solution_template' ? ' selected' : ''}>Solutions (${allSamples.solutions.length})</option>
+            </select>
+          </label>
+        </div>
+
+        ${
+          lastEx
+            ? `<div class="tst-ok-card" style="margin-bottom:12px">
+                <strong>🧪 Executed &amp; Proved: ${escapeHtml(lastEx.example.title)} (${escapeHtml(lastEx.example.key)})</strong><br/>
+                Headless: <strong>${lastEx.headlessResult.passedScenarios}/${lastEx.headlessResult.totalScenarios} passed (${lastEx.headlessResult.passRatePct}%)</strong> · Coverage ${lastEx.headlessResult.coverage.overallPct}% ·
+                Lean 4 Proofs: <strong>${lastEx.leanProofReport.provedCount}/${lastEx.leanProofReport.totalCount} proved</strong><br/>
+                <span class="tst-muted">Recommended E2E Drivers: ${escapeHtml(lastEx.example.recommendedDrivers.join(', '))} · Focus: ${escapeHtml(lastEx.example.leanProofFocus)}</span>
+              </div>`
+            : ''
+        }
+
+        <div class="tst-step-list">
+          ${combined
+            .map(
+              (ex) => `<div class="tst-step-row passed" style="justify-content:space-between;gap:8px;cursor:default">
+                <div style="display:flex;flex-direction:column;gap:2px;text-align:left;min-width:0;flex:1">
+                  <div><strong>${escapeHtml(ex.title)}</strong> <span class="tst-tag mode">${ex.kind === 'preset' ? 'Preset' : 'Solution'}</span> <span class="tst-tag">${escapeHtml(ex.domain)}</span></div>
+                  <div class="tst-muted" style="font-size:11px">${escapeHtml(ex.summary)} · Drivers: ${escapeHtml(ex.recommendedDrivers.slice(0, 5).join(', '))}</div>
+                </div>
+                <div style="display:flex;gap:6px;flex-shrink:0">
+                  <button type="button" class="tst-mini-btn accent" data-tst-run-sample="${escapeHtml(ex.kind)}:${escapeHtml(ex.key)}">▶ Run &amp; Prove</button>
+                  <button type="button" class="tst-mini-btn" data-tst-load-sample="${escapeHtml(ex.kind)}:${escapeHtml(ex.key)}">📥 Load Suite</button>
+                </div>
+              </div>`
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
   } else {
     // Reports & Coverage tab
     const cov = report?.coverage;
@@ -622,6 +885,9 @@ export function renderTestingStudioStage(state: StudioState, callbacks?: StudioC
                 ['trace', '▶ Trace & Scenarios'],
                 ['visual_diff', '🔍 Visual Diff'],
                 ['tree_diff', '🌳 UI & Logic Tree Diff'],
+                ['universal_e2e', '🌐 Universal E2E (8 Drivers)'],
+                ['lean_proofs', 'λ Lean 4 Proofs'],
+                ['sample_examples', '📚 Sample Examples (94)'],
                 ['generator', '⚙ 44-Target Generator'],
                 ['reports', '📊 Reports & Coverage']
               ] as Array<[TestingTab, string]>
@@ -867,6 +1133,122 @@ function wireTestingStudioEvents(
     const prefix = `/workspace/tests/${proj.targetId}`;
     writeFilesToVfsCallback?.(prefix, proj.files);
     showToast(`Wrote ${Object.keys(proj.files).length} aligned test files to ${prefix}/`);
+  });
+
+  // Universal E2E (Appium / Selenium / All Browser Runners) events
+  host.querySelector<HTMLSelectElement>('#tstE2EDriverSel')?.addEventListener('change', (e) => {
+    ui.e2eDriver = (e.target as HTMLSelectElement).value as UniversalE2EDriverId;
+    ui.e2eSelectedFile = '';
+    rerender();
+  });
+  host.querySelector<HTMLSelectElement>('#tstE2ELangSel')?.addEventListener('change', (e) => {
+    ui.e2eLang = (e.target as HTMLSelectElement).value as UniversalE2ELanguage;
+    ui.e2eSelectedFile = '';
+    rerender();
+  });
+  host.querySelector<HTMLInputElement>('#tstE2EBaseUrlInput')?.addEventListener('change', (e) => {
+    ui.e2eBaseUrl = (e.target as HTMLInputElement).value.trim() || 'http://localhost:4173';
+    rerender();
+  });
+  host.querySelector<HTMLInputElement>('#tstE2EProofsChk')?.addEventListener('change', (e) => {
+    ui.e2eIncludeProofs = (e.target as HTMLInputElement).checked;
+    rerender();
+  });
+  host.querySelector<HTMLInputElement>('#tstE2EBaseChk')?.addEventListener('change', (e) => {
+    ui.e2eIncludeBaselines = (e.target as HTMLInputElement).checked;
+    rerender();
+  });
+  host.querySelector<HTMLInputElement>('#tstE2ECiChk')?.addEventListener('change', (e) => {
+    ui.e2eIncludeCi = (e.target as HTMLInputElement).checked;
+    rerender();
+  });
+  host.querySelectorAll<HTMLButtonElement>('[data-tst-e2e-file]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ui.e2eSelectedFile = b.dataset.tstE2eFile!;
+      rerender();
+    });
+  });
+  host.querySelector<HTMLButtonElement>('#tstE2EWriteVfsBtn')?.addEventListener('click', () => {
+    const proj = getOrGenerateUniversalE2E(state, suite);
+    const prefix = `/workspace/tests/e2e-${proj.driverId}-${proj.language}`;
+    writeFilesToVfsCallback?.(prefix, proj.files);
+    showToast(`Wrote ${Object.keys(proj.files).length} ${proj.profile.label} files to ${prefix}/`);
+  });
+  host.querySelector<HTMLButtonElement>('#tstE2EDownloadZipBtn')?.addEventListener('click', () => {
+    const { zipBytes, filename, project } = generateUniversalE2EZip({ kind: 'graph', graph: toRuntimeGraph(state) }, ui.e2eDriver, {
+      language: ui.e2eLang,
+      baseUrl: ui.e2eBaseUrl,
+      suite,
+      includeLeanProofs: ui.e2eIncludeProofs,
+      includeBaselines: ui.e2eIncludeBaselines,
+      includeCiWorkflow: ui.e2eIncludeCi
+    });
+    downloadFile(filename, zipBytes, 'application/zip');
+    showToast(`Downloaded ${project.profile.label} E2E project: ${filename}`);
+  });
+  host.querySelector<HTMLButtonElement>('#tstE2EDownloadAllBtn')?.addEventListener('click', () => {
+    const { zipBytes, filename, fileCount } = generateAllUniversalE2EBundleZip({ kind: 'graph', graph: toRuntimeGraph(state) }, {
+      baseUrl: ui.e2eBaseUrl,
+      suite,
+      includeLeanProofs: ui.e2eIncludeProofs,
+      includeBaselines: ui.e2eIncludeBaselines,
+      includeCiWorkflow: ui.e2eIncludeCi
+    });
+    downloadFile(filename, zipBytes, 'application/zip');
+    showToast(`Downloaded ALL 8 Universal E2E drivers bundle: ${filename} (${fileCount} files)`);
+  });
+
+  // Lean 4 Proofs tab events
+  host.querySelector<HTMLButtonElement>('#tstProofDownloadBtn')?.addEventListener('click', () => {
+    const pr = ui.lastProofReport || verifyTestSuiteWithLeanProofs(toRuntimeGraph(state), suite);
+    downloadFile(`${pr.moduleName}TestProofs.lean`, pr.leanCode, 'text/plain');
+    showToast(`Downloaded Lean 4 proof module: ${pr.moduleName}TestProofs.lean`);
+  });
+  host.querySelector<HTMLButtonElement>('#tstProofWriteVfsBtn')?.addEventListener('click', () => {
+    const pr = ui.lastProofReport || verifyTestSuiteWithLeanProofs(toRuntimeGraph(state), suite);
+    const prefix = `/workspace/tests/proofs`;
+    writeFilesToVfsCallback?.(prefix, { [`${pr.moduleName}TestProofs.lean`]: pr.leanCode });
+    showToast(`Wrote Lean 4 proofs to ${prefix}/${pr.moduleName}TestProofs.lean`);
+  });
+
+  // Sample Examples tab events
+  host.querySelector<HTMLInputElement>('#tstSampleSearchInput')?.addEventListener('input', (e) => {
+    ui.sampleFilter = (e.target as HTMLInputElement).value;
+    rerender();
+  });
+  host.querySelector<HTMLSelectElement>('#tstSampleKindSel')?.addEventListener('change', (e) => {
+    ui.sampleKindFilter = (e.target as HTMLSelectElement).value as TestingStudioUiState['sampleKindFilter'];
+    rerender();
+  });
+  host.querySelectorAll<HTMLButtonElement>('[data-tst-run-sample]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const [kind, key] = (b.dataset.tstRunSample || '').split(':');
+      const ex =
+        kind === 'preset'
+          ? buildTestingExampleForPreset(key as PresetKey)
+          : buildTestingExampleForSolutionTemplate(key);
+      const res = executeAndProveSampleTestingExample(ex);
+      ui.lastSampleExec = res;
+      showToast(
+        `${ex.title}: ${res.headlessResult.passedScenarios}/${res.headlessResult.totalScenarios} passed · Lean 4: ${res.leanProofReport.provedCount}/${res.leanProofReport.totalCount} proved`
+      );
+      rerender();
+    });
+  });
+  host.querySelectorAll<HTMLButtonElement>('[data-tst-load-sample]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const [kind, key] = (b.dataset.tstLoadSample || '').split(':');
+      const ex =
+        kind === 'preset'
+          ? buildTestingExampleForPreset(key as PresetKey)
+          : buildTestingExampleForSolutionTemplate(key);
+      state.solution.testSuites = [ex.suite];
+      ui.selectedScenarioId = ex.suite.scenarios[0]?.id || null;
+      ui.activeTab = 'trace';
+      executeTests(state);
+      showToast(`Loaded ${ex.suite.scenarios.length} testing scenarios from '${ex.title}' into Testing Studio`);
+      rerender();
+    });
   });
 
   // Report export buttons

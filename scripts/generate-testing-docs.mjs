@@ -9,7 +9,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clonePreset } from '../packages/core/dist/index.js';
+import {
+  clonePreset,
+  listAllSampleTestingExamples,
+  verifyTestSuiteWithLeanProofs
+} from '../packages/core/dist/index.js';
 import {
   generateTestProjectForTarget,
   listTargetTestingProfiles
@@ -286,4 +290,75 @@ for (const profile of profiles) {
   writeFileSync(join(outDir, `${profile.docsSlug}.md`), sections.join('\n') + '\n', 'utf8');
 }
 
-console.log(`Generated 1 overview + ${profiles.length} per-target testing documentation files in docs/testing/`);
+// Also generate the live All-Sample-Projects Testing Examples Catalog (all 55 Presets + 39 Solution Templates = 94!)
+const allSamples = listAllSampleTestingExamples();
+const presetRows = allSamples.presets.map((ex, idx) => {
+  const proof = verifyTestSuiteWithLeanProofs(ex.graph, ex.suite);
+  const drivers = ex.recommendedDrivers.slice(0, 4).map((d) => `\`${d}\``).join(', ');
+  return `| ${idx + 1} | \`${ex.key}\` | **${ex.title}** | ${ex.domain} | ${ex.suite.scenarios.length} | ${proof.provedCount}/${proof.totalCount} proved | ${drivers} | \`leanui test sample ${ex.key}\` |`;
+});
+const slnRows = allSamples.solutions.map((ex, idx) => {
+  const proof = verifyTestSuiteWithLeanProofs(ex.graph, ex.suite);
+  const drivers = ex.recommendedDrivers.slice(0, 4).map((d) => `\`${d}\``).join(', ');
+  return `| ${idx + 1} | \`${ex.key}\` | **${ex.title}** | ${ex.domain} | ${ex.suite.scenarios.length} | ${proof.provedCount}/${proof.totalCount} proved | ${drivers} | \`leanui test sample ${ex.key}\` |`;
+});
+
+const catalogMd = [
+  `# All ${allSamples.totalCount} Sample Project Testing & Lean 4 Proof Examples`,
+  '',
+  `Every single sample project in LeanUI — **all ${allSamples.presets.length} Verified Presets** AND **all ${allSamples.solutions.length} Multi-Module Solution Templates** — ships with a complete, executable Testing & Formal Proof Example covering:`,
+  '- **Unit & Headless UI Scenarios** (`unit`, `headless_ui`)',
+  '- **Visual Raster + UI Tree + Logic Tree Regression Baselines** (`visual_diff`)',
+  '- **Universal Generic E2E Scenarios** (`e2e` — compilable to Appium 2, Selenium WebDriver 4, Playwright, Cypress, WebdriverIO, Puppeteer, TestCafe & Nightwatch)',
+  '- **Property-Based Invariant Fuzzing** (`property_fuzz`)',
+  '- **Machine-Checked Lean 4 Formal Proof Obligations** (`init_satisfies_invariants`, `step_preserves_invariants`, `trace_preserves_invariants`, `guard_prevents_invalid_transition`)',
+  '',
+  '## How to Run Any Sample Testing Example',
+  '',
+  '- **In LeanUI Studio**: Open **🧪 Automated Testing Studio** → click the **`📚 Sample Examples (94)`** tab → filter by keyword/driver → click **`▶ Run & Prove`** or **`📥 Load Suite`**.',
+  '- **In CLI / Unified Terminal**:',
+  '```bash',
+  'leanui test samples --filter appium',
+  'leanui test sample e2e_ecommerce_checkout_testing',
+  'leanui test sample appium_mobile_banking_testing',
+  'leanui test sample lean_proof_driven_testing_lab',
+  '```',
+  '',
+  '---',
+  '',
+  `## 1. Flagship Testing, Universal E2E & Lean 4 Proof Samples (5 Dedicated Samples)`,
+  '',
+  '| Preset Key | Title | Primary Focus | Recommended E2E Drivers |',
+  '|---|---|---|---|',
+  '| `e2e_ecommerce_checkout_testing` | **E2E E-Commerce Checkout Testing** | Stock conservation, cart cap (`<= 10`), wallet safety + 120-run fuzzer | Selenium 4, Playwright, Cypress, Appium 2 |',
+  '| `e2e_auth_rbac_security_testing` | **E2E Auth, MFA & RBAC Security Testing** | Brute-force lockout (`!isLocked || !isAuthenticated`) & MFA admin guard | Selenium 4, Playwright, Cypress, WebdriverIO |',
+  '| `appium_mobile_banking_testing` | **Appium 2 Mobile Banking E2E Testing** | Conservation of funds (`checking + savings == 1500`) & daily transfer limit | Appium 2 (iOS XCUITest / Android UiAutomator2), WDIO |',
+  '| `visual_diff_design_system_testing` | **Visual Diff & WCAG Design System Testing** | WCAG contrast (`>= 4`), font scale bounds, Desktop + Mobile pixel/tree diff | Playwright, Puppeteer, Cypress, Selenium 4 |',
+  '| `lean_proof_driven_testing_lab` | **Lean 4 Proof-Driven Testing & Fuzz Lab** | Pressure interlock (`<= maxSafeBar`), SCRAM valve proof + 250-run shrinker | All 8 Universal E2E Drivers + Lean 4 Kernel |',
+  '',
+  '---',
+  '',
+  `## 2. All ${allSamples.presets.length} Verified Preset Testing Examples`,
+  '',
+  '| # | Preset Key | Sample Title | Domain | Scenarios | Lean 4 Proofs | Recommended Drivers | CLI Command |',
+  '|---|---|---|---|---|---|---|---|',
+  ...presetRows,
+  '',
+  '---',
+  '',
+  `## 3. All ${allSamples.solutions.length} Multi-Module Solution Template Testing Examples`,
+  '',
+  '| # | Template ID | Solution Name | Category | Scenarios | Lean 4 Proofs | Recommended Drivers | CLI Command |',
+  '|---|---|---|---|---|---|---|---|',
+  ...slnRows,
+  '',
+  '---',
+  '',
+  '## Related Guides',
+  '- [Universal Generic E2E Testing (8 Drivers from 1 Node Graph)](./01-universal-e2e-one-graph-all-drivers.md)',
+  '- [Appium 2 E2E Guide](./e2e-appium.md) · [Selenium 4 Guide](./e2e-selenium.md) · [Browser Runners Guide](./e2e-browser-runners.md)',
+  '- [6-Part Series: Lean 4 Formal Proofs in Automated Testing & E2E](../testing-proofs/01-why-formal-proofs-plus-e2e-testing.md)'
+].join('\n');
+
+writeFileSync(join(outDir, '02-all-sample-projects-testing-catalog.md'), catalogMd + '\n', 'utf8');
+console.log(`Generated 1 overview + ${profiles.length} per-target guides + 1 all-samples catalog (${allSamples.totalCount} examples) in docs/testing/`);

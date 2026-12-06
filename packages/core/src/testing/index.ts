@@ -32,6 +32,9 @@ import type {
 } from '../types.js';
 import { cloneGraph, escapeHtml, sanitizeIdent, uid } from '../utils.js';
 
+export * from './lean-proof-testing.js';
+export * from './sample-examples.js';
+
 /* =========================================================================
  * 1. TESTING REPORT, VISUAL DIFF, TREE DIFF & COVERAGE INTERFACES
  * ========================================================================= */

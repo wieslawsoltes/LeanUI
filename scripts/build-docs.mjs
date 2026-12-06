@@ -220,8 +220,28 @@ const DOC_SECTIONS = [
     summary: 'Unit, Headless UI, Visual Raster Diff, UI/Logic Tree Diff, Property Fuzzing, Automated Testing Studio & CI Reporting.',
     pages: [
       { file: 'testing/00-testing-overview.md', slug: 'testing-00-testing-overview', label: 'Testing & E2E Matrix · All 44 Targets', badge: 'Hub' },
-      { file: 'guide-automated-testing-studio.md', slug: 'guide-automated-testing-studio', label: 'Automated Testing Studio IDE Guide', badge: 'New' },
+      { file: 'testing/01-universal-e2e-one-graph-all-drivers.md', slug: 'testing-01-universal-e2e-one-graph-all-drivers', label: 'Universal E2E · 8 Drivers from 1 Graph', badge: 'New' },
+      { file: 'testing/e2e-appium.md', slug: 'testing-e2e-appium', label: 'Appium 2 E2E (iOS · Android · Win · Mac)', badge: 'E2E' },
+      { file: 'testing/e2e-selenium.md', slug: 'testing-e2e-selenium', label: 'Selenium WebDriver 4 & Grid (TS/Py/Java/C#)', badge: 'E2E' },
+      { file: 'testing/e2e-browser-runners.md', slug: 'testing-e2e-browser-runners', label: 'Playwright · Cypress · WDIO · Puppeteer · TestCafe · Nightwatch', badge: 'E2E' },
+      { file: 'testing/02-all-sample-projects-testing-catalog.md', slug: 'testing-02-all-sample-projects-testing-catalog', label: 'All 94 Sample Project Testing Examples', badge: 'Catalog' },
+      { file: 'guide-automated-testing-studio.md', slug: 'guide-automated-testing-studio', label: 'Automated Testing Studio IDE Guide', badge: 'Guide' },
       { file: '27-automated-testing-visual-diff-and-e2e-reference.md', slug: '27-automated-testing-visual-diff-and-e2e-reference', label: 'Visual Diff, Tree Diff & E2E Reference', badge: 'Ref' }
+    ]
+  },
+  {
+    id: 'testing-proofs',
+    domain: 'testing',
+    icon: 'λ',
+    title: 'Lean 4 Proof Verification for Testing (6-Part Series)',
+    summary: 'Deep-dive 6-part engineering series on combining Lean 4 machine-checked proofs with fuzzing, visual/tree diffs, Appium 2, Selenium Grid 4, and browser E2E.',
+    pages: [
+      { file: 'testing-proofs/01-why-formal-proofs-plus-e2e-testing.md', slug: 'testing-proofs-01-why-formal-proofs-plus-e2e-testing', label: 'Part 1 · Why Formal Proofs + E2E Beat Either Alone', badge: 'Part 1' },
+      { file: 'testing-proofs/02-proving-state-invariants-and-guards.md', slug: 'testing-proofs-02-proving-state-invariants-and-guards', label: 'Part 2 · Proving State Invariants & Action Guards', badge: 'Part 2' },
+      { file: 'testing-proofs/03-compiling-e2e-scenarios-to-lean-theorems.md', slug: 'testing-proofs-03-compiling-e2e-scenarios-to-lean-theorems', label: 'Part 3 · Compiling E2E Scenarios to Lean Theorems', badge: 'Part 3' },
+      { file: 'testing-proofs/04-property-fuzzing-meets-formal-counterexamples.md', slug: 'testing-proofs-04-property-fuzzing-meets-formal-counterexamples', label: 'Part 4 · Property Fuzzing Meets Counterexamples', badge: 'Part 4' },
+      { file: 'testing-proofs/05-visual-and-logic-tree-contract-proofs.md', slug: 'testing-proofs-05-visual-and-logic-tree-contract-proofs', label: 'Part 5 · Visual & Logic Tree Contract Proofs', badge: 'Part 5' },
+      { file: 'testing-proofs/06-ci-cd-pipelines-lean-proofs-appium-selenium.md', slug: 'testing-proofs-06-ci-cd-pipelines-lean-proofs-appium-selenium', label: 'Part 6 · CI/CD: Lean Proofs + Appium + Selenium', badge: 'Part 6' }
     ]
   },
   {
@@ -377,6 +397,8 @@ function rewriteHref(rawHref) {
     target = target.replace(/^(\.\.\/|\.\/)?export\/(.+)\.md$/, './export-$2.html');
   } else if (/^(\.\.\/|\.\/)?testing\/(.+)\.md$/.test(target)) {
     target = target.replace(/^(\.\.\/|\.\/)?testing\/(.+)\.md$/, './testing-$2.html');
+  } else if (/^(\.\.\/|\.\/)?testing-proofs\/(.+)\.md$/.test(target)) {
+    target = target.replace(/^(\.\.\/|\.\/)?testing-proofs\/(.+)\.md$/, './testing-proofs-$2.html');
   } else if (target.startsWith('../') && target.endsWith('.md')) {
     target = './' + target.slice(3).replace(/\.md$/, '.html');
   } else if (currentSourceSubdir && /^\.\/[^/]+\.md$/.test(target)) {

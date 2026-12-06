@@ -102,7 +102,7 @@ test('Flutter (flutter) target emits authentic Material 3, Cupertino, ChangeNoti
 
   // All 50 presets compile cleanly
   const presetKeys = Object.keys(PRESETS);
-  assert.equal(presetKeys.length, 50);
+  assert.equal(presetKeys.length, 55);
   for (const key of presetKeys) {
     const out = defaultCodegenRegistry.generateSingle('flutter', PRESETS[key]);
     assert.ok(out.length > 250, `Flutter failed on preset '${key}'`);

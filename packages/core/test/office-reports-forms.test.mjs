@@ -207,8 +207,8 @@ test('All 8 bidirectional "⇄ To Nodes" sub-program converters produce non-empt
 });
 
 test('Reporting, Forms & Office Solution, Project & Item Templates instantiate cleanly', () => {
-  assert.equal(Object.keys(PRESETS).length, 50);
-  assert.equal(SOLUTION_TEMPLATES.length, 34);
+  assert.equal(Object.keys(PRESETS).length, 55);
+  assert.equal(SOLUTION_TEMPLATES.length, 39);
   assert.equal(PROJECT_TEMPLATES.length, 19);
   assert.equal(MODULE_TEMPLATES.length, 55);
 

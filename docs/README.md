@@ -45,9 +45,19 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 ---
 
-## Granular Curriculum Map (13 Tracks · 178 Pages · 100% Visual Annotated Coverage)
+## Granular Curriculum Map (14 Tracks · 189 Pages · 100% Visual Annotated Coverage)
 
-### 🧪 Automated Testing, Visual Diff, Tree Diff & 44-Target E2E Hub (4 Core Guides + 44 Per-Target Testing Articles)
+### 🧪 Automated Testing, Universal E2E (Appium · Selenium · Browsers) & Lean 4 Proof Verification Hub
+- **[Universal Generic E2E Testing · 8 Drivers from ONE Node Graph](./testing/01-universal-e2e-one-graph-all-drivers.md)** — Generate runnable **Appium 2** (iOS/Android/Windows/macOS), **Selenium WebDriver 4 & Grid 4** (TS/Python/Java/C#), **Playwright**, **Cypress**, **WebdriverIO**, **Puppeteer**, **TestCafe**, and **Nightwatch** suites from a single graph!
+- **Dedicated Driver Deep-Dives**: [Appium 2 Guide](./testing/e2e-appium.md) · [Selenium WebDriver 4 & Grid 4 Guide](./testing/e2e-selenium.md) · [All-Browser E2E Runners Guide](./testing/e2e-browser-runners.md)
+- **[All 94 Sample Project Testing Examples Catalog](./testing/02-all-sample-projects-testing-catalog.md)** — Verified Unit, Headless UI, Visual/Tree Diff, Universal E2E & Lean 4 Proof examples for all **55 Verified Presets + 39 Solution Templates**.
+- **λ 6-Part Engineering Series — Lean 4 Formal Proof Verification in Automated Testing & E2E**:
+  1. [Part 1 · Why Formal Proofs + Automated E2E Testing Beat Either Alone](./testing-proofs/01-why-formal-proofs-plus-e2e-testing.md)
+  2. [Part 2 · Proving State Invariants & Action Guards in Lean 4](./testing-proofs/02-proving-state-invariants-and-guards.md)
+  3. [Part 3 · Compiling E2E Scenarios to Lean 4 Trace Soundness Theorems](./testing-proofs/03-compiling-e2e-scenarios-to-lean-theorems.md)
+  4. [Part 4 · Property-Based Fuzzing Meets Formal Counterexamples](./testing-proofs/04-property-fuzzing-meets-formal-counterexamples.md)
+  5. [Part 5 · Visual Raster, UI Tree & Logic Tree Contract Proofs](./testing-proofs/05-visual-and-logic-tree-contract-proofs.md)
+  6. [Part 6 · Production CI/CD: Gating Appium 2, Selenium Grid 4 & Browser E2E on Lean 4 Proofs](./testing-proofs/06-ci-cd-pipelines-lean-proofs-appium-selenium.md)
 - **[Testing & E2E Generation Overview Hub · All 44 Targets](./testing/00-testing-overview.md)** — Complete 44-target aligned testing matrix with selectable Unit/Headless UI and E2E frameworks per target.
 - **[Guide · Automated Testing Studio IDE](./guide-automated-testing-studio.md)** — Step-by-step trace playback, Visual Raster Diff Studio (Side-by-Side, Heatmap, Swipe Slider, Overlay), UI Visual Tree & Logic Tree Diffing, Atomic Test Node Graphs, and JUnit/SARIF/HTML reporting.
 - **[Automated Testing, Visual Diff & E2E Technical Reference](./27-automated-testing-visual-diff-and-e2e-reference.md)** — Market research synthesis, deterministic RGBA software rasterizer, dual-tree differs, `TST001`–`TST006` rules, and CLI/VFS commands.

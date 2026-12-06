@@ -6,8 +6,12 @@ import {
   generateSolutionLakefile,
   generateStandaloneHtml,
   generateTestProjectForTarget,
+  generateUniversalE2EProject,
   listTargetTestingProfiles,
-  type CodegenCategory
+  listUniversalE2EDrivers,
+  type CodegenCategory,
+  type UniversalE2EDriverId,
+  type UniversalE2ELanguage
 } from '@leanui/codegen';
 import {
   ExprEngine,
@@ -21,6 +25,8 @@ import {
   applyVfsModuleEditToSolution,
   autoGenerateTestsForModule,
   autoGenerateTestsForSolution,
+  buildTestingExampleForPreset,
+  buildTestingExampleForSolutionTemplate,
   checkoutBranch,
   cloneGraph,
   commitChanges,
@@ -36,6 +42,7 @@ import {
   deleteProjectFromSolution,
   escapeHtml,
   evaluateFullEnv,
+  executeAndProveSampleTestingExample,
   exportTestReportToHtml,
   exportTestReportToJUnitXml,
   exportTestReportToMarkdown,
@@ -46,6 +53,7 @@ import {
   getAllModules,
   getCollectionSchemas,
   getNodesByKind,
+  listAllSampleTestingExamples,
   mountSolutionIntoVfs,
   normalizeVfsPath,
   renderGraphToTuiBuffer,
@@ -55,9 +63,11 @@ import {
   sanitizeIdent,
   stageAllChanges,
   testSuiteToSpecGraph,
+  verifyTestSuiteWithLeanProofs,
   type LeanUIModule,
   type LeanUISolution,
   type ModuleKind,
+  type PresetKey,
   type RuntimeStateMap,
   type SpatialCanvasLayoutMode,
   type SpecGraph,
@@ -882,6 +892,10 @@ export class LeanUIShellEngine {
       '  leanui verify [--module <name> | --solution]   Run formal invariant & graph verifier',
       '  leanui prove [--module <name>]                 Generate & verify Lean 4 theorems',
       '  leanui test [--module <name>]                  Execute transition & invariant checks',
+      '  leanui test e2e --driver <appium|selenium|playwright|cypress|webdriverio|puppeteer|testcafe|nightwatch|all> [--lang ts|python|java|csharp]',
+      '  leanui test prove [--module <name>]            Verify Lean 4 formal proof obligations for test suite',
+      '  leanui test samples [--filter <q>]             List testing examples for all 55 presets & 39 solutions',
+      '  leanui test sample <key>                       Execute & prove testing example for any sample project',
       '  leanui debug status | break <node> | step | back | continue | watch <expr> | eval <expr> | state',
       '  leanui sim state | actions | dispatch <action> | set <field> <value> | reset',
       '  leanui trace list | jump <step> | clear',
@@ -1457,6 +1471,120 @@ export class LeanUIShellEngine {
       return {
         exitCode: 0,
         stdout: `${ansi.bold(ansi.cyan(`Aligned Testing Matrix (${profiles.length}/44 targets)`))}\n${rows.join('\n')}`,
+        stderr: ''
+      };
+    }
+
+    if (sub === 'e2e') {
+      const dIdx = args.indexOf('--driver');
+      const rawDriver = (dIdx >= 0 ? args[dIdx + 1] : args[1] && !args[1].startsWith('-') ? args[1] : 'all') || 'all';
+      const lIdx = args.indexOf('--lang');
+      const lang = ((lIdx >= 0 ? args[lIdx + 1] : 'ts') || 'ts') as UniversalE2ELanguage;
+      const outIdx = args.indexOf('--out');
+      const modIdx = args.indexOf('--module');
+      const mod = this.resolveModule(modIdx >= 0 ? args[modIdx + 1] : undefined);
+      if (!mod) return { exitCode: 1, stdout: '', stderr: ansi.red('No active module found for Universal E2E generation.') };
+
+      const allDrivers = listUniversalE2EDrivers();
+      const driverIds: UniversalE2EDriverId[] =
+        rawDriver === 'all'
+          ? allDrivers.map((d) => d.id)
+          : (rawDriver.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean) as UniversalE2EDriverId[]);
+
+      const lines: string[] = [];
+      let totalFiles = 0;
+      for (const drv of driverIds) {
+        const proj = generateUniversalE2EProject({ kind: 'graph', graph: mod.resolved }, drv, {
+          language: lang,
+          suite: sln.testSuites?.[0],
+          includeLeanProofs: true,
+          includeBaselines: true,
+          includeCiWorkflow: true
+        });
+        const baseDir = outIdx >= 0 ? args[outIdx + 1] : `/workspace/tests/e2e-${proj.driverId}-${proj.language}`;
+        for (const [rel, content] of Object.entries(proj.files)) {
+          this.vfs.writeFile(`${baseDir}/${rel}`, content, { cwd: '/', meta: { kind: 'generated', targetId: `e2e-${proj.driverId}` } });
+          totalFiles++;
+        }
+        lines.push(`  ${ansi.green('✓')} ${ansi.cyan(proj.driverId.padEnd(13, ' '))} [${proj.language.padEnd(6, ' ')}] ${proj.profile.label} -> ${baseDir}/ (${Object.keys(proj.files).length} files)`);
+      }
+
+      return {
+        exitCode: 0,
+        stdout: `${ansi.bold(ansi.green(`✓ Generated Universal E2E suites from 1 node graph (${totalFiles} files)`))}\n${lines.join('\n')}`,
+        stderr: ''
+      };
+    }
+
+    if (sub === 'prove') {
+      const modIdx = args.indexOf('--module');
+      const mod = this.resolveModule(modIdx >= 0 ? args[modIdx + 1] : undefined);
+      if (!mod) return { exitCode: 1, stdout: '', stderr: ansi.red('No active module to prove.') };
+      const suite = sln.testSuites?.[0] || {
+        id: `suite_${sanitizeIdent(mod.module.name)}`,
+        name: `${mod.module.name} Proof Suite`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        scenarios: autoGenerateTestsForModule(mod.resolved, { moduleId: mod.module.id, moduleName: mod.module.name })
+      };
+      const proofReport = verifyTestSuiteWithLeanProofs(mod.resolved, suite);
+      const outIdx = args.indexOf('--out');
+      const leanPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/tests/proofs/${sanitizeIdent(mod.module.name)}TestProofs.lean`;
+      this.vfs.writeFile(leanPath, proofReport.leanCode, { cwd: '/', meta: { kind: 'generated', targetId: 'lean' } });
+
+      const rows = proofReport.obligations.map(
+        (ob) =>
+          `  ${ob.status === 'proved' ? ansi.green('✓ PROVED ') : ansi.red('✗ REFUTED')} ${ansi.cyan(ob.theoremName.padEnd(40, ' '))} [${ob.category}] ${ob.detail}`
+      );
+      return {
+        exitCode: proofReport.allProved ? 0 : 1,
+        stdout: `${ansi.bold(ansi.cyan(`λ Lean 4 Test Proof Verification — ${proofReport.provedCount}/${proofReport.totalCount} obligations proved`))}\n${rows.join('\n')}\n${ansi.dim(`Saved Lean 4 proof artifact -> ${leanPath}`)}`,
+        stderr: ''
+      };
+    }
+
+    if (sub === 'samples') {
+      const fIdx = args.indexOf('--filter');
+      const q = (fIdx >= 0 ? args[fIdx + 1] : '').toLowerCase();
+      const all = listAllSampleTestingExamples();
+      const combined = [...all.presets, ...all.solutions].filter(
+        (ex) => !q || ex.key.toLowerCase().includes(q) || ex.title.toLowerCase().includes(q) || ex.domain.toLowerCase().includes(q)
+      );
+      const rows = combined.slice(0, 60).map(
+        (ex) =>
+          `  ${ansi.cyan(ex.key.padEnd(36, ' '))} ${ansi.dim(`[${ex.kind === 'preset' ? 'preset' : 'sln   '}]`)} ${ex.suite.scenarios.length} scenarios · ${ex.recommendedDrivers.slice(0, 4).join(', ')}`
+      );
+      return {
+        exitCode: 0,
+        stdout: `${ansi.bold(ansi.cyan(`Sample Testing Examples (${combined.length}/${all.totalCount} total: ${all.presets.length} presets + ${all.solutions.length} solutions)`))}\n${rows.join('\n')}${combined.length > 60 ? `\n  ${ansi.dim(`... +${combined.length - 60} more (use --filter <keyword> or 'leanui test sample <key>')`)}` : ''}`,
+        stderr: ''
+      };
+    }
+
+    if (sub === 'sample') {
+      const key = args[1];
+      if (!key) {
+        return { exitCode: 1, stdout: '', stderr: ansi.red('Usage: leanui test sample <presetKey|solutionTemplateId>') };
+      }
+      const isPreset = PRESET_LIST.some((p) => p.key === key);
+      const isSln = SOLUTION_TEMPLATES.some((t) => t.id === key);
+      if (!isPreset && !isSln) {
+        return { exitCode: 1, stdout: '', stderr: ansi.red(`Unknown sample '${key}'. Run 'leanui test samples' to list all ${PRESET_LIST.length} presets & ${SOLUTION_TEMPLATES.length} solution templates.`) };
+      }
+      const example = isPreset
+        ? buildTestingExampleForPreset(key as PresetKey)
+        : buildTestingExampleForSolutionTemplate(key);
+      const exec = executeAndProveSampleTestingExample(example);
+      return {
+        exitCode: exec.headlessResult.failedScenarios === 0 && exec.leanProofReport.allProved ? 0 : 1,
+        stdout: [
+          ansi.bold(ansi.cyan(`🧪 Sample Testing Example: ${example.title} (${example.key})`)),
+          `  Domain:      ${example.domain}`,
+          `  Drivers:     ${example.recommendedDrivers.join(', ')}`,
+          `  Headless:    ${exec.headlessResult.passedScenarios}/${exec.headlessResult.totalScenarios} passed (${exec.headlessResult.passRatePct}%) · Coverage ${exec.headlessResult.coverage.overallPct}%`,
+          `  Lean 4:      ${exec.leanProofReport.provedCount}/${exec.leanProofReport.totalCount} proof obligations proved (${exec.leanProofReport.allProved ? 'ALL PROVED' : 'COUNTEREXAMPLES'})`,
+          `  Proof Focus: ${example.leanProofFocus}`
+        ].join('\n'),
         stderr: ''
       };
     }

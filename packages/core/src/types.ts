@@ -5725,7 +5725,12 @@ export type PresetKey =
   | 'vector_design_saas_studio'
   | 'design_component_kit_studio'
   | 'os_hardware_mobile_studio'
-  | 'framework_ux_studio';
+  | 'framework_ux_studio'
+  | 'e2e_ecommerce_checkout_testing'
+  | 'e2e_auth_rbac_security_testing'
+  | 'appium_mobile_banking_testing'
+  | 'visual_diff_design_system_testing'
+  | 'lean_proof_driven_testing_lab';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;
@@ -6132,7 +6137,8 @@ export interface SolutionTemplateMeta {
     | 'Data & Cloud'
     | 'Showcase'
     | 'Hyper-Scale'
-    | 'Scratchpad';
+    | 'Scratchpad'
+    | 'Testing & E2E';
   description: string;
   badge: string;
   projectsSummary: string[];

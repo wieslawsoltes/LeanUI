@@ -3358,7 +3358,12 @@ function loadPreset(key: PresetKey): void {
     vector_design_saas_studio: 'mod_vector_design_saas_studio',
     design_component_kit_studio: 'mod_design_component_kit_studio',
     os_hardware_mobile_studio: 'mod_os_hardware_mobile_studio',
-    framework_ux_studio: 'mod_framework_ux_studio'
+    framework_ux_studio: 'mod_framework_ux_studio',
+    e2e_ecommerce_checkout_testing: 'mod_e2e_ecommerce_checkout_testing',
+    e2e_auth_rbac_security_testing: 'mod_e2e_auth_rbac_security_testing',
+    appium_mobile_banking_testing: 'mod_appium_mobile_banking_testing',
+    visual_diff_design_system_testing: 'mod_visual_diff_design_system_testing',
+    lean_proof_driven_testing_lab: 'mod_lean_proof_driven_testing_lab'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;

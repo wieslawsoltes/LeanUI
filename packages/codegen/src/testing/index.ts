@@ -31,6 +31,8 @@ export {
   type TestFrameworkOption
 };
 
+export * from './e2e-universal.js';
+
 export interface TestProjectGenerationOptions {
   /** Override the unit/headless UI test framework ID from the target's `unitFrameworks`. */
   unitFramework?: string;

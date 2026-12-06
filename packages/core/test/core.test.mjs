@@ -1102,7 +1102,7 @@ test('Phase 3: diffSpecGraphs detects added, modified, removed nodes, edges & pr
 });
 
 test('Solution templates (30), Project templates (17), Item templates (49), blank solution, nested folders & lossless save/load round-trip', () => {
-  assert.equal(SOLUTION_TEMPLATES.length, 34);
+  assert.equal(SOLUTION_TEMPLATES.length, 39);
   assert.equal(PROJECT_TEMPLATES.length, 19);
   assert.equal(MODULE_TEMPLATES.length, 55);
 
