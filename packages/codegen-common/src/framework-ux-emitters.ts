@@ -18,7 +18,11 @@ import {
   type FrameworkUxGraphSummary,
   type SpecGraph
 } from '@leanui/core';
-import { quotedCString, toCamelCase, toSnakeCase } from './ui-ir.js';
+import { fmtFloatLiteral, quotedCString, quotedDartString, quotedTclString, quotedVbString, toCamelCase, toSnakeCase } from './ui-ir.js';
+
+function safeInlineJson(value: unknown): string {
+  return JSON.stringify(value).replace(/<\/script>/gi, '<\\/script>');
+}
 
 function emitSwiftFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary, framework: 'SwiftUI' | 'UIKit' | 'AppKit'): string {
   const routes = sum.routes.length ? sum.routes : [{ name: 'Home', path: '/', title: 'Home', deepLinkUri: 'leanui://home', requiresAuth: false }];
@@ -311,7 +315,7 @@ function emitHtmlFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): st
     `window.__LEANUI_FRAMEWORK_UX__ = Object.freeze({`,
     `  app: ${quotedCString(appIdent)},`,
     `  pillars: [${sum.activePillars.map(quotedCString).join(', ')}],`,
-    `  routes: ${JSON.stringify(sum.routes.map((r) => ({ path: r.path, deepLink: r.deepLinkUri, requiresAuth: r.requiresAuth })))},`,
+    `  routes: ${safeInlineJson(sum.routes.map((r) => ({ path: r.path, deepLink: r.deepLinkUri, requiresAuth: r.requiresAuth })))},`,
     `  spring: { stiffness: ${spring0?.stiffness ?? 280}, damping: ${spring0?.damping ?? 24} },`,
     `  locale: ${quotedCString(sum.a11yControllers[0]?.defaultLocale || 'en-US')},`,
     `  rtl: ${sum.a11yControllers[0]?.rtlEnabled ? 'true' : 'false'},`,
@@ -330,7 +334,7 @@ function emitCppOrCFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary, t
       ``,
       `/* LeanUI Cross-Framework Modern UI Layer (${targetLabel} · C11) */`,
       `static void ${p}_step_spring(double* val, double* vel, double target, double dt) {`,
-      `    double a = -(${spring0?.stiffness ?? 280}.0) * (*val - target) - (${spring0?.damping ?? 24}.0) * (*vel);`,
+      `    double a = -(${fmtFloatLiteral(Number(spring0?.stiffness ?? 280))}) * (*val - target) - (${fmtFloatLiteral(Number(spring0?.damping ?? 24))}) * (*vel);`,
       `    *vel += a * dt; *val += (*vel) * dt;`,
       `}`,
       `static const char* ${p}_resolve_breakpoint(int w) { return w < 600 ? "compact" : (w < 960 ? "medium" : "expanded"); }`,
@@ -352,8 +356,8 @@ function emitCppOrCFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary, t
     `#pragma once`,
     `#include <utility>`,
     `namespace ${p}_ux {`,
-    `inline constexpr double kSpringStiffness = ${spring0?.stiffness ?? 280}.0;`,
-    `inline constexpr double kSpringDamping = ${spring0?.damping ?? 24}.0;`,
+    `inline constexpr double kSpringStiffness = ${fmtFloatLiteral(Number(spring0?.stiffness ?? 280))};`,
+    `inline constexpr double kSpringDamping = ${fmtFloatLiteral(Number(spring0?.damping ?? 24))};`,
     `inline constexpr int kA11yMinTargetPx = ${sum.a11yNodes[0]?.minTargetPx ?? 44};`,
     `inline constexpr int kVirtualItemCount = ${vl?.itemCount ?? 10000};`,
     `inline constexpr int kVirtualItemHeightPx = ${vl?.itemHeightPx ?? 44};`,
@@ -375,6 +379,7 @@ function emitCppOrCFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary, t
 
 function emitLeanFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): string {
   const routes = sum.routes.length ? sum.routes : [{ name: 'Home', path: '/', requiresAuth: false }];
+  const uniqueRoutes = Array.from(new Set(routes.map((r) => toCamelCase(sanitizeIdent(r.name, 'route')))));
   const spring0 = sum.animations[0];
   const a11y0 = sum.a11yNodes[0];
   return [
@@ -382,7 +387,7 @@ function emitLeanFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): st
     `/-- LeanUI Cross-Framework Modern UI Formal Layer (${sum.activePillars.join(', ')}) -/`,
     `namespace ${appIdent}FrameworkUx`,
     `inductive AppRoute where`,
-    ...routes.map((r) => `  | ${toCamelCase(sanitizeIdent(r.name, 'route'))}`),
+    ...uniqueRoutes.map((r) => `  | ${r}`),
     `  deriving Repr, BEq, DecidableEq`,
     `def springStiffness : Nat := ${Math.max(1, Math.round(spring0?.stiffness ?? 280))}`,
     `def springDamping : Nat := ${Math.max(1, Math.round(spring0?.damping ?? 24))}`,
@@ -394,7 +399,7 @@ function emitLeanFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): st
   ].join('\n');
 }
 
-function emitSystemsFrameworkUx(targetId: string, appIdent: string, sum: FrameworkUxGraphSummary): string {
+function emitSystemsFrameworkUx(targetId: string, appIdent: string, sum: FrameworkUxGraphSummary, options?: Record<string, unknown>): string {
   const spring0 = sum.animations[0];
   const vl = sum.virtualLists[0];
   if (targetId === 'flash') {
@@ -420,9 +425,10 @@ function emitSystemsFrameworkUx(targetId: string, appIdent: string, sum: Framewo
     ].join('\n');
   }
   if (targetId === 'cobol') {
+    const cm = options?.sourceFormat === 'fixed' ? '      *' : '       *>';
     return [
       ``,
-      `      * LEANUI CROSS-FRAMEWORK MODERN UI LAYER (COBOL)`,
+      `${cm} LEANUI CROSS-FRAMEWORK MODERN UI LAYER (COBOL)`,
       `       01 WS-UX-CONFIG.`,
       `          05 WS-UX-ROUTE-CNT      PIC 9(4) VALUE ${Math.max(1, sum.routes.length)}.`,
       `          05 WS-UX-SPRING-DAMP    PIC 9(4) VALUE ${Math.round(spring0?.damping ?? 24)}.`,
@@ -438,8 +444,8 @@ function emitSystemsFrameworkUx(targetId: string, appIdent: string, sum: Framewo
     `! LeanUI Cross-Framework Modern UI Layer (Fortran 2018)`,
     `module ${mod}`,
     `  implicit none`,
-    `  real(8), parameter :: SPRING_STIFFNESS = ${spring0?.stiffness ?? 280}.0d0`,
-    `  real(8), parameter :: SPRING_DAMPING = ${spring0?.damping ?? 24}.0d0`,
+    `  real(8), parameter :: SPRING_STIFFNESS = ${fmtFloatLiteral(Number(spring0?.stiffness ?? 280), 'd0')}`,
+    `  real(8), parameter :: SPRING_DAMPING = ${fmtFloatLiteral(Number(spring0?.damping ?? 24), 'd0')}`,
     `  integer, parameter :: VIRTUAL_ITEM_COUNT = ${vl?.itemCount ?? 10000}`,
     `contains`,
     `  pure subroutine step_spring(val, vel, target, dt)`,
@@ -473,16 +479,16 @@ function emitVbNetFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary, fr
     `    Public NotInheritable Class ${appIdent}UxCoordinator`,
     `        Public ReadOnly BackStack As New Stack(Of String)()`,
     `        Public Property Authenticated As Boolean = True`,
-    `        Public Property LocaleCode As String = ${JSON.stringify(locale)}`,
+    `        Public Property LocaleCode As String = ${quotedVbString(locale)}`,
     `        Public Property IsRtl As Boolean = ${sum.a11yControllers[0]?.rtlEnabled ? 'True' : 'False'}`,
     `        Public Property ReducedMotion As Boolean = ${sum.a11yControllers[0]?.reducedMotion ? 'True' : 'False'}`,
-    `        Public Const SpringStiffness As Double = ${spring0?.stiffness ?? 280}R`,
-    `        Public Const SpringDamping As Double = ${spring0?.damping ?? 24}R`,
+    `        Public Const SpringStiffness As Double = ${fmtFloatLiteral(Number(spring0?.stiffness ?? 280), 'R')}`,
+    `        Public Const SpringDamping As Double = ${fmtFloatLiteral(Number(spring0?.damping ?? 24), 'R')}`,
     `        Public Const VirtualItemCount As Integer = ${vl?.itemCount ?? 10000}`,
-    `        Public Const VirtualItemHeight As Double = ${vl?.itemHeightPx ?? 44}R`,
+    `        Public Const VirtualItemHeight As Double = ${fmtFloatLiteral(Number(vl?.itemHeightPx ?? 44), 'R')}`,
     ``,
     `        Public Sub New()`,
-    `            BackStack.Push(${JSON.stringify(routes[0].path)})`,
+    `            BackStack.Push(${quotedVbString(routes[0].path)})`,
     `        End Sub`,
     ``,
     `        Public Function Navigate(ByVal path As String, Optional ByVal requiresAuth As Boolean = False) As Boolean`,
@@ -626,8 +632,8 @@ function emitPythonFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): 
     `# LeanUI Cross-Framework Modern UI Layer (Textual · Python)`,
     `# Pillars: ${sum.activePillars.join(', ')}`,
     `# =========================================================================`,
-    `UX_SPRING_STIFFNESS: float = ${spring0?.stiffness ?? 280}.0`,
-    `UX_SPRING_DAMPING: float = ${spring0?.damping ?? 24}.0`,
+    `UX_SPRING_STIFFNESS: float = ${fmtFloatLiteral(Number(spring0?.stiffness ?? 280))}`,
+    `UX_SPRING_DAMPING: float = ${fmtFloatLiteral(Number(spring0?.damping ?? 24))}`,
     `UX_VIRTUAL_ITEM_COUNT: int = ${vl?.itemCount ?? 10000}`,
     `UX_DEFAULT_ROUTE: str = ${JSON.stringify(routes[0].path)}`,
     ``,
@@ -649,7 +655,7 @@ function emitDartFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): st
   const vl = sum.virtualLists[0];
   const i18n0 = sum.locales[0];
   const locale = sum.a11yControllers[0]?.defaultLocale || i18n0?.localeCode || 'en-US';
-  const isRtl = i18n0?.direction === 'rtl';
+  const isRtl = Boolean(sum.a11yControllers[0]?.rtlEnabled || i18n0?.direction === 'rtl');
   return [
     `import 'package:flutter/physics.dart';`,
     ``,
@@ -660,14 +666,14 @@ function emitDartFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): st
     `class ${appIdent}FrameworkUx {`,
     `  static const SpringDescription defaultSpring = SpringDescription(`,
     `    mass: 1.0,`,
-    `    stiffness: ${spring0?.stiffness ?? 280}.0,`,
-    `    damping: ${spring0?.damping ?? 24}.0,`,
+    `    stiffness: ${fmtFloatLiteral(Number(spring0?.stiffness ?? 280))},`,
+    `    damping: ${fmtFloatLiteral(Number(spring0?.damping ?? 24))},`,
     `  );`,
     `  static const int virtualItemCount = ${vl?.itemCount ?? 10000};`,
-    `  static const String defaultRoute = '${routes[0].path.replace(/'/g, "\\'")}';`,
-    `  static const String defaultLocale = '${locale.replace(/'/g, "\\'")}';`,
+    `  static const String defaultRoute = ${quotedDartString(routes[0].path)};`,
+    `  static const String defaultLocale = ${quotedDartString(locale)};`,
     `  static const bool isRtl = ${isRtl ? 'true' : 'false'};`,
-    `  static const List<String> routes = <String>[${routes.map((r) => `'${r.path.replace(/'/g, "\\'")}'`).join(', ')}];`,
+    `  static const List<String> routes = <String>[${routes.map((r) => quotedDartString(r.path)).join(', ')}];`,
     ``,
     `  static String classifyBreakpoint(double width) {`,
     `    if (width < 600) return 'Compact';`,
@@ -686,7 +692,7 @@ function emitPlainJsFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary):
   const vl = sum.virtualLists[0];
   const i18n0 = sum.locales[0];
   const locale = sum.a11yControllers[0]?.defaultLocale || i18n0?.localeCode || 'en-US';
-  const isRtl = i18n0?.direction === 'rtl';
+  const isRtl = Boolean(sum.a11yControllers[0]?.rtlEnabled || i18n0?.direction === 'rtl');
   return [
     ``,
     `// =========================================================================`,
@@ -718,9 +724,11 @@ function emitPascalFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): 
   const vl = sum.virtualLists[0];
   const i18n0 = sum.locales[0];
   const locale = (sum.a11yControllers[0]?.defaultLocale || i18n0?.localeCode || 'en-US').replace(/'/g, "''");
-  const isRtl = i18n0?.direction === 'rtl';
+  const isRtl = Boolean(sum.a11yControllers[0]?.rtlEnabled || i18n0?.direction === 'rtl');
   return [
     `unit uFrameworkUx;`,
+    ``,
+    `{$IFDEF FPC}{$MODE DELPHI}{$ENDIF}`,
     ``,
     `{ =========================================================================`,
     `  LeanUI Cross-Framework Modern UI Layer (Delphi / Object Pascal)`,
@@ -729,8 +737,8 @@ function emitPascalFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): 
     `interface`,
     ``,
     `const`,
-    `  UX_SPRING_STIFFNESS = ${spring0?.stiffness ?? 280}.0;`,
-    `  UX_SPRING_DAMPING = ${spring0?.damping ?? 24}.0;`,
+    `  UX_SPRING_STIFFNESS = ${fmtFloatLiteral(Number(spring0?.stiffness ?? 280))};`,
+    `  UX_SPRING_DAMPING = ${fmtFloatLiteral(Number(spring0?.damping ?? 24))};`,
     `  UX_VIRTUAL_ITEM_COUNT = ${vl?.itemCount ?? 10000};`,
     `  UX_DEFAULT_ROUTE = '${routes[0].path.replace(/'/g, "''")}';`,
     `  UX_DEFAULT_LOCALE = '${locale}';`,
@@ -763,18 +771,18 @@ function emitTclFrameworkUx(appIdent: string, sum: FrameworkUxGraphSummary): str
   const vl = sum.virtualLists[0];
   const i18n0 = sum.locales[0];
   const locale = sum.a11yControllers[0]?.defaultLocale || i18n0?.localeCode || 'en-US';
-  const isRtl = i18n0?.direction === 'rtl';
+  const isRtl = Boolean(sum.a11yControllers[0]?.rtlEnabled || i18n0?.direction === 'rtl');
   return [
     `# =========================================================================`,
     `# LeanUI Cross-Framework Modern UI Layer (Tcl / Tk)`,
     `# Pillars: ${sum.activePillars.join(', ')}`,
     `# =========================================================================`,
     `namespace eval ::LeanUI::${appIdent}FrameworkUx {`,
-    `  variable spring_stiffness ${spring0?.stiffness ?? 280}.0`,
-    `  variable spring_damping ${spring0?.damping ?? 24}.0`,
+    `  variable spring_stiffness ${fmtFloatLiteral(Number(spring0?.stiffness ?? 280))}`,
+    `  variable spring_damping ${fmtFloatLiteral(Number(spring0?.damping ?? 24))}`,
     `  variable virtual_item_count ${vl?.itemCount ?? 10000}`,
-    `  variable default_route ${JSON.stringify(routes[0].path)}`,
-    `  variable default_locale ${JSON.stringify(locale)}`,
+    `  variable default_route ${quotedTclString(routes[0].path)}`,
+    `  variable default_locale ${quotedTclString(locale)}`,
     `  variable is_rtl ${isRtl ? '1' : '0'}`,
     ``,
     `  proc classify_breakpoint {width} {`,
@@ -797,6 +805,7 @@ export function emitFrameworkUxForTarget(
   if (!sum.hasFrameworkUx) return '';
   const appIdent = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
   const isVbNet = options?.language === 'vbnet';
+  const isObjC = options?.language === 'objc';
 
   switch (targetId) {
     case 'lean': return emitLeanFrameworkUx(appIdent, sum);
@@ -813,8 +822,8 @@ export function emitFrameworkUxForTarget(
     case 'react_native': return emitTypeScriptFrameworkUx(appIdent, sum, 'React Native');
     case 'flutter': return emitDartFrameworkUx(appIdent, sum);
     case 'swiftui': return emitSwiftFrameworkUx(appIdent, sum, 'SwiftUI');
-    case 'ios_uikit': return emitSwiftFrameworkUx(appIdent, sum, 'UIKit');
-    case 'appkit': return emitSwiftFrameworkUx(appIdent, sum, 'AppKit');
+    case 'ios_uikit': return isObjC ? emitCppOrCFrameworkUx(appIdent, sum, 'UIKit Objective-C', true) : emitSwiftFrameworkUx(appIdent, sum, 'UIKit');
+    case 'appkit': return isObjC ? emitCppOrCFrameworkUx(appIdent, sum, 'AppKit Objective-C', true) : emitSwiftFrameworkUx(appIdent, sum, 'AppKit');
     case 'android_kotlin': return emitKotlinComposeFrameworkUx(appIdent, sum);
     case 'android_java': return emitJavaFrameworkUx(appIdent, sum);
     case 'uno_reactor': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'Uno Platform 7') : emitCSharpFrameworkUx(appIdent, sum, 'Uno Platform 7 Reactor');
@@ -824,7 +833,7 @@ export function emitFrameworkUxForTarget(
     case 'maui': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, '.NET MAUI') : emitCSharpFrameworkUx(appIdent, sum, '.NET MAUI');
     case 'windows_phone': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'Windows Phone') : emitCSharpFrameworkUx(appIdent, sum, 'Windows Phone');
     case 'vb6': return emitVb6FrameworkUx(appIdent, sum);
-    case 'osprey': return emitOspreyFrameworkUx(appIdent, sum);
+    case 'osprey': return options?.flavor === 'python' ? emitPythonFrameworkUx(appIdent, sum) : emitOspreyFrameworkUx(appIdent, sum);
     case 'ncurses': return emitCppOrCFrameworkUx(appIdent, sum, 'ncurses TUI', options?.language !== 'cpp');
     case 'ftxui': return emitCppOrCFrameworkUx(appIdent, sum, 'FTXUI C++20 TUI', false);
     case 'ratatui': return emitRustFrameworkUx(appIdent, sum);
@@ -833,17 +842,17 @@ export function emitFrameworkUxForTarget(
     case 'terminal_gui': return isVbNet ? emitVbNetFrameworkUx(appIdent, sum, 'Terminal.Gui TUI') : emitCSharpFrameworkUx(appIdent, sum, 'Terminal.Gui TUI');
     case 'ink': return emitTypeScriptFrameworkUx(appIdent, sum, 'Ink React TUI');
     case 'ferroui': return emitRustFrameworkUx(appIdent, sum);
-    case 'win32': return emitCppOrCFrameworkUx(appIdent, sum, 'Win32 API', false);
+    case 'win32': return emitCppOrCFrameworkUx(appIdent, sum, 'Win32 API', options?.language === 'c');
     case 'mfc': return emitCppOrCFrameworkUx(appIdent, sum, 'MFC', false);
     case 'qt': return emitCppOrCFrameworkUx(appIdent, sum, 'Qt 6', false);
-    case 'gtk': return emitCppOrCFrameworkUx(appIdent, sum, 'GTK 4 / Adwaita', false);
+    case 'gtk': return emitCppOrCFrameworkUx(appIdent, sum, 'GTK 4 / Adwaita', options?.binding === 'gtk4_c');
     case 'fltk': return emitCppOrCFrameworkUx(appIdent, sum, 'FLTK', false);
     case 'x11_motif': return emitCppOrCFrameworkUx(appIdent, sum, 'X11 / Motif', true);
     case 'flash':
     case 'win32_asm':
     case 'cobol':
     case 'fortran':
-      return emitSystemsFrameworkUx(targetId, appIdent, sum);
+      return emitSystemsFrameworkUx(targetId, appIdent, sum, options);
     default:
       return '';
   }

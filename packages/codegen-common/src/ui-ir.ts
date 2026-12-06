@@ -249,6 +249,139 @@ export function quotedCString(value: string): string {
   return `"${escapeCString(value)}"`;
 }
 
+export function escapeSwiftString(value: string): string {
+  return escapeCString(value).replace(/\\\(/g, '\\\\(').replace(/\(/g, '(');
+}
+
+export function quotedSwiftString(value: string): string {
+  return `"${String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t')}"`;
+}
+
+export function escapeKotlinString(value: string): string {
+  return escapeCString(value).replace(/\$/g, '\\$');
+}
+
+export function quotedKotlinString(value: string): string {
+  return `"${escapeKotlinString(value)}"`;
+}
+
+export function quotedFortranString(value: string): string {
+  return `"${String(value ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
+}
+
+export function quotedCobolString(value: string): string {
+  return `"${String(value ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
+}
+
+export function quotedDfmString(value: string): string {
+  return `'${String(value ?? '')
+    .replace(/'/g, "''")
+    .replace(/\r?\n/g, "'#13#10'")}'`;
+}
+
+export function quotedVbPropString(value: string): string {
+  return `"${String(value ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
+}
+
+export function escapeJsxText(value: string): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\{/g, '&#123;')
+    .replace(/\}/g, '&#125;');
+}
+
+export function escapeAngularTemplateText(value: string): string {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/`/g, '\\`')
+    .replace(/\$\{/g, '\\${')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/@/g, '&#64;')
+    .replace(/\{/g, '&#123;')
+    .replace(/\}/g, '&#125;');
+}
+
+export function escapePrintfFormat(value: string): string {
+  return escapeCString(value).replace(/%/g, '%%');
+}
+
+export function escapeRustFormat(value: string): string {
+  return escapeCString(value).replace(/\{/g, '{{').replace(/\}/g, '}}');
+}
+
+export function escapeCSharpInterp(value: string): string {
+  return escapeCString(value).replace(/\{/g, '{{').replace(/\}/g, '}}');
+}
+
+export function escapeSingleLineComment(value: string): string {
+  return String(value ?? '').replace(/\r?\n/g, ' ').replace(/--/g, '- -');
+}
+
+export function fmtFloatLiteral(value: number, suffix = ''): string {
+  const n = Number.isFinite(value) ? value : 0;
+  const s = String(n);
+  return `${s.includes('.') || s.includes('e') || s.includes('E') ? s : `${s}.0`}${suffix}`;
+}
+
+const VB_RESERVED_KEYWORDS = new Set([
+  'addhandler', 'addressof', 'alias', 'and', 'andalso', 'as', 'boolean', 'byref', 'byte', 'byval',
+  'call', 'case', 'catch', 'cbool', 'cbyte', 'cchar', 'cdate', 'cdbl', 'cdec', 'char', 'cint',
+  'class', 'clng', 'cobj', 'const', 'continue', 'csbyte', 'cshort', 'csng', 'cstr', 'ctype',
+  'cuint', 'culng', 'cushort', 'date', 'decimal', 'declare', 'default', 'delegate', 'dim',
+  'directcast', 'do', 'double', 'each', 'else', 'elseif', 'end', 'endif', 'enum', 'erase', 'error',
+  'event', 'exit', 'false', 'finally', 'for', 'friend', 'function', 'get', 'gettype', 'getxmlnamespace',
+  'global', 'gosub', 'goto', 'handles', 'if', 'implements', 'imports', 'in', 'inherits', 'integer',
+  'interface', 'is', 'isnot', 'let', 'lib', 'like', 'long', 'loop', 'me', 'mod', 'module',
+  'mustinherit', 'mustoverride', 'mybase', 'myclass', 'namespace', 'narrowing', 'new', 'next',
+  'not', 'nothing', 'notinheritable', 'notoverridable', 'object', 'of', 'on', 'operator', 'option',
+  'optional', 'or', 'orelse', 'out', 'overloads', 'overridable', 'overrides', 'paramarray', 'partial',
+  'private', 'property', 'protected', 'public', 'raiseevent', 'readonly', 'redim', 'rem', 'removehandler',
+  'resume', 'return', 'sbyte', 'select', 'set', 'shadows', 'shared', 'short', 'single', 'static',
+  'step', 'stop', 'string', 'structure', 'sub', 'synclock', 'then', 'throw', 'to', 'true', 'try',
+  'trycast', 'typeof', 'uinteger', 'ulong', 'ushort', 'using', 'variant', 'wend', 'when', 'while',
+  'widening', 'with', 'withevents', 'writeonly', 'xor'
+]);
+
+export function escapeVbIdent(ident: string): string {
+  return VB_RESERVED_KEYWORDS.has(ident.toLowerCase()) ? `[${ident}]` : ident;
+}
+
+function inferAstType(node: ExprAst, ir: CodegenGraphIR): LeanType | undefined {
+  switch (node.kind) {
+    case 'literal':
+      if (node.valueType === 'string') return 'String';
+      if (node.valueType === 'boolean') return 'Bool';
+      return 'Int';
+    case 'ident': {
+      const st = ir.stateByName.get(node.name);
+      if (st) return st.leanType;
+      const cmp = ir.computedByName.get(node.name);
+      if (cmp) return cmp.leanType;
+      if (node.name === 'true' || node.name === 'false') return 'Bool';
+      return undefined;
+    }
+    case 'unary':
+      return node.op === '!' ? 'Bool' : 'Int';
+    case 'binary':
+      if (['==', '===', '!=', '!==', '<', '<=', '>', '>=', '&&', '||', '=>'].includes(node.op)) return 'Bool';
+      if (node.op === '+' && (inferAstType(node.left, ir) === 'String' || inferAstType(node.right, ir) === 'String')) {
+        return 'String';
+      }
+      return 'Int';
+    default:
+      return undefined;
+  }
+}
+
 function classifyViewKind(node: GraphNode): IrViewKind {
   const rec = node as unknown as Record<string, unknown>;
   const k = String(node.kind);
@@ -546,6 +679,9 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
       const esc = colName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       out = out.replace(new RegExp(`\\b${esc}\\.length\\b`, 'g'), pair.countField.ident);
       out = out.replace(new RegExp(`\\b${esc}\\.count\\([^)]*\\)`, 'g'), pair.doneField.ident);
+      out = out.replace(new RegExp(`\\b${esc}\\.any\\([^)]*\\)`, 'g'), `(${pair.doneField.ident} > 0)`);
+      out = out.replace(new RegExp(`\\b${esc}\\.all\\([^)]*\\)`, 'g'), `(${pair.doneField.ident} == ${pair.countField.ident})`);
+      out = out.replace(new RegExp(`\\b${esc}\\.(?:sum|avg|minOf|maxOf)\\([^)]*\\)`, 'g'), pair.countField.ident);
     }
     return out;
   };
@@ -591,7 +727,12 @@ export function buildCodegenGraphIR(graph: SpecGraph): CodegenGraphIR {
     const rawName = String(n.name || n.id);
     const ident = sanitizeIdent(rawName, 'action');
     const rawAssign = String(rec.expr || rec.assignments || rec.effect || '');
-    const parsed = parseActionAssignments(rawAssign);
+    let parsed: ReturnType<typeof parseActionAssignments> = [];
+    try {
+      parsed = parseActionAssignments(rawAssign);
+    } catch {
+      parsed = [];
+    }
     const assignments: IrActionAssignment[] = [];
     for (const a of parsed) {
       const colPair = collectionCountMap.get(a.field) || collectionCountMap.get(sanitizeIdent(a.field, a.field));
@@ -964,7 +1105,7 @@ export function formatCppLiteral(val: string | number | boolean, t: LeanType): s
 
 export function formatSwiftLiteral(val: string | number | boolean, t: LeanType): string {
   if (t === 'Bool') return val ? 'true' : 'false';
-  if (t === 'String') return quotedCString(String(val));
+  if (t === 'String') return quotedSwiftString(String(val));
   if (t === 'Nat') return String(Math.max(0, Math.floor(Number(val) || 0)));
   return String(Math.trunc(Number(val) || 0));
 }
@@ -997,6 +1138,8 @@ function astToCSharp(node: ExprAst, ir: CodegenGraphIR, hint?: LeanType): string
       const r = astToCSharp(node.right, ir);
       if (node.op === '/') return `((${r}) == 0 ? 0 : (${l}) / (${r}))`;
       if (node.op === '%') return `((${r}) == 0 ? 0 : (${l}) % (${r}))`;
+      if (node.op === '**') return `(int)Math.Pow(${l}, ${r})`;
+      if (node.op === '=>') return `(!(${l}) || (${r}))`;
       if (node.op === '-' && hint === 'Nat') return `Math.Max(0, (${l}) - (${r}))`;
       if (node.op === '===') return `((${l}) == (${r}))`;
       if (node.op === '!==') return `((${l}) != (${r}))`;
@@ -1006,18 +1149,41 @@ function astToCSharp(node: ExprAst, ir: CodegenGraphIR, hint?: LeanType): string
       return `((${astToCSharp(node.test, ir)}) ? (${astToCSharp(node.consequent, ir, hint)}) : (${astToCSharp(node.alternate, ir, hint)}))`;
     case 'call': {
       const args = node.args.map((a) => astToCSharp(a, ir));
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return `Math.Min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'max') return `Math.Max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'abs') return `Math.Abs(${args[0] ?? '0'})`;
+        if (fn === 'clamp') return `Math.Min(${args[2] ?? '100'}, Math.Max(${args[1] ?? '0'}, ${args[0] ?? '0'}))`;
+        if (fn === 'pow') return `(int)Math.Pow(${args[0] ?? '0'}, ${args[1] ?? '1'})`;
+        if (fn === 'implies') return `(!(${args[0] ?? 'true'}) || (${args[1] ?? 'true'}))`;
+        if (fn === 'iff') return `((${args[0] ?? 'true'}) == (${args[1] ?? 'true'}))`;
+        if (fn === 'xor') return `((${args[0] ?? 'false'}) != (${args[1] ?? 'false'}))`;
+        if (fn === 'between') return `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) && (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))`;
+        if (fn === 'len') return `((${args[0] ?? '""'})?.Length ?? 0)`;
+        if (fn === 'toString') return `(${args[0] ?? '0'}).ToString()`;
+        if (fn === 'trim') return `(${args[0] ?? '""'} ?? "").Trim()`;
+        if (fn === 'toLower') return `(${args[0] ?? '""'} ?? "").ToLowerInvariant()`;
+        if (fn === 'toUpper') return `(${args[0] ?? '""'} ?? "").ToUpperInvariant()`;
+        if (fn === 'contains') return `(${args[0] ?? '""'} ?? "").Contains(${args[1] ?? '""'})`;
+        if (fn === 'startsWith') return `(${args[0] ?? '""'} ?? "").StartsWith(${args[1] ?? '""'})`;
+        if (fn === 'endsWith') return `(${args[0] ?? '""'} ?? "").EndsWith(${args[1] ?? '""'})`;
+      }
       if (node.callee.kind === 'member') {
         const m = node.callee.property;
         if (node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
           if (m === 'min') return `Math.Min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
           if (m === 'max') return `Math.Max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
           if (m === 'abs') return `Math.Abs(${args[0] ?? '0'})`;
+          if (m === 'pow') return `(int)Math.Pow(${args[0] ?? '0'}, ${args[1] ?? '1'})`;
         }
         const target = astToCSharp(node.callee.object, ir);
         if (m === 'trim') return `(${target} ?? "").Trim()`;
         if (m === 'toLowerCase') return `(${target} ?? "").ToLowerInvariant()`;
         if (m === 'toUpperCase') return `(${target} ?? "").ToUpperInvariant()`;
         if (m === 'includes' || m === 'contains') return `(${target} ?? "").Contains(${args[0] ?? '""'})`;
+        if (m === 'startsWith') return `(${target} ?? "").StartsWith(${args[0] ?? '""'})`;
+        if (m === 'endsWith') return `(${target} ?? "").EndsWith(${args[0] ?? '""'})`;
       }
       return args[0] ?? '0';
     }
@@ -1067,6 +1233,9 @@ function astToCpp(node: ExprAst, ir: CodegenGraphIR, opts?: { selfPrefix?: strin
       const r = astToCpp(node.right, ir, opts);
       if (node.op === '/') return `((${r}) == 0 ? 0 : (${l}) / (${r}))`;
       if (node.op === '%') return `((${r}) == 0 ? 0 : (${l}) % (${r}))`;
+      if (node.op === '**') return `static_cast<int>(std::pow(${l}, ${r}))`;
+      if (node.op === '=>') return `(!(${l}) || (${r}))`;
+      if (node.op === '??') return `(${l})`;
       if (node.op === '-' && opts?.hint === 'Nat') return `std::max(0, (${l}) - (${r}))`;
       if (node.op === '===') return `((${l}) == (${r}))`;
       if (node.op === '!==') return `((${l}) != (${r}))`;
@@ -1076,11 +1245,30 @@ function astToCpp(node: ExprAst, ir: CodegenGraphIR, opts?: { selfPrefix?: strin
       return `((${astToCpp(node.test, ir, opts)}) ? (${astToCpp(node.consequent, ir, opts)}) : (${astToCpp(node.alternate, ir, opts)}))`;
     case 'call': {
       const args = node.args.map((a) => astToCpp(a, ir, opts));
-      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return `std::min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'max') return `std::max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'abs') return `std::abs(${args[0] ?? '0'})`;
+        if (fn === 'clamp') return `std::min(${args[2] ?? '100'}, std::max(${args[1] ?? '0'}, ${args[0] ?? '0'}))`;
+        if (fn === 'implies') return `(!(${args[0] ?? 'true'}) || (${args[1] ?? 'true'}))`;
+        if (fn === 'iff') return `((${args[0] ?? 'true'}) == (${args[1] ?? 'true'}))`;
+        if (fn === 'xor') return `((${args[0] ?? 'false'}) != (${args[1] ?? 'false'}))`;
+        if (fn === 'between') return `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) && (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))`;
+        if (fn === 'len') return `static_cast<int>((${args[0] ?? 'std::string("")'}).size())`;
+        if (fn === 'toString') return `std::to_string(${args[0] ?? '0'})`;
+        if (fn === 'contains') return `((${args[0] ?? 'std::string("")'}).find(${args[1] ?? 'std::string("")'}) != std::string::npos)`;
+      }
+      if (node.callee.kind === 'member') {
         const m = node.callee.property;
-        if (m === 'min') return `std::min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-        if (m === 'max') return `std::max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-        if (m === 'abs') return `std::abs(${args[0] ?? '0'})`;
+        if (node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+          if (m === 'min') return `std::min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'max') return `std::max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'abs') return `std::abs(${args[0] ?? '0'})`;
+        }
+        const target = astToCpp(node.callee.object, ir, opts);
+        if (m === 'includes' || m === 'contains') return `((${target}).find(${args[0] ?? 'std::string("")'}) != std::string::npos)`;
+        if (m === 'startsWith') return `((${target}).rfind(${args[0] ?? 'std::string("")'}, 0) == 0)`;
       }
       return args[0] ?? '0';
     }
@@ -1110,7 +1298,7 @@ function astToSwift(node: ExprAst, ir: CodegenGraphIR, hint?: LeanType): string 
     case 'literal':
       if (node.valueType === 'boolean') return node.value ? 'true' : 'false';
       if (node.valueType === 'number') return String(Math.trunc(Number(node.value)));
-      return quotedCString(String(node.value));
+      return quotedSwiftString(String(node.value));
     case 'ident': {
       const st = ir.stateByName.get(node.name);
       if (st) return st.camel;
@@ -1133,6 +1321,8 @@ function astToSwift(node: ExprAst, ir: CodegenGraphIR, hint?: LeanType): string 
       const r = astToSwift(node.right, ir);
       if (node.op === '/') return `((${r}) == 0 ? 0 : (${l}) / (${r}))`;
       if (node.op === '%') return `((${r}) == 0 ? 0 : (${l}) % (${r}))`;
+      if (node.op === '=>') return `(!(${l}) || (${r}))`;
+      if (node.op === '**') return `Int(pow(Double(${l}), Double(${r})))`;
       if (node.op === '-' && hint === 'Nat') return `max(0, (${l}) - (${r}))`;
       if (node.op === '===') return `((${l}) == (${r}))`;
       if (node.op === '!==') return `((${l}) != (${r}))`;
@@ -1142,6 +1332,25 @@ function astToSwift(node: ExprAst, ir: CodegenGraphIR, hint?: LeanType): string 
       return `((${astToSwift(node.test, ir)}) ? (${astToSwift(node.consequent, ir, hint)}) : (${astToSwift(node.alternate, ir, hint)}))`;
     case 'call': {
       const args = node.args.map((a) => astToSwift(a, ir));
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'abs') return `abs(${args[0] ?? '0'})`;
+        if (fn === 'clamp') return `min(${args[2] ?? '100'}, max(${args[1] ?? '0'}, ${args[0] ?? '0'}))`;
+        if (fn === 'implies') return `(!(${args[0] ?? 'true'}) || (${args[1] ?? 'true'}))`;
+        if (fn === 'iff') return `((${args[0] ?? 'true'}) == (${args[1] ?? 'true'}))`;
+        if (fn === 'xor') return `((${args[0] ?? 'false'}) != (${args[1] ?? 'false'}))`;
+        if (fn === 'between') return `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) && (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))`;
+        if (fn === 'len') return `(${args[0] ?? '""'}).count`;
+        if (fn === 'toString') return `String(${args[0] ?? '0'})`;
+        if (fn === 'trim') return `(${args[0] ?? '""'}).trimmingCharacters(in: .whitespacesAndNewlines)`;
+        if (fn === 'toLower') return `(${args[0] ?? '""'}).lowercased()`;
+        if (fn === 'toUpper') return `(${args[0] ?? '""'}).uppercased()`;
+        if (fn === 'contains') return `(${args[0] ?? '""'}).contains(${args[1] ?? '""'})`;
+        if (fn === 'startsWith') return `(${args[0] ?? '""'}).hasPrefix(${args[1] ?? '""'})`;
+        if (fn === 'endsWith') return `(${args[0] ?? '""'}).hasSuffix(${args[1] ?? '""'})`;
+      }
       if (node.callee.kind === 'member') {
         const m = node.callee.property;
         if (node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
@@ -1154,6 +1363,8 @@ function astToSwift(node: ExprAst, ir: CodegenGraphIR, hint?: LeanType): string 
         if (m === 'toLowerCase') return `${target}.lowercased()`;
         if (m === 'toUpperCase') return `${target}.uppercased()`;
         if (m === 'includes' || m === 'contains') return `${target}.contains(${args[0] ?? '""'})`;
+        if (m === 'startsWith') return `${target}.hasPrefix(${args[0] ?? '""'})`;
+        if (m === 'endsWith') return `${target}.hasSuffix(${args[0] ?? '""'})`;
       }
       return args[0] ?? '0';
     }
@@ -1178,7 +1389,7 @@ export function transpileExprToSwift(expr: string, ir: CodegenGraphIR, hint?: Le
  * (Kotlin · Java · TypeScript/AS3 · Rust · C · Fortran · COBOL)
  * ========================================================================= */
 
-type TargetExprLang = 'kotlin' | 'java' | 'ts' | 'rust' | 'c' | 'fortran' | 'cobol';
+type TargetExprLang = 'kotlin' | 'java' | 'ts' | 'as3' | 'rust' | 'c' | 'fortran' | 'cobol';
 
 function astToLang(node: ExprAst, ir: CodegenGraphIR, lang: TargetExprLang, selfPrefix: string, hint?: LeanType): string {
   switch (node.kind) {
@@ -1190,20 +1401,30 @@ function astToLang(node: ExprAst, ir: CodegenGraphIR, lang: TargetExprLang, self
       }
       if (node.valueType === 'number') return String(Math.trunc(Number(node.value)));
       if (lang === 'rust') return `String::from(${quotedCString(String(node.value))})`;
+      if (lang === 'kotlin') return quotedKotlinString(String(node.value));
+      if (lang === 'fortran') return quotedFortranString(String(node.value));
+      if (lang === 'cobol') return quotedCobolString(String(node.value));
       return quotedCString(String(node.value));
     case 'ident': {
       const st = ir.stateByName.get(node.name);
       if (st) {
-        if (lang === 'rust' || lang === 'c' || lang === 'fortran') return `${selfPrefix}${st.snake}`;
+        if (lang === 'rust') {
+          const base = `${selfPrefix}${st.snake}`;
+          return st.leanType === 'String' && hint === 'String' ? `${base}.clone()` : base;
+        }
+        if (lang === 'c' || lang === 'fortran') return `${selfPrefix}${st.snake}`;
         if (lang === 'cobol') return `WS-${st.snake.toUpperCase().replace(/_/g, '-')}`;
         return `${selfPrefix}${st.camel}`;
       }
       const cmp = ir.computedByName.get(node.name);
       if (cmp) {
         if (lang === 'c') return `${cmp.snake}(${selfPrefix.replace(/(->|\.)$/, '') || 'vm'})`;
-        if (lang === 'rust' || lang === 'fortran') return `${selfPrefix}${cmp.snake}()`;
+        if (lang === 'fortran') return `compute_${cmp.snake}(${selfPrefix.replace(/%$/, '') || 'st'})`;
+        if (lang === 'rust') return `${selfPrefix}${cmp.snake}()`;
         if (lang === 'cobol') return `WS-${cmp.snake.toUpperCase().replace(/_/g, '-')}`;
         if (lang === 'java') return `${selfPrefix}get${cmp.pascal}()`;
+        if (lang === 'as3') return cmp.camel;
+        if (lang === 'ts' && selfPrefix === 'state.') return `compute_${cmp.snake}(state)`;
         return `${selfPrefix}${cmp.camel}`;
       }
       if (node.name === 'true' || node.name === 'false') {
@@ -1238,7 +1459,32 @@ function astToLang(node: ExprAst, ir: CodegenGraphIR, lang: TargetExprLang, self
     case 'binary': {
       const l = astToLang(node.left, ir, lang, selfPrefix);
       const r = astToLang(node.right, ir, lang, selfPrefix);
-      if (node.op === '/' && lang !== 'fortran' && lang !== 'cobol') {
+      const lt = inferAstType(node.left, ir);
+      const rt = inferAstType(node.right, ir);
+      if (node.op === '=>') {
+        if (lang === 'fortran') return `((.not. (${l})) .or. (${r}))`;
+        if (lang === 'cobol') return `((NOT (${l})) OR (${r}))`;
+        return `(!(${l}) || (${r}))`;
+      }
+      if (node.op === '**') {
+        if (lang === 'fortran') return `((${l}) ** (${r}))`;
+        if (lang === 'rust') return `(${l}).pow((${r}).max(0) as u32)`;
+        if (lang === 'kotlin') return `Math.pow((${l}).toDouble(), (${r}).toDouble()).toInt()`;
+        if (lang === 'java') return `(int)Math.pow(${l}, ${r})`;
+        if (lang === 'ts') return `Math.trunc(Math.pow(${l}, ${r}))`;
+        if (lang === 'as3') return `int(Math.pow(${l}, ${r}))`;
+        if (lang === 'c') return `(${l})`;
+      }
+      if (node.op === '??') {
+        if (lang === 'ts') return `((${l}) ?? (${r}))`;
+        if (lang === 'kotlin') return `((${l}) ?: (${r}))`;
+        return `(${l})`;
+      }
+      if (node.op === '/') {
+        if (lang === 'fortran') return `merge(0, (${l}) / merge(1, (${r}), (${r}) == 0), (${r}) == 0)`;
+        if (lang === 'cobol') return `(${l} / ${r})`;
+        if (lang === 'ts') return `((${r}) === 0 ? 0 : Math.trunc((${l}) / (${r})))`;
+        if (lang === 'as3') return `((${r}) == 0 ? 0 : int((${l}) / (${r})))`;
         return lang === 'rust'
           ? `(if (${r}) == 0 { 0 } else { (${l}) / (${r}) })`
           : lang === 'kotlin'
@@ -1253,6 +1499,15 @@ function astToLang(node: ExprAst, ir: CodegenGraphIR, lang: TargetExprLang, self
             : `((${r}) == 0 ? 0 : (${l}) % (${r}))`;
       }
       if (lang === 'fortran') {
+        if (node.op === '+' && (lt === 'String' || rt === 'String')) {
+          return `(trim(${l}) // trim(${r}))`;
+        }
+        if ((node.op === '==' || node.op === '===') && (lt === 'Bool' || rt === 'Bool')) {
+          return `((${l}) .eqv. (${r}))`;
+        }
+        if ((node.op === '!=' || node.op === '!==') && (lt === 'Bool' || rt === 'Bool')) {
+          return `((${l}) .neqv. (${r}))`;
+        }
         const fOp =
           node.op === '===' || node.op === '==' ? '==' :
           node.op === '!==' || node.op === '!=' ? '/=' :
@@ -1270,12 +1525,19 @@ function astToLang(node: ExprAst, ir: CodegenGraphIR, lang: TargetExprLang, self
           node.op === '||' ? 'OR' : node.op;
         return `(${l} ${cOp} ${r})`;
       }
+      if (lang === 'java' && (lt === 'String' || rt === 'String')) {
+        if (node.op === '==' || node.op === '===') return `java.util.Objects.equals(${l}, ${r})`;
+        if (node.op === '!=' || node.op === '!==') return `(!java.util.Objects.equals(${l}, ${r}))`;
+      }
+      if (lang === 'c' && (lt === 'String' || rt === 'String')) {
+        if (node.op === '==' || node.op === '===') return `(strcmp(${l}, ${r}) == 0)`;
+        if (node.op === '!=' || node.op === '!==') return `(strcmp(${l}, ${r}) != 0)`;
+      }
       const op = node.op === '===' ? '==' : node.op === '!==' ? '!=' : node.op;
       if (op === '-' && hint === 'Nat') {
         if (lang === 'kotlin') return `maxOf(0, (${l}) - (${r}))`;
-        if (lang === 'java') return `Math.max(0, (${l}) - (${r}))`;
+        if (lang === 'java' || lang === 'ts' || lang === 'as3') return `Math.max(0, (${l}) - (${r}))`;
         if (lang === 'rust') return `((${l}) - (${r})).max(0)`;
-        if (lang === 'ts') return `Math.max(0, (${l}) - (${r}))`;
         if (lang === 'c') return `(((${l}) - (${r})) < 0 ? 0 : ((${l}) - (${r})))`;
       }
       return `(${l} ${op} ${r})`;
@@ -1292,26 +1554,128 @@ function astToLang(node: ExprAst, ir: CodegenGraphIR, lang: TargetExprLang, self
     }
     case 'call': {
       const args = node.args.map((a) => astToLang(a, ir, lang, selfPrefix));
-      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+      const emitMin = (x: string, y: string) =>
+        lang === 'kotlin' ? `minOf(${x}, ${y})` :
+        lang === 'rust' ? `(${x}).min(${y})` :
+        lang === 'fortran' ? `min(${x}, ${y})` :
+        lang === 'c' ? `((${x}) < (${y}) ? (${x}) : (${y}))` :
+        `Math.min(${x}, ${y})`;
+      const emitMax = (x: string, y: string) =>
+        lang === 'kotlin' ? `maxOf(${x}, ${y})` :
+        lang === 'rust' ? `(${x}).max(${y})` :
+        lang === 'fortran' ? `max(${x}, ${y})` :
+        lang === 'c' ? `((${x}) > (${y}) ? (${x}) : (${y}))` :
+        `Math.max(${x}, ${y})`;
+      const emitAbs = (x: string) =>
+        lang === 'kotlin' ? `kotlin.math.abs(${x})` :
+        lang === 'rust' ? `(${x}).abs()` :
+        lang === 'fortran' || lang === 'c' ? `abs(${x})` :
+        `Math.abs(${x})`;
+
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return emitMin(args[0] ?? '0', args[1] ?? '0');
+        if (fn === 'max') return emitMax(args[0] ?? '0', args[1] ?? '0');
+        if (fn === 'abs') return emitAbs(args[0] ?? '0');
+        if (fn === 'clamp') return emitMin(args[2] ?? '100', emitMax(args[1] ?? '0', args[0] ?? '0'));
+        if (fn === 'implies') {
+          if (lang === 'fortran') return `((.not. (${args[0] ?? '.true.'})) .or. (${args[1] ?? '.true.'}))`;
+          return `(!(${args[0] ?? 'true'}) || (${args[1] ?? 'true'}))`;
+        }
+        if (fn === 'iff') {
+          if (lang === 'fortran') return `((${args[0] ?? '.true.'}) .eqv. (${args[1] ?? '.true.'}))`;
+          return `((${args[0] ?? 'true'}) == (${args[1] ?? 'true'}))`;
+        }
+        if (fn === 'xor') {
+          if (lang === 'fortran') return `((${args[0] ?? '.false.'}) .neqv. (${args[1] ?? '.false.'}))`;
+          return `((${args[0] ?? 'false'}) != (${args[1] ?? 'false'}))`;
+        }
+        if (fn === 'between') {
+          const andOp = lang === 'fortran' ? '.and.' : '&&';
+          return `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) ${andOp} (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))`;
+        }
+        if (fn === 'len') {
+          if (lang === 'rust') return `((${args[0] ?? '""'}).len() as i64)`;
+          if (lang === 'java') return `(${args[0] ?? '""'}).length()`;
+          if (lang === 'c') return `(int)strlen(${args[0] ?? '""'})`;
+          if (lang === 'fortran') return `len_trim(${args[0] ?? '""'})`;
+          return `(${args[0] ?? '""'}).length`;
+        }
+        if (fn === 'toString') {
+          if (lang === 'rust') return `(${args[0] ?? '0'}).to_string()`;
+          if (lang === 'java') return `String.valueOf(${args[0] ?? '0'})`;
+          if (lang === 'kotlin') return `(${args[0] ?? '0'}).toString()`;
+          if (lang === 'ts' || lang === 'as3') return `String(${args[0] ?? '0'})`;
+        }
+        if (fn === 'trim') {
+          if (lang === 'rust') return `(${args[0] ?? '""'}).trim().to_string()`;
+          if (lang === 'fortran') return `trim(${args[0] ?? '""'})`;
+          return `(${args[0] ?? '""'}).trim()`;
+        }
+        if (fn === 'toLower') {
+          if (lang === 'kotlin') return `(${args[0] ?? '""'}).lowercase()`;
+          if (lang === 'rust') return `(${args[0] ?? '""'}).to_lowercase()`;
+          return `(${args[0] ?? '""'}).toLowerCase()`;
+        }
+        if (fn === 'toUpper') {
+          if (lang === 'kotlin') return `(${args[0] ?? '""'}).uppercase()`;
+          if (lang === 'rust') return `(${args[0] ?? '""'}).to_uppercase()`;
+          return `(${args[0] ?? '""'}).toUpperCase()`;
+        }
+        if (fn === 'contains') {
+          if (lang === 'ts') return `(${args[0] ?? '""'}).includes(${args[1] ?? '""'})`;
+          if (lang === 'as3') return `((${args[0] ?? '""'}).indexOf(${args[1] ?? '""'}) >= 0)`;
+          if (lang === 'c') return `(strstr(${args[0] ?? '""'}, ${args[1] ?? '""'}) != NULL)`;
+          return `(${args[0] ?? '""'}).contains(${args[1] ?? '""'})`;
+        }
+        if (fn === 'startsWith') {
+          if (lang === 'rust') return `(${args[0] ?? '""'}).starts_with(${args[1] ?? '""'})`;
+          if (lang === 'as3') return `((${args[0] ?? '""'}).indexOf(${args[1] ?? '""'}) == 0)`;
+          return `(${args[0] ?? '""'}).startsWith(${args[1] ?? '""'})`;
+        }
+        if (fn === 'endsWith') {
+          if (lang === 'rust') return `(${args[0] ?? '""'}).ends_with(${args[1] ?? '""'})`;
+          return `(${args[0] ?? '""'}).endsWith(${args[1] ?? '""'})`;
+        }
+      }
+      if (node.callee.kind === 'member') {
         const m = node.callee.property;
-        if (lang === 'kotlin') {
-          if (m === 'min') return `minOf(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-          if (m === 'max') return `maxOf(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-          if (m === 'abs') return `kotlin.math.abs(${args[0] ?? '0'})`;
-        } else if (lang === 'rust') {
-          if (m === 'min') return `(${args[0] ?? '0'}).min(${args[1] ?? '0'})`;
-          if (m === 'max') return `(${args[0] ?? '0'}).max(${args[1] ?? '0'})`;
-          if (m === 'abs') return `(${args[0] ?? '0'}).abs()`;
-        } else if (lang === 'fortran') {
-          if (m === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-          if (m === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-          if (m === 'abs') return `abs(${args[0] ?? '0'})`;
-        } else if (lang === 'c') {
-          if (m === 'abs') return `abs(${args[0] ?? '0'})`;
-        } else {
-          if (m === 'min') return `Math.min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-          if (m === 'max') return `Math.max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-          if (m === 'abs') return `Math.abs(${args[0] ?? '0'})`;
+        if (node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+          if (m === 'min') return emitMin(args[0] ?? '0', args[1] ?? '0');
+          if (m === 'max') return emitMax(args[0] ?? '0', args[1] ?? '0');
+          if (m === 'abs') return emitAbs(args[0] ?? '0');
+        }
+        const target = astToLang(node.callee.object, ir, lang, selfPrefix);
+        if (m === 'trim') {
+          if (lang === 'rust') return `(${target}).trim().to_string()`;
+          if (lang === 'fortran') return `trim(${target})`;
+          if (lang === 'as3') return `(${target}).replace(/^\\s+|\\s+$/g, "")`;
+          return `(${target}).trim()`;
+        }
+        if (m === 'toLowerCase') {
+          if (lang === 'kotlin') return `(${target}).lowercase()`;
+          if (lang === 'rust') return `(${target}).to_lowercase()`;
+          return `(${target}).toLowerCase()`;
+        }
+        if (m === 'toUpperCase') {
+          if (lang === 'kotlin') return `(${target}).uppercase()`;
+          if (lang === 'rust') return `(${target}).to_uppercase()`;
+          return `(${target}).toUpperCase()`;
+        }
+        if (m === 'includes' || m === 'contains') {
+          if (lang === 'ts') return `(${target}).includes(${args[0] ?? '""'})`;
+          if (lang === 'as3') return `((${target}).indexOf(${args[0] ?? '""'}) >= 0)`;
+          if (lang === 'c') return `(strstr(${target}, ${args[0] ?? '""'}) != NULL)`;
+          return `(${target}).contains(${args[0] ?? '""'})`;
+        }
+        if (m === 'startsWith') {
+          if (lang === 'rust') return `(${target}).starts_with(${args[0] ?? '""'})`;
+          if (lang === 'as3') return `((${target}).indexOf(${args[0] ?? '""'}) == 0)`;
+          return `(${target}).startsWith(${args[0] ?? '""'})`;
+        }
+        if (m === 'endsWith') {
+          if (lang === 'rust') return `(${target}).ends_with(${args[0] ?? '""'})`;
+          return `(${target}).endsWith(${args[0] ?? '""'})`;
         }
       }
       return args[0] ?? '0';
@@ -1333,8 +1697,9 @@ function transpileExprForLang(
     const out = astToLang(ast, ir, lang, selfPrefix, hint);
     if (hint === 'Nat') {
       if (lang === 'kotlin') return `maxOf(0, ${out})`;
-      if (lang === 'java' || lang === 'ts') return `Math.max(0, ${out})`;
+      if (lang === 'java' || lang === 'ts' || lang === 'as3') return `Math.max(0, ${out})`;
       if (lang === 'rust') return `(${out}).max(0)`;
+      if (lang === 'c') return `((${out}) < 0 ? 0 : (${out}))`;
       if (lang === 'fortran') return `max(0, ${out})`;
     }
     return out;
@@ -1351,6 +1716,8 @@ export const transpileExprToJava = (expr: string, ir: CodegenGraphIR, hint?: Lea
   transpileExprForLang(expr, ir, 'java', selfPrefix, hint);
 export const transpileExprToTs = (expr: string, ir: CodegenGraphIR, hint?: LeanType, selfPrefix = '') =>
   transpileExprForLang(expr, ir, 'ts', selfPrefix, hint);
+export const transpileExprToActionScript = (expr: string, ir: CodegenGraphIR, hint?: LeanType, selfPrefix = '') =>
+  transpileExprForLang(expr, ir, 'as3', selfPrefix, hint);
 export const transpileExprToRust = (expr: string, ir: CodegenGraphIR, hint?: LeanType, selfPrefix = 'self.') =>
   transpileExprForLang(expr, ir, 'rust', selfPrefix, hint);
 export const transpileExprToC = (expr: string, ir: CodegenGraphIR, hint?: LeanType, selfPrefix = 'vm->') =>
@@ -1416,17 +1783,17 @@ function astToVb(
       return quotedVbString(String(node.value));
     case 'ident': {
       const st = ir.stateByName.get(node.name);
-      if (st) return `${selfPrefix}${st.pascal}`;
+      if (st) return `${selfPrefix}${escapeVbIdent(st.pascal)}`;
       const cmp = ir.computedByName.get(node.name);
-      if (cmp) return `${selfPrefix}${cmp.pascal}`;
+      if (cmp) return `${selfPrefix}${escapeVbIdent(cmp.pascal)}`;
       if (node.name === 'true') return 'True';
       if (node.name === 'false') return 'False';
-      return toPascalCase(node.name);
+      return escapeVbIdent(toPascalCase(node.name));
     }
     case 'member': {
       const obj = astToVb(node.object, ir, dialect, selfPrefix);
       if (node.property === 'length') return isVbNet ? `${obj}.Length` : `Len(${obj})`;
-      return `${obj}.${toPascalCase(node.property)}`;
+      return `${obj}.${escapeVbIdent(toPascalCase(node.property))}`;
     }
     case 'unary': {
       const a = astToVb(node.arg, ir, dialect, selfPrefix);
@@ -1435,6 +1802,20 @@ function astToVb(
     case 'binary': {
       const l = astToVb(node.left, ir, dialect, selfPrefix);
       const r = astToVb(node.right, ir, dialect, selfPrefix);
+      const lt = inferAstType(node.left, ir);
+      const rt = inferAstType(node.right, ir);
+      if (node.op === '=>') {
+        return isVbNet ? `((Not (${l})) OrElse (${r}))` : `((Not (${l})) Or (${r}))`;
+      }
+      if (node.op === '**') {
+        return isVbNet ? `CInt(Math.Pow(${l}, ${r}))` : `CLng((${l}) ^ (${r}))`;
+      }
+      if (node.op === '??') return `(${l})`;
+      if (node.op === '+' && (hint === 'String' || lt === 'String' || rt === 'String')) {
+        const ls = lt === 'String' ? l : `CStr(${l})`;
+        const rs = rt === 'String' ? r : `CStr(${r})`;
+        return `(${ls} & ${rs})`;
+      }
       if (node.op === '/') {
         return isVbNet
           ? `If((${r}) = 0, 0, (${l}) \\ (${r}))`
@@ -1466,18 +1847,36 @@ function astToVb(
     }
     case 'call': {
       const args = node.args.map((a) => astToVb(a, ir, dialect, selfPrefix));
+      const emitMin = (x: string, y: string) =>
+        isVbNet ? `Math.Min(${x}, ${y})` : `IIf((${x}) < (${y}), (${x}), (${y}))`;
+      const emitMax = (x: string, y: string) =>
+        isVbNet ? `Math.Max(${x}, ${y})` : `IIf((${x}) > (${y}), (${x}), (${y}))`;
+      const emitAbs = (x: string) => (isVbNet ? `Math.Abs(${x})` : `Abs(${x})`);
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return emitMin(args[0] ?? '0', args[1] ?? '0');
+        if (fn === 'max') return emitMax(args[0] ?? '0', args[1] ?? '0');
+        if (fn === 'abs') return emitAbs(args[0] ?? '0');
+        if (fn === 'clamp') return emitMin(args[2] ?? '100', emitMax(args[1] ?? '0', args[0] ?? '0'));
+        if (fn === 'implies') return isVbNet ? `((Not (${args[0] ?? 'True'})) OrElse (${args[1] ?? 'True'}))` : `((Not (${args[0] ?? 'True'})) Or (${args[1] ?? 'True'}))`;
+        if (fn === 'iff') return `((${args[0] ?? 'True'}) = (${args[1] ?? 'True'}))`;
+        if (fn === 'xor') return `((${args[0] ?? 'False'}) Xor (${args[1] ?? 'False'}))`;
+        if (fn === 'between') return isVbNet ? `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) AndAlso (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))` : `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) And (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))`;
+        if (fn === 'len') return isVbNet ? `(${args[0] ?? '""'}).Length` : `Len(${args[0] ?? '""'})`;
+        if (fn === 'toString') return `CStr(${args[0] ?? '0'})`;
+        if (fn === 'trim') return isVbNet ? `(${args[0] ?? '""'}).Trim()` : `Trim$(${args[0] ?? '""'})`;
+        if (fn === 'toLower') return isVbNet ? `(${args[0] ?? '""'}).ToLowerInvariant()` : `LCase$(${args[0] ?? '""'})`;
+        if (fn === 'toUpper') return isVbNet ? `(${args[0] ?? '""'}).ToUpperInvariant()` : `UCase$(${args[0] ?? '""'})`;
+        if (fn === 'contains') return isVbNet ? `(${args[0] ?? '""'}).Contains(${args[1] ?? '""'})` : `(InStr(1, ${args[0] ?? '""'}, ${args[1] ?? '""'}) > 0)`;
+        if (fn === 'startsWith') return isVbNet ? `(${args[0] ?? '""'}).StartsWith(${args[1] ?? '""'})` : `(Left$(${args[0] ?? '""'}, Len(${args[1] ?? '""'})) = (${args[1] ?? '""'}))`;
+        if (fn === 'endsWith') return isVbNet ? `(${args[0] ?? '""'}).EndsWith(${args[1] ?? '""'})` : `(Right$(${args[0] ?? '""'}, Len(${args[1] ?? '""'})) = (${args[1] ?? '""'}))`;
+      }
       if (node.callee.kind === 'member') {
         const m = node.callee.property;
         if (node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
-          if (isVbNet) {
-            if (m === 'min') return `Math.Min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-            if (m === 'max') return `Math.Max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-            if (m === 'abs') return `Math.Abs(${args[0] ?? '0'})`;
-          } else {
-            if (m === 'min') return `IIf((${args[0] ?? '0'}) < (${args[1] ?? '0'}), (${args[0] ?? '0'}), (${args[1] ?? '0'}))`;
-            if (m === 'max') return `IIf((${args[0] ?? '0'}) > (${args[1] ?? '0'}), (${args[0] ?? '0'}), (${args[1] ?? '0'}))`;
-            if (m === 'abs') return `Abs(${args[0] ?? '0'})`;
-          }
+          if (m === 'min') return emitMin(args[0] ?? '0', args[1] ?? '0');
+          if (m === 'max') return emitMax(args[0] ?? '0', args[1] ?? '0');
+          if (m === 'abs') return emitAbs(args[0] ?? '0');
         }
         const target = astToVb(node.callee.object, ir, dialect, selfPrefix);
         if (m === 'trim') return isVbNet ? `${target}.Trim()` : `Trim$(${target})`;
@@ -1486,6 +1885,8 @@ function astToVb(
         if (m === 'includes' || m === 'contains') {
           return isVbNet ? `${target}.Contains(${args[0] ?? '""'})` : `(InStr(1, ${target}, ${args[0] ?? '""'}) > 0)`;
         }
+        if (m === 'startsWith') return isVbNet ? `${target}.StartsWith(${args[0] ?? '""'})` : `(Left$(${target}, Len(${args[0] ?? '""'})) = (${args[0] ?? '""'}))`;
+        if (m === 'endsWith') return isVbNet ? `${target}.EndsWith(${args[0] ?? '""'})` : `(Right$(${target}, Len(${args[0] ?? '""'})) = (${args[0] ?? '""'}))`;
       }
       return args[0] ?? '0';
     }
@@ -1551,6 +1952,7 @@ export function formatOspreyLiteral(val: unknown, t: LeanType): string {
 }
 
 function astToOsprey(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint?: LeanType): string {
+  const stateArg = selfPrefix.replace(/\.$/, '') || 'state';
   switch (node.kind) {
     case 'literal':
       if (node.valueType === 'boolean') return node.value ? 'true' : 'false';
@@ -1560,7 +1962,7 @@ function astToOsprey(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint
       const st = ir.stateByName.get(node.name);
       if (st) return `${selfPrefix}${st.camel}`;
       const cmp = ir.computedByName.get(node.name);
-      if (cmp) return `${cmp.camel}(state)`;
+      if (cmp) return `${cmp.camel}(${stateArg})`;
       if (node.name === 'true' || node.name === 'false') return node.name;
       return toCamelCase(node.name);
     }
@@ -1571,11 +1973,12 @@ function astToOsprey(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint
     }
     case 'unary': {
       const a = astToOsprey(node.arg, ir, selfPrefix);
-      return node.op === '!' ? `(not (${a}))` : `(-(${a}))`;
+      return node.op === '!' ? `(!(${a}))` : `(-(${a}))`;
     }
     case 'binary': {
       const l = astToOsprey(node.left, ir, selfPrefix);
       const r = astToOsprey(node.right, ir, selfPrefix);
+      if (node.op === '=>') return `(!(${l}) || (${r}))`;
       if (node.op === '/') return `(if (${r}) == 0 then 0 else (${l}) / (${r}))`;
       if (node.op === '%') return `(if (${r}) == 0 then 0 else (${l}) % (${r}))`;
       if (node.op === '-' && hint === 'Nat') return `clampNat((${l}) - (${r}))`;
@@ -1590,6 +1993,18 @@ function astToOsprey(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint
     }
     case 'call': {
       const args = node.args.map((a) => astToOsprey(a, ir, selfPrefix));
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return `minInt(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'max') return `maxInt(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'abs') return `absInt(${args[0] ?? '0'})`;
+        if (fn === 'clamp') return `minInt(${args[2] ?? '100'}, maxInt(${args[1] ?? '0'}, ${args[0] ?? '0'}))`;
+        if (fn === 'implies') return `(!(${args[0] ?? 'true'}) || (${args[1] ?? 'true'}))`;
+        if (fn === 'iff') return `((${args[0] ?? 'true'}) == (${args[1] ?? 'true'}))`;
+        if (fn === 'xor') return `((${args[0] ?? 'false'}) != (${args[1] ?? 'false'}))`;
+        if (fn === 'between') return `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) && (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))`;
+        if (fn === 'len') return `length(${args[0] ?? '""'})`;
+      }
       if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
         const m = node.callee.property;
         if (m === 'min') return `minInt(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
@@ -1669,6 +2084,7 @@ function astToGo(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint?: L
     case 'binary': {
       const l = astToGo(node.left, ir, selfPrefix);
       const r = astToGo(node.right, ir, selfPrefix);
+      if (node.op === '=>') return `(!(${l}) || (${r}))`;
       if (node.op === '/') return `safeDiv(${l}, ${r})`;
       if (node.op === '%') return `safeMod(${l}, ${r})`;
       if (node.op === '-' && hint === 'Nat') return `clampNat((${l}) - (${r}))`;
@@ -1685,6 +2101,18 @@ function astToGo(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint?: L
     }
     case 'call': {
       const args = node.args.map((a) => astToGo(a, ir, selfPrefix));
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'abs') return `absInt(${args[0] ?? '0'})`;
+        if (fn === 'clamp') return `min(${args[2] ?? '100'}, max(${args[1] ?? '0'}, ${args[0] ?? '0'}))`;
+        if (fn === 'implies') return `(!(${args[0] ?? 'true'}) || (${args[1] ?? 'true'}))`;
+        if (fn === 'iff') return `((${args[0] ?? 'true'}) == (${args[1] ?? 'true'}))`;
+        if (fn === 'xor') return `((${args[0] ?? 'false'}) != (${args[1] ?? 'false'}))`;
+        if (fn === 'between') return `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) && (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))`;
+        if (fn === 'len') return `len(${args[0] ?? '""'})`;
+      }
       if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
         const m = node.callee.property;
         if (m === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
@@ -1761,6 +2189,7 @@ function astToPython(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint
     case 'binary': {
       const l = astToPython(node.left, ir, selfPrefix);
       const r = astToPython(node.right, ir, selfPrefix);
+      if (node.op === '=>') return `((not (${l})) or (${r}))`;
       if (node.op === '/') return `(0 if (${r}) == 0 else int((${l}) // (${r})))`;
       if (node.op === '%') return `(0 if (${r}) == 0 else (${l}) % (${r}))`;
       if (node.op === '-' && hint === 'Nat') return `max(0, (${l}) - (${r}))`;
@@ -1780,11 +2209,39 @@ function astToPython(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint
     }
     case 'call': {
       const args = node.args.map((a) => astToPython(a, ir, selfPrefix));
-      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'abs') return `abs(${args[0] ?? '0'})`;
+        if (fn === 'clamp') return `min(${args[2] ?? '100'}, max(${args[1] ?? '0'}, ${args[0] ?? '0'}))`;
+        if (fn === 'implies') return `((not (${args[0] ?? 'True'})) or (${args[1] ?? 'True'}))`;
+        if (fn === 'iff') return `((${args[0] ?? 'True'}) == (${args[1] ?? 'True'}))`;
+        if (fn === 'xor') return `(bool(${args[0] ?? 'False'}) != bool(${args[1] ?? 'False'}))`;
+        if (fn === 'between') return `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) and (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))`;
+        if (fn === 'len') return `len(${args[0] ?? '""'})`;
+        if (fn === 'toString') return `str(${args[0] ?? '0'})`;
+        if (fn === 'trim') return `(${args[0] ?? '""'}).strip()`;
+        if (fn === 'toLower') return `(${args[0] ?? '""'}).lower()`;
+        if (fn === 'toUpper') return `(${args[0] ?? '""'}).upper()`;
+        if (fn === 'contains') return `((${args[1] ?? '""'}) in (${args[0] ?? '""'}))`;
+        if (fn === 'startsWith') return `(${args[0] ?? '""'}).startswith(${args[1] ?? '""'})`;
+        if (fn === 'endsWith') return `(${args[0] ?? '""'}).endswith(${args[1] ?? '""'})`;
+      }
+      if (node.callee.kind === 'member') {
         const m = node.callee.property;
-        if (m === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-        if (m === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-        if (m === 'abs') return `abs(${args[0] ?? '0'})`;
+        if (node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+          if (m === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'abs') return `abs(${args[0] ?? '0'})`;
+        }
+        const target = astToPython(node.callee.object, ir, selfPrefix);
+        if (m === 'trim') return `(${target}).strip()`;
+        if (m === 'toLowerCase') return `(${target}).lower()`;
+        if (m === 'toUpperCase') return `(${target}).upper()`;
+        if (m === 'includes' || m === 'contains') return `((${args[0] ?? '""'}) in (${target}))`;
+        if (m === 'startsWith') return `(${target}).startswith(${args[0] ?? '""'})`;
+        if (m === 'endsWith') return `(${target}).endswith(${args[0] ?? '""'})`;
       }
       return args[0] ?? '0';
     }
@@ -1869,6 +2326,8 @@ function astToDart(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint?:
     case 'binary': {
       const l = astToDart(node.left, ir, selfPrefix);
       const r = astToDart(node.right, ir, selfPrefix);
+      if (node.op === '=>') return `(!(${l}) || (${r}))`;
+      if (node.op === '**') return `math.pow(${l}, ${r}).toInt()`;
       if (node.op === '/') return `((${r}) == 0 ? 0 : ((${l}) ~/ (${r})))`;
       if (node.op === '%') return `((${r}) == 0 ? 0 : ((${l}) % (${r})))`;
       if (node.op === '-' && hint === 'Nat') return `math.max(0, (${l}) - (${r}))`;
@@ -1883,11 +2342,39 @@ function astToDart(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint?:
     }
     case 'call': {
       const args = node.args.map((a) => astToDart(a, ir, selfPrefix));
-      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return `math.min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'max') return `math.max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'abs') return `(${args[0] ?? '0'}).abs()`;
+        if (fn === 'clamp') return `math.min(${args[2] ?? '100'}, math.max(${args[1] ?? '0'}, ${args[0] ?? '0'}))`;
+        if (fn === 'implies') return `(!(${args[0] ?? 'true'}) || (${args[1] ?? 'true'}))`;
+        if (fn === 'iff') return `((${args[0] ?? 'true'}) == (${args[1] ?? 'true'}))`;
+        if (fn === 'xor') return `((${args[0] ?? 'false'}) != (${args[1] ?? 'false'}))`;
+        if (fn === 'between') return `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) && (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))`;
+        if (fn === 'len') return `(${args[0] ?? "''"}).length`;
+        if (fn === 'toString') return `(${args[0] ?? '0'}).toString()`;
+        if (fn === 'trim') return `(${args[0] ?? "''"}).trim()`;
+        if (fn === 'toLower') return `(${args[0] ?? "''"}).toLowerCase()`;
+        if (fn === 'toUpper') return `(${args[0] ?? "''"}).toUpperCase()`;
+        if (fn === 'contains') return `(${args[0] ?? "''"}).contains(${args[1] ?? "''"})`;
+        if (fn === 'startsWith') return `(${args[0] ?? "''"}).startsWith(${args[1] ?? "''"})`;
+        if (fn === 'endsWith') return `(${args[0] ?? "''"}).endsWith(${args[1] ?? "''"})`;
+      }
+      if (node.callee.kind === 'member') {
         const m = node.callee.property;
-        if (m === 'min') return `math.min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-        if (m === 'max') return `math.max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-        if (m === 'abs') return `(${args[0] ?? '0'}).abs()`;
+        if (node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+          if (m === 'min') return `math.min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'max') return `math.max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'abs') return `(${args[0] ?? '0'}).abs()`;
+        }
+        const target = astToDart(node.callee.object, ir, selfPrefix);
+        if (m === 'trim') return `(${target}).trim()`;
+        if (m === 'toLowerCase') return `(${target}).toLowerCase()`;
+        if (m === 'toUpperCase') return `(${target}).toUpperCase()`;
+        if (m === 'includes' || m === 'contains') return `(${target}).contains(${args[0] ?? "''"})`;
+        if (m === 'startsWith') return `(${target}).startsWith(${args[0] ?? "''"})`;
+        if (m === 'endsWith') return `(${target}).endsWith(${args[0] ?? "''"})`;
       }
       return args[0] ?? '0';
     }
@@ -1969,6 +2456,7 @@ function astToPascal(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint
     case 'binary': {
       const l = astToPascal(node.left, ir, selfPrefix);
       const r = astToPascal(node.right, ir, selfPrefix);
+      if (node.op === '=>') return `((not (${l})) or (${r}))`;
       if (node.op === '/') return `SafeDiv(${l}, ${r})`;
       if (node.op === '%') return `SafeMod(${l}, ${r})`;
       if (node.op === '-' && hint === 'Nat') return `Max(0, (${l}) - (${r}))`;
@@ -1988,15 +2476,42 @@ function astToPascal(node: ExprAst, ir: CodegenGraphIR, selfPrefix: string, hint
       const t = astToPascal(node.test, ir, selfPrefix);
       const c = astToPascal(node.consequent, ir, selfPrefix, hint);
       const a = astToPascal(node.alternate, ir, selfPrefix, hint);
+      if (hint === 'Bool' || inferAstType(node.consequent, ir) === 'Bool') {
+        return `(((${t}) and (${c})) or ((not (${t})) and (${a})))`;
+      }
       return `IfThen(${t}, ${c}, ${a})`;
     }
     case 'call': {
       const args = node.args.map((a) => astToPascal(a, ir, selfPrefix));
-      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return `Min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'max') return `Max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'abs') return `Abs(${args[0] ?? '0'})`;
+        if (fn === 'clamp') return `Min(${args[2] ?? '100'}, Max(${args[1] ?? '0'}, ${args[0] ?? '0'}))`;
+        if (fn === 'implies') return `((not (${args[0] ?? 'True'})) or (${args[1] ?? 'True'}))`;
+        if (fn === 'iff') return `((${args[0] ?? 'True'}) = (${args[1] ?? 'True'}))`;
+        if (fn === 'xor') return `((${args[0] ?? 'False'}) xor (${args[1] ?? 'False'}))`;
+        if (fn === 'between') return `(((${args[0] ?? '0'}) >= (${args[1] ?? '0'})) and ((${args[0] ?? '0'}) <= (${args[2] ?? '0'})))`;
+        if (fn === 'len') return `Length(${args[0] ?? "''"})`;
+        if (fn === 'toString') return `IntToStr(${args[0] ?? '0'})`;
+        if (fn === 'trim') return `Trim(${args[0] ?? "''"})`;
+        if (fn === 'toLower') return `LowerCase(${args[0] ?? "''"})`;
+        if (fn === 'toUpper') return `UpperCase(${args[0] ?? "''"})`;
+        if (fn === 'contains') return `(Pos(${args[1] ?? "''"}, ${args[0] ?? "''"}) > 0)`;
+      }
+      if (node.callee.kind === 'member') {
         const m = node.callee.property;
-        if (m === 'min') return `Min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-        if (m === 'max') return `Max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-        if (m === 'abs') return `Abs(${args[0] ?? '0'})`;
+        if (node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+          if (m === 'min') return `Min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'max') return `Max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'abs') return `Abs(${args[0] ?? '0'})`;
+        }
+        const target = astToPascal(node.callee.object, ir, selfPrefix);
+        if (m === 'trim') return `Trim(${target})`;
+        if (m === 'toLowerCase') return `LowerCase(${target})`;
+        if (m === 'toUpperCase') return `UpperCase(${target})`;
+        if (m === 'includes' || m === 'contains') return `(Pos(${args[0] ?? "''"}, ${target}) > 0)`;
       }
       return args[0] ?? '0';
     }
@@ -2032,6 +2547,8 @@ export function quotedTclString(value: string): string {
     .replace(/\$/g, '\\$')
     .replace(/\[/g, '\\[')
     .replace(/\]/g, '\\]')
+    .replace(/\{/g, '\\{')
+    .replace(/\}/g, '\\}')
     .replace(/\r/g, '\\r')
     .replace(/\n/g, '\\n')
     .replace(/\t/g, '\\t')}"`;
@@ -2071,12 +2588,16 @@ function astToTcl(node: ExprAst, ir: CodegenGraphIR, hint?: LeanType): string {
     case 'binary': {
       const l = astToTcl(node.left, ir);
       const r = astToTcl(node.right, ir);
+      const lt = inferAstType(node.left, ir);
+      const rt = inferAstType(node.right, ir);
+      const isStr = lt === 'String' || rt === 'String';
+      if (node.op === '=>') return `(!(${l}) || (${r}))`;
+      if (node.op === '+' && (hint === 'String' || isStr)) {
+        return `[join [list ${l} ${r}] ""]`;
+      }
       if (node.op === '/') return `((${r}) == 0 ? 0 : int((${l}) / (${r})))`;
       if (node.op === '%') return `((${r}) == 0 ? 0 : ((${l}) % (${r})))`;
       if (node.op === '-' && hint === 'Nat') return `max(0, (${l}) - (${r}))`;
-      const isStr =
-        (node.left.kind === 'literal' && node.left.valueType === 'string') ||
-        (node.right.kind === 'literal' && node.right.valueType === 'string');
       const op =
         node.op === '===' || node.op === '=='
           ? isStr
@@ -2097,11 +2618,34 @@ function astToTcl(node: ExprAst, ir: CodegenGraphIR, hint?: LeanType): string {
     }
     case 'call': {
       const args = node.args.map((a) => astToTcl(a, ir));
-      if (node.callee.kind === 'member' && node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+      if (node.callee.kind === 'ident') {
+        const fn = node.callee.name;
+        if (fn === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+        if (fn === 'abs') return `abs(${args[0] ?? '0'})`;
+        if (fn === 'clamp') return `min(${args[2] ?? '100'}, max(${args[1] ?? '0'}, ${args[0] ?? '0'}))`;
+        if (fn === 'implies') return `(!(${args[0] ?? '1'}) || (${args[1] ?? '1'}))`;
+        if (fn === 'iff') return `((${args[0] ?? '1'}) == (${args[1] ?? '1'}))`;
+        if (fn === 'xor') return `((${args[0] ?? '0'}) != (${args[1] ?? '0'}))`;
+        if (fn === 'between') return `((${args[0] ?? '0'}) >= (${args[1] ?? '0'}) && (${args[0] ?? '0'}) <= (${args[2] ?? '0'}))`;
+        if (fn === 'len') return `[string length ${args[0] ?? '""'}]`;
+        if (fn === 'trim') return `[string trim ${args[0] ?? '""'}]`;
+        if (fn === 'toLower') return `[string tolower ${args[0] ?? '""'}]`;
+        if (fn === 'toUpper') return `[string toupper ${args[0] ?? '""'}]`;
+        if (fn === 'contains') return `([string first ${args[1] ?? '""'} ${args[0] ?? '""'}] >= 0)`;
+      }
+      if (node.callee.kind === 'member') {
         const m = node.callee.property;
-        if (m === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-        if (m === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
-        if (m === 'abs') return `abs(${args[0] ?? '0'})`;
+        if (node.callee.object.kind === 'ident' && node.callee.object.name === 'Math') {
+          if (m === 'min') return `min(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'max') return `max(${args[0] ?? '0'}, ${args[1] ?? '0'})`;
+          if (m === 'abs') return `abs(${args[0] ?? '0'})`;
+        }
+        const target = astToTcl(node.callee.object, ir);
+        if (m === 'trim') return `[string trim ${target}]`;
+        if (m === 'toLowerCase') return `[string tolower ${target}]`;
+        if (m === 'toUpperCase') return `[string toupper ${target}]`;
+        if (m === 'includes' || m === 'contains') return `([string first ${args[0] ?? '""'} ${target}] >= 0)`;
       }
       return args[0] ?? '0';
     }

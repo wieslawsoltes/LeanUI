@@ -864,7 +864,7 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
         return syntax === 'rsx' ? wrapRsx('RatingControl', props, []) : wrapBuilder('rating_control', props, []);
       }
       case 'badge': {
-        const bound = getBoundExpr(node.id, 'value');
+        const bound = getBoundExpr(node.id, 'text') ?? getBoundExpr(node.id, 'value');
         const txt = bound ? `format!("{}", ${bound.expr})` : interpolateRsTemplate(node.label, renderCtx);
         const tb =
           syntax === 'rsx'
@@ -1220,7 +1220,8 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
       }
       case 'list':
       case 'table': {
-        const src = resolveEffectiveSource(graph, node.id, 'items');
+        const src = resolveEffectiveSource(graph, node.id, node.kind === 'table' ? 'rows' : 'items')
+          ?? resolveEffectiveSource(graph, node.id, 'items');
         if (src && (src.kind === 'collection' || src.kind === 'datasource')) {
           const info = collectionMap.get(src.name);
           if (info) {

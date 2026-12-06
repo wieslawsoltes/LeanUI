@@ -1,4 +1,4 @@
-import { escapeHtml, escapeInlineScriptString, getAllModules, resolveModuleGraph, type LeanUISolution } from '@leanui/core';
+import { escapeHtml, getAllModules, resolveModuleGraph, type LeanUISolution } from '@leanui/core';
 import { generateStandaloneHtml } from './html-generator.js';
 
 /**
@@ -31,7 +31,12 @@ export function generatePrototypeHtml(solution: LeanUISolution, startModuleId?: 
     (solution.activeModuleId && screens.some((s) => s.id === solution.activeModuleId) ? solution.activeModuleId : null) ||
     screens[0]?.id ||
     '';
-  const payloadJson = escapeInlineScriptString(JSON.stringify({ initialId, screens }));
+  const payloadJson = JSON.stringify({ initialId, screens })
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -93,6 +98,15 @@ const byId = new Map(PROTO.screens.map((s) => [s.id, s]));
 let hist = PROTO.initialId ? [PROTO.initialId] : [];
 let histIdx = 0;
 
+function esc(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function render(transition) {
   const curId = hist[histIdx];
   const screen = byId.get(curId) || PROTO.screens[0];
@@ -103,9 +117,9 @@ function render(transition) {
 
   const rail = document.getElementById('navRail');
   rail.innerHTML = PROTO.screens.map((s) =>
-    '<button type="button" class="nav-item' + (s.id === screen.id ? ' active' : '') + '" data-go="' + s.id + '">' +
-      '<span class="dot" style="background:' + s.color + '"></span>' +
-      '<span>' + s.name + '</span>' +
+    '<button type="button" class="nav-item' + (s.id === screen.id ? ' active' : '') + '" data-go="' + esc(s.id) + '">' +
+      '<span class="dot" style="background:' + esc(s.color) + '"></span>' +
+      '<span>' + esc(s.name) + '</span>' +
     '</button>'
   ).join('');
   rail.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => navigateTo(b.dataset.go, 'fade')));
@@ -119,7 +133,7 @@ function render(transition) {
   rb.innerHTML = screen.outgoing.length
     ? '<span style="font-size:11px;color:#94a3b8">Routes:</span>' + screen.outgoing.map((r) => {
         const dst = byId.get(r.toModuleId);
-        return '<button type="button" class="route-btn" data-go="' + r.toModuleId + '">' + r.label + ' → ' + (dst ? dst.name : r.toModuleId) + '</button>';
+        return '<button type="button" class="route-btn" data-go="' + esc(r.toModuleId) + '">' + esc(r.label) + ' → ' + esc(dst ? dst.name : r.toModuleId) + '</button>';
       }).join('')
     : '';
   rb.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => navigateTo(b.dataset.go, 'slide')));

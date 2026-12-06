@@ -37,12 +37,10 @@ Click **`Export ▾ → Export Wizard (44 Targets)…`** in the Studio top comma
 
 ### Step A — Select Targets
 - Filter by category (`Formal`, `Web`, `Mobile`, `.NET`, `Native`, `TUI`, `Systems`) or search by keyword.
-- Use quick selection presets:
-  - **All 44 Targets** — selects every registered exporter.
-  - **Web + Mobile** — `html`, `vanilla_js`, `react`, `vue`, `angular`, `svelte`, `solid`, `nextjs`, `flutter`, `react_native`, `android_kotlin`, `swiftui`.
-  - **Cross-Platform Desktop** — `winui`, `wpf`, `maui`, `uno_reactor`, `appkit`, `qt`, `gtk`, `fltk`.
-  - **Terminal UI (TUI)** — `ncurses`, `ratatui`, `bubbletea`, `ftxui`, `textual`, `terminal_gui`, `ink`.
-  - **Systems & Formal** — `lean`, `ferroui`, `osprey`, `win32`, `win32_asm`, `cobol`, `fortran`.
+- Use quick selection chips:
+  - **`All (44)`** — selects every registered exporter at once.
+  - **7 Category Chips** — `Formal`, `Web & Rich Media`, `Mobile & Cross-Platform`, `.NET Ecosystem`, `Native OS & Desktop`, `Terminal UI (TUI)`, and `Systems & Mainframe` toggle all targets in that category.
+  - **`Clear`** — deselects all targets so you can hand-pick a custom subset.
 - Toggle individual targets on/off with checkboxes; each card displays its platform summary, language badge, and whether Project/Solution ZIP bundling is supported.
 
 ### Step B — Configure Per-Target Options
@@ -50,9 +48,9 @@ Click **`Export ▾ → Export Wizard (44 Targets)…`** in the Studio top comma
 - Reset any target back to defaults with one click; your configured `CodegenTargetConfigMap` persists in Studio's workspace state and can be copied as exact `@leanui/cli --target-opt` flags!
 
 ### Step C — Choose Bundle Format & Export
-- **Single-Target Project ZIP**: Downloads a ready-to-open project archive for the highlighted target.
+- **Single-Target Project ZIP**: Downloads a ready-to-open project archive for the highlighted target (including wired companion modules).
 - **Solution ZIP (Multi-Screen)**: When working inside a multi-module `LeanUISolution`, packages every module, shared ViewModel, and navigation workflow into a single multi-screen project for the chosen target.
-- **Export All ZIP (`<AppName>-all-targets.zip`)**: Bundles **every selected target** (up to all 26 simultaneously) into one structured archive.
+- **Export All ZIP (`<AppName>-all-targets.zip`)**: Bundles **every selected target** (up to all 44 simultaneously) into one structured archive.
 
 ---
 
@@ -62,10 +60,8 @@ Running **Export All** from the Export Wizard (or via `leanui --export-all-zip <
 
 ```text
 CartCalculator-all-targets.zip
-├── manifest.json                 # Machine-readable metadata: app title, timestamp, targets[], options, file counts
-├── README.md                     # Human-readable summary table of every exported target & build command
-├── specs/
-│   └── CartCalculator.lean       # Formal Lean 4 theorem specification verified before export
+├── manifest.json                 # Machine-readable metadata: generator, scope, appTitle, generatedAt, targetCount, targets[]
+├── README.md                     # Human-readable summary table of every exported target & file counts
 ├── lean/
 │   └── CartCalculator.lean
 ├── html/
@@ -74,13 +70,21 @@ CartCalculator-all-targets.zip
 │   ├── package.json
 │   ├── vite.config.ts
 │   ├── src/components/CartCalculator.tsx
-│   └── ...
+│   └── specs/CartCalculator.lean
+├── vue/
+│   ├── package.json
+│   ├── src/components/CartCalculator.vue
+│   └── specs/CartCalculator.lean
+├── flutter/
+│   ├── pubspec.yaml
+│   ├── lib/main.dart
+│   └── Spec/CartCalculator.lean
 ├── swiftui/
 │   ├── Package.swift
 │   ├── Sources/CartCalculatorApp.swift
 │   ├── Sources/CartCalculatorViewModel.swift
 │   ├── Sources/CartCalculatorView.swift
-│   └── ...
+│   └── Spec/CartCalculator.lean
 ├── android_kotlin/
 │   ├── app/build.gradle.kts
 │   └── app/src/main/java/com/leanui/cart_calculator/CartCalculatorScreen.kt
@@ -91,6 +95,7 @@ CartCalculator-all-targets.zip
 ├── qt/
 │   ├── CMakeLists.txt
 │   ├── Main.qml
+│   ├── resources.qrc
 │   ├── CartCalculatorViewModel.h
 │   └── main.cpp
 ├── win32_asm/
@@ -110,14 +115,16 @@ CartCalculator-all-targets.zip
 ```json
 {
   "generator": "LeanUI",
+  "scope": "graph",
   "appTitle": "CartCalculator",
-  "targetCount": 26,
   "generatedAt": "2026-12-06T12:00:00.000Z",
+  "targetCount": 44,
   "targets": [
     {
       "id": "swiftui",
       "label": "iOS & macOS with SwiftUI (Swift 6)",
       "category": "mobile",
+      "fileCount": 6,
       "options": {
         "artifact": "all",
         "stateMacro": "observable",
@@ -147,6 +154,6 @@ By default, LeanUI runs its static & bounded verifier (`verifyGraph` / `verifySo
 ---
 
 ## Next Steps
-- Automate the exact same 26-target export in terminal & CI: **[02 · CLI Export, CI/CD & MCP Tools →](./02-cli-and-automation-export.md)**
+- Automate the exact same 44-target export in terminal & CI: **[02 · CLI Export, CI/CD & MCP Tools →](./02-cli-and-automation-export.md)**
 - Explore design & diagram exports (`.fig`, `.sketch`, SVG/PDF, Office): **[03 · Design & Diagram Export →](./03-design-and-diagram-export.md)**
-- Browse all 26 dedicated target guides: **[00 · Export Overview & Target Directory →](./00-export-overview.md)**
+- Browse all 44 dedicated target guides: **[00 · Export Overview & Target Directory →](./00-export-overview.md)**

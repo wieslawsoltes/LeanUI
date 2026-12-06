@@ -495,15 +495,24 @@ function emitModuleBody(
     const edge = getIncomingEdge(graph.edges, nodeId, portId);
     if (!edge) return;
     const src = getNodeById(graph.nodes, edge.fromNode);
-    if (src && src.kind === 'state' && !seenSetters.has(src.name)) {
-      seenSetters.add(src.name);
-      inputSetters.push({
-        ctor: `set${toPascalCase(src.name)}`,
-        field: src.name,
-        leanType: src.leanType,
-        clampMin,
-        clampMax
-      });
+    if (src && src.kind === 'state') {
+      if (!seenSetters.has(src.name)) {
+        seenSetters.add(src.name);
+        inputSetters.push({
+          ctor: `set${toPascalCase(src.name)}`,
+          field: src.name,
+          leanType: src.leanType,
+          clampMin,
+          clampMax
+        });
+      } else if (clampMin !== undefined && clampMax !== undefined) {
+        // Preserve slider/rating bounds even if an input already registered this state
+        const existing = inputSetters.find((s) => s.field === src.name);
+        if (existing && existing.clampMin === undefined) {
+          existing.clampMin = clampMin;
+          existing.clampMax = clampMax;
+        }
+      }
     }
   };
   inputs.forEach((n) => registerSetter(n.id, 'value'));

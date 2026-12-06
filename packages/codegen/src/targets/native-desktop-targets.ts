@@ -3,6 +3,7 @@ import {
   buildCodegenGraphIR,
   buildPrefixedZipArchive,
   collectSolutionScreens,
+  escapePrintfFormat,
   escapeXmlAttr,
   formatCppLiteral,
   highlightCppLine,
@@ -174,9 +175,9 @@ export function generateWin32Bundle(graph: SpecGraph, options?: Record<string, u
             `    { std::string s = std::string(${quotedCString(v.label + ' ')}) + leanToStdString(${boundExpr}); ${unicode ? `std::wstring ws(s.begin(), s.end()); SetDlgItemTextW(hwnd, ${macro}, ws.c_str());` : `SetDlgItemTextA(hwnd, ${macro}, s.c_str());`} }`
           );
         } else if (boundType === 'String') {
-          syncLines.push(`    { char buf[256]; snprintf(buf, sizeof(buf), "${v.label.replace(/"/g, '')} %s", ${boundExpr}); SetDlgItemTextA(hwnd, ${macro}, buf); }`);
+          syncLines.push(`    { char buf[256]; snprintf(buf, sizeof(buf), ${quotedCString(`${escapePrintfFormat(v.label)} %s`)}, ${boundExpr}); SetDlgItemTextA(hwnd, ${macro}, buf); }`);
         } else {
-          syncLines.push(`    { char buf[128]; snprintf(buf, sizeof(buf), "${v.label.replace(/"/g, '')} %d", (int)(${boundExpr})); SetDlgItemTextA(hwnd, ${macro}, buf); }`);
+          syncLines.push(`    { char buf[128]; snprintf(buf, sizeof(buf), ${quotedCString(`${escapePrintfFormat(v.label)} %d`)}, (int)(${boundExpr})); SetDlgItemTextA(hwnd, ${macro}, buf); }`);
         }
       }
       y += 30;
@@ -201,6 +202,11 @@ export function generateWin32Bundle(graph: SpecGraph, options?: Record<string, u
           syncLines.push(`    SetDlgItemInt(hwnd, ${macro}, (UINT)g_vm.${st.snake}, ${st.leanType === 'Int' ? 'TRUE' : 'FALSE'});`);
           cmdCases.push(
             `        case ${macro}: if (HIWORD(wParam) == EN_CHANGE) { BOOL ok = FALSE; int val = (int)GetDlgItemInt(hwnd, ${macro}, &ok, TRUE); if (ok) { g_vm.${st.snake} = ${st.leanType === 'Nat' ? 'val < 0 ? 0 : val' : 'val'}; SyncControls(hwnd); } } break;`
+          );
+        } else if (st.leanType === 'Bool') {
+          syncLines.push(`    SetDlgItemTextA(hwnd, ${macro}, g_vm.${st.snake} ? "true" : "false");`);
+          cmdCases.push(
+            `        case ${macro}: if (HIWORD(wParam) == EN_CHANGE) { char buf[32] = {0}; GetDlgItemTextA(hwnd, ${macro}, buf, 32); g_vm.${st.snake} = (strcmp(buf, "true") == 0 || strcmp(buf, "1") == 0); SyncControls(hwnd); } break;`
           );
         } else if (lang === 'cpp') {
           syncLines.push(`    SetDlgItemTextA(hwnd, ${macro}, g_vm.${st.snake}.c_str());`);
@@ -261,11 +267,13 @@ export function generateWin32Bundle(graph: SpecGraph, options?: Record<string, u
       );
       y += 34;
     } else if (v.viewKind === 'progress') {
-      const boundExpr = v.boundComputed
-        ? lang === 'cpp' ? `g_vm.${v.boundComputed.camel}()` : `vm_${v.boundComputed.snake}(&g_vm)`
-        : v.boundState
-          ? `g_vm.${v.boundState.snake}`
-          : lang === 'cpp' ? `g_vm.progressPercent()` : `vm_progress_percent(&g_vm)`;
+      const bound = v.boundComputed ?? v.boundState;
+      const isNum = bound && (bound.leanType === 'Nat' || bound.leanType === 'Int');
+      const boundExpr = isNum
+        ? v.boundComputed
+          ? lang === 'cpp' ? `g_vm.${v.boundComputed.camel}()` : `vm_${v.boundComputed.snake}(&g_vm)`
+          : `g_vm.${v.boundState!.snake}`
+        : lang === 'cpp' ? `g_vm.progressPercent()` : `vm_progress_percent(&g_vm)`;
       createLines.push(
         `        ${cw}(0, ${unicode ? 'PROGRESS_CLASSW' : 'PROGRESS_CLASSA'}, ${L}"", WS_CHILD | WS_VISIBLE, 16, ${y}, 260, 20, hwnd, (HMENU)${macro}, hInst, NULL);`,
         `        ${sendDlgMsg}(hwnd, ${macro}, PBM_SETRANGE32, ${v.min}, ${v.max});`
@@ -312,7 +320,7 @@ export function generateWin32Bundle(graph: SpecGraph, options?: Record<string, u
     `#define WIN32_LEAN_AND_MEAN`,
     `#include <windows.h>`,
     `#include <commctrl.h>`,
-    ...(lang === 'cpp' ? [`#include <algorithm>`, `#include <string>`] : [`#include <stdio.h>`, `#include <stdbool.h>`]),
+    ...(lang === 'cpp' ? [`#include <algorithm>`, `#include <cstdlib>`, `#include <cstring>`, `#include <string>`] : [`#include <stdio.h>`, `#include <stdlib.h>`, `#include <string.h>`, `#include <stdbool.h>`]),
     `#pragma comment(lib, "comctl32.lib")`,
     `#pragma comment(linker, "/manifestdependency:\\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\\"")`,
     ``,
@@ -376,21 +384,24 @@ export function generateWin32Bundle(graph: SpecGraph, options?: Record<string, u
     `}`
   ].join('\n');
 
-  return { ir, lang, source };
+  return { ir, lang, unicode, source };
 }
 
 export function generateWin32Project(graph: SpecGraph, options?: Record<string, unknown>): Record<string, string> {
   const b = generateWin32Bundle(graph, options);
   const ext = b.lang === 'c' ? 'c' : 'cpp';
+  const ehFlag = b.lang === 'cpp' ? ' /EHsc' : '';
+  const uniFlags = b.unicode ? ' /DUNICODE /D_UNICODE' : '';
   return {
     [`main.${ext}`]: b.source,
     'CMakeLists.txt': [
       `cmake_minimum_required(VERSION 3.20)`,
       `project(${b.ir.appIdent}Win32 LANGUAGES ${b.lang === 'c' ? 'C' : 'CXX'})`,
+      ...(b.lang === 'cpp' ? [`set(CMAKE_CXX_STANDARD 17)`] : [`set(CMAKE_C_STANDARD 11)`]),
       `add_executable(${b.ir.appIdent} WIN32 main.${ext})`,
       `target_link_libraries(${b.ir.appIdent} PRIVATE user32 gdi32 comctl32)`
     ].join('\n'),
-    'build.bat': `@echo off\ncl /W4 /EHsc /DUNICODE /D_UNICODE main.${ext} user32.lib gdi32.lib comctl32.lib /Fe:${b.ir.appIdent}.exe\n`,
+    'build.bat': `@echo off\ncl /W4${ehFlag}${uniFlags} main.${ext} user32.lib gdi32.lib comctl32.lib /Fe:${b.ir.appIdent}.exe\n`,
     [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
     'README.md': `# ${b.ir.title} (Pure Win32 API)\n\nCompile with MSVC (\`build.bat\`), MinGW, or CMake.\n`
   };
@@ -504,13 +515,22 @@ export function generateMfcBundle(graph: SpecGraph, options?: Record<string, unk
             `    if (ok) { m_vm.${st.snake} = ${st.leanType === 'Nat' ? 'std::max(0, val)' : 'val'}; SyncViewModelToControls(); }`,
             `}`
           );
+        } else if (st.leanType === 'Bool') {
+          syncLines.push(`    SetDlgItemText(${macro}, m_vm.${st.snake} ? _T("true") : _T("false"));`);
+          handlers.push(
+            `void C${ir.appIdent}Dlg::${fn}() {`,
+            `    if (m_syncing) return;`,
+            `    CString txt; GetDlgItemText(${macro}, txt);`,
+            `    m_vm.${st.snake} = (txt.CompareNoCase(_T("true")) == 0 || txt == _T("1")); SyncViewModelToControls();`,
+            `}`
+          );
         } else {
           syncLines.push(`    SetDlgItemText(${macro}, CString(m_vm.${st.snake}.c_str()));`);
           handlers.push(
             `void C${ir.appIdent}Dlg::${fn}() {`,
             `    if (m_syncing) return;`,
             `    CString txt; GetDlgItemText(${macro}, txt);`,
-            `    m_vm.${st.snake} = CT2A(txt); SyncViewModelToControls();`,
+            `    m_vm.${st.snake} = std::string(CT2A(txt)); SyncViewModelToControls();`,
             `}`
           );
         }
@@ -567,7 +587,9 @@ export function generateMfcBundle(graph: SpecGraph, options?: Record<string, unk
       dluY += 20;
     } else if (v.viewKind === 'progress') {
       rcControls.push(`    CONTROL         "",${macro},"msctls_progress32",WS_BORDER,12,${dluY},160,12`);
-      const bound = v.boundComputed ? `m_vm.${v.boundComputed.camel}()` : v.boundState ? `m_vm.${v.boundState.snake}` : `m_vm.progressPercent()`;
+      const boundNode = v.boundComputed ?? v.boundState;
+      const isNum = boundNode && (boundNode.leanType === 'Nat' || boundNode.leanType === 'Int');
+      const bound = isNum ? (v.boundComputed ? `m_vm.${v.boundComputed.camel}()` : `m_vm.${v.boundState!.snake}`) : `m_vm.progressPercent()`;
       initLines.push(`    SendDlgItemMessage(${macro}, PBM_SETRANGE32, ${v.min}, ${v.max});`);
       syncLines.push(`    SendDlgItemMessage(${macro}, PBM_SETPOS, static_cast<WPARAM>(${bound}), 0);`);
       dluY += 18;
@@ -604,7 +626,9 @@ export function generateMfcBundle(graph: SpecGraph, options?: Record<string, unk
     `#pragma once`,
     `#include <afxwin.h>`,
     `#include <afxdialogex.h>`,
+    `#include <atlconv.h>`,
     `#include <algorithm>`,
+    `#include <cstdlib>`,
     `#include <string>`,
     `#include "resource.h"`,
     ``,
@@ -622,7 +646,16 @@ export function generateMfcBundle(graph: SpecGraph, options?: Record<string, unk
     `private:`,
     `    ${ir.appIdent}ViewModel m_vm;`,
     `    bool m_syncing = false;`,
-    `};`
+    `};`,
+    ...(uiStyle === 'sdi_docview'
+      ? [
+          ``,
+          `class C${ir.appIdent}MainFrame : public CFrameWnd {`,
+          `public:`,
+          `    C${ir.appIdent}MainFrame() { Create(nullptr, _T(${quotedCString(ir.title)})); }`,
+          `};`
+        ]
+      : [])
   ].join('\n');
 
   const source = [
@@ -775,9 +808,9 @@ export function generateQtBundle(graph: SpecGraph, options?: Record<string, unkn
 
   const mapQtExpr = (expr: string, hint: 'Nat' | 'Int' | 'Bool' | 'String') =>
     transpileExprToCpp(expr, ir, { selfPrefix: 'm_', hint })
-      .replace(/m_([a-z0-9_]+)/g, (_, sn) => {
+      .replace(/(?<![A-Za-z0-9_])m_([a-z0-9_]+)/g, (full, sn) => {
         const st = ir.states.find((x) => x.snake === sn);
-        return st ? `m_${st.camel}` : sn;
+        return st ? `m_${st.camel}` : full;
       })
       .replace(/std::string\s*\(([^)]*)\)/g, 'QStringLiteral($1)');
 
@@ -787,6 +820,7 @@ export function generateQtBundle(graph: SpecGraph, options?: Record<string, unkn
     `#include <QObject>`,
     `#include <QString>`,
     `#include <algorithm>`,
+    `#include <cstdlib>`,
     `#include <string>`,
     ``,
     `class ${ir.appIdent}ViewModel : public QObject {`,
@@ -1047,18 +1081,34 @@ export function generateQtProject(graph: SpecGraph, options?: Record<string, unk
     [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
     'README.md': `# ${b.ir.title} (Qt ${b.qtVersion} · ${b.mode === 'qml' ? 'Qt Quick QML' : 'Qt Widgets'})\n\nBuild with CMake:\n\`\`\`bash\ncmake -B build && cmake --build build\n\`\`\`\n`
   };
-  if (b.mode === 'qml') files['Main.qml'] = b.qml;
+  if (b.mode === 'qml') {
+    files['Main.qml'] = b.qml;
+    files['resources.qrc'] = [
+      `<RCC>`,
+      `    <qresource prefix="/">`,
+      `        <file>Main.qml</file>`,
+      `    </qresource>`,
+      `</RCC>`
+    ].join('\n');
+  }
   if (b.buildSystem === 'qmake') {
-    files[`${b.ir.appIdent}.pro`] = `QT += ${b.mode === 'qml' ? 'quick controls2' : 'widgets'}\nCONFIG += c++20\nSOURCES += main.cpp\nHEADERS += ${b.ir.appIdent}ViewModel.h\n`;
+    files[`${b.ir.appIdent}.pro`] = [
+      `QT += ${b.mode === 'qml' ? 'quick quickcontrols2' : 'widgets'}`,
+      `CONFIG += c++20`,
+      `SOURCES += main.cpp`,
+      `HEADERS += ${b.ir.appIdent}ViewModel.h`,
+      ...(b.mode === 'qml' ? [`RESOURCES += resources.qrc`] : [])
+    ].join('\n') + '\n';
   } else {
     files['CMakeLists.txt'] = [
       `cmake_minimum_required(VERSION 3.21)`,
       `project(${b.ir.appIdent}Qt LANGUAGES CXX)`,
       `set(CMAKE_CXX_STANDARD 20)`,
       `set(CMAKE_AUTOMOC ON)`,
-      `find_package(Qt6 REQUIRED COMPONENTS ${b.mode === 'qml' ? 'Quick Controls2' : 'Widgets'})`,
-      `qt_add_executable(${b.ir.appIdent} main.cpp ${b.ir.appIdent}ViewModel.h)`,
-      `target_link_libraries(${b.ir.appIdent} PRIVATE ${b.mode === 'qml' ? 'Qt6::Quick Qt6::Controls2' : 'Qt6::Widgets'})`
+      ...(b.mode === 'qml' ? [`set(CMAKE_AUTORCC ON)`] : []),
+      `find_package(Qt6 REQUIRED COMPONENTS ${b.mode === 'qml' ? 'Quick QuickControls2' : 'Widgets'})`,
+      `qt_add_executable(${b.ir.appIdent} main.cpp ${b.ir.appIdent}ViewModel.h${b.mode === 'qml' ? ' resources.qrc' : ''})`,
+      `target_link_libraries(${b.ir.appIdent} PRIVATE ${b.mode === 'qml' ? 'Qt6::Quick Qt6::QuickControls2' : 'Qt6::Widgets'})`
     ].join('\n');
   }
   return files;
@@ -1243,8 +1293,14 @@ export function generateGtkBundle(graph: SpecGraph, options?: Record<string, unk
       gtkmmCreate.push(`        m_ent_${i} = Gtk::make_managed<Gtk::Entry>(); m_ent_${i}->set_placeholder_text(${quotedCString(v.label)});`);
       if (v.boundState) {
         const st = v.boundState;
+        const parseStmt =
+          st.leanType === 'String'
+            ? `m_vm.${st.snake} = m_ent_${i}->get_text().raw();`
+            : st.leanType === 'Bool'
+              ? `{ auto s = m_ent_${i}->get_text().raw(); m_vm.${st.snake} = (s == "true" || s == "1"); }`
+              : `try { int n = std::stoi(m_ent_${i}->get_text().raw()); m_vm.${st.snake} = ${st.leanType === 'Nat' ? 'std::max(0, n)' : 'n'}; } catch (...) {}`;
         gtkmmCreate.push(
-          `        m_ent_${i}->signal_changed().connect([this]{ if (m_syncing) return; ${st.leanType === 'String' ? `m_vm.${st.snake} = m_ent_${i}->get_text();` : `try { int n = std::stoi(m_ent_${i}->get_text()); m_vm.${st.snake} = ${st.leanType === 'Nat' ? 'std::max(0, n)' : 'n'}; } catch (...) {}`} sync(); });`
+          `        m_ent_${i}->signal_changed().connect([this]{ if (m_syncing) return; ${parseStmt} sync(); });`
         );
         gtkmmSync.push(`        if (m_ent_${i} && !m_ent_${i}->has_focus()) m_ent_${i}->set_text(leanToStdString(m_vm.${st.snake}));`);
       }
@@ -1270,7 +1326,9 @@ export function generateGtkBundle(graph: SpecGraph, options?: Record<string, unk
     } else if (v.viewKind === 'progress') {
       gtkmmDecls.push(`    Gtk::ProgressBar* m_pb_${i} = nullptr;`);
       gtkmmCreate.push(`        m_pb_${i} = Gtk::make_managed<Gtk::ProgressBar>(); m_box.append(*m_pb_${i});`);
-      const bound = v.boundComputed ? `m_vm.${v.boundComputed.camel}()` : v.boundState ? `m_vm.${v.boundState.snake}` : `m_vm.progressPercent()`;
+      const boundNode = v.boundComputed ?? v.boundState;
+      const isNum = boundNode && (boundNode.leanType === 'Nat' || boundNode.leanType === 'Int');
+      const bound = isNum ? (v.boundComputed ? `m_vm.${v.boundComputed.camel}()` : `m_vm.${v.boundState!.snake}`) : `m_vm.progressPercent()`;
       gtkmmSync.push(`        if (m_pb_${i}) m_pb_${i}->set_fraction(std::clamp(static_cast<double>(${bound}) / ${Math.max(1, v.max)}.0, 0.0, 1.0));`);
     } else {
       gtkmmDecls.push(`    Gtk::Label* m_lbl_${i} = nullptr;`);
@@ -1305,7 +1363,9 @@ export function generateGtkBundle(graph: SpecGraph, options?: Record<string, unk
       );
     } else if (v.viewKind === 'progress') {
       gtkCGlobals.push(`static GtkWidget* g_pb_${i} = NULL;`);
-      const bound = v.boundComputed ? `vm_${v.boundComputed.snake}(&g_vm)` : v.boundState ? `g_vm.${v.boundState.snake}` : `vm_progress_percent(&g_vm)`;
+      const boundNode = v.boundComputed ?? v.boundState;
+      const isNum = boundNode && (boundNode.leanType === 'Nat' || boundNode.leanType === 'Int');
+      const bound = isNum ? (v.boundComputed ? `vm_${v.boundComputed.snake}(&g_vm)` : `g_vm.${v.boundState!.snake}`) : `vm_progress_percent(&g_vm)`;
       gtkCCreate.push(`    g_pb_${i} = gtk_progress_bar_new(); gtk_box_append(GTK_BOX(box), g_pb_${i});`);
       gtkCSync.push(`    if (g_pb_${i}) gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(g_pb_${i}), (double)(${bound}) / ${Math.max(1, v.max)}.0);`);
     } else {
@@ -1316,8 +1376,8 @@ export function generateGtkBundle(graph: SpecGraph, options?: Record<string, unk
       if (bound) {
         gtkCSync.push(
           bType === 'String'
-            ? `    if (g_lbl_${i}) { char buf[256]; snprintf(buf, sizeof(buf), "${v.label.replace(/"/g, '')} %s", ${bound}); gtk_label_set_text(GTK_LABEL(g_lbl_${i}), buf); }`
-            : `    if (g_lbl_${i}) { char buf[128]; snprintf(buf, sizeof(buf), "${v.label.replace(/"/g, '')} %d", (int)(${bound})); gtk_label_set_text(GTK_LABEL(g_lbl_${i}), buf); }`
+            ? `    if (g_lbl_${i}) { char buf[256]; snprintf(buf, sizeof(buf), ${quotedCString(`${escapePrintfFormat(v.label)} %s`)}, ${bound}); gtk_label_set_text(GTK_LABEL(g_lbl_${i}), buf); }`
+            : `    if (g_lbl_${i}) { char buf[128]; snprintf(buf, sizeof(buf), ${quotedCString(`${escapePrintfFormat(v.label)} %d`)}, (int)(${bound})); gtk_label_set_text(GTK_LABEL(g_lbl_${i}), buf); }`
         );
       }
     }
@@ -1331,6 +1391,8 @@ export function generateGtkBundle(graph: SpecGraph, options?: Record<string, unk
           ...(adwaita ? [`#include <adwaita.h>`] : []),
           `#include <stdbool.h>`,
           `#include <stdio.h>`,
+          `#include <stdlib.h>`,
+          `#include <string.h>`,
           ``,
           emitCViewModelStruct(ir),
           ...gtkCGlobals,
@@ -1361,9 +1423,10 @@ export function generateGtkBundle(graph: SpecGraph, options?: Record<string, unk
           `}`
         ].join('\n')
       : [
-          `// Auto-generated by LeanUI GTK 4 (gtkmm4 C++20)`,
+          `// Auto-generated by LeanUI GTK 4 (gtkmm4 C++20${adwaita ? ' · GNOME Libadwaita Theme' : ''})`,
           `#include <gtkmm.h>`,
           `#include <algorithm>`,
+          `#include <cstdlib>`,
           `#include <string>`,
           ``,
           emitCppViewModelStruct(ir),
@@ -1416,9 +1479,11 @@ export function generateGtkProject(graph: SpecGraph, options?: Record<string, un
     'README.md': `# ${b.ir.title} (GTK 4 · ${b.binding === 'gtk4_c' ? 'GTK4 C' : 'gtkmm4 C++20'})\n\nBuild with Meson:\n\`\`\`bash\nmeson setup build && meson compile -C build\n\`\`\`\n`
   };
   if (b.buildSystem === 'cmake') {
-    files['CMakeLists.txt'] = `cmake_minimum_required(VERSION 3.20)\nproject(${b.ir.appIdent}GTK)\nfind_package(PkgConfig REQUIRED)\npkg_check_modules(GTK REQUIRED ${b.binding === 'gtk4_c' ? (b.adwaita ? 'libadwaita-1' : 'gtk4') : 'gtkmm-4.0'})\nadd_executable(${b.ir.appSnake} main.${ext})\ntarget_include_directories(${b.ir.appSnake} PRIVATE \${GTK_INCLUDE_DIRS})\ntarget_link_libraries(${b.ir.appSnake} PRIVATE \${GTK_LIBRARIES})\n`;
+    const stdLine = b.binding === 'gtk4_c' ? `set(CMAKE_C_STANDARD 11)\n` : `set(CMAKE_CXX_STANDARD 20)\n`;
+    files['CMakeLists.txt'] = `cmake_minimum_required(VERSION 3.20)\nproject(${b.ir.appIdent}GTK LANGUAGES ${b.binding === 'gtk4_c' ? 'C' : 'CXX'})\n${stdLine}find_package(PkgConfig REQUIRED)\npkg_check_modules(GTK REQUIRED ${b.binding === 'gtk4_c' ? (b.adwaita ? 'libadwaita-1' : 'gtk4') : 'gtkmm-4.0'})\nadd_executable(${b.ir.appSnake} main.${ext})\ntarget_include_directories(${b.ir.appSnake} PRIVATE \${GTK_INCLUDE_DIRS})\ntarget_link_libraries(${b.ir.appSnake} PRIVATE \${GTK_LIBRARIES})\n`;
   } else {
-    files['meson.build'] = `project('${b.ir.appSlug}', '${ext}', version: '0.1.0')\ndep = dependency('${b.binding === 'gtk4_c' ? (b.adwaita ? 'libadwaita-1' : 'gtk4') : 'gtkmm-4.0'}')\nexecutable('${b.ir.appSnake}', 'main.${ext}', dependencies: [dep])\n`;
+    const opts = b.binding === 'gtk4_c' ? `default_options: ['c_std=c11']` : `default_options: ['cpp_std=c++20']`;
+    files['meson.build'] = `project('${b.ir.appSlug}', '${ext}', version: '0.1.0', ${opts})\ndep = dependency('${b.binding === 'gtk4_c' ? (b.adwaita ? 'libadwaita-1' : 'gtk4') : 'gtkmm-4.0'}')\nexecutable('${b.ir.appSnake}', 'main.${ext}', dependencies: [dep])\n`;
   }
   return files;
 }
@@ -1524,7 +1589,7 @@ export function generateLinuxNativeBundle(graph: SpecGraph, options?: Record<str
   flatViews.forEach((v, i) => {
     if (v.viewKind === 'button') {
       motifCreate.push(
-        `    { Widget b = XtVaCreateManagedWidget("btn_${i}", xmPushButtonWidgetClass, rc, XmNlabelString, XmStringCreateLocalized(${quotedCString(v.label)}), NULL);${v.boundAction ? ` XtAddCallback(b, XmNactivateCallback, on_${v.boundAction.snake}, NULL);` : ''} }`
+        `    { XmString s = XmStringCreateLocalized(${quotedCString(v.label)}); Widget b = XtVaCreateManagedWidget("btn_${i}", xmPushButtonWidgetClass, rc, XmNlabelString, s, NULL); XmStringFree(s);${v.boundAction ? ` XtAddCallback(b, XmNactivateCallback, on_${v.boundAction.snake}, NULL);` : ''} }`
       );
     } else if (v.viewKind === 'input') {
       motifGlobals.push(`static Widget g_inp_${i} = NULL;`);
@@ -1570,14 +1635,14 @@ export function generateLinuxNativeBundle(graph: SpecGraph, options?: Record<str
       motifCreate.push(`    XtVaCreateManagedWidget("drw_${i}", xmDrawingAreaWidgetClass, rc, XmNheight, 120, NULL);`);
     } else {
       motifGlobals.push(`static Widget g_lbl_${i} = NULL;`);
-      motifCreate.push(`    g_lbl_${i} = XtVaCreateManagedWidget("lbl_${i}", xmLabelWidgetClass, rc, XmNlabelString, XmStringCreateLocalized(${quotedCString(v.label)}), NULL);`);
+      motifCreate.push(`    { XmString s = XmStringCreateLocalized(${quotedCString(v.label)}); g_lbl_${i} = XtVaCreateManagedWidget("lbl_${i}", xmLabelWidgetClass, rc, XmNlabelString, s, NULL); XmStringFree(s); }`);
       const bound = v.boundComputed ? `vm_${v.boundComputed.snake}(&g_vm)` : v.boundState ? `g_vm.${v.boundState.snake}` : null;
       const bType = v.boundComputed?.leanType ?? v.boundState?.leanType;
       if (bound) {
         motifSync.push(
           bType === 'String'
-            ? `    if (g_lbl_${i}) { char buf[256]; snprintf(buf, sizeof(buf), "${v.label.replace(/"/g, '')} %s", ${bound}); XmString s = XmStringCreateLocalized(buf); XtVaSetValues(g_lbl_${i}, XmNlabelString, s, NULL); XmStringFree(s); }`
-            : `    if (g_lbl_${i}) { char buf[128]; snprintf(buf, sizeof(buf), "${v.label.replace(/"/g, '')} %d", (int)(${bound})); XmString s = XmStringCreateLocalized(buf); XtVaSetValues(g_lbl_${i}, XmNlabelString, s, NULL); XmStringFree(s); }`
+            ? `    if (g_lbl_${i}) { char buf[256]; snprintf(buf, sizeof(buf), ${quotedCString(`${escapePrintfFormat(v.label)} %s`)}, ${bound}); XmString s = XmStringCreateLocalized(buf); XtVaSetValues(g_lbl_${i}, XmNlabelString, s, NULL); XmStringFree(s); }`
+            : `    if (g_lbl_${i}) { char buf[128]; snprintf(buf, sizeof(buf), ${quotedCString(`${escapePrintfFormat(v.label)} %d`)}, (int)(${bound})); XmString s = XmStringCreateLocalized(buf); XtVaSetValues(g_lbl_${i}, XmNlabelString, s, NULL); XmStringFree(s); }`
         );
       }
     }
@@ -1592,6 +1657,7 @@ export function generateLinuxNativeBundle(graph: SpecGraph, options?: Record<str
           `#include <cairo/cairo.h>`,
           `#include <stdio.h>`,
           `#include <stdlib.h>`,
+          `#include <string.h>`,
           `#include <stdbool.h>`,
           ``,
           emitCViewModelStruct(ir),
@@ -1610,7 +1676,7 @@ export function generateLinuxNativeBundle(graph: SpecGraph, options?: Record<str
             const bound = v.boundComputed ? `vm_${v.boundComputed.snake}(&g_vm)` : v.boundState ? `g_vm.${v.boundState.snake}` : null;
             const bType = v.boundComputed?.leanType ?? v.boundState?.leanType;
             if (bound && bType !== 'String') {
-              return `    { char line[128]; snprintf(line, sizeof(line), "${v.label.replace(/"/g, '')} %d", (int)(${bound})); cairo_move_to(cr, 20.0, ${(72 + i * 26).toFixed(1)}); cairo_show_text(cr, line); }`;
+              return `    { char line[128]; snprintf(line, sizeof(line), ${quotedCString(`${escapePrintfFormat(v.label)} %d`)}, (int)(${bound})); cairo_move_to(cr, 20.0, ${(72 + i * 26).toFixed(1)}); cairo_show_text(cr, line); }`;
             }
             return `    cairo_move_to(cr, 20.0, ${(72 + i * 26).toFixed(1)}); cairo_show_text(cr, ${quotedCString(v.label)});`;
           }),
@@ -1644,6 +1710,7 @@ export function generateLinuxNativeBundle(graph: SpecGraph, options?: Record<str
           `#include <stdbool.h>`,
           `#include <stdio.h>`,
           `#include <stdlib.h>`,
+          `#include <string.h>`,
           ``,
           emitCViewModelStruct(ir),
           ...motifGlobals,
@@ -1723,7 +1790,13 @@ export const x11MotifCodegenPlugin: CodegenPlugin = {
   generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-linux-native`, generateLinuxNativeProject(g, o)),
   generateSolutionProject(solution, options) {
     const screens = collectSolutionScreens(solution);
-    return generateLinuxNativeProject(screens[0].graph, options);
+    if (!screens.length) return {};
+    const out = generateLinuxNativeProject(screens[0].graph, options);
+    for (const s of screens.slice(1)) {
+      const b = generateLinuxNativeBundle(s.graph, options);
+      out[`screens/${b.ir.appSnake}.c`] = b.source;
+    }
+    return out;
   }
 };
 
@@ -1753,9 +1826,15 @@ export function generateFltkBundle(graph: SpecGraph, options?: Record<string, un
       widgets.push(`    ctx.inp_${i} = new Fl_Input(120, ${y}, 236, 26, ${quotedCString(v.label)});`);
       if (v.boundState) {
         const st = v.boundState;
+        const parseStmt =
+          st.leanType === 'String'
+            ? `ctx->vm.${st.snake} = inp->value();`
+            : st.leanType === 'Bool'
+              ? `{ std::string s(inp->value()); ctx->vm.${st.snake} = (s == "true" || s == "1"); }`
+              : `try { int n = std::stoi(inp->value()); ctx->vm.${st.snake} = ${st.leanType === 'Nat' ? 'std::max(0, n)' : 'n'}; } catch (...) {}`;
         widgets.push(
           `    ctx.inp_${i}->when(FL_WHEN_CHANGED);`,
-          `    ctx.inp_${i}->callback([](Fl_Widget* w, void* ud){ auto* ctx = static_cast<AppContext*>(ud); auto* inp = static_cast<Fl_Input*>(w); ${st.leanType === 'String' ? `ctx->vm.${st.snake} = inp->value();` : `try { int n = std::stoi(inp->value()); ctx->vm.${st.snake} = ${st.leanType === 'Nat' ? 'std::max(0, n)' : 'n'}; } catch (...) {}`} ctx->sync(inp); }, &ctx);`
+          `    ctx.inp_${i}->callback([](Fl_Widget* w, void* ud){ auto* ctx = static_cast<AppContext*>(ud); auto* inp = static_cast<Fl_Input*>(w); ${parseStmt} ctx->sync(inp); }, &ctx);`
         );
         ctxSync.push(`        if (inp_${i} && skip != inp_${i}) inp_${i}->value(leanToStdString(vm.${st.snake}).c_str());`);
       }
@@ -1799,7 +1878,9 @@ export function generateFltkBundle(graph: SpecGraph, options?: Record<string, un
     } else if (v.viewKind === 'progress') {
       ctxFields.push(`    Fl_Progress* pr_${i} = nullptr;`);
       widgets.push(`    ctx.pr_${i} = new Fl_Progress(16, ${y}, 340, 22, ${quotedCString(v.label)}); ctx.pr_${i}->minimum(${v.min}); ctx.pr_${i}->maximum(${v.max});`);
-      const bound = v.boundComputed ? `vm.${v.boundComputed.camel}()` : v.boundState ? `vm.${v.boundState.snake}` : `vm.progressPercent()`;
+      const boundNode = v.boundComputed ?? v.boundState;
+      const isNum = boundNode && (boundNode.leanType === 'Nat' || boundNode.leanType === 'Int');
+      const bound = isNum ? (v.boundComputed ? `vm.${v.boundComputed.camel}()` : `vm.${v.boundState!.snake}`) : `vm.progressPercent()`;
       ctxSync.push(`        if (pr_${i}) pr_${i}->value(static_cast<float>(${bound}));`);
       y += 30;
     } else if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') {
@@ -1834,6 +1915,7 @@ export function generateFltkBundle(graph: SpecGraph, options?: Record<string, un
     `#include <FL/Fl_Check_Button.H>`,
     `#include <FL/Fl_Hor_Value_Slider.H>`,
     `#include <algorithm>`,
+    `#include <cstdlib>`,
     `#include <string>`,
     ``,
     emitCppViewModelStruct(ir),
@@ -1870,7 +1952,15 @@ export function generateFltkProject(graph: SpecGraph, options?: Record<string, u
   const b = generateFltkBundle(graph, options);
   return {
     'main.cpp': b.source,
-    'CMakeLists.txt': `cmake_minimum_required(VERSION 3.20)\nproject(${b.ir.appIdent}FLTK LANGUAGES CXX)\nset(CMAKE_CXX_STANDARD 17)\nfind_package(FLTK REQUIRED CONFIG)\nadd_executable(${b.ir.appSnake} main.cpp)\ntarget_link_libraries(${b.ir.appSnake} PRIVATE fltk::fltk)\n`,
+    'CMakeLists.txt': [
+      `cmake_minimum_required(VERSION 3.20)`,
+      `project(${b.ir.appIdent}FLTK LANGUAGES CXX)`,
+      `set(CMAKE_CXX_STANDARD 17)`,
+      `find_package(FLTK REQUIRED)`,
+      `add_executable(${b.ir.appSnake} main.cpp)`,
+      `target_include_directories(${b.ir.appSnake} PRIVATE \${FLTK_INCLUDE_DIRS})`,
+      `target_link_libraries(${b.ir.appSnake} PRIVATE \${FLTK_LIBRARIES})`
+    ].join('\n'),
     [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
     'README.md': `# ${b.ir.title} (FLTK 1.4 Native C++)\n\nUltra-light cross-platform GUI for Linux, macOS, and Windows.\n`
   };
@@ -1908,6 +1998,12 @@ export const fltkCodegenPlugin: CodegenPlugin = {
   generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-fltk`, generateFltkProject(g, o)),
   generateSolutionProject(solution, options) {
     const screens = collectSolutionScreens(solution);
-    return generateFltkProject(screens[0].graph, options);
+    if (!screens.length) return {};
+    const out = generateFltkProject(screens[0].graph, options);
+    for (const s of screens.slice(1)) {
+      const b = generateFltkBundle(s.graph, options);
+      out[`screens/${b.ir.appSnake}.cpp`] = b.source;
+    }
+    return out;
   }
 };

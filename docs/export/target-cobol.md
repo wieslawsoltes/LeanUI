@@ -144,7 +144,7 @@ CHECK-INVARIANTS.
 
 ### Automatic Companion Runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`)
 
-Generates real COBOL copybooks (`src/LEANFEAT.cpy`, `src/OSBRIDGE.cpy`, `src/FRMWKUX.cpy`) with `-I src` wired directly into `Makefile` (`cobc -x -free -I src ...`) and safe single-file embedding without illegal duplicate `IDENTIFICATION DIVISION` headers.
+Generates real COBOL copybooks (`src/LEANFEAT.cpy`, `src/OSHWBRDG.cpy`, `src/FRMWKUX.cpy`) with `-I src` wired directly into `Makefile` (`cobc -x -free -I src ...`) and safe single-file embedding inside `WORKING-STORAGE SECTION.` without illegal duplicate `IDENTIFICATION DIVISION` headers.
 
 | Companion Module | Emitted File(s) | Trigger Condition |
 | :--- | :--- | :--- |

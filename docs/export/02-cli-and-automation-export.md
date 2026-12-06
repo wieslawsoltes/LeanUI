@@ -112,7 +112,7 @@ leanui --preset cart \
 
 | Flag | Argument | Description |
 | :--- | :--- | :--- |
-| `--list-targets` | — | Print all 26 targets, aliases, categories, and options (`--format text\|json`). |
+| `--list-targets` | — | Print all 44 targets, aliases, categories, and options (`--format text\|json`). |
 | `--preset` | `<key>` | Load any of the 50 built-in verified presets (`cart`, `tasks`, `os_hardware_mobile_studio`, `framework_ux_studio`, etc.). |
 | `--input` | `<spec.leanui.json>` | Load a single-screen LeanUI spec file from disk. |
 | `--solution` | `<app.leanui-sln.json>` | Load a multi-project, multi-screen LeanUI Solution. |
@@ -143,10 +143,10 @@ leanui --preset cart \
 
 ## 5. GitHub Actions CI/CD Recipe
 
-Add a single workflow to gate pull requests on formal verification AND publish a 26-target build bundle artifact:
+Add a single workflow to gate pull requests on formal verification AND publish a 44-target build bundle artifact:
 
 ```yaml
-name: LeanUI Verify & 26-Target Export
+name: LeanUI Verify & 44-Target Export
 on: [push, pull_request]
 
 jobs:
@@ -163,17 +163,17 @@ jobs:
         run: |
           npx leanui --input ./specs/app.leanui.json --check --coverage --format json
 
-      - name: Export All 26 Targets Bundle + Native Design Files
+      - name: Export All 44 Targets Bundle + Native Design Files
         run: |
           npx leanui --input ./specs/app.leanui.json \
             --targets all \
-            --export-all-zip ./release/app-all-26-targets.zip \
+            --export-all-zip ./release/app-all-44-targets.zip \
             --export-fig ./release/app.fig \
             --export-sketch ./release/app.sketch
 
       - uses: actions/upload-artifact@v4
         with:
-          name: leanui-26-target-release
+          name: leanui-44-target-release
           path: ./release/
 ```
 
@@ -185,15 +185,15 @@ When connecting AI agents (Claude, Codex, Gemini, Cursor, Antigravity) to **`@le
 
 | MCP Tool | Purpose |
 | :--- | :--- |
-| `generate_code` | Generate verified code for any of the 26 targets (single file or project scaffold) with per-target options. |
-| `build_solution_targets` | Build and emit code across an entire multi-project `LeanUISolution`, including Lean 4 Lakefiles and navigation wiring. |
+| `generate_code` | Generate verified code for ANY of the 44 registered targets (single file, `project: true` full scaffold with wired companions, or `target: "list"` to inspect all 44 schemas) with per-target `options`. |
+| `build_solution_targets` | Build and emit code across an entire multi-project `LeanUISolution` for any combination of the 44 targets + Lean 4 Lakefiles + Connected Prototype HTML (`targetOptions` supported). |
 | `inspect_codegen_coverage` | Audit 234-node feature coverage, Tier-0 atomic primitives, active subsystems, and deterministic atomic runtime evaluation. |
 | `export_figma_design` | Export active graph or Solution to native binary `.fig` (base64), Figma REST JSON, Plugin bundle, or W3C DTCG tokens. |
 | `import_figma_design` | Import `.fig`, raw `fig-kiwi`, or Figma REST JSON directly into Studio's active `SpecGraph`. |
 | `export_sketch_design` | Export active graph or multi-page Solution to native binary Sketch v146 `.sketch` or JSON. |
 | `import_sketch_design` | Import `.sketch` or Sketch JSON directly into Studio's active `SpecGraph`. |
 | `inspect_design_file` | Auto-detect and inspect any `.fig` / `.figma.json` / `.sketch` file without mutating the current workspace. |
-| `leanui_vcs_diff` | Compute semantic graph diffs and line-by-line generated code diffs across targets. |
+| `leanui_vcs_diff` | Compute semantic graph diffs and line-by-line generated code diffs across any of the 44 registered targets. |
 
 ---
 

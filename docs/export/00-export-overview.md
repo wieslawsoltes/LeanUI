@@ -22,7 +22,7 @@ Every built-in exporter is implemented as a first-class **`CodegenPlugin`** regi
 
 ## Complete Directory of All 44 Export Targets
 
-Every target below has its own dedicated, in-depth article with its complete options schema, UI & ViewModel mapping, verified generated code preview (including live VB.NET alongside C# on all 6 .NET targets), project layout, companion wiring, CLI commands, and native toolchain build steps.
+Every target below has its own dedicated, in-depth article with its complete options schema, UI & ViewModel mapping, verified generated code preview (including live VB.NET alongside C# on all **7 VB.NET-capable targets**: Uno 7, WinUI 3, WPF, WinForms, MAUI, Windows Phone, and Terminal.Gui), project layout, companion wiring, CLI commands, and native toolchain build steps.
 
 ### 1. Formal Verification (`formal` · 1 Target)
 
@@ -112,11 +112,11 @@ Every target below has its own dedicated, in-depth article with its complete opt
 | Guide | What You Will Learn |
 | :--- | :--- |
 | **[01 · Multi-Output Split Panels, Export Wizard & Export All](./01-export-wizard-and-multi-output.md)** | Open multiple live code tabs side-by-side in split document panes, configure per-target options in the Export Wizard, and download one-click Export All ZIP archives. |
-| **[02 · CLI Export, CI/CD Pipelines & MCP Export Tools](./02-cli-and-automation-export.md)** | Automate all 35 targets via `@leanui/cli`, pass `--target-opt` overrides, build GitHub Actions release pipelines, and invoke MCP export tools from AI agents. |
+| **[02 · CLI Export, CI/CD Pipelines & MCP Export Tools](./02-cli-and-automation-export.md)** | Automate all 44 targets via `@leanui/cli`, pass `--target-opt` overrides, build GitHub Actions release pipelines, and invoke MCP export tools from AI agents. |
 | **[03 · Figma (.fig), Sketch (.sketch), Diagrams & Office Export](./03-design-and-diagram-export.md)** | Native binary read/write Figma `.fig` & Sketch `.sketch` codecs, Figma Plugins, W3C DTCG tokens, SVG/PNG/PDF diagrams, and Office OpenXML (`.docx`, `.xlsx`, `.pptx`). |
-| **[04 · Companion Runtimes, OS/Hardware & UX Feature Parity](./04-companion-runtimes-and-feature-parity.md)** | How `LeanUIFeatures.*`, `OsHardwareBridge.*`, and `FrameworkUx.*` compile across all 35 targets (including Go & Python TUI companions) with language-aware merging and real compiler verification. |
+| **[04 · Companion Runtimes, OS/Hardware & UX Feature Parity](./04-companion-runtimes-and-feature-parity.md)** | How `LeanUIFeatures.*`, `OsHardwareBridge.*`, and `FrameworkUx.*` compile across all 44 targets (including Modern Web, Delphi, Tcl/Tk, Flutter, Go, Python & TUI companions) with language-aware merging and real compiler verification. |
 | **[05 · Terminal UI (TUI) Export — All 7 Native Frameworks](./05-terminal-ui-tui-export.md)** | Complete guide to exporting verified keyboard-first terminal UIs to `ncurses`, `Ratatui`, `Bubble Tea`, `FTXUI`, `Textual`, `Terminal.Gui` (C# & VB.NET), and `Ink`. |
-| **[Full 234-Node & 26-Target Feature Parity Reference](../guide-full-node-and-26-target-codegen.md)** | Deep technical audit of Tier-0 atomic primitives, domain subsystems, and deterministic runtime coverage across every target. |
+| **[Full 234-Node & 44-Target Feature Parity Reference](../guide-full-node-and-26-target-codegen.md)** | Deep technical audit of Tier-0 atomic primitives, domain subsystems, and deterministic runtime coverage across every target. |
 | **[OS Integration, Hardware & Mobile Capabilities Guide](../guide-os-integration-hardware-and-mobile.md)** | Clipboard, native pickers, windowing, hardware sensors/BLE/USB/MIDI/gamepad, and mobile touch/haptics/safe-area APIs. |
 | **[Cross-Framework UI Capabilities Guide](../guide-cross-framework-ui-capabilities.md)** | Responsive layouts, command palettes, undo/redo, focus management, virtual lists, and a11y patterns synthesized across every target. |
 
@@ -129,7 +129,7 @@ Every target below has its own dedicated, in-depth article with its complete opt
 | **Single-File Preview / Download** | Inspecting live code, copying snippets, single-file embeds | 1 self-contained source file (`CartCalculator.vue`, `cart-calculator.component.ts`, `CartCalculator.svelte`, `CartCalculator.tsx`, `CartCalculatorClient.tsx`, `main.tcl`, `uMainForm.pas`, etc.) | All **44 / 44** targets |
 | **Target Project ZIP** | Opening directly in Vite (Vue/Svelte/Solid/React), Angular CLI, Next.js, `wish`/`tclsh`, Delphi RAD Studio, Flutter, Xcode, Android Studio, Visual Studio, Cargo, Go, or fpm | Complete buildable project tree + build manifest + companion runtimes + `Spec/<App>.lean` | **42 / 44** targets (all except single-file `lean` & `html`) |
 | **Multi-Screen Solution ZIP** | Shipping multi-module / multi-page enterprise apps with shared ViewModels & workflows | Multi-screen project scaffold with navigation router + per-screen views + shared contracts | **42 / 44** targets |
-| **Export All ZIP** | Multi-platform releases, cross-stack benchmarking, design-to-code handoff | `manifest.json` + `README.md` + `specs/` + dedicated folder per chosen target (up to all 44 at once) | All **44 / 44** targets simultaneously |
+| **Export All ZIP** | Multi-platform releases, cross-stack benchmarking, design-to-code handoff | `manifest.json` + `README.md` + dedicated folder per chosen target (up to all 44 at once, each bundling its own `Spec/<App>.lean`) | All **44 / 44** targets simultaneously |
 | **Design / Diagram / Office Export** | Design tool handoff, architectural reviews, executive reports | `.fig`, `.sketch`, `.figma.json`, W3C DTCG JSON, `.svg`, `.png`, `.pdf`, `.docx`, `.xlsx`, `.pptx` | Universal (all graphs & Solutions) |
 
 ---

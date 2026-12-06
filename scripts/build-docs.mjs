@@ -25,9 +25,10 @@ const repoRoot = resolve(__dirname, '..');
 const docsSrcDir = join(repoRoot, 'docs');
 
 /**
- * Granular 8-Category Documentation Taxonomy (50 pages total)
- * Includes 11 category-split per-node reference chapters (`docs/nodes/*.md`),
- * Mandatory Contributing Rules, and live visual snapshots on EVERY page.
+ * Granular Documentation Taxonomy (130 pages total)
+ * Includes 15 category-split per-node reference chapters (`docs/nodes/*.md`),
+ * 50 export & 44-target guides (`docs/export/*.md`), Mandatory Contributing Rules,
+ * and live visual snapshots on EVERY page.
  */
 const DOC_SECTIONS = [
   {
@@ -60,9 +61,9 @@ const DOC_SECTIONS = [
     pages: [
       { file: 'how-it-works/01-how-leanui-works.md', slug: 'how-it-works-01-how-leanui-works', label: '01 · How LeanUI Works End-to-End', badge: 'New' },
       { file: 'how-it-works/02-monorepo-and-package-architecture.md', slug: 'how-it-works-02-monorepo-and-package-architecture', label: '02 · Monorepo & 16-Package Architecture', badge: 'Arch' },
-      { file: 'how-it-works/03-atomic-graph-engine-and-cow.md', slug: 'how-it-works-03-atomic-graph-engine-and-cow', label: '03 · 208-Node Atomic Engine & O(1) CoW', badge: 'Arch' },
+      { file: 'how-it-works/03-atomic-graph-engine-and-cow.md', slug: 'how-it-works-03-atomic-graph-engine-and-cow', label: '03 · 234-Node Atomic Engine & O(1) CoW', badge: 'Arch' },
       { file: 'how-it-works/04-formal-verification-and-lean4-pipeline.md', slug: 'how-it-works-04-formal-verification-and-lean4-pipeline', label: '04 · 128 Rules & Browser Lean 4 WASM', badge: 'Proof' },
-      { file: 'how-it-works/05-multi-target-codegen-and-gpu-compute.md', slug: 'how-it-works-05-multi-target-codegen-and-gpu-compute', label: '05 · 5-Target CodeGen, WGSL & GPU/SIMD', badge: 'Arch' },
+      { file: 'how-it-works/05-multi-target-codegen-and-gpu-compute.md', slug: 'how-it-works-05-multi-target-codegen-and-gpu-compute', label: '05 · 44-Target CodeGen, WGSL & GPU/SIMD', badge: 'Arch' },
       { file: 'how-it-works/06-how-studio-ide-is-built.md', slug: 'how-it-works-06-how-studio-ide-is-built', label: '06 · Inside Studio IDE & 10k Scale', badge: 'Arch' },
       { file: 'how-it-works/07-capabilities-and-real-world-domains.md', slug: 'how-it-works-07-capabilities-and-real-world-domains', label: '07 · Capabilities Panorama (10 Domains)', badge: 'Map' }
     ]
@@ -240,9 +241,9 @@ const DOC_SECTIONS = [
     domain: 'reference',
     icon: '📚',
     title: 'Technical Reference',
-    summary: 'Graph architecture, verifier codes, CodeGen targets, CLI, Agentic IDE (Rule 11), VCS/Git & 67-tool MCP.',
+    summary: 'Graph architecture, verifier codes, 44 CodeGen targets, CLI, Agentic IDE (Rule 11), VCS/Git & 76-tool MCP.',
     pages: [
-      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (208 Kinds)', badge: 'Ref' },
+      { file: '02-graph-editor-and-nodes.md', slug: '02-graph-editor-and-nodes', label: 'Node Catalog Hub (234 Kinds)', badge: 'Ref' },
       { file: '24-vector-design-heuristics-and-figma-export-reference.md', slug: '24-vector-design-heuristics-and-figma-export-reference', label: 'Vector Design & Figma Export Ref', badge: 'New' },
       { file: '25-agentic-ide-and-context-protocol-reference.md', slug: '25-agentic-ide-and-context-protocol-reference', label: 'Agentic IDE & Rule 11 Protocol', badge: 'New' },
       { file: '26-revision-control-visual-diff-and-git-reference.md', slug: '26-revision-control-visual-diff-and-git-reference', label: 'Revision Control, Visual Diff & Git', badge: 'New' },

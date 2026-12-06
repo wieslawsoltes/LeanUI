@@ -1,5 +1,5 @@
 /**
- * LeanUI CodeGen — Full 220-Node Multi-Domain & Atomic Feature Emitters for ALL 26 Targets.
+ * LeanUI CodeGen — Full 234-Node Multi-Domain & Atomic Feature Emitters for ALL 44 Targets.
  *
  * Synthesizes real, runnable, idiomatic target-language implementations for every active
  * atomic primitive and Tier 1/Tier 2 feature subsystem present in a `SpecGraph`:
@@ -27,7 +27,11 @@ import {
   type FullGraphSemantics,
   type SpecGraph
 } from '@leanui/core';
-import { quotedCString, toCamelCase, toSnakeCase } from './ui-ir.js';
+import { fmtFloatLiteral, quotedCString, quotedDartString, quotedTclString, quotedVbString, toCamelCase, toSnakeCase } from './ui-ir.js';
+
+function safeInlineJson(value: unknown): string {
+  return JSON.stringify(value).replace(/<\/script>/gi, '<\\/script>');
+}
 
 export function hasExtendedFeatureSubsystems(sem: FullGraphSemantics): boolean {
   return (
@@ -123,15 +127,17 @@ function emitCSharpFeatures(appIdent: string, sem: FullGraphSemantics, targetLab
 
   // Atomic Math DAG
   if (sem.mathNodes.length) {
+    const emittedMath = new Set<string>();
     L.push(`public static class ${appIdent}AtomicMath`, `{`, `    public static System.Collections.Generic.Dictionary<string, double> Evaluate()`, `    {`, `        var r = new System.Collections.Generic.Dictionary<string, double>();`);
     for (const m of sem.mathNodes) {
       if (m.kind === 'math_const') {
-        L.push(`        double ${m.ident} = ${m.value ?? 0}d; r[${quotedCString(m.ident)}] = ${m.ident};`);
+        L.push(`        double ${m.ident} = ${fmtFloatLiteral(Number(m.value ?? 0), 'd')}; r[${quotedCString(m.ident)}] = ${m.ident};`);
       } else {
-        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? m.lhsRef : `${m.lhsConst ?? 0}d`;
-        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? m.rhsRef : `${m.rhsConst ?? 1}d`;
+        const a = m.lhsRef && emittedMath.has(m.lhsRef) ? m.lhsRef : fmtFloatLiteral(Number(m.lhsConst ?? 0), 'd');
+        const b = m.rhsRef && emittedMath.has(m.rhsRef) ? m.rhsRef : fmtFloatLiteral(Number(m.rhsConst ?? 1), 'd');
         L.push(`        double ${m.ident} = ${mathOpExpr(m.op, a, b, 'c_like')}; r[${quotedCString(m.ident)}] = ${m.ident};`);
       }
+      emittedMath.add(m.ident);
     }
     L.push(`        return r;`, `    }`, `}`, ``);
   }
@@ -150,15 +156,18 @@ function emitCSharpFeatures(appIdent: string, sem: FullGraphSemantics, targetLab
   // Validators & Form Rules
   if (sem.validators.length || sem.office.formFields.length) {
     L.push(`public static class ${appIdent}ValidatorEngine`, `{`, `    public static System.Collections.Generic.IReadOnlyList<string> ValidateAll(System.Collections.Generic.IDictionary<string, object?> values)`, `    {`, `        var errors = new System.Collections.Generic.List<string>();`);
-    for (const f of sem.office.formFields) {
+    sem.office.formFields.forEach((f, fIdx) => {
       if (f.required) {
-        L.push(`        if (!values.TryGetValue(${quotedCString(f.key)}, out var v_${sanitizeIdent(f.key)}) || string.IsNullOrWhiteSpace(v_${sanitizeIdent(f.key)}?.ToString())) errors.Add(${quotedCString(`${f.label} is required`)});`);
+        const vName = `v_${fIdx}_${sanitizeIdent(f.key)}`;
+        L.push(`        if (!values.TryGetValue(${quotedCString(f.key)}, out var ${vName}) || string.IsNullOrWhiteSpace(${vName}?.ToString())) errors.Add(${quotedCString(`${f.label} is required`)});`);
       }
-    }
+    });
+    let rIdx = 0;
     for (const v of sem.validators) {
       for (const r of v.rules) {
+        const bName = `b_${rIdx++}_${sanitizeIdent(r.key)}`;
         L.push(`        // Rule ${v.ident}.${r.key}: ${r.expr}`);
-        L.push(`        if (values.ContainsKey(${quotedCString(r.key)}) && values[${quotedCString(r.key)}] is bool b_${sanitizeIdent(r.key)} && !b_${sanitizeIdent(r.key)}) errors.Add(${quotedCString(r.message)});`);
+        L.push(`        if (values.ContainsKey(${quotedCString(r.key)}) && values[${quotedCString(r.key)}] is bool ${bName} && !${bName}) errors.Add(${quotedCString(r.message)});`);
       }
     }
     L.push(`        return errors;`, `    }`, `}`, ``);
@@ -252,7 +261,7 @@ function emitCSharpFeatures(appIdent: string, sem: FullGraphSemantics, targetLab
       L.push(`    public static double SampleAudioOsc(double tSec, double freqHz = ${a0.frequencyHz}d, double gain = ${a0.gain}d) => System.Math.Sin(2.0 * System.Math.PI * freqHz * tSec) * gain;`);
     }
     if (sem.richText.sections.length) {
-      const md = sem.richText.sections[0].blocks.map((b) => b.text).join('\\n\\n');
+      const md = sem.richText.sections[0].blocks.map((b) => b.text).join('\n\n');
       L.push(`    public const string RichDocumentText = ${quotedCString(md)};`);
     }
     if (sem.office.ribbonCommands.length) {
@@ -293,15 +302,17 @@ function emitSwiftFeatures(appIdent: string, sem: FullGraphSemantics, targetLabe
   ];
 
   if (sem.mathNodes.length) {
+    const emittedMath = new Set<string>();
     L.push(`enum ${appIdent}AtomicMath {`, `    static func evaluate() -> [String: Double] {`, `        var r: [String: Double] = [:]`);
     for (const m of sem.mathNodes) {
       if (m.kind === 'math_const') {
-        L.push(`        let ${m.ident}: Double = ${m.value ?? 0}.0; r[${quotedCString(m.ident)}] = ${m.ident}`);
+        L.push(`        let ${m.ident}: Double = ${fmtFloatLiteral(Number(m.value ?? 0))}; r[${quotedCString(m.ident)}] = ${m.ident}`);
       } else {
-        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? m.lhsRef : `${m.lhsConst ?? 0}.0`;
-        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? m.rhsRef : `${m.rhsConst ?? 1}.0`;
+        const a = m.lhsRef && emittedMath.has(m.lhsRef) ? m.lhsRef : fmtFloatLiteral(Number(m.lhsConst ?? 0));
+        const b = m.rhsRef && emittedMath.has(m.rhsRef) ? m.rhsRef : fmtFloatLiteral(Number(m.rhsConst ?? 1));
         L.push(`        let ${m.ident}: Double = ${mathOpExpr(m.op, a, b, 'swift')}; r[${quotedCString(m.ident)}] = ${m.ident}`);
       }
+      emittedMath.add(m.ident);
     }
     L.push(`        return r`, `    }`, `}`, ``);
   }
@@ -475,15 +486,17 @@ function emitCppOrCFeatures(appIdent: string, sem: FullGraphSemantics, targetLab
       `static const int ${prefix}_active_domain_count = ${sem.activeDomains.length};`
     ];
     if (sem.mathNodes.length) {
+      const emittedMath = new Set<string>();
       L.push(`static double ${prefix}_eval_atomic_math(void) {`, `    double acc = 0.0;`);
       for (const m of sem.mathNodes) {
         const sn = toSnakeCase(m.ident);
-        if (m.kind === 'math_const') L.push(`    double ${sn} = ${m.value ?? 0}.0; acc += ${sn};`);
+        if (m.kind === 'math_const') L.push(`    double ${sn} = ${fmtFloatLiteral(Number(m.value ?? 0))}; acc += ${sn};`);
         else {
-          const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? toSnakeCase(m.lhsRef) : `${m.lhsConst ?? 0}.0`;
-          const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? toSnakeCase(m.rhsRef) : `${m.rhsConst ?? 1}.0`;
+          const a = m.lhsRef && emittedMath.has(m.lhsRef) ? toSnakeCase(m.lhsRef) : fmtFloatLiteral(Number(m.lhsConst ?? 0));
+          const b = m.rhsRef && emittedMath.has(m.rhsRef) ? toSnakeCase(m.rhsRef) : fmtFloatLiteral(Number(m.rhsConst ?? 1));
           L.push(`    double ${sn} = ${mathOpExpr(m.op, a, b, 'c_like')}; acc = ${sn};`);
         }
+        emittedMath.add(m.ident);
       }
       L.push(`    return acc;`, `}`);
     }
@@ -515,15 +528,17 @@ function emitCppOrCFeatures(appIdent: string, sem: FullGraphSemantics, targetLab
   ];
 
   if (sem.mathNodes.length) {
+    const emittedMath = new Set<string>();
     L.push(`inline double evalAtomicMath() {`, `    double result = 0.0;`);
     for (const m of sem.mathNodes) {
       const sn = toSnakeCase(m.ident);
-      if (m.kind === 'math_const') L.push(`    double ${sn} = ${m.value ?? 0}.0; result = ${sn};`);
+      if (m.kind === 'math_const') L.push(`    double ${sn} = ${fmtFloatLiteral(Number(m.value ?? 0))}; result = ${sn};`);
       else {
-        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? toSnakeCase(m.lhsRef) : `${m.lhsConst ?? 0}.0`;
-        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? toSnakeCase(m.rhsRef) : `${m.rhsConst ?? 1}.0`;
+        const a = m.lhsRef && emittedMath.has(m.lhsRef) ? toSnakeCase(m.lhsRef) : fmtFloatLiteral(Number(m.lhsConst ?? 0));
+        const b = m.rhsRef && emittedMath.has(m.rhsRef) ? toSnakeCase(m.rhsRef) : fmtFloatLiteral(Number(m.rhsConst ?? 1));
         L.push(`    double ${sn} = ${mathOpExpr(m.op, a, b, 'c_like')}; result = ${sn};`);
       }
+      emittedMath.add(m.ident);
     }
     L.push(`    return result;`, `}`, ``);
   }
@@ -590,14 +605,16 @@ function emitKotlinFeatures(appIdent: string, sem: FullGraphSemantics): string {
     `    val activeDomains: List<String> = listOf(${sem.activeDomains.map(quotedCString).join(', ')})`
   ];
   if (sem.mathNodes.length) {
+    const emittedMath = new Set<string>();
     L.push(`    fun evaluateAtomicMath(): Map<String, Double> {`, `        val out = linkedMapOf<String, Double>()`);
     for (const m of sem.mathNodes) {
-      if (m.kind === 'math_const') L.push(`        val ${m.ident} = ${m.value ?? 0}.0; out[${quotedCString(m.ident)}] = ${m.ident}`);
+      if (m.kind === 'math_const') L.push(`        val ${m.ident} = ${fmtFloatLiteral(Number(m.value ?? 0))}; out[${quotedCString(m.ident)}] = ${m.ident}`);
       else {
-        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? m.lhsRef : `${m.lhsConst ?? 0}.0`;
-        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? m.rhsRef : `${m.rhsConst ?? 1}.0`;
+        const a = m.lhsRef && emittedMath.has(m.lhsRef) ? m.lhsRef : fmtFloatLiteral(Number(m.lhsConst ?? 0));
+        const b = m.rhsRef && emittedMath.has(m.rhsRef) ? m.rhsRef : fmtFloatLiteral(Number(m.rhsConst ?? 1));
         L.push(`        val ${m.ident} = ${mathOpExpr(m.op, a, b, 'kotlin')}; out[${quotedCString(m.ident)}] = ${m.ident}`);
       }
+      emittedMath.add(m.ident);
     }
     L.push(`        return out`, `    }`);
   }
@@ -640,14 +657,16 @@ function emitJavaFeatures(appIdent: string, sem: FullGraphSemantics): string {
     `    public static final String[] ACTIVE_DOMAINS = new String[] { ${sem.activeDomains.map(quotedCString).join(', ')} };`
   ];
   if (sem.mathNodes.length) {
+    const emittedMath = new Set<string>();
     L.push(`    public static java.util.Map<String, Double> evaluateAtomicMath() {`, `        java.util.Map<String, Double> out = new java.util.LinkedHashMap<>();`);
     for (const m of sem.mathNodes) {
-      if (m.kind === 'math_const') L.push(`        double ${m.ident} = ${m.value ?? 0}.0; out.put(${quotedCString(m.ident)}, ${m.ident});`);
+      if (m.kind === 'math_const') L.push(`        double ${m.ident} = ${fmtFloatLiteral(Number(m.value ?? 0))}; out.put(${quotedCString(m.ident)}, ${m.ident});`);
       else {
-        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? m.lhsRef : `${m.lhsConst ?? 0}.0`;
-        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? m.rhsRef : `${m.rhsConst ?? 1}.0`;
+        const a = m.lhsRef && emittedMath.has(m.lhsRef) ? m.lhsRef : fmtFloatLiteral(Number(m.lhsConst ?? 0));
+        const b = m.rhsRef && emittedMath.has(m.rhsRef) ? m.rhsRef : fmtFloatLiteral(Number(m.rhsConst ?? 1));
         L.push(`        double ${m.ident} = ${mathOpExpr(m.op, a, b, 'c_like')}; out.put(${quotedCString(m.ident)}, ${m.ident});`);
       }
+      emittedMath.add(m.ident);
     }
     L.push(`        return out;`, `    }`);
   }
@@ -736,14 +755,14 @@ function emitHtmlFeatures(appIdent: string, sem: FullGraphSemantics): string {
     `window.__LEANUI_FEATURES__ = Object.freeze({`,
     `  app: ${quotedCString(appIdent)},`,
     `  activeDomains: [${sem.activeDomains.map(quotedCString).join(', ')}],`,
-    `  mathNodes: ${JSON.stringify(sem.mathNodes.map((m) => ({ ident: m.ident, kind: m.kind, op: m.op, value: m.value })))},`,
-    `  fsms: ${JSON.stringify(sem.fsms.map((f) => ({ ident: f.ident, initial: f.initialState, states: f.states })))},`,
-    `  designTokens: ${JSON.stringify(Object.fromEntries(sem.styleDesign.tokens.map((t) => [t.name, t.value])))},`,
-    `  dcsPids: ${JSON.stringify(sem.dcs.pids)},`,
-    `  odeModels: ${JSON.stringify(sem.matrixDynSys.odeModels.map((o) => ({ name: o.name, method: o.method, dt: o.dt })))},`,
+    `  mathNodes: ${safeInlineJson(sem.mathNodes.map((m) => ({ ident: m.ident, kind: m.kind, op: m.op, value: m.value })))},`,
+    `  fsms: ${safeInlineJson(sem.fsms.map((f) => ({ ident: f.ident, initial: f.initialState, states: f.states })))},`,
+    `  designTokens: ${safeInlineJson(Object.fromEntries(sem.styleDesign.tokens.map((t) => [t.name, t.value])))},`,
+    `  dcsPids: ${safeInlineJson(sem.dcs.pids)},`,
+    `  odeModels: ${safeInlineJson(sem.matrixDynSys.odeModels.map((o) => ({ name: o.name, method: o.method, dt: o.dt })))},`,
     `  shaderStages: ${sem.shaders.stages.length},`,
-    `  entities: ${JSON.stringify(sem.domain.entities.map((e) => e.name))},`,
-    `  ribbonCommands: ${JSON.stringify(sem.office.ribbonCommands.map((c) => c.label))}`,
+    `  entities: ${safeInlineJson(sem.domain.entities.map((e) => e.name))},`,
+    `  ribbonCommands: ${safeInlineJson(sem.office.ribbonCommands.map((c) => c.label))}`,
     `});`,
     `</script>`
   ].join('\n');
@@ -817,15 +836,16 @@ function emitAsmFeatures(appIdent: string, sem: FullGraphSemantics): string {
   ].join('\n');
 }
 
-function emitCobolFeatures(appIdent: string, sem: FullGraphSemantics): string {
+function emitCobolFeatures(appIdent: string, sem: FullGraphSemantics, sourceFormat: string = 'free'): string {
   const slug = appIdent.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'LEANAPP';
+  const cm = sourceFormat === 'fixed' ? '      *' : '       *>';
   return [
     ``,
-    `      * =================================================================`,
-    `      * LEANUI FULL ATOMIC & MULTI-DOMAIN FEATURE COPYBOOK (${slug})`,
-    `      * ACTIVE DOMAINS: ${sem.activeDomains.join(', ').toUpperCase().slice(0, 56)}`,
-    `      * NODES: ${sem.totalNodes} TOTAL / ${sem.atomicNodeCount} TIER-0 ATOMS`,
-    `      * =================================================================`,
+    `${cm} =================================================================`,
+    `${cm} LEANUI FULL ATOMIC & MULTI-DOMAIN FEATURE COPYBOOK (${slug})`,
+    `${cm} ACTIVE DOMAINS: ${sem.activeDomains.join(', ').toUpperCase().slice(0, 52)}`,
+    `${cm} NODES: ${sem.totalNodes} TOTAL / ${sem.atomicNodeCount} TIER-0 ATOMS`,
+    `${cm} =================================================================`,
     `       01 WS-FEATURE-SUMMARY.`,
     `          05 WS-ACTIVE-DOMAIN-CNT  PIC 9(4) VALUE ${sem.activeDomains.length}.`,
     `          05 WS-ATOMIC-NODE-CNT    PIC 9(4) VALUE ${sem.atomicNodeCount}.`,
@@ -885,24 +905,26 @@ function emitVbNetFeatures(appIdent: string, sem: FullGraphSemantics, frameworkL
     ``,
     `Namespace ${appIdent}App.Features`,
     `    Public NotInheritable Class ${appIdent}FeatureRuntime`,
-    `        Public Const ActiveDomains As String = ${JSON.stringify(activeCsv)}`,
+    `        Public Const ActiveDomains As String = ${quotedVbString(activeCsv)}`,
     `        Public Const TotalNodes As Integer = ${sem.totalNodes}`,
     `        Public Const AtomicNodeCount As Integer = ${sem.atomicNodeCount}`,
     ``
   ];
 
   if (sem.mathNodes.length) {
+    const emittedMath = new Set<string>();
     L.push(`        Public Shared Function EvaluateAtomicMath() As Double`, `            Dim acc As Double = 0.0R`);
     for (const m of sem.mathNodes) {
       const id = toPascalCase(m.ident);
       if (m.kind === 'math_const') {
-        L.push(`            Dim v${id} As Double = ${m.value ?? 0}.0R`, `            acc = v${id}`);
+        L.push(`            Dim v${id} As Double = ${fmtFloatLiteral(Number(m.value ?? 0), 'R')}`, `            acc = v${id}`);
       } else {
-        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? `v${toPascalCase(m.lhsRef)}` : `${m.lhsConst ?? 0}.0R`;
-        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? `v${toPascalCase(m.rhsRef)}` : `${m.rhsConst ?? 1}.0R`;
+        const a = m.lhsRef && emittedMath.has(m.lhsRef) ? `v${toPascalCase(m.lhsRef)}` : fmtFloatLiteral(Number(m.lhsConst ?? 0), 'R');
+        const b = m.rhsRef && emittedMath.has(m.rhsRef) ? `v${toPascalCase(m.rhsRef)}` : fmtFloatLiteral(Number(m.rhsConst ?? 1), 'R');
         const op = m.op === 'sub' ? `${a} - ${b}` : m.op === 'mul' ? `${a} * ${b}` : m.op === 'div' ? `If(${b} = 0.0R, 0.0R, ${a} / ${b})` : `${a} + ${b}`;
         L.push(`            Dim v${id} As Double = ${op}`, `            acc = v${id}`);
       }
+      emittedMath.add(m.ident);
     }
     L.push(`            Return acc`, `        End Function`, ``);
   } else {
@@ -1029,7 +1051,7 @@ function emitGoFeatures(appIdent: string, sem: FullGraphSemantics): string {
     `const LeanUIAtomicNodes = ${sem.atomicNodeCount}`,
     ``,
     `func EvalAtomicMath() float64 {`,
-    `	return ${sem.mathNodes.length ? (sem.mathNodes[0].value ?? 0) : sem.totalNodes}.0`,
+    `	return ${fmtFloatLiteral(Number(sem.mathNodes.length ? (sem.mathNodes[0].value ?? 0) : sem.totalNodes))}`,
     `}`,
     ``,
     `func FeatureRuntimeSummary() string {`,
@@ -1064,18 +1086,20 @@ function emitDartFeatures(appIdent: string, sem: FullGraphSemantics): string {
   const activeCsv = sem.activeDomains.join(', ');
   const mathLines: string[] = [];
   if (sem.mathNodes.length) {
+    const emittedMath = new Set<string>();
     mathLines.push(`  static double evaluateAtomicMath() {`);
     mathLines.push(`    double acc = 0.0;`);
     for (const m of sem.mathNodes) {
       const id = toCamelCase(m.ident);
       if (m.kind === 'math_const') {
-        mathLines.push(`    final double v_${id} = ${Number(m.value ?? 0)};`, `    acc = v_${id};`);
+        mathLines.push(`    final double v_${id} = ${fmtFloatLiteral(Number(m.value ?? 0))};`, `    acc = v_${id};`);
       } else {
-        const a = m.lhsRef && sem.mathNodes.some((x) => x.ident === m.lhsRef) ? `v_${toCamelCase(m.lhsRef)}` : `${Number(m.lhsConst ?? 0)}.0`;
-        const b = m.rhsRef && sem.mathNodes.some((x) => x.ident === m.rhsRef) ? `v_${toCamelCase(m.rhsRef)}` : `${Number(m.rhsConst ?? 1)}.0`;
+        const a = m.lhsRef && emittedMath.has(m.lhsRef) ? `v_${toCamelCase(m.lhsRef)}` : fmtFloatLiteral(Number(m.lhsConst ?? 0));
+        const b = m.rhsRef && emittedMath.has(m.rhsRef) ? `v_${toCamelCase(m.rhsRef)}` : fmtFloatLiteral(Number(m.rhsConst ?? 1));
         const op = m.op === 'sub' ? `${a} - ${b}` : m.op === 'mul' ? `${a} * ${b}` : m.op === 'div' ? `((${b}) == 0.0 ? 0.0 : (${a}) / (${b}))` : `${a} + ${b}`;
         mathLines.push(`    final double v_${id} = ${op};`, `    acc = v_${id};`);
       }
+      emittedMath.add(m.ident);
     }
     mathLines.push(`    return acc;`, `  }`);
   } else {
@@ -1090,10 +1114,10 @@ function emitDartFeatures(appIdent: string, sem: FullGraphSemantics): string {
     `// Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
     `// =========================================================================`,
     `class ${appIdent}LeanUIFeatures {`,
-    `  static const String activeDomains = '${activeCsv.replace(/'/g, "\\'")}';`,
+    `  static const String activeDomains = ${quotedDartString(activeCsv)};`,
     `  static const int totalNodes = ${sem.totalNodes};`,
     `  static const int atomicNodes = ${sem.atomicNodeCount};`,
-    `  static const List<String> domainList = <String>[${sem.activeDomains.map((d) => `'${d.replace(/'/g, "\\'")}'`).join(', ')}];`,
+    `  static const List<String> domainList = <String>[${sem.activeDomains.map((d) => quotedDartString(d)).join(', ')}];`,
     ``,
     ...mathLines,
     ``,
@@ -1171,6 +1195,8 @@ function emitPascalFeatures(appIdent: string, sem: FullGraphSemantics): string {
   return [
     `unit uLeanUIFeatures;`,
     ``,
+    `{$IFDEF FPC}{$MODE DELPHI}{$ENDIF}`,
+    ``,
     `{ =========================================================================`,
     `  LeanUI Full Atomic & Multi-Domain Feature Runtime (Delphi / Object Pascal)`,
     `  Active Domains: ${activeCsv}`,
@@ -1237,7 +1263,7 @@ function emitTclFeatures(appIdent: string, sem: FullGraphSemantics): string {
     `# Nodes: ${sem.totalNodes} (${sem.atomicNodeCount} Tier-0 atoms)`,
     `# =========================================================================`,
     `namespace eval ::LeanUI::${appIdent}Features {`,
-    `  variable active_domains ${JSON.stringify(activeCsv)}`,
+    `  variable active_domains ${quotedTclString(activeCsv)}`,
     `  variable total_nodes ${sem.totalNodes}`,
     `  variable atomic_nodes ${sem.atomicNodeCount}`,
     ``,
@@ -1255,7 +1281,7 @@ function emitTclFeatures(appIdent: string, sem: FullGraphSemantics): string {
 }
 
 /* =========================================================================
- * PUBLIC DISPATCHER FOR ALL 39 TARGETS (INCLUDING TCL/TK, DELPHI & FLUTTER)
+ * PUBLIC DISPATCHER FOR ALL 44 TARGETS
  * ========================================================================= */
 
 export function emitFullFeaturesForTarget(
@@ -1267,6 +1293,7 @@ export function emitFullFeaturesForTarget(
   if (!hasExtendedFeatureSubsystems(sem)) return '';
   const appIdent = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');
   const isVbNet = options?.language === 'vbnet';
+  const isObjC = options?.language === 'objc';
 
   switch (targetId) {
     case 'lean':
@@ -1304,9 +1331,9 @@ export function emitFullFeaturesForTarget(
     case 'swiftui':
       return emitSwiftFeatures(appIdent, sem, 'SwiftUI');
     case 'ios_uikit':
-      return emitSwiftFeatures(appIdent, sem, 'iOS UIKit');
+      return isObjC ? emitCppOrCFeatures(appIdent, sem, 'iOS UIKit Objective-C', true) : emitSwiftFeatures(appIdent, sem, 'iOS UIKit');
     case 'appkit':
-      return emitSwiftFeatures(appIdent, sem, 'macOS AppKit');
+      return isObjC ? emitCppOrCFeatures(appIdent, sem, 'macOS AppKit Objective-C', true) : emitSwiftFeatures(appIdent, sem, 'macOS AppKit');
     case 'uno_reactor':
       return isVbNet ? emitVbNetFeatures(appIdent, sem, 'Uno Platform 7') : emitCSharpFeatures(appIdent, sem, 'Uno Platform 7 Reactor');
     case 'winui':
@@ -1322,7 +1349,7 @@ export function emitFullFeaturesForTarget(
     case 'vb6':
       return emitVb6Features(appIdent, sem);
     case 'osprey':
-      return emitOspreyFeatures(appIdent, sem);
+      return options?.flavor === 'python' ? emitPythonFeatures(appIdent, sem) : emitOspreyFeatures(appIdent, sem);
     case 'ncurses':
       return emitCppOrCFeatures(appIdent, sem, 'ncurses TUI', options?.language !== 'cpp');
     case 'ftxui':
@@ -1340,13 +1367,13 @@ export function emitFullFeaturesForTarget(
     case 'ferroui':
       return emitRustFeatures(appIdent, sem);
     case 'win32':
-      return emitCppOrCFeatures(appIdent, sem, 'Win32 API', false);
+      return emitCppOrCFeatures(appIdent, sem, 'Win32 API', options?.language === 'c');
     case 'mfc':
       return emitCppOrCFeatures(appIdent, sem, 'MFC', false);
     case 'qt':
       return emitCppOrCFeatures(appIdent, sem, 'Qt 6', false);
     case 'gtk':
-      return emitCppOrCFeatures(appIdent, sem, 'GTK 4', false);
+      return emitCppOrCFeatures(appIdent, sem, 'GTK 4', options?.binding === 'gtk4_c');
     case 'fltk':
       return emitCppOrCFeatures(appIdent, sem, 'FLTK', false);
     case 'x11_motif':
@@ -1354,7 +1381,7 @@ export function emitFullFeaturesForTarget(
     case 'win32_asm':
       return emitAsmFeatures(appIdent, sem);
     case 'cobol':
-      return emitCobolFeatures(appIdent, sem);
+      return emitCobolFeatures(appIdent, sem, String(options?.sourceFormat || 'free'));
     case 'fortran':
       return emitFortranFeatures(appIdent, sem);
     default:

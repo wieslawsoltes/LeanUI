@@ -143,7 +143,13 @@ fun CartCalculatorScreen(viewModel: CartCalculatorViewModel = remember { CartCal
 
 ### Automatic Companion Runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`)
 
-Emits idiomatic Kotlin companions (`LeanUIFeatures.kt`, `OsHardwareBridge.kt` wrapping Android `ClipboardManager`, `ActivityResultContracts`, `HapticFeedback`, `BiometricPrompt`, `SensorManager`, and `FrameworkUx.kt`) compiled automatically by `app/build.gradle.kts`.
+Emits idiomatic Kotlin companions (`app/src/main/java/<pkg>/<App>Features.kt`, `app/src/main/java/<pkg>/<App>OsHardwareBridge.kt` wrapping Android `ClipboardManager`, `ActivityResultContracts`, `HapticFeedback`, `BiometricPrompt`, `SensorManager`, and `app/src/main/java/<pkg>/<App>FrameworkUx.kt`) compiled automatically by `app/build.gradle.kts`.
+
+| Companion Layer | Emitted Project Path | Trigger |
+| :--- | :--- | :--- |
+| **234-Node Feature Runtime** | `app/src/main/java/<pkg>/<App>Features.kt` | Auto-emitted when graph uses specialized atomic/domain nodes |
+| **OS / Hardware / Mobile Bridge** | `app/src/main/java/<pkg>/<App>OsHardwareBridge.kt` | Auto-emitted when graph uses OS/hardware/mobile integration nodes |
+| **Cross-Framework UX Runtime** | `app/src/main/java/<pkg>/<App>FrameworkUx.kt` | Auto-emitted when graph uses responsive UX / command / undo / a11y nodes |
 
 For single-file target `android_kotlin`, companion runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`) are merged cleanly inline inside the generated `.kt` output without breaking syntax or top-level directives.
 

@@ -147,9 +147,9 @@ export function reduceCartCalculatorState(
 | `tests/store.test.mjs` | Generated automated invariant verification test suite |
 | `specs/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |
-| `app/globals.css` | Declarative UI component / layout / stylesheet template |
-| `app/layout.tsx` | Generated source / configuration artifact |
-| `app/actions.ts` | Verified reactive ViewModel / state store / Server Action controller |
+| `app/globals.css` | Declarative UI component / layout / stylesheet template (plus `postcss.config.mjs` with `@tailwindcss/postcss` when `styling=tailwind`) |
+| `app/layout.tsx` | App Router root layout |
+| `app/actions.ts` | Next.js `'use server'` async Server Actions importing verified state transitions from `lib/store.ts` |
 | `app/page.tsx` | Generated source / configuration artifact |
 
 ### Automatic Companion Runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`)

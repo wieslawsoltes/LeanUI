@@ -144,7 +144,13 @@ public final class CartCalculatorActivity extends AppCompatActivity {
 
 ### Automatic Companion Runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`)
 
-Emits `LeanUIFeatures.java`, `OsHardwareBridge.java` (`ClipboardManager`, `Intent.ACTION_OPEN_DOCUMENT`, `BiometricPrompt`, `Vibrator`/`VibrationEffect`, `SensorManager`, `BluetoothAdapter`, `UsbManager`), and `FrameworkUx.java` inside `app/src/main/java/...`.
+Emits `app/src/main/java/<pkg>/<App>Features.java`, `app/src/main/java/<pkg>/<App>OsHardwareBridge.java` (`ClipboardManager`, `Intent.ACTION_OPEN_DOCUMENT`, `BiometricPrompt`, `Vibrator`/`VibrationEffect`, `SensorManager`, `BluetoothAdapter`, `UsbManager`), and `app/src/main/java/<pkg>/<App>FrameworkUx.java` alongside the generated Activity.
+
+| Companion Layer | Emitted Project Path | Trigger |
+| :--- | :--- | :--- |
+| **234-Node Feature Runtime** | `app/src/main/java/<pkg>/<App>Features.java` | Auto-emitted when graph uses specialized atomic/domain nodes |
+| **OS / Hardware / Mobile Bridge** | `app/src/main/java/<pkg>/<App>OsHardwareBridge.java` | Auto-emitted when graph uses OS/hardware/mobile integration nodes |
+| **Cross-Framework UX Runtime** | `app/src/main/java/<pkg>/<App>FrameworkUx.java` | Auto-emitted when graph uses responsive UX / command / undo / a11y nodes |
 
 For single-file target `android_java`, companion runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`) are merged cleanly inline inside the generated `.java` output without breaking syntax or top-level directives.
 

@@ -144,7 +144,13 @@ package {
 
 ### Automatic Companion Runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`)
 
-Generates `src/LeanUIFeatures.as`, `src/OsHardwareBridge.as` (wrapping `Clipboard.generalClipboard`, `FileReference.browse`, AIR `NativeWindow`, `TouchEvent`, `Accelerometer`), and `src/FrameworkUx.as` on the `src/` classpath compiled by `build.sh`.
+Generates `src/<App>Features.as`, `src/<App>OsHardwareBridge.as` (wrapping `Clipboard.generalClipboard`, `FileReference.browse`, AIR `NativeWindow`, `TouchEvent`, `Accelerometer`), and `src/<App>FrameworkUx.as` on the `src/` classpath compiled by `build.sh`.
+
+| Companion Layer | Emitted Project Path | Trigger |
+| :--- | :--- | :--- |
+| **234-Node Feature Runtime** | `src/<App>Features.as` | Auto-emitted when graph uses specialized atomic/domain nodes |
+| **OS / Hardware / Mobile Bridge** | `src/<App>OsHardwareBridge.as` | Auto-emitted when graph uses OS/hardware/mobile integration nodes |
+| **Cross-Framework UX Runtime** | `src/<App>FrameworkUx.as` | Auto-emitted when graph uses responsive UX / command / undo / a11y nodes |
 
 For single-file target `flash`, companion runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`) are merged cleanly inline inside the generated `.as` output without breaking syntax or top-level directives.
 

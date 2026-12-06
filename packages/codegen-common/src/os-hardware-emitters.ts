@@ -1,7 +1,7 @@
 /**
  * Universal OS Integration, Hardware Peripherals, Mobile & Multi-Touch CodeGen Emitters.
  *
- * Emits genuine, idiomatic, platform-native OS & Hardware code across ALL 26 LeanUI code generation targets:
+ * Emits genuine, idiomatic, platform-native OS & Hardware code across ALL 44 LeanUI code generation targets:
  * - Formal Verification: Lean 4 (permission & window-bounds formal proofs)
  * - Web & Rich Media: Standalone HTML5, React + TypeScript, Adobe Flash (AS3 / AIR)
  * - Mobile Platforms: React Native (Expo), Android (Java), Android with Kotlin (Jetpack Compose),
@@ -18,6 +18,7 @@ import {
   type OsHardwareGraphSummary,
   type SpecGraph
 } from '@leanui/core';
+import { quotedDartString, quotedTclString, quotedVbString } from './ui-ir.js';
 
 function escStr(raw: string): string {
   return String(raw || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
@@ -795,8 +796,8 @@ export function emitOsHardwareNativeCpp(
 #pragma once
 #ifdef _WIN32
 #include <windows.h>
-#include <cstring>
-#include <cwchar>
+#include <string.h>
+#include <wchar.h>
 static void ${appIdent}_OsClipboardWrite(HWND hwnd, const wchar_t* text) {
     if (!OpenClipboard(hwnd)) return;
     EmptyClipboard();
@@ -834,6 +835,8 @@ inline constexpr const char* kWindowTitle = "${escStr(winTitle)}";
 inline constexpr const char* kDefaultClipboard = "${escStr(clipDefault)}";
 inline constexpr const char* kCapabilities = "${escStr(capsCsv)}";
 #ifdef QT_GUI_LIB
+#include <QClipboard>
+#include <QGuiApplication>
 inline void copyClipboard(const QString& text = QStringLiteral("${escStr(clipDefault)}")) {
     if (auto* cb = QGuiApplication::clipboard()) cb->setText(text);
 }
@@ -926,13 +929,30 @@ internal final class ${appIdent}OsHardwareBridge {
 `;
 }
 
-export function emitOsHardwareAsm(graph: SpecGraph): string {
+export function emitOsHardwareAsm(graph: SpecGraph, assembler: string = 'masm'): string {
   const info = getSummaryInfo(graph);
   if (!info.sum.hasOsHardware) return '';
   const { appIdent, winTitle, winW, winH, capsCsv } = info;
+  const isMasm = assembler === 'masm';
+  if (!isMasm) {
+    return `
+; ============================================================================
+; Win32 x86-64 Assembly (${assembler.toUpperCase()}) — Native OS Integration, Pickers, Tray & Touch Bridge
+; Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
+; Win32 APIs: OpenClipboard, SetClipboardData, GetOpenFileNameA, RegisterTouchWindow
+; ============================================================================
+${appIdent}_OsGetWindowWidth:
+    mov rax, ${winW}
+    ret
+
+${appIdent}_OsGetWindowHeight:
+    mov rax, ${winH}
+    ret
+`;
+  }
   return `
 ; ============================================================================
-; Win32 x86-64 Assembly — Native OS Integration, Pickers, Tray & Touch Bridge
+; Win32 x86-64 Assembly (MASM) — Native OS Integration, Pickers, Tray & Touch Bridge
 ; Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
 ; Win32 APIs: OpenClipboard, SetClipboardData, GetOpenFileNameA, RegisterTouchWindow
 ; ============================================================================
@@ -948,17 +968,18 @@ ${appIdent}_OsGetWindowHeight ENDP
 `;
 }
 
-export function emitOsHardwareCobol(graph: SpecGraph): string {
+export function emitOsHardwareCobol(graph: SpecGraph, sourceFormat: string = 'free'): string {
   const info = getSummaryInfo(graph);
   if (!info.sum.hasOsHardware) return '';
   const { winW, winH, capsCsv } = info;
   const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  const cm = sourceFormat === 'fixed' ? '      *' : '       *>';
   return `
-      * =====================================================================
-      * COBOL OS INTEGRATION, PICKERS, HARDWARE & MOBILE FFI COPYBOOK
-      * CAPABILITIES: ${capsCsv.toUpperCase().slice(0, 56)}
-      * FFI ENTRY POINTS: CBL_OS_CLIPBOARD, CBL_FILE_PICKER, CBL_HW_DEVICE_IO
-      * =====================================================================
+${cm} =====================================================================
+${cm} COBOL OS INTEGRATION, PICKERS, HARDWARE & MOBILE FFI COPYBOOK
+${cm} CAPABILITIES: ${capsCsv.toUpperCase().slice(0, 52)}
+${cm} FFI ENTRY POINTS: CBL_OS_CLIPBOARD, CBL_FILE_PICKER, CBL_HW_DEVICE_IO
+${cm} =====================================================================
        01 WS-OS-BRIDGE.
           05 WS-OS-WIN-WIDTH      PIC 9(4) VALUE ${winW}.
           05 WS-OS-WIN-HEIGHT     PIC 9(4) VALUE ${winH}.
@@ -1294,9 +1315,11 @@ export function emitOsHardwarePascal(graph: SpecGraph, framework = 'vcl'): strin
   return [
     `unit uOsHardwareBridge;`,
     ``,
+    `{$IFDEF FPC}{$MODE DELPHI}{$ENDIF}`,
+    ``,
     `{ =========================================================================`,
-    `  Delphi (${isFmx ? 'FMX FireMonkey' : 'VCL / LCL'}) OS Integration, Hardware, Mobile & Touch Bridge`,
-    `  APIs: ${isFmx ? 'FMX.Platform (IFMXClipboardService), FMX.Dialogs' : 'Vcl.Clipbrd (Clipboard), Vcl.Dialogs (TOpenDialog), Winapi.Windows'}`,
+    `  Delphi (${isFmx ? 'FMX FireMonkey' : framework === 'lcl' ? 'Lazarus LCL' : 'VCL'}) OS Integration, Hardware, Mobile & Touch Bridge`,
+    `  APIs: ${isFmx ? 'FMX.Platform (IFMXClipboardService), FMX.Dialogs' : framework === 'lcl' ? 'Clipbrd (Clipboard), Dialogs (TOpenDialog)' : 'Vcl.Clipbrd (Clipboard), Vcl.Dialogs (TOpenDialog), Winapi.Windows'}`,
     `  Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}`,
     `  ========================================================================= }`,
     `interface`,
@@ -1304,7 +1327,9 @@ export function emitOsHardwarePascal(graph: SpecGraph, framework = 'vcl'): strin
     `uses`,
     isFmx
       ? `  System.SysUtils, FMX.Platform;`
-      : `  System.SysUtils, Vcl.Clipbrd, Vcl.Dialogs;`,
+      : framework === 'lcl'
+        ? `  SysUtils, Clipbrd, Dialogs;`
+        : `  System.SysUtils, Vcl.Clipbrd, Vcl.Dialogs;`,
     ``,
     `const`,
     `  OS_APP_TITLE = '${escPas(winTitle)}';`,
@@ -1373,12 +1398,12 @@ export function emitOsHardwareTcl(graph: SpecGraph): string {
     `# Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}`,
     `# =========================================================================`,
     `namespace eval ::LeanUI::${appIdent}TclOsBridge {`,
-    `  variable app_title ${JSON.stringify(winTitle)}`,
+    `  variable app_title ${quotedTclString(winTitle)}`,
     `  variable window_width ${winW}`,
     `  variable window_height ${winH}`,
     `  variable serial_baud ${baud}`,
-    `  variable capabilities ${JSON.stringify(capsCsv)}`,
-    `  variable default_clipboard ${JSON.stringify(clipDefault)}`,
+    `  variable capabilities ${quotedTclString(capsCsv)}`,
+    `  variable default_clipboard ${quotedTclString(clipDefault)}`,
     ``,
     `  proc copy_clipboard {{text ""}} {`,
     `    variable default_clipboard`,
@@ -1402,8 +1427,128 @@ export function emitOsHardwareTcl(graph: SpecGraph): string {
 }
 
 /* =========================================================================
- * 9. UNIVERSAL DISPATCHER COVERING ALL 39 REGISTERED CODEGEN TARGETS
+ * 9. UNIVERSAL DISPATCHER COVERING ALL 44 REGISTERED CODEGEN TARGETS
  * ========================================================================= */
+
+function emitOsHardwarePosixTui(appIdent: string, graph: SpecGraph, label: string, isCpp: boolean): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { winTitle, winW, winH, clipDefault, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  if (isCpp) {
+    return `
+// ============================================================================
+// ${label} — POSIX Terminal / OSC-52 Clipboard & Serial Hardware Bridge (C++17)
+// Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
+// ============================================================================
+#pragma once
+#include <iostream>
+#include <string>
+namespace ${appIdent.toLowerCase()}_os {
+inline constexpr int kTerminalCols = ${Math.max(40, Math.round(winW / 10))};
+inline constexpr int kTerminalRows = ${Math.max(16, Math.round(winH / 20))};
+inline constexpr int kSerialBaudRate = ${baud};
+inline constexpr const char* kCapabilities = "${escStr(capsCsv)}";
+inline constexpr const char* kDefaultClipboard = "${escStr(clipDefault)}";
+inline void emitOsc52Clipboard(const std::string& b64) { std::cout << "\\033]52;c;" << b64 << "\\007" << std::flush; }
+} // namespace ${appIdent.toLowerCase()}_os
+`;
+  }
+  return `
+/* ============================================================================
+ * ${label} — POSIX Terminal / termios / OSC-52 Clipboard & Serial Bridge (C11)
+ * Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
+ * ============================================================================ */
+#include <stdio.h>
+static const char* ${appIdent}_OS_CAPABILITIES = "${escStr(capsCsv)}";
+static const int ${appIdent}_SERIAL_BAUD = ${baud};
+static void ${appIdent}_emit_osc52_clipboard(const char* b64) {
+    if (b64) printf("\\033]52;c;%s\\007", b64);
+}
+`;
+}
+
+function emitOsHardwareNodeTui(graph: SpecGraph): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { appIdent, winTitle, winW, winH, clipDefault, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  return `
+// ============================================================================
+// Ink (Node.js / Bun TUI) — Terminal OSC-52 Clipboard, Env & Hardware Bridge
+// Window: "${escStr(winTitle)}" (${winW}x${winH}) | Capabilities: ${capsCsv}
+// ============================================================================
+export const ${appIdent}OsBridge = Object.freeze({
+  runtime: 'node-tui' as const,
+  appTitle: ${JSON.stringify(winTitle)},
+  serialBaud: ${baud},
+  capabilities: ${JSON.stringify(capsCsv)},
+  defaultClipboard: ${JSON.stringify(clipDefault)},
+  copyOsc52(text: string = ${JSON.stringify(clipDefault)}): void {
+    const b64 = Buffer.from(text, 'utf8').toString('base64');
+    if (typeof process !== 'undefined' && process.stdout?.isTTY) {
+      process.stdout.write(\`\\x1b]52;c;\${b64}\\x07\`);
+    }
+  }
+});
+`;
+}
+
+function emitOsHardwareDotNetConsole(graph: SpecGraph, isVbNet: boolean): string {
+  const info = getSummaryInfo(graph);
+  if (!info.sum.hasOsHardware) return '';
+  const { appIdent, winTitle, winW, winH, clipDefault, capsCsv } = info;
+  const baud = info.sum.devices.find((d) => d.deviceKind === 'serial_uart')?.baudRate || 115200;
+  if (isVbNet) {
+    return `
+' ============================================================================
+' Terminal.Gui (.NET Console TUI · VB.NET) — Cross-Platform Terminal OS Bridge
+' Capabilities: ${capsCsv}
+' ============================================================================
+Imports System
+Imports System.Text
+
+Namespace ${appIdent}App.OsHardware
+    Public NotInheritable Class ${appIdent}OsHardwareBridge
+        Public Const AppTitle As String = ${quotedVbString(winTitle)}
+        Public Const WindowWidth As Integer = ${winW}
+        Public Const WindowHeight As Integer = ${winH}
+        Public Const SerialBaud As Integer = ${baud}
+        Public Const Capabilities As String = ${quotedVbString(capsCsv)}
+        Public Shared Sub CopyOsc52(Optional ByVal text As String = ${quotedVbString(clipDefault)})
+            Dim b64 As String = Convert.ToBase64String(Encoding.UTF8.GetBytes(text))
+            Console.Write(ChrW(27) & "]52;c;" & b64 & ChrW(7))
+        End Sub
+    End Class
+End Namespace
+`;
+  }
+  return `
+// ============================================================================
+// Terminal.Gui (.NET Console TUI · C#) — Cross-Platform Terminal OS Bridge
+// Capabilities: ${capsCsv}
+// ============================================================================
+using System;
+using System.Text;
+
+namespace ${appIdent}App.OsHardware
+{
+    public static class ${appIdent}OsHardwareBridge
+    {
+        public const string AppTitle = "${escStr(winTitle)}";
+        public const int WindowWidth = ${winW};
+        public const int WindowHeight = ${winH};
+        public const int SerialBaud = ${baud};
+        public const string Capabilities = "${escStr(capsCsv)}";
+        public static void CopyOsc52(string text = "${escStr(clipDefault)}")
+        {
+            var b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
+            Console.Write($"\\x1b]52;c;{b64}\\x07");
+        }
+    }
+}
+`;
+}
 
 export function emitOsHardwareForTarget(
   targetId: string,
@@ -1412,6 +1557,7 @@ export function emitOsHardwareForTarget(
 ): string {
   const id = String(targetId || '').toLowerCase();
   const isVbNet = options?.language === 'vbnet';
+  const isObjC = options?.language === 'objc';
   switch (id) {
     case 'lean':
       return emitOsHardwareLean(graph);
@@ -1459,12 +1605,12 @@ export function emitOsHardwareForTarget(
       return emitOsHardwareAndroidKotlin(graph);
     case 'ios_uikit':
     case 'ios':
-      return emitOsHardwareApple('ios_uikit', graph);
+      return isObjC ? emitOsHardwarePosixTui(sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp'), graph, 'iOS UIKit Objective-C', false) : emitOsHardwareApple('ios_uikit', graph);
     case 'swiftui':
     case 'ios_swiftui':
       return emitOsHardwareApple('swiftui', graph);
     case 'appkit':
-      return emitOsHardwareApple('appkit', graph);
+      return isObjC ? emitOsHardwarePosixTui(sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp'), graph, 'macOS AppKit Objective-C', false) : emitOsHardwareApple('appkit', graph);
     case 'windows_phone':
     case 'wp8':
       return isVbNet ? emitOsHardwareVbNet('windows_phone', graph) : emitOsHardwareDotNet('windows_phone', graph);
@@ -1483,12 +1629,12 @@ export function emitOsHardwareForTarget(
       return emitOsHardwareVb6(graph);
     case 'osprey':
     case 'osp':
-      return emitOsHardwareOsprey(graph);
+      return options?.flavor === 'python' ? emitOsHardwarePython(graph) : emitOsHardwareOsprey(graph);
     case 'ncurses':
     case 'curses':
-      return emitOsHardwareNativeCpp('x11_motif', graph);
+      return emitOsHardwarePosixTui(sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp'), graph, 'ncurses TUI', options?.language === 'cpp');
     case 'ftxui':
-      return emitOsHardwareNativeCpp('fltk', graph);
+      return emitOsHardwarePosixTui(sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp'), graph, 'FTXUI C++20 TUI', true);
     case 'ratatui':
       return emitOsHardwareRust(graph);
     case 'bubbletea':
@@ -1496,9 +1642,9 @@ export function emitOsHardwareForTarget(
     case 'textual':
       return emitOsHardwarePython(graph);
     case 'terminal_gui':
-      return isVbNet ? emitOsHardwareVbNet('winforms', graph) : emitOsHardwareDotNet('winforms', graph);
+      return emitOsHardwareDotNetConsole(graph, isVbNet);
     case 'ink':
-      return emitOsHardwareReact(graph);
+      return emitOsHardwareNodeTui(graph);
     case 'ferroui':
     case 'ferro':
       return emitOsHardwareRust(graph);
@@ -1517,9 +1663,9 @@ export function emitOsHardwareForTarget(
       return emitOsHardwareNativeCpp('fltk', graph);
     case 'win32_asm':
     case 'asm':
-      return emitOsHardwareAsm(graph);
+      return emitOsHardwareAsm(graph, String(options?.assembler || 'masm'));
     case 'cobol':
-      return emitOsHardwareCobol(graph);
+      return emitOsHardwareCobol(graph, String(options?.sourceFormat || 'free'));
     case 'fortran':
       return emitOsHardwareFortran(graph);
     default:

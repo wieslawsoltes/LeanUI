@@ -368,7 +368,7 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
       const qSrc = qEdge ? getNodeById(graph.nodes, qEdge.fromNode) : null;
       const cmdEdge = getOutgoingEdge(graph.edges, node.id, 'onCommand');
       const cmdAct = cmdEdge ? getNodeById(graph.nodes, cmdEdge.toNode) : null;
-      const actAttr = cmdAct && cmdAct.kind === 'action' ? ` data-action="${escapeHtml(sanitizeIdent(cmdAct.name))}"` : '';
+      const actAttr = cmdAct && cmdAct.kind === 'action' ? ` data-action="${escapeHtml(cmdAct.name)}"` : '';
       const searchHtml = node.showSearch
         ? `<input type="search" placeholder="${escapeHtml(node.searchPlaceholder || 'Search…')}" style="max-width:220px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px"${qSrc && qSrc.kind === 'state' ? ` data-bind-input="${escapeHtml(sanitizeIdent(qSrc.name))}" data-lean-type="String"` : ''} />`
         : '';
@@ -850,8 +850,8 @@ ${leanDefs
 
     function deriveEnv() {
       const env = { ...state };
-${computedCode || '      // No computed properties'}
       applyDataQueries(env);
+${computedCode || '      // No computed properties'}
       return env;
     }
 
@@ -928,7 +928,7 @@ ${actionCases || '      default: break;'}
             btn.className = 'row-del-btn';
             btn.textContent = '×';
             btn.setAttribute('aria-label', 'Remove task: ' + span.textContent);
-            btn.onclick = () => { state[key] = state[key].filter((_, i) => i !== idx); render(); };
+            btn.onclick = () => { if (Array.isArray(state[key])) { state[key] = state[key].filter((_, i) => i !== idx); render(); } };
             li.appendChild(btn);
           }
           el.appendChild(li);
@@ -979,7 +979,7 @@ ${actionCases || '      default: break;'}
             btn.type = 'button';
             btn.className = 'row-del-btn';
             btn.textContent = '×';
-            btn.onclick = () => { state[key] = state[key].filter((_, i) => i !== idx); render(); };
+            btn.onclick = () => { if (Array.isArray(state[key])) { state[key] = state[key].filter((_, i) => i !== idx); render(); } };
             td.appendChild(btn);
             tr.appendChild(td);
           }
@@ -1093,7 +1093,13 @@ ${actionCases || '      default: break;'}
           }
         } else if (ds.provider === 'rest' && /^https?:\\/\\//i.test(ds.endpoint)) {
           const json = await fetch(ds.endpoint, { method: ds.method || 'GET' }).then(r => r.json());
-          const arr = Array.isArray(json) ? json : [];
+          let resolved = json;
+          if (ds.responsePath) {
+            for (const seg of String(ds.responsePath).split('.').filter(Boolean)) {
+              resolved = resolved && typeof resolved === 'object' ? resolved[seg] : undefined;
+            }
+          }
+          const arr = Array.isArray(resolved) ? resolved : [];
           state[ds.key] = arr.slice(0, ds.limit || 15).map(raw => {
             const row = {};
             ds.schema.forEach(f => { row[f.name] = coerceFieldVal(raw[f.sourceKey || f.name] ?? raw[f.name], f.type); });
@@ -1108,6 +1114,19 @@ ${actionCases || '      default: break;'}
 
     document.querySelectorAll('[data-action]').forEach(btn => {
       btn.addEventListener('click', () => dispatch(btn.getAttribute('data-action')));
+    });
+
+    document.querySelectorAll('.tabs-box').forEach(box => {
+      const btns = box.querySelectorAll(':scope > .tabs-bar > .tab-btn');
+      const panels = Array.from(box.children).filter(el => !el.classList.contains('tabs-bar'));
+      if (btns.length && panels.length) {
+        const activate = (idx) => {
+          btns.forEach((b, i) => b.classList.toggle('active', i === idx));
+          panels.forEach((p, i) => { p.style.display = i === idx ? '' : 'none'; });
+        };
+        btns.forEach((b, i) => b.addEventListener('click', () => activate(i)));
+        activate(0);
+      }
     });
 
     document.querySelectorAll('[data-tab-view]').forEach(btn => {

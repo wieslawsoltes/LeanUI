@@ -344,13 +344,13 @@ function buildCliCiSvg(theme) {
     ], '2'),
     arrow(648, 227, 684, 227, c.emerald, 'arrowEmerald'),
     card(c, 688, 112, 284, 230, c.violet, c.violetBg, '@leanui/mcp-server', '76 AI Agent MCP Tools', [
-      '• generate_code (all 26 targets)',
-      '• build_solution_targets (multi-app)',
+      '• generate_code (all 44 targets)',
+      '• build_solution_targets (all 44)',
       '• inspect_codegen_coverage (234 kinds)',
       '• export_figma_design / import_figma',
       '• export_sketch_design / import_sketch',
       '• inspect_design_file (auto-detect)',
-      '• leanui_vcs_diff (code & graph diff)'
+      '• leanui_vcs_diff (all 44 targets)'
     ], '3')
   ].join('\n');
 

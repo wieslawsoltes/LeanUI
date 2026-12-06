@@ -52,12 +52,16 @@ test('All 6 .NET targets support VB.NET alongside C# (single-file, .vbproj, .vb 
     assert.ok(keys.some((k) => k.endsWith('.lean')), `${tid} VB.NET project must bundle Spec/*.lean`);
 
     // VB.NET companion modules (.vb)
+    const findFile = (files, suffix) => {
+      const k = Object.keys(files).find((key) => key === suffix || key.endsWith(`/${suffix}`));
+      return k ? files[k] : undefined;
+    };
     const osProj = defaultCodegenRegistry.generateProject(tid, osGraph, { language: 'vbnet' });
-    assert.ok(osProj['OsHardwareBridge.vb'], `${tid} VB.NET project must emit OsHardwareBridge.vb`);
+    assert.ok(findFile(osProj, 'OsHardwareBridge.vb'), `${tid} VB.NET project must emit OsHardwareBridge.vb`);
     const uxProj = defaultCodegenRegistry.generateProject(tid, uxGraph, { language: 'vbnet' });
-    assert.ok(uxProj['FrameworkUx.vb'], `${tid} VB.NET project must emit FrameworkUx.vb`);
+    assert.ok(findFile(uxProj, 'FrameworkUx.vb'), `${tid} VB.NET project must emit FrameworkUx.vb`);
     const dbProj = defaultCodegenRegistry.generateProject(tid, dbGraph, { language: 'vbnet' });
-    assert.ok(dbProj['LeanUIFeatures.vb'], `${tid} VB.NET project must emit LeanUIFeatures.vb`);
+    assert.ok(findFile(dbProj, 'LeanUIFeatures.vb'), `${tid} VB.NET project must emit LeanUIFeatures.vb`);
 
     // Multi-screen Solution in VB.NET
     const slnFiles = defaultCodegenRegistry.generateSolutionProject(tid, sln, { language: 'vbnet' });
@@ -94,10 +98,14 @@ test('Real dotnet SDK compiles & executes generated Option-Strict VB.NET ViewMod
 </Project>
 `
     );
+    const findFile = (files, suffix) => {
+      const k = Object.keys(files).find((key) => key === suffix || key.endsWith(`/${suffix}`));
+      return k ? files[k] : undefined;
+    };
     writeFileSync(join(tmp, 'CartCalculatorViewModel.vb'), vm);
-    writeFileSync(join(tmp, 'OsHardwareBridge.vb'), osProj['OsHardwareBridge.vb']);
-    writeFileSync(join(tmp, 'FrameworkUx.vb'), uxProj['FrameworkUx.vb']);
-    writeFileSync(join(tmp, 'LeanUIFeatures.vb'), dbProj['LeanUIFeatures.vb']);
+    writeFileSync(join(tmp, 'OsHardwareBridge.vb'), findFile(osProj, 'OsHardwareBridge.vb'));
+    writeFileSync(join(tmp, 'FrameworkUx.vb'), findFile(uxProj, 'FrameworkUx.vb'));
+    writeFileSync(join(tmp, 'LeanUIFeatures.vb'), findFile(dbProj, 'LeanUIFeatures.vb'));
     writeFileSync(
       join(tmp, 'Program.vb'),
       `Option Strict On

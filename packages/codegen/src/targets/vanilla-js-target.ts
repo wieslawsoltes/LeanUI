@@ -8,6 +8,7 @@ import {
 } from '@leanui/core';
 import {
   buildCodegenGraphIR,
+  collectSolutionScreens,
   highlightCodeLine,
   toCamelCase,
   toKebabSlug,
@@ -753,7 +754,7 @@ function emitNodeStoreTest(ir: CodegenGraphIR, opts: Required<VanillaJsTargetOpt
       ? [`import '../js/store.js';`, `const create${cls}Store = globalThis.create${cls}Store;`]
       : [`import { create${cls}Store } from '../js/store.js';`]),
     ``,
-    `test('${ir.title} Vanilla JS store satisfies Lean 4 invariants initially and after dispatch', () => {`,
+    `test(${JSON.stringify(`${ir.title} Vanilla JS store satisfies Lean 4 invariants initially and after dispatch`)}, () => {`,
     `  const store = create${cls}Store();`,
     `  assert.equal(store.checkInvariants(), true, 'Initial state must satisfy all invariants');`,
     ...(firstAction
@@ -783,7 +784,22 @@ export function generateVanillaJsProject(graph: SpecGraph, options?: Record<stri
   const collections = extractCollections(graph);
   const opts = getVanillaJsOpts(options);
 
+  const pkgJson = JSON.stringify(
+    {
+      name: toKebabSlug(ir.appIdent),
+      private: true,
+      version: '0.1.0',
+      ...(opts.moduleFormat === 'esm' ? { type: 'module' } : {}),
+      scripts: {
+        test: 'node --test test/store.test.mjs'
+      }
+    },
+    null,
+    2
+  ) + '\n';
+
   return {
+    'package.json': pkgJson,
     'index.html': emitIndexHtml(ir, opts),
     'styles.css': emitStylesCss(ir),
     'js/store.js': emitStoreFile(ir, collections, opts),
@@ -965,5 +981,10 @@ export const vanillaJsCodegenPlugin: CodegenPlugin = {
   generateSingle: (graph, options) => generateVanillaJsSingle(graph, options),
   generateProject: (graph, options) => generateVanillaJsProject(graph, options),
   generateSolutionProject: (solution, options) => generateVanillaJsSolutionProject(solution, options),
-  highlightLine: (line) => highlightCodeLine('javascript', line)
+  highlightLine: (line, options) => {
+    const art = getVanillaJsOpts(options).artifact;
+    if (art === 'html') return highlightCodeLine('html', line);
+    if (art === 'css') return highlightCodeLine('css', line);
+    return highlightCodeLine('javascript', line);
+  }
 };

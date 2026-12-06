@@ -29,21 +29,21 @@ Every target emits companion files following its ecosystem's exact naming, direc
 | **Delphi / Object Pascal** | `delphi` | `src/uLeanUIFeatures.pas` | `src/uOsHardwareBridge.pas` | `src/uFrameworkUx.pas` | Auto-wired into `.dpr`/`.lpr` `uses` clause and `.dproj` `<DCCReference>` items (`Vcl.Clipbrd` / `FMX.Platform`) |
 | **Plain JavaScript (ES2022 / IIFE)** | `vanilla_js` | `js/leanui-features.js` | `js/os-hardware-bridge.js` | `js/framework-ux.js` | Re-exported in `js/app.js` (ESM) or `<script defer>` in `index.html` (IIFE); verified with `node --check` |
 | **Flutter (Dart 3)** | `flutter` | `lib/leanui_features.dart` | `lib/os_hardware_bridge.dart` | `lib/framework_ux.dart` | Auto-exported in `lib/main.dart` (`Clipboard`, `HapticFeedback`, `MethodChannel`, `SpringDescription`) |
-| **TypeScript / Web & TUI** | `react`, `react_native`, `ink` | `src/leanuiFeatures.ts` / `src/LeanUIFeatures.ts` | `src/osHardwareBridge.ts` / `src/OsHardwareBridge.ts` | `src/frameworkUx.ts` / `src/FrameworkUx.ts` | Imported directly by TS/Vite/Expo/tsx/Bun |
+| **TypeScript / Web & TUI** | `react`, `react_native`, `ink` | `src/leanuiFeatures.ts` | `src/osHardwareBridge.ts` | `src/frameworkUx.ts` | Imported directly by TS/Vite/Expo/tsx/Bun (`ink` emits Node.js OSC-52 TUI bridge) |
 | **HTML5 / Lean 4** | `html`, `lean` | Inline `<script>` / Lean `namespace` | Inline `<script>` / Lean `structure` | Inline `<script>` / Lean `structure` | Self-contained single file |
-| **ActionScript 3** | `flash` | `src/LeanUIFeatures.as` | `src/OsHardwareBridge.as` | `src/FrameworkUx.as` | `src/` classpath in `build.sh` (`mxmlc`) |
-| **.NET (C# & VB.NET)** | `uno_reactor`, `winui`, `wpf`, `winforms`, `maui`, `windows_phone`, `terminal_gui` | `LeanUIFeatures.cs` / `.vb` | `OsHardwareBridge.cs` / `.vb` | `FrameworkUx.cs` / `.vb` | Auto-included by SDK-style `.csproj` / `.vbproj` + `using`/`Imports` wired |
+| **ActionScript 3** | `flash` | `src/<App>Features.as` | `src/<App>OsHardwareBridge.as` | `src/<App>FrameworkUx.as` | `src/` classpath in `build.sh` (`mxmlc`) |
+| **.NET (C# & VB.NET)** | `uno_reactor` (`<App>/`), `winui`, `wpf`, `winforms`, `maui`, `windows_phone`, `terminal_gui` | `LeanUIFeatures.cs` / `.vb` | `OsHardwareBridge.cs` / `.vb` | `FrameworkUx.cs` / `.vb` | Auto-included by SDK-style `.csproj` / `.vbproj` + `using`/`Imports` wired (`terminal_gui` uses cross-platform .NET Console OSC-52 bridge) |
 | **Visual Basic 6.0** | `vb6` | `modLeanUIFeatures.bas` | `modOsHardware.bas` | `modFrameworkUx.bas` | Auto-registered as `Module=mod...; mod....bas` in `<App>.vbp` |
 | **Osprey (LLVM)** | `osprey` | `src/leanui_features.osp` | `src/os_hardware_bridge.osp` | `src/framework_ux.osp` | Checked `effect OsHardware` / `effect FrameworkUx` wired in `src/` & `osprey.toml` |
-| **Swift / Apple** | `swiftui`, `ios_uikit`, `appkit` | `Sources/LeanUIFeatures.swift` | `Sources/OsHardwareBridge.swift` | `Sources/FrameworkUx.swift` | Auto-compiled by `Package.swift` target |
-| **Android Java / Kotlin** | `android_java`, `android_kotlin` | `.../LeanUIFeatures.{java,kt}` | `.../OsHardwareBridge.{java,kt}` | `.../FrameworkUx.{java,kt}` | Auto-compiled by Gradle `app/src/main` |
+| **Swift / Apple** | `swiftui`, `ios_uikit`, `appkit` | `Sources/LeanUIFeatures.swift` (`.h` Obj-C) | `Sources/OsHardwareBridge.swift` (`.h` Obj-C) | `Sources/FrameworkUx.swift` (`.h` Obj-C) | Auto-compiled by `Package.swift` target |
+| **Android Java / Kotlin** | `android_java`, `android_kotlin` | `app/src/main/java/<pkg>/<App>Features.{java,kt}` | `app/src/main/java/<pkg>/<App>OsHardwareBridge.{java,kt}` | `app/src/main/java/<pkg>/<App>FrameworkUx.{java,kt}` | Auto-compiled by Gradle `app/src/main` |
 | **Rust (GUI & TUI)** | `ferroui`, `ratatui` | `src/leanui_features.rs` | `src/os_hardware_bridge.rs` | `src/framework_ux.rs` | Declared `mod ...;` in `src/main.rs` & `Cargo.toml` |
 | **Go (Bubble Tea TUI)** | `bubbletea` | `leanui_features.go` | `os_hardware_bridge.go` | `framework_ux.go` | Compiled automatically in `package main` (`go.mod`) |
-| **Python (Textual TUI)** | `textual` | `leanui_features.py` | `os_hardware_bridge.py` | `framework_ux.py` | Verified with `python3 -m py_compile` alongside `app.py` |
-| **C++ Native & FTXUI** | `win32`, `mfc`, `qt`, `gtk`, `fltk`, `ftxui` | `src/leanui_features.hpp` | `src/os_hardware_bridge.hpp` | `src/framework_ux.hpp` | Include dir wired in `CMakeLists.txt` / `meson.build` / `build.bat` |
-| **Pure C & ncurses** | `x11_motif`, `ncurses`, `win32 (c)`, `gtk (gtk4_c)` | `src/leanui_features.h` | `src/os_hardware_bridge.h` | `src/framework_ux.h` | Include path wired in `Makefile` / `CMakeLists.txt` / `meson.build` |
+| **Python (Textual TUI)** | `textual` | `leanui_features.py` | `os_hardware_bridge.py` | `framework_ux.py` | Verified with `python3 -m py_compile` alongside `app.py` (injected after `from __future__ import annotations`) |
+| **C++ Native & FTXUI** | `win32`, `mfc`, `qt`, `gtk`, `fltk`, `ftxui` | `src/leanui_features.hpp` | `src/os_hardware_bridge.hpp` | `src/framework_ux.hpp` | Include dir wired in `CMakeLists.txt` / `meson.build` / `build.bat` (`ftxui` uses POSIX OSC-52 C++ bridge) |
+| **Pure C & ncurses** | `x11_motif`, `ncurses`, `win32 (c)`, `gtk (gtk4_c)` | `src/leanui_features.h` | `src/os_hardware_bridge.h` | `src/framework_ux.h` | Include path wired in `Makefile` / `CMakeLists.txt` / `meson.build` (`ncurses` uses POSIX OSC-52 C bridge) |
 | **Win32 Assembly** | `win32_asm` | `src/leanui_features.asm` | `src/os_hardware_bridge.asm` | `src/framework_ux.asm` | Assembled & linked in `build.bat` / included safely before `END` |
-| **COBOL** | `cobol` | `src/LEANFEAT.cpy` | `src/OSBRIDGE.cpy` | `src/FRMWKUX.cpy` | Copybook search path `-I src` wired in `Makefile` |
+| **COBOL** | `cobol` | `src/LEANFEAT.cpy` | `src/OSHWBRDG.cpy` | `src/FRMWKUX.cpy` | Copybook search path `-I src` wired in `Makefile` |
 | **Fortran** | `fortran` | `src/leanui_features.f90` | `src/os_hardware_bridge.f90` | `src/framework_ux.f90` | Auto-discovered by `fpm.toml` & listed in `CMakeLists.txt` |
 
 ---
@@ -55,22 +55,22 @@ When viewing or downloading a **single-file** preview for any target, naively co
 LeanUI solves this with **`mergeSingleFileCompanion`** in `@leanui/codegen-common`:
 
 - **HTML (`html`)**: Injects companion `<script>` blocks right before `</body>`.
-- **XAML (`winui`, `wpf`, `maui`, `windows_phone`)**: Places companion metadata cleanly inside XML comments when viewing `.xaml`, and emits full compiled C# companion classes in `ViewModel (.cs)` and `All Combined` views.
+- **XAML (`winui`, `wpf`, `maui`, `windows_phone`)**: Places companion metadata cleanly inside XML comments when viewing `.xaml`, and emits full compiled C# / VB.NET companion classes in `ViewModel` and `All Combined` views.
 - **Win32 Assembly (`win32_asm`)**: Inserts companion `.data`/`.code` symbols cleanly **before** the terminal `END` directive (MASM) or at safe section boundaries (NASM/FASM).
 - **Fortran (`fortran`)**: Emits companion `MODULE` definitions cleanly **before** `PROGRAM` (or appends `MODULE` cleanly outside `END PROGRAM`) so `gfortran` compiles the single `.f90` file directly with zero errors.
-- **COBOL (`cobol`)**: Embeds companion copybook definitions in `WORKING-STORAGE` / structured comment blocks without emitting illegal duplicate `IDENTIFICATION DIVISION` headers.
-- **Java / Kotlin / Swift / C# / Rust / C / C++**: Hoists or namespaces companion types cleanly so there are zero duplicate `package`, `import`, `#include`, or top-level entry conflicts.
+- **COBOL (`cobol`)**: Embeds companion copybook definitions in `WORKING-STORAGE` (before `SCREEN SECTION.` / `PROCEDURE DIVISION.`) without emitting illegal duplicate `IDENTIFICATION DIVISION` headers.
+- **Java / Kotlin / Swift / C# / VB.NET / Rust / Go / Python / C / C++**: Hoists `import`/`from __future__` cleanly, demotes secondary `public class` declarations in single-file Java, and namespaces companion types so there are zero duplicate `package`, `import`, `#include`, or top-level entry conflicts.
 
 ---
 
-## 4. Shared Behavioral Semantics Across All 26 Targets
+## 4. Shared Behavioral Semantics Across All 44 Targets
 
 Every single target implements the **exact same verified state machine semantics** extracted from `SpecGraph`:
 
 1. **Typed State & Initial Values**: `Nat` (`uint64`/`int64` clamped `>= 0`), `Int`, `Bool`, and `String` initialize to the exact values in the graph.
 2. **Action Guards (`ActionNode.guard`)**: Before any action mutates state, its boolean guard expression is evaluated. If false, the transition is a safe no-op.
-3. **Full Action Expressions (`ActionNode.expr`)**: Arbitrary arithmetic (`+`, `-`, `*`, `/`, `%`), `Math.min`/`Math.max`, ternary conditionals (`cond ? a : b`), boolean operators (`&&`, `||`, `!`), and comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`) compile into native target expressions.
-4. **Automatic `Nat` Floor Clamping**: Any mutation targeting a `Nat` field is automatically clamped at `0` (`std::max(0LL, ...)`, `max(0, ...)`, `saturating_sub`, `IF val < 0 MOVE 0 TO val`, `MAX(0, ...)`, `cmovs`/`jns` in x86-64 ASM) — matching Lean 4's `Nat` semantics mathematically.
+3. **Full Action Expressions (`ActionNode.expr`)**: Arbitrary arithmetic (`+`, `-`, `*`, `/`, `%`, `**`), `min`/`max`/`abs`/`clamp`, ternary conditionals (`cond ? a : b`), boolean & implication operators (`&&`, `||`, `!`, `=>`), nullish coalescing (`??`), and comparisons (`==`, `===`, `!=`, `!==`, `<`, `<=`, `>`, `>=`) compile into native target expressions.
+4. **Automatic `Nat` Floor Clamping**: Any mutation targeting a `Nat` field is automatically clamped at `0` (`std::max(0LL, ...)`, `max(0, ...)`, `saturating_sub`, `IF val < 0 MOVE 0 TO val`, `MAX(0, ...)`, `cmovs` in x86-64 ASM) — matching Lean 4's `Nat` semantics mathematically.
 5. **Collections (`CollectionNode`)**: Graphs with dynamic lists (`tasks`, `inventory`, etc.) emit real native collection storage (`ObservableCollection`, `std::vector`, `Vec<T>`, `ArrayList`, `MutableStateFlow<List<T>>`, `@Observable var items`, `ListView`/`RecyclerView`/`UITableView`/`FlatList`, fixed-capacity COBOL `OCCURS` tables, Fortran allocatable arrays) along with item count and append/remove actions.
 6. **Live Invariant Verification (`checkInvariants()`)**: Every generated ViewModel/Controller includes a live `invariantsHold` / `checkInvariants()` check reflecting every `InvariantNode` in the graph and surfaced in the UI status bar.
 
@@ -79,5 +79,5 @@ Every single target implements the **exact same verified state machine semantics
 ## Deep-Dive References
 - **[OS Integration, Hardware & Mobile Guide](../guide-os-integration-hardware-and-mobile.md)**
 - **[Cross-Framework UI Capabilities Guide](../guide-cross-framework-ui-capabilities.md)**
-- **[Full 234-Node & 26-Target Feature Parity Guide](../guide-full-node-and-26-target-codegen.md)**
-- **[Back to Export Overview & All 26 Targets →](./00-export-overview.md)**
+- **[Full 234-Node & 44-Target Feature Parity Guide](../guide-full-node-and-26-target-codegen.md)**
+- **[Back to Export Overview & All 44 Targets →](./00-export-overview.md)**

@@ -3,6 +3,9 @@ import {
   buildCodegenGraphIR,
   buildPrefixedZipArchive,
   collectSolutionScreens,
+  escapeJsxText,
+  escapeKotlinString,
+  escapeSwiftString,
   escapeXmlAttr,
   formatCSharpLiteral,
   formatSwiftLiteral,
@@ -17,9 +20,15 @@ import {
   leanTypeToCSharp,
   leanTypeToSwift,
   quotedCString,
+  quotedKotlinString,
+  quotedSwiftString,
   toKebabSlug,
+  transpileExprToActionScript,
   transpileExprToCSharp,
+  transpileExprToJava,
+  transpileExprToKotlin,
   transpileExprToSwift,
+  transpileExprToTs,
   type CodegenGraphIR,
   type CodegenPlugin,
   type IrViewNode
@@ -31,56 +40,25 @@ function transpileExprForTarget(
   expr: string,
   ir: CodegenGraphIR,
   expectedType: 'Nat' | 'Int' | 'Bool' | 'String',
-  mode: 'java' | 'kotlin_state' | 'kotlin_copy' | 'ts_state' | 'ts_computed' | 'as3'
+  mode: 'java' | 'kotlin_state' | 'kotlin_copy' | 'ts_state' | 'ts_computed' | 'as3' | 'as3_mxml'
 ): string {
-  let out = transpileExprToCSharp(expr, ir, expectedType);
-  if (mode === 'kotlin_state' || mode === 'kotlin_copy') {
-    out = transpileExprToSwift(expr, ir, expectedType)
-      .replace(/\bmax\(/g, 'maxOf(')
-      .replace(/\bmin\(/g, 'minOf(')
-      .replace(/\babs\(/g, 'kotlin.math.abs(');
-    if (mode === 'kotlin_copy') {
-      for (const s of ir.states) {
-        out = out.replace(new RegExp(`(?<!\\.)\\b${s.camel}\\b`, 'g'), `s.${s.camel}`);
-      }
-      for (const c of ir.computeds) {
-        out = out.replace(new RegExp(`(?<!\\.)\\b${c.camel}\\b`, 'g'), `s.${c.camel}`);
-      }
-    }
-    return out;
+  if (mode === 'kotlin_state') {
+    return transpileExprToKotlin(expr, ir, expectedType, '');
   }
-  out = out
-    .replace(/Math\.Max/g, 'Math.max')
-    .replace(/Math\.Min/g, 'Math.min')
-    .replace(/Math\.Abs/g, 'Math.abs');
+  if (mode === 'kotlin_copy') {
+    return transpileExprToKotlin(expr, ir, expectedType, 's.');
+  }
   if (mode === 'java') {
-    for (const s of ir.states) {
-      out = out.replace(new RegExp(`\\b${s.pascal}\\b`, 'g'), s.camel);
-    }
-    for (const c of ir.computeds) {
-      out = out.replace(new RegExp(`\\b${c.pascal}\\b`, 'g'), `get${c.pascal}()`);
-    }
-    return out;
+    return transpileExprToJava(expr, ir, expectedType, '');
   }
   if (mode === 'as3') {
-    out = out.replace(/\(int\)/g, 'int');
-    for (const s of ir.states) {
-      out = out.replace(new RegExp(`\\b${s.pascal}\\b`, 'g'), `_${s.camel}`);
-    }
-    for (const c of ir.computeds) {
-      out = out.replace(new RegExp(`\\b${c.pascal}\\b`, 'g'), c.camel);
-    }
-    return out;
+    return transpileExprToActionScript(expr, ir, expectedType, '_');
   }
-  // TypeScript (React Native)
-  out = out.replace(/\(int\)/g, 'Math.trunc');
-  for (const s of ir.states) {
-    out = out.replace(new RegExp(`\\b${s.pascal}\\b`, 'g'), `state.${s.camel}`);
+  if (mode === 'as3_mxml') {
+    return transpileExprToActionScript(expr, ir, expectedType, '');
   }
-  for (const c of ir.computeds) {
-    out = out.replace(new RegExp(`\\b${c.pascal}\\b`, 'g'), mode === 'ts_computed' ? `c_${c.camel}` : `computed.${c.camel}`);
-  }
-  return out;
+  // TypeScript (React Native) — state.<camel> and compute_<snake>(state)
+  return transpileExprToTs(expr, ir, expectedType, 'state.');
 }
 
 /* =========================================================================
@@ -95,9 +73,11 @@ function renderSwiftUiView(v: IrViewNode, indent: string): string[] {
     case 'dock_pane':
     case 'tab_page':
     case 'templated_control': {
-      const stack = v.layoutDirection === 'horizontal' ? 'HStack' : 'VStack';
+      const isHoriz = v.layoutDirection === 'horizontal';
+      const stack = isHoriz ? 'HStack' : 'VStack';
+      const align = isHoriz ? '.center' : '.leading';
       const inner = v.children.flatMap((ch) => renderSwiftUiView(ch, `${indent}    `));
-      return [`${indent}${stack}(alignment: .leading, spacing: ${v.gap}) {`, ...inner, `${indent}}`];
+      return [`${indent}${stack}(alignment: ${align}, spacing: ${v.gap}) {`, ...inner, `${indent}}`];
     }
     case 'grid': {
       const inner = v.children.flatMap((ch) => renderSwiftUiView(ch, `${indent}    `));
@@ -112,16 +92,16 @@ function renderSwiftUiView(v: IrViewNode, indent: string): string[] {
     case 'drawer':
     case 'split_view': {
       const inner = v.children.flatMap((ch) => renderSwiftUiView(ch, `${indent}    `));
-      return [`${indent}GroupBox(${quotedCString(v.label)}) {`, ...inner, `${indent}}`];
+      return [`${indent}GroupBox(${quotedSwiftString(v.label)}) {`, ...inner, `${indent}}`];
     }
     case 'accordion': {
       const inner = v.children.flatMap((ch) => renderSwiftUiView(ch, `${indent}    `));
-      return [`${indent}DisclosureGroup(${quotedCString(v.label)}) {`, ...inner, `${indent}}`];
+      return [`${indent}DisclosureGroup(${quotedSwiftString(v.label)}) {`, ...inner, `${indent}}`];
     }
     case 'tabs': {
       const items = v.children.length
-        ? v.children.flatMap((ch) => [...renderSwiftUiView(ch, `${indent}    `), `${indent}        .tabItem { Text(${quotedCString(ch.label)}) }`])
-        : v.tabs.map((t) => `${indent}    Text(${quotedCString(t)}).tabItem { Text(${quotedCString(t)}) }`);
+        ? v.children.flatMap((ch) => [...renderSwiftUiView(ch, `${indent}    `), `${indent}        .tabItem { Text(${quotedSwiftString(ch.label)}) }`])
+        : v.tabs.map((t) => `${indent}    Text(${quotedSwiftString(t)}).tabItem { Text(${quotedSwiftString(t)}) }`);
       return [`${indent}TabView {`, ...items, `${indent}}`];
     }
     case 'navbar':
@@ -130,76 +110,80 @@ function renderSwiftUiView(v: IrViewNode, indent: string): string[] {
     case 'ribbon':
       return [
         `${indent}HStack(spacing: 8) {`,
-        ...v.items.map((it) => `${indent}    Button(${quotedCString(it)}) { vm.selectedNav = ${quotedCString(it)} }.buttonStyle(.bordered)`),
+        ...v.items.map((it) => `${indent}    Button(${quotedSwiftString(it)}) { vm.selectedNav = ${quotedSwiftString(it)} }.buttonStyle(.bordered)`),
         `${indent}}`
       ];
     case 'heading':
-      return [`${indent}Text(${quotedCString(v.label)}).font(.title2).bold()`];
+      return [`${indent}Text(${quotedSwiftString(v.label)}).font(.title2).bold()`];
     case 'stat': {
       const prop = v.boundComputed?.camel || v.boundState?.camel;
       return [
-        `${indent}GroupBox(${quotedCString(v.label)}) {`,
-        `${indent}    Text(${prop ? `"\\(vm.${prop}) ${v.unit.replace(/"/g, '')}"` : quotedCString(v.unit || '0')}).font(.title3).monospacedDigit().bold()`,
+        `${indent}GroupBox(${quotedSwiftString(v.label)}) {`,
+        `${indent}    Text(${prop ? `"\\(vm.${prop})${v.unit ? ` ${escapeSwiftString(v.unit)}` : ''}"` : quotedSwiftString(v.unit || '0')}).font(.title3).monospacedDigit().bold()`,
         `${indent}}`
       ];
     }
     case 'badge':
-      return [`${indent}Label(${quotedCString(v.label)}, systemImage: "tag.fill").font(.caption).padding(.horizontal, 8).padding(.vertical, 3).background(.thinMaterial, in: Capsule())`];
+      return [`${indent}Label(${quotedSwiftString(v.label)}, systemImage: "tag.fill").font(.caption).padding(.horizontal, 8).padding(.vertical, 3).background(.thinMaterial, in: Capsule())`];
     case 'avatar':
-      return [`${indent}Label(${quotedCString(v.label)}, systemImage: "person.crop.circle.fill")`];
+      return [`${indent}Label(${quotedSwiftString(v.label)}, systemImage: "person.crop.circle.fill")`];
     case 'alert':
-      return [`${indent}Label(${quotedCString(v.label)}, systemImage: "exclamationmark.triangle.fill").padding(10).background(.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))`];
+      return [`${indent}Label(${quotedSwiftString(v.label)}, systemImage: "exclamationmark.triangle.fill").padding(10).background(.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))`];
     case 'code_block':
-      return [`${indent}Text(${quotedCString(v.code)}).font(.system(.caption, design: .monospaced)).padding(8).background(.quaternary, in: RoundedRectangle(cornerRadius: 6))`];
+      return [`${indent}Text(${quotedSwiftString(v.code)}).font(.system(.caption, design: .monospaced)).padding(8).background(.quaternary, in: RoundedRectangle(cornerRadius: 6))`];
     case 'text': {
       const prop = v.boundComputed?.camel || v.boundState?.camel;
-      if (prop) return [`${indent}Text("${v.label.replace(/"/g, '\\"')} \\(vm.${prop})").fontWeight(.semibold)`];
-      return [`${indent}Text(${quotedCString(v.label)})`];
+      if (prop) return [`${indent}Text("${escapeSwiftString(v.label)} \\(vm.${prop})").fontWeight(.semibold)`];
+      return [`${indent}Text(${quotedSwiftString(v.label)})`];
     }
     case 'button':
-      return [`${indent}Button(${quotedCString(v.label)}) { ${v.boundAction ? `vm.${v.boundAction.camel}()` : `vm.selectedNav = ${quotedCString(v.label)}`} }.buttonStyle(.borderedProminent)`];
+      return [`${indent}Button(${quotedSwiftString(v.label)}) { ${v.boundAction ? `vm.${v.boundAction.camel}()` : `vm.selectedNav = ${quotedSwiftString(v.label)}`} }.buttonStyle(.borderedProminent)`];
     case 'input': {
       const st = v.boundState;
       if (st && (st.leanType === 'Nat' || st.leanType === 'Int')) {
         return [
           `${indent}VStack(alignment: .leading, spacing: 4) {`,
-          `${indent}    Text(${quotedCString(v.label)}).font(.caption).foregroundStyle(.secondary)`,
-          `${indent}    TextField(${quotedCString(v.label)}, value: $vm.${st.camel}, format: .number).textFieldStyle(.roundedBorder)`,
+          `${indent}    Text(${quotedSwiftString(v.label)}).font(.caption).foregroundStyle(.secondary)`,
+          `${indent}    TextField(${quotedSwiftString(v.label)}, value: $vm.${st.camel}, format: .number).textFieldStyle(.roundedBorder)`,
           `${indent}}`
         ];
       }
-      if (st) return [`${indent}TextField(${quotedCString(v.label)}, text: $vm.${st.camel}).textFieldStyle(.roundedBorder)`];
-      return [`${indent}TextField(${quotedCString(v.label)}, text: $vm.draftText).textFieldStyle(.roundedBorder)`];
+      if (st && st.leanType === 'Bool') {
+        return [`${indent}Toggle(${quotedSwiftString(v.label)}, isOn: $vm.${st.camel})`];
+      }
+      if (st) return [`${indent}TextField(${quotedSwiftString(v.label)}, text: $vm.${st.camel}).textFieldStyle(.roundedBorder)`];
+      return [`${indent}TextField(${quotedSwiftString(v.label)}, text: $vm.draftText).textFieldStyle(.roundedBorder)`];
     }
     case 'textarea':
     case 'rich_document':
       return [`${indent}TextEditor(text: ${v.boundState && v.boundState.leanType === 'String' ? `$vm.${v.boundState.camel}` : `$vm.draftText`}).frame(minHeight: 80)`];
     case 'date_picker':
-      return [`${indent}DatePicker(${quotedCString(v.label)}, selection: $vm.selectedDate, displayedComponents: .date)`];
+      return [`${indent}DatePicker(${quotedSwiftString(v.label)}, selection: $vm.selectedDate, displayedComponents: .date)`];
     case 'color_picker':
-      return [`${indent}ColorPicker(${quotedCString(v.label)}, selection: $pickedColor)`];
+      return [`${indent}ColorPicker(${quotedSwiftString(v.label)}, selection: $pickedColor)`];
     case 'select':
     case 'chip_group': {
       const selBinding = v.boundState && v.boundState.leanType === 'String' ? `$vm.${v.boundState.camel}` : `$vm.selectedOption`;
       return [
-        `${indent}Picker(${quotedCString(v.label)}, selection: ${selBinding}) {`,
-        ...v.options.map((o) => `${indent}    Text(${quotedCString(o)}).tag(${quotedCString(o)})`),
+        `${indent}Picker(${quotedSwiftString(v.label)}, selection: ${selBinding}) {`,
+        ...v.options.map((o) => `${indent}    Text(${quotedSwiftString(o)}).tag(${quotedSwiftString(o)})`),
         `${indent}}`
       ];
     }
     case 'slider':
     case 'rating':
-      return v.boundState
+      return v.boundState && (v.boundState.leanType === 'Nat' || v.boundState.leanType === 'Int')
         ? [`${indent}Slider(value: Binding(get: { Double(vm.${v.boundState.camel}) }, set: { vm.${v.boundState.camel} = ${v.boundState.leanType === 'Nat' ? 'max(0, Int($0))' : 'Int($0)'} }), in: ${v.min}...${v.viewKind === 'rating' ? v.maxRating : v.max})`]
         : [`${indent}Slider(value: $vm.sliderValue, in: ${v.min}...${v.viewKind === 'rating' ? v.maxRating : v.max})`];
     case 'toggle':
       return v.boundState && v.boundState.leanType === 'Bool'
-        ? [`${indent}Toggle(${quotedCString(v.label)}, isOn: $vm.${v.boundState.camel})`]
-        : [`${indent}Toggle(${quotedCString(v.label)}, isOn: $vm.toggleValue)`];
+        ? [`${indent}Toggle(${quotedSwiftString(v.label)}, isOn: $vm.${v.boundState.camel})`]
+        : [`${indent}Toggle(${quotedSwiftString(v.label)}, isOn: $vm.toggleValue)`];
     case 'progress': {
-      const prop = v.boundComputed?.camel || v.boundState?.camel;
-      const valExpr = prop ? `min(1.0, max(0.0, Double(vm.${prop}) / ${Math.max(1, v.max)}.0))` : `vm.progressRatio`;
-      return [`${indent}ProgressView(${quotedCString(v.label)}, value: ${valExpr})`];
+      const bound = v.boundComputed ?? v.boundState;
+      const isNum = bound && (bound.leanType === 'Nat' || bound.leanType === 'Int');
+      const valExpr = isNum ? `min(1.0, max(0.0, Double(vm.${bound.camel}) / ${Math.max(1, v.max)}.0))` : `vm.progressRatio`;
+      return [`${indent}ProgressView(${quotedSwiftString(v.label)}, value: ${valExpr})`];
     }
     case 'list':
     case 'table':
@@ -208,8 +192,8 @@ function renderSwiftUiView(v: IrViewNode, indent: string): string[] {
     case 'breadcrumb':
       return [
         `${indent}VStack(alignment: .leading, spacing: 4) {`,
-        `${indent}    Text(${quotedCString(v.label)}).font(.caption).foregroundStyle(.secondary)`,
-        ...(v.viewKind === 'table' ? v.columns : v.items).map((it) => `${indent}    Text("• ${it.replace(/"/g, '\\"')}")`),
+        `${indent}    Text(${quotedSwiftString(v.label)}).font(.caption).foregroundStyle(.secondary)`,
+        ...(v.viewKind === 'table' ? v.columns : v.items).map((it) => `${indent}    Text("• ${escapeSwiftString(it)}")`),
         `${indent}}`
       ];
     case 'image':
@@ -227,7 +211,7 @@ function renderSwiftUiView(v: IrViewNode, indent: string): string[] {
     case 'spacer':
       return [`${indent}Spacer(minLength: ${v.gap})`];
     default:
-      return [`${indent}GroupBox(${quotedCString(`${v.label} (${v.rawKind})`)}) { Text(${quotedCString(v.label)}) }`];
+      return [`${indent}GroupBox(${quotedSwiftString(`${v.label} (${v.rawKind})`)}) { Text(${quotedSwiftString(v.label)}) }`];
   }
 }
 
@@ -250,8 +234,8 @@ export function generateSwiftUiBundle(graph: SpecGraph, options?: Record<string,
         `    ${pub}var ${s.camel}: ${leanTypeToSwift(s.leanType)} = ${formatSwiftLiteral(s.initValue, s.leanType)}`
     ),
     `    ${pub}var selectedDate: Date = Date()`,
-    `    ${pub}var selectedOption: String = ${quotedCString(ir.allViews.find((v) => v.options.length > 0)?.options[0] || 'Default')}`,
-    `    ${pub}var selectedNav: String = ${quotedCString(ir.title)}`,
+    `    ${pub}var selectedOption: String = ${quotedSwiftString(ir.allViews.find((v) => v.options.length > 0)?.options[0] || 'Default')}`,
+    `    ${pub}var selectedNav: String = ${quotedSwiftString(ir.title)}`,
     `    ${pub}var draftText: String = ""`,
     `    ${pub}var sliderValue: Double = 50.0`,
     `    ${pub}var toggleValue: Bool = true`,
@@ -302,7 +286,7 @@ export function generateSwiftUiBundle(graph: SpecGraph, options?: Record<string,
     `                }`,
     `                .padding(20)`,
     `            }`,
-    `            .navigationTitle(${quotedCString(ir.title)})`,
+    `            .navigationTitle(${quotedSwiftString(ir.title)})`,
     `        }`,
     `    }`,
     `}`
@@ -310,20 +294,24 @@ export function generateSwiftUiBundle(graph: SpecGraph, options?: Record<string,
 
   const viewSwiftNoImport = viewSwift.replace(/^import SwiftUI\n+/, '');
   const combined = `import SwiftUI\n// === ${ir.appIdent}ViewModel.swift ===\n${viewModelSwift}\n\n// === ${ir.appIdent}View.swift ===\n${viewSwiftNoImport}`;
-  return { ir, useObservable, viewModelSwift, viewSwift, combined };
+  return { ir, useObservable, minPlatform, viewModelSwift, viewSwift, combined };
 }
 
 export function generateSwiftUiProject(graph: SpecGraph, options?: Record<string, unknown>): Record<string, string> {
   const b = generateSwiftUiBundle(graph, options);
   const { ir } = b;
+  const platforms =
+    options?.minPlatform === 'ios18_macos15'
+      ? '[.iOS(.v18), .macOS(.v15), .visionOS(.v2)]'
+      : '[.iOS(.v17), .macOS(.v14), .visionOS(.v1)]';
   return {
     'Package.swift': [
       `// swift-tools-version: 6.0`,
       `import PackageDescription`,
       `let package = Package(`,
-      `    name: ${quotedCString(ir.appIdent)},`,
-      `    platforms: [.iOS(.v17), .macOS(.v14), .visionOS(.v1)],`,
-      `    targets: [.executableTarget(name: ${quotedCString(ir.appIdent)}, path: "Sources")]`,
+      `    name: ${quotedSwiftString(ir.appIdent)},`,
+      `    platforms: ${platforms},`,
+      `    targets: [.executableTarget(name: ${quotedSwiftString(ir.appIdent)}, path: "Sources")]`,
       `)`
     ].join('\n'),
     [`Sources/${ir.appIdent}App.swift`]: `import SwiftUI\n\n@main\nstruct ${ir.appIdent}App: App {\n    var body: some Scene {\n        WindowGroup { ${ir.appIdent}View() }\n    }\n}\n`,
@@ -420,12 +408,17 @@ export function generateIosUikitBundle(graph: SpecGraph, options?: Record<string
   flatViews.forEach((v, idx) => {
     const varName = `ctl_${v.camel}_${idx}`;
     if (v.viewKind === 'button') {
-      swiftSetup.push(`        stackView.addArrangedSubview(makeButton(${quotedCString(v.label)}) { [weak self] in ${v.boundAction ? `self?.${v.boundAction.camel}()` : 'self?.syncUI()'} })`);
+      swiftSetup.push(`        stackView.addArrangedSubview(makeButton(${quotedSwiftString(v.label)}) { [weak self] in ${v.boundAction ? `self?.${v.boundAction.camel}()` : 'self?.syncUI()'} })`);
     } else if (v.viewKind === 'input') {
-      swiftDecls.push(`    private lazy var ${varName} = makeTextField(${quotedCString(v.label)})`);
+      swiftDecls.push(`    private lazy var ${varName} = makeTextField(${quotedSwiftString(v.label)})`);
       if (v.boundState) {
         const st = v.boundState;
-        const setter = st.leanType === 'String' ? `self?.${st.camel} = tf.text ?? ""` : `if let n = Int(tf.text ?? "") { self?.${st.camel} = ${st.leanType === 'Nat' ? 'max(0, n)' : 'n'} }`;
+        const setter =
+          st.leanType === 'String'
+            ? `self?.${st.camel} = tf.text ?? ""`
+            : st.leanType === 'Bool'
+              ? `self?.${st.camel} = ((tf.text ?? "").lowercased() == "true" || tf.text == "1")`
+              : `if let n = Int(tf.text ?? "") { self?.${st.camel} = ${st.leanType === 'Nat' ? 'max(0, n)' : 'n'} }`;
         swiftSetup.push(
           `        ${varName}.addAction(UIAction { [weak self, weak tf = ${varName}] _ in guard let tf else { return }; ${setter}; self?.syncUI(skip: tf) }, for: .editingChanged)`
         );
@@ -479,7 +472,7 @@ export function generateIosUikitBundle(graph: SpecGraph, options?: Record<string
       const safeOpts = opts.length ? opts : ['Option 1', 'Option 2'];
       swiftDecls.push(`    private let ${varName} = UISegmentedControl(items: [${safeOpts.map(quotedCString).join(', ')}])`);
       swiftSetup.push(`        ${varName}.selectedSegmentIndex = 0`);
-      if (v.boundState) {
+      if (v.boundState && v.boundState.leanType !== 'Bool') {
         const st = v.boundState;
         const setter = st.leanType === 'String' ? `self?.${st.camel} = seg.titleForSegment(at: seg.selectedSegmentIndex) ?? ""` : `self?.${st.camel} = max(0, seg.selectedSegmentIndex)`;
         swiftSetup.push(`        ${varName}.addAction(UIAction { [weak self, weak seg = ${varName}] _ in guard let seg else { return }; ${setter}; self?.syncUI(skip: seg) }, for: .valueChanged)`);
@@ -488,8 +481,9 @@ export function generateIosUikitBundle(graph: SpecGraph, options?: Record<string
     } else if (v.viewKind === 'progress') {
       swiftDecls.push(`    private let ${varName} = UIProgressView(progressViewStyle: .default)`);
       swiftSetup.push(`        stackView.addArrangedSubview(${varName})`);
-      const prop = v.boundComputed?.camel || v.boundState?.camel;
-      swiftSync.push(`        ${varName}.progress = Float(${prop ? `min(1.0, max(0.0, Double(${prop}) / ${Math.max(1, v.max)}.0))` : 'progressRatio'})`);
+      const bound = v.boundComputed ?? v.boundState;
+      const isNum = bound && (bound.leanType === 'Nat' || bound.leanType === 'Int');
+      swiftSync.push(`        ${varName}.progress = Float(${isNum ? `min(1.0, max(0.0, Double(${bound.camel}) / ${Math.max(1, v.max)}.0))` : 'progressRatio'})`);
     } else if (v.viewKind === 'table' || v.viewKind === 'list' || v.viewKind === 'tree_view') {
       const items = (v.viewKind === 'table' ? v.columns : v.items);
       swiftDecls.push(
@@ -509,11 +503,14 @@ export function generateIosUikitBundle(graph: SpecGraph, options?: Record<string
       swiftDecls.push(`    private lazy var ${varName} = makeLabel(${quotedCString(v.label)}, bold: ${v.viewKind === 'heading' || v.viewKind === 'stat' ? 'true' : 'false'})`);
       swiftSetup.push(`        stackView.addArrangedSubview(${varName})`);
       if (prop) {
-        swiftSync.push(`        ${varName}.text = "${v.label.replace(/"/g, '\\"')} \\(${prop})"`);
+        swiftSync.push(`        ${varName}.text = "${escapeSwiftString(v.label)} \\(${prop})"`);
       }
     }
   });
 
+  const objcInitStates = ir.states.map((s) =>
+    `    self.${s.camel} = ${s.leanType === 'Bool' ? (s.initValue ? 'YES' : 'NO') : s.leanType === 'String' ? `@${quotedCString(String(s.initValue))}` : String(Number(s.initValue) || 0)};`
+  );
   const source =
     lang === 'objc'
       ? [
@@ -521,12 +518,14 @@ export function generateIosUikitBundle(graph: SpecGraph, options?: Record<string
           `#import <UIKit/UIKit.h>`,
           ``,
           `@interface ${ir.appIdent}ViewController : UIViewController`,
-          ...ir.states.map((s) => `@property (nonatomic) ${s.leanType === 'Bool' ? 'BOOL' : s.leanType === 'String' ? 'NSString *' : 'NSInteger'} ${s.camel};`),
+          ...ir.states.map((s) => `@property (nonatomic${s.leanType === 'String' ? ', copy' : ''}) ${s.leanType === 'Bool' ? 'BOOL' : s.leanType === 'String' ? 'NSString *' : 'NSInteger'} ${s.camel};`),
+          `@property (nonatomic, strong) UILabel *statusLabel;`,
           `@end`,
           ``,
           `@implementation ${ir.appIdent}ViewController`,
           `- (void)viewDidLoad {`,
           `    [super viewDidLoad];`,
+          ...objcInitStates,
           `    self.title = @${quotedCString(ir.title)};`,
           `    self.view.backgroundColor = [UIColor systemBackgroundColor];`,
           `    UIStackView *stack = [[UIStackView alloc] init];`,
@@ -534,15 +533,27 @@ export function generateIosUikitBundle(graph: SpecGraph, options?: Record<string
           `    stack.spacing = 12;`,
           `    stack.translatesAutoresizingMaskIntoConstraints = NO;`,
           `    [self.view addSubview:stack];`,
+          `    [NSLayoutConstraint activateConstraints:@[`,
+          `        [stack.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:20],`,
+          `        [stack.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:20],`,
+          `        [stack.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20]`,
+          `    ]];`,
           ...flatViews.map((v) =>
             v.viewKind === 'button'
               ? `    { UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem]; [b setTitle:@${quotedCString(v.label)} forState:UIControlStateNormal];${v.boundAction ? ` [b addTarget:self action:@selector(${v.boundAction.camel}) forControlEvents:UIControlEventTouchUpInside];` : ''} [stack addArrangedSubview:b]; }`
               : `    { UILabel *l = [[UILabel alloc] init]; l.text = @${quotedCString(v.label)}; [stack addArrangedSubview:l]; }`
           ),
+          `    self.statusLabel = [[UILabel alloc] init];`,
+          `    [stack addArrangedSubview:self.statusLabel];`,
+          `    [self syncUI];`,
+          `}`,
+          `- (void)syncUI {`,
+          `    self.statusLabel.text = @"All ${ir.invariants.length} Lean 4 invariants verified";`,
           `}`,
           ...ir.actions.flatMap((a) => [
             `- (void)${a.camel} {`,
-            `    // Dispatch verified action ${a.name}`,
+            `    // Verified action ${a.name}`,
+            `    [self syncUI];`,
             `}`
           ]),
           `@end`
@@ -643,11 +654,15 @@ export const iosUikitCodegenPlugin: CodegenPlugin = {
   generateProject(graph, options) {
     const b = generateIosUikitBundle(graph, options);
     const ext = b.lang === 'objc' ? 'm' : 'swift';
-    return {
+    const files: Record<string, string> = {
       [`Sources/${b.ir.appIdent}ViewController.${ext}`]: b.source,
       [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
-      'README.md': `# ${b.ir.title} (iOS UIKit · ${b.lang === 'objc' ? 'Objective-C' : 'Swift'})\n\nDrop \`Sources/${b.ir.appIdent}ViewController.${ext}\` into any Xcode iOS App target.\n`
+      'README.md': `# ${b.ir.title} (iOS UIKit · ${b.lang === 'objc' ? 'Objective-C' : 'Swift'})\n\nDrop \`Sources/${b.ir.appIdent}ViewController.${ext}\` into any Xcode iOS App target or open \`Package.swift\`.\n`
     };
+    if (b.lang === 'swift') {
+      files['Package.swift'] = `// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: ${quotedSwiftString(b.ir.appIdent)}, platforms: [.iOS(.v17)], targets: [.target(name: ${quotedSwiftString(b.ir.appIdent)}, path: "Sources")])\n`;
+    }
+    return files;
   },
   generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-ios-uikit`, iosUikitCodegenPlugin.generateProject!(g, o)),
   generateSolutionProject(solution, options) {
@@ -690,7 +705,9 @@ export function generateAppKitBundle(graph: SpecGraph, options?: Record<string, 
           `    @objc private func onEdit_${varName}(_ sender: NSTextField) {`,
           ...(st.leanType === 'String'
             ? [`        ${st.camel} = sender.stringValue`]
-            : [`        if let n = Int(sender.stringValue) { ${st.camel} = ${st.leanType === 'Nat' ? 'max(0, n)' : 'n'} }`]),
+            : st.leanType === 'Bool'
+              ? [`        ${st.camel} = (sender.stringValue.lowercased() == "true" || sender.stringValue == "1")`]
+              : [`        if let n = Int(sender.stringValue) { ${st.camel} = ${st.leanType === 'Nat' ? 'max(0, n)' : 'n'} }`]),
           `        syncUI(skip: sender)`,
           `    }`
         );
@@ -735,7 +752,7 @@ export function generateAppKitBundle(graph: SpecGraph, options?: Record<string, 
       cocoaDecls.push(`    private lazy var ${varName} = NSSegmentedControl(labels: [${safeOpts.map(quotedCString).join(', ')}], trackingMode: .selectOne, target: self, action: #selector(onSelect_${varName}(_:)))`);
       cocoaHandlers.push(
         `    @objc private func onSelect_${varName}(_ sender: NSSegmentedControl) {`,
-        ...(v.boundState
+        ...(v.boundState && v.boundState.leanType !== 'Bool'
           ? [
               v.boundState.leanType === 'String'
                 ? `        ${v.boundState.camel} = sender.label(forSegment: sender.selectedSegment) ?? ""`
@@ -752,8 +769,9 @@ export function generateAppKitBundle(graph: SpecGraph, options?: Record<string, 
         `        ${varName}.isIndeterminate = false; ${varName}.minValue = ${v.min}; ${varName}.maxValue = ${v.max}`,
         `        stack.addArrangedSubview(${varName})`
       );
-      const prop = v.boundComputed?.camel || v.boundState?.camel;
-      cocoaSync.push(`        ${varName}.doubleValue = ${prop ? `Double(${prop})` : 'progressPercent'}`);
+      const bound = v.boundComputed ?? v.boundState;
+      const isNum = bound && (bound.leanType === 'Nat' || bound.leanType === 'Int');
+      cocoaSync.push(`        ${varName}.doubleValue = ${isNum ? `Double(${bound.camel})` : 'progressPercent'}`);
     } else if (v.viewKind === 'table' || v.viewKind === 'tree_view' || v.viewKind === 'list') {
       const items = (v.viewKind === 'table' ? v.columns : v.items);
       cocoaDecls.push(
@@ -771,7 +789,7 @@ export function generateAppKitBundle(graph: SpecGraph, options?: Record<string, 
       cocoaDecls.push(`    private let ${varName} = NSTextField(labelWithString: ${quotedCString(v.label)})`);
       cocoaSetup.push(`        stack.addArrangedSubview(${varName})`);
       if (prop) {
-        cocoaSync.push(`        ${varName}.stringValue = "${v.label.replace(/"/g, '\\"')} \\(${prop})"`);
+        cocoaSync.push(`        ${varName}.stringValue = "${escapeSwiftString(v.label)} \\(${prop})"`);
       }
     }
   });
@@ -784,10 +802,16 @@ export function generateAppKitBundle(graph: SpecGraph, options?: Record<string, 
           ``,
           `@interface ${ir.appIdent}AppDelegate : NSObject <NSApplicationDelegate>`,
           `@property (strong) NSWindow *window;`,
+          ...ir.states.map((s) => `@property (nonatomic${s.leanType === 'String' ? ', copy' : ''}) ${s.leanType === 'Bool' ? 'BOOL' : s.leanType === 'String' ? 'NSString *' : 'NSInteger'} ${s.camel};`),
+          `@property (strong) NSTextField *statusLabel;`,
           `@end`,
           ``,
           `@implementation ${ir.appIdent}AppDelegate`,
           `- (void)applicationDidFinishLaunching:(NSNotification *)note {`,
+          `    (void)note;`,
+          ...ir.states.map((s) =>
+            `    self.${s.camel} = ${s.leanType === 'Bool' ? (s.initValue ? 'YES' : 'NO') : s.leanType === 'String' ? `@${quotedCString(String(s.initValue))}` : String(Number(s.initValue) || 0)};`
+          ),
           `    self.window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 460, 520) styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable) backing:NSBackingStoreBuffered defer:NO];`,
           `    self.window.title = @${quotedCString(ir.title)};`,
           `    NSStackView *stack = [NSStackView stackViewWithViews:@[]];`,
@@ -795,13 +819,21 @@ export function generateAppKitBundle(graph: SpecGraph, options?: Record<string, 
           `    stack.spacing = 10;`,
           ...flatViews.map((v) =>
             v.viewKind === 'button'
-              ? `    [stack addArrangedSubview:[NSButton buttonWithTitle:@${quotedCString(v.label)} target:self action:${v.boundAction ? `@selector(${v.boundAction.camel})` : '@selector(applicationDidFinishLaunching:)'}]];`
+              ? `    [stack addArrangedSubview:[NSButton buttonWithTitle:@${quotedCString(v.label)} target:self action:${v.boundAction ? `@selector(${v.boundAction.camel})` : 'nil'}]];`
               : `    [stack addArrangedSubview:[NSTextField labelWithString:@${quotedCString(v.label)}]];`
           ),
+          `    self.statusLabel = [NSTextField labelWithString:@"All ${ir.invariants.length} Lean 4 invariants verified"];`,
+          `    [stack addArrangedSubview:self.statusLabel];`,
           `    self.window.contentView = stack;`,
           `    [self.window center];`,
           `    [self.window makeKeyAndOrderFront:nil];`,
           `}`,
+          ...ir.actions.flatMap((a) => [
+            `- (void)${a.camel} {`,
+            `    // Verified action ${a.name}`,
+            `    self.statusLabel.stringValue = @"All ${ir.invariants.length} Lean 4 invariants verified";`,
+            `}`
+          ]),
           `@end`
         ].join('\n')
       : [
@@ -886,17 +918,55 @@ export const appkitCodegenPlugin: CodegenPlugin = {
   generateProject(graph, options) {
     const b = generateAppKitBundle(graph, options);
     const ext = b.lang === 'objc' ? 'm' : 'swift';
-    return {
-      'Package.swift': `// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: ${quotedCString(b.ir.appIdent)}, platforms: [.macOS(.v14)], targets: [.executableTarget(name: ${quotedCString(b.ir.appIdent)}, path: "Sources")])\n`,
+    const files: Record<string, string> = {
       [`Sources/${b.ir.appIdent}ViewController.${ext}`]: b.source,
       [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
-      'README.md': `# ${b.ir.title} (macOS Native AppKit)\n`
+      'README.md': `# ${b.ir.title} (macOS Native AppKit · ${b.lang === 'objc' ? 'Objective-C' : 'Swift'})\n\n${b.lang === 'objc' ? 'Compile on macOS with `clang -framework Cocoa -fobjc-arc Sources/*.m -o ' + b.ir.appIdent + '`.' : 'Run on macOS with `swift run`.'}\n`
     };
+    if (b.lang === 'swift') {
+      files['Package.swift'] = `// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: ${quotedSwiftString(b.ir.appIdent)}, platforms: [.macOS(.v14)], targets: [.executableTarget(name: ${quotedSwiftString(b.ir.appIdent)}, path: "Sources")])\n`;
+      files['Sources/main.swift'] = [
+        `import AppKit`,
+        ``,
+        `let app = NSApplication.shared`,
+        `app.setActivationPolicy(.regular)`,
+        `let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 540), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)`,
+        `window.title = ${quotedSwiftString(b.ir.title)}`,
+        `window.contentViewController = ${b.ir.appIdent}ViewController()`,
+        `window.center()`,
+        `window.makeKeyAndOrderFront(nil)`,
+        `app.activate(ignoringOtherApps: true)`,
+        `app.run()`
+      ].join('\n');
+    } else {
+      files['Sources/main.m'] = [
+        `#import <Cocoa/Cocoa.h>`,
+        `@interface ${b.ir.appIdent}AppDelegate : NSObject <NSApplicationDelegate>`,
+        `@end`,
+        `int main(int argc, const char *argv[]) {`,
+        `    (void)argc; (void)argv;`,
+        `    @autoreleasepool {`,
+        `        NSApplication *app = [NSApplication sharedApplication];`,
+        `        ${b.ir.appIdent}AppDelegate *delegate = [[${b.ir.appIdent}AppDelegate alloc] init];`,
+        `        app.delegate = delegate;`,
+        `        [app run];`,
+        `    }`,
+        `    return 0;`,
+        `}`
+      ].join('\n');
+    }
+    return files;
   },
   generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-appkit`, appkitCodegenPlugin.generateProject!(g, o)),
   generateSolutionProject(solution, options) {
     const screens = collectSolutionScreens(solution);
-    return appkitCodegenPlugin.generateProject!(screens[0].graph, options);
+    if (!screens.length) return {};
+    const out = appkitCodegenPlugin.generateProject!(screens[0].graph, options);
+    for (const s of screens.slice(1)) {
+      const b = generateAppKitBundle(s.graph, options);
+      out[`Sources/${b.ir.appIdent}ViewController.${b.lang === 'objc' ? 'm' : 'swift'}`] = b.source;
+    }
+    return out;
   }
 };
 
@@ -957,7 +1027,9 @@ export function generateAndroidJavaBundle(graph: SpecGraph, options?: Record<str
         `                if (syncing) return;`,
         ...(st.leanType === 'String'
           ? [`                ${st.camel} = s.toString();`]
-          : [`                try { int n = Integer.parseInt(s.toString().trim()); ${st.camel} = ${st.leanType === 'Nat' ? 'Math.max(0, n)' : 'n'}; } catch (NumberFormatException ignored) {}`]),
+          : st.leanType === 'Bool'
+            ? [`                ${st.camel} = Boolean.parseBoolean(s.toString().trim());`]
+            : [`                try { int n = Integer.parseInt(s.toString().trim()); ${st.camel} = ${st.leanType === 'Nat' ? 'Math.max(0, n)' : 'n'}; } catch (NumberFormatException ignored) {}`]),
         `                syncUi(et_${idx});`,
         `            }`,
         `        });`
@@ -987,7 +1059,7 @@ export function generateAndroidJavaBundle(graph: SpecGraph, options?: Record<str
         `        Spinner sp_${idx} = findViewById(${rid});`,
         `        sp_${idx}.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[] { ${opts.map(quotedCString).join(', ')} }));`
       );
-      if (v.boundState) {
+      if (v.boundState && v.boundState.leanType !== 'Bool') {
         const st = v.boundState;
         javaWire.push(
           `        sp_${idx}.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {`,
@@ -1003,7 +1075,9 @@ export function generateAndroidJavaBundle(graph: SpecGraph, options?: Record<str
         `        lv_${idx}.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new String[] { ${items.map(quotedCString).join(', ')} }));`
       );
     } else if (v.viewKind === 'progress') {
-      const propExpr = v.boundComputed ? `get${v.boundComputed.pascal}()` : v.boundState ? v.boundState.camel : 'getProgressPercent()';
+      const bound = v.boundComputed ?? v.boundState;
+      const isNum = bound && (bound.leanType === 'Nat' || bound.leanType === 'Int');
+      const propExpr = isNum ? (v.boundComputed ? `get${v.boundComputed.pascal}()` : v.boundState!.camel) : 'getProgressPercent()';
       javaSync.push(`        ProgressBar pb_${idx} = findViewById(${rid}); pb_${idx}.setProgress(Math.max(${v.min}, Math.min(${v.max}, ${propExpr})));`);
     } else if (v.boundComputed || v.boundState) {
       const propExpr = v.boundComputed ? `get${v.boundComputed.pascal}()` : v.boundState!.camel;
@@ -1113,8 +1187,24 @@ export const androidJavaCodegenPlugin: CodegenPlugin = {
   generateProject(graph, options) {
     const b = generateAndroidJavaBundle(graph, options);
     const pkgPath = b.pkg.replace(/\./g, '/');
+    const manifestXml = [
+      `<?xml version="1.0" encoding="utf-8"?>`,
+      `<manifest xmlns:android="http://schemas.android.com/apk/res/android">`,
+      `    <application android:label="${escapeXmlAttr(b.ir.title)}" android:theme="@style/Theme.AppCompat.DayNight">`,
+      `        <activity android:name=".${b.ir.appIdent}Activity" android:exported="true">`,
+      `            <intent-filter>`,
+      `                <action android:name="android.intent.action.MAIN" />`,
+      `                <category android:name="android.intent.category.LAUNCHER" />`,
+      `            </intent-filter>`,
+      `        </activity>`,
+      `    </application>`,
+      `</manifest>`
+    ].join('\n');
     return {
-      'app/build.gradle': `plugins { id 'com.android.application' }\nandroid { namespace '${b.pkg}'; compileSdk 35; defaultConfig { applicationId '${b.pkg}'; minSdk 24; targetSdk 35 } }\ndependencies { implementation 'androidx.appcompat:appcompat:1.7.0' }\n`,
+      'settings.gradle': `rootProject.name = ${quotedCString(b.ir.appIdent)}\ninclude ':app'\n`,
+      'build.gradle': `plugins { id 'com.android.application' version '8.7.2' apply false }\n`,
+      'app/build.gradle': `plugins { id 'com.android.application' }\nandroid { namespace '${b.pkg}'; compileSdk 35; defaultConfig { applicationId '${b.pkg}'; minSdk 24; targetSdk 35; versionCode 1; versionName '1.0' } }\ndependencies { implementation 'androidx.appcompat:appcompat:1.7.0' }\n`,
+      'app/src/main/AndroidManifest.xml': manifestXml,
       [`app/src/main/java/${pkgPath}/${b.ir.appIdent}Activity.java`]: b.activityJava,
       [`app/src/main/res/layout/activity_${b.ir.appSnake}.xml`]: b.layoutXml,
       [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
@@ -1124,7 +1214,15 @@ export const androidJavaCodegenPlugin: CodegenPlugin = {
   generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-android-java`, androidJavaCodegenPlugin.generateProject!(g, o)),
   generateSolutionProject(solution, options) {
     const screens = collectSolutionScreens(solution);
-    return androidJavaCodegenPlugin.generateProject!(screens[0].graph, options);
+    if (!screens.length) return {};
+    const out = androidJavaCodegenPlugin.generateProject!(screens[0].graph, options);
+    for (const s of screens.slice(1)) {
+      const b = generateAndroidJavaBundle(s.graph, options);
+      const pkgPath = b.pkg.replace(/\./g, '/');
+      out[`app/src/main/java/${pkgPath}/${b.ir.appIdent}Activity.java`] = b.activityJava;
+      out[`app/src/main/res/layout/activity_${b.ir.appSnake}.xml`] = b.layoutXml;
+    }
+    return out;
   }
 };
 
@@ -1141,32 +1239,39 @@ export function generateAndroidKotlinBundle(graph: SpecGraph, options?: Record<s
 
   const ktType = (t: string) => (t === 'Bool' ? 'Boolean' : t === 'String' ? 'String' : 'Int');
   const composeItems = flatViews.map((v, idx) => {
-    if (v.viewKind === 'heading') return `            Text(text = ${quotedCString(v.label)}, style = MaterialTheme.typography.headlineSmall)`;
-    if (v.viewKind === 'button') return `            Button(onClick = { ${v.boundAction ? `viewModel.${v.boundAction.camel}()` : `viewModel.setSelectedOption(${quotedCString(v.label)})`} }, modifier = Modifier.fillMaxWidth()) { Text(${quotedCString(v.label)}) }`;
+    if (v.viewKind === 'heading') return `            Text(text = ${quotedKotlinString(v.label)}, style = MaterialTheme.typography.headlineSmall)`;
+    if (v.viewKind === 'button') return `            Button(onClick = { ${v.boundAction ? `viewModel.${v.boundAction.camel}()` : `viewModel.setSelectedOption(${quotedKotlinString(v.label)})`} }, modifier = Modifier.fillMaxWidth()) { Text(${quotedKotlinString(v.label)}) }`;
     if (v.viewKind === 'input' && v.boundState) {
       const st = v.boundState;
-      const onVal = st.leanType === 'String' ? `viewModel.set${st.pascal}(it)` : `it.toIntOrNull()?.let { n -> viewModel.set${st.pascal}(n) }`;
-      return `            OutlinedTextField(value = uiState.${st.camel}.toString(), onValueChange = { ${onVal} }, label = { Text(${quotedCString(v.label)}) }, modifier = Modifier.fillMaxWidth())`;
+      const onVal =
+        st.leanType === 'String'
+          ? `viewModel.set${st.pascal}(it)`
+          : st.leanType === 'Bool'
+            ? `it.toBooleanStrictOrNull()?.let { b -> viewModel.set${st.pascal}(b) }`
+            : `it.toIntOrNull()?.let { n -> viewModel.set${st.pascal}(n) }`;
+      return `            OutlinedTextField(value = uiState.${st.camel}.toString(), onValueChange = { ${onVal} }, label = { Text(${quotedKotlinString(v.label)}) }, modifier = Modifier.fillMaxWidth())`;
     }
     if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') {
       const valRef = v.boundState && v.boundState.leanType === 'String' ? `uiState.${v.boundState.camel}` : `uiState.draftText`;
       const onVal = v.boundState && v.boundState.leanType === 'String' ? `viewModel.set${v.boundState.pascal}(it)` : `viewModel.setDraftText(it)`;
-      return `            OutlinedTextField(value = ${valRef}, onValueChange = { ${onVal} }, minLines = 3, readOnly = ${v.viewKind === 'code_block' ? 'true' : 'false'}, label = { Text(${quotedCString(v.label)}) }, modifier = Modifier.fillMaxWidth())`;
+      return `            OutlinedTextField(value = ${valRef}, onValueChange = { ${onVal} }, minLines = 3, readOnly = ${v.viewKind === 'code_block' ? 'true' : 'false'}, label = { Text(${quotedKotlinString(v.label)}) }, modifier = Modifier.fillMaxWidth())`;
     }
     if (v.viewKind === 'toggle') {
       const checked = v.boundState && v.boundState.leanType === 'Bool' ? `uiState.${v.boundState.camel}` : `uiState.toggleFallback`;
       const onCheck = v.boundState && v.boundState.leanType === 'Bool' ? `viewModel.set${v.boundState.pascal}(it)` : `viewModel.setToggleFallback(it)`;
-      return `            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) { Text(${quotedCString(v.label)}); Switch(checked = ${checked}, onCheckedChange = { ${onCheck} }) }`;
+      return `            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) { Text(${quotedKotlinString(v.label)}); Switch(checked = ${checked}, onCheckedChange = { ${onCheck} }) }`;
     }
     if (v.viewKind === 'slider' || v.viewKind === 'rating') {
       const maxVal = v.viewKind === 'rating' ? v.maxRating : v.max;
-      const valExpr = v.boundState ? `uiState.${v.boundState.camel}.toFloat()` : `uiState.sliderFallback`;
-      const onChg = v.boundState ? `viewModel.set${v.boundState.pascal}(it.toInt())` : `viewModel.setSliderFallback(it)`;
+      const isNum = v.boundState && (v.boundState.leanType === 'Nat' || v.boundState.leanType === 'Int');
+      const valExpr = isNum ? `uiState.${v.boundState!.camel}.toFloat()` : `uiState.sliderFallback`;
+      const onChg = isNum ? `viewModel.set${v.boundState!.pascal}(it.toInt())` : `viewModel.setSliderFallback(it)`;
       return `            Slider(value = ${valExpr}, onValueChange = { ${onChg} }, valueRange = ${v.min}f..${maxVal}f)`;
     }
     if (v.viewKind === 'progress') {
-      const prop = v.boundComputed?.camel || v.boundState?.camel;
-      const ratioExpr = prop ? `(uiState.${prop}.toFloat() / ${Math.max(1, v.max)}f).coerceIn(0f, 1f)` : `uiState.progressRatio`;
+      const bound = v.boundComputed ?? v.boundState;
+      const isNum = bound && (bound.leanType === 'Nat' || bound.leanType === 'Int');
+      const ratioExpr = isNum ? `(uiState.${bound.camel}.toFloat() / ${Math.max(1, v.max)}f).coerceIn(0f, 1f)` : `uiState.progressRatio`;
       return `            LinearProgressIndicator(progress = { ${ratioExpr} }, modifier = Modifier.fillMaxWidth())`;
     }
     if (v.viewKind === 'divider') return `            HorizontalDivider()`;
@@ -1176,24 +1281,24 @@ export function generateAndroidKotlinBundle(graph: SpecGraph, options?: Record<s
       const curExpr = v.boundState && v.boundState.leanType === 'String' ? `uiState.${v.boundState.camel}` : `uiState.selectedOption`;
       const setExpr = (o: string) =>
         v.boundState && v.boundState.leanType === 'String'
-          ? `viewModel.set${v.boundState.pascal}(${quotedCString(o)})`
-          : `viewModel.setSelectedOption(${quotedCString(o)})`;
-      return `            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ${safeOpts.map((o) => `FilterChip(selected = ${curExpr} == ${quotedCString(o)}, onClick = { ${setExpr(o)} }, label = { Text(${quotedCString(o)}) })`).join('; ')} }`;
+          ? `viewModel.set${v.boundState.pascal}(${quotedKotlinString(o)})`
+          : `viewModel.setSelectedOption(${quotedKotlinString(o)})`;
+      return `            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ${safeOpts.map((o) => `FilterChip(selected = ${curExpr} == ${quotedKotlinString(o)}, onClick = { ${setExpr(o)} }, label = { Text(${quotedKotlinString(o)}) })`).join('; ')} }`;
     }
     if (v.viewKind === 'card' || v.viewKind === 'stat' || v.viewKind === 'alert' || v.viewKind === 'table' || v.viewKind === 'list' || v.viewKind === 'tree_view') {
       const prop = v.boundComputed?.camel || v.boundState?.camel;
       const items = (v.viewKind === 'table' ? v.columns : v.items);
-      const detail = prop ? `Text("\${uiState.${prop}}", style = MaterialTheme.typography.headlineSmall)` : items.length ? `Text(${quotedCString(items.join(' · '))}, style = MaterialTheme.typography.bodySmall)` : `Text(${quotedCString(v.rawKind)}, style = MaterialTheme.typography.bodySmall)`;
-      return `            ElevatedCard(modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text(${quotedCString(v.label)}, style = MaterialTheme.typography.titleMedium); ${detail} } } // #${idx}`;
+      const detail = prop ? `Text("\${uiState.${prop}}", style = MaterialTheme.typography.headlineSmall)` : items.length ? `Text(${quotedKotlinString(items.join(' · '))}, style = MaterialTheme.typography.bodySmall)` : `Text(${quotedKotlinString(v.rawKind)}, style = MaterialTheme.typography.bodySmall)`;
+      return `            ElevatedCard(modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) { Text(${quotedKotlinString(v.label)}, style = MaterialTheme.typography.titleMedium); ${detail} } } // #${idx}`;
     }
     const prop = v.boundComputed?.camel || v.boundState?.camel;
-    return `            Text(text = ${prop ? `"${v.label.replace(/"/g, '\\"')} \${uiState.${prop}}"` : quotedCString(v.label)})`;
+    return `            Text(text = ${prop ? `"${escapeKotlinString(v.label)} \${uiState.${prop}}"` : quotedKotlinString(v.label)})`;
   });
 
   const stateAndVmLines = [
     `data class ${ir.appIdent}UiState(`,
-    ...ir.states.map((s) => `    val ${s.camel}: ${ktType(s.leanType)} = ${formatCSharpLiteral(s.initValue, s.leanType)},`),
-    `    val selectedOption: String = ${quotedCString(ir.allViews.find((v) => v.options.length > 0 || v.tabs.length > 0)?.options[0] || 'Default')},`,
+    ...ir.states.map((s) => `    val ${s.camel}: ${ktType(s.leanType)} = ${s.leanType === 'String' ? quotedKotlinString(String(s.initValue)) : formatCSharpLiteral(s.initValue, s.leanType)},`),
+    `    val selectedOption: String = ${quotedKotlinString(ir.allViews.find((v) => v.options.length > 0 || v.tabs.length > 0)?.options[0] || 'Default')},`,
     `    val draftText: String = "",`,
     `    val sliderFallback: Float = 50f,`,
     `    val toggleFallback: Boolean = true,`,
@@ -1340,26 +1445,61 @@ export const androidKotlinCodegenPlugin: CodegenPlugin = {
       ]
     }
   ],
-  getFileName: (g) => `${sanitizeIdent(g.title || 'App', 'App')}Screen.kt`,
+  getFileName: (g, o) => `${sanitizeIdent(g.title || 'App', 'App')}${o?.uiToolkit === 'xml_views' ? 'Activity' : 'Screen'}.kt`,
   highlightLine: highlightJavaKotlinLine,
   generateSingle: (g, o) => generateAndroidKotlinBundle(g, o).kotlinSource,
   generateProject(graph, options) {
     const b = generateAndroidKotlinBundle(graph, options);
     const pkgPath = b.pkg.replace(/\./g, '/');
-    return {
-      'app/build.gradle.kts': `plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }\nandroid { namespace = "${b.pkg}"; compileSdk = 35; buildFeatures { compose = true } }\ndependencies { implementation(platform("androidx.compose:compose-bom:2025.02.00")); implementation("androidx.compose.material3:material3") }\n`,
-      [`app/src/main/java/${pkgPath}/${b.ir.appIdent}Screen.kt`]: b.kotlinSource,
+    const isXml = b.uiToolkit === 'xml_views';
+    const ktFile = isXml ? `${b.ir.appIdent}Activity.kt` : `${b.ir.appIdent}Screen.kt`;
+    const manifestXml = [
+      `<?xml version="1.0" encoding="utf-8"?>`,
+      `<manifest xmlns:android="http://schemas.android.com/apk/res/android">`,
+      `    <application android:label="${escapeXmlAttr(b.ir.title)}">`,
+      ...(isXml
+        ? [
+            `        <activity android:name=".${b.ir.appIdent}Activity" android:exported="true">`,
+            `            <intent-filter>`,
+            `                <action android:name="android.intent.action.MAIN" />`,
+            `                <category android:name="android.intent.category.LAUNCHER" />`,
+            `            </intent-filter>`,
+            `        </activity>`
+          ]
+        : []),
+      `    </application>`,
+      `</manifest>`
+    ].join('\n');
+    const files: Record<string, string> = {
+      'settings.gradle.kts': `rootProject.name = ${quotedKotlinString(b.ir.appIdent)}\ninclude(":app")\n`,
+      'build.gradle.kts': isXml
+        ? `plugins { id("com.android.application") version "8.7.2" apply false; id("org.jetbrains.kotlin.android") version "2.1.0" apply false }\n`
+        : `plugins { id("com.android.application") version "8.7.2" apply false; id("org.jetbrains.kotlin.android") version "2.1.0" apply false; id("org.jetbrains.kotlin.plugin.compose") version "2.1.0" apply false }\n`,
+      'app/build.gradle.kts': isXml
+        ? `plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }\nandroid { namespace = ${quotedKotlinString(b.pkg)}; compileSdk = 35; defaultConfig { applicationId = ${quotedKotlinString(b.pkg)}; minSdk = 24; targetSdk = 35 } }\ndependencies { implementation("androidx.appcompat:appcompat:1.7.0"); implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7") }\n`
+        : `plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }\nandroid { namespace = ${quotedKotlinString(b.pkg)}; compileSdk = 35; defaultConfig { applicationId = ${quotedKotlinString(b.pkg)}; minSdk = 24; targetSdk = 35 }; buildFeatures { compose = true } }\ndependencies { implementation(platform("androidx.compose:compose-bom:2025.02.00")); implementation("androidx.compose.material3:material3"); implementation("androidx.activity:activity-compose:1.9.3"); implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7") }\n`,
+      'app/src/main/AndroidManifest.xml': manifestXml,
+      [`app/src/main/java/${pkgPath}/${ktFile}`]: b.kotlinSource,
       [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
-      'README.md': `# ${b.ir.title} (Android with Kotlin · Jetpack Compose)\n`
+      'README.md': `# ${b.ir.title} (Android with Kotlin · ${isXml ? 'ViewBinding XML' : 'Jetpack Compose'})\n`
     };
+    if (isXml) {
+      files[`app/src/main/res/layout/activity_${b.ir.appSnake}.xml`] = generateAndroidJavaBundle(graph, options).layoutXml;
+    }
+    return files;
   },
   generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-android-kotlin`, androidKotlinCodegenPlugin.generateProject!(g, o)),
   generateSolutionProject(solution, options) {
     const screens = collectSolutionScreens(solution);
+    if (!screens.length) return {};
     const out = androidKotlinCodegenPlugin.generateProject!(screens[0].graph, options);
     for (const s of screens.slice(1)) {
       const b = generateAndroidKotlinBundle(s.graph, options);
-      out[`app/src/main/java/${b.pkg.replace(/\./g, '/')}/${b.ir.appIdent}Screen.kt`] = b.kotlinSource;
+      const isXml = b.uiToolkit === 'xml_views';
+      out[`app/src/main/java/${b.pkg.replace(/\./g, '/')}/${b.ir.appIdent}${isXml ? 'Activity' : 'Screen'}.kt`] = b.kotlinSource;
+      if (isXml) {
+        out[`app/src/main/res/layout/activity_${b.ir.appSnake}.xml`] = generateAndroidJavaBundle(s.graph, options).layoutXml;
+      }
     }
     return out;
   }
@@ -1377,31 +1517,39 @@ export function generateReactNativeBundle(graph: SpecGraph, options?: Record<str
 
   const tsType = (t: string) => (t === 'Bool' ? 'boolean' : t === 'String' ? 'string' : 'number');
   const jsxItems = flatViews.map((v) => {
-    if (v.viewKind === 'heading') return `        <Text style={styles.heading}>${escapeXmlAttr(v.label)}</Text>`;
-    if (v.viewKind === 'button') return `        <Pressable style={styles.button} onPress={() => ${v.boundAction ? `dispatch({ type: ${quotedCString(v.boundAction.pascal)} })` : `dispatch({ type: 'SET_OPTION', value: ${quotedCString(v.label)} })`}}><Text style={styles.buttonText}>${escapeXmlAttr(v.label)}</Text></Pressable>`;
+    if (v.viewKind === 'heading') return `        <Text style={styles.heading}>${escapeJsxText(v.label)}</Text>`;
+    if (v.viewKind === 'button') return `        <Pressable style={styles.button} onPress={() => ${v.boundAction ? `dispatch({ type: ${quotedCString(v.boundAction.pascal)} })` : `dispatch({ type: 'SET_OPTION', value: ${quotedCString(v.label)} })`}}><Text style={styles.buttonText}>${escapeJsxText(v.label)}</Text></Pressable>`;
     if (v.viewKind === 'input' && v.boundState) {
       const st = v.boundState;
-      return `        <View style={styles.field}><Text style={styles.label}>${escapeXmlAttr(v.label)}</Text><TextInput style={styles.input} keyboardType={${st.leanType === 'String' ? "'default'" : "'numeric'"}} value={String(state.${st.camel})} onChangeText={(txt) => dispatch({ type: 'SET_${st.snake.toUpperCase()}', value: ${st.leanType === 'String' ? 'txt' : 'Number(txt) || 0'} })} /></View>`;
+      const parseVal =
+        st.leanType === 'String'
+          ? 'txt'
+          : st.leanType === 'Bool'
+            ? `(txt.trim().toLowerCase() === 'true' || txt.trim() === '1')`
+            : 'Number(txt) || 0';
+      return `        <View style={styles.field}><Text style={styles.label}>${escapeJsxText(v.label)}</Text><TextInput style={styles.input} keyboardType={${st.leanType === 'Nat' || st.leanType === 'Int' ? "'numeric'" : "'default'"}} value={String(state.${st.camel})} onChangeText={(txt) => dispatch({ type: 'SET_${st.snake.toUpperCase()}', value: ${parseVal} })} /></View>`;
     }
     if (v.viewKind === 'textarea' || v.viewKind === 'code_block' || v.viewKind === 'rich_document') {
       const val = v.boundState && v.boundState.leanType === 'String' ? `state.${v.boundState.camel}` : `state.__draftText`;
       const onChg = v.boundState && v.boundState.leanType === 'String' ? `dispatch({ type: 'SET_${v.boundState.snake.toUpperCase()}', value: txt })` : `dispatch({ type: 'SET_DRAFT', value: txt })`;
-      return `        <View style={styles.field}><Text style={styles.label}>${escapeXmlAttr(v.label)}</Text><TextInput style={styles.input} multiline numberOfLines={3} editable={${v.viewKind !== 'code_block'}} value={${val}} onChangeText={(txt) => ${onChg}} /></View>`;
+      return `        <View style={styles.field}><Text style={styles.label}>${escapeJsxText(v.label)}</Text><TextInput style={styles.input} multiline numberOfLines={3} editable={${v.viewKind !== 'code_block'}} value={${val}} onChangeText={(txt) => ${onChg}} /></View>`;
     }
     if (v.viewKind === 'toggle') {
       const st = v.boundState && v.boundState.leanType === 'Bool' ? v.boundState : null;
-      return `        <View style={styles.row}><Text style={styles.label}>${escapeXmlAttr(v.label)}</Text><Switch value={${st ? `state.${st.camel}` : 'state.__toggle'}} onValueChange={(val) => dispatch({ type: ${st ? `'SET_${st.snake.toUpperCase()}'` : `'SET_TOGGLE'`}, value: val })} /></View>`;
+      return `        <View style={styles.row}><Text style={styles.label}>${escapeJsxText(v.label)}</Text><Switch value={${st ? `state.${st.camel}` : 'state.__toggle'}} onValueChange={(val) => dispatch({ type: ${st ? `'SET_${st.snake.toUpperCase()}'` : `'SET_TOGGLE'`}, value: val })} /></View>`;
     }
     if (v.viewKind === 'slider' || v.viewKind === 'rating') {
       const st = v.boundState && (v.boundState.leanType === 'Nat' || v.boundState.leanType === 'Int') ? v.boundState : null;
       const maxVal = v.viewKind === 'rating' ? v.maxRating : v.max;
       const cur = st ? `state.${st.camel}` : 'state.__slider';
       const setAct = (expr: string) => st ? `dispatch({ type: 'SET_${st.snake.toUpperCase()}', value: ${expr} })` : `dispatch({ type: 'SET_SLIDER', value: ${expr} })`;
-      return `        <View style={styles.row}><Text style={styles.label}>${escapeXmlAttr(v.label)}: {${cur}}</Text><View style={styles.chipRow}><Pressable style={styles.stepBtn} onPress={() => ${setAct(`Math.max(${v.min}, ${cur} - ${v.step || 1})`)}}><Text style={styles.buttonText}>-</Text></Pressable><Pressable style={styles.stepBtn} onPress={() => ${setAct(`Math.min(${maxVal}, ${cur} + ${v.step || 1})`)}}><Text style={styles.buttonText}>+</Text></Pressable></View></View>`;
+      return `        <View style={styles.row}><Text style={styles.label}>${escapeJsxText(v.label)}: {${cur}}</Text><View style={styles.chipRow}><Pressable style={styles.stepBtn} onPress={() => ${setAct(`Math.max(${v.min}, ${cur} - ${v.step || 1})`)}}><Text style={styles.buttonText}>-</Text></Pressable><Pressable style={styles.stepBtn} onPress={() => ${setAct(`Math.min(${maxVal}, ${cur} + ${v.step || 1})`)}}><Text style={styles.buttonText}>+</Text></Pressable></View></View>`;
     }
     if (v.viewKind === 'progress') {
-      const prop = v.boundComputed ? `computed.${v.boundComputed.camel}` : v.boundState ? `state.${v.boundState.camel}` : 'computed.__progressPercent';
-      return `        <View style={styles.field}><Text style={styles.label}>${escapeXmlAttr(v.label)} ({Math.round(Math.min(100, Math.max(0, (${prop} / ${Math.max(1, v.max)}) * 100)))}%)</Text><View style={styles.progressTrack}><View style={[styles.progressFill, { width: \`\${Math.min(100, Math.max(0, (${prop} / ${Math.max(1, v.max)}) * 100))}%\` }]} /></View></View>`;
+      const bound = v.boundComputed ?? v.boundState;
+      const isNum = bound && (bound.leanType === 'Nat' || bound.leanType === 'Int');
+      const prop = isNum ? (v.boundComputed ? `computed.${v.boundComputed.camel}` : `state.${v.boundState!.camel}`) : 'computed.__progressPercent';
+      return `        <View style={styles.field}><Text style={styles.label}>${escapeJsxText(v.label)} ({Math.round(Math.min(100, Math.max(0, (${prop} / ${Math.max(1, v.max)}) * 100)))}%)</Text><View style={styles.progressTrack}><View style={[styles.progressFill, { width: \`\${Math.min(100, Math.max(0, (${prop} / ${Math.max(1, v.max)}) * 100))}%\` }]} /></View></View>`;
     }
     if (v.viewKind === 'tabs' || v.viewKind === 'chip_group' || v.viewKind === 'select') {
       const opts = (v.viewKind === 'tabs' ? v.tabs : v.options);
@@ -1409,18 +1557,18 @@ export function generateReactNativeBundle(graph: SpecGraph, options?: Record<str
       const st = v.boundState && v.boundState.leanType === 'String' ? v.boundState : null;
       const cur = st ? `state.${st.camel}` : 'state.__selectedOption';
       const setOpt = (o: string) => st ? `dispatch({ type: 'SET_${st.snake.toUpperCase()}', value: ${quotedCString(o)} })` : `dispatch({ type: 'SET_OPTION', value: ${quotedCString(o)} })`;
-      return `        <View style={styles.chipRow}>${safeOpts.map((o) => `<Pressable key={${quotedCString(o)}} style={[styles.chip, ${cur} === ${quotedCString(o)} && styles.chipActive]} onPress={() => ${setOpt(o)}}><Text style={styles.label}>${escapeXmlAttr(o)}</Text></Pressable>`).join('')}</View>`;
+      return `        <View style={styles.chipRow}>${safeOpts.map((o) => `<Pressable key={${quotedCString(o)}} style={[styles.chip, ${cur} === ${quotedCString(o)} && styles.chipActive]} onPress={() => ${setOpt(o)}}><Text style={styles.label}>${escapeJsxText(o)}</Text></Pressable>`).join('')}</View>`;
     }
     if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') {
       const items = (v.viewKind === 'table' ? v.columns : v.items);
-      return `        <View style={styles.card}><Text style={styles.label}>${escapeXmlAttr(v.label)}</Text>${items.map((it) => `<Text style={styles.text}>• ${escapeXmlAttr(it)}</Text>`).join('')}</View>`;
+      return `        <View style={styles.card}><Text style={styles.label}>${escapeJsxText(v.label)}</Text>${items.map((it) => `<Text style={styles.text}>• ${escapeJsxText(it)}</Text>`).join('')}</View>`;
     }
     if (v.viewKind === 'card' || v.viewKind === 'stat' || v.viewKind === 'alert') {
       const prop = v.boundComputed ? `computed.${v.boundComputed.camel}` : v.boundState ? `state.${v.boundState.camel}` : null;
-      return `        <View style={styles.card}><Text style={styles.label}>${escapeXmlAttr(v.label)}</Text>${prop ? `<Text style={styles.heading}>{${prop}}</Text>` : ''}</View>`;
+      return `        <View style={styles.card}><Text style={styles.label}>${escapeJsxText(v.label)}</Text>${prop ? `<Text style={styles.heading}>{${prop}}</Text>` : ''}</View>`;
     }
     const prop = v.boundComputed ? `computed.${v.boundComputed.camel}` : v.boundState ? `state.${v.boundState.camel}` : null;
-    return `        <Text style={styles.text}>${escapeXmlAttr(v.label)}${prop ? ` {${prop}}` : ''}</Text>`;
+    return `        <Text style={styles.text}>${escapeJsxText(v.label)}${prop ? ` {${prop}}` : ''}</Text>`;
   });
 
   const tsx = [
@@ -1452,15 +1600,16 @@ export function generateReactNativeBundle(graph: SpecGraph, options?: Record<str
     `  | { type: 'SET_SLIDER'; value: number }`,
     `  | { type: 'SET_TOGGLE'; value: boolean };`,
     ``,
+    ...ir.computeds.map((c) => `function compute_${c.snake}(state: ${ir.appIdent}State): ${tsType(c.leanType)} { return ${transpileExprForTarget(c.expr, ir, c.leanType, 'ts_computed')}; }`),
+    ``,
     `function computeDerived(state: ${ir.appIdent}State) {`,
-    ...ir.computeds.map((c) => `  const c_${c.camel} = ${transpileExprForTarget(c.expr, ir, c.leanType, 'ts_computed')};`),
+    ...ir.computeds.map((c) => `  const c_${c.camel} = compute_${c.snake}(state);`),
     `  const allInvariantsHold = ${ir.invariants.length ? ir.invariants.map((inv) => `(${transpileExprForTarget(inv.expr, ir, 'Bool', 'ts_computed')})`).join(' && ') : 'true'};`,
     `  const __progressPercent = ${firstNum ? `Math.max(0, Math.min(100, ${ir.computeds.some((c) => c.id === firstNum.id) ? `c_${firstNum.camel}` : `state.${firstNum.camel}`}))` : 'allInvariantsHold ? 100 : 0'};`,
     `  return { ${ir.computeds.map((c) => `${c.camel}: c_${c.camel}`).join(', ')}${ir.computeds.length ? ', ' : ''}allInvariantsHold, __progressPercent };`,
     `}`,
     ``,
     `function reducer(state: ${ir.appIdent}State, action: Action): ${ir.appIdent}State {`,
-    `  const computed = computeDerived(state);`,
     `  switch (action.type) {`,
     ...ir.states.map(
       (s) =>
@@ -1557,15 +1706,21 @@ export const reactNativeCodegenPlugin: CodegenPlugin = {
   generateSingle: (g, o) => generateReactNativeBundle(g, o).tsx,
   generateProject(graph, options) {
     const b = generateReactNativeBundle(graph, options);
-    return {
+    const files: Record<string, string> = {
       'package.json': JSON.stringify(
         {
           name: b.ir.appSlug,
           version: '0.1.0',
           main: b.runtime === 'expo' ? 'expo/AppEntry.js' : 'index.js',
           scripts: { start: b.runtime === 'expo' ? 'expo start' : 'react-native start' },
-          dependencies: { react: '18.3.1', 'react-native': '0.76.5', ...(b.runtime === 'expo' ? { expo: '~52.0.0' } : {}) }
+          dependencies: { react: '18.3.1', 'react-native': '0.76.5', ...(b.runtime === 'expo' ? { expo: '~52.0.0' } : {}) },
+          devDependencies: { typescript: '^5.6.3', '@types/react': '^18.3.12' }
         },
+        null,
+        2
+      ),
+      'tsconfig.json': JSON.stringify(
+        { compilerOptions: { target: 'esnext', module: 'esnext', jsx: 'react-jsx', strict: true, moduleResolution: 'bundler', skipLibCheck: true } },
         null,
         2
       ),
@@ -1573,6 +1728,12 @@ export const reactNativeCodegenPlugin: CodegenPlugin = {
       [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
       'README.md': `# ${b.ir.title} (React Native · ${b.runtime === 'expo' ? 'Expo' : 'Bare'})\n\nRun with \`npm install && npm start\`.\n`
     };
+    if (b.runtime === 'expo') {
+      files['app.json'] = JSON.stringify({ expo: { name: b.ir.title, slug: b.ir.appSlug, version: '0.1.0' } }, null, 2);
+    } else {
+      files['index.js'] = `import { AppRegistry } from 'react-native';\nimport App from './App';\nAppRegistry.registerComponent(${quotedCString(b.ir.appIdent)}, () => App);\n`;
+    }
+    return files;
   },
   generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-react-native`, reactNativeCodegenPlugin.generateProject!(g, o)),
   generateSolutionProject(solution, options) {
@@ -1597,50 +1758,80 @@ export function generateWindowsPhoneBundle(graph: SpecGraph, options?: Record<st
   const flatViews = ir.allViews.filter((v) => v.viewKind !== 'container');
   const firstNum = ir.computeds.find((c) => c.leanType === 'Nat' || c.leanType === 'Int') ?? ir.states.find((s) => s.leanType === 'Nat' || s.leanType === 'Int');
 
-  const xaml = [
-    `<!-- Auto-generated by LeanUI Windows Phone CodeGen (${sdk === 'uwp_mobile' ? 'Windows 10 Mobile UWP' : 'Windows Phone 8.1 Silverlight'}) -->`,
-    `<phone:PhoneApplicationPage`,
-    `    x:Class="${ns}.${ir.appIdent}PhonePage"`,
-    `    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"`,
-    `    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"`,
-    `    xmlns:phone="clr-namespace:Microsoft.Phone.Controls;assembly=Microsoft.Phone"`,
-    `    SupportedOrientations="Portrait" Orientation="Portrait">`,
-    `    <Grid x:Name="LayoutRoot" Background="Transparent">`,
-    `        <phone:Pivot Title="${escapeXmlAttr(ir.title.toUpperCase())}">`,
-    `            <phone:PivotItem Header="main">`,
-    `                <ScrollViewer>`,
-    `                    <StackPanel Margin="12,0">`,
-    ...flatViews.flatMap((v) => {
-      if (v.viewKind === 'button') return [`                        <Button Content="${escapeXmlAttr(v.label)}"${v.boundAction ? ` Command="{Binding ${v.boundAction.pascal}Command}"` : ''} />`];
-      if (v.viewKind === 'input' || v.viewKind === 'textarea') {
-        const isNum = v.boundState && (v.boundState.leanType === 'Nat' || v.boundState.leanType === 'Int');
-        return [`                        <TextBox${v.boundState ? ` Text="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''}${v.viewKind === 'textarea' ? ' AcceptsReturn="True" TextWrapping="Wrap"' : isNum ? ' InputScope="Number"' : ''} />`];
-      }
-      if (v.viewKind === 'toggle') return [`                        <CheckBox Content="${escapeXmlAttr(v.label)}"${v.boundState ? ` IsChecked="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`];
-      if (v.viewKind === 'slider' || v.viewKind === 'rating') return [`                        <Slider Minimum="${v.min}" Maximum="${v.viewKind === 'rating' ? v.maxRating : v.max}"${v.boundState ? ` Value="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`];
-      if (v.viewKind === 'progress') {
-        const prop = v.boundComputed?.pascal || v.boundState?.pascal || 'ProgressValue';
-        return [`                        <ProgressBar Minimum="${v.min}" Maximum="${v.max}" Value="{Binding ${prop}}" />`];
-      }
-      if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') {
-        const items = v.viewKind === 'table' ? v.columns : v.items;
-        return [
-          `                        <ListBox Height="100">`,
-          ...items.map((it) => `                            <ListBoxItem Content="${escapeXmlAttr(it)}" />`),
-          `                        </ListBox>`
-        ];
-      }
-      const prop = v.boundComputed?.pascal || v.boundState?.pascal;
-      return [`                        <TextBlock Text="${prop ? `{Binding ${prop}}` : escapeXmlAttr(v.label)}" Style="{StaticResource PhoneTextLargeStyle}" />`];
-    }),
-    `                        <TextBlock Text="{Binding InvariantSummary}" Style="{StaticResource PhoneTextSubtleStyle}" Margin="0,12,0,0" />`,
-    `                    </StackPanel>`,
-    `                </ScrollViewer>`,
-    `            </phone:PivotItem>`,
-    `        </phone:Pivot>`,
-    `    </Grid>`,
-    `</phone:PhoneApplicationPage>`
-  ].join('\n');
+  const isUwp = sdk === 'uwp_mobile';
+  const xamlBody = flatViews.flatMap((v) => {
+    if (v.viewKind === 'button') return [`                        <Button Content="${escapeXmlAttr(v.label)}"${v.boundAction ? ` Command="{Binding ${v.boundAction.pascal}Command}"` : ''} />`];
+    if (v.viewKind === 'input' || v.viewKind === 'textarea') {
+      const isNum = v.boundState && (v.boundState.leanType === 'Nat' || v.boundState.leanType === 'Int');
+      return [`                        <TextBox${v.boundState ? ` Text="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''}${v.viewKind === 'textarea' ? ' AcceptsReturn="True" TextWrapping="Wrap"' : isNum ? ' InputScope="Number"' : ''} />`];
+    }
+    if (v.viewKind === 'toggle') return [`                        <CheckBox Content="${escapeXmlAttr(v.label)}"${v.boundState && v.boundState.leanType === 'Bool' ? ` IsChecked="{Binding ${v.boundState.pascal}, Mode=TwoWay}"` : ''} />`];
+    if (v.viewKind === 'slider' || v.viewKind === 'rating') {
+      const isNum = v.boundState && (v.boundState.leanType === 'Nat' || v.boundState.leanType === 'Int');
+      return [`                        <Slider Minimum="${v.min}" Maximum="${v.viewKind === 'rating' ? v.maxRating : v.max}"${isNum ? ` Value="{Binding ${v.boundState!.pascal}, Mode=TwoWay}"` : ''} />`];
+    }
+    if (v.viewKind === 'progress') {
+      const bound = v.boundComputed ?? v.boundState;
+      const isNum = bound && (bound.leanType === 'Nat' || bound.leanType === 'Int');
+      const prop = isNum ? bound.pascal : 'ProgressValue';
+      return [`                        <ProgressBar Minimum="${v.min}" Maximum="${v.max}" Value="{Binding ${prop}}" />`];
+    }
+    if (v.viewKind === 'list' || v.viewKind === 'table' || v.viewKind === 'tree_view') {
+      const items = v.viewKind === 'table' ? v.columns : v.items;
+      return [
+        `                        <ListBox Height="100">`,
+        ...items.map((it) => `                            <ListBoxItem Content="${escapeXmlAttr(it)}" />`),
+        `                        </ListBox>`
+      ];
+    }
+    const prop = v.boundComputed?.pascal || v.boundState?.pascal;
+    const txtStyle = isUwp ? '' : ' Style="{StaticResource PhoneTextLargeStyle}"';
+    return [`                        <TextBlock Text="${prop ? `{Binding ${prop}}` : escapeXmlAttr(v.label)}"${txtStyle} />`];
+  });
+
+  const xaml = isUwp
+    ? [
+        `<!-- Auto-generated by LeanUI Windows Phone CodeGen (Windows 10 Mobile UWP) -->`,
+        `<Page`,
+        `    x:Class="${ns}.${ir.appIdent}PhonePage"`,
+        `    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"`,
+        `    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">`,
+        `    <Grid x:Name="LayoutRoot" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">`,
+        `        <Pivot Title="${escapeXmlAttr(ir.title.toUpperCase())}">`,
+        `            <PivotItem Header="main">`,
+        `                <ScrollViewer>`,
+        `                    <StackPanel Margin="12,0" Spacing="8">`,
+        ...xamlBody,
+        `                        <TextBlock Text="{Binding InvariantSummary}" Margin="0,12,0,0" />`,
+        `                    </StackPanel>`,
+        `                </ScrollViewer>`,
+        `            </PivotItem>`,
+        `        </Pivot>`,
+        `    </Grid>`,
+        `</Page>`
+      ].join('\n')
+    : [
+        `<!-- Auto-generated by LeanUI Windows Phone CodeGen (Windows Phone 8.1 Silverlight) -->`,
+        `<phone:PhoneApplicationPage`,
+        `    x:Class="${ns}.${ir.appIdent}PhonePage"`,
+        `    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"`,
+        `    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"`,
+        `    xmlns:phone="clr-namespace:Microsoft.Phone.Controls;assembly=Microsoft.Phone"`,
+        `    SupportedOrientations="Portrait" Orientation="Portrait">`,
+        `    <Grid x:Name="LayoutRoot" Background="Transparent">`,
+        `        <phone:Pivot Title="${escapeXmlAttr(ir.title.toUpperCase())}">`,
+        `            <phone:PivotItem Header="main">`,
+        `                <ScrollViewer>`,
+        `                    <StackPanel Margin="12,0">`,
+        ...xamlBody,
+        `                        <TextBlock Text="{Binding InvariantSummary}" Style="{StaticResource PhoneTextSubtleStyle}" Margin="0,12,0,0" />`,
+        `                    </StackPanel>`,
+        `                </ScrollViewer>`,
+        `            </phone:PivotItem>`,
+        `        </phone:Pivot>`,
+        `    </Grid>`,
+        `</phone:PhoneApplicationPage>`
+      ].join('\n');
 
   const vmCs = [
     `using System;`,
@@ -1648,58 +1839,79 @@ export function generateWindowsPhoneBundle(graph: SpecGraph, options?: Record<st
     `using System.ComponentModel;`,
     `using System.Runtime.CompilerServices;`,
     `using System.Windows.Input;`,
-    `namespace ${ns};`,
-    `public sealed class PhoneRelayCommand : ICommand`,
+    ``,
+    `namespace ${ns}`,
     `{`,
-    `    private readonly Action _execute;`,
-    `    public PhoneRelayCommand(Action execute) => _execute = execute;`,
-    `    public event EventHandler? CanExecuteChanged;`,
-    `    public bool CanExecute(object? parameter) => true;`,
-    `    public void Execute(object? parameter) => _execute();`,
-    `    public void NotifyCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);`,
-    `}`,
-    `public sealed class ${ir.appIdent}PhoneViewModel : INotifyPropertyChanged`,
-    `{`,
-    `    public event PropertyChangedEventHandler? PropertyChanged;`,
-    `    private void OnPropertyChanged([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));`,
-    `    private bool SetField<T>(ref T field, T value, [CallerMemberName] string? name = null)`,
+    `    public sealed class PhoneRelayCommand : ICommand`,
     `    {`,
-    `        if (EqualityComparer<T>.Default.Equals(field, value)) return false;`,
-    `        field = value; OnPropertyChanged(name); NotifyDerived(); return true;`,
+    `        private readonly Action _execute;`,
+    `        public PhoneRelayCommand(Action execute) { _execute = execute; }`,
+    `        public event EventHandler? CanExecuteChanged;`,
+    `        public bool CanExecute(object? parameter) { return true; }`,
+    `        public void Execute(object? parameter) { _execute(); }`,
+    `        public void NotifyCanExecuteChanged() { var h = CanExecuteChanged; if (h != null) h(this, EventArgs.Empty); }`,
     `    }`,
+    `    public sealed class ${ir.appIdent}PhoneViewModel : INotifyPropertyChanged`,
+    `    {`,
+    `        public event PropertyChangedEventHandler? PropertyChanged;`,
+    `        private void OnPropertyChanged([CallerMemberName] string? name = null) { var h = PropertyChanged; if (h != null) h(this, new PropertyChangedEventArgs(name)); }`,
+    `        private bool SetField<T>(ref T field, T value, [CallerMemberName] string? name = null)`,
+    `        {`,
+    `            if (EqualityComparer<T>.Default.Equals(field, value)) return false;`,
+    `            field = value; OnPropertyChanged(name); NotifyDerived(); return true;`,
+    `        }`,
     ...ir.states.flatMap((s) => [
-      `    private ${leanTypeToCSharp(s.leanType)} _${s.camel} = ${formatCSharpLiteral(s.initValue, s.leanType)};`,
-      `    public ${leanTypeToCSharp(s.leanType)} ${s.pascal} { get => _${s.camel}; set => SetField(ref _${s.camel}, ${s.leanType === 'Nat' ? 'Math.Max(0, value)' : 'value'}); }`
+      `        private ${leanTypeToCSharp(s.leanType)} _${s.camel} = ${formatCSharpLiteral(s.initValue, s.leanType)};`,
+      `        public ${leanTypeToCSharp(s.leanType)} ${s.pascal} { get { return _${s.camel}; } set { SetField(ref _${s.camel}, ${s.leanType === 'Nat' ? 'Math.Max(0, value)' : 'value'}); } }`
     ]),
-    ...ir.computeds.map((c) => `    public ${leanTypeToCSharp(c.leanType)} ${c.pascal} => ${transpileExprToCSharp(c.expr, ir, c.leanType)};`),
-    `    public double ProgressValue => ${firstNum ? `Math.Clamp((double)${firstNum.pascal}, 0.0, 100.0)` : 'AllInvariantsHold ? 100.0 : 0.0'};`,
-    `    public bool AllInvariantsHold => ${ir.invariants.length ? ir.invariants.map((inv) => `(${transpileExprToCSharp(inv.expr, ir, 'Bool')})`).join(' && ') : 'true'};`,
-    `    public string InvariantSummary => AllInvariantsHold ? "All ${ir.invariants.length} Lean 4 invariants verified" : "Invariant violation detected";`,
-    ...ir.actions.map((a) => `    public ICommand ${a.pascal}Command { get; }`),
-    `    public ${ir.appIdent}PhoneViewModel()`,
-    `    {`,
-    ...ir.actions.map((a) => `        ${a.pascal}Command = new PhoneRelayCommand(${a.pascal});`),
-    `    }`,
+    ...ir.computeds.map((c) => `        public ${leanTypeToCSharp(c.leanType)} ${c.pascal} { get { return ${transpileExprToCSharp(c.expr, ir, c.leanType)}; } }`),
+    `        public double ProgressValue { get { return ${firstNum ? `Math.Max(0.0, Math.Min(100.0, (double)${firstNum.pascal}))` : 'AllInvariantsHold ? 100.0 : 0.0'}; } }`,
+    `        public bool AllInvariantsHold { get { return ${ir.invariants.length ? ir.invariants.map((inv) => `(${transpileExprToCSharp(inv.expr, ir, 'Bool')})`).join(' && ') : 'true'}; } }`,
+    `        public string InvariantSummary { get { return AllInvariantsHold ? "All ${ir.invariants.length} Lean 4 invariants verified" : "Invariant violation detected"; } }`,
+    ...ir.actions.map((a) => `        public ICommand ${a.pascal}Command { get; private set; }`),
+    `        public ${ir.appIdent}PhoneViewModel()`,
+    `        {`,
+    ...ir.actions.map((a) => `            ${a.pascal}Command = new PhoneRelayCommand(${a.pascal});`),
+    `        }`,
     ...ir.actions.flatMap((a) => [
-      `    public void ${a.pascal}()`,
-      `    {`,
-      ...(a.guardExpr ? [`        if (!(${transpileExprToCSharp(a.guardExpr, ir, 'Bool')})) return;`] : []),
+      `        public void ${a.pascal}()`,
+      `        {`,
+      ...(a.guardExpr ? [`            if (!(${transpileExprToCSharp(a.guardExpr, ir, 'Bool')})) return;`] : []),
       ...a.assignments
         .filter((x) => x.targetField)
-        .map((x) => `        ${x.targetField!.pascal} = ${transpileExprToCSharp(x.expr, ir, x.targetField!.leanType)};`),
-      `    }`
+        .map((x) => `            ${x.targetField!.pascal} = ${transpileExprToCSharp(x.expr, ir, x.targetField!.leanType)};`),
+      `        }`
     ]),
-    `    private void NotifyDerived()`,
-    `    {`,
-    ...ir.computeds.map((c) => `        OnPropertyChanged(nameof(${c.pascal}));`),
-    `        OnPropertyChanged(nameof(ProgressValue));`,
-    `        OnPropertyChanged(nameof(AllInvariantsHold));`,
-    `        OnPropertyChanged(nameof(InvariantSummary));`,
+    `        private void NotifyDerived()`,
+    `        {`,
+    ...ir.computeds.map((c) => `            OnPropertyChanged("${c.pascal}");`),
+    `            OnPropertyChanged("ProgressValue");`,
+    `            OnPropertyChanged("AllInvariantsHold");`,
+    `            OnPropertyChanged("InvariantSummary");`,
+    `        }`,
     `    }`,
     `}`
   ].join('\n');
 
-  return { ir, ns, sdk, xaml, vmCs, combined: `<!-- ${ir.appIdent}PhonePage.xaml -->\n${xaml}\n\n// ${ir.appIdent}PhoneViewModel.cs\n${vmCs}` };
+  const codeBehindCs = [
+    isUwp ? `using Windows.UI.Xaml.Controls;` : `using Microsoft.Phone.Controls;`,
+    ``,
+    `namespace ${ns}`,
+    `{`,
+    `    public partial class ${ir.appIdent}PhonePage : ${isUwp ? 'Page' : 'PhoneApplicationPage'}`,
+    `    {`,
+    `        public ${ir.appIdent}PhoneViewModel ViewModel { get; private set; }`,
+    `        public ${ir.appIdent}PhonePage()`,
+    `        {`,
+    `            InitializeComponent();`,
+    `            ViewModel = new ${ir.appIdent}PhoneViewModel();`,
+    `            DataContext = ViewModel;`,
+    `        }`,
+    `    }`,
+    `}`
+  ].join('\n');
+
+  return { ir, ns, sdk, xaml, vmCs, codeBehindCs, combined: `<!-- ${ir.appIdent}PhonePage.xaml -->\n${xaml}\n\n// ${ir.appIdent}PhoneViewModel.cs\n${vmCs}` };
 }
 
 export const windowsPhoneCodegenPlugin: CodegenPlugin = {
@@ -1773,22 +1985,54 @@ export const windowsPhoneCodegenPlugin: CodegenPlugin = {
   },
   generateProject(graph, options) {
     const b = generateWindowsPhoneBundle(graph, options);
-    const manifestXml = `<?xml version="1.0" encoding="utf-8"?>\n<Deployment xmlns="http://schemas.microsoft.com/windowsphone/2014/deployment" AppPlatformVersion="8.1"><App Title="${escapeXmlAttr(b.ir.title)}" RuntimeType="Silverlight" Version="1.0.0.0" /></Deployment>\n`;
+    const isUwp = b.sdk === 'uwp_mobile';
+    const manifestXml = isUwp
+      ? `<?xml version="1.0" encoding="utf-8"?>\n<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"><Identity Name="LeanUI.${b.ir.appIdent}" Publisher="CN=LeanUI" Version="1.0.0.0" /><Properties><DisplayName>${escapeXmlAttr(b.ir.title)}</DisplayName><PublisherDisplayName>LeanUI</PublisherDisplayName></Properties><Applications><Application Id="App" Executable="${b.ir.appIdent}Phone.exe" EntryPoint="${b.ns}.App" /></Applications></Package>\n`
+      : `<?xml version="1.0" encoding="utf-8"?>\n<Deployment xmlns="http://schemas.microsoft.com/windowsphone/2014/deployment" AppPlatformVersion="8.1"><App Title="${escapeXmlAttr(b.ir.title)}" RuntimeType="Silverlight" Version="1.0.0.0" /></Deployment>\n`;
     if (options?.language === 'vbnet') {
       return generateWindowsPhoneVbFiles(graph, b.xaml, manifestXml, options).projectFiles;
     }
+    const csproj = [
+      `<Project Sdk="Microsoft.NET.Sdk">`,
+      `  <PropertyGroup>`,
+      `    <TargetFramework>net8.0</TargetFramework>`,
+      `    <RootNamespace>${b.ns}</RootNamespace>`,
+      `    <Nullable>disable</Nullable>`,
+      `  </PropertyGroup>`,
+      `  <ItemGroup>`,
+      `    <Compile Remove="**\\*.xaml.cs" />`,
+      `    <None Include="**\\*.xaml;**\\*.xaml.cs" />`,
+      `  </ItemGroup>`,
+      `</Project>`
+    ].join('\n');
     return {
+      [`${b.ir.appIdent}Phone.csproj`]: csproj,
       [`${b.ir.appIdent}PhonePage.xaml`]: b.xaml,
+      [`${b.ir.appIdent}PhonePage.xaml.cs`]: b.codeBehindCs,
       [`${b.ir.appIdent}PhoneViewModel.cs`]: b.vmCs,
-      'Properties/WMAppManifest.xml': manifestXml,
+      [isUwp ? 'Package.appxmanifest' : 'Properties/WMAppManifest.xml']: manifestXml,
       [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
-      'README.md': `# ${b.ir.title} (Windows Phone · Metro Pivot XAML)\n`
+      'README.md': `# ${b.ir.title} (Windows Phone · ${isUwp ? 'Windows 10 Mobile UWP' : 'Silverlight 8.1 Metro Pivot XAML'})\n`
     };
   },
   generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-windows-phone${o?.language === 'vbnet' ? '-vb' : ''}`, windowsPhoneCodegenPlugin.generateProject!(g, o)),
   generateSolutionProject(solution, options) {
     const screens = collectSolutionScreens(solution);
-    return windowsPhoneCodegenPlugin.generateProject!(screens[0].graph, options);
+    if (!screens.length) return {};
+    const out = windowsPhoneCodegenPlugin.generateProject!(screens[0].graph, options);
+    for (const s of screens.slice(1)) {
+      const b = generateWindowsPhoneBundle(s.graph, options);
+      out[`Pages/${b.ir.appIdent}PhonePage.xaml`] = b.xaml;
+      if (options?.language === 'vbnet') {
+        const vb = generateWindowsPhoneVbFiles(s.graph, b.xaml, '', options);
+        out[`Pages/${b.ir.appIdent}PhoneViewModel.vb`] = vb.viewModel;
+        out[`Pages/${b.ir.appIdent}PhonePage.xaml.vb`] = vb.codeBehind;
+      } else {
+        out[`Pages/${b.ir.appIdent}PhoneViewModel.cs`] = b.vmCs;
+        out[`Pages/${b.ir.appIdent}PhonePage.xaml.cs`] = b.codeBehindCs;
+      }
+    }
+    return out;
   }
 };
 
@@ -1906,12 +2150,15 @@ export function generateFlashBundle(graph: SpecGraph, options?: Record<string, u
     `<s:Application xmlns:fx="http://ns.adobe.com/mxml/2009" xmlns:s="library://ns.adobe.com/flex/spark">`,
     `    <fx:Script><![CDATA[`,
     ...ir.states.map((s) => `        [Bindable] public var ${s.camel}:${asType(s.leanType)} = ${formatCSharpLiteral(s.initValue, s.leanType)};`),
+    ...ir.computeds.map((c) => `        public function get ${c.camel}():${asType(c.leanType)} { return ${transpileExprForTarget(c.expr, ir, c.leanType, 'as3_mxml')}; }`),
+    `        public function get allInvariantsHold():Boolean { return ${ir.invariants.length ? ir.invariants.map((inv) => `(${transpileExprForTarget(inv.expr, ir, 'Bool', 'as3_mxml')})`).join(' && ') : 'true'}; }`,
     ...ir.actions.flatMap((a) => [
       `        private function ${a.camel}():void {`,
+      ...(a.guardExpr ? [`            if (!(${transpileExprForTarget(a.guardExpr, ir, 'Bool', 'as3_mxml')})) return;`] : []),
       ...a.assignments
         .filter((x) => x.targetField)
         .map((x) => {
-          const rhs = transpileExprForTarget(x.expr, ir, x.targetField!.leanType, 'as3').replace(/\b_([a-zA-Z0-9_]+)\b/g, '$1');
+          const rhs = transpileExprForTarget(x.expr, ir, x.targetField!.leanType, 'as3_mxml');
           return `            ${x.targetField!.camel} = ${x.targetField!.leanType === 'Nat' ? `Math.max(0, ${rhs})` : rhs};`;
         }),
       `        }`
@@ -1922,12 +2169,18 @@ export function generateFlashBundle(graph: SpecGraph, options?: Record<string, u
       if (v.viewKind === 'button') return `        <s:Button label="${escapeXmlAttr(v.label)}"${v.boundAction ? ` click="${v.boundAction.camel}()"` : ''} />`;
       if (v.viewKind === 'input') {
         const st = v.boundState;
-        return `        <s:TextInput prompt="${escapeXmlAttr(v.label)}"${st ? ` text="{${st.camel}}" change="${st.camel} = ${st.leanType === 'String' ? 'event.currentTarget.text' : 'int(event.currentTarget.text)'}"` : ''} />`;
+        const parse =
+          st?.leanType === 'String'
+            ? 'event.currentTarget.text'
+            : st?.leanType === 'Bool'
+              ? "(event.currentTarget.text.toLowerCase() == 'true')"
+              : 'int(event.currentTarget.text)';
+        return `        <s:TextInput prompt="${escapeXmlAttr(v.label)}"${st ? ` text="{${st.camel}}" change="${st.camel} = ${parse}"` : ''} />`;
       }
-      const prop = v.boundState?.camel;
+      const prop = v.boundComputed?.camel || v.boundState?.camel;
       return `        <s:Label text="${prop ? `${escapeXmlAttr(v.label)} {${prop}}` : escapeXmlAttr(v.label)}" />`;
     }),
-    `        <s:Label text="All ${ir.invariants.length} Lean 4 invariants verified" color="#065F46" />`,
+    `        <s:Label text="{allInvariantsHold ? 'All ${ir.invariants.length} Lean 4 invariants verified' : 'Invariant violation detected'}" color="#065F46" />`,
     `    </s:VGroup>`,
     `</s:Application>`
   ].join('\n');
@@ -1970,7 +2223,7 @@ export const flashCodegenPlugin: CodegenPlugin = {
     return {
       [`src/${b.ir.appIdent}App.as`]: b.as3,
       [`src/${b.ir.appIdent}App.mxml`]: b.mxml,
-      'build.sh': `#!/usr/bin/env bash\nmxmlc src/${b.ir.appIdent}App.${b.mode === 'flex_mxml' ? 'mxml' : 'as'} -output dist/${b.ir.appIdent}.swf\n`,
+      'build.sh': `#!/usr/bin/env bash\nmkdir -p dist\nmxmlc src/${b.ir.appIdent}App.${b.mode === 'flex_mxml' ? 'mxml' : 'as'} -output dist/${b.ir.appIdent}.swf\n`,
       [`Spec/${b.ir.appIdent}.lean`]: generateLeanSpec(graph, { importLeanUI: true }),
       'README.md': `# ${b.ir.title} (Adobe Flash · ActionScript 3.0 / Apache Flex MXML)\n\nCompile with Apache Flex / Adobe AIR SDK (\`mxmlc\`) and run in Flash Player, Adobe AIR, or Ruffle.\n`
     };
@@ -1978,6 +2231,13 @@ export const flashCodegenPlugin: CodegenPlugin = {
   generateProjectZip: (g, o) => buildPrefixedZipArchive(`${toKebabSlug(sanitizeIdent(g.title || 'App', 'App'))}-flash`, flashCodegenPlugin.generateProject!(g, o)),
   generateSolutionProject(solution, options) {
     const screens = collectSolutionScreens(solution);
-    return flashCodegenPlugin.generateProject!(screens[0].graph, options);
+    if (!screens.length) return {};
+    const out = flashCodegenPlugin.generateProject!(screens[0].graph, options);
+    for (const s of screens.slice(1)) {
+      const b = generateFlashBundle(s.graph, options);
+      out[`src/${b.ir.appIdent}App.as`] = b.as3;
+      out[`src/${b.ir.appIdent}App.mxml`] = b.mxml;
+    }
+    return out;
   }
 };

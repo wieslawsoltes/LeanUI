@@ -202,7 +202,7 @@ export const CANVAS_2D_STUDIO_PRESET: PresetDefinition = {
       name: 'RadiusSlider',
       label: 'Shape Radius',
       min: 12,
-      max: 110,
+      max: 120,
       step: 2,
       unit: 'px',
       x: 1520,

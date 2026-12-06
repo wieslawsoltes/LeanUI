@@ -367,13 +367,14 @@ function processGraph(
     }
     if (opts.ferroProjectOut) {
       const target = resolve(opts.ferroProjectOut);
+      const ferroOpts = { ...defaultCodegenRegistry.getDefaultOptions('ferroui'), ...(opts.targetOptions['ferroui'] || {}), syntax: opts.ferroSyntax };
       if (target.endsWith('.zip')) {
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, generateFerroUIProjectZip(graph, { syntax: opts.ferroSyntax }));
+        writeFileSync(target, defaultCodegenRegistry.generateProjectZip('ferroui', graph, ferroOpts));
         emittedFiles.push(target);
         if (opts.format === 'text') console.log(`  → Wrote FerroUI Project ZIP (${opts.ferroSyntax}): ${target}`);
       } else {
-        const files = generateFerroUIProject(graph, { syntax: opts.ferroSyntax });
+        const files = defaultCodegenRegistry.generateProject('ferroui', graph, ferroOpts);
         for (const [rel, content] of Object.entries(files)) {
           const out = resolve(target, rel);
           mkdirSync(dirname(out), { recursive: true });
@@ -385,13 +386,14 @@ function processGraph(
     }
     if (opts.unoProjectOut) {
       const target = resolve(opts.unoProjectOut);
+      const unoOpts = { ...defaultCodegenRegistry.getDefaultOptions('uno_reactor'), ...(opts.targetOptions['uno_reactor'] || {}), mode: opts.unoMode };
       if (target.endsWith('.zip')) {
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, generateUnoReactorProjectZip(graph, { mode: opts.unoMode }));
+        writeFileSync(target, defaultCodegenRegistry.generateProjectZip('uno_reactor', graph, unoOpts));
         emittedFiles.push(target);
         if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Project ZIP (${opts.unoMode}): ${target}`);
       } else {
-        const files = generateUnoReactorProject(graph, { mode: opts.unoMode });
+        const files = defaultCodegenRegistry.generateProject('uno_reactor', graph, unoOpts);
         for (const [rel, content] of Object.entries(files)) {
           const out = resolve(target, rel);
           mkdirSync(dirname(out), { recursive: true });
@@ -403,13 +405,14 @@ function processGraph(
     }
     if (opts.reactProjectOut) {
       const target = resolve(opts.reactProjectOut);
+      const reactOpts = { ...defaultCodegenRegistry.getDefaultOptions('react'), ...(opts.targetOptions['react'] || {}) };
       if (target.endsWith('.zip')) {
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, generateReactProjectZip(graph));
+        writeFileSync(target, defaultCodegenRegistry.generateProjectZip('react', graph, reactOpts));
         emittedFiles.push(target);
         if (opts.format === 'text') console.log(`  → Wrote React Project ZIP: ${target}`);
       } else {
-        const files = generateReactProject(graph);
+        const files = defaultCodegenRegistry.generateProject('react', graph, reactOpts);
         for (const [rel, content] of Object.entries(files)) {
           const out = resolve(target, rel);
           mkdirSync(dirname(out), { recursive: true });
@@ -643,13 +646,14 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
     }
     if (opts.ferroProjectOut) {
       const target = resolve(opts.ferroProjectOut);
+      const ferroOpts = { ...defaultCodegenRegistry.getDefaultOptions('ferroui'), ...(opts.targetOptions['ferroui'] || {}), syntax: opts.ferroSyntax };
       if (target.endsWith('.zip')) {
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, generateFerroUISolutionProjectZip(solution, { syntax: opts.ferroSyntax }));
+        writeFileSync(target, defaultCodegenRegistry.generateSolutionProjectZip('ferroui', solution, ferroOpts));
         emittedFiles.push(target);
         if (opts.format === 'text') console.log(`  → Wrote FerroUI Solution ZIP (${opts.ferroSyntax}): ${target}`);
       } else {
-        const files = generateFerroUISolutionProject(solution, { syntax: opts.ferroSyntax });
+        const files = defaultCodegenRegistry.generateSolutionProject('ferroui', solution, ferroOpts);
         for (const [rel, content] of Object.entries(files)) {
           const out = resolve(target, rel);
           mkdirSync(dirname(out), { recursive: true });
@@ -661,13 +665,14 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
     }
     if (opts.unoProjectOut) {
       const target = resolve(opts.unoProjectOut);
+      const unoOpts = { ...defaultCodegenRegistry.getDefaultOptions('uno_reactor'), ...(opts.targetOptions['uno_reactor'] || {}), mode: opts.unoMode };
       if (target.endsWith('.zip')) {
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, generateUnoReactorSolutionProjectZip(solution, { mode: opts.unoMode }));
+        writeFileSync(target, defaultCodegenRegistry.generateSolutionProjectZip('uno_reactor', solution, unoOpts));
         emittedFiles.push(target);
         if (opts.format === 'text') console.log(`  → Wrote Uno Platform 7 Solution ZIP (${opts.unoMode}): ${target}`);
       } else {
-        const files = generateUnoReactorSolutionProject(solution, { mode: opts.unoMode });
+        const files = defaultCodegenRegistry.generateSolutionProject('uno_reactor', solution, unoOpts);
         for (const [rel, content] of Object.entries(files)) {
           const out = resolve(target, rel);
           mkdirSync(dirname(out), { recursive: true });
@@ -679,13 +684,14 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
     }
     if (opts.reactProjectOut) {
       const target = resolve(opts.reactProjectOut);
+      const reactOpts = { ...defaultCodegenRegistry.getDefaultOptions('react'), ...(opts.targetOptions['react'] || {}) };
       if (target.endsWith('.zip')) {
         mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, generateReactSolutionProjectZip(solution));
+        writeFileSync(target, defaultCodegenRegistry.generateSolutionProjectZip('react', solution, reactOpts));
         emittedFiles.push(target);
         if (opts.format === 'text') console.log(`  → Wrote React Solution ZIP: ${target}`);
       } else {
-        const files = generateReactSolutionProject(solution);
+        const files = defaultCodegenRegistry.generateSolutionProject('react', solution, reactOpts);
         for (const [rel, content] of Object.entries(files)) {
           const out = resolve(target, rel);
           mkdirSync(dirname(out), { recursive: true });

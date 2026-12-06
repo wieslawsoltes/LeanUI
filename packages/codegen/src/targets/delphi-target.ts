@@ -8,9 +8,11 @@ import {
 } from '@leanui/core';
 import {
   buildCodegenGraphIR,
+  collectSolutionScreens,
   formatPascalLiteral,
   highlightCodeLine,
   leanTypeToPascal,
+  quotedDfmString,
   quotedPascalString,
   toSnakeCase,
   transpileExprToPascal,
@@ -624,7 +626,9 @@ function emitMainFormUnit(ir: CodegenGraphIR, collections: DelphiCollectionInfo[
     const parseExpr =
       c.stateType === 'String'
         ? `${c.ident}.Text`
-        : `StrToIntDef(${c.ident}.Text, FViewModel.${c.statePascal})`;
+        : c.stateType === 'Bool'
+          ? `StrToBoolDef(${c.ident}.Text, FViewModel.${c.statePascal})`
+          : `StrToIntDef(${c.ident}.Text, FViewModel.${c.statePascal})`;
     return [
       `procedure TMainForm.${c.ident}Change(Sender: TObject);`,
       `begin`,
@@ -705,6 +709,7 @@ function emitDprProgram(ir: CodegenGraphIR, opts: Required<DelphiTargetOptions>)
   const cls = ir.appIdent;
   const appUnit = isFmx ? 'FMX.Forms' : isLcl ? 'Interfaces, Forms' : 'Vcl.Forms';
 
+  const sep = isLcl ? '/' : '\\';
   return [
     `program ${cls};`,
     ``,
@@ -714,11 +719,10 @@ function emitDprProgram(ir: CodegenGraphIR, opts: Required<DelphiTargetOptions>)
     ``,
     `uses`,
     `  ${appUnit},`,
-    `  u${cls}ViewModel in 'src\\u${cls}ViewModel.pas',`,
-    `  uMainForm in 'src\\uMainForm.pas' {MainForm};`,
+    `  u${cls}ViewModel in 'src${sep}u${cls}ViewModel.pas',`,
+    `  uMainForm in 'src${sep}uMainForm.pas' {MainForm};`,
     ``,
-    `{$R *.res}`,
-    ``,
+    ...(isLcl ? [] : [`{$R *.res}`, ``]),
     `begin`,
     `  Application.Initialize;`,
     ...(isFmx ? [] : [`  Application.MainFormOnTaskbar := True;`]),
@@ -729,10 +733,12 @@ function emitDprProgram(ir: CodegenGraphIR, opts: Required<DelphiTargetOptions>)
   ].join('\n');
 }
 
-function emitDprojXml(ir: CodegenGraphIR, opts: Required<DelphiTargetOptions>, extraUnits: string[] = []): string {
-  const cls = ir.appIdent;
+function emitDprojXml(ir: CodegenGraphIR, opts: Required<DelphiTargetOptions>, extraUnits: string[] = [], mainName?: string): string {
+  const cls = mainName || ir.appIdent;
   const fwType = opts.framework === 'fmx' ? 'FMX' : 'VCL';
   if (opts.framework === 'lcl') {
+    const allExtra = extraUnits.filter((u) => u !== `src/u${ir.appIdent}ViewModel.pas`);
+    const unitCount = 3 + allExtra.length;
     return [
       `<?xml version="1.0" encoding="UTF-8"?>`,
       `<CONFIG>`,
@@ -742,13 +748,23 @@ function emitDprojXml(ir: CodegenGraphIR, opts: Required<DelphiTargetOptions>, e
       `      <Title Value="${escapeXml(ir.title)}"/>`,
       `      <UseAppBundle Value="False"/>`,
       `    </General>`,
-      `    <Units>`,
+      `    <RequiredPackages Count="1">`,
+      `      <Item1>`,
+      `        <PackageName Value="LCL"/>`,
+      `      </Item1>`,
+      `    </RequiredPackages>`,
+      `    <Units Count="${unitCount}">`,
       `      <Unit0><Filename Value="${cls}.lpr"/><IsPartOfProject Value="True"/></Unit0>`,
-      `      <Unit1><Filename Value="src/u${cls}ViewModel.pas"/><IsPartOfProject Value="True"/></Unit1>`,
+      `      <Unit1><Filename Value="src/u${ir.appIdent}ViewModel.pas"/><IsPartOfProject Value="True"/></Unit1>`,
       `      <Unit2><Filename Value="src/uMainForm.pas"/><IsPartOfProject Value="True"/><ComponentName Value="MainForm"/><HasResources Value="True"/></Unit2>`,
-      ...extraUnits.map((u, idx) => `      <Unit${idx + 3}><Filename Value="${escapeXml(u)}"/><IsPartOfProject Value="True"/></Unit${idx + 3}>`),
+      ...allExtra.map((u, idx) => `      <Unit${idx + 3}><Filename Value="${escapeXml(u)}"/><IsPartOfProject Value="True"/></Unit${idx + 3}>`),
       `    </Units>`,
       `  </ProjectOptions>`,
+      `  <CompilerOptions>`,
+      `    <SearchPaths>`,
+      `      <OtherUnitFiles Value="src"/>`,
+      `    </SearchPaths>`,
+      `  </CompilerOptions>`,
       `</CONFIG>`,
       ``
     ].join('\n');
@@ -889,50 +905,82 @@ export function generateDelphiSolutionProject(
   const projFile = isLcl ? `${slnIdent}.lpi` : `${slnIdent}.dproj`;
   const files: Record<string, string> = {};
 
-  const modules = getAllModules(solution);
+  const resolvedScreens = collectSolutionScreens(solution);
   const vmUnits: string[] = [];
   const screenTitles: string[] = [];
 
-  for (const entry of modules) {
-    const g = resolveModuleGraph(solution, entry.module.id);
-    if (!g) continue;
+  for (const scr of resolvedScreens) {
+    const g = scr.graph;
     const ir = buildCodegenGraphIR(g);
     const collections = extractCollections(g);
-    const uPath = `src/u${ir.appIdent}ViewModel.pas`;
+    const uPath = `src/u${scr.uniqueIdent}ViewModel.pas`;
     vmUnits.push(uPath);
     screenTitles.push(ir.title);
-    files[uPath] = emitViewModelUnit(ir, collections, opts);
-    files[`specs/${ir.appIdent}.lean`] = generateLeanSpec(g);
+    files[uPath] = emitViewModelUnit(ir, collections, opts).replace(`unit u${ir.appIdent}ViewModel;`, `unit u${scr.uniqueIdent}ViewModel;`);
+    files[`specs/${scr.uniqueIdent}.lean`] = generateLeanSpec(g);
   }
 
-  const firstGraph = modules[0] ? resolveModuleGraph(solution, modules[0].module.id) : null;
+  const firstGraph = resolvedScreens[0]?.graph ?? null;
   const firstIr = firstGraph
     ? buildCodegenGraphIR(firstGraph)
     : buildCodegenGraphIR({ id: 'sln', title: slnName, nodes: [], edges: [] } as unknown as SpecGraph);
-  const firstCols = firstGraph ? extractCollections(firstGraph) : [];
 
   const tabClass = isFmx ? 'TTabControl' : 'TPageControl';
   const tabItemClass = isFmx ? 'TTabItem' : 'TTabSheet';
   const tabTextProp = isFmx ? 'Text' : 'Caption';
+  const sep = isLcl ? '/' : '\\';
+  const usesUnits = isFmx
+    ? '  System.SysUtils, System.Classes, FMX.Types, FMX.Controls, FMX.Forms, FMX.TabControl;'
+    : isLcl
+      ? '  SysUtils, Classes, Controls, Forms, ComCtrls;'
+      : '  System.SysUtils, System.Classes, Vcl.Controls, Vcl.Forms, Vcl.ComCtrls;';
+  const rDir = isFmx ? '{$R *.fmx}' : isLcl ? '{$R *.lfm}' : '{$R *.dfm}';
 
   files[`src/uMainForm${fExt}`] = [
     `object MainForm: TMainForm`,
-    `  Caption = ${quotedPascalString(`${slnName} — LeanUI Delphi Multi-Screen Solution`)}`,
+    `  Caption = ${quotedDfmString(`${slnName} — LeanUI Delphi Multi-Screen Solution`)}`,
     `  ClientHeight = 520`,
     `  ClientWidth = 760`,
     `  object MainTabs: ${tabClass}`,
     `    object Tab0: ${tabItemClass}`,
-    `      ${tabTextProp} = ${quotedPascalString(screenTitles[0] || slnName)}`,
+    `      ${tabTextProp} = ${quotedDfmString(screenTitles[0] || slnName)}`,
     `    end`,
     ...screenTitles.slice(1).map(
-      (t, i) => `    object Tab${i + 1}: ${tabItemClass}\n      ${tabTextProp} = ${quotedPascalString(t)}\n    end`
+      (t, i) => `    object Tab${i + 1}: ${tabItemClass}\n      ${tabTextProp} = ${quotedDfmString(t)}\n    end`
     ),
     `  end`,
     `end`,
     ``
   ].join('\n');
 
-  files[`src/uMainForm.pas`] = emitMainFormUnit(firstIr, firstCols, opts);
+  files[`src/uMainForm.pas`] = [
+    `unit uMainForm;`,
+    ``,
+    `{$IFDEF FPC}{$MODE DELPHI}{$ENDIF}`,
+    ``,
+    `interface`,
+    ``,
+    `uses`,
+    usesUnits,
+    ``,
+    `type`,
+    `  TMainForm = class(TForm)`,
+    `    MainTabs: ${tabClass};`,
+    `    Tab0: ${tabItemClass};`,
+    ...screenTitles.slice(1).map((_, i) => `    Tab${i + 1}: ${tabItemClass};`),
+    `  end;`,
+    ``,
+    `var`,
+    `  MainForm: TMainForm;`,
+    ``,
+    `implementation`,
+    ``,
+    rDir,
+    ``,
+    `end.`,
+    ``
+  ].join('\n');
+
   files[`${slnIdent}${pExt}`] = [
     `program ${slnIdent};`,
     ``,
@@ -944,9 +992,9 @@ export function generateDelphiSolutionProject(
     `  ${isFmx ? 'FMX.Forms' : isLcl ? 'Interfaces, Forms' : 'Vcl.Forms'},`,
     ...vmUnits.map((u) => {
       const name = u.replace(/^src\//, '').replace(/\.pas$/i, '');
-      return `  ${name} in '${u.replace(/\//g, '\\')}',`;
+      return `  ${name} in '${isLcl ? u : u.replace(/\//g, '\\')}',`;
     }),
-    `  uMainForm in 'src\\uMainForm.pas' {MainForm};`,
+    `  uMainForm in 'src${sep}uMainForm.pas' {MainForm};`,
     ``,
     `begin`,
     `  Application.Initialize;`,
@@ -955,7 +1003,7 @@ export function generateDelphiSolutionProject(
     `end.`,
     ``
   ].join('\n');
-  files[projFile] = emitDprojXml(firstIr, opts, vmUnits);
+  files[projFile] = emitDprojXml(firstIr, opts, vmUnits, slnIdent);
   files['README.md'] = `# ${slnName} — Delphi Multi-Screen Solution (${opts.framework.toUpperCase()})\n\nIncludes ${vmUnits.length} verified ViewModel units and Lean 4 specs in \`specs/\`.\n`;
 
   return files;

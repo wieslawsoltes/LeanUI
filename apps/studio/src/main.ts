@@ -16,14 +16,13 @@ import './styles/scm-agent.css';
 
 import {
   COMPACT_VIEW_CSS,
+  defaultCodegenRegistry,
   generateFerroUIProjectZip,
   generateFerroUISolutionProjectZip,
   generatePrototypeHtml,
   generateReactProjectZip,
   generateReactSolutionProjectZip,
   generateSolutionLakefile,
-  generateUnoReactorProjectZip,
-  generateUnoReactorSolutionProjectZip,
   type FerroUIMvvmArtifact,
   type FerroUISyntax,
   type UnoGeneratorMode,
@@ -179,6 +178,7 @@ import {
   ALL_CODE_TARGETS,
   CODE_TARGET_META,
   getCodeTargetFileName,
+  getCodeTargetOptions,
   getGeneratedCodeForTarget,
   highlightAndScrollCodeLine,
   loadCodegenConfig,
@@ -669,7 +669,7 @@ function renderWorkspaceEmptyStage(): void {
           <button type="button" class="btn btn-hero" data-empty-act="new-sln">+ New Solution Wizard…</button>
           <button type="button" class="btn" data-empty-act="blank-sln">◻ Blank Solution</button>
           <button type="button" class="btn" data-empty-act="open-sln">📂 Open / Saved Solutions…</button>
-          <button type="button" class="btn" data-empty-act="samples">📚 Browse 44 Samples…</button>
+          <button type="button" class="btn" data-empty-act="samples">📚 Browse 50 Samples…</button>
         </div>
         ${
           saved.length > 0
@@ -702,7 +702,7 @@ function renderWorkspaceEmptyStage(): void {
         </div>
         <div class="workspace-empty-actions">
           <button type="button" class="btn btn-hero" data-empty-act="new-proj">+ Add First Project…</button>
-          <button type="button" class="btn" data-empty-act="samples">📚 Browse 44 Samples…</button>
+          <button type="button" class="btn" data-empty-act="samples">📚 Browse 50 Samples…</button>
           <button type="button" class="btn" data-empty-act="new-sln">+ New Solution…</button>
           <button type="button" class="btn" data-empty-act="close-sln">⊘ Close Solution</button>
         </div>
@@ -722,7 +722,7 @@ function renderWorkspaceEmptyStage(): void {
         <div class="workspace-empty-actions">
           <button type="button" class="btn btn-hero" data-empty-act="new-item">+ New Item Wizard…</button>
           <button type="button" class="btn" data-empty-act="new-proj">+ New Project…</button>
-          <button type="button" class="btn" data-empty-act="samples">📚 Browse 44 Samples…</button>
+          <button type="button" class="btn" data-empty-act="samples">📚 Browse 50 Samples…</button>
           <button type="button" class="btn" data-empty-act="stages">⇄ Solution Stages</button>
           <button type="button" class="btn" data-empty-act="close-sln">⊘ Close Solution</button>
         </div>
@@ -4305,15 +4305,7 @@ function bootstrap(): void {
 
   document.getElementById('exportUnoBtn')?.addEventListener('click', () => {
     closeMenus();
-    const name = sanitizeIdent(state.appTitle, 'GeneratedApp');
-    const fileName =
-      state.unoMode === 'mvvm_xaml'
-        ? state.unoMvvmArtifact === 'viewmodel'
-          ? `${name}ViewModel.cs`
-          : state.unoMvvmArtifact === 'codebehind'
-            ? `${name}Page.xaml.cs`
-            : `${name}Page.xaml`
-        : `${name}Component.cs`;
+    const fileName = getCodeTargetFileName('uno', state);
     downloadFile(fileName, state.generatedUno, 'text/plain;charset=utf-8');
   });
 
@@ -4322,8 +4314,10 @@ function bootstrap(): void {
     syncActiveSubProgramBack(state);
     const graph = toRuntimeGraph(state);
     const name = sanitizeIdent(graph.title || state.appTitle || 'GeneratedApp', 'GeneratedApp');
-    const zipBytes = generateUnoReactorProjectZip(graph, { mode });
-    const suffix = mode === 'mvvm_xaml' ? 'uno7-mvvm-xaml' : 'uno7-reactor';
+    const unoOpts: Record<string, string> = { ...getCodeTargetOptions('uno', state), mode };
+    const zipBytes = defaultCodegenRegistry.generateProjectZip('uno_reactor', graph, unoOpts);
+    const langSuffix = unoOpts.language === 'vbnet' ? '-vb' : '';
+    const suffix = mode === 'mvvm_xaml' ? `uno7-mvvm-xaml${langSuffix}` : `uno7-reactor${langSuffix}`;
     downloadFile(`${name}-${suffix}.zip`, zipBytes, 'application/zip');
   };
 
@@ -4336,8 +4330,10 @@ function bootstrap(): void {
     syncActiveSubProgramBack(state);
     syncActiveModuleToSolution(state);
     const name = sanitizeIdent(state.solution.name || 'LeanUISolution', 'LeanUISolution');
-    const zipBytes = generateUnoReactorSolutionProjectZip(state.solution, { mode });
-    const suffix = mode === 'mvvm_xaml' ? 'uno7-mvvm-xaml-solution' : 'uno7-reactor-solution';
+    const unoOpts: Record<string, string> = { ...getCodeTargetOptions('uno', state), mode };
+    const zipBytes = defaultCodegenRegistry.generateSolutionProjectZip('uno_reactor', state.solution, unoOpts);
+    const langSuffix = unoOpts.language === 'vbnet' ? '-vb' : '';
+    const suffix = mode === 'mvvm_xaml' ? `uno7-mvvm-xaml${langSuffix}-solution` : `uno7-reactor${langSuffix}-solution`;
     downloadFile(`${name}-${suffix}.zip`, zipBytes, 'application/zip');
   };
 

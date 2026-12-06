@@ -174,8 +174,20 @@ function emitDotNetViewModel(ir: CodegenGraphIR, opts: DotNetVmOptions): string 
     }
   }
   const firstNum = ir.computeds.find((c) => c.leanType === 'Nat' || c.leanType === 'Int') ?? ir.states.find((s) => s.leanType === 'Nat' || s.leanType === 'Int');
+  const firstWritableNum = ir.states.find((s) => s.leanType === 'Nat' || s.leanType === 'Int');
   lines.push(
-    `    public double ProgressValue => ${firstNum ? `Math.Clamp((double)${firstNum.pascal}, 0.0, 100.0)` : 'AllInvariantsHold ? 100.0 : 0.0'};`,
+    ...(firstNum ? [] : [`    private double _progressFallback;`]),
+    `    public double ProgressValue`,
+    `    {`,
+    `        get => ${firstNum ? `Math.Clamp((double)${firstNum.pascal}, 0.0, 100.0)` : '_progressFallback'};`,
+    `        set`,
+    `        {`,
+    `            var clamped = Math.Clamp(value, 0.0, 100.0);`,
+    ...(firstWritableNum
+      ? [`            ${firstWritableNum.pascal} = (int)Math.Round(clamped);`]
+      : [`            _progressFallback = clamped;`, `            OnPropertyChanged();`, `            OnPropertyChanged(nameof(ProgressRatio));`]),
+    `        }`,
+    `    }`,
     `    public double ProgressRatio => Math.Clamp(ProgressValue / 100.0, 0.0, 1.0);`,
     ``
   );
@@ -210,7 +222,8 @@ function emitDotNetViewModel(ir: CodegenGraphIR, opts: DotNetVmOptions): string 
     }
     lines.push(``, `    public ${cls}()`, `    {`);
     for (const a of ir.actions) {
-      lines.push(`        ${a.pascal}Command = new SimpleRelayCommand(${a.pascal});`);
+      const hasGuard = Boolean(a.guardExpr && a.guardExpr.trim() && a.guardExpr.trim() !== 'true');
+      lines.push(`        ${a.pascal}Command = new SimpleRelayCommand(${a.pascal}${hasGuard ? `, Can${a.pascal}` : ''});`);
     }
     lines.push(`    }`, ``);
     lines.push(`    private void NotifyDerived()`, `    {`);
@@ -230,16 +243,23 @@ function emitDotNetViewModel(ir: CodegenGraphIR, opts: DotNetVmOptions): string 
     lines.push(`        OnPropertyChanged(nameof(ProgressRatio));`);
     lines.push(`        OnPropertyChanged(nameof(AllInvariantsHold));`);
     lines.push(`        OnPropertyChanged(nameof(InvariantSummary));`);
+    for (const a of ir.actions) {
+      lines.push(`        ${a.pascal}Command.NotifyCanExecuteChanged();`);
+    }
     lines.push(`    }`, ``);
   }
 
   // Actions
   for (const a of ir.actions) {
-    if (useToolkit) lines.push(`    [RelayCommand]`);
-    lines.push(`    public void ${a.pascal}()`, `    {`);
-    if (a.guardExpr) {
+    const hasGuard = Boolean(a.guardExpr && a.guardExpr.trim() && a.guardExpr.trim() !== 'true');
+    if (hasGuard) {
       const g = transpileExprToCSharp(a.guardExpr, ir, 'Bool');
-      lines.push(`        if (!(${g})) return;`);
+      lines.push(`    public bool Can${a.pascal}() => ${g};`);
+    }
+    if (useToolkit) lines.push(hasGuard ? `    [RelayCommand(CanExecute = nameof(Can${a.pascal}))]` : `    [RelayCommand]`);
+    lines.push(`    public void ${a.pascal}()`, `    {`);
+    if (hasGuard) {
+      lines.push(`        if (!Can${a.pascal}()) return;`);
     }
     for (const assign of a.assignments) {
       const target = assign.targetField;
@@ -458,7 +478,7 @@ function renderWinUiControl(v: IrViewNode, indent: string, useXBind: boolean): s
     case 'image':
       return [`${indent}<Image Source="${escapeXmlAttr(v.src || 'ms-appx:///Assets/Logo.png')}" Height="120" Stretch="Uniform" />`];
     case 'divider':
-      return [`${indent}<MenuFlyoutSeparator />`];
+      return [`${indent}<Border Height="1" Background="#E2E8F0" Margin="0,6" />`];
     case 'spacer':
       return [`${indent}<Border Height="${v.gap}" />`];
     case 'rich_document':
@@ -1580,13 +1600,19 @@ function renderMauiControl(v: IrViewNode, indent: string): string[] {
     case 'date_picker':
       return [`${indent}<DatePicker Date="{Binding SelectedDate, Mode=TwoWay}" />`];
     case 'slider':
-    case 'rating':
+    case 'rating': {
+      const numBind = v.boundState && (v.boundState.leanType === 'Nat' || v.boundState.leanType === 'Int')
+        ? `${v.boundState.pascal}Double`
+        : v.viewKind === 'rating'
+          ? 'RatingValue'
+          : 'ProgressValue';
       return [
         `${indent}<VerticalStackLayout Spacing="2">`,
         `${indent}    <Label Text="${escapeXmlAttr(v.label)}" FontSize="12" />`,
-        `${indent}    <Slider Minimum="${v.min}" Maximum="${v.viewKind === 'rating' ? v.maxRating : v.max}" Value="{Binding ${v.boundState ? `${v.boundState.pascal}Double` : v.viewKind === 'rating' ? 'RatingValue' : 'ProgressValue'}, Mode=TwoWay}" />`,
+        `${indent}    <Slider Minimum="${v.min}" Maximum="${v.viewKind === 'rating' ? v.maxRating : v.max}" Value="{Binding ${numBind}, Mode=TwoWay}" />`,
         `${indent}</VerticalStackLayout>`
       ];
+    }
     case 'toggle':
       return [
         `${indent}<HorizontalStackLayout Spacing="10">`,

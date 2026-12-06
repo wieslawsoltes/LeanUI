@@ -1,4 +1,5 @@
 import {
+  defaultCodegenRegistry,
   generateFerroUIRs,
   generateLeanSpec,
   generateReactTsx,
@@ -42,15 +43,14 @@ export const VCS_AGENT_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'leanui_vcs_diff',
     description:
-      'Compute semantic graph diff (nodes, properties, wires, formal proofs) and line-by-line generated code diff (Lean 4, HTML, React TSX, Uno C#, FerroUI Rust) plus Git-compatible unified .patch.',
+      'Compute semantic graph diff (nodes, properties, wires, formal proofs) and line-by-line generated code diff for ANY of the 44 LeanUI codegen targets (Lean 4, HTML, React TSX, Vue, Angular, Svelte, Solid, Next.js, Flutter, SwiftUI, .NET C#/VB.NET, Delphi, Tcl/Tk, TUI, Systems, etc.) plus Git-compatible unified .patch.',
     inputSchema: {
       type: 'object',
       properties: {
         baseCommitId: { type: 'string', description: 'Optional commit ID or branch name to diff against (defaults to HEAD).' },
         target: {
           type: 'string',
-          enum: ['lean', 'html', 'tsx', 'uno', 'ferro', 'all'],
-          description: 'Generated code target to include unified line diff & .patch for (default: lean; pass "all" for all 5 targets).'
+          description: 'Generated code target ID or alias (default: lean; pass "all" for the 5 core targets, or any of the 44 registered target IDs such as "vue", "flutter", "delphi", "tcltk", "ratatui", "winui").'
         }
       }
     }
@@ -158,8 +158,19 @@ function generateTargetCode(graph: SpecGraph, target: string): { fileName: strin
       return { fileName: `${base}Component.cs`, code: generateUnoReactorCs(graph) };
     case 'ferro':
       return { fileName: `${base}.rs`, code: generateFerroUIRs(graph, { syntax: 'rsx' }) };
-    default:
+    case 'lean':
       return { fileName: `${base}.lean`, code: generateLeanSpec(graph) };
+    default: {
+      if (defaultCodegenRegistry.has(target)) {
+        const plugin = defaultCodegenRegistry.require(target);
+        const defaults = defaultCodegenRegistry.getDefaultOptions(plugin.id);
+        return {
+          fileName: plugin.getFileName(graph, defaults),
+          code: defaultCodegenRegistry.generateSingle(plugin.id, graph, defaults)
+        };
+      }
+      return { fileName: `${base}.lean`, code: generateLeanSpec(graph) };
+    }
   }
 }
 

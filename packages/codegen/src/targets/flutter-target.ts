@@ -8,6 +8,8 @@ import {
 } from '@leanui/core';
 import {
   buildCodegenGraphIR,
+  collectSolutionScreens,
+  fmtFloatLiteral,
   formatDartLiteral,
   highlightCodeLine,
   leanTypeToDart,
@@ -344,11 +346,17 @@ function emitFlutterWidgetNode(
       const st = vn.boundState;
       const min = Number.isFinite(vn.min) ? vn.min : 0;
       const max = Number.isFinite(vn.max) && vn.max > min ? vn.max : min + 100;
-      const valExpr = st ? `${stateRef}.${st.camel}.toDouble().clamp(${min}.0, ${max}.0)` : `${min}.0`;
-      const onChanged = st ? `(v) => ${ctrlRef}.set${st.pascal}(v.round())` : '(_) {}';
+      const minLit = fmtFloatLiteral(min);
+      const maxLit = fmtFloatLiteral(max);
+      const valExpr = st && (st.leanType === 'Nat' || st.leanType === 'Int')
+        ? `${stateRef}.${st.camel}.toDouble().clamp(${minLit}, ${maxLit}).toDouble()`
+        : minLit;
+      const onChanged = st && (st.leanType === 'Nat' || st.leanType === 'Int')
+        ? `(v) => ${ctrlRef}.set${st.pascal}(v.round())`
+        : '(_) {}';
       const sliderWidget = isCupertino
-        ? `CupertinoSlider(value: ${valExpr}, min: ${min}.0, max: ${max}.0, onChanged: ${onChanged})`
-        : `Slider(value: ${valExpr}, min: ${min}.0, max: ${max}.0, label: ${st ? `'\${${stateRef}.${st.camel}}'` : label}, onChanged: ${onChanged})`;
+        ? `CupertinoSlider(value: ${valExpr}, min: ${minLit}, max: ${maxLit}, onChanged: ${onChanged})`
+        : `Slider(value: ${valExpr}, min: ${minLit}, max: ${maxLit}, label: ${st ? `'\${${stateRef}.${st.camel}}'` : label}, onChanged: ${onChanged})`;
       return `${indent}Column(\n${indent}  crossAxisAlignment: CrossAxisAlignment.start,\n${indent}  children: <Widget>[\n${indent}    Text(${label}),\n${indent}    ${sliderWidget},\n${indent}  ],\n${indent})`;
     }
     case 'toggle': {
@@ -366,17 +374,22 @@ function emitFlutterWidgetNode(
       const curVal = st && st.leanType === 'String' ? `${stateRef}.${st.camel}` : quotedDartString(items[0]);
       const onChanged =
         st && st.leanType === 'String' ? `(v) { if (v != null) ${ctrlRef}.set${st.pascal}(v); }` : '(_) {}';
+      const dartItems = `const <String>[${items.map((o) => quotedDartString(o)).join(', ')}]`;
       if (isCupertino) {
-        return `${indent}CupertinoButton(\n${indent}  onPressed: () {},\n${indent}  child: Text('${(vn.label || vn.name).replace(/'/g, "\\'")}: \${${curVal}}'),\n${indent})`;
+        return `${indent}CupertinoButton(\n${indent}  onPressed: () { showCupertinoModalPopup<void>(context: context, builder: (ctx) => CupertinoActionSheet(title: Text(${label}), actions: ${dartItems}.map((o) => CupertinoActionSheetAction(onPressed: () { ${st && st.leanType === 'String' ? `${ctrlRef}.set${st.pascal}(o);` : ''} Navigator.pop(ctx); }, child: Text(o))).toList(), cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')))); },\n${indent}  child: Text(${quotedDartString(vn.label || vn.name)} + ': ' + (${curVal}).toString()),\n${indent})`;
       }
-      return `${indent}DropdownButtonFormField<String>(\n${indent}  value: ${quotedDartString(items[0])},\n${indent}  decoration: InputDecoration(labelText: ${label}, border: const OutlineInputBorder()),\n${indent}  items: const <String>[${items.map((o) => quotedDartString(o)).join(', ')}].map((o) => DropdownMenuItem<String>(value: o, child: Text(o))).toList(),\n${indent}  onChanged: ${onChanged},\n${indent})`;
+      return `${indent}DropdownButtonFormField<String>(\n${indent}  value: ${dartItems}.contains(${curVal}) ? ${curVal} : ${quotedDartString(items[0])},\n${indent}  decoration: InputDecoration(labelText: ${label}, border: const OutlineInputBorder()),\n${indent}  items: ${dartItems}.map((o) => DropdownMenuItem<String>(value: o, child: Text(o))).toList(),\n${indent}  onChanged: ${onChanged},\n${indent})`;
     }
     case 'progress': {
       const st = vn.boundState;
       const cmp = vn.boundComputed;
-      const rawExpr = st ? `${stateRef}.${st.camel}` : cmp ? `${stateRef}.${cmp.camel}` : '50';
+      const rawExpr = st && (st.leanType === 'Nat' || st.leanType === 'Int')
+        ? `${stateRef}.${st.camel}`
+        : cmp && (cmp.leanType === 'Nat' || cmp.leanType === 'Int')
+          ? `${stateRef}.${cmp.camel}`
+          : '50';
       const maxVal = vn.max > 0 ? vn.max : 100;
-      return `${indent}Column(\n${indent}  crossAxisAlignment: CrossAxisAlignment.start,\n${indent}  children: <Widget>[\n${indent}    Text(${label}),\n${indent}    const SizedBox(height: 6),\n${indent}    LinearProgressIndicator(value: (${rawExpr} / ${maxVal}.0).clamp(0.0, 1.0)),\n${indent}  ],\n${indent})`;
+      return `${indent}Column(\n${indent}  crossAxisAlignment: CrossAxisAlignment.start,\n${indent}  children: <Widget>[\n${indent}    Text(${label}),\n${indent}    const SizedBox(height: 6),\n${indent}    LinearProgressIndicator(value: (${rawExpr} / ${fmtFloatLiteral(maxVal)}).clamp(0.0, 1.0).toDouble()),\n${indent}  ],\n${indent})`;
     }
     case 'badge':
     case 'chip_group': {
@@ -385,7 +398,7 @@ function emitFlutterWidgetNode(
         : vn.boundComputed
           ? `${stateRef}.${vn.boundComputed.camel}`
           : '';
-      const txt = val ? `'${(vn.label || vn.name).replace(/'/g, "\\'")}: \${${val}}'` : label;
+      const txt = val ? `${quotedDartString(`${vn.label || vn.name}: `)} + (${val}).toString()` : label;
       if (isCupertino) {
         return `${indent}DecoratedBox(\n${indent}  decoration: BoxDecoration(color: CupertinoColors.systemGrey5, borderRadius: BorderRadius.circular(12)),\n${indent}  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Text(${txt})),\n${indent})`;
       }
@@ -401,10 +414,11 @@ function emitFlutterWidgetNode(
       return `${indent}Container(\n${indent}  width: double.infinity,\n${indent}  padding: const EdgeInsets.all(12),\n${indent}  decoration: BoxDecoration(color: ${bg}, borderRadius: BorderRadius.circular(10)),\n${indent}  child: Text(${label}),\n${indent})`;
     }
     case 'stat': {
+      const unitSuffix = vn.unit ? ` + ${quotedDartString(` ${vn.unit}`)}` : '';
       const val = vn.boundComputed
-        ? `'\${${stateRef}.${vn.boundComputed.camel}}${vn.unit ? ` ${vn.unit}` : ''}'`
+        ? `(${stateRef}.${vn.boundComputed.camel}).toString()${unitSuffix}`
         : vn.boundState
-          ? `'\${${stateRef}.${vn.boundState.camel}}${vn.unit ? ` ${vn.unit}` : ''}'`
+          ? `(${stateRef}.${vn.boundState.camel}).toString()${unitSuffix}`
           : quotedDartString(vn.unit || '0');
       return `${indent}Container(\n${indent}  padding: const EdgeInsets.all(12),\n${indent}  decoration: BoxDecoration(border: Border.all(color: const Color(0xFFCBD5E1)), borderRadius: BorderRadius.circular(10)),\n${indent}  child: Column(\n${indent}    crossAxisAlignment: CrossAxisAlignment.start,\n${indent}    children: <Widget>[\n${indent}      Text(${label}, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),\n${indent}      const SizedBox(height: 4),\n${indent}      Text(${val}, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),\n${indent}    ],\n${indent}  ),\n${indent})`;
     }
@@ -435,7 +449,7 @@ function emitFlutterWidgetNode(
       if (vn.layoutDirection === 'horizontal') {
         return `${indent}Wrap(\n${indent}  spacing: ${vn.gap || 8},\n${indent}  runSpacing: ${vn.gap || 8},\n${indent}  crossAxisAlignment: WrapCrossAlignment.center,\n${indent}  children: <Widget>[\n${kids.join(',\n')}\n${indent}  ],\n${indent})`;
       }
-      const colBody = `${indent}  Column(\n${indent}    crossAxisAlignment: CrossAxisAlignment.stretch,\n${indent}    children: <Widget>[\n${kids.join(`,\n${indent}      const SizedBox(height: ${vn.gap || 8}),\n`)}\n${indent}    ],\n${indent}  )`;
+      const colBody = `${indent}  child: Column(\n${indent}    crossAxisAlignment: CrossAxisAlignment.stretch,\n${indent}    children: <Widget>[\n${kids.join(`,\n${indent}      const SizedBox(height: ${vn.gap || 8}),\n`)}\n${indent}    ],\n${indent}  )`;
       if (vn.viewKind === 'card' && !isCupertino) {
         return `${indent}Card(\n${indent}  child: Padding(\n${indent}    padding: const EdgeInsets.all(${vn.padding || 12}),\n${colBody},\n${indent}  ),\n${indent})`;
       }
@@ -443,9 +457,9 @@ function emitFlutterWidgetNode(
     }
     default: {
       const expr = vn.boundComputed
-        ? `'${(vn.label || vn.name).replace(/'/g, "\\'")}: \${${stateRef}.${vn.boundComputed.camel}}'`
+        ? `${quotedDartString(`${vn.label || vn.name}: `)} + (${stateRef}.${vn.boundComputed.camel}).toString()`
         : vn.boundState
-          ? `'${(vn.label || vn.name).replace(/'/g, "\\'")}: \${${stateRef}.${vn.boundState.camel}}'`
+          ? `${quotedDartString(`${vn.label || vn.name}: `)} + (${stateRef}.${vn.boundState.camel}).toString()`
           : label;
       return `${indent}Text(${expr}, style: const TextStyle(fontSize: 15))`;
     }
@@ -809,7 +823,7 @@ function buildFlutterWidgetTest(ir: CodegenGraphIR, pkgName: string, opts: Requi
         ]),
     `  });`,
     ``,
-    `  testWidgets('Renders verified ${ir.title} screen', (WidgetTester tester) async {`,
+    `  testWidgets(${quotedDartString(`Renders verified ${ir.title} screen`)}, (WidgetTester tester) async {`,
     `    await tester.pumpWidget(${isRiverpod ? `const ProviderScope(child: ${cls}App())` : `${cls}App()`});`,
     `    expect(find.text(${quotedDartString(ir.title)}), findsOneWidget);`,
     `  });`,
@@ -864,15 +878,14 @@ export function generateFlutterSolutionProject(
     'analysis_options.yaml': `include: package:flutter_lints/flutter.yaml\n`
   };
 
-  const modules = getAllModules(solution);
+  const resolvedScreens = collectSolutionScreens(solution);
   const screenEntries: Array<{ slug: string; cls: string; title: string }> = [];
 
-  for (const entry of modules) {
-    const g = resolveModuleGraph(solution, entry.module.id);
-    if (!g) continue;
+  for (const scr of resolvedScreens) {
+    const g = scr.graph;
     const ir = buildCodegenGraphIR(g);
     const collections = extractCollections(g);
-    const slug = toSnakeCase(ir.appIdent);
+    const slug = toSnakeCase(scr.uniqueIdent);
     screenEntries.push({ slug, cls: ir.appIdent, title: ir.title });
 
     files[`lib/view_models/${slug}_view_model.dart`] = emitViewModelDart(ir, collections, opts, true) + '\n';
@@ -881,7 +894,7 @@ export function generateFlutterSolutionProject(
         `import 'view_model.dart';`,
         `import '../view_models/${slug}_view_model.dart';`
       ) + '\n';
-    files[`specs/${ir.appIdent}.lean`] = generateLeanSpec(g);
+    files[`specs/${scr.uniqueIdent}.lean`] = generateLeanSpec(g);
   }
 
   const navImports = screenEntries.flatMap((s) => [
@@ -922,9 +935,26 @@ export function generateFlutterSolutionProject(
       ? [
           `    return CupertinoApp(`,
           `      title: ${quotedDartString(solution.name || slnIdent)},`,
-          `      home: CupertinoPageScaffold(`,
-          `        child: IndexedStack(index: _selectedIndex, children: _pages),`,
-          `      ),`,
+          ...(screenEntries.length >= 2
+            ? [
+                `      home: CupertinoTabScaffold(`,
+                `        tabBar: CupertinoTabBar(`,
+                `          currentIndex: _selectedIndex,`,
+                `          onTap: (int idx) => setState(() => _selectedIndex = idx),`,
+                `          items: const <BottomNavigationBarItem>[`,
+                ...screenEntries.slice(0, 5).map(
+                  (s) => `            BottomNavigationBarItem(icon: Icon(CupertinoIcons.layers), label: ${quotedDartString(s.title)}),`
+                ),
+                `          ],`,
+                `        ),`,
+                `        tabBuilder: (BuildContext context, int index) => _pages[index],`,
+                `      ),`
+              ]
+            : [
+                `      home: CupertinoPageScaffold(`,
+                `        child: IndexedStack(index: _selectedIndex, children: _pages),`,
+                `      ),`
+              ]),
           `    );`
         ]
       : [

@@ -44,7 +44,7 @@ Compare **ANY** two revisions (`HEAD`, `Staged`, `Working Tree`, `Branch A vs Br
 3. **Generated Code Diff Tab**: Instant target switcher (**Lean 4**, **HTML**, **React TSX**, **Uno C#**, **FerroUI Rust**) with live `+added / −removed` delta badges on every target tab, syntax-highlighted **Unified** and paired **Side-by-Side Split** views, line-number gutters, **`Copy .patch`**, **`Download .patch`**, and **`All 5 .patch`** combined multi-file Git patch export.
 4. **Proofs & Audit Tab**: Shows static verifier error/warning deltas (`Before → After`) and every added, modified, or removed Lean 4 invariant, proof rule, and theorem expression.
 
-### Unified Code Panel (`#panel-code`), 26-Target CodeGen Registry & Export Wizard (`code-panels.ts`, `export-wizard.ts`, `packages/codegen/`)
+### Unified Code Panel (`#panel-code`), 44-Target CodeGen Registry & Export Wizard (`code-panels.ts`, `export-wizard.ts`, `packages/codegen/`)
 All **26 built-in CodeGen targets** across **6 platform categories** are unified behind the shared `CodegenGraphIR` + `defaultCodegenRegistry` plugin architecture:
 - **Formal Verification**: **Lean 4** (`.lean`).
 - **Web & Rich Media**: **Standalone HTML5**, **React TSX (TypeScript / Vite)**, **Adobe Flash (ActionScript 3.0 / Apache Flex MXML)**.
@@ -53,7 +53,7 @@ All **26 built-in CodeGen targets** across **6 platform categories** are unified
 - **Native OS & Desktop**: **FerroUI (Rust)**, **Win32 API (Pure C / C++)**, **MFC (Microsoft Foundation Classes C++)**, **macOS AppKit (Native Cocoa)**, **Qt 6 (C++20 / QML & Widgets)**, **GTK 4 (Linux GNOME · gtkmm4 / C + Libadwaita)**, **Linux Native (X11/Motif & Wayland/Cairo)**, **FLTK 1.4 (Cross-Platform Native C++)**.
 - **Systems, Mainframe & ASM**: **Win32 Assembly (x86-64 MASM / NASM / FASM)**, **COBOL (GnuCOBOL / IBM Enterprise SCREEN SECTION)**, **Fortran (Modern Fortran 2018 / gtk-fortran)**.
 - **Multi-Target Export Wizard (`⚙ Export Wizard & Export All`) & CLI**:
-  - Open from **Export ▾**, `#panel-code`, or `#codeDocumentStage` to search/filter all 26 targets, configure every target's schema-driven options (`artifact`, `mvvmToolkit`, `mode`, `binding`, `assembler`, `sourceFormat`, etc.), preview generated project files live, copy the exact reproducible `leanui` CLI command (`--list-targets`, `--targets all`, `--target-opt <target.key=value>`, `--export-dir`, `--export-all-zip`), ask the Agent to review (`Rule 11`), or download a single **Export-All Bundle (.zip)** containing all selected targets + `manifest.json` + `README.md`.
+  - Open from **Export ▾**, `#panel-code`, or `#codeDocumentStage` to search/filter all 44 targets, configure every target's schema-driven options (`artifact`, `mvvmToolkit`, `mode`, `binding`, `assembler`, `sourceFormat`, etc.), preview generated project files live, copy the exact reproducible `leanui` CLI command (`--list-targets`, `--targets all`, `--target-opt <target.key=value>`, `--export-dir`, `--export-all-zip`), ask the Agent to review (`Rule 11`), or download a single **Export-All Bundle (.zip)** containing all selected targets + `manifest.json` + `README.md`.
 - **Always-On Subtle Gutter Markers & Wide Split Diff**: Normal syntax-highlighted code view displays quiet left-gutter bars, full **`Code | Unified | Split`** diff, hunk navigation (`↑` / `↓`), `.patch` export, and bidirectional click-to-focus node source maps across every target.
 
 ### Recursive Multi-Pane Document Split Docking, Multi-Output Panels & Flexible Tool Docks (`doc-split.ts`, `code-panels.ts`, `dock-manager.ts`)

@@ -204,7 +204,7 @@ export const CONTRACT_REPORT_BUILDER_PRESET: PresetDefinition = {
       name: 'DiscountSlider',
       label: 'Discount',
       min: 0,
-      max: 45,
+      max: 50,
       step: 5,
       unit: '%',
       x: 1520,

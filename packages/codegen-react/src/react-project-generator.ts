@@ -87,6 +87,36 @@ html, body, #root {
   color: #ffffff;
 }
 
+.leanui-app,
+.app-root {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+}
+
+.layout-col { display: flex; flex-direction: column; gap: 10px; }
+.layout-row { display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn { padding: 7px 14px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-weight: 600; cursor: pointer; }
+.btn-primary { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+.btn-secondary { background: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
+.btn-danger { background: #dc2626; border-color: #dc2626; color: #ffffff; }
+.inv-bar { padding: 10px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 600; border: 1px solid #a7f3d0; background: #ecfdf5; color: #065f46; }
+.inv-bar.bad { border-color: #fecdd3; background: #fff1f2; color: #9f1239; }
+.gen-nav-rail nav { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.gen-command-bar { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; }
+.gen-dock-layout, .gen-tab-view { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
+
 .leanui-app {
   display: flex;
   flex-direction: column;

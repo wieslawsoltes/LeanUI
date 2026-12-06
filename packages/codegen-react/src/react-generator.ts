@@ -458,7 +458,7 @@ export function generateReactTsx(graph: SpecGraph): string {
       const qState = qSrc && qSrc.kind === 'state' ? qSrc : null;
       const cmdEdge = getOutgoingEdge(graph.edges, node.id, 'onCommand');
       const cmdAct = cmdEdge ? getNodeById(graph.nodes, cmdEdge.toNode) : null;
-      const actClick = cmdAct && cmdAct.kind === 'action' ? `onClick={() => dispatch({ type: ${JSON.stringify(sanitizeIdent(cmdAct.name))} })}` : '';
+      const actClick = cmdAct && cmdAct.kind === 'action' ? `onClick={() => dispatch({ type: ${JSON.stringify(toPascalCase(cmdAct.name))} })}` : '';
       const children = getViewChildren(graph, node.id).map((ch) => renderJsxNode(ch, indent + 4));
       const searchJsx = node.showSearch
         ? `<input type="search" placeholder=${JSON.stringify(node.searchPlaceholder || 'Search…')}${qState ? ` value={state.${sanitizeIdent(qState.name)}} onChange={(e) => dispatch({ type: ${JSON.stringify(`set${toPascalCase(qState.name)}`)}, value: e.target.value })}` : ''} />`

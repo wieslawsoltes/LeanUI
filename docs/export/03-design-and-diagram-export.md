@@ -1,6 +1,6 @@
 # Figma (.fig), Sketch (.sketch), Diagrams & Office OpenXML Export
 
-Beyond the 26 executable source code targets, LeanUI ships zero-dependency, pure-TypeScript binary codecs for **Figma (`.fig`)**, **Sketch (`.sketch`)**, **annotated SVG/PNG/PDF diagrams**, and **Microsoft Office OpenXML (`.docx`, `.xlsx`, `.pptx`)** — working identically in the browser, `@leanui/cli`, and `@leanui/mcp-server`.
+Beyond the 44 executable source code targets, LeanUI ships zero-dependency, pure-TypeScript binary codecs for **Figma (`.fig`)**, **Sketch (`.sketch`)**, **annotated SVG/PNG/PDF diagrams**, and **Microsoft Office OpenXML (`.docx`, `.xlsx`, `.pptx`)** — working identically in the browser, `@leanui/cli`, and `@leanui/mcp-server`.
 
 <!-- diagram: export-figma-sketch-office | LeanUI Design, Diagram & Document Export — Native Binary .fig/.sketch Codecs, SVG/PNG/PDF Decks & Office OpenXML -->
 
@@ -31,7 +31,7 @@ LeanUI reads and writes genuine **Sketch v146 PKZIP archives** (`document.json`,
 - **Direct `.sketch` Export**: Click **`Export ▾ → Export Sketch (.sketch)…`** or run `leanui --preset vector_design_saas_studio --export-sketch ./design.sketch`.
   - Maps LeanUI artboards, layers, symbols (`symbolMaster` / `symbolInstance`), shared text/layer styles, color swatches, Smart Layout groups, and multi-screen Solutions into native Sketch pages.
 - **Direct `.sketch` Import**: Open any `.sketch` archive or `.sketch.json` bundle in Studio or via CLI (`--import-sketch`).
-- **One-Command Cross-Tool Conversion (`.fig` ↔ `.sketch` ↔ 26 Code Targets)**:
+- **One-Command Cross-Tool Conversion (`.fig` ↔ `.sketch` ↔ 44 Code Targets)**:
 
 ```bash
 # Convert a Figma .fig file into BOTH a native Sketch .sketch archive AND SwiftUI + React + WinUI 3 code!
@@ -40,7 +40,7 @@ leanui --import-figma ./handoff.fig \
   --targets swiftui,react,winui \
   --export-dir ./generated-apps
 
-# Convert a Sketch .sketch file into a native Figma .fig file AND Android Kotlin + Flutter-free MAUI code
+# Convert a Sketch .sketch file into a native Figma .fig file AND Android Kotlin + Flutter + .NET MAUI code
 leanui --import-sketch ./legacy-ui.sketch \
   --export-fig ./migrated.fig \
   --targets android_kotlin,maui \

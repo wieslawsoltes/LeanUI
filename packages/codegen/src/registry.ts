@@ -145,7 +145,7 @@ export const BUILTIN_CODEGEN_PLUGINS: readonly CodegenPlugin[] = [
 ];
 
 /**
- * Default pre-populated LeanUI codegen plugin registry containing all 35 built-in targets across 7 categories.
+ * Default pre-populated LeanUI codegen plugin registry containing all 44 built-in targets across 7 categories.
  * Register additional custom target plugins at runtime via `defaultCodegenRegistry.register(myPlugin)`.
  */
 export const defaultCodegenRegistry: CodegenRegistry = createCodegenRegistry(BUILTIN_CODEGEN_PLUGINS);

@@ -149,7 +149,7 @@ Below is actual live output emitted by `defaultCodegenRegistry.generateSingle('s
 | `vite.config.ts` | Native build manifest / project configuration |
 | `index.html` | Application bootstrap entry point / standard module |
 | `src/main.ts` | Application bootstrap entry point / standard module |
-| `src/App.svelte` | Declarative UI component / layout / stylesheet template |
+| `src/App.svelte` | Declarative UI component / layout / stylesheet template (or `src/app.html` + `src/routes/+page.svelte` when `kit=sveltekit`) |
 
 ### Automatic Companion Runtimes (`LeanUIFeatures`, `OsHardwareBridge`, `FrameworkUx`)
 

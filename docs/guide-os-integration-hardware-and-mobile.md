@@ -2,7 +2,7 @@
 
 LeanUI provides a complete, **Rule 8 atomic-backed**, **formally verified** OS Integration, Hardware Peripheral, Mobile & Multi-Touch system spanning **all 26 CodeGen targets**, LeanUI Studio Live Preview, CLI, and MCP Agent tooling.
 
-<!-- diagram: export-companion-parity | OsHardwareBridge Companion Runtime Compilation Across All 26 Targets -->
+<!-- diagram: export-companion-parity | OsHardwareBridge Companion Runtime Compilation Across All 44 Targets -->
 
 ---
 
@@ -36,7 +36,7 @@ LeanUI provides a complete, **Rule 8 atomic-backed**, **formally verified** OS I
 
 ---
 
-## Code Generation Across All 26 Targets
+## Code Generation Across All 44 Targets
 Every registered target in `defaultCodegenRegistry` emits genuine, platform-native OS Integration, Hardware, Mobile & Multi-Touch bindings in both single-file output and multi-file projects:
 - **Formal**: Lean 4 (`PermissionStatus`, `WindowBounds`, `TouchGesture` + `decide`-checked safety theorems).
 - **Web & Rich Media**: HTML5 (`navigator.clipboard`, `showOpenFilePicker`, `Notification`, `navigator.share`, `navigator.vibrate`, `PointerEvent`, WebBluetooth/WebSerial/WebUSB), React TSX (`create*OsBridge` hook), Adobe Flash / AIR (`Clipboard`, `FileReference`, `Multitouch`, `Accelerometer`, `Geolocation`).

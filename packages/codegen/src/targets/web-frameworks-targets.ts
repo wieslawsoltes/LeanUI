@@ -349,7 +349,7 @@ function emitRunnableNodeTest(
   lines.push(`  assert.equal(checkInvariants(state), true, 'Initial state must satisfy invariants');`);
   for (const act of ir.actions) {
     lines.push(`  state = reduceState(state, ${JSON.stringify(act.name)});`);
-    lines.push(`  assert.equal(checkInvariants(state), true, 'Action ${act.name} must preserve invariants');`);
+    lines.push(`  assert.equal(checkInvariants(state), true, ${JSON.stringify(`Action ${act.name} must preserve invariants`)});`);
   }
   for (const s of ir.states) {
     if (s.leanType === 'Nat') {
@@ -407,10 +407,10 @@ function emitVueStoreTs(graph: SpecGraph, opts: Required<VueTargetOptions>): str
 
   if (opts.stateManagement === 'pinia') {
     const lines: string[] = [
-      core,
       `import { defineStore } from 'pinia';`,
       `import { computed, reactive } from 'vue';`,
       ``,
+      core,
       `export const use${ir.appIdent}Store = defineStore('${slug}', () => {`,
       `  const state = reactive<${ir.appIdent}State>(createInitial${ir.appIdent}State());`
     ];
@@ -430,9 +430,9 @@ function emitVueStoreTs(graph: SpecGraph, opts: Required<VueTargetOptions>): str
   }
 
   const lines: string[] = [
-    core,
     `import { computed, reactive } from 'vue';`,
     ``,
+    core,
     `export function use${ir.appIdent}Composable() {`,
     `  const state = reactive<${ir.appIdent}State>(createInitial${ir.appIdent}State());`
   ];
@@ -1176,7 +1176,14 @@ export function generateAngularProject(graph: SpecGraph, options?: Record<string
                   outputPath: `dist/${slug}`,
                   index: 'src/index.html',
                   browser: 'src/main.ts',
+                  polyfills: ['zone.js'],
                   tsConfig: 'tsconfig.json'
+                }
+              },
+              serve: {
+                builder: '@angular-devkit/build-angular:dev-server',
+                options: {
+                  buildTarget: `${slug}:build`
                 }
               }
             }
@@ -1542,11 +1549,11 @@ export function generateSvelteProject(graph: SpecGraph, options?: Record<string,
           test: 'node --test tests/store.test.mjs'
         },
         devDependencies: {
-          '@sveltejs/vite-plugin-svelte': '^5.0.3',
+          '@sveltejs/vite-plugin-svelte': opts.syntax === 'svelte4' ? '^3.1.2' : '^5.0.3',
           ...(isKit ? { '@sveltejs/kit': '^2.15.0', '@sveltejs/adapter-auto': '^4.0.0' } : {}),
           svelte: opts.syntax === 'svelte4' ? '^4.2.19' : '^5.17.3',
           typescript: '^5.7.2',
-          vite: '^6.0.6'
+          vite: opts.syntax === 'svelte4' ? '^5.4.11' : '^6.0.6'
         }
       },
       null,
@@ -1554,6 +1561,7 @@ export function generateSvelteProject(graph: SpecGraph, options?: Record<string,
     ) + '\n',
     'tsconfig.json': JSON.stringify(
       {
+        ...(isKit ? { extends: './.svelte-kit/tsconfig.json' } : {}),
         compilerOptions: {
           target: 'ES2022',
           module: 'ESNext',
@@ -1574,6 +1582,7 @@ export function generateSvelteProject(graph: SpecGraph, options?: Record<string,
   };
 
   if (isKit) {
+    files['src/app.html'] = `<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1" />\n  %sveltekit.head%\n</head>\n<body data-sveltekit-preload-data="hover">\n  <div style="display: contents">%sveltekit.body%</div>\n</body>\n</html>\n`;
     files['svelte.config.js'] = `import adapter from '@sveltejs/adapter-auto';\nimport { vitePreprocess } from '@sveltejs/vite-plugin-svelte';\n\nexport default {\n  preprocess: vitePreprocess(),\n  kit: { adapter: adapter() }\n};\n`;
     files['vite.config.ts'] = `import { sveltekit } from '@sveltejs/kit/vite';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({ plugins: [sveltekit()] });\n`;
     files['src/routes/+page.svelte'] = `<script lang="ts">\n  import ${ir.appIdent} from '$lib/${ir.appIdent}.svelte';\n</script>\n\n<main>\n  <${ir.appIdent} />\n</main>\n`;
@@ -2002,14 +2011,46 @@ function getNextJsOpts(options?: Record<string, unknown>): Required<NextJsTarget
   };
 }
 
-function emitNextServerActionsTs(graph: SpecGraph): string {
+function emitNextServerActionsTs(graph: SpecGraph, importFromStore = false): string {
   const ir = buildCodegenGraphIR(graph);
   const cols = extractCollections(graph);
-  const core = emitPureVerifiedTsStore(ir, cols, 'Next.js 15 Server Actions');
+  if (importFromStore) {
+    return [
+      `'use server';`,
+      ``,
+      `import {`,
+      `  type ${ir.appIdent}State,`,
+      `  createInitial${ir.appIdent}State,`,
+      `  check${ir.appIdent}Invariants,`,
+      `  reduce${ir.appIdent}State`,
+      `} from '../lib/store.ts';`,
+      ``,
+      `export async function getInitial${ir.appIdent}State(): Promise<${ir.appIdent}State> {`,
+      `  return createInitial${ir.appIdent}State();`,
+      `}`,
+      ``,
+      `export async function executeVerified${ir.appIdent}Action(`,
+      `  currentState: ${ir.appIdent}State,`,
+      `  actionName: string`,
+      `): Promise<{ state: ${ir.appIdent}State; invariantsOk: boolean }> {`,
+      `  const next = reduce${ir.appIdent}State(currentState, actionName);`,
+      `  return { state: next, invariantsOk: check${ir.appIdent}Invariants(next) };`,
+      `}`,
+      ``
+    ].join('\n');
+  }
+  // Single-file 'use server' module: keep pure store helpers module-private so SWC/Turbopack
+  // sees ONLY async function exports (Next.js 15 requires every export in 'use server' to be async).
+  const privateCore = emitPureVerifiedTsStore(ir, cols, 'Next.js 15 Server Actions')
+    .replace(/^export\s+(?=(?:function|const)\b)/gm, '');
   return [
     `'use server';`,
     ``,
-    core,
+    privateCore,
+    `export async function getInitial${ir.appIdent}State(): Promise<${ir.appIdent}State> {`,
+    `  return createInitial${ir.appIdent}State();`,
+    `}`,
+    ``,
     `export async function executeVerified${ir.appIdent}Action(`,
     `  currentState: ${ir.appIdent}State,`,
     `  actionName: string`,
@@ -2219,6 +2260,7 @@ export function generateNextJsProject(graph: SpecGraph, options?: Record<string,
           esModuleInterop: true,
           module: 'esnext',
           moduleResolution: 'bundler',
+          allowImportingTsExtensions: true,
           resolveJsonModule: true,
           isolatedModules: true,
           jsx: 'preserve',
@@ -2276,7 +2318,10 @@ export function generateNextJsProject(graph: SpecGraph, options?: Record<string,
       `}`,
       ``
     ].join('\n');
-    files['app/actions.ts'] = emitNextServerActionsTs(graph);
+    files['app/actions.ts'] = emitNextServerActionsTs(graph, true);
+    if (opts.styling === 'tailwind') {
+      files['postcss.config.mjs'] = `export default {\n  plugins: {\n    '@tailwindcss/postcss': {}\n  }\n};\n`;
+    }
     files['app/page.tsx'] = [
       `import ${ir.appIdent}Client from '../components/${ir.appIdent}Client';`,
       `import { createInitial${ir.appIdent}State } from '../lib/store';`,

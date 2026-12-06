@@ -54,11 +54,11 @@ Every LeanUI TUI generator lowers your visual `SpecGraph` into an accessible, ke
 ### In LeanUI Studio
 1. Open the **Code** dock panel (or right-click any document tab → **Split Right** → **Code View**).
 2. Click the **`Terminal UI (TUI)`** category filter pill to browse all 7 TUI frameworks live.
-3. Or open **`Export ▾ → Export Wizard (35 Targets)…`**, select any combination of TUI targets, customize options (`language`, `colorScheme`, `backend`, `styling`, `artifact`, `theme`, `version`, `runtime`), and click **Download Project ZIP** or **Export All ZIP**.
+3. Or open **`Export ▾ → Export Wizard (44 Targets)…`**, select any combination of TUI targets, customize options (`language`, `colorScheme`, `backend`, `styling`, `artifact`, `theme`, `version`, `runtime`), and click **Download Project ZIP** or **Export All ZIP**.
 
 ### From `@leanui/cli`
 ```bash
-# List all 35 built-in targets (including the 7 TUI frameworks)
+# List all 44 built-in targets (including the 7 TUI frameworks)
 leanui --list-targets
 
 # Export all 7 TUI targets together into one deterministic release archive
@@ -80,7 +80,7 @@ leanui --preset cart \
 
 ## Real Compiler Verification
 
-LeanUI’s automated test suite (`packages/codegen/test/tui-targets.test.mjs`) verifies all **7 TUI targets across all 50 built-in presets (350 TUI compilations)** plus full 220-node kitchen-sink graphs and compiles emitted code with real host toolchains whenever installed:
+LeanUI’s automated test suite (`packages/codegen/test/tui-targets.test.mjs`) verifies all **7 TUI targets across all 50 built-in presets (350 TUI compilations)** plus full 234-node kitchen-sink graphs and compiles emitted code with real host toolchains whenever installed:
 
 - **`clang -std=c11 -Wall -Wextra -lncurses`** — compiles and links emitted Pure C11 `ncurses` applications cleanly into a native POSIX executable.
 - **`clang++ -std=c++17 -Wall -Wextra -lncurses`** — compiles and links emitted C++17 `ncurses` applications cleanly.
@@ -98,4 +98,4 @@ LeanUI’s automated test suite (`packages/codegen/test/tui-targets.test.mjs`) v
 - **[Textual (Python · Rich Reactive TUI)](./target-textual.md)**
 - **[Terminal.Gui (.NET · C# / VB.NET TUI)](./target-terminal-gui.md)**
 - **[Ink (React + TypeScript · Node.js / Bun TUI)](./target-ink.md)**
-- **[Back to Export & 35-Target Overview Hub →](./00-export-overview.md)**
+- **[Back to Export & 44-Target Overview Hub →](./00-export-overview.md)**

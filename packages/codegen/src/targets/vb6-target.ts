@@ -6,6 +6,7 @@ import {
   formatVbLiteral,
   highlightVbLine,
   leanTypeToVb6,
+  quotedVbPropString,
   quotedVbString,
   toKebabSlug,
   transpileExprToVb6,
@@ -242,11 +243,15 @@ function emitVb6ViewModelClass(ir: CodegenGraphIR): string {
     if (hasGuard) {
       L.push(`    If Not Can${act.pascal}() Then Exit Sub`);
     }
+    const declaredNext = new Set<string>();
     for (const asgn of act.assignments) {
       const tf = asgn.targetField;
       if (tf) {
         const expr = transpileExprToVb6(asgn.expr, ir, tf.leanType);
-        L.push(`    Dim next_${tf.pascal} As ${leanTypeToVb6(tf.leanType)}`);
+        if (!declaredNext.has(tf.pascal)) {
+          declaredNext.add(tf.pascal);
+          L.push(`    Dim next_${tf.pascal} As ${leanTypeToVb6(tf.leanType)}`);
+        }
         L.push(`    next_${tf.pascal} = ${expr}`);
         if (tf.leanType === 'Nat') {
           L.push(`    If next_${tf.pascal} < 0 Then next_${tf.pascal} = 0`);
@@ -544,8 +549,8 @@ export function generateVb6Bundle(graph: SpecGraph, options?: Record<string, unk
     `Form=${ir.appIdent}Form.frm`,
     `Class=cls${ir.appIdent}ViewModel; ${ir.appIdent}ViewModel.cls`,
     `Module=mod${ir.appIdent}; mod${ir.appIdent}.bas`,
-    `Startup="frm${ir.appIdent}"`,
-    `Title=${quotedVbString(ir.title)}`,
+    `Startup="${architecture === 'form_module' ? 'Sub Main' : `frm${ir.appIdent}`}"`,
+    `Title=${quotedVbPropString(ir.title)}`,
     `ExeName32="${ir.appIdent}.exe"`,
     `Name="${ir.appIdent}Project"`,
     `MajorVer=1`,
@@ -630,8 +635,16 @@ export function generateVb6SolutionProject(
 
   for (const scr of screens) {
     const b = generateVb6Bundle(scr.graph, options);
-    files[`${scr.uniqueIdent}Form.frm`] = b.formFrm;
-    files[`${scr.uniqueIdent}ViewModel.cls`] = b.viewModelCls;
+    const renamedFrm = b.formFrm
+      .replace(`Begin VB.Form frm${b.ir.appIdent}`, `Begin VB.Form frm${scr.uniqueIdent}`)
+      .replace(`Attribute VB_Name = "frm${b.ir.appIdent}"`, `Attribute VB_Name = "frm${scr.uniqueIdent}"`)
+      .replace(new RegExp(`cls${b.ir.appIdent}ViewModel`, 'g'), `cls${scr.uniqueIdent}ViewModel`);
+    const renamedCls = b.viewModelCls.replace(
+      `Attribute VB_Name = "cls${b.ir.appIdent}ViewModel"`,
+      `Attribute VB_Name = "cls${scr.uniqueIdent}ViewModel"`
+    );
+    files[`${scr.uniqueIdent}Form.frm`] = renamedFrm;
+    files[`${scr.uniqueIdent}ViewModel.cls`] = renamedCls;
     files[`Spec/${scr.uniqueIdent}.lean`] = generateLeanSpec(scr.graph, { importLeanUI: false });
     formEntries.push(`Form=${scr.uniqueIdent}Form.frm`);
     classEntries.push(`Class=cls${scr.uniqueIdent}ViewModel; ${scr.uniqueIdent}ViewModel.cls`);

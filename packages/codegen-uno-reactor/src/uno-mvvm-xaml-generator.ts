@@ -517,7 +517,7 @@ ${indent}</ScrollViewer>`;
         return `${indent}<TextBlock Text="${textAttr}" FontSize="${fontSize}"${fontWeight}${fg} TextWrapping="Wrap" />`;
       }
       case 'badge': {
-        const bound = getBoundVmProp(node.id, 'value');
+        const bound = getBoundVmProp(node.id, 'text') ?? getBoundVmProp(node.id, 'value');
         let textAttr: string;
         if (bound) {
           const propName =
@@ -687,7 +687,8 @@ ${indent}</Border>`;
         return `${indent}<Image Source="${escapeXmlAttr(node.src || '')}" Height="${node.height || 160}" Stretch="UniformToFill" />`;
       case 'list':
       case 'table': {
-        const itemsSrc = resolveEffectiveSource(graph, node.id, 'items');
+        const itemsSrc = resolveEffectiveSource(graph, node.id, node.kind === 'table' ? 'rows' : 'items')
+          ?? resolveEffectiveSource(graph, node.id, 'items');
         const colInfo =
           itemsSrc && (itemsSrc.kind === 'collection' || itemsSrc.kind === 'datasource')
             ? collectionMap.get(itemsSrc.name)

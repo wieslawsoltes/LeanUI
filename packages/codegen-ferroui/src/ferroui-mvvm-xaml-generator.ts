@@ -532,7 +532,7 @@ ${indent}</ScrollViewer>`;
         return `${indent}<TextBlock Text="${textAttr}" FontSize="${fontSize}"${fontWeight}${fg} TextWrapping="Wrap" />`;
       }
       case 'badge': {
-        const bound = getBoundVmProp(node.id, 'value');
+        const bound = getBoundVmProp(node.id, 'text') ?? getBoundVmProp(node.id, 'value');
         let textAttr: string;
         if (bound) {
           const prop =
@@ -688,7 +688,8 @@ ${indent}</Border>`;
         return `${indent}<Image Source="${escapeXmlAttr(node.src || '')}" Height="${node.height || 160}" />`;
       case 'list':
       case 'table': {
-        const src = resolveEffectiveSource(graph, node.id, 'items');
+        const src = resolveEffectiveSource(graph, node.id, node.kind === 'table' ? 'rows' : 'items')
+          ?? resolveEffectiveSource(graph, node.id, 'items');
         const colInfo =
           src && (src.kind === 'collection' || src.kind === 'datasource') ? collectionMap.get(src.name) : undefined;
         if (!colInfo) {
@@ -1198,32 +1199,53 @@ pub fn ${appIdent}ViewHost() -> Element {
 
     rsx! {
         ScrollViewer {
-            StackPanel {
-                orientation: Orientation::Vertical,
-                spacing: 12.0,
+            Border {
                 padding: 20.0,
-                TextBlock {
-                    text: ${rsStr(graph.title || appIdent)},
-                    font_size: 20.0
-                }
-                Border {
-                    padding: (12.0, 8.0),
-                    background: if all_ok { "#ecfdf5" } else { "#fff1f2" },
-                    border_brush: if all_ok { "#a7f3d0" } else { "#fecdd3" },
-                    border_thickness: 1.0,
+                StackPanel {
+                    orientation: Orientation::Vertical,
+                    spacing: 12.0,
+                    TextBlock {
+                        text: ${rsStr(graph.title || appIdent)},
+                        font_size: 20.0
+                    }
+${states.slice(0, 8).map((s) => `                    TextBlock {
+                        text: format!("${s.name.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\{/g, '{{').replace(/\}/g, '}}')}: {:?}", vm.${toSnakeCase(s.name)}),
+                        font_size: 13.0
+                    }`).join('\n')}
                     StackPanel {
                         orientation: Orientation::Horizontal,
-                        spacing: 10.0,
-                        TextBlock {
-                            text: status_text,
-                            font_size: 12.0
-                        }
-                        Button {
-                            content: "Reset",
+                        spacing: 8.0,
+${actions.slice(0, 8).map((a) => {
+  const fnName = `${toSnakeCase(a.name)}_command`;
+  return `                        Button {
+                            content: ${rsStr(a.name)},
                             on_click: move |_| {
                                 let mut next = vm_sig.get();
-                                next.reset_command();
+                                next.${fnName}();
                                 vm_sig.set(next);
+                            }
+                        }`;
+}).join('\n')}
+                    }
+                    Border {
+                        padding: (12.0, 8.0),
+                        background: if all_ok { "#ecfdf5" } else { "#fff1f2" },
+                        border_brush: if all_ok { "#a7f3d0" } else { "#fecdd3" },
+                        border_thickness: 1.0,
+                        StackPanel {
+                            orientation: Orientation::Horizontal,
+                            spacing: 10.0,
+                            TextBlock {
+                                text: status_text,
+                                font_size: 12.0
+                            }
+                            Button {
+                                content: "Reset",
+                                on_click: move |_| {
+                                    let mut next = vm_sig.get();
+                                    next.reset_command();
+                                    vm_sig.set(next);
+                                }
                             }
                         }
                     }
@@ -1469,6 +1491,7 @@ ${navItemsXaml}
 pub struct AppShellViewModel {
     pub app_title: String,
     pub active_index: usize,
+    pub active_route: String,
 }
 
 impl Default for AppShellViewModel {
@@ -1476,6 +1499,7 @@ impl Default for AppShellViewModel {
         Self {
             app_title: String::from(${rsStr(solution.name || slnIdent)}),
             active_index: 0,
+            active_route: String::from(${rsStr(screens[0]?.label || 'Home')}),
         }
     }
 }
@@ -1483,6 +1507,10 @@ impl Default for AppShellViewModel {
 impl AppShellViewModel {
     pub fn navigate(&mut self, index: usize) {
         self.active_index = index;
+        const ROUTES: &[&str] = &[${screens.map((s) => rsStr(s.label)).join(', ')}];
+        if let Some(r) = ROUTES.get(index) {
+            self.active_route = (*r).to_string();
+        }
     }
 }
 `;

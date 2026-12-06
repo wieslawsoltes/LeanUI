@@ -38,26 +38,40 @@ function guessLangForFile(filePath: string): string {
   const lower = filePath.toLowerCase();
   if (lower.endsWith('.lean')) return 'lean';
   if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'html';
+  if (lower.endsWith('.css') || lower.endsWith('.tcss')) return 'css';
   if (lower.endsWith('.vue')) return 'vue';
   if (lower.endsWith('.svelte')) return 'svelte';
-  if (lower.endsWith('.tsx') || lower.endsWith('.ts') || lower.endsWith('.js') || lower.endsWith('.mjs')) return 'tsx';
+  if (lower.endsWith('.js') || lower.endsWith('.mjs') || lower.endsWith('.cjs')) return 'javascript';
+  if (lower.endsWith('.tsx') || lower.endsWith('.ts')) return 'tsx';
   if (lower.endsWith('.cs')) return 'csharp';
   if (lower.endsWith('.vb') || lower.endsWith('.frm') || lower.endsWith('.bas') || lower.endsWith('.cls')) return 'vbnet';
-  if (lower.endsWith('.pas') || lower.endsWith('.dpr') || lower.endsWith('.lpr')) return 'pascal';
+  if (lower.endsWith('.pas') || lower.endsWith('.dpr') || lower.endsWith('.lpr') || lower.endsWith('.dfm') || lower.endsWith('.fmx') || lower.endsWith('.lfm')) return 'pascal';
   if (lower.endsWith('.tcl')) return 'tcl';
   if (lower.endsWith('.dart')) return 'dart';
   if (lower.endsWith('.go')) return 'go';
   if (lower.endsWith('.py')) return 'python';
-  if (lower.endsWith('.osp')) return 'osprey';
+  if (lower.endsWith('.osp') || lower.endsWith('.ospml')) return 'osprey';
   if (lower.endsWith('.rs')) return 'rust';
-  if (lower.endsWith('.xaml') || lower.endsWith('.xml') || lower.endsWith('.csproj') || lower.endsWith('.mxml') || lower.endsWith('.ui')) return 'xaml';
-  if (lower.endsWith('.cpp') || lower.endsWith('.h') || lower.endsWith('.c') || lower.endsWith('.m') || lower.endsWith('.rc')) return 'cpp';
+  if (
+    lower.endsWith('.xaml') ||
+    lower.endsWith('.xml') ||
+    lower.endsWith('.csproj') ||
+    lower.endsWith('.vbproj') ||
+    lower.endsWith('.dproj') ||
+    lower.endsWith('.lpi') ||
+    lower.endsWith('.config') ||
+    lower.endsWith('.mxml') ||
+    lower.endsWith('.ui') ||
+    lower.endsWith('.qrc') ||
+    lower.endsWith('.appxmanifest')
+  ) return 'xaml';
+  if (lower.endsWith('.cpp') || lower.endsWith('.hpp') || lower.endsWith('.h') || lower.endsWith('.c') || lower.endsWith('.m') || lower.endsWith('.rc')) return 'cpp';
   if (lower.endsWith('.swift')) return 'swift';
-  if (lower.endsWith('.kt') || lower.endsWith('.java')) return 'kotlin';
+  if (lower.endsWith('.kt') || lower.endsWith('.kts') || lower.endsWith('.java')) return 'kotlin';
   if (lower.endsWith('.as')) return 'actionscript';
   if (lower.endsWith('.qml') || lower.endsWith('.blp')) return 'qml';
   if (lower.endsWith('.asm')) return 'asm';
-  if (lower.endsWith('.cob') || lower.endsWith('.cbl')) return 'cobol';
+  if (lower.endsWith('.cob') || lower.endsWith('.cbl') || lower.endsWith('.cpy')) return 'cobol';
   if (lower.endsWith('.f90') || lower.endsWith('.f95')) return 'fortran';
   return 'text';
 }

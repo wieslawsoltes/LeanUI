@@ -121,7 +121,7 @@ int main() {
 
 | File Path | Role |
 | :--- | :--- |
-| `CMakeLists.txt` | Native build manifest / project configuration |
+| `CMakeLists.txt` / `Makefile` | Native build manifest (`CMakeLists.txt` FetchContent for `cmake`, or `Makefile` + `pkg-config --cflags --libs ftxui` for `pkg_config`) |
 | `src/main.cpp` | Application bootstrap entry point / standard module |
 | `Spec/CartCalculator.lean` | Formal Lean 4 invariant specification bundled alongside native code |
 | `README.md` | Generated target quickstart & build instructions |

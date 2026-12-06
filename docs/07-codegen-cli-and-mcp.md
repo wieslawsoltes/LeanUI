@@ -2,10 +2,10 @@
 
 LeanUI compiles every verified graph & multi-project Solution specification to deterministic targets and exposes the **entire IDE** over:
 
-<!-- diagram: studio-codegen-mcp | Live Studio Snapshot: 5 CodeGen Targets (Lean 4, React TSX, HTML, Uno 7 C#, FerroUI Rust) & 54-Tool MCP Server -->
+<!-- diagram: studio-codegen-mcp | Live Studio Snapshot: 44 CodeGen Targets & 76-Tool MCP Server -->
 
-1. **Command-Line Interface (`@leanui/cli`)**
-2. **Full-IDE Model Context Protocol Server (`@leanui/mcp-server`)** — **54 MCP tools** (41 core IDE tools + 13 high-velocity macro & GenUI tools), **7 resources**, **4 URI templates**, **6 guided prompts**
+1. **Command-Line Interface (`@leanui/cli`)** — all **44 built-in export targets**, `--list-targets`, `--targets all`, `--target-opt`, `--export-all-zip`, `.fig`/`.sketch` codecs, and `--verify-lean`
+2. **Full-IDE Model Context Protocol Server (`@leanui/mcp-server`)** — **76 MCP tools** (core IDE, 44-target codegen, solution builder, high-velocity macros, GenUI, vector design/Figma/Sketch, OS/hardware, and Rule 11 VCS/Agent tools), **7 resources**, **4 URI templates**, **6 guided prompts**
 3. **Full 16-Widget Reusable GenUI System** — renders rich, interactive previews, solution maps, proof matrices, WCAG palettes, FSM simulators, data explorers, trace debuggers, and live generated apps directly inline in Studio Agent chat
 4. **Agentic Coding Harness & Official ACP Latest (v2) Protocol (`@leanui/agent-harness`)** — Token/API-key LLMs (**Gemini**, **OpenAI / Codex**, **Claude**), Subscription Coding CLIs (**Claude Code**, **Codex CLI**, **Gemini CLI**), and **Local (STDIO) & Remote (HTTP + Bearer + SSE) ACP v2** server & client!
 
@@ -141,7 +141,7 @@ LeanUI ships a full **MCP (`2025-03-26`) server** with **full IDE parity** enabl
 }
 ```
 
-### All 54 MCP Tools (41 Core IDE + 13 High-Velocity Macro & GenUI)
+### Core & High-Velocity MCP Tools (76 Tools Total)
 
 | Category | Tool Name | Description |
 | :--- | :--- | :--- |
@@ -185,9 +185,9 @@ LeanUI ships a full **MCP (`2025-03-26`) server** with **full IDE parity** enabl
 | | `add_proof_rule` | Add a user-defined `proof_rule` (Hoare triple, View constraint, or Reachability theorem). |
 | | `manage_lean_proof_nodes` | Author full Lean 4 proof language nodes (`lean_type`, `lean_def`, `lean_theorem`, `lean_tactic`) with custom imports & optional real Lean 4 check. |
 | | `check_wcag_contrast` | Compute exact WCAG contrast ratio (`x10`) and AA/AAA pass status for any foreground/background hex pair. |
-| **Code Generation** | `generate_code` | Generate `lean`, `lean_standalone`, `html`, or `tsx` targets from the active workspace graph. |
+| **Code Generation** | `generate_code` | Generate single-file code or full multi-file project scaffolds (`project: true`) across ALL **44 registered targets** (with per-target `options`), `"list"` all 44 schemas, or render visual SVG diagrams (`svg`). |
 | **High-Velocity Macro & GenUI Tools (13)** | `get_architecture_guidelines` | Return structured LeanUI architectural rules, canonical folder layouts, anti-patterns, and recommended tools by topic. |
-| | `describe_node_kinds` | Inspect exact typed input/output port schemas and defaults for any of the **69 node kinds** before wiring. |
+| | `describe_node_kinds` | Inspect exact typed input/output port schemas and defaults for any of the **234 node kinds** before wiring. |
 | | `search_solution` | Cross-project search across all modules, nodes, diagnostics, templates, and workflow links. |
 | | `manage_project_references` | Manage acyclic project dependency DAG references (`add`, `remove`, `validate`) across multi-project Solutions. |
 | | `organize_solution` | Auto-organize modules into canonical folders, prune empty folders, validate reference DAGs, and clean broken links. |

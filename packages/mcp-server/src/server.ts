@@ -116,6 +116,7 @@ import {
   generateStandaloneHtml,
   generateTraceTestSuite,
   generateUnoMvvmXamlBundle,
+  defaultCodegenRegistry,
   generateUnoReactorCs,
   generateUnoReactorProject,
   renderDiagramSvg,
@@ -338,30 +339,21 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'generate_code',
-    description: 'Generate verified target code (`lean`, `lean_standalone`, `html`, `tsx`, `react_project`, `uno_reactor`, `uno_mvvm_xaml`, `uno_project`, `uno_mvvm_project`, `ferro_rsx`, `ferro_builder`, `ferro_mvvm_xaml`, `ferro_project`, `ferro_mvvm_project`) or visual SVG diagram (`svg`) from the active graph or a preset.',
+    description: 'Generate verified target code or full project scaffold across ALL 44 LeanUI codegen targets (Lean 4, HTML5, Vanilla JS, React, Vue, Angular, Svelte, Solid, Next.js, Flash, Flutter, SwiftUI, UIKit, Android Java/Kotlin, React Native, Windows Phone, Uno Platform 7 C#/VB.NET, WinUI 3, WPF, WinForms, MAUI, FerroUI, Win32, MFC, Qt 6, GTK 4, AppKit, Delphi, VB6, Osprey, X11/Motif, FLTK, Tcl/Tk, ncurses, Ratatui, Bubble Tea, FTXUI, Textual, Terminal.Gui, Ink, Win32 ASM, COBOL, Fortran), legacy aliases (`lean_standalone`, `tsx`, `react_project`, `uno_mvvm_xaml`, `uno_project`, `ferro_rsx`, `ferro_builder`, `ferro_project`, etc.), `"list"` (inspect all 44 targets + optionsSchema), or visual SVG diagram (`svg`).',
     inputSchema: {
       type: 'object',
       properties: {
         target: {
           type: 'string',
-          enum: [
-            'lean',
-            'lean_standalone',
-            'html',
-            'tsx',
-            'react_project',
-            'uno_reactor',
-            'uno_mvvm_xaml',
-            'uno_project',
-            'uno_mvvm_project',
-            'ferro_rsx',
-            'ferro_builder',
-            'ferro_mvvm_xaml',
-            'ferro_project',
-            'ferro_mvvm_project',
-            'svg'
-          ],
-          description: 'Code, full project bundle, or visual diagram generation target'
+          description: 'Any of the 44 registered codegen target IDs or aliases (e.g. "lean", "html", "react", "vue", "angular", "svelte", "solid", "nextjs", "flutter", "swiftui", "winui", "wpf", "delphi", "tcltk", "ratatui", "osprey", "vb6"), legacy aliases ("tsx", "uno_project", "ferro_rsx", ...), "list", or "svg"'
+        },
+        project: {
+          type: 'boolean',
+          description: 'When true, returns the complete multi-file project scaffold (including wired companion modules) for any of the 44 registry targets'
+        },
+        options: {
+          type: 'object',
+          description: 'Target-specific options matching the target optionsSchema (e.g. { language: "vbnet" }, { framework: "fmx" }, { styling: "tailwind" }, { flavor: "python" })'
         },
         preset: { type: 'string', description: 'Optional preset key to generate from instead of active workspace' },
         mode: {
@@ -630,14 +622,18 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'build_solution_targets',
-    description: 'Build & emit code for the entire active Solution (or a specific projectId/moduleId): generates Lean 4 (lakefile.lean, solution index, per-module .lean), Standalone HTML, React TSX, and/or Connected Multi-Screen Prototype HTML, with static verification report.',
+    description: 'Build & emit code for the entire active Solution (or a specific projectId/moduleId): supports Lean 4 (lakefile.lean, solution index, per-module .lean), Connected Multi-Screen Prototype HTML, AND all 44 registered CodeGen targets (HTML, React, Vue, Angular, Svelte, Solid, Next.js, Flutter, SwiftUI, .NET C#/VB.NET, Delphi, Tcl/Tk, TUI, Systems, etc.), with static verification report.',
     inputSchema: {
       type: 'object',
       properties: {
         targets: {
           type: 'array',
-          items: { type: 'string', enum: ['lean', 'html', 'tsx', 'prototype', 'lakefile'] },
-          description: 'Build targets to emit (default: ["lean", "lakefile"])'
+          items: { type: 'string' },
+          description: 'Build targets to emit: any of the 44 codegen target IDs, plus "tsx", "prototype", "lakefile" (default: ["lean", "lakefile"])'
+        },
+        targetOptions: {
+          type: 'object',
+          description: 'Optional map of targetId -> options object (e.g. { uno_reactor: { language: "vbnet" } })'
         },
         projectId: { type: 'string', description: 'Optional project ID to scope the build' },
         moduleId: { type: 'string', description: 'Optional single module ID to scope the build' },
@@ -1320,28 +1316,57 @@ export class LeanUIMcpServer {
       }
 
       case 'generate_code': {
-        const targetGraph = this.resolveTargetGraph(args.preset);
         const target = String(args.target ?? 'lean');
-        if (target === 'lean') {
+        if (target === 'list') {
+          const targets = defaultCodegenRegistry.list().map((p) => ({
+            id: p.id,
+            label: p.label,
+            category: p.category,
+            aliases: p.aliases ?? [],
+            language: p.language,
+            fileExtension: p.fileExtension,
+            supportsProjectZip: p.supportsProjectZip,
+            supportsSolutionZip: p.supportsSolutionZip,
+            optionsSchema: p.optionsSchema ?? []
+          }));
+          return toolJsonResult({ targetCount: targets.length, targets });
+        }
+        const targetGraph = this.resolveTargetGraph(args.preset);
+        const targetOpts =
+          args.options && typeof args.options === 'object' ? (args.options as Record<string, unknown>) : undefined;
+        const wantProject = Boolean(args.project);
+
+        if (target === 'lean' && !wantProject && !targetOpts) {
           return toolJsonResult({ target, title: targetGraph.title, code: generateLeanSpec(targetGraph, { importLeanUI: true }) });
         }
         if (target === 'lean_standalone') {
           return toolJsonResult({ target, title: targetGraph.title, code: generateLeanSpec(targetGraph, { importLeanUI: false }) });
         }
-        if (target === 'html') {
+        if (target === 'html' && !wantProject && !targetOpts) {
           return toolJsonResult({ target, title: targetGraph.title, code: generateStandaloneHtml(targetGraph) });
         }
-        if (target === 'tsx') {
+        if (target === 'tsx' && !wantProject && !targetOpts) {
           return toolJsonResult({ target, title: targetGraph.title, code: generateReactTsx(targetGraph) });
         }
         if (target === 'react_project') {
-          const files = generateReactProject(targetGraph);
+          const files = defaultCodegenRegistry.generateProject('react', targetGraph, targetOpts);
           return toolJsonResult({ target, title: targetGraph.title, fileCount: Object.keys(files).length, files });
         }
-        if (target === 'uno_reactor') {
-          return toolJsonResult({ target, title: targetGraph.title, mode: 'reactor', code: generateUnoReactorCs(targetGraph) });
+        if (target === 'uno_reactor' && !wantProject) {
+          const merged: Record<string, unknown> = { mode: 'reactor', ...(targetOpts || {}) };
+          return toolJsonResult({
+            target,
+            title: targetGraph.title,
+            mode: String(merged.mode),
+            language: String(merged.language || 'csharp'),
+            code: defaultCodegenRegistry.generateSingle('uno_reactor', targetGraph, merged)
+          });
         }
         if (target === 'uno_mvvm_xaml') {
+          if (targetOpts?.language === 'vbnet') {
+            const files = defaultCodegenRegistry.generateProject('uno_reactor', targetGraph, { mode: 'mvvm_xaml', ...targetOpts });
+            return toolJsonResult({ target, title: targetGraph.title, mode: 'mvvm_xaml', language: 'vbnet', fileCount: Object.keys(files).length, files });
+          }
           const bundle = generateUnoMvvmXamlBundle(targetGraph);
           return toolJsonResult({
             target,
@@ -1353,12 +1378,12 @@ export class LeanUIMcpServer {
           });
         }
         if (target === 'uno_project') {
-          const unoMode = args.unoMode === 'mvvm_xaml' ? 'mvvm_xaml' : 'reactor';
-          const files = generateUnoReactorProject(targetGraph, { mode: unoMode });
+          const unoMode = args.unoMode === 'mvvm_xaml' || targetOpts?.mode === 'mvvm_xaml' ? 'mvvm_xaml' : 'reactor';
+          const files = defaultCodegenRegistry.generateProject('uno_reactor', targetGraph, { ...(targetOpts || {}), mode: unoMode });
           return toolJsonResult({ target, title: targetGraph.title, mode: unoMode, fileCount: Object.keys(files).length, files });
         }
         if (target === 'uno_mvvm_project') {
-          const files = generateUnoReactorProject(targetGraph, { mode: 'mvvm_xaml' });
+          const files = defaultCodegenRegistry.generateProject('uno_reactor', targetGraph, { ...(targetOpts || {}), mode: 'mvvm_xaml' });
           return toolJsonResult({ target, title: targetGraph.title, mode: 'mvvm_xaml', fileCount: Object.keys(files).length, files });
         }
         if (target === 'ferro_rsx') {
@@ -1380,11 +1405,11 @@ export class LeanUIMcpServer {
         }
         if (target === 'ferro_project') {
           const syntax = args.syntax === 'builder' ? 'builder' : args.syntax === 'mvvm_xaml' ? 'mvvm_xaml' : 'rsx';
-          const files = generateFerroUIProject(targetGraph, { syntax });
+          const files = defaultCodegenRegistry.generateProject('ferroui', targetGraph, { ...(targetOpts || {}), syntax });
           return toolJsonResult({ target, title: targetGraph.title, syntax, fileCount: Object.keys(files).length, files });
         }
         if (target === 'ferro_mvvm_project') {
-          const files = generateFerroUIProject(targetGraph, { syntax: 'mvvm_xaml' });
+          const files = defaultCodegenRegistry.generateProject('ferroui', targetGraph, { ...(targetOpts || {}), syntax: 'mvvm_xaml' });
           return toolJsonResult({ target, title: targetGraph.title, syntax: 'mvvm_xaml', fileCount: Object.keys(files).length, files });
         }
         if (target === 'svg') {
@@ -1407,7 +1432,33 @@ export class LeanUIMcpServer {
             code: rendered.svg
           });
         }
-        return toolJsonResult({ error: `Unsupported target '${target}'` }, true);
+        if (defaultCodegenRegistry.has(target)) {
+          const plugin = defaultCodegenRegistry.require(target);
+          const mergedOpts = { ...defaultCodegenRegistry.getDefaultOptions(plugin.id), ...(targetOpts || {}) };
+          if (wantProject) {
+            const files = defaultCodegenRegistry.generateProject(plugin.id, targetGraph, mergedOpts);
+            return toolJsonResult({
+              target: plugin.id,
+              label: plugin.label,
+              title: targetGraph.title,
+              options: mergedOpts,
+              fileCount: Object.keys(files).length,
+              files
+            });
+          }
+          const code = defaultCodegenRegistry.generateSingle(plugin.id, targetGraph, mergedOpts);
+          const fileName = plugin.getFileName(targetGraph, mergedOpts);
+          return toolJsonResult({
+            target: plugin.id,
+            label: plugin.label,
+            title: targetGraph.title,
+            fileName,
+            language: plugin.language,
+            options: mergedOpts,
+            code
+          });
+        }
+        return toolJsonResult({ error: `Unsupported target '${target}'. Pass target="list" to inspect all ${defaultCodegenRegistry.listIds().length} targets.` }, true);
       }
 
       case 'add_proof_rule': {
@@ -2253,6 +2304,32 @@ export class LeanUIMcpServer {
             'prototype',
             generatePrototypeHtml(this.solution, this.solution.entryModuleId || this.solution.activeModuleId)
           );
+        }
+        const legacyHandled = new Set([
+          'lakefile',
+          'lean',
+          'html',
+          'tsx',
+          'uno_reactor',
+          'uno_mvvm_xaml',
+          'ferro_rsx',
+          'ferro_builder',
+          'ferro_mvvm_xaml',
+          'prototype'
+        ]);
+        const targetOptionsMap =
+          args.targetOptions && typeof args.targetOptions === 'object'
+            ? (args.targetOptions as Record<string, Record<string, unknown>>)
+            : {};
+        for (const t of targets) {
+          if (legacyHandled.has(t)) continue;
+          if (!defaultCodegenRegistry.has(t)) continue;
+          const plugin = defaultCodegenRegistry.require(t);
+          const tOpts = { ...defaultCodegenRegistry.getDefaultOptions(plugin.id), ...(targetOptionsMap[plugin.id] || targetOptionsMap[t] || {}) };
+          const slnFiles = defaultCodegenRegistry.generateSolutionProject(plugin.id, this.solution, tOpts);
+          for (const [relPath, content] of Object.entries(slnFiles)) {
+            addArtifact(`${plugin.id}/${relPath}`, plugin.id, content);
+          }
         }
 
         return toolJsonResult({

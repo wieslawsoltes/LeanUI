@@ -229,9 +229,9 @@ Emits `<App>/LeanUIFeatures.cs`, `<App>/OsHardwareBridge.cs` (wrapping `Windows.
 
 | Companion Module | Emitted File(s) | Trigger Condition |
 | :--- | :--- | :--- |
-| **234-Node Feature Runtime** | `LeanUIFeatures.cs` | Auto-emitted when graph uses specialized atomic/domain nodes |
-| **OS / Hardware / Mobile Bridge** | `OsHardwareBridge.cs` | Auto-emitted when graph uses OS/hardware/mobile integration nodes |
-| **Cross-Framework UX Runtime** | `FrameworkUx.cs` | Auto-emitted when graph uses responsive UX / command / undo / a11y nodes |
+| **234-Node Feature Runtime** | `<App>/LeanUIFeatures.cs` / `.vb` | Auto-emitted when graph uses specialized atomic/domain nodes |
+| **OS / Hardware / Mobile Bridge** | `<App>/OsHardwareBridge.cs` / `.vb` | Auto-emitted when graph uses OS/hardware/mobile integration nodes |
+| **Cross-Framework UX Runtime** | `<App>/FrameworkUx.cs` / `.vb` | Auto-emitted when graph uses responsive UX / command / undo / a11y nodes |
 
 ---
 

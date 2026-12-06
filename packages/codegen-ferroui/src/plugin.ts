@@ -1,5 +1,5 @@
 import { sanitizeIdent, type LeanUISolution, type SpecGraph } from '@leanui/core';
-import { highlightRustLine, type CodegenPlugin } from '@leanui/codegen-common';
+import { highlightRustLine, highlightXamlLine, type CodegenPlugin } from '@leanui/codegen-common';
 import {
   generateFerroUIProject,
   generateFerroUIProjectZip,
@@ -58,7 +58,12 @@ export const ferroUiCodegenPlugin: CodegenPlugin = {
     }
     return `${app}.rs`;
   },
-  highlightLine: highlightRustLine,
+  highlightLine(rawLine: string, options?: Record<string, unknown>): string {
+    if (options?.syntax === 'mvvm_xaml' && (!options.artifact || options.artifact === 'xaml')) {
+      return highlightXamlLine(rawLine);
+    }
+    return highlightRustLine(rawLine);
+  },
   generateSingle(graph: SpecGraph, options?: Record<string, unknown>): string {
     return generateFerroUIRs(graph, options as FerroUICodeOptions);
   },

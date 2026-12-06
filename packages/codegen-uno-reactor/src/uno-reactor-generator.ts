@@ -688,7 +688,7 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
         return `${indent}VStack(4, Caption(${csStringLiteral(node.label || node.name)}), RatingControl(${valExpr}, ${onChange}))`;
       }
       case 'badge': {
-        const bound = getBoundExpr(node.id, 'value');
+        const bound = getBoundExpr(node.id, 'text') ?? getBoundExpr(node.id, 'value');
         const txt = bound ? `Convert.ToString(${bound.expr}) ?? string.Empty` : interpolateCsTemplate(node.label, renderCtx);
         return `${indent}Border(Caption(${txt}).Padding(8, 3)).CornerRadius(999).Background("#eff6ff").WithBorder("#bfdbfe", 1)`;
       }
@@ -879,7 +879,8 @@ export function generateUnoReactorCs(graph: SpecGraph, options: UnoReactorCodeOp
       }
       case 'list':
       case 'table': {
-        const src = resolveEffectiveSource(graph, node.id, 'items');
+        const src = resolveEffectiveSource(graph, node.id, node.kind === 'table' ? 'rows' : 'items')
+          ?? resolveEffectiveSource(graph, node.id, 'items');
         if (src && (src.kind === 'collection' || src.kind === 'datasource')) {
           const info = collectionMap.get(src.name);
           if (info) {
@@ -977,7 +978,8 @@ using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using static Microsoft.UI.Reactor.Factories;
 
-namespace ${nsName};
+namespace ${nsName}
+{
 
 ${itemRecords ? `${itemRecords}\n\n` : ''}${stateRecord}
 
@@ -1048,6 +1050,7 @@ ${renderedRoots},
             ).Padding(20)
         );
     }
+}
 }
 ${emitCSharpDomainAndDi(graph, nsName)}${emitCSharpGraphics(graph, nsName)}${emitCSharpRichDocuments(graph, nsName)}${emitCSharpMedia(graph, nsName)}${emitCSharpRibbon(graph, nsName)}${emitCSharpOfficeReportsForms(graph, nsName)}${emitCSharpAtomicAndPhysics(graph, nsName)}${emitCSharpCustomData(graph, nsName)}${emitCSharpAtomicCow(graph, nsName)}${emitCSharpDcsScada(graph, nsName)}${emitCSharpShaders(graph, nsName)}${emitUnoCSharpMatrixDynSys(graph)}${emitUnoCSharpVectorDesign(graph)}${emitOsHardwareDotNet('uno_reactor', graph)}`;
 }
@@ -1189,7 +1192,12 @@ public sealed class ${appIdent}InvariantTests
     [Fact]
     public void Lean4SpecFile_IsPresentAndHasValidSha256()
     {
-        var specPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "${appIdent}", "Specs", "${appIdent}.lean"));
+        var specsDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "${appIdent}", "Specs"));
+        var specPath = Path.Combine(specsDir, "${appIdent}.lean");
+        if (!File.Exists(specPath) && Directory.Exists(specsDir))
+        {
+            specPath = Directory.GetFiles(specsDir, "*.lean").FirstOrDefault() ?? specPath;
+        }
         Assert.True(File.Exists(specPath), $"Expected Lean 4 spec at {specPath}");
         var hash = LeanProofManifest.ComputeFileSha256(specPath);
         Assert.Equal(64, hash.Length);

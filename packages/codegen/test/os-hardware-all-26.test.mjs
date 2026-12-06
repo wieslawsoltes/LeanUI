@@ -42,13 +42,13 @@ const EXPECTED_MARKER_BY_TARGET = {
   vb6: 'modOsHardware',
   delphi: 'DelphiOsBridge',
   osprey: 'effect OsHardware',
-  ncurses: 'XSetSelectionOwner',
+  ncurses: 'emit_osc52_clipboard',
   ratatui: 'OsHardwareConfig',
   bubbletea: 'OsHardwareBridge',
-  ftxui: 'Fl::copy',
+  ftxui: 'emitOsc52Clipboard',
   textual: 'OsHardwareBridge',
-  terminal_gui: 'WinFormsOsBridge',
-  ink: 'OsBridgeApi'
+  terminal_gui: 'CopyOsc52',
+  ink: 'copyOsc52'
 };
 
 test('ALL 44 CodeGen targets emit platform-native OS Integration, Hardware, Mobile & Multi-Touch code (single + project)', () => {

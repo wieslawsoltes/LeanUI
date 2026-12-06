@@ -226,14 +226,19 @@ export function getCodeTargetFileName(target: CodeTarget, state: StudioState): s
       return `${appName}.html`;
     case 'tsx':
       return `${appName}.tsx`;
-    case 'uno':
+    case 'uno': {
+      const unoOpts = getCodeTargetOptions('uno', state);
+      const ext = unoOpts.language === 'vbnet' ? '.vb' : '.cs';
       return state.unoMode === 'mvvm_xaml'
         ? state.unoMvvmArtifact === 'viewmodel'
-          ? `${appName}ViewModel.cs`
+          ? `${appName}ViewModel${ext}`
           : state.unoMvvmArtifact === 'codebehind'
-            ? `${appName}Page.xaml.cs`
+            ? `${appName}Page.xaml${ext}`
             : `${appName}Page.xaml`
-        : `${appName}Component.cs`;
+        : unoOpts.language === 'vbnet'
+          ? `${appName}ViewModel.vb`
+          : `${appName}Component.cs`;
+    }
     case 'ferro':
       return state.ferroSyntax === 'mvvm_xaml'
         ? state.ferroMvvmArtifact === 'viewmodel'
@@ -313,7 +318,10 @@ function highlightLineForMode(line: string, mode: CodeTarget, state: StudioState
   if (mode === 'lean') return highlightLeanLine(line);
   if (mode === 'html') return highlightHtmlLine(line);
   if (isUnoXaml || isFerroXaml) return highlightXamlLine(line);
-  if (mode === 'uno') return highlightCSharpLine(line);
+  if (mode === 'uno') {
+    const unoOpts = getCodeTargetOptions('uno', state);
+    return defaultCodegenRegistry.require('uno_reactor').highlightLine(line, unoOpts);
+  }
   if (mode === 'ferro') return highlightRustLine(line);
   if (mode === 'tsx') return highlightTsxLine(line);
   const regId = toRegistryTargetId(mode);
@@ -333,10 +341,7 @@ function generateTargetArtifact(graph: SpecGraph, mode: CodeTarget, state: Studi
     case 'tsx':
       return generateReactTsx(graph);
     case 'uno':
-      return generateUnoReactorCs(graph, {
-        mode: state.unoMode,
-        artifact: state.unoMvvmArtifact
-      });
+      return defaultCodegenRegistry.generateSingle('uno_reactor', graph, getCodeTargetOptions('uno', state));
     case 'ferro':
       return generateFerroUIRs(graph, {
         syntax: state.ferroSyntax,
@@ -378,7 +383,7 @@ function resolveCodeBaseline(state: StudioState): ActiveCodeBaseline {
   const head = st.headCommit;
   return {
     label: head ? `${st.branch}@${head.shortId} → Working` : `${st.branch} → Working`,
-    cacheKeyPrefix: `head:${head?.id || 'empty'}:${state.unoMode}:${state.unoMvvmArtifact}:${state.ferroSyntax}:${state.ferroMvvmArtifact}`,
+    cacheKeyPrefix: `head:${head?.id || 'empty'}:${state.unoMode}:${state.unoMvvmArtifact}:${getCodeTargetOptions('uno', state).language || 'csharp'}:${state.ferroSyntax}:${state.ferroMvvmArtifact}`,
     baseGraph: head?.snapshot ?? null,
     targetOverrideGraph: null,
     proposalId: null
@@ -918,10 +923,30 @@ export function syncCodeDockTargetUI(
             {
               id: 'cdock_set_mobile',
               icon: '◫',
-              label: 'Mobile Suite (SwiftUI · Android Kotlin · React Native)',
+              label: 'Mobile Suite (Flutter · SwiftUI · Android Kotlin · RN)',
               onSelect: () => {
                 state.codeDockTargets = ['flutter', 'swiftui', 'android_kotlin', 'react_native'];
                 state.activeCodeTarget = 'flutter';
+                syncCodeDockTargetUI(state, callbacks);
+              }
+            },
+            {
+              id: 'cdock_set_web_frameworks',
+              icon: '◫',
+              label: 'Modern Web (Vue 3 · Angular · Svelte · Solid · Next.js)',
+              onSelect: () => {
+                state.codeDockTargets = ['vue', 'angular', 'svelte', 'solid', 'nextjs'];
+                state.activeCodeTarget = 'vue';
+                syncCodeDockTargetUI(state, callbacks);
+              }
+            },
+            {
+              id: 'cdock_set_tui',
+              icon: '◫',
+              label: 'Terminal UI (Ratatui · Bubble Tea · Textual · Ink)',
+              onSelect: () => {
+                state.codeDockTargets = ['ratatui', 'bubbletea', 'textual', 'ink'];
+                state.activeCodeTarget = 'ratatui';
                 syncCodeDockTargetUI(state, callbacks);
               }
             },
@@ -1409,9 +1434,29 @@ export function renderCodeDocumentStage(state: StudioState, callbacks?: StudioCa
       {
         id: 'cdoc_m_mobile',
         icon: '⊞',
-        label: 'Mobile Suite (SwiftUI · iOS · Android Kotlin · RN)',
+        label: 'Mobile Suite (Flutter · SwiftUI · Android Kotlin · RN)',
         onSelect: () => {
           state.codeStageTargets = ['flutter', 'swiftui', 'android_kotlin', 'react_native'];
+          state.codeStageLayout = 'grid';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_m_web_frameworks',
+        icon: '⊞',
+        label: 'Modern Web (Vue 3 · Angular · Svelte · Solid · Next.js)',
+        onSelect: () => {
+          state.codeStageTargets = ['vue', 'angular', 'svelte', 'solid', 'nextjs'];
+          state.codeStageLayout = 'grid';
+          renderCodeDocumentStage(state, callbacks);
+        }
+      },
+      {
+        id: 'cdoc_m_tui',
+        icon: '⊞',
+        label: 'Terminal UI (Ratatui · Bubble Tea · Textual · Ink)',
+        onSelect: () => {
+          state.codeStageTargets = ['ratatui', 'bubbletea', 'textual', 'ink'];
           state.codeStageLayout = 'grid';
           renderCodeDocumentStage(state, callbacks);
         }
@@ -1684,10 +1729,8 @@ export function renderCodePanels(state: StudioState, callbacks?: StudioCallbacks
   state.generatedLeanStandalone = nextLeanStandalone;
   state.generatedHtml = generateStandaloneHtml(graph);
   state.generatedTsx = generateReactTsx(graph);
-  state.generatedUno = generateUnoReactorCs(graph, {
-    mode: state.unoMode,
-    artifact: state.unoMvvmArtifact
-  });
+  const unoOpts = getCodeTargetOptions('uno', state);
+  state.generatedUno = defaultCodegenRegistry.generateSingle('uno_reactor', graph, unoOpts);
   state.generatedFerro = generateFerroUIRs(graph, {
     syntax: state.ferroSyntax,
     artifact: state.ferroMvvmArtifact
@@ -1721,7 +1764,11 @@ export function renderCodePanels(state: StudioState, callbacks?: StudioCallbacks
   const unoCopyBtn = document.getElementById('copyUnoBtn');
   if (unoCopyBtn) {
     unoCopyBtn.textContent =
-      state.unoMode === 'mvvm_xaml' && state.unoMvvmArtifact === 'xaml' ? 'Copy XAML' : 'Copy C#';
+      state.unoMode === 'mvvm_xaml' && state.unoMvvmArtifact === 'xaml'
+        ? 'Copy XAML'
+        : unoOpts.language === 'vbnet'
+          ? 'Copy VB.NET'
+          : 'Copy C#';
   }
 
   const ferroFileEl = document.getElementById('ferroFileName');

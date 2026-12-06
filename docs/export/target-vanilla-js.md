@@ -140,6 +140,7 @@ export function createCartCalculatorStore(overrides = {}) {
 
 | File Path | Role |
 | :--- | :--- |
+| `package.json` | ESM module manifest (`"type": "module"`) emitted in ES2022 module mode so `node --test test/store.test.mjs` runs directly |
 | `index.html` | Application bootstrap entry point / standard module |
 | `styles.css` | Declarative UI component / layout / stylesheet template |
 | `js/store.js` | Verified reactive ViewModel / state store / Server Action controller |

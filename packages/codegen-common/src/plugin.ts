@@ -308,6 +308,10 @@ export class CodegenRegistry {
 
     const mergeLanguageSnippet = (base: string, snippet: string): string => {
       if (plugin.id === 'cobol') {
+        const screenMatch = /\n([ \t]*SCREEN SECTION\.)/i.exec(base);
+        if (screenMatch && screenMatch.index !== undefined) {
+          return `${base.slice(0, screenMatch.index)}\n${snippet.trimEnd()}\n${base.slice(screenMatch.index)}`;
+        }
         const procMatch = /\n([ \t]*PROCEDURE DIVISION\.)/i.exec(base);
         if (procMatch && procMatch.index !== undefined) {
           return `${base.slice(0, procMatch.index)}\n${snippet.trimEnd()}\n${base.slice(procMatch.index)}`;
@@ -328,6 +332,30 @@ export class CodegenRegistry {
           return `${base.slice(0, insertAt)}${snippet.trim()}\n\n${base.slice(insertAt)}`;
         }
         return `${base}\n${snippet}`;
+      }
+      if ((plugin.id === 'ios_uikit' || plugin.id === 'appkit') && options?.language === 'objc') {
+        const impLines: string[] = [];
+        const bodyLines: string[] = [];
+        for (const line of snippet.split('\n')) {
+          const t = line.trim();
+          if (/^#(?:import|include)\s+[<"]/.test(t)) {
+            if (!base.includes(t)) impLines.push(t);
+          } else {
+            bodyLines.push(line);
+          }
+        }
+        let merged = base;
+        if (impLines.length > 0) {
+          const allMatches = [...merged.matchAll(/^[ \t]*#(?:import|include)\s+[^\n]*/gm)];
+          if (allMatches.length > 0) {
+            const last = allMatches[allMatches.length - 1];
+            const pos = (last.index ?? 0) + last[0].length;
+            merged = `${merged.slice(0, pos)}\n${Array.from(new Set(impLines)).join('\n')}${merged.slice(pos)}`;
+          } else {
+            merged = `${Array.from(new Set(impLines)).join('\n')}\n${merged}`;
+          }
+        }
+        return `${merged}\n${bodyLines.join('\n')}`;
       }
       if (plugin.id === 'swiftui' || plugin.id === 'ios_uikit' || plugin.id === 'appkit') {
         const importLines: string[] = [];
@@ -376,6 +404,31 @@ export class CodegenRegistry {
         }
         return `${merged}\n${bodyLines.join('\n')}`;
       }
+      if (plugin.id === 'android_java') {
+        const importLines: string[] = [];
+        const bodyLines: string[] = [];
+        for (const line of snippet.split('\n')) {
+          const t = line.trim();
+          if (/^import\s+[\w.*]+;/.test(t)) {
+            if (!base.includes(t)) importLines.push(t);
+          } else {
+            bodyLines.push(line.replace(/\bpublic\s+final\s+class\b/g, 'final class').replace(/\bpublic\s+class\b/g, 'class'));
+          }
+        }
+        let merged = base;
+        if (importLines.length > 0) {
+          const uniqueImports = Array.from(new Set(importLines));
+          const allMatches = [...merged.matchAll(/^[ \t]*(?:import|package)\s+[^\n]*/gm)];
+          if (allMatches.length > 0) {
+            const last = allMatches[allMatches.length - 1];
+            const pos = (last.index ?? 0) + last[0].length;
+            merged = `${merged.slice(0, pos)}\n${uniqueImports.join('\n')}${merged.slice(pos)}`;
+          } else {
+            merged = `${uniqueImports.join('\n')}\n${merged}`;
+          }
+        }
+        return `${merged}\n${bodyLines.join('\n')}`;
+      }
       if (plugin.id === 'android_kotlin') {
         const importLines: string[] = [];
         const bodyLines: string[] = [];
@@ -403,8 +456,8 @@ export class CodegenRegistry {
       }
       if (plugin.id === 'delphi') {
         if (options?.artifact === 'dfm') {
-          const titleLine = snippet.split('\n').find((l) => /LeanUI|OS Integration|Framework/i.test(l)) || 'LeanUI Delphi Companion';
-          return `${base}\n// ${titleLine.trim()}\n`;
+          // .dfm / .fmx / .lfm files do not support C-style comments
+          return base;
         }
         // Keep single-file Pascal unit valid by embedding companion unit reference as comment block before final `end.`
         const endIdx = base.lastIndexOf('\nend.');
@@ -417,13 +470,26 @@ export class CodegenRegistry {
         }
         return `${base}\n\n${commented}\n`;
       }
+      if (plugin.id === 'textual') {
+        if (options?.artifact === 'tcss') {
+          const titleLine = snippet.split('\n').find((l) => /LeanUI|OS Integration|Framework/i.test(l)) || 'LeanUI Textual Companion';
+          return `${base}\n/* ${titleLine.replace(/^#\s*/, '').trim()} */\n`;
+        }
+        const cleaned = snippet
+          .split('\n')
+          .filter((ln) => !/^\s*from\s+__future__\s+import\b/.test(ln))
+          .join('\n');
+        return `${base}\n${cleaned}`;
+      }
+      if (plugin.id === 'nextjs' && options?.artifact === 'server_action') {
+        // Next.js 15 'use server' modules may only export async functions; reference companions in lib/
+        const titleLine = snippet.split('\n').find((l) => /LeanUI|OS Integration|Framework/i.test(l)) || 'LeanUI companion runtime';
+        return `${base}\n// ${titleLine.replace(/^\/\/\s*/, '').trim()} (exported in lib/ companion module)\n`;
+      }
       if (plugin.id === 'vue' || plugin.id === 'svelte') {
         const scriptClose = base.lastIndexOf('</script>');
         if (scriptClose >= 0) {
-          const isScriptSetup = /<script\b[^>]*\bsetup\b/i.test(base);
-          const cleaned = isScriptSetup
-            ? snippet.replace(/^\s*export\s+/gm, '')
-            : snippet.replace(/^\s*export\s+/gm, '');
+          const cleaned = snippet.replace(/^\s*export\s+/gm, '');
           return `${base.slice(0, scriptClose)}\n${cleaned.trimEnd()}\n${base.slice(scriptClose)}`;
         }
         return `${base}\n${snippet}`;
@@ -474,7 +540,7 @@ export class CodegenRegistry {
       if (plugin.id === 'bubbletea') {
         const cleaned = snippet
           .split('\n')
-          .filter((ln) => !/^\s*package\s+\w+/.test(ln))
+          .filter((ln) => !/^\s*(?:package\s+\w+|import\s+"[^"]+")/.test(ln))
           .join('\n');
         return `${base}\n${cleaned}`;
       }
@@ -530,11 +596,14 @@ export class CodegenRegistry {
         return `${merged}\n${bodyLines.join('\n')}`;
       }
       if (plugin.id === 'vb6') {
-        const cleaned = snippet
+        // VB6 forbids Public Const / Private Declare after End Sub in .frm/.cls files.
+        // Emit as commented companion reference in single-file mode (full .bas modules are emitted in project mode).
+        const commented = snippet
           .split('\n')
           .filter((ln) => !/^\s*(?:Attribute\s+VB_Name|Option\s+Explicit)\b/i.test(ln))
+          .map((ln) => (ln.trimStart().startsWith("'") ? ln : `' ${ln}`))
           .join('\n');
-        return `${base}\n${cleaned}`;
+        return `${base}\n${commented}`;
       }
       if (plugin.language === 'csharp') {
         // Convert any file-scoped `namespace Foo;` in base into block-scoped `namespace Foo { ... }`
@@ -650,13 +719,21 @@ export class CodegenRegistry {
 
       // Match Android package structure so Java/Kotlin companions compile in the same package
       if (plugin.id === 'android_java') {
+        const pkg = typeof options?.packageName === 'string' && options.packageName.trim()
+          ? options.packageName.trim()
+          : `com.leanui.${appSnake}`;
+        const pkgPath = pkg.replace(/\./g, '/');
         const clsName = kind === 'feat' ? `${appIdent}Features` : kind === 'os' ? `${appIdent}OsHardwareBridge` : `${appIdent}FrameworkUx`;
-        relPath = `app/src/main/java/com/leanui/${appSnake}/${clsName}.java`;
-        content = `package com.leanui.${appSnake};\n\n${content}`;
+        relPath = `app/src/main/java/${pkgPath}/${clsName}.java`;
+        content = `package ${pkg};\n\n${content}`;
       } else if (plugin.id === 'android_kotlin') {
+        const pkg = typeof options?.packageName === 'string' && options.packageName.trim()
+          ? options.packageName.trim()
+          : `com.leanui.${appSnake}`;
+        const pkgPath = pkg.replace(/\./g, '/');
         const clsName = kind === 'feat' ? `${appIdent}Features` : kind === 'os' ? `${appIdent}OsHardwareBridge` : `${appIdent}FrameworkUx`;
-        relPath = `app/src/main/java/com/leanui/${appSnake}/${clsName}.kt`;
-        content = `package com.leanui.${appSnake}\n\n${content}`;
+        relPath = `app/src/main/java/${pkgPath}/${clsName}.kt`;
+        content = `package ${pkg}\n\n${content}`;
       } else if (plugin.id === 'flash') {
         const clsName = kind === 'feat' ? `${appIdent}Features` : kind === 'os' ? `${appIdent}OsHardwareBridge` : `${appIdent}FrameworkUx`;
         relPath = `src/${clsName}.as`;
@@ -671,6 +748,16 @@ export class CodegenRegistry {
 
     const isVbNet = options?.language === 'vbnet';
     const dotNetExt = isVbNet ? '.vb' : '.cs';
+    const isObjC = options?.language === 'objc';
+    const appleExt = isObjC ? '.h' : '.swift';
+    const win32Ext = options?.language === 'c' ? '.h' : '.hpp';
+    const gtkExt = options?.binding === 'gtk4_c' ? '.h' : '.hpp';
+    const ospreyExt = options?.flavor === 'python' ? '.py' : options?.flavor === 'ml' ? '.ospml' : '.osp';
+    // Detect Uno Platform project directory prefix (e.g. "AppName/AppName.csproj") so companions live INSIDE the .csproj/.vbproj folder
+    const unoProjFile = plugin.id === 'uno_reactor'
+      ? Object.keys(files).find((k) => /\.(csproj|vbproj)$/i.test(k) && !/Tests/i.test(k))
+      : undefined;
+    const unoPrefix = unoProjFile && unoProjFile.includes('/') ? unoProjFile.slice(0, unoProjFile.lastIndexOf('/') + 1) : '';
 
     const featSnippet = emitFullFeaturesForTarget(plugin.id, graph, options);
     if (featSnippet) {
@@ -691,11 +778,11 @@ export class CodegenRegistry {
           flutter: 'lib/leanui_features.dart',
           android_java: 'app/src/main/java/LeanUIFeatures.java',
           android_kotlin: 'app/src/main/java/LeanUIFeatures.kt',
-          ios_uikit: 'Sources/LeanUIFeatures.swift',
+          ios_uikit: `Sources/LeanUIFeatures${appleExt}`,
           swiftui: 'Sources/LeanUIFeatures.swift',
-          appkit: 'Sources/LeanUIFeatures.swift',
+          appkit: `Sources/LeanUIFeatures${appleExt}`,
           windows_phone: `LeanUIFeatures${dotNetExt}`,
-          uno_reactor: `LeanUIFeatures${dotNetExt}`,
+          uno_reactor: `${unoPrefix}LeanUIFeatures${dotNetExt}`,
           winui: `LeanUIFeatures${dotNetExt}`,
           wpf: `LeanUIFeatures${dotNetExt}`,
           winforms: `LeanUIFeatures${dotNetExt}`,
@@ -703,7 +790,7 @@ export class CodegenRegistry {
           vb6: 'modLeanUIFeatures.bas',
           delphi: 'src/uLeanUIFeatures.pas',
           tcltk: 'lib/leanui_features.tcl',
-          osprey: 'src/leanui_features.osp',
+          osprey: `src/leanui_features${ospreyExt}`,
           ncurses: options?.language === 'cpp' ? 'src/leanui_features.hpp' : 'src/leanui_features.h',
           ftxui: 'src/leanui_features.hpp',
           ratatui: 'src/leanui_features.rs',
@@ -712,10 +799,10 @@ export class CodegenRegistry {
           terminal_gui: `LeanUIFeatures${dotNetExt}`,
           ink: 'src/leanuiFeatures.ts',
           ferroui: 'src/leanui_features.rs',
-          win32: 'src/leanui_features.hpp',
+          win32: `src/leanui_features${win32Ext}`,
           mfc: 'src/leanui_features.hpp',
           qt: 'src/leanui_features.hpp',
-          gtk: 'src/leanui_features.hpp',
+          gtk: `src/leanui_features${gtkExt}`,
           x11_motif: 'src/leanui_features.h',
           fltk: 'src/leanui_features.hpp',
           win32_asm: 'src/leanui_features.asm',
@@ -745,11 +832,11 @@ export class CodegenRegistry {
           flutter: 'lib/os_hardware_bridge.dart',
           android_java: 'app/src/main/java/OsHardwareBridge.java',
           android_kotlin: 'app/src/main/java/OsHardwareBridge.kt',
-          ios_uikit: 'Sources/OsHardwareBridge.swift',
+          ios_uikit: `Sources/OsHardwareBridge${appleExt}`,
           swiftui: 'Sources/OsHardwareBridge.swift',
-          appkit: 'Sources/OsHardwareBridge.swift',
+          appkit: `Sources/OsHardwareBridge${appleExt}`,
           windows_phone: `OsHardwareBridge${dotNetExt}`,
-          uno_reactor: `OsHardwareBridge${dotNetExt}`,
+          uno_reactor: `${unoPrefix}OsHardwareBridge${dotNetExt}`,
           winui: `OsHardwareBridge${dotNetExt}`,
           wpf: `OsHardwareBridge${dotNetExt}`,
           winforms: `OsHardwareBridge${dotNetExt}`,
@@ -757,7 +844,7 @@ export class CodegenRegistry {
           vb6: 'modOsHardware.bas',
           delphi: 'src/uOsHardwareBridge.pas',
           tcltk: 'lib/os_hardware_bridge.tcl',
-          osprey: 'src/os_hardware_bridge.osp',
+          osprey: `src/os_hardware_bridge${ospreyExt}`,
           ncurses: options?.language === 'cpp' ? 'src/os_hardware_bridge.hpp' : 'src/os_hardware_bridge.h',
           ftxui: 'src/os_hardware_bridge.hpp',
           ratatui: 'src/os_hardware_bridge.rs',
@@ -766,10 +853,10 @@ export class CodegenRegistry {
           terminal_gui: `OsHardwareBridge${dotNetExt}`,
           ink: 'src/osHardwareBridge.ts',
           ferroui: 'src/os_hardware_bridge.rs',
-          win32: 'src/os_hardware_bridge.hpp',
+          win32: `src/os_hardware_bridge${win32Ext}`,
           mfc: 'src/os_hardware_bridge.hpp',
           qt: 'src/os_hardware_bridge.hpp',
-          gtk: 'src/os_hardware_bridge.hpp',
+          gtk: `src/os_hardware_bridge${gtkExt}`,
           x11_motif: 'src/os_hardware_bridge.h',
           fltk: 'src/os_hardware_bridge.hpp',
           win32_asm: 'src/os_hardware_bridge.asm',
@@ -799,11 +886,11 @@ export class CodegenRegistry {
           flutter: 'lib/framework_ux.dart',
           android_java: 'app/src/main/java/FrameworkUx.java',
           android_kotlin: 'app/src/main/java/FrameworkUx.kt',
-          ios_uikit: 'Sources/FrameworkUx.swift',
+          ios_uikit: `Sources/FrameworkUx${appleExt}`,
           swiftui: 'Sources/FrameworkUx.swift',
-          appkit: 'Sources/FrameworkUx.swift',
+          appkit: `Sources/FrameworkUx${appleExt}`,
           windows_phone: `FrameworkUx${dotNetExt}`,
-          uno_reactor: `FrameworkUx${dotNetExt}`,
+          uno_reactor: `${unoPrefix}FrameworkUx${dotNetExt}`,
           winui: `FrameworkUx${dotNetExt}`,
           wpf: `FrameworkUx${dotNetExt}`,
           winforms: `FrameworkUx${dotNetExt}`,
@@ -811,7 +898,7 @@ export class CodegenRegistry {
           vb6: 'modFrameworkUx.bas',
           delphi: 'src/uFrameworkUx.pas',
           tcltk: 'lib/framework_ux.tcl',
-          osprey: 'src/framework_ux.osp',
+          osprey: `src/framework_ux${ospreyExt}`,
           ncurses: options?.language === 'cpp' ? 'src/framework_ux.hpp' : 'src/framework_ux.h',
           ftxui: 'src/framework_ux.hpp',
           ratatui: 'src/framework_ux.rs',
@@ -820,10 +907,10 @@ export class CodegenRegistry {
           terminal_gui: `FrameworkUx${dotNetExt}`,
           ink: 'src/frameworkUx.ts',
           ferroui: 'src/framework_ux.rs',
-          win32: 'src/framework_ux.hpp',
+          win32: `src/framework_ux${win32Ext}`,
           mfc: 'src/framework_ux.hpp',
           qt: 'src/framework_ux.hpp',
-          gtk: 'src/framework_ux.hpp',
+          gtk: `src/framework_ux${gtkExt}`,
           x11_motif: 'src/framework_ux.h',
           fltk: 'src/framework_ux.hpp',
           win32_asm: 'src/framework_ux.asm',
@@ -865,11 +952,13 @@ export class CodegenRegistry {
         }
       } else if (plugin.id === 'delphi') {
         const dprKey = allKeys.find((k) => /\.(dpr|lpr)$/i.test(k));
+        const isLcl = options?.framework === 'lcl' || Boolean(dprKey && dprKey.endsWith('.lpr'));
         if (dprKey) {
           const usesLines = addedCompanions
             .map((c) => {
               const unitName = c.path.replace(/^src\//, '').replace(/\.pas$/i, '');
-              return `  ${unitName} in '${c.path.replace(/\//g, '\\')}',`;
+              const sepPath = isLcl ? c.path : c.path.replace(/\//g, '\\');
+              return `  ${unitName} in '${sepPath}',`;
             })
             .join('\n');
           files[dprKey] = files[dprKey].replace(/\buses\s*\n/, `uses\n${usesLines}\n`);
@@ -883,6 +972,16 @@ export class CodegenRegistry {
             /(^[ \t]*<\/ItemGroup>)/m,
             `${dccRefs}\n$1`
           );
+        }
+        const lpiKey = allKeys.find((k) => /\.lpi$/i.test(k));
+        if (lpiKey) {
+          const existingCount = (files[lpiKey].match(/<Unit\d+>/g) || []).length;
+          const newUnits = addedCompanions
+            .map((c, idx) => `      <Unit${existingCount + idx}>\n        <Filename Value="${c.path}"/>\n        <IsPartOfProject Value="True"/>\n      </Unit${existingCount + idx}>`)
+            .join('\n');
+          files[lpiKey] = files[lpiKey]
+            .replace(/<Units Count="\d+">/, `<Units Count="${existingCount + addedCompanions.length}">`)
+            .replace(/(^[ \t]*<\/Units>)/m, `${newUnits}\n$1`);
         }
       } else if (plugin.id === 'vanilla_js') {
         const isIife = options?.moduleFormat === 'iife';
@@ -948,9 +1047,10 @@ export class CodegenRegistry {
         const entry = allKeys.find((k) => /(^|\/)(App|cli)\.tsx$/.test(k)) || allKeys.find((k) => k.endsWith('.tsx'));
         if (entry) {
           const inSrc = entry.startsWith('src/');
+          const extSuffix = plugin.id === 'ink' ? '.js' : '';
           const reExports = addedCompanions
             .map((c) => {
-              const rel = inSrc ? `./${c.path.replace(/^src\//, '').replace(/\.ts$/, '')}` : `./${c.path.replace(/\.ts$/, '')}`;
+              const rel = inSrc ? `./${c.path.replace(/^src\//, '').replace(/\.ts$/, '')}${extSuffix}` : `./${c.path.replace(/\.ts$/, '')}${extSuffix}`;
               return `export * from '${rel}';`;
             })
             .join('\n');
@@ -977,9 +1077,11 @@ export class CodegenRegistry {
         const cobKey = allKeys.find((k) => /\.cob$/i.test(k));
         if (cobKey) {
           const copies = addedCompanions.map((c) => `       COPY "${c.path}".`).join('\n');
+          const screenMatch = /\n([ \t]*SCREEN SECTION\.)/i.exec(files[cobKey]);
           const procMatch = /\n([ \t]*PROCEDURE DIVISION\.)/i.exec(files[cobKey]);
-          if (procMatch && procMatch.index !== undefined) {
-            files[cobKey] = `${files[cobKey].slice(0, procMatch.index)}\n${copies}\n${files[cobKey].slice(procMatch.index)}`;
+          const anchor = screenMatch ?? procMatch;
+          if (anchor && anchor.index !== undefined) {
+            files[cobKey] = `${files[cobKey].slice(0, anchor.index)}\n${copies}\n${files[cobKey].slice(anchor.index)}`;
           }
         }
       } else if (plugin.id === 'fortran') {
@@ -1039,8 +1141,10 @@ export class CodegenRegistry {
       } else if (plugin.id === 'osprey') {
         const entry = allKeys.find((k) => /^src\/.*\.(osp|ospml|py)$/i.test(k));
         if (entry) {
+          const isPy = entry.endsWith('.py') || options?.flavor === 'python';
+          const commentPrefix = isPy ? '#' : '//';
           const imports = addedCompanions
-            .map((c) => `// Wired Osprey companion module: ${c.path}`)
+            .map((c) => `${commentPrefix} Wired Osprey companion module: ${c.path}`)
             .join('\n');
           files[entry] = `${imports}\n${files[entry]}`;
         }
@@ -1061,7 +1165,15 @@ export class CodegenRegistry {
         const pyKey = allKeys.find((k) => k.endsWith('.py'));
         if (pyKey) {
           const imps = addedCompanions.map((c) => `import ${c.path.replace(/\.py$/, '')}  # noqa: F401`).join('\n');
-          files[pyKey] = `${imps}\n${files[pyKey]}`;
+          // Insert AFTER any `from __future__ import ...` line so Python syntax remains valid!
+          const futureMatches = [...files[pyKey].matchAll(/^[ \t]*from\s+__future__\s+import[^\n]*/gm)];
+          if (futureMatches.length > 0) {
+            const lastFuture = futureMatches[futureMatches.length - 1];
+            const pos = (lastFuture.index ?? 0) + lastFuture[0].length;
+            files[pyKey] = `${files[pyKey].slice(0, pos)}\n${imps}${files[pyKey].slice(pos)}`;
+          } else {
+            files[pyKey] = `${imps}\n${files[pyKey]}`;
+          }
         }
       } else if (plugin.id === 'bubbletea') {
         const goKey = allKeys.find((k) => k.endsWith('.go'));
@@ -1125,9 +1237,8 @@ export class CodegenRegistry {
 
   generateProjectZip(id: string, graph: SpecGraph, options?: Record<string, unknown>): Uint8Array {
     const plugin = this.require(id);
-    if (plugin.generateProjectZip) {
-      return plugin.generateProjectZip(graph, options);
-    }
+    // Always route through this.generateProject() so all wired companion modules (Features, OS/Hardware, Framework UX)
+    // are included in every single-target project ZIP across all 44 targets.
     const files = this.generateProject(id, graph, options);
     const root = `${toKebabSlug(sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp'))}-${plugin.id}`;
     return buildPrefixedZipArchive(root, files);

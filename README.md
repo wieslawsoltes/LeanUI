@@ -88,7 +88,7 @@ Browse the interactive [Hosted Documentation Portal](https://wieslawsoltes.githu
 | Track | Guide | What You'll Learn |
 | :--- | :--- | :--- |
 | **How It Works** | **[How LeanUI Works (7-Part Architecture Series)](./docs/how-it-works/01-how-leanui-works.md)** | Deep-dive series covering how LeanUI works end-to-end, 16-package monorepo architecture, 196-node CoW engine, 128 verifier rules + Lean 4 WASM, 5-target CodeGen + WebGPU/SIMD, Studio internals & 10 real-world domains |
-| **Start Here** | [Overview & Curriculum Map](./docs/README.md) | Complete 9-track curriculum map across all 68 pages and 46 presets |
+| **Start Here** | [Overview & Curriculum Map](./docs/README.md) | Complete curriculum map across all 130 documentation pages, 44 export targets, and 50 verified presets |
 | **Start Here** | [Quick Start & Studio Tour](./docs/01-getting-started.md) | Open in browser or locally in 2 minutes + full Studio tour |
 | **Tutorials** | [Tutorials 1–8 (Hands-On Visual Guides)](./docs/README.md#2--getting-started--mandatory-rules) | First Verified App, Task Tracker, Atomic Math & Physics, Custom DBs & Schemas, Universal CoW Cloning, Industrial DCS/SCADA/HMI, WGSL Shaders & Matrix/Dynamic Systems GPU |
 | **Node Catalog** | [Node Catalog Hub (196 Kinds · 14 Chapters)](./docs/02-graph-editor-and-nodes.md) | Category-split per-node reference (`docs/nodes/01`–`14`) with Tier 0/1/2 stratification |
@@ -109,7 +109,7 @@ LeanUI/
 ├── apps/
 │   └── studio/                   # @leanui/studio — Vite + TypeScript 2D/3D visual docking IDE
 ├── packages/
-│   ├── core/                     # @leanui/core — 184-node graph model, CoW registry, Physics, DCS, WGSL Shaders, 44 presets
+│   ├── core/                     # @leanui/core — 234-node graph model, CoW registry, Physics, DCS, WGSL Shaders, 50 presets
 │   ├── verifier/                 # @leanui/verifier — Static & bounded verifier (TYPE/INV/DATA/DI/GFX/DOC/MED/RIB/RPT/PHY/CDS/COW/DCS/SHD)
 │   ├── codegen-common/           # @leanui/codegen-common — Shared emitters, ZIP/PDF builders & plugin registry
 │   ├── codegen-lean/             # @leanui/codegen-lean — Lean 4 spec, decidable theorem & Lakefile emitter
