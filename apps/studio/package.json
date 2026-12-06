@@ -8,6 +8,7 @@
     "@leanui/core": "*",
     "@leanui/verifier": "*",
     "@leanui/codegen": "*",
+    "@leanui/cli": "*",
     "@leanui/lean-wasm": "*"
   },
   "devDependencies": {

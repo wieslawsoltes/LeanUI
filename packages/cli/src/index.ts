@@ -3,6 +3,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import {
+  LeanUIShellEngine,
+  ansi,
+  completeShellInput,
+  type ShellHostAdapter
+} from './shell.js';
 import {
   PRESETS,
   PRESET_LIST,
@@ -965,8 +972,139 @@ function runOnce(opts: CliOptions): boolean {
   return ok;
 }
 
-function main() {
-  const opts = parseArgs(process.argv.slice(2));
+const DESKTOP_SUBCOMMANDS = new Set([
+  'shell', 'repl', 'doctor', 'new', 'bootstrap', 'init', 'sln', 'project', 'module',
+  'canvas', 'targets', 'codegen', 'build', 'pkg', 'verify', 'prove', 'test',
+  'debug', 'sim', 'trace', 'git', 'vcs', 'tui', 'preview', 'vfs'
+]);
+
+function flushVfsPrefixToDisk(engine: LeanUIShellEngine, vfsPrefix: string, diskDir: string): number {
+  const map = engine.vfs.exportFileMap(vfsPrefix);
+  let count = 0;
+  for (const [relPath, content] of Object.entries(map)) {
+    const abs = resolve(diskDir, relPath);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content, 'utf8');
+    count++;
+  }
+  return count;
+}
+
+function createDesktopShellEngine(solutionFile?: string): { engine: LeanUIShellEngine; getSolution: () => LeanUISolution } {
+  const candidatePath = solutionFile ? resolve(solutionFile) : resolve(process.cwd(), 'solution.leanui-sln.json');
+  let activeSolution: LeanUISolution = existsSync(candidatePath)
+    ? parseAndNormalizeSolution(readFileSync(candidatePath, 'utf8'))
+    : createDefaultSolution();
+  let activeModuleId = activeSolution.activeModuleId || getAllModules(activeSolution)[0]?.module.id || '';
+
+  const host: ShellHostAdapter = {
+    runtimeKind: 'desktop',
+    getSolution: () => activeSolution,
+    setSolution: (next) => {
+      activeSolution = next;
+      activeModuleId = next.activeModuleId || getAllModules(next)[0]?.module.id || '';
+    },
+    getActiveModuleId: () => activeModuleId,
+    openModule: (mid) => {
+      activeModuleId = mid;
+    },
+    downloadArtifact: (fileName, data) => {
+      const outDir = resolve(process.cwd(), 'packages-out');
+      mkdirSync(outDir, { recursive: true });
+      const dest = resolve(outDir, fileName);
+      writeFileSync(dest, data);
+      console.log(ansi.green(`  Written archive to disk: ${dest}`));
+    }
+  };
+  return { engine: new LeanUIShellEngine(host), getSolution: () => activeSolution };
+}
+
+async function runDesktopSubcommand(argv: string[]): Promise<boolean> {
+  const slnFlagIdx = argv.indexOf('--solution');
+  const slnFile = slnFlagIdx >= 0 ? argv[slnFlagIdx + 1] : undefined;
+  const cleanArgv =
+    slnFlagIdx >= 0
+      ? argv.filter((_, idx) => idx !== slnFlagIdx && idx !== slnFlagIdx + 1)
+      : argv;
+  const sub = cleanArgv[0];
+
+  const { engine, getSolution } = createDesktopShellEngine(slnFile);
+  const session = engine.createSession();
+
+  if (sub === 'shell' || sub === 'repl') {
+    console.log(
+      `${ansi.bold(ansi.cyan('LeanUI Interactive Desktop Terminal'))} ${ansi.dim(`(VFS mounted · ${defaultCodegenRegistry.listIds().length} targets · type 'help' or 'exit')`)}`
+    );
+    const rl = createInterface({
+      input: process.stdin,
+      output: process.stdout,
+      completer: (line: string) => {
+        const res = completeShellInput(line, engine.vfs, session, engine.host);
+        return [res.suggestions.length ? res.suggestions : [res.completed], line];
+      }
+    });
+    const promptStr = () => `${ansi.cyan('leanui')}:${ansi.bold(session.cwd)}$ `;
+    rl.setPrompt(promptStr());
+    rl.prompt();
+
+    return await new Promise<boolean>((resolvePromise) => {
+      rl.on('line', async (line) => {
+        const t = line.trim();
+        if (t === 'exit' || t === 'quit') {
+          rl.close();
+          return;
+        }
+        const res = await engine.execute(line, session);
+        if (res.clearScreen) process.stdout.write('\x1b[2J\x1b[H');
+        if (res.stdout) console.log(res.stdout);
+        if (res.stderr) console.error(res.stderr);
+        rl.setPrompt(promptStr());
+        rl.prompt();
+      });
+      rl.on('close', () => {
+        resolvePromise(true);
+      });
+    });
+  }
+
+  // `leanui vfs <posix-cmd ...>` runs VFS commands directly from desktop shell
+  const cmdTokens = sub === 'vfs' ? cleanArgv.slice(1) : ['leanui', ...cleanArgv];
+  const line = cmdTokens.map((t) => (/\s/.test(t) ? JSON.stringify(t) : t)).join(' ');
+  const res = await engine.execute(line, session);
+  if (res.stdout) console.log(res.stdout);
+  if (res.stderr) console.error(res.stderr);
+
+  // If `--write` was passed (or out dir specified on build/codegen/new), flush VFS outputs to real disk!
+  const writeFlag = cleanArgv.includes('--write');
+  const outIdx = cleanArgv.indexOf('--out');
+  if (res.exitCode === 0 && (writeFlag || (outIdx >= 0 && cleanArgv[outIdx + 1]))) {
+    const outDisk = outIdx >= 0 && cleanArgv[outIdx + 1] ? resolve(cleanArgv[outIdx + 1]) : resolve(process.cwd(), 'leanui-out');
+    if (sub === 'build') {
+      const n = flushVfsPrefixToDisk(engine, '/workspace/dist', outDisk);
+      console.log(ansi.green(`✓ Synced ${n} built file(s) to ${outDisk}`));
+    } else if (sub === 'codegen') {
+      const n = flushVfsPrefixToDisk(engine, '/workspace/generated', outDisk);
+      console.log(ansi.green(`✓ Synced ${n} generated file(s) to ${outDisk}`));
+    } else if (sub === 'new' || sub === 'bootstrap' || sub === 'init') {
+      mkdirSync(outDisk, { recursive: true });
+      const dest = join(outDisk, 'solution.leanui-sln.json');
+      writeFileSync(dest, serializeSolution(getSolution()), 'utf8');
+      console.log(ansi.green(`✓ Wrote bootstrapped solution to ${dest}`));
+    }
+  }
+
+  return res.exitCode === 0;
+}
+
+async function main() {
+  const rawArgv = process.argv.slice(2);
+  if (rawArgv.length > 0 && DESKTOP_SUBCOMMANDS.has(rawArgv[0])) {
+    const ok = await runDesktopSubcommand(rawArgv);
+    if (!ok) process.exit(1);
+    return;
+  }
+
+  const opts = parseArgs(rawArgv);
   const ok = runOnce(opts);
 
   if (opts.watchMode) {
@@ -998,4 +1136,4 @@ function main() {
   }
 }
 
-main();
+void main();

@@ -1,0 +1,874 @@
+import { generateStandaloneHtml } from '@leanui/codegen';
+import {
+  ExprEngine,
+  TUI_FRAMEWORK_CHROME,
+  TUI_THEMES,
+  applyActionToState,
+  cloneGraph,
+  escapeHtml,
+  evaluateFullEnv,
+  findModuleInSolution,
+  getCollectionSchemas,
+  getNodesByKind,
+  renderGraphToTuiBuffer,
+  renderTuiBufferToHtml,
+  resolveModuleGraph,
+  triggerTuiWidgetInteraction,
+  type RuntimeStateMap,
+  type SpecGraph,
+  type TuiColorThemeId,
+  type TuiFrameworkStyle
+} from '@leanui/core';
+import { recordRuntimeStep, syncRuntimeStateSchema, toRuntimeGraph, type StudioCallbacks, type StudioState } from '../state.js';
+import { showToast } from './dom.js';
+import { evaluateModuleSummary, renderLiveModuleUi } from './module-live-renderer.js';
+import { openAnchoredToolbarMenu } from './studio-toolbar.js';
+
+/* =========================================================================
+ * EXTENSIBLE PREVIEW RENDERER REGISTRY (OPEN PLUGIN ARCHITECTURE)
+ * ========================================================================= */
+
+export type PreviewRendererCategory = 'web' | 'tui' | 'mobile' | 'desktop' | 'formal' | 'spatial';
+
+export interface PreviewPaneConfig {
+  paneId: string;
+  rendererId: string;
+  /** Optional variant override (e.g. TUI framework style or mobile device orientation). */
+  variant?: string;
+  /** Optional theme override (e.g. TUI ANSI palette). */
+  theme?: string;
+  /** Optional pinned module ID (defaults to active module). */
+  moduleId?: string;
+}
+
+export interface PreviewRenderContext {
+  hostEl: HTMLElement;
+  state: StudioState;
+  callbacks?: StudioCallbacks;
+  graph: SpecGraph;
+  rtState: RuntimeStateMap;
+  pane: PreviewPaneConfig;
+  mutateState: (nextState: RuntimeStateMap, actionName: string, actionNodeId?: string) => void;
+  requestRerender: () => void;
+}
+
+export interface StudioPreviewRenderer {
+  id: string;
+  label: string;
+  shortLabel: string;
+  category: PreviewRendererCategory;
+  icon: string;
+  description: string;
+  variants?: Array<{ id: string; label: string }>;
+  themes?: Array<{ id: string; label: string }>;
+  render: (ctx: PreviewRenderContext) => void;
+}
+
+export class PreviewRendererRegistry {
+  private renderers = new Map<string, StudioPreviewRenderer>();
+
+  public register(renderer: StudioPreviewRenderer): void {
+    this.renderers.set(renderer.id, renderer);
+  }
+
+  public unregister(id: string): boolean {
+    return this.renderers.delete(id);
+  }
+
+  public get(id: string): StudioPreviewRenderer | undefined {
+    return this.renderers.get(id);
+  }
+
+  public list(): StudioPreviewRenderer[] {
+    return [...this.renderers.values()];
+  }
+}
+
+export const previewRendererRegistry = new PreviewRendererRegistry();
+
+// Expose extensible registry globally so user scripts / plugins can register custom preview renderers at runtime
+if (typeof window !== 'undefined') {
+  (window as unknown as Record<string, unknown>).__leanuiPreviewRegistry = previewRendererRegistry;
+}
+
+interface FloatingPreviewWindow {
+  winId: string;
+  pane: PreviewPaneConfig;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  zIndex: number;
+  el: HTMLElement;
+}
+
+const floatingPreviewWindows: FloatingPreviewWindow[] = [];
+let floatingZCounter = 3200;
+
+export function openFloatingPreviewPanel(
+  state: StudioState,
+  callbacks: StudioCallbacks | undefined,
+  rendererId: string,
+  opts: { variant?: string; theme?: string } = {}
+): void {
+  const renderer = previewRendererRegistry.get(rendererId);
+  if (!renderer) {
+    showToast(`Unknown preview renderer: ${rendererId}`);
+    return;
+  }
+  const winId = `fprev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const offset = (floatingPreviewWindows.length % 6) * 28;
+  const isNarrow = window.innerWidth <= 900;
+  const w = isNarrow ? Math.max(300, window.innerWidth - 24) : rendererId === 'tui_live' ? 560 : 420;
+  const h = isNarrow ? Math.min(440, window.innerHeight - 140) : rendererId === 'tui_live' ? 420 : 460;
+  const x = isNarrow ? 12 : Math.max(24, Math.min(window.innerWidth - w - 24, 140 + offset));
+  const y = isNarrow ? 64 + (offset % 60) : Math.max(56, Math.min(window.innerHeight - h - 40, 88 + offset));
+
+  const el = document.createElement('section');
+  el.className = 'mprev-float-win';
+  el.dataset.floatPreviewId = winId;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  el.style.width = `${w}px`;
+  el.style.height = `${h}px`;
+  el.style.zIndex = String(++floatingZCounter);
+
+  const win: FloatingPreviewWindow = {
+    winId,
+    pane: {
+      paneId: winId,
+      rendererId,
+      variant: opts.variant || renderer.variants?.[0]?.id,
+      theme: opts.theme || renderer.themes?.[0]?.id
+    },
+    x,
+    y,
+    w,
+    h,
+    zIndex: floatingZCounter,
+    el
+  };
+
+  el.addEventListener('pointerdown', () => {
+    win.zIndex = ++floatingZCounter;
+    el.style.zIndex = String(win.zIndex);
+  });
+
+  document.body.appendChild(el);
+  floatingPreviewWindows.push(win);
+  renderFloatingPreviewWindow(win, state, callbacks);
+  showToast(`Opened floating preview: ${renderer.label}`);
+}
+
+function renderFloatingPreviewWindow(
+  win: FloatingPreviewWindow,
+  state: StudioState,
+  callbacks?: StudioCallbacks
+): void {
+  const renderer = previewRendererRegistry.get(win.pane.rendererId);
+  if (!renderer) return;
+
+  const variantSel =
+    renderer.variants && renderer.variants.length > 0
+      ? `<select class="mprev-sel" data-fp-variant aria-label="Variant">${renderer.variants
+          .map((v) => `<option value="${escapeHtml(v.id)}"${(win.pane.variant || renderer.variants![0].id) === v.id ? ' selected' : ''}>${escapeHtml(v.label)}</option>`)
+          .join('')}</select>`
+      : '';
+  const themeSel =
+    renderer.themes && renderer.themes.length > 0
+      ? `<select class="mprev-sel" data-fp-theme aria-label="Theme">${renderer.themes
+          .map((t) => `<option value="${escapeHtml(t.id)}"${(win.pane.theme || renderer.themes![0].id) === t.id ? ' selected' : ''}>${escapeHtml(t.label)}</option>`)
+          .join('')}</select>`
+      : '';
+  const rendererSel = `<select class="mprev-sel mprev-sel-kind" data-fp-kind aria-label="Preview renderer">${previewRendererRegistry
+    .list()
+    .map((r) => `<option value="${escapeHtml(r.id)}"${r.id === win.pane.rendererId ? ' selected' : ''}>${escapeHtml(`${r.icon} ${r.shortLabel}`)}</option>`)
+    .join('')}</select>`;
+
+  win.el.innerHTML = `
+    <header class="mprev-float-head" data-fp-drag>
+      <span class="mprev-float-grip" aria-hidden="true">⋮⋮</span>
+      ${rendererSel}
+      ${variantSel}
+      ${themeSel}
+      <button type="button" class="mprev-pane-close" data-fp-close title="Close floating preview" aria-label="Close floating preview">×</button>
+    </header>
+    <div class="mprev-pane-body mprev-float-body"></div>
+  `;
+
+  // Wire header drag
+  const head = win.el.querySelector<HTMLElement>('[data-fp-drag]')!;
+  head.addEventListener('pointerdown', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('select, button')) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origX = win.el.offsetLeft;
+    const origY = win.el.offsetTop;
+    const onMove = (ev: PointerEvent) => {
+      win.x = Math.max(0, Math.min(window.innerWidth - 120, origX + (ev.clientX - startX)));
+      win.y = Math.max(40, Math.min(window.innerHeight - 60, origY + (ev.clientY - startY)));
+      win.el.style.left = `${win.x}px`;
+      win.el.style.top = `${win.y}px`;
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+
+  win.el.querySelector<HTMLSelectElement>('[data-fp-kind]')?.addEventListener('change', (e) => {
+    win.pane.rendererId = (e.target as HTMLSelectElement).value;
+    win.pane.variant = undefined;
+    win.pane.theme = undefined;
+    renderFloatingPreviewWindow(win, state, callbacks);
+  });
+  win.el.querySelector<HTMLSelectElement>('[data-fp-variant]')?.addEventListener('change', (e) => {
+    win.pane.variant = (e.target as HTMLSelectElement).value;
+    renderFloatingPreviewWindow(win, state, callbacks);
+  });
+  win.el.querySelector<HTMLSelectElement>('[data-fp-theme]')?.addEventListener('change', (e) => {
+    win.pane.theme = (e.target as HTMLSelectElement).value;
+    renderFloatingPreviewWindow(win, state, callbacks);
+  });
+  win.el.querySelector<HTMLButtonElement>('[data-fp-close]')?.addEventListener('click', () => {
+    win.el.remove();
+    const idx = floatingPreviewWindows.findIndex((w) => w.winId === win.winId);
+    if (idx >= 0) floatingPreviewWindows.splice(idx, 1);
+  });
+
+  const bodyEl = win.el.querySelector<HTMLElement>('.mprev-float-body')!;
+  const graph = toRuntimeGraph(state);
+  renderer.render({
+    hostEl: bodyEl,
+    state,
+    callbacks,
+    graph,
+    rtState: state.runtimeState,
+    pane: win.pane,
+    mutateState: (nextState, actionName, actionNodeId) => {
+      const prevState = cloneGraph(state.runtimeState);
+      state.runtimeState = nextState;
+      recordRuntimeStep(state, actionName, prevState, { sourceNodeId: actionNodeId });
+      callbacks?.refreshAll({ rebuildPreview: false, skipInspector: true });
+      callbacks?.renderDebugger();
+      callbacks?.renderRuntimeMonitor?.();
+      syncMultiPreviewHost(state, callbacks);
+    },
+    requestRerender: () => syncMultiPreviewHost(state, callbacks)
+  });
+}
+
+/* =========================================================================
+ * BUILT-IN PREVIEW RENDERERS (WEB, TUI ENGINE, BROWSER BUNDLE, MOBILE, A11Y, STATE)
+ * ========================================================================= */
+
+let latestBuiltBrowserHtml: string | null = null;
+const tuiFocusByPane = new Map<string, number>();
+
+export function setLatestBuiltBrowserHtml(html: string): void {
+  latestBuiltBrowserHtml = html;
+}
+
+// 1. Live Web / DOM UI Renderer
+previewRendererRegistry.register({
+  id: 'web_live',
+  label: 'Interactive Web / DOM UI',
+  shortLabel: 'Web UI',
+  category: 'web',
+  icon: '▶',
+  description: 'Full live interactive HTML/CSS ViewModel renderer with live bindings & themes',
+  render: (ctx) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'mprev-web-wrap scroller';
+    ctx.hostEl.innerHTML = '';
+    ctx.hostEl.appendChild(wrap);
+    renderLiveModuleUi({
+      mountEl: wrap,
+      graph: ctx.graph,
+      rtState: ctx.rtState,
+      locale: ctx.state.previewLocale,
+      onStateMutated: (nextState, actionName, actionNodeId) => {
+        ctx.mutateState(nextState, actionName, actionNodeId);
+      }
+    });
+  }
+});
+
+// 2. Full Interactive TUI Rendering Engine (Character-Cell Terminal Buffer + Keyboard + Mouse!)
+previewRendererRegistry.register({
+  id: 'tui_live',
+  label: 'Interactive TUI Terminal Engine',
+  shortLabel: 'TUI Live',
+  category: 'tui',
+  icon: '▤',
+  description: 'Authentic 2D character-cell terminal renderer with 7 TUI framework styles, 6 ANSI themes, keyboard focus & clickable widgets',
+  variants: (Object.keys(TUI_FRAMEWORK_CHROME) as TuiFrameworkStyle[]).map((id) => ({
+    id,
+    label: TUI_FRAMEWORK_CHROME[id].label
+  })),
+  themes: (Object.keys(TUI_THEMES) as TuiColorThemeId[]).map((id) => ({
+    id,
+    label: TUI_THEMES[id].label
+  })),
+  render: (ctx) => {
+    const fw = ((ctx.pane.variant as TuiFrameworkStyle) in TUI_FRAMEWORK_CHROME
+      ? (ctx.pane.variant as TuiFrameworkStyle)
+      : 'ratatui');
+    const theme = ((ctx.pane.theme as TuiColorThemeId) in TUI_THEMES
+      ? (ctx.pane.theme as TuiColorThemeId)
+      : 'dark_ansi');
+
+    const focusedIdx = tuiFocusByPane.get(ctx.pane.paneId) ?? 0;
+    const hostW = ctx.hostEl.clientWidth || 340;
+    const cols = Math.max(30, Math.min(92, Math.floor((hostW - 26) / 7.2)));
+    const rows = 21;
+
+    const buf = renderGraphToTuiBuffer(ctx.graph, ctx.rtState, {
+      cols,
+      rows,
+      framework: fw,
+      theme,
+      focusedIndex: focusedIdx
+    });
+
+    ctx.hostEl.innerHTML = `
+      <div class="mprev-tui-host" tabindex="0" data-tui-pane="${escapeHtml(ctx.pane.paneId)}">
+        ${renderTuiBufferToHtml(buf)}
+      </div>
+    `;
+
+    const tuiHost = ctx.hostEl.querySelector<HTMLElement>('.mprev-tui-host');
+    if (!tuiHost) return;
+
+    const activateWidget = (widgetId: string) => {
+      const wIdx = buf.widgets.findIndex((w) => w.id === widgetId);
+      if (wIdx === -1) return;
+      const widget = buf.widgets[wIdx];
+      tuiFocusByPane.set(ctx.pane.paneId, wIdx);
+      if (widget.kind === 'input' && widget.stateField) {
+        const curVal = String(ctx.rtState[widget.stateField] ?? '');
+        const nextVal = window.prompt(`TUI Input (${widget.label}):`, curVal);
+        if (nextVal === null) return;
+        const res = triggerTuiWidgetInteraction(ctx.graph, ctx.rtState, widget, nextVal);
+        if (res) ctx.mutateState(res.nextState, res.actionName, res.actionNodeId);
+        return;
+      }
+      const res = triggerTuiWidgetInteraction(ctx.graph, ctx.rtState, widget);
+      if (res) {
+        ctx.mutateState(res.nextState, res.actionName, res.actionNodeId);
+      } else {
+        ctx.requestRerender();
+      }
+    };
+
+    tuiHost.addEventListener('click', (e) => {
+      const wEl = (e.target as HTMLElement).closest<HTMLElement>('[data-tui-widget]');
+      if (wEl?.dataset.tuiWidget) {
+        e.stopPropagation();
+        activateWidget(wEl.dataset.tuiWidget);
+      }
+      tuiHost.focus({ preventScroll: true });
+    });
+
+    tuiHost.addEventListener('keydown', (e) => {
+      if (buf.widgets.length === 0) return;
+      const cur = tuiFocusByPane.get(ctx.pane.paneId) ?? 0;
+      if (e.key === 'Tab' || e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        const next = e.shiftKey
+          ? (cur - 1 + buf.widgets.length) % buf.widgets.length
+          : (cur + 1) % buf.widgets.length;
+        tuiFocusByPane.set(ctx.pane.paneId, next);
+        ctx.requestRerender();
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const prev = (cur - 1 + buf.widgets.length) % buf.widgets.length;
+        tuiFocusByPane.set(ctx.pane.paneId, prev);
+        ctx.requestRerender();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        const target = buf.widgets[cur % buf.widgets.length];
+        if (target) activateWidget(target.id);
+      } else if (/^[1-9]$/.test(e.key)) {
+        const byKey = buf.widgets.find((w) => w.hotkey === e.key);
+        if (byKey) {
+          e.preventDefault();
+          activateWidget(byKey.id);
+        }
+      } else if (e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        syncRuntimeStateSchema(ctx.state, true);
+        ctx.callbacks?.refreshAll({ rebuildPreview: true });
+      }
+    });
+  }
+});
+
+// 3. Built Browser Target Sandbox (Compiled Standalone HTML5 App in Sandboxed Iframe)
+previewRendererRegistry.register({
+  id: 'browser_bundle',
+  label: 'Built Browser Target Sandbox',
+  shortLabel: 'HTML5 Build',
+  category: 'web',
+  icon: '🌐',
+  description: 'Compiles and executes the standalone HTML5/JS browser target inside a live sandboxed iframe',
+  render: (ctx) => {
+    const html = latestBuiltBrowserHtml && ctx.pane.variant === 'dist'
+      ? latestBuiltBrowserHtml
+      : generateStandaloneHtml(ctx.graph);
+    ctx.hostEl.innerHTML = `
+      <div class="mprev-sandbox-wrap">
+        <div class="mprev-sandbox-bar">
+          <span>Compiled Standalone HTML5 (${(html.length / 1024).toFixed(1)} KB)</span>
+          <button type="button" class="mprev-mini-btn" data-mprev-rebuild>↻ Rebuild</button>
+        </div>
+        <iframe class="mprev-sandbox-iframe" sandbox="allow-scripts" title="Built Browser Target Preview"></iframe>
+      </div>
+    `;
+    const iframe = ctx.hostEl.querySelector<HTMLIFrameElement>('.mprev-sandbox-iframe');
+    if (iframe) iframe.srcdoc = html;
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-mprev-rebuild]')?.addEventListener('click', () => {
+      latestBuiltBrowserHtml = generateStandaloneHtml(ctx.graph);
+      ctx.requestRerender();
+      showToast('Rebuilt standalone HTML5 browser bundle');
+    });
+  }
+});
+
+// 4. Mobile Device Frame Renderer (iOS / Android / Flutter Viewport Simulation)
+previewRendererRegistry.register({
+  id: 'mobile_frame',
+  label: 'Mobile Device Frame',
+  shortLabel: 'Mobile',
+  category: 'mobile',
+  icon: '📱',
+  description: 'Interactive mobile device bezel preview with iOS/Android status bar & safe-area simulation',
+  variants: [
+    { id: 'ios', label: 'iOS Portrait (390×844)' },
+    { id: 'android', label: 'Android Material (412×915)' },
+    { id: 'landscape', label: 'Mobile Landscape' }
+  ],
+  render: (ctx) => {
+    const variant = ctx.pane.variant || 'ios';
+    ctx.hostEl.innerHTML = `
+      <div class="mprev-mobile-stage scroller">
+        <div class="mprev-phone-bezel is-${escapeHtml(variant)}">
+          <div class="mprev-phone-status">
+            <span>9:41</span>
+            <span class="mprev-phone-island"></span>
+            <span>5G 100%</span>
+          </div>
+          <div class="mprev-phone-screen scroller"></div>
+          <div class="mprev-phone-home"></div>
+        </div>
+      </div>
+    `;
+    const screen = ctx.hostEl.querySelector<HTMLElement>('.mprev-phone-screen');
+    if (screen) {
+      renderLiveModuleUi({
+        mountEl: screen,
+        graph: ctx.graph,
+        rtState: ctx.rtState,
+        locale: ctx.state.previewLocale,
+        onStateMutated: (nextState, actionName, actionNodeId) => {
+          ctx.mutateState(nextState, actionName, actionNodeId);
+        }
+      });
+    }
+  }
+});
+
+// 5. Structural Wireframe & A11y Blueprint Renderer
+previewRendererRegistry.register({
+  id: 'wireframe_a11y',
+  label: 'Wireframe & A11y Blueprint',
+  shortLabel: 'Wireframe',
+  category: 'formal',
+  icon: '◫',
+  description: 'Semantic UI hierarchy, ARIA role audit, tab-order map & interactive control inventory',
+  render: (ctx) => {
+    const views = ctx.graph.nodes.filter((n) => n.category === 'view');
+    const interactive = views.filter((n) => ['button', 'input', 'textarea', 'select', 'toggle', 'slider'].includes(n.kind));
+    const roleMap: Record<string, string> = {
+      button: 'role="button"',
+      input: 'role="textbox"',
+      toggle: 'role="switch"',
+      list: 'role="list"',
+      table: 'role="table"',
+      tabs: 'role="tablist"',
+      modal: 'role="dialog"',
+      text: 'semantic text'
+    };
+    ctx.hostEl.innerHTML = `
+      <div class="mprev-a11y-wrap scroller">
+        <div class="mprev-a11y-summary">
+          <span><b>${views.length}</b> view nodes</span>
+          <span><b>${interactive.length}</b> focusable controls</span>
+          <span><b>${getNodesByKind(ctx.graph.nodes, 'invariant').length}</b> invariants</span>
+        </div>
+        <div class="mprev-a11y-tree">
+          ${views
+            .map((v, idx) => {
+              const label = (v as { label?: string; staticText?: string; name?: string }).label || (v as { staticText?: string }).staticText || v.id;
+              const isFocus = interactive.includes(v);
+              return `<div class="mprev-a11y-row">
+                <span class="mprev-a11y-tab">${isFocus ? `Tab #${interactive.indexOf(v) + 1}` : `#${idx + 1}`}</span>
+                <span class="mprev-a11y-kind">${escapeHtml(v.kind)}</span>
+                <span class="mprev-a11y-lbl">${escapeHtml(label)}</span>
+                <span class="mprev-a11y-role">${escapeHtml(roleMap[v.kind] || 'region')}</span>
+              </div>`;
+            })
+            .join('') || '<div class="mprev-empty">No view nodes in module.</div>'}
+        </div>
+      </div>
+    `;
+  }
+});
+
+// 6. Live Reactive State, Computed & Proof Matrix
+previewRendererRegistry.register({
+  id: 'state_matrix',
+  label: 'Live State & Proof Matrix',
+  shortLabel: 'State Matrix',
+  category: 'formal',
+  icon: '✓',
+  description: 'Real-time reactive dashboard of states, computed formulas, clickable actions & formal invariants',
+  render: (ctx) => {
+    const summary = evaluateModuleSummary(ctx.graph, ctx.rtState);
+    const acts = getNodesByKind(ctx.graph.nodes, 'action');
+    ctx.hostEl.innerHTML = `
+      <div class="mprev-matrix-wrap scroller">
+        <div class="mprev-matrix-sec">
+          <div class="mprev-matrix-hd">Actions (${acts.length})</div>
+          <div class="mprev-matrix-acts">
+            ${acts
+              .map((a) => `<button type="button" class="mprev-mini-btn accent" data-mprev-act="${escapeHtml(a.name)}">⚡ ${escapeHtml(a.name)}</button>`)
+              .join('') || '<span class="mprev-muted">None</span>'}
+          </div>
+        </div>
+        <div class="mprev-matrix-sec">
+          <div class="mprev-matrix-hd">Live State &amp; Computed</div>
+          ${summary.states
+            .map((s) => `<div class="mprev-matrix-row"><span>${escapeHtml(s.name)}</span><code>${escapeHtml(s.value)}</code></div>`)
+            .join('')}
+          ${summary.computeds
+            .map((c) => `<div class="mprev-matrix-row"><span>Σ ${escapeHtml(c.name)}</span><code>${escapeHtml(c.value)}</code></div>`)
+            .join('')}
+        </div>
+        <div class="mprev-matrix-sec">
+          <div class="mprev-matrix-hd">Invariants (${summary.allHold ? '✓ All Hold' : '✗ Violated'})</div>
+          ${summary.invariants
+            .map((i) => `<div class="mprev-matrix-row ${i.holds ? 'ok' : 'err'}"><span>${i.holds ? '✓' : '✗'} ${escapeHtml(i.name)}</span><code>${escapeHtml(i.expr)}</code></div>`)
+            .join('') || '<div class="mprev-muted">No invariants</div>'}
+        </div>
+      </div>
+    `;
+    ctx.hostEl.querySelectorAll<HTMLButtonElement>('[data-mprev-act]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const act = acts.find((a) => a.name === b.dataset.mprevAct);
+        if (!act) return;
+        const next = applyActionToState(ctx.graph, act, cloneGraph(ctx.rtState));
+        ctx.mutateState(next, act.name, act.id);
+      });
+    });
+  }
+});
+
+/* =========================================================================
+ * MULTI-PREVIEW WORKSPACE CONTROLLER (OPEN MANY PREVIEW PANELS AT ONCE!)
+ * ========================================================================= */
+
+interface MultiPreviewState {
+  panes: PreviewPaneConfig[];
+  layout: 'auto' | 'columns' | 'rows' | 'grid';
+}
+
+const multiPreviewState: MultiPreviewState = {
+  panes: [{ paneId: 'prev_main', rendererId: 'web_live' }],
+  layout: 'auto'
+};
+
+export function isCustomMultiPreviewActive(): boolean {
+  return (
+    multiPreviewState.panes.length > 1 ||
+    (multiPreviewState.panes.length === 1 && multiPreviewState.panes[0].rendererId !== 'web_live')
+  );
+}
+
+export function getActivePreviewPanes(): PreviewPaneConfig[] {
+  return multiPreviewState.panes;
+}
+
+export function openMultiPreviewRenderers(
+  state: StudioState,
+  callbacks: StudioCallbacks | undefined,
+  rendererIds: string[],
+  opts: { moduleId?: string; split?: boolean } = {}
+): void {
+  const valid = rendererIds.filter((id) => previewRendererRegistry.get(id));
+  if (valid.length === 0) return;
+
+  if (opts.split && valid.length === 1) {
+    multiPreviewState.panes.push({
+      paneId: `prev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      rendererId: valid[0],
+      moduleId: opts.moduleId
+    });
+  } else {
+    multiPreviewState.panes = valid.map((id, idx) => ({
+      paneId: `prev_${idx}_${id}`,
+      rendererId: id,
+      moduleId: opts.moduleId
+    }));
+  }
+  syncMultiPreviewHost(state, callbacks);
+}
+
+export function initMultiPreviewBar(state: StudioState, callbacks: StudioCallbacks): void {
+  const switcherBtn = document.getElementById('previewRendererMenuBtn');
+  if (switcherBtn && !switcherBtn.dataset.wired) {
+    switcherBtn.dataset.wired = '1';
+    switcherBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const renderers = previewRendererRegistry.list();
+      const activeIds = new Set(multiPreviewState.panes.map((p) => p.rendererId));
+
+      openAnchoredToolbarMenu(
+        switcherBtn,
+        [
+          { kind: 'heading', label: 'Switch Active Preview Renderer' },
+          ...renderers.map((r) => ({
+            id: `mprev_set_${r.id}`,
+            icon: r.icon,
+            label: r.label,
+            meta: r.category.toUpperCase(),
+            checked: multiPreviewState.panes.length === 1 && multiPreviewState.panes[0].rendererId === r.id,
+            onSelect: () => {
+              multiPreviewState.panes = [{ paneId: 'prev_main', rendererId: r.id }];
+              syncMultiPreviewHost(state, callbacks);
+              showToast(`Preview renderer: ${r.label}`);
+            }
+          })),
+          { kind: 'separator' },
+          { kind: 'heading', label: 'Add Simultaneous Preview Pane (+)' },
+          ...renderers.map((r) => ({
+            id: `mprev_add_${r.id}`,
+            icon: '+',
+            label: `Add ${r.shortLabel} Pane`,
+            meta: activeIds.has(r.id) ? 'open' : r.category,
+            onSelect: () => {
+              multiPreviewState.panes.push({
+                paneId: `prev_${Date.now()}_${r.id}`,
+                rendererId: r.id
+              });
+              syncMultiPreviewHost(state, callbacks);
+              showToast(`Added ${r.shortLabel} preview pane (${multiPreviewState.panes.length} open)`);
+            }
+          })),
+          { kind: 'separator' },
+          { kind: 'heading', label: 'Multi-Preview Comparison Presets' },
+          {
+            id: 'mprev_preset_web_tui',
+            icon: '◫',
+            label: 'Web UI + Live TUI (Ratatui)',
+            onSelect: () => {
+              multiPreviewState.panes = [
+                { paneId: 'prev_web', rendererId: 'web_live' },
+                { paneId: 'prev_tui', rendererId: 'tui_live', variant: 'ratatui', theme: 'dracula' }
+              ];
+              syncMultiPreviewHost(state, callbacks);
+            }
+          },
+          {
+            id: 'mprev_preset_trio',
+            icon: '⊞',
+            label: 'Web + TUI + Mobile Frame (3-Way)',
+            onSelect: () => {
+              multiPreviewState.panes = [
+                { paneId: 'prev_web', rendererId: 'web_live' },
+                { paneId: 'prev_tui', rendererId: 'tui_live', variant: 'ratatui', theme: 'dark_ansi' },
+                { paneId: 'prev_mob', rendererId: 'mobile_frame', variant: 'ios' }
+              ];
+              syncMultiPreviewHost(state, callbacks);
+            }
+          },
+          {
+            id: 'mprev_preset_tui_pair',
+            icon: '▤',
+            label: 'Dual TUI (Ratatui Dracula + ncurses CRT)',
+            onSelect: () => {
+              multiPreviewState.panes = [
+                { paneId: 'prev_tui1', rendererId: 'tui_live', variant: 'ratatui', theme: 'dracula' },
+                { paneId: 'prev_tui2', rendererId: 'tui_live', variant: 'ncurses', theme: 'green_phosphor' }
+              ];
+              syncMultiPreviewHost(state, callbacks);
+            }
+          },
+          {
+            id: 'mprev_preset_quad',
+            icon: '⊞',
+            label: '4-Way Quad (Web · TUI · HTML5 Build · State)',
+            onSelect: () => {
+              multiPreviewState.panes = [
+                { paneId: 'prev_q1', rendererId: 'web_live' },
+                { paneId: 'prev_q2', rendererId: 'tui_live', variant: 'bubbletea', theme: 'nord' },
+                { paneId: 'prev_q3', rendererId: 'browser_bundle' },
+                { paneId: 'prev_q4', rendererId: 'state_matrix' }
+              ];
+              syncMultiPreviewHost(state, callbacks);
+            }
+          },
+          { kind: 'separator' },
+          { kind: 'heading', label: 'Pop Out Floating Preview Window (Unlimited)' },
+          ...renderers.map((r) => ({
+            id: `mprev_float_${r.id}`,
+            icon: '↗',
+            label: `Pop Out: ${r.icon} ${r.label}`,
+            onSelect: () => openFloatingPreviewPanel(state, callbacks, r.id)
+          }))
+        ],
+        'multi-preview-menu',
+        {
+          searchable: true,
+          searchPlaceholder: 'Filter preview renderers & presets…'
+        }
+      );
+    });
+  }
+}
+
+/**
+ * Renders either the default single Web Preview (leaving `#previewMount` untouched for full WYSIWYG parity)
+ * OR the Multi-Preview Grid / Custom Renderer host (`#multiPreviewHost`) when TUI / Mobile / Sandbox / Multi-Pane mode is active!
+ */
+export function syncMultiPreviewHost(state: StudioState, callbacks?: StudioCallbacks): void {
+  const defaultMount = document.getElementById('previewMount');
+  const multiHost = document.getElementById('multiPreviewHost');
+  const labelBtn = document.getElementById('previewRendererMenuBtn');
+
+  const customActive = isCustomMultiPreviewActive();
+
+  if (labelBtn) {
+    if (multiPreviewState.panes.length > 1) {
+      labelBtn.textContent = `◫ ${multiPreviewState.panes.length} Views ▾`;
+      labelBtn.classList.add('active');
+    } else {
+      const r = previewRendererRegistry.get(multiPreviewState.panes[0]?.rendererId || 'web_live');
+      labelBtn.textContent = `${r?.icon || '▶'} ${r?.shortLabel || 'Web UI'} ▾`;
+      labelBtn.classList.toggle('active', customActive);
+    }
+  }
+
+  // Always synchronize any open Floating Preview Windows too
+  for (const win of floatingPreviewWindows) {
+    renderFloatingPreviewWindow(win, state, callbacks);
+  }
+
+  if (!defaultMount || !multiHost) return;
+  defaultMount.hidden = customActive;
+  multiHost.hidden = !customActive;
+  if (!customActive) return;
+
+  const paneCount = multiPreviewState.panes.length;
+  multiHost.dataset.paneCount = String(paneCount);
+  multiHost.innerHTML = '';
+
+  const activeGraph = toRuntimeGraph(state);
+
+  for (const pane of multiPreviewState.panes) {
+    const renderer = previewRendererRegistry.get(pane.rendererId);
+    if (!renderer) continue;
+
+    const card = document.createElement('section');
+    card.className = 'mprev-pane';
+    card.dataset.mprevPaneId = pane.paneId;
+
+    const variantSel =
+      renderer.variants && renderer.variants.length > 0
+        ? `<select class="mprev-sel" data-mprev-variant aria-label="Renderer variant">${renderer.variants
+            .map((v) => `<option value="${escapeHtml(v.id)}"${(pane.variant || renderer.variants![0].id) === v.id ? ' selected' : ''}>${escapeHtml(v.label)}</option>`)
+            .join('')}</select>`
+        : '';
+
+    const themeSel =
+      renderer.themes && renderer.themes.length > 0
+        ? `<select class="mprev-sel" data-mprev-theme aria-label="Renderer theme">${renderer.themes
+            .map((t) => `<option value="${escapeHtml(t.id)}"${(pane.theme || renderer.themes![0].id) === t.id ? ' selected' : ''}>${escapeHtml(t.label)}</option>`)
+            .join('')}</select>`
+        : '';
+
+    const rendererSel = `<select class="mprev-sel mprev-sel-kind" data-mprev-kind aria-label="Preview renderer">${previewRendererRegistry
+      .list()
+      .map((r) => `<option value="${escapeHtml(r.id)}"${r.id === pane.rendererId ? ' selected' : ''}>${escapeHtml(`${r.icon} ${r.shortLabel}`)}</option>`)
+      .join('')}</select>`;
+
+    card.innerHTML = `
+      <header class="mprev-pane-head">
+        ${rendererSel}
+        ${variantSel}
+        ${themeSel}
+        <button type="button" class="mprev-pane-close" data-mprev-popout title="Pop out into floating preview window" aria-label="Pop out floating preview window">↗</button>
+        <button type="button" class="mprev-pane-close" data-mprev-close title="Close preview pane" aria-label="Close preview pane">×</button>
+      </header>
+      <div class="mprev-pane-body"></div>
+    `;
+
+    card.querySelector<HTMLSelectElement>('[data-mprev-kind]')?.addEventListener('change', (e) => {
+      pane.rendererId = (e.target as HTMLSelectElement).value;
+      pane.variant = undefined;
+      pane.theme = undefined;
+      syncMultiPreviewHost(state, callbacks);
+    });
+    card.querySelector<HTMLSelectElement>('[data-mprev-variant]')?.addEventListener('change', (e) => {
+      pane.variant = (e.target as HTMLSelectElement).value;
+      syncMultiPreviewHost(state, callbacks);
+    });
+    card.querySelector<HTMLSelectElement>('[data-mprev-theme]')?.addEventListener('change', (e) => {
+      pane.theme = (e.target as HTMLSelectElement).value;
+      syncMultiPreviewHost(state, callbacks);
+    });
+    card.querySelector<HTMLButtonElement>('[data-mprev-popout]')?.addEventListener('click', () => {
+      openFloatingPreviewPanel(state, callbacks, pane.rendererId, {
+        variant: pane.variant,
+        theme: pane.theme
+      });
+    });
+    card.querySelector<HTMLButtonElement>('[data-mprev-close]')?.addEventListener('click', () => {
+      if (multiPreviewState.panes.length <= 1) {
+        multiPreviewState.panes = [{ paneId: 'prev_main', rendererId: 'web_live' }];
+      } else {
+        multiPreviewState.panes = multiPreviewState.panes.filter((p) => p.paneId !== pane.paneId);
+      }
+      syncMultiPreviewHost(state, callbacks);
+    });
+
+    multiHost.appendChild(card);
+
+    const bodyEl = card.querySelector<HTMLElement>('.mprev-pane-body')!;
+    const modEntry = pane.moduleId ? findModuleInSolution(state.solution, pane.moduleId) : null;
+    const graph = modEntry ? resolveModuleGraph(state.solution, modEntry.module.id, modEntry.module.graph) : activeGraph;
+
+    renderer.render({
+      hostEl: bodyEl,
+      state,
+      callbacks,
+      graph,
+      rtState: state.runtimeState,
+      pane,
+      mutateState: (nextState, actionName, actionNodeId) => {
+        const prevState = cloneGraph(state.runtimeState);
+        state.runtimeState = nextState;
+        recordRuntimeStep(state, actionName, prevState, { sourceNodeId: actionNodeId });
+        callbacks?.refreshAll({ rebuildPreview: false, skipInspector: true });
+        callbacks?.renderDebugger();
+        callbacks?.renderRuntimeMonitor?.();
+        syncMultiPreviewHost(state, callbacks);
+      },
+      requestRerender: () => syncMultiPreviewHost(state, callbacks)
+    });
+  }
+}

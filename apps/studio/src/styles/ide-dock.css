@@ -2203,14 +2203,22 @@
   .app-shell[data-mobile-tab="console"] .dock-left,
   .app-shell[data-mobile-tab="console"] .dock-right,
   .app-shell[data-mobile-tab="console"] .doc-tabs-bar,
+  .app-shell[data-mobile-tab="console"] .doc-split-shell,
   .app-shell[data-mobile-tab="console"] .center-stage-host,
   .app-shell[data-mobile-tab="debug"] .dock-left,
   .app-shell[data-mobile-tab="debug"] .dock-right,
   .app-shell[data-mobile-tab="debug"] .doc-tabs-bar,
-  .app-shell[data-mobile-tab="debug"] .center-stage-host { display: none !important; }
+  .app-shell[data-mobile-tab="debug"] .doc-split-shell,
+  .app-shell[data-mobile-tab="debug"] .center-stage-host,
+  .app-shell[data-mobile-tab="terminal"] .dock-left,
+  .app-shell[data-mobile-tab="terminal"] .dock-right,
+  .app-shell[data-mobile-tab="terminal"] .doc-tabs-bar,
+  .app-shell[data-mobile-tab="terminal"] .doc-split-shell,
+  .app-shell[data-mobile-tab="terminal"] .center-stage-host { display: none !important; }
 
   .app-shell[data-mobile-tab="console"] .dock-bottom,
-  .app-shell[data-mobile-tab="debug"] .dock-bottom {
+  .app-shell[data-mobile-tab="debug"] .dock-bottom,
+  .app-shell[data-mobile-tab="terminal"] .dock-bottom {
     display: flex !important;
     flex: 1 1 0 !important;
     height: auto !important;

@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { VirtualFileSystem, createDefaultSolution } from '@leanui/core';
+import {
+  LeanUIShellEngine,
+  completeShellInput,
+  renderAnsiToHtml,
+  stripAnsi
+} from '../dist/shell.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CLI_ENTRY = path.resolve(__dirname, '../dist/index.js');
+
+function createTestShell() {
+  let solution = createDefaultSolution();
+  const vfs = new VirtualFileSystem();
+  const previewCalls = [];
+
+  const engine = new LeanUIShellEngine(
+    {
+      runtimeKind: 'browser',
+      getSolution: () => solution,
+      setSolution: (next) => {
+        solution = next;
+      },
+      getActiveModuleId: () => solution.activeModuleId || solution.projects[0]?.modules[0]?.id || null,
+      openPreviewRenderer: (renderers) => {
+        previewCalls.push(renderers);
+      }
+    },
+    vfs
+  );
+  const session = engine.createSession();
+  return { engine, session, vfs, previewCalls, getSolution: () => solution };
+}
+
+test('Isomorphic LeanUIShellEngine supports POSIX pipes, redirects, variables, and VFS commands', async () => {
+  const { engine, session, vfs } = createTestShell();
+
+  const r1 = await engine.execute('pwd && ls /workspace', session);
+  assert.equal(r1.exitCode, 0);
+  assert.match(stripAnsi(r1.stdout), /\/workspace/);
+  assert.match(stripAnsi(r1.stdout), /solution\.leanui-sln\.json/);
+
+  const r2 = await engine.execute('export FOO=LeanUI_44 && echo "Hello $FOO" > /workspace/note.txt && cat /workspace/note.txt', session);
+  assert.equal(r2.exitCode, 0);
+  assert.match(stripAnsi(r2.stdout), /Hello LeanUI_44/);
+  assert.equal(vfs.exists('/workspace/note.txt'), true);
+
+  const r3 = await engine.execute('tree /workspace -L 2 | grep solution', session);
+  assert.equal(r3.exitCode, 0);
+  assert.match(stripAnsi(r3.stdout), /solution\.leanui-sln\.json/);
+
+  const { suggestions } = completeShellInput('bu', session.cwd, vfs);
+  assert.ok(suggestions.includes('build'));
+
+  const html = renderAnsiToHtml('\x1b[1m\x1b[32mOK\x1b[0m');
+  assert.match(html, /font-weight:700/);
+  assert.match(html, /OK/);
+});
+
+test('Isomorphic LeanUIShellEngine executes full IDE/CLI commands (doctor, build, pkg, verify, sim, debug, git, tui, preview)', async () => {
+  const { engine, session, vfs, previewCalls, getSolution } = createTestShell();
+
+  const doc = await engine.execute('doctor', session);
+  assert.equal(doc.exitCode, 0);
+  assert.match(stripAnsi(doc.stdout), /Workspace Doctor/);
+
+  const targets = await engine.execute('targets --filter react', session);
+  assert.equal(targets.exitCode, 0);
+  assert.match(stripAnsi(targets.stdout), /react/i);
+
+  // Build browser targets (html, react, vue) into /workspace/dist/
+  const bld = await engine.execute('build --target html,react,vue', session);
+  assert.equal(bld.exitCode, 0);
+  assert.match(stripAnsi(bld.stdout), /Built /);
+  assert.ok(vfs.listAllFiles('/workspace/dist/html').length >= 1);
+  assert.ok(vfs.listAllFiles('/workspace/dist/react').length >= 1);
+  assert.ok(vfs.listAllFiles('/workspace/dist/vue').length >= 1);
+
+  // Package init & pack ZIP archive into /workspace/packages/
+  const pInit = await engine.execute('pkg init --name my-counter', session);
+  assert.equal(pInit.exitCode, 0);
+  assert.equal(vfs.exists('/workspace/package.json'), true);
+
+  const pPack = await engine.execute('pkg pack html', session);
+  assert.equal(pPack.exitCode, 0);
+  assert.ok(vfs.listAllFiles('/workspace/packages').some((f) => f.path.endsWith('.zip.manifest.json')));
+
+  // Verify, prove, test
+  const ver = await engine.execute('verify --solution', session);
+  assert.equal(ver.exitCode, 0);
+  const prv = await engine.execute('prove', session);
+  assert.equal(prv.exitCode, 0);
+  const tst = await engine.execute('test', session);
+  assert.equal(tst.exitCode, 0);
+
+  // Simulator & Debugger REPL
+  const sim = await engine.execute('sim dispatch increment', session);
+  assert.equal(sim.exitCode, 0);
+  assert.match(stripAnsi(sim.stdout), /"count"\s*:\s*1/i);
+
+  const dbg = await engine.execute('debug eval "count + 10"', session);
+  assert.equal(dbg.exitCode, 0);
+  assert.match(stripAnsi(dbg.stdout), /11/);
+
+  // Git / VCS (branch, checkout, edit, commit, log)
+  const gStat = await engine.execute('git status', session);
+  assert.equal(gStat.exitCode, 0);
+  const gBr = await engine.execute('git branch feat/tui && git checkout feat/tui', session);
+  assert.equal(gBr.exitCode, 0);
+  const firstNode = getSolution().projects[0].modules[0].graph.nodes[0];
+  firstNode.label = 'Updated Counter Node';
+  const gCommit = await engine.execute('git commit -m "update node label for tui"', session);
+  assert.equal(gCommit.exitCode, 0);
+  const gLog = await engine.execute('git log', session);
+  assert.equal(gLog.exitCode, 0);
+  assert.match(stripAnsi(gLog.stdout), /update node label for tui/);
+
+  // TUI Rendering Engine inside CLI
+  const tui = await engine.execute('tui run --target ratatui --theme dracula --cols 70 --rows 16', session);
+  assert.equal(tui.exitCode, 0);
+  assert.match(stripAnsi(tui.stdout), /Bounded Counter/i);
+
+  // Multi-Preview dispatch
+  const prev = await engine.execute('preview split web_live,tui_live', session);
+  assert.equal(prev.exitCode, 0);
+  assert.deepEqual(previewCalls[0], ['web_live', 'tui_live']);
+});
+
+test('Real Desktop CLI runs doctor, build, vfs tree, and tui run in Node.js terminal', () => {
+  const outDoctor = execFileSync(process.execPath, [CLI_ENTRY, 'doctor'], { encoding: 'utf8' });
+  assert.match(stripAnsi(outDoctor), /Workspace Doctor/);
+
+  const outBuild = execFileSync(process.execPath, [CLI_ENTRY, 'build', '--target', 'html,vue'], { encoding: 'utf8' });
+  assert.match(stripAnsi(outBuild), /Built /);
+
+  const outTui = execFileSync(process.execPath, [CLI_ENTRY, 'tui', 'run', '--target', 'ncurses', '--cols', '68', '--rows', '15'], {
+    encoding: 'utf8'
+  });
+  assert.match(stripAnsi(outTui), /Bounded Counter/i);
+});

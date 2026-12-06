@@ -14,6 +14,7 @@ import './styles/studio-dnd.css';
 import './styles/design-canvas.css';
 import './styles/ui-hierarchy.css';
 import './styles/scm-agent.css';
+import './styles/terminal-preview.css';
 
 import {
   COMPACT_VIEW_CSS,
@@ -279,6 +280,8 @@ import { addModuleToScratchpad, renderScratchpadStage } from './ui/scratchpad-st
 import { invalidateSpatialCanvasCaches, renderSpatialCanvasStage } from './ui/spatial-canvas-stage.js';
 import { openSpatialCanvasWizardModal } from './ui/spatial-canvas-wizard.js';
 import { initRuntimeMonitor, renderRuntimeMonitor } from './ui/runtime-monitor.js';
+import { initMultiPreviewBar, syncMultiPreviewHost } from './ui/preview-renderers.js';
+import { initTerminalPanel, syncTerminalVfs } from './ui/terminal-panel.js';
 import { SolutionExplorerController } from './ui/solution-explorer.js';
 import { getLeanLineForTheorem, getPrimaryLineForNode, type CodeTarget } from './ui/source-map.js';
 import {
@@ -1234,6 +1237,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   renderDebuggerPanel(state, callbacks);
   renderScmPanel(state, callbacks);
   syncAgenticIdeSignals(state);
+  syncTerminalVfs();
   solutionExplorer?.render();
   syncAppTitleInput();
   updateHistoryButtons();
@@ -3428,6 +3432,8 @@ function bootstrap(): void {
   initMcpPanel(state, callbacks, (mcpGraph) => loadSpecGraph(mcpGraph, false));
   initRuntimeMonitor(state, callbacks);
   initDebuggerPanel(state, callbacks);
+  initTerminalPanel(state, callbacks);
+  initMultiPreviewBar(state, callbacks);
   initPreviewUiInspector(state, callbacks);
 
   // Probe both Browser WASM and Local Native Lean 4 backends
@@ -3865,10 +3871,13 @@ function bootstrap(): void {
         }
       });
     } else {
-      if ((effectiveTab === 'console' || effectiveTab === 'debug') && dockManager.layout.zones.bottom.collapsed) {
+      if ((effectiveTab === 'console' || effectiveTab === 'debug' || effectiveTab === 'terminal') && dockManager.layout.zones.bottom.collapsed) {
         dockManager.toggleZoneCollapse('bottom');
       }
       dockManager.focusPanel(effectiveTab as DockPanelId, { promoteFromSplit: true });
+      if (effectiveTab === 'preview') {
+        syncMultiPreviewHost(state, callbacks);
+      }
     }
   };
 
@@ -3886,6 +3895,7 @@ function bootstrap(): void {
             { kind: 'separator' },
             { kind: 'heading', label: 'Verification & Debugging' },
             { id: 'mob_console', icon: '▤', label: 'Verification Console', checked: state.mobileTab === 'console', onSelect: () => setMobileTab('console') },
+            { id: 'mob_terminal', icon: '>_', label: 'Integrated Terminal (CLI & VFS)', checked: state.mobileTab === 'terminal', onSelect: () => setMobileTab('terminal') },
             { id: 'mob_debug', icon: '⌖', label: 'Omnidirectional Debugger', checked: state.mobileTab === 'debug', onSelect: () => setMobileTab('debug') },
             { id: 'mob_proofs', icon: '✓', label: 'Formal Proofs & Visualizer', checked: state.mobileTab === 'proofs', onSelect: () => setMobileTab('proofs') },
             { id: 'mob_monitor', icon: '⏱', label: 'State & Invariant Timeline', checked: state.mobileTab === 'monitor', onSelect: () => setMobileTab('monitor') },
@@ -4593,6 +4603,7 @@ function bootstrap(): void {
       ['debug', '⌖ Omnidirectional Debugger'],
       ['proofs', '✓ Formal Proofs & Visualizer'],
       ['console', '▤ Verification Console'],
+      ['terminal', '>_ Integrated Terminal (Multi-Tab & VFS)'],
       ['mcp', '✦ Agent & MCP']
     ];
     openAnchoredToolbarMenu(
@@ -5101,6 +5112,16 @@ function bootstrap(): void {
     if (mod && !e.shiftKey && key === 'i') {
       e.preventDefault();
       openInlineAgentBar(state, callbacks, { source: 'shortcut-cmd-i' });
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === '`') {
+      e.preventDefault();
+      if (dockManager.layout.zones.bottom.collapsed) {
+        dockManager.toggleZoneCollapse('bottom');
+      }
+      dockManager.focusPanel('terminal');
+      const termInp = document.querySelector<HTMLInputElement>('#panel-terminal .term-cmd-input');
+      termInp?.focus();
       return;
     }
     if (mod && e.shiftKey && key === 'g') {

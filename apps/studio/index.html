@@ -417,6 +417,7 @@
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="debug">⌖ Omnidirectional Debugger</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="proofs">✓ Formal Proofs &amp; Visualizer</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="console">▤ Verification Console</button>
+              <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="terminal">&gt;_ Integrated Terminal (Multi-Tab)</button>
               <button type="button" class="dropdown-item" role="menuitem" data-focus-panel="mcp">Agent &amp; MCP</button>
               <div class="dropdown-heading">Open Code as Document View</div>
               <button type="button" class="dropdown-item" role="menuitem" data-open-code-doc="lean">λ Lean 4 Specification (.lean)</button>
@@ -1217,6 +1218,7 @@
               </div>
               <div class="preview-url" id="previewUrlLabel">leanui://BoundedCounter.html</div>
               <div class="preview-bar-actions">
+                <button type="button" class="preview-renderer-btn" id="previewRendererMenuBtn" aria-haspopup="menu" title="Switch preview renderer (Web UI, Live TUI Engine, Built HTML5, Mobile, Wireframe, State) or open multiple simultaneous previews">▶ Web UI ▾</button>
                 <div class="stage-mode-seg compact" role="group" aria-label="Preview Viewport">
                   <button type="button" class="stage-seg-btn active" data-preview-vp="desktop" title="Desktop Viewport" aria-label="Desktop Viewport">🖥</button>
                   <button type="button" class="stage-seg-btn" data-preview-vp="tablet" title="Tablet Viewport (768px)" aria-label="Tablet Viewport">▭</button>
@@ -1230,6 +1232,7 @@
               </div>
             </div>
             <div class="preview-mount scroller" id="previewMount"></div>
+            <div class="mprev-host" id="multiPreviewHost" hidden></div>
           </div>
         </div>
       </section>
@@ -1479,6 +1482,11 @@
           </div>
         </div>
         <div class="console-body scroller" id="consoleBody"></div>
+      </section>
+
+      <!-- PANEL 8B: Integrated Multi-Terminal, VFS & Full LeanUI CLI -->
+      <section class="dock-panel" id="panel-terminal">
+        <div id="terminalPanelRoot" class="terminal-panel-root"></div>
       </section>
 
       <!-- PANEL 9: Model Context Protocol (MCP) Live Server & Tool Inspector -->

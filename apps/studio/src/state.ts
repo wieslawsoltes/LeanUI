@@ -342,6 +342,7 @@ export interface StudioState {
     | 'scm'
     | 'monitor'
     | 'console'
+    | 'terminal'
     | 'debug'
     | 'lean'
     | 'html'

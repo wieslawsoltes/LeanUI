@@ -475,6 +475,7 @@ const DOCK_PANEL_ICONS: Record<string, UiIconName> = {
   uno: 'unoBolt',
   ferro: 'rustGear',
   console: 'console',
+  terminal: 'console',
   mcp: 'agent',
   scm: 'gitBranch'
 };

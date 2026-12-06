@@ -27,3 +27,5 @@ export * from './templates/index.js';
 export * from './solution/index.js';
 export * from './vcs/index.js';
 export * from './agent/index.js';
+export * from './vfs/index.js';
+export * from './tui/index.js';
