@@ -12,6 +12,7 @@ import {
   cycleDesignAutoLayout,
   deleteDesignNodes,
   dropNodeOntoDesignCanvas,
+  exportDesignFile,
   exportGraphToFigmaBundle,
   generateDesignGraphFromPrompt,
   isDesignLayerContainer,
@@ -2065,16 +2066,54 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
         slot: 'right',
         icon: '⬇',
         label: 'Export',
-        title: 'Export Design (Figma Plugin ZIP, Figma JSON, W3C Tokens, SVG)',
+        title: 'Import & Export Design (Figma .fig, Sketch .sketch, Figma Plugin ZIP, JSON, W3C Tokens, SVG)',
         priority: 1,
         menuScope: 'vd-export-menu',
         getMenuItems: () => [
-          { kind: 'heading', label: 'Design Export Targets' },
+          { kind: 'heading', label: 'Import / Export Studio Dialog' },
+          {
+            id: 'vde_open_interop',
+            icon: '⇄',
+            label: 'Figma & Sketch Import / Export Dialog…',
+            tone: 'accent',
+            onSelect: () => {
+              window.dispatchEvent(new CustomEvent('leanui:open-design-interop', { detail: { initialTab: 'import' } }));
+            }
+          },
+          { kind: 'separator' },
+          { kind: 'heading', label: 'Native Design File Formats' },
+          {
+            id: 'vde_figma_fig',
+            icon: '◈',
+            label: 'Figma Native Binary (.fig)',
+            onSelect: () => {
+              const art = exportDesignFile(
+                { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges },
+                'figma_fig',
+                { mode: vpState.activeMode }
+              );
+              downloadBlob(art.fileName, art.bytes, art.mimeType);
+              callbacks.showToast?.(`⬇ Exported ${art.fileName} (${art.bytes.length} B native fig-kiwi)`, 'ok');
+            }
+          },
+          {
+            id: 'vde_sketch_archive',
+            icon: '◆',
+            label: 'Sketch Native Archive (.sketch)',
+            onSelect: () => {
+              const art = exportDesignFile(
+                { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges },
+                'sketch',
+                { mode: vpState.activeMode }
+              );
+              downloadBlob(art.fileName, art.bytes, art.mimeType);
+              callbacks.showToast?.(`⬇ Exported ${art.fileName} (${art.bytes.length} B Sketch v146)`, 'ok');
+            }
+          },
           {
             id: 'vde_figma_plugin',
             icon: '📦',
             label: 'Figma Plugin ZIP (code.js + manifest.json)',
-            tone: 'accent',
             onSelect: () => {
               const b = getBundle();
               const zip = buildZipArchive({
@@ -2096,6 +2135,20 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
               const b = getBundle();
               downloadBlob(`${b.fileName}.figma.json`, b.figmaDocumentJson, 'application/json');
               callbacks.showToast?.(`⬇ Exported ${b.fileName}.figma.json`, 'ok');
+            }
+          },
+          {
+            id: 'vde_sketch_json',
+            icon: '{}',
+            label: 'Sketch JSON Bundle (.sketch.json)',
+            onSelect: () => {
+              const art = exportDesignFile(
+                { title: state.appTitle || 'Design', nodes: state.nodes, edges: state.edges },
+                'sketch_json',
+                { mode: vpState.activeMode }
+              );
+              downloadBlob(art.fileName, art.bytes, art.mimeType);
+              callbacks.showToast?.(`⬇ Exported ${art.fileName}`, 'ok');
             }
           },
           {

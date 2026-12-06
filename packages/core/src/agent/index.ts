@@ -3,7 +3,8 @@ import { createDefaultNode } from '../graph/operations.js';
 import { applyLayoutMode } from '../graph/layout.js';
 import type { Diagnostic, GraphEdge, GraphNode, SpecGraph } from '../types.js';
 import { cloneGraph, uid } from '../utils.js';
-import { autoFixDesignHeuristics } from '../vector-design/index.js';
+import { auditDesignHeuristics, autoFixDesignHeuristics } from '../vector-design/index.js';
+import { exportDesignFile, exportGraphToSketchJsonBundle } from '../design-interop/index.js';
 import {
   applySingleHunkToGraph,
   commitChanges,
@@ -513,6 +514,41 @@ export function executeBuiltInAgentCommand(
     };
   }
 
+  // 5b. /figma or /sketch — Inspect native .fig (Kiwi) / .sketch (v146) export parity & archive manifest
+  if (lower.startsWith('/figma') || lower.startsWith('/sketch')) {
+    const isSketch = lower.startsWith('/sketch');
+    const artifact = exportDesignFile(workingGraph, isSketch ? 'sketch' : 'figma_fig', { mode: 'Light' });
+    const audit = auditDesignHeuristics(workingGraph, 'Light');
+    const entriesList = (artifact.archiveEntries || [])
+      .map((e) => `- \`${e.path}\` (${e.uncompressedSize} B raw · ${e.compressedSize} B zip)`)
+      .join('\n');
+    const extraStats = isSketch
+      ? (() => {
+          const sk = exportGraphToSketchJsonBundle(workingGraph, { mode: 'Light' });
+          return `${sk.stats.artboards} artboards · ${sk.stats.symbols} symbols · ${sk.stats.instances} instances · ${sk.stats.texts} texts · ${sk.stats.shapes} shapes · ${sk.stats.swatches} swatches`;
+        })()
+      : `Native \`fig-kiwi\` binary stream inside \`${artifact.fileName}\` (${artifact.bytes.length} bytes)`;
+    const formatTitle = isSketch ? 'Sketch Native Archive (.sketch v146)' : 'Figma Native Binary (.fig / fig-kiwi)';
+    const report =
+      `### ${formatTitle} Ready\n` +
+      `- **Module:** \`${ctx.moduleName}\` · **Heuristic Score:** \`${audit.score}/100\` (Grade ${audit.grade})\n` +
+      `- **Artifact:** \`${artifact.fileName}\` (${artifact.bytes.length} bytes)\n` +
+      `- **Summary:** ${extraStats}\n\n` +
+      `#### Archive Entries\n${entriesList}\n\n` +
+      `Use **Export → Figma / Sketch Import & Export…** or CLI \`--${isSketch ? 'export-sketch' : 'export-fig'}\` / \`--${isSketch ? 'import-sketch' : 'import-figma'}\` (or MCP \`${isSketch ? 'export_sketch_design' : 'export_figma_design'}\` / \`${isSketch ? 'import_sketch_design' : 'import_figma_design'}\`).`;
+    return {
+      ok: true,
+      message: `${formatTitle} verified (${artifact.bytes.length} B, Audit ${audit.score}/100).`,
+      markdownReport: report,
+      focusNodeIds: ctx.selectedNodeIds,
+      traceEntry: makeTrace(
+        isSketch ? 'leanui_export_sketch_design' : 'leanui_export_figma_design',
+        `Inspected ${artifact.fileName} (${artifact.bytes.length} B)`,
+        ctx.selectedNodeIds
+      )
+    };
+  }
+
   // 5. /design or /audit — Run deterministic Vector Design Heuristic Auto-Fix as a reviewable ChangeSet
   if (lower.startsWith('/design') || lower.startsWith('/audit') || lower.includes('auto-fix') || lower.includes('spacing') || lower.includes('contrast')) {
     const next = cloneGraph(workingGraph);
@@ -683,7 +719,7 @@ export function executeBuiltInAgentCommand(
   // Default: Contextual summary & guidance + handoff ready for connected ACP/MCP LLM
   const summaryText =
     `Context synced (${ctx.moduleName}, ${ctx.graphStats.nodeCount} nodes, ${ctx.diagnosticSummary.errorCount} errors, branch \`${ctx.vcsSummary.branch}\`). ` +
-    `Use \`/fix\`, \`/prove\`, \`/design\`, \`/add button "Save"\`, \`/diff\`, \`/explain\`, or \`/commit\` — or send to your connected LLM in the Agent Workbench.`;
+    `Use \`/fix\`, \`/prove\`, \`/design\`, \`/figma\`, \`/sketch\`, \`/add button "Save"\`, \`/diff\`, \`/explain\`, or \`/commit\` — or send to your connected LLM in the Agent Workbench.`;
   return {
     ok: true,
     message: summaryText,

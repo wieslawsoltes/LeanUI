@@ -17,7 +17,11 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 67, 'Should expose all 67 full-IDE, macro, vector-design, VCS & agentic MCP tools');
+  assert.equal(toolsRes.result.tools.length, 71, 'Should expose all 71 full-IDE, macro, vector-design, Figma/Sketch interop, VCS & agentic MCP tools');
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'import_figma_design'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'export_sketch_design'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'import_sketch_design'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_design_file'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'leanui_vcs_status'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'leanui_agent_propose_changeset'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'generate_vector_design'));
@@ -462,7 +466,7 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 67);
+  assert.equal(caps.result.structuredContent.toolCount, 71);
   assert.equal(caps.result.structuredContent.nodeKindCount, 87);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module
@@ -1028,4 +1032,73 @@ test('Rule 11 MCP tools: VCS status/branch/diff/commit/log & Agentic Context + C
   assert.equal(allDiffRes.result.structuredContent.allTargets.length, 5);
   assert.ok(allDiffRes.result.structuredContent.allTargets.some((t) => t.hasChanges));
   assert.ok(allDiffRes.result.structuredContent.combinedPatch.includes('diff --git'));
+});
+
+test('MCP Figma (.fig) & Sketch (.sketch) native binary export, inspect, and import tools round-trip cleanly', async () => {
+  const mcp = new LeanUIMcpServer();
+  await mcp.handleRequest({ jsonrpc: '2.0', id: 800, method: 'initialize', params: {} });
+
+  // Load Vector Design SaaS Studio preset
+  await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 801,
+    method: 'tools/call',
+    params: { name: 'load_preset', arguments: { preset: 'vector_design_saas_studio' } }
+  });
+
+  // 1. Export native Figma .fig binary
+  const figExp = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 802,
+    method: 'tools/call',
+    params: { name: 'export_figma_design', arguments: { mode: 'Light' } }
+  });
+  const figData = figExp.result.structuredContent;
+  assert.ok(figData.figBinaryBytes > 500);
+  assert.ok(typeof figData.figBinaryBase64 === 'string' && figData.figBinaryBase64.length > 100);
+  assert.ok(figData.figmaClipboardHtml.includes('<!--(figma)'));
+
+  // 2. Inspect native .fig binary
+  const figInsp = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 803,
+    method: 'tools/call',
+    params: { name: 'inspect_design_file', arguments: { dataBase64: figData.figBinaryBase64, fileName: 'app.fig' } }
+  });
+  assert.equal(figInsp.result.structuredContent.detectedFormat, 'figma_fig_zip');
+  assert.ok(figInsp.result.structuredContent.totalLayers >= 5);
+
+  // 3. Export native Sketch .sketch archive
+  const skExp = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 804,
+    method: 'tools/call',
+    params: { name: 'export_sketch_design', arguments: { mode: 'Light' } }
+  });
+  const skData = skExp.result.structuredContent;
+  assert.ok(skData.sketchArchiveBytes > 500);
+  assert.ok(typeof skData.sketchArchiveBase64 === 'string' && skData.sketchArchiveBase64.length > 100);
+  assert.equal(skData.sketchMeta.version, 146);
+
+  // 4. Import .sketch binary back into active workspace
+  const skImp = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 805,
+    method: 'tools/call',
+    params: { name: 'import_sketch_design', arguments: { sketchBase64: skData.sketchArchiveBase64, fileName: 'app.sketch', applyToActive: true } }
+  });
+  assert.equal(skImp.result.structuredContent.appliedToActive, true);
+  assert.equal(skImp.result.structuredContent.format, 'sketch_archive');
+  assert.ok(skImp.result.structuredContent.stats.frames >= 1);
+
+  // 5. Import .fig binary back into active workspace
+  const figImp = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 806,
+    method: 'tools/call',
+    params: { name: 'import_figma_design', arguments: { figBase64: figData.figBinaryBase64, fileName: 'app.fig', applyToActive: true } }
+  });
+  assert.equal(figImp.result.structuredContent.appliedToActive, true);
+  assert.equal(figImp.result.structuredContent.format, 'figma_fig');
+  assert.ok(figImp.result.structuredContent.stats.components >= 1);
 });

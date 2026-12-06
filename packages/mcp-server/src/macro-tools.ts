@@ -9,10 +9,19 @@ import {
   applyLayoutMode,
   auditDesignHeuristics,
   autoFixDesignHeuristics,
+  base64ToBytes,
+  bytesToBase64,
   cloneGraph,
   clonePreset,
+  exportDesignFile,
   exportGraphToFigmaBundle,
+  exportGraphToFigmaClipboardHtml,
+  exportGraphToSketchJsonBundle,
   generateDesignGraphFromPrompt,
+  importDesignFile,
+  importFigmaToGraph,
+  importSketchToGraph,
+  inspectDesignFile,
   computeFolderClusterGraph,
   computeInitialStateMap,
   computeWcagContrastX10,
@@ -538,11 +547,72 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'export_figma_design',
     description:
-      'Exports the active LeanUI graph (Vector Design nodes, ControlTemplate, or UI View tree) to real Figma-compatible REST JSON (.figma.json), an executable Figma Plugin (code.js + manifest.json), W3C DTCG Design Tokens (.tokens.json), and vector SVG.',
+      'Exports the active LeanUI graph or full Solution to native binary Figma (.fig ZIP + fig-kiwi stream), Figma REST JSON (.figma.json), Figma Clipboard HTML, executable Figma Plugin (code.js + manifest.json), W3C DTCG Design Tokens (.tokens.json), and vector SVG.',
     inputSchema: {
       type: 'object',
       properties: {
-        mode: { type: 'string', enum: ['Light', 'Dark', 'Compact'], description: 'Active variable mode for exported values' }
+        mode: { type: 'string', enum: ['Light', 'Dark', 'Compact'], description: 'Active variable mode for exported values' },
+        scope: { type: 'string', enum: ['module', 'solution'], description: 'Export active module or multi-page Solution .fig archive' },
+        includeBinaryBase64: { type: 'boolean', description: 'When true (default), includes base64-encoded native .fig binary archive' }
+      }
+    }
+  },
+  {
+    name: 'import_figma_design',
+    description:
+      'Imports a Figma design from native binary .fig (base64), raw fig-kiwi binary (base64), Figma REST API JSON (.figma.json), or Figma Clipboard HTML into a verified LeanUI SpecGraph and optionally loads it into the active workspace.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        figBase64: { type: 'string', description: 'Base64-encoded binary .fig archive or raw fig-kiwi stream' },
+        figmaJson: { type: 'string', description: 'Figma REST API JSON string (.figma.json)' },
+        clipboardHtml: { type: 'string', description: 'Figma HTML clipboard snippet containing <!--(figma)...(/figma)-->' },
+        fileName: { type: 'string', description: 'Optional source filename (e.g. "AppDesign.fig")' },
+        pageIndex: { type: 'number', description: 'Zero-based page index to import (default 0)' },
+        autoFixHeuristics: { type: 'boolean', description: 'Run deterministic heuristic auto-fix after import' },
+        applyToActive: { type: 'boolean', description: 'When true (default), replaces the active module graph with the imported design' }
+      }
+    }
+  },
+  {
+    name: 'export_sketch_design',
+    description:
+      'Exports the active LeanUI graph or full multi-page Solution to native binary Sketch (.sketch v146 PKZIP archive with document.json, meta.json, user.json, pages/*.json, previews/preview.png) and structured Sketch JSON bundle.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mode: { type: 'string', enum: ['Light', 'Dark', 'Compact'], description: 'Active variable mode for exported colors/styles' },
+        scope: { type: 'string', enum: ['module', 'solution'], description: 'Export active module or multi-page Solution .sketch archive' },
+        includeBinaryBase64: { type: 'boolean', description: 'When true (default), includes base64-encoded native .sketch binary archive' }
+      }
+    }
+  },
+  {
+    name: 'import_sketch_design',
+    description:
+      'Imports a native Sketch (.sketch PKZIP archive as base64) or Sketch JSON bundle into a verified LeanUI SpecGraph (preserving artboards, symbolMasters, symbolInstances, shared swatches, Bezier vector paths, typography, fills, borders, shadows & Auto-Layout) and optionally loads it into the active workspace.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sketchBase64: { type: 'string', description: 'Base64-encoded native .sketch ZIP archive' },
+        sketchJson: { type: 'string', description: 'Raw Sketch JSON bundle/page string' },
+        fileName: { type: 'string', description: 'Optional source filename (e.g. "AppDesign.sketch")' },
+        pageIndex: { type: 'number', description: 'Zero-based page index to import (default 0)' },
+        autoFixHeuristics: { type: 'boolean', description: 'Run deterministic heuristic auto-fix after import' },
+        applyToActive: { type: 'boolean', description: 'When true (default), replaces the active module graph with the imported design' }
+      }
+    }
+  },
+  {
+    name: 'inspect_design_file',
+    description:
+      'Auto-detects and inspects any Figma (.fig, .figma.json, clipboard) or Sketch (.sketch, .sketch.json) file without mutating the workspace — returns detected format, archive entries, pages, layer counts, components/symbols, and variables/swatches.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dataBase64: { type: 'string', description: 'Base64-encoded binary .fig or .sketch file' },
+        text: { type: 'string', description: 'UTF-8 JSON or Figma clipboard HTML string' },
+        fileName: { type: 'string', description: 'Optional filename hint' }
       }
     }
   }
@@ -2235,10 +2305,18 @@ export async function handleExtraMcpTool(
     case 'export_figma_design': {
       const g = ctx.getGraph();
       const mode = args.mode === 'Dark' || args.mode === 'Compact' ? args.mode : 'Light';
+      const scope = args.scope === 'solution' ? 'solution' : 'module';
       const bundle = exportGraphToFigmaBundle(g, mode);
+      const figArtifact = exportDesignFile(scope === 'solution' ? ctx.getSolution() : g, 'figma_fig', { mode });
+      const includeBin = args.includeBinaryBase64 !== false;
       return toolJsonResult({
-        fileName: bundle.fileName,
+        fileName: figArtifact.fileName,
+        scope,
         stats: bundle.stats,
+        figBinaryBytes: figArtifact.bytes.length,
+        figArchiveEntries: figArtifact.archiveEntries,
+        ...(includeBin ? { figBinaryBase64: bytesToBase64(figArtifact.bytes) } : {}),
+        figmaClipboardHtml: exportGraphToFigmaClipboardHtml(g, { mode }),
         figmaDocumentJsonBytes: bundle.figmaDocumentJson.length,
         figmaPluginCodeBytes: bundle.figmaPluginCode.length,
         figmaPluginManifest: JSON.parse(bundle.figmaPluginManifest),
@@ -2246,6 +2324,110 @@ export async function handleExtraMcpTool(
         figmaDocumentJson: bundle.figmaDocumentJson,
         figmaPluginCode: bundle.figmaPluginCode,
         designSvg: bundle.designSvg
+      });
+    }
+
+    case 'import_figma_design': {
+      const rawInput = args.figBase64
+        ? base64ToBytes(String(args.figBase64))
+        : args.clipboardHtml
+          ? String(args.clipboardHtml)
+          : String(args.figmaJson || '');
+      if (!rawInput || (typeof rawInput === 'string' && !rawInput.trim())) {
+        return toolJsonResult({ error: 'import_figma_design requires one of figBase64, figmaJson, or clipboardHtml.' }, true);
+      }
+      const imported = importFigmaToGraph(rawInput, {
+        fileName: typeof args.fileName === 'string' ? args.fileName : 'imported.fig',
+        pageIndex: typeof args.pageIndex === 'number' ? args.pageIndex : 0,
+        autoFixHeuristics: Boolean(args.autoFixHeuristics)
+      });
+      const applyToActive = args.applyToActive !== false;
+      if (applyToActive) {
+        ctx.setGraph(imported.graph);
+        ctx.syncActiveGraphToSolution();
+      }
+      return toolJsonResult({
+        appliedToActive: applyToActive,
+        format: imported.format,
+        summary: imported.summary,
+        stats: imported.stats,
+        auditScore: imported.audit.score,
+        auditGrade: imported.audit.grade,
+        warnings: imported.warnings,
+        pageCount: imported.pageGraphs.length,
+        nodeCount: imported.graph.nodes.length,
+        edgeCount: imported.graph.edges.length
+      });
+    }
+
+    case 'export_sketch_design': {
+      const g = ctx.getGraph();
+      const mode = args.mode === 'Dark' || args.mode === 'Compact' ? args.mode : 'Light';
+      const scope = args.scope === 'solution' ? 'solution' : 'module';
+      const artifact = exportDesignFile(scope === 'solution' ? ctx.getSolution() : g, 'sketch', { mode });
+      const jsonBundle = exportGraphToSketchJsonBundle(g, { mode });
+      const includeBin = args.includeBinaryBase64 !== false;
+      return toolJsonResult({
+        fileName: artifact.fileName,
+        scope,
+        stats: jsonBundle.stats,
+        sketchArchiveBytes: artifact.bytes.length,
+        sketchArchiveEntries: artifact.archiveEntries,
+        ...(includeBin ? { sketchArchiveBase64: bytesToBase64(artifact.bytes) } : {}),
+        sketchMeta: jsonBundle.meta,
+        sketchDocumentSummary: {
+          pageCount: Object.keys(jsonBundle.pages).length,
+          swatchCount: jsonBundle.stats.swatches
+        }
+      });
+    }
+
+    case 'import_sketch_design': {
+      const rawInput = args.sketchBase64
+        ? base64ToBytes(String(args.sketchBase64))
+        : String(args.sketchJson || '');
+      if (!rawInput || (typeof rawInput === 'string' && !rawInput.trim())) {
+        return toolJsonResult({ error: 'import_sketch_design requires either sketchBase64 or sketchJson.' }, true);
+      }
+      const imported = importSketchToGraph(rawInput, {
+        fileName: typeof args.fileName === 'string' ? args.fileName : 'imported.sketch',
+        pageIndex: typeof args.pageIndex === 'number' ? args.pageIndex : 0,
+        autoFixHeuristics: Boolean(args.autoFixHeuristics)
+      });
+      const applyToActive = args.applyToActive !== false;
+      if (applyToActive) {
+        ctx.setGraph(imported.graph);
+        ctx.syncActiveGraphToSolution();
+      }
+      return toolJsonResult({
+        appliedToActive: applyToActive,
+        format: imported.format,
+        summary: imported.summary,
+        stats: imported.stats,
+        auditScore: imported.audit.score,
+        auditGrade: imported.audit.grade,
+        warnings: imported.warnings,
+        pageCount: imported.pageGraphs.length,
+        nodeCount: imported.graph.nodes.length,
+        edgeCount: imported.graph.edges.length
+      });
+    }
+
+    case 'inspect_design_file': {
+      const rawInput = args.dataBase64 ? base64ToBytes(String(args.dataBase64)) : String(args.text || '');
+      if (!rawInput || (typeof rawInput === 'string' && !rawInput.trim())) {
+        return toolJsonResult({ error: 'inspect_design_file requires dataBase64 or text.' }, true);
+      }
+      const info = inspectDesignFile(rawInput, typeof args.fileName === 'string' ? args.fileName : 'design');
+      return toolJsonResult({
+        detectedFormat: info.detectedFormat,
+        documentName: info.document.documentName,
+        schemaVersion: info.document.schemaVersion,
+        totalLayers: info.totalLayers,
+        variableCount: info.document.variables.length,
+        pageSummaries: info.pageSummaries,
+        archiveEntries: info.archiveEntries,
+        warnings: info.document.warnings
       });
     }
 

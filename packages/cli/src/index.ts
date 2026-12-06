@@ -9,7 +9,9 @@ import {
   SOLUTION_TEMPLATES,
   createDefaultSolution,
   createSolutionFromTemplate,
+  exportDesignFile,
   getAllModules,
+  importDesignFile,
   parseAndNormalizeSolution,
   resolveModuleGraph,
   sanitizeIdent,
@@ -81,6 +83,13 @@ interface CliOptions {
   exportAllZip?: string;
   targetOptions: CodegenTargetConfigMap;
   targetProjects: Array<{ targetId: string; outPath: string }>;
+  importDesign?: string;
+  exportFigOut?: string;
+  exportFigmaJsonOut?: string;
+  exportSketchOut?: string;
+  exportSketchJsonOut?: string;
+  designMode: 'Light' | 'Dark' | 'Compact';
+  pageIndex: number;
   leanProjectDir: string;
   checkOnly: boolean;
   verifyLean: boolean;
@@ -101,6 +110,8 @@ function parseArgs(argv: string[]): CliOptions {
     targets: [],
     targetOptions: {},
     targetProjects: [],
+    designMode: 'Light',
+    pageIndex: 0,
     leanProjectDir: 'lean',
     checkOnly: false,
     verifyLean: false,
@@ -161,6 +172,18 @@ function parseArgs(argv: string[]): CliOptions {
     else if (arg === '--watch' || arg === '-w') opts.watchMode = true;
     else if (arg === '--preset' && argv[i + 1]) opts.preset = argv[++i] as PresetKey;
     else if (arg === '--input' && argv[i + 1]) opts.input = argv[++i];
+    else if ((arg === '--import-design' || arg === '--import-figma' || arg === '--import-sketch') && argv[i + 1]) {
+      opts.importDesign = argv[++i];
+    } else if (arg === '--export-fig' && argv[i + 1]) opts.exportFigOut = argv[++i];
+    else if (arg === '--export-figma-json' && argv[i + 1]) opts.exportFigmaJsonOut = argv[++i];
+    else if (arg === '--export-sketch' && argv[i + 1]) opts.exportSketchOut = argv[++i];
+    else if (arg === '--export-sketch-json' && argv[i + 1]) opts.exportSketchJsonOut = argv[++i];
+    else if (arg === '--design-mode' && argv[i + 1]) {
+      const m = argv[++i];
+      opts.designMode = m === 'Dark' || m === 'Compact' ? m : 'Light';
+    } else if (arg === '--page-index' && argv[i + 1]) {
+      opts.pageIndex = Math.max(0, Number.parseInt(argv[++i], 10) || 0);
+    }
     else if (arg === '--solution' && argv[i + 1]) opts.solution = argv[++i];
     else if (arg === '--new-solution' && argv[i + 1]) opts.newSolutionTemplate = argv[++i];
     else if (arg === '--name' && argv[i + 1]) opts.solutionName = argv[++i];
@@ -203,6 +226,9 @@ Usage:
   leanui --preset <${presetKeys}> [--winui-project <dir|zip>] [--wpf-project <dir|zip>] [--maui-project <dir|zip>] [--swiftui-project <dir|zip>] [--qt-project <dir|zip>] [--gtk-project <dir|zip>] [--check] [--format text|json]
   leanui --all [--lean-dir <dir>] [--html-dir <dir>] [--tsx-dir <dir>] [--uno-dir <dir>] [--verify-lean] [--format text|json]
   leanui --input <spec.leanui.json> [--targets <all|ids>] [--export-dir <dir>] [--export-all-zip <out.zip>] [--watch] [--format text|json]
+  leanui --import-figma <file.fig|file.figma.json> [--out <spec.leanui.json>] [--export-sketch <out.sketch>] [--targets <all|ids>] [--export-dir <dir>]
+  leanui --import-sketch <file.sketch|file.sketch.json> [--out <spec.leanui.json>] [--export-fig <out.fig>] [--targets <all|ids>] [--export-dir <dir>]
+  leanui --preset <${presetKeys}> [--export-fig <out.fig>] [--export-figma-json <out.figma.json>] [--export-sketch <out.sketch>] [--export-sketch-json <out.sketch.json>] [--design-mode Light|Dark|Compact]
   leanui --new-solution <${slnTpls}> [--name <SolutionName>] --out <app.leanui-sln.json> [--format text|json]
   leanui --solution <app.leanui-sln.json> [--targets <all|ids>] [--export-dir <dir>] [--export-all-zip <out.zip>] [--prototype <out.html>] [--check] [--watch] [--format text|json]
   leanui --default-solution [--targets <all|ids>] [--export-dir <dir>] [--export-all-zip <out.zip>] [--prototype <out.html>] [--check] [--format text|json]
@@ -445,6 +471,38 @@ function processGraph(
       emittedFiles.push(outZip);
       if (opts.format === 'text') console.log(`  → Wrote Multi-Target Export-All ZIP (${ids.length} targets): ${outZip}`);
     }
+    if (opts.exportFigOut) {
+      const art = exportDesignFile(graph, 'figma_fig', { mode: opts.designMode, fileName: name });
+      const out = resolve(opts.exportFigOut);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, art.bytes);
+      emittedFiles.push(out);
+      if (opts.format === 'text') console.log(`  → Wrote Figma Native Binary (.fig, ${art.bytes.length} bytes): ${out}`);
+    }
+    if (opts.exportFigmaJsonOut) {
+      const art = exportDesignFile(graph, 'figma_json', { mode: opts.designMode, fileName: name });
+      const out = resolve(opts.exportFigmaJsonOut);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, art.bytes);
+      emittedFiles.push(out);
+      if (opts.format === 'text') console.log(`  → Wrote Figma REST JSON: ${out}`);
+    }
+    if (opts.exportSketchOut) {
+      const art = exportDesignFile(graph, 'sketch', { mode: opts.designMode, fileName: name });
+      const out = resolve(opts.exportSketchOut);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, art.bytes);
+      emittedFiles.push(out);
+      if (opts.format === 'text') console.log(`  → Wrote Sketch Native Archive (.sketch, ${art.bytes.length} bytes): ${out}`);
+    }
+    if (opts.exportSketchJsonOut) {
+      const art = exportDesignFile(graph, 'sketch_json', { mode: opts.designMode, fileName: name });
+      const out = resolve(opts.exportSketchJsonOut);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, art.bytes);
+      emittedFiles.push(out);
+      if (opts.format === 'text') console.log(`  → Wrote Sketch JSON Bundle: ${out}`);
+    }
   }
 
   return {
@@ -670,6 +728,22 @@ function processSolution(solution: LeanUISolution, opts: CliOptions): {
       emittedFiles.push(outZip);
       if (opts.format === 'text') console.log(`  → Wrote Solution Multi-Target Export-All ZIP (${ids.length} targets): ${outZip}`);
     }
+    if (opts.exportFigOut) {
+      const art = exportDesignFile(solution, 'figma_fig', { mode: opts.designMode, fileName: solution.name });
+      const out = resolve(opts.exportFigOut);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, art.bytes);
+      emittedFiles.push(out);
+      if (opts.format === 'text') console.log(`  → Wrote Multi-Page Solution Figma Binary (.fig, ${art.bytes.length} bytes): ${out}`);
+    }
+    if (opts.exportSketchOut) {
+      const art = exportDesignFile(solution, 'sketch', { mode: opts.designMode, fileName: solution.name });
+      const out = resolve(opts.exportSketchOut);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, art.bytes);
+      emittedFiles.push(out);
+      if (opts.format === 'text') console.log(`  → Wrote Multi-Page Solution Sketch Archive (.sketch, ${art.bytes.length} bytes): ${out}`);
+    }
   }
 
   return {
@@ -763,7 +837,34 @@ function runOnce(opts: CliOptions): boolean {
   }
 
   const graphs: SpecGraph[] = [];
-  if (opts.input) {
+  let importDesignReport: Record<string, unknown> | undefined;
+  if (opts.importDesign) {
+    const absPath = resolve(opts.importDesign);
+    const rawBuf = readFileSync(absPath);
+    const bytes = new Uint8Array(rawBuf.buffer, rawBuf.byteOffset, rawBuf.byteLength);
+    const imported = importDesignFile(bytes, {
+      fileName: absPath.split(/[\\/]/).pop() || 'design',
+      pageIndex: opts.pageIndex
+    });
+    if (opts.outPath) {
+      const outFile = resolve(opts.outPath);
+      mkdirSync(dirname(outFile), { recursive: true });
+      writeFileSync(outFile, JSON.stringify(imported.graph, null, 2), 'utf8');
+      if (opts.format === 'text') console.log(`  → Imported ${imported.format} -> LeanUI SpecGraph: ${outFile}`);
+    } else if (opts.format === 'text') {
+      console.log(`  → ${imported.summary}`);
+    }
+    importDesignReport = {
+      sourceFile: absPath,
+      detectedFormat: imported.format,
+      stats: imported.stats,
+      auditScore: imported.audit.score,
+      warnings: imported.warnings,
+      summary: imported.summary,
+      ...(opts.outPath ? { outFile: resolve(opts.outPath) } : {})
+    };
+    graphs.push(imported.graph);
+  } else if (opts.input) {
     const raw = readFileSync(resolve(opts.input), 'utf8');
     graphs.push(JSON.parse(raw) as SpecGraph);
   } else if (opts.preset) {
@@ -814,6 +915,7 @@ function runOnce(opts: CliOptions): boolean {
           totalErrors: reports.reduce((s, r) => s + r.errorCount, 0),
           totalWarnings: reports.reduce((s, r) => s + r.warningCount, 0),
           ...(leanVerified !== undefined ? { leanVerified } : {}),
+          ...(importDesignReport ? { importDesign: importDesignReport } : {}),
           graphs: reports
         },
         null,

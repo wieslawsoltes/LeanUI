@@ -195,6 +195,11 @@ import {
 import { renderVerificationUI } from './ui/console.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { openDiagramExportDialog } from './ui/diagram-export.js';
+import {
+  downloadQuickDesignExport,
+  openDesignInteropDialog,
+  type OpenDesignInteropOptions
+} from './ui/design-interop-dialog.js';
 import { DockManager, type DockPanelId, type DockPresetKey } from './ui/dock-manager.js';
 import { DocumentTabsController } from './ui/doc-tabs.js';
 import {
@@ -3481,6 +3486,96 @@ function bootstrap(): void {
   document.getElementById('exportAllTargetsZipBtn')?.addEventListener('click', () => {
     document.getElementById('exportMenu')?.classList.remove('open');
     downloadExportAllZip(state, [...ALL_CODE_TARGETS], 'module');
+  });
+
+  const openInterop = (opts: OpenDesignInteropOptions = {}) => {
+    openDesignInteropDialog(
+      state,
+      {
+        studioCallbacks: callbacks,
+        onLoadImportedGraph: (result, destination) => {
+          if (destination === 'replace') {
+            loadSpecGraph(result.graph, false);
+            setCenterStageMode('design_split');
+            showToast(result.summary);
+            return;
+          }
+          const targetProject = state.solution.projects[0];
+          if (!targetProject) {
+            loadSpecGraph(result.graph, false);
+            setCenterStageMode('design_split');
+            showToast(result.summary);
+            return;
+          }
+          const itemsToAdd =
+            destination === 'all_pages'
+              ? result.pageGraphs
+              : [{ pageName: result.stats.importedPageName || result.graph.title, graph: result.graph }];
+          let lastModId = '';
+          for (const item of itemsToAdd) {
+            const modId = `mod_imp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+            const modName = sanitizeIdent(item.pageName || item.graph.title || 'ImportedDesign', 'ImportedDesign');
+            targetProject.modules.push({
+              id: modId,
+              projectId: targetProject.id,
+              name: modName,
+              kind: 'screen',
+              folder: 'Views',
+              tags: ['imported', result.format],
+              description: `Imported from ${result.format} (${result.document.fileName})`,
+              graph: item.graph
+            });
+            lastModId = modId;
+          }
+          if (lastModId) {
+            openModuleTab(lastModId);
+            setCenterStageMode('design_split');
+          }
+          solutionExplorer?.render();
+          showToast(
+            destination === 'all_pages'
+              ? `Imported ${itemsToAdd.length} page(s) from ${result.document.fileName} into Solution`
+              : result.summary
+          );
+        }
+      },
+      opts
+    );
+  };
+
+  document.getElementById('openDesignInteropBtn')?.addEventListener('click', () => {
+    document.getElementById('exportMenu')?.classList.remove('open');
+    openInterop({ initialTab: 'export' });
+  });
+  document.getElementById('importDesignFileBtn')?.addEventListener('click', () => {
+    document.getElementById('exportMenu')?.classList.remove('open');
+    openInterop({ initialTab: 'import' });
+  });
+  document.getElementById('exportFigmaBinaryBtn')?.addEventListener('click', () => {
+    document.getElementById('exportMenu')?.classList.remove('open');
+    downloadQuickDesignExport(state, 'figma_fig', 'module', 'Light');
+  });
+  document.getElementById('exportSketchArchiveBtn')?.addEventListener('click', () => {
+    document.getElementById('exportMenu')?.classList.remove('open');
+    downloadQuickDesignExport(state, 'sketch', 'module', 'Light');
+  });
+  window.addEventListener('leanui:open-design-interop', (ev) => {
+    const detail = (ev as CustomEvent<OpenDesignInteropOptions>).detail || {};
+    openInterop(detail);
+  });
+  // Global drag-and-drop for native .fig / .sketch / .figma.json files anywhere on Studio
+  window.addEventListener('dragover', (e) => {
+    if (e.dataTransfer?.types.includes('Files')) {
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('drop', (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    if (!file || !/\.(fig|sketch|figma\.json|sketch\.json)$/i.test(file.name)) return;
+    e.preventDefault();
+    void file.arrayBuffer().then((buf) => {
+      openInterop({ initialTab: 'import', initialFile: { name: file.name, bytes: new Uint8Array(buf) } });
+    });
   });
   document.getElementById('docSplitMenuBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();

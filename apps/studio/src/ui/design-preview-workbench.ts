@@ -1,5 +1,6 @@
 import {
   auditDesignHeuristics,
+  exportDesignFile,
   exportGraphToFigmaBundle,
   projectGraphToDesignScene,
   type DesignArtboardViewNode,
@@ -80,10 +81,28 @@ export function mountDesignArtboardWorkbench(
           { kind: 'separator' },
           { kind: 'heading', label: 'Export Design' },
           {
+            id: 'da_figma_fig',
+            icon: '◈',
+            label: 'Figma Native Binary (.fig)',
+            tone: 'accent',
+            onSelect: () => {
+              const art = exportDesignFile(graph, 'figma_fig', { mode: activeMode });
+              downloadFile(art.fileName, art.bytes, art.mimeType);
+            }
+          },
+          {
+            id: 'da_sketch',
+            icon: '◆',
+            label: 'Sketch Native Archive (.sketch)',
+            onSelect: () => {
+              const art = exportDesignFile(graph, 'sketch', { mode: activeMode });
+              downloadFile(art.fileName, art.bytes, art.mimeType);
+            }
+          },
+          {
             id: 'da_figma_zip',
             icon: '📦',
             label: 'Figma Plugin ZIP',
-            tone: 'accent',
             onSelect: () => {
               const zip = buildZipArchive({
                 'manifest.json': bundle.figmaPluginManifest,

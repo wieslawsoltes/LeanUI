@@ -216,3 +216,68 @@ test('CLI --list-targets, --targets all --export-all-zip, and --target-opt work 
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+
+test('CLI exports and imports native Figma (.fig) and Sketch (.sketch) binary files end-to-end', () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'leanui-cli-design-interop-'));
+  try {
+    const figOut = join(tmpDir, 'saas.fig');
+    const sketchOut = join(tmpDir, 'saas.sketch');
+    const reimportedSpec = join(tmpDir, 'reimported.leanui.json');
+    const crossSketchOut = join(tmpDir, 'from-fig.sketch');
+
+    const expOut = execFileSync(
+      process.execPath,
+      [
+        CLI_BIN,
+        '--preset',
+        'vector_design_saas_studio',
+        '--export-fig',
+        figOut,
+        '--export-sketch',
+        sketchOut,
+        '--format',
+        'json'
+      ],
+      { encoding: 'utf8' }
+    );
+    const expParsed = JSON.parse(expOut);
+    assert.equal(expParsed.ok, true);
+    assert.ok(existsSync(figOut), 'Native .fig binary should be created');
+    assert.ok(existsSync(sketchOut), 'Native .sketch archive should be created');
+    assert.equal(readFileSync(figOut)[0], 0x50);
+    assert.equal(readFileSync(sketchOut)[0], 0x50);
+
+    const impFigOut = execFileSync(
+      process.execPath,
+      [
+        CLI_BIN,
+        '--import-figma',
+        figOut,
+        '--out',
+        reimportedSpec,
+        '--export-sketch',
+        crossSketchOut,
+        '--format',
+        'json'
+      ],
+      { encoding: 'utf8' }
+    );
+    const impFigParsed = JSON.parse(impFigOut);
+    assert.equal(impFigParsed.ok, true);
+    assert.equal(impFigParsed.importDesign.detectedFormat, 'figma_fig');
+    assert.ok(existsSync(reimportedSpec));
+    assert.ok(existsSync(crossSketchOut));
+
+    const impSketchOut = execFileSync(
+      process.execPath,
+      [CLI_BIN, '--import-sketch', sketchOut, '--check', '--format', 'json'],
+      { encoding: 'utf8' }
+    );
+    const impSketchParsed = JSON.parse(impSketchOut);
+    assert.equal(impSketchParsed.ok, true);
+    assert.equal(impSketchParsed.importDesign.detectedFormat, 'sketch_archive');
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
