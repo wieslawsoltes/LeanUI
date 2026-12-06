@@ -949,7 +949,8 @@ export function generateFerroUIRs(graph: SpecGraph, options: FerroUICodeOptions 
       case 'os_integration_workbench':
       case 'hw_mobile_workbench':
       case 'ui_virtual_list':
-      case 'ui_framework_workbench': {
+      case 'ui_framework_workbench':
+      case 'test_workbench_view': {
         const lbl = rsStr(`${node.kind} · ${node.title || node.name}`);
         const tb =
           syntax === 'rsx'

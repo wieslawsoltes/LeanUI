@@ -557,7 +557,7 @@ export function generateReactTsx(graph: SpecGraph): string {
     if (node.kind === 'design_artboard_view' || node.kind === 'design_system_board') {
       return `${pad}<LeanUiDesignArtboardView title={${JSON.stringify(node.title)}} />`;
     }
-    if (node.kind === 'os_integration_workbench' || node.kind === 'hw_mobile_workbench' || node.kind === 'ui_virtual_list' || node.kind === 'ui_framework_workbench') {
+    if (node.kind === 'os_integration_workbench' || node.kind === 'hw_mobile_workbench' || node.kind === 'ui_virtual_list' || node.kind === 'ui_framework_workbench' || node.kind === 'test_workbench_view') {
       return `${pad}<section data-ux-view={${JSON.stringify(node.kind)}} className="leanui-os-hw-card"><strong>{${JSON.stringify(node.title || node.name)}}</strong></section>`;
     }
     if (node.kind === 'ui_atom') {

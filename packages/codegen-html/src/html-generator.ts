@@ -515,6 +515,9 @@ export function generateStandaloneHtml(graph: SpecGraph): string {
     if (node.kind === 'ui_framework_workbench') {
       return `${pad}<section data-framework-ux-workbench="${escapeHtml(node.name)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc"><strong>${escapeHtml(node.title || node.name)}</strong><div style="font-size:12px;color:#475569;margin-top:4px">Declarative Springs · Router &amp; Deep Links · A11y/i18n/RTL · Breakpoints &amp; Overlays · Async Suspense</div></section>`;
     }
+    if (node.kind === 'test_workbench_view') {
+      return `${pad}<section data-test-workbench="${escapeHtml(node.name)}" style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc"><strong>🧪 ${escapeHtml(node.title || node.name)}</strong><div style="font-size:12px;color:#475569;margin-top:4px">Automated Unit · Headless UI · Visual Raster Diff · UI/Logic Tree Diff · 44-Target E2E</div></section>`;
+    }
     if (node.kind === 'design_system_board') {
       return `${pad}<section data-design-system="${escapeHtml(node.name)}" data-title="${escapeHtml(node.title || node.name)}"></section>`;
     }

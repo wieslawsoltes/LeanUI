@@ -82,7 +82,7 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
     params: { uri: 'leanui://node-kinds' }
   });
   const kinds = JSON.parse(nodeKindsRead.result.contents[0].text);
-  assert.equal(kinds.length, 234, 'All 234 LeanUI node kinds must be exposed via MCP resource');
+  assert.equal(kinds.length, 246, 'All 246 LeanUI node kinds must be exposed via MCP resource');
 
   const provRes = await mcp.handleRequest({
     jsonrpc: '2.0',
@@ -469,7 +469,7 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
   assert.equal(caps.result.structuredContent.toolCount, 76);
-  assert.equal(caps.result.structuredContent.nodeKindCount, 234);
+  assert.equal(caps.result.structuredContent.nodeKindCount, 246);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module
   await mcp.handleRequest({
@@ -1146,7 +1146,7 @@ test('MCP OS Integration, Hardware, Mobile & Multi-Touch tools inspect and simul
     params: { name: 'inspect_codegen_coverage', arguments: {} }
   });
   assert.equal(cov.result.structuredContent.coverage.coveragePct, 100);
-  assert.equal(cov.result.structuredContent.totalCatalogKinds, 234);
+  assert.equal(cov.result.structuredContent.totalCatalogKinds, 246);
 
   // Also test inspect_framework_ux & simulate_framework_ux_event on framework_ux_studio preset
   await mcp.handleRequest({

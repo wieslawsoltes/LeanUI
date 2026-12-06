@@ -1203,6 +1203,9 @@ function emitModuleBody(
     if (node.kind === 'ui_framework_workbench') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`UiFrameworkWorkbench(${node.name})`)})`;
     }
+    if (node.kind === 'test_workbench_view') {
+      return `${pad}.text "section" (fun _ => ${JSON.stringify(`TestWorkbenchView(${node.name})`)})`;
+    }
     if (node.kind === 'design_system_board') {
       return `${pad}.text "section" (fun _ => ${JSON.stringify(`DesignSystemBoard(${node.name})`)})`;
     }
@@ -2001,6 +2004,9 @@ function emitModuleBody(
       }
       if (node.kind === 'ui_framework_workbench') {
         return `${pad}.text "section" ${JSON.stringify(`UiFrameworkWorkbench(${node.name})`)} "" "" none`;
+      }
+      if (node.kind === 'test_workbench_view') {
+        return `${pad}.text "section" ${JSON.stringify(`TestWorkbenchView(${node.name})`)} "" "" none`;
       }
       if (node.kind === 'design_system_board') {
         return `${pad}.text "section" ${JSON.stringify(`DesignSystemBoard(${node.name})`)} "" "" none`;
