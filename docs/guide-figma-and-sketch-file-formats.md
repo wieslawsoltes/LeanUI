@@ -2,6 +2,8 @@
 
 LeanUI includes a **zero-dependency, full read/write native file format engine** (`packages/core/src/design-interop/`) for both **Figma** and **Sketch** that runs identically in the browser (LeanUI Studio), Node.js CLI (`@leanui/cli`), and MCP Agent Server (`@leanui/mcp-server`).
 
+<!-- diagram: export-figma-sketch-office | Native Binary Figma (.fig) & Sketch (.sketch) Read/Write Codec Pipeline alongside Diagrams & Office OpenXML -->
+
 ---
 
 ## Supported File Formats

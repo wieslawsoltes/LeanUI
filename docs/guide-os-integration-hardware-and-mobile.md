@@ -2,6 +2,8 @@
 
 LeanUI provides a complete, **Rule 8 atomic-backed**, **formally verified** OS Integration, Hardware Peripheral, Mobile & Multi-Touch system spanning **all 26 CodeGen targets**, LeanUI Studio Live Preview, CLI, and MCP Agent tooling.
 
+<!-- diagram: export-companion-parity | OsHardwareBridge Companion Runtime Compilation Across All 26 Targets -->
+
 ---
 
 ## 12-Node Stratification

@@ -1,9 +1,9 @@
 # Welcome to LeanUI Documentation
 
-**LeanUI** is a visual IDE and formal verification framework for building reliable, accessible applications. Design your app's data, domain, state, logic, UI, 2D/3D graphics, rich documents, media DSP pipelines, Office Ribbons, banded reports, provable forms, and full Office OpenXML/PDF packages visually — **prove invariants mathematically with Lean 4**, inspect in **3D CAD Explode & 3D Orbit**, test at **10,000+ view scale**, and export clean **HTML**, **React TSX**, **Uno 7 (C#)**, **FerroUI (Rust)**, and **Lean 4** code.
+**LeanUI** is a visual IDE and formal verification framework for building reliable, accessible applications. Design your app's data, domain, state, logic, UI, OS/hardware/mobile integrations, cross-framework UX patterns, 2D/3D graphics, rich documents, media DSP pipelines, Office Ribbons, banded reports, provable forms, and full Office OpenXML/PDF packages visually — **prove invariants mathematically with Lean 4**, inspect in **3D CAD Explode & 3D Orbit**, test at **10,000+ view scale**, and export idiomatic code to **all 26 native targets** (Web, Mobile, .NET, Native OS Desktop, Rust, Systems/Mainframe & x86-64 Win32 Assembly) plus native binary **Figma (`.fig`)** and **Sketch (`.sketch`)** files.
 
 > [!TIP]
-> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all **68 guides & articles**, **196 node kinds**, and **128 verifier rules** instantaneously.
+> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all **111 guides & articles**, **26 export targets**, **234 node kinds**, and **76 MCP tools** instantaneously.
 
 ---
 
@@ -12,34 +12,52 @@
 Think of LeanUI as one connected workspace where every view looks at the same single source of truth:
 
 ```text
-  1. DATA, DOMAIN & STATE      2. LOGIC & PROOFS            3. UI, CONTROLS & MEDIA
+  1. DATA, DOMAIN & STATE      2. LOGIC & PROOFS            3. UI, OS/HW & MEDIA
   ┌──────────────────┐         ┌──────────────────┐         ┌────────────────────────┐
   │ Data Sources     │────────▶│ Computed & FSM   │────────▶│ Style & Resource i18n  │
-  │ Domain, ORM & DI │         │ Actions & Rules  │         │ Control Templates      │
-  │ State & Lists    │◀────────│ Lean 4 Theorems  │         │ 184 Typed Node Kinds   │
+  │ Domain, ORM & DI │         │ Actions & Rules  │         │ OS, Hardware & Mobile  │
+  │ State & Lists    │◀────────│ Lean 4 Theorems  │         │ 234 Typed Node Kinds   │
   └──────────────────┘         └──────────────────┘         │ Atomic->Composite->UI  │
            │                            │                   └────────────────────────┘
            └────────────────────────────┼──────────────────────────────┘
                                         ▼
-  4. INSPECT, TEST & SHIP (5 CODEGEN TARGETS)
+  4. INSPECT, TEST & SHIP (26 CODEGEN TARGETS + .FIG / .SKETCH / OPENXML)
   ┌──────────────────────────────────────────────────────────────────────────────────┐
   │ Live Preview Nodes · ⬡ 10k Flow · ❖ 3D CAD Explode · 🧊 3D Orbit · ✎ Scratchpad  │
   │ ⊞ Multi-View · ▶ Clickable Prototype · ⏱ Time-Travel Debug · 🤖 AI & GenUI       │
-  │ ⬇ Export: Standalone HTML · React TSX · Uno 7 (C#) · FerroUI (Rust) · Lean 4     │
+  │ 📦 26 Targets: Lean 4 · HTML5 · React · Flash · RN · Android · iOS/SwiftUI       │
+  │    WinPhone · Uno 7 · WinUI 3 · WPF · WinForms · MAUI · FerroUI · Win32 · MFC    │
+  │    AppKit · Qt 6 · GTK 4 · X11/Wayland · FLTK · Win32 ASM · COBOL · Fortran      │
   └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Edit once, see everywhere**: Changing a `state` or `action` node immediately updates Live Preview, Scratchpad boards, 3D CAD Explode layers, 3D Orbit frames, formal proofs, and all 5 CodeGen targets.
+- **Edit once, see everywhere**: Changing a `state` or `action` node immediately updates Live Preview, Scratchpad boards, 3D CAD Explode layers, 3D Orbit frames, formal proofs, split multi-output code panes, and all 26 CodeGen targets.
 - **Safety built in**: Every wire is type-checked, every style is checked for WCAG contrast, every relational Foreign Key and DI lifetime is validated, and **`λ Prove`** runs the real Lean 4 kernel directly in your browser.
-- **Export publication-ready diagrams**: Click **`Export ▾ → 🖼 Export Diagram (SVG / PNG / PDF)…`** to export Clean State, Live Current State, Timeline History, CAD Explode, 3D Orbit, or Complete Multi-Page PDF Decks with numbered callouts.
+- **Export everything in one click**: Use **`Export ▾ → Export Wizard (26 Targets)…`** (or `leanui --targets all --export-all-zip`) to configure per-target options and bundle up to all 26 targets + native `.fig`/`.sketch` designs + SVG/PNG/PDF diagrams.
 
 <!-- diagram: studio-app-overview | Entire LeanUI Studio IDE Workspace — All 4 Dock Zones, Top Toolbar, Live Stage & Core 6-Step Interactions (auto-generated on every build) -->
+
+<!-- diagram: export-26-targets-matrix | LeanUI 26-Target Compilation Pipeline — One Verified SpecGraph → 6 Platform Categories & Companion Runtimes -->
 
 <!-- diagram: overview-bounded-counter | Live Annotated BoundedCounter Graph — State, Action Reducer, Computed Guard, Lean 4 Invariant & Reactive View -->
 
 ---
 
-## Granular Curriculum Map (9 Tracks · 68 Pages · 100% Visual Annotated Coverage)
+## Granular Curriculum Map (11 Tracks · 111 Pages · 100% Visual Annotated Coverage)
+
+### 📦 Export & 26-Target CodeGen Chapter (5 Core Guides + 26 Dedicated Per-Target Articles)
+- **[Export & 26-Target Overview Hub](./export/00-export-overview.md)** — Complete 6-category architecture overview, `CodegenGraphIR`, Export Modes matrix, and real compiler verification guarantees.
+- **[Multi-Output Split Panels, Export Wizard & Export All](./export/01-export-wizard-and-multi-output.md)** — Flexible document & tool panel splits, side-by-side live code views, per-target option configuration, and Export All ZIP bundle layout.
+- **[CLI Export, CI/CD Pipelines & MCP Export Tools](./export/02-cli-and-automation-export.md)** — Complete `@leanui/cli` flag reference (`--targets all`, `--target-opt`, `--export-all-zip`), GitHub Actions CI recipes, and MCP export tools.
+- **[Figma (.fig), Sketch (.sketch), Diagrams & Office OpenXML Export](./export/03-design-and-diagram-export.md)** — Native binary `.fig` & `.sketch` read/write codecs, Figma Plugins, SVG/PNG/PDF decks, and `.docx`/`.xlsx`/`.pptx`.
+- **[Companion Runtimes, OS/Hardware & Cross-Framework UX Parity](./export/04-companion-runtimes-and-feature-parity.md)** — Automatic `LeanUIFeatures.*`, `OsHardwareBridge.*`, and `FrameworkUx.*` wiring across all 26 targets with language-aware single-file merging.
+- **All 26 Dedicated Per-Target Articles**:
+  - **Formal (1)**: [Lean 4](./export/target-lean.md)
+  - **Web & Rich Media (3)**: [Standalone HTML5](./export/target-html.md) · [React + TypeScript](./export/target-react.md) · [Adobe Flash (AS3 / Flex)](./export/target-flash.md)
+  - **Mobile (6)**: [React Native](./export/target-react-native.md) · [Android (Java)](./export/target-android-java.md) · [Android with Kotlin (Compose)](./export/target-android-kotlin.md) · [iOS (UIKit)](./export/target-ios-uikit.md) · [iOS & macOS with SwiftUI](./export/target-swiftui.md) · [Windows Phone](./export/target-windows-phone.md)
+  - **.NET (5)**: [Uno Platform 7](./export/target-uno-reactor.md) · [WinUI 3](./export/target-winui.md) · [WPF](./export/target-wpf.md) · [Windows Forms](./export/target-winforms.md) · [.NET MAUI](./export/target-maui.md)
+  - **Native OS & Desktop (8)**: [FerroUI (Rust)](./export/target-ferroui.md) · [Win32 API (C/C++)](./export/target-win32.md) · [MFC (C++)](./export/target-mfc.md) · [macOS AppKit](./export/target-appkit.md) · [Qt 6](./export/target-qt.md) · [GTK 4](./export/target-gtk.md) · [Linux Native (X11/Wayland)](./export/target-x11-motif.md) · [FLTK 1.4](./export/target-fltk.md)
+  - **Systems, Mainframe & ASM (3)**: [Win32 Assembly (x86-64)](./export/target-win32-asm.md) · [COBOL](./export/target-cobol.md) · [Fortran](./export/target-fortran.md)
 
 ### 1. 🏛️ How LeanUI Works — 7-Part Architecture & Capabilities Series
 - **[01 · How LeanUI Works: From Visual Graph to Proved Software](./how-it-works/01-how-leanui-works.md)** — Single-source-of-truth `SpecGraph` mental model, the 4-stage Author → Prove → Execute → Ship loop, and trace of a single edit.

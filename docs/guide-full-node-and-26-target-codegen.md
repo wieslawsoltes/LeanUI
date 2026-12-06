@@ -2,6 +2,8 @@
 
 LeanUI treats every visual graph — from **Tier 0 Atomic Primitives** (`69` kinds) to **Tier 1 Controllers & Domain Engines** and **Tier 2 UI Components & Interactive Workbenches** (`151` complex kinds, **220 total `NodeKind`s**) — as a first-class, formally verified specification that compiles cleanly into **all 26 export targets**.
 
+<!-- diagram: export-26-targets-matrix | LeanUI 26-Target Compilation Matrix — SpecGraph → CodegenGraphIR → All 6 Platform Categories -->
+
 ## 1. Universal 220-Node Feature Catalog & Atomic Runtime (`@leanui/core`)
 
 Implemented in `packages/core/src/codegen-semantics/index.ts`:

@@ -18,6 +18,7 @@ import { renderDiagramSvg, simulateSampleTimeline } from '../packages/codegen/di
 import { generateTutorialStepDiagrams } from './doc-tutorial-diagrams.mjs';
 import { generateStudioGranularSnapshots } from './doc-studio-snapshots.mjs';
 import { generateArchitectureDiagrams } from './doc-architecture-diagrams.mjs';
+import { generateExportDiagrams } from './doc-export-diagrams.mjs';
 
 const __dirname = resolve(fileURLToPath(import.meta.url), '..');
 const repoRoot = resolve(__dirname, '..');
@@ -139,10 +140,63 @@ const DOC_SECTIONS = [
     ]
   },
   {
+    id: 'export',
+    domain: 'export',
+    icon: '📦',
+    title: 'Export & Multi-Target Hub',
+    summary: '26-target compilation, Split Multi-Output Panels, Export Wizard, Export All ZIP, CLI/CI, Figma .fig / Sketch .sketch & Companion Runtimes.',
+    pages: [
+      { file: 'export/00-export-overview.md', slug: 'export-00-export-overview', label: 'Export Overview · All 26 Targets', badge: 'Hub' },
+      { file: 'export/01-export-wizard-and-multi-output.md', slug: 'export-01-export-wizard-and-multi-output', label: 'Split Panels, Export Wizard & Export All', badge: 'New' },
+      { file: 'export/02-cli-and-automation-export.md', slug: 'export-02-cli-and-automation-export', label: 'CLI Export, CI/CD & MCP Tools', badge: 'CLI' },
+      { file: 'export/03-design-and-diagram-export.md', slug: 'export-03-design-and-diagram-export', label: 'Figma (.fig), Sketch & Office Export', badge: 'Design' },
+      { file: 'export/04-companion-runtimes-and-feature-parity.md', slug: 'export-04-companion-runtimes-and-feature-parity', label: 'Companion Runtimes & Feature Parity', badge: 'Arch' },
+      { file: 'guide-full-node-and-26-target-codegen.md', slug: 'guide-full-node-and-26-target-codegen', label: '234-Node & 26-Target CodeGen Guide', badge: 'Guide' },
+      { file: 'guide-figma-and-sketch-file-formats.md', slug: 'guide-figma-and-sketch-file-formats', label: 'Figma (.fig) & Sketch (.sketch) Codec', badge: 'Guide' },
+      { file: 'guide-os-integration-hardware-and-mobile.md', slug: 'guide-os-integration-hardware-and-mobile', label: 'OS Integration, Hardware & Mobile', badge: 'Guide' },
+      { file: 'guide-cross-framework-ui-capabilities.md', slug: 'guide-cross-framework-ui-capabilities', label: 'Cross-Framework UI Capabilities', badge: 'Guide' }
+    ]
+  },
+  {
+    id: 'export-targets',
+    domain: 'export',
+    icon: '🎯',
+    title: '26 Export Target Guides',
+    summary: 'Dedicated per-target reference article for every single CodeGen target — optionsSchema, idioms, live code, project layout & native build steps.',
+    pages: [
+      { file: 'export/target-lean.md', slug: 'export-target-lean', label: 'Lean 4 Formal Spec (.lean)', badge: 'Formal' },
+      { file: 'export/target-html.md', slug: 'export-target-html', label: 'Standalone HTML5 (.html)', badge: 'Web' },
+      { file: 'export/target-react.md', slug: 'export-target-react', label: 'React + TypeScript (Vite)', badge: 'Web' },
+      { file: 'export/target-flash.md', slug: 'export-target-flash', label: 'Adobe Flash (AS3 / Flex MXML)', badge: 'Web' },
+      { file: 'export/target-react-native.md', slug: 'export-target-react-native', label: 'React Native (TypeScript / Expo)', badge: 'Mobile' },
+      { file: 'export/target-android-java.md', slug: 'export-target-android-java', label: 'Android (Java · Views & XML)', badge: 'Mobile' },
+      { file: 'export/target-android-kotlin.md', slug: 'export-target-android-kotlin', label: 'Android with Kotlin (Compose)', badge: 'Mobile' },
+      { file: 'export/target-ios-uikit.md', slug: 'export-target-ios-uikit', label: 'iOS (UIKit · Swift / Obj-C)', badge: 'Mobile' },
+      { file: 'export/target-swiftui.md', slug: 'export-target-swiftui', label: 'iOS & macOS with SwiftUI (Swift 6)', badge: 'Mobile' },
+      { file: 'export/target-windows-phone.md', slug: 'export-target-windows-phone', label: 'Windows Phone (Silverlight / UWP)', badge: 'Mobile' },
+      { file: 'export/target-uno-reactor.md', slug: 'export-target-uno-reactor', label: 'Uno Platform 7 (Reactor / XAML)', badge: 'DotNet' },
+      { file: 'export/target-winui.md', slug: 'export-target-winui', label: 'WinUI 3 (Windows App SDK)', badge: 'DotNet' },
+      { file: 'export/target-wpf.md', slug: 'export-target-wpf', label: 'WPF (.NET Desktop XAML)', badge: 'DotNet' },
+      { file: 'export/target-winforms.md', slug: 'export-target-winforms', label: 'Windows Forms (.NET)', badge: 'DotNet' },
+      { file: 'export/target-maui.md', slug: 'export-target-maui', label: '.NET MAUI (Cross-Platform)', badge: 'DotNet' },
+      { file: 'export/target-ferroui.md', slug: 'export-target-ferroui', label: 'FerroUI (Rust · rsx! / XAML)', badge: 'Native' },
+      { file: 'export/target-win32.md', slug: 'export-target-win32', label: 'Win32 API (Pure C / C++)', badge: 'Native' },
+      { file: 'export/target-mfc.md', slug: 'export-target-mfc', label: 'MFC (Microsoft Foundation C++)', badge: 'Native' },
+      { file: 'export/target-appkit.md', slug: 'export-target-appkit', label: 'macOS AppKit (Native Cocoa)', badge: 'Native' },
+      { file: 'export/target-qt.md', slug: 'export-target-qt', label: 'Qt 6 (C++20 / QML & Widgets)', badge: 'Native' },
+      { file: 'export/target-gtk.md', slug: 'export-target-gtk', label: 'GTK 4 (Linux GNOME · gtkmm4 / C)', badge: 'Native' },
+      { file: 'export/target-x11-motif.md', slug: 'export-target-x11-motif', label: 'Linux Native (X11/Motif & Wayland)', badge: 'Native' },
+      { file: 'export/target-fltk.md', slug: 'export-target-fltk', label: 'FLTK 1.4 (Cross-Platform C++)', badge: 'Native' },
+      { file: 'export/target-win32-asm.md', slug: 'export-target-win32-asm', label: 'Win32 Assembly (x86-64 ASM)', badge: 'Systems' },
+      { file: 'export/target-cobol.md', slug: 'export-target-cobol', label: 'COBOL (GnuCOBOL / Enterprise)', badge: 'Systems' },
+      { file: 'export/target-fortran.md', slug: 'export-target-fortran', label: 'Fortran (Fortran 2018 / gtk-fortran)', badge: 'Systems' }
+    ]
+  },
+  {
     id: 'nodes',
     domain: 'reference',
     icon: '⚛',
-    title: 'Node Catalog (208 Kinds · 15 Chapters)',
+    title: 'Node Catalog (234 Kinds · 15 Chapters)',
     summary: 'Complete per-node documentation split into 15 category sub-chapters with Tier 0/1/2 stratification.',
     pages: [
       { file: 'nodes/01-viewmodel-state-logic.md', slug: 'nodes-01-viewmodel-state-logic', label: 'Ch 1 · ViewModel, State & Logic', badge: '19' },
@@ -191,9 +245,10 @@ const DOC_SECTIONS = [
 const TOP_DOMAINS = [
   { id: 'start', label: 'Start', href: './index.html' },
   { id: 'how-it-works', label: 'How It Works', href: './how-it-works-01-how-leanui-works.html' },
-  { id: 'studio', label: 'Studio & Modes', href: './guide-studio-modes.html' },
-  { id: 'controls', label: 'Controls & Media', href: './guide-office-ribbon-control.html' },
-  { id: 'architecture', label: 'Data, DI & Proofs', href: './03-formal-verification-and-proofs.html' },
+  { id: 'export', label: 'Export (26)', href: './export-00-export-overview.html' },
+  { id: 'studio', label: 'Studio', href: './guide-studio-modes.html' },
+  { id: 'controls', label: 'Controls', href: './guide-office-ribbon-control.html' },
+  { id: 'architecture', label: 'Data & Proofs', href: './03-formal-verification-and-proofs.html' },
   { id: 'reference', label: 'Reference', href: './02-graph-editor-and-nodes.html' }
 ];
 
@@ -225,10 +280,14 @@ function rewriteHref(rawHref) {
   let target = pathPart;
   if (target === './README.md' || target === 'README.md' || target === '../README.md') {
     target = './index.html';
+  } else if (target === '../CONTRIBUTING.md' || target === './CONTRIBUTING.md' || target === 'CONTRIBUTING.md') {
+    target = './contributing-mandatory-rules.html';
   } else if (/^(\.\.\/|\.\/)?nodes\/(.+)\.md$/.test(target)) {
     target = target.replace(/^(\.\.\/|\.\/)?nodes\/(.+)\.md$/, './nodes-$2.html');
   } else if (/^(\.\.\/|\.\/)?how-it-works\/(.+)\.md$/.test(target)) {
     target = target.replace(/^(\.\.\/|\.\/)?how-it-works\/(.+)\.md$/, './how-it-works-$2.html');
+  } else if (/^(\.\.\/|\.\/)?export\/(.+)\.md$/.test(target)) {
+    target = target.replace(/^(\.\.\/|\.\/)?export\/(.+)\.md$/, './export-$2.html');
   } else if (target.startsWith('../') && target.endsWith('.md')) {
     target = './' + target.slice(3).replace(/\.md$/, '.html');
   } else if (currentSourceSubdir && /^\.\/[^/]+\.md$/.test(target)) {
@@ -509,35 +568,35 @@ function renderMarkdown(md) {
 
 const HOME_QUICKSTART_CARDS = `
 <div class="hero-cards">
+  <a class="hero-card" href="./export-00-export-overview.html">
+    <span class="hero-card-kicker">📦 26 CodeGen Targets</span>
+    <strong>Export Hub &amp; All 26 Target Guides</strong>
+    <span>Compile one verified graph to SwiftUI, Compose, WinUI 3, WPF, MAUI, Uno 7, Qt 6, GTK 4, FerroUI, Win32 ASM, COBOL, Fortran &amp; more.</span>
+  </a>
+  <a class="hero-card" href="./export-01-export-wizard-and-multi-output.html">
+    <span class="hero-card-kicker">⚡ Export Wizard &amp; Splits</span>
+    <strong>Multi-Output Split Panels &amp; Export All</strong>
+    <span>Compare targets side-by-side live, configure per-target options, and bundle all 26 targets + .fig / .sketch in one click.</span>
+  </a>
   <a class="hero-card" href="./how-it-works-01-how-leanui-works.html">
     <span class="hero-card-kicker">🏛️ Architecture Deep-Dive</span>
     <strong>How LeanUI Works (7-Part Series)</strong>
-    <span>Explore the 16-package architecture, 196-node CoW graph engine, Lean 4 WASM proofs, WebGPU &amp; capabilities.</span>
+    <span>Explore the monorepo architecture, 234-node CoW graph engine, Lean 4 WASM proofs, WebGPU &amp; capabilities.</span>
   </a>
   <a class="hero-card" href="./guide-build-first-app.html">
     <span class="hero-card-kicker">🚀 5-Min Tutorial</span>
     <strong>Build Your First Verified App</strong>
-    <span>Create state, actions, Lean 4 invariants, live UI, and export HTML, React, Uno &amp; FerroUI.</span>
+    <span>Create state, actions, Lean 4 invariants, live UI, and export verified multi-platform applications.</span>
   </a>
   <a class="hero-card" href="./guide-studio-modes.html">
     <span class="hero-card-kicker">🧭 8 Stage Modes</span>
     <strong>Graph, 10k Flow, Scratchpad &amp; 3D CAD</strong>
     <span>Master every Studio stage: 10,000-view Flow, Scratchpad test boards, Multi-View, Explode &amp; Orbit.</span>
   </a>
-  <a class="hero-card" href="./guide-office-ribbon-control.html">
-    <span class="hero-card-kicker">🎨 Rich UI Suites</span>
-    <strong>Office Ribbon, Rich Docs, 2D/3D &amp; Media DSP</strong>
-    <span>Build Office Ribbons, WYSIWYG Rich Text Docs, WebGL 3D scenes, and Audio/Video DSP pipelines.</span>
-  </a>
-  <a class="hero-card" href="./guide-agents-and-genui.html">
-    <span class="hero-card-kicker">λ Proofs &amp; AI</span>
-    <strong>Lean 4 Kernel, AI Agents &amp; ACP v2</strong>
-    <span>Run real Lean 4 WASM proofs in-browser and co-build with 16 interactive GenUI widgets.</span>
-  </a>
   <a class="hero-card" href="./02-graph-editor-and-nodes.html">
     <span class="hero-card-kicker">📚 Complete Lookup</span>
-    <strong>Browse All 196 Typed Node Kinds</strong>
-    <span>Port-by-port reference across 14 chapters: Lean 4, Domain, UI, Physics, Shaders, DCS &amp; Matrix/ODE.</span>
+    <strong>Browse All 234 Typed Node Kinds</strong>
+    <span>Port-by-port reference across 15 chapters: Lean 4, Domain, UI, OS/Hardware, Physics, Shaders, DCS &amp; Matrix/ODE.</span>
   </a>
 </div>`;
 
@@ -662,9 +721,9 @@ a:hover { text-decoration: underline; }
 .brand:hover { text-decoration: none; }
 .brand-badge { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 
-.top-domains { display: flex; align-items: center; gap: 2px; margin-left: 8px; }
+.top-domains { display: flex; align-items: center; gap: 2px; margin-left: 6px; overflow: hidden; }
 .top-domain-link {
-  padding: 5px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+  padding: 5px 8px; border-radius: 7px; font-size: 12px; font-weight: 600;
   color: var(--muted); white-space: nowrap; transition: background-color 0.12s, color 0.12s;
 }
 .top-domain-link:hover { background: var(--surface-alt); color: var(--text); text-decoration: none; }
@@ -1222,6 +1281,7 @@ function generateDocDiagrams(outDir) {
   generatedCount += generateTutorialStepDiagrams(diagDir);
   generatedCount += generateStudioGranularSnapshots(diagDir);
   generatedCount += generateArchitectureDiagrams(diagDir);
+  generatedCount += generateExportDiagrams(diagDir);
   return generatedCount;
 }
 

@@ -2,6 +2,8 @@
 
 LeanUI surveyed all **26 supported generation targets** (SwiftUI, Jetpack Compose, WinUI 3, WPF, Uno Platform 7, .NET MAUI, React 19, HTML5/CSS, iOS UIKit, macOS AppKit, Android Java, React Native, Windows Phone, Windows Forms, FerroUI Rust, Win32, MFC, Qt 6, GTK 4 / Libadwaita, X11/Motif, FLTK, Flash/AIR, Lean 4, Win32 ASM, COBOL, Fortran) and distilled the **6 universal cross-framework UI capability pillars** into **14 strictly Rule-8 atomic-stratified node kinds** (`234` total `NodeKind`s = `76` Tier 0 atoms + `158` complex/UI kinds; `50` built-in presets).
 
+<!-- diagram: export-companion-parity | Cross-Framework UX Runtime (FrameworkUx) & Companion Module Injection Across All 26 Targets -->
+
 ## 1. Cross-Framework Feature Matrix
 
 | Pillar | Native Target Equivalents | LeanUI Tier 0 Atoms | LeanUI Tier 1 / Tier 2 Nodes |
