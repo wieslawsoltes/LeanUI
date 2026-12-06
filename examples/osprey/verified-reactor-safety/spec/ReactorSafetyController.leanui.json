@@ -1,0 +1,162 @@
+{
+  "title": "ReactorSafetyController",
+  "nodes": [
+    {
+      "id": "s_temp",
+      "kind": "state",
+      "name": "coreTemp",
+      "leanType": "Nat",
+      "initValue": 320,
+      "x": 40,
+      "y": 40
+    },
+    {
+      "id": "s_cool",
+      "kind": "state",
+      "name": "coolantFlow",
+      "leanType": "Nat",
+      "initValue": 50,
+      "x": 40,
+      "y": 140
+    },
+    {
+      "id": "s_scram",
+      "kind": "state",
+      "name": "scramActive",
+      "leanType": "Bool",
+      "initValue": false,
+      "x": 40,
+      "y": 240
+    },
+    {
+      "id": "c_margin",
+      "kind": "computed",
+      "name": "thermalMargin",
+      "leanType": "Nat",
+      "expr": "800 - coreTemp",
+      "x": 300,
+      "y": 60
+    },
+    {
+      "id": "a_boost",
+      "category": "viewmodel",
+      "kind": "action",
+      "name": "StepPowerUp",
+      "guardExpr": "coreTemp <= 740 && coolantFlow >= 20 && !scramActive",
+      "expr": "coreTemp = coreTemp + 40",
+      "x": 300,
+      "y": 180
+    },
+    {
+      "id": "a_cool",
+      "category": "viewmodel",
+      "kind": "action",
+      "name": "IncreaseCoolant",
+      "guardExpr": "coolantFlow <= 90 && coreTemp >= 40",
+      "expr": "coolantFlow = coolantFlow + 10; coreTemp = coreTemp - 30",
+      "x": 300,
+      "y": 280
+    },
+    {
+      "id": "a_scram",
+      "category": "viewmodel",
+      "kind": "action",
+      "name": "EngageScram",
+      "guardExpr": "true",
+      "expr": "scramActive = true; coreTemp = 250; coolantFlow = 100",
+      "x": 300,
+      "y": 380
+    },
+    {
+      "id": "inv_temp",
+      "kind": "invariant",
+      "name": "core_temp_bounded",
+      "expr": "coreTemp <= 800",
+      "x": 560,
+      "y": 100
+    },
+    {
+      "id": "inv_flow",
+      "kind": "invariant",
+      "name": "min_coolant_flow",
+      "expr": "coolantFlow >= 10 && coolantFlow <= 100",
+      "x": 560,
+      "y": 200
+    },
+    {
+      "id": "v_root",
+      "kind": "container",
+      "name": "SafetyRoot",
+      "label": "Reactor Safety Controller",
+      "x": 820,
+      "y": 60
+    },
+    {
+      "id": "v_margin",
+      "kind": "stat",
+      "name": "MarginStat",
+      "label": "Thermal Margin (K)",
+      "x": 820,
+      "y": 170
+    },
+    {
+      "id": "v_scram",
+      "kind": "button",
+      "name": "ScramBtn",
+      "label": "Engage SCRAM",
+      "x": 820,
+      "y": 280
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "fromNode": "s_temp",
+      "fromPort": "value",
+      "toNode": "c_margin",
+      "toPort": "in"
+    },
+    {
+      "id": "e2",
+      "fromNode": "s_temp",
+      "fromPort": "value",
+      "toNode": "inv_temp",
+      "toPort": "in"
+    },
+    {
+      "id": "e3",
+      "fromNode": "s_cool",
+      "fromPort": "value",
+      "toNode": "inv_flow",
+      "toPort": "in"
+    },
+    {
+      "id": "e4",
+      "fromNode": "v_root",
+      "fromPort": "children",
+      "toNode": "v_margin",
+      "toPort": "parent"
+    },
+    {
+      "id": "e5",
+      "fromNode": "v_root",
+      "fromPort": "children",
+      "toNode": "v_scram",
+      "toPort": "parent"
+    },
+    {
+      "id": "e6",
+      "fromNode": "c_margin",
+      "fromPort": "value",
+      "toNode": "v_margin",
+      "toPort": "value"
+    },
+    {
+      "id": "e7",
+      "fromNode": "v_scram",
+      "fromPort": "onClick",
+      "toNode": "a_scram",
+      "toPort": "trigger"
+    }
+  ]
+}

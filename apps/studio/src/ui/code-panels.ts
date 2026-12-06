@@ -69,6 +69,8 @@ export interface StudioCodeTargetMeta {
   category: CodegenCategory;
   hasZip: boolean;
   optionsSchema: readonly CodegenOptionDef[];
+  formalVerificationLabel?: string;
+  formalVerifyCommand?: string;
 }
 
 function iconForTargetId(id: string, category: CodegenCategory): UiIconName {
@@ -89,6 +91,7 @@ export const CODE_TARGET_META: Record<string, StudioCodeTargetMeta> = Object.fro
   defaultCodegenRegistry.list().map((p) => {
     const id = fromRegistryTargetId(p.id);
     const cat: CodegenCategory = p.category ?? 'native';
+    const fv = defaultCodegenRegistry.getFormalVerificationSupport(p.id);
     return [
       id,
       {
@@ -100,7 +103,9 @@ export const CODE_TARGET_META: Record<string, StudioCodeTargetMeta> = Object.fro
         runtimeLabel: p.platformSummary || p.label,
         category: cat,
         hasZip: p.supportsProjectZip,
-        optionsSchema: p.optionsSchema ?? []
+        optionsSchema: defaultCodegenRegistry.getEffectiveOptionsSchema(p.id),
+        formalVerificationLabel: fv?.shortLabel,
+        formalVerifyCommand: fv?.verifyCommand
       } satisfies StudioCodeTargetMeta
     ];
   })

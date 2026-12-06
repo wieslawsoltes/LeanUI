@@ -154,6 +154,7 @@ const DOC_SECTIONS = [
       { file: 'export/03-design-and-diagram-export.md', slug: 'export-03-design-and-diagram-export', label: 'Figma (.fig), Sketch & Office Export', badge: 'Design' },
       { file: 'export/04-companion-runtimes-and-feature-parity.md', slug: 'export-04-companion-runtimes-and-feature-parity', label: 'Companion Runtimes & Feature Parity', badge: 'Arch' },
       { file: 'export/05-terminal-ui-tui-export.md', slug: 'export-05-terminal-ui-tui-export', label: 'Terminal UI (TUI) Export · 7 Frameworks', badge: 'New' },
+      { file: 'export/06-native-formal-verification-codegen.md', slug: 'export-06-native-formal-verification-codegen', label: 'Native Formal Verification CodeGen (Osprey, Rust, .NET, C++)', badge: 'New' },
       { file: 'guide-full-node-and-26-target-codegen.md', slug: 'guide-full-node-and-26-target-codegen', label: '234-Node & Multi-Target CodeGen Guide', badge: 'Guide' },
       { file: 'guide-figma-and-sketch-file-formats.md', slug: 'guide-figma-and-sketch-file-formats', label: 'Figma (.fig) & Sketch (.sketch) Codec', badge: 'Guide' },
       { file: 'guide-os-integration-hardware-and-mobile.md', slug: 'guide-os-integration-hardware-and-mobile', label: 'OS Integration, Hardware & Mobile', badge: 'Guide' },

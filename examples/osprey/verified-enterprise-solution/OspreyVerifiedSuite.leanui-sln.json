@@ -1,0 +1,635 @@
+{
+  "id": "sln_osprey_verified_suite",
+  "name": "OspreyVerifiedSuite",
+  "description": "Multi-module Osprey solution verified statically by Osprey’s built-in Lean 4 proof kernel",
+  "version": "1.0.0",
+  "createdAt": "2026-12-06T22:58:33.185Z",
+  "updatedAt": "2026-12-06T22:58:33.190Z",
+  "activeModuleId": "mod_bank_ledger",
+  "workflows": [
+    {
+      "id": "wf_1",
+      "fromModuleId": "mod_bank_ledger",
+      "toModuleId": "mod_reactor_safety",
+      "kind": "navigate",
+      "label": "Safety Monitor"
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_osprey_core",
+      "name": "VerifiedCore",
+      "kind": "application",
+      "color": "#6366f1",
+      "modules": [
+        {
+          "id": "mod_bank_ledger",
+          "name": "VerifiedBankLedger",
+          "kind": "screen",
+          "folder": "Finance",
+          "tags": [
+            "osprey",
+            "lean4",
+            "verified"
+          ],
+          "version": 1,
+          "graph": {
+            "title": "VerifiedBankLedger",
+            "nodes": [
+              {
+                "id": "s_checking",
+                "kind": "state",
+                "name": "checking",
+                "leanType": "Nat",
+                "initValue": 1000,
+                "x": 40,
+                "y": 40
+              },
+              {
+                "id": "s_escrow",
+                "kind": "state",
+                "name": "escrow",
+                "leanType": "Nat",
+                "initValue": 250,
+                "x": 40,
+                "y": 140
+              },
+              {
+                "id": "s_total",
+                "kind": "state",
+                "name": "totalSupply",
+                "leanType": "Nat",
+                "initValue": 1250,
+                "x": 40,
+                "y": 240
+              },
+              {
+                "id": "c_avail",
+                "kind": "computed",
+                "name": "availableFunds",
+                "leanType": "Nat",
+                "expr": "checking",
+                "x": 300,
+                "y": 60
+              },
+              {
+                "id": "c_conserved",
+                "kind": "computed",
+                "name": "ledgerBalanced",
+                "leanType": "Bool",
+                "expr": "checking + escrow == totalSupply",
+                "x": 300,
+                "y": 160
+              },
+              {
+                "id": "a_lock",
+                "category": "viewmodel",
+                "kind": "action",
+                "name": "LockToEscrow",
+                "guardExpr": "checking >= 100",
+                "expr": "checking = checking - 100; escrow = escrow + 100",
+                "x": 300,
+                "y": 280
+              },
+              {
+                "id": "a_release",
+                "category": "viewmodel",
+                "kind": "action",
+                "name": "ReleaseFromEscrow",
+                "guardExpr": "escrow >= 100",
+                "expr": "checking = checking + 100; escrow = escrow - 100",
+                "x": 300,
+                "y": 380
+              },
+              {
+                "id": "inv_conserve",
+                "kind": "invariant",
+                "name": "funds_conserved",
+                "expr": "checking + escrow == totalSupply",
+                "x": 560,
+                "y": 100
+              },
+              {
+                "id": "inv_nonneg",
+                "kind": "invariant",
+                "name": "balances_non_negative",
+                "expr": "checking >= 0 && escrow >= 0",
+                "x": 560,
+                "y": 200
+              },
+              {
+                "id": "v_root",
+                "kind": "container",
+                "name": "LedgerRoot",
+                "label": "Verified Bank Ledger",
+                "x": 820,
+                "y": 60
+              },
+              {
+                "id": "v_bal",
+                "kind": "stat",
+                "name": "CheckingStat",
+                "label": "Checking Balance",
+                "x": 820,
+                "y": 170
+              },
+              {
+                "id": "v_btn_lock",
+                "kind": "button",
+                "name": "LockBtn",
+                "label": "Lock 100 to Escrow",
+                "x": 820,
+                "y": 280
+              },
+              {
+                "id": "v_btn_rel",
+                "kind": "button",
+                "name": "ReleaseBtn",
+                "label": "Release 100 from Escrow",
+                "x": 820,
+                "y": 380
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "fromNode": "s_checking",
+                "fromPort": "value",
+                "toNode": "c_avail",
+                "toPort": "in"
+              },
+              {
+                "id": "e2",
+                "fromNode": "s_checking",
+                "fromPort": "value",
+                "toNode": "inv_conserve",
+                "toPort": "in"
+              },
+              {
+                "id": "e3",
+                "fromNode": "s_escrow",
+                "fromPort": "value",
+                "toNode": "inv_conserve",
+                "toPort": "in"
+              },
+              {
+                "id": "e4",
+                "fromNode": "s_total",
+                "fromPort": "value",
+                "toNode": "inv_conserve",
+                "toPort": "in"
+              },
+              {
+                "id": "e5",
+                "fromNode": "v_root",
+                "fromPort": "children",
+                "toNode": "v_bal",
+                "toPort": "parent"
+              },
+              {
+                "id": "e6",
+                "fromNode": "v_root",
+                "fromPort": "children",
+                "toNode": "v_btn_lock",
+                "toPort": "parent"
+              },
+              {
+                "id": "e7",
+                "fromNode": "v_root",
+                "fromPort": "children",
+                "toNode": "v_btn_rel",
+                "toPort": "parent"
+              },
+              {
+                "id": "e8",
+                "fromNode": "c_avail",
+                "fromPort": "value",
+                "toNode": "v_bal",
+                "toPort": "value"
+              },
+              {
+                "id": "e9",
+                "fromNode": "v_btn_lock",
+                "fromPort": "onClick",
+                "toNode": "a_lock",
+                "toPort": "trigger"
+              },
+              {
+                "id": "e10",
+                "fromNode": "v_btn_rel",
+                "fromPort": "onClick",
+                "toNode": "a_release",
+                "toPort": "trigger"
+              }
+            ]
+          }
+        },
+        {
+          "id": "mod_reactor_safety",
+          "name": "ReactorSafetyController",
+          "kind": "screen",
+          "folder": "Safety",
+          "tags": [
+            "osprey",
+            "lean4",
+            "wasm32"
+          ],
+          "version": 1,
+          "graph": {
+            "title": "ReactorSafetyController",
+            "nodes": [
+              {
+                "id": "s_temp",
+                "kind": "state",
+                "name": "coreTemp",
+                "leanType": "Nat",
+                "initValue": 320,
+                "x": 40,
+                "y": 40
+              },
+              {
+                "id": "s_cool",
+                "kind": "state",
+                "name": "coolantFlow",
+                "leanType": "Nat",
+                "initValue": 50,
+                "x": 40,
+                "y": 140
+              },
+              {
+                "id": "s_scram",
+                "kind": "state",
+                "name": "scramActive",
+                "leanType": "Bool",
+                "initValue": false,
+                "x": 40,
+                "y": 240
+              },
+              {
+                "id": "c_margin",
+                "kind": "computed",
+                "name": "thermalMargin",
+                "leanType": "Nat",
+                "expr": "800 - coreTemp",
+                "x": 300,
+                "y": 60
+              },
+              {
+                "id": "a_boost",
+                "category": "viewmodel",
+                "kind": "action",
+                "name": "StepPowerUp",
+                "guardExpr": "coreTemp <= 740 && coolantFlow >= 20 && !scramActive",
+                "expr": "coreTemp = coreTemp + 40",
+                "x": 300,
+                "y": 180
+              },
+              {
+                "id": "a_cool",
+                "category": "viewmodel",
+                "kind": "action",
+                "name": "IncreaseCoolant",
+                "guardExpr": "coolantFlow <= 90 && coreTemp >= 40",
+                "expr": "coolantFlow = coolantFlow + 10; coreTemp = coreTemp - 30",
+                "x": 300,
+                "y": 280
+              },
+              {
+                "id": "a_scram",
+                "category": "viewmodel",
+                "kind": "action",
+                "name": "EngageScram",
+                "guardExpr": "true",
+                "expr": "scramActive = true; coreTemp = 250; coolantFlow = 100",
+                "x": 300,
+                "y": 380
+              },
+              {
+                "id": "inv_temp",
+                "kind": "invariant",
+                "name": "core_temp_bounded",
+                "expr": "coreTemp <= 800",
+                "x": 560,
+                "y": 100
+              },
+              {
+                "id": "inv_flow",
+                "kind": "invariant",
+                "name": "min_coolant_flow",
+                "expr": "coolantFlow >= 10 && coolantFlow <= 100",
+                "x": 560,
+                "y": 200
+              },
+              {
+                "id": "v_root",
+                "kind": "container",
+                "name": "SafetyRoot",
+                "label": "Reactor Safety Controller",
+                "x": 820,
+                "y": 60
+              },
+              {
+                "id": "v_margin",
+                "kind": "stat",
+                "name": "MarginStat",
+                "label": "Thermal Margin (K)",
+                "x": 820,
+                "y": 170
+              },
+              {
+                "id": "v_scram",
+                "kind": "button",
+                "name": "ScramBtn",
+                "label": "Engage SCRAM",
+                "x": 820,
+                "y": 280
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "fromNode": "s_temp",
+                "fromPort": "value",
+                "toNode": "c_margin",
+                "toPort": "in"
+              },
+              {
+                "id": "e2",
+                "fromNode": "s_temp",
+                "fromPort": "value",
+                "toNode": "inv_temp",
+                "toPort": "in"
+              },
+              {
+                "id": "e3",
+                "fromNode": "s_cool",
+                "fromPort": "value",
+                "toNode": "inv_flow",
+                "toPort": "in"
+              },
+              {
+                "id": "e4",
+                "fromNode": "v_root",
+                "fromPort": "children",
+                "toNode": "v_margin",
+                "toPort": "parent"
+              },
+              {
+                "id": "e5",
+                "fromNode": "v_root",
+                "fromPort": "children",
+                "toNode": "v_scram",
+                "toPort": "parent"
+              },
+              {
+                "id": "e6",
+                "fromNode": "c_margin",
+                "fromPort": "value",
+                "toNode": "v_margin",
+                "toPort": "value"
+              },
+              {
+                "id": "e7",
+                "fromNode": "v_scram",
+                "fromPort": "onClick",
+                "toNode": "a_scram",
+                "toPort": "trigger"
+              }
+            ]
+          }
+        },
+        {
+          "id": "mod_bounded_counter",
+          "name": "BoundedCounter",
+          "kind": "component",
+          "folder": "Core",
+          "tags": [
+            "osprey",
+            "lean4"
+          ],
+          "version": 1,
+          "graph": {
+            "key": "counter",
+            "label": "Bounded Counter",
+            "title": "BoundedCounter",
+            "nodes": [
+              {
+                "id": "st_count",
+                "category": "viewmodel",
+                "kind": "state",
+                "name": "count",
+                "leanType": "Nat",
+                "initValue": "0",
+                "x": 40,
+                "y": 40
+              },
+              {
+                "id": "st_max",
+                "category": "viewmodel",
+                "kind": "state",
+                "name": "maxLimit",
+                "leanType": "Nat",
+                "initValue": "10",
+                "x": 40,
+                "y": 195
+              },
+              {
+                "id": "act_inc",
+                "category": "viewmodel",
+                "kind": "action",
+                "name": "Increment",
+                "expr": "count = Math.min(maxLimit, count + 1)",
+                "x": 40,
+                "y": 350
+              },
+              {
+                "id": "act_rst",
+                "category": "viewmodel",
+                "kind": "action",
+                "name": "Reset",
+                "expr": "count = 0",
+                "x": 40,
+                "y": 495
+              },
+              {
+                "id": "cmp_limit",
+                "category": "viewmodel",
+                "kind": "computed",
+                "name": "atLimit",
+                "leanType": "Bool",
+                "expr": "count >= maxLimit",
+                "x": 325,
+                "y": 80
+              },
+              {
+                "id": "inv_bounds",
+                "category": "viewmodel",
+                "kind": "invariant",
+                "name": "withinBounds",
+                "expr": "count <= maxLimit",
+                "x": 325,
+                "y": 245
+              },
+              {
+                "id": "vw_card",
+                "category": "view",
+                "kind": "container",
+                "name": "CounterCard",
+                "tag": "section",
+                "layout": "col",
+                "styleVariant": "card",
+                "x": 610,
+                "y": 185
+              },
+              {
+                "id": "vw_heading",
+                "category": "view",
+                "kind": "text",
+                "name": "TitleHeading",
+                "tag": "h2",
+                "staticText": "Bounded Counter",
+                "prefixText": "",
+                "suffixText": "",
+                "x": 895,
+                "y": 30
+              },
+              {
+                "id": "vw_count",
+                "category": "view",
+                "kind": "text",
+                "name": "CountText",
+                "tag": "badge",
+                "staticText": "0",
+                "prefixText": "Count: ",
+                "suffixText": "",
+                "x": 895,
+                "y": 170
+              },
+              {
+                "id": "vw_inc_btn",
+                "category": "view",
+                "kind": "button",
+                "name": "IncButton",
+                "label": "+ Increment",
+                "variant": "primary",
+                "x": 895,
+                "y": 320
+              },
+              {
+                "id": "vw_rst_btn",
+                "category": "view",
+                "kind": "button",
+                "name": "ResetButton",
+                "label": "Reset to 0",
+                "variant": "secondary",
+                "x": 895,
+                "y": 465
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "fromNode": "st_count",
+                "fromPort": "val",
+                "toNode": "cmp_limit",
+                "toPort": "in"
+              },
+              {
+                "id": "e2",
+                "fromNode": "st_max",
+                "fromPort": "val",
+                "toNode": "cmp_limit",
+                "toPort": "in"
+              },
+              {
+                "id": "e3",
+                "fromNode": "st_count",
+                "fromPort": "val",
+                "toNode": "inv_bounds",
+                "toPort": "check"
+              },
+              {
+                "id": "e4",
+                "fromNode": "st_max",
+                "fromPort": "val",
+                "toNode": "inv_bounds",
+                "toPort": "check"
+              },
+              {
+                "id": "e5",
+                "fromNode": "act_inc",
+                "fromPort": "effect",
+                "toNode": "st_count",
+                "toPort": "mutate"
+              },
+              {
+                "id": "e6",
+                "fromNode": "act_rst",
+                "fromPort": "effect",
+                "toNode": "st_count",
+                "toPort": "mutate"
+              },
+              {
+                "id": "e7",
+                "fromNode": "vw_card",
+                "fromPort": "children",
+                "toNode": "vw_heading",
+                "toPort": "parent"
+              },
+              {
+                "id": "e8",
+                "fromNode": "vw_card",
+                "fromPort": "children",
+                "toNode": "vw_count",
+                "toPort": "parent"
+              },
+              {
+                "id": "e9",
+                "fromNode": "vw_card",
+                "fromPort": "children",
+                "toNode": "vw_inc_btn",
+                "toPort": "parent"
+              },
+              {
+                "id": "e10",
+                "fromNode": "vw_card",
+                "fromPort": "children",
+                "toNode": "vw_rst_btn",
+                "toPort": "parent"
+              },
+              {
+                "id": "e11",
+                "fromNode": "st_count",
+                "fromPort": "val",
+                "toNode": "vw_count",
+                "toPort": "text"
+              },
+              {
+                "id": "e12",
+                "fromNode": "cmp_limit",
+                "fromPort": "out",
+                "toNode": "vw_inc_btn",
+                "toPort": "disabled"
+              },
+              {
+                "id": "e13",
+                "fromNode": "vw_inc_btn",
+                "fromPort": "onClick",
+                "toNode": "act_inc",
+                "toPort": "trigger"
+              },
+              {
+                "id": "e14",
+                "fromNode": "vw_rst_btn",
+                "fromPort": "onClick",
+                "toNode": "act_rst",
+                "toPort": "trigger"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 2
+}

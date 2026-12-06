@@ -1,5 +1,11 @@
 import { sanitizeIdent, type LeanUISolution, type SpecGraph } from '@leanui/core';
-import { highlightRustLine, highlightXamlLine, type CodegenPlugin } from '@leanui/codegen-common';
+import {
+  RUST_CONTRACTS_VERIFICATION_SUPPORT,
+  buildVerificationModeOption,
+  highlightRustLine,
+  highlightXamlLine,
+  type CodegenPlugin
+} from '@leanui/codegen-common';
 import {
   generateFerroUIProject,
   generateFerroUIProjectZip,
@@ -20,6 +26,7 @@ export const ferroUiCodegenPlugin: CodegenPlugin = {
   mimeType: 'text/plain;charset=utf-8',
   supportsProjectZip: true,
   supportsSolutionZip: true,
+  formalVerification: RUST_CONTRACTS_VERIFICATION_SUPPORT,
   optionsSchema: [
     {
       key: 'syntax',
@@ -43,7 +50,8 @@ export const ferroUiCodegenPlugin: CodegenPlugin = {
         { value: 'view', label: 'View Host (.rs)' },
         { value: 'all', label: 'All (Combined)' }
       ]
-    }
+    },
+    buildVerificationModeOption(RUST_CONTRACTS_VERIFICATION_SUPPORT)
   ],
   getFileName(graph: SpecGraph, options?: Record<string, unknown>): string {
     const app = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');

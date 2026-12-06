@@ -1,7 +1,9 @@
 import { sanitizeIdent, type LeanUISolution, type SpecGraph } from '@leanui/core';
 import {
+  DOTNET_CONTRACTS_VERIFICATION_SUPPORT,
   buildCodegenGraphIR,
   buildPrefixedZipArchive,
+  buildVerificationModeOption,
   collectSolutionScreens,
   emitDotNetViewModelVb,
   highlightCSharpLine,
@@ -156,6 +158,7 @@ export const unoReactorCodegenPlugin: CodegenPlugin = {
   mimeType: 'text/plain;charset=utf-8',
   supportsProjectZip: true,
   supportsSolutionZip: true,
+  formalVerification: DOTNET_CONTRACTS_VERIFICATION_SUPPORT,
   optionsSchema: [
     {
       key: 'language',
@@ -188,7 +191,8 @@ export const unoReactorCodegenPlugin: CodegenPlugin = {
         { value: 'codebehind', label: 'Code-Behind (.xaml.cs / .vb)' },
         { value: 'all', label: 'All (Combined)' }
       ]
-    }
+    },
+    buildVerificationModeOption(DOTNET_CONTRACTS_VERIFICATION_SUPPORT)
   ],
   getFileName(graph: SpecGraph, options?: Record<string, unknown>): string {
     const app = sanitizeIdent(graph.title || 'GeneratedApp', 'GeneratedApp');

@@ -1,4 +1,5 @@
 export * from './plugin.js';
+export * from './formal-verification.js';
 export * from './ui-ir.js';
 export * from './zip-builder.js';
 export * from './pdf-builder.js';

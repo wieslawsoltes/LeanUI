@@ -15,17 +15,25 @@ test('Osprey (osprey) target emits authentic .osp/.ospml/.py flavors, algebraic 
   const plugin = defaultCodegenRegistry.require('osprey');
   assert.equal(plugin.fileExtension, '.osp');
 
-  // Default (.osp) flavor with effects, exhaustive match & Result safety
+  // Default (.osp) flavor uses built-in Lean 4 verification (`native_formal`) with zero runtime boilerplate
   const ospDefault = defaultCodegenRegistry.generateSingle('osprey', cart, { flavor: 'default', compileTarget: 'native' });
   assert.ok(ospDefault.includes('type CartCalculatorState = {'));
   assert.ok(ospDefault.includes('type CartCalculatorAction = '));
   assert.ok(ospDefault.includes('effect UiRender {'));
   assert.ok(ospDefault.includes('effect Log {'));
   assert.ok(ospDefault.includes('fn update(state, action) = match action {'));
-  assert.ok(ospDefault.includes('Success { value: next }'));
-  assert.ok(ospDefault.includes('Error { message:'));
+  assert.ok(ospDefault.includes('Success { value: CartCalculatorState {'));
+  assert.ok(ospDefault.includes('@verify(lean: "proofs/CartCalculator.lean#'));
+  assert.ok(!ospDefault.includes('fn checkInvariants('), 'native_formal eliminates runtime checkInvariants boilerplate');
+  assert.ok(ospDefault.includes('Error { message }'));
   assert.ok(ospDefault.includes('handler UiRender {'));
   assert.ok(ospDefault.includes('fn clampNat(x) = if x < 0 then 0 else x'));
+
+  // Explicit runtime_boilerplate fallback retains checkInvariants, Error branches & Success { value: next }
+  const ospRuntime = defaultCodegenRegistry.generateSingle('osprey', cart, { flavor: 'default', verificationMode: 'runtime_boilerplate' });
+  assert.ok(ospRuntime.includes('fn checkInvariants(state)'));
+  assert.ok(ospRuntime.includes('Success { value: next }'));
+  assert.ok(ospRuntime.includes('Error { message:'));
 
   // ML (.ospml) and Python (.py) flavors
   const ospMl = defaultCodegenRegistry.generateSingle('osprey', cart, { flavor: 'ml' });
@@ -46,18 +54,22 @@ test('Osprey (osprey) target emits authentic .osp/.ospml/.py flavors, algebraic 
   const ospTests = defaultCodegenRegistry.generateSingle('osprey', cart, { artifact: 'tests' });
   assert.ok(ospTests.includes('test("CartCalculator:'));
   assert.ok(ospTests.includes('handle UiRender {'));
-  assert.ok(ospTests.includes('expect(checkInvariants(initState), true)'));
+  assert.ok(ospTests.includes('proofs/CartCalculator.lean'));
+  const ospRuntimeTests = defaultCodegenRegistry.generateSingle('osprey', cart, { artifact: 'tests', verificationMode: 'runtime_boilerplate' });
+  assert.ok(ospRuntimeTests.includes('expect(checkInvariants(initState), true)'));
 
   // Syntax highlighter
   const hl = plugin.highlightLine('fn update(state, action) = match action {');
   assert.ok(hl.includes('tok-kw'));
 
-  // Full project scaffold + osprey.toml + companions
+  // Full project scaffold + osprey.toml [verification] + Lean 4 oracle + companions
   const proj = defaultCodegenRegistry.generateProject('osprey', cart, { compileTarget: 'wasm32' });
   assert.ok(proj['osprey.toml'].includes('target = "wasm32"'));
+  assert.ok(proj['osprey.toml'].includes('[verification]'));
   assert.ok(proj['src/cart_calculator.osp']);
   assert.ok(proj['tests/cart_calculator_test.osp']);
-  assert.ok(proj['Spec/CartCalculator.lean']);
+  assert.ok(proj['proofs/CartCalculator.lean']);
+  assert.ok(proj['proofs/verify_kernel.osp']);
   assert.ok(proj['README.md'].includes('osprey build --target=wasm32'));
 
   const osProj = defaultCodegenRegistry.generateProject('osprey', clonePreset('os_hardware_mobile_studio'));

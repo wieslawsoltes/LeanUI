@@ -12,6 +12,13 @@ import { buildZipArchive, type ZipFileMap } from './zip-builder.js';
 import { emitOsHardwareForTarget } from './os-hardware-emitters.js';
 import { emitFrameworkUxForTarget } from './framework-ux-emitters.js';
 import { emitFullFeaturesForTarget } from './full-feature-emitters.js';
+import {
+  buildVerificationModeOption,
+  defaultFormalVerificationRegistry,
+  resolveVerificationMode,
+  type CodegenFormalVerificationSupport
+} from './formal-verification.js';
+import { buildCodegenGraphIR } from './ui-ir.js';
 
 export type CodegenLanguage =
   | 'lean'
@@ -103,6 +110,8 @@ export interface CodegenPlugin {
   readonly aliases?: readonly string[];
   /** Optional declarative target options (e.g. FerroUI syntax: 'rsx' | 'builder'). */
   readonly optionsSchema?: readonly CodegenOptionDef[];
+  /** Optional native formal verification capability (e.g. Osprey built-in Lean 4 kernel, Rust Kani, .NET Contracts, C++26 Contracts). */
+  readonly formalVerification?: CodegenFormalVerificationSupport;
 
   /** Compute the suggested single-file export filename for a graph. */
   getFileName(graph: SpecGraph, options?: Record<string, unknown>): string;
@@ -180,6 +189,41 @@ export class CodegenRegistry {
     return [...this.plugins.keys()];
   }
 
+  /** Returns all registered plugins that support native formal verification (either declared on plugin or via FormalVerificationRegistry). */
+  listFormalVerificationPlugins(): Array<{ plugin: CodegenPlugin; support: CodegenFormalVerificationSupport }> {
+    const out: Array<{ plugin: CodegenPlugin; support: CodegenFormalVerificationSupport }> = [];
+    for (const p of this.plugins.values()) {
+      const support = this.getFormalVerificationSupport(p.id);
+      if (support) out.push({ plugin: p, support });
+    }
+    return out;
+  }
+
+  getFormalVerificationSupport(id: string): CodegenFormalVerificationSupport | undefined {
+    const p = this.get(id);
+    if (!p) return undefined;
+    return p.formalVerification ?? defaultFormalVerificationRegistry.getForTarget(p.id)?.support;
+  }
+
+  /** Returns plugin optionsSchema augmented with `verificationMode` whenever native formal verification is supported. */
+  getEffectiveOptionsSchema(id: string): CodegenOptionDef[] {
+    const plugin = this.require(id);
+    const base: CodegenOptionDef[] = [...(plugin.optionsSchema ?? [])];
+    const support = this.getFormalVerificationSupport(plugin.id);
+    if (support && support.supportedModes.length > 1 && !base.some((o) => o.key === 'verificationMode')) {
+      base.push(buildVerificationModeOption(support));
+    }
+    return base;
+  }
+
+  getDefaultOptions(id: string): Record<string, string> {
+    const defaults: Record<string, string> = {};
+    for (const opt of this.getEffectiveOptionsSchema(id)) {
+      defaults[opt.key] = opt.defaultValue;
+    }
+    return defaults;
+  }
+
   listByCategory(): Array<{ category: CodegenCategory; label: string; plugins: CodegenPlugin[] }> {
     const groups = new Map<CodegenCategory, CodegenPlugin[]>();
     for (const p of this.plugins.values()) {
@@ -203,15 +247,6 @@ export class CodegenRegistry {
         label: CODEGEN_CATEGORY_META[c].label,
         plugins: groups.get(c)!
       }));
-  }
-
-  getDefaultOptions(id: string): Record<string, string> {
-    const plugin = this.require(id);
-    const defaults: Record<string, string> = {};
-    for (const opt of plugin.optionsSchema ?? []) {
-      defaults[opt.key] = opt.defaultValue;
-    }
-    return defaults;
   }
 
   /**
@@ -682,6 +717,25 @@ export class CodegenRegistry {
         'leanui-framework-ux-runtime',
         `LeanUI Cross-Framework Modern UI Layer (${plugin.label}): Pillars=[${ux.activePillars.join(', ')}] · Routes=${ux.routes.length} · Springs=${ux.animations.length} · VirtualLists=${ux.virtualLists.length} (see companion FrameworkUx code file in project)`
       );
+    }
+
+    // Native Formal Verification integration for any registered provider (Osprey Lean, Rust Kani, .NET Contracts, C++26, or custom plugins)
+    const fvSupport = this.getFormalVerificationSupport(plugin.id);
+    if (fvSupport) {
+      const fvMode = resolveVerificationMode(fvSupport, options);
+      if (fvMode !== 'runtime_boilerplate') {
+        const fvArtifacts = defaultFormalVerificationRegistry.emitForTarget(plugin.id, buildCodegenGraphIR(graph), graph, {
+          ...options,
+          verificationMode: fvMode
+        });
+        if (fvArtifacts && fvArtifacts.inlineHeader && !out.includes('Formal Verification:')) {
+          const trimmed = out.trimStart();
+          const isXmlLike = trimmed.startsWith('<?xml') || trimmed.startsWith('<!--') || /^<[A-Za-z_:][\w:.-]*/.test(trimmed);
+          if (!isXmlLike) {
+            out = `${fvArtifacts.inlineHeader}\n${out}`;
+          }
+        }
+      }
     }
 
     return out;
@@ -1248,6 +1302,25 @@ export class CodegenRegistry {
           if (csprojKey) {
             const compiles = addedCompanions.map((c) => `    <Compile Include="${c.path}" />`).join('\n');
             files[csprojKey] = files[csprojKey].replace(/<\/ItemGroup>/, `${compiles}\n  </ItemGroup>`);
+          }
+        }
+      }
+    }
+
+    // Attach companion formal verification artifacts (e.g. proofs/verify_kernel.osp, proofs/*_kani.rs, Contracts/*FormalContracts.cs, contracts/*_contracts.hpp)
+    const fvSupport = this.getFormalVerificationSupport(plugin.id);
+    if (fvSupport) {
+      const fvMode = resolveVerificationMode(fvSupport, options);
+      if (fvMode !== 'runtime_boilerplate') {
+        const fvArtifacts = defaultFormalVerificationRegistry.emitForTarget(plugin.id, buildCodegenGraphIR(graph), graph, {
+          ...options,
+          verificationMode: fvMode
+        });
+        if (fvArtifacts) {
+          for (const [relPath, content] of Object.entries(fvArtifacts.companionFiles)) {
+            if (!files[relPath]) {
+              files[relPath] = content;
+            }
           }
         }
       }

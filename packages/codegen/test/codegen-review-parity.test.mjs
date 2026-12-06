@@ -135,16 +135,17 @@ test('generatePrototypeHtml emits valid non-double-stringified PROTO object and 
 test('Real host toolchains verify fixed Osprey Python flavor, Tcl injection safety, Vanilla JS ESM package.json, and Uno VB.NET project build', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'leanui-review-real-'));
   try {
-    // 1. Osprey flavor='python' real compilation + execution
+    // 1. Osprey flavor='python' real compilation + execution (native_formal zero-boilerplate + runtime_boilerplate fallback)
     const pyBin = resolveCmd(['python3']);
     if (pyBin) {
       const pyCode = defaultCodegenRegistry.generateSingle('osprey', clonePreset('cart'), { flavor: 'python' });
       assert.ok(pyCode.includes('@dataclass'), 'Osprey Python flavor must emit real @dataclass');
+      assert.ok(!pyCode.includes('def check_invariants('), 'native_formal eliminates Python runtime boilerplate');
       const pyPath = join(tmp, 'osprey_cart.py');
       writeFileSync(
         pyPath,
         pyCode +
-          `\nst = initial_state()\nassert check_invariants(st)\nst2 = update(st, "add_one")\nassert st2.qty == st.qty + 1\nassert check_invariants(st2)\nprint("OSPREY_PY_OK")\n`,
+          `\nst = initial_state()\nst2 = update(st, "add_one")\nassert st2.qty == st.qty + 1\nprint("OSPREY_PY_OK")\n`,
         'utf8'
       );
       const out = execFileSync(pyBin, [pyPath], { encoding: 'utf8' });

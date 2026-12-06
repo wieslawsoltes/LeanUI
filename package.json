@@ -24,6 +24,7 @@
     "acp:http": "node packages/agent-harness/dist/http.js --lean-project lean --port 4179",
     "fetch:lean-wasm": "node packages/lean-wasm/bin/fetch-assets.mjs apps/studio/public --only wasm",
     "generate:examples": "node packages/cli/dist/index.js --all --lean-dir lean/Examples --html-dir examples --tsx-dir examples/react",
+    "generate:osprey-examples": "node scripts/generate-osprey-examples.mjs",
     "verify:lean": "node packages/cli/dist/index.js --verify-lean --lean-project lean",
     "codegen:lean": "export PATH=\"$HOME/.elan/bin:$PATH\" && cd lean && lake build && lake env lean --run Main.lean ../examples/lean-compiled",
     "test:dotnet": "export PATH=\"$HOME/.elan/bin:$HOME/.dotnet:/usr/local/share/dotnet:$PATH\" && dotnet test dotnet/LeanUI.DotNet.sln -p:LeanUIEnableProofCheck=true",

@@ -33,9 +33,21 @@ Configure these options live in **Studio’s Unified Code Panel**, inside the **
 
 | Option Key | Label | Allowed Values | Default | CLI Override Example |
 | :--- | :--- | :--- | :--- | :--- |
+| `verificationMode` | Verification Strategy | `native_formal` (Native Formal Verification — Zero Runtime Boilerplate)<br>`hybrid` (Native Formal + Runtime Guards)<br>`runtime_boilerplate` (Runtime Boilerplate Only) | `native_formal` | `--target-opt osprey.verificationMode=native_formal` |
 | `flavor` | Syntax Flavor | `default` (Default (.osp))<br>`ml` (ML Layout (.ospml))<br>`python` (Python Flavor (.py)) | `default` | `--target-opt osprey.flavor=ml` |
 | `compileTarget` | LLVM Target | `native` (Native LLVM Binary)<br>`wasm32` (WebAssembly (wasm32))<br>`c_abi` (C ABI Shared Library) | `native` | `--target-opt osprey.compileTarget=wasm32` |
-| `artifact` | Artifact | `app` (Application Source)<br>`tests` (Effect-Mocked Test Suite)<br>`all` (All Combined) | `app` | `--target-opt osprey.artifact=tests` |
+| `artifact` | Artifact | `app` (Application Source)<br>`proof` (Lean 4 Proof Oracle (.lean))<br>`manifest` (`osprey.toml [verification]`)<br>`tests` (Effect-Mocked Test Suite)<br>`all` (All Combined) | `app` | `--target-opt osprey.artifact=proof` |
+
+### Built-In Lean 4 Verification & Zero Runtime Boilerplate
+
+Osprey natively uses **Lean 4** as its authoritative proof oracle, paired with Osprey's independent proof kernel and `IrToLean` LLVM verification. In the default `verificationMode: native_formal` mode, LeanUI **eliminates defensive runtime `checkInvariants()` polling and post-condition error branches** from generated Osprey code and instead emits:
+
+- `proofs/<App>.lean` — Lean 4 specification and invariant preservation theorems
+- `proofs/verify_kernel.osp` — Osprey independent proof-kernel verification harness
+- `osprey.toml` `[verification]` — `engine = "lean4"`, `kernel = "osprey-independent"`, `ir_to_lean = true`, `strict_reject = true`, `runtime_invariant_checks = false`
+- `@verify(lean: "proofs/<App>.lean#<action>_preserves_inv", kernel: "osprey-independent")` annotations on transitions
+
+See the runnable showcase projects in `examples/osprey/` (`verified-bank-ledger`, `verified-reactor-safety`, and `verified-enterprise-solution`) and the [Native Formal Verification CodeGen Guide](./06-native-formal-verification-codegen.md).
 
 ---
 

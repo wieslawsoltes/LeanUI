@@ -1,0 +1,16 @@
+[package]
+name = "osprey-verified-suite"
+version = "0.1.0"
+entry = "src/main.osp"
+
+[verification]
+engine = "lean4"
+kernel = "osprey-independent"
+mode = "native_formal"
+oracles = ["proofs/VerifiedBankLedger.lean", "proofs/ReactorSafetyController.lean", "proofs/BoundedCounter.lean"]
+ir_to_lean = true
+strict_reject = true
+runtime_invariant_checks = false
+
+[tests]
+dir = "tests"

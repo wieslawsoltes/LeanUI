@@ -1,5 +1,9 @@
 import { sanitizeIdent, type SpecGraph } from '@leanui/core';
-import { highlightLeanLine, type CodegenPlugin } from '@leanui/codegen-common';
+import {
+  LEAN_NATIVE_VERIFICATION_SUPPORT,
+  highlightLeanLine,
+  type CodegenPlugin
+} from '@leanui/codegen-common';
 import { generateLeanSpec, type GenerateLeanOptions } from './lean-generator.js';
 
 export const leanCodegenPlugin: CodegenPlugin = {
@@ -12,6 +16,7 @@ export const leanCodegenPlugin: CodegenPlugin = {
   mimeType: 'text/plain;charset=utf-8',
   supportsProjectZip: false,
   supportsSolutionZip: false,
+  formalVerification: LEAN_NATIVE_VERIFICATION_SUPPORT,
   optionsSchema: [
     {
       key: 'mode',

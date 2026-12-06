@@ -1,0 +1,190 @@
+{
+  "title": "VerifiedBankLedger",
+  "nodes": [
+    {
+      "id": "s_checking",
+      "kind": "state",
+      "name": "checking",
+      "leanType": "Nat",
+      "initValue": 1000,
+      "x": 40,
+      "y": 40
+    },
+    {
+      "id": "s_escrow",
+      "kind": "state",
+      "name": "escrow",
+      "leanType": "Nat",
+      "initValue": 250,
+      "x": 40,
+      "y": 140
+    },
+    {
+      "id": "s_total",
+      "kind": "state",
+      "name": "totalSupply",
+      "leanType": "Nat",
+      "initValue": 1250,
+      "x": 40,
+      "y": 240
+    },
+    {
+      "id": "c_avail",
+      "kind": "computed",
+      "name": "availableFunds",
+      "leanType": "Nat",
+      "expr": "checking",
+      "x": 300,
+      "y": 60
+    },
+    {
+      "id": "c_conserved",
+      "kind": "computed",
+      "name": "ledgerBalanced",
+      "leanType": "Bool",
+      "expr": "checking + escrow == totalSupply",
+      "x": 300,
+      "y": 160
+    },
+    {
+      "id": "a_lock",
+      "category": "viewmodel",
+      "kind": "action",
+      "name": "LockToEscrow",
+      "guardExpr": "checking >= 100",
+      "expr": "checking = checking - 100; escrow = escrow + 100",
+      "x": 300,
+      "y": 280
+    },
+    {
+      "id": "a_release",
+      "category": "viewmodel",
+      "kind": "action",
+      "name": "ReleaseFromEscrow",
+      "guardExpr": "escrow >= 100",
+      "expr": "checking = checking + 100; escrow = escrow - 100",
+      "x": 300,
+      "y": 380
+    },
+    {
+      "id": "inv_conserve",
+      "kind": "invariant",
+      "name": "funds_conserved",
+      "expr": "checking + escrow == totalSupply",
+      "x": 560,
+      "y": 100
+    },
+    {
+      "id": "inv_nonneg",
+      "kind": "invariant",
+      "name": "balances_non_negative",
+      "expr": "checking >= 0 && escrow >= 0",
+      "x": 560,
+      "y": 200
+    },
+    {
+      "id": "v_root",
+      "kind": "container",
+      "name": "LedgerRoot",
+      "label": "Verified Bank Ledger",
+      "x": 820,
+      "y": 60
+    },
+    {
+      "id": "v_bal",
+      "kind": "stat",
+      "name": "CheckingStat",
+      "label": "Checking Balance",
+      "x": 820,
+      "y": 170
+    },
+    {
+      "id": "v_btn_lock",
+      "kind": "button",
+      "name": "LockBtn",
+      "label": "Lock 100 to Escrow",
+      "x": 820,
+      "y": 280
+    },
+    {
+      "id": "v_btn_rel",
+      "kind": "button",
+      "name": "ReleaseBtn",
+      "label": "Release 100 from Escrow",
+      "x": 820,
+      "y": 380
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "fromNode": "s_checking",
+      "fromPort": "value",
+      "toNode": "c_avail",
+      "toPort": "in"
+    },
+    {
+      "id": "e2",
+      "fromNode": "s_checking",
+      "fromPort": "value",
+      "toNode": "inv_conserve",
+      "toPort": "in"
+    },
+    {
+      "id": "e3",
+      "fromNode": "s_escrow",
+      "fromPort": "value",
+      "toNode": "inv_conserve",
+      "toPort": "in"
+    },
+    {
+      "id": "e4",
+      "fromNode": "s_total",
+      "fromPort": "value",
+      "toNode": "inv_conserve",
+      "toPort": "in"
+    },
+    {
+      "id": "e5",
+      "fromNode": "v_root",
+      "fromPort": "children",
+      "toNode": "v_bal",
+      "toPort": "parent"
+    },
+    {
+      "id": "e6",
+      "fromNode": "v_root",
+      "fromPort": "children",
+      "toNode": "v_btn_lock",
+      "toPort": "parent"
+    },
+    {
+      "id": "e7",
+      "fromNode": "v_root",
+      "fromPort": "children",
+      "toNode": "v_btn_rel",
+      "toPort": "parent"
+    },
+    {
+      "id": "e8",
+      "fromNode": "c_avail",
+      "fromPort": "value",
+      "toNode": "v_bal",
+      "toPort": "value"
+    },
+    {
+      "id": "e9",
+      "fromNode": "v_btn_lock",
+      "fromPort": "onClick",
+      "toNode": "a_lock",
+      "toPort": "trigger"
+    },
+    {
+      "id": "e10",
+      "fromNode": "v_btn_rel",
+      "fromPort": "onClick",
+      "toNode": "a_release",
+      "toPort": "trigger"
+    }
+  ]
+}

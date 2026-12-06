@@ -242,8 +242,18 @@ export function openExportWizardModal(
       )
       .join('');
 
-    const optionsFieldsHtml = focPlugin.optionsSchema?.length
-      ? focPlugin.optionsSchema
+    const effectiveSchema = defaultCodegenRegistry.getEffectiveOptionsSchema(focPlugin.id);
+    const focFormal = defaultCodegenRegistry.getFormalVerificationSupport(focPlugin.id);
+    const activeVerMode = String(focOpts.verificationMode ?? focFormal?.defaultMode ?? 'runtime_boilerplate');
+    const formalBannerHtml = focFormal
+      ? `<div class="ew-formal-banner" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:7px 10px;border-radius:7px;background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.34);font-size:11.5px;margin-bottom:8px;">
+          <span><strong>λ ${escapeHtml(focFormal.label)}</strong> · ${activeVerMode === 'native_formal' ? 'Zero runtime invariant boilerplate' : activeVerMode === 'hybrid' ? 'Native formal specs + runtime guards' : 'Runtime boilerplate fallback'}</span>
+          <code style="font-size:10.5px;padding:1px 6px;border-radius:4px;background:rgba(15,23,42,0.4);">${escapeHtml(focFormal.verifyCommand)}</code>
+        </div>`
+      : '';
+
+    const optionsFieldsHtml = effectiveSchema.length
+      ? effectiveSchema
           .map((def) => {
             const val = focOpts[def.key] ?? def.defaultValue;
             return `
@@ -318,6 +328,7 @@ export function openExportWizardModal(
               </div>
             </div>
 
+            ${formalBannerHtml}
             <div class="ew-options-grid">
               ${optionsFieldsHtml}
             </div>
