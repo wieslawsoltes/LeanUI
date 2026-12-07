@@ -144,6 +144,14 @@ export class LeanUILspServer {
               codeActionKinds: ['quickfix', 'source.format']
             },
             codeLensProvider: { resolveProvider: false },
+            executeCommandProvider: {
+              commands: [
+                'leanui.proveLuiPipeline',
+                'leanui.compileLuiToLlvm',
+                'leanui.syncLuiToCanvas',
+                'leanui.verifyTheorem'
+              ]
+            },
             inlayHintProvider: true,
             semanticTokensProvider: {
               legend: {
@@ -209,77 +217,151 @@ export class LeanUILspServer {
       }
 
       case 'textDocument/completion': {
-        const td = params.textDocument as { uri: string };
-        const pos = params.position as LspPosition;
+        const td = params.textDocument as { uri?: string } | undefined;
+        const pos = params.position as LspPosition | undefined;
+        if (!td?.uri || !pos) return reply({ isIncomplete: false, items: [] });
         const items = getLuiCompletions(this.getDocumentText(td.uri), pos);
         return reply({ isIncomplete: false, items });
       }
 
       case 'textDocument/hover': {
-        const td = params.textDocument as { uri: string };
-        const pos = params.position as LspPosition;
+        const td = params.textDocument as { uri?: string } | undefined;
+        const pos = params.position as LspPosition | undefined;
+        if (!td?.uri || !pos) return reply(null);
         return reply(getLuiHover(this.getDocumentText(td.uri), pos));
       }
 
       case 'textDocument/definition': {
-        const td = params.textDocument as { uri: string };
-        const pos = params.position as LspPosition;
+        const td = params.textDocument as { uri?: string } | undefined;
+        const pos = params.position as LspPosition | undefined;
+        if (!td?.uri || !pos) return reply(null);
         return reply(getLuiDefinition(this.getDocumentText(td.uri), pos, td.uri));
       }
 
       case 'textDocument/references': {
-        const td = params.textDocument as { uri: string };
-        const pos = params.position as LspPosition;
-        return reply(getLuiReferences(this.getDocumentText(td.uri), pos, td.uri));
+        const td = params.textDocument as { uri?: string } | undefined;
+        const pos = params.position as LspPosition | undefined;
+        if (!td?.uri || !pos) return reply([]);
+        const ctx = params.context as { includeDeclaration?: boolean } | undefined;
+        const refs = getLuiReferences(this.getDocumentText(td.uri), pos, td.uri);
+        if (ctx?.includeDeclaration === false) {
+          const def = getLuiDefinition(this.getDocumentText(td.uri), pos, td.uri);
+          if (def) {
+            return reply(
+              refs.filter(
+                (r) =>
+                  r.range.start.line !== def.range.start.line ||
+                  r.range.start.character !== def.range.start.character
+              )
+            );
+          }
+        }
+        return reply(refs);
       }
 
       case 'textDocument/prepareRename': {
-        const td = params.textDocument as { uri: string };
-        const pos = params.position as LspPosition;
+        const td = params.textDocument as { uri?: string } | undefined;
+        const pos = params.position as LspPosition | undefined;
+        if (!td?.uri || !pos) return reply(null);
         return reply(prepareLuiRename(this.getDocumentText(td.uri), pos));
       }
 
       case 'textDocument/rename': {
-        const td = params.textDocument as { uri: string };
-        const pos = params.position as LspPosition;
+        const td = params.textDocument as { uri?: string } | undefined;
+        const pos = params.position as LspPosition | undefined;
+        if (!td?.uri || !pos) return reply(null);
         const newName = String(params.newName ?? '');
         return reply(getLuiRenameEdits(this.getDocumentText(td.uri), pos, newName, td.uri));
       }
 
       case 'textDocument/documentSymbol': {
-        const td = params.textDocument as { uri: string };
+        const td = params.textDocument as { uri?: string } | undefined;
+        if (!td?.uri) return reply([]);
         return reply(getLuiDocumentSymbols(this.getDocumentText(td.uri)));
       }
 
       case 'textDocument/semanticTokens/full': {
-        const td = params.textDocument as { uri: string };
+        const td = params.textDocument as { uri?: string } | undefined;
+        if (!td?.uri) return reply({ data: [] });
         return reply(getLuiSemanticTokens(this.getDocumentText(td.uri)));
       }
 
       case 'textDocument/inlayHint': {
-        const td = params.textDocument as { uri: string };
-        return reply(getLuiInlayHints(this.getDocumentText(td.uri)));
+        const td = params.textDocument as { uri?: string } | undefined;
+        if (!td?.uri) return reply([]);
+        const range = params.range as LspRange | undefined;
+        const allHints = getLuiInlayHints(this.getDocumentText(td.uri));
+        if (!range) return reply(allHints);
+        return reply(
+          allHints.filter(
+            (h) => h.position.line >= range.start.line && h.position.line <= range.end.line
+          )
+        );
       }
 
       case 'textDocument/codeAction': {
-        const td = params.textDocument as { uri: string };
-        const range = params.range as LspRange;
+        const td = params.textDocument as { uri?: string } | undefined;
+        const range = params.range as LspRange | undefined;
+        if (!td?.uri || !range) return reply([]);
         return reply(getLuiCodeActions(this.getDocumentText(td.uri), range, td.uri));
       }
 
       case 'textDocument/foldingRange': {
-        const td = params.textDocument as { uri: string };
+        const td = params.textDocument as { uri?: string } | undefined;
+        if (!td?.uri) return reply([]);
         return reply(getLuiFoldingRanges(this.getDocumentText(td.uri)));
       }
 
       case 'textDocument/codeLens': {
-        const td = params.textDocument as { uri: string };
+        const td = params.textDocument as { uri?: string } | undefined;
+        if (!td?.uri) return reply([]);
         return reply(getLuiCodeLenses(this.getDocumentText(td.uri)));
       }
 
       case 'textDocument/formatting': {
-        const td = params.textDocument as { uri: string };
+        const td = params.textDocument as { uri?: string } | undefined;
+        if (!td?.uri) return reply([]);
         return reply(getLuiFormatEdits(this.getDocumentText(td.uri)));
+      }
+
+      case 'workspace/executeCommand': {
+        const cmd = String(params.command ?? '');
+        const args = Array.isArray(params.arguments) ? params.arguments : [];
+        const firstArg = args[0];
+        const uri = typeof firstArg === 'string' && firstArg.includes('://')
+          ? firstArg
+          : Array.from(this.documents.keys())[0] ?? '';
+        const text = uri ? this.getDocumentText(uri) : '';
+        if (cmd === 'leanui.proveLuiPipeline' || cmd === 'leanui.verifyTheorem') {
+          const full = compileLuiFullPipeline(text);
+          const theoremTarget = typeof firstArg === 'string' && !firstArg.includes('://') ? firstArg : undefined;
+          return reply({
+            command: cmd,
+            ok: full.allCertified,
+            theoremTarget,
+            compilerTheorems: full.compilerProof.theorems.length,
+            graphIrValid: full.graphIr.graphIr.allValid,
+            leanCode: full.compilerProof.leanCode
+          });
+        }
+        if (cmd === 'leanui.compileLuiToLlvm') {
+          const compiled = compileLuiToSpecGraph(text);
+          const llvmIr = defaultCodegenRegistry.generateSingle('llvm_ir', compiled.graph, {
+            proofCarryingProfile: 'proof_carrying_assume'
+          });
+          return reply({ command: cmd, ok: compiled.ok, llvmIr });
+        }
+        if (cmd === 'leanui.syncLuiToCanvas') {
+          const compiled = compileLuiToSpecGraph(text);
+          return reply({
+            command: cmd,
+            ok: compiled.ok,
+            graph: compiled.graph,
+            nodeCount: compiled.stats.nodeCount,
+            edgeCount: compiled.stats.edgeCount
+          });
+        }
+        return reply({ command: cmd, ok: false, error: `Unknown LeanUI command: ${cmd}` });
       }
 
       /* Custom LeanUI LSP Extensions for Full Formal Pipeline & Bidirectional Graph Sync */

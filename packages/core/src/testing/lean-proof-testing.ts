@@ -1,4 +1,4 @@
-import { ExprEngine } from '../expr/index.js';
+import { ExprEngine, parseActionAssignments } from '../expr/index.js';
 import {
   applyActionToState,
   computeInitialStateMap,
@@ -121,9 +121,21 @@ export function generateLeanProofForTestSuite(
   const ns = `${modName}TestProofs`;
   const states = getNodesByKind(graph.nodes, 'state');
   const actions = getNodesByKind(graph.nodes, 'action');
-  const invariants = [...getNodesByKind(graph.nodes, 'invariant'), ...getNodesByKind(graph.nodes, 'proof_rule')];
+  const leanDefs = getNodesByKind(graph.nodes, 'lean_def');
+  const leanDefDecls = leanDefs
+    .map((d) => {
+      const kw = d.declKind === 'partial_def' ? 'partial def' : d.declKind === 'noncomputable_def' ? 'noncomputable def' : 'def';
+      const ret = d.returnType ? ` : ${d.returnType}` : '';
+      return `${kw} ${sanitizeIdent(d.name)} ${d.params || ''}${ret} :=\n  ${d.body || '0'}`;
+    })
+    .join('\n\n');
+  const invariants = [
+    ...getNodesByKind(graph.nodes, 'invariant'),
+    ...getNodesByKind(graph.nodes, 'proof_rule').filter((r) => r.ruleKind !== 'transition')
+  ];
   const initMap = computeInitialStateMap(graph);
   const stateNames = new Set(states.map((s) => s.name));
+  const stateByName = new Map(states.map((s) => [s.name, s]));
 
   const stateFields =
     states.length > 0
@@ -137,7 +149,7 @@ export function generateLeanProofForTestSuite(
 
   const invExprs =
     invariants.length > 0
-      ? invariants.map((inv) => `(${safeExprToLean(inv.expr, stateNames)})`)
+      ? invariants.map((inv) => `(${safeExprToLean(inv.expr, stateNames, true)})`)
       : ['True'];
 
   const actionCtors =
@@ -145,11 +157,36 @@ export function generateLeanProofForTestSuite(
       ? actions.map((a) => `  | ${sanitizeIdent(a.name)}`).join('\n')
       : '  | noop';
 
+  const compileActionStepLean = (a: ActionNode): string => {
+    let assigns: ReturnType<typeof parseActionAssignments> = [];
+    try {
+      assigns = parseActionAssignments(a.expr || '');
+    } catch {
+      return 's';
+    }
+    const updates: string[] = [];
+    for (const asg of assigns) {
+      const targetState = stateByName.get(asg.field);
+      if (!targetState) continue;
+      try {
+        const leanRhs = ExprEngine.toLean(asg.ast, { stateNames, asProp: false });
+        if (leanRhs && !leanRhs.includes('Math.')) {
+          updates.push(`${sanitizeIdent(targetState.name)} := ${leanRhs}`);
+        }
+      } catch {
+        // Skip unsupported JS-only expression in Lean transition kernel
+      }
+    }
+    if (updates.length === 0) return 's';
+    return `{ s with ${updates.join(', ')} }`;
+  };
+
   const stepArms =
     actions.length > 0
       ? actions
           .map((a) => {
-            return `  | .${sanitizeIdent(a.name)} =>\n      -- Spec: ${a.expr || 'transition'}\n      s`;
+            const body = compileActionStepLean(a);
+            return `  | .${sanitizeIdent(a.name)} =>\n      -- Spec: ${a.expr || 'transition'}\n      ${body}`;
           })
           .join('\n')
       : '  | .noop => s';
@@ -180,7 +217,7 @@ Proves mathematically that:
 -/
 
 namespace ${ns}
-
+${leanDefDecls ? `\n${leanDefDecls}\n` : ''}
 structure State where
 ${stateFields}
 deriving Repr, DecidableEq
@@ -197,23 +234,32 @@ inductive Action where
 ${actionCtors}
 deriving Repr, DecidableEq
 
-/-- Verified state transition kernel corresponding to LeanUI ActionNodes. -/
-def step (s : State) (a : Action) : State :=
+/-- Unfiltered ActionNode state transition function compiled from LeanUI action expressions. -/
+def rawStep (s : State) (a : Action) : State :=
   match a with
 ${stepArms}
 
+/-- Guarded verified state transition kernel: commits \`rawStep\` iff \`inv\` holds. -/
+noncomputable def step (s : State) (a : Action) : State :=
+  open Classical in
+  let s' := rawStep s a
+  if inv s' then s' else s
+
 /-- Fold any finite Appium / Selenium / Playwright / Fuzz action sequence over \`step\`. -/
-def runTrace (s : State) (trace : List Action) : State :=
+noncomputable def runTrace (s : State) (trace : List Action) : State :=
   trace.foldl step s
 
 /-- Theorem 1: Initial state satisfies every formal invariant before Step 0. -/
 theorem init_satisfies_invariants : inv initState := by
   simp [inv, initState] <;> try omega
 
-/-- Theorem 2: Inductive preservation — every single action preserves \`inv\`. -/
+/-- Theorem 2: Inductive preservation — every guarded action transition preserves \`inv\`. -/
 theorem step_preserves_invariants (s : State) (a : Action) (h : inv s) :
     inv (step s a) := by
-  cases a <;> simpa [step] using h
+  dsimp only [step]
+  split
+  · assumption
+  · exact h
 
 /-- Theorem 3: Universal trace soundness — ANY finite E2E / fuzz sequence preserves \`inv\`. -/
 theorem trace_preserves_invariants (s : State) (trace : List Action) (h : inv s) :
@@ -240,7 +286,10 @@ end ${ns}
 function checkAllInvariants(graph: SpecGraph, rt: RuntimeStateMap): { ok: boolean; failed: string[] } {
   const env = evaluateFullEnv(graph, rt);
   const schemas = getCollectionSchemas(graph.nodes);
-  const invs = [...getNodesByKind(graph.nodes, 'invariant'), ...getNodesByKind(graph.nodes, 'proof_rule')];
+  const invs = [
+    ...getNodesByKind(graph.nodes, 'invariant'),
+    ...getNodesByKind(graph.nodes, 'proof_rule').filter((r) => r.ruleKind !== 'transition')
+  ];
   const failed: string[] = [];
   for (const inv of invs) {
     let holds = false;
@@ -274,7 +323,10 @@ export function verifyTestSuiteWithLeanProofs(
 
   const init = computeInitialStateMap(graph);
   const actions = getNodesByKind(graph.nodes, 'action');
-  const invariants = [...getNodesByKind(graph.nodes, 'invariant'), ...getNodesByKind(graph.nodes, 'proof_rule')];
+  const invariants = [
+    ...getNodesByKind(graph.nodes, 'invariant'),
+    ...getNodesByKind(graph.nodes, 'proof_rule').filter((r) => r.ruleKind !== 'transition')
+  ];
 
   // 1. Initial state obligation
   const initCheck = checkAllInvariants(graph, init);

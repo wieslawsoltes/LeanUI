@@ -120,10 +120,12 @@ Browse the searchable **[Hosted Documentation Portal](https://wieslawsoltes.gith
 | :--- | :--- | :--- |
 | **How It Works** | [How LeanUI Works](./docs/how-it-works/01-how-leanui-works.md) | Architectural deep-dive from `SpecGraph` mental model to verification, compilation, and Studio internals |
 | **Getting Started** | [Quick Start & Studio Tour](./docs/01-getting-started.md) | Hands-on tour of Studio, presets, live previews, and step-by-step tutorials |
+| **Language & LSP** | [LeanUI Language (`.lui`)](./docs/guide-leanui-language-and-compiler.md) · [LSP 3.17 & Editors](./docs/guide-lui-lsp-and-editor-integration.md) | 246-node `.lui` graph DSL, Lean 4 self-verifying compiler, reusable `@leanui/lsp-server` (VS Code, Neovim, Helix, Zed) & 3-way sync |
 | **Studio IDE & State** | [Studio Panels](./docs/guide-studio-panels.md) · [IDE State Manager](./docs/guide-ide-state-manager.md) | Docking workspace, shortcuts, time-travel debugging, terminals, and versioned project snapshots |
-| **Multi-Target Export** | [Export Overview Hub](./docs/export/00-export-overview.md) · [LLVM IR Guide](./docs/guide-llvm-ir-workbench.md) | Per-target guides across Web, Mobile, Desktop, .NET, TUI, Raw LLVM IR, Figma/Sketch, and CLI export |
+| **Multi-Target Export** | [Export Overview Hub](./docs/export/00-export-overview.md) · [Native Formal Verification](./docs/export/06-native-formal-verification-codegen.md) | Per-target guides across all 45 targets (Web, Mobile, Desktop, .NET, TUI, Osprey, Raw LLVM IR), Figma/Sketch, and CLI export |
+| **LLVM IR & Formal Proofs** | [SOTA LLVM IR & Alive2 TV](./docs/guide-sota-llvm-ir-proofs-and-codegen.md) · [IrToLean & GraphIR](./docs/guide-ir-to-lean-and-graph-verification.md) · [Math Proof Workbench](./docs/guide-math-notation-and-proof-workbench.md) | BitVec 64 translation validation, Constant-Time crypto & eBPF/WCET verifiers, self-verifying SSA GraphIR, and native MathML/Gentzen/Fitch proofs |
 | **Testing & Proofs** | [Testing Overview](./docs/testing/00-testing-overview.md) · [Lean Proofs in E2E](./docs/testing-proofs/01-why-formal-proofs-plus-e2e-testing.md) | Automated Testing Studio, visual/tree diffs, Universal E2E (Appium/Selenium/Browsers), and Lean 4 proof verification |
-| **Complete Index** | [Documentation Curriculum Map](./docs/README.md) | Full directory of tutorials, node catalog chapters, and domain technical references |
+| **Complete Index** | [Documentation Curriculum Map](./docs/README.md) | Full 199-page directory of tutorials, 246-node catalog chapters, and domain technical references |
 
 ---
 
@@ -146,7 +148,8 @@ LeanUI/
 │   ├── codegen/                # Multi-target umbrella compiler (Web, Mobile, Desktop, .NET, TUI, LLVM IR & E2E)
 │   ├── lean-wasm/              # Client-side Lean 4 WebAssembly kernel (Web Worker)
 │   ├── lean-server/            # Optional native Lean 4 bridge via Lake
-│   ├── mcp-server/             # Model Context Protocol (MCP) server
+│   ├── lsp-server/             # Reusable LSP 3.17 server (`leanui-lsp`) + VS Code/Neovim/Helix/Zed configs
+│   ├── mcp-server/             # Model Context Protocol (MCP) server (84 tools)
 │   ├── agent-harness/          # Multi-provider Coding Agent Harness & ACP server/client
 │   └── cli/                    # Command-line compiler, verifier, interactive shell & scaffolder
 ├── docs/                       # Markdown guides, architecture series, tutorials & references

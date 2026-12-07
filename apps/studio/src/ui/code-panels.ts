@@ -426,10 +426,7 @@ function generateTargetArtifact(graph: SpecGraph, mode: CodeTarget, state: Studi
     case 'uno':
       return defaultCodegenRegistry.generateSingle('uno_reactor', graph, getCodeTargetOptions('uno', state));
     case 'ferro':
-      return generateFerroUIRs(graph, {
-        syntax: state.ferroSyntax,
-        artifact: state.ferroMvvmArtifact
-      });
+      return defaultCodegenRegistry.generateSingle('ferroui', graph, getCodeTargetOptions('ferro', state));
     default: {
       const regId = toRegistryTargetId(mode);
       if (defaultCodegenRegistry.has(regId)) {
@@ -1861,10 +1858,8 @@ export function renderCodePanels(state: StudioState, callbacks?: StudioCallbacks
   state.generatedTsx = generateReactTsx(graph);
   const unoOpts = getCodeTargetOptions('uno', state);
   state.generatedUno = defaultCodegenRegistry.generateSingle('uno_reactor', graph, unoOpts);
-  state.generatedFerro = generateFerroUIRs(graph, {
-    syntax: state.ferroSyntax,
-    artifact: state.ferroMvvmArtifact
-  });
+  const ferroOpts = getCodeTargetOptions('ferro', state);
+  state.generatedFerro = defaultCodegenRegistry.generateSingle('ferroui', graph, ferroOpts);
 
   // Build fast bidirectional source map across Lean 4, HTML, React TSX, Uno 7 (Reactor/MVVM+XAML), and FerroUI
   state.debug.sourceMap = buildSourceMapIndex(

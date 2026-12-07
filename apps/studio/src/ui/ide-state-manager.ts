@@ -484,8 +484,8 @@ function registerBuiltInStudioSlices(): void {
     },
     restore: (data, { state }) => {
       state.presetKey = data.presetKey;
-      // If active editor nodes are present in slice, restore exact working buffer; else fall back to active module graph
-      if (data.nodes.length > 0) {
+      // Restore exact working buffer (including intentionally empty 0-node graphs!)
+      if (Array.isArray(data.nodes)) {
         state.appTitle = data.appTitle;
         state.nodes = cloneGraph(data.nodes);
         state.edges = cloneGraph(data.edges);
@@ -726,13 +726,49 @@ function registerBuiltInStudioSlices(): void {
       secondaryCodeDiffMode: 'off',
       activeGroup: 'primary'
     }),
-    capture: ({ state }) => cloneGraph(state.docSplit),
+    capture: ({ state }) => {
+      const stageHost = document.querySelector<HTMLElement>('.center-stage-host');
+      return {
+        ...cloneGraph(state.docSplit),
+        luiSplitLeft: stageHost?.style.getPropertyValue('--lui-split-left') || '',
+        luiSplitTop: stageHost?.style.getPropertyValue('--lui-split-top') || '',
+        vdSplitLeft: stageHost?.style.getPropertyValue('--vd-split-left') || '',
+        vdSplitTop: stageHost?.style.getPropertyValue('--vd-split-top') || '',
+        stageSwapped: Boolean(stageHost?.classList.contains('is-swapped'))
+      } as DocSplitState & Record<string, unknown>;
+    },
     restore: (data, { state }) => {
-      if (data && data.root) {
-        state.docSplit = {
-          ...state.docSplit,
-          ...cloneGraph(data)
-        } as DocSplitState;
+      const d = (data || {}) as DocSplitState & {
+        luiSplitLeft?: string;
+        luiSplitTop?: string;
+        vdSplitLeft?: string;
+        vdSplitTop?: string;
+        stageSwapped?: boolean;
+      };
+      state.docSplit = {
+        ...state.docSplit,
+        orientation: d.orientation ?? 'none',
+        ratio: typeof d.ratio === 'number' ? d.ratio : 0.54,
+        activePaneId: d.activePaneId ?? 'primary',
+        nextPaneSeq: typeof d.nextPaneSeq === 'number' ? d.nextPaneSeq : 1,
+        secondaryTabs: Array.isArray(d.secondaryTabs) ? cloneGraph(d.secondaryTabs) : [],
+        secondaryActiveTabId: d.secondaryActiveTabId ?? null,
+        secondaryModuleView: d.secondaryModuleView ?? 'design',
+        secondaryCodeDiffMode: d.secondaryCodeDiffMode ?? 'off',
+        activeGroup: d.activeGroup ?? 'primary',
+        root: d.root ? cloneGraph(d.root) : undefined
+      } as DocSplitState;
+      const stageHost = document.querySelector<HTMLElement>('.center-stage-host');
+      if (stageHost) {
+        if (d.luiSplitLeft) stageHost.style.setProperty('--lui-split-left', d.luiSplitLeft);
+        else stageHost.style.removeProperty('--lui-split-left');
+        if (d.luiSplitTop) stageHost.style.setProperty('--lui-split-top', d.luiSplitTop);
+        else stageHost.style.removeProperty('--lui-split-top');
+        if (d.vdSplitLeft) stageHost.style.setProperty('--vd-split-left', d.vdSplitLeft);
+        else stageHost.style.removeProperty('--vd-split-left');
+        if (d.vdSplitTop) stageHost.style.setProperty('--vd-split-top', d.vdSplitTop);
+        else stageHost.style.removeProperty('--vd-split-top');
+        stageHost.classList.toggle('is-swapped', Boolean(d.stageSwapped));
       }
     }
   });

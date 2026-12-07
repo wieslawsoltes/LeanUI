@@ -43,14 +43,14 @@ export const VCS_AGENT_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'leanui_vcs_diff',
     description:
-      'Compute semantic graph diff (nodes, properties, wires, formal proofs) and line-by-line generated code diff for ANY of the 44 LeanUI codegen targets (Lean 4, HTML, React TSX, Vue, Angular, Svelte, Solid, Next.js, Flutter, SwiftUI, .NET C#/VB.NET, Delphi, Tcl/Tk, TUI, Systems, etc.) plus Git-compatible unified .patch.',
+      'Compute semantic graph diff (nodes, properties, wires, formal proofs) and line-by-line generated code diff for ANY of the 45 LeanUI codegen targets (Lean 4, Raw LLVM IR, HTML, React TSX, Vue, Angular, Svelte, Solid, Next.js, Flutter, SwiftUI, .NET C#/VB.NET, Delphi, Tcl/Tk, TUI, Systems, etc.) plus Git-compatible unified .patch.',
     inputSchema: {
       type: 'object',
       properties: {
         baseCommitId: { type: 'string', description: 'Optional commit ID or branch name to diff against (defaults to HEAD).' },
         target: {
           type: 'string',
-          description: 'Generated code target ID or alias (default: lean; pass "all" for the 5 core targets, or any of the 44 registered target IDs such as "vue", "flutter", "delphi", "tcltk", "ratatui", "winui").'
+          description: 'Generated code target ID or alias (default: lean; pass "all" for the 5 core targets, or any of the 45 registered target IDs such as "llvm_ir", "vue", "flutter", "delphi", "tcltk", "ratatui", "winui").'
         }
       }
     }

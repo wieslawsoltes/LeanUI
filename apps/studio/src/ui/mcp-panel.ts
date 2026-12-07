@@ -442,7 +442,7 @@ const APPROVAL_META: Array<{ value: string; label: string; short: string }> = [
 ];
 
 const FALLBACK_PROVIDERS: ProviderCatalogEntry[] = [
-  { provider: 'leanui_builtin', label: 'Built-In Architect', authMode: 'none', category: 'builtin', defaultModel: 'leanui-architect-v1', models: ['leanui-architect-v1', 'leanui-verifier-v1'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Deterministic offline LeanUI architect using all 67 MCP tools.' },
+  { provider: 'leanui_builtin', label: 'Built-In Architect', authMode: 'none', category: 'builtin', defaultModel: 'leanui-architect-v1', models: ['leanui-architect-v1', 'leanui-verifier-v1'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Deterministic offline LeanUI architect using all 84 MCP tools.' },
   { provider: 'gemini', label: 'Google Gemini API', authMode: 'api_key', category: 'api', defaultModel: 'gemini-3.5-flash', models: ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-pro'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Native Gemini function-calling with thinkingBudget.', envVarHint: 'GEMINI_API_KEY' },
   { provider: 'openai_codex', label: 'OpenAI / Codex API', authMode: 'api_key', category: 'api', defaultModel: 'gpt-6.2-sol', models: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6.1-sol'], supportsReasoning: true, defaultReasoning: 'medium', description: 'OpenAI/Codex function-calling with reasoning_effort.', envVarHint: 'OPENAI_API_KEY' },
   { provider: 'claude', label: 'Anthropic Claude API', authMode: 'api_key', category: 'api', defaultModel: 'claude-sonnet-5-5', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5'], supportsReasoning: true, defaultReasoning: 'medium', description: 'Anthropic Messages API with Extended Thinking.', envVarHint: 'ANTHROPIC_API_KEY' },
@@ -833,7 +833,7 @@ export function initMcpPanel(
           <div class="aiw-mcp-toolbar">
             <div class="aiw-mcp-search-row">
               <label for="mcpToolFilter" class="aiw-sr-only">Search MCP tools</label>
-              <input id="mcpToolFilter" class="input-ctrl mono" placeholder="Search 67 MCP tools…" />
+              <input id="mcpToolFilter" class="input-ctrl mono" placeholder="Search 84 MCP tools…" />
             </div>
             <div class="aiw-cat-strip" id="mcpCatStrip" role="group" aria-label="Filter MCP tools by category"></div>
             <div class="aiw-mcp-narrow-picker">
@@ -908,7 +908,7 @@ export function initMcpPanel(
             </div>
             <div class="aiw-stat-card">
               <span class="aiw-stat-lbl">Bridge</span>
-              <span class="aiw-stat-val" id="acpStatTools">67 MCP</span>
+              <span class="aiw-stat-val" id="acpStatTools">84 MCP</span>
             </div>
           </div>
 
@@ -1836,7 +1836,7 @@ export function initMcpPanel(
         <div class="aiw-welcome-intro">
           <div class="aiw-welcome-title">
             <span>LeanUI Coding Agent</span>
-            <span class="aiw-mode-chip">67 MCP · GenUI · ACP v2</span>
+            <span class="aiw-mode-chip">84 MCP · GenUI · ACP v2</span>
           </div>
           <div class="aiw-welcome-sub">
             Launch a GenUI workflow below, type <code>/</code> for macro commands, or <code>@</code> to target any module.

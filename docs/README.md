@@ -1,9 +1,9 @@
 # Welcome to LeanUI Documentation
 
-**LeanUI** is a visual IDE and formal verification framework for building reliable, accessible applications. Design your app's data, domain, state, logic, UI, OS/hardware/mobile integrations, cross-framework UX patterns, 2D/3D graphics, rich documents, media DSP pipelines, Office Ribbons, banded reports, provable forms, and full Office OpenXML/PDF packages visually — **prove invariants mathematically with Lean 4**, inspect in **3D CAD Explode & 3D Orbit**, test at **10,000+ view scale**, and export idiomatic code to **all 44 native targets** (Web including **React**, **Vue.js 3**, **Angular 19**, **Svelte 5**, **Solid**, **Next.js 15**, & **Plain JavaScript / HTML**, **Flutter Dart 3**, Mobile, .NET C# & VB.NET, Native OS Desktop including **Tcl/Tk (Ttk & Classic Tk)** & **Delphi VCL/FMX/LCL**, **7 Native Terminal UI / TUI frameworks**, Rust, Osprey LLVM/WASM, VB6, Systems/Mainframe & x86-64 Win32 Assembly) plus native binary **Figma (`.fig`)** and **Sketch (`.sketch`)** files.
+**LeanUI** is a visual IDE, graph language (`.lui` + LSP 3.17), and formal verification framework for building reliable, accessible applications. Design your app's data, domain, state, logic, UI, OS/hardware/mobile integrations, cross-framework UX patterns, 2D/3D graphics, rich documents, media DSP pipelines, Office Ribbons, banded reports, provable forms, and full Office OpenXML/PDF packages visually or in `.lui` code — **prove invariants mathematically with Lean 4**, inspect in **3D CAD Explode & 3D Orbit**, test at **10,000+ view scale**, and export idiomatic code to **all 45 native targets** (including **Raw LLVM IR**, **Osprey**, **React**, **Vue.js 3**, **Angular 19**, **Svelte 5**, **Solid**, **Next.js 15**, **Plain JS/HTML**, **Flutter Dart 3**, Mobile, .NET C# & VB.NET, Native OS Desktop including **Tcl/Tk** & **Delphi**, **7 Native TUI frameworks**, Rust, VB6, Systems/Mainframe & x86-64 Win32 Assembly) plus native binary **Figma (`.fig`)** and **Sketch (`.sketch`)** files.
 
 > [!TIP]
-> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all **178 guides & articles**, **44 export targets + 44 aligned testing & E2E guides**, **246 node kinds (16 atomic chapters)**, and **76 MCP tools** instantaneously.
+> **Try LeanUI right now in your browser (zero install):** https://wieslawsoltes.github.io/LeanUI/ — or press **`⌘K`** / **`/`** anywhere in this documentation portal to search all **199 guides & articles**, **45 export targets + 45 aligned testing & E2E guides**, **66 verified presets**, **246 node kinds (16 atomic chapters)**, and **84 MCP tools** instantaneously.
 
 ---
 
@@ -45,17 +45,26 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 
 ---
 
-## Granular Curriculum Map (14 Tracks · 192 Pages · 100% Visual Annotated Coverage)
+## Granular Curriculum Map (15 Tracks · 199 Pages · 100% Visual Annotated Coverage)
 
-### ⚙ Raw LLVM IR (.ll · SSA · Multi-Arch · Passes & CFG Workbench — Target #45)
+### λ LeanUI Graph Language (`.lui`), Verified Compiler, LSP 3.17 & Formal Proofs
+- **[Guide · LeanUI Graph Language (`.lui`) & Lean 4 Verified Compiler](./guide-leanui-language-and-compiler.md)** — Complete EBNF grammar covering all 246 NodeKinds, 100% lossless `SpecGraph ⇄ .lui` bijection, `LUI001`–`LUI012` diagnostics, and 8 machine-checked Lean 4 compiler & round-trip theorems (`0 sorry`).
+- **[Guide · Reusable LSP 3.17 Server (`@leanui/lsp-server`) & External Editor Setup](./guide-lui-lsp-and-editor-integration.md)** — Full LSP 3.17 capabilities over STDIO JSON-RPC (`leanui-lsp`) plus drop-in setups for VS Code / Cursor, Neovim, Helix, and Zed.
+- **[Guide · Mathematical Notation (MathML, Gentzen, Fitch, LaTeX) & Proof Workbench](./guide-math-notation-and-proof-workbench.md)** — Native W3C MathML Core typography, Gentzen inference trees, Fitch natural deduction, and publication LaTeX export.
+- **[Guide · Native Formal Verification CodeGen (Osprey, Rust Kani, .NET, C++, LLVM)](./export/06-native-formal-verification-codegen.md)** — Zero-boilerplate native formal contract emission across 18 verifiable targets.
+- **[Guide · Versioned Full IDE State & Snapshot Manager](./guide-ide-state-manager.md)** — Work Projects, versioned snapshots, selective restore, live diffing, and portable state archives.
+
+### ⚙ Raw LLVM IR, Alive2 Translation Validation, CT Crypto, eBPF/WCET, IrToLean & GraphIR (Target #45)
 - **[Target #45 · Raw LLVM IR Export Reference](./export/target-llvm-ir.md)** — Spec-compliant LLVM 18+/21 IR with opaque pointers (`ptr`), multi-arch target triples (`x86_64`, `aarch64`, `win64`, `wasm32`, `riscv64`), SIMD `<4 x i32>` / `<4 x double>` vector kernels, DWARF v4 metadata, C11 FFI bridge & real Clang compilation.
-- **[Guide · Working with Raw LLVM IR, SSA Verifier, Pass Pipeline & CFG Workbench](./guide-llvm-ir-workbench.md)** — Live Studio Multi-Preview **`⚙ LLVM IR / CFG`** workbench, `LLVM001`–`LLVM007` SSA/CFG diagnostics, `mem2reg`/`constprop`/`dce`/`simplifycfg` passes, CLI (`leanui llvm ...`), and MCP (`inspect_llvm_ir`).
+- **[Guide · SOTA LLVM IR Verification: Alive2 BitVec TV, Constant-Time Crypto, eBPF/WCET & Proof-Carrying CodeGen](./guide-sota-llvm-ir-proofs-and-codegen.md)** — Bit-precise `BitVec 64` + `poison` translation validation, `instcombine` certified peepholes, `LLVM013`–`LLVM018` timing/stack/WCET audits, and `@llvm.assume` proof-carrying IR.
+- **[Guide · Osprey-Style IrToLean Converter & Self-Verifying SSA GraphIR](./guide-ir-to-lean-and-graph-verification.md)** — Translate arbitrary LLVM IR into executable Lean 4 `LlvmSubset` proofs with Allocation-Ledger ownership checks (`LLVM008`–`LLVM012`) and verify the node graph itself via canonical SSA GraphIR.
+- **[Guide · Working with Raw LLVM IR, SSA Verifier, Pass Pipeline & CFG Workbench](./guide-llvm-ir-workbench.md)** — Live Studio Multi-Preview **`⚙ LLVM IR / CFG`** workbench, `LLVM001`–`LLVM007` SSA/CFG diagnostics, `mem2reg`/`instcombine`/`constprop`/`dce`/`simplifycfg` passes, CLI (`leanui llvm ...`), and MCP (`inspect_llvm_ir`).
 - **[LLVM IR Testing Guide (`llvm-lit` · `FileCheck` · Clang FFI · `lli`)](./testing/testing-llvm-ir.md)** — Automated verification and native/WASM32 E2E testing for raw LLVM IR modules.
 
 ### 🧪 Automated Testing, Universal E2E (Appium · Selenium · Browsers) & Lean 4 Proof Verification Hub
 - **[Universal Generic E2E Testing · 8 Drivers from ONE Node Graph](./testing/01-universal-e2e-one-graph-all-drivers.md)** — Generate runnable **Appium 2** (iOS/Android/Windows/macOS), **Selenium WebDriver 4 & Grid 4** (TS/Python/Java/C#), **Playwright**, **Cypress**, **WebdriverIO**, **Puppeteer**, **TestCafe**, and **Nightwatch** suites from a single graph!
 - **Dedicated Driver Deep-Dives**: [Appium 2 Guide](./testing/e2e-appium.md) · [Selenium WebDriver 4 & Grid 4 Guide](./testing/e2e-selenium.md) · [All-Browser E2E Runners Guide](./testing/e2e-browser-runners.md)
-- **[All 94 Sample Project Testing Examples Catalog](./testing/02-all-sample-projects-testing-catalog.md)** — Verified Unit, Headless UI, Visual/Tree Diff, Universal E2E & Lean 4 Proof examples for all **55 Verified Presets + 39 Solution Templates**.
+- **[All 107 Sample Project Testing Examples Catalog](./testing/02-all-sample-projects-testing-catalog.md)** — Verified Unit, Headless UI, Visual/Tree Diff, Universal E2E & Lean 4 Proof examples for all **66 Verified Presets + 41 Solution Templates**.
 - **λ 6-Part Engineering Series — Lean 4 Formal Proof Verification in Automated Testing & E2E**:
   1. [Part 1 · Why Formal Proofs + Automated E2E Testing Beat Either Alone](./testing-proofs/01-why-formal-proofs-plus-e2e-testing.md)
   2. [Part 2 · Proving State Invariants & Action Guards in Lean 4](./testing-proofs/02-proving-state-invariants-and-guards.md)

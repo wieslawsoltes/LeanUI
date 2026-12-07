@@ -37,6 +37,7 @@ import {
 import {
   CONTAINER_VIEW_KINDS,
   CONTROL_TEMPLATE_ROOT_CONTAINERS,
+  PRESET_LIST,
   PRESETS,
   SINGLE_INPUT_PORTS,
   alignNodes,
@@ -698,14 +699,14 @@ function renderWorkspaceEmptyStage(): void {
           <div class="workspace-empty-icon">◻</div>
           <div>
             <h2 class="workspace-empty-title">No Solution Open</h2>
-            <p class="workspace-empty-sub">Create a Blank Solution from scratch, launch the granular New Solution Wizard, open a saved workspace, or explore all 44 verified samples.</p>
+            <p class="workspace-empty-sub">Create a Blank Solution from scratch, launch the granular New Solution Wizard, open a saved workspace, or explore all ${PRESET_LIST.length} verified samples.</p>
           </div>
         </div>
         <div class="workspace-empty-actions">
           <button type="button" class="btn btn-hero" data-empty-act="new-sln">+ New Solution Wizard…</button>
           <button type="button" class="btn" data-empty-act="blank-sln">◻ Blank Solution</button>
           <button type="button" class="btn" data-empty-act="open-sln">📂 Open / Saved Solutions…</button>
-          <button type="button" class="btn" data-empty-act="samples">📚 Browse 50 Samples…</button>
+          <button type="button" class="btn" data-empty-act="samples">📚 Browse ${PRESET_LIST.length} Samples…</button>
         </div>
         ${
           saved.length > 0
@@ -940,7 +941,7 @@ function renderDocumentTabs(): void {
   if (mode === 'code') {
     renderCodeDocumentStage(state, callbacks);
   } else if (mode === 'lui_split' || mode === 'lui_code') {
-    syncLuiEditorFromGraph(state, true);
+    syncLuiEditorFromGraph(state, false);
     renderLuiEditorStage(state, callbacks, {
       isSplit: mode === 'lui_split',
       onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'lui_split' ? 'lui_code' : 'lui_split')
@@ -3828,14 +3829,40 @@ function bootstrap(): void {
     }
   };
   const applySchemeMeta = (stored: 'light' | 'dark' | null) => {
+    const resolved: 'light' | 'dark' = stored ?? getSystemScheme();
     if (colorSchemeMeta) colorSchemeMeta.content = stored ?? 'light dark';
+    document.documentElement.dataset.theme = resolved;
     requestAnimationFrame(() => {
       callbacks.renderNodes();
       renderPreviewStructure(state, callbacks);
       syncDesignCanvasIfVisible();
+      if (state.centerStageMode === 'spatial_canvas') renderSpatialCanvasStage(state, callbacks);
+      if (state.centerStageMode === 'testing') renderTestingStudioStage(state, callbacks);
       if (state.docSplit.orientation !== 'none') renderDocSplitPane(state, callbacks);
     });
   };
+  // Initialize dataset.theme immediately on startup so canvas/SVG/testing renderers match Light/Dark mode
+  document.documentElement.dataset.theme = getStoredScheme() ?? getSystemScheme();
+
+  // Keep #presetSelect & sample picker counts dynamically synced with PRESET_LIST (all 66 presets)
+  const dynPresetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
+  if (dynPresetSel) {
+    const existingVals = new Set(Array.from(dynPresetSel.options).map((o) => o.value));
+    for (const p of PRESET_LIST) {
+      if (!existingVals.has(p.key)) {
+        const opt = document.createElement('option');
+        opt.value = p.key;
+        opt.textContent = p.label;
+        dynPresetSel.appendChild(opt);
+      }
+    }
+  }
+  const sampleCountEl = document.querySelector('#samplePickerBtn .sample-picker-count');
+  if (sampleCountEl) sampleCountEl.textContent = String(PRESET_LIST.length);
+  const samplePickerBtnEl = document.getElementById('samplePickerBtn');
+  if (samplePickerBtnEl) samplePickerBtnEl.title = `Browse & Search All ${PRESET_LIST.length} Verified Samples`;
+  const browseSamplesMenuEl = document.getElementById('browseSamplesMenuBtn');
+  if (browseSamplesMenuEl) browseSamplesMenuEl.innerHTML = `<span class="dot" style="background:var(--signal-focus)"></span>📚 Browse Samples (${PRESET_LIST.length})…`;
 
   document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
     const system = getSystemScheme();
@@ -3858,8 +3885,8 @@ function bootstrap(): void {
     }
   });
   darkMql.addEventListener('change', () => {
-    // Re-render canvas minimap when OS theme changes (never delete a stored manual override!)
-    requestAnimationFrame(() => callbacks.renderNodes());
+    // Sync dataset.theme & re-render canvases when OS theme changes (never delete a stored manual override!)
+    applySchemeMeta(getStoredScheme());
   });
 
   // High-Contrast WCAG AAA Studio Theme Toggle & Density Presets

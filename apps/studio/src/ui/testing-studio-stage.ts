@@ -40,6 +40,7 @@ import {
 } from '@leanui/core';
 import { toRuntimeGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { downloadFile, showToast } from './dom.js';
+import { verifyWithLeanKernel } from './lean-bridge.js';
 
 type TestingTab =
   | 'trace'
@@ -625,7 +626,7 @@ export function renderTestingStudioStage(state: StudioState, callbacks?: StudioC
       <div class="tst-gen-wrap">
         <div class="tst-gen-controls">
           <label class="tst-field">
-            <span>Target Platform (44 Targets)</span>
+            <span>Target Platform (${profiles.length} Targets)</span>
             <select id="tstGenTargetSel" class="tst-sel">
               ${profiles
                 .map(
@@ -780,9 +781,11 @@ export function renderTestingStudioStage(state: StudioState, callbacks?: StudioC
           <div class="tst-kpi"><small>Guard Safety</small><strong>${proofReport.obligations.filter((o) => o.category === 'guard_safety' && o.status === 'proved').length}</strong><span>No invalid transitions</span></div>
         </div>
 
-        <div class="tst-export-bar" style="margin-bottom:12px">
-          <button type="button" class="tst-mini-btn accent" id="tstProofDownloadBtn">⬇ Download ${escapeHtml(proofReport.moduleName)}TestProofs.lean</button>
+        <div class="tst-export-bar" style="margin-bottom:12px;align-items:center">
+          <button type="button" class="tst-mini-btn accent" id="tstProofKernelBtn">λ Verify in Real Lean 4 Kernel</button>
+          <button type="button" class="tst-mini-btn" id="tstProofDownloadBtn">⬇ Download ${escapeHtml(proofReport.moduleName)}TestProofs.lean</button>
           <button type="button" class="tst-mini-btn" id="tstProofWriteVfsBtn">📁 Write Proofs to VFS</button>
+          <span id="tstProofKernelStatus" class="tst-muted" role="status" aria-live="polite"></span>
         </div>
 
         <div class="tst-section-head"><span>Formal Lean 4 Proof Obligations (${proofReport.obligations.length})</span></div>
@@ -992,7 +995,7 @@ export function renderTestingStudioStage(state: StudioState, callbacks?: StudioC
                 ['tree_diff', '🌳 UI & Logic Tree Diff'],
                 ['universal_e2e', '🌐 Universal E2E (8 Drivers)'],
                 ['lean_proofs', 'λ Lean 4 Proofs'],
-                ['sample_examples', '📚 Sample Examples (98)'],
+                ['sample_examples', `📚 Sample Examples (${listAllSampleTestingExamples().totalCount})`],
                 ['generator', '⚙ 45-Target Generator'],
                 ['reports', '📊 Reports & Coverage']
               ] as Array<[TestingTab, string]>
@@ -1135,8 +1138,15 @@ function wireTestingStudioEvents(
   });
 
   host.querySelector<HTMLInputElement>('#tstSearchInput')?.addEventListener('input', (e) => {
-    ui.searchQuery = (e.target as HTMLInputElement).value;
+    const inp = e.target as HTMLInputElement;
+    const pos = inp.selectionStart ?? inp.value.length;
+    ui.searchQuery = inp.value;
     rerender();
+    const next = host.querySelector<HTMLInputElement>('#tstSearchInput');
+    if (next) {
+      next.focus();
+      next.setSelectionRange(pos, pos);
+    }
   });
 
   host.querySelectorAll<HTMLButtonElement>('[data-tst-filter]').forEach((b) => {
@@ -1181,6 +1191,9 @@ function wireTestingStudioEvents(
     const div = host.querySelector<HTMLElement>('.tst-swipe-divider');
     if (clip) clip.style.clipPath = `inset(0 ${100 - ui.swipePercent}% 0 0)`;
     if (div) div.style.left = `${ui.swipePercent}%`;
+    const lbls = host.querySelectorAll<HTMLElement>('.tst-swipe-controls span');
+    const actualLbl = lbls[lbls.length - 1];
+    if (actualLbl) actualLbl.textContent = `Actual (${ui.swipePercent}%)`;
   });
 
   // 44-Target Test Generator events
@@ -1304,6 +1317,26 @@ function wireTestingStudioEvents(
   });
 
   // Lean 4 Proofs tab events
+  host.querySelector<HTMLButtonElement>('#tstProofKernelBtn')?.addEventListener('click', async () => {
+    const pr = ui.lastProofReport || verifyTestSuiteWithLeanProofs(toRuntimeGraph(state), suite);
+    const statusEl = host.querySelector<HTMLElement>('#tstProofKernelStatus');
+    if (statusEl) statusEl.textContent = '⟳ Verifying test proof module in Lean 4 kernel…';
+    try {
+      const res = await verifyWithLeanKernel({
+        backend: state.leanProof.backend,
+        lakeCode: pr.leanCode,
+        standaloneCode: pr.leanCode
+      });
+      if (statusEl) {
+        statusEl.textContent = res.ok
+          ? `✓ Lean 4 Kernel QED (${res.backend}, ${res.durationMs}ms)`
+          : `✗ ${res.errorMessage || res.diagnostics[0]?.message || 'Kernel rejected'}`;
+      }
+      showToast(res.ok ? `Lean 4 Kernel proved ${pr.moduleName}TestProofs.lean (${res.durationMs}ms)` : `Lean 4 verification failed`);
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `✗ ${err instanceof Error ? err.message : String(err)}`;
+    }
+  });
   host.querySelector<HTMLButtonElement>('#tstProofDownloadBtn')?.addEventListener('click', () => {
     const pr = ui.lastProofReport || verifyTestSuiteWithLeanProofs(toRuntimeGraph(state), suite);
     downloadFile(`${pr.moduleName}TestProofs.lean`, pr.leanCode, 'text/plain');
@@ -1318,8 +1351,15 @@ function wireTestingStudioEvents(
 
   // Sample Examples tab events
   host.querySelector<HTMLInputElement>('#tstSampleSearchInput')?.addEventListener('input', (e) => {
-    ui.sampleFilter = (e.target as HTMLInputElement).value;
+    const inp = e.target as HTMLInputElement;
+    const pos = inp.selectionStart ?? inp.value.length;
+    ui.sampleFilter = inp.value;
     rerender();
+    const next = host.querySelector<HTMLInputElement>('#tstSampleSearchInput');
+    if (next) {
+      next.focus();
+      next.setSelectionRange(pos, pos);
+    }
   });
   host.querySelector<HTMLSelectElement>('#tstSampleKindSel')?.addEventListener('change', (e) => {
     ui.sampleKindFilter = (e.target as HTMLSelectElement).value as TestingStudioUiState['sampleKindFilter'];
@@ -1347,11 +1387,19 @@ function wireTestingStudioEvents(
         kind === 'preset'
           ? buildTestingExampleForPreset(key as PresetKey)
           : buildTestingExampleForSolutionTemplate(key);
+      // Load the sample's matching SpecGraph so the suite executes against its intended application!
+      const cloned = cloneGraph(ex.graph);
+      state.appTitle = cloned.title || ex.title;
+      state.nodes = cloned.nodes;
+      state.edges = cloned.edges;
       state.solution.testSuites = [ex.suite];
       ui.selectedScenarioId = ex.suite.scenarios[0]?.id || null;
       ui.activeTab = 'trace';
+      callbacks?.renderNodes();
+      callbacks?.renderEdges();
+      callbacks?.refreshAll({ rebuildPreview: true });
       executeTests(state);
-      showToast(`Loaded ${ex.suite.scenarios.length} testing scenarios from '${ex.title}' into Testing Studio`);
+      showToast(`Loaded '${ex.title}' graph + ${ex.suite.scenarios.length} testing scenarios into Testing Studio`);
       rerender();
     });
   });

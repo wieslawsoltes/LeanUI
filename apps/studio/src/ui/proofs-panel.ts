@@ -337,7 +337,7 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
           const tplErr = errorDiags.find((d) => d.nodeId === tpl.id);
           return `
             <div class="proof-design-row" data-proof-select="${tpl.id}">
-              <span class="proof-swatch res" style="background:rgba(217,70,239,0.2);color:#e879f9;border-color:rgba(217,70,239,0.45)">TPL</span>
+              <span class="proof-swatch res" style="background:color-mix(in srgb, var(--signal-focus) 14%, var(--bg-surface));color:var(--accent-primary-text);border-color:color-mix(in srgb, var(--signal-focus) 36%, var(--border))">TPL</span>
               <div class="proof-design-info">
                 <div class="proof-design-name">${escapeHtml(tpl.name)} <span class="proof-token-tag">${escapeHtml(tpl.templateName)}</span></div>
                 <div class="proof-row-meta">${(tpl.props || []).length} props • ${(tpl.parts || []).length} parts • ${(tpl.stateTriggers || []).length} triggers</div>
@@ -473,13 +473,15 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
   container.querySelector('#proofsRunLeanBtn')?.addEventListener('click', () => {
     callbacks.runLeanProof();
   });
-  container.querySelectorAll<HTMLElement>('[data-proof-select]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('button')) return;
-      const id = el.dataset.proofSelect!;
-      callbacks.focusNodeEverywhere(id, { pan: true, flashPreview: true });
+  if (proofVizUi.mode === 'matrix') {
+    container.querySelectorAll<HTMLElement>('[data-proof-select]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        const id = el.dataset.proofSelect!;
+        callbacks.focusNodeEverywhere(id, { pan: true, flashPreview: true });
+      });
     });
-  });
+  }
   container.querySelectorAll<HTMLButtonElement>('[data-proof-lean-thm]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();

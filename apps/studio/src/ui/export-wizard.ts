@@ -246,9 +246,9 @@ export function openExportWizardModal(
     const focFormal = defaultCodegenRegistry.getFormalVerificationSupport(focPlugin.id);
     const activeVerMode = String(focOpts.verificationMode ?? focFormal?.defaultMode ?? 'runtime_boilerplate');
     const formalBannerHtml = focFormal
-      ? `<div class="ew-formal-banner" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:7px 10px;border-radius:7px;background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.34);font-size:11.5px;margin-bottom:8px;">
+      ? `<div class="ew-formal-banner" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:7px 10px;border-radius:var(--radius-md);background:color-mix(in srgb, var(--signal-focus) 9%, var(--bg-surface));border:1px solid color-mix(in srgb, var(--signal-focus) 32%, var(--border));color:var(--text-primary);font-size:11.5px;margin-bottom:8px;">
           <span><strong>λ ${escapeHtml(focFormal.label)}</strong> · ${activeVerMode === 'native_formal' ? 'Zero runtime invariant boilerplate' : activeVerMode === 'hybrid' ? 'Native formal specs + runtime guards' : 'Runtime boilerplate fallback'}</span>
-          <code style="font-size:10.5px;padding:1px 6px;border-radius:4px;background:rgba(15,23,42,0.4);">${escapeHtml(focFormal.verifyCommand)}</code>
+          <code style="font-size:10.5px;padding:1px 6px;border-radius:var(--radius-xs);background:var(--bg-code);border:1px solid var(--border);color:var(--text-code);">${escapeHtml(focFormal.verifyCommand)}</code>
         </div>`
       : '';
 

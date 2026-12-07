@@ -250,14 +250,14 @@ const ALL_TOP_COMMANDS = [
   'leanui', 'help', 'clear', 'ls', 'll', 'cd', 'pwd', 'tree', 'cat', 'head', 'tail',
   'grep', 'find', 'mkdir', 'touch', 'cp', 'mv', 'rm', 'stat', 'wc', 'diff', 'echo',
   'env', 'export', 'history', 'build', 'codegen', 'pkg', 'verify', 'prove', 'test',
-  'sln', 'project', 'module', 'canvas', 'targets', 'new', 'bootstrap', 'init',
+  'llvm', 'lang', 'lui', 'sln', 'project', 'module', 'canvas', 'targets', 'new', 'bootstrap', 'init',
   'debug', 'sim', 'trace', 'git', 'vcs', 'tui', 'preview', 'doctor'
 ];
 
 const LEANUI_SUBCOMMANDS = [
   'help', 'doctor', 'version', 'new', 'bootstrap', 'init', 'sln', 'project', 'module',
   'canvas', 'targets', 'codegen', 'build', 'pkg', 'verify', 'prove', 'test',
-  'debug', 'sim', 'trace', 'git', 'vcs', 'tui', 'preview'
+  'llvm', 'lang', 'lui', 'debug', 'sim', 'trace', 'git', 'vcs', 'tui', 'preview'
 ];
 
 /** Shell-aware argument tokenizer supporting quotes and `$VAR` expansion. */
@@ -325,7 +325,7 @@ export function tokenizeShellArgs(input: string, env: Record<string, string> = {
   );
 }
 
-/** Tab autocompletion across commands, LeanUI subcommands, VFS paths, modules, projects & all 44 targets. */
+/** Tab autocompletion across commands, LeanUI subcommands, VFS paths, modules, projects & all 45 targets. */
 export function completeShellInput(
   rawInput: string,
   vfs: VirtualFileSystem,
@@ -345,7 +345,11 @@ export function completeShellInput(
   } else {
     const cmd = prefixWords[0] === 'leanui' ? prefixWords[1] || '' : prefixWords[0];
     if (cmd === 'codegen' || cmd === 'build' || cmd === 'pkg' || cmd === 'targets') {
-      pool = ['all', ...defaultCodegenRegistry.listIds(), 'html', 'vanilla_js', 'react', 'vue', 'angular', 'svelte', 'solid', 'nextjs'];
+      pool = ['all', ...defaultCodegenRegistry.listIds(), 'html', 'vanilla_js', 'react', 'vue', 'angular', 'svelte', 'solid', 'nextjs', '--opt'];
+    } else if (cmd === 'llvm') {
+      pool = ['emit', 'verify', 'opt', 'tv', 'audit-ct', 'wcet', 'cfg', 'build', 'to-lean', 'verify-graph', '--profile', '--passes', '--triple', '--opt'];
+    } else if (cmd === 'lang' || cmd === 'lui') {
+      pool = ['emit', 'parse', 'format', 'check', 'prove', 'lsp-info', '--out'];
     } else if (cmd === 'tui') {
       pool = ['run', 'ratatui', 'bubbletea', 'ncurses', 'textual', 'ink', 'blessed', 'terminal_gui', '--theme', '--target'];
     } else if (cmd === 'module' || cmd === 'sim') {
@@ -903,9 +907,9 @@ export class LeanUIShellEngine {
       '  leanui module list | open <name> | create <name> [--kind screen|viewmodel|data|proof] | inspect <name> | nodes <name>',
       '  leanui canvas list | create <name> [--project <p>] [--targets lean,tsx,vue] [--layout mvvm_pipeline] | open <name>',
       '',
-      ansi.bold('Build, Codegen, Browser Bundles & Packaging (44 Targets):'),
+      ansi.bold(`Build, Codegen, Browser Bundles & Packaging (${defaultCodegenRegistry.listIds().length} Targets):`),
       '  leanui targets [--category formal|web|mobile|dotnet|native|tui|systems]',
-      '  leanui codegen <target|all> [--module <name>] [--out <vfs-dir>]',
+      '  leanui codegen <target|all> [--module <name>] [--opt key=val] [--out <vfs-dir>]',
       '  leanui build [--target html|vanilla_js|react|vue|angular|svelte|solid|nextjs|all] [--module <name>] [--bundle]',
       '  leanui pkg list | init | build <target> | pack <target|all>',
       '',
@@ -915,7 +919,7 @@ export class LeanUIShellEngine {
       '  leanui test [--module <name>]                  Execute transition & invariant checks',
       '  leanui test e2e --driver <appium|selenium|playwright|cypress|webdriverio|puppeteer|testcafe|nightwatch|all> [--lang ts|python|java|csharp]',
       '  leanui test prove [--module <name>]            Verify Lean 4 formal proof obligations for test suite',
-      '  leanui test samples [--filter <q>]             List testing examples for all 55 presets & 39 solutions',
+      '  leanui test samples [--filter <q>]             List testing examples for all 66 presets & 41 solutions',
       '  leanui test sample <key>                       Execute & prove testing example for any sample project',
       '  leanui debug status | break <node> | step | back | continue | watch <expr> | eval <expr> | state',
       '  leanui sim state | actions | dispatch <action> | set <field> <value> | reset',
@@ -1198,7 +1202,20 @@ export class LeanUIShellEngine {
             .filter((id) => defaultCodegenRegistry.has(id));
 
     if (targetIds.length === 0) {
-      return { exitCode: 1, stdout: '', stderr: ansi.red(`Unknown target '${rawTarget}'. Run 'leanui targets' to list all 44 targets.`) };
+      return { exitCode: 1, stdout: '', stderr: ansi.red(`Unknown target '${rawTarget}'. Run 'leanui targets' to list all ${defaultCodegenRegistry.listIds().length} targets.`) };
+    }
+
+    const optOverrides: Record<string, string | boolean> = {};
+    for (let i = 0; i < args.length; i++) {
+      if ((args[i] === '--opt' || args[i] === '--target-opt') && args[i + 1]) {
+        const pair = args[++i];
+        const eq = pair.indexOf('=');
+        if (eq > 0) {
+          const k = pair.slice(0, eq).trim();
+          const v = pair.slice(eq + 1).trim();
+          optOverrides[k] = v === 'true' ? true : v === 'false' ? false : v;
+        }
+      }
     }
 
     const baseOut = outIdx >= 0 ? normalizeVfsPath(args[outIdx + 1], session.cwd) : '/workspace/generated';
@@ -1207,7 +1224,7 @@ export class LeanUIShellEngine {
 
     for (const regId of targetIds) {
       const plugin = defaultCodegenRegistry.require(regId);
-      const opts = defaultCodegenRegistry.getDefaultOptions(regId);
+      const opts = { ...defaultCodegenRegistry.getDefaultOptions(regId), ...optOverrides };
       const fileName = plugin.getFileName(mod.resolved, opts);
       const code = defaultCodegenRegistry.generateSingle(regId, mod.resolved, opts);
       const dest = `${baseOut}/${regId}/${fileName}`;
@@ -1493,7 +1510,7 @@ export class LeanUIShellEngine {
       );
       return {
         exitCode: 0,
-        stdout: `${ansi.bold(ansi.cyan(`Aligned Testing Matrix (${profiles.length}/44 targets)`))}\n${rows.join('\n')}`,
+        stdout: `${ansi.bold(ansi.cyan(`Aligned Testing Matrix (${profiles.length}/${defaultCodegenRegistry.listIds().length} targets)`))}\n${rows.join('\n')}`,
         stderr: ''
       };
     }
@@ -2082,7 +2099,8 @@ export class LeanUIShellEngine {
         targetTriple: triple,
         optLevel,
         vectorizeSimd,
-        debugInfo
+        debugInfo,
+        proofCarryingProfile
       });
       const baseDir = outIdx >= 0 ? args[outIdx + 1] : `/workspace/build/llvm_ir`;
       for (const [rel, content] of Object.entries(files)) {

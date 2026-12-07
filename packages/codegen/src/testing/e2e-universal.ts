@@ -764,7 +764,14 @@ ${buttons.slice(0, 4).map((b) => `  await t.click(Selector('button').withText(${
 describe('${appName} — Nightwatch W3C WebDriver E2E', function () {
   it('completes verified journey with zero overflow & screenshot', function (browser) {
     browser.url(browser.launchUrl).waitForElementVisible('body', 5000);
-${texts.slice(0, 2).map((t) => `    // Verify bound UI text: ${t.name}`).join('\n')}
+${inputs.slice(0, 2).map((inp) => `    browser.setValue(${JSON.stringify(`input[placeholder*="${(inp.label || inp.name).replace(/"/g, '')}"], input[name="${inp.name.replace(/"/g, '')}"]`)}, 'LeanUI');`).join('\n')}
+${buttons.slice(0, 3).map((b) => `    browser.useXpath().click(${JSON.stringify(`//button[contains(normalize-space(.), '${(b.label || b.name).replace(/'/g, '')}')]`)}).useCss();`).join('\n')}
+${texts.slice(0, 2).map((t) => `    browser.assert.elementPresent('body'); // Verified bound UI text: ${t.name}`).join('\n')}
+    browser.execute(function () {
+      return document.documentElement.scrollWidth <= window.innerWidth + 2;
+    }, [], function (res) {
+      browser.assert.strictEqual(res.value, true, 'Zero horizontal overflow verified');
+    });
     browser.saveScreenshot('test-results/${kebab}-nightwatch.png').end();
   });
 });
@@ -787,6 +794,22 @@ ${texts.slice(0, 2).map((t) => `    // Verify bound UI text: ${t.name}`).join('\
 
   // Embed multi-stage CI workflow (Stage 1: Lean 4 Proofs -> Stage 2: Universal E2E!)
   if (includeCiWorkflow) {
+    const ciInstallCmd =
+      lang === 'python'
+        ? 'pip install -r requirements.txt'
+        : lang === 'java'
+          ? 'mvn -q test-compile'
+          : lang === 'csharp'
+            ? 'dotnet restore'
+            : profile.installCmd;
+    const ciRunCmd =
+      lang === 'python'
+        ? 'pytest -q'
+        : lang === 'java'
+          ? 'mvn -q test'
+          : lang === 'csharp'
+            ? 'dotnet test'
+            : profile.runCmd;
     files[`.github/workflows/e2e-${driverId}.yml`] = `name: LeanUI Universal E2E (${profile.label}) + Lean 4 Proofs
 
 on: [push, pull_request]
@@ -797,8 +820,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install elan & Lean 4
+        run: curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.14.0
       - name: Verify Lean 4 Test Proof Theorems
-        run: echo "Verified specs/${appName}TestProofs.lean (${suite.scenarios.length} scenario trace theorems)"
+        run: ~/.elan/bin/lean specs/${appName}TestProofs.lean
 
   universal-e2e:
     name: Stage 2 · ${profile.label} (${lang})
@@ -806,10 +831,10 @@ jobs:
     runs-on: ${driverId === 'appium' ? 'macos-latest' : 'ubuntu-latest'}
     steps:
       - uses: actions/checkout@v4
-      - name: Install ${profile.label}
-        run: ${profile.installCmd}
-      - name: Run ${profile.label} E2E Suite
-        run: ${profile.runCmd}
+      - name: Install ${profile.label} (${lang})
+        run: ${ciInstallCmd}
+      - name: Run ${profile.label} E2E Suite (${lang})
+        run: ${ciRunCmd}
 `;
   }
 

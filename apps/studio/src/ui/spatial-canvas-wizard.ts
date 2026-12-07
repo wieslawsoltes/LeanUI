@@ -172,6 +172,7 @@ export function openSpatialCanvasWizardModal(
   };
 
   const renderWizard = () => {
+    const prevBodyScroll = dialog.querySelector<HTMLElement>('.sc-wiz-body')?.scrollTop ?? 0;
     const est = estimateSummary();
     const q = targetSearch.trim().toLowerCase();
     const mq = moduleSearch.trim().toLowerCase();
@@ -697,7 +698,23 @@ export function openSpatialCanvasWizardModal(
       init.onCanvasReady?.(targetCanvasId, scopeMode === 'active_context');
       showToast(`Created Spatial Canvas '${created.name}' (${created.cards.filter((c) => c.kind !== 'group').length} cards)`);
     });
+    const nextBody = dialog.querySelector<HTMLElement>('.sc-wiz-body');
+    if (nextBody && prevBodyScroll > 0) nextBody.scrollTop = prevBodyScroll;
   };
+
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    dialog.close();
+    dialog.remove();
+    if (activeWizardDialog === dialog) activeWizardDialog = null;
+  });
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) {
+      dialog.close();
+      dialog.remove();
+      if (activeWizardDialog === dialog) activeWizardDialog = null;
+    }
+  });
 
   renderWizard();
   dialog.showModal();

@@ -14,6 +14,7 @@ import {
   getLuiDocumentSymbols,
   getLuiHover,
   getLuiInlayHints,
+  getLuiReferences,
   getLuiRenameEdits,
   highlightLuiLine,
   prepareLuiRename,
@@ -23,7 +24,7 @@ import {
   type LspTextEdit
 } from '@leanui/core';
 import { defaultCodegenRegistry, generateLeanSpec } from '@leanui/codegen';
-import { toRuntimeGraph, type StudioCallbacks, type StudioState } from '../state.js';
+import { pushHistory, toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { downloadFile, showToast } from './dom.js';
 import { verifyWithLeanKernel } from './lean-bridge.js';
 
@@ -68,22 +69,16 @@ const uiState: LuiEditorUiState = {
 let debounceTimer: number | null = null;
 let suppressingGraphPull = false;
 
+export function cancelLuiDebounce(): void {
+  if (debounceTimer !== null) {
+    window.clearTimeout(debounceTimer);
+    debounceTimer = null;
+  }
+}
+
 function computeGraphFingerprint(state: StudioState): string {
-  return JSON.stringify({
-    t: state.appTitle,
-    n: state.nodes.map((n) => [
-      n.id,
-      n.kind,
-      n.name,
-      Math.round(n.x),
-      Math.round(n.y),
-      (n as unknown as Record<string, unknown>).expr,
-      (n as unknown as Record<string, unknown>).initValue,
-      (n as unknown as Record<string, unknown>).label,
-      (n as unknown as Record<string, unknown>).staticText
-    ]),
-    e: state.edges.map((e) => [e.id, e.fromNode, e.fromPort, e.toNode, e.toPort])
-  });
+  // Full active-module graph fingerprint so EVERY Inspector property edit syncs into .lui!
+  return JSON.stringify(toSpecGraph(state));
 }
 
 function getCursorLineCol(ta: HTMLTextAreaElement): { line: number; col: number } {
@@ -117,12 +112,14 @@ function applyLspEditsToText(text: string, edits: LspTextEdit[]): string {
   return out;
 }
 
-/** Pulls latest `SpecGraph` from Studio state into the `.lui` buffer when graph was edited visually. */
+/** Pulls latest active-module `SpecGraph` from Studio state into the `.lui` buffer when graph was edited visually. */
 export function syncLuiEditorFromGraph(state: StudioState, force = false): void {
   if (suppressingGraphPull && !force) return;
+  if (uiState.dirtyFromCode && !force) return;
   const fp = computeGraphFingerprint(state);
   if (!force && fp === uiState.lastSyncedFingerprint && uiState.source) return;
-  const graph = toRuntimeGraph(state);
+  cancelLuiDebounce();
+  const graph = toSpecGraph(state);
   uiState.source = printSpecGraphToLui(graph, { includeLayout: true, sectionComments: true });
   uiState.lastSyncedFingerprint = fp;
   uiState.dirtyFromCode = false;
@@ -150,6 +147,7 @@ function pushCodeToStudioGraph(source: string, state: StudioState, callbacks: St
 
   suppressingGraphPull = true;
   try {
+    pushHistory(state);
     state.appTitle = compiled.graph.title || state.appTitle;
     state.nodes = compiled.graph.nodes;
     state.edges = compiled.graph.edges;
@@ -321,15 +319,16 @@ export function renderLuiEditorStage(
       <div class="lui-toolbar-group" role="group" aria-label="LSP 3.17 Editing Tools">
         <button type="button" class="lui-btn" data-lui-format title="Format Document (Shift+Alt+F)">✦<span class="lui-btn-ext"> Format</span></button>
         <button type="button" class="lui-btn" data-lui-rename title="Rename Symbol (F2)">✎<span class="lui-btn-ext"> Rename</span></button>
+        <button type="button" class="lui-btn" data-lui-refs title="Find All References (Shift+F12)">⊕<span class="lui-btn-ext"> Refs</span></button>
         <button type="button" class="lui-btn" data-lui-sync-from-graph title="Regenerate .lui from Visual Graph">↺<span class="lui-btn-ext"> Sync</span></button>
         <button type="button" class="lui-btn" data-lui-dl-lui title="Download .lui Source File">⬇<span class="lui-btn-ext"> .lui</span></button>
       </div>
       <div class="lui-toolbar-right">
         ${
           uiState.leanVerdict.status !== 'idle'
-            ? `<span role="status" aria-live="polite" class="lui-status-pill ${
+            ? `<button type="button" role="status" aria-live="polite" class="lui-status-pill ${
                 uiState.leanVerdict.status === 'proved' ? 'ok' : uiState.leanVerdict.status === 'failed' ? 'err' : 'info'
-              }" data-lui-open-proofs title="Open Compiler Proofs Drawer">${escapeHtml(uiState.leanVerdict.message)}</span>`
+              }" data-lui-open-proofs title="Open Compiler Proofs Drawer">${escapeHtml(uiState.leanVerdict.message)}</button>`
             : `<button type="button" class="lui-status-pill ${compiled.ok ? 'ok' : 'err'}" data-lui-open-problems title="LSP 3.17 Diagnostics — click to toggle Problems drawer">${
                 compiled.ok ? `✓ ${compiled.stats.nodeCount}n/${compiled.stats.edgeCount}w` : `✗ ${compiled.stats.errorCount} err`
               }</button>`
@@ -401,8 +400,9 @@ export function renderLuiEditorStage(
   if (taEl) taEl.value = uiState.source;
   const acEl = host.querySelector<HTMLElement>('[data-lui-ac]');
   if (acEl && uiState.acOpen) {
-    acEl.style.top = `${Math.min(260, (uiState.cursorLine + 1) * 19 + 12)}px`;
-    acEl.style.left = `${Math.min(340, 52 + uiState.cursorCol * 7.2)}px`;
+    // Position directly below active cursor line inside the scrolled code shell (never clamped off-screen!)
+    acEl.style.top = `${(uiState.cursorLine + 1) * 19 + 10}px`;
+    acEl.style.left = `${Math.max(46, Math.min((shellEl?.clientWidth ?? 420) - 270, 52 + uiState.cursorCol * 7.2))}px`;
   }
   if (taEl && hadFocus) {
     taEl.focus();
@@ -474,6 +474,11 @@ export function renderLuiEditorStage(
     }
   };
   taEl?.addEventListener('click', syncCursorAndHover);
+  taEl?.addEventListener('keyup', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+      syncCursorAndHover();
+    }
+  });
 
   // IME-safe keyboard shortcuts (Ctrl+Space, Tab, Enter, F12, F2, Shift+Alt+F, Escape)
   taEl?.addEventListener('keydown', (e) => {
@@ -533,16 +538,31 @@ export function renderLuiEditorStage(
       return;
     }
 
-    if (e.key === 'F12') {
+    if (e.key === 'F12' && !e.shiftKey) {
       e.preventDefault();
       const lc = getCursorLineCol(taEl);
       const def = getLuiDefinition(uiState.source, { line: lc.line, character: lc.col });
       if (def) {
         uiState.cursorLine = def.range.start.line;
         uiState.cursorCol = def.range.start.character;
+        const linesBefore = uiState.source.split('\n').slice(0, def.range.start.line);
+        const offset = linesBefore.reduce((sum, l) => sum + l.length + 1, 0) + def.range.start.character;
         rerender();
+        const nextTa = host.querySelector<HTMLTextAreaElement>('[data-lui-textarea]');
+        const sh = host.querySelector<HTMLElement>('.lui-code-shell');
+        if (nextTa) {
+          nextTa.focus();
+          nextTa.setSelectionRange(offset, offset);
+        }
+        if (sh) sh.scrollTop = Math.max(0, def.range.start.line * 19 - 60);
         showToast(`Jumped to definition at L${def.range.start.line + 1}`);
       }
+      return;
+    }
+
+    if (e.key === 'F12' && e.shiftKey) {
+      e.preventDefault();
+      host.querySelector<HTMLButtonElement>('[data-lui-refs]')?.click();
       return;
     }
 
@@ -659,6 +679,15 @@ export function renderLuiEditorStage(
       rerender();
       showToast(`Renamed '${prep.placeholder}' → '${nextName.trim()}' (${fileEdits.length} edits)`);
     }
+  });
+  host.querySelector<HTMLButtonElement>('[data-lui-refs]')?.addEventListener('click', () => {
+    const refs = getLuiReferences(uiState.source, { line: uiState.cursorLine, character: uiState.cursorCol });
+    if (refs.length === 0) {
+      showToast('Place cursor on a node name, @id, or wire reference to find references');
+      return;
+    }
+    const lineNums = refs.map((r) => `L${r.range.start.line + 1}`).join(', ');
+    showToast(`Found ${refs.length} reference(s): ${lineNums}`);
   });
   host.querySelector<HTMLButtonElement>('[data-lui-inlay]')?.addEventListener('click', () => {
     uiState.showInlayHints = !hintsVisible;

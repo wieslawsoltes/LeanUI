@@ -70,8 +70,8 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 16px;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.13), rgba(14, 165, 233, 0.08));
-  border-bottom: 1px solid var(--border, rgba(148, 163, 184, 0.18));
+  background: var(--bg-850);
+  border-bottom: 1px solid var(--border);
 }
 
 .ism-live-pills,
@@ -89,21 +89,23 @@
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11px;
-  background: var(--bg-surface, rgba(15, 23, 42, 0.72));
-  border: 1px solid var(--border, rgba(148, 163, 184, 0.24));
-  color: var(--text-primary, #f8fafc);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
 }
 
 .ism-pill.accent {
-  background: light-dark(rgba(79, 70, 229, 0.14), rgba(99, 102, 241, 0.24));
-  border-color: light-dark(rgba(79, 70, 229, 0.4), rgba(129, 140, 248, 0.5));
-  color: light-dark(#312e81, #e0e7ff);
+  background: color-mix(in srgb, var(--signal-focus) 12%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--signal-focus) 36%, var(--border));
+  color: var(--accent-primary-text);
+  font-weight: 600;
 }
 
 .ism-pill.ok {
-  background: light-dark(rgba(5, 150, 105, 0.14), rgba(16, 185, 129, 0.22));
-  border-color: light-dark(rgba(5, 150, 105, 0.4), rgba(52, 211, 153, 0.48));
-  color: light-dark(#065f46, #a7f3d0);
+  background: color-mix(in srgb, var(--signal-success) 12%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--signal-success) 36%, var(--border));
+  color: var(--accent-emerald-text);
+  font-weight: 600;
 }
 
 .ism-toggle-lbl {
@@ -112,13 +114,14 @@
   gap: 5px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-secondary, #cbd5e1);
+  color: var(--text-secondary);
   cursor: pointer;
 }
 
 .ism-busy {
   padding: 7px 16px;
-  background: rgba(99, 102, 241, 0.2);
+  background: color-mix(in srgb, var(--signal-focus) 12%, var(--bg-surface));
+  color: var(--accent-primary-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -179,21 +182,21 @@
 }
 
 .ism-proj-row.active {
-  background: rgba(99, 102, 241, 0.18);
-  border-color: rgba(129, 140, 248, 0.45);
+  background: color-mix(in srgb, var(--signal-focus) 12%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--signal-focus) 38%, var(--border));
 }
 
 .ism-proj-ico {
   width: 26px;
   height: 26px;
   border-radius: 7px;
-  border: 1.5px solid #6366f1;
+  border: 1.5px solid var(--signal-focus);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
   flex-shrink: 0;
-  background: var(--bg-surface, rgba(15, 23, 42, 0.6));
+  background: var(--bg-surface);
 }
 
 .ism-proj-meta {
@@ -247,8 +250,8 @@
 }
 
 .ism-mini-btn.danger:hover {
-  background: rgba(239, 68, 68, 0.22);
-  color: #fca5a5;
+  background: color-mix(in srgb, var(--signal-danger) 14%, var(--bg-surface));
+  color: var(--accent-danger-text);
 }
 
 .ism-side-foot {
@@ -338,13 +341,15 @@
 }
 
 .ism-btn-primary {
-  background: #4f46e5;
-  border-color: #6366f1;
+  background: var(--signal-focus);
+  border-color: var(--signal-focus);
   color: #ffffff;
 }
 
 .ism-btn-primary:hover {
-  background: #4338ca;
+  background: var(--signal-focus);
+  border-color: var(--signal-focus);
+  filter: brightness(1.08);
 }
 
 .ism-btn-ghost {
@@ -359,9 +364,9 @@
 }
 
 .ism-btn-danger:hover {
-  background: rgba(239, 68, 68, 0.22);
-  border-color: #ef4444;
-  color: #fca5a5;
+  background: color-mix(in srgb, var(--signal-danger) 14%, var(--bg-surface));
+  border-color: var(--signal-danger);
+  color: var(--accent-danger-text);
 }
 
 .ism-icon-btn {
@@ -616,8 +621,8 @@
 }
 
 .ism-color-dot.active {
-  border-color: #ffffff;
-  box-shadow: 0 0 0 2px #6366f1;
+  border-color: var(--bg-surface);
+  box-shadow: 0 0 0 2px var(--signal-focus);
 }
 
 .ism-drawer-acts {
@@ -632,6 +637,8 @@
   gap: 6px;
   max-height: 240px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .ism-slice-card {
@@ -640,13 +647,13 @@
   gap: 7px;
   padding: 7px 8px;
   border-radius: 7px;
-  background: var(--bg-surface, rgba(15, 23, 42, 0.72));
-  border: 1px solid var(--border, rgba(148, 163, 184, 0.2));
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
   cursor: pointer;
 }
 
 .ism-slice-card.active {
-  border-color: rgba(129, 140, 248, 0.55);
+  border-color: var(--signal-focus);
 }
 
 .ism-slice-info {
@@ -658,7 +665,7 @@
 
 .ism-slice-info small {
   font-size: 10px;
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-muted);
 }
 
 .ism-diff-list,
@@ -668,6 +675,8 @@
   gap: 5px;
   max-height: 220px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .ism-diff-row {
@@ -676,7 +685,8 @@
   gap: 8px;
   padding: 6px 8px;
   border-radius: 6px;
-  background: var(--bg-surface, rgba(15, 23, 42, 0.65));
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
   font-size: 11.5px;
 }
 
@@ -685,23 +695,24 @@
   font-weight: 800;
   padding: 2px 5px;
   border-radius: 4px;
-  background: rgba(148, 163, 184, 0.2);
+  background: var(--bg-800);
+  color: var(--text-secondary);
   flex-shrink: 0;
 }
 
 .ism-diff-row.is-modified .ism-diff-badge {
-  background: rgba(245, 158, 11, 0.22);
-  color: #fcd34d;
+  background: color-mix(in srgb, var(--signal-warning) 16%, var(--bg-surface));
+  color: var(--accent-warn-text);
 }
 
 .ism-diff-row.is-added .ism-diff-badge {
-  background: rgba(16, 185, 129, 0.22);
-  color: #6ee7b7;
+  background: color-mix(in srgb, var(--signal-success) 16%, var(--bg-surface));
+  color: var(--accent-emerald-text);
 }
 
 .ism-diff-row.is-removed .ism-diff-badge {
-  background: rgba(239, 68, 68, 0.22);
-  color: #fca5a5;
+  background: color-mix(in srgb, var(--signal-danger) 16%, var(--bg-surface));
+  color: var(--accent-danger-text);
 }
 
 .ism-diff-details {
@@ -767,8 +778,8 @@
   font-weight: 700;
   padding: 0 5px;
   border-radius: 999px;
-  background: light-dark(rgba(79, 70, 229, 0.14), rgba(99, 102, 241, 0.24));
-  color: light-dark(#3730a3, #c7d2fe);
+  background: color-mix(in srgb, var(--signal-focus) 14%, var(--bg-surface));
+  color: var(--accent-primary-text);
 }
 
 /* Mobile & Tablet Responsive Layout (<= 768px) */
@@ -828,7 +839,9 @@
     max-width: 220px;
   }
   .ism-side-foot {
-    display: none;
+    padding: 4px 8px;
+    display: flex;
+    justify-content: flex-end;
   }
   .ism-main {
     padding: 10px;

@@ -223,6 +223,18 @@ export function buildTheoremCatalog(state: StudioState): ProofTheoremDescriptor[
 
   const list: ProofTheoremDescriptor[] = [
     {
+      name: 'graph_ir_well_formed',
+      label: 'graph_ir_well_formed',
+      scope: 'Self-Verifying SSA GraphIR · 7/7 Structural Checks',
+      formula: `∀ g : GraphIR, Acyclic(g) ∧ PortTypesSound(g) ∧ SSAConsistent(g) ∧ AtomicBacked(g)`,
+      ok: !hasErr(['GRAPH_IR', 'WIRE', 'PORT']),
+      proved: leanProved && !hasErr(['GRAPH_IR', 'WIRE', 'PORT']),
+      tier: 'base',
+      deps: ['static_types'],
+      explainer:
+        'Lowers the active SpecGraph into canonical typed SSA GraphIR and proves all 7 structural obligations: DAG acyclicity, topological rank soundness, wire port-type witnesses, SSA single-assignment, allocation ledger safety, pure/effect barrier isolation, and stack/WCET budget bounds.'
+    },
+    {
       name: 'init_preserves_inv',
       label: 'init_preserves_inv',
       scope: 'Base Case · Init Safety',

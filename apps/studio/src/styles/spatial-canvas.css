@@ -84,33 +84,35 @@
 }
 
 .sc-btn:hover {
-  background: var(--bg-850, rgba(99, 102, 241, 0.18));
-  border-color: var(--signal-focus, #6366f1);
+  background: var(--bg-800);
+  border-color: var(--signal-focus);
 }
 
 .sc-btn.active {
-  background: rgba(99, 102, 241, 0.24);
-  border-color: var(--signal-focus, #6366f1);
-  color: var(--text-primary, #ffffff);
+  background: color-mix(in srgb, var(--signal-focus) 14%, var(--bg-surface));
+  border-color: var(--signal-focus);
+  color: var(--text-primary);
 }
 
 .sc-btn-accent {
-  background: linear-gradient(135deg, #4f46e5, #6366f1);
-  border-color: #6366f1;
+  background: var(--signal-focus);
+  border-color: var(--signal-focus);
   color: #ffffff;
 }
 
 .sc-btn-accent:hover {
-  background: linear-gradient(135deg, #4338ca, #4f46e5);
+  background: var(--signal-focus);
+  border-color: var(--signal-focus);
+  filter: brightness(1.08);
 }
 
 .sc-btn-danger {
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.35);
+  color: var(--accent-danger-text);
+  border-color: color-mix(in srgb, var(--signal-danger) 35%, var(--border));
 }
 
 .sc-btn-danger:hover {
-  background: rgba(239, 68, 68, 0.16);
+  background: color-mix(in srgb, var(--signal-danger) 12%, var(--bg-surface));
 }
 
 .sc-btn-xs {
@@ -310,8 +312,8 @@
 }
 
 .sc-card.is-link-src {
-  border-color: #ec4899;
-  box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.42);
+  border-color: var(--signal-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--signal-focus) 36%, transparent);
 }
 
 .sc-card.is-dimmed {
@@ -319,11 +321,8 @@
 }
 
 .sc-card-note {
-  background: #2a2410;
-}
-
-[data-theme='light'] .sc-card-note {
-  background: #fef9c3;
+  background: color-mix(in srgb, var(--signal-warning) 14%, var(--bg-surface));
+  color: var(--text-primary);
 }
 
 .sc-card-head {
@@ -546,18 +545,18 @@
 }
 
 .sc-inv-pill.ok {
-  background: rgba(16, 185, 129, 0.18);
-  color: #34d399;
+  background: color-mix(in srgb, var(--signal-success) 14%, var(--bg-surface));
+  color: var(--accent-emerald-text);
 }
 
 .sc-inv-pill.err {
-  background: rgba(239, 68, 68, 0.18);
-  color: #f87171;
+  background: color-mix(in srgb, var(--signal-danger) 14%, var(--bg-surface));
+  color: var(--accent-danger-text);
 }
 
 .sc-inv-pill.warn {
-  background: rgba(245, 158, 11, 0.2);
-  color: #fbbf24;
+  background: color-mix(in srgb, var(--signal-warning) 14%, var(--bg-surface));
+  color: var(--accent-warn-text);
 }
 
 .sc-panel-sub {
@@ -719,14 +718,28 @@ button.sc-panel-item:hover,
   bottom: 12px;
   z-index: 10;
   border-radius: 8px;
-  background: var(--bg-surface, rgba(15, 23, 42, 0.88));
-  border: 1px solid var(--border-strong, rgba(148, 163, 184, 0.3));
-  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.38);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-float);
   overflow: hidden;
+}
+
+.sc-minimap-wrap.is-minimized {
+  min-width: 28px;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .sc-minimap-wrap.is-minimized .sc-minimap {
   display: none;
+}
+
+.sc-minimap-wrap.is-minimized .sc-minimap-toggle {
+  position: static;
+  width: 26px;
+  height: 26px;
 }
 
 .sc-minimap {
@@ -738,14 +751,18 @@ button.sc-panel-item:hover,
   position: absolute;
   top: 2px;
   right: 2px;
-  width: 18px;
-  height: 18px;
-  border: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: rgba(15, 23, 42, 0.65);
-  color: #cbd5e1;
+  background: var(--bg-header);
+  color: var(--text-primary);
   font-size: 11px;
   cursor: pointer;
+}
+
+.sc-minimap-toggle:hover {
+  background: var(--bg-800);
 }
 
 /* Spatial Canvas Wizard Modal */
@@ -810,8 +827,8 @@ button.sc-panel-item:hover,
   gap: 9px;
   padding: 10px 12px;
   border-radius: 9px;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.14), rgba(14, 165, 233, 0.08));
-  border: 1px solid rgba(99, 102, 241, 0.34);
+  background: color-mix(in srgb, var(--signal-focus) 8%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--signal-focus) 28%, var(--border));
 }
 
 .sc-wiz-sln-row {
@@ -828,19 +845,16 @@ button.sc-panel-item:hover,
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 11px;
-  background: var(--bg-surface, rgba(15, 23, 42, 0.7));
-  border: 1px solid var(--border, rgba(148, 163, 184, 0.22));
-  color: var(--text-primary, #f8fafc);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
 }
 
 .sc-wiz-sln-pill.accent {
-  background: rgba(99, 102, 241, 0.22);
-  border-color: rgba(129, 140, 248, 0.45);
-  color: #c7d2fe;
-}
-
-[data-theme='light'] .sc-wiz-sln-pill.accent {
-  color: #3730a3;
+  background: color-mix(in srgb, var(--signal-focus) 14%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--signal-focus) 36%, var(--border));
+  color: var(--accent-primary-text);
+  font-weight: 600;
 }
 
 .sc-wiz-mode-bar {

@@ -11,7 +11,7 @@
 import type { GraphEdge, GraphNode, NodeKind, SpecGraph } from '../types.js';
 import { ALL_NODE_KINDS, NODE_FEATURE_CATALOG } from '../codegen-semantics/index.js';
 import { TIER0_ATOMIC_NODE_KINDS, getCanonicalAtomicPrototype, isAtomicNodeKind } from '../atomic/index.js';
-import { ExprEngine } from '../expr/index.js';
+import { ExprEngine, parseActionAssignments } from '../expr/index.js';
 import { createDefaultNode, findPortDef, getNodePorts, isPortCompatible } from '../graph/index.js';
 import { convertGraphIrToLean, lowerSpecGraphToGraphIr, type GraphIrToLeanResult } from '../llvm/graph-ir.js';
 import { sanitizeIdent } from '../utils.js';
@@ -223,8 +223,8 @@ export function compileLuiToSpecGraph(source: string): LuiCompileResult {
       nodeObj[p.key] = evalLuiValue(p.value);
     }
 
-    // Validate expression syntax on computed / predicate / invariant nodes
-    if ((effectiveKind === 'computed' || effectiveKind === 'predicate' || effectiveKind === 'invariant') && typeof nodeObj.expr === 'string' && nodeObj.expr.trim()) {
+    // Validate expression syntax on computed / predicate / invariant / proof_rule / action nodes
+    if ((effectiveKind === 'computed' || effectiveKind === 'predicate' || effectiveKind === 'invariant' || effectiveKind === 'proof_rule') && typeof nodeObj.expr === 'string' && nodeObj.expr.trim()) {
       try {
         ExprEngine.parse(nodeObj.expr);
       } catch (err) {
@@ -232,6 +232,32 @@ export function compileLuiToSpecGraph(source: string): LuiCompileResult {
           code: 'LUI010',
           severity: 'error',
           message: `Invalid expression on ${effectiveKind} '${decl.name}': ${err instanceof Error ? err.message : String(err)}`,
+          span: decl.span,
+          nodeId: id
+        });
+      }
+    }
+    if (effectiveKind === 'proof_rule' && typeof nodeObj.preconditionExpr === 'string' && nodeObj.preconditionExpr.trim()) {
+      try {
+        ExprEngine.parse(nodeObj.preconditionExpr);
+      } catch (err) {
+        diagnostics.push({
+          code: 'LUI010',
+          severity: 'error',
+          message: `Invalid preconditionExpr on proof_rule '${decl.name}': ${err instanceof Error ? err.message : String(err)}`,
+          span: decl.span,
+          nodeId: id
+        });
+      }
+    }
+    if (effectiveKind === 'action' && typeof nodeObj.expr === 'string' && nodeObj.expr.trim()) {
+      try {
+        parseActionAssignments(nodeObj.expr);
+      } catch (err) {
+        diagnostics.push({
+          code: 'LUI010',
+          severity: 'error',
+          message: `Invalid action expression on '${decl.name}': ${err instanceof Error ? err.message : String(err)}`,
           span: decl.span,
           nodeId: id
         });

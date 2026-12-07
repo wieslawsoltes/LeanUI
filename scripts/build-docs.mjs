@@ -63,9 +63,9 @@ const DOC_SECTIONS = [
     pages: [
       { file: 'how-it-works/01-how-leanui-works.md', slug: 'how-it-works-01-how-leanui-works', label: '01 · How LeanUI Works End-to-End', badge: 'New' },
       { file: 'how-it-works/02-monorepo-and-package-architecture.md', slug: 'how-it-works-02-monorepo-and-package-architecture', label: '02 · Monorepo & 16-Package Architecture', badge: 'Arch' },
-      { file: 'how-it-works/03-atomic-graph-engine-and-cow.md', slug: 'how-it-works-03-atomic-graph-engine-and-cow', label: '03 · 234-Node Atomic Engine & O(1) CoW', badge: 'Arch' },
+      { file: 'how-it-works/03-atomic-graph-engine-and-cow.md', slug: 'how-it-works-03-atomic-graph-engine-and-cow', label: '03 · 246-Node Atomic Engine & O(1) CoW', badge: 'Arch' },
       { file: 'how-it-works/04-formal-verification-and-lean4-pipeline.md', slug: 'how-it-works-04-formal-verification-and-lean4-pipeline', label: '04 · 128 Rules & Browser Lean 4 WASM', badge: 'Proof' },
-      { file: 'how-it-works/05-multi-target-codegen-and-gpu-compute.md', slug: 'how-it-works-05-multi-target-codegen-and-gpu-compute', label: '05 · 44-Target CodeGen, WGSL & GPU/SIMD', badge: 'Arch' },
+      { file: 'how-it-works/05-multi-target-codegen-and-gpu-compute.md', slug: 'how-it-works-05-multi-target-codegen-and-gpu-compute', label: '05 · 45-Target CodeGen, WGSL & GPU/SIMD', badge: 'Arch' },
       { file: 'how-it-works/06-how-studio-ide-is-built.md', slug: 'how-it-works-06-how-studio-ide-is-built', label: '06 · Inside Studio IDE & 10k Scale', badge: 'Arch' },
       { file: 'how-it-works/07-capabilities-and-real-world-domains.md', slug: 'how-it-works-07-capabilities-and-real-world-domains', label: '07 · Capabilities Panorama (10 Domains)', badge: 'Map' }
     ]

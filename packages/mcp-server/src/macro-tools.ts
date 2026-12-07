@@ -709,6 +709,7 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
         optLevel: { type: 'string' },
         vectorizeSimd: { type: 'string' },
         debugInfo: { type: 'string' },
+        proofCarryingProfile: { type: 'string' },
         passes: { type: 'array', items: { type: 'string' } },
         rawIr: { type: 'string' }
       }
@@ -724,7 +725,10 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
         rawIr: { type: 'string' },
         moduleName: { type: 'string' },
         targetTriple: { type: 'string' },
-        optLevel: { type: 'string' }
+        optLevel: { type: 'string' },
+        vectorizeSimd: { type: 'string' },
+        debugInfo: { type: 'string' },
+        proofCarryingProfile: { type: 'string' }
       }
     }
   },
@@ -2711,12 +2715,13 @@ export async function handleExtraMcpTool(
               targetTriple: typeof args.targetTriple === 'string' ? args.targetTriple : 'native_auto',
               optLevel: typeof args.optLevel === 'string' ? args.optLevel : 'O2',
               vectorizeSimd: typeof args.vectorizeSimd === 'string' ? args.vectorizeSimd : 'off',
-              debugInfo: typeof args.debugInfo === 'string' ? args.debugInfo : 'none'
+              debugInfo: typeof args.debugInfo === 'string' ? args.debugInfo : 'none',
+              proofCarryingProfile: typeof args.proofCarryingProfile === 'string' ? args.proofCarryingProfile : 'proof_carrying_assume'
             });
       const passes = (
         Array.isArray(args.passes) && args.passes.length > 0
           ? args.passes.map(String)
-          : ['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg']
+          : ['verify', 'mem2reg', 'instcombine', 'constprop', 'dce', 'simplifycfg']
       ) as LlvmOptPassId[];
       const pipe = runLlvmIrPasses(rawIr, passes);
       return toolJsonResult({
@@ -2745,7 +2750,10 @@ export async function handleExtraMcpTool(
         ? String(args.rawIr)
         : defaultCodegenRegistry.generateSingle('llvm_ir', g, {
             targetTriple: typeof args.targetTriple === 'string' ? args.targetTriple : 'native_auto',
-            optLevel: typeof args.optLevel === 'string' ? args.optLevel : 'O2'
+            optLevel: typeof args.optLevel === 'string' ? args.optLevel : 'O2',
+            vectorizeSimd: typeof args.vectorizeSimd === 'string' ? args.vectorizeSimd : 'off',
+            debugInfo: typeof args.debugInfo === 'string' ? args.debugInfo : 'none',
+            proofCarryingProfile: typeof args.proofCarryingProfile === 'string' ? args.proofCarryingProfile : 'proof_carrying_assume'
           });
       const conv = convertLlvmIrToLean(rawIr, {
         moduleName: typeof args.moduleName === 'string' ? args.moduleName : usingCustom ? undefined : g.title,

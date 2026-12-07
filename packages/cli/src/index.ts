@@ -245,6 +245,13 @@ Usage:
   leanui --solution <app.leanui-sln.json> [--targets <all|ids>] [--export-dir <dir>] [--export-all-zip <out.zip>] [--prototype <out.html>] [--check] [--watch] [--format text|json]
   leanui --default-solution [--targets <all|ids>] [--export-dir <dir>] [--export-all-zip <out.zip>] [--prototype <out.html>] [--check] [--format text|json]
   leanui --verify-lean [--lean-project <dir>]
+
+Interactive & Desktop Subcommands:
+  leanui shell | repl                                      Interactive POSIX + LeanUI VFS terminal
+  leanui llvm emit|verify|opt|tv|audit-ct|wcet|cfg|build|to-lean|verify-graph|lift [--profile ...] [--write]
+  leanui lang|lui emit|parse|format|check|prove|lsp-info   LeanUI Graph Language (.lui) & LSP 3.17 CLI
+  leanui test run|gen|prove|examples|targets               Automated Testing Studio & Universal E2E
+  leanui doctor | build | codegen | verify | prove | git | tui | preview | vfs
 `);
       process.exit(0);
     }
@@ -828,7 +835,7 @@ function runOnce(opts: CliOptions): boolean {
                 shortLabel: p.shortLabel,
                 platformSummary: p.platformSummary,
                 aliases: p.aliases || [],
-                options: p.optionsSchema || []
+                options: defaultCodegenRegistry.getEffectiveOptionsSchema(p.id)
               }))
             }))
           },
@@ -841,7 +848,7 @@ function runOnce(opts: CliOptions): boolean {
       for (const g of groups) {
         console.log(`  [${g.label}]`);
         for (const p of g.plugins) {
-          const optsStr = (p.optionsSchema || []).map((o) => `${o.key}=${o.defaultValue}`).join(', ');
+          const optsStr = defaultCodegenRegistry.getEffectiveOptionsSchema(p.id).map((o) => `${o.key}=${o.defaultValue}`).join(', ');
           console.log(`    - ${p.id.padEnd(15)} ${p.label} ${optsStr ? `(${optsStr})` : ''}`);
         }
         console.log('');
@@ -975,7 +982,7 @@ function runOnce(opts: CliOptions): boolean {
 const DESKTOP_SUBCOMMANDS = new Set([
   'shell', 'repl', 'doctor', 'new', 'bootstrap', 'init', 'sln', 'project', 'module',
   'canvas', 'targets', 'codegen', 'build', 'pkg', 'verify', 'prove', 'test',
-  'debug', 'sim', 'trace', 'git', 'vcs', 'tui', 'preview', 'vfs'
+  'llvm', 'lang', 'lui', 'debug', 'sim', 'trace', 'git', 'vcs', 'tui', 'preview', 'vfs'
 ]);
 
 function flushVfsPrefixToDisk(engine: LeanUIShellEngine, vfsPrefix: string, diskDir: string): number {
@@ -1085,6 +1092,16 @@ async function runDesktopSubcommand(argv: string[]): Promise<boolean> {
     } else if (sub === 'codegen') {
       const n = flushVfsPrefixToDisk(engine, '/workspace/generated', outDisk);
       console.log(ansi.green(`✓ Synced ${n} generated file(s) to ${outDisk}`));
+    } else if (sub === 'llvm') {
+      const n =
+        flushVfsPrefixToDisk(engine, '/workspace/generated/llvm', outDisk) +
+        flushVfsPrefixToDisk(engine, '/workspace/proofs', outDisk);
+      console.log(ansi.green(`✓ Synced ${n} LLVM IR / proof artifact(s) to ${outDisk}`));
+    } else if (sub === 'lang' || sub === 'lui') {
+      const n =
+        flushVfsPrefixToDisk(engine, '/workspace/src', outDisk) +
+        flushVfsPrefixToDisk(engine, '/workspace/proofs', outDisk);
+      console.log(ansi.green(`✓ Synced ${n} .lui / compiler proof artifact(s) to ${outDisk}`));
     } else if (sub === 'new' || sub === 'bootstrap' || sub === 'init') {
       mkdirSync(outDisk, { recursive: true });
       const dest = join(outDisk, 'solution.leanui-sln.json');

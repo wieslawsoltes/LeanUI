@@ -46,11 +46,25 @@ function classifyPresetDomain(key: PresetKey): {
       leanProofFocus: 'Conservation of funds, permission guards, and touch/sensor state-machine safety'
     };
   }
-  if (key.includes('llvm_ir')) {
+  if (key.includes('lui_')) {
     return {
-      domain: 'Systems, Compilers & Raw LLVM IR',
+      domain: 'LeanUI Graph Language (.lui), Compiler & LSP 3.17',
+      recommendedDrivers: ['playwright', 'selenium', 'webdriverio', 'puppeteer'],
+      leanProofFocus: 'Lossless SpecGraph ⇄ .lui bijection, Rule 8 atomic backing, port-type soundness, and 8-theorem Lean 4 compiler certification'
+    };
+  }
+  if (key.includes('llvm') || key.includes('ir_to_lean') || key.includes('graph_ir')) {
+    return {
+      domain: 'Systems, Compilers, GraphIR & Raw LLVM IR',
       recommendedDrivers: ['playwright', 'selenium', 'puppeteer', 'webdriverio'],
-      leanProofFocus: 'SSA register cap invariants, ring-buffer bounds safety, and Lean 4 ↔ LLVM IR transition equivalence'
+      leanProofFocus: 'Alive2 BitVec translation validation, Constant-Time crypto & eBPF WCET budgets, SSA GraphIR 7/7 checks, and IrToLean equivalence'
+    };
+  }
+  if (key.includes('math_proof') || key.includes('osprey')) {
+    return {
+      domain: 'Formal Mathematics, Proof Workbench & Osprey',
+      recommendedDrivers: ['playwright', 'selenium', 'cypress', 'webdriverio'],
+      leanProofFocus: 'Native MathML/Gentzen/Fitch proof rendering, Osprey built-in Lean 4 verification, and machine-checked algebraic invariants'
     };
   }
   if (key.includes('e2e_') || key.includes('visual_diff') || key.includes('lean_proof')) {

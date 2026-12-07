@@ -493,6 +493,44 @@ export function syncSpatialCanvasWithSolution(
     });
   }
 
+  // Also sync missing semantic links from desired.links when autoLink is enabled
+  if (config.autoLink !== false && desired.links.length > 0) {
+    const cardKeyOf = (c: SpatialCanvasCard): string | null => {
+      if (c.kind === 'group') return null;
+      if (c.kind === 'panel' && c.panelKind) return `panel:${c.panelKind}`;
+      if (c.kind === 'code' && c.moduleId && c.codeTarget) return `code:${c.moduleId}:${c.codeTarget}`;
+      if (c.moduleId) return `${c.kind}:${c.moduleId}`;
+      return null;
+    };
+    const keyToCanvasCardId = new Map<string, string>();
+    for (const c of canvas.cards) {
+      const k = cardKeyOf(c);
+      if (k && !keyToCanvasCardId.has(k)) keyToCanvasCardId.set(k, c.id);
+    }
+    const desiredIdToKey = new Map<string, string>();
+    for (const c of desired.cards) {
+      const k = cardKeyOf(c);
+      if (k) desiredIdToKey.set(c.id, k);
+    }
+    const existingLinkSig = new Set(canvas.links.map((l) => `${l.fromCardId}|${l.toCardId}|${l.kind}`));
+    for (const dl of desired.links) {
+      const fk = desiredIdToKey.get(dl.fromCardId);
+      const tk = desiredIdToKey.get(dl.toCardId);
+      const fromId = fk ? keyToCanvasCardId.get(fk) : undefined;
+      const toId = tk ? keyToCanvasCardId.get(tk) : undefined;
+      if (!fromId || !toId || fromId === toId) continue;
+      const sig = `${fromId}|${toId}|${dl.kind}`;
+      if (existingLinkSig.has(sig)) continue;
+      existingLinkSig.add(sig);
+      canvas.links.push({
+        ...dl,
+        id: `scl_sync_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        fromCardId: fromId,
+        toCardId: toId
+      });
+    }
+  }
+
   if (config.reorganize) {
     autoOrganizeSpatialCanvas(canvas, solution, config.layoutMode || canvas.layoutMode);
   }

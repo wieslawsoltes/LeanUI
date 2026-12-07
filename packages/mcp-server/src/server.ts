@@ -159,7 +159,7 @@ const ALL_NODE_KINDS: NodeKind[] = [...CORE_ALL_NODE_KINDS];
 export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_presets',
-    description: 'List all 13 built-in formally verified LeanUI presets with node/edge counts and descriptions.',
+    description: `List all ${Object.keys(PRESETS).length} built-in formally verified LeanUI presets with node/edge counts and descriptions.`,
     inputSchema: { type: 'object', properties: {} }
   },
   {
@@ -170,21 +170,7 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
       properties: {
         preset: {
           type: 'string',
-          enum: [
-            'counter',
-            'cart',
-            'form',
-            'tasks',
-            'inventory',
-            'design_system',
-            'hacker_news',
-            'access_crm',
-            'firebase_board',
-            'lean_workbench',
-            'templated_kit',
-            'verified_templates',
-            'custom_logic'
-          ],
+          enum: Object.keys(PRESETS),
           description: 'Preset key to load into the active workspace'
         }
       },
@@ -339,17 +325,17 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'generate_code',
-    description: 'Generate verified target code or full project scaffold across ALL 44 LeanUI codegen targets (Lean 4, HTML5, Vanilla JS, React, Vue, Angular, Svelte, Solid, Next.js, Flash, Flutter, SwiftUI, UIKit, Android Java/Kotlin, React Native, Windows Phone, Uno Platform 7 C#/VB.NET, WinUI 3, WPF, WinForms, MAUI, FerroUI, Win32, MFC, Qt 6, GTK 4, AppKit, Delphi, VB6, Osprey, X11/Motif, FLTK, Tcl/Tk, ncurses, Ratatui, Bubble Tea, FTXUI, Textual, Terminal.Gui, Ink, Win32 ASM, COBOL, Fortran), legacy aliases (`lean_standalone`, `tsx`, `react_project`, `uno_mvvm_xaml`, `uno_project`, `ferro_rsx`, `ferro_builder`, `ferro_project`, etc.), `"list"` (inspect all 44 targets + optionsSchema), or visual SVG diagram (`svg`).',
+    description: 'Generate verified target code or full project scaffold across ALL 45 LeanUI codegen targets (Lean 4, HTML5, Vanilla JS, React, Vue, Angular, Svelte, Solid, Next.js, Flash, Flutter, SwiftUI, UIKit, Android Java/Kotlin, React Native, Windows Phone, Uno Platform 7 C#/VB.NET, WinUI 3, WPF, WinForms, MAUI, FerroUI, Win32, MFC, Qt 6, GTK 4, AppKit, Delphi, VB6, Osprey, X11/Motif, FLTK, Tcl/Tk, ncurses, Ratatui, Bubble Tea, FTXUI, Textual, Terminal.Gui, Ink, Win32 ASM, COBOL, Fortran, Raw LLVM IR), legacy aliases (`lean_standalone`, `tsx`, `react_project`, `uno_mvvm_xaml`, `uno_project`, `ferro_rsx`, `ferro_builder`, `ferro_project`, etc.), `"list"` (inspect all 45 targets + effective optionsSchema), or visual SVG diagram (`svg`).',
     inputSchema: {
       type: 'object',
       properties: {
         target: {
           type: 'string',
-          description: 'Any of the 44 registered codegen target IDs or aliases (e.g. "lean", "html", "react", "vue", "angular", "svelte", "solid", "nextjs", "flutter", "swiftui", "winui", "wpf", "delphi", "tcltk", "ratatui", "osprey", "vb6"), legacy aliases ("tsx", "uno_project", "ferro_rsx", ...), "list", or "svg"'
+          description: 'Any of the 45 registered codegen target IDs or aliases (e.g. "lean", "llvm_ir", "html", "react", "vue", "angular", "svelte", "solid", "nextjs", "flutter", "swiftui", "winui", "wpf", "delphi", "tcltk", "ratatui", "osprey", "vb6"), legacy aliases ("tsx", "uno_project", "ferro_rsx", ...), "list", or "svg"'
         },
         project: {
           type: 'boolean',
-          description: 'When true, returns the complete multi-file project scaffold (including wired companion modules) for any of the 44 registry targets'
+          description: 'When true, returns the complete multi-file project scaffold (including wired companion modules) for any of the 45 registry targets'
         },
         options: {
           type: 'object',
@@ -823,7 +809,7 @@ export const LEANUI_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'list_ide_capabilities',
-    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 54 MCP tools, 67 node kinds, 13 presets, 26 Solution/Project/Item templates, 9 data providers, 5 layout modes, and GenUI cards.',
+    description: 'Return a complete machine-readable capability manifest of LeanUI Studio: all 84 MCP tools, 246 node kinds, 66 presets, 45 codegen targets, Solution/Project/Item templates, data providers, layout modes, and GenUI cards.',
     inputSchema: { type: 'object', properties: {} }
   },
   ...EXTRA_MCP_TOOLS,
@@ -840,13 +826,13 @@ export const LEANUI_MCP_RESOURCES: McpResourceDefinition[] = [
   {
     uri: 'leanui://presets',
     name: 'LeanUI Verified Presets Catalog',
-    description: 'Catalog of all 13 built-in formally verified LeanUI specifications.',
+    description: `Catalog of all ${Object.keys(PRESETS).length} built-in formally verified LeanUI specifications.`,
     mimeType: 'application/json'
   },
   {
     uri: 'leanui://node-kinds',
-    name: 'LeanUI 67 Node Kinds & Typed Port Schemas',
-    description: 'Complete list of all Lean 4 Proof, ViewModel, Data Source/Query, Design, ControlTemplate Scope, View, and Organization node kinds with port signatures.',
+    name: 'LeanUI 246 Node Kinds & Typed Port Schemas',
+    description: 'Complete list of all 246 Lean 4 Proof, ViewModel, Atomic, Data Source/Query, Testing, Shader, Design, ControlTemplate Scope, View, and Organization node kinds with port signatures.',
     mimeType: 'application/json'
   },
   {
@@ -879,7 +865,7 @@ export const LEANUI_MCP_RESOURCE_TEMPLATES: McpResourceTemplate[] = [
   {
     uriTemplate: 'leanui://preset/{key}',
     name: 'Preset SpecGraph JSON',
-    description: 'Full SpecGraph JSON for any of the 13 built-in presets (counter, cart, form, tasks, inventory, design_system, hacker_news, access_crm, firebase_board, lean_workbench, templated_kit, verified_templates, custom_logic).',
+    description: `Full SpecGraph JSON for any of the ${Object.keys(PRESETS).length} built-in formally verified LeanUI presets.`,
     mimeType: 'application/json'
   },
   {
@@ -1318,17 +1304,21 @@ export class LeanUIMcpServer {
       case 'generate_code': {
         const target = String(args.target ?? 'lean');
         if (target === 'list') {
-          const targets = defaultCodegenRegistry.list().map((p) => ({
-            id: p.id,
-            label: p.label,
-            category: p.category,
-            aliases: p.aliases ?? [],
-            language: p.language,
-            fileExtension: p.fileExtension,
-            supportsProjectZip: p.supportsProjectZip,
-            supportsSolutionZip: p.supportsSolutionZip,
-            optionsSchema: p.optionsSchema ?? []
-          }));
+          const targets = defaultCodegenRegistry.list().map((p) => {
+            const effSchema = defaultCodegenRegistry.getEffectiveOptionsSchema(p.id);
+            return {
+              id: p.id,
+              label: p.label,
+              category: p.category,
+              aliases: p.aliases ?? [],
+              language: p.language,
+              fileExtension: p.fileExtension,
+              supportsProjectZip: p.supportsProjectZip,
+              supportsSolutionZip: p.supportsSolutionZip,
+              supportsNativeFormalVerification: effSchema.some((o) => o.key === 'verificationMode'),
+              optionsSchema: effSchema
+            };
+          });
           return toolJsonResult({ targetCount: targets.length, targets });
         }
         const targetGraph = this.resolveTargetGraph(args.preset);
@@ -2920,7 +2910,7 @@ export class LeanUIMcpServer {
       return [{ uri, mimeType: 'application/json', text: JSON.stringify(analyzeSolutionArchitecture(this.solution), null, 2) }];
     }
 
-    const match = uri.match(/^leanui:\/\/preset\/([a-z_]+)(?:\/(lean|html|tsx))?$/);
+    const match = uri.match(/^leanui:\/\/preset\/([a-z0-9_]+)(?:\/(lean|html|tsx))?$/);
     if (match) {
       const key = match[1] as PresetKey;
       const fmt = match[2];
