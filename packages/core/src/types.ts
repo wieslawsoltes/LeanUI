@@ -5739,7 +5739,9 @@ export type PresetKey =
   | 'graph_ir_self_verifier'
   | 'llvm_alive2_translation_validation_lab'
   | 'llvm_constant_time_crypto_lab'
-  | 'llvm_ebpf_wcet_embedded_verifier';
+  | 'llvm_ebpf_wcet_embedded_verifier'
+  | 'lui_language_compiler_studio'
+  | 'lui_verified_fullstack_pipeline';
 
 export interface PresetDefinition extends SpecGraph {
   key: PresetKey;

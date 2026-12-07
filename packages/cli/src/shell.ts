@@ -32,6 +32,8 @@ import {
   checkoutBranch,
   cloneGraph,
   commitChanges,
+  compileLuiFullPipeline,
+  compileLuiToSpecGraph,
   computeInitialStateMap,
   computeWorkingTreeStatus,
   convertGraphIrToLean,
@@ -53,14 +55,19 @@ import {
   exportTestReportToSarif,
   findModuleInSolution,
   findSpatialCanvasInSolution,
+  formatLuiSource,
   generateSpatialCanvasForSolution,
   getAllModules,
   getCollectionSchemas,
+  getLuiDocumentSymbols,
+  getLuiInlayHints,
+  getLuiSemanticTokens,
   getNodesByKind,
   listAllSampleTestingExamples,
   mountSolutionIntoVfs,
   normalizeVfsPath,
   parseAndAnalyzeLlvmIr,
+  printSpecGraphToLui,
   renderGraphToTuiBuffer,
   renderLlvmCfgAscii,
   renderTuiBufferToAnsi,
@@ -856,6 +863,9 @@ export class LeanUIShellEngine {
           return this.cmdTui(args);
         case 'llvm':
           return this.cmdLlvm(args);
+        case 'lang':
+        case 'lui':
+          return this.cmdLang(args);
         case 'preview':
           return this.cmdPreview(args);
         default:
@@ -913,6 +923,7 @@ export class LeanUIShellEngine {
       '',
       ansi.bold('Version Control (VCS / Git), TUI Engine, Raw LLVM IR & Multi-Preview:'),
       '  leanui llvm emit|verify|opt|tv|audit-ct|wcet|cfg|build|to-lean|verify-graph [--triple <t>] [--opt O0..Oz] [--profile proof_carrying_assume|const_time_crypto|ebpf_wcet_safe|standard] [--passes mem2reg,instcombine,constprop,dce,simplifycfg]',
+      '  leanui lang emit|parse|format|check|prove|lsp-info [<file.lui>] [--out <path>]',
       '  leanui git status | log | diff | branch [name] | checkout <branch> | commit -m "<msg>"',
       '  leanui tui run [module] [--target ratatui|bubbletea|ncurses|textual|ink|blessed|terminal_gui] [--theme dracula|nord|amber_crt|green_phosphor|dark_ansi|solarized_light]',
       '  leanui preview list | open <renderer> | split <r1,r2,...>   (e.g. preview split web_live,tui_live,mobile_frame)',
@@ -2198,6 +2209,105 @@ export class LeanUIShellEngine {
       exitCode: 1,
       stdout: '',
       stderr: ansi.red(`Unknown llvm subcommand '${sub}'. Use: leanui llvm emit | verify | opt | tv | audit-ct | wcet | cfg | build | to-lean | verify-graph`)
+    };
+  }
+
+  private cmdLang(args: string[]): ShellCommandResult {
+    const sub = args[0] || 'emit';
+    const mod = this.resolveModule();
+    const outIdx = args.indexOf('--out');
+
+    const loadLuiSource = (fileArg?: string): { src: string; label: string } | null => {
+      if (fileArg && !fileArg.startsWith('-')) {
+        const read = this.vfs.readFile(fileArg, '/workspace');
+        if (read !== null) return { src: read, label: fileArg };
+      }
+      if (!mod) return null;
+      return {
+        src: printSpecGraphToLui(mod.resolved, { includeLayout: true, sectionComments: true }),
+        label: `${mod.module.name}.lui`
+      };
+    };
+
+    if (sub === 'emit') {
+      if (!mod) return { exitCode: 1, stdout: '', stderr: ansi.red('No active module to emit as .lui.') };
+      const lui = printSpecGraphToLui(mod.resolved, { includeLayout: true, sectionComments: true });
+      const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/src/${sanitizeIdent(mod.module.name).toLowerCase()}.lui`;
+      this.vfs.writeFile(outPath, lui, { cwd: '/', meta: { kind: 'generated', targetId: 'lui' } });
+      return {
+        exitCode: 0,
+        stdout: `${ansi.bold(ansi.green(`λ Emitted LeanUI Language (.lui) -> ${outPath}`))} (${mod.resolved.nodes.length} nodes · ${mod.resolved.edges.length} wires)\n${lui.split('\n').slice(0, 26).join('\n')}`,
+        stderr: ''
+      };
+    }
+
+    if (sub === 'parse' || sub === 'check') {
+      const loaded = loadLuiSource(args[1]);
+      if (!loaded) return { exitCode: 1, stdout: '', stderr: ansi.red('No .lui file or active module to check.') };
+      const c = compileLuiToSpecGraph(loaded.src);
+      return {
+        exitCode: c.ok ? 0 : 1,
+        stdout: [
+          ansi.bold(c.ok ? ansi.green(`✓ LeanUI (.lui) Parsed & Typechecked (${loaded.label})`) : ansi.red(`✗ LeanUI (.lui) Diagnostics (${loaded.label})`)),
+          `  Graph: ${c.graph.title} | Nodes: ${c.stats.nodeCount} (Tier-0: ${c.stats.tier0AtomicCount}, Atomic-Backed: ${c.stats.complexAtomicBackedCount}) | Wires: ${c.stats.edgeCount} | Errors: ${c.stats.errorCount}`,
+          ...c.diagnostics.map((d) => `  ${d.severity === 'error' ? ansi.red('✗') : ansi.yellow('⚠')} [${d.code}] L${d.span.start.line + 1}:${d.span.start.character + 1}: ${d.message}`)
+        ].join('\n'),
+        stderr: ''
+      };
+    }
+
+    if (sub === 'format') {
+      const loaded = loadLuiSource(args[1]);
+      if (!loaded) return { exitCode: 1, stdout: '', stderr: ansi.red('No .lui file or active module to format.') };
+      const fmt = formatLuiSource(loaded.src);
+      if (!fmt.ok) return { exitCode: 1, stdout: '', stderr: ansi.red('Cannot format .lui document with syntax errors.') };
+      const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/src/formatted.lui`;
+      this.vfs.writeFile(outPath, fmt.formatted, { cwd: '/', meta: { kind: 'generated', targetId: 'lui' } });
+      return {
+        exitCode: 0,
+        stdout: ansi.green(`✦ Formatted .lui document -> ${outPath} (${fmt.formatted.split('\n').length} lines)`),
+        stderr: ''
+      };
+    }
+
+    if (sub === 'prove') {
+      const loaded = loadLuiSource(args[1]);
+      if (!loaded) return { exitCode: 1, stdout: '', stderr: ansi.red('No .lui file or active module to prove.') };
+      const full = compileLuiFullPipeline(loaded.src);
+      const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/proofs/${full.compilerProof.moduleName}_lui_compiler_proof.lean`;
+      this.vfs.writeFile(outPath, full.compilerProof.leanCode, { cwd: '/', meta: { kind: 'generated', targetId: 'lean' } });
+      return {
+        exitCode: full.allCertified ? 0 : 1,
+        stdout: [
+          ansi.bold(full.allCertified ? ansi.green(`λ LeanUI (.lui) Compiler, Round-Trip & GraphIR CERTIFIED -> ${outPath}`) : ansi.red(`λ LeanUI (.lui) Verification Failed`)),
+          `  Compiler Proofs: ${full.compilerProof.theorems.filter((t) => t.ok).length}/${full.compilerProof.theorems.length} | GraphIR Checks: ${full.graphIr.theorems.filter((t) => t.ok).length}/${full.graphIr.theorems.length} | Lossless Bijection: ${full.compilerProof.roundTripMatches}`,
+          ...full.compilerProof.theorems.map((t) => `  ${t.ok ? ansi.green('✓') : ansi.red('✗')} ${ansi.cyan(t.name)} — ${t.scope}`)
+        ].join('\n'),
+        stderr: ''
+      };
+    }
+
+    if (sub === 'lsp-info') {
+      const loaded = loadLuiSource(args[1]);
+      if (!loaded) return { exitCode: 1, stdout: '', stderr: ansi.red('No .lui file or active module for LSP inspection.') };
+      const syms = getLuiDocumentSymbols(loaded.src);
+      const hints = getLuiInlayHints(loaded.src);
+      const sem = getLuiSemanticTokens(loaded.src);
+      return {
+        exitCode: 0,
+        stdout: [
+          ansi.bold(ansi.cyan(`LSP 3.17 Inspection (${loaded.label}) — Server binary: leanui-lsp (npm run lsp:stdio)`)),
+          `  Document Symbols: ${syms[0]?.children?.length ?? 0} | Inlay Hints: ${hints.length} | Semantic Tokens: ${Math.floor(sem.data.length / 5)}`,
+          `  Editors: VS Code / Cursor (editors/vscode), Neovim (neovim-lsp.lua), Helix (helix-languages.toml), Zed (zed-settings.json)`
+        ].join('\n'),
+        stderr: ''
+      };
+    }
+
+    return {
+      exitCode: 1,
+      stdout: '',
+      stderr: ansi.red(`Unknown lang subcommand '${sub}'. Use: leanui lang emit | parse | format | check | prove | lsp-info`)
     };
   }
 

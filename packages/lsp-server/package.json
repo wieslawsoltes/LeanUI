@@ -1,0 +1,29 @@
+{
+  "name": "@leanui/lsp-server",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Reusable LSP 3.17 Language Server for the LeanUI Graph Language (.lui) — VS Code, Cursor, Neovim, Helix, Zed, Emacs & Studio",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "leanui-lsp": "./dist/stdio.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "start:stdio": "node dist/stdio.js"
+  },
+  "dependencies": {
+    "@leanui/core": "*",
+    "@leanui/verifier": "*",
+    "@leanui/codegen": "*"
+  }
+}

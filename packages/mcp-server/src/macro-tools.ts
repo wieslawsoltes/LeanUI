@@ -32,8 +32,16 @@ import {
   inspectDesignFile,
   convertGraphIrToLean,
   convertLlvmIrToLean,
+  compileLuiFullPipeline,
+  compileLuiToSpecGraph,
+  getLuiCompletions,
+  getLuiDocumentSymbols,
+  getLuiHover,
+  getLuiInlayHints,
+  getLuiSemanticTokens,
   lowerSpecGraphToGraphIr,
   parseAndAnalyzeLlvmIr,
+  printSpecGraphToLui,
   renderLlvmCfgAscii,
   runLlvmIrPasses,
   validateLlvmPassRefinement,
@@ -758,6 +766,44 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
         forbidHeap: { type: 'boolean' },
         forbidCycles: { type: 'boolean' },
         proofCarryingProfile: { type: 'string' }
+      }
+    }
+  },
+  {
+    name: 'compile_lui_code',
+    description:
+      'Compiles LeanUI Graph Language (.lui) source code into a verified SpecGraph (all 246 NodeKinds), runs GraphIR self-verification, emits the machine-checked Lean 4 compiler & round-trip bijection proof, and optionally applies the compiled graph directly to the active IDE canvas.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source: { type: 'string' },
+        applyToActiveGraph: { type: 'boolean' }
+      },
+      required: ['source']
+    }
+  },
+  {
+    name: 'export_graph_to_lui',
+    description:
+      'Decompiles the active LeanUI SpecGraph losslessly into canonical LeanUI Graph Language (.lui) source code with exact @id and @(x, y) layout annotations.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        includeLayout: { type: 'boolean' },
+        sectionComments: { type: 'boolean' }
+      }
+    }
+  },
+  {
+    name: 'inspect_lui_lsp',
+    description:
+      'Queries the built-in LSP 3.17 language service over .lui source code (or the active graph printed as .lui), returning document symbols, inlay hints, semantic token counts, diagnostics, and optional hover/completions at a given line/character.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source: { type: 'string' },
+        line: { type: 'number' },
+        character: { type: 'number' }
       }
     }
   }
@@ -2806,6 +2852,65 @@ export async function handleExtraMcpTool(
         diagnostics: audit.diagnostics,
         theorems: audit.theorems,
         leanCode: audit.leanCode
+      });
+    }
+
+    case 'compile_lui_code': {
+      const source = String(args.source ?? '');
+      const full = compileLuiFullPipeline(source);
+      if (args.applyToActiveGraph === true && full.compile.ok) {
+        ctx.setGraph(full.compile.graph);
+        ctx.syncActiveGraphToSolution();
+      }
+      return toolJsonResult({
+        ok: full.compile.ok,
+        allCertified: full.allCertified,
+        stats: full.compile.stats,
+        diagnostics: full.compile.diagnostics,
+        roundTripMatches: full.compilerProof.roundTripMatches,
+        compilerTheorems: full.compilerProof.theorems,
+        graphIrChecks: full.graphIr.theorems,
+        compilerProofLean: full.compilerProof.leanCode,
+        graph: full.compile.graph
+      });
+    }
+
+    case 'export_graph_to_lui': {
+      const g = ctx.getGraph();
+      const lui = printSpecGraphToLui(g, {
+        includeLayout: typeof args.includeLayout === 'boolean' ? args.includeLayout : true,
+        sectionComments: typeof args.sectionComments === 'boolean' ? args.sectionComments : true
+      });
+      return toolJsonResult({
+        title: g.title,
+        nodeCount: g.nodes.length,
+        edgeCount: g.edges.length,
+        lui
+      });
+    }
+
+    case 'inspect_lui_lsp': {
+      const src =
+        typeof args.source === 'string' && args.source.trim().length > 0
+          ? args.source
+          : printSpecGraphToLui(ctx.getGraph(), { includeLayout: true, sectionComments: true });
+      const compiled = compileLuiToSpecGraph(src);
+      const symbols = getLuiDocumentSymbols(src);
+      const inlayHints = getLuiInlayHints(src);
+      const sem = getLuiSemanticTokens(src);
+      const line = typeof args.line === 'number' ? args.line : 0;
+      const character = typeof args.character === 'number' ? args.character : 0;
+      const hover = getLuiHover(src, { line, character });
+      const completions = getLuiCompletions(src, { line, character }).slice(0, 25);
+      return toolJsonResult({
+        ok: compiled.ok,
+        diagnosticCount: compiled.diagnostics.length,
+        symbolCount: symbols[0]?.children?.length ?? 0,
+        inlayHintCount: inlayHints.length,
+        semanticTokenCount: Math.floor(sem.data.length / 5),
+        hover,
+        completions,
+        symbols
       });
     }
 

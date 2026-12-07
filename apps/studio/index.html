@@ -585,6 +585,7 @@
                 <button type="button" class="stage-seg-btn active" data-stage-mode="graph" id="stageGraphBtn" title="Node Graph Editor (Alt+1)">Graph</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="design_split" id="stageDesignSplitBtn" title="Live Side-by-Side Graph | Design Split (Alt+2)">Split</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="design" id="stageDesignBtn" title="WYSIWYG Vector Design Canvas (Alt+3)">Design</button>
+                <button type="button" class="stage-seg-btn" data-stage-mode="lui_split" id="stageLuiSplitBtn" title="Live Bidirectional Graph ⇄ .lui Language Editor & LSP 3.17">λ .lui</button>
                 <button type="button" class="stage-seg-btn" data-stage-mode="code" id="stageCodeBtn" title="Full-Space Generated Code Document View (Alt+4)">Code</button>
               </div>
               <button type="button" class="stage-more-btn" id="moreStagesMenuBtn" aria-haspopup="menu" title="Additional Inspection &amp; Simulation Views (Flow, 3D Explode, 3D Orbit, Multi-View, Scratchpad, Prototype, Stages)">Views ▾</button>
@@ -710,6 +711,9 @@
 
             <!-- BIDIRECTIONAL WYSIWYG VECTOR DESIGN & AUTO-LAYOUT CANVAS (Main Graph + ControlTemplate Editing) -->
             <div class="design-stage" id="designStage" hidden></div>
+
+            <!-- BIDIRECTIONAL LEANUI GRAPH LANGUAGE (.lui) CODE EDITOR & LSP 3.17 STAGE -->
+            <div class="lui-editor-stage" id="luiEditorStage" hidden></div>
 
             <!-- FULL-SPACE GENERATED CODE DOCUMENT STAGE (Lean 4 · HTML · React TSX · Uno C# · FerroUI Rust) -->
             <div class="code-document-stage" id="codeDocumentStage" hidden></div>

@@ -33,3 +33,4 @@ export * from './testing/index.js';
 export * from './llvm/index.js';
 export * from './ide-state/index.js';
 export * from './math-notation/index.js';
+export * from './lang/index.js';

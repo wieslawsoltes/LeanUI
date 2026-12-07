@@ -499,6 +499,20 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     color: '#f59e0b',
     summary: 'Linux eBPF XDP Packet Filter & Hard Real-Time WCET / Stack-Budget Verifier proving <= 512B static stack ceiling (LLVM016), zero heap allocations (LLVM017), and acyclic DAG WCET bounds (LLVM018) in Lean 4.',
     tags: ['llvm', 'ebpf', 'wcet', 'embedded', 'real-time', 'avionics', 'stack-budget', 'lean4']
+  },
+  lui_language_compiler_studio: {
+    category: 'Testing & E2E Proofs',
+    icon: 'λ',
+    color: '#0284c7',
+    summary: 'Bidirectional LeanUI Graph Language (.lui) Compiler & LSP 3.17 Studio showcasing 100% lossless Graph ⇄ .lui bijection across all 246 NodeKinds with machine-checked Lean 4 compiler proofs.',
+    tags: ['lui', 'language', 'dsl', 'compiler', 'lsp', 'bidirectional', 'lean4', 'atomic']
+  },
+  lui_verified_fullstack_pipeline: {
+    category: 'Testing & E2E Proofs',
+    icon: '⊢',
+    color: '#10b981',
+    summary: 'End-to-End 5-Stage Certified Pipeline: .lui Source → SpecGraph → SSA GraphIR → Proof-Carrying LLVM IR → Alive2 BitVec 64 TV → Real Lean 4 Kernel QED.',
+    tags: ['lui', 'pipeline', 'graph-ir', 'llvm', 'bitvec', 'lean4', 'lsp', 'formal-verification']
   }
 };
 

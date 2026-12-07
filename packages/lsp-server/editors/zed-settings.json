@@ -1,0 +1,19 @@
+{
+  "lsp": {
+    "leanui-lsp": {
+      "binary": {
+        "path": "leanui-lsp",
+        "arguments": []
+      }
+    }
+  },
+  "file_types": {
+    "LeanUI": ["lui"]
+  },
+  "languages": {
+    "LeanUI": {
+      "language_servers": ["leanui-lsp"],
+      "format_on_save": "on"
+    }
+  }
+}

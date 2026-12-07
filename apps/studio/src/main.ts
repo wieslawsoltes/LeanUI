@@ -18,6 +18,7 @@ import './styles/terminal-preview.css';
 import './styles/testing-studio.css';
 import './styles/ide-state-manager.css';
 import './styles/math-notation.css';
+import './styles/lui-editor.css';
 
 import {
   COMPACT_VIEW_CSS,
@@ -202,6 +203,11 @@ import {
   openExportWizardModal
 } from './ui/export-wizard.js';
 import { renderVerificationUI } from './ui/console.js';
+import {
+  focusLuiNodeInEditor,
+  renderLuiEditorStage,
+  syncLuiEditorFromGraph
+} from './ui/lui-editor-stage.js';
 import { initDebuggerPanel, renderDebuggerPanel } from './ui/debugger.js';
 import { openDiagramExportDialog } from './ui/diagram-export.js';
 import {
@@ -417,6 +423,12 @@ const callbacks: StudioCallbacks = {
     else if (state.centerStageMode === 'orbit3d') renderOrbit3dStage(state, callbacks);
     else if (state.centerStageMode === 'design' || state.centerStageMode === 'design_split') {
       renderDesignCanvasStage(state, getDesignStageCallbacks());
+    } else if (state.centerStageMode === 'lui_split' || state.centerStageMode === 'lui_code') {
+      syncLuiEditorFromGraph(state);
+      renderLuiEditorStage(state, callbacks, {
+        isSplit: state.centerStageMode === 'lui_split',
+        onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'lui_split' ? 'lui_code' : 'lui_split')
+      });
     }
   },
   renderScm: () => renderScmPanel(state, callbacks),
@@ -824,19 +836,26 @@ function renderDocumentTabs(): void {
           ? 'spatial_canvas'
           : state.centerStageMode;
   const isDesignSplit = mode === 'design_split';
-  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit || mode === 'code'));
+  const isLuiSplit = mode === 'lui_split';
+  const isLuiMode = isLuiSplit || mode === 'lui_code';
+  const showEmptyStage = state.solutionClosed || (state.openTabs.length === 0 && (mode === 'graph' || mode === 'design' || isDesignSplit || isLuiMode || mode === 'code'));
 
   const emptyEl = document.getElementById('workspaceEmptyStage');
   if (emptyEl) emptyEl.hidden = !showEmptyStage;
 
   const stageHostEl = document.querySelector<HTMLElement>('.center-stage-host');
-  if (stageHostEl) stageHostEl.classList.toggle('is-design-split', !showEmptyStage && isDesignSplit);
+  if (stageHostEl) {
+    stageHostEl.classList.toggle('is-design-split', !showEmptyStage && isDesignSplit);
+    stageHostEl.classList.toggle('is-lui-split', !showEmptyStage && isLuiSplit);
+  }
 
-  getRequiredEl('canvasViewport').hidden = showEmptyStage || (mode !== 'graph' && !isDesignSplit);
+  getRequiredEl('canvasViewport').hidden = showEmptyStage || (mode !== 'graph' && !isDesignSplit && !isLuiSplit);
   const splitResizerEl = document.getElementById('designSplitResizer');
   if (splitResizerEl) splitResizerEl.hidden = showEmptyStage || !isDesignSplit;
   const designStageEl = document.getElementById('designStage');
   if (designStageEl) designStageEl.hidden = showEmptyStage || (mode !== 'design' && !isDesignSplit);
+  const luiStageEl = document.getElementById('luiEditorStage');
+  if (luiStageEl) luiStageEl.hidden = showEmptyStage || !isLuiMode;
   const codeDocStageEl = document.getElementById('codeDocumentStage');
   if (codeDocStageEl) codeDocStageEl.hidden = showEmptyStage || mode !== 'code';
 
@@ -891,6 +910,8 @@ function renderDocumentTabs(): void {
       graph: 'Graph',
       design: 'Design',
       design_split: 'Split',
+      lui_split: 'λ .lui',
+      lui_code: 'λ .lui',
       code: 'Code',
       spatial_canvas: 'Canvas',
       appflow: 'Flow',
@@ -912,6 +933,15 @@ function renderDocumentTabs(): void {
 
   if (mode === 'code') {
     renderCodeDocumentStage(state, callbacks);
+  } else if (mode === 'lui_split' || mode === 'lui_code') {
+    syncLuiEditorFromGraph(state, true);
+    renderLuiEditorStage(state, callbacks, {
+      isSplit: mode === 'lui_split',
+      onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'lui_split' ? 'lui_code' : 'lui_split')
+    });
+    if (mode === 'lui_split') {
+      requestAnimationFrame(() => callbacks.renderEdges());
+    }
   } else if (mode === 'spatial_canvas') {
     renderSpatialCanvasStage(state, callbacks);
   } else if (mode === 'design' || isDesignSplit) {
@@ -941,7 +971,7 @@ function renderDocumentTabs(): void {
 }
 
 function setCenterStageMode(
-  mode: 'graph' | 'design_split' | 'design' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'testing' | 'prototype' | 'stages',
+  mode: 'graph' | 'design_split' | 'design' | 'lui_split' | 'lui_code' | 'code' | 'spatial_canvas' | 'appflow' | 'explode' | 'orbit3d' | 'multi' | 'scratchpad' | 'testing' | 'prototype' | 'stages',
   opts?: { moduleId?: string; pinModules?: string[]; codeTarget?: CodeTarget }
 ): void {
   const prevMode = state.centerStageMode;
@@ -1247,6 +1277,13 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   if (!skipInspector) renderInspector(state, callbacks);
   if (rebuildPreview) renderPreviewStructure(state, callbacks);
   else updatePreviewBindings(state, callbacks);
+  if (state.centerStageMode === 'lui_split' || state.centerStageMode === 'lui_code') {
+    syncLuiEditorFromGraph(state);
+    renderLuiEditorStage(state, callbacks, {
+      isSplit: state.centerStageMode === 'lui_split',
+      onToggleSplitMode: () => setCenterStageMode(state.centerStageMode === 'lui_split' ? 'lui_code' : 'lui_split')
+    });
+  }
   renderDebuggerPanel(state, callbacks);
   renderScmPanel(state, callbacks);
   syncAgenticIdeSignals(state);
@@ -1620,6 +1657,10 @@ function selectNode(nodeId: string, opts: { additive?: boolean; toggle?: boolean
   applyPreviewNodeHighlight(state, state.debug.highlightedNodeId);
   renderDebuggerPanel(state, callbacks);
   if (state.centerStageMode === 'design_split') callbacks.renderSpatialStages?.();
+  if (state.centerStageMode === 'lui_split' && state.debug.highlightedNodeId) {
+    focusLuiNodeInEditor(state.debug.highlightedNodeId);
+    callbacks.renderSpatialStages?.();
+  }
 }
 
 function setSelection(nodeIds: Iterable<string>): void {
@@ -1632,6 +1673,10 @@ function setSelection(nodeIds: Iterable<string>): void {
   applyPreviewNodeHighlight(state, state.debug.highlightedNodeId);
   renderDebuggerPanel(state, callbacks);
   if (state.centerStageMode === 'design_split') callbacks.renderSpatialStages?.();
+  if (state.centerStageMode === 'lui_split' && state.debug.highlightedNodeId) {
+    focusLuiNodeInEditor(state.debug.highlightedNodeId);
+    callbacks.renderSpatialStages?.();
+  }
 }
 
 function deleteNode(nodeId: string): void {
@@ -3377,7 +3422,9 @@ function loadPreset(key: PresetKey): void {
     graph_ir_self_verifier: 'mod_graph_ir_self_verifier',
     llvm_alive2_translation_validation_lab: 'mod_llvm_alive2_translation_validation_lab',
     llvm_constant_time_crypto_lab: 'mod_llvm_constant_time_crypto_lab',
-    llvm_ebpf_wcet_embedded_verifier: 'mod_llvm_ebpf_wcet_embedded_verifier'
+    llvm_ebpf_wcet_embedded_verifier: 'mod_llvm_ebpf_wcet_embedded_verifier',
+    lui_language_compiler_studio: 'mod_lui_language_compiler_studio',
+    lui_verified_fullstack_pipeline: 'mod_lui_verified_fullstack_pipeline'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;
@@ -3587,6 +3634,7 @@ function bootstrap(): void {
   document.getElementById('stageGraphBtn')?.addEventListener('click', () => setCenterStageMode('graph'));
   document.getElementById('stageDesignSplitBtn')?.addEventListener('click', () => setCenterStageMode('design_split'));
   document.getElementById('stageDesignBtn')?.addEventListener('click', () => setCenterStageMode('design'));
+  document.getElementById('stageLuiSplitBtn')?.addEventListener('click', () => setCenterStageMode('lui_split'));
   document.getElementById('stageCodeBtn')?.addEventListener('click', () => setCenterStageMode('code'));
   loadDocSplitPrefs(state);
   loadCodegenConfig(state);

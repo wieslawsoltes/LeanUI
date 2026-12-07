@@ -17,12 +17,15 @@ test('MCP protocol handshake: initialize, ping, tools/list, resources/list, prom
   assert.deepEqual(ping.result, {});
 
   const toolsRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-  assert.equal(toolsRes.result.tools.length, 81, 'Should expose all 81 full-IDE, macro, LLVM IR, Alive2 TV, CT/WCET, IrToLean, GraphIR, vector-design, Figma/Sketch interop, OS/Hardware, Framework UX, coverage, VCS & agentic MCP tools');
+  assert.equal(toolsRes.result.tools.length, 84, 'Should expose all 84 full-IDE, macro, .lui Language/LSP, LLVM IR, Alive2 TV, CT/WCET, IrToLean, GraphIR, vector-design, Figma/Sketch interop, OS/Hardware, Framework UX, coverage, VCS & agentic MCP tools');
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_llvm_ir'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'convert_llvm_ir_to_lean'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'verify_graph_ir'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'validate_llvm_translation'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'audit_llvm_security_wcet'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'compile_lui_code'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'export_graph_to_lui'));
+  assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_lui_lsp'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'inspect_os_hardware'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'simulate_os_hardware_event'));
   assert.ok(toolsRes.result.tools.some((t) => t.name === 'import_figma_design'));
@@ -267,7 +270,7 @@ test('STDIO MCP transport responds cleanly to JSON-RPC initialize & tools/list',
   await done;
 
   assert.equal(responses[0].result.serverInfo.name, '@leanui/mcp-server');
-  assert.equal(responses[1].result.structuredContent.presets.length, 64);
+  assert.equal(responses[1].result.structuredContent.presets.length, 66);
 });
 
 test('Phase 4 MCP tools: ControlTemplates, Runtime Trace, FSM stepping, Graph Diff & Solution Workflow/Prototype', async () => {
@@ -473,7 +476,7 @@ test('Full-IDE 41-tool MCP coverage: solution CRUD, batch edits, subprograms, de
     method: 'tools/call',
     params: { name: 'list_ide_capabilities', arguments: {} }
   });
-  assert.equal(caps.result.structuredContent.toolCount, 81);
+  assert.equal(caps.result.structuredContent.toolCount, 84);
   assert.equal(caps.result.structuredContent.nodeKindCount, 246);
 
   // 2. Create fresh MVVM solution, get/set active solution & select module

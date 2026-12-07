@@ -127,7 +127,7 @@ done:
 });
 
 test('GraphIR v2 verifies pure/effect barrier isolation and all 3 new SOTA presets', () => {
-  assert.equal(PRESET_LIST.length, 64);
+  assert.equal(PRESET_LIST.length, 66);
   for (const key of [
     'llvm_alive2_translation_validation_lab',
     'llvm_constant_time_crypto_lab',

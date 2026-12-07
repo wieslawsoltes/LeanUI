@@ -1,0 +1,26 @@
+{
+  "name": "leanui-lang",
+  "displayName": "LeanUI Graph Language (.lui)",
+  "description": "Syntax highlighting, LSP 3.17 IntelliSense, bidirectional graph verification, LLVM IR & Lean 4 proofs for .lui files",
+  "version": "0.1.0",
+  "publisher": "leanui",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages", "Linters", "Formatters"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "lui",
+        "aliases": ["LeanUI", "lui"],
+        "extensions": [".lui"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "lui",
+        "scopeName": "source.lui",
+        "path": "./syntaxes/lui.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -104,6 +104,8 @@ const VALID_STAGE_MODES: CenterStageMode[] = [
   'graph',
   'design_split',
   'design',
+  'lui_split',
+  'lui_code',
   'code',
   'spatial_canvas',
   'appflow',

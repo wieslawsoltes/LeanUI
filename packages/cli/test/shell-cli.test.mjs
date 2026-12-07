@@ -200,6 +200,23 @@ test('Isomorphic LeanUIShellEngine executes full IDE/CLI commands (doctor, build
   const lWcet = await engine.execute('llvm wcet --max-stack 512 --max-wcet 4096', session);
   assert.equal(lWcet.exitCode, 0);
   assert.match(stripAnsi(lWcet.stdout), /WCET & Stack Budget VERIFIED/);
+
+  // LeanUI Language (.lui) CLI suite (emit, check, format, prove, lsp-info)
+  const luiEmit = await engine.execute('lang emit', session);
+  assert.equal(luiEmit.exitCode, 0);
+  assert.match(stripAnsi(luiEmit.stdout), /Emitted LeanUI Language/);
+
+  const luiCheck = await engine.execute('lang check', session);
+  assert.equal(luiCheck.exitCode, 0);
+  assert.match(stripAnsi(luiCheck.stdout), /Parsed & Typechecked/);
+
+  const luiProve = await engine.execute('lang prove', session);
+  assert.equal(luiProve.exitCode, 0);
+  assert.match(stripAnsi(luiProve.stdout), /CERTIFIED/);
+
+  const luiLsp = await engine.execute('lang lsp-info', session);
+  assert.equal(luiLsp.exitCode, 0);
+  assert.match(stripAnsi(luiLsp.stdout), /LSP 3\.17 Inspection/);
 });
 
 test('Real Desktop CLI runs doctor, build, vfs tree, and tui run in Node.js terminal', () => {

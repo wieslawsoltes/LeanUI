@@ -1,0 +1,11 @@
+# Helix Editor (~/.config/helix/languages.toml) configuration for LeanUI (.lui)
+[language-server.leanui-lsp]
+command = "leanui-lsp"
+
+[[language]]
+name = "lui"
+scope = "source.lui"
+file-types = ["lui"]
+comment-token = "--"
+language-servers = ["leanui-lsp"]
+auto-format = true

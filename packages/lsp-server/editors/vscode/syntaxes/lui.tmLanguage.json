@@ -1,0 +1,51 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "LeanUI Graph Language",
+  "scopeName": "source.lui",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#decorators" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#operators" },
+    { "include": "#numbers" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-dash.lui", "match": "--.*$" },
+        { "name": "comment.line.double-slash.lui", "match": "//.*$" },
+        { "name": "comment.block.lui", "begin": "/[-*]", "end": "[-*]/" }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.lui",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.lui", "match": "\\\\." }
+      ]
+    },
+    "decorators": {
+      "name": "entity.name.tag.decorator.lui",
+      "match": "@[A-Za-z_][A-Za-z0-9_]*|@(?=\\()"
+    },
+    "keywords": {
+      "name": "keyword.control.lui",
+      "match": "\\b(graph|meta|state|computed|predicate|action|invariant|proof_rule|lean_type|lean_def|lean_theorem|view|atomic|node|wire|true|false|null)\\b"
+    },
+    "types": {
+      "name": "storage.type.lui",
+      "match": "\\b(Nat|Int|Bool|String|BitVec|List|Option)\\b"
+    },
+    "operators": {
+      "name": "keyword.operator.lui",
+      "match": "->|:=|="
+    },
+    "numbers": {
+      "name": "constant.numeric.lui",
+      "match": "-?\\b\\d+(\\.\\d+)?\\b"
+    }
+  }
+}
