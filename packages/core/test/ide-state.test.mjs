@@ -369,4 +369,30 @@ test('Auto-save layout mirror overlays newer split layout & editor slices withou
   assert.deepEqual(reloaded.docSplit, { luiSplitLeft: '54.5%', vdSplitLeft: '61.0%', stageSwapped: true });
   assert.deepEqual(reloaded.luiEditor, { showOutline: true, drawerOpen: true, drawerTab: 'problems', drawerHeight: 240 });
   assert.deepEqual(reloaded.proof, { mode: 'tree', treeStyle: 'gentzen', blueprintView: 'dag' });
+
+  // Reset layout-only back to slice defaults while keeping loaded solution intact
+  const defaultLayoutSlices = {};
+  for (const s of reg.listSlices()) {
+    if (s.id === 'solution') continue;
+    defaultLayoutSlices[s.id] = { version: s.version, data: s.defaultData() };
+  }
+  const resetLayoutEnv = { ...fullEnv, slices: defaultLayoutSlices };
+  const layoutResetRep = await reg.restoreEnvelope(resetLayoutEnv, reloaded, {
+    onlySliceIds: ['docSplit', 'lui_editor', 'proof_workbench'],
+    skipMissingSlices: true
+  });
+  assert.equal(layoutResetRep.ok, true);
+  assert.equal(reloaded.solutionName, 'LoadedFromDiskSolution', 'layout reset preserves current solution');
+  assert.deepEqual(reloaded.docSplit, { luiSplitLeft: '38%', vdSplitLeft: '50%', stageSwapped: false });
+  assert.deepEqual(reloaded.luiEditor, { showOutline: null, drawerOpen: false, drawerTab: 'proof', drawerHeight: 176 });
+  assert.deepEqual(reloaded.proof, { mode: 'matrix', treeStyle: 'stacked', blueprintView: 'auto' });
+
+  // Full reset to factory defaults resets solution + all slices
+  const allDefaultSlices = {};
+  for (const s of reg.listSlices()) {
+    allDefaultSlices[s.id] = { version: s.version, data: s.defaultData() };
+  }
+  const fullResetRep = await reg.restoreEnvelope({ ...fullEnv, slices: allDefaultSlices }, reloaded);
+  assert.equal(fullResetRep.ok, true);
+  assert.equal(reloaded.solutionName, 'Default', 'full factory reset restores default solution');
 });

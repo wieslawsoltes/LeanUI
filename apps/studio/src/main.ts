@@ -4127,8 +4127,26 @@ function bootstrap(): void {
 
   document.getElementById('resetDockPanelsBtn')?.addEventListener('click', () => {
     closeMenus();
-    dockManager.applyPreset('ide');
-    showToast('Restored default IDE docking layout');
+    void ideStateManager.resetLayoutToDefault({ createSafetyCheckpoint: false }).then(() => {
+      showToast('↺ Reset IDE layout, splits & docks to defaults');
+    });
+  });
+
+  document.getElementById('resetFullIdeStateBtn')?.addEventListener('click', () => {
+    closeMenus();
+    const cpNote = ideStateManager.isSafetyCheckpointEnabled()
+      ? '\n\nA safety checkpoint of your current session will be saved first.'
+      : '';
+    if (
+      !window.confirm(
+        `Reset the entire LeanUI IDE (Solution, Layout, Splits, Docks, Editors, Runtime & Preferences) back to factory defaults?${cpNote}`
+      )
+    ) {
+      return;
+    }
+    void ideStateManager.resetToDefaultState().then(() => {
+      showToast('↺ Reset LeanUI IDE to factory default state');
+    });
   });
 
   document.getElementById('syncGitFolderBtn')?.addEventListener('click', () => {
@@ -4836,7 +4854,32 @@ function bootstrap(): void {
           icon: '↺',
           label: 'Reset Default IDE Layout',
           filterGroup: 'layout',
-          onSelect: () => dockManager.applyPreset('ide')
+          onSelect: () => {
+            void ideStateManager.resetLayoutToDefault({ createSafetyCheckpoint: false }).then(() => {
+              showToast('↺ Reset IDE layout, splits & docks to defaults');
+            });
+          }
+        },
+        {
+          id: 'lay_reset_full',
+          icon: '↺',
+          label: 'Reset to Default State…',
+          filterGroup: 'layout',
+          onSelect: () => {
+            const cpNote = ideStateManager.isSafetyCheckpointEnabled()
+              ? '\n\nA safety checkpoint of your current session will be saved first.'
+              : '';
+            if (
+              !window.confirm(
+                `Reset the entire LeanUI IDE (Solution, Layout, Splits, Docks, Editors, Runtime & Preferences) back to factory defaults?${cpNote}`
+              )
+            ) {
+              return;
+            }
+            void ideStateManager.resetToDefaultState().then(() => {
+              showToast('↺ Reset LeanUI IDE to factory default state');
+            });
+          }
         },
         { kind: 'separator', filterGroup: 'layout' },
         {

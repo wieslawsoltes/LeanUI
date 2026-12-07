@@ -429,6 +429,8 @@ export function openIdeStateManagerDialog(opts?: { initialTab?: 'states' | 'new_
           <span class="ism-muted">Backward &amp; forward compatible · Unknown feature slices preserved losslessly across versions · Stored in IndexedDB + exportable to disk</span>
           <div class="ism-foot-acts">
             <button type="button" class="ism-btn" id="ismRestoreLastLiveBtn" title="Restore the last auto-saved live browser session">↺ Restore Auto-Saved Session</button>
+            <button type="button" class="ism-btn" id="ismResetLayoutBtn" title="Reset docks, split panes &amp; ratios, stage mode, and panel UI to defaults (keeps your current Solution &amp; saved snapshots)">↺ Reset Layout</button>
+            <button type="button" class="ism-btn ism-btn-danger" id="ismResetDefaultStateBtn" title="Reset ALL ${totalSlices} IDE feature slices (default Enterprise Suite solution, layout, splits, runtime &amp; preferences) to factory defaults">↺ Reset to Default State</button>
             <button type="button" class="ism-btn ism-btn-primary" id="ismDoneBtn">Done</button>
           </div>
         </footer>
@@ -486,6 +488,52 @@ export function openIdeStateManagerDialog(opts?: { initialTab?: 'states' | 'new_
         showToast(`↺ Restored auto-saved session (${rep.restoredSlices.length} slices)`);
         render();
       });
+    });
+
+    dialog.querySelector('#ismResetLayoutBtn')?.addEventListener('click', () => {
+      busyMessage = 'Resetting IDE layout, docks, split panes & panel UI to defaults…';
+      render();
+      void ideStateManager
+        .resetLayoutToDefault({ createSafetyCheckpoint: false })
+        .then((rep) => {
+          busyMessage = '';
+          drawer = { kind: 'report', report: rep };
+          showToast(`↺ Reset IDE layout to defaults (${rep.restoredSlices.length} layout slices)`);
+          render();
+        })
+        .catch((err) => {
+          busyMessage = '';
+          showToast(`Failed to reset layout: ${err instanceof Error ? err.message : String(err)}`);
+          render();
+        });
+    });
+
+    dialog.querySelector('#ismResetDefaultStateBtn')?.addEventListener('click', () => {
+      const cpNote = ideStateManager.isSafetyCheckpointEnabled()
+        ? '\n\nA safety checkpoint of your current session will be saved first.'
+        : '';
+      if (
+        !window.confirm(
+          `Reset the entire LeanUI IDE (Solution, Layout, Splits, Docks, Editors, Runtime & Preferences) back to factory defaults?${cpNote}`
+        )
+      ) {
+        return;
+      }
+      busyMessage = 'Resetting all IDE slices to factory default state…';
+      render();
+      void ideStateManager
+        .resetToDefaultState()
+        .then((rep) => {
+          busyMessage = '';
+          drawer = { kind: 'report', report: rep };
+          showToast(`↺ Reset IDE to factory default state (${rep.restoredSlices.length} slices)`);
+          render();
+        })
+        .catch((err) => {
+          busyMessage = '';
+          showToast(`Failed to reset IDE state: ${err instanceof Error ? err.message : String(err)}`);
+          render();
+        });
     });
 
     // Work Projects

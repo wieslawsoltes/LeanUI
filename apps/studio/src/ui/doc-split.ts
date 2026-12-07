@@ -148,11 +148,13 @@ function resolveTabGraph(state: StudioState, tab: EditorTab): SpecGraph {
  * RECURSIVE SPLIT TREE HELPERS
  * ========================================================================= */
 
-export function collectDocLeaves(node: DocLayoutNode, out: DocLayoutLeaf[] = []): DocLayoutLeaf[] {
+export function collectDocLeaves(node: DocLayoutNode | undefined | null, out: DocLayoutLeaf[] = []): DocLayoutLeaf[] {
+  if (!node) return out;
   if (node.kind === 'leaf') {
     out.push(node);
     return out;
   }
+  if (!Array.isArray(node.children)) return out;
   for (const ch of node.children) collectDocLeaves(ch, out);
   return out;
 }

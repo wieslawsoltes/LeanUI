@@ -3,6 +3,7 @@ import {
   IDE_PROJECT_COLORS,
   IDE_PROJECT_ICONS,
   IDE_STATE_FORMAT_ID,
+  IDE_STATE_SCHEMA_VERSION,
   IdeStateRegistry,
   cloneGraph,
   createDefaultSolution,
@@ -13,6 +14,7 @@ import {
   deserializeStringSet,
   findModuleInSolution,
   getAllModules,
+  getProjectFolders,
   parseAndNormalizeSolution,
   parseIdeProjectArchive,
   sanitizeIdent,
@@ -62,7 +64,7 @@ import {
   type StudioCallbacks,
   type StudioState
 } from '../state.js';
-import type { DockLayoutState, DockManager } from './dock-manager.js';
+import type { DockLayoutState, DockManager, DockPresetKey } from './dock-manager.js';
 import { downloadFile, showToast } from './dom.js';
 import {
   captureMultiPreviewState,
@@ -708,7 +710,11 @@ function registerBuiltInStudioSlices(): void {
     defaultData: () => ({ preset: 'ide' }),
     capture: ({ dockManager }) => dockManager.exportLayoutSnapshot(),
     restore: (data, { dockManager }) => {
-      dockManager.applyLayoutSnapshot(data);
+      if (data && data.zones) {
+        dockManager.applyLayoutSnapshot(data);
+      } else {
+        dockManager.applyPreset((data?.preset as DockPresetKey) || 'ide');
+      }
     },
     summarizeDiff: (a, b) => {
       const out: string[] = [];
@@ -732,6 +738,14 @@ function registerBuiltInStudioSlices(): void {
     defaultData: () => ({
       orientation: 'none',
       ratio: 0.54,
+      root: {
+        kind: 'leaf' as const,
+        id: 'primary',
+        tabs: [],
+        activeTabId: null,
+        moduleView: 'design' as const,
+        codeDiffMode: 'off' as const
+      },
       activePaneId: 'primary',
       nextPaneSeq: 1,
       secondaryTabs: [],
@@ -770,7 +784,16 @@ function registerBuiltInStudioSlices(): void {
         secondaryModuleView: d.secondaryModuleView ?? 'design',
         secondaryCodeDiffMode: d.secondaryCodeDiffMode ?? 'off',
         activeGroup: d.activeGroup ?? 'primary',
-        root: d.root ? cloneGraph(d.root) : undefined
+        root: d.root
+          ? cloneGraph(d.root)
+          : {
+              kind: 'leaf',
+              id: 'primary',
+              tabs: [],
+              activeTabId: null,
+              moduleView: 'design',
+              codeDiffMode: 'off'
+            }
       } as DocSplitState;
       const stageHost = document.querySelector<HTMLElement>('.center-stage-host');
       const swapped = Boolean(d.stageSwapped);
@@ -1503,6 +1526,16 @@ class IdeStateStorageBackend {
   public async writeLiveEnvelope(env: IdeStateEnvelope): Promise<void> {
     this.writeLiveEnvelopeSync(env);
     await this.idbPut(STORE_LIVE, 'latest', env);
+  }
+
+  public async clearLiveEnvelope(): Promise<void> {
+    try {
+      localStorage.removeItem(LS_LIVE_KEY);
+      localStorage.removeItem(LS_LIVE_LAYOUT_KEY);
+    } catch {
+      // ignore
+    }
+    await this.idbDelete(STORE_LIVE, 'latest');
   }
 }
 
@@ -2338,6 +2371,193 @@ export class StudioIdeStateManager {
     const env = await this.storage.readLiveEnvelope();
     if (env) return this.restoreEnvelope(env, { createSafetyCheckpoint: false });
     return this.restoreLiveLayoutFallback();
+  }
+
+  /* ----- Reset Layout Only & Reset Full IDE to Factory Default State ----- */
+
+  private buildDefaultEnvelope(opts?: { name?: string; sliceIds?: readonly string[] }): IdeStateEnvelope {
+    const now = new Date().toISOString();
+    const allowSet = opts?.sliceIds ? new Set(opts.sliceIds) : null;
+    const slices: IdeStateEnvelope['slices'] = {};
+    for (const slice of studioStateRegistry.listSlices()) {
+      if (allowSet && !allowSet.has(slice.id)) continue;
+      slices[slice.id] = {
+        version: slice.version,
+        data: slice.defaultData()
+      };
+    }
+
+    // If building a full factory-default envelope (including `solution`), wire up the starting module cleanly
+    if (slices.solution) {
+      const defSln = createDefaultSolution();
+      const allMods = getAllModules(defSln);
+      const startModId = defSln.activeModuleId || allMods[0]?.module.id || '';
+      const startEntry = startModId ? findModuleInSolution(defSln, startModId) : allMods[0] ?? null;
+
+      slices.solution = {
+        version: slices.solution.version,
+        data: { solution: defSln, solutionClosed: false }
+      };
+
+      if (slices.workspace && typeof slices.workspace.data === 'object' && slices.workspace.data) {
+        const expanded: string[] = [];
+        if (defSln.projects.length <= 5) {
+          for (const p of defSln.projects) {
+            expanded.push(p.id);
+            for (const f of getProjectFolders(p)) expanded.push(`${p.id}::folder::${f}`);
+          }
+        } else if (defSln.projects[0]) {
+          expanded.push(defSln.projects[0].id);
+          const firstFolder = getProjectFolders(defSln.projects[0])[0];
+          if (firstFolder) expanded.push(`${defSln.projects[0].id}::folder::${firstFolder}`);
+        }
+        const openTabs: EditorTab[] = startEntry
+          ? [
+              {
+                id: `mod:${startEntry.module.id}`,
+                kind: 'module',
+                moduleId: startEntry.module.id,
+                title: startEntry.module.name,
+                projectColor: startEntry.project.color
+              }
+            ]
+          : [];
+        slices.workspace = {
+          version: slices.workspace.version,
+          data: {
+            ...(slices.workspace.data as Record<string, unknown>),
+            activeModuleId: startEntry?.module.id || '',
+            openTabs,
+            activeTabId: openTabs[0]?.id || '',
+            centerStageMode: 'graph',
+            lastVisualStageMode: 'graph',
+            multiViewModuleIds: allMods.slice(0, Math.min(4, allMods.length)).map((x) => x.module.id),
+            prototypeModuleId: startEntry?.module.id || '',
+            prototypeHistory: startEntry ? [startEntry.module.id] : [],
+            prototypeHistoryIndex: 0,
+            explorerExpandedIds: expanded
+          }
+        };
+      }
+
+      if (slices.editor && typeof slices.editor.data === 'object' && slices.editor.data && startEntry) {
+        slices.editor = {
+          version: slices.editor.version,
+          data: {
+            ...(slices.editor.data as Record<string, unknown>),
+            appTitle: startEntry.module.graph.title || startEntry.module.name,
+            nodes: cloneGraph(startEntry.module.graph.nodes),
+            edges: cloneGraph(startEntry.module.graph.edges),
+            panX: 32,
+            panY: 32,
+            zoom: 1
+          }
+        };
+      }
+    }
+
+    return {
+      format: IDE_STATE_FORMAT_ID,
+      schemaVersion: IDE_STATE_SCHEMA_VERSION,
+      appVersion: '0.1.0',
+      id: uid('idestate_default'),
+      name: opts?.name || 'Default IDE State',
+      kind: 'state',
+      createdAt: now,
+      updatedAt: now,
+      projectId: this.activeProjectId || this.projects[0]?.id || '',
+      slices
+    };
+  }
+
+  /**
+   * Resets IDE layout, dock zones, split panes & ratios, center stage mode, `.lui`/Design/Proofs UI,
+   * and panel views back to clean defaults while preserving the current Solution, open tabs,
+   * theme, custom templates, and saved snapshots.
+   */
+  public async resetLayoutToDefault(opts?: { createSafetyCheckpoint?: boolean }): Promise<IdeStateRestoreReport> {
+    if (!this.ctx) throw new Error('IDE State Manager is not initialized');
+    const layoutResetSlices = LIVE_LAYOUT_SLICE_IDS.filter((id) => id !== 'workspace' && id !== 'preferences');
+    const env = this.buildDefaultEnvelope({
+      name: 'Default IDE Layout',
+      sliceIds: layoutResetSlices
+    });
+    if (!this.ctx.state.solutionClosed) {
+      this.ctx.state.centerStageMode = 'graph';
+      this.ctx.state.lastVisualStageMode = 'graph';
+    }
+    const report = await this.restoreEnvelope(env, {
+      onlySliceIds: [...layoutResetSlices],
+      createSafetyCheckpoint: opts?.createSafetyCheckpoint ?? false
+    });
+    this.ctx.applyThemePreferences({ previewViewport: 'desktop' });
+    this.flushLiveAutoSaveSync();
+    return report;
+  }
+
+  /**
+   * Resets ALL registered IDE state slices (Solution, Layout, Splits, Docks, Editors, Runtime,
+   * Debugger, Previews, Terminals, Proofs & Theme/Density Preferences) back to factory defaults
+   * and clears stale live auto-save caches. Preserves saved snapshots and custom user templates.
+   */
+  public async resetToDefaultState(opts?: { createSafetyCheckpoint?: boolean }): Promise<IdeStateRestoreReport> {
+    if (!this.ctx) throw new Error('IDE State Manager is not initialized');
+    const shouldCheckpoint =
+      opts?.createSafetyCheckpoint !== undefined ? opts.createSafetyCheckpoint : this.safetyCheckpointOnRestore;
+
+    if (shouldCheckpoint) {
+      try {
+        const now = new Date();
+        const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        await this.captureAndSave({
+          name: `Pre-Reset Checkpoint (${hhmm})`,
+          description: 'Automatic safety snapshot taken before resetting IDE to factory default state',
+          kind: 'checkpoint',
+          tags: ['auto-checkpoint', 'pre-reset']
+        });
+      } catch {
+        // non-fatal
+      }
+    }
+
+    // Preserve user-authored custom templates & MCP settings across factory workspace reset
+    let savedCustomTemplates: TemplateDefinition[] = [];
+    let savedOverrides: Record<string, TemplateDefinition> = {};
+    let savedMcpPrefs: Record<string, unknown> | null = null;
+    try {
+      const rawCustom = localStorage.getItem(CUSTOM_TEMPLATES_KEY);
+      if (rawCustom) savedCustomTemplates = JSON.parse(rawCustom);
+      const rawOverrides = localStorage.getItem(BUILTIN_TEMPLATE_OVERRIDES_KEY);
+      if (rawOverrides) savedOverrides = JSON.parse(rawOverrides);
+      const rawMcp = localStorage.getItem(MCP_PREFS_KEY);
+      if (rawMcp) savedMcpPrefs = JSON.parse(rawMcp);
+    } catch {
+      // ignore
+    }
+
+    await this.storage.clearLiveEnvelope();
+    try {
+      localStorage.removeItem('leanui_dock_layout_v1');
+      localStorage.removeItem('leanui_doc_split_prefs_v1');
+      localStorage.removeItem('color-scheme');
+      localStorage.removeItem('leanui-contrast');
+      localStorage.removeItem('leanui-density');
+    } catch {
+      // ignore
+    }
+
+    const defaultEnv = this.buildDefaultEnvelope({ name: 'Factory Default IDE State' });
+    if (defaultEnv.slices.preferences && typeof defaultEnv.slices.preferences.data === 'object' && defaultEnv.slices.preferences.data) {
+      defaultEnv.slices.preferences.data = {
+        ...(defaultEnv.slices.preferences.data as Record<string, unknown>),
+        mcpPrefs: savedMcpPrefs,
+        customTemplates: savedCustomTemplates,
+        builtinTemplateOverrides: savedOverrides
+      };
+    }
+    const report = await this.restoreEnvelope(defaultEnv, { createSafetyCheckpoint: false });
+    this.flushLiveAutoSaveSync();
+    return report;
   }
 }
 
