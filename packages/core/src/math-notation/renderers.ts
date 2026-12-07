@@ -552,6 +552,276 @@ export function renderMathML(input: string | MathAstNode, options: MathRenderOpt
   return `<math xmlns="http://www.w3.org/1998/Math/MathML" display="${display}" class="${cls}" aria-label="${escapeHtml(spoken || tex)}">${body}</math>`;
 }
 
+interface MathFlowSegment {
+  leadingOp?: string;
+  leadingOpClass?: string;
+  innerHtml: string;
+  trailingText?: string;
+  preferBlock?: boolean;
+}
+
+function astHasDisplayConstruct(node: MathAstNode): boolean {
+  switch (node.kind) {
+    case 'frac':
+    case 'bigop':
+    case 'matrix':
+    case 'piecewise':
+      return true;
+    case 'unary':
+      return astHasDisplayConstruct(node.arg);
+    case 'binary':
+      return astHasDisplayConstruct(node.left) || astHasDisplayConstruct(node.right);
+    case 'fence':
+    case 'accent':
+      return astHasDisplayConstruct(node.body);
+    case 'quantifier':
+      return astHasDisplayConstruct(node.body);
+    case 'sequent':
+      return astHasDisplayConstruct(node.conclusion);
+    case 'type_annot':
+      return astHasDisplayConstruct(node.expr) || astHasDisplayConstruct(node.typeExpr);
+    default:
+      return false;
+  }
+}
+
+const SOFT_BREAK_BINARY_OPS = new Set(['∧', '∨', '→', '⇒', '⟹', '↔', '⟺', '≔', ':=', '=']);
+
+function flattenSoftBreakAst(node: MathAstNode, opts: MathRenderOptions, depth = 0): MathFlowSegment[] {
+  const uni = astToUnicode(node);
+  if (uni.length <= 26 || depth > 4) {
+    return [
+      {
+        innerHtml: astToMathMLInner(node, opts),
+        preferBlock: astHasDisplayConstruct(node)
+      }
+    ];
+  }
+
+  // 1. Sequent: Γ₁, Γ₂ ⊢ Conclusion
+  if (node.kind === 'sequent') {
+    const segs: MathFlowSegment[] = [];
+    const ts = node.turnstile ?? '⊢';
+    node.context.forEach((c, idx) => {
+      const isLastCtx = idx === node.context.length - 1;
+      const cSegs = flattenSoftBreakAst(c, opts, depth + 1);
+      if (!isLastCtx && cSegs.length > 0) {
+        cSegs[cSegs.length - 1] = {
+          ...cSegs[cSegs.length - 1],
+          innerHtml: `<mrow>${cSegs[cSegs.length - 1].innerHtml}<mo rspace="0.18em">,</mo></mrow>`
+        };
+      }
+      segs.push(...cSegs);
+    });
+    const concSegs = flattenSoftBreakAst(node.conclusion, opts, depth + 1);
+    if (concSegs.length > 0) {
+      concSegs[0] = {
+        ...concSegs[0],
+        leadingOp: ts,
+        leadingOpClass: 'math-turnstile'
+      };
+    }
+    segs.push(...concSegs);
+    return segs;
+  }
+
+  // 2. Quantifier: ∀ (binders). body
+  if (node.kind === 'quantifier') {
+    const q = QUANTIFIER_META[node.quantifier];
+    const sep = node.quantifier === 'lambda' ? '↦' : '.';
+    const segs: MathFlowSegment[] = [];
+    if (node.binders.length > 1 && node.binders.map(renderBinderUnicode).join(', ').length > 28) {
+      node.binders.forEach((b, idx) => {
+        const isFirst = idx === 0;
+        const isLast = idx === node.binders.length - 1;
+        const prefix = isFirst ? `<mo class="math-quant-sym" rspace="0.16em">${q.unicode}</mo>` : '';
+        const suffix = isLast ? `<mo lspace="0.06em" rspace="0.18em">${sep}</mo>` : '<mo rspace="0.16em">,</mo>';
+        segs.push({ innerHtml: `<mrow class="math-quant">${prefix}${renderBinderMathML(b, opts)}${suffix}</mrow>` });
+      });
+    } else {
+      const binders = node.binders.map((b) => renderBinderMathML(b, opts)).join('<mo rspace="0.2em">,</mo>');
+      segs.push({
+        innerHtml: `<mrow class="math-quant"><mo class="math-quant-sym" rspace="0.16em">${q.unicode}</mo>${binders}<mo lspace="0.06em" rspace="0.18em">${sep}</mo></mrow>`
+      });
+    }
+    segs.push(...flattenSoftBreakAst(node.body, opts, depth + 1));
+    return segs;
+  }
+
+  // 3. Top-level binary logical/definition chains (∧, ∨, →, ⟹, ↔, ≔, =)
+  if (node.kind === 'binary' && SOFT_BREAK_BINARY_OPS.has(node.op)) {
+    const info = OPERATOR_INFO[node.op];
+    const sym = info ? info.mathml : node.op;
+    const isLogic =
+      node.op === '→' || node.op === '⇒' || node.op === '⟹' || node.op === '↔' || node.op === '⟺' || node.op === '∧' || node.op === '∨';
+    const leftSegs = flattenSoftBreakAst(node.left, opts, depth + 1);
+    const rightSegs = flattenSoftBreakAst(node.right, opts, depth + 1);
+    if (rightSegs.length > 0 && !rightSegs[0].leadingOp) {
+      rightSegs[0] = {
+        ...rightSegs[0],
+        leadingOp: sym,
+        leadingOpClass: isLogic ? 'math-logic-op' : undefined
+      };
+    } else {
+      rightSegs.unshift({
+        innerHtml: `<mo${isLogic ? ' class="math-logic-op"' : ''}>${escapeHtml(sym)}</mo>`
+      });
+    }
+    return [...leftSegs, ...rightSegs];
+  }
+
+  // 4. Hoare triple: {P} c {Q}
+  if (node.kind === 'hoare' && uni.length > 34) {
+    return [
+      { innerHtml: `<mrow class="math-hoare-pre"><mo stretchy="true">{</mo>${astToMathMLInner(node.pre, opts)}<mo stretchy="true">}</mo></mrow>` },
+      { innerHtml: `<mrow class="math-hoare-cmd">${astToMathMLInner(node.command, opts)}</mrow>` },
+      { innerHtml: `<mrow class="math-hoare-post"><mo stretchy="true">{</mo>${astToMathMLInner(node.post, opts)}<mo stretchy="true">}</mo></mrow>` }
+    ];
+  }
+
+  // 5. Long Record { k₁ ≔ v₁, k₂ ≔ v₂, ... }
+  if (node.kind === 'record' && node.fields.length >= 2 && uni.length > 32) {
+    return node.fields.map((f, idx) => {
+      const isFirst = idx === 0;
+      const isLast = idx === node.fields.length - 1;
+      const open = isFirst ? '<mo stretchy="false">{</mo><mspace width="0.08em"/>' : '';
+      const close = isLast ? '<mspace width="0.08em"/><mo stretchy="false">}</mo>' : '<mo rspace="0.16em">,</mo>';
+      return {
+        innerHtml: `<mrow>${open}<mi mathvariant="normal">${escapeHtml(f.key)}</mi><mo lspace="0.14em" rspace="0.14em">≔</mo>${astToMathMLInner(f.value, opts)}${close}</mrow>`
+      };
+    });
+  }
+
+  // 6. Long Tuple (a : T₁, b : T₂, ...)
+  if (node.kind === 'tuple' && node.items.length >= 2 && uni.length > 32) {
+    const openSym = escapeHtml(node.open ?? '(');
+    const closeSym = escapeHtml(node.close ?? ')');
+    return node.items.map((it, idx) => {
+      const isFirst = idx === 0;
+      const isLast = idx === node.items.length - 1;
+      const open = isFirst ? `<mo stretchy="false">${openSym}</mo>` : '';
+      const close = isLast ? `<mo stretchy="false">${closeSym}</mo>` : '<mo rspace="0.16em">,</mo>';
+      return {
+        innerHtml: `<mrow>${open}${astToMathMLInner(it, opts)}${close}</mrow>`
+      };
+    });
+  }
+
+  // 7. Long type annotation: expr : typeExpr
+  if (node.kind === 'type_annot' && uni.length > 34) {
+    const leftSegs = flattenSoftBreakAst(node.expr, opts, depth + 1);
+    const rightSegs = flattenSoftBreakAst(node.typeExpr, opts, depth + 1);
+    if (rightSegs.length > 0 && !rightSegs[0].leadingOp) {
+      rightSegs[0] = { ...rightSegs[0], leadingOp: ':' };
+    }
+    return [...leftSegs, ...rightSegs];
+  }
+
+  // 8. Long parenthesized/fenced expression: (inner...) -> wrap inner segments with outer fences
+  if (node.kind === 'fence' && uni.length > 30) {
+    const innerSegs = flattenSoftBreakAst(node.body, opts, depth + 1);
+    if (innerSegs.length > 1) {
+      if (node.open) {
+        const first = innerSegs[0];
+        const openMo = `<mo stretchy="false">${escapeHtml(node.open)}</mo>`;
+        innerSegs[0] = { ...first, innerHtml: `<mrow>${openMo}${first.innerHtml}</mrow>` };
+      }
+      if (node.close) {
+        const lastIdx = innerSegs.length - 1;
+        const closeMo = `<mo stretchy="false">${escapeHtml(node.close)}</mo>`;
+        innerSegs[lastIdx] = {
+          ...innerSegs[lastIdx],
+          innerHtml: `<mrow>${innerSegs[lastIdx].innerHtml}${closeMo}</mrow>`
+        };
+      }
+      return innerSegs;
+    }
+  }
+
+  // 9. Long function application: VNode.wellFormed (runActions initState trace) rootView
+  if (node.kind === 'call' && uni.length > 28 && node.args.length >= 1) {
+    if (node.style === 'paren') {
+      const segs: MathFlowSegment[] = [];
+      const fnHtml = astToMathMLInner(node.fn, opts);
+      node.args.forEach((arg, idx) => {
+        const isFirst = idx === 0;
+        const isLast = idx === node.args.length - 1;
+        const argSegs = flattenSoftBreakAst(arg, opts, depth + 1);
+        if (isFirst && argSegs.length > 0) {
+          argSegs[0] = { ...argSegs[0], innerHtml: `<mrow>${fnHtml}<mo stretchy="false">(</mo>${argSegs[0].innerHtml}</mrow>` };
+        }
+        if (argSegs.length > 0) {
+          const lastIdx = argSegs.length - 1;
+          const suffix = isLast ? '<mo stretchy="false">)</mo>' : '<mo rspace="0.16em">,</mo>';
+          argSegs[lastIdx] = { ...argSegs[lastIdx], innerHtml: `<mrow>${argSegs[lastIdx].innerHtml}${suffix}</mrow>` };
+        }
+        segs.push(...argSegs);
+      });
+      return segs;
+    }
+
+    const segs: MathFlowSegment[] = [{ innerHtml: astToMathMLInner(node.fn, opts) }];
+    node.args.forEach((arg) => {
+      segs.push(...flattenSoftBreakAst(arg, opts, depth + 1));
+    });
+    return segs;
+  }
+
+  // 10. Long flat token sequence
+  if (node.kind === 'seq' && node.items.length >= 2 && uni.length > 26) {
+    return node.items.flatMap((it) => flattenSoftBreakAst(it, opts, depth + 1));
+  }
+
+  return [
+    {
+      innerHtml: astToMathMLInner(node, opts),
+      preferBlock: astHasDisplayConstruct(node)
+    }
+  ];
+}
+
+/**
+ * Render a mathematical formula with semantic W3C MathML Core soft-wrapping at
+ * logical connectives (∧, ∨, →, ⊢, ∀, ≔, record/tuple commas).
+ *
+ * On wide panes the formula flows on a single crisp line; inside narrow IDE docks
+ * it wraps naturally across operator boundaries without forcing horizontal scrollbars.
+ */
+export function renderResponsiveMathHtml(
+  input: string | MathAstNode,
+  options: MathRenderOptions & { align?: 'start' | 'center' } = {}
+): string {
+  const ast = ensureAst(input);
+  const display = options.display ?? 'inline';
+  const alignCls = options.align === 'center' ? ' is-centered' : '';
+  const blockCls = display === 'block' ? ' is-block' : '';
+  const extraCls = options.className ? ` ${options.className}` : '';
+  const tex = astToLatex(ast);
+  const spoken = astToSpoken(ast).replace(/\s+/g, ' ').trim();
+  const segments = flattenSoftBreakAst(ast, options, 0);
+
+  if (segments.length <= 1) {
+    return `<span class="leanui-math-flow${blockCls}${alignCls}${extraCls}" data-tex="${escapeHtml(tex)}">${renderMathML(ast, {
+      ...options,
+      display
+    })}</span>`;
+  }
+
+  const segsHtml = segments
+    .map((seg) => {
+      const opHtml = seg.leadingOp
+        ? `<mo${seg.leadingOpClass ? ` class="${seg.leadingOpClass}"` : ''} lspace="0.04em" rspace="0.22em">${escapeHtml(seg.leadingOp)}</mo>`
+        : '';
+      const segDisplay = display === 'block' && seg.preferBlock ? 'block' : 'inline';
+      const segCls = segDisplay === 'block' ? 'leanui-math leanui-math-block math-seg-block' : 'leanui-math leanui-math-inline';
+      const inner = opHtml ? `<mrow>${opHtml}${seg.innerHtml}</mrow>` : seg.innerHtml;
+      return `<span class="math-seg"><math xmlns="http://www.w3.org/1998/Math/MathML" display="${segDisplay}" class="${segCls}" aria-hidden="true">${inner}</math></span>`;
+    })
+    .join('');
+
+  return `<span class="leanui-math-flow is-wrappable${blockCls}${alignCls}${extraCls}" role="math" aria-label="${escapeHtml(spoken || tex)}" data-tex="${escapeHtml(tex)}">${segsHtml}</span>`;
+}
+
 /** Render a Lean 4 / LeanUI / LaTeX formula into canonical LaTeX source. */
 export function renderLatex(input: string | MathAstNode): string {
   return astToLatex(ensureAst(input)).replace(/\s+/g, ' ').trim();
@@ -575,17 +845,18 @@ export function renderSpokenMath(input: string | MathAstNode): string {
  *          Γ ⊢ Conclusion
  */
 export function renderGentzenTreeHtml(node: GentzenNode): string {
-  const premisesHtml = node.premises.length
+  const hasPremises = node.premises.length > 0;
+  const premisesHtml = hasPremises
     ? `<div class="gentzen-premises">${node.premises.map((p) => renderGentzenTreeHtml(p)).join('')}</div>`
     : '';
   const sequentText = node.context && node.context.length > 0
     ? `${node.context.join(', ')} ⊢ ${node.conclusion.replace(/^⊢\s*/, '')}`
     : node.conclusion;
-  const conclusionMath = renderMathML(sequentText, { display: 'inline' });
+  const conclusionMath = renderResponsiveMathHtml(sequentText, { display: 'inline', align: 'center' });
   const nodeAttr = node.nodeId ? ` data-proof-select="${escapeHtml(node.nodeId)}"` : '';
   const titleAttr = node.detail ? ` title="${escapeHtml(node.detail)}"` : '';
   return `
-    <div class="gentzen-node status-${node.status}"${nodeAttr}${titleAttr}>
+    <div class="gentzen-node ${hasPremises ? 'has-premises' : 'is-leaf'} status-${node.status}"${nodeAttr}${titleAttr}>
       ${node.label ? `<div class="gentzen-branch-lbl">${escapeHtml(node.label)}</div>` : ''}
       ${premisesHtml}
       <div class="gentzen-bar-row">
@@ -594,6 +865,80 @@ export function renderGentzenTreeHtml(node: GentzenNode): string {
       </div>
       <div class="gentzen-conclusion">${conclusionMath}</div>
       ${node.detail ? `<div class="gentzen-err-detail">${escapeHtml(node.detail)}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderStackedPremiseBranch(node: GentzenNode, depth: number): string {
+  const nodeAttr = node.nodeId ? ` data-proof-select="${escapeHtml(node.nodeId)}"` : '';
+  const titleAttr = node.detail ? ` title="${escapeHtml(node.detail)}"` : '';
+  const statusTxt = node.status === 'err' ? '✗ Refuted' : node.status === 'proved' ? '✓ QED' : '✓ Ready';
+  const hasCtx = Boolean(node.context && node.context.length > 0);
+  const ctxHtml = hasCtx
+    ? `<div class="sd-ctx-row"><span class="sd-ctx-tag">Given</span><div class="sd-ctx-math">${renderResponsiveMathHtml(node.context!.join(', '), { display: 'inline' })}</div></div>`
+    : '';
+  const cleanGoal = node.conclusion.trim().startsWith('⊢') || node.conclusion.trim().startsWith('⊨')
+    ? node.conclusion
+    : `⊢ ${node.conclusion}`;
+  const subPremisesHtml = node.premises.length
+    ? `<div class="sd-sub-branches" role="group">${node.premises.map((p) => renderStackedPremiseBranch(p, depth + 1)).join('')}</div>`
+    : '';
+
+  return `
+    <div class="sd-branch status-${node.status} depth-${Math.min(depth, 3)}" role="treeitem"${nodeAttr}${titleAttr}>
+      <div class="sd-branch-top">
+        <span class="sd-branch-title">${escapeHtml(node.label || 'Subgoal')}</span>
+        <span class="sd-status-pill status-${node.status}">${statusTxt}</span>
+      </div>
+      ${subPremisesHtml}
+      ${ctxHtml}
+      <div class="sd-goal-row">${renderResponsiveMathHtml(cleanGoal, { display: 'inline' })}</div>
+      <div class="sd-branch-foot">
+        <span class="sd-rule-tag">${escapeHtml(node.ruleName)}</span>
+      </div>
+      ${node.detail ? `<div class="sd-err-detail">${escapeHtml(node.detail)}</div>` : ''}
+    </div>
+  `;
+}
+
+/**
+ * Render a vertical-first Stacked Natural Deduction derivation ideal for narrow
+ * IDE dock panes and wide proof sheets alike — zero horizontal overflow, with
+ * every premise branch stacked cleanly above the full-width Gentzen inference bar.
+ */
+export function renderStackedDeductionHtml(node: GentzenNode): string {
+  const hasPremises = node.premises.length > 0;
+  const premisesHtml = hasPremises
+    ? `<div class="sd-premises" role="group" aria-label="Proof premises (${node.premises.length})">
+        ${node.premises.map((p) => renderStackedPremiseBranch(p, 1)).join('')}
+      </div>`
+    : '';
+  const hasCtx = Boolean(node.context && node.context.length > 0);
+  const ctxHtml = hasCtx
+    ? `<div class="sd-ctx-row"><span class="sd-ctx-tag">Context</span><div class="sd-ctx-math">${renderResponsiveMathHtml(node.context!.join(', '), { display: 'inline' })}</div></div>`
+    : '';
+  const cleanConc = node.conclusion.trim().startsWith('⊢') || node.conclusion.trim().startsWith('⊨')
+    ? node.conclusion
+    : `⊢ ${node.conclusion}`;
+  const statusTxt = node.status === 'err' ? '✗ Refuted' : node.status === 'proved' ? '∎ Lean 4 QED' : '✓ Ready';
+
+  return `
+    <div class="stacked-deduction status-${node.status}" role="tree" aria-label="Natural deduction derivation">
+      ${node.label ? `<div class="sd-root-lbl">${escapeHtml(node.label)}</div>` : ''}
+      ${premisesHtml}
+      <div class="sd-infer-divider">
+        <span class="sd-infer-bar" aria-hidden="true"></span>
+        <span class="sd-rule-tag root">${escapeHtml(node.ruleName)}</span>
+      </div>
+      <div class="sd-conclusion-box status-${node.status}">
+        <div class="sd-conclusion-head">
+          <span class="sd-conc-kicker">Conclusion</span>
+          <span class="sd-status-pill status-${node.status}">${statusTxt}</span>
+        </div>
+        ${ctxHtml}
+        <div class="sd-conclusion-math">${renderResponsiveMathHtml(cleanConc, { display: 'inline' })}</div>
+        ${node.detail ? `<div class="sd-err-detail">${escapeHtml(node.detail)}</div>` : ''}
+      </div>
     </div>
   `;
 }
@@ -612,7 +957,7 @@ export function renderFitchProofHtml(fitch: FitchProofModel): string {
       return `
         <div class="fitch-row${ln.isAssumption ? ' is-assumption' : ''} status-${ln.status ?? fitch.status}">
           <span class="fitch-num">${ln.lineNo}.</span>
-          <div class="fitch-scope">${bars}<div class="fitch-formula${ln.isAssumption ? ' fitch-assume-underline' : ''}">${renderMathML(ln.formula, { display: 'inline' })}</div></div>
+          <div class="fitch-scope">${bars}<div class="fitch-formula${ln.isAssumption ? ' fitch-assume-underline' : ''}">${renderResponsiveMathHtml(ln.formula, { display: 'inline' })}</div></div>
           <span class="fitch-just">${escapeHtml(ln.justification)}${escapeHtml(refsTxt)}</span>
         </div>
       `;
@@ -623,7 +968,7 @@ export function renderFitchProofHtml(fitch: FitchProofModel): string {
     <div class="fitch-proof status-${fitch.status}" role="group" aria-label="Fitch proof for ${escapeHtml(fitch.theoremName)}">
       <div class="fitch-header">
         <span class="fitch-thm-title">${escapeHtml(fitch.theoremName)}</span>
-        <span class="fitch-stmt">${renderMathML(fitch.statement, { display: 'inline' })}</span>
+        <span class="fitch-stmt">${renderResponsiveMathHtml(fitch.statement, { display: 'inline' })}</span>
       </div>
       <div class="fitch-body">${rowsHtml}</div>
       <div class="fitch-qed-foot">${fitch.status === 'err' ? '✗ Refuted' : '∎ Q.E.D.'}</div>
@@ -1104,11 +1449,14 @@ export function exportProofSheetHtml(sheet: MathProofSheetModel): string {
     .thm-scope { color: #71717a; font-weight: 400; font-size: 0.9rem; }
     .paper-eq { padding: 10px 14px; background: #ffffff; border: 1px solid #e4e4e7; border-radius: 4px; overflow-x: auto; margin: 8px 0; }
     .paper-gentzen { overflow-x: auto; padding: 10px 0; }
-    .gentzen-node { display: inline-flex; flex-direction: column; align-items: center; margin: 0 8px; }
-    .gentzen-premises { display: flex; align-items: flex-end; justify-content: center; gap: 18px; margin-bottom: 3px; }
+    .leanui-math-flow { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.34em; row-gap: 0.2em; max-width: 100%; }
+    .leanui-math-flow.is-centered { justify-content: center; }
+    .math-seg { display: inline-flex; align-items: baseline; max-width: 100%; }
+    .gentzen-node { display: inline-flex; flex-direction: column; align-items: center; margin: 4px 6px; max-width: 100%; }
+    .gentzen-premises { display: flex; align-items: flex-end; justify-content: center; flex-wrap: wrap; gap: 12px 18px; margin-bottom: 4px; max-width: 100%; }
     .gentzen-bar-row { display: flex; align-items: center; width: 100%; gap: 6px; }
     .gentzen-bar { flex: 1; height: 1.5px; background: #18181b; min-width: 48px; }
-    .gentzen-rule-tag { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.72rem; color: #52525b; white-space: nowrap; }
+    .gentzen-rule-tag { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.72rem; color: #52525b; }
     .gentzen-branch-lbl { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.72rem; color: #059669; font-weight: 600; margin-bottom: 2px; }
     .paper-prose { margin: 8px 0 0; font-size: 0.95rem; color: #3f3f46; }
     .paper-qed { float: right; font-weight: 700; color: #059669; }

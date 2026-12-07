@@ -14,7 +14,9 @@ import {
   renderGentzenTreeHtml,
   renderLatex,
   renderMathML,
+  renderResponsiveMathHtml,
   renderSpokenMath,
+  renderStackedDeductionHtml,
   renderUnicodeMath
 } from '../dist/index.js';
 
@@ -150,6 +152,63 @@ test('buildMathProofSheet, exportProofSheetLatex, and exportProofSheetHtml work 
     assert.ok(html.includes('<math xmlns="http://www.w3.org/1998/Math/MathML"'));
     assert.ok(html.includes('gentzen-bar'));
   }
+});
+
+test('renderResponsiveMathHtml splits long formulas into wrappable semantic MathML segments', () => {
+  const longConj = 'UniqueIds G ∧ EndpointsClosed G ∧ PortTypesSound G ∧ AcyclicByRank G';
+  const flow = renderResponsiveMathHtml(longConj, { display: 'inline' });
+  assert.ok(flow.includes('leanui-math-flow'));
+  assert.ok(flow.includes('is-wrappable'));
+  assert.ok(flow.includes('class="math-seg"'));
+  assert.ok(flow.includes('role="math"'));
+  assert.ok(flow.includes('∧'));
+
+  const quant = renderResponsiveMathHtml('∀ (s : ViewModel) (a : Action), Invariant s → Invariant (update s a)', {
+    display: 'block'
+  });
+  assert.ok(quant.includes('is-wrappable'));
+  assert.ok(quant.includes('∀'));
+  assert.ok(quant.includes('→'));
+
+  const longCall = renderResponsiveMathHtml('∀ trace, VNode.wellFormed (runActions initState trace) rootView');
+  assert.ok(longCall.includes('is-wrappable'));
+  assert.ok((longCall.match(/class="math-seg"/g) || []).length >= 3);
+
+  const shortEq = renderResponsiveMathHtml('count ≤ 10');
+  assert.ok(shortEq.includes('leanui-math-flow'));
+  assert.ok(!shortEq.includes('is-wrappable'));
+});
+
+test('renderStackedDeductionHtml renders vertical-first Gentzen proof branches with context & conclusion', () => {
+  const html = renderStackedDeductionHtml({
+    ruleName: 'intro s a hInv; cases a',
+    conclusion: '⊢ ∀ (s : ViewModel) (a : Action), Invariant s → Invariant (update s a)',
+    status: 'proved',
+    premises: [
+      {
+        label: 'case .Increment',
+        ruleName: 'simp [update, Invariant]; omega',
+        context: ['hInv : count ≤ maxLimit'],
+        conclusion: '⊢ Invariant (update s .Increment)',
+        premises: [],
+        status: 'proved'
+      },
+      {
+        label: 'case .Reset',
+        ruleName: 'simp [update, Invariant]; omega',
+        context: ['hInv : count ≤ maxLimit'],
+        conclusion: '⊢ Invariant (update s .Reset)',
+        premises: [],
+        status: 'proved'
+      }
+    ]
+  });
+  assert.ok(html.includes('stacked-deduction'));
+  assert.ok(html.includes('case .Increment'));
+  assert.ok(html.includes('case .Reset'));
+  assert.ok(html.includes('sd-infer-bar'));
+  assert.ok(html.includes('sd-ctx-tag'));
+  assert.ok(html.includes('leanui-math-flow'));
 });
 
 test('parseMathNotation never throws on malformed or partial input', () => {

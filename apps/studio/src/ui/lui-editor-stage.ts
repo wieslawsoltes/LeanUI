@@ -19,7 +19,7 @@ import {
   highlightLuiLine,
   prepareLuiRename,
   printSpecGraphToLui,
-  renderMathML,
+  renderResponsiveMathHtml,
   type LspCompletionItem,
   type LspTextEdit
 } from '@leanui/core';
@@ -261,8 +261,8 @@ export function renderLuiEditorStage(
       .map(
         (t) => `<div class="lui-proof-card">
           <div style="min-width:0;flex:1">
-            <div><code class="lui-proof-name${t.ok ? '' : ' fail'}">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}</code><span class="lui-proof-scope">${escapeHtml(t.scope)}</span></div>
-            <div class="lui-proof-math">${renderMathML(t.formula, { display: 'inline' })}</div>
+            <div class="lui-proof-hdr"><code class="lui-proof-name${t.ok ? '' : ' fail'}">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}</code><span class="lui-proof-scope">${escapeHtml(t.scope)}</span></div>
+            <div class="lui-proof-math">${renderResponsiveMathHtml(t.formula, { display: 'inline' })}</div>
           </div>
           <span class="lui-proof-badge${t.ok ? '' : ' fail'}">${t.ok ? 'QED' : 'FAIL'}</span>
         </div>`

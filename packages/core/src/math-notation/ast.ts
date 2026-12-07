@@ -10,7 +10,7 @@ export type MathDisplayStyle = 'inline' | 'block';
 
 export type ProofNotationMode = 'math' | 'split' | 'lean' | 'latex';
 
-export type ProofPresentationStyle = 'gentzen' | 'fitch' | 'textbook';
+export type ProofPresentationStyle = 'stacked' | 'gentzen' | 'fitch' | 'textbook';
 
 export type MathBigOpKind = 'sum' | 'prod' | 'int' | 'lim' | 'bigcup' | 'bigcap' | 'bigoplus';
 

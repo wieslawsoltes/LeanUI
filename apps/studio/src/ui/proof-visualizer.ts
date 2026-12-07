@@ -8,7 +8,8 @@ import {
   getNodesByKind,
   getResourceMissingLocales,
   renderGentzenTreeHtml,
-  renderMathML,
+  renderResponsiveMathHtml,
+  renderStackedDeductionHtml,
   sanitizeIdent,
   toPascalCase,
   type DataSourceNode,
@@ -22,6 +23,7 @@ import type { StudioCallbacks, StudioState } from '../state.js';
 import {
   bindMathSheetEvents,
   bindMathUtilityEvents,
+  formatProseWithCode,
   renderFormulaBlock,
   renderInlineNotation,
   renderMathSheetView
@@ -46,7 +48,8 @@ export interface ProofVizUiState {
   mode: ProofVizMode;
   notationMode: ProofNotationMode;
   proofStyle: ProofPresentationStyle;
-  treeStyle: 'gentzen' | 'paperproof';
+  treeStyle: 'stacked' | 'gentzen' | 'paperproof';
+  blueprintView: 'auto' | 'pipeline' | 'dag';
   sandboxExpr: string;
   selectedTheorem: string;
   infoviewStep: number;
@@ -57,8 +60,9 @@ export interface ProofVizUiState {
 export const proofVizUi: ProofVizUiState = {
   mode: 'matrix',
   notationMode: 'math',
-  proofStyle: 'gentzen',
-  treeStyle: 'gentzen',
+  proofStyle: 'stacked',
+  treeStyle: 'stacked',
+  blueprintView: 'auto',
   sandboxExpr: '∀ (s : ViewModel) (a : Action), Invariant s → Invariant (update s a)',
   selectedTheorem: 'step_preserves_inv',
   infoviewStep: 0,
@@ -1099,28 +1103,62 @@ function renderBlueprintView(
     })
     .join('');
 
+  const verticalStagesHtml = colHeaders
+    .map((hdr, cIdx) => {
+      const stageNodes = cols[cIdx];
+      if (!stageNodes.length) return '';
+      const chipsHtml = stageNodes
+        .map((n) => {
+          const isSel = n.id === selNode.id;
+          const isDim = !related.has(n.id);
+          const statusIco = n.status === 'proved' ? '✓' : n.status === 'err' ? '✗' : n.status === 'ok' ? '●' : '○';
+          return `<button type="button" class="pv-bp-chip status-${n.status}${isSel ? ' selected' : ''}${isDim ? ' dim' : ''}" data-bp-node="${escapeHtml(n.id)}">
+            <span class="pv-bp-chip-ico" aria-hidden="true">${statusIco}</span>
+            <span class="pv-bp-chip-lbl">${escapeHtml(n.label)}</span>
+          </button>`;
+        })
+        .join('');
+      return `
+        <div class="pv-bp-stage">
+          <div class="pv-bp-stage-hdr">${escapeHtml(hdr)}</div>
+          <div class="pv-bp-chip-row">${chipsHtml}</div>
+        </div>
+        ${cIdx < colHeaders.length - 1 ? '<div class="pv-bp-stage-arrow" aria-hidden="true">↓</div>' : ''}
+      `;
+    })
+    .join('');
+
   return `
-    <div class="pv-card">
+    <div class="pv-card pv-bp-card" data-bp-view="${proofVizUi.blueprintView}">
       <div class="pv-card-head">
         <div>
-          <div class="pv-card-title">Lean Blueprint — Validation &amp; Theorem Dependency DAG</div>
-          <div class="pv-card-sub">Click any stage or theorem to highlight its formal proof ancestry across Tier 1 static checks → Lean 4 Kernel.</div>
+          <div class="pv-card-title">Lean Blueprint — Validation &amp; Theorem Dependency</div>
+          <div class="pv-card-sub">Click any stage or theorem to trace formal proof ancestry from Tier 1 checks to the Lean 4 Kernel.</div>
+        </div>
+        <div class="pv-head-ctrls">
+          <div class="pv-notation-group" role="group" aria-label="Blueprint layout">
+            <button type="button" class="pv-notation-btn" data-pv-bp-view="pipeline" aria-pressed="${proofVizUi.blueprintView === 'pipeline'}">Stages</button>
+            <button type="button" class="pv-notation-btn" data-pv-bp-view="dag" aria-pressed="${proofVizUi.blueprintView === 'dag'}">DAG</button>
+          </div>
         </div>
       </div>
-      <div class="pv-svg-wrap scroller">
-        <svg class="pv-bp-svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" role="img" aria-label="Lean 4 Theorem Dependency Blueprint">
-          <defs>
-            <marker id="pvArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--border-strong)" />
-            </marker>
-            <marker id="pvArrowHi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--accent-focus)" />
-            </marker>
-          </defs>
-          ${hdrSvg}
-          ${edgesSvg.join('')}
-          ${nodesSvg}
-        </svg>
+      <div class="pv-bp-viewport" data-bp-view="${proofVizUi.blueprintView}">
+        <div class="pv-bp-pipeline">${verticalStagesHtml}</div>
+        <div class="pv-svg-wrap pv-bp-dag-wrap scroller">
+          <svg class="pv-bp-svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" role="img" aria-label="Lean 4 Theorem Dependency Blueprint">
+            <defs>
+              <marker id="pvArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--border-strong)" />
+              </marker>
+              <marker id="pvArrowHi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--accent-focus)" />
+              </marker>
+            </defs>
+            ${hdrSvg}
+            ${edgesSvg.join('')}
+            ${nodesSvg}
+          </svg>
+        </div>
       </div>
       <div class="pv-detail-box">
         <div class="pv-detail-top">
@@ -1136,7 +1174,7 @@ function renderBlueprintView(
           </div>
         </div>
         ${renderFormulaBlock(selNode.formula, proofVizUi.notationMode, { compact: true })}
-        <p class="pv-explain">${escapeHtml(selNode.explainer)}</p>
+        <p class="pv-explain">${formatProseWithCode(selNode.explainer)}</p>
       </div>
     </div>
   `;
@@ -1199,14 +1237,17 @@ function renderProofTreeView(state: StudioState, catalog: ProofTheoremDescriptor
     )
     .join('');
 
+  const gentzenModel = proofTreeToGentzen(tree);
   const treeBodyHtml =
-    proofVizUi.treeStyle === 'gentzen'
-      ? `
+    proofVizUi.treeStyle === 'stacked'
+      ? renderStackedDeductionHtml(gentzenModel)
+      : proofVizUi.treeStyle === 'gentzen'
+        ? `
         <div class="gentzen-scroll scroller">
-          ${renderGentzenTreeHtml(proofTreeToGentzen(tree))}
+          ${renderGentzenTreeHtml(gentzenModel)}
         </div>
       `
-      : `
+        : `
         <div class="pv-paper-scope">
           <div class="pv-paper-band hyps">
             <span class="pv-band-tag">GIVEN HYPOTHESES</span>
@@ -1230,25 +1271,33 @@ function renderProofTreeView(state: StudioState, catalog: ProofTheoremDescriptor
         </div>
       `;
 
+  const treeTitle =
+    proofVizUi.treeStyle === 'stacked'
+      ? 'Natural Deduction Proof Tree'
+      : proofVizUi.treeStyle === 'gentzen'
+        ? 'Gentzen Inference-Bar Tree'
+        : 'Paperproof Visual Deduction Tree';
+
   return `
     <div class="pv-card">
       <div class="pv-card-head">
         <div>
-          <div class="pv-card-title">${proofVizUi.treeStyle === 'gentzen' ? 'Gentzen Natural Deduction Tree' : 'Paperproof Visual Deduction Tree'}</div>
+          <div class="pv-card-title">${treeTitle}</div>
           <div class="pv-card-sub">${escapeHtml(tree.subtitle)}</div>
         </div>
         <div class="pv-head-ctrls">
           <div class="pv-notation-group" role="group" aria-label="Deduction tree layout">
+            <button type="button" class="pv-notation-btn" data-pv-tree-style="stacked" aria-pressed="${proofVizUi.treeStyle === 'stacked'}">Stacked</button>
             <button type="button" class="pv-notation-btn" data-pv-tree-style="gentzen" aria-pressed="${proofVizUi.treeStyle === 'gentzen'}">Gentzen</button>
             <button type="button" class="pv-notation-btn" data-pv-tree-style="paperproof" aria-pressed="${proofVizUi.treeStyle === 'paperproof'}">Paperproof</button>
           </div>
-          <select class="console-select" id="pvTheoremSelect" aria-label="Select theorem to visualize">${optionsHtml}</select>
+          <select class="console-select pv-thm-select" id="pvTheoremSelect" aria-label="Select theorem to visualize">${optionsHtml}</select>
           <button type="button" class="btn btn-sm" data-proof-lean-thm="${escapeHtml(activeThm.name)}" title="Jump to Lean 4 source">λ</button>
         </div>
       </div>
 
       ${treeBodyHtml}
-      <p class="pv-explain">${escapeHtml(tree.explainer)}</p>
+      <p class="pv-explain">${formatProseWithCode(tree.explainer)}</p>
     </div>
   `;
 }
@@ -1344,7 +1393,7 @@ function renderInfoviewStepper(state: StudioState, catalog: ProofTheoremDescript
       </div>
 
       <div class="pv-explain-callout">
-        <strong>How Lean 4 validates this step:</strong> ${escapeHtml(cur.explanation)}
+        <strong>How Lean 4 validates this step:</strong> ${formatProseWithCode(cur.explanation)}
       </div>
     </div>
   `;
@@ -1445,17 +1494,17 @@ function renderInductionEnvelopeView(state: StudioState): string {
       <div class="pv-compare-grid">
         <div class="pv-compare-box">
           <div class="pv-compare-hdr">1. Base Case (<code>init_preserves_inv</code>)</div>
-          <div style="margin:4px 0">${renderMathML(`I(s_0) : ${invariants.length ? invariants.map((i) => i.expr).join(' ∧ ') : 'True'}`, { display: 'inline' })}</div>
+          <div class="pv-compare-math">${renderResponsiveMathHtml(`I(s_0) : ${invariants.length ? invariants.map((i) => i.expr).join(' ∧ ') : 'True'}`, { display: 'inline' })}</div>
           <p>Proves initial state starts strictly inside the safe envelope.</p>
         </div>
         <div class="pv-compare-box">
           <div class="pv-compare-hdr">2. Inductive Step (<code>step_preserves_inv</code>)</div>
-          <div style="margin:4px 0">${renderMathML('∀ s a, I(s) → I(update s a)', { display: 'inline' })}</div>
+          <div class="pv-compare-math">${renderResponsiveMathHtml('∀ s a, I(s) → I(update s a)', { display: 'inline' })}</div>
           <p>Proves every Action &amp; Input setter arrow starting inside the green envelope lands back inside it.</p>
         </div>
         <div class="pv-compare-box accent">
           <div class="pv-compare-hdr">3. Universal Reachability</div>
-          <div style="margin:4px 0">${renderMathML('∀ τ : List Action, I(runActions s_0 τ)', { display: 'inline' })}</div>
+          <div class="pv-compare-math">${renderResponsiveMathHtml('∀ τ : List Action, I(runActions s_0 τ)', { display: 'inline' })}</div>
           <p>Therefore NO sequence of 1, 100, or 10⁹ user clicks can ever escape into the unsafe region.</p>
         </div>
       </div>
@@ -1501,19 +1550,29 @@ export function bindProofVisualizerEvents(
     bindMathUtilityEvents(container);
   }
 
-  // Gentzen vs Paperproof toggle inside Proof Tree
+  // Stacked / Gentzen / Paperproof toggle inside Proof Tree
   container.querySelectorAll<HTMLButtonElement>('[data-pv-tree-style]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      proofVizUi.treeStyle = btn.dataset.pvTreeStyle === 'paperproof' ? 'paperproof' : 'gentzen';
+      const val = btn.dataset.pvTreeStyle;
+      proofVizUi.treeStyle = val === 'paperproof' || val === 'gentzen' || val === 'stacked' ? val : 'stacked';
       rerender();
     });
   });
 
-  // Blueprint SVG node click
-  container.querySelectorAll<SVGElement>('[data-bp-node]').forEach((el) => {
+  // Blueprint Stages vs DAG toggle
+  container.querySelectorAll<HTMLButtonElement>('[data-pv-bp-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.pvBpView;
+      proofVizUi.blueprintView = val === 'dag' ? 'dag' : 'pipeline';
+      rerender();
+    });
+  });
+
+  // Blueprint SVG node or vertical stage chip click
+  container.querySelectorAll<Element>('[data-bp-node]').forEach((el) => {
     el.addEventListener('click', () => {
       stopProofVizAutoPlay();
-      proofVizUi.selectedBlueprintId = el.dataset.bpNode || 'step_preserves_inv';
+      proofVizUi.selectedBlueprintId = (el as HTMLElement).dataset.bpNode || 'step_preserves_inv';
       rerender();
     });
   });

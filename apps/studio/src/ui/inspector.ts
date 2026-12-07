@@ -34,7 +34,7 @@ import {
   getEffectiveNodeSize,
   getNodeById,
   renderLatex,
-  renderMathML,
+  renderResponsiveMathHtml,
   getNodePorts,
   getNodeSizeConstraints,
   getNodesByKind,
@@ -562,7 +562,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
             <span>∑ Live Math Notation</span>
             <button type="button" class="proof-copy-tex-btn" id="inspMathCopyTexBtn" data-copy-tex="${escapeHtml(renderLatex(invMathExpr))}">TeX</button>
           </div>
-          <div id="inspMathPreview">${renderMathML(invMathExpr, { display: 'block' })}</div>
+          <div id="inspMathPreview">${renderResponsiveMathHtml(invMathExpr, { display: 'block' })}</div>
           ${renderCompactSymbolStrip('insp_expr', 14)}
         </div>
       </div>
@@ -613,7 +613,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
             <span>∑ Live Math Notation</span>
             <button type="button" class="proof-copy-tex-btn" id="inspMathCopyTexBtn" data-copy-tex="${escapeHtml(renderLatex(ruleMathExpr))}">TeX</button>
           </div>
-          <div id="inspMathPreview">${renderMathML(ruleMathExpr, { display: 'block' })}</div>
+          <div id="inspMathPreview">${renderResponsiveMathHtml(ruleMathExpr, { display: 'block' })}</div>
           ${renderCompactSymbolStrip('insp_expr', 14)}
         </div>
       </div>
@@ -1627,7 +1627,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
             <span>∑ Live Math Definition</span>
             <button type="button" class="proof-copy-tex-btn" id="inspMathCopyTexBtn" data-copy-tex="${escapeHtml(renderLatex(`${node.name}${node.params ? ` ${node.params}` : ''} := ${node.body || '0'}`))}">TeX</button>
           </div>
-          <div id="inspMathPreview">${renderMathML(`${node.name}${node.params ? ` ${node.params}` : ''} := ${node.body || '0'}`, { display: 'block' })}</div>
+          <div id="inspMathPreview">${renderResponsiveMathHtml(`${node.name}${node.params ? ` ${node.params}` : ''} := ${node.body || '0'}`, { display: 'block' })}</div>
           ${renderCompactSymbolStrip('insp_ld_body', 14)}
         </div>
       </div>
@@ -1660,7 +1660,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
             <span>∑ Live Math Theorem</span>
             <button type="button" class="proof-copy-tex-btn" id="inspMathCopyTexBtn" data-copy-tex="${escapeHtml(renderLatex(thmMathExpr))}">TeX</button>
           </div>
-          <div id="inspMathPreview">${renderMathML(thmMathExpr, { display: 'block' })}</div>
+          <div id="inspMathPreview">${renderResponsiveMathHtml(thmMathExpr, { display: 'block' })}</div>
           ${renderCompactSymbolStrip('insp_lthm_stmt', 14)}
         </div>
       </div>
@@ -4696,7 +4696,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       } else if (node.kind === 'lean_theorem') {
         expr = node.params ? `∀ ${node.params}, ${node.statement || 'True'}` : node.statement || 'True';
       }
-      prev.innerHTML = renderMathML(expr, { display: 'block' });
+      prev.innerHTML = renderResponsiveMathHtml(expr, { display: 'block' });
       if (copyBtn) copyBtn.dataset.copyTex = renderLatex(expr);
     };
     ['insp_expr', 'insp_preconditionExpr', 'insp_ld_params', 'insp_ld_body', 'insp_lthm_params', 'insp_lthm_stmt'].forEach((fid) => {

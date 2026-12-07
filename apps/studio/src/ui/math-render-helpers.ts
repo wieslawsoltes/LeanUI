@@ -10,8 +10,9 @@ import {
   renderFitchProofHtml,
   renderGentzenTreeHtml,
   renderLatex,
-  renderMathML,
+  renderResponsiveMathHtml,
   renderSpokenMath,
+  renderStackedDeductionHtml,
   renderUnicodeMath,
   type ProofNotationMode,
   type ProofPresentationStyle
@@ -27,6 +28,11 @@ export const SANDBOX_PRESETS: Array<{ label: string; expr: string }> = [
   { label: 'Quadratic Root', expr: 'x = \\frac{-b \\pm \\sqrt{b^2 - 4 \\cdot a \\cdot c}}{2 \\cdot a}' },
   { label: 'Safe Set', expr: '\\{ s : ViewModel \\mid 0 \\le s.count \\land s.count \\le 10 \\}' }
 ];
+
+/** Format explainer prose safely, rendering inline `code` spans instead of raw backticks. */
+export function formatProseWithCode(text: string): string {
+  return escapeHtml(text || '').replace(/`([^`]+)`/g, '<code class="pv-inline-code">$1</code>');
+}
 
 /** Render any proof/formula in the user's chosen notation mode (MathML, Split, Lean, or LaTeX). */
 export function renderFormulaBlock(
@@ -51,7 +57,7 @@ export function renderFormulaBlock(
     return `<div class="proof-math-box${compactCls}"><div class="proof-math-rendered"><code class="proof-math-tex-code">${escapeHtml(latex)}</code>${copyBtn}</div></div>`;
   }
 
-  const mathml = renderMathML(cleanExpr, { display });
+  const mathml = renderResponsiveMathHtml(cleanExpr, { display });
   if (notationMode === 'split') {
     return `
       <div class="proof-math-box${compactCls}">
@@ -71,7 +77,7 @@ export function renderInlineNotation(expr: string, notationMode: ProofNotationMo
   if (!cleanExpr) return '';
   if (notationMode === 'lean') return `<code>${escapeHtml(cleanExpr)}</code>`;
   if (notationMode === 'latex') return `<code class="proof-math-tex-code">${escapeHtml(renderLatex(cleanExpr))}</code>`;
-  return renderMathML(cleanExpr, { display: 'inline' });
+  return renderResponsiveMathHtml(cleanExpr, { display: 'inline' });
 }
 
 /** Render a compact clickable Math Symbol Palette strip for quick insertion. */
@@ -177,16 +183,17 @@ export function renderMathSheetView(
           (d) => `
         <div class="math-sheet-def-row">
           <span class="math-sheet-def-lbl">Def</span>
-          ${renderMathML(`${d.name}${d.params ? ` ${d.params}` : ''} : ${d.returnType} := ${d.body}`, { display: 'inline' })}
+          ${renderResponsiveMathHtml(`${d.name}${d.params ? ` ${d.params}` : ''} : ${d.returnType} := ${d.body}`, { display: 'inline' })}
         </div>`
         )
         .join('')
     : '';
 
   const styleButtons: Array<{ id: ProofPresentationStyle; label: string }> = [
-    { id: 'gentzen', label: 'Gentzen Bars' },
-    { id: 'fitch', label: 'Fitch Box' },
-    { id: 'textbook', label: 'Textbook' }
+    { id: 'stacked', label: 'Stacked' },
+    { id: 'gentzen', label: 'Gentzen' },
+    { id: 'fitch', label: 'Fitch' },
+    { id: 'textbook', label: 'Prose' }
   ];
 
   const thmCardsHtml = sheet.theorems
@@ -195,7 +202,9 @@ export function renderMathSheetView(
       const badgeTxt = thm.status === 'err' ? '✗ Refuted' : thm.status === 'proved' ? '✓ Lean 4 QED' : '✓ Ready';
 
       let proofBodyHtml = '';
-      if (ui.proofStyle === 'gentzen') {
+      if (ui.proofStyle === 'stacked') {
+        proofBodyHtml = renderStackedDeductionHtml(thm.gentzen);
+      } else if (ui.proofStyle === 'gentzen') {
         proofBodyHtml = `<div class="gentzen-scroll scroller">${renderGentzenTreeHtml(thm.gentzen)}</div>`;
       } else if (ui.proofStyle === 'fitch') {
         proofBodyHtml = renderFitchProofHtml(thm.fitch);
@@ -203,7 +212,7 @@ export function renderMathSheetView(
         proofBodyHtml = `
           <div class="math-textbook-prose">
             <strong>Proof.</strong>
-            <ol>${thm.proseSteps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>
+            <ol>${thm.proseSteps.map((s) => `<li>${formatProseWithCode(s)}</li>`).join('')}</ol>
             <div class="math-textbook-qed">${thm.status === 'err' ? '✗ Counterexample found' : '∎ Q.E.D.'}</div>
           </div>
         `;
@@ -212,9 +221,9 @@ export function renderMathSheetView(
       return `
         <article class="math-sheet-card status-${thm.status}">
           <div class="proof-row-top">
-            <div>
+            <div class="proof-thm-title-wrap">
               <span class="proof-badge ${badgeCls}">${escapeHtml(thm.kind)}</span>
-              <code class="proof-thm-name" style="margin-left:4px">${escapeHtml(thm.name)}</code>
+              <code class="proof-thm-name">${escapeHtml(thm.name)}</code>
             </div>
             <div class="proof-rule-actions">
               <button type="button" class="proof-mini-btn" data-proof-lean-thm="${escapeHtml(thm.name)}" title="Jump to Lean 4 source">λ</button>
@@ -230,7 +239,7 @@ export function renderMathSheetView(
     .join('');
 
   const curSandbox = ui.sandboxExpr || SANDBOX_PRESETS[0].expr;
-  const sandboxMathML = renderMathML(curSandbox, { display: 'block' });
+  const sandboxMathML = renderResponsiveMathHtml(curSandbox, { display: 'block', align: 'center' });
   const sandboxTex = renderLatex(curSandbox);
   const sandboxUnicode = renderUnicodeMath(curSandbox);
   const sandboxSpoken = renderSpokenMath(curSandbox);
@@ -240,7 +249,7 @@ export function renderMathSheetView(
       <div class="pv-card-head">
         <div>
           <div class="pv-card-title">Typeset Math Sheet &amp; Proof Paper</div>
-          <div class="pv-card-sub">Osprey-style mathematical notation rendered via native W3C MathML Core — switch Gentzen inference trees, Fitch proofs, or textbook prose.</div>
+          <div class="pv-card-sub">Native W3C MathML Core — switch vertical Stacked deduction, Gentzen bars, Fitch boxes, or textbook prose.</div>
         </div>
         <div class="pv-head-ctrls">
           <div class="pv-notation-group" role="group" aria-label="Proof presentation style">
@@ -268,15 +277,15 @@ export function renderMathSheetView(
         <div class="math-sheet-model-grid">
           <div class="math-sheet-def-row">
             <span class="math-sheet-def-lbl">State</span>
-            ${renderMathML(stateTupleExpr, { display: 'inline' })}
+            ${renderResponsiveMathHtml(stateTupleExpr, { display: 'inline' })}
           </div>
           <div class="math-sheet-def-row">
             <span class="math-sheet-def-lbl">Init</span>
-            ${renderMathML(initExpr, { display: 'inline' })}
+            ${renderResponsiveMathHtml(initExpr, { display: 'inline' })}
           </div>
           <div class="math-sheet-def-row">
             <span class="math-sheet-def-lbl">Invariant</span>
-            ${renderMathML(invExpr, { display: 'inline' })}
+            ${renderResponsiveMathHtml(invExpr, { display: 'inline' })}
           </div>
           ${defsHtml}
         </div>
@@ -334,7 +343,7 @@ export function bindMathSheetEvents(
 ): void {
   container.querySelectorAll<HTMLButtonElement>('[data-ms-proof-style]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      ui.proofStyle = (btn.dataset.msProofStyle as ProofPresentationStyle) || 'gentzen';
+      ui.proofStyle = (btn.dataset.msProofStyle as ProofPresentationStyle) || 'stacked';
       rerender();
     });
   });
@@ -381,7 +390,7 @@ export function bindMathSheetEvents(
     const spkEl = container.querySelector('#msSandboxSpoken');
     const copyBtn = container.querySelector<HTMLButtonElement>('#msSandboxCopyTexBtn');
     const tex = renderLatex(expr);
-    if (prevEl) prevEl.innerHTML = renderMathML(expr, { display: 'block' });
+    if (prevEl) prevEl.innerHTML = renderResponsiveMathHtml(expr, { display: 'block', align: 'center' });
     if (texEl) texEl.textContent = tex;
     if (uniEl) uniEl.textContent = renderUnicodeMath(expr);
     if (spkEl) spkEl.textContent = renderSpokenMath(expr);

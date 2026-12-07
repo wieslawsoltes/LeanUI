@@ -27,7 +27,7 @@ import {
   printSpecGraphToLui,
   renderGraphToTuiBuffer,
   renderLlvmCfgSvg,
-  renderMathML,
+  renderResponsiveMathHtml,
   renderTuiBufferToHtml,
   resolveModuleGraph,
   runLlvmIrPasses,
@@ -770,7 +770,7 @@ previewRendererRegistry.register({
               <div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1">
                 <code style="font-weight:700;color:${t.ok ? 'var(--accent-emerald-text)' : 'var(--accent-danger-text)'}">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}</code>
                 <span style="color:var(--text-secondary);font-size:10px">${escapeHtml(t.scope)}</span>
-                <div class="lui-proof-math">${renderMathML(t.formula, { display: 'inline' })}</div>
+                <div class="lui-proof-math">${renderResponsiveMathHtml(t.formula, { display: 'inline' })}</div>
               </div>
               <span class="lui-proof-badge${t.ok ? '' : ' fail'}">${t.ok ? 'QED' : 'Mismatch'}</span>
             </div>`
@@ -809,7 +809,7 @@ previewRendererRegistry.register({
           </div>
         </div>
         ${rulesBanner}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px">${thmsHtml}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:6px">${thmsHtml}</div>
         <div tabindex="0" role="region" aria-label="Differential BitVec 64 Refinement Vectors" style="overflow:auto;max-height:170px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-surface)">
           <table style="width:100%;border-collapse:separate;border-spacing:0">
             <thead style="position:sticky;top:0;background:var(--bg-header)">
@@ -838,7 +838,7 @@ previewRendererRegistry.register({
               <div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1">
                 <code style="font-weight:700;color:${t.ok ? 'var(--accent-emerald-text)' : 'var(--accent-danger-text)'}">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}</code>
                 <span style="color:var(--text-secondary);font-size:10px">${escapeHtml(t.scope)}</span>
-                <div class="lui-proof-math">${renderMathML(t.formula, { display: 'inline' })}</div>
+                <div class="lui-proof-math">${renderResponsiveMathHtml(t.formula, { display: 'inline' })}</div>
               </div>
               <span class="lui-proof-badge${t.ok ? '' : ' fail'}">${t.ok ? 'Safe' : 'Violation'}</span>
             </div>`
@@ -877,7 +877,7 @@ previewRendererRegistry.register({
             <progress id="llvm-wcet-meter-${escapeHtml(key)}" max="${wc.policy.maxWcetCycles}" value="${Math.min(wc.maxObservedWcetCycles, wc.policy.maxWcetCycles)}" style="width:100%;accent-color:${wc.maxObservedWcetCycles <= wc.policy.maxWcetCycles ? 'var(--signal-focus)' : 'var(--signal-danger)'}"></progress>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px">${thmsHtml}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:6px">${thmsHtml}</div>
         <div tabindex="0" role="region" aria-label="Per-Function Constant-Time and WCET Audit" style="overflow:auto;max-height:150px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-surface)">
           <table style="width:100%;border-collapse:separate;border-spacing:0">
             <thead style="position:sticky;top:0;background:var(--bg-header)">
@@ -902,7 +902,7 @@ previewRendererRegistry.register({
               <div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1">
                 <code style="font-weight:700;color:${t.ok ? 'var(--accent-emerald-text)' : 'var(--accent-danger-text)'}">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}</code>
                 <span style="color:var(--text-secondary);font-size:10px">${escapeHtml(t.scope)}</span>
-                <div class="lui-proof-math">${renderMathML(t.formula, { display: 'inline' })}</div>
+                <div class="lui-proof-math">${renderResponsiveMathHtml(t.formula, { display: 'inline' })}</div>
               </div>
               <span class="lui-proof-badge${t.ok ? '' : ' fail'}">${t.ok ? 'Proved' : 'Refuted'}</span>
             </div>`
@@ -920,7 +920,7 @@ previewRendererRegistry.register({
             <button type="button" class="mprev-mini-btn" data-llvm-dl-ir-lean>⬇ .lean</button>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px">${thmsHtml}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:6px">${thmsHtml}</div>
         <pre style="${preCodeStyle};max-height:360px">${renderHighlightedLean(irToLeanRes.leanCode)}</pre>
       </div>`;
     } else if (st.subTab === 'graph_ir') {
@@ -932,7 +932,7 @@ previewRendererRegistry.register({
               <div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1">
                 <code style="font-weight:700;color:${c.ok ? 'var(--accent-emerald-text)' : 'var(--accent-danger-text)'}">${c.ok ? '✓' : '✗'} ${escapeHtml(c.id)}</code>
                 <span style="color:var(--text-secondary);font-size:10px">${escapeHtml(c.detail)}</span>
-                <div class="lui-proof-math">${renderMathML(c.formula, { display: 'inline' })}</div>
+                <div class="lui-proof-math">${renderResponsiveMathHtml(c.formula, { display: 'inline' })}</div>
               </div>
               <span class="lui-proof-badge${c.ok ? '' : ' fail'}">${c.ok ? 'Valid' : 'Failed'}</span>
             </div>`
@@ -949,7 +949,7 @@ previewRendererRegistry.register({
             <button type="button" class="mprev-mini-btn" data-llvm-dl-graph-ir>⬇ graph_ir.lean</button>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px">${checksHtml}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:6px">${checksHtml}</div>
         <pre style="${preCodeStyle};max-height:360px">${renderHighlightedLean(graphIrRes.leanCode)}</pre>
       </div>`;
     } else {

@@ -860,21 +860,21 @@ function registerBuiltInStudioSlices(): void {
     mode: ProofVizMode;
     notationMode: ProofNotationMode;
     proofStyle: ProofPresentationStyle;
-    treeStyle: 'gentzen' | 'paperproof';
+    treeStyle: 'stacked' | 'gentzen' | 'paperproof';
     selectedTheorem: string;
     sandboxExpr: string;
   }>({
     id: 'proof_workbench',
     label: 'Proof Workbench & Math Notation',
-    description: 'Active proof visualization tab, MathML/Split/Lean/LaTeX notation mode, Gentzen/Fitch proof style & formula sandbox',
+    description: 'Active proof visualization tab, MathML/Split/Lean/LaTeX notation mode, Stacked/Gentzen/Fitch proof style & formula sandbox',
     category: 'tools',
     version: 1,
     restoreOrder: 62,
     defaultData: () => ({
       mode: 'matrix' as ProofVizMode,
       notationMode: 'math' as ProofNotationMode,
-      proofStyle: 'gentzen' as ProofPresentationStyle,
-      treeStyle: 'gentzen' as const,
+      proofStyle: 'stacked' as ProofPresentationStyle,
+      treeStyle: 'stacked' as const,
       selectedTheorem: 'step_preserves_inv',
       sandboxExpr: proofVizUi.sandboxExpr
     }),
@@ -889,8 +889,11 @@ function registerBuiltInStudioSlices(): void {
     restore: (data) => {
       proofVizUi.mode = data.mode || 'matrix';
       proofVizUi.notationMode = data.notationMode || 'math';
-      proofVizUi.proofStyle = data.proofStyle || 'gentzen';
-      proofVizUi.treeStyle = data.treeStyle === 'paperproof' ? 'paperproof' : 'gentzen';
+      proofVizUi.proofStyle = data.proofStyle || 'stacked';
+      proofVizUi.treeStyle =
+        data.treeStyle === 'paperproof' || data.treeStyle === 'gentzen' || data.treeStyle === 'stacked'
+          ? data.treeStyle
+          : 'stacked';
       if (data.selectedTheorem) proofVizUi.selectedTheorem = data.selectedTheorem;
       if (data.sandboxExpr) proofVizUi.sandboxExpr = data.sandboxExpr;
     },

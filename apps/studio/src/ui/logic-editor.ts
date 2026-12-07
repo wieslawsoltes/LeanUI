@@ -12,7 +12,7 @@ import {
   getSymbolTypeMap,
   logicGraphToExpr,
   logicGraphToTactics,
-  renderMathML,
+  renderResponsiveMathHtml,
   tacticsToLogicGraph,
   uid,
   type GraphNode,
@@ -828,7 +828,7 @@ export class LogicEditorController {
         const stmt = this.targetNode.params
           ? `∀ ${this.targetNode.params}, ${this.targetNode.statement || 'True'}`
           : this.targetNode.statement || 'True';
-        mathOut.innerHTML = renderMathML(`⊢ ${stmt}`, { display: 'inline' });
+        mathOut.innerHTML = renderResponsiveMathHtml(`⊢ ${stmt}`, { display: 'inline' });
       }
       statusOut.className = 'logic-status ok';
       statusOut.textContent = `✓ ${tactics.split('\n').length} tactic step(s) ready for Lean 4`;
@@ -838,7 +838,7 @@ export class LogicEditorController {
     const compiled = logicGraphToExpr(this.logicGraph, this.mode === 'action' ? 'action' : 'expr');
     exprOut.textContent = compiled || '(empty)';
     if (mathOut) {
-      mathOut.innerHTML = renderMathML(compiled || 'True', { display: 'inline' });
+      mathOut.innerHTML = renderResponsiveMathHtml(compiled || 'True', { display: 'inline' });
     }
 
     if (!this.activeState) return;

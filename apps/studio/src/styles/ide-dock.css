@@ -1194,12 +1194,16 @@
 
 /* Formal Proofs & Constraints Matrix Panel */
 .proofs-panel-body {
+  container: proofs / inline-size;
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
-  padding: 10px 11px 16px;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 8px 10px 16px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 8px;
   background: var(--bg-900);
 }
 
@@ -1207,9 +1211,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
-  padding-bottom: 8px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1274,7 +1278,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.proof-thm-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .proof-thm-name {
@@ -1282,9 +1296,11 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.proof-rule-actions { display: flex; align-items: center; gap: 4px; }
+.proof-rule-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
 .proof-mini-btn {
   width: 20px;
@@ -1373,6 +1389,22 @@
 }
 .pv-mode-tabs::-webkit-scrollbar { display: none; }
 
+@container proofs (max-width: 470px) {
+  .pv-mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow-x: visible;
+    gap: 2px;
+  }
+  .pv-mode-tab {
+    padding: 4px 3px;
+    font-size: 9.5px;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 .pv-mode-tab {
   flex: 1 0 auto;
   padding: 4px 8px;
@@ -1400,14 +1432,16 @@
 .pv-card {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
+  min-width: 0;
 }
 .pv-card-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 .pv-card-title {
   font-size: 11.5px;
@@ -1418,11 +1452,138 @@
   font-size: 10.5px;
   color: var(--text-muted);
   margin-top: 1px;
+  line-height: 1.4;
 }
 .pv-head-ctrls {
   display: flex;
   align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.pv-thm-select {
+  flex: 1 1 138px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Blueprint Responsive Vertical Stage Pipeline vs Horizontal SVG DAG */
+.pv-bp-viewport {
+  min-width: 0;
+}
+.pv-bp-pipeline {
+  display: none;
+  flex-direction: column;
   gap: 4px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+.pv-bp-viewport[data-bp-view="pipeline"] .pv-bp-pipeline {
+  display: flex;
+}
+.pv-bp-viewport[data-bp-view="pipeline"] .pv-bp-dag-wrap {
+  display: none;
+}
+.pv-bp-viewport[data-bp-view="dag"] .pv-bp-pipeline {
+  display: none;
+}
+.pv-bp-viewport[data-bp-view="dag"] .pv-bp-dag-wrap {
+  display: block;
+}
+.pv-bp-card[data-bp-view="auto"] [data-pv-bp-view="dag"] {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+@container proofs (max-width: 560px) {
+  .pv-bp-card[data-bp-view="auto"] [data-pv-bp-view="dag"] {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-secondary);
+  }
+  .pv-bp-card[data-bp-view="auto"] [data-pv-bp-view="pipeline"] {
+    background: var(--bg-surface);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+  .pv-bp-viewport[data-bp-view="auto"] .pv-bp-pipeline {
+    display: flex;
+  }
+  .pv-bp-viewport[data-bp-view="auto"] .pv-bp-dag-wrap {
+    display: none;
+  }
+}
+
+.pv-bp-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 7px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--bg-900);
+}
+.pv-bp-stage-hdr {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+.pv-bp-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pv-bp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 100%;
+  transition: opacity 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+.pv-bp-chip.status-proved {
+  background: color-mix(in srgb, var(--signal-success, #10b981) 11%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--signal-success, #10b981) 44%, var(--border));
+}
+.pv-bp-chip.status-ok {
+  background: color-mix(in srgb, var(--signal-focus, #3b82f6) 9%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--signal-focus, #3b82f6) 38%, var(--border));
+}
+.pv-bp-chip.status-err {
+  background: color-mix(in srgb, var(--signal-danger, #dc2626) 11%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--signal-danger, #dc2626) 48%, var(--border));
+  color: var(--accent-danger-text);
+}
+.pv-bp-chip.selected {
+  border-color: var(--accent-focus);
+  box-shadow: 0 0 0 1.5px var(--accent-focus);
+}
+.pv-bp-chip.dim {
+  opacity: 0.4;
+}
+.pv-bp-chip-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pv-bp-stage-arrow {
+  text-align: center;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text-muted);
 }
 
 .pv-svg-wrap {
@@ -1552,17 +1713,20 @@
 .pv-hyp-pill {
   font-family: var(--font-mono);
   font-size: 10.5px;
-  padding: 2px 7px;
+  padding: 3px 7px;
   border-radius: var(--radius-xs);
   background: var(--bg-surface);
   border: 1px solid var(--border);
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
+  flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
+  min-width: 0;
 }
 .pv-hyp-k { color: var(--accent-primary-text); font-weight: 700; }
 .pv-hyp-sep { color: var(--text-muted); }
-.pv-hyp-t { color: var(--text-primary); }
+.pv-hyp-t { color: var(--text-primary); min-width: 0; }
 
 .pv-paper-connector {
   display: flex;
@@ -1577,12 +1741,16 @@
   background: var(--bg-850);
   border: 1px solid var(--border-strong);
   color: var(--text-secondary);
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
 }
 
 .pv-tree-branches {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 7px;
+  min-width: 0;
 }
 .pv-tree-branch {
   border: 1px solid var(--border);
@@ -1593,6 +1761,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 .pv-tree-branch.err {
   border-top-color: var(--accent-error);
@@ -1755,7 +1924,10 @@
   border-radius: var(--radius-xs);
   background: var(--bg-900);
   display: flex;
-  gap: 5px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  min-width: 0;
 }
 .pv-info-hyp.added {
   background: rgba(16, 185, 129, 0.12);
@@ -1809,7 +1981,7 @@
 .pv-explain-callout strong { color: var(--text-primary); }
 
 /* Inductive State-Space Safety Envelope SVG */
-.pv-ind-svg { display: block; max-width: 100%; height: auto; min-width: 460px; }
+.pv-ind-svg { display: block; width: 100%; max-width: 100%; height: auto; min-width: 0; }
 .pv-ind-universe {
   fill: var(--bg-900);
   stroke: var(--border-strong);
@@ -1853,8 +2025,9 @@
 
 .pv-compare-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 6px;
+  min-width: 0;
 }
 .pv-compare-box {
   background: var(--bg-surface);
@@ -1863,6 +2036,15 @@
   padding: 7px 8px;
   font-size: 10.5px;
   color: var(--text-secondary);
+  min-width: 0;
+}
+.pv-compare-math {
+  margin: 5px 0;
+  padding: 4px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-node-code);
+  border: 1px solid var(--border);
+  min-width: 0;
 }
 .pv-compare-box.accent {
   border-color: rgba(16, 185, 129, 0.45);

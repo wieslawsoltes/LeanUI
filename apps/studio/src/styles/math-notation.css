@@ -14,19 +14,78 @@ math.leanui-math {
   line-height: 1.5;
   color: var(--text-primary);
   font-variant-numeric: lining-nums;
+  max-width: 100%;
 }
 
 math.leanui-math-block {
   display: block;
-  font-size: 14.5px;
+  font-size: 14px;
   text-align: center;
-  padding: 6px 4px;
+  padding: 4px 2px;
   overflow-x: auto;
+  max-width: 100%;
 }
 
 math.leanui-math-inline {
   display: inline-math;
   vertical-align: baseline;
+}
+
+/* Semantic Soft-Wrapping MathML Flow (single-line when wide, wraps cleanly at ∧ / → / ⊢ / , when narrow) */
+.leanui-math-flow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.32em;
+  row-gap: 0.22em;
+  max-width: 100%;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.leanui-math-flow.is-block {
+  display: flex;
+  width: 100%;
+  padding: 2px 0;
+}
+
+.leanui-math-flow.is-block math.leanui-math {
+  font-size: 13.5px;
+}
+
+.leanui-math-flow.is-centered {
+  justify-content: center;
+}
+
+.math-seg {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.math-seg::-webkit-scrollbar {
+  display: none;
+}
+
+.math-seg math.math-seg-block {
+  padding: 0;
+  text-align: left;
+  overflow-x: visible;
+}
+
+/* Formatted inline code spans inside proof explainers */
+.pv-inline-code {
+  font-family: var(--font-mono);
+  font-size: 0.91em;
+  padding: 0.5px 4px;
+  border-radius: 3px;
+  background: var(--bg-850);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  white-space: nowrap;
 }
 
 math.leanui-math .math-bb {
@@ -172,25 +231,30 @@ math.leanui-math .math-bigop {
   border-radius: var(--radius-xs);
   padding: 5px 8px;
   margin-top: 3px;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   position: relative;
 }
 
 .proof-math-box.inline-compact {
-  padding: 3px 6px;
+  padding: 4px 7px;
   margin-top: 0;
 }
 
 .proof-math-rendered {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
   min-height: 22px;
+  min-width: 0;
 }
 
-.proof-math-rendered math {
-  flex: 1;
+.proof-math-rendered > .leanui-math-flow,
+.proof-math-rendered > math,
+.proof-math-rendered > code {
+  flex: 1 1 0;
   min-width: 0;
 }
 
@@ -201,6 +265,7 @@ math.leanui-math .math-bigop {
   border-top: 1px dashed var(--border);
   padding-top: 3px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
@@ -209,6 +274,7 @@ math.leanui-math .math-bigop {
   font-size: 10.5px;
   color: var(--tok-str, var(--text-code));
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
@@ -231,22 +297,286 @@ math.leanui-math .math-bigop {
   background: var(--bg-800);
 }
 
-/* Gentzen Natural Deduction Inference-Bar Trees */
+/* ==========================================================================
+   Vertical-First Stacked Natural Deduction (Zero Horizontal Overflow)
+   ========================================================================== */
+.stacked-deduction {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sd-root-lbl {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sd-premises,
+.sd-sub-branches {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.sd-sub-branches {
+  margin-top: 4px;
+  padding-left: 8px;
+  border-left: 1.5px dashed var(--border-strong);
+}
+
+.sd-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-focus);
+  background: var(--bg-900);
+  min-width: 0;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.sd-branch.status-proved {
+  border-left-color: var(--accent-emerald-text, #10b981);
+}
+
+.sd-branch.status-err {
+  border-left-color: var(--accent-danger-text, #ef4444);
+  background: color-mix(in srgb, var(--signal-danger, #dc2626) 6%, var(--bg-surface));
+}
+
+.sd-branch[data-proof-select] {
+  cursor: pointer;
+}
+
+.sd-branch[data-proof-select]:hover {
+  border-color: var(--accent-focus);
+  background: var(--bg-850);
+}
+
+.sd-branch-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sd-branch-title {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sd-status-pill {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-850);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sd-status-pill.status-proved {
+  background: color-mix(in srgb, var(--signal-success, #10b981) 14%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--signal-success, #10b981) 36%, var(--border));
+  color: var(--accent-emerald-text);
+}
+
+.sd-status-pill.status-err {
+  background: color-mix(in srgb, var(--signal-danger, #dc2626) 14%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--signal-danger, #dc2626) 40%, var(--border));
+  color: var(--accent-danger-text);
+}
+
+.sd-ctx-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  border: 1px dashed var(--border);
+  min-width: 0;
+}
+
+.sd-ctx-tag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.sd-ctx-math {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.sd-ctx-math math.leanui-math {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.sd-goal-row {
+  padding: 2px 2px;
+  min-width: 0;
+}
+
+.sd-goal-row math.leanui-math {
+  font-size: 13px;
+}
+
+.sd-branch-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sd-rule-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--tok-kw, var(--text-secondary));
+  background: var(--bg-850);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 1px 6px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sd-rule-tag.root {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.sd-infer-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 1px 0;
+  min-width: 0;
+}
+
+.sd-infer-bar {
+  flex: 1 1 40px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text-secondary);
+}
+
+.stacked-deduction.status-proved > .sd-infer-divider > .sd-infer-bar {
+  background: var(--accent-emerald-text, #10b981);
+}
+
+.stacked-deduction.status-err > .sd-infer-divider > .sd-infer-bar {
+  background: var(--accent-danger-text, #ef4444);
+}
+
+.sd-conclusion-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid color-mix(in srgb, var(--signal-focus, #3b82f6) 30%, var(--border));
+  background: color-mix(in srgb, var(--signal-focus, #3b82f6) 6%, var(--bg-surface));
+  min-width: 0;
+}
+
+.sd-conclusion-box.status-proved {
+  border-color: color-mix(in srgb, var(--signal-success, #10b981) 38%, var(--border));
+  background: color-mix(in srgb, var(--signal-success, #10b981) 8%, var(--bg-surface));
+}
+
+.sd-conclusion-box.status-err {
+  border-color: color-mix(in srgb, var(--signal-danger, #dc2626) 42%, var(--border));
+  background: color-mix(in srgb, var(--signal-danger, #dc2626) 8%, var(--bg-surface));
+}
+
+.sd-conclusion-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sd-conc-kicker {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.sd-conclusion-math {
+  min-width: 0;
+}
+
+.sd-conclusion-math math.leanui-math {
+  font-size: 13.5px;
+}
+
+.sd-err-detail {
+  font-size: 10px;
+  color: var(--accent-danger-text);
+  overflow-wrap: anywhere;
+}
+
+/* Classic Gentzen Natural Deduction Inference-Bar Trees (Responsive Wrapping) */
 .gentzen-scroll {
+  container: gentzen / inline-size;
   overflow-x: auto;
-  padding: 10px 6px;
+  padding: 10px 8px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   text-align: center;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .gentzen-node {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  margin: 2px 6px;
+  margin: 2px 4px;
   vertical-align: bottom;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.gentzen-node.has-premises {
+  display: flex;
+  width: 100%;
+  margin: 0;
 }
 
 .gentzen-node[data-proof-select] {
@@ -263,7 +593,7 @@ math.leanui-math .math-bigop {
   font-size: 9.5px;
   font-weight: 700;
   color: var(--text-muted);
-  margin-bottom: 2px;
+  margin-bottom: 3px;
 }
 
 .gentzen-node.status-proved > .gentzen-branch-lbl {
@@ -276,11 +606,36 @@ math.leanui-math .math-bigop {
 
 .gentzen-premises {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   justify-content: center;
-  gap: 14px;
-  margin-bottom: 2px;
-  flex-wrap: nowrap;
+  gap: 10px 12px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+}
+
+.gentzen-premises > .gentzen-node {
+  flex: 1 1 min(100%, 210px);
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--bg-900);
+  justify-content: flex-end;
+}
+
+@container gentzen (max-width: 340px) {
+  .gentzen-bar-row {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .gentzen-rule-tag {
+    max-width: 100%;
+  }
 }
 
 .gentzen-bar-row {
@@ -288,12 +643,13 @@ math.leanui-math .math-bigop {
   align-items: center;
   width: 100%;
   gap: 6px;
-  margin: 2px 0;
+  margin: 3px 0;
+  min-width: 0;
 }
 
 .gentzen-bar {
-  flex: 1;
-  min-width: 54px;
+  flex: 1 1 36px;
+  min-width: 32px;
   height: 1.5px;
   background: var(--text-secondary);
 }
@@ -314,35 +670,44 @@ math.leanui-math .math-bigop {
   background: var(--bg-850);
   border: 1px solid var(--border);
   border-radius: 3px;
-  padding: 0 4px;
-  white-space: nowrap;
+  padding: 1px 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 72%;
+  text-align: left;
 }
 
 .gentzen-conclusion {
-  padding: 2px 6px;
-  white-space: nowrap;
+  padding: 3px 4px;
+  white-space: normal;
+  max-width: 100%;
+  min-width: 0;
+  text-align: center;
 }
 
 .gentzen-err-detail {
   font-size: 9.5px;
   color: var(--accent-danger-text);
   margin-top: 2px;
-  max-width: 240px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
-/* Fitch-Style Boxed Structured Proofs */
+/* Fitch-Style Boxed Structured Proofs (Container-Query Responsive) */
 .fitch-proof {
+  container: fitch / inline-size;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   overflow: hidden;
+  min-width: 0;
 }
 
 .fitch-header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 10px;
   flex-wrap: wrap;
   padding: 6px 9px;
   background: var(--bg-850);
@@ -354,10 +719,13 @@ math.leanui-math .math-bigop {
   font-size: 10.5px;
   font-weight: 700;
   color: var(--text-primary);
+  flex-shrink: 0;
 }
 
 .fitch-stmt {
-  overflow-x: auto;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 180px;
 }
 
 .fitch-body {
@@ -368,10 +736,10 @@ math.leanui-math .math-bigop {
 
 .fitch-row {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: start;
   gap: 6px;
-  padding: 2px 9px;
+  padding: 3px 9px;
 }
 
 .fitch-row:hover {
@@ -383,15 +751,15 @@ math.leanui-math .math-bigop {
   font-size: 10px;
   color: var(--text-muted);
   text-align: right;
+  padding-top: 3px;
   user-select: none;
 }
 
 .fitch-scope {
   display: flex;
   align-items: stretch;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
-  overflow-x: auto;
 }
 
 .fitch-bar {
@@ -406,8 +774,9 @@ math.leanui-math .math-bigop {
 }
 
 .fitch-formula {
-  padding: 2px 4px;
+  padding: 2px 3px;
   min-width: 0;
+  flex: 1;
 }
 
 .fitch-assume-underline {
@@ -420,6 +789,27 @@ math.leanui-math .math-bigop {
   font-size: 9.5px;
   color: var(--text-muted);
   white-space: nowrap;
+  padding-top: 3px;
+}
+
+@container fitch (max-width: 480px) {
+  .fitch-row {
+    grid-template-columns: 22px minmax(0, 1fr);
+    row-gap: 2px;
+    padding: 4px 8px;
+  }
+
+  .fitch-just {
+    grid-column: 2;
+    justify-self: end;
+    white-space: normal;
+    text-align: right;
+    font-size: 9px;
+    padding: 0 4px 1px;
+    border-radius: 3px;
+    background: var(--bg-900);
+    border: 1px solid var(--border);
+  }
 }
 
 .fitch-qed-foot {
@@ -446,6 +836,7 @@ math.leanui-math .math-bigop {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
 }
 
 .math-sheet-card.status-proved {
@@ -460,18 +851,24 @@ math.leanui-math .math-bigop {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .math-sheet-def-row {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px 8px;
   flex-wrap: wrap;
-  padding: 4px 7px;
+  padding: 5px 8px;
   background: var(--bg-node-code);
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
-  overflow-x: auto;
+  min-width: 0;
+}
+
+.math-sheet-def-row > .leanui-math-flow {
+  flex: 1 1 160px;
+  min-width: 0;
 }
 
 .math-sheet-def-lbl {
@@ -515,6 +912,7 @@ math.leanui-math .math-bigop {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
 }
 
 .math-sandbox-preview {
@@ -527,6 +925,7 @@ math.leanui-math .math-bigop {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
 }
 
 .math-sandbox-outputs {
@@ -534,16 +933,18 @@ math.leanui-math .math-bigop {
   grid-template-columns: 1fr;
   gap: 4px;
   font-size: 10px;
+  min-width: 0;
 }
 
 .math-sandbox-out-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
-  padding: 3px 6px;
+  padding: 4px 7px;
   background: var(--bg-900);
   border: 1px solid var(--border);
   border-radius: 3px;
+  min-width: 0;
 }
 
 .math-sandbox-out-tag {
@@ -553,16 +954,19 @@ math.leanui-math .math-bigop {
   color: var(--text-muted);
   min-width: 46px;
   text-transform: uppercase;
+  padding-top: 1px;
+  flex-shrink: 0;
 }
 
 .math-sandbox-out-val {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   flex: 1;
+  min-width: 0;
 }
 
 .math-sym-palette {
@@ -608,6 +1012,8 @@ math.leanui-math .math-bigop {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -624,12 +1030,19 @@ math.leanui-math .math-bigop {
 
 .logic-math-preview-row {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 8px;
   padding: 5px 10px;
   background: var(--bg-node-code);
   border-top: 1px solid var(--border);
+  min-width: 0;
   overflow-x: auto;
+}
+
+.logic-math-preview-row > #logicCompiledMath {
+  flex: 1 1 180px;
+  min-width: 0;
 }
 
 .logic-math-preview-lbl {
