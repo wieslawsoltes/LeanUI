@@ -1262,7 +1262,8 @@ function registerBuiltInStudioSlices(): void {
     defaultData: () => ({
       completedIds: [],
       lastOpenedModuleId: null,
-      showcaseSpeed: 1
+      showcaseSpeed: 1,
+      workspaceMode: 'sandbox' as const
     }),
     capture: () => tutorialController.captureProgress(),
     restore: (data) => {
@@ -1587,6 +1588,8 @@ export class StudioIdeStateManager {
   private initialized = false;
   private hydrationComplete = false;
   private isRestoring = false;
+  private sandboxActive = false;
+  private sandboxBackupEnvelope: IdeStateEnvelope | null = null;
   private dirtyListenerBound = false;
   private liveAutoSaveTimer: number | null = null;
   private activeFileHandle: FsFileHandle | null = null;
@@ -2329,8 +2332,73 @@ export class StudioIdeStateManager {
 
   /* ----- Live Session Auto-Save & Reload Recovery ----- */
 
+  public isLearningSandboxActive(): boolean {
+    return this.sandboxActive;
+  }
+
+  /**
+   * Enters an isolated Learning Sandbox workspace:
+   * 1. Flushes & snapshots the user's real live workspace first (so it is 100% protected even on crash/reload).
+   * 2. Suspends live auto-saves while practicing in the sandbox.
+   * 3. Runs `setupFn` (e.g. loads a clean verified learning preset + default dock layout).
+   */
+  public async enterLearningSandbox(setupFn?: () => void): Promise<boolean> {
+    if (!this.ctx) return false;
+    if (!this.sandboxActive) {
+      this.flushLiveAutoSaveSync();
+      try {
+        this.sandboxBackupEnvelope = this.captureLiveEnvelope({
+          name: 'Pre-Learning Live Workspace Backup',
+          kind: 'checkpoint'
+        });
+      } catch {
+        this.sandboxBackupEnvelope = null;
+      }
+      this.sandboxActive = true;
+    }
+    if (this.liveAutoSaveTimer !== null) {
+      window.clearTimeout(this.liveAutoSaveTimer);
+      this.liveAutoSaveTimer = null;
+    }
+    if (setupFn) {
+      this.isRestoring = true;
+      try {
+        setupFn();
+      } finally {
+        this.isRestoring = false;
+      }
+    }
+    this.emit();
+    return true;
+  }
+
+  /**
+   * Exits Learning Sandbox mode and restores the user's exact pre-learning live workspace
+   * (keeping tutorial completion progress intact).
+   */
+  public async exitLearningSandbox(): Promise<boolean> {
+    if (!this.sandboxActive || !this.ctx) return false;
+    const backup = this.sandboxBackupEnvelope;
+    const latestTutProgress = tutorialController.captureProgress();
+    this.sandboxActive = false;
+    this.sandboxBackupEnvelope = null;
+    if (backup) {
+      // Preserve any tutorials completed during the sandbox session when restoring user's workspace!
+      if (backup.slices.tutorials) {
+        backup.slices.tutorials = {
+          ...backup.slices.tutorials,
+          data: latestTutProgress
+        };
+      }
+      await this.restoreEnvelope(backup, { createSafetyCheckpoint: false });
+      this.flushLiveAutoSaveSync();
+    }
+    this.emit();
+    return Boolean(backup);
+  }
+
   public scheduleLiveAutoSave(): void {
-    if (!this.autoSaveLive || !this.ctx || !this.hydrationComplete || this.isRestoring) return;
+    if (!this.autoSaveLive || !this.ctx || !this.hydrationComplete || this.isRestoring || this.sandboxActive) return;
     if (this.liveAutoSaveTimer !== null) window.clearTimeout(this.liveAutoSaveTimer);
     this.liveAutoSaveTimer = window.setTimeout(() => {
       this.liveAutoSaveTimer = null;
@@ -2344,7 +2412,7 @@ export class StudioIdeStateManager {
    * then kicks off a best-effort IndexedDB write.
    */
   public flushLiveAutoSaveSync(): void {
-    if (!this.autoSaveLive || !this.ctx || !this.hydrationComplete || this.isRestoring) return;
+    if (!this.autoSaveLive || !this.ctx || !this.hydrationComplete || this.isRestoring || this.sandboxActive) return;
     if (this.liveAutoSaveTimer !== null) {
       window.clearTimeout(this.liveAutoSaveTimer);
       this.liveAutoSaveTimer = null;
@@ -2364,7 +2432,7 @@ export class StudioIdeStateManager {
   }
 
   public async flushLiveAutoSave(): Promise<void> {
-    if (!this.autoSaveLive || !this.ctx || !this.hydrationComplete || this.isRestoring) return;
+    if (!this.autoSaveLive || !this.ctx || !this.hydrationComplete || this.isRestoring || this.sandboxActive) return;
     if (this.liveAutoSaveTimer !== null) {
       window.clearTimeout(this.liveAutoSaveTimer);
       this.liveAutoSaveTimer = null;

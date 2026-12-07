@@ -687,14 +687,24 @@ export function openSampleSelectorDialog(
       <span class="sln-footer-hint">Use <code>↑/↓</code> to explore · <code>Enter</code> or double-click to open immediately.</span>
       <div class="dialog-header-actions">
         <button type="button" class="btn" id="sampleCancelBtn">Cancel</button>
-        <button type="button" class="btn" id="sampleOpenNewSlnBtn" title="Create a clean 1-project Solution containing only this sample">+ Open as New Solution</button>
+        <button type="button" class="btn" id="sampleShowcaseBtn" title="Watch an automated step-by-step showcase building this sample from scratch">🎬 Showcase</button>
+        <button type="button" class="btn" id="sampleBuildTourBtn" title="Launch interactive From-Scratch Guided Tutorial explaining What, Why & How for this sample">🎓 Build Tour</button>
+        <button type="button" class="btn" id="sampleOpenNewSlnBtn" title="Create a clean 1-project Solution containing only this sample">+ New Solution</button>
         <button type="button" class="btn btn-hero" id="sampleOpenNowBtn">▶ Open Sample</button>
       </div>
     </div>
   `;
 
+  const launchSampleTutorial = (mode: 'guided' | 'showcase' | 'help') => {
+    const key = selectedKey;
+    dlg!.close();
+    window.dispatchEvent(new CustomEvent('leanui:open-sample-tutorial', { detail: { presetKey: key, mode } }));
+  };
+
   dlg.querySelector('#sampleSelCloseBtn')?.addEventListener('click', () => dlg!.close());
   dlg.querySelector('#sampleCancelBtn')?.addEventListener('click', () => dlg!.close());
+  dlg.querySelector('#sampleBuildTourBtn')?.addEventListener('click', () => launchSampleTutorial('guided'));
+  dlg.querySelector('#sampleShowcaseBtn')?.addEventListener('click', () => launchSampleTutorial('showcase'));
   dlg.querySelector('#sampleOpenNowBtn')?.addEventListener('click', openInCurrent);
   dlg.querySelector('#sampleOpenNewSlnBtn')?.addEventListener('click', openAsNewSolution);
 
@@ -855,13 +865,21 @@ export function openSampleSelectorDialog(
         </div>
 
         <div class="wizard-section">
-          <span class="sln-section-label">Launch Options</span>
+          <span class="sln-section-label">Interactive From-Scratch Learning (What · Why · How)</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+            <button type="button" class="btn btn-sm" id="sampleDetailBuildTourBtn">🎓 Start Step-by-Step Build Tour</button>
+            <button type="button" class="btn btn-sm" id="sampleDetailShowcaseBtn">🎬 Watch Auto Showcase</button>
+            <button type="button" class="btn btn-sm" id="sampleDetailHelpBtn">📖 Architecture Help</button>
+          </div>
           <div style="font-size:11.5px;color:var(--text-secondary);line-height:1.5">
-            <strong>▶ Open Sample</strong> loads this sample directly into the active Studio canvas (or switches to its module tab if present in the Enterprise Suite).<br/>
-            <strong>+ Open as New Solution</strong> creates a dedicated, self-contained 1-project Solution so you can edit, verify, save, and export this sample cleanly on its own.
+            <strong>🎓 Build Tour</strong> builds <em>${escapeHtml(preset.title)}</em> live from a blank canvas in your safe Learning Sandbox—explaining <strong>What</strong> each phase adds, <strong>Why</strong> it is structured that way, and <strong>How</strong> LeanUI verifies it.<br/>
+            <strong>▶ Open Sample</strong> loads this sample directly into the active Studio canvas, or <strong>+ New Solution</strong> opens it in a standalone 1-project Solution.
           </div>
         </div>
       `;
+      detailsEl.querySelector('#sampleDetailBuildTourBtn')?.addEventListener('click', () => launchSampleTutorial('guided'));
+      detailsEl.querySelector('#sampleDetailShowcaseBtn')?.addEventListener('click', () => launchSampleTutorial('showcase'));
+      detailsEl.querySelector('#sampleDetailHelpBtn')?.addEventListener('click', () => launchSampleTutorial('help'));
     }
   };
 

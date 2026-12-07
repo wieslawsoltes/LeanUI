@@ -130,15 +130,15 @@ See the complete references:
 
 ---
 
-## Rule 12 · Mandatory Interactive Guided Visual Tutorial, Contextual Feature Help & Automated Showcase (Hard Rule)
+## Rule 12 · Mandatory Interactive Guided Visual Tutorial, Contextual Feature Help, From-Scratch Labs & Automated Showcase (Hard Rule)
 
-Every feature in LeanUI Studio — from basic node graph editing to advanced Lean 4 proofs, `.lui` language tooling, LLVM IR verification, Spatial Canvas, and 45-platform code generation — MUST be immediately discoverable and learnable interactively inside the IDE:
+Every feature and built-in sample project in LeanUI Studio — from basic node graph editing to advanced Lean 4 proofs, `.lui` language tooling, LLVM IR verification, Spatial Canvas, 45-platform code generation, and all 66 sample projects — MUST be immediately discoverable and learnable interactively inside the IDE and in the Docs Portal:
 
 | Pillar | Mandatory Requirement | Enforcement |
 | :--- | :--- | :--- |
-| **1. Guided Visual Tutorial** | Every registered feature MUST include `>= 3` live spotlight coachmark steps targeting real DOM elements with auto-preparation actions (`set_stage`, `focus_dock`, `click`) and interactive `Try It` actions. | `featureTutorialRegistry.auditRule12Coverage()` |
-| **2. Contextual Feature Help** | Every feature MUST ship structured in-IDE help (`summary`, `whenToUse`, `keyConcepts`, `shortcuts`, `proTips`, `docsPath`) reachable from the Learning Hub (`Alt+G`), Dock Panel menus, and Command Palette (`⌘K`). | `packages/core/test/tutorials.test.mjs` |
-| **3. Automated Interactive Showcase** | Every feature MUST provide `>= 3` narrated, self-playing `ShowcaseBeat` animations with live animated pointer cursor, click ripples, and play/pause/speed/scrub controls so users can watch how the feature works hands-free. | `packages/core/test/tutorials.test.mjs` |
-| **4. 100% Surface Coverage** | 100% of `CenterStageMode`s (15/15), 100% of `DockPanelId`s (12/12), and every major Studio workflow MUST have a dedicated `FeatureTutorialModule` in `packages/core/src/tutorials/`. | Automated CI Gate (`npm test -w @leanui/core`) |
+| **1. Deep Guided Visual Tutorial** | Every registered feature & sample MUST include `>= 6` live spotlight coachmark steps targeting real DOM elements with **What / Why / How** callouts, `liveAppHint` guidance, auto-preparation actions (`set_stage`, `focus_dock`, `build_preset_phase`), and interactive `Try It` actions. | `featureTutorialRegistry.auditRule12Coverage()` |
+| **2. Contextual Feature Help** | Every feature MUST ship structured in-IDE help (`summary`, `whenToUse`, `keyConcepts`, `shortcuts`, `proTips`, `docsPath`) reachable from the Learning Hub (`Alt+G`), Dock Panel menus, Sample Gallery, and Command Palette (`⌘K`). | `packages/core/test/tutorials.test.mjs` |
+| **3. Compact Automated Showcase** | Every feature & sample MUST provide `>= 5` narrated, self-playing `ShowcaseBeat` animations driven through the ultra-compact bottom-right draggable & minimizable Mini-Player (`#leanuiShowcaseBar`) with animated cursor & click ripples. | `packages/core/test/tutorials.test.mjs` |
+| **4. 100% Surface & Sample Coverage** | 100% of `CenterStageMode`s (`15/15`), `DockPanelId`s (`12/12`), all `66/66` `PRESET_LIST` Sample Projects, and 6 end-to-end From-Scratch Full-Solution Workshops (`110` total modules) MUST pass CI coverage and mirror into `docs/tutorials/*.md` with captured live Studio screens. | Automated CI Gate (`npm test -w @leanui/core`) |
 
-See the complete guide: **[Interactive Guided Tutorials, Contextual Help & Automated Showcases (Rule 12) →](./guide-guided-tutorials-and-showcases.md)**.
+See the complete guide: **[Interactive Guided Tutorials, Contextual Help & Automated Showcases (Rule 12) →](./guide-guided-tutorials-and-showcases.md)** and the **[Visual Tutorials & From-Scratch Labs Section →](./tutorials-00-visual-tutorials-hub.html)**.

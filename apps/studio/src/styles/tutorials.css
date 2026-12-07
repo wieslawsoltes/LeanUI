@@ -180,6 +180,54 @@
   color: var(--text-muted);
 }
 
+.tut-mode-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 18px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.tut-mode-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  gap: 2px;
+}
+
+.tut-mode-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tut-mode-opt.active {
+  background: var(--text-primary);
+  color: var(--bg-panel);
+  font-weight: 600;
+}
+
+.tut-mode-desc {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
 .tut-progress-bar {
   width: 140px;
   height: 7px;
@@ -554,36 +602,71 @@
 .tut-coachmark {
   position: fixed;
   z-index: 9510;
-  width: min(380px, calc(100vw - 24px));
-  padding: 14px 16px;
-  border-radius: 11px;
+  width: min(328px, calc(100vw - 20px));
+  padding: 10px 12px;
+  border-radius: 10px;
   border: 1px solid var(--border-strong, var(--border));
   background: var(--bg-panel, #ffffff);
   color: var(--text-primary, #18181b);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
   font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+}
+
+.tut-coachmark.is-minimized {
+  width: auto !important;
+  left: auto !important;
+  top: auto !important;
+  right: 14px !important;
+  bottom: 14px !important;
+  padding: 6px 10px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
 }
 
 .tut-coach-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .tut-coach-module {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--signal-focus, #2563eb);
   letter-spacing: 0.02em;
 }
 
+.tut-coach-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  color: var(--text-secondary);
+}
+
+.tut-coach-mode-pill.is-sandbox {
+  border-color: color-mix(in oklab, var(--signal-warning, #b45309) 45%, var(--border));
+  color: var(--signal-warning, #b45309);
+}
+
+.tut-coach-mode-pill.is-live {
+  border-color: color-mix(in oklab, var(--signal-success, #15803d) 45%, var(--border));
+  color: var(--signal-success, #15803d);
+}
+
 .tut-coach-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-primary);
   line-height: 1.3;
@@ -591,36 +674,85 @@
 
 .tut-coach-body {
   margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.45;
   color: var(--text-secondary);
 }
 
 .tut-coach-tip {
-  padding: 7px 10px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.tut-coach-live-hint {
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in oklab, var(--signal-success, #15803d) 38%, var(--border));
+  background: color-mix(in oklab, var(--signal-success, #15803d) 8%, transparent);
+  font-size: 11px;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.tut-whw-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
   border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--bg-surface, var(--bg-card));
-  font-size: 11.5px;
+}
+
+.tut-whw-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 6px;
+  align-items: baseline;
+  font-size: 11px;
+  line-height: 1.38;
+}
+
+.tut-whw-k {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--signal-focus, #2563eb);
+}
+
+.tut-whw-k.is-why {
+  color: var(--signal-warning, #b45309);
+}
+
+.tut-whw-k.is-how {
+  color: var(--signal-success, #15803d);
+}
+
+.tut-whw-v {
   color: var(--text-secondary);
-  line-height: 1.45;
 }
 
 .tut-coach-dots {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .tut-coach-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
   background: var(--border-strong, var(--border));
 }
 
 .tut-coach-dot.is-current {
-  width: 18px;
+  width: 14px;
   background: var(--signal-focus, #2563eb);
 }
 
@@ -633,19 +765,19 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 8px;
+  gap: 5px;
+  padding-top: 6px;
   border-top: 1px solid var(--border);
 }
 
 .tut-coach-nav {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 /* =========================================================================
- * AUTOMATED INTERACTIVE SHOWCASE PLAYER & ANIMATED POINTER CURSOR
+ * ULTRA-COMPACT AUTOMATED SHOWCASE MINI-PLAYER & ANIMATED POINTER CURSOR
  * ========================================================================= */
 
 .tut-showcase-cursor {
@@ -653,12 +785,12 @@
   top: 0;
   left: 0;
   z-index: 9525;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   pointer-events: none;
   transform: translate3d(-100px, -100px, 0);
   transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.32));
 }
 
 .tut-showcase-ripple {
@@ -666,12 +798,12 @@
   top: 0;
   left: 0;
   z-index: 9520;
-  width: 34px;
-  height: 34px;
-  margin-left: -17px;
-  margin-top: -17px;
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  margin-top: -15px;
   border-radius: 999px;
-  border: 2.5px solid var(--signal-focus, #2563eb);
+  border: 2px solid var(--signal-focus, #2563eb);
   background: color-mix(in oklab, var(--signal-focus, #2563eb) 18%, transparent);
   pointer-events: none;
   opacity: 0;
@@ -679,7 +811,7 @@
 }
 
 .tut-showcase-ripple.is-pop {
-  animation: tut-ripple-pop 580ms ease-out forwards;
+  animation: tut-ripple-pop 540ms ease-out forwards;
 }
 
 @keyframes tut-ripple-pop {
@@ -689,76 +821,154 @@
   }
   100% {
     opacity: 0;
-    transform: scale(1.8);
+    transform: scale(1.75);
   }
 }
 
 .tut-showcase-bar {
   position: fixed;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
+  right: 14px;
+  bottom: 12px;
   z-index: 9530;
-  width: min(720px, calc(100vw - 24px));
-  padding: 11px 14px;
-  border-radius: 12px;
+  width: min(448px, calc(100vw - 24px));
+  padding: 6px 9px 7px;
+  border-radius: 9px;
   border: 1px solid var(--border-strong, var(--border));
-  background: var(--bg-panel, #ffffff);
+  background: color-mix(in oklab, var(--bg-panel, #ffffff) 96%, transparent);
+  backdrop-filter: blur(8px);
   color: var(--text-primary, #18181b);
-  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
   font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+  overflow: hidden;
 }
 
-.tut-sc-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.tut-sc-caption {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.35;
-}
-
-.tut-sc-sub {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  margin-top: 2px;
+.tut-showcase-bar.is-minimized {
+  width: auto;
+  max-width: min(260px, calc(100vw - 24px));
+  padding: 5px 8px;
 }
 
 .tut-sc-track {
-  width: 100%;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--border);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  background: color-mix(in oklab, var(--border) 70%, transparent);
   overflow: hidden;
 }
 
 .tut-sc-fill {
   height: 100%;
-  border-radius: 999px;
   background: var(--signal-focus, #2563eb);
-  transition: width 260ms ease;
+  transition: width 240ms ease;
 }
 
-.tut-sc-controls {
+.tut-sc-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tut-sc-drag {
+  cursor: grab;
+  color: var(--text-muted);
+  font-size: 11px;
+  user-select: none;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+
+.tut-sc-drag:active {
+  cursor: grabbing;
+}
+
+.tut-sc-caption {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tut-sc-beat {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--signal-focus, #2563eb) 40%, var(--border));
+  color: var(--signal-focus, #2563eb);
+  background: color-mix(in oklab, var(--signal-focus, #2563eb) 10%, transparent);
 }
 
 .tut-sc-btns {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.tut-sc-ibtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  color: var(--text-primary);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.tut-sc-ibtn:hover {
+  background: var(--bg-hover, color-mix(in oklab, var(--text-primary) 8%, transparent));
+}
+
+.tut-sc-ibtn.is-primary {
+  background: var(--text-primary);
+  color: var(--bg-panel);
+  border-color: var(--text-primary);
+}
+
+.tut-sc-ibtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Floating Sandbox Banner Pill (only shown if user stays in Learning Sandbox after exiting) */
+.tut-sandbox-chip {
+  position: fixed;
+  left: 14px;
+  bottom: 12px;
+  z-index: 9528;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--signal-warning, #b45309) 55%, var(--border));
+  background: var(--bg-panel, #ffffff);
+  color: var(--text-primary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
 }
 
 @media (max-width: 780px) {

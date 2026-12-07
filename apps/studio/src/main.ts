@@ -45,6 +45,7 @@ import {
   applyAutoSizeToNodes,
   applyLayoutMode,
   autoFitGroupFrames,
+  buildPresetPhaseGraph,
   cloneGraph,
   cloneComplexBlockOnTheFly,
   clonePreset,
@@ -1304,7 +1305,7 @@ function refreshAll(opts: { rebuildPreview?: boolean; skipInspector?: boolean } 
   solutionExplorer?.render();
   syncAppTitleInput();
   updateHistoryButtons();
-  if (!state.solutionClosed) {
+  if (!state.solutionClosed && !ideStateManager.isLearningSandboxActive()) {
     scheduleSolutionAutoSave(state.solution);
     ideStateManager.scheduleLiveAutoSave();
   }
@@ -5614,7 +5615,7 @@ function bootstrap(): void {
     requestAnimationFrame(() => callbacks.renderEdges());
   });
 
-  // Initialize Rule 12 Interactive Guided Visual Tutorials, Feature Help & Automated Showcase Player
+  // Initialize Rule 12 Interactive Guided Visual Tutorials, Feature Help, From-Scratch Builder & Compact Showcase Player
   tutorialController.init({
     setStageMode: (mode) => setCenterStageMode(mode),
     focusDockPanel: (panel) => {
@@ -5627,6 +5628,22 @@ function bootstrap(): void {
     loadPreset: (presetKey) => {
       if (presetKey in PRESETS) loadPreset(presetKey as PresetKey);
     },
+    buildPresetPhase: (presetKey, phase) => {
+      const phaseGraph = buildPresetPhaseGraph(presetKey, phase);
+      state.solutionClosed = false;
+      state.presetKey = presetKey;
+      loadSpecGraph(phaseGraph, true);
+      requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
+    },
+    createBlankSolution: (name) => {
+      const sln = createBlankSolution(name || 'Learning Sandbox');
+      state.solutionClosed = false;
+      loadSolution(sln);
+      requestAnimationFrame(() => fitGraphToView(state, callbacks.renderEdges, callbacks));
+    },
+    enterLearningSandbox: (setupFn) => ideStateManager.enterLearningSandbox(setupFn),
+    exitLearningSandbox: () => ideStateManager.exitLearningSandbox(),
+    isLearningSandboxActive: () => ideStateManager.isLearningSandboxActive(),
     openDialog: (dlg) => {
       if (dlg === 'ide_states') openIdeStateManagerDialog();
       else if (dlg === 'samples') openSampleSelector();
@@ -5655,6 +5672,13 @@ function bootstrap(): void {
     const detail = (ev as CustomEvent<{ panelId: Parameters<typeof tutorialController.startForDockPanel>[0]; mode: 'guided' | 'showcase' | 'help' }>).detail;
     if (detail?.panelId) {
       tutorialController.startForDockPanel(detail.panelId, detail.mode || 'guided');
+    }
+  });
+
+  window.addEventListener('leanui:open-sample-tutorial', (ev) => {
+    const detail = (ev as CustomEvent<{ presetKey: PresetKey; mode: 'guided' | 'showcase' | 'help' }>).detail;
+    if (detail?.presetKey) {
+      tutorialController.startForSamplePreset(detail.presetKey, detail.mode || 'guided');
     }
   });
 

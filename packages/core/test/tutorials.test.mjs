@@ -6,27 +6,48 @@ import { fileURLToPath } from 'node:url';
 import {
   BUILTIN_FEATURE_TUTORIALS,
   FeatureTutorialRegistry,
+  PRESET_LIST,
   REQUIRED_TUTORIAL_DOCK_PANELS,
   REQUIRED_TUTORIAL_STAGE_MODES,
+  RULE_12_MIN_GUIDED_STEPS,
+  RULE_12_MIN_SHOWCASE_BEATS,
   TUTORIAL_CATEGORIES,
+  buildPresetPhaseGraph,
   featureTutorialRegistry
 } from '../dist/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DOCS_DIR = path.resolve(__dirname, '../../../docs');
 
-test('Rule 12 Hard CI Gate: 100% of Stage Modes, Dock Panels & Studio Features have Guided Tutorial + Help + Automated Showcase', () => {
+test('Rule 12 Hard CI Gate: 100% of Stage Modes, Dock Panels, Sample Projects & Studio Features have Extended Guided Tutorial + Help + Automated Showcase', () => {
   const audit = featureTutorialRegistry.auditRule12Coverage();
 
   assert.equal(audit.violations.length, 0, `Rule 12 violations found:\n${audit.violations.map((v) => `  - [${v.code}] ${v.moduleId}: ${v.message}`).join('\n')}`);
   assert.equal(audit.ok, true);
   assert.equal(audit.missingStageModes.length, 0, `Missing CenterStageModes: ${audit.missingStageModes.join(', ')}`);
   assert.equal(audit.missingDockPanels.length, 0, `Missing DockPanelIds: ${audit.missingDockPanels.join(', ')}`);
+  assert.equal(audit.missingSampleKeys.length, 0, `Missing Sample Projects: ${audit.missingSampleKeys.join(', ')}`);
   assert.equal(audit.coveredStageModes.length, REQUIRED_TUTORIAL_STAGE_MODES.length);
   assert.equal(audit.coveredDockPanels.length, REQUIRED_TUTORIAL_DOCK_PANELS.length);
-  assert.ok(audit.totalModules >= 38, `Expected >= 38 built-in feature tutorials, got ${audit.totalModules}`);
-  assert.ok(audit.totalSteps >= 114, `Expected >= 114 guided visual steps, got ${audit.totalSteps}`);
-  assert.ok(audit.totalShowcaseBeats >= 114, `Expected >= 114 automated showcase beats, got ${audit.totalShowcaseBeats}`);
+  assert.equal(audit.coveredSampleKeys.length, PRESET_LIST.length);
+  assert.ok(audit.totalModules >= 110, `Expected >= 110 built-in tutorial modules (38 features + 6 from-scratch + 66 samples), got ${audit.totalModules}`);
+  assert.ok(audit.totalSteps >= audit.totalModules * RULE_12_MIN_GUIDED_STEPS, `Expected >= ${audit.totalModules * RULE_12_MIN_GUIDED_STEPS} guided steps, got ${audit.totalSteps}`);
+  assert.ok(audit.totalShowcaseBeats >= audit.totalModules * RULE_12_MIN_SHOWCASE_BEATS, `Expected >= ${audit.totalModules * RULE_12_MIN_SHOWCASE_BEATS} showcase beats, got ${audit.totalShowcaseBeats}`);
+});
+
+test('Rule 12 Progressive From-Scratch Builder: buildPresetPhaseGraph slices presets cleanly from 0 nodes to complete', () => {
+  const blank = buildPresetPhaseGraph('counter', 'blank');
+  const statePhase = buildPresetPhaseGraph('counter', 'state');
+  const logicPhase = buildPresetPhaseGraph('counter', 'logic');
+  const invPhase = buildPresetPhaseGraph('counter', 'invariants');
+  const complete = buildPresetPhaseGraph('counter', 'complete');
+
+  assert.equal(blank.nodes.length, 0);
+  assert.equal(blank.edges.length, 0);
+  assert.ok(statePhase.nodes.length > 0 && statePhase.nodes.length <= logicPhase.nodes.length);
+  assert.ok(logicPhase.nodes.length <= invPhase.nodes.length);
+  assert.ok(invPhase.nodes.length <= complete.nodes.length);
+  assert.ok(complete.nodes.length >= 6 && complete.edges.length > 0);
 });
 
 test('Rule 12 Docs Deep-Link Integrity: every tutorial help.docsPath resolves to an existing markdown document in docs/', () => {
@@ -49,11 +70,13 @@ test('FeatureTutorialRegistry supports category tracks, stage/dock lookup, fuzzy
     assert.ok(mods.length >= 5, `Category "${cat.id}" should have >= 5 modules (got ${mods.length})`);
   }
 
-  // Exact stage & dock lookup
+  // Exact stage, dock & sample lookup
   assert.ok(featureTutorialRegistry.findForStageMode('lui_split').some((m) => m.id === 'stage_lui_split'));
   assert.ok(featureTutorialRegistry.findForStageMode('design_split').some((m) => m.id === 'stage_design_split'));
   assert.ok(featureTutorialRegistry.findForDockPanel('proofs').some((m) => m.id === 'panel_proofs'));
   assert.ok(featureTutorialRegistry.findForDockPanel('scm').some((m) => m.id === 'panel_scm'));
+  assert.equal(featureTutorialRegistry.findForSamplePreset('counter')?.id, 'sample_counter');
+  assert.equal(featureTutorialRegistry.findForSamplePreset('llvm_ir_compiler_workbench')?.id, 'sample_llvm_ir_compiler_workbench');
 
   // Search & difficulty filter
   const llvmHits = featureTutorialRegistry.search('llvm');
@@ -95,4 +118,5 @@ test('FeatureTutorialRegistry supports category tracks, stage/dock lookup, fuzzy
   assert.ok(badAudit.violations.some((v) => v.code === 'TOO_FEW_SHOWCASE_BEATS'));
   assert.ok(badAudit.violations.some((v) => v.code === 'MISSING_STAGE_MODE'));
   assert.ok(badAudit.violations.some((v) => v.code === 'MISSING_DOCK_PANEL'));
+  assert.ok(badAudit.violations.some((v) => v.code === 'MISSING_SAMPLE_PROJECT'));
 });

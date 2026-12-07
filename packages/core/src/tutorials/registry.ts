@@ -1,6 +1,10 @@
+import { PRESET_LIST } from '../presets/index.js';
+import type { PresetKey } from '../types.js';
 import {
   REQUIRED_TUTORIAL_DOCK_PANELS,
   REQUIRED_TUTORIAL_STAGE_MODES,
+  RULE_12_MIN_GUIDED_STEPS,
+  RULE_12_MIN_SHOWCASE_BEATS,
   TUTORIAL_CATEGORIES,
   type FeatureTutorialModule,
   type Rule12CoverageAuditResult,
@@ -43,6 +47,10 @@ export class FeatureTutorialRegistry {
     return this.list().filter((m) => m.dockPanels?.includes(panel));
   }
 
+  public findForSamplePreset(presetKey: PresetKey): FeatureTutorialModule | undefined {
+    return this.list().find((m) => m.samplePresetKey === presetKey || m.id === `sample_${presetKey}`);
+  }
+
   public search(
     query: string,
     filters?: { category?: TutorialCategory | 'all'; difficulty?: TutorialDifficulty | 'all' }
@@ -75,8 +83,9 @@ export class FeatureTutorialRegistry {
 
   /**
    * Rule 12 Hard CI Gate: Verifies that 100% of CenterStageModes, 100% of DockPanels,
-   * and every registered Studio feature module ship a complete Guided Visual Tutorial (>= 3 steps),
-   * Contextual Feature Help, and Automated Interactive Showcase (>= 3 beats).
+   * 100% of PRESET_LIST Sample Projects, and every registered Studio feature module ship
+   * a complete Guided Visual Tutorial (>= 6 steps), Contextual Feature Help, and
+   * Automated Interactive Showcase (>= 5 beats).
    */
   public auditRule12Coverage(): Rule12CoverageAuditResult {
     const all = this.list();
@@ -84,18 +93,20 @@ export class FeatureTutorialRegistry {
     const violations: Rule12Violation[] = [];
     const coveredStages = new Set<TutorialStageModeId>();
     const coveredDocks = new Set<TutorialDockPanelId>();
+    const coveredSamples = new Set<PresetKey>();
     let totalSteps = 0;
     let totalShowcaseBeats = 0;
 
     for (const m of all) {
       for (const sm of m.stageModes || []) coveredStages.add(sm);
       for (const dp of m.dockPanels || []) coveredDocks.add(dp);
+      if (m.samplePresetKey) coveredSamples.add(m.samplePresetKey);
 
-      if (!Array.isArray(m.steps) || m.steps.length < 3) {
+      if (!Array.isArray(m.steps) || m.steps.length < RULE_12_MIN_GUIDED_STEPS) {
         violations.push({
           moduleId: m.id,
           code: 'TOO_FEW_STEPS',
-          message: `Module "${m.id}" has ${m.steps?.length ?? 0} guided steps (minimum 3 required by Rule 12).`
+          message: `Module "${m.id}" has ${m.steps?.length ?? 0} guided steps (minimum ${RULE_12_MIN_GUIDED_STEPS} required by Rule 12).`
         });
       } else {
         totalSteps += m.steps.length;
@@ -140,11 +151,11 @@ export class FeatureTutorialRegistry {
         }
       }
 
-      if (!Array.isArray(m.showcase) || m.showcase.length < 3) {
+      if (!Array.isArray(m.showcase) || m.showcase.length < RULE_12_MIN_SHOWCASE_BEATS) {
         violations.push({
           moduleId: m.id,
           code: 'TOO_FEW_SHOWCASE_BEATS',
-          message: `Module "${m.id}" has ${m.showcase?.length ?? 0} showcase beats (minimum 3 required by Rule 12).`
+          message: `Module "${m.id}" has ${m.showcase?.length ?? 0} showcase beats (minimum ${RULE_12_MIN_SHOWCASE_BEATS} required by Rule 12).`
         });
       } else {
         totalShowcaseBeats += m.showcase.length;
@@ -178,6 +189,16 @@ export class FeatureTutorialRegistry {
       });
     }
 
+    const requiredSampleKeys: PresetKey[] = PRESET_LIST.map((p) => p.key);
+    const missingSampleKeys = requiredSampleKeys.filter((k) => !coveredSamples.has(k));
+    for (const sk of missingSampleKeys) {
+      violations.push({
+        moduleId: `sample:${sk}`,
+        code: 'MISSING_SAMPLE_PROJECT',
+        message: `Sample preset "${sk}" has no registered Rule 12 from-scratch build tutorial, help & showcase module.`
+      });
+    }
+
     return {
       ok: violations.length === 0,
       totalModules: all.length,
@@ -187,6 +208,8 @@ export class FeatureTutorialRegistry {
       missingStageModes,
       coveredDockPanels: [...coveredDocks],
       missingDockPanels,
+      coveredSampleKeys: [...coveredSamples],
+      missingSampleKeys,
       violations
     };
   }

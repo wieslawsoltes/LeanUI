@@ -1,18 +1,28 @@
 /**
- * LeanUI Rule 12: Interactive Guided Visual Tutorial, Contextual Feature Help
- * & Automated Interactive Showcase Player Engine.
+ * LeanUI Rule 12: Interactive Guided Visual Tutorial, Contextual Feature Help,
+ * From-Scratch Solution Builder & Ultra-Compact Automated Showcase Engine.
+ *
+ * Supports two workspace modes:
+ * - Learning Sandbox (`'sandbox'`): non-destructively snapshots the user's real live workspace,
+ *   suspends live auto-save, runs curated/from-scratch step-by-step builds, and restores the exact
+ *   live workspace on finish or exit (while preserving tutorial progress).
+ * - Live Workspace Assist (`'live'`): stays inside the user's current open app without ever
+ *   overwriting their solution, surfacing tailored "In Your App" guidance on every step.
  */
 import {
   TUTORIAL_CATEGORIES,
   escapeHtml,
   featureTutorialRegistry,
+  type BuildPresetPhase,
   type FeatureTutorialModule,
+  type PresetKey,
   type TutorialAction,
   type TutorialCategory,
   type TutorialDifficulty,
   type TutorialDockPanelId,
   type TutorialProgressSnapshot,
-  type TutorialStageModeId
+  type TutorialStageModeId,
+  type TutorialWorkspaceMode
 } from '@leanui/core';
 import { showToast } from './dom.js';
 import { notifyIdeStateDirty } from './ide-state-events.js';
@@ -25,6 +35,11 @@ export interface StudioTutorialHostBridge {
   focusDockPanel: (panel: TutorialDockPanelId) => void;
   selectNodeByIndex: (index: number) => void;
   loadPreset: (presetKey: string) => void;
+  buildPresetPhase: (presetKey: PresetKey, phase: BuildPresetPhase) => void;
+  createBlankSolution: (name: string) => void;
+  enterLearningSandbox: (setupFn?: () => void) => Promise<boolean>;
+  exitLearningSandbox: () => Promise<boolean>;
+  isLearningSandboxActive: () => boolean;
   openDialog: (dialog: 'ide_states' | 'samples' | 'export_wizard' | 'design_interop' | 'shortcuts' | 'command_palette') => void;
   closeDialogs: () => void;
   getCurrentStageMode: () => TutorialStageModeId;
@@ -36,6 +51,11 @@ class StudioTutorialController {
   private completedIds = new Set<string>();
   private lastOpenedModuleId: string | null = null;
   private showcaseSpeed = 1;
+  private workspaceMode: TutorialWorkspaceMode = 'sandbox';
+
+  // Sandbox session tracking
+  private sandboxEnteredByTutorial = false;
+  private sandboxChipEl: HTMLDivElement | null = null;
 
   // Hub modal state
   private hubDialog: HTMLDialogElement | null = null;
@@ -46,6 +66,7 @@ class StudioTutorialController {
 
   // Active Guided Tutorial state
   private activeTutorial: { module: FeatureTutorialModule; stepIndex: number } | null = null;
+  private coachMinimized = false;
   private spotlightEl: HTMLDivElement | null = null;
   private coachmarkEl: HTMLDivElement | null = null;
 
@@ -57,6 +78,8 @@ class StudioTutorialController {
     timerId: number | null;
     runToken: number;
   } | null = null;
+  private showcaseMinimized = false;
+  private showcaseCustomPos: { left: number; top: number } | null = null;
   private showcaseBarEl: HTMLDivElement | null = null;
   private showcaseCursorEl: HTMLDivElement | null = null;
   private showcaseRippleEl: HTMLDivElement | null = null;
@@ -73,6 +96,17 @@ class StudioTutorialController {
     }
   }
 
+  public getWorkspaceMode(): TutorialWorkspaceMode {
+    return this.workspaceMode;
+  }
+
+  public setWorkspaceMode(mode: TutorialWorkspaceMode): void {
+    if (this.workspaceMode === mode) return;
+    this.workspaceMode = mode;
+    this.persistLocalProgress();
+    if (this.hubDialog?.open) this.renderHub();
+  }
+
   private loadLocalProgress(): void {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -86,6 +120,9 @@ class StudioTutorialController {
       }
       if (typeof parsed.showcaseSpeed === 'number' && SPEED_OPTIONS.includes(parsed.showcaseSpeed as (typeof SPEED_OPTIONS)[number])) {
         this.showcaseSpeed = parsed.showcaseSpeed;
+      }
+      if (parsed.workspaceMode === 'sandbox' || parsed.workspaceMode === 'live') {
+        this.workspaceMode = parsed.workspaceMode;
       }
     } catch {
       // ignore storage errors
@@ -106,7 +143,8 @@ class StudioTutorialController {
     return {
       completedIds: [...this.completedIds],
       lastOpenedModuleId: this.lastOpenedModuleId,
-      showcaseSpeed: this.showcaseSpeed
+      showcaseSpeed: this.showcaseSpeed,
+      workspaceMode: this.workspaceMode
     };
   }
 
@@ -120,6 +158,9 @@ class StudioTutorialController {
     }
     if (typeof snapshot.showcaseSpeed === 'number' && SPEED_OPTIONS.includes(snapshot.showcaseSpeed as (typeof SPEED_OPTIONS)[number])) {
       this.showcaseSpeed = snapshot.showcaseSpeed;
+    }
+    if (snapshot.workspaceMode === 'sandbox' || snapshot.workspaceMode === 'live') {
+      this.workspaceMode = snapshot.workspaceMode;
     }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.captureProgress()));
@@ -138,6 +179,81 @@ class StudioTutorialController {
     }
   }
 
+  private syncSandboxChip(): void {
+    const inSandbox = Boolean(this.bridge?.isLearningSandboxActive());
+    if (!inSandbox) {
+      if (this.sandboxChipEl) this.sandboxChipEl.hidden = true;
+      return;
+    }
+    if (!this.sandboxChipEl || !document.body.contains(this.sandboxChipEl)) {
+      const chip = document.createElement('div');
+      chip.id = 'leanuiSandboxChip';
+      chip.className = 'tut-sandbox-chip';
+      chip.setAttribute('role', 'status');
+      document.body.appendChild(chip);
+      this.sandboxChipEl = chip;
+    }
+    this.sandboxChipEl.hidden = false;
+    this.sandboxChipEl.innerHTML = `
+      <span>🧪 Learning Sandbox</span>
+      <button type="button" class="tut-btn tut-btn-xs" id="tutSandboxRestoreBtn" title="Exit Learning Sandbox and restore your real live app">↺ Restore My App</button>
+    `;
+    this.sandboxChipEl.querySelector('#tutSandboxRestoreBtn')?.addEventListener('click', () => {
+      void this.exitSessionAndRestoreSandbox(true);
+    });
+  }
+
+  private async ensureSandboxForModule(mod: FeatureTutorialModule): Promise<void> {
+    if (!this.bridge) return;
+    if (this.workspaceMode !== 'sandbox') {
+      this.syncSandboxChip();
+      return;
+    }
+    if (!this.bridge.isLearningSandboxActive()) {
+      const entered = await this.bridge.enterLearningSandbox();
+      if (entered || this.bridge.isLearningSandboxActive()) {
+        this.sandboxEnteredByTutorial = true;
+      }
+    }
+    // Prepare initial learning canvas if module declares a preset and first step doesn't override it
+    const firstActions = mod.steps[0]?.prepareActions || [];
+    const firstMutatesGraph = firstActions.some(
+      (a) => a.kind === 'build_preset_phase' || a.kind === 'load_preset' || a.kind === 'create_blank_solution'
+    );
+    if (!firstMutatesGraph) {
+      if (mod.startsFromBlankSandbox) {
+        this.bridge.createBlankSolution(mod.shortTitle);
+        await this.delay(90);
+      } else if (mod.learningPresetKey) {
+        this.bridge.loadPreset(mod.learningPresetKey);
+        await this.delay(110);
+      }
+    }
+    this.syncSandboxChip();
+  }
+
+  public async exitSessionAndRestoreSandbox(showNotice = true): Promise<void> {
+    this.stopGuidedTutorial({ keepSandbox: true });
+    this.stopAutomatedShowcase({ keepSandbox: true });
+    if (this.bridge?.isLearningSandboxActive()) {
+      await this.bridge.exitLearningSandbox();
+      this.sandboxEnteredByTutorial = false;
+      this.syncSandboxChip();
+      if (showNotice) showToast('↺ Restored your live workspace');
+    }
+  }
+
+  private async restoreSandboxIfOwned(): Promise<void> {
+    if (this.sandboxEnteredByTutorial && this.bridge?.isLearningSandboxActive()) {
+      await this.bridge.exitLearningSandbox();
+      this.sandboxEnteredByTutorial = false;
+      this.syncSandboxChip();
+      showToast('↺ Restored your live workspace');
+    } else {
+      this.syncSandboxChip();
+    }
+  }
+
   private bindGlobalEvents(): void {
     if (this.globalKeysBound || typeof window === 'undefined') return;
     this.globalKeysBound = true;
@@ -146,7 +262,7 @@ class StudioTutorialController {
       if (this.activeTutorial) {
         if (e.key === 'Escape') {
           e.preventDefault();
-          this.stopGuidedTutorial();
+          void this.stopGuidedTutorial();
         } else if (e.key === 'ArrowRight') {
           e.preventDefault();
           void this.advanceGuidedStep(1);
@@ -157,7 +273,7 @@ class StudioTutorialController {
       } else if (this.activeShowcase) {
         if (e.key === 'Escape') {
           e.preventDefault();
-          this.stopAutomatedShowcase();
+          void this.stopAutomatedShowcase();
         } else if (e.key === ' ') {
           const activeTag = (document.activeElement?.tagName || '').toLowerCase();
           if (activeTag !== 'input' && activeTag !== 'textarea' && activeTag !== 'button') {
@@ -195,6 +311,8 @@ class StudioTutorialController {
 
   private async runActions(actions?: TutorialAction[]): Promise<void> {
     if (!actions || actions.length === 0 || !this.bridge) return;
+    const protectLiveApp = this.workspaceMode === 'live';
+
     for (const act of actions) {
       switch (act.kind) {
         case 'set_stage':
@@ -210,8 +328,22 @@ class StudioTutorialController {
           await this.delay(60);
           break;
         case 'load_preset':
-          this.bridge.loadPreset(act.presetKey);
-          await this.delay(140);
+          if (!protectLiveApp) {
+            this.bridge.loadPreset(act.presetKey);
+            await this.delay(140);
+          }
+          break;
+        case 'build_preset_phase':
+          if (!protectLiveApp) {
+            this.bridge.buildPresetPhase(act.presetKey, act.phase);
+            await this.delay(140);
+          }
+          break;
+        case 'create_blank_solution':
+          if (!protectLiveApp) {
+            this.bridge.createBlankSolution(act.name);
+            await this.delay(120);
+          }
           break;
         case 'open_dialog':
           this.bridge.openDialog(act.dialog);
@@ -268,8 +400,8 @@ class StudioTutorialController {
     view?: 'grid' | 'help';
     category?: TutorialCategory | 'all';
   }): void {
-    this.stopGuidedTutorial();
-    this.stopAutomatedShowcase();
+    void this.stopGuidedTutorial({ keepSandbox: true });
+    void this.stopAutomatedShowcase({ keepSandbox: true });
     if (opts?.category) this.selectedCategory = opts.category;
     if (opts?.moduleId && opts.view === 'help') {
       this.hubView = { kind: 'help', moduleId: opts.moduleId };
@@ -314,6 +446,17 @@ class StudioTutorialController {
     else void this.startGuidedTutorial(hit.id);
   }
 
+  public startForSamplePreset(presetKey: PresetKey, mode: 'guided' | 'showcase' | 'help' = 'guided'): void {
+    const hit = featureTutorialRegistry.findForSamplePreset(presetKey);
+    if (!hit) {
+      this.openHub({ category: 'sample_projects' });
+      return;
+    }
+    if (mode === 'help') this.openHelpForFeature(hit.id);
+    else if (mode === 'showcase') void this.startAutomatedShowcase(hit.id);
+    else void this.startGuidedTutorial(hit.id);
+  }
+
   private renderHub(): void {
     const dlg = this.hubDialog;
     if (!dlg) return;
@@ -336,30 +479,54 @@ class StudioTutorialController {
     });
 
     const helpMod = this.hubView.kind === 'help' ? featureTutorialRegistry.get(this.hubView.moduleId) : undefined;
+    const inSandbox = Boolean(this.bridge?.isLearningSandboxActive());
 
     dlg.innerHTML = `
       <div class="tut-shell">
         <header class="tut-head">
           <div class="tut-head-left">
             <div class="tut-title-row">
-              <h2 class="tut-title">🎓 Guided Visual Tutorials, Help &amp; Automated Showcases</h2>
-              <span class="tut-badge is-ok" title="Rule 12 Hard CI Gate: 100% Stage Mode & Dock Panel Coverage">✓ Rule 12 · ${audit.totalModules}/${audit.totalModules} Features (100%)</span>
-              <span class="tut-badge">${audit.coveredStageModes.length} Stages · ${audit.coveredDockPanels.length} Panels</span>
+              <h2 class="tut-title">🎓 Guided Visual Tutorials, From-Scratch Labs &amp; Automated Showcases</h2>
+              <span class="tut-badge is-ok" title="Rule 12 Hard CI Gate: 100% Stage Modes, Dock Panels & Sample Projects Coverage">✓ Rule 12 · ${audit.totalModules}/${audit.totalModules} (100%)</span>
+              <span class="tut-badge">${audit.coveredStageModes.length} Stages · ${audit.coveredDockPanels.length} Panels · ${audit.coveredSampleKeys.length} Samples</span>
             </div>
-            <p class="tut-subtitle">Interactive step-by-step spotlights, contextual feature help &amp; hands-free animated showcases from basics to formal Lean 4 &amp; LLVM IR.</p>
+            <p class="tut-subtitle">Deep multi-step spotlights, What/Why/How from-scratch builds for every feature &amp; all ${audit.coveredSampleKeys.length} sample projects, plus compact hands-free showcases.</p>
           </div>
           <div class="tut-head-acts">
-            <button type="button" class="tut-btn tut-btn-primary" id="tutQuickStartBtn">▶ Start Beginner Tour</button>
+            <button type="button" class="tut-btn tut-btn-focus" id="tutScratchStartBtn" title="Build a complete verified app from 0 nodes">⚡ Build From Scratch</button>
+            <button type="button" class="tut-btn tut-btn-primary" id="tutQuickStartBtn">▶ Beginner Tour</button>
             <button type="button" class="tut-btn" id="tutCloseHubBtn" aria-label="Close Tutorials Hub">✕</button>
           </div>
         </header>
+
+        <div class="tut-mode-bar" role="region" aria-label="Learning Workspace Mode">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <strong style="font-size:11.5px">Workspace Mode:</strong>
+            <div class="tut-mode-seg" role="radiogroup" aria-label="Choose Sandbox or Live Workspace Mode">
+              <button type="button" class="tut-mode-opt${this.workspaceMode === 'sandbox' ? ' active' : ''}" data-tut-mode="sandbox" aria-checked="${this.workspaceMode === 'sandbox'}" role="radio">🧪 Learning Sandbox</button>
+              <button type="button" class="tut-mode-opt${this.workspaceMode === 'live' ? ' active' : ''}" data-tut-mode="live" aria-checked="${this.workspaceMode === 'live'}" role="radio">⚡ Live App Assist</button>
+            </div>
+            <span class="tut-mode-desc">
+              ${
+                this.workspaceMode === 'sandbox'
+                  ? 'Safely snapshots your live app, builds lessons in an isolated sandbox, and auto-restores your real app on exit.'
+                  : 'Stays inside your open app without replacing any nodes—adds tailored "In Your App" guidance to solve real tasks.'
+              }
+            </span>
+          </div>
+          ${
+            inSandbox
+              ? `<button type="button" class="tut-btn tut-btn-xs" id="tutHubRestoreSandboxBtn">↺ Restore My Live App</button>`
+              : ''
+          }
+        </div>
 
         <div class="tut-progress-strip">
           <div class="tut-context-cta">
             <span class="tut-badge is-focus">Active View: ${escapeHtml(currentStage)}</span>
             <span><strong>${escapeHtml(contextMod.shortTitle)}</strong></span>
             <button type="button" class="tut-btn tut-btn-xs tut-btn-focus" data-tut-start="${escapeHtml(contextMod.id)}">▶ Guided Tour</button>
-            <button type="button" class="tut-btn tut-btn-xs" data-tut-showcase="${escapeHtml(contextMod.id)}">🎬 Watch Showcase</button>
+            <button type="button" class="tut-btn tut-btn-xs" data-tut-showcase="${escapeHtml(contextMod.id)}">🎬 Showcase</button>
             <button type="button" class="tut-btn tut-btn-xs" data-tut-help="${escapeHtml(contextMod.id)}">📖 Help</button>
           </div>
           <div class="tut-progress-right">
@@ -372,7 +539,7 @@ class StudioTutorialController {
           <aside class="tut-sidebar" aria-label="Curriculum tracks">
             <div class="tut-side-label">Learning Tracks</div>
             <button type="button" class="tut-cat-btn${this.selectedCategory === 'all' && this.hubView.kind === 'grid' ? ' active' : ''}" data-tut-cat="all">
-              <span>All Features</span>
+              <span>All Modules</span>
               <span class="tut-cat-count${completedCount === allModules.length ? ' is-done' : ''}">${completedCount}/${allModules.length}</span>
             </button>
             ${catProgress
@@ -391,7 +558,7 @@ class StudioTutorialController {
                 ? this.renderHelpDetailHtml(helpMod)
                 : `
                 <div class="tut-toolbar">
-                  <input type="search" id="tutSearchInput" class="tut-search" value="${escapeHtml(this.searchQuery)}" placeholder="Search all ${allModules.length} features (e.g., split, .lui, llvm, figma, proofs, vcs, 3d)…" autocomplete="off" />
+                  <input type="search" id="tutSearchInput" class="tut-search" value="${escapeHtml(this.searchQuery)}" placeholder="Search all ${allModules.length} features, from-scratch labs &amp; 66 sample builds (e.g., scratch, llvm, figma, shader, crm)…" autocomplete="off" />
                   <div class="tut-diff-chips" role="group" aria-label="Filter by difficulty">
                     ${(['all', 'beginner', 'intermediate', 'advanced'] as const)
                       .map(
@@ -406,15 +573,21 @@ class StudioTutorialController {
                     ${filtered
                       .map((mod) => {
                         const done = this.completedIds.has(mod.id);
+                        const extraBadge = mod.startsFromBlankSandbox
+                          ? `<span class="tut-badge is-focus" style="padding:1px 6px;font-size:10px">⚡ From Scratch</span>`
+                          : '';
                         return `<article class="tut-card${done ? ' is-completed' : ''}" data-tut-card="${escapeHtml(mod.id)}">
                           <div class="tut-card-top">
-                            <span class="tut-diff is-${mod.difficulty}">${escapeHtml(mod.difficulty)}</span>
-                            <span class="tut-card-meta">${done ? '<strong style="color:var(--signal-success)">✓ Completed</strong> · ' : ''}${mod.estimatedMinutes} min · ${mod.steps.length} steps</span>
+                            <div style="display:flex;align-items:center;gap:5px">
+                              <span class="tut-diff is-${mod.difficulty}">${escapeHtml(mod.difficulty)}</span>
+                              ${extraBadge}
+                            </div>
+                            <span class="tut-card-meta">${done ? '<strong style="color:var(--signal-success)">✓ Done</strong> · ' : ''}${mod.estimatedMinutes}m · ${mod.steps.length} steps</span>
                           </div>
                           <h3 class="tut-card-title">${escapeHtml(mod.title)}</h3>
                           <p class="tut-card-tagline">${escapeHtml(mod.tagline)}</p>
                           <div class="tut-card-acts">
-                            <button type="button" class="tut-btn tut-btn-xs tut-btn-primary" data-tut-start="${escapeHtml(mod.id)}">▶ Guided Tour</button>
+                            <button type="button" class="tut-btn tut-btn-xs tut-btn-primary" data-tut-start="${escapeHtml(mod.id)}">▶ Guided (${mod.steps.length})</button>
                             <button type="button" class="tut-btn tut-btn-xs" data-tut-showcase="${escapeHtml(mod.id)}">🎬 Showcase (${mod.showcase.length})</button>
                             <button type="button" class="tut-btn tut-btn-xs" data-tut-help="${escapeHtml(mod.id)}">📖 Help</button>
                           </div>
@@ -429,7 +602,7 @@ class StudioTutorialController {
         </div>
 
         <footer class="tut-foot">
-          <span>Shortcut: <kbd class="tut-kbd">Alt+G</kbd> opens Learning Hub · Right-click any Dock Tab for contextual Panel Tutorial &amp; Showcase</span>
+          <span>Shortcut: <kbd class="tut-kbd">Alt+G</kbd> Learning Hub · Right-click any Dock Tab or open Samples Gallery for 1-click Build Tours</span>
           <div style="display:flex;align-items:center;gap:8px">
             ${completedCount > 0 ? `<button type="button" class="tut-btn tut-btn-xs" id="tutResetProgressBtn">↺ Reset Progress</button>` : ''}
             <a class="tut-btn tut-btn-xs" href="./docs/guide-guided-tutorials-and-showcases.html" target="_blank" rel="noopener" style="text-decoration:none">📚 Rule 12 Docs ↗</a>
@@ -449,7 +622,7 @@ class StudioTutorialController {
 
     return `
       <div class="tut-toolbar">
-        <button type="button" class="tut-btn tut-btn-xs" id="tutBackToGridBtn">← All Features</button>
+        <button type="button" class="tut-btn tut-btn-xs" id="tutBackToGridBtn">← All Modules</button>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           <button type="button" class="tut-btn tut-btn-xs tut-btn-primary" data-tut-start="${escapeHtml(mod.id)}">▶ Start Guided Visual Tutorial (${mod.steps.length} steps)</button>
           <button type="button" class="tut-btn tut-btn-xs tut-btn-focus" data-tut-showcase="${escapeHtml(mod.id)}">🎬 Watch Automated Showcase (${mod.showcase.length} beats)</button>
@@ -462,6 +635,7 @@ class StudioTutorialController {
             <div class="tut-title-row">
               <span class="tut-diff is-${mod.difficulty}">${escapeHtml(mod.difficulty)}</span>
               <span class="tut-badge">${mod.estimatedMinutes} min</span>
+              ${mod.startsFromBlankSandbox ? `<span class="tut-badge is-focus">⚡ Builds From Blank Canvas</span>` : ''}
               ${done ? `<span class="tut-badge is-ok">✓ Completed</span>` : ''}
             </div>
             <h3 style="margin:2px 0 0;font-size:16px">${escapeHtml(mod.title)}</h3>
@@ -470,7 +644,7 @@ class StudioTutorialController {
           </div>
 
           <section class="tut-help-section">
-            <h4>Key Concepts</h4>
+            <h4>Key Concepts (What · Why · How)</h4>
             <div class="tut-concept-list">
               ${mod.help.keyConcepts
                 .map(
@@ -504,7 +678,18 @@ class StudioTutorialController {
           <section class="tut-help-section">
             <h4>Interactive Walkthrough Steps (${mod.steps.length})</h4>
             <ol class="tut-tips-list">
-              ${mod.steps.map((st) => `<li><strong>${escapeHtml(st.title)}</strong> — ${escapeHtml(st.body)}</li>`).join('')}
+              ${mod.steps
+                .map((st) => {
+                  const whw = [
+                    st.what ? `<em>What:</em> ${escapeHtml(st.what)}` : '',
+                    st.why ? `<em>Why:</em> ${escapeHtml(st.why)}` : '',
+                    st.how ? `<em>How:</em> ${escapeHtml(st.how)}` : ''
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+                  return `<li><strong>${escapeHtml(st.title)}</strong> — ${escapeHtml(st.body)}${whw ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${whw}</div>` : ''}</li>`;
+                })
+                .join('')}
             </ol>
           </section>
 
@@ -537,6 +722,15 @@ class StudioTutorialController {
       dlg.close();
       void this.startGuidedTutorial('getting_started_tour');
     });
+    dlg.querySelector('#tutScratchStartBtn')?.addEventListener('click', () => {
+      dlg.close();
+      void this.startGuidedTutorial('scratch_verified_counter_app');
+    });
+    dlg.querySelector('#tutHubRestoreSandboxBtn')?.addEventListener('click', () => {
+      void this.exitSessionAndRestoreSandbox(true).then(() => {
+        if (this.hubDialog?.open) this.renderHub();
+      });
+    });
     dlg.querySelector('#tutBackToGridBtn')?.addEventListener('click', () => {
       this.hubView = { kind: 'grid' };
       this.renderHub();
@@ -546,6 +740,13 @@ class StudioTutorialController {
       this.persistLocalProgress();
       this.renderHub();
       showToast('↺ Reset guided tutorial progress');
+    });
+
+    dlg.querySelectorAll<HTMLButtonElement>('[data-tut-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const mode = b.dataset.tutMode === 'live' ? 'live' : 'sandbox';
+        this.setWorkspaceMode(mode);
+      });
     });
 
     const searchInput = dlg.querySelector<HTMLInputElement>('#tutSearchInput');
@@ -604,7 +805,7 @@ class StudioTutorialController {
   }
 
   /* =========================================================================
-   * INTERACTIVE GUIDED VISUAL TUTORIAL (SPOTLIGHT + COACHMARK)
+   * INTERACTIVE GUIDED VISUAL TUTORIAL (COMPACT COLLAPSIBLE COACHMARK)
    * ========================================================================= */
 
   private ensureSpotlightElements(): { ring: HTMLDivElement; card: HTMLDivElement } {
@@ -632,9 +833,11 @@ class StudioTutorialController {
   public async startGuidedTutorial(moduleId: string, startStep = 0): Promise<void> {
     const mod = featureTutorialRegistry.get(moduleId);
     if (!mod) return;
-    this.stopAutomatedShowcase();
+    await this.stopAutomatedShowcase({ keepSandbox: true });
     if (this.hubDialog?.open) this.hubDialog.close();
     this.lastOpenedModuleId = mod.id;
+    this.coachMinimized = false;
+    await this.ensureSandboxForModule(mod);
     this.activeTutorial = {
       module: mod,
       stepIndex: Math.max(0, Math.min(mod.steps.length - 1, startStep))
@@ -642,10 +845,17 @@ class StudioTutorialController {
     await this.renderActiveGuidedStep();
   }
 
-  public stopGuidedTutorial(): void {
+  public async stopGuidedTutorial(opts?: { keepSandbox?: boolean }): Promise<void> {
     this.activeTutorial = null;
+    this.coachMinimized = false;
     if (this.spotlightEl) this.spotlightEl.hidden = true;
-    if (this.coachmarkEl) this.coachmarkEl.hidden = true;
+    if (this.coachmarkEl) {
+      this.coachmarkEl.classList.remove('is-minimized');
+      this.coachmarkEl.hidden = true;
+    }
+    if (!opts?.keepSandbox) {
+      await this.restoreSandboxIfOwned();
+    }
   }
 
   private async advanceGuidedStep(delta: number): Promise<void> {
@@ -656,7 +866,7 @@ class StudioTutorialController {
     if (next >= module.steps.length) {
       this.completedIds.add(module.id);
       this.persistLocalProgress();
-      this.stopGuidedTutorial();
+      await this.stopGuidedTutorial();
       showToast(`✓ Completed Guided Tutorial: ${module.shortTitle}`);
       return;
     }
@@ -675,18 +885,57 @@ class StudioTutorialController {
 
     const { ring, card } = this.ensureSpotlightElements();
     ring.classList.remove('is-showcase-mode');
-    ring.hidden = false;
+    ring.hidden = this.coachMinimized;
     card.hidden = false;
+    card.classList.toggle('is-minimized', this.coachMinimized);
 
     const isLast = stepIndex === module.steps.length - 1;
+    const inSandbox = Boolean(this.bridge?.isLearningSandboxActive());
+
+    if (this.coachMinimized) {
+      card.innerHTML = `
+        <span class="tut-coach-module">🎓 ${stepIndex + 1}/${module.steps.length} · ${escapeHtml(module.shortTitle)}</span>
+        <button type="button" class="tut-sc-ibtn" id="tutCoachMinBtn" title="Expand coachmark">+</button>
+        <button type="button" class="tut-sc-ibtn is-primary" id="tutCoachNextBtn" title="${isLast ? 'Finish' : 'Next step'}">${isLast ? '✓' : '→'}</button>
+        <button type="button" class="tut-sc-ibtn" id="tutCoachCloseBtn" title="Exit tutorial (Esc)">✕</button>
+      `;
+      card.querySelector('#tutCoachMinBtn')?.addEventListener('click', () => {
+        this.coachMinimized = false;
+        void this.renderActiveGuidedStep();
+      });
+      card.querySelector('#tutCoachNextBtn')?.addEventListener('click', () => void this.advanceGuidedStep(1));
+      card.querySelector('#tutCoachCloseBtn')?.addEventListener('click', () => void this.stopGuidedTutorial());
+      this.syncSandboxChip();
+      return;
+    }
+
+    const whwRows = [
+      step.what ? `<div class="tut-whw-row"><span class="tut-whw-k">What</span><span class="tut-whw-v">${escapeHtml(step.what)}</span></div>` : '',
+      step.why ? `<div class="tut-whw-row"><span class="tut-whw-k is-why">Why</span><span class="tut-whw-v">${escapeHtml(step.why)}</span></div>` : '',
+      step.how ? `<div class="tut-whw-row"><span class="tut-whw-k is-how">How</span><span class="tut-whw-v">${escapeHtml(step.how)}</span></div>` : ''
+    ].filter(Boolean);
+
+    const liveHintText =
+      this.workspaceMode === 'live'
+        ? step.liveAppHint || 'Live App Assist active: your open solution is untouched—apply this step directly on your own nodes & panels.'
+        : '';
+
     card.innerHTML = `
       <div class="tut-coach-top">
-        <span class="tut-coach-module">🎓 ${escapeHtml(module.shortTitle)} · Step ${stepIndex + 1}/${module.steps.length}</span>
-        <button type="button" class="tut-btn tut-btn-xs" id="tutCoachCloseBtn" title="Exit tutorial (Esc)" aria-label="Exit tutorial">✕</button>
+        <div style="display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap">
+          <span class="tut-coach-module">🎓 ${escapeHtml(module.shortTitle)} · ${stepIndex + 1}/${module.steps.length}</span>
+          <span class="tut-coach-mode-pill ${inSandbox ? 'is-sandbox' : 'is-live'}">${inSandbox ? '🧪 Sandbox' : '⚡ Live App'}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:3px;flex-shrink:0">
+          <button type="button" class="tut-sc-ibtn" id="tutCoachMinBtn" title="Minimize coachmark" aria-label="Minimize coachmark">−</button>
+          <button type="button" class="tut-sc-ibtn" id="tutCoachCloseBtn" title="Exit tutorial (Esc)" aria-label="Exit tutorial">✕</button>
+        </div>
       </div>
       <h3 class="tut-coach-title">${escapeHtml(step.title)}</h3>
       <p class="tut-coach-body">${escapeHtml(step.body)}</p>
-      ${step.shortcut ? `<div><span style="font-size:11px;color:var(--text-muted)">Shortcut: </span><kbd class="tut-kbd">${escapeHtml(step.shortcut)}</kbd></div>` : ''}
+      ${whwRows.length > 0 ? `<div class="tut-whw-grid">${whwRows.join('')}</div>` : ''}
+      ${liveHintText ? `<div class="tut-coach-live-hint"><strong>⚡ In Your App:</strong> ${escapeHtml(liveHintText)}</div>` : ''}
+      ${step.shortcut ? `<div><span style="font-size:10.5px;color:var(--text-muted)">Shortcut: </span><kbd class="tut-kbd">${escapeHtml(step.shortcut)}</kbd></div>` : ''}
       ${step.tip ? `<div class="tut-coach-tip">💡 ${escapeHtml(step.tip)}</div>` : ''}
       ${
         step.tryItLabel && step.tryItActions?.length
@@ -703,15 +952,19 @@ class StudioTutorialController {
             .join('')}
         </div>
         <div class="tut-coach-nav">
-          <button type="button" class="tut-btn tut-btn-xs" id="tutCoachHelpBtn" title="Open Contextual Feature Help">📖</button>
-          <button type="button" class="tut-btn tut-btn-xs" id="tutCoachShowcaseBtn" title="Watch Hands-Free Automated Showcase">🎬</button>
-          ${stepIndex > 0 ? `<button type="button" class="tut-btn tut-btn-xs" id="tutCoachPrevBtn">← Back</button>` : ''}
+          <button type="button" class="tut-sc-ibtn" id="tutCoachHelpBtn" title="Open Contextual Feature Help">📖</button>
+          <button type="button" class="tut-sc-ibtn" id="tutCoachShowcaseBtn" title="Watch Hands-Free Automated Showcase">🎬</button>
+          ${stepIndex > 0 ? `<button type="button" class="tut-btn tut-btn-xs" id="tutCoachPrevBtn">←</button>` : ''}
           <button type="button" class="tut-btn tut-btn-xs tut-btn-primary" id="tutCoachNextBtn">${isLast ? '✓ Finish' : 'Next →'}</button>
         </div>
       </div>
     `;
 
-    card.querySelector('#tutCoachCloseBtn')?.addEventListener('click', () => this.stopGuidedTutorial());
+    card.querySelector('#tutCoachMinBtn')?.addEventListener('click', () => {
+      this.coachMinimized = true;
+      void this.renderActiveGuidedStep();
+    });
+    card.querySelector('#tutCoachCloseBtn')?.addEventListener('click', () => void this.stopGuidedTutorial());
     card.querySelector('#tutCoachPrevBtn')?.addEventListener('click', () => void this.advanceGuidedStep(-1));
     card.querySelector('#tutCoachNextBtn')?.addEventListener('click', () => void this.advanceGuidedStep(1));
     card.querySelector('#tutCoachHelpBtn')?.addEventListener('click', () => this.openHelpForFeature(module.id));
@@ -722,6 +975,7 @@ class StudioTutorialController {
       });
     });
 
+    this.syncSandboxChip();
     this.positionSpotlightAndCard(step.targetSelector, step.placement || 'auto');
   }
 
@@ -740,11 +994,11 @@ class StudioTutorialController {
     this.spotlightEl.style.width = `${Math.max(24, Math.round(width))}px`;
     this.spotlightEl.style.height = `${Math.max(24, Math.round(height))}px`;
 
-    if (!this.coachmarkEl || this.coachmarkEl.hidden) return;
+    if (!this.coachmarkEl || this.coachmarkEl.hidden || this.coachMinimized) return;
     const cardRect = this.coachmarkEl.getBoundingClientRect();
-    const cw = cardRect.width || 360;
-    const ch = cardRect.height || 230;
-    const gap = 14;
+    const cw = cardRect.width || 328;
+    const ch = cardRect.height || 240;
+    const gap = 12;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
@@ -773,7 +1027,6 @@ class StudioTutorialController {
       cy = top + height / 2 - ch / 2;
     }
 
-    // Strict viewport clamping so coachmark is NEVER clipped off-screen
     cx = Math.max(12, Math.min(vw - cw - 12, cx));
     cy = Math.max(12, Math.min(vh - ch - 12, cy));
     this.coachmarkEl.style.left = `${Math.round(cx)}px`;
@@ -787,11 +1040,12 @@ class StudioTutorialController {
     } else if (this.activeShowcase) {
       const beat = this.activeShowcase.module.showcase[this.activeShowcase.beatIndex];
       if (beat) this.positionSpotlightAndCard(beat.targetSelector, 'auto');
+      this.applyShowcaseCustomPos();
     }
   }
 
   /* =========================================================================
-   * HANDS-FREE AUTOMATED INTERACTIVE SHOWCASE PLAYER
+   * ULTRA-COMPACT DRAGGABLE & MINIMIZABLE AUTOMATED SHOWCASE MINI-PLAYER
    * ========================================================================= */
 
   private ensureShowcaseElements(): { bar: HTMLDivElement; cursor: HTMLDivElement; ripple: HTMLDivElement } {
@@ -800,7 +1054,7 @@ class StudioTutorialController {
       bar.id = 'leanuiShowcaseBar';
       bar.className = 'tut-showcase-bar';
       bar.setAttribute('role', 'region');
-      bar.setAttribute('aria-label', 'Automated Feature Showcase Controls');
+      bar.setAttribute('aria-label', 'Automated Feature Showcase Mini-Player');
       bar.hidden = true;
       document.body.appendChild(bar);
       this.showcaseBarEl = bar;
@@ -810,7 +1064,7 @@ class StudioTutorialController {
       cur.id = 'leanuiShowcaseCursor';
       cur.className = 'tut-showcase-cursor';
       cur.hidden = true;
-      cur.innerHTML = `<svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M4 2.5L21 12.5L13.5 14.5L10.5 22L4 2.5Z" fill="#2563eb" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg>`;
+      cur.innerHTML = `<svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M4 2.5L21 12.5L13.5 14.5L10.5 22L4 2.5Z" fill="#2563eb" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg>`;
       document.body.appendChild(cur);
       this.showcaseCursorEl = cur;
     }
@@ -823,6 +1077,28 @@ class StudioTutorialController {
       this.showcaseRippleEl = rip;
     }
     return { bar: this.showcaseBarEl, cursor: this.showcaseCursorEl, ripple: this.showcaseRippleEl };
+  }
+
+  private applyShowcaseCustomPos(): void {
+    const bar = this.showcaseBarEl;
+    if (!bar) return;
+    if (!this.showcaseCustomPos) {
+      bar.style.left = '';
+      bar.style.top = '';
+      bar.style.right = '14px';
+      bar.style.bottom = '12px';
+      return;
+    }
+    const r = bar.getBoundingClientRect();
+    const w = r.width || 448;
+    const h = r.height || 62;
+    const clampedLeft = Math.max(8, Math.min(window.innerWidth - w - 8, this.showcaseCustomPos.left));
+    const clampedTop = Math.max(8, Math.min(window.innerHeight - h - 8, this.showcaseCustomPos.top));
+    this.showcaseCustomPos = { left: clampedLeft, top: clampedTop };
+    bar.style.left = `${Math.round(clampedLeft)}px`;
+    bar.style.top = `${Math.round(clampedTop)}px`;
+    bar.style.right = 'auto';
+    bar.style.bottom = 'auto';
   }
 
   private triggerClickRippleAtElement(el: HTMLElement): void {
@@ -841,11 +1117,14 @@ class StudioTutorialController {
   public async startAutomatedShowcase(moduleId: string, startBeat = 0): Promise<void> {
     const mod = featureTutorialRegistry.get(moduleId);
     if (!mod) return;
-    this.stopGuidedTutorial();
-    this.stopAutomatedShowcase();
+    await this.stopGuidedTutorial({ keepSandbox: true });
+    await this.stopAutomatedShowcase({ keepSandbox: true });
     if (this.hubDialog?.open) this.hubDialog.close();
 
     this.lastOpenedModuleId = mod.id;
+    this.showcaseMinimized = false;
+    await this.ensureSandboxForModule(mod);
+
     const token = ++this.runTokenSeq;
     this.activeShowcase = {
       module: mod,
@@ -857,15 +1136,23 @@ class StudioTutorialController {
     await this.playShowcaseBeat(token);
   }
 
-  public stopAutomatedShowcase(): void {
+  public async stopAutomatedShowcase(opts?: { keepSandbox?: boolean }): Promise<void> {
     if (this.activeShowcase?.timerId != null) {
       window.clearTimeout(this.activeShowcase.timerId);
     }
     this.activeShowcase = null;
+    this.showcaseMinimized = false;
+    this.showcaseCustomPos = null;
     if (this.spotlightEl) this.spotlightEl.hidden = true;
-    if (this.showcaseBarEl) this.showcaseBarEl.hidden = true;
+    if (this.showcaseBarEl) {
+      this.showcaseBarEl.classList.remove('is-minimized');
+      this.showcaseBarEl.hidden = true;
+    }
     if (this.showcaseCursorEl) this.showcaseCursorEl.hidden = true;
     if (this.showcaseRippleEl) this.showcaseRippleEl.hidden = true;
+    if (!opts?.keepSandbox) {
+      await this.restoreSandboxIfOwned();
+    }
   }
 
   public toggleShowcasePause(): void {
@@ -911,7 +1198,6 @@ class StudioTutorialController {
 
     this.renderShowcaseBar();
 
-    // Move animated pointer first so user watches it glide to the real UI control
     const preTarget = this.resolveTargetElement(beat.targetSelector);
     if (preTarget) {
       const r = preTarget.getBoundingClientRect();
@@ -961,6 +1247,28 @@ class StudioTutorialController {
     }, waitMs);
   }
 
+  private bindShowcaseDrag(bar: HTMLDivElement): void {
+    const handle = bar.querySelector<HTMLElement>('.tut-sc-drag');
+    if (!handle) return;
+    handle.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      const startRect = bar.getBoundingClientRect();
+      const offsetX = ev.clientX - startRect.left;
+      const offsetY = ev.clientY - startRect.top;
+      handle.setPointerCapture?.(ev.pointerId);
+      const onMove = (m: PointerEvent) => {
+        this.showcaseCustomPos = { left: m.clientX - offsetX, top: m.clientY - offsetY };
+        this.applyShowcaseCustomPos();
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+  }
+
   private renderShowcaseBar(): void {
     const sc = this.activeShowcase;
     const bar = this.showcaseBarEl;
@@ -969,35 +1277,60 @@ class StudioTutorialController {
     const total = sc.module.showcase.length;
     const pct = Math.round(((sc.beatIndex + 1) / total) * 100);
     const isFinished = sc.paused && sc.beatIndex === total - 1;
+    const inSandbox = Boolean(this.bridge?.isLearningSandboxActive());
+    const fullTitle = `${sc.module.shortTitle}: ${beat.caption}${beat.subcaption ? ` — ${beat.subcaption}` : ''}`;
 
-    bar.innerHTML = `
-      <div class="tut-sc-top">
-        <div>
-          <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
-            <span class="tut-badge is-focus">🎬 Auto Showcase</span>
-            <span class="tut-badge">${escapeHtml(sc.module.shortTitle)} · Beat ${sc.beatIndex + 1}/${total}</span>
+    bar.classList.toggle('is-minimized', this.showcaseMinimized);
+
+    if (this.showcaseMinimized) {
+      bar.innerHTML = `
+        <div class="tut-sc-track"><div class="tut-sc-fill" style="width:${pct}%"></div></div>
+        <div class="tut-sc-row">
+          <span class="tut-sc-drag" title="Drag mini-player">⋮⋮</span>
+          <span class="tut-sc-beat" title="${escapeHtml(fullTitle)}">🎬 ${sc.beatIndex + 1}/${total}</span>
+          <div class="tut-sc-btns">
+            <button type="button" class="tut-sc-ibtn is-primary" id="tutScPlayPauseBtn" title="${isFinished ? 'Replay' : sc.paused ? 'Play' : 'Pause'}">${isFinished ? '↺' : sc.paused ? '▶' : '⏸'}</button>
+            <button type="button" class="tut-sc-ibtn" id="tutScMinBtn" title="Expand Showcase Mini-Player">+</button>
+            <button type="button" class="tut-sc-ibtn" id="tutScStopBtn" title="Stop Showcase (Esc)">✕</button>
           </div>
-          <div class="tut-sc-caption">${escapeHtml(beat.caption)}</div>
-          ${beat.subcaption ? `<div class="tut-sc-sub">${escapeHtml(beat.subcaption)}</div>` : ''}
         </div>
-        <button type="button" class="tut-btn tut-btn-xs" id="tutScStopBtn" title="Stop Showcase (Esc)">✕ Stop</button>
-      </div>
-      <div class="tut-sc-track"><div class="tut-sc-fill" style="width:${pct}%"></div></div>
-      <div class="tut-sc-controls">
-        <div class="tut-sc-btns">
-          <button type="button" class="tut-btn tut-btn-xs" id="tutScPrevBtn" ${sc.beatIndex === 0 ? 'disabled' : ''} title="Previous Beat">⏮</button>
-          <button type="button" class="tut-btn tut-btn-xs tut-btn-primary" id="tutScPlayPauseBtn">${isFinished ? '↺ Replay' : sc.paused ? '▶ Play' : '⏸ Pause'}</button>
-          <button type="button" class="tut-btn tut-btn-xs" id="tutScNextBtn" ${sc.beatIndex >= total - 1 ? 'disabled' : ''} title="Next Beat">⏭</button>
-          <button type="button" class="tut-btn tut-btn-xs" id="tutScSpeedBtn" title="Cycle Playback Speed">${this.showcaseSpeed}×</button>
+      `;
+    } else {
+      bar.innerHTML = `
+        <div class="tut-sc-track"><div class="tut-sc-fill" style="width:${pct}%"></div></div>
+        <div class="tut-sc-row">
+          <span class="tut-sc-drag" title="Drag mini-player anywhere">⋮⋮</span>
+          <span class="tut-sc-beat">🎬 ${sc.beatIndex + 1}/${total}</span>
+          <span class="tut-sc-caption" title="${escapeHtml(fullTitle)}">${escapeHtml(beat.caption)}</span>
+          <div class="tut-sc-btns">
+            <button type="button" class="tut-sc-ibtn" id="tutScMinBtn" title="Minimize player" aria-label="Minimize player">−</button>
+            <button type="button" class="tut-sc-ibtn" id="tutScStopBtn" title="Stop Showcase (Esc)" aria-label="Stop showcase">✕</button>
+          </div>
         </div>
-        <div class="tut-sc-btns">
-          <button type="button" class="tut-btn tut-btn-xs" id="tutScHelpBtn">📖 Help</button>
-          <button type="button" class="tut-btn tut-btn-xs tut-btn-focus" id="tutScGuidedBtn">▶ Try Guided Tour</button>
+        <div class="tut-sc-row">
+          <div class="tut-sc-btns">
+            <button type="button" class="tut-sc-ibtn" id="tutScPrevBtn" ${sc.beatIndex === 0 ? 'disabled' : ''} title="Previous Beat">⏮</button>
+            <button type="button" class="tut-sc-ibtn is-primary" id="tutScPlayPauseBtn" title="${isFinished ? 'Replay' : sc.paused ? 'Resume' : 'Pause'}">${isFinished ? '↺ Replay' : sc.paused ? '▶ Play' : '⏸ Pause'}</button>
+            <button type="button" class="tut-sc-ibtn" id="tutScNextBtn" ${sc.beatIndex >= total - 1 ? 'disabled' : ''} title="Next Beat">⏭</button>
+            <button type="button" class="tut-sc-ibtn" id="tutScSpeedBtn" title="Cycle Playback Speed">${this.showcaseSpeed}×</button>
+            <span class="tut-coach-mode-pill ${inSandbox ? 'is-sandbox' : 'is-live'}" style="margin-left:2px">${inSandbox ? '🧪' : '⚡'} ${escapeHtml(sc.module.shortTitle)}</span>
+          </div>
+          <div class="tut-sc-btns">
+            <button type="button" class="tut-sc-ibtn" id="tutScHelpBtn" title="Contextual Feature Help">📖</button>
+            <button type="button" class="tut-sc-ibtn" id="tutScGuidedBtn" title="Switch to Step-by-Step Guided Tour">▶ Guide</button>
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    }
 
-    bar.querySelector('#tutScStopBtn')?.addEventListener('click', () => this.stopAutomatedShowcase());
+    this.applyShowcaseCustomPos();
+    this.bindShowcaseDrag(bar);
+
+    bar.querySelector('#tutScMinBtn')?.addEventListener('click', () => {
+      this.showcaseMinimized = !this.showcaseMinimized;
+      this.renderShowcaseBar();
+    });
+    bar.querySelector('#tutScStopBtn')?.addEventListener('click', () => void this.stopAutomatedShowcase());
     bar.querySelector('#tutScPrevBtn')?.addEventListener('click', () => void this.jumpShowcaseBeat(sc.beatIndex - 1));
     bar.querySelector('#tutScNextBtn')?.addEventListener('click', () => void this.jumpShowcaseBeat(sc.beatIndex + 1));
     bar.querySelector('#tutScPlayPauseBtn')?.addEventListener('click', () => {
@@ -1012,12 +1345,11 @@ class StudioTutorialController {
     });
     bar.querySelector('#tutScHelpBtn')?.addEventListener('click', () => {
       const id = sc.module.id;
-      this.stopAutomatedShowcase();
+      void this.stopAutomatedShowcase({ keepSandbox: true });
       this.openHelpForFeature(id);
     });
     bar.querySelector('#tutScGuidedBtn')?.addEventListener('click', () => {
       const id = sc.module.id;
-      this.stopAutomatedShowcase();
       void this.startGuidedTutorial(id);
     });
   }

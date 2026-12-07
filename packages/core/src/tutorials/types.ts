@@ -2,6 +2,12 @@
  * Rule 12: Core Types for LeanUI Interactive Guided Visual Tutorials,
  * Contextual Feature Help & Automated Interactive Showcases.
  */
+import type { PresetKey } from '../types.js';
+
+export type TutorialWorkspaceMode = 'sandbox' | 'live';
+
+export const RULE_12_MIN_GUIDED_STEPS = 6;
+export const RULE_12_MIN_SHOWCASE_BEATS = 5;
 
 export type TutorialCategory =
   | 'basics'
@@ -10,7 +16,9 @@ export type TutorialCategory =
   | 'language_codegen'
   | 'verification'
   | 'debugging_testing'
-  | 'architecture_ai';
+  | 'architecture_ai'
+  | 'build_from_scratch'
+  | 'sample_projects';
 
 export type TutorialDifficulty = 'beginner' | 'intermediate' | 'advanced';
 
@@ -135,8 +143,24 @@ export const TUTORIAL_CATEGORIES: readonly TutorialCategoryMeta[] = [
     shortLabel: 'Spatial & AI',
     description: 'Infinite Spatial Canvas, App Flow, 3D Explode/Orbit, Multi-View, Stages, Git VCS & MCP Agents',
     order: 7
+  },
+  {
+    id: 'build_from_scratch',
+    label: '8. Build Full Solutions From Scratch',
+    shortLabel: 'From Scratch',
+    description: 'Complex end-to-end guided workshops building complete verified solutions step-by-step from blank canvas',
+    order: 8
+  },
+  {
+    id: 'sample_projects',
+    label: '9. All 66 Sample Project Breakdowns',
+    shortLabel: '66 Samples',
+    description: 'Interactive from-scratch build walkthroughs & automated showcases for every verified LeanUI sample (Why, How & What)',
+    order: 9
   }
 ] as const;
+
+export type BuildPresetPhase = 'blank' | 'state' | 'logic' | 'invariants' | 'views' | 'complete';
 
 export type TutorialAction =
   | { kind: 'set_stage'; mode: TutorialStageModeId }
@@ -144,6 +168,8 @@ export type TutorialAction =
   | { kind: 'click'; selector: string; optional?: boolean }
   | { kind: 'select_node'; index?: number }
   | { kind: 'load_preset'; presetKey: string }
+  | { kind: 'create_blank_solution'; name: string }
+  | { kind: 'build_preset_phase'; presetKey: PresetKey; phase: BuildPresetPhase }
   | {
       kind: 'open_dialog';
       dialog: 'ide_states' | 'samples' | 'export_wizard' | 'design_interop' | 'shortcuts' | 'command_palette';
@@ -156,10 +182,16 @@ export interface TutorialStep {
   id: string;
   title: string;
   body: string;
+  /** Structured pedagogical breakdown: What you build/observe, Why it matters, How LeanUI executes/proves it. */
+  what?: string;
+  why?: string;
+  how?: string;
   /** CSS selector (or comma-separated fallback list) for the live spotlight cutout. */
   targetSelector: string;
   placement?: 'auto' | 'top' | 'bottom' | 'left' | 'right';
   tip?: string;
+  /** Tailored task-solving advice displayed when running in Live Workspace Assist mode on the user's own app. */
+  liveAppHint?: string;
   shortcut?: string;
   /** Declarative actions run automatically when entering this step so the target is visible. */
   prepareActions?: TutorialAction[];
@@ -213,6 +245,14 @@ export interface FeatureTutorialModule {
   stageModes?: TutorialStageModeId[];
   /** Optional primary dock panels covered by this tutorial module. */
   dockPanels?: TutorialDockPanelId[];
+  /** Curated verified sample loaded automatically when practicing in Learning Sandbox Mode. */
+  learningPresetKey?: PresetKey;
+  /** If true, Learning Sandbox loads a clean default multi-module Enterprise Suite solution instead of a single preset. */
+  useMultiModuleSandbox?: boolean;
+  /** If true, Learning Sandbox starts from a clean blank solution and builds step-by-step from scratch. */
+  startsFromBlankSandbox?: boolean;
+  /** If this module documents a specific built-in sample preset, records its exact PresetKey for CI verification. */
+  samplePresetKey?: PresetKey;
   tags: string[];
   steps: TutorialStep[];
   help: FeatureHelpSpec;
@@ -224,6 +264,7 @@ export interface Rule12Violation {
   code:
     | 'MISSING_STAGE_MODE'
     | 'MISSING_DOCK_PANEL'
+    | 'MISSING_SAMPLE_PROJECT'
     | 'TOO_FEW_STEPS'
     | 'INVALID_STEP'
     | 'INCOMPLETE_HELP'
@@ -242,6 +283,8 @@ export interface Rule12CoverageAuditResult {
   missingStageModes: TutorialStageModeId[];
   coveredDockPanels: TutorialDockPanelId[];
   missingDockPanels: TutorialDockPanelId[];
+  coveredSampleKeys: PresetKey[];
+  missingSampleKeys: PresetKey[];
   violations: Rule12Violation[];
 }
 
@@ -249,4 +292,5 @@ export interface TutorialProgressSnapshot {
   completedIds: string[];
   lastOpenedModuleId: string | null;
   showcaseSpeed: number;
+  workspaceMode: TutorialWorkspaceMode;
 }

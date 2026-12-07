@@ -4,7 +4,7 @@
  * Compiles `docs/` into a granular, 3-column, scrollspy-enabled, Cmd+K searchable,
  * Light/Dark-synced HTML documentation portal (for GitHub Pages & Vite dev).
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -54,6 +54,25 @@ const DOC_SECTIONS = [
       { file: 'guide-matrix-dynsys-gpu.md', slug: 'guide-matrix-dynsys-gpu', label: 'Tutorial 8 · Matrix & Dynamic Systems GPU', badge: 'Tutorial' },
       { file: 'guide-vector-design-and-figma-export.md', slug: 'guide-vector-design-and-figma-export', label: 'Tutorial 9 · Vector Design & Figma Export', badge: 'New' },
       { file: 'contributing-mandatory-rules.md', slug: 'contributing-mandatory-rules', label: 'Contributing & Mandatory Rules', badge: 'Rules' }
+    ]
+  },
+  {
+    id: 'tutorials',
+    domain: 'start',
+    icon: '🎓',
+    title: 'Visual Tutorials & From-Scratch Labs (110)',
+    summary: 'Real captured step-by-step Studio screens for all 38 features, 6 full-solution from-scratch workshops & all 66 built-in sample project builds.',
+    pages: [
+      { file: 'tutorials/00-visual-tutorials-hub.md', slug: 'tutorials-00-visual-tutorials-hub', label: 'Visual Tutorials Hub (All 110 Modules)', badge: 'Hub' },
+      { file: 'tutorials/01-basics-and-onboarding.md', slug: 'tutorials-01-basics-and-onboarding', label: 'Track 1 · Basics & Onboarding', badge: 'Tutorial' },
+      { file: 'tutorials/02-workspace-docking-and-states.md', slug: 'tutorials-02-workspace-docking-and-states', label: 'Track 2 · Workspace, Docking & IDE States', badge: 'Tutorial' },
+      { file: 'tutorials/03-visual-design-and-templates.md', slug: 'tutorials-03-visual-design-and-templates', label: 'Track 3 · Visual Design & Figma Interop', badge: 'Tutorial' },
+      { file: 'tutorials/04-lui-language-and-codegen.md', slug: 'tutorials-04-lui-language-and-codegen', label: 'Track 4 · .lui Language & 45-Target CodeGen', badge: 'Tutorial' },
+      { file: 'tutorials/05-verification-proofs-and-llvm.md', slug: 'tutorials-05-verification-proofs-and-llvm', label: 'Track 5 · Formal Proofs, Osprey & LLVM IR', badge: 'Proof' },
+      { file: 'tutorials/06-testing-debugging-and-vcs.md', slug: 'tutorials-06-testing-debugging-and-vcs', label: 'Track 6 · Testing Studio, Debugger & VCS', badge: 'Tutorial' },
+      { file: 'tutorials/07-spatial-3d-ai-and-agents.md', slug: 'tutorials-07-spatial-3d-ai-and-agents', label: 'Track 7 · Spatial Canvas, 3D & AI Agents', badge: 'Tutorial' },
+      { file: 'tutorials/08-build-from-scratch-workshops.md', slug: 'tutorials-08-build-from-scratch-workshops', label: 'Track 8 · 6 From-Scratch Full-Solution Workshops', badge: 'New' },
+      { file: 'tutorials/09-all-66-sample-project-builds.md', slug: 'tutorials-09-all-66-sample-project-builds', label: 'Track 9 · All 66 Sample Project Build Guides', badge: 'Ref' }
     ]
   },
   {
@@ -549,6 +568,30 @@ function renderMarkdown(md) {
           <div class="doc-diagram-stage" data-zoom-diagram="${escapeHtml(id)}" data-zoom-caption="${escapeHtml(caption)}" title="Click to enlarge diagram">
             <img class="doc-diagram-img diagram-light" src="./assets/diagrams/${escapeHtml(id)}.svg" alt="${escapeHtml(caption)}" loading="lazy" />
             <img class="doc-diagram-img diagram-dark" src="./assets/diagrams/${escapeHtml(id)}-dark.svg" alt="${escapeHtml(caption)}" loading="lazy" />
+          </div>
+          <figcaption class="doc-diagram-cap">${renderInline(caption)}</figcaption>
+        </figure>`
+      );
+      i++;
+      continue;
+    }
+
+    const screenMatch = line.trim().match(/^<!--\s*screen:\s*([a-z0-9_-]+)(?:\s*\|\s*(.+?))?\s*-->$/i);
+    if (screenMatch) {
+      const id = screenMatch[1];
+      const caption = (screenMatch[2] || id).trim();
+      const src = `./assets/tutorials/${escapeHtml(id)}.png`;
+      html.push(
+        `<figure class="doc-diagram doc-screen" data-screen-id="${escapeHtml(id)}">
+          <div class="doc-diagram-bar">
+            <span class="doc-diagram-tag">CAPTURED LIVE STUDIO SCREEN · REAL APP WALKTHROUGH</span>
+            <div class="doc-diagram-acts">
+              <button type="button" class="copy-code-btn" data-zoom-src="${src}" data-zoom-caption="${escapeHtml(caption)}">⤢ Zoom</button>
+              <a class="copy-code-btn doc-diagram-open" href="${src}" target="_blank" rel="noopener">Open PNG ↗</a>
+            </div>
+          </div>
+          <div class="doc-diagram-stage" data-zoom-src="${src}" data-zoom-caption="${escapeHtml(caption)}" title="Click to enlarge captured Studio screen">
+            <img class="doc-diagram-img" style="display:block;width:100%;height:auto;border-radius:4px" src="${src}" alt="${escapeHtml(caption)}" loading="lazy" />
           </div>
           <figcaption class="doc-diagram-cap">${renderInline(caption)}</figcaption>
         </figure>`
@@ -1550,6 +1593,12 @@ export function buildDocsSite(outDirArg) {
   const outDir = resolve(outDirArg || join(repoRoot, 'apps/studio/dist/docs'));
   mkdirSync(outDir, { recursive: true });
   const generatedDiagrams = generateDocDiagrams(outDir);
+  const tutAssetsSrc = join(docsSrcDir, 'assets', 'tutorials');
+  if (existsSync(tutAssetsSrc)) {
+    const tutAssetsDest = join(outDir, 'assets', 'tutorials');
+    mkdirSync(tutAssetsDest, { recursive: true });
+    cpSync(tutAssetsSrc, tutAssetsDest, { recursive: true });
+  }
 
   const flatPages = [];
   for (const section of DOC_SECTIONS) {
@@ -1847,6 +1896,16 @@ export function buildDocsSite(outDirArg) {
           if (!lb.open) lb.showModal();
         });
       });
+      document.querySelectorAll('[data-zoom-src]').forEach(function(el){
+        el.addEventListener('click', function(){
+          if (!lb || !lbImg) return;
+          var src = el.getAttribute('data-zoom-src');
+          var cap = el.getAttribute('data-zoom-caption') || 'Captured Studio Screen';
+          if (src) lbImg.src = src;
+          if (lbTitle) lbTitle.textContent = cap;
+          if (!lb.open) lb.showModal();
+        });
+      });
 
       // 4. Mobile Sidebar Drawer + Sidebar Live Filter + Accordion Expand/Collapse All (per accordion guide)
       document.getElementById('menuBtn')?.addEventListener('click', function(){
@@ -1905,7 +1964,7 @@ export function buildDocsSite(outDirArg) {
           setTimeout(function(){ btn.textContent = '🔗 Copy Link'; }, 1400);
         });
       });
-      document.querySelectorAll('.copy-code-btn:not([data-zoom-diagram])').forEach(function(btn){
+      document.querySelectorAll('.copy-code-btn:not([data-zoom-diagram]):not([data-zoom-src]):not(.doc-diagram-open)').forEach(function(btn){
         btn.addEventListener('click', function(){
           var isMathTex = btn.hasAttribute('data-copy-math-tex');
           var isMmd = btn.hasAttribute('data-copy-mermaid');

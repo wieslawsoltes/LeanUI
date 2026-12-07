@@ -1,0 +1,386 @@
+# Track 5 · Formal Verification, Math Proofs, Osprey & LLVM IR
+
+Prove init/step induction invariants in-browser with Lean 4 WASM, explore Gentzen natural deduction trees, generate Osprey verified code, and verify proof-carrying SSA GraphIR & LLVM IR.
+
+<!-- screen: track-proofs-math | Track 5 Live Studio Screen · Typeset Math Proof Workbench, Gentzen Trees & Lean 4 WASM -->
+
+## Included Feature Tutorials (5 Modules)
+
+1. **Formal Proofs & Math Notation Workbench** (6 steps · 5 showcase beats · `intermediate`)
+2. **Proof Trees, Blueprint, Infoview & Lean 4 Kernel** (6 steps · 5 showcase beats · `intermediate`)
+3. **Verification Console & Diagnostic Fixes** (6 steps · 5 showcase beats · `beginner`)
+4. **SSA GraphIR & Proof-Carrying LLVM IR (IrToLean)** (6 steps · 5 showcase beats · `advanced`)
+5. **Rule 8 Atomic Blocks, Sub-Programs & CoW Cloning** (6 steps · 5 showcase beats · `intermediate`)
+
+---
+
+## 1. Formal Proofs & Math Notation Workbench
+
+> **Read theorems in true typeset MathML, Split Math+Lean, LaTeX, Math Sheet & Formula Sandbox.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** A full mathematical notation workbench rendering Lean 4 theorems, GraphIR invariants, and custom Proof Rules in semantic responsive MathML, Split Math+Lean, raw Lean, and exportable LaTeX/HTML proof papers.
+
+**When to use:** Use the Proofs panel to inspect formal safety guarantees in human-readable mathematics, add custom Proof Rules, or export formal specification papers.
+
+### Key Concepts
+
+- **Semantic Responsive MathML:** Long formulas wrap cleanly at top-level connectives (∧, →, ⊢) so narrow docks stay crisp with zero awkward horizontal scrolling.
+- **Live Formula Sandbox:** Type Lean or LaTeX expressions with a clickable math symbol palette to preview MathML, LaTeX, Unicode, and spoken math live.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Focus the Formal Proofs Panel
+
+The Proofs workbench displays every theorem generated for your SpecGraph—including GraphIR well-formedness, Init Safety, Action Induction, Multi-Step Reachability, View A11y & Determinism.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit every theorem and mathematical invariant proving safety in your current app.
+
+#### Step 2: Switch Notation: ∑ Math · ∑+λ Split · λ Lean · TeX
+
+Toggle seamlessly between pure Osprey-style typeset MathML, side-by-side Math + Lean 4, raw Lean syntax, or copy-ready LaTeX source across every proof view.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit every theorem and mathematical invariant proving safety in your current app.
+
+#### Step 3: Explore the Osprey-Style Math Sheet & Formula Sandbox
+
+Click ∑ Math Sheet to read your app’s complete mathematical specification in Stacked, Gentzen, or Fitch-box style, test formulas live in the Sandbox, or export a `.tex` / `.html` proof paper.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit every theorem and mathematical invariant proving safety in your current app.
+
+#### Step 4: Test Formulas Live in the Mathematical Sandbox
+
+Inside ∑ Math Sheet, scroll to the Live Formula Sandbox to pick presets (Induction, Gauss Sum, Hoare Triple, Quadratic Root) or insert symbols from the clickable math palette.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit every theorem and mathematical invariant proving safety in your current app.
+
+#### Step 5: Add Custom Proof Rules Directly onto Your Graph
+
+Click "+ Proof Rule" in the Proofs header to insert a custom formal obligation node onto your canvas—it immediately appears in Matrix, Math Sheet, and generated Lean 4.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Add a domain-specific Proof Rule to formally guarantee a critical invariant in your active app.
+
+#### Step 6: Export Publication-Ready `.tex` & Standalone `.html` Proof Papers
+
+Download your app’s full mathematical specification as a LaTeX `.tex` paper or self-contained HTML proof sheet directly from ∑ Math Sheet—or click any `TeX` chip to copy a single formula.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit every theorem and mathematical invariant proving safety in your current app.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open the Formal Proofs & Math Notation Workbench in the Right Dock | `#panel-proofs, #dockRight` | 1900ms |
+| 2 | Switch between ∑ Math, ∑+λ Split, λ Lean, and raw TeX notation live | `[data-pv-notation="split"], #panel-proofs .pv-notation-bar` | 2200ms |
+| 3 | Open ∑ Math Sheet for publication-grade Stacked/Gentzen/Fitch proofs & .tex export | `[data-pv-mode="math_sheet"]` | 2500ms |
+| 4 | Switch to λ Lean or TeX notation anytime to copy exact source formulas | `[data-pv-notation="latex"], #panel-proofs .pv-notation-bar` | 2100ms |
+| 5 | Return to Matrix view to monitor all built-in & custom theorem statuses at a glance | `[data-pv-mode="matrix"]` | 2000ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `← / → on Mode Tabs` | Navigate between Matrix, Math Sheet, Blueprint, Proof Tree, Infoview & Induction |
+| `Click TeX Button` | Copy any theorem’s exact LaTeX formula to clipboard |
+
+- **Pro Tip:** Use the "+ Proof Rule" button in the Proofs header to add custom mathematical invariants directly onto your graph.
+- **Pro Tip:** Your chosen notation mode, active proof tab, tree style, and sandbox formula persist automatically across page reloads.
+
+---
+
+## 2. Proof Trees, Blueprint, Infoview & Lean 4 Kernel
+
+> **Step through tactic goals, Stacked/Gentzen/Paperproof trees, Blueprint stages & real Lean 4 WASM.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Visual formal-methods explorers inspired by Lean Blueprint, Paperproof, and Lean 4 Infoview—connected directly to LeanUI’s real in-browser Lean 4 WASM and local Native Lean 4 kernel.
+
+**When to use:** Use Proof Visualizers to understand WHY a proof holds (or which Action case broke an invariant), teach formal verification, or step through Lean 4 tactics visually.
+
+### Key Concepts
+
+- **Vertical Stacked vs Gentzen & Paperproof:** Stacked deduction fits narrow docks cleanly without horizontal scrolling; Gentzen and Paperproof offer traditional formal presentations.
+- **Interactive Infoview Stepper:** Play or step through each Lean tactic (`intro`, `cases`, `simp`, `omega`) watching hypotheses appear and goals close.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Interactive Proof Trees: Stacked · Gentzen · Paperproof
+
+Open Proof Tree inside Proofs to inspect exhaustive induction case-splits over every Action in clean vertical Stacked mode, classic Gentzen inference bars, or Paperproof hypothesis scopes.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Trace how each Action in your current app preserves invariants using Proof Trees & Infoview.
+
+#### Step 2: Theorem Dependency Blueprint & Tactic Infoview Stepper
+
+Switch to Blueprint to trace theorem dependency stages (GraphIR → Init → Step → Reachability → View), or open Infoview to play/step line-by-line through Lean 4 tactic hypotheses and goals.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Trace how each Action in your current app preserves invariants using Proof Trees & Infoview.
+
+#### Step 3: Verify with Real Lean 4 WASM or Native Kernel (λ Prove)
+
+Click λ Prove in the topbar (or inside Proofs) to run the genuine Lean 4 kernel on your generated spec and obtain cryptographic-grade QED verification.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Trace how each Action in your current app preserves invariants using Proof Trees & Infoview.
+
+#### Step 4: Compare Stacked, Gentzen & Paperproof Deduction Styles
+
+Switch between compact vertical Stacked cards (zero horizontal scrolling in narrow docks), classic Gentzen inference bars, and Paperproof nested hypothesis scopes.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Trace how each Action in your current app preserves invariants using Proof Trees & Infoview.
+
+#### Step 5: Inspect the Multi-Step Induction Envelope
+
+Click the Induction tab to see how Base Case (`init_preserves_inv`) + Inductive Step (`step_preserves_inv`) compose mathematically to prove safety across ALL arbitrary future action traces.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Trace how each Action in your current app preserves invariants using Proof Trees & Infoview.
+
+#### Step 6: Jump Directly from Any Theorem to Exact Lean 4 Source Lines
+
+Click the λ icon beside any theorem dropdown to open its exact generated Lean 4 proof in the Code panel and inspect the tactics (`intro`, `cases`, `simp`, `omega`).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Trace how each Action in your current app preserves invariants using Proof Trees & Infoview.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open Proof Tree to inspect exhaustive case-splits in Stacked, Gentzen & Paperproof styles | `[data-pv-mode="tree"], #panel-proofs` | 2400ms |
+| 2 | Switch to Blueprint to trace the end-to-end theorem dependency pipeline | `[data-pv-mode="blueprint"]` | 2300ms |
+| 3 | Open Infoview to step interactively through live Lean 4 hypotheses and goals | `[data-pv-mode="infoview"]` | 2400ms |
+| 4 | Toggle between Stacked, Gentzen & Paperproof visual deduction styles | `[data-pv-tree-style="gentzen"], #panel-proofs` | 2200ms |
+| 5 | Inspect the Induction Envelope uniting base safety & multi-step reachability | `[data-pv-mode="induction"]` | 2100ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Click λ Prove` | Execute real Lean 4 kernel verification on the active module |
+| `Click Branch Node` | Jump directly to the Action or Invariant node responsible for that proof case |
+
+- **Pro Tip:** Use the Blueprint "Stages" vs "DAG" toggle to switch between vertical compact stages and full SVG dependency graphs.
+- **Pro Tip:** Click any theorem name’s λ button to jump directly to its exact line inside the Lean 4 Code view.
+
+---
+
+## 3. Verification Console & Diagnostic Fixes
+
+> **Monitor real-time static checks, Lean 4 WASM/Native logs, and click any diagnostic to focus its node.**
+> **Difficulty:** `beginner` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** A real-time verification console uniting LeanUI’s static verifier (100+ rules across types, invariants, a11y, CoW, LLVM IR, and testing) with real Lean 4 WASM/Native compiler diagnostics.
+
+**When to use:** Watch the Console whenever fixing a type mismatch, checking why an invariant failed, or inspecting raw Lean 4 compiler output.
+
+### Key Concepts
+
+- **Click-to-Focus Diagnostics:** Every error/warning entry links straight to the offending node on the canvas and its exact line in code.
+- **WASM + Native Dual Backends:** Verify directly in browser via WebAssembly or connect `@leanui/lean-server` for native local speed.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Focus the Verification Console
+
+The bottom Verification Console continuously audits your SpecGraph (types, ports, invariants, accessibility, GraphIR, LLVM IR & Rule-8 atomics) in under a millisecond on every change.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Resolve any static type, wiring, a11y, or Lean 4 kernel diagnostics in your current app.
+
+#### Step 2: Switch Lean 4 Kernel Backend (WASM vs Native)
+
+Select Browser WASM (works everywhere zero-install) or Local Native (`lake env lean`) directly from the Console toolbar and click Verify.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Resolve any static type, wiring, a11y, or Lean 4 kernel diagnostics in your current app.
+
+#### Step 3: Topbar Verification Status Pill
+
+The emerald/red Verified pill in the topbar reflects live error counts across your active module. Click it anytime to jump straight to the Console.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Resolve any static type, wiring, a11y, or Lean 4 kernel diagnostics in your current app.
+
+#### Step 4: Click Any Diagnostic to Pan & Highlight Its Node
+
+When a warning or error appears in the Console, clicking the row automatically pans the canvas, selects the offending node, and opens its Inspector fields.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Work through Console diagnostics top-to-bottom until the topbar pill turns emerald `Verified (0 err)`.
+
+#### Step 5: Run Real Kernel Verification Directly from Console
+
+Click Verify right inside the Console toolbar (or λ Prove in the topbar) to stream live Lean 4 compiler progress, timing, and QED status.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Resolve any static type, wiring, a11y, or Lean 4 kernel diagnostics in your current app.
+
+#### Step 6: Quickly Toggle the Bottom Console Dock (`⌘J`)
+
+Press `⌘J` (or `Ctrl+J`) anytime to expand or collapse the bottom Verification Console so your canvas stays spacious while coding.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Resolve any static type, wiring, a11y, or Lean 4 kernel diagnostics in your current app.
+
+**Shortcut:** `⌘J / Ctrl+J`
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Focus the Verification Console in the Bottom Dock | `#panel-console, #dockBottom` | 2000ms |
+| 2 | Switch between in-browser Lean 4 WASM and local Native Lean backends | `#leanBackendSelect, #panel-console` | 2200ms |
+| 3 | Click the topbar Verified status pill anytime to jump straight to diagnostics | `#verifyStatusPill` | 1900ms |
+| 4 | Monitor solution-wide module verification counts right inside Console output | `#panel-console` | 2100ms |
+| 5 | Use λ Prove anytime for full cryptographic Lean 4 kernel certification | `#proveLeanBtn` | 2000ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Click Status Pill` | Open and focus the Verification Console immediately |
+| `Click Diagnostic Row` | Pan canvas and highlight the offending node |
+
+- **Pro Tip:** Use the diagnostic "Fix with Agent" action to generate a reviewable one-click patch for failing invariants or types.
+- **Pro Tip:** Solution-wide verification counts appear right inside the Console summary line.
+
+---
+
+## 4. SSA GraphIR & Proof-Carrying LLVM IR (IrToLean)
+
+> **Lower graphs to SSA GraphIR, verify arbitrary LLVM IR in Lean 4, run Alive2 TV, CT & WCET/eBPF checks.**
+> **Difficulty:** `advanced` · **Estimated Time:** `6 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** State-of-the-art formal compiler infrastructure combining a self-verifying SSA GraphIR, Osprey-inspired `IrToLean` LLVM IR verification (UAF, Double-Free, Leaks, Div-by-Zero), Alive2-style translation validation, Constant-Time security checks, and WCET/eBPF certification.
+
+**When to use:** Use GraphIR & LLVM IR tooling when verifying systems/low-level LLVM programs, emitting proof-carrying LLVM IR (`llvm.assume`), or auditing constant-time/eBPF safety.
+
+### Key Concepts
+
+- **GraphIR 7/7 Structural Theorems:** Every node graph generates a Lean 4 theorem proving its own SSA DAG, port types, and slot ownership.
+- **IrToLean & Proof-Carrying LLVM IR:** Lift external `.ll` IR into visual graphs, run optimization passes, verify refinement (Alive2 TV), and emit `llvm.assume`-annotated IR.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Self-Verifying SSA GraphIR Foundation
+
+Every LeanUI SpecGraph lowers automatically to typed SSA GraphIR verified by 7 structural soundness checks (unique IDs, closed endpoints, port types, topological DAG rank, SSA uniqueness, ownership safety & effect purity).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit your current app’s SSA GraphIR soundness and Proof-Carrying LLVM IR emission.
+
+#### Step 2: Inspect Live GraphIR & Proof-Carrying LLVM IR Telemetry
+
+Open the ⚙ Pipeline tab in the .lui editor drawer (or switch Code Panel to `llvm_ir`) to inspect proof-carrying LLVM IR (`llvm.assume`), eBPF stack bounds, WCET cycle estimates, and Alive2 translation validation.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit your current app’s SSA GraphIR soundness and Proof-Carrying LLVM IR emission.
+
+#### Step 3: Explore Flagship LLVM IR & IrToLean Showcase Samples
+
+Open the Sample Browser and search "LLVM" to load verified raw LLVM IR programs with CFG visualization, mem2reg/constprop/DCE optimization passes, and UAF/double-free/div-by-zero proofs.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit your current app’s SSA GraphIR soundness and Proof-Carrying LLVM IR emission.
+
+#### Step 4: Inspect Live Proof-Carrying LLVM IR (`llvm.assume`)
+
+Open the Code panel and switch to `llvm_ir` to inspect SSA basic blocks, verified `llvm.assume` invariants, and ownership/memory-safety annotations emitted directly from your graph.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit your current app’s SSA GraphIR soundness and Proof-Carrying LLVM IR emission.
+
+#### Step 5: Alive2 Translation Validation, Constant-Time & eBPF WCET
+
+LeanUI verifies optimization passes (`mem2reg`, `constprop`, `dce`, `simplifycfg`) with Alive2-style refinement checks, detects secret-dependent branches (Constant-Time), and bounds eBPF stack & WCET cycles.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit your current app’s SSA GraphIR soundness and Proof-Carrying LLVM IR emission.
+
+#### Step 6: Export Proof-Carrying `.ll` & Standalone Lean 4 IrToLean Proofs
+
+Download ready-to-compile `.ll` files from the `.lui` Pipeline drawer or Export Wizard, and verify external LLVM IR programs via `IrToLean` to catch UAF, double-free, leaks & div-by-zero.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Audit your current app’s SSA GraphIR soundness and Proof-Carrying LLVM IR emission.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Inspect the `graph_ir_well_formed` theorem inside the Proofs Workbench | `#panel-proofs, #dockRight` | 2200ms |
+| 2 | Open the GraphIR & Proof-Carrying LLVM Pipeline drawer in λ .lui mode | `#luiEditorStage [data-lui-dtab="pipeline"], #luiEditorStage` | 2500ms |
+| 3 | Switch the Code Panel to inspect generated Proof-Carrying LLVM IR & Lean 4 | `#panel-code, #dockRight` | 2200ms |
+| 4 | Inspect generated Proof-Carrying LLVM IR (`llvm.assume`) & CFG blocks in Code Stage | `#stageCodeBtn` | 2200ms |
+| 5 | Verify all GraphIR & LLVM soundness checks cleanly in the Verification Console | `#panel-console, #dockBottom` | 2100ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Code Panel → LLVM IR` | Inspect live generated Proof-Carrying LLVM IR (.ll) |
+| `Preview Menu → LLVM CFG` | Visualize live Control-Flow Graph basic blocks and optimization passes |
+
+- **Pro Tip:** Use the `.lui` editor Pipeline drawer to download `proof_carrying.ll` in one click.
+- **Pro Tip:** Run `leanui ir verify` from the integrated Terminal or CLI to verify LLVM IR headlessly in CI.
+
+---
+
+## 5. Rule 8 Atomic Blocks, Sub-Programs & CoW Cloning
+
+> **Drill into any complex block’s Tier-0 atomic graph, clone Copy-on-Write, fork variants & build ControlTemplates.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** LeanUI’s Rule 8 Universal Atomic Composition & Copy-on-Write (CoW) engine ensures zero black-box ceilings: 10,000+ complex blocks share frozen prototypes in O(1) memory while remaining 100% inspectable and clone-editable on the fly.
+
+**When to use:** Use Sub-Programs, ControlTemplates, and CoW Cloning whenever customizing built-in complex controls (Ribbons, Shaders, DCS PIDs, Data Tables) or scaling reusable components across large solutions.
+
+### Key Concepts
+
+- **Tier-0 Atomic Stratification:** Every high-level block decomposes deterministically into pure Tier-0 primitives verified by `COW001–COW003`.
+- **O(1) Copy-on-Write Detach:** Blocks stay ~60 bytes until customized; detaching creates a tracked local clone with diff and 1-click Reset Ref.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Zero Black Boxes: 82 Tier-0 Atomics + 164 Atomic-Backed Blocks
+
+Under Mandatory Rule 8, every one of LeanUI’s 246 NodeKinds is either a pure Tier-0 Atomic primitive or decomposes cleanly into a frozen Tier-0 prototype you can inspect and customize.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect, clone Copy-on-Write, or extract reusable Sub-Programs inside your current app.
+
+#### Step 2: Extract Reusable Sub-Programs & Navigate Breadcrumbs
+
+Select any group of nodes and click Sub in the Selection Bar to encapsulate them into a reusable Sub-Program. Drill in via ↗ and use the Breadcrumb bar to jump back up any nesting depth.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect, clone Copy-on-Write, or extract reusable Sub-Programs inside your current app.
+
+#### Step 3: Copy-on-Write (CoW) Cloning & Variant Forking
+
+Complex blocks share frozen prototypes in O(1) memory. Editing a block’s internals detaches a CoW clone with live structural diff, ★ Save Variant, and ↺ Reset Ref—never mutating other instances.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect, clone Copy-on-Write, or extract reusable Sub-Programs inside your current app.
+
+#### Step 4: Contextual Sub-Palettes Inside Drilled Sub-Programs
+
+Whenever you drill inside a complex block (Ribbon, Shader, DCS PID, Rich Text, Data Schema, or ControlTemplate), the Palette automatically adapts to surface that domain’s exact Tier-0 atoms.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect, clone Copy-on-Write, or extract reusable Sub-Programs inside your current app.
+
+#### Step 5: Live CoW Structural Diff & 1-Click `↺ Reset Ref`
+
+Cloned blocks track sparse overrides against their immutable frozen prototype—inspect exact node/edge deltas in the Inspector, save reusable variants (`★`), or revert cleanly anytime.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect, clone Copy-on-Write, or extract reusable Sub-Programs inside your current app.
+
+#### Step 6: Rule-8 Stratification Verified by `COW001–COW003` & Lean 4
+
+Open Proofs or Console to confirm every atomic and CoW-cloned block passes `lui_all_nodes_atomic_backed` with O(1) prototype memory efficiency.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Inspect, clone Copy-on-Write, or extract reusable Sub-Programs inside your current app.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Filter the Palette by Atom vs Comp to explore all 82 Tier-0 Atomics & 164 CoW Blocks | `#panel-palette, #dockLeft` | 2200ms |
+| 2 | Select nodes and extract reusable Sub-Programs directly from the Selection Bar | `#selectionActionBar, .graph-node` | 2200ms |
+| 3 | Inspect CoW prototype metadata, diffs & drill-down controls in the Inspector | `#panel-inspector, #dockLeft` | 2200ms |
+| 4 | Verify Rule-8 atomic backing & CoW prototype integrity in the Verification Console | `#panel-console, #dockBottom` | 2100ms |
+| 5 | Check formal atomic stratification theorems inside Proofs | `#panel-proofs, #dockRight` | 2000ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Double-Click Sub-Program / ↗` | Drill into internal atomic sub-graph with contextual sub-palette |
+| `Breadcrumb Click` | Return cleanly to any ancestor graph level |
+
+- **Pro Tip:** Use the Palette "Atom" tab to compose completely custom components bottom-up from pure Tier-0 primitives.
+- **Pro Tip:** Save any CoW-customized block via "★ Save Variant" to reuse it across your entire Solution.
+

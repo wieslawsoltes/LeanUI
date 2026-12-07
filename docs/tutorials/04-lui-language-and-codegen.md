@@ -1,0 +1,405 @@
+# Track 4 · .lui Graph Language, LSP 3.17 & 45-Target CodeGen
+
+Round-trip effortlessly between visual graphs and textual `.lui` source code with LSP 3.17 diagnostics, 8 Lean 4 compiler certificates, and deterministic multi-framework code generation.
+
+<!-- screen: track-codegen-lui | Track 4 Live Studio Screen · Bidirectional Graph ⇄ .lui Split Editor & Lean 4 Compiler Proofs -->
+
+## Included Feature Tutorials (5 Modules)
+
+1. **Bidirectional Graph ⇄ .lui Split Editor & LSP** (7 steps · 6 showcase beats · `intermediate`)
+2. **Full-Screen .lui Studio & Compiler Proofs** (6 steps · 5 showcase beats · `intermediate`)
+3. **Live Multi-Target Code Panel (45 Platforms)** (6 steps · 5 showcase beats · `beginner`)
+4. **Full-Space Multi-Target Code Document View** (6 steps · 5 showcase beats · `intermediate`)
+5. **45-Platform Export Wizard & Verified CodeGen** (6 steps · 5 showcase beats · `intermediate`)
+
+---
+
+## 1. Bidirectional Graph ⇄ .lui Split Editor & LSP
+
+> **Author SpecGraphs in LeanUI Graph Language (.lui) side-by-side with live visual graph sync & LSP 3.17.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `5 min` · **Guided Steps:** `7` · **Automated Showcase:** `6 beats`
+
+**Summary:** A bidirectional textual DSL (.lui) for defining any LeanUI SpecGraph (all 246 NodeKinds, typed wires, embedded Lean 4 theorems, and layout coordinates) powered by an isomorphic LSP 3.17 engine.
+
+**When to use:** Use λ .lui Split when you want keyboard-speed text editing, refactoring, diffs, and AI/code-review workflows without giving up live visual graph feedback.
+
+### Key Concepts
+
+- **100% Lossless Bijection:** Every node, property, port wire, and @(x, y) coordinate round-trips losslessly between Graph and .lui source.
+- **Isomorphic LSP 3.17 Engine:** Same TypeScript LSP powers Studio IntelliSense AND `@leanui/lsp-server` for VS Code, Neovim, Zed, and Helix.
+
+### Step-by-Step Visual Walkthrough (7 Steps)
+
+#### Step 1: Enter Bidirectional Graph ⇄ .lui Split Mode
+
+Click λ .lui in the stage switcher to open the LeanUI Graph Language (.lui) editor side-by-side with the live Node Graph. Edit text or drag nodes—both sides stay 100% in sync.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Edit your current module’s nodes & wires rapidly in `.lui` syntax alongside the live graph.
+
+#### Step 2: Space-First Toolbar: Swap, Outline, Hints & Wrap
+
+Toggle the Document Symbols Outline, Rule-8 & GraphIR Inlay Hints, Word Wrap, or click ⇄ to swap Graph and .lui sides. Drag the center splitter to allocate exact code width.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Edit your current module’s nodes & wires rapidly in `.lui` syntax alongside the live graph.
+
+#### Step 3: Collapsible Proofs (8/8), Problems & GraphIR Pipeline Drawer
+
+Click λ Proofs, Problems, or ⚙ Pipeline in the editor footer to inspect all 8 live compiler soundness theorems, LSP 3.17 diagnostics with 1-click Quick Fixes, and eBPF/WCET LLVM stats.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Edit your current module’s nodes & wires rapidly in `.lui` syntax alongside the live graph.
+
+#### Step 4: LSP 3.17 IntelliSense, Hover & Go-to-Definition
+
+Inside the `.lui` code area, press `Ctrl+Space` for full 246-NodeKind & port completions, hover symbols for GraphIR rank & port tables, or press `F12` to jump to any declaration.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Edit your current module’s nodes & wires rapidly in `.lui` syntax alongside the live graph.
+
+**Shortcut:** `Ctrl+Space · F12`
+
+#### Step 5: Drag the Split Divider & Swap Sides (`⇄`)
+
+Drag `#designSplitResizer` to widen the `.lui` editor or Graph canvas, or click `⇄` to put code on the left and graph on the right. Every preference auto-saves on reload.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Edit your current module’s nodes & wires rapidly in `.lui` syntax alongside the live graph.
+
+#### Step 6: Real-Time Diagnostics & 1-Click LSP Quick Fixes
+
+Open the Problems drawer tab to inspect `LUI001–LUI012` syntax, port-type, and Rule-8 diagnostics—and apply 1-click LSP Quick Fixes directly.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Edit your current module’s nodes & wires rapidly in `.lui` syntax alongside the live graph.
+
+#### Step 7: Expand Full-Width or Download `.lui` & Compiler Proofs
+
+Click "Split" in the top-left of the `.lui` bar to expand full-width (`.lui` Studio), or export `.lui`, `_compiler_proof.lean`, and `proof_carrying.ll` directly.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Edit your current module’s nodes & wires rapidly in `.lui` syntax alongside the live graph.
+
+### Automated Interactive Showcase (6 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open Bidirectional Graph ⇄ .lui Split Mode | `#stageLuiSplitBtn` | 2000ms |
+| 2 | Toggle the Document Symbols Outline to navigate every node & wire | `#luiEditorStage [data-lui-outline]` | 2200ms |
+| 3 | Inspect all 8 Compiler Soundness Proofs inside the collapsible Bottom Drawer | `#luiEditorStage [data-lui-dtab="proof"]` | 2400ms |
+| 4 | Check the GraphIR & Proof-Carrying LLVM Pipeline telemetry live | `#luiEditorStage [data-lui-dtab="pipeline"]` | 2200ms |
+| 5 | Swap Graph ⇄ .lui sides cleanly with 1 click—auto-saved across page reloads | `#luiEditorStage [data-lui-swap-split]` | 2100ms |
+| 6 | Zero diagnostics across syntax, port types & Rule-8 stratification in Problems | `#luiEditorStage [data-lui-dtab="problems"]` | 2000ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Ctrl+Space` | Trigger LSP IntelliSense completions for all 246 NodeKinds & ports |
+| `F12 / F2` | Go to Definition / Symbol-wide Rename across declarations & wires |
+| `Shift+Alt+F` | Format .lui document cleanly |
+
+- **Pro Tip:** All .lui UI preferences (Outline, Inlay Hints, Word Wrap, Drawer height/tab, and split ratio) auto-save across reloads.
+- **Pro Tip:** Click any symbol in the Outline sidebar to jump both the code cursor and the Graph Canvas selection to that node.
+
+---
+
+## 2. Full-Screen .lui Studio & Compiler Proofs
+
+> **Expand .lui full-width with Outline, Inlay Hints, Format, Rename (F2) & Lean 4 compiler proofs.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** A full-width .lui code editing environment with auto-enabled Symbols Outline, GraphIR/Rule-8 Inlay Hints, LSP refactoring (Format, Rename, Go-to-Def, Quick Fixes), and 1-click Lean 4 compiler verification.
+
+**When to use:** Use Full .lui Mode when authoring large graphs in text, refactoring identifiers across dozens of wires, or auditing compiler proofs.
+
+### Key Concepts
+
+- **8 Compiler Soundness Theorems:** Every .lui compilation emits formal Lean 4 theorems certifying syntax, types, Rule 8 atomics, GraphIR, and bijection.
+- **External Editor LSP Parity:** Run `leanui-lsp --stdio` to get identical `.lui` editing inside VS Code, Neovim, Zed, or Helix.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Expand .lui Editor to Full Workspace Width
+
+In Full .lui Mode, the code editor spans the entire center stage with Symbols Outline and Rule-8/GraphIR Inlay Hints enabled automatically for maximum code clarity.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Refactor identifiers across your current app’s wires safely using full-width `.lui` Studio.
+
+#### Step 2: IDE-Grade LSP Refactoring: Format, Rename & Refs
+
+Use Format, Rename (F2) to refactor any node name or `@id` across all wires safely, and Find References to locate every incoming/outgoing connection.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Refactor identifiers across your current app’s wires safely using full-width `.lui` Studio.
+
+**Shortcut:** `F2 (Rename) · ⇧⌥F (Format)`
+
+#### Step 3: Certify All 8 Compiler Proofs in Real Lean 4
+
+Click λ Prove inside the .lui toolbar to discharge all 8 compiler soundness theorems (parse soundness, 246-kind registry, Rule 8 atomics, wire types, GraphIR, bijection & LSP coverage) in Lean 4.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Refactor identifiers across your current app’s wires safely using full-width `.lui` Studio.
+
+**Tip:** Download `.lui`, `_compiler_proof.lean`, or proof-carrying `.ll` directly from the toolbar & drawer.
+
+#### Step 4: Rule-8 Atomic Tier & GraphIR DAG Rank Inlay Hints
+
+Toggle Inlay Hints to see inline annotations like `/* Atomic · rank:0 */` and port compatibility checks right beside every declaration and wire.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Refactor identifiers across your current app’s wires safely using full-width `.lui` Studio.
+
+#### Step 5: Inspect the End-to-End Compiler & LLVM Pipeline Drawer
+
+Open ⚙ Pipeline in the bottom drawer to verify 100% lossless Graph ⇄ `.lui` bijection, GraphIR 7/7 checks, and eBPF/WCET LLVM IR metrics.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Refactor identifiers across your current app’s wires safely using full-width `.lui` Studio.
+
+#### Step 6: Use the Exact Same LSP in VS Code, Neovim, Zed & Helix
+
+Run `leanui-lsp --stdio` locally to edit exported `.lui` files in your favorite desktop editor with identical completions, hover cards, rename, and Lean 4 proofs.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Refactor identifiers across your current app’s wires safely using full-width `.lui` Studio.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Expand .lui Language Studio full-width with Outline & Inlay Hints active | `#luiEditorStage` | 2200ms |
+| 2 | Format, Rename (F2), and inspect References powered by LSP 3.17 | `#luiEditorStage [data-lui-format], #luiEditorStage .lui-toolbar` | 2200ms |
+| 3 | Click λ Prove to verify all 8 compiler soundness theorems in Lean 4 | `#luiEditorStage [data-lui-prove-all]` | 2200ms |
+| 4 | Open the Compiler Proofs (8/8) drawer to audit every verified compiler theorem | `#luiEditorStage [data-lui-dtab="proof"]` | 2200ms |
+| 5 | Inspect GraphIR 7/7 checks & Proof-Carrying LLVM telemetry in ⚙ Pipeline | `#luiEditorStage [data-lui-dtab="pipeline"]` | 2200ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `F2` | Rename symbol safely across declarations and wires |
+| `F12` | Go to symbol definition |
+| `Ctrl+Space` | Open LSP IntelliSense autocomplete popup |
+
+- **Pro Tip:** Click "Split" in the top-left of the .lui toolbar anytime to return to side-by-side Graph ⇄ .lui editing.
+- **Pro Tip:** Read the 10-chapter .lui Handbook in the Docs Portal for complete EBNF grammar and CLI/MCP recipes.
+
+---
+
+## 3. Live Multi-Target Code Panel (45 Platforms)
+
+> **Inspect live generated Lean 4, React, HTML, Uno 7, FerroUI, Osprey, SwiftUI, Flutter, Rust TUI & LLVM IR.**
+> **Difficulty:** `beginner` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** A docked live code inspector covering all 45 LeanUI CodeGen targets—including Formal Proof Languages (Lean 4, Osprey, Dafny, Verus, F*), Web, Desktop, Mobile, TUI, Native Systems, and Proof-Carrying LLVM IR.
+
+**When to use:** Keep the Code panel open while editing graphs to verify generated signatures, inspect Lean 4 theorems, or compare multiple frameworks live.
+
+### Key Concepts
+
+- **45 Zero-Bloat Targets:** Every target uses native stock controls by default and shares consistent semantics derived from one SpecGraph.
+- **Native Formal Verification Targets:** Languages like Osprey emit native built-in verification constructs instead of redundant boilerplate.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Focus the Live Code Panel
+
+The Code panel in the Right Dock streams live, zero-bloat generated source code for all 45 targets as you edit your graph.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Compare generated code for your current app across Lean 4, Osprey, React, Uno, FerroUI & LLVM IR.
+
+#### Step 2: Switch Any of 45 Targets or Compare Multi-Target Splits
+
+Use the target dropdown or quick chips to jump between Lean 4, HTML, React TSX, Uno 7, FerroUI, Osprey (native Lean verification), SwiftUI, Flutter, TUI, and LLVM IR. Shift-click a chip to view multiple targets side-by-side.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Compare generated code for your current app across Lean 4, Osprey, React, Uno, FerroUI & LLVM IR.
+
+**Tip:** Double-click any target tab to open it as a full-screen Code Document.
+
+#### Step 3: Bidirectional Node ⇄ Code Source Maps
+
+Selecting any node on the canvas highlights its exact generated lines across Lean 4, TypeScript, XAML, Rust, Osprey, or LLVM IR automatically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Compare generated code for your current app across Lean 4, Osprey, React, Uno, FerroUI & LLVM IR.
+
+#### Step 4: One-Click Multi-Platform Comparison Stacks
+
+Click the Split Targets menu in the Code bar to compare curated stacks simultaneously (Web Stack, .NET Desktop, Mobile Native, Rust TUI, or Systems/LLVM IR).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Compare generated code for your current app across Lean 4, Osprey, React, Uno, FerroUI & LLVM IR.
+
+#### Step 5: Native Formal Verification CodeGen (Osprey, Dafny, Verus)
+
+Select Osprey or Lean 4 in the target picker to see how LeanUI leverages built-in formal verification constructs natively instead of generating verbose boilerplate.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Compare generated code for your current app across Lean 4, Osprey, React, Uno, FerroUI & LLVM IR.
+
+#### Step 6: Expand Any Target into Full-Space Code Mode (`Alt+4`)
+
+Double-click any target tab or click Code (`Alt+4`) in the stage switcher to read and diff generated files across the full width of Studio.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Compare generated code for your current app across Lean 4, Osprey, React, Uno, FerroUI & LLVM IR.
+
+**Shortcut:** `Alt+4`
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Focus the Live Code Panel in the Right Dock | `#panel-code, #dockRight` | 1800ms |
+| 2 | Choose from 45 target platforms—or Shift-click to split-compare targets live | `#codePanelTargetStrip, #panel-code` | 2400ms |
+| 3 | Select any node on the canvas to highlight its exact generated code lines | `.graph-node, #panel-code` | 2200ms |
+| 4 | Compare multiple targets side-by-side or inspect Osprey/Lean native verification | `#codePanelTargetStrip, #panel-code` | 2100ms |
+| 5 | Expand into Full-Space Code Stage (Alt+4) for wide side-by-side columns | `#stageCodeBtn` | 2100ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Shift+Click Target` | Split-compare multiple code targets inside the Code dock |
+| `Double-Click Target` | Open target as a full-space Code Document tab |
+
+- **Pro Tip:** Use the Quick Multi-Platform Stacks menu in the Code bar to compare entire stacks (e.g., Web, Mobile, .NET, TUI, or Systems/LLVM) in one click.
+- **Pro Tip:** Enable Line Diff Gutter to see live green/red code deltas against your last VCS commit.
+
+---
+
+## 4. Full-Space Multi-Target Code Document View
+
+> **Compare multiple generated targets in full-width columns with live line diffs & source maps.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** A full-width multi-column code document stage for reading, comparing, diffing, and exporting generated code across all 45 LeanUI platforms simultaneously.
+
+**When to use:** Use Code Stage when reviewing generated Lean 4 modules, comparing cross-platform output side-by-side, or inspecting per-target configuration options.
+
+### Key Concepts
+
+- **Multi-Column Comparison:** Pin Lean 4, Osprey, React TSX, LLVM IR, or any combination in synchronized side-by-side columns.
+- **Target Config Options:** Customize framework dialects (Uno Reactor vs MVVM, FerroUI rsx! vs Builder, LLVM proof-carrying profile) live.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Switch to Full-Space Code Mode (Alt+4)
+
+Click Code in the stage switcher to dedicate the entire center stage to generated code—ideal for reviewing full Lean 4 proofs alongside React, Osprey, Uno 7, FerroUI, or LLVM IR.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Review multi-target code diffs and dialect options for your current module.
+
+**Shortcut:** `Alt+4`
+
+#### Step 2: Pin Multiple Targets in Columns or Grid
+
+Toggle multiple targets in the Code Document toolbar to compare implementations side-by-side, filter by platform category, and configure target-specific options.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Review multi-target code diffs and dialect options for your current module.
+
+#### Step 3: Download Single Files or Complete Project Bundles
+
+Copy any generated artifact to clipboard or download complete buildable project archives directly from each column header.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Review multi-target code diffs and dialect options for your current module.
+
+#### Step 4: Filter Across 45 Targets by Platform Category
+
+Use the category pills (All, Formal, Web, Desktop, Mobile, TUI, Systems/LLVM) to narrow down the exact platforms relevant to your deployment.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Review multi-target code diffs and dialect options for your current module.
+
+#### Step 5: Live VCS Line Diff Gutters Across Every Generated Target
+
+Toggle Diff Mode to inspect green/red line additions and removals against your last VCS commit across Lean 4, React, Uno, FerroUI, and LLVM IR simultaneously.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Review multi-target code diffs and dialect options for your current module.
+
+#### Step 6: Export Buildable `.zip` Archives via Export Wizard
+
+When your multi-target review looks clean, open Export ▾ → Export Wizard to download build-ready project archives with manifests and CI tests.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Review multi-target code diffs and dialect options for your current module.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Enter Full-Space Code Document Mode (Alt+4) | `#stageCodeBtn` | 2000ms |
+| 2 | Compare multiple target platforms side-by-side in full-width columns | `#codeDocumentStage` | 2400ms |
+| 3 | Filter categories, configure dialect options & export buildable code | `#codeDocumentStage` | 2000ms |
+| 4 | Pin Lean 4, Osprey, React TSX & LLVM IR in synchronized full-width columns | `#codeDocumentStage` | 2200ms |
+| 5 | Return to Graph Mode anytime via Alt+1 or export directly via Export ▾ | `#stageGraphBtn, #exportMenuBtn` | 1900ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+4` | Enter Full-Space Code Document Mode |
+| `Alt+1` | Return immediately to the Graph Canvas |
+
+- **Pro Tip:** Combine Code Stage with Document Splits (◫) to keep your Visual Graph open on the left and multi-target Code on the right.
+- **Pro Tip:** Your pinned targets and column layout persist automatically across page reloads.
+
+---
+
+## 5. 45-Platform Export Wizard & Verified CodeGen
+
+> **Configure and export complete .zip projects across 45 platforms including Osprey & formal targets.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** A unified 45-platform Export Wizard generating complete, stock-default, zero-bloat projects (.zip) with extensible native formal verification support for Osprey, Lean 4, Dafny, Rust Verus, F*, and Proof-Carrying LLVM IR.
+
+**When to use:** Use the Export Wizard when ready to build, deploy, or hand off verified production applications to any native, web, mobile, TUI, or systems toolchain.
+
+### Key Concepts
+
+- **Extensible Formal Verification CodeGen:** Targets with built-in proof kernels (like Osprey) leverage native verification directly without duplicating boilerplate.
+- **Multi-Screen Solution Exports:** Export entire multi-project Solutions into unified React, Uno Platform 7, or FerroUI workspace archives.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Launch the Multi-Target Export Wizard (45 Platforms)
+
+Open Export ▾ → Export Wizard to select any subset of 45 target platforms—Web, .NET, Rust, Mobile, Desktop, TUI, Formal Verification (Osprey, Lean 4, Dafny, Verus), and LLVM IR.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Configure and export production-ready project bundles directly from your active app.
+
+#### Step 2: Configure Per-Target Options & Formal Verification Mode
+
+Customize package names, UI framework dialects, and formal verification emission (using native built-in verification for Osprey/Dafny/Verus instead of redundant boilerplate).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Configure and export production-ready project bundles directly from your active app.
+
+#### Step 3: Export Single Target or All-45 Bundle (.zip)
+
+Download a ready-to-build `.zip` project complete with build manifests, Lean 4 proof specs, and automated test suites—or export all 45 targets in one archive.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Configure and export production-ready project bundles directly from your active app.
+
+#### Step 4: Native Formal Verification Targets (Zero Boilerplate)
+
+Targets with built-in proof kernels—like Osprey, Lean 4, Dafny, Rust Verus, and F*—emit native contracts and proofs automatically, while standard targets emit clean stock UI code.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Configure and export production-ready project bundles directly from your active app.
+
+#### Step 5: Multi-Screen Solution Archives (React, Uno 7 & FerroUI)
+
+Export your entire multi-screen Solution into a single buildable React, Uno Platform 7 (.NET 10 Reactor or MVVM/XAML), or FerroUI (Rust) workspace `.zip`.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Configure and export production-ready project bundles directly from your active app.
+
+#### Step 6: Headless CI Parity with `@leanui/cli`
+
+Every export available in the wizard can also run headlessly in GitHub Actions or the integrated Terminal via `leanui codegen` so builds stay 100% reproducible.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Configure and export production-ready project bundles directly from your active app.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open the 45-Platform Export Wizard from Export ▾ | `#exportMenuBtn` | 2000ms |
+| 2 | Configure platform dialects, formal verification targets & output structure | `dialog[open], #exportMenuBtn` | 2500ms |
+| 3 | Download clean, zero-bloat .zip projects ready to build | `#exportMenuBtn` | 1800ms |
+| 4 | Inspect Osprey / Lean 4 native formal verification output live in the Code panel | `#panel-code, #dockRight` | 2200ms |
+| 5 | Run identical multi-target codegen headlessly from the integrated Terminal or CI | `#panel-terminal, #dockBottom` | 2000ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Export ▾ → Export Wizard` | Open 45-Platform Export & Configuration Wizard |
+| `Export ▾ → All 45 Targets (.zip)` | Download a complete multi-platform archive in one click |
+
+- **Pro Tip:** Use the search box inside Export ▾ to jump straight to any specific exporter (e.g., "osprey", "uno", "ferro", "lakefile").
+- **Pro Tip:** Every exported project can also be generated headlessly in CI via `@leanui/cli`.
+

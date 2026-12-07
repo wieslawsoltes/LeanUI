@@ -1,0 +1,403 @@
+# Track 3 · Visual Design Canvas, Templates & Figma Interop
+
+Author WCAG-verified design tokens, multi-root ControlTemplates, Artboard/Figma split views, and pixel-accurate visual design systems backed by formal proofs.
+
+<!-- screen: track-design-canvas | Track 3 Live Studio Screen · Vector Design Split, Artboards, Tokens & Figma Export -->
+
+## Included Feature Tutorials (5 Modules)
+
+1. **WYSIWYG Vector Design Canvas** (6 steps · 5 showcase beats · `beginner`)
+2. **Side-by-Side Graph | Design Split** (6 steps · 5 showcase beats · `beginner`)
+3. **Live Interactive Preview & Multi-Preview** (6 steps · 5 showcase beats · `beginner`)
+4. **Connected Multi-Screen Prototype Player** (6 steps · 5 showcase beats · `intermediate`)
+5. **Figma (.fig), Sketch (.sketch) & Diagram Export** (6 steps · 5 showcase beats · `intermediate`)
+
+---
+
+## 1. WYSIWYG Vector Design Canvas
+
+> **Design artboards visually with Auto-Layout, 8pt grid, guides, 10-rule heuristic audit & 1-click Auto-Fix.**
+> **Difficulty:** `beginner` · **Estimated Time:** `5 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** A Figma-class bidirectional vector & UI design stage built directly on top of LeanUI SpecGraphs, featuring Auto-Layout Flexbox solving, per-panel helper guides, 10-rule heuristic auditing, and zero divergence from generated code.
+
+**When to use:** Use Design Mode when refining layout hierarchy, spacing, typography, color tokens, and visual polish visually while keeping formal verification intact.
+
+### Key Concepts
+
+- **Bidirectional Scene Projection:** Works on ALL 66 presets automatically—no separate design file required; edits write directly back to graph nodes.
+- **10-Rule Heuristic Auditor:** Scores Auto-Layout ratio, WCAG AA/AAA contrast, 8pt grid alignment, and design token coverage with 1-click Auto-Fix.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Enter Full WYSIWYG Vector Design Mode
+
+Design Mode projects your active SpecGraph bidirectionally onto a live interactive artboard. Every move, resize, reorder, or style edit writes straight back to your verified graph.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Visually polish your current app’s artboard, spacing, Auto-Layout & WCAG contrast in Design Mode.
+
+**Shortcut:** `Alt+3`
+
+#### Step 2: Single-Row 36px Design Command Bar
+
+Switch Select/Pan tools, toggle Layers & Properties rails, toggle the 8pt Spatial Grid and Per-Panel Helper Guides, or inspect live Visual Diff overlays—all from one crisp 36px bar.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Visually polish your current app’s artboard, spacing, Auto-Layout & WCAG contrast in Design Mode.
+
+**Shortcut:** `G (Grid) · ⇧G (Guides) · ⇧L (Layers) · ⇧P (Props)`
+
+#### Step 3: 10-Rule Visual Design Heuristic Audit & 1-Click Auto-Fix
+
+Click the Heuristic Score badge in the Design bar to inspect WCAG contrast, 8pt grid alignment, Auto-Layout coverage, and token usage—and apply 1-click Auto-Fix (⌥⇧A).
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Visually polish your current app’s artboard, spacing, Auto-Layout & WCAG contrast in Design Mode.
+
+**Shortcut:** `⌥⇧A (Auto-Fix)`
+
+#### Step 4: Toggle Layers & Design Properties Rails On Demand
+
+Press `⇧L` to inspect the hierarchical Layer Tree & Design Variables, or `⇧P` to edit padding, Auto-Layout direction, fills, typography, and shadows visually.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Visually polish your current app’s artboard, spacing, Auto-Layout & WCAG contrast in Design Mode.
+
+**Shortcut:** `⇧L (Layers) · ⇧P (Props)`
+
+#### Step 5: Switch Artboard Design Variable Modes (Light / Dark / Compact)
+
+Open the Zoom/Mode menu in the Design bar to preview how your DesignVariableAtom tokens adapt across Light, Dark, and Compact variants without changing code.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Visually polish your current app’s artboard, spacing, Auto-Layout & WCAG contrast in Design Mode.
+
+#### Step 6: Export Directly to Figma, Sketch, DTCG Tokens or SVG
+
+Use the Export menu right in the Design bar to download Figma REST JSON, runnable Figma Plugins, DTCG Tokens, or clean vector SVG of your artboard.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Run 1-Click Heuristic Auto-Fix (⌥⇧A) on your current app before exporting to Figma.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Switch to Full WYSIWYG Vector Design Mode (Alt+3) | `#stageDesignBtn` | 2000ms |
+| 2 | Inspect the live artboard projected directly from your verified SpecGraph | `#vdViewport, #designStage` | 2300ms |
+| 3 | Toggle the 8pt Grid, Helper Guides, or inspect the 10-Rule Heuristic Score | `#vdGridBtn, #designStage .cmd-bar` | 2200ms |
+| 4 | Toggle Layers (⇧L) or Properties (⇧P) rails on demand without crowding the artboard | `#vdToggleLayersBtn, #designStage .cmd-bar` | 2200ms |
+| 5 | Inspect live WCAG contrast & 10-rule Heuristic Score directly in the Design bar | `#vdAuditBtn, #designStage .cmd-bar` | 2200ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+3` | Open Full Vector Design Mode |
+| `G / ⇧G` | Toggle 8pt Spatial Grid / Per-Panel Helper Guides |
+| `⇧L / ⇧P` | Toggle Layers Rail / Design Properties Rail |
+| `⌥⇧A` | Run 1-Click Visual Design Heuristic Auto-Fix |
+
+- **Pro Tip:** Drag UI controls directly from the Left Palette onto any container inside the artboard to auto-wire them cleanly.
+- **Pro Tip:** Right-click any layer on the artboard to Wrap in Frame, Cycle Auto-Layout, Reorder, or Export SVG.
+
+---
+
+## 2. Side-by-Side Graph | Design Split
+
+> **Edit your Node Graph and Vector Design Artboard side-by-side with resizable & swappable panes.**
+> **Difficulty:** `beginner` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Simultaneous side-by-side Node Graph and WYSIWYG Design editing with live selection synchronization, draggable percentage resizer, 1-click side swapping, and automatic reload persistence.
+
+**When to use:** Use Graph | Design Split when wiring UI controls to ViewModel state while watching visual layout update instantaneously.
+
+### Key Concepts
+
+- **Bidirectional Selection Sync:** Clicking a button on the artboard focuses its exact graph node, and vice versa.
+- **Persistent Split Geometry:** Both `--vd-split-left` ratio and `is-swapped` side order auto-save into IDE State.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Enter Live Graph | Design Split Mode
+
+Click Split (Alt+2) to view the Node Graph on one side and the interactive WYSIWYG Design Artboard on the other—selecting or editing in either pane immediately highlights and updates the other.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Wire UI controls in your current app while watching the Design artboard respond live.
+
+**Shortcut:** `Alt+2`
+
+#### Step 2: Drag the Resizable Split Divider
+
+Drag the vertical divider between Graph and Design to give either pane more room. Double-click the divider to snap back to 50/50. Your exact split ratio persists automatically on reload!
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Wire UI controls in your current app while watching the Design artboard respond live.
+
+**Tip:** On narrow screens (<= 760px), the split automatically stacks top/bottom with a horizontal divider.
+
+#### Step 3: Swap Split Sides & Collapse Rails Automatically
+
+Click ⇄ inside the Design bar to swap Left/Right sides instantly. Side rails stay auto-collapsed in Split Mode so your artboard always gets maximum room.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Wire UI controls in your current app while watching the Design artboard respond live.
+
+#### Step 4: Click Either Side for Instant Cross-Pane Selection
+
+Click a node on the Graph side to highlight its exact rendered control on the Design artboard—or select a control on the artboard to focus its SpecGraph node.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Wire UI controls in your current app while watching the Design artboard respond live.
+
+#### Step 5: Drag UI Controls Straight onto Artboard Drop Slots
+
+Open the Palette in the Left Dock while in Split Mode and drag a Button, Input, or Badge directly into any container on the Design side—LeanUI auto-creates and wires the graph node!
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Wire UI controls in your current app while watching the Design artboard respond live.
+
+#### Step 6: Expand Full-Width Design (`⇧S`) or Return to Graph (`Alt+1`)
+
+Click ⤢ in the Design bar (or press `⇧S`) to toggle between Split and Full Design Mode—your custom split percentage is preserved whenever you return.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Wire UI controls in your current app while watching the Design artboard respond live.
+
+**Shortcut:** `⇧S · Alt+1`
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Enter Live Graph \| Design Split Mode (Alt+2) | `#stageDesignSplitBtn` | 2000ms |
+| 2 | Drag the split handle anytime—ratios auto-save across reloads | `#designSplitResizer` | 2100ms |
+| 3 | Click ⇄ to swap Graph and Design sides on the fly | `#vdSwapSplitBtn, #designStage .cmd-bar` | 2200ms |
+| 4 | Select a node on the Graph side to highlight its exact layer on the Design artboard | `.graph-node, #canvasViewport` | 2100ms |
+| 5 | Toggle full-width Design anytime via ⇧S while keeping your saved split ratio | `#vdToggleSplitBtn, #stageDesignBtn` | 1900ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Alt+2` | Switch to Graph \| Design Split Mode |
+| `⇧S` | Toggle between Split and Full Design Mode |
+| `Double-Click Divider` | Reset split ratio cleanly to 50/50 |
+
+- **Pro Tip:** Use the Swap Split button (⇄) if you prefer Design on the left and Dataflow Graph on the right.
+- **Pro Tip:** Open Layers (⇧L) or Properties (⇧P) on demand as slide-over drawers without cramping the canvas.
+
+---
+
+## 3. Live Interactive Preview & Multi-Preview
+
+> **Run your verified app live with Desktop/Tablet/Mobile viewports, TUI/LLVM renderers & floating previews.**
+> **Difficulty:** `beginner` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** A zero-compile, formally-checked live runtime preview supporting Desktop/Tablet/Mobile viewports, simultaneous Multi-Preview panes (Web, 7 TUI styles, Mobile, LLVM CFG), pop-out floating preview windows, and i18n locale switching.
+
+**When to use:** Use Preview continuously while building to test interactions, verify responsive breakpoints, inspect widget-to-node bindings, or preview TUI/LLVM views side-by-side.
+
+### Key Concepts
+
+- **Verified Runtime Execution:** Every user click records a step in the Time-Travel Timeline and checks all invariants live.
+- **Multi-Preview & Pop-Out Windows:** Open Web UI + Ratatui/Textual TUI + LLVM CFG simultaneously or pop any renderer into a floating window.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Interact with Your Live Running App
+
+The Preview panel executes your active SpecGraph directly in-browser. Click buttons, type into inputs, or drag sliders to test transitions and see real-time invariant validation.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Test interactive state transitions, viewports, and multi-renderers on your active app.
+
+#### Step 2: Responsive Viewports, Renderer Switcher & Reset
+
+Switch between Desktop, Tablet, and Mobile preview frames, pick alternative renderers (Web UI, Terminal TUI, Mobile Native, LLVM CFG, Multi-Pane Grid), or click ↺ to reset runtime state to initState.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Test interactive state transitions, viewports, and multi-renderers on your active app.
+
+#### Step 3: Live UI Inspect & i18n Locale Preview
+
+Toggle UI Inspect mode inside Preview to hover any rendered widget and jump straight to its source node, or switch locales to verify i18n ResourceBundle coverage live.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Test interactive state transitions, viewports, and multi-renderers on your active app.
+
+#### Step 4: Test Live Actions & Watch Invariants Hold
+
+Click interactive buttons inside `#previewMount` (e.g., "+ Increment") to execute real ViewModel actions. Every click updates the runtime state and checks invariants immediately.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click through your current app’s buttons & forms in Preview to test boundary conditions.
+
+#### Step 5: Launch Simultaneous Multi-Preview Panes (Web + TUI + LLVM)
+
+Open the Preview Renderer menu (`▶ Web UI ▾`) to add simultaneous Terminal TUI (Ratatui/Textual/BubbleTea), Mobile Native, or LLVM CFG panes side-by-side.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Test interactive state transitions, viewports, and multi-renderers on your active app.
+
+#### Step 6: Inspect Recorded Actions in the Time-Travel Timeline
+
+Every click you make in Preview is recorded automatically—switch to the Timeline (`⏱`) tab right next to Preview to scrub backward through every step.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Test interactive state transitions, viewports, and multi-renderers on your active app.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Focus the Live Preview panel in the Right Dock | `#panel-preview, #dockRight` | 1800ms |
+| 2 | Switch between Desktop, Tablet, and Mobile responsive viewports | `[data-preview-vp="tablet"], #panel-preview` | 2200ms |
+| 3 | Open the Multi-Preview menu to launch Web, TUI, Mobile & LLVM CFG renderers | `#previewRendererMenuBtn` | 2200ms |
+| 4 | Click live controls in Preview—every state transition is checked in real time | `#previewMount, #panel-preview` | 2100ms |
+| 5 | Switch to Timeline (⏱) to inspect and scrub every recorded interaction step | `#panel-monitor, #dockRight` | 2000ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Click ↺ Reset` | Reset live preview runtime state back to initState |
+| `Click UI Inspect` | Hover/click any live widget to focus its SpecGraph node |
+
+- **Pro Tip:** Multi-Preview panes, selected renderer themes, and responsive viewport mode all persist automatically on reload.
+- **Pro Tip:** Switch to Timeline (⏱) after clicking buttons in Preview to scrub backward through every state transition.
+
+---
+
+## 4. Connected Multi-Screen Prototype Player
+
+> **Click through connected multi-screen apps with live history, flow rail & standalone HTML export.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** An interactive multi-screen prototype player that executes real module ViewModels, tracks navigation history, displays a live Flow Rail, and exports standalone shareable HTML prototypes.
+
+**When to use:** Use Prototype Mode when testing end-to-end user journeys across multiple screens or presenting an interactive demo to stakeholders.
+
+### Key Concepts
+
+- **Cross-Module Navigation:** Navigation nodes and edges in your Solution wire directly into back/forward navigable screens.
+- **Flow Rail & Auto-Follow:** Visualizes all connected screens and highlights the live path as users click through.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Launch Connected Prototype Stage
+
+Open Views ▾ → Proto to run your entire multi-screen Solution as a clickable interactive prototype. Cross-module navigation edges become real clickable screen transitions.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click through all connected screens in your current Solution as a live prototype.
+
+#### Step 2: Navigate Screens, Back/Forward & Device Frames
+
+Click screen links inside the prototype or use the Flow Rail to jump between modules, inspect navigation history, and switch Desktop/Tablet/Mobile device frames.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click through all connected screens in your current Solution as a live prototype.
+
+#### Step 3: Export a Shareable Standalone HTML Prototype
+
+Use Export ▾ → Export Connected Prototype (.html) to bundle all connected screens into a single self-contained HTML file stakeholders can click through offline.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click through all connected screens in your current Solution as a live prototype.
+
+#### Step 4: Use the Interactive Flow Rail to Jump Between Screens
+
+The Flow Rail lists every connected screen in your Solution and highlights the active route as you click through transitions—toggle Auto-Follow to track navigation automatically.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click through all connected screens in your current Solution as a live prototype.
+
+#### Step 5: Test Desktop, Tablet & Mobile Device Frames
+
+Switch device frame sizes directly inside Prototype Mode to verify responsive touch ergonomics across every screen in the user journey.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click through all connected screens in your current Solution as a live prototype.
+
+#### Step 6: Jump Back to Edit Any Screen’s SpecGraph Instantly
+
+Spot a UX tweak while clicking through your prototype? Click Graph (`Alt+1`) or Design (`Alt+3`) to edit the active screen immediately, then return to Prototype.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Click through all connected screens in your current Solution as a live prototype.
+
+**Shortcut:** `Alt+1 / Alt+3`
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Launch Connected Prototype Mode from Views ▾ | `#moreStagesMenuBtn` | 1800ms |
+| 2 | Click through real multi-screen transitions with live ViewModel state | `#prototypeStage` | 2400ms |
+| 3 | Export a single self-contained Connected Prototype (.html) from Export ▾ | `#exportMenuBtn` | 2000ms |
+| 4 | Use the Flow Rail & history bar to test multi-screen navigation paths | `#prototypeStage` | 2200ms |
+| 5 | Return cleanly to Graph Mode anytime via Alt+1 to refine any screen | `#stageGraphBtn` | 1800ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Views ▾ → Proto` | Enter Connected Prototype Player |
+| `Back / Forward Buttons` | Step backward or forward through visited prototype screens |
+
+- **Pro Tip:** Each module maintains its own live runtime state as you navigate back and forth during a prototype session.
+- **Pro Tip:** Export Connected Prototype (.html) creates a zero-dependency file that runs in any browser.
+
+---
+
+## 5. Figma (.fig), Sketch (.sketch) & Diagram Export
+
+> **Import/export real Figma .fig binaries, Sketch archives, DTCG design tokens & SVG/PNG/PDF diagrams.**
+> **Difficulty:** `intermediate` · **Estimated Time:** `4 min` · **Guided Steps:** `6` · **Automated Showcase:** `5 beats`
+
+**Summary:** Full bidirectional design tool interoperability with native Figma (.fig), Sketch (.sketch), Figma REST JSON, W3C DTCG Design Tokens, plus publication-quality SVG/PNG/PDF diagram exports.
+
+**When to use:** Use Design Interop when collaborating with designers in Figma/Sketch, syncing design tokens, or embedding crisp vector diagrams into architecture docs.
+
+### Key Concepts
+
+- **Native .fig & .sketch Codecs:** Reads and writes authentic Figma Kiwi binary archives and Sketch JSON-in-ZIP documents directly in-browser.
+- **W3C DTCG Tokens:** Maps StyleNode and DesignVariableAtom nodes cleanly to standard Light/Dark/Compact token files.
+
+### Step-by-Step Visual Walkthrough (6 Steps)
+
+#### Step 1: Open the Figma & Sketch Interop Dialog
+
+From Export ▾ (or the Design toolbar Export menu), open the Figma & Sketch Import/Export dialog to convert directly between LeanUI SpecGraphs and native `.fig` / `.sketch` files.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Import Figma/Sketch designs into your current app or export production design assets.
+
+#### Step 2: Native Binary .fig, .sketch & W3C DTCG Tokens
+
+Export valid Figma binary `.fig` archives, Figma REST JSON, Figma Plugin scripts, Sketch `.sketch` ZIP archives, and W3C Design Tokens (`.tokens.json`)—or drop existing files to import.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Import Figma/Sketch designs into your current app or export production design assets.
+
+#### Step 3: High-DPI Diagram Export (SVG · PNG · PDF)
+
+Use Export ▾ → Export Diagram to export publication-grade Light or Dark SVG, 2×/4× PNG, or print-ready PDF schematics of your Graph, AppFlow, or Design artboards.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Import Figma/Sketch designs into your current app or export production design assets.
+
+#### Step 4: Export W3C DTCG Design Tokens (`.tokens.json`)
+
+Every `StyleNode` and `DesignVariableAtom` in your graph compiles cleanly into standard W3C Design Tokens with Light, Dark, and Compact modes.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Import Figma/Sketch designs into your current app or export production design assets.
+
+#### Step 5: Generate Runnable Figma Plugins (`manifest.json` + `code.js`)
+
+In addition to native `.fig` binaries, export a turnkey Figma Plugin bundle directly from Design Mode to reconstruct Auto-Layout components inside Figma Desktop.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Import Figma/Sketch designs into your current app or export production design assets.
+
+#### Step 6: Clean High-DPI Architecture Diagrams for Docs & PRs
+
+Use Export ▾ → Export Diagram (SVG/PNG/PDF) with Light or Dark theme to embed crisp, resolution-independent node graphs into pull requests or RFCs.
+
+> **⚡ In Live Workspace Assist Mode (Your Open App):** Import Figma/Sketch designs into your current app or export production design assets.
+
+### Automated Interactive Showcase (5 Beats)
+
+| Beat | Animated Action & Caption | Target UI | Duration |
+| --- | --- | --- | --- |
+| 1 | Open the Figma (.fig) & Sketch (.sketch) Bidirectional Interop Dialog | `#exportMenuBtn` | 2000ms |
+| 2 | Import existing .fig/.sketch designs or export native binaries & DTCG Tokens | `dialog[open], #exportMenuBtn` | 2500ms |
+| 3 | Close dialog and access SVG/PNG/PDF Diagram Export from Export ▾ anytime | `#exportMenuBtn` | 1900ms |
+| 4 | Switch to Design Mode to inspect Auto-Layout & token readiness before export | `#stageDesignBtn` | 2100ms |
+| 5 | Export native .fig, .sketch, DTCG tokens, or crisp SVG/PNG/PDF diagrams from Export ▾ | `#exportMenuBtn` | 2000ms |
+
+### Shortcuts & Pro Tips
+
+| Trigger / Shortcut | Action |
+| --- | --- |
+| `Export ▾ → Figma & Sketch` | Open bidirectional Design Interop dialog |
+| `Export ▾ → Export Diagram` | Export SVG / PNG / PDF schematic with theme & DPI options |
+
+- **Pro Tip:** Run the 10-Rule Heuristic Auto-Fix in Design Mode before exporting to Figma for clean Auto-Layout frames.
+- **Pro Tip:** Choose "Clean" mode in Diagram Export to export crisp un-dimmed architecture diagrams.
+
