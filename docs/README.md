@@ -128,6 +128,7 @@ Think of LeanUI as one connected workspace where every view looks at the same si
 - **[Contributing & Mandatory Architectural Rules](./contributing-mandatory-rules.md)** — The 8 mandatory rules governing universal atomic composition, Copy-on-Write cloneable complex blocks, main + contextual sub-palettes, 5-target CodeGen parity, category-split node chapters, and live visual snapshots on every doc page.
 
 ### 2. 🖥️ Studio IDE & Debugging
+- **[Interactive Guided Visual Tutorials, Help & Automated Showcases (Rule 12)](./guide-guided-tutorials-and-showcases.md)** — Built-in Learning Hub (`Alt+G`), interactive spotlight coachmarks, contextual feature help & hands-free animated showcases covering 100% of all 38 Studio features.
 - **[All 12 Studio Panels & Interactions](./guide-studio-panels.md)** — Live annotated snapshot + click, drag, and shortcut playbook for every dockable panel and export dialog.
 - **[UI/UX Visual Hierarchy & Reusable Command Bar System (Rule 9)](./guide-ui-ux-hierarchy-and-toolbar-system.md)** — Mandatory 4-tier surface separation, 70%+ work-area dominance, progressive disclosure menus, and single-row `36px` Command Bar architecture.
 - **[Keyboard Shortcuts & Context Menus Reference](./guide-keyboard-shortcuts-and-context-menus.md)** — Complete keybinding cheat-sheet and right-click context menu catalog across Vector Designer, Split Mode, Graph Canvas, Palette, Live Preview, Explorer, Tabs, Console, Timeline, and 3D Stages.

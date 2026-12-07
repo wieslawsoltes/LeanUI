@@ -37,10 +37,12 @@ import {
   type ProofPresentationStyle,
   type RuntimeStateMap,
   type TemplateDefinition,
+  type TutorialProgressSnapshot,
   type VcsRepositoryState,
   type WireRoutingMode
 } from '@leanui/core';
 import { verifySolution } from '@leanui/verifier';
+import { tutorialController } from './tutorial-engine.js';
 import { proofVizUi, type ProofVizMode } from './proof-visualizer.js';
 import {
   captureLuiEditorUiState,
@@ -1248,6 +1250,25 @@ function registerBuiltInStudioSlices(): void {
       return out;
     }
   });
+
+  // 15. Guided Visual Tutorials & Showcase Progress (order 92)
+  studioStateRegistry.registerSlice<TutorialProgressSnapshot>({
+    id: 'tutorials',
+    label: 'Guided Tutorials & Showcase Progress',
+    description: 'Completed interactive tutorials, last opened help guide & automated showcase playback speed',
+    category: 'preferences',
+    version: 1,
+    restoreOrder: 92,
+    defaultData: () => ({
+      completedIds: [],
+      lastOpenedModuleId: null,
+      showcaseSpeed: 1
+    }),
+    capture: () => tutorialController.captureProgress(),
+    restore: (data) => {
+      tutorialController.restoreProgress(data);
+    }
+  });
 }
 
 registerBuiltInStudioSlices();
@@ -1285,7 +1306,8 @@ export const LIVE_LAYOUT_SLICE_IDS = [
   'terminal',
   'testing',
   'spatialCanvas',
-  'preferences'
+  'preferences',
+  'tutorials'
 ] as const;
 
 function parseEnvelopeTimestamp(env: IdeStateEnvelope | null | undefined): number {

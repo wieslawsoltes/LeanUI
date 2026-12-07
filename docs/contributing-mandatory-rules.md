@@ -127,3 +127,18 @@ Every new feature, updated panel, stage mode, node kind, diagnostic, or code gen
 See the complete references:
 - **[Bidirectional Agentic IDE & Context Protocol Reference (Rule 11) →](./25-agentic-ide-and-context-protocol-reference.md)**
 - **[Revision Control (VCS), Visual Diff Workbench & Local Git Reference →](./26-revision-control-visual-diff-and-git-reference.md)**
+
+---
+
+## Rule 12 · Mandatory Interactive Guided Visual Tutorial, Contextual Feature Help & Automated Showcase (Hard Rule)
+
+Every feature in LeanUI Studio — from basic node graph editing to advanced Lean 4 proofs, `.lui` language tooling, LLVM IR verification, Spatial Canvas, and 45-platform code generation — MUST be immediately discoverable and learnable interactively inside the IDE:
+
+| Pillar | Mandatory Requirement | Enforcement |
+| :--- | :--- | :--- |
+| **1. Guided Visual Tutorial** | Every registered feature MUST include `>= 3` live spotlight coachmark steps targeting real DOM elements with auto-preparation actions (`set_stage`, `focus_dock`, `click`) and interactive `Try It` actions. | `featureTutorialRegistry.auditRule12Coverage()` |
+| **2. Contextual Feature Help** | Every feature MUST ship structured in-IDE help (`summary`, `whenToUse`, `keyConcepts`, `shortcuts`, `proTips`, `docsPath`) reachable from the Learning Hub (`Alt+G`), Dock Panel menus, and Command Palette (`⌘K`). | `packages/core/test/tutorials.test.mjs` |
+| **3. Automated Interactive Showcase** | Every feature MUST provide `>= 3` narrated, self-playing `ShowcaseBeat` animations with live animated pointer cursor, click ripples, and play/pause/speed/scrub controls so users can watch how the feature works hands-free. | `packages/core/test/tutorials.test.mjs` |
+| **4. 100% Surface Coverage** | 100% of `CenterStageMode`s (15/15), 100% of `DockPanelId`s (12/12), and every major Studio workflow MUST have a dedicated `FeatureTutorialModule` in `packages/core/src/tutorials/`. | Automated CI Gate (`npm test -w @leanui/core`) |
+
+See the complete guide: **[Interactive Guided Tutorials, Contextual Help & Automated Showcases (Rule 12) →](./guide-guided-tutorials-and-showcases.md)**.

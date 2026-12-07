@@ -2,6 +2,7 @@ import {
   cloneGraph,
   createTemplateFromSelection,
   escapeHtml,
+  featureTutorialRegistry,
   generateLargeScaleSolution,
   getAllModules,
   getNodesByKind,
@@ -10,6 +11,7 @@ import {
   type GraphNode,
   type TemplateDefinition
 } from '@leanui/core';
+import { tutorialController } from './tutorial-engine.js';
 import {
   syncActiveModuleToSolution,
   syncActiveSubProgramBack,
@@ -402,7 +404,21 @@ export function initSearchDialog(
     { id: 'cmd_ide_states', label: 'IDE State & Snapshot Manager… (Work Projects & Snapshots)', extra: 'Alt+Shift+S', run: () => document.getElementById('openIdeStateManagerBtn')?.click() },
     { id: 'cmd_ide_snap', label: 'Quick Snapshot Current Running IDE State', extra: 'Alt+Shift+K', run: () => document.getElementById('quickIdeSnapshotBtn')?.click() },
     { id: 'cmd_ide_save_file', label: 'Save Full IDE State to Disk (.leanui-state.json)', extra: 'File Save', run: () => document.getElementById('saveIdeStateFileBtn')?.click() },
-    { id: 'cmd_ide_load_file', label: 'Load Full IDE State or Projects Archive from Disk…', extra: 'File Open', run: () => document.getElementById('loadIdeStateFileBtn')?.click() }
+    { id: 'cmd_ide_load_file', label: 'Load Full IDE State or Projects Archive from Disk…', extra: 'File Open', run: () => document.getElementById('loadIdeStateFileBtn')?.click() },
+    { id: 'cmd_tut_hub', label: '🎓 Open Guided Visual Tutorials, Help & Showcases Hub…', extra: 'Alt+G', run: () => tutorialController.openHub() },
+    { id: 'cmd_tut_start', label: '▶ Start Beginner Workspace Guided Tour', extra: 'Tutorial', run: () => void tutorialController.startGuidedTutorial('getting_started_tour') },
+    ...featureTutorialRegistry.list().map((mod) => ({
+      id: `cmd_tut_${mod.id}`,
+      label: `🎓 Tutorial: ${mod.title}`,
+      extra: `${mod.difficulty} · Guided`,
+      run: () => void tutorialController.startGuidedTutorial(mod.id)
+    })),
+    ...featureTutorialRegistry.list().map((mod) => ({
+      id: `cmd_sc_${mod.id}`,
+      label: `🎬 Showcase: ${mod.title}`,
+      extra: `Auto Demo`,
+      run: () => void tutorialController.startAutomatedShowcase(mod.id)
+    }))
   ];
 
   function renderResults(): void {

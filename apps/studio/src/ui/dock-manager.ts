@@ -1552,6 +1552,10 @@ export class DockManager {
         .map((z) => `<button type="button" class="dock-ctx-item" data-dctx="move:${z}">→ Move to ${escapeHtml(ZONE_LABELS[z])}</button>`)
         .join('')}
       <div class="dock-ctx-sep"></div>
+      <button type="button" class="dock-ctx-item" data-dctx="tutorial:guided">🎓 Guided Tutorial for ${escapeHtml(PANEL_META[panelId].label)}</button>
+      <button type="button" class="dock-ctx-item" data-dctx="tutorial:showcase">🎬 Watch Automated Showcase</button>
+      <button type="button" class="dock-ctx-item" data-dctx="tutorial:help">📖 Contextual Help &amp; Shortcuts</button>
+      <div class="dock-ctx-sep"></div>
       <button type="button" class="dock-ctx-item" data-dctx="max">${isMax ? '⤡ Restore Zone Size' : '⤢ Maximize Zone'}</button>
       <button type="button" class="dock-ctx-item" data-dctx="reset">↺ Reset Default Dock Layout</button>
     `;
@@ -1570,7 +1574,13 @@ export class DockManager {
         else if (act === 'split') this.setSecondaryPanel(zoneId, panelId);
         else if (act === 'float') this.floatPanel(panelId, zoneId);
         else if (act.startsWith('move:')) this.movePanelToZone(panelId, act.slice(5) as DockZoneId, false);
-        else if (act === 'max') this.toggleMaximizeZone(zoneId);
+        else if (act === 'tutorial:guided') {
+          window.dispatchEvent(new CustomEvent('leanui:open-panel-tutorial', { detail: { panelId, mode: 'guided' } }));
+        } else if (act === 'tutorial:showcase') {
+          window.dispatchEvent(new CustomEvent('leanui:open-panel-tutorial', { detail: { panelId, mode: 'showcase' } }));
+        } else if (act === 'tutorial:help') {
+          window.dispatchEvent(new CustomEvent('leanui:open-panel-tutorial', { detail: { panelId, mode: 'help' } }));
+        } else if (act === 'max') this.toggleMaximizeZone(zoneId);
         else if (act === 'reset') this.applyPreset('ide');
       });
     });

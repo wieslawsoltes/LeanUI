@@ -19,6 +19,7 @@ import './styles/testing-studio.css';
 import './styles/ide-state-manager.css';
 import './styles/math-notation.css';
 import './styles/lui-editor.css';
+import './styles/tutorials.css';
 
 import {
   COMPACT_VIEW_CSS,
@@ -258,6 +259,7 @@ import {
 } from './ui/solution-store.js';
 import { ideStateManager } from './ui/ide-state-manager.js';
 import { openIdeStateManagerDialog } from './ui/ide-state-manager-dialog.js';
+import { tutorialController } from './ui/tutorial-engine.js';
 import { renderInspector } from './ui/inspector.js';
 import {
   ensureCrossOriginIsolation,
@@ -4263,6 +4265,7 @@ function bootstrap(): void {
       const act = btn.dataset.mtool;
       if (act === 'ide-states') openIdeStateManagerDialog();
       else if (act === 'ide-snapshot') void ideStateManager.takeQuickSnapshot();
+      else if (act === 'tutorials') tutorialController.openHub();
       else if (act === 'undo') document.getElementById('undoBtn')?.click();
       else if (act === 'redo') document.getElementById('redoBtn')?.click();
       else if (act === 'layout') document.getElementById('autoLayoutBtn')?.click();
@@ -4960,6 +4963,13 @@ function bootstrap(): void {
           onSelect: () => document.getElementById('contrastToggleBtn')?.click()
         },
         {
+          id: 'vp_tutorials',
+          icon: '🎓',
+          label: 'Guided Visual Tutorials & Automated Showcases…',
+          shortcut: 'Alt+G',
+          onSelect: () => tutorialController.openHub()
+        },
+        {
           id: 'vp_shortcuts',
           icon: '⌨',
           label: 'Keyboard Shortcuts & Context Menus…',
@@ -5434,7 +5444,12 @@ function bootstrap(): void {
       return;
     }
 
-    // Alt+Shift+S = Open IDE State & Snapshot Manager, Alt+Shift+K = Instant Quick Snapshot
+    // Alt+Shift+S = Open IDE State & Snapshot Manager, Alt+Shift+K = Instant Quick Snapshot, Alt+G = Guided Tutorials Hub
+    if (e.altKey && !e.shiftKey && !mod && key === 'g') {
+      e.preventDefault();
+      tutorialController.openHub();
+      return;
+    }
     if (e.altKey && e.shiftKey && !mod && key === 's') {
       e.preventDefault();
       openIdeStateManagerDialog();
@@ -5597,6 +5612,50 @@ function bootstrap(): void {
 
   window.addEventListener('resize', () => {
     requestAnimationFrame(() => callbacks.renderEdges());
+  });
+
+  // Initialize Rule 12 Interactive Guided Visual Tutorials, Feature Help & Automated Showcase Player
+  tutorialController.init({
+    setStageMode: (mode) => setCenterStageMode(mode),
+    focusDockPanel: (panel) => {
+      dockManager.focusPanel(panel);
+    },
+    selectNodeByIndex: (index) => {
+      const target = state.nodes[Math.max(0, Math.min(state.nodes.length - 1, index))];
+      if (target) setSelection([target.id]);
+    },
+    loadPreset: (presetKey) => {
+      if (presetKey in PRESETS) loadPreset(presetKey as PresetKey);
+    },
+    openDialog: (dlg) => {
+      if (dlg === 'ide_states') openIdeStateManagerDialog();
+      else if (dlg === 'samples') openSampleSelector();
+      else if (dlg === 'export_wizard') openExportWizardModal(state, callbacks, state.activeCodeTarget);
+      else if (dlg === 'design_interop') document.getElementById('openDesignInteropBtn')?.click();
+      else if (dlg === 'shortcuts') openKeyboardShortcutsModal();
+      else if (dlg === 'command_palette') searchDialog.open();
+    },
+    closeDialogs: () => {
+      document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => {
+        if (d.id !== 'tutorialHubDialog') d.close();
+      });
+    },
+    getCurrentStageMode: () => state.centerStageMode,
+    getActiveDockPanels: () =>
+      (['left', 'right', 'bottom', 'centerSplit'] as const)
+        .map((z) => dockManager.layout.zones[z].active)
+        .filter((p): p is NonNullable<typeof p> => Boolean(p))
+  });
+
+  document.getElementById('tutorialsHubBtn')?.addEventListener('click', () => {
+    tutorialController.openHub();
+  });
+
+  window.addEventListener('leanui:open-panel-tutorial', (ev) => {
+    const detail = (ev as CustomEvent<{ panelId: Parameters<typeof tutorialController.startForDockPanel>[0]; mode: 'guided' | 'showcase' | 'help' }>).detail;
+    if (detail?.panelId) {
+      tutorialController.startForDockPanel(detail.panelId, detail.mode || 'guided');
+    }
   });
 
   // Initialize Full Versioned IDE State & Project Snapshot Manager

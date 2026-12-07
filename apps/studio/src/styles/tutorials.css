@@ -1,0 +1,794 @@
+/* =========================================================================
+ * LeanUI Rule 12: Interactive Guided Visual Tutorials, Contextual Feature Help
+ * & Automated Interactive Showcase Player (Industrial Grayscale Light + Dark)
+ * ========================================================================= */
+
+.tut-dialog {
+  width: min(1140px, 95vw);
+  height: min(86vh, 780px);
+  max-width: 96vw;
+  max-height: 92vh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: 12px;
+  background: var(--bg-panel, #ffffff);
+  color: var(--text-primary, #18181b);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
+  overflow: hidden;
+}
+
+.tut-dialog::backdrop {
+  background: rgba(9, 9, 11, 0.56);
+  backdrop-filter: blur(3px);
+}
+
+.tut-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+}
+
+.tut-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--ui-surface-chrome, var(--bg-header));
+  border-bottom: 1px solid var(--border);
+}
+
+.tut-head-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tut-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tut-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.tut-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.tut-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  color: var(--text-secondary);
+}
+
+.tut-badge.is-ok {
+  border-color: color-mix(in oklab, var(--signal-success, #15803d) 45%, var(--border));
+  color: var(--signal-success, #15803d);
+  background: color-mix(in oklab, var(--signal-success, #15803d) 10%, transparent);
+}
+
+.tut-badge.is-focus {
+  border-color: color-mix(in oklab, var(--signal-focus, #2563eb) 45%, var(--border));
+  color: var(--signal-focus, #2563eb);
+  background: color-mix(in oklab, var(--signal-focus, #2563eb) 10%, transparent);
+}
+
+.tut-head-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tut-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.tut-btn:hover {
+  background: var(--bg-hover, color-mix(in oklab, var(--text-primary) 7%, transparent));
+  border-color: var(--border-strong, var(--border));
+}
+
+.tut-btn.tut-btn-primary {
+  background: var(--text-primary, #18181b);
+  color: var(--bg-panel, #ffffff);
+  border-color: var(--text-primary, #18181b);
+  font-weight: 600;
+}
+
+.tut-btn.tut-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.tut-btn.tut-btn-focus {
+  background: var(--signal-focus, #2563eb);
+  color: #ffffff;
+  border-color: var(--signal-focus, #2563eb);
+  font-weight: 600;
+}
+
+.tut-btn.tut-btn-xs {
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
+.tut-progress-strip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px 18px;
+  background: var(--ui-surface-toolbox, var(--bg-surface));
+  border-bottom: 1px solid var(--border);
+}
+
+.tut-context-cta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.tut-progress-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.tut-progress-bar {
+  width: 140px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.tut-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--signal-success, #15803d);
+  transition: width 220ms ease;
+}
+
+.tut-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.tut-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--ui-surface-toolbox, var(--bg-surface));
+  padding: 12px;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.tut-side-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 4px 4px 2px;
+}
+
+.tut-cat-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tut-cat-btn:hover {
+  background: var(--bg-hover, color-mix(in oklab, var(--text-primary) 6%, transparent));
+  color: var(--text-primary);
+}
+
+.tut-cat-btn.active {
+  background: var(--bg-panel, #ffffff);
+  color: var(--text-primary);
+  border-color: var(--border-strong, var(--border));
+  font-weight: 600;
+}
+
+.tut-cat-count {
+  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+  color: var(--text-muted);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--text-primary) 6%, transparent);
+}
+
+.tut-cat-count.is-done {
+  color: var(--signal-success, #15803d);
+  background: color-mix(in oklab, var(--signal-success, #15803d) 14%, transparent);
+}
+
+.tut-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-panel);
+}
+
+.tut-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tut-search {
+  flex: 1 1 220px;
+  min-width: 160px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.tut-diff-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tut-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tut-chip.active {
+  background: var(--text-primary);
+  color: var(--bg-panel);
+  border-color: var(--text-primary);
+}
+
+.tut-grid-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px 20px;
+}
+
+.tut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+
+.tut-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.tut-card:hover {
+  border-color: var(--border-strong, var(--signal-focus));
+}
+
+.tut-card.is-completed {
+  border-color: color-mix(in oklab, var(--signal-success, #15803d) 42%, var(--border));
+}
+
+.tut-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tut-diff {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.tut-diff.is-beginner {
+  color: var(--signal-success, #15803d);
+  border-color: color-mix(in oklab, var(--signal-success, #15803d) 38%, var(--border));
+}
+
+.tut-diff.is-intermediate {
+  color: var(--signal-focus, #2563eb);
+  border-color: color-mix(in oklab, var(--signal-focus, #2563eb) 38%, var(--border));
+}
+
+.tut-diff.is-advanced {
+  color: var(--signal-warning, #b45309);
+  border-color: color-mix(in oklab, var(--signal-warning, #b45309) 38%, var(--border));
+}
+
+.tut-card-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.tut-card-tagline {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  flex: 1 1 auto;
+}
+
+.tut-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.tut-card-acts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+/* Contextual Help Sheet View inside Learning Hub */
+.tut-help-view {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 780px;
+}
+
+.tut-help-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+}
+
+.tut-help-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tut-help-section h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.tut-concept-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.tut-concept-item {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.tut-concept-item strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--text-primary);
+}
+
+.tut-shortcuts-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.tut-shortcuts-tbl td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tut-shortcuts-tbl td:first-child {
+  width: 190px;
+  font-family: var(--font-mono, monospace);
+}
+
+.tut-kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--bg-surface, var(--bg-card));
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--text-primary);
+}
+
+.tut-tips-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.tut-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 18px;
+  background: var(--ui-surface-chrome, var(--bg-header));
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* =========================================================================
+ * INTERACTIVE SPOTLIGHT OVERLAY & COACHMARK POPOVER
+ * ========================================================================= */
+
+.tut-spotlight-ring {
+  position: fixed;
+  z-index: 9500;
+  border-radius: 8px;
+  border: 2px solid var(--signal-focus, #2563eb);
+  box-shadow:
+    0 0 0 9999px rgba(9, 9, 11, 0.56),
+    0 0 0 4px color-mix(in oklab, var(--signal-focus, #2563eb) 28%, transparent);
+  pointer-events: none;
+  transition:
+    top 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    left 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tut-spotlight-ring.is-showcase-mode {
+  box-shadow:
+    0 0 0 4px color-mix(in oklab, var(--signal-focus, #2563eb) 26%, transparent),
+    0 0 24px color-mix(in oklab, var(--signal-focus, #2563eb) 34%, transparent);
+}
+
+.tut-coachmark {
+  position: fixed;
+  z-index: 9510;
+  width: min(380px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border-radius: 11px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--bg-panel, #ffffff);
+  color: var(--text-primary, #18181b);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+}
+
+.tut-coach-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tut-coach-module {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--signal-focus, #2563eb);
+  letter-spacing: 0.02em;
+}
+
+.tut-coach-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.tut-coach-body {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.tut-coach-tip {
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface, var(--bg-card));
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.tut-coach-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tut-coach-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--border-strong, var(--border));
+}
+
+.tut-coach-dot.is-current {
+  width: 18px;
+  background: var(--signal-focus, #2563eb);
+}
+
+.tut-coach-dot.is-done {
+  background: var(--signal-success, #15803d);
+}
+
+.tut-coach-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.tut-coach-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* =========================================================================
+ * AUTOMATED INTERACTIVE SHOWCASE PLAYER & ANIMATED POINTER CURSOR
+ * ========================================================================= */
+
+.tut-showcase-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9525;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  transform: translate3d(-100px, -100px, 0);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+}
+
+.tut-showcase-ripple {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9520;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  margin-top: -17px;
+  border-radius: 999px;
+  border: 2.5px solid var(--signal-focus, #2563eb);
+  background: color-mix(in oklab, var(--signal-focus, #2563eb) 18%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.3);
+}
+
+.tut-showcase-ripple.is-pop {
+  animation: tut-ripple-pop 580ms ease-out forwards;
+}
+
+@keyframes tut-ripple-pop {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+.tut-showcase-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 9530;
+  width: min(720px, calc(100vw - 24px));
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--bg-panel, #ffffff);
+  color: var(--text-primary, #18181b);
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+}
+
+.tut-sc-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tut-sc-caption {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.tut-sc-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.tut-sc-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.tut-sc-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--signal-focus, #2563eb);
+  transition: width 260ms ease;
+}
+
+.tut-sc-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tut-sc-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+@media (max-width: 780px) {
+  .tut-dialog {
+    width: 98vw;
+    height: 92vh;
+  }
+  .tut-body {
+    grid-template-columns: 1fr;
+  }
+  .tut-sidebar {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 10px;
+  }
+  .tut-side-label {
+    display: none;
+  }
+  .tut-cat-btn {
+    width: auto;
+    flex-shrink: 0;
+  }
+  .tut-coachmark {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: 12px !important;
+    top: auto !important;
+    width: auto;
+  }
+}
