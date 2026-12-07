@@ -851,7 +851,12 @@ function renderDocumentTabs(): void {
 
   getRequiredEl('canvasViewport').hidden = showEmptyStage || (mode !== 'graph' && !isDesignSplit && !isLuiSplit);
   const splitResizerEl = document.getElementById('designSplitResizer');
-  if (splitResizerEl) splitResizerEl.hidden = showEmptyStage || !isDesignSplit;
+  if (splitResizerEl) {
+    splitResizerEl.hidden = showEmptyStage || (!isDesignSplit && !isLuiSplit);
+    splitResizerEl.title = isLuiSplit
+      ? 'Drag to resize Graph / .lui Editor split (double-click to reset)'
+      : 'Drag to resize Graph / Design split (double-click for 50/50)';
+  }
   const designStageEl = document.getElementById('designStage');
   if (designStageEl) designStageEl.hidden = showEmptyStage || (mode !== 'design' && !isDesignSplit);
   const luiStageEl = document.getElementById('luiEditorStage');
@@ -884,7 +889,8 @@ function renderDocumentTabs(): void {
   getRequiredEl('workflowStage').hidden = state.solutionClosed || mode !== 'stages';
 
   document.querySelectorAll<HTMLButtonElement>('[data-stage-mode]').forEach((btn) => {
-    btn.classList.toggle('active', !showEmptyStage && btn.dataset.stageMode === mode);
+    const isMatch = btn.dataset.stageMode === mode || (btn.dataset.stageMode === 'lui_split' && mode === 'lui_code');
+    btn.classList.toggle('active', !showEmptyStage && isMatch);
   });
 
   const moreBtn = document.getElementById('moreStagesMenuBtn');
@@ -3754,7 +3760,7 @@ function bootstrap(): void {
     openAllGeneratedOutputsSplit(state, callbacks);
   });
 
-  // Draggable Splitter for Live Graph | Design Split Mode (Horizontal on desktop, Vertical on mobile <= 760px)
+  // Draggable Splitter for Live Graph | Design AND Graph | .lui Split Modes (Horizontal on desktop, Vertical on mobile <= 760px)
   const designSplitResizer = document.getElementById('designSplitResizer');
   const stageHostForSplit = document.querySelector<HTMLElement>('.center-stage-host');
   if (designSplitResizer && stageHostForSplit) {
@@ -3763,15 +3769,18 @@ function bootstrap(): void {
       designSplitResizer.classList.add('dragging');
       const rect = stageHostForSplit.getBoundingClientRect();
       const isVertical = window.innerWidth <= 760;
+      const isLui = stageHostForSplit.classList.contains('is-lui-split');
+      const varLeft = isLui ? '--lui-split-left' : '--vd-split-left';
+      const varTop = isLui ? '--lui-split-top' : '--vd-split-top';
       const onMove = (me: PointerEvent) => {
         if (isVertical) {
           if (rect.height <= 0) return;
           const pct = Math.max(24, Math.min(76, ((me.clientY - rect.top) / rect.height) * 100));
-          stageHostForSplit.style.setProperty('--vd-split-top', `${pct.toFixed(1)}%`);
+          stageHostForSplit.style.setProperty(varTop, `${pct.toFixed(1)}%`);
         } else {
           if (rect.width <= 0) return;
-          const pct = Math.max(22, Math.min(78, ((me.clientX - rect.left) / rect.width) * 100));
-          stageHostForSplit.style.setProperty('--vd-split-left', `${pct.toFixed(1)}%`);
+          const pct = Math.max(20, Math.min(78, ((me.clientX - rect.left) / rect.width) * 100));
+          stageHostForSplit.style.setProperty(varLeft, `${pct.toFixed(1)}%`);
         }
         callbacks.renderEdges();
       };
@@ -3785,8 +3794,9 @@ function bootstrap(): void {
       window.addEventListener('pointerup', onUp);
     });
     designSplitResizer.addEventListener('dblclick', () => {
-      stageHostForSplit.style.setProperty('--vd-split-left', '50%');
-      stageHostForSplit.style.setProperty('--vd-split-top', '50%');
+      const isLui = stageHostForSplit.classList.contains('is-lui-split');
+      stageHostForSplit.style.setProperty(isLui ? '--lui-split-left' : '--vd-split-left', isLui ? '38%' : '50%');
+      stageHostForSplit.style.setProperty(isLui ? '--lui-split-top' : '--vd-split-top', isLui ? '40%' : '50%');
       callbacks.renderEdges();
     });
   }

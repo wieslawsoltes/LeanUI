@@ -1228,19 +1228,19 @@ previewRendererRegistry.register({
       .map((line, idx) => `<div style="display:flex;gap:10px;line-height:1.45"><span style="opacity:.45;user-select:none;min-width:28px;text-align:right">${idx + 1}</span><span>${highlightLuiLine(line)}</span></div>`)
       .join('');
     ctx.hostEl.innerHTML = `
-      <div style="display:flex;flex-direction:column;height:100%;min-height:0;gap:6px;padding:8px;box-sizing:border-box;font-family:var(--font-sans,system-ui)">
+      <div style="display:flex;flex-direction:column;height:100%;min-height:0;gap:6px;padding:8px;box-sizing:border-box;font-family:var(--font-sans,system-ui);color:var(--text-primary)">
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:11px">
           <div style="display:flex;gap:4px;flex-wrap:wrap">
-            <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${full.allCertified ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'}">${full.allCertified ? '✓ .lui 100% Certified' : '✗ Diagnostics'}</span>
-            <span style="padding:2px 7px;border-radius:999px;background:rgba(148,163,184,.16)">${full.compile.stats.nodeCount} nodes · ${full.compile.stats.edgeCount} wires</span>
-            <span style="padding:2px 7px;border-radius:999px;background:rgba(56,189,248,.16)">${full.compilerProof.theorems.length} Lean 4 Compiler Proofs</span>
+            <span class="lui-status-pill ${full.allCertified ? 'ok' : 'err'}">${full.allCertified ? '✓ .lui 100% Certified' : '✗ Diagnostics'}</span>
+            <span class="lui-status-pill">${full.compile.stats.nodeCount} nodes · ${full.compile.stats.edgeCount} wires</span>
+            <span class="lui-status-pill info">${full.compilerProof.theorems.length} Lean 4 Proofs</span>
           </div>
           <div style="display:flex;gap:4px">
             <button type="button" class="mprev-mini-btn accent" data-lui-open-editor>✎ Open λ .lui Editor</button>
             <button type="button" class="mprev-mini-btn" data-lui-dl-src>⬇ .lui</button>
           </div>
         </div>
-        <pre style="flex:1;min-height:0;overflow:auto;margin:0;padding:8px;border-radius:6px;border:1px solid rgba(148,163,184,.25);background:#0b1020;color:#e2e8f0;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;white-space:pre">${linesHtml}</pre>
+        <pre style="flex:1;min-height:0;overflow:auto;margin:0;padding:8px;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--bg-code);color:var(--text-code);font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;white-space:pre">${linesHtml}</pre>
       </div>
     `;
     ctx.hostEl.querySelector<HTMLButtonElement>('[data-lui-open-editor]')?.addEventListener('click', () => {

@@ -1,6 +1,7 @@
 /**
  * State-of-the-Art Bidirectional LeanUI Graph Language (`.lui`) Code Editor Stage
  * Powered by LeanUI's isomorphic LSP 3.17 Engine, GraphIR, Proof-Carrying LLVM IR & Real Lean 4.
+ * Follows LeanUI Industrial Grayscale Design System (Light + Dark) with space-first split ergonomics.
  */
 import {
   compileLuiFullPipeline,
@@ -31,8 +32,13 @@ interface LuiEditorUiState {
   lastSyncedFingerprint: string;
   cursorLine: number;
   cursorCol: number;
-  showInlayHints: boolean;
-  showOutline: boolean;
+  /** null = auto (OFF in narrow Split mode, ON in Full .lui mode) */
+  showInlayHints: boolean | null;
+  /** null = auto (OFF in Split mode to maximize code width, ON in Full .lui mode) */
+  showOutline: boolean | null;
+  wordWrap: boolean;
+  drawerOpen: boolean;
+  drawerHeight: number;
   drawerTab: 'problems' | 'proof' | 'pipeline';
   dirtyFromCode: boolean;
   acOpen: boolean;
@@ -46,8 +52,11 @@ const uiState: LuiEditorUiState = {
   lastSyncedFingerprint: '',
   cursorLine: 0,
   cursorCol: 0,
-  showInlayHints: true,
-  showOutline: true,
+  showInlayHints: null,
+  showOutline: null,
+  wordWrap: false,
+  drawerOpen: false,
+  drawerHeight: 176,
   drawerTab: 'proof',
   dirtyFromCode: false,
   acOpen: false,
@@ -62,7 +71,17 @@ let suppressingGraphPull = false;
 function computeGraphFingerprint(state: StudioState): string {
   return JSON.stringify({
     t: state.appTitle,
-    n: state.nodes.map((n) => [n.id, n.kind, n.name, Math.round(n.x), Math.round(n.y), (n as unknown as Record<string, unknown>).expr, (n as unknown as Record<string, unknown>).initValue, (n as unknown as Record<string, unknown>).label, (n as unknown as Record<string, unknown>).staticText]),
+    n: state.nodes.map((n) => [
+      n.id,
+      n.kind,
+      n.name,
+      Math.round(n.x),
+      Math.round(n.y),
+      (n as unknown as Record<string, unknown>).expr,
+      (n as unknown as Record<string, unknown>).initValue,
+      (n as unknown as Record<string, unknown>).label,
+      (n as unknown as Record<string, unknown>).staticText
+    ]),
     e: state.edges.map((e) => [e.id, e.fromNode, e.fromPort, e.toNode, e.toPort])
   });
 }
@@ -85,7 +104,11 @@ function applyLspEditsToText(text: string, edits: LspTextEdit[]): string {
     return Math.min(text.length, (lineStarts[l] ?? text.length) + Math.max(0, ch));
   };
   const sorted = [...edits]
-    .map((e) => ({ start: toOffset(e.range.start.line, e.range.start.character), end: toOffset(e.range.end.line, e.range.end.character), newText: e.newText }))
+    .map((e) => ({
+      start: toOffset(e.range.start.line, e.range.start.character),
+      end: toOffset(e.range.end.line, e.range.end.character),
+      newText: e.newText
+    }))
     .sort((a, b) => b.start - a.start);
   let out = text;
   for (const e of sorted) {
@@ -117,7 +140,7 @@ export function focusLuiNodeInEditor(nodeId: string): void {
   if (ta) {
     ta.setSelectionRange(span.start.offset, span.end.offset);
     const shell = document.querySelector<HTMLElement>('#luiEditorStage .lui-code-shell');
-    if (shell) shell.scrollTop = Math.max(0, span.start.line * 20 - 80);
+    if (shell) shell.scrollTop = Math.max(0, span.start.line * 19 - 80);
   }
 }
 
@@ -156,15 +179,23 @@ export function renderLuiEditorStage(
     syncLuiEditorFromGraph(state);
   }
 
+  const isSplit = opts?.isSplit ?? state.centerStageMode === 'lui_split';
+  // Space-first defaults: maximize code viewport in Split mode; full outline/hints in Full .lui mode
+  const outlineVisible = uiState.showOutline !== null ? uiState.showOutline : !isSplit;
+  const hintsVisible = uiState.showInlayHints !== null ? uiState.showInlayHints : !isSplit;
+
+  host.classList.toggle('is-word-wrap', uiState.wordWrap);
+  host.style.setProperty('--lui-drawer-h', `${uiState.drawerHeight}px`);
+
   const full = compileLuiFullPipeline(uiState.source);
   const compiled = full.compile;
   const symbols = getLuiDocumentSymbols(uiState.source);
-  const inlayHints = uiState.showInlayHints ? getLuiInlayHints(uiState.source) : [];
+  const inlayHints = hintsVisible ? getLuiInlayHints(uiState.source) : [];
   const hover = getLuiHover(uiState.source, { line: uiState.cursorLine, character: uiState.cursorCol });
-  const codeActions = getLuiCodeActions(
-    uiState.source,
-    { start: { line: uiState.cursorLine, character: 0 }, end: { line: uiState.cursorLine, character: 200 } }
-  );
+  const codeActions = getLuiCodeActions(uiState.source, {
+    start: { line: uiState.cursorLine, character: 0 },
+    end: { line: uiState.cursorLine, character: 200 }
+  });
 
   const lines = uiState.source.split('\n');
   const diagByLine = new Map<number, 'err' | 'warn'>();
@@ -184,7 +215,9 @@ export function renderLuiEditorStage(
     .map((_, idx) => {
       const sev = diagByLine.get(idx);
       const isAct = idx === uiState.cursorLine;
-      return `<div class="lui-gutter-line${isAct ? ' active' : ''}">${sev ? `<span class="lui-gutter-dot ${sev}" title="${sev === 'err' ? 'Error' : 'Warning'}"></span>` : ''}<span>${idx + 1}</span></div>`;
+      return `<div class="lui-gutter-line${isAct ? ' active' : ''}">${
+        sev ? `<span class="lui-gutter-dot ${sev}" title="${sev === 'err' ? 'Error' : 'Warning'}"></span>` : ''
+      }<span>${idx + 1}</span></div>`;
     })
     .join('');
 
@@ -193,10 +226,13 @@ export function renderLuiEditorStage(
       const sev = diagByLine.get(idx);
       const isAct = idx === uiState.cursorLine;
       const lineHints = hintsByLine.get(idx);
-      const hintHtml = lineHints && lineHints.length > 0
-        ? `<span class="lui-inlay-hint">${escapeHtml(lineHints[0].trim())}</span>`
-        : '';
-      return `<div class="lui-code-line${isAct ? ' active' : ''}${sev === 'err' ? ' has-error' : ''}">${highlightLuiLine(line) || ' '}${hintHtml}</div>`;
+      const hintHtml =
+        lineHints && lineHints.length > 0
+          ? `<span class="lui-inlay-hint">${escapeHtml(lineHints[0].trim())}</span>`
+          : '';
+      return `<div class="lui-code-line${isAct ? ' active' : ''}${sev === 'err' ? ' has-error' : ''}">${
+        highlightLuiLine(line) || ' '
+      }${hintHtml}</div>`;
     })
     .join('');
 
@@ -214,51 +250,59 @@ export function renderLuiEditorStage(
   if (uiState.drawerTab === 'problems') {
     drawerContentHtml =
       compiled.diagnostics.length === 0
-        ? `<div style="color:#34d399;padding:4px 0">✓ Zero syntax, port-type, or NodeKind diagnostics (${compiled.stats.nodeCount} nodes · ${compiled.stats.edgeCount} wires · 100% lossless Graph ⇄ .lui sync)</div>`
+        ? `<div class="lui-diag-ok">✓ Zero syntax, port-type, or NodeKind diagnostics (${compiled.stats.nodeCount} nodes · ${compiled.stats.edgeCount} wires · 100% lossless Graph ⇄ .lui sync)</div>`
         : compiled.diagnostics
             .map(
-              (d) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;margin-bottom:3px;border-radius:4px;background:${d.severity === 'error' ? 'rgba(239,68,68,.16)' : 'rgba(245,158,11,.15)'}">
-                <button type="button" data-lui-jump-line="${d.span.start.line}" style="background:none;border:none;color:inherit;text-align:left;cursor:pointer;font:inherit"><strong>[${d.code}]</strong> L${d.span.start.line + 1}:${d.span.start.character + 1} — ${escapeHtml(d.message)}</button>
+              (d) => `<div class="lui-diag-item ${d.severity === 'error' ? 'err' : 'warn'}">
+                <button type="button" class="lui-diag-jump" data-lui-jump-line="${d.span.start.line}"><strong>[${d.code}]</strong> L${d.span.start.line + 1}:${d.span.start.character + 1} — ${escapeHtml(d.message)}</button>
               </div>`
             )
             .join('');
   } else if (uiState.drawerTab === 'proof') {
     const thms = full.compilerProof.theorems
       .map(
-        (t) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 7px;border:1px solid rgba(148,163,184,.18);border-radius:4px;background:rgba(15,23,42,.6)">
-          <div style="min-width:0"><code style="color:${t.ok ? '#34d399' : '#f87171'};font-weight:700">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}</code> <span style="opacity:.75;font-size:10px">${escapeHtml(t.scope)}</span><div>${renderMathML(t.formula, { display: 'inline' })}</div></div>
-          <span style="font-size:10px;font-weight:700;color:${t.ok ? '#34d399' : '#f87171'}">${t.ok ? 'QED' : 'FAIL'}</span>
+        (t) => `<div class="lui-proof-card">
+          <div style="min-width:0;flex:1">
+            <div><code class="lui-proof-name${t.ok ? '' : ' fail'}">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}</code><span class="lui-proof-scope">${escapeHtml(t.scope)}</span></div>
+            <div class="lui-proof-math">${renderMathML(t.formula, { display: 'inline' })}</div>
+          </div>
+          <span class="lui-proof-badge${t.ok ? '' : ' fail'}">${t.ok ? 'QED' : 'FAIL'}</span>
         </div>`
       )
       .join('');
-    drawerContentHtml = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:5px">${thms}</div>`;
+    drawerContentHtml = `<div class="lui-proof-grid">${thms}</div>`;
   } else {
     const gir = full.graphIr.graphIr;
-    drawerContentHtml = `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-      <span class="lui-status-pill ${gir.allValid ? 'ok' : 'err'}">⬡ GraphIR: ${gir.allValid ? `7/7 Checks Valid (max rank ${gir.stats.maxTopoRank})` : 'Violation'}</span>
-      <span class="lui-status-pill info">⚙ Stack Est: ${gir.stats.estimatedStackBytes}B / 512B · WCET ~${gir.stats.estimatedWcetCycles} cyc</span>
-      <span class="lui-status-pill ok">⚛ Rule 8: ${compiled.stats.tier0AtomicCount} Tier-0 + ${compiled.stats.complexAtomicBackedCount} Atomic-Backed</span>
-      <span class="lui-status-pill ${full.compilerProof.roundTripMatches ? 'ok' : 'err'}">⇄ Round-Trip Bijection: ${full.compilerProof.roundTripMatches ? '100% Lossless' : 'Mismatch'}</span>
-      <button type="button" class="lui-btn" data-lui-dl-proof>⬇ compiler_proof.lean</button>
-      <button type="button" class="lui-btn" data-lui-dl-llvm>⬇ proof_carrying.ll</button>
+    drawerContentHtml = `<div class="lui-pipeline-row">
+      <span class="lui-status-pill ${gir.allValid ? 'ok' : 'err'}">⬡ GraphIR: ${
+        gir.allValid ? `7/7 Valid (rank ${gir.stats.maxTopoRank})` : 'Violation'
+      }</span>
+      <span class="lui-status-pill info">⚙ Stack ${gir.stats.estimatedStackBytes}B/512B · WCET ~${gir.stats.estimatedWcetCycles} cyc</span>
+      <span class="lui-status-pill ok">⚛ Rule 8: ${compiled.stats.tier0AtomicCount} Tier-0 + ${compiled.stats.complexAtomicBackedCount} Backed</span>
+      <span class="lui-status-pill ${full.compilerProof.roundTripMatches ? 'ok' : 'err'}">⇄ Bijection: ${
+        full.compilerProof.roundTripMatches ? '100% Lossless' : 'Mismatch'
+      }</span>
+      <button type="button" class="lui-btn surface" data-lui-dl-proof>⬇ compiler_proof.lean</button>
+      <button type="button" class="lui-btn surface" data-lui-dl-llvm>⬇ proof_carrying.ll</button>
     </div>`;
   }
 
   const quickFixBtns = codeActions
     .filter((a) => a.kind === 'quickfix')
-    .slice(0, 2)
-    .map(
-      (a, idx) => `<button type="button" class="lui-btn" data-lui-qf="${idx}">💡 ${escapeHtml(a.title)}</button>`
-    )
+    .slice(0, 1)
+    .map((a, idx) => `<button type="button" class="lui-btn surface" data-lui-qf="${idx}">💡 ${escapeHtml(a.title)}</button>`)
     .join('');
 
   const hoverSummary = hover
     ? hover.contents.value.split('\n')[0].replace(/^###\s*/, '').replace(/\*\*/g, '').replace(/`/g, '')
-    : `Ln ${uiState.cursorLine + 1}, Col ${uiState.cursorCol + 1} · Ctrl+Space IntelliSense · F12 Go-to-Def · F2 Rename · Shift+Alt+F Format`;
+    : `Ctrl+Space IntelliSense · F12 Def · F2 Rename`;
 
-  const isSplit = opts?.isSplit ?? state.centerStageMode === 'lui_split';
+  const passedProofs = full.compilerProof.theorems.filter((t) => t.ok).length;
+  const totalProofs = full.compilerProof.theorems.length;
 
-  const prevScrollTop = host.querySelector<HTMLElement>('.lui-code-shell')?.scrollTop ?? 0;
+  const prevShell = host.querySelector<HTMLElement>('.lui-code-shell');
+  const prevScrollTop = prevShell?.scrollTop ?? 0;
+  const prevScrollLeft = prevShell?.scrollLeft ?? 0;
   const prevTa = host.querySelector<HTMLTextAreaElement>('[data-lui-textarea]');
   const hadFocus = prevTa && document.activeElement === prevTa;
   const prevSelStart = prevTa?.selectionStart ?? 0;
@@ -266,35 +310,40 @@ export function renderLuiEditorStage(
 
   host.innerHTML = `
     <div class="lui-toolbar" role="toolbar" aria-label="LeanUI Language Editor Toolbar">
-      <div class="lui-toolbar-group" role="group" aria-label="Layout and Sync">
-        <button type="button" class="lui-btn" data-lui-toggle-split aria-pressed="${isSplit ? 'true' : 'false'}" title="Toggle Side-by-Side Graph ⇄ .lui Split">${isSplit ? '◫ Graph ⇄ .lui' : '⛶ Full .lui'}</button>
-        <button type="button" class="lui-btn" data-lui-sync-from-graph title="Regenerate .lui source from visual canvas">↺ From Graph</button>
+      <div class="lui-toolbar-group" role="group" aria-label="View Layout">
+        <button type="button" class="lui-btn surface" data-lui-toggle-split aria-pressed="${isSplit ? 'true' : 'false'}" title="${isSplit ? 'Expand to Full .lui Code Editor' : 'Split Side-by-Side: Graph ⇄ .lui'}">${isSplit ? '◫ Split' : '⛶ Full'}</button>
+        ${isSplit ? '<button type="button" class="lui-btn" data-lui-swap-split title="Swap Graph / .lui Sides">⇄</button>' : ''}
+        <button type="button" class="lui-btn" data-lui-outline aria-pressed="${outlineVisible ? 'true' : 'false'}" title="Toggle Document Symbols Outline">☰<span class="lui-btn-ext"> Outline</span></button>
+        <button type="button" class="lui-btn" data-lui-wrap aria-pressed="${uiState.wordWrap ? 'true' : 'false'}" title="Toggle Soft Word Wrap">↩<span class="lui-btn-ext"> Wrap</span></button>
+        <button type="button" class="lui-btn" data-lui-inlay aria-pressed="${hintsVisible ? 'true' : 'false'}" title="Toggle LSP 3.17 Inlay Hints">ⓘ<span class="lui-btn-ext"> Hints</span></button>
       </div>
       <span class="lui-toolbar-sep" role="separator" aria-orientation="vertical"></span>
-      <div class="lui-toolbar-group" role="group" aria-label="LSP 3.17 Tools">
-        <button type="button" class="lui-btn" data-lui-format title="Format Document (Shift+Alt+F)">✦ Format</button>
-        <button type="button" class="lui-btn" data-lui-rename title="Rename Symbol (F2)">✎ Rename</button>
-        <button type="button" class="lui-btn" data-lui-inlay aria-pressed="${uiState.showInlayHints ? 'true' : 'false'}" title="Toggle LSP 3.17 Inlay Hints">Inlay Hints</button>
-        <button type="button" class="lui-btn" data-lui-outline aria-pressed="${uiState.showOutline ? 'true' : 'false'}" title="Toggle Document Symbols Outline">Outline</button>
+      <div class="lui-toolbar-group" role="group" aria-label="LSP 3.17 Editing Tools">
+        <button type="button" class="lui-btn" data-lui-format title="Format Document (Shift+Alt+F)">✦<span class="lui-btn-ext"> Format</span></button>
+        <button type="button" class="lui-btn" data-lui-rename title="Rename Symbol (F2)">✎<span class="lui-btn-ext"> Rename</span></button>
+        <button type="button" class="lui-btn" data-lui-sync-from-graph title="Regenerate .lui from Visual Graph">↺<span class="lui-btn-ext"> Sync</span></button>
+        <button type="button" class="lui-btn" data-lui-dl-lui title="Download .lui Source File">⬇<span class="lui-btn-ext"> .lui</span></button>
       </div>
-      <span class="lui-toolbar-sep" role="separator" aria-orientation="vertical"></span>
-      <div class="lui-toolbar-group" role="group" aria-label="Formal Verification">
-        <button type="button" class="lui-btn primary" data-lui-prove-all title="Prove BOTH .lui Compiler/Round-Trip/LSP theorems and SpecGraph in Real Lean 4">λ Prove All (Lean 4)</button>
-        <button type="button" class="lui-btn" data-lui-dl-lui title="Download .lui source file">⬇ .lui</button>
-      </div>
-      <div style="margin-left:auto;display:flex;align-items:center;gap:5px">
+      <div class="lui-toolbar-right">
         ${
           uiState.leanVerdict.status !== 'idle'
-            ? `<span role="status" aria-live="polite" class="lui-status-pill ${uiState.leanVerdict.status === 'proved' ? 'ok' : uiState.leanVerdict.status === 'failed' ? 'err' : 'info'}">${escapeHtml(uiState.leanVerdict.message)}</span>`
-            : ''
+            ? `<span role="status" aria-live="polite" class="lui-status-pill ${
+                uiState.leanVerdict.status === 'proved' ? 'ok' : uiState.leanVerdict.status === 'failed' ? 'err' : 'info'
+              }" data-lui-open-proofs title="Open Compiler Proofs Drawer">${escapeHtml(uiState.leanVerdict.message)}</span>`
+            : `<button type="button" class="lui-status-pill ${compiled.ok ? 'ok' : 'err'}" data-lui-open-problems title="LSP 3.17 Diagnostics — click to toggle Problems drawer">${
+                compiled.ok ? `✓ ${compiled.stats.nodeCount}n/${compiled.stats.edgeCount}w` : `✗ ${compiled.stats.errorCount} err`
+              }</button>`
         }
-        <span class="lui-status-pill ${compiled.ok ? 'ok' : 'err'}">${compiled.ok ? `✓ LSP 3.17 · 0 err · ${compiled.stats.nodeCount}n/${compiled.stats.edgeCount}w` : `✗ ${compiled.stats.errorCount} err`}</span>
+        <button type="button" class="lui-btn primary" data-lui-prove-all title="Prove BOTH .lui Compiler/Round-Trip/LSP theorems and SpecGraph in Real Lean 4">λ Prove<span class="lui-btn-ext"> All</span></button>
       </div>
     </div>
 
     <div class="lui-body">
-      <aside class="lui-outline" aria-label="Document Symbols Outline"${uiState.showOutline ? '' : ' hidden'}>
-        <div class="lui-outline-hdr">Symbols (${symbols[0]?.children?.length ?? 0})</div>
+      <aside class="lui-outline" aria-label="Document Symbols Outline"${outlineVisible ? '' : ' hidden'}>
+        <div class="lui-outline-hdr">
+          <span>Symbols (${symbols[0]?.children?.length ?? 0})</span>
+          <button type="button" class="lui-outline-close" data-lui-outline-close title="Hide Symbols Outline" aria-label="Hide Symbols Outline">×</button>
+        </div>
         <div class="lui-outline-list">${outlineItems}</div>
       </aside>
 
@@ -320,18 +369,23 @@ export function renderLuiEditorStage(
           </div>
         </div>
 
-        <div class="lui-hover-strip">
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1" title="${escapeHtml(hoverSummary)}">${escapeHtml(hoverSummary)}</span>
-          <div style="display:flex;gap:4px;align-items:center">${quickFixBtns}</div>
-        </div>
+        <div class="lui-drawer-resizer" data-lui-drawer-resizer role="separator" aria-orientation="horizontal" title="Drag to resize bottom drawer"${uiState.drawerOpen ? '' : ' hidden'}></div>
 
-        <div class="lui-bottom-drawer">
-          <div class="lui-drawer-tabs" role="tablist" aria-label="Compiler and Verification Drawer">
-            <button type="button" role="tab" aria-selected="${uiState.drawerTab === 'proof' ? 'true' : 'false'}" class="lui-btn${uiState.drawerTab === 'proof' ? ' primary' : ''}" data-lui-dtab="proof">λ Compiler Proofs (${full.compilerProof.theorems.filter((t) => t.ok).length}/${full.compilerProof.theorems.length})</button>
-            <button type="button" role="tab" aria-selected="${uiState.drawerTab === 'problems' ? 'true' : 'false'}" class="lui-btn${uiState.drawerTab === 'problems' ? ' primary' : ''}" data-lui-dtab="problems">Problems (${compiled.diagnostics.length})</button>
-            <button type="button" role="tab" aria-selected="${uiState.drawerTab === 'pipeline' ? 'true' : 'false'}" class="lui-btn${uiState.drawerTab === 'pipeline' ? ' primary' : ''}" data-lui-dtab="pipeline">⚙ GraphIR &amp; LLVM Pipeline</button>
+        <div class="lui-bottom-drawer ${uiState.drawerOpen ? 'is-open' : 'is-collapsed'}">
+          <div class="lui-drawer-header">
+            <div class="lui-drawer-tabs" role="tablist" aria-label="Compiler and Verification Drawer">
+              <button type="button" role="tab" aria-selected="${uiState.drawerOpen && uiState.drawerTab === 'proof' ? 'true' : 'false'}" class="lui-dtab" data-lui-dtab="proof">λ Proofs (${passedProofs}/${totalProofs})</button>
+              <button type="button" role="tab" aria-selected="${uiState.drawerOpen && uiState.drawerTab === 'problems' ? 'true' : 'false'}" class="lui-dtab${compiled.stats.errorCount > 0 ? ' has-err' : ''}" data-lui-dtab="problems">Problems (${compiled.diagnostics.length})</button>
+              <button type="button" role="tab" aria-selected="${uiState.drawerOpen && uiState.drawerTab === 'pipeline' ? 'true' : 'false'}" class="lui-dtab" data-lui-dtab="pipeline">⚙ Pipeline</button>
+            </div>
+            <div class="lui-drawer-meta">
+              ${quickFixBtns}
+              <span class="lui-hover-text" title="${escapeHtml(hoverSummary)}">${escapeHtml(hoverSummary)}</span>
+              <span style="font-family:var(--font-mono);white-space:nowrap">Ln ${uiState.cursorLine + 1}, Col ${uiState.cursorCol + 1}</span>
+              <button type="button" class="lui-btn" style="height:20px;min-inline-size:20px;padding:0 4px" data-lui-drawer-toggle title="${uiState.drawerOpen ? 'Collapse Drawer' : 'Expand Proofs / Problems Drawer'}" aria-expanded="${uiState.drawerOpen ? 'true' : 'false'}">${uiState.drawerOpen ? '▾' : '▴'}</button>
+            </div>
           </div>
-          <div class="lui-drawer-body" role="tabpanel">${drawerContentHtml}</div>
+          <div class="lui-drawer-body" role="tabpanel"${uiState.drawerOpen ? '' : ' hidden'}>${drawerContentHtml}</div>
         </div>
       </div>
     </div>
@@ -339,13 +393,16 @@ export function renderLuiEditorStage(
 
   // Restore scroll, textarea value & focus seamlessly
   const shellEl = host.querySelector<HTMLElement>('.lui-code-shell');
-  if (shellEl) shellEl.scrollTop = prevScrollTop;
+  if (shellEl) {
+    shellEl.scrollTop = prevScrollTop;
+    shellEl.scrollLeft = prevScrollLeft;
+  }
   const taEl = host.querySelector<HTMLTextAreaElement>('[data-lui-textarea]');
   if (taEl) taEl.value = uiState.source;
   const acEl = host.querySelector<HTMLElement>('[data-lui-ac]');
   if (acEl && uiState.acOpen) {
-    acEl.style.top = `${Math.min(260, (uiState.cursorLine + 1) * 20 + 14)}px`;
-    acEl.style.left = `${Math.min(360, 58 + uiState.cursorCol * 7.5)}px`;
+    acEl.style.top = `${Math.min(260, (uiState.cursorLine + 1) * 19 + 12)}px`;
+    acEl.style.left = `${Math.min(340, 52 + uiState.cursorCol * 7.2)}px`;
   }
   if (taEl && hadFocus) {
     taEl.focus();
@@ -383,7 +440,6 @@ export function renderLuiEditorStage(
     uiState.cursorLine = lc.line;
     uiState.cursorCol = lc.col;
 
-    // Trigger autocomplete on `.` or space after keyword
     const lineText = uiState.source.split('\n')[lc.line]?.slice(0, lc.col) ?? '';
     if (lineText.endsWith('.') || /\b(?:view|atomic|node|wire)\s+$/.test(lineText) || lineText.endsWith('-> ')) {
       uiState.acItems = getLuiCompletions(uiState.source, { line: lc.line, character: lc.col });
@@ -524,13 +580,44 @@ export function renderLuiEditorStage(
       }
       rerender();
       const sh = host.querySelector<HTMLElement>('.lui-code-shell');
-      if (sh) sh.scrollTop = Math.max(0, ln * 20 - 60);
+      if (sh) sh.scrollTop = Math.max(0, ln * 19 - 60);
     });
   });
+
+  // Draggable vertical bottom drawer resizer
+  const drawerResizer = host.querySelector<HTMLElement>('[data-lui-drawer-resizer]');
+  if (drawerResizer) {
+    drawerResizer.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      drawerResizer.classList.add('dragging');
+      const startY = e.clientY;
+      const startH = uiState.drawerHeight;
+      const maxH = Math.max(220, Math.round(host.getBoundingClientRect().height * 0.62));
+      const onMove = (me: PointerEvent) => {
+        const nextH = Math.max(96, Math.min(maxH, Math.round(startH + (startY - me.clientY))));
+        uiState.drawerHeight = nextH;
+        host.style.setProperty('--lui-drawer-h', `${nextH}px`);
+      };
+      const onUp = () => {
+        drawerResizer.classList.remove('dragging');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+  }
 
   // Toolbar controls
   host.querySelector<HTMLButtonElement>('[data-lui-toggle-split]')?.addEventListener('click', () => {
     opts?.onToggleSplitMode?.();
+  });
+  host.querySelector<HTMLButtonElement>('[data-lui-swap-split]')?.addEventListener('click', () => {
+    const stageHost = document.querySelector<HTMLElement>('.center-stage-host');
+    if (stageHost) {
+      stageHost.classList.toggle('is-swapped');
+      requestAnimationFrame(() => callbacks.renderEdges());
+    }
   });
   host.querySelector<HTMLButtonElement>('[data-lui-sync-from-graph]')?.addEventListener('click', () => {
     syncLuiEditorFromGraph(state, true);
@@ -540,6 +627,9 @@ export function renderLuiEditorStage(
   host.querySelector<HTMLButtonElement>('[data-lui-format]')?.addEventListener('click', () => {
     const fmt = formatLuiSource(uiState.source);
     if (!fmt.ok) {
+      uiState.drawerTab = 'problems';
+      uiState.drawerOpen = true;
+      rerender();
       showToast('Fix syntax errors before formatting');
       return;
     }
@@ -556,7 +646,11 @@ export function renderLuiEditorStage(
     }
     const nextName = window.prompt(`Rename symbol '${prep.placeholder}' across declarations & wires:`, prep.placeholder);
     if (!nextName || !nextName.trim() || nextName.trim() === prep.placeholder) return;
-    const edits = getLuiRenameEdits(uiState.source, { line: uiState.cursorLine, character: uiState.cursorCol }, nextName.trim());
+    const edits = getLuiRenameEdits(
+      uiState.source,
+      { line: uiState.cursorLine, character: uiState.cursorCol },
+      nextName.trim()
+    );
     const fileEdits = edits?.changes['file:///graph.lui'];
     if (fileEdits && fileEdits.length > 0) {
       uiState.source = applyLspEditsToText(uiState.source, fileEdits);
@@ -567,16 +661,45 @@ export function renderLuiEditorStage(
     }
   });
   host.querySelector<HTMLButtonElement>('[data-lui-inlay]')?.addEventListener('click', () => {
-    uiState.showInlayHints = !uiState.showInlayHints;
+    uiState.showInlayHints = !hintsVisible;
     rerender();
   });
   host.querySelector<HTMLButtonElement>('[data-lui-outline]')?.addEventListener('click', () => {
-    uiState.showOutline = !uiState.showOutline;
+    uiState.showOutline = !outlineVisible;
+    rerender();
+  });
+  host.querySelector<HTMLButtonElement>('[data-lui-outline-close]')?.addEventListener('click', () => {
+    uiState.showOutline = false;
+    rerender();
+  });
+  host.querySelector<HTMLButtonElement>('[data-lui-wrap]')?.addEventListener('click', () => {
+    uiState.wordWrap = !uiState.wordWrap;
+    rerender();
+  });
+  host.querySelector<HTMLElement>('[data-lui-open-problems]')?.addEventListener('click', () => {
+    const wasOpen = uiState.drawerOpen && uiState.drawerTab === 'problems';
+    uiState.drawerTab = 'problems';
+    uiState.drawerOpen = !wasOpen;
+    rerender();
+  });
+  host.querySelector<HTMLElement>('[data-lui-open-proofs]')?.addEventListener('click', () => {
+    uiState.drawerTab = 'proof';
+    uiState.drawerOpen = true;
+    rerender();
+  });
+  host.querySelector<HTMLButtonElement>('[data-lui-drawer-toggle]')?.addEventListener('click', () => {
+    uiState.drawerOpen = !uiState.drawerOpen;
     rerender();
   });
   host.querySelectorAll<HTMLButtonElement>('[data-lui-dtab]').forEach((b) => {
     b.addEventListener('click', () => {
-      uiState.drawerTab = b.dataset.luiDtab as LuiEditorUiState['drawerTab'];
+      const targetTab = b.dataset.luiDtab as LuiEditorUiState['drawerTab'];
+      if (uiState.drawerOpen && uiState.drawerTab === targetTab) {
+        uiState.drawerOpen = false;
+      } else {
+        uiState.drawerTab = targetTab;
+        uiState.drawerOpen = true;
+      }
       rerender();
     });
   });
@@ -595,7 +718,9 @@ export function renderLuiEditorStage(
     });
   });
   host.querySelector<HTMLButtonElement>('[data-lui-prove-all]')?.addEventListener('click', async () => {
-    uiState.leanVerdict = { status: 'running', message: '⟳ Proving Compiler + Spec in Lean 4…' };
+    uiState.leanVerdict = { status: 'running', message: '⟳ Proving…' };
+    uiState.drawerTab = 'proof';
+    uiState.drawerOpen = true;
     rerender();
     try {
       const r1 = await verifyWithLeanKernel({
@@ -609,9 +734,10 @@ export function renderLuiEditorStage(
         lakeCode: specCode,
         standaloneCode: full.graphIr.leanCode
       });
-      uiState.leanVerdict = r1.ok && r2.ok
-        ? { status: 'proved', message: `✓ Compiler + Graph QED (${r1.backend}, ${r1.durationMs + r2.durationMs}ms)` }
-        : { status: 'failed', message: `✗ ${r1.errorMessage || r2.errorMessage || 'Kernel rejected'}` };
+      uiState.leanVerdict =
+        r1.ok && r2.ok
+          ? { status: 'proved', message: `✓ QED (${r1.durationMs + r2.durationMs}ms)` }
+          : { status: 'failed', message: `✗ ${r1.errorMessage || r2.errorMessage || 'Kernel rejected'}` };
     } catch (err) {
       uiState.leanVerdict = { status: 'failed', message: `✗ ${err instanceof Error ? err.message : String(err)}` };
     }
@@ -628,7 +754,9 @@ export function renderLuiEditorStage(
     showToast(`Downloaded ${fname}`);
   });
   host.querySelector<HTMLButtonElement>('[data-lui-dl-llvm]')?.addEventListener('click', () => {
-    const ir = defaultCodegenRegistry.generateSingle('llvm_ir', compiled.graph, { proofCarryingProfile: 'proof_carrying_assume' });
+    const ir = defaultCodegenRegistry.generateSingle('llvm_ir', compiled.graph, {
+      proofCarryingProfile: 'proof_carrying_assume'
+    });
     const fname = `${compiled.graph.title || 'graph'}.ll`;
     downloadFile(fname, ir, 'text/plain');
     showToast(`Downloaded Proof-Carrying LLVM IR: ${fname}`);
