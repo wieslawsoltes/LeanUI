@@ -17,6 +17,7 @@ import './styles/scm-agent.css';
 import './styles/terminal-preview.css';
 import './styles/testing-studio.css';
 import './styles/ide-state-manager.css';
+import './styles/math-notation.css';
 
 import {
   COMPACT_VIEW_CSS,
@@ -3369,7 +3370,9 @@ function loadPreset(key: PresetKey): void {
     visual_diff_design_system_testing: 'mod_visual_diff_design_system_testing',
     lean_proof_driven_testing_lab: 'mod_lean_proof_driven_testing_lab',
     llvm_ir_compiler_workbench: 'mod_llvm_ir_compiler_workbench',
-    llvm_ir_wasm_native_kernel: 'mod_llvm_ir_wasm_native_kernel'
+    llvm_ir_wasm_native_kernel: 'mod_llvm_ir_wasm_native_kernel',
+    math_proof_workbench: 'mod_math_proof_workbench',
+    osprey_verified_math_lab: 'mod_osprey_verified_math_lab'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;

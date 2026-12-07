@@ -450,6 +450,20 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     color: '#0284c7',
     summary: 'Zero-allocation Multi-Arch LLVM IR Kernel (x86_64 Linux, ARM64 macOS, Windows MSVC, RISC-V 64 & WASM32) with formally proved ring-buffer bounds and SIMD 4x/8x vector lanes.',
     tags: ['llvm', 'llvm-ir', 'wasm32', 'simd', 'arm64', 'riscv64', 'embedded', 'kernel']
+  },
+  math_proof_workbench: {
+    category: 'Testing & E2E Proofs',
+    icon: '∑',
+    color: '#10b981',
+    summary: 'Mathematical Proof Workbench featuring typeset MathML fractions, piecewise clamp braces, Gentzen natural deduction trees, Fitch proofs, energy conservation laws, and Hoare triples.',
+    tags: ['math', 'mathml', 'latex', 'gentzen', 'fitch', 'proofs', 'lean4', 'hoare']
+  },
+  osprey_verified_math_lab: {
+    category: 'Testing & E2E Proofs',
+    icon: '⊢',
+    color: '#059669',
+    summary: 'Osprey-inspired Verified Math & Escrow Proof Lab pairing Lean 4 conservation laws and piecewise safety margins with typeset math notation and zero-boilerplate Osprey verification.',
+    tags: ['osprey', 'math', 'proofs', 'lean4', 'escrow', 'formal-verification', 'hoare']
   }
 };
 

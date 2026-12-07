@@ -61,6 +61,10 @@ import {
   LLVM_IR_COMPILER_WORKBENCH_PRESET,
   LLVM_IR_WASM_NATIVE_KERNEL_PRESET
 } from './llvm-ir-samples.js';
+import {
+  MATH_PROOF_WORKBENCH_PRESET,
+  OSPREY_VERIFIED_MATH_LAB_PRESET
+} from './math-proof-samples.js';
 
 export {
   COUNTER_PRESET,
@@ -119,7 +123,9 @@ export {
   VISUAL_DIFF_DESIGN_SYSTEM_TESTING_PRESET,
   LEAN_PROOF_DRIVEN_TESTING_LAB_PRESET,
   LLVM_IR_COMPILER_WORKBENCH_PRESET,
-  LLVM_IR_WASM_NATIVE_KERNEL_PRESET
+  LLVM_IR_WASM_NATIVE_KERNEL_PRESET,
+  MATH_PROOF_WORKBENCH_PRESET,
+  OSPREY_VERIFIED_MATH_LAB_PRESET
 };
 
 export const PRESETS: Record<PresetKey, PresetDefinition> = {
@@ -179,7 +185,9 @@ export const PRESETS: Record<PresetKey, PresetDefinition> = {
   visual_diff_design_system_testing: VISUAL_DIFF_DESIGN_SYSTEM_TESTING_PRESET,
   lean_proof_driven_testing_lab: LEAN_PROOF_DRIVEN_TESTING_LAB_PRESET,
   llvm_ir_compiler_workbench: LLVM_IR_COMPILER_WORKBENCH_PRESET,
-  llvm_ir_wasm_native_kernel: LLVM_IR_WASM_NATIVE_KERNEL_PRESET
+  llvm_ir_wasm_native_kernel: LLVM_IR_WASM_NATIVE_KERNEL_PRESET,
+  math_proof_workbench: MATH_PROOF_WORKBENCH_PRESET,
+  osprey_verified_math_lab: OSPREY_VERIFIED_MATH_LAB_PRESET
 };
 
 export const PRESET_LIST: PresetDefinition[] = [
@@ -239,7 +247,9 @@ export const PRESET_LIST: PresetDefinition[] = [
   VISUAL_DIFF_DESIGN_SYSTEM_TESTING_PRESET,
   LEAN_PROOF_DRIVEN_TESTING_LAB_PRESET,
   LLVM_IR_COMPILER_WORKBENCH_PRESET,
-  LLVM_IR_WASM_NATIVE_KERNEL_PRESET
+  LLVM_IR_WASM_NATIVE_KERNEL_PRESET,
+  MATH_PROOF_WORKBENCH_PRESET,
+  OSPREY_VERIFIED_MATH_LAB_PRESET
 ];
 
 export function clonePreset(key: PresetKey): PresetDefinition {

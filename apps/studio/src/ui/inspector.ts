@@ -33,6 +33,8 @@ import {
   getAllModules,
   getEffectiveNodeSize,
   getNodeById,
+  renderLatex,
+  renderMathML,
   getNodePorts,
   getNodeSizeConstraints,
   getNodesByKind,
@@ -98,6 +100,7 @@ import {
 import { downloadFile, getRequiredEl, showToast } from './dom.js';
 import { renderIcon, renderNodeKindIcon } from './icons.js';
 import { computePreviewCardScale, measureNodeLiveContentHint } from './node-resizer.js';
+import { bindMathUtilityEvents, renderCompactSymbolStrip } from './math-render-helpers.js';
 import { findAllControlTemplatesInWorkspace } from './preview-nodes.js';
 import { wireAccessibleVerticalListReorder } from './studio-dnd-types.js';
 
@@ -549,15 +552,28 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <button type="button" class="btn btn-primary" id="inspOpenLogicBtn">ƒ Open Logic Node Editor</button>
     `;
   } else if (node.kind === 'invariant') {
+    const invMathExpr = `⊢ ${node.expr || 'True'}`;
     fieldsHtml += `
       <div class="field-group">
         <label class="field-label" for="insp_expr">Prop Predicate <span class="field-hint">Must hold ∀ steps</span></label>
         <textarea class="textarea-ctrl mono" id="insp_expr">${escapeHtml(node.expr)}</textarea>
+        <div class="insp-math-preview-box">
+          <div class="insp-math-preview-hdr">
+            <span>∑ Live Math Notation</span>
+            <button type="button" class="proof-copy-tex-btn" id="inspMathCopyTexBtn" data-copy-tex="${escapeHtml(renderLatex(invMathExpr))}">TeX</button>
+          </div>
+          <div id="inspMathPreview">${renderMathML(invMathExpr, { display: 'block' })}</div>
+          ${renderCompactSymbolStrip('insp_expr', 14)}
+        </div>
       </div>
       <button type="button" class="btn btn-emerald" id="inspOpenLogicBtn">ƒ Open Predicate Node Editor</button>
     `;
   } else if (node.kind === 'proof_rule') {
     const actions = getNodesByKind(state.nodes, 'action');
+    const ruleMathExpr =
+      node.ruleKind === 'transition'
+        ? `{ ${node.preconditionExpr || 'True'} } .${node.targetActionName || 'Action'} { ${node.expr || 'True'} }`
+        : `⊢ ${node.preconditionExpr || 'True'} ⟹ ${node.expr || 'True'}`;
     fieldsHtml += `
       <div class="field-group">
         <label class="field-label" for="insp_ruleKind">Verification Rule Kind</label>
@@ -592,6 +608,14 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label" for="insp_expr">Conclusion / Theorem Goal</label>
         <textarea class="textarea-ctrl mono" id="insp_expr">${escapeHtml(node.expr)}</textarea>
+        <div class="insp-math-preview-box">
+          <div class="insp-math-preview-hdr">
+            <span>∑ Live Math Notation</span>
+            <button type="button" class="proof-copy-tex-btn" id="inspMathCopyTexBtn" data-copy-tex="${escapeHtml(renderLatex(ruleMathExpr))}">TeX</button>
+          </div>
+          <div id="inspMathPreview">${renderMathML(ruleMathExpr, { display: 'block' })}</div>
+          ${renderCompactSymbolStrip('insp_expr', 14)}
+        </div>
       </div>
       <div class="field-group">
         <label class="field-label" for="insp_description">Description</label>
@@ -1598,6 +1622,14 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label" for="insp_ld_body">Lean 4 Body</label>
         <textarea class="textarea-ctrl mono" id="insp_ld_body" rows="4">${escapeHtml(node.body || '')}</textarea>
+        <div class="insp-math-preview-box">
+          <div class="insp-math-preview-hdr">
+            <span>∑ Live Math Definition</span>
+            <button type="button" class="proof-copy-tex-btn" id="inspMathCopyTexBtn" data-copy-tex="${escapeHtml(renderLatex(`${node.name}${node.params ? ` ${node.params}` : ''} := ${node.body || '0'}`))}">TeX</button>
+          </div>
+          <div id="inspMathPreview">${renderMathML(`${node.name}${node.params ? ` ${node.params}` : ''} := ${node.body || '0'}`, { display: 'block' })}</div>
+          ${renderCompactSymbolStrip('insp_ld_body', 14)}
+        </div>
       </div>
       <div class="field-group">
         <label class="field-label" for="insp_ld_appExpr">App Runtime Expr <span class="field-hint">callable from UI &amp; Actions</span></label>
@@ -1605,6 +1637,7 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       </div>
     `;
   } else if (node.kind === 'lean_theorem') {
+    const thmMathExpr = node.params ? `∀ ${node.params}, ${node.statement || 'True'}` : node.statement || 'True';
     fieldsHtml += `
       <button type="button" class="btn btn-sm btn-primary" id="inspOpenLogicBtn" style="width:100%;margin-bottom:8px">ƒ Open Visual Tactic Proof Builder</button>
       <div class="field-group">
@@ -1622,6 +1655,14 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       <div class="field-group">
         <label class="field-label" for="insp_lthm_stmt">Proposition Statement (Prop)</label>
         <textarea class="textarea-ctrl mono" id="insp_lthm_stmt" rows="3">${escapeHtml(node.statement || '')}</textarea>
+        <div class="insp-math-preview-box">
+          <div class="insp-math-preview-hdr">
+            <span>∑ Live Math Theorem</span>
+            <button type="button" class="proof-copy-tex-btn" id="inspMathCopyTexBtn" data-copy-tex="${escapeHtml(renderLatex(thmMathExpr))}">TeX</button>
+          </div>
+          <div id="inspMathPreview">${renderMathML(thmMathExpr, { display: 'block' })}</div>
+          ${renderCompactSymbolStrip('insp_lthm_stmt', 14)}
+        </div>
       </div>
       <div class="field-group">
         <label class="field-label" for="insp_lthm_mode">Proof Mode</label>
@@ -4635,6 +4676,33 @@ export function renderInspector(state: StudioState, callbacks: StudioCallbacks):
       syncActiveSubProgramBack(state);
       callbacks.refreshAll({ rebuildPreview: true, skipInspector: true });
     });
+  }
+
+  if (node.kind === 'invariant' || node.kind === 'proof_rule' || node.kind === 'lean_def' || node.kind === 'lean_theorem') {
+    const updateInspMathPreview = () => {
+      const prev = document.getElementById('inspMathPreview');
+      const copyBtn = document.getElementById('inspMathCopyTexBtn') as HTMLButtonElement | null;
+      if (!prev) return;
+      let expr = '';
+      if (node.kind === 'invariant') {
+        expr = `⊢ ${node.expr || 'True'}`;
+      } else if (node.kind === 'proof_rule') {
+        expr =
+          node.ruleKind === 'transition'
+            ? `{ ${node.preconditionExpr || 'True'} } .${node.targetActionName || 'Action'} { ${node.expr || 'True'} }`
+            : `⊢ ${node.preconditionExpr || 'True'} ⟹ ${node.expr || 'True'}`;
+      } else if (node.kind === 'lean_def') {
+        expr = `${node.name}${node.params ? ` ${node.params}` : ''} := ${node.body || '0'}`;
+      } else if (node.kind === 'lean_theorem') {
+        expr = node.params ? `∀ ${node.params}, ${node.statement || 'True'}` : node.statement || 'True';
+      }
+      prev.innerHTML = renderMathML(expr, { display: 'block' });
+      if (copyBtn) copyBtn.dataset.copyTex = renderLatex(expr);
+    };
+    ['insp_expr', 'insp_preconditionExpr', 'insp_ld_params', 'insp_ld_body', 'insp_lthm_params', 'insp_lthm_stmt'].forEach((fid) => {
+      document.getElementById(fid)?.addEventListener('input', updateInspMathPreview);
+    });
+    bindMathUtilityEvents(panel, () => updateInspMathPreview());
   }
 
   if (node.kind === 'proof_rule') {

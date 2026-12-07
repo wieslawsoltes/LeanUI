@@ -89,11 +89,12 @@ Each `proof_rule` supports:
 
 ---
 
-## Using the Proofs Matrix & Interactive Proof Visualizer (`✓ Proofs`)
+## Using the Proofs Matrix & Interactive Mathematical Proof Workbench (`✓ Proofs`)
 
-The **`✓ Proofs`** dockable panel gives both a real-time theorem matrix and an **Interactive Lean 4 Proof Visualizer** with 5 sub-views:
-- **`Matrix`**: Complete checklist of built-in theorems, user `proof_rule` cards, WCAG style contrast proofs, and i18n locale coverage with `◫` (Proof Tree), `▶` (Infoview Step-Through), `λ` (jump-to-Lean), `●` (breakpoints), and `ƒ` (Visual Logic Editor).
+The **`✓ Proofs`** dockable panel renders all theorems, invariants, Hoare triples, hypotheses, and tactic goals in **publication-grade mathematical notation (native W3C MathML Core)** — inspired by Osprey's Proof Workbench — with a live **Notation Switcher (`∑ Math` | `∑+λ Split` | `λ Lean` | `TeX`)** and 6 sub-views (see the dedicated [Mathematical Notation & Proof Workbench Guide](./guide-math-notation-and-proof-workbench.md)):
+- **`Matrix`**: Complete checklist of built-in theorems, user `lean_theorem` blocks, `proof_rule` Hoare triples, WCAG style contrast proofs, and i18n locale coverage with one-click `TeX` copy, `◫` (Proof Tree), `▶` (Infoview Step-Through), `λ` (jump-to-Lean), `●` (breakpoints), and `ƒ` (Visual Logic Editor).
+- **`∑ Math Sheet`**: Osprey-style publication proof sheet of the formal state model ($\mathcal{S}$, $s_0$, $I(s)$, verified `lean_def` definitions) with switchable **Gentzen Bars**, **Fitch Box**, and **Textbook** proofs, **`.tex` / MathML `.html` paper export**, and an interactive **Math Formula Sandbox & Symbol Palette**.
 - **`Blueprint` (Lean Blueprint–style SVG DAG)**: Visualizes the full 4-stage validation pipeline (`1. Static Gate` → `2. Base Proofs` → `3. Induction & Rules` → `4. Lean 4 Kernel QED`); click any stage or theorem to highlight its formal dependency ancestry.
-- **`Proof Tree` (Paperproof-style Deduction Tree)**: Displays Given Hypotheses, Tactic Derivation rules, branching subgoals across every Action/Setter/View/FK obligation, and `✓ QED` / `✗ Refuted` leaves.
-- **`Infoview` (Lean 4 Tactic Goal Step-Through)**: Steps line-by-line (`◀ Prev`, `▶ Auto-Step`, `Next ▶`) through the actual generated Lean 4 theorem showing live Hypotheses (`+` diff highlights), `⊢` Turnstile goals, and plain-English explanations of `intro`, `cases`, `simp`, `omega`, and `decide`.
-- **`Induction` (State-Space Safety Envelope)**: Interactive SVG diagram showing `init_preserves_inv` (base case), `step_preserves_inv` (inductive transition arcs staying inside the safe invariant boundary), and your live Preview state cursor.
+- **`Proof Tree` (Gentzen Inference Bars & Paperproof Tree)**: Switch between classic horizontal-bar **Gentzen natural deduction trees** and **Paperproof** visual deduction scopes across every Action/Setter/View/FK obligation with `✓ QED` / `✗ Refuted` leaves.
+- **`Infoview` (Lean 4 Tactic Goal Step-Through)**: Steps line-by-line (`◀ Prev`, `▶ Auto-Step`, `Next ▶`) through the actual generated Lean 4 theorem showing live MathML Hypotheses (`+` diff highlights), $\vdash$ Turnstile goals, and plain-English explanations of `intro`, `cases`, `simp`, `omega`, and `decide`.
+- **`Induction` (State-Space Safety Envelope)**: Interactive SVG diagram showing `init_preserves_inv` ($I(s_0)$), `step_preserves_inv` ($\forall s, a.\, I(s) \to I(\mathrm{update}\;s\;a)$), and universal reachability alongside your live Preview state cursor.

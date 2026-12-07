@@ -7,15 +7,27 @@ import {
   getNodeById,
   getNodesByKind,
   getResourceMissingLocales,
+  renderGentzenTreeHtml,
+  renderMathML,
   sanitizeIdent,
   toPascalCase,
   type DataSourceNode,
+  type GentzenNode,
   type GraphNode,
+  type ProofNotationMode,
+  type ProofPresentationStyle,
   type ProofRuleNode
 } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
+import {
+  bindMathSheetEvents,
+  bindMathUtilityEvents,
+  renderFormulaBlock,
+  renderInlineNotation,
+  renderMathSheetView
+} from './math-render-helpers.js';
 
-export type ProofVizMode = 'matrix' | 'blueprint' | 'tree' | 'infoview' | 'induction';
+export type ProofVizMode = 'matrix' | 'math_sheet' | 'blueprint' | 'tree' | 'infoview' | 'induction';
 
 export interface ProofTheoremDescriptor {
   name: string;
@@ -32,6 +44,10 @@ export interface ProofTheoremDescriptor {
 
 export interface ProofVizUiState {
   mode: ProofVizMode;
+  notationMode: ProofNotationMode;
+  proofStyle: ProofPresentationStyle;
+  treeStyle: 'gentzen' | 'paperproof';
+  sandboxExpr: string;
   selectedTheorem: string;
   infoviewStep: number;
   selectedBlueprintId: string;
@@ -40,6 +56,10 @@ export interface ProofVizUiState {
 
 export const proofVizUi: ProofVizUiState = {
   mode: 'matrix',
+  notationMode: 'math',
+  proofStyle: 'gentzen',
+  treeStyle: 'gentzen',
+  sandboxExpr: '∀ (s : ViewModel) (a : Action), Invariant s → Invariant (update s a)',
   selectedTheorem: 'step_preserves_inv',
   infoviewStep: 0,
   selectedBlueprintId: 'step_preserves_inv',
@@ -1103,16 +1123,38 @@ function renderBlueprintView(
             }
           </div>
         </div>
-        <code class="proof-formula">${escapeHtml(selNode.formula)}</code>
+        ${renderFormulaBlock(selNode.formula, proofVizUi.notationMode, { compact: true })}
         <p class="pv-explain">${escapeHtml(selNode.explainer)}</p>
       </div>
     </div>
   `;
 }
 
-/** Render Paperproof-style Visual Deduction Tree (Hypotheses -> Tactic -> Subgoal Branches -> QED). */
+/** Convert a ProofTreeModel into a recursive Gentzen Natural Deduction inference-bar tree. */
+function proofTreeToGentzen(tree: ProofTreeModel): GentzenNode {
+  const ctx = tree.hypotheses.map((h) => `${h.name} : ${h.type}`);
+  return {
+    ruleName: tree.rootTactic.split(';')[0]?.trim() || 'Derivation',
+    context: ctx.length && ctx.length <= 2 ? ctx : undefined,
+    conclusion: `⊢ ${tree.conclusion}`,
+    premises: tree.branches.map((b) => ({
+      label: b.label,
+      ruleName: b.tactic,
+      context: b.hypothesis ? [b.hypothesis] : undefined,
+      conclusion: b.goal,
+      premises: [],
+      status: !b.ok ? 'err' : tree.proved ? 'proved' : 'ok',
+      detail: b.detail,
+      nodeId: b.nodeId
+    })),
+    status: !tree.ok ? 'err' : tree.proved ? 'proved' : 'ok'
+  };
+}
+
+/** Render Gentzen Inference Bars or Paperproof-style Visual Deduction Tree. */
 function renderProofTreeView(state: StudioState, catalog: ProofTheoremDescriptor[], activeThm: ProofTheoremDescriptor): string {
   const tree = buildProofTreeModel(state, activeThm);
+  const notation = proofVizUi.notationMode;
   const optionsHtml = catalog
     .map(
       (t) =>
@@ -1123,7 +1165,7 @@ function renderProofTreeView(state: StudioState, catalog: ProofTheoremDescriptor
   const hypsHtml = tree.hypotheses
     .map(
       (h) =>
-        `<span class="pv-hyp-pill"><span class="pv-hyp-k">${escapeHtml(h.name)}</span><span class="pv-hyp-sep">:</span><span class="pv-hyp-t">${escapeHtml(h.type)}</span></span>`
+        `<span class="pv-hyp-pill"><span class="pv-hyp-k">${escapeHtml(h.name)}</span><span class="pv-hyp-sep">:</span><span class="pv-hyp-t">${renderInlineNotation(h.type, notation)}</span></span>`
     )
     .join('');
 
@@ -1135,9 +1177,9 @@ function renderProofTreeView(state: StudioState, catalog: ProofTheoremDescriptor
           <span class="pv-branch-lbl">${escapeHtml(b.label)}</span>
           <span class="proof-badge ${b.ok ? (tree.proved ? 'proved' : 'ok') : 'err'}">${b.ok ? '✓ QED' : '✗ Refuted'}</span>
         </div>
-        ${b.hypothesis ? `<div class="pv-branch-hyp">assume <code>${escapeHtml(b.hypothesis)}</code></div>` : ''}
-        <div class="pv-branch-step">${escapeHtml(b.transform)}</div>
-        <div class="pv-branch-goal"><code>${escapeHtml(b.goal)}</code></div>
+        ${b.hypothesis ? `<div class="pv-branch-hyp">assume ${renderInlineNotation(b.hypothesis, notation)}</div>` : ''}
+        <div class="pv-branch-step">${renderInlineNotation(b.transform, notation)}</div>
+        <div class="pv-branch-goal">${renderFormulaBlock(b.goal, notation, { compact: true, showCopyTex: false })}</div>
         <div class="pv-branch-tactic"><span class="pv-tactic-chip">by ${escapeHtml(b.tactic)}</span></div>
         ${b.detail ? `<div class="proof-err-note">${escapeHtml(b.detail)}</div>` : ''}
       </div>
@@ -1145,48 +1187,64 @@ function renderProofTreeView(state: StudioState, catalog: ProofTheoremDescriptor
     )
     .join('');
 
+  const treeBodyHtml =
+    proofVizUi.treeStyle === 'gentzen'
+      ? `
+        <div class="gentzen-scroll scroller">
+          ${renderGentzenTreeHtml(proofTreeToGentzen(tree))}
+        </div>
+      `
+      : `
+        <div class="pv-paper-scope">
+          <div class="pv-paper-band hyps">
+            <span class="pv-band-tag">GIVEN HYPOTHESES</span>
+            <div class="pv-hyp-row">${hypsHtml}</div>
+          </div>
+
+          <div class="pv-paper-connector">
+            <span class="pv-tactic-rule">↓ ${escapeHtml(tree.rootTactic)}</span>
+          </div>
+
+          <div class="pv-tree-branches">${branchesHtml}</div>
+
+          <div class="pv-paper-connector">
+            <span class="pv-tactic-rule">↓ All ${tree.branches.length} subgoal(s) ${tree.ok ? 'discharged' : 'checked'}</span>
+          </div>
+
+          <div class="pv-paper-band goal ${tree.ok ? 'ok' : 'err'}">
+            <span class="pv-band-tag">${tree.ok ? '⊢ PROVED GOAL' : '⊢ FAILED GOAL'}</span>
+            ${renderFormulaBlock(tree.conclusion, notation, { compact: true, display: 'block' })}
+          </div>
+        </div>
+      `;
+
   return `
     <div class="pv-card">
       <div class="pv-card-head">
         <div>
-          <div class="pv-card-title">Paperproof-Style Visual Deduction Tree</div>
+          <div class="pv-card-title">${proofVizUi.treeStyle === 'gentzen' ? 'Gentzen Natural Deduction Tree' : 'Paperproof Visual Deduction Tree'}</div>
           <div class="pv-card-sub">${escapeHtml(tree.subtitle)}</div>
         </div>
         <div class="pv-head-ctrls">
+          <div class="pv-notation-group" role="group" aria-label="Deduction tree layout">
+            <button type="button" class="pv-notation-btn" data-pv-tree-style="gentzen" aria-pressed="${proofVizUi.treeStyle === 'gentzen'}">Gentzen</button>
+            <button type="button" class="pv-notation-btn" data-pv-tree-style="paperproof" aria-pressed="${proofVizUi.treeStyle === 'paperproof'}">Paperproof</button>
+          </div>
           <select class="console-select" id="pvTheoremSelect" aria-label="Select theorem to visualize">${optionsHtml}</select>
           <button type="button" class="btn btn-sm" data-proof-lean-thm="${escapeHtml(activeThm.name)}" title="Jump to Lean 4 source">λ</button>
         </div>
       </div>
 
-      <div class="pv-paper-scope">
-        <div class="pv-paper-band hyps">
-          <span class="pv-band-tag">GIVEN HYPOTHESES</span>
-          <div class="pv-hyp-row">${hypsHtml}</div>
-        </div>
-
-        <div class="pv-paper-connector">
-          <span class="pv-tactic-rule">↓ ${escapeHtml(tree.rootTactic)}</span>
-        </div>
-
-        <div class="pv-tree-branches">${branchesHtml}</div>
-
-        <div class="pv-paper-connector">
-          <span class="pv-tactic-rule">↓ All ${tree.branches.length} subgoal(s) ${tree.ok ? 'discharged' : 'checked'}</span>
-        </div>
-
-        <div class="pv-paper-band goal ${tree.ok ? 'ok' : 'err'}">
-          <span class="pv-band-tag">${tree.ok ? '⊢ PROVED GOAL' : '⊢ FAILED GOAL'}</span>
-          <code class="pv-goal-code">${escapeHtml(tree.conclusion)}</code>
-        </div>
-      </div>
+      ${treeBodyHtml}
       <p class="pv-explain">${escapeHtml(tree.explainer)}</p>
     </div>
   `;
 }
 
-/** Render Lean 4 Infoview–style Tactic Step-Through with live Goal & Hypothesis diff. */
+/** Render Lean 4 Infoview–style Tactic Step-Through with live MathML Goal & Hypothesis diff. */
 function renderInfoviewStepper(state: StudioState, catalog: ProofTheoremDescriptor[], activeThm: ProofTheoremDescriptor): string {
   const steps = buildInfoviewSteps(state, activeThm);
+  const notation = proofVizUi.notationMode;
   const maxStep = Math.max(0, steps.length - 1);
   if (proofVizUi.infoviewStep > maxStep) proofVizUi.infoviewStep = maxStep;
   const curIdx = Math.max(0, proofVizUi.infoviewStep);
@@ -1217,20 +1275,20 @@ function renderInfoviewStepper(state: StudioState, catalog: ProofTheoremDescript
     ? cur.hypotheses
         .map(
           (h) =>
-            `<div class="pv-info-hyp${h.added ? ' added' : ''}"><span class="pv-info-mark">${h.added ? '+' : '·'}</span><span class="pv-hyp-k">${escapeHtml(h.name)}</span> : <span class="pv-hyp-t">${escapeHtml(h.type)}</span></div>`
+            `<div class="pv-info-hyp${h.added ? ' added' : ''}"><span class="pv-info-mark">${h.added ? '+' : '·'}</span><span class="pv-hyp-k">${escapeHtml(h.name)}</span> : <span class="pv-hyp-t">${renderInlineNotation(h.type, notation)}</span></div>`
         )
         .join('')
     : `<div class="pv-info-empty">(no local hypotheses yet — click Next ▶ to step)</div>`;
 
   const goalsHtml =
     openCount === 0 && failCount === 0
-      ? `<div class="pv-info-qed">✓ No goals — Goals accomplished! (Lean 4 kernel QED)</div>`
+      ? `<div class="pv-info-qed">✓ No goals — Goals accomplished! (Lean 4 kernel ∎ Q.E.D.)</div>`
       : cur.goals
           .map(
             (g) => `
           <div class="pv-info-goal status-${g.status}${g.changed ? ' changed' : ''}">
             <div class="pv-info-goal-lbl">${escapeHtml(g.label)}</div>
-            <div class="pv-info-turnstile"><span class="pv-turn">⊢</span> <code>${escapeHtml(g.expr)}</code></div>
+            <div class="pv-info-turnstile">${renderFormulaBlock(`⊢ ${g.expr.replace(/^⊢\s*/, '')}`, notation, { compact: true })}</div>
           </div>
         `
           )
@@ -1375,14 +1433,17 @@ function renderInductionEnvelopeView(state: StudioState): string {
       <div class="pv-compare-grid">
         <div class="pv-compare-box">
           <div class="pv-compare-hdr">1. Base Case (<code>init_preserves_inv</code>)</div>
-          <p>Proves <code>initState</code> starts strictly inside the green safe envelope.</p>
+          <div style="margin:4px 0">${renderMathML(`I(s_0) : ${invariants.length ? invariants.map((i) => i.expr).join(' ∧ ') : 'True'}`, { display: 'inline' })}</div>
+          <p>Proves initial state starts strictly inside the safe envelope.</p>
         </div>
         <div class="pv-compare-box">
           <div class="pv-compare-hdr">2. Inductive Step (<code>step_preserves_inv</code>)</div>
+          <div style="margin:4px 0">${renderMathML('∀ s a, I(s) → I(update s a)', { display: 'inline' })}</div>
           <p>Proves every Action &amp; Input setter arrow starting inside the green envelope lands back inside it.</p>
         </div>
         <div class="pv-compare-box accent">
-          <div class="pv-compare-hdr">3. Universal Reachability (<code>∀ trace</code>)</div>
+          <div class="pv-compare-hdr">3. Universal Reachability</div>
+          <div style="margin:4px 0">${renderMathML('∀ τ : List Action, I(runActions s_0 τ)', { display: 'inline' })}</div>
           <p>Therefore NO sequence of 1, 100, or 10⁹ user clicks can ever escape into the unsafe region.</p>
         </div>
       </div>
@@ -1400,6 +1461,9 @@ export function renderProofVisualizerHtml(
     catalog.find((t) => t.name === 'step_preserves_inv') ??
     catalog[0];
 
+  if (proofVizUi.mode === 'math_sheet') {
+    return renderMathSheetView(state, proofVizUi);
+  }
   if (proofVizUi.mode === 'blueprint') {
     return renderBlueprintView(state, catalog);
   }
@@ -1412,13 +1476,27 @@ export function renderProofVisualizerHtml(
   return renderInductionEnvelopeView(state);
 }
 
-/** Bind interactive events for the Proof Visualizer (Blueprint selection, theorem picker, Infoview stepper). */
+/** Bind interactive events for the Proof Visualizer (Math Sheet, Blueprint, Proof Tree, Infoview). */
 export function bindProofVisualizerEvents(
   container: HTMLElement,
   state: StudioState,
   callbacks: StudioCallbacks,
   rerender: () => void
 ): void {
+  if (proofVizUi.mode === 'math_sheet') {
+    bindMathSheetEvents(container, state, proofVizUi, callbacks, rerender);
+  } else {
+    bindMathUtilityEvents(container);
+  }
+
+  // Gentzen vs Paperproof toggle inside Proof Tree
+  container.querySelectorAll<HTMLButtonElement>('[data-pv-tree-style]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      proofVizUi.treeStyle = btn.dataset.pvTreeStyle === 'paperproof' ? 'paperproof' : 'gentzen';
+      rerender();
+    });
+  });
+
   // Blueprint SVG node click
   container.querySelectorAll<SVGElement>('[data-bp-node]').forEach((el) => {
     el.addEventListener('click', () => {

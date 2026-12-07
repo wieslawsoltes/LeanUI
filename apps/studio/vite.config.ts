@@ -351,6 +351,7 @@ export default defineConfig({
           if (
             id.includes('/apps/studio/src/ui/proof-visualizer') ||
             id.includes('/apps/studio/src/ui/proofs-panel') ||
+            id.includes('/apps/studio/src/ui/math-render-helpers') ||
             id.includes('/apps/studio/src/ui/logic-editor') ||
             id.includes('/apps/studio/src/ui/workflow-view') ||
             id.includes('/apps/studio/src/ui/app-flow-stage') ||

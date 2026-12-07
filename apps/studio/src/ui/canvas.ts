@@ -15,6 +15,7 @@ import {
   isDesignArtboardNode,
   isPortCompatible,
   leanLiteral,
+  renderUnicodeMath,
   routeGraphEdges,
   snapCoord,
   spliceNodeOnEdge,
@@ -153,9 +154,9 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
     case 'lean_type':
       return `${node.declKind} ${node.name} ${(node.body || '').split('\n')[0] || ''}`.trim();
     case 'lean_def':
-      return `${node.declKind === 'partial_def' ? 'partial def' : node.declKind === 'noncomputable_def' ? 'noncomputable def' : node.declKind} ${node.params || ''} : ${node.returnType || 'Nat'}`;
+      return renderUnicodeMath(`${node.name}${node.params ? ` ${node.params}` : ''} : ${node.returnType || 'Nat'} := ${(node.body || '').split('\n')[0] || ''}`);
     case 'lean_theorem':
-      return `⊢ ${node.statement || 'True'}`;
+      return renderUnicodeMath(`⊢ ${node.params ? `∀ ${node.params}, ` : ''}${node.statement || 'True'}`);
     case 'lean_tactic':
       return `${node.declKind} ${node.pattern || ''}`;
     case 'domain_entity': {
@@ -234,9 +235,13 @@ function getNodeDisplayPreview(state: StudioState, node: GraphNode): string {
     case 'action':
       return node.expr || 'no-op';
     case 'invariant':
-      return `⊢ ${node.expr || 'True'}`;
+      return renderUnicodeMath(`⊢ ${node.expr || 'True'}`);
     case 'proof_rule':
-      return `⊢ ${node.preconditionExpr || 'true'} ⇒ ${node.expr || 'true'}`;
+      return renderUnicodeMath(
+        node.ruleKind === 'transition'
+          ? `{ ${node.preconditionExpr || 'True'} } .${node.targetActionName || 'Action'} { ${node.expr || 'True'} }`
+          : `⊢ ${node.preconditionExpr || 'True'} ⇒ ${node.expr || 'True'}`
+      );
     case 'style': {
       const ratio = computeWcagContrastX10(node.fgHex, node.bgHex);
       return `${node.bgHex}/${node.fgHex} • ${formatContrastRatio(ratio)} ${ratio >= (node.minContrastX10 || 45) ? '✓' : '✗'}`;

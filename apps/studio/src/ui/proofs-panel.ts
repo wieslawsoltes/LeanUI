@@ -4,9 +4,11 @@ import {
   formatContrastRatio,
   getNodesByKind,
   getResourceMissingLocales,
-  sanitizeIdent
+  sanitizeIdent,
+  type ProofNotationMode
 } from '@leanui/core';
 import type { StudioCallbacks, StudioState } from '../state.js';
+import { bindMathUtilityEvents, renderFormulaBlock } from './math-render-helpers.js';
 import {
   bindProofVisualizerEvents,
   buildTheoremCatalog,
@@ -156,6 +158,8 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
         ? `<span class="proof-kernel-pill run">⟳ Verifying…</span>`
         : `<span class="proof-kernel-pill idle">Static Verified • Click Prove</span>`;
 
+  const notation = proofVizUi.notationMode;
+
   const theoremsHtml = builtInTheorems
     .filter((t) => t.visible)
     .map((t) => {
@@ -166,14 +170,14 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
           <div class="proof-row-top">
             <code class="proof-thm-name">${escapeHtml(t.name)}</code>
             <div class="proof-rule-actions">
-              <button type="button" class="proof-mini-btn" data-proof-viz-tree="${escapeHtml(t.name)}" title="Visualize deduction tree (Paperproof style)">◫</button>
+              <button type="button" class="proof-mini-btn" data-proof-viz-tree="${escapeHtml(t.name)}" title="Visualize Gentzen / Paperproof deduction tree">◫</button>
               <button type="button" class="proof-mini-btn" data-proof-viz-info="${escapeHtml(t.name)}" title="Step through tactic goals (Lean Infoview)">▶</button>
               <button type="button" class="proof-mini-btn" data-proof-lean-thm="${escapeHtml(t.name)}" title="Jump to theorem in Lean 4 spec">λ</button>
               <span class="proof-badge ${badgeCls}">${badgeTxt}</span>
             </div>
           </div>
           <div class="proof-row-meta">${escapeHtml(t.scope)}</div>
-          <code class="proof-formula">${escapeHtml(t.formula)}</code>
+          ${renderFormulaBlock(t.formula, notation, { compact: true })}
         </div>
       `;
     })
@@ -191,6 +195,10 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
                 ? 'ReachableGoal'
                 : 'ViewConstraint';
           const thmName = `rule_${sanitizeIdent(rule.name, 'userRule')}`;
+          const ruleFormula =
+            rule.ruleKind === 'transition'
+              ? `{ ${rule.preconditionExpr || 'True'} } .${rule.targetActionName || 'Action'} { ${rule.expr || 'True'} }`
+              : `${rule.preconditionExpr || 'True'} ⟹ ${rule.expr || 'True'}`;
           return `
             <div class="proof-rule-card ${badgeCls}" data-proof-select="${rule.id}">
               <div class="proof-row-top">
@@ -203,7 +211,7 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
                 </div>
               </div>
               <div class="proof-row-meta">${escapeHtml(kindLabel)}${rule.description ? ` • ${escapeHtml(rule.description)}` : ''}</div>
-              <code class="proof-formula">${escapeHtml(rule.preconditionExpr || 'true')}  ⟹  ${escapeHtml(rule.expr || 'true')}</code>
+              ${renderFormulaBlock(ruleFormula, notation, { compact: true })}
               ${ruleErr ? `<div class="proof-err-note">${escapeHtml(ruleErr.message)}</div>` : ''}
             </div>
           `;
@@ -252,18 +260,40 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
   const catalog = buildTheoremCatalog(state);
   const modes: Array<{ id: ProofVizMode; label: string; title: string }> = [
     { id: 'matrix', label: 'Matrix', title: 'All built-in theorems, rules, WCAG styles & i18n bundles' },
+    { id: 'math_sheet', label: '∑ Math Sheet', title: 'Osprey-style publication Math Sheet, Gentzen/Fitch proofs, LaTeX export & live Formula Sandbox' },
     { id: 'blueprint', label: 'Blueprint', title: 'Lean Blueprint–style interactive SVG validation & dependency DAG' },
-    { id: 'tree', label: 'Proof Tree', title: 'Paperproof-style visual deduction tree (Hypotheses → Tactics → QED)' },
-    { id: 'infoview', label: 'Infoview', title: 'Interactive line-by-line Lean 4 tactic & goal-state stepper' },
+    { id: 'tree', label: 'Proof Tree', title: 'Gentzen inference-bar & Paperproof visual deduction tree' },
+    { id: 'infoview', label: 'Infoview', title: 'Interactive line-by-line Lean 4 tactic & typeset MathML goal-state stepper' },
     { id: 'induction', label: 'Induction', title: 'State-space invariant safety envelope & live runtime cursor' }
   ];
 
   const modeTabsHtml = modes
     .map(
       (m) =>
-        `<button type="button" class="pv-mode-tab${proofVizUi.mode === m.id ? ' active' : ''}" data-pv-mode="${m.id}" title="${escapeHtml(m.title)}">${escapeHtml(m.label)}</button>`
+        `<button type="button" role="tab" aria-selected="${proofVizUi.mode === m.id}" tabindex="${proofVizUi.mode === m.id ? '0' : '-1'}" class="pv-mode-tab${proofVizUi.mode === m.id ? ' active' : ''}" data-pv-mode="${m.id}" title="${escapeHtml(m.title)}">${escapeHtml(m.label)}</button>`
     )
     .join('');
+
+  const notationModes: Array<{ id: ProofNotationMode; label: string; title: string }> = [
+    { id: 'math', label: '∑ Math', title: 'Native W3C MathML typeset mathematical notation' },
+    { id: 'split', label: '∑+λ Split', title: 'Typeset MathML paired with raw Lean 4 syntax' },
+    { id: 'lean', label: 'λ Lean', title: 'Raw Lean 4 specification syntax' },
+    { id: 'latex', label: 'TeX', title: 'Canonical LaTeX mathematical source' }
+  ];
+
+  const notationBarHtml = `
+    <div class="pv-notation-bar">
+      <span class="pv-notation-lbl">Notation</span>
+      <div class="pv-notation-group" role="group" aria-label="Proof notation rendering mode">
+        ${notationModes
+          .map(
+            (nm) =>
+              `<button type="button" class="pv-notation-btn" data-pv-notation="${nm.id}" aria-pressed="${proofVizUi.notationMode === nm.id}" title="${escapeHtml(nm.title)}">${escapeHtml(nm.label)}</button>`
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
 
   const leanTheoremsHtml = leanTheorems.length
     ? leanTheorems
@@ -271,7 +301,7 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
           const thmName = sanitizeIdent(thm.name, 'user_theorem');
           const thmErr = errorDiags.find((d) => d.nodeId === thm.id);
           const badgeCls = thmErr ? 'err' : leanProved ? 'proved' : 'ok';
-          const stmt = `${thm.declKind} ${thmName}${thm.params ? ` ${thm.params}` : ''} : ${thm.statement || 'True'}`;
+          const mathFormula = thm.params ? `∀ ${thm.params}, ${thm.statement || 'True'}` : (thm.statement || 'True');
           return `
             <div class="proof-rule-card ${badgeCls}" data-proof-select="${thm.id}">
               <div class="proof-row-top">
@@ -284,7 +314,7 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
                 </div>
               </div>
               <div class="proof-row-meta">${escapeHtml(thm.declKind)} (${escapeHtml(thm.proofMode)})${thm.description ? ` • ${escapeHtml(thm.description)}` : ''}</div>
-              <code class="proof-formula">${escapeHtml(stmt)}</code>
+              ${renderFormulaBlock(mathFormula, notation, { compact: true })}
               ${thmErr ? `<div class="proof-err-note">${escapeHtml(thmErr.message)}</div>` : ''}
             </div>
           `;
@@ -359,20 +389,51 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
       </div>
     </div>
 
+    ${notationBarHtml}
+
     <div class="pv-mode-tabs" role="tablist" aria-label="Proof visualization mode">${modeTabsHtml}</div>
 
-    ${activeBodyHtml}
+    <div role="tabpanel" aria-label="Proof visualization content">
+      ${activeBodyHtml}
+    </div>
   `;
 
   const rerender = () => renderProofsPanel(state, callbacks);
 
-  container.querySelectorAll<HTMLButtonElement>('[data-pv-mode]').forEach((btn) => {
+  container.querySelectorAll<HTMLButtonElement>('[data-pv-notation]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      proofVizUi.notationMode = (btn.dataset.pvNotation as ProofNotationMode) || 'math';
+      rerender();
+    });
+  });
+
+  const tabBtns = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-pv-mode]'));
+  tabBtns.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
       stopProofVizAutoPlay();
       proofVizUi.mode = (btn.dataset.pvMode as ProofVizMode) || 'matrix';
       rerender();
     });
+    btn.addEventListener('keydown', (e) => {
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabBtns.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabBtns.length) % tabBtns.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = tabBtns.length - 1;
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        stopProofVizAutoPlay();
+        proofVizUi.mode = (tabBtns[nextIdx].dataset.pvMode as ProofVizMode) || 'matrix';
+        rerender();
+        const focused = container.querySelector<HTMLButtonElement>(`[data-pv-mode="${proofVizUi.mode}"]`);
+        focused?.focus();
+      }
+    });
   });
+
+  if (proofVizUi.mode === 'matrix') {
+    bindMathUtilityEvents(container);
+  }
   container.querySelectorAll<HTMLButtonElement>('[data-proof-viz-tree]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();

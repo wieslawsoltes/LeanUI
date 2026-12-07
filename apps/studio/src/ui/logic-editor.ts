@@ -12,6 +12,7 @@ import {
   getSymbolTypeMap,
   logicGraphToExpr,
   logicGraphToTactics,
+  renderMathML,
   tacticsToLogicGraph,
   uid,
   type GraphNode,
@@ -816,12 +817,19 @@ export class LogicEditorController {
   private renderCompiledPreview(): void {
     const exprOut = getRequiredEl('logicCompiledExpr');
     const leanOut = getRequiredEl('logicCompiledLean');
+    const mathOut = document.getElementById('logicCompiledMath');
     const statusOut = getRequiredEl('logicCompiledStatus');
 
     if (this.mode === 'tactic' && this.targetNode?.kind === 'lean_theorem') {
       const tactics = logicGraphToTactics(this.logicGraph);
       exprOut.textContent = tactics.replace(/\n/g, ' ; ');
       leanOut.textContent = `theorem ${this.targetNode.name} ${this.targetNode.params} : ${this.targetNode.statement} := by ${tactics.replace(/\n/g, '; ')}`;
+      if (mathOut) {
+        const stmt = this.targetNode.params
+          ? `∀ ${this.targetNode.params}, ${this.targetNode.statement || 'True'}`
+          : this.targetNode.statement || 'True';
+        mathOut.innerHTML = renderMathML(`⊢ ${stmt}`, { display: 'inline' });
+      }
       statusOut.className = 'logic-status ok';
       statusOut.textContent = `✓ ${tactics.split('\n').length} tactic step(s) ready for Lean 4`;
       return;
@@ -829,6 +837,9 @@ export class LogicEditorController {
 
     const compiled = logicGraphToExpr(this.logicGraph, this.mode === 'action' ? 'action' : 'expr');
     exprOut.textContent = compiled || '(empty)';
+    if (mathOut) {
+      mathOut.innerHTML = renderMathML(compiled || 'True', { display: 'inline' });
+    }
 
     if (!this.activeState) return;
     const scopeNodes = this.activeState.navStack.length

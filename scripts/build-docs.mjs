@@ -12,7 +12,9 @@ import {
   applyPreviewViewportPreset,
   clonePreset,
   createDefaultNode,
-  createDefaultSolution
+  createDefaultSolution,
+  renderLatex,
+  renderMathML
 } from '../packages/core/dist/index.js';
 import { renderDiagramSvg, simulateSampleTimeline } from '../packages/codegen/dist/index.js';
 import { generateTutorialStepDiagrams } from './doc-tutorial-diagrams.mjs';
@@ -136,6 +138,7 @@ const DOC_SECTIONS = [
     summary: 'Lean 4 verification, AI Agent GenUI/ACP v2, and 10,000+ module architecture.',
     pages: [
       { file: '03-formal-verification-and-proofs.md', slug: '03-formal-verification-and-proofs', label: 'Formal Verification & Lean 4', badge: 'Proof' },
+      { file: 'guide-math-notation-and-proof-workbench.md', slug: 'guide-math-notation-and-proof-workbench', label: 'Math Notation & Proof Workbench', badge: 'New' },
       { file: 'guide-agents-and-genui.md', slug: 'guide-agents-and-genui', label: 'AI Agents, GenUI & ACP v2', badge: 'AI' },
       { file: '13-large-scale-architecture-and-scratchpad.md', slug: '13-large-scale-architecture-and-scratchpad', label: '10,000+ Scale Architecture', badge: 'Scale' },
       { file: '09-architecture-and-agent-guidelines.md', slug: '09-architecture-and-agent-guidelines', label: 'Architecture & Team Guidelines', badge: 'Arch' }
@@ -422,6 +425,14 @@ function renderInline(md) {
     return `\u0000CODE${idx}\u0000`;
   });
 
+  // Inline MathML for $...$ expressions (skipping currency amounts like $10 ... $20)
+  text = text.replace(/(^|[^\\$])\$([^\s$](?:[^$\n]*?[^\s$])?)\$(?!\$)/g, (full, pre, expr) => {
+    if (/^\d[\d,.\s]*(?:k|m|b)?$/i.test(expr.trim())) return full;
+    const idx = codeTokens.length;
+    codeTokens.push(`<span class="doc-math-inline">${renderMathML(expr, { display: 'inline' })}</span>`);
+    return `${pre}\u0000CODE${idx}\u0000`;
+  });
+
   text = escapeHtml(text);
 
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
@@ -517,6 +528,38 @@ function renderMarkdown(md) {
       continue;
     }
 
+    // Display math block: $$ ... $$ (single-line or multi-line)
+    if (line.trim().startsWith('$$')) {
+      const trimmed = line.trim();
+      let mathSrc = '';
+      if (trimmed.length > 4 && trimmed.endsWith('$$')) {
+        mathSrc = trimmed.slice(2, -2).trim();
+        i++;
+      } else {
+        const mLines = [];
+        const restFirst = trimmed.slice(2).trim();
+        if (restFirst) mLines.push(restFirst);
+        i++;
+        while (i < lines.length && !lines[i].trim().endsWith('$$')) {
+          mLines.push(lines[i]);
+          i++;
+        }
+        if (i < lines.length) {
+          const tail = lines[i].trim().slice(0, -2).trim();
+          if (tail) mLines.push(tail);
+          i++;
+        }
+        mathSrc = mLines.join(' ').trim();
+      }
+      if (mathSrc) {
+        const tex = renderLatex(mathSrc);
+        html.push(
+          `<div class="doc-math-wrap"><div class="doc-math-bar"><span class="doc-math-lang">MathML · Typeset Proof Formula</span><button type="button" class="copy-code-btn" data-copy-math-tex="${escapeHtml(tex)}">Copy LaTeX</button></div><div class="doc-math-display">${renderMathML(mathSrc, { display: 'block' })}</div></div>`
+        );
+      }
+      continue;
+    }
+
     const fenceMatch = line.match(/^```(\S*)\s*$/);
     if (fenceMatch) {
       const lang = fenceMatch[1] || 'text';
@@ -532,6 +575,13 @@ function renderMarkdown(md) {
         hasMermaid = true;
         html.push(
           `<div class="mermaid-wrap"><div class="mermaid-bar"><span class="mermaid-lang">Mermaid Diagram</span><button type="button" class="copy-code-btn" data-copy-mermaid>Copy Source</button></div><div class="mermaid-stage" data-mermaid-src="${escapeHtml(rawCode)}"><pre class="mermaid">${escapeHtml(rawCode)}</pre></div></div>`
+        );
+      } else if (lang.toLowerCase() === 'math') {
+        const exprs = rawCode.split('\n').map((l) => l.trim()).filter(Boolean);
+        const tex = exprs.map((e) => renderLatex(e)).join(' \\\\ ');
+        const rendered = exprs.map((e) => renderMathML(e, { display: 'block' })).join('');
+        html.push(
+          `<div class="doc-math-wrap"><div class="doc-math-bar"><span class="doc-math-lang">Typeset MathML Block</span><button type="button" class="copy-code-btn" data-copy-math-tex="${escapeHtml(tex)}">Copy LaTeX</button></div><div class="doc-math-display">${rendered}</div></div>`
         );
       } else {
         html.push(
@@ -1052,6 +1102,15 @@ h2:focus .h-anchor, h3:focus .h-anchor { opacity: 1; }
 .code-wrap pre code { background: transparent; color: inherit; padding: 0; font-size: inherit; }
 
 .mermaid-wrap { margin: 18px 0 24px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border-strong); background: var(--surface); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06); }
+.doc-math-wrap { margin: 16px 0 22px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-strong); background: var(--surface); }
+.doc-math-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; background: var(--surface-alt); border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); }
+.doc-math-display { padding: 14px 18px; overflow-x: auto; text-align: center; }
+.doc-math-inline { display: inline-flex; align-items: baseline; padding: 0 2px; }
+math.leanui-math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', 'XITS Math', 'Apple Symbols', Georgia, serif; font-size: 1.05em; color: var(--text); }
+math.leanui-math-block { display: block; font-size: 1.15em; padding: 4px 0; }
+math.leanui-math .math-bb { color: var(--accent, #2563eb); font-weight: 600; }
+math.leanui-math .math-quant-sym { color: #7c3aed; font-weight: 700; }
+math.leanui-math .math-turnstile { color: #059669; font-weight: 700; }
 .mermaid-bar { display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; background: var(--bg-subtle); border-bottom: 1px solid var(--border); }
 .mermaid-lang { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .mermaid-wrap .copy-code-btn { border-color: var(--border-strong); color: var(--text-2); }
@@ -1786,10 +1845,13 @@ export function buildDocsSite(outDirArg) {
       });
       document.querySelectorAll('.copy-code-btn:not([data-zoom-diagram])').forEach(function(btn){
         btn.addEventListener('click', function(){
+          var isMathTex = btn.hasAttribute('data-copy-math-tex');
           var isMmd = btn.hasAttribute('data-copy-mermaid');
-          var code = isMmd
-            ? (btn.closest('.mermaid-wrap')?.querySelector('.mermaid-stage')?.getAttribute('data-mermaid-src') || '')
-            : (btn.closest('.code-wrap')?.querySelector('pre code')?.textContent || '');
+          var code = isMathTex
+            ? (btn.getAttribute('data-copy-math-tex') || '')
+            : isMmd
+              ? (btn.closest('.mermaid-wrap')?.querySelector('.mermaid-stage')?.getAttribute('data-mermaid-src') || '')
+              : (btn.closest('.code-wrap')?.querySelector('pre code')?.textContent || '');
           navigator.clipboard?.writeText(code).then(function(){
             var prevLabel = btn.textContent;
             btn.textContent = 'Copied!';

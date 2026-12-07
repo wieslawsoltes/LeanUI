@@ -31,12 +31,15 @@ import {
   type LeanUISolution,
   type ModuleKind,
   type PresetKey,
+  type ProofNotationMode,
+  type ProofPresentationStyle,
   type RuntimeStateMap,
   type TemplateDefinition,
   type VcsRepositoryState,
   type WireRoutingMode
 } from '@leanui/core';
 import { verifySolution } from '@leanui/verifier';
+import { proofVizUi, type ProofVizMode } from './proof-visualizer.js';
 import {
   syncActiveModuleToSolution,
   syncActiveSubProgramBack,
@@ -810,6 +813,54 @@ function registerBuiltInStudioSlices(): void {
       if (JSON.stringify(a.codeStageTargets) !== JSON.stringify(b.codeStageTargets)) {
         out.push(`Stage targets: [${a.codeStageTargets.join(', ')}] → [${b.codeStageTargets.join(', ')}]`);
       }
+      return out;
+    }
+  });
+
+  // 8b. Proof Workbench & Mathematical Notation Preferences (order 62)
+  studioStateRegistry.registerSlice<{
+    mode: ProofVizMode;
+    notationMode: ProofNotationMode;
+    proofStyle: ProofPresentationStyle;
+    treeStyle: 'gentzen' | 'paperproof';
+    selectedTheorem: string;
+    sandboxExpr: string;
+  }>({
+    id: 'proof_workbench',
+    label: 'Proof Workbench & Math Notation',
+    description: 'Active proof visualization tab, MathML/Split/Lean/LaTeX notation mode, Gentzen/Fitch proof style & formula sandbox',
+    category: 'tools',
+    version: 1,
+    restoreOrder: 62,
+    defaultData: () => ({
+      mode: 'matrix' as ProofVizMode,
+      notationMode: 'math' as ProofNotationMode,
+      proofStyle: 'gentzen' as ProofPresentationStyle,
+      treeStyle: 'gentzen' as const,
+      selectedTheorem: 'step_preserves_inv',
+      sandboxExpr: proofVizUi.sandboxExpr
+    }),
+    capture: () => ({
+      mode: proofVizUi.mode,
+      notationMode: proofVizUi.notationMode,
+      proofStyle: proofVizUi.proofStyle,
+      treeStyle: proofVizUi.treeStyle,
+      selectedTheorem: proofVizUi.selectedTheorem,
+      sandboxExpr: proofVizUi.sandboxExpr
+    }),
+    restore: (data) => {
+      proofVizUi.mode = data.mode || 'matrix';
+      proofVizUi.notationMode = data.notationMode || 'math';
+      proofVizUi.proofStyle = data.proofStyle || 'gentzen';
+      proofVizUi.treeStyle = data.treeStyle === 'paperproof' ? 'paperproof' : 'gentzen';
+      if (data.selectedTheorem) proofVizUi.selectedTheorem = data.selectedTheorem;
+      if (data.sandboxExpr) proofVizUi.sandboxExpr = data.sandboxExpr;
+    },
+    summarizeDiff: (a, b) => {
+      const out: string[] = [];
+      if (a.mode !== b.mode) out.push(`Proof tab: ${a.mode} → ${b.mode}`);
+      if (a.notationMode !== b.notationMode) out.push(`Math notation: ${a.notationMode} → ${b.notationMode}`);
+      if (a.proofStyle !== b.proofStyle) out.push(`Proof style: ${a.proofStyle} → ${b.proofStyle}`);
       return out;
     }
   });
