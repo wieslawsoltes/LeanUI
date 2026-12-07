@@ -507,6 +507,9 @@ export class DockManager {
     } catch {
       // Ignore quota errors
     }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('leanui:ide-state-dirty', { detail: { reason: 'dockLayout' } }));
+    }
   }
 
   public applyPreset(preset: DockPresetKey): void {

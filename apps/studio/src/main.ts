@@ -204,6 +204,7 @@ import {
   openExportWizardModal
 } from './ui/export-wizard.js';
 import { renderVerificationUI } from './ui/console.js';
+import { notifyIdeStateDirty } from './ui/ide-state-events.js';
 import {
   focusLuiNodeInEditor,
   renderLuiEditorStage,
@@ -1018,6 +1019,7 @@ function setCenterStageMode(
     renderDocumentTabs();
     renderBreadcrumbs();
     addModuleToScratchpad(state, callbacks, opts.moduleId);
+    notifyIdeStateDirty('stage_mode');
     return;
   }
   if (mode === 'prototype') {
@@ -1025,6 +1027,7 @@ function setCenterStageMode(
     if (targetMod) {
       if (state.prototypeModuleId !== targetMod) {
         navigatePrototypeTo(targetMod, { pushHistory: true });
+        notifyIdeStateDirty('stage_mode');
         return;
       }
       state.prototypeModuleId = targetMod;
@@ -1032,6 +1035,7 @@ function setCenterStageMode(
   }
   renderDocumentTabs();
   renderBreadcrumbs();
+  notifyIdeStateDirty('stage_mode');
 }
 
 function pinModuleToMultiView(moduleId: string, switchToMulti = false): void {
@@ -1492,6 +1496,7 @@ function closeTab(tabId: string): void {
   } else {
     renderDocumentTabs();
   }
+  notifyIdeStateDirty('documents');
 }
 
 function closeAllTabs(): void {
@@ -3790,6 +3795,7 @@ function bootstrap(): void {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         callbacks.renderEdges();
+        notifyIdeStateDirty('split_resizer');
       };
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
@@ -3799,6 +3805,7 @@ function bootstrap(): void {
       stageHostForSplit.style.setProperty(isLui ? '--lui-split-left' : '--vd-split-left', isLui ? '38%' : '50%');
       stageHostForSplit.style.setProperty(isLui ? '--lui-split-top' : '--vd-split-top', isLui ? '40%' : '50%');
       callbacks.renderEdges();
+      notifyIdeStateDirty('split_resizer');
     });
   }
   document.getElementById('stageAppFlowBtn')?.addEventListener('click', () => setCenterStageMode('appflow'));
@@ -3876,6 +3883,7 @@ function bootstrap(): void {
       // storage blocked — still apply in-memory via meta
     }
     applySchemeMeta(nextStored);
+    notifyIdeStateDirty('theme');
     showToast(nextStored ? `Theme: ${nextStored === 'light' ? 'Light' : 'Dark'} mode` : `Theme: System (${system})`);
   });
 
@@ -3906,6 +3914,7 @@ function bootstrap(): void {
   contrastBtn?.addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-contrast') !== 'aaa';
     applyContrast(next);
+    notifyIdeStateDirty('contrast');
     showToast(next ? 'High Contrast WCAG AAA Studio mode enabled' : 'Standard contrast mode restored');
   });
 
@@ -3923,20 +3932,28 @@ function bootstrap(): void {
   } catch {}
   densitySel?.addEventListener('change', () => {
     applyDensity(densitySel.value);
+    notifyIdeStateDirty('density');
     showToast(`UI Density: ${densitySel.value}`);
   });
 
   // Main Preview Viewport Switcher (Desktop / Tablet / Mobile)
   const previewFrame = document.querySelector<HTMLElement>('.preview-browser-frame');
+  const applyPreviewViewport = (vp: 'desktop' | 'tablet' | 'mobile') => {
+    document.querySelectorAll<HTMLButtonElement>('[data-preview-vp]').forEach((b) => {
+      b.classList.toggle('active', (b.dataset.previewVp || 'desktop') === vp);
+    });
+    if (previewFrame) {
+      previewFrame.classList.remove('vp-tablet', 'vp-mobile');
+      if (vp === 'tablet') previewFrame.classList.add('vp-tablet');
+      else if (vp === 'mobile') previewFrame.classList.add('vp-mobile');
+    }
+  };
   document.querySelectorAll<HTMLButtonElement>('[data-preview-vp]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const vp = btn.dataset.previewVp || 'desktop';
-      document.querySelectorAll<HTMLButtonElement>('[data-preview-vp]').forEach((b) => b.classList.toggle('active', b === btn));
-      if (previewFrame) {
-        previewFrame.classList.remove('vp-tablet', 'vp-mobile');
-        if (vp === 'tablet') previewFrame.classList.add('vp-tablet');
-        else if (vp === 'mobile') previewFrame.classList.add('vp-mobile');
-      }
+      const raw = btn.dataset.previewVp || 'desktop';
+      const vp: 'desktop' | 'tablet' | 'mobile' = raw === 'tablet' || raw === 'mobile' ? raw : 'desktop';
+      applyPreviewViewport(vp);
+      notifyIdeStateDirty('preview_viewport');
       showToast(`Preview viewport: ${vp}`);
     });
   });
@@ -3946,6 +3963,7 @@ function bootstrap(): void {
   previewLocaleSel?.addEventListener('change', () => {
     state.previewLocale = previewLocaleSel.value;
     renderPreviewStructure(state, callbacks);
+    notifyIdeStateDirty('preview_locale');
     showToast(`Switched preview locale to ${state.previewLocale.toUpperCase()}`);
   });
 
@@ -5553,56 +5571,100 @@ function bootstrap(): void {
     }
   };
   ideStateManager.subscribe(syncTopbarIdeStateBadge);
-  void ideStateManager
-    .init({
-      state,
-      callbacks,
-      dockManager,
-      readThemePreferences: () => ({
-        colorScheme: getStoredScheme() ?? 'system',
-        contrast: document.documentElement.getAttribute('data-contrast') === 'aaa' ? 'aaa' : 'standard',
-        density:
-          (document.documentElement.getAttribute('data-density') as 'compact' | 'comfortable' | 'spacious') ||
-          'comfortable'
-      }),
-      applyThemePreferences: (prefs) => {
-        if (prefs.colorScheme) {
-          const nextStored = prefs.colorScheme === 'system' ? null : prefs.colorScheme;
-          try {
-            if (nextStored) localStorage.setItem('color-scheme', nextStored);
-            else localStorage.removeItem('color-scheme');
-          } catch {
-            // ignore
-          }
-          applySchemeMeta(nextStored);
-        }
-        if (prefs.contrast) {
-          applyContrast(prefs.contrast === 'aaa');
-        }
-        if (prefs.density) {
-          applyDensity(prefs.density === 'spacious' ? 'touch' : prefs.density);
-        }
-      },
-      onAfterRestore: () => {
-        syncSamplePickerLabel(state.solution.name);
-        setCenterStageMode(state.centerStageMode);
-        applyCanvasTransform(state, callbacks);
-        refreshAll({ rebuildPreview: true });
-        callbacks.renderRuntimeMonitor?.();
-        renderDocumentTabs();
-        solutionExplorer?.render();
-        syncTopbarIdeStateBadge();
-      }
-    })
-    .then(syncTopbarIdeStateBadge);
 
-  window.addEventListener('beforeunload', () => {
-    void ideStateManager.flushLiveAutoSave();
+  const flushLiveOnUnload = () => {
+    ideStateManager.flushLiveAutoSaveSync();
+  };
+  window.addEventListener('pagehide', flushLiveOnUnload);
+  window.addEventListener('beforeunload', flushLiveOnUnload);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      ideStateManager.flushLiveAutoSaveSync();
+    }
   });
 
-  // Restore last active saved Solution from browser workspace, or boot default Enterprise Suite
-  const restored = loadLastActiveSolutionFromBrowser();
-  loadSolution(restored ?? state.solution);
+  void ideStateManager
+    .init(
+      {
+        state,
+        callbacks,
+        dockManager,
+        readThemePreferences: () => {
+          const rawDensity = document.documentElement.getAttribute('data-density');
+          const density: 'compact' | 'comfortable' | 'spacious' =
+            rawDensity === 'compact'
+              ? 'compact'
+              : rawDensity === 'touch' || rawDensity === 'spacious'
+                ? 'spacious'
+                : 'comfortable';
+          const previewViewport: 'desktop' | 'tablet' | 'mobile' = previewFrame?.classList.contains('vp-mobile')
+            ? 'mobile'
+            : previewFrame?.classList.contains('vp-tablet')
+              ? 'tablet'
+              : 'desktop';
+          return {
+            colorScheme: getStoredScheme() ?? 'system',
+            contrast: document.documentElement.getAttribute('data-contrast') === 'aaa' ? 'aaa' : 'standard',
+            density,
+            previewViewport
+          };
+        },
+        applyThemePreferences: (prefs) => {
+          if (prefs.colorScheme) {
+            const nextStored = prefs.colorScheme === 'system' ? null : prefs.colorScheme;
+            try {
+              if (nextStored) localStorage.setItem('color-scheme', nextStored);
+              else localStorage.removeItem('color-scheme');
+            } catch {
+              // ignore
+            }
+            applySchemeMeta(nextStored);
+          }
+          if (prefs.contrast) {
+            applyContrast(prefs.contrast === 'aaa');
+          }
+          if (prefs.density) {
+            applyDensity(prefs.density === 'spacious' ? 'touch' : prefs.density);
+          }
+          if (prefs.previewViewport) {
+            applyPreviewViewport(prefs.previewViewport);
+          }
+        },
+        onAfterRestore: () => {
+          syncSamplePickerLabel(state.solution.name);
+          syncCodeDockTargetUI(state, callbacks);
+          if (previewLocaleSel) previewLocaleSel.value = state.previewLocale || 'en';
+          renderNodes(state, callbacks);
+          setCenterStageMode(state.centerStageMode);
+          applyCanvasTransform(state, callbacks);
+          refreshAll({ rebuildPreview: true });
+          renderDocSplitPane(state, callbacks);
+          callbacks.renderRuntimeMonitor?.();
+          renderDocumentTabs();
+          solutionExplorer?.render();
+          syncTopbarIdeStateBadge();
+          requestAnimationFrame(() => callbacks.renderEdges());
+        }
+      },
+      { autoRestoreLive: true }
+    )
+    .then(async ({ restoredLive, hasLayoutFallback }) => {
+      if (!restoredLive) {
+        const restored = loadLastActiveSolutionFromBrowser();
+        loadSolution(restored ?? state.solution);
+        if (hasLayoutFallback) {
+          await ideStateManager.restoreLiveLayoutFallback();
+        }
+      }
+      ideStateManager.markHydrationComplete();
+      syncTopbarIdeStateBadge();
+    })
+    .catch(() => {
+      const restored = loadLastActiveSolutionFromBrowser();
+      loadSolution(restored ?? state.solution);
+      ideStateManager.markHydrationComplete();
+      syncTopbarIdeStateBadge();
+    });
 }
 
 if (document.readyState === 'loading') {

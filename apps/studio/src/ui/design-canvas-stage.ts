@@ -42,6 +42,7 @@ import { attachUniversalPanGestures, classifyWheelAction } from './canvas-pan-zo
 import { applyDesignDiffHighlights, syncLiveCanvasDiffOverlay } from './graph-diff.js';
 import { openKeyboardShortcutsModal } from './keybindings.js';
 import { renderDesignLayerIcon } from './icons.js';
+import { notifyIdeStateDirty } from './ide-state-events.js';
 import { renderCommandBarHtml, wireCommandBar, type CommandBarSpec } from './studio-toolbar.js';
 
 export interface DesignStageCallbacks {
@@ -107,6 +108,64 @@ let activeSceneDoc: DesignSceneDocument | null = null;
 let activeDesignState: StudioState | null = null;
 let activeDesignCallbacks: DesignStageCallbacks | null = null;
 let globalDesignKeysBound = false;
+let railsUserExplicit = false;
+let restoredRailsPending = false;
+
+export interface DesignCanvasUiSnapshot {
+  panX: number;
+  panY: number;
+  zoom: number;
+  tool: 'select' | 'pan';
+  showGrid: boolean;
+  showGuides: boolean;
+  showLayersRail: boolean | null;
+  showPropsRail: boolean | null;
+  splitSwapped: boolean;
+  activeMode: 'Light' | 'Dark' | 'Compact';
+}
+
+export function captureDesignCanvasUiState(): DesignCanvasUiSnapshot {
+  const stageHost = document.querySelector<HTMLElement>('.center-stage-host');
+  const swapped = stageHost ? stageHost.classList.contains('is-swapped') : vpState.splitSwapped;
+  return {
+    panX: vpState.panX,
+    panY: vpState.panY,
+    zoom: vpState.zoom,
+    tool: vpState.tool,
+    showGrid: vpState.showGrid,
+    showGuides: vpState.showGuides,
+    showLayersRail: railsUserExplicit ? vpState.showLayersRail : null,
+    showPropsRail: railsUserExplicit ? vpState.showPropsRail : null,
+    splitSwapped: swapped,
+    activeMode: vpState.activeMode
+  };
+}
+
+export function setDesignSplitSwapped(swapped: boolean): void {
+  vpState.splitSwapped = Boolean(swapped);
+}
+
+export function restoreDesignCanvasUiState(data: Partial<DesignCanvasUiSnapshot> | null | undefined): void {
+  if (!data || typeof data !== 'object') return;
+  if (typeof data.panX === 'number' && Number.isFinite(data.panX)) vpState.panX = data.panX;
+  if (typeof data.panY === 'number' && Number.isFinite(data.panY)) vpState.panY = data.panY;
+  if (typeof data.zoom === 'number' && Number.isFinite(data.zoom)) {
+    vpState.zoom = Math.max(MIN_DESIGN_ZOOM, Math.min(MAX_DESIGN_ZOOM, data.zoom));
+  }
+  vpState.tool = data.tool === 'pan' ? 'pan' : 'select';
+  if (typeof data.showGrid === 'boolean') vpState.showGrid = data.showGrid;
+  if (typeof data.showGuides === 'boolean') vpState.showGuides = data.showGuides;
+  const hasExplicitRails = typeof data.showLayersRail === 'boolean' || typeof data.showPropsRail === 'boolean';
+  if (typeof data.showLayersRail === 'boolean') vpState.showLayersRail = data.showLayersRail;
+  if (typeof data.showPropsRail === 'boolean') vpState.showPropsRail = data.showPropsRail;
+  railsUserExplicit = hasExplicitRails;
+  restoredRailsPending = hasExplicitRails;
+  if (typeof data.splitSwapped === 'boolean') vpState.splitSwapped = data.splitSwapped;
+  if (data.activeMode === 'Light' || data.activeMode === 'Dark' || data.activeMode === 'Compact') {
+    vpState.activeMode = data.activeMode;
+  }
+  vpState.needsAutoFit = false;
+}
 
 export function designClientToWorld(clientX: number, clientY: number): { x: number; y: number } {
   const viewport = document.querySelector<HTMLElement>('#designStage #vdViewport');
@@ -1782,11 +1841,17 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
   if (isSplitMode !== vpState.lastSplitMode || vpState.lastNarrowMode !== isNarrowStage) {
     vpState.lastSplitMode = isSplitMode;
     vpState.lastNarrowMode = isNarrowStage;
-    // On mobile/narrow containers or side-by-side Split mode, default rails collapsed so the Artboard gets 100% width
-    const defaultOpen = !isSplitMode && !isNarrowStage;
-    vpState.showLayersRail = defaultOpen;
-    vpState.showPropsRail = defaultOpen;
-    vpState.needsAutoFit = true;
+    if (restoredRailsPending) {
+      restoredRailsPending = false;
+    } else {
+      // On mobile/narrow containers or side-by-side Split mode, default rails collapsed so the Artboard gets 100% width
+      const defaultOpen = !isSplitMode && !isNarrowStage;
+      vpState.showLayersRail = defaultOpen;
+      vpState.showPropsRail = defaultOpen;
+      vpState.needsAutoFit = true;
+    }
+  } else if (restoredRailsPending) {
+    restoredRailsPending = false;
   }
   // On narrow screens, rails are mutually exclusive slide-over drawers (never both open side-by-side!)
   if (isNarrowStage && vpState.showLayersRail && vpState.showPropsRail) {
@@ -1936,6 +2001,8 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
           const next = !vpState.showLayersRail;
           vpState.showLayersRail = next;
           if (next && isNarrowStage) vpState.showPropsRail = false;
+          railsUserExplicit = true;
+          notifyIdeStateDirty('design_layers_rail');
           renderDesignCanvasStage(state, callbacks);
           if (!isNarrowStage) {
             requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
@@ -1955,6 +2022,8 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
           const next = !vpState.showPropsRail;
           vpState.showPropsRail = next;
           if (next && isNarrowStage) vpState.showLayersRail = false;
+          railsUserExplicit = true;
+          notifyIdeStateDirty('design_props_rail');
           renderDesignCanvasStage(state, callbacks);
           if (!isNarrowStage) {
             requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
@@ -1972,6 +2041,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
         priority: 2,
         onClick: () => {
           vpState.showGrid = !vpState.showGrid;
+          notifyIdeStateDirty('design_grid');
           renderDesignCanvasStage(state, callbacks);
         }
       },
@@ -1986,6 +2056,7 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
         priority: 1,
         onClick: () => {
           vpState.showGuides = !vpState.showGuides;
+          notifyIdeStateDirty('design_guides');
           renderDesignCanvasStage(state, callbacks);
         }
       },
@@ -2191,8 +2262,10 @@ export function renderDesignCanvasStage(state: StudioState, callbacks: DesignSta
               title: 'Swap Graph & Design Split Sides',
               priority: 3 as const,
               onClick: () => {
-                vpState.splitSwapped = !vpState.splitSwapped;
-                document.querySelector('.center-stage-host')?.classList.toggle('is-swapped', vpState.splitSwapped);
+                const stageHost = document.querySelector<HTMLElement>('.center-stage-host');
+                vpState.splitSwapped = stageHost ? !stageHost.classList.contains('is-swapped') : !vpState.splitSwapped;
+                stageHost?.classList.toggle('is-swapped', vpState.splitSwapped);
+                notifyIdeStateDirty('design_swap_split');
                 requestAnimationFrame(() => fitDesignCanvasToContent(host.querySelector<HTMLElement>('#vdViewport'), activeSceneLayersForFit));
               }
             }

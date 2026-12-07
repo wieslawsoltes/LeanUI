@@ -89,6 +89,9 @@ function saveDocSplitPrefs(state: StudioState): void {
   } catch {
     // ignore storage errors
   }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('leanui:ide-state-dirty', { detail: { reason: 'docSplit' } }));
+  }
 }
 
 export function loadDocSplitPrefs(state: StudioState): void {
@@ -116,6 +119,9 @@ function detectTheme(): 'light' | 'dark' {
 }
 
 function notifySplitLayoutChanged(callbacks: StudioCallbacks): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('leanui:ide-state-dirty', { detail: { reason: 'docSplit' } }));
+  }
   requestAnimationFrame(() => {
     callbacks.renderEdges();
     window.dispatchEvent(new CustomEvent('leanui:doc-split-resized'));

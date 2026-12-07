@@ -47,6 +47,7 @@ import {
 } from './canvas-dnd.js';
 import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 import { getRequiredEl, showToast } from './dom.js';
+import { notifyIdeStateDirty } from './ide-state-events.js';
 import { attachNodeResizeHandles } from './node-resizer.js';
 import { mountAppPreviewNodeBody, mountTemplatePreviewNodeBody } from './preview-nodes.js';
 
@@ -1513,6 +1514,7 @@ export function applyCanvasTransform(state: StudioState, callbacks?: StudioCallb
   } else {
     updatePerfBadge(state);
   }
+  notifyIdeStateDirty('canvas_transform');
 }
 
 export function fitGraphToView(

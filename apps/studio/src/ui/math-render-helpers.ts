@@ -19,6 +19,7 @@ import {
 } from '@leanui/core';
 import { toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { showToast } from './dom.js';
+import { notifyIdeStateDirty } from './ide-state-events.js';
 
 export const SANDBOX_PRESETS: Array<{ label: string; expr: string }> = [
   { label: 'Induction', expr: '∀ (s : ViewModel) (a : Action), Invariant s → Invariant (update s a)' },
@@ -384,6 +385,7 @@ export function bindMathSheetEvents(
 
   const updateSandboxLive = (expr: string) => {
     ui.sandboxExpr = expr;
+    notifyIdeStateDirty('proof_sandbox');
     const prevEl = container.querySelector('#msSandboxPreview');
     const texEl = container.querySelector('#msSandboxLatex');
     const uniEl = container.querySelector('#msSandboxUnicode');

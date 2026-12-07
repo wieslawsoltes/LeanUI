@@ -26,6 +26,7 @@ import {
 import { defaultCodegenRegistry, generateLeanSpec } from '@leanui/codegen';
 import { pushHistory, toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
 import { downloadFile, showToast } from './dom.js';
+import { notifyIdeStateDirty } from './ide-state-events.js';
 import { verifyWithLeanKernel } from './lean-bridge.js';
 
 interface LuiEditorUiState {
@@ -68,6 +69,46 @@ const uiState: LuiEditorUiState = {
 
 let debounceTimer: number | null = null;
 let suppressingGraphPull = false;
+
+export interface LuiEditorUiSnapshot {
+  showInlayHints: boolean | null;
+  showOutline: boolean | null;
+  wordWrap: boolean;
+  drawerOpen: boolean;
+  drawerHeight: number;
+  drawerTab: 'problems' | 'proof' | 'pipeline';
+}
+
+export function captureLuiEditorUiState(): LuiEditorUiSnapshot {
+  return {
+    showInlayHints: uiState.showInlayHints,
+    showOutline: uiState.showOutline,
+    wordWrap: uiState.wordWrap,
+    drawerOpen: uiState.drawerOpen,
+    drawerHeight: uiState.drawerHeight,
+    drawerTab: uiState.drawerTab
+  };
+}
+
+export function restoreLuiEditorUiState(data: Partial<LuiEditorUiSnapshot> | null | undefined): void {
+  if (!data || typeof data !== 'object') return;
+  uiState.showInlayHints = typeof data.showInlayHints === 'boolean' ? data.showInlayHints : null;
+  uiState.showOutline = typeof data.showOutline === 'boolean' ? data.showOutline : null;
+  uiState.wordWrap = Boolean(data.wordWrap);
+  uiState.drawerOpen = Boolean(data.drawerOpen);
+  uiState.drawerHeight =
+    typeof data.drawerHeight === 'number' && Number.isFinite(data.drawerHeight)
+      ? Math.max(96, Math.min(560, Math.round(data.drawerHeight)))
+      : 176;
+  uiState.drawerTab =
+    data.drawerTab === 'problems' || data.drawerTab === 'pipeline' || data.drawerTab === 'proof'
+      ? data.drawerTab
+      : 'proof';
+  const host = document.getElementById('luiEditorStage');
+  if (host) {
+    host.style.setProperty('--lui-drawer-h', `${uiState.drawerHeight}px`);
+  }
+}
 
 export function cancelLuiDebounce(): void {
   if (debounceTimer !== null) {
@@ -622,6 +663,7 @@ export function renderLuiEditorStage(
         drawerResizer.classList.remove('dragging');
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        notifyIdeStateDirty('lui_drawer_resize');
       };
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
@@ -637,6 +679,7 @@ export function renderLuiEditorStage(
     if (stageHost) {
       stageHost.classList.toggle('is-swapped');
       requestAnimationFrame(() => callbacks.renderEdges());
+      notifyIdeStateDirty('lui_swap_split');
     }
   });
   host.querySelector<HTMLButtonElement>('[data-lui-sync-from-graph]')?.addEventListener('click', () => {
@@ -691,33 +734,40 @@ export function renderLuiEditorStage(
   });
   host.querySelector<HTMLButtonElement>('[data-lui-inlay]')?.addEventListener('click', () => {
     uiState.showInlayHints = !hintsVisible;
+    notifyIdeStateDirty('lui_inlay');
     rerender();
   });
   host.querySelector<HTMLButtonElement>('[data-lui-outline]')?.addEventListener('click', () => {
     uiState.showOutline = !outlineVisible;
+    notifyIdeStateDirty('lui_outline');
     rerender();
   });
   host.querySelector<HTMLButtonElement>('[data-lui-outline-close]')?.addEventListener('click', () => {
     uiState.showOutline = false;
+    notifyIdeStateDirty('lui_outline');
     rerender();
   });
   host.querySelector<HTMLButtonElement>('[data-lui-wrap]')?.addEventListener('click', () => {
     uiState.wordWrap = !uiState.wordWrap;
+    notifyIdeStateDirty('lui_wrap');
     rerender();
   });
   host.querySelector<HTMLElement>('[data-lui-open-problems]')?.addEventListener('click', () => {
     const wasOpen = uiState.drawerOpen && uiState.drawerTab === 'problems';
     uiState.drawerTab = 'problems';
     uiState.drawerOpen = !wasOpen;
+    notifyIdeStateDirty('lui_drawer');
     rerender();
   });
   host.querySelector<HTMLElement>('[data-lui-open-proofs]')?.addEventListener('click', () => {
     uiState.drawerTab = 'proof';
     uiState.drawerOpen = true;
+    notifyIdeStateDirty('lui_drawer');
     rerender();
   });
   host.querySelector<HTMLButtonElement>('[data-lui-drawer-toggle]')?.addEventListener('click', () => {
     uiState.drawerOpen = !uiState.drawerOpen;
+    notifyIdeStateDirty('lui_drawer');
     rerender();
   });
   host.querySelectorAll<HTMLButtonElement>('[data-lui-dtab]').forEach((b) => {
@@ -729,6 +779,7 @@ export function renderLuiEditorStage(
         uiState.drawerTab = targetTab;
         uiState.drawerOpen = true;
       }
+      notifyIdeStateDirty('lui_drawer');
       rerender();
     });
   });

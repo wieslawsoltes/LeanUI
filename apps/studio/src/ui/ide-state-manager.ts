@@ -41,6 +41,18 @@ import {
 import { verifySolution } from '@leanui/verifier';
 import { proofVizUi, type ProofVizMode } from './proof-visualizer.js';
 import {
+  captureLuiEditorUiState,
+  restoreLuiEditorUiState,
+  type LuiEditorUiSnapshot
+} from './lui-editor-stage.js';
+import {
+  captureDesignCanvasUiState,
+  restoreDesignCanvasUiState,
+  setDesignSplitSwapped,
+  type DesignCanvasUiSnapshot
+} from './design-canvas-stage.js';
+import { IDE_STATE_DIRTY_EVENT } from './ide-state-events.js';
+import {
   syncActiveModuleToSolution,
   syncActiveSubProgramBack,
   syncRuntimeStateSchema,
@@ -87,11 +99,13 @@ export interface StudioIdeStateContext {
     colorScheme?: 'light' | 'dark' | 'system';
     contrast?: 'standard' | 'aaa';
     density?: 'compact' | 'comfortable' | 'spacious';
+    previewViewport?: 'desktop' | 'tablet' | 'mobile';
   }) => void;
   readThemePreferences: () => {
     colorScheme: 'light' | 'dark' | 'system';
     contrast: 'standard' | 'aaa';
     density: 'compact' | 'comfortable' | 'spacious';
+    previewViewport?: 'desktop' | 'tablet' | 'mobile';
   };
   onAfterRestore: (report: IdeStateRestoreReport) => void;
 }
@@ -759,6 +773,8 @@ function registerBuiltInStudioSlices(): void {
         root: d.root ? cloneGraph(d.root) : undefined
       } as DocSplitState;
       const stageHost = document.querySelector<HTMLElement>('.center-stage-host');
+      const swapped = Boolean(d.stageSwapped);
+      setDesignSplitSwapped(swapped);
       if (stageHost) {
         if (d.luiSplitLeft) stageHost.style.setProperty('--lui-split-left', d.luiSplitLeft);
         else stageHost.style.removeProperty('--lui-split-left');
@@ -768,8 +784,65 @@ function registerBuiltInStudioSlices(): void {
         else stageHost.style.removeProperty('--vd-split-left');
         if (d.vdSplitTop) stageHost.style.setProperty('--vd-split-top', d.vdSplitTop);
         else stageHost.style.removeProperty('--vd-split-top');
-        stageHost.classList.toggle('is-swapped', Boolean(d.stageSwapped));
+        stageHost.classList.toggle('is-swapped', swapped);
       }
+    }
+  });
+
+  // 7b. LeanUI Graph Language (.lui) Code Editor UI State (order 58)
+  studioStateRegistry.registerSlice<LuiEditorUiSnapshot>({
+    id: 'lui_editor',
+    label: '.lui Language Editor Layout',
+    description: 'Outline visibility, inlay hints, word wrap, bottom drawer open/height & active tab',
+    category: 'layout',
+    version: 1,
+    restoreOrder: 58,
+    defaultData: () => ({
+      showInlayHints: null,
+      showOutline: null,
+      wordWrap: false,
+      drawerOpen: false,
+      drawerHeight: 176,
+      drawerTab: 'proof'
+    }),
+    capture: () => captureLuiEditorUiState(),
+    restore: (data) => {
+      restoreLuiEditorUiState(data);
+    },
+    summarizeDiff: (a, b) => {
+      const out: string[] = [];
+      if (a.showOutline !== b.showOutline) out.push(`Outline: ${String(a.showOutline)} → ${String(b.showOutline)}`);
+      if (a.drawerOpen !== b.drawerOpen || a.drawerTab !== b.drawerTab) {
+        out.push(`Drawer: ${a.drawerOpen ? a.drawerTab : 'closed'} → ${b.drawerOpen ? b.drawerTab : 'closed'}`);
+      }
+      if (a.wordWrap !== b.wordWrap) out.push(`Word wrap: ${a.wordWrap} → ${b.wordWrap}`);
+      return out;
+    }
+  });
+
+  // 7c. Visual Design Canvas Layout & Tool State (order 59)
+  studioStateRegistry.registerSlice<DesignCanvasUiSnapshot>({
+    id: 'design_canvas',
+    label: 'Visual Design Canvas Layout',
+    description: 'Design canvas pan/zoom, tool mode, grid, guides, layers/properties rails & split side swap',
+    category: 'layout',
+    version: 1,
+    restoreOrder: 59,
+    defaultData: () => ({
+      panX: 32,
+      panY: 32,
+      zoom: 0.9,
+      tool: 'select',
+      showGrid: true,
+      showGuides: true,
+      showLayersRail: null,
+      showPropsRail: null,
+      splitSwapped: false,
+      activeMode: 'Light'
+    }),
+    capture: () => captureDesignCanvasUiState(),
+    restore: (data) => {
+      restoreDesignCanvasUiState(data);
     }
   });
 
@@ -861,7 +934,10 @@ function registerBuiltInStudioSlices(): void {
     notationMode: ProofNotationMode;
     proofStyle: ProofPresentationStyle;
     treeStyle: 'stacked' | 'gentzen' | 'paperproof';
+    blueprintView: 'auto' | 'pipeline' | 'dag';
     selectedTheorem: string;
+    selectedBlueprintId: string;
+    infoviewStep: number;
     sandboxExpr: string;
   }>({
     id: 'proof_workbench',
@@ -875,7 +951,10 @@ function registerBuiltInStudioSlices(): void {
       notationMode: 'math' as ProofNotationMode,
       proofStyle: 'stacked' as ProofPresentationStyle,
       treeStyle: 'stacked' as const,
+      blueprintView: 'auto' as const,
       selectedTheorem: 'step_preserves_inv',
+      selectedBlueprintId: 'step_preserves_inv',
+      infoviewStep: 0,
       sandboxExpr: proofVizUi.sandboxExpr
     }),
     capture: () => ({
@@ -883,7 +962,10 @@ function registerBuiltInStudioSlices(): void {
       notationMode: proofVizUi.notationMode,
       proofStyle: proofVizUi.proofStyle,
       treeStyle: proofVizUi.treeStyle,
+      blueprintView: proofVizUi.blueprintView,
       selectedTheorem: proofVizUi.selectedTheorem,
+      selectedBlueprintId: proofVizUi.selectedBlueprintId,
+      infoviewStep: proofVizUi.infoviewStep,
       sandboxExpr: proofVizUi.sandboxExpr
     }),
     restore: (data) => {
@@ -894,7 +976,15 @@ function registerBuiltInStudioSlices(): void {
         data.treeStyle === 'paperproof' || data.treeStyle === 'gentzen' || data.treeStyle === 'stacked'
           ? data.treeStyle
           : 'stacked';
+      proofVizUi.blueprintView =
+        data.blueprintView === 'dag' || data.blueprintView === 'pipeline' || data.blueprintView === 'auto'
+          ? data.blueprintView
+          : 'auto';
       if (data.selectedTheorem) proofVizUi.selectedTheorem = data.selectedTheorem;
+      if (data.selectedBlueprintId) proofVizUi.selectedBlueprintId = data.selectedBlueprintId;
+      if (typeof data.infoviewStep === 'number' && Number.isFinite(data.infoviewStep)) {
+        proofVizUi.infoviewStep = Math.max(0, Math.floor(data.infoviewStep));
+      }
       if (data.sandboxExpr) proofVizUi.sandboxExpr = data.sandboxExpr;
     },
     summarizeDiff: (a, b) => {
@@ -902,6 +992,8 @@ function registerBuiltInStudioSlices(): void {
       if (a.mode !== b.mode) out.push(`Proof tab: ${a.mode} → ${b.mode}`);
       if (a.notationMode !== b.notationMode) out.push(`Math notation: ${a.notationMode} → ${b.notationMode}`);
       if (a.proofStyle !== b.proofStyle) out.push(`Proof style: ${a.proofStyle} → ${b.proofStyle}`);
+      if (a.treeStyle !== b.treeStyle) out.push(`Tree style: ${a.treeStyle} → ${b.treeStyle}`);
+      if (a.blueprintView !== b.blueprintView) out.push(`Blueprint view: ${a.blueprintView} → ${b.blueprintView}`);
       return out;
     }
   });
@@ -1053,13 +1145,14 @@ function registerBuiltInStudioSlices(): void {
     colorScheme: 'light' | 'dark' | 'system';
     contrast: 'standard' | 'aaa';
     density: 'compact' | 'comfortable' | 'spacious';
+    previewViewport: 'desktop' | 'tablet' | 'mobile';
     mcpPrefs: Record<string, unknown> | null;
     customTemplates: TemplateDefinition[];
     builtinTemplateOverrides: Record<string, TemplateDefinition>;
   }>({
     id: 'preferences',
     label: 'Theme, Density & Custom Templates',
-    description: 'Light/dark color scheme, AAA contrast, UI density, MCP settings & custom user templates',
+    description: 'Light/dark color scheme, AAA contrast, UI density, preview viewport, MCP settings & custom user templates',
     category: 'preferences',
     version: 1,
     restoreOrder: 90,
@@ -1067,6 +1160,7 @@ function registerBuiltInStudioSlices(): void {
       colorScheme: 'system' as 'light' | 'dark' | 'system',
       contrast: 'standard' as 'standard' | 'aaa',
       density: 'comfortable' as 'compact' | 'comfortable' | 'spacious',
+      previewViewport: 'desktop' as 'desktop' | 'tablet' | 'mobile',
       mcpPrefs: null as Record<string, unknown> | null,
       customTemplates: [] as TemplateDefinition[],
       builtinTemplateOverrides: {} as Record<string, TemplateDefinition>
@@ -1098,6 +1192,7 @@ function registerBuiltInStudioSlices(): void {
         colorScheme: theme.colorScheme,
         contrast: theme.contrast,
         density: theme.density,
+        previewViewport: theme.previewViewport || 'desktop',
         mcpPrefs,
         customTemplates,
         builtinTemplateOverrides
@@ -1107,7 +1202,8 @@ function registerBuiltInStudioSlices(): void {
       applyThemePreferences({
         colorScheme: data.colorScheme,
         contrast: data.contrast,
-        density: data.density
+        density: data.density,
+        previewViewport: data.previewViewport
       });
       try {
         if (data.mcpPrefs) localStorage.setItem(MCP_PREFS_KEY, JSON.stringify(data.mcpPrefs));
@@ -1151,6 +1247,40 @@ const STORE_LIVE = 'live';
 const LS_META_KEY = 'leanui_ide_state_meta_v2';
 const LS_REC_PREFIX = 'leanui_ide_state_rec_v2:';
 const LS_LIVE_KEY = 'leanui_ide_state_live_v2';
+const LS_LIVE_LAYOUT_KEY = 'leanui_ide_state_live_layout_v2';
+
+/** Compact layout/UI/tool/preference slices mirrored synchronously so reload NEVER loses IDE layout even on huge solutions. */
+export const LIVE_LAYOUT_SLICE_IDS = [
+  'workspace',
+  'dockLayout',
+  'docSplit',
+  'lui_editor',
+  'design_canvas',
+  'codegen',
+  'proof_workbench',
+  'multiPreview',
+  'terminal',
+  'testing',
+  'spatialCanvas',
+  'preferences'
+] as const;
+
+function parseEnvelopeTimestamp(env: IdeStateEnvelope | null | undefined): number {
+  if (!env?.updatedAt) return 0;
+  const t = Date.parse(env.updatedAt);
+  return Number.isFinite(t) ? t : 0;
+}
+
+function buildCompactLayoutEnvelope(env: IdeStateEnvelope): IdeStateEnvelope {
+  const slices: IdeStateEnvelope['slices'] = {};
+  for (const id of LIVE_LAYOUT_SLICE_IDS) {
+    if (env.slices[id]) slices[id] = env.slices[id];
+  }
+  return {
+    ...env,
+    slices
+  };
+}
 
 interface PersistedWorkspaceMeta {
   projects: IdeWorkProject[];
@@ -1170,6 +1300,14 @@ class IdeStateStorageBackend {
       return this.dbPromise;
     }
     this.dbPromise = new Promise((resolve) => {
+      let settled = false;
+      const finish = (db: IDBDatabase | null) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(db);
+      };
+      const timer = window.setTimeout(() => finish(null), 1500);
       try {
         const req = indexedDB.open(IDB_NAME, IDB_VERSION);
         req.onupgradeneeded = () => {
@@ -1178,10 +1316,11 @@ class IdeStateStorageBackend {
           if (!db.objectStoreNames.contains(STORE_RECORDS)) db.createObjectStore(STORE_RECORDS);
           if (!db.objectStoreNames.contains(STORE_LIVE)) db.createObjectStore(STORE_LIVE);
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => resolve(null);
+        req.onsuccess = () => finish(req.result);
+        req.onerror = () => finish(null);
+        req.onblocked = () => finish(null);
       } catch {
-        resolve(null);
+        finish(null);
       }
     });
     return this.dbPromise;
@@ -1285,28 +1424,85 @@ class IdeStateStorageBackend {
     }
   }
 
-  public async readLiveEnvelope(): Promise<IdeStateEnvelope | null> {
-    const fromIdb = await this.idbGet<IdeStateEnvelope>(STORE_LIVE, 'latest');
-    if (fromIdb) return fromIdb;
+  public readLiveEnvelopeSync(): IdeStateEnvelope | null {
     try {
       const raw = localStorage.getItem(LS_LIVE_KEY);
-      if (raw) return JSON.parse(raw) as IdeStateEnvelope;
+      if (raw) {
+        const parsed = JSON.parse(raw) as IdeStateEnvelope;
+        if (parsed && parsed.format === IDE_STATE_FORMAT_ID) return parsed;
+      }
     } catch {
       // ignore
     }
     return null;
   }
 
-  public async writeLiveEnvelope(env: IdeStateEnvelope): Promise<void> {
-    const ok = await this.idbPut(STORE_LIVE, 'latest', env);
-    if (!ok) {
-      try {
-        const json = JSON.stringify(env);
-        if (json.length < 1_800_000) localStorage.setItem(LS_LIVE_KEY, json);
-      } catch {
-        // ignore quota
+  public readLiveLayoutEnvelopeSync(): IdeStateEnvelope | null {
+    try {
+      const raw = localStorage.getItem(LS_LIVE_LAYOUT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as IdeStateEnvelope;
+        if (parsed && parsed.format === IDE_STATE_FORMAT_ID) return parsed;
       }
+    } catch {
+      // ignore
     }
+    return null;
+  }
+
+  public writeLiveEnvelopeSync(env: IdeStateEnvelope): void {
+    // 1. Always persist compact layout/UI/tool/preference slices synchronously (fits easily in localStorage even for huge solutions)
+    try {
+      const compact = buildCompactLayoutEnvelope(env);
+      localStorage.setItem(LS_LIVE_LAYOUT_KEY, JSON.stringify(compact));
+    } catch {
+      // ignore quota
+    }
+    // 2. Also persist full live envelope synchronously whenever under 1.8 MB
+    try {
+      const json = JSON.stringify(env);
+      if (json.length < 1_800_000) {
+        localStorage.setItem(LS_LIVE_KEY, json);
+      } else {
+        // Avoid leaving an older full envelope in localStorage that would be stale compared to IDB
+        localStorage.removeItem(LS_LIVE_KEY);
+      }
+    } catch {
+      // ignore quota
+    }
+  }
+
+  public async writeLiveEnvelopeIdbOnly(env: IdeStateEnvelope): Promise<void> {
+    await this.idbPut(STORE_LIVE, 'latest', env);
+  }
+
+  public async readLiveEnvelope(): Promise<IdeStateEnvelope | null> {
+    const fromIdb = await this.idbGet<IdeStateEnvelope>(STORE_LIVE, 'latest');
+    const fromLs = this.readLiveEnvelopeSync();
+    let bestFull: IdeStateEnvelope | null = null;
+    if (fromIdb && fromLs) {
+      bestFull = parseEnvelopeTimestamp(fromLs) >= parseEnvelopeTimestamp(fromIdb) ? fromLs : fromIdb;
+    } else {
+      bestFull = fromLs || fromIdb || null;
+    }
+
+    const layoutOnly = this.readLiveLayoutEnvelopeSync();
+    if (bestFull && layoutOnly && parseEnvelopeTimestamp(layoutOnly) > parseEnvelopeTimestamp(bestFull)) {
+      bestFull = {
+        ...bestFull,
+        updatedAt: layoutOnly.updatedAt,
+        slices: {
+          ...bestFull.slices,
+          ...layoutOnly.slices
+        }
+      };
+    }
+    return bestFull;
+  }
+
+  public async writeLiveEnvelope(env: IdeStateEnvelope): Promise<void> {
+    this.writeLiveEnvelopeSync(env);
+    await this.idbPut(STORE_LIVE, 'latest', env);
   }
 }
 
@@ -1334,6 +1530,9 @@ export class StudioIdeStateManager {
   private autoSaveLive = true;
   private safetyCheckpointOnRestore = true;
   private initialized = false;
+  private hydrationComplete = false;
+  private isRestoring = false;
+  private dirtyListenerBound = false;
   private liveAutoSaveTimer: number | null = null;
   private activeFileHandle: FsFileHandle | null = null;
   private lastRestoreReport: IdeStateRestoreReport | null = null;
@@ -1354,9 +1553,18 @@ export class StudioIdeStateManager {
     }
   }
 
-  public async init(ctx: StudioIdeStateContext): Promise<void> {
+  public markHydrationComplete(): void {
+    this.hydrationComplete = true;
+  }
+
+  public async init(
+    ctx: StudioIdeStateContext,
+    opts?: { autoRestoreLive?: boolean }
+  ): Promise<{ restoredLive: boolean; hasLayoutFallback: boolean }> {
     this.ctx = ctx;
-    if (this.initialized) return;
+    if (this.initialized) {
+      return { restoredLive: false, hasLayoutFallback: false };
+    }
     this.initialized = true;
 
     const meta = await this.storage.readMeta();
@@ -1386,8 +1594,44 @@ export class StudioIdeStateManager {
 
     if (typeof window !== 'undefined') {
       (window as unknown as Record<string, unknown>).__leanuiStateManager = this;
+      if (!this.dirtyListenerBound) {
+        this.dirtyListenerBound = true;
+        window.addEventListener(IDE_STATE_DIRTY_EVENT, () => {
+          this.scheduleLiveAutoSave();
+        });
+      }
     }
+
+    let restoredLive = false;
+    let hasLayoutFallback = false;
+    if (opts?.autoRestoreLive && this.autoSaveLive) {
+      try {
+        const liveEnv = await this.storage.readLiveEnvelope();
+        if (liveEnv && liveEnv.format === IDE_STATE_FORMAT_ID && liveEnv.slices && Object.keys(liveEnv.slices).length > 0) {
+          await this.restoreEnvelope(liveEnv, { createSafetyCheckpoint: false });
+          restoredLive = true;
+        } else {
+          const layoutOnly = this.storage.readLiveLayoutEnvelopeSync();
+          hasLayoutFallback = Boolean(
+            layoutOnly && layoutOnly.format === IDE_STATE_FORMAT_ID && Object.keys(layoutOnly.slices || {}).length > 0
+          );
+        }
+      } catch {
+        restoredLive = false;
+      }
+    }
+
     this.emit();
+    return { restoredLive, hasLayoutFallback };
+  }
+
+  public async restoreLiveLayoutFallback(): Promise<IdeStateRestoreReport | null> {
+    const layoutOnly = this.storage.readLiveLayoutEnvelopeSync();
+    if (!layoutOnly || layoutOnly.format !== IDE_STATE_FORMAT_ID) return null;
+    return this.restoreEnvelope(layoutOnly, {
+      onlySliceIds: [...LIVE_LAYOUT_SLICE_IDS],
+      createSafetyCheckpoint: false
+    });
   }
 
   private async persistMeta(): Promise<void> {
@@ -1699,13 +1943,21 @@ export class StudioIdeStateManager {
       }
     }
 
-    const report = await studioStateRegistry.restoreEnvelope(rawInput, this.ctx, {
-      onlySliceIds: opts?.onlySliceIds,
-      skipMissingSlices: Boolean(opts?.onlySliceIds)
-    });
-    this.lastRestoreReport = report;
-    this.ctx.onAfterRestore(report);
-    this.scheduleLiveAutoSave();
+    let report: IdeStateRestoreReport;
+    this.isRestoring = true;
+    try {
+      report = await studioStateRegistry.restoreEnvelope(rawInput, this.ctx, {
+        onlySliceIds: opts?.onlySliceIds,
+        skipMissingSlices: Boolean(opts?.onlySliceIds)
+      });
+      this.lastRestoreReport = report;
+      this.ctx.onAfterRestore(report);
+    } finally {
+      this.isRestoring = false;
+    }
+    if (this.hydrationComplete) {
+      this.scheduleLiveAutoSave();
+    }
     this.emit();
     return report;
   }
@@ -2023,16 +2275,45 @@ export class StudioIdeStateManager {
   /* ----- Live Session Auto-Save & Reload Recovery ----- */
 
   public scheduleLiveAutoSave(): void {
-    if (!this.autoSaveLive || !this.ctx) return;
+    if (!this.autoSaveLive || !this.ctx || !this.hydrationComplete || this.isRestoring) return;
     if (this.liveAutoSaveTimer !== null) window.clearTimeout(this.liveAutoSaveTimer);
     this.liveAutoSaveTimer = window.setTimeout(() => {
       this.liveAutoSaveTimer = null;
       void this.flushLiveAutoSave();
-    }, 1200);
+    }, 350);
+  }
+
+  /**
+   * Synchronous live session flush for `pagehide`, `beforeunload`, and `visibilitychange(hidden)`.
+   * Writes immediately to `localStorage` (full + compact layout mirror) before the page tears down,
+   * then kicks off a best-effort IndexedDB write.
+   */
+  public flushLiveAutoSaveSync(): void {
+    if (!this.autoSaveLive || !this.ctx || !this.hydrationComplete || this.isRestoring) return;
+    if (this.liveAutoSaveTimer !== null) {
+      window.clearTimeout(this.liveAutoSaveTimer);
+      this.liveAutoSaveTimer = null;
+    }
+    try {
+      const modCount = getAllModules(this.ctx.state.solution).length;
+      if (modCount > 250) return; // Skip giant synthetic benchmarks
+      const env = this.captureLiveEnvelope({
+        name: `${this.ctx.state.solution.name} (Auto-Saved Session)`,
+        kind: 'autosave'
+      });
+      this.storage.writeLiveEnvelopeSync(env);
+      void this.storage.writeLiveEnvelopeIdbOnly(env);
+    } catch {
+      // non-fatal
+    }
   }
 
   public async flushLiveAutoSave(): Promise<void> {
-    if (!this.autoSaveLive || !this.ctx) return;
+    if (!this.autoSaveLive || !this.ctx || !this.hydrationComplete || this.isRestoring) return;
+    if (this.liveAutoSaveTimer !== null) {
+      window.clearTimeout(this.liveAutoSaveTimer);
+      this.liveAutoSaveTimer = null;
+    }
     try {
       const modCount = getAllModules(this.ctx.state.solution).length;
       if (modCount > 250) return; // Skip giant synthetic benchmarks
@@ -2048,13 +2329,15 @@ export class StudioIdeStateManager {
 
   public async hasSavedLiveSession(): Promise<boolean> {
     const env = await this.storage.readLiveEnvelope();
-    return Boolean(env && env.format === IDE_STATE_FORMAT_ID);
+    if (env && env.format === IDE_STATE_FORMAT_ID) return true;
+    const layoutOnly = this.storage.readLiveLayoutEnvelopeSync();
+    return Boolean(layoutOnly && layoutOnly.format === IDE_STATE_FORMAT_ID);
   }
 
   public async restoreLastLiveSession(): Promise<IdeStateRestoreReport | null> {
     const env = await this.storage.readLiveEnvelope();
-    if (!env) return null;
-    return this.restoreEnvelope(env, { createSafetyCheckpoint: false });
+    if (env) return this.restoreEnvelope(env, { createSafetyCheckpoint: false });
+    return this.restoreLiveLayoutFallback();
   }
 }
 

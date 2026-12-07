@@ -9,6 +9,7 @@ import {
   type ProofNotationMode
 } from '@leanui/core';
 import { toSpecGraph, type StudioCallbacks, type StudioState } from '../state.js';
+import { notifyIdeStateDirty } from './ide-state-events.js';
 import { bindMathUtilityEvents, renderFormulaBlock } from './math-render-helpers.js';
 import {
   bindProofVisualizerEvents,
@@ -407,7 +408,10 @@ export function renderProofsPanel(state: StudioState, callbacks: StudioCallbacks
     </div>
   `;
 
-  const rerender = () => renderProofsPanel(state, callbacks);
+  const rerender = () => {
+    notifyIdeStateDirty('proof_workbench');
+    renderProofsPanel(state, callbacks);
+  };
 
   container.querySelectorAll<HTMLButtonElement>('[data-pv-notation]').forEach((btn) => {
     btn.addEventListener('click', () => {

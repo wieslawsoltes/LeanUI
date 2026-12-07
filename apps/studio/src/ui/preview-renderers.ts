@@ -1592,14 +1592,17 @@ export function syncMultiPreviewHost(state: StudioState, callbacks?: StudioCallb
       pane.rendererId = (e.target as HTMLSelectElement).value;
       pane.variant = undefined;
       pane.theme = undefined;
+      window.dispatchEvent(new CustomEvent('leanui:ide-state-dirty', { detail: { reason: 'multiPreview' } }));
       syncMultiPreviewHost(state, callbacks);
     });
     card.querySelector<HTMLSelectElement>('[data-mprev-variant]')?.addEventListener('change', (e) => {
       pane.variant = (e.target as HTMLSelectElement).value;
+      window.dispatchEvent(new CustomEvent('leanui:ide-state-dirty', { detail: { reason: 'multiPreview' } }));
       syncMultiPreviewHost(state, callbacks);
     });
     card.querySelector<HTMLSelectElement>('[data-mprev-theme]')?.addEventListener('change', (e) => {
       pane.theme = (e.target as HTMLSelectElement).value;
+      window.dispatchEvent(new CustomEvent('leanui:ide-state-dirty', { detail: { reason: 'multiPreview' } }));
       syncMultiPreviewHost(state, callbacks);
     });
     card.querySelector<HTMLButtonElement>('[data-mprev-popout]')?.addEventListener('click', () => {
@@ -1607,6 +1610,7 @@ export function syncMultiPreviewHost(state: StudioState, callbacks?: StudioCallb
         variant: pane.variant,
         theme: pane.theme
       });
+      window.dispatchEvent(new CustomEvent('leanui:ide-state-dirty', { detail: { reason: 'multiPreview' } }));
     });
     card.querySelector<HTMLButtonElement>('[data-mprev-close]')?.addEventListener('click', () => {
       if (multiPreviewState.panes.length <= 1) {
@@ -1614,6 +1618,7 @@ export function syncMultiPreviewHost(state: StudioState, callbacks?: StudioCallb
       } else {
         multiPreviewState.panes = multiPreviewState.panes.filter((p) => p.paneId !== pane.paneId);
       }
+      window.dispatchEvent(new CustomEvent('leanui:ide-state-dirty', { detail: { reason: 'multiPreview' } }));
       syncMultiPreviewHost(state, callbacks);
     });
 

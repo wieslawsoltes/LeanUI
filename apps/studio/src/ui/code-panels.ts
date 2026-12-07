@@ -38,6 +38,7 @@ import {
 import { type StudioContextMenuEntry, type StudioContextMenuFilterTab } from './context-menu.js';
 import { getRequiredEl, showToast } from './dom.js';
 import { renderIcon, type UiIconName } from './icons.js';
+import { notifyIdeStateDirty } from './ide-state-events.js';
 import { buildSourceMapIndex, indexExtraTargetLines, type CodeTarget } from './source-map.js';
 import { openAnchoredToolbarMenu } from './studio-toolbar.js';
 
@@ -892,6 +893,7 @@ export function syncCodeDockTargetUI(
       state.codeDockTargets = [...state.codeDockTargets, t];
       state.activeCodeTarget = t;
     }
+    notifyIdeStateDirty('codegen_targets');
     syncCodeDockTargetUI(state, callbacks);
     if (state.centerStageMode === 'code') renderCodeDocumentStage(state, callbacks);
   };
@@ -911,6 +913,7 @@ export function syncCodeDockTargetUI(
             syncCodeDockTargetUI(state, callbacks);
             if (state.centerStageMode === 'code') renderCodeDocumentStage(state, callbacks);
           }
+          notifyIdeStateDirty('codegen_target');
         });
       }
       targetSel.value = active;
@@ -953,6 +956,7 @@ export function syncCodeDockTargetUI(
             syncCodeDockTargetUI(state, callbacks);
             if (state.centerStageMode === 'code') renderCodeDocumentStage(state, callbacks);
           }
+          notifyIdeStateDirty('codegen_target');
         });
         btn.addEventListener('dblclick', () => {
           callbacks?.openCodeDocumentTab?.(t);

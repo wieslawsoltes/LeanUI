@@ -282,3 +282,91 @@ test('Selective Partial Restore and Multi-Project Archive (.leanui-projects.json
   assert.equal(parsed.archive.records[0].projectId, projA.id);
   assert.equal(parsed.archive.records[0].summary.dockPreset, 'graph');
 });
+
+test('Auto-save layout mirror overlays newer split layout & editor slices without clobbering solution', async () => {
+  const reg = new IdeStateRegistry();
+  reg.registerSlice({
+    id: 'solution',
+    label: 'Solution',
+    category: 'solution',
+    version: 1,
+    restoreOrder: 10,
+    defaultData: () => ({ name: 'Default' }),
+    capture: (ctx) => ({ name: ctx.solutionName }),
+    restore: (data, ctx) => {
+      ctx.solutionName = data.name;
+    }
+  });
+  reg.registerSlice({
+    id: 'docSplit',
+    label: 'Split Layout',
+    category: 'layout',
+    version: 1,
+    restoreOrder: 55,
+    defaultData: () => ({ luiSplitLeft: '38%', vdSplitLeft: '50%', stageSwapped: false }),
+    capture: (ctx) => ({ ...ctx.docSplit }),
+    restore: (data, ctx) => {
+      ctx.docSplit = { ...data };
+    }
+  });
+  reg.registerSlice({
+    id: 'lui_editor',
+    label: '.lui Editor UI',
+    category: 'layout',
+    version: 1,
+    restoreOrder: 58,
+    defaultData: () => ({ showOutline: null, drawerOpen: false, drawerTab: 'proof', drawerHeight: 176 }),
+    capture: (ctx) => ({ ...ctx.luiEditor }),
+    restore: (data, ctx) => {
+      ctx.luiEditor = { ...data };
+    }
+  });
+  reg.registerSlice({
+    id: 'proof_workbench',
+    label: 'Proof Workbench',
+    category: 'tools',
+    version: 1,
+    restoreOrder: 62,
+    defaultData: () => ({ mode: 'matrix', treeStyle: 'stacked', blueprintView: 'auto' }),
+    capture: (ctx) => ({ ...ctx.proof }),
+    restore: (data, ctx) => {
+      ctx.proof = { ...data };
+    }
+  });
+
+  const live = {
+    solutionName: 'EnterpriseSuite',
+    docSplit: { luiSplitLeft: '54.5%', vdSplitLeft: '61.0%', stageSwapped: true },
+    luiEditor: { showOutline: true, drawerOpen: true, drawerTab: 'problems', drawerHeight: 240 },
+    proof: { mode: 'tree', treeStyle: 'gentzen', blueprintView: 'dag' }
+  };
+
+  // Simulate compact layout-only mirror (no `solution` slice) restored on top of an already-loaded solution
+  const fullEnv = reg.captureEnvelope(live, { name: 'Auto-Save', kind: 'autosave' });
+  const compactLayoutMirror = {
+    ...fullEnv,
+    slices: {
+      docSplit: fullEnv.slices.docSplit,
+      lui_editor: fullEnv.slices.lui_editor,
+      proof_workbench: fullEnv.slices.proof_workbench
+    }
+  };
+
+  const reloaded = {
+    solutionName: 'LoadedFromDiskSolution',
+    docSplit: { luiSplitLeft: '38%', vdSplitLeft: '50%', stageSwapped: false },
+    luiEditor: { showOutline: null, drawerOpen: false, drawerTab: 'proof', drawerHeight: 176 },
+    proof: { mode: 'matrix', treeStyle: 'stacked', blueprintView: 'auto' }
+  };
+
+  const rep = await reg.restoreEnvelope(compactLayoutMirror, reloaded, {
+    onlySliceIds: ['docSplit', 'lui_editor', 'proof_workbench'],
+    skipMissingSlices: true
+  });
+
+  assert.equal(rep.ok, true);
+  assert.equal(reloaded.solutionName, 'LoadedFromDiskSolution', 'layout-only fallback preserves loaded solution');
+  assert.deepEqual(reloaded.docSplit, { luiSplitLeft: '54.5%', vdSplitLeft: '61.0%', stageSwapped: true });
+  assert.deepEqual(reloaded.luiEditor, { showOutline: true, drawerOpen: true, drawerTab: 'problems', drawerHeight: 240 });
+  assert.deepEqual(reloaded.proof, { mode: 'tree', treeStyle: 'gentzen', blueprintView: 'dag' });
+});

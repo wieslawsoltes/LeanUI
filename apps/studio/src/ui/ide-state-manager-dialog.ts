@@ -293,9 +293,9 @@ export function openIdeStateManagerDialog(opts?: { initialTab?: 'states' | 'new_
             <span class="ism-pill">${totalSlices} Feature Slices</span>
           </div>
           <div class="ism-live-toggles">
-            <label class="ism-toggle-lbl" title="Automatically persist your running IDE session in IndexedDB across browser refreshes">
+            <label class="ism-toggle-lbl" title="Automatically save every IDE layout, split pane, dock, editor & panel change and restore it on page refresh">
               <input type="checkbox" id="ismAutoSaveChk" ${autoSaveOn ? 'checked' : ''} />
-              <span>Auto-Save Session</span>
+              <span>Auto-Save &amp; Restore Layout</span>
             </label>
             <label class="ism-toggle-lbl" title="Automatically take a safety checkpoint before restoring any snapshot">
               <input type="checkbox" id="ismSafetyCpChk" ${safetyCpOn ? 'checked' : ''} />
@@ -466,7 +466,10 @@ export function openIdeStateManagerDialog(opts?: { initialTab?: 'states' | 'new_
     });
 
     dialog.querySelector<HTMLInputElement>('#ismAutoSaveChk')?.addEventListener('change', (e) => {
-      void ideStateManager.setAutoSaveEnabled((e.target as HTMLInputElement).checked);
+      const enabled = (e.target as HTMLInputElement).checked;
+      void ideStateManager.setAutoSaveEnabled(enabled).then(() => {
+        if (enabled) ideStateManager.flushLiveAutoSaveSync();
+      });
     });
 
     dialog.querySelector<HTMLInputElement>('#ismSafetyCpChk')?.addEventListener('change', (e) => {
