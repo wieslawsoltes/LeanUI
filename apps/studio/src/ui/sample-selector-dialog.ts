@@ -476,8 +476,29 @@ const SAMPLE_META: Record<PresetKey, SampleMetaInfo> = {
     category: 'Testing & E2E Proofs',
     icon: '⬡',
     color: '#10b981',
-    summary: 'Self-Verifying SSA Node Graph IR compiler lowering SpecGraph → typed GraphIR → Lean 4 with Kahn topological DAG rank witnesses, port-type soundness, and SSA single-assignment proofs.',
+    summary: 'Self-Verifying SSA Node Graph IR compiler lowering SpecGraph → typed GraphIR → Lean 4 with Kahn topological DAG rank witnesses, port-type soundness, effect-barrier isolation, and SSA single-assignment proofs.',
     tags: ['graph-ir', 'ssa', 'dag', 'llvm', 'lean4', 'self-verification', 'compiler']
+  },
+  llvm_alive2_translation_validation_lab: {
+    category: 'Testing & E2E Proofs',
+    icon: '⊑',
+    color: '#0ea5e9',
+    summary: 'Alive2 & Lean-MLIR style BitVec 64 + Poison Translation Validation workbench certifying InstCombine peephole rewrites (src ⊑ tgt) and differential optimization equivalence in Lean 4.',
+    tags: ['llvm', 'alive2', 'lean-mlir', 'bitvec', 'translation-validation', 'peephole', 'lean4']
+  },
+  llvm_constant_time_crypto_lab: {
+    category: 'Testing & E2E Proofs',
+    icon: '🛡',
+    color: '#8b5cf6',
+    summary: 'Production Constant-Time Cryptographic LLVM IR Verifier (Trail of Bits CT-LLVM / SymCrypt style) proving zero secret branches (LLVM013), zero secret cache indexing (LLVM014), and zero secret divisions (LLVM015).',
+    tags: ['llvm', 'crypto', 'constant-time', 'side-channel', 'security', 'ct-llvm', 'lean4']
+  },
+  llvm_ebpf_wcet_embedded_verifier: {
+    category: 'Testing & E2E Proofs',
+    icon: '⏱',
+    color: '#f59e0b',
+    summary: 'Linux eBPF XDP Packet Filter & Hard Real-Time WCET / Stack-Budget Verifier proving <= 512B static stack ceiling (LLVM016), zero heap allocations (LLVM017), and acyclic DAG WCET bounds (LLVM018) in Lean 4.',
+    tags: ['llvm', 'ebpf', 'wcet', 'embedded', 'real-time', 'avionics', 'stack-budget', 'lean4']
   }
 };
 

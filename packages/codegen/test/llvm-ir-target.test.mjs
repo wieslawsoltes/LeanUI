@@ -54,6 +54,23 @@ test('Target #45 llvm_ir generates valid SSA LLVM IR, project, solution, ZIP, hi
   assert.ok(proj['include/LlvmIrCompilerWorkbench.h']);
   assert.ok(proj['src/llvm-ir-compiler-workbench_ui_bridge.c']);
   assert.ok(proj['Makefile'] && proj['CMakeLists.txt']);
+  assert.ok(proj['proofs/LlvmIrCompilerWorkbench_ir_proof.lean']);
+  assert.ok(proj['proofs/LlvmIrCompilerWorkbench_graph_ir.lean']);
+  assert.ok(proj['proofs/LlvmIrCompilerWorkbench_translation_validation.lean']);
+  assert.ok(proj['proofs/LlvmIrCompilerWorkbench_security_wcet.lean']);
+  assert.ok(ir.includes('declare void @llvm.assume(i1)'));
+  assert.ok(ir.includes('ptr noundef nonnull %state'));
+  assert.ok(ir.includes('memory(read)'));
+  assert.equal(plugin.formalVerification?.backendKind, 'llvm_ir_lean');
+
+  // Verify Constant-Time Crypto & eBPF/WCET Proof-Carrying Profiles
+  const ctIr = defaultCodegenRegistry.generateSingle('llvm_ir', graph, { proofCarryingProfile: 'const_time_crypto' });
+  assert.ok(ctIr.includes('_ct_select'));
+  assert.ok(ctIr.includes('"constant-time-verified"="lean4"'));
+  const ebpfIr = defaultCodegenRegistry.generateSingle('llvm_ir', graph, { proofCarryingProfile: 'ebpf_wcet_safe' });
+  assert.ok(ebpfIr.includes('_ebpf_entry'));
+  assert.ok(ebpfIr.includes('"ebpf-stack-limit"="512"'));
+  assert.ok(!ebpfIr.includes('@printf'));
 
   const zip = defaultCodegenRegistry.generateProjectZip('llvm_ir', graph);
   assert.equal(zip[0], 0x50);

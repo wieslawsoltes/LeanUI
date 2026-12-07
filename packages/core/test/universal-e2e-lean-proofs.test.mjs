@@ -22,7 +22,7 @@ const NEW_TESTING_PRESETS = [
 ];
 
 test('5 new flagship Testing, Universal E2E & Lean 4 Proof presets pass verifier with 0 errors', () => {
-  assert.equal(PRESET_LIST.length, 61);
+  assert.equal(PRESET_LIST.length, 64);
   assert.equal(SOLUTION_TEMPLATES.length, 41);
 
   for (const key of NEW_TESTING_PRESETS) {
@@ -58,9 +58,9 @@ test('Lean 4 Proof Verification proves all obligations for flagship testing pres
 
 test('Universal Sample Testing Examples Registry covers 100% of all 55 presets AND all 39 solution templates (94 total)', () => {
   const all = listAllSampleTestingExamples();
-  assert.equal(all.presets.length, 61);
+  assert.equal(all.presets.length, 64);
   assert.equal(all.solutions.length, 41);
-  assert.equal(all.totalCount, 102);
+  assert.equal(all.totalCount, 105);
 
   for (const p of all.presets) {
     assert.ok(p.suite.scenarios.length >= 2, `Preset example ${p.key} should have scenarios`);

@@ -1051,5 +1051,87 @@ done:
   %final = load i64, ptr %slot
   ret i64 %final
 }`
+  },
+  {
+    id: 'const_time_hmac_cmp',
+    label: 'Constant-Time Crypto Select (Safe)',
+    description: 'Branchless XOR + select constant-time key mixer with 0 secret branches, 0 secret cache indexing, and 0 secret divisions.',
+    expectedSafe: true,
+    ir: `source_filename = "const_time_hmac_cmp.ll"
+target triple = "x86_64-unknown-linux-gnu"
+
+define i64 @ct_key_select(i64 %secret_key, i64 %pub_a, i64 %pub_b) {
+entry:
+  %diff = xor i64 %secret_key, %pub_a
+  %is_eq = icmp eq i64 %diff, 0
+  %res = select i1 %is_eq, i64 %pub_a, i64 %pub_b
+  %mixed = xor i64 %res, %secret_key
+  ret i64 %mixed
+}`
+  },
+  {
+    id: 'timing_side_channel_bug',
+    label: 'Timing Side-Channel Leak (LLVM013/015)',
+    description: 'Branches on a secret key and divides by a secret value — caught immediately by Constant-Time verifier!',
+    expectedSafe: false,
+    ir: `source_filename = "timing_side_channel_bug.ll"
+target triple = "x86_64-unknown-linux-gnu"
+
+define i64 @leaky_key_check(i64 %secret_key, i64 %input) {
+entry:
+  %is_zero = icmp eq i64 %secret_key, 0
+  br i1 %is_zero, label %fast_exit, label %slow_div
+
+fast_exit:
+  ret i64 0
+
+slow_div:
+  %q = sdiv i64 %input, %secret_key
+  ret i64 %q
+}`
+  },
+  {
+    id: 'ebpf_packet_filter',
+    label: 'eBPF Packet Filter (WCET & 512B Stack Safe)',
+    description: 'Bounded loop-free Linux eBPF XDP filter using only 32B static stack, zero heap, and < 40 WCET cycles.',
+    expectedSafe: true,
+    ir: `source_filename = "ebpf_packet_filter.ll"
+target triple = "x86_64-unknown-linux-gnu"
+
+define i64 @xdp_port_filter(i64 %pkt_len, i64 %dst_port) {
+entry:
+  %hdr = alloca [4 x i64]
+  %too_small = icmp slt i64 %pkt_len, 42
+  br i1 %too_small, label %drop, label %check_port
+
+check_port:
+  store i64 %dst_port, ptr %hdr
+  %loaded = load i64, ptr %hdr
+  %is_https = icmp eq i64 %loaded, 443
+  %verdict = select i1 %is_https, i64 2, i64 1
+  ret i64 %verdict
+
+drop:
+  ret i64 1
+}`
+  },
+  {
+    id: 'peephole_tv_showcase',
+    label: 'Alive2 Peephole Opt Showcase (InstCombine)',
+    description: 'Contains redundant algebraic patterns (x+0, x*2, x^x, select c x x) optimized & certified by BitVec 64 Translation Validation!',
+    expectedSafe: true,
+    ir: `source_filename = "peephole_tv_showcase.ll"
+target triple = "aarch64-apple-darwin"
+
+define i64 @scaled_delta(i64 %x, i64 %y) {
+entry:
+  %z0 = add nsw i64 %x, 0
+  %doubled = mul nsw i64 %z0, 2
+  %zeroed = xor i64 %y, %y
+  %combined = add nsw i64 %doubled, %zeroed
+  %cond = icmp sgt i64 %x, 0
+  %same = select i1 %cond, i64 %combined, i64 %combined
+  ret i64 %same
+}`
   }
 ];

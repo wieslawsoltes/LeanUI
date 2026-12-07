@@ -78,7 +78,7 @@ test('evaluateAtomicRuntime executes atomic math DAGs, FSMs, validators, DCS PID
 
 test('All 50 built-in presets achieve 100% node feature coverage', () => {
   const keys = Object.keys(PRESETS);
-  assert.equal(keys.length, 61);
+  assert.equal(keys.length, 64);
   for (const key of keys) {
     const audit = auditGraphFeatureCoverage(PRESETS[key]);
     assert.equal(audit.coveragePct, 100, `Preset ${key} has uncovered kinds: ${audit.uncoveredKinds.join(', ')}`);

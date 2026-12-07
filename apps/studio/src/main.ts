@@ -3374,7 +3374,10 @@ function loadPreset(key: PresetKey): void {
     math_proof_workbench: 'mod_math_proof_workbench',
     osprey_verified_math_lab: 'mod_osprey_verified_math_lab',
     ir_to_lean_ownership_verifier: 'mod_ir_to_lean_ownership_verifier',
-    graph_ir_self_verifier: 'mod_graph_ir_self_verifier'
+    graph_ir_self_verifier: 'mod_graph_ir_self_verifier',
+    llvm_alive2_translation_validation_lab: 'mod_llvm_alive2_translation_validation_lab',
+    llvm_constant_time_crypto_lab: 'mod_llvm_constant_time_crypto_lab',
+    llvm_ebpf_wcet_embedded_verifier: 'mod_llvm_ebpf_wcet_embedded_verifier'
   };
   const presetSel = document.getElementById('presetSelect') as HTMLSelectElement | null;
   if (presetSel) presetSel.value = key;

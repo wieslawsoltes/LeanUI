@@ -187,7 +187,19 @@ test('Isomorphic LeanUIShellEngine executes full IDE/CLI commands (doctor, build
 
   const lBuild = await engine.execute('llvm build --triple wasm32-unknown-unknown --opt Oz', session);
   assert.equal(lBuild.exitCode, 0);
-  assert.ok(vfs.listAllFiles('/workspace/build/llvm_ir').length >= 8);
+  assert.ok(vfs.listAllFiles('/workspace/build/llvm_ir').length >= 12);
+
+  const lTv = await engine.execute('llvm tv', session);
+  assert.equal(lTv.exitCode, 0);
+  assert.match(stripAnsi(lTv.stdout), /Translation Validation PROVED/);
+
+  const lCt = await engine.execute('llvm audit-ct', session);
+  assert.equal(lCt.exitCode, 0);
+  assert.match(stripAnsi(lCt.stdout), /Constant-Time Non-Interference VERIFIED/);
+
+  const lWcet = await engine.execute('llvm wcet --max-stack 512 --max-wcet 4096', session);
+  assert.equal(lWcet.exitCode, 0);
+  assert.match(stripAnsi(lWcet.stdout), /WCET & Stack Budget VERIFIED/);
 });
 
 test('Real Desktop CLI runs doctor, build, vfs tree, and tui run in Node.js terminal', () => {

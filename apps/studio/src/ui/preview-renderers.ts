@@ -9,7 +9,9 @@ import {
   ExprEngine,
   TUI_FRAMEWORK_CHROME,
   TUI_THEMES,
+  VERIFIED_PEEPHOLE_RULES,
   applyActionToState,
+  auditLlvmSecurityAndWcet,
   cloneGraph,
   convertGraphIrToLean,
   convertLlvmIrToLean,
@@ -28,6 +30,7 @@ import {
   runLlvmIrPasses,
   sanitizeIdent,
   triggerTuiWidgetInteraction,
+  validateLlvmPassRefinement,
   type LlvmOptPassId,
   type RuntimeStateMap,
   type SpecGraph,
@@ -594,25 +597,28 @@ previewRendererRegistry.register({
   }
 });
 
-// 7. Interactive Raw LLVM IR, IrToLean (Osprey-style), GraphIR Self-Verifier & CFG Workbench
+// 7. Interactive Proof-Carrying LLVM IR, Alive2 BitVec TV, Constant-Time/WCET, IrToLean & GraphIR Workbench
 interface LlvmWorkbenchPaneState {
-  subTab: 'ir' | 'cfg' | 'ir_to_lean' | 'graph_ir' | 'sandbox';
+  subTab: 'ir' | 'cfg' | 'tv' | 'security_wcet' | 'ir_to_lean' | 'graph_ir' | 'sandbox';
   selectedFn: string;
   passes: LlvmOptPassId[];
   customIr: string | null;
   simd: 'off' | 'simd_4xi32' | 'simd_4xf64';
+  profile: 'proof_carrying_assume' | 'const_time_crypto' | 'ebpf_wcet_safe' | 'standard';
   irLeanVerdict?: { status: 'idle' | 'running' | 'proved' | 'failed'; message: string };
   graphIrVerdict?: { status: 'idle' | 'running' | 'proved' | 'failed'; message: string };
+  tvVerdict?: { status: 'idle' | 'running' | 'proved' | 'failed'; message: string };
+  secWcetVerdict?: { status: 'idle' | 'running' | 'proved' | 'failed'; message: string };
 }
 const llvmPaneState = new Map<string, LlvmWorkbenchPaneState>();
 
 previewRendererRegistry.register({
   id: 'llvm_ir_workbench',
-  label: 'Raw LLVM IR, IrToLean & GraphIR Workbench',
+  label: 'Proof-Carrying LLVM IR, Alive2 TV, CT/WCET & GraphIR Workbench',
   shortLabel: 'LLVM IR / Lean',
   category: 'formal',
   icon: '⚙',
-  description: 'Live raw LLVM 18+/21 IR (.ll) compiler, Osprey-style IrToLean converter, Allocation-Ledger memory verifier (LLVM008-LLVM012), Self-Verifying SSA GraphIR & CFG viewer',
+  description: 'Proof-Carrying LLVM 18+/21 IR (.ll) compiler, Alive2/Lean-MLIR BitVec 64 Translation Validation, Constant-Time Crypto & eBPF/WCET auditor, Osprey IrToLean & Self-Verifying GraphIR',
   variants: [
     { id: 'native_auto', label: 'Native Auto' },
     { id: 'x86_64-unknown-linux-gnu', label: 'x86_64 Linux' },
@@ -636,9 +642,10 @@ previewRendererRegistry.register({
       st = {
         subTab: 'ir',
         selectedFn: '',
-        passes: ['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg'],
+        passes: ['verify', 'mem2reg', 'instcombine', 'constprop', 'dce', 'simplifycfg'],
         customIr: null,
-        simd: 'off'
+        simd: 'off',
+        profile: 'proof_carrying_assume'
       };
       llvmPaneState.set(key, st);
     }
@@ -650,7 +657,8 @@ previewRendererRegistry.register({
         : defaultCodegenRegistry.generateSingle('llvm_ir', ctx.graph, {
             targetTriple: triple,
             optLevel,
-            vectorizeSimd: st.simd
+            vectorizeSimd: st.simd,
+            proofCarryingProfile: st.profile
           });
 
     const pipe = runLlvmIrPasses(baseIr, st.passes);
@@ -678,6 +686,13 @@ previewRendererRegistry.register({
     });
     const own = irToLeanRes.ownership;
     const graphIrRes = convertGraphIrToLean(lowerSpecGraphToGraphIr(ctx.graph));
+    const tvRes = validateLlvmPassRefinement(baseIr, pipe.outputIr, {
+      moduleName: st.customIr !== null ? undefined : ctx.graph.title,
+      appliedRules: pipe.appliedPeepholeRules
+    });
+    const secWcetRes = auditLlvmSecurityAndWcet(pipe.outputIr, {
+      moduleName: st.customIr !== null ? undefined : ctx.graph.title
+    });
 
     const highlightedIr = pipe.outputIr
       .split('\n')
@@ -697,6 +712,12 @@ previewRendererRegistry.register({
         code: d.code,
         line: d.line,
         message: d.message
+      })),
+      ...secWcetRes.diagnostics.map((d) => ({
+        severity: d.severity,
+        code: d.code,
+        line: d.line,
+        message: d.message
       }))
     ];
 
@@ -709,7 +730,7 @@ previewRendererRegistry.register({
                 `<div style="font-size:11px;padding:3px 6px;border-radius:4px;background:${d.severity === 'error' ? 'rgba(239,68,68,.16)' : d.severity === 'warning' ? 'rgba(245,158,11,.15)' : 'rgba(59,130,246,.14)'};margin-bottom:3px"><strong>[${d.code}]</strong> L${d.line}: ${escapeHtml(d.message)}</div>`
             )
             .join('')
-        : '<div style="font-size:11px;color:#10b981;padding:2px 0">✓ SSA, CFG &amp; Allocation-Ledger Memory Ownership Verified — 0 errors, 0 UAF, 0 Double-Free, 0 Leaks</div>';
+        : '<div style="font-size:11px;color:#10b981;padding:2px 0">✓ SSA, CFG, Allocation Ledger, Constant-Time &amp; eBPF/WCET Verified — 0 errors, 0 timing leaks, 0 memory faults</div>';
 
     const renderVerdictBadge = (v?: { status: 'idle' | 'running' | 'proved' | 'failed'; message: string }) => {
       if (!v || v.status === 'idle') return '';
@@ -719,7 +740,7 @@ previewRendererRegistry.register({
           : v.status === 'failed'
             ? 'rgba(239,68,68,.2);color:#ef4444'
             : 'rgba(59,130,246,.2);color:#60a5fa';
-      return `<span style="padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;background:${bg}">${escapeHtml(v.message)}</span>`;
+      return `<span role="status" aria-live="polite" style="padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;background:${bg}">${escapeHtml(v.message)}</span>`;
     };
 
     let bodyHtml = '';
@@ -732,6 +753,139 @@ previewRendererRegistry.register({
           <select data-llvm-fn class="mprev-sel">${fnNames.map((fn) => `<option value="${escapeHtml(fn)}"${fn === st!.selectedFn ? ' selected' : ''}>${escapeHtml(fn)}</option>`).join('')}</select>
         </div>
         ${cfgSvg}
+      </div>`;
+    } else if (st.subTab === 'tv') {
+      const thmsHtml = tvRes.theorems
+        .slice(0, 8)
+        .map(
+          (t) =>
+            `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 7px;border:1px solid rgba(148,163,184,.2);border-radius:5px;background:rgba(15,23,42,.45);font-size:11px">
+              <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                <code style="font-weight:700;color:${t.ok ? '#34d399' : '#f87171'}">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}</code>
+                <span style="opacity:.72;font-size:10px">${escapeHtml(t.scope)}</span>
+                <div>${renderMathML(t.formula, { display: 'inline' })}</div>
+              </div>
+              <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:${t.ok ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'}">${t.ok ? 'QED' : 'Mismatch'}</span>
+            </div>`
+        )
+        .join('');
+      const rulesBanner =
+        tvRes.appliedRules.length > 0
+          ? `<div style="font-size:11px;padding:5px 8px;border-radius:5px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.25)"><strong>⚡ ${tvRes.appliedRules.length} Certified InstCombine Peephole Rewrite(s):</strong> ${tvRes.appliedRules
+              .slice(0, 6)
+              .map((r) => `<code>${escapeHtml(r.ruleId)}</code> (L${r.line})`)
+              .join(' · ')}</div>`
+          : `<div style="font-size:11px;opacity:.75;padding:4px 6px">Peephole Library Ready: ${VERIFIED_PEEPHOLE_RULES.length} universal Lean 4 <code>BitVec 64</code> rewrite laws active (try loading <em>Alive2 Peephole Opt Showcase</em> in Edit Raw IR).</div>`;
+      const vecRows = tvRes.vectors
+        .slice(0, 12)
+        .map(
+          (v) =>
+            `<tr>
+              <th scope="row" style="text-align:left;padding:3px 6px;font-family:var(--font-mono,monospace);font-size:10.5px;border-bottom:1px solid rgba(148,163,184,.12)">${escapeHtml(v.functionName)}</th>
+              <td style="padding:3px 6px;font-family:var(--font-mono,monospace);font-size:10.5px;border-bottom:1px solid rgba(148,163,184,.12)">(${escapeHtml(v.inputs.join(', '))})</td>
+              <td style="padding:3px 6px;font-family:var(--font-mono,monospace);font-size:10.5px;border-bottom:1px solid rgba(148,163,184,.12)">${escapeHtml(v.srcOutput)}</td>
+              <td style="padding:3px 6px;font-family:var(--font-mono,monospace);font-size:10.5px;border-bottom:1px solid rgba(148,163,184,.12)">${escapeHtml(v.tgtOutput)}</td>
+              <td style="padding:3px 6px;font-size:10.5px;font-weight:700;color:${v.refined ? '#10b981' : '#ef4444'};border-bottom:1px solid rgba(148,163,184,.12)">${v.refined ? (v.exploitedPoison ? '✓ poison ⊑ tgt' : '✓ src ⊑ tgt') : '✗ MISCOMPILE'}</td>
+            </tr>`
+        )
+        .join('');
+      bodyHtml = `<div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">
+          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11px">
+            <strong style="color:#e2e8f0">Alive2 / Lean-MLIR BitVec 64 Translation Validation (src ⊑ tgt)</strong>
+            <span style="padding:1px 6px;border-radius:999px;background:${tvRes.refined ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'};font-weight:700">${tvRes.refined ? `✓ ${tvRes.vectorsPassed}/${tvRes.vectorsTested} Vectors Refined (-${tvRes.instructionDelta} ops)` : `✗ ${tvRes.miscompilations.length} Miscompilation(s)`}</span>
+            ${renderVerdictBadge(st.tvVerdict)}
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            <button type="button" class="mprev-mini-btn accent" data-llvm-prove-tv>λ Prove Refinement in Real Lean 4</button>
+            <button type="button" class="mprev-mini-btn" data-llvm-dl-tv>⬇ tv.lean</button>
+          </div>
+        </div>
+        ${rulesBanner}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px">${thmsHtml}</div>
+        <div tabindex="0" role="region" aria-label="Differential BitVec 64 Refinement Vectors" style="overflow:auto;max-height:170px;border:1px solid rgba(148,163,184,.18);border-radius:5px">
+          <table style="width:100%;border-collapse:separate;border-spacing:0">
+            <thead style="position:sticky;top:0;background:#0f172a">
+              <tr style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;opacity:.8">
+                <th scope="col" style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(148,163,184,.25)">Function</th>
+                <th scope="col" style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(148,163,184,.25)">BitVec64 Inputs</th>
+                <th scope="col" style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(148,163,184,.25)">Before Opt (src)</th>
+                <th scope="col" style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(148,163,184,.25)">After Opt (tgt)</th>
+                <th scope="col" style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(148,163,184,.25)">Refinement</th>
+              </tr>
+            </thead>
+            <tbody>${vecRows || '<tr><td colspan="5" style="padding:6px;opacity:.7;font-size:11px">No shared functions to differentially evaluate.</td></tr>'}</tbody>
+          </table>
+        </div>
+        <pre style="margin:0;padding:6px;border-radius:5px;border:1px solid rgba(148,163,184,.18);background:#070c18;font-family:var(--font-mono,ui-monospace,monospace);font-size:11px;white-space:pre;overflow:auto;max-height:240px">${renderHighlightedLean(tvRes.leanCode)}</pre>
+      </div>`;
+    } else if (st.subTab === 'security_wcet') {
+      const ct = secWcetRes.constantTime;
+      const wc = secWcetRes.wcet;
+      const stackPct = Math.min(100, Math.round((wc.maxObservedStackBytes / Math.max(1, wc.policy.maxStackBytes)) * 100));
+      const wcetPct = Math.min(100, Math.round((wc.maxObservedWcetCycles / Math.max(1, wc.policy.maxWcetCycles)) * 100));
+      const thmsHtml = secWcetRes.theorems
+        .map(
+          (t) =>
+            `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 7px;border:1px solid rgba(148,163,184,.2);border-radius:5px;background:rgba(15,23,42,.45);font-size:11px">
+              <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+                <code style="font-weight:700;color:${t.ok ? '#34d399' : '#f87171'}">${t.ok ? '✓' : '✗'} ${escapeHtml(t.name)}</code>
+                <span style="opacity:.72;font-size:10px">${escapeHtml(t.scope)}</span>
+                <div>${renderMathML(t.formula, { display: 'inline' })}</div>
+              </div>
+              <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:${t.ok ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'}">${t.ok ? 'Safe' : 'Violation'}</span>
+            </div>`
+        )
+        .join('');
+      const fnRows = wc.functions
+        .map((wf) => {
+          const cf = ct.functions.find((c) => c.functionName === wf.functionName);
+          return `<tr>
+            <th scope="row" style="text-align:left;padding:3px 6px;font-family:var(--font-mono,monospace);font-size:10.5px;border-bottom:1px solid rgba(148,163,184,.12)">${escapeHtml(wf.functionName)}</th>
+            <td style="padding:3px 6px;font-size:10.5px;color:${cf?.constantTimeSafe ? '#10b981' : '#ef4444'};border-bottom:1px solid rgba(148,163,184,.12)">${cf?.constantTimeSafe ? '✓ CT Safe' : `✗ ${cf?.secretBranchCount ?? 0}br/${cf?.secretMemIndexCount ?? 0}mem/${cf?.secretVarLatencyDivCount ?? 0}div`}</td>
+            <td style="padding:3px 6px;font-family:var(--font-mono,monospace);font-size:10.5px;border-bottom:1px solid rgba(148,163,184,.12)">${wf.stackBytes}B / ${wc.policy.maxStackBytes}B</td>
+            <td style="padding:3px 6px;font-family:var(--font-mono,monospace);font-size:10.5px;border-bottom:1px solid rgba(148,163,184,.12)">${wf.wcetCycles} cyc</td>
+            <td style="padding:3px 6px;font-size:10.5px;color:${wf.ebpfSafe ? '#10b981' : '#f59e0b'};border-bottom:1px solid rgba(148,163,184,.12)">${wf.ebpfSafe ? '✓ eBPF Ready' : `${wf.heapCallCount > 0 ? 'Heap ' : ''}${wf.hasBackEdgeCycle ? 'Loop ' : ''}${!wf.stackWithinBudget ? 'Stack>512B' : ''}`}</td>
+          </tr>`;
+        })
+        .join('');
+      bodyHtml = `<div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">
+          <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11px">
+            <strong style="color:#e2e8f0">Constant-Time Crypto (LLVM013–015) &amp; eBPF/WCET Resource Audit (LLVM016–018)</strong>
+            ${renderVerdictBadge(st.secWcetVerdict)}
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            <button type="button" class="mprev-mini-btn accent" data-llvm-prove-sec-wcet>λ Prove CT &amp; WCET in Real Lean 4</button>
+            <button type="button" class="mprev-mini-btn" data-llvm-dl-sec-wcet>⬇ security_wcet.lean</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;padding:6px 8px;border:1px solid rgba(148,163,184,.2);border-radius:6px;background:rgba(15,23,42,.5)">
+          <div style="display:flex;flex-direction:column;gap:3px;font-size:11px">
+            <label for="llvm-stack-meter-${escapeHtml(key)}">Static Stack Ceiling: <strong>${wc.maxObservedStackBytes}B / ${wc.policy.maxStackBytes}B</strong> (${stackPct}%)</label>
+            <progress id="llvm-stack-meter-${escapeHtml(key)}" max="${wc.policy.maxStackBytes}" value="${Math.min(wc.maxObservedStackBytes, wc.policy.maxStackBytes)}" style="width:100%;accent-color:${wc.maxObservedStackBytes <= wc.policy.maxStackBytes ? '#10b981' : '#ef4444'}"></progress>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:3px;font-size:11px">
+            <label for="llvm-wcet-meter-${escapeHtml(key)}">Peak DAG WCET Cycles: <strong>${wc.maxObservedWcetCycles} / ${wc.policy.maxWcetCycles} cyc</strong> (${wcetPct}%)</label>
+            <progress id="llvm-wcet-meter-${escapeHtml(key)}" max="${wc.policy.maxWcetCycles}" value="${Math.min(wc.maxObservedWcetCycles, wc.policy.maxWcetCycles)}" style="width:100%;accent-color:${wc.maxObservedWcetCycles <= wc.policy.maxWcetCycles ? '#38bdf8' : '#ef4444'}"></progress>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px">${thmsHtml}</div>
+        <div tabindex="0" role="region" aria-label="Per-Function Constant-Time and WCET Audit" style="overflow:auto;max-height:150px;border:1px solid rgba(148,163,184,.18);border-radius:5px">
+          <table style="width:100%;border-collapse:separate;border-spacing:0">
+            <thead style="position:sticky;top:0;background:#0f172a">
+              <tr style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;opacity:.8">
+                <th scope="col" style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(148,163,184,.25)">Function</th>
+                <th scope="col" style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(148,163,184,.25)">Constant-Time</th>
+                <th scope="col" style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(148,163,184,.25)">Stack</th>
+                <th scope="col" style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(148,163,184,.25)">WCET</th>
+                <th scope="col" style="text-align:left;padding:4px 6px;border-bottom:1px solid rgba(148,163,184,.25)">eBPF Policy</th>
+              </tr>
+            </thead>
+            <tbody>${fnRows}</tbody>
+          </table>
+        </div>
+        <pre style="margin:0;padding:6px;border-radius:5px;border:1px solid rgba(148,163,184,.18);background:#070c18;font-family:var(--font-mono,ui-monospace,monospace);font-size:11px;white-space:pre;overflow:auto;max-height:220px">${renderHighlightedLean(secWcetRes.leanCode)}</pre>
       </div>`;
     } else if (st.subTab === 'ir_to_lean') {
       const thmsHtml = irToLeanRes.theorems
@@ -780,7 +934,7 @@ previewRendererRegistry.register({
       bodyHtml = `<div style="display:flex;flex-direction:column;gap:8px">
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">
           <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11px">
-            <strong style="color:#e2e8f0">Self-Verifying SSA Node Graph IR (${gir.stats.nodeCount} nodes · ${gir.stats.edgeCount} edges · max DAG rank ${gir.stats.maxTopoRank})</strong>
+            <strong style="color:#e2e8f0">Self-Verifying SSA Node Graph IR (${gir.stats.nodeCount} nodes · ${gir.stats.edgeCount} edges · ${gir.stats.estimatedStackBytes}B stack · ~${gir.stats.estimatedWcetCycles} cyc)</strong>
             ${renderVerdictBadge(st.graphIrVerdict)}
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap">
@@ -794,7 +948,7 @@ previewRendererRegistry.register({
     } else {
       bodyHtml = `<div style="display:flex;flex-direction:column;gap:6px;height:100%">
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:11px">
-          <span style="opacity:.8">Load arbitrary LLVM IR (.ll) to verify with IrToLean:</span>
+          <span style="opacity:.8">Load arbitrary LLVM IR (.ll) to verify with Alive2 TV, Constant-Time, eBPF/WCET &amp; IrToLean:</span>
           ${ARBITRARY_LLVM_IR_SAMPLES.map(
             (s) =>
               `<button type="button" class="mprev-mini-btn" data-llvm-sample="${escapeHtml(s.id)}" title="${escapeHtml(s.description)}">${s.expectedSafe ? '✓' : '✗'} ${escapeHtml(s.label)}</button>`
@@ -803,39 +957,60 @@ previewRendererRegistry.register({
         <textarea data-llvm-editor spellcheck="false" style="flex:1;min-height:200px;width:100%;box-sizing:border-box;font-family:var(--font-mono,ui-monospace,monospace);font-size:11.5px;background:#0b1020;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:8px">${escapeHtml(baseIr)}</textarea>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button type="button" class="mprev-mini-btn accent" data-llvm-apply-raw>▶ Verify &amp; Run Passes</button>
-          <button type="button" class="mprev-mini-btn accent" data-llvm-apply-to-lean>λ Convert to Lean 4 (IrToLean)</button>
+          <button type="button" class="mprev-mini-btn accent" data-llvm-apply-tv>⊑ Run Alive2 TV</button>
+          <button type="button" class="mprev-mini-btn accent" data-llvm-apply-sec>🛡 Audit CT &amp; WCET</button>
+          <button type="button" class="mprev-mini-btn accent" data-llvm-apply-to-lean>λ Convert to Lean 4</button>
         </div>
       </div>`;
     }
+
+    const tabs: Array<{ id: LlvmWorkbenchPaneState['subTab']; label: string }> = [
+      { id: 'ir', label: '⚙ Raw IR' },
+      { id: 'cfg', label: '🔀 CFG' },
+      { id: 'tv', label: '⊑ Refine (TV)' },
+      { id: 'security_wcet', label: '🛡 CT & WCET' },
+      { id: 'ir_to_lean', label: 'λ IR → Lean 4' },
+      { id: 'graph_ir', label: '⬡ Graph IR' },
+      { id: 'sandbox', label: '✎ Edit IR' }
+    ];
 
     ctx.hostEl.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;min-height:0;gap:6px;padding:8px;box-sizing:border-box;font-family:var(--font-sans,system-ui)">
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between">
           <div style="display:flex;flex-wrap:wrap;gap:4px;font-size:11px">
-            <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${m.isValid && own.memorySafe ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'}">${m.isValid && own.memorySafe ? '✓ SSA &amp; Mem Safe' : `✗ ${m.errorCount + own.uafCount + own.doubleFreeCount + own.leakCount} Fault(s)`}</span>
-            <span style="padding:2px 7px;border-radius:999px;background:rgba(148,163,184,.15)">${m.functionCount} fn · ${m.basicBlockCount} bb · ${m.instructionCount} ops</span>
-            <span style="padding:2px 7px;border-radius:999px;background:rgba(59,130,246,.15)">CC=${m.cyclomaticComplexity} · ${own.allocs.length} allocs</span>
+            <span style="padding:2px 7px;border-radius:999px;font-weight:700;background:${m.isValid && own.memorySafe && tvRes.refined ? 'rgba(16,185,129,.18);color:#10b981' : 'rgba(239,68,68,.18);color:#ef4444'}">${m.isValid && own.memorySafe && tvRes.refined ? '✓ SSA · Mem · TV Refined' : `✗ ${m.errorCount + own.uafCount + own.doubleFreeCount + own.leakCount + tvRes.miscompilations.length} Fault(s)`}</span>
+            <span style="padding:2px 7px;border-radius:999px;background:${secWcetRes.constantTime.constantTimeSafe ? 'rgba(16,185,129,.14);color:#34d399' : 'rgba(239,68,68,.18);color:#f87171'}">${secWcetRes.constantTime.constantTimeSafe ? '🛡 CT Safe' : '⚠ Timing Leak'}</span>
+            <span style="padding:2px 7px;border-radius:999px;background:rgba(148,163,184,.15)">${m.functionCount} fn · ${m.instructionCount} ops · ${secWcetRes.wcet.maxObservedStackBytes}B · ${secWcetRes.wcet.maxObservedWcetCycles} cyc</span>
             ${pipe.instructionDelta > 0 ? `<span style="padding:2px 7px;border-radius:999px;background:rgba(16,185,129,.16);color:#10b981">-${pipe.instructionDelta} ops (-${pipe.reductionPct}%)</span>` : ''}
           </div>
-          <div style="display:flex;gap:4px;flex-wrap:wrap">
-            <button type="button" class="mprev-mini-btn${st.subTab === 'ir' ? ' accent' : ''}" data-llvm-tab="ir">⚙ Raw IR</button>
-            <button type="button" class="mprev-mini-btn${st.subTab === 'cfg' ? ' accent' : ''}" data-llvm-tab="cfg">🔀 CFG</button>
-            <button type="button" class="mprev-mini-btn${st.subTab === 'ir_to_lean' ? ' accent' : ''}" data-llvm-tab="ir_to_lean">λ IR → Lean 4</button>
-            <button type="button" class="mprev-mini-btn${st.subTab === 'graph_ir' ? ' accent' : ''}" data-llvm-tab="graph_ir">⬡ Graph IR Verify</button>
-            <button type="button" class="mprev-mini-btn${st.subTab === 'sandbox' ? ' accent' : ''}" data-llvm-tab="sandbox">✎ Edit Raw IR</button>
-            <button type="button" class="mprev-mini-btn" data-llvm-dl>⬇ .ll</button>
+          <div style="display:flex;gap:4px;align-items:center;min-width:0;max-width:100%">
+            <div role="tablist" aria-label="LLVM IR and Lean 4 Verification Workbench" style="display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap">
+              ${tabs
+                .map(
+                  (t) =>
+                    `<button type="button" role="tab" aria-selected="${st!.subTab === t.id ? 'true' : 'false'}" class="mprev-mini-btn${st!.subTab === t.id ? ' accent' : ''}" style="flex:none;${st!.subTab === t.id ? 'border-bottom:2px solid currentColor;' : ''}" data-llvm-tab="${t.id}">${t.label}</button>`
+                )
+                .join('')}
+            </div>
+            <button type="button" class="mprev-mini-btn" data-llvm-dl style="flex:none">⬇ .ll</button>
           </div>
         </div>
 
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11px;border-top:1px solid rgba(148,163,184,.18);padding-top:5px">
           <span style="opacity:.75;font-weight:600">Passes:</span>
-          ${(['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg'] as LlvmOptPassId[])
+          ${(['verify', 'mem2reg', 'instcombine', 'constprop', 'dce', 'simplifycfg'] as LlvmOptPassId[])
             .map(
               (p) =>
                 `<label style="display:inline-flex;align-items:center;gap:3px;cursor:pointer"><input type="checkbox" data-llvm-pass="${p}"${st!.passes.includes(p) ? ' checked' : ''}/> ${p}</label>`
             )
             .join('')}
-          <select data-llvm-simd class="mprev-sel" aria-label="SIMD mode" style="margin-left:auto">
+          <select data-llvm-profile class="mprev-sel" aria-label="Proof-Carrying IR Profile" style="margin-left:auto">
+            <option value="proof_carrying_assume"${st.profile === 'proof_carrying_assume' ? ' selected' : ''}>Proof-Carrying (@llvm.assume)</option>
+            <option value="const_time_crypto"${st.profile === 'const_time_crypto' ? ' selected' : ''}>Constant-Time Crypto</option>
+            <option value="ebpf_wcet_safe"${st.profile === 'ebpf_wcet_safe' ? ' selected' : ''}>eBPF / WCET Safe</option>
+            <option value="standard"${st.profile === 'standard' ? ' selected' : ''}>Standard IR</option>
+          </select>
+          <select data-llvm-simd class="mprev-sel" aria-label="SIMD mode">
             <option value="off"${st.simd === 'off' ? ' selected' : ''}>Scalar IR</option>
             <option value="simd_4xi32"${st.simd === 'simd_4xi32' ? ' selected' : ''}>SIMD &lt;4 x i32&gt;</option>
             <option value="simd_4xf64"${st.simd === 'simd_4xf64' ? ' selected' : ''}>SIMD &lt;4 x f64&gt;</option>
@@ -843,7 +1018,7 @@ previewRendererRegistry.register({
           ${st.customIr !== null ? '<button type="button" class="mprev-mini-btn" data-llvm-reset>↺ Sync Graph</button>' : ''}
         </div>
 
-        <div style="flex:1;min-height:0;overflow:auto;border:1px solid rgba(148,163,184,.2);border-radius:6px;padding:8px;background:rgba(2,6,23,.55)">
+        <div role="tabpanel" style="flex:1;min-height:0;overflow:auto;border:1px solid rgba(148,163,184,.28);border-radius:6px;padding:8px;background:#0b1020;color:#e2e8f0">
           ${bodyHtml}
         </div>
 
@@ -861,8 +1036,17 @@ previewRendererRegistry.register({
       chk.addEventListener('change', () => {
         const p = chk.dataset.llvmPass as LlvmOptPassId;
         st!.passes = chk.checked ? [...new Set([...st!.passes, p])] : st!.passes.filter((x) => x !== p);
+        st!.tvVerdict = undefined;
         ctx.requestRerender();
       });
+    });
+    ctx.hostEl.querySelector<HTMLSelectElement>('[data-llvm-profile]')?.addEventListener('change', (e) => {
+      st!.profile = (e.target as HTMLSelectElement).value as LlvmWorkbenchPaneState['profile'];
+      st!.customIr = null;
+      st!.irLeanVerdict = undefined;
+      st!.tvVerdict = undefined;
+      st!.secWcetVerdict = undefined;
+      ctx.requestRerender();
     });
     ctx.hostEl.querySelector<HTMLSelectElement>('[data-llvm-simd]')?.addEventListener('change', (e) => {
       st!.simd = (e.target as HTMLSelectElement).value as LlvmWorkbenchPaneState['simd'];
@@ -876,6 +1060,8 @@ previewRendererRegistry.register({
     ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-reset]')?.addEventListener('click', () => {
       st!.customIr = null;
       st!.irLeanVerdict = undefined;
+      st!.tvVerdict = undefined;
+      st!.secWcetVerdict = undefined;
       ctx.requestRerender();
     });
     ctx.hostEl.querySelectorAll<HTMLButtonElement>('[data-llvm-sample]').forEach((b) => {
@@ -884,6 +1070,8 @@ previewRendererRegistry.register({
         if (sample) {
           st!.customIr = sample.ir;
           st!.irLeanVerdict = undefined;
+          st!.tvVerdict = undefined;
+          st!.secWcetVerdict = undefined;
           ctx.requestRerender();
           showToast(`Loaded LLVM IR sample: ${sample.label}`);
         }
@@ -898,6 +1086,24 @@ previewRendererRegistry.register({
         ctx.requestRerender();
       }
     });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-apply-tv]')?.addEventListener('click', () => {
+      const ta = ctx.hostEl.querySelector<HTMLTextAreaElement>('[data-llvm-editor]');
+      if (ta) {
+        st!.customIr = ta.value;
+        st!.tvVerdict = undefined;
+        st!.subTab = 'tv';
+        ctx.requestRerender();
+      }
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-apply-sec]')?.addEventListener('click', () => {
+      const ta = ctx.hostEl.querySelector<HTMLTextAreaElement>('[data-llvm-editor]');
+      if (ta) {
+        st!.customIr = ta.value;
+        st!.secWcetVerdict = undefined;
+        st!.subTab = 'security_wcet';
+        ctx.requestRerender();
+      }
+    });
     ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-apply-to-lean]')?.addEventListener('click', () => {
       const ta = ctx.hostEl.querySelector<HTMLTextAreaElement>('[data-llvm-editor]');
       if (ta) {
@@ -906,6 +1112,40 @@ previewRendererRegistry.register({
         st!.subTab = 'ir_to_lean';
         ctx.requestRerender();
       }
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-prove-tv]')?.addEventListener('click', async () => {
+      st!.tvVerdict = { status: 'running', message: '⟳ Proving BitVec64 TV in Lean 4…' };
+      ctx.requestRerender();
+      try {
+        const res = await verifyWithLeanKernel({
+          backend: ctx.state.leanProof.backend,
+          lakeCode: tvRes.leanCode,
+          standaloneCode: tvRes.leanCode
+        });
+        st!.tvVerdict = res.ok
+          ? { status: 'proved', message: `✓ BitVec TV Proved (${res.backend}, ${res.durationMs}ms)` }
+          : { status: 'failed', message: `✗ ${res.errorMessage || res.diagnostics[0]?.message || 'Kernel rejected'}` };
+      } catch (err) {
+        st!.tvVerdict = { status: 'failed', message: `✗ ${err instanceof Error ? err.message : String(err)}` };
+      }
+      ctx.requestRerender();
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-prove-sec-wcet]')?.addEventListener('click', async () => {
+      st!.secWcetVerdict = { status: 'running', message: '⟳ Proving CT & WCET in Lean 4…' };
+      ctx.requestRerender();
+      try {
+        const res = await verifyWithLeanKernel({
+          backend: ctx.state.leanProof.backend,
+          lakeCode: secWcetRes.leanCode,
+          standaloneCode: secWcetRes.leanCode
+        });
+        st!.secWcetVerdict = res.ok
+          ? { status: 'proved', message: `✓ CT & WCET Proved (${res.backend}, ${res.durationMs}ms)` }
+          : { status: 'failed', message: `✗ ${res.errorMessage || res.diagnostics[0]?.message || 'Kernel rejected'}` };
+      } catch (err) {
+        st!.secWcetVerdict = { status: 'failed', message: `✗ ${err instanceof Error ? err.message : String(err)}` };
+      }
+      ctx.requestRerender();
     });
     ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-prove-ir-lean]')?.addEventListener('click', async () => {
       st!.irLeanVerdict = { status: 'running', message: '⟳ Proving in Lean 4…' };
@@ -945,6 +1185,16 @@ previewRendererRegistry.register({
       const fname = `${sanitizeIdent(ctx.graph.title || 'App', 'App').toLowerCase()}.ll`;
       downloadFile(fname, pipe.outputIr, 'text/plain');
       showToast(`Downloaded raw LLVM IR: ${fname}`);
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-dl-tv]')?.addEventListener('click', () => {
+      const fname = `${tvRes.moduleName}_translation_validation.lean`;
+      downloadFile(fname, tvRes.leanCode, 'text/plain');
+      showToast(`Downloaded Translation Validation proof: ${fname}`);
+    });
+    ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-dl-sec-wcet]')?.addEventListener('click', () => {
+      const fname = `${secWcetRes.moduleName}_security_wcet.lean`;
+      downloadFile(fname, secWcetRes.leanCode, 'text/plain');
+      showToast(`Downloaded Constant-Time & WCET proof: ${fname}`);
     });
     ctx.hostEl.querySelector<HTMLButtonElement>('[data-llvm-dl-ir-lean]')?.addEventListener('click', () => {
       const fname = `${irToLeanRes.moduleName}_ir_proof.lean`;

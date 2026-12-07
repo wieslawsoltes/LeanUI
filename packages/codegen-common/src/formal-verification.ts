@@ -21,6 +21,7 @@ import type { CodegenOptionDef } from './plugin.js';
 export type FormalVerificationBackendKind =
   | 'lean_native'
   | 'osprey_lean'
+  | 'llvm_ir_lean'
   | 'rust_contracts'
   | 'dotnet_contracts'
   | 'cpp_contracts'
@@ -151,6 +152,19 @@ export const LEAN_NATIVE_VERIFICATION_SUPPORT: CodegenFormalVerificationSupport 
   defaultMode: 'native_formal',
   verifyCommand: 'lake env lean',
   nativeConstructs: ['theorem', 'def invariant', 'by decide', 'by omega']
+};
+
+export const LLVM_IR_LEAN_VERIFICATION_SUPPORT: CodegenFormalVerificationSupport = {
+  backendKind: 'llvm_ir_lean',
+  label: 'Proof-Carrying LLVM IR + Lean 4 (Alive2 / IrToLean)',
+  shortLabel: 'LLVM Proof-Carrying',
+  description:
+    'Emits Proof-Carrying LLVM IR (`@llvm.assume`, `noundef nonnull`, `memory(read)`, `willreturn`) backed by Lean 4 `IrToLean`, `BitVec 64` Translation Validation, Constant-Time, and eBPF/WCET proofs — eliminating defensive runtime branches.',
+  eliminatesRuntimeBoilerplate: true,
+  supportedModes: ['native_formal', 'hybrid', 'runtime_boilerplate'],
+  defaultMode: 'native_formal',
+  verifyCommand: 'lake env lean proofs/<App>_ir_proof.lean && opt -passes=verify -disable-output src/<app>.ll',
+  nativeConstructs: ['@llvm.assume', 'noundef nonnull', 'memory(read)', 'BitVec 64 TV', 'IrToLean']
 };
 
 export const RUST_CONTRACTS_VERIFICATION_SUPPORT: CodegenFormalVerificationSupport = {
@@ -536,6 +550,51 @@ const cppContractsProvider: FormalVerificationProvider = {
  * EXTENSIBLE FORMAL VERIFICATION REGISTRY
  * ========================================================================= */
 
+const llvmIrLeanProvider: FormalVerificationProvider = {
+  id: 'llvm_ir_lean',
+  targetIds: ['llvm_ir'],
+  support: LLVM_IR_LEAN_VERIFICATION_SUPPORT,
+  emit(ir, _graph, mode) {
+    const boilerplateEliminated = mode === 'native_formal';
+    const actionContracts: Record<string, FormalVerificationActionContract> = {};
+    for (const act of ir.actions) {
+      actionContracts[act.pascal] = {
+        actionName: act.pascal,
+        leanTheoremName: `${ir.appIdent}.${act.snake}_preserves_inv`,
+        inlineLines: [
+          `; @verify(lean: "proofs/${ir.appIdent}_ir_proof.lean", tv: "BitVec64", mode: "${mode}")`
+        ]
+      };
+    }
+    return {
+      backendKind: 'llvm_ir_lean',
+      mode,
+      boilerplateEliminated,
+      inlineHeader:
+        mode === 'runtime_boilerplate'
+          ? ''
+          : [
+              `; Formal Verification: Proof-Carrying LLVM IR + Lean 4 (${mode})`,
+              `; Lean Proofs: proofs/${ir.appIdent}_ir_proof.lean · proofs/${ir.appIdent}_translation_validation.lean · proofs/${ir.appIdent}_security_wcet.lean`,
+              ...(boilerplateEliminated
+                ? [`; Zero Defensive Runtime Overhead: @llvm.assume + noundef/nonnull/memory(read) attributes backed by proved Lean 4 invariants`]
+                : [`; Hybrid Mode: Proof-Carrying @llvm.assume hints + runtime check_invariants() retained`])
+            ].join('\n'),
+      invariantSection: '',
+      actionContracts,
+      companionFiles: {},
+      verifyCommand: `lake env lean proofs/${ir.appIdent}_ir_proof.lean`,
+      eliminatedBoilerplateSummary: boilerplateEliminated
+        ? [
+            'Injected `@llvm.assume(i1 ...)` invariant facts directly for LLVM -O2/-O3 dead-branch elimination',
+            'Annotated state pointers with `noundef nonnull` and pure computed functions with `memory(read) willreturn`',
+            'Emitted companion `IrToLean`, `GraphIR`, `BitVec 64` Translation Validation, and `Constant-Time / eBPF WCET` Lean 4 proofs'
+          ]
+        : []
+    };
+  }
+};
+
 export class FormalVerificationRegistry {
   private readonly providers = new Map<FormalVerificationBackendKind, FormalVerificationProvider>();
   private readonly targetToProvider = new Map<string, FormalVerificationBackendKind>();
@@ -543,6 +602,7 @@ export class FormalVerificationRegistry {
   constructor() {
     this.register(ospreyLeanProvider);
     this.register(leanNativeProvider);
+    this.register(llvmIrLeanProvider);
     this.register(rustContractsProvider);
     this.register(dotnetContractsProvider);
     this.register(cppContractsProvider);

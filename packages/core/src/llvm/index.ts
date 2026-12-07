@@ -1,13 +1,16 @@
 export * from './ir-to-lean.js';
 export * from './graph-ir.js';
+export * from './translation-validation.js';
+export * from './domain-verifiers.js';
 import { escapeHtml } from '../utils.js';
+import { applyInstCombinePass, type InstCombinePassResult } from './translation-validation.js';
 
 /* =========================================================================
  * RAW LLVM IR PARSER, SSA/CFG STRUCTURAL VERIFIER, OPTIMIZATION PASS ENGINE
  * & CONTROL-FLOW GRAPH (CFG) SVG / ASCII VISUALIZER
  * ========================================================================= */
 
-export type LlvmOptPassId = 'verify' | 'mem2reg' | 'constprop' | 'dce' | 'simplifycfg';
+export type LlvmOptPassId = 'verify' | 'mem2reg' | 'instcombine' | 'constprop' | 'dce' | 'simplifycfg';
 
 export interface LlvmIrDiagnostic {
   severity: 'error' | 'warning' | 'info';
@@ -99,6 +102,7 @@ export interface LlvmPassPipelineResult {
   instructionDelta: number;
   reductionPct: number;
   passLogs: LlvmPassLog[];
+  appliedPeepholeRules: InstCombinePassResult['appliedRules'];
   analysis: LlvmIrAnalysisResult;
 }
 
@@ -275,6 +279,17 @@ export function parseAndAnalyzeLlvmIr(irText: string): LlvmIrAnalysisResult {
     }
 
     const blk = ensureBlock(lineNo);
+    // Multi-line LLVM `switch` case target line (e.g. `i32 0, label %act.inc` or closing `]`)
+    if (blk.terminatorKind === 'switch') {
+      const caseMatch = trimmed.match(/^i\d+\s+-?\d+,\s*label\s+%([A-Za-z0-9_.-]+)/);
+      if (caseMatch) {
+        blk.successors.push({ target: caseMatch[1], label: `case ${blk.successors.length}` });
+        continue;
+      }
+      if (trimmed === ']') {
+        continue;
+      }
+    }
     const instr = parseInstruction(trimmed, lineNo);
     blk.instructions.push(instr);
     curFn.instructionCount++;
@@ -798,11 +813,12 @@ function applySimplifyCfgPass(irText: string): { ir: string; simplified: number 
  */
 export function runLlvmIrPasses(
   irText: string,
-  passes: LlvmOptPassId[] = ['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg']
+  passes: LlvmOptPassId[] = ['verify', 'mem2reg', 'instcombine', 'constprop', 'dce', 'simplifycfg']
 ): LlvmPassPipelineResult {
   const beforeAnalysis = parseAndAnalyzeLlvmIr(irText);
   let currentIr = irText;
   const passLogs: LlvmPassLog[] = [];
+  const appliedPeepholeRules: InstCombinePassResult['appliedRules'] = [];
 
   for (const pass of passes) {
     const bMetrics = parseAndAnalyzeLlvmIr(currentIr).metrics;
@@ -818,6 +834,12 @@ export function runLlvmIrPasses(
       currentIr = r.ir;
       changed = r.promoted > 0;
       detail = r.promoted > 0 ? `Promoted ${r.promoted} stack alloca/load/store op(s) to pure SSA` : 'No promotable single-block allocas';
+    } else if (pass === 'instcombine') {
+      const r = applyInstCombinePass(currentIr);
+      currentIr = r.ir;
+      changed = r.rewrites > 0;
+      appliedPeepholeRules.push(...r.appliedRules);
+      detail = r.rewrites > 0 ? `Applied ${r.rewrites} BitVec-certified peephole rewrite(s)` : 'No algebraic peephole rewrites matched';
     } else if (pass === 'constprop') {
       const r = applyConstPropPass(currentIr);
       currentIr = r.ir;
@@ -861,6 +883,7 @@ export function runLlvmIrPasses(
     instructionDelta: delta,
     reductionPct,
     passLogs,
+    appliedPeepholeRules,
     analysis: afterAnalysis
   };
 }

@@ -59,7 +59,8 @@ export interface GraphIrCheckSummary {
     | 'graph_ports_type_sound'
     | 'graph_dataflow_acyclic'
     | 'graph_ssa_single_assignment'
-    | 'graph_memory_ownership_safe';
+    | 'graph_memory_ownership_safe'
+    | 'graph_effect_isolation_safe';
   label: string;
   formula: string;
   ok: boolean;
@@ -80,6 +81,9 @@ export interface GraphIrModule {
     ssaValueCount: number;
     allocSlotCount: number;
     maxTopoRank: number;
+    estimatedStackBytes: number;
+    estimatedWcetCycles: number;
+    secretNodeCount: number;
   };
 }
 
@@ -274,6 +278,32 @@ export function lowerSpecGraphToGraphIr(graph: SpecGraph): GraphIrModule {
   const ssaSingleAssignmentOk = [...ssaDefCounts.values()].every((c) => c === 1);
   const ownershipSafeOk = allocLedger.every((a) => a.ownedByGraph && a.releasedCleanly);
 
+  // Effect-barrier isolation: pure computed/predicate nodes must never depend directly on impure effect/action outputs
+  const irNodeById = new Map(irNodes.map((n) => [n.id, n]));
+  const effectIsolationOk = irEdges.every((e) => {
+    const src = irNodeById.get(e.fromNode);
+    const dst = irNodeById.get(e.toNode);
+    if (!src || !dst) return true;
+    const dstIsPureCalc = dst.kind === 'computed' || dst.kind === 'predicate';
+    const srcIsImpureEffect = src.kind === 'effect' || src.kind === 'action';
+    return !(dstIsPureCalc && srcIsImpureEffect);
+  });
+
+  // Static stack-frame, WCET cycle, and secret-surface resource accounting over GraphIR
+  const estimatedStackBytes = allocLedger.reduce(
+    (sum, slot) => sum + (slot.slotKind === 'collection_buf' ? 64 : slot.slotKind === 'datasource_conn' ? 16 : 8),
+    0
+  );
+  const estimatedWcetCycles = irNodes.reduce((sum, n) => {
+    if (n.kind === 'action' || n.kind === 'effect') return sum + 14;
+    if (n.kind === 'computed' || n.kind === 'predicate' || n.kind === 'invariant') return sum + 8;
+    if (n.kind === 'state' || n.kind === 'collection') return sum + 4;
+    return sum + 2;
+  }, 0);
+  const secretNodeCount = irNodes.filter((n) =>
+    /(?:secret|key|priv|nonce|token|pin|hmac|passwd|cipher|credential)/i.test(n.name)
+  ).length;
+
   const checks: GraphIrCheckSummary[] = [
     {
       id: 'graph_nodes_unique_ids',
@@ -320,6 +350,15 @@ export function lowerSpecGraphToGraphIr(graph: SpecGraph): GraphIrModule {
       formula: '∀ a ∈ Ledger(G), owned(a) ∧ released(a)',
       ok: ownershipSafeOk,
       detail: `All ${allocLedger.length} graph state/collection/datasource slots are uniquely owned & cleanly released`
+    },
+    {
+      id: 'graph_effect_isolation_safe',
+      label: 'Pure/Effect Barrier Isolation',
+      formula: '∀ e ∈ E, Pure(e.to) → ¬ImpureEffect(e.from)',
+      ok: effectIsolationOk,
+      detail: effectIsolationOk
+        ? `Pure computed/predicate nodes isolated from impure effects (${estimatedStackBytes}B stack · ~${estimatedWcetCycles} WCET cyc)`
+        : 'Impure effect/action edge flows directly into a pure computed/predicate node'
     }
   ];
 
@@ -336,7 +375,10 @@ export function lowerSpecGraphToGraphIr(graph: SpecGraph): GraphIrModule {
       dataflowEdgeCount: irEdges.filter((e) => e.isDataflow).length,
       ssaValueCount: irNodes.length,
       allocSlotCount: allocLedger.length,
-      maxTopoRank
+      maxTopoRank,
+      estimatedStackBytes,
+      estimatedWcetCycles,
+      secretNodeCount
     }
   };
 }
@@ -454,9 +496,19 @@ export function convertGraphIrToLean(graphOrIr: SpecGraph | GraphIrModule): Grap
     `def allocLedgerOwnershipSafe (g : GraphIrSpec) : Bool :=`,
     `  g.allocLedger.all (fun a => a.owned && a.released)`,
     ``,
+    `def lookupKind (nodes : List GraphIrNodeSpec) (id : String) : Option String :=`,
+    `  (nodes.find? (fun n => n.id == id)).map (fun n => n.kind)`,
+    ``,
+    `def effectIsolationSafe (g : GraphIrSpec) : Bool :=`,
+    `  g.edges.all (fun e =>`,
+    `    match lookupKind g.nodes e.fromNode, lookupKind g.nodes e.toNode with`,
+    `    | some fk, some tk => !((tk == "computed" || tk == "predicate") && (fk == "effect" || fk == "action"))`,
+    `    | _, _ => true)`,
+    ``,
     `def graphIrWellFormed (g : GraphIrSpec) : Bool :=`,
     `  nodesUniqueIds g && edgesEndpointsExist g && edgesPortTypesSound g &&`,
-    `  dataflowAcyclicByRank g && ssaSingleAssignment g && allocLedgerOwnershipSafe g`,
+    `  dataflowAcyclicByRank g && ssaSingleAssignment g && allocLedgerOwnershipSafe g &&`,
+    `  effectIsolationSafe g`,
     ``,
     `/-! ### Machine-Checked Graph Self-Verification Theorems (0 sorry) -/`,
     ``,
@@ -483,6 +535,10 @@ export function convertGraphIrToLean(graphOrIr: SpecGraph | GraphIrModule): Grap
     checkMap.get('graph_memory_ownership_safe')
       ? `theorem graph_memory_ownership_safe : allocLedgerOwnershipSafe graphIr = true := by decide`
       : `theorem graph_memory_ownership_safe_refuted : allocLedgerOwnershipSafe graphIr = false := by decide`,
+    ``,
+    checkMap.get('graph_effect_isolation_safe')
+      ? `theorem graph_effect_isolation_safe : effectIsolationSafe graphIr = true := by decide`
+      : `theorem graph_effect_isolation_safe_refuted : effectIsolationSafe graphIr = false := by decide`,
     ``,
     graphIr.allValid
       ? `theorem graph_ir_well_formed : graphIrWellFormed graphIr = true := by decide`

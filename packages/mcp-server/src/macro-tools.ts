@@ -36,6 +36,8 @@ import {
   parseAndAnalyzeLlvmIr,
   renderLlvmCfgAscii,
   runLlvmIrPasses,
+  validateLlvmPassRefinement,
+  auditLlvmSecurityAndWcet,
   type LlvmOptPassId,
   computeFolderClusterGraph,
   computeInitialStateMap,
@@ -721,10 +723,42 @@ export const EXTRA_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'verify_graph_ir',
     description:
-      'Lowers the active LeanUI SpecGraph into canonical typed SSA GraphIR (topological DAG ranks, port-type witnesses, SSA single-assignment, allocation ledger) and compiles a standalone zero-sorry Lean 4 self-verification proof module.',
+      'Lowers the active LeanUI SpecGraph into canonical typed SSA GraphIR (topological DAG ranks, port-type witnesses, SSA single-assignment, allocation ledger, pure/effect barrier isolation, stack/WCET accounting) and compiles a standalone zero-sorry Lean 4 self-verification proof module.',
     inputSchema: {
       type: 'object',
       properties: {}
+    }
+  },
+  {
+    name: 'validate_llvm_translation',
+    description:
+      'Alive2 & Lean-MLIR style Translation Validation (src ⊑ tgt): runs LLVM IR optimization passes (mem2reg, instcombine, constprop, dce, simplifycfg), verifies bit-precise BitVec 64 + poison refinement across differential test vectors, and returns a standalone zero-sorry Lean 4 refinement certificate.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rawIr: { type: 'string' },
+        moduleName: { type: 'string' },
+        passes: { type: 'array', items: { type: 'string' } },
+        proofCarryingProfile: { type: 'string' }
+      }
+    }
+  },
+  {
+    name: 'audit_llvm_security_wcet',
+    description:
+      'Runs production Constant-Time Cryptographic side-channel verification (LLVM013 secret branches, LLVM014 secret cache indexing, LLVM015 secret variable-latency division) and Embedded/Linux eBPF WCET & static stack-frame ceiling verification (LLVM016–LLVM018), emitting a unified zero-sorry Lean 4 proof module.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rawIr: { type: 'string' },
+        moduleName: { type: 'string' },
+        secretParams: { type: 'array', items: { type: 'string' } },
+        maxStackBytes: { type: 'number' },
+        maxWcetCycles: { type: 'number' },
+        forbidHeap: { type: 'boolean' },
+        forbidCycles: { type: 'boolean' },
+        proofCarryingProfile: { type: 'string' }
+      }
     }
   }
 ];
@@ -2699,6 +2733,79 @@ export async function handleExtraMcpTool(
         checks: graphIr.checks,
         allocLedger: graphIr.allocLedger,
         leanCode: res.leanCode
+      });
+    }
+
+    case 'validate_llvm_translation': {
+      const g = ctx.getGraph();
+      const usingCustom = typeof args.rawIr === 'string' && args.rawIr.trim().length > 0;
+      const beforeIr = usingCustom
+        ? String(args.rawIr)
+        : defaultCodegenRegistry.generateSingle('llvm_ir', g, {
+            proofCarryingProfile:
+              typeof args.proofCarryingProfile === 'string' ? args.proofCarryingProfile : 'proof_carrying_assume'
+          });
+      const passes = (
+        Array.isArray(args.passes) && args.passes.length > 0
+          ? args.passes.map(String)
+          : ['verify', 'mem2reg', 'instcombine', 'constprop', 'dce', 'simplifycfg']
+      ) as LlvmOptPassId[];
+      const pipe = runLlvmIrPasses(beforeIr, passes);
+      const tv = validateLlvmPassRefinement(beforeIr, pipe.outputIr, {
+        moduleName: typeof args.moduleName === 'string' ? args.moduleName : usingCustom ? undefined : g.title,
+        appliedRules: pipe.appliedPeepholeRules
+      });
+      return toolJsonResult({
+        moduleName: tv.moduleName,
+        refined: tv.refined,
+        functionsChecked: tv.functionsChecked,
+        vectorsTested: tv.vectorsTested,
+        vectorsPassed: tv.vectorsPassed,
+        instructionDelta: tv.instructionDelta,
+        reductionPct: tv.reductionPct,
+        appliedRules: tv.appliedRules,
+        theorems: tv.theorems,
+        leanCode: tv.leanCode
+      });
+    }
+
+    case 'audit_llvm_security_wcet': {
+      const g = ctx.getGraph();
+      const usingCustom = typeof args.rawIr === 'string' && args.rawIr.trim().length > 0;
+      const rawIr = usingCustom
+        ? String(args.rawIr)
+        : defaultCodegenRegistry.generateSingle('llvm_ir', g, {
+            proofCarryingProfile:
+              typeof args.proofCarryingProfile === 'string' ? args.proofCarryingProfile : 'proof_carrying_assume'
+          });
+      const audit = auditLlvmSecurityAndWcet(rawIr, {
+        moduleName: typeof args.moduleName === 'string' ? args.moduleName : usingCustom ? undefined : g.title,
+        secretParams: Array.isArray(args.secretParams) ? args.secretParams.map(String) : undefined,
+        maxStackBytes: typeof args.maxStackBytes === 'number' ? args.maxStackBytes : 512,
+        maxWcetCycles: typeof args.maxWcetCycles === 'number' ? args.maxWcetCycles : 4096,
+        forbidHeap: typeof args.forbidHeap === 'boolean' ? args.forbidHeap : true,
+        forbidCycles: typeof args.forbidCycles === 'boolean' ? args.forbidCycles : true
+      });
+      return toolJsonResult({
+        moduleName: audit.moduleName,
+        overallSafe: audit.overallSafe,
+        constantTime: {
+          constantTimeSafe: audit.constantTime.constantTimeSafe,
+          secretBranchLeaks: audit.constantTime.secretBranchLeaks,
+          secretCacheIndexLeaks: audit.constantTime.secretCacheIndexLeaks,
+          secretVarLatencyDivs: audit.constantTime.secretVarLatencyDivs
+        },
+        wcet: {
+          overallSafe: audit.wcet.overallSafe,
+          maxObservedStackBytes: audit.wcet.maxObservedStackBytes,
+          maxObservedWcetCycles: audit.wcet.maxObservedWcetCycles,
+          totalHeapCalls: audit.wcet.totalHeapCalls,
+          cyclicFunctions: audit.wcet.cyclicFunctions,
+          policy: audit.wcet.policy
+        },
+        diagnostics: audit.diagnostics,
+        theorems: audit.theorems,
+        leanCode: audit.leanCode
       });
     }
 

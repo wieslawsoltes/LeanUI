@@ -23,6 +23,8 @@ import {
   addSpatialCanvasToSolution,
   applyActionToState,
   applyVfsModuleEditToSolution,
+  auditLlvmConstantTime,
+  auditLlvmSecurityAndWcet,
   autoGenerateTestsForModule,
   autoGenerateTestsForSolution,
   buildTestingExampleForPreset,
@@ -63,6 +65,7 @@ import {
   renderLlvmCfgAscii,
   renderTuiBufferToAnsi,
   resolveModuleGraph,
+  validateLlvmPassRefinement,
   runLlvmIrPasses,
   runTestSuite,
   sanitizeIdent,
@@ -909,7 +912,7 @@ export class LeanUIShellEngine {
       '  leanui trace list | jump <step> | clear',
       '',
       ansi.bold('Version Control (VCS / Git), TUI Engine, Raw LLVM IR & Multi-Preview:'),
-      '  leanui llvm emit|verify|opt|cfg|build|to-lean|verify-graph [--triple <t>] [--opt O0..Oz] [--passes mem2reg,constprop,dce,simplifycfg]',
+      '  leanui llvm emit|verify|opt|tv|audit-ct|wcet|cfg|build|to-lean|verify-graph [--triple <t>] [--opt O0..Oz] [--profile proof_carrying_assume|const_time_crypto|ebpf_wcet_safe|standard] [--passes mem2reg,instcombine,constprop,dce,simplifycfg]',
       '  leanui git status | log | diff | branch [name] | checkout <branch> | commit -m "<msg>"',
       '  leanui tui run [module] [--target ratatui|bubbletea|ncurses|textual|ink|blessed|terminal_gui] [--theme dracula|nord|amber_crt|green_phosphor|dark_ansi|solarized_light]',
       '  leanui preview list | open <renderer> | split <r1,r2,...>   (e.g. preview split web_live,tui_live,mobile_frame)',
@@ -1964,6 +1967,8 @@ export class LeanUIShellEngine {
     const optLevel = optIdx >= 0 ? args[optIdx + 1] : 'O2';
     const simdIdx = args.indexOf('--simd');
     const vectorizeSimd = simdIdx >= 0 ? args[simdIdx + 1] : 'off';
+    const profIdx = args.indexOf('--profile');
+    const proofCarryingProfile = profIdx >= 0 ? args[profIdx + 1] : 'proof_carrying_assume';
     const debugInfo = args.includes('--debug') ? 'dwarf_minimal' : 'none';
     const outIdx = args.indexOf('--out');
 
@@ -1977,6 +1982,7 @@ export class LeanUIShellEngine {
         targetTriple: triple,
         optLevel,
         vectorizeSimd,
+        proofCarryingProfile,
         debugInfo
       });
       return { ir, sourceLabel: `${mod.module.name}.ll` };
@@ -1988,6 +1994,7 @@ export class LeanUIShellEngine {
         targetTriple: triple,
         optLevel,
         vectorizeSimd,
+        proofCarryingProfile,
         debugInfo
       });
       const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/build/llvm/${sanitizeIdent(mod.module.name).toLowerCase()}.ll`;
@@ -2024,7 +2031,7 @@ export class LeanUIShellEngine {
       const passes = (
         pIdx >= 0
           ? args[pIdx + 1].split(',').map((s) => s.trim()).filter(Boolean)
-          : ['verify', 'mem2reg', 'constprop', 'dce', 'simplifycfg']
+          : ['verify', 'mem2reg', 'instcombine', 'constprop', 'dce', 'simplifycfg']
       ) as LlvmOptPassId[];
       const src = loadIrFromArgOrModule(args[1]);
       if (!src) return { exitCode: 1, stdout: '', stderr: ansi.red('No LLVM IR file or active module to optimize.') };
@@ -2113,8 +2120,75 @@ export class LeanUIShellEngine {
         exitCode: res.graphIr.allValid ? 0 : 1,
         stdout: [
           ansi.bold(res.graphIr.allValid ? ansi.green(`⬡ GraphIR Self-Verified (${mod.module.name}) -> ${outPath}`) : ansi.red(`⬡ GraphIR Verification Failed (${mod.module.name}) -> ${outPath}`)),
-          `  Nodes: ${res.graphIr.stats.nodeCount} | Edges: ${res.graphIr.stats.edgeCount} | Max DAG Rank: ${res.graphIr.stats.maxTopoRank} | Owned Slots: ${res.graphIr.stats.allocSlotCount}`,
+          `  Nodes: ${res.graphIr.stats.nodeCount} | Edges: ${res.graphIr.stats.edgeCount} | Max DAG Rank: ${res.graphIr.stats.maxTopoRank} | Owned Slots: ${res.graphIr.stats.allocSlotCount} | Est. Stack: ${res.graphIr.stats.estimatedStackBytes}B | Est. WCET: ~${res.graphIr.stats.estimatedWcetCycles} cyc`,
           ...checkLines
+        ].join('\n'),
+        stderr: ''
+      };
+    }
+
+    if (sub === 'tv') {
+      const pIdx = args.indexOf('--passes');
+      const passes = (
+        pIdx >= 0
+          ? args[pIdx + 1].split(',').map((s) => s.trim()).filter(Boolean)
+          : ['verify', 'mem2reg', 'instcombine', 'constprop', 'dce', 'simplifycfg']
+      ) as LlvmOptPassId[];
+      const src = loadIrFromArgOrModule(args[1]);
+      if (!src) return { exitCode: 1, stdout: '', stderr: ansi.red('No LLVM IR file or active module for Translation Validation.') };
+      const pipe = runLlvmIrPasses(src.ir, passes);
+      const tv = validateLlvmPassRefinement(src.ir, pipe.outputIr, {
+        moduleName: mod ? mod.module.name : undefined,
+        appliedRules: pipe.appliedPeepholeRules
+      });
+      const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/proofs/${tv.moduleName}_translation_validation.lean`;
+      this.vfs.writeFile(outPath, tv.leanCode, { cwd: '/', meta: { kind: 'generated', targetId: 'lean' } });
+      return {
+        exitCode: tv.refined ? 0 : 1,
+        stdout: [
+          ansi.bold(tv.refined ? ansi.green(`⊑ Alive2 / BitVec 64 Translation Validation PROVED (${src.sourceLabel}) -> ${outPath}`) : ansi.red(`⊑ Translation Validation MISCOMPILATION (${src.sourceLabel})`)),
+          `  Passes: ${passes.join(' -> ')} | Functions: ${tv.functionsChecked} | Vectors: ${tv.vectorsPassed}/${tv.vectorsTested} refined | Peephole Rewrites: ${tv.appliedRules.length} | Delta: -${tv.instructionDelta} ops (-${tv.reductionPct}%)`,
+          ...tv.theorems.slice(0, 8).map((t) => `  ${t.ok ? ansi.green('✓') : ansi.red('✗')} ${ansi.cyan(t.name)} — ${t.scope}`)
+        ].join('\n'),
+        stderr: ''
+      };
+    }
+
+    if (sub === 'audit-ct') {
+      const src = loadIrFromArgOrModule(args[1]);
+      if (!src) return { exitCode: 1, stdout: '', stderr: ansi.red('No LLVM IR file or active module for Constant-Time audit.') };
+      const ct = auditLlvmConstantTime(src.ir, { moduleName: mod ? mod.module.name : undefined });
+      const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/proofs/${ct.moduleName}_const_time.lean`;
+      this.vfs.writeFile(outPath, ct.leanCode, { cwd: '/', meta: { kind: 'generated', targetId: 'lean' } });
+      return {
+        exitCode: ct.constantTimeSafe ? 0 : 1,
+        stdout: [
+          ansi.bold(ct.constantTimeSafe ? ansi.green(`🛡 Constant-Time Non-Interference VERIFIED (${src.sourceLabel}) -> ${outPath}`) : ansi.red(`🛡 Constant-Time Side-Channel Leaks Detected (${src.sourceLabel})`)),
+          `  Secret Branch Leaks: ${ct.secretBranchLeaks} | Secret Cache-Index Leaks: ${ct.secretCacheIndexLeaks} | Secret Var-Latency Divs: ${ct.secretVarLatencyDivs}`,
+          ...ct.diagnostics.map((d) => `  ${ansi.red('✗')} [${d.code}] L${d.line} (${d.functionName}): ${d.message}`)
+        ].join('\n'),
+        stderr: ''
+      };
+    }
+
+    if (sub === 'wcet') {
+      const src = loadIrFromArgOrModule(args[1]);
+      if (!src) return { exitCode: 1, stdout: '', stderr: ansi.red('No LLVM IR file or active module for eBPF/WCET audit.') };
+      const maxStackIdx = args.indexOf('--max-stack');
+      const maxWcetIdx = args.indexOf('--max-wcet');
+      const audit = auditLlvmSecurityAndWcet(src.ir, {
+        moduleName: mod ? mod.module.name : undefined,
+        maxStackBytes: maxStackIdx >= 0 ? Number(args[maxStackIdx + 1]) || 512 : 512,
+        maxWcetCycles: maxWcetIdx >= 0 ? Number(args[maxWcetIdx + 1]) || 4096 : 4096
+      });
+      const outPath = outIdx >= 0 ? args[outIdx + 1] : `/workspace/proofs/${audit.moduleName}_security_wcet.lean`;
+      this.vfs.writeFile(outPath, audit.leanCode, { cwd: '/', meta: { kind: 'generated', targetId: 'lean' } });
+      return {
+        exitCode: audit.wcet.overallSafe ? 0 : 1,
+        stdout: [
+          ansi.bold(audit.wcet.overallSafe ? ansi.green(`⏱ eBPF / Embedded WCET & Stack Budget VERIFIED (${src.sourceLabel}) -> ${outPath}`) : ansi.red(`⏱ eBPF / WCET Policy Violation (${src.sourceLabel})`)),
+          `  Peak Stack: ${audit.wcet.maxObservedStackBytes}B / ${audit.wcet.policy.maxStackBytes}B | Peak WCET: ${audit.wcet.maxObservedWcetCycles} / ${audit.wcet.policy.maxWcetCycles} cyc | Heap Calls: ${audit.wcet.totalHeapCalls} | Cyclic Fns: ${audit.wcet.cyclicFunctions.length}`,
+          ...audit.wcet.diagnostics.map((d) => `  ${ansi.red('✗')} [${d.code}] L${d.line} (${d.functionName}): ${d.message}`)
         ].join('\n'),
         stderr: ''
       };
@@ -2123,7 +2197,7 @@ export class LeanUIShellEngine {
     return {
       exitCode: 1,
       stdout: '',
-      stderr: ansi.red(`Unknown llvm subcommand '${sub}'. Use: leanui llvm emit | verify | opt | cfg | build | to-lean | verify-graph`)
+      stderr: ansi.red(`Unknown llvm subcommand '${sub}'. Use: leanui llvm emit | verify | opt | tv | audit-ct | wcet | cfg | build | to-lean | verify-graph`)
     };
   }
 

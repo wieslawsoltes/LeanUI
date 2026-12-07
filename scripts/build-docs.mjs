@@ -140,6 +140,7 @@ const DOC_SECTIONS = [
       { file: '03-formal-verification-and-proofs.md', slug: '03-formal-verification-and-proofs', label: 'Formal Verification & Lean 4', badge: 'Proof' },
       { file: 'guide-math-notation-and-proof-workbench.md', slug: 'guide-math-notation-and-proof-workbench', label: 'Math Notation & Proof Workbench', badge: 'New' },
       { file: 'guide-ir-to-lean-and-graph-verification.md', slug: 'guide-ir-to-lean-and-graph-verification', label: 'LLVM IrToLean & Self-Verifying GraphIR', badge: 'New' },
+      { file: 'guide-sota-llvm-ir-proofs-and-codegen.md', slug: 'guide-sota-llvm-ir-proofs-and-codegen', label: 'SOTA LLVM IR: Alive2 TV, CT Crypto & eBPF WCET', badge: 'New' },
       { file: 'guide-agents-and-genui.md', slug: 'guide-agents-and-genui', label: 'AI Agents, GenUI & ACP v2', badge: 'AI' },
       { file: '13-large-scale-architecture-and-scratchpad.md', slug: '13-large-scale-architecture-and-scratchpad', label: '10,000+ Scale Architecture', badge: 'Scale' },
       { file: '09-architecture-and-agent-guidelines.md', slug: '09-architecture-and-agent-guidelines', label: 'Architecture & Team Guidelines', badge: 'Arch' }

@@ -14,7 +14,7 @@ test('CLI --all --check --format json verifies all 49 built-in presets with 0 er
   const parsed = JSON.parse(out);
   assert.equal(parsed.ok, true);
   assert.equal(parsed.mode, 'graphs');
-  assert.equal(parsed.totalGraphs, 61);
+  assert.equal(parsed.totalGraphs, 64);
   assert.equal(parsed.totalErrors, 0);
 });
 
